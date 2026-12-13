@@ -73,7 +73,7 @@ try {
   check('the header is one thin line', header.getBoundingClientRect().height <= 60, header.getBoundingClientRect().height);
   check('the dot face sits in the header', !!$('face')?.querySelector('circle'));
   const cards = [...doc().querySelectorAll('[data-play]')];
-  check('five games on cards, one a free table', cards.length === 5 && /free table/.test(doc().querySelector('[data-play=f1]')?.textContent), cards.map((c) => c.textContent).join(' | '));
+  check('eight games on cards: a free table and three support tables', cards.length === 8 && /free table/.test(doc().querySelector('[data-play=f1]')?.textContent) && ['h1', 'k1', 'c1'].every((id) => doc().querySelector(`[data-play=${id}]`)), cards.map((c) => c.textContent).join(' | '));
   check('... and New game and New free table cards', !!doc().querySelector('[data-newgame="1"]') && !!doc().querySelector('[data-newgame=free]'));
 
   // ======================= 2. Crosses & pips =======================
@@ -219,6 +219,77 @@ try {
   await press($('help'));
   check('the tip says nothing is enforced', /nothing is enforced/.test($('tip').textContent));
   await press($('help'));
+
+  // ======================= 4c. support tables: readers, rerolls, dice count =======================
+  section('support tables: reading the roll');
+  const readout = () => $('readout').textContent;
+  const tapRole = (i) => press($('roleSeg').querySelector(`[data-role="${i}"]`));
+  await press($('home'));
+  await press(doc().querySelector('[data-play=h1]'));
+  check('Hit dice: six D6 and a dice count stepper', D().dice.length === 6 && !$('poolBar').hidden && $('poolN').textContent === '6');
+  await press(doc().querySelector('[data-pool="1"]'));
+  check('+ makes it seven dice', D().dice.length === 7 && $('poolN').textContent === '7');
+  await press($('roll')); await settled();
+  const hitsNow = () => D().dice.filter((d) => Number(/\d+/.exec(D().valueOf(d))[0]) >= 5).length;
+  check('the line on top counts hits at 5+', readout() === `Hits ${hitsNow()}`, readout());
+  check('no Total pill next to it', $('total').textContent === '');
+  {
+    const misses = D().dice.filter((d) => Number(/\d+/.exec(D().valueOf(d))[0]) < 5), hits = D().dice.filter((d) => !misses.includes(d));
+    const before = hits.map(pose), btn = $('rrBar').querySelector('[data-rr=miss]');
+    check('Reroll misses names how many', btn && btn.textContent === `Reroll misses (${misses.length})`, btn?.textContent);
+    if (misses.length) {
+      await press(btn); await settled();
+      check('... rerolls only the misses: the hits stay exactly as they lie', same(hits.map(pose), before));
+      check('... and the line says rerolled 1×', /rerolled 1×/.test(readout()) && readout().startsWith(`Hits ${hitsNow()}`), readout());
+    }
+  }
+  {
+    await tapDie(0); await tapDie(1);
+    check('tapping dice picks them (rings), nothing goes aside', D().dice.filter((d) => d.picked).length === 2 && $('table').querySelectorAll('.pick').length === 2 && D().dice.every((d) => !d.aside));
+    const rest = D().dice.slice(2).map(pose);
+    await press($('rrBar').querySelector('[data-rr=pick]')); await settled();
+    check('Reroll 2 picked moves only those two', same(D().dice.slice(2).map(pose), rest) && D().dice.every((d) => !d.picked));
+    const ones = D().dice.filter((d) => D().valueOf(d) === 'pips:1' || D().valueOf(d) === '1').length;
+    check('Reroll 1s names how many ones', $('rrBar').querySelector('[data-rr=face]')?.textContent === `Reroll 1s${ones ? ` (${ones})` : ''}`, $('rrBar').querySelector('[data-rr=face]')?.textContent);
+  }
+  await press($('roll')); await settled();
+  check('a new Roll starts the reroll count again', !/rerolled/.test(readout()), readout());
+
+  await press($('home'));
+  await press(doc().querySelector('[data-play=k1]'));
+  await press($('roll')); await settled();
+  // set the faces: 💀 💀 🛡 blank blank
+  [0, 1, 3, 5, 5].forEach((f, i) => { D().dice[i].face = f; });
+  await tapRole(0);
+  check('Skulls & shields, as Attacker: skulls are hits', readout() === 'Hits 2', readout());
+  await tapRole(1);
+  check('... as Defender: shields are hits', readout() === 'Hits 1', readout());
+  check('... Reroll blanks names the two blanks', /Reroll blanks \(2\)/.test($('rrBar').textContent), $('rrBar').textContent);
+
+  await press($('home'));
+  await press(doc().querySelector('[data-gedit=c1]'));
+  const mod = $('rReaders').querySelector('[data-rf="0:mod"]');
+  mod.value = '2'; mod.dispatchEvent(new Event('change', { bubbles: true }));
+  await press($('setDone'));
+  await press(doc().querySelector('[data-play=c1]'));
+  await press($('roll')); await settled();
+  D().dice[0].face = 19; await tapDie(0); await tapDie(0);
+  check('D20 check: a 20 reads Sum 22 (+2) with Crit', readout() === 'Sum 22 (+2) · Crit', readout());
+  D().dice[0].face = 0; await tapDie(0); await tapDie(0);
+  check('... a 1 reads Fumble', /Fumble/.test(readout()), readout());
+  check('the roll log names the result', /Sum \d+ \(\+2\)/.test($('hist').textContent), $('hist').textContent);
+
+  section('readers on their own');
+  {
+    const f1 = D().store.sets.find((g) => g.id === 'c1');
+    const set = (readers, faces) => { f1.rules.readers = readers; f1.rules.tags = []; D().dice[0].face = faces; return D().readRoll().line; };
+    check('keep best', set([{ k: 'keep', n: 1 }], 16) === 'Best 17', set([{ k: 'keep', n: 1 }], 16));
+    check('keep lowest', set([{ k: 'keep', n: 1, low: true }], 3) === 'Worst 4');
+    check('roll under 10', set([{ k: 'under', at: 10 }], 8) === 'Under 10: 1' && set([{ k: 'under', at: 10 }], 12) === 'Under 10: 0');
+    check('bust: 20 counts toward 1/1 = BUST', set([{ k: 'bust', face: '20', limit: 1 }], 19) === 'BUST' && set([{ k: 'bust', face: '20', limit: 2 }], 19) === '20 1/2');
+    check('symbols with a cancelling pair', set([{ k: 'tally', cancel: '20-5' }], 19) === '20 1');
+    check('count hits with a face that counts double', set([{ k: 'hits', at: 15, dbl: ['20'] }], 19) === 'Hits 2' && set([{ k: 'hits', at: 15, dbl: ['20'] }], 15) === 'Hits 1');
+  }
 
   // ======================= 5. rule editor =======================
   section('the rule editor');
