@@ -57,6 +57,7 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-13', text: 'Dice games: free tables for real games (aside tray, turns, score pad, rounds, turn timer), a ? for the rules, aside dice turned to you.', page: 'games/dice.html' },
   { date: '2026-12-13', text: 'Dice games: a 3D dice table with a launcher of games, each with its own dice and rules. Also in the floater\'s Games ring.', page: 'games/dice.html' },
   { date: '2026-12-09', text: 'Game mode: the floater\'s menu focuses on one game, with its own accounts, Discord channel and texts to say in the game\'s chat.' },
   { date: '2026-12-09', text: 'Discord in the floater: mute or leave voice, see and answer new messages, and post a call to arms to your server without leaving the game.' },

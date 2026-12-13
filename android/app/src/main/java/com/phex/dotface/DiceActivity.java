@@ -12,6 +12,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
 /**
  * Dice games (games/dice.html), opened from the floater's Games ring › Dice.
@@ -48,7 +49,17 @@ public class DiceActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Bridge(), "Android");
-        setContentView(web);
+        // Android 15 draws apps edge to edge: keep the page clear of the status
+        // and navigation bars (the header sat under the clock).
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.rgb(5, 7, 15));
+        root.addView(web);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            return insets.consumeSystemWindowInsets();
+        });
+        setContentView(root);
         web.loadUrl(PAGE);
     }
 
