@@ -39,6 +39,13 @@ export const FEATURED = [
   },
   {
     kind: 'page',
+    title: 'Dice games',
+    about: 'A 3D dice table: pick a game, throw, put dice aside, reroll with chips. Make your own dice, themes and rules.',
+    file: 'games/dice.html',
+    card: 'thumbs/dice.jpg',
+  },
+  {
+    kind: 'page',
     title: 'Sing along',
     about: 'Your face drives the head, the song drives the mouth. Throw it around too.',
     file: 'tests/test-sing.html',
@@ -50,6 +57,7 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-13', text: 'Dice games: a 3D dice table with a launcher of games, each with its own dice and rules. Also in the floater\'s Games ring.', page: 'games/dice.html' },
   { date: '2026-12-09', text: 'Game mode: the floater\'s menu focuses on one game, with its own accounts, Discord channel and texts to say in the game\'s chat.' },
   { date: '2026-12-09', text: 'Discord in the floater: mute or leave voice, see and answer new messages, and post a call to arms to your server without leaving the game.' },
   { date: '2026-12-09', text: 'Mini games in the browser: a games hub with every game on its own page, and its best score.', page: 'games/index.html' },

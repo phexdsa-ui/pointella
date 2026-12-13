@@ -32,6 +32,7 @@ export const NEWEST = 3; // how many of the first entries are shown under "Newes
 
 export const TESTS = [
   // ---- newest first: add new pages here ----
+  { file: 'tests/test-dice.html', title: 'Dice games', group: 'plugins', about: 'Dice games played with touches: launcher, throws land and read a face, aside limits per die kind, Roll again clears the tray, D20 duel chips and Next, rerolls running out, the rule editor, ✕ in the app and the browser; needs the network (three.js, cannon-es)', limit: 120000 },
   { file: 'tests/test-ring-close.html', title: 'Ring Close', group: 'core', about: 'The floater\'s ✕ Close as in the app: a tap closes the menu, held 1 s quits, slid off nothing; every group\'s ring and game mode\'s ring keep one', limit: 60000 },
   { file: 'tests/test-ig-event.html', title: 'IG event helper', group: 'core', about: 'Infinite Galaxy events: thread names, signup posts as players write them, the review list (2nd account, leave out, later post wins), Copy and fill and Post orders through a fake app, the sheet script with fake Google services, More › Event only for IG', limit: 60000 },
   { file: 'tests/test-catch-flick.html', title: 'Face catch flick', group: 'plugins', about: 'Face catch\'s flick up to kick: a short quick flick counts, also after resting or steering in the same touch, and fires before the finger lifts; slow drags and sideways swipes do not; a flick too early says when the kick is ready', limit: 30000 },

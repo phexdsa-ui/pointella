@@ -70,6 +70,16 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
 
+        <!-- Dice games (games/dice.html), from the floater's Games ring › Dice. -->
+        <activity
+            android:name=".DiceActivity"
+            android:exported="false"
+            android:label="Pointella dice"
+            android:taskAffinity="com.phex.dotface.dice"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
         <!-- Infinite Galaxy event helper (game mode › More › Event): signups to the sheet, orders back. -->
         <activity
             android:name=".IgEventActivity"

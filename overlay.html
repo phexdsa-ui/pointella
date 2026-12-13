@@ -597,6 +597,13 @@ function openSinger(overApps = false, what = '') {
   else location.href = new URL('tests/test-sing.html' + (what === 'library' ? '?library' : ''), location.href).href;
 }
 
+// Dice games (games/dice.html), a page of its own without the dot face: the
+// app opens it in its own screen (DiceActivity), a browser goes to the page.
+function openDice() {
+  if (app?.openDice) app.openDice();
+  else if (!app) location.href = new URL('games/dice.html', location.href).href;
+}
+
 // ---------- games ----------
 // The app first makes its window fill the screen (Android.game), then calls
 // dotface.gameStart. A game ends with Android.gameOver, like closing the menu.
@@ -966,6 +973,7 @@ const RINGS = {
     { icon: '🪞', label: 'Copy me', act: () => startGame('copy'), keepOpen: true },
     { icon: '🎶', label: 'Sing-off', act: () => startGame('sing'), keepOpen: true },
     { icon: '🐄', label: 'Herd Guard', act: () => startGame('herd'), keepOpen: true },
+    { icon: '🎲', label: 'Dice', act: () => openDice() },
     back,
   ],
   // Settings: Update = the newest build from GitHub (Updater.java), Setup = the settings screen

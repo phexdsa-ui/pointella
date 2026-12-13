@@ -91,6 +91,7 @@ function fakeApp(getFrame) {
     singer: note('singer'),
     singerOverlay: note('singerOverlay'),
     singerLibrary: note('singerLibrary'),
+    openDice: note('openDice'),
     savePicture: note('savePicture'),
     toolsState: note('toolsState', 'ready'),
     toolsPeek: note('toolsPeek'),
@@ -117,7 +118,7 @@ function fakeApp(getFrame) {
 const MAIN = ['You', 'Mood', 'Action', 'Look', 'Games', 'Singer', 'Music', 'Settings'];
 const APP_ONLY = ['Switcher', 'Discord', 'Close'];
 const MOODS = ['Happy', 'Wow', 'Sad', 'Angry', 'Scared', 'Yuck', 'Calm'];
-const GAMES = ['Pool', 'Memory', 'Catch', 'Sculpt', 'Copy me', 'Sing-off', 'Herd Guard'];
+const GAMES = ['Pool', 'Memory', 'Catch', 'Sculpt', 'Copy me', 'Sing-off', 'Herd Guard', 'Dice'];
 const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 
 try {
@@ -192,7 +193,7 @@ try {
   await f.press('Back');
 
   await f.press('Games');
-  check('Games: seven games and Back', same(f.labels(), [...GAMES, 'Back']), f.labels().join(', '));
+  check('Games: eight games and Back', same(f.labels(), [...GAMES, 'Back']), f.labels().join(', '));
   check('the games are the big circles', f.button('Pool')?.style.getPropertyValue('--s') === '68px');
   await f.press('Memory');
   check('Memory starts: the page turns into the game', f.has('game'));
@@ -292,6 +293,10 @@ try {
   await f.open();
   await f.press('Music');
   check('Music opens the singer on its library', app.called('singerLibrary').length === 1);
+  await f.open();
+  await f.press('Games');
+  await f.press('Dice');
+  check('Games › Dice opens the dice screen', app.called('openDice').length === 1);
 
   // Switcher: the app says which game is under the floater and which accounts there are.
   const top = { type: 'top', app: { pkg: 'com.example.game', label: 'Example' }, accounts: ['alpha@example.com', 'beta@example.com'] };
