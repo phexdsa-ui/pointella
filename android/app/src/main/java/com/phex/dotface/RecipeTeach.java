@@ -27,8 +27,9 @@ import org.json.JSONObject;
  * a Google account; alone for a Facebook slot). Each tap goes on to the
  * game, and the layer keeps a small picture of the screen round it first
  * (ScreenMatch), so a switch later waits for that screen before tapping.
- * 📍 Spot: the picture must be back at the same place. 🔍 Picture: it is
- * looked for anywhere (accounts that swap places) and tapped where it is.
+ * 👆 Tap (the default, Phex 2026-12-13 "too slow"): just tapped after a
+ * short pause. 👆🖼 Tap + pic: waits for the same picture at that spot.
+ * 🔍 Find: the picture is looked for anywhere (accounts that swap places).
  * 🙂 Avatar: the next tap marks your character; its square is the button's
  * picture. The controls are a small pill you drag aside (TeachPill); the
  * name is asked on 💾 (it waits for a step still being read). Saved through
@@ -53,7 +54,7 @@ final class RecipeTeach {
         WindowManager wm = (WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
         float density = ctx.getResources().getDisplayMetrics().density;
         List<Step> steps = new ArrayList<>();
-        boolean[] plain = { false }, find = { false }, avatarNext = { false }, busy = { false }, saveNext = { false };
+        boolean[] plain = { true }, find = { false }, avatarNext = { false }, busy = { false }, saveNext = { false };
         String[] avatar = { "" };
         float[] avatarAt = { -1, -1 };
         String id = from == null ? "" : from.optString("id");
@@ -96,7 +97,7 @@ final class RecipeTeach {
 
         // The controls: a small pill you drag out of the way (TeachPill); the name is asked on Save.
         TeachPill pill = new TeachPill(ctx, root);
-        TextView kind = pill.button("📍", "Spot or picture: how the next tap finds its screen", null);
+        TextView kind = pill.button("👆", "Tap, tap + pic or find: how the next tap finds its screen", null);
         TextView face = pill.button("🙂", "Avatar: the next tap marks your character", null);
         TextView undo = pill.button("↶", "Undo", null);
         TextView save = pill.button("💾", "Save", null);
@@ -185,7 +186,7 @@ final class RecipeTeach {
         root.addView(dialog, new FrameLayout.LayoutParams(boxW, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
         Runnable paint = () -> {
-            kind.setText(plain[0] ? "⏱" : find[0] ? "🔍" : "📍");
+            kind.setText(plain[0] ? "👆" : find[0] ? "🔍" : "👆🖼");
             pill.lit(face, avatarNext[0]);
             pill.count(steps.size());
             // The steps switch TO this account, so teaching starts on another one: the
@@ -195,9 +196,9 @@ final class RecipeTeach {
             pill.hint(busy[0] ? (saveNext[0] ? "Reading the screen, then saving…" : "Reading the screen…")
                     : avatarNext[0] ? "Tap your portrait on the game's main screen (top left): it becomes the button's picture, and it is how Pointella sees which account the game is on."
                     : (kept > 0 ? "Its " + kept + " steps ran. Tap the steps that come next. " : first) + "Tap each step that switches to this account; each tap goes to the game. "
-                    + (plain[0] ? "⏱ the next tap is just tapped, after a short pause: for screens that keep moving."
-                            : find[0] ? "🔍 the next tap's picture is looked for anywhere (accounts that swap places)."
-                            : "📍 the next tap waits for the same screen at that spot. Tap 📍 for 🔍.")
+                    + (plain[0] ? "👆 tap: the next tap is just tapped, fast. Tap 👆 for 👆🖼 tap + pic."
+                            : find[0] ? "🔍 find: the next tap's picture is looked for anywhere (accounts that swap places). Tap 🔍 for 👆."
+                            : "👆🖼 tap + pic: the next tap waits for the same picture at that spot. Tap it for 🔍 find.")
                     + " Drag ⋮ to move this bar; tap the number for this help.");
             pill.enable(undo, steps.size() > kept || (kept == 0 && !avatar[0].isEmpty()));
             root.invalidate();
@@ -292,7 +293,7 @@ final class RecipeTeach {
             }, 30);
             return true;
         });
-        // 📍 (same spot) -> 🔍 (anywhere) -> ⏱ (just tap: Phex 2026-12-13, animated screens never matched).
+        // 👆 tap -> 👆🖼 tap + pic -> 🔍 find (Phex 2026-12-13: tap first, it is fast).
         kind.setOnClickListener(v -> {
             if (plain[0]) { plain[0] = false; find[0] = false; }
             else if (find[0]) { find[0] = false; plain[0] = true; }

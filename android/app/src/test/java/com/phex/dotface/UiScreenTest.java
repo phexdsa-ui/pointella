@@ -88,19 +88,22 @@ public class UiScreenTest {
         assertEquals("a cut-off dump is no screen", "", UiScreen.xmlOf(cut));
     }
 
-    /** Phex: the list flung past IGLegion0002, it never showed. A swipe must be slow and under one page. */
-    @Test public void swipeIsSlowAndShorterThanThePage() {
+    /** Phex: the list flung past IGLegion0002, it never showed; then "horrible slow".
+     *  A swipe rests before it lifts (no fling), moves under one page, and falls back to the slow swipe. */
+    @Test public void swipeRestsBeforeLiftingAndStaysUnderThePage() {
         int[] list = { 300, 190, 2030, 1080 };
         String down = UiScreen.swipe(list, true), up = UiScreen.swipe(list, false);
-        String[] d = down.split(" "), u = up.split(" ");
-        assertEquals("input", d[0]);
-        assertEquals("swipe", d[1]);
-        int y1 = Integer.parseInt(d[3]), y2 = Integer.parseInt(d[5]), ms = Integer.parseInt(d[6]);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("DOWN \\d+ (\\d+).*UP \\d+ (\\d+)").matcher(down);
+        assertTrue(down, m.find());
+        int y1 = Integer.parseInt(m.group(1)), y2 = Integer.parseInt(m.group(2));
         assertTrue("down drags upwards", y1 > y2);
         assertTrue("moves at most half the list", y1 - y2 <= (list[3] - list[1]) / 2);
-        assertTrue("slow, no fling", ms >= 800);
         assertTrue("both inside the list", y2 > list[1] && y1 < list[3]);
-        assertTrue("up drags downwards", Integer.parseInt(u[3]) < Integer.parseInt(u[5]));
+        assertTrue("rests at the end before lifting", down.matches(".*MOVE \\d+ " + y2 + " && sleep 0\\.\\d+ && input motionevent MOVE \\d+ " + y2 + " && input motionevent UP.*"));
+        assertTrue("old slow swipe as fallback", down.contains("|| input swipe ") && down.endsWith(" " + UiScreen.SWIPE_MS));
+        java.util.regex.Matcher u = java.util.regex.Pattern.compile("DOWN \\d+ (\\d+).*UP \\d+ (\\d+)").matcher(up);
+        assertTrue(u.find());
+        assertTrue("up drags downwards", Integer.parseInt(u.group(1)) < Integer.parseInt(u.group(2)));
     }
 
     @Test public void attributesAndBounds() {
