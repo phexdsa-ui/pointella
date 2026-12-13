@@ -34,6 +34,9 @@ main{display:flex;flex-direction:column;gap:12px;padding:6px 16px 24px;max-width
 .hint{position:absolute;left:0;right:0;bottom:14px;text-align:center;color:#fff;opacity:.9;font-size:14px;pointer-events:none;padding:0 16px}
 .total{position:absolute;top:14px;right:16px;background:#0a0e1f;color:#eaf0ff;border:2px solid var(--rim);border-radius:999px;padding:2px 14px;font:400 16px Bungee,sans-serif;pointer-events:none;box-shadow:0 0 14px rgba(64,140,255,.35)}
 .total:empty{display:none}
+.table.done{animation:done .45s ease-out}
+@keyframes done{30%{border-color:var(--acc);box-shadow:0 0 0 1px #0a0e1f,0 0 46px rgba(64,140,255,.55),inset 0 0 70px rgba(64,140,255,.22)}}
+@media (prefers-reduced-motion:reduce){.table.done{animation:none}}
 .die{--s:clamp(60px,17vw,84px);flex:none;width:var(--s);height:var(--s);border:0;padding:0;background:none;cursor:pointer;border-radius:20%;-webkit-tap-highlight-color:transparent}
 .die img{width:100%;height:100%;display:block;filter:drop-shadow(2px 6px 5px rgba(0,0,0,.3))}
 .die:focus-visible{outline:4px solid var(--acc);outline-offset:4px}
@@ -506,13 +509,18 @@ function throwDice(list,sw){
 function settled(){
  const tab=dice.filter(d=>!d.aside);
  const bad=tab.filter(d=>{const B=bottom(d);return B.y>-.95||d.body.position.y>B.F.d+.15});
- if(bad.length&&nudges<3){nudges++;settleFrames=0;rollTime=Math.min(rollTime,5);bad.forEach(d=>{const b=d.body,p=b.position,cx=(box.x0+box.x1)/2,cz=(box.z0+box.z1)/2,l=Math.hypot(cx-p.x,cz-p.z)||1;b.wakeUp();b.velocity.set((cx-p.x)/l*3+rnd(-1,1),5,(cz-p.z)/l*3+rnd(-1,1));b.angularVelocity.set(rnd(-8,8),rnd(-8,8),rnd(-8,8))});return}
- // still stuck after a few kicks: lay it flat on a free spot on the face that was most down
- bad.forEach(d=>{const F=bottom(d).F;const [x,z]=freeSpot(d);d.body.position.x=x;d.body.position.z=z;lay(d,F,rnd(0,6.3))});
+ // Phex: no turning them at the end. A die resting cocked (on a wall or another
+ // die) gets a small tilt and falls the rest of the way by itself; never moved or turned by hand.
+ if(bad.length&&nudges<8){nudges++;settleFrames=0;rollTime=Math.min(rollTime,6);bad.forEach(d=>{const b=d.body,p=b.position,B=bottom(d),on=p.y>B.F.d+.15;
+  const a=rnd(0,6.3),cx=(box.x0+box.x1)/2,cz=(box.z0+box.z1)/2,l=Math.hypot(cx-p.x,cz-p.z)||1;b.wakeUp();
+  b.velocity.set((cx-p.x)/l*(on?1.6:.6),on?1.2:.8,(cz-p.z)/l*(on?1.6:.6));b.angularVelocity.set(Math.cos(a)*4,0,Math.sin(a)*4)});return}
  tab.forEach(d=>{d.face=readFace(d);stop(d.body);d.body.sleep()});
- squareUp(tab);
+ if(thrown)doneFx(tab);
  rolling=false;if(thrown){thrown=false;judge()}ui()}
-// Cubes turn the little bit left to sit square to the screen once they lie still.
+// The roll is done: the table's rim lights up once and each die gives a small hop.
+let pops=[];
+function doneFx(list){const t=$('table');t.classList.remove('done');void t.offsetWidth;t.classList.add('done');pops=list.map(d=>({d,t0:performance.now()}));dirty=true}
+// (no longer used: cubes are left as they lie; squareOff stays for the tests)
 let squaring=[];
 function squareOff(d){if(d.T.shape!='d6')return 0;const q=bq(d);let a=null;
  for(const F of d.S.faces){const n=va.copy(F.n).applyQuaternion(q);if(Math.abs(n.y)<.5){a=Math.atan2(n.x,n.z);break}}
@@ -531,6 +539,7 @@ function frame(now){
   if(settleFrames>10||rollTime>8)settled();
   dirty=true}
  if(squaring.length){if(rolling)squaring=[];else squareStep(now)}
+ if(pops.length){const n=performance.now();pops=pops.filter(o=>{const t=(n-o.t0)/240;o.d.mesh.scale.setScalar(t>=1||rolling?1:1+.08*Math.sin(t*Math.PI));return t<1&&!rolling});dirty=true}
  if(rings.length){const now=performance.now();rings=rings.filter(m=>{const t=(now-m.userData.t0)/1000;if(t>7){scene.remove(m);m.material.dispose();return false}const s=m.userData.s*(1+.06*Math.sin(t*5));m.scale.set(s,s,1);m.rotation.z=t*.6;m.material.opacity=Math.min(1,t*4)*Math.min(1,(7-t)/1.5);return true});dirty=true}
  if(dirty){dice.forEach(d=>{d.mesh.visible=!d.aside;d.mesh.position.copy(d.body.position);d.mesh.quaternion.copy(d.body.quaternion)});renderer.render(scene,camera);dirty=false}
  requestAnimationFrame(frame)}
@@ -599,7 +608,7 @@ const r=R();
 function putBack(d,quiet){
  if(rolling&&!quiet)return;
  d.aside=false;const [x,z]=freeSpot(d);const b=d.body;b.position.set(x,d.saved?d.saved.y+.6:1.5,z);if(d.saved)b.quaternion.copy(d.saved.q);stop(b);world.addBody(b);b.wakeUp();
- startSettle();nudges=3;ui()}
+ startSettle();nudges=0;ui()}
 
 // ---------- tap on the 3D table ----------
 const ray=new THREE.Raycaster();let downAt=null;
