@@ -17,7 +17,10 @@
          kick is ready
     3. tilting the phone does not move the face (Phex: disturbing); after a
        drag the face glides to a stop
-    4. the top bar on a narrow phone (360 px) while the shield counts down:
+    4. kicks are earned: a run starts with 1, every 10 bright dots caught
+       earn another (3 at most), the shield after landing lasts 3 s, and a
+       flick with no kick left says how many more to catch
+    5. the top bar on a narrow phone (360 px) while the shield counts down:
        every stat stays in sight (kit.hud shrinks them to fit), and on a
        wide screen they keep their full size
   How it feels on a phone is for Phex to try in the floater's Games ring.
@@ -29,7 +32,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks, wait, until, tap, safeCapture, keepStorage, seeded } from './test-touch.js';
-import { createFaceCatch, flickOf, FLICK } from '../games/face-catch.js';
+import { createFaceCatch, flickOf, FLICK, KICKS, SHIELD } from '../games/face-catch.js';
 import { GAME_LIST } from '../games/list.js';
 
 const t = createChecks(document.getElementById('out'));
@@ -193,7 +196,46 @@ try {
     check('the games list no longer says tilt', !/tilt/i.test(GAME_LIST.find((g) => g.name === 'catch').about));
   }
 
-  // ======================= 4. the top bar =======================
+  // ======================= 4. kicks are earned =======================
+  section('kicks are earned');
+  check('the rule: start with 1, one more per 10 caught, 3 at most, 3 s shield',
+    KICKS.start === 1 && KICKS.every === 10 && KICKS.max === 3 && SHIELD === 3);
+  check('↺ again: ready with 1 kick', await fresh() && game.state.kicks === 1);
+  {
+    const flick = async () => {
+      const a = at(0.5, 0.8), b = { x: a.x, y: a.y - 60 };
+      fire(canvas, 'pointerdown', a.x, a.y);
+      await move(canvas, a, b, 90);
+      fire(canvas, 'pointerup', b.x, b.y);
+    };
+    await flick();
+    check('the kick flies and uses it up', await until(() => game.state.flying, 500) && game.state.kicks === 0);
+    const landed = await until(() => !game.state.flying, 4000);
+    const shieldStart = performance.now();
+    await until(() => !game.state.shielded, 5000);
+    const shieldMs = performance.now() - shieldStart;
+    check(`the shield after landing lasts about 3 s (${(shieldMs / 1000).toFixed(1)} s)`, landed && shieldMs > 2500 && shieldMs < 3600);
+    check('no kick left: not ready', !game.state.kickReady);
+    await flick();
+    await wait(200);
+    check('a flick with no kick left does not fly, and says how many to catch',
+      !game.state.flying && /No kicks · catch 10 more/.test(game.state.hint), game.state.hint);
+    for (let i = 0; i < 9; i++) game.eat();
+    check('9 caught: still no kick', game.state.kicks === 0 && game.state.charge === 9);
+    game.eat();
+    check('the 10th caught earns a kick', game.state.kicks === 1 && game.state.kickReady);
+    const bar = () => [...document.querySelectorAll('.dfg-stat')].find((st) => /kick/i.test(st.textContent))?.querySelector('b')?.textContent;
+    await wait(100);
+    check('the top bar shows it as dots (●○○)', bar() === '●○○', bar());
+    for (let i = 0; i < 40; i++) game.eat();
+    check('never more than 3 kicks in hand', game.state.kicks === 3);
+    await wait(100);
+    check('the top bar: ●●●', bar() === '●●●', bar());
+    await flick();
+    check('a kick from a full hand leaves 2', await until(() => game.state.flying, 500) && game.state.kicks === 2);
+  }
+
+  // ======================= 5. the top bar =======================
   section('the top bar on a narrow phone');
   const root = new URL('../', import.meta.url).href;
   for (const [w, narrow] of [[360, true], [320, true], [700, false]]) {

@@ -6,10 +6,12 @@
 // x5 at 35). A red star hit, or three bright dots in a row missed, ends it. A red spiky
 // dot hurts and costs a heart; three hearts.
 //
-// Kick: flick up from the face and it flies fast to the top along the flick's
-// angle, bounces off the sides, falls back and lands. It is immune to red
-// stars while flying and for 5 seconds after landing (it glows), and it eats
-// what it meets on the way. The next kick is ready once the glow is gone.
+// Kick: flick up and it flies fast to the top along the flick's angle,
+// bounces off the sides, falls back and lands. It is immune to red stars
+// while flying and for 3 seconds after landing (it glows), and it eats what
+// it meets on the way. Kicks are earned (Phex: the shield must not be on all
+// the time): a run starts with 1, every 10 bright dots caught earn one more,
+// 3 at most; the next one is ready once the glow is gone.
 //
 //   const game = createFaceCatch({ host, face, events, act });
 //   game.stop();
@@ -20,7 +22,8 @@
 
 import { createKit, DISPLAY } from './kit.js';
 
-export const SHIELD = 5;  // seconds of immunity after landing
+export const SHIELD = 3;        // seconds of immunity after landing
+export const KICKS = { start: 1, max: 3, every: 10 }; // kicks a run starts with, holds at most, bright dots per new one
 // A flick: the finger went up at least FLICK.up px within the last FLICK.ms
 // (so at least 160 px a second), and up by more than slant x sideways (at
 // most about 68° off straight up; the kick itself leans at most 60°).
@@ -48,7 +51,7 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     stats: [['score', 'Score'], ['streak', 'Streak'], ['mult', 'Bonus'], ['hearts', 'Lives'], ['kick', 'Kick']],
     buttons: [['↺', () => newRun()], ['✕', () => events.exit?.()]],
   });
-  const INTRO = 'Drag to catch the bright dots. Dodge the red stars. Flick up anywhere to kick: the face flies, and red stars bounce off it for 5 s after it lands.';
+  const INTRO = 'Drag to catch the bright dots. Dodge the red stars. Flick up anywhere to kick: the face flies, and red stars bounce off it for 3 s after it lands. You start with 1 kick; every 10 bright dots earn another (3 at most).';
   const startScreen = () => kit.screen({ icon: '🌠', title: 'Face catch', sub: INTRO, onPlay: newRun, onExit: () => events.exit?.() });
 
   let W = 0, H = 0, base = 60;
@@ -64,6 +67,8 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
   // The kick: flying (h is the face's height above its ground place), then a shield.
   let fly = null;               // { vx, vy, h, spin, turn } while in the air
   let shieldUntil = 0;          // t when the shield ends (after landing)
+  let kicks = KICKS.start;      // kicks in hand
+  let charge = 0;               // bright dots caught towards the next kick
   let trail = null;             // [{ x, y, t }] the finger's last moves, to tell a flick from a drag
   let kicked = false;           // this touch already flicked
   let hintTimer = 0;
@@ -79,7 +84,7 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
   const groundY = () => H - faceW() * 0.75 - 24;
   const faceY = () => groundY() - (fly?.h ?? 0);
   const shielded = () => !!fly || t < shieldUntil;
-  const kickReady = () => !fly && t >= shieldUntil;
+  const kickReady = () => !fly && t >= shieldUntil && kicks > 0;
   const multiplier = () => multiplierFor(streak);
 
   function newRun() {
@@ -89,7 +94,7 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     x = W / 2; vx = 0; size = 1;
     drops = []; pops = [];
     score = 0; caught = 0; streak = 0; missed = 0; bestStreak = 0; hearts = 3; t = 0; nextDrop = 0.6; over = false;
-    fly = null; shieldUntil = 0;
+    fly = null; shieldUntil = 0; kicks = KICKS.start; charge = 0;
     act.mood?.('joy', 0.5, 3);
   }
 
@@ -133,7 +138,9 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
   function tryKick(dx, dy) {
     if (over) return;
     if (kickReady()) { kick(dx, dy); return; }
-    hint.textContent = fly ? 'Already flying' : `Kick ready in ${Math.ceil(shieldUntil - t)} s`;
+    hint.textContent = fly ? 'Already flying'
+      : t < shieldUntil ? `Kick ready in ${Math.ceil(shieldUntil - t)} s`
+      : `No kicks · catch ${KICKS.every - charge} more for one`;
     clearTimeout(hintTimer);
     hintTimer = setTimeout(() => { hint.textContent = ''; }, 1200);
     kit.tone(180, 0.08, 'sine', 0.05);
@@ -147,6 +154,7 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     const rise = groundY() - faceW() * 0.6;
     const up = Math.sqrt(2 * GRAVITY() * rise) * 1.05;
     fly = { vx: up * Math.tan(a), vy: up, h: 0, spin: 0, turn: Math.sign(a || 1) * 9 };
+    kicks--;
     act.mood?.('surprise', 1, 1.5);
     kit.tone(300, 0.25, 'triangle', 0.08);
     setTimeout(() => kit.tone(700, 0.2, 'triangle', 0.06), 90);
@@ -237,6 +245,12 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     const points = 10 * m;
     score += points;
     caught++;
+    if (kicks < KICKS.max && ++charge >= KICKS.every) { // a new kick earned
+      charge = 0;
+      kicks++;
+      pops.push({ x, y: faceY() - faceW() * 1.2, t: -0.3, label: '+1 kick', hue: 210, big: true });
+      setTimeout(() => kit.tone(880, 0.15, 'triangle', 0.07), 120);
+    }
     size = Math.min(2.2, size + 0.03);
     kit.tone(500 + Math.min(streak, 40) * 15, 0.1);
     pops.push({ x, y: faceY() - faceW() * 0.6, t: 0, label: `+${points}`, hue: 50 });
@@ -344,7 +358,8 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
       const h = Math.max(0, hearts);
       hud.html('hearts', `<span style="color:#ff4f6d">${'♥'.repeat(h)}</span><span style="color:#ffffff40">${'♥'.repeat(3 - h)}</span>`);
     }
-    hud.set('kick', fly ? '🛡' : shielded() ? `🛡${Math.ceil(shieldUntil - t)}` : '⤴');
+    // Kicks in hand as dots (● ready, ○ empty slot), the shield's seconds while it lasts.
+    hud.set('kick', fly ? '🛡' : shielded() ? `🛡${Math.ceil(shieldUntil - t)}` : '●'.repeat(kicks) + '○'.repeat(KICKS.max - kicks));
   }
 
   function frame(now) {
@@ -371,8 +386,9 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
       kit.stop();
     },
     get state() {
-      return { score, caught, streak, multiplier: multiplier(), hearts, size, over, drops: drops.length, x, flying: !!fly, shielded: shielded(), kickReady: kickReady(), hint: hint.textContent };
+      return { score, caught, streak, multiplier: multiplier(), hearts, size, over, drops: drops.length, x, flying: !!fly, shielded: shielded(), kickReady: kickReady(), kicks, charge, hint: hint.textContent };
     },
     kick, // for tests
+    eat,  // for tests: as if a bright dot was caught
   };
 }
