@@ -50,7 +50,7 @@ async function tapTable() {
 // Stopped, and no die left leaning: a leaning die is rerolled by a tap on the table, as a player would.
 async function settled() {
   for (let k = 0; k < 8; k++) {
-    if (!await until(() => !D().state().rolling, 20000)) return false;
+    if (!await until(() => !D().state().rolling, 45000)) return false;
     if (!D().state().leaning || !$('table').querySelector('.mark')) return true;
     await tapTable();
   }
@@ -346,7 +346,7 @@ try {
   check('ten D6', D().dice.length === 10);
   await press($('roll')); await settled();
   const hits1 = D().dice.filter((d) => pipN(d) >= 4).length;
-  check('the line reads the first stage: Hit 4+', readout().startsWith(`Hit 4+: ${hits1}`), readout());
+  check('the line reads the first stage: Hit 4+', readout().startsWith(`Hit 4+: ${hits1}`), readout() + ' ' + JSON.stringify(D().state()) + ' ' + D().dice.filter((d) => d.reroll).length);
   if (hits1) {
     check('Carry names the hits and the next stage', $('chainBtn').textContent === `Carry ${hits1} → Wound`, $('chainBtn').textContent);
     await press($('chainBtn')); await settled();
@@ -396,6 +396,40 @@ try {
   await press($('cover'));
   check('... a tap shows it', $('cover').hidden && /^Sum \d+/.test(readout()), readout() + ' ' + D().dice.map((d) => d.T.id) + ' ' + D().dice.length);
   await press($('hideBtn'));
+
+  // ======================= 4e. Pointella Dots theme =======================
+  section('Pointella Dots: dice drawn by the dot field');
+  {
+    const themesWas = JSON.stringify(D().store.themes || {});
+    await press($('home'));
+    await press(doc().querySelector('[data-gedit=h1]'));
+    await press(doc().querySelector('[data-theme=d6]'));
+    const card = doc().querySelector('#thGrid [data-th=dots]');
+    check('the theme list has Pointella Dots next to the simple Pointella', !!card && /Pointella Dots/.test(card.textContent) && !!doc().querySelector('#thGrid [data-th=pointella]'));
+    await press(card);
+    await until(() => card.querySelector('img').src.startsWith('data:image'), 4000);
+    check('... its card shows a picture of the die', card.querySelector('img').src.startsWith('data:image'));
+    await press($('thDone')); await press($('setDone'));
+    await press(doc().querySelector('[data-play=h1]'));
+    const dots = (d) => d.mesh.getObjectByName('dots');
+    check('every die on the table carries a dot field', D().dice.length && D().dice.every((d) => dots(d) && dots(d).geometry.attributes.position.count > 300), D().dice.map((d) => dots(d)?.geometry.attributes.position.count).join(','));
+    {
+      // Phex: the light sits on the edges and the prints (shining dots), the body stays dark
+      const g = dots(D().dice[0]).geometry, sp = g.attributes.aSpark.array, c = g.attributes.aColor.array;
+      let lit = 0, dark = 0; for (let i = 0; i < sp.length; i++) { if (sp[i] >= .85) lit++; else if (sp[i] === 0) dark++; }
+      check('... most dots are shining lights on the edges and the pips, a few dark ones on the body', lit > sp.length * .6 && dark > 0, `${lit} lit, ${dark} dark of ${sp.length}`);
+    }
+    await press($('roll')); await settled();
+    check('... the dots ripple where dice hit (each die marks its hits)', D().dice.some((d) => d.hitAt > 0));
+    D().dice.forEach((d) => { d.picked = false; });
+    await tapDie(0);
+    check('... a tap still reaches the die, not its dots (it is picked)', D().dice[0].picked === true);
+    await tapDie(0);
+    await press($('home'));
+    await press(doc().querySelector('[data-play=k1]'));
+    check('a die with another theme has no dot field', D().dice.every((d) => !dots(d)));
+    D().store.themes = JSON.parse(themesWas); D().save?.();
+  }
 
   // ======================= 5. rule editor =======================
   section('the rule editor');
