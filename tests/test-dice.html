@@ -88,7 +88,7 @@ try {
   check('the header is one thin line', header.getBoundingClientRect().height <= 60, header.getBoundingClientRect().height);
   check('the dot face sits in the header', !!$('face')?.querySelector('circle'));
   const cards = [...doc().querySelectorAll('[data-play]')];
-  check('eight games on cards: a free table and three support tables', cards.length === 11 && /free table/.test(doc().querySelector('[data-play=f1]')?.textContent) && ['h1', 'k1', 'c1'].every((id) => doc().querySelector(`[data-play=${id}]`)), cards.map((c) => c.textContent).join(' | '));
+  check('eight games on cards: a free table and three support tables', cards.length === 17 && /free table/.test(doc().querySelector('[data-play=f1]')?.textContent) && ['h1', 'k1', 'c1'].every((id) => doc().querySelector(`[data-play=${id}]`)), cards.map((c) => c.textContent).join(' | '));
   check('... and New game and New free table cards', !!doc().querySelector('[data-newgame="1"]') && !!doc().querySelector('[data-newgame=free]'));
 
   // ======================= 2. Crosses & pips =======================
@@ -396,6 +396,39 @@ try {
   await press($('cover'));
   check('... a tap shows it', $('cover').hidden && /^Sum \d+/.test(readout()), readout() + ' ' + D().dice.map((d) => d.T.id) + ' ' + D().dice.length);
   await press($('hideBtn'));
+
+  // ======================= 4g. traditional games =======================
+  section('traditional dice games: the table reads their scoring');
+  {
+    const ys = (ns) => Object.fromEntries(D().yachtScores(ns));
+    check('Yacht: five sixes are a Yacht (50)', ys([6, 6, 6, 6, 6]).Yacht === 50 && ys([6, 6, 6, 6, 6]).Sixes === 30);
+    check('... full house scores the sum, straights 30, four of a kind', ys([3, 3, 3, 5, 5])['Full house'] === 19 && ys([1, 2, 3, 4, 5])['Little straight'] === 30 && ys([2, 3, 4, 5, 6])['Big straight'] === 30 && ys([4, 4, 4, 4, 1])['Four of a kind'] === 16);
+    const tk = (ns) => D().tenkScore(ns).score;
+    check('Ten Thousand: 1 = 100, 5 = 50, three 1s = 1000, three 4s = 400, four 4s = 800', tk([1]) === 100 && tk([5]) === 50 && tk([1, 1, 1]) === 1000 && tk([4, 4, 4]) === 400 && tk([4, 4, 4, 4]) === 800);
+    check('... straight 1500, three pairs 750, nothing = bust', tk([1, 2, 3, 4, 5, 6]) === 1500 && tk([2, 2, 3, 3, 6, 6]) === 750 && tk([2, 3, 4, 6, 6, 3]) === 0);
+    const sc = (ns) => D().sccRead(ns);
+    check('Ship, Captain & Crew: 6-5-4 found, cargo is the other two', sc([6, 5, 4, 3, 2]).got === 3 && sc([6, 5, 4, 3, 2]).cargo === 5 && sc([5, 4, 3, 2, 1]).got === 0 && sc([6, 4, 4, 2, 1]).got === 1);
+    check('Mia: 2-1 is Mia, doubles, else high then low', D().miaRead([1, 2]) === 'Mia!' && D().miaRead([4, 4]) === 'Double 4' && D().miaRead([3, 6]) === '63');
+    const setPips = (vals) => D().dice.forEach((d, i) => { const F = d.S.faces.find((x) => D().valueOf({ T: d.T, face: x.f }) === 'pips:' + vals[i]); if (F) d.face = F.f; });
+    await press($('home'));
+    check('six traditional games on the cards', ['y1', 't1', 'p1', 'l1', 'n1', 'm1'].every((id) => doc().querySelector(`[data-play=${id}]`)));
+    await press(doc().querySelector('[data-play=y1]'));
+    await press($('roll')); await settled();
+    setPips([6, 6, 6, 6, 6]);
+    await tapDie(0); await press($('slots').querySelector('button.die'));
+    check('Yacht table: five sixes read "Yacht 50" first', readout().startsWith('Yacht 50'), readout());
+    await press($('home'));
+    await press(doc().querySelector('[data-play=t1]'));
+    await press($('roll')); await settled();
+    setPips([1, 1, 1, 5, 2, 3]); await tapDie(5); await press($('slots').querySelector('button.die'));
+    check('Ten Thousand table: 1-1-1-5 reads "Scores 1050"', readout().startsWith('Scores 1050'), readout());
+    await press($('home'));
+    await press(doc().querySelector('[data-play=m1]'));
+    await press($('roll')); await settled();
+    check('Mia table: the roll lands under a cover', !$('cover').hidden && readout() === '');
+    await press($('cover'));
+    check('... a tap shows its value', /^(Mia!|Double \d|\d\d)$/.test(readout()), readout());
+  }
 
   // ======================= 4f. Pointella head dice tower =======================
   section('the Pointella head dice tower');
