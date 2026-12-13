@@ -756,6 +756,9 @@ final class GameTools {
     static final int SCALE = 4;      // the grey screen: 1/4 of the screen's size
     static final int PATCH = 24;     // a step's picture: 24 x 24 grey pixels (96 screen pixels)
     private static final long STEP_WAIT_MS = 30_000;
+    // Fast (Phex 2026-12-13: "the game ain't that slow"): a short pause for ⏱ steps,
+    // a short settle after each tap, and the screen looked at again at once.
+    private static final long TAP_PAUSE_MS = 400, AFTER_TAP_MS = 250, LOOK_AGAIN_MS = 120;
 
     /** The game's recipes for the page: {active, list: [{id, name, google, avatar, steps}]} (no pictures). */
     String recipes(String pkg) {
@@ -987,8 +990,9 @@ final class GameTools {
         byte[] patch = Base64.decode(s.optString("patch"), Base64.NO_WRAP);
         int size = s.optInt("size", PATCH), x = s.optInt("x"), y = s.optInt("y");
         boolean find = s.optBoolean("find");
-        if (patch.length != size * size) { // taught without a picture (screen not readable then): tap after a pause
-            Thread.sleep(1500);
+        // ⏱ (screens that keep moving never match), or taught without a picture: just tap, after a short pause.
+        if (s.optBoolean("tap") || patch.length != size * size) {
+            Thread.sleep(TAP_PAUSE_MS);
             run(ChatSay.passCommand(x, y));
             return true;
         }
@@ -1003,14 +1007,14 @@ final class GameTools {
                         if (name != null) status("error", "Step " + k + ": two places look the same. Tap it yourself");
                         return false;
                     }
-                    if (f.same()) { run(ChatSay.passCommand(f.x, f.y)); Thread.sleep(700); return true; }
+                    if (f.same()) { run(ChatSay.passCommand(f.x, f.y)); Thread.sleep(AFTER_TAP_MS); return true; }
                 } else if (ScreenMatch.at(g, patch, size, x, y) <= ScreenMatch.SAME) {
                     run(ChatSay.passCommand(x, y));
-                    Thread.sleep(700);
+                    Thread.sleep(AFTER_TAP_MS);
                     return true;
                 }
             }
-            Thread.sleep(400);
+            Thread.sleep(LOOK_AGAIN_MS);
         }
         if (id == watchId && name != null) status("error", SwitchPlan.missing(k, n, name, waitMs));
         return false;
