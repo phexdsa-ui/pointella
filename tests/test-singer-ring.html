@@ -57,7 +57,7 @@ try {
   // The app's bridge, recording what the page asks.
   const calls = [];
   const called = (name) => calls.filter((c) => c === name).length;
-  win.AndroidSing = Object.fromEntries(['unfold', 'fold', 'close', 'quit', 'toast', 'perfStats']
+  win.AndroidSing = Object.fromEntries(['unfold', 'fold', 'close', 'quit', 'big', 'toast', 'perfStats']
     .map((name) => [name, () => { calls.push(name); return name === 'perfStats' ? '{}' : undefined; }]));
   const heard = [];
   for (const type of ['expression:set', 'lipsync:mic', 'touch:kick', 'impact:hit', 'camview:changed']) core.events.on(type, (e) => heard.push([type, e]));
@@ -274,6 +274,16 @@ try {
   calls.length = 0;
   await tap(disc('music'), { win });
   check('Music: full screen on the Library', called('unfold') === 1 && await until(() => doc.querySelector('.lib'), 2000));
+  win.singerFloat('full'); // the app, after unfold
+  const lib = doc.querySelector('.lib');
+  check('... the Library shows', await until(() => !lib.hidden, 1000));
+  check('... no way back yet', called('big') === 0);
+  doc.querySelector('.lib-close').click();
+  check('shut (or a song picked): back to the big singer, not the full screen singer (Phex)', called('big') === 1);
+  win.dotfaceLibrary(); // the Library opened in the full screen singer itself
+  await wait(100);
+  doc.querySelector('.lib-close').click();
+  check('... the Library opened from the full screen singer stays there when shut', called('big') === 1);
 
   section('closing');
   win.singerFloat('full');
