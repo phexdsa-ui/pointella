@@ -1,0 +1,168 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella Dice games test</title>
+<!--
+  Dice games (games/dice.html) in a phone-sized frame, played with simulated
+  touches. It needs the network: three.js and cannon-es come from jsdelivr.
+    1. the launcher: one thin header line, a card per game, the face
+    2. Crosses & pips: Roll throws, every die lands flat and reads a face;
+       a tap on a die puts it aside, only 1 cross and 1 pip die may go;
+       Roll again brings the aside dice back and throws all
+    3. D20 duel: no rerolls, chips (one die), Next player
+    4. Five dice: two rerolls, then a new turn
+    5. the rule editor: more rerolls shows on the game's card
+    6. ✕: in the app it calls Android.close, in a browser it goes to the
+       games hub, which lists Dice games
+  How the throws feel, and DiceActivity opening from the floater, are for
+  a phone.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 360px; height: 640px; border: 1px solid #345; display: block; margin: 8px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage, frameErrors } from './test-touch.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+for (const k of ['dicetable:v2', 'dicetable:best', 'dicetable:mute']) localStorage.removeItem(k);
+localStorage.setItem('dicetable:mute', '1');
+
+const frame = document.createElement('iframe');
+frame.src = '../games/dice.html';
+document.body.append(frame);
+const win = () => frame.contentWindow, doc = () => frame.contentDocument;
+const $ = (id) => doc().getElementById(id);
+const D = () => win().__dice;
+const press = async (el) => { await tap(el, { win: win() }); await wait(150); };
+const settled = () => until(() => !D().state().rolling, 20000);
+
+// A finger on a die: where its centre is on the table.
+async function tapDie(i) {
+  const d = D().dice[i], table = $('table');
+  const v = d.mesh.position.clone().project(D().camera), r = table.getBoundingClientRect();
+  await tap(table, { win: win(), at: { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } });
+  await wait(200);
+}
+// After a throw: every die on the table reads a face and lies flat.
+function landed(label) {
+  const dice = D().dice.filter((d) => !d.aside);
+  const read = dice.every((d) => D().valueOf(d) != null);
+  const flat = dice.every((d) => Math.abs(d.body.position.y) < 1.5);
+  check(`${label}: every die lies on the table and reads a face`, read && flat, dice.map((d) => D().valueOf(d)).join(','));
+}
+
+try {
+  const ready = await until(() => win()?.__diceReady, 30000);
+  check('the page loads (three.js and cannon-es from jsdelivr)', !!ready);
+  if (!ready) throw new Error('dice page did not load');
+  safeCapture(win());
+
+  // ======================= 1. launcher =======================
+  section('the launcher');
+  const header = doc().querySelector('header');
+  check('the header is one thin line', header.getBoundingClientRect().height <= 60, header.getBoundingClientRect().height);
+  check('the dot face sits in the header', !!$('face')?.querySelector('circle'));
+  const cards = [...doc().querySelectorAll('[data-play]')];
+  check('four games on cards', cards.length === 4, cards.map((c) => c.textContent).join(' | '));
+  check('... and a New game card', !!doc().querySelector('[data-newgame]'));
+
+  // ======================= 2. Crosses & pips =======================
+  section('Crosses & pips');
+  await press(doc().querySelector('[data-play=s1]'));
+  check('tapping its card opens the table', !$('play').hidden && $('launcher').hidden);
+  check('six dice: three crosses, three pip dice', D().dice.length === 6);
+  check('the title names the game', $('title').textContent === 'Crosses & pips');
+  await press($('roll'));
+  check('Roll throws', D().state().rolling);
+  check('... and they settle', await settled());
+  landed('first throw');
+  check('the button says Roll again', $('roll').textContent === 'Roll again');
+  await tapDie(0);
+  check('a tap on a cross puts it aside', D().dice[0].aside);
+  await tapDie(1);
+  check('a second cross may not go aside', !D().dice[1].aside, $('asideInfo').textContent);
+  check('... and it says so', /Only 1/.test($('asideInfo').textContent), $('asideInfo').textContent);
+  await wait(1700);
+  await tapDie(3);
+  check('a pip die may go aside', D().dice[3].aside);
+  check('two of two aside', /^2 of 2/.test($('asideInfo').textContent), $('asideInfo').textContent);
+  check('the aside tray shows two dice', $('slots').querySelectorAll('img').length === 2);
+  await press($('roll'));
+  check('Roll again clears the aside tray', D().dice.every((d) => !d.aside));
+  check('... and throws all six again', await settled());
+  landed('second throw');
+
+  // ======================= 3. D20 duel =======================
+  section('D20 duel');
+  await press($('home'));
+  check('⌂ goes back to the games', !$('launcher').hidden);
+  await press(doc().querySelector('[data-play=s4]'));
+  check('two D20s', D().dice.length === 2);
+  await press($('roll'));
+  await settled();
+  landed('duel throw');
+  check('no rerolls: the button is off', $('roll').disabled && $('roll').textContent === 'No rerolls', $('roll').textContent);
+  check('Next names player 2', $('next').textContent === 'Next: Player 2' && !$('next').hidden);
+  check('three chips each', $('chipLab').textContent === '3 chips left');
+  await press($('chipOne'));
+  check('Chip: one asks for a die', /Tap the die/.test($('chipLab').textContent));
+  await tapDie(0);
+  check('... the die is thrown again', await settled());
+  check('... and a chip is used', $('chipLab').textContent === '2 chips left', $('chipLab').textContent);
+  await press($('next'));
+  const on = $('players').querySelector('.on');
+  check('Next: it is player 2\'s turn', on?.textContent.startsWith('Player 2'), $('players').textContent);
+
+  // ======================= 4. Five dice =======================
+  section('Five dice');
+  await press($('home'));
+  await press(doc().querySelector('[data-play=s3]'));
+  await press($('roll'));
+  await settled();
+  await tapDie(0);
+  check('first reroll: Roll the rest', $('roll').textContent === 'Roll the rest', $('roll').textContent);
+  await press($('roll')); await settled();
+  check('the die put aside stays aside', D().dice[0].aside);
+  await press($('roll')); await settled();
+  check('after two rerolls: New turn', $('roll').textContent === 'New turn', $('roll').textContent);
+
+  // ======================= 5. rule editor =======================
+  section('the rule editor');
+  await press($('home'));
+  await press(doc().querySelector('[data-gedit=s4]'));
+  check('✎ opens the game\'s editor', $('setSheet').classList.contains('on'));
+  check('rerolls start at none', $('rRerolls').textContent.trim() === '0', $('rRerolls').textContent);
+  await press(doc().querySelector('[data-st="rerolls:1"]'));
+  check('+ gives one reroll', $('rRerolls').textContent.trim() === '1', $('rRerolls').textContent);
+  await press($('setDone'));
+  const duel = doc().querySelector('[data-play=s4]').textContent;
+  check('the card shows the new rule', /1 reroll/i.test(duel), duel);
+
+  // ======================= 6. ✕ =======================
+  section('✕');
+  const calls = [];
+  win().Android = { close: () => calls.push('close') };
+  await press($('quit'));
+  check('in the app ✕ calls Android.close', calls.length === 1);
+  check('no errors in the dice page', frameErrors(frame).length === 0, frameErrors(frame)[0]);
+  delete win().Android;
+  await press($('quit'));
+  const hub = await until(() => /\/games\/index\.html$/.test(frame.contentWindow.location.pathname) && doc().readyState === 'complete', 6000);
+  check('in a browser ✕ goes to the games hub', !!hub, frame.contentWindow.location.pathname);
+  await until(() => doc().body.textContent.includes('Dice games'), 3000);
+  const link = [...doc().querySelectorAll('a.game')].find((a) => a.textContent.includes('Dice games'));
+  check('the hub lists Dice games, linking dice.html', link?.getAttribute('href') === 'dice.html');
+} catch (err) {
+  check('the test itself ran to the end', false, err?.stack ?? String(err));
+} finally {
+  frame.remove();
+  restore();
+  t.done();
+}
+</script>
