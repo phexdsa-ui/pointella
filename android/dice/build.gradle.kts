@@ -8,7 +8,7 @@ plugins {
 val webDir = layout.buildDirectory.dir("generated/web")
 val copyWeb by tasks.registering(Sync::class) {
     from(rootProject.file("..")) {
-        include("games/dice.html", "test-errors.js", "media/fonts/*.ttf")
+        include("games/dice.html", "games/dice-head.js", "test-errors.js", "media/fonts/*.ttf")
     }
     from(rootProject.file("vendor")) {
         into("vendor")

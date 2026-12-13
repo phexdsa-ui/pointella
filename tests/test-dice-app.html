@@ -54,6 +54,12 @@ const saved = () => JSON.parse(localStorage.getItem('dicetable:v2') || 'null');
 
 try {
   // Last time: Five dice was being played, and the original game was deleted.
+  {
+    // the dice app packs only the files it names: every file the page imports must be among them
+    const page = await (await fetch('../games/dice.html')).text(), gradle = await (await fetch('../android/dice/build.gradle.kts')).text();
+    const own = [...page.matchAll(/from '\.\/([\w-]+\.js)'/g)].map((m) => 'games/' + m[1]);
+    check('the dice app packs every file the page imports', own.length > 0 && own.every((f) => gradle.includes(`"${f}"`)), own.join(', '));
+  }
   check('the page loads', !!await open('../games/dice.html'));
   const store = saved() ?? win().__dice.store;
   store.sets = store.sets.filter((g) => g.id !== 's1');

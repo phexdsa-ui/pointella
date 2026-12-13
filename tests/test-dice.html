@@ -182,6 +182,8 @@ try {
     check('... no other die moved, the mark is gone, Roll is free again', same(poses(a), others) && !$('table').querySelector('.mark') && !$('roll').disabled);
     await press($('slots').querySelector('button.die'));
     check('... put back, it lies as it was and is marked ↻ again', !a.aside && a.reroll && !!$('table').querySelector('.mark'));
+    const flight = { top: 0 };
+    const watchFlight = setInterval(() => { const v = a.body.velocity; flight.top = Math.max(flight.top, Math.hypot(v.x, v.z)); }, 5);
     await tapTable();
     {
       const m = $('table').querySelector('.mark,.pick');
@@ -189,6 +191,9 @@ try {
     }
     await settled();
     check('... a tap on the table throws just that one', D().state().rolls === n && same(poses(a), others) && !D().state().leaning);
+    clearInterval(watchFlight);
+    // Phex: the leaning die had "way too little power"; it is rolled in new, thrown across the table like a roll
+    check('... rolled in new with a real throw, not a little hop', flight.top > 5, `top speed ${flight.top.toFixed(1)}`);
   }
 
   // ======================= 3. D20 duel =======================
@@ -437,6 +442,14 @@ try {
     await press(doc().querySelector('[data-play=h1]'));
     const tw = D().tower;
     check('a dotted Pointella head lies at the top of the table', tw.on && tw.g.visible && tw.g.position.z < D().state().box.z0 + 2 && !!tw.g.getObjectByName('dots'));
+    {
+      const dots = tw.g.getObjectByName('dots'), n = dots.geometry.attributes.position.count, sc = tw.g.getObjectByName('sculpt');
+      check('... sculpted from the real Pointella face: thousands of face dots on a 3D face surface', n > 3000 && !!sc && sc.geometry.index.count > 3000, `${n} dots`);
+      const w = tw.head.x1 - tw.head.x0, l = tw.head.z1 - tw.head.z0;
+      check('... lying face up, longer (forehead to chin) than wide, raised in the middle', l > w * 1.2 && tw.head.y1 > .8, `w ${w.toFixed(2)} l ${l.toFixed(2)} h ${tw.head.y1.toFixed(2)}`);
+      const e = tw.eyes.map((m) => m.position.x);
+      check('... the eye dice sit left and right of the nose, in the upper half', e[0] < -.3 && e[1] > .3 && tw.eyes.every((m) => m.position.z < (tw.head.z0 + tw.head.z1) / 2));
+    }
     check('... two dice are its eyes', tw.eyes.length === 2 && tw.eyes.every((m) => m.scale.x > .1));
     const out = [];
     const watch = setInterval(() => D().dice.forEach((d, i) => { if (!out[i] && !d.inTower && D().state().rolling && d.body.position.z > tw.mouth.z - .6 && d.body.position.z < tw.mouth.z + .6) out[i] = 1; }), 5);
@@ -446,7 +459,8 @@ try {
     clearInterval(watch);
     check('... and come out of the mouth one by one', out.filter(Boolean).length === D().dice.length, `${out.filter(Boolean).length} of ${D().dice.length}`);
     const zc = tw.g.position.z;
-    check('... onto the table, none inside the head', D().dice.every((d) => { const p = d.body.position; return (p.x / 1.62) ** 2 + ((p.z - zc) / 1.18) ** 2 > 1; }));
+    const H = tw.head;
+    check('... onto the table, none inside the head', D().dice.every((d) => { const p = d.body.position; return p.x < H.x0 + .1 || p.x > H.x1 - .1 || p.z - zc < H.z0 + .1 || p.z - zc > H.z1 - .1; }));
     await until(() => tw.eyes.every((m) => m.scale.x > .1), 2000);
     check('... then the eyes are back', tw.eyes.every((m) => m.scale.x > .1));
     await press($('home'));
