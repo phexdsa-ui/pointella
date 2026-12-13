@@ -25,7 +25,7 @@
 </style>
 <pre id="out">running…</pre>
 <script type="module">
-import { createChecks, wait, until, tap, safeCapture, keepStorage, frameErrors } from './test-touch.js';
+import { createChecks, wait, until, tap, drag, safeCapture, keepStorage, frameErrors } from './test-touch.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -160,6 +160,14 @@ try {
     D().lean(a);
     const face = D().valueOf(a);
     check('a leaning die: marked ↻, Roll waits, a Reroll leaning pill', !!$('table').querySelector('.mark') && $('roll').disabled && !!$('rrBar').querySelector('[data-rr=lean]') && !$('rrBar').hidden);
+    {
+      // Phex: while a die leans, the table is locked on fixing that die; nothing throws the others.
+      const r = $('table').getBoundingClientRect(), all = poses(null);
+      await drag($('table'), { x: r.left + r.width * .3, y: r.bottom - 40 }, { x: r.left + r.width * .6, y: r.top + 60 }, { win: win() });
+      await wait(400);
+      check('... a swipe on the table throws nothing while it leans', !D().state().rolling && D().state().rolls === n && same(poses(null), all));
+      check('... only Reroll leaning is offered (no Reroll all)', $('rrBar').querySelectorAll('button').length === 1);
+    }
     await tapDie(D().dice.indexOf(a));
     await wait(300);
     check('... a tap on it puts it aside, it is not rerolled', a.aside && !D().state().rolling && D().state().rolls === n && D().valueOf(a) === face, `aside ${a.aside} rolling ${D().state().rolling}`);
@@ -167,6 +175,10 @@ try {
     await press($('slots').querySelector('button.die'));
     check('... put back, it lies as it was and is marked ↻ again', !a.aside && a.reroll && !!$('table').querySelector('.mark'));
     await press($('rrBar').querySelector('[data-rr=lean]'));
+    {
+      const m = $('table').querySelector('.mark,.pick');
+      check('... while it flies, no ↻ ring is left behind on the table', !D().state().rolling || !m || win().getComputedStyle(m).display === 'none');
+    }
     await settled();
     check('... Reroll leaning throws just that one', D().state().rolls === n && same(poses(a), others) && !D().state().leaning);
   }

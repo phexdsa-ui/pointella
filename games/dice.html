@@ -51,6 +51,7 @@ main{display:flex;flex-direction:column;gap:12px;padding:6px 16px 24px;max-width
 .table.done{animation:done .45s ease-out}
 .table.knock{animation:knock .18s ease-out}
 @keyframes knock{30%{transform:translateY(3px)}70%{transform:translateY(-1px)}}
+.table.moving .mark,.table.moving .pick,.table.moving .owner,.table.moving .chg{display:none}
 .mark{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px dotted #ffd166;color:#ffd166;display:grid;place-items:center;font:600 22px Fredoka,sans-serif;pointer-events:none;animation:markp 1.2s ease-in-out infinite;z-index:1}
 @keyframes markp{50%{transform:scale(1.12)}}
 @keyframes done{30%{border-color:var(--acc);box-shadow:0 0 0 1px #0a0e1f,0 0 46px rgba(64,140,255,.55),inset 0 0 70px rgba(64,140,255,.22)}}
@@ -547,10 +548,12 @@ function buildDice(){
  newGame();ui()}
 
 // ---------- throw & settle ----------
-function startSettle(){rolling=true;settleFrames=0;rollTime=0}
+function startSettle(){rolling=true;settleFrames=0;rollTime=0;$('table').classList.add('moving')}
+// Phex: while a die leans, the table is locked on fixing that die: nothing may throw the others.
+const leaningNow=()=>dice.some(d=>!d.aside&&d.reroll);
 function throwDice(list,sw){
- if(rolling||!list.length)return;
- rolls++;startSettle();nudges=0;thrown=true;clearRings();audio();removeExtras();list=list.filter(d=>dice.includes(d));list.forEach(d=>{unlockDie(d);d.reroll=false;d.changed=false;d.owner=null;d.exploded=false});
+ if(rolling||!list.length||leaningNow())return;
+ rolls++;startSettle();nudges=0;thrown=true;clearRings();audio();removeExtras();list=list.filter(d=>dice.includes(d));list.forEach(d=>{unlockDie(d);d.reroll=false;d.changed=false;d.owner=null;d.exploded=false});marks();
  if(tn.hidden){tn.covered=true;$('cover').hidden=false}closePicker();
  const n=list.length,cols=Math.min(4,n);
  let ox=0,oz=box.z1-.2,vx=0,vz=-1,sp=rnd(6,11);
@@ -658,7 +661,7 @@ let tn={p:0,used:0,round:1},chipsLeft=[],pickOne=false;
 function newGame(){const r=R();tn={p:0,used:0,round:1,role:0,rr:0,stage:0};stopTimer(true);chipsLeft=r.players.map(()=>r.chips);pickOne=false}
 const rerollsLeft=()=>{const r=R();return tn.used==0?1:r.rerolls<0?Infinity:r.rerolls-(tn.used-1)};
 function ui(){
- const leaning=dice.some(d=>!d.aside&&d.reroll),set=curSet(),r=R(),free=!!r.free,h=r.help,ta=dice.filter(d=>!d.aside),as=dice.filter(d=>d.aside),multi=r.players.length>1;
+ $('table').classList.toggle('moving',rolling);const leaning=dice.some(d=>!d.aside&&d.reroll),set=curSet(),r=R(),free=!!r.free,h=r.help,ta=dice.filter(d=>!d.aside),as=dice.filter(d=>d.aside),multi=r.players.length>1;
  $('title').textContent=set.name;document.title=set.name+' · Dice games';
  $('asideBox').hidden=r.asideMax<1;
  const sl=$('slots');sl.innerHTML='';as.forEach(d=>sl.appendChild(trayDie(d)));
@@ -674,10 +677,10 @@ function ui(){
  $('timer').hidden=!(free&&h.timer>0);timerUi();
  $('scoreBar').hidden=!(free&&h.score);$('scoreLab').textContent=r.players[tn.p]||'';
  const ch=chipsLeft[tn.p]||0;$('chipBar').hidden=!(r.chips>0&&tn.used>0&&!rolling);
- $('chipLab').textContent=pickOne?'Tap the die to reroll':ch+' chip'+(ch==1?'':'s')+' left';$('chipAll').hidden=!r.chipAll;$('chipOne').hidden=!r.chipOne;$('chipAll').disabled=$('chipOne').disabled=ch<1||pickOne;
+ $('chipLab').textContent=pickOne?'Tap the die to reroll':ch+' chip'+(ch==1?'':'s')+' left';$('chipAll').hidden=!r.chipAll;$('chipOne').hidden=!r.chipOne;$('chipAll').disabled=$('chipOne').disabled=ch<1||pickOne||leaningNow();
  if(free){const sc=scores();$('players').innerHTML=(h.turns||h.score?r.players.map((n,i)=>`<div data-pl="${i}" class="${(h.turns&&multi)||h.score&&multi?i==tn.p?'on':'':''}">${esc(n)}${h.score?` <b class="sc">${sc[i]||0}</b>`:''}</div>`).join(''):'')+(h.round?`<div class="rnd">Round ${tn.round}</div>`:'')}
  else $('players').innerHTML=multi||r.chips>0?r.players.map((n,i)=>`<div class="${i==tn.p?'on':''}">${esc(n)}${r.chips>0?' '+Array.from({length:r.chips},(_,k)=>`<i class="${k<chipsLeft[i]?'':'used'}"></i>`).join(''):''}</div>`).join(''):'';
- $('hint').textContent=!dice.length?'This game has no dice yet. Edit it from the games screen.':leaning?'A die is leaning: Reroll leaning, or put it aside.':'';tipUi();
+ $('hint').textContent=!dice.length?'This game has no dice yet. Edit it from the games screen.':leaning?'A die is leaning. Only that die can change now: Reroll leaning, or put it aside.':'';tipUi();
  const nums=dice.map(d=>faceNum(valueOf(d))),allNum=dice.length&&nums.every(v=>v!==null);
  {const ro=$('readout'),show=(r.readers.length||r.tags.length)&&rolls&&!rolling&&!leaning&&!tn.covered;if(show){const x=readRoll();ro.innerHTML=esc(x.line)+(x.tags.length?(x.line?' · ':'')+'<em>'+esc(x.tags.join(' · '))+'</em>':'')+(x.note?'<small>'+esc(x.note)+'</small>':'')}else ro.innerHTML='';
   $('roleBar').hidden=r.roles.length<2;$('roleSeg').innerHTML=r.roles.slice(0,2).map((n,i)=>`<button data-role="${i}" aria-pressed="${(tn.role||0)==i}">${esc(n)}</button>`).join('');
@@ -716,7 +719,7 @@ table.addEventListener('pointerdown',e=>{downAt={x:e.clientX,y:e.clientY,t:perfo
 table.addEventListener('pointercancel',()=>{downAt=null});
 table.addEventListener('pointerup',e=>{if(!downAt)return;const st=downAt;downAt=null;const dx=e.clientX-st.x,dy=e.clientY-st.y,dist=Math.hypot(dx,dy),dt=Math.max(16,performance.now()-st.t);
  // swipe: throw the dice on the table from where the finger started, the way it moved
- if(dist>40&&dt<700){if(rolling||!R().show.swipe||pickOne)return;rollMain({px:st.x,py:st.y,dx:dx/dist,dz:dy/dist,sp:Math.min(17,Math.max(6,dist/dt*8))});return}
+ if(dist>40&&dt<700){if(rolling||!R().show.swipe||pickOne||leaningNow())return;rollMain({px:st.x,py:st.y,dx:dx/dist,dz:dy/dist,sp:Math.min(17,Math.max(6,dist/dt*8))});return}
  if(dist>12)return;
  const r=table.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
  const hit=ray.intersectObjects(dice.filter(d=>!d.aside).map(d=>d.mesh))[0];if(!hit)return;const d=hit.object.userData.d;
@@ -852,15 +855,16 @@ function rrUi(){const r=R(),bar=$('rrBar'),hits=r.readers.find(x=>x.k=='hits'),l
  bar.hidden=!show;if(!show){bar.innerHTML='';return}
  const tab=dice.filter(d=>!d.aside),picked=tab.filter(d=>d.picked),b=[];
  if(lean.length)b.push(`<button class="pill sm" data-rr="lean">↻ Reroll leaning${lean.length>1?' ('+lean.length+')':''}</button>`);
- if(lean.length&&!(r.tap=='pick'||hits||r.rerollFaces.length)){bar.innerHTML=b.join('');return}
+ if(lean.length){bar.innerHTML=b.join('');return}
  if(r.tap=='pick')b.push(`<button class="pill sm" data-rr="pick" ${picked.length?'':'disabled'}>Reroll ${picked.length||''} picked</button>`);
  if(hits){const m=readRoll().miss.length;b.push(`<button class="pill alt sm" data-rr="miss" ${m?'':'disabled'}>Reroll misses${m?' ('+m+')':''}</button>`)}
  r.rerollFaces.forEach(f=>{const n=tab.filter(d=>isFace(d,f)).length;b.push(`<button class="pill alt sm" data-rr="face" data-f="${esc(f)}" ${n?'':'disabled'}>Reroll ${esc(f)}s${n?' ('+n+')':''}</button>`)});
  b.push(`<button class="pill alt sm" data-rr="all">Reroll all</button>`);bar.innerHTML=b.join('')}
 $('rrBar').addEventListener('click',e=>{const b=e.target.closest('[data-rr]');if(!b||rolling)return;const tab=dice.filter(d=>!d.aside),k=b.dataset.rr;
  if(k=='lean')return rerollLeaning(tab.filter(d=>d.reroll));
+ if(leaningNow())return;
  rerollSet(k=='pick'?tab.filter(d=>d.picked):k=='miss'?readRoll().miss:k=='face'?tab.filter(d=>isFace(d,b.dataset.f)):tab)});
-$('chainBtn').addEventListener('click',()=>{if(rolling)return;const ch=R().readers.find(x=>x.k=='chain');if(!ch)return;const st=stagesOf(ch),i=tn.stage||0;
+$('chainBtn').addEventListener('click',()=>{if(rolling||leaningNow())return;const ch=R().readers.find(x=>x.k=='chain');if(!ch)return;const st=stagesOf(ch),i=tn.stage||0;
  if(i+1>=st.length){chainN=null;rebuildKeep();tn.stage=0;ui();return}
  const h=readRoll().hits;if(!h)return;chainN=h;rebuildKeep();tn.stage=i+1;tn.rr=0;throwDice(dice)});
 // rebuild the dice for a new count, keeping the turn, the roll count and the log
@@ -875,7 +879,7 @@ $('poolBar').addEventListener('click',e=>{const b=e.target.closest('[data-pool]'
 
 // ---------- turns, rerolls, chips ----------
 function bringBack(){dice.forEach(d=>{if(d.aside){d.aside=false;world.addBody(d.body)}})}
-function rollMain(sw){const r=R();if(rolling||!dice.length)return;pickOne=false;tn.rr=0;dice.forEach(d=>d.picked=false);
+function rollMain(sw){const r=R();if(rolling||!dice.length||leaningNow())return;pickOne=false;tn.rr=0;dice.forEach(d=>d.picked=false);
  if(chainN!=null||tn.stage){chainN=null;rebuildKeep();tn.stage=0}
  if(rerollsLeft()<=0){if(r.players.length>1)return;tn.used=0}
  if(r.roll=='all'||tn.used==0){bringBack();throwDice(dice,sw)}else throwDice(dice.filter(d=>!d.aside),sw);
@@ -921,8 +925,8 @@ $('tip').addEventListener('pointerdown',e=>{e.stopPropagation();$('tip').hidden=
 $('roll').addEventListener('click',()=>rollMain());
 $('all').addEventListener('click',()=>{if(rolling)return;if(R().free){bringBack();throwDice(dice);tn.used++;ui();return}tn.used=0;rollMain()});
 $('next').addEventListener('click',nextPlayer);
-$('chipAll').addEventListener('click',()=>{if(rolling||chipsLeft[tn.p]<1)return;chipsLeft[tn.p]--;bringBack();throwDice(dice);ui()});
-$('chipOne').addEventListener('click',()=>{if(rolling||chipsLeft[tn.p]<1)return;pickOne=true;ui()});
+$('chipAll').addEventListener('click',()=>{if(rolling||leaningNow()||chipsLeft[tn.p]<1)return;chipsLeft[tn.p]--;bringBack();throwDice(dice);ui()});
+$('chipOne').addEventListener('click',()=>{if(rolling||leaningNow()||chipsLeft[tn.p]<1)return;pickOne=true;ui()});
 
 // ---------- launcher: game cards; playing locks the game ----------
 const ruleText=g=>{const r=g.rules,p=[];p.push(g.dice.length+' dice');
