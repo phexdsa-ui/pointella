@@ -34,4 +34,25 @@ public class UpdaterTest {
         assertEquals("an older release on GitHub is no news", "Build 156 · the newest", Updater.buildLine(10156, 10154));
         assertEquals("Build unknown", Updater.buildLine(-1, 10156));
     }
+
+    @Test public void stepsAreJsonForTheBubble() {
+        assertEquals("{\"stage\":\"download\",\"build\":72,\"pct\":42}", Updater.step("download", 72, 42, null));
+        assertEquals("{\"stage\":\"check\",\"build\":0,\"pct\":-1}", Updater.step("check", -3, -1, null));
+        assertEquals("{\"stage\":\"fail\",\"build\":72,\"pct\":-1,\"text\":\"HTTP 404 \\\"x\\\"\\nnext\"}",
+                Updater.step("fail", 72, -1, "HTTP 404 \"x\"\nnext"));
+    }
+
+    @Test public void quoteKeepsTheJsSafe() {
+        assertEquals("\"a\\\\b\\u2028c\\u0001\"", Updater.quote("a\\b\u2028c\u0001"));
+    }
+
+    @Test public void percentOfTheDownload() {
+        assertEquals(0, Updater.percent(0, 1000));
+        assertEquals(42, Updater.percent(420, 1000));
+        assertEquals(100, Updater.percent(1000, 1000));
+        assertEquals("never past 100", 100, Updater.percent(2000, 1000));
+        assertEquals("size not known", -1, Updater.percent(500, -1));
+        assertEquals(-1, Updater.percent(500, 0));
+        assertEquals("big files do not overflow", 50, Updater.percent(3_000_000_000L, 6_000_000_000L));
+    }
 }

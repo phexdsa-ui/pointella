@@ -12,8 +12,14 @@
   the build; a tap on it asks the app to update (Android.update) and is not
   a kick; × hides it and that build never asks again, a newer one does; up to
   date shows nothing; the menu holds it back and it comes once the menu is
-  shut. The app's side (the release read, the 6 h repeat) is UpdaterTest
-  (JVM) and the phone's.
+  shut. It stays until another bubble takes its place (Phex 2026-12-13): the
+  red error bubble covers it, and it is back once that is closed.
+  While the update runs (the app's steps through dotface.updating, as
+  Updater.step sends them) the bubble says how it goes with a row of dots,
+  the face scans itself bottom to top and its dots turn with the progress;
+  a failure is red and a tap tries again.
+  The app's side (the release read, the 6 h repeat, the steps' JSON) is
+  UpdaterTest (JVM) and the phone's.
 -->
 <style>
   html, body { margin: 0; background: #000; color: #cde; }
@@ -25,6 +31,7 @@
 <script type="module">
 import { createChecks, wait, until, tap, openOverlay, frameErrors, keepStorage } from './test-touch.js';
 import { SKIP_KEY, buildOf } from '../src/app/update-notice.js';
+import { colorAt, levelOf, PERIOD } from '../src/app/update-scan.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -78,20 +85,96 @@ try {
     b.left >= face.left && b.right <= face.right && b.top >= face.top && b.bottom < face.top + face.height / 2, JSON.stringify(b));
   check('... it can be tapped', getComputedStyle(bubble).pointerEvents === 'auto');
 
+  section('it stays');
+  // Phex 2026-12-13: the bubble went by itself after 15 s; it has to stay
+  // until another bubble replaces it.
+  await wait(16500);
+  check('16 s later it is still there', seen());
+
+  section('the red error bubble takes its place');
+  const oopsEl = doc.getElementById('oops');
+  const oopsSeen = () => getComputedStyle(oopsEl).display !== 'none';
+  win.dotface.error('Pointella stopped last time');
+  await wait(300);
+  check('an error: the red bubble shows', oopsSeen());
+  check('... and the update bubble gives way (one bubble at a time)', !seen());
+  await tap(oopsEl.querySelector('.oo-x'), { win });
+  await wait(350);
+  check('the red bubble closed', !oopsSeen());
+  check('... the update bubble is back', seen() && /build 72/.test(bubble.textContent), bubble.textContent);
+
+  section('updating');
+  const fx = () => win.dotface.updateScan();
+  win.__fx = win.dotface.effects(); // the renderer's effects: scan [y, width, strength, boost], tint [r, g, b, mix]
   await tap(bubble.querySelector('.ub-text'), { win });
   await wait(300);
   check('a tap on it asks the app to update', app.called('update').length === 1);
-  check('... and the bubble goes', !seen());
   check('... it was not taken as a tap off the face (no menu close)', app.called('closeMenu').length === 0);
+  check('... the bubble stays and says it is getting the build', seen() && /Getting build 72/.test(bubble.textContent), bubble.textContent);
+  const dotRow = bubble.querySelector('.ub-dots');
+  check('... with a row of ten dots that wave', getComputedStyle(dotRow).display === 'flex'
+    && dotRow.children.length === 10 && bubble.classList.contains('wave')
+    && getComputedStyle(dotRow.children[0]).animationName === 'ub-wave', getComputedStyle(dotRow.children[0]).animationName);
+  check('... no × while it runs', getComputedStyle(bubble.querySelector('.ub-x')).display === 'none');
+  check('... the face scans itself', fx().on === true);
+  // The scan band moves up the face (renderer.effects.scan[0] is its height).
+  await tap(bubble.querySelector('.ub-text'), { win });
+  await wait(200);
+  check('a tap while it runs does not start another', app.called('update').length === 1);
+
+  win.dotface.updating({ stage: 'download', build: 72, pct: 10 });
+  await wait(1500);
+  const tint10 = Array.from(win.__fx.tint);
+  check('download: it says how far', /Downloading build 72 · 10%/.test(bubble.textContent), bubble.textContent);
+  check('... one dot of ten is blue', dotRow.querySelectorAll('i.on').length === 1 && !bubble.classList.contains('wave'),
+    dotRow.querySelectorAll('i.on').length);
+  check('... the dots of the face take the progress colour', tint10[3] > 0.5, tint10.join());
+  win.dotface.updating({ stage: 'download', build: 72, pct: 42 });
+  await wait(200);
+  check('42%: four dots', /42%/.test(bubble.textContent) && dotRow.querySelectorAll('i.on').length === 4, bubble.textContent);
+  win.dotface.updating({ stage: 'download', build: 72, pct: 90 });
+  await wait(2500);
+  const tint90 = Array.from(win.__fx.tint);
+  check('90%: nine dots', dotRow.querySelectorAll('i.on').length === 9);
+  check('... the face has turned towards mint', Math.abs(tint90[1] - tint10[1]) > 0.1 && tint90[1] > tint90[0],
+    `${tint10.slice(0, 3).map((v) => v.toFixed(2))} -> ${tint90.slice(0, 3).map((v) => v.toFixed(2))}`);
+  // The band went from low to high (and around again).
+  const band = [];
+  for (let i = 0; i < 12; i++) { band.push(win.__fx.scan[0]); await wait(PERIOD * 1000 / 12); }
+  const rises = band.slice(1).filter((y, i) => y > band[i]).length;
+  check('... a band of light goes up the face, again and again', rises >= 8 && rises < 12 && win.__fx.scan[2] >= 0,
+    band.map((y) => y.toFixed(2)).join(' '));
+
+  win.dotface.updating({ stage: 'install', build: 72, pct: -1 });
+  await wait(200);
+  check('install: it says so and the dots wave', /Installing build 72/.test(bubble.textContent) && bubble.classList.contains('wave'), bubble.textContent);
+
+  section('it failed');
+  win.dotface.updating({ stage: 'fail', build: 72, pct: -1, text: 'cancelled' });
+  await wait(300);
+  check('failed: the bubble turns red and says why', seen() && bubble.classList.contains('bad')
+    && getComputedStyle(bubble).backgroundColor === 'rgb(255, 107, 107)' && /Update failed: cancelled\. Tap to try again/.test(bubble.textContent),
+    `${getComputedStyle(bubble).backgroundColor} ${bubble.textContent}`);
+  check('... the face stops scanning', fx().on === false);
+  check('... and the next check does not hide it', (win.dotface.update({ latest: 10072, mine: 10070 }), seen() && bubble.classList.contains('bad')));
+  await tap(bubble.querySelector('.ub-text'), { win });
+  await wait(300);
+  check('a tap tries again', app.called('update').length === 2 && /Getting build 72/.test(bubble.textContent), bubble.textContent);
+  win.dotface.updating({ stage: 'uptodate', build: 72, pct: -1 });
+  await wait(1500);
+  check('up to date after all: the bubble goes', !seen());
+  check('... and the face is its own colour again', fx().on === false && win.__fx.tint[3] < 0.2, win.__fx.tint[3]);
 
   section('not now');
+  win.dotface.update({ latest: 10072, mine: 10070 });
+  await wait(350);
   win.dotface.update({ latest: 10072, mine: 10070 });
   await wait(350);
   check('the next check: it asks again', seen());
   await tap(bubble.querySelector('.ub-x'), { win });
   await wait(300);
   check('× hides it', !seen());
-  check('... without updating', app.called('update').length === 1);
+  check('... without updating', app.called('update').length === 2);
   check('... and remembers that build', localStorage.getItem(SKIP_KEY) === '10072', localStorage.getItem(SKIP_KEY));
   win.dotface.update({ latest: 10072, mine: 10070 });
   await wait(350);
@@ -150,7 +233,9 @@ try {
   await wait(300);
   await tap(doc.getElementById('c'), { win });
   await wait(200);
-  check('a tap on the face does not update', app.called('update').length === 1);
+  check('a tap on the face does not update', app.called('update').length === 2);
+  check('the progress colours run peri, sky, mint', colorAt(0).join() !== colorAt(1).join() && colorAt(1)[1] > colorAt(1)[0]
+    && levelOf({ stage: 'download', pct: 50 }) > levelOf({ stage: 'check' }) && levelOf({ stage: 'install' }) === 1);
   check('no errors', frameErrors(frame).length === 0, frameErrors(frame)[0]);
   frame.remove();
 } catch (err) {

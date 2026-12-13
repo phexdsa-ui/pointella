@@ -11,11 +11,14 @@
 //
 //   const oops = createOops({ el, app });
 //   oops.say(text)  oops.shown  oops.texts  oops.hide()
+//   oops.onChange((shown) => {})   it came or went (the update bubble gives way)
 
 const MAX = 6; // errors kept in the details
 
 export function createOops({ el, app = globalThis.Android, win = globalThis } = {}) {
   const texts = [];
+  const watchers = [];
+  const changed = (on) => { for (const w of watchers) { try { w(on); } catch { /* not ours */ } } };
   el.innerHTML = '<div class="oo-head"><span class="oo-face">😵</span><span class="oo-say"></span></div>'
     + '<pre class="oo-more" hidden></pre><button type="button" class="oo-x" aria-label="Close">×</button>';
   el.setAttribute('role', 'alert');
@@ -36,13 +39,17 @@ export function createOops({ el, app = globalThis.Android, win = globalThis } = 
     if (texts.length > MAX) texts.shift();
     if (tell) { try { app?.pageError?.(t); } catch { /* no app */ } }
     render();
+    const was = el.classList.contains('show');
     el.classList.add('show');
+    if (!was) changed(true);
   }
 
   function hide() {
+    const was = el.classList.contains('show');
     el.classList.remove('show');
     more.hidden = true;
     texts.length = 0;
+    if (was) changed(false);
   }
 
   el.addEventListener('click', (e) => {
@@ -64,6 +71,7 @@ export function createOops({ el, app = globalThis.Android, win = globalThis } = 
   return {
     say: (text) => add(text),
     hide,
+    onChange(fn) { watchers.push(fn); if (el.classList.contains('show')) fn(true); },
     get shown() { return el.classList.contains('show'); },
     get texts() { return texts.slice(); },
   };

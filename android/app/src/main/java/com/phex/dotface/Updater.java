@@ -36,6 +36,52 @@ final class Updater {
     private static final String TAG = "PointellaUpdate";
     private static volatile boolean busy;
 
+    /**
+     * How an update goes, for the floater's bubble (src/app/update-notice.js,
+     * dotface.updating): one JSON step each time (see step()). OverlayService
+     * listens while it runs; null = nobody listens.
+     */
+    interface Progress { void step(String json); }
+    static volatile Progress listener;
+
+    private static void tell(String json) {
+        Progress p = listener;
+        if (p == null) return;
+        try { p.step(json); } catch (RuntimeException e) { Log.w(TAG, "progress", e); }
+    }
+
+    /**
+     * One step for the page: {"stage":..., "build":N, "pct":P, "text":...}.
+     * stage: check (looking), download (pct 0..100, -1 = size not known),
+     * install (handed to Android), ask (the person must do something first,
+     * text says what), fail (text says why), uptodate.
+     */
+    static String step(String stage, long build, int pct, String text) {
+        StringBuilder b = new StringBuilder("{\"stage\":").append(quote(stage))
+                .append(",\"build\":").append(Math.max(0, build))
+                .append(",\"pct\":").append(pct);
+        if (text != null) b.append(",\"text\":").append(quote(text));
+        return b.append('}').toString();
+    }
+
+    /** Whole percent of done out of total, 0..100; -1 when the total is not known. */
+    static int percent(long done, long total) {
+        if (total <= 0) return -1;
+        return (int) Math.max(0, Math.min(100, done * 100 / total));
+    }
+
+    /** A JSON string (no org.json: the JVM tests have no Android). */
+    static String quote(String s) {
+        StringBuilder b = new StringBuilder("\"");
+        for (char c : s.toCharArray()) {
+            if (c == '"' || c == '\\') b.append('\\').append(c);
+            else if (c == '\n') b.append("\\n");
+            else if (c < 0x20 || c == 0x2028 || c == 0x2029) b.append(String.format("\\u%04x", (int) c));
+            else b.append(c);
+        }
+        return b.append('"').toString();
+    }
+
     private Updater() { }
 
     /** Checks for a newer build and installs it; says what happens in toasts. */
@@ -43,25 +89,30 @@ final class Updater {
         Context ctx = app.getApplicationContext();
         if (busy) { toast(ctx, "The update is already on its way"); return; }
         busy = true;
+        tell(step("check", 0, -1, null));
         new Thread(() -> {
+            long latest = 0;
             try {
                 long mine = versionCode(ctx);
-                long latest = latest();
+                latest = latest();
                 if (latest <= mine) {
                     toast(ctx, "Pointella is up to date (build " + build(mine) + ")");
+                    tell(step("uptodate", build(mine), -1, null));
                     return;
                 }
                 if (Build.VERSION.SDK_INT >= 26 && !ctx.getPackageManager().canRequestPackageInstalls()) {
                     toast(ctx, "Allow Pointella to install apps, then tap Update again");
+                    tell(step("ask", build(latest), -1, "Allow Pointella to install apps, then tap here again"));
                     ctx.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                             Uri.parse("package:" + ctx.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                     return;
                 }
                 toast(ctx, "Downloading build " + build(latest) + "…");
-                install(ctx);
+                install(ctx, build(latest));
             } catch (Exception e) {
                 Log.w(TAG, "update", e);
                 toast(ctx, "Update failed: " + e.getMessage());
+                tell(step("fail", latest > 0 ? build(latest) : 0, -1, String.valueOf(e.getMessage())));
             } finally {
                 busy = false;
             }
@@ -142,7 +193,7 @@ final class Updater {
     }
 
     /** Streams the APK into a PackageInstaller session and commits it. */
-    private static void install(Context ctx) throws IOException {
+    private static void install(Context ctx, long build) throws IOException {
         PackageInstaller pi = ctx.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(ctx.getPackageName());
@@ -150,9 +201,18 @@ final class Updater {
         int id = pi.createSession(params);
         try (PackageInstaller.Session session = pi.openSession(id)) {
             HttpURLConnection c = open(APK, null);
-            try (InputStream in = c.getInputStream(); OutputStream out = session.openWrite("pointella.apk", 0, c.getContentLengthLong())) {
+            long total = c.getContentLengthLong();
+            try (InputStream in = c.getInputStream(); OutputStream out = session.openWrite("pointella.apk", 0, total)) {
                 byte[] buf = new byte[64 * 1024];
-                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                long done = 0;
+                int told = Integer.MIN_VALUE;
+                tell(step("download", build, percent(0, total), null));
+                for (int n; (n = in.read(buf)) > 0; ) {
+                    out.write(buf, 0, n);
+                    done += n;
+                    int pct = percent(done, total);
+                    if (pct != told) { tell(step("download", build, pct, null)); told = pct; }
+                }
                 session.fsync(out);
             } finally {
                 c.disconnect();
@@ -160,6 +220,7 @@ final class Updater {
             new Prefs(ctx).restartAfterUpdate(true);
             Intent done = new Intent(ctx, Done.class);
             int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+            tell(step("install", build, -1, null));
             session.commit(PendingIntent.getBroadcast(ctx, id, done, flags).getIntentSender());
         } catch (IOException | RuntimeException e) {
             pi.abandonSession(id);
@@ -182,6 +243,7 @@ final class Updater {
                 new Prefs(ctx).restartAfterUpdate(false);
                 String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
                 Toasts.show(ctx, "Update not installed" + (msg != null ? ": " + msg : ""));
+                tell(step("fail", 0, -1, status == PackageInstaller.STATUS_FAILURE_ABORTED ? "cancelled" : "not installed" + (msg != null ? ": " + msg : "")));
             }
         }
     }
