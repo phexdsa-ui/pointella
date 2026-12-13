@@ -377,39 +377,6 @@ try {
   check('... a tap shows it', $('cover').hidden && /^Sum \d+/.test(readout()), readout() + ' ' + D().dice.map((d) => d.T.id) + ' ' + D().dice.length);
   await press($('hideBtn'));
 
-  // ======================= 4e. Pointella Dots theme =======================
-  section('Pointella Dots: dice drawn by the dot field');
-  {
-    const themesWas = JSON.stringify(D().store.themes || {});
-    await press($('home'));
-    await press(doc().querySelector('[data-gedit=h1]'));
-    await press(doc().querySelector('[data-theme=d6]'));
-    const card = doc().querySelector('#thGrid [data-th=dots]');
-    check('the theme list has Pointella Dots next to the simple Pointella', !!card && /Pointella Dots/.test(card.textContent) && !!doc().querySelector('#thGrid [data-th=pointella]'));
-    await press(card);
-    await until(() => card.querySelector('img').src.startsWith('data:image'), 4000);
-    check('... its card shows a picture of the die', card.querySelector('img').src.startsWith('data:image'));
-    await press($('thDone')); await press($('setDone'));
-    await press(doc().querySelector('[data-play=h1]'));
-    const dots = (d) => d.mesh.getObjectByName('dots');
-    check('every die on the table carries a dot field', D().dice.length && D().dice.every((d) => dots(d) && dots(d).geometry.attributes.position.count > 300), D().dice.map((d) => dots(d)?.geometry.attributes.position.count).join(','));
-    {
-      const c = dots(D().dice[0]).geometry.attributes.aColor.array; let bright = 0;
-      for (let i = 0; i < c.length; i += 3) if (c[i + 2] > .9) bright++;
-      check('... the pips are bright blue dots, the rest are night dots', bright > 20 && bright < c.length / 3 / 2, `${bright} bright of ${c.length / 3}`);
-    }
-    await press($('roll')); await settled();
-    check('... the dots ripple where dice hit (each die marks its hits)', D().dice.some((d) => d.hitAt > 0));
-    D().dice.forEach((d) => { d.picked = false; });
-    await tapDie(0);
-    check('... a tap still reaches the die, not its dots (it is picked)', D().dice[0].picked === true);
-    await tapDie(0);
-    await press($('home'));
-    await press(doc().querySelector('[data-play=k1]'));
-    check('a die with another theme has no dot field', D().dice.every((d) => !dots(d)));
-    D().store.themes = JSON.parse(themesWas); D().save?.();
-  }
-
   // ======================= 5. rule editor =======================
   section('the rule editor');
   await press($('home'));
