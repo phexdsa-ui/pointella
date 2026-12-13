@@ -767,6 +767,15 @@ public class OverlayService extends Service {
         wm.updateViewLayout(frame, lp);
     }
 
+    /** Games › Dice (DiceActivity). */
+    private void openDice() {
+        try {
+            startActivity(new Intent(this, DiceActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        } catch (RuntimeException e) {
+            Toasts.show(this, "The dice did not open: " + e.getMessage());
+        }
+    }
+
     /** The IG event page (game mode › More › Event, and again after a job). */
     private void openIgEvent() {
         try {
@@ -1395,6 +1404,8 @@ public class OverlayService extends Service {
             }), 400); });
         }
         /** Has that game's chat been taught (Say › Taps)? */
+        /** Games › Dice: the dice games page in a screen of its own (DiceActivity). */
+        @JavascriptInterface public void openDice() { main.post(OverlayService.this::openDice); }
         /** IG only: opens the event helper screen (IgEventActivity). */
         @JavascriptInterface public void igEvent() { main.post(OverlayService.this::openIgEvent); }
         @JavascriptInterface public boolean gameTaught(String game) { return !new Prefs(OverlayService.this).chatTaps(game == null ? "" : game).isEmpty(); }

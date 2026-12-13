@@ -11,3 +11,10 @@ export const GAME_LIST = [
   { name: 'pool', icon: '🎱', title: 'Pool', board: 'pool', about: 'The face is the cue ball. Pull back and shoot, alone or two players.' },
   { name: 'herd', icon: '🐄', title: 'Herd Guard', board: 'herd-guard', about: 'Keep the herd safe from the lumberjacks.' },
 ];
+
+// Games that are pages of their own (no dot face, not in overlay.html's GAMES):
+// the hub links games/<page>; in the app the floater's Games ring opens them
+// in a screen of their own (app.openDice -> DiceActivity).
+export const PAGE_GAMES = [
+  { name: 'dice', icon: '🎲', title: 'Dice games', page: 'dice.html', about: 'A 3D dice table: pick a game, throw, put dice aside, play with chips. Make your own dice and rules.' },
+];
