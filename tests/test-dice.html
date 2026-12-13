@@ -69,8 +69,8 @@ try {
   check('the header is one thin line', header.getBoundingClientRect().height <= 60, header.getBoundingClientRect().height);
   check('the dot face sits in the header', !!$('face')?.querySelector('circle'));
   const cards = [...doc().querySelectorAll('[data-play]')];
-  check('four games on cards', cards.length === 4, cards.map((c) => c.textContent).join(' | '));
-  check('... and a New game card', !!doc().querySelector('[data-newgame]'));
+  check('five games on cards, one a free table', cards.length === 5 && /free table/.test(doc().querySelector('[data-play=f1]')?.textContent), cards.map((c) => c.textContent).join(' | '));
+  check('... and New game and New free table cards', !!doc().querySelector('[data-newgame="1"]') && !!doc().querySelector('[data-newgame=free]'));
 
   // ======================= 2. Crosses & pips =======================
   section('Crosses & pips');
@@ -78,6 +78,15 @@ try {
   check('tapping its card opens the table', !$('play').hidden && $('launcher').hidden);
   check('six dice: three crosses, three pip dice', D().dice.length === 6);
   check('the title names the game', $('title').textContent === 'Crosses & pips');
+  check('no how-to text on the table', $('hint').textContent === '', $('hint').textContent);
+  check('the tip is closed', $('tip').hidden);
+  await press($('help'));
+  const tip = $('tip').textContent;
+  check('? opens the tip with how to throw', !$('tip').hidden && /Swipe on the table/.test(tip), tip);
+  check('... and the aside rule and jokers', /up to 2 \(1 Cross die \+ 1 Pip die with \?\)/.test(tip) && /Jokers: black cross, \?/.test(tip), tip);
+  check('? did not throw the dice', !D().state().rolling && !D().state().rolls);
+  await press($('help'));
+  check('? again closes it', $('tip').hidden);
   await press($('roll'));
   check('Roll throws', D().state().rolling);
   check('... and they settle', await settled());
@@ -91,7 +100,8 @@ try {
   await wait(1700);
   await tapDie(3);
   check('a pip die may go aside', D().dice[3].aside);
-  check('two of two aside', /^2 of 2/.test($('asideInfo').textContent), $('asideInfo').textContent);
+  await wait(1700);
+  check('two of two aside, said short', $('asideInfo').textContent === '2/2', $('asideInfo').textContent);
   check('the aside tray shows two dice', $('slots').querySelectorAll('img').length === 2);
   await press($('roll'));
   check('Roll again clears the aside tray', D().dice.every((d) => !d.aside));
@@ -131,6 +141,46 @@ try {
   check('the die put aside stays aside', D().dice[0].aside);
   await press($('roll')); await settled();
   check('after two rerolls: New turn', $('roll').textContent === 'New turn', $('roll').textContent);
+
+  // ======================= 4b. free table =======================
+  section('free table, helpers only');
+  await press($('home'));
+  await press(doc().querySelector('[data-gedit=f1]'));
+  check('the editor shows Free table picked, with helpers and no rules', $('rKind').querySelector('[data-k=free]').getAttribute('aria-pressed') === 'true' && !$('helpBox').hidden && $('ruleBox').hidden);
+  for (const k of ['turns', 'score', 'round']) await press(doc().querySelector(`[data-hp=${k}]`));
+  for (let i = 0; i < 4; i++) await press(doc().querySelector('[data-tm="15"]'));
+  check('the timer goes up in 15 s steps', $('rTimer').textContent === '1:00', $('rTimer').textContent);
+  $('rPlayersF').value = 'Ann, Bo';
+  $('rPlayersF').dispatchEvent(new Event('change'));
+  await press($('setDone'));
+  const fcard = doc().querySelector('[data-play=f1]').textContent;
+  check('its card lists the helpers', /turns, score pad, rounds, timer 1:00/.test(fcard), fcard);
+  await press(doc().querySelector('[data-play=f1]'));
+  check('Ann and Bo, round 1', /Ann/.test($('players').textContent) && /Bo/.test($('players').textContent) && /Round 1/.test($('players').textContent), $('players').textContent);
+  await press($('roll')); await settled();
+  for (let i = 0; i < 6; i++) { if (i === 5) break; await tapDie(i); }
+  check('any number of dice may go aside', D().dice.filter((d) => d.aside).length === 5);
+  check('... Roll the rest and Roll all', $('roll').textContent === 'Roll the rest' && !$('all').hidden && $('all').textContent === 'Roll all');
+  const total = D().dice.reduce((a, d) => a + Number(/\d+/.exec(D().valueOf(d))[0]), 0);
+  await press(doc().querySelector('[data-sc=total]'));
+  await press(doc().querySelector('[data-sc="5"]'));
+  check('+ Total and +5 go to Ann', doc().querySelector('[data-pl="0"] .sc')?.textContent === String(total + 5), $('players').textContent + ' expected ' + (total + 5) + ' ' + D().dice.map((d) => D().valueOf(d)).join());
+  await press($('roll')); await settled();
+  check('rolling the rest keeps the aside dice', D().dice.filter((d) => d.aside).length === 5);
+  await press($('timer'));
+  await wait(1300);
+  check('the timer counts down', /0:5\d/.test($('timer').textContent), $('timer').textContent);
+  await press($('next'));
+  check('Next: Bo\'s turn, the timer is back to 1:00', doc().querySelector('[data-pl="1"]')?.classList.contains('on') && /1:00/.test($('timer').textContent), $('timer').textContent);
+  check('... and the aside dice come back', D().dice.every((d) => !d.aside));
+  await press($('next'));
+  check('back to Ann: round 2', /Round 2/.test($('players').textContent), $('players').textContent);
+  await press(doc().querySelector('[data-pl="1"]'));
+  await press(doc().querySelector('[data-sc="1"]'));
+  check('tapping Bo\'s name scores for Bo', doc().querySelector('[data-pl="1"] .sc')?.textContent === '1');
+  await press($('help'));
+  check('the tip says nothing is enforced', /nothing is enforced/.test($('tip').textContent));
+  await press($('help'));
 
   // ======================= 5. rule editor =======================
   section('the rule editor');
