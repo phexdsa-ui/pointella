@@ -33,6 +33,11 @@ import java.util.Map;
  *                         in NET_HOSTS)
  *   /phone/audio/<id>     a song on the phone, by its MediaStore id (needs
  *                         the music permission SingActivity asks for)
+ *
+ * And libraries a page imports from jsdelivr (the dice table's three.js and
+ * cannon-es) come from the APK when the build put them there (assets
+ * web/vendor/npm/..., fetched by android/tools/fetch-vendor.sh), so those
+ * pages work offline; anything not bundled still comes from the web.
  */
 final class WebAssets {
     static final String HOST = "appassets.androidplatform.net";
@@ -79,6 +84,8 @@ final class WebAssets {
     static WebResourceResponse respond(Context c, WebResourceRequest request) {
         Uri url = request.getUrl();
         String path = url.getPath();
+        String vendor = vendorAsset(url.getHost(), path);
+        if (vendor != null) return vendor(c, vendor);
         if (!HOST.equals(url.getHost()) || path == null) return null;
         if (path.equals("/net/") || path.equals("/net")) return net(url.getQueryParameter("u"), request);
         if (path.startsWith("/phone/audio/")) return phoneSong(c, path.substring("/phone/audio/".length()), request);
@@ -100,6 +107,33 @@ final class WebAssets {
             return new WebResourceResponse(mime, null, 200, "OK", headers, in);
         } catch (IOException e) {
             return new WebResourceResponse("text/plain", null, 404, "Not found", headers, null);
+        }
+    }
+
+    /** The CDN host whose /npm/ files the APK may carry. */
+    static final String CDN = "cdn.jsdelivr.net";
+
+    /**
+     * The asset that stands in for a CDN library file (web/vendor/npm/...),
+     * or null when the address is not one: other hosts, other paths, or a
+     * path that tries to climb out with "..".
+     */
+    static String vendorAsset(String host, String path) {
+        if (host == null || path == null || !CDN.equals(host.toLowerCase(Locale.ROOT))) return null;
+        if (!path.startsWith("/npm/") || path.contains("..") || path.contains("//") || path.contains("\\")) return null;
+        return "web/vendor" + path;
+    }
+
+    /** A bundled library file, open to every page (module scripts load with CORS); null = fetch it from the web. */
+    private static WebResourceResponse vendor(Context c, String asset) {
+        try {
+            InputStream in = c.getAssets().open(asset);
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Access-Control-Allow-Origin", "*");
+            headers.put("Cache-Control", "max-age=31536000");
+            return new WebResourceResponse(mime(asset), null, 200, "OK", headers, in);
+        } catch (IOException e) {
+            return null;
         }
     }
 

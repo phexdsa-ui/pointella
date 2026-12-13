@@ -1,0 +1,108 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella Dice app test</title>
+<!--
+  The dice app (android/dice) shows games/dice.html?game=s1. This page plays
+  that page in a phone-sized frame:
+    1. it opens on Phex's original game (Crosses & pips), even when another
+       game was being played last time, and brings it back if it was deleted
+    2. ⌂ still shows every game, and ✎ still opens the editor
+    3. the ⬇ update disc: hidden, shown once the app says a newer build is
+       out (diceUpdate), never for an older one; a tap calls Android.update
+    4. without ?game the page still opens the game played last time
+  It needs the network: three.js and cannon-es come from jsdelivr. The app's
+  own side (DiceActivity, the offline libraries, the release check) is
+  checked by ReleaseCheckTest and VendorAssetTest (android/shell); what only
+  a phone shows (the icon, installing, Games › Dice starting the dice app)
+  is said in the pull request.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 360px; height: 640px; border: 1px solid #345; display: block; margin: 8px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, keepStorage, frameErrors } from './test-touch.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+for (const k of ['dicetable:v2', 'dicetable:best', 'dicetable:mute']) localStorage.removeItem(k);
+localStorage.setItem('dicetable:mute', '1');
+
+let frame;
+const win = () => frame.contentWindow, doc = () => frame.contentDocument;
+const $ = (id) => doc().getElementById(id);
+const press = async (el) => { await tap(el, { win: win() }); await wait(150); };
+async function open(src) {
+  frame?.remove();
+  frame = document.createElement('iframe');
+  frame.src = src;
+  document.body.append(frame);
+  return until(() => win()?.__diceReady, 30000);
+}
+const saved = () => JSON.parse(localStorage.getItem('dicetable:v2') || 'null');
+
+try {
+  // Last time: Five dice was being played, and the original game was deleted.
+  check('the page loads', !!await open('../games/dice.html'));
+  const store = saved() ?? win().__dice.store;
+  store.sets = store.sets.filter((g) => g.id !== 's1');
+  store.playing = 's3';
+  localStorage.setItem('dicetable:v2', JSON.stringify(store));
+
+  // ======================= 1. starts on the original =======================
+  section('the dice app opens on the original game');
+  check('the app\'s page loads (?game=s1)', !!await open('../games/dice.html?game=s1'));
+  check('it opens the table, not the game list', !$('play').hidden && $('launcher').hidden);
+  check('on Crosses & pips', $('title').textContent === 'Crosses & pips', $('title').textContent);
+  check('with its six dice', win().__dice.dice.length === 6, win().__dice.dice.length);
+  check('the deleted game is back in the list, first', saved()?.sets[0]?.id === 's1', saved()?.sets.map((g) => g.id).join());
+
+  // ======================= 2. games and editor still there =======================
+  section('every game and the editor stay a tap away');
+  await press($('home'));
+  check('⌂ shows the game list', !$('launcher').hidden);
+  const cards = [...doc().querySelectorAll('[data-play]')].map((c) => c.dataset.play);
+  check('all five games are there', ['s1', 's4', 's3', 's2', 'f1'].every((id) => cards.includes(id)), cards.join());
+  await press(doc().querySelector('[data-gedit=s1]'));
+  check('✎ opens the original game\'s editor', $('setSheet').classList.contains('on') && $('setName').value === 'Crosses & pips');
+  await press($('setDone'));
+  await press(doc().querySelector('[data-play=s4]'));
+  check('another game can be played', $('title').textContent === 'D20 duel', $('title').textContent);
+
+  // ======================= 3. update disc =======================
+  section('a newer build of the dice app');
+  check('the ⬇ disc is hidden at first', $('upd').hidden);
+  win().diceUpdate({ latest: 10120, mine: 10120, build: 120 });
+  check('the same build shows nothing', $('upd').hidden);
+  win().diceUpdate({ latest: 10110, mine: 10120, build: 110 });
+  check('an older build shows nothing', $('upd').hidden);
+  win().diceUpdate({ latest: 10125, mine: 10120, build: 125 });
+  check('a newer build shows the ⬇ disc', !$('upd').hidden);
+  check('... which names the build', $('upd').getAttribute('aria-label') === 'Build 125 is out: update', $('upd').getAttribute('aria-label'));
+  check('... and fits the one-line header', doc().querySelector('header').getBoundingClientRect().height <= 60);
+  const r = $('upd').getBoundingClientRect(), q = $('quit').getBoundingClientRect();
+  check('... next to ✕, both on screen', r.right <= q.left && q.right <= win().innerWidth, `${r.right} ${q.left} ${q.right}`);
+  const calls = [];
+  win().Android = { update: () => calls.push('update'), close: () => calls.push('close') };
+  await press($('upd'));
+  check('a tap asks the app to update', calls.join() === 'update', calls.join());
+  check('no errors in the dice page', frameErrors(frame).length === 0, frameErrors(frame)[0]);
+
+  // ======================= 4. without ?game =======================
+  section('Pointella\'s dice screen (no ?game)');
+  check('the page loads', !!await open('../games/dice.html'));
+  check('it opens the game played last (D20 duel)', $('title').textContent === 'D20 duel', $('title').textContent);
+  check('no ⬇ disc', $('upd').hidden);
+} catch (err) {
+  check('the test itself ran to the end', false, err?.stack ?? String(err));
+} finally {
+  frame?.remove();
+  restore();
+  t.done();
+}
+</script>

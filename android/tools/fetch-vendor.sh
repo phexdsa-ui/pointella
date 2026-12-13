@@ -1,0 +1,28 @@
+#!/bin/sh
+# The libraries games/dice.html imports from jsdelivr (its importmap), put in
+# android/vendor/npm/<package>@<version>/ with jsdelivr's own paths, so the
+# apps serve them from the APK (WebAssets.vendorAsset) and the dice table
+# works offline. Same versions as the importmap in games/dice.html.
+# Run from android/: sh tools/fetch-vendor.sh
+set -e
+out=vendor/npm
+rm -rf "$out" vendor/tmp && mkdir -p "$out" vendor/tmp
+cd vendor/tmp
+npm pack three@0.170.0 cannon-es@0.20.0 --silent >/dev/null
+mkdir three cannon
+tar xzf three-0.170.0.tgz -C three
+tar xzf cannon-es-0.20.0.tgz -C cannon
+cd ../..
+t="$out/three@0.170.0"
+mkdir -p "$t/build" "$t/examples/jsm"
+cp vendor/tmp/three/package/build/three.module.js "$t/build/"
+# three.module.js may import its core from a file next to it (newer builds)
+for f in three.core.js; do [ -f "vendor/tmp/three/package/build/$f" ] && cp "vendor/tmp/three/package/build/$f" "$t/build/"; done
+for d in geometries math environments; do cp -r "vendor/tmp/three/package/examples/jsm/$d" "$t/examples/jsm/"; done
+c="$out/cannon-es@0.20.0/dist"
+mkdir -p "$c"
+cp vendor/tmp/cannon/package/dist/cannon-es.js "$c/"
+cp vendor/tmp/three/package/LICENSE "$t/LICENSE"
+cp vendor/tmp/cannon/package/LICENSE "$out/cannon-es@0.20.0/LICENSE"
+rm -rf vendor/tmp
+du -sh "$out"/*

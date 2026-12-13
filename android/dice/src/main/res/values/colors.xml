@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- --night-800 in ui/brand.css -->
+    <color name="night">#FF0A0E1F</color>
+</resources>
