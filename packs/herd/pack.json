@@ -1,0 +1,13 @@
+{
+  "id": "herd",
+  "title": "Herd Guard",
+  "icon": "🐄",
+  "version": 1,
+  "bridge": 1,
+  "kind": "game",
+  "entry": "herd-guard.js",
+  "export": "createHerdGuard",
+  "board": "herd-guard",
+  "about": "Keep the herd safe from the lumberjacks.",
+  "needs": ["touch"]
+}

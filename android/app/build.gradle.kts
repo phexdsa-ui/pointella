@@ -14,7 +14,7 @@ val copyWeb by tasks.registering(Sync::class) {
         // into folders needs no change here: the floater (overlay.html) and the
         // singer (tests/test-sing.html, opened by Singer in the menu) and what they import.
         include("**/*.html", "**/*.js", "ui/*.css", "src/**", "media/**/*.mp3", "media/fonts/*.ttf")
-        exclude("**/.gitkeep", "android/**", "docs/**", ".github/**", "node_modules/**")
+        exclude("**/.gitkeep", "android/**", "docs/**", ".github/**", "node_modules/**", "packs/*/**")
     }
     from(rootProject.file("mediapipe/package")) {
         include("vision_bundle.mjs", "wasm/vision_wasm_internal.*")

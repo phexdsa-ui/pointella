@@ -32,7 +32,7 @@
   Copy me: copy the face's expression on camera, games/copy-me.js;
   Sing-off: your voice's pitch flies the face through gaps, games/sing-off.js;
   Herd Guard: fling the face to bowl over lumberjacks (they throw from stumps by the woods) and knock their axes away
-  from the cows in their pen; a full meter lets the herd stampede, games/herd-guard.js),
+  from the cows in their pen; a full meter lets the herd stampede, packs/herd/herd-guard.js, a pack),
   Switcher (app only, the game switcher, src/app/tools.js: switch a game's Google Play Games account
   through Shizuku: a button per Google account restarts the game under the
   floater and taps that account in Play Games' list; Restart leaves the pick to you; ✏️ Which marks the
@@ -75,12 +75,14 @@
                   dotface.spotLook(dx, dy)       game mode, dragged off its spot: look back to it (0, 0 = back); spotLift(on) held, spotLock() let go: new spot (src/app/spot.js)
                   dotface.discord(message)       Discord: its notifications changed ({state, peek}), a quick post went out ({posted})
                   dotface.update({latest, mine}) a check of the "app" release (versionCodes): newer = a speech bubble, tap it to update (src/app/update-notice.js)
+                  dotface.packs(json)            packs installed and offered changed (src/app/packs.js)
     page -> app   Android.closeMenu(), Android.openSettings(), Android.quit(), Android.camera(), Android.mic(), Android.toast(text),
                   Android.listen(), Android.listenState(), Android.listenRead(), Android.listenStop() (src/audio/app-audio.js),
                   Android.game(name), Android.gameOver(), Android.savePicture(name, base64Png),
                   Android.wander(on), Android.setDarkness(percent), Android.singer(),
                   Android.singerOverlay(), Android.singerLibrary() (Music), Android.update() (Settings),
                   Android.perfStats(), Android.saveText(name, text) (Settings › Monitor / Report),
+                  Android.packs(), Android.packCatalog(), Android.packInstall(id), Android.packRemove(id) (Settings › Packs, Packs.java),
                   Android.alive(frames) every 2 s (crash watchdog: quiet too long and the app makes the page again, src/app/heartbeat.js),
                   Android.crashLog() (Settings › Report: crashes and page troubles, CrashLog.java),
                   Android.toolsState(), toolsSetup(), toolsPeek(), toolsReadAccounts(), toolsGames(), gameMode(on), toolsRestart(pkg), toolsRestartAs(pkg, email), toolsSwitch(pkg) (Tools),
@@ -246,7 +248,6 @@ import { createCaptureGuide } from './ui/capture-guide.js';
 import { createPool } from './games/pool.js';
 import { createMoodMemory } from './games/mood-memory.js';
 import { createFaceCatch } from './games/face-catch.js';
-import { createHerdGuard } from './games/herd-guard.js';
 import { createDotSculpt } from './games/dot-sculpt.js';
 import { createCopyMe } from './games/copy-me.js';
 import { createSingOff } from './games/sing-off.js';
@@ -258,6 +259,7 @@ import { createTools } from './src/app/tools.js';
 import { createDiscord } from './src/app/discord.js';
 import { createQuick } from './src/app/quick.js';
 import { createUpdateNotice } from './src/app/update-notice.js';
+import { createPacks } from './src/app/packs.js';
 import { startHeartbeat, crashSection } from './src/app/heartbeat.js';
 import { createSpot } from './src/app/spot.js';
 import { createOops } from './src/app/oops.js';
@@ -607,7 +609,16 @@ function openDice() {
 // ---------- games ----------
 // The app first makes its window fill the screen (Android.game), then calls
 // dotface.gameStart. A game ends with Android.gameOver, like closing the menu.
-const GAMES = { pool: createPool, memory: createMoodMemory, catch: createFaceCatch, sculpt: createDotSculpt, copy: createCopyMe, sing: createSingOff, herd: createHerdGuard };
+const GAMES = { pool: createPool, memory: createMoodMemory, catch: createFaceCatch, sculpt: createDotSculpt, copy: createCopyMe, sing: createSingOff };
+// More games come as packs (src/app/packs.js; Herd Guard is one): installed
+// in the app through Settings › Packs, in a browser always there.
+const packs = createPacks({
+  app,
+  base: document.baseURI,
+  play: (id) => startGame(id),
+  // The app's news about packs: the open Packs ring shows it at once.
+  onChange: () => { if (menuOpen && (ringName === 'packs' || ringName === 'pack' || ringName === 'games')) layoutRing(ringFace, ringName); },
+});
 // Where points of the face map are on screen now (Dot sculpt's handles):
 // uvs [[u, v], ...] -> [{ x, y, depth }] in CSS px of the page, plus unit:
 // CSS px per head unit near the face. Placed by the rig like a dot there.
@@ -698,6 +709,7 @@ core.use({
 });
 let game = null;
 let gameName = null; // for the monitor's report
+let starting = false; // a game pack's module is on its way
 const sideAt = { left: [0.22, 0.5], right: [0.78, 0.5], top: [0.5, 0.15], bottom: [0.5, 0.85] };
 const bump = (side, strength) => {
   const [u, v] = sideAt[side] ?? [0.5, 0.5];
@@ -720,9 +732,16 @@ function startGame(name) {
   root.classList.remove('open');
   if (app) app.game(name); else dotface.gameStart(name);
 }
-function gameStart(name) {
-  const make = GAMES[name];
-  if (!make || game) return;
+async function gameStart(name) {
+  if (game || starting) return;
+  let make = GAMES[name];
+  if (!make) {
+    starting = true;
+    try { make = await packs.game(name); } catch (error) { console.warn('[packs]', error); make = null; }
+    starting = false;
+    if (!make) { say(`${name} did not load`); if (app) app.gameOver(); return; }
+  }
+  if (game) return;
   root.classList.remove('menu', 'open');
   root.classList.add('game');
   gameName = name;
@@ -965,14 +984,15 @@ const RINGS = {
     back,
   ],
   // Games: each starts with act; keepOpen, as the game takes over the window.
-  games: [
+  games: () => [
     { icon: '🎱', label: 'Pool', act: () => startGame('pool'), keepOpen: true },
     { icon: '🧠', label: 'Memory', act: () => startGame('memory'), keepOpen: true },
     { icon: '🌠', label: 'Catch', act: () => startGame('catch'), keepOpen: true },
     { icon: '🗿', label: 'Sculpt', act: () => startGame('sculpt'), keepOpen: true },
     { icon: '🪞', label: 'Copy me', act: () => startGame('copy'), keepOpen: true },
     { icon: '🎶', label: 'Sing-off', act: () => startGame('sing'), keepOpen: true },
-    { icon: '🐄', label: 'Herd Guard', act: () => startGame('herd'), keepOpen: true },
+    // Installed game packs (Settings › Packs), after the built-in ones.
+    ...packs.games().map((p) => ({ icon: p.icon || '🎮', label: p.title ?? p.id, act: () => startGame(p.id), keepOpen: true })),
     { icon: '🎲', label: 'Dice', act: () => openDice() },
     back,
   ],
@@ -983,8 +1003,11 @@ const RINGS = {
     { icon: '🛠️', label: 'Setup', act: () => app?.openSettings(), app: true },
     { icon: '📊', label: () => (monitor.on ? 'Monitor off' : 'Monitor'), on: () => monitor.on, act: () => monitor.toggle(), stay: true },
     { icon: '💾', label: 'Report', act: () => saveReport(), stay: true },
+    { icon: '📦', label: 'Packs', ring: 'packs', app: true },
     back,
   ],
+  // Settings › Packs: add-ons to download (src/app/packs.js), and one pack's ring.
+  ...packs.rings,
   // Tools (src/app/tools.js): Pick game, Restart, Switch account, Shizuku; its game picker.
   ...tools.rings,
   // Discord (src/app/discord.js): voice buttons, Messages, Posts; its message and post rings.
@@ -1134,7 +1157,7 @@ let ringName = 'main'; // the outer ring now open
 // Every ring but main: main moves a layer in (small, icons only, the open
 // group lit) and the group pops out around it. Games get bigger circles.
 // A sub-ring lights its group in the main ring.
-const GROUP = { toolGames: 'tools', toolPickAccounts: 'tools', discordMsgs: 'discord', discordMsg: 'discord', discordPosts: 'discord' };
+const GROUP = { packs: 'settings', pack: 'settings', toolGames: 'tools', toolPickAccounts: 'tools', discordMsgs: 'discord', discordMsg: 'discord', discordPosts: 'discord' };
 const layersOf = (name) => (name === 'main'
   ? [{ ring: 'main', scale: 1, size: 58 }]
   : [{ ring: 'main', scale: 0.62, size: 34, small: true, lit: GROUP[name] ?? name },
@@ -1373,6 +1396,8 @@ const dotface = {
   tools: (message) => tools.receive(message),
   discord: (message) => discord.receive(message),
   update: (message) => notice.receive(message),
+  // Packs (src/app/packs.js): what is installed and offered, after the app looked, installed or removed.
+  packs: (json) => packs.receive(json),
   notice: () => notice, // tests
   heartbeat: () => heartbeat, // tests
   walk(vx) { state.walkX = Math.max(-1, Math.min(1, Number(vx) || 0)); },

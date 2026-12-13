@@ -767,6 +767,19 @@ public class OverlayService extends Service {
         wm.updateViewLayout(frame, lp);
     }
 
+    /** Pack work off the main thread; then a word for the person and the news for the page. */
+    private void packWork(java.util.concurrent.Callable<String> job) {
+        new Thread(() -> {
+            String said;
+            try { said = job.call(); } catch (Exception e) { said = "Packs: " + e.getMessage(); }
+            String told = said;
+            main.post(() -> {
+                if (told != null) Toasts.show(this, told);
+                js("dotface.packs(" + Packs.state(this) + ")");
+            });
+        }, "packs").start();
+    }
+
     /** The dice app (android/dice), when the phone has it. */
     static final String DICE_APP = "com.phex.pointella.dice";
 
@@ -1414,6 +1427,21 @@ public class OverlayService extends Service {
         /** Has that game's chat been taught (Say › Taps)? */
         /** Games › Dice: the dice games page in a screen of its own (DiceActivity). */
         @JavascriptInterface public void openDice() { main.post(OverlayService.this::openDice); }
+
+        // ---------- Settings › Packs (Packs.java, src/app/packs.js) ----------
+        /** What is installed and offered, as JSON. */
+        @JavascriptInterface public String packs() { return Packs.state(OverlayService.this); }
+        /** Looks at the release's catalog, then tells the page (dotface.packs). */
+        @JavascriptInterface public void packCatalog() {
+            packWork(() -> {
+                try { Packs.look(); } catch (Exception e) { Toasts.show(OverlayService.this, "No packs list: " + e.getMessage()); }
+                return null;
+            });
+        }
+        /** Downloads, checks and unpacks a pack. */
+        @JavascriptInterface public void packInstall(String id) { packWork(() -> Packs.install(OverlayService.this, id)); }
+        /** Deletes an installed pack. */
+        @JavascriptInterface public void packRemove(String id) { packWork(() -> Packs.remove(OverlayService.this, id)); }
         /** IG only: opens the event helper screen (IgEventActivity). */
         @JavascriptInterface public void igEvent() { main.post(OverlayService.this::openIgEvent); }
         @JavascriptInterface public boolean gameTaught(String game) { return !new Prefs(OverlayService.this).chatTaps(game == null ? "" : game).isEmpty(); }
