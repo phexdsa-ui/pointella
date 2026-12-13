@@ -264,17 +264,19 @@ const SPECIAL=[
 const RULE_DEF={free:false,help:{aside:true,turns:false,score:false,round:false,timer:0},roll:'keep',asideMax:2,perType:{},rerolls:-1,players:['Player 1'],chips:0,chipAll:true,chipOne:true,wild:[],show:{total:true,combos:true,history:true,sound:true,swipe:true}};
 const mkRules=r=>{const o={...structuredClone(RULE_DEF),...structuredClone(r||{})};o.show={...RULE_DEF.show,...(r&&r.show||{})};o.help={...RULE_DEF.help,...(r&&r.help||{})};return o};
 const DEFAULT_SETS=[
- {id:'s1',icon:'🎨',name:'Crosses & pips',dice:['cross','cross','cross','pipq','pipq','pipq'],rules:mkRules({roll:'all',asideMax:2,perType:{cross:1,pipq:1},wild:['x:black','?']})},
+ {id:'s1',icon:'🎨',name:'Crosses & pips',dice:['cross','cross','cross','pipq','pipq','pipq'],rules:mkRules({roll:'all',asideMax:2,perType:{cross:1,pipq:1},wild:['x:black','?'],show:{combos:false,history:false}})},
  {id:'s4',icon:'⚔️',name:'D20 duel',dice:['d20red','d20blue'],rules:mkRules({roll:'all',asideMax:0,rerolls:0,players:['Player 1','Player 2'],chips:3})},
  {id:'s3',icon:'🎲',name:'Five dice',dice:['d6','d6','d6','d6','d6'],rules:mkRules({asideMax:5,rerolls:2})},
  {id:'s2',icon:'🐉',name:'RPG set',dice:['d4','d6','d8','d10','d12','d20'],rules:mkRules({asideMax:6})},
  {id:'f1',icon:'🃏',name:'Free table',dice:['d6','d6','d6','d6','d6','d6'],rules:mkRules({free:true,show:{combos:false}})}];
-let store={v:4,custom:[],sets:structuredClone(DEFAULT_SETS),cur:'s1',playing:null};
+let store={v:5,custom:[],sets:structuredClone(DEFAULT_SETS),cur:'s1',playing:null};
 try{const s=JSON.parse(localStorage.getItem('dicetable:v2')||'null');if(s&&Array.isArray(s.sets)&&s.sets.length)store=s}catch(e){}
 // older saves: sets had only an aside number
 if(!store.v){store.sets.forEach(x=>{const d=DEFAULT_SETS.find(g=>g.id===x.id);x.rules=d&&x.aside===undefined?structuredClone(d.rules):x.id=='s1'?structuredClone(DEFAULT_SETS[0].rules):mkRules({asideMax:x.aside??2});x.icon=x.icon||(d&&d.icon)||'🎲';if(x.id=='s3'&&x.name=='Five D6')x.name='Five dice';delete x.aside});
  if(!store.sets.some(x=>x.id=='s4'))store.sets.splice(1,0,structuredClone(DEFAULT_SETS[1]));store.v=3;store.playing=null}
 if(store.v<4){if(!store.sets.some(x=>x.id=='f1'))store.sets.push(structuredClone(DEFAULT_SETS[4]));store.v=4}
+// Phex: Crosses & pips helps a game played at a real table, "just the rolls": no combos, glow rings, callouts or history
+if(store.v<5){store.sets.forEach(x=>{if(x.id=='s1'&&x.rules)x.rules.show={...(x.rules.show||{}),combos:false,history:false}});store.v=5}
 store.sets.forEach(x=>{x.rules=mkRules(x.rules)});
 const save=()=>{try{localStorage.setItem('dicetable:v2',JSON.stringify(store))}catch(e){}};
 const types=()=>[...STD,...SPECIAL,...store.custom];
@@ -667,7 +669,7 @@ function judge(){const set=curSet();let {res,total}=combos();if(!set.rules.show.
  else{face('idle');const co=$('callout');co.classList.remove('go');co.innerHTML=''}
  let rec=false;if(total!==null&&dice.length>=2&&total>(best[set.id]||0)&&rolls>1){best[set.id]=total;rec=true;try{localStorage.setItem('dicetable:best',JSON.stringify(best))}catch(e){}}
  else if(total!==null&&!best[set.id]){best[set.id]=total;try{localStorage.setItem('dicetable:best',JSON.stringify(best))}catch(e){}}
- if(rec&&!top){const co=$('callout');co.style.setProperty('--mc',MOODC.wow);co.innerHTML='New best!<small>'+total+'</small>';co.classList.remove('go');void co.offsetWidth;co.classList.add('go');face('wow',true);chime([523,784,1047])}
+ if(rec&&!top&&set.rules.show.combos){const co=$('callout');co.style.setProperty('--mc',MOODC.wow);co.innerHTML='New best!<small>'+total+'</small>';co.classList.remove('go');void co.offsetWidth;co.classList.add('go');face('wow',true);chime([523,784,1047])}
  hist.unshift({n:rolls,total,tag:top?top.name:rec?'New best':'',c:top?MOODC[top.mood]:'#2a3d6b'});hist.length=Math.min(hist.length,15);stats()}
 function stats(){const set=curSet();
  $('hist').innerHTML=hist.map(h=>`<div><i style="background:${h.c}"></i>#${h.n}${h.total!==null?` <b>${h.total}</b>`:''}${h.tag?' '+esc(h.tag):''}</div>`).join('');
@@ -923,7 +925,7 @@ else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playi
 new ResizeObserver(layout).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
-window.__dice={get dice(){return dice},state:()=>({rolling,rolls,box}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
+window.__dice={get dice(){return dice},state:()=>({rolling,rolls,box,rings:rings.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
 </script>
 </body>
 </html>
