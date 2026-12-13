@@ -83,4 +83,31 @@ public class SongSplitTest {
         SongSplit split = run(ALL_VOICE, tone(frames, 220, 0.3, 220), frames, SongSplit.RATE);
         assertEquals(frames, split.length());
     }
+
+    /** The singer follows a song as it plays: the voice can be read before the song is all in. */
+    @Test public void readableWhileRunning() {
+        int frames = SongSplit.RATE * 2;
+        short[] song = tone(frames, 440, 0.5, 440);
+        SongSplit split = new SongSplit(ALL_VOICE);
+        split.push(song, frames); // pushed, not finished
+        int len = split.length();
+        assertTrue("some voice before finish: " + len, len > SongSplit.RATE);
+        assertTrue("never past what went in", len <= frames);
+        short[] early = split.voice(0, len);
+        split.finish();
+        short[] all = split.voice(0, frames);
+        int far = len - 1;
+        assertEquals("what was read early stays", all[far], early[far]);
+        // Thread safety: a reader while another thread pushes.
+        SongSplit live = new SongSplit(ALL_VOICE);
+        Thread writer = new Thread(() -> { for (int at = 0; at < frames; at += 4410) live.push(java.util.Arrays.copyOfRange(song, at * 2, (at + 4410) * 2), 4410); });
+        writer.start();
+        int last = 0;
+        while (writer.isAlive()) {
+            int now = live.length();
+            assertTrue("length only grows", now >= last);
+            live.voice(Math.max(0, now - 1000), 1000);
+            last = now;
+        }
+    }
 }

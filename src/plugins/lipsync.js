@@ -36,6 +36,14 @@
 //                                     let go on lipsync:mic { on: false }, on
 //                                     lipsync:stop and when something else is
 //                                     followed.
+//   lipsync:spectrum { spectrum }     while a song plays: spectrum() gives the
+//                                     song's voice, split elsewhere (the app's AI
+//                                     filter, followInApp in src/audio/split.js),
+//                                     as { mid, side, binHz, clean } in dB, or null
+//                                     where it has none yet: the mouth then
+//                                     follows the song as before. Ends with the
+//                                     next lipsync:play, mic or stop
+//                                     (or spectrum: null).
 //   lipsync:stop                      stop following; the mouth closes
 //   lipsync:volume { value }          0 to 1: the volume of what lipsync:play
 //                                     sends to the speakers (a gain node, as
@@ -188,6 +196,7 @@ export default {
     ctx.events.on('lipsync:attach', (e = {}) => this.attach(e.node, e));
     ctx.events.on('lipsync:mic', (e = {}) => (e.on === false ? this.micOff() : this.mic()));
     ctx.events.on('lipsync:stop', () => this.stop());
+    ctx.events.on('lipsync:spectrum', (e = {}) => { this.spectrumFrom = typeof e.spectrum === 'function' ? e.spectrum : null; });
     ctx.events.on('lipsync:volume', (e = {}) => this.setVolume(e.value));
   },
 
@@ -205,6 +214,7 @@ export default {
 
   // Follows the microphone (your own voice). The voice alone: no centre trick.
   async mic() {
+    this.spectrumFrom = null;
     if (this.micStream || this.micOpening) return;
     this.micOpening = true;
     try {
@@ -246,6 +256,7 @@ export default {
   // example from src/audio/split.js), the mouth follows that instead: it is
   // kept in step with the element and analysed, but never heard.
   play(element, vocals = null, { live = false } = {}) {
+    this.spectrumFrom = null;
     this.closeMic();
     const turn = this.playTurn = (this.playTurn ?? 0) + 1; // a later play or stop wins over a live split still loading
     try {
@@ -380,6 +391,7 @@ export default {
 
   stop() {
     this.playTurn = (this.playTurn ?? 0) + 1;
+    this.spectrumFrom = null;
     this.detach();
     this.closeMic();
     this.readSpectra = null;
@@ -389,6 +401,8 @@ export default {
 
   read() {
     if (this.readSpectra) return this.readSpectra();
+    const followed = this.spectrumFrom?.();
+    if (followed) return followed;
     const g = this.graph;
     if (!g) return null;
     g.mid.getFloatFrequencyData(g.midData);
@@ -399,12 +413,13 @@ export default {
   update(dt) {
     const spectra = this.read();
     if (spectra) {
-      const focus = this.graph?.clean ? 0 : this.focus;
+      const clean = spectra.clean ?? this.graph?.clean;
+      const focus = clean ? 0 : this.focus;
       const f = features(spectra.mid, spectra.side, spectra.binHz, focus);
       const db = f.voice > 0 ? 20 * Math.log10(f.voice) : -Infinity;
       // Running peak: jumps up at once, sinks slowly in quiet parts.
       this.peak = Math.max(db, this.peak - this.fall * dt);
-      const lower = Math.max(this.peak - (this.graph?.range ?? this.range), this.floor);
+      const lower = Math.max(this.peak - ((spectra.clean ? null : this.graph?.range) ?? this.range), this.floor);
       this.level = this.peak > lower ? clamp01((db - lower) / (this.peak - lower)) : 0;
       // Soft knee: the bottom of the range (backing, hum) stays shut, and
       // quieter vowels still open the mouth well.

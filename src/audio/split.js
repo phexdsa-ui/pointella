@@ -20,6 +20,15 @@
 // Listen along) a second at a time, on its own thread. Demucs in the WebView
 // ran the phone out of memory (Phex). The page sends the song a second at a
 // time and reads the voice back; nothing big is kept in the page.
+//
+// followInApp(element, song): the same network follows a song as it plays,
+// a few seconds ahead of the element, so lip sync gets the AI voice without a
+// split first (the live light filter, src/audio/centre.js, is fooled by mono
+// and busy mixes). follower.spectrum() is the voice's spectrum at the
+// element's time, as lip sync reads it, or null where the voice is not there
+// yet; follower.stop() ends it. canFollow() says if the app is there and free.
+
+import { fft } from './centre.js';
 
 export const SPLIT = {
   ortVersion: '1.31.1',
@@ -112,6 +121,7 @@ export function encodeWav(samples, rate) {
 
 // The app's bridge (window.AndroidSing) with splitStart and friends, or null.
 let appSplitter = null;
+let appBusy = false; // a whole-song split owns the app's splitter
 export function useAppSplitter(app) { appSplitter = app?.splitStart ? app : null; }
 
 const CHUNK = SPLIT.rate; // a second of song per call into the app
@@ -131,7 +141,9 @@ const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
 // The split in the app (see the top). Throws if the app says no or fails.
 async function splitInApp(app, data, { onProgress, signal }) {
   const stopped = () => Object.assign(new Error('stopped'), { name: 'AbortError' });
+  appBusy = true; // before splitStart, so a follower never pushes into this split
   const said = app.splitStart();
+  if (said !== 'ok') appBusy = false;
   if (said !== 'ok') throw new Error(`the app cannot split: ${said}`);
   const state = () => JSON.parse(app.splitState());
   try {
@@ -174,7 +186,113 @@ async function splitInApp(app, data, { onProgress, signal }) {
     return { vocals: encodeWav(mono, SPLIT.rate), seconds };
   } finally {
     app.splitClose();
+    appBusy = false;
   }
+}
+
+
+export const canFollow = () => !!appSplitter && !appBusy;
+
+export function followInApp(element, song, { ahead = 6, size = 2048, app = appSplitter } = {}) {
+  const rate = SPLIT.rate;
+  let stopped = false;
+  let voice = null;      // Int16Array, the voice for the whole song as it comes
+  let base = 0;          // song sample the app's split started at
+  let pos = 0;           // song samples sent
+  let got = 0;           // song samples of voice read back
+  let ended = false;
+  let restartAt = -1;
+  const follower = {
+    state: 'loading', error: '',
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      element.removeEventListener('seeked', onSeek);
+      if (!appBusy) app.splitClose();
+      voice = null;
+      follower.state = 'stopped';
+    },
+    spectrum,
+    ready: () => ({ from: base, to: got, rate }),
+  };
+  const onSeek = () => {
+    const at = Math.floor(element.currentTime * rate);
+    if (at < base || at > got + rate) restartAt = at;
+  };
+  element.addEventListener('seeked', onSeek);
+
+  const win = new Float32Array(size);
+  for (let i = 0; i < size; i++) { // Blackman, as AnalyserNode
+    const x = (2 * Math.PI * i) / size;
+    win[i] = 0.42 - 0.5 * Math.cos(x) + 0.08 * Math.cos(2 * x);
+  }
+  const re = new Float32Array(size), im = new Float32Array(size);
+  const smooth = new Float32Array(size / 2), out = new Float32Array(size / 2);
+  function spectrum() {
+    if (!voice) return null;
+    const end = Math.floor(element.currentTime * rate);
+    if (end - size < base || end > got) return null;
+    for (let i = 0; i < size; i++) { re[i] = (voice[end - size + i] / 0x8000) * win[i]; im[i] = 0; }
+    fft(re, im);
+    for (let k = 0; k < size / 2; k++) {
+      smooth[k] = 0.2 * smooth[k] + 0.8 * (Math.hypot(re[k], im[k]) / size); // smoothing 0.2, as lip sync's analyser
+      out[k] = smooth[k] > 0 ? 20 * Math.log10(smooth[k]) : -200;
+    }
+    return { mid: out, side: null, binHz: rate / size, clean: true };
+  }
+
+  const fail = (why) => {
+    follower.error = String(why?.message ?? why);
+    follower.stop();
+    follower.state = 'failed';
+  };
+  (async () => {
+    const data = typeof song === 'string' ? await (await fetch(song)).arrayBuffer()
+      : song instanceof Blob ? await song.arrayBuffer() : song;
+    if (stopped) return;
+    let { left, right } = await decodeStereo(data);
+    if (stopped) return;
+    const total = left.length;
+    voice = new Int16Array(total);
+    const pcm = new Int16Array(CHUNK * 2);
+    const bytes = new Uint8Array(pcm.buffer);
+    const restart = (at) => {
+      // From a little before the spot: lip sync's window reaches back from it.
+      base = pos = got = Math.max(0, Math.min(total, at - Math.round(rate / 4)));
+      ended = false;
+      const said = app.splitStart();
+      if (said !== 'ok') throw new Error(`the app cannot split: ${said}`);
+    };
+    restart(Math.floor(element.currentTime * rate));
+    follower.state = 'following';
+    while (!stopped) {
+      if (appBusy) { follower.stop(); return; } // a whole-song split took over: it closes the app's job
+      if (restartAt >= 0) { restart(restartAt); restartAt = -1; }
+      let s = JSON.parse(app.splitState());
+      if (s.error) throw new Error(s.error);
+      const now = Math.floor(element.currentTime * rate);
+      while (!ended && pos < Math.min(total, now + ahead * rate) && s.queued <= 2) {
+        const n = Math.min(CHUNK, total - pos);
+        for (let i = 0; i < n; i++) {
+          pcm[2 * i] = Math.max(-1, Math.min(1, left[pos + i])) * 0x7fff;
+          pcm[2 * i + 1] = Math.max(-1, Math.min(1, right[pos + i])) * 0x7fff;
+        }
+        app.splitPush(toBase64(bytes.subarray(0, n * 4)));
+        pos += n;
+        s = JSON.parse(app.splitState());
+      }
+      if (!ended && pos >= total) { app.splitEnd(); ended = true; }
+      const have = base + JSON.parse(app.splitState()).length;
+      while (got < have) {
+        const part = new Int16Array(fromBase64(app.splitRead(got - base, Math.min(CHUNK, have - got))).buffer);
+        if (!part.length) break;
+        voice.set(part, got);
+        got += part.length;
+      }
+      await pause(100);
+    }
+  })().catch(fail);
+  return follower;
 }
 
 export async function splitVocals(data, { onProgress = () => {}, onLog = () => {}, signal = null } = {}) {
