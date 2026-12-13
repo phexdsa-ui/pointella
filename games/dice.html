@@ -596,7 +596,7 @@ function knock(list){const t=$('table');t.classList.remove('knock');void t.offse
   if(nd>1.6){const cx=(box.x0+box.x1)/2,cz=(box.z0+box.z1)/2,l=Math.hypot(cx-p.x,cz-p.z)||1;nx=(cx-p.x)/l;nz=(cz-p.z)/l}
   const f=1+nudges*.5,a=rnd(0,6.3);b.wakeUp();b.velocity.set(nx*1.4*f,2.2*f,nz*1.4*f);b.angularVelocity.set(Math.cos(a)*5*f,0,Math.sin(a)*5*f)});dirty=true}
 // a die still leaning after the knocks: marked ↻. Phex: a tap must never reroll it; the tap does what it
-// does for any die (aside, pick, draft). Rerolling it is the "Reroll leaning" pill (no reroll used).
+// does for any die (aside, pick, draft). A touch on the table (or a swipe) rerolls it (no reroll used).
 const PCOL=['#408cff','#ff8a5c','#5ef0a0','#ffd166','#b388eb','#4fd1ff','#ff5c9a','#e9e4d8'];
 function marks(){const t=$('table');t.querySelectorAll('.mark,.pick,.owner,.chg').forEach(m=>m.remove());const r=t.getBoundingClientRect(),pl=R().players;
  dice.forEach(d=>{if(d.aside)return;const v=d.mesh.position.clone().project(camera),x=((v.x+1)/2*r.width)+'px',y=((1-v.y)/2*r.height)+'px';
@@ -680,7 +680,7 @@ function ui(){
  $('chipLab').textContent=pickOne?'Tap the die to reroll':ch+' chip'+(ch==1?'':'s')+' left';$('chipAll').hidden=!r.chipAll;$('chipOne').hidden=!r.chipOne;$('chipAll').disabled=$('chipOne').disabled=ch<1||pickOne||leaningNow();
  if(free){const sc=scores();$('players').innerHTML=(h.turns||h.score?r.players.map((n,i)=>`<div data-pl="${i}" class="${(h.turns&&multi)||h.score&&multi?i==tn.p?'on':'':''}">${esc(n)}${h.score?` <b class="sc">${sc[i]||0}</b>`:''}</div>`).join(''):'')+(h.round?`<div class="rnd">Round ${tn.round}</div>`:'')}
  else $('players').innerHTML=multi||r.chips>0?r.players.map((n,i)=>`<div class="${i==tn.p?'on':''}">${esc(n)}${r.chips>0?' '+Array.from({length:r.chips},(_,k)=>`<i class="${k<chipsLeft[i]?'':'used'}"></i>`).join(''):''}</div>`).join(''):'';
- $('hint').textContent=!dice.length?'This game has no dice yet. Edit it from the games screen.':leaning?'A die is leaning. Only that die can change now: Reroll leaning, or put it aside.':'';tipUi();
+ $('hint').textContent=!dice.length?'This game has no dice yet. Edit it from the games screen.':leaning?'A die is leaning. Tap the table to roll it again, or tap the die to put it aside.':'';tipUi();
  const nums=dice.map(d=>faceNum(valueOf(d))),allNum=dice.length&&nums.every(v=>v!==null);
  {const ro=$('readout'),show=(r.readers.length||r.tags.length)&&rolls&&!rolling&&!leaning&&!tn.covered;if(show){const x=readRoll();ro.innerHTML=esc(x.line)+(x.tags.length?(x.line?' · ':'')+'<em>'+esc(x.tags.join(' · '))+'</em>':'')+(x.note?'<small>'+esc(x.note)+'</small>':'')}else ro.innerHTML='';
   $('roleBar').hidden=r.roles.length<2;$('roleSeg').innerHTML=r.roles.slice(0,2).map((n,i)=>`<button data-role="${i}" aria-pressed="${(tn.role||0)==i}">${esc(n)}</button>`).join('');
@@ -719,10 +719,12 @@ table.addEventListener('pointerdown',e=>{downAt={x:e.clientX,y:e.clientY,t:perfo
 table.addEventListener('pointercancel',()=>{downAt=null});
 table.addEventListener('pointerup',e=>{if(!downAt)return;const st=downAt;downAt=null;const dx=e.clientX-st.x,dy=e.clientY-st.y,dist=Math.hypot(dx,dy),dt=Math.max(16,performance.now()-st.t);
  // swipe: throw the dice on the table from where the finger started, the way it moved
- if(dist>40&&dt<700){if(rolling||!R().show.swipe||pickOne||leaningNow())return;rollMain({px:st.x,py:st.y,dx:dx/dist,dz:dy/dist,sp:Math.min(17,Math.max(6,dist/dt*8))});return}
+ if(dist>40&&dt<700){if(!rolling&&leaningNow()){rerollLeaning(dice.filter(d=>!d.aside&&d.reroll));return}if(rolling||!R().show.swipe||pickOne)return;rollMain({px:st.x,py:st.y,dx:dx/dist,dz:dy/dist,sp:Math.min(17,Math.max(6,dist/dt*8))});return}
  if(dist>12)return;
  const r=table.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
- const hit=ray.intersectObjects(dice.filter(d=>!d.aside).map(d=>d.mesh))[0];if(!hit)return;const d=hit.object.userData.d;
+ const hit=ray.intersectObjects(dice.filter(d=>!d.aside).map(d=>d.mesh))[0];
+ // Phex: a leaning die is taken and rerolled by a touch on the table (no button out of sight)
+ if(!hit){if(!rolling&&leaningNow())rerollLeaning(dice.filter(d=>!d.aside&&d.reroll));return}const d=hit.object.userData.d;
  if(dt>450&&R().change&&!rolling&&rolls){facePicker(d,e.clientX,e.clientY);return}
  if(R().tap=='pick'){if(rolling||!rolls)return;d.picked=!d.picked;marks();ui();return}
  if(R().tap=='draft'){if(rolling||!rolls)return;d.owner=d.owner==null?tn.p:d.owner===tn.p?null:d.owner;marks();ui();return}
@@ -854,8 +856,7 @@ function rerollSet(list){list=list.filter(d=>!d.aside);if(rolling||!list.length)
 function rrUi(){const r=R(),bar=$('rrBar'),hits=r.readers.find(x=>x.k=='hits'),lean=dice.filter(d=>!d.aside&&d.reroll),show=rolls>0&&!rolling&&(lean.length||r.tap=='pick'||hits||r.rerollFaces.length);
  bar.hidden=!show;if(!show){bar.innerHTML='';return}
  const tab=dice.filter(d=>!d.aside),picked=tab.filter(d=>d.picked),b=[];
- if(lean.length)b.push(`<button class="pill sm" data-rr="lean">↻ Reroll leaning${lean.length>1?' ('+lean.length+')':''}</button>`);
- if(lean.length){bar.innerHTML=b.join('');return}
+ if(lean.length){bar.hidden=true;bar.innerHTML='';return}
  if(r.tap=='pick')b.push(`<button class="pill sm" data-rr="pick" ${picked.length?'':'disabled'}>Reroll ${picked.length||''} picked</button>`);
  if(hits){const m=readRoll().miss.length;b.push(`<button class="pill alt sm" data-rr="miss" ${m?'':'disabled'}>Reroll misses${m?' ('+m+')':''}</button>`)}
  r.rerollFaces.forEach(f=>{const n=tab.filter(d=>isFace(d,f)).length;b.push(`<button class="pill alt sm" data-rr="face" data-f="${esc(f)}" ${n?'':'disabled'}>Reroll ${esc(f)}s${n?' ('+n+')':''}</button>`)});

@@ -40,13 +40,19 @@ const win = () => frame.contentWindow, doc = () => frame.contentDocument;
 const $ = (id) => doc().getElementById(id);
 const D = () => win().__dice;
 const press = async (el) => { await tap(el, { win: win() }); await wait(150); };
-// Stopped, and no die left leaning: ↻ Reroll leaning is pressed, as a player would.
+// A tap on the table where no die lies (the spot farthest from every die).
+async function tapTable() {
+  const r = $('table').getBoundingClientRect(), pts = D().dice.filter((d) => !d.aside).map((d) => { const v = d.mesh.position.clone().project(D().camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; });
+  let best = null, bd = -1;
+  for (let x = r.left + 30; x < r.right - 30; x += 20) for (let y = r.top + 70; y < r.bottom - 70; y += 20) { const m = Math.min(...pts.map(([a, b]) => Math.hypot(a - x, b - y))); if (m > bd) { bd = m; best = { x, y }; } }
+  await tap($('table'), { win: win(), at: best }); await wait(150);
+}
+// Stopped, and no die left leaning: a leaning die is rerolled by a tap on the table, as a player would.
 async function settled() {
   for (let k = 0; k < 8; k++) {
     if (!await until(() => !D().state().rolling, 20000)) return false;
-    const m = $('rrBar').querySelector('[data-rr=lean]');
-    if (!D().state().leaning || !m) return true;
-    await press(m);
+    if (!D().state().leaning || !$('table').querySelector('.mark')) return true;
+    await tapTable();
   }
   return !D().state().rolling;
 }
@@ -149,24 +155,26 @@ try {
     if (leaning) {
       check('... Roll waits while it is marked', $('roll').disabled);
       const n = D().state().rolls;
-      await press($('rrBar').querySelector('[data-rr=lean]'));
+      await tapTable();
       await settled();
-      check('... Reroll leaning rerolls just that die, not counted as a roll', D().state().rolls === n && same(poses(a), others));
+      check('... a tap on the table rerolls just that die, not counted as a roll', D().state().rolls === n && same(poses(a), others));
     }
   }
   {
     // Phex: a tap on a leaning die is a tap like on any die (aside here), never a reroll.
     const a = D().dice.find((d) => !d.aside), others = poses(a), n = D().state().rolls;
     D().lean(a);
-    const face = D().valueOf(a);
-    check('a leaning die: marked ↻, Roll waits, a Reroll leaning pill', !!$('table').querySelector('.mark') && $('roll').disabled && !!$('rrBar').querySelector('[data-rr=lean]') && !$('rrBar').hidden);
+    let face = D().valueOf(a);
+    check('a leaning die: marked ↻, Roll waits, no reroll buttons (the table is the button)', !!$('table').querySelector('.mark') && $('roll').disabled && $('rrBar').hidden && /Tap the table/.test($('hint').textContent));
     {
-      // Phex: while a die leans, the table is locked on fixing that die; nothing throws the others.
-      const r = $('table').getBoundingClientRect(), all = poses(null);
-      await drag($('table'), { x: r.left + r.width * .3, y: r.bottom - 40 }, { x: r.left + r.width * .6, y: r.top + 60 }, { win: win() });
-      await wait(400);
-      check('... a swipe on the table throws nothing while it leans', !D().state().rolling && D().state().rolls === n && same(poses(null), all));
-      check('... only Reroll leaning is offered (no Reroll all)', $('rrBar').querySelectorAll('button').length === 1);
+      // Phex: while a die leans, the table is locked on fixing that die; a swipe takes and rerolls just it.
+      const r = $('table').getBoundingClientRect();
+      await drag($('table'), { x: r.left + r.width * .3, y: r.bottom - 80 }, { x: r.left + r.width * .6, y: r.top + 90 }, { win: win() });
+      check('... a swipe on the table rerolls only the leaning die', D().state().rolling && D().state().rolls === n);
+      await settled();
+      check('... and no other die moved or turned', same(poses(a), others), `${D().state().rolls}`);
+      if (!a.reroll) D().lean(a);
+      face = D().valueOf(a);
     }
     await tapDie(D().dice.indexOf(a));
     await wait(300);
@@ -174,13 +182,13 @@ try {
     check('... no other die moved, the mark is gone, Roll is free again', same(poses(a), others) && !$('table').querySelector('.mark') && !$('roll').disabled);
     await press($('slots').querySelector('button.die'));
     check('... put back, it lies as it was and is marked ↻ again', !a.aside && a.reroll && !!$('table').querySelector('.mark'));
-    await press($('rrBar').querySelector('[data-rr=lean]'));
+    await tapTable();
     {
       const m = $('table').querySelector('.mark,.pick');
       check('... while it flies, no ↻ ring is left behind on the table', !D().state().rolling || !m || win().getComputedStyle(m).display === 'none');
     }
     await settled();
-    check('... Reroll leaning throws just that one', D().state().rolls === n && same(poses(a), others) && !D().state().leaning);
+    check('... a tap on the table throws just that one', D().state().rolls === n && same(poses(a), others) && !D().state().leaning);
   }
 
   // ======================= 3. D20 duel =======================
