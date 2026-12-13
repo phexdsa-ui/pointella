@@ -264,6 +264,15 @@ try {
   check('Switch: taught accounts first, then Google accounts no recipe uses', f.labels().join() === 'Hero,FB 1,bob,cat', f.labels().join());
   check('a taught account shows its avatar', !!f.row('Hero')?.querySelector('img.av'));
   check('the one the game is on is lit', f.row('Hero')?.classList.contains('lit') && !f.row('FB 1')?.classList.contains('lit'));
+  // The app looks at the game's portrait (Phex 2026-12-13: switched by hand to
+  // another account, the old one stayed lit) and says when it changed.
+  app.recipeActive = 'r2';
+  f.win().dotface.tools({ type: 'recipes', pkg: GAME.pkg });
+  check('the app saw another portrait: that row is lit now', await until(() => f.row('FB 1')?.classList.contains('lit') && !f.row('Hero')?.classList.contains('lit'), 1500),
+    `${f.row('FB 1')?.className} / ${f.row('Hero')?.className}`);
+  app.recipeActive = 'r1';
+  f.win().dotface.tools({ type: 'recipes', pkg: GAME.pkg });
+  await until(() => f.row('Hero')?.classList.contains('lit'), 1500);
   check('the app was asked for this game\'s recipes', app.called('recipes').some((c) => c[1] === GAME.pkg));
   await f.press('FB 1');
   check('a tap switches to it (the app runs its taps)', JSON.stringify(app.called('recipeRun').at(-1)) === `["recipeRun","${GAME.pkg}","r2"]`, JSON.stringify(app.called('recipeRun')));

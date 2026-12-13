@@ -764,6 +764,7 @@ final class GameTools {
                         .put("google", r.optString("google")).put("avatar", r.optString("avatar"))
                         .put("steps", r.optJSONArray("steps") == null ? 0 : r.getJSONArray("steps").length()));
             }
+            lookWho(pkg);
             return new JSONObject().put("active", prefs.activeRecipe(pkg)).put("activeGoogle", prefs.activeGoogle(pkg))
                     .put("list", out).toString();
         } catch (JSONException e) {
@@ -795,6 +796,7 @@ final class GameTools {
             try {
                 recipe.put("id", r.optString("id"));
                 if (recipe.optString("avatar").isEmpty()) recipe.put("avatar", r.optString("avatar"));
+                if (recipe.optJSONObject("who") == null && r.optJSONObject("who") != null) recipe.put("who", r.getJSONObject("who"));
             } catch (JSONException ignored) { }
             out.put(recipe);
         }
@@ -817,6 +819,50 @@ final class GameTools {
     private void recipesChanged(String pkg) {
         try { page.send(new JSONObject().put("type", "recipes").put("pkg", pkg).toString()); }
         catch (JSONException ignored) { }
+    }
+
+    /**
+     * Which taught account the game is on, by its portrait (taught with 🙂: its
+     * picture and spot, "who"): its id, "" when no taught portrait is on screen
+     * (or two look alike), null when no account has one or the screen could not be read.
+     */
+    private String whoNow(String pkg, JSONArray all) {
+        try {
+            int n = all.length();
+            boolean[] taught = new boolean[n], match = new boolean[n];
+            boolean any = false;
+            for (int i = 0; i < n; i++) taught[i] = all.optJSONObject(i) != null && all.optJSONObject(i).optJSONObject("who") != null;
+            for (boolean t : taught) any |= t;
+            if (!any) return null;
+            ScreenMatch.Grey g = grey();
+            if (g == null) return null;
+            for (int i = 0; i < n; i++) {
+                if (!taught[i]) continue;
+                JSONObject w = all.getJSONObject(i).getJSONObject("who");
+                byte[] patch = Base64.decode(w.optString("patch"), Base64.NO_WRAP);
+                int size = w.optInt("size", PATCH);
+                match[i] = patch.length == size * size && ScreenMatch.at(g, patch, size, w.optInt("x"), w.optInt("y")) <= ScreenMatch.SAME;
+            }
+            int k = SwitchPlan.who(taught, match);
+            return k < 0 ? "" : all.getJSONObject(k).optString("id");
+        } catch (Exception e) {
+            Log.w(TAG, "who", e);
+            return null;
+        }
+    }
+
+    private long whoAt; // the last look for the lit row (not more than every 3 s)
+
+    /** The menu asked for the accounts: look who the game is on, and say so if it changed (lights its row). */
+    private void lookWho(String pkg) {
+        if (System.currentTimeMillis() - whoAt < 3000 || !"ready".equals(state())) return;
+        whoAt = System.currentTimeMillis();
+        work.execute(() -> {
+            String now = whoNow(pkg, recipeList(pkg));
+            if (now == null || now.equals(prefs.activeRecipe(pkg))) return;
+            prefs.activeRecipe(pkg, now);
+            recipesChanged(pkg);
+        });
     }
 
     /** The grey screen now, or null (Shizuku not ready, screencap refused). */
@@ -868,33 +914,59 @@ final class GameTools {
                 if (recipe == null) throw new IllegalArgumentException("That account is gone: teach it again");
                 String google = recipe.optString("google");
                 String name = recipe.optString("name", "the account");
-                // Already on it: nothing to do (a game will not switch to the account it is on).
-                if (then == null && ScreenMatch.alreadyOn(rid, prefs.activeRecipe(pkg), google, prefs.activeGoogle(pkg))) {
-                    status("done", "Already on " + name);
-                    return;
-                }
-                if (ScreenMatch.needsRestart(google, prefs.activeGoogle(pkg))) {
-                    status("stopping", "");
-                    run("am force-stop " + pkg);
-                    Thread.sleep(150);
-                    if (id != watchId) return;
-                    launch(pkg);
-                    prefs.lastAccount(google);
-                    status("starting", "Starting " + label(pkg) + ", then " + name);
-                    if (!pick(id, pkg, google, false)) return; // it said why
-                } else {
-                    status("starting", "Switching to " + name);
+                // Look, don't remember (Phex 2026-12-13): who the game is on comes from
+                // the portraits taught per account, never from what Pointella did last.
+                if (then == null) {
+                    String now = whoNow(pkg, all);
+                    if (rid.equals(now)) {
+                        prefs.activeRecipe(pkg, rid);
+                        status("done", "Already on " + name);
+                        return;
+                    }
+                    // On another taught account of a Google account: that one is signed in now.
+                    for (int i = 0; now != null && !now.isEmpty() && i < all.length(); i++) {
+                        JSONObject r = all.getJSONObject(i);
+                        if (r.optString("id").equals(now) && !r.optString("google").isEmpty()) prefs.activeGoogle(pkg, r.optString("google"));
+                    }
                 }
                 JSONArray steps = recipe.optJSONArray("steps");
                 int n = steps == null ? 0 : steps.length();
-                for (int i = 0; i < n; i++) {
+                boolean done = false;
+                for (int how : SwitchPlan.order(google, prefs.activeGoogle(pkg))) {
                     if (id != watchId) return;
-                    if (!step(id, i + 1, n, steps.getJSONObject(i))) return;
+                    if (how == SwitchPlan.RESTART) {
+                        status("stopping", "");
+                        run("am force-stop " + pkg);
+                        Thread.sleep(150);
+                        if (id != watchId) return;
+                        launch(pkg);
+                        prefs.lastAccount(google);
+                        status("starting", "Starting " + label(pkg) + ", then " + name);
+                        if (!pick(id, pkg, google, false)) return; // it said why
+                        prefs.activeGoogle(pkg, google);
+                    } else {
+                        status("starting", "Switching to " + name);
+                    }
+                    boolean trying = how == SwitchPlan.TRY_TAPS;
+                    long wait = trying ? SwitchPlan.TRY_WAIT_MS : STEP_WAIT_MS;
+                    done = true;
+                    for (int i = 0; i < n && done; i++) {
+                        if (id != watchId) return;
+                        done = step(id, i + 1, n, steps.getJSONObject(i), wait, trying ? null : name);
+                    }
+                    if (done || !trying) break;
+                    status("step", "Not there: signing in with " + google + " first");
+                }
+                if (!done) {
+                    // ⏩ Add steps opens the teaching anyway: maybe it is on that account
+                    // already (then only the portrait or the last steps are missing).
+                    if (then != null && id == watchId) { JSONObject as = recipe; main.post(() -> then.accept(as)); }
+                    return; // it said why
                 }
                 prefs.activeRecipe(pkg, rid);
                 if (!google.isEmpty()) prefs.activeGoogle(pkg, google);
                 status("done", name);
-                if (then != null) { JSONObject done = recipe; main.post(() -> then.accept(done)); }
+                if (then != null) { JSONObject ran = recipe; main.post(() -> then.accept(ran)); }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (Exception e) {
@@ -903,8 +975,12 @@ final class GameTools {
         });
     }
 
-    /** One taught step: wait for its picture, then tap (where it is now, for a find step). */
-    private boolean step(int id, int k, int n, JSONObject s) throws Exception {
+    /**
+     * One taught step: wait for its picture (up to waitMs), then tap (where it is
+     * now, for a find step). name: the account, for the message when it never
+     * came; null = quiet (a try: the caller goes on another way).
+     */
+    private boolean step(int id, int k, int n, JSONObject s, long waitMs, String name) throws Exception {
         byte[] patch = Base64.decode(s.optString("patch"), Base64.NO_WRAP);
         int size = s.optInt("size", PATCH), x = s.optInt("x"), y = s.optInt("y");
         boolean find = s.optBoolean("find");
@@ -915,12 +991,15 @@ final class GameTools {
         }
         long start = System.currentTimeMillis();
         status("step", "Step " + k + "/" + n + ": waiting for its screen");
-        while (id == watchId && System.currentTimeMillis() - start < STEP_WAIT_MS) {
+        while (id == watchId && System.currentTimeMillis() - start < waitMs) {
             ScreenMatch.Grey g = grey();
             if (g != null) {
                 if (find) {
                     ScreenMatch.Found f = ScreenMatch.find(g, patch, size);
-                    if (f.alike()) { status("error", "Step " + k + ": two places look the same. Tap it yourself"); return false; }
+                    if (f.alike()) {
+                        if (name != null) status("error", "Step " + k + ": two places look the same. Tap it yourself");
+                        return false;
+                    }
                     if (f.same()) { run(ChatSay.passCommand(f.x, f.y)); Thread.sleep(700); return true; }
                 } else if (ScreenMatch.at(g, patch, size, x, y) <= ScreenMatch.SAME) {
                     run(ChatSay.passCommand(x, y));
@@ -930,7 +1009,7 @@ final class GameTools {
             }
             Thread.sleep(400);
         }
-        if (id == watchId) status("error", "Step " + k + "/" + n + ": its screen did not come in 30 s. Do the rest yourself");
+        if (id == watchId && name != null) status("error", SwitchPlan.missing(k, n, name, waitMs));
         return false;
     }
 
