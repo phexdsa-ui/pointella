@@ -44,7 +44,7 @@ import impact from '../src/plugins/impact.js';
 import react from '../src/plugins/react.js';
 import { SAMPLES } from '../media/samples.js';
 import { createVoiceTrack } from '../ui/voice-track.js';
-import { splitVocals } from '../src/audio/split.js';
+import { splitVocals, useAppSplitter } from '../src/audio/split.js';
 import { dotOptions, toSlider, fromSlider, label, DOT_RANGE } from '../ui/dot-slider.js';
 import { CANONICAL } from '../src/face/person/canonical.js';
 import { createCaptureGuide } from '../ui/capture-guide.js';
@@ -174,6 +174,7 @@ const firstText = document.getElementById('out').textContent; // the first block
 const appBridge = inSingerApp ? globalThis.AndroidSing : null;
 if (inSingerApp) useBundledMediaPipe(MEDIAPIPE);
 routeSaves(appBridge);
+useAppSplitter(appBridge); // in the app, Split voice runs in the app (src/audio/split.js)
 const canvas = document.getElementById('c');
 const config = createConfig({ seed: 3, dots: dotOptions() });
 const core = createCore({ config, schema: PARAMS });
@@ -676,7 +677,7 @@ async function splitTrack(track, { onProgress, signal }) {
   const blob = await Promise.race([bytesOf(track, (p) => { check(); onProgress({ stage: 'load', progress: p }); }), aborted]);
   check();
   audio.pause(); // the phone gives the split all it has
-  const { vocals } = await Promise.race([splitVocals(blob, { onProgress: (p) => { check(); onProgress(p); } }), aborted]);
+  const { vocals } = await Promise.race([splitVocals(blob, { signal, onProgress: (p) => { check(); onProgress(p); } }), aborted]);
   check();
   voices.set(track.id, vocals);
 }

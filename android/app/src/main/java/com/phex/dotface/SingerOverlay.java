@@ -221,6 +221,7 @@ final class SingerOverlay {
     /** Takes the overlay away; with back, the floater comes back (else the host shows what is next). */
     private void close(boolean back) {
         if (web == null) return;
+        SongSplitJob.close(); // a split the page started goes with it
         stopFlying();
         try { wm.removeView(frame); } catch (IllegalArgumentException ignored) { }
         web.destroy();
@@ -438,6 +439,13 @@ final class SingerOverlay {
         @JavascriptInterface public void unfold() { main.post(() -> setMode(FULL)); }
         /** Close in the floater's ring (held): the app ends. */
         @JavascriptInterface public void quit() { main.post(host::quit); }
+        // Split voice in the app (SongSplitJob): the page's own split ran out of memory.
+        @JavascriptInterface public String splitStart() { return SongSplitJob.start(context); }
+        @JavascriptInterface public void splitPush(String base64) { SongSplitJob.push(base64); }
+        @JavascriptInterface public void splitEnd() { SongSplitJob.end(); }
+        @JavascriptInterface public String splitState() { return SongSplitJob.state(); }
+        @JavascriptInterface public String splitRead(int from, int n) { return SongSplitJob.read(from, n); }
+        @JavascriptInterface public void splitClose() { SongSplitJob.close(); }
         @JavascriptInterface public void toast(String text) { main.post(() -> SingerOverlay.this.toast(text)); }
     }
 }
