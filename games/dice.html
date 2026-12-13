@@ -247,7 +247,7 @@ main[hidden]{display:none}
  <div class="tags" id="rPoolT"><button data-pooltg="1">Dice count on the table</button><button data-xtg="split">Read each kind of die on its own</button><button data-xtg="change">Hold a die to set or flip its face</button><button data-xtg="hide">Hidden rolls</button></div>
  <label>Exploding faces <span class="note">a die showing one adds a bonus die, e.g. 6 or max</span><input id="rExplode"></label>
  <h3>On the table</h3>
- <div class="tags" id="rShow"><button data-sh="total">Total</button><button data-sh="combos">Combos</button><button data-sh="history">History</button><button data-sh="sound">Sound</button><button data-sh="swipe">Swipe to throw</button><button data-sh="log">Roll line</button></div>
+ <div class="tags" id="rShow"><button data-sh="total">Total</button><button data-sh="combos">Combos</button><button data-sh="history">History</button><button data-sh="sound">Sound</button><button data-sh="swipe">Swipe to throw</button><button data-sh="log">Roll line</button><button data-sh="tower">Dice tower</button></div>
  <div class="acts"><button class="pill warn sm grow" id="delSet">Delete game</button><button class="pill sm" id="setDone">Done</button></div>
 </div></div>
 
@@ -302,10 +302,10 @@ const SPECIAL=[
  {id:'d6blue',name:'Blue D6',shape:'d6',body:'#2f6fd6',ink:'#ffffff',faces:['pips:1','pips:2','pips:3','pips:4','pips:5','pips:6'],builtin:true},
  {id:'skull',name:'Skull die',shape:'d6',body:'#e9e4d8',ink:'#1b1b1e',faces:['💀','💀','💀','🛡','🛡',''],builtin:true}];
 // a game: its dice and its rules
-const RULE_DEF={free:false,help:{aside:true,turns:false,score:false,round:false,timer:0},roll:'keep',asideMax:2,perType:{},rerolls:-1,players:['Player 1'],chips:0,chipAll:true,chipOne:true,wild:[],readers:[],tags:[],roles:[],tap:'aside',rerollFaces:[],pool:false,explode:[],split:false,change:false,hide:false,show:{total:true,combos:true,history:true,sound:true,swipe:true,log:true}};
+const RULE_DEF={free:false,help:{aside:true,turns:false,score:false,round:false,timer:0},roll:'keep',asideMax:2,perType:{},rerolls:-1,players:['Player 1'],chips:0,chipAll:true,chipOne:true,wild:[],readers:[],tags:[],roles:[],tap:'aside',rerollFaces:[],pool:false,explode:[],split:false,change:false,hide:false,show:{total:true,combos:true,history:true,sound:true,swipe:true,log:true,tower:true}};
 const mkRules=r=>{const o={...structuredClone(RULE_DEF),...structuredClone(r||{})};o.show={...RULE_DEF.show,...(r&&r.show||{})};o.help={...RULE_DEF.help,...(r&&r.help||{})};return o};
 const DEFAULT_SETS=[
- {id:'s1',icon:'🎨',name:'Crosses & pips',dice:['cross','cross','cross','pipq','pipq','pipq'],rules:mkRules({roll:'all',asideMax:2,perType:{cross:1,pipq:1},wild:['x:black','?'],show:{combos:false,history:false,log:false}})},
+ {id:'s1',icon:'🎨',name:'Crosses & pips',dice:['cross','cross','cross','pipq','pipq','pipq'],rules:mkRules({roll:'all',asideMax:2,perType:{cross:1,pipq:1},wild:['x:black','?'],show:{combos:false,history:false,log:false,tower:false}})},
  {id:'s4',icon:'⚔️',name:'D20 duel',dice:['d20red','d20blue'],rules:mkRules({roll:'all',asideMax:0,rerolls:0,players:['Player 1','Player 2'],chips:3})},
  {id:'s3',icon:'🎲',name:'Five dice',dice:['d6','d6','d6','d6','d6'],rules:mkRules({asideMax:5,rerolls:2})},
  {id:'s2',icon:'🐉',name:'RPG set',dice:['d4','d6','d8','d10','d12','d20'],rules:mkRules({asideMax:6})},
@@ -330,6 +330,8 @@ if(store.v<6){store.sets.forEach(x=>{if(x.id=='s1'&&x.rules)x.rules.show={...(x.
 // support tables for real games (Phex: the table's first job is helping physical games)
 if(store.v<7){['h1','k1','c1'].forEach(id=>{if(!store.sets.some(x=>x.id==id))store.sets.push(structuredClone(DEFAULT_SETS.find(g=>g.id==id)))});store.v=7}
 if(store.v<8){['w1','v1','g1'].forEach(id=>{if(!store.sets.some(x=>x.id==id))store.sets.push(structuredClone(DEFAULT_SETS.find(g=>g.id==id)))});const c=store.sets.find(x=>x.id=='c1');if(c&&c.rules){c.rules.hide=true;c.rules.change=true}store.v=8}
+// v9: the Pointella head dice tower, on for every table but Crosses & pips (Phex: just the rolls there)
+if(store.v<9){store.sets.forEach(x=>{if(x.rules&&x.rules.show)x.rules.show.tower=x.id!='s1'});store.v=9}
 store.sets.forEach(x=>{x.rules=mkRules(x.rules)});
 const save=()=>{try{localStorage.setItem('dicetable:v2',JSON.stringify(store))}catch(e){}};
 const types=()=>[...STD,...SPECIAL,...store.custom];
@@ -544,6 +546,45 @@ world.addContactMaterial(new CANNON.ContactMaterial(mDie,mDie,{friction:.03,rest
 world.addContactMaterial(new CANNON.ContactMaterial(mDie,mWall,{friction:.05,restitution:.6}));
 const plane=(mat,ex,ey)=>{const b=new CANNON.Body({mass:0,material:mat,shape:new CANNON.Plane()});b.quaternion.setFromEuler(ex,ey,0);world.addBody(b);return b};
 plane(mFloor,-Math.PI/2,0);
+// ---------- the Pointella head dice tower (Phex) ----------
+// A dotted Pointella head lies at the top of the table, face up, chin to the table. Two dice are
+// its eyes. A roll: the eyes drop in, the dice come out of the mouth one by one onto the table.
+const tower={on:false,g:new THREE.Group(),eyes:[],q:[],fall:0,back:0,body:null,mouth:new THREE.Vector3()};
+const HEAD={a:1.62,b:.75,c:1.18};
+function headGeo(){const pos=[],nor=[],col=[],size=[],ph=[],spk=[],r=rng(4242),ws=.075,rh=ws*.866,{a,b,c}=HEAD;
+ const glow=new THREE.Color('#d6e6ff'),rim=new THREE.Color('#5d9cff'),night=new THREE.Color('#22345f');
+ for(let j=Math.floor(-c/rh);j*rh<=c;j++)for(let i=Math.floor(-a/ws)-1;i*ws<=a+ws;i++){const x=i*ws+(j&1)*ws/2,z=j*rh,e=(x/a)**2+(z/c)**2;if(e>1)continue;
+  const y=b*Math.sqrt(1-e),n=new THREE.Vector3(x/(a*a),y/(b*b),z/(c*c)).normalize();
+  const eye=[-.56,.56].map(ex=>Math.hypot(x-ex,(z+.14)*1.1)),me=Math.hypot(x/.6,(z-.62)/.2);
+  let cc,sz,sp;
+  if(eye.some(d=>d<.3)||me<.85)continue;                      // sockets and mouth stay open
+  if(eye.some(d=>d<.39)||me<1.25){cc=glow;sz=ws*.75;sp=1}        // their rims shine
+  else if(e>.8){cc=rim;sz=ws*.8;sp=.85}                          // the outline shines
+  else if((i&1)||(j&1))continue;else if(r()<.06){cc=new THREE.Color(MOOD[Math.floor(r()*MOOD.length)]).multiplyScalar(.6);sz=ws*.7;sp=.4}else{cc=night;sz=ws*.6;sp=0}
+  pos.push(x,y,z);nor.push(n.x,n.y,n.z);col.push(cc.r,cc.g,cc.b);size.push(sz);ph.push(r());spk.push(sp)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+ g.setAttribute('aColor',new THREE.Float32BufferAttribute(col,3));g.setAttribute('aSize',new THREE.Float32BufferAttribute(size,1));g.setAttribute('aPhase',new THREE.Float32BufferAttribute(ph,1));g.setAttribute('aSpark',new THREE.Float32BufferAttribute(spk,1));return g}
+{const shell=new THREE.Mesh(new THREE.SphereGeometry(1,40,20,0,Math.PI*2,0,Math.PI/2),new THREE.MeshLambertMaterial({color:0x04060f}));shell.scale.set(HEAD.a*.985,HEAD.b*.985,HEAD.c*.985);shell.castShadow=true;tower.g.add(shell);
+ const hole=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({color:0x000000}));hole.rotation.x=-Math.PI/2;hole.scale.set(.52,.18,1);
+ hole.position.set(0,HEAD.b*Math.sqrt(1-(.62/HEAD.c)**2)+.005,.62);tower.g.add(hole);
+ const pts=new THREE.Points(headGeo(),dotMat.clone());pts.name='dots';pts.raycast=()=>{};pts.frustumCulled=false;pts.onBeforeRender=dotsOnBefore;tower.g.add(pts);
+ tower.g.visible=false;tower.g.userData.d={hitAt:0}}
+function towerEyes(){tower.eyes.forEach(m=>tower.g.remove(m));tower.eyes=[];const ts=dice.map(d=>d.T);if(!ts.length)return;
+ [-.56,.56].forEach((ex,k)=>{const T=ts[Math.min(k,ts.length-1)],S=shape(T.shape),m=new THREE.Mesh(S.geo,materials(T));dress(m,T);m.userData.s=.5/S.R;m.scale.setScalar(m.userData.s);
+  m.position.set(ex,HEAD.b*Math.sqrt(1-(ex/HEAD.a)**2-(.14/HEAD.c)**2)+.05,-.14);m.userData.spin=rnd(0,6);m.rotation.set(rnd(0,6),rnd(0,6),0);tower.g.add(m);tower.eyes.push(m)})}
+function towerUpdate(){const want=!!(R().show.tower&&dice.length);
+ if(want!==tower.on){tower.on=want;tower.g.visible=want;if(want){if(!tower.body){tower.body=new CANNON.Body({mass:0,material:mWall,shape:new CANNON.Box(new CANNON.Vec3(HEAD.a*.92,HEAD.b,HEAD.c*.85))})}world.addBody(tower.body)}else if(tower.body)world.removeBody(tower.body)}
+ if(!want)return;const zc=box.z0+HEAD.c+.25;tower.g.position.set(0,0,zc);if(tower.body)tower.body.position.set(0,0,zc);tower.mouth.set(0,.8,zc+HEAD.c*.85+.65);towerEyes();dirty=true}
+// the roll goes through the head: hidden inside, then out of the mouth one by one
+function towerThrow(list,sw){const now=performance.now();tower.fall=now;tower.g.userData.d.hitAt=now+250;
+ list.forEach((d,k)=>{world.removeBody(d.body);d.inTower=true;tower.q.push({d,t:now+300+k*120,sw})})}
+function towerStep(now){
+ tower.q=tower.q.filter(o=>{if(now<o.t)return true;const d=o.d,b=d.body,m=tower.mouth;d.inTower=false;tower.g.userData.d.hitAt=now;
+  const dx=o.sw?o.sw.dx:rnd(-.35,.35),dz=o.sw?Math.max(.4,o.sw.dz):1,l=Math.hypot(dx,dz)||1,sp=o.sw?o.sw.sp*.8:rnd(6,9.5);
+  b.position.set(m.x+rnd(-.25,.25),m.y,m.z);b.quaternion.setFromEuler(rnd(0,6.3),rnd(0,6.3),rnd(0,6.3));
+  b.velocity.set(dx/l*sp,rnd(1,2.5),dz/l*sp);b.angularVelocity.set(rnd(-18,18),rnd(-18,18),rnd(-18,18));world.addBody(b);b.wakeUp();return false});
+ const t=(now-tower.fall)/280;tower.eyes.forEach((m,k)=>{const f=rolling?Math.min(1,Math.max(0,t)):Math.max(0,1-(now-tower.back)/300);m.scale.setScalar(m.userData.s*(1-f));m.rotation.y+=.01;m.rotation.x+=.004})}
+scene.add(tower.g);
 const wallL=plane(mWall,0,Math.PI/2),wallR=plane(mWall,0,-Math.PI/2),wallFar=plane(mWall,0,0),wallNear=plane(mWall,0,Math.PI);
 let box={x0:-2.5,x1:2.5,z0:-4,z1:4},dice=[];
 let lastDots=0,thrown=false,rolls=0,rolling=false,settleFrames=0,rollTime=0,nudges=0,dirty=true;
@@ -562,6 +603,7 @@ function layout(){
  const tl=hit(-1,1),tr=hit(1,1),bl=hit(-1,-1),m=.75;
  box={x0:Math.max(tl.x,bl.x)+m,x1:Math.min(tr.x,-bl.x)-m,z0:tl.z+m,z1:bl.z-m};
  wallL.position.set(box.x0-.5,0,0);wallR.position.set(box.x1+.5,0,0);wallFar.position.set(0,0,box.z0-.5);wallNear.position.set(0,0,box.z1+.5);
+ if(typeof towerUpdate=='function'&&dice.length)towerUpdate();
  dice.forEach(d=>{if(d.aside)return;const p=d.body.position;if(p.x<box.x0||p.x>box.x1||p.z<box.z0||p.z>box.z1){p.x=Math.min(box.x1,Math.max(box.x0,p.x));p.z=Math.min(box.z1,Math.max(box.z0,p.z));p.y=1.5;d.body.wakeUp();if(!rolling)startSettle()}});
  dirty=true}
 
@@ -599,8 +641,8 @@ function buildDice(){
  // lay them out in rows, then let them settle
  const n=dice.length,cols=Math.min(4,n),rows=Math.ceil(n/cols)||1;
  dice.forEach((d,k)=>{const c=k%cols,r=Math.floor(k/cols);const sx=Math.min(1.7,(box.x1-box.x0)/Math.max(1,cols-1)),sz=Math.min(1.9,(box.z1-box.z0)/Math.max(1,rows-1));
-  d.body.position.set((c-(cols-1)/2)*sx,0,(r-(rows-1)/2)*sz);lay(d,d.S.faces[d.S.faces.length-1],0);d.face=readFace(d);stop(d.body);d.body.sleep()});
- newGame();ui()}
+  d.body.position.set((c-(cols-1)/2)*sx,0,(r-(rows-1)/2)*sz*(R().show.tower?.7:1)+(R().show.tower?1.3:0));lay(d,d.S.faces[d.S.faces.length-1],0);d.face=readFace(d);stop(d.body);d.body.sleep()});
+ towerUpdate();newGame();ui()}
 
 // ---------- throw & settle ----------
 function startSettle(){rolling=true;settleFrames=0;rollTime=0;$('table').classList.add('moving')}
@@ -622,6 +664,7 @@ function throwDice(list,sw){
   b.velocity.set(vx*sp+rnd(-2,2)*(sw?.6:1.6),rnd(2,5),vz*sp+rnd(-1,1));
   b.angularVelocity.set(rnd(-18,18),rnd(-18,18),rnd(-18,18));
   b.wakeUp()});
+ if(tower.on)towerThrow(list,sw);
  face('think');ui()}
 // exploding dice: a die showing an exploding face adds a bonus die of its kind, thrown in (and so on)
 function explodes(d){const ex=R().explode;if(!ex.length||d.exploded||d.aside)return false;const n=faceNum(valueOf(d)),mx=maxOf(d.T);return ex.some(f=>norm(f)=='max'?n!==null&&n===mx:isFace(d,f))}
@@ -644,7 +687,7 @@ function settled(){
   settleFrames=0;nudges=0;rollTime=0;dirty=true;return}
  marks();
  if(thrown)doneFx(tab);
- rolling=false;if(thrown){thrown=false;judge()}ui()}
+ rolling=false;tower.back=performance.now();if(thrown){thrown=false;judge()}ui()}
 // a small knock for the leaning dice only: a hop, away from the die it leans on, a little more each time
 function knock(list){const t=$('table');t.classList.remove('knock');void t.offsetWidth;t.classList.add('knock');
  list.forEach(d=>{const b=d.body,p=b.position;let nx=0,nz=0,nd=9;dice.forEach(o=>{if(o===d||o.aside)return;const q=o.body.position,l=Math.hypot(p.x-q.x,p.z-q.z);if(l<nd){nd=l;nx=(p.x-q.x)/(l||1);nz=(p.z-q.z)/(l||1)}});
@@ -680,15 +723,16 @@ let last=performance.now();
 function frame(now){
  const dt=Math.min(.05,(now-last)/1000);last=now;
  if(rolling){world.step(1/120,dt,10);rollTime+=dt;
-  const still=dice.every(d=>d.aside||d.body.sleepState===CANNON.Body.SLEEPING||(d.body.velocity.length()<.08&&d.body.angularVelocity.length()<.15));
+  const still=!tower.q.length&&dice.every(d=>d.aside||d.body.sleepState===CANNON.Body.SLEEPING||(d.body.velocity.length()<.08&&d.body.angularVelocity.length()<.15));
   settleFrames=still?settleFrames+1:0;
   if(settleFrames>10||rollTime>8)settled();
   dirty=true}
  if(squaring.length){if(rolling)squaring=[];else squareStep(now)}
  if(pops.length){const n=performance.now();pops=pops.filter(o=>{const t=(n-o.t0)/240;o.d.mesh.scale.setScalar(t>=1||rolling?1:1+.08*Math.sin(t*Math.PI));return t<1&&!rolling});dirty=true}
  if(rings.length){const now=performance.now();rings=rings.filter(m=>{const t=(now-m.userData.t0)/1000;if(t>7){scene.remove(m);m.material.dispose();return false}const s=m.userData.s*(1+.06*Math.sin(t*5));m.scale.set(s,s,1);m.rotation.z=t*.6;m.material.opacity=Math.min(1,t*4)*Math.min(1,(7-t)/1.5);return true});dirty=true}
- if(now-lastDots>33&&dice.some(d=>!d.aside&&d.mesh.children.length)){lastDots=now;dirty=true}
- if(dirty){dice.forEach(d=>{d.mesh.visible=!d.aside;d.mesh.position.copy(d.body.position);d.mesh.quaternion.copy(d.body.quaternion)});renderer.render(scene,camera);dirty=false}
+ if(tower.on){towerStep(now);if(tower.q.length||now-tower.fall<400||now-tower.back<400)dirty=true}
+ if(now-lastDots>33&&(tower.on||dice.some(d=>!d.aside&&d.mesh.children.length))){lastDots=now;dirty=true}
+ if(dirty){dice.forEach(d=>{d.mesh.visible=!d.aside&&!d.inTower;d.mesh.position.copy(d.body.position);d.mesh.quaternion.copy(d.body.quaternion)});renderer.render(scene,camera);dirty=false}
  requestAnimationFrame(frame)}
 
 // ---------- still pictures (aside tray, lists) ----------
@@ -1217,7 +1261,7 @@ else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playi
 new ResizeObserver(layout).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
-window.__dice={save:()=>save(),lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
+window.__dice={save:()=>save(),get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
 </script>
 </body>
 </html>
