@@ -56,12 +56,10 @@ export function createOops({ el, app = globalThis.Android, win = globalThis } = 
   win.pageErrorBubble = (text) => add(text, false);
   win.appCallFailed = (err, code) => add(`${err?.message ?? err}\n  in the app's call: ${code}${err?.stack ? `\n${err.stack}` : ''}`);
   // An error from before (test-errors.js's box) moves into the bubble.
-  const box = win.document?.querySelector('pre[data-test-errors]');
-  if (box) {
-    const lines = box.textContent.split('\n\n').slice(1);
-    box.remove();
-    for (const l of lines) add(l, false);
-  }
+  // Only the real errors (test-errors.js keeps them in __pageErrors): a
+  // slow-load note is not one.
+  win.document?.querySelector('[data-test-errors-box]')?.remove();
+  for (const l of win.__pageErrors ?? []) add(l, false);
 
   return {
     say: (text) => add(text),
