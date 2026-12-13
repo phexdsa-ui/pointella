@@ -14,7 +14,9 @@
     4. without ?game the page still opens the game played last time
     5. Crosses & pips is "just the rolls" (Phex): no glow rings, callouts,
        rolls history, best totals or "On the table" line, also in a save from before;
-       every die is seen from straight above and comes to rest square; Five dice
+       every die is seen from straight above; once they stop nothing turns or
+       moves them (Phex: the last turning was disturbing), the table gives a
+       short "done" pulse instead; Five dice
        still has them
   It needs the network: three.js and cannon-es come from jsdelivr. The app's
   own side (DiceActivity, the offline libraries, the release check) is
@@ -113,21 +115,28 @@ try {
   check('the page loads with a save from before', !!await open('../games/dice.html?game=s1'));
   const s1 = saved()?.sets.find((g) => g.id === 's1');
   check('the old save now has no combos, history or roll line for it', s1?.rules.show.combos === false && s1?.rules.show.history === false && s1?.rules.show.log === false, JSON.stringify(s1?.rules.show));
-  let rings = 0, said = '', crooked = [];
+  let rings = 0, said = '', turned = [], pulses = 0;
   for (let i = 0; i < 4; i++) {
     await press($('roll'));
     await settled();
-    await wait(400);
+    const at = win().__dice.dice.map((d) => [d.body.quaternion.clone(), d.body.position.clone()]);
+    pulses += $('table').classList.contains('done') ? 1 : 0;
+    await wait(600);
+    win().__dice.dice.forEach((d, k) => {
+      const [q, p] = at[k], b = d.body;
+      const dq = Math.abs(q.x * b.quaternion.x + q.y * b.quaternion.y + q.z * b.quaternion.z + q.w * b.quaternion.w);
+      if (!d.aside && (dq < 0.9999 || p.distanceTo(b.position) > 0.001)) turned.push(`${d.T.name} ${(2 * Math.acos(Math.min(1, dq)) * 180 / Math.PI).toFixed(1)}°`);
+    });
     rings += win().__dice.state().rings;
     said += $('callout').textContent;
-    for (const d of win().__dice.dice) if (!d.aside && Math.abs(win().__dice.squareOff(d)) > 0.02) crooked.push((win().__dice.squareOff(d) * 180 / Math.PI).toFixed(1) + '°');
   }
   check('four rolls: no glow rings under the dice', rings === 0, rings);
   check('... no callout over the table', said === '', said);
   const look = new (win().__dice.camera.position.constructor)();
   win().__dice.camera.getWorldDirection(look);
   check('the table is seen straight from above', look.y < -0.999, `${look.x.toFixed(3)} ${look.y.toFixed(3)} ${look.z.toFixed(3)}`);
-  check('every die comes to rest square to the screen', crooked.length === 0 && win().__dice.state().squaring === 0, crooked.join(' '));
+  check('once they stop, nothing turns or moves the dice', turned.length === 0, turned.join(', '));
+  check('... the table gives a short done pulse after every roll', pulses === 4, pulses);
   check('... no rolls history or best total', $('hist').hidden && $('stats').hidden);
   check('... no "On the table" line under Roll', $('log').getBoundingClientRect().height <= 1 && $('log').classList.contains('sr'), $('log').getBoundingClientRect().height);
   check('... though a screen reader still hears what was rolled', /On the table:/.test($('log').textContent) && $('log').getAttribute('aria-live') === 'polite', $('log').textContent);
