@@ -49,6 +49,10 @@ async function tapDie(i) {
   await tap(table, { win: win(), at: { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } });
   await wait(200);
 }
+// Where every die on the table is and how it is turned, to see that nothing moved.
+const pose = (d) => [...d.body.position.toArray(), ...d.body.quaternion.toArray()].map((v) => v.toFixed(5)).join();
+const poses = (skip) => D().dice.filter((d) => !d.aside && d !== skip).map(pose);
+const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 // After a throw: every die on the table reads a face and lies flat.
 function landed(label) {
   const dice = D().dice.filter((d) => !d.aside);
@@ -103,10 +107,44 @@ try {
   await wait(1700);
   check('two of two aside, said short', $('asideInfo').textContent === '2/2', $('asideInfo').textContent);
   check('the aside tray shows two dice', $('slots').querySelectorAll('img').length === 2);
+  check('the dice on the table are locked once they lie', D().state().locked >= 4 && D().dice.filter((d) => !d.aside).every((d) => d.locked || d.reroll));
+  {
+    const die = D().dice[3], face = D().valueOf(die), before = poses(die), was = die.saved.p.clone();
+    await press($('slots').querySelectorAll('button.die')[1]);
+    check('a tap in the tray puts the pip die back', !die.aside);
+    check('... set down, not dropped: nothing rolls', !D().state().rolling && die.locked);
+    check('... with the same face up', D().valueOf(die) === face, `${face} -> ${D().valueOf(die)}`);
+    check('... on its old spot', Math.hypot(die.body.position.x - was.x, die.body.position.z - was.z) < 0.01 || D().dice.some((o) => o !== die && !o.aside && Math.hypot(o.body.position.x - was.x, o.body.position.z - was.z) < 1.25));
+    await wait(600);
+    check('... and no other die moved or turned', same(poses(die), before));
+  }
   await press($('roll'));
   check('Roll again clears the aside tray', D().dice.every((d) => !d.aside));
   check('... and throws all six again', await settled());
   landed('second throw');
+
+  section('a die leaning on another');
+  {
+    const [a, b] = D().dice.filter((d) => !d.aside);
+    const others = poses(a);
+    D().unlockDie(a);
+    const q = b.body.position;
+    a.body.position.set(q.x + 0.55, q.y + 0.9, q.z);
+    a.body.quaternion.setFromEuler(0.2, 0, 0.75);
+    a.body.velocity.setZero(); a.body.angularVelocity.setZero();
+    D().startSettle();
+    await settled();
+    check('while it is knocked and falls again, no other die moves or turns', same(poses(a), others));
+    const leaning = D().state().leaning;
+    check('it ends flat and locked, or marked ↻ to be rerolled', leaning ? a.reroll && !!$('table').querySelector('.mark') : a.locked, `leaning ${leaning}`);
+    if (leaning) {
+      check('... Roll waits while it is marked', $('roll').disabled);
+      const n = D().state().rolls;
+      await tapDie(D().dice.indexOf(a));
+      await settled();
+      check('... a tap rerolls just that die, not counted as a roll', D().state().rolls === n && same(poses(a), others));
+    }
+  }
 
   // ======================= 3. D20 duel =======================
   section('D20 duel');
