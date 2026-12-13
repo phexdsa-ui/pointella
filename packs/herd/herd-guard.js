@@ -32,7 +32,7 @@
 // The cows, lumberjacks, woods and fence are drawn here in dots (stippled sprites); their
 // look is Pointella identity art (NOTICE.md), the code is MIT.
 
-import { createKit, DISPLAY, TEXT } from './kit.js';
+import { createKit, DISPLAY, TEXT } from '../../games/kit.js';
 
 export const HERD = 5;
 // What wave n brings: lumberjacks in all, at most this many at once, seconds

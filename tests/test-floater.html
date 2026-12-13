@@ -238,7 +238,7 @@ try {
 
   await f.open();
   await f.press('Settings');
-  check('Settings: Update, Setup, Monitor, Report, Back', same(f.labels(), ['Update', 'Setup', 'Monitor', 'Report', 'Back']), f.labels().join(', '));
+  check('Settings: Update, Setup, Monitor, Report, Packs, Back', same(f.labels(), ['Update', 'Setup', 'Monitor', 'Report', 'Packs', 'Back']), f.labels().join(', '));
   await f.press('Update');
   check('Update asks the app to update', app.called('update').length === 1);
   check('... and the menu closes', !f.has('menu'));

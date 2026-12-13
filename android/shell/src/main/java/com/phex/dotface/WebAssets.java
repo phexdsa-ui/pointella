@@ -34,6 +34,9 @@ import java.util.Map;
  *   /phone/audio/<id>     a song on the phone, by its MediaStore id (needs
  *                         the music permission SingActivity asks for)
  *
+ * Installed packs (Packs.java) are served from the app's files at
+ * assets/web/packs/<id>/..., where they sit in the repo.
+ *
  * And libraries a page imports from jsdelivr (the dice table's three.js and
  * cannon-es) come from the APK when the build put them there (assets
  * web/vendor/npm/..., fetched by android/tools/fetch-vendor.sh), so those
@@ -95,6 +98,18 @@ final class WebAssets {
         headers.put("Accept-Ranges", "bytes");
         headers.put("Cache-Control", "no-cache");
         String mime = mime(path);
+        // An installed pack (Packs.java): files/packs/<id>/..., served where it sits in the repo.
+        String pack = Packs.packPath(path);
+        if (pack != null) {
+            java.io.File f = new java.io.File(Packs.dir(c), pack);
+            try {
+                if (f.isFile()) {
+                    headers.put("Content-Length", String.valueOf(f.length()));
+                    return new WebResourceResponse(mime, null, 200, "OK", headers, new java.io.FileInputStream(f));
+                }
+            } catch (IOException e) { /* then as any missing file */ }
+            return new WebResourceResponse("text/plain", null, 404, "Not installed", headers, null);
+        }
         String range = rangeOf(request);
         try {
             if (range != null && range.startsWith("bytes=")) {
