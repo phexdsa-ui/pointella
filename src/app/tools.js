@@ -236,10 +236,12 @@ export function createTools({ app, say, react, repaint, relayout, auto = () => {
   function refresh({ check = false } = {}) {
     if (!can) return;
     st.shizuku = app.toolsState();
-    if (!ready()) return;
     // Outside game mode the app under the floater is asked for (the target
     // when none is picked, and auto game mode); in game mode only on check.
+    // Also with Shizuku off (Phex 2026-12-13): usage access, once granted, still
+    // tells the app in front, so auto game mode keeps working; the app says.
     if (!st.picked || !mode || check) { st.top = null; checking = true; app.toolsPeek(); }
+    if (!ready()) return;
     if (!st.accounts.length) readAccounts();
   }
 

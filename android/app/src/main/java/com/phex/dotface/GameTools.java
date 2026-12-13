@@ -277,7 +277,10 @@ final class GameTools {
 
     /** tap: asked at a finger down outside game mode (a short tap may turn game mode on). */
     void peek(boolean tap) {
-        if (!"ready".equals(state())) { if (!tap) sendState(); return; }
+        // Shizuku off: usage access (granted once through it) still tells the app
+        // in front, so auto game mode works without Shizuku (Phex 2026-12-13).
+        boolean ready = "ready".equals(state());
+        if (!ready && !usageAllowed()) { if (!tap) sendState(); return; }
         work.execute(() -> {
             try {
                 String pkg = topApp();
