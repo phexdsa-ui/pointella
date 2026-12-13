@@ -405,6 +405,18 @@ try {
   await wait(4200);
   await f.tapFace();
   check('a read older than 4 s does not count', localStorage.getItem('dotface:tools:mode') === '0');
+  // The read comes after the lift (Phex 2026-12-13: a slow read lost the race and
+  // the tap only kicked): game mode turns on when it comes, and the list opens.
+  const opened = app.called('openQuick').length;
+  await f.tapFace();
+  check('no read yet: the tap does not turn it on', localStorage.getItem('dotface:tools:mode') === '0');
+  f.win().dotface.tools({ type: 'top', app: GAME, tap: true });
+  check('the read comes late: game mode on', await until(() => localStorage.getItem('dotface:tools:mode') === '1', 1000));
+  check('... and the app opens its list', app.called('openQuick').length === opened + 1);
+  f.win().dotface.tools({ type: 'top', app: { pkg: 'com.whatsapp', label: 'WhatsApp' } });
+  await f.quick(RIGHT);
+  await until(() => localStorage.getItem('dotface:tools:mode') === '0', 1500);
+  await until(() => !f.has('quick'), 1500);
 
   // Back in the game: on again (with a hold too).
   app.top = GAME;

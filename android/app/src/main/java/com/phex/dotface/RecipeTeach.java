@@ -27,8 +27,9 @@ import org.json.JSONObject;
  * a Google account; alone for a Facebook slot). Each tap goes on to the
  * game, and the layer keeps a small picture of the screen round it first
  * (ScreenMatch), so a switch later waits for that screen before tapping.
- * 📍 Spot: the picture must be back at the same place. 🔍 Picture: it is
- * looked for anywhere (accounts that swap places) and tapped where it is.
+ * 👆 Tap (the default, Phex 2026-12-13 "too slow"): just tapped after a
+ * short pause. 👆🖼 Tap + pic: waits for the same picture at that spot.
+ * 🔍 Find: the picture is looked for anywhere (accounts that swap places).
  * 🙂 Avatar: the next tap marks your character; its square is the button's
  * picture. The controls are a small pill you drag aside (TeachPill); the
  * name is asked on 💾 (it waits for a step still being read). Saved through
@@ -38,7 +39,7 @@ import org.json.JSONObject;
 final class RecipeTeach {
     private RecipeTeach() { }
 
-    private static final class Step { int x, y; boolean find; String patch = ""; }
+    private static final class Step { int x, y; boolean find, tap; String patch = ""; }
 
     static void show(Context ctx, GameTools tools, String pkg, String gameLabel, String google, String suggested) {
         show(ctx, tools, pkg, gameLabel, google, suggested, null);
@@ -53,7 +54,7 @@ final class RecipeTeach {
         WindowManager wm = (WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
         float density = ctx.getResources().getDisplayMetrics().density;
         List<Step> steps = new ArrayList<>();
-        boolean[] find = { false }, avatarNext = { false }, busy = { false }, saveNext = { false };
+        boolean[] plain = { true }, find = { false }, avatarNext = { false }, busy = { false }, saveNext = { false };
         String[] avatar = { "" };
         float[] avatarAt = { -1, -1 };
         String id = from == null ? "" : from.optString("id");
@@ -62,7 +63,7 @@ final class RecipeTeach {
             JSONObject o = had.optJSONObject(i);
             if (o == null) continue;
             Step st = new Step();
-            st.x = o.optInt("x"); st.y = o.optInt("y"); st.find = o.optBoolean("find"); st.patch = o.optString("patch");
+            st.x = o.optInt("x"); st.y = o.optInt("y"); st.find = o.optBoolean("find"); st.tap = o.optBoolean("tap"); st.patch = o.optString("patch");
             steps.add(st);
         }
         int kept = steps.size(); // the steps it came with: undo stops there
@@ -78,7 +79,7 @@ final class RecipeTeach {
                 getLocationOnScreen(at);
                 int i = 1;
                 for (Step s : steps) {
-                    dot.setColor(s.find ? Brand.MOOD_AMBER : Brand.DOT);
+                    dot.setColor(s.tap ? Brand.MOOD_MINT : s.find ? Brand.MOOD_AMBER : Brand.DOT);
                     c.drawCircle(s.x - at[0], s.y - at[1], 15 * density, dot);
                     c.drawText(String.valueOf(i++), s.x - at[0], s.y - at[1] + 5 * density, num);
                 }
@@ -96,7 +97,7 @@ final class RecipeTeach {
 
         // The controls: a small pill you drag out of the way (TeachPill); the name is asked on Save.
         TeachPill pill = new TeachPill(ctx, root);
-        TextView kind = pill.button("📍", "Spot or picture: how the next tap finds its screen", null);
+        TextView kind = pill.button("👆", "Tap, tap + pic or find: how the next tap finds its screen", null);
         TextView face = pill.button("🙂", "Avatar: the next tap marks your character", null);
         TextView undo = pill.button("↶", "Undo", null);
         TextView save = pill.button("💾", "Save", null);
@@ -185,7 +186,7 @@ final class RecipeTeach {
         root.addView(dialog, new FrameLayout.LayoutParams(boxW, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
         Runnable paint = () -> {
-            kind.setText(find[0] ? "🔍" : "📍");
+            kind.setText(plain[0] ? "👆" : find[0] ? "🔍" : "👆🖼");
             pill.lit(face, avatarNext[0]);
             pill.count(steps.size());
             // The steps switch TO this account, so teaching starts on another one: the
@@ -195,8 +196,9 @@ final class RecipeTeach {
             pill.hint(busy[0] ? (saveNext[0] ? "Reading the screen, then saving…" : "Reading the screen…")
                     : avatarNext[0] ? "Tap your portrait on the game's main screen (top left): it becomes the button's picture, and it is how Pointella sees which account the game is on."
                     : (kept > 0 ? "Its " + kept + " steps ran. Tap the steps that come next. " : first) + "Tap each step that switches to this account; each tap goes to the game. "
-                    + (find[0] ? "🔍 the next tap's picture is looked for anywhere (accounts that swap places)."
-                            : "📍 the next tap waits for the same screen at that spot. Tap 📍 for 🔍.")
+                    + (plain[0] ? "👆 tap: the next tap is just tapped, fast. Tap 👆 for 👆🖼 tap + pic."
+                            : find[0] ? "🔍 find: the next tap's picture is looked for anywhere (accounts that swap places). Tap 🔍 for 👆."
+                            : "👆🖼 tap + pic: the next tap waits for the same picture at that spot. Tap it for 🔍 find.")
                     + " Drag ⋮ to move this bar; tap the number for this help.");
             pill.enable(undo, steps.size() > kept || (kept == 0 && !avatar[0].isEmpty()));
             root.invalidate();
@@ -282,7 +284,7 @@ final class RecipeTeach {
                     }
                     tools.grabPatch(x, y, (patch) -> {
                         Step s = new Step();
-                        s.x = x; s.y = y; s.find = find[0]; s.patch = patch;
+                        s.x = x; s.y = y; s.find = find[0]; s.tap = plain[0]; s.patch = patch;
                         steps.add(s);
                         if (patch.isEmpty()) BrandToast.show(ctx, "No picture of this step (screen not readable): it will tap after a pause", Brand.MOOD_AMBER);
                         tools.tapThrough(x, y, () -> root.postDelayed(showAgain, 250));
@@ -291,7 +293,14 @@ final class RecipeTeach {
             }, 30);
             return true;
         });
-        kind.setOnClickListener(v -> { find[0] = !find[0]; paint.run(); pill.showHint(); });
+        // 👆 tap -> 👆🖼 tap + pic -> 🔍 find (Phex 2026-12-13: tap first, it is fast).
+        kind.setOnClickListener(v -> {
+            if (plain[0]) { plain[0] = false; find[0] = false; }
+            else if (find[0]) { find[0] = false; plain[0] = true; }
+            else find[0] = true;
+            paint.run();
+            pill.showHint();
+        });
         face.setOnClickListener(v -> { avatarNext[0] = !avatarNext[0]; paint.run(); pill.showHint(); });
         undo.setOnClickListener(v -> {
             if (steps.size() > kept) steps.remove(steps.size() - 1);
@@ -314,7 +323,7 @@ final class RecipeTeach {
             if (n.isEmpty()) n = suggested.isEmpty() ? "Account" : suggested;
             try {
                 JSONArray a = new JSONArray();
-                for (Step s : steps) a.put(new JSONObject().put("x", s.x).put("y", s.y).put("find", s.find)
+                for (Step s : steps) a.put(new JSONObject().put("x", s.x).put("y", s.y).put("find", s.find).put("tap", s.tap)
                         .put("size", GameTools.PATCH).put("scale", GameTools.SCALE).put("patch", s.patch));
                 JSONObject r = new JSONObject().put("id", id.isEmpty() ? "r" + System.currentTimeMillis() : id).put("name", n)
                         .put("google", google).put("avatar", avatar[0]).put("steps", a);

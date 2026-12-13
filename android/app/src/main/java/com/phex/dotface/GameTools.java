@@ -277,7 +277,10 @@ final class GameTools {
 
     /** tap: asked at a finger down outside game mode (a short tap may turn game mode on). */
     void peek(boolean tap) {
-        if (!"ready".equals(state())) { if (!tap) sendState(); return; }
+        // Shizuku off: usage access (granted once through it) still tells the app
+        // in front, so auto game mode works without Shizuku (Phex 2026-12-13).
+        boolean ready = "ready".equals(state());
+        if (!ready && !usageAllowed()) { if (!tap) sendState(); return; }
         work.execute(() -> {
             try {
                 String pkg = topApp();
@@ -410,7 +413,7 @@ final class GameTools {
                 // After a swipe, act only once the list stands still: a read
                 // taken while it still moves shows rows where they no longer
                 // are (Phex: it scrolled past IGLegion0002).
-                if (settling && !xml.equals(last) && settles++ < 6) {
+                if (settling && !xml.equals(last) && settles++ < 2) {
                     last = xml;
                     Thread.sleep(150);
                     continue;
@@ -422,7 +425,7 @@ final class GameTools {
                 if (hit == null && emails == 1 && shown != null && opens < 3) {
                     run("input tap " + UiScreen.middle(shown));
                     opens++;
-                    Thread.sleep(500);
+                    Thread.sleep(300);
                     continue;
                 }
                 // The account shows as the chosen one (alone): sign in with Continue.
@@ -434,7 +437,7 @@ final class GameTools {
                     // In the open list: pick it, then look again for Continue.
                     run("input tap " + UiScreen.middle(hit));
                     if (++picks >= 3 || emails <= 1) return picked(game, account, report); // no Continue on this screen
-                    Thread.sleep(600);
+                    Thread.sleep(300);
                     continue;
                 }
                 if (picker && list != null) {
@@ -446,9 +449,11 @@ final class GameTools {
                     swipes++;
                     before = xml;
                     last = xml;
+                    // No fling (UiScreen.swipe rests before lifting): one read after it is enough,
+                    // the settle check only guards the old slow swipe on Android before 11.
                     settling = true;
                     settles = 0;
-                    Thread.sleep(250);
+                    Thread.sleep(80);
                     continue;
                 }
                 Thread.sleep(100); // reading the screen takes its own time
@@ -753,6 +758,9 @@ final class GameTools {
     static final int SCALE = 4;      // the grey screen: 1/4 of the screen's size
     static final int PATCH = 24;     // a step's picture: 24 x 24 grey pixels (96 screen pixels)
     private static final long STEP_WAIT_MS = 30_000;
+    // Fast (Phex 2026-12-13: "the game ain't that slow"): a short pause for 👆 tap steps,
+    // a short settle after each tap, and the screen looked at again at once.
+    private static final long TAP_PAUSE_MS = 400, AFTER_TAP_MS = 250, LOOK_AGAIN_MS = 120;
 
     /** The game's recipes for the page: {active, list: [{id, name, google, avatar, steps}]} (no pictures). */
     String recipes(String pkg) {
@@ -984,8 +992,9 @@ final class GameTools {
         byte[] patch = Base64.decode(s.optString("patch"), Base64.NO_WRAP);
         int size = s.optInt("size", PATCH), x = s.optInt("x"), y = s.optInt("y");
         boolean find = s.optBoolean("find");
-        if (patch.length != size * size) { // taught without a picture (screen not readable then): tap after a pause
-            Thread.sleep(1500);
+        // 👆 tap (screens that keep moving never match), or taught without a picture: just tap, after a short pause.
+        if (s.optBoolean("tap") || patch.length != size * size) {
+            Thread.sleep(TAP_PAUSE_MS);
             run(ChatSay.passCommand(x, y));
             return true;
         }
@@ -1000,14 +1009,14 @@ final class GameTools {
                         if (name != null) status("error", "Step " + k + ": two places look the same. Tap it yourself");
                         return false;
                     }
-                    if (f.same()) { run(ChatSay.passCommand(f.x, f.y)); Thread.sleep(700); return true; }
+                    if (f.same()) { run(ChatSay.passCommand(f.x, f.y)); Thread.sleep(AFTER_TAP_MS); return true; }
                 } else if (ScreenMatch.at(g, patch, size, x, y) <= ScreenMatch.SAME) {
                     run(ChatSay.passCommand(x, y));
-                    Thread.sleep(700);
+                    Thread.sleep(AFTER_TAP_MS);
                     return true;
                 }
             }
-            Thread.sleep(400);
+            Thread.sleep(LOOK_AGAIN_MS);
         }
         if (id == watchId && name != null) status("error", SwitchPlan.missing(k, n, name, waitMs));
         return false;

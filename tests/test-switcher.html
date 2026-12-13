@@ -255,7 +255,11 @@ try {
   section('Shizuku not running');
   ({ frame, app, f } = await appFloater('stopped'));
   await f.open();
-  check('no peek while Shizuku is not ready', app.called('toolsPeek').length === 0);
+  // Phex 2026-12-13: with Shizuku off auto game mode stopped. The app in front is
+  // still asked (the app answers from usage access); the accounts are not read.
+  check('Shizuku off: the app in front is still asked, the accounts are not read',
+    app.called('toolsPeek').length >= 1 && app.called('toolsReadAccounts').length === 0,
+    `${app.called('toolsPeek').length} / ${app.called('toolsReadAccounts').length}`);
   await f.press('Switcher');
   check('the Shizuku button says what to do', f.labels().includes('Start Shizuku'), f.labels().join(', '));
   check('the accounts known from before are there', accountsShown(f).length === 6, accountsShown(f).join());

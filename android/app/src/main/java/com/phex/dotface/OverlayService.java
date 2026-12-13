@@ -620,6 +620,7 @@ public class OverlayService extends Service {
     private void openMenu() {
         if (menuOpen || frame == null) return;
         menuOpen = true;
+        menuQuick = quickMode;
         frame.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         beforeMenu = new int[] { lp.x, lp.y, lp.width, lp.height };
         float density = getResources().getDisplayMetrics().density;
@@ -645,6 +646,7 @@ public class OverlayService extends Service {
         // window, the glide then shrank it, and the big face was cut off (Phex 2026-12-12).
         if (moving != null && moving.isRunning()) moving.end();
         menuOpen = true;
+        menuQuick = quickMode;
         quickOpen = true;
         frame.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         beforeMenu = new int[] { lp.x, lp.y, lp.width, lp.height };
@@ -686,12 +688,28 @@ public class OverlayService extends Service {
     }
 
     /** The page's ring is gone: the window goes back to where it was, then the face fills it again. */
+    /**
+     * Where the face goes when the menu closes: where it was, unless game mode was
+     * switched on or off meanwhile (Phex 2026-12-13: turned on in the big menu, the
+     * face came back big; Leave in the list kept it small): then its game spot
+     * and size, or its own place and size.
+     */
+    private int[] afterMenu() {
+        int[] b = beforeMenu;
+        if (menuQuick == quickMode) return b;
+        if (quickMode) return spot(b[0] + b[2] / 2, b[1] + b[3] / 2);
+        int w = dp(prefs.widthDp()), h = Math.round(w * Prefs.ASPECT);
+        return new int[] { prefs.x() >= 0 ? prefs.x() : b[0], prefs.x() >= 0 ? prefs.y() : b[1], w, h };
+    }
+
+    private boolean menuQuick; // game mode when the menu opened
+
     private void closeMenu() {
         if (!menuOpen || frame == null || closing) return;
         closing = true;
         if (quickOpen) { // no folding ring: the face fills its own window again at once
             web.evaluateJavascript(safe("dotface.menu(false)"), v -> {
-                int[] b = beforeMenu;
+                int[] b = afterMenu();
                 if (frame != null) {
                     lp.x = b[0]; lp.y = b[1]; lp.width = b[2]; lp.height = b[3];
                     wm.updateViewLayout(frame, lp);
@@ -708,7 +726,7 @@ public class OverlayService extends Service {
         js("dotface.closing()");
         main.postDelayed(() -> {
             if (frame == null || !menuOpen) { closing = false; return; }
-            int[] b = beforeMenu;
+            int[] b = afterMenu();
             moveTo(b[0], b[1], b[2], b[3], () -> {
                 menuOpen = false;
                 closing = false;
@@ -1074,9 +1092,12 @@ public class OverlayService extends Service {
     private static String safe(String code) { return PageCall.wrap(code); }
 
     /** Game mode's spot: {x, y, w, h} of the face's window there. */
-    private int[] spot() {
+    private int[] spot() { return spot(lp.x + lp.width / 2, lp.y + lp.height / 2); }
+
+    /** cx, cy: where the face is now (its middle), for a first spot near it. */
+    private int[] spot(int cx, int cy) {
         int w = dp(QuickPlace.GAME_WIDTH_DP), h = Math.round(w * Prefs.ASPECT);
-        int[] at = QuickPlace.home(prefs.gameX(), prefs.gameY(), lp.x + lp.width / 2, lp.y + lp.height / 2, w, h,
+        int[] at = QuickPlace.home(prefs.gameX(), prefs.gameY(), cx, cy, w, h,
                 getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels);
         return new int[] { at[0], at[1], w, h };
     }
