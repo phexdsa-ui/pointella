@@ -40,7 +40,16 @@ const win = () => frame.contentWindow, doc = () => frame.contentDocument;
 const $ = (id) => doc().getElementById(id);
 const D = () => win().__dice;
 const press = async (el) => { await tap(el, { win: win() }); await wait(150); };
-const settled = () => until(() => !D().state().rolling, 20000);
+// Stopped, and no die left leaning: ↻ Reroll leaning is pressed, as a player would.
+async function settled() {
+  for (let k = 0; k < 8; k++) {
+    if (!await until(() => !D().state().rolling, 20000)) return false;
+    const m = $('rrBar').querySelector('[data-rr=lean]');
+    if (!D().state().leaning || !m) return true;
+    await press(m);
+  }
+  return !D().state().rolling;
+}
 
 // A finger on a die: where its centre is on the table.
 async function tapDie(i) {
@@ -73,7 +82,7 @@ try {
   check('the header is one thin line', header.getBoundingClientRect().height <= 60, header.getBoundingClientRect().height);
   check('the dot face sits in the header', !!$('face')?.querySelector('circle'));
   const cards = [...doc().querySelectorAll('[data-play]')];
-  check('eight games on cards: a free table and three support tables', cards.length === 8 && /free table/.test(doc().querySelector('[data-play=f1]')?.textContent) && ['h1', 'k1', 'c1'].every((id) => doc().querySelector(`[data-play=${id}]`)), cards.map((c) => c.textContent).join(' | '));
+  check('eight games on cards: a free table and three support tables', cards.length === 11 && /free table/.test(doc().querySelector('[data-play=f1]')?.textContent) && ['h1', 'k1', 'c1'].every((id) => doc().querySelector(`[data-play=${id}]`)), cards.map((c) => c.textContent).join(' | '));
   check('... and New game and New free table cards', !!doc().querySelector('[data-newgame="1"]') && !!doc().querySelector('[data-newgame=free]'));
 
   // ======================= 2. Crosses & pips =======================
@@ -140,10 +149,26 @@ try {
     if (leaning) {
       check('... Roll waits while it is marked', $('roll').disabled);
       const n = D().state().rolls;
-      await tapDie(D().dice.indexOf(a));
+      await press($('rrBar').querySelector('[data-rr=lean]'));
       await settled();
-      check('... a tap rerolls just that die, not counted as a roll', D().state().rolls === n && same(poses(a), others));
+      check('... Reroll leaning rerolls just that die, not counted as a roll', D().state().rolls === n && same(poses(a), others));
     }
+  }
+  {
+    // Phex: a tap on a leaning die is a tap like on any die (aside here), never a reroll.
+    const a = D().dice.find((d) => !d.aside), others = poses(a), n = D().state().rolls;
+    D().lean(a);
+    const face = D().valueOf(a);
+    check('a leaning die: marked ↻, Roll waits, a Reroll leaning pill', !!$('table').querySelector('.mark') && $('roll').disabled && !!$('rrBar').querySelector('[data-rr=lean]') && !$('rrBar').hidden);
+    await tapDie(D().dice.indexOf(a));
+    await wait(300);
+    check('... a tap on it puts it aside, it is not rerolled', a.aside && !D().state().rolling && D().state().rolls === n && D().valueOf(a) === face, `aside ${a.aside} rolling ${D().state().rolling}`);
+    check('... no other die moved, the mark is gone, Roll is free again', same(poses(a), others) && !$('table').querySelector('.mark') && !$('roll').disabled);
+    await press($('slots').querySelector('button.die'));
+    check('... put back, it lies as it was and is marked ↻ again', !a.aside && a.reroll && !!$('table').querySelector('.mark'));
+    await press($('rrBar').querySelector('[data-rr=lean]'));
+    await settled();
+    check('... Reroll leaning throws just that one', D().state().rolls === n && same(poses(a), others) && !D().state().leaning);
   }
 
   // ======================= 3. D20 duel =======================
@@ -226,9 +251,9 @@ try {
   const tapRole = (i) => press($('roleSeg').querySelector(`[data-role="${i}"]`));
   await press($('home'));
   await press(doc().querySelector('[data-play=h1]'));
-  check('Hit dice: six D6 and a dice count stepper', D().dice.length === 6 && !$('poolBar').hidden && $('poolN').textContent === '6');
-  await press(doc().querySelector('[data-pool="1"]'));
-  check('+ makes it seven dice', D().dice.length === 7 && $('poolN').textContent === '7');
+  check('Hit dice: six D6 and a dice count stepper', D().dice.length === 6 && !$('poolBar').hidden && $('poolBar').querySelector('[data-pooln]').textContent === '6');
+  await press($('poolBar').querySelector('[data-pool$=":1"]'));
+  check('+ makes it seven dice', D().dice.length === 7 && $('poolBar').querySelector('[data-pooln]').textContent === '7');
   await press($('roll')); await settled();
   const hitsNow = () => D().dice.filter((d) => Number(/\d+/.exec(D().valueOf(d))[0]) >= 5).length;
   check('the line on top counts hits at 5+', readout() === `Hits ${hitsNow()}`, readout());
@@ -282,6 +307,7 @@ try {
   section('readers on their own');
   {
     const f1 = D().store.sets.find((g) => g.id === 'c1');
+    const keep = JSON.stringify({ readers: f1.rules.readers, tags: f1.rules.tags });
     const set = (readers, faces) => { f1.rules.readers = readers; f1.rules.tags = []; D().dice[0].face = faces; return D().readRoll().line; };
     check('keep best', set([{ k: 'keep', n: 1 }], 16) === 'Best 17', set([{ k: 'keep', n: 1 }], 16));
     check('keep lowest', set([{ k: 'keep', n: 1, low: true }], 3) === 'Worst 4');
@@ -289,7 +315,67 @@ try {
     check('bust: 20 counts toward 1/1 = BUST', set([{ k: 'bust', face: '20', limit: 1 }], 19) === 'BUST' && set([{ k: 'bust', face: '20', limit: 2 }], 19) === '20 1/2');
     check('symbols with a cancelling pair', set([{ k: 'tally', cancel: '20-5' }], 19) === '20 1');
     check('count hits with a face that counts double', set([{ k: 'hits', at: 15, dbl: ['20'] }], 19) === 'Hits 2' && set([{ k: 'hits', at: 15, dbl: ['20'] }], 15) === 'Hits 1');
+    Object.assign(f1.rules, JSON.parse(keep));
   }
+
+  // ======================= 4d. chains, exploding, set a face, two pools, draft, hidden =======================
+  section('Skirmish: a chain, exploding sixes, setting a face');
+  const pipN = (d) => Number(/\d+/.exec(D().valueOf(d))[0]);
+  await press($('home'));
+  await press(doc().querySelector('[data-play=w1]'));
+  check('ten D6', D().dice.length === 10);
+  await press($('roll')); await settled();
+  const hits1 = D().dice.filter((d) => pipN(d) >= 4).length;
+  check('the line reads the first stage: Hit 4+', readout().startsWith(`Hit 4+: ${hits1}`), readout());
+  if (hits1) {
+    check('Carry names the hits and the next stage', $('chainBtn').textContent === `Carry ${hits1} → Wound`, $('chainBtn').textContent);
+    await press($('chainBtn')); await settled();
+    check('... the hits become the next roll: that many dice, read as Wound 4+', D().dice.filter((d) => !d.extra).length === hits1 && readout().startsWith('Wound 4+:'), `${D().dice.length} ${readout()}`);
+    check('... the log keeps both stages', /Hit 4\+/.test($('hist').textContent) && /Wound 4\+/.test($('hist').textContent), $('hist').textContent);
+  }
+  {
+    const d = D().dice.find((x) => !x.extra), n = D().dice.length, six = d.S.faces.find((F) => D().valueOf({ T: d.T, face: F.f }) === 'pips:6');
+    D().turnDieTo(d, six); D().startSettle(); await settled();
+    check('a 6 explodes: a bonus die joins the roll', D().dice.length > n && D().dice.some((x) => x.extra), `${n} -> ${D().dice.length}`);
+    check('... and the line counts it as bonus', /bonus/.test(readout()), readout());
+  }
+  {
+    const d = D().dice[0], old = pipN(d), v = d.mesh.position.clone().project(D().camera), r = $('table').getBoundingClientRect();
+    await tap($('table'), { win: win(), hold: 600, at: { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } });
+    await wait(150);
+    check('holding a die opens its faces', !!doc().getElementById('facepick'));
+    await press(doc().querySelector('#facepick [data-fp=flip]'));
+    check('Flip turns it to the opposite face', pipN(d) === 7 - old, `${old} -> ${pipN(d)}`);
+    check('... marked ✎ and said in the line', d.changed && !!$('table').querySelector('.chg') && /changed 1/.test(readout()), readout());
+  }
+
+  section('two pools, a draft, a hidden roll');
+  await press($('home'));
+  await press(doc().querySelector('[data-play=v1]'));
+  await press($('roll')); await settled();
+  {
+    const red = D().dice.filter((d) => d.T.id === 'd6red' && pipN(d) >= 4).length, blue = D().dice.filter((d) => d.T.id === 'd6blue' && pipN(d) >= 4).length;
+    check('Red vs Blue: each kind read on its own', readout() === `Red D6 Hits ${red} vs Blue D6 Hits ${blue}`, readout());
+    check('... one stepper per kind', $('poolBar').querySelectorAll('[data-pooln]').length === 2);
+    await press($('poolBar').querySelector('[data-pool="d6blue:1"]'));
+    check('... Blue + makes four blue dice', D().dice.filter((d) => d.T.id === 'd6blue').length === 4 && D().dice.filter((d) => d.T.id === 'd6red').length === 3);
+  }
+  await press($('home'));
+  await press(doc().querySelector('[data-play=g1]'));
+  await press($('roll')); await settled();
+  await tapDie(0); await tapDie(1);
+  check('Dice draft: tapped dice are claimed for player 1', D().dice[0].owner === 0 && D().dice[1].owner === 0 && $('table').querySelectorAll('.owner').length === 2);
+  await press($('next'));
+  await tapDie(0); await tapDie(2);
+  check('... player 2 cannot take player 1\'s die, but claims a free one', D().dice[0].owner === 0 && D().dice[2].owner === 1);
+  await press($('home'));
+  await press(doc().querySelector('[data-play=c1]'));
+  await press($('hideBtn'));
+  await press($('roll')); await settled();
+  check('D20 check, hidden: the roll lands under a cover, no line', !$('cover').hidden && readout() === '');
+  await press($('cover'));
+  check('... a tap shows it', $('cover').hidden && /^Sum \d+/.test(readout()), readout() + ' ' + D().dice.map((d) => d.T.id) + ' ' + D().dice.length);
+  await press($('hideBtn'));
 
   // ======================= 5. rule editor =======================
   section('the rule editor');
