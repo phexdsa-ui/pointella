@@ -13,7 +13,7 @@
        out (diceUpdate), never for an older one; a tap calls Android.update
     4. without ?game the page still opens the game played last time
     5. Crosses & pips is "just the rolls" (Phex): no glow rings, callouts,
-       rolls history or best totals, also in a save from before; Five dice
+       rolls history, best totals or "On the table" line, also in a save from before; Five dice
        still has them
   It needs the network: three.js and cannon-es come from jsdelivr. The app's
   own side (DiceActivity, the offline libraries, the release check) is
@@ -107,11 +107,11 @@ try {
   const settled = () => until(() => !win().__dice.state().rolling, 20000);
   const old = saved();
   old.v = 4; old.playing = null;
-  old.sets.find((g) => g.id === 's1').rules.show = { total: true, combos: true, history: true, sound: true, swipe: true };
+  old.sets.find((g) => g.id === 's1').rules.show = { total: true, combos: true, history: true, sound: true, swipe: true, log: true };
   localStorage.setItem('dicetable:v2', JSON.stringify(old));
   check('the page loads with a save from before', !!await open('../games/dice.html?game=s1'));
   const s1 = saved()?.sets.find((g) => g.id === 's1');
-  check('the old save now has no combos and no history for it', s1?.rules.show.combos === false && s1?.rules.show.history === false, JSON.stringify(s1?.rules.show));
+  check('the old save now has no combos, history or roll line for it', s1?.rules.show.combos === false && s1?.rules.show.history === false && s1?.rules.show.log === false, JSON.stringify(s1?.rules.show));
   let rings = 0, said = '';
   for (let i = 0; i < 4; i++) {
     await press($('roll'));
@@ -123,7 +123,8 @@ try {
   check('four rolls: no glow rings under the dice', rings === 0, rings);
   check('... no callout over the table', said === '', said);
   check('... no rolls history or best total', $('hist').hidden && $('stats').hidden);
-  check('... the log still says what was rolled', /On the table:/.test($('log').textContent), $('log').textContent);
+  check('... no "On the table" line under Roll', $('log').getBoundingClientRect().height <= 1 && $('log').classList.contains('sr'), $('log').getBoundingClientRect().height);
+  check('... though a screen reader still hears what was rolled', /On the table:/.test($('log').textContent) && $('log').getAttribute('aria-live') === 'polite', $('log').textContent);
   await press($('home'));
   await press(doc().querySelector('[data-play=s3]'));
   let glow = 0;
@@ -135,6 +136,7 @@ try {
   }
   check('Five dice still glows on a combo', glow > 0, glow);
   check('... and keeps its history', !$('hist').hidden);
+  check('... and its roll line', !$('log').classList.contains('sr') && $('log').getBoundingClientRect().height > 10);
   check('no errors in the dice page', frameErrors(frame).length === 0, frameErrors(frame)[0]);
 } catch (err) {
   check('the test itself ran to the end', false, err?.stack ?? String(err));

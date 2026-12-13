@@ -57,6 +57,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .step b{min-width:1.4em;text-align:center}
 .set{display:flex;align-items:center;gap:8px;font-size:15px;margin-left:auto}
 .log{font-size:15px;color:var(--dim);min-height:1.4em}
+.log.sr{position:absolute;width:1px;height:1px;min-height:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .disc{width:42px;height:42px;flex:none;border-radius:50%;border:2px solid var(--rim);background:var(--n6);color:var(--ink);font:600 19px Fredoka,sans-serif;cursor:pointer;padding:0;display:grid;place-items:center}
 .disc[aria-pressed=true]{opacity:.5}
 .disc.upd{border-color:var(--acc);color:var(--acc);box-shadow:0 0 12px rgba(64,140,255,.55)}
@@ -209,7 +210,7 @@ main[hidden]{display:none}
  <div class="tags" id="rChipKinds"><button data-tg="chipAll">Chip rerolls all</button><button data-tg="chipOne">Chip rerolls one</button></div>
  </div>
  <h3>On the table</h3>
- <div class="tags" id="rShow"><button data-sh="total">Total</button><button data-sh="combos">Combos</button><button data-sh="history">History</button><button data-sh="sound">Sound</button><button data-sh="swipe">Swipe to throw</button></div>
+ <div class="tags" id="rShow"><button data-sh="total">Total</button><button data-sh="combos">Combos</button><button data-sh="history">History</button><button data-sh="sound">Sound</button><button data-sh="swipe">Swipe to throw</button><button data-sh="log">Roll line</button></div>
  <div class="acts"><button class="pill warn sm grow" id="delSet">Delete game</button><button class="pill sm" id="setDone">Done</button></div>
 </div></div>
 
@@ -261,15 +262,15 @@ const SPECIAL=[
  {id:'d20red',name:'Red D20',shape:'d20',body:'#d9374b',ink:'#ffffff',faces:seq(20),builtin:true,theme:'ruby'},
  {id:'d20blue',name:'Blue D20',shape:'d20',body:'#2f6fd6',ink:'#ffffff',faces:seq(20),builtin:true,theme:'ocean'}];
 // a game: its dice and its rules
-const RULE_DEF={free:false,help:{aside:true,turns:false,score:false,round:false,timer:0},roll:'keep',asideMax:2,perType:{},rerolls:-1,players:['Player 1'],chips:0,chipAll:true,chipOne:true,wild:[],show:{total:true,combos:true,history:true,sound:true,swipe:true}};
+const RULE_DEF={free:false,help:{aside:true,turns:false,score:false,round:false,timer:0},roll:'keep',asideMax:2,perType:{},rerolls:-1,players:['Player 1'],chips:0,chipAll:true,chipOne:true,wild:[],show:{total:true,combos:true,history:true,sound:true,swipe:true,log:true}};
 const mkRules=r=>{const o={...structuredClone(RULE_DEF),...structuredClone(r||{})};o.show={...RULE_DEF.show,...(r&&r.show||{})};o.help={...RULE_DEF.help,...(r&&r.help||{})};return o};
 const DEFAULT_SETS=[
- {id:'s1',icon:'🎨',name:'Crosses & pips',dice:['cross','cross','cross','pipq','pipq','pipq'],rules:mkRules({roll:'all',asideMax:2,perType:{cross:1,pipq:1},wild:['x:black','?'],show:{combos:false,history:false}})},
+ {id:'s1',icon:'🎨',name:'Crosses & pips',dice:['cross','cross','cross','pipq','pipq','pipq'],rules:mkRules({roll:'all',asideMax:2,perType:{cross:1,pipq:1},wild:['x:black','?'],show:{combos:false,history:false,log:false}})},
  {id:'s4',icon:'⚔️',name:'D20 duel',dice:['d20red','d20blue'],rules:mkRules({roll:'all',asideMax:0,rerolls:0,players:['Player 1','Player 2'],chips:3})},
  {id:'s3',icon:'🎲',name:'Five dice',dice:['d6','d6','d6','d6','d6'],rules:mkRules({asideMax:5,rerolls:2})},
  {id:'s2',icon:'🐉',name:'RPG set',dice:['d4','d6','d8','d10','d12','d20'],rules:mkRules({asideMax:6})},
  {id:'f1',icon:'🃏',name:'Free table',dice:['d6','d6','d6','d6','d6','d6'],rules:mkRules({free:true,show:{combos:false}})}];
-let store={v:5,custom:[],sets:structuredClone(DEFAULT_SETS),cur:'s1',playing:null};
+let store={v:6,custom:[],sets:structuredClone(DEFAULT_SETS),cur:'s1',playing:null};
 try{const s=JSON.parse(localStorage.getItem('dicetable:v2')||'null');if(s&&Array.isArray(s.sets)&&s.sets.length)store=s}catch(e){}
 // older saves: sets had only an aside number
 if(!store.v){store.sets.forEach(x=>{const d=DEFAULT_SETS.find(g=>g.id===x.id);x.rules=d&&x.aside===undefined?structuredClone(d.rules):x.id=='s1'?structuredClone(DEFAULT_SETS[0].rules):mkRules({asideMax:x.aside??2});x.icon=x.icon||(d&&d.icon)||'🎲';if(x.id=='s3'&&x.name=='Five D6')x.name='Five dice';delete x.aside});
@@ -277,6 +278,8 @@ if(!store.v){store.sets.forEach(x=>{const d=DEFAULT_SETS.find(g=>g.id===x.id);x.
 if(store.v<4){if(!store.sets.some(x=>x.id=='f1'))store.sets.push(structuredClone(DEFAULT_SETS[4]));store.v=4}
 // Phex: Crosses & pips helps a game played at a real table, "just the rolls": no combos, glow rings, callouts or history
 if(store.v<5){store.sets.forEach(x=>{if(x.id=='s1'&&x.rules)x.rules.show={...(x.rules.show||{}),combos:false,history:false}});store.v=5}
+// Phex: the "On the table: …" line is no use there either (still read out to screen readers)
+if(store.v<6){store.sets.forEach(x=>{if(x.id=='s1'&&x.rules)x.rules.show={...(x.rules.show||{}),log:false}});store.v=6}
 store.sets.forEach(x=>{x.rules=mkRules(x.rules)});
 const save=()=>{try{localStorage.setItem('dicetable:v2',JSON.stringify(store))}catch(e){}};
 const types=()=>[...STD,...SPECIAL,...store.custom];
@@ -570,7 +573,7 @@ function ui(){
  $('total').textContent=r.show.total&&!rolling&&rolls&&allNum?'Total '+nums.reduce((a,b)=>a+b,0):'';
  const lab=d=>faceLabel(valueOf(d));
  $('log').textContent=rolling?'Rolling…':rolls?(r.asideMax>0?'On the table: '+(ta.map(lab).join(', ')||'nothing')+'. Aside: '+(as.map(lab).join(', ')||'nothing')+'.':'Rolled: '+ta.map(lab).join(', ')+'.'):'';
- $('stats').hidden=$('hist').hidden=!r.show.history;$('mute').hidden=!r.show.sound;
+ $('log').classList.toggle('sr',!r.show.log);$('stats').hidden=$('hist').hidden=!r.show.history;$('mute').hidden=!r.show.sound;
  dirty=true}
 function putAside(d){
  if(rolling||d.aside)return;const set=curSet();
