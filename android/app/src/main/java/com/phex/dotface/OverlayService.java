@@ -640,6 +640,10 @@ public class OverlayService extends Service {
      */
     private void openQuick() {
         if (menuOpen || frame == null || web == null) return;
+        // Still gliding to its game mode size and spot (a short tap that just turned
+        // game mode on): finish that first. Else the list was placed for the half-way
+        // window, the glide then shrank it, and the big face was cut off (Phex 2026-12-12).
+        if (moving != null && moving.isRunning()) moving.end();
         menuOpen = true;
         quickOpen = true;
         frame.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
