@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Starts on Phex's original game (Crosses & pips, s1 in games/dice.html);
+         the game list and the editor stay a tap away. -->
+    <string name="dice_page" translatable="false">games/dice.html?game=s1</string>
+    <string name="dice_release" translatable="false">dice</string>
+    <string name="dice_apk" translatable="false">pointella-dice.apk</string>
+</resources>

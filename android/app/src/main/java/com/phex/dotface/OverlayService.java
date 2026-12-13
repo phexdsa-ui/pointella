@@ -767,9 +767,17 @@ public class OverlayService extends Service {
         wm.updateViewLayout(frame, lp);
     }
 
-    /** Games › Dice (DiceActivity). */
+    /** The dice app (android/dice), when the phone has it. */
+    static final String DICE_APP = "com.phex.pointella.dice";
+
+    /** Games › Dice: the dice app when it is installed, else Pointella's own dice screen (DiceActivity). */
     private void openDice() {
         try {
+            Intent app = getPackageManager().getLaunchIntentForPackage(DICE_APP);
+            if (app != null) {
+                startActivity(app.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return;
+            }
             startActivity(new Intent(this, DiceActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
         } catch (RuntimeException e) {
             Toasts.show(this, "The dice did not open: " + e.getMessage());

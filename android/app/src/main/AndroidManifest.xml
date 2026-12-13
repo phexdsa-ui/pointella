@@ -37,6 +37,8 @@
         <package android:name="moe.shizuku.privileged.api" />
         <!-- Discord › Open: Discord's own app. -->
         <package android:name="com.discord" />
+        <!-- Games › Dice: the dice app (android/dice), when it is installed. -->
+        <package android:name="com.phex.pointella.dice" />
     </queries>
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />

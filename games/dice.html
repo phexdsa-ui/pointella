@@ -59,6 +59,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .log{font-size:15px;color:var(--dim);min-height:1.4em}
 .disc{width:42px;height:42px;flex:none;border-radius:50%;border:2px solid var(--rim);background:var(--n6);color:var(--ink);font:600 19px Fredoka,sans-serif;cursor:pointer;padding:0;display:grid;place-items:center}
 .disc[aria-pressed=true]{opacity:.5}
+.disc.upd{border-color:var(--acc);color:var(--acc);box-shadow:0 0 12px rgba(64,140,255,.55)}
 #count{font:400 13px Bungee,sans-serif;color:var(--dim);white-space:nowrap}
 main[hidden]{display:none}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
@@ -154,7 +155,7 @@ main[hidden]{display:none}
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"}}</script>
 </head>
 <body>
-<header><svg id="face" viewBox="0 0 100 100" aria-hidden="true"></svg><h1 id="title">Dice games</h1><span id="count"></span><button class="disc" id="mute" aria-pressed="false" aria-label="Sound">♪</button><button class="disc" id="home" aria-label="Back to the games" hidden>⌂</button><button class="disc" id="quit" aria-label="Close">✕</button></header>
+<header><svg id="face" viewBox="0 0 100 100" aria-hidden="true"></svg><h1 id="title">Dice games</h1><span id="count"></span><button class="disc" id="mute" aria-pressed="false" aria-label="Sound">♪</button><button class="disc" id="home" aria-label="Back to the games" hidden>⌂</button><button class="disc upd" id="upd" aria-label="Update" hidden>⬇</button><button class="disc" id="quit" aria-label="Close">✕</button></header>
 
 <main id="launcher">
  <div class="cards" id="cards"></div>
@@ -903,9 +904,22 @@ $('wsFile').addEventListener('change',async e=>{const f=e.target.files[0];e.targ
 new ResizeObserver(()=>{if(wsOpen){wsSize();renderOuter();renderInner(false);mark()}}).observe($('stage'));
 document.addEventListener('keydown',e=>{if(e.key=='Escape'){if($('themeSheet').classList.contains('on'))$('thDone').click();else if(wsOpen)wsClose();else if($('setSheet').classList.contains('on'))$('setDone').click()}});
 
+// ---------- the dice app (android/dice): a newer build of it ----------
+// DiceActivity finds it and calls diceUpdate({latest, mine, build}); the ⬇ disc
+// downloads it in the browser (Android.update), Android then offers to install.
+window.diceUpdate=m=>{if(!m||!(m.latest>m.mine))return;const b=$('upd');b.hidden=false;const t="Build "+m.build+" is out: update";b.title=t;b.setAttribute("aria-label",t)};
+$('upd').addEventListener('click',()=>{if(window.Android&&Android.update)Android.update()});
+if(window.__diceUpdate)diceUpdate(window.__diceUpdate);
+
 // ---------- start ----------
+// ?game=<id>: start on that game every time (the dice app: Phex's original,
+// s1). Brought back from the defaults if it was deleted; ⌂ still shows all
+// games and the editor.
+const START=new URLSearchParams(location.search).get('game');
+if(START&&!store.sets.some(g=>g.id===START)){const d=DEFAULT_SETS.find(g=>g.id===START);if(d){store.sets.unshift(structuredClone(d));save()}}
 await Promise.all([JADE,...store.custom.map(t=>t.texture)].map(loadImg));
-if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playing);else showLauncher();
+if(START&&store.sets.some(g=>g.id===START))play(START);
+else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playing);else showLauncher();
 new ResizeObserver(layout).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What DiceActivity opens, under the app's web files. The dice app
+         (android/dice) sets its own: the dice table starting on one game. -->
+    <string name="dice_page" translatable="false">games/dice.html</string>
+    <!-- The release whose newer build the dice screen offers ("" = none:
+         inside Pointella, Settings › Update does that). -->
+    <string name="dice_release" translatable="false"></string>
+    <string name="dice_apk" translatable="false"></string>
+</resources>
