@@ -75,6 +75,12 @@ main[hidden]{display:none}
 .players i{width:10px;height:10px;border-radius:50%;background:#ffd166;box-shadow:0 0 6px #ffd166;display:inline-block}
 .players i.used{background:none;box-shadow:inset 0 0 0 2px #2a3d6b}
 .chiplab{color:var(--dim);font-size:14px}
+.help{position:absolute;right:10px;bottom:10px;width:38px;height:38px;border-radius:50%;border:2px solid var(--line);background:rgba(10,14,31,.8);color:var(--ink);font:600 18px Fredoka,system-ui,sans-serif;z-index:2;cursor:pointer}
+.tip{position:absolute;right:10px;bottom:56px;left:10px;max-width:340px;margin-left:auto;background:var(--tray);border:2px solid var(--acc);border-radius:20px;padding:12px 14px;font-size:14px;line-height:1.4;z-index:3;box-shadow:0 0 24px rgba(64,140,255,.3)}
+.tip b{display:block;margin-bottom:4px}.tip p{margin:4px 0}
+.players .rnd{border-style:dotted;color:var(--dim);font-weight:400}
+.players b.sc{font-family:Bungee,system-ui,sans-serif;font-weight:400;color:#ffd166}
+.timer{min-width:92px}.timer.low{border-color:#ff5c7a;color:#ff5c7a}
 .bar[hidden],#asideBox[hidden]{display:none}
 .two{display:grid;grid-template-columns:84px 1fr;gap:10px}
 .rule{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -157,7 +163,7 @@ main[hidden]{display:none}
 
 <main id="play" hidden>
  <div class="players" id="players"></div>
- <div class="table" id="table" aria-label="Dice table. Swipe to throw, tap a die to put it aside."><div class="total" id="total"></div><div class="callout" id="callout"></div><div class="hint" id="hint">Loading the dice…</div></div>
+ <div class="table" id="table" aria-label="Dice table. Swipe to throw, tap a die to put it aside."><button class="help" id="help" aria-label="How to play" aria-expanded="false">?</button><div class="tip" id="tip" hidden></div><div class="total" id="total"></div><div class="callout" id="callout"></div><div class="hint" id="hint">Loading the dice…</div></div>
  <section class="aside" id="asideBox" aria-label="Set aside">
   <h2>Aside <span id="asideInfo"></span></h2>
   <div class="slots" id="slots"></div>
@@ -166,7 +172,9 @@ main[hidden]{display:none}
   <button class="pill" id="roll">Roll</button>
   <button class="pill alt" id="all">New turn</button>
   <button class="pill alt" id="next" hidden>Next player</button>
+  <button class="pill alt timer" id="timer" hidden>⏳</button>
  </div>
+ <div class="bar" id="scoreBar" hidden><span class="chiplab" id="scoreLab"></span><button class="pill alt sm" data-sc="-1">−1</button><button class="pill alt sm" data-sc="1">+1</button><button class="pill alt sm" data-sc="5">+5</button><button class="pill alt sm" data-sc="total" id="scTotal">+ Total</button><button class="pill alt sm" data-sc="reset">Reset</button></div>
  <div class="bar" id="chipBar" hidden><span class="chiplab" id="chipLab"></span><button class="pill alt sm" id="chipAll">Chip: all</button><button class="pill alt sm" id="chipOne">Chip: one</button></div>
  <div class="log" id="log" aria-live="polite"></div>
  <div class="stats" id="stats"></div>
@@ -180,6 +188,15 @@ main[hidden]{display:none}
  <h3>Special dice</h3><div class="rows" id="spRows"></div>
  <button class="pill alt sm" id="newDie">Make a special die</button>
  <div class="note" id="setNote"></div>
+ <h3>Play</h3>
+ <div class="seg" id="rKind"><button data-k="rules">With game rules</button><button data-k="free">Free table, helpers only</button></div>
+ <div id="helpBox">
+ <div class="note">For playing a real game at the table: nothing is enforced, the helpers just keep track.</div>
+ <div class="tags" id="rHelp"><button data-hp="aside">Aside tray</button><button data-hp="turns">Turns</button><button data-hp="score">Score pad</button><button data-hp="round">Rounds</button></div>
+ <div class="rule"><b>Turn timer</b><span class="step"><button data-tm="-15" aria-label="Shorter">−</button><b id="rTimer"></b><button data-tm="15" aria-label="Longer">+</button></span></div>
+ <label>Players <span class="note">names, separated by commas</span><input id="rPlayersF"></label>
+ </div>
+ <div id="ruleBox">
  <h3>Rules</h3>
  <div class="rule"><b>Each roll</b><div class="seg" id="rRoll"><button data-v="all">throws all dice and clears aside</button><button data-v="keep">throws only the dice on the table</button></div></div>
  <div class="rule"><b>Rerolls in a turn</b><span class="step"><button data-st="rerolls:-1" aria-label="Fewer rerolls">−</button><b id="rRerolls"></b><button data-st="rerolls:1" aria-label="More rerolls">+</button></span></div>
@@ -189,6 +206,7 @@ main[hidden]{display:none}
  <label>Players <span class="note">names, separated by commas</span><input id="rPlayers"></label>
  <div class="rule"><b>Chips for each player</b><span class="step"><button data-st="chips:-1" aria-label="Fewer chips">−</button><b id="rChips"></b><button data-st="chips:1" aria-label="More chips">+</button></span></div>
  <div class="tags" id="rChipKinds"><button data-tg="chipAll">Chip rerolls all</button><button data-tg="chipOne">Chip rerolls one</button></div>
+ </div>
  <h3>On the table</h3>
  <div class="tags" id="rShow"><button data-sh="total">Total</button><button data-sh="combos">Combos</button><button data-sh="history">History</button><button data-sh="sound">Sound</button><button data-sh="swipe">Swipe to throw</button></div>
  <div class="acts"><button class="pill warn sm grow" id="delSet">Delete game</button><button class="pill sm" id="setDone">Done</button></div>
@@ -242,24 +260,28 @@ const SPECIAL=[
  {id:'d20red',name:'Red D20',shape:'d20',body:'#d9374b',ink:'#ffffff',faces:seq(20),builtin:true,theme:'ruby'},
  {id:'d20blue',name:'Blue D20',shape:'d20',body:'#2f6fd6',ink:'#ffffff',faces:seq(20),builtin:true,theme:'ocean'}];
 // a game: its dice and its rules
-const RULE_DEF={roll:'keep',asideMax:2,perType:{},rerolls:-1,players:['Player 1'],chips:0,chipAll:true,chipOne:true,wild:[],show:{total:true,combos:true,history:true,sound:true,swipe:true}};
-const mkRules=r=>{const o={...structuredClone(RULE_DEF),...structuredClone(r||{})};o.show={...RULE_DEF.show,...(r&&r.show||{})};return o};
+const RULE_DEF={free:false,help:{aside:true,turns:false,score:false,round:false,timer:0},roll:'keep',asideMax:2,perType:{},rerolls:-1,players:['Player 1'],chips:0,chipAll:true,chipOne:true,wild:[],show:{total:true,combos:true,history:true,sound:true,swipe:true}};
+const mkRules=r=>{const o={...structuredClone(RULE_DEF),...structuredClone(r||{})};o.show={...RULE_DEF.show,...(r&&r.show||{})};o.help={...RULE_DEF.help,...(r&&r.help||{})};return o};
 const DEFAULT_SETS=[
  {id:'s1',icon:'🎨',name:'Crosses & pips',dice:['cross','cross','cross','pipq','pipq','pipq'],rules:mkRules({roll:'all',asideMax:2,perType:{cross:1,pipq:1},wild:['x:black','?']})},
  {id:'s4',icon:'⚔️',name:'D20 duel',dice:['d20red','d20blue'],rules:mkRules({roll:'all',asideMax:0,rerolls:0,players:['Player 1','Player 2'],chips:3})},
  {id:'s3',icon:'🎲',name:'Five dice',dice:['d6','d6','d6','d6','d6'],rules:mkRules({asideMax:5,rerolls:2})},
- {id:'s2',icon:'🐉',name:'RPG set',dice:['d4','d6','d8','d10','d12','d20'],rules:mkRules({asideMax:6})}];
-let store={v:3,custom:[],sets:structuredClone(DEFAULT_SETS),cur:'s1',playing:null};
+ {id:'s2',icon:'🐉',name:'RPG set',dice:['d4','d6','d8','d10','d12','d20'],rules:mkRules({asideMax:6})},
+ {id:'f1',icon:'🃏',name:'Free table',dice:['d6','d6','d6','d6','d6','d6'],rules:mkRules({free:true,show:{combos:false}})}];
+let store={v:4,custom:[],sets:structuredClone(DEFAULT_SETS),cur:'s1',playing:null};
 try{const s=JSON.parse(localStorage.getItem('dicetable:v2')||'null');if(s&&Array.isArray(s.sets)&&s.sets.length)store=s}catch(e){}
 // older saves: sets had only an aside number
 if(!store.v){store.sets.forEach(x=>{const d=DEFAULT_SETS.find(g=>g.id===x.id);x.rules=d&&x.aside===undefined?structuredClone(d.rules):x.id=='s1'?structuredClone(DEFAULT_SETS[0].rules):mkRules({asideMax:x.aside??2});x.icon=x.icon||(d&&d.icon)||'🎲';if(x.id=='s3'&&x.name=='Five D6')x.name='Five dice';delete x.aside});
  if(!store.sets.some(x=>x.id=='s4'))store.sets.splice(1,0,structuredClone(DEFAULT_SETS[1]));store.v=3;store.playing=null}
+if(store.v<4){if(!store.sets.some(x=>x.id=='f1'))store.sets.push(structuredClone(DEFAULT_SETS[4]));store.v=4}
 store.sets.forEach(x=>{x.rules=mkRules(x.rules)});
 const save=()=>{try{localStorage.setItem('dicetable:v2',JSON.stringify(store))}catch(e){}};
 const types=()=>[...STD,...SPECIAL,...store.custom];
 const typeById=id=>types().find(t=>t.id===id);
 const curSet=()=>store.sets.find(s=>s.id===store.cur)||store.sets[0];
-const R=()=>curSet().rules;
+// the rules a game plays by; a free table enforces nothing, its helpers just keep track
+const eff=r=>!r.free?r:{...r,asideMax:r.help.aside?MAXDICE:0,perType:{},rerolls:-1,roll:'keep',chips:0,players:r.help.turns||r.help.score?r.players:[r.players[0]]};
+const R=()=>eff(curSet().rules);
 const MAXDICE=12;
 
 // face text for people
@@ -501,9 +523,14 @@ const shotScene=new THREE.Scene();shotScene.add(new THREE.HemisphereLight(0xffff
 const shotSun=new THREE.DirectionalLight(0xffffff,2.2);shotSun.position.set(-4,14,5);shotScene.add(shotSun);
 const shotCam=new THREE.PerspectiveCamera(30,1,.1,50);shotCam.position.set(.95,2.3,1.55);shotCam.lookAt(0,0,0);
 const shotMesh=new THREE.Mesh();shotScene.add(shotMesh);
-function picture(T,quat,thId){const S=shape(T.shape),temp=thId&&thId!==themeId(T)?makeMats(T,resolve(T,thId),128):null;shotMesh.geometry=S.geo;shotMesh.material=temp||materials(T);const sc=.87/S.R;shotMesh.scale.setScalar(Math.min(1.15,sc));
+// Aside tray pictures: seen almost from above, the rolled face square to you and upright.
+const trayCam=new THREE.PerspectiveCamera(30,1,.1,50);trayCam.position.set(.13,3.05,.9);trayCam.lookAt(0,0,0);
+function facingQuat(d){if(d.S.vertex)return bq(d).clone();const F=topFace(d),n=F.n,u=F.up,r=u.clone().cross(n);
+ const L=new THREE.Matrix4().makeBasis(r,n,u),W=new THREE.Matrix4().makeBasis(new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0),new THREE.Vector3(0,0,-1));
+ return new THREE.Quaternion().setFromAxisAngle(up,.18).multiply(new THREE.Quaternion().setFromRotationMatrix(W.multiply(L.transpose())))}
+function picture(T,quat,thId,cam=shotCam){const S=shape(T.shape),temp=thId&&thId!==themeId(T)?makeMats(T,resolve(T,thId),128):null;shotMesh.geometry=S.geo;shotMesh.material=temp||materials(T);const sc=.87/S.R;shotMesh.scale.setScalar(Math.min(1.15,sc));
  if(quat)shotMesh.quaternion.copy(quat);else{const F=S.faces[S.faces.length-1];shotMesh.quaternion.setFromAxisAngle(up,.35).multiply(new THREE.Quaternion().setFromUnitVectors(F.n,down))}
- shot.render(shotScene,shotCam);const url=shot.domElement.toDataURL();if(temp)disposeMats(temp);return url}
+ shot.render(shotScene,cam);const url=shot.domElement.toDataURL();if(temp)disposeMats(temp);return url}
 function pictureWith(T,m){const S=shape(T.shape);shotMesh.geometry=S.geo;shotMesh.material=m;shotMesh.scale.setScalar(Math.min(1.15,.87/S.R));const F=S.faces[S.faces.length-1];shotMesh.quaternion.setFromAxisAngle(up,.35).multiply(new THREE.Quaternion().setFromUnitVectors(F.n,down));shot.render(shotScene,shotCam);return shot.domElement.toDataURL()}
 const prevCache={};
 const preview=(T,id)=>{const k=tkey(T,id);return prevCache[k]||(prevCache[k]=picture(T,null,id))};
@@ -512,27 +539,30 @@ function trayDie(d){const b=document.createElement('button');b.className='die';c
  b.setAttribute('aria-label',faceLabel(valueOf(d))+' on the '+d.T.name+', aside. Tap to put it back on the table');b.addEventListener('click',()=>putBack(d));return b}
 
 // turn: which player, how many throws this turn; chips left per player
-let tn={p:0,used:0},chipsLeft=[],pickOne=false;
-function newGame(){const r=R();tn={p:0,used:0};chipsLeft=r.players.map(()=>r.chips);pickOne=false}
+let tn={p:0,used:0,round:1},chipsLeft=[],pickOne=false;
+function newGame(){const r=R();tn={p:0,used:0,round:1};stopTimer(true);chipsLeft=r.players.map(()=>r.chips);pickOne=false}
 const rerollsLeft=()=>{const r=R();return tn.used==0?1:r.rerolls<0?Infinity:r.rerolls-(tn.used-1)};
 function ui(){
- const set=curSet(),r=set.rules,ta=dice.filter(d=>!d.aside),as=dice.filter(d=>d.aside),multi=r.players.length>1;
+ const set=curSet(),r=R(),free=!!r.free,h=r.help,ta=dice.filter(d=>!d.aside),as=dice.filter(d=>d.aside),multi=r.players.length>1;
  $('title').textContent=set.name;document.title=set.name+' · Dice games';
  $('asideBox').hidden=r.asideMax<1;
  const sl=$('slots');sl.innerHTML='';as.forEach(d=>sl.appendChild(trayDie(d)));
- for(let i=as.length;i<r.asideMax;i++){const e=document.createElement('div');e.className='slot';e.textContent='empty';sl.appendChild(e)}
+ if(!free)for(let i=as.length;i<r.asideMax;i++){const e=document.createElement('div');e.className='slot';e.textContent='empty';sl.appendChild(e)}
  const per=Object.entries(r.perType).filter(([id,n])=>n>=0&&set.dice.includes(id)).map(([id,n])=>n+' '+(typeById(id)||{name:id}).name);
- $('asideInfo').textContent=as.length+' of '+r.asideMax+(per.length?' · '+per.join(' + '):'');$('asideInfo').style.color='';
+ $('asideInfo').textContent=free?(as.length||''):as.length+'/'+r.asideMax;$('asideInfo').style.color='';
  $('count').textContent=rolls?'#'+rolls:'';
  const left=rerollsLeft();
- $('roll').textContent=tn.used==0?'Roll':left>0?(r.roll=='all'?'Roll again':'Roll the rest'):multi?'No rerolls':'New turn';
+ $('roll').textContent=tn.used==0?'Roll':free?(as.length?'Roll the rest':'Roll again'):left>0?(r.roll=='all'?'Roll again':'Roll the rest'):multi?'No rerolls':'New turn';
  $('roll').disabled=rolling||!dice.length||(left<=0&&multi)||(r.roll=='keep'&&tn.used>0&&left>0&&!ta.length);
- $('all').hidden=r.roll!='keep'||tn.used==0||multi;$('all').disabled=rolling;
- $('next').hidden=!multi||tn.used==0;$('next').disabled=rolling;$('next').textContent='Next: '+r.players[(tn.p+1)%r.players.length];
+ $('all').hidden=free?!as.length:r.roll!='keep'||tn.used==0||multi;$('all').textContent=free?'Roll all':'New turn';$('all').disabled=rolling;
+ $('next').hidden=free?!((h.turns&&multi)||h.round):!multi||tn.used==0;$('next').disabled=rolling;$('next').textContent=multi&&(!free||h.turns)?'Next: '+r.players[(tn.p+1)%r.players.length]:'Next round';
+ $('timer').hidden=!(free&&h.timer>0);timerUi();
+ $('scoreBar').hidden=!(free&&h.score);$('scoreLab').textContent=r.players[tn.p]||'';
  const ch=chipsLeft[tn.p]||0;$('chipBar').hidden=!(r.chips>0&&tn.used>0&&!rolling);
  $('chipLab').textContent=pickOne?'Tap the die to reroll':ch+' chip'+(ch==1?'':'s')+' left';$('chipAll').hidden=!r.chipAll;$('chipOne').hidden=!r.chipOne;$('chipAll').disabled=$('chipOne').disabled=ch<1||pickOne;
- $('players').innerHTML=multi||r.chips>0?r.players.map((n,i)=>`<div class="${i==tn.p?'on':''}">${esc(n)}${r.chips>0?' '+Array.from({length:r.chips},(_,k)=>`<i class="${k<chipsLeft[i]?'':'used'}"></i>`).join(''):''}</div>`).join(''):'';
- $('hint').textContent=!dice.length?'This game has no dice yet. Edit it from the games screen.':rolling||rolls?'':(r.show.swipe?'Swipe on the table or tap Roll to throw.':'Tap Roll to throw.')+(r.asideMax>0?' Tap a die to put it aside.':'');
+ if(free){const sc=scores();$('players').innerHTML=(h.turns||h.score?r.players.map((n,i)=>`<div data-pl="${i}" class="${(h.turns&&multi)||h.score&&multi?i==tn.p?'on':'':''}">${esc(n)}${h.score?` <b class="sc">${sc[i]||0}</b>`:''}</div>`).join(''):'')+(h.round?`<div class="rnd">Round ${tn.round}</div>`:'')}
+ else $('players').innerHTML=multi||r.chips>0?r.players.map((n,i)=>`<div class="${i==tn.p?'on':''}">${esc(n)}${r.chips>0?' '+Array.from({length:r.chips},(_,k)=>`<i class="${k<chipsLeft[i]?'':'used'}"></i>`).join(''):''}</div>`).join(''):'';
+ $('hint').textContent=!dice.length?'This game has no dice yet. Edit it from the games screen.':'';tipUi();
  const nums=dice.map(d=>faceNum(valueOf(d))),allNum=dice.length&&nums.every(v=>v!==null);
  $('total').textContent=r.show.total&&!rolling&&rolls&&allNum?'Total '+nums.reduce((a,b)=>a+b,0):'';
  const lab=d=>faceLabel(valueOf(d));
@@ -541,11 +571,12 @@ function ui(){
  dirty=true}
 function putAside(d){
  if(rolling||d.aside)return;const set=curSet();
- const r=set.rules,flash=t=>{const a=$('asideInfo');a.textContent=t;a.style.color='var(--acc)';setTimeout(ui,1600)};
+ const flash=t=>{const a=$('asideInfo');a.textContent=t;a.style.color='var(--acc)';setTimeout(ui,1600)};
+const r=R();
  if(r.asideMax<1)return;
  if(dice.filter(x=>x.aside).length>=r.asideMax)return flash('Aside is full: tap one there to put it back');
  const lim=r.perType[d.T.id];if(lim>=0&&dice.filter(x=>x.aside&&x.T.id===d.T.id).length>=lim)return flash('Only '+lim+' '+d.T.name+' can go aside');
- d.pic=picture(d.T,bq(d).clone());d.saved={q:d.body.quaternion.clone(),y:d.body.position.y};
+ d.pic=picture(d.T,facingQuat(d),null,trayCam);d.saved={q:d.body.quaternion.clone(),y:d.body.position.y};
  d.aside=true;world.removeBody(d.body);clearRings();ui()}
 function putBack(d,quiet){
  if(rolling&&!quiet)return;
@@ -647,27 +678,56 @@ function rollMain(sw){const r=R();if(rolling||!dice.length)return;pickOne=false;
  if(rerollsLeft()<=0){if(r.players.length>1)return;tn.used=0}
  if(r.roll=='all'||tn.used==0){bringBack();throwDice(dice,sw)}else throwDice(dice.filter(d=>!d.aside),sw);
  tn.used++;ui()}
-function nextPlayer(){if(rolling)return;const r=R();tn={p:(tn.p+1)%r.players.length,used:0};pickOne=false;bringBack();clearRings();
- const c=$('callout');c.style.setProperty('--mc','#408cff');c.innerHTML=esc(r.players[tn.p]);c.classList.remove('go');void c.offsetWidth;c.classList.add('go');ui()}
+function nextPlayer(){if(rolling)return;const r=R(),np=(tn.p+1)%r.players.length;tn={p:np,used:0,round:tn.round+(np==0?1:0)};stopTimer(true);pickOne=false;bringBack();clearRings();
+ const c=$('callout');c.style.setProperty('--mc','#408cff');c.innerHTML=r.players.length>1?esc(r.players[tn.p]):'Round '+tn.round;c.classList.remove('go');void c.offsetWidth;c.classList.add('go');ui()}
 function throwOne(d){if(rolling)return;rolls++;startSettle();nudges=0;thrown=true;clearRings();audio();const b=d.body;
  b.velocity.set(rnd(-2,2),9,rnd(-2,2));b.angularVelocity.set(rnd(-20,20),rnd(-20,20),rnd(-20,20));b.wakeUp();face('think');ui()}
+// ---------- free table helpers: score pad, turn timer; the ? tip ----------
+function scores(){store.scores=store.scores||{};const id=curSet().id;return store.scores[id]=store.scores[id]||[]}
+const tableTotal=()=>{const n=dice.map(d=>faceNum(valueOf(d)));return n.length&&n.every(v=>v!==null)?n.reduce((a,b)=>a+b,0):null};
+$('scoreBar').addEventListener('click',e=>{const b=e.target.closest('[data-sc]');if(!b)return;const sc=scores(),k=b.dataset.sc;
+ if(k=='reset'){sc.length=0}else{const add=k=='total'?(rolls?tableTotal():null):+k;if(add===null)return;sc[tn.p]=(sc[tn.p]||0)+add}save();ui()});
+$('players').addEventListener('click',e=>{const d=e.target.closest('[data-pl]');if(!d||!R().free)return;tn.p=+d.dataset.pl;ui()});
+let tmLeft=0,tmRun=null;
+const fmt=t=>Math.floor(t/60)+':'+String(Math.ceil(t)%60).padStart(2,'0');
+function timerUi(){const b=$('timer'),h=R().help;if(!tmRun&&tmLeft<=0)tmLeft=h.timer;b.textContent='⏳ '+(tmLeft<=0?'Time!':fmt(tmLeft));b.classList.toggle('low',tmRun&&tmLeft<=5||tmLeft<=0&&!tmRun&&b.dataset.out=='1');b.setAttribute('aria-pressed',!!tmRun)}
+function stopTimer(reset){clearInterval(tmRun);tmRun=null;if(reset){tmLeft=0;$('timer').dataset.out=''}}
+$('timer').addEventListener('click',()=>{if(tmRun){stopTimer();timerUi();return}const h=R().help;if(tmLeft<=0){tmLeft=h.timer;$('timer').dataset.out=''}audio();
+ let last=performance.now();tmRun=setInterval(()=>{const now=performance.now();tmLeft-=(now-last)/1000;last=now;
+  if(tmLeft<=0){tmLeft=0;stopTimer();$('timer').dataset.out='1';chime([784,523,392]);buzz([200,80,200]);face('sad',true)}timerUi()},250);timerUi()});
+function tipUi(){const set=curSet(),r=R(),h=r.help,L=[];
+ L.push(r.show.swipe?'Swipe on the table to throw, or tap Roll.':'Tap Roll to throw.');
+ if(r.asideMax>0)L.push('Tap a die to put it aside, tap it in the tray to put it back.');
+ if(r.free){L.push('Free table: nothing is enforced.');if(h.score)L.push('Score pad: tap a name to pick the player, + Total adds the dice.');if(h.timer)L.push('Timer: tap to start or pause, Next resets it.')}
+ else{const per=Object.entries(r.perType).filter(([id,n])=>n>=0&&set.dice.includes(id)).map(([id,n])=>n+' '+(typeById(id)||{name:id}).name);
+  if(r.asideMax>0)L.push('Aside: up to '+r.asideMax+(per.length?' ('+per.join(' + ')+')':'')+'.');
+  L.push(r.rerolls==0?'No rerolls.':r.rerolls>0?r.rerolls+' reroll'+(r.rerolls>1?'s':'')+' a turn.':'');
+  if(r.roll=='all'&&r.asideMax>0)L.push('Rolling again brings the aside dice back.');
+  if(r.wild.length)L.push('Jokers: '+r.wild.map(faceLabel).join(', ')+' count as any face.');
+  if(r.chips>0)L.push(r.chips+' chips each: '+[r.chipAll&&'reroll all',r.chipOne&&'reroll one die'].filter(Boolean).join(' or ')+'.')}
+ $('tip').innerHTML='<b>'+esc(set.name)+'</b>'+L.filter(Boolean).map(t=>'<p>'+esc(t)+'</p>').join('')}
+$('help').addEventListener('pointerdown',e=>e.stopPropagation());$('help').addEventListener('pointerup',e=>e.stopPropagation());
+$('help').addEventListener('click',e=>{e.stopPropagation();const t=$('tip');t.hidden=!t.hidden;$('help').setAttribute('aria-expanded',!t.hidden)});
+$('tip').addEventListener('pointerdown',e=>{e.stopPropagation();$('tip').hidden=true;$('help').setAttribute('aria-expanded','false')});
 $('roll').addEventListener('click',()=>rollMain());
-$('all').addEventListener('click',()=>{if(rolling)return;tn.used=0;rollMain()});
+$('all').addEventListener('click',()=>{if(rolling)return;if(R().free){bringBack();throwDice(dice);tn.used++;ui();return}tn.used=0;rollMain()});
 $('next').addEventListener('click',nextPlayer);
 $('chipAll').addEventListener('click',()=>{if(rolling||chipsLeft[tn.p]<1)return;chipsLeft[tn.p]--;bringBack();throwDice(dice);ui()});
 $('chipOne').addEventListener('click',()=>{if(rolling||chipsLeft[tn.p]<1)return;pickOne=true;ui()});
 
 // ---------- launcher: game cards; playing locks the game ----------
 const ruleText=g=>{const r=g.rules,p=[];p.push(g.dice.length+' dice');
+ if(r.free){p.push('free table');const hs=[r.help.aside&&'aside',r.help.turns&&'turns',r.help.score&&'score pad',r.help.round&&'rounds',r.help.timer&&'timer '+fmt(r.help.timer)].filter(Boolean);if(hs.length)p.push(hs.join(', '));return p.join(' · ')}
  if(r.asideMax>0){const per=Object.entries(r.perType).filter(([id,n])=>n>=0&&g.dice.includes(id)).map(([id,n])=>n+' '+((typeById(id)||{}).name||id).replace(/ die.*$/,''));p.push('aside '+(per.length?per.join(' + '):'up to '+r.asideMax))}
  p.push(r.rerolls==0?'no rerolls':r.rerolls>0?r.rerolls+' reroll'+(r.rerolls>1?'s':''):r.roll=='all'?'every roll clears':'reroll the rest');
  if(r.players.length>1)p.push(r.players.length+' players');if(r.chips>0)p.push(r.chips+' chips each');return p.join(' · ')};
 function renderCards(){$('cards').innerHTML=store.sets.map(g=>`<div class="card" role="button" tabindex="0" data-play="${esc(g.id)}"><span class="ico">${esc(g.icon||'🎲')}</span><b>${esc(g.name)}</b><small>${esc(ruleText(g))}</small><button class="ed" data-gedit="${esc(g.id)}" aria-label="Edit ${esc(g.name)}">✎</button></div>`).join('')+
- `<div class="card new" role="button" tabindex="0" data-newgame="1"><span class="ico">+</span><b>New game</b><small>Pick dice and rules</small></div>`}
+ `<div class="card new" role="button" tabindex="0" data-newgame="1"><span class="ico">+</span><b>New game</b><small>Pick dice and rules</small></div>`+
+ `<div class="card new" role="button" tabindex="0" data-newgame="free"><span class="ico">+</span><b>New free table</b><small>Dice and helpers, no rules</small></div>`}
 function showLauncher(){store.playing=null;save();$('play').hidden=true;$('launcher').hidden=false;$('home').hidden=true;$('mute').hidden=false;$('title').textContent='Dice games';$('count').textContent='';document.title='Dice games';renderCards();face('idle')}
-function play(id){store.cur=id;store.playing=id;save();$('launcher').hidden=true;$('play').hidden=false;$('home').hidden=false;layout();buildDice();hist.length=0;combosHit=0;stats()}
+function play(id){$('tip').hidden=true;stopTimer(true);store.cur=id;store.playing=id;save();$('launcher').hidden=true;$('play').hidden=false;$('home').hidden=false;layout();buildDice();hist.length=0;combosHit=0;stats()}
 $('cards').addEventListener('click',e=>{const ed=e.target.closest('[data-gedit]');if(ed){editSet(store.sets.find(g=>g.id===ed.dataset.gedit));return}
- const c=e.target.closest('.card');if(!c)return;if(c.dataset.newgame){const g={id:'s'+Date.now(),icon:'🎲',name:'New game',dice:['d6','d6'],rules:mkRules()};store.sets.push(g);save();editSet(g);$('setName').select();return}play(c.dataset.play)});
+ const c=e.target.closest('.card');if(!c)return;if(c.dataset.newgame){const fr=c.dataset.newgame=='free',g={id:'s'+Date.now(),icon:fr?'🃏':'🎲',name:fr?'Free table':'New game',dice:['d6','d6'],rules:mkRules(fr?{free:true,show:{combos:false}}:{})};store.sets.push(g);save();editSet(g);$('setName').select();return}play(c.dataset.play)});
 $('cards').addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.classList.contains('card'))e.target.click()});
 $('home').addEventListener('click',()=>{if(!rolling)showLauncher()});
 $('quit').addEventListener('click',()=>{if(window.Android&&Android.close)Android.close();else location.href='index.html'});
@@ -684,6 +744,8 @@ function renderSet(){const set=editing,c=counts(set);
  $('setNote').textContent=set.dice.length+' of '+MAXDICE+' dice. Tap the picture of a die to pick its theme. Tap Edit on a special die to change its faces; the built-in ones are copied first.';
  $('delSet').style.display=store.sets.length>1?'':'none'}
 function renderRules(){const g=editing,r=g.rules;
+ [...$('rKind').children].forEach(b=>b.setAttribute('aria-pressed',(b.dataset.k=='free')==!!r.free));$('helpBox').hidden=!r.free;$('ruleBox').hidden=!!r.free;
+ [...$('rHelp').children].forEach(b=>b.setAttribute('aria-pressed',!!r.help[b.dataset.hp]));$('rTimer').textContent=r.help.timer?fmt(r.help.timer):'off';$('rPlayersF').value=r.players.join(', ');
  [...$('rRoll').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==r.roll));
  $('rRerolls').textContent=r.rerolls<0?'∞':r.rerolls;$('rAside').textContent=r.asideMax;$('rChips').textContent=r.chips;
  const ids=[...new Set(g.dice)];
@@ -694,9 +756,13 @@ function renderRules(){const g=editing,r=g.rules;
 function editSet(set){editing=set;$('setName').value=set.name;$('setIcon').value=set.icon||'';renderSet();renderRules();open('setSheet')}
 $('setIcon').addEventListener('input',e=>{editing.icon=e.target.value.trim()||'🎲';save()});
 $('rWild').addEventListener('change',e=>{editing.rules.wild=e.target.value.split(',').map(x=>x.trim()).filter(Boolean);save()});
+$('rPlayersF').addEventListener('change',e=>{$('rPlayers').value=e.target.value;$('rPlayers').dispatchEvent(new Event('change'))});
 $('rPlayers').addEventListener('change',e=>{const n=e.target.value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,8);editing.rules.players=n.length?n:['Player 1'];save();renderRules()});
 document.querySelector('#setSheet .panel').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const r=editing.rules;
  if(t.parentNode.id=='rRoll')r.roll=t.dataset.v;
+ else if(t.dataset.k)r.free=t.dataset.k=='free';
+ else if(t.dataset.hp)r.help[t.dataset.hp]=!r.help[t.dataset.hp];
+ else if(t.dataset.tm)r.help.timer=Math.max(0,Math.min(600,r.help.timer+ +t.dataset.tm));
  else if(t.dataset.st){const [k,d]=t.dataset.st.split(':');const lim={rerolls:[-1,9],asideMax:[0,MAXDICE],chips:[0,9]}[k];r[k]=Math.max(lim[0],Math.min(lim[1],r[k]+ +d))}
  else if(t.dataset.per){const [id,d]=t.dataset.per.split(':');const max=editing.dice.filter(x=>x===id).length;r.perType[id]=Math.max(-1,Math.min(max,(r.perType[id]??-1)+ +d));if(r.perType[id]<0)delete r.perType[id]}
  else if(t.dataset.tg)r[t.dataset.tg]=!r[t.dataset.tg];
