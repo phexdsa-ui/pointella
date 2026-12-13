@@ -221,6 +221,14 @@ public class OverlayService extends Service {
         js("dotface.error(" + org.json.JSONObject.quote(say) + ")");
     }
 
+    private String updateStep; // the update's last step (Updater.step), or null
+
+    private void tellStep() {
+        if (web != null && updateStep != null) {
+            js("window.dotface && dotface.updating && dotface.updating(" + updateStep + ")");
+        }
+    }
+
     private void tellUpdate() {
         if (web != null && updateFound != null) {
             js("window.dotface && dotface.update && dotface.update(" + updateFound + ")");
@@ -244,6 +252,11 @@ public class OverlayService extends Service {
             String msg = "{\"state\":" + discordState(discordGame) + ",\"peek\":" + (peek == null ? "null" : peek.toString()) + "}";
             js("window.dotface && dotface.discord && dotface.discord(" + msg + ")");
         }));
+        // An update on its way (Settings › Update, the bubble, Setup): the bubble shows how it goes.
+        Updater.listener = json -> main.post(() -> {
+            updateStep = json;
+            tellStep();
+        });
         main.postDelayed(updateCheck, UPDATE_FIRST_MS);
         main.postDelayed(watch, WATCH_EVERY_MS);
     }
@@ -498,6 +511,7 @@ public class OverlayService extends Service {
                 if (view == web) main.postDelayed(OverlayService.this::tellTrouble, introTo != null ? 4500 : 1500);
                 if (introTo != null) main.postDelayed(OverlayService.this::intro, 350); // its first frames first
                 if (updateFound != null) main.postDelayed(OverlayService.this::tellUpdate, 3000); // a page made again
+                if (updateStep != null) main.postDelayed(OverlayService.this::tellStep, 3100);
             }
             /**
              * The app's pages share one process: when it dies (out of memory,
@@ -1492,6 +1506,7 @@ public class OverlayService extends Service {
         if (igRun != null) igRun.stop();
         tools.close();
         DiscordListener.watch(null);
+        Updater.listener = null;
         if (moving != null) moving.cancel();
         wandering = false;
         flying = false;

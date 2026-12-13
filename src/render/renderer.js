@@ -182,6 +182,11 @@ export function createRenderer(canvas, { config, camera, fitRadius, contextAttri
     return true;
   }
 
+  // Effects over the whole face, read every frame (overlay's update scan):
+  //   scan: [world y, half width, strength 0..1, size boost]  strength 0 = none
+  //   tint: [r, g, b, mix 0..1]                                 mix 0 = own colours
+  const effects = { scan: new Float32Array(4), tint: new Float32Array(4) };
+
   function setUniforms(time) {
     const r = config.render;
     const d = camera.current.distance;
@@ -199,6 +204,8 @@ export function createRenderer(canvas, { config, camera, fitRadius, contextAttri
     gl.uniform1f(uniforms.uIntensity, r.intensity * countFactor(source.count, r));
     gl.uniform1f(uniforms.uTwinkle, r.twinkle);
     gl.uniform1f(uniforms.uTime, time % 3600); // keeps float precision in the shader
+    gl.uniform4fv(uniforms.uScan, effects.scan);
+    gl.uniform4fv(uniforms.uTint, effects.tint);
   }
 
   function upload(n) {
@@ -287,7 +294,7 @@ export function createRenderer(canvas, { config, camera, fitRadius, contextAttri
 
   return {
     gl, canvas, camera, system,
-    setSource, refreshSeeds, render, dispose,
+    setSource, refreshSeeds, render, dispose, effects,
     get lost() { return lost; },
     get colorUploads() { return colorUploads; }, // times the colour buffer was uploaded
   };

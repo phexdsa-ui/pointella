@@ -29,6 +29,8 @@ export const UNIFORMS = [
   'uIntensity',
   'uTwinkle',
   'uTime',
+  'uScan',
+  'uTint',
 ];
 
 export const POINT_VERT = `#version 300 es
@@ -54,6 +56,8 @@ uniform float uFlightSize;   // size factor for a dot in full flight
 uniform float uIntensity;    // global brightness
 uniform float uTwinkle;      // 0 = steady, 1 = strong flicker
 uniform float uTime;         // seconds
+uniform vec4 uScan;          // a band of light across the face: world y, half width, strength (0 = none), size boost
+uniform vec4 uTint;          // every dot towards rgb by a (0 = own colour), e.g. an update's progress
 
 out vec4 vColor;
 
@@ -83,7 +87,12 @@ void main() {
   // In flight: uColor goes towards uFlightColor; a per-dot colour goes towards
   // white by uFlightWhite, so it keeps its hue.
   vec3 own = mix(mix(uColor, uFlightColor, aHeat), mix(aColor, vec3(1.0), aHeat * uFlightWhite), uColorMix);
-  vec3 rgb = own * brightness;
+  own = mix(own, uTint.rgb, uTint.a);
+  // The scan band: dots near uScan.x light up towards white and grow a little.
+  float off = (aPosition.y - uScan.x) / max(uScan.y, 0.0001);
+  float band = uScan.z * exp(-off * off);
+  gl_PointSize = clamp(gl_PointSize * (1.0 + band * uScan.w), minSize, uMaxSize);
+  vec3 rgb = mix(own, vec3(1.0), band * 0.7) * brightness * (1.0 + 2.0 * band);
   vColor = vec4(rgb, min(brightness, 1.0));
 }
 `;

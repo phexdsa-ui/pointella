@@ -184,6 +184,23 @@
   #upd.narrow { left: 3%; right: 3%; padding: 4px 16px 4px 6px; border-radius: 12px; font-size: 10.5px; line-height: 1.2; }
   #upd.narrow .ub-x { width: 16px; height: 16px; font-size: 11px; line-height: 16px; right: 1px; top: 1px; }
   #upd b { font-weight: 700; }
+  /* While the update runs: a row of dots fills in the face's blue (download)
+     or waves (looking, installing). No ×, nothing to tap. */
+  #upd .ub-dots { display: none; gap: 4px; margin-top: 5px; }
+  #upd.busy .ub-dots { display: flex; }
+  #upd.busy { padding-right: 9px; }
+  #upd.busy .ub-x, #upd.bad .ub-x { display: none; }
+  #upd .ub-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--paper-ink); opacity: 0.18;
+                    transition: background 0.3s, opacity 0.3s, box-shadow 0.3s; }
+  #upd .ub-dots i.on { background: var(--dot); opacity: 1; box-shadow: var(--glow-dot); }
+  #upd.wave .ub-dots i { animation: ub-wave 1.2s ease-in-out infinite; animation-delay: calc(var(--i) * 0.09s); }
+  @keyframes ub-wave { 0%, 60%, 100% { background: var(--paper-ink); opacity: 0.18; transform: none; }
+                       30% { background: var(--dot); opacity: 1; transform: translateY(-3px); } }
+  #upd.narrow .ub-dots { gap: 2px; margin-top: 3px; }
+  #upd.narrow .ub-dots i { width: 5px; height: 5px; }
+  /* Failed: the error red, with words (docs/brand.md). Tap to try again. */
+  #upd.bad { background: var(--bad); padding-right: 9px; }
+  #upd.bad::after { border-top-color: var(--bad); }
   #upd::before, #upd::after { content: ''; position: absolute; left: 30%; width: 0; height: 0; border-style: solid; }
   #upd::before { bottom: -12px; margin-left: -8px; border-width: 12px 8px 0 8px; border-color: #0b1626 transparent transparent; }
   #upd::after { bottom: -8px; margin-left: -5px; border-width: 9px 5px 0 5px; border-color: #f4f8ff transparent transparent; }
@@ -259,6 +276,7 @@ import { createTools } from './src/app/tools.js';
 import { createDiscord } from './src/app/discord.js';
 import { createQuick } from './src/app/quick.js';
 import { createUpdateNotice } from './src/app/update-notice.js';
+import { createUpdateScan } from './src/app/update-scan.js';
 import { createPacks } from './src/app/packs.js';
 import { startHeartbeat, crashSection } from './src/app/heartbeat.js';
 import { createSpot } from './src/app/spot.js';
@@ -506,11 +524,21 @@ const discord = createDiscord({
 discord.refresh(); // the voice badge from the start
 
 // ---------- a newer build: a speech bubble, tap it to update (app only) ----------
+// While it runs the face scans itself and its dots turn with the progress (src/app/update-scan.js).
+const updateScan = createUpdateScan({ effects: renderer.effects });
+core.use(updateScan.system);
 const notice = createUpdateNotice({
   el: document.getElementById('upd'), app,
   busy: () => menuOpen || !!game || tools.mode, // taps are not the page's then
-  react() { if (state.sleeping) sleep(false); setFace('surprise', 0.6, 2); },
+  react(mood) {
+    if (state.sleeping) sleep(false);
+    if (mood === 'sad') setFace('sadness', 0.7, 4); else setFace('surprise', 0.6, 2);
+  },
+  step: (s) => updateScan.set(s),
 });
+// One bubble at a time at the top: the red error bubble takes the spot, and
+// the update bubble comes back once it is closed (Phex 2026-12-13).
+oops.onChange((on) => notice.cover(on));
 setInterval(() => notice.retry(), 4000); // held back by the menu, a game or game mode: once that is over
 
 // ---------- the crash watchdog's heartbeat (app only): quiet too long and the app makes the page again ----------
@@ -1399,6 +1427,10 @@ const dotface = {
   tools: (message) => tools.receive(message),
   discord: (message) => discord.receive(message),
   update: (message) => notice.receive(message),
+  // An update on its way (Updater.step): the bubble and the face say how it goes.
+  updating: (message) => notice.progress(message),
+  updateScan: () => updateScan, // tests
+  effects: () => renderer.effects, // tests
   // Packs (src/app/packs.js): what is installed and offered, after the app looked, installed or removed.
   packs: (json) => packs.receive(json),
   notice: () => notice, // tests
