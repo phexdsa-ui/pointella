@@ -461,7 +461,8 @@ const say = (text, options) => { statusText = text; menu.status(text, options); 
 const hasLength = () => Number.isFinite(audio.duration) && audio.duration > 0;
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const fs = createFullscreen();
-const voice = createVoiceTrack({ core, audio, bar: null });
+// live: a song without its split voice is split as it plays, so the mouth follows the singing (Phex).
+const voice = createVoiceTrack({ core, audio, bar: null, live: true });
 const sample = SAMPLES[0]; // a real song from media/ (see media/LICENSE.md)
 
 const toggle = (icon, label, run) => ({ icon, label, kind: 'toggle', run });

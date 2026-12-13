@@ -15,8 +15,13 @@
 // use the whole range.
 //
 // Commands (events it listens for):
-//   lipsync:play   { element }        follow an <audio> or <video> element;
-//                                     its sound still plays through the speakers
+//   lipsync:play   { element, vocals, live }
+//                                     follow an <audio> or <video> element;
+//                                     its sound still plays through the speakers.
+//                                     live: without vocals, the voice is split
+//                                     from the song as it plays (src/audio/centre.js
+//                                     in an AudioWorklet, as Listen along), and
+//                                     the mouth follows that
 //   lipsync:attach { node, clean, source, release, range }
 //                                     follow any Web Audio node (not routed to
 //                                     the speakers; the caller does that).
@@ -49,6 +54,8 @@
 // or null, audioContext: the context to use instead of a new AudioContext, and
 // openMic(): a promise of a MediaStream (default: getUserMedia, audio only, with
 // echo cancellation so a song from the speakers counts less).
+
+const LIVE_RANGE = 16; // dB, for the live split voice (lipsync:play live)
 
 // ---------- spectrum -> features ----------
 
@@ -177,7 +184,7 @@ export default {
     this.speakers = null;   // the gain node on the way to them, made with the first play
     this.state = this.readSpectra ? 'listening' : 'stopped';
 
-    ctx.events.on('lipsync:play', (e = {}) => this.play(e.element, e.vocals));
+    ctx.events.on('lipsync:play', (e = {}) => this.play(e.element, e.vocals, { live: !!e.live }));
     ctx.events.on('lipsync:attach', (e = {}) => this.attach(e.node, e));
     ctx.events.on('lipsync:mic', (e = {}) => (e.on === false ? this.micOff() : this.mic()));
     ctx.events.on('lipsync:stop', () => this.stop());
@@ -238,8 +245,9 @@ export default {
   // With vocals (a second media element holding only the singing voice, for
   // example from src/audio/split.js), the mouth follows that instead: it is
   // kept in step with the element and analysed, but never heard.
-  play(element, vocals = null) {
+  play(element, vocals = null, { live = false } = {}) {
     this.closeMic();
+    const turn = this.playTurn = (this.playTurn ?? 0) + 1; // a later play or stop wins over a live split still loading
     try {
       if (!element) throw new Error('lipsync:play needs { element }');
       const context = this.audioContext ??= this.ctx.options.audioContext ?? new AudioContext();
@@ -253,6 +261,11 @@ export default {
         this.speakers.connect(context.destination);
       }
       source.connect(this.speakers); // connecting twice is harmless; analysed below, before the volume
+      if (!vocals && live && context.audioWorklet) {
+        this.attach(source); // the plain song at once, the live voice as soon as it is ready
+        this.liveVoice(source, context, turn);
+        return;
+      }
       if (!vocals) {
         this.attach(source);
         return;
@@ -263,6 +276,34 @@ export default {
     } catch (err) {
       console.error('[dotface] lipsync could not follow the element', err);
       this.status('error', err);
+    }
+  },
+
+  // The voice split from the song as it plays (centre-worklet.js): what
+  // the split leaves of the instruments sits about 15 dB under the voice, so
+  // a narrower range keeps the mouth shut on it (as Listen along).
+  async liveVoice(source, context, turn) {
+    try {
+      this.worklets ??= new WeakMap();
+      let ready = this.worklets.get(context);
+      if (!ready) {
+        ready = context.audioWorklet.addModule(new URL('../audio/centre-worklet.js', import.meta.url));
+        this.worklets.set(context, ready);
+      }
+      await ready;
+      if (turn !== this.playTurn || this.graph?.node !== source) return; // something else is followed now
+      const node = new AudioWorkletNode(context, 'centre-split', {
+        numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
+        channelCount: 2, channelCountMode: 'explicit', processorOptions: {},
+      });
+      source.connect(node);
+      const unfollow = this.graph.unfollow;
+      this.graph.unfollow = null; // kept for the new graph
+      this.attach(node, { clean: true, source: 'live', range: LIVE_RANGE,
+        release: () => { try { source.disconnect(node); } catch { /* closed */ } } });
+      if (this.graph) this.graph.unfollow = unfollow;
+    } catch (err) {
+      console.warn('[dotface] live voice split unavailable, following the plain song', err);
     }
   },
 
@@ -338,6 +379,7 @@ export default {
   },
 
   stop() {
+    this.playTurn = (this.playTurn ?? 0) + 1;
     this.detach();
     this.closeMic();
     this.readSpectra = null;
