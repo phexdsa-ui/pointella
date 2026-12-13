@@ -416,6 +416,9 @@ const THEMES=[
   bg:(g,s,r)=>{fill(g,s,'#0a0e1f');g.fillStyle='#1b2647';const st=s*.055;for(let y=st/2,row=0;y<s;y+=st,row++)for(let x=st/2+(row%2)*st/2;x<s;x+=st){g.beginPath();g.arc(x,y,s*.006+r()*s*.005,0,7);g.fill()}shade(g,s,.05,.35)},
   edge:(g,pts,s)=>dotEdge(g,pts,s,'#5878b8'),
   extra:(g,e,s,box,k)=>{if(!box)return;MOOD.forEach((c,i)=>{const x=s*(.26+i*.08),y=s*.86;[g,e].forEach(h=>{h.fillStyle=c;h.beginPath();h.arc(x,y,s*.018,0,7);h.fill()})})}},
+ {id:'dots',dark:true,points:true,name:'Pointella Dots',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,
+  bg:(g,s)=>{fill(g,s,'#020309');shade(g,s,.02,.4)},
+  edge:(g,pts,s)=>dotEdge(g,pts,s,'#1b2647')},
  {id:'jade',name:'Jade',ink:'#effff3',rough:.22,bg:(g,s,r)=>{drawTex(g,s,r,JADE);shade(g,s,.12,.22)}},
  {id:'marble',name:'Marble',ink:'#2b2b33',rough:.2,
   bg:(g,s,r)=>{fill(g,s,'#f2f1ed');for(let i=0;i<9;i++){g.strokeStyle=`rgba(70,72,90,${.08+r()*.22})`;g.lineWidth=s*(.003+r()*.012);g.beginPath();let x=r()*s,y=-10;g.moveTo(x,y);while(y<s+10){x+=(r()-.5)*s*.25;y+=s*(.08+r()*.1);g.lineTo(x,y)}g.stroke()}shade(g,s,.15,.12)}},
@@ -463,7 +466,59 @@ function faceCanvas(T,S,k,th,size){
  return{c,e:ec}}
 const tex=c=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t};
 function makeMats(T,th,size){const S=shape(T.shape);return S.faces.map((F,k)=>{const {c,e}=faceCanvas(T,S,S.box?F.f:k,th,size);
- return new THREE.MeshStandardMaterial({map:tex(c),emissiveMap:e?tex(e):null,emissive:e?0xffffff:0x000000,emissiveIntensity:th.glow||0,roughness:th.rough??.5,metalness:th.metal||0,transparent:!!th.opacity,opacity:th.opacity||1,flatShading:!S.box})})}
+ const P={color:th.dim?new THREE.Color(th.dim,th.dim,th.dim):0xffffff,map:tex(c),emissiveMap:e?tex(e):null,emissive:e?0xffffff:0x000000,emissiveIntensity:th.glow||0,transparent:!!th.opacity,opacity:th.opacity||1,flatShading:!S.box};
+ // a dim (night) body takes no shine, so it stays dark under the lights; the dots bring the light
+ return th.dim?new THREE.MeshLambertMaterial(P):new THREE.MeshStandardMaterial({...P,roughness:th.rough??.5,metalness:th.metal||0})})}
+// ---------- Pointella Dots: the die drawn by a dot field, like the face ----------
+// Every face gets an even (hex) grid of dots on its surface; dots on the face's symbol are big
+// and glow in the face's blue (or the symbol's own colour), the rest are small night dots.
+// They breathe gently and ripple when the die hits something (d.hitAt).
+const DOT_STEP=.04,dotGeoCache={},v2=new THREE.Vector2();
+const MASK_TH={id:'mask',dark:true,ink:'#ffffff',bg:(g,s)=>fill(g,s,'#000'),edge:()=>{}};
+// distance from (u,v) to the edges of a face's outline in texture space
+function polyD(P,u,v){let m=9;for(let i=0;i<P.length;i++){const [ax,ay]=P[i],[bx,by]=P[(i+1)%P.length],dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((u-ax)*dx+(v-ay)*dy)/(dx*dx+dy*dy||1)));m=Math.min(m,Math.hypot(u-ax-t*dx,v-ay-t*dy))}return m}
+function dotGeo(T){const key=tkey(T,'dots');if(dotGeoCache[key])return dotGeoCache[key];
+ const S=shape(T.shape),G=S.geo,P=G.attributes.position,N=G.attributes.normal,U=G.attributes.uv,I=G.index,M=128;
+ const pos=[],nor=[],col=[],size=[],ph=[],spk=[],r=rng(T.faces.length*97+T.shape.length);
+ const groups=G.groups.length?G.groups:[{start:0,count:I?I.count:P.count,materialIndex:0}];
+ const vi=j=>I?I.getX(j):j,a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+ const glow=new THREE.Color('#d6e6ff'),rim=new THREE.Color('#5d9cff'),night=new THREE.Color('#22345f');
+ groups.forEach(gr=>{const k=gr.materialIndex,F=S.faces[k];if(!F)return;
+  const cv=faceCanvas(T,S,S.box?F.f:k,MASK_TH,M).c,px=cv.getContext('2d').getImageData(0,0,M,M).data;
+  let A3=0,A2=0;const tris=[];
+  for(let j=gr.start;j<gr.start+gr.count;j+=3){const ids=[vi(j),vi(j+1),vi(j+2)];a.fromBufferAttribute(P,ids[0]);b.fromBufferAttribute(P,ids[1]);c.fromBufferAttribute(P,ids[2]);
+   const t3=b.clone().sub(a).cross(c.clone().sub(a)).length()/2,uv=ids.map(i=>[U.getX(i),U.getY(i)]),t2=Math.abs((uv[1][0]-uv[0][0])*(uv[2][1]-uv[0][1])-(uv[2][0]-uv[0][0])*(uv[1][1]-uv[0][1]))/2;
+   if(t2<1e-9)continue;A3+=t3;A2+=t2;tris.push({ids,uv})}
+  if(!A2)return;const ws=Math.min(DOT_STEP,Math.sqrt(A3)/24),st=ws/Math.sqrt(A3/A2),rh=st*.866,seen=new Set();
+  tris.forEach(({ids,uv})=>{const [p0,p1,p2]=uv,d=(p1[1]-p2[1])*(p0[0]-p2[0])+(p2[0]-p1[0])*(p0[1]-p2[1]);
+   const v0=Math.min(p0[1],p1[1],p2[1]),v1=Math.max(p0[1],p1[1],p2[1]),u0=Math.min(p0[0],p1[0],p2[0]),u1=Math.max(p0[0],p1[0],p2[0]);
+   for(let j=Math.ceil(v0/rh);j*rh<=v1;j++){const off=(j&1)*st/2;for(let i=Math.ceil((u0-off)/st);i*st+off<=u1;i++){const u=i*st+off,v=j*rh,key=i+','+j;if(seen.has(key))continue;
+    const l0=((p1[1]-p2[1])*(u-p2[0])+(p2[0]-p1[0])*(v-p2[1]))/d,l1=((p2[1]-p0[1])*(u-p2[0])+(p0[0]-p2[0])*(v-p2[1]))/d,l2=1-l0-l1;
+    if(l0<-1e-6||l1<-1e-6||l2<-1e-6)continue;seen.add(key);
+    const q=new THREE.Vector3(),n=new THREE.Vector3();[l0,l1,l2].forEach((w,m)=>{q.addScaledVector(a.fromBufferAttribute(P,ids[m]),w);n.addScaledVector(b.fromBufferAttribute(N,ids[m]),w)});n.normalize();
+    const x=Math.min(M-1,Math.max(0,Math.round(u*M))),y=Math.min(M-1,Math.max(0,Math.round((1-v)*M))),o=(y*M+x)*4,R=px[o],Gc=px[o+1],B=px[o+2],lum=Math.max(R,Gc,B)/255;
+    const edge=S.box?(n.dot(F.n)<.985||Math.min(u,1-u,v,1-v)<st*1.2):polyD(F.uv,u,v)<st*1.25;
+    // Phex: the light sits on the edges and the prints; the body stays dark
+    let cc,sz,sp;if(lum>.4){cc=Math.min(R,Gc,B)>190?glow:new THREE.Color(R/255,Gc/255,B/255).multiplyScalar(1.25);sz=ws*1.25;sp=1}
+    else if(edge){cc=rim;sz=ws*1.15;sp=.85}
+    else if(i%3||j%3)continue;else if(r()<.05){cc=new THREE.Color(MOOD[Math.floor(r()*MOOD.length)]).multiplyScalar(.6);sz=ws;sp=.4}else{cc=night;sz=ws*.8;sp=0}
+    pos.push(q.x,q.y,q.z);nor.push(n.x,n.y,n.z);col.push(cc.r,cc.g,cc.b);size.push(sz);ph.push(r());spk.push(sp)}}})});
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+ g.setAttribute('aColor',new THREE.Float32BufferAttribute(col,3));g.setAttribute('aSize',new THREE.Float32BufferAttribute(size,1));g.setAttribute('aPhase',new THREE.Float32BufferAttribute(ph,1));g.setAttribute('aSpark',new THREE.Float32BufferAttribute(spk,1));
+ return dotGeoCache[key]=g}
+const dotMat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0},uPulse:{value:9},uScale:{value:600}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+ vertexShader:`attribute vec3 aColor;attribute float aSize;attribute float aPhase;attribute float aSpark;uniform float uTime,uPulse,uScale;varying vec3 vC;varying float vA,vS;
+void main(){float k=exp(-uPulse*2.5),tw=1.-aSpark*.4*(.5+.5*sin(uTime*(1.5+aPhase*2.5)+aPhase*40.)),w=k*sin(uPulse*16.-aPhase*4.)*.03;
+ vec4 mv=modelViewMatrix*vec4(position+normal*(.01+max(w,0.)),1.);gl_Position=projectionMatrix*mv;
+ gl_PointSize=max(1.5,aSize*uScale*(1.+aSpark*1.8)*(.9+k*.5)/-mv.z);vC=aColor*(tw+k*1.1);vS=aSpark;
+ vA=smoothstep(-.05,.3,dot(normalize(normalMatrix*normal),normalize(-mv.xyz)));}`,
+ fragmentShader:`varying vec3 vC;varying float vA,vS;void main(){float d=length(gl_PointCoord-.5)*2.,rc=mix(.9,.34,vS),core=smoothstep(rc,rc*.45,d),halo=vS*exp(-d*d*5.)*.6;
+ float a=(core+halo)*vA;if(a<.01)discard;vec3 c=vC*(core+halo)+vec3(1.)*core*vS*.45;gl_FragColor=vec4(c*vA,a);}`});
+function dotsOnBefore(rd,sc,cam,geo,mat){rd.getDrawingBufferSize(v2);const u=mat.uniforms,d=this.parent&&this.parent.userData.d,n=performance.now();
+ u.uScale.value=v2.y/(2*Math.tan((cam.fov||30)*Math.PI/360));u.uTime.value=n/1000;u.uPulse.value=d&&d.hitAt?(n-d.hitAt)/1000:9;mat.uniformsNeedUpdate=true}
+// put the dot field on a die mesh (or take it off): only for the Pointella Dots theme
+function dress(mesh,T,thId){const old=mesh.getObjectByName('dots');if(old){mesh.remove(old);old.material.dispose()}
+ if(!T||!resolve(T,thId).points)return;const pt=new THREE.Points(dotGeo(T),dotMat.clone());pt.name='dots';pt.raycast=()=>{};pt.frustumCulled=false;pt.onBeforeRender=dotsOnBefore;mesh.add(pt)}
 const disposeMats=l=>l.forEach(m=>{m.map&&m.map.dispose();m.emissiveMap&&m.emissiveMap.dispose();m.dispose()});
 const matCache={};
 const tkey=(T,id)=>T.id+'|'+T.shape+'|'+T.body+'|'+T.ink+'|'+T.faces.join(',')+'|'+(id||themeId(T))+(T.texture?'|'+T.texture.length+T.texture.slice(-32):'');
@@ -491,7 +546,7 @@ const plane=(mat,ex,ey)=>{const b=new CANNON.Body({mass:0,material:mat,shape:new
 plane(mFloor,-Math.PI/2,0);
 const wallL=plane(mWall,0,Math.PI/2),wallR=plane(mWall,0,-Math.PI/2),wallFar=plane(mWall,0,0),wallNear=plane(mWall,0,Math.PI);
 let box={x0:-2.5,x1:2.5,z0:-4,z1:4},dice=[];
-let thrown=false,rolls=0,rolling=false,settleFrames=0,rollTime=0,nudges=0,dirty=true;
+let lastDots=0,thrown=false,rolls=0,rolling=false,settleFrames=0,rollTime=0,nudges=0,dirty=true;
 
 function layout(){
  const W=table.clientWidth,H=table.clientHeight;if(!W||!H)return;
@@ -537,7 +592,7 @@ function buildDice(){
  dice.forEach(d=>{world.removeBody(d.body);scene.remove(d.mesh)});dice=[];
  const set=curSet();
  dice=poolDice(set).map(id=>typeById(id)).filter(Boolean).slice(0,MAXDICE).map((T,i)=>{
-  const S=shape(T.shape),mesh=new THREE.Mesh(S.geo,materials(T));mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
+  const S=shape(T.shape),mesh=new THREE.Mesh(S.geo,materials(T));mesh.castShadow=true;mesh.receiveShadow=true;dress(mesh,T);scene.add(mesh);
   const body=new CANNON.Body({mass:1,material:mDie,shape:S.make(),linearDamping:.12,angularDamping:.14,sleepSpeedLimit:.12,sleepTimeLimit:.35});
   body.addEventListener('collide',onHit);world.addBody(body);const d={i,T,S,mesh,body,face:0,aside:false};mesh.userData.d=d;return d});
  rolls=0;hist.length=0;combosHit=0;clearRings&&clearRings();if(typeof stats=='function')stats();
@@ -570,7 +625,7 @@ function throwDice(list,sw){
  face('think');ui()}
 // exploding dice: a die showing an exploding face adds a bonus die of its kind, thrown in (and so on)
 function explodes(d){const ex=R().explode;if(!ex.length||d.exploded||d.aside)return false;const n=faceNum(valueOf(d)),mx=maxOf(d.T);return ex.some(f=>norm(f)=='max'?n!==null&&n===mx:isFace(d,f))}
-function addDie(T){const S=shape(T.shape),mesh=new THREE.Mesh(S.geo,materials(T));mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
+function addDie(T){const S=shape(T.shape),mesh=new THREE.Mesh(S.geo,materials(T));mesh.castShadow=true;mesh.receiveShadow=true;dress(mesh,T);scene.add(mesh);
  const body=new CANNON.Body({mass:1,material:mDie,shape:S.make(),linearDamping:.12,angularDamping:.14,sleepSpeedLimit:.12,sleepTimeLimit:.35});
  body.addEventListener('collide',onHit);world.addBody(body);const d={i:dice.length,T,S,mesh,body,face:0,aside:false,extra:true};mesh.userData.d=d;dice.push(d);return d}
 function removeExtras(){dice=dice.filter(d=>{if(!d.extra)return true;world.removeBody(d.body);scene.remove(d.mesh);return false})}
@@ -632,6 +687,7 @@ function frame(now){
  if(squaring.length){if(rolling)squaring=[];else squareStep(now)}
  if(pops.length){const n=performance.now();pops=pops.filter(o=>{const t=(n-o.t0)/240;o.d.mesh.scale.setScalar(t>=1||rolling?1:1+.08*Math.sin(t*Math.PI));return t<1&&!rolling});dirty=true}
  if(rings.length){const now=performance.now();rings=rings.filter(m=>{const t=(now-m.userData.t0)/1000;if(t>7){scene.remove(m);m.material.dispose();return false}const s=m.userData.s*(1+.06*Math.sin(t*5));m.scale.set(s,s,1);m.rotation.z=t*.6;m.material.opacity=Math.min(1,t*4)*Math.min(1,(7-t)/1.5);return true});dirty=true}
+ if(now-lastDots>33&&dice.some(d=>!d.aside&&d.mesh.children.length)){lastDots=now;dirty=true}
  if(dirty){dice.forEach(d=>{d.mesh.visible=!d.aside;d.mesh.position.copy(d.body.position);d.mesh.quaternion.copy(d.body.quaternion)});renderer.render(scene,camera);dirty=false}
  requestAnimationFrame(frame)}
 
@@ -646,10 +702,10 @@ const trayCam=new THREE.PerspectiveCamera(30,1,.1,50);trayCam.position.set(.13,3
 function facingQuat(d){if(d.S.vertex)return bq(d).clone();const F=topFace(d),n=F.n,u=F.up,r=u.clone().cross(n);
  const L=new THREE.Matrix4().makeBasis(r,n,u),W=new THREE.Matrix4().makeBasis(new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0),new THREE.Vector3(0,0,-1));
  return new THREE.Quaternion().setFromAxisAngle(up,.18).multiply(new THREE.Quaternion().setFromRotationMatrix(W.multiply(L.transpose())))}
-function picture(T,quat,thId,cam=shotCam){const S=shape(T.shape),temp=thId&&thId!==themeId(T)?makeMats(T,resolve(T,thId),128):null;shotMesh.geometry=S.geo;shotMesh.material=temp||materials(T);const sc=.87/S.R;shotMesh.scale.setScalar(Math.min(1.15,sc));
+function picture(T,quat,thId,cam=shotCam){const S=shape(T.shape),temp=thId&&thId!==themeId(T)?makeMats(T,resolve(T,thId),128):null;shotMesh.geometry=S.geo;shotMesh.material=temp||materials(T);dress(shotMesh,T,thId);const sc=.87/S.R;shotMesh.scale.setScalar(Math.min(1.15,sc));
  if(quat)shotMesh.quaternion.copy(quat);else{const F=S.faces[S.faces.length-1];shotMesh.quaternion.setFromAxisAngle(up,.35).multiply(new THREE.Quaternion().setFromUnitVectors(F.n,down))}
  shot.render(shotScene,cam);const url=shot.domElement.toDataURL();if(temp)disposeMats(temp);return url}
-function pictureWith(T,m){const S=shape(T.shape);shotMesh.geometry=S.geo;shotMesh.material=m;shotMesh.scale.setScalar(Math.min(1.15,.87/S.R));const F=S.faces[S.faces.length-1];shotMesh.quaternion.setFromAxisAngle(up,.35).multiply(new THREE.Quaternion().setFromUnitVectors(F.n,down));shot.render(shotScene,shotCam);return shot.domElement.toDataURL()}
+function pictureWith(T,m){const S=shape(T.shape);dress(shotMesh,null);shotMesh.geometry=S.geo;shotMesh.material=m;shotMesh.scale.setScalar(Math.min(1.15,.87/S.R));const F=S.faces[S.faces.length-1];shotMesh.quaternion.setFromAxisAngle(up,.35).multiply(new THREE.Quaternion().setFromUnitVectors(F.n,down));shot.render(shotScene,shotCam);return shot.domElement.toDataURL()}
 const prevCache={};
 const preview=(T,id)=>{const k=tkey(T,id);return prevCache[k]||(prevCache[k]=picture(T,null,id))};
 
@@ -753,7 +809,7 @@ function clack(v){const a=ac;if(muted||!R().show.sound||!a||a.state!='running')r
  src.connect(f).connect(g).connect(a.destination);src.start(now)}
 function chime(notes){const a=ac;if(muted||!R().show.sound||!a)return;const t=a.currentTime;notes.forEach((n,i)=>{const o=a.createOscillator(),g=a.createGain(),s=t+i*.09;o.type='sine';o.frequency.value=n;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.16,s+.01);g.gain.exponentialRampToValueAtTime(.001,s+.5);o.connect(g).connect(a.destination);o.start(s);o.stop(s+.55)})}
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
-function onHit(e){const v=Math.abs(e.contact?e.contact.getImpactVelocityAlongNormal():0);if(v>1.2&&rolling){clack(v);if(v>8)buzz(6)}}
+function onHit(e){const v=Math.abs(e.contact?e.contact.getImpactVelocityAlongNormal():0);if(v>1.5){const d=dice.find(x=>x.body===e.target);if(d)d.hitAt=performance.now()}if(v>1.2&&rolling){clack(v);if(v>8)buzz(6)}}
 function muteUi(){$('mute').setAttribute('aria-pressed',muted);$('mute').textContent=muted?'–':'♪';$('mute').setAttribute('aria-label',muted?'Sound is off, tap to turn it on':'Sound is on, tap to turn it off')}
 $('mute').addEventListener('click',()=>{muted=!muted;try{localStorage.setItem('dicetable:mute',muted?'1':'0')}catch(e){}muteUi();if(!muted)audio()});
 muteUi();
@@ -1057,7 +1113,7 @@ function wsInit(){if(wsR)return;
   // short tap: walk the outer ring
   selectCat(CATS[(CATS.findIndex(c=>c.id==cat)+1)%CATS.length].id)})}
 function wsSize(){const el=$('wsDie'),w=el.clientWidth;if(w){wsR.setSize(w,w,false)}}
-function wsBuild(){const S=shape(draft.shape);if(wsMats)disposeMats(wsMats);wsMats=makeMats(draft,resolve(draft),256);wsMesh.geometry=S.geo;wsMesh.material=wsMats;wsMesh.scale.setScalar(Math.min(1.15,.87/S.R))}
+function wsBuild(){const S=shape(draft.shape);if(wsMats)disposeMats(wsMats);wsMats=makeMats(draft,resolve(draft),256);wsMesh.geometry=S.geo;wsMesh.material=wsMats;dress(wsMesh,draft);wsMesh.scale.setScalar(Math.min(1.15,.87/S.R))}
 const wsLater=()=>{clearTimeout(wsTimer);wsTimer=setTimeout(wsBuild,160)};
 function wsFrame(){if(!wsOpen)return;
  if(wsTarget)wsMesh.quaternion.slerp(wsTarget,.14);
@@ -1161,7 +1217,7 @@ else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playi
 new ResizeObserver(layout).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
-window.__dice={lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
+window.__dice={save:()=>save(),lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
 </script>
 </body>
 </html>
