@@ -1,5 +1,6 @@
-// Face catch: dots rain down and the face catches them. Tilt the phone (or
-// drag a finger anywhere) to slide the face left and right. Every bright dot
+// Face catch: dots rain down and the face catches them. Drag a finger
+// anywhere to slide the face left and right (no phone tilt: Phex found the
+// face moving with the gyro disturbing). Every bright dot
 // it eats makes it a little bigger and scores; catches in a row build a
 // streak, and the streak raises a multiplier (x2 at 5, x3 at 10, x4 at 20,
 // x5 at 35). A red star hit, or three bright dots in a row missed, ends it. A red spiky
@@ -47,13 +48,12 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     stats: [['score', 'Score'], ['streak', 'Streak'], ['mult', 'Bonus'], ['hearts', 'Lives'], ['kick', 'Kick']],
     buttons: [['↺', () => newRun()], ['✕', () => events.exit?.()]],
   });
-  const INTRO = 'Tilt or drag to catch the bright dots. Dodge the red stars. Flick up anywhere to kick: the face flies, and red stars bounce off it for 5 s after it lands.';
+  const INTRO = 'Drag to catch the bright dots. Dodge the red stars. Flick up anywhere to kick: the face flies, and red stars bounce off it for 5 s after it lands.';
   const startScreen = () => kit.screen({ icon: '🌠', title: 'Face catch', sub: INTRO, onPlay: newRun, onExit: () => events.exit?.() });
 
   let W = 0, H = 0, base = 60;
   let x = 0, vx = 0, size = 1;   // face centre x, its speed, its growth (1 = start)
   let target = null;            // finger x while dragging
-  let tilt = 0;                 // -1..1 from the phone's tilt
   let drops = [];               // { x, y, vx, vy, r, bad, hue, spin }
   let score = 0, caught = 0, streak = 0, missed = 0, bestStreak = 0, hearts = 3, best = kit.best(0);
   let t = 0, nextDrop = 0, over = true;
@@ -138,14 +138,6 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     hintTimer = setTimeout(() => { hint.textContent = ''; }, 1200);
     kit.tone(180, 0.08, 'sine', 0.05);
   }
-  const onTilt = (e) => {
-    if (e.gamma == null) return;
-    // Portrait: gamma is left/right tilt. Landscape turns it into beta.
-    const angle = screen.orientation?.angle ?? globalThis.orientation ?? 0;
-    const a = angle === 90 ? e.beta : angle === 270 || angle === -90 ? -e.beta : angle === 180 ? -e.gamma : e.gamma;
-    tilt = Math.max(-1, Math.min(1, a / 25));
-  };
-  addEventListener('deviceorientation', onTilt);
 
   const GRAVITY = () => H * 3.2;
   function kick(dx, dy) {
@@ -197,9 +189,9 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     t += dt;
     if (fly) flyStep(dt);
     else {
-      // Steering: a finger pulls the face to it; else the tilt pushes it.
+      // Steering: a finger pulls the face to it; let go, it glides to a stop.
       if (target !== null) vx = (target - x) * 12;
-      else vx += (tilt * W * 2.2 - vx) * Math.min(1, dt * 6);
+      else vx -= vx * Math.min(1, dt * 6);
       x = Math.min(W - faceW() * 0.4, Math.max(faceW() * 0.4, x + vx * dt));
     }
     if (over) return;
@@ -376,7 +368,6 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     stop() {
       cancelAnimationFrame(raf);
       clearTimeout(hintTimer);
-      removeEventListener('deviceorientation', onTilt);
       kit.stop();
     },
     get state() {

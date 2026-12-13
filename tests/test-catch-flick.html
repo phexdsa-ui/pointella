@@ -15,6 +15,8 @@
        - a slow drag up, or steering sideways, does not kick
        - a flick while the face is flying or shielded says when the next
          kick is ready
+    3. tilting the phone does not move the face (Phex: disturbing); after a
+       drag the face glides to a stop
   How it feels on a phone is for Phex to try in the floater's Games ring.
 -->
 <style>
@@ -25,6 +27,7 @@
 <script type="module">
 import { createChecks, wait, until, tap, safeCapture, keepStorage, seeded } from './test-touch.js';
 import { createFaceCatch, flickOf, FLICK } from '../games/face-catch.js';
+import { GAME_LIST } from '../games/list.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -160,6 +163,31 @@ try {
     await flick();
     check('a flick while shielded says when the kick is ready', /Kick ready in \d s/.test(game.state.hint) && !game.state.flying, game.state.hint);
     check('that word goes away again', await until(() => game.state.hint === '', 2000));
+  }
+
+  // ======================= 3. no tilt =======================
+  section('tilting the phone');
+  check('↺ again: ready', await fresh());
+  {
+    await wait(300);
+    const x0 = game.state.x;
+    for (let i = 0; i < 20; i++) {
+      const e = new Event('deviceorientation');
+      Object.assign(e, { alpha: 0, beta: 10, gamma: 30 });
+      dispatchEvent(e);
+      await wait(30);
+    }
+    await wait(300);
+    check('a hard tilt to the right does not move the face', Math.abs(game.state.x - x0) < 1, `${x0.toFixed(0)} -> ${game.state.x.toFixed(0)}`);
+    const a = at(0.5, 0.8), b = at(0.75, 0.8);
+    fire(canvas, 'pointerdown', a.x, a.y);
+    await move(canvas, a, b, 150);
+    fire(canvas, 'pointerup', b.x, b.y);
+    await wait(700);
+    const x1 = game.state.x;
+    await wait(300);
+    check('after a drag the face glides to a stop', Math.abs(game.state.x - x1) < 1, `${x1.toFixed(0)} -> ${game.state.x.toFixed(0)}`);
+    check('the games list no longer says tilt', !/tilt/i.test(GAME_LIST.find((g) => g.name === 'catch').about));
   }
 
   check('no errors', errors.length === 0, errors[0]);
