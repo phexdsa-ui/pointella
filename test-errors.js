@@ -18,9 +18,12 @@
   // seconds before a page that is still loading counts as stuck (data-stall on the script tag: tests)
   const STALL_AFTER = Number(document.currentScript?.dataset.stall) || 8;
   const FILE_TIMEOUT = 6; // seconds to wait for one file while checking
-  let box = null;
-  let real = false; // an error, not only a slow load
+  let box = null; // the bubble (div[data-test-errors-box]); its <pre data-test-errors> holds the text
+  let log = null;
+  let real = false; // an error in the box, not only a slow load
   const seen = new Set();
+  // Every real error, for a page that takes over later (src/app/oops.js).
+  const errors = (window.__pageErrors = []);
 
   // stall: only the slow-load notes; they go again once the page has loaded
   // (a phone busy with a game can take more than STALL_AFTER s: Phex saw the
@@ -29,23 +32,57 @@
     if (seen.has(text)) return;
     seen.add(text);
     if (!stall) {
-      real = true;
+      errors.push(text);
       // The app (or the floater's marker) gets it too: a small window cuts the box off.
       try { (window.Android?.pageError ? window.Android : window.PointellaErrors)?.pageError?.(text); } catch { /* no app */ }
       // A page with its own way to say it (the floater's red speech bubble, src/app/oops.js).
       if (typeof window.pageErrorBubble === 'function') { window.pageErrorBubble(text); return; }
+      real = true;
+    } else if (typeof window.pageErrorBubble === 'function') {
+      return; // slow is not an error: a page with its own bubble shows no box for it
     }
-    if (!box) {
-      box = document.createElement('pre');
-      box.dataset.testErrors = '';
-      box.style.cssText =
-        'position:fixed;left:0;right:0;top:0;z-index:99999;margin:0;padding:8px;' +
-        'max-height:60vh;overflow:auto;white-space:pre-wrap;word-break:break-word;' +
-        'font:12px monospace;color:#fff;background:#a00e;';
-      box.textContent = 'ERROR (this page did not run as intended)';
-      (document.body ?? document.documentElement).append(box);
-    }
-    box.textContent += '\n\n' + text;
+    if (!box) makeBox();
+    log.textContent += '\n\n' + text;
+  }
+
+  // Phex 2026-12-13: over a game the raw box ran out of the small floater
+  // window ("ERROR (this page did not run as ..."). Now it is the face's red
+  // speech bubble (docs/brand.md: bad, always with words), kept inside the
+  // window: a short line, tap for the details (open at once on a big page), × closes.
+  // The <pre> keeps the full text ("ERROR (...)" first): the start page's Run
+  // reads it (tests/judge.js), and so does the floater's own bubble.
+  function makeBox() {
+    const big = innerWidth >= 480 && innerHeight >= 360;
+    box = document.createElement('div');
+    box.dataset.testErrorsBox = '';
+    box.setAttribute('role', 'alert');
+    box.style.cssText =
+      'position:fixed;left:6px;right:6px;top:6px;z-index:99999;box-sizing:border-box;' +
+      'max-height:calc(100vh - 12px);overflow:auto;padding:8px 30px 8px 10px;border-radius:16px;' +
+      'background:#ff6b6b;color:#0b1626;border:2px solid #0b1626;box-shadow:0 10px 30px rgba(0,0,0,.55);' +
+      "font:500 13px/1.3 'Fredoka',system-ui,sans-serif;pointer-events:auto;cursor:pointer;";
+    const head = document.createElement('div');
+    head.style.cssText = 'display:flex;gap:6px;align-items:center;';
+    head.innerHTML = '<span style="font-size:18px">😵</span><span data-say>I tripped over an error. Tap for details.</span>';
+    log = document.createElement('pre');
+    log.dataset.testErrors = '';
+    log.hidden = !big;
+    log.style.cssText = 'margin:6px 0 0;font:11px/1.3 monospace;white-space:pre-wrap;word-break:break-word;';
+    log.textContent = 'ERROR (this page did not run as intended)';
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.textContent = '×';
+    x.setAttribute('aria-label', 'Close');
+    x.style.cssText = 'position:absolute;right:4px;top:4px;width:22px;height:22px;padding:0;border:0;' +
+      "border-radius:50%;background:#0b1626;color:#ff6b6b;font:600 15px/22px 'Fredoka',system-ui,sans-serif;cursor:pointer;";
+    box.append(head, log, x);
+    box.addEventListener('click', (e) => {
+      if (e.target === x) { box.remove(); box = null; return; } // a later error opens a new one
+      log.hidden = !log.hidden;
+    });
+    // Its touches are its own, not taps on the page under it (the face).
+    for (const type of ['pointerdown', 'touchstart']) box.addEventListener(type, (e) => e.stopPropagation());
+    (document.body ?? document.documentElement).append(box);
   }
 
   const here = (url) => String(url ?? '').replace(location.origin + '/', '');
@@ -149,7 +186,7 @@
     if (real || !box) return;
     box.remove();
     box = null;
-    seen.clear();
+    for (const t of [...seen]) if (!errors.includes(t)) seen.delete(t);
   }
   // Started at once: a stuck module also holds back DOMContentLoaded.
   watchForStall();
