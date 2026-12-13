@@ -17,6 +17,9 @@
          kick is ready
     3. tilting the phone does not move the face (Phex: disturbing); after a
        drag the face glides to a stop
+    4. the top bar on a narrow phone (360 px) while the shield counts down:
+       every stat stays in sight (kit.hud shrinks them to fit), and on a
+       wide screen they keep their full size
   How it feels on a phone is for Phex to try in the floater's Games ring.
 -->
 <style>
@@ -188,6 +191,35 @@ try {
     await wait(300);
     check('after a drag the face glides to a stop', Math.abs(game.state.x - x1) < 1, `${x1.toFixed(0)} -> ${game.state.x.toFixed(0)}`);
     check('the games list no longer says tilt', !/tilt/i.test(GAME_LIST.find((g) => g.name === 'catch').about));
+  }
+
+  // ======================= 4. the top bar =======================
+  section('the top bar on a narrow phone');
+  const root = new URL('../', import.meta.url).href;
+  for (const [w, narrow] of [[360, true], [320, true], [700, false]]) {
+    const frame = document.createElement('iframe');
+    Object.assign(frame.style, { width: `${w}px`, height: '640px', border: '0', display: 'block' });
+    frame.srcdoc = `<!doctype html><base href="${root}"><link rel="stylesheet" href="ui/brand.css"><body style="margin:0;background:#0b1020"><div id="face"></div>
+      <script type="module">import { createFaceCatch } from './games/face-catch.js';
+      window.g = createFaceCatch({ host: document.body, face: document.getElementById('face') });<\/script></body>`;
+    document.body.append(frame);
+    const win = await until(() => frame.contentWindow?.g && frame.contentWindow, 8000);
+    safeCapture(win);
+    const doc = frame.contentDocument;
+    await tap(doc.querySelector('.dfg-play'), { win });
+    win.g.kick(0, -100);
+    await until(() => win.g.state.flying === false && win.g.state.shielded, 4000);
+    await wait(150);
+    const box = doc.querySelector('.dfg-stats').getBoundingClientRect();
+    const stats = [...doc.querySelectorAll('.dfg-stat')];
+    const out = stats.filter((st) => { const r = st.getBoundingClientRect(); return r.left < box.left - 0.5 || r.right > box.right + 0.5; });
+    const kickText = stats.find((st) => /kick/i.test(st.textContent))?.textContent ?? '';
+    check(`${w} px with the shield counting (${kickText.replace(/kick/i, '')}): all ${stats.length} stats in sight`, stats.length === 5 && out.length === 0, out.map((st) => st.textContent).join(', '));
+    const size = parseFloat(doc.querySelector('.dfg-stats').style.getPropertyValue('--stat')) || 20;
+    if (narrow) check(`${w} px: the stats shrank to fit (${size} px), not below 12`, size < 20 && size >= 12);
+    else check(`${w} px: the stats keep their full 20 px`, size === 20);
+    win.g.stop();
+    frame.remove();
   }
 
   check('no errors', errors.length === 0, errors[0]);
