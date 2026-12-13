@@ -15,6 +15,10 @@
   a call from the app that throws says what and which call, a page error
   too, an earlier box moves in, tap for details, × closes; a call before
   the page is there does nothing.
+  Phex 2026-12-13: the floater's script did not load (packs/list.js left out
+  of the app) and the raw box ran out of the small window. The box is now a
+  red speech bubble inside the window (tap for details, × closes); a page
+  with its own bubble shows no box for a slow load, and takes real errors only.
   Frames use data-stall="1" so a stall counts after 1 s.
 -->
 <style>
@@ -41,6 +45,8 @@ function page(body, before = '') {
   added.push(f);
   return f;
 }
+// The red box (older ones were a bare <pre data-test-errors>).
+const hasBox = (f) => !!f.contentDocument?.querySelector('[data-test-errors-box], pre[data-test-errors]');
 const boxText = (f) => [...(f.contentDocument?.querySelectorAll('pre') ?? [])].map((p) => p.textContent).join('|');
 
 try {
@@ -82,9 +88,63 @@ try {
     import { createOops } from './src/app/oops.js';
     window.o = createOops({ el: document.getElementById('o'), app: null });<\/script>`);
   await until(() => early.contentWindow?.o, 4000);
-  check('the red box is gone', !early.contentDocument.querySelector('pre[data-test-errors]'));
+  check('the red box is gone', !hasBox(early));
   check('the bubble has the error', early.contentWindow.o.shown && early.contentWindow.o.texts.some((x) => x.includes('early one')),
     JSON.stringify(early.contentWindow.o.texts));
+
+  section('a small window: the box stays inside it (Phex 2026-12-13)');
+  // As on the phone: the floater's module could not load a file (packs/list.js, 404).
+  const small = page(`<script type="module">import './packs/not-there.js';<\/script>`);
+  await until(() => small.contentDocument?.querySelector('[data-test-errors-box]'), 4000).catch(() => {});
+  const sbox = small.contentDocument.querySelector('[data-test-errors-box]');
+  check('a file that does not load: the box shows', !!sbox && boxText(small).includes('not-there.js'), boxText(small));
+  if (sbox) {
+    const r = sbox.getBoundingClientRect(), sw = small.contentWindow;
+    check('it fits inside the small window', r.left >= 0 && r.top >= 0 && r.right <= sw.innerWidth && r.bottom <= sw.innerHeight,
+      `${JSON.stringify(r)} in ${sw.innerWidth}x${sw.innerHeight}`);
+    check('in the face\'s words', /I tripped over an error/.test(sbox.textContent));
+    check('the brand\'s error colour', sw.getComputedStyle(sbox).backgroundColor === 'rgb(255, 107, 107)', sw.getComputedStyle(sbox).backgroundColor);
+    const details = sbox.querySelector('pre[data-test-errors]');
+    check('details folded in a small window', details.hidden);
+    check('the details still start with ERROR (the start page\'s Run reads them)', details.textContent.startsWith('ERROR'));
+    tap(sbox.querySelector('[data-say]'));
+    await wait(100);
+    check('a tap opens the details', !details.hidden && details.textContent.includes('not-there.js'));
+    tap(sbox.querySelector('button'));
+    await wait(100);
+    check('× closes it', !hasBox(small));
+  }
+
+  // A page still loading, for as long as the test says (its readyState and load are faked:
+  // a module waiting on a timer does not hold back the load event).
+  const HANG = `<script>{ let done = false;
+    Object.defineProperty(document, 'readyState', { configurable: true, get: () => (done ? 'complete' : 'loading') });
+    window.finishLoading = () => { done = true; window.dispatchEvent(new Event('load')); }; }<\/script>`;
+
+  section('a page with its own bubble: a slow load is not an error');
+  const quiet = page(`<script>window.pageErrorBubble = () => {}; setTimeout(() => { throw new Error('handed over'); }, 50);<\/script>`, HANG);
+  await wait(1700);
+  check('while it hangs past the stall time: no box', !hasBox(quiet), boxText(quiet));
+  quiet.contentWindow.finishLoading();
+  await wait(300);
+  check('after it loads: still no box (its error went to its bubble)', !hasBox(quiet), boxText(quiet));
+
+  section('the bubble takes the real errors only');
+  const late = page(`<script>setTimeout(() => { throw new Error('real one'); }, 1400);<\/script><div id="o"></div>`, HANG);
+  await wait(1900);
+  check('before the bubble: the box has the error and the slow note', boxText(late).includes('real one') && boxText(late).includes('still loading'), boxText(late));
+  const lw = late.contentWindow;
+  const mod = late.contentDocument.createElement('script');
+  mod.type = 'module';
+  mod.textContent = `import { createOops } from './src/app/oops.js';
+    window.bubble = createOops({ el: document.getElementById('o'), app: null });`;
+  late.contentDocument.body.append(mod);
+  await until(() => lw.bubble, 4000);
+  const lt = lw.bubble?.texts ?? [];
+  check('the error moves into the bubble', lt.some((x) => x.includes('real one')), JSON.stringify(lt));
+  check('the slow-load note does not', !lt.some((x) => x.includes('still loading')), JSON.stringify(lt));
+  check('the box is gone', !hasBox(late));
+  lw.finishLoading();
 
   section('the floater: errors as its red speech bubble');
   const frame = await openOverlay({ query: '?idle=0&dots=3000', parent: holder, width: 220, height: 260 });
@@ -103,7 +163,7 @@ try {
   w.eval("setTimeout(() => { throw new Error('page slip'); }, 0)");
   await wait(150);
   check('a page error goes to the bubble too', w.dotface.oops().texts.some((x) => x.includes('page slip')));
-  check('no raw red box on the floater', !doc.querySelector('pre[data-test-errors]'));
+  check('no raw red box on the floater', !doc.querySelector('[data-test-errors-box], pre[data-test-errors]'));
   check('details folded at first', bubble.querySelector('.oo-more').hidden);
   tap(bubble.querySelector('.oo-say'));
   await wait(100);

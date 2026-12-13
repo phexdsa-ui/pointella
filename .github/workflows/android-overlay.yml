@@ -87,6 +87,11 @@ jobs:
       - name: Build APK
         run: gradle -p android assembleDebug --no-daemon
 
+      # Every file the app's pages load is in the APK (a copy rule once left out
+      # packs/list.js and the floater did not run: android/tools/check-web.mjs).
+      - name: Check the app's pages
+        run: node android/tools/check-web.mjs android/app/build/generated/web/web
+
       # Add-ons downloaded on their own (packs/, Packs.java): a zip each + the catalog.
       - name: Build packs
         run: python3 -I android/tools/build-packs.py packs packs-out

@@ -14,7 +14,11 @@ val copyWeb by tasks.registering(Sync::class) {
         // into folders needs no change here: the floater (overlay.html) and the
         // singer (tests/test-sing.html, opened by Singer in the menu) and what they import.
         include("**/*.html", "**/*.js", "ui/*.css", "src/**", "media/**/*.mp3", "media/fonts/*.ttf")
-        exclude("**/.gitkeep", "android/**", "docs/**", ".github/**", "node_modules/**", "packs/*/**")
+        // Packs' own folders (packs/<id>/...) are downloaded add-ons, not in the APK.
+        // packs/list.js stays: the floater imports it. ("packs/*/**" also matched
+        // packs/list.js, so the floater did not load: Phex 2026-12-13; the
+        // workflow's "Check the app's pages" step now catches a missing file.)
+        exclude("**/.gitkeep", "android/**", "docs/**", ".github/**", "node_modules/**", "packs/*/**/*")
     }
     from(rootProject.file("mediapipe/package")) {
         include("vision_bundle.mjs", "wasm/vision_wasm_internal.*")
@@ -36,6 +40,7 @@ val copyWeb by tasks.registering(Sync::class) {
         include("vocals.onnx")
         into("models")
     }
+    includeEmptyDirs = false
     into(webDir.map { it.dir("web") })
 }
 
