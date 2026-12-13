@@ -94,8 +94,8 @@ try {
   await wait(500);
   const ring = doc.querySelector('.pt-float-ring');
   check('a long press (the app\'s menu) opens the ring', ring?.classList.contains('open') && getComputedStyle(ring).display !== 'none');
-  check('six discs: Full, Mood, Music, Close, Mic, Small, clockwise from the top',
-    discs().map((b) => b.textContent.replace(/\p{Extended_Pictographic}|\uFE0F|✕/gu, '').trim()).join() === 'Full,Mood,Music,Close,Mic,Small',
+  check('six discs: Full, Mood, Music, Close, Modes, Small, clockwise from the top',
+    discs().map((b) => b.textContent.replace(/\p{Extended_Pictographic}|\uFE0F|✕/gu, '').trim()).join() === 'Full,Mood,Music,Close,Modes,Small',
     discs().map((b) => b.textContent).join());
   const c = { x: W / 2, y: W / 2 }; // the middle of the window's top square
   const at = discs().map((b) => centre(b));
@@ -167,7 +167,19 @@ try {
   await tap(disc('close'), { win, hold: 1250 });
   check('Close held 1 s: the app ends, no fold', called('quit') === 1 && called('fold') === 2);
 
-  section('Mic');
+  section('folded, the face fits its window');
+  const cam = win.__live.camera;
+  const fitted = cam.goal.distance;
+  cam.zoom(0.4); // a pinch on the face
+  check('a pinch does not make the head bigger than the window (it was cut off: Phex)', cam.locked && cam.goal.distance === fitted, `${fitted} -> ${cam.goal.distance}`);
+
+  section('Modes');
+  await tap(disc('modes'), { win });
+  await wait(100);
+  check('Modes: Mirror, Mic, Sleep, Repeat, Close, Back, Play on, Colour, Shade',
+    discs().map((b) => b.dataset.id).join() === 'mirror,mic,sleep,repeat,close,back,playon,colour,shade', discs().map((b) => b.dataset.id).join());
+  const mc = centre(disc('close')), mb = centre(disc('back'));
+  check('... Close and Back side by side at the bottom, as in Mood', mc.y > c.y + W / 4 && mb.y > c.y + W / 4 && mc.x > c.x && mb.x < c.x);
   await tap(disc('mic'), { win });
   check('Mic: sing with the mic', last('lipsync:mic')?.on === true);
   core.events.emit('lipsync:status', { state: 'listening', source: 'mic' });
@@ -176,6 +188,48 @@ try {
   check('... a tap again stops it', last('lipsync:mic')?.on === false);
   core.events.emit('lipsync:status', { state: 'stopped' });
   check('... and it goes dark', !disc('mic').classList.contains('on'));
+  let asked = 0;
+  const stopAsk = core.events.on('facetrack:start', () => { asked++; });
+  await tap(disc('mirror'), { win });
+  stopAsk();
+  check('Mirror: the camera starts, to drive the face', asked === 1);
+  core.events.emit('facetrack:status', { state: 'running' });
+  check('... lit while the camera runs', disc('mirror').classList.contains('on'));
+  core.events.emit('facetrack:status', { state: 'stopped' });
+  check('... dark once it stops', !disc('mirror').classList.contains('on'));
+  const render = core.ctx.config.render;
+  const bright = render.intensity;
+  await tap(disc('sleep'), { win });
+  check('Sleep: the disc says Wake, lit', disc('sleep').classList.contains('on') && /Wake/.test(disc('sleep').textContent));
+  await wait(1500);
+  check('... the face sleeps: the dots dim', render.intensity < bright * 0.75, `${bright} -> ${render.intensity}`);
+  await tap(disc('sleep'), { win });
+  check('... a tap again wakes it', !disc('sleep').classList.contains('on') && /Sleep/.test(disc('sleep').textContent));
+  await tap(disc('repeat'), { win });
+  check('Repeat: the song loops, lit', audio.loop && disc('repeat').classList.contains('on'));
+  await tap(disc('repeat'), { win });
+  check('... and off again', !audio.loop);
+  const scheme = win.__live.core.ctx.dots?.scheme;
+  let schemed = null;
+  const stopScheme = core.events.on('colors:scheme', (e) => { schemed = e.name; });
+  await tap(disc('colour'), { win });
+  stopScheme();
+  check('Colour: the next colour scheme', schemed && schemed !== scheme, `${scheme} -> ${schemed}`);
+  await tap(disc('shade'), { win });
+  check('Shade: lit and kept', disc('shade').classList.contains('on') && win.localStorage.getItem('dotface:singer:shade') === '1');
+  win.singerFloat('small');
+  await wait(200);
+  check('... the dark disc stays behind the small face', getComputedStyle(halo).display !== 'none');
+  win.singerFloat('menu');
+  await wait(100);
+  await tap(disc('modes'), { win });
+  await tap(disc('shade'), { win });
+  win.singerFloat('small');
+  await wait(200);
+  check('... off: the small face has no disc', getComputedStyle(halo).display === 'none' && win.localStorage.getItem('dotface:singer:shade') === '0');
+  win.singerFloat('menu');
+  await wait(100);
+  check('the ring opens on its main discs again', !!disc('full') && discs().length === 6);
 
   section('the song card');
   const card = doc.querySelector('.pt-float-card');
@@ -226,6 +280,17 @@ try {
   await wait(100);
   check('full screen: no ring, no halo', !ring.classList.contains('open') && getComputedStyle(halo).display === 'none');
   check('... and the view from before comes back (mask)', last('camview:changed')?.mode === 'mask', JSON.stringify(last('camview:changed')));
+  check('... the face can be turned and zoomed again (mask locks it again itself)', !win.__live.camera.locked || last('camview:changed')?.mode === 'mask');
+
+  section('Big singer (the floater\'s Singer › Big singer)');
+  frame.remove();
+  frame = document.createElement('iframe');
+  Object.assign(frame.style, { width: `${W}px`, height: `${H}px`, border: '1px solid #345', display: 'block', margin: '8px 0' });
+  frame.src = new URL('./test-sing.html?app&overlay&big&dots=3000', import.meta.url).href;
+  document.getElementById('frames').append(frame);
+  await until(() => frame.contentWindow?.__live, 20000);
+  check('&big: the page starts as the big face with its ring', await until(() => frame.contentDocument.querySelector('.pt-float-ring.open button.disc[data-id="full"]'), 3000)
+    && frame.contentDocument.documentElement.classList.contains('float-menu'));
 } catch (err) {
   check(`no error: ${err.message}`, false, err.stack?.split('\n')[1]);
 } finally {

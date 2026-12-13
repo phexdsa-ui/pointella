@@ -262,6 +262,7 @@ public class SingActivity extends Activity {
     private boolean switching; // Over apps: the service shows the singer next, not the floater
 
     @Override protected void onDestroy() {
+        SongSplitJob.close(); // a split the page started goes with it
         if (web != null) {
             web.destroy();
             web = null;
@@ -348,6 +349,13 @@ public class SingActivity extends Activity {
                 finish();
             });
         }
+        // Split voice in the app (SongSplitJob): the page's own split ran out of memory.
+        @JavascriptInterface public String splitStart() { return SongSplitJob.start(SingActivity.this); }
+        @JavascriptInterface public void splitPush(String base64) { SongSplitJob.push(base64); }
+        @JavascriptInterface public void splitEnd() { SongSplitJob.end(); }
+        @JavascriptInterface public String splitState() { return SongSplitJob.state(); }
+        @JavascriptInterface public String splitRead(int from, int n) { return SongSplitJob.read(from, n); }
+        @JavascriptInterface public void splitClose() { SongSplitJob.close(); }
         @JavascriptInterface public void toast(String text) {
             main.post(() -> Toasts.show(SingActivity.this, text));
         }

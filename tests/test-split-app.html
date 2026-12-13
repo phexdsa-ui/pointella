@@ -1,0 +1,128 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella split voice in the app test</title>
+<!--
+  Split voice in the Android app (src/audio/split.js, useAppSplitter): the
+  page hands the song to the app a second at a time and reads the voice
+  back, instead of running Demucs in the WebView, which ran the phone out of
+  memory (Phex). A fake window.AndroidSing stands in for the app: it works
+  through what it is sent a little later, like the app's thread, and calls
+  everything voice (the voice = the song, mono).
+  Checks: the voice comes back as a WAV as long as the song, in step with it;
+  a second at a time, never far ahead of the app; progress through decode,
+  split and encode; no Demucs is fetched; Stop (the Library's ✕) and an
+  error in the app end it and let the app drop it; an app without the model
+  says so. The app's side (the network, the threads) is SongSplitTest (JVM)
+  and the phone's.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait } from './test-touch.js';
+import { splitVocals, useAppSplitter, encodeWav, decodeStereo, SPLIT } from '../src/audio/split.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+
+// The fake app: a queue worked off one step every ms (20), as the app's own thread would.
+function fakeApp({ start = 'ok', failAt = -1, ms = 20 } = {}) {
+  const app = { calls: [], pushes: 0, mostQueued: 0, closed: 0, stereo: [], queue: [], done: false, error: '' };
+  const tick = setInterval(() => {
+    const job = app.queue.shift();
+    if (!job) return;
+    try { job(); } catch (e) { app.error = e.message; }
+  }, ms);
+  app.stop = () => clearInterval(tick);
+  app.splitStart = () => { app.calls.push('start'); return start; };
+  app.splitPush = (b64) => {
+    app.pushes++;
+    const text = atob(b64);
+    const pcm = new Int16Array(text.length / 2);
+    for (let i = 0; i < pcm.length; i++) pcm[i] = (text.charCodeAt(2 * i) | (text.charCodeAt(2 * i + 1) << 8)) << 16 >> 16;
+    app.queue.push(() => {
+      if (app.pushes - app.queue.length === failAt) throw new Error('out of memory');
+      for (let i = 0; i < pcm.length; i += 2) app.stereo.push((pcm[i] + pcm[i + 1]) / 2);
+    });
+    app.mostQueued = Math.max(app.mostQueued, app.queue.length);
+  };
+  app.splitEnd = () => { app.calls.push('end'); app.queue.push(() => { app.done = true; }); };
+  app.splitState = () => JSON.stringify({ queued: app.queue.length, pushed: app.stereo.length, length: app.done ? app.stereo.length : 0, done: app.done, error: app.error });
+  app.splitRead = (from, n) => {
+    const part = new Int16Array(app.stereo.slice(from, from + n).map(Math.round));
+    const bytes = new Uint8Array(part.buffer);
+    let text = '';
+    for (const b of bytes) text += String.fromCharCode(b);
+    return btoa(text);
+  };
+  app.splitClose = () => { app.closed++; app.calls.push('close'); };
+  return app;
+}
+
+// A song: 5.5 s, a tone that rises, as a WAV.
+const seconds = 5.5;
+const song = new Float32Array(Math.round(SPLIT.rate * seconds));
+for (let i = 0; i < song.length; i++) song[i] = 0.4 * Math.sin(2 * Math.PI * (200 + i / 400) * i / SPLIT.rate);
+const wav = encodeWav(song, SPLIT.rate);
+
+try {
+  section('the voice, split in the app');
+  const app = fakeApp();
+  useAppSplitter(app);
+  const stages = new Set();
+  const before = performance.getEntriesByType('resource').length;
+  const { vocals, seconds: length } = await splitVocals(wav, { onProgress: ({ stage }) => stages.add(stage) });
+  app.stop();
+  check('the voice comes back as a WAV', vocals instanceof Blob && vocals.type === 'audio/wav');
+  check('... and says how long the song is', Math.abs(length - seconds) < 0.01, length);
+  const back = await decodeStereo(vocals);
+  check('... as long as the song', back.left.length === song.length, `${back.left.length} vs ${song.length}`);
+  let err = 0;
+  for (let i = 0; i < song.length; i += 7) err = Math.max(err, Math.abs(back.left[i] - song[i]));
+  check('... in step with it (the fake app calls it all voice)', err < 0.002, err);
+  check('the song went a second at a time', app.pushes === Math.ceil(song.length / SPLIT.rate), app.pushes);
+  check('... never far ahead of the app (a few seconds queued at most)', app.mostQueued <= 5, app.mostQueued);
+  check('progress: decode, split, encode', ['decode', 'split', 'encode'].every((s) => stages.has(s)), [...stages].join());
+  check('the app is told it is all there, then lets it go', app.calls.join() === 'start,end,close', app.calls.join());
+  const fetched = performance.getEntriesByType('resource').slice(before).map((e) => e.name);
+  check('no Demucs model or runtime is fetched in the page', !fetched.some((u) => /jsdelivr|huggingface|onnx/.test(u)), fetched.join());
+
+  section('Stop');
+  const slow = fakeApp({ ms: 200 });
+  useAppSplitter(slow);
+  const stop = new AbortController();
+  const running = splitVocals(wav, { signal: stop.signal });
+  await wait(150);
+  stop.abort();
+  let stopped = null;
+  try { await running; } catch (e) { stopped = e; }
+  slow.stop();
+  check('Stop ends the split (AbortError)', stopped?.name === 'AbortError', stopped?.message);
+  check('... and the app drops it', slow.closed === 1 && !slow.calls.includes('end'), slow.calls.join());
+
+  section('when the app cannot');
+  const failing = fakeApp({ failAt: 2 });
+  useAppSplitter(failing);
+  let failed = null;
+  try { await splitVocals(wav); } catch (e) { failed = e; }
+  failing.stop();
+  check('an error in the app (out of memory) ends the split and says so', /out of memory/.test(failed?.message ?? ''), failed?.message);
+  check('... and the app drops it', failing.closed === 1);
+  const bare = fakeApp({ start: 'no model' });
+  useAppSplitter(bare);
+  let refused = null;
+  try { await splitVocals(wav); } catch (e) { refused = e; }
+  bare.stop();
+  check('a build without the model says so (no fallback that runs out of memory)', /no model/.test(refused?.message ?? ''), refused?.message);
+  check('... and nothing is left open', bare.closed === 0 || bare.calls.join() === 'start,close');
+} catch (err) {
+  check(`no error: ${err.message}`, false, err.stack?.split('\n')[1]);
+} finally {
+  useAppSplitter(null);
+  t.done();
+}
+</script>

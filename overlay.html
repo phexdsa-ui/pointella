@@ -80,7 +80,7 @@
                   Android.listen(), Android.listenState(), Android.listenRead(), Android.listenStop() (src/audio/app-audio.js),
                   Android.game(name), Android.gameOver(), Android.savePicture(name, base64Png),
                   Android.wander(on), Android.setDarkness(percent), Android.singer(),
-                  Android.singerOverlay(), Android.singerLibrary() (Music), Android.update() (Settings),
+                  Android.singerOverlay(), Android.singerBig() (the big singer face with its ring), Android.singerLibrary() (Music), Android.update() (Settings),
                   Android.perfStats(), Android.saveText(name, text) (Settings › Monitor / Report),
                   Android.packs(), Android.packCatalog(), Android.packInstall(id), Android.packRemove(id) (Settings › Packs, Packs.java),
                   Android.alive(frames) every 2 s (crash watchdog: quiet too long and the app makes the page again, src/app/heartbeat.js),
@@ -593,7 +593,8 @@ function openSinger(overApps = false, what = '') {
   if (state.listen) listen(false);
   stopSinging();
   sleep(false);
-  if (overApps && app?.singerOverlay) app.singerOverlay();
+  if (overApps && what === 'big' && app?.singerBig) app.singerBig();
+  else if (overApps && app?.singerOverlay) app.singerOverlay();
   else if (what === 'library' && app?.singerLibrary) app.singerLibrary();
   else if (app?.singer) app.singer();
   else location.href = new URL('tests/test-sing.html' + (what === 'library' ? '?library' : ''), location.href).href;
@@ -981,6 +982,8 @@ const RINGS = {
   singer: [
     { icon: '🖥️', label: 'Full screen', act: () => openSinger() },
     { icon: '🫧', label: 'Over apps', act: () => openSinger(true), app: true },
+    // Straight to the big singer face with its ring, over every app (Phex).
+    { icon: '🎤', label: 'Big singer', act: () => openSinger(true, 'big'), app: true },
     back,
   ],
   // Games: each starts with act; keepOpen, as the game takes over the window.

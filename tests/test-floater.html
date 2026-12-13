@@ -90,6 +90,7 @@ function fakeApp(getFrame) {
     setDarkness: note('setDarkness'),
     singer: note('singer'),
     singerOverlay: note('singerOverlay'),
+    singerBig: note('singerBig'),
     singerLibrary: note('singerLibrary'),
     openDice: note('openDice'),
     savePicture: note('savePicture'),
@@ -283,13 +284,17 @@ try {
   await f.press('Back');
 
   await f.press('Singer');
-  check('Singer in the app: Full screen, Over apps, Back', same(f.labels(), ['Full screen', 'Over apps', 'Back']), f.labels().join(', '));
+  check('Singer in the app: Full screen, Over apps, Big singer, Back', same(f.labels(), ['Full screen', 'Over apps', 'Big singer', 'Back']), f.labels().join(', '));
   await f.press('Over apps');
   check('Over apps opens the singer over every app', app.called('singerOverlay').length === 1);
   await f.open();
   await f.press('Singer');
   await f.press('Full screen');
   check('Full screen opens the singer screen', app.called('singer').length === 1);
+  await f.open();
+  await f.press('Singer');
+  await f.press('Big singer');
+  check('Big singer opens the big singer face over every app', app.called('singerBig').length === 1 && app.called('singerOverlay').length === 1);
   await f.open();
   await f.press('Music');
   check('Music opens the singer on its library', app.called('singerLibrary').length === 1);

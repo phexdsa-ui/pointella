@@ -14,6 +14,12 @@
 //
 // onProgress({ stage, progress }) with stage 'download', 'decode', 'split'
 // or 'encode', and progress 0..1.
+//
+// In the Android app the split runs in the app instead (useAppSplitter):
+// a small network (Spleeter's vocals model, 26 MB, already in the app for
+// Listen along) a second at a time, on its own thread. Demucs in the WebView
+// ran the phone out of memory (Phex). The page sends the song a second at a
+// time and reads the voice back; nothing big is kept in the page.
 
 export const SPLIT = {
   ortVersion: '1.31.1',
@@ -104,7 +110,75 @@ export function encodeWav(samples, rate) {
   return new Blob([buffer], { type: 'audio/wav' });
 }
 
-export async function splitVocals(data, { onProgress = () => {}, onLog = () => {} } = {}) {
+// The app's bridge (window.AndroidSing) with splitStart and friends, or null.
+let appSplitter = null;
+export function useAppSplitter(app) { appSplitter = app?.splitStart ? app : null; }
+
+const CHUNK = SPLIT.rate; // a second of song per call into the app
+const toBase64 = (bytes) => {
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(text);
+};
+const fromBase64 = (b64) => {
+  const text = atob(b64);
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+  return bytes;
+};
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+// The split in the app (see the top). Throws if the app says no or fails.
+async function splitInApp(app, data, { onProgress, signal }) {
+  const stopped = () => Object.assign(new Error('stopped'), { name: 'AbortError' });
+  const said = app.splitStart();
+  if (said !== 'ok') throw new Error(`the app cannot split: ${said}`);
+  const state = () => JSON.parse(app.splitState());
+  try {
+    onProgress({ stage: 'decode', progress: 0 });
+    const { left, right, seconds } = await decodeStereo(data);
+    const total = left.length;
+    const pcm = new Int16Array(CHUNK * 2);
+    const bytes = new Uint8Array(pcm.buffer);
+    for (let at = 0; at < total; at += CHUNK) {
+      if (signal?.aborted) throw stopped();
+      const n = Math.min(CHUNK, total - at);
+      for (let i = 0; i < n; i++) {
+        pcm[2 * i] = Math.max(-1, Math.min(1, left[at + i])) * 0x7fff;
+        pcm[2 * i + 1] = Math.max(-1, Math.min(1, right[at + i])) * 0x7fff;
+      }
+      app.splitPush(toBase64(bytes.subarray(0, n * 4)));
+      // Not too far ahead of the app: a few seconds queued at most.
+      for (let s = state(); s.queued > 3 && !s.error; s = state()) {
+        onProgress({ stage: 'split', progress: s.pushed / total });
+        if (signal?.aborted) throw stopped();
+        await pause(60);
+      }
+    }
+    app.splitEnd();
+    let s = state();
+    while (!s.done && !s.error) {
+      if (signal?.aborted) throw stopped();
+      onProgress({ stage: 'split', progress: s.pushed / total });
+      await pause(80);
+      s = state();
+    }
+    if (s.error) throw new Error(`the split in the app failed: ${s.error}`);
+    onProgress({ stage: 'encode', progress: 0 });
+    const mono = new Float32Array(s.length);
+    for (let at = 0; at < s.length; at += CHUNK) {
+      const part = new Int16Array(fromBase64(app.splitRead(at, CHUNK)).buffer);
+      for (let i = 0; i < part.length; i++) mono[at + i] = part[i] / 0x8000;
+    }
+    onProgress({ stage: 'encode', progress: 1 });
+    return { vocals: encodeWav(mono, SPLIT.rate), seconds };
+  } finally {
+    app.splitClose();
+  }
+}
+
+export async function splitVocals(data, { onProgress = () => {}, onLog = () => {}, signal = null } = {}) {
+  if (appSplitter) return splitInApp(appSplitter, data, { onProgress, signal });
   const { processor } = await loadSplitter({ onProgress, onLog });
   onProgress({ stage: 'decode', progress: 0 });
   const { left, right, seconds } = await decodeStereo(data);

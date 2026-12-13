@@ -63,6 +63,7 @@ final class SingerOverlay {
     private WindowManager.LayoutParams lp;
     private int mode = FULL;               // FULL, SMALL or MENU (setMode)
     private int foldX = -1, foldY = -1;    // where the floater was last
+    private int smallSide = -1;            // the small face's size, once pinched (px)
 
     SingerOverlay(Context context, WindowManager wm, Host host) {
         this.context = context;
@@ -73,7 +74,10 @@ final class SingerOverlay {
     boolean showing() { return web != null; }
 
     @SuppressLint("SetJavaScriptEnabled")
-    void show() {
+    void show() { show(false); }
+
+    /** big: opens as the big face with its ring (MENU), not full screen; the page reads &big. */
+    void show(boolean big) {
         if (web != null) return;
         web = new WebView(context);
         web.setBackgroundColor(Color.TRANSPARENT);
@@ -126,6 +130,12 @@ final class SingerOverlay {
         frame.onOutside = () -> { if (mode == MENU) setMode(SMALL); }; // a tap off the ring: stay small
         frame.onDown = this::stopFlying; // caught in the air
         frame.thrower = this::fling;
+        frame.resizer = new Resizer() {
+            private int from;
+            @Override public void begin() { from = lp.width; }
+            @Override public void scale(float k) { resizeSmall(FloatSize.side(from, k, dp(FloatSize.MIN_DP), shortSide() * FloatSize.MAX_SHARE)); }
+            @Override public void end() { smallSide = lp.width; }
+        };
         frame.addView(web, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         lp = new WindowManager.LayoutParams(
@@ -137,8 +147,13 @@ final class SingerOverlay {
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
         wm.addView(frame, lp);
-        web.loadUrl(PAGE);
-        toast("Float (top row): only the face stays, over your apps · long press it for its menu");
+        if (big) {
+            setMode(MENU); // the window takes the ring's size now; the page folds itself (&big)
+            web.loadUrl(PAGE + "&big");
+        } else {
+            web.loadUrl(PAGE);
+            toast("Float (top row): only the face stays, over your apps · long press it for its menu");
+        }
     }
 
     static final int FULL = 0, SMALL = 1, MENU = 2;
@@ -168,7 +183,7 @@ final class SingerOverlay {
         } else {
             // The ring's window hears a tap outside it (and goes back to small).
             if (to == MENU) lp.flags |= WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH;
-            int side = Math.round(shorter * (to == SMALL ? 0.42f : 0.9f));
+            int side = to == SMALL && smallSide > 0 ? smallSide : Math.round(shorter * (to == SMALL ? 0.42f : 0.9f));
             lp.width = side;
             // The ring fills a square; the song card (ui/float-ring.js) goes below it.
             lp.height = to == MENU ? side + dp(MENU_CARD_DP) : side;
@@ -180,6 +195,16 @@ final class SingerOverlay {
         web.evaluateJavascript("window.singerFloat && singerFloat('" + name + "')", null);
         wm.updateViewLayout(frame, lp);
         frame.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+    }
+
+    /** Two fingers on the small face: the window gets this size, around its middle. */
+    private void resizeSmall(int side) {
+        if (mode != SMALL || frame == null || side == lp.width) return;
+        lp.x -= (side - lp.width) / 2;
+        lp.y -= (side - lp.height) / 2;
+        lp.width = side;
+        lp.height = side;
+        wm.updateViewLayout(frame, lp);
     }
 
     /** A drag on the folded floater moves it. */
@@ -196,6 +221,7 @@ final class SingerOverlay {
     /** Takes the overlay away; with back, the floater comes back (else the host shows what is next). */
     private void close(boolean back) {
         if (web == null) return;
+        SongSplitJob.close(); // a split the page started goes with it
         stopFlying();
         try { wm.removeView(frame); } catch (IllegalArgumentException ignored) { }
         web.destroy();
@@ -207,6 +233,7 @@ final class SingerOverlay {
 
     interface Mover { void moveBy(float dx, float dy); }
     interface Thrower { void fling(float vx, float vy); }
+    interface Resizer { void begin(); void scale(float k); void end(); }
 
     /**
      * Full screen: passes every touch to the page untouched. Folded (the
@@ -220,13 +247,15 @@ final class SingerOverlay {
         Runnable onOutside;  // a tap outside the window (only heard while the ring is up)
         Runnable onDown;     // a finger came down on the small face (catches it in the air)
         Thrower thrower;     // let go fast after a drag
+        Resizer resizer;     // two fingers on the small face: the window grows or shrinks
         private final Runnable onHold;
         private final Mover mover;
         private final Runnable fire = this::fire;
         private final int slop;
         private final float flickSpeed; // px a second
         private float downX, downY, lastX, lastY;
-        private boolean waiting, held, dragging, pageHas;
+        private boolean waiting, held, dragging, pageHas, pinching;
+        private float pinchFrom;
         private VelocityTracker tracker;
 
         HoldFrame(Context context, Runnable onHold, Mover mover) {
@@ -255,6 +284,10 @@ final class SingerOverlay {
             MotionEvent c = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, lastX - getX(), lastY - getY(), 0);
             super.dispatchTouchEvent(c);
             c.recycle();
+        }
+
+        private static float spread(MotionEvent e) {
+            return (float) Math.hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1));
         }
 
         // Velocity in screen pixels: the window moves under the finger.
@@ -287,6 +320,10 @@ final class SingerOverlay {
                     break;
                 case MotionEvent.ACTION_MOVE:
                     track(e);
+                    if (pinching) {
+                        if (e.getPointerCount() >= 2 && pinchFrom > 0 && resizer != null) resizer.scale(spread(e) / pinchFrom);
+                        break;
+                    }
                     if (!dragging && Math.hypot(e.getRawX() - downX, e.getRawY() - downY) > slop) {
                         cancel();
                         dragging = true;
@@ -297,14 +334,25 @@ final class SingerOverlay {
                     break;
                 case MotionEvent.ACTION_UP:
                     cancel();
-                    if (folded && dragging && !held && tracker != null && thrower != null) {
+                    if (folded && dragging && !held && !pinching && tracker != null && thrower != null) {
                         track(e);
                         tracker.computeCurrentVelocity(1000);
                         float vx = tracker.getXVelocity(), vy = tracker.getYVelocity();
                         if (Math.hypot(vx, vy) > flickSpeed) thrower.fling(vx, vy); // a flick throws it
                     }
                     break;
-                case MotionEvent.ACTION_POINTER_DOWN: // two fingers = zoom, not a hold
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    // Two fingers on the small face: the window is pinched bigger or
+                    // smaller, as the floater is. (Given to the page, it zoomed the
+                    // face inside the same window and cut the head off: Phex.)
+                    cancel();
+                    if (folded && !held && !pinching && e.getPointerCount() >= 2) {
+                        cancelPage();
+                        pinching = true;
+                        pinchFrom = spread(e);
+                        if (resizer != null) resizer.begin();
+                    }
+                    break;
                 case MotionEvent.ACTION_CANCEL:
                     cancel();
                     break;
@@ -313,6 +361,8 @@ final class SingerOverlay {
             // A tap or a press on the small face is the page's (it hits the face there).
             if (pageHas && folded && !dragging && !held) super.dispatchTouchEvent(e);
             if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+                if (pinching && resizer != null) resizer.end();
+                pinching = false;
                 pageHas = false;
                 if (tracker != null) { tracker.recycle(); tracker = null; }
             }
@@ -389,6 +439,13 @@ final class SingerOverlay {
         @JavascriptInterface public void unfold() { main.post(() -> setMode(FULL)); }
         /** Close in the floater's ring (held): the app ends. */
         @JavascriptInterface public void quit() { main.post(host::quit); }
+        // Split voice in the app (SongSplitJob): the page's own split ran out of memory.
+        @JavascriptInterface public String splitStart() { return SongSplitJob.start(context); }
+        @JavascriptInterface public void splitPush(String base64) { SongSplitJob.push(base64); }
+        @JavascriptInterface public void splitEnd() { SongSplitJob.end(); }
+        @JavascriptInterface public String splitState() { return SongSplitJob.state(); }
+        @JavascriptInterface public String splitRead(int from, int n) { return SongSplitJob.read(from, n); }
+        @JavascriptInterface public void splitClose() { SongSplitJob.close(); }
         @JavascriptInterface public void toast(String text) { main.post(() -> SingerOverlay.this.toast(text)); }
     }
 }
