@@ -13,6 +13,13 @@ final class ScreenMatch {
     static final double SAME = 22;
     /** A second place this close to the best one: the two look too alike to choose. */
     static final double ALIKE = 6;
+    /**
+     * Phex 2026-12-13: account rows differ only by the name, so the right row
+     * was "alike" and the switch restarted with it on screen. A lead this big
+     * that stays at one place for LOOKS looks in a row is taken.
+     */
+    static final double LEAD = 1.5;
+    static final int LOOKS = 3;
 
     private ScreenMatch() { }
 
@@ -73,6 +80,10 @@ final class ScreenMatch {
         boolean same() { return best <= SAME; }
         /** Another place looks almost the same: no safe choice. */
         boolean alike() { return same() && second - best < ALIKE; }
+        /** Alike, but still the better one by a little: safe once it stays there for a few looks. */
+        boolean leads() { return same() && second - best >= LEAD; }
+        /** The same place as another look (within half a picture). */
+        boolean near(Found o, int half) { return o != null && Math.abs(o.x - x) <= half && Math.abs(o.y - y) <= half; }
     }
 
     /** Looks for the picture anywhere on screen. */

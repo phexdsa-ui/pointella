@@ -40,6 +40,12 @@ final class SwitchPlan {
     }
 
     /** The message when a step's screen never came. */
+    /** A 🔍 step whose picture kept matching two places about as well. */
+    static String alike(int k, int n, double best, double second) {
+        return "Step " + k + "/" + n + ": two places look the same (" + Math.round(best) + " vs " + Math.round(second)
+                + "). Tap it yourself, or teach that step again on the name";
+    }
+
     static String missing(int k, int n, String name, long waitedMs) {
         return "Step " + k + "/" + n + " did not show in " + (waitedMs / 1000) + " s (already on " + name
                 + "? another screen open?). Do the rest yourself";

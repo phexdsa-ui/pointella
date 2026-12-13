@@ -413,7 +413,7 @@ final class GameTools {
                 // After a swipe, act only once the list stands still: a read
                 // taken while it still moves shows rows where they no longer
                 // are (Phex: it scrolled past IGLegion0002).
-                if (settling && !xml.equals(last) && settles++ < 2) {
+                if (settling && !xml.equals(last) && settles++ < 6) {
                     last = xml;
                     Thread.sleep(150);
                     continue;
@@ -449,11 +449,9 @@ final class GameTools {
                     swipes++;
                     before = xml;
                     last = xml;
-                    // No fling (UiScreen.swipe rests before lifting): one read after it is enough,
-                    // the settle check only guards the old slow swipe on Android before 11.
                     settling = true;
                     settles = 0;
-                    Thread.sleep(80);
+                    Thread.sleep(250);
                     continue;
                 }
                 Thread.sleep(100); // reading the screen takes its own time
@@ -952,6 +950,8 @@ final class GameTools {
                         status("starting", "Starting " + label(pkg) + ", then " + name);
                         if (!pick(id, pkg, google, false)) return; // it said why
                         prefs.activeGoogle(pkg, google);
+                        waitMain(id, pkg, all, name);
+                        if (id != watchId) return;
                     } else {
                         status("starting", "Switching to " + name);
                     }
@@ -963,7 +963,7 @@ final class GameTools {
                         done = step(id, i + 1, n, steps.getJSONObject(i), wait, trying ? null : name);
                     }
                     if (done || !trying) break;
-                    status("step", "Not there: signing in with " + google + " first");
+                    status("step", "Not there" + lastMiss + ": signing in with " + google + " first");
                 }
                 if (!done) {
                     // ⏩ Add steps opens the teaching anyway: maybe it is on that account
@@ -1000,14 +1000,21 @@ final class GameTools {
         }
         long start = System.currentTimeMillis();
         status("step", "Step " + k + "/" + n + ": waiting for its screen");
+        ScreenMatch.Found alike = null;
+        int steady = 0;
         while (id == watchId && System.currentTimeMillis() - start < waitMs) {
             ScreenMatch.Grey g = grey();
             if (g != null) {
                 if (find) {
                     ScreenMatch.Found f = ScreenMatch.find(g, patch, size);
                     if (f.alike()) {
-                        if (name != null) status("error", "Step " + k + ": two places look the same. Tap it yourself");
-                        return false;
+                        // Rows that differ only by the name: take the better one once it
+                        // stays the better one at the same place for a few looks.
+                        steady = f.leads() && f.near(alike, size * g.scale / 2) ? steady + 1 : f.leads() ? 1 : 0;
+                        alike = f;
+                        if (steady >= ScreenMatch.LOOKS) { run(ChatSay.passCommand(f.x, f.y)); Thread.sleep(AFTER_TAP_MS); return true; }
+                        Thread.sleep(LOOK_AGAIN_MS);
+                        continue;
                     }
                     if (f.same()) { run(ChatSay.passCommand(f.x, f.y)); Thread.sleep(AFTER_TAP_MS); return true; }
                 } else if (ScreenMatch.at(g, patch, size, x, y) <= ScreenMatch.SAME) {
@@ -1018,8 +1025,35 @@ final class GameTools {
             }
             Thread.sleep(LOOK_AGAIN_MS);
         }
-        if (id == watchId && name != null) status("error", SwitchPlan.missing(k, n, name, waitMs));
+        if (id == watchId && name != null)
+            status("error", alike != null ? SwitchPlan.alike(k, n, alike.best, alike.second) : SwitchPlan.missing(k, n, name, waitMs));
+        if (alike != null) lastMiss = " (step " + k + ": two places alike, " + Math.round(alike.best) + " vs " + Math.round(alike.second) + ")";
+        else lastMiss = " (step " + k + " not seen)";
         return false;
+    }
+
+    private String lastMiss = "";
+
+    /**
+     * After a restart: wait for the game's main screen (any taught portrait) before
+     * the first step, or the quick taps land on the loading screen (Phex
+     * 2026-12-13). No portrait taught: a fixed wait.
+     */
+    private void waitMain(int id, String pkg, JSONArray all, String name) throws Exception {
+        boolean any = false;
+        for (int i = 0; i < all.length(); i++) any |= all.optJSONObject(i) != null && all.optJSONObject(i).optJSONObject("who") != null;
+        if (!any) {
+            status("starting", "Waiting for " + label(pkg) + " to load (teach 🙂 portraits to go sooner), then " + name);
+            for (int t = 0; t < 12 && id == watchId; t++) Thread.sleep(1000);
+            return;
+        }
+        status("starting", "Waiting for " + label(pkg) + "'s main screen, then " + name);
+        long start = System.currentTimeMillis();
+        while (id == watchId && System.currentTimeMillis() - start < 90_000) {
+            String now = whoNow(pkg, all);
+            if (now != null && !now.isEmpty()) { Thread.sleep(500); return; }
+            Thread.sleep(400);
+        }
     }
 
     private static int[][] points(JSONArray a) throws JSONException {
