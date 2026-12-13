@@ -35,8 +35,12 @@ main{display:flex;flex-direction:column;gap:12px;padding:6px 16px 24px;max-width
 .total{position:absolute;top:14px;right:16px;background:#0a0e1f;color:#eaf0ff;border:2px solid var(--rim);border-radius:999px;padding:2px 14px;font:400 16px Bungee,sans-serif;pointer-events:none;box-shadow:0 0 14px rgba(64,140,255,.35)}
 .total:empty{display:none}
 .table.done{animation:done .45s ease-out}
+.table.knock{animation:knock .18s ease-out}
+@keyframes knock{30%{transform:translateY(3px)}70%{transform:translateY(-1px)}}
+.mark{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px dotted #ffd166;color:#ffd166;display:grid;place-items:center;font:600 22px Fredoka,sans-serif;pointer-events:none;animation:markp 1.2s ease-in-out infinite;z-index:1}
+@keyframes markp{50%{transform:scale(1.12)}}
 @keyframes done{30%{border-color:var(--acc);box-shadow:0 0 0 1px #0a0e1f,0 0 46px rgba(64,140,255,.55),inset 0 0 70px rgba(64,140,255,.22)}}
-@media (prefers-reduced-motion:reduce){.table.done{animation:none}}
+@media (prefers-reduced-motion:reduce){.table.done,.table.knock,.mark{animation:none}}
 .die{--s:clamp(60px,17vw,84px);flex:none;width:var(--s);height:var(--s);border:0;padding:0;background:none;cursor:pointer;border-radius:20%;-webkit-tap-highlight-color:transparent}
 .die img{width:100%;height:100%;display:block;filter:drop-shadow(2px 6px 5px rgba(0,0,0,.3))}
 .die:focus-visible{outline:4px solid var(--acc);outline-offset:4px}
@@ -438,7 +442,7 @@ const world=new CANNON.World({gravity:new CANNON.Vec3(0,-30,0),allowSleep:true})
 world.solver.iterations=14;
 const mDie=new CANNON.Material('die'),mFloor=new CANNON.Material('floor'),mWall=new CANNON.Material('wall');
 world.addContactMaterial(new CANNON.ContactMaterial(mDie,mFloor,{friction:.3,restitution:.42}));
-world.addContactMaterial(new CANNON.ContactMaterial(mDie,mDie,{friction:.15,restitution:.5}));
+world.addContactMaterial(new CANNON.ContactMaterial(mDie,mDie,{friction:.03,restitution:.5})); // slippery: a die can't rest leaning on another
 world.addContactMaterial(new CANNON.ContactMaterial(mDie,mWall,{friction:.05,restitution:.6}));
 const plane=(mat,ex,ey)=>{const b=new CANNON.Body({mass:0,material:mat,shape:new CANNON.Plane()});b.quaternion.setFromEuler(ex,ey,0);world.addBody(b);return b};
 plane(mFloor,-Math.PI/2,0);
@@ -473,6 +477,10 @@ function lay(d,F,yaw){const a=new THREE.Quaternion().setFromUnitVectors(F.n,down
 function freeSpot(skip){for(let t=0;t<80;t++){const x=rnd(box.x0,box.x1),z=rnd(box.z0,box.z1);if(dice.every(o=>o===skip||o.aside||Math.hypot(o.body.position.x-x,o.body.position.z-z)>1.7))return[x,z]}return[rnd(box.x0,box.x1),rnd(box.z0,box.z1)]}
 const stop=b=>{b.velocity.setZero();b.angularVelocity.setZero()};
 const valueOf=d=>d.T.faces[d.face];
+// A die whose result is final is locked: it can't move or turn, others bounce off it.
+const cocked=d=>{const B=bottom(d);return B.y>-.95||d.body.position.y>B.F.d+.15};
+function lockDie(d){const b=d.body;stop(b);b.type=CANNON.Body.STATIC;b.mass=0;b.updateMassProperties();d.locked=true}
+function unlockDie(d){const b=d.body;if(!d.locked)return;b.type=CANNON.Body.DYNAMIC;b.mass=1;b.updateMassProperties();b.wakeUp();d.locked=false}
 
 function buildDice(){
  dice.forEach(d=>{world.removeBody(d.body);scene.remove(d.mesh)});
@@ -492,7 +500,7 @@ function buildDice(){
 function startSettle(){rolling=true;settleFrames=0;rollTime=0}
 function throwDice(list,sw){
  if(rolling||!list.length)return;
- rolls++;startSettle();nudges=0;thrown=true;clearRings();audio();
+ rolls++;startSettle();nudges=0;thrown=true;clearRings();audio();list.forEach(d=>{unlockDie(d);d.reroll=false});
  const n=list.length,cols=Math.min(4,n);
  let ox=0,oz=box.z1-.2,vx=0,vz=-1,sp=rnd(6,11);
  if(sw){const r=table.getBoundingClientRect(),rc=new THREE.Raycaster(),p=new THREE.Vector3();rc.setFromCamera(new THREE.Vector2((sw.px-r.left)/r.width*2-1,-(sw.py-r.top)/r.height*2+1),camera);
@@ -508,15 +516,27 @@ function throwDice(list,sw){
  face('think');ui()}
 function settled(){
  const tab=dice.filter(d=>!d.aside);
- const bad=tab.filter(d=>{const B=bottom(d);return B.y>-.95||d.body.position.y>B.F.d+.15});
- // Phex: no turning them at the end. A die resting cocked (on a wall or another
- // die) gets a small tilt and falls the rest of the way by itself; never moved or turned by hand.
- if(bad.length&&nudges<8){nudges++;settleFrames=0;rollTime=Math.min(rollTime,6);bad.forEach(d=>{const b=d.body,p=b.position,B=bottom(d),on=p.y>B.F.d+.15;
-  const a=rnd(0,6.3),cx=(box.x0+box.x1)/2,cz=(box.z0+box.z1)/2,l=Math.hypot(cx-p.x,cz-p.z)||1;b.wakeUp();
-  b.velocity.set((cx-p.x)/l*(on?1.6:.6),on?1.2:.8,(cz-p.z)/l*(on?1.6:.6));b.angularVelocity.set(Math.cos(a)*4,0,Math.sin(a)*4)});return}
- tab.forEach(d=>{d.face=readFace(d);stop(d.body);d.body.sleep()});
+ // Phex: never change a result that lies. Every die lying flat is locked first; only a
+ // leaning one moves: up to 3 small knocks, then it is marked to be rerolled by a tap.
+ const bad=tab.filter(d=>!d.locked&&cocked(d));
+ tab.forEach(d=>{if(!d.locked&&!bad.includes(d)){d.face=readFace(d);lockDie(d)}});
+ if(bad.length&&nudges<3){nudges++;settleFrames=0;rollTime=Math.min(rollTime,6);knock(bad);return}
+ bad.forEach(d=>{d.face=readFace(d);stop(d.body);d.reroll=true});
+ if(bad.length){rolling=false;marks();face('think');ui();return}
+ marks();
  if(thrown)doneFx(tab);
  rolling=false;if(thrown){thrown=false;judge()}ui()}
+// a small knock for the leaning dice only: a hop, away from the die it leans on, a little more each time
+function knock(list){const t=$('table');t.classList.remove('knock');void t.offsetWidth;t.classList.add('knock');
+ list.forEach(d=>{const b=d.body,p=b.position;let nx=0,nz=0,nd=9;dice.forEach(o=>{if(o===d||o.aside)return;const q=o.body.position,l=Math.hypot(p.x-q.x,p.z-q.z);if(l<nd){nd=l;nx=(p.x-q.x)/(l||1);nz=(p.z-q.z)/(l||1)}});
+  if(nd>1.6){const cx=(box.x0+box.x1)/2,cz=(box.z0+box.z1)/2,l=Math.hypot(cx-p.x,cz-p.z)||1;nx=(cx-p.x)/l;nz=(cz-p.z)/l}
+  const f=1+nudges*.5,a=rnd(0,6.3);b.wakeUp();b.velocity.set(nx*1.4*f,2.2*f,nz*1.4*f);b.angularVelocity.set(Math.cos(a)*5*f,0,Math.sin(a)*5*f)});dirty=true}
+// a die still leaning after the knocks: marked ↻, a tap rerolls just that one (no reroll used)
+function marks(){const t=$('table');t.querySelectorAll('.mark').forEach(m=>m.remove());const r=t.getBoundingClientRect();
+ dice.forEach(d=>{if(d.aside||!d.reroll)return;const v=d.mesh.position.clone().project(camera),m=document.createElement('div');m.className='mark';m.textContent='↻';
+  m.style.left=((v.x+1)/2*r.width)+'px';m.style.top=((1-v.y)/2*r.height)+'px';t.appendChild(m)})}
+function rerollLeaning(d){if(rolling)return;startSettle();nudges=0;audio();d.reroll=false;marks();const b=d.body;b.wakeUp();
+ b.velocity.set(rnd(-2,2),9,rnd(-2,2));b.angularVelocity.set(rnd(-20,20),rnd(-20,20),rnd(-20,20));face('think');ui()}
 // The roll is done: the table's rim lights up once and each die gives a small hop.
 let pops=[];
 function doneFx(list){const t=$('table');t.classList.remove('done');void t.offsetWidth;t.classList.add('done');pops=list.map(d=>({d,t0:performance.now()}));dirty=true}
@@ -570,7 +590,7 @@ let tn={p:0,used:0,round:1},chipsLeft=[],pickOne=false;
 function newGame(){const r=R();tn={p:0,used:0,round:1};stopTimer(true);chipsLeft=r.players.map(()=>r.chips);pickOne=false}
 const rerollsLeft=()=>{const r=R();return tn.used==0?1:r.rerolls<0?Infinity:r.rerolls-(tn.used-1)};
 function ui(){
- const set=curSet(),r=R(),free=!!r.free,h=r.help,ta=dice.filter(d=>!d.aside),as=dice.filter(d=>d.aside),multi=r.players.length>1;
+ const leaning=dice.some(d=>!d.aside&&d.reroll),set=curSet(),r=R(),free=!!r.free,h=r.help,ta=dice.filter(d=>!d.aside),as=dice.filter(d=>d.aside),multi=r.players.length>1;
  $('title').textContent=set.name;document.title=set.name+' · Dice games';
  $('asideBox').hidden=r.asideMax<1;
  const sl=$('slots');sl.innerHTML='';as.forEach(d=>sl.appendChild(trayDie(d)));
@@ -580,7 +600,7 @@ function ui(){
  $('count').textContent=rolls?'#'+rolls:'';
  const left=rerollsLeft();
  $('roll').textContent=tn.used==0?'Roll':free?(as.length?'Roll the rest':'Roll again'):left>0?(r.roll=='all'?'Roll again':'Roll the rest'):multi?'No rerolls':'New turn';
- $('roll').disabled=rolling||!dice.length||(left<=0&&multi)||(r.roll=='keep'&&tn.used>0&&left>0&&!ta.length);
+ $('roll').disabled=rolling||leaning||!dice.length||(left<=0&&multi)||(r.roll=='keep'&&tn.used>0&&left>0&&!ta.length);
  $('all').hidden=free?!as.length:r.roll!='keep'||tn.used==0||multi;$('all').textContent=free?'Roll all':'New turn';$('all').disabled=rolling;
  $('next').hidden=free?!((h.turns&&multi)||h.round):!multi||tn.used==0;$('next').disabled=rolling;$('next').textContent=multi&&(!free||h.turns)?'Next: '+r.players[(tn.p+1)%r.players.length]:'Next round';
  $('timer').hidden=!(free&&h.timer>0);timerUi();
@@ -589,26 +609,30 @@ function ui(){
  $('chipLab').textContent=pickOne?'Tap the die to reroll':ch+' chip'+(ch==1?'':'s')+' left';$('chipAll').hidden=!r.chipAll;$('chipOne').hidden=!r.chipOne;$('chipAll').disabled=$('chipOne').disabled=ch<1||pickOne;
  if(free){const sc=scores();$('players').innerHTML=(h.turns||h.score?r.players.map((n,i)=>`<div data-pl="${i}" class="${(h.turns&&multi)||h.score&&multi?i==tn.p?'on':'':''}">${esc(n)}${h.score?` <b class="sc">${sc[i]||0}</b>`:''}</div>`).join(''):'')+(h.round?`<div class="rnd">Round ${tn.round}</div>`:'')}
  else $('players').innerHTML=multi||r.chips>0?r.players.map((n,i)=>`<div class="${i==tn.p?'on':''}">${esc(n)}${r.chips>0?' '+Array.from({length:r.chips},(_,k)=>`<i class="${k<chipsLeft[i]?'':'used'}"></i>`).join(''):''}</div>`).join(''):'';
- $('hint').textContent=!dice.length?'This game has no dice yet. Edit it from the games screen.':'';tipUi();
+ $('hint').textContent=!dice.length?'This game has no dice yet. Edit it from the games screen.':leaning?'A die is leaning: tap it to roll it again.':'';tipUi();
  const nums=dice.map(d=>faceNum(valueOf(d))),allNum=dice.length&&nums.every(v=>v!==null);
- $('total').textContent=r.show.total&&!rolling&&rolls&&allNum?'Total '+nums.reduce((a,b)=>a+b,0):'';
+ $('total').textContent=r.show.total&&!rolling&&!leaning&&rolls&&allNum?'Total '+nums.reduce((a,b)=>a+b,0):'';
  const lab=d=>faceLabel(valueOf(d));
  $('log').textContent=rolling?'Rolling…':rolls?(r.asideMax>0?'On the table: '+(ta.map(lab).join(', ')||'nothing')+'. Aside: '+(as.map(lab).join(', ')||'nothing')+'.':'Rolled: '+ta.map(lab).join(', ')+'.'):'';
  $('log').classList.toggle('sr',!r.show.log);$('stats').hidden=$('hist').hidden=!r.show.history;$('mute').hidden=!r.show.sound;
  dirty=true}
 function putAside(d){
- if(rolling||d.aside)return;const set=curSet();
+ if(rolling||d.aside||d.reroll)return;const set=curSet();
  const flash=t=>{const a=$('asideInfo');a.textContent=t;a.style.color='var(--acc)';setTimeout(ui,1600)};
 const r=R();
  if(r.asideMax<1)return;
  if(dice.filter(x=>x.aside).length>=r.asideMax)return flash('Aside is full: tap one there to put it back');
  const lim=r.perType[d.T.id];if(lim>=0&&dice.filter(x=>x.aside&&x.T.id===d.T.id).length>=lim)return flash('Only '+lim+' '+d.T.name+' can go aside');
- d.pic=picture(d.T,facingQuat(d),null,trayCam);d.saved={q:d.body.quaternion.clone(),y:d.body.position.y};
+ d.pic=picture(d.T,facingQuat(d),null,trayCam);d.saved={q:d.body.quaternion.clone(),p:d.body.position.clone()};
  d.aside=true;world.removeBody(d.body);clearRings();ui()}
+// Put back = set down: on its old spot (or the nearest free one) exactly as it lay, locked.
+// No physics runs, so no other die can change.
 function putBack(d,quiet){
  if(rolling&&!quiet)return;
- d.aside=false;const [x,z]=freeSpot(d);const b=d.body;b.position.set(x,d.saved?d.saved.y+.6:1.5,z);if(d.saved)b.quaternion.copy(d.saved.q);stop(b);world.addBody(b);b.wakeUp();
- startSettle();nudges=0;ui()}
+ d.aside=false;const b=d.body,sp=d.saved&&d.saved.p,free=(x,z)=>dice.every(o=>o===d||o.aside||Math.hypot(o.body.position.x-x,o.body.position.z-z)>1.25);
+ let x=sp?sp.x:0,z=sp?sp.z:0;
+ if(!sp||!free(x,z)){let best=null;for(let r=.4;r<6&&!best;r+=.3)for(let k=0;k<16;k++){const a=k/16*Math.PI*2,px=x+r*Math.cos(a),pz=z+r*Math.sin(a);if(px>box.x0&&px<box.x1&&pz>box.z0&&pz<box.z1&&free(px,pz)){best=[px,pz];break}}[x,z]=best||freeSpot(d)}
+ b.position.set(x,sp?sp.y:bottom(d).F.d,z);if(d.saved)b.quaternion.copy(d.saved.q);world.addBody(b);lockDie(d);marks();dirty=true;ui()}
 
 // ---------- tap on the 3D table ----------
 const ray=new THREE.Raycaster();let downAt=null;
@@ -620,6 +644,7 @@ table.addEventListener('pointerup',e=>{if(!downAt)return;const st=downAt;downAt=
  if(dist>12)return;
  const r=table.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
  const hit=ray.intersectObjects(dice.filter(d=>!d.aside).map(d=>d.mesh))[0];if(!hit)return;const d=hit.object.userData.d;
+ if(d.reroll){rerollLeaning(d);return}
  if(pickOne){if(rolling)return;pickOne=false;chipsLeft[tn.p]--;throwOne(d);return}
  if(tn.used>0)putAside(d)});
 
@@ -707,7 +732,7 @@ function rollMain(sw){const r=R();if(rolling||!dice.length)return;pickOne=false;
  tn.used++;ui()}
 function nextPlayer(){if(rolling)return;const r=R(),np=(tn.p+1)%r.players.length;tn={p:np,used:0,round:tn.round+(np==0?1:0)};stopTimer(true);pickOne=false;bringBack();clearRings();
  const c=$('callout');c.style.setProperty('--mc','#408cff');c.innerHTML=r.players.length>1?esc(r.players[tn.p]):'Round '+tn.round;c.classList.remove('go');void c.offsetWidth;c.classList.add('go');ui()}
-function throwOne(d){if(rolling)return;rolls++;startSettle();nudges=0;thrown=true;clearRings();audio();const b=d.body;
+function throwOne(d){if(rolling)return;rolls++;startSettle();nudges=0;thrown=true;clearRings();audio();unlockDie(d);d.reroll=false;marks();const b=d.body;
  b.velocity.set(rnd(-2,2),9,rnd(-2,2));b.angularVelocity.set(rnd(-20,20),rnd(-20,20),rnd(-20,20));b.wakeUp();face('think');ui()}
 // ---------- free table helpers: score pad, turn timer; the ? tip ----------
 function scores(){store.scores=store.scores||{};const id=curSet().id;return store.scores[id]=store.scores[id]||[]}
@@ -949,7 +974,7 @@ else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playi
 new ResizeObserver(layout).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
-window.__dice={squareOff,get dice(){return dice},state:()=>({rolling,rolls,box,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
+window.__dice={squareOff,unlockDie,startSettle,get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
 </script>
 </body>
 </html>
