@@ -435,6 +435,8 @@ final class SingerOverlay {
         }
         /** Float in the page: only the face, small. */
         @JavascriptInterface public void fold() { main.post(() -> setMode(SMALL)); }
+        /** Back to the big singer face with its ring (the Library opened from it closed). */
+        @JavascriptInterface public void big() { main.post(() -> setMode(MENU)); }
         /** Singer in the floater's ring: full screen with its menus again. */
         @JavascriptInterface public void unfold() { main.post(() -> setMode(FULL)); }
         /** Close in the floater's ring (held): the app ends. */

@@ -271,6 +271,7 @@ if (overApps) {
   };
 }
 let floatRing = null;
+let libraryFromRing = false; // the Library was opened from the ring: closing it goes back to the big singer
 let foldedView = null;  // the view before the singer folded into a small face (singerFloat)
 let ringMood = null;   // the mood picked in the ring; until then the face smiles while it is open
 // The app's bridge, read when a disc is tapped (a test page may hand in a fake after loading).
@@ -280,7 +281,8 @@ const MOODS = [['😐', 'Calm', 'neutral'], ['😊', 'Happy', 'joy'], ['😮', '
 const mainRing = () => [
   { id: 'full', icon: '🖥️', label: 'Full', run: () => singApp()?.unfold?.() },
   { id: 'mood', icon: '🎭', label: 'Mood', run: () => floatRing.setItems(moodRing()) },
-  { id: 'music', icon: '🎵', label: 'Music', run: () => { singApp()?.unfold?.(); openLibrary(); } },
+  // Music: the Library full screen; a song picked (or the Library shut) brings the big singer back (Phex).
+  { id: 'music', icon: '🎵', label: 'Music', run: () => { libraryFromRing = true; singApp()?.unfold?.(); openLibrary(); } },
   closeDisc(),
   { id: 'modes', icon: '🎛️', label: 'Modes', run: () => floatRing.setItems(modesRing()) },
   { id: 'small', icon: '🙂', label: 'Small', run: () => singApp()?.close?.() },
@@ -630,7 +632,8 @@ const bubble = createSpeechBubble({
 });
 function openLibrary(source) {
   songs ??= createLibrary({ app: appBridge, samples: SAMPLES });
-  library ??= createLibraryPanel({ library: songs, onSave: saveTrack, onSplit: splitTrack, hasVoice: (t) => voices.has(t.id), app: appBridge, onPick: playTrack });
+  library ??= createLibraryPanel({ library: songs, onSave: saveTrack, onSplit: splitTrack, hasVoice: (t) => voices.has(t.id), app: appBridge, onPick: playTrack,
+    onClose: () => { if (libraryFromRing) { libraryFromRing = false; singApp()?.big?.(); } } });
   library.open(source);
 }
 // ?library in the address (the floater's Music item): the Library opens at once.

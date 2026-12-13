@@ -1,7 +1,7 @@
 // The music library screen: pick a source, search, tap a song to sing it.
 // The data comes from src/audio/library.js.
 //
-//   const panel = createLibraryPanel({ library, onPick, onSave, onSplit, app });
+//   const panel = createLibraryPanel({ library, onPick, onSave, onSplit, app, onClose });
 //   panel.open('vocals'); panel.close(); panel.opened; panel.el; panel.dispose();
 //
 // onPick gets the chosen track (and, for a file picked in a browser,
@@ -15,6 +15,7 @@
 // The row shows a progress bar and a ✕ that aborts (signal); the song's
 // other buttons are locked meanwhile, and one split runs at a time. Once
 // split, the row says so (hasVoice(track) tells the panel after a new search). "Free licences only" (on by default) hides NC and ND songs.
+// onClose: called each time the panel closes (✕, a tap beside it, Escape, or a song picked).
 // app: window.AndroidSing in the Android app, for the phone's own songs
 // (songs(), askSongs()); a browser lists picked files under Phone instead.
 
@@ -66,7 +67,7 @@ const STYLE = `
 
 const clock = (s) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '');
 
-export function createLibraryPanel({ library, onPick, onSave = null, onSplit = null, hasVoice = () => false, app = null, parent = document.body }) {
+export function createLibraryPanel({ library, onPick, onSave = null, onSplit = null, hasVoice = () => false, app = null, parent = document.body, onClose = null }) {
   if (!document.getElementById(STYLE_ID)) {
     document.head.append(Object.assign(document.createElement('style'), { id: STYLE_ID, textContent: STYLE }));
   }
@@ -314,7 +315,11 @@ export function createLibraryPanel({ library, onPick, onSave = null, onSplit = n
     showTabs();
     run();
   }
-  function close() { el.hidden = true; } // a running split goes on; its row shows it when the Library opens again
+  function close() {
+    const was = !el.hidden;
+    el.hidden = true;
+    if (was) onClose?.();
+  } // a running split goes on; its row shows it when the Library opens again
 
   showTabs();
   return {
