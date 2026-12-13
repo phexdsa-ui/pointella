@@ -15,6 +15,16 @@
        - a slow drag up, or steering sideways, does not kick
        - a flick while the face is flying or shielded says when the next
          kick is ready
+    3. tilting the phone does not move the face (Phex: disturbing); after a
+       drag the face glides to a stop
+    4. kicks are earned: a run starts with 1, every KICKS.every bright dots
+       caught earn another (3 at most), a flick with no kick left says how
+       many more to catch; the shield wave: a bot that catches every blue
+       dot and flicks as the shield ends keeps the shield up for 3 kicks in
+       a row, letting one dot fall leaves no kick when it ends
+    5. the top bar on a narrow phone (360 px) while the shield counts down:
+       every stat stays in sight (kit.hud shrinks them to fit), and on a
+       wide screen they keep their full size
   How it feels on a phone is for Phex to try in the floater's Games ring.
 -->
 <style>
@@ -24,7 +34,8 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks, wait, until, tap, safeCapture, keepStorage, seeded } from './test-touch.js';
-import { createFaceCatch, flickOf, FLICK } from '../games/face-catch.js';
+import { createFaceCatch, flickOf, FLICK, KICKS, SHIELD, WAVE } from '../games/face-catch.js';
+import { GAME_LIST } from '../games/list.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -160,6 +171,156 @@ try {
     await flick();
     check('a flick while shielded says when the kick is ready', /Kick ready in \d s/.test(game.state.hint) && !game.state.flying, game.state.hint);
     check('that word goes away again', await until(() => game.state.hint === '', 2000));
+  }
+
+  // ======================= 3. no tilt =======================
+  section('tilting the phone');
+  check('↺ again: ready', await fresh());
+  {
+    await wait(300);
+    const x0 = game.state.x;
+    for (let i = 0; i < 20; i++) {
+      const e = new Event('deviceorientation');
+      Object.assign(e, { alpha: 0, beta: 10, gamma: 30 });
+      dispatchEvent(e);
+      await wait(30);
+    }
+    await wait(300);
+    check('a hard tilt to the right does not move the face', Math.abs(game.state.x - x0) < 1, `${x0.toFixed(0)} -> ${game.state.x.toFixed(0)}`);
+    const a = at(0.5, 0.8), b = at(0.75, 0.8);
+    fire(canvas, 'pointerdown', a.x, a.y);
+    await move(canvas, a, b, 150);
+    fire(canvas, 'pointerup', b.x, b.y);
+    await wait(700);
+    const x1 = game.state.x;
+    await wait(300);
+    check('after a drag the face glides to a stop', Math.abs(game.state.x - x1) < 1, `${x1.toFixed(0)} -> ${game.state.x.toFixed(0)}`);
+    check('the games list no longer says tilt', !/tilt/i.test(GAME_LIST.find((g) => g.name === 'catch').about));
+  }
+
+  // ======================= 4. kicks are earned =======================
+  section('kicks are earned');
+  check(`the rule: start with 1, one more per ${KICKS.every} caught, 3 at most, ${SHIELD} s shield`,
+    KICKS.start === 1 && KICKS.max === 3 && KICKS.every >= 5 && SHIELD >= 3);
+  const flick = async () => {
+    const a = at(0.5, 0.8), b = { x: a.x, y: a.y - 60 };
+    fire(canvas, 'pointerdown', a.x, a.y);
+    await move(canvas, a, b, 90);
+    fire(canvas, 'pointerup', b.x, b.y);
+  };
+  check('↺ again: ready with 1 kick', await fresh() && game.state.kicks === 1);
+  {
+    await flick();
+    check('the kick flies and uses it up', await until(() => game.state.flying, 500) && game.state.kicks === 0);
+    check(`a shield wave of exactly ${KICKS.every} blue dots is on its way`, game.state.wave + game.state.waveDrops.length === KICKS.every, `${game.state.wave} + ${game.state.waveDrops.length}`);
+    const landed = await until(() => !game.state.flying, 4000);
+    const shieldStart = performance.now();
+    await until(() => !game.state.shielded, SHIELD * 1000 + 2000);
+    const shieldMs = performance.now() - shieldStart;
+    check(`the shield after landing lasts about ${SHIELD} s (${(shieldMs / 1000).toFixed(1)} s)`, landed && Math.abs(shieldMs - SHIELD * 1000) < 600);
+    check('the wave was not caught (nobody steered): no kick', game.state.kicks === 0 && !game.state.kickReady, `kicks ${game.state.kicks}`);
+    await flick();
+    await wait(200);
+    check('a flick with no kick left does not fly, and says how many to catch',
+      !game.state.flying && new RegExp(`No kicks · catch ${KICKS.every - game.state.charge} more`).test(game.state.hint), game.state.hint);
+    const c0 = game.state.charge;
+    while (game.state.charge < KICKS.every - 1) game.eat();
+    check(`${KICKS.every - 1} caught: still no kick`, game.state.kicks === 0, `from ${c0}`);
+    game.eat();
+    check(`the ${KICKS.every}th caught earns a kick`, game.state.kicks === 1 && game.state.kickReady);
+    const bar = () => [...document.querySelectorAll('.dfg-stat')].find((st) => /kick/i.test(st.textContent))?.querySelector('b')?.textContent;
+    await wait(100);
+    check('the top bar shows it as dots (●○○)', bar() === '●○○', bar());
+    for (let i = 0; i < 40; i++) game.eat();
+    check('never more than 3 kicks in hand', game.state.kicks === 3);
+    await wait(100);
+    check('the top bar: ●●●', bar() === '●●●', bar());
+  }
+
+  // A player who catches every blue dot and flicks as the shield ends keeps
+  // it up; one who lets a blue dot fall is open after the shield.
+  section('the shield wave: perfect play keeps the shield up');
+  let lastSkipped = false;
+  const skipped0 = () => lastSkipped;
+  async function play(cycles, { skip = -1 } = {}) {
+    let skipped = false, down = false;
+    const startBare = game.state.bare;
+    for (let c = 0; c < cycles; c++) {
+      if (down) { fire(canvas, 'pointerup', game.state.x, innerHeight * 0.8); down = false; }
+      await flick();
+      if (!(await until(() => game.state.flying, 600))) return { ok: false, why: `cycle ${c}: the flick did not kick` };
+      await until(() => !game.state.flying, 4000);
+      fire(canvas, 'pointerdown', game.state.x, innerHeight * 0.85); down = true;
+      // Steer under the lowest blue dot until the shield is nearly over.
+      while (game.state.shieldUntil - game.state.t > 0.15 && !game.state.over) {
+        const s = game.state;
+        const next = s.waveDrops.filter((d) => d.y < s.catchY + 10).sort((a, b) => b.y - a.y)[0];
+        if (next && skip >= 0 && !skipped && s.charge === skip) {
+          // let this one fall: steer far away until it is gone, uncaught
+          const away = next.x < innerWidth / 2 ? innerWidth * 0.95 : innerWidth * 0.05;
+          fire(canvas, 'pointermove', away, innerHeight * 0.85);
+          const left = s.waveDrops.length + s.wave;
+          await until(() => game.state.waveDrops.length + game.state.wave < left, 4000);
+          skipped = game.state.charge === skip;
+          if (!skipped) return { ok: false, why: 'the dot to let fall was caught' };
+        } else if (next) {
+          fire(canvas, 'pointermove', next.x, innerHeight * 0.85);
+        }
+        await wait(16);
+      }
+      if (skipped) break;
+    }
+    lastSkipped = skipped;
+    if (down) fire(canvas, 'pointerup', game.state.x, innerHeight * 0.85);
+    return { ok: true, bare: game.state.bare - startBare };
+  }
+  check('↺ again: ready', await fresh());
+  {
+    const r = await play(3);
+    // the flick comes within KICKS.early s of the shield's end, so it is held for it
+    check('3 kicks in a row, every wave caught: the shield never dropped', r.ok && r.bare < 0.05 && !game.state.over,
+      r.why ?? `open ${r.bare?.toFixed(2)} s, kicks ${game.state.kicks}`);
+    await until(() => !game.state.flying, 4000);
+  }
+  check('↺ again: ready', await fresh());
+  {
+    const r = await play(1, { skip: 2 });
+    check('a bot lets the 3rd blue dot fall', r.ok && skipped0(), r.why);
+    await until(() => !game.state.shielded, SHIELD * 1000 + 2000);
+    await wait(150);
+    check('one blue dot let fall: no kick when the shield ends', !game.state.kickReady && game.state.kicks === 0, `kicks ${game.state.kicks}`);
+    await flick();
+    await wait(300);
+    check('so the face is open to red stars', !game.state.flying && !game.state.shielded && game.state.bare > 0);
+  }
+
+  // ======================= 5. the top bar =======================
+  section('the top bar on a narrow phone');
+  const root = new URL('../', import.meta.url).href;
+  for (const [w, narrow] of [[360, true], [320, true], [700, false]]) {
+    const frame = document.createElement('iframe');
+    Object.assign(frame.style, { width: `${w}px`, height: '640px', border: '0', display: 'block' });
+    frame.srcdoc = `<!doctype html><base href="${root}"><link rel="stylesheet" href="ui/brand.css"><body style="margin:0;background:#0b1020"><div id="face"></div>
+      <script type="module">import { createFaceCatch } from './games/face-catch.js';
+      window.g = createFaceCatch({ host: document.body, face: document.getElementById('face') });<\/script></body>`;
+    document.body.append(frame);
+    const win = await until(() => frame.contentWindow?.g && frame.contentWindow, 8000);
+    safeCapture(win);
+    const doc = frame.contentDocument;
+    await tap(doc.querySelector('.dfg-play'), { win });
+    win.g.kick(0, -100);
+    await until(() => win.g.state.flying === false && win.g.state.shielded, 4000);
+    await wait(150);
+    const box = doc.querySelector('.dfg-stats').getBoundingClientRect();
+    const stats = [...doc.querySelectorAll('.dfg-stat')];
+    const out = stats.filter((st) => { const r = st.getBoundingClientRect(); return r.left < box.left - 0.5 || r.right > box.right + 0.5; });
+    const kickText = stats.find((st) => /kick/i.test(st.textContent))?.textContent ?? '';
+    check(`${w} px with the shield counting (${kickText.replace(/kick/i, '')}): all ${stats.length} stats in sight`, stats.length === 5 && out.length === 0, out.map((st) => st.textContent).join(', '));
+    const size = parseFloat(doc.querySelector('.dfg-stats').style.getPropertyValue('--stat')) || 20;
+    if (narrow) check(`${w} px: the stats shrank to fit (${size} px), not below 12`, size < 20 && size >= 12);
+    else check(`${w} px: the stats keep their full 20 px`, size === 20);
+    win.g.stop();
+    frame.remove();
   }
 
   check('no errors', errors.length === 0, errors[0]);

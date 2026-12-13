@@ -41,10 +41,10 @@ function addStyle() {
       background: radial-gradient(circle, ${C['mood-coral']} 1.6px, transparent 2px) 0 50% / 8px 4px repeat-x; }
     .dfg-title { font: 18px ${DISPLAY}; letter-spacing: 0.5px; white-space: nowrap; }
     .dfg-grad { background: ${GRADIENT}; -webkit-background-clip: text; background-clip: text; color: transparent; }
-    .dfg-stats { flex: 1; display: flex; gap: 10px; justify-content: center; min-width: 0; overflow: hidden; }
+    .dfg-stats { flex: 1; display: flex; gap: calc(var(--stat, 20px) * 0.5); justify-content: safe center; min-width: 0; overflow: hidden; }
     .dfg-stat { display: flex; flex-direction: column; align-items: center; line-height: 1; }
-    .dfg-stat small { font: 500 10px ${TEXT}; letter-spacing: 1px; text-transform: uppercase; color: ${C['ink-muted']}; margin-bottom: 3px; }
-    .dfg-stat b { font: 20px ${DISPLAY}; font-weight: normal; white-space: nowrap; transition: transform 0.15s; }
+    .dfg-stat small { font: 500 calc(var(--stat, 20px) * 0.5) ${TEXT}; letter-spacing: calc(var(--stat, 20px) * 0.05); text-transform: uppercase; color: ${C['ink-muted']}; margin-bottom: 3px; }
+    .dfg-stat b { font: var(--stat, 20px) ${DISPLAY}; font-weight: normal; white-space: nowrap; transition: transform 0.15s; }
     .dfg-stat b.pop { transform: scale(1.35); }
     .dfg-btns { display: flex; gap: 8px; }
     .dfg-btn { width: 40px; height: 40px; border-radius: 50%; padding: 0; border: 1.5px solid ${C['rim-strong']}; font: 18px ${TEXT};
@@ -87,6 +87,7 @@ function addStyle() {
 
 export function createKit({ host, face, name }) {
   const added = [];
+  const stops = [];   // undo steps for stop() besides removing elements
   let audio = null;
   addStyle();
 
@@ -156,6 +157,19 @@ export function createKit({ host, face, name }) {
       bar.addEventListener('pointerdown', (e) => e.stopPropagation());
       bar.addEventListener('pointerup', (e) => e.stopPropagation());
       kit.add(bar);
+      // The stats shrink (20 px down to 12 px) until they all fit, so a value
+      // growing (a shield countdown, a long score) never pushes one out of
+      // sight; they grow back when there is room again.
+      const fitStats = () => {
+        let size = 20;
+        mid.style.setProperty('--stat', `${size}px`);
+        while (size > 12 && mid.scrollWidth > mid.clientWidth + 0.5) {
+          size -= 1;
+          mid.style.setProperty('--stat', `${size}px`);
+        }
+      };
+      addEventListener('resize', fitStats);
+      stops.push(() => removeEventListener('resize', fitStats));
       return {
         el: bar, buttons: btns, height: 52,
         set(key, value) {
@@ -164,13 +178,15 @@ export function createKit({ host, face, name }) {
           const text = String(value);
           if (el.textContent === text) return;
           el.textContent = text;
+          fitStats();
           el.classList.remove('pop');
           void el.offsetWidth;
           el.classList.add('pop');
           clearTimeout(el.popT);
           el.popT = setTimeout(() => el.classList.remove('pop'), 150);
         },
-        html(key, html) { if (values[key]) values[key].innerHTML = html; },
+        html(key, html) { if (values[key]) { values[key].innerHTML = html; fitStats(); } },
+        get statSize() { return parseFloat(mid.style.getPropertyValue('--stat')) || 20; },
       };
     },
 
@@ -285,6 +301,7 @@ export function createKit({ host, face, name }) {
     stop() {
       for (const el of added) el.remove();
       added.length = 0;
+      for (const f of stops.splice(0)) f();
       for (const k of ['position', 'width', 'height', 'left', 'top', 'transform', 'opacity', 'transition', 'filter']) face.style[k] = '';
       audio?.close?.().catch(() => {});
       audio = null;
