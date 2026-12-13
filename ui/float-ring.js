@@ -11,6 +11,7 @@
 //   const ring = createFloatRing({ items: [{ id, icon, label, run, hold, tap, on }], card });
 //   ring.open() / ring.close()     show it (the page also sets html.float-menu)
 //   ring.setItems(items)           another layer of discs (Mood's moods, Back)
+//   ring.shade(on)                 the halo alone, also while the ring is closed
 //   ring.set(id, { on, icon, label })
 //   ring.button(id)                the disc, for tests
 //   ring.song({ title, sub, progress, playing })   the song card under the ring
@@ -149,10 +150,10 @@ export function createFloatRing({ items, card = null, doc = document, dotColour 
     a: rnd() * Math.PI * 2, r: Math.sqrt(rnd()), w: (rnd() - 0.5) * 0.25,
     drift: rnd() * Math.PI * 2, size: 0.6 + rnd() * 1.4, tw: rnd() * Math.PI * 2, tws: 0.6 + rnd() * 2,
   }));
-  let raf = 0, last = 0, shown = false;
+  let raf = 0, last = 0, shown = false, shaded = false;
   function frame(now) {
     raf = 0;
-    if (!shown || !g) return;
+    if (!(shown || shaded) || !g) return;
     raf = win.requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - (last || now)) / 1000);
     last = now;
@@ -193,8 +194,15 @@ export function createFloatRing({ items, card = null, doc = document, dotColour 
     close() {
       shown = false;
       el.classList.remove('open');
-      halo.classList.remove('open');
+      halo.classList.toggle('open', shaded);
     },
+    // The halo alone, with the ring closed (the singer's Modes › Shade behind the small face).
+    shade(on) {
+      shaded = !!on;
+      halo.classList.toggle('open', shown || shaded);
+      if (shaded && !raf) { last = 0; raf = win.requestAnimationFrame(frame); }
+    },
+    get shaded() { return shaded; },
     get isOpen() { return shown; },
     set(id, { on, icon, label } = {}) {
       const b = buttons.get(id);

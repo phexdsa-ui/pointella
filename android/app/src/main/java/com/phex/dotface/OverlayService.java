@@ -840,11 +840,14 @@ public class OverlayService extends Service {
     }
 
     /** Singer › Over apps: the singer, see-through, over every app (SingerOverlay). */
-    private void openSingerOverlay() {
+    private void openSingerOverlay() { openSingerOverlay(false); }
+
+    /** big: straight to the big singer face with its ring (Singer › Big singer). */
+    private void openSingerOverlay(boolean big) {
         if (frame == null || singerOverlay == null || singerOverlay.showing()) return;
         if (!away) goAway(); // away already when it comes from the full screen singer
         try {
-            singerOverlay.show();
+            singerOverlay.show(big);
         } catch (RuntimeException e) {
             comeBack();
             Toasts.show(this, "The singer did not open: " + e.getMessage());
@@ -1228,6 +1231,8 @@ public class OverlayService extends Service {
         }
         @JavascriptInterface public void singer() { main.post(OverlayService.this::openSinger); }
         @JavascriptInterface public void singerOverlay() { main.post(OverlayService.this::openSingerOverlay); }
+        /** Singer › Big singer: the singer over apps, opening as the big face with its ring. */
+        @JavascriptInterface public void singerBig() { main.post(() -> openSingerOverlay(true)); }
         @JavascriptInterface public void wander(boolean on) { main.post(() -> setWander(on)); }
         @JavascriptInterface public void setDarkness(int percent) {
             main.post(() -> {
