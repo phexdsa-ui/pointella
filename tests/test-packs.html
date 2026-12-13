@@ -1,0 +1,211 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella packs test</title>
+<!--
+  Packs: add-ons downloaded on their own (src/app/packs.js, Packs.java).
+  The floater with a fake app that records calls, tapped like a person:
+    1. nothing installed: Games has no Herd Guard; Settings › Packs looks
+       for the catalog and lists Herd Guard to get; Get asks the app
+    2. installed: Herd Guard in Games, tapped it starts from packs/herd/
+    3. a changed zip offers Update, a pack for a newer app says so,
+       Remove is held 1 s; a pack that does not load ends the game mode
+    4. in a browser every pack in packs/list.js is there, and Settings has
+       no Packs (app only)
+    5. packs/list.js: each pack's pack.json matches its folder and its
+       module has the game
+  The app's side (download, SHA-256 check, safe unzip, serving) is
+  PacksTest in android/shell; downloading from the release needs a phone.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<div id="frames"></div>
+<script type="module">
+import { createChecks, wait, until, tap, openOverlay, frameErrors, keepStorage } from './test-touch.js';
+import { PACK_IDS } from '../packs/list.js';
+import { BRIDGE } from '../src/app/packs.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+const holder = document.getElementById('frames');
+
+function driver(frame) {
+  const win = () => frame.contentWindow, doc = () => frame.contentDocument;
+  const has = (cls) => doc().documentElement.classList.contains(cls);
+  const labelOf = (b) => b.textContent.slice(b.querySelector('b')?.textContent.length ?? 0).trim();
+  const big = () => [...doc().querySelectorAll('#menu button:not(.small)')];
+  const labels = () => big().map(labelOf);
+  const button = (label) => big().find((b) => labelOf(b) === label);
+  return {
+    win, doc, has, labels, button,
+    async open() {
+      win().dotface.menu(true, 120);
+      if (win().Android) win().dotface.opened();
+      await until(() => has('open'), 2000);
+      await wait(700);
+    },
+    async press(label, { hold = 0 } = {}) {
+      const b = button(label);
+      if (!b) return false;
+      await tap(b, { win: win(), hold });
+      await wait(1000);
+      return true;
+    },
+    async close() {
+      if (!has('open')) return;
+      win().dotface.menu(false);
+      await wait(300);
+    },
+  };
+}
+
+const SHA = 'a'.repeat(64), SHA2 = 'b'.repeat(64);
+const HERD = { id: 'herd', title: 'Herd Guard', icon: '🐄', version: 1, bridge: 1, kind: 'game', entry: 'herd-guard.js', export: 'createHerdGuard' };
+const offered = (extra = {}) => ({ ...HERD, file: 'herd.zip', sha256: SHA, size: 1000, ...extra });
+
+let frame;
+const calls = [];
+let state = { bridge: 1, installed: [], catalog: null, busy: '' };
+const note = (name, value) => (...args) => { calls.push([name, ...args]); return typeof value === 'function' ? value(...args) : value; };
+const called = (name) => calls.filter((c) => c[0] === name);
+const app = {
+  closeMenu: (...a) => { calls.push(['closeMenu', ...a]); setTimeout(() => frame?.contentWindow?.dotface?.menu(false), 30); },
+  gameOver: (...a) => { calls.push(['gameOver', ...a]); setTimeout(() => frame?.contentWindow?.dotface?.menu(false), 30); },
+  quit: note('quit'), openSettings: note('openSettings'), update: note('update'),
+  camera: note('camera', false), mic: note('mic', false), toast: note('toast'), game: note('game'),
+  wander: note('wander'), setDarkness: note('setDarkness'), openDice: note('openDice'),
+  toolsState: note('toolsState', 'ready'), toolsPeek: note('toolsPeek'),
+  toolsGames: note('toolsGames', JSON.stringify({ list: [], onlyGames: true })),
+  discordState: note('discordState', JSON.stringify({ access: false })),
+  packs: note('packs', () => JSON.stringify(state)),
+  packCatalog: note('packCatalog'),
+  packInstall: note('packInstall'),
+  packRemove: note('packRemove'),
+};
+// What the app does after its work: tells the page (Packs.state).
+const tell = (s) => { state = { ...state, ...s }; frame.contentWindow.dotface.packs(JSON.stringify(state)); };
+
+try {
+  // ======================= 1. nothing installed =======================
+  section('nothing installed yet');
+  frame = await openOverlay({ app, parent: holder });
+  const f = driver(frame);
+  await f.open();
+  await f.press('Games');
+  check('Games has no Herd Guard yet', !f.labels().includes('Herd Guard') && f.labels().includes('Pool'), f.labels().join(', '));
+  await f.press('Back');
+  await f.press('Settings');
+  check('Settings has Packs', f.labels().includes('Packs'), f.labels().join(', '));
+  await f.press('Packs');
+  check('Packs asks the app for the catalog', called('packCatalog').length === 1);
+  check('... and says it is looking', f.labels().includes('Looking…'), f.labels().join(', '));
+  tell({ catalog: [offered()] });
+  await wait(900);
+  check('the catalog arrives: Herd Guard to get', f.labels().includes('Herd Guard · Get'), f.labels().join(', '));
+  await f.press('Herd Guard · Get');
+  check('its ring: Get and Back', f.labels().includes('Get Herd Guard') && f.labels().includes('Back') && !f.labels().includes('Remove'), f.labels().join(', '));
+  await f.press('Get Herd Guard');
+  check('Get asks the app to install it', JSON.stringify(called('packInstall').at(-1)) === '["packInstall","herd"]');
+
+  // ======================= 2. installed =======================
+  section('installed');
+  tell({ installed: [{ ...HERD, sha256: SHA }] });
+  await f.close();
+  await f.open();
+  await f.press('Games');
+  check('Games now has Herd Guard', f.labels().includes('Herd Guard'), f.labels().join(', '));
+  await f.press('Herd Guard');
+  check('tapping it asks the app for the full screen', JSON.stringify(called('game').at(-1)) === '["game","herd"]');
+  f.win().dotface.gameStart('herd');
+  check('the app says go: Herd Guard starts from its pack', !!await until(() => f.has('game'), 8000));
+  check('... with its start card', !!await until(() => f.doc().querySelector('.dfg-screen'), 3000));
+  const x = [...f.doc().querySelectorAll('.dfg-screen button')].find((b) => /✕|Back|Exit/i.test(b.textContent));
+  if (x) await tap(x, { win: f.win() });
+  await until(() => !f.has('game'), 3000);
+  check('it ends like any game', !f.has('game'), x ? 'tapped ' + x.textContent : 'no exit button');
+  await wait(400);
+
+  // ======================= 3. update, newer app, remove, broken =======================
+  section('update, a newer app, remove');
+  tell({ catalog: [offered({ sha256: SHA2, version: 2 })] });
+  await f.close();
+  await f.open();
+  await f.press('Settings');
+  await f.press('Packs');
+  check('a changed zip: Herd Guard · Update', f.labels().includes('Herd Guard · Update'), f.labels().join(', '));
+  await f.press('Herd Guard · Update');
+  check('its ring: Update, Play, Remove', ['Update', 'Play', 'Remove'].every((l) => f.labels().includes(l)), f.labels().join(', '));
+  const before = called('packInstall').length;
+  await f.press('Update');
+  check('Update asks the app again', called('packInstall').length === before + 1);
+  await f.close();
+  await f.open();
+  await f.press('Settings');
+  await f.press('Packs');
+  check('while it works the pack says so', f.labels().includes('Herd Guard …'), f.labels().join(', '));
+  tell({}); // the app is done (here: the download failed, still the old one)
+  await wait(900);
+  check('... and is back once the app is done', f.labels().includes('Herd Guard · Update'), f.labels().join(', '));
+  await f.press('Herd Guard · Update');
+  const tapped = await f.press('Remove');
+  check('a tap on Remove does nothing', tapped && called('packRemove').length === 0);
+  await wait(500); // it says Hold for a moment
+  const pressed = await f.press('Remove', { hold: 1300 });
+  check('held 1 s, Remove asks the app', JSON.stringify(called('packRemove').at(-1)) === '["packRemove","herd"]', pressed + ' ' + f.labels().join(', ') + ' ' + JSON.stringify(calls.slice(-4)));
+  tell({ installed: [], catalog: [offered({ bridge: BRIDGE + 1 })] });
+  await f.close();
+  await f.open();
+  await f.press('Settings');
+  await f.press('Packs');
+  check('a pack for a newer app says so', f.labels().includes('Herd Guard · Needs a newer app'), f.labels().join(', '));
+  await f.press('Herd Guard · Needs a newer app');
+  check('... and offers to update Pointella, not the pack', f.labels().includes('Update Pointella first') && !f.labels().includes('Get Herd Guard'), f.labels().join(', '));
+  await f.close();
+  tell({ installed: [{ id: 'ghost', title: 'Ghost', kind: 'game', entry: 'missing.js', export: 'createGhost', bridge: 1 }], catalog: [] });
+  const overs = called('gameOver').length;
+  await f.win().dotface.gameStart('ghost');
+  await wait(400);
+  check('a pack that does not load: no game', !f.has('game'));
+  check('... the person is told, and the app ends the full screen', called('toast').some((c) => /ghost did not load/.test(c[1])) && called('gameOver').length === overs + 1, JSON.stringify(called('toast').at(-1)));
+  check('no errors in the floater', frameErrors(frame).length === 0, frameErrors(frame)[0]);
+  frame.remove();
+
+  // ======================= 4. browser =======================
+  section('in a browser');
+  frame = await openOverlay({ query: '?dots=3000&idle=0', parent: holder });
+  const b = driver(frame);
+  await wait(600);
+  await b.open();
+  await b.press('Games');
+  check('every pack is there: Herd Guard in Games', b.labels().includes('Herd Guard'), b.labels().join(', '));
+  await b.press('Back');
+  await b.press('Settings');
+  check('Settings has no Packs (app only)', !b.labels().includes('Packs'), b.labels().join(', '));
+  check('no errors in the floater', frameErrors(frame).length === 0, frameErrors(frame)[0]);
+  frame.remove();
+
+  // ======================= 5. the repo's packs =======================
+  section('packs/list.js');
+  check('it lists packs', PACK_IDS.length > 0, PACK_IDS.join());
+  for (const id of PACK_IDS) {
+    const p = await (await fetch(`../packs/${id}/pack.json`, { cache: 'no-store' })).json().catch(() => null);
+    check(`${id}: pack.json names its folder`, p?.id === id, JSON.stringify(p));
+    check(`${id}: title, icon, kind, a whole version`, !!p?.title && !!p?.icon && p?.kind === 'game' && Number.isInteger(p?.version), JSON.stringify(p));
+    check(`${id}: fits this floater (bridge ${BRIDGE})`, (p?.bridge ?? 1) <= BRIDGE);
+    const mod = await import(`../packs/${id}/${p?.entry}`).catch((e) => ({ error: e }));
+    check(`${id}: its module has ${p?.export}`, typeof mod[p?.export] === 'function', mod.error?.message);
+  }
+} catch (err) {
+  check('the test itself ran to the end', false, err?.stack ?? String(err));
+} finally {
+  frame?.remove();
+  delete window.fakeApp;
+  restore();
+  t.done();
+}
+</script>

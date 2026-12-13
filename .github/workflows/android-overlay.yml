@@ -1,7 +1,8 @@
 # Builds the Android apps (android/: app = Pointella, dice = the dice app,
 # shell = what they share) and puts the APKs where a phone can download them:
 #   main     -> release "app" (pointella.apk; was "overlay" before 2026-12-08)
-#               and release "dice" (pointella-dice.apk)
+#               and release "dice" (pointella-dice.apk), and release "packs"
+#               (one zip per pack of packs/ + packs.json, Settings › Packs)
 #   branches -> pre-release "preview-<branch>" with both APKs (one per branch,
 #               replaced on every build of that branch; claude/ is left out of
 #               the name), so two branches building at once never overwrite
@@ -18,6 +19,7 @@ on:
       - '**.css'
       - 'src/**'
       - 'media/**'
+      - 'packs/**'
       - '.github/workflows/android-overlay.yml'
   workflow_dispatch:
 
@@ -85,6 +87,10 @@ jobs:
       - name: Build APK
         run: gradle -p android assembleDebug --no-daemon
 
+      # Add-ons downloaded on their own (packs/, Packs.java): a zip each + the catalog.
+      - name: Build packs
+        run: python3 -I android/tools/build-packs.py packs packs-out
+
       - name: Name the APKs
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk pointella.apk
@@ -96,6 +102,7 @@ jobs:
           path: |
             pointella.apk
             pointella-dice.apk
+            packs-out/*
 
       - name: Publish for download
         env:
@@ -104,6 +111,10 @@ jobs:
           VC=$((10000 + GITHUB_RUN_NUMBER))
           if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
             TAG=app; TITLE="Pointella"; PRE=""; FILES="pointella.apk"
+            gh release delete packs --cleanup-tag --yes || true
+            gh release create packs packs-out/* --latest=false \
+              --target "$GITHUB_SHA" --title "Pointella packs" \
+              --notes "Built from ${GITHUB_SHA::7}. Add-ons for Pointella: get them in the floater, Settings › Packs. packs.json lists them with each zip's size and SHA-256, which the app checks."
             gh release delete dice --cleanup-tag --yes || true
             gh release create dice pointella-dice.apk --latest=false \
               --target "$GITHUB_SHA" --title "Pointella Dice" \
