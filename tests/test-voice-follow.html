@@ -1,0 +1,227 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella AI voice follows the song test</title>
+<!--
+  In the app, a song without its split voice is split by the app's AI voice
+  filter (the network Listen along uses) a few seconds ahead as it plays,
+  and the mouth follows that voice (Phex: the live light filter got songs
+  from the free library "quite a bit wrong"; "we need a more capable fast
+  model"). The app is faked here: a window.AndroidSing-like bridge whose
+  "network" calls everything voice, so what goes in comes back.
+  Checks: only a few seconds ahead are sent, not the whole song; the voice
+  comes back in step and spectrum() reads it at the song's time (null before);
+  a seek far away starts again there; a whole-song Split voice takes over and
+  the follower stops without touching it; stop() lets the app go; lip sync
+  follows the given spectrum (the mouth moves with the voice even when the
+  song itself is quiet) and falls back when it has none; the voice track
+  starts it in the app only, not with a voice file, and stops it on a new
+  song; the singer page turns it on.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until } from './test-touch.js';
+import { createCore } from '../src/core/core.js';
+import { createConfig } from '../src/config.js';
+import { PARAMS } from '../src/face/params.js';
+import expression from '../src/plugins/expression.js';
+import lipsync from '../src/plugins/lipsync.js';
+import { createVoiceTrack } from '../ui/voice-track.js';
+import { followInApp, canFollow, useAppSplitter, splitVocals, SPLIT } from '../src/audio/split.js';
+import { SAMPLES } from '../media/samples.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const rate = SPLIT.rate;
+
+// The app's split, faked: the "network" hears everything as voice, at once.
+function fakeApp({ slow = false } = {}) {
+  const app = {
+    starts: 0, closes: 0, jobs: [], job: null,
+    splitStart() {
+      app.job = { pushed: [], length: 0, done: false, id: ++app.starts };
+      app.jobs.push(app.job);
+      return 'ok';
+    },
+    splitPush(b64) {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const st = new Int16Array(bytes.buffer);
+      const job = app.job;
+      for (let i = 0; i < st.length; i += 2) job.pushed.push((st[i] + st[i + 1]) >> 1);
+      if (!slow) job.length = job.pushed.length;
+    },
+    splitEnd() { app.job.done = true; app.job.length = app.job.pushed.length; },
+    splitState() {
+      const j = app.job;
+      return JSON.stringify(j ? { queued: 0, pushed: j.pushed.length, length: j.length, done: j.done, error: '' }
+        : { queued: 0, pushed: 0, length: 0, done: false, error: 'no split' });
+    },
+    splitRead(from, n) {
+      const j = app.job;
+      const part = Int16Array.from(j.pushed.slice(from, Math.min(from + n, j.length)));
+      let text = '';
+      const bytes = new Uint8Array(part.buffer);
+      for (let i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
+      return btoa(text);
+    },
+    splitClose() { app.closes++; app.job = null; },
+  };
+  return app;
+}
+
+const plain = SAMPLES.find((s) => !s.vocals && s.file.includes('lardon')) ?? SAMPLES.find((s) => !s.vocals);
+const context = new AudioContext();
+const followers = [];
+
+try {
+  section('ahead of the song, a few seconds at a time');
+  const app = fakeApp();
+  const song = new Audio(plain.file);
+  await until(() => song.readyState >= 1, 5000);
+  const f = followInApp(song, plain.file, { app, ahead: 6 });
+  followers.push(f);
+  check('it starts following', await until(() => f.state === 'following', 15000), f.state + ' ' + f.error);
+  await wait(400);
+  const sent = app.job.pushed.length / rate;
+  check('only a few seconds ahead are sent (6 s + a second), not the whole song', sent >= 6 && sent <= 7.01, `${sent.toFixed(2)} s of ${song.duration.toFixed(0)} s`);
+  check('spectrum() is null where there is no voice yet (at 0 s a window would start before it)', f.spectrum() === null);
+
+  section('the voice comes back in step');
+  song.currentTime = 3;
+  await until(() => !song.seeking, 3000);
+  await wait(300);
+  const s = f.spectrum();
+  check('at 3 s there is a spectrum, marked clean', !!s && s.clean === true && s.mid.length === 1024, JSON.stringify(s && { clean: s.clean, n: s.mid.length }));
+  // In step: the voice read back is the song itself (the fake network), so its
+  // loudness at 3 s matches the song's own samples there.
+  const ready = f.ready();
+  check('the voice read covers the playing spot', ready.from <= 3 * rate && ready.to >= 3 * rate, JSON.stringify(ready));
+  const loudest = s ? Math.max(...s.mid) : -200;
+  check('the spectrum has sound in it (in dB, as an analyser: below 0, above -100)', loudest < 0 && loudest > -100, loudest.toFixed(1));
+  check('the voice band is where the voice is: more between 200 Hz and 3 kHz than above 11 kHz', (() => {
+    const band = (a, b) => { let m = -200; for (let k = Math.round(a / s.binHz); k < Math.round(b / s.binHz); k++) m = Math.max(m, s.mid[k]); return m; };
+    return band(200, 3000) > band(11000, 20000);
+  })());
+
+  section('a seek far away starts again there');
+  const startsBefore = app.starts;
+  song.currentTime = Math.min(40, song.duration - 10);
+  await until(() => app.starts > startsBefore, 3000);
+  check('a new split in the app', app.starts === startsBefore + 1, `${app.starts}`);
+  const spot = Math.floor(song.currentTime * rate);
+  check('... from just before the new spot (a quarter second, for lip sync\'s window)', f.ready().from <= spot - 2048 && f.ready().from >= spot - rate / 2, JSON.stringify({ ...f.ready(), spot }));
+  await wait(300);
+  check('... and the voice is there again soon', f.spectrum() !== null);
+  const before = app.starts;
+  song.currentTime += 0.5; // a small step within what is there: no restart
+  await wait(400);
+  check('a small seek inside what is there does not start again', app.starts === before);
+
+  section('stop lets the app go');
+  const closes = app.closes;
+  f.stop();
+  check('the app\'s split is closed', app.closes === closes + 1);
+  check('spectrum() is null after stop', f.spectrum() === null);
+
+  section('a whole-song Split voice takes over');
+  const app2 = fakeApp();
+  useAppSplitter(app2);
+  check('canFollow() in the app', canFollow());
+  const song2 = new Audio(plain.file);
+  const f2 = followInApp(song2, plain.file, { app: app2 });
+  followers.push(f2);
+  await until(() => f2.state === 'following', 15000);
+  const job1 = app2.job;
+  const split = splitVocals(await (await fetch(SAMPLES[1].file)).blob());
+  check('while it runs, canFollow() says no', !canFollow());
+  await until(() => f2.state === 'stopped', 3000);
+  check('the follower stops', f2.state === 'stopped', f2.state);
+  const job2 = app2.jobs.at(-1);
+  check('the split got a job of its own', job2 !== job1);
+  const pushedTo2 = job2.pushed.length;
+  await split.catch(() => {});
+  check('the follower never pushed into the split\'s job (it has just the song)', job2.pushed.length >= pushedTo2 && job2.done, `${job2.pushed.length}`);
+  check('after the split, canFollow() again', canFollow());
+  useAppSplitter(null);
+  check('outside the app: canFollow() is false', !canFollow());
+
+  section('lip sync follows the given voice');
+  const core = createCore({ config: createConfig({ seed: 1 }), schema: PARAMS });
+  core.use(expression);
+  core.use(lipsync, { audioContext: context });
+  const P = core.ctx.params;
+  const tick = (sec) => { for (let i = 0; i < Math.round(sec * 120); i++) core.tick(1 / 120); };
+  const quiet = new Audio(plain.file); // paused: the song itself gives nothing
+  core.events.emit('lipsync:play', { element: quiet });
+  // An "ah" at 200 Hz: harmonics with formants around 700 and 1200 Hz.
+  const binHz = rate / 2048;
+  const ah = new Float32Array(1024).fill(-120);
+  for (let h = 1; h * 200 < 5000; h++) {
+    const hz = h * 200, k = Math.round(hz / binHz);
+    const formant = Math.max(-30 * Math.abs(Math.log2(hz / 700)), -30 * Math.abs(Math.log2(hz / 1200))) ;
+    ah[k] = -25 + formant - 6 * Math.log2(h);
+  }
+  let voice = ah;
+  core.events.emit('lipsync:spectrum', { spectrum: () => (voice ? { mid: voice, side: null, binHz, clean: true } : null) });
+  tick(0.5);
+  check('the mouth opens with the followed voice, though the song is silent', P.jawOpen > 0.5, P.jawOpen.toFixed(2));
+  voice = null;
+  tick(0.5);
+  check('no voice there yet: back to the song (silent here): the mouth shuts', P.jawOpen < 0.05, P.jawOpen.toFixed(2));
+  voice = ah;
+  core.events.emit('lipsync:play', { element: quiet });
+  tick(0.5);
+  check('a new lipsync:play ends the followed voice', P.jawOpen < 0.05, P.jawOpen.toFixed(2));
+  core.events.emit('lipsync:spectrum', { spectrum: () => ({ mid: ah, side: null, binHz, clean: true }) });
+  core.events.emit('lipsync:stop');
+  tick(0.5);
+  check('lipsync:stop ends it too', P.jawOpen < 0.05, P.jawOpen.toFixed(2));
+
+  section('the voice track starts it');
+  const emitted = [];
+  const fakeCore = { events: { on: () => () => {}, emit: (type, e) => emitted.push([type, e]) } };
+  const app3 = fakeApp();
+  useAppSplitter(app3);
+  const a1 = new Audio();
+  const track = createVoiceTrack({ core: fakeCore, audio: a1, bar: null, live: true, follow: true });
+  track.setSong(plain.file);
+  track.play();
+  check('in the app, no voice file: a follower and lipsync:spectrum', !!track.follower && emitted.some(([type]) => type === 'lipsync:spectrum'));
+  followers.push(track.follower);
+  const first = track.follower;
+  track.play();
+  check('play again (after a pause): the same follower, not a new one', track.follower === first);
+  const closes3 = app3.closes;
+  await until(() => first.state === 'following', 15000);
+  track.setSong(SAMPLES[0].file, { vocals: SAMPLES[0].vocals ?? SAMPLES[0].file });
+  check('a new song stops it', first.state === 'stopped' && app3.closes > closes3 && !track.follower);
+  emitted.length = 0;
+  track.play();
+  check('a song with its voice file: no follower', !track.follower && !emitted.some(([type]) => type === 'lipsync:spectrum'));
+  const plainTrack = createVoiceTrack({ core: fakeCore, audio: new Audio(), bar: null, live: true });
+  plainTrack.setSong(plain.file);
+  plainTrack.play();
+  check('not told to follow: no follower', !plainTrack.follower);
+  useAppSplitter(null);
+  const browserTrack = createVoiceTrack({ core: fakeCore, audio: new Audio(), bar: null, live: true, follow: true });
+  browserTrack.setSong(plain.file);
+  browserTrack.play();
+  check('outside the app: no follower (the light filter only)', !browserTrack.follower);
+
+  section('the singer turns it on');
+  const page = await (await fetch('./test-sing.html', { cache: 'no-store' })).text();
+  check('test-sing.html makes its voice track with follow: true', /createVoiceTrack\(\{[^}]*follow: true/.test(page));
+} catch (err) {
+  check(`no error: ${err.message}`, false, err.stack?.split('\n')[1]);
+} finally {
+  for (const f of followers) f?.stop();
+  useAppSplitter(null);
+  context.close();
+  t.done();
+}
+</script>

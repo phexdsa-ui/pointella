@@ -18,7 +18,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   splitPush(base64)   16-bit stereo, little-endian, 44.1 kHz
  *   splitEnd()          the song is all there
  *   splitState()        {"queued":n,"pushed":samples,"length":samples,"done":bool,"error":text}
- *   splitRead(from, n)  base64 of the voice, 16-bit mono, little-endian
+ *   splitRead(from, n)  base64 of the voice, 16-bit mono, little-endian; also
+ *                       while it runs (up to length), so a song can be followed as it plays
  *   splitClose()        drop it (also when the page stops a split)
  */
 final class SongSplitJob {
@@ -74,8 +75,9 @@ final class SongSplitJob {
 
     static synchronized String read(int from, int n) {
         SongSplitJob job = current;
-        if (job == null || job.split == null || !job.done) return "";
-        short[] part = job.split.voice(from, n);
+        SongSplit s = job == null ? null : job.split;
+        if (s == null) return "";
+        short[] part = s.voice(from, n);
         byte[] bytes = new byte[part.length * 2];
         for (int i = 0; i < part.length; i++) { bytes[2 * i] = (byte) part[i]; bytes[2 * i + 1] = (byte) (part[i] >> 8); }
         return Base64.encodeToString(bytes, Base64.NO_WRAP);

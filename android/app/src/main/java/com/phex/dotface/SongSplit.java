@@ -9,7 +9,8 @@ package com.phex.dotface;
  *
  * push() takes 16-bit stereo (left, right, left, ...) at 44.1 kHz; finish()
  * lets the last frames out; voice() is the singing voice, 16-bit mono, as
- * long as the song and in step with it.
+ * long as the song and in step with it. length() and voice() may be read
+ * from another thread while it runs (the singer follows the song as it plays).
  */
 final class SongSplit {
     static final int RATE = VoiceSplitter.RATE;
@@ -19,7 +20,7 @@ final class SongSplit {
     private final VoiceSplitter splitter;
     private short[] out = new short[RATE * 30];
     private long made;   // voice samples made so far (with the lead)
-    private long taken;  // song samples pushed
+    private volatile long taken;  // song samples pushed
     private float[] l = new float[0], r = new float[0];
     private boolean finished;
 
@@ -51,10 +52,10 @@ final class SongSplit {
     long pushed() { return taken; }
 
     /** The voice made so far, mono 16-bit, from the song's first sample (at most the song's length). */
-    int length() { return (int) Math.max(0, Math.min(taken, made - LEAD)); }
+    synchronized int length() { return (int) Math.max(0, Math.min(taken, made - LEAD)); }
 
     /** Samples from..from+n of the voice (n is cut to what there is). */
-    short[] voice(int from, int n) {
+    synchronized short[] voice(int from, int n) {
         int len = length();
         int a = Math.max(0, Math.min(from, len)), b = Math.max(a, Math.min(len, from + n));
         short[] part = new short[b - a];
@@ -64,7 +65,7 @@ final class SongSplit {
 
     String timing() { return splitter.timing(); }
 
-    private void voice(float[] left, float[] right, int n) {
+    private synchronized void voice(float[] left, float[] right, int n) {
         for (int i = 0; i < n; i++, made++) {
             long at = made - LEAD;
             if (at < 0) continue;

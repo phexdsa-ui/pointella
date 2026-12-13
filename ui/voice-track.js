@@ -10,6 +10,9 @@
 //   voice.setSong(URL.createObjectURL(file), { file });
 //   audio.addEventListener('play', () => voice.play());
 //
+// follow: in the app, a song without a split voice is split by the app's AI
+// filter a few seconds ahead as it plays (followInApp), and the mouth follows
+// that voice; until it is there, and outside the app, live (below) covers.
 // live: a song without a split voice is split as it plays (lipsync:play live,
 // the live filter Listen along uses), so the mouth follows the singing at once.
 // bar: where the Split voice button, Save voice link and note go (default:
@@ -19,9 +22,9 @@
 // core.events 'voice:status' { state, text, canSplit, saveUrl, saveName }
 // (saveUrl and saveName only when a split made a voice file).
 
-import { splitVocals } from '../src/audio/split.js';
+import { splitVocals, canFollow, followInApp } from '../src/audio/split.js';
 
-export function createVoiceTrack({ core, audio, bar = document.getElementById('bar'), live = false }) {
+export function createVoiceTrack({ core, audio, bar = document.getElementById('bar'), live = false, follow = false }) {
   const vocals = new Audio();
   vocals.preload = 'auto';
   let file = null;      // the song to split: an uploaded File, or a URL
@@ -29,6 +32,8 @@ export function createVoiceTrack({ core, audio, bar = document.getElementById('b
   let busy = false;
   let text = '';        // the line the note shows
   let saveName = '';
+  let follower = null;  // the app's AI filter following this song
+  const unfollow = () => { follower?.stop(); follower = null; };
 
   const button = document.createElement('button');
   button.textContent = 'Split voice';
@@ -96,6 +101,7 @@ export function createVoiceTrack({ core, audio, bar = document.getElementById('b
   }
 
   function setSong(src, { vocals: voiceSrc = null, file: upload = null } = {}) {
+    unfollow();
     audio.src = src;
     file = upload ?? src; // a sample can be split too
     const name = (upload?.name ?? src.split('/').pop()).replace(/\.[^.]+$/, '');
@@ -107,10 +113,15 @@ export function createVoiceTrack({ core, audio, bar = document.getElementById('b
   function play() {
     const voice = vocals.getAttribute('src') ? vocals : null;
     core.events.emit('lipsync:play', { element: audio, vocals: voice, live: live && !voice });
+    if (voice || !follow || !file) return unfollow();
+    if (follower?.state === 'stopped') follower = null; // a failed one stays: no retry for this song
+    if (!follower && canFollow()) follower = followInApp(audio, file);
+    if (follower) core.events.emit('lipsync:spectrum', { spectrum: follower.spectrum });
   }
 
   async function split() {
     if (!canSplit()) return;
+    unfollow();
     busy = true;
     show();
     const was = pauseAll();
@@ -149,5 +160,6 @@ export function createVoiceTrack({ core, audio, bar = document.getElementById('b
     setSong, play, split, vocals, button,
     get state() { return state(); },
     get canSplit() { return canSplit(); },
+    get follower() { return follower; },
   };
 }
