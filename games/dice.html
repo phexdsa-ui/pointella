@@ -478,7 +478,7 @@ const MASK_TH={id:'mask',dark:true,ink:'#ffffff',bg:(g,s)=>fill(g,s,'#000'),edge
 // distance from (u,v) to the edges of a face's outline in texture space
 function polyD(P,u,v){let m=9;for(let i=0;i<P.length;i++){const [ax,ay]=P[i],[bx,by]=P[(i+1)%P.length],dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((u-ax)*dx+(v-ay)*dy)/(dx*dx+dy*dy||1)));m=Math.min(m,Math.hypot(u-ax-t*dx,v-ay-t*dy))}return m}
 function dotGeo(T){const key=tkey(T,'dots');if(dotGeoCache[key])return dotGeoCache[key];
- const S=shape(T.shape),G=S.geo,P=G.attributes.position,N=G.attributes.normal,U=G.attributes.uv,I=G.index,M=128;
+ const S=shape(T.shape),G=S.geo,P=G.attributes.position,N=G.attributes.normal,U=G.attributes.uv,I=G.index,M=256;
  const pos=[],nor=[],col=[],size=[],ph=[],spk=[],r=rng(T.faces.length*97+T.shape.length);
  const groups=G.groups.length?G.groups:[{start:0,count:I?I.count:P.count,materialIndex:0}];
  const vi=j=>I?I.getX(j):j,a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
@@ -489,7 +489,7 @@ function dotGeo(T){const key=tkey(T,'dots');if(dotGeoCache[key])return dotGeoCac
   for(let j=gr.start;j<gr.start+gr.count;j+=3){const ids=[vi(j),vi(j+1),vi(j+2)];a.fromBufferAttribute(P,ids[0]);b.fromBufferAttribute(P,ids[1]);c.fromBufferAttribute(P,ids[2]);
    const t3=b.clone().sub(a).cross(c.clone().sub(a)).length()/2,uv=ids.map(i=>[U.getX(i),U.getY(i)]),t2=Math.abs((uv[1][0]-uv[0][0])*(uv[2][1]-uv[0][1])-(uv[2][0]-uv[0][0])*(uv[1][1]-uv[0][1]))/2;
    if(t2<1e-9)continue;A3+=t3;A2+=t2;tris.push({ids,uv})}
-  if(!A2)return;const ws=Math.min(DOT_STEP,Math.sqrt(A3)/24),st=ws/Math.sqrt(A3/A2),rh=st*.866,seen=new Set();
+  if(!A2)return;const ws=Math.min(DOT_STEP,Math.sqrt(A3)/24),cs=ws/Math.sqrt(A3/A2),st=cs/2,rh=st*.866,seen=new Set(); // Phex: more resolution for the prints: they use a grid twice as fine
   tris.forEach(({ids,uv})=>{const [p0,p1,p2]=uv,d=(p1[1]-p2[1])*(p0[0]-p2[0])+(p2[0]-p1[0])*(p0[1]-p2[1]);
    const v0=Math.min(p0[1],p1[1],p2[1]),v1=Math.max(p0[1],p1[1],p2[1]),u0=Math.min(p0[0],p1[0],p2[0]),u1=Math.max(p0[0],p1[0],p2[0]);
    for(let j=Math.ceil(v0/rh);j*rh<=v1;j++){const off=(j&1)*st/2;for(let i=Math.ceil((u0-off)/st);i*st+off<=u1;i++){const u=i*st+off,v=j*rh,key=i+','+j;if(seen.has(key))continue;
@@ -497,11 +497,11 @@ function dotGeo(T){const key=tkey(T,'dots');if(dotGeoCache[key])return dotGeoCac
     if(l0<-1e-6||l1<-1e-6||l2<-1e-6)continue;seen.add(key);
     const q=new THREE.Vector3(),n=new THREE.Vector3();[l0,l1,l2].forEach((w,m)=>{q.addScaledVector(a.fromBufferAttribute(P,ids[m]),w);n.addScaledVector(b.fromBufferAttribute(N,ids[m]),w)});n.normalize();
     const x=Math.min(M-1,Math.max(0,Math.round(u*M))),y=Math.min(M-1,Math.max(0,Math.round((1-v)*M))),o=(y*M+x)*4,R=px[o],Gc=px[o+1],B=px[o+2],lum=Math.max(R,Gc,B)/255;
-    const edge=S.box?(n.dot(F.n)<.985||Math.min(u,1-u,v,1-v)<st*1.2):polyD(F.uv,u,v)<st*1.25;
+    const edge=S.box?(n.dot(F.n)<.985||Math.min(u,1-u,v,1-v)<cs*1.2):polyD(F.uv,u,v)<cs*1.25;
     // Phex: the light sits on the edges and the prints; the body stays dark
-    let cc,sz,sp;if(lum>.4){cc=Math.min(R,Gc,B)>190?glow:new THREE.Color(R/255,Gc/255,B/255).multiplyScalar(1.25);sz=ws*1.25;sp=1}
-    else if(edge){cc=rim;sz=ws*1.15;sp=.85}
-    else if(i%3||j%3)continue;else if(r()<.05){cc=new THREE.Color(MOOD[Math.floor(r()*MOOD.length)]).multiplyScalar(.6);sz=ws;sp=.4}else{cc=night;sz=ws*.8;sp=0}
+    let cc,sz,sp;if(lum>.4){cc=Math.min(R,Gc,B)>190?glow:new THREE.Color(R/255,Gc/255,B/255).multiplyScalar(1.25);sz=ws*.68;sp=1}
+    else if(edge){if((i&1)||(j&1))continue;cc=rim;sz=ws*1.15;sp=.85}
+    else if(i%6||j%6)continue;else if(r()<.05){cc=new THREE.Color(MOOD[Math.floor(r()*MOOD.length)]).multiplyScalar(.6);sz=ws;sp=.4}else{cc=night;sz=ws*.8;sp=0}
     pos.push(q.x,q.y,q.z);nor.push(n.x,n.y,n.z);col.push(cc.r,cc.g,cc.b);size.push(sz);ph.push(r());spk.push(sp)}}})});
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
  g.setAttribute('aColor',new THREE.Float32BufferAttribute(col,3));g.setAttribute('aSize',new THREE.Float32BufferAttribute(size,1));g.setAttribute('aPhase',new THREE.Float32BufferAttribute(ph,1));g.setAttribute('aSpark',new THREE.Float32BufferAttribute(spk,1));
