@@ -286,7 +286,9 @@ final class RecipeTeach {
                         Step s = new Step();
                         s.x = x; s.y = y; s.find = find[0]; s.tap = plain[0]; s.patch = patch;
                         steps.add(s);
-                        if (patch.isEmpty()) BrandToast.show(ctx, "No picture of this step (screen not readable): it will tap after a pause", Brand.MOOD_AMBER);
+                        if (patch.isEmpty() && !s.tap) BrandToast.show(ctx, "No picture of this step (screen not readable): it will tap after a pause", Brand.MOOD_AMBER);
+                        if (!s.tap && !patch.isEmpty()) tools.showSaved(x, y); // what it will look for
+                        pill.picture(s.tap ? "" : patch, GameTools.PATCH);
                         tools.tapThrough(x, y, () -> root.postDelayed(showAgain, 250));
                     });
                 }, 120); // the layer is off the screen before it is read
@@ -305,6 +307,8 @@ final class RecipeTeach {
         undo.setOnClickListener(v -> {
             if (steps.size() > kept) steps.remove(steps.size() - 1);
             else if (kept == 0) { avatar[0] = ""; avatarAt[0] = avatarAt[1] = -1; who[0] = null; }
+            Step last = steps.isEmpty() ? null : steps.get(steps.size() - 1);
+            pill.picture(last == null || last.tap ? "" : last.patch, GameTools.PATCH);
             paint.run();
         });
         cancel.setOnClickListener(v -> { unfocus.run(); close.run(); });

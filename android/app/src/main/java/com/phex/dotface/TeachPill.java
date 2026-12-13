@@ -31,6 +31,7 @@ final class TeachPill {
     private final float density;
     private final LinearLayout bar;
     private final TextView count, hint;
+    private final android.widget.ImageView picture;
     private final Runnable fold;
 
     TeachPill(Context ctx, FrameLayout layer) {
@@ -71,6 +72,15 @@ final class TeachPill {
         count.setMinWidth(dp(36));
         count.setContentDescription("Taps so far; tap for help");
         bar.addView(count, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)));
+
+        // The last step's picture, as the search sees it (Phex 2026-12-13: "make search show what it searches").
+        picture = new android.widget.ImageView(ctx);
+        picture.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        picture.setContentDescription("What the last step looks for");
+        picture.setVisibility(View.GONE);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(40), dp(40));
+        plp.setMargins(dp(2), 0, dp(4), 0);
+        bar.addView(picture, plp);
 
         // The explanation folds into a .pt-panel.
         hint = new TextView(ctx);
@@ -119,6 +129,20 @@ final class TeachPill {
     }
 
     void count(int n) { count.setText(String.valueOf(n)); }
+
+    /** The last step's grey picture (base64, size x size), or none. */
+    void picture(String b64, int size) {
+        int[] px = null;
+        try { px = SearchMarks.thumb(android.util.Base64.decode(b64 == null ? "" : b64, android.util.Base64.NO_WRAP), size); }
+        catch (IllegalArgumentException ignored) { }
+        if (px == null) { picture.setVisibility(View.GONE); return; }
+        android.graphics.drawable.BitmapDrawable d = new android.graphics.drawable.BitmapDrawable(ctx.getResources(),
+                android.graphics.Bitmap.createBitmap(px, size, size, android.graphics.Bitmap.Config.ARGB_8888));
+        d.setFilterBitmap(false); // crisp pixels
+        picture.setImageDrawable(d);
+        picture.setVisibility(View.VISIBLE);
+        place();
+    }
 
     /** Hidden while a dialog of the layer is open (it was drawn over the name box). */
     void visible(boolean on) {
