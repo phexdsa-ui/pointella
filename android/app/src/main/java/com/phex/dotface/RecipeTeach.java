@@ -67,6 +67,8 @@ final class RecipeTeach {
         }
         int kept = steps.size(); // the steps it came with: undo stops there
         if (from != null) avatar[0] = from.optString("avatar");
+        // The portrait's grey picture and spot: how a switch sees who the game is on (SwitchPlan.who).
+        JSONObject[] who = { from == null ? null : from.optJSONObject("who") };
 
         FrameLayout root = new FrameLayout(ctx) {
             final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG), num = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -191,7 +193,7 @@ final class RecipeTeach {
             String first = "Start on another account in " + gameLabel
                     + (google.isEmpty() ? "" : " (signed in with " + google + ")") + ": the steps switch from there to this one. ";
             pill.hint(busy[0] ? (saveNext[0] ? "Reading the screen, then saving…" : "Reading the screen…")
-                    : avatarNext[0] ? "Tap your character: its square becomes the button's picture."
+                    : avatarNext[0] ? "Tap your portrait on the game's main screen (top left): it becomes the button's picture, and it is how Pointella sees which account the game is on."
                     : (kept > 0 ? "Its " + kept + " steps ran. Tap the steps that come next. " : first) + "Tap each step that switches to this account; each tap goes to the game. "
                     + (find[0] ? "🔍 the next tap's picture is looked for anywhere (accounts that swap places)."
                             : "📍 the next tap waits for the same screen at that spot. Tap 📍 for 🔍.")
@@ -266,9 +268,15 @@ final class RecipeTeach {
                     if (avatarNext[0]) {
                         tools.grabAvatar(x, y, Math.round(64 * density), (url) -> {
                             avatarNext[0] = false;
-                            if (url.isEmpty()) BrandToast.show(ctx, "The screen could not be read (Shizuku?)", Brand.BAD);
-                            else { avatar[0] = url; avatarAt[0] = x; avatarAt[1] = y; }
-                            showAgain.run();
+                            if (url.isEmpty()) { BrandToast.show(ctx, "The screen could not be read (Shizuku?)", Brand.BAD); showAgain.run(); return; }
+                            avatar[0] = url; avatarAt[0] = x; avatarAt[1] = y;
+                            tools.grabPatch(x, y, (patch) -> {
+                                try {
+                                    who[0] = patch.isEmpty() ? null : new JSONObject().put("x", x).put("y", y)
+                                            .put("size", GameTools.PATCH).put("scale", GameTools.SCALE).put("patch", patch);
+                                } catch (JSONException e) { who[0] = null; }
+                                showAgain.run();
+                            });
                         });
                         return;
                     }
@@ -287,7 +295,7 @@ final class RecipeTeach {
         face.setOnClickListener(v -> { avatarNext[0] = !avatarNext[0]; paint.run(); pill.showHint(); });
         undo.setOnClickListener(v -> {
             if (steps.size() > kept) steps.remove(steps.size() - 1);
-            else if (kept == 0) { avatar[0] = ""; avatarAt[0] = avatarAt[1] = -1; }
+            else if (kept == 0) { avatar[0] = ""; avatarAt[0] = avatarAt[1] = -1; who[0] = null; }
             paint.run();
         });
         cancel.setOnClickListener(v -> { unfocus.run(); close.run(); });
@@ -310,6 +318,7 @@ final class RecipeTeach {
                         .put("size", GameTools.PATCH).put("scale", GameTools.SCALE).put("patch", s.patch));
                 JSONObject r = new JSONObject().put("id", id.isEmpty() ? "r" + System.currentTimeMillis() : id).put("name", n)
                         .put("google", google).put("avatar", avatar[0]).put("steps", a);
+                if (who[0] != null) r.put("who", who[0]);
                 tools.saveRecipe(pkg, r);
                 BrandToast.show(ctx, "Saved: " + n + " (" + steps.size() + " steps)", Brand.MOOD_MINT);
             } catch (JSONException e) {
