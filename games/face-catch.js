@@ -10,8 +10,17 @@
 // bounces off the sides, falls back and lands. It is immune to red stars
 // while flying and for 3 seconds after landing (it glows), and it eats what
 // it meets on the way. Kicks are earned (Phex: the shield must not be on all
-// the time): a run starts with 1, every 10 bright dots caught earn one more,
-// 3 at most; the next one is ready once the glow is gone.
+// the time): a run starts with 1, every KICKS.every bright dots caught earn
+// one more, 3 at most; the next one is ready once the glow is gone.
+//
+// The shield wave (Phex's rule): from a kick until the shield ends, no other
+// bright dots fall, only a wave of blue ones, exactly as many as the next
+// kick needs, timed to come down one after another before the shield runs
+// out. Catch every one and the next kick is ready the moment the shield ends;
+// flick right then (a flick up to KICKS.early s before is held for it) and
+// the shield goes on without a gap. Miss one, or flick late, and the face is
+// open to red stars until it earns a kick again. The waves spread wider as
+// the run goes on, so a rushed steer ends the chain sooner or later.
 //
 //   const game = createFaceCatch({ host, face, events, act });
 //   game.stop();
@@ -22,8 +31,11 @@
 
 import { createKit, DISPLAY } from './kit.js';
 
-export const SHIELD = 3;        // seconds of immunity after landing
-export const KICKS = { start: 1, max: 3, every: 10 }; // kicks a run starts with, holds at most, bright dots per new one
+export const SHIELD = 5;        // seconds of immunity after landing
+export const KICKS = { start: 1, max: 3, every: 8, early: 0.25 }; // kicks a run starts with, holds at most, bright dots per new one, s a flick may come early
+// When the shield wave's dots reach the face, after landing: from WAVE.first
+// s after it to WAVE.last s before the shield ends, evenly spaced.
+export const WAVE = { first: 0.5, last: 0.4 };
 // A flick: the finger went up at least FLICK.up px within the last FLICK.ms
 // (so at least 160 px a second), and up by more than slant x sideways (at
 // most about 68° off straight up; the kick itself leans at most 60°).
@@ -51,7 +63,7 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     stats: [['score', 'Score'], ['streak', 'Streak'], ['mult', 'Bonus'], ['hearts', 'Lives'], ['kick', 'Kick']],
     buttons: [['↺', () => newRun()], ['✕', () => events.exit?.()]],
   });
-  const INTRO = 'Drag to catch the bright dots. Dodge the red stars. Flick up anywhere to kick: the face flies, and red stars bounce off it for 3 s after it lands. You start with 1 kick; every 10 bright dots earn another (3 at most).';
+  const INTRO = 'Drag to catch the bright dots. Dodge the red stars. Flick up anywhere to kick: the face flies, and red stars bounce off it for 5 s after it lands. Catch every blue dot that falls meanwhile and the next kick is ready just as the shield ends: flick right then to keep it up.';
   const startScreen = () => kit.screen({ icon: '🌠', title: 'Face catch', sub: INTRO, onPlay: newRun, onExit: () => events.exit?.() });
 
   let W = 0, H = 0, base = 60;
@@ -69,6 +81,11 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
   let shieldUntil = 0;          // t when the shield ends (after landing)
   let kicks = KICKS.start;      // kicks in hand
   let charge = 0;               // bright dots caught towards the next kick
+  let wave = [];                // the shield wave still to come: { at (spawn t), x, vy }
+  let cycleUntil = 0;           // t the kick's flight + shield ends (predicted until landing)
+  let held = null;              // { dx, dy } a flick made just before the shield ends
+  let bare = 0;                 // seconds the face was open to red stars since its first kick (for tests)
+  let kickedOnce = false;
   let trail = null;             // [{ x, y, t }] the finger's last moves, to tell a flick from a drag
   let kicked = false;           // this touch already flicked
   let hintTimer = 0;
@@ -95,6 +112,7 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     drops = []; pops = [];
     score = 0; caught = 0; streak = 0; missed = 0; bestStreak = 0; hearts = 3; t = 0; nextDrop = 0.6; over = false;
     fly = null; shieldUntil = 0; kicks = KICKS.start; charge = 0;
+    wave = []; cycleUntil = 0; held = null; bare = 0; kickedOnce = false;
     act.mood?.('joy', 0.5, 3);
   }
 
@@ -138,6 +156,8 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
   function tryKick(dx, dy) {
     if (over) return;
     if (kickReady()) { kick(dx, dy); return; }
+    // Just before the shield ends, with the next kick earned: held for that moment.
+    if (!fly && kicks > 0 && shieldUntil - t <= KICKS.early) { held = { dx, dy }; return; }
     hint.textContent = fly ? 'Already flying'
       : t < shieldUntil ? `Kick ready in ${Math.ceil(shieldUntil - t)} s`
       : `No kicks · catch ${KICKS.every - charge} more for one`;
@@ -155,6 +175,9 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     const up = Math.sqrt(2 * GRAVITY() * rise) * 1.05;
     fly = { vx: up * Math.tan(a), vy: up, h: 0, spin: 0, turn: Math.sign(a || 1) * 9 };
     kicks--;
+    kickedOnce = true;
+    held = null;
+    planWave();
     act.mood?.('surprise', 1, 1.5);
     kit.tone(300, 0.25, 'triangle', 0.08);
     setTimeout(() => kit.tone(700, 0.2, 'triangle', 0.06), 90);
@@ -180,10 +203,43 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     }
   }
 
+  // How long a kick from the ground stays in the air (flyStep's up and down).
+  function flightTime() {
+    const G = GRAVITY(), top = groundY() - faceW() * 0.6, dt = 1 / 120;
+    let vy = Math.sqrt(2 * G * top) * 1.05, h = 0, time = 0;
+    while (time < 10) {
+      vy -= G * dt; h += vy * dt; time += dt;
+      if (h > top) { h = top; vy = -Math.abs(vy) * 0.3; }
+      if (h <= 0) break;
+    }
+    return time;
+  }
+  const catchY = () => groundY() + faceW() * 0.15;  // the mouth's height on the ground
+  // The shield wave for this kick: just enough blue dots for the next kick,
+  // reaching the mouth one after another between landing and the shield's end.
+  function planWave() {
+    const land = t + flightTime();
+    cycleUntil = land + SHIELD;
+    const n = Math.max(1, KICKS.every - charge);
+    const from = land + WAVE.first, to = cycleUntil - WAVE.last;
+    const reach = W * Math.min(0.6, 0.3 + t / 400);  // how far apart two dots may land, wider later
+    let px = x;
+    wave = [];
+    for (let i = 0; i < n; i++) {
+      const arrive = n === 1 ? to : from + (to - from) * (i / (n - 1));
+      px = Math.min(W - faceW() * 0.45, Math.max(faceW() * 0.45, px + (rng() * 2 - 1) * reach));
+      const fall = catchY() + 20;
+      const vy = Math.max(H * 0.28 * (1 + t / 25), fall / Math.max(0.6, arrive - t));
+      wave.push({ at: arrive - fall / vy, x: px, vy });
+    }
+  }
+  const inCycle = () => !!fly || t < Math.max(shieldUntil, cycleUntil);
+
   // ---------- the rain ----------
   function drop() {
     const level = 1 + t / 25;
-    const bad = rng() < Math.min(0.35, 0.07 + t / 250);
+    // While the shield is up only red stars fall besides the wave.
+    const bad = inCycle() || rng() < Math.min(0.35, 0.07 + t / 250);
     const r = bad ? 11 : 6 + rng() * 6;
     drops.push({
       x: 20 + rng() * (W - 40), y: -20, r, bad,
@@ -204,6 +260,12 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     }
     if (over) return;
     if (t > nextDrop) drop();
+    while (wave.length && t >= wave[0].at) {
+      const w = wave.shift();
+      drops.push({ x: w.x, y: -20, r: 10, bad: false, wave: true, vy: w.vy, vx: 0, hue: 210, spin: 0 });
+    }
+    if (held && kickReady()) kick(held.dx, held.dy);
+    if (kickedOnce && !shielded()) bare += dt;
     const fy = faceY(), fw = faceW();
     // The mouth area: the lower middle of the face; the whole head while flying.
     const mx = x, my = fly ? fy : fy + fw * 0.15, reach = fly ? fw * 0.5 : fw * 0.38;
@@ -386,7 +448,8 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
       kit.stop();
     },
     get state() {
-      return { score, caught, streak, multiplier: multiplier(), hearts, size, over, drops: drops.length, x, flying: !!fly, shielded: shielded(), kickReady: kickReady(), kicks, charge, hint: hint.textContent };
+      return { score, caught, streak, multiplier: multiplier(), hearts, size, over, drops: drops.length, x, flying: !!fly, shielded: shielded(), kickReady: kickReady(), kicks, charge, hint: hint.textContent, t, shieldUntil, bare,
+        wave: wave.length, waveDrops: drops.filter((d) => d.wave && !d.gone).map((d) => ({ x: d.x, y: d.y })), catchY: catchY() };
     },
     kick, // for tests
     eat,  // for tests: as if a bright dot was caught
