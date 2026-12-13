@@ -238,7 +238,7 @@ main[hidden]{display:none}
  <h3>Reading the roll</h3>
  <div class="note">Readers turn the dice into one big line on the table, like Hits 4 or Sum 23 · Crit.</div>
  <div class="rows" id="rReaders"></div>
- <div class="tags" id="rAddReader"><button data-add="sum">+ Sum</button><button data-add="hits">+ Count hits</button><button data-add="tally">+ Symbols</button><button data-add="keep">+ Keep best</button><button data-add="under">+ Roll under</button><button data-add="bust">+ Bust</button><button data-add="chain">+ Chain</button></div>
+ <div class="tags" id="rAddReader"><button data-add="sum">+ Sum</button><button data-add="hits">+ Count hits</button><button data-add="tally">+ Symbols</button><button data-add="keep">+ Keep best</button><button data-add="under">+ Roll under</button><button data-add="bust">+ Bust</button><button data-add="chain">+ Chain</button><button data-add="yacht">+ Yacht</button><button data-add="tenk">+ Ten Thousand</button><button data-add="scc">+ Ship, Captain &amp; Crew</button><button data-add="mia">+ Mia</button></div>
  <label>Face tags <span class="note">shown big when they come up, e.g. 1=Fumble, 20=Crit</span><input id="rTags"></label>
  <label>Roll as <span class="note">two roles that read the roll differently, e.g. Attacker, Defender; empty for none</span><input id="rRoles"></label>
  <h3>Rerolls and dice count</h3>
@@ -302,7 +302,7 @@ const SPECIAL=[
  {id:'d6blue',name:'Blue D6',shape:'d6',body:'#2f6fd6',ink:'#ffffff',faces:['pips:1','pips:2','pips:3','pips:4','pips:5','pips:6'],builtin:true},
  {id:'skull',name:'Skull die',shape:'d6',body:'#e9e4d8',ink:'#1b1b1e',faces:['💀','💀','💀','🛡','🛡',''],builtin:true}];
 // a game: its dice and its rules
-const RULE_DEF={free:false,help:{aside:true,turns:false,score:false,round:false,timer:0},roll:'keep',asideMax:2,perType:{},rerolls:-1,players:['Player 1'],chips:0,chipAll:true,chipOne:true,wild:[],readers:[],tags:[],roles:[],tap:'aside',rerollFaces:[],pool:false,explode:[],split:false,change:false,hide:false,show:{total:true,combos:true,history:true,sound:true,swipe:true,log:true,tower:true}};
+const RULE_DEF={free:false,help:{aside:true,turns:false,score:false,round:false,timer:0},roll:'keep',asideMax:2,perType:{},rerolls:-1,players:['Player 1'],chips:0,chipAll:true,chipOne:true,wild:[],readers:[],tags:[],roles:[],tap:'aside',rerollFaces:[],pool:false,explode:[],split:false,change:false,hide:false,hidden:false,show:{total:true,combos:true,history:true,sound:true,swipe:true,log:true,tower:true}};
 const mkRules=r=>{const o={...structuredClone(RULE_DEF),...structuredClone(r||{})};o.show={...RULE_DEF.show,...(r&&r.show||{})};o.help={...RULE_DEF.help,...(r&&r.help||{})};return o};
 const DEFAULT_SETS=[
  {id:'s1',icon:'🎨',name:'Crosses & pips',dice:['cross','cross','cross','pipq','pipq','pipq'],rules:mkRules({roll:'all',asideMax:2,perType:{cross:1,pipq:1},wild:['x:black','?'],show:{combos:false,history:false,log:false,tower:false}})},
@@ -316,7 +316,14 @@ const DEFAULT_SETS=[
  {id:'c1',icon:'🧙',name:'D20 check',dice:['d20'],rules:mkRules({free:true,help:{aside:false},readers:[{k:'sum',mod:0}],tags:['1=Fumble','20=Crit'],tap:'pick',pool:true,hide:true,change:true,show:{combos:false}})},
  {id:'w1',icon:'🛡️',name:'Skirmish',dice:Array(10).fill('d6'),rules:mkRules({free:true,help:{aside:false},readers:[{k:'chain',stages:'Hit 4+, Wound 4+, Save 5+'}],tap:'pick',rerollFaces:['1'],explode:['6'],pool:true,change:true,show:{combos:false}})},
  {id:'v1',icon:'🆚',name:'Red vs Blue',dice:['d6red','d6red','d6red','d6blue','d6blue','d6blue'],rules:mkRules({free:true,help:{aside:false},readers:[{k:'hits',at:4}],split:true,tap:'pick',pool:true,show:{combos:false}})},
- {id:'g1',icon:'🧺',name:'Dice draft',dice:Array(7).fill('d6'),rules:mkRules({free:true,help:{aside:false,turns:true},players:['Player 1','Player 2','Player 3'],tap:'draft',pool:true,show:{combos:false}})}];
+ {id:'g1',icon:'🧺',name:'Dice draft',dice:Array(7).fill('d6'),rules:mkRules({free:true,help:{aside:false,turns:true},players:['Player 1','Player 2','Player 3'],tap:'draft',pool:true,show:{combos:false}})},
+ // traditional games, free tables: the table reads the roll, the players keep the rules
+ {id:'y1',icon:'⛵',name:'Yacht',dice:Array(5).fill('d6'),rules:mkRules({free:true,help:{aside:true,turns:true,score:true},players:['Player 1','Player 2'],readers:[{k:'yacht'}],show:{combos:false}})},
+ {id:'t1',icon:'🔟',name:'Ten Thousand',dice:Array(6).fill('d6'),rules:mkRules({free:true,help:{aside:true,turns:true,score:true},players:['Player 1','Player 2'],readers:[{k:'tenk'}],show:{combos:false}})},
+ {id:'p1',icon:'🐷',name:'Pig',dice:['d6'],rules:mkRules({free:true,help:{aside:false,turns:true,score:true},players:['Player 1','Player 2'],readers:[{k:'sum'}],tags:['1=Pig! Turn over'],show:{combos:false}})},
+ {id:'l1',icon:'🤥',name:"Liar's dice",dice:Array(5).fill('d6'),rules:mkRules({free:true,help:{aside:false,turns:true},players:['Player 1','Player 2'],readers:[{k:'tally'}],hide:true,hidden:true,show:{combos:false}})},
+ {id:'n1',icon:'🚢',name:'Ship, Captain & Crew',dice:Array(5).fill('d6'),rules:mkRules({free:true,help:{aside:true,turns:true,score:true},players:['Player 1','Player 2'],readers:[{k:'scc'}],show:{combos:false}})},
+ {id:'m1',icon:'🍺',name:'Mia',dice:['d6','d6'],rules:mkRules({free:true,help:{aside:false,turns:true},players:['Player 1','Player 2'],readers:[{k:'mia'}],hide:true,hidden:true,show:{combos:false}})}];
 let store={v:8,custom:[],sets:structuredClone(DEFAULT_SETS),cur:'s1',playing:null};
 try{const s=JSON.parse(localStorage.getItem('dicetable:v2')||'null');if(s&&Array.isArray(s.sets)&&s.sets.length)store=s}catch(e){}
 // older saves: sets had only an aside number
@@ -332,6 +339,8 @@ if(store.v<7){['h1','k1','c1'].forEach(id=>{if(!store.sets.some(x=>x.id==id))sto
 if(store.v<8){['w1','v1','g1'].forEach(id=>{if(!store.sets.some(x=>x.id==id))store.sets.push(structuredClone(DEFAULT_SETS.find(g=>g.id==id)))});const c=store.sets.find(x=>x.id=='c1');if(c&&c.rules){c.rules.hide=true;c.rules.change=true}store.v=8}
 // v9: the Pointella head dice tower, on for every table but Crosses & pips (Phex: just the rolls there)
 if(store.v<9){store.sets.forEach(x=>{if(x.rules&&x.rules.show)x.rules.show.tower=x.id!='s1'});store.v=9}
+// v10: a few traditional dice games
+if(store.v<10){['y1','t1','p1','l1','n1','m1'].forEach(id=>{if(!store.sets.some(x=>x.id==id))store.sets.push(structuredClone(DEFAULT_SETS.find(g=>g.id==id)))});store.v=10}
 store.sets.forEach(x=>{x.rules=mkRules(x.rules)});
 const save=()=>{try{localStorage.setItem('dicetable:v2',JSON.stringify(store))}catch(e){}};
 const types=()=>[...STD,...SPECIAL,...store.custom];
@@ -758,7 +767,7 @@ function trayDie(d){const b=document.createElement('button');b.className='die';c
 
 // turn: which player, how many throws this turn; chips left per player
 let tn={p:0,used:0,round:1},chipsLeft=[],pickOne=false;
-function newGame(){const r=R();tn={p:0,used:0,round:1,role:0,rr:0,stage:0};stopTimer(true);chipsLeft=r.players.map(()=>r.chips);pickOne=false}
+function newGame(){const r=R();tn={p:0,used:0,round:1,role:0,rr:0,stage:0,hidden:!!r.hidden};stopTimer(true);chipsLeft=r.players.map(()=>r.chips);pickOne=false}
 const rerollsLeft=()=>{const r=R();return tn.used==0?1:r.rerolls<0?Infinity:r.rerolls-(tn.used-1)};
 function ui(){
  $('table').classList.toggle('moving',rolling);const leaning=dice.some(d=>!d.aside&&d.reroll),set=curSet(),r=R(),free=!!r.free,h=r.help,ta=dice.filter(d=>!d.aside),as=dice.filter(d=>d.aside),multi=r.players.length>1;
@@ -932,6 +941,28 @@ function readRoll(){const r=R(),dl=dice.filter(d=>!d.reroll);
  if(!r.split)return readGroup(dl,'');
  const kinds=[...new Set(dl.map(d=>d.T.id))],gs=kinds.map(id=>readGroup(dl.filter(d=>d.T.id===id),(typeById(id)||{name:id}).name.replace(/ die$/i,'')));
  return{line:gs.map(g=>g.line).filter(Boolean).join(' vs '),tags:gs.flatMap(g=>g.tags),note:gs[0]?gs[0].note:'',miss:gs.flatMap(g=>g.miss),hits:gs.reduce((a,g)=>a+g.hits,0)}}
+// ---------- traditional dice games: what a roll scores (public-domain games, names kept generic) ----------
+const numsOf=l=>l.map(d=>faceNum(valueOf(d))).filter(v=>v!==null);
+const countsOf=ns=>{const c=[0,0,0,0,0,0,0];ns.forEach(v=>{if(v>=1&&v<=6)c[v]++});return c};
+function yachtScores(ns){const c=countsOf(ns),sum=ns.reduce((a,b)=>a+b,0),o=[];if(ns.length!==5)return o;
+ ['Ones','Twos','Threes','Fours','Fives','Sixes'].forEach((n,i)=>o.push([n,(i+1)*c[i+1]]));
+ o.push(['Full house',c.includes(3)&&c.includes(2)?sum:0]);const four=c.findIndex(x=>x>=4);o.push(['Four of a kind',four>0?four*4:0]);
+ o.push(['Little straight',[1,2,3,4,5].every(v=>c[v]==1)?30:0]);o.push(['Big straight',[2,3,4,5,6].every(v=>c[v]==1)?30:0]);
+ o.push(['Choice',sum]);o.push(['Yacht',c.includes(5)?50:0]);return o}
+function tenkScore(ns){const c=countsOf(ns);let s=0,used=0;
+ if(ns.length==6&&[1,2,3,4,5,6].every(v=>c[v]==1))return{score:1500,used:6,how:'straight'};
+ if(ns.length==6&&c.filter(x=>x==2).length==3)return{score:750,used:6,how:'three pairs'};
+ for(let v=1;v<=6;v++)if(c[v]>=3){s+=(v==1?1000:v*100)*2**(c[v]-3);used+=c[v];c[v]=0}
+ s+=c[1]*100+c[5]*50;used+=c[1]+c[5];return{score:s,used,how:''}}
+function sccRead(ns){const c=countsOf(ns),got=[];for(const v of[6,5,4]){if(c[v]&&got.length==[6,5,4].indexOf(v)){got.push(v);c[v]--}}
+ const cargo=got.length==3?ns.reduce((a,b)=>a+b,0)-15:null;return{got:got.length,cargo}}
+function miaRead(ns){if(ns.length!==2)return'';const [a,b]=[...ns].sort((x,y)=>y-x);return a==2&&b==1?'Mia!':a==b?'Double '+a:''+a+b}
+const SCORERS={
+ yacht:l=>{const o=yachtScores(numsOf(l)).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3);return{line:o.map(([n,v])=>n+' '+v).join(' · ')||'—'}},
+ tenk:l=>{const ns=numsOf(l),t=tenkScore(ns);return{line:t.score?'Scores '+t.score+(t.how?' ('+t.how+')':''):'Bust',note:t.score&&t.used==ns.length?'hot dice: all of them score, roll all six again':''}},
+ scc:l=>{const x=sccRead(numsOf(l));return{line:['Ship','Captain','Crew'].map((n,i)=>n+(x.got>i?' ✓':' –')).join(' · ')+(x.cargo!==null?' · Cargo '+x.cargo:'')}},
+ mia:l=>({line:miaRead(numsOf(l))}),
+};
 function readGroup(all,label){const r=R(),parts=[],miss=[];let note='',hitsN=0;
  for(const rd of r.readers){
   if(rd.k=='sum'){const ns=all.map(d=>faceNum(valueOf(d))).filter(v=>v!==null),m=+rd.mod||0;parts.push('Sum '+(ns.reduce((a,b)=>a+b,0)+m)+(m?` (${m>0?'+':''}${m})`:''))}
@@ -942,6 +973,7 @@ function readGroup(all,label){const r=R(),parts=[],miss=[];let note='',hitsN=0;
    parts.push([...c].filter(([l,n])=>n>0).map(([l,n])=>l+' '+n).join(' · ')||'nothing')}
   else if(rd.k=='keep'){const k=Math.max(1,+rd.n||1),ns=all.map(d=>faceNum(valueOf(d))).filter(v=>v!==null).sort((a,b)=>rd.low?a-b:b-a).slice(0,k);parts.push((rd.low?'Worst ':'Best ')+ns.reduce((a,b)=>a+b,0)+(k>1?` (${ns.join('+')})`:''))}
   else if(rd.k=='under'){const at=+rd.at||0,n=all.filter(d=>{const v=faceNum(valueOf(d));return v!==null&&v<=at}).length;parts.push('Under '+at+': '+n)}
+  else if(SCORERS[rd.k]){const x=SCORERS[rd.k](rd.k=='tenk'?all.filter(d=>!d.aside):all);parts.push(x.line);if(x.note)note=x.note}
   else if(rd.k=='bust'){const lim=Math.max(1,+rd.limit||3),n=all.filter(d=>isFace(d,rd.face||'')).length;parts.push(n>=lim?'BUST':faceLabel(rd.face||'?')+' '+n+'/'+lim)}}
  const tags=new Map();r.tags.forEach(t=>{const [f,l]=t.split('=').map(x=>x.trim());if(!f||!l)return;const n=all.filter(d=>isFace(d,f)).length;if(n)tags.set(l,(tags.get(l)||0)+n)});
  const tg=[...tags].map(([l,n])=>(n>1?n+'× ':'')+l);
@@ -1070,12 +1102,13 @@ function renderRules(){const g=editing,r=g.rules;
  [...$('rChipKinds').children].forEach(b=>b.setAttribute('aria-pressed',!!r[b.dataset.tg]));$('rChipKinds').hidden=r.chips<1;
  [...$('rShow').children].forEach(b=>b.setAttribute('aria-pressed',!!r.show[b.dataset.sh]));
  const two=r.roles.length>1,F=(i,k,lab,v,type='text')=>`<label>${lab}<input data-rf="${i}:${k}" type="${type}" value="${esc(v??'')}"></label>`;
- $('rReaders').innerHTML=r.readers.map((x,i)=>`<div class="reader"><div class="hd">${({sum:'Sum',hits:'Count hits',tally:'Symbols',keep:'Keep best',under:'Roll under',bust:'Bust',chain:'Chain'})[x.k]}<button class="ed" data-rdel="${i}" aria-label="Remove">✕</button></div>`+
+ $('rReaders').innerHTML=r.readers.map((x,i)=>`<div class="reader"><div class="hd">${({sum:'Sum',hits:'Count hits',tally:'Symbols',keep:'Keep best',under:'Roll under',bust:'Bust',chain:'Chain',yacht:'Yacht scores',tenk:'Ten Thousand score',scc:'Ship, Captain & Crew',mia:'Mia value'})[x.k]}<button class="ed" data-rdel="${i}" aria-label="Remove">✕</button></div>`+
   (x.k=='sum'?F(i,'mod','Plus or minus',x.mod||0,'number')
   :x.k=='hits'?F(i,'at','Hit at or above (0 = off)',x.at||0,'number')+F(i,'faces','or these faces',(x.faces||[]).join(', '))+F(i,'dbl','Faces that count double',(x.dbl||[]).join(', '))+(two?F(i,'at2','As '+r.roles[1]+': at or above',x.at2??'','number')+F(i,'faces2','As '+r.roles[1]+': faces',(x.faces2||[]).join(', ')):'')
   :x.k=='tally'?F(i,'cancel','Pairs that cancel, e.g. 💀-🛡',x.cancel||'')
   :x.k=='keep'?F(i,'n','How many dice count',x.n||1,'number')+`<label>Which<span class="seg"><button data-rlow="${i}:0" aria-pressed="${!x.low}">highest</button><button data-rlow="${i}:1" aria-pressed="${!!x.low}">lowest</button></span></label>`
   :x.k=='under'?F(i,'at','Success at or under',x.at||10,'number')
+  :SCORERS[x.k]?'<p class="note">Reads the roll by this game\'s scoring.</p>'
   :x.k=='chain'?F(i,'stages','Stages, e.g. Hit 4+, Wound 3+, Save 5+',x.stages||'Hit 4+, Wound 4+')
   :F(i,'face','Face',x.face||'💀')+F(i,'limit','Bust at',x.limit||3,'number'))+'</div>').join('');
  $('rTags').value=r.tags.join(', ');$('rRoles').value=r.roles.join(', ');$('rRrFaces').value=r.rerollFaces.join(', ');
@@ -1100,7 +1133,7 @@ document.querySelector('#setSheet .panel').addEventListener('click',e=>{const t=
  else if(t.dataset.per){const [id,d]=t.dataset.per.split(':');const max=editing.dice.filter(x=>x===id).length;r.perType[id]=Math.max(-1,Math.min(max,(r.perType[id]??-1)+ +d));if(r.perType[id]<0)delete r.perType[id]}
  else if(t.dataset.tg)r[t.dataset.tg]=!r[t.dataset.tg];
  else if(t.dataset.sh)r.show[t.dataset.sh]=!r.show[t.dataset.sh];
- else if(t.dataset.add){r.readers.push({sum:{k:'sum',mod:0},hits:{k:'hits',at:5,faces:[]},tally:{k:'tally',cancel:''},keep:{k:'keep',n:1},under:{k:'under',at:10},bust:{k:'bust',face:'💀',limit:3},chain:{k:'chain',stages:'Hit 4+, Wound 4+, Save 5+'}}[t.dataset.add])}
+ else if(t.dataset.add){r.readers.push({sum:{k:'sum',mod:0},hits:{k:'hits',at:5,faces:[]},tally:{k:'tally',cancel:''},keep:{k:'keep',n:1},under:{k:'under',at:10},bust:{k:'bust',face:'💀',limit:3},chain:{k:'chain',stages:'Hit 4+, Wound 4+, Save 5+'},yacht:{k:'yacht'},tenk:{k:'tenk'},scc:{k:'scc'},mia:{k:'mia'}}[t.dataset.add])}
  else if(t.dataset.rdel){r.readers.splice(+t.dataset.rdel,1)}
  else if(t.dataset.rlow){const [i,v]=t.dataset.rlow.split(':');r.readers[+i].low=v=='1'}
  else if(t.dataset.tap)r.tap=t.dataset.tap;
@@ -1261,7 +1294,7 @@ else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playi
 new ResizeObserver(layout).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
-window.__dice={save:()=>save(),get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
+window.__dice={save:()=>save(),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
 </script>
 </body>
 </html>
