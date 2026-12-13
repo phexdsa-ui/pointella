@@ -203,12 +203,20 @@ export function createTools({ app, say, react, repaint, relayout, auto = () => {
   // A short tap outside game mode (Phex 2026-12-10): when the app under the
   // face (read at the finger down) is a set-up game, game mode turns on and
   // the tap opens its list. True when it did.
+  let tapWanted = 0; // a short tap the read of the app in front may still be coming for
   function tapGame() {
+    if (mode) return false;
     const top = st.top;
-    if (mode || !top?.pkg || Date.now() - (st.topAt ?? 0) > 4000) return false;
-    if (!isSetUp(top.pkg) || top.pkg === left || PASSING.test(top.pkg) || inSwitch()) return false;
-    autoMode(top);
-    return mode;
+    const fresh = top?.pkg && Date.now() - (st.topAt ?? 0) <= 4000;
+    if (fresh && isSetUp(top.pkg) && top.pkg !== left && !PASSING.test(top.pkg) && !inSwitch()) {
+      tapWanted = 0;
+      autoMode(top);
+      return mode;
+    }
+    // The read asked at this tap's finger down may not be here yet (or this one
+    // is an older tap's): the answer decides when it comes.
+    tapWanted = Date.now();
+    return false;
   }
 
   // Accounts asked for and not yet answered: asked once.
@@ -251,7 +259,15 @@ export function createTools({ app, say, react, repaint, relayout, auto = () => {
       if (ready() && !st.accounts.length) readAccounts();
     } else if (msg.type === 'top') {
       st.top = msg.app ?? null;
-      if (msg.tap) st.topAt = Date.now(); // read at a finger down: tapGame decides on lift
+      if (msg.tap) {
+        st.topAt = Date.now(); // read at a finger down: tapGame decides on lift
+        // The read came after the lift (Phex 2026-12-13: entering game mode by a tap
+        // "broken": the slower read of the app in front lost the race): decide now.
+        if (tapWanted && Date.now() - tapWanted < 2500) {
+          tapWanted = 0;
+          if (tapGame()) app?.openQuick?.();
+        }
+      }
       st.lastAccount = msg.lastAccount ?? st.lastAccount;
       if (checking) { checking = false; autoMode(st.top); }
       // An older app still sends the accounts with every peek.
