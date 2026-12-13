@@ -102,4 +102,19 @@ public class ScreenMatchTest {
         assertFalse("a Facebook slot never restarts", ScreenMatch.needsRestart("", "b@gmail.com"));
         assertFalse(ScreenMatch.needsRestart(null, null));
     }
+
+    /** Phex 2026-12-13: the right account row was "alike" (rows differ only by the name) and the switch restarted. */
+    @Test public void aRowAheadByALittleLeadsButAFullTieDoesNot() {
+        ScreenMatch.Found ahead = new ScreenMatch.Found(500, 800, 6, 9);
+        assertTrue("alike", ahead.alike());
+        assertTrue("but leads", ahead.leads());
+        ScreenMatch.Found tie = new ScreenMatch.Found(500, 800, 6, 6.5);
+        assertTrue(tie.alike());
+        assertFalse("a tie never leads", tie.leads());
+        assertFalse("no match never leads", new ScreenMatch.Found(0, 0, 60, 90).leads());
+        assertTrue("same place", ahead.near(new ScreenMatch.Found(520, 790, 6, 9), 48));
+        assertFalse("moved", ahead.near(new ScreenMatch.Found(500, 1000, 6, 9), 48));
+        assertFalse(ahead.near(null, 48));
+        assertTrue("a few looks, not one", ScreenMatch.LOOKS >= 2);
+    }
 }

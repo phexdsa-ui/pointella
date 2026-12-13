@@ -90,23 +90,16 @@ final class UiScreen {
     static final int SWIPE_MS = 900;
 
     /**
-     * One page of the account list, down (to later rows) or back up, over half
-     * the list, so the rows move by less than what shows and none is skipped.
-     * Fast without a fling (Phex 2026-12-13: "horrible slow"; a quick swipe had
-     * flung past IGLegion0002): the finger goes down, jumps, then rests before
-     * it lifts, so the list has no speed left and stops where the finger did.
-     * Android before 11 has no `input motionevent`: then the old slow swipe.
+     * One page of the account list, down (to later rows) or back up: a slow
+     * drag over 2/5 of the list, so the rows move by less than what shows and
+     * none is skipped, and the list stops when the finger lifts.
+     * (Phex 2026-12-13: a motionevent jump-and-rest scroll made it worse; back to this.)
      */
     static String swipe(int[] list, boolean down) {
         int x = (list[0] + list[2]) / 2, h = list[3] - list[1];
-        int top = list[1] + h / 4, bottom = top + h / 2;
-        int from = down ? bottom : top, to = down ? top : bottom, mid = (from + to) / 2;
-        return "{ input motionevent DOWN " + x + " " + from
-                + " && input motionevent MOVE " + x + " " + mid
-                + " && input motionevent MOVE " + x + " " + to
-                + " && sleep 0.15 && input motionevent MOVE " + x + " " + to
-                + " && input motionevent UP " + x + " " + to + "; } 2>/dev/null"
-                + " || input swipe " + x + " " + from + " " + x + " " + to + " " + SWIPE_MS;
+        int top = list[1] + h * 3 / 10, bottom = top + h * 2 / 5;
+        return down ? "input swipe " + x + " " + bottom + " " + x + " " + top + " " + SWIPE_MS
+                : "input swipe " + x + " " + top + " " + x + " " + bottom + " " + SWIPE_MS;
     }
 
     /** The middle of a node's bounds, for `input tap`. */

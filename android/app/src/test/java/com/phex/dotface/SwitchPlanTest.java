@@ -34,4 +34,10 @@ public class SwitchPlanTest {
         String m = SwitchPlan.missing(3, 4, "Evilz", 30_000);
         assertTrue(m, m.startsWith("Step 3/4 did not show in 30 s (already on Evilz?"));
     }
+
+    @Test public void alikeSaysTheStepAndTheNumbers() {
+        String m = SwitchPlan.alike(3, 4, 6.2, 7.1);
+        assertTrue(m, m.startsWith("Step 3/4"));
+        assertTrue(m, m.contains("6 vs 7"));
+    }
 }
