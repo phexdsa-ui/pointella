@@ -1,0 +1,104 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella live voice for songs test</title>
+<!--
+  A song without its split voice: the singer splits the voice off as the
+  song plays (lipsync:play live, src/audio/centre-worklet.js, the filter
+  Listen along uses), so the mouth follows the singing at once instead of
+  waiting for Split voice (Phex: "cant the big singer filter music live?").
+  Checks, with a real AudioContext and a built-in song: live follows the
+  split voice (source 'live'); without live, the plain song; a split voice
+  file wins over live; a stop or another song while the filter loads wins;
+  the voice track (ui/voice-track.js) asks for live only when it is told to
+  and has no voice file; the singer page turns it on.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until } from './test-touch.js';
+import { createCore } from '../src/core/core.js';
+import { createConfig } from '../src/config.js';
+import { PARAMS } from '../src/face/params.js';
+import lipsync from '../src/plugins/lipsync.js';
+import { createVoiceTrack } from '../ui/voice-track.js';
+import { SAMPLES } from '../media/samples.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const context = new AudioContext();
+const core = createCore({ config: createConfig({ seed: 1 }), schema: PARAMS });
+core.use(lipsync, { audioContext: context });
+const statuses = [];
+core.events.on('lipsync:status', (e) => statuses.push(e));
+const lastSource = () => statuses.at(-1)?.source;
+const plain = SAMPLES.find((s) => !s.vocals) ?? SAMPLES[1];
+const song = new Audio(plain.file);
+const voiceFile = new Audio(SAMPLES[0].vocals ?? SAMPLES[0].file);
+
+try {
+  section('live: the voice split as the song plays');
+  core.events.emit('lipsync:play', { element: song, live: true });
+  check('the song is followed at once', statuses.at(-1)?.state === 'listening');
+  check('... then the live split voice (source "live")', await until(() => lastSource() === 'live', 5000), JSON.stringify(statuses.at(-1)));
+
+  section('without live: the plain song, as before');
+  statuses.length = 0;
+  core.events.emit('lipsync:play', { element: song });
+  await wait(400);
+  check('no live split', statuses.length > 0 && statuses.every((s) => s.source !== 'live'), JSON.stringify(statuses));
+
+  section('a split voice file wins');
+  statuses.length = 0;
+  core.events.emit('lipsync:play', { element: song, vocals: voiceFile, live: true });
+  await wait(400);
+  check('with vocals, no live split', statuses.every((s) => s.source !== 'live'), JSON.stringify(statuses));
+
+  section('a stop while the filter loads wins');
+  // A new context, so the filter has to load again.
+  const c2 = new AudioContext();
+  const core2 = createCore({ config: createConfig({ seed: 2 }), schema: PARAMS });
+  core2.use(lipsync, { audioContext: c2 });
+  const s2 = [];
+  core2.events.on('lipsync:status', (e) => s2.push(e));
+  const other = new Audio(plain.file);
+  core2.events.emit('lipsync:play', { element: other, live: true });
+  core2.events.emit('lipsync:stop');
+  await wait(800);
+  check('stopped stays stopped (the live voice does not come back)', s2.at(-1)?.state === 'stopped' && !s2.some((s) => s.source === 'live'), JSON.stringify(s2));
+  c2.close();
+
+  section('the voice track asks for it');
+  const sent = [];
+  const fakeCore = { events: { on: () => () => {}, emit: (type, e) => { if (type === 'lipsync:play') sent.push(e); } } };
+  const a1 = new Audio(plain.file);
+  const liveTrack = createVoiceTrack({ core: fakeCore, audio: a1, bar: null, live: true });
+  liveTrack.play();
+  check('told live, no voice file: live', sent.length > 0 && sent.every((e) => e.live === true), JSON.stringify(sent.map((e) => e.live)));
+  sent.length = 0;
+  const a2 = new Audio(plain.file);
+  const plainTrack = createVoiceTrack({ core: fakeCore, audio: a2, bar: null });
+  plainTrack.play();
+  check('not told: not live', sent.length > 0 && sent.every((e) => !e.live));
+  sent.length = 0;
+  liveTrack.setSong(SAMPLES[0].file, { vocals: SAMPLES[0].vocals });
+  if (SAMPLES[0].vocals) {
+    liveTrack.play();
+    check('told live, but the song has its voice file: that file, not live', sent.length > 0 && sent.every((e) => !e.live && e.vocals));
+  }
+
+  section('the singer turns it on');
+  const page = await (await fetch('./test-sing.html', { cache: 'no-store' })).text();
+  check('test-sing.html makes its voice track with live: true', /createVoiceTrack\(\{[^}]*live: true/.test(page));
+} catch (err) {
+  check(`no error: ${err.message}`, false, err.stack?.split('\n')[1]);
+} finally {
+  core.events.emit('lipsync:stop');
+  context.close();
+  t.done();
+}
+</script>

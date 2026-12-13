@@ -10,6 +10,8 @@
 //   voice.setSong(URL.createObjectURL(file), { file });
 //   audio.addEventListener('play', () => voice.play());
 //
+// live: a song without a split voice is split as it plays (lipsync:play live,
+// the live filter Listen along uses), so the mouth follows the singing at once.
 // bar: where the Split voice button, Save voice link and note go (default:
 // the element #bar). With bar: null nothing is built; a menu then uses
 // voice.split(), voice.state ('mixed' | 'splitting' | 'separated'),
@@ -19,7 +21,7 @@
 
 import { splitVocals } from '../src/audio/split.js';
 
-export function createVoiceTrack({ core, audio, bar = document.getElementById('bar') }) {
+export function createVoiceTrack({ core, audio, bar = document.getElementById('bar'), live = false }) {
   const vocals = new Audio();
   vocals.preload = 'auto';
   let file = null;      // the song to split: an uploaded File, or a URL
@@ -104,7 +106,7 @@ export function createVoiceTrack({ core, audio, bar = document.getElementById('b
 
   function play() {
     const voice = vocals.getAttribute('src') ? vocals : null;
-    core.events.emit('lipsync:play', { element: audio, vocals: voice });
+    core.events.emit('lipsync:play', { element: audio, vocals: voice, live: live && !voice });
   }
 
   async function split() {
