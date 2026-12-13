@@ -424,7 +424,7 @@ const table=$('table');
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 table.prepend(renderer.domElement);
-const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(32,1,.1,100);
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(12,1,1,400);
 scene.add(new THREE.HemisphereLight(0xffffff,0x5a6a90,1.25));scene.environment=envFor(renderer);scene.environmentIntensity=.45;
 const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-4,14,5);sun.castShadow=true;
 Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:1,far:40});sun.shadow.mapSize.set(1024,1024);scene.add(sun);
@@ -449,7 +449,9 @@ function layout(){
  const half=W<H?{x:3.2,z:3.2*H/W}:{x:3.5*W/H,z:3.5};
  const t=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
  const h=Math.max(half.z/t,half.x/(t*camera.aspect))*1.02+1;
- camera.position.set(0,h,h*.32);camera.lookAt(0,0,.35);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+ // Phex: every die seen like one in the middle, flat and square: straight
+ // from above, with a narrow lens so dice near the edges show no sides
+ camera.up.set(0,0,-1);camera.position.set(0,h,0);camera.lookAt(0,0,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();
  const r=new THREE.Raycaster(),pl=new THREE.Plane(up,-1);
  const hit=(nx,ny)=>{r.setFromCamera(new THREE.Vector2(nx,ny),camera);const p=new THREE.Vector3();r.ray.intersectPlane(pl,p);return p};
  const tl=hit(-1,1),tr=hit(1,1),bl=hit(-1,-1),m=.75;
@@ -480,7 +482,7 @@ function buildDice(){
  // lay them out in rows, then let them settle
  const n=dice.length,cols=Math.min(4,n),rows=Math.ceil(n/cols)||1;
  dice.forEach((d,k)=>{const c=k%cols,r=Math.floor(k/cols);const sx=Math.min(1.7,(box.x1-box.x0)/Math.max(1,cols-1)),sz=Math.min(1.9,(box.z1-box.z0)/Math.max(1,rows-1));
-  d.body.position.set((c-(cols-1)/2)*sx,0,(r-(rows-1)/2)*sz);lay(d,d.S.faces[d.S.faces.length-1],rnd(-.3,.3));d.face=readFace(d);stop(d.body);d.body.sleep()});
+  d.body.position.set((c-(cols-1)/2)*sx,0,(r-(rows-1)/2)*sz);lay(d,d.S.faces[d.S.faces.length-1],0);d.face=readFace(d);stop(d.body);d.body.sleep()});
  newGame();ui()}
 
 // ---------- throw & settle ----------
@@ -508,7 +510,16 @@ function settled(){
  // still stuck after a few kicks: lay it flat on a free spot on the face that was most down
  bad.forEach(d=>{const F=bottom(d).F;const [x,z]=freeSpot(d);d.body.position.x=x;d.body.position.z=z;lay(d,F,rnd(0,6.3))});
  tab.forEach(d=>{d.face=readFace(d);stop(d.body);d.body.sleep()});
+ squareUp(tab);
  rolling=false;if(thrown){thrown=false;judge()}ui()}
+// Cubes turn the little bit left to sit square to the screen once they lie still.
+let squaring=[];
+function squareOff(d){if(d.T.shape!='d6')return 0;const q=bq(d);let a=null;
+ for(const F of d.S.faces){const n=va.copy(F.n).applyQuaternion(q);if(Math.abs(n.y)<.5){a=Math.atan2(n.x,n.z);break}}
+ if(a===null)return 0;const k=Math.PI/2;return Math.round(a/k)*k-a}
+function squareUp(list){const t0=performance.now();squaring=list.map(d=>{const off=squareOff(d);if(Math.abs(off)<.002)return null;const q=d.body.quaternion;return{d,off,q0:new THREE.Quaternion(q.x,q.y,q.z,q.w),t0}}).filter(Boolean);dirty=true}
+function squareStep(now){const ease=t=>1-Math.pow(1-t,3);squaring=squaring.filter(o=>{const t=Math.min(1,(now-o.t0)/260);
+ const q=new THREE.Quaternion().setFromAxisAngle(up,o.off*ease(t)).multiply(o.q0);o.d.body.quaternion.set(q.x,q.y,q.z,q.w);return t<1});dirty=true}
 
 // ---------- loop ----------
 let last=performance.now();
@@ -519,6 +530,7 @@ function frame(now){
   settleFrames=still?settleFrames+1:0;
   if(settleFrames>10||rollTime>8)settled();
   dirty=true}
+ if(squaring.length){if(rolling)squaring=[];else squareStep(now)}
  if(rings.length){const now=performance.now();rings=rings.filter(m=>{const t=(now-m.userData.t0)/1000;if(t>7){scene.remove(m);m.material.dispose();return false}const s=m.userData.s*(1+.06*Math.sin(t*5));m.scale.set(s,s,1);m.rotation.z=t*.6;m.material.opacity=Math.min(1,t*4)*Math.min(1,(7-t)/1.5);return true});dirty=true}
  if(dirty){dice.forEach(d=>{d.mesh.visible=!d.aside;d.mesh.position.copy(d.body.position);d.mesh.quaternion.copy(d.body.quaternion)});renderer.render(scene,camera);dirty=false}
  requestAnimationFrame(frame)}
@@ -928,7 +940,7 @@ else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playi
 new ResizeObserver(layout).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
-window.__dice={get dice(){return dice},state:()=>({rolling,rolls,box,rings:rings.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
+window.__dice={squareOff,get dice(){return dice},state:()=>({rolling,rolls,box,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
 </script>
 </body>
 </html>
