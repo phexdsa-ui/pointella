@@ -20,8 +20,6 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Settings › Update in the floater: fetches the newest Pointella from the
@@ -36,7 +34,6 @@ final class Updater {
     private static final String RELEASE = "https://api.github.com/repos/phexdsa-ui/pointella/releases/tags/app";
     private static final String APK = "https://github.com/phexdsa-ui/pointella/releases/download/app/pointella.apk";
     private static final String TAG = "PointellaUpdate";
-    private static final Pattern VERSION = Pattern.compile("versionCode (\\d+)");
     private static volatile boolean busy;
 
     private Updater() { }
@@ -130,16 +127,7 @@ final class Updater {
     }
 
     /** "versionCode N" in the release's JSON (its notes), or -1. */
-    static long parseLatest(String json) {
-        if (json == null) return -1;
-        Matcher m = VERSION.matcher(json);
-        if (!m.find()) return -1;
-        try {
-            return Long.parseLong(m.group(1));
-        } catch (NumberFormatException e) {
-            return -1;
-        }
-    }
+    static long parseLatest(String json) { return ReleaseCheck.parse(json); }
 
     /** Connected, headers set first (they can't be set once it is connected). */
     private static HttpURLConnection open(String url, String accept) throws IOException {

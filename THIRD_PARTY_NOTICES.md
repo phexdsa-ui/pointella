@@ -37,6 +37,16 @@ For Tools › Switch account (`GameTools.java`):
 The build makes the model take short windows (`android/tools/free-frames.py`);
 the weights are not changed.
 
+For the dice table (`games/dice.html`), in both Pointella and the dice app,
+so it works offline (`android/tools/fetch-vendor.sh`; the page loads them
+from cdn.jsdelivr.net in a browser). Each keeps its LICENSE file next to it
+in the APK:
+
+| What | Version | From | License |
+| --- | --- | --- | --- |
+| three.js (`three`: build, examples/jsm geometries, math, environments) | 0.170.0 | npm | MIT |
+| cannon-es (`cannon-es`) | 0.20.0 | npm | MIT |
+
 ## Fonts
 
 The mini-games (`games/kit.js`) use two fonts kept in `media/fonts/`, each

@@ -1,10 +1,12 @@
-# Builds the Android overlay app (android/) and puts the APK where a phone
-# can download it:
-#   main     -> release "app" (Pointella; was "overlay" before 2026-12-08)
-#   branches -> pre-release "preview-<branch>" (one per branch, replaced on
-#               every build of that branch; claude/ is left out of the name),
-#               so two branches building at once never overwrite each other
-# Every build also keeps the APK as a run artifact.
+# Builds the Android apps (android/: app = Pointella, dice = the dice app,
+# shell = what they share) and puts the APKs where a phone can download them:
+#   main     -> release "app" (pointella.apk; was "overlay" before 2026-12-08)
+#               and release "dice" (pointella-dice.apk)
+#   branches -> pre-release "preview-<branch>" with both APKs (one per branch,
+#               replaced on every build of that branch; claude/ is left out of
+#               the name), so two branches building at once never overwrite
+#               each other
+# Every build also keeps the APKs as run artifacts.
 name: Android APK
 
 on:
@@ -73,30 +75,43 @@ jobs:
           rm -rf spleeter.tar.bz2 sherpa-onnx-spleeter-2stems-int8
           ls -la
 
+      # three.js and cannon-es for the dice table, inside both APKs (offline).
+      - name: Fetch dice libraries
+        run: cd android && sh tools/fetch-vendor.sh
+
       - name: Unit tests (plain Java logic, no phone)
         run: gradle -p android testDebugUnitTest --no-daemon
 
       - name: Build APK
         run: gradle -p android assembleDebug --no-daemon
 
-      - name: Name the APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk pointella.apk
+      - name: Name the APKs
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk pointella.apk
+          cp android/dice/build/outputs/apk/debug/dice-debug.apk pointella-dice.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: pointella
-          path: pointella.apk
+          path: |
+            pointella.apk
+            pointella-dice.apk
 
       - name: Publish for download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          VC=$((10000 + GITHUB_RUN_NUMBER))
           if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
-            TAG=app; TITLE="Pointella"; PRE=""
+            TAG=app; TITLE="Pointella"; PRE=""; FILES="pointella.apk"
+            gh release delete dice --cleanup-tag --yes || true
+            gh release create dice pointella-dice.apk --latest=false \
+              --target "$GITHUB_SHA" --title "Pointella Dice" \
+              --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the dice app reads this to offer updates). On the phone: download pointella-dice.apk, open it and allow installing from this source. It opens on the Crosses & pips game; ⌂ shows all games and the editor."
           else
-            SLUG=$(echo "${GITHUB_REF_NAME#claude/}" | tr -c 'A-Za-z0-9._\n-' '-'); TAG="preview-${SLUG}"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"
+            SLUG=$(echo "${GITHUB_REF_NAME#claude/}" | tr -c 'A-Za-z0-9._\n-' '-'); TAG="preview-${SLUG}"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"; FILES="pointella.apk pointella-dice.apk"
           fi
           gh release delete "$TAG" --cleanup-tag --yes || true
-          gh release create "$TAG" pointella.apk $PRE --latest=false \
+          gh release create "$TAG" $FILES $PRE --latest=false \
             --target "$GITHUB_SHA" --title "$TITLE" \
-            --notes "Built from ${GITHUB_SHA::7}, versionCode $((10000 + GITHUB_RUN_NUMBER)) (Settings › Update in the app reads this). On the phone: download pointella.apk, open it and allow installing from this source. Then open Pointella, tap Start and allow \"display over other apps\"."
+            --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (Settings › Update in the app reads this). On the phone: download pointella.apk, open it and allow installing from this source. Then open Pointella, tap Start and allow \"display over other apps\"."

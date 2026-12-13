@@ -27,6 +27,11 @@ val copyWeb by tasks.registering(Sync::class) {
     }
     // The AI voice filter for Listen (VoiceModel.java), fetched by the
     // workflow into android/models/; without it Listen uses the light filter.
+    // three.js and cannon-es for the dice table, served offline in place of
+    // jsdelivr (WebAssets.vendorAsset); fetched by tools/fetch-vendor.sh.
+    from(rootProject.file("vendor")) {
+        into("vendor")
+    }
     from(rootProject.file("models")) {
         include("vocals.onnx")
         into("models")
@@ -84,6 +89,7 @@ android {
 tasks.named("preBuild") { dependsOn(copyWeb) }
 
 dependencies {
+    implementation(project(":shell"))
     implementation("androidx.webkit:webkit:1.12.1")
     // Runs the AI voice filter (VoiceModel.java).
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
