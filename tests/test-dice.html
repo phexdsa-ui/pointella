@@ -397,6 +397,41 @@ try {
   check('... a tap shows it', $('cover').hidden && /^Sum \d+/.test(readout()), readout() + ' ' + D().dice.map((d) => d.T.id) + ' ' + D().dice.length);
   await press($('hideBtn'));
 
+  // ======================= 4f. Pointella head dice tower =======================
+  section('the Pointella head dice tower');
+  {
+    await press($('home'));
+    await press(doc().querySelector('[data-play=h1]'));
+    const tw = D().tower;
+    check('a dotted Pointella head lies at the top of the table', tw.on && tw.g.visible && tw.g.position.z < D().state().box.z0 + 2 && !!tw.g.getObjectByName('dots'));
+    check('... two dice are its eyes', tw.eyes.length === 2 && tw.eyes.every((m) => m.scale.x > .1));
+    const out = [];
+    const watch = setInterval(() => D().dice.forEach((d, i) => { if (!out[i] && !d.inTower && D().state().rolling && d.body.position.z > tw.mouth.z - .6 && d.body.position.z < tw.mouth.z + .6) out[i] = 1; }), 5);
+    await press($('roll'));
+    check('Roll: the dice drop into the head first (hidden), the eyes fall in', D().dice.some((d) => d.inTower && !d.mesh.visible));
+    await settled();
+    clearInterval(watch);
+    check('... and come out of the mouth one by one', out.filter(Boolean).length === D().dice.length, `${out.filter(Boolean).length} of ${D().dice.length}`);
+    const zc = tw.g.position.z;
+    check('... onto the table, none inside the head', D().dice.every((d) => { const p = d.body.position; return (p.x / 1.62) ** 2 + ((p.z - zc) / 1.18) ** 2 > 1; }));
+    await until(() => tw.eyes.every((m) => m.scale.x > .1), 2000);
+    check('... then the eyes are back', tw.eyes.every((m) => m.scale.x > .1));
+    await press($('home'));
+    await press(doc().querySelector('[data-gedit=h1]'));
+    await press($('rShow').querySelector('[data-sh=tower]'));
+    await press($('setDone'));
+    await press(doc().querySelector('[data-play=h1]'));
+    check('the Dice tower switch in the editor takes the head away', !tw.on && !tw.g.visible);
+    await press($('roll')); await settled();
+    check('... and dice are thrown as before', D().dice.every((d) => !d.inTower));
+    await press($('home'));
+    await press(doc().querySelector('[data-gedit=h1]'));
+    await press($('rShow').querySelector('[data-sh=tower]'));
+    await press($('setDone'));
+    await press(doc().querySelector('[data-play=s1]'));
+    check('Crosses & pips has no tower (just the rolls)', !D().tower.on);
+  }
+
   // ======================= 4e. Pointella Dots theme =======================
   section('Pointella Dots: dice drawn by the dot field');
   {
