@@ -109,4 +109,28 @@ public class PacksTest {
         }
         return b.toByteArray();
     }
+
+    /** The steps the floater's update bubble shows while a pack comes down (Phex 2026-12-14). */
+    @Test public void progressSteps() throws Exception {
+        JSONObject o = new JSONObject(Packs.step("download", "herd", "Herd Guard", 42, null));
+        assertEquals("download", o.getString("stage"));
+        assertEquals("herd", o.getString("pack"));
+        assertEquals("Herd Guard", o.getString("title"));
+        assertEquals(42, o.getInt("pct"));
+        assertFalse(o.has("text"));
+        JSONObject f = new JSONObject(Packs.step("fail", "herd", null, -1, "HTTP 404 \"x\""));
+        assertEquals("herd", f.getString("title"));
+        assertEquals("HTTP 404 \"x\"", f.getString("text"));
+        assertEquals(-1, Packs.percent(10, -1));
+        assertEquals(0, Packs.percent(0, 200));
+        assertEquals(50, Packs.percent(100, 200));
+        assertEquals(100, Packs.percent(300, 200));
+    }
+
+    /** A bad id says so and tells nothing: no bubble for a pack that is not one. */
+    @Test public void installRefusesBadIdQuietly() {
+        StringBuilder told = new StringBuilder();
+        assertEquals("No such pack", Packs.install(null, "../x", told::append));
+        assertEquals("", told.toString());
+    }
 }
