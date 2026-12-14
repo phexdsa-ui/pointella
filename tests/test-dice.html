@@ -640,10 +640,14 @@ try {
     await press($('home'));
     await press(doc().querySelector('[data-play=s2]'));
     await press($('roll')); await settled(); await wait(200);
-    // Phex: "hard to detect whats the roll" - D4 to D20 show their result as a number disc on them
-    const many = D().dice.filter((d) => !d.aside && !d.S.box), vals = [...$('table').querySelectorAll('.val')];
-    check('every die with many faces shows its result as a number disc on it', many.length > 0 && vals.length === many.length, `${vals.length} discs, ${many.length} dice`);
-    check('... and the disc says what the die reads', many.every((d) => vals.some((v) => v.textContent === D().faceLabel(D().valueOf(d)))), vals.map((v) => v.textContent).join());
+    // Phex: "hard to detect whats the roll" - a small animated ring round the number on the top face (number discs "look ugly")
+    const many = D().dice.filter((d) => !d.aside && !d.S.box && !d.S.vertex), vals = [...$('table').querySelectorAll('.val')];
+    check('every die with many faces gets a ring round its top number', many.length > 0 && vals.length === many.length, `${vals.length} rings, ${many.length} dice`);
+    check('... a plain ring: no number painted over the die', vals.every((v) => v.textContent === '' && win().getComputedStyle(v).borderStyle === 'dotted'));
+    check('... it turns (animated)', vals.every((v) => /valspin/.test(win().getComputedStyle(v).animationName)));
+    { const tr = $('table').getBoundingClientRect(), near = many.every((d) => { const p = d.mesh.position.clone().project(D().camera), x = (p.x + 1) / 2 * tr.width, y = (1 - p.y) / 2 * tr.height;
+        return vals.some((v) => v.dataset.v === D().faceLabel(D().valueOf(d)) && Math.hypot(parseFloat(v.style.left) - x, parseFloat(v.style.top) - y) < 40); });
+      check('... sitting on its die, for the face it reads', near, many.map((d) => { const p = d.mesh.position.clone().project(D().camera); return D().faceLabel(D().valueOf(d)) + '@' + Math.round((p.x + 1) / 2 * tr.width) + ',' + Math.round((1 - p.y) / 2 * tr.height); }).join(' ') + ' | ' + vals.map((v) => v.dataset.v + '@' + Math.round(parseFloat(v.style.left)) + ',' + Math.round(parseFloat(v.style.top))).join(' ')); }
     check('... a cube (D6) needs none', !D().dice.some((d) => d.S.box) || vals.length < D().dice.filter((d) => !d.aside).length);
     const i = clearDie(), held = D().dice[i], n0 = D().dice.length, others = poses(held);
     const ring = await holdDie(i);
@@ -661,6 +665,17 @@ try {
     check('... the others stay where they lay', same(poses().slice(0, before.length), before));
     await press(ringBtn('Close'));
     delete D().store.pool.s2; D().store.variants = []; D().save();
+  }
+  {
+    // Phex: "can a dice be marked as selected? when there is no side board ... a short tap should select it"
+    await press($('home'));
+    await press(doc().querySelector('[data-play=s4]'));
+    await press($('roll')); await settled();
+    const i = clearDie(), d = D().dice[i];
+    await tapDie(i);
+    check('no aside tray: a short tap selects the die, marked on the table', d.picked && !d.aside && $('table').querySelectorAll('.pick').length === 1);
+    await tapDie(i);
+    check('... tap it again: not selected', !d.picked && !$('table').querySelector('.pick'));
   }
 
   // ======================= 4d1. the whole game fits the screen: nothing below the table =======================

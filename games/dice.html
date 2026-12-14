@@ -75,7 +75,8 @@ main{display:flex;flex-direction:column;gap:12px;padding:6px 16px 24px;max-width
 .table.knock{animation:knock .18s ease-out}
 @keyframes knock{30%{transform:translateY(3px)}70%{transform:translateY(-1px)}}
 .table.moving .mark,.table.moving .pick,.table.moving .owner,.table.moving .chg,.table.moving .val{display:none}
-.val{position:absolute;min-width:34px;height:34px;padding:0 6px;box-sizing:border-box;transform:translate(-50%,-50%);border-radius:999px;background:rgba(10,14,31,.86);border:2px solid var(--acc);box-shadow:0 0 12px rgba(64,140,255,.55);color:#fff;font:400 17px Bungee,sans-serif;display:grid;place-items:center;pointer-events:none;z-index:1}
+.val{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:2px dotted var(--acc);box-shadow:0 0 10px rgba(64,140,255,.6),inset 0 0 8px rgba(64,140,255,.35);pointer-events:none;z-index:1;animation:valspin 3s linear infinite,valin .35s ease-out both}
+@keyframes valspin{to{transform:rotate(360deg)}}@keyframes valin{from{opacity:0;scale:1.8}}
 .mark{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px dotted #ffd166;color:#ffd166;display:grid;place-items:center;font:600 22px Fredoka,sans-serif;pointer-events:none;animation:markp 1.2s ease-in-out infinite;z-index:1}
 @keyframes markp{50%{transform:scale(1.12)}}
 @keyframes done{30%{border-color:var(--acc);box-shadow:0 0 0 1px #0a0e1f,0 0 46px rgba(64,140,255,.55),inset 0 0 70px rgba(64,140,255,.22)}}
@@ -830,9 +831,11 @@ function knock(list){const t=$('table');t.classList.remove('knock');void t.offse
 // does for any die (aside, pick, draft). A touch on the table (or a swipe) rerolls it (no reroll used).
 const PCOL=['#408cff','#ff8a5c','#5ef0a0','#ffd166','#b388eb','#4fd1ff','#ff5c9a','#e9e4d8'];
 function marks(){const t=$('table');t.querySelectorAll('.mark,.pick,.owner,.chg,.val').forEach(m=>m.remove());const r=t.getBoundingClientRect(),pl=R().players;
- // Phex: "hard to detect whats the roll" - on dice with many faces the result sits as a number disc on the die once it lies
- if(!rolling&&rolls)dice.forEach(d=>{if(d.aside||d.reroll||d.S.box||d.face==null)return;const f=valueOf(d);if(f==null||String(f).trim()==='')return;
-  const v=d.mesh.position.clone().project(camera),m=document.createElement('div');m.className='val';m.textContent=faceLabel(f);m.style.left=((v.x+1)/2*r.width)+'px';m.style.top=((1-v.y)/2*r.height)+'px';t.appendChild(m)});
+ // Phex: "hard to detect whats the roll" - on dice with many faces a small animated ring sits round the number on the top face
+ // (Phex: painted number discs "look ugly")
+ if(!rolling&&rolls)dice.forEach(d=>{if(d.aside||d.reroll||d.S.box||d.S.vertex||d.face==null)return;const f=valueOf(d);if(f==null||String(f).trim()==='')return;
+  const F=topFace(d),c=d.mesh.position.clone().add(va.copy(F.n).applyQuaternion(bq(d)).multiplyScalar(F.d*.98)),v=c.project(camera),m=document.createElement('div');m.className='val';m.dataset.v=faceLabel(f);m.setAttribute('aria-hidden','true');
+  m.style.left=((v.x+1)/2*r.width)+'px';m.style.top=((1-v.y)/2*r.height)+'px';t.appendChild(m)});
  dice.forEach(d=>{if(d.aside)return;const v=d.mesh.position.clone().project(camera),x=((v.x+1)/2*r.width)+'px',y=((1-v.y)/2*r.height)+'px';
   if(d.owner!=null){const m=document.createElement('div');m.className='owner';m.style.setProperty('--oc',PCOL[d.owner%8]);m.style.left=x;m.style.top=y;m.innerHTML='<span>'+esc(pl[d.owner]||'')+'</span>';t.appendChild(m)}
   if(d.changed){const m=document.createElement('div');m.className='chg';m.textContent='✎';m.style.left=x;m.style.top=y;t.appendChild(m)}});
@@ -978,6 +981,8 @@ table.addEventListener('pointerup',e=>{if(adj.open){adj.drag=null;return}if(towe
  if(R().tap=='pick'){if(rolling||!rolls)return;d.picked=!d.picked;marks();ui();return}
  if(R().tap=='draft'){if(rolling||!rolls)return;d.owner=d.owner==null?tn.p:d.owner===tn.p?null:d.owner;marks();ui();return}
  if(pickOne){if(rolling)return;pickOne=false;chipsLeft[tn.p]--;throwOne(d);return}
+ // Phex: with no aside tray a short tap selects the die (marked); a touch on the table rerolls just the selected ones
+ if(R().asideMax<1){if(rolling||!rolls)return;d.picked=!d.picked;marks();ui();return}
  if(tn.used>0)putAside(d)});
 
 // hold a die: set it to a face, or flip it to the opposite one (marked ✎ and logged)
