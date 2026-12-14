@@ -14,10 +14,12 @@
   of its small window (back on full screen); the small face takes a tap (it flinches), a flick and a bounce
   off an edge (singerKick, singerWall from the app); the halo behind the face; six brand discs on one even ring (Full at
   the top, Close at the bottom); the face takes touches between the discs
-  (a tap kicks it, it does not fold the ring) and smiles when the ring opens;
-  Mood swaps the discs for the moods, Close and Back; Full, Small, Music and Mic do
+  (a tap there opens the next mode, it does not fold the ring; the rest of
+  tap and hold on the face: test-center-rings.html) and smiles when the ring opens;
+  Mood: the main discs move in (small, Mood lit, Close among them) and the
+  moods and Back go round them; Full, Small, Music and Mic do
   what they say; Close: a short press folds the ring (small face), held 1 s
-  the app ends, slid off nothing, in the main ring and in Mood; the song card plays the built-in
+  the app ends, slid off nothing, in the main ring and in Mood's inner ring; the song card plays the built-in
   songs, back, next, a tap on its dots jumps, Play turns to Pause.
   Phone only: the window's size, a tap outside it going back to small
   (FLAG_WATCH_OUTSIDE_TOUCH), the small face's touches passed to the page
@@ -62,8 +64,10 @@ try {
   const heard = [];
   for (const type of ['expression:set', 'lipsync:mic', 'touch:kick', 'impact:hit', 'camview:changed']) core.events.on(type, (e) => heard.push([type, e]));
   const last = (type) => heard.filter(([t]) => t === type).at(-1)?.[1];
-  const disc = (id) => doc.querySelector(`.pt-float-ring.open button.disc[data-id="${id}"]`);
-  const discs = () => [...doc.querySelectorAll('.pt-float-ring.open button.disc')];
+  const disc = (id) => doc.querySelector(`.pt-float-ring.open button.disc:not(.small)[data-id="${id}"]`);
+  const small = (id) => doc.querySelector(`.pt-float-ring.open button.disc.small[data-id="${id}"]`);
+  const discs = () => [...doc.querySelectorAll('.pt-float-ring.open button.disc:not(.small)')];
+  const smalls = () => [...doc.querySelectorAll('.pt-float-ring.open button.disc.small')];
   const centre = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
 
   section('small: only the face');
@@ -127,25 +131,33 @@ try {
     doc.elementFromPoint(faceAt.x, faceAt.y)?.className);
   const before = heard.length;
   await tap(canvas, { win, at: faceAt });
-  check('... the face is hit (it flinches)', await until(() => heard.slice(before).some(([t]) => t === 'touch:kick' || t === 'impact:hit'), 1500));
+  check('... it opens the next mode (Mood), not a poke', await until(() => !!disc('back') && !!small('mood'), 1500)
+    && !heard.slice(before).some(([t]) => t === 'touch:kick'));
   check('... and the ring stays open', ring.classList.contains('open') && called('fold') === 0);
+  await tap(disc('back'), { win });
 
   section('Mood');
   await tap(disc('mood'), { win });
   await wait(100);
-  check('Mood: the discs are the moods, Close and Back',
-    discs().map((b) => b.dataset.id).join() === 'neutral,joy,surprise,sadness,close,back,anger,fear,disgust', discs().map((b) => b.dataset.id).join());
-  const cc = centre(disc('close')), bc = centre(disc('back'));
-  check('... Close and Back side by side at the bottom (Close on the right)',
-    cc.y > c.y + W / 4 && bc.y > c.y + W / 4 && cc.x > c.x && bc.x < c.x && Math.abs(cc.y - bc.y) < 2, JSON.stringify({ cc, bc }));
+  check('Mood: the moods and Back go round',
+    discs().map((b) => b.dataset.id).join() === 'neutral,joy,surprise,sadness,back,anger,fear,disgust', discs().map((b) => b.dataset.id).join());
+  const bc = centre(disc('back'));
+  check('... Back at the bottom', Math.abs(bc.x - c.x) < 2 && bc.y > c.y + W / 4, JSON.stringify(bc));
+  check('... the main discs moved in: six small ones, Mood lit, Close among them',
+    smalls().map((b) => b.dataset.id).join() === 'full,mood,music,close,modes,small' && small('mood').classList.contains('lit')
+      && smalls().filter((b) => b.classList.contains('lit')).length === 1, smalls().map((b) => b.dataset.id).join());
+  const rIn = Math.hypot(centre(small('full')).x - c.x, centre(small('full')).y - c.y);
+  const rOut = Math.hypot(centre(disc('neutral')).x - c.x, centre(disc('neutral')).y - c.y);
+  check('... inside the moods\' ring, smaller, every one inside the window', rIn < rOut - 25 && small('full').getBoundingClientRect().width < disc('neutral').getBoundingClientRect().width
+    && smalls().every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= W && r.bottom <= W; }), `${Math.round(rIn)} / ${Math.round(rOut)}`);
   calls.length = 0;
-  await tap(disc('close'), { win, hold: 150 });
-  check('Mood: Close tapped folds the ring (small face), the app goes on', called('fold') === 1 && called('quit') === 0, JSON.stringify(calls));
+  await tap(small('close'), { win, hold: 150 });
+  check('Mood: the small Close tapped folds the ring (small face), the app goes on', called('fold') === 1 && called('quit') === 0, JSON.stringify(calls));
   await tap(disc('surprise'), { win });
   check('a mood: the face takes it', last('expression:set')?.name === 'surprise' && last('expression:set')?.intensity === 1);
   check('... its disc is lit, the others not', disc('surprise').classList.contains('on') && !disc('joy').classList.contains('on'));
   await tap(disc('back'), { win });
-  check('Back: the six discs again', discs().length === 6 && !!disc('full'));
+  check('Back: the six discs again, none small', discs().length === 6 && !!disc('full') && smalls().length === 0);
   win.singerFloat('small');
   win.singerFloat('menu');
   await wait(100);
@@ -176,10 +188,10 @@ try {
   section('Modes');
   await tap(disc('modes'), { win });
   await wait(100);
-  check('Modes: Mirror, Mic, Sleep, Repeat, Close, Back, Play on, Colour, Shade',
-    discs().map((b) => b.dataset.id).join() === 'mirror,mic,sleep,repeat,close,back,playon,colour,shade', discs().map((b) => b.dataset.id).join());
-  const mc = centre(disc('close')), mb = centre(disc('back'));
-  check('... Close and Back side by side at the bottom, as in Mood', mc.y > c.y + W / 4 && mb.y > c.y + W / 4 && mc.x > c.x && mb.x < c.x);
+  check('Modes: Mirror, Mic, Sleep, Repeat, Back, Play on, Colour, Shade',
+    discs().map((b) => b.dataset.id).join() === 'mirror,mic,sleep,repeat,back,playon,colour,shade', discs().map((b) => b.dataset.id).join());
+  const mb = centre(disc('back'));
+  check('... Back at the bottom, Close in the small ring, Modes lit', Math.abs(mb.x - c.x) < 2 && mb.y > c.y + W / 4 && !!small('close') && small('modes').classList.contains('lit'));
   await tap(disc('mic'), { win });
   check('Mic: sing with the mic', last('lipsync:mic')?.on === true);
   core.events.emit('lipsync:status', { state: 'listening', source: 'mic' });
