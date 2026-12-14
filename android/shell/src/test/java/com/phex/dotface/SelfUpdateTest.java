@@ -11,7 +11,7 @@ import org.junit.Test;
  * and the standalone apps), the download's percent, and Android's answer.
  */
 public class SelfUpdateTest {
-    @Test public void stepsAreJsonForTheBubble() {
+    @Test public void stepsAreJsonForTheBubble() throws Exception {
         assertEquals("{\"stage\":\"download\",\"build\":72,\"pct\":42}", SelfUpdate.step("download", 72, 42, null));
         assertEquals("{\"stage\":\"check\",\"build\":0,\"pct\":-1}", SelfUpdate.step("check", -3, -1, null));
         JSONObject fail = new JSONObject(SelfUpdate.step("fail", 72, -1, "HTTP 404 \"x\"\nnext"));
