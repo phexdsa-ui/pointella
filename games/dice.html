@@ -29,12 +29,32 @@ textarea{border-radius:18px;padding:10px 14px;width:100%;min-height:84px;resize:
 input{width:100%}
 select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 main{display:flex;flex-direction:column;gap:12px;padding:6px 16px 24px;max-width:720px;margin:0 auto}
-.table{position:relative;border-radius:32px;height:max(320px,min(calc(100dvh - 170px),900px));min-height:320px;background:radial-gradient(circle,#1b2647 1.3px,transparent 1.8px) 0 0/16px 16px,radial-gradient(120% 90% at 50% 38%,#121a33,#05070f 80%);border:3px dotted var(--line);box-shadow:0 0 0 1px #0a0e1f,0 0 40px rgba(64,140,255,.12),inset 0 0 60px rgba(64,140,255,.08);overflow:hidden;touch-action:none;cursor:pointer}
+/* Phex: the whole game fits the screen: the table takes what the tray and the bars leave */
+#play{height:calc(100dvh - 56px);box-sizing:border-box;overflow:hidden;padding-bottom:10px}
+/* Phex: nothing below the table. Roll, the tray and the game's buttons are small overlays on it; the notes fold away */
+.dock{position:absolute;left:54px;right:54px;bottom:8px;display:flex;flex-direction:column-reverse;align-items:center;gap:6px;z-index:3;pointer-events:none}
+.dock>*{pointer-events:auto}.dock>[hidden]{display:none}
+.dock .bar{justify-content:center;gap:8px;width:100%}
+.dock #roll{flex:0 1 auto}
+.dock button.pill{min-height:40px;font-size:15px;padding:0 16px;box-shadow:0 3px 0 #2a5cb0,0 0 14px rgba(64,140,255,.35)}
+.dock button.pill.alt,.dock button.pill.warn{box-shadow:0 3px 0 var(--line)}
+.dock button.pill.sm{min-height:36px;font-size:14px;padding:0 12px}
+.dock .chiplab{font-size:12px}
+.dock .aside{padding:4px 10px 6px;border-radius:20px;background:rgba(10,14,31,.88);border-width:2px;gap:2px;max-width:100%}
+.dock .aside h2{font-size:12px;cursor:pointer;color:var(--dim)}
+.dock .slots{gap:6px;min-height:0;padding:0}
+.dock .slot,.dock .slots .die{--s:44px;width:44px;height:44px}
+.dock .aside.mini .slots{display:none}
+.info{position:absolute;left:10px;right:62px;top:56px;max-height:58%;overflow:auto;background:rgba(10,14,31,.94);border:2px solid var(--line);border-radius:20px;padding:10px 12px;z-index:5;display:grid;gap:8px}
+.info[hidden]{display:none}
+.table>.players{position:absolute;left:10px;top:56px;z-index:3;flex-direction:column;align-items:flex-start;gap:4px;max-width:45%}
+.table>.players div{padding:2px 10px;font-size:13px;background:rgba(10,14,31,.85)}
+.table{position:relative;border-radius:32px;flex:1 1 0;min-height:240px;background:radial-gradient(circle,#1b2647 1.3px,transparent 1.8px) 0 0/16px 16px,radial-gradient(120% 90% at 50% 38%,#121a33,#05070f 80%);border:3px dotted var(--line);box-shadow:0 0 0 1px #0a0e1f,0 0 40px rgba(64,140,255,.12),inset 0 0 60px rgba(64,140,255,.08);overflow:hidden;touch-action:none;cursor:pointer}
 .table canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
 .hint{position:absolute;left:0;right:0;bottom:14px;text-align:center;color:#fff;opacity:.9;font-size:14px;pointer-events:none;padding:0 16px}
 .total{position:absolute;top:14px;right:16px;background:#0a0e1f;color:#eaf0ff;border:2px solid var(--rim);border-radius:999px;padding:2px 14px;font:400 16px Bungee,sans-serif;pointer-events:none;box-shadow:0 0 14px rgba(64,140,255,.35)}
 .total:empty{display:none}
-.readout{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:calc(100% - 140px);background:#0a0e1f;color:#eaf0ff;border:2px solid var(--acc);border-radius:999px;padding:4px 16px;font:400 clamp(16px,4.6vw,22px)/1.2 Bungee,sans-serif;text-align:center;pointer-events:none;box-shadow:0 0 18px rgba(64,140,255,.4);z-index:1}
+.readout{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:calc(100% - 24px);background:#0a0e1f;color:#eaf0ff;border:2px solid var(--acc);border-radius:999px;padding:4px 16px;font:400 clamp(16px,4.6vw,22px)/1.2 Bungee,sans-serif;text-align:center;pointer-events:none;box-shadow:0 0 18px rgba(64,140,255,.4);z-index:1}
 .readout:empty{display:none}.readout small{display:block;font:600 12px Fredoka,sans-serif;color:var(--dim)}.readout em{font-style:normal;color:#ffd166}
 .pick{position:absolute;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;border:3px dotted var(--acc);box-shadow:0 0 14px rgba(64,140,255,.6);pointer-events:none;z-index:1}
 .owner{position:absolute;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;border:4px solid var(--oc);box-shadow:0 0 16px var(--oc);pointer-events:none;z-index:1;display:grid;place-items:end center;font:600 11px Fredoka,sans-serif;color:var(--oc)}
@@ -106,7 +126,7 @@ main[hidden]{display:none}
 .rrd{position:relative;width:52px;height:52px;border-radius:50%;border:2px solid var(--line);background:var(--n6,#1b2647);color:var(--ink);font:600 22px Fredoka,system-ui,sans-serif;cursor:pointer;display:inline-grid;place-items:center;padding:0}
 .rrd:disabled{opacity:.4;cursor:default}.rrd i{position:absolute;right:-4px;top:-4px;min-width:20px;height:20px;border-radius:999px;background:var(--acc);color:#04122b;font:700 12px/20px Fredoka,sans-serif;font-style:normal}
 .rrd .f{font-size:15px}.rrd[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:#04122b;box-shadow:0 0 16px rgba(64,140,255,.6)}
-.rail{position:absolute;right:8px;top:10px;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:3;max-height:calc(100% - 70px);overflow-y:auto;scrollbar-width:none}
+.rail{position:absolute;right:8px;top:60px;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:3;max-height:calc(100% - 120px);overflow-y:auto;scrollbar-width:none}
 .rail .bar{flex-direction:column;flex-wrap:nowrap;gap:8px}.rail .bar[hidden]{display:none}
 .rail .chiplab{font-size:11px;color:var(--mute,#9fb0d4);margin:0}.rail .step{flex-direction:column-reverse;gap:4px}
 .rail .step button{width:40px;height:40px;background:rgba(10,14,31,.85)}.rail .step b{font:400 18px Bungee,sans-serif}
@@ -115,6 +135,7 @@ main[hidden]{display:none}
 .dring button{width:var(--dd,46px);height:var(--dd,46px);margin:calc(var(--dd,46px)/-2) 0 0 calc(var(--dd,46px)/-2);display:grid;place-items:center}
 .dring button img{width:82%;height:82%;pointer-events:none}.dring button i{position:absolute;right:-5px;top:-5px;min-width:20px;height:20px;border-radius:999px;background:var(--acc);color:#04122b;font:700 12px/20px Fredoka,sans-serif;font-style:normal;padding:0 3px}
 .dring button i.minus{background:#ff6b6b}.dring button .sw{width:62%;height:62%;border-radius:28%;border:2px solid rgba(0,0,0,.35)}
+.dring button.full{opacity:.35}
 .dring button.mid{--dd:76px;background:#0a0e1f;border-color:var(--acc);box-shadow:0 0 24px rgba(64,140,255,.45);font:400 24px/1 Bungee,sans-serif}.dring button.mid small{display:block;font:600 11px Fredoka,sans-serif;color:#9fb0d4;margin-top:2px}
 .dring button.in{border-color:#5878b8}.dring button.act{font:400 16px Bungee,sans-serif}.dring button.act.neg{color:#ff6b6b}
 .dring p{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92vw,420px);margin:0;background:#121a33;border:2px solid #2a3d6b;border-radius:22px;padding:8px 14px;font:500 13px/1.35 Fredoka,sans-serif;color:var(--ink);text-align:center}
@@ -212,7 +233,7 @@ main[hidden]{display:none}
 
 <main id="play" hidden>
  <div class="players" id="players"></div>
- <div class="table" id="table" aria-label="Dice table. Swipe to throw, tap a die to put it aside."><div class="rail" id="rail"><button class="rrd" id="diceBtn" aria-label="Dice on the table: add or take away" title="Add or take away dice">🎲<i id="diceN"></i></button></div><button class="help" id="help" aria-label="How to play" aria-expanded="false">?</button><div class="tip" id="tip" hidden></div><button class="adj" id="adj" aria-label="Adjust the head tower" aria-expanded="false" hidden>⤢</button><div class="adjp" id="adjp" hidden></div><div class="total" id="total"></div><div class="readout" id="readout" aria-live="polite"></div><div class="cover" id="cover" hidden>Hidden roll<small>Tap to show it</small></div><div class="callout" id="callout"></div><div class="hint" id="hint">Loading the dice…</div></div>
+ <div class="table" id="table" aria-label="Dice table. Swipe to throw, tap a die to put it aside."><div class="dock" id="dock"></div><div class="info" id="info" hidden></div><div class="rail" id="rail"><button class="rrd" id="infoBtn" aria-label="Notes: last rolls and counts" aria-expanded="false" title="Notes">📜</button><button class="rrd" id="diceBtn" aria-label="Dice on the table: add or take away" title="Add or take away dice">🎲<i id="diceN"></i></button></div><button class="help" id="help" aria-label="How to play" aria-expanded="false">?</button><div class="tip" id="tip" hidden></div><button class="adj" id="adj" aria-label="Adjust: die size and the head tower" aria-expanded="false" hidden>⤢</button><div class="adjp" id="adjp" hidden></div><div class="total" id="total"></div><div class="readout" id="readout" aria-live="polite"></div><div class="cover" id="cover" hidden>Hidden roll<small>Tap to show it</small></div><div class="callout" id="callout"></div><div class="hint" id="hint">Loading the dice…</div></div>
  <section class="aside" id="asideBox" aria-label="Set aside">
   <h2>Aside <span id="asideInfo"></span></h2>
   <div class="slots" id="slots"></div>
@@ -281,7 +302,7 @@ main[hidden]{display:none}
  <div class="stage" id="stage"><div id="wsDie" aria-label="Your die. Tap for the next choice, hold for the next group, drag to turn it"></div><div class="ring" id="ringIn"></div><div class="ring" id="ringOut"></div></div>
  <input type="file" id="wsFile" accept="image/*" hidden>
  <input id="wsFaceIn" maxlength="8" aria-label="Text on this face" hidden>
- <div class="quick" id="wsQuick" hidden><button data-q="?">?</button><button data-q="pips">Pips</button><button data-q="cross">Cross</button><button data-q="">Blank</button></div>
+ <div class="quick" id="wsQuick" hidden><button data-q="?">?</button><button data-q="pips">Pips</button><button data-q="cross">Cross</button><button data-q="sym" aria-label="Symbol: tap again for the next">💀</button><button data-q="">Blank</button></div>
  <div class="wshint" id="wsHint"></div>
  <div class="wsacts"><button class="pill warn sm" id="wsDel">Delete</button><button class="pill alt sm" id="wsCancel">Cancel</button><button class="pill sm" id="wsSave">Save</button></div>
 </div>
@@ -375,7 +396,7 @@ const curSet=()=>store.sets.find(s=>s.id===store.cur)||store.sets[0];
 // the rules a game plays by; a free table enforces nothing, its helpers just keep track
 const eff=r=>!r.free?r:{...r,asideMax:r.help.aside?MAXDICE:0,perType:{},rerolls:-1,roll:'keep',chips:0,players:r.help.turns||r.help.score?r.players:[r.players[0]]};
 const R=()=>eff(curSet().rules);
-const MAXDICE=12;
+const MAXDICE=20;   // Phex: a 13th die did nothing at 12; when full the ring says so
 
 // face text for people
 function faceLabel(f){f=String(f).trim();let m;
@@ -594,7 +615,8 @@ const tower={on:false,g:new THREE.Group(),eyes:[],q:[],fall:0,back:0,body:null,m
 // The head is the real Pointella face, baked from the floater's face model (games/dice-head.js): a big bust rising out of the
 // table at the top, tilted back so it looks out over the table (Phex: 20, at most 30 degrees), the mouth wide open, spilling the dice.
 // Phex can size, raise, tilt and move it, and tilt the view, then lock it in (kept on this device).
-const TV_DEF={size:3.2,lift:.55,tilt:28,shift:0,view:24},TV_LIM={size:[1,10],lift:[-1,3.5],tilt:[0,90],shift:[-14,8],view:[0,65]};
+// Phex's defaults (2026-12-14): a big head high up and leaning far back, half out of the table
+const TV_FIT=3.2,TV_DEF={size:5,lift:1.05,tilt:70,shift:-5.5,view:27,dice:1},TV_LIM={dice:[.4,1.5],size:[1,10],lift:[-1,3.5],tilt:[0,90],shift:[-14,8],view:[0,65]};
 let TV={...TV_DEF};try{Object.assign(TV,JSON.parse(localStorage.getItem('dicetable:tower')||'{}'))}catch(e){}
 let HS,HLIFT,HROT,HEAD;
 const hp=a=>new THREE.Vector3(a[0]/1000,a[1]/1000,a[2]/1000).multiplyScalar(HS).applyEuler(HROT).add(new THREE.Vector3(0,HLIFT,0));
@@ -602,7 +624,7 @@ function headBounds(){let x0=9,x1=-9,z0=9,z1=-9,y1=0;for(let i=0;i<HEAD_DOTS.len
  return{x0,x1,z0,z1,y1,mouth:hp(HEAD_AT.mouth),neck:hp([0,-1000,0])}}
 function applyTV(fit=true){const set=k=>{HS=k;HLIFT=TV.lift*HS;HROT=new THREE.Euler(-(Math.PI/2-TV.tilt*Math.PI/180),0,0);HEAD=headBounds()};set(TV.size);
  // on a short table the head shrinks to fit: it never takes more than about half of the table, so the dice keep room to land
- if(fit){const n=dice.filter(d=>!d.aside).length,room=(box.z1-box.z0)*Math.max(.26,.55-Math.max(0,n-6)*.03);set(TV_DEF.size);const len=HEAD.mouth.z-HEAD.z0+.6;set(TV.size*Math.min(1,room/len))}}
+ if(fit){const n=dice.filter(d=>!d.aside).length,room=(box.z1-box.z0)*Math.max(.26,.55-Math.max(0,n-6)*.03);set(TV_FIT);const len=HEAD.mouth.z-HEAD.z0+.6;set(TV.size*Math.min(1,room/len))}}
 applyTV(false);
 const tableCut=[new THREE.Plane(new THREE.Vector3(0,1,0),0)];   // the head rises out of the table: nothing of it below
 function headGeo(){const pos=[],opn=[],nor=[],col=[],size=[],ph=[],spk=[],r=rng(4242),E=[HEAD_AT.eyeL,HEAD_AT.eyeR];
@@ -652,7 +674,7 @@ function towerUpdate(){const want=!!(R().show.tower&&dice.length);
  // the view tilts in tower mode, so the head stands out in 3D
  const view=want?TV.view:0;if(view!==camTilt){camTilt=view;layout();return}
  if(want!==tower.on){tower.on=want;tower.g.visible=want;if(!want&&tower.body)world.removeBody(tower.body)}
- $('adj').hidden=!want;if(!want&&adj.open)adj.close();
+ $('adj').hidden=false;if(!want&&adj.open&&adj.key!='dice'){adj.key='dice';adj.redraw&&adj.redraw()}
  if(!want)return;applyTV();towerPlace();const zc=box.z0-HEAD.z0+.05+TV.shift+HEAD.y1*Math.tan(camTilt*Math.PI/180);tower.g.position.set(0,0,zc);tower.body.position.set(0,0,zc);world.addBody(tower.body);
  // a head pushed (nearly) off the table still spits its dice onto it, never behind the far wall
  tower.mouth.set(HEAD.mouth.x,HEAD.mouth.y,Math.max(box.z0+.45,zc+HEAD.mouth.z+.25));towerEyes();dirty=true}
@@ -681,10 +703,15 @@ const wallL=plane(mWall,0,Math.PI/2),wallR=plane(mWall,0,-Math.PI/2),wallFar=pla
 let box={x0:-2.5,x1:2.5,z0:-4,z1:4},dice=[];
 let lastDots=0,thrown=false,rolls=0,rolling=false,settleFrames=0,rollTime=0,nudges=0,dirty=true;
 
+// the band at the table's bottom that the dock may take: the Roll row as it is laid out now,
+// plus the Aside tray when the game has one (counted even while it is empty, so walls don't move)
+let dockAt=0;function dockBand(H){let tray=96;try{tray=R().asideMax>0?96:0}catch(e){}const dk=$('dock'),ab=$('asideBox'),open=ab&&!ab.hidden&&dk&&dk.contains(ab);
+ const h=dk&&dk.offsetHeight?dk.offsetHeight-(open?ab.offsetHeight+6:0)+tray:($('roll')?.parentElement?.offsetHeight||44)+tray;dockAt=Math.round(Math.min(H*.5,h+20));return dockAt}
 function layout(){
  const W=table.clientWidth,H=table.clientHeight;if(!W||!H)return;
  renderer.setSize(W,H,false);camera.aspect=W/H;
- const half=W<H?{x:3.2,z:3.2*H/W}:{x:3.5*W/H,z:3.5};
+ // Phex: a die size, so many dice roll freely: smaller dice = a wider table under the same camera
+ const ds=1/Math.min(1.5,Math.max(.4,TV.dice||1)),half=W<H?{x:3.2*ds,z:3.2*ds*H/W}:{x:3.5*ds*W/H,z:3.5*ds};
  const t=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
  const h=Math.max(half.z/t,half.x/(t*camera.aspect))*1.02+1;
  // Phex: every die seen like one in the middle, flat and square: straight
@@ -692,7 +719,9 @@ function layout(){
  {const a=camTilt*Math.PI/180;camera.up.set(0,0,-1);camera.position.set(0,h*Math.cos(a),h*Math.sin(a));camera.lookAt(0,0,a?-.6*Math.sin(a)*3:0)}camera.updateProjectionMatrix();camera.updateMatrixWorld();
  const r=new THREE.Raycaster(),pl=new THREE.Plane(up,-1);
  const hit=(nx,ny)=>{r.setFromCamera(new THREE.Vector2(nx,ny),camera);const p=new THREE.Vector3();r.ray.intersectPlane(pl,p);return p};
- const tl=hit(-1,1),tr=hit(1,1),bl=hit(-1,-1),m=.75;
+ // Phex: nothing below the table; the bottom band is kept for the dock (Roll, Aside),
+ // so dice never land under it. Fixed band: the walls don't move when the tray shows.
+ const DOCK=dockBand(H),tl=hit(-1,1),tr=hit(1,1),bl=hit(-1,-1+2*DOCK/H),m=.75;
  box={x0:Math.max(tl.x,bl.x)+m,x1:Math.min(tr.x,-bl.x)-m,z0:tl.z+m,z1:bl.z-m};
  wallL.position.set(box.x0-.5,0,0);wallR.position.set(box.x1+.5,0,0);wallFar.position.set(0,0,box.z0-.5);wallNear.position.set(0,0,box.z1+.5);
  if(typeof towerUpdate=='function'&&dice.length)towerUpdate();
@@ -868,7 +897,8 @@ const rerollsLeft=()=>{const r=R();return tn.used==0?1:r.rerolls<0?Infinity:r.re
 function ui(){{const n=dice.filter(d=>!d.extra).length,bn=document.getElementById('diceN');if(bn)bn.textContent=n}
  $('table').classList.toggle('moving',rolling);const leaning=dice.some(d=>!d.aside&&d.reroll),set=curSet(),r=R(),free=!!r.free,h=r.help,ta=dice.filter(d=>!d.aside),as=dice.filter(d=>d.aside),multi=r.players.length>1;
  $('title').textContent=set.name;document.title=set.name+' · Dice games';
- $('asideBox').hidden=r.asideMax<1;
+ $('asideBox').hidden=r.asideMax<1||!dice.some(d=>d.aside);
+ {const H=$('table').clientHeight,old=dockAt;if(H&&old&&dockBand(H)!==old)layout()}   // Phex: the tray only takes room while dice lie in it
  const sl=$('slots');sl.innerHTML='';as.forEach(d=>sl.appendChild(trayDie(d)));
  if(!free)for(let i=as.length;i<r.asideMax;i++){const e=document.createElement('div');e.className='slot';e.textContent='empty';sl.appendChild(e)}
  const per=Object.entries(r.perType).filter(([id,n])=>n>=0&&set.dice.includes(id)).map(([id,n])=>n+' '+(typeById(id)||{name:id}).name);
@@ -898,7 +928,10 @@ function ui(){{const n=dice.filter(d=>!d.extra).length,bn=document.getElementByI
  $('total').textContent=r.show.total&&!r.readers.length&&!r.tags.length&&!rolling&&!leaning&&rolls&&allNum?'Total '+nums.reduce((a,b)=>a+b,0):'';
  const lab=d=>faceLabel(valueOf(d));
  $('log').textContent=rolling?'Rolling…':rolls?(r.asideMax>0?'On the table: '+(ta.map(lab).join(', ')||'nothing')+'. Aside: '+(as.map(lab).join(', ')||'nothing')+'.':'Rolled: '+ta.map(lab).join(', ')+'.'):'';
- $('log').classList.toggle('sr',!r.show.log);$('stats').hidden=$('hist').hidden=!r.show.history;$('mute').hidden=!r.show.sound;
+ $('log').classList.toggle('sr',!r.show.log);
+ // 📜 only when there are notes to show; a hidden log stays readable for screen readers outside the closed panel
+ {const ib=$('infoBtn'),inf=$('info');if(ib&&inf){const any=r.show.log||r.show.history;ib.hidden=!any;if(!any){inf.hidden=true;ib.setAttribute('aria-expanded','false');ib.setAttribute('aria-pressed','false')}
+  if(r.show.log){if($('log').parentElement!==inf)inf.prepend($('log'))}else if($('log').parentElement!==$('table'))$('table').append($('log'))}}$('stats').hidden=$('hist').hidden=!r.show.history;$('mute').hidden=!r.show.sound;
  dirty=true}
 function putAside(d){
  if(rolling||d.aside)return;const set=curSet();
@@ -1103,17 +1136,38 @@ const pickedNow=()=>dice.filter(d=>!d.aside&&d.picked);
 // Inner ring: the kinds of dice on the table (and "new die"); outer ring: what to do with the one picked:
 // +1, −1, take all away, or the same die in another colour; for "new die" every shape and your own dice.
 // Adding throws just the new die in (out of the head); taking away lifts one off. The others never move.
-let ring=null;
+let ring=null;const ringMem={sel:0,mark:0};
+// Phex: a colour that was used hands its place on the ring to one that isn't on the table yet
+const PALETTE=[...new Set([...BODY,...MOOD,'#e9e4d8','#8a5a2b','#0f6b5a','#9aa3b5'].map(h=>h.toLowerCase()))],RING_COLOURS=9;
+// Phex: the outer ring can be set up: which dice "new die" offers, which colours a die is offered in
+const newList=()=>(store.ringNew||[...STD,...SPECIAL,...store.custom].slice(0,16).map(T=>T.id)).map(typeById).filter(Boolean);
+const colList=()=>store.ringCols||PALETTE;
+function colourSlots(T){const base=T.base||T.id;ring.slots=ring.slots||{};
+ const used=new Set(kindsOnTable().filter(k=>(k.T.base||k.T.id)===base).map(k=>String(k.T.body).toLowerCase()));
+ const free=()=>colList().filter(h=>!used.has(h)&&!sl.includes(h));let sl=ring.slots[base];
+ if(!sl)sl=ring.slots[base]=colList().filter(h=>!used.has(h)).slice(0,RING_COLOURS);
+ sl.forEach((h,i)=>{if(used.has(h)){const f=free()[0];if(f)sl[i]=f}});return sl}
 const lumOf=h=>{const c=new THREE.Color(h);return .2126*c.r+.7152*c.g+.0722*c.b};
-function variantOf(T,hex){store.variants=store.variants||[];const base=T.base?typeById(T.base)||T:T,id='v-'+base.id+'-'+hex.slice(1).toLowerCase();let V=store.variants.find(v=>v.id===id);
+function variantOf(T,hex){store.variants=store.variants||[];const base=T.base?typeById(T.base)||T:T;if(String(base.body).toLowerCase()===hex.toLowerCase())return base;const id='v-'+base.id+'-'+hex.slice(1).toLowerCase();let V=store.variants.find(v=>v.id===id);
  if(!V){V={...structuredClone(base),id,base:base.id,body:hex,ink:lumOf(hex)>.55?'#1b1b1e':'#ffffff',theme:themeId(base),std:false,builtin:false,variant:true};delete V.texture;store.variants.push(V)}return V}
 function kindsOnTable(){const c=new Map();dice.filter(d=>!d.extra).forEach(d=>c.set(d.T.id,(c.get(d.T.id)||0)+1));return [...c].map(([id,n])=>({id,n,T:typeById(id)})).filter(k=>k.T)}
 function ringItems(){const kinds=kindsOnTable(),inner=[...kinds.map(k=>({k})),{nu:true}],sel=Math.min(ring.sel,inner.length-1),it=inner[sel];let outer;
- if(it.nu)outer=[...STD,...SPECIAL,...store.custom].slice(0,16).map(T=>({act:'new',T}));
- else{const T=it.k.T,b=String(T.body||'').toLowerCase();outer=[{act:'add',T,lab:'+1'},{act:'sub',T,lab:'−1'},{act:'clear',T,lab:'🗑'},...BODY.filter(h=>h.toLowerCase()!==b).map(h=>({act:'color',T,hex:h}))]}
+ if(ring.edit){const all=[...STD,...SPECIAL,...store.custom],T=it.nu?null:it.k.T;
+  if(it.nu){const ids=new Set(newList().map(t=>t.id));outer=ring.adding?all.filter(t=>!ids.has(t.id)).slice(0,18).map(T=>({act:'pinT',T})):[...newList().map(T=>({act:'unpinT',T})),{act:'more'}]}
+  else{const cl=colList();outer=ring.adding?PALETTE.filter(h=>!cl.includes(h)).map(hex=>({act:'pinC',T,hex})):[...cl.map(hex=>({act:'unpinC',T,hex})),{act:'more'}]}
+  return{inner,outer,sel}}
+ if(it.nu)outer=newList().map(T=>({act:'new',T}));
+ else{const T=it.k.T,b=String(T.body||'').toLowerCase();outer=[{act:'add',T,lab:'+1'},{act:'sub',T,lab:'−1'},{act:'clear',T,lab:'🗑'},...colourSlots(T).map(h=>({act:'color',T,hex:h}))]}
  return{inner,outer,sel}}
 function setCount(id,n){const set=curSet();store.pool=store.pool||{};const pl={};kindsOnTable().forEach(k=>pl[k.id]=k.n);pl[id]=n;store.pool[set.id]=pl;save()}
-function ringAct(o){if(rolling||!o)return;const total=dice.filter(d=>!d.extra).length;
+function ringEdit(o){ring.slots={};
+ if(o.act=='more'){ring.adding=true}
+ else if(o.act=='unpinT'){const l=newList().map(t=>t.id).filter(id=>id!==o.T.id);if(l.length)store.ringNew=l}
+ else if(o.act=='pinT'){store.ringNew=[...newList().map(t=>t.id),o.T.id]}
+ else if(o.act=='unpinC'){const l=colList().filter(h=>h!==o.hex);if(l.length)store.ringCols=l}
+ else if(o.act=='pinC'){store.ringCols=[...colList(),o.hex]}
+ if(ring.adding&&!ringItems().outer.length)ring.adding=false;save();drawRing()}
+function ringAct(o){if(o&&ring&&ring.edit){ringEdit(o);return}if(rolling||!o)return;const total=dice.filter(d=>!d.extra).length;
  if(o.act=='sub'||o.act=='clear'){const mine=dice.filter(d=>d.T.id===o.T.id&&!d.extra);if(!mine.length||total-(o.act=='sub'?1:mine.length)<1)return;
   (o.act=='sub'?[mine.find(d=>d.aside)||mine[mine.length-1]]:mine).forEach(d=>{world.removeBody(d.body);scene.remove(d.mesh);dice.splice(dice.indexOf(d),1)});
   dice.forEach((d,i)=>d.i=i);setCount(o.T.id,mine.length-(o.act=='sub'?1:mine.length));if(o.act=='clear')ring.sel=0;marks();ui();dirty=true}
@@ -1124,27 +1178,37 @@ function drawRing(){const el=ring.el,{inner,outer,sel}=ringItems(),r=$('table').
  const Ro=Math.min(150,(Math.min(r.width,vw)-56)/2),Ri=Math.max(70,Ro*.55),cx=r.left+r.width/2,cy=Math.max(Ro+70,Math.min(innerHeight-Ro-80,r.top+r.height*.45));
  el.style.setProperty('--cx',cx+'px');el.style.setProperty('--cy',cy+'px');el.style.setProperty('--ro',Ro+'px');
  const pos=(i,n,R)=>{const a=-Math.PI/2+2*Math.PI*i/n;return`--x:${(Math.cos(a)*R).toFixed(1)}px;--y:${(Math.sin(a)*R).toFixed(1)}px`};
- const mark=Math.min(ring.mark,outer.length-1),cur=inner[sel];
+ const mark=Math.min(ring.mark,outer.length-1),cur=inner[sel],full=dice.filter(d=>!d.extra).length>=MAXDICE;
  el.innerHTML=inner.map((it,i)=>it.nu?`<button class="in${i==sel?' on':''}" data-in="${i}" aria-label="New die" style="${pos(i,inner.length,Ri)}"><span style="font:400 22px Bungee;color:var(--acc)">+</span></button>`
    :`<button class="in${i==sel?' on':''}" data-in="${i}" aria-label="${esc(it.k.T.name)}, ${it.k.n} on the table" style="${pos(i,inner.length,Ri)}"><img alt="" src="${preview(it.k.T)}"><i>×${it.k.n}</i></button>`).join('')
-  +outer.map((o,i)=>{const on=i==mark?' on':'',st=pos(i,outer.length,Ro);
-   if(o.act=='new')return`<button data-out="${i}" class="${on}" aria-label="Add a ${esc(o.T.name)}" style="${st}"><img alt="" src="${preview(o.T)}"><i>+</i></button>`;
-   if(o.act=='color')return`<button data-out="${i}" class="${on}" aria-label="Add a ${esc(o.T.name)} in this colour" data-hex="${o.hex}" style="${st}"><span class="sw" style="background:${o.hex}"></span><i>+</i></button>`;
-   const nm={add:'One more',sub:'One less',clear:'Take all of them away'}[o.act];return`<button data-out="${i}" class="act${o.act=='add'?'':' neg'}${on}" aria-label="${nm}" style="${st}">${o.lab}</button>`}).join('')
-  +`<button class="mid" data-mid="1" aria-label="Middle: tap for the next choice, hold for the next die" style="--x:0px;--y:0px">${cur.nu?'+':cur.k.n}<small>${cur.nu?'new die':esc(cur.k.T.name)}</small></button>`
-  +`<p>Inside: the dice on the table. Outside: ${cur.nu?'every shape and your own dice, a tap adds one':'+1, −1, take all away, or the same die in another colour'}.<br>Tap the middle for the next choice, hold it for the next die.</p>`;
+  +outer.map((o,i)=>{const on=i==mark&&!ring.edit?' on':'',st=pos(i,outer.length,Ro);
+   if(o.act=='more')return`<button data-out="${i}" class="act" aria-label="Add more to the ring" style="${st}">✎</button>`;
+   if(o.act=='pinT'||o.act=='unpinT')return`<button data-out="${i}" class="edit" aria-label="${o.act=='pinT'?'Put on the ring':'Take off the ring'}: ${esc(o.T.name)}" style="${st}"><img alt="" src="${preview(o.T)}"><i class="${o.act=='unpinT'?'minus':''}">${o.act=='pinT'?'+':'−'}</i></button>`;
+   if(o.act=='pinC'||o.act=='unpinC')return`<button data-out="${i}" class="edit" aria-label="${o.act=='pinC'?'Put on the ring':'Take off the ring'}: this colour" data-ehex="${o.hex}" style="${st}"><span class="sw" style="background:${o.hex}"></span><i class="${o.act=='unpinC'?'minus':''}">${o.act=='pinC'?'+':'−'}</i></button>`;
+   if(o.act=='new')return`<button data-out="${i}" class="${on}${full?' full':''}" aria-label="Add a ${esc(o.T.name)}" style="${st}"><img alt="" src="${preview(o.T)}"><i>+</i></button>`;
+   if(o.act=='color')return`<button data-out="${i}" class="${on}${full?' full':''}" aria-label="Add a ${esc(o.T.name)} in this colour" data-hex="${o.hex}" style="${st}"><span class="sw" style="background:${o.hex}"></span><i>+</i></button>`;
+   const nm={add:'One more',sub:'One less',clear:'Take all of them away'}[o.act];return`<button data-out="${i}" class="act${o.act=='add'?(full?' full':''):' neg'}${on}" aria-label="${nm}" style="${st}">${o.lab}</button>`}).join('')
+  +(ring.edit?`<button class="mid" data-mid="1" aria-label="Done" style="--x:0px;--y:0px">✓<small>done</small></button><p>${ring.adding?`Tap what should be on the ring${cur.nu?'':' (colours)'}. Tap the middle when done.`:`Your ring: tap a disc to take it off, ✎ to add more. Tap the middle when done.`}</p>`:
+  `<button class="mid" data-mid="1" aria-label="Middle: tap for the next choice, hold for the next die" style="--x:0px;--y:0px">${cur.nu?'+':cur.k.n}<small>${cur.nu?'new die':esc(cur.k.T.name)}</small></button>`
+  +`<p>${full?`<b>${MAXDICE} dice is the most on the table: take one away to add another.</b><br>`:''}Inside: the dice on the table. Outside: ${cur.nu?'every shape and your own dice, a tap adds one':'+1, −1, take all away, or the same die in another colour'}.<br>Tap the middle for the next choice, hold it for the next die. Hold a disc outside to set up the ring.</p>`);
  if(!el.classList.contains('on'))requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')))}
 function openRing(){if(ring||rolling)return;closePicker();const el=document.createElement('div');el.className='facepick dring';el.id='dicering';el.setAttribute('role','dialog');el.setAttribute('aria-label','Add or take away dice');
- document.body.appendChild(el);ring={el,sel:0,mark:0,hold:null};drawRing();
- el.addEventListener('pointerdown',e=>{e.stopPropagation();const m=e.target.closest('[data-mid]');if(!m)return;
+ if(adj.open)adj.close();document.body.appendChild(el);ring={el,sel:ringMem.sel,mark:ringMem.mark,hold:null};drawRing();
+ el.addEventListener('pointerdown',e=>{e.stopPropagation();ring.swallow=false;ring.editJust=false;   // a hold's lift may land on a disc that was redrawn away
+  // hold a disc outside: edit the outer ring (not the +1 / −1 / take-all actions)
+  const ob=e.target.closest('[data-out]');if(ob&&!ring.edit){const o=ringItems().outer[+ob.dataset.out];if(o&&(o.act=='new'||o.act=='color')){ring.outHold=setTimeout(()=>{ring.outHold=null;ring.editJust=true;ring.edit=true;ring.adding=false;drawRing()},650)}return}
+  const m=e.target.closest('[data-mid]');if(!m)return;
+  if(ring.edit){ring.held=false;return}
   ring.held=false;ring.hold=setInterval(()=>{ring.held=true;ring.sel++;if(ring.sel>=ringItems().inner.length)ring.sel=0;ring.mark=0;drawRing()},600)});
- el.addEventListener('pointerup',e=>{e.stopPropagation();if(ring&&ring.hold){clearInterval(ring.hold);ring.hold=null}});
+ el.addEventListener('pointerup',e=>{e.stopPropagation();if(!ring)return;if(ring.hold){clearInterval(ring.hold);ring.hold=null}if(ring.outHold){clearTimeout(ring.outHold);ring.outHold=null}if(ring.editJust){ring.editJust=false;ring.swallow=true}});
  el.addEventListener('click',e=>{e.stopPropagation();if(!ring)return;const b=e.target.closest('button');
+  if(ring.swallow){ring.swallow=false;return}   // the click that ends the hold
   if(!b){closeRing();return}
+  if(b.dataset.mid&&ring.edit){if(ring.adding)ring.adding=false;else ring.edit=false;ring.slots={};drawRing();return}
   if(b.dataset.mid){if(!ring.held){ring.mark++;if(ring.mark>=ringItems().outer.length)ring.mark=0;drawRing()}ring.held=false;return}
   if(b.dataset.in!=null){ring.sel=+b.dataset.in;ring.mark=0;drawRing();return}
   if(b.dataset.out!=null){ring.mark=+b.dataset.out;ringAct(ringItems().outer[ring.mark])}})}
-function closeRing(){if(!ring)return;if(ring.hold)clearInterval(ring.hold);ring.el.remove();ring=null}
+function closeRing(){if(!ring)return;if(ring.outHold)clearTimeout(ring.outHold);ringMem.sel=ring.sel;ringMem.mark=ring.mark;if(ring.hold)clearInterval(ring.hold);ring.el.remove();ring=null}
 $('diceBtn').addEventListener('click',e=>{e.stopPropagation();openRing()});
 function rerollSet(list){list=list.filter(d=>!d.aside);if(rolling||!list.length)return;startSettle();nudges=0;thrown=true;clearRings();audio();tn.rr=(tn.rr||0)+1;
  list.forEach(d=>{unlockDie(d);d.picked=false;d.reroll=false});throwIn(list);
@@ -1219,11 +1283,12 @@ function tipUi(){const set=curSet(),r=R(),h=r.help,L=[];
  $('tip').innerHTML='<b>'+esc(set.name)+'</b>'+L.filter(Boolean).map(t=>'<p>'+esc(t)+'</p>').join('')}
 // the head tower: size, height, tilt, place and view, locked in on this device. Phex: the sliders must not hide the head,
 // so it is one slim bar: pick what to change, then drag up or down anywhere on the table (or use the slider), and watch the head.
-{const names={size:'Size',lift:'Height',tilt:'Tilt',shift:'Place',view:'View'},steps={size:.1,lift:.05,tilt:1,shift:.1,view:1},p=$('adjp'),b=$('adj');
- const fmt=(k,v)=>k=='tilt'||k=='view'?Math.round(v)+'°':(+v).toFixed(k=='size'?1:2);
- const draw=()=>{const k=adj.key;p.innerHTML='<div class="chips">'+Object.keys(names).map(n=>`<button data-k="${n}" class="${n==k?'on':''}">${names[n]}</button>`).join('')+'</div>'+
-  `<div class="val"><input type="range" data-tv="${k}" aria-label="${names[k]}" min="${TV_LIM[k][0]}" max="${TV_LIM[k][1]}" step="${steps[k]}" value="${TV[k]}"><output>${fmt(k,TV[k])}</output><button id="adjReset">Reset</button><button class="go" id="adjLock">Lock</button></div>`};
- const set=()=>{applyTV();towerUpdate();dirty=true};
+{const NAMES={dice:'Dice',size:'Size',lift:'Height',tilt:'Tilt',shift:'Place',view:'View'},steps={dice:.05,size:.1,lift:.05,tilt:1,shift:.1,view:1},p=$('adjp'),b=$('adj');
+const fmt=(k,v)=>k=='dice'?Math.round(v*100)+'%':k=='tilt'||k=='view'?Math.round(v)+'°':(+v).toFixed(k=='size'?1:2);
+ const draw=()=>{const names=tower.on?NAMES:{dice:NAMES.dice};if(!names[adj.key])adj.key='dice';const k=adj.key;p.innerHTML='<div class="chips">'+Object.keys(names).map(n=>`<button data-k="${n}" class="${n==k?'on':''}">${names[n]}</button>`).join('')+'</div>'+
+  `<div class="val"><input type="range" data-tv="${k}" aria-label="${NAMES[k]}" min="${TV_LIM[k][0]}" max="${TV_LIM[k][1]}" step="${steps[k]}" value="${TV[k]}"><output>${fmt(k,TV[k])}</output><button id="adjReset">Reset</button><button class="go" id="adjLock">Lock</button></div>`};
+ const set=()=>{if(adj.key=='dice')layout();applyTV();towerUpdate();dirty=true};
+ adj.redraw=()=>{if(adj.open)draw()};
  const show=o=>{adj.open=o;p.hidden=!o;b.setAttribute('aria-expanded',o);table.classList.toggle('adjusting',o);if(o)draw()};
  adj.close=()=>show(false);
  // drag on the table: up = more, down = less, the whole range over about the table's height
@@ -1233,10 +1298,17 @@ function tipUi(){const set=curSet(),r=R(),h=r.help,L=[];
  b.addEventListener('click',()=>show(!adj.open));
  p.addEventListener('input',e=>{const k=e.target.dataset.tv;if(!k)return;TV[k]=+e.target.value;e.target.nextElementSibling.textContent=fmt(k,TV[k]);set()});
  p.addEventListener('click',e=>{const k=e.target.dataset&&e.target.dataset.k;if(k){adj.key=k;draw();return}
-  if(e.target.id=='adjReset'){Object.assign(TV,TV_DEF);draw();set()}
+  if(e.target.id=='adjReset'){Object.assign(TV,TV_DEF);draw();layout();set()}
   if(e.target.id=='adjLock'){localStorage.setItem('dicetable:tower',JSON.stringify(TV));show(false)}})}
 // Phex: the dice count, the rerolls and the hidden roll sit inside the table, down its top right side
 ['poolBar','rrBar','hideBtn'].forEach(id=>$('rail').append($(id)));
+// everything else that used to sit below the table: into the table (Phex: "dont bloat the screen outside the game table")
+{const dock=$('dock'),bar=$('roll').parentElement;[bar,'roleBar','chipBar','scoreBar','moreBar','asideBox'].forEach(x=>dock.append(typeof x=='string'?$(x):x));
+ ['log','stats','hist'].forEach(id=>$('info').append($(id)));$('table').append($('players'));
+ for(const el of [dock,$('info'),$('players')])['pointerdown','pointerup'].forEach(k=>el.addEventListener(k,e=>e.stopPropagation()));
+ $('asideBox').querySelector('h2').addEventListener('click',()=>$('asideBox').classList.toggle('mini'));
+ $('infoBtn').addEventListener('click',e=>{e.stopPropagation();const i=$('info');i.hidden=!i.hidden;$('infoBtn').setAttribute('aria-expanded',!i.hidden);$('infoBtn').setAttribute('aria-pressed',!i.hidden)});
+ $('info').addEventListener('click',e=>{e.stopPropagation()})}
 ['pointerdown','pointerup'].forEach(k=>$('rail').addEventListener(k,e=>e.stopPropagation()));
 $('help').addEventListener('pointerdown',e=>e.stopPropagation());$('help').addEventListener('pointerup',e=>e.stopPropagation());
 $('help').addEventListener('click',e=>{e.stopPropagation();const t=$('tip');t.hidden=!t.hidden;$('help').setAttribute('aria-expanded',!t.hidden)});
@@ -1406,8 +1478,8 @@ function inner(){
  if(cat=='shape')return Object.keys(SHAPES).map(k=>({label:k.toUpperCase(),on:()=>draft.shape==k,go:()=>setShape(k)}));
  if(cat=='faces')return draft.faces.map((f,i)=>({...faceShort(f),name:'Face '+(i+1),on:()=>wsFace==i,go:()=>{wsFace=i;showFace()}}));
  if(cat=='fill')return FILLS.filter(([k])=>k!='pips'||SHAPES[draft.shape]<=9).map(([k,l])=>({label:l,on:()=>fillKind==k,go:()=>fillWith(k)}));
- if(cat=='body')return BODY.map(c=>({sw:c,name:'Die colour '+c,on:()=>draft.body==c&&curTheme()=='classic',go:()=>{draft.body=c;draft.theme='classic';wsBuild()}}));
- if(cat=='ink')return INKS.map(c=>({sw:c,name:'Print colour '+c,on:()=>draft.ink==c&&['classic','image'].includes(curTheme()),go:()=>{draft.ink=c;if(curTheme()!='image')draft.theme='classic';wsBuild()}}));
+ if(cat=='body')return BODY.map(c=>({sw:c,name:'Die colour '+c,on:()=>draft.body==c&&['classic','dots'].includes(curTheme()),go:()=>{draft.body=c;if(curTheme()!='dots')draft.theme='classic';wsBuild()}}));
+ if(cat=='ink')return INKS.map(c=>({sw:c,name:'Print colour '+c,on:()=>draft.ink==c&&['classic','image','dots'].includes(curTheme()),go:()=>{draft.ink=c;if(!['image','dots'].includes(curTheme()))draft.theme='classic';wsBuild()}}));   // Phex: Dots keeps its look, Colour = edges, Print = prints
  return[...THEMES.map(t=>({img:t.id,name:'Theme '+t.name,on:()=>curTheme()==t.id,go:()=>{draft.theme=t.id;wsBuild()}})),
   ...(draft.texture?[{img:'image',name:'Own picture',on:()=>curTheme()=='image',go:()=>{draft.theme='image';wsBuild()}}]:[]),
   {label:'+ Pic',name:'Use a picture from your phone',noWalk:true,on:()=>false,go:()=>$('wsFile').click()}]}
@@ -1446,7 +1518,7 @@ function editDie(T){draft=structuredClone(T);draft.theme=draft.theme||(T.builtin
 function wsClose(){wsOpen=false;$('shop').classList.remove('on');if(wsMats){disposeMats(wsMats);wsMats=null}}
 $('wsFaceIn').addEventListener('input',e=>{draft.faces[wsFace]=e.target.value.trim();fillKind=null;wsLater();mark()});
 $('wsQuick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const q=b.dataset.q;
- if(q=='cross'){const m=String(draft.faces[wsFace]).match(/^x:(\w+)/);setFace('x:'+COLS[(COLS.indexOf(m&&m[1])+1)%COLS.length])}else setFace(q=='pips'?'pips:'+Math.min(9,wsFace+1):q)});
+ if(q=='sym'){const SYM=['💀','🛡','⚔','★','❤','⚡','🔥','💧','🌙','☀'],i=SYM.indexOf(String(draft.faces[wsFace]).trim());setFace(SYM[(i+1)%SYM.length])}else if(q=='cross'){const m=String(draft.faces[wsFace]).match(/^x:(\w+)/);setFace('x:'+COLS[(COLS.indexOf(m&&m[1])+1)%COLS.length])}else setFace(q=='pips'?'pips:'+Math.min(9,wsFace+1):q)});
 $('wsName').addEventListener('input',e=>{draft.name=e.target.value});
 $('wsCancel').addEventListener('click',wsClose);
 $('wsSave').addEventListener('click',()=>{draft.name=$('wsName').value.trim()||'My die';
@@ -1482,7 +1554,7 @@ else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playi
 new ResizeObserver(layout).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
-window.__dice={save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
+window.__dice={get box(){return box},save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
 </script>
 </body>
 </html>

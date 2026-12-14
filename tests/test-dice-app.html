@@ -157,7 +157,11 @@ try {
   }
   check('Five dice still glows on a combo', glow > 0, glow);
   check('... and keeps its history', !$('hist').hidden);
-  check('... and its roll line', !$('log').classList.contains('sr') && $('log').getBoundingClientRect().height > 10);
+  // the notes live behind the 📜 disc on the table (Phex: nothing below the table)
+  check('... and its roll line, behind the 📜 disc', !$('log').classList.contains('sr') && $('info').contains($('log')) && !$('infoBtn').hidden);
+  await tap($('infoBtn'), { win: win() }); await wait(200);
+  check('... 📜 opens it', $('log').getBoundingClientRect().height > 10);
+  await tap($('infoBtn'), { win: win() }); await wait(200);
   check('no errors in the dice page', frameErrors(frame).length === 0, frameErrors(frame)[0]);
 } catch (err) {
   check('the test itself ran to the end', false, err?.stack ?? String(err));
