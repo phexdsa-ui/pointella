@@ -21,7 +21,10 @@ import com.phex.pointella.shell.R;
  * Games ring › Dice, and the whole of the dice app (android/dice), which
  * sets its own page (R.string.dice_page: starts on one game) and release
  * (R.string.dice_release: offers a newer build). A plain full-screen page:
- * its window.Android has close, openOutside and update. three.js and
+ * its window.Android has close, openOutside and update. A newer build: the
+ * page's update speech bubble (games/dice-update.js) says so, a tap updates
+ * in the app (SelfUpdate: download, Android installs) and each step goes to
+ * the page (diceUpdating) for the bubble's dots and the face's scan. three.js and
  * cannon-es come from the APK when bundled (WebAssets.vendorAsset), else
  * from jsdelivr.
  */
@@ -32,6 +35,8 @@ public class DiceActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private boolean loaded;
     private String update; // the page's message once a newer build is found
+    private String step; // the update's last step (SelfUpdate.step), or null
+    private final SelfUpdate.Progress progress = this::onStep;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -58,6 +63,7 @@ public class DiceActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 loaded = true;
                 tellUpdate();
+                tellStep();
             }
         });
         web.addJavascriptInterface(new Bridge(), "Android");
@@ -73,6 +79,7 @@ public class DiceActivity extends Activity {
         });
         setContentView(root);
         web.loadUrl(WebAssets.ROOT + getString(R.string.dice_page));
+        SelfUpdate.listener = progress; // Android's answer (cancelled, failed) comes later
         checkUpdate();
     }
 
@@ -84,7 +91,7 @@ public class DiceActivity extends Activity {
             try {
                 long latest = ReleaseCheck.latest(tag), mine = ReleaseCheck.versionCode(this);
                 if (!ReleaseCheck.newer(latest, mine)) return;
-                main.post(() -> { update = ReleaseCheck.message(latest, mine); tellUpdate(); });
+                main.post(() -> { update = ReleaseCheck.message(latest, mine, appName()); tellUpdate(); });
             } catch (Exception e) {
                 Log.i(TAG, "update check: " + e);
             }
@@ -97,7 +104,24 @@ public class DiceActivity extends Activity {
         web.evaluateJavascript("window.__diceUpdate=" + update + ";window.diceUpdate&&diceUpdate(window.__diceUpdate)", null);
     }
 
+    /** The app's own name (Pointella Dice, Pointella Tower), for the bubble's words. */
+    private String appName() {
+        CharSequence label = getApplicationInfo().loadLabel(getPackageManager());
+        return label != null ? label.toString() : "Pointella Dice";
+    }
+
+    /** A step of the update, from any thread: to the page's bubble and face. */
+    private void onStep(String json) {
+        main.post(() -> { step = json; tellStep(); });
+    }
+
+    private void tellStep() {
+        if (!loaded || step == null || web == null) return;
+        web.evaluateJavascript("window.__diceUpdating=" + step + ";window.diceUpdating&&diceUpdating(window.__diceUpdating)", null);
+    }
+
     @Override protected void onDestroy() {
+        if (SelfUpdate.listener == progress) SelfUpdate.listener = null;
         if (web != null) web.destroy();
         super.onDestroy();
     }
@@ -109,11 +133,11 @@ public class DiceActivity extends Activity {
 
         @JavascriptInterface public void close() { main.post(DiceActivity.this::finish); }
 
-        /** The update pill: the newer APK downloads in the browser, Android then offers to install it. */
+        /** The update bubble's tap: the newer APK comes down in the app, Android installs it over this one. */
         @JavascriptInterface public void update() {
             String tag = getString(R.string.dice_release), apk = getString(R.string.dice_apk);
             if (tag.isEmpty() || apk.isEmpty()) return;
-            main.post(() -> WebAssets.openOutside(DiceActivity.this, ReleaseCheck.downloadUrl(tag, apk)));
+            main.post(() -> SelfUpdate.run(DiceActivity.this, tag, apk, appName(), progress));
         }
     }
 }

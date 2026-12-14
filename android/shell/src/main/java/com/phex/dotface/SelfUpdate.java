@@ -1,0 +1,184 @@
+package com.phex.dotface;
+
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageInstaller;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import android.util.Log;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+/**
+ * An app updates itself from a GitHub release of this repo, telling the page
+ * each step for the update speech bubble (src/app/update-notice.js) and the
+ * face's scan (src/app/update-scan.js). Pointella (Updater, android/app) and
+ * the standalone apps (DiceActivity: Pointella Dice, Pointella Tower) share
+ * it: the steps' JSON, the download into Android's installer, the answer.
+ *
+ * A step: {"stage":..., "build":N, "pct":P, "text":...}. stage: check
+ * (looking), download (pct 0..100, -1 = size not known), install (handed to
+ * Android), ask (the person must do something first, text says what), fail
+ * (text says why), uptodate.
+ */
+final class SelfUpdate {
+    private static final String TAG = "PointellaSelfUpdate";
+    private static volatile boolean busy;
+
+    /** Where the steps go: the page that shows the bubble. */
+    interface Progress { void step(String json); }
+
+    /** Who hears Done's answer (fail, cancelled); null = nobody listens. */
+    static volatile Progress listener;
+
+    private SelfUpdate() { }
+
+    static String step(String stage, long build, int pct, String text) {
+        StringBuilder b = new StringBuilder("{\"stage\":").append(quote(stage))
+                .append(",\"build\":").append(Math.max(0, build))
+                .append(",\"pct\":").append(pct);
+        if (text != null) b.append(",\"text\":").append(quote(text));
+        return b.append('}').toString();
+    }
+
+    /** Whole percent of done out of total, 0..100; -1 when the total is not known. */
+    static int percent(long done, long total) {
+        if (total <= 0) return -1;
+        return (int) Math.max(0, Math.min(100, done * 100 / total));
+    }
+
+    /** A JSON string (no org.json: the JVM tests have no Android). */
+    static String quote(String s) {
+        StringBuilder b = new StringBuilder("\"");
+        for (char c : s.toCharArray()) {
+            if (c == '"' || c == '\\') b.append('\\').append(c);
+            else if (c == '\n') b.append("\\n");
+            else if (c < 0x20 || c == 0x2028 || c == 0x2029) b.append(String.format("\\u%04x", (int) c));
+            else b.append(c);
+        }
+        return b.append('"').toString();
+    }
+
+    /** The words of the "ask" step and toast: the person allows installing first. */
+    static String allowText(String name) { return "Allow " + name + " to install apps, then tap here again"; }
+
+    private static void tell(Progress p, String json) {
+        if (p == null) return;
+        try { p.step(json); } catch (RuntimeException e) { Log.w(TAG, "progress", e); }
+    }
+
+    /**
+     * A standalone app's whole update: the newest build of release tag, its
+     * file apk, installed over this app. name is the app's name for the words.
+     * Steps go to p (and Done's answer to listener).
+     */
+    static void run(Context app, String tag, String apk, String name, Progress p) {
+        Context ctx = app.getApplicationContext();
+        if (busy) return;
+        busy = true;
+        tell(p, step("check", 0, -1, null));
+        new Thread(() -> {
+            long latest = 0;
+            try {
+                long mine = ReleaseCheck.versionCode(ctx);
+                latest = ReleaseCheck.latest(tag);
+                if (latest <= mine) {
+                    tell(p, step("uptodate", ReleaseCheck.build(mine), -1, null));
+                    return;
+                }
+                if (Build.VERSION.SDK_INT >= 26 && !ctx.getPackageManager().canRequestPackageInstalls()) {
+                    tell(p, step("ask", ReleaseCheck.build(latest), -1, allowText(name)));
+                    ctx.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + ctx.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    return;
+                }
+                install(ctx, ReleaseCheck.downloadUrl(tag, apk), apk, ReleaseCheck.build(latest), p, Done.class, null);
+            } catch (Exception e) {
+                Log.w(TAG, "update", e);
+                tell(p, step("fail", latest > 0 ? ReleaseCheck.build(latest) : 0, -1, String.valueOf(e.getMessage())));
+            } finally {
+                busy = false;
+            }
+        }, "self-update").start();
+    }
+
+    /** Connected, headers set first (they can't be set once it is connected). */
+    static HttpURLConnection open(String url, String accept) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(30000);
+        c.setInstanceFollowRedirects(true);
+        c.setRequestProperty("User-Agent", "Pointella-updater");
+        if (accept != null) c.setRequestProperty("Accept", accept);
+        if (c.getResponseCode() / 100 != 2) throw new IOException("HTTP " + c.getResponseCode());
+        return c;
+    }
+
+    /**
+     * Streams the APK at url into a PackageInstaller session, telling the
+     * download's percent, and commits it; done hears Android's answer.
+     * beforeCommit (may be null) runs just before Android takes over.
+     */
+    static void install(Context ctx, String url, String file, long build, Progress p,
+                        Class<? extends BroadcastReceiver> done, Runnable beforeCommit) throws IOException {
+        PackageInstaller pi = ctx.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(ctx.getPackageName());
+        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        int id = pi.createSession(params);
+        try (PackageInstaller.Session session = pi.openSession(id)) {
+            HttpURLConnection c = open(url, null);
+            long total = c.getContentLengthLong();
+            try (InputStream in = c.getInputStream(); OutputStream out = session.openWrite(file, 0, total)) {
+                byte[] buf = new byte[64 * 1024];
+                long got = 0;
+                int told = Integer.MIN_VALUE;
+                tell(p, step("download", build, percent(0, total), null));
+                for (int n; (n = in.read(buf)) > 0; ) {
+                    out.write(buf, 0, n);
+                    got += n;
+                    int pct = percent(got, total);
+                    if (pct != told) { tell(p, step("download", build, pct, null)); told = pct; }
+                }
+                session.fsync(out);
+            } finally {
+                c.disconnect();
+            }
+            if (beforeCommit != null) beforeCommit.run();
+            Intent answer = new Intent(ctx, done);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+            tell(p, step("install", build, -1, null));
+            session.commit(PendingIntent.getBroadcast(ctx, id, answer, flags).getIntentSender());
+        } catch (IOException | RuntimeException e) {
+            pi.abandonSession(id);
+            throw e;
+        }
+    }
+
+    /** Android's answer: the step for the bubble, or null when there is nothing to say. */
+    static String answer(int status, String msg) {
+        if (status == PackageInstaller.STATUS_SUCCESS || status == PackageInstaller.STATUS_PENDING_USER_ACTION) return null;
+        return step("fail", 0, -1, status == PackageInstaller.STATUS_FAILURE_ABORTED
+                ? "cancelled" : "not installed" + (msg != null ? ": " + msg : ""));
+    }
+
+    /** Android's answer to the install: ask the person, or say why it failed. */
+    public static class Done extends BroadcastReceiver {
+        @Override public void onReceive(Context ctx, Intent intent) {
+            int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent ask = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (ask != null) ctx.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return;
+            }
+            String step = answer(status, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+            if (step != null) tell(listener, step);
+        }
+    }
+}

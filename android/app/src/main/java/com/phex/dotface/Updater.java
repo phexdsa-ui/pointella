@@ -1,6 +1,5 @@
 package com.phex.dotface;
 
-import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -13,13 +12,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 
 /**
  * Settings › Update in the floater: fetches the newest Pointella from the
@@ -31,7 +24,6 @@ import java.nio.charset.StandardCharsets;
  * (src/app/update-notice.js) whose tap runs run().
  */
 final class Updater {
-    private static final String RELEASE = "https://api.github.com/repos/phexdsa-ui/pointella/releases/tags/app";
     private static final String APK = "https://github.com/phexdsa-ui/pointella/releases/download/app/pointella.apk";
     private static final String TAG = "PointellaUpdate";
     private static volatile boolean busy;
@@ -50,37 +42,14 @@ final class Updater {
         try { p.step(json); } catch (RuntimeException e) { Log.w(TAG, "progress", e); }
     }
 
-    /**
-     * One step for the page: {"stage":..., "build":N, "pct":P, "text":...}.
-     * stage: check (looking), download (pct 0..100, -1 = size not known),
-     * install (handed to Android), ask (the person must do something first,
-     * text says what), fail (text says why), uptodate.
-     */
-    static String step(String stage, long build, int pct, String text) {
-        StringBuilder b = new StringBuilder("{\"stage\":").append(quote(stage))
-                .append(",\"build\":").append(Math.max(0, build))
-                .append(",\"pct\":").append(pct);
-        if (text != null) b.append(",\"text\":").append(quote(text));
-        return b.append('}').toString();
-    }
+    /** One step for the page (SelfUpdate.step, shared with the standalone apps). */
+    static String step(String stage, long build, int pct, String text) { return SelfUpdate.step(stage, build, pct, text); }
 
     /** Whole percent of done out of total, 0..100; -1 when the total is not known. */
-    static int percent(long done, long total) {
-        if (total <= 0) return -1;
-        return (int) Math.max(0, Math.min(100, done * 100 / total));
-    }
+    static int percent(long done, long total) { return SelfUpdate.percent(done, total); }
 
-    /** A JSON string (no org.json: the JVM tests have no Android). */
-    static String quote(String s) {
-        StringBuilder b = new StringBuilder("\"");
-        for (char c : s.toCharArray()) {
-            if (c == '"' || c == '\\') b.append('\\').append(c);
-            else if (c == '\n') b.append("\\n");
-            else if (c < 0x20 || c == 0x2028 || c == 0x2029) b.append(String.format("\\u%04x", (int) c));
-            else b.append(c);
-        }
-        return b.append('"').toString();
-    }
+    /** A JSON string. */
+    static String quote(String s) { return SelfUpdate.quote(s); }
 
     private Updater() { }
 
@@ -102,7 +71,7 @@ final class Updater {
                 }
                 if (Build.VERSION.SDK_INT >= 26 && !ctx.getPackageManager().canRequestPackageInstalls()) {
                     toast(ctx, "Allow Pointella to install apps, then tap Update again");
-                    tell(step("ask", build(latest), -1, "Allow Pointella to install apps, then tap here again"));
+                    tell(step("ask", build(latest), -1, SelfUpdate.allowText("Pointella")));
                     ctx.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                             Uri.parse("package:" + ctx.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                     return;
@@ -161,71 +130,15 @@ final class Updater {
     }
 
     /** The versionCode of the "app" release, from its notes. */
-    private static long latest() throws IOException {
-        HttpURLConnection c = open(RELEASE, "application/vnd.github+json");
-        String json;
-        try (InputStream in = c.getInputStream()) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-            json = out.toString(StandardCharsets.UTF_8.name());
-        } finally {
-            c.disconnect();
-        }
-        long v = parseLatest(json);
-        if (v < 0) throw new IOException("the release names no version");
-        return v;
-    }
+    private static long latest() throws IOException { return ReleaseCheck.latest("app"); }
 
     /** "versionCode N" in the release's JSON (its notes), or -1. */
     static long parseLatest(String json) { return ReleaseCheck.parse(json); }
 
-    /** Connected, headers set first (they can't be set once it is connected). */
-    private static HttpURLConnection open(String url, String accept) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(30000);
-        c.setInstanceFollowRedirects(true);
-        c.setRequestProperty("User-Agent", "Pointella-updater");
-        if (accept != null) c.setRequestProperty("Accept", accept);
-        if (c.getResponseCode() / 100 != 2) throw new IOException("HTTP " + c.getResponseCode());
-        return c;
-    }
-
-    /** Streams the APK into a PackageInstaller session and commits it. */
+    /** Streams the APK into Android's installer (SelfUpdate.install); the floater comes back after it. */
     private static void install(Context ctx, long build) throws IOException {
-        PackageInstaller pi = ctx.getPackageManager().getPackageInstaller();
-        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-        params.setAppPackageName(ctx.getPackageName());
-        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
-        int id = pi.createSession(params);
-        try (PackageInstaller.Session session = pi.openSession(id)) {
-            HttpURLConnection c = open(APK, null);
-            long total = c.getContentLengthLong();
-            try (InputStream in = c.getInputStream(); OutputStream out = session.openWrite("pointella.apk", 0, total)) {
-                byte[] buf = new byte[64 * 1024];
-                long done = 0;
-                int told = Integer.MIN_VALUE;
-                tell(step("download", build, percent(0, total), null));
-                for (int n; (n = in.read(buf)) > 0; ) {
-                    out.write(buf, 0, n);
-                    done += n;
-                    int pct = percent(done, total);
-                    if (pct != told) { tell(step("download", build, pct, null)); told = pct; }
-                }
-                session.fsync(out);
-            } finally {
-                c.disconnect();
-            }
-            new Prefs(ctx).restartAfterUpdate(true);
-            Intent done = new Intent(ctx, Done.class);
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
-            tell(step("install", build, -1, null));
-            session.commit(PendingIntent.getBroadcast(ctx, id, done, flags).getIntentSender());
-        } catch (IOException | RuntimeException e) {
-            pi.abandonSession(id);
-            throw e;
-        }
+        SelfUpdate.install(ctx, APK, "pointella.apk", build, Updater::tell, Done.class,
+                () -> new Prefs(ctx).restartAfterUpdate(true));
     }
 
     private static void toast(Context ctx, String text) {
@@ -243,7 +156,8 @@ final class Updater {
                 new Prefs(ctx).restartAfterUpdate(false);
                 String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
                 Toasts.show(ctx, "Update not installed" + (msg != null ? ": " + msg : ""));
-                tell(step("fail", 0, -1, status == PackageInstaller.STATUS_FAILURE_ABORTED ? "cancelled" : "not installed" + (msg != null ? ": " + msg : "")));
+                String step = SelfUpdate.answer(status, msg);
+                if (step != null) tell(step);
             }
         }
     }

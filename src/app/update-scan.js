@@ -11,6 +11,10 @@
 //
 //   const scan = createUpdateScan({ effects: renderer.effects });
 //   core.use(scan.system);  scan.set({ stage, pct });  scan.on;  scan.level
+//
+// A face drawn without the WebGL renderer (the standalone apps' small SVG
+// face, games/dice-update.js) gives a plain effects object and asks
+// shadeAt(effects, '#408cff', y) for each dot: the shader's sums in JS.
 
 import { BRAND } from '../../ui/brand.js';
 
@@ -43,6 +47,24 @@ export function levelOf(step) {
   if (step.stage === 'install') return 1;
   return 0;
 }
+
+// One dot's colour and size under the effects, as the shader does it
+// (src/render/shaders.js: uTint, uScan): own colour towards the tint, then
+// lit towards white and grown near the band. y in world units (-1.25 chin
+// .. 1.25 above the head). { color: '#rrggbb', grow: 1.. }
+export function shadeAt(effects, base, y) {
+  let c = hex(base);
+  const a = effects.tint[3];
+  if (a > 0) c = c.map((v, i) => v + (effects.tint[i] - v) * a);
+  const off = (y - effects.scan[0]) / Math.max(effects.scan[1], 0.0001);
+  const band = effects.scan[2] * Math.exp(-off * off);
+  if (band > 0) c = c.map((v) => v + (1 - v) * band * 0.7);
+  const to = (v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0');
+  return { color: '#' + c.map(to).join(''), grow: 1 + band * effects.scan[3] };
+}
+
+// The effects a page without the renderer hands to createUpdateScan.
+export const plainEffects = () => ({ scan: new Float32Array(4), tint: new Float32Array(4) });
 
 export function createUpdateScan({ effects }) {
   let on = false;

@@ -1,0 +1,234 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Standalone apps' update bubble test</title>
+<!--
+  The standalone apps (Pointella Dice, Pointella Tower: android/dice, both
+  DiceActivity on games/dice.html) say a newer build is out the way
+  Pointella's floater does (Phex 2026-12-14): the floater's speech bubble
+  (src/app/update-notice.js, ui/update-bubble.css) hanging from the header's
+  small face, a tap updates in the app, × skips that build, it stays until
+  something replaces it; while the update runs the bubble counts the download
+  in dots and the face scans itself bottom to top, its dots turning with the
+  progress (src/app/update-scan.js), red when it failed, a tap tries again.
+  The page is played in a phone-sized frame with a fake window.Android that
+  records calls; the steps come as SelfUpdate.step sends them (diceUpdating).
+    1. the shared code on its own (games/dice-update.js, shadeAt)
+    2. the dice page: offer, tap, steps, scan, fail, retry, up to date, ×
+    3. the Tower's name, and steps that came before the page was there
+    4. the app's side as files: what the APK packs, the manifest, DiceActivity
+  It needs the network (three.js and cannon-es from jsdelivr). The Java side
+  (steps' JSON, Android's answer) is SelfUpdateTest and ReleaseCheckTest
+  (android/shell); installing over the old build is a phone's.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 360px; height: 640px; border: 1px solid #345; display: block; margin: 8px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, keepStorage, frameErrors } from './test-touch.js';
+import { startDiceUpdate, worldY, SKIP_KEY } from '../games/dice-update.js';
+import { shadeAt, plainEffects, colorAt } from '../src/app/update-scan.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+for (const k of ['dicetable:v2', 'dicetable:best', SKIP_KEY]) localStorage.removeItem(k);
+localStorage.setItem('dicetable:mute', '1');
+const added = [];
+
+let frame;
+const win = () => frame.contentWindow, doc = () => frame.contentDocument;
+const $ = (id) => doc().getElementById(id);
+const press = async (el) => { await tap(el, { win: win() }); await wait(120); };
+async function open(src) {
+  frame?.remove();
+  frame = document.createElement('iframe');
+  frame.src = src;
+  document.body.append(frame);
+  return until(() => win()?.__diceReady, 30000);
+}
+const fills = () => [...$('face').querySelectorAll('circle')].map((c) => c.getAttribute('fill'));
+const step = (s) => win().diceUpdating(JSON.stringify(s)); // as DiceActivity sends it
+const offer = { latest: 10130, mine: 10120, build: 130, name: 'Pointella Dice' };
+
+try {
+  // ======================= 1. the shared code =======================
+  section('the shared code: games/dice-update.js and shadeAt');
+  {
+    const e = plainEffects();
+    check('no effects: a dot keeps its colour', shadeAt(e, '#408cff', 0).color === '#408cff' && shadeAt(e, '#408cff', 0).grow === 1, JSON.stringify(shadeAt(e, '#408cff', 0)));
+    e.tint.set([...colorAt(1), 1]);
+    const mint = shadeAt(e, '#408cff', 0).color;
+    check('a full tint turns it to the progress colour (mint at the end)', mint !== '#408cff' && mint === shadeAt(e, '#ff0000', 0).color, mint);
+    e.tint[3] = 0; e.scan.set([0.5, 0.2, 1, 0.6]);
+    const on = shadeAt(e, '#408cff', 0.5), off = shadeAt(e, '#408cff', -1);
+    check('the band lights dots near it towards white and grows them', on.color > '#408cff' && on.grow > 1.5 && off.grow < 1.01, `${on.color} ${on.grow} ${off.grow}`);
+    check('the face\'s top is above, its chin below (SVG y down, world y up)', worldY(0) > 1 && worldY(100) < -1 && worldY(50) === 0);
+
+    const el = document.createElement('div');
+    document.body.append(el);
+    added.push(el);
+    const fake = { calls: [], requestAnimationFrame: (f) => setTimeout(() => f(performance.now()), 16) };
+    fake.Android = { update: () => fake.calls.push('update') };
+    let draws = 0, scanning = false;
+    const u = startDiceUpdate({ el, win: fake, redraw: (on) => { draws++; scanning = on; } });
+    check('it gives the page diceUpdate and diceUpdating', typeof fake.diceUpdate === 'function' && typeof fake.diceUpdating === 'function');
+    check('it is the floater\'s bubble (class ub), quiet at first', el.classList.contains('ub') && !el.classList.contains('show'));
+    fake.diceUpdate({ ...offer, name: 'Pointella Tower' });
+    check('a newer build: the bubble, with the app\'s own name', el.classList.contains('show') && /A new Pointella Tower is out \(build 130\)/.test(el.textContent), el.textContent);
+    fake.diceUpdating('{"stage":"download","build":130,"pct":50}');
+    await wait(400);
+    check('a step as JSON text runs the scan, the face is redrawn', u.scan.on && draws > 5 && scanning, `${u.scan.on} ${draws}`);
+    check('... shade gives colours while it runs', !!u.shade('#408cff', 50));
+    fake.diceUpdating('{"stage":"uptodate"}');
+    await until(() => !scanning, 4000);
+    check('up to date: bubble gone, the scan fades out and the face is its own again', !el.classList.contains('show') && !scanning && u.shade('#408cff', 50) === null);
+    fake.diceUpdating('not json');
+    check('a broken step is ignored', !el.classList.contains('show'));
+
+    // DiceActivity keeps the last message and step on window until the page takes them
+    const el2 = document.createElement('div');
+    document.body.append(el2);
+    added.push(el2);
+    const early = { requestAnimationFrame: (f) => setTimeout(() => f(performance.now()), 16),
+      __diceUpdate: { latest: 10140, mine: 10120, build: 140, name: 'Pointella Tower' },
+      __diceUpdating: { stage: 'download', build: 140, pct: 70 } };
+    const u2 = startDiceUpdate({ el: el2, win: early });
+    check('steps from before the page was there: taken at start, running at 70%',
+      /Downloading build 140 · 70%/.test(el2.textContent) && el2.querySelectorAll('.ub-dots i.on').length === 7 && u2.scan.on, el2.textContent);
+    early.diceUpdating({ stage: 'uptodate' });
+  }
+
+  // ======================= 2. the dice page =======================
+  section('Pointella Dice: a newer build');
+  check('the dice app\'s page loads (?game=s1)', !!await open('../games/dice.html?game=s1'));
+  const calls = [];
+  win().Android = { update: () => calls.push('update'), close: () => calls.push('close') };
+  check('no bubble at first', !$('upd').classList.contains('show'));
+  check('the old ⬇ disc is gone', !doc().querySelector('header button.upd'));
+  win().diceUpdate({ latest: 10120, mine: 10120, build: 120, name: 'Pointella Dice' });
+  check('the same build says nothing', !$('upd').classList.contains('show'));
+  win().diceUpdate(offer);
+  await wait(300);
+  const b = $('upd');
+  check('a newer build: the face says so in a speech bubble', b.classList.contains('show') && b.classList.contains('ub'));
+  check('... "A new Pointella Dice is out (build 130). Tap here to update"', /A new Pointella Dice is out \(build 130\)\. Tap here to update/.test(b.textContent), b.textContent);
+  {
+    const r = b.getBoundingClientRect(), f = $('face').getBoundingClientRect(), h = doc().querySelector('header').getBoundingClientRect();
+    check('... under the header, its tail up at the face', r.top >= h.bottom - 4 && r.left <= f.left + f.width / 2 && b.classList.contains('up'), `${r.top} ${h.bottom} ${r.left} ${f.left}`);
+    check('... on screen, and the header stays one line', r.right <= win().innerWidth && h.height <= 60, `${r.right} ${h.height}`);
+    check('... in the paper bubble\'s look (ui/update-bubble.css)', win().getComputedStyle(b).backgroundColor === 'rgb(244, 248, 255)', win().getComputedStyle(b).backgroundColor);
+  }
+  check('the face looks up (wow)', fills().length > 0 && fills().every((c) => c === '#ffd166'), fills()[0]);
+  await wait(5300);
+  check('it stays, also after the face is calm again', b.classList.contains('show'));
+
+  section('a tap updates in the app; the face scans with the progress');
+  const calm = fills()[0];
+  await press(b);
+  check('a tap asks the app to update', calls.join() === 'update', calls.join());
+  check('... the dots wave at once, nothing more to tap', b.classList.contains('busy') && b.classList.contains('wave') && /Getting build 130/.test(b.textContent), b.textContent);
+  await press(b);
+  check('... a second tap does nothing', calls.length === 1, calls.join());
+  await wait(500);
+  const scanning = fills();
+  check('the face scans: its dots change colour', $('face').classList.contains('scan') && scanning.some((c) => c !== calm), scanning.slice(0, 4).join());
+  step({ stage: 'download', build: 130, pct: 40 });
+  await wait(100);
+  check('downloading: "Downloading build 130 · 40%", 4 of 10 dots', /Downloading build 130 · 40%/.test(b.textContent) && b.querySelectorAll('.ub-dots i.on').length === 4, b.textContent);
+  const a1 = JSON.stringify(fills()); await wait(250); const a2 = JSON.stringify(fills());
+  check('... the band moves up the face (the dots keep changing)', a1 !== a2);
+  const level = () => win().__diceUpd.scan.level;
+  const l40 = level();
+  step({ stage: 'download', build: 130, pct: 90 });
+  await wait(1500);
+  check('... the colour follows the progress (further along at 90%)', level() > l40 + 0.2, `${l40.toFixed(2)} -> ${level().toFixed(2)}`);
+  step({ stage: 'install', build: 130, pct: -1 });
+  await wait(100);
+  check('installing: "Installing build 130…"', /Installing build 130/.test(b.textContent), b.textContent);
+
+  section('failed: red, a tap tries again');
+  step({ stage: 'fail', build: 0, pct: -1, text: 'cancelled' });
+  await wait(200);
+  check('Android\'s "cancelled": the red bubble says why', b.classList.contains('bad') && /Update failed: cancelled\. Tap to try again/.test(b.textContent), b.textContent);
+  check('... the face is sad', fills().some((c) => c !== calm));
+  await press(b);
+  check('... a tap tries again', calls.length === 2 && b.classList.contains('busy'), calls.join());
+  step({ stage: 'ask', build: 130, pct: -1, text: 'Allow Pointella Dice to install apps, then tap here again' });
+  await wait(100);
+  check('allow first: it says so, a tap tries again', /Allow Pointella Dice to install apps/.test(b.textContent) && !b.classList.contains('busy'), b.textContent);
+  step({ stage: 'uptodate', build: 130, pct: -1 });
+  await until(() => !$('face').classList.contains('scan'), 5000);
+  check('up to date: the bubble goes, the scan stops', !b.classList.contains('show') && !$('face').classList.contains('scan'));
+
+  section('× : not this build');
+  win().diceUpdate(offer);
+  await wait(100);
+  check('the offer is back', b.classList.contains('show'));
+  await press(b.querySelector('.ub-x'));
+  check('× closes it without updating', !b.classList.contains('show') && calls.length === 2, calls.join());
+  check('... and remembers the build', localStorage.getItem(SKIP_KEY) === '10130', localStorage.getItem(SKIP_KEY));
+  check('the page loads again', !!await open('../games/dice.html?game=s1'));
+  win().diceUpdate(offer);
+  check('... that build does not ask again', !$('upd').classList.contains('show'));
+  win().diceUpdate({ ...offer, latest: 10131, build: 131 });
+  check('... a newer one does', $('upd').classList.contains('show') && /build 131/.test($('upd').textContent), $('upd').textContent);
+  check('no errors in the dice page', frameErrors(frame).length === 0, frameErrors(frame)[0]);
+
+  // ======================= 3. Tower, early steps =======================
+  section('Pointella Tower names itself');
+  check('the Tower\'s page loads (?game=tw1)', !!await open('../games/dice.html?game=tw1'));
+  win().Android = { update: () => calls.push('update') };
+  win().diceUpdate({ latest: 10141, mine: 10120, build: 141, name: 'Pointella Tower' });
+  check('a new offer names the Tower', /A new Pointella Tower is out \(build 141\)/.test($('upd').textContent), $('upd').textContent);
+  await press($('upd'));
+  check('... a tap updates the Tower', calls.length === 3 && $('upd').classList.contains('busy'), calls.join());
+  step({ stage: 'download', build: 141, pct: 20 });
+  await wait(300);
+  check('... and its face scans too', $('face').classList.contains('scan') && /Downloading build 141 · 20%/.test($('upd').textContent), $('upd').textContent);
+  check('no errors in the Tower page', frameErrors(frame).length === 0, frameErrors(frame)[0]);
+
+  // ======================= 4. the app's side, as files =======================
+  section('the app packs and wires it');
+  {
+    const text = (f) => fetch(f).then((r) => r.text());
+    const gradle = await text('../android/dice/build.gradle.kts');
+    // every file the page loads, and what those import in turn, must be in the APK
+    const seen = new Set(), todo = ['games/dice.html'];
+    while (todo.length) {
+      const f = todo.pop();
+      if (seen.has(f)) continue;
+      seen.add(f);
+      const src = await text('../' + f), dir = f.split('/').slice(0, -1);
+      for (const m of src.matchAll(/(?:from\s+|href=)['"](\.\.?\/[\w./-]+\.(?:js|css))['"]/g)) {
+        const parts = [...dir];
+        for (const p of m[1].split('/')) { if (p === '..') parts.pop(); else if (p !== '.') parts.push(p); }
+        todo.push(parts.join('/'));
+      }
+    }
+    const files = [...seen].filter((f) => f !== 'games/dice.html');
+    const missing = files.filter((f) => !gradle.includes(`"${f}"`));
+    check('the APK packs every file the page loads, and theirs', files.includes('src/app/update-notice.js') && files.includes('ui/update-bubble.css') && missing.length === 0, missing.join(', ') || files.join(', '));
+    const man = await text('../android/dice/src/main/AndroidManifest.xml');
+    check('the dice app may install its update and hears Android\'s answer', man.includes('android.permission.REQUEST_INSTALL_PACKAGES') && man.includes('com.phex.dotface.SelfUpdate$Done'));
+    const act = await text('../android/shell/src/main/java/com/phex/dotface/DiceActivity.java');
+    check('DiceActivity updates in the app (SelfUpdate.run), not in the browser', /SelfUpdate\.run\(/.test(act) && !/openOutside\([^)]*downloadUrl/.test(act));
+    check('... sends each step to the page (diceUpdating) and names the app', act.includes('diceUpdating(window.__diceUpdating)') && act.includes('ReleaseCheck.message(latest, mine, appName())'));
+    for (const fl of ['main', 'tower']) {
+      const res = await text(`../android/dice/src/${fl}/res/values/dice.xml`);
+      check(`the ${fl === 'main' ? 'Dice' : 'Tower'} flavour names its own release and APK`, /name="dice_release"[^>]*>[\w-]+</.test(res) && /name="dice_apk"[^>]*>[\w-]+\.apk</.test(res));
+    }
+  }
+} catch (err) {
+  check('the test itself ran to the end', false, err?.stack ?? String(err));
+} finally {
+  frame?.remove();
+  added.forEach((e) => e.remove());
+  restore();
+  t.done();
+}
+</script>

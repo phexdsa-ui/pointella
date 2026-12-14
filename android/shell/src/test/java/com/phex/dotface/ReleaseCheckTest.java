@@ -32,4 +32,11 @@ public class ReleaseCheckTest {
     @Test public void pageMessage() {
         assertEquals("{\"latest\":10125,\"mine\":10120,\"build\":125}", ReleaseCheck.message(10125, 10120));
     }
+
+    @Test public void pageMessageNamesTheApp() {
+        // the update bubble says "A new Pointella Tower is out" (games/dice-update.js)
+        assertEquals("{\"latest\":10125,\"mine\":10120,\"build\":125,\"name\":\"Pointella Tower\"}",
+                ReleaseCheck.message(10125, 10120, "Pointella Tower"));
+        assertEquals("{\"latest\":1,\"mine\":0,\"build\":-9999,\"name\":\"a \\\"b\\\"\"}", ReleaseCheck.message(1, 0, "a \"b\""));
+    }
 }
