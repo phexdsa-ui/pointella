@@ -663,6 +663,17 @@ try {
     { const cr = $('table').querySelector('canvas').getBoundingClientRect(), off = many.map((d) => { const p = D().topPoint(d).project(D().camera), x = cr.left + (p.x + 1) / 2 * cr.width, y = cr.top + (1 - p.y) / 2 * cr.height;
         return Math.min(99, ...vals.filter((v) => v.dataset.v === D().faceLabel(D().valueOf(d))).map((v) => { const b = v.getBoundingClientRect(); return Math.hypot(b.left + b.width / 2 - x, b.top + b.height / 2 - y); })); });
       check('... centred on the top face (within 1 px)', off.every((o) => o < 1), off.map((o) => o.toFixed(1)).join()); }
+    { // Phex: "zooming in or out displaces the marks" - the die-size bar moves the camera, the marks must follow
+      const cr = () => $('table').querySelector('canvas').getBoundingClientRect(), offs = () => { const c = cr(), rs = [...$('table').querySelectorAll('.rring')];
+        return many.map((d) => { const p = D().topPoint(d).project(D().camera), x = c.left + (p.x + 1) / 2 * c.width, y = c.top + (1 - p.y) / 2 * c.height;
+          return Math.min(99, ...rs.filter((v) => v.dataset.v === D().faceLabel(D().valueOf(d))).map((v) => { const b = v.getBoundingClientRect(); return Math.hypot(b.left + b.width / 2 - x, b.top + b.height / 2 - y); })); }); };
+      const plus = $('sizeBar').querySelector('[data-sz="1"]'), minus = $('sizeBar').querySelector('[data-sz="-1"]');
+      await press(plus); await press(plus); await wait(200);
+      const o1 = offs();
+      await press(minus); await press(minus); await wait(200);
+      const o2 = offs();
+      check('... and stays on it when the die size changes (bigger, then back)', o1.every((o) => o < 1) && o2.every((o) => o < 1), o1.map((o) => o.toFixed(1)).join() + ' / ' + o2.map((o) => o.toFixed(1)).join());
+      delete D().store.sets.find((x) => x.id === 's2').diceSize; D().save(); }
     check('... in the die\'s colour (blue on a white or black die)', vals.every((v) => /^#[0-9a-f]{6}$/i.test(v.style.getPropertyValue('--rc'))) && many.every((d) => { const L = D().markLook(d.T); return L.st === 'dots' && (L.c === d.T.body || L.c === '#408cff'); }));
     check('... a cube (D6) needs none', !D().dice.some((d) => d.S.box) || vals.length < D().dice.filter((d) => !d.aside).length);
     const i = clearDie(), held = D().dice[i], n0 = D().dice.length, others = poses(held);
