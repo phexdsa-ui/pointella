@@ -61,7 +61,8 @@ main{display:flex;flex-direction:column;gap:12px;padding:6px 16px 24px;max-width
 .total:empty{display:none}
 .readout{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:calc(100% - 24px);background:#0a0e1f;color:#eaf0ff;border:2px solid var(--acc);border-radius:999px;padding:4px 16px;font:400 clamp(16px,4.6vw,22px)/1.2 Bungee,sans-serif;text-align:center;pointer-events:none;box-shadow:0 0 18px rgba(64,140,255,.4);z-index:1}
 .readout:empty{display:none}.readout small{display:block;font:600 12px Fredoka,sans-serif;color:var(--dim)}.readout em{font-style:normal;color:#ffd166}
-.pick{position:absolute;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;border:3px dotted var(--acc);box-shadow:0 0 14px rgba(64,140,255,.6);pointer-events:none;z-index:1}
+.pick{position:absolute;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;pointer-events:none;z-index:1}   /* the look is drawn on #pickHalo */
+#pickHalo{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 .owner{position:absolute;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;border:4px solid var(--oc);box-shadow:0 0 16px var(--oc);pointer-events:none;z-index:1;display:grid;place-items:end center;font:600 11px Fredoka,sans-serif;color:var(--oc)}
 .owner span{transform:translateY(16px);background:#0a0e1f;border-radius:999px;padding:0 6px;white-space:nowrap}
 .chg{position:absolute;margin:-34px 0 0 14px;font:600 14px Fredoka,sans-serif;color:#ffd166;pointer-events:none;z-index:1}
@@ -513,6 +514,37 @@ const THEMES=[
   bg:(g,s,r)=>{fill(g,s,'#0a0e1f');g.fillStyle='#1b2647';const st=s*.055;for(let y=st/2,row=0;y<s;y+=st,row++)for(let x=st/2+(row%2)*st/2;x<s;x+=st){g.beginPath();g.arc(x,y,s*.006+r()*s*.005,0,7);g.fill()}shade(g,s,.05,.35)},
   edge:(g,pts,s)=>dotEdge(g,pts,s,'#5878b8'),
   extra:(g,e,s,box,k)=>{if(!box)return;MOOD.forEach((c,i)=>{const x=s*(.26+i*.08),y=s*.86;[g,e].forEach(h=>{h.fillStyle=c;h.beginPath();h.arc(x,y,s*.018,0,7);h.fill()})})}},
+ // Phex: "a full circle full of fancy animations" - dot themes that move
+ {id:'lightning',dark:true,points:true,fx:1,name:'Lightning',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,rim:'#8fc4ff',night:'#121a33',lite:'#eaf4ff',every:8,
+  bg:(g,s)=>{fill(g,s,'#020309');fxSprinkle(g,s,['#8fc4ff','#ffffff'],1)},edge:(g,pts,s)=>dotEdge(g,pts,s,'#8fc4ff')},
+ {id:'lava',dark:true,points:true,fx:2,name:'Lava',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,rim:'#ff6a1a',night:'#3a0a02',lite:'#ffd27a',every:3,
+  bg:(g,s)=>{fill(g,s,'#020309');fxSprinkle(g,s,['#ff6a1a','#ffb02e','#5a0d00'],2)},edge:(g,pts,s)=>dotEdge(g,pts,s,'#ff6a1a')},
+ {id:'frost',dark:true,points:true,fx:3,name:'Frost',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,rim:'#bfe6ff',night:'#1c3350',lite:'#ffffff',every:4,
+  bg:(g,s)=>{fill(g,s,'#020309');fxSprinkle(g,s,['#bfe6ff','#ffffff'],3)},edge:(g,pts,s)=>dotEdge(g,pts,s,'#bfe6ff')},
+ {id:'galaxy2',dark:true,points:true,fx:4,name:'Milky Way',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,rim:'#b388eb',night:'#241040',lite:'#ffffff',every:3,
+  bg:(g,s)=>{fill(g,s,'#020309');fxSprinkle(g,s,['#b388eb','#ffffff','#5a3aa0'],4)},edge:(g,pts,s)=>dotEdge(g,pts,s,'#b388eb')},
+ {id:'fireflies',dark:true,points:true,fx:5,name:'Fireflies',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,rim:'#5d9cff',night:'#17223f',lite:'#ffe08a',every:3,
+  bg:(g,s)=>{fill(g,s,'#020309');fxSprinkle(g,s,['#ffd166','#ffe08a'],5)},edge:(g,pts,s)=>dotEdge(g,pts,s,'#5d9cff')},
+ {id:'rain',dark:true,points:true,fx:6,name:'Code rain',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,rim:'#3dff7a',night:'#0a2412',lite:'#b8ffc8',every:3,
+  bg:(g,s)=>{fill(g,s,'#020309');fxSprinkle(g,s,['#3dff7a','#1f9e48'],6)},edge:(g,pts,s)=>dotEdge(g,pts,s,'#3dff7a')},
+ {id:'aurora',dark:true,points:true,fx:7,name:'Aurora',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,rim:'#5ef0a0',night:'#0d2030',lite:'#e8fff4',every:3,
+  bg:(g,s)=>{fill(g,s,'#020309');fxSprinkle(g,s,['#5ef0a0','#7b8cff','#1ad0c0'],7)},edge:(g,pts,s)=>dotEdge(g,pts,s,'#5ef0a0')},
+ {id:'ember',dark:true,points:true,fx:8,name:'Ember',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,rim:'#ff7b54',night:'#2a0800',lite:'#ffd2a0',every:3,
+  bg:(g,s)=>{fill(g,s,'#020309');fxSprinkle(g,s,['#ff7b54','#7a1a00'],8)},edge:(g,pts,s)=>dotEdge(g,pts,s,'#ff7b54')},
+ {id:'heart',dark:true,points:true,fx:9,name:'Heartbeat',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,rim:'#ff4fa3',night:'#2a0d1c',lite:'#ffd6ea',every:5,
+  bg:(g,s)=>{fill(g,s,'#020309');fxSprinkle(g,s,['#ff4fa3'],9)},edge:(g,pts,s)=>dotEdge(g,pts,s,'#ff4fa3')},
+ {id:'glitch',dark:true,points:true,fx:10,name:'Glitch',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,rim:'#4fd1ff',night:'#141a2e',lite:'#ffffff',every:4,
+  bg:(g,s)=>{fill(g,s,'#020309');fxSprinkle(g,s,['#ff3fa0','#3fe0ff'],10)},edge:(g,pts,s)=>dotEdge(g,pts,s,'#4fd1ff')},
+ {id:'bubbles',dark:true,points:true,fx:11,name:'Bubbles',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,rim:'#7fd4ff',night:'#0d2236',lite:'#ffffff',every:3,
+  bg:(g,s)=>{fill(g,s,'#020309');fxSprinkle(g,s,['#7fd4ff','#d6f2ff'],11)},edge:(g,pts,s)=>dotEdge(g,pts,s,'#7fd4ff')},
+ {id:'plasma',dark:true,points:true,fx:12,name:'Plasma',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,rim:'#ff7bd5',night:'#1d1036',lite:'#ffffff',every:3,
+  bg:(g,s)=>{fill(g,s,'#020309');fxSprinkle(g,s,['#ff7bd5','#7b8cff','#ff4fa3'],12)},edge:(g,pts,s)=>dotEdge(g,pts,s,'#ff7bd5')},
+ {id:'neon',dark:true,points:true,fx:13,name:'Neon rim',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,rim:'#3fe8ff',night:'#05080f',lite:'#d8fbff',every:0,
+  bg:(g,s)=>{fill(g,s,'#020309');fxSprinkle(g,s,['#3fe8ff'],13)},edge:(g,pts,s)=>dotEdge(g,pts,s,'#3fe8ff')},
+ {id:'scanner',dark:true,points:true,fx:14,name:'Scanner',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,rim:'#ff2a1a',night:'#1a0a0a',lite:'#ffd0c8',every:4,
+  bg:(g,s)=>{fill(g,s,'#020309');fxSprinkle(g,s,['#ff2a1a','#7a0a05'],14)},edge:(g,pts,s)=>dotEdge(g,pts,s,'#ff2a1a')},
+ {id:'prism',dark:true,points:true,fx:15,name:'Prism',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,rim:'#ff3a2a',night:'#3a3d4a',lite:'#ffffff',every:3,
+  bg:(g,s)=>{fill(g,s,'#020309');fxSprinkle(g,s,['#ff3a2a','#3dff5a','#6b6f80'],15)},edge:(g,pts,s)=>dotEdge(g,pts,s,'#ff3a2a')},
  {id:'dots',dark:true,points:true,name:'Pointella Dots',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,
   bg:(g,s)=>{fill(g,s,'#020309');shade(g,s,.02,.4)},
   edge:(g,pts,s)=>dotEdge(g,pts,s,'#1b2647')},
@@ -574,16 +606,18 @@ const DOT_STEP=.04,dotGeoCache={},v2=new THREE.Vector2();
 const MASK_TH={id:'mask',dark:true,ink:'#ffffff',bg:(g,s)=>fill(g,s,'#000'),edge:()=>{}};
 // distance from (u,v) to the edges of a face's outline in texture space
 function polyD(P,u,v){let m=9;for(let i=0;i<P.length;i++){const [ax,ay]=P[i],[bx,by]=P[(i+1)%P.length],dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((u-ax)*dx+(v-ay)*dy)/(dx*dx+dy*dy||1)));m=Math.min(m,Math.hypot(u-ax-t*dx,v-ay-t*dy))}return m}
-function dotGeo(T){const key=tkey(T,'dots');if(dotGeoCache[key])return dotGeoCache[key];
+function fxSprinkle(g,s,cols,seed){const r=rng(seed*131);for(let i=0;i<70;i++){const x=r()*s,y=r()*s,rad=s*(.008+r()*.016);g.fillStyle=cols[i%cols.length];g.globalAlpha=.35+r()*.65;g.beginPath();g.arc(x,y,rad,0,7);g.fill()}g.globalAlpha=1}
+function dotGeo(T,th){th=th||{};const key=tkey(T,'dots')+'|'+(th.id||'dots');if(dotGeoCache[key])return dotGeoCache[key];const every=th.every||6;
  const S=shape(T.shape),G=S.geo,P=G.attributes.position,N=G.attributes.normal,U=G.attributes.uv,I=G.index,M=256;
- const pos=[],nor=[],col=[],size=[],ph=[],spk=[],r=rng(T.faces.length*97+T.shape.length);
+ const pos=[],nor=[],col=[],size=[],ph=[],spk=[],kind=[],r=rng(T.faces.length*97+T.shape.length);
  const groups=G.groups.length?G.groups:[{start:0,count:I?I.count:P.count,materialIndex:0}];
  const vi=j=>I?I.getX(j):j,a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
  // Phex: Print and Colour still count with this theme: Print colours the shining prints, Colour the borders;
  // the body stays dark (black or white keep the face's blue light)
  const tone=(h,def)=>{if(!h)return new THREE.Color(def);const c=new THREE.Color(h),hsl={};c.getHSL(hsl);return hsl.s<.15?new THREE.Color(def):c};
- const glow=T.ink&&!/^#?(?:fff|ffffff)$/i.test(T.ink)?(()=>{const c=new THREE.Color(T.ink),h={};c.getHSL(h);return h.l<.25?new THREE.Color('#d6e6ff'):c.multiplyScalar(1.3)})():new THREE.Color('#d6e6ff'),
-  rim=tone(T.body,'#5d9cff'),night=new THREE.Color('#22345f');
+ const glow=th.lite&&(!T.ink||/^#?(?:fff|ffffff)$/i.test(T.ink)||T.ink=='#1d3a78')?new THREE.Color(th.lite):T.ink&&!/^#?(?:fff|ffffff)$/i.test(T.ink)?(()=>{const c=new THREE.Color(T.ink),h={};c.getHSL(h);return h.l<.25?new THREE.Color('#d6e6ff'):c.multiplyScalar(1.3)})():new THREE.Color('#d6e6ff'),
+  rim=th.fx?new THREE.Color(th.rim):tone(T.body,th.rim||'#5d9cff'),   // the moving themes keep their own colours
+ night=new THREE.Color(th.night||'#22345f');
  groups.forEach(gr=>{const k=gr.materialIndex,F=S.faces[k];if(!F)return;
   const cv=faceCanvas(T,S,S.box?F.f:k,MASK_TH,M).c,px=cv.getContext('2d').getImageData(0,0,M,M).data;
   let A3=0,A2=0;const tris=[];
@@ -602,16 +636,41 @@ function dotGeo(T){const key=tkey(T,'dots');if(dotGeoCache[key])return dotGeoCac
     // Phex: the light sits on the edges and the prints; the body stays dark
     let cc,sz,sp;if(lum>.4){cc=Math.min(R,Gc,B)>190?glow:new THREE.Color(R/255,Gc/255,B/255).multiplyScalar(1.25);sz=ws*.68;sp=1}
     else if(edge){if((i&1)||(j&1))continue;cc=rim;sz=ws*1.15;sp=.85}
-    else if(i%6||j%6)continue;else if(r()<.05){cc=new THREE.Color(MOOD[Math.floor(r()*MOOD.length)]).multiplyScalar(.6);sz=ws;sp=.4}else{cc=night;sz=ws*.8;sp=0}
-    pos.push(q.x,q.y,q.z);nor.push(n.x,n.y,n.z);col.push(cc.r,cc.g,cc.b);size.push(sz);ph.push(r());spk.push(sp)}}})});
+    else if(every<1||i%every||j%every)continue;else if(!th.fx&&r()<.05){cc=new THREE.Color(MOOD[Math.floor(r()*MOOD.length)]).multiplyScalar(.6);sz=ws;sp=.4}else{cc=night;sz=ws*.8;sp=0}
+    pos.push(q.x,q.y,q.z);nor.push(n.x,n.y,n.z);col.push(cc.r,cc.g,cc.b);size.push(sz);ph.push(r());spk.push(sp);kind.push(lum>.4?2:edge?1:0)}}})});
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
- g.setAttribute('aColor',new THREE.Float32BufferAttribute(col,3));g.setAttribute('aSize',new THREE.Float32BufferAttribute(size,1));g.setAttribute('aPhase',new THREE.Float32BufferAttribute(ph,1));g.setAttribute('aSpark',new THREE.Float32BufferAttribute(spk,1));
+ g.setAttribute('aColor',new THREE.Float32BufferAttribute(col,3));g.setAttribute('aSize',new THREE.Float32BufferAttribute(size,1));g.setAttribute('aPhase',new THREE.Float32BufferAttribute(ph,1));g.setAttribute('aSpark',new THREE.Float32BufferAttribute(spk,1));g.setAttribute('aKind',new THREE.Float32BufferAttribute(kind,1));
  return dotGeoCache[key]=g}
-const dotMat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0},uPulse:{value:9},uScale:{value:600}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
- vertexShader:`attribute vec3 aColor;attribute float aSize;attribute float aPhase;attribute float aSpark;uniform float uTime,uPulse,uScale;varying vec3 vC;varying float vA,vS;
+const dotMat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0},uPulse:{value:9},uScale:{value:600},uFx:{value:0}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+ vertexShader:`attribute vec3 aColor;attribute float aSize;attribute float aPhase;attribute float aSpark;attribute float aKind;uniform float uTime,uPulse,uScale,uFx;varying vec3 vC;varying float vA,vS;
+float h1(float n){return fract(sin(n)*43758.5453);}
 void main(){float k=exp(-uPulse*2.5),tw=1.-aSpark*.4*(.5+.5*sin(uTime*(1.5+aPhase*2.5)+aPhase*40.)),w=k*sin(uPulse*16.-aPhase*4.)*.03;
- vec4 mv=modelViewMatrix*vec4(position+normal*(.01+max(w,0.)),1.);gl_Position=projectionMatrix*mv;
- gl_PointSize=clamp(aSize*uScale*(1.+aSpark*1.8)*(.9+k*.5)/-mv.z,1.5,40.);vC=aColor*(tw+k*1.1);vS=aSpark;
+ vec3 p=position,off=vec3(0.),c=aColor*(tw+k*1.1);float t=uTime,sz=1.,body=1.-step(.5,aKind),edge=step(.5,aKind)*(1.-step(1.5,aKind)),prt=step(1.5,aKind);int fx=int(uFx+.5);
+ // Phex: more dot dice, "a full circle full of fancy animations" - each theme moves its dots its own way
+ if(fx==1){float run=pow(max(0.,sin(dot(p,vec3(3.1,2.3,1.7))*2.-t*7.)),24.),fl=step(.9,h1(floor(t*14.)+aPhase*91.));c=c*(.45+.8*fl*edge)+vec3(.85,.93,1.)*(run*edge*2.2+prt*.3);sz=1.+run*edge*1.3;}
+ else if(fx==2){float n=sin(p.x*3.1+t*.45)+sin(p.y*3.7-t*.35)+sin(p.z*2.9+t*.55)+sin((p.x+p.y)*4.-t*.3),hh=smoothstep(-.6,2.2,n);
+  c=mix(c,mix(vec3(.35,.02,0.),vec3(1.,.55,.08),hh)*(.4+hh*1.4),body+edge*.6);sz=1.+hh*.9*body;}
+ else if(fx==3){float g=smoothstep(.2,0.,abs(fract(length(p)*1.4-t*.12)-.5)-.3),sp=pow(.5+.5*sin(t*3.+aPhase*60.),18.);c=c*(.6+g*.5)+vec3(.7,.9,1.)*(sp*1.4+g*body*.35);sz=1.+sp*.8;}
+ else if(fx==4){float an=atan(p.z,p.x)+length(p.xz)*2.4-t*.25,band=pow(.5+.5*sin(an*2.),5.),st=pow(.5+.5*sin(t*2.+aPhase*80.),14.);
+  c=mix(c,mix(vec3(.18,.06,.35),vec3(.85,.55,1.),band)*(.4+band),body)+vec3(1.)*st*body*1.2;sz=1.+band*body*.6+st*.6;}
+ else if(fx==5){float ff=step(.82,aPhase)*body,bl=pow(.5+.5*sin(t*1.7+aPhase*50.),5.);off=vec3(sin(t*.7+aPhase*40.),cos(t*.6+aPhase*30.),sin(t*.5+aPhase*20.))*.07*ff;
+  c=c*(1.-ff*.8)+vec3(1.,.8,.25)*ff*bl*2.;sz=1.+ff*bl*1.4;}
+ else if(fx==6){float col=floor((p.x+p.z)*7.),hd=fract(-p.y*.9+t*.55+h1(col)*7.),tr=pow(hd,7.),bit=step(.5,h1(floor(t*6.)+aPhase*17.));
+  c=c*.35+vec3(.25,1.,.35)*(tr*1.8+.12*bit)*(body+edge*.7)+prt*vec3(.3,1.,.4)*.5;sz=1.+tr*.6;}
+ else if(fx==7){float v=.5+.5*sin(p.x*2.2+t*.6+sin(p.z*3.+t*.4)*1.3+p.y*1.5),a=smoothstep(.45,1.,v);vec3 au=mix(vec3(.1,1.,.5),vec3(.45,.3,1.),.5+.5*sin(p.y*2.+t*.3));
+  c=c*(.5+edge*.3)+au*a*(body*1.5+edge*.8);sz=1.+a*body*.7;}
+ else if(fx==8){float e=.5+.5*sin(t*.8+aPhase*30.),fl=k*step(.7,aPhase);off=normal*fl*.25*aPhase;c=mix(c,vec3(.5,.07,0.)*(.5+e)+vec3(1.,.45,.05)*(k*2.5),body+edge*.5);sz=1.+fl*1.5+k*.6;}
+ else if(fx==9){float tt=t*2.4,b=pow(max(0.,sin(tt)),10.)+.6*pow(max(0.,sin(tt-.45)),10.);c=c*(.45+b*1.3+k*1.2);sz=1.+b*.45;}
+ else if(fx==10){float gl=step(.9,h1(floor(t*9.)*3.7+floor(p.y*9.)));off=vec3(gl*.06*(h1(aPhase*9.)-.5)*4.,0.,0.);c=c*(1.-gl*.3)+gl*mix(vec3(1.,.1,.6),vec3(.1,.9,1.),step(.5,aPhase))*1.3;}
+ else if(fx==11){float cy=fract(t*.3+aPhase*3.),pop=smoothstep(.88,1.,cy);off=normal*cy*.05*body;c=mix(c,vec3(.45,.8,1.)*(.4+cy)*(1.-pop),body)+vec3(1.)*pop*body*.8;sz=mix(1.,.3+cy*1.8,body);}
+ else if(fx==12){float n=sin(p.x*2.3+t*.5)+sin(p.y*2.9-t*.4)+sin((p.z+p.x)*2.1+t*.35);vec3 pl=.5+.5*cos(6.28*(n*.18+t*.03+vec3(.0,.15,.45)));
+  c=mix(c,pl*vec3(1.,.55,1.)*1.2,body+edge*.4);sz=1.+.4*body;}
+ else if(fx==13){float run=pow(fract(dot(p,vec3(1.,.6,.8))*.9-t*.45),26.);c=c*(edge*1.3+prt+body*.15)+vec3(.8,1.,1.)*run*edge*2.5;sz=1.+run*edge*1.6;}
+ else if(fx==14){float x=sin(t*1.7)*.9,sc=exp(-pow((p.x-x)*4.,2.));c=c*.3+vec3(1.,.08,.04)*sc*(edge*2.4+body*1.4+prt*.8);sz=1.+sc*.8;}
+ else if(fx==15){vec3 q=floor(p*3.5);float id=h1(dot(q,vec3(1.,7.,31.))+floor(t*2.5)),on=step(.55,id),run=pow(fract(dot(p,vec3(2.,1.3,.7))-t*1.2),6.);
+  vec3 nc=mix(vec3(1.,.12,.05),vec3(.2,1.,.25),step(.5,h1(dot(q,vec3(3.,5.,11.)))));c=c*(body*.55+prt*.9+edge*.2)+nc*edge*on*(1.2+run*2.)+vec3(.5,.5,.55)*body*.25;sz=1.+edge*on*run*.9;}
+ vec4 mv=modelViewMatrix*vec4(p+off+normal*(.01+max(w,0.)),1.);gl_Position=projectionMatrix*mv;
+ gl_PointSize=clamp(aSize*sz*uScale*(1.+aSpark*1.8)*(.9+k*.5)/-mv.z,1.5,48.);vC=c;vS=max(aSpark,fx>0?.35:0.);
  vA=smoothstep(-.05,.3,dot(normalize(normalMatrix*normal),normalize(-mv.xyz)));}`,
  fragmentShader:`varying vec3 vC;varying float vA,vS;void main(){float d=length(gl_PointCoord-.5)*2.,rc=mix(.9,.34,vS),core=smoothstep(rc,rc*.45,d),halo=vS*exp(-d*d*5.)*.6;
  float a=(core+halo)*vA;if(a<.01)discard;vec3 c=vC*(core+halo)+vec3(1.)*core*vS*.45;gl_FragColor=vec4(c*vA,a);}`});
@@ -619,7 +678,7 @@ function dotsOnBefore(rd,sc,cam,geo,mat){rd.getDrawingBufferSize(v2);const u=mat
  u.uScale.value=v2.y/(2*Math.tan((cam.fov||30)*Math.PI/360));u.uTime.value=n/1000;u.uPulse.value=d&&d.hitAt?Math.max(0,(n-d.hitAt)/1000):9;mat.uniformsNeedUpdate=true}
 // put the dot field on a die mesh (or take it off): only for the Pointella Dots theme
 function dress(mesh,T,thId){const old=mesh.getObjectByName('dots');if(old){mesh.remove(old);old.material.dispose()}
- if(!T||!resolve(T,thId).points)return;const pt=new THREE.Points(dotGeo(T),dotMat.clone());pt.name='dots';pt.raycast=()=>{};pt.frustumCulled=false;pt.onBeforeRender=dotsOnBefore;mesh.add(pt)}
+ const th=T&&resolve(T,thId);if(!T||!th.points)return;const pt=new THREE.Points(dotGeo(T,th),dotMat.clone());pt.material.uniforms.uFx.value=th.fx||0;pt.name='dots';pt.raycast=()=>{};pt.frustumCulled=false;pt.onBeforeRender=dotsOnBefore;mesh.add(pt)}
 const disposeMats=l=>l.forEach(m=>{m.map&&m.map.dispose();m.emissiveMap&&m.emissiveMap.dispose();m.dispose()});
 const matCache={};
 const tkey=(T,id)=>T.id+'|'+T.shape+'|'+T.body+'|'+T.ink+'|'+T.faces.join(',')+'|'+(id||themeId(T))+(T.texture?'|'+T.texture.length+T.texture.slice(-32):'');
@@ -631,6 +690,20 @@ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
 renderer.localClippingEnabled=true;
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 table.prepend(renderer.domElement);
+// Phex: "can the selection be that fancy ring from the game modes?" - the floater menu's halo, small, round each selected die:
+// a dark see-through disc with dots drifting and twinkling in it and a few running round its rim, in the die's marker colour
+const pickCv=document.createElement('canvas');pickCv.id='pickHalo';pickCv.setAttribute('aria-hidden','true');table.appendChild(pickCv);
+const PH=(()=>{const r=Math.random,dots=Array.from({length:46},()=>({a:r()*6.283,r:Math.sqrt(r()),w:(r()-.5)*.5,s:.6+r()*1.3,tw:r()*6.283,ts:.6+r()*2})),rim=Array.from({length:14},(_,i)=>({a:i/14*6.283,w:.5+r()*.5,s:1+r()*1.2}));return{dots,rim}})();
+let pickDrawn=false;
+function drawPicks(now){const list=rolling?[]:dice.filter(d=>!d.aside&&d.picked);const g=pickCv.getContext('2d'),px=devicePixelRatio||1,W=Math.round(table.clientWidth*px),H=Math.round(table.clientHeight*px);
+ if(!list.length){if(pickDrawn){g.clearRect(0,0,pickCv.width,pickCv.height);pickDrawn=false}return}
+ if(pickCv.width!==W||pickCv.height!==H){pickCv.width=W;pickCv.height=H}g.clearRect(0,0,W,H);pickDrawn=true;const t=now/1000;
+ list.forEach(d=>{const v=d.mesh.position.clone().project(camera),cx=(v.x+1)/2*W,cy=(1-v.y)/2*H,R=Math.max(34,d.S.R*1.25*H/(2*Math.tan(camera.fov*Math.PI/360)*Math.max(1,camera.position.distanceTo(d.mesh.position))))*px*.9;
+  const col=new THREE.Color(markLook(d.T).c),rgb=k=>[col.r,col.g,col.b].map(x=>Math.round(Math.min(1,x*k)*255)).join(',');
+  const f=g.createRadialGradient(cx,cy,R*.55,cx,cy,R);f.addColorStop(0,'rgba(4,8,20,0)');f.addColorStop(.5,'rgba(4,8,20,.35)');f.addColorStop(1,'rgba(4,8,20,0)');g.fillStyle=f;g.beginPath();g.arc(cx,cy,R,0,6.283);g.fill();
+  PH.dots.forEach(o=>{const a=o.a+t*o.w,rr=R*(.62+.36*o.r)+Math.sin(t*.8+o.tw)*R*.03,tw=.35+.65*Math.max(0,Math.sin(t*o.ts+o.tw));g.globalAlpha=tw;g.fillStyle=`rgb(${rgb(1.15)})`;g.beginPath();g.arc(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr,o.s*px,0,6.283);g.fill()});
+  PH.rim.forEach(o=>{const a=o.a+t*o.w;g.globalAlpha=.9;g.fillStyle=`rgb(${rgb(1.4)})`;g.shadowColor=`rgb(${rgb(1)})`;g.shadowBlur=6*px;g.beginPath();g.arc(cx+Math.cos(a)*R*.98,cy+Math.sin(a)*R*.98,o.s*1.3*px,0,6.283);g.fill();g.shadowBlur=0});
+  g.globalAlpha=1})}
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(12,1,1,400);let camTilt=0;
 scene.add(new THREE.HemisphereLight(0xffffff,0x5a6a90,1.25));scene.environment=envFor(renderer);scene.environmentIntensity=.45;
 const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-4,14,5);sun.castShadow=true;
@@ -928,6 +1001,7 @@ function frameStep(now){
  // a die waiting in the head is always spat out, whatever happened to the tower meanwhile
  if(tower.on||tower.q.length){towerStep(now);if(tower.q.length||now-tower.fall<400||now-tower.back<400)dirty=true}
  if(now-lastDots>33&&(tower.on||dice.some(d=>!d.aside&&d.mesh.children.length))){lastDots=now;dirty=true}
+ drawPicks(now);
  if(dirty){dice.forEach(d=>{d.mesh.visible=!d.aside&&!d.inTower;d.mesh.position.copy(d.body.position);d.mesh.quaternion.copy(d.body.quaternion)});renderer.render(scene,camera);dirty=false;placeMarks()}
  }
 
@@ -998,8 +1072,10 @@ function ui(){{const n=dice.filter(d=>!d.extra).length,bn=document.getElementByI
  $('asideInfo').textContent=free?(as.length||''):as.length+'/'+r.asideMax;$('asideInfo').style.color='';
  $('count').textContent=rolls?'#'+rolls:'';
  const left=rerollsLeft();
- $('roll').textContent=tn.used==0?'Roll':free?(as.length?'Roll the rest':'Roll again'):left>0?(r.roll=='all'?'Roll again':'Roll the rest'):multi?'No rerolls':'New turn';
- $('roll').disabled=rolling||leaning||!dice.length||(left<=0&&multi)||(r.roll=='keep'&&tn.used>0&&left>0&&!ta.length);
+ // Phex: "when i got some selected then i want a selective reroll button instead of the all"
+ const pk=rolls&&!rolling&&!leaning?dice.filter(d=>!d.aside&&d.picked).length:0;
+ $('roll').textContent=pk?'Reroll '+pk:tn.used==0?'Roll':free?(as.length?'Roll the rest':'Roll again'):left>0?(r.roll=='all'?'Roll again':'Roll the rest'):multi?'No rerolls':'New turn';
+ $('roll').disabled=pk?false:rolling||leaning||!dice.length||(left<=0&&multi)||(r.roll=='keep'&&tn.used>0&&left>0&&!ta.length);
  $('all').hidden=free?!as.length:r.roll!='keep'||tn.used==0||multi;$('all').textContent=free?'Roll all':'New turn';$('all').disabled=rolling;
  $('next').hidden=free?!((h.turns&&multi)||h.round):!multi||tn.used==0;$('next').disabled=rolling;$('next').textContent=multi&&(!free||h.turns)?'Next: '+r.players[(tn.p+1)%r.players.length]:'Next round';
  $('timer').hidden=!(free&&h.timer>0);timerUi();
@@ -1267,7 +1343,7 @@ function colourSlots(T){const base=T.base||T.id;ring.slots=ring.slots||{};
  sl.forEach((h,i)=>{if(used.has(h)){const f=free()[0];if(f)sl[i]=f}});return sl}
 const lumOf=h=>{const c=new THREE.Color(h);return .2126*c.r+.7152*c.g+.0722*c.b};
 function variantOf(T,hex){store.variants=store.variants||[];const base=T.base?typeById(T.base)||T:T;if(String(base.body).toLowerCase()===hex.toLowerCase())return base;const id='v-'+base.id+'-'+hex.slice(1).toLowerCase();let V=store.variants.find(v=>v.id===id);
- if(!V){V={...structuredClone(base),id,base:base.id,body:hex,ink:themeId(base)=='dots'?base.ink:lumOf(hex)>.55?'#1b1b1e':'#ffffff',theme:themeId(base),std:false,builtin:false,variant:true};delete V.texture;store.variants.push(V)}return V}
+ if(!V){V={...structuredClone(base),id,base:base.id,body:hex,ink:resolve(base).points?base.ink:lumOf(hex)>.55?'#1b1b1e':'#ffffff',theme:themeId(base),std:false,builtin:false,variant:true};delete V.texture;store.variants.push(V)}return V}
 function kindsOnTable(){const c=new Map();dice.filter(d=>!d.extra).forEach(d=>c.set(d.T.id,(c.get(d.T.id)||0)+1));return [...c].map(([id,n])=>({id,n,T:typeById(id)})).filter(k=>k.T)}
 function ringItems(){const kinds=kindsOnTable(),inner=[...kinds.map(k=>({k})),{nu:true}],sel=Math.min(ring.sel,inner.length-1),it=inner[sel];let outer;
  if(ring.edit){const all=[...STD,...SPECIAL,...store.custom],T=it.nu?null:it.k.T;
@@ -1444,7 +1520,7 @@ const fmt=(k,v)=>k=='dice'?Math.round(v*100)+'%':k=='tilt'||k=='view'?Math.round
 $('help').addEventListener('pointerdown',e=>e.stopPropagation());$('help').addEventListener('pointerup',e=>e.stopPropagation());
 $('help').addEventListener('click',e=>{e.stopPropagation();const t=$('tip');t.hidden=!t.hidden;$('help').setAttribute('aria-expanded',!t.hidden)});
 $('tip').addEventListener('pointerdown',e=>{e.stopPropagation();$('tip').hidden=true;$('help').setAttribute('aria-expanded','false')});
-$('roll').addEventListener('click',()=>rollMain());
+$('roll').addEventListener('click',()=>{const pk=rolls?dice.filter(d=>!d.aside&&d.picked):[];if(pk.length&&!rolling&&!leaningNow()){rerollSet(pk);return}rollMain()});
 $('all').addEventListener('click',()=>{if(rolling)return;if(R().free){bringBack();throwDice(dice);tn.used++;ui();return}tn.used=0;rollMain()});
 $('next').addEventListener('click',nextPlayer);
 $('chipAll').addEventListener('click',()=>{if(rolling||leaningNow()||chipsLeft[tn.p]<1)return;chipsLeft[tn.p]--;bringBack();throwDice(dice);ui()});
@@ -1605,7 +1681,7 @@ function hint(t){$('wsHint').textContent=t}
 const CATS=[{id:'shape',name:'Shape',noun:'shape'},{id:'faces',name:'Faces',noun:'face'},{id:'fill',name:'Fill',noun:'fill'},{id:'body',name:'Colour',noun:'colour'},{id:'ink',name:'Print',noun:'print colour'},{id:'theme',name:'Theme',noun:'theme'},{id:'mark',name:'Marker',noun:'marker'}];
 const FILLS=[['num','1 2 3'],['pips','Pips'],['x','Crosses'],['abc','A B C'],['yes','Yes No'],['blank','Blank']];
 let cat='theme',fillKind=null;
-const curTheme=()=>draft.theme||'classic';
+const curTheme=()=>draft.theme||'classic',isPts=()=>!!(THEMES.find(t=>t.id===curTheme())||{}).points;
 function setShape(k){draft.shape=k;const n=SHAPES[k];const f=draft.faces.slice(0,n);while(f.length<n)f.push(String(f.length+1));draft.faces=f;wsFace=Math.min(wsFace,n-1);fillKind=null;wsBuild();if(cat=='faces'){showFace();renderInner(true)}}
 function fillWith(kind){const n=SHAPES[draft.shape];fillKind=kind;
  draft.faces=kind=='num'?seq(n):kind=='pips'?seq(n).map(i=>'pips:'+Math.min(9,i)):kind=='x'?seq(n).map((_,i)=>'x:'+COLS[i%COLS.length]):kind=='abc'?'ABCDEFGHIJKLMNOPQRST'.slice(0,n).split(''):kind=='yes'?seq(n).map((_,i)=>i%2?'No':'Yes'):seq(n).map(()=>'');wsBuild()}
@@ -1614,8 +1690,8 @@ function inner(){
  if(cat=='shape')return Object.keys(SHAPES).map(k=>({label:k.toUpperCase(),on:()=>draft.shape==k,go:()=>setShape(k)}));
  if(cat=='faces')return draft.faces.map((f,i)=>({...faceShort(f),name:'Face '+(i+1),on:()=>wsFace==i,go:()=>{wsFace=i;showFace()}}));
  if(cat=='fill')return FILLS.filter(([k])=>k!='pips'||SHAPES[draft.shape]<=9).map(([k,l])=>({label:l,on:()=>fillKind==k,go:()=>fillWith(k)}));
- if(cat=='body')return BODY.map(c=>({sw:c,name:'Die colour '+c,on:()=>draft.body==c&&['classic','dots'].includes(curTheme()),go:()=>{draft.body=c;if(curTheme()!='dots')draft.theme='classic';wsBuild()}}));
- if(cat=='ink')return INKS.map(c=>({sw:c,name:'Print colour '+c,on:()=>draft.ink==c&&['classic','image','dots'].includes(curTheme()),go:()=>{draft.ink=c;if(!['image','dots'].includes(curTheme()))draft.theme='classic';wsBuild()}}));   // Phex: Dots keeps its look, Colour = edges, Print = prints
+ if(cat=='body')return BODY.map(c=>({sw:c,name:'Die colour '+c,on:()=>draft.body==c&&(curTheme()=='classic'||isPts()),go:()=>{draft.body=c;if(!isPts())draft.theme='classic';wsBuild()}}));
+ if(cat=='ink')return INKS.map(c=>({sw:c,name:'Print colour '+c,on:()=>draft.ink==c&&(['classic','image'].includes(curTheme())||isPts()),go:()=>{draft.ink=c;if(curTheme()!='image'&&!isPts())draft.theme='classic';wsBuild()}}));   // Phex: Dots keeps its look, Colour = edges, Print = prints
  if(cat=='mark'){const mk=()=>draft.mark||(draft.mark={});const MC=['die','#408cff',...MOOD.filter(c=>c!='#4fd1ff'||true)];
   return[...MARK_STYLES.map(([k,l])=>({label:l,name:'Marker '+l,on:()=>(draft.mark?.style||'dots')==k,go:()=>{mk().style=k;wsMarkPreview()}})),
    ...MC.map(c=>c=='die'?{label:'Die',name:'Marker in the die colour',on:()=>(draft.mark?.col||'die')=='die',go:()=>{mk().col='die';wsMarkPreview()}}:{sw:c,name:'Marker colour '+c,on:()=>draft.mark?.col==c,go:()=>{mk().col=c;wsMarkPreview()}})]}
