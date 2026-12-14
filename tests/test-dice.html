@@ -628,6 +628,18 @@ try {
       const sym = $('wsQuick').querySelector('[data-q=sym]');
       await press(sym); await press(sym);
       check('faces: the 💀 button sets a symbol, tap again for the next one', choices()[0]?.textContent === '🛡', choices()[0]?.textContent);
+      // Phex: "make the marker matching to the dice color (aka part of the dice and its workshop ... with different styles)"
+      await press(grp('Marker'));
+      const prev = () => $('wsDie').querySelector('.rring');
+      check('Marker: the die shows its result ring, in the die colour by default', !!prev() && !!item(/^Marker in the die colour$/)?.classList.contains('on'));
+      await press(item(/^Marker Glow$/));
+      check('... a style changes it (Glow)', !!prev()?.classList.contains('s-glow'));
+      await press(item(/^Marker colour #ffd166$/));
+      check('... and a colour', prev()?.style.getPropertyValue('--rc') === '#ffd166', prev()?.style.getPropertyValue('--rc'));
+      await press(item(/^Marker None$/));
+      check('... None: no ring', !prev());
+      await press(grp('Theme'));
+      check('... other groups hide the preview ring', !prev());
     }
     await press($('wsCancel'));
     await press($('setDone'));
@@ -640,13 +652,18 @@ try {
     await press(doc().querySelector('[data-play=s2]'));
     await press($('roll')); await settled(); await wait(200);
     // Phex: "hard to detect whats the roll" - a small animated ring round the number on the top face (number discs "look ugly")
-    const many = D().dice.filter((d) => !d.aside && !d.S.box && !d.S.vertex), vals = [...$('table').querySelectorAll('.rring')];
+    const many = D().dice.filter((d) => !d.aside && d.locked && !d.S.box && !d.S.vertex), vals = [...$('table').querySelectorAll('.rring')];
     check('every die with many faces gets a ring round its top number', many.length > 0 && vals.length === many.length, `${vals.length} rings, ${many.length} dice`);
     check('... a plain ring: no number painted over the die', vals.every((v) => v.textContent === '' && win().getComputedStyle(v).borderStyle === 'dotted'));
     check('... it turns (animated)', vals.every((v) => /valspin/.test(win().getComputedStyle(v).animationName)));
     { const tr = $('table').getBoundingClientRect(), near = many.every((d) => { const p = d.mesh.position.clone().project(D().camera), x = (p.x + 1) / 2 * tr.width, y = (1 - p.y) / 2 * tr.height;
         return vals.some((v) => v.dataset.v === D().faceLabel(D().valueOf(d)) && Math.hypot(parseFloat(v.style.left) - x, parseFloat(v.style.top) - y) < 40); });
       check('... sitting on its die, for the face it reads', near, many.map((d) => { const p = d.mesh.position.clone().project(D().camera); return D().faceLabel(D().valueOf(d)) + '@' + Math.round((p.x + 1) / 2 * tr.width) + ',' + Math.round((1 - p.y) / 2 * tr.height); }).join(' ') + ' | ' + vals.map((v) => v.dataset.v + '@' + Math.round(parseFloat(v.style.left)) + ',' + Math.round(parseFloat(v.style.top))).join(' ')); }
+    // Phex: "the markers are not centered" - the canvas fills the table inside its dotted border, so marks are placed in that box
+    { const cr = $('table').querySelector('canvas').getBoundingClientRect(), off = many.map((d) => { const p = D().topPoint(d).project(D().camera), x = cr.left + (p.x + 1) / 2 * cr.width, y = cr.top + (1 - p.y) / 2 * cr.height;
+        return Math.min(99, ...vals.filter((v) => v.dataset.v === D().faceLabel(D().valueOf(d))).map((v) => { const b = v.getBoundingClientRect(); return Math.hypot(b.left + b.width / 2 - x, b.top + b.height / 2 - y); })); });
+      check('... centred on the top face (within 1 px)', off.every((o) => o < 1), off.map((o) => o.toFixed(1)).join()); }
+    check('... in the die\'s colour (blue on a white or black die)', vals.every((v) => /^#[0-9a-f]{6}$/i.test(v.style.getPropertyValue('--rc'))) && many.every((d) => { const L = D().markLook(d.T); return L.st === 'dots' && (L.c === d.T.body || L.c === '#408cff'); }));
     check('... a cube (D6) needs none', !D().dice.some((d) => d.S.box) || vals.length < D().dice.filter((d) => !d.aside).length);
     const i = clearDie(), held = D().dice[i], n0 = D().dice.length, others = poses(held);
     const ring = await holdDie(i);
