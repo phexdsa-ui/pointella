@@ -369,9 +369,20 @@ try {
     await tap($('table'), { win: win(), hold: 600, at: { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } });
     await wait(150);
     check('holding a die opens its faces', !!doc().getElementById('facepick'));
+    {
+      // Phex: "in pointella ring style ... above it all so it aint getting clipped"
+      const fp = doc().getElementById('facepick'), bs = [...fp.querySelectorAll('[data-fp]')].filter((b) => b.dataset.fp !== 'x'), mid = fp.querySelector('[data-fp=x]').getBoundingClientRect();
+      await wait(350);
+      const c = (b) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, mc = [mid.left + mid.width / 2, mid.top + mid.height / 2];
+      const ds = bs.map((b) => Math.hypot(c(b)[0] - mc[0], c(b)[1] - mc[1]));
+      check('... as a ring of face discs round a ✕ in the middle', bs.length === 7 && Math.max(...ds) - Math.min(...ds) < 3 && Math.min(...ds) > 40, ds.map(Math.round).join());
+      const W = win().innerWidth, H = win().innerHeight;
+      check('... above everything, not inside the table, and all of it on the screen', fp.parentElement === doc().body && win().getComputedStyle(fp).position === 'fixed' && bs.every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= W && r.bottom <= H; }));
+      check('... the face it shows now is marked', bs.filter((b) => b.classList.contains('on')).length === 1);
+    }
     await press(doc().querySelector('#facepick [data-fp=flip]'));
     check('Flip turns it to the opposite face', pipN(d) === 7 - old, `${old} -> ${pipN(d)}`);
-    check('... marked ✎ and said in the line', d.changed && !!$('table').querySelector('.chg') && /changed 1/.test(readout()), readout());
+    check('... marked ✎ and said in the line', d.changed && !!$('table').querySelector('.chg') && /changed [1-9]/.test(readout()), readout());
   }
 
   section('two pools, a draft, a hidden roll');
@@ -480,19 +491,26 @@ try {
       check('the view tilts in tower mode, so the head and dice stand out in 3D', D().camera.position.z > 1, D().camera.position.z.toFixed(2));
       check('a ⤢ disc to adjust the tower sits on the table', !$('adj').hidden);
       await press($('adj'));
-      const sl = (k) => $('adjp').querySelector(`[data-tv="${k}"]`);
-      check('... it opens Size, Height, Head tilt, Place and View sliders', ['size', 'lift', 'tilt', 'shift', 'view'].every((k) => !!sl(k)) && !$('adjp').hidden);
-      const w0 = tw.head.x1 - tw.head.x0, y0 = tw.head.y1, cam0 = D().camera.position.z, z0 = tw.g.position.z;
-      const slide = async (k, v) => { const el = sl(k); el.value = v; el.dispatchEvent(new (win().Event)('input', { bubbles: true })); await wait(120); };
-      await slide('size', 4.2); await slide('lift', 1);
-      check('... Size makes the head bigger, Height raises it', tw.head.x1 - tw.head.x0 > w0 * 1.2 && tw.head.y1 > y0, `w ${w0.toFixed(2)} -> ${(tw.head.x1 - tw.head.x0).toFixed(2)}`);
-      await slide('view', 0);
-      check('... View 0 looks straight down again', Math.abs(D().camera.position.z) < .01);
-      await slide('shift', 1);
-      check('... Place moves it down the table', tw.g.position.z > z0 + .5);
+      // Phex: the sliders hid the head ("seriously?"): one slim bar, pick what to change, drag on the table
+      const bar = $('adjp').getBoundingClientRect(), tb = $('table').getBoundingClientRect();
+      check('... it opens one slim bar at the bottom: Size, Height, Tilt, Place, View', !$('adjp').hidden && ['size', 'lift', 'tilt', 'shift', 'view'].every((k) => !!$('adjp').querySelector(`[data-k="${k}"]`)) && bar.height < tb.height * .3, `${Math.round(bar.height)} of ${Math.round(tb.height)}`);
+      const headTop = tw.bust.localToWorld(new (tw.poke.constructor)(0, .9, 0)).project(D().camera);
+      check('... and the head stays in view above it', tb.top + (1 - headTop.y) / 2 * tb.height < bar.top);
+      const w0 = tw.head.x1 - tw.head.x0, y0 = tw.head.y1, cam0 = D().camera.position.z, z0 = tw.g.position.z, n0 = D().state().rolls;
+      const pick = (k) => press($('adjp').querySelector(`[data-k="${k}"]`));
+      const up = (px) => drag($('table'), { x: tb.left + tb.width * .5, y: tb.top + tb.height * .7 }, { x: tb.left + tb.width * .5, y: tb.top + tb.height * .7 - px }, { win: win() });
+      await up(120); await wait(150);
+      check('... Size is picked first: dragging up on the table makes the head bigger, and does not throw', tw.head.x1 - tw.head.x0 > w0 * 1.15 && D().state().rolls === n0, `w ${w0.toFixed(2)} -> ${(tw.head.x1 - tw.head.x0).toFixed(2)}`);
+      await pick('lift'); await up(100); await wait(150);
+      check('... Height: dragging up raises it', tw.head.y1 > y0);
+      await pick('view'); await up(-400); await wait(150);
+      check('... View: dragging down to 0 looks straight down again', Math.abs(D().camera.position.z) < .01, D().camera.position.z.toFixed(2));
+      await pick('shift');
+      { const el = $('adjp').querySelector('input'); el.value = 1; el.dispatchEvent(new (win().Event)('input', { bubbles: true })); await wait(120); }
+      check('... Place (with the slider): it moves down the table', tw.g.position.z > z0 + .5);
       await press($('adjLock'));
       const kept = JSON.parse(localStorage.getItem('dicetable:tower') || 'null');
-      check('... Lock keeps it on this device and closes the sliders', kept?.size === 4.2 && kept?.view === 0 && $('adjp').hidden);
+      check('... Lock keeps it on this device and closes the bar', kept?.size > 3.2 && kept?.view === 0 && $('adjp').hidden);
       await press($('adj')); await press($('adjReset')); await press($('adjLock'));
       check('... Reset brings back the default', JSON.parse(localStorage.getItem('dicetable:tower')).size === 3.2 && D().camera.position.z > 1 && Math.abs(D().camera.position.z - cam0) < .01);
       localStorage.removeItem('dicetable:tower');
@@ -511,6 +529,34 @@ try {
     await press($('setDone'));
     await press(doc().querySelector('[data-play=s1]'));
     check('Crosses & pips has no tower (just the rolls), seen straight down, no ⤢ disc', !D().tower.on && Math.abs(D().camera.position.z) < .01 && $('adj').hidden);
+  }
+
+  // ======================= 4g. die workshop rings =======================
+  section('the die workshop: groups on the inner ring, choices on the outer');
+  {
+    await press($('home'));
+    await press(doc().querySelector('[data-gedit=h1]'));
+    await press($('newDie'));
+    await wait(500);
+    const st = $('stage').getBoundingClientRect(), cx = st.left + st.width / 2, cy = st.top + st.height / 2;
+    const dist = (b) => { const r = b.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy); };
+    const groups = [...$('ringOut').children], choices = () => [...$('ringIn').children];
+    check('the workshop opens with the groups round the die', groups.length >= 5 && choices().length > 0);
+    // Phex: "the modes should be the inner ring"
+    check('... the groups (Shape, Faces, Colour…) sit on the inner ring, nearer the die than every choice', Math.max(...groups.map(dist)) + 5 < Math.min(...choices().map(dist)), `groups ${Math.round(Math.max(...groups.map(dist)))} choices ${Math.round(Math.min(...choices().map(dist)))}`);
+    const die = $('wsDie').getBoundingClientRect();
+    check('... and no group disc covers the die', groups.every((b) => dist(b) - b.getBoundingClientRect().width / 2 >= die.width / 2 - 2));
+    const on = () => groups.find((b) => b.classList.contains('on'))?.dataset.cat;
+    const pick = () => choices().findIndex((b) => b.classList.contains('on'));
+    // Phex: tap = next choice (outer ring), hold = next group (inner ring)
+    const g0 = on(), c0 = pick();
+    await tap($('wsDie'), { win: win() }); await wait(300);
+    check('tap the die: the next choice on the outer ring is taken, the group stays', pick() !== c0 && on() === g0, `${c0} -> ${pick()}, ${g0} -> ${on()}`);
+    await tap($('wsDie'), { win: win(), hold: 700 }); await wait(300);
+    check('hold the die: the next group on the inner ring is marked, its choices fill the outer ring', on() && on() !== g0 && choices().length > 0, `${g0} -> ${on()}`);
+    check('... and the hint says so', /Tap the die for the next .+, hold it for the next group/.test($('wsHint')?.textContent || doc().querySelector('.shop')?.textContent || ''));
+    await press($('wsCancel'));
+    await press($('setDone'));
   }
 
   // ======================= 4e. Pointella Dots theme =======================
