@@ -245,7 +245,9 @@ section('the mini-games');
 section('the floater page');
 const overlay = await (await fetch('../overlay.html')).text();
 check('overlay.html links ui/brand.css (fonts and tokens for its bubbles)', overlay.includes('href="ui/brand.css"'));
-check('its update bubble speaks in the brand font', /#upd \{[^}]*var\(--font-text/.test(overlay));
+// the bubble's look is shared with the standalone apps (ui/update-bubble.css)
+const bubbleCss = await (await fetch('../ui/update-bubble.css')).text();
+check('its update bubble speaks in the brand font (ui/update-bubble.css, linked)', overlay.includes('href="ui/update-bubble.css"') && /\.ub \{[^}]*var\(--font-text/.test(bubbleCss));
 
 
 const failed = t.done();

@@ -53,6 +53,12 @@ final class ReleaseCheck {
         return "{\"latest\":" + latest + ",\"mine\":" + mine + ",\"build\":" + build(latest) + "}";
     }
 
+    /** The same with the app's name, for the update bubble's words ("A new Pointella Tower is out"). */
+    static String message(long latest, long mine, String name) {
+        String m = message(latest, mine);
+        return m.substring(0, m.length() - 1) + ",\"name\":" + SelfUpdate.quote(name) + "}";
+    }
+
     @SuppressWarnings("deprecation")
     static long versionCode(Context ctx) throws PackageManager.NameNotFoundException {
         PackageInfo info = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);

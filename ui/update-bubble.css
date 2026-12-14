@@ -1,0 +1,41 @@
+/* The update speech bubble (src/app/update-notice.js adds the class ub):
+   a comic paper bubble the face says "a new build is out" with, tap to
+   update; while it runs a row of dots fills in the face's blue; red when it
+   failed. Pointella's floater (overlay.html, #upd) and the standalone apps
+   (games/dice.html via games/dice-update.js) share it. The page places it
+   (position, left/right/top) and points its tail: --ub-tail is where along
+   the bubble (default 30%), .up puts the tail on top (the face above it).
+   Brand tokens from ui/brand.css, with their values as fallbacks for pages
+   that don't load it (docs/brand.md: the paper bubble only when the face talks). */
+.ub { box-sizing: border-box; padding: 6px 22px 6px 9px; border-radius: 14px; background: #f4f8ff; color: #0b1626;
+      border: 2px solid #0b1626; box-shadow: 0 3px 12px #0009;
+      font: 12px/1.3 var(--font-text, 'Fredoka', system-ui, sans-serif); text-align: left;
+      opacity: 0; transform: scale(0.8); transform-origin: var(--ub-tail, 30%) 100%; pointer-events: none;
+      transition: opacity 0.2s, transform 0.25s cubic-bezier(.3, 1.6, .5, 1); }
+.ub.up { transform-origin: var(--ub-tail, 30%) 0; }
+.ub.show { opacity: 1; transform: none; pointer-events: auto; }
+.ub b { font-weight: 700; }
+/* While the update runs: a row of dots fills in the face's blue (download)
+   or waves (looking, installing). No ×, nothing to tap. */
+.ub .ub-dots { display: none; gap: 4px; margin-top: 5px; }
+.ub.busy .ub-dots { display: flex; }
+.ub.busy { padding-right: 9px; }
+.ub.busy .ub-x, .ub.bad .ub-x { display: none; }
+.ub .ub-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--paper-ink, #0b1626); opacity: 0.18;
+                 transition: background 0.3s, opacity 0.3s, box-shadow 0.3s; }
+.ub .ub-dots i.on { background: var(--dot, #408cff); opacity: 1; box-shadow: var(--glow-dot, 0 0 18px rgba(64, 140, 255, 0.45)); }
+.ub.wave .ub-dots i { animation: ub-wave 1.2s ease-in-out infinite; animation-delay: calc(var(--i) * 0.09s); }
+@keyframes ub-wave { 0%, 60%, 100% { background: var(--paper-ink, #0b1626); opacity: 0.18; transform: none; }
+                     30% { background: var(--dot, #408cff); opacity: 1; transform: translateY(-3px); } }
+/* Failed: the error red, with words (docs/brand.md). Tap to try again. */
+.ub.bad { background: var(--bad, #ff6b6b); padding-right: 9px; }
+/* The tail: two triangles, ink outline and paper fill, pointing at the face. */
+.ub::before, .ub::after { content: ''; position: absolute; left: var(--ub-tail, 30%); width: 0; height: 0; border-style: solid; }
+.ub::before { bottom: -12px; margin-left: -8px; border-width: 12px 8px 0 8px; border-color: #0b1626 transparent transparent; }
+.ub::after { bottom: -8px; margin-left: -5px; border-width: 9px 5px 0 5px; border-color: #f4f8ff transparent transparent; }
+.ub.bad::after { border-top-color: var(--bad, #ff6b6b); }
+.ub.up::before { bottom: auto; top: -12px; border-width: 0 8px 12px 8px; border-color: transparent transparent #0b1626; }
+.ub.up::after { bottom: auto; top: -8px; border-width: 0 5px 9px 5px; border-color: transparent transparent #f4f8ff; }
+.ub.up.bad::after { border-bottom-color: var(--bad, #ff6b6b); }
+.ub .ub-x { position: absolute; right: 2px; top: 2px; width: 20px; height: 20px; padding: 0; border: 0;
+            border-radius: 50%; background: transparent; color: #0b1626aa; font: 12px/20px var(--font-text, 'Fredoka', system-ui, sans-serif); cursor: pointer; }

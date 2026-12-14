@@ -9,6 +9,9 @@ val webDir = layout.buildDirectory.dir("generated/web")
 val copyWeb by tasks.registering(Sync::class) {
     from(rootProject.file("..")) {
         include("games/dice.html", "games/dice-head.js", "test-errors.js", "media/fonts/*.ttf")
+        // the update bubble and the face's scan, shared with Pointella's floater
+        include("games/dice-update.js", "src/app/update-notice.js", "src/app/update-scan.js",
+                "ui/brand.js", "ui/update-bubble.css")
     }
     from(rootProject.file("vendor")) {
         into("vendor")

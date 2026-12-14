@@ -33,6 +33,9 @@
 //
 //   const notice = createUpdateNotice({ el, app, busy: () => bool, react: (mood) => {}, step: (step|null) => {} });
 //   step: each step as it comes (the face's scan, src/app/update-scan.js)
+//   name (text, or a function giving it), skipKey: the standalone apps (Pointella Dice, Pointella Tower; games/dice-update.js)
+//   use the same bubble with their own name and their own × memory.
+//   The look is ui/update-bubble.css (class ub, added here); the page places it.
 //   notice.receive({ latest, mine });  notice.progress(step);  notice.retry();
 //   notice.cover(on);  notice.shown;  notice.pending;  notice.stage
 
@@ -47,7 +50,7 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 export const buildOf = (code) => Math.max(0, Number(code) - BUILD_OFFSET);
 
-export function createUpdateNotice({ el, app = globalThis.Android, busy = () => false, react = () => {}, step: onStep = () => {}, ms = SHOW_MS } = {}) {
+export function createUpdateNotice({ el, app = globalThis.Android, busy = () => false, react = () => {}, step: onStep = () => {}, ms = SHOW_MS, name: appName = 'Pointella', skipKey = SKIP_KEY } = {}) {
   let latest = 0;
   let mine = 0;
   let timer = 0;
@@ -64,7 +67,7 @@ export function createUpdateNotice({ el, app = globalThis.Android, busy = () => 
     stale = setTimeout(() => { step = null; onStep(null); if (!show()) hide(); }, STALE_MS);
   };
 
-  const skipped = () => { try { return Number(localStorage.getItem(SKIP_KEY)) || 0; } catch { return 0; } };
+  const skipped = () => { try { return Number(localStorage.getItem(skipKey)) || 0; } catch { return 0; } };
   const pending = () => latest > mine && mine > 0 && latest !== skipped();
   const running = () => !!step && ['check', 'download', 'install'].includes(step.stage);
   const what = () => (step?.pack ? (step.title || step.pack) : `build ${step?.build || buildOf(latest)}`);
@@ -73,6 +76,7 @@ export function createUpdateNotice({ el, app = globalThis.Android, busy = () => 
     + Array.from({ length: DOTS }, (_, i) => `<i style="--i:${i}"></i>`).join('')
     + '</span><button type="button" class="ub-x" aria-label="Not now">×</button>';
   el.setAttribute('role', 'status');
+  el.classList.add('ub');
   const text = el.querySelector('.ub-text');
   const dots = [...el.querySelectorAll('.ub-dots i')];
   const x = el.querySelector('.ub-x');
@@ -118,7 +122,7 @@ export function createUpdateNotice({ el, app = globalThis.Android, busy = () => 
     } else if (pending()) {
       text.innerHTML = small
         ? `<b>New build ${buildOf(latest)}</b> · tap`
-        : `<b>A new Pointella is out</b> (build ${buildOf(latest)}). Tap here to update`;
+        : `<b>A new ${esc(typeof appName === 'function' ? appName() : appName)} is out</b> (build ${buildOf(latest)}). Tap here to update`;
     } else {
       return false;
     }
@@ -153,7 +157,7 @@ export function createUpdateNotice({ el, app = globalThis.Android, busy = () => 
       return;
     }
     if (e.target.closest('.ub-x')) {
-      try { localStorage.setItem(SKIP_KEY, String(latest)); } catch { /* no storage */ }
+      try { localStorage.setItem(skipKey, String(latest)); } catch { /* no storage */ }
       step = null;
       hide();
       return;

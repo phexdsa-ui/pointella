@@ -96,6 +96,7 @@
                  dark page, the game starts at once, ✕ goes back to the games hub.
 -->
 <link rel="stylesheet" href="ui/brand.css">
+<link rel="stylesheet" href="ui/update-bubble.css">
 <style>
   html.standalone, html.standalone body { background: radial-gradient(circle at 50% 35%, var(--night-600), var(--night-800) 70%); }
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
@@ -173,39 +174,15 @@
   #vbadge.show { display: block; }
   html.game #peek, html.game #vbadge { display: none; }
   /* A newer build (src/app/update-notice.js): a comic speech bubble at the top
-     of the face, its tail pointing down at the mouth. Tap it to update. */
-  #upd { position: absolute; left: 5%; right: 5%; top: 3%; z-index: 2; box-sizing: border-box;
-         padding: 6px 22px 6px 9px; border-radius: 14px; background: #f4f8ff; color: #0b1626;
-         border: 2px solid #0b1626; box-shadow: 0 3px 12px #0009; font: 12px/1.3 var(--font-text, system-ui, sans-serif);
-         opacity: 0; transform: scale(0.8); transform-origin: 30% 100%; pointer-events: none;
-         transition: opacity 0.2s, transform 0.25s cubic-bezier(.3, 1.6, .5, 1); }
-  #upd.show { opacity: 1; transform: none; pointer-events: auto; }
+     of the face, its tail pointing down at the mouth. Tap it to update.
+     Its look is ui/update-bubble.css (shared with the standalone apps). */
+  #upd { position: absolute; left: 5%; right: 5%; top: 3%; z-index: 2; }
   /* A small face: short words, smaller type, less padding (update-notice.js adds .narrow). */
   #upd.narrow { left: 3%; right: 3%; padding: 4px 16px 4px 6px; border-radius: 12px; font-size: 10.5px; line-height: 1.2; }
   #upd.narrow .ub-x { width: 16px; height: 16px; font-size: 11px; line-height: 16px; right: 1px; top: 1px; }
-  #upd b { font-weight: 700; }
-  /* While the update runs: a row of dots fills in the face's blue (download)
-     or waves (looking, installing). No ×, nothing to tap. */
-  #upd .ub-dots { display: none; gap: 4px; margin-top: 5px; }
-  #upd.busy .ub-dots { display: flex; }
-  #upd.busy { padding-right: 9px; }
-  #upd.busy .ub-x, #upd.bad .ub-x { display: none; }
-  #upd .ub-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--paper-ink); opacity: 0.18;
-                    transition: background 0.3s, opacity 0.3s, box-shadow 0.3s; }
-  #upd .ub-dots i.on { background: var(--dot); opacity: 1; box-shadow: var(--glow-dot); }
-  #upd.wave .ub-dots i { animation: ub-wave 1.2s ease-in-out infinite; animation-delay: calc(var(--i) * 0.09s); }
-  @keyframes ub-wave { 0%, 60%, 100% { background: var(--paper-ink); opacity: 0.18; transform: none; }
-                       30% { background: var(--dot); opacity: 1; transform: translateY(-3px); } }
   #upd.narrow .ub-dots { gap: 2px; margin-top: 3px; }
   #upd.narrow .ub-dots i { width: 5px; height: 5px; }
-  /* Failed: the error red, with words (docs/brand.md). Tap to try again. */
-  #upd.bad { background: var(--bad); padding-right: 9px; }
-  #upd.bad::after { border-top-color: var(--bad); }
-  #upd::before, #upd::after { content: ''; position: absolute; left: 30%; width: 0; height: 0; border-style: solid; }
-  #upd::before { bottom: -12px; margin-left: -8px; border-width: 12px 8px 0 8px; border-color: #0b1626 transparent transparent; }
-  #upd::after { bottom: -8px; margin-left: -5px; border-width: 9px 5px 0 5px; border-color: #f4f8ff transparent transparent; }
-  #upd .ub-x { position: absolute; right: 2px; top: 2px; width: 20px; height: 20px; padding: 0; border: 0;
-               border-radius: 50%; background: transparent; color: #0b1626aa; font: 12px/20px var(--font-text); }
+  #upd.narrow.busy, #upd.narrow.bad { padding-right: 9px; }
   html.menu #upd, html.game #upd { display: none; }
   /* Game mode's quick list (src/app/quick.js): the face stays where it was in
      the widened window (--qx..--qh), the rows stand beside it. */
