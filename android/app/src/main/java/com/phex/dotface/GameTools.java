@@ -93,10 +93,13 @@ final class GameTools {
     private final Shizuku.OnBinderReceivedListener arrived = this::sendState;
     private final Shizuku.OnBinderDeadListener died = () -> { shell = null; bound = false; sendState(); };
 
+    private final SearchShow show;
+
     GameTools(Context ctx, Page page) {
         this.ctx = ctx;
         this.page = page;
         this.prefs = new Prefs(ctx);
+        this.show = new SearchShow(ctx);
         args = new Shizuku.UserServiceArgs(new ComponentName(ctx.getPackageName(), ShellService.class.getName()))
                 .daemon(false).processNameSuffix("shell").debuggable(false).version(3); // 2: grey + crop (account recipes), 3: jpeg (IG event)
         Shizuku.addRequestPermissionResultListener(permitted);
@@ -106,6 +109,8 @@ final class GameTools {
 
     void close() {
         watchId++;
+        show.clear();
+        show.done();
         Shizuku.removeRequestPermissionResultListener(permitted);
         Shizuku.removeBinderReceivedListener(arrived);
         Shizuku.removeBinderDeadListener(died);
@@ -881,6 +886,7 @@ final class GameTools {
         work.execute(() -> {
             String out = "";
             try {
+                if (show.clear()) Thread.sleep(80); // the last step's frame is not part of this picture
                 ScreenMatch.Grey g = grey();
                 if (g != null) out = Base64.encodeToString(ScreenMatch.patch(g, x, y, PATCH), Base64.NO_WRAP);
             } catch (Exception e) {
@@ -890,6 +896,9 @@ final class GameTools {
             main.post(() -> done.accept(r));
         });
     }
+
+    /** Teaching: the square a picture step saved, as a dotted frame for a moment. */
+    void showSaved(int x, int y) { show.frames(PATCH * SCALE, Brand.DOT, SearchShow.FRAME_MS, x, y); }
 
     /** Teaching: an avatar, the colour square of side px round a point, as a data: URL ("" if not). */
     void grabAvatar(int x, int y, int side, java.util.function.Consumer<String> done) {
@@ -998,6 +1007,16 @@ final class GameTools {
             run(ChatSay.passCommand(x, y));
             return true;
         }
+        show.looking(patch, size, (find ? "🔍 Step " : "👆🖼 Step ") + k + "/" + n + ": looking for this");
+        try {
+            return look(id, k, n, s, waitMs, name, patch, size, x, y, find);
+        } finally {
+            show.done();
+        }
+    }
+
+    /** step's wait for its picture (SearchShow shows what it looks for meanwhile). */
+    private boolean look(int id, int k, int n, JSONObject s, long waitMs, String name, byte[] patch, int size, int x, int y, boolean find) throws Exception {
         long start = System.currentTimeMillis();
         status("step", "Step " + k + "/" + n + ": waiting for its screen");
         ScreenMatch.Found alike = null;
@@ -1011,15 +1030,16 @@ final class GameTools {
                         // Rows that differ only by the name: take the better one once it
                         // stays the better one at the same place for a few looks.
                         steady = f.leads() && f.near(alike, size * g.scale / 2) ? steady + 1 : f.leads() ? 1 : 0;
+                        if (alike == null || !f.near(alike, size * g.scale / 2)) // the two it mixes up, in amber
+                            show.frames(size * g.scale, Brand.MOOD_AMBER, 1200, f.x, f.y, f.sx, f.sy);
                         alike = f;
-                        if (steady >= ScreenMatch.LOOKS) { run(ChatSay.passCommand(f.x, f.y)); Thread.sleep(AFTER_TAP_MS); return true; }
+                        if (steady >= ScreenMatch.LOOKS) { found(f.x, f.y, size * g.scale); return true; }
                         Thread.sleep(LOOK_AGAIN_MS);
                         continue;
                     }
-                    if (f.same()) { run(ChatSay.passCommand(f.x, f.y)); Thread.sleep(AFTER_TAP_MS); return true; }
+                    if (f.same()) { found(f.x, f.y, size * g.scale); return true; }
                 } else if (ScreenMatch.at(g, patch, size, x, y) <= ScreenMatch.SAME) {
-                    run(ChatSay.passCommand(x, y));
-                    Thread.sleep(AFTER_TAP_MS);
+                    found(x, y, size * g.scale);
                     return true;
                 }
             }
@@ -1033,6 +1053,14 @@ final class GameTools {
     }
 
     private String lastMiss = "";
+
+    /** The place found: a frame flashes round it, then the tap. */
+    private void found(int x, int y, int side) throws Exception {
+        show.frames(side, Brand.DOT, 600, x, y);
+        Thread.sleep(150); // seen before the screen changes
+        run(ChatSay.passCommand(x, y));
+        Thread.sleep(AFTER_TAP_MS);
+    }
 
     /**
      * After a restart: wait for the game's main screen (any taught portrait) before

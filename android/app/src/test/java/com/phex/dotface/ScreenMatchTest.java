@@ -117,4 +117,21 @@ public class ScreenMatchTest {
         assertFalse(ahead.near(null, 48));
         assertTrue("a few looks, not one", ScreenMatch.LOOKS >= 2);
     }
+
+    /** SearchShow frames both places that look alike: find says where the second one is. */
+    @Test public void findSaysWhereTheSecondPlaceIs() {
+        int w = 60, h = 60;
+        byte[] px = new byte[w * h];
+        java.util.Random r = new java.util.Random(7);
+        byte[] mark = new byte[8 * 8];
+        for (int i = 0; i < mark.length; i++) mark[i] = (byte) r.nextInt(256);
+        for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) {
+            px[(10 + j) * w + 10 + i] = mark[j * 8 + i];          // here (exact)
+            px[(40 + j) * w + 40 + i] = (byte) ((mark[j * 8 + i] & 255) ^ 1); // and almost here
+        }
+        ScreenMatch.Found f = ScreenMatch.find(new ScreenMatch.Grey(w, h, 4, px), mark, 8);
+        assertEquals((10 + 4) * 4, f.x);
+        assertTrue("second near the other copy", Math.abs(f.sx - (40 + 4) * 4) <= 8 && Math.abs(f.sy - (40 + 4) * 4) <= 8);
+        assertTrue(f.alike());
+    }
 }

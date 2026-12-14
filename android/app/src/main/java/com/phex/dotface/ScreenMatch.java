@@ -76,7 +76,12 @@ final class ScreenMatch {
         final int x, y;
         /** The best difference, and the best one well away from it. */
         final double best, second;
-        Found(int x, int y, double best, double second) { this.x = x; this.y = y; this.best = best; this.second = second; }
+        /** The middle of that second place, in screen pixels (to show it when the two look alike). */
+        final int sx, sy;
+        Found(int x, int y, double best, double second) { this(x, y, best, second, -1, -1); }
+        Found(int x, int y, double best, double second, int sx, int sy) {
+            this.x = x; this.y = y; this.best = best; this.second = second; this.sx = sx; this.sy = sy;
+        }
         boolean same() { return best <= SAME; }
         /** Another place looks almost the same: no safe choice. */
         boolean alike() { return same() && second - best < ALIKE; }
@@ -107,10 +112,15 @@ final class ScreenMatch {
             }
         // The best place at least a picture's size away from it.
         double second = 255;
+        int sx = -1, sy = -1;
         for (int j = 0; j < coarse.length; j++)
             for (int i = 0; i < coarse[0].length; i++)
-                if (Math.abs(i * step - bx) >= size || Math.abs(j * step - by) >= size) second = Math.min(second, coarse[j][i]);
-        return new Found((bx + size / 2) * g.scale, (by + size / 2) * g.scale, best, second);
+                if ((Math.abs(i * step - bx) >= size || Math.abs(j * step - by) >= size) && coarse[j][i] < second) {
+                    second = coarse[j][i];
+                    sx = (i * step + size / 2) * g.scale;
+                    sy = (j * step + size / 2) * g.scale;
+                }
+        return new Found((bx + size / 2) * g.scale, (by + size / 2) * g.scale, best, second, sx, sy);
     }
 
     /** A recipe restarts the game (and picks in Play Games) only when its Google account is not the active one. */
