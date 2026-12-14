@@ -1,0 +1,213 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella Dice games: traditional games, dots theme, editor, ✕ test</title>
+<!--
+  Dice games: traditional games, dots theme, editor, ✕ (games/dice.html) in a phone-sized frame, played with simulated
+  touches. It needs the network: three.js and cannon-es come from jsdelivr.
+  One of five dice pages (test-dice*.html), split so they can run side by side:
+  six traditional games read by their scoring, Pointella Dots theme, the rule editor, ✕ (Android.close, games hub).
+  How the throws feel, and DiceActivity opening from the floater, are for a phone.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  /* fixed: the frame must stay on screen while the list of checks grows, or the browser stops its animation frames */
+  iframe { width: 360px; height: 640px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; }
+  #out { margin-right: 380px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, drag, safeCapture, keepStorage, frameErrors } from './test-touch.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+for (const k of ['dicetable:v2', 'dicetable:best', 'dicetable:mute']) localStorage.removeItem(k);
+localStorage.setItem('dicetable:mute', '1');
+
+const frame = document.createElement('iframe');
+frame.src = '../games/dice.html';
+document.body.append(frame);
+const win = () => frame.contentWindow, doc = () => frame.contentDocument;
+const $ = (id) => doc().getElementById(id);
+const D = () => win().__dice;
+const press = async (el) => { await tap(el, { win: win() }); await wait(150); };
+// A tap on the table where no die lies (the spot farthest from every die).
+async function tapTable() {
+  const r = $('table').getBoundingClientRect(), pts = D().dice.filter((d) => !d.aside).map((d) => { const v = d.mesh.position.clone().project(D().camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; });
+  let best = null, bd = -1;
+  const rail = $('rail').getBoundingClientRect(), dock = $('dock').getBoundingClientRect(), pl = $('players')?.getBoundingClientRect(), yEnd = Math.min(r.bottom - 70, dock.height ? dock.top - 16 : r.bottom);
+  const off = (q, x, y) => q && q.width && x > q.left - 16 && x < q.right + 16 && y > q.top - 16 && y < q.bottom + 16;
+  for (let x = r.left + 30; x < r.right - 30; x += 20) for (let y = r.top + 70; y < yEnd; y += 20) { if (x > rail.left - 24 && y < rail.bottom + 24) continue; if (off(pl, x, y) || off($('sizeBar').getBoundingClientRect(), x, y)) continue; const m = Math.min(...pts.map(([a, b]) => Math.hypot(a - x, b - y))); if (m > bd) { bd = m; best = { x, y }; } }
+  await tap($('table'), { win: win(), at: best }); await wait(150);
+}
+// Stopped, and no die left leaning: a leaning die is rerolled by a tap on the table, as a player would.
+async function settled() {
+  for (let k = 0; k < 8; k++) {
+    if (!await until(() => !D().state().rolling, 90000)) {   // slow under a software GPU (head + many dice)
+      const tw = D().tower, w = win();
+      check('the roll comes to rest', false, JSON.stringify({ st: D().state(), now: Math.round(w.performance.now()), step: Math.round(tw.stepAt), q: tw.q.map((o) => Math.round(o.t)), on: tw.on, hidden: w.document.hidden, err: w.__diceErr || '', inT: D().dice.filter((d) => d.inTower).length }));
+      return false;
+    }
+    if (!D().state().leaning || !$('table').querySelector('.mark')) return true;
+    await tapTable();
+  }
+  return !D().state().rolling;
+}
+
+// A die that is not under the buttons down the table's right side (the first one, if all are).
+function clearDie() {
+  const r = $('table').getBoundingClientRect(), rl = $('rail').getBoundingClientRect();
+  const i = D().dice.findIndex((d) => { if (d.aside) return false; const v = d.mesh.position.clone().project(D().camera), x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; return x < rl.left - 30 || y > rl.bottom + 30; });
+  return Math.max(0, i);
+}
+// A finger on a die: where its centre is on the table.
+async function tapDie(i) {
+  const d = D().dice[i], table = $('table');
+  const v = d.mesh.position.clone().project(D().camera), r = table.getBoundingClientRect();
+  let x = r.left + (v.x + 1) / 2 * r.width; const y = r.top + (1 - v.y) / 2 * r.height, rl = $('rail').getBoundingClientRect();
+  if (rl.height && x > rl.left - 4 && y > rl.top - 4 && y < rl.bottom + 4) x = rl.left - 8;   // its left edge, out from under the buttons
+  await tap(table, { win: win(), at: { x, y } });
+  await wait(200);
+}
+// Hold a finger on a die: its ring opens round it (take it away, one more, other colours).
+async function holdDie(i) {
+  const d = D().dice[i], v = d.mesh.position.clone().project(D().camera), r = $('table').getBoundingClientRect();
+  await tap($('table'), { win: win(), hold: 600, at: { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } }); await wait(200);
+  return doc().getElementById('dicering');
+}
+const ringBtn = (label) => [...(doc().getElementById('dicering')?.querySelectorAll('[data-out],[data-mid]') || [])].find((b) => (b.getAttribute('aria-label') || '').startsWith(label));
+// Where every die on the table is and how it is turned, to see that nothing moved.
+const pose = (d) => [...d.body.position.toArray(), ...d.body.quaternion.toArray()].map((v) => v.toFixed(5)).join();
+const poses = (skip) => D().dice.filter((d) => !d.aside && d !== skip).map(pose);
+const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+// After a throw: every die on the table reads a face and lies flat.
+function landed(label) {
+  const dice = D().dice.filter((d) => !d.aside);
+  const read = dice.every((d) => D().valueOf(d) != null);
+  const flat = dice.every((d) => Math.abs(d.body.position.y) < 1.5);
+  check(`${label}: every die lies on the table and reads a face`, read && flat, dice.map((d) => D().valueOf(d)).join(','));
+}
+
+try {
+  const ready = await until(() => win()?.__diceReady, 30000);
+  check('the page loads (three.js and cannon-es from jsdelivr)', !!ready);
+  if (!ready) throw new Error('dice page did not load');
+  safeCapture(win());
+
+  const readout = () => $('readout').textContent;
+  // ======================= 4g. traditional games =======================
+  section('traditional dice games: the table reads their scoring');
+  {
+    const ys = (ns) => Object.fromEntries(D().yachtScores(ns));
+    check('Yacht: five sixes are a Yacht (50)', ys([6, 6, 6, 6, 6]).Yacht === 50 && ys([6, 6, 6, 6, 6]).Sixes === 30);
+    check('... full house scores the sum, straights 30, four of a kind', ys([3, 3, 3, 5, 5])['Full house'] === 19 && ys([1, 2, 3, 4, 5])['Little straight'] === 30 && ys([2, 3, 4, 5, 6])['Big straight'] === 30 && ys([4, 4, 4, 4, 1])['Four of a kind'] === 16);
+    const tk = (ns) => D().tenkScore(ns).score;
+    check('Ten Thousand: 1 = 100, 5 = 50, three 1s = 1000, three 4s = 400, four 4s = 800', tk([1]) === 100 && tk([5]) === 50 && tk([1, 1, 1]) === 1000 && tk([4, 4, 4]) === 400 && tk([4, 4, 4, 4]) === 800);
+    check('... straight 1500, three pairs 750, nothing = bust', tk([1, 2, 3, 4, 5, 6]) === 1500 && tk([2, 2, 3, 3, 6, 6]) === 750 && tk([2, 3, 4, 6, 6, 3]) === 0);
+    const sc = (ns) => D().sccRead(ns);
+    check('Ship, Captain & Crew: 6-5-4 found, cargo is the other two', sc([6, 5, 4, 3, 2]).got === 3 && sc([6, 5, 4, 3, 2]).cargo === 5 && sc([5, 4, 3, 2, 1]).got === 0 && sc([6, 4, 4, 2, 1]).got === 1);
+    check('Mia: 2-1 is Mia, doubles, else high then low', D().miaRead([1, 2]) === 'Mia!' && D().miaRead([4, 4]) === 'Double 4' && D().miaRead([3, 6]) === '63');
+    const setPips = (vals) => D().dice.forEach((d, i) => { const F = d.S.faces.find((x) => D().valueOf({ T: d.T, face: x.f }) === 'pips:' + vals[i]); if (F) d.face = F.f; });
+    await press($('home'));
+    check('six traditional games on the cards', ['y1', 't1', 'p1', 'l1', 'n1', 'm1'].every((id) => doc().querySelector(`[data-play=${id}]`)));
+    await press(doc().querySelector('[data-play=y1]'));
+    await press($('roll')); await settled();
+    setPips([6, 6, 6, 6, 6]);
+    await tapDie(0); await press($('slots').querySelector('button.die'));
+    check('Yacht table: five sixes read "Yacht 50" first', readout().startsWith('Yacht 50'), readout());
+    await press($('home'));
+    await press(doc().querySelector('[data-play=t1]'));
+    await press($('roll')); await settled();
+    setPips([1, 1, 1, 5, 2, 3]); await tapDie(5); await press($('slots').querySelector('button.die'));
+    check('Ten Thousand table: 1-1-1-5 reads "Scores 1050"', readout().startsWith('Scores 1050'), readout());
+    await press($('home'));
+    await press(doc().querySelector('[data-play=m1]'));
+    await press($('roll')); await settled();
+    check('Mia table: the roll lands under a cover', !$('cover').hidden && readout() === '');
+    await press($('cover'));
+    check('... a tap shows its value', /^(Mia!|Double \d|\d\d)$/.test(readout()), readout());
+  }
+
+  // ======================= 4e. Pointella Dots theme =======================
+  section('Pointella Dots: dice drawn by the dot field');
+  {
+    const themesWas = JSON.stringify(D().store.themes || {});
+    await press($('home'));
+    await press(doc().querySelector('[data-gedit=h1]'));
+    await press(doc().querySelector('[data-theme=d6]'));
+    const card = doc().querySelector('#thGrid [data-th=dots]');
+    check('the theme list has Pointella Dots next to the simple Pointella', !!card && /Pointella Dots/.test(card.textContent) && !!doc().querySelector('#thGrid [data-th=pointella]'));
+    await press(card);
+    await until(() => card.querySelector('img').src.startsWith('data:image'), 4000);
+    check('... its card shows a picture of the die', card.querySelector('img').src.startsWith('data:image'));
+    await press($('thDone')); await press($('setDone'));
+    await press(doc().querySelector('[data-play=h1]'));
+    const dots = (d) => d.mesh.getObjectByName('dots');
+    check('every die on the table carries a dot field', D().dice.length && D().dice.every((d) => dots(d) && dots(d).geometry.attributes.position.count > 300), D().dice.map((d) => dots(d)?.geometry.attributes.position.count).join(','));
+    {
+      // Phex: the light sits on the edges and the prints (shining dots), the body stays dark
+      const g = dots(D().dice[0]).geometry, sp = g.attributes.aSpark.array, c = g.attributes.aColor.array;
+      let lit = 0, dark = 0; for (let i = 0; i < sp.length; i++) { if (sp[i] >= .85) lit++; else if (sp[i] === 0) dark++; }
+      check('... most dots are shining lights on the edges and the pips, a few dark ones on the body', lit > sp.length * .6 && dark > 0, `${lit} lit, ${dark} dark of ${sp.length}`);
+    }
+    {
+      // Phex: "print and color arent modifiers?" They are: Print colours the shining prints, Colour the edges
+      const T0 = D().dice[0].T, m = new (D().dice[0].mesh.constructor)();
+      D().dress(m, { ...T0, ink: '#ff3030', body: '#30c060' }, 'dots');
+      const g = m.getObjectByName('dots').geometry, sp = g.attributes.aSpark.array, c = g.attributes.aColor.array;
+      let pr = 0, prRed = 0, ed = 0, edGreen = 0;
+      for (let i = 0; i < sp.length; i++) { const r = c[i * 3], gg = c[i * 3 + 1], b = c[i * 3 + 2];
+        if (sp[i] === 1) { pr++; if (r > gg * 1.5 && r > b * 1.5) prRed++; } else if (Math.abs(sp[i] - .85) < .01) { ed++; if (gg > r * 1.5 && gg > b * 1.2) edGreen++; } }
+      check('... Print colours the shining prints and Colour the edges', pr > 0 && prRed > pr * .8 && ed > 0 && edGreen > ed * .8, `${prRed}/${pr} red prints, ${edGreen}/${ed} green edges`);
+      m.getObjectByName('dots').material.dispose();
+    }
+    await press($('roll')); await settled();
+    check('... the dots ripple where dice hit (each die marks its hits)', D().dice.some((d) => d.hitAt > 0));
+    D().dice.forEach((d) => { d.picked = false; });
+    const di = clearDie();
+    await tapDie(di);
+    check('... a tap still reaches the die, not its dots (it is picked)', D().dice[di].picked === true);
+    await tapDie(di);
+    await press($('home'));
+    await press(doc().querySelector('[data-play=k1]'));
+    check('a die with another theme has no dot field', D().dice.every((d) => !dots(d)));
+    D().store.themes = JSON.parse(themesWas); D().save?.();
+  }
+
+  // ======================= 5. rule editor =======================
+  section('the rule editor');
+  await press($('home'));
+  await press(doc().querySelector('[data-gedit=s4]'));
+  check('✎ opens the game\'s editor', $('setSheet').classList.contains('on'));
+  check('rerolls start at none', $('rRerolls').textContent.trim() === '0', $('rRerolls').textContent);
+  await press(doc().querySelector('[data-st="rerolls:1"]'));
+  check('+ gives one reroll', $('rRerolls').textContent.trim() === '1', $('rRerolls').textContent);
+  await press($('setDone'));
+  const duel = doc().querySelector('[data-play=s4]').textContent;
+  check('the card shows the new rule', /1 reroll/i.test(duel), duel);
+
+  // ======================= 6. ✕ =======================
+  section('✕');
+  const calls = [];
+  win().Android = { close: () => calls.push('close') };
+  await press($('quit'));
+  check('in the app ✕ calls Android.close', calls.length === 1);
+  check('no errors in the dice page', frameErrors(frame).length === 0, frameErrors(frame)[0]);
+  delete win().Android;
+  await press($('quit'));
+  const hub = await until(() => /\/games\/index\.html$/.test(frame.contentWindow.location.pathname) && doc().readyState === 'complete', 6000);
+  check('in a browser ✕ goes to the games hub', !!hub, frame.contentWindow.location.pathname);
+  await until(() => doc().body.textContent.includes('Dice games'), 3000);
+  const link = [...doc().querySelectorAll('a.game')].find((a) => a.textContent.includes('Dice games'));
+  check('the hub lists Dice games, linking dice.html', link?.getAttribute('href') === 'dice.html');
+} catch (err) {
+  check('the test itself ran to the end', false, err?.stack ?? String(err));
+} finally {
+  frame.remove();
+  restore();
+  t.done();
+}
+</script>

@@ -1,0 +1,276 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella Dice games: the head tower and the workshop test</title>
+<!--
+  Dice games: the head tower and the workshop (games/dice.html) in a phone-sized frame, played with simulated
+  touches. It needs the network: three.js and cannon-es come from jsdelivr.
+  One of five dice pages (test-dice*.html), split so they can run side by side:
+  the Pointella head dice tower (eyes, mouth, Surprise face, touch, sizes) and the die workshop rings.
+  How the throws feel, and DiceActivity opening from the floater, are for a phone.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  /* fixed: the frame must stay on screen while the list of checks grows, or the browser stops its animation frames */
+  iframe { width: 360px; height: 640px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; }
+  #out { margin-right: 380px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, drag, safeCapture, keepStorage, frameErrors } from './test-touch.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+for (const k of ['dicetable:v2', 'dicetable:best', 'dicetable:mute']) localStorage.removeItem(k);
+localStorage.setItem('dicetable:mute', '1');
+
+const frame = document.createElement('iframe');
+frame.src = '../games/dice.html';
+document.body.append(frame);
+const win = () => frame.contentWindow, doc = () => frame.contentDocument;
+const $ = (id) => doc().getElementById(id);
+const D = () => win().__dice;
+const press = async (el) => { await tap(el, { win: win() }); await wait(150); };
+// A tap on the table where no die lies (the spot farthest from every die).
+async function tapTable() {
+  const r = $('table').getBoundingClientRect(), pts = D().dice.filter((d) => !d.aside).map((d) => { const v = d.mesh.position.clone().project(D().camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; });
+  let best = null, bd = -1;
+  const rail = $('rail').getBoundingClientRect(), dock = $('dock').getBoundingClientRect(), pl = $('players')?.getBoundingClientRect(), yEnd = Math.min(r.bottom - 70, dock.height ? dock.top - 16 : r.bottom);
+  const off = (q, x, y) => q && q.width && x > q.left - 16 && x < q.right + 16 && y > q.top - 16 && y < q.bottom + 16;
+  for (let x = r.left + 30; x < r.right - 30; x += 20) for (let y = r.top + 70; y < yEnd; y += 20) { if (x > rail.left - 24 && y < rail.bottom + 24) continue; if (off(pl, x, y) || off($('sizeBar').getBoundingClientRect(), x, y)) continue; const m = Math.min(...pts.map(([a, b]) => Math.hypot(a - x, b - y))); if (m > bd) { bd = m; best = { x, y }; } }
+  await tap($('table'), { win: win(), at: best }); await wait(150);
+}
+// Stopped, and no die left leaning: a leaning die is rerolled by a tap on the table, as a player would.
+async function settled() {
+  for (let k = 0; k < 8; k++) {
+    if (!await until(() => !D().state().rolling, 90000)) {   // slow under a software GPU (head + many dice)
+      const tw = D().tower, w = win();
+      check('the roll comes to rest', false, JSON.stringify({ st: D().state(), now: Math.round(w.performance.now()), step: Math.round(tw.stepAt), q: tw.q.map((o) => Math.round(o.t)), on: tw.on, hidden: w.document.hidden, err: w.__diceErr || '', inT: D().dice.filter((d) => d.inTower).length }));
+      return false;
+    }
+    if (!D().state().leaning || !$('table').querySelector('.mark')) return true;
+    await tapTable();
+  }
+  return !D().state().rolling;
+}
+
+// A die that is not under the buttons down the table's right side (the first one, if all are).
+function clearDie() {
+  const r = $('table').getBoundingClientRect(), rl = $('rail').getBoundingClientRect();
+  const i = D().dice.findIndex((d) => { if (d.aside) return false; const v = d.mesh.position.clone().project(D().camera), x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; return x < rl.left - 30 || y > rl.bottom + 30; });
+  return Math.max(0, i);
+}
+// A finger on a die: where its centre is on the table.
+async function tapDie(i) {
+  const d = D().dice[i], table = $('table');
+  const v = d.mesh.position.clone().project(D().camera), r = table.getBoundingClientRect();
+  let x = r.left + (v.x + 1) / 2 * r.width; const y = r.top + (1 - v.y) / 2 * r.height, rl = $('rail').getBoundingClientRect();
+  if (rl.height && x > rl.left - 4 && y > rl.top - 4 && y < rl.bottom + 4) x = rl.left - 8;   // its left edge, out from under the buttons
+  await tap(table, { win: win(), at: { x, y } });
+  await wait(200);
+}
+// Hold a finger on a die: its ring opens round it (take it away, one more, other colours).
+async function holdDie(i) {
+  const d = D().dice[i], v = d.mesh.position.clone().project(D().camera), r = $('table').getBoundingClientRect();
+  await tap($('table'), { win: win(), hold: 600, at: { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } }); await wait(200);
+  return doc().getElementById('dicering');
+}
+const ringBtn = (label) => [...(doc().getElementById('dicering')?.querySelectorAll('[data-out],[data-mid]') || [])].find((b) => (b.getAttribute('aria-label') || '').startsWith(label));
+// Where every die on the table is and how it is turned, to see that nothing moved.
+const pose = (d) => [...d.body.position.toArray(), ...d.body.quaternion.toArray()].map((v) => v.toFixed(5)).join();
+const poses = (skip) => D().dice.filter((d) => !d.aside && d !== skip).map(pose);
+const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+// After a throw: every die on the table reads a face and lies flat.
+function landed(label) {
+  const dice = D().dice.filter((d) => !d.aside);
+  const read = dice.every((d) => D().valueOf(d) != null);
+  const flat = dice.every((d) => Math.abs(d.body.position.y) < 1.5);
+  check(`${label}: every die lies on the table and reads a face`, read && flat, dice.map((d) => D().valueOf(d)).join(','));
+}
+
+try {
+  const ready = await until(() => win()?.__diceReady, 30000);
+  check('the page loads (three.js and cannon-es from jsdelivr)', !!ready);
+  if (!ready) throw new Error('dice page did not load');
+  safeCapture(win());
+
+  // ======================= 4f. Pointella head dice tower =======================
+  section('the Pointella head dice tower');
+  {
+    await press($('home'));
+    await press(doc().querySelector('[data-play=h1]'));
+    const tw = D().tower;
+    { const bx = D().state().box; check('a dotted Pointella head lies at the top of the table', tw.on && tw.g.visible && tw.g.position.z < bx.z0 + (bx.z1 - bx.z0) * .4 && !!tw.g.getObjectByName('dots'), `${tw.g.position.z.toFixed(2)} in ${bx.z0.toFixed(2)}..${bx.z1.toFixed(2)}`); }
+    {
+      const dots = tw.g.getObjectByName('dots'), n = dots.geometry.attributes.position.count, sc = tw.g.getObjectByName('sculpt');
+      check('... sculpted from the real Pointella face: thousands of face dots on a 3D face surface', n > 3000 && !!sc && sc.geometry.index.count > 3000, `${n} dots`);
+      const w = tw.head.x1 - tw.head.x0, l = tw.head.z1 - tw.head.z0;
+      check('... a big bust rising out of the table, tilted back to look out, mouth wide open', l > w * .9 && tw.head.y1 > 1.2 && w > 1.5 && !!tw.g.getObjectByName('mouth'), `w ${w.toFixed(2)} l ${l.toFixed(2)} h ${tw.head.y1.toFixed(2)}`);
+      const e = tw.eyes.map((m) => m.position.x);
+      check('... the eye dice sit left and right of the nose, above the mouth', e[0] < -.3 && e[1] > .3 && tw.eyes.every((m) => m.position.z < tw.head.mouth.z - .3), tw.eyes.map((m) => m.position.z.toFixed(2)).join() + ' mouth ' + tw.head.mouth.z.toFixed(2));
+    }
+    check('... two dice are its eyes', tw.eyes.length === 2 && tw.eyes.every((m) => m.scale.x > .1));
+    const out = [];
+    let opened = 0;
+    const watch = setInterval(() => { opened = Math.max(opened, tw.open || 0); }, 5), wasIn = [], watchDice = setInterval(() => D().dice.forEach((d, i) => {
+      // judged where a die is first seen out of the head (a slow software-GPU frame can carry it past a narrow window)
+      if (d.inTower) { wasIn[i] = 1; return; }
+      if (!out[i] && wasIn[i] && D().state().rolling) { out[i] = Math.abs(d.body.position.z - tw.mouth.z) < 1.6 ? 1 : 0; wasIn[i] = 0; } }), 5);
+    await press($('roll'));
+    check('Roll: the dice drop into the head first (hidden), the eyes fall in', D().dice.some((d) => d.inTower && !d.mesh.visible));
+    await settled();
+    clearInterval(watch); clearInterval(watchDice);
+    check('... with the face\'s Surprise expression, the jaw wide open while they spill', opened > .8, `open ${opened.toFixed(2)}`);
+    { // Phex: "can it be that the surprise animation while spitting dices got lost?" - the head's dots must open with it
+      const hm = tw.bust.getObjectByName('dots').material;
+      check('... and the head\'s dots open the mouth too (their shader takes the open face)', /mix\(position,aOpen,uOpen\)/.test(hm.vertexShader) && /uPoke/.test(hm.vertexShader) && hm.uniforms.uOpen.value >= 0); }
+    check('... and come out of the mouth one by one', out.filter(Boolean).length === D().dice.length, `${out.filter(Boolean).length} of ${D().dice.length}`);
+    const zc = tw.g.position.z;
+    const H = tw.head;
+    check('... onto the table, none inside the head', D().dice.every((d) => { const p = d.body.position; return p.x < H.x0 + .1 || p.x > H.x1 - .1 || p.z - zc < H.z0 + .1 || p.z - zc > H.mouth.z - .1; }));
+    await until(() => tw.eyes.every((m) => m.scale.x > .1), 2000);
+    check('... then the eyes are back', tw.eyes.every((m) => m.scale.x > .1));
+    {
+      // Phex: touch the head like the real Pointella face: it dents, and it rolls the dice out of its mouth
+      const n = D().state().rolls, v = tw.bust.localToWorld(new (win().__dice.tower.poke.constructor)(0, .45, .45)).project(D().camera), r = $('table').getBoundingClientRect();
+      await tap($('table'), { win: win(), at: { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } });
+      await wait(100);
+      check('a touch on the head dents it where the finger was (the forehead)', performance.now() - tw.pokeAt < 3000 && tw.poke.y > .2 && tw.poke.z > .1, JSON.stringify(tw.poke));
+      check('... and rolls the dice: they drop into the head', D().state().rolling && D().state().rolls === n + 1 && D().dice.some((d) => d.inTower));
+      await settled();
+      check('... and come out of its mouth onto the table', D().dice.every((d) => !d.inTower && D().valueOf(d) != null));
+    }
+    {
+      // Phex: "way larger sitting higher", "a bit more 3D shifted", and controls to size, place and angle it, then lock it in
+      // Phex: "can the dices be in the angle we had before?" - straight down again; the head itself tips toward you
+      check('the dice are seen straight down, also with the tower', Math.abs(D().camera.position.z) < .01, D().camera.position.z.toFixed(2));
+      // Phex: "the tower options should be part of the game editing" - no ⤢ on the table any more
+      check('no ⤢ disc on the table: the tower is set in the game\'s editor', $('adj').hidden);
+      const w0 = tw.head.x1 - tw.head.x0, z0 = tw.g.position.z;
+      await press($('home'));
+      await press(doc().querySelector('[data-gedit=h1]'));
+      const tw_ = (k) => $('rTower').querySelector(`[data-tw="${k}"]`);
+      check('the editor shows Size, Height, Tilt and Place under the Dice tower switch', !$('rTower').hidden && ['size', 'lift', 'tilt', 'shift'].every((k) => !!tw_(k)));
+      // Phex: the ranges were "too limited"; Place far enough to push the head nearly off the table
+      check('... wide ranges: size up to 10, tilt up to 90°, place −12 to 8', +tw_('size').max >= 10 && +tw_('tilt').max >= 90 && +tw_('shift').min <= -12 && +tw_('shift').max >= 8);
+      const setTw = (k, v) => { const el = tw_(k); el.value = v; el.dispatchEvent(new (win().Event)('input', { bubbles: true })); };
+      setTw('size', 7); setTw('shift', 1);
+      await press($('setDone'));
+      await press(doc().querySelector('[data-play=h1]'));
+      check('... played: the head is bigger and further down the table, kept with the game', tw.head.x1 - tw.head.x0 > w0 * 1.15 && tw.g.position.z > z0 + .5 && D().store.sets.find((x) => x.id === 'h1').rules.tower.size === 7, `w ${w0.toFixed(2)} -> ${(tw.head.x1 - tw.head.x0).toFixed(2)}`);
+      check('... the dice still seen straight down', Math.abs(D().camera.position.z) < .01);
+      await press($('home'));
+      await press(doc().querySelector('[data-gedit=h1]'));
+      await press($('rTowerReset'));
+      check('... Reset brings back the defaults (size 5, height 1.05, tilt 35, place −2)', !D().store.sets.find((x) => x.id === 'h1').rules.tower && +tw_('size').value === 5 && +tw_('tilt').value === 35 && +tw_('shift').value === -2);
+      await press($('setDone'));
+      await press(doc().querySelector('[data-play=h1]'));
+    }
+    await press($('home'));
+    await press(doc().querySelector('[data-gedit=h1]'));
+    await press($('rShow').querySelector('[data-sh=tower]'));
+    await press($('setDone'));
+    await press(doc().querySelector('[data-play=h1]'));
+    check('the Dice tower switch in the editor takes the head away', !tw.on && !tw.g.visible);
+    await press($('roll')); await settled();
+    check('... and dice are thrown as before', D().dice.every((d) => !d.inTower));
+    await press($('home'));
+    await press(doc().querySelector('[data-gedit=h1]'));
+    await press($('rShow').querySelector('[data-sh=tower]'));
+    await press($('setDone'));
+    await press(doc().querySelector('[data-play=s1]'));
+    check('Crosses & pips has no tower (just the rolls), seen straight down', !D().tower.on && Math.abs(D().camera.position.z) < .01);
+    // Phex: "dice size could be simply a bar on the side with +/- at its ends"
+    { const x0 = D().box.x1, n0 = D().state().rolls;
+      check('a die-size bar on the table\'s side: + at the top, − at the bottom', !$('sizeBar').hidden && $('table').contains($('sizeBar')) && !!$('sizeBar').querySelector('[data-sz="1"]') && !!$('sizeBar').querySelector('[data-sz="-1"]'));
+      await press($('sizeBar').querySelector('[data-sz="1"]')); await press($('sizeBar').querySelector('[data-sz="1"]'));
+      check('... + makes every die bigger at once (the table holds less), no roll', D().box.x1 < x0 - .2 && D().state().rolls === n0, `${x0.toFixed(2)} -> ${D().box.x1.toFixed(2)}`);
+      check('... kept with the game', Math.abs(D().store.sets.find((x) => x.id === 's1').diceSize - 1.2) < .01);
+      const tr = $('sizeTrack').getBoundingClientRect();
+      await tap($('sizeTrack'), { win: win(), at: { x: tr.left + tr.width / 2, y: tr.bottom - 2 } });
+      check('... a touch at the bottom of the bar: the smallest dice', Math.abs(D().store.sets.find((x) => x.id === 's1').diceSize - .4) < .01 && D().box.x1 > x0 + .5);
+      delete D().store.sets.find((x) => x.id === 's1').diceSize; D().save(); }
+  }
+
+  // ======================= 4g. die workshop rings =======================
+  section('the die workshop: groups on the inner ring, choices on the outer');
+  {
+    await press($('home'));
+    await press(doc().querySelector('[data-gedit=h1]'));
+    await press($('newDie'));
+    await wait(500);
+    const st = $('stage').getBoundingClientRect(), cx = st.left + st.width / 2, cy = st.top + st.height / 2;
+    const dist = (b) => { const r = b.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy); };
+    const groups = [...$('ringOut').children], choices = () => [...$('ringIn').children];
+    check('the workshop opens with the groups round the die', groups.length >= 5 && choices().length > 0);
+    // Phex: "the modes should be the inner ring"
+    check('... the groups (Shape, Faces, Colour…) sit on the inner ring, nearer the die than every choice', Math.max(...groups.map(dist)) + 5 < Math.min(...choices().map(dist)), `groups ${Math.round(Math.max(...groups.map(dist)))} choices ${Math.round(Math.min(...choices().map(dist)))}`);
+    const die = $('wsDie').getBoundingClientRect();
+    check('... and no group disc covers the die', groups.every((b) => dist(b) - b.getBoundingClientRect().width / 2 >= die.width / 2 - 2));
+    const on = () => groups.find((b) => b.classList.contains('on'))?.dataset.cat;
+    const pick = () => choices().findIndex((b) => b.classList.contains('on'));
+    // Phex: tap = next choice (outer ring), hold = next group (inner ring)
+    const g0 = on(), c0 = pick();
+    await tap($('wsDie'), { win: win() }); await wait(300);
+    check('tap the die: the next choice on the outer ring is taken, the group stays', pick() !== c0 && on() === g0, `${c0} -> ${pick()}, ${g0} -> ${on()}`);
+    await tap($('wsDie'), { win: win(), hold: 700 }); await wait(300);
+    check('hold the die: the next group on the inner ring is marked, its choices fill the outer ring', on() && on() !== g0 && choices().length > 0, `${g0} -> ${on()}`);
+    check('... and the hint says so', /Tap the die for the next .+, hold it for the next group/.test($('wsHint')?.textContent || doc().querySelector('.shop')?.textContent || ''));
+    {
+      // Phex: "print and color with pointella work but the preview is messed during editing" - a colour dropped the Dots theme
+      const grp = (n) => [...$('ringOut').children].find((b) => b.textContent === n), item = (re) => choices().find((b) => re.test(b.getAttribute('aria-label') || ''));
+      await press(grp('Theme')); await press(item(/^Theme Pointella Dots$/));
+      await press(grp('Colour')); await press(choices()[3]);
+      await press(grp('Print')); await press(choices()[2]);
+      await press(grp('Theme'));
+      check('with Pointella Dots a colour and a print keep the theme (the preview stays dotted)', item(/^Theme Pointella Dots$/)?.classList.contains('on'), choices().filter((b) => b.classList.contains('on')).map((b) => b.getAttribute('aria-label')).join());
+      // Phex: "thats all faces?" - symbols too: 💀 cycles through 💀 🛡 ⚔ ★ …
+      await press(grp('Faces'));
+      const sym = $('wsQuick').querySelector('[data-q=sym]');
+      await press(sym); await press(sym);
+      check('faces: the 💀 button sets a symbol, tap again for the next one', choices()[0]?.textContent === '🛡', choices()[0]?.textContent);
+      // Phex: "make the marker matching to the dice color (aka part of the dice and its workshop ... with different styles)"
+      await press(grp('Marker'));
+      const prev = () => $('wsDie').querySelector('.rring');
+      check('Marker: the die shows its result ring, in the die colour by default', !!prev() && !!item(/^Marker in the die colour$/)?.classList.contains('on'));
+      await press(item(/^Marker Glow$/));
+      check('... a style changes it (Glow)', !!prev()?.classList.contains('s-glow'));
+      await press(item(/^Marker colour #ffd166$/));
+      check('... and a colour', prev()?.style.getPropertyValue('--rc') === '#ffd166', prev()?.style.getPropertyValue('--rc'));
+      await press(item(/^Marker None$/));
+      check('... None: no ring', !prev());
+      await press(grp('Theme'));
+      check('... other groups hide the preview ring', !prev());
+      // Phex: "more dices with the dot engine? lightning? lava?" ... "a full circle full of fancy animations"
+      const FX = ['Lightning', 'Lava', 'Frost', 'Milky Way', 'Fireflies', 'Code rain', 'Aurora', 'Ember', 'Heartbeat', 'Glitch', 'Bubbles', 'Plasma', 'Neon rim', 'Scanner', 'Prism'];
+      check('Theme: 15 moving dot themes on the ring', FX.every((n) => !!item(new RegExp('^Theme ' + n + '$'))), FX.filter((n) => !item(new RegExp('^Theme ' + n + '$'))).join());
+      await press(item(/^Theme Lava$/));
+      check('... picking one marks it', !!item(/^Theme Lava$/)?.classList.contains('on'));
+    }
+    await press($('wsCancel'));
+    await press($('setDone'));
+  }
+
+  {
+    // every moving theme puts its own animation on the dice, and they draw without errors
+    const ids = ['lightning', 'lava', 'frost', 'galaxy2', 'fireflies', 'rain', 'aurora', 'ember', 'heart', 'glitch', 'bubbles', 'plasma', 'neon', 'scanner', 'prism'], saved = JSON.stringify(D().store.themes || {});
+    await press($('home')); await press(doc().querySelector('[data-play=s2]')); await wait(300);
+    const got = [];
+    for (const id of ids) { const d = D().dice[0]; D().store.themes = { ...(D().store.themes || {}), [d.T.id]: id }; D().dress(d.mesh, d.T, id); await wait(60);
+      const pt = d.mesh.getObjectByName('dots'); got.push(pt ? pt.material.uniforms.uFx.value : -1); }
+    check('moving themes: each one sets its own animation on the die (1 to 15)', got.join() === ids.map((_, i) => i + 1).join(), got.join());
+    D().store.themes = JSON.parse(saved); D().save(); D().dress(D().dice[0].mesh, D().dice[0].T);
+    check('... drawn without errors', !frameErrors(frame).length, frameErrors(frame)[0]);
+  }
+
+} catch (err) {
+  check('the test itself ran to the end', false, err?.stack ?? String(err));
+} finally {
+  frame.remove();
+  restore();
+  t.done();
+}
+</script>
