@@ -148,6 +148,16 @@ try {
         const apart = L.every((a, i) => L.every((c, j) => j <= i || Math.hypot(a.body.position.x - c.body.position.x, a.body.position.z - c.body.position.z) >= (a.S.R + c.S.R) * .8));
         check('... in rows (dice share a row), none inside another', zs.size < L.length && apart, `${zs.size} rows for ${L.length}`);
         check('... each die shows what it rolled, turned just as before', same(L.map((d) => D().valueOf(d)), v0) && same(L.map(q), q0)); }
+      { // Phex 2026-12-15 (zoomed in): rows that did not fit landed on one spot and the dice stacked up
+        const L = D().dice.filter((d) => !d.aside), v0 = L.map((d) => D().valueOf(d));
+        let ups = 0; for (let k = 0; k < 14; k++) { const t0 = $('sizeThumb').style.top; await press(plus); if ($('sizeThumb').style.top !== t0) ups++; }
+        await wait(300); await press($('lineBtn')); await wait(900);
+        const b = D().box, gap = Math.min(...L.flatMap((a, i) => L.filter((c, j) => j > i).map((c) => Math.hypot(a.body.position.x - c.body.position.x, a.body.position.z - c.body.position.z) / Math.max(a.S.R, c.S.R))));
+        const inside = L.every((d) => d.body.position.x >= b.x0 && d.body.position.x <= b.x1 && d.body.position.z >= b.z0 && d.body.position.z <= b.z1);
+        check('▦ with the dice as big as they go: no die on top of another, all on the table', L.length > 3 && gap >= 1.25 && inside, `${L.length} dice, closest ${gap.toFixed(2)} R`);
+        check('... each die still shows what it rolled', same(L.map((d) => D().valueOf(d)), v0));
+        for (let k = 0; k < ups; k++) await press(minus);
+        await wait(300); }
       delete D().store.sets.find((x) => x.id === 's2').diceSize; D().save(); }
     check('... in the die\'s colour (blue on a white or black die)', vals.every((v) => /^#[0-9a-f]{6}$/i.test(v.style.getPropertyValue('--rc'))) && many.every((d) => { const L = D().markLook(d.T); return L.st === 'dots' && (L.c === d.T.body || L.c === '#408cff'); }));
     check('... a cube (D6) needs none', !D().dice.some((d) => d.S.box) || vals.length < D().dice.filter((d) => !d.aside).length);

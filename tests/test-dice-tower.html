@@ -160,6 +160,31 @@ try {
       delete set.headLook; D().save();
     }
     {
+      // Phex 2026-12-15: "can the head turn left and right while spitting dices? (maybe a toggle button)"
+      const set = D().store.sets.find((g) => g.id === 'h1'), tb = $('turnBtn');
+      check('↔ on the table\'s right column with the tower, off at first', !!tb && !tb.hidden && $('rail').contains(tb) && tb.getAttribute('aria-pressed') === 'false');
+      let yMax = 0, yMin = 0; const wy = setInterval(() => { yMax = Math.max(yMax, tw.yaw || 0); yMin = Math.min(yMin, tw.yaw || 0); }, 5);
+      await press($('roll')); await settled();
+      check('... off: the head looks straight ahead while it spits', yMax === 0 && yMin === 0, `${yMin.toFixed(2)}..${yMax.toFixed(2)}`);
+      await press(tb);
+      check('tap ↔: on, kept with the game', tb.getAttribute('aria-pressed') === 'true' && set.headTurn === true);
+      const n = D().state().rolls; yMax = 0; yMin = 0;
+      await press($('roll')); await settled();
+      check('... the head turns while it spits the dice (left and right)', yMax - yMin > .3 && Math.abs(yMax) <= .76 && Math.abs(yMin) <= .76 && D().state().rolls === n + 1, `${yMin.toFixed(2)}..${yMax.toFixed(2)}`);
+      const zc = tw.g.position.z, H = tw.head;
+      check('... the dice still land on the table, none inside the head', D().dice.every((d) => { const p = d.body.position, b = D().box; return !d.inTower && p.x >= b.x0 - .1 && p.x <= b.x1 + .1 && p.z <= b.z1 + .1 && (p.x < H.x0 + .1 || p.x > H.x1 - .1 || p.z - zc < H.z0 + .1 || p.z - zc > H.mouth.z - .1); }));
+      await until(() => Math.abs(tw.yaw || 0) < .02, 3000);
+      check('... then it looks straight ahead again', Math.abs(tw.yaw || 0) < .02, (tw.yaw || 0).toFixed(3));
+      clearInterval(wy);
+      await press($('home')); await press(doc().querySelector('[data-play=s1]'));
+      check('a game without the tower has no ↔', $('turnBtn').hidden);
+      await press($('home')); await press(doc().querySelector('[data-play=h1]'));
+      check('back in the tower game: ↔ still on', $('turnBtn').getAttribute('aria-pressed') === 'true');
+      await press($('turnBtn'));
+      check('tap again: off', $('turnBtn').getAttribute('aria-pressed') === 'false' && !set.headTurn);
+      delete set.headTurn; D().save();
+    }
+    {
       // Phex: "way larger sitting higher", "a bit more 3D shifted", and controls to size, place and angle it, then lock it in
       // Phex: "can the dices be in the angle we had before?" - straight down again; the head itself tips toward you
       check('the dice are seen straight down, also with the tower', Math.abs(D().camera.position.z) < .01, D().camera.position.z.toFixed(2));
