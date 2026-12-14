@@ -964,6 +964,16 @@ function putBack(d,quiet){
 
 // ---------- tap on the 3D table ----------
 const ray=new THREE.Raycaster();let downAt=null;
+// Phex: "size of all to roll dices should be adjustable. all at once" - two fingers pinch the die size (same as ⤢ Dice), kept on this device
+const pinchPts=new Map();let pinch=null;
+const pinchGap=()=>{const [a,b]=[...pinchPts.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+table.addEventListener('pointerdown',e=>{pinchPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pinchPts.size===2&&!rolling){pinch={g:Math.max(20,pinchGap()),v:TV.dice||1};downAt=null;if(tower.holding){tower.holding=false;dirty=true}e.stopImmediatePropagation()}},true);
+table.addEventListener('pointermove',e=>{if(!pinchPts.has(e.pointerId))return;pinchPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pinch&&pinchPts.size===2){const [lo,hi]=TV_LIM.dice,v=Math.min(hi,Math.max(lo,Math.round(pinch.v*pinchGap()/pinch.g*20)/20));if(v!==TV.dice){TV.dice=v;layout();applyTV();towerUpdate();dirty=true}e.stopImmediatePropagation()}},true);
+const pinchEnd=e=>{pinchPts.delete(e.pointerId);if(!pinch)return;e.stopImmediatePropagation();downAt=null;
+ if(!pinchPts.size){pinch=null;try{const k=JSON.parse(localStorage.getItem('dicetable:tower')||'{}');k.dice=TV.dice;localStorage.setItem('dicetable:tower',JSON.stringify(k))}catch(_){}}};
+table.addEventListener('pointerup',pinchEnd,true);table.addEventListener('pointercancel',pinchEnd,true);
 table.addEventListener('pointerdown',e=>{if(adj.open){adj.drag={y:e.clientY,v:TV[adj.key]};try{table.setPointerCapture(e.pointerId)}catch(_){}return}const h=headAt(e);if(h)pokeHead(h);downAt={x:e.clientX,y:e.clientY,t:performance.now(),head:!!h};try{table.setPointerCapture(e.pointerId)}catch(_){}audio()});
 table.addEventListener('pointercancel',()=>{downAt=null;if(tower.holding){tower.holding=false;tower.pokeAt=performance.now();dirty=true}});
 table.addEventListener('pointermove',e=>{if(adj.open&&adj.drag)adj.move(e.clientY-adj.drag.y)});
