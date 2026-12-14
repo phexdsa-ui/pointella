@@ -33,6 +33,18 @@ jobs:
           git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}"
           git fetch -q --depth=1 origin "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
+
+      # A script that doesn't parse (like a stray quote in tests.js) would
+      # publish an empty start page: keep the last good site instead.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Scripts parse, lists well formed
+        run: node tests/check-lists.mjs
+
+      - name: Clean up
+        run: |
           rm -rf .git
           touch .nojekyll
 

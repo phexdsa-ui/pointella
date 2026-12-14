@@ -1,0 +1,35 @@
+# Every script parses and the start page's lists are well formed
+# (tests/check-lists.mjs). A stray quote in tests.js once emptied the start page.
+# The repo uses SHA-256 object ids, which actions/checkout can't fetch yet,
+# so check out by hand.
+name: Checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lists:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out (SHA-256 repo)
+        env:
+          TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}"
+          git fetch -q --depth=1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Scripts parse, lists well formed
+        run: node tests/check-lists.mjs --self-test
