@@ -640,9 +640,26 @@ try {
       check('... None: no ring', !prev());
       await press(grp('Theme'));
       check('... other groups hide the preview ring', !prev());
+      // Phex: "more dices with the dot engine? lightning? lava?" ... "a full circle full of fancy animations"
+      const FX = ['Lightning', 'Lava', 'Frost', 'Milky Way', 'Fireflies', 'Code rain', 'Aurora', 'Ember', 'Heartbeat', 'Glitch', 'Bubbles', 'Plasma', 'Neon rim', 'Scanner', 'Prism'];
+      check('Theme: 15 moving dot themes on the ring', FX.every((n) => !!item(new RegExp('^Theme ' + n + '$'))), FX.filter((n) => !item(new RegExp('^Theme ' + n + '$'))).join());
+      await press(item(/^Theme Lava$/));
+      check('... picking one marks it', !!item(/^Theme Lava$/)?.classList.contains('on'));
     }
     await press($('wsCancel'));
     await press($('setDone'));
+  }
+
+  {
+    // every moving theme puts its own animation on the dice, and they draw without errors
+    const ids = ['lightning', 'lava', 'frost', 'galaxy2', 'fireflies', 'rain', 'aurora', 'ember', 'heart', 'glitch', 'bubbles', 'plasma', 'neon', 'scanner', 'prism'], saved = JSON.stringify(D().store.themes || {});
+    await press($('home')); await press(doc().querySelector('[data-play=s2]')); await wait(300);
+    const got = [];
+    for (const id of ids) { const d = D().dice[0]; D().store.themes = { ...(D().store.themes || {}), [d.T.id]: id }; D().dress(d.mesh, d.T, id); await wait(60);
+      const pt = d.mesh.getObjectByName('dots'); got.push(pt ? pt.material.uniforms.uFx.value : -1); }
+    check('moving themes: each one sets its own animation on the die (1 to 15)', got.join() === ids.map((_, i) => i + 1).join(), got.join());
+    D().store.themes = JSON.parse(saved); D().save(); D().dress(D().dice[0].mesh, D().dice[0].T);
+    check('... drawn without errors', !frameErrors(frame).length, frameErrors(frame)[0]);
   }
 
   // ======================= 4d0. the roll at a glance, a ring on a held die =======================
@@ -676,6 +693,7 @@ try {
       delete D().store.sets.find((x) => x.id === 's2').diceSize; D().save(); }
     check('... in the die\'s colour (blue on a white or black die)', vals.every((v) => /^#[0-9a-f]{6}$/i.test(v.style.getPropertyValue('--rc'))) && many.every((d) => { const L = D().markLook(d.T); return L.st === 'dots' && (L.c === d.T.body || L.c === '#408cff'); }));
     check('... a cube (D6) needs none', !D().dice.some((d) => d.S.box) || vals.length < D().dice.filter((d) => !d.aside).length);
+    await until(() => !D().state().rolling, 30000);   // a size change can set dice moving again
     const i = clearDie(), held = D().dice[i], n0 = D().dice.length, others = poses(held);
     const ring = await holdDie(i);
     const rr = ring && ring.querySelector('[data-mid]').getBoundingClientRect(), v = held.mesh.position.clone().project(D().camera), tr = $('table').getBoundingClientRect();
@@ -758,6 +776,14 @@ try {
     const i = clearDie(), d = D().dice[i];
     await tapDie(i);
     check('no aside tray: a short tap selects the die, marked on the table', d.picked && !d.aside && $('table').querySelectorAll('.pick').length === 1);
+    // Phex: "when i got some selected then i want a selective reroll button instead of the all"
+    check('... the Roll button becomes Reroll 1', $('roll').textContent === 'Reroll 1' && !$('roll').disabled, $('roll').textContent);
+    { const others = poses(d), r0 = D().state().rolls;
+      await press($('roll')); await settled();
+      check('... it rerolls just the selected die, the others stay where they lay', same(poses(d), others) && !d.picked && D().state().rolls === r0, `${D().state().rolls} vs ${r0}`);
+      check('... and the button is Roll again', !/^Reroll/.test($('roll').textContent), $('roll').textContent);
+      for (let k = 0; k < 4 && D().state().leaning; k++) { await tapTable(); await settled(); }
+      await tapDie(D().dice.indexOf(d)); }
     await tapDie(D().dice.indexOf(d));
     check('... tap it again: not selected', !d.picked && !$('table').querySelector('.pick'), JSON.stringify({ picked: d.picked, rolling: D().state().rolling, ring: !!doc().getElementById('dicering'), marks: $('table').querySelectorAll('.pick').length, i, n: D().dice.length }));
     doc().getElementById('dicering')?.remove();
