@@ -682,6 +682,33 @@ try {
     delete D().store.sets.find((x) => x.id === 's2').diceSize; D().save();
   }
   {
+    // Phex: "can i have multiple dice sets at the side to switch between presets in a game"
+    const pres = () => [...$('presets').querySelectorAll('.pre:not(.add)')], add = () => $('presets').querySelector('.pre.add');
+    await press($('home')); await press(doc().querySelector('[data-play=s2]')); await wait(400);
+    const n0 = D().dice.length;
+    check('dice sets: none yet, just a small + disc at the side', pres().length === 0 && !!add());
+    await press(add());
+    check('... + keeps the dice on the table as a set, marked as the one in play', pres().length === 1 && pres()[0].getAttribute('aria-pressed') === 'true' && pres()[0].textContent.startsWith(String(n0)), JSON.stringify({ n0, t: pres().map((b) => b.textContent + b.getAttribute('aria-pressed')), extra: D().dice.filter((d) => d.extra).length }));
+    check('... no throw from tapping it', !D().state().rolling);
+    await holdDie(clearDie());
+    await press(doc().getElementById('dicering')?.querySelector('[data-hex]')); await settled();
+    await press(ringBtn('Close'));
+    check('... other dice on the table: the set is no longer marked', D().dice.length === n0 + 1 && pres()[0].getAttribute('aria-pressed') === 'false');
+    await press(add());
+    check('... + again: a second set', pres().length === 2 && pres()[1].getAttribute('aria-pressed') === 'true');
+    await press(pres()[0]); await wait(300);
+    check('tap the first set: its dice lie on the table, without a roll', D().dice.length === n0 && pres()[0].getAttribute('aria-pressed') === 'true' && D().state().rolls === 0 && !D().state().rolling, JSON.stringify({ n: D().dice.length, n0, p: pres()[0].getAttribute('aria-pressed'), rolls: D().state().rolls, rolling: D().state().rolling }));
+    check('... kept with the game', (D().store.presets?.s2 || []).length === 2);
+    await press(pres()[1]); await wait(300);
+    check('... and back to the second set', D().dice.length === n0 + 1);
+    await tap(pres()[1], { win: win(), hold: 700 }); await wait(150);
+    const pop = $('table').querySelector('.prepop');
+    check('hold a set: Save table here and delete', !!pop && !!pop.querySelector('[data-pp=save]') && !!pop.querySelector('[data-pp=del]'));
+    await press(pop?.querySelector('[data-pp=del]'));
+    check('... delete takes that set away, the dice stay', pres().length === 1 && D().dice.length === n0 + 1 && !$('table').querySelector('.prepop'));
+    delete D().store.presets.s2; delete D().store.pool.s2; D().store.variants = []; D().save();
+  }
+  {
     // Phex: "can a dice be marked as selected? when there is no side board ... a short tap should select it"
     await press($('home'));
     await press(doc().querySelector('[data-play=s4]'));
