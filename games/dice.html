@@ -100,6 +100,10 @@ main[hidden]{display:none}
 .players i.used{background:none;box-shadow:inset 0 0 0 2px #2a3d6b}
 .chiplab{color:var(--dim);font-size:14px}
 .help{position:absolute;right:10px;bottom:10px;width:38px;height:38px;border-radius:50%;border:2px solid var(--line);background:rgba(10,14,31,.8);color:var(--ink);font:600 18px Fredoka,system-ui,sans-serif;z-index:2;cursor:pointer}
+.adj{position:absolute;left:10px;bottom:10px;width:38px;height:38px;border-radius:50%;border:2px solid var(--line);background:rgba(10,14,31,.8);color:var(--ink);font:600 18px Fredoka,system-ui,sans-serif;z-index:2;cursor:pointer}
+.adjp{position:absolute;left:10px;right:10px;bottom:56px;max-width:340px;background:var(--tray);border:2px solid var(--acc);border-radius:20px;padding:10px 14px;z-index:3;box-shadow:0 0 24px rgba(64,140,255,.3);font-size:14px}
+.adjp label{display:grid;grid-template-columns:76px 1fr 34px;align-items:center;gap:8px;margin:4px 0}.adjp input{accent-color:var(--acc);width:100%}.adjp output{text-align:right;opacity:.8}
+.adjp .row{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}.adjp .row button{min-height:40px;font-size:15px;padding:0 16px}
 .tip{position:absolute;right:10px;bottom:56px;left:10px;max-width:340px;margin-left:auto;background:var(--tray);border:2px solid var(--acc);border-radius:20px;padding:12px 14px;font-size:14px;line-height:1.4;z-index:3;box-shadow:0 0 24px rgba(64,140,255,.3)}
 .tip b{display:block;margin-bottom:4px}.tip p{margin:4px 0}
 .players .rnd{border-style:dotted;color:var(--dim);font-weight:400}
@@ -187,7 +191,7 @@ main[hidden]{display:none}
 
 <main id="play" hidden>
  <div class="players" id="players"></div>
- <div class="table" id="table" aria-label="Dice table. Swipe to throw, tap a die to put it aside."><button class="help" id="help" aria-label="How to play" aria-expanded="false">?</button><div class="tip" id="tip" hidden></div><div class="total" id="total"></div><div class="readout" id="readout" aria-live="polite"></div><div class="cover" id="cover" hidden>Hidden roll<small>Tap to show it</small></div><div class="callout" id="callout"></div><div class="hint" id="hint">Loading the dice…</div></div>
+ <div class="table" id="table" aria-label="Dice table. Swipe to throw, tap a die to put it aside."><button class="help" id="help" aria-label="How to play" aria-expanded="false">?</button><div class="tip" id="tip" hidden></div><button class="adj" id="adj" aria-label="Adjust the head tower" aria-expanded="false" hidden>⤢</button><div class="adjp" id="adjp" hidden></div><div class="total" id="total"></div><div class="readout" id="readout" aria-live="polite"></div><div class="cover" id="cover" hidden>Hidden roll<small>Tap to show it</small></div><div class="callout" id="callout"></div><div class="hint" id="hint">Loading the dice…</div></div>
  <section class="aside" id="asideBox" aria-label="Set aside">
   <h2>Aside <span id="asideInfo"></span></h2>
   <div class="slots" id="slots"></div>
@@ -542,7 +546,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
 renderer.localClippingEnabled=true;
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 table.prepend(renderer.domElement);
-const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(12,1,1,400);
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(12,1,1,400);let camTilt=0;
 scene.add(new THREE.HemisphereLight(0xffffff,0x5a6a90,1.25));scene.environment=envFor(renderer);scene.environmentIntensity=.45;
 const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-4,14,5);sun.castShadow=true;
 Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:1,far:40});sun.shadow.mapSize.set(1024,1024);scene.add(sun);
@@ -563,16 +567,22 @@ plane(mFloor,-Math.PI/2,0);
 const tower={on:false,g:new THREE.Group(),eyes:[],q:[],fall:0,back:0,body:null,mouth:new THREE.Vector3()};
 // The head is the real Pointella face, baked from the floater's face model (games/dice-head.js): a big bust rising out of the
 // table at the top, tilted back so it looks out over the table (Phex: 20, at most 30 degrees), the mouth wide open, spilling the dice.
-const HS=2.3,HTILT=25*Math.PI/180,HLIFT=.42*HS,HROT=new THREE.Euler(-(Math.PI/2-HTILT),0,0);
+// Phex can size, raise, tilt and move it, and tilt the view, then lock it in (kept on this device).
+const TV_DEF={size:3.2,lift:.55,tilt:28,shift:0,view:24},TV_LIM={size:[1.6,5],lift:[0,1.6],tilt:[5,70],shift:[-1.5,3],view:[0,40]};
+let TV={...TV_DEF};try{Object.assign(TV,JSON.parse(localStorage.getItem('dicetable:tower')||'{}'))}catch(e){}
+let HS,HLIFT,HROT,HEAD;
 const hp=a=>new THREE.Vector3(a[0]/1000,a[1]/1000,a[2]/1000).multiplyScalar(HS).applyEuler(HROT).add(new THREE.Vector3(0,HLIFT,0));
-const HEAD=(()=>{let x0=9,x1=-9,z0=9,z1=-9,y1=0;for(let i=0;i<HEAD_DOTS.length;i+=12)for(const o of [0,3]){const v=hp([HEAD_DOTS[i+o],HEAD_DOTS[i+o+1],HEAD_DOTS[i+o+2]]);if(v.y<.05)continue;x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);z0=Math.min(z0,v.z);z1=Math.max(z1,v.z);y1=Math.max(y1,v.y)}
- return{x0,x1,z0,z1,y1,mouth:hp(HEAD_AT.mouth)}})();
+function headBounds(){let x0=9,x1=-9,z0=9,z1=-9,y1=0;for(let i=0;i<HEAD_DOTS.length;i+=12)for(const o of [0,3]){const v=hp([HEAD_DOTS[i+o],HEAD_DOTS[i+o+1],HEAD_DOTS[i+o+2]]);if(v.y<.05)continue;x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);z0=Math.min(z0,v.z);z1=Math.max(z1,v.z);y1=Math.max(y1,v.y)}
+ return{x0,x1,z0,z1,y1,mouth:hp(HEAD_AT.mouth),neck:hp([0,-1000,0])}}
+function applyTV(fit=true){const set=k=>{HS=k;HLIFT=TV.lift*HS;HROT=new THREE.Euler(-(Math.PI/2-TV.tilt*Math.PI/180),0,0);HEAD=headBounds()};set(TV.size);
+ // on a short table the head shrinks to fit: it never takes more than about half of the table, so the dice keep room to land
+ if(fit){const n=dice.filter(d=>!d.aside).length,room=(box.z1-box.z0)*Math.max(.26,.55-Math.max(0,n-6)*.03);set(TV_DEF.size);const len=HEAD.mouth.z-HEAD.z0+.6;set(TV.size*Math.min(1,room/len))}}
+applyTV(false);
 const tableCut=[new THREE.Plane(new THREE.Vector3(0,1,0),0)];   // the head rises out of the table: nothing of it below
 function headGeo(){const pos=[],opn=[],nor=[],col=[],size=[],ph=[],spk=[],r=rng(4242),E=[HEAD_AT.eyeL,HEAD_AT.eyeR];
  const hot=new THREE.Color('#ffffff'),glow=new THREE.Color('#d6e6ff'),line=new THREE.Color('#9cc2ff'),skin=new THREE.Color('#3c66b8'),deep=new THREE.Color('#22407e'),back=new THREE.Color('#16295a');
  for(let i=0;i<HEAD_DOTS.length;i+=12){const D=HEAD_DOTS,x=D[i],y=D[i+1],z=D[i+2],kind=D[i+9],u=D[i+10]/1000;
   if(kind===2)continue;                                          // the irises: dice are the eyes
-  if(hp([x,y,z]).y<0)continue;                                   // under the table
   const eye=Math.min(...E.map(e=>Math.hypot(x-e[0],y-e[1])/1000));if(Math.abs(u)<1&&eye<.085)continue;   // sockets stay open for the dice
   let cc,sz,sp;
   if(kind===3){cc=hot;sz=.042;sp=.85}                                          // Phex: strong highlights on the mouth
@@ -587,8 +597,8 @@ function headGeo(){const pos=[],opn=[],nor=[],col=[],size=[],ph=[],spk=[],r=rng(
 function headMat(){const m=dotMat.clone();m.uniforms.uPoke={value:new THREE.Vector3(0,0,9)};m.uniforms.uPokeT={value:9};m.uniforms.uOpen={value:0};
  m.vertexShader=m.vertexShader.replace('uniform float uTime,uPulse,uScale;','attribute vec3 aOpen;uniform float uTime,uPulse,uScale,uPokeT,uOpen;uniform vec3 uPoke;')
   .replace('vec4 mv=modelViewMatrix*vec4(position+normal*(.01+max(w,0.)),1.);',
-   'vec3 P=mix(position,aOpen,uOpen);float pd=length(P-uPoke),pk=exp(-uPokeT*2.2),dent=-.03*exp(-pd*pd*20.)*pk+.015*sin(pd*25.-uPokeT*12.)*exp(-pd*2.)*pk;vec4 mv=modelViewMatrix*vec4(P+normal*(.01+max(w,0.)+dent),1.);')
-  .replace('vC=aColor*(tw+k*1.1);','vC=aColor*(tw+k*1.1)+vec3(.45,.65,1.)*(exp(-pd*pd*14.)*1.6+max(0.,sin(pd*25.-uPokeT*12.))*exp(-pd*2.)*.5)*pk;');return m}
+   'vec3 P=mix(position,aOpen,uOpen);float under=step((modelMatrix*vec4(P,1.)).y,0.);float pd=length(P-uPoke),pk=exp(-uPokeT*2.2),dent=-.03*exp(-pd*pd*20.)*pk+.015*sin(pd*25.-uPokeT*12.)*exp(-pd*2.)*pk;vec4 mv=modelViewMatrix*vec4(P+normal*(.01+max(w,0.)+dent),1.);')
+  .replace('vC=aColor*(tw+k*1.1);','if(under>.5){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;}vC=aColor*(tw+k*1.1)+vec3(.45,.65,1.)*(exp(-pd*pd*14.)*1.6+max(0.,sin(pd*25.-uPokeT*12.))*exp(-pd*2.)*.5)*pk;');return m}
 // the sculpture under the dots: the whole head surface, the lips torn open where the jaw dropped
 function maskGeo(){const [GU,GV]=HEAD_AT.grid,n=GU+1,G=HEAD_GRID,rest=[],open=[],idx=[],q=(i,j)=>j*n+i,vm=HEAD_AT.vm/1000,mw=HEAD_AT.mw/1000;
  for(let k=0;k<G.length;k+=6){rest.push(G[k]/1000,G[k+1]/1000,G[k+2]/1000);open.push(G[k+3]/1000,G[k+4]/1000,G[k+5]/1000)}
@@ -596,7 +606,7 @@ function maskGeo(){const [GU,GV]=HEAD_AT.grid,n=GU+1,G=HEAD_GRID,rest=[],open=[]
  for(let j=0;j<GV;j++)for(let i=0;i<GU;i++){if(V(j)<vm&&V(j+1)>=vm-.001&&Math.abs(U(i))<mw*.9&&Math.abs(U(i+1))<mw*.9)continue;   // the mouth
   idx.push(q(i,j),q(i+1,j),q(i+1,j+1),q(i,j),q(i+1,j+1),q(i,j+1))}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(rest,3));g.morphAttributes.position=[new THREE.Float32BufferAttribute(open,3)];g.setIndex(idx);g.computeVertexNormals();return g}
-{const bust=new THREE.Group();bust.rotation.copy(HROT);bust.scale.setScalar(HS);bust.position.y=HLIFT;bust.userData.d=tower.g.userData.d={hitAt:0};tower.bust=bust;tower.g.add(bust);
+{const bust=new THREE.Group();bust.userData.d=tower.g.userData.d={hitAt:0};tower.bust=bust;tower.g.add(bust);
  const mask=new THREE.Mesh(maskGeo(),new THREE.MeshBasicMaterial({color:0x03050e,side:THREE.DoubleSide,clippingPlanes:tableCut}));mask.castShadow=true;mask.name='sculpt';mask.morphTargetInfluences=[0];bust.add(mask);
  // inside the mouth: a dark throat, and a faint glow deep down where the dice come from
  // inside the mouth: a dark throat, and a glow deep down where the dice come from
@@ -605,13 +615,20 @@ function maskGeo(){const [GU,GV]=HEAD_AT.grid,n=GU+1,G=HEAD_GRID,rest=[],open=[]
  const pts=new THREE.Points(headGeo(),headMat());pts.name='dots';pts.raycast=()=>{};pts.frustumCulled=false;pts.onBeforeRender=function(rd,sc,cam,geo,mat){dotsOnBefore.call(this,rd,sc,cam,geo,mat);mat.uniforms.uPoke.value.copy(tower.poke);mat.uniforms.uPokeT.value=tower.holding?0:(performance.now()-tower.pokeAt)/1000};bust.add(pts);
  tower.head=HEAD;tower.mask=mask;tower.poke=new THREE.Vector3(0,0,9);tower.pokeAt=-1e9;tower.g.visible=false}
 function towerEyes(){tower.eyes.forEach(m=>tower.g.remove(m));tower.eyes=[];const ts=dice.map(d=>d.T);if(!ts.length)return;
- [HEAD_AT.eyeL,HEAD_AT.eyeR].forEach((e,k)=>{const T=ts[Math.min(k,ts.length-1)],S=shape(T.shape),m=new THREE.Mesh(S.geo,materials(T));dress(m,T);m.userData.s=.12*HS/S.R;m.scale.setScalar(m.userData.s);
+ [HEAD_AT.eyeL,HEAD_AT.eyeR].forEach((e,k)=>{const T=ts[Math.min(k,ts.length-1)],S=shape(T.shape),m=new THREE.Mesh(S.geo,materials(T));dress(m,T);m.userData.s=.11*HS/S.R;m.scale.setScalar(m.userData.s);
   m.position.copy(hp([e[0],e[1],e[2]-10]));m.userData.spin=rnd(0,6);m.rotation.set(rnd(0,6),rnd(0,6),0);tower.g.add(m);tower.eyes.push(m)})}
+function towerPlace(){const b=tower.bust;b.rotation.copy(HROT);b.scale.setScalar(HS);b.position.y=HLIFT;tower.head=HEAD;
+ if(tower.body){world.removeBody(tower.body);tower.body=null}
+ const H=HEAD,zb=H.mouth.z-.15;tower.body=new CANNON.Body({mass:0,material:mWall});
+ // the skull is solid; in front of the mouth (lip and chin) the dice roll off freely
+ tower.body.addShape(new CANNON.Box(new CANNON.Vec3((H.x1-H.x0)/2*.95,H.y1/2,Math.max(.2,(zb-H.z0)/2))),new CANNON.Vec3((H.x0+H.x1)/2,H.y1/2,(H.z0+zb)/2))}
 function towerUpdate(){const want=!!(R().show.tower&&dice.length);
- if(want!==tower.on){tower.on=want;tower.g.visible=want;if(want){if(!tower.body){const H=HEAD,zb=H.mouth.z-.15;tower.body=new CANNON.Body({mass:0,material:mWall});
-   // the skull is solid; in front of the mouth (lip and chin) the dice roll off freely
-   tower.body.addShape(new CANNON.Box(new CANNON.Vec3((H.x1-H.x0)/2*.95,H.y1/2,(zb-H.z0)/2)),new CANNON.Vec3((H.x0+H.x1)/2,H.y1/2,(H.z0+zb)/2))}world.addBody(tower.body)}else if(tower.body)world.removeBody(tower.body)}
- if(!want)return;const zc=box.z0-HEAD.z0+.05;tower.g.position.set(0,0,zc);if(tower.body)tower.body.position.set(0,0,zc);tower.mouth.set(HEAD.mouth.x,HEAD.mouth.y,zc+HEAD.mouth.z+.25);towerEyes();dirty=true}
+ // the view tilts in tower mode, so the head stands out in 3D
+ const view=want?TV.view:0;if(view!==camTilt){camTilt=view;layout();return}
+ if(want!==tower.on){tower.on=want;tower.g.visible=want;if(!want&&tower.body)world.removeBody(tower.body)}
+ $('adj').hidden=!want;if(!want)$('adjp').hidden=true;
+ if(!want)return;applyTV();towerPlace();const zc=box.z0-HEAD.z0+.05+TV.shift;tower.g.position.set(0,0,zc);tower.body.position.set(0,0,zc);world.addBody(tower.body);
+ tower.mouth.set(HEAD.mouth.x,HEAD.mouth.y,zc+HEAD.mouth.z+.25);towerEyes();dirty=true}
 // Touch the head like the real face: it dents under the finger, nods, and rolls the dice out of its mouth.
 function headAt(e){if(!tower.on)return null;const r=table.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
  return ray.intersectObjects([tower.mask,...tower.eyes])[0]||null}
@@ -621,10 +638,11 @@ function towerThrow(list,sw){const now=performance.now();tower.fall=now;tower.g.
  list.forEach((d,k)=>{world.removeBody(d.body);d.inTower=true;tower.q.push({d,t:now+300+k*120,sw})})}
 function towerStep(now){
  tower.q=tower.q.filter(o=>{if(now<o.t)return true;const d=o.d,b=d.body,m=tower.mouth;d.inTower=false;tower.g.userData.d.hitAt=now;
-  const dx=o.sw?o.sw.dx:rnd(-.3,.3),dz=o.sw?Math.max(.5,o.sw.dz):1,l=Math.hypot(dx,dz)||1,sp=o.sw?Math.max(4,o.sw.sp*.7):rnd(4,7);
+  // each die is spat toward its own free spot, so they spread over the table instead of piling up
+  const [tx,tz]=freeSpot(d),fx=tx-m.x,fz=tz-m.z,fl=Math.hypot(fx,fz)||1,dx=o.sw?o.sw.dx:fx,dz=o.sw?Math.max(.5,o.sw.dz):fz,l=Math.hypot(dx,dz)||1,sp=o.sw?Math.max(4,o.sw.sp*.7):Math.max(3.5,Math.min(9,fl*1.9));
   b.position.set(m.x+rnd(-.2,.2),m.y,m.z);b.quaternion.setFromEuler(rnd(0,6.3),rnd(0,6.3),rnd(0,6.3));
   b.velocity.set(dx/l*sp,rnd(0,1.5),dz/l*sp);b.angularVelocity.set(rnd(-18,18),rnd(-18,18),rnd(-18,18));world.addBody(b);b.wakeUp();return false});
- const t=(now-tower.fall)/280;tower.eyes.forEach((m,k)=>{const f=rolling?Math.min(1,Math.max(0,t)):Math.max(0,1-(now-tower.back)/300);m.scale.setScalar(m.userData.s*(1-f));m.rotation.y+=.01;m.rotation.x+=.004});
+ const t=(now-tower.fall)/280;tower.eyes.forEach((m,k)=>{const f=rolling&&tower.fall>tower.back?Math.min(1,Math.max(0,t)):Math.max(0,1-(now-tower.back)/300);m.scale.setScalar(m.userData.s*(1-f));m.rotation.y+=.01;m.rotation.x+=.004});
  {const t=(now-(tower.nod||-1e9))/1000;tower.bust.rotation.x=HROT.x+(t<1.5?.07*Math.sin(t*16)*Math.exp(-t*4.5):0);if(t<1.5||tower.holding||now-tower.pokeAt<2000)dirty=true}
  {const want=tower.q.length||now-tower.fall<700?1:tower.holding?.35:0;tower.open=(tower.open||0)+(want-(tower.open||0))*(want>(tower.open||0)?.35:.08);if(Math.abs(want-tower.open)>.002)dirty=true;
   const pts=tower.bust.getObjectByName('dots');pts.material.uniforms.uOpen.value=tower.open;tower.mask.morphTargetInfluences[0]=tower.open;tower.mouthMesh.scale.y=Math.max(.001,tower.open)*.55*(HEAD_AT.upper[1]-HEAD_AT.lower[1])/1000}
@@ -642,14 +660,16 @@ function layout(){
  const h=Math.max(half.z/t,half.x/(t*camera.aspect))*1.02+1;
  // Phex: every die seen like one in the middle, flat and square: straight
  // from above, with a narrow lens so dice near the edges show no sides
- camera.up.set(0,0,-1);camera.position.set(0,h,0);camera.lookAt(0,0,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+ {const a=camTilt*Math.PI/180;camera.up.set(0,0,-1);camera.position.set(0,h*Math.cos(a),h*Math.sin(a));camera.lookAt(0,0,a?-.6*Math.sin(a)*3:0)}camera.updateProjectionMatrix();camera.updateMatrixWorld();
  const r=new THREE.Raycaster(),pl=new THREE.Plane(up,-1);
  const hit=(nx,ny)=>{r.setFromCamera(new THREE.Vector2(nx,ny),camera);const p=new THREE.Vector3();r.ray.intersectPlane(pl,p);return p};
  const tl=hit(-1,1),tr=hit(1,1),bl=hit(-1,-1),m=.75;
  box={x0:Math.max(tl.x,bl.x)+m,x1:Math.min(tr.x,-bl.x)-m,z0:tl.z+m,z1:bl.z-m};
  wallL.position.set(box.x0-.5,0,0);wallR.position.set(box.x1+.5,0,0);wallFar.position.set(0,0,box.z0-.5);wallNear.position.set(0,0,box.z1+.5);
  if(typeof towerUpdate=='function'&&dice.length)towerUpdate();
- dice.forEach(d=>{if(d.aside)return;const p=d.body.position;if(p.x<box.x0||p.x>box.x1||p.z<box.z0||p.z>box.z1){p.x=Math.min(box.x1,Math.max(box.x0,p.x));p.z=Math.min(box.z1,Math.max(box.z0,p.z));p.y=1.5;d.body.wakeUp();if(!rolling)startSettle()}});
+ dice.forEach(d=>{if(d.aside)return;const p=d.body.position;if(p.x<box.x0||p.x>box.x1||p.z<box.z0||p.z>box.z1){p.x=Math.min(box.x1,Math.max(box.x0,p.x));p.z=Math.min(box.z1,Math.max(box.z0,p.z));
+  // at rest it is slid in as it lies (its face stays); only a die in the air is dropped again
+  if(rolling){p.y=1.5;d.body.wakeUp()}else dirty=true}});
  dirty=true}
 
 // ---------- dice ----------
@@ -659,7 +679,9 @@ function topFace(d){const q=bq(d);let best=null,by=-2;d.S.faces.forEach(F=>{cons
 function bottom(d){const q=bq(d);let best=null,by=2;d.S.faces.forEach(F=>{const y=va.copy(F.n).applyQuaternion(q).y;if(y<by){by=y;best=F}});return{F:best,y:by}}
 function readFace(d){if(d.S.vertex){const q=bq(d);let bi=0,by=-9;d.S.verts.forEach((v,i)=>{const y=va.copy(v).applyQuaternion(q).y;if(y>by){by=y;bi=i}});return bi}return topFace(d).f}
 function lay(d,F,yaw){const a=new THREE.Quaternion().setFromUnitVectors(F.n,down),b=new THREE.Quaternion().setFromAxisAngle(up,yaw);b.multiply(a);d.body.quaternion.set(b.x,b.y,b.z,b.w);d.body.position.y=F.d+.01}
-function freeSpot(skip){for(let t=0;t<80;t++){const x=rnd(box.x0,box.x1),z=rnd(box.z0,box.z1);if(dice.every(o=>o===skip||o.aside||Math.hypot(o.body.position.x-x,o.body.position.z-z)>1.7))return[x,z]}return[rnd(box.x0,box.x1),rnd(box.z0,box.z1)]}
+function freeSpot(skip){const zt=tower.on?Math.min(box.z1-.5,tower.g.position.z+HEAD.mouth.z+.7):box.z0;let best=null,bd=-1;
+ // the first spot clear of every die, or else the one farthest from the others (a full table)
+ for(let t=0;t<80;t++){const x=rnd(box.x0,box.x1),z=rnd(zt,box.z1),m=Math.min(9,...dice.filter(o=>o!==skip&&!o.aside).map(o=>Math.hypot(o.body.position.x-x,o.body.position.z-z)));if(m>1.7)return[x,z];if(m>bd){bd=m;best=[x,z]}}return best}
 const stop=b=>{b.velocity.setZero();b.angularVelocity.setZero()};
 const valueOf=d=>d.T.faces[d.face];
 // A die whose result is final is locked: it can't move or turn, others bounce off it.
@@ -678,6 +700,8 @@ function poolDice(set){if(!set.dice.length)return set.dice;const c={};set.dice.f
 function buildDice(){
  dice.forEach(d=>{world.removeBody(d.body);scene.remove(d.mesh)});dice=[];
  const set=curSet();
+ // the view for this game first (tilted with the head tower), so the dice are laid out in the box they will stay in
+ {const v=set.rules.show.tower&&set.dice.length?TV.view:0;if(v!==camTilt){camTilt=v;layout()}applyTV()}
  dice=poolDice(set).map(id=>typeById(id)).filter(Boolean).slice(0,MAXDICE).map((T,i)=>{
   const S=shape(T.shape),mesh=new THREE.Mesh(S.geo,materials(T));mesh.castShadow=true;mesh.receiveShadow=true;dress(mesh,T);scene.add(mesh);
   const body=new CANNON.Body({mass:1,material:mDie,shape:S.make(),linearDamping:.12,angularDamping:.14,sleepSpeedLimit:.12,sleepTimeLimit:.35});
@@ -686,7 +710,7 @@ function buildDice(){
  // lay them out in rows, then let them settle
  const n=dice.length,cols=Math.min(4,n),rows=Math.ceil(n/cols)||1;
  dice.forEach((d,k)=>{const c=k%cols,r=Math.floor(k/cols);const sx=Math.min(1.7,(box.x1-box.x0)/Math.max(1,cols-1)),sz=Math.min(1.9,(box.z1-box.z0)/Math.max(1,rows-1));
-  d.body.position.set((c-(cols-1)/2)*sx,0,(r-(rows-1)/2)*sz*(R().show.tower?.7:1)+(R().show.tower?1.3:0));lay(d,d.S.faces[d.S.faces.length-1],0);d.face=readFace(d);stop(d.body);d.body.sleep()});
+  d.body.position.set((c-(cols-1)/2)*sx,0,(r-(rows-1)/2)*sz*(R().show.tower?.7:1)+(R().show.tower?Math.min(box.z1-1,(box.z0+HEAD.z1-HEAD.z0+TV.shift+.6+box.z1)/2)-(box.z0+box.z1)/2+((box.z0+box.z1)/2):0));lay(d,d.S.faces[d.S.faces.length-1],0);d.face=readFace(d);stop(d.body);d.body.sleep()});
  towerUpdate();newGame();ui()}
 
 // ---------- throw & settle ----------
@@ -751,9 +775,10 @@ function marks(){const t=$('table');t.querySelectorAll('.mark,.pick,.owner,.chg'
 function rerollLeaning(list){if(rolling||!list.length)return;startSettle();nudges=0;audio();
  // Phex: a leaning die is rolled in new, a real throw like any roll (out of the head when the tower is on); the locked dice stay put.
  list.forEach(d=>{d.reroll=false;if(d.locked)unlockDie(d)});
- if(tower.on){towerThrow(list,null)}
- else list.forEach(d=>{const b=d.body,[tx,tz]=freeSpot(d),z0=box.z1-.3,x0=Math.min(box.x1-.4,Math.max(box.x0+.4,tx+rnd(-1,1))),dx=tx-x0,dz=tz-z0,l=Math.hypot(dx,dz)||1,sp=Math.max(6,Math.min(11,l*2.4));
-  b.position.set(x0,1.6,z0);b.quaternion.setFromEuler(rnd(0,6.3),rnd(0,6.3),rnd(0,6.3));b.velocity.set(dx/l*sp,rnd(2,4),dz/l*sp);
+ // aimed at a free spot, so it does not land in the same pile again; out of the head's mouth when the tower is on
+ if(tower.on){tower.fall=performance.now();tower.g.userData.d.hitAt=tower.fall}
+ list.forEach(d=>{const b=d.body,[tx,tz]=freeSpot(d),m=tower.on?tower.mouth:null,z0=m?m.z:box.z1-.3,x0=m?m.x+rnd(-.2,.2):Math.min(box.x1-.4,Math.max(box.x0+.4,tx+rnd(-1,1))),dx=tx-x0,dz=tz-z0,l=Math.hypot(dx,dz)||1,sp=Math.max(6,Math.min(11,l*2.4));
+  b.position.set(x0,m?m.y:1.6,z0);b.quaternion.setFromEuler(rnd(0,6.3),rnd(0,6.3),rnd(0,6.3));b.velocity.set(dx/l*sp,rnd(2,4),dz/l*sp);
   b.angularVelocity.set(rnd(-18,18),rnd(-18,18),rnd(-18,18));b.wakeUp()});
  marks();face('think');ui()}
 // The roll is done: the table's rim lights up once and each die gives a small hop.
@@ -1095,6 +1120,16 @@ function tipUi(){const set=curSet(),r=R(),h=r.help,L=[];
  if(r.explode.length)L.push('Exploding: '+r.explode.join(', ')+' adds a bonus die.');
  if(r.split)L.push('Each kind of die is read on its own.');
  $('tip').innerHTML='<b>'+esc(set.name)+'</b>'+L.filter(Boolean).map(t=>'<p>'+esc(t)+'</p>').join('')}
+// the head tower: size, height, tilt, place and view, locked in on this device
+{const names={size:'Size',lift:'Height',tilt:'Head tilt',shift:'Place',view:'View'},steps={size:.1,lift:.05,tilt:1,shift:.1,view:1},p=$('adjp'),b=$('adj');
+ const fmt=(k,v)=>k=='tilt'||k=='view'?Math.round(v)+'°':(+v).toFixed(k=='size'?1:2);
+ const draw=()=>{p.innerHTML=Object.keys(names).map(k=>`<label>${names[k]}<input type="range" data-tv="${k}" min="${TV_LIM[k][0]}" max="${TV_LIM[k][1]}" step="${steps[k]}" value="${TV[k]}"><output>${fmt(k,TV[k])}</output></label>`).join('')+'<div class="row"><button class="pill alt" id="adjReset">Reset</button><button class="pill" id="adjLock">Lock</button></div>'};
+ const set=()=>{applyTV();towerUpdate();dirty=true};
+ for(const ev of ['pointerdown','pointerup'])for(const el of [p,b])el.addEventListener(ev,e=>e.stopPropagation());
+ b.addEventListener('click',()=>{const open=p.hidden;if(open)draw();p.hidden=!open;b.setAttribute('aria-expanded',open)});
+ p.addEventListener('input',e=>{const k=e.target.dataset.tv;if(!k)return;TV[k]=+e.target.value;e.target.nextElementSibling.textContent=fmt(k,TV[k]);set()});
+ p.addEventListener('click',e=>{if(e.target.id=='adjReset'){Object.assign(TV,TV_DEF);draw();set()}
+  if(e.target.id=='adjLock'){localStorage.setItem('dicetable:tower',JSON.stringify(TV));p.hidden=true;b.setAttribute('aria-expanded','false')}})}
 $('help').addEventListener('pointerdown',e=>e.stopPropagation());$('help').addEventListener('pointerup',e=>e.stopPropagation());
 $('help').addEventListener('click',e=>{e.stopPropagation();const t=$('tip');t.hidden=!t.hidden;$('help').setAttribute('aria-expanded',!t.hidden)});
 $('tip').addEventListener('pointerdown',e=>{e.stopPropagation();$('tip').hidden=true;$('help').setAttribute('aria-expanded','false')});

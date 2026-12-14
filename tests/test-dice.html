@@ -359,7 +359,7 @@ try {
     check('... the log keeps both stages', /Hit 4\+/.test($('hist').textContent) && /Wound 4\+/.test($('hist').textContent), $('hist').textContent);
   }
   {
-    const d = D().dice.find((x) => !x.extra), n = D().dice.length, six = d.S.faces.find((F) => D().valueOf({ T: d.T, face: F.f }) === 'pips:6');
+    const d = D().dice.find((x) => !x.extra && !x.exploded) || D().dice.find((x) => !x.extra), n = D().dice.length, six = d.S.faces.find((F) => D().valueOf({ T: d.T, face: F.f }) === 'pips:6');
     D().turnDieTo(d, six); D().startSettle(); await settled();
     check('a 6 explodes: a bonus die joins the roll', D().dice.length > n && D().dice.some((x) => x.extra), `${n} -> ${D().dice.length}`);
     check('... and the line counts it as bonus', /bonus/.test(readout()), readout());
@@ -446,7 +446,7 @@ try {
       const dots = tw.g.getObjectByName('dots'), n = dots.geometry.attributes.position.count, sc = tw.g.getObjectByName('sculpt');
       check('... sculpted from the real Pointella face: thousands of face dots on a 3D face surface', n > 3000 && !!sc && sc.geometry.index.count > 3000, `${n} dots`);
       const w = tw.head.x1 - tw.head.x0, l = tw.head.z1 - tw.head.z0;
-      check('... a big bust rising out of the table, tilted back to look out, mouth wide open', l > w * 1.2 && tw.head.y1 > 1.5 && w > 2 && !!tw.g.getObjectByName('mouth'), `w ${w.toFixed(2)} l ${l.toFixed(2)} h ${tw.head.y1.toFixed(2)}`);
+      check('... a big bust rising out of the table, tilted back to look out, mouth wide open', l > w * 1.2 && tw.head.y1 > 1.2 && w > 1.5 && !!tw.g.getObjectByName('mouth'), `w ${w.toFixed(2)} l ${l.toFixed(2)} h ${tw.head.y1.toFixed(2)}`);
       const e = tw.eyes.map((m) => m.position.x);
       check('... the eye dice sit left and right of the nose, above the mouth', e[0] < -.3 && e[1] > .3 && tw.eyes.every((m) => m.position.z < tw.head.mouth.z - .3), tw.eyes.map((m) => m.position.z.toFixed(2)).join() + ' mouth ' + tw.head.mouth.z.toFixed(2));
     }
@@ -475,6 +475,28 @@ try {
       await settled();
       check('... and come out of its mouth onto the table', D().dice.every((d) => !d.inTower && D().valueOf(d) != null));
     }
+    {
+      // Phex: "way larger sitting higher", "a bit more 3D shifted", and controls to size, place and angle it, then lock it in
+      check('the view tilts in tower mode, so the head and dice stand out in 3D', D().camera.position.z > 1, D().camera.position.z.toFixed(2));
+      check('a ⤢ disc to adjust the tower sits on the table', !$('adj').hidden);
+      await press($('adj'));
+      const sl = (k) => $('adjp').querySelector(`[data-tv="${k}"]`);
+      check('... it opens Size, Height, Head tilt, Place and View sliders', ['size', 'lift', 'tilt', 'shift', 'view'].every((k) => !!sl(k)) && !$('adjp').hidden);
+      const w0 = tw.head.x1 - tw.head.x0, y0 = tw.head.y1, cam0 = D().camera.position.z, z0 = tw.g.position.z;
+      const slide = async (k, v) => { const el = sl(k); el.value = v; el.dispatchEvent(new (win().Event)('input', { bubbles: true })); await wait(120); };
+      await slide('size', 4.2); await slide('lift', 1);
+      check('... Size makes the head bigger, Height raises it', tw.head.x1 - tw.head.x0 > w0 * 1.2 && tw.head.y1 > y0, `w ${w0.toFixed(2)} -> ${(tw.head.x1 - tw.head.x0).toFixed(2)}`);
+      await slide('view', 0);
+      check('... View 0 looks straight down again', Math.abs(D().camera.position.z) < .01);
+      await slide('shift', 1);
+      check('... Place moves it down the table', tw.g.position.z > z0 + .5);
+      await press($('adjLock'));
+      const kept = JSON.parse(localStorage.getItem('dicetable:tower') || 'null');
+      check('... Lock keeps it on this device and closes the sliders', kept?.size === 4.2 && kept?.view === 0 && $('adjp').hidden);
+      await press($('adj')); await press($('adjReset')); await press($('adjLock'));
+      check('... Reset brings back the default', JSON.parse(localStorage.getItem('dicetable:tower')).size === 3.2 && D().camera.position.z > 1 && Math.abs(D().camera.position.z - cam0) < .01);
+      localStorage.removeItem('dicetable:tower');
+    }
     await press($('home'));
     await press(doc().querySelector('[data-gedit=h1]'));
     await press($('rShow').querySelector('[data-sh=tower]'));
@@ -488,7 +510,7 @@ try {
     await press($('rShow').querySelector('[data-sh=tower]'));
     await press($('setDone'));
     await press(doc().querySelector('[data-play=s1]'));
-    check('Crosses & pips has no tower (just the rolls)', !D().tower.on);
+    check('Crosses & pips has no tower (just the rolls), seen straight down, no ⤢ disc', !D().tower.on && Math.abs(D().camera.position.z) < .01 && $('adj').hidden);
   }
 
   // ======================= 4e. Pointella Dots theme =======================
