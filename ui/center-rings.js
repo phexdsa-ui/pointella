@@ -5,21 +5,24 @@
 //
 // One rule everywhere: the MODES sit on the small inner ring, the open
 // mode's CHOICES on the bigger ring around it.
-//   tap the middle (the face, the die)  -> the next mode
-//   hold it                             -> the next choice of that mode, at
-//                                          once, and on while still held
+//   tap the middle (the face, the die)  -> the next choice of the open mode
+//                                          (nothing open yet: the first mode)
+//   hold it                             -> the next mode, at once, and on
+//                                          while still held
 //   tap a disc                          -> straight there (the page's own)
+// (Phex 2026-12-14: first it was the other way round, "reverse of intuitive".)
 // A mode without pick-one choices (Games, Settings: things that DO
-// something) is skipped by a hold, so nothing starts by accident; a short
-// hint over the middle says where you are and what a hold walks.
+// something) is left alone by a tap, so nothing starts by accident; a short
+// hint over the middle says where you are and what a tap walks.
 //
 //   const nav = createCenterNav({ modes, current, open, choices, hint, what });
-//     modes()        [{ id, label, noun }] in ring order (noun: 'mood' -> "hold it for the next mood")
+//     modes()        [{ id, label, noun }] in ring order (noun: 'mood' -> "tap: next mood")
 //     current()      the id of the mode open now, or null (only the modes showing)
 //     open(id)       the page opens that mode's ring
-//     choices(id)    that mode's pick-one choices: [{ label, on(), go() }]; [] = a hold does nothing there
+//     choices(id)    that mode's pick-one choices: [{ label, on(), go() }]; [] = a tap does nothing there
 //     hint(text)     show the hint (createRingHint below)
 //     what           the middle's name in the hint: 'face', 'die'
+//   nav.tap()  nav.hold()   what a tap and a hold on the middle do (above)
 //   nav.nextMode()   nav.nextChoice() -> true when it picked one   nav.text()
 //
 //   watchPress(el, { tap, hold, enabled, win })  a tap or a hold on el, taken
@@ -45,12 +48,12 @@ export function createCenterNav({ modes, current, open, choices = () => [], hint
   function text() {
     const m = modeOf(current());
     // Two short lines: where you are, what a hold does there. It sits inside the small ring.
-    if (!m) return `Tap the ${what}: a ring\nhold: next choice`;
+    if (!m) return `Hold the ${what}\nfor the next ring`;
     const list = picks(m.id);
     const label = value(m.label);
-    if (!list.length) return `${label}\ntap a disc`;
+    if (!list.length) return `${label}: tap a disc\nhold: next ring`;
     const on = list.find((c) => c.on?.());
-    return `${label}: ${on ? value(on.label) : 'none yet'}\nhold: next ${m.noun ?? 'one'}`;
+    return `${label}: ${on ? value(on.label) : 'none yet'}\ntap: next ${m.noun ?? 'one'}`;
   }
   const say = () => hint(text());
   return {
@@ -75,6 +78,10 @@ export function createCenterNav({ modes, current, open, choices = () => [], hint
       return true;
     },
     say,
+    /** A tap on the middle: the open mode's next choice; nothing open yet, the first mode. */
+    tap() { return current() == null ? this.nextMode() : this.nextChoice(); },
+    /** A hold (and every step while held): the next mode. */
+    hold() { return this.nextMode(); },
   };
 }
 
