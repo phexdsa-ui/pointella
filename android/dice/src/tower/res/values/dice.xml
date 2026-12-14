@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pointella Tower: starts on the tower table (tw1 in games/dice.html):
+         two Pointella Dots D20s, a D6 set beside them, the head tower on. -->
+    <string name="dice_page" translatable="false">games/dice.html?game=tw1</string>
+    <string name="dice_release" translatable="false">dice-tower</string>
+    <string name="dice_apk" translatable="false">pointella-tower.apk</string>
+</resources>
