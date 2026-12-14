@@ -253,6 +253,7 @@ try {
   check('the die put aside stays aside', D().dice[0].aside);
   await press($('roll')); await settled();
   check('after two rerolls: New turn', $('roll').textContent === 'New turn', $('roll').textContent);
+  check('Five dice adds up: its 📜 notes keep a best total, and Combos', /Best total \d+/.test($('stats').textContent) && /Combos/.test($('stats').textContent), $('stats').textContent);
 
   // ======================= 4b. free table =======================
   section('free table, helpers only');
