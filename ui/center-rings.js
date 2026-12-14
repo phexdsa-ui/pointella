@@ -28,7 +28,8 @@
 //   watchPress(el, { tap, hold, enabled, win })  a tap or a hold on el, taken
 //     before the page's own touch handlers (window, capture phase) while
 //     enabled() says so at the finger's down: those never see that touch.
-//     hold() runs after HOLD_FIRST seconds, then every HOLD_EVERY while held.
+//     hold(down) runs after HOLD_FIRST seconds, then every HOLD_EVERY while held
+//     (down: the pointerdown); tap(up) gets the pointerup.
 //     A move past SLOP px is neither. Returns a function that stops it.
 //
 //   const h = createRingHint({ doc, top, parent })  a small brand pill over
@@ -93,13 +94,13 @@ export function watchPress(el, { tap, hold, enabled = () => true, win = el.owner
     if (e.target !== el || !enabled()) return;
     e.stopPropagation();
     stop();
-    p = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, held: false, timer: 0 };
+    p = { id: e.pointerId, x: e.clientX, y: e.clientY, down: e, moved: false, held: false, timer: 0 };
     const q = p;
     q.timer = setTimeout(() => {
       if (p !== q || q.moved) return;
       q.held = true;
-      hold();
-      q.timer = setInterval(() => { if (p === q) hold(); }, HOLD_EVERY * 1000);
+      hold(q.down);
+      q.timer = setInterval(() => { if (p === q) hold(q.down); }, HOLD_EVERY * 1000);
     }, HOLD_FIRST * 1000);
   };
   const move = (e) => {
