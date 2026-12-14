@@ -1,7 +1,8 @@
 # Builds the Android apps (android/: app = Pointella, dice = the dice app,
 # shell = what they share) and puts the APKs where a phone can download them:
 #   main     -> release "app" (pointella.apk; was "overlay" before 2026-12-08)
-#               and release "dice" (pointella-dice.apk), and release "packs"
+#               and releases "dice" (pointella-dice.apk) and "dice-tower"
+#               (pointella-tower.apk, the dice flavours), and release "packs"
 #               (one zip per pack of packs/ + packs.json, Settings › Packs)
 #   branches -> pre-release "preview-<branch>" with both APKs (one per branch,
 #               replaced on every build of that branch; claude/ is left out of
@@ -99,7 +100,8 @@ jobs:
       - name: Name the APKs
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk pointella.apk
-          cp android/dice/build/outputs/apk/debug/dice-debug.apk pointella-dice.apk
+          cp android/dice/build/outputs/apk/crosses/debug/dice-crosses-debug.apk pointella-dice.apk
+          cp android/dice/build/outputs/apk/tower/debug/dice-tower-debug.apk pointella-tower.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -107,6 +109,7 @@ jobs:
           path: |
             pointella.apk
             pointella-dice.apk
+            pointella-tower.apk
             packs-out/*
 
       - name: Publish for download
@@ -124,8 +127,12 @@ jobs:
             gh release create dice pointella-dice.apk --latest=false \
               --target "$GITHUB_SHA" --title "Pointella Dice" \
               --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the dice app reads this to offer updates). On the phone: download pointella-dice.apk, open it and allow installing from this source. It opens on the Crosses & pips game; ⌂ shows all games and the editor."
+            gh release delete dice-tower --cleanup-tag --yes || true
+            gh release create dice-tower pointella-tower.apk --latest=false \
+              --target "$GITHUB_SHA" --title "Pointella Tower" \
+              --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the app reads this to offer updates). On the phone: download pointella-tower.apk, open it and allow installing from this source. It opens on the tower table: two D20s (🐾 crit, 20 fumble) and a D6 set; ⌂ shows all games and the editor."
           else
-            SLUG=$(echo "${GITHUB_REF_NAME#claude/}" | tr -c 'A-Za-z0-9._\n-' '-'); TAG="preview-${SLUG}"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"; FILES="pointella.apk pointella-dice.apk"
+            SLUG=$(echo "${GITHUB_REF_NAME#claude/}" | tr -c 'A-Za-z0-9._\n-' '-'); TAG="preview-${SLUG}"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"; FILES="pointella.apk pointella-dice.apk pointella-tower.apk"
           fi
           gh release delete "$TAG" --cleanup-tag --yes || true
           gh release create "$TAG" $FILES $PRE --latest=false \

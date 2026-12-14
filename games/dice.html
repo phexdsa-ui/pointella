@@ -363,6 +363,10 @@ const SPECIAL=[
  {id:'d20blue',name:'Blue D20',shape:'d20',body:'#2f6fd6',ink:'#ffffff',faces:seq(20),builtin:true,theme:'ocean'},
  {id:'d6red',name:'Red D6',shape:'d6',body:'#d9374b',ink:'#ffffff',faces:['pips:1','pips:2','pips:3','pips:4','pips:5','pips:6'],builtin:true},
  {id:'d6blue',name:'Blue D6',shape:'d6',body:'#2f6fd6',ink:'#ffffff',faces:['pips:1','pips:2','pips:3','pips:4','pips:5','pips:6'],builtin:true},
+ // Phex's tower table (own APK): two Pointella Dots D20s, 1 = 🐾 crit, 20 = fumble; a Dots D6
+ {id:'d20paw',name:'Paw D20',shape:'d20',body:'#ff4fa3',ink:'#ffffff',faces:['🐾',...seq(20).slice(1)],builtin:true,theme:'dots'},
+ {id:'d20paw2',name:'Paw D20 cyan',shape:'d20',body:'#4fd1ff',ink:'#ffffff',faces:['🐾',...seq(20).slice(1)],builtin:true,theme:'dots'},
+ {id:'d6dots',name:'Dots D6',shape:'d6',body:'#408cff',ink:'#ffffff',faces:seq(6).map(n=>'pips:'+n),builtin:true,theme:'dots'},
  {id:'skull',name:'Skull die',shape:'d6',body:'#e9e4d8',ink:'#1b1b1e',faces:['💀','💀','💀','🛡','🛡',''],builtin:true}];
 // a game: its dice and its rules
 const RULE_DEF={free:false,help:{aside:true,turns:false,score:false,round:false,timer:0},roll:'keep',asideMax:2,perType:{},rerolls:-1,players:['Player 1'],chips:0,chipAll:true,chipOne:true,wild:[],readers:[],tags:[],roles:[],tap:'aside',rerollFaces:[],pool:false,explode:[],split:false,change:false,hide:false,hidden:false,show:{total:true,combos:true,history:true,sound:true,swipe:true,log:true,tower:true}};
@@ -386,6 +390,8 @@ const DEFAULT_SETS=[
  {id:'p1',icon:'🐷',name:'Pig',dice:['d6'],rules:mkRules({free:true,help:{aside:false,turns:true,score:true},players:['Player 1','Player 2'],readers:[{k:'sum'}],tags:['1=Pig! Turn over'],show:{combos:false}})},
  {id:'l1',icon:'🤥',name:"Liar's dice",dice:Array(5).fill('d6'),rules:mkRules({free:true,help:{aside:false,turns:true},players:['Player 1','Player 2'],readers:[{k:'tally'}],hide:true,hidden:true,show:{combos:false}})},
  {id:'n1',icon:'🚢',name:'Ship, Captain & Crew',dice:Array(5).fill('d6'),rules:mkRules({free:true,help:{aside:true,turns:true,score:true},players:['Player 1','Player 2'],readers:[{k:'scc'}],show:{combos:false}})},
+ {id:'tw1',icon:'🐾',name:'Tower table',dice:['d20paw','d20paw2'],rules:mkRules({roll:'all',asideMax:0,rerolls:-1,tags:['🐾=Crit','20=Fumble'],show:{combos:false,tower:true}}),
+  presets:[{d20paw:1,d20paw2:1},{d6dots:1}],ringCols:['#ff4fa3','#4fd1ff','#ffd166','#5ef0a0','#b388eb','#ff7b54','#408cff']},
  {id:'m1',icon:'🍺',name:'Mia',dice:['d6','d6'],rules:mkRules({free:true,help:{aside:false,turns:true},players:['Player 1','Player 2'],readers:[{k:'mia'}],hide:true,hidden:true,show:{combos:false}})}];
 let store={v:8,custom:[],sets:structuredClone(DEFAULT_SETS),cur:'s1',playing:null};
 try{const s=JSON.parse(localStorage.getItem('dicetable:v2')||'null');if(s&&Array.isArray(s.sets)&&s.sets.length)store=s}catch(e){}
@@ -404,6 +410,7 @@ if(store.v<8){['w1','v1','g1'].forEach(id=>{if(!store.sets.some(x=>x.id==id))sto
 if(store.v<9){store.sets.forEach(x=>{if(x.rules&&x.rules.show)x.rules.show.tower=x.id!='s1'});store.v=9}
 // v10: a few traditional dice games
 if(store.v<10){['y1','t1','p1','l1','n1','m1'].forEach(id=>{if(!store.sets.some(x=>x.id==id))store.sets.push(structuredClone(DEFAULT_SETS.find(g=>g.id==id)))});store.v=10}
+if(store.v<11){if(!store.sets.some(x=>x.id=='tw1'))store.sets.push(structuredClone(DEFAULT_SETS.find(g=>g.id=='tw1')));store.v=11}
 store.sets.forEach(x=>{x.rules=mkRules(x.rules)});
 const save=()=>{try{localStorage.setItem('dicetable:v2',JSON.stringify(store))}catch(e){}};
 const types=()=>[...STD,...SPECIAL,...store.custom,...(store.variants||[])];
@@ -515,7 +522,7 @@ const THEMES=[
  {id:'candy',name:'Candy',ink:'#c2185b',rough:.3,
   bg:(g,s)=>{fill(g,s,'#fff4f8');g.save();g.translate(s/2,s/2);g.rotate(Math.PI/4);g.fillStyle='#ffc2dc';for(let x=-s;x<s;x+=s*.16)g.fillRect(x,-s,s*.07,2*s);g.restore();shade(g,s,.2,.1)}},
 ];
-const themeId=T=>((T.std||T.builtin)?(store.themes||{})[T.id]:T.theme)||'classic';
+const themeId=T=>((T.std||T.builtin)?(store.themes||{})[T.id]||T.theme:T.theme)||'classic';
 function resolve(T,id){id=id||themeId(T);if(id=='image'&&T.texture)return{id:'image',name:'Own picture',ink:T.ink,rough:.3,dark:T.ink=='#ffffff',bg:(g,s,r)=>{drawTex(g,s,r,T.texture);shade(g,s,.08,.2)}};let th=THEMES.find(t=>t.id===id)||THEMES[0];if(th.id=='classic')th={...solid('classic','Own colours',T.body,T.ink)};return th}
 
 // glyph: normal, or drawn as dots (Pointella); glow copy on the emissive canvas
@@ -923,7 +930,7 @@ const rerollsLeft=()=>{const r=R();return tn.used==0?1:r.rerolls<0?Infinity:r.re
 // --- dice sets (presets) per game: discs at the table's top left (Phex: "multiple dice sets at the side to switch between presets in a game")
 // a preset is a pool {typeId:count}; tap = lay out that set, + = keep what is on the table now, hold = save here / delete
 const PRESET_MAX=8;
-const presetsOf=set=>{store.presets=store.presets||{};return store.presets[set.id]||(store.presets[set.id]=[])};
+const presetsOf=set=>{store.presets=store.presets||{};return store.presets[set.id]||(store.presets[set.id]=structuredClone(set.presets||[]))};
 function tablePool(set){const pl={};set.dice.forEach(id=>pl[id]=0);kindsOnTable().forEach(k=>pl[k.id]=k.n);return pl}
 const poolKey=pl=>Object.entries(pl).filter(([,n])=>n>0).sort().map(([id,n])=>id+':'+n).join(',');
 const poolLabel=pl=>Object.entries(pl).filter(([,n])=>n>0).map(([id,n])=>n+' '+((typeById(id)||{}).name||id)).join(', ');
@@ -932,7 +939,7 @@ function presetsUi(){const el=document.getElementById('presets');if(!el)return;c
  el.innerHTML=list.map((pl,i)=>{const kinds=Object.entries(pl).filter(([,n])=>n>0),tot=kinds.reduce((a,[,n])=>a+n,0);
   return `<button class="pre" data-pre="${i}" aria-pressed="${poolKey(pl)===now}" aria-label="Dice set ${i+1}: ${esc(poolLabel(pl))}" title="${esc(poolLabel(pl))}">${tot}<span class="dots">${kinds.slice(0,4).map(([id])=>`<i style="background:${(typeById(id)||{}).body||'#888'}"></i>`).join('')}</span></button>`}).join('')
   +(list.length<PRESET_MAX?`<button class="pre add" data-pre="add" aria-label="Keep the dice on the table as a set" title="Keep these dice as a set">+</button>`:'')}
-function presetGo(i){const set=curSet(),pl=presetsOf(set)[i];if(!pl||rolling)return;store.pool=store.pool||{};store.pool[set.id]={...pl};chainN=null;tn.stage=0;save();buildDice();ui()}
+function presetGo(i){const set=curSet(),pl=presetsOf(set)[i];if(!pl||rolling)return;store.pool=store.pool||{};const z={};set.dice.forEach(id=>z[id]=0);store.pool[set.id]={...z,...pl};chainN=null;tn.stage=0;save();buildDice();ui()}
 function presetAdd(){const set=curSet(),list=presetsOf(set);if(list.length>=PRESET_MAX)return;const pl=tablePool(set);if(!Object.values(pl).some(n=>n>0))return;
  const k=poolKey(pl),j=list.findIndex(x=>poolKey(x)===k);if(j<0)list.push(pl);save();presetsUi()}
 let prePop=null;function closePrePop(){if(prePop){prePop.remove();prePop=null}}
@@ -1217,7 +1224,7 @@ let ring=null;const ringMem={sel:0,mark:0};
 const PALETTE=[...new Set([...BODY,...MOOD,'#e9e4d8','#8a5a2b','#0f6b5a','#9aa3b5'].map(h=>h.toLowerCase()))],RING_COLOURS=9;
 // Phex: the outer ring can be set up: which dice "new die" offers, which colours a die is offered in
 const newList=()=>(store.ringNew||[...STD,...SPECIAL,...store.custom].slice(0,16).map(T=>T.id)).map(typeById).filter(Boolean);
-const colList=()=>store.ringCols||PALETTE;
+const colList=()=>{const g=curSet();return (g&&g.ringCols)||store.ringCols||PALETTE};
 function colourSlots(T){const base=T.base||T.id;ring.slots=ring.slots||{};
  const used=new Set(kindsOnTable().filter(k=>(k.T.base||k.T.id)===base).map(k=>String(k.T.body).toLowerCase()));
  const free=()=>colList().filter(h=>!used.has(h)&&!sl.includes(h));let sl=ring.slots[base];
@@ -1225,7 +1232,7 @@ function colourSlots(T){const base=T.base||T.id;ring.slots=ring.slots||{};
  sl.forEach((h,i)=>{if(used.has(h)){const f=free()[0];if(f)sl[i]=f}});return sl}
 const lumOf=h=>{const c=new THREE.Color(h);return .2126*c.r+.7152*c.g+.0722*c.b};
 function variantOf(T,hex){store.variants=store.variants||[];const base=T.base?typeById(T.base)||T:T;if(String(base.body).toLowerCase()===hex.toLowerCase())return base;const id='v-'+base.id+'-'+hex.slice(1).toLowerCase();let V=store.variants.find(v=>v.id===id);
- if(!V){V={...structuredClone(base),id,base:base.id,body:hex,ink:lumOf(hex)>.55?'#1b1b1e':'#ffffff',theme:themeId(base),std:false,builtin:false,variant:true};delete V.texture;store.variants.push(V)}return V}
+ if(!V){V={...structuredClone(base),id,base:base.id,body:hex,ink:themeId(base)=='dots'?base.ink:lumOf(hex)>.55?'#1b1b1e':'#ffffff',theme:themeId(base),std:false,builtin:false,variant:true};delete V.texture;store.variants.push(V)}return V}
 function kindsOnTable(){const c=new Map();dice.filter(d=>!d.extra).forEach(d=>c.set(d.T.id,(c.get(d.T.id)||0)+1));return [...c].map(([id,n])=>({id,n,T:typeById(id)})).filter(k=>k.T)}
 function ringItems(){const kinds=kindsOnTable(),inner=[...kinds.map(k=>({k})),{nu:true}],sel=Math.min(ring.sel,inner.length-1),it=inner[sel];let outer;
  if(ring.edit){const all=[...STD,...SPECIAL,...store.custom],T=it.nu?null:it.k.T;
@@ -1241,8 +1248,8 @@ function ringEdit(o){ring.slots={};
  if(o.act=='more'){ring.adding=true}
  else if(o.act=='unpinT'){const l=newList().map(t=>t.id).filter(id=>id!==o.T.id);if(l.length)store.ringNew=l}
  else if(o.act=='pinT'){store.ringNew=[...newList().map(t=>t.id),o.T.id]}
- else if(o.act=='unpinC'){const l=colList().filter(h=>h!==o.hex);if(l.length)store.ringCols=l}
- else if(o.act=='pinC'){store.ringCols=[...colList(),o.hex]}
+ else if(o.act=='unpinC'){const l=colList().filter(h=>h!==o.hex);if(l.length){const g=curSet();if(g&&g.ringCols)g.ringCols=l;else store.ringCols=l}}
+ else if(o.act=='pinC'){const g=curSet(),l=[...colList(),o.hex];if(g&&g.ringCols)g.ringCols=l;else store.ringCols=l}
  if(ring.adding&&!ringItems().outer.length)ring.adding=false;save();drawRing()}
 function ringAct(o){if(o&&ring&&ring.edit){ringEdit(o);return}if(rolling||!o)return;const total=dice.filter(d=>!d.extra).length;
  if(o.act=='face'){const d=ring.die,{x,y}=ring.at;closeRing();if(d&&dice.includes(d))facePicker(d,x,y);return}
@@ -1609,7 +1616,7 @@ function editDie(T){draft=structuredClone(T);draft.theme=draft.theme||(T.builtin
 function wsClose(){wsOpen=false;$('shop').classList.remove('on');if(wsMats){disposeMats(wsMats);wsMats=null}}
 $('wsFaceIn').addEventListener('input',e=>{draft.faces[wsFace]=e.target.value.trim();fillKind=null;wsLater();mark()});
 $('wsQuick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const q=b.dataset.q;
- if(q=='sym'){const SYM=['💀','🛡','⚔','★','❤','⚡','🔥','💧','🌙','☀'],i=SYM.indexOf(String(draft.faces[wsFace]).trim());setFace(SYM[(i+1)%SYM.length])}else if(q=='cross'){const m=String(draft.faces[wsFace]).match(/^x:(\w+)/);setFace('x:'+COLS[(COLS.indexOf(m&&m[1])+1)%COLS.length])}else setFace(q=='pips'?'pips:'+Math.min(9,wsFace+1):q)});
+ if(q=='sym'){const SYM=['💀','🛡','⚔','★','❤','⚡','🔥','💧','🌙','☀','🐾','🐱'],i=SYM.indexOf(String(draft.faces[wsFace]).trim());setFace(SYM[(i+1)%SYM.length])}else if(q=='cross'){const m=String(draft.faces[wsFace]).match(/^x:(\w+)/);setFace('x:'+COLS[(COLS.indexOf(m&&m[1])+1)%COLS.length])}else setFace(q=='pips'?'pips:'+Math.min(9,wsFace+1):q)});
 $('wsName').addEventListener('input',e=>{draft.name=e.target.value});
 $('wsCancel').addEventListener('click',wsClose);
 $('wsSave').addEventListener('click',()=>{draft.name=$('wsName').value.trim()||'My die';

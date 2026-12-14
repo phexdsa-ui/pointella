@@ -111,7 +111,7 @@ try {
   check('the header is one thin line', header.getBoundingClientRect().height <= 60, header.getBoundingClientRect().height);
   check('the dot face sits in the header', !!$('face')?.querySelector('circle'));
   const cards = [...doc().querySelectorAll('[data-play]')];
-  check('eight games on cards: a free table and three support tables', cards.length === 17 && /free table/.test(doc().querySelector('[data-play=f1]')?.textContent) && ['h1', 'k1', 'c1'].every((id) => doc().querySelector(`[data-play=${id}]`)), cards.map((c) => c.textContent).join(' | '));
+  check('every game on a card, the tower table too', cards.length === 18 && !!doc().querySelector('[data-play=tw1]') && /free table/.test(doc().querySelector('[data-play=f1]')?.textContent) && ['h1', 'k1', 'c1'].every((id) => doc().querySelector(`[data-play=${id}]`)), cards.map((c) => c.textContent).join(' | '));
   check('... and New game and New free table cards', !!doc().querySelector('[data-newgame="1"]') && !!doc().querySelector('[data-newgame=free]'));
 
   // ======================= 2. Crosses & pips =======================
@@ -270,7 +270,7 @@ try {
   check('Ann and Bo, round 1', /Ann/.test($('players').textContent) && /Bo/.test($('players').textContent) && /Round 1/.test($('players').textContent), $('players').textContent);
   await press($('roll')); await settled();
   for (let i = 0; i < 6; i++) { if (i === 5) break; await tapDie(i); }
-  check('any number of dice may go aside', D().dice.filter((d) => d.aside).length === 5);
+  check('any number of dice may go aside', D().dice.filter((d) => d.aside).length === 5, JSON.stringify({ aside: D().dice.filter((d) => d.aside).length, n: D().dice.length, ring: !!doc().getElementById('dicering'), pop: !!$('table').querySelector('.prepop'), rolling: D().state().rolling, lean: D().state().leaning }));
   check('... Roll the rest and Roll all', $('roll').textContent === 'Roll the rest' && !$('all').hidden && $('all').textContent === 'Roll all');
   const total = D().dice.reduce((a, d) => a + Number(/\d+/.exec(D().valueOf(d))[0]), 0);
   await press(doc().querySelector('[data-sc=total]'));

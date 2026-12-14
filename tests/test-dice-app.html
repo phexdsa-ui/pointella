@@ -111,6 +111,37 @@ try {
   check('it opens the game played last (D20 duel)', $('title').textContent === 'D20 duel', $('title').textContent);
   check('no ⬇ disc', $('upd').hidden);
 
+  // ======================= 4b. Pointella Tower (second dice APK) =======================
+  // Phex: "another table preset as APK": the tower, two Pointella-style D20s in different colours
+  // (rerolls, 1 = crit with a paw, 20 = fumble), and a D6 set with colours to add.
+  section('Pointella Tower: its own APK on the tower table');
+  {
+    const gradle = await (await fetch('../android/dice/build.gradle.kts')).text();
+    const res = await (await fetch('../android/dice/src/tower/res/values/dice.xml')).text();
+    const ci = await (await fetch('../.github/workflows/android-overlay.yml')).text();
+    check('the dice app has a tower flavour with its own app id', /create\("tower"\)[\s\S]*applicationIdSuffix = "\.tower"/.test(gradle));
+    check('... which opens ?game=tw1 and updates from release dice-tower', res.includes('games/dice.html?game=tw1') && res.includes('>dice-tower<') && res.includes('>pointella-tower.apk<'));
+    check('... and the build publishes pointella-tower.apk', ci.includes('gh release create dice-tower pointella-tower.apk'));
+  }
+  check('the tower page loads (?game=tw1)', !!await open('../games/dice.html?game=tw1'));
+  {
+    const D = win().__dice, ds = D.dice;
+    check('on the Tower table with the head tower', $('title').textContent === 'Tower table' && D.tower.on, $('title').textContent);
+    check('two Pointella Dots D20s in different colours', ds.length === 2 && ds.every((d) => d.T.shape === 'd20' && d.T.theme === 'dots') && ds[0].T.body !== ds[1].T.body, ds.map((d) => d.T.id + ' ' + d.T.body).join());
+    check('... face 1 is a paw, read as Crit; 20 reads as Fumble', ds.every((d) => d.T.faces[0] === '🐾') && D.store.sets.find((g) => g.id === 'tw1').rules.tags.join() === '🐾=Crit,20=Fumble');
+    check('... rerolls allowed', D.store.sets.find((g) => g.id === 'tw1').rules.rerolls !== 0);
+    const pres = () => [...$('presets').querySelectorAll('.pre:not(.add)')];
+    check('two dice sets at the side, the D20s marked', pres().length === 2 && pres()[0].getAttribute('aria-pressed') === 'true');
+    await press(pres()[1]); await wait(300);
+    check('the second set: one Pointella Dots D6', win().__dice.dice.length === 1 && win().__dice.dice[0].T.id === 'd6dots');
+    await press($('diceBtn')); await wait(200);
+    const cols = [...(doc().getElementById('dicering')?.querySelectorAll('[data-hex]') || [])].map((b) => b.dataset.hex);
+    check('... the add ring offers its own colours', cols.length >= 5 && cols.includes('#ffd166'), cols.join());
+    await press(doc().getElementById('dicering')?.querySelector('[data-hex]')); await until(() => !win().__dice.state().rolling, 20000);
+    check('... a colour adds another Dots D6 in that colour', win().__dice.dice.length === 2 && win().__dice.dice.every((d) => (d.T.base || d.T.id) === 'd6dots' && d.T.theme === 'dots'), win().__dice.dice.map((d) => d.T.id).join());
+    doc().getElementById('dicering')?.remove();
+  }
+
   // ======================= 5. just the rolls =======================
   section('Crosses & pips: just the rolls');
   const settled = () => until(() => !win().__dice.state().rolling, 20000);
