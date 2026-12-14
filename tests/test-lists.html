@@ -1,0 +1,78 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella start page lists</title>
+<!-- The start page's lists (tests.js, home.js) load and fill the page: a
+     broken entry once emptied News, Visuals and Tests. CI runs the same
+     parse and list checks with node: tests/check-lists.mjs. -->
+<link rel="stylesheet" href="../ui/brand.css">
+<style>
+  html, body { margin: 0; background: var(--night-900); color: var(--ink-muted); }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 390px; height: 700px; border: 0; display: block; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="start" title="start page"></iframe>
+<script type="module">
+import { createChecks, until, wait, tap, frameErrors } from './test-touch.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check } = t;
+const frame = document.getElementById('start');
+
+let lists = null;
+let home = null;
+try { lists = await import(`../tests.js?t=${Date.now()}`); } catch (e) { check('tests.js loads', false, e.message); }
+try { home = await import(`../home.js?t=${Date.now()}`); } catch (e) { check('home.js loads', false, e.message); }
+
+if (lists && home) {
+  const { TESTS, GROUPS, NEWEST } = lists;
+  t.section('the lists');
+  check(`tests.js loads with ${TESTS.length} pages in ${GROUPS.length} groups`, TESTS.length > 0 && GROUPS.length > 0);
+  check('every page has a title, a known group and a line about it',
+    TESTS.every((p) => p.title && p.about && GROUPS.some((g) => g.id === p.group)));
+  check('no page is listed twice', new Set(TESTS.map((p) => p.file)).size === TESTS.length);
+  check('NEWEST is a positive number', Number.isInteger(NEWEST) && NEWEST > 0);
+  check(`home.js loads with ${home.FEATURED.length} featured and ${home.NEWS.length} news`, home.FEATURED.length > 0 && home.NEWS.length > 0);
+  check('this page is first in the list', TESTS[0].file === 'tests/test-lists.html');
+  const missing = [];
+  for (const p of TESTS) {
+    const r = await fetch(`../${p.file}`, { method: 'HEAD', cache: 'no-store' }).catch(() => null);
+    if (!r?.ok) missing.push(p.file);
+  }
+  check('every listed page is there', !missing.length, missing.join(', '));
+
+  t.section('the start page shows them');
+  frame.src = '../index.html';
+  const doc = () => frame.contentDocument;
+  const filled = await until(() => doc()?.querySelectorAll('#lists li').length
+    && doc().querySelectorAll('#news li').length && doc().querySelector('#featured').children.length, 15000);
+  check('News, featured cards and the tests list are filled', filled);
+  if (filled) {
+    const d = doc();
+    check(`the newest news comes first`,
+      d.querySelector('#news li')?.textContent.includes(home.NEWS[0].text.slice(0, 30)));
+    const linked = new Set([...d.querySelectorAll('#lists a[data-open]')].map((a) => a.dataset.open));
+    const unlisted = TESTS.filter((p) => !linked.has(p.file)).map((p) => p.file);
+    check('every test page has a row in the Tests list', !unlisted.length, unlisted.join(', '));
+    const newest = [...d.querySelectorAll('#lists ul')][0];
+    check(`"Newest" shows the first ${NEWEST}`, newest?.querySelectorAll('li').length === Math.min(NEWEST, TESTS.length));
+    const withCards = TESTS.filter((p) => p.card && !home.FEATURED.some((f) => f.file === p.file));
+    check('Visuals has a card for every page with a picture', d.querySelectorAll('#cards a.card').length === withCards.length);
+    check('the start page shows no error', !frameErrors(frame).length, frameErrors(frame).join(' | '));
+
+    // Tap a row's title: the page opens inside the start page.
+    const a = d.querySelector('#lists a[data-open="tests/test-runner.html"]');
+    if (a) {
+      a.scrollIntoView();
+      await tap(a);
+      const opened = await until(() => d.getElementById('page')?.dataset.file === 'tests/test-runner.html', 5000);
+      check('a tap on a row opens its page inside the start page', opened);
+      check('the address says which page is open', frame.contentWindow.location.hash === '#open=tests/test-runner.html');
+    } else check('the test runner page has a row to tap', false);
+  }
+  frame.remove(); // leave the page as it was
+}
+t.done();
+</script>

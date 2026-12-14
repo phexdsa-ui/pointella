@@ -1,0 +1,137 @@
+// Checks that every page's JavaScript parses and that the start page's lists
+// (tests.js, home.js) are well formed. Run by CI on every push and pull
+// request, and by the Pages workflow before it publishes, so one stray quote
+// can't empty the start page again.
+//
+//   node tests/check-lists.mjs            check the repo
+//   node tests/check-lists.mjs --self-test also check that a broken list is caught
+//
+// Prints "ok   ..." / "FAIL ..." lines and "N checks, all passed" (or
+// "N checks, K FAILED"); exits 1 on a failure.
+
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+let count = 0;
+let failed = 0;
+function check(name, ok, detail = '') {
+  count++;
+  if (!ok) failed++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? `\n     ${detail.split('\n').join('\n     ')}` : ''}`);
+}
+
+// Parses source as a module (or a plain script), returns '' or the error.
+export function parseError(source, module = true) {
+  const args = module ? ['--input-type=module', '--check'] : ['--check', '-'];
+  const r = spawnSync(process.execPath, args, { input: source, encoding: 'utf8' });
+  if (r.status === 0) return '';
+  const lines = r.stderr.split('\n');
+  const msg = lines.find((l) => /Error/.test(l)) || 'does not parse';
+  const at = lines[0]?.match(/:(\d+)$/)?.[1];
+  return at ? `${msg} (line ${at})` : msg;
+}
+
+const isModule = (src) => /^\s*(import|export)\b/m.test(src);
+
+// Inline <script> blocks of a page: { module, code, line }.
+export function inlineScripts(html) {
+  const found = [];
+  const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  for (let m; (m = re.exec(html));) {
+    if (/\bsrc\s*=/.test(m[1])) continue;
+    const type = m[1].match(/\btype\s*=\s*["']?([^"'\s>]+)/)?.[1] || '';
+    if (type && type !== 'module' && !/javascript/.test(type)) continue;
+    const line = html.slice(0, m.index).split('\n').length;
+    found.push({ module: type === 'module', code: m[2], line });
+  }
+  return found;
+}
+
+// What is wrong with the start page's lists; [] when nothing.
+export function listProblems({ GROUPS, NEWEST, TESTS }, home, exists = () => true) {
+  const bad = [];
+  if (!Array.isArray(GROUPS) || !GROUPS.length) bad.push('GROUPS is empty');
+  if (!Array.isArray(TESTS) || !TESTS.length) bad.push('TESTS is empty');
+  if (!Number.isInteger(NEWEST) || NEWEST < 1) bad.push('NEWEST is not a positive number');
+  const groups = new Set((GROUPS || []).map((g) => g.id));
+  const seen = new Set();
+  (TESTS || []).forEach((t, i) => {
+    const at = `TESTS[${i}] ${t?.file || ''}`;
+    for (const k of ['file', 'title', 'group', 'about']) {
+      if (typeof t?.[k] !== 'string' || !t[k]) bad.push(`${at}: no ${k}`);
+    }
+    if (t?.group && !groups.has(t.group)) bad.push(`${at}: unknown group "${t.group}"`);
+    if (t?.file && seen.has(t.file)) bad.push(`${at}: listed twice`);
+    if (t?.file) seen.add(t.file);
+    if (t?.file && !exists(t.file)) bad.push(`${at}: file missing`);
+    if (t?.card && !exists(t.card)) bad.push(`${at}: card ${t.card} missing`);
+    if (t?.limit !== undefined && !(t.limit > 0)) bad.push(`${at}: bad limit`);
+  });
+  if (home) {
+    if (!Array.isArray(home.FEATURED) || !home.FEATURED.length) bad.push('FEATURED is empty');
+    if (!Array.isArray(home.NEWS) || !home.NEWS.length) bad.push('NEWS is empty');
+    (home.NEWS || []).forEach((n, i) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(n?.date || '')) bad.push(`NEWS[${i}]: bad date`);
+      if (typeof n?.text !== 'string' || !n.text) bad.push(`NEWS[${i}]: no text`);
+      if (n?.page && !exists(n.page)) bad.push(`NEWS[${i}]: page ${n.page} missing`);
+    });
+    (home.FEATURED || []).forEach((f, i) => {
+      if (!['apk', 'page', 'video'].includes(f?.kind)) bad.push(`FEATURED[${i}]: unknown kind`);
+      for (const k of ['file', 'card', 'video', 'poster']) {
+        if (f?.[k] && !exists(f[k])) bad.push(`FEATURED[${i}]: ${k} ${f[k]} missing`);
+      }
+    });
+  }
+  return bad;
+}
+
+// ---- the repo ----
+
+const files = execFileSync('git', ['ls-files', '*.js', '*.mjs', '*.html'], { cwd: ROOT, encoding: 'utf8' })
+  .split('\n').filter((f) => f && !f.startsWith('android/'));
+let parsed = 0;
+for (const f of files) {
+  const src = readFileSync(join(ROOT, f), 'utf8');
+  if (f.endsWith('.html')) {
+    for (const s of inlineScripts(src)) {
+      const err = parseError(s.code, s.module);
+      parsed++;
+      if (err) check(`${f} (script at line ${s.line}) parses`, false, err);
+    }
+  } else {
+    const err = parseError(src, f.endsWith('.mjs') || isModule(src));
+    parsed++;
+    if (err) check(`${f} parses`, false, err);
+  }
+}
+check(`all ${parsed} scripts in ${files.length} files parse`, failed === 0);
+
+let tests = null;
+let home = null;
+try { tests = await import(pathToFileURL(join(ROOT, 'tests.js'))); check('tests.js loads', true); } catch (e) { check('tests.js loads', false, e.message); }
+try { home = await import(pathToFileURL(join(ROOT, 'home.js'))); check('home.js loads', true); } catch (e) { check('home.js loads', false, e.message); }
+if (tests) {
+  const problems = listProblems(tests, home, (p) => existsSync(join(ROOT, p.split(/[?#]/)[0])));
+  check(`the start page's lists are well formed (${tests.TESTS?.length} tests, ${home?.NEWS?.length} news)`, !problems.length, problems.join('\n'));
+}
+
+// ---- the checks catch what broke the start page (2026-12-14) ----
+
+if (process.argv.includes('--self-test')) {
+  const broken = "export const TESTS = [\n  { file: 'a.html', title: 'A', group: 'core', about: 'the table's right side' },\n];\n";
+  check('self-test: an unescaped quote in a list is caught', /line 2/.test(parseError(broken)));
+  check('self-test: the escaped quote parses', parseError(broken.replace("table's", "table\\'s")) === '');
+  check('self-test: a broken inline module is caught', inlineScripts('<script type="module">\nconst a = {;\n</script>').some((s) => parseError(s.code, s.module)));
+  check('self-test: script src and JSON blocks are skipped', inlineScripts('<script src="x.js"></script><script type="application/json">{</script>').length === 0);
+  const G = [{ id: 'core' }];
+  check('self-test: a good list has no problems', listProblems({ GROUPS: G, NEWEST: 1, TESTS: [{ file: 'a', title: 'A', group: 'core', about: 'x' }] }).length === 0);
+  check('self-test: unknown group, missing file and doubles are caught',
+    listProblems({ GROUPS: G, NEWEST: 1, TESTS: [{ file: 'a', title: 'A', group: 'nope', about: 'x' }, { file: 'a', title: 'A', group: 'core', about: 'x' }] }, null, () => false).length === 4);
+  check('self-test: empty news is caught', listProblems({ GROUPS: G, NEWEST: 1, TESTS: [{ file: 'a', title: 'A', group: 'core', about: 'x' }] }, { FEATURED: [], NEWS: [] }).length === 2);
+}
+
+console.log(failed ? `${count} checks, ${failed} FAILED` : `${count} checks, all passed`);
+process.exit(failed ? 1 : 0);
