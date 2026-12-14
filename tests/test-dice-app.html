@@ -154,6 +154,9 @@ try {
     check('... the add ring offers its own colours', cols.length >= 5 && cols.includes('#ffd166'), cols.join());
     await press(doc().getElementById('dicering')?.querySelector('[data-hex]')); await until(() => !win().__dice.state().rolling, 20000);
     check('... a colour adds another Dots D6 in that colour', win().__dice.dice.length === 2 && win().__dice.dice.every((d) => (d.T.base || d.T.id) === 'd6dots' && d.T.theme === 'dots'), win().__dice.dice.map((d) => d.T.id).join());
+    // Phex: "dices in the eyes dont update" - the head's eyes show the dice on the table
+    { const D = win().__dice, ids = D.dice.slice(0, 2).map((d) => d.T.id).join();
+      check('... and the head\'s eyes show those two dice', D.tower.eyes.length === 2 && D.tower.eyeKey === ids, `${D.tower.eyeKey} vs ${ids}`); }
     doc().getElementById('dicering')?.remove();
   }
 
