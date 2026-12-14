@@ -17,6 +17,8 @@
 //   ring.shade(on)                 the halo alone, also while the ring is closed
 //   ring.set(id, { on, icon, label })
 //   ring.button(id)                the disc, for tests
+//   ring.near(x, y)                the id of the disc at or just off (NEAR_SLACK px) that point, or null
+//   ring.press(id)                 what a short tap on it does
 //   ring.song({ title, sub, progress, playing })   the song card under the ring
 //   card: { back, play, next, seek(fraction) }      what its buttons do
 //
@@ -68,6 +70,7 @@ const CSS = `
   @keyframes pt-ring-pop { from { transform: scale(0.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }`;
 
 const PROGRESS_DOTS = 34;
+export const NEAR_SLACK = 14; // px past a disc's rim that still count as that disc (near)
 
 export function createFloatRing({ items, card = null, doc = document, dotColour = '#ffc98a' }) {
   addBrandStyle(doc).catch(() => {}); // fonts and tokens; the ring works without them
@@ -82,6 +85,7 @@ export function createFloatRing({ items, card = null, doc = document, dotColour 
   el.className = 'pt-float-ring';
   let buttons = new Map();
   let inner = new Map(); // the modes, moved in while one is open
+  let byId = new Map(); // id -> item, of both rings
 
   function disc(item, i, count, small = false) {
     // The first at the top, clockwise; the small ring half a step on, so its discs sit between the big ones.
@@ -126,6 +130,7 @@ export function createFloatRing({ items, card = null, doc = document, dotColour 
   }
   function setItems(list, { inner: modes = null, lit = null } = {}) {
     for (const b of [...buttons.values(), ...inner.values()]) b.remove();
+    byId = new Map([...(modes ?? []), ...list].map((item) => [item.id, item]));
     buttons = new Map(list.map((item, i) => [item.id, disc(item, i, list.length)]));
     inner = new Map((modes ?? []).map((item, i, all) => [item.id, disc(item, i, all.length, true)]));
     for (const [id, b] of inner) b.classList.toggle('lit', id === lit);
@@ -224,6 +229,26 @@ export function createFloatRing({ items, card = null, doc = document, dotColour 
       if (label !== undefined) b.querySelector('span').textContent = label;
     },
     button: (id) => buttons.get(id) ?? inner.get(id),
+    // The disc a finger just missed (within slack px of its rim), or null: a
+    // tap at a disc's edge on a phone lands on the face below (Phex: Full,
+    // Small and Modes opened Mood instead), so the page gives it to the disc.
+    near(x, y, slack = NEAR_SLACK) {
+      let best = null, gap = Infinity;
+      for (const b of [...buttons.values(), ...inner.values()]) {
+        const r = b.getBoundingClientRect();
+        if (!r.width) continue;
+        const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)) - r.width / 2;
+        if (d <= slack && d < gap) { best = b.dataset.id; gap = d; }
+      }
+      return best;
+    },
+    // What a short tap on that disc does: its run, or for a held one (Close) its tap.
+    press(id) {
+      const item = byId.get(id);
+      if (!item) return;
+      if (item.hold) item.tap?.();
+      else item.run();
+    },
     small: (id) => inner.get(id), // a disc of the inner ring (tests)
     setItems,
     card: cardEl,

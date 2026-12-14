@@ -330,11 +330,9 @@ const modesRing = () => [
     floatRing.shade(shadeOn);
   } },
 ];
-function nextScheme() {
-  const names = Object.keys(config.render.schemes);
-  const at = names.indexOf(dots.scheme);
-  core.events.emit('colors:scheme', { name: names[(at + 1) % names.length] });
-}
+// The next scheme there is now (colors:next): from blue the config's next is
+// person, which needs a captured person, so a tap did nothing (Phex).
+const nextScheme = () => core.events.emit('colors:next');
 // Sleep, as the floater's: a layer over the face that fades in and out.
 const sleepLayer = core.layers.add('sleep', { priority: 30, mode: 'override', weight: 0 });
 const BRIGHT = config.render.intensity;
@@ -392,8 +390,10 @@ const ringNav = createCenterNav({
 if (overApps) {
   watchPress(canvas, {
     enabled: () => !!floatRing?.isOpen && document.documentElement.classList.contains('float-menu'),
-    tap: () => ringNav.tap(), // the next choice (Phex: tap = outer ring)
-    hold: () => { navigator.vibrate?.(12); ringNav.hold(); }, // the next mode (inner ring), on while held
+    // A tap just off a disc is that disc's (Phex: a tap on Full, Small or
+    // Modes opened Mood: the finger had landed on the face beside it).
+    tap: (e) => { const id = floatRing.near(e.clientX, e.clientY); if (id) floatRing.press(id); else ringNav.tap(); }, // the next choice (Phex: tap = outer ring)
+    hold: (e) => { if (floatRing.near(e.clientX, e.clientY)) return; navigator.vibrate?.(12); ringNav.hold(); }, // the next mode (inner ring), on while held
   });
 }
 function ensureFloatRing() {

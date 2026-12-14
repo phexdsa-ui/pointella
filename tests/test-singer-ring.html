@@ -14,7 +14,9 @@
   of its small window (back on full screen); the small face takes a tap (it flinches), a flick and a bounce
   off an edge (singerKick, singerWall from the app); the halo behind the face; six brand discs on one even ring (Full at
   the top, Close at the bottom); the face takes touches between the discs
-  (a tap there opens the next mode, it does not fold the ring; the rest of
+  (a tap there opens the next mode, it does not fold the ring; a tap just
+  off a disc's rim is that disc's, Phex's taps on Full, Small and Modes
+  landed beside them and opened Mood; the rest of
   tap and hold on the face: test-center-rings.html) and smiles when the ring opens;
   Mood: the main discs move in (small, Mood lit, Close among them) and the
   moods and Back go round them; Full, Small, Music and Mic do
@@ -179,6 +181,41 @@ try {
   await tap(disc('close'), { win, hold: 1250 });
   check('Close held 1 s: the app ends, no fold', called('quit') === 1 && called('fold') === 2);
 
+  section('a tap just off a disc is the disc\'s');
+  // On the phone a tap on Full, Small or Modes opened Mood (Phex): the finger
+  // had landed on the face beside the disc, and a tap on the face opens the first mode.
+  const offRim = (b, px) => { // a point px past the disc's rim, towards the middle (on the face)
+    const r = b.getBoundingClientRect(), m = centre(b), d = Math.hypot(c.x - m.x, c.y - m.y);
+    const k = (r.width / 2 + px) / d;
+    return { x: m.x + (c.x - m.x) * k, y: m.y + (c.y - m.y) * k };
+  };
+  for (const [id, did] of [['full', 'unfold'], ['small', 'close']]) {
+    calls.length = 0;
+    const at = offRim(disc(id), 8);
+    check(`${id}: 8 px off its rim is the face`, doc.elementFromPoint(at.x, at.y) === canvas, doc.elementFromPoint(at.x, at.y)?.className);
+    await tap(canvas, { win, at });
+    await wait(100);
+    check(`... a tap there does ${id} (${did}), no Mood`, called(did) === 1 && !disc('back') && !small('mood'), JSON.stringify(calls));
+  }
+  calls.length = 0;
+  await tap(canvas, { win, at: offRim(disc('close'), 8) });
+  check('close: a tap just off it folds (its short tap), no quit', called('fold') === 1 && called('quit') === 0, JSON.stringify(calls));
+  await tap(canvas, { win, at: offRim(disc('modes'), 8) });
+  await wait(100);
+  check('modes: a tap just off it opens Modes, not Mood', !!disc('colour') && small('modes')?.classList.contains('lit'));
+  await tap(canvas, { win, at: offRim(small('modes'), 6) });
+  await wait(100);
+  check('... a tap just off the small Modes: back to the main discs', !!disc('full') && discs().length === 6 && !small('mood'));
+  await tap(canvas, { win, at: offRim(disc('mood'), 8) });
+  await wait(100);
+  await tap(canvas, { win, at: offRim(small('full'), 6) });
+  check('... and off the small Full (Mood open): full screen', called('unfold') === 1, JSON.stringify(calls));
+  await tap(disc('back'), { win });
+  const far = offRim(disc('full'), 30);
+  await tap(canvas, { win, at: far });
+  check('30 px off a disc it is the face again: Mood opens', await until(() => !!disc('back') && !!small('mood'), 1500));
+  await tap(disc('back'), { win });
+
   section('folded, the face fits its window');
   const cam = win.__live.camera;
   const fitted = cam.goal.distance;
@@ -221,12 +258,15 @@ try {
   check('Repeat: the song loops, lit', audio.loop && disc('repeat').classList.contains('on'));
   await tap(disc('repeat'), { win });
   check('... and off again', !audio.loop);
-  const scheme = win.__live.core.ctx.dots?.scheme;
-  let schemed = null;
-  const stopScheme = core.events.on('colors:scheme', (e) => { schemed = e.name; });
+  // From blue the config's next scheme is person (needs a captured person): the tap did nothing (Phex).
+  core.events.emit('colors:scheme', { name: 'blue' });
+  const schemeNow = () => core.ctx.dots.scheme;
   await tap(disc('colour'), { win });
-  stopScheme();
-  check('Colour: the next colour scheme', schemed && schemed !== scheme, `${scheme} -> ${schemed}`);
+  const firstScheme = schemeNow();
+  check('Colour from blue: the dots really take another scheme', firstScheme !== 'blue', firstScheme);
+  await tap(disc('colour'), { win });
+  check('... and a tap again another one', schemeNow() !== firstScheme && schemeNow() !== 'blue', schemeNow());
+  core.events.emit('colors:scheme', { name: 'blue' });
   await tap(disc('shade'), { win });
   check('Shade: lit and kept', disc('shade').classList.contains('on') && win.localStorage.getItem('dotface:singer:shade') === '1');
   win.singerFloat('small');
