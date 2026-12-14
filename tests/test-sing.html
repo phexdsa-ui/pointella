@@ -54,6 +54,7 @@ import { createLibraryPanel } from '../ui/library-panel.js';
 import { createSpeechBubble } from '../ui/speech-bubble.js';
 import { createMonitor } from '../ui/perf-hud.js';
 import { createFloatRing } from '../ui/float-ring.js';
+import { createCenterNav, watchPress, createRingHint } from '../ui/center-rings.js';
 
 // Webcam and music on one face: the camera drives head, eyes, brows and
 // smile; while music plays, the mouth follows the singing instead
@@ -280,16 +281,28 @@ const MOODS = [['😐', 'Calm', 'neutral'], ['😊', 'Happy', 'joy'], ['😮', '
   ['😠', 'Angry', 'anger'], ['😨', 'Scared', 'fear'], ['🤢', 'Yuck', 'disgust']];
 const mainRing = () => [
   { id: 'full', icon: '🖥️', label: 'Full', run: () => singApp()?.unfold?.() },
-  { id: 'mood', icon: '🎭', label: 'Mood', run: () => floatRing.setItems(moodRing()) },
+  { id: 'mood', icon: '🎭', label: 'Mood', run: () => showLayer(ringLayer === 'mood' ? 'main' : 'mood') },
   // Music: the Library full screen; a song picked (or the Library shut) brings the big singer back (Phex).
   { id: 'music', icon: '🎵', label: 'Music', run: () => { libraryFromRing = true; singApp()?.unfold?.(); openLibrary(); } },
   closeDisc(),
-  { id: 'modes', icon: '🎛️', label: 'Modes', run: () => floatRing.setItems(modesRing()) },
+  { id: 'modes', icon: '🎛️', label: 'Modes', run: () => showLayer(ringLayer === 'modes' ? 'main' : 'modes') },
   { id: 'small', icon: '🙂', label: 'Small', run: () => singApp()?.close?.() },
 ];
+// Mood and Modes are the ring's modes (Phex 2026-12-14, ui/center-rings.js,
+// as the floater and the dice workshop): one open, the main discs move in
+// (small, icons only, Close among them) and its choices go round them, Back
+// at the bottom. A tap on the face opens the next mode, a hold walks the
+// moods. ringLayer: 'main' | 'mood' | 'modes'.
+let ringLayer = 'main';
+const backDisc = () => ({ id: 'back', icon: '↩', label: 'Back', run: () => showLayer('main') });
+function showLayer(name) {
+  ringLayer = name;
+  if (name === 'main') floatRing.setItems(mainRing());
+  else floatRing.setItems(name === 'mood' ? moodRing() : modesRing(), { inner: mainRing(), lit: name });
+  syncFloatRing();
+}
 // Modes (Phex: "extend it to another ring, whatever fits"): what the face does
-// and how it shows, each a switch, lit while on. Close and Back side by side
-// at the bottom, as in Mood.
+// and how it shows, each a switch, lit while on.
 const SHADE_KEY = 'dotface:singer:shade';
 let shadeOn = (() => { try { return localStorage.getItem(SHADE_KEY) === '1'; } catch { return false; } })();
 let sleeping = false;
@@ -304,8 +317,7 @@ const modesRing = () => [
   { id: 'sleep', icon: sleeping ? '☀️' : '💤', label: sleeping ? 'Wake' : 'Sleep', on: sleeping, run: () => setSleep(!sleeping) },
   // Repeat: the song starts again when it ends.
   { id: 'repeat', icon: '🔁', label: 'Repeat', on: audio.loop, run: () => { audio.loop = !audio.loop; floatRing.set('repeat', { on: audio.loop }); } },
-  closeDisc(),
-  { id: 'back', icon: '↩', label: 'Back', run: () => floatRing.setItems(mainRing()) },
+  backDisc(), // at the bottom
   // Play on: when a song ends, the next built-in one starts.
   { id: 'playon', icon: '🔀', label: 'Play on', on: playOn, run: () => { playOn = !playOn; floatRing.set('playon', { on: playOn }); } },
   // Colour: the next colour scheme of the dots.
@@ -353,18 +365,37 @@ function setSleep(on) {
 }
 const wake = () => setSleep(false);
 // ✕ Close (Phex): a short press folds the ring away (the small singer face);
-// held 1 s (it fills red) the app ends. In the main ring and in Mood.
+// held 1 s (it fills red) the app ends. In the main ring, so also in the inner
+// ring while Mood or Modes is open.
 const closeDisc = () => ({ id: 'close', icon: '✕', label: 'Close', tap: () => singApp()?.fold?.(), run: () => singApp()?.quit?.(), hold: 1 });
-// Mood: the discs become the moods, Close and Back side by side at the bottom; the face takes one at once.
+// Mood: the moods round the inner ring, Back at the bottom; the face takes one at once.
+function pickMood(name) {
+  ringMood = name;
+  core.events.emit('expression:set', { name, intensity: 1, duration: 0.3 });
+  for (const [, , n] of MOODS) floatRing.set(n, { on: n === name });
+}
 const moodRing = () => {
-  const moods = MOODS.map(([icon, label, name]) => ({ id: name, icon, label, on: ringMood === name, run: () => {
-    ringMood = name;
-    core.events.emit('expression:set', { name, intensity: 1, duration: 0.3 });
-    for (const [, , n] of MOODS) floatRing.set(n, { on: n === name });
-  } }));
-  // Close and Back sit at the bottom, either side of half way round the ring (Close on the right, as in the main ring's order).
-  return [...moods.slice(0, 4), closeDisc(), { id: 'back', icon: '↩', label: 'Back', run: () => floatRing.setItems(mainRing()) }, ...moods.slice(4)];
+  const moods = MOODS.map(([icon, label, name]) => ({ id: name, icon, label, on: ringMood === name, run: () => pickMood(name) }));
+  return [...moods.slice(0, 4), backDisc(), ...moods.slice(4)];
 };
+// Steered from the face while the ring is open: a tap = the next mode (Mood,
+// Modes, Mood...), a hold = the next mood (Modes are switches: a hold leaves
+// them alone). The hint shows over the face's chin.
+let ringHint = null;
+const ringNav = createCenterNav({
+  modes: () => [{ id: 'mood', label: 'Mood', noun: 'mood' }, { id: 'modes', label: 'Modes' }],
+  current: () => (ringLayer === 'main' ? null : ringLayer),
+  open: (id) => showLayer(id),
+  choices: (id) => (id === 'mood' ? MOODS.map(([, label, name]) => ({ label, on: () => ringMood === name, go: () => pickMood(name) })) : []),
+  hint: (text) => { ringHint ??= createRingHint({ top: 'calc(50vw + 4vw)', parent: floatRing.el }); ringHint.say(text); }, // in the ring: the folded page hides the rest
+});
+if (overApps) {
+  watchPress(canvas, {
+    enabled: () => !!floatRing?.isOpen && document.documentElement.classList.contains('float-menu'),
+    tap: () => ringNav.nextMode(),
+    hold: () => { navigator.vibrate?.(12); ringNav.nextChoice(); },
+  });
+}
 function ensureFloatRing() {
   floatRing ??= createFloatRing({
     items: mainRing(),
@@ -383,6 +414,7 @@ function ensureFloatRing() {
 }
 function openFloatRing() {
   ensureFloatRing();
+  ringLayer = 'main';
   floatRing.setItems(mainRing());
   if (!ringMood) core.events.emit('expression:set', { name: 'joy', intensity: 0.6, duration: 0.4 }); // glad to see you
   syncFloatRing();
@@ -391,6 +423,7 @@ function openFloatRing() {
 function closeFloatRing() {
   if (!floatRing?.isOpen) return;
   floatRing.close();
+  ringHint?.hide();
   if (!ringMood) core.events.emit('expression:set', { name: 'neutral', intensity: 1, duration: 0.4 });
 }
 // The ring shows what plays: the mic lit while it listens; the card the song, where it is and Play or Pause.

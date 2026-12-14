@@ -10,7 +10,10 @@
 //
 //   const ring = createFloatRing({ items: [{ id, icon, label, run, hold, tap, on }], card });
 //   ring.open() / ring.close()     show it (the page also sets html.float-menu)
-//   ring.setItems(items)           another layer of discs (Mood's moods, Back)
+//   ring.setItems(items)           another layer of discs
+//   ring.setItems(items, { inner, lit })  a mode open (Phex 2026-12-14, ui/center-rings.js):
+//                                  the main discs move in (inner: small, icons only, lit: the
+//                                  open one's id) and the mode's choices go round them
 //   ring.shade(on)                 the halo alone, also while the ring is closed
 //   ring.set(id, { on, icon, label })
 //   ring.button(id)                the disc, for tests
@@ -39,6 +42,11 @@ const CSS = `
     font: 500 10.5px/1.15 var(--font-text); display: flex; flex-direction: column; align-items: center;
     justify-content: center; touch-action: none; animation: pt-ring-pop 0.3s cubic-bezier(.2, 1.2, .5, 1) backwards; }
   .pt-float-ring button.disc b { display: block; font-size: 22px; line-height: 26px; font-weight: normal; }
+  /* The inner ring: the modes, small and icons only, while one is open around them. */
+  .pt-float-ring button.disc.small { --r: calc((50vw - 36px) * 0.64); width: 34px; height: 34px; margin: -17px 0 0 -17px; }
+  .pt-float-ring button.disc.small span { display: none; }
+  .pt-float-ring button.disc.small b { font-size: 16px; line-height: 18px; }
+  .pt-float-ring button.disc.lit { border-color: var(--dot); box-shadow: var(--glow-dot); }
   .pt-float-ring button.disc.on { border-color: var(--dot); background: var(--dot); color: var(--on-dot); box-shadow: var(--glow-dot); }
   .pt-float-ring button.disc:active { background: var(--dot); border-color: var(--dot); color: var(--on-dot); }
   /* The song card: under the ring's square, a night panel with big corners. */
@@ -73,11 +81,13 @@ export function createFloatRing({ items, card = null, doc = document, dotColour 
   const el = doc.createElement('div');
   el.className = 'pt-float-ring';
   let buttons = new Map();
+  let inner = new Map(); // the modes, moved in while one is open
 
-  function disc(item, i, count) {
-    const a = -Math.PI / 2 + (i / count) * Math.PI * 2; // the first at the top, clockwise
+  function disc(item, i, count, small = false) {
+    // The first at the top, clockwise; the small ring half a step on, so its discs sit between the big ones.
+    const a = -Math.PI / 2 + ((i + (small ? 0.5 : 0)) / count) * Math.PI * 2;
     const b = doc.createElement('button');
-    b.className = 'disc';
+    b.className = small ? 'disc small' : 'disc';
     b.dataset.id = item.id;
     b.style.setProperty('--x', Math.cos(a).toFixed(4));
     b.style.setProperty('--y', Math.sin(a).toFixed(4));
@@ -114,10 +124,12 @@ export function createFloatRing({ items, card = null, doc = document, dotColour 
     }
     return b;
   }
-  function setItems(list) {
-    for (const b of buttons.values()) b.remove();
+  function setItems(list, { inner: modes = null, lit = null } = {}) {
+    for (const b of [...buttons.values(), ...inner.values()]) b.remove();
     buttons = new Map(list.map((item, i) => [item.id, disc(item, i, list.length)]));
-    el.prepend(...buttons.values());
+    inner = new Map((modes ?? []).map((item, i, all) => [item.id, disc(item, i, all.length, true)]));
+    for (const [id, b] of inner) b.classList.toggle('lit', id === lit);
+    el.prepend(...buttons.values(), ...inner.values());
   }
   setItems(items);
 
@@ -205,13 +217,14 @@ export function createFloatRing({ items, card = null, doc = document, dotColour 
     get shaded() { return shaded; },
     get isOpen() { return shown; },
     set(id, { on, icon, label } = {}) {
-      const b = buttons.get(id);
+      const b = buttons.get(id) ?? inner.get(id);
       if (!b) return;
       if (on !== undefined) b.classList.toggle('on', !!on);
       if (icon !== undefined) b.querySelector('b').textContent = icon;
       if (label !== undefined) b.querySelector('span').textContent = label;
     },
-    button: (id) => buttons.get(id),
+    button: (id) => buttons.get(id) ?? inner.get(id),
+    small: (id) => inner.get(id), // a disc of the inner ring (tests)
     setItems,
     card: cardEl,
     song({ title = '', sub = '', progress = 0, playing = false } = {}) {

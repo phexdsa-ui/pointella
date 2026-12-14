@@ -1,0 +1,277 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella rings steered from the middle test</title>
+<!--
+  ui/center-rings.js (Phex 2026-12-14, the dice workshop's way, for every
+  ring): the modes on the small inner ring, the open mode's choices round
+  them; a tap on the thing in the middle opens the next mode, a hold walks
+  that mode's pick-one choices (on while held), a short hint over the middle.
+  1. The pieces alone: createCenterNav with made-up modes; watchPress on a
+     div: tap, hold (once, then again every 0.65 s), a drag is neither, the
+     page's own handlers never see a touch it took, and do when it is off.
+  2. The floater (overlay.html, in a browser): with the ring open a tap on
+     the face opens the next group (no poke), Mood's moods walked by a hold,
+     Action not (it DOES things), Look's colours, You's faces, round to the
+     first again; discs still work; closed, a tap pokes the face again.
+  3. The singer's ring over apps (tests/test-sing.html ?overlay): a tap on
+     the face goes Mood, Modes, Mood; a hold walks the moods, not the Modes'
+     switches; the small face still takes a tap as a poke.
+  Phone only: the touches reaching the page (OverlayService and
+  SingerOverlay give every touch to the page while the ring is open).
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  #frames { padding: 0 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+  #pad { width: 120px; height: 120px; border-radius: 50%; background: #1b2647; margin: 8px; }
+</style>
+<pre id="out">running…</pre>
+<div id="pad"></div>
+<div id="frames"></div>
+<script type="module">
+import { createChecks, wait, until, tap, drag, openOverlay, frameErrors, keepStorage, safeCapture } from './test-touch.js';
+import { createCenterNav, watchPress, createRingHint, HOLD_FIRST, HOLD_EVERY } from '../ui/center-rings.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+const holder = document.getElementById('frames');
+const added = [];
+let stopWatch = null;
+
+try {
+  // ======================= 1. the pieces =======================
+  section('the walk: modes and choices');
+  const opened = [];
+  const hints = [];
+  let mode = null;
+  let picked = 'b';
+  const nav = createCenterNav({
+    modes: () => [{ id: 'm1', label: 'Mood', noun: 'mood' }, { id: 'm2', label: 'Games' }, { id: 'm3', label: 'Look', noun: 'colour' }],
+    current: () => mode,
+    open: (id) => { mode = id; opened.push(id); },
+    choices: (id) => (id === 'm1' ? ['a', 'b', 'c'].map((x) => ({ label: x.toUpperCase(), on: () => picked === x, go: () => { picked = x; } })) : []),
+    hint: (text) => hints.push(text),
+  });
+  check('nothing open: a hold does nothing, the hint says what to do', nav.nextChoice() === false && /^Tap the face: a ring\nhold: next choice$/.test(hints.at(-1)), hints.at(-1));
+  nav.nextMode();
+  check('a tap: the first mode opens', mode === 'm1' && opened.join() === 'm1');
+  check('... the hint names it and what it has picked', hints.at(-1) === 'Mood: B\nhold: next mood', hints.at(-1));
+  nav.nextChoice();
+  check('a hold: the next choice, from the one picked', picked === 'c' && hints.at(-1) === 'Mood: C\nhold: next mood', hints.at(-1));
+  nav.nextChoice();
+  check('... after the last, the first', picked === 'a');
+  nav.nextMode();
+  check('a tap: the next mode', mode === 'm2');
+  check('... a mode that does things: a hold leaves it alone and the hint says tap a disc',
+    nav.nextChoice() === false && picked === 'a' && hints.at(-1) === 'Games\ntap a disc', hints.at(-1));
+  nav.nextMode(); nav.nextMode();
+  check('after the last mode, the first again', opened.join() === 'm1,m2,m3,m1', opened.join());
+  const die = createCenterNav({ modes: () => [{ id: 'x', label: 'Shape' }], current: () => null, open() {}, hint: (s) => hints.push(s), what: 'die' });
+  die.say();
+  check('the middle\'s name in the hint (the dice: "die")', /Tap the die/.test(hints.at(-1)), hints.at(-1));
+
+  section('the touch: tap, hold, drag');
+  const pad = document.getElementById('pad');
+  let taps = 0, holds = 0, theirs = 0, on = true;
+  pad.addEventListener('pointerdown', () => { theirs++; });
+  pad.addEventListener('pointerup', () => { theirs++; });
+  stopWatch = watchPress(pad, { enabled: () => on, tap: () => { taps++; }, hold: () => { holds++; } });
+  await tap(pad);
+  check('a tap: tap, no hold', taps === 1 && holds === 0);
+  check('... the page\'s own handlers never saw it', theirs === 0, theirs);
+  await tap(pad, { hold: HOLD_FIRST * 1000 + 120 });
+  check('a hold: one step, no tap', taps === 1 && holds === 1, `${taps} ${holds}`);
+  await tap(pad, { hold: (HOLD_FIRST + HOLD_EVERY * 2) * 1000 + 150 });
+  check('held on: a step now and then every 0.65 s (3 in 1.75 s)', holds === 4, holds);
+  await wait(800);
+  check('... and none after the finger lifts', holds === 4, holds);
+  const r = pad.getBoundingClientRect();
+  await drag(pad, { x: r.left + 60, y: r.top + 60 }, { x: r.left + 100, y: r.top + 100 }, { ms: 700 });
+  check('a drag: neither tap nor hold', taps === 1 && holds === 4, `${taps} ${holds}`);
+  on = false;
+  await tap(pad);
+  check('switched off: the page\'s own handlers get the touch, nothing else', taps === 1 && theirs === 2, `${taps} ${theirs}`);
+  stopWatch();
+  stopWatch = null;
+  on = true;
+  await tap(pad);
+  check('stopped: nothing taken any more', taps === 1 && theirs === 4);
+
+  section('the hint');
+  const hint = createRingHint({ top: '10px', seconds: 0.4 });
+  added.push(hint.el);
+  hint.say('Mood: Happy');
+  await until(() => /Fredoka/.test(getComputedStyle(hint.el).fontFamily), 3000); // the brand sheet loads
+  const look = getComputedStyle(hint.el);
+  check('a brand pill: round, Fredoka, night', look.borderRadius !== '0px' && /Fredoka/.test(look.fontFamily) && hint.text === 'Mood: Happy', `${look.borderRadius} ${look.fontFamily}`);
+  check('... touches go through it', look.pointerEvents === 'none');
+  await wait(700);
+  check('... gone after a moment', hint.text === '');
+
+  // ======================= 2. the floater =======================
+  section('the floater: the ring steered from the face');
+  const frame = await openOverlay({ query: '?idle=0&dots=4000', parent: holder });
+  const win = frame.contentWindow, doc = frame.contentDocument;
+  const has = (cls) => doc.documentElement.classList.contains(cls);
+  const labelOf = (b) => b.textContent.slice(b.querySelector('b')?.textContent.length ?? 0).trim();
+  const labels = () => [...doc.querySelectorAll('#menu button:not(.small)')].map(labelOf);
+  const lit = () => [...doc.querySelectorAll('#menu button:not(.small).lit')].map(labelOf);
+  const smallLit = () => [...doc.querySelectorAll('#menu button.small.lit')].map((b) => b.textContent.trim());
+  const hintText = () => (doc.querySelector('.pt-ring-hint.show')?.textContent ?? '');
+  const canvas = doc.getElementById('c');
+  const kicks = [];
+  const core = win.dotface.events ? { events: win.dotface.events() } : null;
+  core?.events.on('touch:kick', (e) => kicks.push(e));
+  const face = async (hold = 0) => { await tap(canvas, { win, hold, at: middleOf(canvas) }); await wait(hold ? 200 : 600); };
+  const middleOf = (el) => { const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; };
+  check('the floater loads', !!win.dotface);
+  await tap(canvas, { win, hold: 800 });
+  await until(() => has('open'), 2000);
+  await wait(700);
+  check('a long press opens the ring: the groups', labels().includes('Mood') && labels().includes('Games'), labels().join());
+  let poked = kicks.length;
+  await face();
+  check('a tap on the face: the first group (You) opens round the main ring, now small', labels().includes('Male') && smallLit().length === 1, labels().join());
+  check('... it is not a poke', kicks.length === poked);
+  check('... the hint names it', /^You: .*\nhold: next face$/.test(hintText()), hintText());
+  const hintBox = () => doc.querySelector('.pt-ring-hint.show')?.getBoundingClientRect();
+  const smallBoxes = () => [...doc.querySelectorAll('#menu button.small')].map((b) => b.getBoundingClientRect());
+  const hits = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  await wait(300);
+  check('... seen over the face, inside the small ring: it covers none of its discs',
+    hintBox()?.width > 0 && !smallBoxes().some((b) => hits(hintBox(), b)), JSON.stringify(hintBox()));
+  const faceBefore = labels().filter((l) => ['Neutral', 'Male', 'Female', 'Elder'].includes(l));
+  const litFace = lit()[0];
+  await face(HOLD_FIRST * 1000 + 120);
+  const litNow = lit()[0];
+  check('a hold: the next built-in face, lit', litNow && litNow !== litFace && faceBefore.includes(litNow), `${litFace} -> ${litNow}`);
+  check('... and the ring stays open', has('open') && has('menu'));
+  await face();
+  check('a tap: the next group, Mood, with its moods', labels().includes('Happy') && labels().includes('Back'), labels().join());
+  check('... "none yet" before one is picked', hintText() === 'Mood: none yet\nhold: next mood', hintText());
+  let moods = 0;
+  const stopMoods = core?.events.on('expression:set', () => { moods++; });
+  await face(HOLD_FIRST * 1000 + 120);
+  const firstMood = lit()[0];
+  check('a hold: the first mood, lit, the hint says which', !!firstMood && hintText() === `Mood: ${firstMood}\nhold: next mood`, `${firstMood} / ${hintText()}`);
+  await face((HOLD_FIRST + HOLD_EVERY) * 1000 + 150);
+  check('held on: two more moods', lit()[0] && lit()[0] !== firstMood && labels().indexOf(lit()[0]) === labels().indexOf(firstMood) + 2, `${firstMood} -> ${lit()[0]}`);
+  check('... the face took them', moods >= 2 || !core, moods);
+  stopMoods?.();
+  await face();
+  check('a tap: Action', labels().includes('Sleep') && labels().includes('Mic'), labels().join());
+  const actionLabels = labels().join();
+  await face(HOLD_FIRST * 1000 + 120);
+  check('a hold on Action does nothing (it would start things): no switch changed', labels().join() === actionLabels, labels().join());
+  check('... the hint says tap a disc', hintText() === 'Action\ntap a disc', hintText());
+  await face();
+  check('a tap: Look, its colours', labels().includes('Amber'), labels().join());
+  const scheme = win.dotface.scheme();
+  await face(HOLD_FIRST * 1000 + 120);
+  check('a hold: the next colour, on the face', win.dotface.scheme() !== scheme && /^Look: /.test(hintText()), `${scheme} -> ${win.dotface.scheme()} / ${hintText()}`);
+  win.dotface.menu(false); // (put the colour back below)
+  core?.events.emit('colors:scheme', { name: scheme });
+  await wait(300);
+  await tap(canvas, { win, hold: 800 });
+  await until(() => has('open'), 2000);
+  await wait(700);
+  const groups = labels().filter((l) => l !== 'Music'); // Music is a button, not a group
+  let seen = [];
+  for (let i = 0; i < groups.length + 1; i++) {
+    await face();
+    seen.push(doc.querySelector('#menu button.small.lit') ? labels().join('|') : '');
+  }
+  check(`taps go round every group and back to the first (${groups.length} groups)`, seen[0] === seen[groups.length] && new Set(seen.slice(0, groups.length)).size === groups.length,
+    seen.map((s) => s.split('|')[0]).join());
+  const back = [...doc.querySelectorAll('#menu button:not(.small)')].find((b) => labelOf(b) === 'Back');
+  await tap(back, { win });
+  await wait(900);
+  check('discs still work: Back to the main ring', labels().includes('Games') && !doc.querySelector('#menu button.small'), labels().join());
+  await tap([...doc.querySelectorAll('#menu button')].find((b) => labelOf(b) === 'Mood'), { win });
+  await wait(900);
+  await tap([...doc.querySelectorAll('#menu button:not(.small)')].find((b) => labelOf(b) === 'Calm'), { win });
+  await wait(600);
+  check('a mood tapped closes the ring, as before', !has('menu'));
+  check('... the hint goes with it', hintText() === '');
+  poked = kicks.length;
+  await tap(canvas, { win, at: middleOf(canvas) });
+  await wait(300);
+  check('ring closed: a tap pokes the face again', kicks.length === poked + 1 || !core, `${poked} -> ${kicks.length}`);
+  check('no errors in the floater', frameErrors(frame).length === 0, frameErrors(frame).join(' | '));
+  frame.remove();
+
+  // ======================= 3. the singer's ring =======================
+  section('the singer\'s ring over apps');
+  const W = 324, H = W + 150;
+  const sf = document.createElement('iframe');
+  Object.assign(sf.style, { width: `${W}px`, height: `${H}px`, border: '1px solid #345', display: 'block', margin: '8px 0',
+    background: 'linear-gradient(160deg, #556, #334 50%, #a55)' });
+  sf.src = new URL('./test-sing.html?app&overlay&dots=3000', import.meta.url).href;
+  holder.append(sf);
+  check('the singer page loads', await until(() => sf.contentWindow?.singerFloat && sf.contentWindow.__live, 20000));
+  const sw = sf.contentWindow, sd = sf.contentDocument;
+  safeCapture(sw);
+  sw.AndroidSing = Object.fromEntries(['unfold', 'fold', 'close', 'quit', 'big', 'toast', 'perfStats'].map((n) => [n, () => (n === 'perfStats' ? '{}' : undefined)]));
+  const sc = sw.__live.core;
+  const heard = [];
+  for (const type of ['expression:set', 'touch:kick', 'lipsync:mic', 'facetrack:start', 'colors:scheme']) sc.events.on(type, (e) => heard.push([type, e]));
+  const outer = () => [...sd.querySelectorAll('.pt-float-ring.open button.disc:not(.small)')].map((b) => b.dataset.id);
+  const smallOn = () => sd.querySelector('.pt-float-ring.open button.disc.small.lit')?.dataset.id ?? null;
+  const shint = () => (sd.querySelector('.pt-ring-hint.show')?.textContent ?? '');
+  const sCanvas = sd.getElementById('c');
+  const at = { x: W / 2, y: W / 2 };
+  const sface = async (hold = 0) => { await tap(sCanvas, { win: sw, hold, at }); await wait(hold ? 200 : 300); };
+  sw.singerFloat('menu');
+  await wait(500);
+  check('the ring opens on its six main discs', outer().join() === 'full,mood,music,close,modes,small', outer().join());
+  let n = heard.length;
+  await sface();
+  check('a tap on the face: Mood opens round the main discs (moved in, Mood lit)', outer().includes('joy') && smallOn() === 'mood', `${outer().join()} / ${smallOn()}`);
+  check('... not a poke', !heard.slice(n).some(([t]) => t === 'touch:kick'));
+  check('... the hint', shint() === 'Mood: none yet\nhold: next mood', shint());
+  await wait(300);
+  const sh = sd.querySelector('.pt-ring-hint.show');
+  const shBox = sh?.getBoundingClientRect();
+  check('... seen (the folded page hides other things), inside the small ring, covering none of its discs',
+    sh && getComputedStyle(sh).display !== 'none' && shBox.width > 0
+      && ![...sd.querySelectorAll('.pt-float-ring.open button.disc.small')].some((b) => { const r = b.getBoundingClientRect(); return shBox.left < r.right && r.left < shBox.right && shBox.top < r.bottom && r.top < shBox.bottom; }),
+    JSON.stringify(shBox));
+  n = heard.length;
+  await sface(HOLD_FIRST * 1000 + 120);
+  const set1 = heard.slice(n).filter(([t]) => t === 'expression:set').map(([, e]) => e.name);
+  check('a hold: the first mood (Calm), its disc lit', set1.at(-1) === 'neutral' && sd.querySelector('button.disc[data-id="neutral"]').classList.contains('on'), set1.join());
+  n = heard.length;
+  await sface((HOLD_FIRST + HOLD_EVERY) * 1000 + 150);
+  const set2 = heard.slice(n).filter(([t]) => t === 'expression:set').map(([, e]) => e.name);
+  check('held on: Happy, then Wow', set2.join() === 'joy,surprise' && /^Mood: Wow\n/.test(shint()), `${set2.join()} / ${shint()}`);
+  await sface();
+  check('a tap: Modes', outer().includes('mirror') && smallOn() === 'modes', outer().join());
+  n = heard.length;
+  await sface(HOLD_FIRST * 1000 + 120);
+  check('a hold on Modes switches nothing (mic, camera, colour)', !heard.slice(n).some(([t]) => ['lipsync:mic', 'facetrack:start', 'colors:scheme'].includes(t)) && shint() === 'Modes\ntap a disc', shint());
+  await sface();
+  check('a tap: Mood again', outer().includes('joy') && smallOn() === 'mood');
+  await tap(sd.querySelector('.pt-float-ring.open button.disc.small[data-id="mood"]'), { win: sw });
+  await wait(100);
+  check('the lit small Mood tapped: back to the main discs', outer().join() === 'full,mood,music,close,modes,small', outer().join());
+  sw.singerFloat('small');
+  await wait(300);
+  check('small again: the hint goes', shint() === '');
+  n = heard.length;
+  const mid = middleOf(sCanvas);
+  await tap(sCanvas, { win: sw, at: mid });
+  check('the small face: a tap pokes it, as before', await until(() => heard.slice(n).some(([t]) => t === 'touch:kick'), 1500));
+  sf.remove();
+} catch (err) {
+  check(`no error: ${err.message}`, false, err.stack?.split('\n')[1]);
+} finally {
+  stopWatch?.();
+  for (const el of added) el.remove();
+  holder.textContent = '';
+  restore();
+  t.done();
+}
+</script>

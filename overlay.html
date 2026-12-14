@@ -282,6 +282,7 @@ import { startHeartbeat, crashSection } from './src/app/heartbeat.js';
 import { createSpot } from './src/app/spot.js';
 import { createOops } from './src/app/oops.js';
 import { createMonitor } from './ui/perf-hud.js';
+import { createCenterNav, watchPress, createRingHint } from './ui/center-rings.js';
 
 const q = new URLSearchParams(location.search);
 const num = (key, fallback, min, max) => {
@@ -353,7 +354,7 @@ core.events.on('colors:changed', ({ name }) => { try { localStorage.setItem(SCHE
 // while after an expression was picked in the menu.
 let menuOpen = false;
 let holdMood = 0; // seconds left before the drift may change the mood again
-const state = { sleeping: false, singing: false, wandering: false, walkX: 0, me: false, person: false, face: 'neutral', mic: false, listen: false };
+const state = { sleeping: false, singing: false, wandering: false, walkX: 0, me: false, person: false, face: 'neutral', mic: false, listen: false, mood: null };
 const setFace = (name, intensity = 1, hold = 25) => {
   holdMood = hold;
   core.events.emit('expression:set', { name, intensity, duration: 0.3 });
@@ -890,7 +891,9 @@ if (idle) {
 // Add an entry to a ring to grow the menu; the ring spaces them out by itself.
 // icon and label may be functions (for switches). stay: the menu stays open
 // after it. ring: opens that ring instead. app: only in the overlay app.
-const mood = (icon, label, name) => ({ icon, label, act: () => { sleep(false); stopSinging(); setFace(name); } });
+// pick: one of a group's pick-one choices, so a hold on the face walks it (ui/center-rings.js).
+const mood = (icon, label, name) => ({ icon, label, pick: true, on: () => state.mood === name,
+  act: () => { sleep(false); stopSinging(); state.mood = name; setFace(name); } });
 const back = { icon: '↩', label: 'Back', ring: 'main', back: true };
 // ✕ Close (Phex): a short press closes the menu; held 1 s (it fills red) the
 // app ends. It sits at the bottom of the main ring and of the game's ring, so
@@ -906,10 +909,10 @@ const FILTERS = {
 // The full main ring: groups; each opens its own circle around the main one,
 // which moves a layer in (layersOf below).
 const FULL = [
-    { icon: '🙋', label: 'You', ring: 'you', feature: 'you' },
-    { icon: '🎭', label: 'Mood', ring: 'moods', feature: 'moods' },
+    { icon: '🙋', label: 'You', ring: 'you', feature: 'you', noun: 'face' },
+    { icon: '🎭', label: 'Mood', ring: 'moods', feature: 'moods', noun: 'mood' },
     { icon: '🎬', label: 'Action', ring: 'action', feature: 'action' },
-    { icon: '🎨', label: 'Look', ring: 'look', feature: 'look' },
+    { icon: '🎨', label: 'Look', ring: 'look', feature: 'look', noun: 'colour' },
     { icon: '🎮', label: 'Games', ring: 'games', feature: 'games' },
     // Singer: Sing along, everything of tests/test-sing.html.
     { icon: '🎤', label: 'Singer', ring: 'singer', feature: 'singer' },
@@ -968,7 +971,7 @@ const RINGS = {
     { icon: () => (state.me ? '📷' : '🤳'), label: () => (state.me ? 'Not me' : 'Me'), act: () => me(!state.me) },
     // The face: a built-in one (a tap on it also drops your own), or yours from the camera.
     ...Object.entries(FACES).map(([name, f]) => ({ icon: f.emoji, label: f.label,
-      on: () => !state.person && state.face === name, act: () => core.events.emit('face:set', { name }), stay: true })),
+      on: () => !state.person && state.face === name, act: () => core.events.emit('face:set', { name }), stay: true, pick: true })),
     { icon: '📸', label: 'My face', on: () => state.person, act: () => myFace(), stay: true },
     back,
   ],
@@ -1001,7 +1004,7 @@ const RINGS = {
   look: () => [
     ...dots.schemes().map((name) => ({
       icon: swatch(name), label: name === 'person' ? 'Mine' : name[0].toUpperCase() + name.slice(1),
-      on: () => dots.scheme === name, act: () => core.events.emit('colors:scheme', { name }), stay: true,
+      on: () => dots.scheme === name, act: () => core.events.emit('colors:scheme', { name }), stay: true, pick: true,
     })),
     { icon: '🌗', label: () => `Dark ${Math.round(darkness * 100)}%`, act: nextDarkness, stay: true },
     back,
@@ -1098,6 +1101,34 @@ quick = createQuick({
   close: () => closeMenu(),
 });
 if (tools.mode) quick.mark(); // the list chosen last: its colour and circle from the start
+
+// ---------- the ring steered from the face (ui/center-rings.js) ----------
+// With the ring open (Phex 2026-12-14, as the dice workshop): the groups are
+// the modes (the small inner ring once one is open), a tap on the face opens
+// the next group around them; a hold walks that group's pick-one choices
+// (Mood's moods, Look's colours, You's faces) and goes on while held. Groups
+// that DO things (Games, Action, Settings...) only answer their discs. A
+// short hint over the face says where you are.
+const usable = (item) => (!item.app || !!app) && !OFF.has(item.feature);
+const ringHint = createRingHint({ parent: document.body });
+const modes = () => value(RINGS.main).filter((it) => usable(it) && it.ring && it.ring !== 'main' && !it.back)
+  .map((it) => ({ id: it.ring, label: it.label, noun: it.noun, item: it }));
+const nav = createCenterNav({
+  modes,
+  current: () => (ringName === 'main' ? null : modes().some((m) => m.id === ringName) ? ringName : (GROUP[ringName] ?? ringName)),
+  open: (id) => { const m = modes().find((x) => x.id === id); m?.item.act?.(); swapRing(id); },
+  choices: (id) => (value(RINGS[id]) ?? []).filter((c) => usable(c) && c.pick)
+    .map((c) => ({ label: c.label, on: c.on, go: () => { c.act(); painters.forEach((paint) => paint()); } })),
+  hint(text) {
+    ringHint.el.style.top = `calc(50% + ${Math.round(ringFace * 0.04)}px)`; // over the face's mouth, inside the small ring
+    ringHint.say(text.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"'));
+  },
+});
+watchPress(canvas, {
+  enabled: () => menuOpen && !closingMenu && !quick.open && !game,
+  tap: () => nav.nextMode(),
+  hold: () => { navigator.vibrate?.(12); nav.nextChoice(); },
+});
 
 // Settings › Report: the monitor's numbers to Downloads (pointella-perf-....txt),
 // with the crash watchdog's log after them; the log alone (pointella-crashes-....txt)
@@ -1270,11 +1301,7 @@ function layoutRing(faceWidth, name = 'main') {
         if (item.hold) return; // acts once held long enough (holdToAct)
         if (item.ring) { // swap rings: the buttons fold in and pop out again
           item.act?.(); // a ring can need something first (the Tools game picker)
-          root.classList.remove('open');
-          setTimeout(() => {
-            layoutRing(ringFace, item.ring === name && !item.again ? 'main' : item.ring); // Games again: back
-            requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('open')));
-          }, 120);
+          swapRing(item.ring === name && !item.again ? 'main' : item.ring); // Games again: back
           return;
         }
         item.act();
@@ -1284,6 +1311,16 @@ function layoutRing(faceWidth, name = 'main') {
       menuEl.append(b);
     });
   }
+}
+
+// Another ring: the buttons fold in and pop out again.
+function swapRing(name) {
+  ringName = name; // at once: a tap on the face right after goes on from here
+  root.classList.remove('open');
+  setTimeout(() => {
+    layoutRing(ringFace, name);
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('open')));
+  }, 120);
 }
 
 // ---------- the halo ----------
@@ -1389,6 +1426,7 @@ const dotface = {
       else showRing();
     } else {
       root.classList.remove('menu', 'open');
+      ringHint.hide();
       quick.reset();
       state.full = false; // game mode: the next menu opens on the game's ring again
     }
@@ -1410,6 +1448,7 @@ const dotface = {
   gameStart,
   game: () => game, // the game playing now (tests)
   scheme: () => dots.scheme, // the dots' colour now (tests: game mode's lists tint it)
+  events: () => core.events, // tests (ring steered from the face: no poke, the moods)
   quickChosen: () => quick.chosen, // the list a short tap opens in game mode (tests)
   quickForget: () => quick.forget(), // as a hold does (tests)
   // The app threw the window: vx, vy in screen short sides a second (y down).
