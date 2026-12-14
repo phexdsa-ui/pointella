@@ -696,7 +696,9 @@ function maskGeo(){const [GU,GV]=HEAD_AT.grid,n=GU+1,G=HEAD_GRID,rest=[],open=[]
  const deepGlow=new THREE.Mesh(new THREE.CircleGeometry(1,24),new THREE.MeshBasicMaterial({color:0x408cff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));deepGlow.position.set(m[0]/1000,m[1]/1000,m[2]/1000-.04);deepGlow.scale.set(HEAD_AT.mw/1000*.6,gap*.3,1);bust.add(deepGlow);tower.mouthGlow=deepGlow;
  const pts=new THREE.Points(headGeo(),headMat());pts.name='dots';pts.raycast=()=>{};pts.frustumCulled=false;pts.onBeforeRender=function(rd,sc,cam,geo,mat){dotsOnBefore.call(this,rd,sc,cam,geo,mat);mat.uniforms.uPoke.value.copy(tower.poke);mat.uniforms.uPokeT.value=tower.holding?0:(performance.now()-tower.pokeAt)/1000};bust.add(pts);
  tower.head=HEAD;tower.mask=mask;tower.poke=new THREE.Vector3(0,0,9);tower.pokeAt=-1e9;tower.g.visible=false}
-function towerEyes(){tower.eyes.forEach(m=>tower.g.remove(m));tower.eyes=[];const ts=dice.map(d=>d.T);if(!ts.length)return;
+// Phex: "dices in the eyes dont update" - the eyes are the first two dice on the table, rebuilt when those change
+const eyeTypes=()=>{const L=dice.filter(d=>!d.extra);return (L.filter(d=>!d.aside).length?L.filter(d=>!d.aside):L).map(d=>d.T)};
+function towerEyes(){tower.eyes.forEach(m=>tower.g.remove(m));tower.eyes=[];const ts=eyeTypes();tower.eyeKey=ts.slice(0,2).map(T=>T.id).join();if(!ts.length)return;
  [HEAD_AT.eyeL,HEAD_AT.eyeR].forEach((e,k)=>{const T=ts[Math.min(k,ts.length-1)],S=shape(T.shape),m=new THREE.Mesh(S.geo,materials(T));dress(m,T);m.userData.s=.11*HS/S.R;m.scale.setScalar(m.userData.s);
   m.position.copy(hp([e[0],e[1],e[2]-10]));m.userData.spin=rnd(0,6);m.rotation.set(rnd(0,6),rnd(0,6),0);tower.g.add(m);tower.eyes.push(m)})}
 function towerPlace(){const b=tower.bust;b.rotation.copy(HROT);b.scale.setScalar(HS);b.position.y=HLIFT;tower.head=HEAD;
@@ -864,6 +866,10 @@ const PCOL=['#408cff','#ff8a5c','#5ef0a0','#ffd166','#b388eb','#4fd1ff','#ff5c9a
 const MARK_STYLES=[['dots','Dots'],['big','Big dots'],['double','Double'],['glow','Glow'],['none','None']];
 function markLook(T){const mk=T.mark||{},st=mk.style||'dots';let c=mk.col&&mk.col!='die'?mk.col:T.body;const l=lumOf(c||'#000');if(!c||l>.85||l<.12)c='#408cff';return{st,c}}
 function markEl(T){const {st,c}=markLook(T);if(st=='none')return null;const m=document.createElement('div');m.className='rring s-'+st;m.style.setProperty('--rc',c);m.setAttribute('aria-hidden','true');return m}
+// keep the result rings on their dice whenever a frame is drawn (the view eases after a size change, the head moves the camera…)
+function placeMarks(){const t=$('table'),W=t.clientWidth,H=t.clientHeight;t.querySelectorAll('.rring').forEach(m=>{const d=m._d;if(!d)return;
+ const v=(m._top?topPoint(d):d.mesh.position.clone()).project(camera);m.style.left=((v.x+1)/2*W)+'px';m.style.top=((1-v.y)/2*H)+'px'})}
+function topPoint(d){const F=topFace(d);return d.mesh.position.clone().add(va.copy(F.n).applyQuaternion(bq(d)).multiplyScalar(F.d*.98))}
 function marks(){const t=$('table');t.querySelectorAll('.mark,.pick,.owner,.chg,.rring').forEach(m=>m.remove());
  // Phex: "the markers are not centered": marks sit in the table's padding box, the same box the canvas fills (not the border box)
  const r={width:t.clientWidth,height:t.clientHeight},pl=R().players;
@@ -871,7 +877,7 @@ function marks(){const t=$('table');t.querySelectorAll('.mark,.pick,.owner,.chg,
  // (Phex: painted number discs "look ugly")
  if(!rolling&&rolls)dice.forEach(d=>{if(d.aside||d.reroll||!d.locked||d.S.box||d.S.vertex||d.face==null)return;   // only dice whose result is final (locked): a die still being knocked moves on
  const f=valueOf(d);if(f==null||String(f).trim()==='')return;
-  const m=markEl(d.T);if(!m)return;const F=topFace(d),c=d.mesh.position.clone().add(va.copy(F.n).applyQuaternion(bq(d)).multiplyScalar(F.d*.98)),v=c.project(camera);m.dataset.v=faceLabel(f);
+  const m=markEl(d.T);if(!m)return;const F=topFace(d),c=d.mesh.position.clone().add(va.copy(F.n).applyQuaternion(bq(d)).multiplyScalar(F.d*.98)),v=c.project(camera);m.dataset.v=faceLabel(f);m._d=d;m._top=true;
   m.style.left=((v.x+1)/2*r.width)+'px';m.style.top=((1-v.y)/2*r.height)+'px';t.appendChild(m)});
  dice.forEach(d=>{if(d.aside)return;const v=d.mesh.position.clone().project(camera),x=((v.x+1)/2*r.width)+'px',y=((1-v.y)/2*r.height)+'px';
   if(d.owner!=null){const m=document.createElement('div');m.className='owner';m.style.setProperty('--oc',PCOL[d.owner%8]);m.style.left=x;m.style.top=y;m.innerHTML='<span>'+esc(pl[d.owner]||'')+'</span>';t.appendChild(m)}
@@ -913,7 +919,7 @@ function frameStep(now){
  // a die waiting in the head is always spat out, whatever happened to the tower meanwhile
  if(tower.on||tower.q.length){towerStep(now);if(tower.q.length||now-tower.fall<400||now-tower.back<400)dirty=true}
  if(now-lastDots>33&&(tower.on||dice.some(d=>!d.aside&&d.mesh.children.length))){lastDots=now;dirty=true}
- if(dirty){dice.forEach(d=>{d.mesh.visible=!d.aside&&!d.inTower;d.mesh.position.copy(d.body.position);d.mesh.quaternion.copy(d.body.quaternion)});renderer.render(scene,camera);dirty=false}
+ if(dirty){dice.forEach(d=>{d.mesh.visible=!d.aside&&!d.inTower;d.mesh.position.copy(d.body.position);d.mesh.quaternion.copy(d.body.quaternion)});renderer.render(scene,camera);dirty=false;placeMarks()}
  }
 
 // ---------- still pictures (aside tray, lists) ----------
@@ -972,6 +978,7 @@ function openPrePop(i,btn){closePrePop();const t=$('table'),r=btn.getBoundingCli
  el.addEventListener('contextmenu',e=>e.preventDefault());
  document.addEventListener('pointerdown',e=>{if(prePop&&!prePop.contains(e.target))closePrePop()},true)}
 function ui(){{const n=dice.filter(d=>!d.extra).length,bn=document.getElementById('diceN');if(bn)bn.textContent=n}presetsUi();
+ if(tower.on&&tower.eyeKey!==eyeTypes().slice(0,2).map(T=>T.id).join()){towerEyes();dirty=true}
  $('table').classList.toggle('moving',rolling);const leaning=dice.some(d=>!d.aside&&d.reroll),set=curSet(),r=R(),free=!!r.free,h=r.help,ta=dice.filter(d=>!d.aside),as=dice.filter(d=>d.aside),multi=r.players.length>1;
  $('title').textContent=set.name;document.title=set.name+' · Dice games';
  $('asideBox').hidden=r.asideMax<1||!dice.some(d=>d.aside);
@@ -1032,7 +1039,7 @@ function putBack(d,quiet){
 // ---------- tap on the 3D table ----------
 const ray=new THREE.Raycaster();let downAt=null;
 // Phex: "size of all to roll dices should be adjustable. all at once" - two fingers pinch the die size (same as ⤢ Dice), kept on this device
-function setDiceSize(v){const [lo,hi]=TV_LIM.dice;v=Math.min(hi,Math.max(lo,Math.round(v*20)/20));if(v===TV.dice)return;TV.dice=v;const set=curSet();if(set){set.diceSize=v;save()}layout();applyTV();towerUpdate();sizeUi();dirty=true}
+function setDiceSize(v){const [lo,hi]=TV_LIM.dice;v=Math.min(hi,Math.max(lo,Math.round(v*20)/20));if(v===TV.dice)return;TV.dice=v;const set=curSet();if(set){set.diceSize=v;save()}layout();applyTV();towerUpdate();sizeUi();marks();dirty=true}   // Phex: "zooming in or out displaces the marks": marks follow
 function sizeUi(){const th=$('sizeThumb'),tr=$('sizeTrack');if(!th)return;const [lo,hi]=TV_LIM.dice,f=(TV.dice-lo)/(hi-lo);th.style.top=((1-f)*100)+'%';tr.setAttribute('aria-valuenow',Math.round(TV.dice*100))}
 {const bar=$('sizeBar'),tr=$('sizeTrack');let drag=false;
  const at=e=>{const r=tr.getBoundingClientRect(),[lo,hi]=TV_LIM.dice,f=1-Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));setDiceSize(lo+f*(hi-lo))};
@@ -1670,10 +1677,10 @@ if(START&&!store.sets.some(g=>g.id===START)){const d=DEFAULT_SETS.find(g=>g.id==
 await Promise.all([JADE,...store.custom.map(t=>t.texture)].map(loadImg));
 if(START&&store.sets.some(g=>g.id===START))play(START);
 else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playing);else showLauncher();
-new ResizeObserver(layout).observe(table);
+new ResizeObserver(()=>{layout();if(dice.length)marks()}).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
-window.__dice={get box(){return box},topPoint:d=>{const F=topFace(d);return d.mesh.position.clone().add(va.copy(F.n).applyQuaternion(bq(d)).multiplyScalar(F.d*.98))},markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
+window.__dice={get box(){return box},topPoint,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
 </script>
 </body>
 </html>
