@@ -80,6 +80,13 @@ async function tapDie(i) {
   await tap(table, { win: win(), at: { x, y } });
   await wait(200);
 }
+// Hold a finger on a die: its ring opens round it (take it away, one more, other colours).
+async function holdDie(i) {
+  const d = D().dice[i], v = d.mesh.position.clone().project(D().camera), r = $('table').getBoundingClientRect();
+  await tap($('table'), { win: win(), hold: 600, at: { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } }); await wait(200);
+  return doc().getElementById('dicering');
+}
+const ringBtn = (label) => [...(doc().getElementById('dicering')?.querySelectorAll('[data-out],[data-mid]') || [])].find((b) => (b.getAttribute('aria-label') || '').startsWith(label));
 // Where every die on the table is and how it is turned, to see that nothing moved.
 const pose = (d) => [...d.body.position.toArray(), ...d.body.quaternion.toArray()].map((v) => v.toFixed(5)).join();
 const poses = (skip) => D().dice.filter((d) => !d.aside && d !== skip).map(pose);
@@ -292,15 +299,20 @@ try {
   const tapRole = (i) => press($('roleSeg').querySelector(`[data-role="${i}"]`));
   await press($('home'));
   await press(doc().querySelector('[data-play=h1]'));
-  check('Hit dice: six D6 and a dice count stepper', D().dice.length === 6 && !$('poolBar').hidden && $('poolBar').querySelector('[data-pooln]').textContent === '6');
-  await press($('poolBar').querySelector('[data-pool$=":1"]'));
+  check('Hit dice: six D6', D().dice.length === 6);
+  // Phex: "the +/- makes little sense" - no stepper; hold a die for its ring instead
+  check('... no +/− stepper on the table', $('poolBar').hidden);
+  await press($('roll')); await settled();
+  check('hold a die: a ring opens on it', !!await holdDie(clearDie()) && doc().getElementById('dicering').classList.contains('ondie'));
+  await press(ringBtn('One more')); await settled();
+  await press(ringBtn('Close'));
   {
     // Phex: a larger table, and the buttons from below inside it, down its top right side
     const tb = $('table').getBoundingClientRect(), rl = $('rail').getBoundingClientRect();
     check('the table fills most of the screen', tb.height > win().innerHeight * .65, `${Math.round(tb.height)} of ${win().innerHeight}`);
-    check('... the dice count, the rerolls and the hidden roll sit inside it, down the top right side', ['poolBar', 'rrBar', 'hideBtn'].every((id) => $('rail').contains($(id))) && $('table').contains($('rail')) && rl.right <= tb.right && rl.left > tb.left + tb.width * .7 && rl.top < tb.top + tb.height * .25);
+    check('... the dice count, the rerolls and the hidden roll sit inside it, down the top right side', ['diceBtn', 'rrBar', 'hideBtn'].every((id) => $('rail').contains($(id))) && $('table').contains($('rail')) && rl.right <= tb.right && rl.left > tb.left + tb.width * .7 && rl.top < tb.top + tb.height * .25);
   }
-  check('+ makes it seven dice', D().dice.length === 7 && $('poolBar').querySelector('[data-pooln]').textContent === '7');
+  check('... +1 there makes it seven dice', D().dice.length === 7 && $('diceN').textContent === '7');
   await press($('roll')); await settled();
   const hitsNow = () => D().dice.filter((d) => Number(/\d+/.exec(D().valueOf(d))[0]) >= 5).length;
   check('the line on top counts hits at 5+', readout() === `Hits ${hitsNow()}`, readout());
@@ -403,7 +415,9 @@ try {
     const d = D().dice[0], old = pipN(d), v = d.mesh.position.clone().project(D().camera), r = $('table').getBoundingClientRect();
     await tap($('table'), { win: win(), hold: 600, at: { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } });
     await wait(150);
-    check('holding a die opens its faces', !!doc().getElementById('facepick'));
+    check('holding a die opens its ring, with ✎ to set its face', !!ringBtn('Set its face'));
+    await press(ringBtn('Set its face'));
+    check('... ✎ opens its faces', !!doc().getElementById('facepick') && !doc().getElementById('dicering'));
     {
       // Phex: "in pointella ring style ... above it all so it aint getting clipped"
       const fp = doc().getElementById('facepick'), bs = [...fp.querySelectorAll('[data-fp]')].filter((b) => b.dataset.fp !== 'x'), mid = fp.querySelector('[data-fp=x]').getBoundingClientRect();
@@ -428,9 +442,9 @@ try {
   {
     const red = D().dice.filter((d) => d.T.id === 'd6red' && pipN(d) >= 4).length, blue = D().dice.filter((d) => d.T.id === 'd6blue' && pipN(d) >= 4).length;
     check('Red vs Blue: each kind read on its own', readout() === `Red D6 Hits ${red} vs Blue D6 Hits ${blue}`, readout());
-    check('... one stepper per kind', $('poolBar').querySelectorAll('[data-pooln]').length === 2);
-    await press($('poolBar').querySelector('[data-pool="d6blue:1"]'));
-    check('... Blue + makes four blue dice', D().dice.filter((d) => d.T.id === 'd6blue').length === 4 && D().dice.filter((d) => d.T.id === 'd6red').length === 3);
+    await holdDie(D().dice.findIndex((d) => d.T.id === 'd6blue'));
+    await press(ringBtn('One more')); await settled(); await press(ringBtn('Close'));
+    check('... hold a blue die, +1: four blue dice', D().dice.filter((d) => d.T.id === 'd6blue').length === 4 && D().dice.filter((d) => d.T.id === 'd6red').length === 3);
   }
   await press($('home'));
   await press(doc().querySelector('[data-play=g1]'));
@@ -527,19 +541,20 @@ try {
     }
     {
       // Phex: "way larger sitting higher", "a bit more 3D shifted", and controls to size, place and angle it, then lock it in
-      check('the view tilts in tower mode, so the head and dice stand out in 3D', D().camera.position.z > 1, D().camera.position.z.toFixed(2));
+      // Phex: "can the dices be in the angle we had before?" - straight down again; the head itself tips toward you
+      check('the dice are seen straight down, also with the tower', Math.abs(D().camera.position.z) < .01, D().camera.position.z.toFixed(2));
       check('a ⤢ disc to adjust the tower sits on the table', !$('adj').hidden);
       await press($('adj'));
       // Phex: the sliders hid the head ("seriously?"): one slim bar, pick what to change, drag on the table
       const bar = $('adjp').getBoundingClientRect(), tb = $('table').getBoundingClientRect();
-      check('... it opens one slim bar at the bottom: Size, Height, Tilt, Place, View', !$('adjp').hidden && ['size', 'lift', 'tilt', 'shift', 'view'].every((k) => !!$('adjp').querySelector(`[data-k="${k}"]`)) && bar.height < tb.height * .3, `${Math.round(bar.height)} of ${Math.round(tb.height)}`);
+      check('... it opens one slim bar at the bottom: Dice, Size, Height, Tilt, Place (no view tilt)', !$('adjp').hidden && !$('adjp').querySelector('[data-k="view"]') && ['dice', 'size', 'lift', 'tilt', 'shift'].every((k) => !!$('adjp').querySelector(`[data-k="${k}"]`)) && bar.height < tb.height * .3, `${Math.round(bar.height)} of ${Math.round(tb.height)}`);
       const headTop = tw.bust.localToWorld(new (tw.poke.constructor)(0, .9, 0)).project(D().camera);
       check('... and the head stays in view above it', tb.top + (1 - headTop.y) / 2 * tb.height < bar.top);
       const w0 = tw.head.x1 - tw.head.x0, y0 = tw.head.y1, cam0 = D().camera.position.z, z0 = tw.g.position.z, n0 = D().state().rolls;
       const pick = (k) => press($('adjp').querySelector(`[data-k="${k}"]`));
       // Phex: the ranges were "too limited", some hit their maximum
-      { const lim = {}; for (const k of ['size', 'tilt', 'view', 'shift']) { await pick(k); const el = $('adjp').querySelector('input'); lim[k] = +el.max; lim[k + 'Min'] = +el.min; }
-        check('... wide ranges: size up to 10, tilt up to 90°, view up to 65°', lim.size >= 10 && lim.tilt >= 90 && lim.view >= 65, JSON.stringify(lim));
+      { const lim = {}; for (const k of ['size', 'tilt', 'shift']) { await pick(k); const el = $('adjp').querySelector('input'); lim[k] = +el.max; lim[k + 'Min'] = +el.min; }
+        check('... wide ranges: size up to 10, tilt up to 90°', lim.size >= 10 && lim.tilt >= 90, JSON.stringify(lim));
         // Phex: Place "needs way larger", far enough to get the head nearly off the table
         check('... Place goes far enough to push the head nearly off the table', lim.shiftMin <= -12 && lim.shift >= 8, JSON.stringify(lim));
         await pick('size'); }
@@ -548,8 +563,6 @@ try {
       check('... Size is picked first: dragging up on the table makes the head bigger, and does not throw', tw.head.x1 - tw.head.x0 > w0 * 1.15 && D().state().rolls === n0, `w ${w0.toFixed(2)} -> ${(tw.head.x1 - tw.head.x0).toFixed(2)}`);
       await pick('lift'); await up(100); await wait(150);
       check('... Height: dragging up raises it', tw.head.y1 > y0);
-      await pick('view'); await up(-400); await wait(150);
-      check('... View: dragging down to 0 looks straight down again', Math.abs(D().camera.position.z) < .01, D().camera.position.z.toFixed(2));
       await pick('shift');
       { const el = $('adjp').querySelector('input'); el.value = 1; el.dispatchEvent(new (win().Event)('input', { bubbles: true })); await wait(120); }
       check('... Place (with the slider): it moves down the table', tw.g.position.z > z0 + .5);
@@ -557,7 +570,7 @@ try {
       const kept = JSON.parse(localStorage.getItem('dicetable:tower') || 'null');
       check('... Lock keeps it on this device and closes the bar', kept?.size > 5 && kept?.view === 0 && $('adjp').hidden);
       await press($('adj')); await press($('adjReset')); await press($('adjLock'));
-      check('... Reset brings back the default: Phex\'s size 5, height 1.05, tilt 70, place −5.5, view 27', (({ size, lift, tilt, shift, view }) => size === 5 && lift === 1.05 && tilt === 70 && shift === -5.5 && view === 27)(JSON.parse(localStorage.getItem('dicetable:tower'))) && D().camera.position.z > 1 && Math.abs(D().camera.position.z - cam0) < .01);
+      check('... Reset brings back the default: size 5, height 1.05, tilt 35, place −2, straight down', (({ size, lift, tilt, shift, view }) => size === 5 && lift === 1.05 && tilt === 35 && shift === -2 && view === 0)(JSON.parse(localStorage.getItem('dicetable:tower'))) && Math.abs(D().camera.position.z) < .01);
       localStorage.removeItem('dicetable:tower');
     }
     await press($('home'));
@@ -619,6 +632,35 @@ try {
     }
     await press($('wsCancel'));
     await press($('setDone'));
+  }
+
+  // ======================= 4d0. the roll at a glance, a ring on a held die =======================
+  section('the roll at a glance; hold a die for its ring');
+  {
+    await press($('home'));
+    await press(doc().querySelector('[data-play=s2]'));
+    await press($('roll')); await settled(); await wait(200);
+    // Phex: "hard to detect whats the roll" - D4 to D20 show their result as a number disc on them
+    const many = D().dice.filter((d) => !d.aside && !d.S.box), vals = [...$('table').querySelectorAll('.val')];
+    check('every die with many faces shows its result as a number disc on it', many.length > 0 && vals.length === many.length, `${vals.length} discs, ${many.length} dice`);
+    check('... and the disc says what the die reads', many.every((d) => vals.some((v) => v.textContent === D().faceLabel(D().valueOf(d)))), vals.map((v) => v.textContent).join());
+    check('... a cube (D6) needs none', !D().dice.some((d) => d.S.box) || vals.length < D().dice.filter((d) => !d.aside).length);
+    const i = clearDie(), held = D().dice[i], n0 = D().dice.length, others = poses(held);
+    const ring = await holdDie(i);
+    const rr = ring && ring.querySelector('[data-mid]').getBoundingClientRect(), v = held.mesh.position.clone().project(D().camera), tr = $('table').getBoundingClientRect();
+    const dx = rr ? Math.abs(rr.left + rr.width / 2 - (tr.left + (v.x + 1) / 2 * tr.width)) : 999;
+    check('hold a die: a ring opens round that die (no inner ring)', !!ring && ring.classList.contains('ondie') && !ring.querySelector('[data-in]') && dx < 100, `dx ${Math.round(dx)}`);   // at an edge the ring is pulled in to stay on the screen
+    check('... with 🗑, +1 and the same die in other colours', !!ringBtn('Take this die away') && !!ringBtn('One more') && ring.querySelectorAll('[data-hex]').length > 3);
+    await press(ringBtn('Take this die away'));
+    check('🗑 takes exactly that die away, the ring closes', D().dice.length === n0 - 1 && !D().dice.includes(held) && !doc().getElementById('dicering'));
+    check('... no other die moved', same(poses(), others));
+    const before = poses(), kind = D().dice[clearDie()].T;
+    await holdDie(clearDie());
+    await press(ring && doc().getElementById('dicering').querySelector('[data-hex]')); await settled();
+    check('a colour adds one more of the same die in that colour', D().dice.length === n0 && D().dice.some((d) => d.T.base === (kind.base || kind.id) && d.T.id !== kind.id));
+    check('... the others stay where they lay', same(poses().slice(0, before.length), before));
+    await press(ringBtn('Close'));
+    delete D().store.pool.s2; D().store.variants = []; D().save();
   }
 
   // ======================= 4d1. the whole game fits the screen: nothing below the table =======================
@@ -692,6 +734,11 @@ try {
     check('tap the middle: the next choice is marked', markAt() === (m0 + 1) % R().querySelectorAll('[data-out]').length, `${m0} -> ${markAt()}`);
     const s0 = selAt(); await tap(R().querySelector('[data-mid]'), { win: win(), hold: 800 }); await wait(200);
     check('hold the middle: the next die', selAt() !== s0 && markAt() === 0, `${s0} -> ${selAt()}`);
+    { // Phex: "a long tap on the circle causes problems (spinning selection)" - a long hold steps once, not on and on
+      const n = R().querySelectorAll('[data-in]').length, s1 = selAt();
+      await tap(R().querySelector('[data-mid]'), { win: win(), hold: 2600 }); await wait(200);
+      check('... a long hold steps just one die on, it does not spin', selAt() === (s1 + 1) % n, `${s1} -> ${selAt()} of ${n}`);
+      await press(R().querySelector('[data-in="0"]')); }
     {
       // Phex: "can i set up the content of the outer ring myself?" Hold a disc outside: edit the ring
       await tap(R().querySelector('[data-hex]'), { win: win(), hold: 900 }); await wait(200);
