@@ -892,6 +892,34 @@ try {
     check('"new die": every shape outside', !!d8 && !!out('Add a D20') && !!out('Add a D4'));
     await press(d8); await settled();
     check('... a tap adds that die', D().dice.some((d) => d.T.id === 'd8'));
+    {
+      // Phex: "after having removed one it bugs and shows + while removing dices on click"
+      await press([...R().querySelectorAll('[data-in]')].find((b) => /^D8,/.test(b.getAttribute('aria-label'))));
+      await press(out('One less')); await wait(200);
+      const mid = R().querySelector('[data-mid]');
+      check('take away the last D8: the ring stays on a die on the table, not on "new die"', !D().dice.some((d) => d.T.id === 'd8') && !/^\+/.test(mid.textContent) && !!out('One less'), mid.textContent);
+      const n1 = D().dice.length, less = out('One less'); if (less) await press(less);
+      check('... so the next tap on −1 takes one more away, it never adds', D().dice.length === n1 - 1, `${n1} -> ${D().dice.length}`);
+    }
+    {
+      // Phex: "can i have a dice workshop here?" - 🛠 on the ring opens the workshop for that die
+      await settled();
+      const sel = [...R().querySelectorAll('[data-in]')].find((b) => b.classList.contains('on'));
+      const kindName = sel.getAttribute('aria-label').split(',')[0], kindId = D().dice.find((d) => d.T.name === kindName).T.id;
+      const origT = D().dice.find((d) => d.T.name === kindName).T;
+      const mine = () => D().dice.filter((d) => !d.extra && d.T.name === kindName), lay = mine().map(pose), others = D().dice.filter((d) => !mine().includes(d)), olay = others.map(pose);
+      check('🛠 on the ring: the die workshop', !!out('Die workshop'));
+      await press(out('Die workshop'));
+      check('... opens over the table for that die', $('shop').classList.contains('on') && !R() && $('wsName').value === kindName);
+      $('wsName').value = kindName; await press($('wsSave')); await wait(300);
+      check('... saved, a built-in die becomes a die of your own on the table, where it lay', !$('shop').classList.contains('on') && mine().length === lay.length && mine().every((d) => /^c/.test(d.T.id) && d.T.id !== kindId) && same(mine().map(pose), lay));
+      check('... the other dice did not move', same(others.map(pose), olay));
+      { // put the game back: the dice to the built-in die, the die of their own away
+        const own = mine()[0].T; D().swapKind(own.id, origT);
+        D().store.custom = D().store.custom.filter((x) => x.id !== own.id);
+        D().store.sets.forEach((s) => { s.dice = s.dice.filter((id) => id !== own.id); }); D().save(); }
+      await press($('diceBtn'));
+    }
     const lastMark = markAt(), lastSel = selAt();
     await tap(R(), { win: win(), at: { x: 6, y: 6 } }); await wait(150);
     check('a tap outside the ring closes it', !R());
