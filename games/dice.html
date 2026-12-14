@@ -764,16 +764,16 @@ function headGeo(){const pos=[],opn=[],nor=[],col=[],size=[],ph=[],spk=[],r=rng(
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
  g.setAttribute('aOpen',new THREE.Float32BufferAttribute(opn,3));g.setAttribute('aColor',new THREE.Float32BufferAttribute(col,3));g.setAttribute('aSize',new THREE.Float32BufferAttribute(size,1));g.setAttribute('aPhase',new THREE.Float32BufferAttribute(ph,1));g.setAttribute('aSpark',new THREE.Float32BufferAttribute(spk,1));return g}
 // the head's dots dent where a finger touches, like the real Pointella face, then spring back with a ripple
-function headMat(){const m=dotMat.clone();m.uniforms.uPoke={value:new THREE.Vector3(0,0,9)};m.uniforms.uPokeT={value:9};m.uniforms.uOpen={value:0};
+function headMat(){const m=dotMat.clone();m.uniforms.uTint={value:new THREE.Color(1,1,1)};m.uniforms.uTintA={value:0};m.uniforms.uPoke={value:new THREE.Vector3(0,0,9)};m.uniforms.uPokeT={value:9};m.uniforms.uOpen={value:0};
  // Phex: "can it be that the surprise animation while spitting dices got lost?" - yes: the moving dot themes changed the dot
  // shader, these replacements no longer matched, so the head's dots never opened their mouth (nor dented). Each one
  // must match now (a missing one throws, and the test checks the head's shader)
  const sub=(v,a,b)=>{if(!v.includes(a))throw new Error('head shader: '+a.slice(0,40));return v.replace(a,b)};let v=m.vertexShader;
- v=sub(v,'uniform float uTime,uPulse,uScale,uFx;','attribute vec3 aOpen;uniform float uTime,uPulse,uScale,uFx,uPokeT,uOpen;uniform vec3 uPoke;');
+ v=sub(v,'uniform float uTime,uPulse,uScale,uFx;','attribute vec3 aOpen;uniform float uTime,uPulse,uScale,uFx,uPokeT,uOpen,uTintA;uniform vec3 uPoke,uTint;');
  v=sub(v,'vec3 p=position,','vec3 p=mix(position,aOpen,uOpen),');
  v=sub(v,'vec4 mv=modelViewMatrix*vec4(p+off+normal*(.01+max(w,0.)),1.);',
    'float under=step((modelMatrix*vec4(p,1.)).y,0.);float pd=length(p-uPoke),pk=exp(-uPokeT*2.2),dent=-.03*exp(-pd*pd*20.)*pk+.015*sin(pd*25.-uPokeT*12.)*exp(-pd*2.)*pk;vec4 mv=modelViewMatrix*vec4(p+off+normal*(.01+max(w,0.)+dent),1.);');
- v=sub(v,'vC=c;','vC=c+vec3(.45,.65,1.)*(exp(-pd*pd*14.)*1.6+max(0.,sin(pd*25.-uPokeT*12.))*exp(-pd*2.)*.5)*pk;');
+ v=sub(v,'vC=c;','c=mix(c,uTint*dot(c,vec3(.3,.5,.2))*2.4,uTintA);vC=c+uTint*vec3(.45,.65,1.)*(exp(-pd*pd*14.)*1.6+max(0.,sin(pd*25.-uPokeT*12.))*exp(-pd*2.)*.5)*pk;');
  v=v.replace(/gl_PointSize=clamp\(([^;]*)\);/,(all)=>all+'if(under>.5){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;}');
  m.vertexShader=v;m.userData.head=true;return m}
 // the sculpture under the dots: the whole head surface, the lips torn open where the jaw dropped
@@ -812,6 +812,15 @@ function towerUpdate(){const want=!!(R().show.tower&&dice.length);
 // Touch the head like the real face: it dents under the finger, nods, and rolls the dice out of its mouth.
 function headAt(e){if(!tower.on)return null;const r=renderer.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
  return ray.intersectObjects([tower.mask,...tower.eyes])[0]||null}
+// Phex: "the tower has little animations ... long tap on the head could switch through tower options ... glowing red (lava?)"
+// Hold the head: its next look (no roll). Each look is one of the dice's moving dot effects on the head's dots, kept per game.
+const HEAD_LOOKS=[{id:'pointella',name:'Pointella',fx:5,tint:'#ffffff',a:0},{id:'lava',name:'Lava',fx:8,tint:'#ff5a14',a:.85},
+ {id:'frost',name:'Frost',fx:3,tint:'#8fcfff',a:.5},{id:'galaxy',name:'Milky Way',fx:4,tint:'#b388eb',a:.7}];
+const headLookOf=set=>Math.max(0,HEAD_LOOKS.findIndex(l=>l.id===(set&&set.headLook)));
+function applyHeadLook(){const L=HEAD_LOOKS[headLookOf(curSet())],m=tower.bust&&tower.bust.getObjectByName('dots');if(!m)return;
+ m.material.uniforms.uFx.value=L.fx;m.material.uniforms.uTint.value.set(L.tint);m.material.uniforms.uTintA.value=L.a;dirty=true}
+function nextHeadLook(){const set=curSet();if(!set)return;const L=HEAD_LOOKS[(headLookOf(set)+1)%HEAD_LOOKS.length];set.headLook=L.id;save();applyHeadLook();
+ const co=$('callout');co.style.setProperty('--mc',L.tint);co.innerHTML=esc(L.name);co.classList.remove('go');void co.offsetWidth;co.classList.add('go');buzz&&buzz(20)}
 function pokeHead(h){tower.poke.copy(tower.bust.worldToLocal(h.point.clone()));tower.pokeAt=performance.now();tower.holding=true;tower.nod=performance.now();buzz&&buzz(12);dirty=true}
 // the roll goes through the head: hidden inside, then out of the mouth one by one
 function towerThrow(list,sw){const now=performance.now();tower.fall=now;tower.g.userData.d.hitAt=now+250;
@@ -910,7 +919,7 @@ function buildDice(){
  dice.forEach((d,k)=>{const r=Math.floor(k/cols),inRow=r<rows-1?cols:n-r*cols,c=k%cols;
   d.body.position.set(cx+(c-(inRow-1)/2)*sx,0,cz+(r-(rows-1)/2)*sz);lay(d,d.S.faces[d.S.faces.length-1],0);d.face=readFace(d);stop(d.body);d.body.sleep()});
  if(g.q<Rm*2)spreadDice({...box});   // still tight: push the dice apart
- towerUpdate();newGame();ui()}
+ towerUpdate();applyHeadLook();newGame();ui()}
 
 // ---------- throw & settle ----------
 function startSettle(){rolling=true;settleFrames=0;rollTime=0;$('table').classList.add('moving')}
@@ -1184,10 +1193,12 @@ table.addEventListener('pointermove',e=>{if(!pinchPts.has(e.pointerId))return;pi
  if(pinch&&pinchPts.size===2){setDiceSize(pinch.v*pinchGap()/pinch.g);e.stopImmediatePropagation()}},true);
 const pinchEnd=e=>{pinchPts.delete(e.pointerId);if(!pinch)return;e.stopImmediatePropagation();downAt=null;if(!pinchPts.size)pinch=null};
 table.addEventListener('pointerup',pinchEnd,true);table.addEventListener('pointercancel',pinchEnd,true);
-table.addEventListener('pointerdown',e=>{if(adj.open){adj.drag={y:e.clientY,v:TV[adj.key]};try{table.setPointerCapture(e.pointerId)}catch(_){}return}const h=headAt(e);if(h)pokeHead(h);downAt={x:e.clientX,y:e.clientY,t:performance.now(),head:!!h};try{table.setPointerCapture(e.pointerId)}catch(_){}audio()});
-table.addEventListener('pointercancel',()=>{downAt=null;if(tower.holding){tower.holding=false;tower.pokeAt=performance.now();dirty=true}});
-table.addEventListener('pointermove',e=>{if(adj.open&&adj.drag)adj.move(e.clientY-adj.drag.y)});
-table.addEventListener('pointerup',e=>{if(adj.open){adj.drag=null;return}if(tower.holding){tower.holding=false;tower.pokeAt=tower.nod=performance.now();dirty=true}if(!downAt)return;const st=downAt;downAt=null;const dx=e.clientX-st.x,dy=e.clientY-st.y,dist=Math.hypot(dx,dy),dt=Math.max(16,performance.now()-st.t);
+table.addEventListener('pointerdown',e=>{if(adj.open){adj.drag={y:e.clientY,v:TV[adj.key]};try{table.setPointerCapture(e.pointerId)}catch(_){}return}const h=headAt(e);if(h)pokeHead(h);downAt={x:e.clientX,y:e.clientY,t:performance.now(),head:!!h};
+ // a die in front of the head wins: holding it opens its ring
+ if(h&&!rolling&&!ray.intersectObjects(dice.filter(d=>!d.aside).map(d=>d.mesh))[0]){const st=downAt;st.lookT=setTimeout(()=>{if(downAt===st&&!rolling){st.looked=true;nextHeadLook()}},600)}try{table.setPointerCapture(e.pointerId)}catch(_){}audio()});
+table.addEventListener('pointercancel',()=>{if(downAt)clearTimeout(downAt.lookT);downAt=null;if(tower.holding){tower.holding=false;tower.pokeAt=performance.now();dirty=true}});
+table.addEventListener('pointermove',e=>{if(downAt&&downAt.lookT&&Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)>12)clearTimeout(downAt.lookT);if(adj.open&&adj.drag)adj.move(e.clientY-adj.drag.y)});
+table.addEventListener('pointerup',e=>{if(adj.open){adj.drag=null;return}if(tower.holding){tower.holding=false;tower.pokeAt=tower.nod=performance.now();dirty=true}if(!downAt)return;const st=downAt;downAt=null;clearTimeout(st.lookT);if(st.looked)return;const dx=e.clientX-st.x,dy=e.clientY-st.y,dist=Math.hypot(dx,dy),dt=Math.max(16,performance.now()-st.t);
  // swipe: throw the dice on the table from where the finger started, the way it moved
  if(dist>40&&dt<700){if(!rolling&&leaningNow()){rerollLeaning(dice.filter(d=>!d.aside&&d.reroll));return}if(!rolling&&pickedNow().length){rerollSet(pickedNow());return}if(rolling||!R().show.swipe||pickOne)return;rollMain({px:st.x,py:st.y,dx:dx/dist,dz:dy/dist,sp:Math.min(17,Math.max(6,dist/dt*8))});return}
  if(dist>12)return;
@@ -1885,7 +1896,7 @@ else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playi
 new ResizeObserver(()=>{layout();if(dice.length)marks()}).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
-window.__dice={get box(){return box},buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
+window.__dice={get box(){return box},HEAD_LOOKS,nextHeadLook,buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
 </script>
 </body>
 </html>
