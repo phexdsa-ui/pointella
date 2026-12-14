@@ -539,6 +539,7 @@ function materials(T){const key=tkey(T);return matCache[key]||(matCache[key]=mak
 // ---------- scene ----------
 const table=$('table');
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.localClippingEnabled=true;
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 table.prepend(renderer.domElement);
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(12,1,1,400);
@@ -560,51 +561,74 @@ plane(mFloor,-Math.PI/2,0);
 // A dotted Pointella head lies at the top of the table, face up, chin to the table. Two dice are
 // its eyes. A roll: the eyes drop in, the dice come out of the mouth one by one onto the table.
 const tower={on:false,g:new THREE.Group(),eyes:[],q:[],fall:0,back:0,body:null,mouth:new THREE.Vector3()};
-// The head is the real Pointella face, baked from the floater's face model (games/dice-head.js), lying face up, chin to the table.
-const HS=2.05,HLIFT=.2*HS,hp=a=>new THREE.Vector3(a[0]/1000,a[1]/1000,a[2]/1000).multiplyScalar(HS).applyAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2).add(new THREE.Vector3(0,HLIFT,0));
-const HEAD=(()=>{let x0=9,x1=-9,z0=9,z1=-9,y1=0;for(let i=0;i<HEAD_DOTS.length;i+=10){const v=hp([HEAD_DOTS[i],HEAD_DOTS[i+1],HEAD_DOTS[i+2]]);x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);z0=Math.min(z0,v.z);z1=Math.max(z1,v.z);y1=Math.max(y1,v.y)}return{x0,x1,z0,z1,y1}})();
-function headGeo(){const pos=[],nor=[],col=[],size=[],ph=[],spk=[],r=rng(4242),E=[HEAD_AT.eyeL,HEAD_AT.eyeR];
- const glow=new THREE.Color('#d6e6ff'),line=new THREE.Color('#8fb8ff'),rim=new THREE.Color('#5d9cff'),skin=new THREE.Color('#2b4a8a'),deep=new THREE.Color('#1a2c58');
- for(let i=0;i<HEAD_DOTS.length;i+=10){const D=HEAD_DOTS,x=D[i],y=D[i+1],z=D[i+2],kind=D[i+6],u=D[i+8]/1000,v=D[i+9]/1000;
+// The head is the real Pointella face, baked from the floater's face model (games/dice-head.js): a big bust rising out of the
+// table at the top, tilted back so it looks out over the table (Phex: 20, at most 30 degrees), the mouth wide open, spilling the dice.
+const HS=2.3,HTILT=25*Math.PI/180,HLIFT=.42*HS,HROT=new THREE.Euler(-(Math.PI/2-HTILT),0,0);
+const hp=a=>new THREE.Vector3(a[0]/1000,a[1]/1000,a[2]/1000).multiplyScalar(HS).applyEuler(HROT).add(new THREE.Vector3(0,HLIFT,0));
+const HEAD=(()=>{let x0=9,x1=-9,z0=9,z1=-9,y1=0;for(let i=0;i<HEAD_DOTS.length;i+=12)for(const o of [0,3]){const v=hp([HEAD_DOTS[i+o],HEAD_DOTS[i+o+1],HEAD_DOTS[i+o+2]]);if(v.y<.05)continue;x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);z0=Math.min(z0,v.z);z1=Math.max(z1,v.z);y1=Math.max(y1,v.y)}
+ return{x0,x1,z0,z1,y1,mouth:hp(HEAD_AT.mouth)}})();
+const tableCut=[new THREE.Plane(new THREE.Vector3(0,1,0),0)];   // the head rises out of the table: nothing of it below
+function headGeo(){const pos=[],opn=[],nor=[],col=[],size=[],ph=[],spk=[],r=rng(4242),E=[HEAD_AT.eyeL,HEAD_AT.eyeR];
+ const hot=new THREE.Color('#ffffff'),glow=new THREE.Color('#d6e6ff'),line=new THREE.Color('#9cc2ff'),skin=new THREE.Color('#3c66b8'),deep=new THREE.Color('#22407e'),back=new THREE.Color('#16295a');
+ for(let i=0;i<HEAD_DOTS.length;i+=12){const D=HEAD_DOTS,x=D[i],y=D[i+1],z=D[i+2],kind=D[i+9],u=D[i+10]/1000;
   if(kind===2)continue;                                          // the irises: dice are the eyes
-  const eye=Math.min(...E.map(e=>Math.hypot(x-e[0],y-e[1])/1000));if(eye<.085)continue;   // sockets stay open for the dice
-  const mo=Math.hypot(x-HEAD_AT.mouth[0],(y-HEAD_AT.mouth[1])*2.4)/1000;if(mo<.075)continue; // so does the mouth
-  const edge=Math.max(Math.abs(u),Math.abs(v));let cc,sz,sp;
-  if(kind===1){cc=eye<.14||mo<.16?glow:line;sz=.05;sp=eye<.14||mo<.16?1:.8}   // brows, lids, nose, lips, jaw: the sculpted lines shine
-  else if(edge>.93){cc=rim;sz=.05;sp=.7}                                     // the outline
-  else if(r()<.02){cc=new THREE.Color(MOOD[Math.floor(r()*MOOD.length)]).multiplyScalar(.65);sz=.045;sp=.4}
-  else{cc=(D[i+5]>700?skin:deep);sz=.034;sp=0}                              // skin: brighter where it faces up
-  pos.push(x/1000,y/1000,z/1000);nor.push(D[i+3]/1000,D[i+4]/1000,D[i+5]/1000);col.push(cc.r,cc.g,cc.b);size.push(sz);ph.push(r());spk.push(sp)}
+  if(hp([x,y,z]).y<0)continue;                                   // under the table
+  const eye=Math.min(...E.map(e=>Math.hypot(x-e[0],y-e[1])/1000));if(Math.abs(u)<1&&eye<.085)continue;   // sockets stay open for the dice
+  let cc,sz,sp;
+  if(kind===3){cc=hot;sz=.042;sp=.85}                                          // Phex: strong highlights on the mouth
+  else if(kind===1){cc=eye<.14?glow:line;sz=.04;sp=eye<.14?.9:.6}           // brows, lids, nose, jaw: the sculpted lines shine
+  else if(Math.abs(u)>1.05){cc=back;sz=.034;sp=0}                           // sides and back of the head, quieter
+  else if(r()<.015){cc=new THREE.Color(MOOD[Math.floor(r()*MOOD.length)]).multiplyScalar(.7);sz=.04;sp=.4}
+  else{cc=(D[i+8]>500?skin:deep);sz=.032;sp=.1}
+  pos.push(x/1000,y/1000,z/1000);opn.push(D[i+3]/1000,D[i+4]/1000,D[i+5]/1000);nor.push(D[i+6]/1000,D[i+7]/1000,D[i+8]/1000);col.push(cc.r,cc.g,cc.b);size.push(sz);ph.push(r());spk.push(sp)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
- g.setAttribute('aColor',new THREE.Float32BufferAttribute(col,3));g.setAttribute('aSize',new THREE.Float32BufferAttribute(size,1));g.setAttribute('aPhase',new THREE.Float32BufferAttribute(ph,1));g.setAttribute('aSpark',new THREE.Float32BufferAttribute(spk,1));return g}
-// the sculpture under the dots: the face surface, with a skirt down to the table
-function maskGeo(){const n=Math.round(Math.sqrt(HEAD_GRID.length/3)),pos=[...HEAD_GRID].map(v=>v/1000),idx=[],q=(i,j)=>j*n+i;
- for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++)idx.push(q(i,j),q(i+1,j),q(i+1,j+1),q(i,j),q(i+1,j+1),q(i,j+1));
- const ring=[];for(let i=0;i<n-1;i++)ring.push(q(i,0));for(let j=0;j<n-1;j++)ring.push(q(n-1,j));for(let i=n-1;i>0;i--)ring.push(q(i,n-1));for(let j=n-1;j>0;j--)ring.push(q(0,j));
- const base=pos.length/3;ring.forEach(k=>pos.push(pos[k*3]*1.02,pos[k*3+1]*1.02,-HLIFT/HS-.02));
- ring.forEach((k,t)=>{const k2=ring[(t+1)%ring.length],b1=base+t,b2=base+(t+1)%ring.length;idx.push(k,b1,b2,k,b2,k2)});
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g}
-{const bust=new THREE.Group();bust.rotation.x=-Math.PI/2;bust.scale.setScalar(HS);bust.position.y=HLIFT;bust.userData.d=tower.g.userData.d={hitAt:0};tower.bust=bust;tower.g.add(bust);
- const mask=new THREE.Mesh(maskGeo(),new THREE.MeshStandardMaterial({color:0x081028,roughness:.7,metalness:0,envMapIntensity:.35,side:THREE.DoubleSide}));mask.castShadow=true;mask.name='sculpt';bust.add(mask);
- const m=HEAD_AT.mouth,mouth=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({color:0x000000}));mouth.position.set(m[0]/1000,m[1]/1000,m[2]/1000+.012);mouth.scale.set(.085,.03,1);mouth.name='mouth';bust.add(mouth);tower.mouthMesh=mouth;
- const pts=new THREE.Points(headGeo(),dotMat.clone());pts.name='dots';pts.raycast=()=>{};pts.frustumCulled=false;pts.onBeforeRender=dotsOnBefore;bust.add(pts);
- tower.head=HEAD;tower.g.visible=false}
+ g.setAttribute('aOpen',new THREE.Float32BufferAttribute(opn,3));g.setAttribute('aColor',new THREE.Float32BufferAttribute(col,3));g.setAttribute('aSize',new THREE.Float32BufferAttribute(size,1));g.setAttribute('aPhase',new THREE.Float32BufferAttribute(ph,1));g.setAttribute('aSpark',new THREE.Float32BufferAttribute(spk,1));return g}
+// the head's dots dent where a finger touches, like the real Pointella face, then spring back with a ripple
+function headMat(){const m=dotMat.clone();m.uniforms.uPoke={value:new THREE.Vector3(0,0,9)};m.uniforms.uPokeT={value:9};m.uniforms.uOpen={value:0};
+ m.vertexShader=m.vertexShader.replace('uniform float uTime,uPulse,uScale;','attribute vec3 aOpen;uniform float uTime,uPulse,uScale,uPokeT,uOpen;uniform vec3 uPoke;')
+  .replace('vec4 mv=modelViewMatrix*vec4(position+normal*(.01+max(w,0.)),1.);',
+   'vec3 P=mix(position,aOpen,uOpen);float pd=length(P-uPoke),pk=exp(-uPokeT*2.2),dent=-.03*exp(-pd*pd*20.)*pk+.015*sin(pd*25.-uPokeT*12.)*exp(-pd*2.)*pk;vec4 mv=modelViewMatrix*vec4(P+normal*(.01+max(w,0.)+dent),1.);')
+  .replace('vC=aColor*(tw+k*1.1);','vC=aColor*(tw+k*1.1)+vec3(.45,.65,1.)*(exp(-pd*pd*14.)*1.6+max(0.,sin(pd*25.-uPokeT*12.))*exp(-pd*2.)*.5)*pk;');return m}
+// the sculpture under the dots: the whole head surface, the lips torn open where the jaw dropped
+function maskGeo(){const [GU,GV]=HEAD_AT.grid,n=GU+1,G=HEAD_GRID,rest=[],open=[],idx=[],q=(i,j)=>j*n+i,vm=HEAD_AT.vm/1000,mw=HEAD_AT.mw/1000;
+ for(let k=0;k<G.length;k+=6){rest.push(G[k]/1000,G[k+1]/1000,G[k+2]/1000);open.push(G[k+3]/1000,G[k+4]/1000,G[k+5]/1000)}
+ const U=i=>-2+4*i/GU,V=j=>-1+2*j/GV;
+ for(let j=0;j<GV;j++)for(let i=0;i<GU;i++){if(V(j)<vm&&V(j+1)>=vm-.001&&Math.abs(U(i))<mw*.9&&Math.abs(U(i+1))<mw*.9)continue;   // the mouth
+  idx.push(q(i,j),q(i+1,j),q(i+1,j+1),q(i,j),q(i+1,j+1),q(i,j+1))}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(rest,3));g.morphAttributes.position=[new THREE.Float32BufferAttribute(open,3)];g.setIndex(idx);g.computeVertexNormals();return g}
+{const bust=new THREE.Group();bust.rotation.copy(HROT);bust.scale.setScalar(HS);bust.position.y=HLIFT;bust.userData.d=tower.g.userData.d={hitAt:0};tower.bust=bust;tower.g.add(bust);
+ const mask=new THREE.Mesh(maskGeo(),new THREE.MeshBasicMaterial({color:0x03050e,side:THREE.DoubleSide,clippingPlanes:tableCut}));mask.castShadow=true;mask.name='sculpt';mask.morphTargetInfluences=[0];bust.add(mask);
+ // inside the mouth: a dark throat, and a faint glow deep down where the dice come from
+ // inside the mouth: a dark throat, and a glow deep down where the dice come from
+ const m=HEAD_AT.mouth,gap=(HEAD_AT.upper[1]-HEAD_AT.lower[1])/1000,throat=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),new THREE.MeshBasicMaterial({color:0x010208}));throat.position.set(m[0]/1000,m[1]/1000,m[2]/1000-.09);throat.scale.set(HEAD_AT.mw/1000*.9,gap*.55,.1);throat.name='mouth';bust.add(throat);tower.mouthMesh=throat;
+ const deepGlow=new THREE.Mesh(new THREE.CircleGeometry(1,24),new THREE.MeshBasicMaterial({color:0x408cff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));deepGlow.position.set(m[0]/1000,m[1]/1000,m[2]/1000-.04);deepGlow.scale.set(HEAD_AT.mw/1000*.6,gap*.3,1);bust.add(deepGlow);tower.mouthGlow=deepGlow;
+ const pts=new THREE.Points(headGeo(),headMat());pts.name='dots';pts.raycast=()=>{};pts.frustumCulled=false;pts.onBeforeRender=function(rd,sc,cam,geo,mat){dotsOnBefore.call(this,rd,sc,cam,geo,mat);mat.uniforms.uPoke.value.copy(tower.poke);mat.uniforms.uPokeT.value=tower.holding?0:(performance.now()-tower.pokeAt)/1000};bust.add(pts);
+ tower.head=HEAD;tower.mask=mask;tower.poke=new THREE.Vector3(0,0,9);tower.pokeAt=-1e9;tower.g.visible=false}
 function towerEyes(){tower.eyes.forEach(m=>tower.g.remove(m));tower.eyes=[];const ts=dice.map(d=>d.T);if(!ts.length)return;
- [HEAD_AT.eyeL,HEAD_AT.eyeR].forEach((e,k)=>{const T=ts[Math.min(k,ts.length-1)],S=shape(T.shape),m=new THREE.Mesh(S.geo,materials(T));dress(m,T);m.userData.s=.27/S.R;m.scale.setScalar(m.userData.s);
-  m.position.copy(hp(e));m.userData.spin=rnd(0,6);m.rotation.set(rnd(0,6),rnd(0,6),0);tower.g.add(m);tower.eyes.push(m)})}
+ [HEAD_AT.eyeL,HEAD_AT.eyeR].forEach((e,k)=>{const T=ts[Math.min(k,ts.length-1)],S=shape(T.shape),m=new THREE.Mesh(S.geo,materials(T));dress(m,T);m.userData.s=.12*HS/S.R;m.scale.setScalar(m.userData.s);
+  m.position.copy(hp([e[0],e[1],e[2]-10]));m.userData.spin=rnd(0,6);m.rotation.set(rnd(0,6),rnd(0,6),0);tower.g.add(m);tower.eyes.push(m)})}
 function towerUpdate(){const want=!!(R().show.tower&&dice.length);
- if(want!==tower.on){tower.on=want;tower.g.visible=want;if(want){if(!tower.body){const H=HEAD;tower.body=new CANNON.Body({mass:0,material:mWall});tower.body.addShape(new CANNON.Box(new CANNON.Vec3((H.x1-H.x0)/2*.95,H.y1/2,(H.z1-H.z0)/2*.95)),new CANNON.Vec3((H.x0+H.x1)/2,H.y1/2,(H.z0+H.z1)/2))}world.addBody(tower.body)}else if(tower.body)world.removeBody(tower.body)}
- if(!want)return;const zc=box.z0-HEAD.z0+.05;tower.g.position.set(0,0,zc);if(tower.body)tower.body.position.set(0,0,zc);tower.mouth.set(0,.8,zc+HEAD.z1+.6);towerEyes();dirty=true}
+ if(want!==tower.on){tower.on=want;tower.g.visible=want;if(want){if(!tower.body){const H=HEAD,zb=H.mouth.z-.15;tower.body=new CANNON.Body({mass:0,material:mWall});
+   // the skull is solid; in front of the mouth (lip and chin) the dice roll off freely
+   tower.body.addShape(new CANNON.Box(new CANNON.Vec3((H.x1-H.x0)/2*.95,H.y1/2,(zb-H.z0)/2)),new CANNON.Vec3((H.x0+H.x1)/2,H.y1/2,(H.z0+zb)/2))}world.addBody(tower.body)}else if(tower.body)world.removeBody(tower.body)}
+ if(!want)return;const zc=box.z0-HEAD.z0+.05;tower.g.position.set(0,0,zc);if(tower.body)tower.body.position.set(0,0,zc);tower.mouth.set(HEAD.mouth.x,HEAD.mouth.y,zc+HEAD.mouth.z+.25);towerEyes();dirty=true}
+// Touch the head like the real face: it dents under the finger, nods, and rolls the dice out of its mouth.
+function headAt(e){if(!tower.on)return null;const r=table.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
+ return ray.intersectObjects([tower.mask,...tower.eyes])[0]||null}
+function pokeHead(h){tower.poke.copy(tower.bust.worldToLocal(h.point.clone()));tower.pokeAt=performance.now();tower.holding=true;tower.nod=performance.now();buzz&&buzz(12);dirty=true}
 // the roll goes through the head: hidden inside, then out of the mouth one by one
 function towerThrow(list,sw){const now=performance.now();tower.fall=now;tower.g.userData.d.hitAt=now+250;
  list.forEach((d,k)=>{world.removeBody(d.body);d.inTower=true;tower.q.push({d,t:now+300+k*120,sw})})}
 function towerStep(now){
  tower.q=tower.q.filter(o=>{if(now<o.t)return true;const d=o.d,b=d.body,m=tower.mouth;d.inTower=false;tower.g.userData.d.hitAt=now;
-  const dx=o.sw?o.sw.dx:rnd(-.35,.35),dz=o.sw?Math.max(.4,o.sw.dz):1,l=Math.hypot(dx,dz)||1,sp=o.sw?o.sw.sp*.8:rnd(6,9.5);
-  b.position.set(m.x+rnd(-.25,.25),m.y,m.z);b.quaternion.setFromEuler(rnd(0,6.3),rnd(0,6.3),rnd(0,6.3));
-  b.velocity.set(dx/l*sp,rnd(1,2.5),dz/l*sp);b.angularVelocity.set(rnd(-18,18),rnd(-18,18),rnd(-18,18));world.addBody(b);b.wakeUp();return false});
+  const dx=o.sw?o.sw.dx:rnd(-.3,.3),dz=o.sw?Math.max(.5,o.sw.dz):1,l=Math.hypot(dx,dz)||1,sp=o.sw?Math.max(4,o.sw.sp*.7):rnd(4,7);
+  b.position.set(m.x+rnd(-.2,.2),m.y,m.z);b.quaternion.setFromEuler(rnd(0,6.3),rnd(0,6.3),rnd(0,6.3));
+  b.velocity.set(dx/l*sp,rnd(0,1.5),dz/l*sp);b.angularVelocity.set(rnd(-18,18),rnd(-18,18),rnd(-18,18));world.addBody(b);b.wakeUp();return false});
  const t=(now-tower.fall)/280;tower.eyes.forEach((m,k)=>{const f=rolling?Math.min(1,Math.max(0,t)):Math.max(0,1-(now-tower.back)/300);m.scale.setScalar(m.userData.s*(1-f));m.rotation.y+=.01;m.rotation.x+=.004});
- if(tower.mouthMesh){const o=tower.q.length||now-tower.fall<500?1:Math.max(0,1-(now-tower.fall-500)/400);tower.mouthMesh.scale.y=.03+.05*o}}
+ {const t=(now-(tower.nod||-1e9))/1000;tower.bust.rotation.x=HROT.x+(t<1.5?.07*Math.sin(t*16)*Math.exp(-t*4.5):0);if(t<1.5||tower.holding||now-tower.pokeAt<2000)dirty=true}
+ {const want=tower.q.length||now-tower.fall<700?1:tower.holding?.35:0;tower.open=(tower.open||0)+(want-(tower.open||0))*(want>(tower.open||0)?.35:.08);if(Math.abs(want-tower.open)>.002)dirty=true;
+  const pts=tower.bust.getObjectByName('dots');pts.material.uniforms.uOpen.value=tower.open;tower.mask.morphTargetInfluences[0]=tower.open;tower.mouthMesh.scale.y=Math.max(.001,tower.open)*.55*(HEAD_AT.upper[1]-HEAD_AT.lower[1])/1000}
+ if(tower.mouthGlow){const o=tower.q.length||now-tower.fall<500?1:Math.max(0,1-(now-tower.fall-500)/400);tower.mouthGlow.material.opacity=.55*o}}
 scene.add(tower.g);
 const wallL=plane(mWall,0,Math.PI/2),wallR=plane(mWall,0,-Math.PI/2),wallFar=plane(mWall,0,0),wallNear=plane(mWall,0,Math.PI);
 let box={x0:-2.5,x1:2.5,z0:-4,z1:4},dice=[];
@@ -841,15 +865,17 @@ function putBack(d,quiet){
 
 // ---------- tap on the 3D table ----------
 const ray=new THREE.Raycaster();let downAt=null;
-table.addEventListener('pointerdown',e=>{downAt={x:e.clientX,y:e.clientY,t:performance.now()};try{table.setPointerCapture(e.pointerId)}catch(_){}audio()});
-table.addEventListener('pointercancel',()=>{downAt=null});
-table.addEventListener('pointerup',e=>{if(!downAt)return;const st=downAt;downAt=null;const dx=e.clientX-st.x,dy=e.clientY-st.y,dist=Math.hypot(dx,dy),dt=Math.max(16,performance.now()-st.t);
+table.addEventListener('pointerdown',e=>{const h=headAt(e);if(h)pokeHead(h);downAt={x:e.clientX,y:e.clientY,t:performance.now(),head:!!h};try{table.setPointerCapture(e.pointerId)}catch(_){}audio()});
+table.addEventListener('pointercancel',()=>{downAt=null;if(tower.holding){tower.holding=false;tower.pokeAt=performance.now();dirty=true}});
+table.addEventListener('pointerup',e=>{if(tower.holding){tower.holding=false;tower.pokeAt=tower.nod=performance.now();dirty=true}if(!downAt)return;const st=downAt;downAt=null;const dx=e.clientX-st.x,dy=e.clientY-st.y,dist=Math.hypot(dx,dy),dt=Math.max(16,performance.now()-st.t);
  // swipe: throw the dice on the table from where the finger started, the way it moved
  if(dist>40&&dt<700){if(!rolling&&leaningNow()){rerollLeaning(dice.filter(d=>!d.aside&&d.reroll));return}if(rolling||!R().show.swipe||pickOne)return;rollMain({px:st.x,py:st.y,dx:dx/dist,dz:dy/dist,sp:Math.min(17,Math.max(6,dist/dt*8))});return}
  if(dist>12)return;
  const r=table.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
  const hit=ray.intersectObjects(dice.filter(d=>!d.aside).map(d=>d.mesh))[0];
  // Phex: a leaning die is taken and rerolled by a touch on the table (no button out of sight)
+ // Phex: touching the head rolls the dice, it spits them out of its mouth
+ if(!hit&&st.head){if(rolling)return;if(leaningNow()){rerollLeaning(dice.filter(d=>!d.aside&&d.reroll));return}if(!pickOne)rollMain();return}
  if(!hit){if(!rolling&&leaningNow())rerollLeaning(dice.filter(d=>!d.aside&&d.reroll));return}const d=hit.object.userData.d;
  if(dt>450&&R().change&&!rolling&&rolls){facePicker(d,e.clientX,e.clientY);return}
  if(R().tap=='pick'){if(rolling||!rolls)return;d.picked=!d.picked;marks();ui();return}
