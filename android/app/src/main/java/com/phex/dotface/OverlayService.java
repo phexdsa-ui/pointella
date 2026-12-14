@@ -550,6 +550,8 @@ public class OverlayService extends Service {
 
     /** Files in the app's assets, with the types that modules and WebAssembly need. */
     private WebResourceResponse asset(String path) {
+        WebResourceResponse pack = WebAssets.packFile(this, path); // an installed pack (Packs.java)
+        if (pack != null) return pack;
         try {
             InputStream in = getAssets().open(path);
             return new WebResourceResponse(mime(path), null, in);
@@ -1479,7 +1481,13 @@ public class OverlayService extends Service {
             });
         }
         /** Downloads, checks and unpacks a pack. */
-        @JavascriptInterface public void packInstall(String id) { packWork(() -> Packs.install(OverlayService.this, id)); }
+        @JavascriptInterface public void packInstall(String id) {
+            // How it goes shows in the update bubble with the face's scan (dotface.updating), not as toasts.
+            packWork(() -> {
+                Packs.install(OverlayService.this, id, (json) -> main.post(() -> js("dotface.updating(" + json + ")")));
+                return null;
+            });
+        }
         /** Deletes an installed pack. */
         @JavascriptInterface public void packRemove(String id) { packWork(() -> Packs.remove(OverlayService.this, id)); }
         /** IG only: opens the event helper screen (IgEventActivity). */

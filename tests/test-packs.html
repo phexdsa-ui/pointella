@@ -7,7 +7,8 @@
   Packs: add-ons downloaded on their own (src/app/packs.js, Packs.java).
   The floater with a fake app that records calls, tapped like a person:
     1. nothing installed: Games has no Herd Guard; Settings › Packs looks
-       for the catalog and lists Herd Guard to get; Get asks the app
+       for the catalog and lists Herd Guard to get; Get asks the app, and
+       the download shows in the update bubble with the face's scan
     2. installed: Herd Guard in Games, tapped it starts from packs/herd/
     3. a changed zip offers Update, a pack for a newer app says so,
        Remove is held 1 s; a pack that does not load ends the game mode
@@ -111,6 +112,49 @@ try {
   check('its ring: Get and Back', f.labels().includes('Get Herd Guard') && f.labels().includes('Back') && !f.labels().includes('Remove'), f.labels().join(', '));
   await f.press('Get Herd Guard');
   check('Get asks the app to install it', JSON.stringify(called('packInstall').at(-1)) === '["packInstall","herd"]');
+
+  // ---- the download shows in the update bubble, with the face's scan (Phex 2026-12-14) ----
+  section('getting it: the update bubble says how it goes');
+  const ub = f.doc().getElementById('upd');
+  const step = (s) => f.win().dotface.updating({ pack: 'herd', title: 'Herd Guard', pct: -1, ...s });
+  const bubbleText = () => ub.querySelector('.ub-text').textContent;
+  step({ stage: 'check' });
+  await wait(100);
+  check('the bubble shows, naming the pack', ub.classList.contains('show') && /Getting Herd Guard/.test(bubbleText()), bubbleText());
+  check('... its dots wave, no ×', ub.classList.contains('wave') && ub.classList.contains('busy'));
+  check('... the face scans itself as for an update', f.win().dotface.updateScan().on === true);
+  step({ stage: 'download', pct: 42 });
+  await wait(60);
+  check('downloading: the percent and the dots fill', /Downloading Herd Guard · 42%/.test(bubbleText()) && ub.querySelectorAll('.ub-dots i.on').length === 4, bubbleText());
+  step({ stage: 'install' });
+  await wait(60);
+  check('installing', /Installing Herd Guard/.test(bubbleText()), bubbleText());
+  step({ stage: 'fail', text: 'HTTP 404' });
+  await wait(60);
+  check('a failure is red and says why', ub.classList.contains('bad') && /Herd Guard failed.*HTTP 404/.test(bubbleText()), bubbleText());
+  check('... the scan stops', !f.win().dotface.updateScan().on);
+  const asked = called('packInstall').length;
+  await tap(ub.querySelector('.ub-text'), { win: f.win() });
+  await wait(60);
+  check('a tap on it tries again: the app is asked once more', called('packInstall').length === asked + 1 && called('packInstall').at(-1)[1] === 'herd');
+  check('... and not an app update', called('update').length === 0);
+  check('... the bubble waves again', /Getting Herd Guard/.test(bubbleText()) && ub.classList.contains('busy'), bubbleText());
+  f.win().dotface.update({ latest: 10999, mine: 10100 }); // the app's own check while the pack comes
+  step({ stage: 'check', pack: undefined, build: 999 }); // ... and an update's step: waits
+  await wait(60);
+  check('an update on offer does not push the pack aside', /Herd Guard/.test(bubbleText()), bubbleText());
+  step({ stage: 'ready', pct: 100 });
+  await wait(60);
+  check('ready: says so, with ×', ub.classList.contains('show') && /Herd Guard is ready/.test(bubbleText()) && !ub.classList.contains('busy'), bubbleText());
+  check('... and the scan is over', !f.win().dotface.updateScan().on);
+  await tap(ub.querySelector('.ub-text'), { win: f.win() });
+  await wait(60);
+  check('a tap closes it, and the update on offer comes back', !!await until(() => ub.classList.contains('show') && /A new Pointella is out/.test(bubbleText()), 6000), bubbleText());
+  check('... that tap updated nothing', called('update').length === 0);
+  f.win().dotface.updating({ stage: 'uptodate' });
+  f.win().dotface.update({ latest: 0, mine: 10100 });
+  await wait(60);
+  check('the bubble goes once there is nothing to say', !ub.classList.contains('show'));
 
   // ======================= 2. installed =======================
   section('installed');

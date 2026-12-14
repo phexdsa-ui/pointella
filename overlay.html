@@ -532,7 +532,7 @@ const notice = createUpdateNotice({
   busy: () => menuOpen || !!game || tools.mode, // taps are not the page's then
   react(mood) {
     if (state.sleeping) sleep(false);
-    if (mood === 'sad') setFace('sadness', 0.7, 4); else setFace('surprise', 0.6, 2);
+    if (mood === 'sad') setFace('sadness', 0.7, 4); else if (mood === 'joy') setFace('joy', 0.8, 3); else setFace('surprise', 0.6, 2);
   },
   step: (s) => updateScan.set(s),
 });
@@ -1427,7 +1427,7 @@ const dotface = {
   tools: (message) => tools.receive(message),
   discord: (message) => discord.receive(message),
   update: (message) => notice.receive(message),
-  // An update on its way (Updater.step): the bubble and the face say how it goes.
+  // An update or a pack on its way (Updater.step, Packs.step): the bubble and the face say how it goes.
   updating: (message) => notice.progress(message),
   updateScan: () => updateScan, // tests
   effects: () => renderer.effects, // tests

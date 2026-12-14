@@ -45,6 +45,32 @@ final class Packs {
 
     private Packs() { }
 
+    /**
+     * How an install goes, for the floater's speech bubble (the update one,
+     * src/app/update-notice.js, through dotface.updating): one JSON step each time.
+     */
+    interface Progress { void step(String json); }
+
+    /**
+     * One step: {"stage":"check|download|install|ready|fail","pack":id,"title":..,"pct":P,"text":..}.
+     * pct -1 = not known.
+     */
+    static String step(String stage, String id, String title, int pct, String text) {
+        try {
+            JSONObject o = new JSONObject().put("stage", stage).put("pack", id).put("title", title == null ? id : title).put("pct", pct);
+            if (text != null) o.put("text", text);
+            return o.toString();
+        } catch (JSONException e) {
+            return "{\"stage\":\"" + stage + "\"}";
+        }
+    }
+
+    /** Whole percent of done out of total (-1 when total is not known). */
+    static int percent(long done, long total) {
+        if (total <= 0) return -1;
+        return (int) Math.max(0, Math.min(100, done * 100 / total));
+    }
+
     /** Where the installed packs are. */
     static File dir(Context c) { return new File(c.getFilesDir(), "packs"); }
 
@@ -154,40 +180,75 @@ final class Packs {
     }
 
     /** Downloads, checks and unpacks a pack, replacing the installed one. Returns what to tell the person. */
-    static String install(Context c, String id) {
+    static String install(Context c, String id) { return install(c, id, null); }
+
+    /**
+     * Downloads, checks and unpacks a pack. Says how it went; with a Progress,
+     * each step goes there too, ending with "ready" or "fail" (Phex 2026-12-14:
+     * packs come down with the update bubble and its scan).
+     */
+    static String install(Context c, String id, Progress progress) {
         if (!validId(id)) return "No such pack";
         if (!busy.isEmpty()) return "A pack is on its way already";
         busy = id;
+        String title = id;
+        Progress tell = (json) -> { if (progress != null) try { progress.step(json); } catch (RuntimeException e) { android.util.Log.w(TAG, "progress", e); } };
         try {
+            tell.step(step("check", id, title, -1, null));
+            String why = null;
             look();
             JSONObject p = null;
             for (int i = 0; i < catalog.length(); i++) if (id.equals(catalog.getJSONObject(i).optString("id"))) p = catalog.getJSONObject(i);
-            if (p == null) return "That pack is not offered any more";
-            if (!fits(p)) return "That pack needs a newer Pointella: update it first";
-            long size = p.optLong("size", -1);
-            byte[] zip = download(url(p.getString("file")), MAX_ZIP);
-            if (size >= 0 && zip.length != size) return "The pack did not download whole, try again";
-            String sha = sha256(zip);
-            if (!sha.equals(p.getString("sha256"))) return "The pack failed its check and was not installed";
-            File root = dir(c), tmp = new File(root, ".new-" + id), target = new File(root, id);
-            deleteAll(tmp);
-            unzip(zip, tmp);
-            JSONObject meta = new JSONObject(read(new File(tmp, "pack.json")));
-            if (!id.equals(meta.optString("id"))) { deleteAll(tmp); return "The pack is not what it says"; }
-            write(new File(tmp, ".sha256"), sha);
-            File old = new File(root, ".old-" + id);
-            deleteAll(old);
-            if (target.exists() && !target.renameTo(old)) { deleteAll(tmp); return "The old pack could not be replaced"; }
-            if (!tmp.renameTo(target)) { old.renameTo(target); deleteAll(tmp); return "The pack could not be put in place"; }
-            deleteAll(old);
-            return meta.optString("title", id) + " is ready";
+            if (p == null) why = "That pack is not offered any more";
+            else {
+                title = p.optString("title", id);
+                if (!fits(p)) why = "That pack needs a newer Pointella: update it first";
+            }
+            if (why == null) why = put(c, id, p, title, tell);
+            if (why == null) {
+                tell.step(step("ready", id, title, 100, null));
+                return title + " is ready";
+            }
+            tell.step(step("fail", id, title, -1, why));
+            return why;
         } catch (Exception e) {
             android.util.Log.w(TAG, "install " + id, e);
-            return "The pack was not installed: " + e.getMessage();
+            String why = "The pack was not installed: " + e.getMessage();
+            tell.step(step("fail", id, title, -1, why));
+            return why;
         } finally {
             busy = "";
         }
     }
+
+    /** Download, check, unpack and swap in; null when it worked, else why not. */
+    private static String put(Context c, String id, JSONObject p, String title, Progress tell) throws Exception {
+        long size = p.optLong("size", -1);
+        tell.step(step("download", id, title, percent(0, size), null));
+        int[] told = { percent(0, size) };
+        byte[] zip = download(url(p.getString("file")), MAX_ZIP, size, (done, total) -> {
+            int pct = percent(done, total);
+            if (pct != told[0]) { told[0] = pct; tell.step(step("download", id, title, pct, null)); }
+        });
+        if (size >= 0 && zip.length != size) return "The pack did not download whole, try again";
+        tell.step(step("install", id, title, -1, null));
+        String sha = sha256(zip);
+        if (!sha.equals(p.getString("sha256"))) return "The pack failed its check and was not installed";
+        File root = dir(c), tmp = new File(root, ".new-" + id), target = new File(root, id);
+        deleteAll(tmp);
+        unzip(zip, tmp);
+        JSONObject meta = new JSONObject(read(new File(tmp, "pack.json")));
+        if (!id.equals(meta.optString("id"))) { deleteAll(tmp); return "The pack is not what it says"; }
+        write(new File(tmp, ".sha256"), sha);
+        File old = new File(root, ".old-" + id);
+        deleteAll(old);
+        if (target.exists() && !target.renameTo(old)) { deleteAll(tmp); return "The old pack could not be replaced"; }
+        if (!tmp.renameTo(target)) { old.renameTo(target); deleteAll(tmp); return "The pack could not be put in place"; }
+        deleteAll(old);
+        return null;
+    }
+
+    interface Bytes { void got(long done, long total); }
 
     /** Deletes an installed pack. */
     static String remove(Context c, String id) {
@@ -234,7 +295,9 @@ final class Packs {
         f.delete();
     }
 
-    private static byte[] download(String address, long max) throws IOException {
+    private static byte[] download(String address, long max) throws IOException { return download(address, max, -1, null); }
+
+    private static byte[] download(String address, long max, long expected, Bytes bytes) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(address).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);
@@ -248,6 +311,7 @@ final class Packs {
                 for (int n; (n = in.read(buf)) > 0; ) {
                     out.write(buf, 0, n);
                     if (out.size() > max) throw new IOException("too big");
+                    if (bytes != null) bytes.got(out.size(), expected > 0 ? expected : c.getContentLengthLong());
                 }
                 return out.toByteArray();
             }

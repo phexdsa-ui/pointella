@@ -25,6 +25,12 @@
 //   uptodate  the bubble goes
 // While it runs there is no ×, and a tap does nothing.
 //
+// Packs come down the same way (Phex 2026-12-14): Packs.install tells each
+// step with { pack: id, title } added, and the bubble names the pack:
+//   check / download / install   "Getting Herd Guard…", "Downloading Herd Guard · 42%", ...
+//   ready                         "Herd Guard is ready, in Games": tap or × closes it
+//   fail                          red, tap tries again (Android.packInstall(id))
+//
 //   const notice = createUpdateNotice({ el, app, busy: () => bool, react: (mood) => {}, step: (step|null) => {} });
 //   step: each step as it comes (the face's scan, src/app/update-scan.js)
 //   notice.receive({ latest, mine });  notice.progress(step);  notice.retry();
@@ -36,6 +42,8 @@ const SHOW_MS = 0; // stays (0); tests may give a time
 export const DOTS = 10; // the progress row
 export const STALE_MS = 180000; // on its way but no word from the app this long: back to the offer
 export const NARROW_PX = 200; // a face window narrower than this gets the short words
+
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 export const buildOf = (code) => Math.max(0, Number(code) - BUILD_OFFSET);
 
@@ -59,6 +67,7 @@ export function createUpdateNotice({ el, app = globalThis.Android, busy = () => 
   const skipped = () => { try { return Number(localStorage.getItem(SKIP_KEY)) || 0; } catch { return 0; } };
   const pending = () => latest > mine && mine > 0 && latest !== skipped();
   const running = () => !!step && ['check', 'download', 'install'].includes(step.stage);
+  const what = () => (step?.pack ? (step.title || step.pack) : `build ${step?.build || buildOf(latest)}`);
 
   el.innerHTML = '<span class="ub-text"></span><span class="ub-dots" aria-hidden="true">'
     + Array.from({ length: DOTS }, (_, i) => `<i style="--i:${i}"></i>`).join('')
@@ -88,15 +97,20 @@ export function createUpdateNotice({ el, app = globalThis.Android, busy = () => 
     el.classList.toggle('wave', wave);
     const filled = running() && !wave ? Math.round((Math.min(100, s.pct) / 100) * DOTS) : 0;
     dots.forEach((d, i) => d.classList.toggle('on', i < filled));
+    el.classList.toggle('done', s?.stage === 'ready');
+    const name = s?.pack ? esc(what()) : `build ${n}`;
     if (s?.stage === 'check') {
-      text.innerHTML = small ? '<b>Getting…</b>' : `<b>Getting build ${n}…</b>`;
+      text.innerHTML = small ? '<b>Getting…</b>' : `<b>Getting ${name}…</b>`;
     } else if (s?.stage === 'download') {
       const pct = s.pct >= 0 ? ` · ${s.pct}%` : '';
-      text.innerHTML = small ? `<b>Build ${n}</b>${pct}` : `<b>Downloading build ${n}</b>${pct}`;
+      text.innerHTML = small ? `<b>${s.pack ? 'Getting' : `Build ${n}`}</b>${pct}` : `<b>Downloading ${name}</b>${pct}`;
     } else if (s?.stage === 'install') {
-      text.innerHTML = small ? '<b>Installing…</b>' : `<b>Installing build ${n}…</b>`;
+      text.innerHTML = small ? '<b>Installing…</b>' : `<b>Installing ${name}…</b>`;
+    } else if (s?.stage === 'ready') {
+      text.innerHTML = small ? `<b>${name}</b> ✓` : `<b>${name} is ready</b>, in Games`;
     } else if (s?.stage === 'fail') {
-      text.innerHTML = small ? '<b>Failed</b> · tap' : '<b>Update failed</b>: <span class="ub-why"></span>. Tap to try again';
+      const head = s.pack ? `${name} failed` : 'Update failed';
+      text.innerHTML = small ? '<b>Failed</b> · tap' : `<b>${head}</b>: <span class="ub-why"></span>. Tap to try again`;
       const why = text.querySelector('.ub-why');
       if (why) why.textContent = String(s.text || 'no idea why').replace(/[.\s]+$/, '');
     } else if (s?.stage === 'ask') {
@@ -131,10 +145,26 @@ export function createUpdateNotice({ el, app = globalThis.Android, busy = () => 
   el.addEventListener('pointerup', (e) => {
     e.stopPropagation();
     if (!shown || running()) return; // on its way: nothing to tap
+    if (step?.pack && (step.stage === 'ready' || e.target.closest('.ub-x'))) {
+      // A pack's news: tap or × closes it; an update on offer comes back.
+      step = null;
+      onStep(null);
+      if (!show()) hide();
+      return;
+    }
     if (e.target.closest('.ub-x')) {
       try { localStorage.setItem(SKIP_KEY, String(latest)); } catch { /* no storage */ }
       step = null;
       hide();
+      return;
+    }
+    if (step?.pack) { // failed: try again
+      const { pack, title } = step;
+      step = { stage: 'check', pack, title, pct: -1 };
+      onStep(step);
+      watch();
+      show();
+      app?.packInstall?.(pack);
       return;
     }
     // At once, before the app's first word: the dots start.
@@ -151,23 +181,27 @@ export function createUpdateNotice({ el, app = globalThis.Android, busy = () => 
       latest = Number(message?.latest) || 0;
       mine = Number(message?.mine) || 0;
       if (running()) return; // the update says how it goes
-      if (step?.stage !== 'fail' && step?.stage !== 'ask') step = null;
+      if (!['fail', 'ask', 'ready'].includes(step?.stage)) step = null;
       if (step || pending()) show(); else { step = null; hide(); }
     },
     progress(message) {
       const stage = String(message?.stage || '');
       if (stage === 'uptodate') { step = null; latest = 0; onStep(null); hide(); return; }
-      if (!['check', 'download', 'install', 'ask', 'fail'].includes(stage)) return;
+      const pack = message?.pack ? String(message.pack) : '';
+      if (!['check', 'download', 'install', 'ask', 'fail', ...(pack ? ['ready'] : [])].includes(stage)) return;
+      if (!pack && step?.pack && running()) return; // a pack is on its way: the app's own news waits
       const was = step?.stage;
       step = {
         stage,
-        build: Number(message?.build) || step?.build || buildOf(latest),
+        build: pack ? 0 : Number(message?.build) || step?.build || buildOf(latest),
         pct: Number.isFinite(Number(message?.pct)) ? Number(message.pct) : -1,
         text: message?.text,
+        ...(pack ? { pack, title: String(message?.title || pack) } : {}),
       };
-      onStep(step);
+      onStep(stage === 'ready' ? null : step);
       watch();
       if (stage === 'fail' && was !== 'fail') react('sad');
+      if (stage === 'ready') react('joy');
       show();
     },
     cover(on) {
@@ -179,6 +213,7 @@ export function createUpdateNotice({ el, app = globalThis.Android, busy = () => 
     get shown() { return shown; },
     get pending() { return pending(); },
     get stage() { return step?.stage ?? null; },
+    get pack() { return step?.pack ?? null; },
     get text() { return text.textContent; },
   };
 }

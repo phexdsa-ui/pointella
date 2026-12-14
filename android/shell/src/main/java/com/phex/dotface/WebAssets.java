@@ -98,18 +98,8 @@ final class WebAssets {
         headers.put("Accept-Ranges", "bytes");
         headers.put("Cache-Control", "no-cache");
         String mime = mime(path);
-        // An installed pack (Packs.java): files/packs/<id>/..., served where it sits in the repo.
-        String pack = Packs.packPath(path);
-        if (pack != null) {
-            java.io.File f = new java.io.File(Packs.dir(c), pack);
-            try {
-                if (f.isFile()) {
-                    headers.put("Content-Length", String.valueOf(f.length()));
-                    return new WebResourceResponse(mime, null, 200, "OK", headers, new java.io.FileInputStream(f));
-                }
-            } catch (IOException e) { /* then as any missing file */ }
-            return new WebResourceResponse("text/plain", null, 404, "Not installed", headers, null);
-        }
+        WebResourceResponse pack = packFile(c, path);
+        if (pack != null) return pack;
         String range = rangeOf(request);
         try {
             if (range != null && range.startsWith("bytes=")) {
@@ -133,6 +123,27 @@ final class WebAssets {
      * or null when the address is not one: other hosts, other paths, or a
      * path that tries to climb out with "..".
      */
+    /**
+     * An installed pack's file (Packs.java): files/packs/<id>/..., served where it
+     * sits in the repo (assets/web/packs/<id>/...). Null when the path is not a
+     * pack's. Every WebView's asset handler asks this first: the floater's own
+     * handler did not, so Herd Guard "did not load" there (Phex 2026-12-14).
+     */
+    static WebResourceResponse packFile(Context c, String assetPath) {
+        String pack = Packs.packPath(assetPath);
+        if (pack == null) return null;
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cache-Control", "no-cache");
+        java.io.File f = new java.io.File(Packs.dir(c), pack);
+        try {
+            if (f.isFile()) {
+                headers.put("Content-Length", String.valueOf(f.length()));
+                return new WebResourceResponse(mime(assetPath), null, 200, "OK", headers, new java.io.FileInputStream(f));
+            }
+        } catch (IOException e) { /* then as any missing file */ }
+        return new WebResourceResponse("text/plain", null, 404, "Not installed", headers, null);
+    }
+
     static String vendorAsset(String host, String path) {
         if (host == null || path == null || !CDN.equals(host.toLowerCase(Locale.ROOT))) return null;
         if (!path.startsWith("/npm/") || path.contains("..") || path.contains("//") || path.contains("\\")) return null;
