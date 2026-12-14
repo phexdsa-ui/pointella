@@ -28,6 +28,10 @@ select,input,textarea{font:16px Fredoka,system-ui,sans-serif;color:var(--ink);ba
 select{flex:1;appearance:none;background-image:radial-gradient(circle,var(--acc) 4px,transparent 5px);background-repeat:no-repeat;background-position:right 16px center;background-size:12px 12px;padding-right:38px}
 textarea{border-radius:18px;padding:10px 14px;width:100%;min-height:84px;resize:vertical}
 input{width:100%}
+/* Phex: on a phone a tap left a blue box on buttons and discs (tap highlight, mouse focus, text selection); only a keyboard gets a focus ring */
+*{-webkit-tap-highlight-color:transparent}
+button,.card,.pre,.rrd,.disc{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+:focus:not(:focus-visible){outline:none}
 select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 main{display:flex;flex-direction:column;gap:12px;padding:6px 16px 24px;max-width:720px;margin:0 auto}
 /* Phex: the whole game fits the screen: the table takes what the tray and the bars leave */
@@ -143,6 +147,7 @@ main[hidden]{display:none}
 .rail .step button{width:40px;height:40px;background:rgba(10,14,31,.85)}.rail .step b{font:400 18px Bungee,sans-serif}
 .rail .rrd{width:44px;height:44px;font-size:19px;background:rgba(10,14,31,.85)}
 .dring{background:radial-gradient(circle at var(--cx) var(--cy),rgba(5,7,15,.55),rgba(5,7,15,.85) 70%)}
+.dring.ondie{background:radial-gradient(circle at var(--cx) var(--cy),rgba(5,7,15,.1),rgba(5,7,15,.35) 70%)}   /* the dice landing stay in view */
 .dring button{width:var(--dd,46px);height:var(--dd,46px);margin:calc(var(--dd,46px)/-2) 0 0 calc(var(--dd,46px)/-2);display:grid;place-items:center}
 .dring button img{width:82%;height:82%;pointer-events:none}.dring button i{position:absolute;right:-5px;top:-5px;min-width:20px;height:20px;border-radius:999px;background:var(--acc);color:#04122b;font:700 12px/20px Fredoka,sans-serif;font-style:normal;padding:0 3px}
 .dring.ondie .mid{--dd:36px;font-size:15px}
@@ -1281,7 +1286,9 @@ function ringEdit(o){ring.slots={};
  else if(o.act=='unpinC'){const l=colList().filter(h=>h!==o.hex);if(l.length){const g=curSet();if(g&&g.ringCols)g.ringCols=l;else store.ringCols=l}}
  else if(o.act=='pinC'){const g=curSet(),l=[...colList(),o.hex];if(g&&g.ringCols)g.ringCols=l;else store.ringCols=l}
  if(ring.adding&&!ringItems().outer.length)ring.adding=false;save();drawRing()}
-function ringAct(o){if(o&&ring&&ring.edit){ringEdit(o);return}if(rolling||!o)return;const total=dice.filter(d=>!d.extra).length;
+function ringAct(o){if(o&&ring&&ring.edit){ringEdit(o);return}if(!o)return;
+ // Phex: "can adding be non blocking?" - adding never waits for the dice in flight; taking away and faces still do
+ if(rolling&&!['add','color','new'].includes(o.act))return;const total=dice.filter(d=>!d.extra).length;
  if(o.act=='face'){const d=ring.die,{x,y}=ring.at;closeRing();if(d&&dice.includes(d))facePicker(d,x,y);return}
  if(o.act=='sub'&&ring.die){const d=ring.die;if(!dice.includes(d)||total<2)return;world.removeBody(d.body);scene.remove(d.mesh);dice.splice(dice.indexOf(d),1);dice.forEach((x,i)=>x.i=i);
   setCount(o.T.id,dice.filter(x=>x.T.id===o.T.id&&!x.extra).length);save();closeRing();marks();ui();dirty=true;return}

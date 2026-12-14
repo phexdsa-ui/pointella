@@ -690,11 +690,22 @@ try {
     await press(ring && doc().getElementById('dicering').querySelector('[data-hex]')); await settled();
     check('a colour adds one more of the same die in that colour', D().dice.length === n0 && D().dice.some((d) => d.T.base === (kind.base || kind.id) && d.T.id !== kind.id));
     check('... the others stay where they lay', same(poses().slice(0, before.length), before));
+    // Phex: "can adding be non blocking?" - +1 and colours work again while the new dice are still flying
+    { const n1 = D().dice.length;
+      await press(ringBtn('One more'));
+      const flying = D().state().rolling;
+      await press(ringBtn('One more'));
+      await press(doc().getElementById('dicering')?.querySelector('[data-hex]'));
+      check('adding does not wait: three taps while the dice fly add three dice', flying && D().dice.length === n1 + 3, `${n1} -> ${D().dice.length}, flying ${flying}`);
+      await until(() => !D().state().rolling, 40000);
+      check('... and they all land (a leaning one gets its ↻ mark)', !D().state().rolling && D().dice.filter((d) => !d.aside).every((d) => D().valueOf(d) != null || d.reroll));
+      for (let k = 0; k < 4 && D().state().leaning; k++) { await tapTable(); await settled(); } }
     await press(ringBtn('Close'));
     delete D().store.pool.s2; D().store.variants = []; D().save();
   }
   {
     // Phex: "size of all to roll dices should be adjustable. all at once" - two fingers pinch every die's size
+    await press($('home')); await press(doc().querySelector('[data-play=s2]')); await wait(400);   // a fresh table: no die left leaning from above
     const tb = $('table'), r = tb.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height * .6, W = win();
     const fire = (type, id, x, y) => tb.dispatchEvent(new W.PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true, pointerType: 'touch', isPrimary: id === 1 }));
     const x0 = D().box.x1, n0 = D().state().rolls;
@@ -718,6 +729,9 @@ try {
     await press(add());
     check('... + keeps the dice on the table as a set, marked as the one in play', pres().length === 1 && pres()[0].getAttribute('aria-pressed') === 'true' && pres()[0].textContent.startsWith(String(n0)), JSON.stringify({ n0, t: pres().map((b) => b.textContent + b.getAttribute('aria-pressed')), extra: D().dice.filter((d) => d.extra).length }));
     check('... no throw from tapping it', !D().state().rolling);
+    // Phex: "on click many elements show often a blue background as if they were selected"
+    { const cs = win().getComputedStyle(pres()[0]), a = doc().activeElement, ac = a && win().getComputedStyle(a);
+      check('a tap leaves no blue box: no tap highlight, no text selection, no mouse focus ring', /rgba\(0, 0, 0, 0\)|transparent/.test(cs.webkitTapHighlightColor || cs.getPropertyValue('-webkit-tap-highlight-color')) && cs.userSelect === 'none' && (!ac || a === doc().body || ac.outlineStyle === 'none'), `${cs.webkitTapHighlightColor} ${cs.userSelect} ${a?.tagName} ${ac?.outlineStyle}`); }
     await holdDie(clearDie());
     await press(doc().getElementById('dicering')?.querySelector('[data-hex]')); await settled();
     await press(ringBtn('Close'));
