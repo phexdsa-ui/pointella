@@ -446,23 +446,35 @@ try {
       const dots = tw.g.getObjectByName('dots'), n = dots.geometry.attributes.position.count, sc = tw.g.getObjectByName('sculpt');
       check('... sculpted from the real Pointella face: thousands of face dots on a 3D face surface', n > 3000 && !!sc && sc.geometry.index.count > 3000, `${n} dots`);
       const w = tw.head.x1 - tw.head.x0, l = tw.head.z1 - tw.head.z0;
-      check('... lying face up, longer (forehead to chin) than wide, raised in the middle', l > w * 1.2 && tw.head.y1 > .8, `w ${w.toFixed(2)} l ${l.toFixed(2)} h ${tw.head.y1.toFixed(2)}`);
+      check('... a big bust rising out of the table, tilted back to look out, mouth wide open', l > w * 1.2 && tw.head.y1 > 1.5 && w > 2 && !!tw.g.getObjectByName('mouth'), `w ${w.toFixed(2)} l ${l.toFixed(2)} h ${tw.head.y1.toFixed(2)}`);
       const e = tw.eyes.map((m) => m.position.x);
-      check('... the eye dice sit left and right of the nose, in the upper half', e[0] < -.3 && e[1] > .3 && tw.eyes.every((m) => m.position.z < (tw.head.z0 + tw.head.z1) / 2));
+      check('... the eye dice sit left and right of the nose, above the mouth', e[0] < -.3 && e[1] > .3 && tw.eyes.every((m) => m.position.z < tw.head.mouth.z - .3), tw.eyes.map((m) => m.position.z.toFixed(2)).join() + ' mouth ' + tw.head.mouth.z.toFixed(2));
     }
     check('... two dice are its eyes', tw.eyes.length === 2 && tw.eyes.every((m) => m.scale.x > .1));
     const out = [];
-    const watch = setInterval(() => D().dice.forEach((d, i) => { if (!out[i] && !d.inTower && D().state().rolling && d.body.position.z > tw.mouth.z - .6 && d.body.position.z < tw.mouth.z + .6) out[i] = 1; }), 5);
+    let opened = 0;
+    const watch = setInterval(() => { opened = Math.max(opened, tw.open || 0); }, 5), watchDice = setInterval(() => D().dice.forEach((d, i) => { if (!out[i] && !d.inTower && D().state().rolling && d.body.position.z > tw.mouth.z - .6 && d.body.position.z < tw.mouth.z + .6) out[i] = 1; }), 5);
     await press($('roll'));
     check('Roll: the dice drop into the head first (hidden), the eyes fall in', D().dice.some((d) => d.inTower && !d.mesh.visible));
     await settled();
-    clearInterval(watch);
+    clearInterval(watch); clearInterval(watchDice);
+    check('... with the face\'s Surprise expression, the jaw wide open while they spill', opened > .8, `open ${opened.toFixed(2)}`);
     check('... and come out of the mouth one by one', out.filter(Boolean).length === D().dice.length, `${out.filter(Boolean).length} of ${D().dice.length}`);
     const zc = tw.g.position.z;
     const H = tw.head;
-    check('... onto the table, none inside the head', D().dice.every((d) => { const p = d.body.position; return p.x < H.x0 + .1 || p.x > H.x1 - .1 || p.z - zc < H.z0 + .1 || p.z - zc > H.z1 - .1; }));
+    check('... onto the table, none inside the head', D().dice.every((d) => { const p = d.body.position; return p.x < H.x0 + .1 || p.x > H.x1 - .1 || p.z - zc < H.z0 + .1 || p.z - zc > H.mouth.z - .1; }));
     await until(() => tw.eyes.every((m) => m.scale.x > .1), 2000);
     check('... then the eyes are back', tw.eyes.every((m) => m.scale.x > .1));
+    {
+      // Phex: touch the head like the real Pointella face: it dents, and it rolls the dice out of its mouth
+      const n = D().state().rolls, v = tw.bust.localToWorld(new (win().__dice.tower.poke.constructor)(0, .45, .45)).project(D().camera), r = $('table').getBoundingClientRect();
+      await tap($('table'), { win: win(), at: { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } });
+      await wait(100);
+      check('a touch on the head dents it where the finger was (the forehead)', performance.now() - tw.pokeAt < 3000 && tw.poke.y > .2 && tw.poke.z > .1, JSON.stringify(tw.poke));
+      check('... and rolls the dice: they drop into the head', D().state().rolling && D().state().rolls === n + 1 && D().dice.some((d) => d.inTower));
+      await settled();
+      check('... and come out of its mouth onto the table', D().dice.every((d) => !d.inTower && D().valueOf(d) != null));
+    }
     await press($('home'));
     await press(doc().querySelector('[data-gedit=h1]'));
     await press($('rShow').querySelector('[data-sh=tower]'));
