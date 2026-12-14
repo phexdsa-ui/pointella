@@ -1104,11 +1104,12 @@ if (tools.mode) quick.mark(); // the list chosen last: its colour and circle fro
 
 // ---------- the ring steered from the face (ui/center-rings.js) ----------
 // With the ring open (Phex 2026-12-14, as the dice workshop): the groups are
-// the modes (the small inner ring once one is open), a tap on the face opens
-// the next group around them; a hold walks that group's pick-one choices
-// (Mood's moods, Look's colours, You's faces) and goes on while held. Groups
-// that DO things (Games, Action, Settings...) only answer their discs. A
-// short hint over the face says where you are.
+// the modes (the small inner ring once one is open). A tap on the face walks
+// the open group's pick-one choices (Mood's moods, Look's colours, You's
+// faces; nothing open yet: the first group opens); a hold opens the next
+// group and goes on while held (Phex: tap = outer, hold = inner). Groups that
+// DO things (Games, Action, Settings...) only answer their discs. A short
+// hint over the face says where you are.
 const usable = (item) => (!item.app || !!app) && !OFF.has(item.feature);
 const ringHint = createRingHint({ parent: document.body });
 const modes = () => value(RINGS.main).filter((it) => usable(it) && it.ring && it.ring !== 'main' && !it.back)
@@ -1126,8 +1127,8 @@ const nav = createCenterNav({
 });
 watchPress(canvas, {
   enabled: () => menuOpen && !closingMenu && !quick.open && !game,
-  tap: () => nav.nextMode(),
-  hold: () => { navigator.vibrate?.(12); nav.nextChoice(); },
+  tap: () => nav.tap(), // the next choice (Phex: tap = outer ring)
+  hold: () => { navigator.vibrate?.(12); nav.hold(); }, // the next mode (inner ring), on while held
 });
 
 // Settings › Report: the monitor's numbers to Downloads (pointella-perf-....txt),

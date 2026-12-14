@@ -291,8 +291,8 @@ const mainRing = () => [
 // Mood and Modes are the ring's modes (Phex 2026-12-14, ui/center-rings.js,
 // as the floater and the dice workshop): one open, the main discs move in
 // (small, icons only, Close among them) and its choices go round them, Back
-// at the bottom. A tap on the face opens the next mode, a hold walks the
-// moods. ringLayer: 'main' | 'mood' | 'modes'.
+// at the bottom. A tap on the face walks the moods, a hold opens the next
+// mode. ringLayer: 'main' | 'mood' | 'modes'.
 let ringLayer = 'main';
 const backDisc = () => ({ id: 'back', icon: '↩', label: 'Back', run: () => showLayer('main') });
 function showLayer(name) {
@@ -378,9 +378,9 @@ const moodRing = () => {
   const moods = MOODS.map(([icon, label, name]) => ({ id: name, icon, label, on: ringMood === name, run: () => pickMood(name) }));
   return [...moods.slice(0, 4), backDisc(), ...moods.slice(4)];
 };
-// Steered from the face while the ring is open: a tap = the next mode (Mood,
-// Modes, Mood...), a hold = the next mood (Modes are switches: a hold leaves
-// them alone). The hint shows over the face's chin.
+// Steered from the face while the ring is open: a tap = the next mood (none
+// open: Mood opens; Modes are switches, a tap leaves them alone), a hold =
+// the next mode (Mood, Modes, Mood...). The hint shows over the face.
 let ringHint = null;
 const ringNav = createCenterNav({
   modes: () => [{ id: 'mood', label: 'Mood', noun: 'mood' }, { id: 'modes', label: 'Modes' }],
@@ -392,8 +392,8 @@ const ringNav = createCenterNav({
 if (overApps) {
   watchPress(canvas, {
     enabled: () => !!floatRing?.isOpen && document.documentElement.classList.contains('float-menu'),
-    tap: () => ringNav.nextMode(),
-    hold: () => { navigator.vibrate?.(12); ringNav.nextChoice(); },
+    tap: () => ringNav.tap(), // the next choice (Phex: tap = outer ring)
+    hold: () => { navigator.vibrate?.(12); ringNav.hold(); }, // the next mode (inner ring), on while held
   });
 }
 function ensureFloatRing() {
