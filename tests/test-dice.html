@@ -48,7 +48,7 @@ async function tapTable() {
   let best = null, bd = -1;
   const rail = $('rail').getBoundingClientRect(), dock = $('dock').getBoundingClientRect(), pl = $('players')?.getBoundingClientRect(), yEnd = Math.min(r.bottom - 70, dock.height ? dock.top - 16 : r.bottom);
   const off = (q, x, y) => q && q.width && x > q.left - 16 && x < q.right + 16 && y > q.top - 16 && y < q.bottom + 16;
-  for (let x = r.left + 30; x < r.right - 30; x += 20) for (let y = r.top + 70; y < yEnd; y += 20) { if (x > rail.left - 24 && y < rail.bottom + 24) continue; if (off(pl, x, y)) continue; const m = Math.min(...pts.map(([a, b]) => Math.hypot(a - x, b - y))); if (m > bd) { bd = m; best = { x, y }; } }
+  for (let x = r.left + 30; x < r.right - 30; x += 20) for (let y = r.top + 70; y < yEnd; y += 20) { if (x > rail.left - 24 && y < rail.bottom + 24) continue; if (off(pl, x, y) || off($('sizeBar').getBoundingClientRect(), x, y)) continue; const m = Math.min(...pts.map(([a, b]) => Math.hypot(a - x, b - y))); if (m > bd) { bd = m; best = { x, y }; } }
   await tap($('table'), { win: win(), at: best }); await wait(150);
 }
 // Stopped, and no die left leaning: a leaning die is rerolled by a tap on the table, as a player would.
@@ -543,35 +543,27 @@ try {
       // Phex: "way larger sitting higher", "a bit more 3D shifted", and controls to size, place and angle it, then lock it in
       // Phex: "can the dices be in the angle we had before?" - straight down again; the head itself tips toward you
       check('the dice are seen straight down, also with the tower', Math.abs(D().camera.position.z) < .01, D().camera.position.z.toFixed(2));
-      check('a ⤢ disc to adjust the tower sits on the table', !$('adj').hidden);
-      await press($('adj'));
-      // Phex: the sliders hid the head ("seriously?"): one slim bar, pick what to change, drag on the table
-      const bar = $('adjp').getBoundingClientRect(), tb = $('table').getBoundingClientRect();
-      check('... it opens one slim bar at the bottom: Dice, Size, Height, Tilt, Place (no view tilt)', !$('adjp').hidden && !$('adjp').querySelector('[data-k="view"]') && ['dice', 'size', 'lift', 'tilt', 'shift'].every((k) => !!$('adjp').querySelector(`[data-k="${k}"]`)) && bar.height < tb.height * .3, `${Math.round(bar.height)} of ${Math.round(tb.height)}`);
-      const headTop = tw.bust.localToWorld(new (tw.poke.constructor)(0, .9, 0)).project(D().camera);
-      check('... and the head stays in view above it', tb.top + (1 - headTop.y) / 2 * tb.height < bar.top);
-      const w0 = tw.head.x1 - tw.head.x0, y0 = tw.head.y1, cam0 = D().camera.position.z, z0 = tw.g.position.z, n0 = D().state().rolls;
-      const pick = (k) => press($('adjp').querySelector(`[data-k="${k}"]`));
-      // Phex: the ranges were "too limited", some hit their maximum
-      { const lim = {}; for (const k of ['size', 'tilt', 'shift']) { await pick(k); const el = $('adjp').querySelector('input'); lim[k] = +el.max; lim[k + 'Min'] = +el.min; }
-        check('... wide ranges: size up to 10, tilt up to 90°', lim.size >= 10 && lim.tilt >= 90, JSON.stringify(lim));
-        // Phex: Place "needs way larger", far enough to get the head nearly off the table
-        check('... Place goes far enough to push the head nearly off the table', lim.shiftMin <= -12 && lim.shift >= 8, JSON.stringify(lim));
-        await pick('size'); }
-      const up = (px) => drag($('table'), { x: tb.left + tb.width * .5, y: tb.top + tb.height * .7 }, { x: tb.left + tb.width * .5, y: tb.top + tb.height * .7 - px }, { win: win() });
-      await up(120); await wait(150);
-      check('... Size is picked first: dragging up on the table makes the head bigger, and does not throw', tw.head.x1 - tw.head.x0 > w0 * 1.15 && D().state().rolls === n0, `w ${w0.toFixed(2)} -> ${(tw.head.x1 - tw.head.x0).toFixed(2)}`);
-      await pick('lift'); await up(100); await wait(150);
-      check('... Height: dragging up raises it', tw.head.y1 > y0);
-      await pick('shift');
-      { const el = $('adjp').querySelector('input'); el.value = 1; el.dispatchEvent(new (win().Event)('input', { bubbles: true })); await wait(120); }
-      check('... Place (with the slider): it moves down the table', tw.g.position.z > z0 + .5);
-      await press($('adjLock'));
-      const kept = JSON.parse(localStorage.getItem('dicetable:tower') || 'null');
-      check('... Lock keeps it on this device and closes the bar', kept?.size > 5 && kept?.view === 0 && $('adjp').hidden);
-      await press($('adj')); await press($('adjReset')); await press($('adjLock'));
-      check('... Reset brings back the default: size 5, height 1.05, tilt 35, place −2, straight down', (({ size, lift, tilt, shift, view }) => size === 5 && lift === 1.05 && tilt === 35 && shift === -2 && view === 0)(JSON.parse(localStorage.getItem('dicetable:tower'))) && Math.abs(D().camera.position.z) < .01);
-      localStorage.removeItem('dicetable:tower');
+      // Phex: "the tower options should be part of the game editing" - no ⤢ on the table any more
+      check('no ⤢ disc on the table: the tower is set in the game\'s editor', $('adj').hidden);
+      const w0 = tw.head.x1 - tw.head.x0, z0 = tw.g.position.z;
+      await press($('home'));
+      await press(doc().querySelector('[data-gedit=h1]'));
+      const tw_ = (k) => $('rTower').querySelector(`[data-tw="${k}"]`);
+      check('the editor shows Size, Height, Tilt and Place under the Dice tower switch', !$('rTower').hidden && ['size', 'lift', 'tilt', 'shift'].every((k) => !!tw_(k)));
+      // Phex: the ranges were "too limited"; Place far enough to push the head nearly off the table
+      check('... wide ranges: size up to 10, tilt up to 90°, place −12 to 8', +tw_('size').max >= 10 && +tw_('tilt').max >= 90 && +tw_('shift').min <= -12 && +tw_('shift').max >= 8);
+      const setTw = (k, v) => { const el = tw_(k); el.value = v; el.dispatchEvent(new (win().Event)('input', { bubbles: true })); };
+      setTw('size', 7); setTw('shift', 1);
+      await press($('setDone'));
+      await press(doc().querySelector('[data-play=h1]'));
+      check('... played: the head is bigger and further down the table, kept with the game', tw.head.x1 - tw.head.x0 > w0 * 1.15 && tw.g.position.z > z0 + .5 && D().store.sets.find((x) => x.id === 'h1').rules.tower.size === 7, `w ${w0.toFixed(2)} -> ${(tw.head.x1 - tw.head.x0).toFixed(2)}`);
+      check('... the dice still seen straight down', Math.abs(D().camera.position.z) < .01);
+      await press($('home'));
+      await press(doc().querySelector('[data-gedit=h1]'));
+      await press($('rTowerReset'));
+      check('... Reset brings back the defaults (size 5, height 1.05, tilt 35, place −2)', !D().store.sets.find((x) => x.id === 'h1').rules.tower && +tw_('size').value === 5 && +tw_('tilt').value === 35 && +tw_('shift').value === -2);
+      await press($('setDone'));
+      await press(doc().querySelector('[data-play=h1]'));
     }
     await press($('home'));
     await press(doc().querySelector('[data-gedit=h1]'));
@@ -587,9 +579,16 @@ try {
     await press($('setDone'));
     await press(doc().querySelector('[data-play=s1]'));
     check('Crosses & pips has no tower (just the rolls), seen straight down', !D().tower.on && Math.abs(D().camera.position.z) < .01);
-    await press($('adj'));
-    check('... its ⤢ only offers the die size', [...$('adjp').querySelectorAll('[data-k]')].map((b) => b.dataset.k).join() === 'dice');
-    await press($('adj'));
+    // Phex: "dice size could be simply a bar on the side with +/- at its ends"
+    { const x0 = D().box.x1, n0 = D().state().rolls;
+      check('a die-size bar on the table\'s side: + at the top, − at the bottom', !$('sizeBar').hidden && $('table').contains($('sizeBar')) && !!$('sizeBar').querySelector('[data-sz="1"]') && !!$('sizeBar').querySelector('[data-sz="-1"]'));
+      await press($('sizeBar').querySelector('[data-sz="1"]')); await press($('sizeBar').querySelector('[data-sz="1"]'));
+      check('... + makes every die bigger at once (the table holds less), no roll', D().box.x1 < x0 - .2 && D().state().rolls === n0, `${x0.toFixed(2)} -> ${D().box.x1.toFixed(2)}`);
+      check('... kept with the game', Math.abs(D().store.sets.find((x) => x.id === 's1').diceSize - 1.2) < .01);
+      const tr = $('sizeTrack').getBoundingClientRect();
+      await tap($('sizeTrack'), { win: win(), at: { x: tr.left + tr.width / 2, y: tr.bottom - 2 } });
+      check('... a touch at the bottom of the bar: the smallest dice', Math.abs(D().store.sets.find((x) => x.id === 's1').diceSize - .4) < .01 && D().box.x1 > x0 + .5);
+      delete D().store.sets.find((x) => x.id === 's1').diceSize; D().save(); }
   }
 
   // ======================= 4g. die workshop rings =======================
@@ -641,7 +640,7 @@ try {
     await press(doc().querySelector('[data-play=s2]'));
     await press($('roll')); await settled(); await wait(200);
     // Phex: "hard to detect whats the roll" - a small animated ring round the number on the top face (number discs "look ugly")
-    const many = D().dice.filter((d) => !d.aside && !d.S.box && !d.S.vertex), vals = [...$('table').querySelectorAll('.val')];
+    const many = D().dice.filter((d) => !d.aside && !d.S.box && !d.S.vertex), vals = [...$('table').querySelectorAll('.rring')];
     check('every die with many faces gets a ring round its top number', many.length > 0 && vals.length === many.length, `${vals.length} rings, ${many.length} dice`);
     check('... a plain ring: no number painted over the die', vals.every((v) => v.textContent === '' && win().getComputedStyle(v).borderStyle === 'dotted'));
     check('... it turns (animated)', vals.every((v) => /valspin/.test(win().getComputedStyle(v).animationName)));
@@ -670,18 +669,17 @@ try {
     // Phex: "size of all to roll dices should be adjustable. all at once" - two fingers pinch every die's size
     const tb = $('table'), r = tb.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height * .6, W = win();
     const fire = (type, id, x, y) => tb.dispatchEvent(new W.PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true, pointerType: 'touch', isPrimary: id === 1 }));
-    const x0 = D().box.x1, n0 = D().state().rolls, saved = localStorage.getItem('dicetable:tower');
+    const x0 = D().box.x1, n0 = D().state().rolls;
     fire('pointerdown', 1, cx - 30, cy); fire('pointerdown', 2, cx + 30, cy);
     for (let k = 1; k <= 6; k++) { fire('pointermove', 2, cx + 30 + k * 12, cy); fire('pointermove', 1, cx - 30 - k * 12, cy); await wait(30); }
     fire('pointerup', 2, cx + 102, cy); fire('pointerup', 1, cx - 102, cy); await wait(200);
     check('two fingers apart on the table: every die grows at once (the table holds less)', D().box.x1 < x0 - .3 && D().state().rolls === n0 && !D().state().rolling, `${x0.toFixed(2)} -> ${D().box.x1.toFixed(2)}`);
-    check('... kept on this device', JSON.parse(localStorage.getItem('dicetable:tower') || '{}').dice > 1);
+    check('... kept with the game', D().store.sets.find((x) => x.id === 's2').diceSize > 1);
     fire('pointerdown', 1, cx - 100, cy); fire('pointerdown', 2, cx + 100, cy);
     for (let k = 1; k <= 8; k++) { fire('pointermove', 2, cx + 100 - k * 11, cy); fire('pointermove', 1, cx - 100 + k * 11, cy); await wait(30); }
     fire('pointerup', 2, cx + 12, cy); fire('pointerup', 1, cx - 12, cy); await wait(200);
     check('... fingers together: they shrink again', D().box.x1 > x0 - .05, `${x0.toFixed(2)} -> ${D().box.x1.toFixed(2)}`);
-    await press($('adj')); await press($('adjReset')); await press($('adj'));
-    if (saved == null) localStorage.removeItem('dicetable:tower'); else localStorage.setItem('dicetable:tower', saved);
+    delete D().store.sets.find((x) => x.id === 's2').diceSize; D().save();
   }
   {
     // Phex: "can a dice be marked as selected? when there is no side board ... a short tap should select it"
@@ -691,8 +689,9 @@ try {
     const i = clearDie(), d = D().dice[i];
     await tapDie(i);
     check('no aside tray: a short tap selects the die, marked on the table', d.picked && !d.aside && $('table').querySelectorAll('.pick').length === 1);
-    await tapDie(i);
-    check('... tap it again: not selected', !d.picked && !$('table').querySelector('.pick'));
+    await tapDie(D().dice.indexOf(d));
+    check('... tap it again: not selected', !d.picked && !$('table').querySelector('.pick'), JSON.stringify({ picked: d.picked, rolling: D().state().rolling, ring: !!doc().getElementById('dicering'), marks: $('table').querySelectorAll('.pick').length, i, n: D().dice.length }));
+    doc().getElementById('dicering')?.remove();
   }
 
   // ======================= 4d1. the whole game fits the screen: nothing below the table =======================
@@ -705,7 +704,7 @@ try {
     const h0 = tr().height, walls0 = JSON.stringify(D().box);
     D().putAside(D().dice[0]); D().putAside(D().dice[1]); await wait(400);
     // Phex: "i dont want anything down there ... overlays which can be collapsed"
-    check('Roll and the Aside tray sit on the table, in the dock at its bottom', table.contains($('roll')) && $('dock').contains($('roll')) && $('dock').contains($('asideBox')) && !$('asideBox').hidden);
+    check('Roll and the Aside tray sit on the table, in the dock at its bottom', table.contains($('roll')) && $('dock').contains($('roll')) && $('dock').contains($('asideBox')) && !$('asideBox').hidden, JSON.stringify({ aside: D().dice.filter((d) => d.aside).length, hidden: $('asideBox').hidden, lean: D().state().leaning }));
     check('... the table keeps its size when the tray shows', Math.abs(tr().height - h0) < 1, `${Math.round(h0)} -> ${Math.round(tr().height)}`);
     check('... and its walls stay put, so no lying die is moved', JSON.stringify(D().box) === walls0);
     const below = [...play.children].filter((el) => !el.hidden && el !== table && win().getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().top >= tr().bottom - 1 && el.getBoundingClientRect().height > 0);
