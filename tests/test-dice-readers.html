@@ -203,6 +203,23 @@ try {
     check('one paw or one 20 reads neither', !/Crit|Fumble/.test(line(0, 5)) && !/Crit|Fumble/.test(line(19, 5)) && !/Crit|Fumble/.test(line(0, 19)), [line(0, 5), line(19, 5), line(0, 19)].join(' | '));
   }
 
+  section('the 📜 notes: past rolls in the chips');
+  {
+    // Phex: "you think thats useful as it is?" / "the history chips would make sense when they could show the previous rolls"
+    await press($('roll')); await settled(); await wait(200);
+    const vals = D().dice.map((d) => D().faceLabel(D().valueOf(d)));
+    if ($('info').hidden) await press($('infoBtn'));
+    const chip = $('hist').querySelector('[data-h="0"]');
+    check('the newest chip names the faces of that roll', !!chip && vals.every((v) => chip.textContent.includes(v)), `${chip?.textContent} / ${vals}`);
+    check('... no Combos and no Best total on a table that neither has combos nor adds up', !/Combos|Best total/.test($('stats').textContent), $('stats').textContent);
+    await press(chip);
+    const rv = $('rollView'), caps = [...rv.querySelectorAll('figcaption')].map((c) => c.textContent);
+    check('tap it: that roll lined up, a picture of each die with its face, inside the notes on the table', !rv.hidden && $('info').contains(rv) && rv.querySelectorAll('img').length === vals.length && [...vals].sort().join() === [...caps].sort().join() && [...rv.querySelectorAll('img')].every((i) => i.src.startsWith('data:image')), JSON.stringify({ caps, vals, hidden: rv.hidden }));
+    await press($('hist').querySelector('[data-h="0"]'));
+    check('... tap again: closed', rv.hidden);
+    await press($('infoBtn'));
+  }
+
   section('a die never stops on a tip with nothing to lean on');
   {
     // Phex: "how can a dice stop like this?" (a lone D20 frozen on its tip, marked leaning)

@@ -202,6 +202,11 @@ main[hidden]{display:none}
 .hist div{flex:none;background:var(--tray);border:2px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;color:var(--dim);display:flex;gap:6px;align-items:center}
 .hist div b{font:400 15px Bungee,sans-serif;color:var(--ink)}
 .hist i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.hist div{cursor:pointer}.hist div.on{border-color:var(--acc);color:var(--ink)}
+/* Phex: a chip shows its roll lined up, like ▦ on the table */
+.rollview{display:grid;gap:6px}.rollview h4{margin:0;font:600 14px Fredoka,system-ui,sans-serif;color:var(--dim)}.rollview h4 b{color:var(--ink)}
+.rollview .row{display:flex;flex-wrap:wrap;gap:4px}.rollview figure{margin:0;display:grid;justify-items:center;gap:0}.rollview img{width:44px;height:44px}
+.rollview figcaption{font:400 12px Bungee,sans-serif;color:var(--ink)}
 .stats{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--dim)}.stats b{font:400 15px Bungee,sans-serif;color:var(--ink)}
 @media (prefers-reduced-motion:reduce){.callout.go{animation:none;opacity:1;transform:translate(-50%,-50%)}#face.hop{animation:none}}
 .sheet{position:fixed;inset:0;background:rgba(5,10,30,.55);display:none;align-items:flex-end;justify-content:center;z-index:5}
@@ -284,6 +289,7 @@ main[hidden]{display:none}
  <div class="log" id="log" aria-live="polite"></div>
  <div class="stats" id="stats"></div>
  <div class="hist" id="hist" aria-label="Last rolls"></div>
+ <div class="rollview" id="rollView" hidden></div>
 </main>
 
 <div class="sheet" id="setSheet" role="dialog" aria-modal="true" aria-labelledby="setH"><div class="panel">
@@ -1289,14 +1295,30 @@ function judge(){const set=curSet();let {res,total}=combos();if(!set.rules.show.
   const co=$('callout');co.style.setProperty('--mc',c);co.innerHTML=esc(top.name)+(top.sub||res[1]?`<small>${esc([top.sub,...res.slice(1,3).map(r=>r.name)].filter(Boolean).join(' · '))}</small>`:'');co.classList.remove('go');void co.offsetWidth;co.classList.add('go');
   face(top.mood,true);chime(top.mood=='wow'?[523,659,784,1047]:top.mood=='happy'?[587,880]:top.mood=='sad'?[392,294]:[660]);if(top.mood=='wow')buzz([30,50,30]);if(top.p>=40)combosHit++}
  else{face('idle');const co=$('callout');co.classList.remove('go');co.innerHTML=''}
- let rec=false;if(total!==null&&dice.length>=2&&total>(best[set.id]||0)&&rolls>1){best[set.id]=total;rec=true;try{localStorage.setItem('dicetable:best',JSON.stringify(best))}catch(e){}}
- else if(total!==null&&!best[set.id]){best[set.id]=total;try{localStorage.setItem('dicetable:best',JSON.stringify(best))}catch(e){}}
+ const bk=bestKey(set),adds=sumGame(set);
+ let rec=false;if(adds&&total!==null&&dice.length>=2&&total>(best[bk]||0)&&rolls>1){best[bk]=total;rec=true;try{localStorage.setItem('dicetable:best',JSON.stringify(best))}catch(e){}}
+ else if(adds&&total!==null&&!best[bk]){best[bk]=total;try{localStorage.setItem('dicetable:best',JSON.stringify(best))}catch(e){}}
  if(rec&&!top&&set.rules.show.combos){const co=$('callout');co.style.setProperty('--mc',MOODC.wow);co.innerHTML='New best!<small>'+total+'</small>';co.classList.remove('go');void co.offsetWidth;co.classList.add('go');face('wow',true);chime([523,784,1047])}
  const rr=R(),rx=rr.readers.length||rr.tags.length?readRoll():null,who=[rr.players.length>1?rr.players[tn.p]:'',rr.roles.length>1?rr.roles[tn.role||0]:''].filter(Boolean).join(' · ');
- hist.unshift({n:rolls,total:rx?null:total,tag:[who,rx?[rx.line,...rx.tags].filter(Boolean).join(' · '):top?top.name:rec?'New best':'',rx&&rx.note].filter(Boolean).join(' · '),c:top?MOODC[top.mood]:'#2a3d6b'});hist.length=Math.min(hist.length,15);stats()}
+ const rolled=dice.filter(d=>!d.aside&&d.face!=null).map(d=>({id:d.T.id,f:d.face,q:facingQuat(d).toArray(),v:faceLabel(valueOf(d))}));
+ hist.unshift({rolled,n:rolls,total:rx?null:total,tag:[who,rx?[rx.line,...rx.tags].filter(Boolean).join(' · '):top?top.name:rec?'New best':'',rx&&rx.note].filter(Boolean).join(' · '),c:top?MOODC[top.mood]:'#2a3d6b'});hist.length=Math.min(hist.length,15);stats()}
+// Phex: the chips are the past rolls: each names its faces (or its total) and a tap shows it lined up;
+// Combos only where the game has combos, a best total only where the game adds dice up, per dice set
+const sumGame=set=>{const r=set.rules;return r.readers.some(x=>x.k=='sum')||(!r.readers.length&&!r.tags.length)};
+const bestKey=set=>set.id+'|'+poolKey(tablePool(set));
+const chipText=h=>{const vs=(h.rolled||[]).map(o=>o.v);return vs.length&&vs.length<=6?vs.join(' · '):h.total!==null?String(h.total):vs.length+' dice'};
+let histOpen=null;
 function stats(){const set=curSet();
- $('hist').innerHTML=hist.map(h=>`<div><i style="background:${h.c}"></i>#${h.n}${h.total!==null?` <b>${h.total}</b>`:''}${h.tag?' '+esc(h.tag):''}</div>`).join('');
- $('stats').innerHTML=rolls?`<span>Rolls <b>${rolls}</b></span><span>Combos <b>${combosHit}</b></span>${best[set.id]?`<span>Best total <b>${best[set.id]}</b></span>`:''}`:''}
+ $('hist').innerHTML=hist.map((h,i)=>`<div data-h="${i}" class="${histOpen===h?'on':''}" role="button" aria-label="Roll ${h.n}"><i style="background:${h.c}"></i>#${h.n} <b>${esc(chipText(h))}</b>${h.tag?' '+esc(h.tag):''}</div>`).join('');
+ const bk=bestKey(set);$('stats').innerHTML=rolls?`<span>Rolls <b>${rolls}</b></span>${set.rules.show.combos?`<span>Combos <b>${combosHit}</b></span>`:''}${sumGame(set)&&best[bk]?`<span>Best total <b>${best[bk]}</b></span>`:''}`:'';
+ rollView()}
+const rvCache={};
+function rollView(){const el=$('rollView'),h=histOpen&&hist.includes(histOpen)?histOpen:null;if(!h){el.hidden=true;el.innerHTML='';return}
+ const ds=(h.rolled||[]).map(o=>({...o,T:typeById(o.id)})).filter(o=>o.T),order=[...new Set(ds.map(o=>o.id))];
+ ds.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id)||(faceNum(a.v)??0)-(faceNum(b.v)??0));
+ const pic=o=>{const k=o.id+'|'+o.q.map(x=>x.toFixed(3)).join();return rvCache[k]||(rvCache[k]=picture(o.T,new THREE.Quaternion().fromArray(o.q),null,trayCam))};
+ el.innerHTML=`<h4>Roll <b>#${h.n}</b>${h.tag?' · '+esc(h.tag):''}${h.total!==null&&ds.length>1?' · total <b>'+h.total+'</b>':''}</h4><div class="row">${ds.map(o=>`<figure><img alt="${esc(o.v)}" src="${pic(o)}"><figcaption>${esc(o.v)}</figcaption></figure>`).join('')}</div>`;el.hidden=false}
+$('hist').addEventListener('click',e=>{const c=e.target.closest('[data-h]');if(!c)return;e.stopPropagation();const h=hist[+c.dataset.h];histOpen=histOpen===h?null:h;stats()});
 
 // ---------- readers: how a game reads the roll (Phex: a support tool for real games) ----------
 const norm=s=>String(s).trim().toLowerCase();
@@ -1587,7 +1609,7 @@ const fmt=(k,v)=>k=='dice'?Math.round(v*100)+'%':k=='tilt'||k=='view'?Math.round
 ['poolBar','rrBar','hideBtn'].forEach(id=>$('rail').append($(id)));
 // everything else that used to sit below the table: into the table (Phex: "dont bloat the screen outside the game table")
 {const dock=$('dock'),bar=$('roll').parentElement;[bar,'roleBar','chipBar','scoreBar','moreBar','asideBox'].forEach(x=>dock.append(typeof x=='string'?$(x):x));
- ['log','stats','hist'].forEach(id=>$('info').append($(id)));$('table').append($('players'));
+ ['log','stats','hist','rollView'].forEach(id=>$('info').append($(id)));$('table').append($('players'));
  for(const el of [dock,$('info'),$('players')])['pointerdown','pointerup'].forEach(k=>el.addEventListener(k,e=>e.stopPropagation()));
  $('asideBox').querySelector('h2').addEventListener('click',()=>$('asideBox').classList.toggle('mini'));
  $('infoBtn').addEventListener('click',e=>{e.stopPropagation();const i=$('info');i.hidden=!i.hidden;$('infoBtn').setAttribute('aria-expanded',!i.hidden);$('infoBtn').setAttribute('aria-pressed',!i.hidden)});
