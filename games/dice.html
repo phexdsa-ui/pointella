@@ -61,8 +61,7 @@ main{display:flex;flex-direction:column;gap:12px;padding:6px 16px 24px;max-width
 .total:empty{display:none}
 .readout{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:calc(100% - 24px);background:#0a0e1f;color:#eaf0ff;border:2px solid var(--acc);border-radius:999px;padding:4px 16px;font:400 clamp(16px,4.6vw,22px)/1.2 Bungee,sans-serif;text-align:center;pointer-events:none;box-shadow:0 0 18px rgba(64,140,255,.4);z-index:1}
 .readout:empty{display:none}.readout small{display:block;font:600 12px Fredoka,sans-serif;color:var(--dim)}.readout em{font-style:normal;color:#ffd166}
-.pick{position:absolute;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;pointer-events:none;z-index:1}   /* the look is drawn on #pickHalo */
-#pickHalo{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.pick{position:absolute;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;pointer-events:none;z-index:1}   /* the look is the combo ring under the die (pickRings) */
 .owner{position:absolute;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;border:4px solid var(--oc);box-shadow:0 0 16px var(--oc);pointer-events:none;z-index:1;display:grid;place-items:end center;font:600 11px Fredoka,sans-serif;color:var(--oc)}
 .owner span{transform:translateY(16px);background:#0a0e1f;border-radius:999px;padding:0 6px;white-space:nowrap}
 .chg{position:absolute;margin:-34px 0 0 14px;font:600 14px Fredoka,sans-serif;color:#ffd166;pointer-events:none;z-index:1}
@@ -81,7 +80,7 @@ main{display:flex;flex-direction:column;gap:12px;padding:6px 16px 24px;max-width
 .table.knock{animation:knock .18s ease-out}
 @keyframes knock{30%{transform:translateY(3px)}70%{transform:translateY(-1px)}}
 .table.moving .mark,.table.moving .pick,.table.moving .owner,.table.moving .chg,.table.moving .rring{display:none}
-.rring{--rc:var(--acc);position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:2px dotted var(--rc);box-shadow:0 0 10px color-mix(in srgb,var(--rc) 60%,transparent),inset 0 0 8px color-mix(in srgb,var(--rc) 35%,transparent);pointer-events:none;z-index:1;animation:valspin 24s linear infinite,valin 1.2s ease-out both}
+.rring{--rc:var(--acc);position:absolute;width:var(--rs,30px);height:var(--rs,30px);margin:calc(var(--rs,30px)/-2) 0 0 calc(var(--rs,30px)/-2);border-radius:50%;border:2px dotted var(--rc);box-shadow:0 0 10px color-mix(in srgb,var(--rc) 60%,transparent),inset 0 0 8px color-mix(in srgb,var(--rc) 35%,transparent);pointer-events:none;z-index:1;animation:valspin 24s linear infinite,valin 1.2s ease-out both}
 /* marker styles, chosen per die in the workshop (Marker) */
 .rring.s-big{border-width:4px}
 .rring.s-double{outline:2px dotted var(--rc);outline-offset:3px}
@@ -154,6 +153,8 @@ main[hidden]{display:none}
 .dring.ondie .mid{--dd:36px;font-size:15px}
 .dring button i.minus{background:#ff6b6b}.dring button .sw{width:62%;height:62%;border-radius:28%;border:2px solid rgba(0,0,0,.35)}
 .dring button.full{opacity:.35}
+.dring button.dim{opacity:.28;pointer-events:none}
+.dring button.spare{--dd:32px;opacity:.62;border-style:dashed}.dring button.spare i{min-width:16px;height:16px;font-size:10px;line-height:16px;right:-6px;top:-6px}
 .dring button.mid{--dd:76px;background:#0a0e1f;border-color:var(--acc);box-shadow:0 0 24px rgba(64,140,255,.45);font:400 24px/1 Bungee,sans-serif}.dring button.mid small{display:block;font:600 11px Fredoka,sans-serif;color:#9fb0d4;margin-top:2px}
 .dring button.in{border-color:#5878b8}.dring button.act{font:400 16px Bungee,sans-serif}.dring button.act.neg{color:#ff6b6b}
 .dring p{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92vw,420px);margin:0;background:#121a33;border:2px solid #2a3d6b;border-radius:22px;padding:8px 14px;font:500 13px/1.35 Fredoka,sans-serif;color:var(--ink);text-align:center}
@@ -263,7 +264,7 @@ main[hidden]{display:none}
 
 <main id="play" hidden>
  <div class="players" id="players"></div>
- <div class="table" id="table" aria-label="Dice table. Swipe to throw, tap a die to put it aside."><div class="dock" id="dock"></div><div class="sizebar" id="sizeBar" role="group" aria-label="Die size"><button data-sz="1" aria-label="Bigger dice">+</button><div class="track" id="sizeTrack" role="slider" aria-label="Die size" aria-valuemin="40" aria-valuemax="150"><i id="sizeThumb"></i></div><button data-sz="-1" aria-label="Smaller dice">−</button></div><div class="presets" id="presets" role="group" aria-label="Dice sets for this game"></div><div class="info" id="info" hidden></div><div class="rail" id="rail"><button class="rrd" id="infoBtn" aria-label="Notes: last rolls and counts" aria-expanded="false" title="Notes">📜</button><button class="rrd" id="diceBtn" aria-label="Dice on the table: add or take away" title="Add or take away dice">🎲<i id="diceN"></i></button></div><button class="help" id="help" aria-label="How to play" aria-expanded="false">?</button><div class="tip" id="tip" hidden></div><button class="adj" id="adj" aria-label="Adjust: die size and the head tower" aria-expanded="false" hidden>⤢</button><div class="adjp" id="adjp" hidden></div><div class="total" id="total"></div><div class="readout" id="readout" aria-live="polite"></div><div class="cover" id="cover" hidden>Hidden roll<small>Tap to show it</small></div><div class="callout" id="callout"></div><div class="hint" id="hint">Loading the dice…</div></div>
+ <div class="table" id="table" aria-label="Dice table. Swipe to throw, tap a die to put it aside."><div class="dock" id="dock"></div><div class="sizebar" id="sizeBar" role="group" aria-label="Die size"><button data-sz="1" aria-label="Bigger dice">+</button><div class="track" id="sizeTrack" role="slider" aria-label="Die size" aria-valuemin="40" aria-valuemax="150"><i id="sizeThumb"></i></div><button data-sz="-1" aria-label="Smaller dice">−</button></div><div class="presets" id="presets" role="group" aria-label="Dice sets for this game"></div><div class="info" id="info" hidden></div><div class="rail" id="rail"><button class="rrd" id="infoBtn" aria-label="Notes: last rolls and counts" aria-expanded="false" title="Notes">📜</button><button class="rrd" id="diceBtn" aria-label="Dice on the table: add or take away" title="Add or take away dice">🎲<i id="diceN"></i></button><button class="rrd" id="lineBtn" aria-label="Line the dice up in rows" title="Line up">▦</button></div><button class="help" id="help" aria-label="How to play" aria-expanded="false">?</button><div class="tip" id="tip" hidden></div><button class="adj" id="adj" aria-label="Adjust: die size and the head tower" aria-expanded="false" hidden>⤢</button><div class="adjp" id="adjp" hidden></div><div class="total" id="total"></div><div class="readout" id="readout" aria-live="polite"></div><div class="cover" id="cover" hidden>Hidden roll<small>Tap to show it</small></div><div class="callout" id="callout"></div><div class="hint" id="hint">Loading the dice…</div></div>
  <section class="aside" id="asideBox" aria-label="Set aside">
   <h2>Aside <span id="asideInfo"></span></h2>
   <div class="slots" id="slots"></div>
@@ -406,7 +407,7 @@ const DEFAULT_SETS=[
  {id:'p1',icon:'🐷',name:'Pig',dice:['d6'],rules:mkRules({free:true,help:{aside:false,turns:true,score:true},players:['Player 1','Player 2'],readers:[{k:'sum'}],tags:['1=Pig! Turn over'],show:{combos:false}})},
  {id:'l1',icon:'🤥',name:"Liar's dice",dice:Array(5).fill('d6'),rules:mkRules({free:true,help:{aside:false,turns:true},players:['Player 1','Player 2'],readers:[{k:'tally'}],hide:true,hidden:true,show:{combos:false}})},
  {id:'n1',icon:'🚢',name:'Ship, Captain & Crew',dice:Array(5).fill('d6'),rules:mkRules({free:true,help:{aside:true,turns:true,score:true},players:['Player 1','Player 2'],readers:[{k:'scc'}],show:{combos:false}})},
- {id:'tw1',icon:'🐾',name:'Tower table',dice:['d20paw','d20paw2'],rules:mkRules({roll:'all',asideMax:0,rerolls:-1,tags:['🐾=Crit','20=Fumble','2x20=Critical fumble'],show:{combos:false,tower:true}}),
+ {id:'tw1',icon:'🐾',name:'Tower table',dice:['d20paw','d20paw2'],rules:mkRules({roll:'all',asideMax:0,rerolls:-1,tags:['2x🐾=Crit','2x20=Fumble'],show:{combos:false,tower:true}}),
   presets:[{d20paw:1,d20paw2:1},{d6dots:1}],ringCols:['#ff4fa3','#4fd1ff','#ffd166','#5ef0a0','#b388eb','#ff7b54','#408cff']},
  {id:'m1',icon:'🍺',name:'Mia',dice:['d6','d6'],rules:mkRules({free:true,help:{aside:false,turns:true},players:['Player 1','Player 2'],readers:[{k:'mia'}],hide:true,hidden:true,show:{combos:false}})}];
 let store={v:8,custom:[],sets:structuredClone(DEFAULT_SETS),cur:'s1',playing:null};
@@ -428,6 +429,8 @@ if(store.v<9){store.sets.forEach(x=>{if(x.rules&&x.rules.show)x.rules.show.tower
 if(store.v<10){['y1','t1','p1','l1','n1','m1'].forEach(id=>{if(!store.sets.some(x=>x.id==id))store.sets.push(structuredClone(DEFAULT_SETS.find(g=>g.id==id)))});store.v=10}
 if(store.v<11){if(!store.sets.some(x=>x.id=='tw1'))store.sets.push(structuredClone(DEFAULT_SETS.find(g=>g.id=='tw1')));store.v=11}
 if(store.v<12){const g=store.sets.find(x=>x.id=='tw1');if(g&&g.rules&&Array.isArray(g.rules.tags)&&!g.rules.tags.some(t=>/^2x20=/.test(t)))g.rules.tags.push('2x20=Critical fumble');store.v=12}
+// Phex: "2x 1 is a crit and 2x 20 is a fumble in this game mode. 1x1 or 1x20 is irrelevant"
+if(store.v<13){const g=store.sets.find(x=>x.id=='tw1');if(g&&g.rules&&Array.isArray(g.rules.tags)&&g.rules.tags.includes('🐾=Crit'))g.rules.tags=['2x🐾=Crit','2x20=Fumble'];store.v=13}
 store.sets.forEach(x=>{x.rules=mkRules(x.rules)});
 const save=()=>{try{localStorage.setItem('dicetable:v2',JSON.stringify(store))}catch(e){}};
 const types=()=>[...STD,...SPECIAL,...store.custom,...(store.variants||[])];
@@ -690,20 +693,15 @@ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
 renderer.localClippingEnabled=true;
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 table.prepend(renderer.domElement);
-// Phex: "can the selection be that fancy ring from the game modes?" - the floater menu's halo, small, round each selected die:
-// a dark see-through disc with dots drifting and twinkling in it and a few running round its rim, in the die's marker colour
-const pickCv=document.createElement('canvas');pickCv.id='pickHalo';pickCv.setAttribute('aria-hidden','true');table.appendChild(pickCv);
-const PH=(()=>{const r=Math.random,dots=Array.from({length:46},()=>({a:r()*6.283,r:Math.sqrt(r()),w:(r()-.5)*.5,s:.6+r()*1.3,tw:r()*6.283,ts:.6+r()*2})),rim=Array.from({length:14},(_,i)=>({a:i/14*6.283,w:.5+r()*.5,s:1+r()*1.2}));return{dots,rim}})();
-let pickDrawn=false;
-function drawPicks(now){const list=rolling?[]:dice.filter(d=>!d.aside&&d.picked);const g=pickCv.getContext('2d'),px=devicePixelRatio||1,W=Math.round(table.clientWidth*px),H=Math.round(table.clientHeight*px);
- if(!list.length){if(pickDrawn){g.clearRect(0,0,pickCv.width,pickCv.height);pickDrawn=false}return}
- if(pickCv.width!==W||pickCv.height!==H){pickCv.width=W;pickCv.height=H}g.clearRect(0,0,W,H);pickDrawn=true;const t=now/1000;
- list.forEach(d=>{const v=d.mesh.position.clone().project(camera),cx=(v.x+1)/2*W,cy=(1-v.y)/2*H,R=Math.max(34,d.S.R*1.25*H/(2*Math.tan(camera.fov*Math.PI/360)*Math.max(1,camera.position.distanceTo(d.mesh.position))))*px*.9;
-  const col=new THREE.Color(markLook(d.T).c),rgb=k=>[col.r,col.g,col.b].map(x=>Math.round(Math.min(1,x*k)*255)).join(',');
-  const f=g.createRadialGradient(cx,cy,R*.55,cx,cy,R);f.addColorStop(0,'rgba(4,8,20,0)');f.addColorStop(.5,'rgba(4,8,20,.35)');f.addColorStop(1,'rgba(4,8,20,0)');g.fillStyle=f;g.beginPath();g.arc(cx,cy,R,0,6.283);g.fill();
-  PH.dots.forEach(o=>{const a=o.a+t*o.w,rr=R*(.62+.36*o.r)+Math.sin(t*.8+o.tw)*R*.03,tw=.35+.65*Math.max(0,Math.sin(t*o.ts+o.tw));g.globalAlpha=tw;g.fillStyle=`rgb(${rgb(1.15)})`;g.beginPath();g.arc(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr,o.s*px,0,6.283);g.fill()});
-  PH.rim.forEach(o=>{const a=o.a+t*o.w;g.globalAlpha=.9;g.fillStyle=`rgb(${rgb(1.4)})`;g.shadowColor=`rgb(${rgb(1)})`;g.shadowBlur=6*px;g.beginPath();g.arc(cx+Math.cos(a)*R*.98,cy+Math.sin(a)*R*.98,o.s*1.3*px,0,6.283);g.fill();g.shadowBlur=0});
-  g.globalAlpha=1})}
+// Phex: "can the selection be that fancy ring from the game modes?" and then "those marking circles are not those i meant ...
+// yellow and green ones about pairs": a selected die gets the same turning dotted ring the combos get (pairs, runs),
+// kept while it is selected, in the combos' yellow
+const pickRings=new Map();
+function drawPicks(now){const want=new Set(rolling?[]:dice.filter(d=>!d.aside&&d.picked));
+ pickRings.forEach((m,d)=>{if(!want.has(d)){scene.remove(m);m.material.dispose();pickRings.delete(d);dirty=true}});
+ want.forEach(d=>{let m=pickRings.get(d);
+  if(!m){m=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({map:ringTex,color:MOODC.wow,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));m.rotation.x=-Math.PI/2;m.userData.t0=now;m.name='pickRing';scene.add(m);pickRings.set(d,m)}
+  const t=(now-m.userData.t0)/1000,sc=d.S.R*2.5*(1+.06*Math.sin(t*5));m.scale.set(sc,sc,1);m.rotation.z=t*.6;m.position.set(d.body.position.x,.03,d.body.position.z);m.material.opacity=Math.min(1,t*4);dirty=true})}
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(12,1,1,400);let camTilt=0;
 scene.add(new THREE.HemisphereLight(0xffffff,0x5a6a90,1.25));scene.environment=envFor(renderer);scene.environmentIntensity=.45;
 const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-4,14,5);sun.castShadow=true;
@@ -718,7 +716,9 @@ world.addContactMaterial(new CANNON.ContactMaterial(mDie,mFloor,{friction:.3,res
 world.addContactMaterial(new CANNON.ContactMaterial(mDie,mDie,{friction:.03,restitution:.5})); // slippery: a die can't rest leaning on another
 world.addContactMaterial(new CANNON.ContactMaterial(mDie,mWall,{friction:.05,restitution:.6}));
 const plane=(mat,ex,ey)=>{const b=new CANNON.Body({mass:0,material:mat,shape:new CANNON.Plane()});b.quaternion.setFromEuler(ex,ey,0);world.addBody(b);return b};
-plane(mFloor,-Math.PI/2,0);
+const floorBody=plane(mFloor,-Math.PI/2,0);
+// Phex: a die can't stop on a tip with nothing to lean on. Only a die touching another die or a wall can lean.
+const propped=d=>world.contacts.some(c=>(c.bi===d.body&&c.bj!==floorBody)||(c.bj===d.body&&c.bi!==floorBody));
 // ---------- the Pointella head dice tower (Phex) ----------
 // A dotted Pointella head lies at the top of the table, face up, chin to the table. Two dice are
 // its eyes. A roll: the eyes drop in, the dice come out of the mouth one by one onto the table.
@@ -759,10 +759,17 @@ function headGeo(){const pos=[],opn=[],nor=[],col=[],size=[],ph=[],spk=[],r=rng(
  g.setAttribute('aOpen',new THREE.Float32BufferAttribute(opn,3));g.setAttribute('aColor',new THREE.Float32BufferAttribute(col,3));g.setAttribute('aSize',new THREE.Float32BufferAttribute(size,1));g.setAttribute('aPhase',new THREE.Float32BufferAttribute(ph,1));g.setAttribute('aSpark',new THREE.Float32BufferAttribute(spk,1));return g}
 // the head's dots dent where a finger touches, like the real Pointella face, then spring back with a ripple
 function headMat(){const m=dotMat.clone();m.uniforms.uPoke={value:new THREE.Vector3(0,0,9)};m.uniforms.uPokeT={value:9};m.uniforms.uOpen={value:0};
- m.vertexShader=m.vertexShader.replace('uniform float uTime,uPulse,uScale;','attribute vec3 aOpen;uniform float uTime,uPulse,uScale,uPokeT,uOpen;uniform vec3 uPoke;')
-  .replace('vec4 mv=modelViewMatrix*vec4(position+normal*(.01+max(w,0.)),1.);',
-   'vec3 P=mix(position,aOpen,uOpen);float under=step((modelMatrix*vec4(P,1.)).y,0.);float pd=length(P-uPoke),pk=exp(-uPokeT*2.2),dent=-.03*exp(-pd*pd*20.)*pk+.015*sin(pd*25.-uPokeT*12.)*exp(-pd*2.)*pk;vec4 mv=modelViewMatrix*vec4(P+normal*(.01+max(w,0.)+dent),1.);')
-  .replace('vC=aColor*(tw+k*1.1);','if(under>.5){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;}vC=aColor*(tw+k*1.1)+vec3(.45,.65,1.)*(exp(-pd*pd*14.)*1.6+max(0.,sin(pd*25.-uPokeT*12.))*exp(-pd*2.)*.5)*pk;');return m}
+ // Phex: "can it be that the surprise animation while spitting dices got lost?" - yes: the moving dot themes changed the dot
+ // shader, these replacements no longer matched, so the head's dots never opened their mouth (nor dented). Each one
+ // must match now (a missing one throws, and the test checks the head's shader)
+ const sub=(v,a,b)=>{if(!v.includes(a))throw new Error('head shader: '+a.slice(0,40));return v.replace(a,b)};let v=m.vertexShader;
+ v=sub(v,'uniform float uTime,uPulse,uScale,uFx;','attribute vec3 aOpen;uniform float uTime,uPulse,uScale,uFx,uPokeT,uOpen;uniform vec3 uPoke;');
+ v=sub(v,'vec3 p=position,','vec3 p=mix(position,aOpen,uOpen),');
+ v=sub(v,'vec4 mv=modelViewMatrix*vec4(p+off+normal*(.01+max(w,0.)),1.);',
+   'float under=step((modelMatrix*vec4(p,1.)).y,0.);float pd=length(p-uPoke),pk=exp(-uPokeT*2.2),dent=-.03*exp(-pd*pd*20.)*pk+.015*sin(pd*25.-uPokeT*12.)*exp(-pd*2.)*pk;vec4 mv=modelViewMatrix*vec4(p+off+normal*(.01+max(w,0.)+dent),1.);');
+ v=sub(v,'vC=c;','vC=c+vec3(.45,.65,1.)*(exp(-pd*pd*14.)*1.6+max(0.,sin(pd*25.-uPokeT*12.))*exp(-pd*2.)*.5)*pk;');
+ v=v.replace(/gl_PointSize=clamp\(([^;]*)\);/,(all)=>all+'if(under>.5){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;}');
+ m.vertexShader=v;m.userData.head=true;return m}
 // the sculpture under the dots: the whole head surface, the lips torn open where the jaw dropped
 function maskGeo(){const [GU,GV]=HEAD_AT.grid,n=GU+1,G=HEAD_GRID,rest=[],open=[],idx=[],q=(i,j)=>j*n+i,vm=HEAD_AT.vm/1000,mw=HEAD_AT.mw/1000;
  for(let k=0;k<G.length;k+=6){rest.push(G[k]/1000,G[k+1]/1000,G[k+2]/1000);open.push(G[k+3]/1000,G[k+4]/1000,G[k+5]/1000)}
@@ -819,7 +826,7 @@ function towerStep(now){tower.stepAt=now;
 scene.add(tower.g);
 const wallL=plane(mWall,0,Math.PI/2),wallR=plane(mWall,0,-Math.PI/2),wallFar=plane(mWall,0,0),wallNear=plane(mWall,0,Math.PI);
 let box={x0:-2.5,x1:2.5,z0:-4,z1:4},dice=[];
-let lastDots=0,thrown=false,rolls=0,rolling=false,settleFrames=0,rollTime=0,nudges=0,dirty=true;
+let lastDots=0,thrown=false,rolls=0,rolling=false,settleFrames=0,rollTime=0,nudges=0,waits=0,dirty=true;
 
 // the band at the table's bottom that the dock may take: the Roll row as it is laid out now,
 // plus the Aside tray when the game has one (counted even while it is empty, so walls don't move)
@@ -872,7 +879,8 @@ function poolMain(set){const c={};set.dice.forEach(id=>c[id]=(c[id]||0)+1);retur
 const poolOf=set=>{const v=(store.pool||{})[set.id];return typeof v=='number'?{[poolMain(set)]:v}:v||{}};
 let chainN=null;
 function poolDice(set){if(!set.dice.length)return set.dice;const c={};set.dice.forEach(id=>c[id]=(c[id]||0)+1);
- if(set.rules.pool||(store.pool||{})[set.id])Object.assign(c,poolOf(set));if(chainN!=null)c[poolMain(set)]=chainN;
+ const sv=(store.pool||{})[set.id];   // a saved table counts every kind itself: one it does not name lies there 0 times
+ if(sv&&typeof sv=='object'){Object.keys(c).forEach(id=>c[id]=0);Object.assign(c,sv)}else if(set.rules.pool||sv)Object.assign(c,poolOf(set));if(chainN!=null)c[poolMain(set)]=chainN;
  const out=[];Object.keys(c).forEach(id=>{for(let i=0;i<c[id];i++)out.push(id)});return out.slice(0,MAXDICE)}
 function buildDice(){
  dice.forEach(d=>{world.removeBody(d.body);scene.remove(d.mesh)});dice=[];
@@ -885,9 +893,17 @@ function buildDice(){
   body.addEventListener('collide',onHit);world.addBody(body);const d={i,T,S,mesh,body,face:0,aside:false};mesh.userData.d=d;return d});
  rolls=0;hist.length=0;combosHit=0;clearRings&&clearRings();if(typeof stats=='function')stats();
  // lay them out in rows, then let them settle
- const n=dice.length,cols=Math.min(4,n),rows=Math.ceil(n/cols)||1;
- dice.forEach((d,k)=>{const c=k%cols,r=Math.floor(k/cols);const sx=Math.min(1.7,(box.x1-box.x0)/Math.max(1,cols-1)),sz=Math.min(1.9,(box.z1-box.z0)/Math.max(1,rows-1));
-  d.body.position.set((c-(cols-1)/2)*sx,0,(r-(rows-1)/2)*sz*(R().show.tower?.7:1)+(R().show.tower?Math.min(box.z1-1,(box.z0+HEAD.z1-HEAD.z0+TV.shift+.6+box.z1)/2)-(box.z0+box.z1)/2+((box.z0+box.z1)/2):0));lay(d,d.S.faces[d.S.faces.length-1],0);d.face=readFace(d);stop(d.body);d.body.sleep()});
+ // Phex: "that selection isnt fitting" - rows sized by the dice (die size can change), in the free part of the table below the head
+ const n=dice.length,Rm=Math.max(.3,...dice.map(d=>d.S.R)),cell=Rm*2.25,tw=R().show.tower;
+ const zc=tw?Math.min(box.z1-1,(box.z0+HEAD.z1-HEAD.z0+TV.shift+.6+box.z1)/2):(box.z0+box.z1)/2,zTop=tw?Math.max(box.z0,2*zc-box.z1):box.z0;
+ // the grid that keeps the dice furthest apart; if the part below the head is too small, the whole table
+ const grid=zt=>{const W=Math.max(0,box.x1-box.x0-Rm*2.2),H=Math.max(0,box.z1-zt-Rm*2.2);let best=null;
+  for(let cols=1;cols<=n;cols++){const rows=Math.ceil(n/cols),sx=cols>1?Math.min(cell,W/(cols-1)):cell,sz=rows>1?Math.min(cell,H/(rows-1)):cell,q=Math.min(sx,sz);if(!best||q>best.q+1e-6)best={cols,rows,sx:cols>1?sx:0,sz:rows>1?sz:0,q,zt}}return best};
+ let g=grid(zTop);if(g.q<Rm*2&&zTop>box.z0){const g2=grid(box.z0);if(g2.q>g.q)g=g2}
+ const {cols,rows,sx,sz}=g,cx=(box.x0+box.x1)/2,cz=(g.zt+box.z1)/2;
+ dice.forEach((d,k)=>{const r=Math.floor(k/cols),inRow=r<rows-1?cols:n-r*cols,c=k%cols;
+  d.body.position.set(cx+(c-(inRow-1)/2)*sx,0,cz+(r-(rows-1)/2)*sz);lay(d,d.S.faces[d.S.faces.length-1],0);d.face=readFace(d);stop(d.body);d.body.sleep()});
+ if(g.q<Rm*2)spreadDice({...box});   // still tight: push the dice apart
  towerUpdate();newGame();ui()}
 
 // ---------- throw & settle ----------
@@ -896,7 +912,7 @@ function startSettle(){rolling=true;settleFrames=0;rollTime=0;$('table').classLi
 const leaningNow=()=>dice.some(d=>!d.aside&&d.reroll);
 function throwDice(list,sw){
  if(rolling||!list.length||leaningNow())return;
- rolls++;startSettle();nudges=0;thrown=true;clearRings();audio();removeExtras();list=list.filter(d=>dice.includes(d));list.forEach(d=>{unlockDie(d);d.reroll=false;d.changed=false;d.owner=null;d.exploded=false});marks();
+ rolls++;startSettle();nudges=0;waits=0;thrown=true;clearRings();audio();removeExtras();list=list.filter(d=>dice.includes(d));list.forEach(d=>{unlockDie(d);d.reroll=false;d.changed=false;d.owner=null;d.exploded=false});marks();
  if(tn.hidden){tn.covered=true;$('cover').hidden=false}closePicker();
  const n=list.length,cols=Math.min(4,n);
  let ox=0,oz=box.z1-.2,vx=0,vz=-1,sp=rnd(6,11);
@@ -925,14 +941,17 @@ function settled(){
  const bad=tab.filter(d=>!d.locked&&cocked(d));
  tab.forEach(d=>{if(!d.locked&&!bad.includes(d)){d.face=readFace(d);lockDie(d)}});
  if(bad.length&&nudges<3){nudges++;settleFrames=0;rollTime=Math.min(rollTime,6);knock(bad);return}
+ // a leaning die with nothing to lean on is still moving (or caught by the time limit): let it fall on, the others stay locked
+ const loose=bad.filter(d=>!propped(d));
+ if(loose.length&&waits<12){waits++;settleFrames=0;rollTime=Math.min(rollTime,6);loose.forEach(d=>d.body.wakeUp());return}
  bad.forEach(d=>{d.face=readFace(d);stop(d.body);d.reroll=true});
  if(bad.length){rolling=false;marks();face('think');ui();return}
  const boom=tab.filter(explodes);
  if(boom.length&&dice.length<20){boom.forEach(d=>d.exploded=true);const nd=boom.slice(0,20-dice.length).map(d=>addDie(d.T));
   // with the head tower the bonus dice come out of its mouth too, each to a free spot
-  if(tower.on){towerThrow(nd,null);settleFrames=0;nudges=0;rollTime=0;dirty=true;return}
+  if(tower.on){towerThrow(nd,null);settleFrames=0;nudges=0;waits=0;rollTime=0;dirty=true;return}
   nd.forEach((d,k)=>{const b=d.body;b.position.set(rnd(box.x0+.5,box.x1-.5),2.2+k*.9,box.z1-.3);b.quaternion.setFromEuler(rnd(0,6.3),rnd(0,6.3),rnd(0,6.3));b.velocity.set(rnd(-2,2),rnd(2,4),-rnd(6,9));b.angularVelocity.set(rnd(-18,18),rnd(-18,18),rnd(-18,18))});
-  settleFrames=0;nudges=0;rollTime=0;dirty=true;return}
+  settleFrames=0;nudges=0;waits=0;rollTime=0;dirty=true;return}
  marks();
  if(thrown)doneFx(tab);
  rolling=false;tower.back=performance.now();if(thrown){thrown=false;judge()}marks();ui()}
@@ -950,7 +969,9 @@ function markLook(T){const mk=T.mark||{},st=mk.style||'dots';let c=mk.col&&mk.co
 function markEl(T){const {st,c}=markLook(T);if(st=='none')return null;const m=document.createElement('div');m.className='rring s-'+st;m.style.setProperty('--rc',c);m.setAttribute('aria-hidden','true');return m}
 // keep the result rings on their dice whenever a frame is drawn (the view eases after a size change, the head moves the camera…)
 function placeMarks(){const t=$('table'),W=t.clientWidth,H=t.clientHeight;t.querySelectorAll('.rring').forEach(m=>{const d=m._d;if(!d)return;
- const v=(m._top?topPoint(d):d.mesh.position.clone()).project(camera);m.style.left=((v.x+1)/2*W)+'px';m.style.top=((1-v.y)/2*H)+'px'})}
+ const p=m._top?topPoint(d):d.mesh.position.clone(),v=p.clone().project(camera);m.style.left=((v.x+1)/2*W)+'px';m.style.top=((1-v.y)/2*H)+'px';
+ // Phex: "circles are way too large in zoomed mode": the ring is sized to the die as it shows (smaller dice, smaller ring)
+ const ppu=H/(2*Math.tan(camera.fov*Math.PI/360)*camera.position.distanceTo(p)),rs=Math.round(Math.min(40,Math.max(12,d.S.R*ppu*.62)));if(m._rs!==rs){m._rs=rs;m.style.setProperty('--rs',rs+'px')}})}
 function topPoint(d){const F=topFace(d);return d.mesh.position.clone().add(va.copy(F.n).applyQuaternion(bq(d)).multiplyScalar(F.d*.98))}
 function marks(){const t=$('table');t.querySelectorAll('.mark,.pick,.owner,.chg,.rring').forEach(m=>m.remove());
  // Phex: "the markers are not centered": marks sit in the table's padding box, the same box the canvas fills (not the border box)
@@ -967,7 +988,7 @@ function marks(){const t=$('table');t.querySelectorAll('.mark,.pick,.owner,.chg,
  dice.forEach(d=>{if(d.aside||!d.picked)return;const v=d.mesh.position.clone().project(camera),m=document.createElement('div');m.className='pick';m.style.left=((v.x+1)/2*r.width)+'px';m.style.top=((1-v.y)/2*r.height)+'px';t.appendChild(m)});
  dice.forEach(d=>{if(d.aside||!d.reroll)return;const v=d.mesh.position.clone().project(camera),m=document.createElement('div');m.className='mark';m.textContent='↻';
   m.style.left=((v.x+1)/2*r.width)+'px';m.style.top=((1-v.y)/2*r.height)+'px';t.appendChild(m)})}
-function rerollLeaning(list){if(rolling||!list.length)return;startSettle();nudges=0;audio();
+function rerollLeaning(list){if(rolling||!list.length)return;startSettle();nudges=0;waits=0;audio();
  // Phex: a leaning die is rolled in new, a real throw like any roll (out of the head when the tower is on); the locked dice stay put.
  list.forEach(d=>{d.reroll=false;if(d.locked)unlockDie(d)});
  throwIn(list);
@@ -1042,14 +1063,15 @@ function presetsUi(){const el=document.getElementById('presets');if(!el)return;c
  el.innerHTML=list.map((pl,i)=>{const kinds=Object.entries(pl).filter(([,n])=>n>0),tot=kinds.reduce((a,[,n])=>a+n,0);
   return `<button class="pre" data-pre="${i}" aria-pressed="${poolKey(pl)===now}" aria-label="Dice set ${i+1}: ${esc(poolLabel(pl))}" title="${esc(poolLabel(pl))}">${tot}<span class="dots">${kinds.slice(0,4).map(([id])=>`<i style="background:${(typeById(id)||{}).body||'#888'}"></i>`).join('')}</span></button>`}).join('')
   +(list.length<PRESET_MAX?`<button class="pre add" data-pre="add" aria-label="Keep the dice on the table as a set" title="Keep these dice as a set">+</button>`:'')}
-function presetGo(i){const set=curSet(),pl=presetsOf(set)[i];if(!pl||rolling)return;store.pool=store.pool||{};const z={};set.dice.forEach(id=>z[id]=0);store.pool[set.id]={...z,...pl};chainN=null;tn.stage=0;save();buildDice();ui()}
+function presetGo(i){const set=curSet(),pl=presetsOf(set)[i];if(!pl||rolling)return;store.pool=store.pool||{};const z={};set.dice.forEach(id=>z[id]=0);store.pool[set.id]={...z,...pl};chainN=null;tn.stage=0;save();buildDice();clearRings();marks();ui()}
 function presetAdd(){const set=curSet(),list=presetsOf(set);if(list.length>=PRESET_MAX)return;const pl=tablePool(set);if(!Object.values(pl).some(n=>n>0))return;
  const k=poolKey(pl),j=list.findIndex(x=>poolKey(x)===k);if(j<0)list.push(pl);save();presetsUi()}
 let prePop=null;function closePrePop(){if(prePop){prePop.remove();prePop=null}}
 function openPrePop(i,btn){closePrePop();const t=$('table'),r=btn.getBoundingClientRect(),tr=t.getBoundingClientRect();
- prePop=document.createElement('div');prePop.className='prepop';prePop.innerHTML='<button data-pp="save">Save table here</button><button data-pp="del" aria-label="Delete this set">🗑</button>';
+ prePop=document.createElement('div');prePop.className='prepop';prePop.innerHTML='<button data-pp="save">Save table here</button><button data-pp="mix" aria-label="Shuffle colours and themes">🎨</button><button data-pp="del" aria-label="Delete this set">🗑</button>';
  prePop.style.left=(r.right-tr.left+8)+'px';prePop.style.top=(r.top-tr.top+2)+'px';t.appendChild(prePop);
  prePop.addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(!b)return;e.stopPropagation();const set=curSet(),list=presetsOf(set);
+  if(b.dataset.pp=='mix'){if(rolling)return;list[i]=shuffleLooks(list[i]);save();closePrePop();presetGo(i);presetsUi();return}
   if(b.dataset.pp=='del')list.splice(i,1);else list[i]=tablePool(set);save();closePrePop();presetsUi()});
  prePop.addEventListener('pointerdown',e=>e.stopPropagation())}
 {const el=$('presets');let hold=null,held=false;
@@ -1074,8 +1096,10 @@ function ui(){{const n=dice.filter(d=>!d.extra).length,bn=document.getElementByI
  const left=rerollsLeft();
  // Phex: "when i got some selected then i want a selective reroll button instead of the all"
  const pk=rolls&&!rolling&&!leaning?dice.filter(d=>!d.aside&&d.picked).length:0;
- $('roll').textContent=pk?'Reroll '+pk:tn.used==0?'Roll':free?(as.length?'Roll the rest':'Roll again'):left>0?(r.roll=='all'?'Roll again':'Roll the rest'):multi?'No rerolls':'New turn';
- $('roll').disabled=pk?false:rolling||leaning||!dice.length||(left<=0&&multi)||(r.roll=='keep'&&tn.used>0&&left>0&&!ta.length);
+ // Phex: "roll again also doesnt switch on lean ones though it should take them all per default for a reroll"
+ const ln=rolls&&!rolling&&leaning?dice.filter(d=>!d.aside&&d.reroll).length:0;
+ $('roll').textContent=ln?'Reroll '+ln:pk?'Reroll '+pk:tn.used==0?'Roll':free?(as.length?'Roll the rest':'Roll again'):left>0?(r.roll=='all'?'Roll again':'Roll the rest'):multi?'No rerolls':'New turn';
+ $('roll').disabled=ln||pk?false:rolling||leaning||!dice.length||(left<=0&&multi)||(r.roll=='keep'&&tn.used>0&&left>0&&!ta.length);
  $('all').hidden=free?!as.length:r.roll!='keep'||tn.used==0||multi;$('all').textContent=free?'Roll all':'New turn';$('all').disabled=rolling;
  $('next').hidden=free?!((h.turns&&multi)||h.round):!multi||tn.used==0;$('next').disabled=rolling;$('next').textContent=multi&&(!free||h.turns)?'Next: '+r.players[(tn.p+1)%r.players.length]:'Next round';
  $('timer').hidden=!(free&&h.timer>0);timerUi();
@@ -1124,7 +1148,21 @@ function putBack(d,quiet){
 // ---------- tap on the 3D table ----------
 const ray=new THREE.Raycaster();let downAt=null;
 // Phex: "size of all to roll dices should be adjustable. all at once" - two fingers pinch the die size (same as ⤢ Dice), kept on this device
-function setDiceSize(v){const [lo,hi]=TV_LIM.dice;v=Math.min(hi,Math.max(lo,Math.round(v*20)/20));if(v===TV.dice)return;TV.dice=v;const set=curSet();if(set){set.diceSize=v;save()}layout();applyTV();towerUpdate();sizeUi();marks();dirty=true}   // Phex: "zooming in or out displaces the marks": marks follow
+// Phex: "resizing creates odd situations" - the dice grew into each other and past the edge. Bigger dice = a smaller
+// piece of table in view, so: never bigger than the dice still fit (about 3/4 of the table filled at most), and the dice
+// lying there move with the table's edges and are nudged apart, flat as they lie (turned the same: no result changes)
+function diceFit(){const tab=dice.filter(d=>!d.aside&&!d.inTower);const need=tab.reduce((a,d)=>a+Math.PI*(d.S.R*.85)**2,0);return need<=(box.x1-box.x0)*(box.z1-box.z0)*.8}   // a die lying flat covers about a disc of .85 of its radius
+function spreadDice(old){const tab=dice.filter(d=>!d.aside&&!d.inTower);if(!tab.length)return;
+ const ox=(old.x0+old.x1)/2,oz=(old.z0+old.z1)/2,nx=(box.x0+box.x1)/2,nz=(box.z0+box.z1)/2,sx=(box.x1-box.x0)/(old.x1-old.x0),sz=(box.z1-box.z0)/(old.z1-old.z0);
+ const P=tab.map(d=>({d,x:nx+(d.body.position.x-ox)*sx,z:nz+(d.body.position.z-oz)*sz,r:d.S.R*.85}));
+ for(let it=0;it<60;it++){let moved=false;
+  for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const a=P[i],b=P[j];let dx=b.x-a.x,dz=b.z-a.z,dd=Math.hypot(dx,dz);const m=a.r+b.r;if(dd>=m)continue;
+   if(dd<1e-4){dx=1;dz=0;dd=1}const push=(m-dd)/2;a.x-=dx/dd*push;a.z-=dz/dd*push;b.x+=dx/dd*push;b.z+=dz/dd*push;moved=true}
+  P.forEach(o=>{o.x=Math.min(box.x1-o.r,Math.max(box.x0+o.r,o.x));o.z=Math.min(box.z1-o.r,Math.max(box.z0+o.r,o.z))});if(!moved)break}
+ P.forEach(o=>{o.d.body.position.x=o.x;o.d.body.position.z=o.z;o.d.body.velocity.setZero();o.d.body.angularVelocity.setZero();if(o.d.body.aabbNeedsUpdate!==undefined)o.d.body.aabbNeedsUpdate=true})}
+function setDiceSize(v){const [lo,hi]=TV_LIM.dice;v=Math.min(hi,Math.max(lo,Math.round(v*20)/20));if(v===TV.dice)return;const was=TV.dice,old={...box};TV.dice=v;layout();
+ if(v>was&&!diceFit()){TV.dice=was;layout();sizeUi();return}   // full: the dice would not fit any more
+ const set=curSet();if(set){set.diceSize=v;save()}if(!rolling)spreadDice(old);applyTV();towerUpdate();sizeUi();marks();dirty=true}   // Phex: "zooming in or out displaces the marks": marks follow
 function sizeUi(){const th=$('sizeThumb'),tr=$('sizeTrack');if(!th)return;const [lo,hi]=TV_LIM.dice,f=(TV.dice-lo)/(hi-lo);th.style.top=((1-f)*100)+'%';tr.setAttribute('aria-valuenow',Math.round(TV.dice*100))}
 {const bar=$('sizeBar'),tr=$('sizeTrack');let drag=false;
  const at=e=>{const r=tr.getBoundingClientRect(),[lo,hi]=TV_LIM.dice,f=1-Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));setDiceSize(lo+f*(hi-lo))};
@@ -1332,44 +1370,60 @@ const pickedNow=()=>dice.filter(d=>!d.aside&&d.picked);
 // Adding throws just the new die in (out of the head); taking away lifts one off. The others never move.
 let ring=null;const ringMem={sel:0,mark:0};
 // Phex: a colour that was used hands its place on the ring to one that isn't on the table yet
-const PALETTE=[...new Set([...BODY,...MOOD,'#e9e4d8','#8a5a2b','#0f6b5a','#9aa3b5'].map(h=>h.toLowerCase()))],RING_COLOURS=9;
+const PALETTE=[...new Set([...BODY,...MOOD,'#e9e4d8','#8a5a2b','#0f6b5a','#9aa3b5'].map(h=>h.toLowerCase()))],RING_COLOURS=14;
 // Phex: the outer ring can be set up: which dice "new die" offers, which colours a die is offered in
 const newList=()=>(store.ringNew||[...STD,...SPECIAL,...store.custom].slice(0,16).map(T=>T.id)).map(typeById).filter(Boolean);
-const colList=()=>{const g=curSet();return (g&&g.ringCols)||store.ringCols||PALETTE};
+const colList=()=>{const g=curSet();return (g&&g.ringCols)||store.ringCols||PALETTE.slice(0,10)};   // the rest wait on the dim ring when you edit
 function colourSlots(T){const base=T.base||T.id;ring.slots=ring.slots||{};
  const used=new Set(kindsOnTable().filter(k=>(k.T.base||k.T.id)===base).map(k=>String(k.T.body).toLowerCase()));
- const free=()=>colList().filter(h=>!used.has(h)&&!sl.includes(h));let sl=ring.slots[base];
- if(!sl)sl=ring.slots[base]=colList().filter(h=>!used.has(h)).slice(0,RING_COLOURS);
+ // every colour of your ring keeps its slot (so editing the ring shows the same places); one already on the table
+ // shows another colour there, from your ring first, then from the rest
+ const free=()=>[...new Set([...colList(),...PALETTE])].filter(h=>!used.has(h)&&!sl.includes(h));let sl=ring.slots[base];
+ if(!sl)sl=ring.slots[base]=colList().slice(0,RING_COLOURS);
  sl.forEach((h,i)=>{if(used.has(h)){const f=free()[0];if(f)sl[i]=f}});return sl}
 const lumOf=h=>{const c=new THREE.Color(h);return .2126*c.r+.7152*c.g+.0722*c.b};
 function variantOf(T,hex){store.variants=store.variants||[];const base=T.base?typeById(T.base)||T:T;if(String(base.body).toLowerCase()===hex.toLowerCase())return base;const id='v-'+base.id+'-'+hex.slice(1).toLowerCase();let V=store.variants.find(v=>v.id===id);
  if(!V){V={...structuredClone(base),id,base:base.id,body:hex,ink:resolve(base).points?base.ink:lumOf(hex)>.55?'#1b1b1e':'#ffffff',theme:themeId(base),std:false,builtin:false,variant:true};delete V.texture;store.variants.push(V)}return V}
+// Phex: hold a set, 🎨 = random colours and themes for its dice, shapes kept
+function lookVariant(T,hex,th){store.variants=store.variants||[];const base=T.base?typeById(T.base)||T:T;const id='v-'+base.id+'-'+hex.slice(1).toLowerCase()+'-'+th;let V=store.variants.find(v=>v.id===id);
+ if(!V){V={...structuredClone(base),id,base:base.id,body:hex,ink:lumOf(hex)>.55?'#1b1b1e':'#ffffff',theme:th,std:false,builtin:false,variant:true};delete V.texture;store.variants.push(V)}return V}
+const LOOK_THEMES=()=>THEMES.filter(t=>t.dots||t.id=='classic').map(t=>t.id);
+function shuffleLooks(pl){const out={},ths=LOOK_THEMES(),pick=a=>a[Math.floor(Math.random()*a.length)];
+ Object.entries(pl||{}).forEach(([id,n])=>{const T=typeById(id);if(!T)return;for(let k=0;k<n;k++){const V=lookVariant(T,pick(PALETTE),pick(ths));out[V.id]=(out[V.id]||0)+1}});return out}
 function kindsOnTable(){const c=new Map();dice.filter(d=>!d.extra).forEach(d=>c.set(d.T.id,(c.get(d.T.id)||0)+1));return [...c].map(([id,n])=>({id,n,T:typeById(id)})).filter(k=>k.T)}
 function ringItems(){const kinds=kindsOnTable(),inner=[...kinds.map(k=>({k})),{nu:true}];let sel=Math.min(ring.sel,inner.length-1);
  // Phex: "after having removed one it bugs and shows +": the ring keeps the DIE it is on (not its place), and when that
  // die's last one leaves it moves to a die still on the table, never to "new die" (where a tap would add)
  if(ring.selId&&ring.sel===ring._s){const j=kinds.findIndex(k=>k.T.id===ring.selId);if(j>=0)sel=j;else if(ring.selId!=='nu'&&kinds.length)sel=Math.min(sel,kinds.length-1)}
  ring.sel=ring._s=sel;const it=inner[sel];ring.selId=it.nu?'nu':it.k.T.id;let outer;
- if(ring.edit){const all=[...STD,...SPECIAL,...store.custom],T=it.nu?null:it.k.T;
-  if(it.nu){const ids=new Set(newList().map(t=>t.id));outer=ring.adding?all.filter(t=>!ids.has(t.id)).slice(0,18).map(T=>({act:'pinT',T})):[...newList().map(T=>({act:'unpinT',T})),{act:'more'}]}
-  else{const cl=colList();outer=ring.adding?PALETTE.filter(h=>!cl.includes(h)).map(hex=>({act:'pinC',T,hex})):[...cl.map(hex=>({act:'unpinC',T,hex})),{act:'more'}]}
-  return{inner,outer,sel}}
- if(it.nu)outer=newList().map(T=>({act:'new',T}));
- else if(ring.die){const T=it.k.T;outer=[{act:'sub',T,lab:'🗑'},{act:'add',T,lab:'+1'},{act:'shop',T,lab:'🛠'},...colourSlots(T).map(h=>({act:'color',T,hex:h})),...(R().change&&rolls&&!ring.die.S.vertex?[{act:'face',T,lab:'✎'}]:[])]}
+ // Phex: "thats jumping around ... when i edit it looks like its gone": editing keeps YOUR ring as it is (the actions only
+ // dim), what is left out waits on a small dim ring outside; a tap slides a disc from one ring to the other
+ if(ring.edit){const T=it.nu?null:it.k.T;let main,spare;
+  if(it.nu){const on=newList(),ids=new Set(on.map(t=>t.id));main=on.map(T=>({act:'unpinT',T,key:'t:'+T.id}));
+   spare=[...STD,...SPECIAL,...store.custom].filter(t=>!ids.has(t.id)).slice(0,18).map(T=>({act:'pinT',T,key:'t:'+T.id,spare:true}))}
+  else{const cl=colList();main=[{act:'add',lab:'+1'},{act:'sub',lab:'−1'},{act:'clear',lab:'🗑'},{act:'shop',lab:'🛠'}].map(a=>({...a,T,key:'a:'+a.act,dim:true})).concat(cl.map(hex=>({act:'unpinC',T,hex,key:'c:'+hex})));
+   spare=PALETTE.filter(h=>!cl.includes(h)).map(hex=>({act:'pinC',T,hex,key:'c:'+hex,spare:true}))}
+  // each disc keeps its place while editing: one taken off leaves a gap, one put on goes to the end (✓ closes the gaps)
+  const ek=ring.editKeys||(ring.editKeys=main.map(o=>o.key));main.forEach(o=>{if(!ek.includes(o.key))ek.push(o.key);o.slot=ek.indexOf(o.key)});
+  return{inner,outer:[...main,...spare],sel,slots:ek.length}}
+ if(it.nu)outer=newList().map(T=>({act:'new',T,key:'t:'+T.id}));
+ else if(ring.die){const T=it.k.T;outer=[{act:'sub',T,lab:'🗑'},{act:'add',T,lab:'+1'},{act:'shop',T,lab:'🛠'},...colourSlots(T).slice(0,9).map(h=>({act:'color',T,hex:h})),...(R().change&&rolls&&!ring.die.S.vertex?[{act:'face',T,lab:'✎'}]:[])]}
  else{const T=it.k.T,b=String(T.body||'').toLowerCase();outer=[{act:'add',T,lab:'+1'},{act:'sub',T,lab:'−1'},{act:'clear',T,lab:'🗑'},{act:'shop',T,lab:'🛠'},...colourSlots(T).map(h=>({act:'color',T,hex:h}))]}
+ outer.forEach(o=>{o.key=o.key||(o.hex?'c:'+o.hex:'a:'+o.act)});
  return{inner,outer,sel}}
-function setCount(id,n){const set=curSet();store.pool=store.pool||{};const pl={};kindsOnTable().forEach(k=>pl[k.id]=k.n);pl[id]=n;store.pool[set.id]=pl;save()}
-function ringEdit(o){ring.slots={};
- if(o.act=='more'){ring.adding=true}
- else if(o.act=='unpinT'){const l=newList().map(t=>t.id).filter(id=>id!==o.T.id);if(l.length)store.ringNew=l}
+// Phex: "i restarted. why did it become more?" - a game's own dice that were all taken away were missing from the saved
+// count, so opening the game again brought them back: every die of the game is saved, 0 when none lies there
+function setCount(id,n){const set=curSet();store.pool=store.pool||{};const pl=tablePool(set);pl[id]=n;store.pool[set.id]=pl;save()}
+function ringEdit(o){if(!o||o.dim)return;ring.slots={};
+ if(o.act=='unpinT'){const l=newList().map(t=>t.id).filter(id=>id!==o.T.id);if(l.length)store.ringNew=l}
  else if(o.act=='pinT'){store.ringNew=[...newList().map(t=>t.id),o.T.id]}
  else if(o.act=='unpinC'){const l=colList().filter(h=>h!==o.hex);if(l.length){const g=curSet();if(g&&g.ringCols)g.ringCols=l;else store.ringCols=l}}
  else if(o.act=='pinC'){const g=curSet(),l=[...colList(),o.hex];if(g&&g.ringCols)g.ringCols=l;else store.ringCols=l}
- if(ring.adding&&!ringItems().outer.length)ring.adding=false;save();drawRing()}
+ save();drawRing()}
 function ringAct(o){if(o&&ring&&ring.edit){ringEdit(o);return}if(!o)return;
  // Phex: "can adding be non blocking?" - adding never waits for the dice in flight; taking away and faces still do
  // Phex: "can i have a dice workshop here?" - 🛠 opens the workshop for that die, saving changes the dice on the table
- if(o.act=='shop'){const T=o.T;closeRing();shopFromTable(T);return}
+ if(o.act=='shop'){const T=o.T;wsBack=ring.die?{d:ring.die,x:ring.at.x,y:ring.at.y}:{main:true};closeRing();shopFromTable(T);return}
  if(rolling&&!['add','color','new'].includes(o.act))return;const total=dice.filter(d=>!d.extra).length;
  if(o.act=='face'){const d=ring.die,{x,y}=ring.at;closeRing();if(d&&dice.includes(d))facePicker(d,x,y);return}
  if(o.act=='sub'&&ring.die){const d=ring.die;if(!dice.includes(d)||total<2)return;world.removeBody(d.body);scene.remove(d.mesh);dice.splice(dice.indexOf(d),1);dice.forEach((x,i)=>x.i=i);
@@ -1378,29 +1432,34 @@ function ringAct(o){if(o&&ring&&ring.edit){ringEdit(o);return}if(!o)return;
   (o.act=='sub'?[mine.find(d=>d.aside)||mine[mine.length-1]]:mine).forEach(d=>{world.removeBody(d.body);scene.remove(d.mesh);dice.splice(dice.indexOf(d),1)});
   dice.forEach((d,i)=>d.i=i);setCount(o.T.id,mine.length-(o.act=='sub'?1:mine.length));if(o.act=='clear')ring.sel=0;marks();ui();dirty=true}
  else{if(total>=MAXDICE)return;const T=o.act=='color'?variantOf(o.T,o.hex):o.T,d=addDie(T);d.extra=false;d.locked=false;
-  setCount(T.id,dice.filter(x=>x.T.id===T.id&&!x.extra).length);startSettle();nudges=0;thrown=true;audio();throwIn([d]);marks();ui()}
+  setCount(T.id,dice.filter(x=>x.T.id===T.id&&!x.extra).length);startSettle();nudges=0;waits=0;thrown=true;audio();throwIn([d]);marks();ui()}
  save();if(ring)drawRing()}
-function drawRing(){const el=ring.el,{inner,outer,sel}=ringItems(),r=$('table').getBoundingClientRect(),vw=innerWidth;
- const Ro=ring.die?Math.min(104,(Math.min(r.width,vw)-56)/2):Math.min(150,(Math.min(r.width,vw)-56)/2),Ri=Math.max(70,Ro*.55);
+function drawRing(){const el=ring.el,{inner,outer,sel,slots}=ringItems(),r=$('table').getBoundingClientRect(),vw=innerWidth;
+ // where each disc stood, so a redraw slides it to its new place instead of jumping
+ const was={};el.querySelectorAll('[data-key]').forEach(b=>{const q=b.getBoundingClientRect();was[b.dataset.key]=[q.left+q.width/2,q.top+q.height/2]});
+ let Ro=ring.die?Math.min(104,(Math.min(r.width,vw)-56)/2):Math.min(150,(Math.min(r.width,vw)-56)/2),Ri=Math.max(70,Ro*.55);
+ if(!ring.die)Ro=Math.min(Ro,vw/2-66);const Rs=Ro+44;   // room for the dim ring outside when editing, the same size either way
  let cx=r.left+r.width/2,cy=Math.max(Ro+70,Math.min(innerHeight-Ro-80,r.top+r.height*.45));
  if(ring.die&&ring.at){const m=Ro+30;cx=Math.min(vw-m,Math.max(m,ring.at.x));cy=Math.min(innerHeight-m,Math.max(m+40,ring.at.y))}
  el.style.setProperty('--cx',cx+'px');el.style.setProperty('--cy',cy+'px');el.style.setProperty('--ro',Ro+'px');
  const pos=(i,n,R)=>{const a=-Math.PI/2+2*Math.PI*i/n;return`--x:${(Math.cos(a)*R).toFixed(1)}px;--y:${(Math.sin(a)*R).toFixed(1)}px`};
  const mark=Math.min(ring.mark,outer.length-1),cur=inner[sel],full=dice.filter(d=>!d.extra).length>=MAXDICE;
- el.innerHTML=(ring.die?[]:inner).map((it,i)=>it.nu?`<button class="in${i==sel?' on':''}" data-in="${i}" aria-label="New die" style="${pos(i,inner.length,Ri)}"><span style="font:400 22px Bungee;color:var(--acc)">+</span></button>`
-   :`<button class="in${i==sel?' on':''}" data-in="${i}" aria-label="${esc(it.k.T.name)}, ${it.k.n} on the table" style="${pos(i,inner.length,Ri)}"><img alt="" src="${preview(it.k.T)}"><i>×${it.k.n}</i></button>`).join('')
-  +outer.map((o,i)=>{const on=i==mark&&!ring.edit?' on':'',st=pos(i,outer.length,Ro);
-   if(o.act=='more')return`<button data-out="${i}" class="act" aria-label="Add more to the ring" style="${st}">✎</button>`;
-   if(o.act=='pinT'||o.act=='unpinT')return`<button data-out="${i}" class="edit" aria-label="${o.act=='pinT'?'Put on the ring':'Take off the ring'}: ${esc(o.T.name)}" style="${st}"><img alt="" src="${preview(o.T)}"><i class="${o.act=='unpinT'?'minus':''}">${o.act=='pinT'?'+':'−'}</i></button>`;
-   if(o.act=='pinC'||o.act=='unpinC')return`<button data-out="${i}" class="edit" aria-label="${o.act=='pinC'?'Put on the ring':'Take off the ring'}: this colour" data-ehex="${o.hex}" style="${st}"><span class="sw" style="background:${o.hex}"></span><i class="${o.act=='unpinC'?'minus':''}">${o.act=='pinC'?'+':'−'}</i></button>`;
-   if(o.act=='new')return`<button data-out="${i}" class="${on}${full?' full':''}" aria-label="Add a ${esc(o.T.name)}" style="${st}"><img alt="" src="${preview(o.T)}"><i>+</i></button>`;
-   if(o.act=='color')return`<button data-out="${i}" class="${on}${full?' full':''}" aria-label="Add a ${esc(o.T.name)} in this colour" data-hex="${o.hex}" style="${st}"><span class="sw" style="background:${o.hex}"></span><i>+</i></button>`;
-   const nm={shop:'Die workshop',add:'One more',sub:ring.die?'Take this die away':'One less',clear:'Take all of them away',face:'Set its face'}[o.act];return`<button data-out="${i}" class="act${o.act=='add'?(full?' full':''):' neg'}${on}" aria-label="${nm}" style="${st}">${o.lab}</button>`}).join('')
-  +(ring.edit?`<button class="mid" data-mid="1" aria-label="Done" style="--x:0px;--y:0px">✓<small>done</small></button><p>${ring.adding?`Tap what should be on the ring${cur.nu?'':' (colours)'}. Tap the middle when done.`:`Your ring: tap a disc to take it off, ✎ to add more. Tap the middle when done.`}</p>`:
+ el.innerHTML=(ring.die?[]:inner).map((it,i)=>it.nu?`<button class="in${i==sel?' on':''}${ring.edit?' dim':''}" data-in="${i}" data-key="i:nu" aria-label="New die" style="${pos(i,inner.length,Ri)}"><span style="font:400 22px Bungee;color:var(--acc)">+</span></button>`
+   :`<button class="in${i==sel?' on':''}${ring.edit?' dim':''}" data-in="${i}" data-key="i:${esc(it.k.T.id)}" aria-label="${esc(it.k.T.name)}, ${it.k.n} on the table" style="${pos(i,inner.length,Ri)}"><img alt="" src="${preview(it.k.T)}"><i>×${it.k.n}</i></button>`).join('')
+  +outer.map((o,i)=>{const on=i==mark&&!ring.edit?' on':'',nsp=outer.filter(x=>x.spare).length,st=ring.edit?(o.spare?pos(i-(outer.length-nsp),nsp,Rs):pos(o.slot,slots,Ro)):pos(i,outer.length,Ro);
+   if(o.dim)return`<button data-out="${i}" data-key="${o.key}" class="act dim" disabled aria-hidden="true" style="${st}">${o.lab}</button>`;
+   if(o.act=='pinT'||o.act=='unpinT')return`<button data-out="${i}" data-key="${esc(o.key)}" class="edit${o.spare?' spare':''}" aria-label="${o.act=='pinT'?'Put on the ring':'Take off the ring'}: ${esc(o.T.name)}" style="${st}"><img alt="" src="${preview(o.T)}"><i class="${o.act=='unpinT'?'minus':''}">${o.act=='pinT'?'+':'−'}</i></button>`;
+   if(o.act=='pinC'||o.act=='unpinC')return`<button data-out="${i}" data-key="${o.key}" class="edit${o.spare?' spare':''}" aria-label="${o.act=='pinC'?'Put on the ring':'Take off the ring'}: this colour" data-ehex="${o.hex}" style="${st}"><span class="sw" style="background:${o.hex}"></span><i class="${o.act=='unpinC'?'minus':''}">${o.act=='pinC'?'+':'−'}</i></button>`;
+   if(o.act=='new')return`<button data-out="${i}" data-key="${esc(o.key)}" class="${on}${full?' full':''}" aria-label="Add a ${esc(o.T.name)}" style="${st}"><img alt="" src="${preview(o.T)}"><i>+</i></button>`;
+   if(o.act=='color')return`<button data-out="${i}" data-key="${o.key}" class="${on}${full?' full':''}" aria-label="Add a ${esc(o.T.name)} in this colour" data-hex="${o.hex}" style="${st}"><span class="sw" style="background:${o.hex}"></span><i>+</i></button>`;
+   const nm={shop:'Die workshop',add:'One more',sub:ring.die?'Take this die away':'One less',clear:'Take all of them away',face:'Set its face'}[o.act];return`<button data-out="${i}" data-key="${o.key}" class="act${o.act=='add'?(full?' full':''):' neg'}${on}" aria-label="${nm}" style="${st}">${o.lab}</button>`}).join('')
+  +(ring.edit?`<button class="mid" data-mid="1" aria-label="Done" style="--x:0px;--y:0px">✓<small>done</small></button><p>Tap to put on or take off the ring. ✓ when done.</p>`:
   (ring.die?`<button class="mid" data-mid="x" aria-label="Close" style="--x:0px;--y:0px">✕</button><p>${full?`<b>${MAXDICE} dice is the most on the table.</b><br>`:''}${esc(cur.k.T.name)} ×${cur.k.n}: 🗑 takes this one away, +1 adds one more, a colour adds the same die in that colour${R().change&&rolls?', ✎ sets its face':''}.</p>`:
   `<button class="mid" data-mid="1" aria-label="Middle: tap for the next choice, hold for the next die" style="--x:0px;--y:0px">${cur.nu?'+':cur.k.n}<small>${cur.nu?'new die':esc(cur.k.T.name)}</small></button>`
   +`<p>${full?`<b>${MAXDICE} dice is the most on the table: take one away to add another.</b><br>`:''}Inside: the dice on the table. Outside: ${cur.nu?'every shape and your own dice, a tap adds one':'+1, −1, take all away, or the same die in another colour'}.<br>Tap the middle for the next choice, hold it for the next die. Hold a disc outside to set up the ring.</p>`));
- if(!el.classList.contains('on'))requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')))}
+ if(!el.classList.contains('on'))requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')));
+ else el.querySelectorAll('[data-key]').forEach(b=>{const w=was[b.dataset.key];if(!w||!b.animate)return;const q=b.getBoundingClientRect(),dx=w[0]-(q.left+q.width/2),dy=w[1]-(q.top+q.height/2);
+  if(Math.abs(dx)+Math.abs(dy)>1)try{b.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'translate(0,0)'}],{duration:320,easing:'cubic-bezier(.2,.9,.3,1)',composite:'add'})}catch(e){}})}
 function openRing(at){if(ring||rolling)return;closePicker();const el=document.createElement('div');el.className='facepick dring';el.id='dicering';el.setAttribute('role','dialog');el.setAttribute('aria-label','Add or take away dice');
  if(adj.open)adj.close();document.body.appendChild(el);ring={el,sel:ringMem.sel,mark:ringMem.mark,hold:null};
  // Phex: hold a die = a ring on that die: take it away, one more, the same die in another colour (no inner ring)
@@ -1408,7 +1467,7 @@ function openRing(at){if(ring||rolling)return;closePicker();const el=document.cr
  drawRing();
  el.addEventListener('pointerdown',e=>{e.stopPropagation();ring.swallow=false;ring.editJust=false;   // a hold's lift may land on a disc that was redrawn away
   // hold a disc outside: edit the outer ring (not the +1 / −1 / take-all actions)
-  const ob=e.target.closest('[data-out]');if(ob&&!ring.edit&&!ring.die){const o=ringItems().outer[+ob.dataset.out];if(o&&(o.act=='new'||o.act=='color')){ring.outHold=setTimeout(()=>{ring.outHold=null;ring.editJust=true;ring.edit=true;ring.adding=false;drawRing()},650)}return}
+  const ob=e.target.closest('[data-out]');if(ob&&!ring.edit&&!ring.die){const o=ringItems().outer[+ob.dataset.out];if(o&&(o.act=='new'||o.act=='color')){ring.outHold=setTimeout(()=>{ring.outHold=null;ring.editJust=true;ring.edit=true;ring.editKeys=null;drawRing()},650)}return}
   const m=e.target.closest('[data-mid]');if(!m||ring.die)return;
   if(ring.edit){ring.held=false;return}
   ring.held=false;ring.hold=setTimeout(()=>{ring.hold=null;ring.held=true;ring.sel++;if(ring.sel>=ringItems().inner.length)ring.sel=0;ring.mark=0;drawRing()},600)});   // Phex: a long hold spun through the dice; one step per hold
@@ -1417,13 +1476,13 @@ function openRing(at){if(ring||rolling)return;closePicker();const el=document.cr
   if(ring.swallow){ring.swallow=false;return}   // the click that ends the hold
   if(!b){closeRing();return}
   if(b.dataset.mid=='x'){closeRing();return}
-  if(b.dataset.mid&&ring.edit){if(ring.adding)ring.adding=false;else ring.edit=false;ring.slots={};drawRing();return}
+  if(b.dataset.mid&&ring.edit){ring.edit=false;ring.editKeys=null;ring.slots={};drawRing();return}
   if(b.dataset.mid){if(!ring.held){ring.mark++;if(ring.mark>=ringItems().outer.length)ring.mark=0;drawRing()}ring.held=false;return}
-  if(b.dataset.in!=null){ring.sel=+b.dataset.in;ring.mark=0;drawRing();return}
+  if(b.dataset.in!=null){if(ring.edit)return;ring.sel=+b.dataset.in;ring.mark=0;drawRing();return}
   if(b.dataset.out!=null){ring.mark=+b.dataset.out;ringAct(ringItems().outer[ring.mark])}})}
 function closeRing(){if(!ring)return;if(ring.outHold)clearTimeout(ring.outHold);if(!ring.die){ringMem.sel=ring.sel;ringMem.mark=ring.mark}if(ring.hold)clearTimeout(ring.hold);ring.el.remove();ring=null}
 $('diceBtn').addEventListener('click',e=>{e.stopPropagation();openRing()});
-function rerollSet(list){list=list.filter(d=>!d.aside);if(rolling||!list.length)return;startSettle();nudges=0;thrown=true;clearRings();audio();tn.rr=(tn.rr||0)+1;
+function rerollSet(list){list=list.filter(d=>!d.aside);if(rolling||!list.length)return;startSettle();nudges=0;waits=0;thrown=true;clearRings();audio();tn.rr=(tn.rr||0)+1;
  list.forEach(d=>{unlockDie(d);d.picked=false;d.reroll=false});throwIn(list);
  marks();face('think');ui()}
 function rrUi(){const r=R(),bar=$('rrBar'),hits=r.readers.find(x=>x.k=='hits'),lean=dice.filter(d=>!d.aside&&d.reroll),show=rolls>0&&!rolling&&(lean.length||r.tap=='pick'||hits||r.rerollFaces.length);
@@ -1446,6 +1505,17 @@ $('chainBtn').addEventListener('click',()=>{if(rolling||leaningNow())return;cons
 // rebuild the dice for a new count, keeping the turn, the roll count and the log
 function rebuildKeep(){const keep={...tn},kh=[...hist],kr=rolls;buildDice();tn=keep;hist.push(...kh);rolls=kr;stats()}
 $('hideBtn').addEventListener('click',()=>{tn.hidden=!tn.hidden;ui()});
+// Phex: "a summary sideboard where they are all military style arranged ... so one can scale nicely": ▦ lines the dice
+// up in rows at the table's near side, sorted by kind and result, slid there turned the same (every result stays)
+function lineUp(){if(rolling||leaningNow())return;clearRings();const tab=dice.filter(d=>!d.aside&&!d.inTower);if(!tab.length)return;
+ const order=kindsOnTable().map(k=>k.id);tab.sort((a,b)=>order.indexOf(a.T.id)-order.indexOf(b.T.id)||String(valueOf(a)).localeCompare(String(valueOf(b)),undefined,{numeric:true}));
+ const cell=Math.max(...tab.map(d=>d.S.R))*1.9,W=box.x1-box.x0,cols=Math.max(1,Math.floor(W/cell)),rows=Math.ceil(tab.length/cols);
+ const z0=box.z1-cell/2,t0=performance.now();
+ tab.forEach((d,i)=>{const r=Math.floor(i/cols),inRow=Math.min(cols,tab.length-r*cols),c=i-r*cols,x=(box.x0+box.x1)/2+(c-(inRow-1)/2)*cell,z=Math.max(box.z0+cell/2,z0-(rows-1-r)*cell);
+  d._slide={x0:d.body.position.x,z0:d.body.position.z,x,z}});
+ const step=now=>{const f=Math.min(1,(now-t0)/350),e=1-Math.pow(1-f,3);tab.forEach(d=>{const o=d._slide;if(!o)return;d.body.position.x=o.x0+(o.x-o.x0)*e;d.body.position.z=o.z0+(o.z-o.z0)*e;d.body.aabbNeedsUpdate=true;if(f>=1)d._slide=null});dirty=true;if(f<1)requestAnimationFrame(step);else marks()};
+ requestAnimationFrame(step)}
+$('lineBtn').addEventListener('click',e=>{e.stopPropagation();lineUp()});
 $('cover').addEventListener('click',e=>{e.stopPropagation();$('cover').hidden=true;tn.covered=false;ui()});
 $('cover').addEventListener('pointerdown',e=>e.stopPropagation());$('cover').addEventListener('pointerup',e=>e.stopPropagation());
 $('roleSeg').addEventListener('click',e=>{const b=e.target.closest('[data-role]');if(!b)return;tn.role=+b.dataset.role;ui()});
@@ -1462,7 +1532,7 @@ function rollMain(sw){const r=R();if(rolling||!dice.length||leaningNow())return;
  tn.used++;ui()}
 function nextPlayer(){if(rolling)return;const r=R(),np=(tn.p+1)%r.players.length;tn={p:np,used:0,round:tn.round+(np==0?1:0),role:tn.role,rr:0,hidden:tn.hidden};if(chainN!=null){chainN=null;rebuildKeep();tn.stage=0}stopTimer(true);pickOne=false;bringBack();clearRings();
  const c=$('callout');c.style.setProperty('--mc','#408cff');c.innerHTML=r.players.length>1?esc(r.players[tn.p]):'Round '+tn.round;c.classList.remove('go');void c.offsetWidth;c.classList.add('go');ui()}
-function throwOne(d){if(rolling)return;rolls++;startSettle();nudges=0;thrown=true;clearRings();audio();unlockDie(d);d.reroll=false;marks();throwIn([d]);face('think');ui()}
+function throwOne(d){if(rolling)return;rolls++;startSettle();nudges=0;waits=0;thrown=true;clearRings();audio();unlockDie(d);d.reroll=false;marks();throwIn([d]);face('think');ui()}
 // ---------- free table helpers: score pad, turn timer; the ? tip ----------
 function scores(){store.scores=store.scores||{};const id=curSet().id;return store.scores[id]=store.scores[id]||[]}
 const tableTotal=()=>{const n=dice.map(d=>faceNum(valueOf(d)));return n.length&&n.every(v=>v!==null)?n.reduce((a,b)=>a+b,0):null};
@@ -1526,7 +1596,7 @@ const fmt=(k,v)=>k=='dice'?Math.round(v*100)+'%':k=='tilt'||k=='view'?Math.round
 $('help').addEventListener('pointerdown',e=>e.stopPropagation());$('help').addEventListener('pointerup',e=>e.stopPropagation());
 $('help').addEventListener('click',e=>{e.stopPropagation();const t=$('tip');t.hidden=!t.hidden;$('help').setAttribute('aria-expanded',!t.hidden)});
 $('tip').addEventListener('pointerdown',e=>{e.stopPropagation();$('tip').hidden=true;$('help').setAttribute('aria-expanded','false')});
-$('roll').addEventListener('click',()=>{const pk=rolls?dice.filter(d=>!d.aside&&d.picked):[];if(pk.length&&!rolling&&!leaningNow()){rerollSet(pk);return}rollMain()});
+$('roll').addEventListener('click',()=>{if(!rolling&&leaningNow()){rerollLeaning(dice.filter(d=>!d.aside&&d.reroll));return}const pk=rolls?dice.filter(d=>!d.aside&&d.picked):[];if(pk.length&&!rolling&&!leaningNow()){rerollSet(pk);return}rollMain()});
 $('all').addEventListener('click',()=>{if(rolling)return;if(R().free){bringBack();throwDice(dice);tn.used++;ui();return}tn.used=0;rollMain()});
 $('next').addEventListener('click',nextPlayer);
 $('chipAll').addEventListener('click',()=>{if(rolling||leaningNow()||chipsLeft[tn.p]<1)return;chipsLeft[tn.p]--;bringBack();throwDice(dice);ui()});
@@ -1739,16 +1809,18 @@ function editDie(T){draft=structuredClone(T);draft.theme=draft.theme||(T.builtin
 // the workshop opened from the table: a die of your own is changed, a built-in one becomes a die of your own (same look to
 // start with) that joins this game; the dice of that kind on the table take the new look where they lie (same shape), or
 // are taken off and thrown in again when the shape changed - no other die moves
-let wsFrom=null;
+let wsFrom=null,wsBack=null;   // Phex: Save or Cancel in the workshop goes back to the ring it came from
 function shopFromTable(T){const own=store.custom.some(x=>x.id===T.id),base=structuredClone(T);base.theme=base.theme||(T.builtin?themeId(T):'classic');
  if(!own){delete base.id;delete base.builtin}editDie(base);wsFrom=T.id}
 function swapKind(fromId,T){const mine=dice.filter(d=>d.T.id===fromId&&!d.extra);if(!mine.length)return;
  const same=shape(T.shape)===mine[0].S;
  if(same)mine.forEach(d=>{d.T=T;d.mesh.material=materials(T);dress(d.mesh,T)});
  else{mine.forEach(d=>{world.removeBody(d.body);scene.remove(d.mesh);dice.splice(dice.indexOf(d),1)});dice.forEach((d,i)=>d.i=i);
-  const nd=mine.map(()=>{const d=addDie(T);d.extra=false;d.locked=false;return d});startSettle();nudges=0;thrown=true;throwIn(nd)}
+  const nd=mine.map(()=>{const d=addDie(T);d.extra=false;d.locked=false;return d});startSettle();nudges=0;waits=0;thrown=true;throwIn(nd)}
  if(fromId!==T.id)setCount(fromId,0);setCount(T.id,dice.filter(x=>x.T.id===T.id&&!x.extra).length);marks();ui();dirty=true}
-function wsClose(){wsOpen=false;wsFrom=null;$('shop').classList.remove('on');if(wsMats){disposeMats(wsMats);wsMats=null}}
+function wsClose(){wsOpen=false;wsFrom=null;$('shop').classList.remove('on');if(wsMats){disposeMats(wsMats);wsMats=null}
+ const back=wsBack;wsBack=null;if(!back||$('setSheet').classList.contains('on'))return;let tries=0;
+ const go=()=>{if(wsOpen||ring)return;if(rolling&&tries++<60){setTimeout(go,150);return}if(back.d&&dice.includes(back.d)&&!back.d.aside)openRing({d:back.d,x:back.x,y:back.y});else openRing()};requestAnimationFrame(go)}
 $('wsFaceIn').addEventListener('input',e=>{draft.faces[wsFace]=e.target.value.trim();fillKind=null;wsLater();mark()});
 $('wsQuick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const q=b.dataset.q;
  if(q=='sym'){const SYM=['💀','🛡','⚔','★','❤','⚡','🔥','💧','🌙','☀','🐾','🐱'],i=SYM.indexOf(String(draft.faces[wsFace]).trim());setFace(SYM[(i+1)%SYM.length])}else if(q=='cross'){const m=String(draft.faces[wsFace]).match(/^x:(\w+)/);setFace('x:'+COLS[(COLS.indexOf(m&&m[1])+1)%COLS.length])}else setFace(q=='pips'?'pips:'+Math.min(9,wsFace+1):q)});
@@ -1791,7 +1863,7 @@ else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playi
 new ResizeObserver(()=>{layout();if(dice.length)marks()}).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
-window.__dice={get box(){return box},topPoint,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
+window.__dice={get box(){return box},buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
 </script>
 </body>
 </html>
