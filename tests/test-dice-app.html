@@ -128,8 +128,22 @@ try {
     const D = win().__dice, ds = D.dice;
     check('on the Tower table with the head tower', $('title').textContent === 'Tower table' && D.tower.on, $('title').textContent);
     check('two Pointella Dots D20s in different colours', ds.length === 2 && ds.every((d) => d.T.shape === 'd20' && d.T.theme === 'dots') && ds[0].T.body !== ds[1].T.body, ds.map((d) => d.T.id + ' ' + d.T.body).join());
-    check('... face 1 is a paw, read as Crit; 20 reads as Fumble', ds.every((d) => d.T.faces[0] === '🐾') && D.store.sets.find((g) => g.id === 'tw1').rules.tags.join() === '🐾=Crit,20=Fumble');
+    check('... face 1 is a paw, read as Crit; 20 reads as Fumble, two 20s as Critical fumble', ds.every((d) => d.T.faces[0] === '🐾') && D.store.sets.find((g) => g.id === 'tw1').rules.tags.join() === '🐾=Crit,20=Fumble,2x20=Critical fumble');
     check('... rerolls allowed', D.store.sets.find((g) => g.id === 'tw1').rules.rerolls !== 0);
+    {
+      // Phex: "critical fumble would be 2x20 (there is another game with 3 D20 where the critical fumble is also 2x20)"
+      const settled = () => until(() => !win().__dice.state().rolling, 20000);
+      await press($('roll')); await settled();
+      const show = async (a, b) => { const fs = [a, b]; win().__dice.dice.forEach((d, k) => { const F = d.S.faces.find((x) => win().__dice.valueOf({ T: d.T, face: x.f }) === fs[k]); win().__dice.turnDieTo(d, F); }); win().__dice.startSettle(); await settled(); return win().__dice.readRoll().tags.join(' | '); };
+      let tg = await show('20', '5');
+      check('one 20: Fumble', tg === 'Fumble', tg);
+      tg = await show('20', '20');
+      check('two 20s: Critical fumble (in place of Fumble)', tg === 'Critical fumble', tg);
+      tg = await show('🐾', '🐾');
+      check('two paws: 2× Crit', tg === '2× Crit', tg);
+      const rr = [...$('table').querySelectorAll('.rring')].map((v) => v.style.getPropertyValue('--rc'));
+      check('the result markers take each die\'s colour (pink, cyan)', rr.length === 2 && rr.includes('#ff4fa3') && rr.includes('#4fd1ff'), rr.join());
+    }
     const pres = () => [...$('presets').querySelectorAll('.pre:not(.add)')];
     check('two dice sets at the side, the D20s marked', pres().length === 2 && pres()[0].getAttribute('aria-pressed') === 'true');
     await press(pres()[1]); await wait(300);

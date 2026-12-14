@@ -75,7 +75,13 @@ main{display:flex;flex-direction:column;gap:12px;padding:6px 16px 24px;max-width
 .table.knock{animation:knock .18s ease-out}
 @keyframes knock{30%{transform:translateY(3px)}70%{transform:translateY(-1px)}}
 .table.moving .mark,.table.moving .pick,.table.moving .owner,.table.moving .chg,.table.moving .rring{display:none}
-.rring{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:2px dotted var(--acc);box-shadow:0 0 10px rgba(64,140,255,.6),inset 0 0 8px rgba(64,140,255,.35);pointer-events:none;z-index:1;animation:valspin 24s linear infinite,valin 1.2s ease-out both}   /* Phex: very slow */
+.rring{--rc:var(--acc);position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:2px dotted var(--rc);box-shadow:0 0 10px color-mix(in srgb,var(--rc) 60%,transparent),inset 0 0 8px color-mix(in srgb,var(--rc) 35%,transparent);pointer-events:none;z-index:1;animation:valspin 24s linear infinite,valin 1.2s ease-out both}
+/* marker styles, chosen per die in the workshop (Marker) */
+.rring.s-big{border-width:4px}
+.rring.s-double{outline:2px dotted var(--rc);outline-offset:3px}
+.rring.s-glow{border:0;box-shadow:none;background:radial-gradient(circle,transparent 48%,color-mix(in srgb,var(--rc) 55%,transparent) 62%,transparent 74%);animation:valpulse 4s ease-in-out infinite,valin 1.2s ease-out both}
+@keyframes valpulse{50%{transform:scale(1.12);opacity:.75}}
+#wsDie .rring{left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px}   /* Phex: very slow */
 @keyframes valspin{to{transform:rotate(360deg)}}@keyframes valin{from{opacity:0}}
 .mark{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px dotted #ffd166;color:#ffd166;display:grid;place-items:center;font:600 22px Fredoka,sans-serif;pointer-events:none;animation:markp 1.2s ease-in-out infinite;z-index:1}
 @keyframes markp{50%{transform:scale(1.12)}}
@@ -300,7 +306,7 @@ main[hidden]{display:none}
  <div class="note">Readers turn the dice into one big line on the table, like Hits 4 or Sum 23 · Crit.</div>
  <div class="rows" id="rReaders"></div>
  <div class="tags" id="rAddReader"><button data-add="sum">+ Sum</button><button data-add="hits">+ Count hits</button><button data-add="tally">+ Symbols</button><button data-add="keep">+ Keep best</button><button data-add="under">+ Roll under</button><button data-add="bust">+ Bust</button><button data-add="chain">+ Chain</button><button data-add="yacht">+ Yacht</button><button data-add="tenk">+ Ten Thousand</button><button data-add="scc">+ Ship, Captain &amp; Crew</button><button data-add="mia">+ Mia</button></div>
- <label>Face tags <span class="note">shown big when they come up, e.g. 1=Fumble, 20=Crit</span><input id="rTags"></label>
+ <label>Face tags <span class="note">shown big when they come up, e.g. 1=Fumble, 20=Crit, 2x20=Critical fumble (two or more 20s)</span><input id="rTags"></label>
  <label>Roll as <span class="note">two roles that read the roll differently, e.g. Attacker, Defender; empty for none</span><input id="rRoles"></label>
  <h3>Rerolls and dice count</h3>
  <div class="rule"><b>Tap a die</b><div class="seg" id="rTap"><button data-tap="aside">puts it aside</button><button data-tap="pick">picks it to reroll</button><button data-tap="draft">claims it for the player</button></div></div>
@@ -390,7 +396,7 @@ const DEFAULT_SETS=[
  {id:'p1',icon:'🐷',name:'Pig',dice:['d6'],rules:mkRules({free:true,help:{aside:false,turns:true,score:true},players:['Player 1','Player 2'],readers:[{k:'sum'}],tags:['1=Pig! Turn over'],show:{combos:false}})},
  {id:'l1',icon:'🤥',name:"Liar's dice",dice:Array(5).fill('d6'),rules:mkRules({free:true,help:{aside:false,turns:true},players:['Player 1','Player 2'],readers:[{k:'tally'}],hide:true,hidden:true,show:{combos:false}})},
  {id:'n1',icon:'🚢',name:'Ship, Captain & Crew',dice:Array(5).fill('d6'),rules:mkRules({free:true,help:{aside:true,turns:true,score:true},players:['Player 1','Player 2'],readers:[{k:'scc'}],show:{combos:false}})},
- {id:'tw1',icon:'🐾',name:'Tower table',dice:['d20paw','d20paw2'],rules:mkRules({roll:'all',asideMax:0,rerolls:-1,tags:['🐾=Crit','20=Fumble'],show:{combos:false,tower:true}}),
+ {id:'tw1',icon:'🐾',name:'Tower table',dice:['d20paw','d20paw2'],rules:mkRules({roll:'all',asideMax:0,rerolls:-1,tags:['🐾=Crit','20=Fumble','2x20=Critical fumble'],show:{combos:false,tower:true}}),
   presets:[{d20paw:1,d20paw2:1},{d6dots:1}],ringCols:['#ff4fa3','#4fd1ff','#ffd166','#5ef0a0','#b388eb','#ff7b54','#408cff']},
  {id:'m1',icon:'🍺',name:'Mia',dice:['d6','d6'],rules:mkRules({free:true,help:{aside:false,turns:true},players:['Player 1','Player 2'],readers:[{k:'mia'}],hide:true,hidden:true,show:{combos:false}})}];
 let store={v:8,custom:[],sets:structuredClone(DEFAULT_SETS),cur:'s1',playing:null};
@@ -411,6 +417,7 @@ if(store.v<9){store.sets.forEach(x=>{if(x.rules&&x.rules.show)x.rules.show.tower
 // v10: a few traditional dice games
 if(store.v<10){['y1','t1','p1','l1','n1','m1'].forEach(id=>{if(!store.sets.some(x=>x.id==id))store.sets.push(structuredClone(DEFAULT_SETS.find(g=>g.id==id)))});store.v=10}
 if(store.v<11){if(!store.sets.some(x=>x.id=='tw1'))store.sets.push(structuredClone(DEFAULT_SETS.find(g=>g.id=='tw1')));store.v=11}
+if(store.v<12){const g=store.sets.find(x=>x.id=='tw1');if(g&&g.rules&&Array.isArray(g.rules.tags)&&!g.rules.tags.some(t=>/^2x20=/.test(t)))g.rules.tags.push('2x20=Critical fumble');store.v=12}
 store.sets.forEach(x=>{x.rules=mkRules(x.rules)});
 const save=()=>{try{localStorage.setItem('dicetable:v2',JSON.stringify(store))}catch(e){}};
 const types=()=>[...STD,...SPECIAL,...store.custom,...(store.variants||[])];
@@ -706,7 +713,7 @@ function towerUpdate(){const want=!!(R().show.tower&&dice.length);
  // a head pushed (nearly) off the table still spits its dice onto it, never behind the far wall
  tower.mouth.set(HEAD.mouth.x,HEAD.mouth.y,Math.max(box.z0+.45,zc+HEAD.mouth.z+.25));towerEyes();dirty=true}
 // Touch the head like the real face: it dents under the finger, nods, and rolls the dice out of its mouth.
-function headAt(e){if(!tower.on)return null;const r=table.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
+function headAt(e){if(!tower.on)return null;const r=renderer.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
  return ray.intersectObjects([tower.mask,...tower.eyes])[0]||null}
 function pokeHead(h){tower.poke.copy(tower.bust.worldToLocal(h.point.clone()));tower.pokeAt=performance.now();tower.holding=true;tower.nod=performance.now();buzz&&buzz(12);dirty=true}
 // the roll goes through the head: hidden inside, then out of the mouth one by one
@@ -809,7 +816,7 @@ function throwDice(list,sw){
  if(tn.hidden){tn.covered=true;$('cover').hidden=false}closePicker();
  const n=list.length,cols=Math.min(4,n);
  let ox=0,oz=box.z1-.2,vx=0,vz=-1,sp=rnd(6,11);
- if(sw){const r=table.getBoundingClientRect(),rc=new THREE.Raycaster(),p=new THREE.Vector3();rc.setFromCamera(new THREE.Vector2((sw.px-r.left)/r.width*2-1,-(sw.py-r.top)/r.height*2+1),camera);
+ if(sw){const r=renderer.domElement.getBoundingClientRect(),rc=new THREE.Raycaster(),p=new THREE.Vector3();rc.setFromCamera(new THREE.Vector2((sw.px-r.left)/r.width*2-1,-(sw.py-r.top)/r.height*2+1),camera);
   if(rc.ray.intersectPlane(new THREE.Plane(up,-1.3),p)){ox=p.x;oz=p.z}vx=sw.dx;vz=sw.dz;sp=sw.sp}
  list.forEach((d,k)=>{const b=d.body,r=Math.floor(k/cols),c=k%cols;
   const span=sw?1.15:Math.min(1.5,(box.x1-box.x0)/Math.max(1,cols-1));
@@ -853,11 +860,18 @@ function knock(list){const t=$('table');t.classList.remove('knock');void t.offse
 // a die still leaning after the knocks: marked ↻. Phex: a tap must never reroll it; the tap does what it
 // does for any die (aside, pick, draft). A touch on the table (or a swipe) rerolls it (no reroll used).
 const PCOL=['#408cff','#ff8a5c','#5ef0a0','#ffd166','#b388eb','#4fd1ff','#ff5c9a','#e9e4d8'];
-function marks(){const t=$('table');t.querySelectorAll('.mark,.pick,.owner,.chg,.rring').forEach(m=>m.remove());const r=t.getBoundingClientRect(),pl=R().players;
+// Phex: the result marker matches the die (its colour unless the die is white or black) and has a style, both set in the workshop
+const MARK_STYLES=[['dots','Dots'],['big','Big dots'],['double','Double'],['glow','Glow'],['none','None']];
+function markLook(T){const mk=T.mark||{},st=mk.style||'dots';let c=mk.col&&mk.col!='die'?mk.col:T.body;const l=lumOf(c||'#000');if(!c||l>.85||l<.12)c='#408cff';return{st,c}}
+function markEl(T){const {st,c}=markLook(T);if(st=='none')return null;const m=document.createElement('div');m.className='rring s-'+st;m.style.setProperty('--rc',c);m.setAttribute('aria-hidden','true');return m}
+function marks(){const t=$('table');t.querySelectorAll('.mark,.pick,.owner,.chg,.rring').forEach(m=>m.remove());
+ // Phex: "the markers are not centered": marks sit in the table's padding box, the same box the canvas fills (not the border box)
+ const r={width:t.clientWidth,height:t.clientHeight},pl=R().players;
  // Phex: "hard to detect whats the roll" - on dice with many faces a small animated ring sits round the number on the top face
  // (Phex: painted number discs "look ugly")
- if(!rolling&&rolls)dice.forEach(d=>{if(d.aside||d.reroll||d.S.box||d.S.vertex||d.face==null)return;const f=valueOf(d);if(f==null||String(f).trim()==='')return;
-  const F=topFace(d),c=d.mesh.position.clone().add(va.copy(F.n).applyQuaternion(bq(d)).multiplyScalar(F.d*.98)),v=c.project(camera),m=document.createElement('div');m.className='rring';m.dataset.v=faceLabel(f);m.setAttribute('aria-hidden','true');
+ if(!rolling&&rolls)dice.forEach(d=>{if(d.aside||d.reroll||!d.locked||d.S.box||d.S.vertex||d.face==null)return;   // only dice whose result is final (locked): a die still being knocked moves on
+ const f=valueOf(d);if(f==null||String(f).trim()==='')return;
+  const m=markEl(d.T);if(!m)return;const F=topFace(d),c=d.mesh.position.clone().add(va.copy(F.n).applyQuaternion(bq(d)).multiplyScalar(F.d*.98)),v=c.project(camera);m.dataset.v=faceLabel(f);
   m.style.left=((v.x+1)/2*r.width)+'px';m.style.top=((1-v.y)/2*r.height)+'px';t.appendChild(m)});
  dice.forEach(d=>{if(d.aside)return;const v=d.mesh.position.clone().project(camera),x=((v.x+1)/2*r.width)+'px',y=((1-v.y)/2*r.height)+'px';
   if(d.owner!=null){const m=document.createElement('div');m.className='owner';m.style.setProperty('--oc',PCOL[d.owner%8]);m.style.left=x;m.style.top=y;m.innerHTML='<span>'+esc(pl[d.owner]||'')+'</span>';t.appendChild(m)}
@@ -1041,7 +1055,7 @@ table.addEventListener('pointerup',e=>{if(adj.open){adj.drag=null;return}if(towe
  // swipe: throw the dice on the table from where the finger started, the way it moved
  if(dist>40&&dt<700){if(!rolling&&leaningNow()){rerollLeaning(dice.filter(d=>!d.aside&&d.reroll));return}if(!rolling&&pickedNow().length){rerollSet(pickedNow());return}if(rolling||!R().show.swipe||pickOne)return;rollMain({px:st.x,py:st.y,dx:dx/dist,dz:dy/dist,sp:Math.min(17,Math.max(6,dist/dt*8))});return}
  if(dist>12)return;
- const r=table.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
+ const r=renderer.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
  const hit=ray.intersectObjects(dice.filter(d=>!d.aside).map(d=>d.mesh))[0];
  // Phex: a leaning die is taken and rerolled by a touch on the table (no button out of sight)
  // Phex: touching the head rolls the dice, it spits them out of its mouth
@@ -1197,7 +1211,10 @@ function readGroup(all,label){const r=R(),parts=[],miss=[];let note='',hitsN=0;
   else if(rd.k=='under'){const at=+rd.at||0,n=all.filter(d=>{const v=faceNum(valueOf(d));return v!==null&&v<=at}).length;parts.push('Under '+at+': '+n)}
   else if(SCORERS[rd.k]){const x=SCORERS[rd.k](rd.k=='tenk'?all.filter(d=>!d.aside):all);parts.push(x.line);if(x.note)note=x.note}
   else if(rd.k=='bust'){const lim=Math.max(1,+rd.limit||3),n=all.filter(d=>isFace(d,rd.face||'')).length;parts.push(n>=lim?'BUST':faceLabel(rd.face||'?')+' '+n+'/'+lim)}}
- const tags=new Map();r.tags.forEach(t=>{const [f,l]=t.split('=').map(x=>x.trim());if(!f||!l)return;const n=all.filter(d=>isFace(d,f)).length;if(n)tags.set(l,(tags.get(l)||0)+n)});
+ // tags: "20=Fumble" for every 20; "2x20=Critical fumble" when at least two dice show 20 (Phex), and then it replaces the plain tag
+ const tags=new Map(),pt=r.tags.map(t=>{const [f,l]=t.split('=').map(x=>x.trim());const m=(f||'').match(/^(\d+)\s*[x×]\s*(.+)$/);return m?{f:m[2].trim(),k:+m[1],l}:{f,k:0,l}}).filter(t=>t.f&&t.l),done=new Set();
+ pt.filter(t=>t.k).sort((a,b)=>b.k-a.k).forEach(t=>{if(done.has(norm(t.f)))return;const n=all.filter(d=>isFace(d,t.f)).length;if(n>=t.k){tags.set(t.l,1);done.add(norm(t.f))}});
+ pt.filter(t=>!t.k&&!done.has(norm(t.f))).forEach(t=>{const n=all.filter(d=>isFace(d,t.f)).length;if(n)tags.set(t.l,(tags.get(t.l)||0)+n)});
  const tg=[...tags].map(([l,n])=>(n>1?n+'× ':'')+l);
  if(tn.rr)note='rerolled '+tn.rr+'×';
  if(all.some(d=>d.extra))note=[note,all.filter(d=>d.extra).length+' bonus'].filter(Boolean).join(' · ');
@@ -1547,7 +1564,8 @@ function wsInit(){if(wsR)return;
   // short tap: the next choice
   walkInner()})}
 function wsSize(){const el=$('wsDie'),w=el.clientWidth;if(w){wsR.setSize(w,w,false)}}
-function wsBuild(){const S=shape(draft.shape);if(wsMats)disposeMats(wsMats);wsMats=makeMats(draft,resolve(draft),256);wsMesh.geometry=S.geo;wsMesh.material=wsMats;dress(wsMesh,draft);wsMesh.scale.setScalar(Math.min(1.15,.87/S.R))}
+function wsMarkPreview(){const w=$('wsDie');if(!w)return;w.querySelectorAll('.rring').forEach(e=>e.remove());if(cat!='mark'||!draft)return;const m=markEl(draft);if(m)w.appendChild(m)}
+function wsBuild(){wsMarkPreview();const S=shape(draft.shape);if(wsMats)disposeMats(wsMats);wsMats=makeMats(draft,resolve(draft),256);wsMesh.geometry=S.geo;wsMesh.material=wsMats;dress(wsMesh,draft);wsMesh.scale.setScalar(Math.min(1.15,.87/S.R))}
 const wsLater=()=>{clearTimeout(wsTimer);wsTimer=setTimeout(wsBuild,160)};
 function wsFrame(){if(!wsOpen)return;
  if(wsTarget)wsMesh.quaternion.slerp(wsTarget,.14);
@@ -1564,7 +1582,7 @@ function faceTarget(){const S=shape(draft.shape);let n,u=null;
 function showFace(){wsVel.x=wsVel.y=0;wsTarget=faceTarget();$('wsFaceIn').value=draft.faces[wsFace]}
 function hint(t){$('wsHint').textContent=t}
 // outer ring: groups; inner ring: the choices of the marked group
-const CATS=[{id:'shape',name:'Shape',noun:'shape'},{id:'faces',name:'Faces',noun:'face'},{id:'fill',name:'Fill',noun:'fill'},{id:'body',name:'Colour',noun:'colour'},{id:'ink',name:'Print',noun:'print colour'},{id:'theme',name:'Theme',noun:'theme'}];
+const CATS=[{id:'shape',name:'Shape',noun:'shape'},{id:'faces',name:'Faces',noun:'face'},{id:'fill',name:'Fill',noun:'fill'},{id:'body',name:'Colour',noun:'colour'},{id:'ink',name:'Print',noun:'print colour'},{id:'theme',name:'Theme',noun:'theme'},{id:'mark',name:'Marker',noun:'marker'}];
 const FILLS=[['num','1 2 3'],['pips','Pips'],['x','Crosses'],['abc','A B C'],['yes','Yes No'],['blank','Blank']];
 let cat='theme',fillKind=null;
 const curTheme=()=>draft.theme||'classic';
@@ -1578,6 +1596,9 @@ function inner(){
  if(cat=='fill')return FILLS.filter(([k])=>k!='pips'||SHAPES[draft.shape]<=9).map(([k,l])=>({label:l,on:()=>fillKind==k,go:()=>fillWith(k)}));
  if(cat=='body')return BODY.map(c=>({sw:c,name:'Die colour '+c,on:()=>draft.body==c&&['classic','dots'].includes(curTheme()),go:()=>{draft.body=c;if(curTheme()!='dots')draft.theme='classic';wsBuild()}}));
  if(cat=='ink')return INKS.map(c=>({sw:c,name:'Print colour '+c,on:()=>draft.ink==c&&['classic','image','dots'].includes(curTheme()),go:()=>{draft.ink=c;if(!['image','dots'].includes(curTheme()))draft.theme='classic';wsBuild()}}));   // Phex: Dots keeps its look, Colour = edges, Print = prints
+ if(cat=='mark'){const mk=()=>draft.mark||(draft.mark={});const MC=['die','#408cff',...MOOD.filter(c=>c!='#4fd1ff'||true)];
+  return[...MARK_STYLES.map(([k,l])=>({label:l,name:'Marker '+l,on:()=>(draft.mark?.style||'dots')==k,go:()=>{mk().style=k;wsMarkPreview()}})),
+   ...MC.map(c=>c=='die'?{label:'Die',name:'Marker in the die colour',on:()=>(draft.mark?.col||'die')=='die',go:()=>{mk().col='die';wsMarkPreview()}}:{sw:c,name:'Marker colour '+c,on:()=>draft.mark?.col==c,go:()=>{mk().col=c;wsMarkPreview()}})]}
  return[...THEMES.map(t=>({img:t.id,name:'Theme '+t.name,on:()=>curTheme()==t.id,go:()=>{draft.theme=t.id;wsBuild()}})),
   ...(draft.texture?[{img:'image',name:'Own picture',on:()=>curTheme()=='image',go:()=>{draft.theme='image';wsBuild()}}]:[]),
   {label:'+ Pic',name:'Use a picture from your phone',noWalk:true,on:()=>false,go:()=>$('wsFile').click()}]}
@@ -1588,7 +1609,7 @@ function current(){
  if(cat=='fill')return fillKind?FILLS.find(f=>f[0]==fillKind)[1]:'pick one';if(cat=='theme')return resolve(draft).name;
  return curTheme()=='classic'?'own colour':'theme '+resolve(draft).name}
 function catHint(){const c=CATS.find(c=>c.id==cat);hint(`${c.name}: ${current()}. Tap the die for the next ${c.noun}, hold it for the next group.`)}
-function selectCat(c){cat=c;const f=c=='faces';$('wsFaceIn').hidden=!f;$('wsQuick').hidden=!f;
+function selectCat(c){cat=c;wsMarkPreview();const f=c=='faces';$('wsFaceIn').hidden=!f;$('wsQuick').hidden=!f;
  if(f){wsSpin=false;showFace()}else{wsTarget=null;if(Math.hypot(wsVel.x,wsVel.y)<.008)wsSpin=true}
  renderInner(true);mark();catHint()}
 const place=(b,R,a)=>{b.style.left=`calc(50% + ${R*Math.cos(a)}px)`;b.style.top=`calc(50% + ${R*Math.sin(a)}px)`;b.style.opacity=1};
@@ -1652,7 +1673,7 @@ else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playi
 new ResizeObserver(layout).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
-window.__dice={get box(){return box},faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
+window.__dice={get box(){return box},topPoint:d=>{const F=topFace(d);return d.mesh.position.clone().add(va.copy(F.n).applyQuaternion(bq(d)).multiplyScalar(F.d*.98))},markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
 </script>
 </body>
 </html>
