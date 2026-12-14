@@ -603,6 +603,48 @@ try {
     await press($('setDone'));
   }
 
+  // ======================= 4d2. add and take away dice with a ring (Phex's mock) =======================
+  section('add and take away dice: the ring');
+  {
+    await press($('home'));
+    await press(doc().querySelector('[data-play=c1]'));
+    await press($('roll')); await settled();
+    const n0 = D().dice.length, R = () => doc().getElementById('dicering');
+    check('a 🎲 disc in the column on the table shows how many dice lie there', $('rail').contains($('diceBtn')) && $('diceN').textContent === String(n0), $('diceN').textContent);
+    await press($('diceBtn'));
+    check('tapping it opens the ring, above everything', !!R() && R().parentElement === doc().body && win().getComputedStyle(R()).position === 'fixed');
+    const kinds = () => R().querySelectorAll('[data-in]').length;
+    check('... inside: each kind of die on the table, and "new die"', kinds() === new Set(D().dice.map((d) => d.T.id)).size + 1 && !!R().querySelector('[data-in][aria-label="New die"]'));
+    const out = (label) => [...R().querySelectorAll('[data-out]')].find((b) => b.getAttribute('aria-label') === label);
+    check('... outside: one more, one less, take all away, and other colours', !!out('One more') && !!out('One less') && !!out('Take all of them away') && R().querySelectorAll('[data-hex]').length >= 5);
+    const before = D().dice.map(pose);
+    await press(out('One more')); await settled();
+    check('One more: a die joins, the others stay exactly as they lie', D().dice.length === n0 + 1 && same(D().dice.slice(0, n0).map(pose), before), `${n0} -> ${D().dice.length}`);
+    check('... and the badge counts it', $('diceN').textContent === String(n0 + 1));
+    await press(out('One less'));
+    check('One less: a die is lifted off, the others stay as they lie', D().dice.length === n0 && same(D().dice.slice(0, n0).map(pose), before));
+    const hex = R().querySelector('[data-hex]').dataset.hex, k0 = kinds();
+    await press(R().querySelector('[data-hex]')); await settled();
+    const nd = D().dice[D().dice.length - 1];
+    check('a colour: the same die in that colour joins, as a new kind inside the ring', nd.T.body === hex && nd.T.shape === D().dice[0].T.shape && kinds() === k0 + 1);
+    const markAt = () => [...R().querySelectorAll('[data-out]')].findIndex((b) => b.classList.contains('on')), selAt = () => [...R().querySelectorAll('[data-in]')].findIndex((b) => b.classList.contains('on'));
+    const m0 = markAt(); await press(R().querySelector('[data-mid]'));
+    check('tap the middle: the next choice is marked', markAt() === (m0 + 1) % R().querySelectorAll('[data-out]').length, `${m0} -> ${markAt()}`);
+    const s0 = selAt(); await tap(R().querySelector('[data-mid]'), { win: win(), hold: 800 }); await wait(200);
+    check('hold the middle: the next die', selAt() !== s0 && markAt() === 0, `${s0} -> ${selAt()}`);
+    await press(R().querySelector('[data-in][aria-label="New die"]'));
+    const d8 = out('Add a D8');
+    check('"new die": every shape outside', !!d8 && !!out('Add a D20') && !!out('Add a D4'));
+    await press(d8); await settled();
+    check('... a tap adds that die', D().dice.some((d) => d.T.id === 'd8'));
+    await tap(R(), { win: win(), at: { x: 6, y: 6 } }); await wait(150);
+    check('a tap outside the ring closes it', !R());
+    const ids = D().dice.map((d) => d.T.id).sort().join();
+    await press($('home')); await press(doc().querySelector('[data-play=c1]'));
+    check('the game keeps its dice when opened again', D().dice.map((d) => d.T.id).sort().join() === ids, D().dice.map((d) => d.T.id).join());
+    delete D().store.pool.c1; D().store.variants = []; D().save();
+  }
+
   // ======================= 4e. Pointella Dots theme =======================
   section('Pointella Dots: dice drawn by the dot field');
   {
