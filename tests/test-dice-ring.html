@@ -448,6 +448,42 @@ try {
     delete D().store.pool.c1; D().store.variants = []; delete D().store.ringNew; delete D().store.ringCols; D().save();
   }
 
+  section('the 🎲 ring with many kinds: grouped by shape; a workshop for new dice');
+  {
+    // Phex (18 different D20s piled up on the inner ring): "hmm it got no workshop in that ring? kinda need the rings logic explained" -> "yes"
+    const R = () => doc().getElementById('dicering');
+    await press($('home')); await press(doc().querySelector('[data-play=c1]'));
+    const T0 = D().dice[0].T;
+    const hexes = ['#ff4fa3', '#4fd1ff', '#5ef0a0', '#ffd166', '#b388eb', '#ff8a5c', '#e9e4d8', '#408cff', '#ff5c9a', '#8a5a2b'];
+    const pool = {}; hexes.forEach((h) => { pool[D().variantOf(T0, h).id] = 1; });
+    D().store.pool.c1 = pool; D().save();
+    await press($('home')); await press(doc().querySelector('[data-play=c1]'));
+    await press($('diceBtn'));
+    const ins = () => [...R().querySelectorAll('[data-in]')];
+    check('ten kinds of D20 on the table: the inner ring groups them, one D20 disc ×10 (and new die)', ins().length === 2 && /D20, 10 on the table, 10 kinds/.test(ins()[0].getAttribute('aria-label')), ins().map((b) => b.getAttribute('aria-label')).join(' | '));
+    await press(ins()[0]);
+    const zooms = () => [...R().querySelectorAll('[data-out]')].filter((b) => /^Open /.test(b.getAttribute('aria-label')));
+    check('... its outer ring: 🗑 for all of them and the ten dice', zooms().length === 10 && !!ringBtn('Take all of these away'));
+    await press(zooms()[2]);
+    check('a tap on one opens it: ↩ and that die inside, +1, −1, 🛠 and colours outside', !!R().querySelector('[data-key="i:back"]') && ins().length === 3 && !!ringBtn('One more') && !!ringBtn('Die workshop'));
+    const n1 = D().dice.length;
+    await press(ringBtn('One more')); await settled();
+    check('... +1 adds one of that die', D().dice.length === n1 + 1);
+    await press(R().querySelector('[data-key="i:back"]'));
+    check('↩: back to the groups', !R().querySelector('[data-key="i:back"]') && ins().length === 2 && zooms().length === 10);
+    await press(R().querySelector('[data-key="i:nu"]'));
+    check('"new die" now has 🛠 too', !!ringBtn('Make a die in the workshop'));
+    const nc = D().store.custom.length, n2 = D().dice.length;
+    await press(ringBtn('Make a die in the workshop'));
+    check('... it opens the workshop for a new die', $('shop').classList.contains('on') && !R());
+    $('wsName').value = 'Ring made'; await press($('wsSave')); await settled();
+    const made = D().store.custom.find((x) => x.name === 'Ring made');
+    check('... Save: the new die joins the table, and the ring comes back', !!made && D().store.custom.length === nc + 1 && D().dice.length === n2 + 1 && D().dice.some((d) => d.T.id === made.id) && !!await until(() => !!R(), 6000), JSON.stringify({ made: !!made, n: D().dice.length, n2 }));
+    if (R()) { await tap(R(), { win: win(), at: { x: 6, y: 6 } }); await wait(150); }
+    D().store.custom = D().store.custom.filter((x) => x !== made); D().store.sets.forEach((g) => { g.dice = g.dice.filter((id) => id !== made?.id); });
+    delete D().store.pool.c1; D().store.variants = []; D().save();
+  }
+
 } catch (err) {
   check('the test itself ran to the end', false, err?.stack ?? String(err));
 } finally {

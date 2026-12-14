@@ -1424,14 +1424,25 @@ const LOOK_THEMES=()=>THEMES.filter(t=>t.dots||t.id=='classic').map(t=>t.id);
 function shuffleLooks(pl){const out={},ths=LOOK_THEMES(),pick=a=>a[Math.floor(Math.random()*a.length)];
  Object.entries(pl||{}).forEach(([id,n])=>{const T=typeById(id);if(!T)return;for(let k=0;k<n;k++){const V=lookVariant(T,pick(PALETTE),pick(ths));out[V.id]=(out[V.id]||0)+1}});return out}
 function kindsOnTable(){const c=new Map();dice.filter(d=>!d.extra).forEach(d=>c.set(d.T.id,(c.get(d.T.id)||0)+1));return [...c].map(([id,n])=>({id,n,T:typeById(id)})).filter(k=>k.T)}
-function ringItems(){const kinds=kindsOnTable(),inner=[...kinds.map(k=>({k})),{nu:true}];let sel=Math.min(ring.sel,inner.length-1);
+// Phex (a ring of 18 different D20s piled up): more than 8 kinds on the table are grouped by shape on the inner ring;
+// a group's outer ring shows its dice, a tap opens one (↩ goes back to the groups)
+const RING_GROUP_AT=8,shapeName=sh=>String(sh||'').toUpperCase();
+const ringId=it=>it.nu?'nu':it.back?'back':it.g?'g:'+it.g:it.k.T.id;
+function ringItems(){const kinds=kindsOnTable();let base;
+ if(!ring.die&&kinds.length>RING_GROUP_AT){const z=ring.zoom&&kinds.find(k=>k.T.id===ring.zoom);
+  if(z)base=[{back:true,k:z},{k:z}];
+  else{ring.zoom=null;const g=new Map();kinds.forEach(k=>{if(!g.has(k.T.shape))g.set(k.T.shape,[]);g.get(k.T.shape).push(k)});
+   base=[...g].map(([sh,ks])=>({g:sh,ks,k:{T:ks[0].T,n:ks.reduce((a,x)=>a+x.n,0)}}))}}
+ else{ring.zoom=null;base=kinds.map(k=>({k}))}
+ const inner=[...base,{nu:true}];let sel=Math.min(ring.sel,inner.length-1);
  // Phex: "after having removed one it bugs and shows +": the ring keeps the DIE it is on (not its place), and when that
  // die's last one leaves it moves to a die still on the table, never to "new die" (where a tap would add)
- if(ring.selId&&ring.sel===ring._s){const j=kinds.findIndex(k=>k.T.id===ring.selId);if(j>=0)sel=j;else if(ring.selId!=='nu'&&kinds.length)sel=Math.min(sel,kinds.length-1)}
- ring.sel=ring._s=sel;const it=inner[sel];ring.selId=it.nu?'nu':it.k.T.id;let outer;
+ if(ring.selId&&ring.sel===ring._s){const j=inner.findIndex(x=>ringId(x)===ring.selId);if(j>=0)sel=j;else if(ring.selId!=='nu'&&base.length)sel=Math.min(sel,base.length-1)}
+ if(inner[sel].back){const sh=inner[sel].k.T.shape;ring.zoom=null;ring.selId='g:'+sh;ring.sel=ring._s=sel;return ringItems()}
+ ring.sel=ring._s=sel;const it=inner[sel];ring.selId=ringId(it);let outer;
  // Phex: "thats jumping around ... when i edit it looks like its gone": editing keeps YOUR ring as it is (the actions only
  // dim), what is left out waits on a small dim ring outside; a tap slides a disc from one ring to the other
- if(ring.edit){const T=it.nu?null:it.k.T;let main,spare;
+ if(ring.edit&&!it.g){const T=it.nu?null:it.k.T;let main,spare;
   if(it.nu){const on=newList(),ids=new Set(on.map(t=>t.id));main=on.map(T=>({act:'unpinT',T,key:'t:'+T.id}));
    spare=[...STD,...SPECIAL,...store.custom].filter(t=>!ids.has(t.id)).slice(0,18).map(T=>({act:'pinT',T,key:'t:'+T.id,spare:true}))}
   else{const cl=colList();main=[{act:'add',lab:'+1'},{act:'sub',lab:'−1'},{act:'clear',lab:'🗑'},{act:'shop',lab:'🛠'}].map(a=>({...a,T,key:'a:'+a.act,dim:true})).concat(cl.map(hex=>({act:'unpinC',T,hex,key:'c:'+hex})));
@@ -1439,7 +1450,8 @@ function ringItems(){const kinds=kindsOnTable(),inner=[...kinds.map(k=>({k})),{n
   // each disc keeps its place while editing: one taken off leaves a gap, one put on goes to the end (✓ closes the gaps)
   const ek=ring.editKeys||(ring.editKeys=main.map(o=>o.key));main.forEach(o=>{if(!ek.includes(o.key))ek.push(o.key);o.slot=ek.indexOf(o.key)});
   return{inner,outer:[...main,...spare],sel,slots:ek.length}}
- if(it.nu)outer=newList().map(T=>({act:'new',T,key:'t:'+T.id}));
+ if(it.nu)outer=[{act:'make',lab:'🛠',key:'a:make'},...newList().map(T=>({act:'new',T,key:'t:'+T.id}))];
+ else if(it.g)outer=[{act:'clearShape',g:it.g,lab:'🗑',key:'a:clearShape'},...it.ks.map(k=>({act:'zoom',T:k.T,n:k.n,key:'z:'+k.T.id}))];
  else if(ring.die){const T=it.k.T;outer=[{act:'sub',T,lab:'🗑'},{act:'add',T,lab:'+1'},{act:'shop',T,lab:'🛠'},...colourSlots(T).slice(0,9).map(h=>({act:'color',T,hex:h})),...(R().change&&rolls&&!ring.die.S.vertex?[{act:'face',T,lab:'✎'}]:[])]}
  else{const T=it.k.T,b=String(T.body||'').toLowerCase();outer=[{act:'add',T,lab:'+1'},{act:'sub',T,lab:'−1'},{act:'clear',T,lab:'🗑'},{act:'shop',T,lab:'🛠'},...colourSlots(T).map(h=>({act:'color',T,hex:h}))]}
  outer.forEach(o=>{o.key=o.key||(o.hex?'c:'+o.hex:'a:'+o.act)});
@@ -1456,6 +1468,10 @@ function ringEdit(o){if(!o||o.dim)return;ring.slots={};
 function ringAct(o){if(o&&ring&&ring.edit){ringEdit(o);return}if(!o)return;
  // Phex: "can adding be non blocking?" - adding never waits for the dice in flight; taking away and faces still do
  // Phex: "can i have a dice workshop here?" - 🛠 opens the workshop for that die, saving changes the dice on the table
+ if(o.act=='zoom'){ring.zoom=o.T.id;ring.selId=o.T.id;ring._s=ring.sel;ring.mark=0;drawRing();return}
+ if(o.act=='make'){wsBack={main:true};wsAdd=true;closeRing();editDie({id:null,name:'My die',shape:'d6',body:'#f6f6f8',ink:'#1b1b1e',faces:seq(6)});return}
+ if(o.act=='clearShape'){if(rolling)return;const mine=dice.filter(d=>d.T.shape===o.g&&!d.extra),ids=new Set(mine.map(d=>d.T.id));if(!mine.length||dice.filter(d=>!d.extra).length-mine.length<1)return;
+  mine.forEach(d=>{world.removeBody(d.body);scene.remove(d.mesh);dice.splice(dice.indexOf(d),1)});dice.forEach((d,i)=>d.i=i);ids.forEach(id=>setCount(id,0));ring.sel=0;ring.selId=null;save();marks();ui();dirty=true;drawRing();return}
  if(o.act=='shop'){const T=o.T;wsBack=ring.die?{d:ring.die,x:ring.at.x,y:ring.at.y}:{main:true};closeRing();shopFromTable(T);return}
  if(rolling&&!['add','color','new'].includes(o.act))return;const total=dice.filter(d=>!d.extra).length;
  if(o.act=='face'){const d=ring.die,{x,y}=ring.at;closeRing();if(d&&dice.includes(d))facePicker(d,x,y);return}
@@ -1477,19 +1493,22 @@ function drawRing(){const el=ring.el,{inner,outer,sel,slots}=ringItems(),r=$('ta
  el.style.setProperty('--cx',cx+'px');el.style.setProperty('--cy',cy+'px');el.style.setProperty('--ro',Ro+'px');
  const pos=(i,n,R)=>{const a=-Math.PI/2+2*Math.PI*i/n;return`--x:${(Math.cos(a)*R).toFixed(1)}px;--y:${(Math.sin(a)*R).toFixed(1)}px`};
  const mark=Math.min(ring.mark,outer.length-1),cur=inner[sel],full=dice.filter(d=>!d.extra).length>=MAXDICE;
- el.innerHTML=(ring.die?[]:inner).map((it,i)=>it.nu?`<button class="in${i==sel?' on':''}${ring.edit?' dim':''}" data-in="${i}" data-key="i:nu" aria-label="New die" style="${pos(i,inner.length,Ri)}"><span style="font:400 22px Bungee;color:var(--acc)">+</span></button>`
+ el.innerHTML=(ring.die?[]:inner).map((it,i)=>it.back?`<button class="in${i==sel?' on':''}" data-in="${i}" data-key="i:back" aria-label="Back to all dice" style="${pos(i,inner.length,Ri)}"><span style="font:400 22px Bungee;color:var(--acc)">↩</span></button>`
+   :it.g?`<button class="in${i==sel?' on':''}${ring.edit?' dim':''}" data-in="${i}" data-key="i:g:${esc(it.g)}" aria-label="${shapeName(it.g)}, ${it.k.n} on the table, ${it.ks.length} kinds" style="${pos(i,inner.length,Ri)}"><img alt="" src="${preview(it.k.T)}"><i>×${it.k.n}</i></button>`
+   :it.nu?`<button class="in${i==sel?' on':''}${ring.edit?' dim':''}" data-in="${i}" data-key="i:nu" aria-label="New die" style="${pos(i,inner.length,Ri)}"><span style="font:400 22px Bungee;color:var(--acc)">+</span></button>`
    :`<button class="in${i==sel?' on':''}${ring.edit?' dim':''}" data-in="${i}" data-key="i:${esc(it.k.T.id)}" aria-label="${esc(it.k.T.name)}, ${it.k.n} on the table" style="${pos(i,inner.length,Ri)}"><img alt="" src="${preview(it.k.T)}"><i>×${it.k.n}</i></button>`).join('')
   +outer.map((o,i)=>{const on=i==mark&&!ring.edit?' on':'',nsp=outer.filter(x=>x.spare).length,st=ring.edit?(o.spare?pos(i-(outer.length-nsp),nsp,Rs):pos(o.slot,slots,Ro)):pos(i,outer.length,Ro);
    if(o.dim)return`<button data-out="${i}" data-key="${o.key}" class="act dim" disabled aria-hidden="true" style="${st}">${o.lab}</button>`;
    if(o.act=='pinT'||o.act=='unpinT')return`<button data-out="${i}" data-key="${esc(o.key)}" class="edit${o.spare?' spare':''}" aria-label="${o.act=='pinT'?'Put on the ring':'Take off the ring'}: ${esc(o.T.name)}" style="${st}"><img alt="" src="${preview(o.T)}"><i class="${o.act=='unpinT'?'minus':''}">${o.act=='pinT'?'+':'−'}</i></button>`;
    if(o.act=='pinC'||o.act=='unpinC')return`<button data-out="${i}" data-key="${o.key}" class="edit${o.spare?' spare':''}" aria-label="${o.act=='pinC'?'Put on the ring':'Take off the ring'}: this colour" data-ehex="${o.hex}" style="${st}"><span class="sw" style="background:${o.hex}"></span><i class="${o.act=='unpinC'?'minus':''}">${o.act=='pinC'?'+':'−'}</i></button>`;
+   if(o.act=='zoom')return`<button data-out="${i}" data-key="${esc(o.key)}" class="${on}" aria-label="Open ${esc(o.T.name)}, ${o.n} on the table" style="${st}"><img alt="" src="${preview(o.T)}"><i>×${o.n}</i></button>`;
    if(o.act=='new')return`<button data-out="${i}" data-key="${esc(o.key)}" class="${on}${full?' full':''}" aria-label="Add a ${esc(o.T.name)}" style="${st}"><img alt="" src="${preview(o.T)}"><i>+</i></button>`;
    if(o.act=='color')return`<button data-out="${i}" data-key="${o.key}" class="${on}${full?' full':''}" aria-label="Add a ${esc(o.T.name)} in this colour" data-hex="${o.hex}" style="${st}"><span class="sw" style="background:${o.hex}"></span><i>+</i></button>`;
-   const nm={shop:'Die workshop',add:'One more',sub:ring.die?'Take this die away':'One less',clear:'Take all of them away',face:'Set its face'}[o.act];return`<button data-out="${i}" data-key="${o.key}" class="act${o.act=='add'?(full?' full':''):' neg'}${on}" aria-label="${nm}" style="${st}">${o.lab}</button>`}).join('')
+   const nm={make:'Make a die in the workshop',clearShape:'Take all of these away',shop:'Die workshop',add:'One more',sub:ring.die?'Take this die away':'One less',clear:'Take all of them away',face:'Set its face'}[o.act];return`<button data-out="${i}" data-key="${o.key}" class="act${o.act=='add'?(full?' full':''):' neg'}${on}" aria-label="${nm}" style="${st}">${o.lab}</button>`}).join('')
   +(ring.edit?`<button class="mid" data-mid="1" aria-label="Done" style="--x:0px;--y:0px">✓<small>done</small></button><p>Tap to put on or take off the ring. ✓ when done.</p>`:
   (ring.die?`<button class="mid" data-mid="x" aria-label="Close" style="--x:0px;--y:0px">✕</button><p>${full?`<b>${MAXDICE} dice is the most on the table.</b><br>`:''}${esc(cur.k.T.name)} ×${cur.k.n}: 🗑 takes this one away, +1 adds one more, a colour adds the same die in that colour${R().change&&rolls?', ✎ sets its face':''}.</p>`:
-  `<button class="mid" data-mid="1" aria-label="Middle: tap for the next choice, hold for the next die" style="--x:0px;--y:0px">${cur.nu?'+':cur.k.n}<small>${cur.nu?'new die':esc(cur.k.T.name)}</small></button>`
-  +`<p>${full?`<b>${MAXDICE} dice is the most on the table: take one away to add another.</b><br>`:''}Inside: the dice on the table. Outside: ${cur.nu?'every shape and your own dice, a tap adds one':'+1, −1, take all away, or the same die in another colour'}.<br>Tap the middle for the next choice, hold it for the next die. Hold a disc outside to set up the ring.</p>`));
+  `<button class="mid" data-mid="1" aria-label="Middle: tap for the next choice, hold for the next die" style="--x:0px;--y:0px">${cur.nu?'+':cur.k.n}<small>${cur.nu?'new die':cur.g?shapeName(cur.g):esc(cur.k.T.name)}</small></button>`
+  +`<p>${full?`<b>${MAXDICE} dice is the most on the table: take one away to add another.</b><br>`:''}Inside: the dice on the table. Outside: ${cur.nu?'🛠 makes a die in the workshop; every shape and your own dice, a tap adds one':cur.g?'those dice, a tap opens one; 🗑 takes all of them away':'+1, −1, take all away, 🛠 the workshop, or the same die in another colour'}.${ring.zoom?' ↩ goes back to all dice.':''}<br>Tap the middle for the next choice, hold it for the next die. Hold a disc outside to set up the ring.</p>`));
  if(!el.classList.contains('on'))requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')));
  else el.querySelectorAll('[data-key]').forEach(b=>{const w=was[b.dataset.key];if(!w||!b.animate)return;const q=b.getBoundingClientRect(),dx=w[0]-(q.left+q.width/2),dy=w[1]-(q.top+q.height/2);
   if(Math.abs(dx)+Math.abs(dy)>1)try{b.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'translate(0,0)'}],{duration:320,easing:'cubic-bezier(.2,.9,.3,1)',composite:'add'})}catch(e){}})}
@@ -1842,7 +1861,7 @@ function editDie(T){draft=structuredClone(T);draft.theme=draft.theme||(T.builtin
 // the workshop opened from the table: a die of your own is changed, a built-in one becomes a die of your own (same look to
 // start with) that joins this game; the dice of that kind on the table take the new look where they lie (same shape), or
 // are taken off and thrown in again when the shape changed - no other die moves
-let wsFrom=null,wsBack=null;   // Phex: Save or Cancel in the workshop goes back to the ring it came from
+let wsFrom=null,wsBack=null,wsAdd=false;   // Phex: Save or Cancel in the workshop goes back to the ring it came from
 function shopFromTable(T){const own=store.custom.some(x=>x.id===T.id),base=structuredClone(T);base.theme=base.theme||(T.builtin?themeId(T):'classic');
  if(!own){delete base.id;delete base.builtin}editDie(base);wsFrom=T.id}
 function swapKind(fromId,T){const mine=dice.filter(d=>d.T.id===fromId&&!d.extra);if(!mine.length)return;
@@ -1851,7 +1870,7 @@ function swapKind(fromId,T){const mine=dice.filter(d=>d.T.id===fromId&&!d.extra)
  else{mine.forEach(d=>{world.removeBody(d.body);scene.remove(d.mesh);dice.splice(dice.indexOf(d),1)});dice.forEach((d,i)=>d.i=i);
   const nd=mine.map(()=>{const d=addDie(T);d.extra=false;d.locked=false;return d});startSettle();nudges=0;waits=0;thrown=true;throwIn(nd)}
  if(fromId!==T.id)setCount(fromId,0);setCount(T.id,dice.filter(x=>x.T.id===T.id&&!x.extra).length);marks();ui();dirty=true}
-function wsClose(){wsOpen=false;wsFrom=null;$('shop').classList.remove('on');if(wsMats){disposeMats(wsMats);wsMats=null}
+function wsClose(){wsOpen=false;wsFrom=null;wsAdd=false;$('shop').classList.remove('on');if(wsMats){disposeMats(wsMats);wsMats=null}
  const back=wsBack;wsBack=null;if(!back||$('setSheet').classList.contains('on'))return;let tries=0;
  const go=()=>{if(wsOpen||ring)return;if(rolling&&tries++<60){setTimeout(go,150);return}if(back.d&&dice.includes(back.d)&&!back.d.aside)openRing({d:back.d,x:back.x,y:back.y});else openRing()};requestAnimationFrame(go)}
 $('wsFaceIn').addEventListener('input',e=>{draft.faces[wsFace]=e.target.value.trim();fillKind=null;wsLater();mark()});
@@ -1862,6 +1881,9 @@ $('wsCancel').addEventListener('click',wsClose);
 $('wsSave').addEventListener('click',()=>{draft.name=$('wsName').value.trim()||'My die';
  if(draft.id){const i=store.custom.findIndex(t=>t.id===draft.id);store.custom[i]=draft}else{draft.id='c'+Date.now();store.custom.push(draft);if(editing&&editing.dice.length<MAXDICE)editing.dice.push(draft.id)}
  if(wsFrom){const from=wsFrom,set=curSet();if(set&&!set.dice.includes(draft.id))set.dice.push(draft.id);swapKind(from,draft)}
+ // made from the 🎲 ring's "new die": it joins the game and one is thrown onto the table
+ if(wsAdd&&!$('setSheet').classList.contains('on')&&dice.filter(d=>!d.extra).length<MAXDICE){const set=curSet();if(set&&!set.dice.includes(draft.id))set.dice.push(draft.id);const d=addDie(draft);d.extra=false;d.locked=false;
+  setCount(draft.id,dice.filter(x=>x.T.id===draft.id&&!x.extra).length);startSettle();nudges=0;waits=0;thrown=true;throwIn([d]);marks();ui()}
  save();wsClose();if(editing)renderSet()});
 $('wsDel').addEventListener('click',()=>{const id=draft.id;store.custom=store.custom.filter(t=>t.id!==id);store.sets.forEach(s=>s.dice=s.dice.filter(x=>x!==id));save();wsClose();renderSet()});
 // import a picture: centre square, 512 px, print colour picked for contrast
@@ -1896,7 +1918,7 @@ else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playi
 new ResizeObserver(()=>{layout();if(dice.length)marks()}).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
-window.__dice={get box(){return box},HEAD_LOOKS,nextHeadLook,buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
+window.__dice={get box(){return box},variantOf,HEAD_LOOKS,nextHeadLook,buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
 </script>
 </body>
 </html>
