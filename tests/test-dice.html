@@ -188,7 +188,7 @@ try {
     const a = D().dice.find((d) => !d.aside), others = poses(a), n = D().state().rolls;
     D().lean(a);
     let face = D().valueOf(a);
-    check('a leaning die: marked ↻, Roll waits, no reroll buttons (the table is the button)', !!$('table').querySelector('.mark') && $('roll').disabled && $('rrBar').hidden && /Tap the table/.test($('hint').textContent));
+    check('a leaning die: marked ↻, Roll reads "Reroll 1" (only the leaning ones), no reroll buttons (the table is the button too)', !!$('table').querySelector('.mark') && $('roll').textContent === 'Reroll 1' && !$('roll').disabled && $('rrBar').hidden && /Tap the table/.test($('hint').textContent));
     {
       // Phex: while a die leans, the table is locked on fixing that die; a swipe takes and rerolls just it.
       const r = $('table').getBoundingClientRect();
@@ -214,6 +214,15 @@ try {
     }
     await settled();
     check('... a tap on the table throws just that one', D().state().rolls === n && same(poses(a), others) && !D().state().leaning);
+    {
+      // Phex: "roll again also doesnt switch on lean ones though it should take them all per default for a reroll"
+      D().lean(a);
+      await press($('roll'));
+      check('... Reroll 1 on the Roll button throws just the leaning die', D().state().rolling && D().state().rolls === n);
+      await settled();
+      check('... the others stay where they lay', same(poses(a), others));
+      for (let k = 0; k < 4 && D().state().leaning; k++) { await tapTable(); await settled(); }
+    }
     clearInterval(watchFlight);
     // Phex: the leaning die had "way too little power"; it is rolled in new, thrown across the table like a roll
     check('... rolled in new with a real throw, not a little hop', flight.top > 5, `top speed ${flight.top.toFixed(1)}`);
@@ -387,6 +396,50 @@ try {
     Object.assign(f1.rules, JSON.parse(keep));
   }
 
+  section('Tower table: crits and fumbles need two dice');
+  {
+    // Phex: "2x 1 is a crit and 2x 20 is a fumble in this game mode. 1x1 or 1x20 is irrelevant"
+    await press($('home'));
+    await press(doc().querySelector('[data-play=tw1]'));
+    await press($('roll')); await settled();
+    const line = (a, b) => { D().dice[0].face = a; D().dice[1].face = b; const x = D().readRoll(); return (x.line || '') + ' ' + (x.tags || []).join(' '); };
+    check('two paws read Crit', /Crit/.test(line(0, 0)) && !/Fumble/.test(line(0, 0)), line(0, 0));
+    check('two 20s read Fumble', /Fumble/.test(line(19, 19)) && !/Crit/.test(line(19, 19)), line(19, 19));
+    check('one paw or one 20 reads neither', !/Crit|Fumble/.test(line(0, 5)) && !/Crit|Fumble/.test(line(19, 5)) && !/Crit|Fumble/.test(line(0, 19)), [line(0, 5), line(19, 5), line(0, 19)].join(' | '));
+  }
+
+  section('a die never stops on a tip with nothing to lean on');
+  {
+    // Phex: "how can a dice stop like this?" (a lone D20 frozen on its tip, marked leaning)
+    const a = D().dice[0], d = D().dice[1], bx = D().box, va = D().valueOf(a);
+    const qa = a.body.quaternion.toArray().join();
+    D().unlockDie(d);
+    const x = a.body.position.x > (bx.x0 + bx.x1) / 2 ? bx.x0 + 1.6 : bx.x1 - 1.6;
+    d.body.position.set(x, 1.6, (bx.z0 + bx.z1) / 2); d.body.velocity.set(0, 0, 0); d.body.angularVelocity.set(0, 0, 0);
+    d.body.quaternion.setFromEuler(.6, .3, .9); d.reroll = false;
+    D().forceSettle(3, 9);   // the knocks used up and the time limit hit, while the die still falls
+    await settled();
+    check('... it falls on and lies flat, not marked leaning', !d.reroll && !D().cocked(d), JSON.stringify({ reroll: d.reroll, y: d.body.position.y }));
+    check('... the other die did not move', a.body.quaternion.toArray().join() === qa && D().valueOf(a) === va);
+  }
+
+  section('a new set of many dice is laid out without overlaps');
+  {
+    // Phex: "that selection isnt fitting" (18 D20s switched in, rows pressed into each other)
+    const keep = D().store.pool?.tw1;
+    D().store.pool = D().store.pool || {}; D().store.pool.tw1 = { d20paw: 9, d20paw2: 9 };
+    D().buildDice(); await wait(200);
+    const ds = D().dice, bx = D().box; let worst = 9;
+    for (let i = 0; i < ds.length; i++) for (let j = i + 1; j < ds.length; j++) {
+      const p = ds[i].body.position, q = ds[j].body.position;
+      worst = Math.min(worst, Math.hypot(p.x - q.x, p.z - q.z) / (ds[i].S.R + ds[j].S.R));
+    }
+    const inside = ds.every((d) => d.body.position.x > bx.x0 && d.body.position.x < bx.x1 && d.body.position.z > bx.z0 && d.body.position.z < bx.z1);
+    check('18 dice: none overlap, all on the table', ds.length === 18 && worst >= .8 && inside, JSON.stringify({ n: ds.length, worst: +worst.toFixed(2), inside }));
+    if (keep) D().store.pool.tw1 = keep; else delete D().store.pool.tw1;
+    D().save(); D().buildDice(); await wait(200);
+  }
+
   // ======================= 4d. chains, exploding, set a face, two pools, draft, hidden =======================
   section('Skirmish: a chain, exploding sixes, setting a face');
   const pipN = (d) => Number(/\d+/.exec(D().valueOf(d))[0]);
@@ -517,12 +570,18 @@ try {
     check('... two dice are its eyes', tw.eyes.length === 2 && tw.eyes.every((m) => m.scale.x > .1));
     const out = [];
     let opened = 0;
-    const watch = setInterval(() => { opened = Math.max(opened, tw.open || 0); }, 5), watchDice = setInterval(() => D().dice.forEach((d, i) => { if (!out[i] && !d.inTower && D().state().rolling && d.body.position.z > tw.mouth.z - .6 && d.body.position.z < tw.mouth.z + .6) out[i] = 1; }), 5);
+    const watch = setInterval(() => { opened = Math.max(opened, tw.open || 0); }, 5), wasIn = [], watchDice = setInterval(() => D().dice.forEach((d, i) => {
+      // judged where a die is first seen out of the head (a slow software-GPU frame can carry it past a narrow window)
+      if (d.inTower) { wasIn[i] = 1; return; }
+      if (!out[i] && wasIn[i] && D().state().rolling) { out[i] = Math.abs(d.body.position.z - tw.mouth.z) < 1.6 ? 1 : 0; wasIn[i] = 0; } }), 5);
     await press($('roll'));
     check('Roll: the dice drop into the head first (hidden), the eyes fall in', D().dice.some((d) => d.inTower && !d.mesh.visible));
     await settled();
     clearInterval(watch); clearInterval(watchDice);
     check('... with the face\'s Surprise expression, the jaw wide open while they spill', opened > .8, `open ${opened.toFixed(2)}`);
+    { // Phex: "can it be that the surprise animation while spitting dices got lost?" - the head's dots must open with it
+      const hm = tw.bust.getObjectByName('dots').material;
+      check('... and the head\'s dots open the mouth too (their shader takes the open face)', /mix\(position,aOpen,uOpen\)/.test(hm.vertexShader) && /uPoke/.test(hm.vertexShader) && hm.uniforms.uOpen.value >= 0); }
     check('... and come out of the mouth one by one', out.filter(Boolean).length === D().dice.length, `${out.filter(Boolean).length} of ${D().dice.length}`);
     const zc = tw.g.position.z;
     const H = tw.head;
@@ -690,6 +749,29 @@ try {
       await press(minus); await press(minus); await wait(200);
       const o2 = offs();
       check('... and stays on it when the die size changes (bigger, then back)', o1.every((o) => o < 1) && o2.every((o) => o < 1), o1.map((o) => o.toFixed(1)).join() + ' / ' + o2.map((o) => o.toFixed(1)).join());
+      { // Phex: "resizing creates odd situations" - dice grew into each other and past the table's edge
+        const tab = () => D().dice.filter((d) => !d.aside), vals = tab().map((d) => D().valueOf(d));
+        const rw = () => $('table').querySelector('.rring')?.getBoundingClientRect().width || 0, w0 = rw();
+        let ups = 0;
+        for (let k = 0; k < 14; k++) { const t0 = $('sizeThumb').style.top; await press(plus); if ($('sizeThumb').style.top !== t0) ups++; }
+        await wait(200);
+        const b = D().box, L = tab();
+        const apart = L.every((a, i) => L.every((c, j) => j <= i || Math.hypot(a.body.position.x - c.body.position.x, a.body.position.z - c.body.position.z) >= (a.S.R + c.S.R) * .8));
+        const inside = L.every((d) => d.body.position.x >= b.x0 && d.body.position.x <= b.x1 && d.body.position.z >= b.z0 && d.body.position.z <= b.z1);
+        check('... as big as it goes: no two dice inside each other, all on the table', apart && inside && ups > 0, `${ups} steps up`);
+        check('... and every die still shows what it rolled', same(tab().map((d) => D().valueOf(d)), vals));
+        // Phex: "circles are way too large in zoomed mode" - the number ring follows the die's size
+        check('... the number rings grow with the dice (and shrink with them)', rw() > w0 + 2, `${w0} -> ${rw()}`);
+        for (let k = 0; k < ups; k++) await press(minus);
+        await wait(200); }
+      { // Phex: "a summary sideboard where they are all military style arranged ... so one can scale nicely"
+        const L = D().dice.filter((d) => !d.aside), v0 = L.map((d) => D().valueOf(d)), q = (d) => d.body.quaternion.toArray().map((x) => x.toFixed(4)).join(), q0 = L.map(q);
+        check('▦ in the column on the table lines the dice up', $('rail').contains($('lineBtn')));
+        await press($('lineBtn')); await wait(700);
+        const zs = new Set(L.map((d) => d.body.position.z.toFixed(2)));
+        const apart = L.every((a, i) => L.every((c, j) => j <= i || Math.hypot(a.body.position.x - c.body.position.x, a.body.position.z - c.body.position.z) >= (a.S.R + c.S.R) * .8));
+        check('... in rows (dice share a row), none inside another', zs.size < L.length && apart, `${zs.size} rows for ${L.length}`);
+        check('... each die shows what it rolled, turned just as before', same(L.map((d) => D().valueOf(d)), v0) && same(L.map(q), q0)); }
       delete D().store.sets.find((x) => x.id === 's2').diceSize; D().save(); }
     check('... in the die\'s colour (blue on a white or black die)', vals.every((v) => /^#[0-9a-f]{6}$/i.test(v.style.getPropertyValue('--rc'))) && many.every((d) => { const L = D().markLook(d.T); return L.st === 'dots' && (L.c === d.T.body || L.c === '#408cff'); }));
     check('... a cube (D6) needs none', !D().dice.some((d) => d.S.box) || vals.length < D().dice.filter((d) => !d.aside).length);
@@ -761,10 +843,28 @@ try {
     check('... kept with the game', (D().store.presets?.s2 || []).length === 2);
     await press(pres()[1]); await wait(300);
     check('... and back to the second set', D().dice.length === n0 + 1);
+    {
+      // Phex: "the markers should be cleaned with the dices (just switched after a roll to another set)"
+      await press($('roll')); await settled(); await wait(200);
+      const rr = () => $('table').querySelectorAll('.rring').length, before = rr();
+      await press(pres()[0]); await wait(300);
+      check('switching sets after a roll takes the old result rings away with the dice', before > 0 && rr() === 0, `${before} -> ${rr()}`);
+      await press(pres()[1]); await wait(300);
+    }
     await tap(pres()[1], { win: win(), hold: 700 }); await wait(150);
     const pop = $('table').querySelector('.prepop');
     check('hold a set: Save table here and delete', !!pop && !!pop.querySelector('[data-pp=save]') && !!pop.querySelector('[data-pp=del]'));
-    await press(pop?.querySelector('[data-pp=del]'));
+    {
+      // Phex: "selecting a set - can we add a long tap to randomize colors/themes (while keeping forms)?"
+      const shapes = () => D().dice.map((d) => d.T.shape).sort().join();
+      const s0 = shapes(), n1 = D().dice.length;
+      await press(pop?.querySelector('[data-pp=mix]')); await wait(300);
+      check('hold a set, 🎨: same dice shapes, new colours and themes', shapes() === s0 && D().dice.length === n1 && D().dice.every((d) => d.T.id.startsWith('v-')) && !D().state().rolling, JSON.stringify({ s0, s1: shapes(), ids: D().dice.map((d) => d.T.id) }));
+      check('... kept in the set', Object.keys(D().store.presets.s2[1] || {}).every((id) => id.startsWith('v-')), JSON.stringify(D().store.presets.s2[1]));
+      await tap(pres()[1], { win: win(), hold: 700 }); await wait(150);
+    }
+    const pop2 = $('table').querySelector('.prepop');
+    await press(pop2?.querySelector('[data-pp=del]'));
     check('... delete takes that set away, the dice stay', pres().length === 1 && D().dice.length === n0 + 1 && !$('table').querySelector('.prepop'));
     delete D().store.presets.s2; delete D().store.pool.s2; D().store.variants = []; D().save();
   }
@@ -777,6 +877,9 @@ try {
     await tapDie(i);
     check('no aside tray: a short tap selects the die, marked on the table', d.picked && !d.aside && $('table').querySelectorAll('.pick').length === 1);
     // Phex: "when i got some selected then i want a selective reroll button instead of the all"
+    await wait(100);
+    { const m = D().pickRings.get(d); // Phex: the selection is the same turning dotted ring as the combos (pairs ...)
+      check('... a selected die gets the combo ring under it', !!m && m.parent && Math.hypot(m.position.x - d.body.position.x, m.position.z - d.body.position.z) < .01 && D().pickRings.size === 1); }
     check('... the Roll button becomes Reroll 1', $('roll').textContent === 'Reroll 1' && !$('roll').disabled, $('roll').textContent);
     { const others = poses(d), r0 = D().state().rolls;
       await press($('roll')); await settled();
@@ -867,19 +970,28 @@ try {
       await press(R().querySelector('[data-in="0"]')); }
     {
       // Phex: "can i set up the content of the outer ring myself?" Hold a disc outside: edit the ring
-      await tap(R().querySelector('[data-hex]'), { win: win(), hold: 900 }); await wait(200);
+      // Phex: "thats jumping around ... when i edit it looks like its gone": editing keeps the ring in place, the colours
+      // left out wait on a dim ring outside, a tap slides a disc across, nothing vanishes
+      const at = () => { const m = {}; R().querySelectorAll('[data-key]').forEach((b) => { const q = b.getBoundingClientRect(); m[b.dataset.key] = [Math.round(q.left + q.width / 2), Math.round(q.top + q.height / 2)]; }); return m; };
+      const near = (a, b) => !!a && !!b && Math.abs(a[0] - b[0]) < 3 && Math.abs(a[1] - b[1]) < 3;
+      const nOut0 = R().querySelectorAll('[data-out]').length, acts0 = at();
+      await tap(R().querySelector('[data-hex]'), { win: win(), hold: 900 }); await wait(450);
       const mid = () => R().querySelector('[data-mid]').getAttribute('aria-label');
       const offs = () => [...R().querySelectorAll('[data-out]')].filter((b) => /^Take off the ring/.test(b.getAttribute('aria-label')));
-      check('hold a colour outside: the ring is edited (✓ done in the middle, a − on each colour, ✎ to add)', mid() === 'Done' && offs().length >= 5 && !!out('Add more to the ring'), mid());
-      const n1 = offs().length, gone = offs()[0].dataset.ehex;
-      await press(offs()[0]);
-      check('... a tap takes that colour off the ring', offs().length === n1 - 1 && !offs().some((b) => b.dataset.ehex === gone));
-      await press(out('Add more to the ring'));
-      const ons = [...R().querySelectorAll('[data-out]')].filter((b) => /^Put on the ring/.test(b.getAttribute('aria-label')));
-      check('... ✎ shows the colours that are not on it', ons.some((b) => b.dataset.ehex === gone));
-      await press(ons.find((b) => b.dataset.ehex === gone));
-      await press(R().querySelector('[data-mid]')); await press(R().querySelector('[data-mid]'));
-      check('... and the middle ends it: the colours are offered again, the one put back among them', mid() !== 'Done' && D().store.ringCols.includes(gone) && D().store.ringCols.length === n1);
+      const ons = () => [...R().querySelectorAll('[data-out]')].filter((b) => /^Put on the ring/.test(b.getAttribute('aria-label')));
+      const e0 = at(), main0 = R().querySelectorAll('[data-out]:not(.spare)').length;
+      check('hold a colour outside: the ring is edited (✓ done in the middle, a − on each colour)', mid() === 'Done' && offs().length >= 5, mid());
+      check('... the ring keeps its discs and places: +1, −1, 🗑 and 🛠 stay where they were, only dimmed', main0 === nOut0 && ['a:add', 'a:sub', 'a:clear', 'a:shop'].every((k) => near(acts0[k], e0[k]) && R().querySelector(`[data-key="${k}"]`).classList.contains('dim')), `${nOut0} -> ${main0}`);
+      check('... the colours not on it wait on a dim ring outside (no ✎ step)', ons().length > 0 && ons().every((b) => b.classList.contains('spare')) && !out('Add more to the ring'));
+      const n1 = offs().length, gone = offs()[1].dataset.ehex;
+      await press(offs()[1]); await wait(450);
+      const e1 = at();
+      check('... a tap slides that colour out to the dim ring, it does not vanish', offs().length === n1 - 1 && ons().some((b) => b.dataset.ehex === gone));
+      check('... and every other disc of the ring stays where it was', Object.keys(e0).filter((k) => k !== 'c:' + gone && !R().querySelector(`[data-key="${k}"]`)?.classList.contains('spare')).every((k) => near(e0[k], e1[k])));
+      await press(ons().find((b) => b.dataset.ehex === gone)); await wait(450);
+      check('... a tap on the dim ring slides it back onto the ring', offs().some((b) => b.dataset.ehex === gone) && !ons().some((b) => b.dataset.ehex === gone));
+      await press(R().querySelector('[data-mid]'));
+      check('... and ✓ ends it: the colours are offered again, the one put back among them', mid() !== 'Done' && D().store.ringCols.includes(gone) && D().store.ringCols.length === n1);
     }
     await press(R().querySelector('[data-in][aria-label="New die"]'));
     {
@@ -914,6 +1026,11 @@ try {
       $('wsName').value = kindName; await press($('wsSave')); await wait(300);
       check('... saved, a built-in die becomes a die of your own on the table, where it lay', !$('shop').classList.contains('on') && mine().length === lay.length && mine().every((d) => /^c/.test(d.T.id) && d.T.id !== kindId) && same(mine().map(pose), lay));
       check('... the other dice did not move', same(others.map(pose), olay));
+      // Phex: "when saving in the workshop, can it return from where it came?"
+      await wait(200);
+      await until(() => !!R(), 6000);
+      check('... and Save brings back the ring it came from', !!R() && !R().classList.contains('ondie'), JSON.stringify({ ring: !!R(), ondie: R()?.className, st: D().state(), shop: $('shop').className }));
+      if (R()) { await tap(R(), { win: win(), at: { x: 6, y: 6 } }); await wait(150); }
       { // put the game back: the dice to the built-in die, the die of their own away
         const own = mine()[0].T; D().swapKind(own.id, origT);
         D().store.custom = D().store.custom.filter((x) => x.id !== own.id);
@@ -929,6 +1046,17 @@ try {
     const ids = D().dice.map((d) => d.T.id).sort().join();
     await press($('home')); await press(doc().querySelector('[data-play=c1]'));
     check('the game keeps its dice when opened again', D().dice.map((d) => d.T.id).sort().join() === ids, D().dice.map((d) => d.T.id).join());
+    { // Phex: "i restarted. why did it become more?" - all of a game's own die taken away must stay away
+      const id0 = D().dice[0].T.id;
+      await press($('diceBtn')); await press(R().querySelector('[data-in][aria-label="New die"]'));
+      await press(out('Add a D8')); await settled();
+      await press(R().querySelector('[data-in="0"]'));
+      await press(out('Take all of them away')); await wait(300);
+      await tap(R(), { win: win(), at: { x: 6, y: 6 } }); await wait(150);
+      const ids2 = D().dice.map((d) => d.T.id).sort().join();
+      await press($('home')); await press(doc().querySelector('[data-play=c1]'));
+      check('... also after all of one of its dice were taken away (they do not come back)', !D().dice.some((d) => d.T.id === id0) && D().dice.map((d) => d.T.id).sort().join() === ids2, `${ids2} -> ${D().dice.map((d) => d.T.id).sort().join()}`);
+    }
     // Phex: "cant add a 7th dice style ... why?" - it was a silent cap of 12 dice in all
     { const id = D().dice[0].T.id; D().store.pool.c1 = { [id]: 13 }; D().save();
       await press($('home')); await press(doc().querySelector('[data-play=c1]'));
