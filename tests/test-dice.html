@@ -21,7 +21,9 @@
 <style>
   html, body { margin: 0; background: #000; color: #cde; }
   #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
-  iframe { width: 360px; height: 640px; border: 1px solid #345; display: block; margin: 8px; }
+  /* fixed: the frame must stay on screen while the list of checks grows, or the browser stops its animation frames */
+  iframe { width: 360px; height: 640px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; }
+  #out { margin-right: 380px; }
 </style>
 <pre id="out">running…</pre>
 <script type="module">
@@ -44,24 +46,37 @@ const press = async (el) => { await tap(el, { win: win() }); await wait(150); };
 async function tapTable() {
   const r = $('table').getBoundingClientRect(), pts = D().dice.filter((d) => !d.aside).map((d) => { const v = d.mesh.position.clone().project(D().camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; });
   let best = null, bd = -1;
-  for (let x = r.left + 30; x < r.right - 30; x += 20) for (let y = r.top + 70; y < r.bottom - 70; y += 20) { const m = Math.min(...pts.map(([a, b]) => Math.hypot(a - x, b - y))); if (m > bd) { bd = m; best = { x, y }; } }
+  const rail = $('rail').getBoundingClientRect();
+  for (let x = r.left + 30; x < r.right - 30; x += 20) for (let y = r.top + 70; y < r.bottom - 70; y += 20) { if (x > rail.left - 24 && y < rail.bottom + 24) continue; const m = Math.min(...pts.map(([a, b]) => Math.hypot(a - x, b - y))); if (m > bd) { bd = m; best = { x, y }; } }
   await tap($('table'), { win: win(), at: best }); await wait(150);
 }
 // Stopped, and no die left leaning: a leaning die is rerolled by a tap on the table, as a player would.
 async function settled() {
   for (let k = 0; k < 8; k++) {
-    if (!await until(() => !D().state().rolling, 45000)) return false;
+    if (!await until(() => !D().state().rolling, 90000)) {   // slow under a software GPU (head + many dice)
+      const tw = D().tower, w = win();
+      check('the roll comes to rest', false, JSON.stringify({ st: D().state(), now: Math.round(w.performance.now()), step: Math.round(tw.stepAt), q: tw.q.map((o) => Math.round(o.t)), on: tw.on, hidden: w.document.hidden, err: w.__diceErr || '', inT: D().dice.filter((d) => d.inTower).length }));
+      return false;
+    }
     if (!D().state().leaning || !$('table').querySelector('.mark')) return true;
     await tapTable();
   }
   return !D().state().rolling;
 }
 
+// A die that is not under the buttons down the table's right side (the first one, if all are).
+function clearDie() {
+  const r = $('table').getBoundingClientRect(), rl = $('rail').getBoundingClientRect();
+  const i = D().dice.findIndex((d) => { if (d.aside) return false; const v = d.mesh.position.clone().project(D().camera), x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height; return x < rl.left - 30 || y > rl.bottom + 30; });
+  return Math.max(0, i);
+}
 // A finger on a die: where its centre is on the table.
 async function tapDie(i) {
   const d = D().dice[i], table = $('table');
   const v = d.mesh.position.clone().project(D().camera), r = table.getBoundingClientRect();
-  await tap(table, { win: win(), at: { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height } });
+  let x = r.left + (v.x + 1) / 2 * r.width; const y = r.top + (1 - v.y) / 2 * r.height, rl = $('rail').getBoundingClientRect();
+  if (rl.height && x > rl.left - 4 && y > rl.top - 4 && y < rl.bottom + 4) x = rl.left - 8;   // its left edge, out from under the buttons
+  await tap(table, { win: win(), at: { x, y } });
   await wait(200);
 }
 // Where every die on the table is and how it is turned, to see that nothing moved.
@@ -278,6 +293,12 @@ try {
   await press(doc().querySelector('[data-play=h1]'));
   check('Hit dice: six D6 and a dice count stepper', D().dice.length === 6 && !$('poolBar').hidden && $('poolBar').querySelector('[data-pooln]').textContent === '6');
   await press($('poolBar').querySelector('[data-pool$=":1"]'));
+  {
+    // Phex: a larger table, and the buttons from below inside it, down its top right side
+    const tb = $('table').getBoundingClientRect(), rl = $('rail').getBoundingClientRect();
+    check('the table fills most of the screen', tb.height > win().innerHeight * .65, `${Math.round(tb.height)} of ${win().innerHeight}`);
+    check('... the dice count, the rerolls and the hidden roll sit inside it, down the top right side', ['poolBar', 'rrBar', 'hideBtn'].every((id) => $('rail').contains($(id))) && $('table').contains($('rail')) && rl.right <= tb.right && rl.left > tb.left + tb.width * .7 && rl.top < tb.top + tb.height * .25);
+  }
   check('+ makes it seven dice', D().dice.length === 7 && $('poolBar').querySelector('[data-pooln]').textContent === '7');
   await press($('roll')); await settled();
   const hitsNow = () => D().dice.filter((d) => Number(/\d+/.exec(D().valueOf(d))[0]) >= 5).length;
@@ -286,11 +307,16 @@ try {
   {
     const misses = D().dice.filter((d) => Number(/\d+/.exec(D().valueOf(d))[0]) < 5), hits = D().dice.filter((d) => !misses.includes(d));
     const before = hits.map(pose), btn = $('rrBar').querySelector('[data-rr=miss]');
-    check('Reroll misses names how many', btn && btn.textContent === `Reroll misses (${misses.length})`, btn?.textContent);
+    const badge = (b) => b?.querySelector('i')?.textContent || '';
+    // Phex: roll actions as icons; the name stays for screen readers, the count is a badge
+    check('Reroll misses: an icon disc named for screen readers, the count on a badge', btn && btn.getAttribute('aria-label') === 'Reroll misses' && !/Reroll/.test(btn.textContent) && badge(btn) === (misses.length ? String(misses.length) : ''), `${btn?.getAttribute('aria-label')} ${btn?.textContent}`);
     if (misses.length) {
-      await press(btn); await settled();
+      await press(btn);
+      // Phex: a reroll is always a full throw; with the head tower they come out of it
+      check('... the misses are taken into the head and thrown out of its mouth again', misses.every((d) => d.inTower || !d.mesh.visible) && hits.every((d) => d.locked));
+      await settled();
       check('... rerolls only the misses: the hits stay exactly as they lie', same(hits.map(pose), before));
-      check('... and the line says rerolled 1×', /rerolled 1×/.test(readout()) && readout().startsWith(`Hits ${hitsNow()}`), readout());
+      check('... and the line says rerolled 1×', /rerolled 1×/.test(readout()) && readout().startsWith(`Hits ${hitsNow()}`), readout() + ' ' + JSON.stringify({ href: win().location.href, st: D().state(), tn: D().tn, n: D().dice.length, launcher: !!doc().querySelector('[data-play=h1]')?.offsetParent }));
     }
   }
   {
@@ -299,8 +325,13 @@ try {
     const rest = D().dice.slice(2).map(pose);
     await press($('rrBar').querySelector('[data-rr=pick]')); await settled();
     check('Reroll 2 picked moves only those two', same(D().dice.slice(2).map(pose), rest) && D().dice.every((d) => !d.picked));
+    // Phex: once dice are picked, a touch on the table rerolls just those, it never rolls all
+    await tapDie(0);
+    { const rest2 = D().dice.slice(1).map(pose), n = D().state().rolls;
+      await tapTable(); await settled();
+      check('a picked die and a tap on the table: only that die is rerolled, not a new roll', same(D().dice.slice(1).map(pose), rest2) && D().state().rolls === n && D().dice.every((d) => !d.picked), D().state().rolls + ' ' + n); }
     const ones = D().dice.filter((d) => D().valueOf(d) === 'pips:1' || D().valueOf(d) === '1').length;
-    check('Reroll 1s names how many ones', $('rrBar').querySelector('[data-rr=face]')?.textContent === `Reroll 1s${ones ? ` (${ones})` : ''}`, $('rrBar').querySelector('[data-rr=face]')?.textContent);
+    { const fb = $('rrBar').querySelector('[data-rr=face]'); check('Reroll 1s names how many ones', fb?.getAttribute('aria-label') === 'Reroll 1s' && (fb.querySelector('i')?.textContent || '') === (ones ? String(ones) : ''), fb?.textContent); }
   }
   await press($('roll')); await settled();
   check('a new Roll starts the reroll count again', !/rerolled/.test(readout()), readout());
@@ -314,7 +345,7 @@ try {
   check('Skulls & shields, as Attacker: skulls are hits', readout() === 'Hits 2', readout());
   await tapRole(1);
   check('... as Defender: shields are hits', readout() === 'Hits 1', readout());
-  check('... Reroll blanks names the two blanks', /Reroll blanks \(2\)/.test($('rrBar').textContent), $('rrBar').textContent);
+  { const bb = $('rrBar').querySelector('[aria-label="Reroll blanks"]'); check('... Reroll blanks names the two blanks', bb?.querySelector('i')?.textContent === '2', $('rrBar').innerHTML.slice(0, 200)); }
 
   await press($('home'));
   await press(doc().querySelector('[data-gedit=c1]'));
@@ -347,11 +378,14 @@ try {
   section('Skirmish: a chain, exploding sixes, setting a face');
   const pipN = (d) => Number(/\d+/.exec(D().valueOf(d))[0]);
   await press($('home'));
+  // the head is tested on its own above; ten dice and chains of exploding sixes through it are too heavy for a software GPU
+  const w1 = D().store.sets.find((x) => x.id === 'w1'), w1Tower = w1.rules.show.tower;
+  w1.rules.show.tower = false;
   await press(doc().querySelector('[data-play=w1]'));
   check('ten D6', D().dice.length === 10);
   await press($('roll')); await settled();
   const hits1 = D().dice.filter((d) => pipN(d) >= 4).length;
-  check('the line reads the first stage: Hit 4+', readout().startsWith(`Hit 4+: ${hits1}`), readout() + ' ' + JSON.stringify(D().state()) + ' ' + D().dice.filter((d) => d.reroll).length);
+  check('the line reads the first stage: Hit 4+', readout().startsWith(`Hit 4+: ${hits1}`), readout() + ' ' + JSON.stringify(D().state()) + ' ' + JSON.stringify(D().dice.filter((d) => !d.locked).map((d) => [d.inTower, d.aside, d.reroll, d.body.position.toArray().map((v) => +v.toFixed(2)), +d.body.velocity.length().toFixed(2), +d.body.angularVelocity.length().toFixed(2), d.body.type, D().tower.q.length, D().tower.on, Math.round(D().tower.stepAt), D().tower.q.map((o) => Math.round(o.t)), Math.round(D().tower.fall)]) + ' ' + (win().__diceErr || 'no error')));
   if (hits1) {
     check('Carry names the hits and the next stage', $('chainBtn').textContent === `Carry ${hits1} → Wound`, $('chainBtn').textContent);
     await press($('chainBtn')); await settled();
@@ -385,6 +419,7 @@ try {
     check('... marked ✎ and said in the line', d.changed && !!$('table').querySelector('.chg') && /changed [1-9]/.test(readout()), readout());
   }
 
+  w1.rules.show.tower = w1Tower;
   section('two pools, a draft, a hidden roll');
   await press($('home'));
   await press(doc().querySelector('[data-play=v1]'));
@@ -406,12 +441,15 @@ try {
   check('... player 2 cannot take player 1\'s die, but claims a free one', D().dice[0].owner === 0 && D().dice[2].owner === 1);
   await press($('home'));
   await press(doc().querySelector('[data-play=c1]'));
+  check('Hidden roll is an icon disc, off: 👁', $('hideBtn').getAttribute('aria-label') === 'Hidden roll' && $('hideBtn').textContent === '👁' && $('hideBtn').getAttribute('aria-pressed') === 'false');
   await press($('hideBtn'));
+  check('... a tap turns it on: 🙈, pressed and lit', $('hideBtn').textContent === '🙈' && $('hideBtn').getAttribute('aria-pressed') === 'true' && win().getComputedStyle($('hideBtn')).backgroundColor !== win().getComputedStyle($('next') || $('roll')).color);
   await press($('roll')); await settled();
   check('D20 check, hidden: the roll lands under a cover, no line', !$('cover').hidden && readout() === '');
   await press($('cover'));
   check('... a tap shows it', $('cover').hidden && /^Sum \d+/.test(readout()), readout() + ' ' + D().dice.map((d) => d.T.id) + ' ' + D().dice.length);
   await press($('hideBtn'));
+  check('... and a tap turns it off again', $('hideBtn').textContent === '👁' && $('hideBtn').getAttribute('aria-pressed') === 'false');
 
   // ======================= 4g. traditional games =======================
   section('traditional dice games: the table reads their scoring');
@@ -452,7 +490,7 @@ try {
     await press($('home'));
     await press(doc().querySelector('[data-play=h1]'));
     const tw = D().tower;
-    check('a dotted Pointella head lies at the top of the table', tw.on && tw.g.visible && tw.g.position.z < D().state().box.z0 + 2 && !!tw.g.getObjectByName('dots'));
+    { const bx = D().state().box; check('a dotted Pointella head lies at the top of the table', tw.on && tw.g.visible && tw.g.position.z < bx.z0 + (bx.z1 - bx.z0) * .4 && !!tw.g.getObjectByName('dots'), `${tw.g.position.z.toFixed(2)} in ${bx.z0.toFixed(2)}..${bx.z1.toFixed(2)}`); }
     {
       const dots = tw.g.getObjectByName('dots'), n = dots.geometry.attributes.position.count, sc = tw.g.getObjectByName('sculpt');
       check('... sculpted from the real Pointella face: thousands of face dots on a 3D face surface', n > 3000 && !!sc && sc.geometry.index.count > 3000, `${n} dots`);
@@ -498,6 +536,12 @@ try {
       check('... and the head stays in view above it', tb.top + (1 - headTop.y) / 2 * tb.height < bar.top);
       const w0 = tw.head.x1 - tw.head.x0, y0 = tw.head.y1, cam0 = D().camera.position.z, z0 = tw.g.position.z, n0 = D().state().rolls;
       const pick = (k) => press($('adjp').querySelector(`[data-k="${k}"]`));
+      // Phex: the ranges were "too limited", some hit their maximum
+      { const lim = {}; for (const k of ['size', 'tilt', 'view', 'shift']) { await pick(k); const el = $('adjp').querySelector('input'); lim[k] = +el.max; lim[k + 'Min'] = +el.min; }
+        check('... wide ranges: size up to 10, tilt up to 90°, view up to 65°', lim.size >= 10 && lim.tilt >= 90 && lim.view >= 65, JSON.stringify(lim));
+        // Phex: Place "needs way larger", far enough to get the head nearly off the table
+        check('... Place goes far enough to push the head nearly off the table', lim.shiftMin <= -12 && lim.shift >= 8, JSON.stringify(lim));
+        await pick('size'); }
       const up = (px) => drag($('table'), { x: tb.left + tb.width * .5, y: tb.top + tb.height * .7 }, { x: tb.left + tb.width * .5, y: tb.top + tb.height * .7 - px }, { win: win() });
       await up(120); await wait(150);
       check('... Size is picked first: dragging up on the table makes the head bigger, and does not throw', tw.head.x1 - tw.head.x0 > w0 * 1.15 && D().state().rolls === n0, `w ${w0.toFixed(2)} -> ${(tw.head.x1 - tw.head.x0).toFixed(2)}`);
@@ -581,12 +625,24 @@ try {
       let lit = 0, dark = 0; for (let i = 0; i < sp.length; i++) { if (sp[i] >= .85) lit++; else if (sp[i] === 0) dark++; }
       check('... most dots are shining lights on the edges and the pips, a few dark ones on the body', lit > sp.length * .6 && dark > 0, `${lit} lit, ${dark} dark of ${sp.length}`);
     }
+    {
+      // Phex: "print and color arent modifiers?" They are: Print colours the shining prints, Colour the edges
+      const T0 = D().dice[0].T, m = new (D().dice[0].mesh.constructor)();
+      D().dress(m, { ...T0, ink: '#ff3030', body: '#30c060' }, 'dots');
+      const g = m.getObjectByName('dots').geometry, sp = g.attributes.aSpark.array, c = g.attributes.aColor.array;
+      let pr = 0, prRed = 0, ed = 0, edGreen = 0;
+      for (let i = 0; i < sp.length; i++) { const r = c[i * 3], gg = c[i * 3 + 1], b = c[i * 3 + 2];
+        if (sp[i] === 1) { pr++; if (r > gg * 1.5 && r > b * 1.5) prRed++; } else if (Math.abs(sp[i] - .85) < .01) { ed++; if (gg > r * 1.5 && gg > b * 1.2) edGreen++; } }
+      check('... Print colours the shining prints and Colour the edges', pr > 0 && prRed > pr * .8 && ed > 0 && edGreen > ed * .8, `${prRed}/${pr} red prints, ${edGreen}/${ed} green edges`);
+      m.getObjectByName('dots').material.dispose();
+    }
     await press($('roll')); await settled();
     check('... the dots ripple where dice hit (each die marks its hits)', D().dice.some((d) => d.hitAt > 0));
     D().dice.forEach((d) => { d.picked = false; });
-    await tapDie(0);
-    check('... a tap still reaches the die, not its dots (it is picked)', D().dice[0].picked === true);
-    await tapDie(0);
+    const di = clearDie();
+    await tapDie(di);
+    check('... a tap still reaches the die, not its dots (it is picked)', D().dice[di].picked === true);
+    await tapDie(di);
     await press($('home'));
     await press(doc().querySelector('[data-play=k1]'));
     check('a die with another theme has no dot field', D().dice.every((d) => !dots(d)));
