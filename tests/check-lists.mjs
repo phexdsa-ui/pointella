@@ -88,6 +88,30 @@ export function listProblems({ GROUPS, NEWEST, TESTS }, home, exists = () => tru
   return bad;
 }
 
+
+// The dice apps (android/dice) copy only the files listed in their build.gradle.kts and the three.js addon folders
+// that android/tools/fetch-vendor.sh keeps. What games/dice.html imports and they leave out is a 404 in the app
+// (2026-12-15: games/head-shapes.js). Returns what is missing: [] when nothing.
+export function diceApkMissing({ read, start = 'games/dice.html', gradle, vendor }) {
+  const want = new Set(), addons = new Set(), seen = new Set();
+  const norm = (base, rel) => { const parts = base.split('/').slice(0, -1); for (const x of rel.split('/')) { if (x === '..') parts.pop(); else if (x !== '.') parts.push(x); } return parts.join('/'); };
+  const walk = (f) => {
+    if (seen.has(f)) return; seen.add(f);
+    const src = read(f); if (src == null) return;
+    for (const m of src.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+      const spec = m[1];
+      if (spec.startsWith('three/addons/')) addons.add(spec.split('/')[2]);
+      else if (spec.startsWith('./') || spec.startsWith('../')) { const to = norm(f, spec.split(/[?#]/)[0]); want.add(to); walk(to); }
+    }
+  };
+  walk(start);
+  const globs = [...gradle.matchAll(/include\(([^)]*)\)/g)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
+  const hit = (f) => globs.some((g) => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '.*').replace(/(?<!\.)\*/g, '[^/]*') + '$').test(f));
+  const dirs = (vendor.match(/for d in ([^;]+);/) || [, ''])[1].trim().split(/\s+/);
+  return [...[...want].filter((f) => !hit(f)).map((f) => `${f} is not in android/dice/build.gradle.kts`),
+    ...[...addons].filter((d) => !dirs.includes(d)).map((d) => `three/addons/${d}/ is not kept by android/tools/fetch-vendor.sh`)];
+}
+
 // ---- the repo ----
 
 const files = execFileSync('git', ['ls-files', '*.js', '*.mjs', '*.html'], { cwd: ROOT, encoding: 'utf8' })
@@ -118,6 +142,12 @@ if (tests) {
   check(`the start page's lists are well formed (${tests.TESTS?.length} tests, ${home?.NEWS?.length} news)`, !problems.length, problems.join('\n'));
 }
 
+{
+  const rd = (f) => { try { return readFileSync(join(ROOT, f), 'utf8'); } catch { return null; } };
+  const miss = diceApkMissing({ read: rd, gradle: rd('android/dice/build.gradle.kts') || '', vendor: rd('android/tools/fetch-vendor.sh') || '' });
+  check('the dice apps carry every file games/dice.html imports (and the three.js addons it uses)', !miss.length, miss.join('\n'));
+}
+
 // ---- the checks catch what broke the start page (2026-12-14) ----
 
 if (process.argv.includes('--self-test')) {
@@ -130,6 +160,9 @@ if (process.argv.includes('--self-test')) {
   check('self-test: a good list has no problems', listProblems({ GROUPS: G, NEWEST: 1, TESTS: [{ file: 'a', title: 'A', group: 'core', about: 'x' }] }).length === 0);
   check('self-test: unknown group, missing file and doubles are caught',
     listProblems({ GROUPS: G, NEWEST: 1, TESTS: [{ file: 'a', title: 'A', group: 'nope', about: 'x' }, { file: 'a', title: 'A', group: 'core', about: 'x' }] }, null, () => false).length === 4);
+  const page = { 'games/dice.html': "<script type=module>import {a} from './head-shapes.js';import {B} from 'three/addons/objects/MarchingCubes.js';</script>", 'games/head-shapes.js': "import {H} from './dice-head.js';" };
+  check('self-test: a file the dice app leaves out is caught (games/head-shapes.js, 2026-12-15)', diceApkMissing({ read: (f) => page[f] ?? '', gradle: 'include("games/dice.html", "games/dice-head.js")', vendor: 'for d in geometries math; do' }).join() === 'games/head-shapes.js is not in android/dice/build.gradle.kts,three/addons/objects/ is not kept by android/tools/fetch-vendor.sh');
+  check('self-test: ... and none when listed', diceApkMissing({ read: (f) => page[f] ?? '', gradle: 'include("games/*.js", "games/dice.html")', vendor: 'for d in geometries objects; do' }).length === 0);
   check('self-test: empty news is caught', listProblems({ GROUPS: G, NEWEST: 1, TESTS: [{ file: 'a', title: 'A', group: 'core', about: 'x' }] }, { FEATURED: [], NEWS: [] }).length === 2);
 }
 
