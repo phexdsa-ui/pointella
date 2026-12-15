@@ -1,0 +1,76 @@
+# Dice table
+
+`games/dice.html`: real 3D dice (three.js 0.170 + cannon-es 0.20) on a
+night table, with Pointella looks. It also ships as its own apps (Pointella
+Dice, Pointella Tower; `android/dice/`).
+
+## What it is for
+
+**A helper for real, physical games**, not a game of its own (Phex,
+2026-12-13). Judge every feature by that: dice for a board or card game on
+the table. "Free tables" give rule helpers (aside tray, turns, score pad,
+rounds, turn timer), not rules. Many games must fit: sum of D20 with special
+1 and 20, many D6 counting 5+ or 6+, skull/shield/blank dice read
+differently by attacker and defender.
+
+## Rules Phex set
+
+- **Never change another die's result.** A fix, a reroll, adding or
+  removing a die moves only that die; the others stay locked. Changes that
+  could touch other dice: tell before acting.
+- **No turning or moving dice after a roll** ("disturbing and creates
+  errors"): no square-up, no lay-flat teleport. A die that leans gets a few
+  small knocks and falls by itself; if it stays cocked it is marked ↻ and
+  only it can be rerolled.
+- **A tap on a leaning die never rerolls it** (it goes aside / is picked).
+- **Every reroll is a full throw** (from the tower mouth or the far side),
+  onto a free spot.
+- **Nothing below or outside the table.** No text or buttons bloating the
+  screen: controls are overlays on the table (rail top right, dock, 📜
+  info). The whole game fits one screen.
+- **Camera straight down**; dice should read like flat squares from above.
+- **Crosses & pips (s1) is "just the rolls, no animations"**: no combos,
+  no history, no game effects there.
+- How-to text ("useless info") hides behind a ? disc.
+
+## Looks
+
+- Themes per die: classics, Pointella, jade, marble, wood, gold, galaxy,
+  own picture; **Pointella Dots** (dice drawn by the dot engine: bright dots
+  on edges and prints, dark body); 15 moving dot themes (lightning, lava,
+  frost, Milky Way, fireflies, code rain, aurora, ember, heart, glitch,
+  bubbles, plasma, neon rim, scanner, prism); 13 **living dice**
+  (`games/dice-fx.js`: poison cloud, swarm, sand, slime, black hole,
+  watching eyes, bloom, magnet fluid, ghost, ink, clockwork, mimic,
+  popcorn). No brand names in theme names.
+- A result is a slow dotted ring round the top face's number; selected dice
+  get a combo ring; marker colour = die body (blue for white/black dice).
+- The playfield ground reacts to every throw; crit and fumble shake the
+  whole board for 3 s with their own sounds ([playfield.md](playfield.md)).
+
+![Dot themes](mocks/dice/dot-themes.jpg)
+
+## The tower head
+
+Dice fall into a Pointella head (eyes = dice sockets) and come out of its
+mouth. The head is baked from the real face (`games/dice-head.js`), mouth
+in the Surprise pose. Hold the head for its ring: **Shape** (Pointella,
+cat, dog, dragon, bear, owl, frog, horned wyrm, frilled drake;
+`games/head-shapes.js`) and **Look** (Pointella, Lava, Frost, Milky Way).
+With ↔ the head walks while spitting and turns round before the edge.
+
+![Tower heads](mocks/dice/animal-heads.jpg)
+
+## Rings on the table
+
+See [rings.md](rings.md). Workshop (🛠): groups inside, choices outside;
+tap the die = next choice, hold = next group. 🎲 ring adds and removes
+dice; a new die starts as the last shape used. Hold a die: 🗑, +1,
+colours, ✎. Dice sets per game are discs top left (hold to save or delete).
+
+## Keeping it working
+
+- New imports in `dice.html` must be in `android/dice/build.gradle.kts`'s
+  include list (`tests/check-lists.mjs` checks it).
+- The artifact copy is built from the repo file (games scripts inlined each
+  in its own scope, the Android-only update bubble stubbed).

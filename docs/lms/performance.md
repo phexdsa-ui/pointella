@@ -1,0 +1,71 @@
+# Last Man Standing at 400 motherships: performance
+
+From the performance review of 2026-12-15, with what has been done since.
+The floor for "smooth" is Phex's own phone, a recent high-end Android;
+low-end phones should still hold 30 fps.
+
+## Decision
+
+**Stay on the web.** The slowdown came from three fixable loops, not from
+HTML. Fix those, then move drawing to WebGL2 instancing and the rules to a
+worker. Only if a phone still fails after that: port the rules to WASM, and
+only then think of an engine (Godot 4 as its own APK in the modular
+launcher). Multiplayer at 400 players is a server problem, not a phone one.
+
+## What was measured (PR 151, before the fixes)
+
+| Run | 4 a team (16 motherships) | 100 a team (400 motherships, 2,000 fleets) |
+| --- | --- | --- |
+| Rules + bots in Node, ms per 60 fps frame | 0.06 | 5.0 average, 27.5 worst |
+| Whole page, headless Chromium 412×915, median frame | 16.7 ms (55 fps) | 633 ms (about 1.6 fps) |
+
+Where the time went at 100 a team:
+
+| Share | Where | Why | Fix |
+| --- | --- | --- | --- |
+| 40% | `playfield.wake()` | every moving fleet looped all ~7,600 ground dots | look up dots by grid cell; skip off-screen fleets |
+| 41% | Canvas 2D drawing | one `arc()` per dot, buckets rebuilt each frame, a gradient per lit dot | WebGL2 instanced draw; shading in the shader |
+| ~7% | `playfield.step()` | every ground dot sprang every frame | step only awake dots near the camera |
+| rest | rules: `move`, `engage`, `findPath`, GC | rules ticked 60×/s; grids rebuilt as Maps; A* on a 360,000-cell grid | fixed tick; typed-array grids; path budget |
+
+## Done (PR 152)
+
+- Rules at a **fixed 20 Hz** with interpolated drawing (`ui.js`
+  `drawBetween`). (The review suggested 10 Hz; 20 Hz is the step the tests
+  use. The online server plan asks for 10 Hz: settle it there.)
+- Playfield bucket index (wake looks up only nearby dots); far events skip
+  the field.
+- A* budget: at most `RULES.pathBudget` (12) searches a tick, the rest wait.
+- Bots on a grid; rocks drawn as cached sprites.
+- Result: 100 a team went from **633 ms to 16.7 ms a frame** headless.
+
+## Next, if the phone stutters
+
+1. WebGL2 instanced renderer for ground, fleets, motherships and effects;
+   Canvas 2D only for text.
+2. Rules and bots in a Web Worker, positions shared through a typed array.
+3. Flat typed-array spatial grids, no allocation per tick (no GC pauses).
+4. Sleep idle fleets; resolve far battles as stacks; staggered bot thinking
+   (every 0.5–2 s); level of detail by zoom.
+5. Decide on a phone: mid-range at 60 fps and low-end at 30 → stay web.
+   Otherwise WASM rules first, Godot after.
+
+## Options compared
+
+| Option | Verdict |
+| --- | --- |
+| Optimised web (WebGL2, worker, typed arrays) | Chosen: enough speed, low effort, keeps the look, the tests and the artifact |
+| Web + WASM rules (Rust or C++) | Next step if needed; breaks the no-build rule for that folder |
+| WebGPU | Similar to WebGL2 for this; new on Android WebView |
+| Native Android | Fast, but two code bases and no web play-test |
+| Godot 4 | Best fallback (MultiMesh); full port, rules want C# or C++ |
+| Unity | Heavy runtime and licence for a dot game |
+| Bevy (Rust ECS) | Good fit, least mature on Android |
+
+## Multiplayer in one paragraph
+
+One authoritative server runs the same `rules.js`; phones send orders and
+get orders, events and a keyframe every few seconds (about 2 KB/s a phone),
+not positions (about 240 KB/s). No lockstep: one slow phone would stall
+everyone, and `Math.sin` is not guaranteed equal across devices. Details in
+[online-server.md](online-server.md).

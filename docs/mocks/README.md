@@ -1,0 +1,70 @@
+# Mock-ups
+
+The pictures Phex chose from, kept so later work can match them. They are
+Pointella identity art (see `NOTICE.md`): reserved, not MIT. Pictures are
+scaled down JPEGs of the originals.
+
+## Brand
+
+- [brand-draft-1.jpg](brand/brand-draft-1.jpg): the brand board (palette,
+  type, discs, pills, dot lines) behind [../brand.md](../brand.md).
+- [floater-and-games-applied.jpg](brand/floater-and-games-applied.jpg): the
+  brand on the floater ring and a game's start card.
+- [start-page-restyled.jpg](brand/start-page-restyled.jpg): the start page
+  in the brand.
+
+## Rings
+
+- [floater-mood-ring.jpg](rings/floater-mood-ring.jpg),
+  [singer-mood-ring.jpg](rings/singer-mood-ring.jpg): center rings live
+  (modes inside, choices outside, hint pill in the middle).
+- [plan-mockup.jpg](rings/plan-mockup.jpg): one quick list for the small
+  faces, the plan that became [../rings.md](../rings.md).
+- [directions.jpg](rings/directions.jpg): the singer's small face, A ring /
+  B mini player / C tidy; [combined.jpg](rings/combined.jpg): A + B, the
+  one Phex chose.
+- [label-mocks-curved.jpg](rings/label-mocks-curved.jpg): disc names curved
+  round the ring. [halo-games.jpg](rings/halo-games.jpg): the dot halo behind
+  the Games ring.
+
+## Dice table
+
+- [dot-themes.jpg](dice/dot-themes.jpg), [pointella-dots-preview-3.jpg](dice/pointella-dots-preview-3.jpg):
+  the moving dot themes and Pointella Dots.
+- [animal-heads.jpg](dice/animal-heads.jpg), [dragon-heads.jpg](dice/dragon-heads.jpg):
+  tower head shapes, waiting and rolling. [head-ring-mock.jpg](dice/head-ring-mock.jpg):
+  hold the head, Shape / Look ring. [head-tower-roll.jpg](dice/head-tower-roll.jpg): dice
+  out of the mouth.
+- [add-remove-ring-mock.jpg](dice/add-remove-ring-mock.jpg): the 🎲 ring to
+  add and remove dice.
+
+## Playfield
+
+- [scenes.jpg](playfield/scenes.jpg): the field's events (land, wake, throw,
+  settle, crit, fumble, touch, tower, wipe, breathe, pool).
+- [mockup.html](playfield/mockup.html): the moving plan mock-up (open in a
+  browser).
+
+## Games and app
+
+- [start-screen.jpg](games/start-screen.jpg): Herd Guard's start screen,
+  the pattern for game start cards.
+- [faces-4.jpg](games/faces-4.jpg): the built-in faces.
+- [error-bubble.jpg](app/error-bubble.jpg): the floater's "I tripped over an
+  error" bubble. [update-progress.jpg](app/update-progress.jpg): the update
+  bubble's progress.
+
+## Last Man Standing
+
+Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md)).
+
+- [motherships.jpg](lms/motherships.jpg): lit dot spheres per team look,
+  Frost shield, Ember beaten.
+- [fleets.jpg](lms/fleets.jpg): Darts / Lances / Wards and their effects;
+  [fleets-with-flagships.jpg](lms/fleets-with-flagships.jpg);
+  [flagships.jpg](lms/flagships.jpg): the five flagships.
+- [map-pieces.jpg](lms/map-pieces.jpg): sand rock, black hole bonus,
+  watching eyes.
+- [setup.jpg](lms/setup.jpg): fleet tiles, preview and the flagship picker.
+- [buttons.jpg](lms/buttons.jpg): buttons made of dots, A Stipple vs
+  B Constellation (Phex picked B), states, in-game previews.

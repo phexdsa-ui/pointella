@@ -1,0 +1,119 @@
+# Last Man Standing: rules
+
+Phex's side project: a multiplayer fleet game in Pointella style, bots
+first. Code: `games/lms.html` and `games/lms/` (`rules.js` and `bots.js`
+have no DOM, so the server can run them; `view.js`, `ui.js`, `looks.js`,
+`icons.js`, `guide.js` draw). Numbers below come from `RULES` in
+`rules.js`; the code wins if they differ.
+
+Each rule is marked **Phex** (given by Phex) or **choice** (filled in
+while building, open to change; Phex has not confirmed these).
+
+## The map
+
+- **Phex**: a huge circle map. Four teams. Players per team chosen in
+  setup from 2 to 100, the map grows to match. Default now 25 a team.
+- **choice**: radius 4,800 at 4 a team, growing with the square root of the
+  team size (the same room for every mothership); bonuses, rocks and orbs
+  grow with the area. The clock runs 15 min at 4 a team and grows a little
+  with size (up to about 34 min at 100 a team).
+- **Phex**: bonus items in **no-teleport rings**, a few obstacles round
+  them. The middle five are **team bonuses**: the effect for every standing
+  teammate.
+- **Phex**: motherships spawn at random spots, never inside a no-teleport
+  ring.
+
+## Mothership and fleets
+
+- **Phex**: one mothership and **5 fleets**, sent by hand. A sidebar
+  controls many fleets. Start with ships to fill the fleets twice; more
+  arrive every few minutes.
+- **choice**: 20 ships a fleet, 100 in reserve, +40 every 2 min.
+- **Phex**: the mothership **teleports once at the start**, then recharges.
+  **choice**: 90 s recharge; no teleport while under attack.
+- **Phex**: fleets can attack motherships. A **defeated fleet loses 50%**
+  and can be sent again. **choice**: "defeated" = lost half the ships it
+  came with; it flies home with the rest.
+- **Phex**: a **retreat** button per fleet: teleport home, −10%, takes
+  a few seconds (**choice**: 3 s).
+- **Phex**: a fleet **speed-up** with a cooldown, easy to reach (⚡ All,
+  double tap, a ⚡ pill on the track after picking a target, with arrival
+  times). **choice**: ×1.8 for 5 s, 20 s cooldown.
+- **Phex**: return-to-base buttons (⌂, and ⌂ All).
+
+## Ship types and flagships
+
+- **Phex**: 3 ship types in constellations with animated effects, each
+  strong and weak against another.
+- **choice**, the counter triangle: **Darts beat Lances, Lances beat
+  Wards, Wards beat Darts** (×1.5 against, ×0.67 when beaten).
+
+| Type | Speed | Effect (loops in battle) |
+| --- | --- | --- |
+| Darts | fast | Swarm: every 4 s they dodge half the hits |
+| Lances | middle | Charge: a volley that hits 2.4× |
+| Wards | slow, tough | Pulse: the shield ring takes 60% less |
+
+- **Phex**: every fleet flies under a **flagship** = its weapon modifier,
+  picked in a setup phase; more modifiers can be picked up on the map.
+- **choice**, what each flagship does:
+
+| Flagship | Does |
+| --- | --- |
+| ⇄ Shifter | While its effect is on, it beats the type that beats it |
+| ➹ Piercer | No weak side: full damage even against its counter |
+| ⬣ Bulwark | Takes 25% less damage, flies 15% slower |
+| ≋ Jammer | Fleets it hits lose their effect for a moment |
+| ✺ Burster | Part of its damage splashes onto a second enemy fleet |
+
+- **choice**: lilac modifier orbs give a second flagship modifier for 90 s.
+
+## Skills
+
+- **Phex**: one-use skills: fleet defence boost (**fortify**) and **2×
+  points**; collectible on the map. **choice**: one charge of each at the
+  start, more from the map, at most 3.
+- **Phex**: recharging skills: **shield** (ends when you attack; you can
+  still defend and join) and **shieldbreaker**. **choice**: shield 45 s,
+  60 s recharge; breaker 75 s; no shield while under attack.
+
+## Points and the end
+
+- **Phex**: points per ship killed. **choice**: Darts 1, Lances 2, Wards 3;
+  a mothership kill +25.
+- **Phex**: a **defeated mothership fights on**; only its first kill scores
+  (×2), then it **burns visibly** (the Ember look, a lava frame round your
+  screen). **choice**: its "first kill" = its first whole fight.
+- The last team standing, or the best score when the clock ends, wins.
+
+## Teams and help
+
+- **Phex**: teams; **help requests** (defence or attack) as a small icon of
+  the mothership that asks, plus 🎯 that snaps the view there, marks it and
+  shows the distance. A red flashing border while your own mothership is
+  attacked.
+- **choice**: a marked ask lasts 45 s; bots ask at most once a minute; the
+  🎯 camera steps through the last minute's asks, one per mothership.
+
+## Controls and screens
+
+- Sidebar on the **right**: one disc per fleet on the edge, with a state
+  dot; tap a disc to focus that fleet; swipe the sidebar to select a group.
+- Tap a fleet: a Pointella ring (✓ group, 🎯 send, ⌂ home, ⤺ retreat,
+  ⚡, type, ✕). Selection model (swipe + ring ✓) is still open: Phex has
+  not picked between it, ring only, and hold to select.
+- 🛰 centres on your own mothership. Minimap bottom left (tap or drag to
+  look there). Full screen in the browser; Android bars hidden in the app.
+- Start screen is tabs: Setup (fleet tiles + preview + flagship picker),
+  Play, Help, Guide (every object, grouped, switching with the dot morph
+  the animated dice use).
+- Buttons are drawn as dots, the "Constellation" look Phex picked.
+
+![Setup](../mocks/lms/setup.jpg)
+
+## Looks
+
+Lit dot spheres for motherships in the living dice looks (Bloom, Clockwork,
+Poison, Mimic; Frost shield, Ember beaten), constellation fleets with lit
+hulls, sand rocks, black hole bonuses. See
+[../mocks/README.md](../mocks/README.md#last-man-standing).
