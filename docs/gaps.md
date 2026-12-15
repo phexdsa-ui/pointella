@@ -6,6 +6,16 @@ in the pull request that closes it.
 
 ## Waiting on Phex
 
+- Last Man Standing chill mode: confirm my numbers and readings (4x health, 2.5x damage,
+  twice the monsters, a treasure for everyone who fought, which skills stay) in
+  [lms/rules.md](lms/rules.md#chill-mode). Online drop-in waits on the server side.
+- Last Man Standing star system: confirm the choices in
+  [lms/star-system.md](lms/star-system.md) (sizes, laps, what each planet
+  holds, the belt's two bands and 5 s steps, planets not being walls).
+- Last Man Standing boss fights: confirm my numbers (family of 3 at 2/3 and 1/3, 8% health
+  each, 70% of the damage on them, +25% hits each, rage at 20% for 1.5x) and the boss names
+  and calls ([lms/rules.md](lms/rules.md#boss-fights-chill)). The battle animations are not
+  yet seen on a phone (frame time in a big fight).
 - Last Man Standing: confirm the filled-in rules marked **choice** in
   [lms/rules.md](lms/rules.md), above all what each flagship does and the
   clock scaling.
@@ -15,6 +25,11 @@ in the pull request that closes it.
   Pages Source to GitHub Actions in the repository settings.
 
 ## Not tried on a phone yet
+
+- Last Man Standing star system: how it looks and how smooth it runs on a
+  phone, and whether a chill world online stays in step with the server for
+  hours (the system's own sines are engine-proof, but monster fights still
+  use `Math.cos`; a wrong check sum reloads the game).
 
 - Last Man Standing online: a match with several real people, and typing in
   the chat with the phone's keyboard open.

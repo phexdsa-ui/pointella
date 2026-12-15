@@ -37,7 +37,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks, wait, until, tap, drag, safeCapture, keepStorage } from './test-touch.js';
-import { createGame, mapFor, createGrid, TYPES, TEAMS, RULES, MONSTERS, MONSTER_IDS, FLAGS, FLAG_IDS, counter, effectAt, effectNow, hitCounter } from '../games/lms/rules.js';
+import { RULES_VERSION, createGame, mapFor, createGrid, TYPES, TEAMS, RULES, MONSTERS, MONSTER_IDS, FLAGS, FLAG_IDS, counter, effectAt, effectNow, hitCounter } from '../games/lms/rules.js';
 import { createBots, HELP_AGAIN_S } from '../games/lms/bots.js';
 import { cleanArgs, COMMANDS } from '../games/lms/sync.js';
 import { BRAND } from '../ui/brand.js';
@@ -1331,6 +1331,189 @@ try {
   }
   check('no errors in the page', !(win.caught ?? []).length);
   frame.remove();
+
+  section('chill mode');
+  // Phex: "lets add a chill mode. just join and be there. no points. just people and (really hard) monsters and treasures"
+  {
+    const chill = (teams, away = []) => {
+      const g = createGame({ seed: 5, mode: 'chill', players: teams.map((team, i) => ({ team, bot: true, away: away.includes(i), name: `P${i}`, flags: NOFLAGS })) });
+      g.rocks.length = 0;
+      return g;
+    };
+    const battle = createGame({ seed: 7 }), c = createGame({ seed: 7, mode: 'chill' });
+    check('a chill world: no clock, nobody is a bot, really hard monsters, twice as many', c.mode === 'chill' && c.gameS === Infinity && c.players.every((p) => !p.bot)
+      && c.monsters.length === battle.monsters.length * RULES.chillMonsters && c.monsters.every((m) => m.hp === MONSTERS[m.kind].hp * RULES.chillHp) && c.monHp('maw') === MONSTERS.maw.hp * RULES.chillHp);
+    check('…no ×2 items lying around (no points to double)', !c.bonuses.some((b) => b.loose && b.kind === 'double') && battle.bonuses.some((b) => b.loose && b.kind === 'double'));
+    const g = chill([0, 1]);
+    const a = g.P(0), b = g.P(1);
+    check('nobody fights people: other seats are not hostile, their motherships can\'t be shot', !g.hostile(0, 1) && !g.breaker(0, 1).ok);
+    place(g, a.fleets[0], 0, 0); place(g, b.fleets[0], 30, 0);
+    run(g, 3);
+    check('…two fleets of different colours meet: no battle', !g.battles.length && a.fleets[0].ships === RULES.cap && b.fleets[0].ships === RULES.cap);
+    check('no fight skills: shield, ×2 and help asks are refused', !g.shield(0).ok && !g.double(0).ok && !g.help(0, 'defend').ok && /chill/.test(g.shield(0).why));
+    g.T = RULES.gameS * 3; run(g, 1);
+    check('…and it never ends, whatever the clock says', !g.over);
+  }
+  {
+    const g = createGame({ seed: 5, mode: 'chill', players: [0, 1, 2].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS, away: i === 2 })) });
+    g.rocks.length = 0;
+    const m = g.monsters[0], a = g.P(0), b = g.P(1);
+    m.kind = 'maw'; m.hp = 20; m.phase = 2;   // its family called and beaten already, nearly down (boss fights: below)
+    place(g, a.fleets[0], m.x + 60, m.y); place(g, b.fleets[0], m.x - 60, m.y);
+    g.send(0, [a.fleets[0].id], { kind: 'monster', id: m.id }); g.send(1, [b.fleets[0].id], { kind: 'monster', id: m.id });
+    run(g, 6);
+    const down = g.events.find((e) => e.type === 'monsterDown' && e.mid === m.id);
+    check('beaten together: its treasure goes into the collection of everyone who fought it', !m.alive && a.treasures === 1 && b.treasures === 1 && a.found.maw === 1 && b.found.maw === 1 && g.P(2).treasures === 0, `${a.treasures} ${b.treasures}`);
+    check('…and no points', a.points === 0 && b.points === 0 && down?.pts === 0 && down.who.length === 2);
+    run(g, RULES.monsterBack + 1);
+    check(`it comes back after ${RULES.monsterBack} s, as hard as before`, m.alive && m.hp === MONSTERS.maw.hp * RULES.chillHp);
+    // the monster hits back 2.5x harder
+    const hurt = (mode) => {
+      const h = createGame({ seed: 5, mode, players: [{ team: 0, name: 'A', flags: NOFLAGS }, { team: 1, name: 'B', flags: NOFLAGS }] });
+      const mm = h.monsters[0], f = h.P(0).fleets[0];
+      mm.kind = 'kraken'; mm.hp = 1e6; f.type = 'dart';
+      place(h, f, mm.x + 40, mm.y); f.state = 'monster'; f.mon = mm.id; f.start = f.ships;
+      h.step(0.05);
+      return f.dmg;
+    };
+    check(`…and hits ${RULES.chillDps}x harder`, Math.abs(hurt('chill') / hurt('battle') - RULES.chillDps) < 0.01);
+  }
+  {
+    // seats: people come and go any time
+    const g = createGame({ seed: 5, mode: 'chill', players: [0, 1].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS, away: i === 1 })) });
+    const b = g.P(1);
+    check('an empty seat waits: away, no new ships for it', b.away && (() => { const r = b.reserve; run(g, RULES.replenishS + 1); return b.reserve === r; })());
+    const r = g.seat(1, 'Zed');
+    check('g.seat: a person takes it, with their name, and everyone hears', r.ok && !b.away && b.name === 'Zed' && g.events.some((e) => e.type === 'seatIn' && e.pid === 1));
+    const f = b.fleets[0], m = g.monsters[0];
+    place(g, f, m.x + 60, m.y); g.send(1, [f.id], { kind: 'monster', id: m.id }); run(g, 3);
+    const lost = f.monLost;
+    g.unseat(1);
+    check('g.unseat: they leave, their fleets are home again, whole', b.away && b.fleets.every((x) => x.state === 'home' && x.ships === RULES.cap) && lost > 0 && g.events.some((e) => e.type === 'seatOut' && e.pid === 1));
+    check('a battle game has no seats to take', !createGame({ seed: 5 }).seat(1, 'Zed').ok);
+    const copy = createGame({ seed: 5, mode: 'chill', players: [0, 1].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS })) });
+    g.P(0).treasures = 3; g.P(0).found = { maw: 3 };
+    copy.load(JSON.parse(JSON.stringify(g.save())));
+    check('save and load keep who is away and the treasures (online games replay the rules)', copy.P(1).away && copy.P(0).treasures === 3 && copy.P(0).found.maw === 3);
+  }
+  {
+    // the page
+    const cf = document.createElement('iframe');
+    cf.src = '../games/lms.html?test&setup';
+    document.body.append(cf);
+    await until(() => cf.contentWindow?.__lms && cf.contentDocument.querySelectorAll('#setup .srow').length === 5, 15000);
+    const cw = cf.contentWindow, cd = cf.contentDocument;
+    safeCapture(cw);
+    const picks = [...cd.querySelectorAll('#modePicks .pt-chip')];
+    check('Setup: Battle or Chill, Battle lit', picks.map((x) => x.textContent).join() === 'Battle,Chill' && picks[0].classList.contains('on'));
+    await tap(picks[1], { win: cw });
+    const G = cw.__lms.g, shownC = (id) => cd.getElementById(id).getClientRects().length > 0;
+    check('a tap on Chill: a chill world, you alone in it (every other seat empty)', G.mode === 'chill' && !G.P(0).away && G.players.filter((p) => p.away).length === G.players.length - 1 && picks[1].getAttribute('aria-checked') === 'true');
+    check('…it says what it is', /no clock, no points/.test(cd.getElementById('teamAbout').textContent));
+    check('…no score, no clock, no fight skills, no help asks; your treasures instead', !shownC('teams') && !shownC('clock') && !shownC('sk-shield') && !shownC('sk-breaker') && !shownC('sk-double') && !shownC('sk-help') && !shownC('cam-target')
+      && shownC('sk-teleport') && shownC('sk-fortify') && shownC('found') && /0 treasures/.test(cd.getElementById('found').textContent));
+    await tap(picks[0], { win: cw });
+    check('Battle again: the teams, the clock and the skills are back', cw.__lms.g.mode === 'battle' && shownC('clock') && shownC('sk-shield') && !shownC('found'));
+    cf.remove();
+  }
+
+  section('boss fights: chill monsters call their family');
+  // Phex: "i need some serious battle animations (missilies, energy bursts, ...). especially the monsters.
+  // in chill mode the monsters also need aid from "family". classic boss fights"
+  {
+    check('a rules change: RULES_VERSION is 6 (the chill star system)', RULES_VERSION === 6);
+    const boss = (mode = 'chill') => {
+      const g = createGame({ seed: 5, mode, players: [0, 1].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS })) });
+      g.rocks.length = 0;
+      const m = g.monsters[0], f = g.P(0).fleets[0];
+      m.kind = 'kraken'; f.type = 'lance';
+      place(g, f, m.x + 100, m.y); f.state = 'monster'; f.mon = m.id; f.start = f.ships;
+      return { g, m, f, full: g.monHp('kraken') };
+    };
+    {
+      const { g, m, full } = boss();
+      check('a chill monster starts alone: phase 0, no family, calm', m.phase === 0 && m.kin.length === 0 && !m.rage);
+      m.hp = full * 2 / 3 + 0.01; g.step(0.05);
+      const call = g.events.find((e) => e.type === 'family' && e.mid === m.id);
+      check(`at 2/3 of its health it calls ${RULES.kinN} of its family`, m.phase === 1 && m.kin.length === RULES.kinN && call?.phase === 1 && call.n === RULES.kinN, `${m.phase} ${m.kin.length}`);
+      check(`…each with ${RULES.kinHp * 100}% of the boss's health`, m.kin.every((k) => Math.abs(k.hp - full * RULES.kinHp) < 1e-6 && k.a >= 0 && k.a < Math.PI * 2));
+      const copy = createGame({ seed: 5, mode: 'chill', players: [0, 1].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS })) });
+      copy.load(JSON.parse(JSON.stringify(g.save())));
+      check('save and load keep its phase and its family (online games replay the rules)', copy.M(m.id).phase === 1 && JSON.stringify(copy.M(m.id).kin) === JSON.stringify(m.kin));
+      m.hp = full / 3 + 0.01; g.step(0.05);
+      check('at 1/3 it calls more of them', m.phase === 2 && m.kin.length === 2 * RULES.kinN && g.events.some((e) => e.type === 'family' && e.phase === 2));
+      m.hp = full * RULES.rageAt + 0.01; g.step(0.05);
+      check(`below ${RULES.rageAt * 100}% it rages`, m.rage && g.events.some((e) => e.type === 'rage' && e.mid === m.id));
+      m.kin = [{ id: 999, hp: 0.001, a: 1 }];
+      g.step(0.05);
+      check('one of its family shot down: gone, with an event', m.kin.length === 0 && g.events.some((e) => e.type === 'kinDown' && e.mid === m.id && e.left === 0));
+      m.hp = 0.001; g.step(0.05);
+      check('the boss beaten: its family goes with it, calm again for next time', !m.alive && m.kin.length === 0 && m.phase === 0 && !m.rage && g.events.some((e) => e.type === 'monsterDown'));
+    }
+    {
+      // its family shields it and hits with it
+      const hit = (kin) => { const { g, m, f, full } = boss(); m.hp = full * 0.6; m.phase = 1; m.kin = kin ? [{ id: 900, hp: 1e9, a: 0 }] : []; const h0 = m.hp; g.step(0.05); return { boss: h0 - m.hp, dmg: f.dmg }; };
+      const alone = hit(false), guarded = hit(true);
+      check(`while its family stands, they take ${RULES.kinShare * 100}% of the fleets' damage`, Math.abs(guarded.boss / alone.boss - (1 - RULES.kinShare)) < 0.01, (guarded.boss / alone.boss).toFixed(3));
+      check(`…and each one adds ${RULES.kinDps * 100}% to what it hits`, Math.abs(guarded.dmg / alone.dmg - (1 + RULES.kinDps)) < 0.01, (guarded.dmg / alone.dmg).toFixed(3));
+      const r0 = boss(); r0.m.hp = r0.full * 0.1; r0.m.phase = 2; r0.m.rage = true; r0.g.step(0.05);
+      const r1 = boss(); r1.m.hp = r0.full * 0.1; r1.m.phase = 2; r1.g.step(0.05);
+      check(`raging, it hits ${RULES.rage}x harder`, r1.m.rage && Math.abs(r0.f.dmg / alone.dmg - RULES.rage) < 0.01, (r0.f.dmg / alone.dmg).toFixed(3));
+    }
+    {
+      const { g, m, f, full } = boss();
+      m.hp = full * 0.5; g.step(0.05);
+      f.state = 'hold'; f.mon = null;
+      run(g, 40);
+      check('left alone it heals; healed whole, its family goes home and it calms down', m.hp === full && m.kin.length === 0 && m.phase === 0 && g.events.some((e) => e.type === 'familyGone' && e.mid === m.id));
+    }
+    {
+      const { g, m, full } = boss('battle');
+      m.hp = full * 0.3; g.step(0.05);
+      check('a battle game: no family, no rage (chill only)', m.phase === 0 && m.kin.length === 0 && !m.rage);
+    }
+  }
+  {
+    // the drawings (battle-fx.js): every one puts dots on the canvas
+    const cv = document.createElement('canvas'); cv.width = cv.height = 200;
+    const c = cv.getContext('2d');
+    const lit = () => { const d = c.getImageData(0, 0, 200, 200).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 60) n++; return n; };
+    const draws = (fn) => { c.clearRect(0, 0, 200, 200); fn(); return lit(); };
+    const fx = await import('../games/lms/battle-fx.js');
+    check('missiles, energy lances (charge and burst), hex shields and siege tracers all draw', draws(() => fx.drawMissiles(c, 20, 100, 180, 100, 0.5, '#ff8a6a')) > 30
+      && draws(() => fx.drawLance(c, 20, 100, 180, 100, 0.3, 0.6, false, '#7ec8ff')) > 10 && draws(() => fx.drawLance(c, 20, 100, 180, 100, 0.3, 0.6, true, '#7ec8ff')) > 300
+      && draws(() => fx.drawHexShield(c, 100, 100, 60, 1, '#5ef0a0')) > 100 && draws(() => fx.drawTracers(c, 20, 100, 180, 100, 0.2, '#ffc861')) > 20);
+    const attacks = MONSTER_IDS.map((k) => [k, draws(() => fx.drawAttack(c, k, 140, 60, 30, 50, 150, 2.1))]);
+    check('every monster has its own attack (slam, pull, fire, swarm, web, beam)', attacks.every(([, n]) => n > 40), attacks.map(([k, n]) => `${k} ${n}`).join(', '));
+    const kin = MONSTER_IDS.map((k) => [k, draws(() => fx.drawKin(c, k, 100, 100, 24, 1.3, 150, 150))]);
+    check('…and its own family to call', kin.every(([, n]) => n > 40) && MONSTER_IDS.every((k) => fx.BOSS[k]?.name && fx.BOSS[k].call), kin.map(([k, n]) => `${k} ${n}`).join(', '));
+  }
+  {
+    // the page: a boss fight on screen
+    const bf = document.createElement('iframe');
+    bf.src = '../games/lms.html?test&mode=chill';
+    bf.style.cssText = 'width:800px;height:600px';
+    document.body.append(bf);
+    await until(() => bf.contentWindow?.__lms?.g?.mode === 'chill', 15000);
+    const bw = bf.contentWindow, L = bw.__lms, G = L.g;
+    safeCapture(bw);
+    const m = G.monsters[0], f = G.P(0).fleets[0];
+    m.hp = G.monHp(m.kind) * 0.5; m.phase = 1;
+    m.kin = [0, 1, 2].map((i) => ({ id: 800 + i, hp: 1e9, a: i * 2.1 }));
+    f.state = 'monster'; f.mon = m.id; f.start = f.ships; f.x = m.x + 120; f.y = m.y;
+    L.view.cam.x = m.x; L.view.cam.y = m.y; L.view.cam.z = 1;
+    await wait(400);
+    const map = bf.contentDocument.getElementById('map');
+    const box = () => {
+      const k = m.kin[0], a = k.a + G.T * 0.3, p = L.view.toScreen(m.x + Math.cos(a) * RULES.kinR, m.y + Math.sin(a) * RULES.kinR * 0.8), dpr = map.width / map.clientWidth;
+      const d = map.getContext('2d').getImageData(Math.round((p.x - 20) * dpr), Math.round((p.y - 20) * dpr), Math.round(40 * dpr), Math.round(40 * dpr)).data;
+      let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 200) n++; return n;
+    };
+    const withKin = box();
+    check('on the map: the boss\'s family round it', withKin > 30, `${withKin} bright pixels`);
+    check('…no errors while it fights (attacks, family, phase marks)', !bf.contentDocument.querySelector('[data-test-errors]')?.textContent);
+    bf.remove();
+  }
 
   section('the setup screen');
   {

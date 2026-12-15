@@ -31,6 +31,8 @@
 // a while (✧ mod), or a charge of a one-use skill (⬢ fortify, ×2 double).
 // Motherships start at random spots, never in a no-teleport ring.
 
+import { buildSystem, STEP_S } from './system.js';
+
 export const TYPES = Object.freeze({
   dart: Object.freeze({ id: 'dart', name: 'Darts', icon: '➶', speed: 150, atk: 1.0, hp: 3, value: 1, beats: 'lance',
     effect: 'Swarm', about: 'Fast. Every 4 s they swarm and dodge half the hits. Beat Lances, lose to Wards.' }),
@@ -73,7 +75,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 3;
+export const RULES_VERSION = 6;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -125,6 +127,14 @@ export const RULES = Object.freeze({
   monsterR: 150,       // a fleet this close to the monster it was sent to fights it
   monsterBack: 180,    // a beaten monster (and its treasure) comes back after this
   monsterWeak: 1.5,
+  // chill mode (Phex: "just join and be there. no points. just people and (really hard) monsters and
+  // treasures"): monsters this much tougher and harder hitting, and this many times as many. My numbers.
+  chillHp: 4, chillDps: 2.5, chillMonsters: 2,
+  // chill boss fights (Phex: "in chill mode the monsters also need aid from "family". classic boss
+  // fights"): at 2/3 and 1/3 of its health a monster calls kinN of its family. While any of them
+  // stands, kinShare of the fleets' damage goes to them, and each adds kinDps of the boss's own
+  // damage. Below rageAt it rages: rage times the damage. My numbers.
+  kinN: 3, kinHp: 0.08, kinShare: 0.7, kinDps: 0.25, kinR: 190, rageAt: 0.2, rage: 1.5,
 });
 
 // What a ship type's effect does t seconds into a battle: on (the visible
@@ -226,17 +236,48 @@ export function createGame(opts = {}) {
   const map = mapFor(opts.teamSize ?? Math.max(RULES.teamSize, biggest));
   const R = map.R, S = map.s, AREA = S * S;
   const rand = rng(opts.seed ?? 7);
+  // mode 'chill': one open world, no clock, no points, no fights between people, empty seats
+  // (away) instead of bots; people take and leave seats any time (g.seat / g.unseat)
+  const chill = opts.mode === 'chill';
+  // chill: the map is a star system (system.js; Phex: "make chill modes map a star system")
+  const sys = chill ? buildSystem(R, rand) : null;
   const g = {
-    R, teamSize: map.teamSize, gameS: map.gameS,
+    R, teamSize: map.teamSize, gameS: chill ? Infinity : map.gameS, mode: chill ? 'chill' : 'battle',
     T: 0, over: null, phase: opts.setup ? 'setup' : 'play', events: [], helps: [], rand,
-    players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [], monsters: [],
+    players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [], monsters: [], sys,
   };
   let nextId = 1;
   const ev = (e) => { g.events.push({ T: g.T, ...e }); if (g.events.length > 400) g.events.splice(0, 100); };
 
   // ---------- the map: bonuses in no-teleport rings, rocks round them ----------
   const kinds = Object.keys(BONUS_KINDS);
-  for (let k = 0; k < 8; k++) {   // four out between the teams, four nearer the middle
+  if (sys) {
+    // the star system instead: the sun's core and the belt are the rocks, a no-teleport
+    // ring round the sun and round every planet (riding along), treasure on moons and the comet
+    for (const r of sys.rocks) g.rocks.push(r);
+    g.zones.push({ x: 0, y: 0, r: sys.sun.corona });
+    sys.bodies.forEach((o, i) => { if (o.zone) g.zones.push({ x: 0, y: 0, r: o.zone, on: i }); });
+    for (const it of sys.items) {
+      g.bonuses.push({ id: nextId++, x: 0, y: 0, kind: it.kind, loose: true, team: false, on: it.on, off: it.off, mod: it.kind === 'mod' ? FLAG_IDS[Math.floor(rand() * FLAG_IDS.length)] : null, active: true, back: 0 });
+    }
+  }
+  // where everything that rides the system is at T: rings, items and monsters smoothly,
+  // the belt's rocks in steps of STEP_S (true when they stepped: the path grid must follow)
+  let beltAt = -1;
+  const ride = (T) => {
+    sys.update(T);
+    const put = (o, smooth) => { const q = sys.rideAt(o, T, smooth); o.x = q.x; o.y = q.y; };
+    for (const z of g.zones) if (z.on != null) put(z, true);
+    for (const b of g.bonuses) if (b.on != null) put(b, true);
+    for (const m of g.monsters) if (m.on != null || m.belt) put(m, true);
+    const st = sys.step(T);
+    if (st === beltAt) return false;
+    beltAt = st;
+    for (const r of g.rocks) if (r.belt) put(r, false);
+    return true;
+  };
+  if (sys) ride(0);
+  for (let k = 0; k < (sys ? 0 : 8); k++) {   // four out between the teams, four nearer the middle
     const a = k < 4 ? Math.PI / 4 + k * Math.PI / 2 : (k - 4) * Math.PI / 2, d = (k < 4 ? 2500 : 1400) * S;
     const x = Math.cos(a) * d, y = Math.sin(a) * d;
     g.bonuses.push({ id: nextId++, x, y, kind: kinds[k % 4], team: k >= 4, active: true, back: 0 });   // the inner four help the whole team
@@ -248,15 +289,15 @@ export function createGame(opts = {}) {
       g.rocks.push({ x: x + Math.cos(b) * 240, y: y + Math.sin(b) * 240, r: 72 + rand() * 14 });
     }
   }
-  g.bonuses.push({ id: nextId++, x: 0, y: 0, kind: 'ships', team: true, active: true, back: 0 });
-  g.zones.push({ x: 0, y: 0, r: RULES.noTpR });
-  for (let s = 0; s < 6; s++) {
+  if (!sys) g.bonuses.push({ id: nextId++, x: 0, y: 0, kind: 'ships', team: true, active: true, back: 0 });
+  if (!sys) g.zones.push({ x: 0, y: 0, r: RULES.noTpR });
+  for (let s = 0; s < (sys ? 0 : 6); s++) {
     const b = s * Math.PI / 3 + 0.5;
     if (s === 1 || s === 4) continue;
     g.rocks.push({ x: Math.cos(b) * 250, y: Math.sin(b) * 250, r: 85 + rand() * 15 });
   }
   // a few loose rocks out in the open
-  for (let s = 0; s < 12; s++) {
+  for (let s = 0; s < (sys ? 0 : 12); s++) {
     const b = s * Math.PI / 6 + rand() * 0.3, d = (2900 + rand() * 600) * S;
     g.rocks.push({ x: Math.cos(b) * d, y: Math.sin(b) * d, r: 60 + rand() * 40 });
   }
@@ -269,14 +310,14 @@ export function createGame(opts = {}) {
     for (let k = 0; k < 600; k++) {
       const a = rand() * Math.PI * 2, d = rMin + Math.sqrt(rand()) * (rMax - rMin);
       x = Math.cos(a) * d; y = Math.sin(a) * d;
-      if (!zoneAt(x, y, 80) && !rockAt(x, y, 150) && ok(x, y, k)) break;
+      if (!zoneAt(x, y, 80) && !rockAt(x, y, 150) && !sys?.busy(x, y) && ok(x, y, k)) break;
     }
     return { x, y };
   }
   g.openSpot = openSpot;
 
   // a bigger map: more bonuses in their rings (half of them team ones) and more loose rocks, for the same density
-  for (let k = 0, extra = Math.round(8 * (AREA - 1)); k < extra; k++) {
+  for (let k = 0, extra = sys ? 0 : Math.round(8 * (AREA - 1)); k < extra; k++) {
     const { x, y } = openSpot(900, R - 700, (px, py) => g.zones.every((z) => Math.hypot(z.x - px, z.y - py) > 1200));
     const a = rand() * Math.PI * 2;
     g.bonuses.push({ id: nextId++, x, y, kind: kinds[k % 4], team: k % 2 === 1, active: true, back: 0 });
@@ -288,13 +329,13 @@ export function createGame(opts = {}) {
       g.rocks.push({ x: x + Math.cos(b) * 240, y: y + Math.sin(b) * 240, r: 72 + rand() * 14 });
     }
   }
-  for (let k = 0, extra = Math.round(12 * (AREA - 1)); k < extra; k++) {
+  for (let k = 0, extra = sys ? 0 : Math.round(12 * (AREA - 1)); k < extra; k++) {
     const { x, y } = openSpot(1200, R - 300);
     g.rocks.push({ x, y, r: 60 + rand() * 40 });
   }
 
   // loose items: one-use skill charges and modifiers, out in the open
-  const LOOSE = ['fortify', 'double', 'mod'];
+  const LOOSE = chill ? ['fortify', 'fortify', 'mod'] : ['fortify', 'double', 'mod'];   // chill: no points, so no 2x
   for (let k = 0, items = Math.max(6, Math.round(RULES.items * AREA)); k < items; k++) {
     const kind = LOOSE[k % 3];
     const at = openSpot(700, R - 300, (x, y) => g.bonuses.every((b) => Math.hypot(b.x - x, b.y - y) > 500));
@@ -310,7 +351,7 @@ export function createGame(opts = {}) {
     const at = openSpot(900, R - 400, (x, y, k) => spawns.every((s) => Math.hypot(s.x - x, s.y - y) > (k < 400 ? RULES.spawnGap : RULES.spawnGap / 2)));
     spawns.push(at);
     const pl = {
-      id: i, team: p.team, bot: !!p.bot, name: p.name ?? `P${i + 1}`,
+      id: i, team: p.team, bot: !chill && !!p.bot, away: chill && !!p.away, name: p.name ?? `P${i + 1}`, treasures: 0, found: {},
       x: at.x, y: at.y,
       hull: RULES.hull, defeated: false, lastStand: 'none', // 'armed' after defeat, 'using' in its first fight, 'spent' (burning)
       reserve: RULES.reserve, points: 0, kills: 0, nextShips: RULES.replenishS,
@@ -335,11 +376,24 @@ export function createGame(opts = {}) {
 
   // ---------- space monsters: out in the open, away from motherships and rings ----------
   const monOff = Math.floor(rand() * MONSTER_IDS.length);
-  for (let k = 0, n = Math.max(3, Math.round(RULES.monsters * AREA)); k < n; k++) {
+  const monHp = (kind) => MONSTERS[kind].hp * (chill ? RULES.chillHp : 1);
+  g.monHp = monHp;
+  for (let k = 0, n = Math.max(3, Math.round(RULES.monsters * AREA)) * (chill ? RULES.chillMonsters : 1); k < n; k++) {
     const at = openSpot(1300, R - 600, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1300)
       && g.bonuses.every((b) => Math.hypot(b.x - x, b.y - y) > 700) && g.monsters.every((m) => Math.hypot(m.x - x, m.y - y) > 1400));
     const kind = MONSTER_IDS[(k + monOff) % MONSTER_IDS.length];
-    g.monsters.push({ id: nextId++, kind, x: at.x, y: at.y, hp: MONSTERS[kind].hp, alive: true, back: 0, by: null });
+    g.monsters.push({ id: nextId++, kind, x: at.x, y: at.y, hp: monHp(kind), alive: true, back: 0, by: null, phase: 0, rage: false, kin: [] });
+  }
+  // the star system's lairs: the first monsters move in (a kraken on a moon, a wyrm at
+  // the ice planet, hives in the belt's corridor) and ride along
+  if (sys) {
+    sys.lairs.forEach((l, k) => {
+      const m = g.monsters[k];
+      if (!m) return;
+      m.kind = l.kind; m.hp = monHp(l.kind);
+      if (l.belt) m.belt = { ...l.belt }; else { m.on = l.on; m.off = l.off; }
+    });
+    ride(0);
   }
 
   // ---------- helpers ----------
@@ -363,7 +417,7 @@ export function createGame(opts = {}) {
     if (battleList !== g.battles || battleLen !== g.battles.length) { battleById.clear(); for (const b of g.battles) battleById.set(b.id, b); battleList = g.battles; battleLen = g.battles.length; }
     return battleById.get(id);
   };
-  const hostile = (a, b) => P(a).team !== P(b).team;
+  const hostile = (a, b) => !chill && P(a).team !== P(b).team;   // chill: nobody fights people
   g.P = P; g.F = F; g.B = B; g.hostile = hostile;
   g.inZone = (x, y) => g.zones.some((z) => Math.hypot(x - z.x, y - z.y) < z.r);
   g.inRock = (x, y, pad = 0) => rocksNow() || rockGrid.each(x, y, MAXROCK + pad, (r) => Math.hypot(x - r.x, y - r.y) < r.r + pad);
@@ -379,6 +433,30 @@ export function createGame(opts = {}) {
   }
   function dockAll(p) { for (const f of p.fleets) if (f.state === 'home') dockAt(p, f); }
 
+  // chill: a person takes an empty seat, or leaves it (the server calls these, for everyone at
+  // once; they are not commands from a phone). A seat left empty waits with its fleets at home.
+  g.seat = (pid, name) => {
+    const p = P(pid);
+    if (!chill || !p) return no('not a chill seat');
+    p.away = false; if (name) p.name = name;
+    // whoever sat here before: their collection goes, and no ships have piled up while it was empty
+    p.treasures = 0; p.found = {}; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
+    ev({ type: 'seatIn', pid, team: p.team, x: p.x, y: p.y });
+    return yes({});
+  };
+  g.unseat = (pid) => {
+    const p = P(pid);
+    if (!chill || !p) return no('not a chill seat');
+    p.away = true; p.tpTo = null;
+    for (const f of p.fleets) {
+      f.ships += f.monLost ?? 0; f.monLost = 0;
+      Object.assign(f, { state: 'home', order: null, path: null, mon: null, battle: null, retreat: 0, boostUntil: 0, x: p.x, y: p.y });
+    }
+    dockAll(p);
+    ev({ type: 'seatOut', pid, team: p.team, x: p.x, y: p.y });
+    return yes({});
+  };
+
   // ---------- paths round the rocks (A* on a coarse grid, then straightened) ----------
   const CELL = 80, N = Math.ceil(2 * R / CELL), PAD = 34;
   const blocked = new Uint8Array(N * N);
@@ -386,6 +464,41 @@ export function createGame(opts = {}) {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = cx(i), y = cx(j);
     blocked[j * N + i] = Math.hypot(x, y) > R - 40 || g.inRock(x, y, PAD) ? 1 : 0;
+  }
+  // the star system's belt stepped: the rock grid and the path grid's belt cells again,
+  // fleets a rock stepped onto pushed off it, paths that now cross a rock searched again
+  function beltMoved(push) {
+    rocksLen = -1; rocksNow();
+    const a0 = sys.belt.r0 - 2 * CELL, a1 = sys.belt.r1 + 2 * CELL;
+    for (let j = 0; j < N; j++) {
+      const y = cx(j);
+      if (Math.abs(y) > a1) continue;
+      for (let i = 0; i < N; i++) {
+        const x = cx(i), d = Math.hypot(x, y);
+        if (d < a0 || d > a1) continue;
+        blocked[j * N + i] = d > R - 40 || g.inRock(x, y, PAD) ? 1 : 0;
+      }
+    }
+    if (!push) return;
+    for (const f of g.fleets) {
+      if (f.state === 'home') continue;
+      const d = Math.hypot(f.x, f.y);
+      // inside the band's wall: out to its nearer side, along the way from the sun
+      if (d > a0 && d < a1 && g.inRock(f.x, f.y, 14)) {
+        const band = sys.bands.reduce((a, b) => (Math.abs(b.d - d) < Math.abs(a.d - d) ? b : a));
+        const to = band.d + (d < band.d ? -1 : 1) * (160 * sys.k + 14);
+        f.x *= to / (d || 1); f.y *= to / (d || 1);
+      }
+      if (d > a0 - 400 && d < a1 + 400) rockGrid.each(f.x, f.y, MAXROCK + 14, (r) => {
+        const q = Math.hypot(f.x - r.x, f.y - r.y);
+        if (q < r.r + 14) { const k = (r.r + 14) / (q || 1); f.x = r.x + (f.x - r.x) * k; f.y = r.y + (f.y - r.y) * k; }
+        return false;
+      });
+      if (f.state === 'move' && f.path?.length) {
+        let ax = f.x, ay = f.y;
+        for (const w of f.path) { if (!g.los(ax, ay, w.x, w.y)) { f.path = null; break; } ax = w.x; ay = w.y; }
+      }
+    }
   }
   let losStamp = 0;
   // nothing in the way from a to b: walk the segment through the rock grid
@@ -641,6 +754,7 @@ export function createGame(opts = {}) {
   }
 
   g.shield = (pid) => {
+    if (chill) return no('not in chill mode');
     const p = P(pid);
     if (p.shieldOn) return no('already up');
     if (g.T < p.shieldReady) return no(`ready in ${Math.ceil(p.shieldReady - g.T)} s`);
@@ -656,6 +770,7 @@ export function createGame(opts = {}) {
   }
 
   g.breaker = (pid, tid) => {
+    if (chill) return no('not in chill mode');
     const p = P(pid), t = P(tid);
     if (!t || !hostile(pid, tid)) return no('pick an enemy mothership');
     if (g.T < p.breakerReady) return no(`ready in ${Math.ceil(p.breakerReady - g.T)} s`);
@@ -677,6 +792,7 @@ export function createGame(opts = {}) {
 
   // 2x points for every fight you are in now, or else the next one
   g.double = (pid) => {
+    if (chill) return no('not in chill mode');
     const p = P(pid);
     if (p.double) return no('already on');
     if (p.doubleN <= 0) return no('none left: pick up ×2 on the map');
@@ -689,6 +805,7 @@ export function createGame(opts = {}) {
   };
 
   g.help = (pid, kind, x, y) => {
+    if (chill) return no('not in chill mode');
     const p = P(pid);
     const h = { id: nextId++, from: pid, team: p.team, kind, x: x ?? p.x, y: y ?? p.y, T: g.T };
     g.helps.push(h);
@@ -981,28 +1098,64 @@ export function createGame(opts = {}) {
     f.mon = null; f.dmg = 0; f.fx = 0;
     f.order = { kind: 'home' }; f.state = 'move'; f.path = null; f.repath = 0;
   }
+  function calmDown(m) { m.phase = 0; m.rage = false; m.kin = []; }
   function monsters(dt) {
     for (const m of g.monsters) {
       if (!m.alive) {
-        if (g.T >= m.back) { m.alive = true; m.hp = MONSTERS[m.kind].hp; m.by = null; ev({ type: 'monsterBack', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
+        if (g.T >= m.back) { m.alive = true; m.hp = monHp(m.kind); m.by = null; calmDown(m); ev({ type: 'monsterBack', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
         continue;
       }
       const units = g.fleets.filter((f) => f.state === 'monster' && f.mon === m.id && f.ships > 0 && !f.battle);
-      if (!units.length) { m.hp = Math.min(MONSTERS[m.kind].hp, m.hp + MONSTERS[m.kind].hp * 0.02 * dt); continue; }   // it heals when left alone
+      if (!units.length) {   // it heals when left alone; healed whole, its family goes home and it calms down
+        m.hp = Math.min(monHp(m.kind), m.hp + monHp(m.kind) * 0.02 * dt);
+        if (m.hp >= monHp(m.kind) && (m.phase || m.kin.length)) { calmDown(m); ev({ type: 'familyGone', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
+        continue;
+      }
       const M = MONSTERS[m.kind];
-      // the fleets hit it
+      // the fleets hit it; while its family stands, most of that hits them
+      let hit = 0;
       for (const u of units) {
         u.fx += dt;
         if (u.retreat > 0) continue;
         const fx = effectNow(u, g.T), over = g.T < u.overUntil ? 1.5 : 1;
-        m.hp -= u.ships * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * (u.type === M.weak ? RULES.monsterWeak : 1);
+        hit += u.ships * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * (u.type === M.weak ? RULES.monsterWeak : 1);
         m.by = u.owner;
+      }
+      if (m.kin.length) {
+        let toKin = hit * RULES.kinShare;
+        hit -= toKin;
+        while (toKin > 0 && m.kin.length) {
+          const k = m.kin[0], d = Math.min(k.hp, toKin);
+          k.hp -= d; toKin -= d;
+          if (k.hp <= 0) { m.kin.shift(); ev({ type: 'kinDown', mid: m.id, kind: m.kind, left: m.kin.length, x: m.x, y: m.y }); }
+        }
+        hit += toKin;
+      }
+      m.hp -= hit;
+      if (chill && m.hp > 0) {
+        // a boss fight: at 2/3 and 1/3 it calls its family, near the end it rages
+        const left = m.hp / monHp(m.kind);
+        while (m.phase < 2 && left <= (2 - m.phase) / 3) {
+          m.phase++;
+          for (let i = 0; i < RULES.kinN; i++) m.kin.push({ id: nextId++, hp: monHp(m.kind) * RULES.kinHp, a: rand() * Math.PI * 2 });
+          ev({ type: 'family', mid: m.id, kind: m.kind, phase: m.phase, n: RULES.kinN, x: m.x, y: m.y });
+        }
+        if (!m.rage && left < RULES.rageAt) { m.rage = true; ev({ type: 'rage', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
       }
       if (m.hp <= 0) {
         m.hp = 0; m.alive = false; m.back = g.T + RULES.monsterBack;
+        if (m.kin.length || m.phase) ev({ type: 'familyGone', mid: m.id, kind: m.kind, x: m.x, y: m.y });
+        calmDown(m);
         const p = P(m.by);
-        p.points += M.pts;
-        ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: M.pts, x: m.x, y: m.y });
+        if (chill) {
+          // no points: everyone who fought it gets its treasure for their collection
+          const who = [...new Set(units.map((u) => u.owner))];
+          for (const id of who) { const q = P(id); q.treasures++; q.found[m.kind] = (q.found[m.kind] ?? 0) + 1; }
+          ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: 0, who, x: m.x, y: m.y });
+        } else {
+          p.points += M.pts;
+          ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: M.pts, x: m.x, y: m.y });
+        }
         for (const u of units) leaveMonster(u);
         continue;
       }
@@ -1011,7 +1164,7 @@ export function createGame(opts = {}) {
       for (const u of units) {
         const share = u === big ? 0.6 : 0.4 / Math.max(1, units.length - 1);
         const def = effectNow(u, g.T).def * (g.T < P(u.owner).fortifyUntil ? RULES.fortify : 1) * (hasFlag(u, 'guard', g.T) ? RULES.guard : 1);
-        u.dmg += M.dps * dt * (units.length === 1 ? 1 : share) * def;
+        u.dmg += M.dps * (chill ? RULES.chillDps : 1) * (m.rage ? RULES.rage : 1) * (1 + m.kin.length * RULES.kinDps) * dt * (units.length === 1 ? 1 : share) * def;
         const hp = TYPES[u.type].hp;
         while (u.dmg >= hp && u.ships > 0) { u.dmg -= hp; u.ships--; u.monLost = (u.monLost ?? 0) + 1; }
         // beaten (half gone): home, whole again there
@@ -1024,9 +1177,11 @@ export function createGame(opts = {}) {
   function tick(dt) {
     g.T += dt;
     g.pathBudget = RULES.pathBudget;
+    if (sys && ride(g.T)) beltMoved(true);
     for (const p of g.players) {
       if (p.tpTo && g.T >= p.tpTo.at) teleportNow(p);
       if (p.shieldOn && g.T >= p.shieldUntil) dropShield(p, 'time');
+      if (p.away) continue;   // an empty seat waits, as it is
       if (!p.defeated && g.T >= p.nextShips) { p.reserve += RULES.replenishN; p.nextShips += RULES.replenishS; ev({ type: 'ships', pid: p.id, x: p.x, y: p.y, team: p.team, n: RULES.replenishN }); }
       // docked fleets fill up from the reserve
       for (const f of p.fleets) {
@@ -1037,7 +1192,7 @@ export function createGame(opts = {}) {
     }
     for (const b of g.bonuses) {
       if (b.active || g.T < b.back) continue;
-      if (b.loose) {   // a loose item comes back somewhere else, maybe as another modifier
+      if (b.loose && b.on == null) {   // a loose item comes back somewhere else, maybe as another modifier
         const at = openSpot(700, R - 300, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 400));
         b.x = at.x; b.y = at.y;
         if (b.kind === 'mod') b.mod = FLAG_IDS[Math.floor(rand() * FLAG_IDS.length)];
@@ -1070,8 +1225,8 @@ export function createGame(opts = {}) {
       if (f.state !== 'move' && f.state !== 'hold') continue;
       bonusGrid.each(f.x, f.y, RULES.pickupR, (b) => { if (b.active && Math.hypot(f.x - b.x, f.y - b.y) < RULES.pickupR) pickup(f, b); return false; });
     }
-    // the end: one team still standing, or the clock
-    if (!g.over) {
+    // the end: one team still standing, or the clock (a chill world never ends)
+    if (!g.over && !chill) {
       const alive = new Set(g.players.filter((p) => !p.defeated).map((p) => p.team));
       if (alive.size <= 1 || g.T >= g.gameS) {
         const rank = TEAMS.map((t) => ({ team: t.id, points: g.teamPoints(t.id), alive: alive.has(t.id) }))
@@ -1098,7 +1253,7 @@ export function createGame(opts = {}) {
     fleets: g.fleets.map(copyFleet),
     battles: g.battles.map((b) => ({ ...b, lastStand: [...b.lastStand] })),
     bonuses: g.bonuses.map((b) => ({ ...b })),
-    monsters: g.monsters.map((m) => ({ ...m })),
+    monsters: g.monsters.map((m) => ({ ...m, kin: m.kin.map((k) => ({ ...k })) })),
   });
   g.load = (s) => {
     g.T = s.T; g.over = s.over; g.phase = s.phase; nextId = s.nextId; rand.load(s.rand);
@@ -1107,7 +1262,8 @@ export function createGame(opts = {}) {
     s.fleets.forEach((f, i) => Object.assign(g.fleets[i], copyFleet(f)));
     g.battles = s.battles.map((b) => ({ ...b, lastStand: new Set(b.lastStand) }));
     g.bonuses = s.bonuses.map((b) => ({ ...b }));
-    g.monsters = s.monsters.map((m) => ({ ...m }));
+    g.monsters = s.monsters.map((m) => ({ ...m, kin: (m.kin ?? []).map((k) => ({ ...k })) }));
+    if (sys) { beltAt = -1; ride(g.T); beltMoved(false); }   // the system from the clock
   };
 
   return g;

@@ -17,7 +17,7 @@
 // ?seed=N picks the map's seed.
 // Online play uses SERVER_URL; ?online: the server this page came from; ?dev: the dev server, with main's newest version; ?server=wss://...: another one (?test: none unless asked).
 
-import { createGame, mapFor, TYPES, TYPE_IDS, TEAMS, RULES, FLAGS, FLAG_IDS } from './rules.js';
+import { createGame, defaultPlayers, mapFor, TYPES, TYPE_IDS, TEAMS, RULES, FLAGS, FLAG_IDS } from './rules.js';
 import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
 import { drawFleetPreview, FLAG_COLOUR, drawMothership, TEAM_LOOKS } from './looks.js';
@@ -27,6 +27,7 @@ import { createGuide } from './guide.js';
 import { createNet } from './net.js';
 import { createChat } from './chat.js';
 import { MONSTER_COLOUR } from './monsters.js';
+import { drawSystemMini } from './stars.js';
 
 const q = new URLSearchParams(location.search);
 const TEST = q.has('test');
@@ -45,14 +46,20 @@ const seenHelp = new Set();
 const PLAY_TEAM = 25;
 const teamAsked = q.get('team');
 let teamSize = Math.max(RULES.minTeam, Math.min(RULES.maxTeam, teamAsked === 'play' || (!TEST && !teamAsked) ? PLAY_TEAM : Number(teamAsked) || RULES.teamSize)), seedNow = 0;
-function newGame(seed, setup = SETUP, size = teamSize) {
-  seedNow = seed; teamSize = size; ME = 0;
-  g = createGame({ seed, setup, teamSize: size });
+// Phex: "lets add a chill mode. just join and be there. no points. just people and (really hard)
+// monsters and treasures". Offline you are alone in it: every other seat is empty.
+let gameMode = q.get('mode') === 'chill' ? 'chill' : 'battle';
+function newGame(seed, setup = SETUP, size = teamSize, gm = gameMode) {
+  seedNow = seed; teamSize = size; gameMode = gm; ME = 0;
+  const players = gm === 'chill' ? defaultPlayers(size).map((p, i) => ({ ...p, bot: false, away: i !== 0 })) : undefined;
+  g = createGame({ seed, setup, teamSize: size, mode: gm, players });
   bots = createBots(g);
   showGame();
 }
 // everything on the page that belongs to one game, for the game g
 function showGame() {
+  document.body.dataset.mode = g.mode;   // chill hides the score, the clock and the fight skills (lms.html)
+  for (const b of $('modePicks').children) { const on = b.dataset.mode === g.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
   if (view) { const cam = view.cam; view = createView($('map'), g, { me: ME }); Object.assign(view.cam, cam); } else view = createView($('map'), g, { me: ME });
   view.field.wipe(1);
   chat.game(g, ME, !!net);
@@ -431,6 +438,7 @@ function updateTop() {
   }).join(' ');
   if ($('teams').innerHTML !== html) $('teams').innerHTML = html;
   const p = g.P(ME);
+  if (g.mode === 'chill') $('found').textContent = `✦ ${p.treasures} treasure${p.treasures === 1 ? '' : 's'}`;
   $('reserve').textContent = `▣ ${p.reserve} · +${RULES.replenishN} in ${Math.ceil(p.nextShips - g.T)} s`;
 }
 
@@ -708,6 +716,7 @@ function drawTiles(t) {
 function showTeamSize() {
   const m = mapFor(teamSize);
   for (const b of $('teamPresets').children) { const on = Number(b.dataset.n) === teamSize; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
+  if (gameMode === 'chill') { $('teamAbout').textContent = `A world for ${teamSize * 4} people · map ${(m.R * 2 / 1000).toFixed(1)}k across · no clock, no points: really hard monsters and their treasures`; return; }
   $('teamAbout').textContent = `${teamSize * 4} motherships · map ${(m.R * 2 / 1000).toFixed(1)}k across${m.s !== 1 ? ` (×${(m.s).toFixed(1)})` : ''} · ${Math.round(m.gameS / 60)} min`;
 }
 // the player picks (Phex: "nice player number bracket blibs", then "get rid of the slider and the 2"): more dots, bigger games
@@ -720,6 +729,16 @@ TEAM_PRESETS.forEach((n, i) => {
   b.addEventListener('click', () => setTeamSize(n));
   $('teamPresets').appendChild(b);
 });
+// Battle or Chill
+for (const b of $('modePicks').children) b.addEventListener('click', () => setGameMode(b.dataset.mode));
+function setGameMode(gm) {
+  if (gm === gameMode) return;
+  const picks = g.P(ME).fleets.map((f) => [f.type, f.flag]);
+  newGame(seedNow, true, teamSize, gm);
+  g.P(ME).fleets.forEach((f, i) => { g.setType(ME, f.id, picks[i][0]); g.setFlag(ME, f.id, picks[i][1]); });
+  updateSetup(); updateTop(); updateSkills();
+  showTeamSize();
+}
 function setTeamSize(n) {
   n = Math.max(RULES.minTeam, Math.min(RULES.maxTeam, Math.round(n)));
   if (n === teamSize) { showTeamSize(); return; }
@@ -858,6 +877,7 @@ function drawMini(t) {
   // the ground and its rim, in dots
   c.globalAlpha = 0.9; c.fillStyle = MC['night-800']; c.beginPath(); c.arc(o * k, o * k, r * k, 0, 7); c.fill();
   for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2 + t * 0.05; dot((o + Math.cos(a) * r) * k, (o + Math.sin(a) * r) * k, 0.9, MC['rim-strong'], 0.9); }
+  drawSystemMini(c, g, X, Y, s, k);   // chill: the sun, the belt and the planets (stars.js)
   // Phex: "does the minimap contain a lot of irrelevant info?" - picked B, "but i would prefer
   // solid colors and symbols for enemies": no rings, no far fights or monsters; your team as
   // round dots, every enemy mothership a solid shape of its team (bigger when near you).
@@ -874,7 +894,7 @@ function drawMini(t) {
   // motherships: teammates round, enemies a solid shape of their team
   const big = g.players.length > 60;
   for (const p of g.players) {
-    if (p.id === ME || p.defeated) continue;
+    if (p.id === ME || p.defeated || p.away) continue;
     const col = teamColor(p.team);
     if (ours(p.id)) dot(X(p.x), Y(p.y), big ? 1.3 : 1.8, col, 0.95);
     else miniShape(c, X(p.x), Y(p.y), (near(p) ? 2.6 : big ? 1.5 : 1.9) * k, ENEMY_SHAPE[p.team % ENEMY_SHAPE.length], col);
@@ -1090,7 +1110,7 @@ const NAME_KEY = 'lms.name';
 try { $('netName').value = localStorage.getItem(NAME_KEY) ?? ''; } catch { /* private mode */ }
 let roomKey = '', left = false;   // left: you pressed Leave (not: the match went away)
 let conn = null;   // the connection while the Online tab or a match needs it; net is the same one, in a match
-let netSize = teamSize, ownSize = teamSize;   // ownSize: the Setup's, for after an online match
+let netSize = Math.min(teamSize, 50), ownSize = teamSize;   // ownSize: the Setup's, for after an online match
 const netSay = (text) => { $('netSay').textContent = text; hint(text, 3000); };
 const netName = () => { const n = $('netName').value.trim(); try { localStorage.setItem(NAME_KEY, n); } catch { /* private mode */ } return n; };
 // opening the Online tab connects, to see the open matches
@@ -1098,7 +1118,10 @@ function openNet() {
   if (conn || !SERVER) return;
   $('netSay').textContent = 'Connecting… the server may have to wake up first: up to a minute';
   conn = createNet({ url: SERVER, onSay: netSay,
-    onLobby(matches) {
+    onLobby(matches, chill) {
+      // the one chill world (Phex: "just join and be there"), when the server has it
+      $('netChill').hidden = typeof conn?.chill !== 'function';
+      $('netChillN').textContent = Number.isFinite(chill) ? `· ${chill} ${chill === 1 ? 'person' : 'people'} there` : '';
       if (net) { leaveMatch(); if (!left) netSay('That match is gone'); }
       else if (/^Connecting|^Can't reach/.test($('netSay').textContent)) $('netSay').textContent = '';
       left = false;
@@ -1128,7 +1151,7 @@ function leaveMatch() {
 }
 // the Online tab: the lobby, or the room you are in; in one, the size is fixed
 function showNet() {
-  for (const id of ['teamRow', 'teamPresets', 'lobby']) $(id).hidden = !!net;
+  for (const id of ['modePicks', 'teamRow', 'teamPresets', 'lobby']) $(id).hidden = !!net;
   $('room').hidden = !net;
   if (!net) { $('go').textContent = 'Start'; $('go').disabled = false; }
 }
@@ -1146,7 +1169,8 @@ function showMatches(list) {
   }));
   $('netNone').hidden = list.length > 0;
 }
-for (const n of [2, 4, 10, 25, 50, 100]) {
+// the same picks as the Setup's, in one row; not 100: more motherships than the server takes
+for (const n of TEAM_PRESETS.filter((n) => n < 100)) {
   const b = document.createElement('button');
   b.className = 'pt-chip'; b.dataset.n = String(n); b.textContent = n;
   b.addEventListener('click', () => { netSize = n; showSizes(); });
@@ -1155,6 +1179,7 @@ for (const n of [2, 4, 10, 25, 50, 100]) {
 function showSizes() { for (const b of $('netSizes').children) b.classList.toggle('on', Number(b.dataset.n) === netSize); }
 showSizes();
 $('netQuick').addEventListener('click', () => conn?.quick(netName(), netSize));
+$('netChill').addEventListener('click', () => conn?.chill?.(netName()));
 $('netMake').addEventListener('click', () => conn?.make(netName(), netSize));
 const joinCode = () => { const code = $('netCode').value.trim(); if (code.length === 4) conn?.join(netName(), { code }); else netSay('A room code has 4 letters'); };
 $('netJoin').addEventListener('click', joinCode);
@@ -1162,19 +1187,21 @@ $('netCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinCod
 $('roomLeave').addEventListener('click', () => { left = true; net?.leave(); });
 // who is in, by team; a tap on a team moves you there
 function showRoom() {
-  const { code, host } = net.room, people = g.players.filter((p) => !p.bot);
+  const { code, host } = net.room, chillOn = g.mode === 'chill', people = g.players.filter((p) => !p.bot && !p.away);
   const key = JSON.stringify([g.phase, menuOpen, code, host, ME, people.map((p) => [p.id, p.name])]);
   if (key === roomKey) return;
   roomKey = key;
   $('roomLeave').hidden = menuOpen;   // Leave game is under the menu then
-  $('roomName').textContent = code ?? 'Quick match';
-  $('roomAbout').textContent = `${code ? 'The room code: friends type it in to join. ' : ''}${teamSize} a team, bots take the empty seats.${g.phase === 'setup' ? ' Tap a team to play in it; pick your fleets in Setup.' : ''}`;
+  $('roomName').textContent = chillOn ? 'Chill world' : code ?? 'Quick match';
+  $('roomAbout').textContent = chillOn ? `${people.length} ${people.length === 1 ? 'person' : 'people'} here, up to ${teamSize * 4}. No bots, no points: come and go any time.`
+    : `${code ? 'The room code: friends type it in to join. ' : ''}${teamSize} a team, bots take the empty seats.${g.phase === 'setup' ? ' Tap a team to play in it; pick your fleets in Setup.' : ''}`;
   $('roomTeams').replaceChildren(...TEAMS.map((t) => {
     const b = document.createElement('button'), mine = people.filter((p) => p.team === t.id);
     b.className = 'team'; b.dataset.team = String(t.id); b.classList.toggle('on', g.P(ME).team === t.id);
     b.style.setProperty('--team', t.color);
     const head = document.createElement('b'); head.textContent = t.name;
-    const rest = document.createElement('i'); rest.textContent = `${teamSize - mine.length} bot${teamSize - mine.length === 1 ? '' : 's'}`;
+    const free = teamSize - mine.length, rest = document.createElement('i');
+    rest.textContent = chillOn ? `${free} free` : `${free} bot${free === 1 ? '' : 's'}`;
     b.append(head, ...mine.map((p) => { const s = document.createElement('span'); s.textContent = `${p.id === host ? '★ ' : ''}${p.name}${p.id === ME ? ' (you)' : ''}`; return s; }), rest);
     b.disabled = g.phase !== 'setup';
     b.addEventListener('click', () => net?.team(t.id));
