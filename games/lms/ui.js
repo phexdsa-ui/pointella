@@ -19,6 +19,7 @@ import { createGame, mapFor, TYPES, TYPE_IDS, TEAMS, RULES, FLAGS, FLAG_IDS } fr
 import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
 import { drawFleetPreview, FLAG_COLOUR } from './looks.js';
+import { BRAND } from '../../ui/brand.js';
 
 const q = new URLSearchParams(location.search);
 const TEST = q.has('test');
@@ -464,6 +465,77 @@ $('cam-target').addEventListener('click', () => {
   hint(`${h.from === ME ? 'Your' : `${who.name}'s`} ${h.kind === 'defend' ? 'defense' : 'attack'} ask`, 1600);
 });
 
+// ---------- the minimap: the whole round map in a corner ----------
+// (Phex: "i guess we need a minimap") Motherships by team colour (yours blue
+// and bigger, beaten ones hollow), your fleets, battles, the team's last ask
+// and the camera's view as a dotted box. Tap or drag on it to look there.
+const MC = BRAND.color;
+const mini = $('minimap'), mctx = mini.getContext('2d');
+let miniDrag = false;
+function miniSize() {
+  const css = mini.clientWidth || 112, dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (mini.width !== Math.round(css * dpr)) { mini.width = mini.height = Math.round(css * dpr); }
+  return { css, k: mini.width / css };
+}
+// a spot on the minimap (css px from its corner) to a spot on the map
+function miniToWorld(mx, my) {
+  const { css } = miniSize(), r = css / 2 - 4, s = g.R / r;
+  let x = (mx - css / 2) * s, y = (my - css / 2) * s;
+  const d = Math.hypot(x, y);
+  if (d > g.R) { x *= g.R / d; y *= g.R / d; }
+  return { x, y };
+}
+function miniLook(e) {
+  const b = mini.getBoundingClientRect(), w = miniToWorld(e.clientX - b.left - mini.clientLeft, e.clientY - b.top - mini.clientTop);
+  view.cam.x = w.x; view.cam.y = w.y; clampCam();
+}
+mini.addEventListener('pointerdown', (e) => { e.stopPropagation(); miniDrag = true; mini.setPointerCapture?.(e.pointerId); miniLook(e); });
+mini.addEventListener('pointermove', (e) => { if (miniDrag) miniLook(e); });
+mini.addEventListener('pointerup', () => { miniDrag = false; });
+mini.addEventListener('pointercancel', () => { miniDrag = false; });
+function drawMini(t) {
+  const { css, k } = miniSize(), c = mctx, r = css / 2 - 4, s = r / g.R, o = css / 2;
+  const X = (x) => (o + x * s) * k, Y = (y) => (o + y * s) * k;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, mini.width, mini.height);
+  const dot = (x, y, rad, col, a = 1) => { c.globalAlpha = a; c.fillStyle = col; c.beginPath(); c.arc(x, y, rad * k, 0, 7); c.fill(); };
+  // the ground and its rim, in dots
+  c.globalAlpha = 0.9; c.fillStyle = MC['night-800']; c.beginPath(); c.arc(o * k, o * k, r * k, 0, 7); c.fill();
+  for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2 + t * 0.05; dot((o + Math.cos(a) * r) * k, (o + Math.sin(a) * r) * k, 0.9, MC['rim-strong'], 0.9); }
+  // the no-teleport rings, faint
+  const ring = (x, y, rr, n, col, a, sz = 0.6) => { for (let i = 0; i < n; i++) { const q = i / n * 6.283; dot(x + Math.cos(q) * rr * k, y + Math.sin(q) * rr * k, sz, col, a); } };
+  for (const z of g.zones) ring(X(z.x), Y(z.y), Math.max(2, z.r * s), 10, MC['mood-amber'], 0.45);
+  // battles: a white dot that throbs
+  for (const b of g.battles) dot(X(b.x), Y(b.y), 1.6 + 0.6 * Math.sin(t * 6), '#eaf0ff', 0.85);
+  // motherships
+  const big = g.players.length > 60;
+  for (const p of g.players) {
+    if (p.id === ME) continue;
+    const col = teamColor(p.team), rad = big ? 1.2 : 2;
+    if (p.defeated) { c.globalAlpha = 0.6; c.strokeStyle = col; c.lineWidth = 0.8 * k; c.beginPath(); c.arc(X(p.x), Y(p.y), rad * k, 0, 7); c.stroke(); }
+    else dot(X(p.x), Y(p.y), rad, col, 0.95);
+  }
+  // your fleets out on the map
+  for (const f of g.fleets) if (f.owner === ME && f.state !== 'home' && f.ships > 0) dot(X(f.x), Y(f.y), 1.3, MC.dot, 0.9);
+  // the team's last ask
+  const team = g.P(ME).team, h = [...g.helps].reverse().find((x) => x.team === team);
+  if (h) ring(X(h.x), Y(h.y), 4 + Math.sin(t * 4), 8, MC['mood-amber'], 0.9, 0.8);
+  // you
+  const me = g.P(ME);
+  c.shadowColor = MC.dot; c.shadowBlur = 6 * k;
+  dot(X(me.x), Y(me.y), 3, MC.dot, 1);
+  c.shadowBlur = 0;
+  // the camera's view, a box of dots
+  const a = view.toWorld(0, 0), b = view.toWorld(view.size.W, view.size.H);
+  const x0 = Math.max(X(a.x), 0), y0 = Math.max(Y(a.y), 0), x1 = Math.min(X(b.x), mini.width), y1 = Math.min(Y(b.y), mini.height);
+  if (x1 - x0 < mini.width * 0.95 || y1 - y0 < mini.height * 0.95) {
+    const step = 4 * k;
+    for (let x = x0; x <= x1; x += step) { dot(x, y0, 0.7, MC.ink, 0.8); dot(x, y1, 0.7, MC.ink, 0.8); }
+    for (let y = y0; y <= y1; y += step) { dot(x0, y, 0.7, MC.ink, 0.8); dot(x1, y, 0.7, MC.ink, 0.8); }
+  }
+  c.globalAlpha = 1;
+}
+
 // ---------- ⚡ on the track: speed up and the arrival time, per flying fleet ----------
 // (Phex: "wherever i tap a speed icon with the fleet number is placed on the track
 // close", "arrival time needs to be shown per icon")
@@ -533,6 +605,7 @@ function loop(now) {
   }
   view.frame(dt);
   updateTracks();
+  drawMini(now / 1000);
   drawTiles(now / 1000);
   requestAnimationFrame(loop);
 }
@@ -550,7 +623,7 @@ updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
   window.__lms = {
-    g, bots, view, targetAt, tapMap,
+    g, bots, view, targetAt, tapMap, miniToWorld, drawMini,
     get mode() { return mode; },
     set speed(v) { speed = v; },
     get running() { return running; },
@@ -561,3 +634,22 @@ if (TEST) {
   };
 }
 requestAnimationFrame(loop);
+
+// ---------- the app (android/lms): a newer build of it ----------
+// The shell's page (DiceActivity) calls diceUpdate({latest, mine, build, name})
+// when a newer Last Man Standing is out (and diceUpdating for each step): then
+// Pointella's speech bubble (games/dice-update.js) says so under the top bar,
+// a tap updates (Android.update). Loaded only once the app calls.
+let updLoad = null;
+function loadUpdate() {
+  // under the top bar, which takes two lines on a narrow screen
+  const place = () => { $('upd').style.top = `${Math.round($('top').getBoundingClientRect().bottom + 8)}px`; };
+  updLoad ??= import('../dice-update.js').then(({ startDiceUpdate }) => {
+    place(); window.addEventListener('resize', place);
+    window.__lmsUpd = startDiceUpdate({ el: $('upd') });
+  });
+  return updLoad;
+}
+window.diceUpdate = (m) => { window.__diceUpdate = m; return loadUpdate(); };
+window.diceUpdating = (s) => { window.__diceUpdating = s; return loadUpdate(); };
+if (window.__diceUpdate || window.__diceUpdating) loadUpdate();

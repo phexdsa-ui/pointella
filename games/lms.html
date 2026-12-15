@@ -11,6 +11,7 @@
      fixed seed, window.__lms for tests/test-lms.html. -->
 <script src="../test-errors.js"></script>
 <link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="../ui/update-bubble.css">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink);
     font-family: var(--font-text); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: none; }
@@ -71,6 +72,12 @@
   /* the camera, on the left: your station, the last ask */
   #cams { position: fixed; left: max(8px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; }
   #cams .pt-disc { width: 44px; height: 44px; font-size: 19px; background: rgba(10, 14, 31, .88); }
+  /* a newer build of the app: Pointella's speech bubble under the top bar (games/dice-update.js) */
+  #upd { position: fixed; left: calc(50% - min(160px, 50vw - 8px)); top: calc(max(6px, env(safe-area-inset-top)) + 40px); width: min(320px, calc(100vw - 16px)); z-index: 6; --ub-tail: 50%; }
+  /* the minimap, bottom left (above the skills on a narrow screen) */
+  #minimap { position: fixed; left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); width: 112px; height: 112px;
+    border-radius: 50%; background: rgba(10, 14, 31, .82); border: 1px solid var(--rim); box-shadow: var(--lift); touch-action: none; cursor: pointer; }
+  @media (max-width: 560px) { #minimap { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 64px); width: 96px; height: 96px; } }
   /* ⚡ on each flying fleet's track: its number and when it gets there */
   #tracks { position: fixed; inset: 0; pointer-events: none; }
   .trk { position: absolute; left: 0; top: 0; pointer-events: auto; height: 30px; min-width: 30px; padding: 0 8px 0 4px; border-radius: 15px;
@@ -140,7 +147,9 @@
   <button class="pt-disc" id="cam-home" title="Your station: back to your mothership">🛰</button>
   <button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team">🎯</button>
 </div>
+<canvas id="minimap" title="The whole map: tap or drag to look there"></canvas>
 <div id="tracks"></div>
+<div id="upd" class="ub up"></div>
 <div id="hint" class="pt-toast"><span class="pt-mood" style="color: var(--dot)"></span><span id="hintText"></span></div>
 <div id="asks"></div>
 

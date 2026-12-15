@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The shell's page (DiceActivity reads these): Last Man Standing,
+         starting on its setup screen; the release it looks in for updates. -->
+    <string name="dice_page" translatable="false">games/lms.html</string>
+    <string name="dice_release" translatable="false">lms</string>
+    <string name="dice_apk" translatable="false">pointella-lms.apk</string>
+</resources>

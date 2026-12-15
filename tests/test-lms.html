@@ -661,6 +661,35 @@ try {
   await tap(doc.getElementById('cam-target'), { win });
   check('…whichever was posted last, yours too', L.view.cam.x === -800 && L.view.cam.y === 900);
   g.helps.length = 0; doc.getElementById('asks').replaceChildren();
+
+  // Phex: "i guess we need a minimap": the whole round map in a corner, tap or drag to look there
+  {
+    const mm = doc.getElementById('minimap'), mb = mm.getBoundingClientRect();
+    const box = (id) => doc.getElementById(id).getBoundingClientRect();
+    const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+    check('the minimap shows, round, in the bottom left corner', mb.width >= 80 && mb.left < 40 && mb.bottom > win.innerHeight - 140 && win.getComputedStyle(mm).borderRadius === '50%');
+    check('…clear of the skills, the camera buttons and the fleets', apart(mb, box('skills')) && apart(mb, box('cams')) && apart(mb, box('side')));
+    L.drawMini(1);
+    const px = mm.getContext('2d').getImageData(0, 0, mm.width, mm.height).data, kx = mm.width / mb.width;
+    const pix = (wx, wy) => { const r = mb.width / 2 - 4, x = Math.round((mb.width / 2 + wx / g.R * r) * kx), y = Math.round((mb.height / 2 + wy / g.R * r) * kx), i = (y * mm.width + x) * 4; return [px[i], px[i + 1], px[i + 2]]; };
+    const [r0, g0, b0] = pix(me.x, me.y);
+    check('your mothership is the blue dot on it', b0 > 200 && b0 > r0 + 80, `${r0},${g0},${b0}`);
+    const foeP = g.players.find((p) => g.hostile(p.id, 0) && !p.defeated);
+    const [r1, g1, b1] = pix(foeP.x, foeP.y);
+    check('an enemy mothership shows in its team colour', r1 + g1 + b1 > 200 && !(b1 > r1 + 80 && b1 > g1), `${r1},${g1},${b1}`);
+    const modeBefore = L.mode, sel = g.fleets.filter((f) => f.owner === 0 && f.state !== 'home').map((f) => f.target?.x ?? 0).join();
+    L.view.cam.x = me.x; L.view.cam.y = me.y;
+    await tap(mm, { win, at: { x: mb.left + mb.width / 2, y: mb.top + mb.height / 2 } });
+    check('a tap in its middle looks at the middle of the map', Math.hypot(L.view.cam.x, L.view.cam.y) < 1.5 * g.R / (mm.clientWidth / 2 - 4), `${L.view.cam.x | 0},${L.view.cam.y | 0}`);
+    check('…and gives no order on the map', L.mode === modeBefore && sel === g.fleets.filter((f) => f.owner === 0 && f.state !== 'home').map((f) => f.target?.x ?? 0).join());
+    const cw = mm.clientWidth, w = L.miniToWorld(cw / 2 + (cw / 2 - 4) * 0.5, cw / 2);
+    check('a spot halfway right on it is halfway out on the map', Math.abs(w.x - g.R * 0.5) < 1 && Math.abs(w.y) < 1);
+    const c = L.miniToWorld(cw, cw / 2);
+    check('…and past its rim stays on the map', Math.hypot(c.x, c.y) <= g.R + 0.5);
+    await drag(mm, { x: mb.left + mb.width / 2, y: mb.top + mb.height / 2 }, { x: mb.left + 18, y: mb.top + mb.height / 2 }, { win });
+    check('dragging on it moves the look along', L.view.cam.x < -g.R * 0.4 && Math.abs(L.view.cam.y) < g.R * 0.05, `${L.view.cam.x | 0},${L.view.cam.y | 0}`);
+    L.view.cam.x = me.x; L.view.cam.y = me.y;
+  }
   L.running = true;
 
   // teleport
@@ -702,6 +731,31 @@ try {
   check('the last team standing: the end screen says you win', !doc.getElementById('end').hidden && /WIN/.test(doc.getElementById('endTitle').textContent) && doc.querySelectorAll('#rank .pt-row').length === 4);
   await tap(doc.getElementById('again'), { win });
   check('Play again starts a fresh game', doc.getElementById('end').hidden && win.__lms.g !== g && !win.__lms.g.over);
+  // Phex: "an APK build": the app (android/lms) is the shell's page on games/lms.html; a newer build
+  // shows Pointella's speech bubble, a tap asks the app to update (a fake window.Android here)
+  {
+    const upd = doc.getElementById('upd'), bub = () => upd.classList.contains('show');
+    check('no update bubble in a browser', !bub() && !win.__lmsUpd);
+    await win.diceUpdate({ latest: 10120, mine: 10120, build: 120, name: 'Last Man Standing' });
+    check('the same build shows nothing', !bub());
+    await win.diceUpdate({ latest: 10125, mine: 10120, build: 125, name: 'Last Man Standing' });
+    await until(bub, 1500);
+    check('a newer build: the speech bubble says so, with the build', bub() && /125/.test(upd.textContent), upd.textContent);
+    const ub = upd.getBoundingClientRect(), tb = doc.getElementById('top').getBoundingClientRect();
+    check('…under the top bar, on the screen', ub.top >= tb.bottom - 2 && ub.left >= 0 && ub.right <= win.innerWidth + 1, `${ub.top|0},${ub.left|0},${ub.right|0} top ${tb.bottom|0} w ${win.innerWidth}`);
+    const calls = [];
+    win.Android = { update: () => calls.push('update') };
+    await tap(upd, { win });
+    check('a tap asks the app to update', calls.join() === 'update', calls.join());
+    delete win.Android;
+    const gradle = await (await fetch('../android/lms/build.gradle.kts')).text();
+    const res = await (await fetch('../android/lms/src/main/res/values/dice.xml')).text();
+    const ci = await (await fetch('../.github/workflows/android-overlay.yml')).text();
+    const sets = await (await fetch('../android/settings.gradle.kts')).text();
+    check('the app is its own module with its own app id', /":lms"/.test(sets) && gradle.includes('applicationId = "com.phex.pointella.lms"'));
+    check('…which opens games/lms.html and updates from release lms', res.includes('>games/lms.html<') && res.includes('>lms<') && res.includes('>pointella-lms.apk<'));
+    check('…and the build checks its page and publishes pointella-lms.apk', ci.includes('check-web.mjs android/lms/build/generated/web/web games/lms.html') && ci.includes('gh release create lms pointella-lms.apk') && /FILES="[^"]*pointella-lms\.apk/.test(ci));
+  }
   check('no errors in the page', !(win.caught ?? []).length);
   frame.remove();
 

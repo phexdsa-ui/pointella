@@ -2,7 +2,8 @@
 # shell = what they share) and puts the APKs where a phone can download them:
 #   main     -> release "app" (pointella.apk; was "overlay" before 2026-12-08)
 #               and releases "dice" (pointella-dice.apk) and "dice-tower"
-#               (pointella-tower.apk, the dice flavours), and release "packs"
+#               (pointella-tower.apk, the dice flavours), release "lms"
+#               (pointella-lms.apk, Last Man Standing), and release "packs"
 #               (one zip per pack of packs/ + packs.json, Settings › Packs)
 #   branches -> pre-release "preview-<branch>" with both APKs (one per branch,
 #               replaced on every build of that branch; claude/ is left out of
@@ -93,6 +94,10 @@ jobs:
       - name: Check the app's pages
         run: node android/tools/check-web.mjs android/app/build/generated/web/web
 
+      # The same for Last Man Standing's app (android/lms): its one page.
+      - name: Check Last Man Standing's page
+        run: node android/tools/check-web.mjs android/lms/build/generated/web/web games/lms.html
+
       # Add-ons downloaded on their own (packs/, Packs.java): a zip each + the catalog.
       - name: Build packs
         run: python3 -I android/tools/build-packs.py packs packs-out
@@ -102,6 +107,7 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk pointella.apk
           cp android/dice/build/outputs/apk/crosses/debug/dice-crosses-debug.apk pointella-dice.apk
           cp android/dice/build/outputs/apk/tower/debug/dice-tower-debug.apk pointella-tower.apk
+          cp android/lms/build/outputs/apk/debug/lms-debug.apk pointella-lms.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -110,6 +116,7 @@ jobs:
             pointella.apk
             pointella-dice.apk
             pointella-tower.apk
+            pointella-lms.apk
             packs-out/*
 
       - name: Publish for download
@@ -131,8 +138,12 @@ jobs:
             gh release create dice-tower pointella-tower.apk --latest=false \
               --target "$GITHUB_SHA" --title "Pointella Tower" \
               --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the app reads this to offer updates). On the phone: download pointella-tower.apk, open it and allow installing from this source. It opens on the tower table: two D20s (🐾 crit, 20 fumble) and a D6 set; ⌂ shows all games and the editor."
+            gh release delete lms --cleanup-tag --yes || true
+            gh release create lms pointella-lms.apk --latest=false \
+              --target "$GITHUB_SHA" --title "Last Man Standing" \
+              --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the app reads this to offer updates). On the phone: download pointella-lms.apk, open it and allow installing from this source. It opens on the setup: pick your fleets and how many a team, then play against bots."
           else
-            SLUG=$(echo "${GITHUB_REF_NAME#claude/}" | tr -c 'A-Za-z0-9._\n-' '-'); TAG="preview-${SLUG}"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"; FILES="pointella.apk pointella-dice.apk pointella-tower.apk"
+            SLUG=$(echo "${GITHUB_REF_NAME#claude/}" | tr -c 'A-Za-z0-9._\n-' '-'); TAG="preview-${SLUG}"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"; FILES="pointella.apk pointella-dice.apk pointella-tower.apk pointella-lms.apk"
           fi
           gh release delete "$TAG" --cleanup-tag --yes || true
           gh release create "$TAG" $FILES $PRE --latest=false \
