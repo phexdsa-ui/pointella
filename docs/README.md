@@ -2,8 +2,9 @@
 
 What Pointella should look like and how its parts behave, written down from
 the choices Phex made. Code tells you what is; these tell you what was
-meant. Read the doc for the part you touch before changing it, and update
-it in the same pull request when a choice changes.
+meant. Read the doc for the part you touch before changing it. Every pull
+request keeps these true and extends them: what to update is listed in
+[CLAUDE.md](../CLAUDE.md#design-docs-keep-them-growing).
 
 | Doc | What it covers |
 | --- | --- |

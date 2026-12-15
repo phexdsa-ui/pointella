@@ -80,10 +80,27 @@ JS in `ui/brand.js`) instead of new colours. Read it before styling anything.
   art and the mock-ups in `docs/mocks/` are reserved: list new identity art
   in `NOTICE.md`.
 
-## Design docs
+## Design docs: keep them growing
 
 Read the doc for the part you touch before changing it. The index is
 [docs/README.md](docs/README.md): brand, rings, playfield, dice table,
 mini-games, Last Man Standing (rules, performance, online server), the
-mock-ups, and [docs/gaps.md](docs/gaps.md), the open leftovers. When a thread
-ends with something left open, add it to `docs/gaps.md`.
+mock-ups, and [docs/gaps.md](docs/gaps.md), the open leftovers.
+
+The docs are part of the work, like tests. Every pull request keeps them
+true, in the same pull request:
+
+- **A change to how something looks or behaves**: update its doc in
+  `docs/`. A rule or choice Phex gives goes in with Phex's words where they
+  are short; a choice made while building is marked as one, so Phex can
+  confirm it.
+- **A new feature, game or screen**: add a doc for it (or a section in the
+  nearest one) and list it in `docs/README.md`.
+- **A mock-up Phex picks from**: add it to `docs/mocks/<subject>/` as a
+  scaled JPEG, list it in `docs/mocks/README.md`, and link it from the doc.
+- **A rule that holds for the whole repo** (how to test, build, name, lay
+  out files): add it to this file.
+- **Something left open** (not tried on a phone, waiting on Phex, a flaky
+  check, a known bug): add it to `docs/gaps.md`; remove the line in the
+  pull request that closes it.
+- Say in the pull request which docs changed, or why none needed to.
