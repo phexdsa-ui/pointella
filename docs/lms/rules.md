@@ -115,6 +115,27 @@ while building, open to change; Phex has not confirmed these).
     side (server thread), and the Online tab gets a Chill world button once
     that call exists.
 
+### Boss fights (chill)
+
+- **Phex**: "in chill mode the monsters also need aid from "family". classic
+  boss fights", then "fine do it" on the mock
+  ([../mocks/lms/battles.jpg](../mocks/lms/battles.jpg)).
+- **choice** (my numbers, open to change), in the rules tick, `g.rand` only,
+  in `g.save` / `g.load`, RULES_VERSION 5:
+  - At 2/3 and 1/3 of its health a monster calls `kinN` (3) of its family
+    (`m.kin`, `m.phase`): krakenlings, little maws, wyrmlings, guards,
+    spiderlings, floating eyes. Each has `kinHp` (8%) of the boss's health.
+  - While any of them stands, `kinShare` (70%) of the fleets' damage hits them
+    first, and each one adds `kinDps` (25%) to the boss's damage.
+  - Below `rageAt` (20%) it rages (`m.rage`): `rage` (1.5x) damage, a red glow,
+    its name shows "· RAGE".
+  - Beaten, or healed whole when left alone, its family goes home and it
+    calms down (`familyGone`). Battle games have no family and no rage.
+  - On the map: the family circles the boss at `kinR` and shoots at the fleets;
+    the health ring marks 1/3 and 2/3; the boss's name shows once it is hurt
+    (THE ELDER KRAKEN, THE HIVE MOTHER, ...); a call is a ring of dots and a
+    shout ("KRAKENLINGS!").
+
 ## Controls and screens
 
 - **HUD, from Phex's sketch** (landscape): the minimap sits in the **top right
@@ -150,6 +171,23 @@ while building, open to change; Phex has not confirmed these).
 ![Setup](../mocks/lms/setup.jpg)
 
 ## Looks
+
+### Battle animations
+
+**Phex**: "i need some serious battle animations (missilies, energy bursts,
+...). especially the monsters". Built from the mock
+([../mocks/lms/battles.jpg](../mocks/lms/battles.jpg)) in
+`games/lms/battle-fx.js`; no game state, all off the clock:
+
+- Darts fire homing missiles with smoke trails, bursting where they land.
+- Lances charge (dots drawn in) and then fire an energy burst: a wavy stream
+  of dots that lands as a ring.
+- Wards in their effect raise a hexagon shield of dots round the fleet.
+- A besieged mothership fires amber tracers at the fleets round it.
+- Each monster has its own attack on the fleet it goes for: the kraken's arm
+  slam and shockwave, the maw's pull, the wyrm's fire cone, the hive's diving
+  drones, the spider's web and venom, the watcher's charged sweeping beam.
+- Shots show from zoom 0.12 in; further out, battles stay plain dots.
 
 Lit dot spheres for motherships in the living dice looks (Bloom, Clockwork,
 Poison, Mimic; Frost shield, Ember beaten), constellation fleets with lit
