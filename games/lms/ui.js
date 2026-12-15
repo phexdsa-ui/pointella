@@ -21,6 +21,7 @@ import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
 import { drawFleetPreview, FLAG_COLOUR, drawMothership, TEAM_LOOKS } from './looks.js';
 import { BRAND } from '../../ui/brand.js';
+import { dotIcon } from './icons.js';
 import { createGuide } from './guide.js';
 
 const q = new URLSearchParams(location.search);
@@ -44,6 +45,7 @@ function newGame(seed, setup = SETUP, size = teamSize) {
   view.field.wipe(1);
   focusHome();
   buildSide();
+  selectAll();
   mode = null;
   seenHelp.clear(); askShown?.clear?.(); camAsk = { list: [], i: 0, t: 0 };
   $('asks').replaceChildren();
@@ -69,6 +71,11 @@ function hint(text, ms = 2200) {
 }
 const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on'); };
 
+// ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
+const HUD_ICONS = { 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', homeAll: 'home', boostAll: 'boost', all: 'all' };
+for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
+
 // ---------- the sidebar ----------
 const STATE_WORD = { home: 'home', move: 'flying', hold: 'waiting', battle: 'fight' };
 let swipe = null;
@@ -79,8 +86,7 @@ function buildSide() {
     const row = document.createElement('div');
     row.className = 'row';
     row.dataset.fid = f.id;
-    row.innerHTML = `<button class="fl" data-fid="${f.id}"><span class="no">${f.idx + 1}</span><span class="ic"></span><span class="n"></span><span class="st"></span></button>
-      <div class="mini"><button class="boost" title="Speed up">⚡<i class="cd"></i></button><button class="ret" title="Retreat: home in ${RULES.retreatS} s, lose 10%">⤺</button></div>`;
+    row.innerHTML = `<button class="fl" data-fid="${f.id}"><span class="no">${f.idx + 1}</span><span class="ic"></span><span class="n"></span><span class="st"></span></button>`;
     side.append(row);
     const disc = row.querySelector('.fl');
     let held = null;
@@ -124,8 +130,6 @@ function buildSide() {
     disc.addEventListener('pointerup', up);
     disc.addEventListener('pointercancel', () => { clearTimeout(held); held = null; swipe = null; });
     disc.addEventListener('click', (e) => e.preventDefault());
-    row.querySelector('.boost').addEventListener('click', () => { const r = g.boost(ME, f.id); if (!r.ok) hint(`Fleet ${f.idx + 1}: ${r.why}`); else hint(`Fleet ${f.idx + 1}: speed up`); });
-    row.querySelector('.ret').addEventListener('click', () => { const r = g.retreat(ME, f.id); if (!r.ok) hint(`Fleet ${f.idx + 1}: ${r.why}`); else hint(`Fleet ${f.idx + 1} retreats: home in ${RULES.retreatS} s`); });
   }
   updateSide();
 }
@@ -171,18 +175,22 @@ function updateSide() {
     disc.classList.toggle('sel', view.selected.has(f.id));
     disc.classList.toggle('empty', f.ships <= 0);
     disc.dataset.state = f.retreat > 0 ? 'retreat' : f.battle ? 'battle' : f.state;
-    disc.querySelector('.ic').textContent = TYPES[f.type].icon;
-    disc.querySelector('.ic').style.color = '';
+    const ic = disc.querySelector('.ic');
+    if (ic.dataset.icon !== f.type) dotIcon(ic, f.type);
     disc.querySelector('.n').textContent = f.ships;
-    disc.querySelector('.st').textContent = f.retreat > 0 ? `⤺ ${f.retreat.toFixed(1)}` : f.battle && f.state === 'home' ? 'defend' : STATE_WORD[f.state];
-    disc.title = `Fleet ${f.idx + 1}: ${f.ships} ${TYPES[f.type].name}`;
-    const b = row.querySelector('.boost'), cdLeft = Math.max(0, f.boostReady - g.T) / RULES.boostCd;
-    b.querySelector('.cd').style.setProperty('--left', cdLeft.toFixed(3));
-    b.disabled = f.state === 'home' || f.state === 'battle';
-    b.classList.toggle('on', g.T < f.boostUntil);
-    const r = row.querySelector('.ret');
-    r.disabled = f.state === 'home' || f.retreat > 0;
+    disc.classList.toggle('fast', g.T < f.boostUntil);
+    const word = f.retreat > 0 ? `retreat ${f.retreat.toFixed(1)} s` : f.battle && f.state === 'home' ? 'defend' : STATE_WORD[f.state];
+    disc.querySelector('.st').title = word;
+    disc.title = `Fleet ${f.idx + 1}: ${f.ships} ${TYPES[f.type].name}, ${word}`;
   }
+  const mine = g.P(ME).fleets;
+  $('all').classList.toggle('on', mine.length > 0 && mine.filter((f) => f.ships > 0).every((f) => view.selected.has(f.id)));
+}
+// Phex: "all fleets should be preselected": a new game starts with every fleet in the group
+function selectAll() {
+  view.selected.clear();
+  for (const f of g.P(ME).fleets) if (f.ships > 0) view.selected.add(f.id);
+  updateSide();
 }
 $('all').addEventListener('click', () => {
   const can = g.P(ME).fleets.filter((f) => f.ships > 0 && !f.battle && f.retreat <= 0);
@@ -210,19 +218,19 @@ function ringItems(f) {
   const next = TYPE_IDS[(TYPE_IDS.indexOf(f.type) + 1) % TYPE_IDS.length];
   const flying = f.state === 'move' || f.state === 'hold';
   return [
-    { id: 'sel', icon: view.selected.has(f.id) ? '✓' : '○', label: view.selected.has(f.id) ? 'In group' : 'Group', on: view.selected.has(f.id),
+    { id: 'sel', icon: view.selected.has(f.id) ? 'group' : 'ungroup', label: view.selected.has(f.id) ? 'In group' : 'Group', on: view.selected.has(f.id),
       run: () => { toggle(f); } },
-    { id: 'send', icon: '🎯', label: 'Send', off: f.ships <= 0 || f.retreat > 0 || f.state === 'battle',
+    { id: 'send', icon: 'send', label: 'Send', off: f.ships <= 0 || f.retreat > 0 || f.state === 'battle',
       run: () => { view.selected.clear(); view.selected.add(f.id); updateSide(); hint(`Fleet ${f.idx + 1}: tap the map`, 1600); closeRing(); } },
-    { id: 'home', icon: '⌂', label: 'Home', off: f.state === 'home' || f.retreat > 0 || f.state === 'battle',
+    { id: 'home', icon: 'home', label: 'Home', off: f.state === 'home' || f.retreat > 0 || f.state === 'battle',
       run: () => { const r = g.send(ME, [f.id], { kind: 'home' }); hint(r.ok ? `Fleet ${f.idx + 1}: coming home` : `Fleet ${f.idx + 1}: ${r.why}`); updateSide(); } },
-    { id: 'ret', icon: '⤺', label: 'Retreat', off: f.state === 'home' || f.retreat > 0,
+    { id: 'ret', icon: 'retreat', label: 'Retreat', off: f.state === 'home' || f.retreat > 0,
       run: () => { const r = g.retreat(ME, f.id); hint(r.ok ? `Fleet ${f.idx + 1} retreats: home in ${RULES.retreatS} s` : `Fleet ${f.idx + 1}: ${r.why}`); updateSide(); } },
-    { id: 'boost', icon: '⚡', label: g.T < f.boostReady && flying ? `${Math.ceil(f.boostReady - g.T)} s` : 'Speed', off: !flying || g.T < f.boostReady,
+    { id: 'boost', icon: 'boost', label: g.T < f.boostReady && flying ? `${Math.ceil(f.boostReady - g.T)} s` : 'Speed', off: !flying || g.T < f.boostReady,
       run: () => boostFleets([f]) },
-    { id: 'type', icon: TYPES[next].icon, label: TYPES[next].name, off: f.state !== 'home' || !!f.battle,
+    { id: 'type', icon: next, label: TYPES[next].name, off: f.state !== 'home' || !!f.battle,
       run: () => cycleType(f) },
-    { id: 'close', icon: '✕', label: 'Close', run: () => closeRing() },
+    { id: 'close', icon: 'close', label: 'Close', run: () => closeRing() },
   ];
 }
 function openRing(f) {
@@ -238,7 +246,7 @@ function openRing(f) {
     b.className = 'pt-disc'; b.dataset.id = it.id;
     b.style.setProperty('--x', Math.cos(a).toFixed(3)); b.style.setProperty('--y', Math.sin(a).toFixed(3));
     b.style.animationDelay = `${i * 25}ms`;
-    b.innerHTML = '<b></b><span></span>';
+    b.innerHTML = '<span></span>';
     b.addEventListener('click', (e) => { e.stopPropagation(); const now = ringItems(g.F(ringFid)).find((x) => x.id === it.id); if (now && !now.off) now.run(); updateRing(); });
     box.append(b);
   });
@@ -253,7 +261,8 @@ function updateRing(t = 0) {
   for (const it of ringItems(f)) {
     const b = box.querySelector(`[data-id="${it.id}"]`);
     if (!b) continue;
-    b.querySelector('b').textContent = it.icon; b.querySelector('span').textContent = it.label;
+    if (b.dataset.icon !== it.icon) dotIcon(b, it.icon);
+    b.querySelector('span').textContent = it.label;
     b.disabled = !!it.off; b.classList.toggle('on', !!it.on);
   }
   box.querySelector('.mid').textContent = String(f.idx + 1);
@@ -379,6 +388,7 @@ function updateAsks() {
     el.dataset.pid = String(p.id); el.dataset.kind = h.kind; el.dataset.until = String(g.T + ASK_S);
     el.title = `${g.P(h.from).name}: ${h.kind === 'defend' ? 'help, we are attacked!' : 'attack with us!'}`;
     el.innerHTML = `<span class="who"><canvas width="44" height="44"></canvas><b>${h.kind === 'defend' ? '🛡' : '⚔'}</b></span><button class="pt-disc look" title="Look there and mark him">🎯</button><span class="far"></span>`;
+    dotIcon(el.querySelector('.look'), 'target');
     el.querySelector('.look').addEventListener('click', () => markAsk(el, p.id));
     $('asks').append(el);
   }
@@ -598,8 +608,18 @@ function showTeamSize() {
   const m = mapFor(teamSize);
   $('teamN').value = String(teamSize);
   $('teamNOut').textContent = teamSize;
+  for (const b of $('teamPresets').children) b.classList.toggle('on', Number(b.dataset.n) === teamSize);
   $('teamAbout').textContent = `${teamSize * 4} motherships · map ${(m.R * 2 / 1000).toFixed(1)}k across${m.s !== 1 ? ` (×${(m.s).toFixed(1)})` : ''} · ${Math.round(m.gameS / 60)} min`;
 }
+// quick picks under the slider (Phex: "nice player number bracket blibs (keep the slider too)"): more dots, bigger games
+const TEAM_PRESETS = [2, 4, 10, 25, 50, 100];
+TEAM_PRESETS.forEach((n, i) => {
+  const b = document.createElement('button');
+  b.className = 'pt-chip'; b.dataset.n = String(n); b.title = `${n} a team, ${n * 4} motherships`;
+  b.innerHTML = `<span class="blips">${'<i></i>'.repeat(2 * (i + 1))}</span>${n}`;
+  b.addEventListener('click', () => setTeamSize(n));
+  $('teamPresets').appendChild(b);
+});
 function setTeamSize(n) {
   n = Math.max(RULES.minTeam, Math.min(RULES.maxTeam, Math.round(n)));
   if (n === teamSize) { showTeamSize(); return; }
@@ -876,6 +896,7 @@ function loop(now) {
 function showTab(id) {
   for (const b of document.querySelectorAll('#tabs [data-tab]')) { const on = b.dataset.tab === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
   for (const t of document.querySelectorAll('#start .tab')) { const on = t.dataset.tab === id; t.classList.toggle('on', on); t.hidden = !on; }
+  $('setupFoot').hidden = id !== 'setup';
 }
 for (const b of document.querySelectorAll('#tabs [data-tab]')) b.addEventListener('click', () => showTab(b.dataset.tab));
 const guide = createGuide({ stage: $('guideStage'), name: $('guideName'), about: $('guideAbout'), count: $('guideCount'), chips: $('guideChips'), prev: $('guidePrev'), next: $('guideNext') });
@@ -895,7 +916,7 @@ function toggleFull() {
 function showFull() {
   const b = $('cam-full');
   b.hidden = !fsCan();
-  b.textContent = fsOn() ? '🗗' : '⛶';
+  b.classList.toggle('on', fsOn()); b.title = fsOn() ? 'Leave fullscreen' : 'Fullscreen';
   b.title = fsOn() ? 'Leave fullscreen' : 'Fullscreen';
 }
 $('cam-full').addEventListener('click', () => { toggleFull(); setTimeout(showFull, 300); });
@@ -903,7 +924,7 @@ fsDoc.addEventListener('fullscreenchange', showFull);
 showFull();
 
 $('go').addEventListener('click', () => {
-  enterFull(); $('start').hidden = true; g.begin(); running = true; hint('Tip: 🌀 teleport once now, then send fleets with the sidebar', 4000); });
+  enterFull(); $('start').hidden = true; g.begin(); running = true; hint('Tip: teleport once now, then send fleets with the sidebar', 4000); });
 $('again').addEventListener('click', () => {
   enterFull();
   $('end').hidden = true; ended = false;

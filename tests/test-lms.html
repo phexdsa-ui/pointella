@@ -622,6 +622,33 @@ try {
   const at = (x, y) => L.view.toScreen(x, y);
   const disc = (i) => doc.querySelectorAll('#side .fl')[i];
   const refresh = () => L.refresh();
+  // Phex: "design some pointella style buttons in general? those simple icons dont fit" (picked look B, Constellation)
+  {
+    const want = { 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double', 'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', homeAll: 'home', boostAll: 'boost', all: 'all' };
+    await wait(200);
+    const lit = (cv, min = 80) => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > min) n++; return n; };
+    const wrong = Object.entries(want).filter(([id, key]) => { const b = doc.getElementById(id), cv = b.querySelector('canvas.di'); return !cv || b.dataset.icon !== key || (!b.hidden && b.offsetParent && lit(cv, 20) < 15); }).map(([id]) => id);
+    check('every HUD button wears its dot icon, drawn', !wrong.length, wrong.join(' '));
+    const glyphs = /[🌀⛨✸⬢×📣⌖🛰🎯⛶⌂⚡]/u;
+    check('…the old text signs are gone', !Object.keys(want).some((id) => glyphs.test(doc.getElementById(id).textContent)) && !/All/.test(doc.getElementById('all').textContent));
+    check('…each keeps a name for screen readers', Object.keys(want).every((id) => !!doc.getElementById(id).getAttribute('aria-label')));
+    check('the fleet discs show their ship type as dots', [0, 1, 2, 3, 4].every((i) => { const ic = disc(i).querySelector('.ic'); return ic.dataset.icon === me.fleets[i].type && !!ic.querySelector('canvas.di') && lit(ic.querySelector('canvas.di')) > 5; }));
+    const icons = await import('../games/lms/icons.js');
+    const cv = document.createElement('canvas'); cv.width = cv.height = 60; const cg = cv.getContext('2d');
+    const keysDrawn = Object.keys(icons.SHAPES).filter((k) => { cg.clearRect(0, 0, 60, 60); icons.drawIcon(cg, k, 30, 30, 50, 1); return lit(cv) > 30; });
+    check(`all ${Object.keys(icons.SHAPES).length} dot icons draw something`, keysDrawn.length === Object.keys(icons.SHAPES).length, Object.keys(icons.SHAPES).filter((k) => !keysDrawn.includes(k)).join(' '));
+    cg.clearRect(0, 0, 60, 60); icons.drawIcon(cg, 'boost', 30, 30, 50, 1); const full = lit(cv); let fullA = 0; { const d = cg.getImageData(0, 0, 60, 60).data; for (let i = 3; i < d.length; i += 4) fullA = Math.max(fullA, d[i]); }
+    cg.clearRect(0, 0, 60, 60); icons.drawIcon(cg, 'boost', 30, 30, 50, 1, true); let dimA = 0; { const d = cg.getImageData(0, 0, 60, 60).data; for (let i = 3; i < d.length; i += 4) dimA = Math.max(dimA, d[i]); }
+    check('…a button that can\'t be used draws its icon dim', dimA < fullA * 0.7 && full > 30, `max alpha ${dimA} vs ${fullA}`);
+  }
+  // Phex: "all fleets should be preselected"
+  check('a new game starts with all five fleets selected, All lit', L.view.selected.size === 5 && [0, 1, 2, 3, 4].every((i) => disc(i).classList.contains('sel')) && doc.getElementById('all').classList.contains('on'));
+  // Phex: "that sideframe ... needs a solution": no panel, just discs on the edge
+  const sideEl = doc.getElementById('side'), sideR = sideEl.getBoundingClientRect();
+  check('the sidebar has no frame: no panel colour, no border, and slim', win.getComputedStyle(sideEl).backgroundColor === 'rgba(0, 0, 0, 0)' && win.getComputedStyle(sideEl).borderTopWidth === '0px' && sideR.width <= 130);
+  check('…one disc a fleet, no extra ⚡ and ⤺ beside each', doc.querySelectorAll('#side .row').length === 5 && [...doc.querySelectorAll('#side .row')].every((r) => r.querySelectorAll('button').length === 1));
+  check('…home fleets show no state dot', win.getComputedStyle(disc(0).querySelector('.st')).display === 'none');
+  L.view.selected.clear(); refresh();
 
   // Phex: "select and unselect needs a different solution": a swipe along the discs picks a group
   const mid = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
@@ -635,10 +662,11 @@ try {
   check('a tap on a disc looks at that fleet', Math.hypot(L.view.cam.x - me.fleets[1].x, L.view.cam.y - me.fleets[1].y) < 2);
   check('…and opens its ring: group, send, home, retreat, speed, type, close', !ring().hidden && L.ringFid === me.fleets[1].id && [...ring().querySelectorAll('.pt-disc')].map((b) => b.dataset.id).join() === 'sel,send,home,ret,boost,type,close');
   check('…round the fleet on the map', (() => { const r = ring().getBoundingClientRect(), p = at(me.fleets[1].x, me.fleets[1].y); return Math.hypot(r.left - p.x, r.top - p.y) < 2; })());
+  check('…its discs wear dot icons: group, send, home, retreat, speed, the next type, close', [...ring().querySelectorAll('.pt-disc')].map((b) => b.dataset.icon).join() === `${L.view.selected.has(me.fleets[1].id) ? 'group' : 'ungroup'},send,home,retreat,boost,${['dart', 'lance', 'ward'][(['dart', 'lance', 'ward'].indexOf(me.fleets[1].type) + 1) % 3]},close` && [...ring().querySelectorAll('.pt-disc')].every((b) => b.querySelector('canvas.di')));
   check('…the tap selects nothing', L.view.selected.size === 3);
   check('…at home: no home, no retreat, no speed; the next type', rbtn('home').disabled && rbtn('ret').disabled && rbtn('boost').disabled && !rbtn('type').disabled);
   await tap(rbtn('sel'), { win }); refresh();
-  check('✓ takes it out of the group', !L.view.selected.has(me.fleets[1].id) && L.view.selected.size === 2 && rbtn('sel').textContent.includes('○'));
+  check('✓ takes it out of the group', !L.view.selected.has(me.fleets[1].id) && L.view.selected.size === 2 && rbtn('sel').dataset.icon === 'ungroup');
   await tap(rbtn('close'), { win });
   check('✕ closes the ring', ring().hidden && L.ringFid === null);
   check('tap two fleet discs: both selected', L.view.selected.size === 2 && disc(0).classList.contains('sel') && disc(2).classList.contains('sel'));
@@ -648,13 +676,14 @@ try {
   check('a tap on the map sends them there', me.fleets[0].state === 'move' && me.fleets[2].state === 'move' && me.fleets[1].state === 'home');
   L.running = true; L.speed = 4;
   await wait(300); refresh();
-  check('the sidebar shows them flying', disc(0).dataset.state === 'move' && /flying/.test(disc(0).querySelector('.st').textContent));
-  const boostBtn = doc.querySelectorAll('#side .boost')[0];
-  await tap(boostBtn, { win });
-  check('⚡ speeds fleet 1 up', g.T < me.fleets[0].boostUntil);
-  const retBtn = doc.querySelectorAll('#side .ret')[2];
-  await tap(retBtn, { win });
-  check('⤺ starts fleet 3\'s retreat', me.fleets[2].retreat > 0);
+  check('the sidebar shows them flying: a blue dot on the rim', disc(0).dataset.state === 'move' && win.getComputedStyle(disc(0).querySelector('.st')).display !== 'none' && /flying/.test(disc(0).title));
+  await tap(disc(0), { win }); await wait(400);
+  await tap(rbtn('boost'), { win }); refresh();
+  check('⚡ in its ring speeds fleet 1 up, and its disc glows amber', g.T < me.fleets[0].boostUntil && disc(0).classList.contains('fast'));
+  await tap(disc(2), { win }); await wait(400);
+  await tap(rbtn('ret'), { win });
+  check('⤺ in its ring starts fleet 3\'s retreat', me.fleets[2].retreat > 0);
+  if (!ring().hidden) await tap(rbtn('close'), { win });
   await until(() => me.fleets[2].state === 'home', 3000);
   check('…and it is home soon, 10% fewer', me.fleets[2].state === 'home' && me.fleets[2].ships === 18);
   L.speed = 1;
@@ -669,7 +698,7 @@ try {
   // hold a disc at home: next ship type
   const f2 = me.fleets[1], before = f2.type;
   await tap(disc(1), { win, hold: 700 }); refresh();
-  check('hold a disc at home: it changes ship type', f2.type !== before && disc(1).querySelector('.ic').textContent === TYPES[f2.type].icon);
+  check('hold a disc at home: it changes ship type', f2.type !== before && disc(1).querySelector('.ic').dataset.icon === f2.type);
   check('…and the hold does not select it', !L.view.selected.has(f2.id));
 
   // an enemy fleet: attack it
@@ -815,11 +844,11 @@ try {
     doc.exitFullscreen = () => { calls.push(['exit']); full = null; doc.dispatchEvent(new win.Event('fullscreenchange')); return Promise.resolve(); };
     L.showFull();
     const fb = doc.getElementById('cam-full');
-    check('⛶ shows on the left in a browser', !fb.hidden && fb.textContent === '⛶' && doc.getElementById('cams').contains(fb));
+    check('⛶ shows on the left in a browser', !fb.hidden && fb.dataset.icon === 'full' && !fb.classList.contains('on') && doc.getElementById('cams').contains(fb));
     await tap(fb, { win });
-    check('⛶ goes fullscreen, the browser\'s bars hidden', calls.length === 1 && calls[0][0] === 'enter' && calls[0][1] === 'hide' && fb.textContent === '🗗');
+    check('⛶ goes fullscreen, the browser\'s bars hidden', calls.length === 1 && calls[0][0] === 'enter' && calls[0][1] === 'hide' && fb.classList.contains('on'));
     await tap(fb, { win });
-    check('🗗 leaves it', calls.at(-1)[0] === 'exit' && fb.textContent === '⛶');
+    check('again leaves it', calls.at(-1)[0] === 'exit' && !fb.classList.contains('on'));
     win.Android = {}; L.showFull();
     check('in the app (already fullscreen) there is no ⛶', fb.hidden);
     delete win.Android; L.showFull();
@@ -923,8 +952,23 @@ try {
     const cv = ask.querySelector('.who canvas'), px = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
     let lit = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 60) lit++;
     check('…the picture is drawn', lit > 20, `${lit} px`);
+    // Phex: "the help request is overlapping, we need a HUD grid": each part in its own cell, on a phone lying and standing
+    const hudParts = ['top', 'side', 'skills', 'cams', 'minimap', 'asks'];
+    for (const [w, h] of [[820, 390], [412, 800], [360, 680]]) {
+      frame.style.width = w + 'px'; frame.style.height = h + 'px';
+      win.dispatchEvent(new win.Event('resize')); await wait(150);
+      const boxes = hudParts.map((id) => [id, doc.getElementById(id).getBoundingClientRect()]);
+      const clash = [];
+      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+        const [a, A] = boxes[i], [b, B] = boxes[j];
+        if (A.left < B.right - 1 && B.left < A.right - 1 && A.top < B.bottom - 1 && B.top < A.bottom - 1) clash.push(`${a}/${b}`);
+      }
+      const out = boxes.filter(([, r]) => r.left < -1 || r.top < -1 || r.right > w + 1 || r.bottom > h + 1).map(([id]) => id);
+      check(`HUD grid at ${w}×${h}: the ask, camera, fleets, skills, minimap and top bar never overlap, all on screen`, !clash.length && !out.length, clash.concat(out.map((x) => x + ' off screen')).join(' '));
+    }
+    frame.style.width = ''; frame.style.height = ''; win.dispatchEvent(new win.Event('resize')); await wait(150);
     const looks = ask.querySelectorAll('button');
-    check('…and one button: 🎯', looks.length === 1 && /🎯/.test(looks[0].textContent));
+    check('…and one button: 🎯', looks.length === 1 && looks[0].dataset.icon === 'target' && !!looks[0].querySelector('canvas.di'));
     check('no distance before it is marked', ask.querySelector('.far').textContent === '');
     // the map round him before the mark, for the amber check below (same spot, same zoom)
     const amberOnMap = async () => {
@@ -1024,6 +1068,10 @@ try {
     const ci = await (await fetch('../.github/workflows/android-overlay.yml')).text();
     const sets = await (await fetch('../android/settings.gradle.kts')).text();
     check('the app is its own module with its own app id', /":lms"/.test(sets) && gradle.includes('applicationId = "com.phex.pointella.lms"'));
+    const shellRes = await (await fetch('../android/shell/src/main/res/values/dice.xml')).text();
+    const act = await (await fetch('../android/shell/src/main/java/com/phex/dotface/DiceActivity.java')).text();
+    // Phex: "you see the android bar on the side?" (the app showed the navigation bar)
+    check('the app hides the status and navigation bars (the dice apps keep theirs)', /<bool name="dice_immersive">true<\/bool>/.test(res) && /<bool name="dice_immersive">false<\/bool>/.test(shellRes) && /systemBars\(\)/.test(act) && /BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE/.test(act) && /onWindowFocusChanged/.test(act));
     check('…which opens games/lms.html and updates from release lms', res.includes('>games/lms.html<') && res.includes('>lms<') && res.includes('>pointella-lms.apk<'));
     check('…and the build checks its page and publishes pointella-lms.apk', ci.includes('check-web.mjs android/lms/build/generated/web/web games/lms.html') && ci.includes('gh release create lms pointella-lms.apk') && /FILES="[^"]*pointella-lms\.apk/.test(ci));
   }
@@ -1050,6 +1098,15 @@ try {
     check('…and down to 2', sw.__lms.g.players.length === 8 && sw.__lms.g.R < 4800);
     for (let i = 0; i < 2; i++) await tap(sd.getElementById('teamPlus'), { win: sw });
     check('back to four with +', sw.__lms.g.players.length === 16);
+    const presets = [...sd.querySelectorAll('#teamPresets .pt-chip')];
+    check('quick picks under the slider: 2, 4, 10, 25, 50, 100, more dots each', presets.map((b) => b.textContent).join() === '2,4,10,25,50,100' && presets.every((b, i) => b.querySelectorAll('.blips i').length === 2 * (i + 1)) && sd.getElementById('teamN').getClientRects().length > 0);
+    check('…the one in use is lit (4)', presets.filter((b) => b.classList.contains('on')).map((b) => b.dataset.n).join() === '4');
+    await tap(presets[3], { win: sw });
+    check('tap 25: 100 motherships, the slider and number follow, 25 is lit', sw.__lms.g.players.length === 100 && slider.value === '25' && sd.getElementById('teamNOut').textContent === '25' && presets[3].classList.contains('on') && !presets[1].classList.contains('on'));
+    await tap(sd.getElementById('teamPlus'), { win: sw });
+    check('…+ to 26: no quick pick lit', !presets.some((b) => b.classList.contains('on')));
+    await tap(presets[1], { win: sw });
+    check('tap 4: back to 16 motherships', sw.__lms.g.players.length === 16 && presets[1].classList.contains('on'));
     const f0 = S.g.P(0).fleets[0], row = sd.querySelectorAll('#setup .srow')[0];
     const t0 = f0.type, fl0 = f0.flag;
     await tap(row.querySelector('.ty'), { win: sw });
@@ -1066,10 +1123,18 @@ try {
     const tabs = [...sd.querySelectorAll('#tabs [data-tab]')], panel = (id) => sd.querySelector(`#start .tab[data-tab="${id}"]`);
     const shown = (el) => !!el && !el.hidden && el.getClientRects().length > 0;
     check('the start menu has tabs: Setup first, then How to play, Help and Guide', tabs.map((b) => b.dataset.tab).join() === 'setup,play,help,guide' && tabs[0].classList.contains('on'));
-    check('…Setup shows the players a team, the fleets, the preview and Start', ['teamRow', 'setup', 'hero', 'go'].every((id) => shown(sd.getElementById(id)) && panel('setup').contains(sd.getElementById(id))));
+    check('…Setup shows the players a team, the fleets, the preview and Start', ['teamRow', 'setup', 'hero'].every((id) => shown(sd.getElementById(id)) && panel('setup').contains(sd.getElementById(id))) && shown(sd.getElementById('go')));
+    // Phex: "can it be that the page takes the wrong size? (start button off screen)" (a phone upright, 412×780 with the browser's bar)
+    {
+      sf.style.width = '412px'; sf.style.height = '700px';
+      await wait(200);
+      const gb = sd.getElementById('go').getBoundingClientRect();
+      check('a phone upright: Start on the screen without scrolling', gb.top >= 0 && gb.bottom <= 700 && gb.height > 20, `${gb.top | 0}..${gb.bottom | 0}`);
+      sf.style.width = ''; sf.style.height = '';
+    }
     check('…and no long texts', !shown(panel('play')) && !shown(panel('help')) && !/tap the map|Bonuses lie|Orbs lie/.test(panel('setup').textContent));
     await tap(tabs[1], { win: sw });
-    check('How to play: the rules and the ship types, the setup hidden', shown(panel('play')) && !shown(panel('setup')) && /tap the map/.test(panel('play').textContent) && shown(sd.getElementById('types')) && tabs[1].classList.contains('on') && !tabs[0].classList.contains('on'));
+    check('How to play: the rules and the ship types, the setup and Start hidden', !shown(sd.getElementById('go')) && shown(panel('play')) && !shown(panel('setup')) && /tap the map/.test(panel('play').textContent) && shown(sd.getElementById('types')) && tabs[1].classList.contains('on') && !tabs[0].classList.contains('on'));
     await tap(tabs[2], { win: sw });
     check('Help: the controls, the asks, the minimap, bonuses and orbs', shown(panel('help')) && !shown(panel('play')) && ['⚡', '🛰', 'minimap', '🛡', 'Bonuses', 'Orbs'].every((w) => panel('help').textContent.includes(w)));
     // Phex: "add some detailed help page presenting each object. same kind together to switch through with

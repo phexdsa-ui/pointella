@@ -5,4 +5,6 @@
     <string name="dice_page" translatable="false">games/lms.html</string>
     <string name="dice_release" translatable="false">lms</string>
     <string name="dice_apk" translatable="false">pointella-lms.apk</string>
+    <!-- The whole screen for the map: no status or navigation bar (Phex 2026-12-15). -->
+    <bool name="dice_immersive">true</bool>
 </resources>

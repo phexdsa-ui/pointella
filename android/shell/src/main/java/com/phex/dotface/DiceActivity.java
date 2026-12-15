@@ -3,10 +3,14 @@ package com.phex.dotface;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -78,9 +82,36 @@ public class DiceActivity extends Activity {
             return insets.consumeSystemWindowInsets();
         });
         setContentView(root);
+        immersive();
         web.loadUrl(WebAssets.ROOT + getString(R.string.dice_page));
         SelfUpdate.listener = progress; // Android's answer (cancelled, failed) comes later
         checkUpdate();
+    }
+
+    /**
+     * R.bool.dice_immersive (Last Man Standing): the status and navigation bars
+     * hide, a swipe from an edge shows them for a moment. Again whenever the
+     * window gets the focus back (Android brings them back after a dialog).
+     */
+    private void immersive() {
+        if (!getResources().getBoolean(R.bool.dice_immersive)) return;
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                c.hide(WindowInsets.Type.systemBars());
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) immersive();
     }
 
     /** The dice app looks for a newer build of itself, quietly (no network: no answer). */
