@@ -166,20 +166,24 @@ try {
   check('a wrong code says so', await until(() => /no room with that code/.test($('netSay').textContent)));
 
   section('a room for friends');
-  $('netSizes').querySelector('[data-n="2"]').click();
+  // the online picks match the Setup's, one row, without 2 and 100 (Phex: "get rid of the slider and the 2";
+  // 100 a team is more motherships than the server takes)
+  check('Players a team online: 4 10 25 50, in one row', [...$('netSizes').children].map((b) => b.dataset.n).join(' ') === '4 10 25 50'
+    && new Set([...$('netSizes').children].map((b) => Math.round(b.getBoundingClientRect().top))).size === 1);
+  $('netSizes').querySelector('[data-n="4"]').click();
   $('netMake').click();
   await until(() => L.net, 5000);
   const code = await until(() => /^[A-Z]{4}$/.test($('roomName').textContent) && $('roomName').textContent);
-  check('New room shows its code, the size picked, and Start for the host', !!code && server().players.length === 8 && L.g === L.net.g && await until(() => $('go').textContent === 'Start now' && !$('go').disabled) && shown('go'));
+  check('New room shows its code, the size picked, and Start for the host', !!code && server().players.length === 16 && L.g === L.net.g && await until(() => $('go').textContent === 'Start now' && !$('go').disabled) && shown('go'));
   check('your name and seat are on the server', server().P(L.ME)?.name === 'Ann' && server().P(L.ME).bot === false);
   const carl = other();
   carl.say({ t: 'join', code, name: 'Carl' });
   await until(() => /Carl/.test($('roomTeams').textContent));
   const team = server().P(carl.pid).team, box = () => $('roomTeams').querySelector(`[data-team="${team}"]`);
-  check('a friend with the code appears on their team', /Carl/.test(box().textContent) && /1 bot$/.test(box().textContent));
+  check('a friend with the code appears on their team', /Carl/.test(box().textContent) && /3 bots$/.test(box().textContent));
   box().click();
   await until(() => L.g.P(L.ME).team === team);
-  check('a tap on a team moves you there', L.g.P(L.ME).team === team && server().P(L.ME).name === 'Ann' && await until(() => /Ann \(you\)/.test(box().textContent) && /0 bots$/.test(box().textContent)) && box().classList.contains('on'));
+  check('a tap on a team moves you there', L.g.P(L.ME).team === team && server().P(L.ME).name === 'Ann' && await until(() => /Ann \(you\)/.test(box().textContent) && /2 bots$/.test(box().textContent)) && box().classList.contains('on'));
   carl.say({ t: 'go' });
   await wait(300);
   check('only the host can start it', server().phase === 'setup');

@@ -291,8 +291,8 @@
     color: var(--ink); font: 500 15px/1 var(--font-text); user-select: text; -webkit-user-select: text; touch-action: auto; box-sizing: border-box; }
   .netRow input:focus { outline: none; border-color: var(--dot); box-shadow: var(--glow-dot); }
   #netCode { text-transform: uppercase; text-align: center; padding: 0 6px; font: 400 16px/1 var(--font-display); }
-  #netSizes { display: flex; flex-wrap: wrap; gap: 5px; }
-  #netSizes .pt-chip { height: 28px; padding: 0 10px; color: var(--ink-muted); font: 400 13px/1 var(--font-display); cursor: pointer; }
+  #netSizes { display: flex; flex-wrap: nowrap; gap: 5px; min-width: 0; }
+  #netSizes .pt-chip { flex: 1 1 auto; min-width: 0; justify-content: center; height: 28px; padding: 0 8px; color: var(--ink-muted); font: 400 13px/1 var(--font-display); cursor: pointer; }
   #netSizes .pt-chip.on { color: var(--ink); border-color: var(--dot); box-shadow: var(--glow-dot); }
   #netQuick { width: 100%; }
   #netList { display: grid; gap: 6px; }
