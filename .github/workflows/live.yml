@@ -1,0 +1,20 @@
+# A push to live is a release of Last Man Standing. Render deploys it by itself
+# (render.yaml), the app is built by android-overlay.yml. The site is published
+# from main only (GitHub's rule for github-pages), so ask for that run here.
+name: Live
+
+on:
+  push:
+    branches: [live]
+
+permissions:
+  actions: write
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the site with the new release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main

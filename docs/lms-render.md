@@ -1,5 +1,27 @@
 # Last Man Standing server on Render (free)
 
+## Live and newest
+
+Players only ever get what is on the `live` branch. Merging to `main` changes
+nothing for them.
+
+| | From | Where |
+| --- | --- | --- |
+| Server | `live` | `pointella-lms` on Render (`render.yaml`) |
+| Game page | `live` | `https://phexdsa-ui.github.io/pointella/lms/`; the old link, `games/lms.html`, sends players there |
+| App | `live` | release `lms` (`pointella-lms.apk`) |
+| Newest page | `main` | `games/lms.html?dev`, and the test pages |
+
+**A release** is a pull request from `main` to `live`; Phex merges it. Server,
+page and app then update by themselves within a few minutes. The Render deploy
+still ends running matches, so release when `/health` shows 0 people. `live`
+takes nothing but merges from `main`.
+
+`server/live-site.sh` puts the released game into the site, `live.yml` starts
+that run after a push to `live`.
+
+## Hosting
+
 Fallback host while Oracle has no free Ampere capacity. The blueprint is
 `render.yaml` at the repo root. Free plan only: no card, no upgrades.
 
@@ -8,14 +30,16 @@ Fallback host while Oracle has no free Ampere capacity. The blueprint is
 1. render.com › Dashboard › **New** › **Blueprint**.
 2. **Connect GitHub** if asked, and give the Render app access to
    `phexdsa-ui/pointella` (only this repo is enough).
-3. Pick `pointella`, branch `main`. Render reads `render.yaml` and shows one
+3. Pick `pointella`, branch `main` (where Render reads the blueprint; the
+   service itself follows `live`). Render reads `render.yaml` and shows one
    service, `pointella-lms` (Free, Frankfurt). **Apply**.
 4. First build takes a few minutes. When it is live, open
    `https://pointella-lms.onrender.com/health`: it should answer OK.
    If the name was taken Render adds a suffix: use the URL the dashboard shows.
 
-After that every merge to `main` that touches `server/lms/` or `games/lms/`
-deploys by itself (also `ui/`, `src/` and `games/lms.html`, which it serves).
+After that every release (a merge to `live`) that touches `server/` or
+`games/lms/` deploys by itself (also `ui/`, `src/` and `games/lms.html`,
+which it serves).
 
 ## URL for the game
 
@@ -40,5 +64,6 @@ phexdsa-ui.github.io and the app may connect; other origins go in `ORIGINS`
   always on fits).
 - No persistent disk. The server writes nothing and keeps matches in memory,
   so a restart or deploy ends running matches.
-- 512 MB RAM, 0.1 CPU: small matches with bots, not 100 a team.
+- 512 MB RAM, 0.1 CPU. Measured 2026-12-15: 50 a team at full speed, 100 a
+  team at 12.6 of 20 ticks a second, so `MAX_SEATS` is 200.
 - Render may restart a free service at any time; deploys drop open sockets.

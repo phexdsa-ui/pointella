@@ -2,9 +2,9 @@
 # shell = what they share) and puts the APKs where a phone can download them:
 #   main     -> release "app" (pointella.apk; was "overlay" before 2026-12-08)
 #               and releases "dice" (pointella-dice.apk) and "dice-tower"
-#               (pointella-tower.apk, the dice flavours), release "lms"
-#               (pointella-lms.apk, Last Man Standing), and release "packs"
+#               (pointella-tower.apk, the dice flavours), and release "packs"
 #               (one zip per pack of packs/ + packs.json, Settings › Packs)
+#   live     -> release "lms" only (pointella-lms.apk, Last Man Standing)
 #   branches -> pre-release "preview-<branch>" with both APKs (one per branch,
 #               replaced on every build of that branch; claude/ is left out of
 #               the name), so two branches building at once never overwrite
@@ -124,6 +124,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VC=$((10000 + GITHUB_RUN_NUMBER))
+          if [ "${GITHUB_REF}" = "refs/heads/live" ]; then
+            gh release delete lms --cleanup-tag --yes || true
+            gh release create lms pointella-lms.apk --latest=false \
+              --target "$GITHUB_SHA" --title "Last Man Standing" \
+              --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the app reads this to offer updates). On the phone: download pointella-lms.apk, open it and allow installing from this source. It opens on the setup: pick your fleets and how many a team, then play against bots."
+            exit 0
+          fi
           if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
             TAG=app; TITLE="Pointella"; PRE=""; FILES="pointella.apk"
             gh release delete packs --cleanup-tag --yes || true
@@ -138,10 +145,6 @@ jobs:
             gh release create dice-tower pointella-tower.apk --latest=false \
               --target "$GITHUB_SHA" --title "Pointella Tower" \
               --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the app reads this to offer updates). On the phone: download pointella-tower.apk, open it and allow installing from this source. It opens on the tower table: two D20s (🐾 crit, 20 fumble) and a D6 set; ⌂ shows all games and the editor."
-            gh release delete lms --cleanup-tag --yes || true
-            gh release create lms pointella-lms.apk --latest=false \
-              --target "$GITHUB_SHA" --title "Last Man Standing" \
-              --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the app reads this to offer updates). On the phone: download pointella-lms.apk, open it and allow installing from this source. It opens on the setup: pick your fleets and how many a team, then play against bots."
           else
             SLUG=$(echo "${GITHUB_REF_NAME#claude/}" | tr -c 'A-Za-z0-9._\n-' '-'); TAG="preview-${SLUG}"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"; FILES="pointella.apk pointella-dice.apk pointella-tower.apk pointella-lms.apk"
           fi

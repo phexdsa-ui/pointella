@@ -11,13 +11,15 @@ in the pull request that closes it.
   clock scaling.
 - Last Man Standing: pick the selection model (swipe + ring ✓, ring only,
   or hold to select).
-- Online server: region, Pay As You Go or free only, DuckDNS or a domain,
-  small matches first, chat or not ([lms/online-server.md](lms/online-server.md)).
+- Online server on Oracle (Frankfurt, no free machine yet): Pay As You Go or
+  free only, DuckDNS or a domain ([lms/online-server.md](lms/online-server.md)).
 - GitHub Pages: if the start page's build line still says "local copy", set
   Pages Source to GitHub Actions in the repository settings.
 
 ## Not tried on a phone yet
 
+- Last Man Standing online: a match with several real people, and typing in
+  the chat with the phone's keyboard open.
 - Last Man Standing APK (and the game is not yet in Pointella's Games ring).
 - Center rings (tap / hold the middle) on the floater and the singer.
 - Singer: flick throw, tap outside to shrink, ✕ closing the window, Android
@@ -42,6 +44,5 @@ in the pull request that closes it.
 - The dice artifact copy cannot take `games/head-shapes.js` (single file),
   so it lacks the animal heads.
 - The user site (phexdsa-ui.github.io) has no notice matching `NOTICE.md`.
-- Last Man Standing online needs rules changes first: one fixed tick rate,
-  bots with their own random generator, `g.save` / `g.load`,
-  `RULES_VERSION`.
+- Last Man Standing online: a deploy ends running matches (the takeover is
+  next), and there is no way to mute someone.
