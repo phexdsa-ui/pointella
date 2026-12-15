@@ -136,6 +136,20 @@
   #start .col { min-width: 0; }
   #start p.small { font-size: 12px !important; color: var(--ink-muted); }
   #go { width: 100%; margin-top: 6px; }
+  /* the Guide: every object big, grouped; ‹ › or a swipe, the dots swarm from one to the next */
+  #guideChips { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; margin-bottom: 6px; }
+  #guideChips .pt-chip { height: 26px; padding: 0 10px; font-size: 12px; color: var(--ink-muted); cursor: pointer; }
+  #guideChips .pt-chip.on { color: var(--ink); border-color: var(--dot); }
+  #guideBox { display: grid; gap: 6px; }
+  #guideStage { width: 100%; height: 200px; border-radius: 18px; background: var(--night-900); display: block; touch-action: pan-y; border: 1px solid var(--rim); }
+  #guideNav { display: flex; align-items: center; justify-content: center; gap: 12px; }
+  #guideNav .pt-disc { width: 36px; height: 36px; font-size: 20px; }
+  #guideCount { font: 400 12px/1 var(--font-display); color: var(--ink-muted); min-width: 44px; }
+  #guideName { font: 400 17px/1.2 var(--font-display); margin: 4px 0 2px; color: var(--ink); }
+  @media (orientation: landscape) and (min-width: 600px) {
+    #guideBox { grid-template-columns: 1.1fr 1fr; align-items: center; }
+    #guideStage { height: min(240px, 52vh); }
+  }
   @media (orientation: landscape) and (min-width: 600px) {
     #start .pt-panel { width: min(96vw, 860px); max-height: 94vh; }
     #start .head { flex-direction: row; justify-content: space-between; }
@@ -208,6 +222,7 @@
         <button class="pt-chip on" role="tab" data-tab="setup" aria-selected="true">Setup</button>
         <button class="pt-chip" role="tab" data-tab="play" aria-selected="false">How to play</button>
         <button class="pt-chip" role="tab" data-tab="help" aria-selected="false">Help</button>
+        <button class="pt-chip" role="tab" data-tab="guide" aria-selected="false">Guide</button>
       </nav>
     </div>
     <section class="tab on" data-tab="setup" role="tabpanel">
@@ -244,6 +259,17 @@
       <p>A teammate's ask shows the mothership at stake with <b>🛡</b> (defend) or <b>⚔</b> (attack). Its <b>🎯</b> looks there, marks him in amber and shows how far he is. Red dots flash round the screen while your own mothership is attacked; lava stays round it once it is destroyed.</p>
       <p>Bonuses lie in amber rings where no one can teleport, behind rocks: ✚ ships, ♥ repair, ↻ recharge, ✦ overcharge. The ones with a ring of colours (TEAM) give it to your whole team.</p>
       <p>Orbs lie loose on the map: <b style="color: var(--mood-mint)">⬢</b> a fortify charge, <b style="color: var(--mood-amber)">×2</b> a double-points charge, a <b style="color: var(--mood-lilac)">lilac orb</b> with a flagship's sign gives the fleet that takes it that modifier too, for 90 s.</p>
+    </section>
+    <section class="tab" data-tab="guide" role="tabpanel" hidden>
+      <div id="guideChips"></div>
+      <div id="guideBox">
+        <canvas id="guideStage" title="Swipe for the next one"></canvas>
+        <div id="guideText">
+          <div id="guideNav"><button class="pt-disc" id="guidePrev" title="The one before">‹</button><span id="guideCount"></span><button class="pt-disc" id="guideNext" title="The next one">›</button></div>
+          <h2 id="guideName"></h2>
+          <p id="guideAbout"></p>
+        </div>
+      </div>
     </section>
   </div>
 </div>

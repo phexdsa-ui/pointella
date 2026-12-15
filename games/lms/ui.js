@@ -21,6 +21,7 @@ import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
 import { drawFleetPreview, FLAG_COLOUR, drawMothership, TEAM_LOOKS } from './looks.js';
 import { BRAND } from '../../ui/brand.js';
+import { createGuide } from './guide.js';
 
 const q = new URLSearchParams(location.search);
 const TEST = q.has('test');
@@ -853,6 +854,7 @@ function loop(now) {
   });
   drawEdge(dt, now / 1000);
   drawTiles(now / 1000);
+  if (!$('start').hidden && !document.querySelector('#start .tab[data-tab="guide"]').hidden) guide.frame(now / 1000);
   requestAnimationFrame(loop);
 }
 
@@ -862,6 +864,7 @@ function showTab(id) {
   for (const t of document.querySelectorAll('#start .tab')) { const on = t.dataset.tab === id; t.classList.toggle('on', on); t.hidden = !on; }
 }
 for (const b of document.querySelectorAll('#tabs [data-tab]')) b.addEventListener('click', () => showTab(b.dataset.tab));
+const guide = createGuide({ stage: $('guideStage'), name: $('guideName'), about: $('guideAbout'), count: $('guideCount'), chips: $('guideChips'), prev: $('guidePrev'), next: $('guideNext') });
 $('go').addEventListener('click', () => { $('start').hidden = true; g.begin(); running = true; hint('Tip: 🌀 teleport once now, then send fleets with the sidebar', 4000); });
 $('again').addEventListener('click', () => {
   $('end').hidden = true; ended = false;
@@ -875,7 +878,7 @@ updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
   window.__lms = {
-    g, bots, view, targetAt, tapMap, miniToWorld, showTab, openRing, closeRing, get ringFid() { return ringFid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
+    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, openRing, closeRing, get ringFid() { return ringFid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
     get mode() { return mode; },
