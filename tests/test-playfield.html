@@ -81,17 +81,29 @@ try {
   const corner = idsNear(f, 330, 600, 25);
   const ci = corner.reduce((a, i) => (f.out.lit[i] > f.out.lit[a] ? i : a), corner[0]);
   check('Crit: the whole field glows warm (a far corner too)', f.out.lit[ci] > 0.05 && f.out.lr[ci] > 0.9 && f.out.lb[ci] < 0.5, f.out.lit[ci].toFixed(2));
-  run(f, 3);
-
-  f.crack(180, 320, '#ff6b6b');
+  // Phex: "crit also got to keep pulsing"
+  run(f, 1.7);
+  const gold = () => [...Array(f.n).keys()].filter((i) => f.out.lit[i] > 0.15 && f.out.lr[i] > 0.9 && f.out.lb[i] < 0.5).length;
+  let lo = 1, hi = 0;
+  for (let k = 0; k < 30; k++) { run(f, 1 / 60); lo = Math.min(lo, f.out.lit[ci]); hi = Math.max(hi, f.out.lit[ci]); }
+  check('... after 2 s it still pulses: the far corner throbs up and down', hi - lo > 0.1 && f.busy > 0, lo.toFixed(2) + '..' + hi.toFixed(2));
+  check('... and gold covers the table, not just the middle', gold() > f.n * 0.25, gold());
+  run(f, 1.5);
+  check('... then it fades and the field sleeps again', maxLit(f, [...Array(f.n).keys()]) < 0.05 && run(f, 0.5) === false, maxLit(f, [...Array(f.n).keys()]).toFixed(2));
   run(f, 0.5);
-  const round = idsNear(f, 180, 320, 120);
-  const red = round.filter((i) => f.out.lit[i] > 0.5 && f.out.lr[i] > 0.9 && f.out.lg[i] < 0.5).length, sunk = round.filter((i) => f.out.al[i] < 0.3).length;
-  check('Fumble: cracks of red dots run out', red > 10, red);
-  check('... with dots sunk beside them', sunk > 10, sunk);
-  run(f, 3);
-  check('... that grow back', round.every((i) => f.out.al[i] > 0.95));
 
+  // Phex: "fumble is way too little intense. got to hit the whole board for some time"
+  f.crack(180, 320, '#ff6b6b');
+  run(f, 0.8);
+  const all = [...Array(f.n).keys()], edge = all.filter((i) => Math.hypot(f.homeX[i] - 180, f.homeY[i] - 320) > 250);
+  const red = (ids) => ids.filter((i) => f.out.lit[i] > 0.5 && f.out.lr[i] > 0.9 && f.out.lg[i] < 0.5).length;
+  check('Fumble: cracks of red dots run out to the table\'s edges', red(edge) > 10, red(edge));
+  check('... the whole field throbs red (a far corner too)', idsNear(f, 20, 20, 30).some((i) => f.out.lit[i] > 0.2 && f.out.lr[i] > 0.9), maxLit(f, idsNear(f, 20, 20, 30)).toFixed(2));
+  check('... and every dot sinks', all.filter((i) => f.out.al[i] < 0.7).length > f.n * 0.9, all.filter((i) => f.out.al[i] < 0.7).length);
+  run(f, 1.4);
+  check('... it still holds the board after 2 s', red(all) > 30 && f.busy > 0, red(all));
+  run(f, 2.2);
+  check('... then all grows back', all.every((i) => f.out.al[i] > 0.95) && maxLit(f, all) < 0.05);
   const pull = idsNear(f, 180, 100, 120).filter((i) => Math.hypot(f.homeX[i] - 180, f.homeY[i] - 100) > 30);
   f.gather(180, 100, '#408cff', 0.5);
   run(f, 0.25);
