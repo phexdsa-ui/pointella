@@ -12,8 +12,10 @@
 //   f.trail(x, y, dx, dy, colour)   a swipe's comet trail
 //   f.footprint(x, y, r, colour, {ring})  a die at rest: dots under it dim (+ one ring)
 //   f.clearPrints()                 the footprints go (a new roll)
-//   f.burst(x, y, colour)           a crit: gold burst, the field glows warm
-//   f.crack(x, y, colour)           a fumble: cracks run out, dots sink, grow back
+//   f.burst(x, y, colour)           a crit: gold rings beat out and the whole field throbs
+//                                   warm for CRIT_S seconds
+//   f.crack(x, y, colour)           a fumble: cracks to the edges, the whole field throbs red,
+//                                   shakes and sinks for FUMBLE_S seconds, then grows back
 //   f.touch(x, y) / f.touch(null)   a finger parts the dots while it is down
 //   f.stream(ax, ay, bx, by, colour, seconds)  a stream of dots from a to b
 //   f.gather(x, y, colour, seconds) the field glows toward a point (the tower's mouth)
@@ -31,6 +33,8 @@
 export const FIELD_LEVELS = ['off', 'calm', 'lively'];
 export const FIELD_BASE = [0x1b / 255, 0x26 / 255, 0x47 / 255];
 export const FIELD_BLUE = '#408cff';
+export const CRIT_S = 3;     // how long a crit throbs the whole field
+export const FUMBLE_S = 3;   // how long a fumble holds the whole field
 
 const rgb = (c) => {
   if (Array.isArray(c)) return c;
@@ -46,6 +50,7 @@ export function createPlayfield(opts = {}) {
   let hx, hy, x, y, vx, vy, heat, hr, hg, hb, fade, fadeT, dim, dimT, sink;
   const out = { px: null, py: null, al: null, lit: null, lr: null, lg: null, lb: null };
   let waves = [], cracks = [], streams = [], gathers = [], swirls = [], trails = 0;
+  let dread = null;   // a fumble: the whole field throbs red and sinks
   let glow = null, wipe = null, finger = null, T = 0, awake = true, quietFor = 0;
   const S = () => (level === 'lively' ? 1 : 0.7);
   const cache = { ok: true, key: '', canvas: null };   // draw2d's picture of the resting dots
@@ -64,7 +69,7 @@ export function createPlayfield(opts = {}) {
     for (let i = 0; i < n; i++) { hx[i] = x[i] = pts[2 * i]; hy[i] = y[i] = pts[2 * i + 1]; hr[i] = 0.25; hg[i] = 0.55; hb[i] = 1; }
     for (const k of Object.keys(out)) out[k] = F();
     out.px.set(hx); out.py.set(hy); out.al.fill(1);
-    waves = []; cracks = []; streams = []; gathers = []; swirls = []; glow = null; wipe = null;
+    waves = []; cracks = []; streams = []; gathers = []; swirls = []; glow = null; dread = null; wipe = null;
     awake = true;
   }
   resize({ x0: opts.x0 ?? 0, y0: opts.y0 ?? 0, x1: opts.x1 ?? 1, y1: opts.y1 ?? 1, spacing: opts.spacing, count: opts.count });
@@ -99,7 +104,7 @@ export function createPlayfield(opts = {}) {
     get level() { return level; },
     set level(v) { if (FIELD_LEVELS.includes(v) && v !== level) { level = v; f.reset(); } },
     get awake() { return on() && awake; },
-    get busy() { return waves.length + cracks.length + streams.length + gathers.length + swirls.length + (glow ? 1 : 0) + (wipe ? 1 : 0) + (finger ? 1 : 0); },
+    get busy() { return waves.length + cracks.length + streams.length + gathers.length + swirls.length + (glow ? 1 : 0) + (dread ? 1 : 0) + (wipe ? 1 : 0) + (finger ? 1 : 0); },
     get box() { return { x0, y0, x1, y1 }; },
     get homeX() { return hx; },
     get homeY() { return hy; },
@@ -107,7 +112,7 @@ export function createPlayfield(opts = {}) {
     resize(o) { resize(o); },
     // everything home, no effects (a new game, a level change)
     reset() {
-      waves = []; cracks = []; streams = []; gathers = []; swirls = []; glow = null; wipe = null; finger = null;
+      waves = []; cracks = []; streams = []; gathers = []; swirls = []; glow = null; dread = null; wipe = null; finger = null;
       for (let i = 0; i < n; i++) { x[i] = hx[i]; y[i] = hy[i]; vx[i] = vy[i] = heat[i] = 0; fade[i] = fadeT[i] = dim[i] = dimT[i] = sink[i] = 1; }
       wakeUp();
     },
@@ -158,19 +163,29 @@ export function createPlayfield(opts = {}) {
     },
     burst(cx, cy, colour = '#ffd166') {
       if (!on()) return;
-      const c = rgb(colour), s = S();
-      glow = { x: cx, y: cy, c, t: 0, life: 2.2 };
-      waves.push({ x: cx, y: cy, t: 0, p: 1 * s, c, v: sp * 17, life: 1.6, w: sp * 1.1 });
-      for (let k = 1; k <= 4; k++) waves.push({ x: cx, y: cy, t: -k * 0.12, p: 0.6 * s, c, v: sp * (11 + k * 2), life: 1.4, w: sp * 0.8 });
-      push(cx, cy, sp * 9, sp * 6 * s);
+      // Phex: a crit "got to keep pulsing": gold rings beat out over the whole
+      // table and the field throbs warm for CRIT_S seconds, like the fumble's length
+      const c = rgb(colour);
+      glow = { x: cx, y: cy, c, t: 0, life: CRIT_S };
+      waves.push({ x: cx, y: cy, t: 0, p: 1, c, v: sp * 17, life: 1.6, w: sp * 1.1 });
+      for (let k = 1; k <= 3; k++) waves.push({ x: cx, y: cy, t: -k * 0.12, p: 0.6, c, v: sp * (11 + k * 2), life: 1.4, w: sp * 0.8 });
+      for (let k = 1; k * 0.5 < CRIT_S - 0.6; k++) waves.push({ x: cx, y: cy, t: -k * 0.5, p: 0.9 - k * 0.06, c, v: sp * 16, life: 1.5, w: sp * 1.1 });
+      push(cx, cy, sp * 12, sp * 8);
       wakeUp();
     },
     crack(cx, cy, colour = '#ff6b6b') {
       if (!on()) return;
-      const c = rgb(colour), list = [];
-      for (let k = 0; k < 6; k++) list.push({ a: k / 6 * Math.PI * 2 + rnd() * 0.6, l: 0, max: sp * (5 + rnd() * 6) * (0.6 + 0.4 * S()), w: rnd() * 9 });
+      // Phex: "way too little intense. got to hit the whole board for some time":
+      // cracks run to the table's edges, the whole field throbs red and sinks,
+      // a quake shakes every dot, and it all comes back after about 3 s
+      const c = rgb(colour), list = [], reach = Math.hypot(x1 - x0, y1 - y0);
+      for (let k = 0; k < 9; k++) list.push({ a: k / 9 * Math.PI * 2 + rnd() * 0.5, l: 0, max: reach * (0.7 + rnd() * 0.3), w: rnd() * 9 });
       cracks.push({ x: cx, y: cy, c, t: 0, list });
-      waves.push({ x: cx, y: cy, t: 0, p: 0.6 * S(), c, v: sp * 9, life: 1.2, w: sp * 0.8 });
+      dread = { c, t: 0, life: FUMBLE_S };
+      waves.push({ x: cx, y: cy, t: 0, p: 1, c, v: sp * 22, life: 1.6, w: sp * 1.2 });
+      waves.push({ x: cx, y: cy, t: -0.35, p: 0.8, c, v: sp * 18, life: 1.5, w: sp * 1.0 });
+      for (let i = 0; i < n; i++) { const a = rnd() * 6.2832, k = sp * (6 + rnd() * 8); vx[i] += Math.cos(a) * k; vy[i] += Math.sin(a) * k; }
+      push(cx, cy, reach, sp * 10);
       wakeUp();
     },
     touch(cx, cy) {
@@ -215,8 +230,9 @@ export function createPlayfield(opts = {}) {
       if (glow && (glow.t += dt) > glow.life) glow = null;
       for (const c of cracks) {
         c.t += dt;
+        if (c.t > FUMBLE_S - 0.6) continue;   // the cracks stay lit, then let go
         for (const L of c.list) {
-          L.l = Math.min(L.max, L.l + dt * sp * 20);
+          L.l = Math.min(L.max, L.l + dt * sp * 60);
           for (let i = 0; i < n; i++) {
             const dx = hx[i] - c.x, dy = hy[i] - c.y, q = Math.hypot(dx, dy);
             if (q > L.l || q < sp * 1.3) continue;
@@ -227,7 +243,14 @@ export function createPlayfield(opts = {}) {
           }
         }
       }
-      cracks = cracks.filter((c) => c.t < 0.7);
+      cracks = cracks.filter((c) => c.t < FUMBLE_S);
+      if (dread) {
+        dread.t += dt;
+        // a second jolt, as if the table were hit again
+        if (dread.t - dt < 0.45 && dread.t >= 0.45) for (let i = 0; i < n; i++) { const a = rnd() * 6.2832, k = sp * 5; vx[i] += Math.cos(a) * k; vy[i] += Math.sin(a) * k; }
+        if (dread.t < FUMBLE_S - 0.8) for (let i = 0; i < n; i++) sink[i] = Math.min(sink[i], 0.6);
+        if (dread.t > dread.life) dread = null;
+      }
       for (const st of streams) {
         st.t += dt;
         const u = Math.min(1, st.t / st.life), px = st.ax + (st.bx - st.ax) * u, py = st.ay + (st.by - st.ay) * u;
@@ -304,9 +327,13 @@ export function createPlayfield(opts = {}) {
           const d = Math.sign(w.v) * e * sp * 0.12;
           ox += dx / q * d; oy += dy / q * d;
         }
+        if (dread) {
+          const e = Math.max(0, 1 - dread.t / dread.life) * (0.45 + 0.25 * Math.sin(dread.t * 10 - (hx[i] + hy[i]) / sp * 0.15));
+          if (e > h) { h = e; cr = dread.c[0]; cg = dread.c[1]; cb = dread.c[2]; }
+        }
         if (glow) {
           const q = Math.hypot(hx[i] - glow.x, hy[i] - glow.y);
-          const e = Math.max(0, 1 - glow.t / glow.life) * Math.max(0, 1 - q / (Math.hypot(W, y1 - y0) * 0.8)) * 0.55 * s;
+          const e = Math.min(1, (glow.life - glow.t) / 0.8) * (0.4 + 0.25 * Math.sin(glow.t * 12.6 - q / sp * 0.4)) * Math.max(0.35, 1 - q / (Math.hypot(W, y1 - y0) * 0.9));
           if (e > h) { h = e; cr = glow.c[0]; cg = glow.c[1]; cb = glow.c[2]; }
         }
         if (breathe) {
