@@ -82,6 +82,8 @@ export function createView(canvas, g, opts = {}) {
         case 'retreatStart': mark({ x: e.x, y: e.y, kind: 'gather', color: col, life: RULES.retreatS, fid: e.fid }); break;
         case 'retreat': field.stream(e.fx, e.fy, e.x, e.y, col, 0.8); field.impact(e.x, e.y, 0.4, col); break;
         case 'teleport': field.swirl(e.fx, e.fy, col, 1.2); field.impact(e.x, e.y, 1, col); mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 260, life: 1 }); break;
+        case 'teleportStart': field.swirl(e.x, e.y, col, 0.6); break;
+        case 'teleportStop': mark({ x: e.x, y: e.y, kind: 'ring', color: C['ink-muted'], r: 140, life: 0.6 }); break;
         case 'shield': field.impact(e.x, e.y, 0.6, C['mood-sky']); shieldFx.set(e.pid, { up: T, hits: [] }); break;
         case 'shieldDown': shieldFx.delete(e.pid); mark({ x: e.x, y: e.y, kind: 'dome', broken: e.why === 'broken', pid: e.pid, life: e.why === 'broken' ? 1.4 : 0.8 }); break;
         case 'blocked': { const q = g.players.find((p) => p.shieldOn && Math.hypot(p.x - e.x, p.y - e.y) < RULES.msR + 140); if (q) { const fx = shieldFx.get(q.id) ?? { up: -9, hits: [] }; fx.hits = fx.hits.filter((h) => T - h.t < 1.4).concat({ a: Math.atan2(e.y - q.y, e.x - q.x), t: T }).slice(-6); shieldFx.set(q.id, fx); } break; }
@@ -244,6 +246,43 @@ export function createView(canvas, g, opts = {}) {
     }
   }
 
+  // a teleport on its way (Phex: "needs an appearing animation"): the mothership
+  // forms at the new spot out of dots that gather in, a ring of dots counts the
+  // charge down, and the fleets it brings get a dotted trail to it. Tap it to abort.
+  function drawTeleports() {
+    for (const p of g.players) {
+      const t = p.tpTo;
+      if (!t) continue;
+      const [sx, sy] = S(t.x, t.y), r = Math.max(12, 62 * P.z);
+      if (p.id !== me && !onScreen(sx, sy, r * 4)) continue;
+      const col = teamColor(p.team), k = Math.max(0, Math.min(1, 1 - (t.at - g.T) / RULES.teleportDelay));
+      if (62 * P.z < LOD && p.id !== me) { dottedCircle(t.x, t.y, 120 * (1.4 - k), col, { step: 12, size: 1.2, spin: T * 3, a: 0.4 + 0.5 * k }); continue; }
+      // dots gathering in from all round
+      for (let i = 0; i < 48; i++) {
+        const a = i * 2.39996 + T * 1.5, d = r * (1.2 + 3.2 * (1 - ((k + (i % 6) / 6) % 1)));
+        ctx.fillStyle = alpha(col, 0.25 + 0.6 * k); ctx.beginPath(); dotPath(sx + Math.cos(a) * d, sy + Math.sin(a) * d, Math.max(1, r * 0.05)); ctx.fill();
+      }
+      // the countdown: a ring of dots that fills
+      const n = 36;
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI / 2 + i / n * Math.PI * 2, on = i / n < k;
+        ctx.fillStyle = on ? alpha(p.id === me ? BLUE : col, 0.95) : alpha(C['ink-muted'], 0.3);
+        ctx.beginPath(); dotPath(sx + Math.cos(a) * r * 2.2, sy + Math.sin(a) * r * 2.2, Math.max(1.2, r * 0.06)); ctx.fill();
+      }
+      // the ghost of the mothership, more solid as it charges
+      ctx.globalAlpha = 0.15 + 0.6 * k;
+      drawMothership(ctx, sx, sy, r * (0.6 + 0.4 * k), T, col, { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull });
+      ctx.globalAlpha = 1;
+      if (p.id === me) {
+        for (const id of t.fids) { const f = g.F(id); if (f && f.state !== 'home') dottedLine(f.x, f.y, t.x, t.y, BLUE, { step: 18, size: 1.3, a: 0.45, off: (T * 2) % 1 }); }
+        dottedLine(p.x, p.y, t.x, t.y, BLUE, { step: 14, size: 1.6, a: 0.6, off: (T * 2) % 1 });
+        ctx.font = `400 ${Math.max(11, r * 0.4)}px Bungee, Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillStyle = C.ink; ctx.fillText(`${Math.max(0, t.at - g.T).toFixed(1)} s · tap to stop`, sx, sy - r * 2.5);
+      }
+      // the old spot: the mothership charging, a swirl round it
+      dottedCircle(p.x, p.y, 62 * (1.1 + 0.3 * Math.sin(T * 8)), col, { step: 9, size: 1.4, spin: T * 4, a: 0.3 + 0.5 * k });
+    }
+  }
   function drawMotherships() {
     for (const p of g.players) {
       const [sx, sy] = S(p.x, p.y);
@@ -470,6 +509,7 @@ export function createView(canvas, g, opts = {}) {
     drawMap();
     drawBattles();
     drawMotherships();
+    drawTeleports();
     drawFleets();
     drawMarks(dt);
     drawTarget();
