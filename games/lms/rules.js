@@ -75,7 +75,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 5;
+export const RULES_VERSION = 6;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -130,6 +130,11 @@ export const RULES = Object.freeze({
   // chill mode (Phex: "just join and be there. no points. just people and (really hard) monsters and
   // treasures"): monsters this much tougher and harder hitting, and this many times as many. My numbers.
   chillHp: 4, chillDps: 2.5, chillMonsters: 2,
+  // chill boss fights (Phex: "in chill mode the monsters also need aid from "family". classic boss
+  // fights"): at 2/3 and 1/3 of its health a monster calls kinN of its family. While any of them
+  // stands, kinShare of the fleets' damage goes to them, and each adds kinDps of the boss's own
+  // damage. Below rageAt it rages: rage times the damage. My numbers.
+  kinN: 3, kinHp: 0.08, kinShare: 0.7, kinDps: 0.25, kinR: 190, rageAt: 0.2, rage: 1.5,
 });
 
 // What a ship type's effect does t seconds into a battle: on (the visible
@@ -377,7 +382,7 @@ export function createGame(opts = {}) {
     const at = openSpot(1300, R - 600, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1300)
       && g.bonuses.every((b) => Math.hypot(b.x - x, b.y - y) > 700) && g.monsters.every((m) => Math.hypot(m.x - x, m.y - y) > 1400));
     const kind = MONSTER_IDS[(k + monOff) % MONSTER_IDS.length];
-    g.monsters.push({ id: nextId++, kind, x: at.x, y: at.y, hp: monHp(kind), alive: true, back: 0, by: null });
+    g.monsters.push({ id: nextId++, kind, x: at.x, y: at.y, hp: monHp(kind), alive: true, back: 0, by: null, phase: 0, rage: false, kin: [] });
   }
   // the star system's lairs: the first monsters move in (a kraken on a moon, a wyrm at
   // the ice planet, hives in the belt's corridor) and ride along
@@ -1093,25 +1098,54 @@ export function createGame(opts = {}) {
     f.mon = null; f.dmg = 0; f.fx = 0;
     f.order = { kind: 'home' }; f.state = 'move'; f.path = null; f.repath = 0;
   }
+  function calmDown(m) { m.phase = 0; m.rage = false; m.kin = []; }
   function monsters(dt) {
     for (const m of g.monsters) {
       if (!m.alive) {
-        if (g.T >= m.back) { m.alive = true; m.hp = monHp(m.kind); m.by = null; ev({ type: 'monsterBack', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
+        if (g.T >= m.back) { m.alive = true; m.hp = monHp(m.kind); m.by = null; calmDown(m); ev({ type: 'monsterBack', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
         continue;
       }
       const units = g.fleets.filter((f) => f.state === 'monster' && f.mon === m.id && f.ships > 0 && !f.battle);
-      if (!units.length) { m.hp = Math.min(monHp(m.kind), m.hp + monHp(m.kind) * 0.02 * dt); continue; }   // it heals when left alone
+      if (!units.length) {   // it heals when left alone; healed whole, its family goes home and it calms down
+        m.hp = Math.min(monHp(m.kind), m.hp + monHp(m.kind) * 0.02 * dt);
+        if (m.hp >= monHp(m.kind) && (m.phase || m.kin.length)) { calmDown(m); ev({ type: 'familyGone', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
+        continue;
+      }
       const M = MONSTERS[m.kind];
-      // the fleets hit it
+      // the fleets hit it; while its family stands, most of that hits them
+      let hit = 0;
       for (const u of units) {
         u.fx += dt;
         if (u.retreat > 0) continue;
         const fx = effectNow(u, g.T), over = g.T < u.overUntil ? 1.5 : 1;
-        m.hp -= u.ships * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * (u.type === M.weak ? RULES.monsterWeak : 1);
+        hit += u.ships * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * (u.type === M.weak ? RULES.monsterWeak : 1);
         m.by = u.owner;
+      }
+      if (m.kin.length) {
+        let toKin = hit * RULES.kinShare;
+        hit -= toKin;
+        while (toKin > 0 && m.kin.length) {
+          const k = m.kin[0], d = Math.min(k.hp, toKin);
+          k.hp -= d; toKin -= d;
+          if (k.hp <= 0) { m.kin.shift(); ev({ type: 'kinDown', mid: m.id, kind: m.kind, left: m.kin.length, x: m.x, y: m.y }); }
+        }
+        hit += toKin;
+      }
+      m.hp -= hit;
+      if (chill && m.hp > 0) {
+        // a boss fight: at 2/3 and 1/3 it calls its family, near the end it rages
+        const left = m.hp / monHp(m.kind);
+        while (m.phase < 2 && left <= (2 - m.phase) / 3) {
+          m.phase++;
+          for (let i = 0; i < RULES.kinN; i++) m.kin.push({ id: nextId++, hp: monHp(m.kind) * RULES.kinHp, a: rand() * Math.PI * 2 });
+          ev({ type: 'family', mid: m.id, kind: m.kind, phase: m.phase, n: RULES.kinN, x: m.x, y: m.y });
+        }
+        if (!m.rage && left < RULES.rageAt) { m.rage = true; ev({ type: 'rage', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
       }
       if (m.hp <= 0) {
         m.hp = 0; m.alive = false; m.back = g.T + RULES.monsterBack;
+        if (m.kin.length || m.phase) ev({ type: 'familyGone', mid: m.id, kind: m.kind, x: m.x, y: m.y });
+        calmDown(m);
         const p = P(m.by);
         if (chill) {
           // no points: everyone who fought it gets its treasure for their collection
@@ -1130,7 +1164,7 @@ export function createGame(opts = {}) {
       for (const u of units) {
         const share = u === big ? 0.6 : 0.4 / Math.max(1, units.length - 1);
         const def = effectNow(u, g.T).def * (g.T < P(u.owner).fortifyUntil ? RULES.fortify : 1) * (hasFlag(u, 'guard', g.T) ? RULES.guard : 1);
-        u.dmg += M.dps * (chill ? RULES.chillDps : 1) * dt * (units.length === 1 ? 1 : share) * def;
+        u.dmg += M.dps * (chill ? RULES.chillDps : 1) * (m.rage ? RULES.rage : 1) * (1 + m.kin.length * RULES.kinDps) * dt * (units.length === 1 ? 1 : share) * def;
         const hp = TYPES[u.type].hp;
         while (u.dmg >= hp && u.ships > 0) { u.dmg -= hp; u.ships--; u.monLost = (u.monLost ?? 0) + 1; }
         // beaten (half gone): home, whole again there
@@ -1219,7 +1253,7 @@ export function createGame(opts = {}) {
     fleets: g.fleets.map(copyFleet),
     battles: g.battles.map((b) => ({ ...b, lastStand: [...b.lastStand] })),
     bonuses: g.bonuses.map((b) => ({ ...b })),
-    monsters: g.monsters.map((m) => ({ ...m })),
+    monsters: g.monsters.map((m) => ({ ...m, kin: m.kin.map((k) => ({ ...k })) })),
   });
   g.load = (s) => {
     g.T = s.T; g.over = s.over; g.phase = s.phase; nextId = s.nextId; rand.load(s.rand);
@@ -1228,7 +1262,7 @@ export function createGame(opts = {}) {
     s.fleets.forEach((f, i) => Object.assign(g.fleets[i], copyFleet(f)));
     g.battles = s.battles.map((b) => ({ ...b, lastStand: new Set(b.lastStand) }));
     g.bonuses = s.bonuses.map((b) => ({ ...b }));
-    g.monsters = s.monsters.map((m) => ({ ...m }));
+    g.monsters = s.monsters.map((m) => ({ ...m, kin: (m.kin ?? []).map((k) => ({ ...k })) }));
     if (sys) { beltAt = -1; ride(g.T); beltMoved(false); }   // the system from the clock
   };
 

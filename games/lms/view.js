@@ -21,7 +21,8 @@ import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, MONSTERS, effectAt, effectNow,
 import { BRAND } from '../../ui/brand.js';
 import { drawSystem } from './stars.js';
 import { drawMonster, drawMonsterFar, drawTreasure, MONSTER_COLOUR } from './monsters.js';
-import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
+import { BOSS, burst, drawMissiles, drawLance, drawHexShield, drawTracers, drawAttack, drawKin, drawCall } from './battle-fx.js';
+import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
 
 const C = BRAND.color;
 const BLUE = C.dot;
@@ -98,6 +99,10 @@ export function createView(canvas, g, opts = {}) {
         case 'monsterFight': mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 80, life: 0.5 }); break;
         case 'monsterDown': field.burst(e.x, e.y, C['mood-amber']); mark({ x: e.x, y: e.y, kind: 'loot', color: C['mood-amber'], pts: e.pts, life: 1.8 }); break;
         case 'monsterBack': field.impact(e.x, e.y, 0.9, MONSTER_COLOUR[e.kind] ?? C.bad); break;
+        case 'family': field.impact(e.x, e.y, 1, MONSTER_COLOUR[e.kind] ?? C.bad); mark({ x: e.x, y: e.y, kind: 'call', color: MONSTER_COLOUR[e.kind] ?? C.bad, words: BOSS[e.kind]?.call, life: 1.6 }); break;
+        case 'kinDown': mark({ x: e.x, y: e.y, kind: 'burst', color: MONSTER_COLOUR[e.kind] ?? C.bad, life: 0.7 }); break;
+        case 'rage': field.crack(e.x, e.y, C.bad); mark({ x: e.x, y: e.y, kind: 'ring', color: C.bad, r: 320, life: 1 }); break;
+        case 'familyGone': mark({ x: e.x, y: e.y, kind: 'ring', color: MONSTER_COLOUR[e.kind] ?? C.bad, r: RULES.kinR * 1.4, life: 0.9 }); break;
         case 'whole': if (g.P(e.pid).team === g.P(me).team) mark({ x: e.x, y: e.y, kind: 'whole', color: C['mood-mint'], n: e.n, life: 1.6 }); break;
         case 'boost': mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 60, life: 0.4 }); break;
         case 'help': mark({ x: e.x, y: e.y, kind: 'help', color: col, life: 2.5 }); break;
@@ -229,23 +234,45 @@ export function createView(canvas, g, opts = {}) {
       if (r < 8) { drawMonsterFar(ctx, m.kind, sx, sy, Math.max(3, r * 0.8), T); continue; }
       // what it goes for: a fleet fighting it, else one coming close, else a slow look round
       let tx = sx + Math.cos(T * 0.5 + m.id) * r * 4, ty = sy + Math.sin(T * 0.7 + m.id) * r * 3;
-      let best = 1e9;
+      let best = 1e9, prey = null;
       for (const f of g.fleets) {
         if (f.ships <= 0 || f.state === 'home') continue;
         const d = Math.hypot(f.x - m.x, f.y - m.y) - (f.state === 'monster' && f.mon === m.id ? 1000 : 0);
-        if (d < best && d < 600) { best = d; [tx, ty] = S(f.x, f.y); }
+        if (d < best && d < 600) { best = d; [tx, ty] = S(f.x, f.y); prey = f.state === 'monster' && f.mon === m.id ? f : null; }
       }
-      const wyrm = m.kind === 'wyrm', mt = T + m.id * 1.7;
-      drawTreasure(ctx, sx, wyrm ? sy : sy + r * 1.6, Math.max(4, r * 0.35), mt);
-      drawMonster(ctx, m.kind, sx, wyrm ? sy : sy - r * 0.3, wyrm ? r * 0.75 : m.kind === 'maw' ? r * 1.3 : r, mt, tx, ty);
-      // its health: a ring of dots under it once it is hurt
+      const wyrm = m.kind === 'wyrm', mt = (T + m.id * 1.7) * (m.rage ? 1.8 : 1), col = MONSTER_COLOUR[m.kind] ?? C.bad;
       const hp = m.hp / g.monHp(m.kind);
+      if (m.rage) { const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, r * 4); gr.addColorStop(0, alpha(C.bad, 0.22 + 0.08 * Math.sin(T * 8))); gr.addColorStop(1, alpha(C.bad, 0)); ctx.fillStyle = gr; ctx.beginPath(); dotPath(sx, sy, r * 4); ctx.fill(); }
+      drawTreasure(ctx, sx, wyrm ? sy : sy + r * 1.6, Math.max(4, r * 0.35), mt);
+      drawMonster(ctx, m.kind, sx, wyrm ? sy : sy - r * 0.3, (wyrm ? r * 0.75 : m.kind === 'maw' ? r * 1.3 : r) * (m.rage ? 1.06 : 1), mt, tx, ty);
+      // its family round it (a chill boss fight), each going for a fleet
+      const fighters = m.kin.length ? g.fleets.filter((f) => f.state === 'monster' && f.mon === m.id && f.ships > 0) : [];
+      m.kin.forEach((k, i) => {
+        const a = k.a + g.T * 0.3, [kx, ky] = S(m.x + Math.cos(a) * RULES.kinR, m.y + Math.sin(a) * RULES.kinR * 0.8), f = fighters[i % Math.max(1, fighters.length)];
+        const [fx, fy] = f ? S(f.x, f.y) : [kx, ky + 40];
+        drawKin(ctx, m.kind, kx, ky, r * 0.42, T + i * 1.3, fx, fy);
+        if (f && r >= 8 && (T * 0.7 + i * 0.37) % 1 > 0.6) { const u = ((T * 0.7 + i * 0.37) % 1 - 0.6) / 0.4; ctx.fillStyle = alpha(col, 1 - u); ctx.beginPath(); dotPath(kx + (fx - kx) * u, ky + (fy - ky) * u, 2); ctx.fill(); }
+      });
+      // its attack on the fleet it goes for
+      if (prey && r >= 8) drawAttack(ctx, m.kind, sx, sy - r * 0.3, r, tx, ty, mt);
+      // its health: a ring of dots under it once it is hurt; in a boss fight its phases marked at 1/3 and 2/3
       if (hp < 0.999) {
-        const n = 30;
+        const n = 30, boss = g.mode === 'chill';
         for (let i = 0; i < n; i++) {
           const a = Math.PI * 0.75 + i / (n - 1) * Math.PI * 1.5, on = i / (n - 1) <= hp;
           ctx.fillStyle = on ? alpha(C.bad, 0.95) : alpha(C['ink-muted'], 0.35);
           ctx.beginPath(); dotPath(sx + Math.cos(a) * r * 2.4, sy + Math.sin(a) * r * 2.4, Math.max(1.2, r * 0.05)); ctx.fill();
+        }
+        if (boss) {
+          ctx.fillStyle = alpha(C.ink, 0.9);
+          ctx.beginPath();
+          for (const q of [1 / 3, 2 / 3]) { const a = Math.PI * 0.75 + q * Math.PI * 1.5; for (const d of [2.2, 2.6]) dotPath(sx + Math.cos(a) * r * d, sy + Math.sin(a) * r * d, Math.max(1, r * 0.035)); }
+          ctx.fill();
+          if (r >= 8 && BOSS[m.kind]) {
+            ctx.font = `400 ${Math.max(10, Math.min(18, r * 0.3))}px Bungee, Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = m.rage ? C.bad : C.ink;
+            ctx.fillText(m.rage ? `${BOSS[m.kind].name} · RAGE` : BOSS[m.kind].name, sx, sy - r * 2.8);
+          }
         }
       }
     }
@@ -329,7 +356,27 @@ export function createView(canvas, g, opts = {}) {
       ctx.beginPath();
       for (let k = 0; k < 10; k++) { const t = k * 2.4 + b.t * 3, d = (Math.sin(b.t * 7 + k * 5) * 0.5 + 0.5) * 70 * P.z; dotPath(sx + Math.cos(t) * d, sy + Math.sin(t) * d, 1.3); }
       ctx.fill();
+      // a siege: the mothership's guns fire amber tracers at the fleets round it
+      if (b.ms != null && P.z >= 0.12 && onScreen(sx, sy, 300)) {
+        const q = g.P(b.ms);
+        if (q.defeated) continue;
+        const [qx, qy] = S(q.x, q.y);
+        let k = 0;
+        for (const f of g.fleets) if (f.battle === b.id && f.ships > 0 && g.P(f.owner).team !== q.team && k++ < 6) drawTracers(ctx, qx, qy, ...S(f.x, f.y), T, C['mood-amber'], Math.max(0.6, Math.min(1.4, P.z * 1.6)), f.id);
+      }
     }
+  }
+
+  // what a fighting fleet shoots at, on screen: the mothership it besieges, the monster, or the
+  // far side of its battle. Null when it isn't fighting, or too far out to show the shots.
+  const fxScale = (sc) => Math.max(0.5, Math.min(1.4, sc * 1.6));
+  function aimOf(f) {
+    if (P.z < 0.12) return null;
+    if (f.state === 'monster') { const m = g.M(f.mon); return m?.alive ? S(m.x, m.y) : null; }
+    const b = f.battle && g.B(f.battle);
+    if (!b) return null;
+    if (b.ms != null) { const q = g.P(b.ms); if (q.team !== g.P(f.owner).team) return S(q.x, q.y); }
+    return S(b.x + (b.x - f.x) * 0.6, b.y + (b.y - f.y) * 0.6);
   }
 
   function drawFleets() {
@@ -342,7 +389,7 @@ export function createView(canvas, g, opts = {}) {
       const [sx, sy] = S(f.x, f.y);
       if (!onScreen(sx, sy, 80)) continue;
       const jammed = g.T < f.jamUntil;
-      const fx = f.battle ? effectNow(f, g.T) : effectAt(f.type, T + f.idx * 0.7);
+      const fx = f.battle || f.state === 'monster' ? effectNow(f, g.T) : effectAt(f.type, T + f.idx * 0.7);
       const fight = !!f.battle;
       const n = Math.min(f.ships, RULES.cap);
       const docked = f.state === 'home' && !f.battle;
@@ -417,14 +464,12 @@ export function createView(canvas, g, opts = {}) {
         const glow = fight ? (fx.on ? 1 : fx.k) : 0.2;
         ctx.fillStyle = alpha('#ffffff', 0.25 + 0.6 * glow);
         ctx.beginPath(); dotPath(sx + cos * 24 * sc * 1.4, sy + sin * 24 * sc * 1.4, zr * (1 + glow * 1.5)); ctx.fill();
-        if (fight && fx.on) {   // the volley: a forked bolt of dots into the fight
-          const b = g.B(f.battle);
-          if (b) { const [bx, by] = S(b.x + (b.x - f.x) * 0.6, b.y + (b.y - f.y) * 0.6); drawBolt(ctx, sx + cos * 24 * sc * 1.4, sy + sin * 24 * sc * 1.4, bx, by, Math.max(1.2, zr), T); }
-        }
+        const aim = aimOf(f);
+        if (aim) drawLance(ctx, sx + cos * 24 * sc * 1.4, sy + sin * 24 * sc * 1.4, aim[0], aim[1], T + f.id, fx.k, fx.on, C['mood-sky'], fxScale(sc));   // charge, then an energy burst
       }
       if (f.type === 'ward') {
         const rr = (14 + n * 0.9 + 10) * sc * 1.4 * (fx.on ? 1 + 0.3 * Math.sin(fx.k * Math.PI) : 1);
-        if (fx.on && fight) drawSpikes(ctx, sx, sy, rr, Math.max(1.2, zr), T, Math.sin(fx.k * Math.PI));   // magnet fluid
+        if (fx.on && (fight || f.state === 'monster')) { drawSpikes(ctx, sx, sy, rr, Math.max(1.2, zr), T, Math.sin(fx.k * Math.PI)); drawHexShield(ctx, sx, sy, rr * 1.35, Math.sin(fx.k * Math.PI), C['mood-mint'], fxScale(sc)); }   // magnet fluid and a hex shield
         else {
           const m = 18;
           ctx.fillStyle = alpha(C['mood-sky'], fx.on ? 0.85 : 0.25);
@@ -433,6 +478,7 @@ export function createView(canvas, g, opts = {}) {
           ctx.fill();
         }
       }
+      if (f.type === 'dart') { const aim = aimOf(f); if (aim) drawMissiles(ctx, sx, sy, aim[0], aim[1], T, col, fxScale(sc), f.id); }   // homing missiles
       if (g.T < f.overUntil) dottedCircle(f.x, f.y, 40, C['mood-amber'], { step: 6, size: 1, spin: T * 3, a: 0.6 });
       if (g.T < f.boostUntil) {
         ctx.fillStyle = alpha(col, 0.5);
@@ -465,6 +511,13 @@ export function createView(canvas, g, opts = {}) {
       const u = m.t / m.life;
       if (m.kind === 'ring') dottedCircle(m.x, m.y, m.r * (0.3 + u * 0.7), m.color, { step: 10, size: 1.6, a: 1 - u });
       if (m.kind === 'dome') { const [sx, sy] = S(m.x, m.y); if (onScreen(sx, sy, 300)) drawShieldGone(ctx, sx, sy, Math.max(62 * P.z < LOD && m.pid !== me ? 8 : 12, 62 * P.z), u, m.broken); }
+      if (m.kind === 'call' || m.kind === 'burst') {   // a boss calls its family; one of them goes down
+        const [sx, sy] = S(m.x, m.y);
+        if (!onScreen(sx, sy, 300)) continue;
+        if (m.kind === 'call') drawCall(ctx, sx, sy, Math.max(10, MON_R * P.z), u, m.color, m.words);
+        else burst(ctx, sx, sy, u, m.color, Math.max(14, RULES.kinR * P.z), 24, 3);
+        continue;
+      }
       if (m.kind === 'help') dottedCircle(m.x, m.y, 90 + Math.sin(u * 18) * 20, m.color, { step: 8, size: 2, a: 1 - u });
       if (m.kind === 'gather') {
         const f = g.F(m.fid);

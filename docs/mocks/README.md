@@ -73,3 +73,6 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   (Phex picked C). As built: [star-system-live.jpg](lms/star-system-live.jpg),
   [star-system-giant.jpg](lms/star-system-giant.jpg)
   ([../lms/star-system.md](../lms/star-system.md)).
+- [battles.jpg](lms/battles.jpg): battle animations (missiles, energy
+  lances, hex shields, siege), each monster's attack, chill boss fights with
+  phases and family, and who each monster calls (Phex: "fine do it").
