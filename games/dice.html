@@ -762,10 +762,11 @@ function fieldTags(top){const r=R(),tab=dice.filter(d=>!d.aside);if(!tab.length)
   if(/fumble|bust|fail|pig/i.test(l))fum.push(...on);else if(/crit|success|win/i.test(l))crit.push(...on)});
  // a die that makes a fumble (2x20 = Critical fumble) never bursts gold as well
  crit=crit.filter(d=>!fum.includes(d));
+ const tagCrit=crit.length>0;
  if(!crit.length&&top&&top.mood=='wow')crit=top.dice.map(o=>o.d).filter(d=>!d.aside);
  const mid=l=>[l.reduce((a,d)=>a+d.body.position.x,0)/l.length,l.reduce((a,d)=>a+d.body.position.z,0)/l.length];
- if(fum.length){const [x,z]=mid(fum);field.crack(x,z,'#ff6b6b');window.__fieldLast='crack'}
- if(crit.length){const [x,z]=mid(crit);field.burst(x,z,'#ffd166');window.__fieldLast='burst'}}
+ if(fum.length){const [x,z]=mid(fum);field.crack(x,z,'#ff6b6b');window.__fieldLast='crack';sfx('fumble')}
+ if(crit.length){const [x,z]=mid(crit);field.burst(x,z,'#ffd166');window.__fieldLast='burst';if(tagCrit&&!fum.length)sfx('crit')}}
 // the finger on the empty table parts the dots; a swipe leaves a trail. Nothing here throws or picks a die.
 let fieldFinger=null;
 table.addEventListener('pointerdown',e=>{if(e.target!==renderer.domElement||field.level=='off')return;const p=floorAt(e.clientX,e.clientY);if(!p)return;fieldFinger={x:e.clientX,y:e.clientY,id:e.pointerId};field.touch(p.x,p.z)});
@@ -1390,6 +1391,28 @@ function clack(v){const a=ac;if(muted||!R().show.sound||!a||a.state!='running')r
  const src=a.createBufferSource();src.buffer=noiseBuf;const f=a.createBiquadFilter();f.type='bandpass';f.frequency.value=1600+Math.random()*2000;f.Q.value=1.4;const g=a.createGain();g.gain.value=Math.min(.8,v/15);
  src.connect(f).connect(g).connect(a.destination);src.start(now)}
 function chime(notes){const a=ac;if(muted||!R().show.sound||!a)return;const t=a.currentTime;notes.forEach((n,i)=>{const o=a.createOscillator(),g=a.createGain(),s=t+i*.09;o.type='sine';o.frequency.value=n;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.16,s+.01);g.gain.exponentialRampToValueAtTime(.001,s+.5);o.connect(g).connect(a.destination);o.start(s);o.stop(s+.55)})}
+// crit and fumble sounds (Phex: "crit and fumble need a sound each"), as long as the table's 3 s effect.
+// Each draws into any context (a, from t), so a test can render it offline.
+function sfxNoise(a,sec){const b=a.createBuffer(1,Math.floor(a.sampleRate*sec),a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.5);return b}
+function sfxTone(a,out,f,type,s,len,vol,f2){const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,s);if(f2)o.frequency.exponentialRampToValueAtTime(f2,s+len);
+ g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(vol,s+.012);g.gain.exponentialRampToValueAtTime(.001,s+len);o.connect(g).connect(out);o.start(s);o.stop(s+len+.05)}
+const SFX={
+ // crit: a rising sparkle, then a bright chord that throbs every half second with the gold rings, and a ping on each ring
+ crit(a,t){const out=a.createGain();out.gain.value=.55;out.connect(a.destination);
+  [523,659,784,1047,1319,1568].forEach((n,i)=>sfxTone(a,out,n,'triangle',t+i*.055,.7,.18));
+  const pad=a.createGain(),trem=a.createGain(),lfo=a.createOscillator(),lg=a.createGain();pad.connect(out);trem.connect(pad);trem.gain.value=.55;lfo.frequency.value=2;lg.gain.value=.45;lfo.connect(lg).connect(trem.gain);
+  pad.gain.setValueAtTime(0,t);pad.gain.linearRampToValueAtTime(.2,t+.35);pad.gain.setValueAtTime(.2,t+2.3);pad.gain.exponentialRampToValueAtTime(.001,t+3);
+  [1047,1319,1568,2093].forEach((n,i)=>{const o=a.createOscillator();o.type='sine';o.frequency.value=n;o.detune.value=(i%2?6:-6);o.connect(trem);o.start(t);o.stop(t+3.05)});lfo.start(t);lfo.stop(t+3.05);
+  for(let k=1;k<6;k++)sfxTone(a,out,k%2?2093:1568,'sine',t+k*.5,.45,.09*(1-k*.12));return 3},
+ // fumble: a crack, a second jolt, a falling groan and a low rumble that throbs for 3 s
+ fumble(a,t){const out=a.createGain();out.gain.value=.8;out.connect(a.destination);
+  [[0,1,.7],[.45,.55,.4]].forEach(([d,v,len])=>{const n=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();n.buffer=sfxNoise(a,len);f.type='lowpass';f.frequency.setValueAtTime(4000,t+d);f.frequency.exponentialRampToValueAtTime(180,t+d+len);g.gain.value=v;n.connect(f).connect(g).connect(out);n.start(t+d)});
+  sfxTone(a,out,240,'triangle',t+.05,1.4,.16,90);
+  const rum=a.createGain(),trem=a.createGain(),lfo=a.createOscillator(),lg=a.createGain(),lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;
+  lp.connect(trem).connect(rum).connect(out);trem.gain.value=.6;lfo.frequency.value=3;lg.gain.value=.4;lfo.connect(lg).connect(trem.gain);
+  rum.gain.setValueAtTime(0,t);rum.gain.linearRampToValueAtTime(.5,t+.08);rum.gain.setValueAtTime(.5,t+2.1);rum.gain.exponentialRampToValueAtTime(.001,t+3);
+  [['sawtooth',55,38],['sine',41,30]].forEach(([ty,f1,f2])=>{const o=a.createOscillator();o.type=ty;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+3);o.connect(lp);o.start(t);o.stop(t+3.05)});lfo.start(t);lfo.stop(t+3.05);return 3}};
+function sfx(name){const a=audio(),played=!!(a&&SFX[name]);(window.__diceSfx=window.__diceSfx||[]).push({name,played});if(played)try{SFX[name](a,a.currentTime+.02)}catch(e){}}
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 function onHit(e){const v=Math.abs(e.contact?e.contact.getImpactVelocityAlongNormal():0);if(v>1.5){const d=dice.find(x=>x.body===e.target);if(d)d.hitAt=performance.now()}
  // the playfield: a die landing on the floor sends a ring through the dots, in its colour
@@ -2075,7 +2098,7 @@ else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playi
 new ResizeObserver(()=>{layout();if(dice.length)marks()}).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
-window.__dice={get box(){return box},field,fieldPts,fieldTags,fieldLevel,toggleTurn,HEAD_SHAPES,headShape,setHeadShape,applyHeadLook,openHeadRing,closeHeadRing,get hring(){return hring},get headNow(){return HD},drawHeadPicture,mouthNow,variantOf,HEAD_LOOKS,nextHeadLook,buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
+window.__dice={get box(){return box},SFX,field,fieldPts,fieldTags,fieldLevel,toggleTurn,HEAD_SHAPES,headShape,setHeadShape,applyHeadLook,openHeadRing,closeHeadRing,get hring(){return hring},get headNow(){return HD},drawHeadPicture,mouthNow,variantOf,HEAD_LOOKS,nextHeadLook,buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
 </script>
 </body>
 </html>

@@ -214,6 +214,36 @@ try {
   D().turnDieTo(d20, faceOf('1')); win().__fieldLast = ''; D().fieldTags(null);
   check('Fumble: a 1 cracks it red', win().__fieldLast === 'crack', win().__fieldLast);
 
+  // Phex: "crit and fumble need a sound each"
+  const sfxLast = () => (win().__diceSfx || []).slice(-1)[0] || {};
+  const muteBtn = win().document.getElementById('mute');
+  if (muteBtn.getAttribute('aria-pressed') === 'true') await tap(muteBtn, { win: win() }); // sound on (an earlier page may have left it off)
+  win().__diceSfx = [];
+  D().turnDieTo(d20, faceOf('20')); D().fieldTags(null);
+  check('Crit: it plays the crit sound', sfxLast().name === 'crit' && sfxLast().played, JSON.stringify(sfxLast()));
+  D().turnDieTo(d20, faceOf('1')); D().fieldTags(null);
+  check('Fumble: it plays the fumble sound', sfxLast().name === 'fumble' && sfxLast().played, JSON.stringify(sfxLast()));
+  D().turnDieTo(d20, faceOf('7')); win().__diceSfx = []; D().fieldTags(null);
+  check('... a plain roll plays neither', win().__diceSfx.length === 0, JSON.stringify(win().__diceSfx));
+  await tap(muteBtn, { win: win() });
+  D().turnDieTo(d20, faceOf('20')); D().fieldTags(null);
+  check('... with the sound off (♪ tapped) the crit stays silent', muteBtn.getAttribute('aria-pressed') === 'true' && sfxLast().name === 'crit' && !sfxLast().played, JSON.stringify(sfxLast()));
+  await tap(muteBtn, { win: win() });
+  // render both sounds offline and listen: loud at first, still there (and throbbing) at 2-2.6 s, quiet after 3.2 s
+  const listen = async (name) => {
+    const SR = 22050, ctx = new OfflineAudioContext(1, Math.floor(SR * 3.6), SR);
+    D().SFX[name](ctx, 0);
+    const d = (await ctx.startRendering()).getChannelData(0);
+    const rms = (t0, t1) => { let q = 0; const a = Math.floor(t0 * SR), b = Math.floor(t1 * SR); for (let i = a; i < b; i++) q += d[i] * d[i]; return Math.sqrt(q / (b - a)); };
+    const win5 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => rms(2 + k * 0.06, 2.06 + k * 0.06));
+    return { start: rms(0.02, 0.3), late: rms(2.2, 2.6), end: rms(3.25, 3.55), throb: Math.max(...win5) / Math.max(1e-6, Math.min(...win5)) };
+  };
+  for (const name of ['crit', 'fumble']) {
+    const L = await listen(name), f2 = (v) => v.toFixed(3);
+    check(`${name} sound: loud at once, still going at 2.4 s, quiet after 3.2 s`, L.start > 0.03 && L.late > 0.008 && L.end < L.late * 0.1, `${f2(L.start)} / ${f2(L.late)} / ${f2(L.end)}`);
+    check(`${name} sound: it throbs (louder and softer) in its last second`, L.throb > 1.5, L.throb.toFixed(2));
+  }
+
   // the tower: the field glows toward the mouth, a stream to each die
   await play('tw1');
   const T2 = D().field, tc = { gather: 0, stream: 0 };
