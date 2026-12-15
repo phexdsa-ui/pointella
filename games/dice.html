@@ -50,6 +50,8 @@ main{display:flex;flex-direction:column;gap:12px;padding:6px 16px 24px;max-width
 .dock .slots{gap:6px;min-height:0;padding:0}
 .dock .slot,.dock .slots .die{--s:44px;width:44px;height:44px}
 .dock .aside.mini .slots{display:none}
+/* the playfield (games/playfield.js) draws the table's dots itself: the CSS dot grid goes */
+.table.field{background:radial-gradient(120% 90% at 50% 38%,#121a33,#05070f 80%)}
 .info{position:absolute;left:10px;right:62px;top:56px;max-height:58%;overflow:auto;background:rgba(10,14,31,.94);border:2px solid var(--line);border-radius:20px;padding:10px 12px;z-index:5;display:grid;gap:8px}
 .info[hidden]{display:none}
 .table>.players{position:absolute;left:10px;top:56px;z-index:3;flex-direction:column;align-items:flex-start;gap:4px;max-width:45%}
@@ -331,6 +333,7 @@ main[hidden]{display:none}
  <label>Exploding faces <span class="note">a die showing one adds a bonus die, e.g. 6 or max</span><input id="rExplode"></label>
  <h3>On the table</h3>
  <div class="tags" id="rShow"><button data-sh="total">Total</button><button data-sh="combos">Combos</button><button data-sh="history">History</button><button data-sh="sound">Sound</button><button data-sh="swipe">Swipe to throw</button><button data-sh="log">Roll line</button><button data-sh="tower">Dice tower</button></div>
+ <div class="rule"><b>Table dots</b><div class="seg" id="rField"><button data-fl="off">Off</button><button data-fl="calm">Calm</button><button data-fl="lively">Lively</button></div></div>
  <div class="towerset" id="rTower" hidden><h3>Dice tower</h3><label>Size <input type="range" data-tw="size"></label><label>Height <input type="range" data-tw="lift"></label><label>Tilt <input type="range" data-tw="tilt"></label><label>Place <input type="range" data-tw="shift"></label><button class="pill alt sm" id="rTowerReset">Reset</button></div>
  <div class="acts"><button class="pill warn sm grow" id="delSet">Delete game</button><button class="pill sm" id="setDone">Done</button></div>
 </div></div>
@@ -360,6 +363,7 @@ import {ConvexGeometry} from 'three/addons/geometries/ConvexGeometry.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {HEAD_AT,HEAD_GRID,HEAD_DOTS} from './dice-head.js';
 import {startDiceUpdate} from './dice-update.js';
+import {createPlayfield} from './playfield.js';
 const envFor=r=>{const p=new THREE.PMREMGenerator(r),t=p.fromScene(new RoomEnvironment(),.04).texture;p.dispose();return t};
 const $=id=>document.getElementById(id);
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -392,10 +396,10 @@ const SPECIAL=[
  {id:'d6dots',name:'Dots D6',shape:'d6',body:'#408cff',ink:'#ffffff',faces:seq(6).map(n=>'pips:'+n),builtin:true,theme:'dots'},
  {id:'skull',name:'Skull die',shape:'d6',body:'#e9e4d8',ink:'#1b1b1e',faces:['💀','💀','💀','🛡','🛡',''],builtin:true}];
 // a game: its dice and its rules
-const RULE_DEF={free:false,help:{aside:true,turns:false,score:false,round:false,timer:0},roll:'keep',asideMax:2,perType:{},rerolls:-1,players:['Player 1'],chips:0,chipAll:true,chipOne:true,wild:[],readers:[],tags:[],roles:[],tap:'aside',rerollFaces:[],pool:false,explode:[],split:false,change:false,hide:false,hidden:false,show:{total:true,combos:true,history:true,sound:true,swipe:true,log:true,tower:true}};
+const RULE_DEF={free:false,help:{aside:true,turns:false,score:false,round:false,timer:0},roll:'keep',asideMax:2,perType:{},rerolls:-1,players:['Player 1'],chips:0,chipAll:true,chipOne:true,wild:[],readers:[],tags:[],roles:[],tap:'aside',rerollFaces:[],pool:false,explode:[],split:false,change:false,hide:false,hidden:false,show:{total:true,combos:true,history:true,sound:true,swipe:true,log:true,tower:true,field:'calm'}};
 const mkRules=r=>{const o={...structuredClone(RULE_DEF),...structuredClone(r||{})};o.show={...RULE_DEF.show,...(r&&r.show||{})};o.help={...RULE_DEF.help,...(r&&r.help||{})};return o};
 const DEFAULT_SETS=[
- {id:'s1',icon:'🎨',name:'Crosses & pips',dice:['cross','cross','cross','pipq','pipq','pipq'],rules:mkRules({roll:'all',asideMax:2,perType:{cross:1,pipq:1},wild:['x:black','?'],show:{combos:false,history:false,log:false,tower:false}})},
+ {id:'s1',icon:'🎨',name:'Crosses & pips',dice:['cross','cross','cross','pipq','pipq','pipq'],rules:mkRules({roll:'all',asideMax:2,perType:{cross:1,pipq:1},wild:['x:black','?'],show:{combos:false,history:false,log:false,tower:false,field:'off'}})},
  {id:'s4',icon:'⚔️',name:'D20 duel',dice:['d20red','d20blue'],rules:mkRules({roll:'all',asideMax:0,rerolls:0,players:['Player 1','Player 2'],chips:3})},
  {id:'s3',icon:'🎲',name:'Five dice',dice:['d6','d6','d6','d6','d6'],rules:mkRules({asideMax:5,rerolls:2})},
  {id:'s2',icon:'🐉',name:'RPG set',dice:['d4','d6','d8','d10','d12','d20'],rules:mkRules({asideMax:6})},
@@ -437,6 +441,8 @@ if(store.v<11){if(!store.sets.some(x=>x.id=='tw1'))store.sets.push(structuredClo
 if(store.v<12){const g=store.sets.find(x=>x.id=='tw1');if(g&&g.rules&&Array.isArray(g.rules.tags)&&!g.rules.tags.some(t=>/^2x20=/.test(t)))g.rules.tags.push('2x20=Critical fumble');store.v=12}
 // Phex: "2x 1 is a crit and 2x 20 is a fumble in this game mode. 1x1 or 1x20 is irrelevant"
 if(store.v<13){const g=store.sets.find(x=>x.id=='tw1');if(g&&g.rules&&Array.isArray(g.rules.tags)&&g.rules.tags.includes('🐾=Crit'))g.rules.tags=['2x🐾=Crit','2x20=Fumble'];store.v=13}
+// v14: the playfield (table dots that react); Phex's Crosses & pips stays "just the rolls"
+if(store.v<14){store.sets.forEach(x=>{if(x.id=='s1'&&x.rules)x.rules.show={...(x.rules.show||{}),field:'off'}});store.v=14}
 store.sets.forEach(x=>{x.rules=mkRules(x.rules)});
 const save=()=>{try{localStorage.setItem('dicetable:v2',JSON.stringify(store))}catch(e){}};
 const types=()=>[...STD,...SPECIAL,...store.custom,...(store.variants||[])];
@@ -713,6 +719,62 @@ scene.add(new THREE.HemisphereLight(0xffffff,0x5a6a90,1.25));scene.environment=e
 const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-4,14,5);sun.castShadow=true;
 Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:1,far:40});sun.shadow.mapSize.set(1024,1024);scene.add(sun);
 const floorMesh=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.ShadowMaterial({opacity:.32}));floorMesh.rotation.x=-Math.PI/2;floorMesh.receiveShadow=true;scene.add(floorMesh);
+// ---------- the playfield (Phex: "playfield animations in Pointella style, with the dot engine") ----------
+// The table's ground is a field of dots (games/playfield.js): dice landing ring it, rolling dice part it,
+// results leave footprints, crits burst, fumbles crack, a finger parts it, the tower's mouth draws it in.
+// It only shows what happens: it never moves a die. Per game: rules.show.field off / calm / lively.
+const field=createPlayfield({level:'off'});
+const fieldGeo=new THREE.BufferGeometry(),fieldMat=new THREE.ShaderMaterial({uniforms:{uPx:{value:2}},transparent:true,depthWrite:false,
+ vertexShader:`attribute float aLit,aAl;attribute vec3 aCol;uniform float uPx;varying vec3 vC;varying float vA,vLit,vK;
+ void main(){float h=aLit,u=min(1.,h*1.4+(h>0.?.35:0.));vC=mix(vec3(.106,.149,.278),aCol,u);vA=(.55+h*.45)*aAl;vLit=h;vK=h>.25?3.:1.2;
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=uPx*(1.+h*1.3)*(.6+.4*aAl)*2.*vK;}`,
+ fragmentShader:`varying vec3 vC;varying float vA,vLit,vK;void main(){float d=length(gl_PointCoord-.5)*2.*vK;
+  float core=1.-smoothstep(.75,1.05,d),halo=vLit>.25?max(0.,1.-d/vK)*(vLit-.25)*.3:0.;float a=max(core*vA,halo);if(a<.01)discard;gl_FragColor=vec4(vC,a);}`});
+const fieldPts=new THREE.Points(fieldGeo,fieldMat);fieldPts.renderOrder=-2;fieldPts.frustumCulled=false;fieldPts.raycast=()=>{};fieldPts.name='playfield';fieldPts.visible=false;scene.add(fieldPts);
+let fieldN=-1,fieldKey='',printKey='';
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+// the game's level; reduced motion makes lively calm
+function fieldLevel(){let lv='off';try{lv=R().show.field||'off'}catch(e){}if(lv=='lively'&&reduceMotion.matches)lv='calm';return lv}
+// the field covers the floor the camera sees (y = 0), dots about 15 css px apart
+function fieldFit(W,H){const r=new THREE.Raycaster(),pl=new THREE.Plane(up,0),at=(nx,ny)=>{r.setFromCamera(new THREE.Vector2(nx,ny),camera);const p=new THREE.Vector3();r.ray.intersectPlane(pl,p);return p};
+ const a=at(-1,1),b=at(1,1),c=at(-1,-1),d=at(1,-1),x0=Math.min(a.x,c.x),x1=Math.max(b.x,d.x),z0=Math.min(a.z,b.z),z1=Math.max(c.z,d.z),sp=15*(x1-x0)/W;
+ const key=[x0,x1,z0,z1].map(v=>v.toFixed(2)).join();if(key===fieldKey)return;fieldKey=key;printKey='';
+ field.resize({x0,y0:z0,x1,y1:z1,spacing:sp});fieldMat.uniforms.uPx.value=Math.min(devicePixelRatio,2)*1.3;fieldUpload()}
+function fieldUpload(){const n=field.n,o=field.out;
+ if(n!==fieldN){fieldN=n;['position','aCol','aLit','aAl'].forEach(k=>fieldGeo.deleteAttribute(k));
+  ['position','aCol'].forEach(k=>fieldGeo.setAttribute(k,new THREE.BufferAttribute(new Float32Array(n*3),3)));['aLit','aAl'].forEach(k=>fieldGeo.setAttribute(k,new THREE.BufferAttribute(new Float32Array(n),1)))}
+ const P=fieldGeo.attributes.position.array,C=fieldGeo.attributes.aCol.array;
+ for(let i=0;i<n;i++){P[i*3]=o.px[i];P[i*3+1]=.002;P[i*3+2]=o.py[i];C[i*3]=o.lr[i];C[i*3+1]=o.lg[i];C[i*3+2]=o.lb[i]}
+ fieldGeo.attributes.aLit.array.set(o.lit);fieldGeo.attributes.aAl.array.set(o.al);
+ ['position','aCol','aLit','aAl'].forEach(k=>fieldGeo.attributes[k].needsUpdate=true)}
+const fieldCol=d=>markLook(d.T).c;
+// world point under a screen point, on the floor
+function floorAt(cx,cy){const r=renderer.domElement.getBoundingClientRect(),rc=new THREE.Raycaster(),p=new THREE.Vector3();rc.setFromCamera(new THREE.Vector2((cx-r.left)/r.width*2-1,-(cy-r.top)/r.height*2+1),camera);return rc.ray.intersectPlane(new THREE.Plane(up,0),p)?p:null}
+// footprints under the dice lying still on the table; ring: one ring each (the roll just ended)
+function fieldPrints(ring){const tab=dice.filter(d=>!d.aside&&!d.inTower&&d.locked);const key=tab.map(d=>d.body.position.x.toFixed(2)+','+d.body.position.z.toFixed(2)).join(';');
+ if(!ring&&key===printKey)return;printKey=key;field.clearPrints();tab.forEach(d=>field.footprint(d.body.position.x,d.body.position.z,d.S.R*.85,fieldCol(d),{ring}))}
+// crit and fumble tags (and a "wow" combo): a gold burst or red cracks from the dice that made them
+function fieldTags(top){const r=R(),tab=dice.filter(d=>!d.aside);if(!tab.length)return;let crit=[],fum=[];
+ r.tags.forEach(t=>{const [fc,l]=t.split('=').map(x=>x.trim());if(!fc||!l)return;const m=fc.match(/^(\d+)\s*[x×]\s*(.+)$/),face=m?m[2].trim():fc,k=m?+m[1]:1,on=tab.filter(d=>isFace(d,face));if(!on.length||on.length<k)return;
+  if(/fumble|bust|fail|pig/i.test(l))fum.push(...on);else if(/crit|success|win/i.test(l))crit.push(...on)});
+ // a die that makes a fumble (2x20 = Critical fumble) never bursts gold as well
+ crit=crit.filter(d=>!fum.includes(d));
+ if(!crit.length&&top&&top.mood=='wow')crit=top.dice.map(o=>o.d).filter(d=>!d.aside);
+ const mid=l=>[l.reduce((a,d)=>a+d.body.position.x,0)/l.length,l.reduce((a,d)=>a+d.body.position.z,0)/l.length];
+ if(fum.length){const [x,z]=mid(fum);field.crack(x,z,'#ff6b6b');window.__fieldLast='crack'}
+ if(crit.length){const [x,z]=mid(crit);field.burst(x,z,'#ffd166');window.__fieldLast='burst'}}
+// the finger on the empty table parts the dots; a swipe leaves a trail. Nothing here throws or picks a die.
+let fieldFinger=null;
+table.addEventListener('pointerdown',e=>{if(e.target!==renderer.domElement||field.level=='off')return;const p=floorAt(e.clientX,e.clientY);if(!p)return;fieldFinger={x:e.clientX,y:e.clientY,id:e.pointerId};field.touch(p.x,p.z)});
+table.addEventListener('pointermove',e=>{if(!fieldFinger||e.pointerId!==fieldFinger.id)return;const p=floorAt(e.clientX,e.clientY);if(!p)return;const dx=e.clientX-fieldFinger.x,dy=e.clientY-fieldFinger.y;
+ if(Math.hypot(dx,dy)>3)field.trail(p.x,p.z,dx,dy,'#4fd1ff');fieldFinger.x=e.clientX;fieldFinger.y=e.clientY;field.touch(p.x,p.z)});
+const fieldUp=e=>{if(fieldFinger&&e.pointerId===fieldFinger.id){fieldFinger=null;field.touch(null)}};
+table.addEventListener('pointerup',fieldUp);table.addEventListener('pointercancel',fieldUp);
+function fieldStep(dt){const lv=fieldLevel();if(field.level!==lv){field.level=lv;table.classList.toggle('field',lv!='off');printKey='';dirty=true}fieldPts.visible=lv!='off';if(lv=='off')return;
+ if(rolling){dice.forEach(d=>{if(d.aside||d.inTower||d.locked)return;const b=d.body;if(b.position.y>d.S.R*1.8)return;const v=Math.hypot(b.velocity.x,b.velocity.z);if(v>.6)field.wake(b.position.x,b.position.z,b.velocity.x,b.velocity.z,d.S.R)})}
+ fieldPrints(false);
+ if(field.step(dt)){fieldUpload();dirty=true;fieldDrawn=true}else if(fieldDrawn){fieldUpload();dirty=true;fieldDrawn=false}}
+let fieldDrawn=false;
 
 // ---------- physics ----------
 const world=new CANNON.World({gravity:new CANNON.Vec3(0,-30,0),allowSleep:true});
@@ -832,6 +894,7 @@ function mouthNow(){const m=tower.mouth,y=tower.yaw||0;if(!y)return m.clone();co
  return new THREE.Vector3(Math.min(box.x1-.3,Math.max(box.x0+.3,gx+rx*Math.cos(y)+rz*Math.sin(y))),m.y,Math.max(box.z0+.45,gz-rx*Math.sin(y)+rz*Math.cos(y)))}
 // the roll goes through the head: hidden inside, then out of the mouth one by one
 function towerThrow(list,sw){const now=performance.now(),gap=headTurns()?260:120;tower.fall=now;tower.g.userData.d.hitAt=now+250;
+ {const m=mouthNow();field.gather(m.x,m.z,'#408cff',(300+Math.max(0,list.length-1)*gap)/1000)}  // Phex: the field glows toward the tower before it spits
  list.forEach((d,k)=>{world.removeBody(d.body);d.inTower=true;tower.q.push({d,t:now+300+k*gap,sw})})}
 function towerStep(now){tower.stepAt=now;
  {const turn=headTurns(),o=turn&&tower.q.find(o=>dice.includes(o.d)),gx=tower.g.position.x,gz=tower.g.position.z;let want=0;
@@ -843,6 +906,7 @@ function towerStep(now){tower.stepAt=now;
   // each die is spat toward its own free spot, so they spread over the table instead of piling up
   const [tx,tz]=o.aim&&!o.sw?o.aim:freeSpot(d),fx=tx-m.x,fz=tz-m.z,fl=Math.hypot(fx,fz)||1,dx=o.sw?o.sw.dx:fx,dz=o.sw?Math.max(.5,o.sw.dz):fz,l=Math.hypot(dx,dz)||1,sp=o.sw?Math.max(4,o.sw.sp*.7):Math.max(3.5,Math.min(9,fl*1.9));
   b.position.set(m.x+rnd(-.2,.2),m.y,m.z);b.quaternion.setFromEuler(rnd(0,6.3),rnd(0,6.3),rnd(0,6.3));
+  field.stream(m.x,m.z,tx,tz,fieldCol(d),.45);
   // no swipe: a lob that comes down on its free spot, so it lands clear of the dice already lying there
   if(o.sw)b.velocity.set(dx/l*sp,rnd(0,1.5),dz/l*sp);else lob(b,tx,tz);
   b.angularVelocity.set(rnd(-14,14),rnd(-14,14),rnd(-14,14));world.addBody(b);b.wakeUp();return false});
@@ -878,6 +942,7 @@ function layout(){
  box={x0:Math.max(tl.x,bl.x)+m+46/W*(tr.x-tl.x),   // the die-size bar keeps the left edge
  x1:Math.min(tr.x,-bl.x)-m,z0:tl.z+m,z1:bl.z-m};
  wallL.position.set(box.x0-.5,0,0);wallR.position.set(box.x1+.5,0,0);wallFar.position.set(0,0,box.z0-.5);wallNear.position.set(0,0,box.z1+.5);
+ fieldFit(W,H);
  if(typeof towerUpdate=='function'&&dice.length)towerUpdate();
  dice.forEach(d=>{if(d.aside)return;const p=d.body.position;if(p.x<box.x0||p.x>box.x1||p.z<box.z0||p.z>box.z1){p.x=Math.min(box.x1,Math.max(box.x0,p.x));p.z=Math.min(box.z1,Math.max(box.z0,p.z));
   // at rest it is slid in as it lies (its face stays); only a die in the air is dropped again
@@ -981,6 +1046,7 @@ function settled(){
   nd.forEach((d,k)=>{const b=d.body;b.position.set(rnd(box.x0+.5,box.x1-.5),2.2+k*.9,box.z1-.3);b.quaternion.setFromEuler(rnd(0,6.3),rnd(0,6.3),rnd(0,6.3));b.velocity.set(rnd(-2,2),rnd(2,4),-rnd(6,9));b.angularVelocity.set(rnd(-18,18),rnd(-18,18),rnd(-18,18))});
   settleFrames=0;nudges=0;waits=0;rollTime=0;dirty=true;return}
  marks();
+ fieldPrints(true);
  if(thrown)doneFx(tab);
  rolling=false;tower.back=performance.now();if(thrown){thrown=false;judge()}marks();ui()}
 // a small knock for the leaning dice only: a hop, away from the die it leans on, a little more each time
@@ -1050,6 +1116,7 @@ function frameStep(now){
  // a die waiting in the head is always spat out, whatever happened to the tower meanwhile
  if(tower.on||tower.q.length){towerStep(now);if(tower.q.length||now-tower.fall<400||now-tower.back<400)dirty=true}
  if(now-lastDots>33&&(tower.on||dice.some(d=>!d.aside&&d.mesh.children.length))){lastDots=now;dirty=true}
+ fieldStep(dt);
  drawPicks(now);
  if(dirty){dice.forEach(d=>{d.mesh.visible=!d.aside&&!d.inTower;d.mesh.position.copy(d.body.position);d.mesh.quaternion.copy(d.body.quaternion)});renderer.render(scene,camera);dirty=false;placeMarks()}
  }
@@ -1258,7 +1325,9 @@ function clack(v){const a=ac;if(muted||!R().show.sound||!a||a.state!='running')r
  src.connect(f).connect(g).connect(a.destination);src.start(now)}
 function chime(notes){const a=ac;if(muted||!R().show.sound||!a)return;const t=a.currentTime;notes.forEach((n,i)=>{const o=a.createOscillator(),g=a.createGain(),s=t+i*.09;o.type='sine';o.frequency.value=n;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.16,s+.01);g.gain.exponentialRampToValueAtTime(.001,s+.5);o.connect(g).connect(a.destination);o.start(s);o.stop(s+.55)})}
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
-function onHit(e){const v=Math.abs(e.contact?e.contact.getImpactVelocityAlongNormal():0);if(v>1.5){const d=dice.find(x=>x.body===e.target);if(d)d.hitAt=performance.now()}if(v>1.2&&rolling){clack(v);if(v>8)buzz(6)}}
+function onHit(e){const v=Math.abs(e.contact?e.contact.getImpactVelocityAlongNormal():0);if(v>1.5){const d=dice.find(x=>x.body===e.target);if(d)d.hitAt=performance.now()}
+ // the playfield: a die landing on the floor sends a ring through the dots, in its colour
+ if(v>1.2&&e.body===floorBody){const d=dice.find(x=>x.body===e.target);if(d&&!d.aside)field.impact(d.body.position.x,d.body.position.z,Math.min(1,v/9),fieldCol(d))}if(v>1.2&&rolling){clack(v);if(v>8)buzz(6)}}
 function muteUi(){$('mute').setAttribute('aria-pressed',muted);$('mute').textContent=muted?'–':'♪';$('mute').setAttribute('aria-label',muted?'Sound is off, tap to turn it on':'Sound is on, tap to turn it off')}
 $('mute').addEventListener('click',()=>{muted=!muted;try{localStorage.setItem('dicetable:mute',muted?'1':'0')}catch(e){}muteUi();if(!muted)audio()});
 muteUi();
@@ -1319,6 +1388,7 @@ function judge(){const set=curSet();let {res,total}=combos();if(!set.rules.show.
   const co=$('callout');co.style.setProperty('--mc',c);co.innerHTML=esc(top.name)+(top.sub||res[1]?`<small>${esc([top.sub,...res.slice(1,3).map(r=>r.name)].filter(Boolean).join(' · '))}</small>`:'');co.classList.remove('go');void co.offsetWidth;co.classList.add('go');
   face(top.mood,true);chime(top.mood=='wow'?[523,659,784,1047]:top.mood=='happy'?[587,880]:top.mood=='sad'?[392,294]:[660]);if(top.mood=='wow')buzz([30,50,30]);if(top.p>=40)combosHit++}
  else{face('idle');const co=$('callout');co.classList.remove('go');co.innerHTML=''}
+ fieldTags(top);
  const bk=bestKey(set),adds=sumGame(set);
  let rec=false;if(adds&&total!==null&&dice.length>=2&&total>(best[bk]||0)&&rolls>1){best[bk]=total;rec=true;try{localStorage.setItem('dicetable:best',JSON.stringify(best))}catch(e){}}
  else if(adds&&total!==null&&!best[bk]){best[bk]=total;try{localStorage.setItem('dicetable:best',JSON.stringify(best))}catch(e){}}
@@ -1685,7 +1755,7 @@ function renderCards(){$('cards').innerHTML=store.sets.map(g=>`<div class="card"
  `<div class="card new" role="button" tabindex="0" data-newgame="1"><span class="ico">+</span><b>New game</b><small>Pick dice and rules</small></div>`+
  `<div class="card new" role="button" tabindex="0" data-newgame="free"><span class="ico">+</span><b>New free table</b><small>Dice and helpers, no rules</small></div>`}
 function showLauncher(){store.playing=null;save();$('play').hidden=true;$('launcher').hidden=false;$('home').hidden=true;$('mute').hidden=false;$('title').textContent='Dice games';$('count').textContent='';document.title='Dice games';renderCards();face('idle')}
-function play(id){$('tip').hidden=true;stopTimer(true);store.cur=id;store.playing=id;save();$('launcher').hidden=true;$('play').hidden=false;$('home').hidden=false;layout();buildDice();hist.length=0;combosHit=0;stats()}
+function play(id){$('tip').hidden=true;stopTimer(true);store.cur=id;store.playing=id;save();$('launcher').hidden=true;$('play').hidden=false;$('home').hidden=false;layout();buildDice();fieldStep(0);field.wipe(1);hist.length=0;combosHit=0;stats()}
 $('cards').addEventListener('click',e=>{const ed=e.target.closest('[data-gedit]');if(ed){editSet(store.sets.find(g=>g.id===ed.dataset.gedit));return}
  const c=e.target.closest('.card');if(!c)return;if(c.dataset.newgame){const fr=c.dataset.newgame=='free',g={id:'s'+Date.now(),icon:fr?'🃏':'🎲',name:fr?'Free table':'New game',dice:['d6','d6'],rules:mkRules(fr?{free:true,show:{combos:false}}:{})};store.sets.push(g);save();editSet(g);$('setName').select();return}play(c.dataset.play)});
 $('cards').addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.classList.contains('card'))e.target.click()});
@@ -1713,6 +1783,7 @@ function renderRules(){const g=editing,r=g.rules;
  $('rWild').value=r.wild.join(', ');$('rPlayers').value=r.players.join(', ');
  [...$('rChipKinds').children].forEach(b=>b.setAttribute('aria-pressed',!!r[b.dataset.tg]));$('rChipKinds').hidden=r.chips<1;
  [...$('rShow').children].forEach(b=>b.setAttribute('aria-pressed',!!r.show[b.dataset.sh]));
+ [...$('rField').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.fl==(r.show.field||'off')));
  // Phex: "the tower options should be part of the game editing"
  {const tv=gameTV(g),st={size:.1,lift:.05,tilt:1,shift:.1};$('rTower').hidden=!r.show.tower;$('rTower').querySelectorAll('[data-tw]').forEach(i=>{const k=i.dataset.tw;i.min=TV_LIM[k][0];i.max=TV_LIM[k][1];i.step=st[k];i.value=tv[k]})}
  const two=r.roles.length>1,F=(i,k,lab,v,type='text')=>`<label>${lab}<input data-rf="${i}:${k}" type="${type}" value="${esc(v??'')}"></label>`;
@@ -1747,6 +1818,7 @@ document.querySelector('#setSheet .panel').addEventListener('click',e=>{const t=
  else if(t.dataset.per){const [id,d]=t.dataset.per.split(':');const max=editing.dice.filter(x=>x===id).length;r.perType[id]=Math.max(-1,Math.min(max,(r.perType[id]??-1)+ +d));if(r.perType[id]<0)delete r.perType[id]}
  else if(t.dataset.tg)r[t.dataset.tg]=!r[t.dataset.tg];
  else if(t.dataset.sh)r.show[t.dataset.sh]=!r.show[t.dataset.sh];
+ else if(t.dataset.fl)r.show.field=t.dataset.fl;
  else if(t.dataset.add){r.readers.push({sum:{k:'sum',mod:0},hits:{k:'hits',at:5,faces:[]},tally:{k:'tally',cancel:''},keep:{k:'keep',n:1},under:{k:'under',at:10},bust:{k:'bust',face:'💀',limit:3},chain:{k:'chain',stages:'Hit 4+, Wound 4+, Save 5+'},yacht:{k:'yacht'},tenk:{k:'tenk'},scc:{k:'scc'},mia:{k:'mia'}}[t.dataset.add])}
  else if(t.dataset.rdel){r.readers.splice(+t.dataset.rdel,1)}
  else if(t.dataset.rlow){const [i,v]=t.dataset.rlow.split(':');r.readers[+i].low=v=='1'}
@@ -1937,7 +2009,7 @@ else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playi
 new ResizeObserver(()=>{layout();if(dice.length)marks()}).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
-window.__dice={get box(){return box},toggleTurn,mouthNow,variantOf,HEAD_LOOKS,nextHeadLook,buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
+window.__dice={get box(){return box},field,fieldPts,fieldTags,fieldLevel,toggleTurn,mouthNow,variantOf,HEAD_LOOKS,nextHeadLook,buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
 </script>
 </body>
 </html>
