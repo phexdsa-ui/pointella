@@ -15,15 +15,20 @@ Fallback host while Oracle has no free Ampere capacity. The blueprint is
    If the name was taken Render adds a suffix: use the URL the dashboard shows.
 
 After that every merge to `main` that touches `server/lms/` or `games/lms/`
-deploys by itself.
+deploys by itself (also `ui/`, `src/` and `games/lms.html`, which it serves).
 
 ## URL for the game
 
 - HTTPS: `https://pointella-lms.onrender.com`
-- WebSocket: `wss://pointella-lms.onrender.com` (plus the server's ws path)
+- WebSocket: `wss://pointella-lms.onrender.com/lms`
+- Game page: `https://pointella-lms.onrender.com/games/lms.html?online`
 
 Render ends TLS, so `wss://` works from the GitHub Pages site with no Caddy.
-The server listens on `process.env.PORT` (Render sets it, 10000 by default).
+The server listens on `PORT` (Render sets it) and `HOST=0.0.0.0` (set in the
+blueprint; its own default is 127.0.0.1). Build `cd server && npm ci`, start
+`cd server && npm start` (`node lms/main.js`), Node 22.7 or newer.
+phexdsa-ui.github.io and the app may connect; other origins go in `ORIGINS`
+(comma-separated) in the Render dashboard.
 
 ## Free plan limits
 
@@ -33,8 +38,7 @@ The server listens on `process.env.PORT` (Render sets it, 10000 by default).
 - An open WebSocket counts as traffic, so a running match keeps it awake.
 - 750 free instance hours a month for the whole workspace (one service
   always on fits).
-- No persistent disk: SQLite and any local file are wiped on every restart
-  and deploy. Keep only matches in memory there; accounts and history need
-  Oracle (or an outside database) later.
+- No persistent disk. The server writes nothing and keeps matches in memory,
+  so a restart or deploy ends running matches.
 - 512 MB RAM, 0.1 CPU: small matches with bots, not 100 a team.
 - Render may restart a free service at any time; deploys drop open sockets.
