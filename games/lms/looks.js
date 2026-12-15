@@ -1,0 +1,249 @@
+// Last Man Standing: the high-res looks (Phex 2026-12-15, "highres next", from the
+// mock-ups canvas). Everything is still dots, but lit: each dot is shaded by
+// which way it faces a light from the upper left, with a white glint where it
+// catches it. The teams wear the dice's animated looks.
+//
+//   drawMothership(g, x, y, R, t, colour, { look, hull, state, shield })
+//       look: TEAM_LOOKS[team] ('bloom' | 'mimic' | 'clockwork' | 'poison')
+//       hull 0..1, state 'ok' | 'armed' (just beaten) | 'burn' (spent), shield: true
+//   drawShip(g, x, y, s, colour, heading, kind)       one lit ship of dots
+//   drawRock(g, x, y, R, t, seed)                      a lumpy lit Sand boulder
+//   drawBonus(g, x, y, R, t, icon, { team, active })   a Black hole gem, the prize in its eye
+//   drawPopcorn(g, x, y, s, u, colour, n)              a kill's puff, u 0..1 through it
+//   drawBolt(g, ax, ay, bx, by, s, t, colour)          the Lances' volley: a forked bolt of dots
+//   drawSpikes(g, x, y, r, s, t, k)                    the Wards' magnet fluid round a ring
+//   sphereFor(R)                                       how many dots a sphere of R px gets (detail by size)
+// Units are the canvas's (CSS px). No state beyond caches of points.
+
+import { BRAND } from '../../ui/brand.js';
+
+const C = BRAND.color;
+const TAU = Math.PI * 2;
+export const TEAM_LOOKS = Object.freeze(['bloom', 'mimic', 'clockwork', 'poison']);
+export const LOOK_NAMES = Object.freeze({ bloom: 'Bloom', mimic: 'Mimic', clockwork: 'Clockwork', poison: 'Poison cloud', frost: 'Frost', ember: 'Ember' });
+
+const hex = (h) => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
+const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+const rgba = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const NIGHT = hex(C['night-900']), WHITE = [255, 255, 255];
+const L = (() => { const v = [-0.55, -0.6, 0.58], l = Math.hypot(...v); return v.map((x) => x / l); })();
+const dotP = (g, x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); };
+
+const fib = (n) => {
+  const out = [];
+  for (let i = 0; i < n; i++) { const y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996; out.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
+  return out;
+};
+const SPHERES = { 60: fib(60), 220: fib(220), 520: fib(520) };
+export const sphereFor = (R) => (R < 16 ? 60 : R < 42 ? 220 : 520);
+
+const light = (n) => Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]);   // L points up-left, toward the viewer
+// a lit dot: shaded by its normal n, a glint where the light catches it
+export function litDot(g, x, y, r, base, n, extra = 0) {
+  const d = light(n);
+  const c = mix(mix(NIGHT, base, 0.18 + 0.82 * Math.min(1, d + extra)), WHITE, Math.pow(d, 18) * 0.9);
+  g.fillStyle = rgba(c, 0.55 + 0.45 * (n[2] * 0.5 + 0.5));
+  g.beginPath(); dotP(g, x, y, r); g.fill();
+  if (r > 1.6 && Math.pow(d, 22) > 0.25) { g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); dotP(g, x - r * 0.25, y - r * 0.25, r * 0.45); g.fill(); }
+}
+function glow(g, x, y, r, col, a) {
+  if (!(r > 0)) return;
+  const gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, rgba(col, a)); gr.addColorStop(1, rgba(col, 0));
+  g.fillStyle = gr; g.beginPath(); dotP(g, x, y, r); g.fill();
+}
+const crack = (s) => Math.abs(Math.sin(s[0] * 9 + s[1] * 5) * Math.cos(s[2] * 7 - s[1] * 3)) < 0.12;
+
+// ---------- motherships ----------
+export function drawMothership(g, x, y, R, t, colour, o = {}) {
+  const base = hex(colour), look = o.look ?? 'bloom', state = o.state ?? 'ok', dead = state !== 'ok';
+  const pts = SPHERES[sphereFor(R)], tt = dead ? t * 0.3 : t;
+  glow(g, x, y, R * 2.1, dead ? hex(C['mood-coral']) : base, dead ? 0.1 : 0.12);
+  const ay = tt * 0.35, ca = Math.cos(ay), sa = Math.sin(ay), cx = Math.cos(-0.35), sx = Math.sin(-0.35);
+  const open = look === 'mimic' && !dead ? Math.max(0, Math.sin(t * 1.4)) ** 3 * 0.35 : 0;
+  const items = [];
+  for (let i = 0; i < pts.length; i++) {
+    const s = pts[i];
+    let p = [s[0] * ca + s[2] * sa, s[1], -s[0] * sa + s[2] * ca];
+    p = [p[0], p[1] * cx - p[2] * sx, p[1] * sx + p[2] * cx];
+    if (open && p[0] > 0.2) {   // the mimic's jaw
+      if (Math.abs(p[1]) < open * (p[0] - 0.2) * 3) continue;
+      p = [p[0], p[1] + Math.sign(p[1] || 1) * open * p[0] * 0.4, p[2]];
+    }
+    let c = base, lift = 0;
+    if (dead) { if (crack(s)) { c = mix(hex(C['mood-amber']), hex(C['mood-coral']), 0.5 + 0.5 * Math.sin(t * 4 + i)); lift = state === 'burn' ? 0.8 : 0.5; } else c = [40, 34, 44]; }
+    else if (look === 'clockwork') c = i % 9 === 0 ? hex(C['mood-amber']) : hex(C['mood-coral']);
+    else if (look === 'poison' && H(i) > 0.8) c = mix(hex(C['mood-mint']), WHITE, 0.3 * (0.5 + 0.5 * Math.sin(t * 3 + i)));
+    items.push([p[2], 0, p, c, lift]);
+  }
+  // two orbit rings, passing in front and behind
+  const rings = [[1.0, 0.5, R < 16 ? 30 : 64, 0.7], [1.22, -0.35, R < 16 ? 36 : 88, -0.45]];
+  rings.forEach(([rr, tilt, n, spd], k) => {
+    const ct = Math.cos(tilt - 0.21), st = Math.sin(tilt - 0.21);
+    for (let i = 0; i < n; i++) {
+      if (dead && H(i + k * 99) < 0.35) continue;   // a broken ring
+      const a = i / n * TAU + tt * spd, px = Math.cos(a) * rr, pz = Math.sin(a) * rr;
+      const p = [px, -pz * st, pz * ct];
+      const big = look === 'clockwork' && k === 0 && !dead ? (i % 5 < 3 ? 1.35 : 0.5) : 1;
+      items.push([p[2], 1, p, k ? mix(base, hex(C.ink), 0.35) : base, big, a]);
+    }
+  });
+  items.sort((a, b) => a[0] - b[0]);
+  if (look === 'clockwork' && !dead) {   // gear teeth tick round it
+    const tick = Math.floor(t * 2) + Math.min(1, (t * 2 % 1) * 5), n = R < 16 ? 12 : 24;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + tick * TAU / n;
+      for (let j = 0; j < 3; j++) { g.fillStyle = j === 2 ? C['mood-amber'] : C['mood-coral']; g.beginPath(); dotP(g, x + Math.cos(a) * R * (1.5 + j * 0.07), y + Math.sin(a) * R * (1.5 + j * 0.07), Math.max(0.8, R * 0.03)); g.fill(); }
+    }
+  }
+  const core = R * 0.62, dr = Math.max(0.8, R * (pts.length > 300 ? 0.034 : pts.length > 100 ? 0.05 : 0.08));
+  for (const it of items) {
+    const p = it[2];
+    if (it[1] === 0) litDot(g, x + p[0] * core, y + p[1] * core, dr * (0.75 + 0.25 * p[2]), it[3], p, it[4]);
+    else litDot(g, x + p[0] * R, y + p[1] * R, Math.max(0.7, R * 0.026) * (0.8 + 0.2 * p[2]) * it[4], it[3], [Math.cos(it[5]) * 0.6, -0.5, p[2] * 0.6 + 0.4]);
+  }
+  // the look's own air
+  if (!dead && look === 'bloom') {
+    const ph = (t * 0.35) % 1, op = Math.sin(Math.min(1, ph * 1.6) * Math.PI / 2), fade = 1 - Math.max(0, ph - 0.7) * 3;
+    for (let k = 0; k < 7; k++) {
+      const a0 = k / 7 * TAU + t * 0.2;
+      for (let j = 0; j < 9; j++) {
+        const a = a0 + (j - 4) * 0.07 * op, d = R * (0.66 + op * 0.5 - Math.abs(j - 4) * 0.02);
+        g.fillStyle = rgba(hex(j % 3 === 0 ? C['mood-amber'] : C['mood-rose']), 0.9 * fade);
+        g.beginPath(); dotP(g, x + Math.cos(a) * d, y + Math.sin(a) * d, Math.max(0.8, R * 0.03)); g.fill();
+      }
+    }
+  }
+  if (!dead && look === 'poison') {
+    for (let i = 0; i < (R < 16 ? 24 : 70); i++) {
+      const u = (t * 0.08 + H(i)) % 1, a = H(i * 3) * TAU + t * 0.3 + u * 2, d = R * (0.7 + u * 1.3);
+      g.fillStyle = rgba(hex(i % 4 ? C['mood-mint'] : C['mood-lilac']), 0.5 * Math.sin(u * Math.PI));
+      g.beginPath(); dotP(g, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.7 + u * R * 0.3, Math.max(0.8, R * (0.03 + u * 0.05))); g.fill();
+    }
+  }
+  if (open > 0.02) {
+    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) { g.fillStyle = C.paper; g.beginPath(); dotP(g, x + R * (0.25 + i * 0.05), y + s * (open * i * 0.075 * R + R * 0.02), Math.max(0.7, R * 0.025)); g.fill(); }
+    glow(g, x + R * 0.4, y, R * 1.2 * open, hex(C['mood-rose']), 0.4);
+  }
+  if (dead) {   // embers: a few while it smoulders, a fire once it burns
+    const n = state === 'burn' ? 60 : 14;
+    for (let i = 0; i < n; i++) {
+      const u = (t * 0.4 + H(i)) % 1, ex = x + (H(i * 7) - 0.5) * R * 1.2 + Math.sin(t * 2 + i) * R * 0.1, ey = y + R * 0.3 - u * R * (state === 'burn' ? 2.2 : 1.2);
+      g.fillStyle = rgba(hex(u < 0.35 ? C['mood-amber'] : u < 0.7 ? C['mood-coral'] : C.bad), (1 - u) * (state === 'burn' ? 0.95 : 0.5));
+      g.beginPath(); dotP(g, ex, ey, Math.max(0.8, R * 0.04 * (1 - u * 0.7))); g.fill();
+    }
+    if (state === 'burn') glow(g, x, y + R * 0.1, R * 1.2, hex(C['mood-coral']), 0.18 + 0.08 * Math.sin(t * 5));
+  }
+  // the hull: an arc of dots underneath
+  if (!dead && o.hull != null) {
+    const n = R < 16 ? 20 : 40;
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI * 0.62 + i / (n - 1) * Math.PI * 0.76;
+      g.fillStyle = i / (n - 1) < o.hull ? (o.hull < 0.3 ? C.bad : C['mood-mint']) : C.rim;
+      g.beginPath(); dotP(g, x + Math.cos(a) * R * 1.45, y + Math.sin(a) * R * 1.45, Math.max(0.8, R * 0.022)); g.fill();
+    }
+  }
+  if (o.shield) drawShield(g, x, y, R, t);
+}
+
+// the shield: Frost, a dotted bubble with a glint sweeping round
+export function drawShield(g, x, y, R, t) {
+  const pts = SPHERES[R < 16 ? 60 : 220], sky = hex(C['mood-sky']);
+  const ca = Math.cos(t * 0.2), sa = Math.sin(t * 0.2);
+  for (let i = 0; i < pts.length; i++) {
+    const s = pts[i], p = [s[0] * ca + s[2] * sa, s[1], -s[0] * sa + s[2] * ca];
+    if (p[2] < -0.2) continue;
+    const d = light(p), sh = 0.5 + 0.5 * Math.sin(t * 3 + i * 0.7);
+    g.fillStyle = rgba(mix(sky, WHITE, Math.pow(d, 20)), (0.12 + 0.3 * Math.pow(1 - p[2], 2) + Math.pow(d, 30) * 0.9) * (0.6 + 0.4 * sh));
+    g.beginPath(); dotP(g, x + p[0] * R * 1.75, y + p[1] * R * 1.75, Math.max(0.8, R * 0.022 * (0.7 + 0.5 * Math.pow(d, 10)))); g.fill();
+  }
+  for (let k = 0; k < 14; k++) { const b = t * 0.8 + k * 0.05; g.fillStyle = `rgba(255,255,255,${0.8 - k * 0.05})`; g.beginPath(); dotP(g, x + Math.cos(b) * R * 1.65, y + Math.sin(b) * R * 1.57, Math.max(0.8, R * 0.03 * (1 - k / 16))); g.fill(); }
+}
+
+// ---------- ships ----------
+const SHIP = {
+  dart: [[1.2, 0], [0.4, 0.35], [0.4, -0.35], [-0.4, 0.7], [-0.4, -0.7], [-0.2, 0]],
+  lance: [[1.4, 0], [0.7, 0], [0, 0], [-0.7, 0], [0.2, 0.3], [0.2, -0.3]],
+  ward: [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6], [0.42, 0.42], [-0.42, 0.42], [0.42, -0.42], [-0.42, -0.42]],
+};
+// s: the ship's size in px; below about 3 px it is one plain dot
+export function drawShip(g, x, y, s, colour, heading, kind) {
+  const base = typeof colour === 'string' ? hex(colour) : colour;
+  if (s < 3) { g.fillStyle = rgba(base); g.beginPath(); dotP(g, x, y, Math.max(1, s * 0.45)); g.fill(); return; }
+  const c = Math.cos(heading), sn = Math.sin(heading), r = s * (kind === 'ward' ? 0.26 : 0.3);
+  for (const [px, py] of SHIP[kind] ?? SHIP.dart) litDot(g, x + (px * c - py * sn) * s, y + (px * sn + py * c) * s, r, base, [px * 0.5, py * 0.5, 0.7]);
+}
+
+// the Lances' volley: a forked bolt of dots from a to b
+export function drawBolt(g, ax, ay, bx, by, s, t, colour = C['mood-amber']) {
+  const n = Math.max(6, Math.min(60, Math.round(Math.hypot(bx - ax, by - ay) / Math.max(2, s * 1.8))));
+  const nx = -(by - ay), ny = bx - ax, nl = Math.hypot(nx, ny) || 1, seed = Math.floor(t * 20);
+  let jx = 0;
+  for (let i = 0; i <= n; i++) {
+    const u = i / n;
+    jx += (H(i + seed) - 0.5) * s * 1.6;
+    jx *= 0.85;
+    g.fillStyle = i % 3 ? C.ink : colour;
+    g.beginPath(); dotP(g, ax + (bx - ax) * u + nx / nl * jx, ay + (by - ay) * u + ny / nl * jx, Math.max(0.8, s * 0.55)); g.fill();
+  }
+  glow(g, bx, by, s * 6, hex(C.ink), 0.45);
+}
+// the Wards' magnet fluid: spikes rise round a ring of radius r; k 0..1 how high
+export function drawSpikes(g, x, y, r, s, t, k) {
+  const n = 40, sky = hex(C['mood-sky']);
+  for (let i = 0; i < n; i++) {
+    const a = i / n * TAU + t * 0.4, spike = Math.max(0.08, Math.max(0, Math.sin(i * 1.3 + t * 3)) * k);
+    for (let j = 0; j < 4; j++) litDot(g, x + Math.cos(a) * (r + j * s * 1.4 * spike), y + Math.sin(a) * (r + j * s * 1.4 * spike), Math.max(0.7, s * (0.6 - j * 0.1)), sky, [Math.cos(a) * 0.6, Math.sin(a) * 0.6, 0.6], 0.2);
+  }
+}
+// a kill: popcorn, a puff of dots that hops and fades (u 0..1)
+export function drawPopcorn(g, x, y, s, u, colour, n = 1) {
+  const hop = Math.abs(Math.sin(u * Math.PI * 2)) * (1 - u) * s * 6, k = Math.min(12, 5 + n * 2);
+  for (let i = 0; i < k; i++) {
+    const a = i / k * TAU + n, r = s * (0.6 + u * 2.6);
+    g.fillStyle = rgba(hex(i % 3 ? C.paper : colour), 1 - u * 0.85);
+    g.beginPath(); dotP(g, x + Math.cos(a) * r, y - hop + Math.sin(a) * r, Math.max(0.7, s * (0.6 + 0.3 * (1 - u)))); g.fill();
+  }
+}
+
+// ---------- rocks and bonuses ----------
+const rocks = new Map();   // seed -> its points (a lumpy sphere)
+export function drawRock(g, x, y, R, t, seed = 1) {
+  let pts = rocks.get(seed);
+  if (!pts) {
+    pts = SPHERES[520].map((s, i) => {
+      const bump = 1 + 0.14 * Math.sin(s[0] * 5 + s[1] * 3 + seed) * Math.cos(s[2] * 4 - seed) + 0.06 * H(i + seed * 7);
+      return [s[0] * bump * 1.12, s[1] * bump * 0.82, s[2] * bump, mix(hex(C['mood-amber']), [232, 184, 90], H(i * 3 + seed))];
+    });
+    rocks.set(seed, pts);
+  }
+  if (R < 6) { g.fillStyle = 'rgba(232,184,90,.6)'; g.beginPath(); dotP(g, x, y, R); g.fill(); return; }
+  const a = seed * 1.7, ca = Math.cos(a), sa = Math.sin(a), cx = Math.cos(-0.4), sx = Math.sin(-0.4);
+  const out = pts.map((q) => { let p = [q[0] * ca + q[2] * sa, q[1], -q[0] * sa + q[2] * ca]; p = [p[0], p[1] * cx - p[2] * sx, p[1] * sx + p[2] * cx]; return [p, q[3]]; });
+  out.sort((m, n) => m[0][2] - n[0][2]);
+  for (const [p, c] of out) { const l = Math.hypot(...p) || 1; if (p[2] < -0.3) continue; litDot(g, x + p[0] * R, y + p[1] * R, Math.max(0.8, R * 0.042), c, [p[0] / l, p[1] / l, p[2] / l]); }
+  if (R > 20) for (let i = 0; i < 10; i++) { const u = (t * 0.3 + H(i + seed)) % 1; g.fillStyle = rgba(hex(C['mood-amber']), (1 - u) * 0.5); g.beginPath(); dotP(g, x + (H(i * 3 + seed) - 0.5) * R * 1.6, y + R * 0.6 + u * R * 0.4, Math.max(0.6, R * 0.02)); g.fill(); }
+}
+
+// a bonus: a Black hole, dots spiralling into a dark gem with the prize in its eye
+export function drawBonus(g, x, y, R, t, icon, o = {}) {
+  const peri = hex(C['mood-peri']), sky = hex(C['mood-sky']), amber = hex(C['mood-amber']);
+  if (o.active === false) return;
+  const n = R < 12 ? 40 : 140;
+  for (let i = 0; i < n; i++) {
+    const u = (t * 0.25 + H(i)) % 1, a = H(i * 3) * TAU + u * 7, d = R * 1.6 * (1 - u) * (0.25 + 0.75 * H(i * 7));
+    g.fillStyle = rgba(mix(peri, sky, u), Math.min(1, u * 3) * (1 - u * 0.4));
+    g.beginPath(); dotP(g, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.6, Math.max(0.7, R * 0.03 * (1 + u))); g.fill();
+  }
+  g.fillStyle = C['night-900']; g.beginPath(); dotP(g, x, y, R * 0.55); g.fill();
+  const m = R < 12 ? 16 : 30;
+  for (let i = 0; i < m; i++) { const a = i / m * TAU - t * 2; g.fillStyle = rgba(amber, 0.5 + 0.5 * Math.sin(a * 3 + t * 4)); g.beginPath(); dotP(g, x + Math.cos(a) * R * 0.6, y + Math.sin(a) * R * 0.6, Math.max(0.7, R * 0.05)); g.fill(); }
+  glow(g, x, y, R * 0.5, amber, 0.55);
+  if (o.team) {   // a team bonus: a ring of the four teams' mood dots
+    const moods = [C['mood-mint'], C['mood-rose'], C['mood-amber'], C['mood-lilac']];
+    for (let k = 0; k < 16; k++) { const a = k / 16 * TAU - t; g.fillStyle = moods[k % 4]; g.beginPath(); dotP(g, x + Math.cos(a) * R * 1.05, y + Math.sin(a) * R * 1.05, Math.max(1, R * 0.08)); g.fill(); }
+  }
+  g.fillStyle = C['mood-amber']; g.font = `600 ${Math.max(10, R * 0.7)}px Fredoka, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(icon, x, y + 1);
+}

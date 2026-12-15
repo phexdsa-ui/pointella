@@ -33,6 +33,7 @@ import { createChecks, wait, until, tap, drag, safeCapture, keepStorage } from '
 import { createGame, TYPES, RULES, counter, effectAt } from '../games/lms/rules.js';
 import { createBots } from '../games/lms/bots.js';
 import { formation } from '../games/lms/view.js';
+import { drawMothership, drawShip, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawShield, sphereFor, TEAM_LOOKS } from '../games/lms/looks.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -63,6 +64,33 @@ try {
   check('Lances charge, then a volley hits 2.4x', effectAt('lance', 1).atk < 1 && effectAt('lance', 3).atk === 2.4 && effectAt('lance', 3).on);
   check('Wards pulse: 60% less while the ring is up', effectAt('ward', 0.5).def === 0.4 && effectAt('ward', 2).def === 1);
   check('each type has its own constellation', JSON.stringify(formation('dart', 3, 10)) !== JSON.stringify(formation('lance', 3, 10)) && JSON.stringify(formation('ward', 3, 10)) !== JSON.stringify(formation('lance', 3, 10)));
+
+  section('the high-res looks (looks.js)');
+  {
+    const cv = Object.assign(document.createElement('canvas'), { width: 200, height: 200 }), c = cv.getContext('2d');
+    const lit = () => { const d = c.getImageData(0, 0, 200, 200).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 60) n++; return n; };
+    const bright = (x0, y0, x1, y1) => { const d = c.getImageData(x0, y0, x1 - x0, y1 - y0).data; let m = 0; for (let i = 0; i < d.length; i += 4) m = Math.max(m, d[i] + d[i + 1] + d[i + 2]); return m; };
+    const clear = () => { c.fillStyle = '#05070f'; c.fillRect(0, 0, 200, 200); };
+    check('every team wears its own die look', new Set(TEAM_LOOKS).size === 4 && TEAM_LOOKS.join() === 'bloom,mimic,clockwork,poison');
+    check('more dots the bigger it is drawn', sphereFor(10) < sphereFor(30) && sphereFor(30) < sphereFor(80));
+    let ok = true;
+    for (const look of TEAM_LOOKS) for (const state of ['ok', 'armed', 'burn']) { clear(); drawMothership(c, 100, 100, 40, 1.3, '#5ef0a0', { look, hull: 0.6, state }); if (lit() < 400) ok = false; }
+    check('a mothership draws in every look and state', ok);
+    clear(); drawMothership(c, 100, 100, 50, 0.2, '#5ef0a0', { look: 'bloom' });
+    check('it is lit from the upper left: brighter there than lower right', bright(60, 60, 95, 95) > bright(110, 110, 140, 140));
+    check('with a white glint', bright(55, 55, 100, 100) > 700);
+    clear(); drawShield(c, 100, 100, 40, 1);
+    check('the shield bubble draws', lit() > 100);
+    clear(); drawShip(c, 100, 100, 2, '#ff4fa3', 0, 'dart'); const tiny = lit();
+    clear(); drawShip(c, 100, 100, 12, '#ff4fa3', 0, 'dart'); const big = lit();
+    check('a far-off ship is one dot, a near one a lit body', tiny > 0 && tiny < 30 && big > tiny * 4, `${tiny} vs ${big}`);
+    ok = true;
+    for (const [name, fn] of [['rock', () => drawRock(c, 100, 100, 50, 1, 3)], ['bonus', () => drawBonus(c, 100, 100, 30, 1, '+', { team: true })],
+      ['popcorn', () => drawPopcorn(c, 100, 100, 4, 0.3, '#ffd166', 3)], ['bolt', () => drawBolt(c, 20, 100, 180, 100, 3, 1)], ['spikes', () => drawSpikes(c, 100, 100, 50, 3, 1, 1)]]) {
+      clear(); fn(); if (lit() < 40) { ok = false; t.note(`${name} drew nothing`); }
+    }
+    check('rocks, bonuses, popcorn, the bolt and the spikes draw', ok);
+  }
 
   section('motherships and fleets at the start');
   const g0 = createGame({ seed: 7 });
@@ -257,7 +285,7 @@ try {
     const g = small();
     const p = g.P(0);
     check('🌀 the first teleport is free', g.teleport(0, -300, -1700).ok && p.x === -300);
-    check('the fleets at home come along', p.fleets.every((f) => Math.hypot(f.x - p.x, f.y - p.y) < 100));
+    check('the fleets at home come along', p.fleets.every((f) => Math.hypot(f.x - p.x, f.y - p.y) < 150));
     check('then it recharges', /ready in 9\d s/.test(g.teleport(0, 300, -1700).why));
     run(g, RULES.teleportCd + 0.1);
     check('…and works again after 90 s', g.teleport(0, 300, -1700).ok);

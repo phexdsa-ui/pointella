@@ -17,12 +17,12 @@
 import { createPlayfield } from '../playfield.js';
 import { TYPES, TEAMS, RULES, BONUS_KINDS, effectAt } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
+import { drawMothership, drawShip, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, TEAM_LOOKS } from './looks.js';
 
 const C = BRAND.color;
 const BLUE = C.dot;
 
 const FIELD_SP = 110;   // the ground's dot spacing in world units
-const MOOD_RING = [C['mood-mint'], C['mood-rose'], C['mood-amber'], C['mood-lilac']];   // a team bonus's ring
 export const teamColor = (t) => TEAMS[t]?.color ?? C.ink;
 
 // Where ship i of n sits in its fleet's constellation (forward is +x).
@@ -47,12 +47,6 @@ export function createView(canvas, g, opts = {}) {
   const field = createPlayfield({ x0: -R, y0: -R, x1: R, y1: R, spacing: FIELD_SP, level: opts.level ?? 'calm' });
   const inside = [];
   for (let i = 0; i < field.n; i++) if (Math.hypot(field.homeX[i], field.homeY[i]) < R - 20) inside.push(i);
-  // rocks are clusters of dots
-  const rockDots = g.rocks.map((r) => {
-    const pts = [], n = Math.round(r.r * r.r / 90);
-    for (let k = 0; k < n; k++) { const a = g.rand() * 6.283, d = Math.sqrt(g.rand()) * r.r; pts.push(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d, 2 + g.rand() * 4); }
-    return pts;
-  });
   const last = new Map();   // fleet id -> last position (for the wake)
   const marks = [];         // short-lived rings and streams drawn over the field: { x, y, t, life, color, kind }
   let W = 0, H = 0, dpr = 1, T = 0;
@@ -164,34 +158,21 @@ export function createView(canvas, g, opts = {}) {
     dottedCircle(0, 0, R, C['rim-strong'], { step: 9, size: 1.6, spin: T * 0.01 });
     // no-teleport rings round the bonuses
     for (const z of g.zones) dottedCircle(z.x, z.y, z.r, C['mood-amber'], { step: 12, size: 1.2, a: 0.45, spin: -T * 0.05 });
-    // rocks
-    ctx.fillStyle = 'rgba(88,120,184,0.75)';
-    ctx.beginPath();
+    // rocks: lumpy lit Sand boulders (looks.js)
     g.rocks.forEach((r, k) => {
       const [sx, sy] = S(r.x, r.y);
-      if (!onScreen(sx, sy, r.r * P.z + 10)) return;
-      const pts = rockDots[k];
-      for (let i = 0; i < pts.length; i += 3) { const [x, y] = S(pts[i], pts[i + 1]); dotPath(x, y, Math.max(0.6, pts[i + 2] * P.z)); }
+      if (onScreen(sx, sy, r.r * P.z + 10)) drawRock(ctx, sx, sy, r.r * P.z, T, k + 1);
     });
-    ctx.fill();
     // bonuses: a gem of turning dots
     for (const b of g.bonuses) {
       const [sx, sy] = S(b.x, b.y);
       if (!onScreen(sx, sy, 60)) continue;
-      const r = Math.max(6, 34 * P.z);
+      const r = Math.max(8, 40 * P.z);
       if (b.active) {
-        ctx.fillStyle = alpha(C['mood-amber'], 0.2);
-        ctx.beginPath(); dotPath(sx, sy, r * 1.8); ctx.fill();
-        ctx.fillStyle = C['mood-amber'];
-        ctx.beginPath();
-        for (let k = 0; k < 8; k++) { const t = k / 8 * 6.283 + T * 1.5; dotPath(sx + Math.cos(t) * r, sy + Math.sin(t) * r, Math.max(1.2, r * 0.13)); }
-        ctx.fill();
-        ctx.font = `600 ${Math.max(11, r * 1.1)}px Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(BONUS_KINDS[b.kind].icon, sx, sy + 1);
-        if (b.team) {   // a team bonus: a second ring of mood dots and TEAM under it
-          for (let k = 0; k < 14; k++) { const t = k / 14 * 6.283 - T; ctx.fillStyle = MOOD_RING[k % MOOD_RING.length]; ctx.beginPath(); dotPath(sx + Math.cos(t) * r * 1.45, sy + Math.sin(t) * r * 1.45, Math.max(1.2, r * 0.1)); ctx.fill(); }
+        drawBonus(ctx, sx, sy, r, T, BONUS_KINDS[b.kind].icon, { team: b.team });   // a Black hole gem (looks.js)
+        if (b.team) {   // a team bonus: TEAM under it (its ring of mood dots is drawBonus's)
           ctx.font = `400 ${Math.max(9, r * 0.38)}px Bungee, Fredoka, system-ui`; ctx.fillStyle = C['mood-amber'];
-          ctx.fillText('TEAM', sx, sy + r * 2.1);
+          ctx.fillText('TEAM', sx, sy + r * 1.6);
         }
       } else {
         dottedCircle(b.x, b.y, 34, C['ink-muted'], { step: 8, size: 1, a: 0.4 });
@@ -205,59 +186,26 @@ export function createView(canvas, g, opts = {}) {
   function drawMotherships() {
     for (const p of g.players) {
       const [sx, sy] = S(p.x, p.y);
-      const r = Math.max(10, 48 * P.z);
+      const r = Math.max(12, 62 * P.z);
       if (!onScreen(sx, sy, r * 4)) continue;
       const col = teamColor(p.team);
       const dead = p.defeated;
       // glow: only your own carries the face's blue
       if (p.id === me) { ctx.fillStyle = 'rgba(64,140,255,0.16)'; ctx.beginPath(); dotPath(sx, sy, r * 2.1); ctx.fill(); }
-      // rings of dots turning opposite ways
-      const rings = [[r, 22, 0.6], [r * 0.66, 14, -0.9], [r * 0.34, 7, 1.4]];
-      for (const [rr, n, spd] of rings) {
-        ctx.fillStyle = dead ? alpha(col, 0.35) : col;
-        ctx.beginPath();
-        for (let k = 0; k < n; k++) {
-          let t = k / n * 6.283 + T * spd * (dead ? 0.15 : 1);
-          let q = rr;
-          if (dead) { q *= 1 + 0.12 * Math.sin(k * 7.1); t += Math.sin(k * 3.3) * 0.08; }
-          dotPath(sx + Math.cos(t) * q, sy + Math.sin(t) * q, Math.max(1, r * 0.075));
-        }
-        ctx.fill();
-      }
-      ctx.fillStyle = dead ? '#3a2a2a' : (p.id === me ? BLUE : col);
-      ctx.beginPath(); dotPath(sx, sy, r * 0.16); ctx.fill();
-      // hull: an arc of dots outside, lit for what is left
-      if (!dead) {
-        const n = 30, lit = Math.round((p.hull / RULES.hull) * n);
-        for (let k = 0; k < n; k++) {
-          const t = -Math.PI / 2 + k / n * 6.283;
-          ctx.fillStyle = k < lit ? (p.hull < RULES.hull * 0.3 ? C.bad : C['mood-mint']) : 'rgba(42,61,107,0.8)';
-          ctx.beginPath(); dotPath(sx + Math.cos(t) * r * 1.28, sy + Math.sin(t) * r * 1.28, Math.max(0.9, r * 0.05)); ctx.fill();
-        }
-      }
-      // shield bubble
-      if (p.shieldOn) {
-        dottedCircle(p.x, p.y, 150, C['mood-sky'], { step: 9, size: 1.8, spin: T * 0.4, a: 0.65 + 0.25 * Math.sin(T * 4) });
-        dottedCircle(p.x, p.y, 135, C['mood-sky'], { step: 14, size: 1.1, spin: -T * 0.3, a: 0.35 });
-      }
+      // a lit sphere of dots with two orbit rings, in its team's die look (looks.js)
+      drawMothership(ctx, sx, sy, r, T, col, { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull,
+        state: !dead ? 'ok' : p.lastStand === 'spent' ? 'burn' : 'armed', shield: p.shieldOn });
       // fortify: mint dots round its fleets' home
       if (g.T < p.fortifyUntil) dottedCircle(p.x, p.y, 105, C['mood-mint'], { step: 7, size: 1.3, spin: T, a: 0.7 });
-      // beaten: smoulders; after its one scoring fight, burns
+      // beaten: its one scoring fight still to come
       if (dead) {
-        const burn = p.lastStand === 'spent', n = burn ? 26 : 8;
-        for (let k = 0; k < n; k++) {
-          const ph = (T * (burn ? 0.9 : 0.5) + k * 0.37) % 1;
-          const x = sx + Math.sin(k * 12.9 + T * 0.7) * r * 0.7, y = sy - ph * r * (burn ? 2.2 : 1.2) + r * 0.3;
-          ctx.fillStyle = alpha(ph < 0.4 ? C['mood-amber'] : (ph < 0.7 ? C['mood-coral'] : C.bad), (1 - ph) * (burn ? 0.95 : 0.5));
-          ctx.beginPath(); dotPath(x, y, Math.max(1, r * (burn ? 0.12 : 0.08) * (1 - ph * 0.6))); ctx.fill();
-        }
         if (p.lastStand === 'armed' || p.lastStand === 'using') dottedCircle(p.x, p.y, 70, C['mood-amber'], { step: 10, size: 1.4, spin: T * 2, a: 0.5 + 0.4 * Math.sin(T * 6) });
       }
       // name
       ctx.font = `500 ${Math.max(10, Math.min(14, r * 0.42))}px Fredoka, system-ui`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
       ctx.fillStyle = p.id === me ? C.ink : alpha(col, 0.9);
-      ctx.fillText(p.id === me ? 'You' : p.name, sx, sy + r * 1.5 + 2);
+      ctx.fillText(p.id === me ? 'You' : p.name, sx, sy + r * 1.6 + 2);
     }
   }
 
@@ -294,15 +242,18 @@ export function createView(canvas, g, opts = {}) {
       }
       // halo when selected
       if (view.selected.has(f.id)) { ctx.fillStyle = 'rgba(64,140,255,0.22)'; ctx.beginPath(); dotPath(sx, sy, Math.max(16, 44 * sc)); ctx.fill(); }
-      // ships
+      // ships: lit little bodies of dots once there is room (looks.js), plain dots when far out
+      const ss = 5 * sc, head = Math.atan2(sin, cos);
       ctx.fillStyle = col;
       ctx.beginPath();
       for (let i = 0; i < n; i++) {
         let [lx, ly] = formation(f.type, i, n);
-        if (f.type === 'dart' && fx.on) { lx += Math.sin(T * 23 + i * 1.7) * 5; ly += Math.cos(T * 19 + i * 2.3) * 5; }
-        if (f.type === 'ward') { const k = fx.on ? 1 + 0.25 * Math.sin(fx.k * Math.PI) : 1; lx *= k; ly *= k; }
+        let hd = head;
+        if (f.type === 'dart' && fx.on) { lx += Math.sin(T * 23 + i * 1.7) * 5; ly += Math.cos(T * 19 + i * 2.3) * 5; hd += Math.sin(T * 9 + i) * 0.5; }
+        if (f.type === 'ward') { const k = fx.on ? 1 + 0.25 * Math.sin(fx.k * Math.PI) : 1; lx *= k; ly *= k; hd = head + Math.atan2(ly, lx) + Math.PI / 2; }
         const x = sx + (lx * cos - ly * sin) * sc * 1.4, y = sy + (lx * sin + ly * cos) * sc * 1.4;
-        dotPath(x, y, zr);
+        if (ss < 3 || docked) dotPath(x, y, zr);
+        else drawShip(ctx, x, y, ss, col, hd, f.type);
       }
       ctx.fill();
       if (docked) continue;   // at home: just the little constellation
@@ -318,18 +269,21 @@ export function createView(canvas, g, opts = {}) {
         const glow = fight ? (fx.on ? 1 : fx.k) : 0.2;
         ctx.fillStyle = alpha('#ffffff', 0.25 + 0.6 * glow);
         ctx.beginPath(); dotPath(sx + cos * 24 * sc * 1.4, sy + sin * 24 * sc * 1.4, zr * (1 + glow * 1.5)); ctx.fill();
-        if (fight && fx.on) {
+        if (fight && fx.on) {   // the volley: a forked bolt of dots into the fight
           const b = g.B(f.battle);
-          if (b) dottedLine(f.x, f.y, b.x + (b.x - f.x) * 0.6, b.y + (b.y - f.y) * 0.6, col, { step: 6, size: 1.6, a: 0.9, off: (T * 8) % 1 });
+          if (b) { const [bx, by] = S(b.x + (b.x - f.x) * 0.6, b.y + (b.y - f.y) * 0.6); drawBolt(ctx, sx + cos * 24 * sc * 1.4, sy + sin * 24 * sc * 1.4, bx, by, Math.max(1.2, zr), T); }
         }
       }
       if (f.type === 'ward') {
         const rr = (14 + n * 0.9 + 10) * sc * 1.4 * (fx.on ? 1 + 0.3 * Math.sin(fx.k * Math.PI) : 1);
-        const m = 18;
-        ctx.fillStyle = alpha(C['mood-sky'], fx.on ? 0.85 : 0.25);
-        ctx.beginPath();
-        for (let k = 0; k < m; k++) { const t = k / m * 6.283 + T * 0.8; dotPath(sx + Math.cos(t) * rr, sy + Math.sin(t) * rr, zr * 0.7); }
-        ctx.fill();
+        if (fx.on && fight) drawSpikes(ctx, sx, sy, rr, Math.max(1.2, zr), T, Math.sin(fx.k * Math.PI));   // magnet fluid
+        else {
+          const m = 18;
+          ctx.fillStyle = alpha(C['mood-sky'], fx.on ? 0.85 : 0.25);
+          ctx.beginPath();
+          for (let k = 0; k < m; k++) { const t = k / m * 6.283 + T * 0.8; dotPath(sx + Math.cos(t) * rr, sy + Math.sin(t) * rr, zr * 0.7); }
+          ctx.fill();
+        }
       }
       if (g.T < f.overUntil) dottedCircle(f.x, f.y, 40, C['mood-amber'], { step: 6, size: 1, spin: T * 3, a: 0.6 });
       if (g.T < f.boostUntil) {
@@ -371,10 +325,8 @@ export function createView(canvas, g, opts = {}) {
       if (m.kind === 'pop') {
         const [sx, sy] = S(m.x, m.y);
         if (!onScreen(sx, sy)) continue;
+        drawPopcorn(ctx, sx, sy, Math.max(1.4, 5 * P.z), u, m.color, m.n);   // a kill pops like popcorn
         ctx.fillStyle = alpha(m.color, 1 - u);
-        ctx.beginPath();
-        for (let i = 0; i < 6 + m.n * 2; i++) { const t = i * 2.39, d = u * (18 + i * 2); dotPath(sx + Math.cos(t) * d, sy + Math.sin(t) * d, 1.6 * (1 - u) + 0.4); }
-        ctx.fill();
         if (m.pts && m.mult !== 1) {
           ctx.font = '400 13px Bungee, Fredoka, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillText(m.mult ? `+${m.pts}` : '+0', sx, sy - 14 - u * 16);

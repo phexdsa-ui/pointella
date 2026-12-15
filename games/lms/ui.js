@@ -42,7 +42,7 @@ function focusHome() {
   view.resize();
   const { W, H } = view.size;
   view.cam.x = me.x * 0.85; view.cam.y = me.y * 0.85;
-  view.cam.z = Math.min(W, H) / 1500;
+  view.cam.z = Math.min(W, H) / 1100;
 }
 
 // ---------- hint pill ----------

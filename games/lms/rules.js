@@ -196,7 +196,7 @@ export function createGame(opts = {}) {
 
   function dockAt(p, f) {
     const a = f.idx / RULES.fleets * Math.PI * 2 - Math.PI / 2;
-    f.x = p.x + Math.cos(a) * 75; f.y = p.y + Math.sin(a) * 75; f.hx = Math.cos(a); f.hy = Math.sin(a);
+    f.x = p.x + Math.cos(a) * 125; f.y = p.y + Math.sin(a) * 125; f.hx = Math.cos(a); f.hy = Math.sin(a);
   }
   function dockAll(p) { for (const f of p.fleets) if (f.state === 'home') dockAt(p, f); }
 
