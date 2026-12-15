@@ -44,6 +44,7 @@ function newGame(seed, setup = SETUP, size = teamSize) {
   view.field.wipe(1);
   focusHome();
   buildSide();
+  selectAll();
   mode = null;
   seenHelp.clear(); askShown?.clear?.(); camAsk = { list: [], i: 0, t: 0 };
   $('asks').replaceChildren();
@@ -79,8 +80,7 @@ function buildSide() {
     const row = document.createElement('div');
     row.className = 'row';
     row.dataset.fid = f.id;
-    row.innerHTML = `<button class="fl" data-fid="${f.id}"><span class="no">${f.idx + 1}</span><span class="ic"></span><span class="n"></span><span class="st"></span></button>
-      <div class="mini"><button class="boost" title="Speed up">⚡<i class="cd"></i></button><button class="ret" title="Retreat: home in ${RULES.retreatS} s, lose 10%">⤺</button></div>`;
+    row.innerHTML = `<button class="fl" data-fid="${f.id}"><span class="no">${f.idx + 1}</span><span class="ic"></span><span class="n"></span><span class="st"></span></button>`;
     side.append(row);
     const disc = row.querySelector('.fl');
     let held = null;
@@ -124,8 +124,6 @@ function buildSide() {
     disc.addEventListener('pointerup', up);
     disc.addEventListener('pointercancel', () => { clearTimeout(held); held = null; swipe = null; });
     disc.addEventListener('click', (e) => e.preventDefault());
-    row.querySelector('.boost').addEventListener('click', () => { const r = g.boost(ME, f.id); if (!r.ok) hint(`Fleet ${f.idx + 1}: ${r.why}`); else hint(`Fleet ${f.idx + 1}: speed up`); });
-    row.querySelector('.ret').addEventListener('click', () => { const r = g.retreat(ME, f.id); if (!r.ok) hint(`Fleet ${f.idx + 1}: ${r.why}`); else hint(`Fleet ${f.idx + 1} retreats: home in ${RULES.retreatS} s`); });
   }
   updateSide();
 }
@@ -174,15 +172,19 @@ function updateSide() {
     disc.querySelector('.ic').textContent = TYPES[f.type].icon;
     disc.querySelector('.ic').style.color = '';
     disc.querySelector('.n').textContent = f.ships;
-    disc.querySelector('.st').textContent = f.retreat > 0 ? `⤺ ${f.retreat.toFixed(1)}` : f.battle && f.state === 'home' ? 'defend' : STATE_WORD[f.state];
-    disc.title = `Fleet ${f.idx + 1}: ${f.ships} ${TYPES[f.type].name}`;
-    const b = row.querySelector('.boost'), cdLeft = Math.max(0, f.boostReady - g.T) / RULES.boostCd;
-    b.querySelector('.cd').style.setProperty('--left', cdLeft.toFixed(3));
-    b.disabled = f.state === 'home' || f.state === 'battle';
-    b.classList.toggle('on', g.T < f.boostUntil);
-    const r = row.querySelector('.ret');
-    r.disabled = f.state === 'home' || f.retreat > 0;
+    disc.classList.toggle('fast', g.T < f.boostUntil);
+    const word = f.retreat > 0 ? `retreat ${f.retreat.toFixed(1)} s` : f.battle && f.state === 'home' ? 'defend' : STATE_WORD[f.state];
+    disc.querySelector('.st').title = word;
+    disc.title = `Fleet ${f.idx + 1}: ${f.ships} ${TYPES[f.type].name}, ${word}`;
   }
+  const mine = g.P(ME).fleets;
+  $('all').classList.toggle('on', mine.length > 0 && mine.filter((f) => f.ships > 0).every((f) => view.selected.has(f.id)));
+}
+// Phex: "all fleets should be preselected": a new game starts with every fleet in the group
+function selectAll() {
+  view.selected.clear();
+  for (const f of g.P(ME).fleets) if (f.ships > 0) view.selected.add(f.id);
+  updateSide();
 }
 $('all').addEventListener('click', () => {
   const can = g.P(ME).fleets.filter((f) => f.ships > 0 && !f.battle && f.retreat <= 0);
@@ -598,8 +600,18 @@ function showTeamSize() {
   const m = mapFor(teamSize);
   $('teamN').value = String(teamSize);
   $('teamNOut').textContent = teamSize;
+  for (const b of $('teamPresets').children) b.classList.toggle('on', Number(b.dataset.n) === teamSize);
   $('teamAbout').textContent = `${teamSize * 4} motherships · map ${(m.R * 2 / 1000).toFixed(1)}k across${m.s !== 1 ? ` (×${(m.s).toFixed(1)})` : ''} · ${Math.round(m.gameS / 60)} min`;
 }
+// quick picks under the slider (Phex: "nice player number bracket blibs (keep the slider too)"): more dots, bigger games
+const TEAM_PRESETS = [2, 4, 10, 25, 50, 100];
+TEAM_PRESETS.forEach((n, i) => {
+  const b = document.createElement('button');
+  b.className = 'pt-chip'; b.dataset.n = String(n); b.title = `${n} a team, ${n * 4} motherships`;
+  b.innerHTML = `<span class="blips">${'<i></i>'.repeat(2 * (i + 1))}</span>${n}`;
+  b.addEventListener('click', () => setTeamSize(n));
+  $('teamPresets').appendChild(b);
+});
 function setTeamSize(n) {
   n = Math.max(RULES.minTeam, Math.min(RULES.maxTeam, Math.round(n)));
   if (n === teamSize) { showTeamSize(); return; }

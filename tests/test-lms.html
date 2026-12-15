@@ -622,6 +622,14 @@ try {
   const at = (x, y) => L.view.toScreen(x, y);
   const disc = (i) => doc.querySelectorAll('#side .fl')[i];
   const refresh = () => L.refresh();
+  // Phex: "all fleets should be preselected"
+  check('a new game starts with all five fleets selected, All lit', L.view.selected.size === 5 && [0, 1, 2, 3, 4].every((i) => disc(i).classList.contains('sel')) && doc.getElementById('all').classList.contains('on'));
+  // Phex: "that sideframe ... needs a solution": no panel, just discs on the edge
+  const sideEl = doc.getElementById('side'), sideR = sideEl.getBoundingClientRect();
+  check('the sidebar has no frame: no panel colour, no border, and slim', win.getComputedStyle(sideEl).backgroundColor === 'rgba(0, 0, 0, 0)' && win.getComputedStyle(sideEl).borderTopWidth === '0px' && sideR.width <= 130);
+  check('…one disc a fleet, no extra ⚡ and ⤺ beside each', doc.querySelectorAll('#side .row').length === 5 && [...doc.querySelectorAll('#side .row')].every((r) => r.querySelectorAll('button').length === 1));
+  check('…home fleets show no state dot', win.getComputedStyle(disc(0).querySelector('.st')).display === 'none');
+  L.view.selected.clear(); refresh();
 
   // Phex: "select and unselect needs a different solution": a swipe along the discs picks a group
   const mid = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
@@ -648,13 +656,14 @@ try {
   check('a tap on the map sends them there', me.fleets[0].state === 'move' && me.fleets[2].state === 'move' && me.fleets[1].state === 'home');
   L.running = true; L.speed = 4;
   await wait(300); refresh();
-  check('the sidebar shows them flying', disc(0).dataset.state === 'move' && /flying/.test(disc(0).querySelector('.st').textContent));
-  const boostBtn = doc.querySelectorAll('#side .boost')[0];
-  await tap(boostBtn, { win });
-  check('⚡ speeds fleet 1 up', g.T < me.fleets[0].boostUntil);
-  const retBtn = doc.querySelectorAll('#side .ret')[2];
-  await tap(retBtn, { win });
-  check('⤺ starts fleet 3\'s retreat', me.fleets[2].retreat > 0);
+  check('the sidebar shows them flying: a blue dot on the rim', disc(0).dataset.state === 'move' && win.getComputedStyle(disc(0).querySelector('.st')).display !== 'none' && /flying/.test(disc(0).title));
+  await tap(disc(0), { win }); await wait(400);
+  await tap(rbtn('boost'), { win }); refresh();
+  check('⚡ in its ring speeds fleet 1 up, and its disc glows amber', g.T < me.fleets[0].boostUntil && disc(0).classList.contains('fast'));
+  await tap(disc(2), { win }); await wait(400);
+  await tap(rbtn('ret'), { win });
+  check('⤺ in its ring starts fleet 3\'s retreat', me.fleets[2].retreat > 0);
+  if (!ring().hidden) await tap(rbtn('close'), { win });
   await until(() => me.fleets[2].state === 'home', 3000);
   check('…and it is home soon, 10% fewer', me.fleets[2].state === 'home' && me.fleets[2].ships === 18);
   L.speed = 1;
@@ -923,6 +932,21 @@ try {
     const cv = ask.querySelector('.who canvas'), px = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
     let lit = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 60) lit++;
     check('…the picture is drawn', lit > 20, `${lit} px`);
+    // Phex: "the help request is overlapping, we need a HUD grid": each part in its own cell, on a phone lying and standing
+    const hudParts = ['top', 'side', 'skills', 'cams', 'minimap', 'asks'];
+    for (const [w, h] of [[820, 390], [412, 800], [360, 680]]) {
+      frame.style.width = w + 'px'; frame.style.height = h + 'px';
+      win.dispatchEvent(new win.Event('resize')); await wait(150);
+      const boxes = hudParts.map((id) => [id, doc.getElementById(id).getBoundingClientRect()]);
+      const clash = [];
+      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+        const [a, A] = boxes[i], [b, B] = boxes[j];
+        if (A.left < B.right - 1 && B.left < A.right - 1 && A.top < B.bottom - 1 && B.top < A.bottom - 1) clash.push(`${a}/${b}`);
+      }
+      const out = boxes.filter(([, r]) => r.left < -1 || r.top < -1 || r.right > w + 1 || r.bottom > h + 1).map(([id]) => id);
+      check(`HUD grid at ${w}×${h}: the ask, camera, fleets, skills, minimap and top bar never overlap, all on screen`, !clash.length && !out.length, clash.concat(out.map((x) => x + ' off screen')).join(' '));
+    }
+    frame.style.width = ''; frame.style.height = ''; win.dispatchEvent(new win.Event('resize')); await wait(150);
     const looks = ask.querySelectorAll('button');
     check('…and one button: 🎯', looks.length === 1 && /🎯/.test(looks[0].textContent));
     check('no distance before it is marked', ask.querySelector('.far').textContent === '');
@@ -1054,6 +1078,15 @@ try {
     check('…and down to 2', sw.__lms.g.players.length === 8 && sw.__lms.g.R < 4800);
     for (let i = 0; i < 2; i++) await tap(sd.getElementById('teamPlus'), { win: sw });
     check('back to four with +', sw.__lms.g.players.length === 16);
+    const presets = [...sd.querySelectorAll('#teamPresets .pt-chip')];
+    check('quick picks under the slider: 2, 4, 10, 25, 50, 100, more dots each', presets.map((b) => b.textContent).join() === '2,4,10,25,50,100' && presets.every((b, i) => b.querySelectorAll('.blips i').length === 2 * (i + 1)) && sd.getElementById('teamN').getClientRects().length > 0);
+    check('…the one in use is lit (4)', presets.filter((b) => b.classList.contains('on')).map((b) => b.dataset.n).join() === '4');
+    await tap(presets[3], { win: sw });
+    check('tap 25: 100 motherships, the slider and number follow, 25 is lit', sw.__lms.g.players.length === 100 && slider.value === '25' && sd.getElementById('teamNOut').textContent === '25' && presets[3].classList.contains('on') && !presets[1].classList.contains('on'));
+    await tap(sd.getElementById('teamPlus'), { win: sw });
+    check('…+ to 26: no quick pick lit', !presets.some((b) => b.classList.contains('on')));
+    await tap(presets[1], { win: sw });
+    check('tap 4: back to 16 motherships', sw.__lms.g.players.length === 16 && presets[1].classList.contains('on'));
     const f0 = S.g.P(0).fleets[0], row = sd.querySelectorAll('#setup .srow')[0];
     const t0 = f0.type, fl0 = f0.flag;
     await tap(row.querySelector('.ty'), { win: sw });
