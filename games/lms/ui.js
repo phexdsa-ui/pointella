@@ -865,8 +865,33 @@ function showTab(id) {
 }
 for (const b of document.querySelectorAll('#tabs [data-tab]')) b.addEventListener('click', () => showTab(b.dataset.tab));
 const guide = createGuide({ stage: $('guideStage'), name: $('guideName'), about: $('guideAbout'), count: $('guideCount'), chips: $('guideChips'), prev: $('guidePrev'), next: $('guideNext') });
-$('go').addEventListener('click', () => { $('start').hidden = true; g.begin(); running = true; hint('Tip: 🌀 teleport once now, then send fleets with the sidebar', 4000); });
+// ---------- fullscreen in a browser (Phex: "browser version definately need to go into fullscreen") ----------
+// Start (and Play again) go fullscreen; ⛶ on the left toggles it. Not in the
+// app (android/lms is fullscreen already), nor where the browser has none.
+const fsDoc = document, fsRoot = document.documentElement;
+const fsCan = () => !window.Android && typeof fsRoot.requestFullscreen === 'function';
+const fsOn = () => !!fsDoc.fullscreenElement;
+function enterFull() {
+  if (!fsCan() || fsOn()) return;
+  try { const r = fsRoot.requestFullscreen({ navigationUI: 'hide' }); r?.catch?.(() => {}); } catch { /* refused: stay as we are */ }
+}
+function toggleFull() {
+  if (fsOn()) { try { fsDoc.exitFullscreen()?.catch?.(() => {}); } catch { /* */ } } else enterFull();
+}
+function showFull() {
+  const b = $('cam-full');
+  b.hidden = !fsCan();
+  b.textContent = fsOn() ? '🗗' : '⛶';
+  b.title = fsOn() ? 'Leave fullscreen' : 'Fullscreen';
+}
+$('cam-full').addEventListener('click', () => { toggleFull(); setTimeout(showFull, 300); });
+fsDoc.addEventListener('fullscreenchange', showFull);
+showFull();
+
+$('go').addEventListener('click', () => {
+  enterFull(); $('start').hidden = true; g.begin(); running = true; hint('Tip: 🌀 teleport once now, then send fleets with the sidebar', 4000); });
 $('again').addEventListener('click', () => {
+  enterFull();
   $('end').hidden = true; ended = false;
   newGame((Math.random() * 1e9) | 0);
   if (SETUP) { showTab('setup'); $('start').hidden = false; running = false; } else running = true;
@@ -878,7 +903,7 @@ updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
   window.__lms = {
-    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, openRing, closeRing, get ringFid() { return ringFid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
+    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, openRing, closeRing, get ringFid() { return ringFid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
     get mode() { return mode; },

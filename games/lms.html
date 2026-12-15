@@ -87,6 +87,8 @@
   /* the camera, on the left: your station, the last ask */
   #cams { position: fixed; left: max(8px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; }
   #cams .pt-disc { width: 44px; height: 44px; font-size: 19px; background: rgba(10, 14, 31, .88); }
+  #cams .pt-disc[hidden] { display: none; }
+  @media (max-height: 420px) { #cams { top: 45%; } #cams .pt-disc { width: 40px; height: 40px; font-size: 17px; } }
   /* a newer build of the app: Pointella's speech bubble under the top bar (games/dice-update.js) */
   #upd { position: fixed; left: calc(50% - min(160px, 50vw - 8px)); top: calc(max(6px, env(safe-area-inset-top)) + 40px); width: min(320px, calc(100vw - 16px)); z-index: 6; --ub-tail: 50%; }
   /* the screen's edge: red flashes while your mothership is attacked, lava once it is destroyed */
@@ -206,6 +208,7 @@
 <div id="cams">
   <button class="pt-disc" id="cam-home" title="Your station: back to your mothership">🛰</button>
   <button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team">🎯</button>
+  <button class="pt-disc" id="cam-full" title="Fullscreen">⛶</button>
 </div>
 <canvas id="minimap" title="The whole map: tap or drag to look there"></canvas>
 <div id="tracks"></div>
@@ -255,7 +258,7 @@
     </section>
     <section class="tab" data-tab="help" role="tabpanel" hidden>
       <p><b>⌂</b> under All brings the selected fleets (or all of them) home. <b>⚡</b> speeds a fleet up: tap the ⚡ on its track (it shows the fleet's number and when it gets there), the ⚡ by its disc, or double tap it.</p>
-      <p><b>🛰</b> takes you back to your mothership, <b>🎯</b> to your team's last attack or defense ask. The <b>minimap</b> in the corner shows the whole map: tap or drag it to look there.</p>
+      <p><b>⛶</b> on the left goes fullscreen (Start does too). <b>🛰</b> takes you back to your mothership, <b>🎯</b> to your team's last attack or defense ask. The <b>minimap</b> in the corner shows the whole map: tap or drag it to look there.</p>
       <p>A teammate's ask shows the mothership at stake with <b>🛡</b> (defend) or <b>⚔</b> (attack). Its <b>🎯</b> looks there, marks him in amber and shows how far he is. Red dots flash round the screen while your own mothership is attacked; lava stays round it once it is destroyed.</p>
       <p>Bonuses lie in amber rings where no one can teleport, behind rocks: ✚ ships, ♥ repair, ↻ recharge, ✦ overcharge. The ones with a ring of colours (TEAM) give it to your whole team.</p>
       <p>Orbs lie loose on the map: <b style="color: var(--mood-mint)">⬢</b> a fortify charge, <b style="color: var(--mood-amber)">×2</b> a double-points charge, a <b style="color: var(--mood-lilac)">lilac orb</b> with a flagship's sign gives the fleet that takes it that modifier too, for 90 s.</p>

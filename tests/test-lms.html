@@ -759,6 +759,27 @@ try {
   check('…whichever was posted last, yours too', L.view.cam.x === -800 && L.view.cam.y === 900);
   g.helps.length = 0; doc.getElementById('asks').replaceChildren();
 
+  // Phex: "browser version definately need to go into fullscreen"
+  {
+    const root = doc.documentElement, calls = [];
+    const realReq = root.requestFullscreen, realExit = doc.exitFullscreen;
+    let full = null;
+    Object.defineProperty(doc, 'fullscreenElement', { configurable: true, get: () => full });
+    root.requestFullscreen = (o) => { calls.push(['enter', o?.navigationUI]); full = root; doc.dispatchEvent(new win.Event('fullscreenchange')); return Promise.resolve(); };
+    doc.exitFullscreen = () => { calls.push(['exit']); full = null; doc.dispatchEvent(new win.Event('fullscreenchange')); return Promise.resolve(); };
+    L.showFull();
+    const fb = doc.getElementById('cam-full');
+    check('⛶ shows on the left in a browser', !fb.hidden && fb.textContent === '⛶' && doc.getElementById('cams').contains(fb));
+    await tap(fb, { win });
+    check('⛶ goes fullscreen, the browser\'s bars hidden', calls.length === 1 && calls[0][0] === 'enter' && calls[0][1] === 'hide' && fb.textContent === '🗗');
+    await tap(fb, { win });
+    check('🗗 leaves it', calls.at(-1)[0] === 'exit' && fb.textContent === '⛶');
+    win.Android = {}; L.showFull();
+    check('in the app (already fullscreen) there is no ⛶', fb.hidden);
+    delete win.Android; L.showFull();
+    root.requestFullscreen = realReq; doc.exitFullscreen = realExit; delete doc.fullscreenElement; L.showFull();
+  }
+
   // Phex: "i guess we need a minimap": the whole round map in a corner, tap or drag to look there
   {
     const mm = doc.getElementById('minimap'), mb = mm.getBoundingClientRect();
@@ -1057,7 +1078,9 @@ try {
     check('a phone on its side: the setup in two columns, the preview beside the fleets', hb.left > rb.right - 4 && hb.top < rb.bottom);
     check('…and Start on the screen without scrolling', gb.bottom <= 390 && gb.top >= 0 && gb.height > 20, `${gb.top | 0}..${gb.bottom | 0}`);
     sf.style.width = ''; sf.style.height = '';
+    const fsCalls = []; sd.documentElement.requestFullscreen = () => { fsCalls.push('enter'); return Promise.resolve(); };
     await tap(sd.getElementById('go'), { win: sw });
+    check('Start goes fullscreen in a browser', fsCalls.join() === 'enter');
     await until(() => S.g.T > 0, 3000);
     check('Start: the game begins with those picks', sd.getElementById('start').hidden && S.g.phase === 'play' && S.g.T > 0 && f0.flag !== fl0);
     check('no errors in the setup page', !(sw.caught ?? []).length);
