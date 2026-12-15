@@ -19,6 +19,7 @@
 import { createPlayfield } from '../playfield.js';
 import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, MONSTERS, effectAt, effectNow, hasFlag } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
+import { drawSystem } from './stars.js';
 import { drawMonster, drawMonsterFar, drawTreasure, MONSTER_COLOUR } from './monsters.js';
 import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
 
@@ -164,15 +165,19 @@ export function createView(canvas, g, opts = {}) {
   }
 
   function drawMap() {
+    // chill: the star system under everything (stars.js): orbits, belt dust, sun, planets, comet
+    if (g.sys) drawSystem(ctx, g, { S, z: P.z, T: g.T, t: T, W, H });
     dottedCircle(0, 0, R, C['rim-strong'], { step: 9, size: 1.6, spin: T * 0.01 });
     // no-teleport rings round the bonuses
     for (const z of g.zones) dottedCircle(z.x, z.y, z.r, C['mood-amber'], { step: 12, size: 1.2, a: 0.45, spin: -T * 0.05 });
     // rocks: lumpy lit Sand boulders (looks.js)
     g.rocks.forEach((r, k) => {
-      const [sx, sy] = S(r.x, r.y);
+      if (r.sun) return;   // the sun's core: drawn as the sun
+      const q = r.belt ? g.sys.rideAt(r, g.T) : r;   // the belt turns smoothly here, in steps in the rules
+      const [sx, sy] = S(q.x, q.y);
       if (!onScreen(sx, sy, r.r * P.z + 10)) return;
       if (r.r * P.z < LOD) { ctx.fillStyle = 'rgba(214,180,120,0.55)'; ctx.beginPath(); dotPath(sx, sy, Math.max(1.2, r.r * P.z)); ctx.fill(); return; }
-      drawRock(ctx, sx, sy, r.r * P.z, T, k + 1);
+      drawRock(ctx, sx, sy, r.r * P.z, T, r.look ?? k + 1);
     });
     // bonuses: a gem of turning dots
     for (const b of g.bonuses) {

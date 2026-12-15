@@ -31,6 +31,8 @@
 // a while (✧ mod), or a charge of a one-use skill (⬢ fortify, ×2 double).
 // Motherships start at random spots, never in a no-teleport ring.
 
+import { buildSystem, STEP_S } from './system.js';
+
 export const TYPES = Object.freeze({
   dart: Object.freeze({ id: 'dart', name: 'Darts', icon: '➶', speed: 150, atk: 1.0, hp: 3, value: 1, beats: 'lance',
     effect: 'Swarm', about: 'Fast. Every 4 s they swarm and dodge half the hits. Beat Lances, lose to Wards.' }),
@@ -73,7 +75,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 4;
+export const RULES_VERSION = 5;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -232,17 +234,45 @@ export function createGame(opts = {}) {
   // mode 'chill': one open world, no clock, no points, no fights between people, empty seats
   // (away) instead of bots; people take and leave seats any time (g.seat / g.unseat)
   const chill = opts.mode === 'chill';
+  // chill: the map is a star system (system.js; Phex: "make chill modes map a star system")
+  const sys = chill ? buildSystem(R, rand) : null;
   const g = {
     R, teamSize: map.teamSize, gameS: chill ? Infinity : map.gameS, mode: chill ? 'chill' : 'battle',
     T: 0, over: null, phase: opts.setup ? 'setup' : 'play', events: [], helps: [], rand,
-    players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [], monsters: [],
+    players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [], monsters: [], sys,
   };
   let nextId = 1;
   const ev = (e) => { g.events.push({ T: g.T, ...e }); if (g.events.length > 400) g.events.splice(0, 100); };
 
   // ---------- the map: bonuses in no-teleport rings, rocks round them ----------
   const kinds = Object.keys(BONUS_KINDS);
-  for (let k = 0; k < 8; k++) {   // four out between the teams, four nearer the middle
+  if (sys) {
+    // the star system instead: the sun's core and the belt are the rocks, a no-teleport
+    // ring round the sun and round every planet (riding along), treasure on moons and the comet
+    for (const r of sys.rocks) g.rocks.push(r);
+    g.zones.push({ x: 0, y: 0, r: sys.sun.corona });
+    sys.bodies.forEach((o, i) => { if (o.zone) g.zones.push({ x: 0, y: 0, r: o.zone, on: i }); });
+    for (const it of sys.items) {
+      g.bonuses.push({ id: nextId++, x: 0, y: 0, kind: it.kind, loose: true, team: false, on: it.on, off: it.off, mod: it.kind === 'mod' ? FLAG_IDS[Math.floor(rand() * FLAG_IDS.length)] : null, active: true, back: 0 });
+    }
+  }
+  // where everything that rides the system is at T: rings, items and monsters smoothly,
+  // the belt's rocks in steps of STEP_S (true when they stepped: the path grid must follow)
+  let beltAt = -1;
+  const ride = (T) => {
+    sys.update(T);
+    const put = (o, smooth) => { const q = sys.rideAt(o, T, smooth); o.x = q.x; o.y = q.y; };
+    for (const z of g.zones) if (z.on != null) put(z, true);
+    for (const b of g.bonuses) if (b.on != null) put(b, true);
+    for (const m of g.monsters) if (m.on != null || m.belt) put(m, true);
+    const st = sys.step(T);
+    if (st === beltAt) return false;
+    beltAt = st;
+    for (const r of g.rocks) if (r.belt) put(r, false);
+    return true;
+  };
+  if (sys) ride(0);
+  for (let k = 0; k < (sys ? 0 : 8); k++) {   // four out between the teams, four nearer the middle
     const a = k < 4 ? Math.PI / 4 + k * Math.PI / 2 : (k - 4) * Math.PI / 2, d = (k < 4 ? 2500 : 1400) * S;
     const x = Math.cos(a) * d, y = Math.sin(a) * d;
     g.bonuses.push({ id: nextId++, x, y, kind: kinds[k % 4], team: k >= 4, active: true, back: 0 });   // the inner four help the whole team
@@ -254,15 +284,15 @@ export function createGame(opts = {}) {
       g.rocks.push({ x: x + Math.cos(b) * 240, y: y + Math.sin(b) * 240, r: 72 + rand() * 14 });
     }
   }
-  g.bonuses.push({ id: nextId++, x: 0, y: 0, kind: 'ships', team: true, active: true, back: 0 });
-  g.zones.push({ x: 0, y: 0, r: RULES.noTpR });
-  for (let s = 0; s < 6; s++) {
+  if (!sys) g.bonuses.push({ id: nextId++, x: 0, y: 0, kind: 'ships', team: true, active: true, back: 0 });
+  if (!sys) g.zones.push({ x: 0, y: 0, r: RULES.noTpR });
+  for (let s = 0; s < (sys ? 0 : 6); s++) {
     const b = s * Math.PI / 3 + 0.5;
     if (s === 1 || s === 4) continue;
     g.rocks.push({ x: Math.cos(b) * 250, y: Math.sin(b) * 250, r: 85 + rand() * 15 });
   }
   // a few loose rocks out in the open
-  for (let s = 0; s < 12; s++) {
+  for (let s = 0; s < (sys ? 0 : 12); s++) {
     const b = s * Math.PI / 6 + rand() * 0.3, d = (2900 + rand() * 600) * S;
     g.rocks.push({ x: Math.cos(b) * d, y: Math.sin(b) * d, r: 60 + rand() * 40 });
   }
@@ -275,14 +305,14 @@ export function createGame(opts = {}) {
     for (let k = 0; k < 600; k++) {
       const a = rand() * Math.PI * 2, d = rMin + Math.sqrt(rand()) * (rMax - rMin);
       x = Math.cos(a) * d; y = Math.sin(a) * d;
-      if (!zoneAt(x, y, 80) && !rockAt(x, y, 150) && ok(x, y, k)) break;
+      if (!zoneAt(x, y, 80) && !rockAt(x, y, 150) && !sys?.busy(x, y) && ok(x, y, k)) break;
     }
     return { x, y };
   }
   g.openSpot = openSpot;
 
   // a bigger map: more bonuses in their rings (half of them team ones) and more loose rocks, for the same density
-  for (let k = 0, extra = Math.round(8 * (AREA - 1)); k < extra; k++) {
+  for (let k = 0, extra = sys ? 0 : Math.round(8 * (AREA - 1)); k < extra; k++) {
     const { x, y } = openSpot(900, R - 700, (px, py) => g.zones.every((z) => Math.hypot(z.x - px, z.y - py) > 1200));
     const a = rand() * Math.PI * 2;
     g.bonuses.push({ id: nextId++, x, y, kind: kinds[k % 4], team: k % 2 === 1, active: true, back: 0 });
@@ -294,7 +324,7 @@ export function createGame(opts = {}) {
       g.rocks.push({ x: x + Math.cos(b) * 240, y: y + Math.sin(b) * 240, r: 72 + rand() * 14 });
     }
   }
-  for (let k = 0, extra = Math.round(12 * (AREA - 1)); k < extra; k++) {
+  for (let k = 0, extra = sys ? 0 : Math.round(12 * (AREA - 1)); k < extra; k++) {
     const { x, y } = openSpot(1200, R - 300);
     g.rocks.push({ x, y, r: 60 + rand() * 40 });
   }
@@ -348,6 +378,17 @@ export function createGame(opts = {}) {
       && g.bonuses.every((b) => Math.hypot(b.x - x, b.y - y) > 700) && g.monsters.every((m) => Math.hypot(m.x - x, m.y - y) > 1400));
     const kind = MONSTER_IDS[(k + monOff) % MONSTER_IDS.length];
     g.monsters.push({ id: nextId++, kind, x: at.x, y: at.y, hp: monHp(kind), alive: true, back: 0, by: null });
+  }
+  // the star system's lairs: the first monsters move in (a kraken on a moon, a wyrm at
+  // the ice planet, hives in the belt's corridor) and ride along
+  if (sys) {
+    sys.lairs.forEach((l, k) => {
+      const m = g.monsters[k];
+      if (!m) return;
+      m.kind = l.kind; m.hp = monHp(l.kind);
+      if (l.belt) m.belt = { ...l.belt }; else { m.on = l.on; m.off = l.off; }
+    });
+    ride(0);
   }
 
   // ---------- helpers ----------
@@ -418,6 +459,41 @@ export function createGame(opts = {}) {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = cx(i), y = cx(j);
     blocked[j * N + i] = Math.hypot(x, y) > R - 40 || g.inRock(x, y, PAD) ? 1 : 0;
+  }
+  // the star system's belt stepped: the rock grid and the path grid's belt cells again,
+  // fleets a rock stepped onto pushed off it, paths that now cross a rock searched again
+  function beltMoved(push) {
+    rocksLen = -1; rocksNow();
+    const a0 = sys.belt.r0 - 2 * CELL, a1 = sys.belt.r1 + 2 * CELL;
+    for (let j = 0; j < N; j++) {
+      const y = cx(j);
+      if (Math.abs(y) > a1) continue;
+      for (let i = 0; i < N; i++) {
+        const x = cx(i), d = Math.hypot(x, y);
+        if (d < a0 || d > a1) continue;
+        blocked[j * N + i] = d > R - 40 || g.inRock(x, y, PAD) ? 1 : 0;
+      }
+    }
+    if (!push) return;
+    for (const f of g.fleets) {
+      if (f.state === 'home') continue;
+      const d = Math.hypot(f.x, f.y);
+      // inside the band's wall: out to its nearer side, along the way from the sun
+      if (d > a0 && d < a1 && g.inRock(f.x, f.y, 14)) {
+        const band = sys.bands.reduce((a, b) => (Math.abs(b.d - d) < Math.abs(a.d - d) ? b : a));
+        const to = band.d + (d < band.d ? -1 : 1) * (160 * sys.k + 14);
+        f.x *= to / (d || 1); f.y *= to / (d || 1);
+      }
+      if (d > a0 - 400 && d < a1 + 400) rockGrid.each(f.x, f.y, MAXROCK + 14, (r) => {
+        const q = Math.hypot(f.x - r.x, f.y - r.y);
+        if (q < r.r + 14) { const k = (r.r + 14) / (q || 1); f.x = r.x + (f.x - r.x) * k; f.y = r.y + (f.y - r.y) * k; }
+        return false;
+      });
+      if (f.state === 'move' && f.path?.length) {
+        let ax = f.x, ay = f.y;
+        for (const w of f.path) { if (!g.los(ax, ay, w.x, w.y)) { f.path = null; break; } ax = w.x; ay = w.y; }
+      }
+    }
   }
   let losStamp = 0;
   // nothing in the way from a to b: walk the segment through the rock grid
@@ -1067,6 +1143,7 @@ export function createGame(opts = {}) {
   function tick(dt) {
     g.T += dt;
     g.pathBudget = RULES.pathBudget;
+    if (sys && ride(g.T)) beltMoved(true);
     for (const p of g.players) {
       if (p.tpTo && g.T >= p.tpTo.at) teleportNow(p);
       if (p.shieldOn && g.T >= p.shieldUntil) dropShield(p, 'time');
@@ -1081,7 +1158,7 @@ export function createGame(opts = {}) {
     }
     for (const b of g.bonuses) {
       if (b.active || g.T < b.back) continue;
-      if (b.loose) {   // a loose item comes back somewhere else, maybe as another modifier
+      if (b.loose && b.on == null) {   // a loose item comes back somewhere else, maybe as another modifier
         const at = openSpot(700, R - 300, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 400));
         b.x = at.x; b.y = at.y;
         if (b.kind === 'mod') b.mod = FLAG_IDS[Math.floor(rand() * FLAG_IDS.length)];
@@ -1152,6 +1229,7 @@ export function createGame(opts = {}) {
     g.battles = s.battles.map((b) => ({ ...b, lastStand: new Set(b.lastStand) }));
     g.bonuses = s.bonuses.map((b) => ({ ...b }));
     g.monsters = s.monsters.map((m) => ({ ...m }));
+    if (sys) { beltAt = -1; ride(g.T); beltMoved(false); }   // the system from the clock
   };
 
   return g;

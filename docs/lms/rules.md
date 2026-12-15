@@ -114,6 +114,8 @@ while building, open to change; Phex has not confirmed these).
   - Offline you are alone in the world. Online drop-in needs the server
     side (server thread), and the Online tab gets a Chill world button once
     that call exists.
+- **Phex**: the chill world's map is a star system (sun, planets, a comet, a
+  turning belt): [star-system.md](star-system.md).
 
 ## Controls and screens
 

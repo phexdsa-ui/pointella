@@ -68,3 +68,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 - [setup.jpg](lms/setup.jpg): fleet tiles, preview and the flagship picker.
 - [buttons.jpg](lms/buttons.jpg): buttons made of dots, A Stipple vs
   B Constellation (Phex picked B), states, in-game previews.
+- [star-system-directions.jpg](lms/star-system-directions.jpg): the chill
+  world as a star system, A still / B slow orbits / C everything moves
+  (Phex picked C). As built: [star-system-live.jpg](lms/star-system-live.jpg),
+  [star-system-giant.jpg](lms/star-system-giant.jpg)
+  ([../lms/star-system.md](../lms/star-system.md)).
