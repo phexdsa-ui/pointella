@@ -21,6 +21,7 @@ import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
 import { drawFleetPreview, FLAG_COLOUR, drawMothership, TEAM_LOOKS } from './looks.js';
 import { BRAND } from '../../ui/brand.js';
+import { dotIcon } from './icons.js';
 import { createGuide } from './guide.js';
 
 const q = new URLSearchParams(location.search);
@@ -69,6 +70,11 @@ function hint(text, ms = 2200) {
   if (ms) hintTimer = setTimeout(() => $('hint').classList.remove('on'), ms);
 }
 const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on'); };
+
+// ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
+const HUD_ICONS = { 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', homeAll: 'home', boostAll: 'boost', all: 'all' };
+for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 
 // ---------- the sidebar ----------
 const STATE_WORD = { home: 'home', move: 'flying', hold: 'waiting', battle: 'fight' };
@@ -169,8 +175,8 @@ function updateSide() {
     disc.classList.toggle('sel', view.selected.has(f.id));
     disc.classList.toggle('empty', f.ships <= 0);
     disc.dataset.state = f.retreat > 0 ? 'retreat' : f.battle ? 'battle' : f.state;
-    disc.querySelector('.ic').textContent = TYPES[f.type].icon;
-    disc.querySelector('.ic').style.color = '';
+    const ic = disc.querySelector('.ic');
+    if (ic.dataset.icon !== f.type) dotIcon(ic, f.type);
     disc.querySelector('.n').textContent = f.ships;
     disc.classList.toggle('fast', g.T < f.boostUntil);
     const word = f.retreat > 0 ? `retreat ${f.retreat.toFixed(1)} s` : f.battle && f.state === 'home' ? 'defend' : STATE_WORD[f.state];
@@ -212,19 +218,19 @@ function ringItems(f) {
   const next = TYPE_IDS[(TYPE_IDS.indexOf(f.type) + 1) % TYPE_IDS.length];
   const flying = f.state === 'move' || f.state === 'hold';
   return [
-    { id: 'sel', icon: view.selected.has(f.id) ? '✓' : '○', label: view.selected.has(f.id) ? 'In group' : 'Group', on: view.selected.has(f.id),
+    { id: 'sel', icon: view.selected.has(f.id) ? 'group' : 'ungroup', label: view.selected.has(f.id) ? 'In group' : 'Group', on: view.selected.has(f.id),
       run: () => { toggle(f); } },
-    { id: 'send', icon: '🎯', label: 'Send', off: f.ships <= 0 || f.retreat > 0 || f.state === 'battle',
+    { id: 'send', icon: 'send', label: 'Send', off: f.ships <= 0 || f.retreat > 0 || f.state === 'battle',
       run: () => { view.selected.clear(); view.selected.add(f.id); updateSide(); hint(`Fleet ${f.idx + 1}: tap the map`, 1600); closeRing(); } },
-    { id: 'home', icon: '⌂', label: 'Home', off: f.state === 'home' || f.retreat > 0 || f.state === 'battle',
+    { id: 'home', icon: 'home', label: 'Home', off: f.state === 'home' || f.retreat > 0 || f.state === 'battle',
       run: () => { const r = g.send(ME, [f.id], { kind: 'home' }); hint(r.ok ? `Fleet ${f.idx + 1}: coming home` : `Fleet ${f.idx + 1}: ${r.why}`); updateSide(); } },
-    { id: 'ret', icon: '⤺', label: 'Retreat', off: f.state === 'home' || f.retreat > 0,
+    { id: 'ret', icon: 'retreat', label: 'Retreat', off: f.state === 'home' || f.retreat > 0,
       run: () => { const r = g.retreat(ME, f.id); hint(r.ok ? `Fleet ${f.idx + 1} retreats: home in ${RULES.retreatS} s` : `Fleet ${f.idx + 1}: ${r.why}`); updateSide(); } },
-    { id: 'boost', icon: '⚡', label: g.T < f.boostReady && flying ? `${Math.ceil(f.boostReady - g.T)} s` : 'Speed', off: !flying || g.T < f.boostReady,
+    { id: 'boost', icon: 'boost', label: g.T < f.boostReady && flying ? `${Math.ceil(f.boostReady - g.T)} s` : 'Speed', off: !flying || g.T < f.boostReady,
       run: () => boostFleets([f]) },
-    { id: 'type', icon: TYPES[next].icon, label: TYPES[next].name, off: f.state !== 'home' || !!f.battle,
+    { id: 'type', icon: next, label: TYPES[next].name, off: f.state !== 'home' || !!f.battle,
       run: () => cycleType(f) },
-    { id: 'close', icon: '✕', label: 'Close', run: () => closeRing() },
+    { id: 'close', icon: 'close', label: 'Close', run: () => closeRing() },
   ];
 }
 function openRing(f) {
@@ -240,7 +246,7 @@ function openRing(f) {
     b.className = 'pt-disc'; b.dataset.id = it.id;
     b.style.setProperty('--x', Math.cos(a).toFixed(3)); b.style.setProperty('--y', Math.sin(a).toFixed(3));
     b.style.animationDelay = `${i * 25}ms`;
-    b.innerHTML = '<b></b><span></span>';
+    b.innerHTML = '<span></span>';
     b.addEventListener('click', (e) => { e.stopPropagation(); const now = ringItems(g.F(ringFid)).find((x) => x.id === it.id); if (now && !now.off) now.run(); updateRing(); });
     box.append(b);
   });
@@ -255,7 +261,8 @@ function updateRing(t = 0) {
   for (const it of ringItems(f)) {
     const b = box.querySelector(`[data-id="${it.id}"]`);
     if (!b) continue;
-    b.querySelector('b').textContent = it.icon; b.querySelector('span').textContent = it.label;
+    if (b.dataset.icon !== it.icon) dotIcon(b, it.icon);
+    b.querySelector('span').textContent = it.label;
     b.disabled = !!it.off; b.classList.toggle('on', !!it.on);
   }
   box.querySelector('.mid').textContent = String(f.idx + 1);
@@ -381,6 +388,7 @@ function updateAsks() {
     el.dataset.pid = String(p.id); el.dataset.kind = h.kind; el.dataset.until = String(g.T + ASK_S);
     el.title = `${g.P(h.from).name}: ${h.kind === 'defend' ? 'help, we are attacked!' : 'attack with us!'}`;
     el.innerHTML = `<span class="who"><canvas width="44" height="44"></canvas><b>${h.kind === 'defend' ? '🛡' : '⚔'}</b></span><button class="pt-disc look" title="Look there and mark him">🎯</button><span class="far"></span>`;
+    dotIcon(el.querySelector('.look'), 'target');
     el.querySelector('.look').addEventListener('click', () => markAsk(el, p.id));
     $('asks').append(el);
   }
@@ -908,7 +916,7 @@ function toggleFull() {
 function showFull() {
   const b = $('cam-full');
   b.hidden = !fsCan();
-  b.textContent = fsOn() ? '🗗' : '⛶';
+  b.classList.toggle('on', fsOn()); b.title = fsOn() ? 'Leave fullscreen' : 'Fullscreen';
   b.title = fsOn() ? 'Leave fullscreen' : 'Fullscreen';
 }
 $('cam-full').addEventListener('click', () => { toggleFull(); setTimeout(showFull, 300); });
@@ -916,7 +924,7 @@ fsDoc.addEventListener('fullscreenchange', showFull);
 showFull();
 
 $('go').addEventListener('click', () => {
-  enterFull(); $('start').hidden = true; g.begin(); running = true; hint('Tip: 🌀 teleport once now, then send fleets with the sidebar', 4000); });
+  enterFull(); $('start').hidden = true; g.begin(); running = true; hint('Tip: teleport once now, then send fleets with the sidebar', 4000); });
 $('again').addEventListener('click', () => {
   enterFull();
   $('end').hidden = true; ended = false;
