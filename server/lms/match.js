@@ -107,16 +107,16 @@ export function createMatch({ size, seed, code = null }) {
       const r = a ? g[name](s.pid, ...a) : { ok: false, why: 'not a command' };
       if (!r.ok) s?.send?.(JSON.stringify({ t: 'no', name, why: r.why }));
     },
-    // a chat line, to the people on the same team
-    say(token, text) {
+    // a chat line: to everyone in the match (to: 'match'), else to the people on the same team
+    say(token, text, to) {
       const s = seats.get(token), clean = cleanText(text);
       if (!s?.send || !clean) return;
       const now = performance.now();
       s.said = (s.said ?? []).filter((t) => now - t < CHAT_S * 1000);
       if (s.said.length >= MAX_CHAT) { s.send(JSON.stringify({ t: 'no', name: 'say', why: 'Slow down: too many messages' })); return; }
       s.said.push(now);
-      const p = g.P(s.pid), line = JSON.stringify({ t: 'chat', pid: p.id, name: p.name, text: clean });
-      for (const o of seats.values()) if (g.P(o.pid).team === p.team) o.send?.(line);
+      const p = g.P(s.pid), match = to === 'match', line = JSON.stringify({ t: 'chat', to: match ? 'match' : 'team', pid: p.id, name: p.name, text: clean });
+      for (const o of seats.values()) if (match || g.P(o.pid).team === p.team) o.send?.(line);
     },
     go(token) { if (seats.has(token) && seats.get(token).pid === host()) g.begin(); },
     key(token) { flush(); seats.get(token)?.send?.(JSON.stringify({ t: 'key', n, state: g.save() })); },
@@ -217,7 +217,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       };
       const inside = {
         cmd: (m) => match.command(token, m.name, m.args),
-        say: (m) => match.say(token, m.text),
+        say: (m) => match.say(token, m.text, m.to),
         go: () => match.go(token),
         key: () => match.key(token),
         team: (m) => match.team(token, m.team),
