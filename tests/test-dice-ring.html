@@ -486,12 +486,15 @@ try {
     const nc = D().store.custom.length, n2 = D().dice.length;
     await press(ringBtn('Make a die in the workshop'));
     check('... it opens the workshop for a new die', $('shop').classList.contains('on') && !R());
+    // Phex: "could it stick to the last edited or selected type (shape)?" - the D20s were picked last
+    check('... starting as the shape picked last on the ring: a D20 with 20 faces', $('shop').classList.contains('on') && D().store.lastShape === 'd20' && win().__dice.draftShape?.() === 'd20', String(win().__dice.draftShape?.()));
     $('wsName').value = 'Ring made'; await press($('wsSave')); await settled();
     const made = D().store.custom.find((x) => x.name === 'Ring made');
+    check('... saved as a D20', made?.shape === 'd20' && made?.faces.length === 20, made?.shape);
     check('... Save: the new die joins the table, and the ring comes back', !!made && D().store.custom.length === nc + 1 && D().dice.length === n2 + 1 && D().dice.some((d) => d.T.id === made.id) && !!await until(() => !!R(), 6000), JSON.stringify({ made: !!made, n: D().dice.length, n2 }));
     if (R()) { await tap(R(), { win: win(), at: { x: 6, y: 6 } }); await wait(150); }
     D().store.custom = D().store.custom.filter((x) => x !== made); D().store.sets.forEach((g) => { g.dice = g.dice.filter((id) => id !== made?.id); });
-    delete D().store.pool.c1; D().store.variants = []; D().save();
+    delete D().store.pool.c1; delete D().store.lastShape; D().store.variants = []; D().save();
   }
 
 } catch (err) {
