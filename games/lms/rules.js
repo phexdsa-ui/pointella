@@ -73,7 +73,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 2;
+export const RULES_VERSION = 3;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -1094,7 +1094,7 @@ export function createGame(opts = {}) {
   const copyFleet = (f) => ({ ...f, order: f.order && { ...f.order }, path: f.path && f.path.map((w) => ({ x: w.x, y: w.y })) });
   g.save = () => ({
     T: g.T, over: g.over, phase: g.phase, nextId, rand: rand.save(), helps: g.helps.map((h) => ({ ...h })),
-    players: g.players.map(({ fleets, double, ...p }) => ({ ...p, double: double && { battles: [...double.battles], next: double.next } })),
+    players: g.players.map(({ fleets, double, tpTo, ...p }) => ({ ...p, tpTo: tpTo && { ...tpTo, fids: [...tpTo.fids] }, double: double && { battles: [...double.battles], next: double.next } })),
     fleets: g.fleets.map(copyFleet),
     battles: g.battles.map((b) => ({ ...b, lastStand: [...b.lastStand] })),
     bonuses: g.bonuses.map((b) => ({ ...b })),
@@ -1103,7 +1103,7 @@ export function createGame(opts = {}) {
   g.load = (s) => {
     g.T = s.T; g.over = s.over; g.phase = s.phase; nextId = s.nextId; rand.load(s.rand);
     g.helps = s.helps.map((h) => ({ ...h }));
-    s.players.forEach((p, i) => Object.assign(g.players[i], p, { double: p.double && { battles: new Set(p.double.battles), next: p.double.next } }));
+    s.players.forEach((p, i) => Object.assign(g.players[i], p, { tpTo: p.tpTo ? { ...p.tpTo, fids: [...p.tpTo.fids] } : null, double: p.double && { battles: new Set(p.double.battles), next: p.double.next } }));
     s.fleets.forEach((f, i) => Object.assign(g.fleets[i], copyFleet(f)));
     g.battles = s.battles.map((b) => ({ ...b, lastStand: new Set(b.lastStand) }));
     g.bonuses = s.bonuses.map((b) => ({ ...b }));

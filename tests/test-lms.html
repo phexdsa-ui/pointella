@@ -39,6 +39,7 @@
 import { createChecks, wait, until, tap, drag, safeCapture, keepStorage } from './test-touch.js';
 import { createGame, mapFor, createGrid, TYPES, RULES, MONSTERS, MONSTER_IDS, FLAGS, FLAG_IDS, counter, effectAt, effectNow, hitCounter } from '../games/lms/rules.js';
 import { createBots, HELP_AGAIN_S } from '../games/lms/bots.js';
+import { cleanArgs, COMMANDS } from '../games/lms/sync.js';
 import { formation } from '../games/lms/view.js';
 import { createPlayfield } from '../games/playfield.js';
 import { spriteCount, SPRITE_MAX } from '../games/lms/looks.js';
@@ -547,6 +548,13 @@ try {
     check('…and works again after 90 s', g.teleport(0, 300, -1700).ok);
     check('a tap on it stops it: nothing happens, no recharge', g.cancelTeleport(0).ok && !p.tpTo && (run(g, RULES.teleportDelay + 0.5), p.x === -300) && g.T >= p.tpReady && g.events.some((e) => e.type === 'teleportStop' && e.why === 'aborted'));
     check('…stopping when none is on its way: no', !g.cancelTeleport(0).ok);
+    {   // online games: the charging teleport is part of the saved game, and both commands go over the network
+      const g2 = small(); const q = g2.P(0), o = place(g2, q.fleets[1], q.x + 600, q.y);
+      g2.teleport(0, -300, -1700, [o.id]); run(g2, 1);
+      const g3 = small(); g3.load(JSON.parse(JSON.stringify(g2.save()))); run(g2, 3); run(g3, 3);
+      check('a charging teleport survives save and load: both copies jump the same', g3.P(0).x === -300 && g2.P(0).x === -300 && g3.F(o.id).state === 'home' && g2.F(o.id).state === 'home');
+      check('…and the network takes teleport with its group, and the stop', JSON.stringify(cleanArgs(g2, 'teleport', [1, 2, [o.id]])) === JSON.stringify([1, 2, [o.id]]) && cleanArgs(g2, 'teleport', [1, 2, ['x']]) === null && JSON.stringify(cleanArgs(g2, 'cancelTeleport', [])) === '[]' && COMMANDS.includes('cancelTeleport'));
+    }
     g.teleport(0, 300, -1700);
     { const q = g.P(1); q.x = 300; q.y = -1500; }
     run(g, RULES.teleportDelay + 0.1);
