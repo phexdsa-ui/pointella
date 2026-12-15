@@ -180,6 +180,10 @@ test('a full server says so; a full match makes the next one', () => {
   assert.equal(new Set(first.slice(0, 8).map((p) => p.pid)).size, 8);
   assert.ok(phone(lobby, { size: 100 }).last('full'));
   assert.ok(phone(lobby, { size: 100, ask: { t: 'make' } }).last('full'));
+  const slow = createLobby({ maxSeats: 200 });
+  assert.ok(phone(slow, { size: 100 }).last('full'));
+  assert.ok(phone(slow, { size: 50 }).rep);
+  assert.ok(phone(slow, { size: 2, ask: { t: 'make' } }).last('full'), 'the seats are all taken');
 });
 
 test('the list: quick matches with people in, as they come and go', () => {
