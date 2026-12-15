@@ -19,10 +19,11 @@
        loose orbs give fortify / 2x charges (up to 3) and a second modifier;
        flagships: Shifter, Piercer, Bulwark, Jammer, Burster; the setup phase
     2. the page, played with simulated touches: sidebar select, All, a tap
-       on the map sends them, ⚡ and ⤺, hold a disc to change type, 🌀
+       on the map sends them, ⚡ and ⤺, a disc tap adds it, two taps take it out, a long tap
+       picks only it, 🌀
        teleport, ⛨ shield, ✸ shieldbreaker, 📣 help, an ally's ask with
        Send, a drag looks round without giving an order, ⚡ under All and a
-       double tap (disc or map) speed up, blue rings round your own fleets,
+       double tap on the map speeds up, blue rings round your own fleets,
        the sidebar on the right, the ⚡ on the track (number, arrival time,
        tap to speed up), 🛰 and 🎯, the end screen; then the setup screen
        (?test&setup): live tiles, the preview, the flagship picker
@@ -681,9 +682,24 @@ try {
   check('a tap on a disc looks at that fleet', Math.hypot(L.view.cam.x - me.fleets[1].x, L.view.cam.y - me.fleets[1].y) < 2);
   check('…and opens its ring: group, send, home, retreat, speed, type, close', !ring().hidden && L.ringFid === me.fleets[1].id && [...ring().querySelectorAll('.pt-disc')].map((b) => b.dataset.id).join() === 'sel,send,home,ret,boost,type,close');
   check('…round the fleet on the map', (() => { const r = ring().getBoundingClientRect(), p = at(me.fleets[1].x, me.fleets[1].y); return Math.hypot(r.left - p.x, r.top - p.y) < 2; })());
-  check('…its discs wear dot icons: group, send, home, retreat, speed, the next type, close', [...ring().querySelectorAll('.pt-disc')].map((b) => b.dataset.icon).join() === `${L.view.selected.has(me.fleets[1].id) ? 'group' : 'ungroup'},send,home,retreat,boost,${['dart', 'lance', 'ward'][(['dart', 'lance', 'ward'].indexOf(me.fleets[1].type) + 1) % 3]},close` && [...ring().querySelectorAll('.pt-disc')].every((b) => b.querySelector('canvas.di')));
-  check('…the tap selects nothing', L.view.selected.size === 3);
-  check('…at home: no home, no retreat, no speed; the next type', rbtn('home').disabled && rbtn('ret').disabled && rbtn('boost').disabled && !rbtn('type').disabled);
+  check('…its discs wear dot icons: group, send, home, retreat, speed, its own type, close', [...ring().querySelectorAll('.pt-disc')].map((b) => b.dataset.icon).join() === `${L.view.selected.has(me.fleets[1].id) ? 'group' : 'ungroup'},send,home,retreat,boost,${me.fleets[1].type},close` && [...ring().querySelectorAll('.pt-disc')].every((b) => b.querySelector('canvas.di')));
+  check('…it was in the group already, so it stays in it', L.view.selected.size === 3 && L.view.selected.has(me.fleets[1].id));
+  check('…at home: no home, no retreat, no speed; the type', rbtn('home').disabled && rbtn('ret').disabled && rbtn('boost').disabled && !rbtn('type').disabled);
+  // Phex: "the fleet type toggle is confusing - show the actual selection there and
+  // when clicking do a pointella style outer ring"
+  const t0 = me.fleets[1].type, other = ['dart', 'lance', 'ward'].find((t) => t !== t0);
+  check('the type disc shows the fleet\'s own type, by name', rbtn('type').dataset.icon === t0 && rbtn('type').textContent.includes({ dart: 'Darts', lance: 'Lances', ward: 'Wards' }[t0]));
+  await tap(rbtn('type'), { win });
+  const outer = () => [...ring().querySelectorAll('.outer')];
+  check('a tap on it opens an outer ring of the three types, its own one lit', outer().map((b) => b.dataset.type).join() === 'dart,lance,ward' && outer().filter((b) => b.classList.contains('on')).map((b) => b.dataset.type).join() === t0 && rbtn('type').classList.contains('on'));
+  check('…further out than the ring, beside the type disc', (() => { const c = ring().getBoundingClientRect(), tb = rbtn('type').getBoundingClientRect(), o = outer()[1].getBoundingClientRect();
+    const d = (r) => Math.hypot(r.left + r.width / 2 - c.left, r.top + r.height / 2 - c.top);
+    return d(o) > d(tb) + 40 && Math.hypot(o.left - tb.left, o.top - tb.top) < 80; })());
+  check('…each wears its dot icon', outer().every((b) => b.dataset.icon === b.dataset.type && b.querySelector('canvas.di')));
+  await tap(outer().find((b) => b.dataset.type === other), { win }); refresh();
+  check('a tap on another type changes the fleet to it, the outer ring closes', me.fleets[1].type === other && outer().length === 0 && rbtn('type').dataset.icon === other && disc(1).querySelector('.ic').dataset.icon === other);
+  await tap(rbtn('type'), { win }); await tap(rbtn('type'), { win });
+  check('a second tap on the type disc closes the outer ring, nothing changes', outer().length === 0 && me.fleets[1].type === other);
   await tap(rbtn('sel'), { win }); refresh();
   check('✓ takes it out of the group', !L.view.selected.has(me.fleets[1].id) && L.view.selected.size === 2 && rbtn('sel').dataset.icon === 'ungroup');
   await tap(rbtn('close'), { win });
@@ -714,11 +730,20 @@ try {
   await tap(doc.getElementById('all'), { win }); refresh();
   check('All again selects none', L.view.selected.size === 0);
 
-  // hold a disc at home: next ship type
+  // Phex: "two short taps on the fleet icon remove it from formation (first selects,
+  // 2nd removes), a long tap selects only that fleet"
   const f2 = me.fleets[1], before = f2.type;
-  await tap(disc(1), { win, hold: 700 }); refresh();
-  check('hold a disc at home: it changes ship type', f2.type !== before && disc(1).querySelector('.ic').dataset.icon === f2.type);
-  check('…and the hold does not select it', !L.view.selected.has(f2.id));
+  L.view.selected.clear(); L.closeRing(); refresh();
+  await tap(disc(1), { win }); refresh();
+  check('a tap on a disc out of the group puts it in', L.view.selected.has(f2.id) && disc(1).classList.contains('sel'));
+  await wait(400); L.view.selected.add(me.fleets[0].id); L.view.selected.add(me.fleets[2].id); refresh();
+  await tap(disc(1), { win }); await wait(60); await tap(disc(1), { win }); refresh();
+  check('two short taps on a disc take it out of the group, the others stay', !L.view.selected.has(f2.id) && !disc(1).classList.contains('sel') && L.view.selected.size === 2);
+  await wait(400);
+  await tap(disc(3), { win, hold: 700 }); refresh();
+  check('a long tap on a disc selects only that fleet', L.view.selected.size === 1 && L.view.selected.has(me.fleets[3].id) && disc(3).classList.contains('sel') && !disc(0).classList.contains('sel'));
+  check('…and changes nothing else (its type stays)', f2.type === before && ring().hidden);
+  L.view.selected.clear(); refresh();
 
   // an enemy fleet: attack it
   const foe = place(g, g.P(4).fleets[0], me.x * 0.6, me.y * 0.6);
@@ -755,8 +780,6 @@ try {
   await tap(doc.getElementById('boostAll'), { win });
   check('⚡ under All speeds up every fleet that flies', g.T < s1.boostUntil && g.T < s4.boostUntil && me.fleets[2].boostUntil === 0);
   s1.boostReady = 0; s1.boostUntil = 0;
-  await tap(disc(1), { win }); await wait(60); await tap(disc(1), { win }); refresh();
-  check('a double tap on a flying fleet\'s disc speeds it up', g.T < s1.boostUntil && !L.view.selected.has(s1.id));
   s4.boostReady = 0; s4.boostUntil = 0; L.view.selected.clear();
   for (let i = 0; i < 5; i++) g.step(0.2);   // out of the dock, on its way
   L.view.cam.x = s4.x; L.view.cam.y = s4.y;
@@ -780,6 +803,33 @@ try {
   check('⌂ in the ring: it flies home', s4.order?.kind === 'home' && s4.state === 'move');
   await tap(canvas, { win, at: { x: 30, y: 30 } });
   check('a tap on the map closes the ring', ring().hidden);
+  // Phex: "fortify icon needs a gold fill when activated and fill has to decrease to indicate how long it's active"
+  {
+    const fb = doc.getElementById('sk-fortify'), gold = fb.querySelector('.gold');
+    me.fortifyN = 1; me.fortifyUntil = 0; L.refresh();
+    check('fortify unused: no gold fill', gold && gold.getBoundingClientRect().height < 1);
+    await tap(fb, { win }); L.refresh(); await wait(350);
+    const h0 = gold.getBoundingClientRect().height, H = fb.getBoundingClientRect().height;
+    check('tap fortify: the disc fills with gold', h0 > H * 0.9 && /255, 209, 102/.test(win.getComputedStyle(gold).backgroundImage), `${h0.toFixed(0)} of ${H.toFixed(0)}`);
+    check('…and shows the seconds left', fb.querySelector('small').textContent === `${RULES.fortifyS} s`);
+    me.fortifyUntil = g.T + RULES.fortifyS / 3; L.refresh(); await wait(350);
+    const h1 = gold.getBoundingClientRect().height;
+    check('…the gold drains as it runs out', Math.abs(h1 - H / 3) < 4 && fb.querySelector('small').textContent === `${Math.ceil(RULES.fortifyS / 3)} s`, `${h1.toFixed(0)}`);
+    me.fortifyUntil = g.T; L.refresh(); await wait(350);
+    check('…and is gone when it ends', gold.getBoundingClientRect().height < 1);
+  }
+  // Phex: "the own mothership has always higher click priority than the own fleets"
+  await wait(400); L.closeRing();
+  const s4at = { x: s4.x, y: s4.y };
+  s4.x = me.x + 30; s4.y = me.y; L.view.selected.clear();
+  L.view.cam.x = me.x; L.view.cam.y = me.y; refresh();
+  await tap(canvas, { win, at: at(me.x + 12, me.y) });
+  check('a tap on your mothership with one of your fleets right by it: the mothership wins (All, no fleet ring)', L.ringFid === null && L.view.selected.size >= 2);
+  L.view.selected.clear(); L.view.selected.add(s4.id); refresh();
+  await tap(canvas, { win, at: at(me.x + 12, me.y) });
+  check('…and with a group, the tap sends it home', (s4.order?.kind === 'home' || s4.state === 'home') && L.ringFid === null, `${s4.state} ${JSON.stringify(s4.order)}`);
+  s4.x = s4at.x; s4.y = s4at.y; if (s4.state === 'home') g.send(0, [s4.id], { kind: 'point', x: s4at.x, y: s4at.y });
+  L.view.selected.clear();
   g.send(0, [s1.id], { kind: 'point', x: me.x * 0.6, y: me.y * 0.6 });
   L.view.selected.clear();
   await tap(doc.getElementById('homeAll'), { win });

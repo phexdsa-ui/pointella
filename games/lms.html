@@ -98,6 +98,7 @@
   #fring .pt-disc span { font: 500 8.5px/1 var(--font-text); color: var(--ink-muted); margin-top: 1px; white-space: nowrap; }
   #fring .pt-disc.on { border-color: var(--dot); box-shadow: var(--glow-dot); }
   #fring .pt-disc[disabled] { opacity: .35; }
+  #fring .pt-disc.outer { left: calc(var(--x) * 128px - 23px); top: calc(var(--y) * 128px - 23px); background: rgba(10, 14, 31, .94); }
   @keyframes fring-pop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
   .cd { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
     background: conic-gradient(rgba(5, 7, 15, .72) calc(var(--left, 0) * 1turn), transparent 0); }
@@ -109,6 +110,10 @@
   #skills .pt-disc small { position: absolute; bottom: 3px; left: 0; right: 0; font: 400 9px/1 var(--font-display); color: var(--ink-muted); }
   #skills .pt-disc.used { opacity: .3; }
   #skills .pt-disc.live { border-color: var(--mood-amber); box-shadow: 0 0 14px rgba(255, 209, 102, .5); }
+  #skills .pt-disc .gold { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--fill, 0) * 100%); pointer-events: none;
+    background: linear-gradient(to top, rgba(255, 209, 102, .95), rgba(255, 209, 102, .6)); box-shadow: 0 -1px 6px rgba(255, 209, 102, .8); transition: height .25s linear; }
+  #skills .pt-disc canvas.di, #skills .pt-disc small { position: relative; z-index: 1; }
+  #skills .pt-disc small { position: absolute; }
 
   #hint { grid-area: msg; justify-self: center; align-self: start; pointer-events: none !important;
     opacity: 0; transition: opacity .2s; max-width: 100%; text-align: center; }
@@ -246,7 +251,7 @@
   <button class="pt-disc" id="sk-teleport" title="Teleport: tap it, then the map">🌀<small></small></button>
   <button class="pt-disc" id="sk-shield" title="Shield: your mothership can't be attacked (ends when you attack)">⛨<small></small></button>
   <button class="pt-disc" id="sk-breaker" title="Shieldbreaker: tap it, then an enemy mothership">✸<small></small></button>
-  <button class="pt-disc" id="sk-fortify" title="Fortify: your fleets take half the damage for 30 s. One charge; pick up more on the map">⬢<small>1x</small></button>
+  <button class="pt-disc" id="sk-fortify" title="Fortify: your fleets take half the damage for 30 s. One charge; pick up more on the map"><i class="gold" aria-hidden="true"></i>⬢<small>1x</small></button>
   <button class="pt-disc" id="sk-double" title="2x points for your fights now, or the next one. One charge; pick up more on the map">×2<small>1x</small></button>
   <button class="pt-disc" id="sk-help" title="Ask your team for help: tap it, then your mothership (defend) or a target (attack)">📣<small></small></button>
   <button class="pt-disc" id="sk-view" title="See the whole map / back to your mothership">⌖<small></small></button>
@@ -300,13 +305,13 @@
     <div class="foot" id="setupFoot"><button class="pt-btn game" id="go">Start</button></div>
     <section class="tab" data-tab="play" role="tabpanel" hidden>
       <p>You (<b style="color: var(--mood-mint)">Mint</b>) and your team against three other teams: pick how many a team, from 2 to 100. The map grows with them. Keep your mothership alive: the last team standing wins, or the most points when the clock runs out.</p>
-      <p><b>Tap a fleet</b> (its disc on the right, or the fleet on the map): the view goes there and its ring opens: 🎯 send just it, ⌂ home, ⤺ retreat, ⚡ speed up, ✓ add it to the group. <b>Swipe along the discs</b> on the right to pick a group (or All), then <b>tap the map</b>: an enemy fleet or mothership to attack, a fight to join, a bonus to fetch, your mothership to come home, anywhere to fly there. Drag to look round, pinch to zoom.</p>
+      <p><b>Tap a fleet</b> (its disc on the right, or the fleet on the map): the view goes there and its ring opens: 🎯 send just it, ⌂ home, ⤺ retreat, ⚡ speed up, ✓ add it to the group. A tap on a disc also puts that fleet in the group, <b>two quick taps</b> take it out, and a <b>long tap</b> picks only that fleet. <b>Swipe along the discs</b> on the right to pick a group (or All), then <b>tap the map</b>: an enemy fleet or mothership to attack, a fight to join, a bonus to fetch, your mothership to come home, anywhere to fly there. Drag to look round, pinch to zoom.</p>
       <div class="types" id="types"></div>
       <p>A beaten fleet comes home with half its ships. <b>⤺</b> retreats: home in 3 s for 10% of the ships. Ships come home to fill up from the reserve; more arrive every 2 minutes.</p>
       <p>Everyone starts somewhere random. Your mothership may <b>🌀 teleport</b> once now, then it recharges.</p>
     </section>
     <section class="tab" data-tab="help" role="tabpanel" hidden>
-      <p><b>⌂</b> under All brings the selected fleets (or all of them) home. <b>⚡</b> speeds a fleet up: tap the ⚡ on its track (it shows the fleet's number and when it gets there), the ⚡ by its disc, or double tap it.</p>
+      <p><b>⌂</b> under All brings the selected fleets (or all of them) home. <b>⚡</b> speeds a fleet up: tap the ⚡ on its track (it shows the fleet's number and when it gets there), the ⚡ in its ring, or double tap the fleet on the map.</p>
       <p><b>⛶</b> on the left goes fullscreen (Start does too). <b>🛰</b> takes you back to your mothership, <b>🎯</b> to your team's last attack or defense ask. The <b>minimap</b> in the corner shows the whole map: tap or drag it to look there.</p>
       <p>A teammate's ask shows the mothership at stake with <b>🛡</b> (defend) or <b>⚔</b> (attack). Its <b>🎯</b> looks there, marks him in amber and shows how far he is. Red dots flash round the screen while your own mothership is attacked; lava stays round it once it is destroyed.</p>
       <p>Bonuses lie in amber rings where no one can teleport, behind rocks: ✚ ships, ♥ repair, ↻ recharge, ✦ overcharge. The ones with a ring of colours (TEAM) give it to your whole team.</p>
