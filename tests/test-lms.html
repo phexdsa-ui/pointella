@@ -37,7 +37,7 @@
 <script type="module">
 import { createChecks, wait, until, tap, drag, safeCapture, keepStorage } from './test-touch.js';
 import { createGame, mapFor, createGrid, TYPES, RULES, FLAGS, FLAG_IDS, counter, effectAt, effectNow, hitCounter } from '../games/lms/rules.js';
-import { createBots } from '../games/lms/bots.js';
+import { createBots, HELP_AGAIN_S } from '../games/lms/bots.js';
 import { formation } from '../games/lms/view.js';
 import { createPlayfield } from '../games/playfield.js';
 import { spriteCount, SPRITE_MAX } from '../games/lms/looks.js';
@@ -563,6 +563,25 @@ try {
     g.help(0, 'defend', g.P(0).x, g.P(0).y);
     run(g, 6, bots);
     check('📣 your ally answers a help ask', g.events.some((e) => e.type === 'helpAnswer' && e.to === 0) || g.P(1).fleets.some((f) => f.order?.kind === 'ms' && f.order.id === 0));
+    // a bot under siege asks once, not for every wave (Phex: the asks "always show the same calling for help")
+    {
+      const gb = createGame({ seed: 4, players: [{ team: 0, bot: false }, { team: 0, bot: true }, { team: 1, bot: true }] });
+      const bb = createBots(gb), ally = gb.P(1);
+      const asks = () => gb.helps.filter((h) => h.from === 1).length;
+      for (let wave = 0; wave < 4; wave++) {
+        const b = { id: 9000 + wave, ms: 1, x: ally.x, y: ally.y, fleets: [], t: 0 };
+        gb.battles.push(b);
+        for (let i = 0; i < 80; i++) { gb.T += 0.05; bb.step(0.05); }   // 4 s of the bot thinking, the fight on
+        gb.battles.splice(gb.battles.indexOf(b), 1);
+        for (let i = 0; i < 20; i++) { gb.T += 0.05; bb.step(0.05); }
+      }
+      check('a bot under attack asks for help once for a siege of four waves in 20 s', asks() === 1, `${asks()}`);
+      gb.T += HELP_AGAIN_S;
+      const b = { id: 9100, ms: 1, x: ally.x, y: ally.y, fleets: [], t: 0 };
+      gb.battles.push(b);
+      for (let i = 0; i < 80; i++) { gb.T += 0.05; bb.step(0.05); }
+      check('…and again once a minute has passed', asks() === 2, `${asks()}`);
+    }
     const g2 = small([0, 1]);
     g2.P(1).hull = 1;
     place(g2, g2.P(0).fleets[1], g2.P(1).x + 100, g2.P(1).y);
@@ -758,6 +777,33 @@ try {
   await tap(doc.getElementById('cam-target'), { win });
   check('…whichever was posted last, yours too', L.view.cam.x === -800 && L.view.cam.y === 900);
   g.helps.length = 0; doc.getElementById('asks').replaceChildren();
+  // Phex: "the focus views are bugged. always show the same calling for help"
+  {
+    g.help(1, 'defend', g.P(1).x, g.P(1).y); g.help(2, 'attack', 500, 600);
+    await tap(doc.getElementById('cam-target'), { win });
+    const first = { x: L.view.cam.x, y: L.view.cam.y };
+    await tap(doc.getElementById('cam-target'), { win });
+    check('🎯 tapped again: the ask before it, not the same one', first.x === 500 && L.view.cam.x === g.P(1).x && L.view.cam.y === g.P(1).y, `${first.x},${first.y} then ${L.view.cam.x | 0},${L.view.cam.y | 0}`);
+    await tap(doc.getElementById('cam-target'), { win });
+    check('…and round again', L.view.cam.x === 500);
+    g.help(1, 'defend', g.P(1).x, g.P(1).y); g.help(1, 'defend', g.P(1).x, g.P(1).y);
+    await tap(doc.getElementById('cam-target'), { win }); const a1 = L.view.cam.x;
+    await tap(doc.getElementById('cam-target'), { win });
+    check('…one stop per mothership, however often it asked', a1 === g.P(1).x && L.view.cam.x === 500);
+    g.T += 61; L.view.cam.x = 1; L.view.cam.y = 1;
+    await wait(4100);
+    await tap(doc.getElementById('cam-target'), { win });
+    check('…and only the last minute\'s asks', L.view.cam.x === 1 && L.view.cam.y === 1);
+    g.helps.length = 0; doc.getElementById('asks').replaceChildren(); g.T -= 61;
+    // a chip for the same mothership does not come back for every ask
+    refresh(); doc.getElementById('asks').replaceChildren();
+    g.help(3, 'defend', g.P(3).x, g.P(3).y); refresh();
+    const n1 = doc.querySelectorAll('#asks .ask').length;
+    doc.getElementById('asks').replaceChildren();
+    g.help(3, 'defend', g.P(3).x, g.P(3).y); refresh();
+    check('the same mothership asking again within 30 s brings no new chip', n1 === 1 && doc.querySelectorAll('#asks .ask').length === 0);
+    g.helps.length = 0; L.askReset();
+  }
 
   // Phex: "browser version definately need to go into fullscreen"
   {
@@ -902,8 +948,8 @@ try {
     check('a marked ask stays past the usual 10 s', !!doc.querySelector('#asks .ask.marked'));
     await tap(looks[0], { win }); refresh();
     check('🎯 again lets him go: no mark, the ask goes', L.view.target === null && !doc.querySelector('#asks .ask'));
-    g.help(1, 'defend', ally.x, ally.y); refresh();
-    check('a new ask comes', !!doc.querySelector('#asks .ask'));
+    g.T += 31; g.help(1, 'defend', ally.x, ally.y); refresh();
+    check('a new ask comes (half a minute later)', !!doc.querySelector('#asks .ask'));
     g.T += 11; refresh();
     check('…and goes by itself after 10 s when not marked', !doc.querySelector('#asks .ask'));
     const foe = g.players.find((p) => g.hostile(p.id, 0) && !p.defeated);

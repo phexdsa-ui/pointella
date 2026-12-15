@@ -45,7 +45,7 @@ function newGame(seed, setup = SETUP, size = teamSize) {
   focusHome();
   buildSide();
   mode = null;
-  seenHelp.clear();
+  seenHelp.clear(); askShown?.clear?.(); camAsk = { list: [], i: 0, t: 0 };
   $('asks').replaceChildren();
   buildSetup();
   showTeamSize();
@@ -345,6 +345,7 @@ function updateTop() {
 // far he is from your mothership. Tap 🎯 again to let go. Fleets go there the
 // usual way: select them, tap him on the map.
 const ASK_S = 10, MARK_S = 45;
+const askShown = new Map();   // pid -> when its last ask chip came
 function atStake(h) {
   if (h.kind === 'defend') return g.P(h.from);
   let best = null, bd = Infinity;
@@ -369,6 +370,8 @@ function updateAsks() {
     seenHelp.add(h.id);
     if (h.from === ME || h.team !== g.P(ME).team) continue;
     const p = atStake(h);
+    if (g.T - (askShown.get(p.id) ?? -1e9) < 30) continue;   // the same mothership asked a moment ago: no new chip
+    askShown.set(p.id, g.T);
     for (const old of [...$('asks').children]) if (old.dataset.pid === String(p.id) && !old.classList.contains('marked')) old.remove();   // one ask per mothership
     while ($('asks').children.length >= 3) ($('asks').querySelector('.ask:not(.marked)') ?? $('asks').firstElementChild).remove();   // a big team asks a lot: the newest three
     const el = document.createElement('div');
@@ -613,14 +616,25 @@ $('teamPlus').addEventListener('click', () => setTeamSize(teamSize + 1));
 
 // ---------- the camera: your station, the last ask ----------
 $('cam-home').addEventListener('click', () => { focusHome(); hint('Your mothership', 1200); });
+// 🎯: the team's newest ask; tapped again soon, the one before it, and so on
+// (one per mothership, the last minute's), so it does not land on the same one every time
+let camAsk = { list: [], i: 0, t: 0 };
 $('cam-target').addEventListener('click', () => {
-  const mine = g.P(ME).team;
-  const h = [...g.helps].reverse().find((x) => x.team === mine);
-  if (!h) { hint('No attack or defense ask yet'); return; }
+  const mine = g.P(ME).team, now = performance.now(), newest = g.helps.at(-1)?.id;
+  if (now - camAsk.t > 4000 || !camAsk.list.length || camAsk.newest !== newest) {
+    const seen = new Set(), list = [];
+    for (const h of [...g.helps].reverse()) {
+      if (h.team !== mine || g.T - h.T > 60 || seen.has(h.from)) continue;
+      seen.add(h.from); list.push(h);
+    }
+    camAsk = { list, i: 0, t: now, newest };
+  } else camAsk = { ...camAsk, i: (camAsk.i + 1) % camAsk.list.length, t: now };
+  const h = camAsk.list[camAsk.i];
+  if (!h) { hint('No attack or defense ask in the last minute'); return; }
   view.cam.x = h.x; view.cam.y = h.y;
   view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1400);
   const who = g.P(h.from);
-  hint(`${h.from === ME ? 'Your' : `${who.name}'s`} ${h.kind === 'defend' ? 'defense' : 'attack'} ask`, 1600);
+  hint(`${h.from === ME ? 'Your' : `${who.name}'s`} ${h.kind === 'defend' ? 'defense' : 'attack'} ask${camAsk.list.length > 1 ? ` · ${camAsk.i + 1}/${camAsk.list.length}, tap again for the next` : ''}`, 2000);
 });
 
 // ---------- the screen's edge: alarm and lava ----------
@@ -903,7 +917,7 @@ updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
   window.__lms = {
-    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, openRing, closeRing, get ringFid() { return ringFid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
+    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
     get mode() { return mode; },

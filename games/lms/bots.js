@@ -9,6 +9,8 @@
 
 import { RULES, TYPES, TYPE_IDS, FLAG_IDS, createGrid } from './rules.js';
 
+export const HELP_AGAIN_S = 60;   // a bot asks for help at most once a minute
+
 export function createBots(g, opts = {}) {
   const mem = new Map();
   const rand = g.rand;
@@ -83,7 +85,9 @@ export function createBots(g, opts = {}) {
     const home = g.battles.find((b) => b.ms === p.id);
     // under attack: call for help once, pull fleets home
     if (home) {
-      if (m.helpFor !== home.id) { m.helpFor = home.id; g.help(p.id, 'defend', p.x, p.y); }
+      // a new fight at home: ask, but not again for every wave of the same siege
+      // (Phex 2026-12-15: the asks "always show the same calling for help")
+      if (m.helpFor !== home.id) { m.helpFor = home.id; if (g.T - (m.helpT ?? -1e9) >= HELP_AGAIN_S) { m.helpT = g.T; g.help(p.id, 'defend', p.x, p.y); } }
       const out = free.filter((f) => f.state === 'hold');
       if (out.length) g.send(p.id, out.map((f) => f.id), { kind: 'battle', id: home.id });
     }
