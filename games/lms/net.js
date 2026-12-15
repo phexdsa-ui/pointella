@@ -2,7 +2,8 @@
 // (server/lms/main.js) and a copy of the game that follows it (sync.js).
 //
 //   const net = createNet({ url, onLobby, onStart, onSay, onLost });
-//   onLobby(matches)    in no match: the open ones [{ id, size, people, min }] (min: minutes played, null: filling)
+//   onLobby(matches, chill)   in no match: the open ones [{ id, size, people, min }] (min: minutes played, null: filling);
+//                       chill: how many people are in the chill world
 //   net.quick(name, size)  net.make(name, size)  net.join(name, { id } or { code })
 //   onStart(net)        in a match, or at another seat of it: net.g is the game, net.pid your seat
 //   onChat({ to, pid, name, text })   a chat line (your own too); to: 'match', from anyone in it, or 'team'
@@ -12,6 +13,7 @@
 //   net.ready()         a tick is waiting; net.step() plays it
 //   net.pump()          every frame: commands due now; asks for the whole game when far behind
 //   net.rate()          how fast to play: a little faster when ticks pile up
+//   net.chill(name)     into the chill world: no teams to fill, no end, come and go. net.mode: 'chill' there, else null
 //   net.room            { code, host } code: null in a quick match; host: the seat that starts it
 //   net.left()          seconds until the match starts, null: when the host says so
 //   net.chat(text, to)  to: 'match', everyone in it, or 'team' (the default); false: not connected
@@ -48,8 +50,8 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     asked = false; bye = false;
     if (held && held.match !== m.match) hold(null);
     if (match === m.match) { rep.load(m.n, m.state); if (moved) onStart(net); else onSay('Connected again'); return; }
-    match = m.match;
-    const g = createGame({ seed: m.seed, teamSize: m.size, setup: true });
+    match = m.match; net.mode = m.mode ?? null;
+    const g = createGame({ seed: m.seed, teamSize: m.size, setup: true, mode: m.mode });
     rep = createReplica(g, m.n);
     rep.load(m.n, m.state);
     for (const c of COMMANDS) {
@@ -68,7 +70,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     start: begin,
     copy(m) { hold({ match: m.match, data: m.data }); if (m.bye) bye = true; },
     want(m) { if (held?.match === m.match) say({ t: 'copy', data: held.data }); },
-    lobby(m) { match = null; hold(null); onLobby(m.matches); },
+    lobby(m) { match = null; hold(null); onLobby(m.matches, m.chill ?? 0); },
     room(m) { net.room = { code: m.code, host: m.host }; startsAt = m.left === null ? null : performance.now() + m.left * 1000; },
     tick(m) { rep?.take(m); },
     key(m) { asked = false; rep?.load(m.n, m.state); },
@@ -93,7 +95,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
   }
 
   const net = {
-    g: null, pid: -1, room: { code: null, host: null },
+    g: null, pid: -1, mode: null, room: { code: null, host: null },
     get rep() { return rep; },
     ready: () => rep.n < rep.target,
     step: () => rep.step(),
@@ -105,6 +107,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     rate: () => 1 + Math.max(0, rep.target - rep.n - 3) * 0.1,
     left: () => (startsAt === null ? null : Math.max(0, (startsAt - performance.now()) / 1000)),
     quick(name, size) { say({ t: 'quick', name, size }); },
+    chill(name) { say({ t: 'chill', name }); },
     make(name, size) { say({ t: 'make', name, size }); },
     join(name, which) { say({ t: 'join', name, ...which }); },
     chat(text, to = 'team') { const up = ws?.readyState === 1; say({ t: 'say', text, to }); return up; },

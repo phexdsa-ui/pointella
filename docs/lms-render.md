@@ -38,6 +38,14 @@ A match can't go on when:
 `server/live-site.sh` puts the released game into the site, `live.yml` starts
 that run after a push to `live`.
 
+## The chill world
+
+One open world of 10 a team (40 seats, `CHILL_SIZE`) for everybody, beside the
+matches: people come and go, nobody's seat is played by a bot, and it never
+ends. A lost phone keeps its place for 60 seconds. When the last person has
+been gone for a minute, the world is thrown away, and the next one is new. The
+rules are in [lms/rules.md](lms/rules.md).
+
 ## Hosting
 
 Fallback host while Oracle has no free Ampere capacity. The blueprint is

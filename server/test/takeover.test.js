@@ -23,7 +23,7 @@ function phone(name) {
     p.got.push(m);
     if (m.t === 'welcome') p.token = m.token;
     if (m.t === 'start') {
-      if (p.match !== m.match) { p.match = m.match; p.g = createGame({ seed: m.seed, teamSize: m.size, setup: true }); p.rep = createReplica(p.g, m.n); }
+      if (p.match !== m.match) { p.match = m.match; p.g = createGame({ seed: m.seed, teamSize: m.size, setup: true, mode: m.mode }); p.rep = createReplica(p.g, m.n); }
       p.pid = m.pid; p.rep.load(m.n, m.state);
     }
     if (m.t === 'tick') p.rep.take(m);
@@ -104,6 +104,16 @@ test('before the start too: the fleets picked so far stay', async () => {
   const g = next.matches[0].g;
   assert.equal(g.phase, 'setup'); assert.equal(g.P(ann.pid).fleets[1].type, f.type);
   ann.say({ t: 'go' }); assert.equal(g.phase, 'play');
+});
+
+test('the chill world goes on too', async () => {
+  const old = lobbyWith(), ann = phone('Ann').go(old);
+  ann.say({ t: 'chill', name: 'Ann' }); run(old, 30); old.handover();
+  const next = lobbyWith(); ann.go(next); await settle(); run(next, 5);
+  const g = next.matches[0].g;
+  assert.equal(g.mode, 'chill'); assert.equal(next.matches[0].chill, true); assert.equal(g.P(ann.pid).name, 'Ann');
+  assert.ok(g.T > 30); assert.equal(g.players.filter((p) => !p.away).length, 1);
+  ann.catchUp(); assert.equal(ann.rep.wrong, false); same(ann.g, g);
 });
 
 test('nothing but our own fresh copy is taken', async () => {
