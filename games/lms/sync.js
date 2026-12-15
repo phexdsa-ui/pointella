@@ -16,8 +16,8 @@ export const VERSION = `${RULES_VERSION}.5`;
 
 export const TICK = 0.05;
 export const CHECK_EVERY = 40;
-// every command, the player's id first (begin takes none)
-export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'begin'];
+// every command, the player's id first (begin takes none); begin, seat and unseat are the server's alone
+export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'begin', 'seat', 'unseat'];
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 

@@ -23,6 +23,10 @@
 // first person in is the host and starts it; a quick match also starts by
 // itself after SETUP_S.
 //
+// The chill world (mode 'chill' in the rules) is one open match for everybody:
+// no bots, no start, no end. A seat nobody has is empty (away), g.seat and
+// g.unseat fill and clear it, and it is gone when the last one has left.
+//
 // A match runs the rules the page runs (games/lms/rules.js). Every seat starts
 // as a bot; a person takes one over on the team with the fewest people. Every
 // command that goes through, a person's or a bot's, is sent on with the number
@@ -38,6 +42,8 @@ import { TICK, CHECK_EVERY, COMMANDS, cleanArgs, sum, VERSION } from '../../game
 export const SETUP_S = 45;      // to pick fleets and wait for others
 export const DROP_S = 5;        // a lost phone's seat goes to a bot after this
 export const EMPTY_S = 60;      // a match with nobody in it ends after this
+export const CHILL_SIZE = 10;    // seats a team in the chill world
+export const CHILL_DROP_S = 60;  // a lost phone keeps its place there this long
 export const MAX_SEATS = 400;   // over all matches, bots too
 export const MAX_CMDS = 20;     // messages a second from one phone
 export const MAX_CHAT = 5;      // chat lines from one person in CHAT_S
@@ -52,13 +58,14 @@ export const COPY_MAX_S = 300;  // older copies are refused
 
 const id = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
-export function createMatch({ size, seed, code = null, from = null }) {
-  const players = defaultPlayers(size).map((p, i) => ({ ...p, bot: true, name: `${TEAMS[p.team].name} ${i % size + 1}` }));
-  const g = createGame({ seed, players, teamSize: size, setup: true });
-  const bots = createBots(g, { rand: rng(seed ^ 0x5bd1e995) });
+export function createMatch({ size, seed, code = null, mode = null, from = null }) {
+  const chill = mode === 'chill';
+  const players = defaultPlayers(size).map((p, i) => ({ ...p, bot: !chill, away: chill, name: `${TEAMS[p.team].name} ${i % size + 1}` }));
+  const g = createGame({ seed, players, teamSize: size, setup: !chill, mode });
+  const bots = chill ? null : createBots(g, { rand: rng(seed ^ 0x5bd1e995) });
   const seats = new Map();      // token -> { pid, send, gone }
   const botName = players.map((p) => p.name);
-  let n = 0, left = code ? null : SETUP_S, acc = 0, empty = 0, after = 0;
+  let n = 0, left = code || chill ? null : SETUP_S, acc = 0, empty = 0, after = 0;
   let log = [], check = null, sent = 0, hold = 0;
   if (from) {   // taken over from a copy
     g.load(from.state);
@@ -81,22 +88,22 @@ export function createMatch({ size, seed, code = null, from = null }) {
   // the first person still connected
   const host = () => [...seats.values()].find((s) => s.send)?.pid ?? null;
   const roomNews = () => all({ t: 'room', code, host: host(), left });
-  const free = (t) => g.players.find((p) => p.team === t && p.bot && !p.defeated && !m.held(p.id));
+  const free = (t) => g.players.find((p) => p.team === t && (chill ? p.away : p.bot && !p.defeated) && !m.held(p.id));
   function start(s) {
     flush();   // the others' copies and this state end at the same command
-    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, n, state: g.save() }));
+    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save() }));
     seatNews(s.pid); roomNews();
   }
 
   const m = {
-    id: from?.id ?? id(8), size, code, g, seats,
+    id: from?.id ?? id(8), size, code, chill, g, seats,
     // everything another server needs to go on
-    copy() { flush(); return { rules: RULES_VERSION, at: Date.now(), id: m.id, size, seed, code, n, left, seats: [...seats].map(([token, s]) => [token, s.pid]), state: g.save() }; },
+    copy() { flush(); return { rules: RULES_VERSION, at: Date.now(), id: m.id, size, seed, code, mode, n, left, seats: [...seats].map(([token, s]) => [token, s.pid]), state: g.save() }; },
     // to the first phones connected
     send(text, phones = Infinity) { for (const s of seats.values()) if (s.send && phones-- > 0) s.send(text); },
     get n() { return n; },
     get done() { return after >= EMPTY_S || empty >= EMPTY_S; },
-    get open() { return !g.over && g.players.some((p) => p.bot && !p.defeated && !m.held(p.id)); },
+    get open() { return !g.over && TEAMS.some((t) => free(t.id)); },
     held: (pid) => [...seats.values()].some((s) => s.pid === pid),
     people: () => [...seats.values()].filter((s) => s.send).length,
     // A seat for this token: its own if it has one, else a bot's. False: none left.
@@ -113,7 +120,7 @@ export function createMatch({ size, seed, code = null, from = null }) {
       if (s.send && s.send !== send) s.send(JSON.stringify({ t: 'moved' }));
       s.send = send;
       const p = g.P(s.pid);
-      p.bot = false; if (name) p.name = name;
+      if (chill) { if (p.away) g.seat(p.id, name ?? p.name); } else { p.bot = false; if (name) p.name = name; }
       start(s);
       return true;
     },
@@ -154,7 +161,7 @@ export function createMatch({ size, seed, code = null, from = null }) {
       if (!s) return;
       seats.delete(token);
       const p = g.P(s.pid);
-      p.bot = true; p.name = botName[s.pid];
+      if (chill) g.unseat(p.id); else { p.bot = true; p.name = botName[s.pid]; }
       seatNews(s.pid); roomNews();
     },
     step(dt) {
@@ -162,9 +169,10 @@ export function createMatch({ size, seed, code = null, from = null }) {
         hold = [...seats.values()].every((s) => s.send || g.P(s.pid).bot) ? 0 : hold - dt;
         return;
       }
-      for (const s of seats.values()) {
+      for (const [token, s] of seats) {
         if (s.send || g.P(s.pid).bot) continue;
         s.gone += dt;
+        if (chill) { if (s.gone >= CHILL_DROP_S) m.leave(token); continue; }
         if (s.gone >= DROP_S) { g.P(s.pid).bot = true; seatNews(s.pid); }
       }
       empty = m.people() ? 0 : empty + dt;
@@ -176,7 +184,7 @@ export function createMatch({ size, seed, code = null, from = null }) {
           acc -= TICK;
           g.step(TICK); n++;
           if (n % CHECK_EVERY === 0 || g.over) check = [n, sum(g)];
-          if (!g.over) bots.step(TICK);
+          if (!g.over) bots?.step(TICK);
         }
       }
       flush();
@@ -204,18 +212,18 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   const askers = new Set();    // phones whose match isn't here (yet): { id, token, wait, enter, look }
   const waiting = new Set();   // phones looking at the list
   const used = () => matches.reduce((k, m) => k + (m.g.over ? 0 : m.size * 4), 0);   // a finished one costs nothing
-  const list = () => JSON.stringify({ t: 'lobby', matches: matches.filter((m) => !m.code && m.open && m.people())
+  const list = () => JSON.stringify({ t: 'lobby', chill: matches.find((m) => m.chill)?.people() ?? 0, matches: matches.filter((m) => !m.code && !m.chill && m.open && m.people())
     .map((m) => ({ id: m.id, size: m.size, people: m.people(), min: m.g.phase === 'setup' ? null : Math.floor(m.g.T / 60) })) });
-  function make(size, code = null) {
+  function make(size, code = null, mode = null) {
     size = mapFor(Number.isFinite(size) ? size : undefined).teamSize;
     if (used() + size * 4 > maxSeats) return null;
-    const m = createMatch({ size, seed: seed(), code });
+    const m = createMatch({ size, seed: seed(), code, mode });
     matches.push(m);
     return m;
   }
   // one still filling, else a running one, else a new one
   function quick(size) {
-    const open = matches.filter((m) => !m.code && m.size === size && m.open);
+    const open = matches.filter((m) => !m.code && !m.chill && m.size === size && m.open);
     return open.find((m) => m.g.phase === 'setup') ?? open[0] ?? make(size);
   }
   const copyText = (m, bye) => JSON.stringify({ t: 'copy', match: m.id, data: seal(m.copy()), ...(bye && { bye }) });
@@ -231,7 +239,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       if (o.wait > 0) continue;
       offers.delete(key);
       const c = o.copy;
-      if (used() + c.size * 4 <= maxSeats) matches.push(createMatch({ size: c.size, seed: c.seed, code: c.code, from: c }));
+      if (used() + c.size * 4 <= maxSeats) matches.push(createMatch({ size: c.size, seed: c.seed, code: c.code, mode: c.mode, from: c }));
     }
     for (const a of askers) {
       const m = matches.find((x) => x.id === a.id && !x.g.over && x.seats.has(a.token));
@@ -270,9 +278,10 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       }
       const outside = {
         quick: (m) => enter(quick(mapFor(Number.isFinite(m.size) ? m.size : undefined).teamSize), cleanName(m.name)),
+        chill: (m) => enter(matches.find((x) => x.chill) ?? make(CHILL_SIZE, null, 'chill'), cleanName(m.name)),
         make(m) { let code; do code = newCode(); while (byCode(code)); enter(make(m.size, code), cleanName(m.name)); },
         join(m) {
-          const to = typeof m.code === 'string' ? byCode(m.code.toUpperCase()) : matches.find((x) => x.id === m.id && !x.code && !x.g.over);
+          const to = typeof m.code === 'string' ? byCode(m.code.toUpperCase()) : matches.find((x) => x.id === m.id && !x.code && !x.chill && !x.g.over);
           if (to) enter(to, cleanName(m.name)); else say({ t: 'no', name: 'join', why: m.code ? 'no room with that code' : 'that match is over' });
         },
       };
