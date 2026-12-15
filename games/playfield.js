@@ -55,6 +55,37 @@ export function createPlayfield(opts = {}) {
   const S = () => (level === 'lively' ? 1 : 0.7);
   const cache = { ok: true, key: '', canvas: null };   // draw2d's picture of the resting dots
 
+  // the dots' homes in buckets (cells of 2 spacings), so an effect at a point
+  // looks only at the dots round it, not the whole field: a big map has
+  // thousands of dots and hundreds of things moving over it
+  let cellW = 1, cols = 1, rows = 1, cellStart = new Int32Array(2), cellIds = new Int32Array(0), hits = new Int32Array(0);
+  function buildIndex() {
+    cellW = sp * 2;
+    cols = Math.max(1, Math.ceil((x1 - x0) / cellW) + 1); rows = Math.max(1, Math.ceil((y1 - y0) / cellW) + 1);
+    const cellOf = (i) => Math.min(rows - 1, Math.max(0, Math.floor((hy[i] - y0) / cellW))) * cols + Math.min(cols - 1, Math.max(0, Math.floor((hx[i] - x0) / cellW)));
+    cellStart = new Int32Array(cols * rows + 1);
+    for (let i = 0; i < n; i++) cellStart[cellOf(i) + 1]++;
+    for (let c = 0; c < cols * rows; c++) cellStart[c + 1] += cellStart[c];
+    const fill = cellStart.slice(0, cols * rows);
+    cellIds = new Int32Array(n);
+    for (let i = 0; i < n; i++) cellIds[fill[cellOf(i)]++] = i;
+    hits = new Int32Array(n);
+  }
+  // the dots whose home is within r (+ a margin for dots pushed off home) of
+  // (cx, cy): fills hits[0..count) and returns count
+  const MARGIN = 3;
+  function near(cx, cy, r) {
+    const R = r + sp * MARGIN;
+    const c0 = Math.max(0, Math.floor((cx - R - x0) / cellW)), c1 = Math.min(cols - 1, Math.floor((cx + R - x0) / cellW));
+    const r0 = Math.max(0, Math.floor((cy - R - y0) / cellW)), r1 = Math.min(rows - 1, Math.floor((cy + R - y0) / cellW));
+    let m = 0;
+    for (let rr = r0; rr <= r1; rr++) for (let c = c0; c <= c1; c++) {
+      const k = rr * cols + c;
+      for (let j = cellStart[k], e = cellStart[k + 1]; j < e; j++) hits[m++] = cellIds[j];
+    }
+    return m;
+  }
+
   function resize(o) {
     x0 = o.x0; y0 = o.y0; x1 = o.x1; y1 = o.y1;
     sp = o.spacing || Math.sqrt(((x1 - x0) * (y1 - y0)) / (o.count || 1800));
@@ -67,6 +98,7 @@ export function createPlayfield(opts = {}) {
     hx = F(); hy = F(); x = F(); y = F(); vx = F(); vy = F(); heat = F(); hr = F(); hg = F(); hb = F();
     fade = F().fill(1); fadeT = F().fill(1); dim = F().fill(1); dimT = F().fill(1); sink = F().fill(1);
     for (let i = 0; i < n; i++) { hx[i] = x[i] = pts[2 * i]; hy[i] = y[i] = pts[2 * i + 1]; hr[i] = 0.25; hg[i] = 0.55; hb[i] = 1; }
+    buildIndex();
     for (const k of Object.keys(out)) out[k] = F();
     out.px.set(hx); out.py.set(hy); out.al.fill(1);
     waves = []; cracks = []; streams = []; gathers = []; swirls = []; glow = null; dread = null; wipe = null;
@@ -78,8 +110,9 @@ export function createPlayfield(opts = {}) {
   const wakeUp = () => { awake = true; quietFor = 0; };
   // heats the dots near (cx, cy) within r, by amount (fading to the edge), in colour c
   function heatAt(cx, cy, r, amount, c) {
-    const r2 = r * r;
-    for (let i = 0; i < n; i++) {
+    const r2 = r * r, m = near(cx, cy, r);
+    for (let j = 0; j < m; j++) {
+      const i = hits[j];
       const dx = x[i] - cx, dy = y[i] - cy, q2 = dx * dx + dy * dy;
       if (q2 >= r2) continue;
       const k = (1 - Math.sqrt(q2) / r) * amount;
@@ -90,7 +123,9 @@ export function createPlayfield(opts = {}) {
   }
   // pushes the dots out from (cx, cy) within r
   function push(cx, cy, r, p) {
-    for (let i = 0; i < n; i++) {
+    const m = near(cx, cy, r);
+    for (let j = 0; j < m; j++) {
+      const i = hits[j];
       const dx = x[i] - cx, dy = y[i] - cy, q = Math.hypot(dx, dy);
       if (q >= r || q < 1e-6) continue;
       const k = (1 - q / r) * p / q;
@@ -128,8 +163,9 @@ export function createPlayfield(opts = {}) {
       if (!on()) return;
       const s = Math.hypot(mvx, mvy);
       if (s < 1e-3) return;
-      const R = (r || sp * 2) * 1.3, k0 = Math.min(1, s / (sp * 20)) * S();
-      for (let i = 0; i < n; i++) {
+      const R = (r || sp * 2) * 1.3, k0 = Math.min(1, s / (sp * 20)) * S(), m = near(cx, cy, R);
+      for (let j = 0; j < m; j++) {
+        const i = hits[j];
         const dx = x[i] - cx, dy = y[i] - cy, q = Math.hypot(dx, dy);
         if (q >= R || q < 1e-6) continue;
         const k = (1 - q / R) * k0;
@@ -142,7 +178,9 @@ export function createPlayfield(opts = {}) {
       if (!on()) return;
       const c = rgb(colour), l = Math.hypot(dx, dy) || 1;
       heatAt(cx, cy, sp * 2, 0.35 * S(), c);
-      for (let i = 0; i < n; i++) {
+      const m = near(cx, cy, sp * 2);
+      for (let j = 0; j < m; j++) {
+        const i = hits[j];
         const ex = x[i] - cx, ey = y[i] - cy, q = Math.hypot(ex, ey);
         if (q >= sp * 2) continue;
         const k = (1 - q / (sp * 2)) * S();
@@ -153,7 +191,8 @@ export function createPlayfield(opts = {}) {
     },
     footprint(cx, cy, r, colour, { ring = true } = {}) {
       if (!on()) return;
-      for (let i = 0; i < n; i++) if (Math.hypot(hx[i] - cx, hy[i] - cy) < r) dimT[i] = 0.25;
+      const m = near(cx, cy, r);
+      for (let j = 0; j < m; j++) { const i = hits[j]; if (Math.hypot(hx[i] - cx, hy[i] - cy) < r) dimT[i] = 0.25; }
       if (ring) waves.push({ x: cx, y: cy, t: 0, p: 0.35 * S(), c: rgb(colour), v: sp * 4.5, life: 1.1, w: sp * 0.7, from: r * 0.9 });
       wakeUp();
     },
@@ -261,7 +300,9 @@ export function createPlayfield(opts = {}) {
         g.t += dt;
         const u = Math.min(1, g.t / g.life);
         heatAt(g.x, g.y, g.R * (1 - 0.6 * u), 0.08 * s, g.c);
-        for (let i = 0; i < n; i++) {
+        const m = near(g.x, g.y, g.R);
+        for (let j = 0; j < m; j++) {
+          const i = hits[j];
           const dx = g.x - x[i], dy = g.y - y[i], q = Math.hypot(dx, dy);
           if (q >= g.R || q < 1e-6) continue;
           const k = (1 - q / g.R) * sp * 9 * s * dt;
@@ -271,7 +312,9 @@ export function createPlayfield(opts = {}) {
       gathers = gathers.filter((g) => g.t < g.life);
       for (const w of swirls) {
         w.t += dt;
-        for (let i = 0; i < n; i++) {
+        const m = near(w.x, w.y, w.R);
+        for (let j = 0; j < m; j++) {
+          const i = hits[j];
           const dx = x[i] - w.x, dy = y[i] - w.y, q = Math.hypot(dx, dy);
           if (q >= w.R || q < sp * 0.3) continue;
           const k = (1 - q / w.R);
@@ -320,7 +363,11 @@ export function createPlayfield(opts = {}) {
           if (w.t < 0) continue;
           const r = (w.from || 0) + w.t * w.v;
           if (r < 0) continue;
-          const dx = hx[i] - w.x, dy = hy[i] - w.y, q = Math.hypot(dx, dy) || 1;
+          const dx = hx[i] - w.x, dy = hy[i] - w.y, q2 = dx * dx + dy * dy;
+          // far from the ring: e would be under 0.02 anyway (3 widths out), skip the maths
+          const lo = r - 3 * w.w, hi = r + 3 * w.w;
+          if (q2 > hi * hi || (lo > 0 && q2 < lo * lo)) continue;
+          const q = Math.sqrt(q2) || 1;
           const e = Math.exp(-((q - r) ** 2) / (2 * w.w * w.w)) * w.p * (1 - w.t / w.life);
           if (e < 0.02) continue;
           if (e > h) { h = e; cr = w.c[0]; cg = w.c[1]; cb = w.c[2]; }

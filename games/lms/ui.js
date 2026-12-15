@@ -11,7 +11,7 @@
 // Setup (the start screen): each fleet's ship type and flagship, picked with
 // a tap on its pills, before the game begins.
 //
-// ?test: no start screen, seed 7, window.__lms = { g, bots, view, ui }.
+// ?test: no start screen, seed 7, window.__lms = { g, bots, view, ui, TICK, drawBetween, ... }.
 // ?test&setup: the same, but with the setup screen.
 // ?seed=N picks the map's seed.
 
@@ -560,7 +560,7 @@ function updateTracks() {
     }
     b.hidden = false;
     // on the track, a little ahead of the fleet
-    const next = f.path?.[0] ?? f;
+    const next = f.path?.[0] ?? (f.order?.x != null ? f.order : f);   // a new order gets its path on the next tick
     const fs = view.toScreen(f.x, f.y), ns = view.toScreen(next.x, next.y);
     let dx = ns.x - fs.x, dy = ns.y - fs.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
     const ahead = Math.min(l, 52);
@@ -593,19 +593,49 @@ function showEnd() {
   $('end').hidden = false;
 }
 let lastT = 0, sideT = 0, ended = false;
+// The rules run at a fixed 20 Hz (the step the tests use), not once per drawn
+// frame: at 100 a team, ticking at 60 Hz cost a phone most of its frame.
+// Between ticks the fleets are drawn where they would be (interpolated).
+export const TICK = 0.05;
+let acc = 0, prevX = new Float32Array(0), prevY = new Float32Array(0);
+const JUMP = 400;   // a teleport or a retreat home: drawn where it lands, not slid
+function snapFleets() {
+  const fl = g.fleets;
+  if (prevX.length !== fl.length) { prevX = new Float32Array(fl.length); prevY = new Float32Array(fl.length); }
+  for (let i = 0; i < fl.length; i++) { prevX[i] = fl[i].x; prevY[i] = fl[i].y; }
+}
+// moves every fleet to its drawn spot, runs draw(), puts them back
+function drawBetween(draw) {
+  const fl = g.fleets, a = acc / TICK;
+  if (!running || prevX.length !== fl.length || a >= 1) { draw(); return; }
+  const tx = new Float32Array(fl.length), ty = new Float32Array(fl.length);
+  for (let i = 0; i < fl.length; i++) {
+    const f = fl[i]; tx[i] = f.x; ty[i] = f.y;
+    if (Math.abs(f.x - prevX[i]) + Math.abs(f.y - prevY[i]) < JUMP) { f.x = prevX[i] + (f.x - prevX[i]) * a; f.y = prevY[i] + (f.y - prevY[i]) * a; }
+  }
+  try { draw(); } finally { for (let i = 0; i < fl.length; i++) { fl[i].x = tx[i]; fl[i].y = ty[i]; } }
+}
 function loop(now) {
   const dt = Math.min(0.1, (now - (lastT || now)) / 1000);
   lastT = now;
   if (running) {
-    g.step(dt * speed);
-    bots.step(dt * speed);
+    acc = Math.min(acc + dt * speed, 1);
+    while (acc >= TICK && running) {
+      snapFleets();
+      g.step(TICK);
+      bots.step(TICK);
+      acc -= TICK;
+      if (g.over) break;
+    }
     sideT -= dt;
     if (sideT <= 0) { sideT = 0.15; updateSide(); updateSkills(); updateTop(); updateAsks(); }
     if (g.over && !ended) { ended = true; running = false; showEnd(); }
   }
-  view.frame(dt);
-  updateTracks();
-  drawMini(now / 1000);
+  drawBetween(() => {
+    view.frame(dt);
+    updateTracks();
+    drawMini(now / 1000);
+  });
   drawTiles(now / 1000);
   requestAnimationFrame(loop);
 }
@@ -623,7 +653,9 @@ updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
   window.__lms = {
-    g, bots, view, targetAt, tapMap, miniToWorld, drawMini,
+    g, bots, view, targetAt, tapMap, miniToWorld, drawMini, TICK, drawBetween, snapFleets,
+    get acc() { return acc; },
+    set acc(v) { acc = v; },
     get mode() { return mode; },
     set speed(v) { speed = v; },
     get running() { return running; },

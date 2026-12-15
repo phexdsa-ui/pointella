@@ -65,6 +65,9 @@ export function createView(canvas, g, opts = {}) {
   // what happened -> the field and the marks
   function events() {
     for (const e of g.events) {
+      // the ground and the marks are for what you can see: on a big map,
+      // battles far off screen would keep every ground dot busy (LOD)
+      if (e.type !== 'over' && e.x != null && !nearView(e.x, e.y) && !(e.fx != null && nearView(e.fx, e.fy))) continue;
       const col = e.team != null ? teamColor(e.team) : BLUE;
       switch (e.type) {
         case 'battle': field.impact(e.x, e.y, 0.7, '#eaf0ff'); mark({ x: e.x, y: e.y, kind: 'ring', color: '#eaf0ff', r: 160, life: 0.8 }); break;
@@ -96,6 +99,7 @@ export function createView(canvas, g, opts = {}) {
   const dotPath = (x, y, r) => { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 6.2832); };
   const S = (x, y) => [(x - P.x) * P.z + W / 2, (y - P.y) * P.z + H / 2];
   const onScreen = (sx, sy, m = 40) => sx > -m && sy > -m && sx < W + m && sy < H + m;
+  const nearView = (x, y) => { const sx = (x - P.x) * P.z + W / 2, sy = (y - P.y) * P.z + H / 2; return W === 0 || onScreen(sx, sy, Math.max(300, 600 * P.z)); };
   const alpha = (hex, a) => { const v = parseInt(hex.slice(1), 16); return `rgba(${v >> 16 & 255},${v >> 8 & 255},${v & 255},${a})`; };
 
   function drawField() {
@@ -387,7 +391,8 @@ export function createView(canvas, g, opts = {}) {
     events();
     for (const f of g.fleets) {
       const l = last.get(f.id);
-      if (l && f.state === 'move' && dt > 0) {
+      // only fleets on screen part the ground: at 100 a team over a thousand fly at once
+      if (l && f.state === 'move' && dt > 0 && onScreen(...S(f.x, f.y), 60)) {
         const vx = (f.x - l.x) / dt, vy = (f.y - l.y) / dt;
         if (vx * vx + vy * vy > 100) {
           field.wake(f.x, f.y, vx, vy, 40);

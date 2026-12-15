@@ -39,6 +39,8 @@ import { createChecks, wait, until, tap, drag, safeCapture, keepStorage } from '
 import { createGame, mapFor, createGrid, TYPES, RULES, FLAGS, FLAG_IDS, counter, effectAt, effectNow, hitCounter } from '../games/lms/rules.js';
 import { createBots } from '../games/lms/bots.js';
 import { formation } from '../games/lms/view.js';
+import { createPlayfield } from '../games/playfield.js';
+import { spriteCount, SPRITE_MAX } from '../games/lms/looks.js';
 import { drawMothership, drawShip, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawShield, drawItem, drawFlagship, drawShipHD, drawFleetPreview, sphereFor, TEAM_LOOKS } from '../games/lms/looks.js';
 
 const t = createChecks(document.getElementById('out'));
@@ -397,6 +399,71 @@ try {
     check('400 bots play a second of game in well under a second', per < 1000 && big.battles.length >= 0 && !big.fleets.some((f) => !Number.isFinite(f.x)), `${per.toFixed(0)} ms a game second`);
   }
 
+  section('100 a team stays smooth (the fixes from the speed review)');
+  {
+    const m = mapFor(100);
+    const big = createGame({ seed: 11, teamSize: 100 });
+    // searches round rocks: a budget a tick, the rest wait (no 25 ms ticks on a big map)
+    // a rock with room on both sides, and a clear short line from beside it
+    const ring = (q, r) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ x: q.x + Math.cos(k * 0.785) * r, y: q.y + Math.sin(k * 0.785) * r }));
+    let a, b, clear;
+    for (const rk of big.rocks) {
+      a = { x: rk.x - rk.r - 200, y: rk.y }; b = { x: rk.x + rk.r + 200, y: rk.y };
+      if (big.inRock(a.x, a.y, 40) || big.inRock(b.x, b.y, 40)) continue;
+      clear = ring(a, 120).find((q) => big.los(a.x, a.y, q.x, q.y));
+      if (clear) break;
+    }
+    big.pathBudget = 0;
+    check('over the budget, a search round a rock waits (null), a clear line does not', !big.los(a.x, a.y, b.x, b.y) && big.findPath(a.x, a.y, b.x, b.y) === null && !!clear && big.findPath(a.x, a.y, clear.x, clear.y)?.length === 1);
+    big.pathBudget = 5;
+    const p1 = big.findPath(a.x, a.y, b.x, b.y);
+    check('…with budget left it finds the way round and uses one search', Array.isArray(p1) && p1.length > 1 && big.pathBudget === 4);
+    check(`the budget is ${RULES.pathBudget} a tick`, RULES.pathBudget >= 4 && (big.begin?.(), big.step(0.05), big.pathBudget <= RULES.pathBudget));
+    for (const p of big.players) p.bot = true;
+    const bb = createBots(big);
+    let worst = 0, tot = 0;
+    for (let i = 0; i < 20 * 40; i++) { const t0 = performance.now(); big.step(0.05); bb.step(0.05); const ms = performance.now() - t0; tot += ms; if (i > 20 * 5) worst = Math.max(worst, ms); }
+    // a new order (or a battle just over) gets its way on the next tick, budget or not
+    const noWay = () => big.fleets.filter((f) => f.state === 'move' && !(f.path && f.path.length));
+    const before = new Set(noWay());
+    big.step(0.05);
+    const lost = noWay().filter((f) => before.has(f));
+    check('every flying fleet has a way to go, even when its search waited', !lost.length, lost.slice(0, 3).map((f) => `${f.id} ${JSON.stringify(f.order)} ${JSON.stringify(f.path)}`).join(' | '));
+    check('400 bots: a game second takes well under a quarter of a second (20 ticks)', tot / 40 < 250, `${(tot / 40).toFixed(0)} ms a game second, worst tick ${worst.toFixed(1)} ms`);
+    // battles by id stay right as they come and go
+    const ids = big.battles.map((x) => x.id);
+    check('battles are found by id', ids.every((id) => big.B(id)?.id === id) && big.B(-5) === undefined);
+    if (ids.length) { const gone = ids[0]; big.battles = big.battles.filter((x) => x.id !== gone); check('…and an ended one is not', big.B(gone) === undefined); }
+
+    // the ground: a moving fleet parts only the dots round it, however big the field
+    const fieldR = 4800, sp = 110;
+    const fl = createPlayfield({ x0: -fieldR, y0: -fieldR, x1: fieldR, y1: fieldR, spacing: sp });
+    fl.wake(0, 0, 400, 0, 40);
+    fl.step(0.016);
+    const { px, py } = fl.out, hx = fl.homeX, hy = fl.homeY;
+    let moved = 0, far = 0, want = 0;
+    for (let i = 0; i < fl.n; i++) {
+      const d = Math.hypot(hx[i], hy[i]), mv = Math.hypot(px[i] - hx[i], py[i] - hy[i]) > 1e-4;
+      if (d < 52 && d > 1e-6) want++;
+      if (mv) { moved++; if (d >= 52) far++; }
+    }
+    check('a wake moves the dots within its reach and none further', moved === want && want > 0 && far === 0, `${moved} moved, ${want} in reach, ${far} far`);
+    const t1 = performance.now();
+    for (let i = 0; i < 2000; i++) fl.wake((i % 50) * 180 - 4500, ((i / 50) | 0) * 220 - 4400, 300, 100, 40);
+    const wakeMs = performance.now() - t1;
+    check(`2,000 wakes on a field of ${fl.n} dots take a few ms (was every dot for every wake)`, wakeMs < 40, `${wakeMs.toFixed(1)} ms`);
+    // rock pictures: drawn once per size, then stamped
+    const cv = document.createElement('canvas'); cv.width = cv.height = 200;
+    const cg = cv.getContext('2d');
+    const n0 = spriteCount();
+    drawRock(cg, 100, 100, 40, 0, 901); drawRock(cg, 100, 100, 40, 1, 901); drawRock(cg, 100, 100, 40.5, 2, 901);
+    check('a rock is painted once per size and stamped after', spriteCount() === n0 + 1);
+    const lit = (() => { const d = cg.getImageData(0, 0, 200, 200).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 120) k++; return k; })();
+    check('…and the stamp shows the rock', lit > 500, `${lit} lit pixels`);
+    for (let i = 0; i < 300; i++) drawRock(cg, 100, 100, 8 + i, 0, 902);
+    check(`…keeping at most ${SPRITE_MAX} pictures`, spriteCount() <= SPRITE_MAX);
+  }
+
   section('the setup');
   {
     // Phex: "we need a setup phase. fleets should be able to be picked"
@@ -689,6 +756,35 @@ try {
     await drag(mm, { x: mb.left + mb.width / 2, y: mb.top + mb.height / 2 }, { x: mb.left + 18, y: mb.top + mb.height / 2 }, { win });
     check('dragging on it moves the look along', L.view.cam.x < -g.R * 0.4 && Math.abs(L.view.cam.y) < g.R * 0.05, `${L.view.cam.x | 0},${L.view.cam.y | 0}`);
     L.view.cam.x = me.x; L.view.cam.y = me.y;
+  }
+  // the speed review: rules at a fixed 20 Hz, fleets drawn between ticks, far events leave the ground alone
+  {
+    check('the rules tick at a fixed 20 Hz', L.TICK === 0.05);
+    L.running = true; await wait(400); L.running = false;
+    check('…so game time moves in whole ticks, not per drawn frame', Math.abs(g.T / L.TICK - Math.round(g.T / L.TICK)) < 1e-3, `T ${g.T}`);
+    const f = me.fleets[3];
+    place(g, f, me.x + 300, me.y);
+    L.running = true;   // in one go, no frame in between
+    L.snapFleets(); f.x += 100; L.acc = L.TICK / 2;
+    let seen = null; L.drawBetween(() => { seen = f.x; });
+    const back = f.x;
+    f.x += 1000; L.snapFleets(); f.x += 1000; L.acc = L.TICK / 2;
+    let jump = null; L.drawBetween(() => { jump = f.x; });
+    L.running = false; L.acc = 0;
+    check('between ticks a fleet is drawn half way along', Math.abs(seen - (me.x + 350)) < 0.01 && Math.abs(back - (me.x + 400)) < 0.01, `${seen - me.x}, back ${back - me.x}`);
+    check('…but a jump (teleport, retreat home) is drawn where it lands', Math.abs(jump - f.x) < 0.01);
+    f.state = 'home'; f.x = me.x; f.y = me.y;
+    const F0 = L.view.field;
+    for (let i = 0; i < 3; i++) L.view.frame(0.05);
+    const quiet = F0.busy;
+    const offAt = L.view.toWorld(-3000, -3000);
+    g.events.push({ type: 'battle', x: offAt.x, y: offAt.y });
+    L.view.frame(0.016);
+    const afterOff = F0.busy;
+    const onAt = L.view.toWorld(180, 300);
+    g.events.push({ type: 'battle', x: onAt.x, y: onAt.y });
+    L.view.frame(0.016);
+    check('a battle far off screen leaves the ground alone, one on screen rings it', afterOff === quiet && F0.busy > afterOff, `${quiet} ${afterOff} ${F0.busy}`);
   }
   L.running = true;
 

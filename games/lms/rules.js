@@ -95,6 +95,7 @@ export const RULES = Object.freeze({
   spawnGap: 1100,      // motherships start at least this far apart
   msKill: 25,          // points for bringing a mothership down
   noTpR: 380,          // no teleport round a bonus
+  pathBudget: 12,      // searches round rocks a tick (more wait for the next): keeps a big map's ticks even
   pickupR: 55, bonusRespawn: 60,
   teamBonusRespawn: 90, teamShips: 20,   // team bonuses: the effect for every teammate (ships: 20 each)
   gameS: 15 * 60,
@@ -316,7 +317,13 @@ export function createGame(opts = {}) {
   const fleetById = new Map(g.fleets.map((f) => [f.id, f]));
   const P = (id) => g.players[id];
   const F = (id) => fleetById.get(id);
-  const B = (id) => g.battles.find((b) => b.id === id);
+  // battles by id: rebuilt only when the list changes (a battle starts or ends)
+  let battleList = null, battleLen = -1;
+  const battleById = new Map();
+  const B = (id) => {
+    if (battleList !== g.battles || battleLen !== g.battles.length) { battleById.clear(); for (const b of g.battles) battleById.set(b.id, b); battleList = g.battles; battleLen = g.battles.length; }
+    return battleById.get(id);
+  };
   const hostile = (a, b) => P(a).team !== P(b).team;
   g.P = P; g.F = F; g.B = B; g.hostile = hostile;
   g.inZone = (x, y) => g.zones.some((z) => Math.hypot(x - z.x, y - z.y) < z.r);
@@ -363,20 +370,38 @@ export function createGame(opts = {}) {
   // stamps instead of clearing the arrays for every search (a big map has 360,000 cells)
   const gs = new Float32Array(N * N), from = new Int32Array(N * N), seen = new Uint32Array(N * N), touched = new Uint32Array(N * N);
   let stamp = 0;
+  // the open list: a binary heap in typed arrays (no garbage per search)
+  let hk = new Float64Array(1 << 14), hv = new Int32Array(1 << 14), hn = 0;
+  const hpush = (key, v) => {
+    if (hn === hk.length) { const k2 = new Float64Array(hn * 2), v2 = new Int32Array(hn * 2); k2.set(hk); v2.set(hv); hk = k2; hv = v2; }
+    let c = hn++;
+    while (c) { const p = (c - 1) >> 1; if (hk[p] <= key) break; hk[c] = hk[p]; hv[c] = hv[p]; c = p; }
+    hk[c] = key; hv[c] = v;
+  };
+  const hpop = () => {
+    const top = hv[0], key = hk[--hn], v = hv[hn];
+    let c = 0;
+    for (;;) { const l = 2 * c + 1, r = l + 1; let m = -1, mk = key; if (l < hn && hk[l] < mk) { m = l; mk = hk[l]; } if (r < hn && hk[r] < mk) m = r; if (m < 0) break; hk[c] = hk[m]; hv[c] = hv[m]; c = m; }
+    if (hn) { hk[c] = key; hv[c] = v; }
+    return top;
+  };
+  // searches round rocks are the costly part: at most PATH_BUDGET a tick,
+  // the rest get null and keep their old path (or fly straight) a moment longer
+  g.pathBudget = Infinity;
   g.findPath = (ax, ay, bx, by) => {
     if (g.los(ax, ay, bx, by)) return [{ x: bx, y: by }];
+    if (g.pathBudget <= 0) return null;
+    g.pathBudget--;
     const [si, sj] = freeNear(...cellOf(ax, ay)), [ti, tj] = freeNear(...cellOf(bx, by));
     const s = sj * N + si, t = tj * N + ti;
     stamp++;
     const G = (q) => (touched[q] === stamp ? gs[q] : Infinity);
-    const heap = [[0, s]]; gs[s] = 0; touched[s] = stamp; from[s] = -1;
+    hn = 0; hpush(0, s); gs[s] = 0; touched[s] = stamp; from[s] = -1;
     // a little greedy (x1.2): far quicker on a big map, paths barely longer
     const h = (k) => { const i = k % N, j = (k / N) | 0; const dx = Math.abs(i - ti), dy = Math.abs(j - tj); return 1.2 * (Math.max(dx, dy) + 0.414 * Math.min(dx, dy)); };
-    const push = (e) => { heap.push(e); let c = heap.length - 1; while (c) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
-    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
     let found = false;
-    while (heap.length) {
-      const [, k] = pop();
+    while (hn) {
+      const k = hpop();
       if (seen[k] === stamp) continue;
       seen[k] = stamp;
       if (k === t) { found = true; break; }
@@ -389,7 +414,7 @@ export function createGame(opts = {}) {
         if (blocked[q] || seen[q] === stamp) continue;
         if (di && dj && (blocked[j * N + ii] || blocked[jj * N + i])) continue;   // no cutting corners
         const c = gs[k] + (di && dj ? 1.414 : 1);
-        if (c < G(q)) { gs[q] = c; touched[q] = stamp; from[q] = k; push([c + h(q), q]); }
+        if (c < G(q)) { gs[q] = c; touched[q] = stamp; from[q] = k; hpush(c + h(q), q); }
       }
     }
     if (!found) return [{ x: bx, y: by }];
@@ -417,6 +442,12 @@ export function createGame(opts = {}) {
   const no = (why) => ({ ok: false, why });
   const yes = (extra) => ({ ok: true, ...extra });
 
+  let bonusList = null, bonusLen = -1;
+  const bonusMap = new Map();
+  const bonusById = (id) => {
+    if (bonusList !== g.bonuses || bonusLen !== g.bonuses.length) { bonusMap.clear(); for (const b of g.bonuses) bonusMap.set(b.id, b); bonusList = g.bonuses; bonusLen = g.bonuses.length; }
+    return bonusMap.get(id);
+  };
   function targetPos(f) {
     const o = f.order;
     if (!o) return null;
@@ -425,7 +456,7 @@ export function createGame(opts = {}) {
     if (o.kind === 'ms') return P(o.id);
     if (o.kind === 'fleet') { const t = F(o.id); return t && t.state !== 'home' && t.ships > 0 ? t : null; }
     if (o.kind === 'battle') return B(o.id) ?? null;
-    if (o.kind === 'bonus') { const b = g.bonuses.find((x) => x.id === o.id); return b?.active ? b : null; }
+    if (o.kind === 'bonus') { const b = bonusById(o.id); return b?.active ? b : null; }
     return null;
   }
 
@@ -638,7 +669,7 @@ export function createGame(opts = {}) {
       const team = P(f.owner).team;
       // a battle near by with an enemy in it
       battleGrid.each(f.x, f.y, RULES.battleR, (b) => {
-        if (!g.battles.includes(b) || Math.hypot(f.x - b.x, f.y - b.y) > RULES.battleR) return false;
+        if (B(b.id) !== b || Math.hypot(f.x - b.x, f.y - b.y) > RULES.battleR) return false;
         const ts = teamsIn.get(b.id);
         if (ts && [...ts].some((t) => t !== team)) { joinT(f, b); return true; }
         return false;
@@ -805,8 +836,13 @@ export function createGame(opts = {}) {
     f.repath -= dt;
     if (!f.path || !f.path.length || f.repath <= 0) {
       const end = f.path?.[f.path.length - 1];
-      if (!f.path || !end || Math.hypot(end.x - t.x, end.y - t.y) > 40 || f.repath <= -1) { f.path = g.findPath(f.x, f.y, t.x, t.y); }
-      f.repath = (o.kind === 'fleet' || o.kind === 'battle') && Math.hypot(t.x - f.x, t.y - f.y) < 900 ? 0.6 : 3;   // a far target can be looked at less often
+      let late = false;
+      if (!f.path || !end || Math.hypot(end.x - t.x, end.y - t.y) > 40 || f.repath <= -1) {
+        const np = g.findPath(f.x, f.y, t.x, t.y);
+        if (np) f.path = np;
+        else { late = true; if (!f.path?.length) f.path = [{ x: t.x, y: t.y }]; }   // over this tick's budget: try again soon
+      }
+      f.repath = late ? 0.05 + (f.id % 7) * 0.05 : (o.kind === 'fleet' || o.kind === 'battle') && Math.hypot(t.x - f.x, t.y - f.y) < 900 ? 0.6 : 3;   // a far target can be looked at less often
     }
     let w = f.path[0];
     while (f.path.length > 1 && Math.hypot(w.x - f.x, w.y - f.y) < 18) { f.path.shift(); w = f.path[0]; }
@@ -853,6 +889,7 @@ export function createGame(opts = {}) {
   // ---------- the clock ----------
   function tick(dt) {
     g.T += dt;
+    g.pathBudget = RULES.pathBudget;
     for (const p of g.players) {
       if (p.shieldOn && g.T >= p.shieldUntil) dropShield(p, 'time');
       if (!p.defeated && g.T >= p.nextShips) { p.reserve += RULES.replenishN; p.nextShips += RULES.replenishS; ev({ type: 'ships', pid: p.id, x: p.x, y: p.y, team: p.team, n: RULES.replenishN }); }

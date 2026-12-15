@@ -212,6 +212,34 @@ export function drawPopcorn(g, x, y, s, u, colour, n = 1) {
   }
 }
 
+// ---------- sprites ----------
+// A still picture (a rock's body) is drawn once per size into a small canvas
+// and stamped after that: 520 lit dots a rock a frame was most of a big
+// map's drawing. Sizes step by about 9%, so zooming reuses them; the oldest
+// go when there are too many.
+const sprites = new Map();
+export const SPRITE_MAX = 96;
+export const spriteCount = () => sprites.size;
+const newCanvas = (w, h) => (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h }));
+function stamp(g, key, x, y, R, pad, paint) {
+  const k = g.getTransform ? g.getTransform().a || 1 : 1;
+  const Rq = 2 ** (Math.round(Math.log2(R) * 8) / 8), half = Rq * pad;
+  const id = `${key}|${Rq.toFixed(2)}|${k}`;
+  let c = sprites.get(id);
+  if (c) { sprites.delete(id); sprites.set(id, c); }   // most recent last
+  else {
+    const px = Math.max(2, Math.ceil(half * 2 * k));
+    c = newCanvas(px, px);
+    const cg = c.getContext('2d');
+    cg.setTransform(k, 0, 0, k, 0, 0);
+    paint(cg, half, half, Rq);
+    sprites.set(id, c);
+    if (sprites.size > SPRITE_MAX) sprites.delete(sprites.keys().next().value);
+  }
+  const h = R * pad;
+  g.drawImage(c, x - h, y - h, h * 2, h * 2);
+}
+
 // ---------- rocks and bonuses ----------
 const rocks = new Map();   // seed -> its points (a lumpy sphere)
 export function drawRock(g, x, y, R, t, seed = 1) {
@@ -224,11 +252,16 @@ export function drawRock(g, x, y, R, t, seed = 1) {
     rocks.set(seed, pts);
   }
   if (R < 6) { g.fillStyle = 'rgba(232,184,90,.6)'; g.beginPath(); dotP(g, x, y, R); g.fill(); return; }
+  stamp(g, `rock${seed}`, x, y, R, 1.3, (cg, cx0, cy0, Rq) => rockBody(cg, cx0, cy0, Rq, pts, seed));
+  if (R > 20) for (let i = 0; i < 10; i++) { const u = (t * 0.3 + H(i + seed)) % 1; g.fillStyle = rgba(hex(C['mood-amber']), (1 - u) * 0.5); g.beginPath(); dotP(g, x + (H(i * 3 + seed) - 0.5) * R * 1.6, y + R * 0.6 + u * R * 0.4, Math.max(0.6, R * 0.02)); g.fill(); }
+}
+
+// a rock's still body: its lit dots, back to front
+function rockBody(g, x, y, R, pts, seed) {
   const a = seed * 1.7, ca = Math.cos(a), sa = Math.sin(a), cx = Math.cos(-0.4), sx = Math.sin(-0.4);
   const out = pts.map((q) => { let p = [q[0] * ca + q[2] * sa, q[1], -q[0] * sa + q[2] * ca]; p = [p[0], p[1] * cx - p[2] * sx, p[1] * sx + p[2] * cx]; return [p, q[3]]; });
   out.sort((m, n) => m[0][2] - n[0][2]);
   for (const [p, c] of out) { const l = Math.hypot(...p) || 1; if (p[2] < -0.3) continue; litDot(g, x + p[0] * R, y + p[1] * R, Math.max(0.8, R * 0.042), c, [p[0] / l, p[1] / l, p[2] / l]); }
-  if (R > 20) for (let i = 0; i < 10; i++) { const u = (t * 0.3 + H(i + seed)) % 1; g.fillStyle = rgba(hex(C['mood-amber']), (1 - u) * 0.5); g.beginPath(); dotP(g, x + (H(i * 3 + seed) - 0.5) * R * 1.6, y + R * 0.6 + u * R * 0.4, Math.max(0.6, R * 0.02)); g.fill(); }
 }
 
 // a bonus: a Black hole, dots spiralling into a dark gem with the prize in its eye
