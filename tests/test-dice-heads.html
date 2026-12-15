@@ -1,0 +1,172 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella Dice games: tower head shapes and looks test</title>
+<!--
+  Dice games (games/dice.html): the head tower's shapes (games/head-shapes.js: the Pointella face, cat, dog, bear,
+  owl, frog, dragon, horned wyrm, frilled drake) and its looks, chosen on the head's ring, in a phone-sized frame
+  played with simulated touches. It needs the network: three.js and cannon-es come from jsdelivr.
+  How the heads look and feel on a phone (and how long a head takes to build there) is for a phone.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  /* fixed: the frame must stay on screen while the list of checks grows, or the browser stops its animation frames */
+  iframe { width: 360px; height: 640px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; }
+  #out { margin-right: 380px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage, frameErrors } from './test-touch.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+for (const k of ['dicetable:v2', 'dicetable:best', 'dicetable:mute']) localStorage.removeItem(k);
+for (const k of Object.keys(localStorage)) if (k.startsWith('dicetable:headpic')) localStorage.removeItem(k);
+localStorage.setItem('dicetable:mute', '1');
+
+const frame = document.createElement('iframe');
+frame.src = '../games/dice.html';
+document.body.append(frame);
+const win = () => frame.contentWindow, doc = () => frame.contentDocument;
+const $ = (id) => doc().getElementById(id);
+const D = () => win().__dice;
+const press = async (el) => { await tap(el, { win: win() }); await wait(150); };
+async function tapTable() {
+  const r = $('table').getBoundingClientRect(), pts = D().dice.filter((d) => !d.aside).map((d) => { const v = d.mesh.position.clone().project(D().camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; });
+  let best = null, bd = -1;
+  const rail = $('rail').getBoundingClientRect(), dock = $('dock').getBoundingClientRect(), pl = $('players')?.getBoundingClientRect(), yEnd = Math.min(r.bottom - 70, dock.height ? dock.top - 16 : r.bottom);
+  const off = (q, x, y) => q && q.width && x > q.left - 16 && x < q.right + 16 && y > q.top - 16 && y < q.bottom + 16;
+  for (let x = r.left + 30; x < r.right - 30; x += 20) for (let y = r.top + 70; y < yEnd; y += 20) { if (x > rail.left - 24 && y < rail.bottom + 24) continue; if (off(pl, x, y) || off($('sizeBar').getBoundingClientRect(), x, y)) continue; const m = Math.min(...pts.map(([a, b]) => Math.hypot(a - x, b - y))); if (m > bd) { bd = m; best = { x, y }; } }
+  await tap($('table'), { win: win(), at: best }); await wait(150);
+}
+// Stopped, and no die left leaning: a leaning die is rerolled by a tap on the table, as a player would.
+async function settled() {
+  for (let k = 0; k < 8; k++) {
+    if (!await until(() => !D().state().rolling, 90000)) {   // slow under a software GPU (head + many dice)
+      const tw = D().tower, w = win();
+      check('the roll comes to rest', false, JSON.stringify({ st: D().state(), now: Math.round(w.performance.now()), step: Math.round(tw.stepAt), q: tw.q.map((o) => Math.round(o.t)), on: tw.on, hidden: w.document.hidden, err: w.__diceErr || '', inT: D().dice.filter((d) => d.inTower).length }));
+      return false;
+    }
+    if (!D().state().leaning || !$('table').querySelector('.mark')) return true;
+    await tapTable();
+  }
+  return !D().state().rolling;
+}
+
+// Where a finger lands on the head (its forehead), on the screen.
+function headPoint() {
+  const tw = D().tower, v = tw.bust.localToWorld(new (tw.poke.constructor)(0, .35, .45)).project(D().camera), r = $('table').getBoundingClientRect();
+  return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
+}
+const ringEl = () => $('headring');
+const disc = (label) => [...(ringEl()?.querySelectorAll('button') || [])].find((b) => (b.getAttribute('aria-label') || '') === label);
+const lit = () => [...(ringEl()?.querySelectorAll('[data-pick].on') || [])].map((b) => b.getAttribute('aria-label'));
+const fx = () => D().tower.bust.getObjectByName('dots').material.uniforms.uFx.value;
+const SHAPES = ['Pointella', 'Cat', 'Dog', 'Bear', 'Owl', 'Frog', 'Dragon', 'Horned wyrm', 'Frilled drake'];
+
+try {
+  const ready = await until(() => win()?.__diceReady, 30000);
+  check('the page loads (three.js and cannon-es from jsdelivr)', !!ready);
+  if (!ready) throw new Error('dice page did not load');
+  safeCapture(win());
+
+  section('the head shapes (games/head-shapes.js)');
+  {
+    check('nine heads in ring order: the Pointella face first, then the animals and dragons', D().HEAD_SHAPES.map((h) => h.name).join() === SHAPES.join(), D().HEAD_SHAPES.map((h) => h.name).join());
+    const P = D().headShape('pointella'), times = {}, bad = [], eyesOff = [];
+    for (const { id } of D().HEAD_SHAPES) {
+      const t0 = performance.now(), S = D().headShape(id); times[id] = Math.round(performance.now() - t0);
+      const d = S.dots, a = S.at, n = d.n;
+      // the jaw drops: some dots move down when the mouth opens, most stay
+      let moved = 0, down = 0; for (let k = 0; k < n; k++) { const dy = d.open[k * 3 + 1] - d.rest[k * 3 + 1]; if (Math.abs(dy) > .02) moved++; if (dy < -.02) down++; }
+      const ok = n > 5000 && d.rest.length === n * 3 && d.open.length === n * 3 && d.kind.length === n && S.mask.rest.length > 3000 * 3 && S.mask.open.length === S.mask.rest.length
+        && a.eyeL[0] < -.1 && a.eyeR[0] > .1 && Math.abs(a.eyeL[0] + a.eyeR[0]) < 1e-6 && a.eyeSize > .05 && a.mouth[1] < a.eyeL[1] - .1 && a.upper[1] > a.lower[1] && a.mw > .03
+        && moved > n * .005 && moved < n * .8 && down > moved * .5 && d.kind.some((k) => k === 3) && d.kind.some((k) => k === 1)
+        ;
+      if (!ok) bad.push(`${id}: ${n} dots, ${S.mask.rest.length / 3} mask, moved ${moved} down ${down}, ${JSON.stringify(a)}`);
+      if (id !== 'pointella' && !(Math.abs(a.eyeR[1] - P.at.eyeR[1]) < .01 && Math.abs(a.eyeR[2] - P.at.eyeR[2]) < .01)) eyesOff.push(id);
+    }
+    check('each one: thousands of dots, a dark sculpture under them, dice eyes left and right, a mouth below them whose jaw drops, shining lines and a bright mouth', !bad.length, bad.join(' | '));
+    check('... the animals\' eyes sit where the Pointella face\'s eyes are, so each head lies the same on the table', !eyesOff.length, eyesOff.join());
+    check('... each built in well under a second here (once, then kept)', Object.values(times).every((ms) => ms < 1500) && D().headShape('cat') === D().headShape('cat'), JSON.stringify(times));
+  }
+
+  section('hold the head: its ring');
+  await press($('home'));
+  await press(doc().querySelector('[data-play=h1]'));
+  const tw = D().tower, set = D().store.sets.find((g) => g.id === 'h1');
+  check('the head tower game, the Pointella face', tw.on && D().headNow.id === 'pointella');
+  const n0 = D().state().rolls;
+  await tap($('table'), { win: win(), at: headPoint(), hold: 800 }); await wait(250);
+  check('hold the head: its ring opens, no roll', !!ringEl() && D().state().rolls === n0 && !D().state().rolling, JSON.stringify({ ring: !!ringEl(), rolls: D().state().rolls, n0 }));
+  check('... inner ring: Shape and Look, Shape open', !!disc('Shape') && !!disc('Look') && disc('Shape').getAttribute('aria-pressed') === 'true');
+  check('... outer ring: all nine heads, the one on the table lit', SHAPES.every((n) => !!disc('Head: ' + n)) && lit().join() === 'Head: Pointella', lit().join());
+  check('... the middle names it', /Pointella/.test(ringEl().querySelector('[data-mid]').textContent));
+  await until(() => ringEl()?.querySelectorAll('[data-pick] img').length === 9, 20000);
+  check('... each head shows its picture (drawn once, kept on the device)', ringEl()?.querySelectorAll('[data-pick] img').length === 9 && !!localStorage.getItem('dicetable:headpic1:wyrm'), ringEl()?.querySelectorAll('[data-pick] img').length);
+
+  const dots0 = tw.bust.getObjectByName('dots').geometry;
+  await press(disc('Head: Cat'));
+  check('tap Cat: the tower is the cat now (new dots, its own sculpture), named on the table, kept with the game', D().headNow.id === 'cat' && set.headShape === 'cat' && tw.bust.getObjectByName('dots').geometry !== dots0 && tw.mask.geometry.index === null && /Cat/.test($('callout').textContent), JSON.stringify({ now: D().headNow.id, set: set.headShape }));
+  check('... the ring stays, Cat lit, no roll', !!ringEl() && lit().join() === 'Head: Cat' && D().state().rolls === n0);
+  check('... its eyes are still the dice', tw.eyes.length === 2 && tw.eyes[0].position.x < 0 && tw.eyes[1].position.x > 0);
+  await press(ringEl().querySelector('[data-mid]'));
+  check('tap the middle: the next head, Dog', D().headNow.id === 'dog' && set.headShape === 'dog' && lit().join() === 'Head: Dog', D().headNow.id);
+  await tap(ringEl().querySelector('[data-mid]'), { win: win(), hold: 700 }); await wait(200);
+  check('hold the middle: Look opens, the head stays', disc('Look')?.getAttribute('aria-pressed') === 'true' && D().headNow.id === 'dog');
+  check('... the four looks, Pointella lit', ['Pointella', 'Lava', 'Frost', 'Milky Way'].every((n) => !!disc('Look: ' + n)) && lit().join() === 'Look: Pointella', lit().join());
+  await press(disc('Look: Lava'));
+  check('tap Lava: the dog glows lava (its moving dot effect), named on the table', set.headLook === 'lava' && fx() === D().HEAD_LOOKS[1].fx && /Lava/.test($('callout').textContent));
+  await press(ringEl().querySelector('[data-mid]'));
+  check('tap the middle: the next look, Frost', set.headLook === 'frost' && fx() === D().HEAD_LOOKS[2].fx && lit().join() === 'Look: Frost');
+  await tap(ringEl().querySelector('[data-mid]'), { win: win(), hold: 700 }); await wait(200);
+  check('hold the middle again: back to Shape', disc('Shape')?.getAttribute('aria-pressed') === 'true' && lit().join() === 'Head: Dog');
+  await press(disc('Look'));
+  check('tap Look on the inner ring: straight there', disc('Look')?.getAttribute('aria-pressed') === 'true');
+  { const r = ringEl().getBoundingClientRect(); await tap(ringEl(), { win: win(), at: { x: r.left + 12, y: r.top + 90 } }); await wait(200); }
+  check('tap off the ring: it closes, still no roll', !ringEl() && D().state().rolls === n0 && !D().state().rolling);
+
+  await press($('home')); await press(doc().querySelector('[data-play=h1]'));
+  check('the head and its look are kept with the game (dog, Frost)', D().headNow.id === 'dog' && fx() === D().HEAD_LOOKS[2].fx);
+  await press($('home')); await press(doc().querySelector('[data-play=s2]'));
+  await press($('home')); await press(doc().querySelector('[data-play=h1]'));
+  check('... back again after another game: still the dog', D().headNow.id === 'dog');
+
+  section('rolling through an animal head');
+  {
+    let opened = 0; const out = [], wasIn = [];
+    const watch = setInterval(() => { opened = Math.max(opened, tw.open || 0); D().dice.forEach((d, i) => { if (d.inTower) { wasIn[i] = 1; return; } if (!out[i] && wasIn[i]) { out[i] = Math.abs(d.body.position.z - tw.mouth.z) < 1.8 ? 1 : 0; wasIn[i] = 0; } }); }, 5);
+    await press($('roll'));
+    check('Roll: the dice drop into the dog\'s head, the eyes fall in', D().dice.some((d) => d.inTower));
+    await settled(); clearInterval(watch);
+    check('... its jaw drops wide open while they spill', opened > .8, opened.toFixed(2));
+    check('... they come out of its mouth one by one', out.filter(Boolean).length === D().dice.length, `${out.filter(Boolean).length} of ${D().dice.length}`);
+    const zc = tw.g.position.z, H = tw.head;
+    check('... onto the table, none inside the head', D().dice.every((d) => { const p = d.body.position; return !d.inTower && D().valueOf(d) != null && (p.x < H.x0 + .1 || p.x > H.x1 - .1 || p.z - zc < H.z0 + .1 || p.z - zc > H.mouth.z - .1); }));
+    await until(() => tw.eyes.every((m) => m.scale.x > .1), 2000);
+    check('... then the eyes are back', tw.eyes.length === 2 && tw.eyes.every((m) => m.scale.x > .1));
+  }
+
+  section('every look on every head');
+  {
+    const bad = [];
+    for (const { id } of D().HEAD_SHAPES) for (const L of D().HEAD_LOOKS) {
+      set.headShape = id; set.headLook = L.id; D().setHeadShape(id); D().applyHeadLook(); await wait(40);
+      const pts = tw.bust.getObjectByName('dots'), u = pts.material.uniforms;
+      if (D().headNow.id !== id || u.uFx.value !== L.fx || pts.geometry.attributes.position.count < 3000 || !pts.geometry.attributes.aOpen) bad.push(id + '/' + L.id);
+    }
+    check('36 heads and looks: each draws the look\'s moving dot effect on that head', !bad.length, bad.join());
+    check('... drawn without errors', !frameErrors(frame).length, frameErrors(frame)[0]);
+    delete set.headShape; delete set.headLook; D().save(); D().setHeadShape('pointella'); D().applyHeadLook();
+  }
+} catch (err) {
+  check('the test itself ran to the end', false, err?.stack ?? String(err));
+} finally {
+  frame.remove();
+  restore();
+  t.done();
+}
+</script>

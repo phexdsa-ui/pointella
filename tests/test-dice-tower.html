@@ -149,14 +149,16 @@ try {
       const v = tw.bust.localToWorld(new (win().__dice.tower.poke.constructor)(0, .45, .45)).project(D().camera), r = $('table').getBoundingClientRect();
       const at = { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
       check('four head looks: Pointella, Lava, Frost, Milky Way, each a moving dot effect', D().HEAD_LOOKS.map((l) => l.name).join() === 'Pointella,Lava,Frost,Milky Way' && D().HEAD_LOOKS.every((l) => l.fx > 0), D().HEAD_LOOKS.map((l) => l.name + l.fx).join());
-      const fx0 = fx();
+      // Phex 2026-12-15: holding the head opens its ring (Shape, Look); tests/test-dice-heads.html plays it through
       await tap($('table'), { win: win(), at, hold: 800 }); await wait(200);
-      check('hold the head: its next look, Lava (named on the table), and no roll', set.headLook === 'lava' && fx() === D().HEAD_LOOKS[1].fx && fx() !== fx0 && /Lava/.test($('callout').textContent) && D().state().rolls === n && !D().state().rolling, JSON.stringify({ look: set.headLook, fx: fx(), rolls: D().state().rolls, n }));
+      const hr = doc().getElementById('headring');
+      check('hold the head: its ring of shapes and looks opens, no roll', !!hr && D().state().rolls === n && !D().state().rolling, JSON.stringify({ ring: !!hr, rolls: D().state().rolls, n }));
+      await press([...hr.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Look'));
+      await press([...hr.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Look: Lava'));
+      check('... Look, Lava: the head glows lava (named on the table), kept with the game', set.headLook === 'lava' && fx() === D().HEAD_LOOKS[1].fx && /Lava/.test($('callout').textContent));
+      D().closeHeadRing();
       await press($('home')); await press(doc().querySelector('[data-play=h1]'));
       check('... kept with the game', fx() === D().HEAD_LOOKS[1].fx);
-      const n2 = D().state().rolls;
-      for (let k = 0; k < 3; k++) { await tap($('table'), { win: win(), at, hold: 800 }); await wait(200); }
-      check('... three more holds: round to Pointella again', set.headLook === 'pointella' && fx() === D().HEAD_LOOKS[0].fx && D().state().rolls === n2 && !D().state().rolling, set.headLook);
       delete set.headLook; D().save();
     }
     {
