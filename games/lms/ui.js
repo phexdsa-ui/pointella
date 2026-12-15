@@ -27,6 +27,7 @@ import { createGuide } from './guide.js';
 import { createNet } from './net.js';
 import { createChat } from './chat.js';
 import { MONSTER_COLOUR } from './monsters.js';
+import { drawSystemMini } from './stars.js';
 
 const q = new URLSearchParams(location.search);
 const TEST = q.has('test');
@@ -876,6 +877,7 @@ function drawMini(t) {
   // the ground and its rim, in dots
   c.globalAlpha = 0.9; c.fillStyle = MC['night-800']; c.beginPath(); c.arc(o * k, o * k, r * k, 0, 7); c.fill();
   for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2 + t * 0.05; dot((o + Math.cos(a) * r) * k, (o + Math.sin(a) * r) * k, 0.9, MC['rim-strong'], 0.9); }
+  drawSystemMini(c, g, X, Y, s, k);   // chill: the sun, the belt and the planets (stars.js)
   // Phex: "does the minimap contain a lot of irrelevant info?" - picked B, "but i would prefer
   // solid colors and symbols for enemies": no rings, no far fights or monsters; your team as
   // round dots, every enemy mothership a solid shape of its team (bigger when near you).

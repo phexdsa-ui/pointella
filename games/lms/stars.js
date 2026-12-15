@@ -1,0 +1,173 @@
+// Last Man Standing: drawing the chill world's star system (games/lms/system.js) in
+// Pointella dots: the sun, planets and moons lit from the sun, the comet and its tail,
+// orbits as faint dotted rings and the belt's drifting dust. Phex 2026-12-15: "real
+// sun colors are fine", so the sun glows amber and coral (the one glow that is not blue).
+//
+//   drawSystem(ctx, g, v)   v: { S(x, y) -> [sx, sy], z (px per world unit), T (game time),
+//                                t (page seconds), W, H }; draws under everything else
+//   drawSun(ctx, x, y, r, t), drawPlanet(ctx, x, y, r, t, look, lx, ly, o), drawComet(...)
+// Units are the canvas's (CSS px). The only state: the dust's fixed spots.
+
+import { BRAND } from '../../ui/brand.js';
+import { cos, sin } from './system.js';
+
+const C = BRAND.color;
+const TAU = Math.PI * 2;
+const hex = (h) => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
+const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+const rgba = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${Math.max(0, Math.min(1, a))})`;
+const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const dotP = (g, x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); };
+const NIGHT = hex(C['night-900']), WHITE = [255, 255, 255];
+export const LOOK = {
+  coral: hex(C['mood-coral']), mint: hex(C['mood-mint']), peri: hex(C['mood-peri']), sky: hex(C['mood-sky']),
+  lilac: hex(C['mood-lilac']), amber: hex(C['mood-amber']), rose: hex(C['mood-rose']), ink: hex(C.ink),
+};
+const SUN = hex(C['mood-amber']), FLARE = hex(C['mood-coral']);
+const fib = (n) => {
+  const out = [];
+  for (let i = 0; i < n; i++) { const y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996; out.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
+  return out;
+};
+const PTS = { 60: fib(60), 220: fib(220), 520: fib(520) };
+const ptsFor = (r) => (r < 14 ? PTS[60] : r < 60 ? PTS[220] : PTS[520]);
+
+function glow(g, x, y, r, col, a) {
+  if (!(r > 0.5)) return;
+  const gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, rgba(col, a)); gr.addColorStop(1, rgba(col, 0));
+  g.fillStyle = gr; g.beginPath(); dotP(g, x, y, r); g.fill();
+}
+// a sphere of dots, turning; lit from (lx, ly) (the way to the sun), or glowing from inside
+function sphere(g, x, y, r, col, t, lx, ly, o = {}) {
+  if (r < 3) { g.fillStyle = rgba(col, 0.95); g.beginPath(); dotP(g, x, y, Math.max(1.2, r)); g.fill(); return; }
+  const sp = t * (o.spin ?? 0.25), cs = Math.cos(sp), sn = Math.sin(sp);
+  const L = o.self ? null : [lx * 0.8, ly * 0.8, 0.45], small = r < 14;
+  for (const p of ptsFor(r)) {
+    const X = p[0] * cs + p[2] * sn, Z = -p[0] * sn + p[2] * cs, Y = p[1];
+    if (Z < -0.15) continue;
+    let d = L ? Math.max(0, X * L[0] + Y * L[1] + Z * L[2]) : 0.55 + 0.45 * Z;
+    let c = mix(NIGHT, col, 0.12 + 0.88 * d);
+    if (o.band) { const b = Math.sin(Y * 9 + Math.sin(X * 3 + t * 0.3)) * 0.5 + 0.5; c = mix(c, o.band, b * 0.35 * d); }
+    if (o.flare) { const f = Math.pow(Math.max(0, Math.sin(X * 7 + t * 1.3) * Math.sin(Y * 5 - t * 0.9)), 4); c = mix(c, FLARE, f * 0.8); }
+    c = mix(c, WHITE, Math.pow(d, 14) * 0.6);
+    g.fillStyle = rgba(c, 0.35 + 0.65 * (Z * 0.5 + 0.5));
+    g.beginPath(); dotP(g, x + X * r, y + Y * r, r * (small ? 0.11 : r < 60 ? 0.065 : 0.045) * (0.7 + 0.3 * Z)); g.fill();
+  }
+}
+
+export function drawSun(g, x, y, r, t) {
+  glow(g, x, y, r * 4.2, FLARE, 0.18);
+  glow(g, x, y, r * 2.2, SUN, 0.35);
+  if (r > 6) for (let k = 0; k < 5; k++) {   // flares: arcs of dots that rise and fall
+    const a = k / 5 * TAU + t * 0.07, top = 1.3 + 0.25 * Math.sin(t * 0.8 + k * 2);
+    g.fillStyle = rgba(FLARE, 0.7);
+    g.beginPath();
+    for (let j = 0; j < 10; j++) {
+      const u = Math.sin(j / 9 * Math.PI), aa = a + u * 0.35, d = r + (r * top - r) * u * 1.4;
+      dotP(g, x + Math.cos(aa) * d, y + Math.sin(aa) * d, Math.max(1, r * 0.05));
+    }
+    g.fill();
+  }
+  sphere(g, x, y, r, SUN, t, 0, 0, { self: true, flare: true, spin: 0.05 });
+}
+
+export function drawPlanet(g, x, y, r, t, look, lx, ly, o = {}) {
+  const col = LOOK[look] ?? LOOK.ink;
+  const ring = (front) => {
+    if (!o.ringed || r < 4) return;
+    g.fillStyle = rgba(LOOK.lilac, front ? 0.85 : 0.35);
+    g.beginPath();
+    for (let i = 0; i < 90; i++) { const b = i / 90 * TAU; if ((Math.sin(b) > 0) === front) dotP(g, x + Math.cos(b) * r * 1.75, y + Math.sin(b) * r * 0.55, Math.max(0.8, r * 0.03)); }
+    g.fill();
+  };
+  ring(false);
+  sphere(g, x, y, r, col, t, lx, ly, { band: o.ringed ? LOOK.lilac : null, spin: o.ringed ? 0.4 : 0.25 });
+  ring(true);
+}
+
+// the comet: a lit head and a tail of dots pointing away from the sun
+export function drawComet(g, x, y, r, t, ux, uy, len) {
+  g.fillStyle = rgba(LOOK.sky, 0.8);
+  for (let i = 0; i < 40; i++) {
+    const u = i / 40, w = (H(i * 7 + Math.floor(t * 8)) - 0.5) * len * 0.18 * u;
+    g.fillStyle = rgba(LOOK.sky, (1 - u) * 0.8);
+    g.beginPath(); dotP(g, x + ux * len * u - uy * w, y + uy * len * u + ux * w, Math.max(0.8, (1 - u) * r * 0.5)); g.fill();
+  }
+  sphere(g, x, y, Math.max(2.5, r), LOOK.ink, t, -ux, -uy);
+}
+
+// the belt's dust: fixed spots that turn with their band, a little faster than its rocks
+const DUST = 1400;
+let dust = null;
+function dustFor(sys) {
+  if (dust?.sys === sys) return dust;
+  const pts = [];
+  for (let i = 0; i < DUST; i++) {
+    const b = i % 2, band = sys.bands[b];
+    pts.push({ b, a: H(i * 3.1) * TAU, d: band.d + (H(i * 5.3) - 0.5) * 300 * sys.k, z: H(i * 7.7) });
+  }
+  return (dust = { sys, pts });
+}
+
+export function drawSystem(g, game, v) {
+  const sys = game.sys;
+  if (!sys) return;
+  const { S, z, T, t, W, H: Hh } = v;
+  const on = (sx, sy, m) => sx > -m && sy > -m && sx < W + m && sy < Hh + m;
+  const [ox, oy] = S(0, 0);
+  // orbits: faint dotted rings round the sun (moons round their planet)
+  sys.update(T);
+  g.fillStyle = 'rgba(159,176,212,0.2)';
+  g.beginPath();
+  for (const o of sys.bodies) {
+    if (o.kind !== 'planet') continue;
+    const rr = o.orb * z, n = Math.max(24, Math.min(360, Math.round(TAU * rr / 18)));
+    for (let k = 0; k < n; k++) { const a = k / n * TAU, sx = ox + Math.cos(a) * rr, sy = oy + Math.sin(a) * rr; if (on(sx, sy, 4)) dotP(g, sx, sy, 1.1); }
+  }
+  g.fill();
+  // the belt's dust
+  const d = dustFor(sys);
+  g.fillStyle = 'rgba(190,170,130,0.5)';
+  g.beginPath();
+  const dr = Math.max(0.6, 14 * z);
+  for (const p of d.pts) {
+    const a = p.a + sys.bandTurn(p.b, T) + t * 0.004 * (1 - p.z * 0.5);
+    const [sx, sy] = S(Math.cos(a) * p.d, Math.sin(a) * p.d);
+    if (on(sx, sy, 4)) dotP(g, sx, sy, dr * (0.7 + p.z * 0.8));
+  }
+  g.fill();
+  // the sun
+  if (on(ox, oy, sys.sun.r * z * 4.5)) drawSun(g, ox, oy, sys.sun.r * z, t);
+  // planets, moons, the comet
+  sys.bodies.forEach((o, i) => {
+    const p = sys.at(i), [sx, sy] = S(p.x, p.y), r = o.r * z;
+    if (!on(sx, sy, r * 2 + 40)) return;
+    const l = Math.hypot(p.x, p.y) || 1, lx = -p.x / l, ly = -p.y / l;
+    if (o.kind === 'comet') { drawComet(g, sx, sy, Math.max(3, r), t, -lx, -ly, Math.max(24, Math.min(900, 9e6 / l) * z)); return; }
+    drawPlanet(g, sx, sy, Math.max(o.kind === 'moon' ? 1.6 : 2.4, r), t + i, o.look, lx, ly, { ringed: o.ringed });
+    if (o.kind === 'planet' && r > 10) {
+      g.font = `500 ${Math.max(11, Math.min(16, r * 0.3))}px Fredoka, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = rgba(LOOK.ink, 0.75); g.fillText(o.name, sx, sy - r - 14);
+    }
+  });
+}
+
+// the minimap's star system: the sun, the belt as a faint ring, planets as dots of their colour
+//   X(x), Y(y): world to minimap pixels; s: minimap px per world unit; k: device pixels per css px
+export function drawSystemMini(c, game, X, Y, s, k) {
+  const sys = game.sys;
+  if (!sys) return;
+  const dot = (x, y, rad, col, a = 1) => { c.globalAlpha = a; c.fillStyle = rgba(col); c.beginPath(); c.arc(x, y, rad * k, 0, TAU); c.fill(); };
+  const rr = sys.belt.mid * s * k, n = Math.max(24, Math.round(rr / k * 1.2));
+  for (let i = 0; i < n; i++) { const a = i / n * TAU; dot(X(0) + Math.cos(a) * rr, Y(0) + Math.sin(a) * rr, 0.6, [190, 170, 130], 0.6); }
+  c.shadowColor = rgba(SUN); c.shadowBlur = 6 * k;
+  dot(X(0), Y(0), Math.max(2.4, sys.sun.r * s), SUN, 1);
+  c.shadowBlur = 0;
+  sys.bodies.forEach((o, i) => {
+    if (o.kind === 'moon') return;
+    const p = sys.at(i);
+    dot(X(p.x), Y(p.y), o.kind === 'comet' ? 0.9 : Math.max(1.2, o.r * s), LOOK[o.look] ?? LOOK.ink, 0.9);
+  });
+  c.globalAlpha = 1;
+}

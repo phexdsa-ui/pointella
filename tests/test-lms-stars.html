@@ -1,0 +1,233 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing star system test</title>
+<!--
+  The chill world's star system (games/lms/system.js, stars.js; Phex picked
+  "C · Everything moves"):
+    1. the rules on their own: the same seed gives the same system; battle
+       mode keeps its old map; sin and cos of + and x only; planets, moons and
+       the comet go round with the clock and come back after a lap; no-teleport
+       rings, items and monster lairs ride along; the belt's two bands turn at
+       their own speeds in steps, the path grid follows, there is always a way
+       through, a fleet a rock steps onto is pushed off; motherships never
+       start in the corona or the belt; a copy loaded from a save stays the same,
+       also days into a world; an item on the comet comes back on the comet
+    2. the page (lms.html?test&mode=chill), with touches: the sun, planets and
+       belt drawn, the minimap shows them, a tap on the far side of the belt
+       sends the fleets through it
+  How it looks and plays on a phone is for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 470px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 450px; height: 400px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createGame, defaultPlayers, RULES, RULES_VERSION } from '../games/lms/rules.js';
+import { buildSystem, sin, cos, STEP_S, TAU } from '../games/lms/system.js';
+import { rng } from '../games/lms/rules.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+const SIZE = 10;   // the chill world as the server runs it
+const seats = (n = 1) => defaultPlayers(SIZE).map((p, i) => ({ ...p, bot: false, away: i >= n }));
+const chillGame = (seed = 5, n = 1) => createGame({ seed, players: seats(n), teamSize: SIZE, mode: 'chill' });
+const run = (g, s) => { for (let k = 0; k < Math.round(s / 0.05); k++) g.step(0.05); };
+const near = (a, b, e = 0.5) => Math.hypot(a.x - b.x, a.y - b.y) < e;
+
+try {
+  // ======================= 1. the rules =======================
+  section('the system from the seed');
+  {
+    const a = chillGame(5), b = chillGame(5), c = chillGame(6);
+    check('a chill game has a star system: a sun, 4 planets, moons and a comet', !!a.sys && a.sys.bodies.filter((o) => o.kind === 'planet').length === 4 && a.sys.bodies.some((o) => o.kind === 'moon') && a.sys.bodies.some((o) => o.kind === 'comet'));
+    check('the same seed gives the same system (bodies and rocks)', JSON.stringify(a.sys.bodies) === JSON.stringify(b.sys.bodies) && a.rocks.every((r, i) => near(r, b.rocks[i], 1e-9)));
+    check('another seed gives another one', JSON.stringify(a.sys.bodies) !== JSON.stringify(c.sys.bodies));
+    const battle = createGame({ seed: 5, teamSize: 4 });
+    check('battle mode keeps its old map: no system, the ships bonus in the middle', battle.sys === null && battle.bonuses.some((x) => x.kind === 'ships' && x.x === 0 && x.y === 0));
+    check('the sun\'s core is a wall and its corona a no-teleport ring', a.inRock(0, 0) && a.inZone(a.sys.sun.corona - 50, 0) && !a.inZone(a.sys.sun.corona + 50, 0));
+    check(`the rules version is raised for the new map (${RULES_VERSION})`, RULES_VERSION >= 5);
+  }
+
+  section('sine and cosine of + and x only');
+  {
+    let worst = 0;
+    for (let x = -1000; x < 1000; x += 0.0731) worst = Math.max(worst, Math.abs(sin(x) - Math.sin(x)), Math.abs(cos(x) - Math.cos(x)));
+    check('within 1e-8 of Math.sin and Math.cos from -1000 to 1000', worst < 1e-8, worst);
+    check('sin(0) = 0, sin(pi/2) = 1, cos(pi) = -1', sin(0) === 0 && Math.abs(sin(Math.PI / 2) - 1) < 1e-9 && Math.abs(cos(Math.PI) + 1) < 1e-9);
+  }
+
+  section('orbits');
+  {
+    const s = buildSystem(7590, rng(3));
+    const pos = (T) => { s.update(T); return s.bodies.map((_, i) => s.at(i)); };
+    const p0 = pos(0), p1 = pos(60);
+    const planets = s.bodies.map((o, i) => [o, i]).filter(([o]) => o.kind === 'planet');
+    check('every planet moves in a minute', planets.every(([, i]) => !near(p0[i], p1[i], 1)));
+    check('…and stays on its orbit round the sun', planets.every(([o, i]) => Math.abs(Math.hypot(p1[i].x, p1[i].y) - o.orb) < 0.01));
+    check('…and is back after one lap', planets.every(([o, i]) => near(pos(o.lapS)[i], p0[i], 1e-6)));
+    const inner = planets[0][0], outer = planets[3][0];
+    check('inner planets lap faster than outer ones', inner.lapS < outer.lapS);
+    const moonsOk = s.bodies.every((o, i) => o.kind !== 'moon' || Math.abs(Math.hypot(p1[i].x - p1[o.parent].x, p1[i].y - p1[o.parent].y) - o.orb) < 0.01);
+    check('moons go round their planet', moonsOk);
+    const cm = s.bodies[s.comet];
+    let lo = 1e9, hi = 0;
+    for (let T = 0; T < cm.lapS; T += 10) { const q = pos(T)[s.comet], d = Math.hypot(q.x, q.y); lo = Math.min(lo, d); hi = Math.max(hi, d); }
+    check('the comet swings from near the sun out past the belt', lo < cm.a * (1 - cm.e) + 50 && hi > cm.a * (1 + cm.e) - 50 && lo > s.sun.corona && hi < s.R, `${Math.round(lo)} .. ${Math.round(hi)}`);
+  }
+
+  section('what rides along');
+  {
+    const g = chillGame(5);
+    run(g, 90);
+    const z = g.zones.find((x) => x.on != null), body = g.sys.at(z.on);
+    check('a planet\'s no-teleport ring follows the planet', near(z, body, 1e-6) && g.inZone(body.x + z.r - 30, body.y));
+    const it = g.bonuses.find((b) => b.on === g.sys.comet), cq = g.sys.at(g.sys.comet);
+    check('an item rides the comet', !!it && near(it, cq, 1e-6));
+    const kraken = g.monsters.find((m) => m.on != null && m.kind === 'kraken'), moon = g.sys.at(kraken.on);
+    check('the kraken lives on a moon and moves with it', near(kraken, moon, 1e-6));
+    const hives = g.monsters.filter((m) => m.belt);
+    check('three hives live in the belt\'s corridor', hives.length === 3 && hives.every((m) => Math.abs(Math.hypot(m.x, m.y) - g.sys.belt.mid) < 1 && !g.inRock(m.x, m.y, 30)));
+    check('every monster keeps the boss fight fields', g.monsters.every((m) => !('kin' in g.monsters[0]) || (Array.isArray(m.kin) && 'phase' in m)));
+  }
+
+  section('the turning belt');
+  {
+    const g = chillGame(5);
+    const belt = g.rocks.filter((r) => r.belt);
+    check(`the belt is two bands of rocks (${belt.length})`, belt.some((r) => r.belt.b === 0) && belt.some((r) => r.belt.b === 1));
+    const before = belt.map((r) => ({ x: r.x, y: r.y }));
+    run(g, STEP_S - 0.5);
+    check('its rocks stand still between steps', belt.every((r, i) => near(r, before[i], 1e-9)));
+    run(g, 1);
+    check(`…and move together every ${STEP_S} s`, belt.every((r, i) => !near(r, before[i], 1)));
+    const turned = (b) => { const r = belt.find((q) => q.belt.b === b), i = belt.indexOf(r); return Math.hypot(r.x - before[i].x, r.y - before[i].y) / r.belt.d; };
+    check('the inner band turns faster than the outer one', turned(0) > turned(1) * 1.2, `${turned(0).toFixed(5)} vs ${turned(1).toFixed(5)}`);
+    // always a way through: from inside the belt to outside it, at many moments
+    const { r0, r1 } = g.sys.belt;
+    let through = 0, clean = 0;
+    const tries = 12;
+    for (let k = 0; k < tries; k++) {
+      run(g, 600);
+      const a = k * 0.53;
+      const p = g.findPath(Math.cos(a) * (r0 - 300), Math.sin(a) * (r0 - 300), Math.cos(a + 2) * (r1 + 400), Math.sin(a + 2) * (r1 + 400));
+      if (p) through++;
+      let ok = !!p, ax = Math.cos(a) * (r0 - 300), ay = Math.sin(a) * (r0 - 300);
+      for (const w of p ?? []) { if (!g.los(ax, ay, w.x, w.y, 0)) ok = false; ax = w.x; ay = w.y; }
+      if (ok) clean++;
+    }
+    check(`there is a way through the belt every time (${tries} moments, 2 h)`, through === tries, `${through}/${tries}`);
+    check('…and the path misses the rocks where they are now (the grid follows)', clean === tries, `${clean}/${tries}`);
+    // a fleet holding where a rock is about to step
+    const f = g.P(0).fleets[0], r = belt.find((q) => q.belt.b === 0);
+    const s0 = g.sys.step(g.T), nextT = (s0 + 1) * STEP_S;
+    const q = g.sys.rideAt(r, nextT + 0.01, false);
+    Object.assign(f, { state: 'hold', order: null, path: null, x: q.x, y: q.y });
+    run(g, nextT - g.T + 0.2);
+    check('a holding fleet a rock steps onto is pushed off it', !g.inRock(f.x, f.y, 0), `${Math.round(f.x)},${Math.round(f.y)}`);
+  }
+
+  section('where motherships start');
+  {
+    const g = createGame({ seed: 9, players: seats(40), teamSize: SIZE, mode: 'chill' });
+    const bad = g.players.filter((p) => g.sys.busy(p.x, p.y) || g.inRock(p.x, p.y, 100) || g.inZone(p.x, p.y));
+    check('40 motherships, none in the corona, the belt, a rock or a ring', g.players.length === 40 && !bad.length, bad.map((p) => p.id).join(' '));
+    const items = g.bonuses.filter((b) => b.loose && b.on == null);
+    check('loose items lie in the open, not in the belt or corona', items.every((b) => !g.sys.busy(b.x, b.y)));
+  }
+
+  section('online: a copy from a save stays the same');
+  {
+    const g = chillGame(5, 4);
+    const me = g.P(0);
+    g.send(0, me.fleets.map((f) => f.id), { kind: 'point', x: -me.x * 0.9, y: -me.y * 0.9 });
+    run(g, 47.3);
+    const s = JSON.parse(JSON.stringify(g.save()));
+    const h = chillGame(5, 4); h.load(s);
+    check('a fresh copy loaded from a save has the belt where the game has it', h.rocks.every((r, i) => near(r, g.rocks[i], 1e-9)) && h.zones.every((z, i) => near(z, g.zones[i], 1e-9)));
+    run(g, 120); run(h, 120);
+    const fd = Math.max(...g.fleets.map((f, i) => Math.hypot(f.x - h.fleets[i].x, f.y - h.fleets[i].y)));
+    check('…and two minutes on, fleets, monsters and rocks agree', fd < 1e-6 && g.monsters.every((m, i) => near(m, h.monsters[i], 1e-6)) && g.rocks.every((r, i) => near(r, h.rocks[i], 1e-9)), fd);
+    // a world days old: the clock stays small inside the formulas
+    const old = chillGame(5); old.T = 3 * 86400 + 0.05 * 7;
+    const s2 = JSON.parse(JSON.stringify(old.save())), o2 = chillGame(5); o2.load(s2);
+    run(old, 30); run(o2, 30);
+    check('three days into a world, copies agree and nothing runs off', old.rocks.every((r, i) => near(r, o2.rocks[i], 1e-9) && Number.isFinite(r.x)) && old.zones.every((z) => Math.hypot(z.x, z.y) < old.R));
+    // the comet's item comes back on the comet
+    const it = g.bonuses.find((b) => b.on === g.sys.comet);
+    const f = g.P(0).fleets[1];
+    Object.assign(f, { state: 'hold', order: null, path: null, x: it.x, y: it.y });
+    run(g, 0.1);
+    check('a fleet on the comet picks up its item', !it.active);
+    run(g, RULES.itemRespawn + 1);
+    check('…which comes back on the comet, not somewhere else', it.active && it.on === g.sys.comet && near(it, g.sys.at(g.sys.comet), 1e-6));
+  }
+
+  section('speed');
+  {
+    const g = createGame({ seed: 4, players: seats(40), teamSize: SIZE, mode: 'chill' });
+    for (const p of g.players) g.send(p.id, p.fleets.map((f) => f.id), { kind: 'point', x: -p.x, y: -p.y });
+    const t0 = performance.now();
+    run(g, 60);
+    const ms = (performance.now() - t0) / 1200;
+    check(`40 people, 200 fleets crossing the system: ${ms.toFixed(2)} ms a tick (under 5)`, ms < 5);
+  }
+
+  // ======================= 2. the page =======================
+  section('the page, with touches');
+  const frame = document.createElement('iframe');
+  frame.src = '../games/lms.html?test&mode=chill&team=10';
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.g?.sys && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 15000);
+  const win = frame.contentWindow, doc = frame.contentDocument, L = win.__lms, g = L.g, me = g.P(0);
+  safeCapture(win);
+  check('the chill page plays on a star system', !!g.sys && g.mode === 'chill');
+  const canvas = doc.getElementById('map');
+  const px = (sx, sy) => { const k = canvas.width / canvas.clientWidth, d = canvas.getContext('2d').getImageData(Math.round(sx * k), Math.round(sy * k), 1, 1).data; return d; };
+  L.view.cam.x = 0; L.view.cam.y = 0; L.view.cam.z = 0.12;
+  await wait(400);
+  const sun = L.view.toScreen(0, 0), c = px(sun.x, sun.y);
+  check('the sun is drawn: warm light in the middle', c[0] > 150 && c[0] > c[2] + 40, `${c[0]},${c[1]},${c[2]}`);
+  const pl = g.sys.at(1), ps = L.view.toScreen(pl.x, pl.y);
+  L.view.cam.x = pl.x; L.view.cam.y = pl.y; L.view.cam.z = 0.4;
+  await wait(400);
+  const pc = L.view.toScreen(pl.x, pl.y);
+  let lit = 0;
+  for (let dx = -20; dx <= 20; dx += 4) for (let dy = -20; dy <= 20; dy += 4) { const q = px(pc.x + dx, pc.y + dy); if (q[1] > 90) lit++; }
+  check('a planet is drawn where the rules have it', lit > 10, lit);
+  const mini = doc.getElementById('minimap');
+  const mk = mini.width / mini.clientWidth, mc = mini.getContext('2d').getImageData(Math.round(mini.width / 2) - 2, Math.round(mini.height / 2) - 2, 5, 5).data;
+  let warm = 0; for (let i = 0; i < mc.length; i += 4) if (mc[i] > 180 && mc[i + 2] < 160) warm++;
+  check('the minimap shows the sun in its middle', warm > 2, warm);
+  // a tap beyond the belt sends the selected fleets through it
+  L.view.selected.clear(); L.view.selected.add(me.fleets[0].id); L.refresh();
+  // a free spot past the belt, on the far side: nothing to tap there but the map
+  let dest = null;
+  for (let k = 0; k < 72 && !dest; k++) {
+    const a = Math.atan2(me.y, me.x) + Math.PI + k * 0.09, q = { x: Math.cos(a) * (g.sys.belt.r1 + 600), y: Math.sin(a) * (g.sys.belt.r1 + 600) };
+    if ([...g.players, ...g.monsters, ...g.bonuses].every((o) => Math.hypot(o.x - q.x, o.y - q.y) > 900) && !g.inRock(q.x, q.y, 100) && !g.sys.bodies.some((o, i) => Math.hypot(g.sys.at(i).x - q.x, g.sys.at(i).y - q.y) < o.r + 300)) dest = q;
+  }
+  L.view.cam.x = dest.x; L.view.cam.y = dest.y; L.view.cam.z = 0.1;
+  await wait(200);
+  const at = L.view.toScreen(dest.x, dest.y);
+  await tap(canvas, { at: { x: at.x, y: at.y } });
+  const f = me.fleets[0];
+  await until(() => f.state === 'move', 2000);
+  const to = f.order && { x: f.order.x, y: f.order.y };
+  check('a tap past the belt sends the fleet there', f.state === 'move' && f.order?.kind === 'point' && Math.hypot(to.x - dest.x, to.y - dest.y) < 300, to && Math.round(Math.hypot(to.x - dest.x, to.y - dest.y)));
+  L.speed = 40;
+  await until(() => f.state === 'hold', 30000);
+  check('…and it gets there, through the belt', !!to && f.state === 'hold' && Math.hypot(f.x - to.x, f.y - to.y) < 60, `${f.state} ${to && Math.round(Math.hypot(f.x - to.x, f.y - to.y))} away`);
+  L.speed = 1;
+  frame.remove();
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+restore();
+t.done();
+</script>
