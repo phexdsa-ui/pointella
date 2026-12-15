@@ -210,4 +210,4 @@ Every milestone's pull request carries its tests, as the repo's rules require.
 - [ ] Pay As You Go (recommended, no idle reclaim) or Always Free only?
 - [ ] DuckDNS name (free) or a bought domain?
 - [ ] First online target: small matches (4 a team, about 15 minutes) or the full 100 a team from the start? Small first is recommended; it needs only the 10 Hz fix, not the renderer work.
-- [ ] Is chat between players wanted, beyond the existing help asks? It brings moderation work.
+- [x] Chat between players: yes. Team chat, plus Match chat for every human in the match (Phex, 2026-12-15; PRs 164 and 163).
