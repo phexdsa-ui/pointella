@@ -13,6 +13,9 @@
 //   g.setFlag(pid, fid, flag)  g.begin()       (opts.setup: the game waits in
 //                                              g.phase 'setup' until begin)
 //   Every command answers { ok, why }.
+//   g.save() / g.load(state)                   the whole game as plain data, for the online game
+//                                              (games/lms/sync.js, server/lms): load keeps the
+//                                              fleets and players as the same objects
 //   g.events: what happened since the view last emptied it (kills, battles, ...).
 //
 // The world is a circle of radius RULES.mapR round (0, 0), in world units.
@@ -67,6 +70,10 @@ export const BONUS_KINDS = Object.freeze({
   double: { icon: '×2', name: '2x points', about: '+1 double-points charge', loose: true },
   mod: { icon: '✧', name: 'Modifier', about: 'A second flagship modifier for this fleet for 90 s', loose: true },
 });
+
+// Server and page must play by the same rules: raise it whenever a change here
+// makes a game run differently.
+export const RULES_VERSION = 2;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -154,13 +161,16 @@ export function counter(a, b) {
 
 export function rng(seed = 1) {
   let a = seed >>> 0;
-  return () => {
+  const next = () => {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = a;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  next.save = () => a;
+  next.load = (v) => { a = v >>> 0; };
+  return next;
 }
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -313,7 +323,7 @@ export function createGame(opts = {}) {
         mod: null, modUntil: 0, jamUntil: 0, ships: RULES.cap,
         x: pl.x, y: pl.y, hx: 1, hy: 0, state: 'home', order: null, path: null, repath: 0,
         battle: null, start: RULES.cap, dmg: 0, fx: 0, boostUntil: 0, boostReady: 0,
-        retreat: 0, overUntil: 0, beaten: null,
+        retreat: 0, overUntil: 0, beaten: null, fill: 0, mon: null, monLost: 0,
       };
       pl.fleets.push(fl);
       g.fleets.push(fl);
@@ -1042,6 +1052,27 @@ export function createGame(opts = {}) {
     if (g.over || g.phase !== 'play') return;
     let left = Math.min(dt, 1);
     while (left > 1e-6) { const s = Math.min(left, 0.05); tick(s); left -= s; }
+  };
+
+  // ---------- the whole game as plain data (JSON-safe), and back ----------
+  // Not in it: the rocks and rings (the seed gives the same ones) and g.events.
+  const copyFleet = (f) => ({ ...f, order: f.order && { ...f.order }, path: f.path && f.path.map((w) => ({ x: w.x, y: w.y })) });
+  g.save = () => ({
+    T: g.T, over: g.over, phase: g.phase, nextId, rand: rand.save(), helps: g.helps.map((h) => ({ ...h })),
+    players: g.players.map(({ fleets, double, ...p }) => ({ ...p, double: double && { battles: [...double.battles], next: double.next } })),
+    fleets: g.fleets.map(copyFleet),
+    battles: g.battles.map((b) => ({ ...b, lastStand: [...b.lastStand] })),
+    bonuses: g.bonuses.map((b) => ({ ...b })),
+    monsters: g.monsters.map((m) => ({ ...m })),
+  });
+  g.load = (s) => {
+    g.T = s.T; g.over = s.over; g.phase = s.phase; nextId = s.nextId; rand.load(s.rand);
+    g.helps = s.helps.map((h) => ({ ...h }));
+    s.players.forEach((p, i) => Object.assign(g.players[i], p, { double: p.double && { battles: new Set(p.double.battles), next: p.double.next } }));
+    s.fleets.forEach((f, i) => Object.assign(g.fleets[i], copyFleet(f)));
+    g.battles = s.battles.map((b) => ({ ...b, lastStand: new Set(b.lastStand) }));
+    g.bonuses = s.bonuses.map((b) => ({ ...b }));
+    g.monsters = s.monsters.map((m) => ({ ...m }));
   };
 
   return g;

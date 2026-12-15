@@ -1,0 +1,122 @@
+// Last Man Standing: the chat. One line that always shows the last message
+// (Phex: "the chat window should be a one line (last message) visible and
+// expandable"); a tap opens the panel in its place. Two tabs: Team, what your team
+// writes (online only, the server sends it to your team alone), and Events,
+// what happens in the game that is worth knowing.
+//
+//   const chat = createChat({ box, bar, onSend });      box: the panel, bar: the line
+//   chat.game(g, me, online)      a new game, or another seat in it; another game empties both tabs
+//   chat.read()                   every frame, before the view empties g.events
+//   chat.message({ pid, name, text })   chat.news(text, team)   online: something about a person
+//   chat.toggle()
+//
+// The text field is at the bottom, the newest line right above it (Phex: "put
+// the textfield to enter and send at the bottom"); while a phone's keyboard
+// covers it, the panel moves up. Names and texts come from other people: they only
+// ever go in as text.
+
+import { TEAMS, BONUS_KINDS, MONSTERS, RULES } from './rules.js';
+
+const KEEP = 80;        // lines a tab keeps
+const HOLD_MS = 8000;   // a teammate's message stays on the line this long before an event takes it
+
+// What an event is called in the Events tab; null: not worth a line. [text, team of the dot]
+export function eventLine(g, me, e) {
+  const who = (pid) => (pid === me ? 'You' : g.P(pid).name), mine = e.pid === me, team = g.P(me).team;
+  const fleet = (fid) => `fleet ${g.F(fid).idx + 1}`;
+  switch (e.type) {
+    case 'begin': return ['The match begins'];
+    case 'msDown': return [mine ? `Your mothership is destroyed by ${g.P(e.by).name}` : `${who(e.by)} destroyed ${g.P(e.pid).name}'s mothership`, e.team];
+    case 'beaten': return mine ? [`Your ${fleet(e.fid)} is beaten: home with ${e.ships} ships`, e.team] : null;
+    case 'shieldDown': return mine ? [e.why === 'time' ? 'Your shield has run out' : e.why === 'broken' ? 'Your shield was broken' : 'Your shield is down: you attacked', e.team] : null;
+    case 'help': return e.team === team && !mine ? [`${who(e.from)} asks for help: ${e.kind === 'defend' ? 'defend them' : 'attack with them'}`, e.team] : null;
+    case 'helpAnswer': return e.to === me ? [`${who(e.pid)} sends you ${e.n} fleet${e.n === 1 ? '' : 's'}`, team] : null;
+    case 'ships': return mine ? [`${e.n} new ships in your reserve`, e.team] : null;
+    case 'pickup': {
+      const kind = BONUS_KINDS[e.kind];
+      if (e.teamBonus && e.team === team) return [`${who(e.pid)} got ${e.kind === 'ships' ? `${RULES.teamShips} ships` : kind.name} for the whole team`, e.team];
+      return mine ? [`Your ${fleet(e.fid)} got ${kind.name}`, e.team] : null;
+    }
+    case 'monsterDown': return [`${who(e.pid)} beat the ${MONSTERS[e.kind].name}: +${e.pts} points`, e.team];
+    case 'monsterBack': return [`The ${MONSTERS[e.kind].name} is back`];
+    case 'monsterBeat': return mine ? [`Your ${fleet(e.fid)} lost to the ${MONSTERS[g.M(e.mid).kind].name} and flies home`, team] : null;
+    case 'whole': return mine ? [`Your ${fleet(e.fid)} is whole again: ${e.n} ship${e.n === 1 ? '' : 's'} back`, e.team] : null;
+    case 'over': return [`${TEAMS[e.winner].name} wins`, e.winner];
+    default: return null;
+  }
+}
+
+export function createChat({ box, bar, onSend }) {
+  const tabs = { team: box.querySelector('[data-chat="team"]'), events: box.querySelector('[data-chat="events"]') };
+  const lists = { team: box.querySelector('.lines.team'), events: box.querySelector('.lines.events') };
+  const form = box.querySelector('form'), input = box.querySelector('input');
+  let g = null, me = 0, online = false, tab = 'events';
+  let holdUntil = 0, barTab = null;   // barTab: the tab of the message on the line
+
+  // the line: the dot, the last message, and a light while a teammate's is unread
+  function onBar(where, row) {
+    const now = performance.now();
+    if (where === 'events' && now < holdUntil) return;
+    holdUntil = where === 'team' ? now + HOLD_MS : 0;
+    barTab = where;
+    bar.replaceChildren(...[...row.children].slice(1).map((n) => n.cloneNode(true)));
+  }
+  function line(where, text, team, name) {
+    const row = document.createElement('div');
+    const at = document.createElement('i'), dot = document.createElement('span'), body = document.createElement('span');
+    const s = Math.floor(g.T);
+    at.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    dot.className = 'pt-mood'; dot.style.color = TEAMS[team]?.color ?? 'var(--ink-muted)';
+    if (name) { const b = document.createElement('b'); b.textContent = `${name}: `; body.append(b); }
+    body.append(text);
+    row.append(at, dot, body);
+    const l = lists[where], low = l.scrollHeight - l.scrollTop - l.clientHeight < 30;   // reading further up: stay there
+    l.append(row);
+    while (l.children.length > KEEP) l.firstElementChild.remove();
+    if (low) l.scrollTop = l.scrollHeight;
+    onBar(where, row);
+  }
+  function show(id) {
+    tab = id;
+    for (const k of ['team', 'events']) { tabs[k].classList.toggle('on', k === id); tabs[k].setAttribute('aria-selected', String(k === id)); lists[k].hidden = k !== id; }
+    form.hidden = id !== 'team';
+    lists[id].scrollTop = lists[id].scrollHeight;
+    if (id === 'team' && !box.hidden) bar.classList.remove('new');
+  }
+  for (const k of ['team', 'events']) tabs[k].addEventListener('click', () => show(k));
+  // up by what the keyboard covers
+  function lift() {
+    const v = window.visualViewport, under = v && document.activeElement === input ? innerHeight - v.height - v.offsetTop : 0;
+    box.style.transform = under > 1 ? `translateY(${-Math.round(under)}px)` : '';
+  }
+  for (const e of ['focus', 'blur']) input.addEventListener(e, lift);
+  for (const e of ['resize', 'scroll']) window.visualViewport?.addEventListener(e, lift);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (text && onSend(text)) input.value = '';
+  });
+
+  return {
+    get tab() { return tab; },
+    show,
+    game(game, pid, net) {
+      if (game !== g) { for (const l of Object.values(lists)) l.replaceChildren(); bar.textContent = 'Chat'; bar.classList.remove('new'); holdUntil = 0; barTab = null; }
+      g = game; me = pid;
+      tabs.team.hidden = !net;
+      if (net !== online) { online = net; show(net ? 'team' : 'events'); }
+    },
+    read() { for (const e of g.events) { const l = eventLine(g, me, e); if (l) line('events', l[0], l[1]); } },
+    news(text, team) { line('events', text, team); },
+    message({ pid, name, text }) {
+      line('team', text, g.P(me).team, pid === me ? 'You' : name);
+      if (pid === me || (!box.hidden && tab === 'team')) return;
+      bar.classList.add('new');
+    },
+    toggle(on = box.hidden) {
+      box.hidden = !on; bar.hidden = on;
+      if (on) show(barTab ?? tab);
+      else input.blur();
+    },
+  };
+}

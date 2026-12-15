@@ -1,0 +1,72 @@
+// The Last Man Standing server: WebSockets on /lms, /health, and the game's
+// own page so a browser can play against this computer with nothing else set up.
+//
+//   cd server && npm ci && npm start          then open http://localhost:8080
+//   PORT=8080                                 the port
+//   HOST=0.0.0.0                              also for other devices on the network (default: this computer only)
+//   ORIGINS=https://a.example,https://b.example   pages elsewhere that may connect
+//
+// The matches are in match.js.
+
+import { createServer } from 'node:http';
+import { createReadStream, statSync } from 'node:fs';
+import { extname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { createLobby } from './match.js';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const ORIGINS = ['https://phexdsa-ui.github.io', 'https://appassets.androidplatform.net'];
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
+const SERVED = /^\/(?:(?:games|ui|src)\/(?:[\w-]+\/)*[\w.-]+|test-errors\.js|version\.js)$/;   // no folder may start with a dot
+const STEP_MS = 100;
+const ALIVE_MS = 15000;
+const MAX_BEHIND = 4 << 20;     // bytes waiting for one phone: it is gone or far too slow
+
+export function startServer({ port = 8080, host = '127.0.0.1', origins = ORIGINS } = {}) {
+  const lobby = createLobby();
+  const http = createServer((req, res) => {
+    const path = req.url.split('?')[0];
+    const end = (code, type, body) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(body); };
+    if (path === '/health') return end(200, 'application/json', JSON.stringify(lobby.stats()));
+    if (path === '/') { res.writeHead(302, { location: '/games/lms.html?online' }); return res.end(); }
+    const file = join(ROOT, path);
+    if (!SERVED.test(path) || !statSync(file, { throwIfNoEntry: false })?.isFile()) return end(404, 'text/plain', 'not found');
+    res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+    createReadStream(file).on('error', () => res.destroy()).pipe(res);
+  });
+
+  const own = (req) => { try { return new URL(req.headers.origin).host === req.headers.host; } catch { return false; } };
+  const wss = new WebSocketServer({ server: http, path: '/lms', maxPayload: 4096, perMessageDeflate: { threshold: 1024 },
+    verifyClient: ({ req }) => own(req) || origins.includes(req.headers.origin) });
+  wss.on('connection', (ws) => {
+    const c = lobby.connect((text) => {
+      if (ws.bufferedAmount > MAX_BEHIND) ws.terminate();
+      else if (ws.readyState === ws.OPEN) ws.send(text);
+    });
+    ws.alive = true;
+    ws.on('pong', () => { ws.alive = true; });
+    ws.on('message', (data) => c.message(String(data)));
+    ws.on('close', () => c.close());
+    ws.on('error', () => ws.terminate());
+  });
+
+  let last = performance.now();
+  const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, STEP_MS);
+  const pings = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) ws.terminate(); else { ws.alive = false; ws.ping(); } } }, ALIVE_MS);
+
+  return new Promise((resolve, reject) => {
+    http.once('error', reject);
+    http.listen(port, host, () => resolve({
+      lobby, port: http.address().port,
+      close() { clearInterval(clock); clearInterval(pings); for (const ws of wss.clients) ws.terminate(); wss.close(); return new Promise((r) => { http.close(r); http.closeAllConnections(); }); },
+    }));
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const extra = (process.env.ORIGINS ?? '').split(',').filter(Boolean);
+  const host = process.env.HOST || '127.0.0.1';
+  const s = await startServer({ port: Number(process.env.PORT) || 8080, host, origins: [...ORIGINS, ...extra] });
+  console.log(`Last Man Standing on http://${host}:${s.port}`);
+}

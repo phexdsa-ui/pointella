@@ -33,3 +33,27 @@ jobs:
 
       - name: Scripts parse, lists well formed
         run: node tests/check-lists.mjs --self-test
+
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out (SHA-256 repo)
+        env:
+          TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}"
+          git fetch -q --depth=1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: The Last Man Standing server plays whole matches
+        working-directory: server
+        run: |
+          npm ci
+          npm test

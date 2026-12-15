@@ -1,0 +1,106 @@
+// Last Man Standing online, the page's side: one WebSocket to the server
+// (server/lms/main.js) and a copy of the game that follows it (sync.js).
+//
+//   const net = createNet({ url, onLobby, onStart, onSay, onLost });
+//   onLobby(matches)    in no match: the open ones [{ id, size, people, min }] (min: minutes played, null: filling)
+//   net.quick(name, size)  net.make(name, size)  net.join(name, { id } or { code })
+//   onStart(net)        in a match, or at another seat of it: net.g is the game, net.pid your seat
+//   onChat({ pid, name, text })   a line from your team (your own too)
+//   onSeat(p, was)      a person took or lost seat p; was: { name, bot } before
+//   onSay(text)         something for the player to read
+//   onLost(why)         it is over for good (wrong version, server full)
+//   net.ready()         a tick is waiting; net.step() plays it
+//   net.pump()          every frame: commands due now; asks for the whole game when far behind
+//   net.rate()          how fast to play: a little faster when ticks pile up
+//   net.room            { code, host } code: null in a quick match; host: the seat that starts it
+//   net.left()          seconds until the match starts, null: when the host says so
+//   net.chat(text)      to your team; false: not connected
+//   net.go()  net.team(t)  net.again()  net.leave()   leave: back to the lobby
+//   net.close()         hang up; the seat stays yours for a while
+//
+// The page gives orders with g.send(...) and so on, as offline: they answer at
+// once what the rules would say, and what is allowed goes to the server.
+
+import { createGame } from './rules.js';
+import { COMMANDS, VERSION, createReplica } from './sync.js';
+
+const FAR = 100;        // ticks behind (5 s, a page that slept): take the whole game instead
+const RETRY_MS = 2000;
+
+export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {} }) {
+  const KEY = `lms.token.${new URL(url).host}`;
+  let ws = null, closed = false, rep = null, match = null, asked = false, startsAt = null;
+  const say = (m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
+  const token = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+
+  function begin(m) {
+    const moved = net.pid !== m.pid;
+    net.pid = m.pid;
+    asked = false;
+    if (match === m.match) { rep.load(m.n, m.state); if (moved) onStart(net); else onSay('Connected again'); return; }
+    match = m.match;
+    const g = createGame({ seed: m.seed, teamSize: m.size, setup: true });
+    rep = createReplica(g, m.n);
+    rep.load(m.n, m.state);
+    for (const c of COMMANDS) {
+      g[c] = (...args) => {
+        const answer = ws?.readyState === 1 ? rep.ask(c, args) : { ok: false, why: 'not connected' };
+        if (answer.ok) say({ t: 'cmd', name: c, args: args.slice(1) });
+        return answer;
+      };
+    }
+    net.g = g;
+    onStart(net);
+  }
+
+  const on = {
+    welcome(m) { try { localStorage.setItem(KEY, m.token); } catch { /* private mode: no way back in after a drop */ } },
+    start: begin,
+    lobby(m) { match = null; onLobby(m.matches); },
+    room(m) { net.room = { code: m.code, host: m.host }; startsAt = m.left === null ? null : performance.now() + m.left * 1000; },
+    tick(m) { rep?.take(m); },
+    key(m) { asked = false; rep?.load(m.n, m.state); },
+    seat(m) { const p = net.g?.P(m.pid); if (!p) return; const was = { name: p.name, bot: p.bot }; p.name = m.name; p.bot = m.bot; if (was.bot !== p.bot) onSeat(p, was); },
+    chat: onChat,
+    no(m) { onSay(m.why); },
+    update() { net.close(); onLost('The game has a new version: reload the page'); },
+    moved() { net.close(); onLost('You are playing in another window now'); },
+    full() { onSay('The server is full: try a smaller team size, or again in a few minutes'); },
+  };
+
+  function open() {
+    ws = new WebSocket(url);
+    ws.onopen = () => say({ t: 'hello', v: VERSION, token: token() });
+    ws.onmessage = (e) => { const m = JSON.parse(e.data); if (Object.hasOwn(on, m.t)) on[m.t](m); };
+    ws.onclose = () => {
+      if (closed) return;
+      onSay(rep ? 'Connection lost, trying again' : "Can't reach the server, trying again");
+      setTimeout(() => { if (!closed) open(); }, RETRY_MS);
+    };
+  }
+
+  const net = {
+    g: null, pid: -1, room: { code: null, host: null },
+    get rep() { return rep; },
+    ready: () => rep.n < rep.target,
+    step: () => rep.step(),
+    pump() {
+      const k = rep.pump();
+      if (!asked && (rep.wrong || rep.target - rep.n > FAR)) { asked = true; say({ t: 'key' }); }
+      return k;
+    },
+    rate: () => 1 + Math.max(0, rep.target - rep.n - 3) * 0.1,
+    left: () => (startsAt === null ? null : Math.max(0, (startsAt - performance.now()) / 1000)),
+    quick(name, size) { say({ t: 'quick', name, size }); },
+    make(name, size) { say({ t: 'make', name, size }); },
+    join(name, which) { say({ t: 'join', name, ...which }); },
+    chat(text) { const up = ws?.readyState === 1; say({ t: 'say', text }); return up; },
+    team(team) { say({ t: 'team', team }); },
+    again() { const up = ws?.readyState === 1; say({ t: 'again' }); return up; },   // false: not connected
+    go() { say({ t: 'go' }); },
+    leave() { say({ t: 'leave' }); },
+    close() { closed = true; ws?.close(); },
+  };
+  open();
+  return net;
+}

@@ -21,20 +21,24 @@
 
   /* top: the clock, every team's points, your reserve */
   /* the HUD grid (Phex: "the help request is overlapping, we need a HUD grid"): every part has its own cell, nothing sits on another
-       top  top    top
-       left msg    right      msg: the hint
-       left asks   right      asks: help asks, right of the camera discs
-       mini skills right
-     (upright: msg across, the skills on their own row under the minimap) */
+       top  top  top
+       left msg  right      msg: the hint; right: the minimap in the corner, your fleets under it
+       left asks right      asks: help asks, right of the camera discs
+       low  low  right      low: the chat line at the left, the skills in the middle of the screen
+     (upright: the chat line and the skills on a row each. Phex: "put the chat bottom left and the minimap top right") */
   #hud { position: fixed; inset: 0; pointer-events: none; display: grid; gap: 6px 10px;
     padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
     grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr) auto;
-    grid-template-areas: "top top top" "left msg right" "left asks right" "mini skills right"; }
+    grid-template-areas: "top top top" "left msg right" "left asks right" "low low right"; }
   #hud > * { pointer-events: auto; min-width: 0; }
   @media (orientation: portrait) {
     #hud { grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-      grid-template-areas: "top top top" "msg msg msg" "left asks right" "mini . right" "skills skills skills"; }
+      grid-template-areas: "top top top" "msg msg right" "left asks right" "chat chat chat" "low low low"; }
   }
+  /* the right edge: minimap, then fleets; on a low screen there is no room under it, so it sits beside them */
+  #edgeR { grid-area: right; justify-self: end; align-self: stretch; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none !important; }
+  #edgeR > * { pointer-events: auto; flex: none; }
+  @media (max-height: 500px) { #edgeR { flex-direction: row; align-items: flex-start; gap: 10px; } }
   #top { grid-area: top; display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; pointer-events: none !important; }
   #top .pt-chip { height: 28px; padding: 0 10px 0 8px; font-size: 13px; background: rgba(10, 14, 31, .88); }
   #top .pt-chip.me { border-color: var(--dot); box-shadow: var(--glow-dot); }
@@ -44,7 +48,7 @@
 
   /* the sidebar: your five fleets, on the right. No panel round it (Phex: "that sideframe ... needs a solution"):
      the discs float on the map edge like the camera discs on the left. A fleet's own ⚡ and ⤺ are in its ring. */
-  #side { grid-area: right; align-self: center; justify-self: end; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none !important; }
+  #side { margin: auto 0; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none !important; }
   #side > * { pointer-events: auto; }
   #side .row { display: flex; }
   #side .fl { position: relative; width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--rim-strong);
@@ -104,7 +108,7 @@
     background: conic-gradient(rgba(5, 7, 15, .72) calc(var(--left, 0) * 1turn), transparent 0); }
 
   /* the skills along the bottom */
-  #skills { grid-area: skills; justify-self: center; align-self: end; display: flex; gap: 6px; max-width: 100%;
+  #skills { grid-area: low; grid-column: 1 / -1; justify-self: center; align-self: end; display: flex; gap: 6px; max-width: 100%;
     padding: 6px; border-radius: var(--radius-round); background: rgba(10, 14, 31, .88); border: 1px solid var(--rim); box-shadow: var(--lift); }
   #skills .pt-disc { width: 44px; height: 44px; font-size: 19px; position: relative; overflow: hidden; }
   #skills .pt-disc small { position: absolute; bottom: 3px; left: 0; right: 0; font: 400 9px/1 var(--font-display); color: var(--ink-muted); }
@@ -125,13 +129,46 @@
   #cams .pt-disc { width: 44px; height: 44px; font-size: 19px; background: rgba(10, 14, 31, .88); }
   #cams .pt-disc[hidden] { display: none; }
   @media (max-height: 420px) { #cams .pt-disc { width: 40px; height: 40px; font-size: 17px; } }
+  /* the chat: one line at the bottom left, beside the skills (upright, or narrow: above them). Open, it grows up from there */
+  #chat, #chatBar { justify-self: start; align-self: end; box-sizing: border-box; }
+  #chatBar { grid-area: low; width: min(280px, 50vw - 200px); }
+  #chat { grid-row: 3; grid-column: 2; width: min(320px, 100%); }
+  #hud:has(#chat:not([hidden])) #asks { justify-self: end; }   /* the asks step aside */
+  #chat { max-height: min(100%, 260px); display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 18px; background: rgba(10, 14, 31, .92); border: 1px solid var(--rim); box-shadow: var(--lift); }
+  #chat[hidden] { display: none; }
+  /* text at the left, everything to press at the right edge */
+  #chat .bar, #chat form { display: flex; align-items: center; gap: 6px; flex: none; }
+  #chat .title { flex: 1; min-width: 0; padding-left: 4px; text-align: left; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #chat form[hidden], #chat .lines[hidden], #chat .pt-chip[hidden] { display: none; }
+  #chat .pt-chip { flex: none; height: 28px; padding: 0 10px; font-size: 13px; color: var(--ink-muted); cursor: pointer; }
+  #chat .pt-chip.on { color: var(--ink); border-color: var(--dot); }
+  #chat form .pt-chip { height: 32px; }
+  #chat input { flex: 1; min-width: 0; height: 32px; padding: 0 12px; box-sizing: border-box; border-radius: var(--radius-round); border: 1px solid var(--rim-strong); background: var(--night-800);
+    color: var(--ink); font: 500 14px/1 var(--font-text); user-select: text; -webkit-user-select: text; touch-action: auto; }
+  #chat input:focus { outline: none; border-color: var(--dot); }
+  #chat .lines { overflow-y: auto; min-height: 60px; padding-left: 4px; text-align: left; touch-action: pan-y; }
+  #chat .lines > div, #chatBar { display: flex; gap: 6px; align-items: baseline; padding: 2px 0; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
+  #chat .lines:not([hidden]) { display: flex; flex-direction: column; }
+  #chat .lines > div { flex: none; }
+  #chat .lines > div:first-child { margin-top: auto; }   /* a few lines sit at the bottom, by the text field */
+  #chat .lines i { flex: none; font: 400 10px/1.3 var(--font-display); color: var(--ink-muted); min-width: 30px; }
+  #chat .pt-mood, #chatBar .pt-mood { flex: none; }
+  #chatBar { position: relative; height: 30px; align-items: center; padding: 0 12px; border-radius: var(--radius-round); background: rgba(10, 14, 31, .88); border: 1px solid var(--rim);
+    color: var(--ink); font-family: var(--font-text); text-align: left; cursor: pointer; }
+  #chatBar[hidden] { display: none; }
+  #chatBar > span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #chatBar.new { border-color: var(--dot); box-shadow: var(--glow-dot); }
+  @media (orientation: portrait) { #chatBar { grid-area: chat; width: 100%; } #chat { grid-row: 3 / 5; grid-column: 1 / 3; width: 100%; max-height: 30vh; }
+    #hud:has(#chat:not([hidden])) #asks { justify-self: start; } #hud:has(#chat:not([hidden])) #cams { align-self: start; } }
+  /* an upright phone with the chat open: the camera discs need two columns to stay off it */
+  @media (orientation: portrait) and (max-height: 820px) { #cams { display: grid; grid-template-columns: auto auto; } }
   /* a newer build of the app: Pointella's speech bubble under the top bar (games/dice-update.js) */
   #upd { position: fixed; left: calc(50% - min(160px, 50vw - 8px)); top: calc(max(6px, env(safe-area-inset-top)) + 40px); width: min(320px, calc(100vw - 16px)); z-index: 6; --ub-tail: 50%; }
   /* the screen's edge: red flashes while your mothership is attacked, lava once it is destroyed */
   #edge { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   #edge[hidden] { display: none; }
-  /* the minimap, bottom left (above the skills on a narrow screen) */
-  #minimap { grid-area: mini; align-self: end; justify-self: start; width: 112px; height: 112px;
+  /* the minimap, top right */
+  #minimap { width: 112px; height: 112px;
     border-radius: 50%; background: rgba(10, 14, 31, .82); border: 1px solid var(--rim); box-shadow: var(--lift); touch-action: none; cursor: pointer; }
   @media (max-width: 560px), (max-height: 420px) { #minimap { width: 96px; height: 96px; } }
   /* ⚡ on each flying fleet's track: its number and when it gets there */
@@ -236,6 +273,37 @@
   #teamPresets .blips { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 4px); gap: 2px; }
   #teamPresets .blips i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
   #teamAbout { font-size: 12px !important; color: var(--ink-muted); text-align: center !important; margin: 2px 0 6px !important; }
+  #teamRow[hidden], #teamPresets[hidden], #tabs [hidden], #lobby[hidden], #room[hidden] { display: none; }
+  .netRow { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; margin: 0 0 8px; text-align: left; font-size: 14px; }
+  .netRow.two { grid-template-columns: 1fr 84px auto; margin-top: 8px; }
+  .netRow input { min-width: 0; height: 38px; padding: 0 14px; border-radius: var(--radius-round); border: 1px solid var(--rim-strong); background: var(--night-800);
+    color: var(--ink); font: 500 15px/1 var(--font-text); user-select: text; -webkit-user-select: text; touch-action: auto; box-sizing: border-box; }
+  .netRow input:focus { outline: none; border-color: var(--dot); box-shadow: var(--glow-dot); }
+  #netCode { text-transform: uppercase; text-align: center; padding: 0 6px; font: 400 16px/1 var(--font-display); }
+  #netSizes { display: flex; flex-wrap: wrap; gap: 5px; }
+  #netSizes .pt-chip { height: 28px; padding: 0 10px; color: var(--ink-muted); font: 400 13px/1 var(--font-display); cursor: pointer; }
+  #netSizes .pt-chip.on { color: var(--ink); border-color: var(--dot); box-shadow: var(--glow-dot); }
+  #netQuick { width: 100%; }
+  #netList { display: grid; gap: 6px; }
+  #netList .pt-row { width: 100%; padding: 8px 12px; text-align: left; color: var(--ink); cursor: pointer; }
+  #roomHead { display: flex; align-items: center; justify-content: space-between; }
+  #roomName { font: 400 28px/1.1 var(--font-display); color: var(--dot-soft); letter-spacing: .08em; user-select: text; -webkit-user-select: text; }
+  #roomLeave { height: 30px; padding: 0 14px; color: var(--ink); cursor: pointer; }
+  #roomTeams { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  @media (max-width: 560px) { #roomTeams { grid-template-columns: 1fr 1fr; } }
+  #roomTeams .team { display: flex; flex-direction: column; gap: 3px; min-width: 0; min-height: 74px; padding: 8px 10px; border-radius: 16px; border: 1px solid var(--rim);
+    background: var(--night-800); color: var(--ink); text-align: left; font: 500 13px/1.25 var(--font-text); cursor: pointer; }
+  #roomTeams .team.on { border-color: var(--team); }
+  #roomTeams b { color: var(--team); }
+  #roomTeams span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #roomTeams i { font-style: normal; font-size: 12px; color: var(--ink-muted); margin-top: auto; }
+  #go[disabled] { opacity: .55; }
+  #roomTeams .team[disabled] { cursor: default; }
+  #roomLeave[hidden] { display: none; }
+  #menuFoot { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  #menuFoot[hidden] { display: none; }
+  /* ☰ over a running game: you still see it behind */
+  #start.over { background: rgba(5, 7, 15, .45); }
   #setupAbout { font-size: 12px !important; color: var(--ink-muted); min-height: 3.6em; }
 </style>
 </head>
@@ -244,8 +312,11 @@
 <canvas id="edge" hidden></canvas>
 <div id="hud">
 <div id="top"><span id="clock" class="pt-chip">15:00</span><span id="teams"></span><span id="reserve" class="pt-chip"></span></div>
+<div id="edgeR">
+<canvas id="minimap" title="The whole map: tap or drag to look there"></canvas>
 <div id="side">
   <div id="sideTop"><button id="homeAll" class="pt-disc" title="Home: the selected fleets (or all of them) fly home">⌂</button><button id="boostAll" class="pt-disc" title="Speed up the selected fleets that fly (or all of them)">⚡</button><button id="all" class="pt-disc" title="Select all fleets, or none">All</button></div>
+</div>
 </div>
 <div id="skills">
   <button class="pt-disc" id="sk-teleport" title="Teleport: tap it, then the map">🌀<small></small></button>
@@ -260,10 +331,16 @@
   <button class="pt-disc" id="cam-home" title="Your station: back to your mothership">🛰</button>
   <button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team">🎯</button>
   <button class="pt-disc" id="cam-full" title="Fullscreen">⛶</button>
+  <button class="pt-disc" id="cam-menu" title="Menu: the game goes on behind it">☰</button>
 </div>
-<canvas id="minimap" title="The whole map: tap or drag to look there"></canvas>
 <div id="hint" class="pt-toast"><span class="pt-mood" style="color: var(--dot)"></span><span id="hintText"></span></div>
 <div id="asks"></div>
+<button id="chatBar" title="Open the chat" aria-live="polite">Chat</button>
+<div id="chat" hidden>
+  <div class="bar" role="tablist"><b class="title">Chat</b><button class="pt-chip" role="tab" data-chat="team">Team</button><button class="pt-chip" role="tab" data-chat="events">Events</button><button class="pt-chip" id="chatClose" title="Back to one line" aria-label="Back to one line">▾</button></div>
+  <div class="lines team"></div><div class="lines events"></div>
+  <form><input maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="To your team" aria-label="Message to your team"><button class="pt-chip">Send</button></form>
+</div>
 </div>
 <div id="tracks"></div>
 <div id="fring" hidden></div>
@@ -276,6 +353,7 @@
       <h1 class="pt-grad">LAST MAN STANDING</h1>
       <nav id="tabs" role="tablist">
         <button class="pt-chip on" role="tab" data-tab="setup" aria-selected="true">Setup</button>
+        <button class="pt-chip" role="tab" data-tab="online" aria-selected="false" hidden>Online</button>
         <button class="pt-chip" role="tab" data-tab="play" aria-selected="false">How to play</button>
         <button class="pt-chip" role="tab" data-tab="help" aria-selected="false">Help</button>
         <button class="pt-chip" role="tab" data-tab="guide" aria-selected="false">Guide</button>
@@ -302,7 +380,28 @@
         </div>
       </div>
     </section>
-    <div class="foot" id="setupFoot"><button class="pt-btn game" id="go">Start</button></div>
+    <section class="tab" data-tab="online" role="tabpanel" hidden>
+      <div id="lobby" class="cols">
+        <div class="col">
+          <label class="netRow">Your name <input id="netName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
+          <div class="netRow">Players a team <div id="netSizes"></div></div>
+          <button class="pt-btn game" id="netQuick">Quick match</button>
+          <div class="netRow two"><button class="pt-btn" id="netMake">New room</button><input id="netCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button class="pt-btn" id="netJoin">Join</button></div>
+          <p class="small">A room is for friends: it gets a code, and only people who type it in can join.</p>
+        </div>
+        <div class="col">
+          <b>Open matches</b>
+          <p class="small" id="netNone">None yet. Quick match opens one.</p>
+          <div id="netList"></div>
+        </div>
+      </div>
+      <div id="room" hidden>
+        <div id="roomHead"><b id="roomName"></b><button class="pt-chip" id="roomLeave">Leave</button></div>
+        <p class="small" id="roomAbout"></p>
+        <div id="roomTeams"></div>
+      </div>
+      <p class="small" id="netSay" role="status"></p>
+    </section>
     <section class="tab" data-tab="play" role="tabpanel" hidden>
       <p>You (<b style="color: var(--mood-mint)">Mint</b>) and your team against three other teams: pick how many a team, from 2 to 100. The map grows with them. Keep your mothership alive: the last team standing wins, or the most points when the clock runs out.</p>
       <p><b>Tap a fleet</b> (its disc on the right, or the fleet on the map): the view goes there and its ring opens: 🎯 send just it, ⌂ home, ⤺ retreat, ⚡ speed up, ✓ add it to the group. A tap on a disc also puts that fleet in the group, <b>two quick taps</b> take it out, and a <b>long tap</b> picks only that fleet. <b>Swipe along the discs</b> on the right to pick a group (or All), then <b>tap the map</b>: an enemy fleet or mothership to attack, a fight to join, a monster to fight, a bonus to fetch, your mothership to come home, anywhere to fly there. Drag to look round, pinch to zoom.</p>
@@ -329,6 +428,8 @@
         </div>
       </div>
     </section>
+    <div class="foot" id="setupFoot"><button class="pt-btn game" id="go">Start</button></div>
+    <div class="foot two" id="menuFoot" hidden><button class="pt-btn game" id="menuBack">Back to the game</button><button class="pt-btn" id="menuLeave">Leave game</button></div>
   </div>
 </div>
 <div class="screen" id="pick" hidden>
@@ -342,6 +443,7 @@
     <h1 class="pt-grad" id="endTitle">GAME OVER</h1>
     <div class="rank" id="rank"></div>
     <button class="pt-btn game" id="again">Play again</button>
+    <p class="small" id="againSay" role="status"></p>
   </div>
 </div>
 <script type="module" src="lms/ui.js"></script>
