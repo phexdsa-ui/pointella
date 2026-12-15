@@ -926,8 +926,8 @@ function towerUpdate(){const want=!!(R().show.tower&&dice.length);
  const view=want?TV.view:0;if(view!==camTilt){camTilt=view;layout();return}
  if(want!==tower.on){tower.on=want;tower.g.visible=want;if(!want&&tower.body)world.removeBody(tower.body)}
  $('adj').hidden=true;if(adj.open)adj.close();   // Phex: tower settings live in the game editor now
- $('turnBtn').hidden=!want;$('turnBtn').setAttribute('aria-pressed',String(headTurns()));
- if(!want)return;applyTV();towerPlace();const zc=box.z0-HEAD.z0+.05+TV.shift+HEAD.y1*Math.tan(camTilt*Math.PI/180);tower.g.position.set(0,0,zc);tower.body.position.set(0,0,zc);world.addBody(tower.body);
+ $('turnBtn').hidden=!want;if(!headTurns())tower.slide=0;$('turnBtn').setAttribute('aria-pressed',String(headTurns()));
+ if(!want)return;applyTV();towerPlace();const zc=box.z0-HEAD.z0+.05+TV.shift+HEAD.y1*Math.tan(camTilt*Math.PI/180);tower.g.position.set(tower.slide||0,0,zc);tower.body.position.set(tower.slide||0,0,zc);world.addBody(tower.body);
  // a head pushed (nearly) off the table still spits its dice onto it, never behind the far wall
  tower.mouth.set(HEAD.mouth.x,HEAD.mouth.y,Math.max(box.z0+.45,zc+HEAD.mouth.z+.25));towerEyes();dirty=true}
 // Touch the head like the real face: it dents under the finger, nods, and rolls the dice out of its mouth.
@@ -988,14 +988,22 @@ function drawHeadRing(){const el=hring.el,mode=hring.mode,r=$('table').getBoundi
  if(!el.classList.contains('on'))requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')));
  // the pictures that are missing: one at a time, so the ring opens at once
  const todo=(mode==='shape'?L.map(c=>c.id):[shapeNow]).filter(id=>!headPicture(id));clearTimeout(hring.pics);
- if(todo.length)hring.pics=setTimeout(()=>{if(!hring)return;drawHeadPicture(todo[0]);drawHeadRing()},60)}
+ // each finished picture goes into its buttons in place: redrawing the whole ring swapped the buttons under a finger mid-tap,
+ // so a tap on Look (or a head) right after the ring opened was lost
+ const next=()=>{if(!hring||hring.el!==el)return;const id=todo.shift();drawHeadPicture(id);const u=headPicture(id);
+  if(u)el.querySelectorAll('button[data-pick]').forEach(b=>{if((mode==='shape'?b.dataset.pick:shapeNow)!==id)return;const sp=b.querySelector('span.hi');if(!sp)return;
+   const im=document.createElement('img');im.alt='';im.src=u;im.style.filter=sp.style.filter;sp.replaceWith(im)});
+  if(todo.length)hring.pics=setTimeout(next,60)};
+ if(todo.length)hring.pics=setTimeout(next,60)}
 function pokeHead(h){tower.poke.copy(tower.bust.worldToLocal(h.point.clone()));tower.pokeAt=performance.now();tower.holding=true;tower.nod=performance.now();buzz&&buzz(12);dirty=true}
 // Phex 2026-12-15: "can the head turn left and right while spitting dices? (maybe a toggle button)": ↔ in the rail, per game
 // (set.headTurn). On: the head turns to look where each die will land and spits it there, a little slower one by one.
 const TURN_MAX=.75,headTurns=()=>!!(curSet()&&curSet().headTurn);
 function toggleTurn(){const set=curSet();if(!set)return;set.headTurn=!set.headTurn;save();$('turnBtn').setAttribute('aria-pressed',String(set.headTurn));buzz&&buzz(12);dirty=true}
 // the mouth where it is now: turned with the head round the head's middle
-function mouthNow(){const m=tower.mouth,y=tower.yaw||0;if(!y)return m.clone();const gx=tower.g.position.x,gz=tower.g.position.z,rx=m.x-gx,rz=m.z-gz;
+// Phex 2026-12-15: "can the head turn and slowly move along?" - with ↔ the head also glides sideways along its band at the
+// top of the table toward where it spits (tower.slide), and stays there; the dice land below its mouth, so it never meets them
+function mouthNow(){const m=tower.mouth,y=tower.yaw||0,gx=tower.g.position.x,gz=tower.g.position.z,rx=m.x,rz=m.z-gz;
  return new THREE.Vector3(Math.min(box.x1-.3,Math.max(box.x0+.3,gx+rx*Math.cos(y)+rz*Math.sin(y))),m.y,Math.max(box.z0+.45,gz-rx*Math.sin(y)+rz*Math.cos(y)))}
 // the roll goes through the head: hidden inside, then out of the mouth one by one
 function towerThrow(list,sw){const now=performance.now(),gap=headTurns()?260:120;tower.fall=now;tower.g.userData.d.hitAt=now+250;
@@ -1006,7 +1014,9 @@ function towerStep(now){tower.stepAt=now;
   if(o){if(!o.aim)o.aim=o.sw?[gx+o.sw.dx,gz+Math.max(.5,o.sw.dz)]:freeSpot(o.d);want=Math.max(-TURN_MAX,Math.min(TURN_MAX,Math.atan2(o.aim[0]-gx,o.aim[1]-gz)))}
   else if(turn&&now-tower.fall<900)want=tower.yaw||0;   // looks after the last die a moment, then turns back
   const y=(tower.yaw||0)+(want-(tower.yaw||0))*.22;tower.yaw=Math.abs(y)<1e-4?0:y;tower.g.rotation.y=tower.yaw;
-  if(tower.body)tower.body.quaternion.setFromEuler(0,tower.yaw,0);if(Math.abs(want-tower.yaw)>1e-3)dirty=true}
+  const cx=(box.x0+box.x1)/2,room=Math.max(0,(box.x1-box.x0)/2-(HEAD.x1-HEAD.x0)*.3),wx=turn?(o?Math.max(cx-room,Math.min(cx+room,o.aim[0])):(tower.slide||0)):0;
+  const sx=(tower.slide||0)+(wx-(tower.slide||0))*.03;tower.slide=Math.abs(sx-wx)<1e-3?wx:sx;tower.g.position.x=tower.slide;
+  if(tower.body){tower.body.quaternion.setFromEuler(0,tower.yaw,0);tower.body.position.x=tower.slide}if(Math.abs(want-tower.yaw)>1e-3||tower.slide!==wx)dirty=true}
  tower.q=tower.q.filter(o=>{if(!dice.includes(o.d))return false;if(now<o.t)return true;const d=o.d,b=d.body,m=mouthNow();d.inTower=false;tower.g.userData.d.hitAt=now;
   // each die is spat toward its own free spot, so they spread over the table instead of piling up
   const [tx,tz]=o.aim&&!o.sw?o.aim:freeSpot(d),fx=tx-m.x,fz=tz-m.z,fl=Math.hypot(fx,fz)||1,dx=o.sw?o.sw.dx:fx,dz=o.sw?Math.max(.5,o.sw.dz):fz,l=Math.hypot(dx,dz)||1,sp=o.sw?Math.max(4,o.sw.sp*.7):Math.max(3.5,Math.min(9,fl*1.9));
