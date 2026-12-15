@@ -17,8 +17,9 @@
 //                                 amber rings round it and a dotted trail from yours
 
 import { createPlayfield } from '../playfield.js';
-import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, effectAt, effectNow, hasFlag } from './rules.js';
+import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, MONSTERS, effectAt, effectNow, hasFlag } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
+import { drawMonster, drawMonsterFar, drawTreasure, MONSTER_COLOUR } from './monsters.js';
 import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
 
 const C = BRAND.color;
@@ -91,6 +92,10 @@ export function createView(canvas, g, opts = {}) {
         case 'fortify': field.impact(e.x, e.y, 0.8, C['mood-mint']); break;
         case 'pickup': field.swirl(e.x, e.y, col, 1); mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 140, life: 0.8 }); break;
         case 'bonusBack': field.impact(e.x, e.y, 0.5, C['mood-amber']); break;
+        case 'monsterFight': mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 80, life: 0.5 }); break;
+        case 'monsterDown': field.burst(e.x, e.y, C['mood-amber']); mark({ x: e.x, y: e.y, kind: 'loot', color: C['mood-amber'], pts: e.pts, life: 1.8 }); break;
+        case 'monsterBack': field.impact(e.x, e.y, 0.9, MONSTER_COLOUR[e.kind] ?? C.bad); break;
+        case 'whole': if (g.P(e.pid).team === g.P(me).team) mark({ x: e.x, y: e.y, kind: 'whole', color: C['mood-mint'], n: e.n, life: 1.6 }); break;
         case 'boost': mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 60, life: 0.4 }); break;
         case 'help': mark({ x: e.x, y: e.y, kind: 'help', color: col, life: 2.5 }); break;
         case 'order': mark({ x: e.x, y: e.y, kind: 'ring', color: BLUE, r: 70, life: 0.5 }); break;
@@ -194,6 +199,47 @@ export function createView(canvas, g, opts = {}) {
         ctx.font = `500 ${Math.max(10, r * 0.6)}px Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = C['ink-muted'];
         ctx.fillText(String(Math.max(0, Math.ceil(b.back - g.T))), sx, sy);
+      }
+    }
+    drawMonsters();
+  }
+
+  // space monsters (monsters.js): curled round their treasure; their eyes, arms and
+  // beams go for the nearest fleet fighting them. Far out: a small glowing knot.
+  const MON_R = 70;   // a monster's body, in world units
+  function drawMonsters() {
+    for (const m of g.monsters ?? []) {
+      const [sx, sy] = S(m.x, m.y), r = MON_R * P.z;
+      if (!onScreen(sx, sy, r * 4 + 40)) continue;
+      if (!m.alive) {   // beaten: an empty lair and when it comes back
+        dottedCircle(m.x, m.y, MON_R * 1.4, C['ink-muted'], { step: 10, size: 1, a: 0.4, spin: T * 0.1 });
+        if (r > 6) {
+          ctx.font = `500 ${Math.max(10, r * 0.4)}px Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = C['ink-muted']; ctx.fillText(String(Math.max(0, Math.ceil(m.back - g.T))), sx, sy);
+        }
+        continue;
+      }
+      if (r < 8) { drawMonsterFar(ctx, m.kind, sx, sy, Math.max(3, r * 0.8), T); continue; }
+      // what it goes for: a fleet fighting it, else one coming close, else a slow look round
+      let tx = sx + Math.cos(T * 0.5 + m.id) * r * 4, ty = sy + Math.sin(T * 0.7 + m.id) * r * 3;
+      let best = 1e9;
+      for (const f of g.fleets) {
+        if (f.ships <= 0 || f.state === 'home') continue;
+        const d = Math.hypot(f.x - m.x, f.y - m.y) - (f.state === 'monster' && f.mon === m.id ? 1000 : 0);
+        if (d < best && d < 600) { best = d; [tx, ty] = S(f.x, f.y); }
+      }
+      const wyrm = m.kind === 'wyrm', mt = T + m.id * 1.7;
+      drawTreasure(ctx, sx, wyrm ? sy : sy + r * 1.6, Math.max(4, r * 0.35), mt);
+      drawMonster(ctx, m.kind, sx, wyrm ? sy : sy - r * 0.3, wyrm ? r * 0.75 : m.kind === 'maw' ? r * 1.3 : r, mt, tx, ty);
+      // its health: a ring of dots under it once it is hurt
+      const hp = m.hp / MONSTERS[m.kind].hp;
+      if (hp < 0.999) {
+        const n = 30;
+        for (let i = 0; i < n; i++) {
+          const a = Math.PI * 0.75 + i / (n - 1) * Math.PI * 1.5, on = i / (n - 1) <= hp;
+          ctx.fillStyle = on ? alpha(C.bad, 0.95) : alpha(C['ink-muted'], 0.35);
+          ctx.beginPath(); dotPath(sx + Math.cos(a) * r * 2.4, sy + Math.sin(a) * r * 2.4, Math.max(1.2, r * 0.05)); ctx.fill();
+        }
       }
     }
   }
@@ -377,6 +423,15 @@ export function createView(canvas, g, opts = {}) {
       if (m.kind === 'gather') {
         const f = g.F(m.fid);
         if (f && f.retreat > 0) dottedCircle(f.x, f.y, 60 * (1 - u), m.color, { step: 6, size: 1.4, a: 0.8, spin: u * 9 });
+      }
+      if (m.kind === 'loot' || m.kind === 'whole') {   // a won treasure's points; ships back whole at home
+        const [sx, sy] = S(m.x, m.y);
+        if (!onScreen(sx, sy, 80)) continue;
+        if (m.kind === 'loot') for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, d = 20 + u * 90; ctx.fillStyle = alpha(m.color, 1 - u); ctx.beginPath(); dotPath(sx + Math.cos(a) * d, sy + Math.sin(a) * d - u * 30, 2.2); ctx.fill(); }
+        ctx.fillStyle = alpha(m.color, 1 - u * u);
+        ctx.font = `400 ${m.kind === 'loot' ? 22 : 13}px Bungee, Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(m.kind === 'loot' ? `+${m.pts}` : `+${m.n} back`, sx, sy - 30 - u * 40);
+        continue;
       }
       if (m.kind === 'pop') {
         const [sx, sy] = S(m.x, m.y);

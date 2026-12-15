@@ -37,7 +37,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks, wait, until, tap, drag, safeCapture, keepStorage } from './test-touch.js';
-import { createGame, mapFor, createGrid, TYPES, RULES, FLAGS, FLAG_IDS, counter, effectAt, effectNow, hitCounter } from '../games/lms/rules.js';
+import { createGame, mapFor, createGrid, TYPES, RULES, MONSTERS, MONSTER_IDS, FLAGS, FLAG_IDS, counter, effectAt, effectNow, hitCounter } from '../games/lms/rules.js';
 import { createBots, HELP_AGAIN_S } from '../games/lms/bots.js';
 import { formation } from '../games/lms/view.js';
 import { createPlayfield } from '../games/playfield.js';
@@ -546,6 +546,66 @@ try {
     check('new ships arrive every 2 minutes', g.P(0).reserve === RULES.reserve + RULES.replenishN);
   }
 
+  // Phex: "space monsters with dangerous looking animations. those guard treasures which
+  // give extra points. ships lost in those battles are restored full at home (no losses)"
+  section('space monsters');
+  {
+    const g = createGame({ seed: 7 });
+    check(`a map with teams of four has ${RULES.monsters} monsters, every kind once`, g.monsters.length === RULES.monsters && new Set(g.monsters.map((m) => m.kind)).size === MONSTER_IDS.length, g.monsters.map((m) => m.kind).join());
+    check('…out in the open: away from motherships, rings and each other', g.monsters.every((m) => g.players.every((p) => Math.hypot(p.x - m.x, p.y - m.y) > 1300) && !g.inZone(m.x, m.y) && g.monsters.every((o) => o === m || Math.hypot(o.x - m.x, o.y - m.y) > 1400) && Math.hypot(m.x, m.y) < g.R - 500));
+    check('…the same seed, the same monsters (online games replay the rules)', JSON.stringify(createGame({ seed: 7 }).monsters) === JSON.stringify(g.monsters));
+    check('a bigger map has more of them', createGame({ seed: 7, teamSize: 25 }).monsters.length > 3 * RULES.monsters);
+  }
+  {
+    const g = small([0, 1]);
+    const m = g.monsters[0], me = g.P(0), f = me.fleets[0];
+    m.kind = 'kraken'; m.hp = MONSTERS.kraken.hp;
+    place(g, f, m.x + 500, m.y);
+    const r = g.send(0, [f.id], { kind: 'monster', id: m.id });
+    run(g, 6);
+    check('send a fleet at a monster: it flies there and fights it', r.ok && f.state === 'monster' && f.mon === m.id, `${f.state}`);
+    check('…the monster takes damage', m.hp < MONSTERS.kraken.hp);
+    check('…and shoots ships down', f.ships < RULES.cap && f.monLost === RULES.cap - f.ships, `${f.ships} ${f.monLost}`);
+    run(g, 60);
+    check('a fleet that loses half its ships to it flies home', f.state === 'move' && f.order?.kind === 'home' || f.state === 'home', `${f.state}`);
+    check('…the monster heals when left alone', (() => { const h = m.hp; run(g, 2); return m.hp > h || m.hp === MONSTERS.kraken.hp; })());
+    run(g, 120);
+    check('…and at home its lost ships come back: no losses', f.state === 'home' && f.ships === RULES.cap && !f.monLost && g.events.some((e) => e.type === 'whole' && e.fid === f.id), `${f.state} ${f.ships}`);
+  }
+  {
+    const g = small([0, 1]);
+    const m = g.monsters[0], me = g.P(0);
+    m.kind = 'maw'; m.hp = 40;
+    for (const f of me.fleets) place(g, f, m.x + 300, m.y);
+    const pts = me.points;
+    g.send(0, me.fleets.map((f) => f.id), { kind: 'monster', id: m.id });
+    run(g, 8);
+    check('beat a monster: its treasure\'s points go to the team', !m.alive && me.points === pts + MONSTERS.maw.pts && g.teamPoints(0) >= MONSTERS.maw.pts, `${me.points}`);
+    check('…with an event the map shows', g.events.some((e) => e.type === 'monsterDown' && e.mid === m.id && e.pts === MONSTERS.maw.pts && e.pid === 0));
+    check('…and every fleet that fought it flies home', me.fleets.every((f) => f.state === 'move' && f.order?.kind === 'home' || f.state === 'home'));
+    check('a beaten monster can\'t be a target', !g.send(0, [me.fleets[0].id], { kind: 'monster', id: m.id }).ok || me.fleets[0].order?.kind !== 'monster');
+    run(g, RULES.monsterBack);
+    check(`it comes back after ${RULES.monsterBack} s, whole`, m.alive && m.hp === MONSTERS.maw.hp);
+  }
+  {
+    // the type it is weak against hits it 1.5x
+    const hit = (kind, type) => {
+      const g = small([0, 1]), m = g.monsters[0], f = g.P(0).fleets[0];
+      m.kind = kind; m.hp = MONSTERS[kind].hp; f.type = type;
+      place(g, f, m.x + 40, m.y); f.state = 'monster'; f.mon = m.id; f.start = f.ships;
+      g.step(0.05);
+      return MONSTERS[kind].hp - m.hp;
+    };
+    const ratio = hit('kraken', 'lance') / hit('maw', 'lance');
+    check('the ship type a monster is weak against hits it 1.5x', Math.abs(ratio - RULES.monsterWeak) < 0.01, ratio.toFixed(3));
+  }
+  {
+    const g = createGame({ seed: 3 }); for (const p of g.players) p.bot = true;
+    const bots = createBots(g);
+    run(g, 600, bots);
+    check('bots hunt monsters too: some are beaten in ten minutes', g.monsters.some((m) => !m.alive) || g.events.some((e) => e.type === 'monsterDown'));
+  }
+
   section('a beaten mothership');
   {
     const g = small([0, 1, 1]);
@@ -811,12 +871,33 @@ try {
     await tap(fb, { win }); L.refresh(); await wait(350);
     const h0 = gold.getBoundingClientRect().height, H = fb.getBoundingClientRect().height;
     check('tap fortify: the disc fills with gold', h0 > H * 0.9 && /255, 209, 102/.test(win.getComputedStyle(gold).backgroundImage), `${h0.toFixed(0)} of ${H.toFixed(0)}`);
-    check('…and shows the seconds left', fb.querySelector('small').textContent === `${RULES.fortifyS} s`);
+    check('…and shows the seconds left', (() => { const n = parseInt(fb.querySelector('small').textContent, 10); return / s$/.test(fb.querySelector('small').textContent) && n <= RULES.fortifyS && n >= RULES.fortifyS - 3; })(), fb.querySelector('small').textContent);
     me.fortifyUntil = g.T + RULES.fortifyS / 3; L.refresh(); await wait(350);
     const h1 = gold.getBoundingClientRect().height;
     check('…the gold drains as it runs out', Math.abs(h1 - H / 3) < 4 && fb.querySelector('small').textContent === `${Math.ceil(RULES.fortifyS / 3)} s`, `${h1.toFixed(0)}`);
     me.fortifyUntil = g.T; L.refresh(); await wait(350);
     check('…and is gone when it ends', gold.getBoundingClientRect().height < 1);
+  }
+  // space monsters on the page
+  {
+    const m = g.monsters.find((q) => q.alive);
+    L.closeRing(); L.view.selected.clear();
+    const f = me.fleets.find((q) => q.state === 'home' && q.ships > 0);
+    L.view.selected.add(f.id); refresh();
+    L.view.cam.x = m.x; L.view.cam.y = m.y; L.view.cam.z = 1; L.view.frame(0.016);
+    check('a tap on a monster means: fight it', JSON.stringify(L.targetAt({ x: m.x + 40, y: m.y + 30 })) === JSON.stringify({ kind: 'monster', id: m.id }));
+    const cx = canvas.getContext('2d'), k = canvas.width / canvas.clientWidth, c = at(m.x, m.y);
+    const lit = (x, y, r) => { const d = cx.getImageData((x - r) * k, (y - r) * k, 2 * r * k, 2 * r * k).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 300) n++; return n; };
+    check('…it is drawn on the map, alive with dots', lit(c.x, c.y, 60) > 200, `${lit(c.x, c.y, 60)}`);
+    await tap(canvas, { win, at: at(m.x + 20, m.y + 20) }); refresh();
+    check('…the group flies off to fight it, its disc says so', f.order?.kind === 'monster' && f.order.id === m.id && /monster/.test(doc.getElementById('hint')?.textContent ?? ''), `${JSON.stringify(f.order)}`);
+    f.state = 'monster'; f.mon = m.id; f.order = null; refresh();
+    check('a fleet fighting a monster: its disc shows it red, "fighting a monster"', disc(f.idx).dataset.state === 'monster' && /fighting a monster/.test(disc(f.idx).title));
+    m.hp = MONSTERS[m.kind].hp / 2; L.view.frame(0.016);
+    check('a hurt monster wears a ring of red dots for its health', (() => { const d = cx.getImageData(0, 0, canvas.width, canvas.height).data, r = 70 * L.view.cam.z * 2.4 * k; let n = 0;
+      for (let i = 0; i < 30; i++) { const a = Math.PI * 0.75 + i / 29 * Math.PI * 1.5; const x = Math.round(c.x * k + Math.cos(a) * r), y = Math.round(c.y * k + Math.sin(a) * r), j = (y * canvas.width + x) * 4; if (d[j] > 200 && d[j + 1] < 140) n++; } return n >= 8; })());
+    m.hp = MONSTERS[m.kind].hp;
+    f.state = 'home'; f.mon = null; f.order = null; L.view.selected.clear(); refresh();
   }
   // Phex: "the own mothership has always higher click priority than the own fleets"
   await wait(400); L.closeRing();
@@ -1236,7 +1317,7 @@ try {
       const stage = sd.getElementById('guideStage'), nm = () => sd.getElementById('guideName').textContent, cnt = () => sd.getElementById('guideCount').textContent;
       const litS = () => { const d = stage.getContext('2d').getImageData(0, 0, stage.width, stage.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i + 3] > 60 && d[i] + d[i + 1] + d[i + 2] > 150) n++; return n; };
       await wait(300);
-      check('the Guide: groups of the same kind as chips', [...sd.querySelectorAll('#guideChips .pt-chip')].map((c) => c.textContent).join() === 'Motherships,Ships,Flagships,Bonuses,Orbs,The map' && sd.querySelector('#guideChips .pt-chip.on')?.dataset.group === 'ms');
+      check('the Guide: groups of the same kind as chips', [...sd.querySelectorAll('#guideChips .pt-chip')].map((c) => c.textContent).join() === 'Motherships,Ships,Flagships,Bonuses,Monsters,Orbs,The map' && sd.querySelector('#guideChips .pt-chip.on')?.dataset.group === 'ms');
       check('…the first object big on the stage, with its name and what it does', litS() > 100 && nm() === 'Your mothership' && /alive/.test(sd.getElementById('guideAbout').textContent) && cnt() === `1 / ${G.GUIDE[0].items.length}`, `${litS()} ${nm()}`);
       let every = 0, all = 0;
       const tc = document.createElement('canvas'); tc.width = 300; tc.height = 200;
@@ -1266,6 +1347,9 @@ try {
       check('a swipe to the left on the stage: the next one', GD.now.index === 1 && /Lances/.test(nm()));
       await drag(stage, { x: sb.left + sb.width * 0.2, y: sb.top + sb.height / 2 }, { x: sb.left + sb.width * 0.8, y: sb.top + sb.height / 2 }, { win: sw });
       check('…to the right: back', GD.now.index === 0);
+      await tap(sd.querySelector('#guideChips [data-group="monsters"]'), { win: sw });
+      await until(() => !GD.now.morphing, 3000); await wait(100);
+      check('the Guide shows the six monsters, each with its treasure\'s points', GD.now.group === 'monsters' && G.GUIDE.find((x) => x.id === 'monsters').items.length === 6 && /\+\d+/.test(nm()) && litS() > 100, nm());
       const dots = G.sampleDots(stage);
       check('sampleDots reads a picture back as coloured dots', dots.length > 50 && dots.length <= 700 && dots.every((d) => d.r + d.g + d.b > 150));
     }

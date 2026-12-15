@@ -23,6 +23,7 @@ import { drawFleetPreview, FLAG_COLOUR, drawMothership, TEAM_LOOKS } from './loo
 import { BRAND } from '../../ui/brand.js';
 import { dotIcon } from './icons.js';
 import { createGuide } from './guide.js';
+import { MONSTER_COLOUR } from './monsters.js';
 
 const q = new URLSearchParams(location.search);
 const TEST = q.has('test');
@@ -81,7 +82,7 @@ for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 dotIcon($('brk'), 'breaker');
 
 // ---------- the sidebar ----------
-const STATE_WORD = { home: 'home', move: 'flying', hold: 'waiting', battle: 'fight' };
+const STATE_WORD = { home: 'home', move: 'flying', hold: 'waiting', battle: 'fight', monster: 'fighting a monster' };
 let swipe = null;
 function buildSide() {
   const side = $('side');
@@ -387,9 +388,9 @@ function updateSkills() {
   $('sk-fortify').classList.toggle('live', g.T < p.fortifyUntil);
   // Phex: "fortify icon needs a gold fill when activated and fill has to decrease to
   // indicate how long it's active"
-  const fortLeft = Math.max(0, p.fortifyUntil - g.T);
+  const fortLeft = Math.min(RULES.fortifyS, Math.max(0, p.fortifyUntil - g.T));
   $('sk-fortify').style.setProperty('--fill', (fortLeft / RULES.fortifyS).toFixed(3));
-  $('sk-fortify').querySelector('small').textContent = fortLeft > 0 ? `${Math.ceil(fortLeft)} s` : `${p.fortifyN}x`;
+  $('sk-fortify').querySelector('small').textContent = fortLeft > 0 ? `${Math.min(RULES.fortifyS, Math.ceil(fortLeft))} s` : `${p.fortifyN}x`;
   $('sk-double').classList.toggle('used', p.doubleN <= 0 && !p.double);
   $('sk-double').classList.toggle('live', !!p.double);
   $('sk-double').querySelector('small').textContent = `${p.doubleN}x`;
@@ -489,12 +490,14 @@ export function targetAt(w) {
   if (fl) return fl.battle ? { kind: 'battle', id: fl.battle } : { kind: 'fleet', id: fl.id };
   const b = nearest(g.battles, w, px(130));
   if (b) return { kind: 'battle', id: b.id };
+  const mon = nearest(g.monsters.filter((x) => x.alive), w, px(150));
+  if (mon) return { kind: 'monster', id: mon.id };
   const bonus = nearest(g.bonuses.filter((x) => x.active), w, px(70));
   if (bonus) return { kind: 'bonus', id: bonus.id };
   return { kind: 'point', x: w.x, y: w.y };
 }
 const lastOwnTap = { id: null, t: 0 };
-const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', point: 'flying there' };
+const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', monster: 'off to fight the monster', point: 'flying there' };
 
 function tapMap(sx, sy) {
   const w = view.toWorld(sx, sy);
@@ -825,6 +828,8 @@ function drawMini(t) {
   // the no-teleport rings, faint
   const ring = (x, y, rr, n, col, a, sz = 0.6) => { for (let i = 0; i < n; i++) { const q = i / n * 6.283; dot(x + Math.cos(q) * rr * k, y + Math.sin(q) * rr * k, sz, col, a); } };
   for (const z of g.zones) ring(X(z.x), Y(z.y), Math.max(2, z.r * s), 10, MC['mood-amber'], 0.45);
+  // monsters: a red dot in a ring of their colour
+  for (const m of g.monsters) if (m.alive) { ring(X(m.x), Y(m.y), 2.6, 6, MONSTER_COLOUR[m.kind], 0.8, 0.5); dot(X(m.x), Y(m.y), 1.1, MC.bad, 0.9); }
   // battles: a white dot that throbs
   for (const b of g.battles) dot(X(b.x), Y(b.y), 1.6 + 0.6 * Math.sin(t * 6), '#eaf0ff', 0.85);
   // motherships

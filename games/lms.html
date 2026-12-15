@@ -54,14 +54,14 @@
   #side .fl .no { position: absolute; top: -3px; left: -3px; width: 16px; height: 16px; border-radius: 50%; background: var(--night-800);
     border: 1px solid var(--rim-strong); font: 600 10px/14px var(--font-text); color: var(--ink-muted); }
   #side .fl.sel { border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); }
-  #side .fl[data-state=battle] { border-color: var(--bad); }
+  #side .fl[data-state=battle], #side .fl[data-state=monster] { border-color: var(--bad); }
   #side .fl.fast { box-shadow: 0 0 10px var(--mood-amber); }
   #side .fl.empty { opacity: .45; }
   /* what the fleet does, as a dot on the rim instead of a word: none at home */
   #side .st { position: absolute; bottom: -3px; right: -3px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--night-800); background: transparent; }
   #side .fl[data-state=move] .st { background: var(--dot); box-shadow: var(--glow-dot); }
   #side .fl[data-state=hold] .st { background: var(--dot-soft); }
-  #side .fl[data-state=battle] .st { background: var(--bad); }
+  #side .fl[data-state=battle] .st, #side .fl[data-state=monster] .st { background: var(--bad); }
   #side .fl[data-state=retreat] .st { background: var(--mood-lilac); }
   #side .fl[data-state=home] .st { display: none; }
   #sideTop { display: flex; gap: 6px; margin-bottom: 2px; }
@@ -305,7 +305,7 @@
     <div class="foot" id="setupFoot"><button class="pt-btn game" id="go">Start</button></div>
     <section class="tab" data-tab="play" role="tabpanel" hidden>
       <p>You (<b style="color: var(--mood-mint)">Mint</b>) and your team against three other teams: pick how many a team, from 2 to 100. The map grows with them. Keep your mothership alive: the last team standing wins, or the most points when the clock runs out.</p>
-      <p><b>Tap a fleet</b> (its disc on the right, or the fleet on the map): the view goes there and its ring opens: 🎯 send just it, ⌂ home, ⤺ retreat, ⚡ speed up, ✓ add it to the group. A tap on a disc also puts that fleet in the group, <b>two quick taps</b> take it out, and a <b>long tap</b> picks only that fleet. <b>Swipe along the discs</b> on the right to pick a group (or All), then <b>tap the map</b>: an enemy fleet or mothership to attack, a fight to join, a bonus to fetch, your mothership to come home, anywhere to fly there. Drag to look round, pinch to zoom.</p>
+      <p><b>Tap a fleet</b> (its disc on the right, or the fleet on the map): the view goes there and its ring opens: 🎯 send just it, ⌂ home, ⤺ retreat, ⚡ speed up, ✓ add it to the group. A tap on a disc also puts that fleet in the group, <b>two quick taps</b> take it out, and a <b>long tap</b> picks only that fleet. <b>Swipe along the discs</b> on the right to pick a group (or All), then <b>tap the map</b>: an enemy fleet or mothership to attack, a fight to join, a monster to fight, a bonus to fetch, your mothership to come home, anywhere to fly there. Drag to look round, pinch to zoom.</p>
       <div class="types" id="types"></div>
       <p>A beaten fleet comes home with half its ships. <b>⤺</b> retreats: home in 3 s for 10% of the ships. Ships come home to fill up from the reserve; more arrive every 2 minutes.</p>
       <p>Everyone starts somewhere random. Your mothership may <b>🌀 teleport</b> once now, then it recharges.</p>
@@ -315,6 +315,7 @@
       <p><b>⛶</b> on the left goes fullscreen (Start does too). <b>🛰</b> takes you back to your mothership, <b>🎯</b> to your team's last attack or defense ask. The <b>minimap</b> in the corner shows the whole map: tap or drag it to look there.</p>
       <p>A teammate's ask shows the mothership at stake with <b>🛡</b> (defend) or <b>⚔</b> (attack). Its <b>🎯</b> looks there, marks him in amber and shows how far he is. Red dots flash round the screen while your own mothership is attacked; lava stays round it once it is destroyed.</p>
       <p>Bonuses lie in amber rings where no one can teleport, behind rocks: ✚ ships, ♥ repair, ↻ recharge, ✦ overcharge. The ones with a ring of colours (TEAM) give it to your whole team.</p>
+      <p><b>Space monsters</b> guard amber treasures out in the open. Tap one to send your group at it. Beat it and your team gets the treasure's points (110 to 160). Ships it shoots down are not lost: they come back whole when the fleet gets home. A beaten monster returns after 3 minutes. Each one has a ship type that hits it 1.5x: see the Guide.</p>
       <p>Orbs lie loose on the map: <b style="color: var(--mood-mint)">⬢</b> a fortify charge, <b style="color: var(--mood-amber)">×2</b> a double-points charge, a <b style="color: var(--mood-lilac)">lilac orb</b> with a flagship's sign gives the fleet that takes it that modifier too, for 90 s.</p>
     </section>
     <section class="tab" data-tab="guide" role="tabpanel" hidden>
