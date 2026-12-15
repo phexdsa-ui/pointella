@@ -1190,18 +1190,35 @@ try {
     let lit = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 60) lit++;
     check('…the picture is drawn', lit > 20, `${lit} px`);
     // Phex: "the help request is overlapping, we need a HUD grid": each part in its own cell, on a phone lying and standing
-    const hudParts = ['top', 'side', 'skills', 'cams', 'minimap', 'asks'];
-    for (const [w, h] of [[820, 390], [412, 800], [360, 680]]) {
+    const hudParts = ['top', 'side', 'skills', 'cams', 'minimap', 'asks', 'homeAll', 'boostAll', 'all', 'chatBar'];
+    for (const [w, h] of [[820, 390], [882, 411], [412, 800], [360, 680]]) {
       frame.style.width = w + 'px'; frame.style.height = h + 'px';
       win.dispatchEvent(new win.Event('resize')); await wait(150);
       const boxes = hudParts.map((id) => [id, doc.getElementById(id).getBoundingClientRect()]);
       const clash = [];
       for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
         const [a, A] = boxes[i], [b, B] = boxes[j];
-        if (A.left < B.right - 1 && B.left < A.right - 1 && A.top < B.bottom - 1 && B.top < A.bottom - 1) clash.push(`${a}/${b}`);
+        // the minimap and ⌂ ⚡ All are round: they may share a box corner, not a spot
+        const round = ['minimap', 'homeAll', 'boostAll', 'all'];
+        if (round.includes(a) && round.includes(b)) {
+          if (Math.hypot((A.left + A.right - B.left - B.right) / 2, (A.top + A.bottom - B.top - B.bottom) / 2) < (A.width + B.width) / 2 - 1) clash.push(`${a}/${b}`);
+        } else if (A.left < B.right - 1 && B.left < A.right - 1 && A.top < B.bottom - 1 && B.top < A.bottom - 1) clash.push(`${a}/${b}`);
       }
       const out = boxes.filter(([, r]) => r.left < -1 || r.top < -1 || r.right > w + 1 || r.bottom > h + 1).map(([id]) => id);
       check(`HUD grid at ${w}×${h}: the ask, camera, fleets, skills, minimap and top bar never overlap, all on screen`, !clash.length && !out.length, clash.concat(out.map((x) => x + ' off screen')).join(' '));
+      if (w > h) {
+        // Phex's sketch: minimap in the top right corner, ⌂ ⚡ All round its lower left, the fleets on the right edge
+        // under it, the skills moved right next to them, the chat line 2/5 wide at the bottom left
+        const r = Object.fromEntries(boxes), mc = { x: (r.minimap.left + r.minimap.right) / 2, y: (r.minimap.top + r.minimap.bottom) / 2 };
+        const round = ['homeAll', 'boostAll', 'all'].every((id) => { const b = r[id], x = (b.left + b.right) / 2, y = (b.top + b.bottom) / 2;
+          return x < mc.x && y > mc.y - 5 && Math.hypot(x - mc.x, y - mc.y) < r.minimap.width / 2 + 30; });
+        check(`${w}×${h}: the minimap sits in the top right corner, ⌂ ⚡ All round its lower left`, r.minimap.right > w - 12 && r.minimap.top < 12 && round,
+          `map ${r.minimap.right | 0},${r.minimap.top | 0}`);
+        check(`${w}×${h}: the fleets run down the right edge under it`, r.side.right > w - 12 && r.side.top >= r.minimap.bottom);
+        check(`${w}×${h}: the skills sit right, next to the fleets; the chat line takes 2/5 at the left`,
+          r.side.left - r.skills.right < 80 && r.chatBar.left < 12 && Math.abs(r.chatBar.width - w * 0.4) < 12 && r.chatBar.bottom > h - 14,
+          `gap ${r.side.left - r.skills.right | 0}, chat ${r.chatBar.width | 0}`);
+      }
     }
     frame.style.width = ''; frame.style.height = ''; win.dispatchEvent(new win.Event('resize')); await wait(150);
     const looks = ask.querySelectorAll('button');

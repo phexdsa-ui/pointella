@@ -93,7 +93,12 @@ dotIcon($('brk'), 'breaker');
 
 // ---------- the chat (chat.js): your team's lines and the game's events ----------
 const chat = createChat({ box: $('chat'), bar: $('chatBar'),
-  onSend(text) { const ok = !!net?.chat(text); if (!ok) hint('Not connected: not sent'); return ok; } });
+  onSend(text, to) {
+    // offline (Phex missed the text line): it goes in your own tab; the bots don't read
+    if (!net) { chat.message({ pid: ME, name: g.P(ME).name, text, to }); return true; }
+    const ok = !!net.chat(text, to); if (!ok) hint('Not connected: not sent'); return ok;
+  },
+  onLook(x, y) { view.cam.x = x; view.cam.y = y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam(); } });
 $('chatBar').addEventListener('click', () => chat.toggle(true));
 $('chatClose').addEventListener('click', () => chat.toggle(false));
 
