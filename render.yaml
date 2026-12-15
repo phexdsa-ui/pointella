@@ -37,3 +37,34 @@ services:
       - key: NODE_ENV
         value: production
       # Extra allowed origins: add ORIGINS (comma-separated) in the dashboard.
+
+  # The dev server: main's newest version, for trying things before a release.
+  # Its page: https://pointella-lms-dev.onrender.com/
+  - type: web
+    name: pointella-lms-dev
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: cd server && npm ci --omit=dev
+    startCommand: cd server && npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - server/**
+        - games/lms/**
+        - games/lms.html
+        - ui/**
+        - src/**
+    envVars:
+      - key: NODE_VERSION
+        value: "22.12.0"
+      - key: HOST
+        value: 0.0.0.0
+      - key: MAX_SEATS
+        value: "200"
+      - key: SEAL_KEY
+        generateValue: true
+      - key: NODE_ENV
+        value: production
