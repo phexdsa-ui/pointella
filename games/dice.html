@@ -367,6 +367,7 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {SHAPES as HEAD_SHAPES,headShape} from './head-shapes.js';
 import {startDiceUpdate} from './dice-update.js';
 import {createPlayfield} from './playfield.js';
+import {FX_FIRST,FX_THEMES,FX_HOOKS,FX_UNIFORMS,FX_GLSL_FN,FX_GLSL,fxUniformValues,printCentres,createDiceFx} from './dice-fx.js';
 const envFor=r=>{const p=new THREE.PMREMGenerator(r),t=p.fromScene(new RoomEnvironment(),.04).texture;p.dispose();return t};
 const $=id=>document.getElementById(id);
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -563,6 +564,9 @@ const THEMES=[
   bg:(g,s)=>{fill(g,s,'#020309');fxSprinkle(g,s,['#ff2a1a','#7a0a05'],14)},edge:(g,pts,s)=>dotEdge(g,pts,s,'#ff2a1a')},
  {id:'prism',dark:true,points:true,fx:15,name:'Prism',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,rim:'#ff3a2a',night:'#3a3d4a',lite:'#ffffff',every:3,
   bg:(g,s)=>{fill(g,s,'#020309');fxSprinkle(g,s,['#ff3a2a','#3dff5a','#6b6f80'],15)},edge:(g,pts,s)=>dotEdge(g,pts,s,'#ff3a2a')},
+ // Phex 2026-12-15: "do them all" - the animated dice from the mockups, alive while they wait, fly and land (games/dice-fx.js)
+ ...FX_THEMES.map(t=>({id:t.id,dark:true,points:true,fx:t.fx,name:t.name,ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,rim:t.rim,night:t.night,lite:t.lite,every:3,
+  bg:(g,s)=>{fill(g,s,'#020309');fxSprinkle(g,s,t.cols,t.fx)},edge:(g,pts,s)=>dotEdge(g,pts,s,t.rim)})),
  {id:'dots',dark:true,points:true,name:'Pointella Dots',ink:'#1d3a78',dots:true,glow:.3,rough:.9,dim:.16,
   bg:(g,s)=>{fill(g,s,'#020309');shade(g,s,.02,.4)},
   edge:(g,pts,s)=>dotEdge(g,pts,s,'#1b2647')},
@@ -627,13 +631,14 @@ function polyD(P,u,v){let m=9;for(let i=0;i<P.length;i++){const [ax,ay]=P[i],[bx
 function fxSprinkle(g,s,cols,seed){const r=rng(seed*131);for(let i=0;i<70;i++){const x=r()*s,y=r()*s,rad=s*(.008+r()*.016);g.fillStyle=cols[i%cols.length];g.globalAlpha=.35+r()*.65;g.beginPath();g.arc(x,y,rad,0,7);g.fill()}g.globalAlpha=1}
 function dotGeo(T,th){th=th||{};const key=tkey(T,'dots')+'|'+(th.id||'dots');if(dotGeoCache[key])return dotGeoCache[key];const every=th.every||6;
  const S=shape(T.shape),G=S.geo,P=G.attributes.position,N=G.attributes.normal,U=G.attributes.uv,I=G.index,M=256;
- const pos=[],nor=[],col=[],size=[],ph=[],spk=[],kind=[],r=rng(T.faces.length*97+T.shape.length);
+ const pos=[],nor=[],col=[],size=[],ph=[],spk=[],kind=[],fac=[],r=rng(T.faces.length*97+T.shape.length);let pStep=0;
  const groups=G.groups.length?G.groups:[{start:0,count:I?I.count:P.count,materialIndex:0}];
  const vi=j=>I?I.getX(j):j,a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
  // Phex: Print and Colour still count with this theme: Print colours the shining prints, Colour the borders;
  // the body stays dark (black or white keep the face's blue light)
  const tone=(h,def)=>{if(!h)return new THREE.Color(def);const c=new THREE.Color(h),hsl={};c.getHSL(hsl);return hsl.s<.15?new THREE.Color(def):c};
- const glow=th.lite&&(!T.ink||/^#?(?:fff|ffffff)$/i.test(T.ink)||T.ink=='#1d3a78')?new THREE.Color(th.lite):T.ink&&!/^#?(?:fff|ffffff)$/i.test(T.ink)?(()=>{const c=new THREE.Color(T.ink),h={};c.getHSL(h);return h.l<.25?new THREE.Color('#d6e6ff'):c.multiplyScalar(1.3)})():new THREE.Color('#d6e6ff'),
+ const darkInk=c=>{const h={};new THREE.Color(c).getHSL(h);return h.l<.25};
+ const glow=th.lite&&(!T.ink||/^#?(?:fff|ffffff)$/i.test(T.ink)||T.ink=='#1d3a78'||(th.fx>=FX_FIRST&&darkInk(T.ink)))?new THREE.Color(th.lite):T.ink&&!/^#?(?:fff|ffffff)$/i.test(T.ink)?(()=>{const c=new THREE.Color(T.ink),h={};c.getHSL(h);return h.l<.25?new THREE.Color('#d6e6ff'):c.multiplyScalar(1.3)})():new THREE.Color('#d6e6ff'),
   rim=th.fx?new THREE.Color(th.rim):tone(T.body,th.rim||'#5d9cff'),   // the moving themes keep their own colours
  night=new THREE.Color(th.night||'#22345f');
  groups.forEach(gr=>{const k=gr.materialIndex,F=S.faces[k];if(!F)return;
@@ -642,7 +647,7 @@ function dotGeo(T,th){th=th||{};const key=tkey(T,'dots')+'|'+(th.id||'dots');if(
   for(let j=gr.start;j<gr.start+gr.count;j+=3){const ids=[vi(j),vi(j+1),vi(j+2)];a.fromBufferAttribute(P,ids[0]);b.fromBufferAttribute(P,ids[1]);c.fromBufferAttribute(P,ids[2]);
    const t3=b.clone().sub(a).cross(c.clone().sub(a)).length()/2,uv=ids.map(i=>[U.getX(i),U.getY(i)]),t2=Math.abs((uv[1][0]-uv[0][0])*(uv[2][1]-uv[0][1])-(uv[2][0]-uv[0][0])*(uv[1][1]-uv[0][1]))/2;
    if(t2<1e-9)continue;A3+=t3;A2+=t2;tris.push({ids,uv})}
-  if(!A2)return;const ws=Math.min(DOT_STEP,Math.sqrt(A3)/24),cs=ws/Math.sqrt(A3/A2),st=cs/2,rh=st*.866,seen=new Set(); // Phex: more resolution for the prints: they use a grid twice as fine
+  if(!A2)return;const ws=Math.min(DOT_STEP,Math.sqrt(A3)/24),cs=ws/Math.sqrt(A3/A2),st=cs/2,rh=st*.866,seen=new Set();pStep=Math.max(pStep,ws/2); // Phex: more resolution for the prints: they use a grid twice as fine
   tris.forEach(({ids,uv})=>{const [p0,p1,p2]=uv,d=(p1[1]-p2[1])*(p0[0]-p2[0])+(p2[0]-p1[0])*(p0[1]-p2[1]);
    const v0=Math.min(p0[1],p1[1],p2[1]),v1=Math.max(p0[1],p1[1],p2[1]),u0=Math.min(p0[0],p1[0],p2[0]),u1=Math.max(p0[0],p1[0],p2[0]);
    for(let j=Math.ceil(v0/rh);j*rh<=v1;j++){const off=(j&1)*st/2;for(let i=Math.ceil((u0-off)/st);i*st+off<=u1;i++){const u=i*st+off,v=j*rh,key=i+','+j;if(seen.has(key))continue;
@@ -655,15 +660,20 @@ function dotGeo(T,th){th=th||{};const key=tkey(T,'dots')+'|'+(th.id||'dots');if(
     let cc,sz,sp;if(lum>.4){cc=Math.min(R,Gc,B)>190?glow:new THREE.Color(R/255,Gc/255,B/255).multiplyScalar(1.25);sz=ws*.68;sp=1}
     else if(edge){if((i&1)||(j&1))continue;cc=rim;sz=ws*1.15;sp=.85}
     else if(every<1||i%every||j%every)continue;else if(!th.fx&&r()<.05){cc=new THREE.Color(MOOD[Math.floor(r()*MOOD.length)]).multiplyScalar(.6);sz=ws;sp=.4}else{cc=night;sz=ws*.8;sp=0}
-    pos.push(q.x,q.y,q.z);nor.push(n.x,n.y,n.z);col.push(cc.r,cc.g,cc.b);size.push(sz);ph.push(r());spk.push(sp);kind.push(lum>.4?2:edge?1:0)}}})});
+    pos.push(q.x,q.y,q.z);nor.push(n.x,n.y,n.z);col.push(cc.r,cc.g,cc.b);size.push(sz);ph.push(r());spk.push(sp);kind.push(lum>.4?2:edge?1:0);fac.push(k)}}})});
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
  g.setAttribute('aColor',new THREE.Float32BufferAttribute(col,3));g.setAttribute('aSize',new THREE.Float32BufferAttribute(size,1));g.setAttribute('aPhase',new THREE.Float32BufferAttribute(ph,1));g.setAttribute('aSpark',new THREE.Float32BufferAttribute(spk,1));g.setAttribute('aKind',new THREE.Float32BufferAttribute(kind,1));
+
+ // where the prints (pips, numbers) sit: the animated looks turn, open and grow round them (games/dice-fx.js)
+ const pc=printCentres(kind.map((kd,i)=>({x:pos[i*3],y:pos[i*3+1],z:pos[i*3+2],nx:nor[i*3],ny:nor[i*3+1],nz:nor[i*3+2],face:fac[i],print:kd===2})),pStep*1.2);
+ g.setAttribute('aCen',new THREE.Float32BufferAttribute(pc.cen,3));g.setAttribute('aCR',new THREE.Float32BufferAttribute(pc.cr,1));g.userData.pips=pc.pips;
  return dotGeoCache[key]=g}
-const dotMat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0},uPulse:{value:9},uScale:{value:600},uFx:{value:0}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
- vertexShader:`attribute vec3 aColor;attribute float aSize;attribute float aPhase;attribute float aSpark;attribute float aKind;uniform float uTime,uPulse,uScale,uFx;varying vec3 vC;varying float vA,vS;
+const dotMat=new THREE.ShaderMaterial({uniforms:{uTime:{value:0},uPulse:{value:9},uScale:{value:600},uFx:{value:0},...fxUniformValues(THREE)},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+ vertexShader:`attribute vec3 aColor;attribute float aSize;attribute float aPhase;attribute float aSpark;attribute float aKind;${FX_UNIFORMS}uniform float uTime,uPulse,uScale,uFx;varying vec3 vC;varying float vA,vS;
 float h1(float n){return fract(sin(n)*43758.5453);}
+${FX_GLSL_FN}
 void main(){float k=exp(-uPulse*2.5),tw=1.-aSpark*.4*(.5+.5*sin(uTime*(1.5+aPhase*2.5)+aPhase*40.)),w=k*sin(uPulse*16.-aPhase*4.)*.03;
- vec3 p=position,off=vec3(0.),c=aColor*(tw+k*1.1);float t=uTime,sz=1.,body=1.-step(.5,aKind),edge=step(.5,aKind)*(1.-step(1.5,aKind)),prt=step(1.5,aKind);int fx=int(uFx+.5);
+ vec3 p=position,off=vec3(0.),c=aColor*(tw+k*1.1);float t=uTime,sz=1.,body=1.-step(.5,aKind),edge=step(.5,aKind)*(1.-step(1.5,aKind)),prt=step(1.5,aKind);int fx=int(uFx+.5);float am=1.,see=0.,vk=1.;
  // Phex: more dot dice, "a full circle full of fancy animations" - each theme moves its dots its own way
  if(fx==1){float run=pow(max(0.,sin(dot(p,vec3(3.1,2.3,1.7))*2.-t*7.)),24.),fl=step(.9,h1(floor(t*14.)+aPhase*91.));c=c*(.45+.8*fl*edge)+vec3(.85,.93,1.)*(run*edge*2.2+prt*.3);sz=1.+run*edge*1.3;}
  else if(fx==2){float n=sin(p.x*3.1+t*.45)+sin(p.y*3.7-t*.35)+sin(p.z*2.9+t*.55)+sin((p.x+p.y)*4.-t*.3),hh=smoothstep(-.6,2.2,n);
@@ -687,13 +697,14 @@ void main(){float k=exp(-uPulse*2.5),tw=1.-aSpark*.4*(.5+.5*sin(uTime*(1.5+aPhas
  else if(fx==14){float x=sin(t*1.7)*.9,sc=exp(-pow((p.x-x)*4.,2.));c=c*.3+vec3(1.,.08,.04)*sc*(edge*2.4+body*1.4+prt*.8);sz=1.+sc*.8;}
  else if(fx==15){vec3 q=floor(p*3.5);float id=h1(dot(q,vec3(1.,7.,31.))+floor(t*2.5)),on=step(.55,id),run=pow(fract(dot(p,vec3(2.,1.3,.7))-t*1.2),6.);
   vec3 nc=mix(vec3(1.,.12,.05),vec3(.2,1.,.25),step(.5,h1(dot(q,vec3(3.,5.,11.)))));c=c*(body*.55+prt*.9+edge*.2)+nc*edge*on*(1.2+run*2.)+vec3(.5,.5,.55)*body*.25;sz=1.+edge*on*run*.9;}
+ ${FX_GLSL}
  vec4 mv=modelViewMatrix*vec4(p+off+normal*(.01+max(w,0.)),1.);gl_Position=projectionMatrix*mv;
- gl_PointSize=clamp(aSize*sz*uScale*(1.+aSpark*1.8)*(.9+k*.5)/-mv.z,1.5,48.);vC=c;vS=max(aSpark,fx>0?.35:0.);
- vA=smoothstep(-.05,.3,dot(normalize(normalMatrix*normal),normalize(-mv.xyz)));}`,
+ gl_PointSize=clamp(aSize*sz*uScale*(1.+aSpark*1.8)*(.9+k*.5)/-mv.z,1.5,48.);vC=c;vS=max(aSpark,fx>0?.35:0.)*vk;
+ vA=max(smoothstep(-.05,.3,dot(normalize(normalMatrix*normal),normalize(-mv.xyz))),see)*am;}`,
  fragmentShader:`varying vec3 vC;varying float vA,vS;void main(){float d=length(gl_PointCoord-.5)*2.,rc=mix(.9,.34,vS),core=smoothstep(rc,rc*.45,d),halo=vS*exp(-d*d*5.)*.6;
  float a=(core+halo)*vA;if(a<.01)discard;vec3 c=vC*(core+halo)+vec3(1.)*core*vS*.45;gl_FragColor=vec4(c*vA,a);}`});
 function dotsOnBefore(rd,sc,cam,geo,mat){rd.getDrawingBufferSize(v2);const u=mat.uniforms,d=this.parent&&this.parent.userData.d,n=performance.now();
- u.uScale.value=v2.y/(2*Math.tan((cam.fov||30)*Math.PI/360));u.uTime.value=n/1000;u.uPulse.value=d&&d.hitAt?Math.max(0,(n-d.hitAt)/1000):9;mat.uniformsNeedUpdate=true}
+ u.uScale.value=v2.y/(2*Math.tan((cam.fov||30)*Math.PI/360));u.uTime.value=n/1000;u.uPulse.value=d&&d.hitAt?Math.max(0,(n-d.hitAt)/1000):9;if(u.uFx.value>=FX_FIRST&&d&&d.body)fxUniforms(u,d);mat.uniformsNeedUpdate=true}
 // put the dot field on a die mesh (or take it off): only for the Pointella Dots theme
 function dress(mesh,T,thId){const old=mesh.getObjectByName('dots');if(old){mesh.remove(old);old.material.dispose()}
  const th=T&&resolve(T,thId);if(!T||!th.points)return;const pt=new THREE.Points(dotGeo(T,th),dotMat.clone());pt.material.uniforms.uFx.value=th.fx||0;pt.name='dots';pt.raycast=()=>{};pt.frustumCulled=false;pt.onBeforeRender=dotsOnBefore;mesh.add(pt)}
@@ -779,6 +790,44 @@ function fieldStep(dt){const lv=fieldLevel();if(field.level!==lv){field.level=lv
  fieldPrints(false);
  if(field.step(dt)){fieldUpload();dirty=true;fieldDrawn=true}else if(fieldDrawn){fieldUpload();dirty=true;fieldDrawn=false}}
 let fieldDrawn=false;
+
+// ---------- animated dice (games/dice-fx.js) ----------
+// The looks' own dots move in the dot shader, steered per die here; the loose dots (gas, petals,
+// popcorn, ink) are one cloud over the table. Only for the eye: no die's body moves, no result changes.
+const diceFx=createDiceFx(THREE);scene.add(diceFx.points);
+diceFx.points.onBeforeRender=(rd,sc,cam)=>{rd.getDrawingBufferSize(v2);diceFx.points.material.uniforms.uScale.value=v2.y/(2*Math.tan((cam.fov||30)*Math.PI/360))};
+const fxQ=new THREE.Quaternion(),fxV=new THREE.Vector3();
+let fxPtr=null,fxAlive=0;
+table.addEventListener('pointermove',e=>{fxPtr=floorAt(e.clientX,e.clientY)});
+table.addEventListener('pointerdown',e=>{fxPtr=floorAt(e.clientX,e.clientY)});
+table.addEventListener('pointerleave',()=>{fxPtr=null});
+const noFx={emit(){}};
+function fxHooks(d){if(d.aside||d.inTower)return null;const th=resolve(d.T);return th.fx>=FX_FIRST?(FX_HOOKS[th.id]||{}):null}
+// a die's moments: in flight, landed (its result is final: locked), how long ago
+function fxStep(now,dt){
+ dice.forEach(d=>{const s=d.fxs||(d.fxs={st:{},land:99,roll:0}),lk=!!d.locked,fly=!lk&&rolling&&!d.aside&&!d.inTower;
+  if(fly&&!s.fly)s.throwAt=now;
+  let landed=false;if(lk&&s.lk===false)landed=true;   // a die found lying at the start does not land
+  if(lk&&s.lk!==true)s.landAt=landed?now:-1e9;
+  s.lk=fly?false:lk?true:s.lk===undefined?undefined:false;s.fly=fly;
+  const h=fxHooks(d);if(!h){fxShow(d,true);return}
+  const sp=fly?Math.min(1,(d.body.velocity.length()+d.body.angularVelocity.length()*d.S.R)/4):0;   // in flight: as much as it moves
+  s.roll+=(sp-s.roll)*Math.min(1,dt*6);s.land=fly?-1:lk?Math.min(99,(now-s.landAt)/1000):99;if(window.__fxFreeze!=null&&lk)s.land=window.__fxFreeze;
+  const v=fxView(d,s,now),em=reduceMotion.matches?noFx:diceFx;
+  if(h.tick)h.tick.call(h,em,v,dt);if(landed&&h.land)h.land.call(h,em,v);fxShow(d,!(h.hide&&h.hide(v)))});
+ const n=diceFx.step(dt);if(n||fxAlive){dirty=true}fxAlive=n}
+// a body that should not show (a ghost, a die crumbling or flying apart) draws nothing; its dots still do
+const fxHideMat=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
+function fxShow(d,on){const m=d.mesh;if(on){if(m.material===fxHideMat){m.material=d._fxMat;m.castShadow=true;dirty=true}}else if(m.material!==fxHideMat){d._fxMat=m.material;m.material=fxHideMat;m.castShadow=false;dirty=true}}
+function fxView(d,s,now){const b=d.body;return{x:b.position.x,y:b.position.y,z:b.position.z,R:d.S.R,rolling:s.fly,landAgo:s.land,throwAgo:s.throwAt?(now-s.throwAt)/1000:99,t:now/1000,st:Object.assign(s.st,{roll:s.roll}),
+ val:d.face!=null?valueOf(d):null,pips:()=>fxPips(d)}}
+// the prints facing up, in the world
+function fxPips(d){const g=d.mesh.getObjectByName('dots')?.geometry,P=g&&g.userData.pips;if(!P)return[];const b=d.body;fxQ.set(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w);
+ return P.filter(p=>fxV.set(p.nx,p.ny,p.nz).applyQuaternion(fxQ).y>.6).map(p=>{fxV.set(p.x,p.y,p.z).applyQuaternion(fxQ);return{x:fxV.x+b.position.x,y:fxV.y+b.position.y,z:fxV.z+b.position.z,r:p.r}})}
+function fxUniforms(u,d){const b=d.body,s=d.fxs||{st:{}},st=s.st;fxQ.set(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w).invert();
+ u.uUp.value.set(0,1,0).applyQuaternion(fxQ);u.uBack.value.set(0,0,-1).applyQuaternion(fxQ);u.uR.value=d.S.R;u.uBot.value=Math.max(.01,b.position.y);
+ u.uRoll.value=s.roll||0;u.uLand.value=s.land??99;u.uSq.value=st.sq||0;u.uH.value=st.H??d.S.R*.2;u.uGear.value=st.gear||0;u.uJaw.value=st.jaw??.1;u.uBlink.value=st.blink||0;
+ if(fxPtr)u.uPtr.value.set(fxPtr.x-b.position.x,0,fxPtr.z-b.position.z).applyQuaternion(fxQ);else u.uPtr.value.copy(u.uUp.value).multiplyScalar(9)}
 
 // ---------- physics ----------
 const world=new CANNON.World({gravity:new CANNON.Vec3(0,-30,0),allowSleep:true});
@@ -1184,6 +1233,7 @@ function frameStep(now){
  if(tower.on||tower.q.length){towerStep(now);if(tower.q.length||now-tower.fall<400||now-tower.back<400)dirty=true}
  if(now-lastDots>33&&(tower.on||dice.some(d=>!d.aside&&d.mesh.children.length))){lastDots=now;dirty=true}
  fieldStep(dt);
+ fxStep(now,dt);
  drawPicks(now);
  if(dirty){dice.forEach(d=>{d.mesh.visible=!d.aside&&!d.inTower;d.mesh.position.copy(d.body.position);d.mesh.quaternion.copy(d.body.quaternion)});renderer.render(scene,camera);dirty=false;placeMarks()}
  }
@@ -1940,6 +1990,8 @@ function pickTheme(T){thFor=T;$('thH').textContent='Theme for '+T.name;const cur
  const step=()=>{if(i>=cards.length||thFor!==T)return;const b=cards[i++];b.querySelector('img').src=preview(T,b.dataset.th);requestAnimationFrame(step)};requestAnimationFrame(step)}
 $('thGrid').addEventListener('click',e=>{const b=e.target.closest('.tcard');if(!b)return;const T=thFor;
  if(T.std||T.builtin){store.themes=store.themes||{};store.themes[T.id]=b.dataset.th}else T.theme=b.dataset.th;
+ // the picked card shows its picture now, not when the list's turn comes (13 animated looks made the list long)
+ const im=b.querySelector('img');if(!im.getAttribute('src'))im.src=preview(T,b.dataset.th);
  save();[...$('thGrid').children].forEach(c=>c.setAttribute('aria-pressed',c===b));renderSet()});
 $('thDone').addEventListener('click',()=>{thFor=null;close('themeSheet')});
 
@@ -2098,7 +2150,7 @@ else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playi
 new ResizeObserver(()=>{layout();if(dice.length)marks()}).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
-window.__dice={get box(){return box},SFX,field,fieldPts,fieldTags,fieldLevel,toggleTurn,HEAD_SHAPES,headShape,setHeadShape,applyHeadLook,openHeadRing,closeHeadRing,get hring(){return hring},get headNow(){return HD},drawHeadPicture,mouthNow,variantOf,HEAD_LOOKS,nextHeadLook,buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
+window.__dice={get box(){return box},SFX,diceFx,fxPips:d=>fxPips(d),field,fieldPts,fieldTags,fieldLevel,toggleTurn,HEAD_SHAPES,headShape,setHeadShape,applyHeadLook,openHeadRing,closeHeadRing,get hring(){return hring},get headNow(){return HD},drawHeadPicture,mouthNow,variantOf,HEAD_LOOKS,nextHeadLook,buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
 </script>
 </body>
 </html>
