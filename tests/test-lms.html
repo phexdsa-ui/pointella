@@ -1197,6 +1197,17 @@ try {
     check('no errors in the setup page', !(sw.caught ?? []).length);
     sf.remove();
   }
+  // Phex: "set the default to 25": a real game starts with 25 a team (the test pages keep 4)
+  {
+    const pf = document.createElement('iframe');
+    pf.src = '../games/lms.html?test&setup&team=play';
+    document.body.append(pf);
+    await until(() => pf.contentWindow?.__lms && pf.contentDocument.querySelectorAll('#setup .srow').length === 5, 15000);
+    const pd = pf.contentDocument, P = pf.contentWindow.__lms;
+    const lit = [...pd.querySelectorAll('#teamPresets .pt-chip.on')].map((b) => b.dataset.n).join();
+    check('a game outside the tests starts with 25 a team: 100 motherships, slider and quick pick 25', P.g.players.length === 100 && pd.getElementById('teamN').value === '25' && pd.getElementById('teamNOut').textContent === '25' && lit === '25' && /100 motherships/.test(pd.getElementById('teamAbout').textContent));
+    pf.remove();
+  }
 } catch (e) {
   check(`no exception (${e.message})`, false, e.stack);
 }

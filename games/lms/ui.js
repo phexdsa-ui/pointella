@@ -36,7 +36,10 @@ let running = false, mode = null, speed = 1;
 let hintTimer = 0;
 const seenHelp = new Set();
 
-let teamSize = RULES.teamSize, seedNow = 0;
+// Phex: "set the default to 25" (players a team: 100 motherships). The test pages keep the rules' 4 unless they ask with ?team=<n> or ?team=play
+const PLAY_TEAM = 25;
+const teamAsked = q.get('team');
+let teamSize = Math.max(RULES.minTeam, Math.min(RULES.maxTeam, teamAsked === 'play' || (!TEST && !teamAsked) ? PLAY_TEAM : Number(teamAsked) || RULES.teamSize)), seedNow = 0;
 function newGame(seed, setup = SETUP, size = teamSize) {
   seedNow = seed; teamSize = size;
   g = createGame({ seed, setup, teamSize: size });
