@@ -10,7 +10,10 @@
 //   drawRock(g, x, y, R, t, seed)                      a lumpy lit Sand boulder
 //   drawBonus(g, x, y, R, t, icon, { team, active })   a Black hole gem, the prize in its eye
 //   drawItem(g, x, y, R, t, icon, colour)             a loose item: a bobbing lit orb with its icon
-//   drawFlagship(g, x, y, s, colour, heading, kind, t) a fleet's flagship: a big ship in a ring of dots
+//   drawShipHD(g, x, y, s, colour, dir, kind, t, i)    a hi-res ship: a lit hull of 100-200 dots, an engine glow
+//   drawFlagship(g, x, y, s, colour, dir, flag, t)     a flagship's own hull and its modifier, alive
+//   drawFleetPreview(g, w, h, t, type, flag, colour)   a whole fleet with its flagship (the setup's tiles)
+//   formation(type, i, n), FLAG_AT, FLAG_COLOUR, hull(kind)
 //   drawPopcorn(g, x, y, s, u, colour, n)              a kill's puff, u 0..1 through it
 //   drawBolt(g, ax, ay, bx, by, s, t, colour)          the Lances' volley: a forked bolt of dots
 //   drawSpikes(g, x, y, r, s, t, k)                    the Wards' magnet fluid round a ring
@@ -263,14 +266,120 @@ export function drawItem(g, x, y, R, t, icon, colour) {
   g.fillText(icon, x, yy + R * 0.05);
 }
 
-// a fleet's flagship: a bigger lit ship with a turning ring of dots (its modifier)
-export function drawFlagship(g, x, y, s, colour, heading, kind, t) {
-  const base = hex(colour);
-  if (s < 3) { g.fillStyle = rgba(mix(base, WHITE, 0.45)); g.beginPath(); dotP(g, x, y, Math.max(1.6, s * 0.8)); g.fill(); return; }
-  drawShip(g, x, y, s * 1.9, colour, heading, kind);
-  const m = 10, r = s * 1.5;
-  g.fillStyle = rgba(mix(base, WHITE, 0.6), 0.85);
-  g.beginPath();
-  for (let i = 0; i < m; i++) { const a = i / m * TAU + t * 1.5; dotP(g, x + Math.cos(a) * r, y + Math.sin(a) * r, Math.max(0.7, s * 0.12)); }
-  g.fill();
+// ---------- hi-res ships and flagships (Phex: "give fleets and flagships a highres version") ----------
+// Where ship i of n sits in its fleet's constellation (forward is +x), in world units.
+export function formation(type, i, n) {
+  if (type === 'dart') {           // an arrowhead: rows of 1, 2, 3, ...
+    let row = 0, first = 0;
+    while (first + row + 1 <= i) { first += row + 1; row++; }
+    return [14 - row * 8, (i - first - row / 2) * 8];
+  }
+  if (type === 'lance') {          // a block four wide
+    const row = Math.floor(i / 4), col = i % 4;
+    return [16 - row * 8, (col - 1.5) * 7];
+  }
+  const a = (i / Math.max(1, n)) * Math.PI * 2, r = 10 + n * 0.7;   // a ring
+  return [Math.cos(a) * r, Math.sin(a) * r];
+}
+// where the flagship rides: behind Darts and Lances, in the middle of the Wards' ring
+export const FLAG_AT = Object.freeze({ dart: [-27, 0], lance: [-16, 0], ward: [0, 0] });
+// the colour of each modifier's effect
+export const FLAG_COLOUR = Object.freeze({ shift: C['mood-lilac'], pierce: C.paper ?? '#f4f8ff', guard: C['mood-mint'], jam: C['mood-sky'], burst: C['mood-amber'] });
+
+// A hull is a cloud of surface points [x, y, nx, ny, nz] in ship units, nose along +x, z toward the viewer.
+const hullCache = {};
+export function hull(kind) {
+  if (hullCache[kind]) return hullCache[kind];
+  const out = [];
+  const ell = (n, sx, sy, sz, ox = 0, oy = 0) => { for (const q of fib(n)) { if (q[2] < -0.1) continue; const nx = q[0] / sx, ny = q[1] / sy, nz = q[2] / sz, l = Math.hypot(nx, ny, nz); out.push([ox + q[0] * sx, oy + q[1] * sy, nx / l, ny / l, nz / l]); } };
+  // a swept wing as tidy rows of dots
+  const wing = (rows, len, span, x0, gap = 0.16) => { for (let r = 0; r <= rows; r++) { const u = r / rows, w = span * u, m = Math.max(1, Math.round(w / gap)); for (let k = 0; k <= m; k++) { const v = k / m * 2 - 1, l = Math.hypot(v * 0.35, 0.94); out.push([x0 - u * len, v * w, 0, v * 0.35 / l, 0.94 / l]); } } };
+  if (kind === 'dart') { wing(6, 1.0, 0.7, 0.3); ell(70, 0.95, 0.2, 0.28, 0.1); }
+  else if (kind === 'lance') { ell(150, 1.5, 0.26, 0.26); ell(30, 0.22, 0.42, 0.2, -0.9, 0); }
+  else if (kind === 'ward') { ell(170, 0.85, 0.85, 0.32); ell(40, 0.32, 0.32, 0.35); }
+  else if (kind === 'shift') ell(260, 1.2, 0.7, 0.45);
+  else if (kind === 'pierce') { wing(5, 0.7, 0.55, -0.7, 0.14); ell(220, 2.2, 0.24, 0.24); }
+  else if (kind === 'guard') ell(300, 1.0, 1.0, 0.55);
+  else if (kind === 'jam') { ell(200, 0.95, 0.95, 0.18); ell(40, 0.18, 0.18, 0.6); }
+  else if (kind === 'burst') ell(280, 0.85, 0.85, 0.85);
+  out.sort((a, b) => a[4] - b[4]);   // back to front
+  return (hullCache[kind] = out);
+}
+export function drawHull(g, x, y, s, base, dir, kind, tint = null, dot = 0.075) {
+  const c = Math.cos(dir), sn = Math.sin(dir), r = s * dot;
+  for (const p of hull(kind)) litDot(g, x + (p[0] * c - p[1] * sn) * s, y + (p[0] * sn + p[1] * c) * s, r * (0.75 + 0.35 * p[4]), tint ? tint(p) : base, [p[2] * c - p[3] * sn, p[2] * sn + p[3] * c, p[4]]);
+}
+// one hi-res ship: a lit hull and an engine glow behind it
+export function drawShipHD(g, x, y, s, colour, dir, kind, t, i = 0) {
+  const base = typeof colour === 'string' ? hex(colour) : colour, sky = hex(C['mood-sky']), c = Math.cos(dir), sn = Math.sin(dir);
+  const back = kind === 'lance' ? 1.3 : kind === 'dart' ? 0.9 : 0;
+  if (back) {
+    glow(g, x - c * back * s, y - sn * back * s, s * 0.7, sky, 0.35 + 0.2 * Math.sin(t * 20 + i));
+    for (let k = 1; k < 4; k++) { g.fillStyle = rgba(sky, 0.5 - k * 0.12); g.beginPath(); dotP(g, x - c * (back + k * 0.35) * s, y - sn * (back + k * 0.35) * s, s * 0.09 * (1 - k / 5)); g.fill(); }
+  }
+  drawHull(g, x, y, s, base, dir, kind);
+}
+
+// a flagship and its modifier, alive. s: its size in px. s < 4: a bright dot
+export function drawFlagship(g, x, y, s, colour, dir, flag, t) {
+  const base = typeof colour === 'string' ? hex(colour) : colour, acc = hex(FLAG_COLOUR[flag] ?? C.ink), c = Math.cos(dir), sn = Math.sin(dir), W = [255, 255, 255];
+  if (s < 4) { g.fillStyle = rgba(mix(base, W, 0.45)); g.beginPath(); dotP(g, x, y, Math.max(1.6, s * 0.55)); g.fill(); return; }
+  glow(g, x, y, s * 2.4, acc, 0.18);
+  const dot = (px, py, r, col, a = 1) => { g.fillStyle = rgba(col, a); g.beginPath(); dotP(g, px, py, r); g.fill(); };
+  if (flag === 'shift') {          // two halves trade colours; a ring of arrow dots turns one way, then back
+    const k = 0.5 + 0.5 * Math.sin(t * 1.6), flip = Math.sin(t * 0.8) > 0 ? 1 : -1;
+    drawHull(g, x, y, s, base, dir, 'shift', (p) => (p[1] > 0 ? mix(base, acc, k) : mix(acc, base, k)));
+    for (let i = 0; i < 24; i++) {
+      const a = i / 24 * TAU + flip * t * 1.4, big = i % 6 === 0;
+      dot(x + Math.cos(a) * s * 1.7, y + Math.sin(a) * s * 1.7, s * (big ? 0.1 : 0.05), acc, big ? 1 : 0.55);
+      if (big) for (let j = 1; j < 3; j++) { const b = a - flip * j * 0.09; dot(x + Math.cos(b) * s * 1.7, y + Math.sin(b) * s * 1.7, s * 0.06 * (1 - j / 3), acc); }
+    }
+  } else if (flag === 'pierce') {  // a needle; a beam of dots runs ahead and punches through a shield arc
+    drawHull(g, x, y, s, base, dir, 'pierce', (p) => (p[0] > 1.7 ? W : base));
+    const u = (t * 0.9) % 1;
+    for (let i = 0; i < 26; i++) { const d = 2.3 + i * 0.22, a = Math.max(0, 1 - Math.abs(i / 26 - u) * 4); if (a > 0) dot(x + c * d * s, y + sn * d * s, s * 0.08 * (0.6 + a), mix(acc, W, 0.5), a); }
+    const ax = x + c * s * 6, ay = y + sn * s * 6, sky = hex(C['mood-sky']);
+    for (let i = 0; i < 22; i++) { const a = dir + Math.PI + (i / 21 - 0.5) * 1.6; if (Math.abs(i / 21 - 0.5) < 0.12 && u > 0.55) continue; dot(ax + Math.cos(a) * s * 1.2, ay + Math.sin(a) * s * 1.2, s * 0.06, sky, 0.7); }
+    if (u > 0.55) for (let i = 0; i < 8; i++) { const a = dir + (H(i) - 0.5) * 1.4, d = (u - 0.55) * s * 6 * (0.5 + H(i * 3)); dot(ax - c * s * 1.2 + Math.cos(a) * d, ay - sn * s * 1.2 + Math.sin(a) * d, s * 0.05, sky, 1 - (u - 0.55) * 2); }
+  } else if (flag === 'guard') {   // a dome under hex plates of dots; a hit lights a plate and slides off
+    drawHull(g, x, y, s, base, dir, 'guard');
+    const hit = (t * 0.7) % 1, side = Math.floor(t * 0.7) % 6;
+    for (let k = 0; k < 6; k++) {
+      const a0 = k / 6 * TAU + Math.PI / 6, a1 = (k + 1) / 6 * TAU + Math.PI / 6, lit = k === side ? Math.max(0, 1 - hit * 2.5) : 0;
+      for (let i = 0; i < 9; i++) { const u = i / 9, px = Math.cos(a0) * (1 - u) + Math.cos(a1) * u, py = Math.sin(a0) * (1 - u) + Math.sin(a1) * u; litDot(g, x + px * s * 1.55, y + py * s * 1.55, s * (0.07 + lit * 0.05), mix(acc, W, lit), [px * 0.5, py * 0.5, 0.7], lit); }
+      if (lit > 0) { const m = (a0 + a1) / 2; for (let j = 0; j < 6; j++) { const d = 1.8 + hit * 3 + j * 0.2, b = m + (j - 2.5) * 0.12; dot(x + Math.cos(b) * s * d, y + Math.sin(b) * s * d, s * 0.04, W, lit); } }
+    }
+  } else if (flag === 'jam') {     // a dish with a mast; waves of dots ripple out ahead
+    drawHull(g, x, y, s, base, dir, 'jam');
+    for (let w = 0; w < 3; w++) {
+      const u = (t * 0.6 + w / 3) % 1, R = s * (1.2 + u * 3.4);
+      for (let i = 0; i < 60; i++) { const a = dir + (i / 59 - 0.5) * 1.5, rr = R + Math.sin(i * 0.9 + t * 8) * s * 0.12; dot(x + Math.cos(a) * rr, y + Math.sin(a) * rr, s * 0.05, acc, (1 - u) * 0.8); }
+    }
+  } else {                         // burst: a core that swells, then throws shards out in two splashes
+    const p = (t % 2) / 2, swell = p < 0.6 ? p / 0.6 : 1 - (p - 0.6) / 0.4;
+    drawHull(g, x, y, s * (0.9 + 0.15 * swell), base, dir, 'burst', (q) => mix(base, acc, Math.max(0, q[4]) * swell));
+    for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + t * 0.5; for (let j = 0; j < 3; j++) litDot(g, x + Math.cos(a) * s * (1 + j * 0.22), y + Math.sin(a) * s * (1 + j * 0.22), s * (0.09 - j * 0.02), acc, [Math.cos(a) * 0.6, Math.sin(a) * 0.6, 0.5]); }
+    if (p > 0.6) { const u = (p - 0.6) / 0.4; for (const side of [-0.5, 0.5]) for (let i = 0; i < 9; i++) { const a = dir + side + (H(i + side * 9) - 0.5) * 0.4, d = s * (1.4 + u * 4.5 * (0.6 + 0.4 * H(i))); dot(x + Math.cos(a) * d, y + Math.sin(a) * d, s * 0.07 * (1 - u * 0.5), mix(acc, W, 0.3), 1 - u); } }
+  }
+}
+
+// A whole fleet as it will fly, its flagship in it: the setup's tiles and preview.
+// The effect loops on its own clock (on: the effect's visible part).
+export function drawFleetPreview(g, w, h, t, type, flag, colour, n = 10) {
+  const on = type === 'dart' ? (t % 4) > 2.6 : type === 'lance' ? (t % 3.5) > 2.7 : (t % 3) < 1;
+  const sc = Math.min(w, h) / (type === 'ward' ? 50 : 44), dir = Math.sin(t * 0.5) * 0.12;
+  const x = w / 2 + (type === 'ward' ? 0 : type === 'dart' ? sc * 11 : sc * 2), y = h / 2, c = Math.cos(dir), s = Math.sin(dir);
+  const amber = hex(C['mood-amber']);
+  for (let i = 0; i < n; i++) {
+    let [lx, ly] = formation(type, i, n);
+    let hd = dir;
+    if (type === 'dart' && on) { lx += Math.sin(t * 17 + i * 1.7) * 3; ly += Math.cos(t * 13 + i * 2.3) * 3; hd += Math.sin(t * 9 + i) * 0.45; }
+    if (type === 'ward') { const k = on ? 1 + 0.15 * Math.sin(t * 6) : 1; lx *= k * 1.05; ly *= k * 1.05; }
+    if (type === 'lance') lx *= 1.25;
+    const X = x + (lx * c - ly * s) * sc, Y = y + (lx * s + ly * c) * sc;
+    if (type === 'dart' && on) for (let k = 1; k < 6; k++) { g.fillStyle = rgba(amber, 0.35 - k * 0.06); g.beginPath(); dotP(g, X - Math.cos(hd) * k * sc * 2, Y - Math.sin(hd) * k * sc * 2, sc * 0.5 * (1 - k / 7)); g.fill(); }
+    drawShipHD(g, X, Y, sc * (type === 'ward' ? 2.4 : 2.6), colour, hd, type, t, i);
+  }
+  const [fx, fy] = FLAG_AT[type];
+  drawFlagship(g, x + (fx * c - fy * s) * sc, y + (fx * s + fy * c) * sc, sc * (type === 'ward' ? 5 : 4.5), colour, dir, flag, t);
 }

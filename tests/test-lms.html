@@ -23,7 +23,9 @@
        teleport, ⛨ shield, ✸ shieldbreaker, 📣 help, an ally's ask with
        Send, a drag looks round without giving an order, ⚡ under All and a
        double tap (disc or map) speed up, blue rings round your own fleets,
-       the end screen; then the setup screen (?test&setup) with its pills
+       the sidebar on the right, the ⚡ on the track (number, arrival time,
+       tap to speed up), 🛰 and 🎯, the end screen; then the setup screen
+       (?test&setup): live tiles, the preview, the flagship picker
   How it plays and looks on a phone is for Phex to see.
 -->
 <style>
@@ -37,7 +39,7 @@ import { createChecks, wait, until, tap, drag, safeCapture, keepStorage } from '
 import { createGame, TYPES, RULES, FLAGS, FLAG_IDS, counter, effectAt, effectNow, hitCounter } from '../games/lms/rules.js';
 import { createBots } from '../games/lms/bots.js';
 import { formation } from '../games/lms/view.js';
-import { drawMothership, drawShip, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawShield, drawItem, drawFlagship, sphereFor, TEAM_LOOKS } from '../games/lms/looks.js';
+import { drawMothership, drawShip, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawShield, drawItem, drawFlagship, drawShipHD, drawFleetPreview, sphereFor, TEAM_LOOKS } from '../games/lms/looks.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -96,8 +98,19 @@ try {
     }
     check('rocks, bonuses, popcorn, the bolt and the spikes draw', ok);
     clear(); drawItem(c, 100, 100, 20, 0.5, '⬢', '#5ef0a0');
-    const item = lit(); clear(); drawFlagship(c, 100, 100, 10, '#5ef0a0', 0, 'lance', 0.5);
-    check('a loose item and a flagship draw', item > 200 && lit() > 100);
+    const item = lit();
+    check('a loose item draws', item > 200);
+    // Phex: "give fleets and flagships a highres version"
+    let hd = true;
+    for (const k of ['dart', 'lance', 'ward']) { clear(); drawShipHD(c, 100, 100, 30, '#5ef0a0', 0, k, 0.5); if (lit() < 300) { hd = false; t.note(`${k} hull`); } }
+    check('hi-res ships: every type is a lit hull of many dots', hd);
+    const flags = {};
+    for (const f of FLAG_IDS) { clear(); drawFlagship(c, 100, 100, 22, '#5ef0a0', 0, f, 1.3); flags[f] = c.getImageData(0, 0, 200, 200).data.reduce((a, v, i) => (i % 4 === 3 ? a : a + v), 0); }
+    check('each of the five flagships draws its own picture', Object.values(flags).every((v) => v > 0) && new Set(Object.values(flags)).size === 5);
+    clear(); drawFlagship(c, 100, 100, 2, '#5ef0a0', 0, 'shift', 1);
+    check('far out, a flagship is one bright dot', lit() > 3 && lit() < 60);
+    clear(); drawFleetPreview(c, 200, 140, 1.2, 'lance', 'pierce', '#5ef0a0');
+    check('a whole fleet with its flagship draws for the setup', lit() > 1500);
   }
 
   section('motherships and fleets at the start');
@@ -138,6 +151,15 @@ try {
     const dd = Math.hypot(d.x - d0.x, d.y - d0.y), wd = Math.hypot(w.x - w0.x, w.y - w0.y);
     check('a sent fleet flies', d.state === 'move' && dd > 100);
     check('Darts fly faster than Wards', dd > wd * 1.6, `${dd.toFixed(0)} vs ${wd.toFixed(0)}`);
+    {
+      const to = { x: g.P(0).x * 0.5, y: g.P(0).y * 0.5 }, left = Math.hypot(to.x - d.x, to.y - d.y);
+      const e1 = g.eta(d);
+      check('the arrival time is the way left over the speed', Math.abs(e1 - left / TYPES.dart.speed) < 0.2, `${e1.toFixed(2)} vs ${(left / TYPES.dart.speed).toFixed(2)}`);
+      d.boostUntil = g.T + 3;
+      check('…and a speed-up brings it closer', g.eta(d) < e1 - 0.5);
+      d.boostUntil = 0;
+      check('a fleet that is not flying has none', g.eta(g.P(0).fleets[1]) === null);
+    }
     run(g, 20);
     check('it arrives and waits there', d.state === 'hold' && Math.hypot(d.x - g.P(0).x * 0.5, d.y - g.P(0).y * 0.5) < 20);
     const back = g.send(0, [d.id], { kind: 'home' });
@@ -563,7 +585,48 @@ try {
   const mineBlue = blueNear(s4), foeBlue = blueNear(foe2);
   check('your own fleets wear a ring of blue dots, enemies do not', mineBlue > 20 && foeBlue < mineBlue / 4, `${mineBlue} vs ${foeBlue}`);
   foe2.state = 'home';
-  L.view.selected.clear(); L.running = true;
+  L.view.selected.clear();
+
+  // Phex: "the fleets go on the right"
+  const sideBox = doc.getElementById('side').getBoundingClientRect();
+  check('the fleet sidebar sits on the right', sideBox.left > win.innerWidth / 2);
+
+  // Phex: "wherever i tap a speed icon with the fleet number is placed on the track close", "arrival time needs to be show per icon"
+  {
+    const tf = me.fleets[4];
+    tf.boostReady = 0; tf.boostUntil = 0;
+    g.send(0, [tf.id], { kind: 'point', x: tf.x + (me.x > 0 ? -1500 : 1500), y: tf.y });
+    L.view.cam.x = tf.x; L.view.cam.y = tf.y; L.view.cam.z = 0.4;
+    L.running = true; L.speed = 0.01;
+    await wait(200);   // a frame or two: the track's ⚡ follows the new order
+    const trk = await until(() => { const b = doc.querySelector(`#tracks .trk[data-fid="${tf.id}"]`); return b && !b.hidden && b.querySelector('i').textContent ? b : null; }, 3000);
+    check('send a fleet: a ⚡ with its number sits on its track', !!trk && trk.querySelector('b').textContent === '5');
+    if (trk) {
+      const r = trk.getBoundingClientRect(), fs = L.view.toScreen(tf.x, tf.y), mid = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      check('…close to the fleet, ahead of it on the way', Math.hypot(mid.x - fs.x, mid.y - fs.y) < 70 && Math.hypot(mid.x - fs.x, mid.y - fs.y) > 20, `${Math.hypot(mid.x - fs.x, mid.y - fs.y).toFixed(0)} px`);
+      check('…with its arrival time', Math.abs(parseInt(trk.querySelector('i').textContent) - Math.ceil(g.eta(tf))) <= 1, `${trk.querySelector('i').textContent} vs ${g.eta(tf).toFixed(1)}`);
+      await tap(trk, { win, at: mid });
+      check('tap it: that fleet speeds up', g.T < tf.boostUntil);
+    }
+    L.running = false; L.speed = 1;
+    g.send(0, [tf.id], { kind: 'home' }); tf.state = 'home'; L.refresh();
+    await wait(80);
+    check('home again: its ⚡ goes away', !trk || trk.hidden);
+  }
+
+  // Phex: "a station icon to center on myself. last attack target or defense target (whatever was posted last)"
+  L.view.cam.x = 0; L.view.cam.y = 0;
+  await tap(doc.getElementById('cam-home'), { win });
+  check('🛰 centers the map on your mothership', Math.hypot(L.view.cam.x - me.x * 0.85, L.view.cam.y - me.y * 0.85) < 2);
+  g.help(1, 'attack', 1234, -567);
+  g.help(2, 'defend', g.P(2).x, g.P(2).y);
+  await tap(doc.getElementById('cam-target'), { win });
+  check('🎯 goes to the last ask of your team', Math.hypot(L.view.cam.x - g.P(2).x, L.view.cam.y - g.P(2).y) < 1);
+  g.help(0, 'attack', -800, 900);
+  await tap(doc.getElementById('cam-target'), { win });
+  check('…whichever was posted last, yours too', L.view.cam.x === -800 && L.view.cam.y === 900);
+  g.helps.length = 0; doc.getElementById('asks').replaceChildren();
+  L.running = true;
 
   // teleport
   me.tpReady = 0;
@@ -620,8 +683,14 @@ try {
     const t0 = f0.type, fl0 = f0.flag;
     await tap(row.querySelector('.ty'), { win: sw });
     check('tap the type pill: the next ship type', f0.type !== t0 && row.querySelector('.ty').textContent.includes(TYPES[f0.type].name));
+    await wait(300);
+    const lit2 = (cv) => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 120) n++; return n; };
+    check('every row shows its fleet alive in a tile, and the big preview flies too', [...sd.querySelectorAll('#setup .tile')].every((cv) => lit2(cv) > 30) && lit2(sd.getElementById('hero')) > 200);
     await tap(row.querySelector('.fg'), { win: sw });
-    check('tap the flagship pill: the next flagship, and what it does', f0.flag !== fl0 && row.querySelector('.fg').textContent.includes(FLAGS[f0.flag].name) && sd.getElementById('setupAbout').textContent.includes(FLAGS[f0.flag].about));
+    check('tap the flagship pill: a picker with all five flagships, alive', !sd.getElementById('pick').hidden && sd.querySelectorAll('#pickGrid .pick').length === 5 && (await wait(300), [...sd.querySelectorAll('#pickGrid canvas')].every((cv) => lit2(cv) > 30)));
+    const want = FLAG_IDS.find((x) => x !== fl0);
+    await tap(sd.querySelector(`#pickGrid .pick[data-flag="${want}"]`), { win: sw });
+    check('tap one: the fleet flies under it, and the setup says what it does', f0.flag === want && sd.getElementById('pick').hidden && row.querySelector('.fg').textContent.includes(FLAGS[want].name) && sd.getElementById('setupAbout').textContent.includes(FLAGS[want].about));
     await tap(sd.getElementById('go'), { win: sw });
     await until(() => S.g.T > 0, 3000);
     check('Start: the game begins with those picks', sd.getElementById('start').hidden && S.g.phase === 'play' && S.g.T > 0 && f0.flag !== fl0);

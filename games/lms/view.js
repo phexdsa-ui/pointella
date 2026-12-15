@@ -17,7 +17,7 @@
 import { createPlayfield } from '../playfield.js';
 import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, effectAt, effectNow, hasFlag } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
-import { drawMothership, drawShip, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawItem, drawFlagship, TEAM_LOOKS } from './looks.js';
+import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawItem, drawFlagship, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
 
 const C = BRAND.color;
 const BLUE = C.dot;
@@ -27,20 +27,7 @@ const FIELD_SP = 110;
 const ITEM_COLOUR = { fortify: C['mood-mint'], double: C['mood-amber'], mod: C['mood-lilac'] };   // the ground's dot spacing in world units
 export const teamColor = (t) => TEAMS[t]?.color ?? C.ink;
 
-// Where ship i of n sits in its fleet's constellation (forward is +x).
-export function formation(type, i, n) {
-  if (type === 'dart') {           // an arrowhead: rows of 1, 2, 3, ...
-    let row = 0, first = 0;
-    while (first + row + 1 <= i) { first += row + 1; row++; }
-    return [14 - row * 8, (i - first - row / 2) * 8];
-  }
-  if (type === 'lance') {          // a block four wide
-    const row = Math.floor(i / 4), col = i % 4;
-    return [16 - row * 8, (col - 1.5) * 7];
-  }
-  const a = (i / Math.max(1, n)) * Math.PI * 2, r = 10 + n * 0.7;   // a ring
-  return [Math.cos(a) * r, Math.sin(a) * r];
-}
+export { formation };   // lives in looks.js now
 
 export function createView(canvas, g, opts = {}) {
   const me = opts.me ?? 0;
@@ -228,7 +215,7 @@ export function createView(canvas, g, opts = {}) {
   }
 
   function drawFleets() {
-    const zr = Math.max(1.3, 5 * P.z);
+    const zr = Math.min(3, Math.max(1.3, 5 * P.z));   // plain dots and effect dots stay small when zoomed in
     for (const f of g.fleets) {
       if (f.ships <= 0) continue;
       const owner = g.P(f.owner);
@@ -268,13 +255,14 @@ export function createView(canvas, g, opts = {}) {
         if (f.type === 'ward') { const k = fx.on ? 1 + 0.25 * Math.sin(fx.k * Math.PI) : 1; lx *= k; ly *= k; hd = head + Math.atan2(ly, lx) + Math.PI / 2; }
         const x = sx + (lx * cos - ly * sin) * sc * 1.4, y = sy + (lx * sin + ly * cos) * sc * 1.4;
         if (ss < 3 || docked) dotPath(x, y, zr);
+        else if (ss >= 7) drawShipHD(ctx, x, y, ss * 0.6, col, hd, f.type, T, i);   // close in: the hi-res hull
         else drawShip(ctx, x, y, ss, col, hd, f.type);
       }
       ctx.fill();
-      // the flagship: the fleet's modifier, in the middle of the constellation
-      if (!docked || P.z > 0.25) {
-        const [fl, fy] = f.type === 'ward' ? [0, 0] : f.type === 'dart' ? [-2, 0] : [6, 0];
-        drawFlagship(ctx, sx + (fl * cos - fy * sin) * sc * 1.4, sy + (fl * sin + fy * cos) * sc * 1.4, docked ? Math.min(ss, 2.9) : ss, col, head, f.type, T);   // docked: a bright dot
+      // the flagship: the fleet's modifier, behind Darts and Lances, in the middle of Wards (looks.js)
+      if (f.flag && (!docked || P.z > 0.25)) {
+        const [fl, fy] = FLAG_AT[f.type];
+        drawFlagship(ctx, sx + (fl * cos - fy * sin) * sc * 1.4, sy + (fl * sin + fy * cos) * sc * 1.4, docked ? Math.min(ss, 3.9) : ss, col, head, f.flag, T);   // docked: a bright dot
       }
       if (docked) continue;   // at home: just the little constellation
       // its modifiers' icons when close enough to read: the flagship's, and a picked-up one

@@ -381,6 +381,19 @@ export function createGame(opts = {}) {
     return yes({ sent });
   };
 
+  // how fast a fleet flies now, and when it gets where it is going (null when it is not flying)
+  g.speedOf = (f) => TYPES[f.type].speed * (hasFlag(f, 'guard', g.T) ? RULES.guardSpeed : 1);
+  g.eta = (f) => {
+    if (!f || f.state !== 'move') return null;
+    const t = targetPos(f);
+    if (!t) return null;
+    let len = 0, ax = f.x, ay = f.y;
+    for (const w of f.path ?? []) { len += Math.hypot(w.x - ax, w.y - ay); ax = w.x; ay = w.y; }
+    len += Math.hypot(t.x - ax, t.y - ay);
+    const v = g.speedOf(f), bt = Math.max(0, f.boostUntil - g.T), fast = v * RULES.boost * bt;
+    return len <= fast ? len / (v * RULES.boost) : bt + (len - fast) / v;
+  };
+
   g.boost = (pid, fid) => {
     const f = F(fid);
     if (!f || f.owner !== pid) return no('no fleet');

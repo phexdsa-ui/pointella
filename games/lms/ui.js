@@ -18,12 +18,14 @@
 import { createGame, TYPES, TYPE_IDS, TEAMS, RULES, FLAGS, FLAG_IDS } from './rules.js';
 import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
+import { drawFleetPreview, FLAG_COLOUR } from './looks.js';
 
 const q = new URLSearchParams(location.search);
 const TEST = q.has('test');
 const SETUP = !TEST || q.has('setup');
 const $ = (id) => document.getElementById(id);
 const ME = 0;
+const MAX_Z = 2.2;   // close enough to see the hi-res ships
 
 let g, bots, view;
 let running = false, mode = null, speed = 1;
@@ -314,7 +316,7 @@ canvas.addEventListener('pointermove', (e) => {
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pinch && pts.size >= 2) {
     const [a, b] = [...pts.values()];
-    view.cam.z = Math.max(view.minZ(), Math.min(0.8, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
+    view.cam.z = Math.max(view.minZ(), Math.min(MAX_Z, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
   } else if (pan) {
     const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
     if (Math.hypot(dx, dy) > 8) pan.moved = true;
@@ -332,7 +334,7 @@ canvas.addEventListener('pointercancel', lift);
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
   const before = view.toWorld(e.clientX, e.clientY);
-  view.cam.z = Math.max(view.minZ(), Math.min(0.8, view.cam.z * Math.exp(-e.deltaY * 0.0015)));
+  view.cam.z = Math.max(view.minZ(), Math.min(MAX_Z, view.cam.z * Math.exp(-e.deltaY * 0.0015)));
   const after = view.toWorld(e.clientX, e.clientY);
   view.cam.x += before.x - after.x; view.cam.y += before.y - after.y;
   clampCam();
@@ -343,39 +345,140 @@ function clampCam() {
 }
 
 // ---------- the setup: each fleet's type and flagship ----------
-let setupFocus = 0;
+// Every row shows its fleet alive in a little tile (ships and flagship, hi-res);
+// the fleet last touched flies big in the preview. The type pill cycles; the
+// flagship pill opens a picker with all five flagships alive.
+let setupFocus = 0, pickFor = null;
+const tiles = [];   // { canvas, type(), flag(), big }
+function tile(canvas, type, flag) { tiles.push({ canvas, type, flag }); return canvas; }
 function buildSetup() {
   const box = $('setup');
   if (!box) return;
   box.replaceChildren();
+  tiles.length = 0;
   for (const f of g.P(ME).fleets) {
     const row = document.createElement('div');
     row.className = 'srow';
     row.dataset.fid = f.id;
-    row.innerHTML = `<span class="no">${f.idx + 1}</span><button class="pt-chip ty"></button><button class="pt-chip fg"></button>`;
+    row.innerHTML = `<span class="no">${f.idx + 1}</span><canvas class="tile"></canvas><button class="pt-chip ty"></button><button class="pt-chip fg"></button>`;
+    tile(row.querySelector('canvas'), () => f.type, () => f.flag);
+    row.querySelector('canvas').addEventListener('click', () => { setupFocus = f.idx; updateSetup(); });
     row.querySelector('.ty').addEventListener('click', () => {
       g.setType(ME, f.id, TYPE_IDS[(TYPE_IDS.indexOf(f.type) + 1) % TYPE_IDS.length]);
       setupFocus = f.idx; updateSetup();
     });
-    row.querySelector('.fg').addEventListener('click', () => {
-      g.setFlag(ME, f.id, FLAG_IDS[(FLAG_IDS.indexOf(f.flag) + 1) % FLAG_IDS.length]);
-      setupFocus = f.idx; updateSetup();
-    });
+    row.querySelector('.fg').addEventListener('click', () => { setupFocus = f.idx; updateSetup(); openPick(f); });
     box.append(row);
+  }
+  tile($('hero'), () => g.P(ME).fleets[setupFocus].type, () => g.P(ME).fleets[setupFocus].flag);
+  // the flagship picker
+  const grid = $('pickGrid');
+  grid.replaceChildren();
+  for (const id of FLAG_IDS) {
+    const b = document.createElement('button');
+    b.className = 'pick';
+    b.dataset.flag = id;
+    b.innerHTML = `<canvas></canvas><b style="color:${FLAG_COLOUR[id]}">${FLAGS[id].icon} ${FLAGS[id].name}</b><span>${FLAGS[id].about}</span>`;
+    tile(b.querySelector('canvas'), () => (pickFor ? pickFor.type : 'dart'), () => id).pick = true;
+    b.addEventListener('click', () => {
+      if (pickFor) g.setFlag(ME, pickFor.id, id);
+      closePick();
+    });
+    grid.append(b);
   }
   updateSetup();
 }
+function openPick(f) {
+  pickFor = f;
+  $('pickTitle').textContent = `FLEET ${f.idx + 1} · FLAGSHIP`;
+  for (const b of document.querySelectorAll('#pickGrid .pick')) b.classList.toggle('on', b.dataset.flag === f.flag);
+  $('pick').hidden = false;
+}
+function closePick() { $('pick').hidden = true; pickFor = null; updateSetup(); }
+$('pick').addEventListener('click', (e) => { if (e.target === $('pick')) closePick(); });
 function updateSetup() {
   for (const f of g.P(ME).fleets) {
     const row = document.querySelector(`#setup .srow[data-fid="${f.id}"]`);
     if (!row) continue;
     row.querySelector('.ty').textContent = `${TYPES[f.type].icon} ${TYPES[f.type].name}`;
-    row.querySelector('.fg').textContent = `${FLAGS[f.flag].icon} ${FLAGS[f.flag].name}`;
+    const fg = row.querySelector('.fg');
+    fg.textContent = `${FLAGS[f.flag].icon} ${FLAGS[f.flag].name}`;
+    fg.style.color = FLAG_COLOUR[f.flag];
     row.classList.toggle('on', f.idx === setupFocus);
   }
   const f = g.P(ME).fleets[setupFocus];
   $('setupAbout').innerHTML = `<b>Fleet ${f.idx + 1}:</b> ${TYPES[f.type].about} <b>${FLAGS[f.flag].icon} ${FLAGS[f.flag].name}:</b> ${FLAGS[f.flag].about}`;
   updateSide();
+}
+// the tiles, drawn while the setup shows (every other frame: they are many dots)
+let tileFrame = 0;
+function drawTiles(t) {
+  if ($('start').hidden || (tileFrame++ & 1)) return;
+  const col = teamColor(g.P(ME).team), dpr = Math.min(2, window.devicePixelRatio || 1);
+  for (const tl of tiles) {
+    if (tl.pick && $('pick').hidden) continue;
+    const c = tl.canvas, w = c.clientWidth, h = c.clientHeight;
+    if (!w || !h) continue;
+    if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const x = c.getContext('2d');
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.fillStyle = '#05070f'; x.fillRect(0, 0, w, h);
+    drawFleetPreview(x, w, h, t, tl.type(), tl.flag(), col, c === $('hero') ? 10 : 7);
+  }
+}
+
+// ---------- the camera: your station, the last ask ----------
+$('cam-home').addEventListener('click', () => { focusHome(); hint('Your mothership', 1200); });
+$('cam-target').addEventListener('click', () => {
+  const mine = g.P(ME).team;
+  const h = [...g.helps].reverse().find((x) => x.team === mine);
+  if (!h) { hint('No attack or defense ask yet'); return; }
+  view.cam.x = h.x; view.cam.y = h.y;
+  view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1400);
+  const who = g.P(h.from);
+  hint(`${h.from === ME ? 'Your' : `${who.name}'s`} ${h.kind === 'defend' ? 'defense' : 'attack'} ask`, 1600);
+});
+
+// ---------- ⚡ on the track: speed up and the arrival time, per flying fleet ----------
+// (Phex: "wherever i tap a speed icon with the fleet number is placed on the track
+// close", "arrival time needs to be shown per icon")
+function updateTracks() {
+  const box = $('tracks');
+  const placed = [];   // fleets flying together: their ⚡ step aside instead of piling up
+  for (const f of g.P(ME).fleets) {
+    let b = box.querySelector(`.trk[data-fid="${f.id}"]`);
+    const show = f.state === 'move' && f.ships > 0 && f.retreat <= 0;
+    if (!show) { if (b) b.hidden = true; continue; }
+    if (!b) {
+      b = document.createElement('button');
+      b.className = 'trk';
+      b.dataset.fid = f.id;
+      b.innerHTML = '<span class="bz">⚡</span><b></b><i></i><span class="cd"></span>';
+      b.addEventListener('pointerdown', (e) => e.stopPropagation());
+      b.addEventListener('click', () => {
+        const r = g.boost(ME, f.id);
+        hint(r.ok ? `Fleet ${f.idx + 1}: speed up` : `Fleet ${f.idx + 1}: ${r.why}`);
+      });
+      box.append(b);
+    }
+    b.hidden = false;
+    // on the track, a little ahead of the fleet
+    const next = f.path?.[0] ?? f;
+    const fs = view.toScreen(f.x, f.y), ns = view.toScreen(next.x, next.y);
+    let dx = ns.x - fs.x, dy = ns.y - fs.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+    const ahead = Math.min(l, 52);
+    let px = fs.x + dx * ahead, py = fs.y + dy * ahead;
+    for (let k = 0; k < 5 && placed.some((q) => Math.abs(q.x - px) < 70 && Math.abs(q.y - py) < 32); k++) { px += -dy * 34; py += dx * 34; }
+    placed.push({ x: px, y: py });
+    b.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(-50%, -50%)`;
+    b.querySelector('b').textContent = f.idx + 1;
+    const eta = g.eta(f);
+    b.querySelector('i').textContent = eta == null ? '' : eta < 60 ? `${Math.ceil(eta)}s` : `${Math.floor(eta / 60)}:${String(Math.ceil(eta % 60)).padStart(2, '0')}`;
+    const left = Math.max(0, f.boostReady - g.T) / RULES.boostCd;
+    b.querySelector('.cd').style.setProperty('--left', left.toFixed(3));
+    b.classList.toggle('on', g.T < f.boostUntil);
+    b.classList.toggle('wait', left > 0 && g.T >= f.boostUntil);
+  }
 }
 
 // ---------- start, end, the loop ----------
@@ -404,6 +507,8 @@ function loop(now) {
     if (g.over && !ended) { ended = true; running = false; showEnd(); }
   }
   view.frame(dt);
+  updateTracks();
+  drawTiles(now / 1000);
   requestAnimationFrame(loop);
 }
 
