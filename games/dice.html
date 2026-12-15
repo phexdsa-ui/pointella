@@ -157,6 +157,9 @@ main[hidden]{display:none}
 .dring button.spare{--dd:32px;opacity:.62;border-style:dashed}.dring button.spare i{min-width:16px;height:16px;font-size:10px;line-height:16px;right:-6px;top:-6px}
 .dring button.mid{--dd:76px;background:#0a0e1f;border-color:var(--acc);box-shadow:0 0 24px rgba(64,140,255,.45);font:400 24px/1 Bungee,sans-serif}.dring button.mid small{display:block;font:600 11px Fredoka,sans-serif;color:#9fb0d4;margin-top:2px}
 .dring button.in{border-color:#5878b8}.dring button.act{font:400 16px Bungee,sans-serif}.dring button.act.neg{color:#ff6b6b}
+.hring button.pk{--dd:58px;overflow:visible}.hring button.pk img{width:100%;height:100%;border-radius:50%}.hring button.pk .hi{font-size:26px}.hring button.pk s{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:2px;text-decoration:none;font:500 11px Fredoka,sans-serif;color:#9fb0d4;white-space:nowrap;pointer-events:none}
+.hring button.mode{--dd:50px;font:400 10px Bungee,sans-serif;color:#9fb0d4;background:#121a33}.hring button.mode.on{color:var(--ink)}
+.hring button.mid{--dd:92px;font:400 14px/1.1 Bungee,sans-serif;padding:0 8px}.hring button.mid span{display:block;max-width:80px;margin:0 auto}
 .dring p{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92vw,420px);margin:0;background:#121a33;border:2px solid #2a3d6b;border-radius:22px;padding:8px 14px;font:500 13px/1.35 Fredoka,sans-serif;color:var(--ink);text-align:center}
 .presets{position:absolute;left:8px;top:14px;display:flex;flex-direction:column;align-items:center;gap:7px;z-index:3;max-height:calc(50% - 122px);overflow-y:auto;scrollbar-width:none;padding:2px}
 .presets::-webkit-scrollbar{display:none}
@@ -358,7 +361,7 @@ import * as CANNON from 'cannon-es';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {ConvexGeometry} from 'three/addons/geometries/ConvexGeometry.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {HEAD_AT,HEAD_GRID,HEAD_DOTS} from './dice-head.js';
+import {SHAPES as HEAD_SHAPES,headShape} from './head-shapes.js';
 import {startDiceUpdate} from './dice-update.js';
 const envFor=r=>{const p=new THREE.PMREMGenerator(r),t=p.fromScene(new RoomEnvironment(),.04).texture;p.dispose();return t};
 const $=id=>document.getElementById(id);
@@ -741,26 +744,30 @@ const TOWER_KEYS=['size','lift','tilt','shift'];
 function gameTV(set){const t=(set&&set.rules&&set.rules.tower)||{},o={...TV_DEF,view:0,dice:Math.min(TV_LIM.dice[1],Math.max(TV_LIM.dice[0],+(set&&set.diceSize)||1))};
  TOWER_KEYS.forEach(k=>{if(Number.isFinite(+t[k]))o[k]=Math.min(TV_LIM[k][1],Math.max(TV_LIM[k][0],+t[k]))});return o}
 let HS,HLIFT,HROT,HEAD;
-const hp=a=>new THREE.Vector3(a[0]/1000,a[1]/1000,a[2]/1000).multiplyScalar(HS).applyEuler(HROT).add(new THREE.Vector3(0,HLIFT,0));
-function headBounds(){let x0=9,x1=-9,z0=9,z1=-9,y1=0;for(let i=0;i<HEAD_DOTS.length;i+=12)for(const o of [0,3]){const v=hp([HEAD_DOTS[i+o],HEAD_DOTS[i+o+1],HEAD_DOTS[i+o+2]]);if(v.y<.05)continue;x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);z0=Math.min(z0,v.z);z1=Math.max(z1,v.z);y1=Math.max(y1,v.y)}
- return{x0,x1,z0,z1,y1,mouth:hp(HEAD_AT.mouth),neck:hp([0,-1000,0])}}
+const hp=a=>new THREE.Vector3(a[0],a[1],a[2]).multiplyScalar(HS).applyEuler(HROT).add(new THREE.Vector3(0,HLIFT,0));
+// Phex 2026-12-15: the head can be another shape (games/head-shapes.js: Pointella, cat, dog, dragons...), each game keeps its own
+let HD=headShape('pointella');
+// (an animal's eyes sit where the Pointella face's eyes are; its skull goes on behind, so the table places it by the
+// Pointella face's back: each head lies the same, its face where the face was)
+function headBounds(){const B=(S)=>{let x0=9,x1=-9,z0=9,z1=-9,y1=0;const D=S.dots;for(const A of [D.rest,D.open])for(let i=0;i<A.length;i+=3){const v=hp([A[i],A[i+1],A[i+2]]);if(v.y<.05)continue;x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);z0=Math.min(z0,v.z);z1=Math.max(z1,v.z);y1=Math.max(y1,v.y)}return{x0,x1,z0,z1,y1}};
+ const b=B(HD);if(HD.id!=='pointella')b.z0=B(headShape('pointella')).z0;return{...b,mouth:hp(HD.at.mouth),neck:hp([0,-1,0])}}
 function applyTV(fit=true){const set=k=>{HS=k;HLIFT=TV.lift*HS;HROT=new THREE.Euler(-(Math.PI/2-TV.tilt*Math.PI/180),0,0);HEAD=headBounds()};set(TV.size);
  // on a short table the head shrinks to fit: it never takes more than about half of the table, so the dice keep room to land
  if(fit){const n=dice.filter(d=>!d.aside).length,room=(box.z1-box.z0)*Math.max(.26,.55-Math.max(0,n-6)*.03);set(TV_FIT);const len=HEAD.mouth.z-HEAD.z0+.6;set(TV.size*Math.min(1,room/len))}}
 applyTV(false);
 const tableCut=[new THREE.Plane(new THREE.Vector3(0,1,0),0)];   // the head rises out of the table: nothing of it below
-function headGeo(){const pos=[],opn=[],nor=[],col=[],size=[],ph=[],spk=[],r=rng(4242),E=[HEAD_AT.eyeL,HEAD_AT.eyeR];
+function headGeo(){const pos=[],opn=[],nor=[],col=[],size=[],ph=[],spk=[],r=rng(4242),E=[HD.at.eyeL,HD.at.eyeR],hole=HD.at.hole,D=HD.dots;
  const hot=new THREE.Color('#ffffff'),glow=new THREE.Color('#d6e6ff'),line=new THREE.Color('#9cc2ff'),skin=new THREE.Color('#3c66b8'),deep=new THREE.Color('#22407e'),back=new THREE.Color('#16295a');
- for(let i=0;i<HEAD_DOTS.length;i+=12){const D=HEAD_DOTS,x=D[i],y=D[i+1],z=D[i+2],kind=D[i+9],u=D[i+10]/1000;
+ for(let k=0;k<D.n;k++){const i=k*3,x=D.rest[i],y=D.rest[i+1],z=D.rest[i+2],kind=D.kind[k];
   if(kind===2)continue;                                          // the irises: dice are the eyes
-  const eye=Math.min(...E.map(e=>Math.hypot(x-e[0],y-e[1])/1000));if(Math.abs(u)<1&&eye<.085)continue;   // sockets stay open for the dice
+  const eye=Math.min(...E.map(e=>Math.hypot(x-e[0],y-e[1])));if(!D.back[k]&&eye<hole)continue;   // sockets stay open for the dice
   let cc,sz,sp;
   if(kind===3){cc=hot;sz=.042;sp=.85}                                          // Phex: strong highlights on the mouth
   else if(kind===1){cc=eye<.14?glow:line;sz=.04;sp=eye<.14?.9:.6}           // brows, lids, nose, jaw: the sculpted lines shine
-  else if(Math.abs(u)>1.05){cc=back;sz=.034;sp=0}                           // sides and back of the head, quieter
+  else if(D.back[k]){cc=back;sz=.034;sp=0}                                  // sides and back of the head, quieter
   else if(r()<.015){cc=new THREE.Color(MOOD[Math.floor(r()*MOOD.length)]).multiplyScalar(.7);sz=.04;sp=.4}
-  else{cc=(D[i+8]>500?skin:deep);sz=.032;sp=.1}
-  pos.push(x/1000,y/1000,z/1000);opn.push(D[i+3]/1000,D[i+4]/1000,D[i+5]/1000);nor.push(D[i+6]/1000,D[i+7]/1000,D[i+8]/1000);col.push(cc.r,cc.g,cc.b);size.push(sz);ph.push(r());spk.push(sp)}
+  else{cc=(D.nor[i+1]*.57+D.nor[i+2]*.82>.5?skin:deep);sz=.032;sp=.1}   // lit: facing up out of the table, as the head lies
+  pos.push(x,y,z);opn.push(D.open[i],D.open[i+1],D.open[i+2]);nor.push(D.nor[i],D.nor[i+1],D.nor[i+2]);col.push(cc.r,cc.g,cc.b);size.push(sz*(HD.at.dot||1));ph.push(r());spk.push(sp)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
  g.setAttribute('aOpen',new THREE.Float32BufferAttribute(opn,3));g.setAttribute('aColor',new THREE.Float32BufferAttribute(col,3));g.setAttribute('aSize',new THREE.Float32BufferAttribute(size,1));g.setAttribute('aPhase',new THREE.Float32BufferAttribute(ph,1));g.setAttribute('aSpark',new THREE.Float32BufferAttribute(spk,1));return g}
 // the head's dots dent where a finger touches, like the real Pointella face, then spring back with a ripple
@@ -777,25 +784,27 @@ function headMat(){const m=dotMat.clone();m.uniforms.uTint={value:new THREE.Colo
  v=v.replace(/gl_PointSize=clamp\(([^;]*)\);/,(all)=>all+'if(under>.5){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;}');
  m.vertexShader=v;m.userData.head=true;return m}
 // the sculpture under the dots: the whole head surface, the lips torn open where the jaw dropped
-function maskGeo(){const [GU,GV]=HEAD_AT.grid,n=GU+1,G=HEAD_GRID,rest=[],open=[],idx=[],q=(i,j)=>j*n+i,vm=HEAD_AT.vm/1000,mw=HEAD_AT.mw/1000;
- for(let k=0;k<G.length;k+=6){rest.push(G[k]/1000,G[k+1]/1000,G[k+2]/1000);open.push(G[k+3]/1000,G[k+4]/1000,G[k+5]/1000)}
- const U=i=>-2+4*i/GU,V=j=>-1+2*j/GV;
- for(let j=0;j<GV;j++)for(let i=0;i<GU;i++){if(V(j)<vm&&V(j+1)>=vm-.001&&Math.abs(U(i))<mw*.9&&Math.abs(U(i+1))<mw*.9)continue;   // the mouth
-  idx.push(q(i,j),q(i+1,j),q(i+1,j+1),q(i,j),q(i+1,j+1),q(i,j+1))}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(rest,3));g.morphAttributes.position=[new THREE.Float32BufferAttribute(open,3)];g.setIndex(idx);g.computeVertexNormals();return g}
+function maskGeo(){const M=HD.mask,g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(M.rest,3));g.morphAttributes.position=[new THREE.Float32BufferAttribute(M.open,3)];if(M.index)g.setIndex(Array.from(M.index));g.computeVertexNormals();return g}
 {const bust=new THREE.Group();bust.userData.d=tower.g.userData.d={hitAt:0};tower.bust=bust;tower.g.add(bust);
  const mask=new THREE.Mesh(maskGeo(),new THREE.MeshBasicMaterial({color:0x03050e,side:THREE.DoubleSide,clippingPlanes:tableCut}));mask.castShadow=true;mask.name='sculpt';mask.morphTargetInfluences=[0];bust.add(mask);
  // inside the mouth: a dark throat, and a faint glow deep down where the dice come from
  // inside the mouth: a dark throat, and a glow deep down where the dice come from
- const m=HEAD_AT.mouth,gap=(HEAD_AT.upper[1]-HEAD_AT.lower[1])/1000,throat=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),new THREE.MeshBasicMaterial({color:0x010208}));throat.position.set(m[0]/1000,m[1]/1000,m[2]/1000-.09);throat.scale.set(HEAD_AT.mw/1000*.9,gap*.55,.1);throat.name='mouth';bust.add(throat);tower.mouthMesh=throat;
- const deepGlow=new THREE.Mesh(new THREE.CircleGeometry(1,24),new THREE.MeshBasicMaterial({color:0x408cff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));deepGlow.position.set(m[0]/1000,m[1]/1000,m[2]/1000-.04);deepGlow.scale.set(HEAD_AT.mw/1000*.6,gap*.3,1);bust.add(deepGlow);tower.mouthGlow=deepGlow;
+ const throat=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),new THREE.MeshBasicMaterial({color:0x010208}));throat.name='mouth';bust.add(throat);tower.mouthMesh=throat;
+ const deepGlow=new THREE.Mesh(new THREE.CircleGeometry(1,24),new THREE.MeshBasicMaterial({color:0x408cff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));bust.add(deepGlow);tower.mouthGlow=deepGlow;placeMouth();
  const pts=new THREE.Points(headGeo(),headMat());pts.name='dots';pts.raycast=()=>{};pts.frustumCulled=false;pts.onBeforeRender=function(rd,sc,cam,geo,mat){dotsOnBefore.call(this,rd,sc,cam,geo,mat);mat.uniforms.uPoke.value.copy(tower.poke);mat.uniforms.uPokeT.value=tower.holding?0:(performance.now()-tower.pokeAt)/1000};bust.add(pts);
  tower.head=HEAD;tower.mask=mask;tower.poke=new THREE.Vector3(0,0,9);tower.pokeAt=-1e9;tower.g.visible=false}
 // Phex: "dices in the eyes dont update" - the eyes are the first two dice on the table, rebuilt when those change
 const eyeTypes=()=>{const L=dice.filter(d=>!d.extra);return (L.filter(d=>!d.aside).length?L.filter(d=>!d.aside):L).map(d=>d.T)};
 function towerEyes(){tower.eyes.forEach(m=>tower.g.remove(m));tower.eyes=[];const ts=eyeTypes();tower.eyeKey=ts.slice(0,2).map(T=>T.id).join();if(!ts.length)return;
- [HEAD_AT.eyeL,HEAD_AT.eyeR].forEach((e,k)=>{const T=ts[Math.min(k,ts.length-1)],S=shape(T.shape),m=new THREE.Mesh(S.geo,materials(T));dress(m,T);m.userData.s=.11*HS/S.R;m.scale.setScalar(m.userData.s);
-  m.position.copy(hp([e[0],e[1],e[2]-10]));m.userData.spin=rnd(0,6);m.rotation.set(rnd(0,6),rnd(0,6),0);tower.g.add(m);tower.eyes.push(m)})}
+ [HD.at.eyeL,HD.at.eyeR].forEach((e,k)=>{const T=ts[Math.min(k,ts.length-1)],S=shape(T.shape),m=new THREE.Mesh(S.geo,materials(T));dress(m,T);m.userData.s=HD.at.eyeSize*HS/S.R;m.scale.setScalar(m.userData.s);
+  m.position.copy(hp([e[0],e[1],e[2]-.01]));m.userData.spin=rnd(0,6);m.rotation.set(rnd(0,6),rnd(0,6),0);tower.g.add(m);tower.eyes.push(m)})}
+// the throat and its glow sit in this shape's mouth
+function mouthGap(){return Math.max(.05,HD.at.upper[1]-HD.at.lower[1])}
+function placeMouth(){const m=HD.at.mouth,g=mouthGap();tower.mouthMesh.position.set(m[0],m[1],m[2]-.09);tower.mouthMesh.scale.set(HD.at.mw*.9,g*.55,.1);tower.mouthGlow.position.set(m[0],m[1],m[2]-.04);tower.mouthGlow.scale.set(HD.at.mw*.6,g*.3,1)}
+// switch the head's shape: new dots and mask, eyes and mouth where this one has them, the same look
+function setHeadShape(id){const S=headShape(id);if(S===HD&&tower.mask)return;HD=S;const pts=tower.bust.getObjectByName('dots');pts.geometry.dispose();pts.geometry=headGeo();
+ tower.mask.geometry.dispose();tower.mask.geometry=maskGeo();tower.mask.morphTargetInfluences=[tower.open||0];placeMouth();HEAD=headBounds();tower.eyeKey=null;if(tower.on)towerUpdate();dirty=true}
+const headShapeOf=set=>HEAD_SHAPES.some(h=>h.id===(set&&set.headShape))?set.headShape:'pointella';
 function towerPlace(){const b=tower.bust;b.rotation.copy(HROT);b.scale.setScalar(HS);b.position.y=HLIFT;tower.head=HEAD;
  if(tower.body){world.removeBody(tower.body);tower.body=null}
  const H=HEAD,zb=H.mouth.z-.15;tower.body=new CANNON.Body({mass:0,material:mWall});
@@ -815,13 +824,60 @@ function headAt(e){if(!tower.on)return null;const r=renderer.domElement.getBound
  return ray.intersectObjects([tower.mask,...tower.eyes])[0]||null}
 // Phex: "the tower has little animations ... long tap on the head could switch through tower options ... glowing red (lava?)"
 // Hold the head: its next look (no roll). Each look is one of the dice's moving dot effects on the head's dots, kept per game.
-const HEAD_LOOKS=[{id:'pointella',name:'Pointella',fx:5,tint:'#ffffff',a:0},{id:'lava',name:'Lava',fx:8,tint:'#ff5a14',a:.85},
- {id:'frost',name:'Frost',fx:3,tint:'#8fcfff',a:.5},{id:'galaxy',name:'Milky Way',fx:4,tint:'#b388eb',a:.7}];
+const HEAD_LOOKS=[{id:'pointella',name:'Pointella',fx:5,tint:'#ffffff',a:0,css:'none'},{id:'lava',name:'Lava',fx:8,tint:'#ff5a14',a:.85,css:'hue-rotate(160deg) saturate(2.2) brightness(1.25)'},
+ {id:'frost',name:'Frost',fx:3,tint:'#8fcfff',a:.5,css:'saturate(.15) brightness(1.7)'},{id:'galaxy',name:'Milky Way',fx:4,tint:'#b388eb',a:.7,css:'hue-rotate(45deg) saturate(1.4) brightness(1.2)'}];
 const headLookOf=set=>Math.max(0,HEAD_LOOKS.findIndex(l=>l.id===(set&&set.headLook)));
 function applyHeadLook(){const L=HEAD_LOOKS[headLookOf(curSet())],m=tower.bust&&tower.bust.getObjectByName('dots');if(!m)return;
  m.material.uniforms.uFx.value=L.fx;m.material.uniforms.uTint.value.set(L.tint);m.material.uniforms.uTintA.value=L.a;dirty=true}
 function nextHeadLook(){const set=curSet();if(!set)return;const L=HEAD_LOOKS[(headLookOf(set)+1)%HEAD_LOOKS.length];set.headLook=L.id;save();applyHeadLook();
  const co=$('callout');co.style.setProperty('--mc',L.tint);co.innerHTML=esc(L.name);co.classList.remove('go');void co.offsetWidth;co.classList.add('go');buzz&&buzz(20)}
+// Phex 2026-12-15 (animal heads): hold the head = its ring, steered like the other rings. Inner, small: Shape and Look.
+// Outer: the open one's choices (every head, or every look on this head). Tap the middle: the next choice; hold it: the
+// other ring; tap a disc: that one; tap off the ring: close. Every look works on every shape, both kept per game.
+const callout=(name,c)=>{const co=$('callout');co.style.setProperty('--mc',c);co.innerHTML=esc(name);co.classList.remove('go');void co.offsetWidth;co.classList.add('go')};
+function pickHeadShape(id){const set=curSet();if(!set||!HEAD_SHAPES.some(h=>h.id===id))return;set.headShape=id;save();setHeadShape(id);callout(HEAD_SHAPES.find(h=>h.id===id).name,'#408cff');buzz&&buzz(20)}
+function pickHeadLook(id){const set=curSet(),L=HEAD_LOOKS.find(l=>l.id===id);if(!set||!L)return;set.headLook=id;save();applyHeadLook();callout(L.name,L.tint);buzz&&buzz(20)}
+// pictures of the heads for the ring: drawn once each (kept on this device), a moment after the ring opens
+const HEAD_ICON={pointella:'🙂',cat:'🐱',dog:'🐶',bear:'🐻',owl:'🦉',frog:'🐸',dragon:'🐉',wyrm:'🐲',frill:'🦎'},HEADPIC='dicetable:headpic1:';
+const headPics={};
+function headPicture(id){if(headPics[id])return headPics[id];try{const k=localStorage.getItem(HEADPIC+id);if(k)return headPics[id]=k}catch(e){}return null}
+function drawHeadPicture(id){const keep=HD,S=headShape(id);HD=S;const sc=new THREE.Scene(),g=headGeo();HD=keep;
+ const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,vertexShader:'attribute vec3 aColor;attribute float aSize;varying vec3 vC;void main(){vec4 mv=modelViewMatrix*vec4(position+normal*.012,1.);gl_Position=projectionMatrix*mv;gl_PointSize=aSize*190./-mv.z;vC=aColor;}',
+  fragmentShader:'varying vec3 vC;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(vC*smoothstep(.5,.15,d)*1.3,1.);}'});
+ const mk=new THREE.BufferGeometry();mk.setAttribute('position',new THREE.Float32BufferAttribute(S.mask.rest,3));if(S.mask.index)mk.setIndex(Array.from(S.mask.index));
+ const mesh=new THREE.Mesh(mk,new THREE.MeshBasicMaterial({color:0x03050e,side:THREE.DoubleSide}));sc.add(mesh);const pts=new THREE.Points(g,m);pts.renderOrder=2;sc.add(pts);
+ const cam=new THREE.PerspectiveCamera(30,1,.1,20);cam.position.set(1.15,.45,3.1);cam.lookAt(0,0,.15);shot.setClearColor(0x000000,0);shot.render(sc,cam);const url=shot.domElement.toDataURL('image/webp',.85);
+ g.dispose();mk.dispose();m.dispose();mesh.material.dispose();headPics[id]=url;try{localStorage.setItem(HEADPIC+id,url)}catch(e){}return url}
+let hring=null;const hringMem={mode:'shape'};
+const hringChoices=mode=>mode==='shape'?HEAD_SHAPES.map(h=>({id:h.id,name:h.name})):HEAD_LOOKS.map(l=>({id:l.id,name:l.name,css:l.css,tint:l.tint}));
+const hringOn=mode=>mode==='shape'?headShapeOf(curSet()):HEAD_LOOKS[headLookOf(curSet())].id;
+function openHeadRing(){if(hring||ring||rolling||!tower.on)return;closePicker();const el=document.createElement('div');el.className='facepick dring hring';el.id='headring';el.setAttribute('role','dialog');el.setAttribute('aria-label','The head: its shape and its look');
+ document.body.appendChild(el);hring={el,mode:hringMem.mode,hold:null,held:false};drawHeadRing();
+ el.addEventListener('pointerdown',e=>{e.stopPropagation();hring.held=false;const m=e.target.closest('[data-mid]');if(!m)return;
+  hring.hold=setTimeout(()=>{hring.hold=null;hring.held=true;hringMode(hring.mode==='shape'?'look':'shape')},450)});
+ el.addEventListener('pointerup',e=>{e.stopPropagation();if(hring&&hring.hold){clearTimeout(hring.hold);hring.hold=null}});
+ el.addEventListener('click',e=>{e.stopPropagation();if(!hring)return;const b=e.target.closest('button');
+  if(hring.held){hring.held=false;return}   // the lift that ends a hold
+  if(!b){closeHeadRing();return}
+  if(b.dataset.mid){const L=hringChoices(hring.mode),i=L.findIndex(c=>c.id===hringOn(hring.mode));hringPick(L[(i+1)%L.length].id);return}
+  if(b.dataset.mode){hringMode(b.dataset.mode);return}
+  if(b.dataset.pick)hringPick(b.dataset.pick)})}
+function hringMode(mode){hring.mode=hringMem.mode=mode;drawHeadRing();buzz&&buzz(12)}
+function hringPick(id){if(hring.mode==='shape')pickHeadShape(id);else pickHeadLook(id);drawHeadRing()}
+function closeHeadRing(){if(!hring)return;if(hring.hold)clearTimeout(hring.hold);clearTimeout(hring.pics);hring.el.remove();hring=null}
+function drawHeadRing(){const el=hring.el,mode=hring.mode,r=$('table').getBoundingClientRect(),vw=innerWidth,L=hringChoices(mode),on=hringOn(mode),cur=L.find(c=>c.id===on);
+ const Ro=Math.min(150,(Math.min(r.width,vw)-64)/2),Ri=Math.max(66,Ro*.5),cx=r.left+r.width/2,cy=Math.max(Ro+70,Math.min(innerHeight-Ro-90,r.top+r.height*.42));
+ el.style.setProperty('--cx',cx+'px');el.style.setProperty('--cy',cy+'px');el.style.setProperty('--ro',Ro+'px');
+ const pos=(a,R)=>`--x:${(Math.cos(a)*R).toFixed(1)}px;--y:${(Math.sin(a)*R).toFixed(1)}px`,at=i=>-Math.PI/2+2*Math.PI*i/L.length,shapeNow=headShapeOf(curSet());
+ const pic=(id,css)=>{const u=headPicture(id);return u?`<img alt="" src="${u}" style="filter:${css||'none'}">`:`<span class="hi" style="filter:${css||'none'}">${HEAD_ICON[id]||'🙂'}</span>`};
+ el.innerHTML=[['shape','Shape'],['look','Look']].map(([m,n],i)=>`<button class="in mode${m===mode?' on':''}" data-mode="${m}" aria-label="${n}" aria-pressed="${m===mode}" style="${pos(-Math.PI*(i?.25:.75),Ri)}">${n}</button>`).join('')
+  +L.map((c,i)=>`<button class="pk${c.id===on?' on':''}" data-pick="${c.id}" aria-label="${mode==='shape'?'Head':'Look'}: ${esc(c.name)}" aria-pressed="${c.id===on}" style="${pos(at(i),Ro)}">${mode==='shape'?pic(c.id):pic(shapeNow,c.css)}<s>${esc(c.name)}</s></button>`).join('')
+  +`<button class="mid" data-mid="1" aria-label="Middle: tap for the next ${mode}, hold for ${mode==='shape'?'Look':'Shape'}" style="--x:0px;--y:0px"><span>${esc(cur?cur.name:'')}</span><small>tap: next ${mode}</small></button>`
+  +`<p>${mode==='shape'?'Every head. Every look works on each one.':'Every look, on this head.'}<br>Tap the middle for the next ${mode}, hold it for ${mode==='shape'?'Look':'Shape'}. Tap off the ring to close.</p>`;
+ if(!el.classList.contains('on'))requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')));
+ // the pictures that are missing: one at a time, so the ring opens at once
+ const todo=(mode==='shape'?L.map(c=>c.id):[shapeNow]).filter(id=>!headPicture(id));clearTimeout(hring.pics);
+ if(todo.length)hring.pics=setTimeout(()=>{if(!hring)return;drawHeadPicture(todo[0]);drawHeadRing()},60)}
 function pokeHead(h){tower.poke.copy(tower.bust.worldToLocal(h.point.clone()));tower.pokeAt=performance.now();tower.holding=true;tower.nod=performance.now();buzz&&buzz(12);dirty=true}
 // Phex 2026-12-15: "can the head turn left and right while spitting dices? (maybe a toggle button)": ↔ in the rail, per game
 // (set.headTurn). On: the head turns to look where each die will land and spits it there, a little slower one by one.
@@ -849,7 +905,7 @@ function towerStep(now){tower.stepAt=now;
  const t=(now-tower.fall)/280;tower.eyes.forEach((m,k)=>{const f=rolling&&tower.fall>tower.back?Math.min(1,Math.max(0,t)):Math.max(0,1-(now-tower.back)/300);m.scale.setScalar(m.userData.s*(1-f));m.rotation.y+=.01;m.rotation.x+=.004});
  {const t=(now-(tower.nod||-1e9))/1000;tower.bust.rotation.x=HROT.x+(t<1.5?.07*Math.sin(t*16)*Math.exp(-t*4.5):0);if(t<1.5||tower.holding||now-tower.pokeAt<2000)dirty=true}
  {const want=tower.q.length||now-tower.fall<700?1:tower.holding?.35:0;tower.open=(tower.open||0)+(want-(tower.open||0))*(want>(tower.open||0)?.35:.08);if(Math.abs(want-tower.open)>.002)dirty=true;
-  const pts=tower.bust.getObjectByName('dots');pts.material.uniforms.uOpen.value=tower.open;tower.mask.morphTargetInfluences[0]=tower.open;tower.mouthMesh.scale.y=Math.max(.001,tower.open)*.55*(HEAD_AT.upper[1]-HEAD_AT.lower[1])/1000}
+  const pts=tower.bust.getObjectByName('dots');pts.material.uniforms.uOpen.value=tower.open;tower.mask.morphTargetInfluences[0]=tower.open;tower.mouthMesh.scale.y=Math.max(.001,tower.open)*.55*mouthGap();tower.mouthMesh.visible=tower.open>.03}
  if(tower.mouthGlow){const o=tower.q.length||now-tower.fall<500?1:Math.max(0,1-(now-tower.fall-500)/400);tower.mouthGlow.material.opacity=.55*o}}
 scene.add(tower.g);
 const wallL=plane(mWall,0,Math.PI/2),wallR=plane(mWall,0,-Math.PI/2),wallFar=plane(mWall,0,0),wallNear=plane(mWall,0,Math.PI);
@@ -932,7 +988,7 @@ function buildDice(){
  dice.forEach((d,k)=>{const r=Math.floor(k/cols),inRow=r<rows-1?cols:n-r*cols,c=k%cols;
   d.body.position.set(cx+(c-(inRow-1)/2)*sx,0,cz+(r-(rows-1)/2)*sz);lay(d,d.S.faces[d.S.faces.length-1],0);d.face=readFace(d);stop(d.body);d.body.sleep()});
  if(g.q<Rm*2)spreadDice({...box});   // still tight: push the dice apart
- towerUpdate();applyHeadLook();newGame();ui()}
+ setHeadShape(headShapeOf(curSet()));towerUpdate();applyHeadLook();newGame();ui()}
 
 // ---------- throw & settle ----------
 function startSettle(){rolling=true;settleFrames=0;rollTime=0;$('table').classList.add('moving')}
@@ -1208,7 +1264,7 @@ const pinchEnd=e=>{pinchPts.delete(e.pointerId);if(!pinch)return;e.stopImmediate
 table.addEventListener('pointerup',pinchEnd,true);table.addEventListener('pointercancel',pinchEnd,true);
 table.addEventListener('pointerdown',e=>{if(adj.open){adj.drag={y:e.clientY,v:TV[adj.key]};try{table.setPointerCapture(e.pointerId)}catch(_){}return}const h=headAt(e);if(h)pokeHead(h);downAt={x:e.clientX,y:e.clientY,t:performance.now(),head:!!h};
  // a die in front of the head wins: holding it opens its ring
- if(h&&!rolling&&!ray.intersectObjects(dice.filter(d=>!d.aside).map(d=>d.mesh))[0]){const st=downAt;st.lookT=setTimeout(()=>{if(downAt===st&&!rolling){st.looked=true;nextHeadLook()}},600)}try{table.setPointerCapture(e.pointerId)}catch(_){}audio()});
+ if(h&&!rolling&&!ray.intersectObjects(dice.filter(d=>!d.aside).map(d=>d.mesh))[0]){const st=downAt;st.lookT=setTimeout(()=>{if(downAt===st&&!rolling){st.looked=true;if(tower.holding){tower.holding=false;tower.pokeAt=performance.now();dirty=true}openHeadRing()}},600)}try{table.setPointerCapture(e.pointerId)}catch(_){}audio()});
 table.addEventListener('pointercancel',()=>{if(downAt)clearTimeout(downAt.lookT);downAt=null;if(tower.holding){tower.holding=false;tower.pokeAt=performance.now();dirty=true}});
 table.addEventListener('pointermove',e=>{if(downAt&&downAt.lookT&&Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)>12)clearTimeout(downAt.lookT);if(adj.open&&adj.drag)adj.move(e.clientY-adj.drag.y)});
 table.addEventListener('pointerup',e=>{if(adj.open){adj.drag=null;return}if(tower.holding){tower.holding=false;tower.pokeAt=tower.nod=performance.now();dirty=true}if(!downAt)return;const st=downAt;downAt=null;clearTimeout(st.lookT);if(st.looked)return;const dx=e.clientX-st.x,dy=e.clientY-st.y,dist=Math.hypot(dx,dy),dt=Math.max(16,performance.now()-st.t);
@@ -1937,7 +1993,7 @@ else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playi
 new ResizeObserver(()=>{layout();if(dice.length)marks()}).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
-window.__dice={get box(){return box},toggleTurn,mouthNow,variantOf,HEAD_LOOKS,nextHeadLook,buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
+window.__dice={get box(){return box},toggleTurn,HEAD_SHAPES,headShape,setHeadShape,applyHeadLook,openHeadRing,closeHeadRing,get hring(){return hring},get headNow(){return HD},drawHeadPicture,mouthNow,variantOf,HEAD_LOOKS,nextHeadLook,buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
 </script>
 </body>
 </html>
