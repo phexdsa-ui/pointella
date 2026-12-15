@@ -1,4 +1,6 @@
-# Publishes the repo as a GitHub Pages site on every push to main.
+# Publishes the repo as a GitHub Pages site on every push to main. Last Man
+# Standing is the exception: players get it from the live branch, under /lms/
+# (server/live-site.sh); a push to live starts this run too (live.yml).
 # Settings -> Pages -> Source must be "GitHub Actions".
 # The repo uses SHA-256 object ids, which actions/checkout can't fetch yet,
 # so check out by hand.
@@ -31,8 +33,8 @@ jobs:
         run: |
           git init -q --object-format=sha256 .
           git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}"
-          git fetch -q --depth=1 origin "$GITHUB_SHA"
-          git checkout -q FETCH_HEAD
+          git fetch -q --depth=1 origin live:refs/heads/live "$GITHUB_SHA"
+          git checkout -q "$GITHUB_SHA"
 
       # A script that doesn't parse (like a stray quote in tests.js) would
       # publish an empty start page: keep the last good site instead.
@@ -42,6 +44,9 @@ jobs:
 
       - name: Scripts parse, lists well formed
         run: node tests/check-lists.mjs
+
+      - name: The released Last Man Standing
+        run: server/live-site.sh live .
 
       - name: Clean up
         run: |
@@ -54,6 +59,7 @@ jobs:
           printf "export const VERSION = { build: %s, sha: '%s', at: '%s' };\n" \
             "$GITHUB_RUN_NUMBER" "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > version.js
           cat version.js
+          cp version.js lms/version.js
 
       - uses: actions/configure-pages@v5
 

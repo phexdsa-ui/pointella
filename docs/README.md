@@ -16,6 +16,7 @@ request keeps these true and extends them: what to update is listed in
 | [lms/rules.md](lms/rules.md) | Last Man Standing: Phex's rules and the choices made to fill the gaps. |
 | [lms/performance.md](lms/performance.md) | Running 400 motherships smoothly: what was measured, what was fixed, what comes next. |
 | [lms/online-server.md](lms/online-server.md) | The multiplayer server plan: architecture, protocol, hosting, milestones. |
+| [lms-render.md](lms-render.md) | Last Man Standing: live and newest, how to release, the Render server. |
 | [mocks/README.md](mocks/README.md) | The mock-ups Phex picked from, by subject. |
 | [gaps.md](gaps.md) | Open leftovers from finished work. |
 

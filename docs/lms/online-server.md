@@ -1,9 +1,11 @@
 # Last Man Standing online server plan
 
-Plan of 2026-12-15 ([performance review](performance.md) for the numbers). No server code is on main yet. While Oracle has no
-Ampere capacity in the chosen region, a free Render service is being set up
-as a stand-in (render.yaml, PR 157): it sleeps after 15 minutes idle, wakes
-in about a minute and keeps matches in memory only.
+Plan of 2026-12-15 ([performance review](performance.md) for the numbers). Built since then: `server/lms/`, the lobby,
+rooms, chat and reconnect. It differs from the plan in three ways: 20 ticks a
+second, no keyframes (pages replay the commands and ask for the whole game
+when a checksum differs), and one thread for all matches. While Oracle has no
+Ampere capacity in Frankfurt, it runs on Render: hosting and releases are in
+[../lms-render.md](../lms-render.md).
 
 ## Summary
 

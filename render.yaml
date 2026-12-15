@@ -9,7 +9,7 @@ services:
     runtime: node
     plan: free
     region: frankfurt
-    branch: main
+    branch: live   # main never touches players: a release is a pull request from main to live
     # No rootDir: the server also serves games/lms.html, ui/ and src/.
     buildCommand: cd server && npm ci --omit=dev
     startCommand: cd server && npm start
