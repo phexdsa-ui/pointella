@@ -41,7 +41,7 @@ import { createBots, HELP_AGAIN_S } from '../games/lms/bots.js';
 import { formation } from '../games/lms/view.js';
 import { createPlayfield } from '../games/playfield.js';
 import { spriteCount, SPRITE_MAX } from '../games/lms/looks.js';
-import { drawMothership, drawShip, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawShield, drawItem, drawFlagship, drawShipHD, drawFleetPreview, sphereFor, TEAM_LOOKS } from '../games/lms/looks.js';
+import { drawMothership, drawShip, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawShield, drawShieldGone, drawItem, drawFlagship, drawShipHD, drawFleetPreview, sphereFor, TEAM_LOOKS } from '../games/lms/looks.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -90,6 +90,25 @@ try {
     check('with a white glint', bright(55, 55, 100, 100) > 700);
     clear(); drawShield(c, 100, 100, 40, 1);
     check('the shield bubble draws', lit() > 100);
+    // Phex: "shield animation needs to be really well visible - like a bubble effect" (picked B, the honeycomb dome)
+    {
+      const px = (x0, y0, w, h) => { const d = c.getImageData(x0, y0, w, h).data; let n = 0, sum = 0; for (let i = 0; i < d.length; i += 4) { const b = d[i] + d[i + 1] + d[i + 2]; if (b > 90) n++; sum += Math.max(0, b - 30); } return { n, sum }; };
+      clear(); drawShield(c, 100, 100, 40, 1);
+      const dome = px(0, 0, 200, 200);
+      check('…a honeycomb dome 1.75x the mothership, lit right to its rim', px(100 - 72, 96, 6, 8).n > 3 && px(100 + 66, 96, 6, 8).n > 3 && dome.n > 2000, `${dome.n}`);
+      clear(); drawShield(c, 100, 100, 40, 1, { up: 0.1 });
+      check('…going up it starts small and grows', px(0, 0, 200, 200).n < dome.n * 0.6);
+      clear(); drawShield(c, 100, 100, 40, 1, { hits: [{ a: 0, age: 0.05 }] });
+      const right = px(150, 80, 50, 40).sum; clear(); drawShield(c, 100, 100, 40, 1, { hits: [{ a: Math.PI, age: 0.05 }] }); const right2 = px(150, 80, 50, 40).sum;
+      check('…a hit lights the side it came from', right > right2 * 1.3, `${right} vs ${right2}`);
+      const fl = []; for (const tt of [1, 1.06, 1.12, 1.18]) { clear(); drawShield(c, 100, 100, 40, tt, { left: 2 }); fl.push(px(0, 0, 200, 200).sum); }
+      check('…in its last seconds it flickers', Math.max(...fl) > Math.min(...fl) * 1.5, fl.join(' '));
+      clear(); drawShield(c, 100, 100, 6, 1);
+      check('…zoomed right out it still shows: a ring of dots and a glow', px(80, 80, 40, 40).n > 40);
+      clear(); drawShieldGone(c, 100, 100, 40, 0.2, true);
+      const cd = c.getImageData(0, 0, 200, 200).data; let coral = 0; for (let i = 0; i < cd.length; i += 4) if (cd[i + 3] > 100 && cd[i] > 200 && cd[i + 1] < 160) coral++;
+      check('…broken by ✸: coral cracks, then it bursts', coral > 10);
+    }
     clear(); drawShip(c, 100, 100, 2, '#ff4fa3', 0, 'dart'); const tiny = lit();
     clear(); drawShip(c, 100, 100, 12, '#ff4fa3', 0, 'dart'); const big = lit();
     check('a far-off ship is one dot, a near one a lit body', tiny > 0 && tiny < 30 && big > tiny * 4, `${tiny} vs ${big}`);
@@ -928,6 +947,8 @@ try {
   // shield and shieldbreaker
   await tap(doc.getElementById('sk-shield'), { win }); refresh();
   check('⛨ raises the shield', me.shieldOn && doc.getElementById('sk-shield').classList.contains('live'));
+  await wait(100);
+  check('…the map shows its dome going up', L.view.shieldFx.has(0) && L.view.domeOf(me).up >= 0 && L.view.domeOf(me).up < 20);
   const enemy = g.P(4);
   enemy.shieldOn = true; enemy.shieldUntil = g.T + 30;
   // Phex: "shield breaker probably is best a click target and use on target (confirm on tap) ... the selection button is annyoing"
@@ -943,6 +964,8 @@ try {
   await tap(canvas, { win, at: at(enemy.x, enemy.y) }); await wait(80);
   await tap(brk, { win });
   check('…tap ✸: its shield breaks, ✸ goes', !enemy.shieldOn && brk.hidden && L.mode === null);
+  await wait(100);
+  check('…and its dome bursts on the map', L.view.marks.some((m) => m.kind === 'dome' && m.broken && m.pid === enemy.id));
   enemy.shieldOn = true; enemy.shieldUntil = g.T + 30; refresh();
   await tap(canvas, { win, at: at(enemy.x, enemy.y) }); await wait(80);
   check('…while it recharges ✸ shows the seconds and can\'t be tapped; the skill shows them too', !brk.hidden && brk.disabled && /\d+ s/.test(brk.textContent) && /\d+/.test(doc.querySelector('#sk-breaker small').textContent));

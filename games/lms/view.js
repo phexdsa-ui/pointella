@@ -19,7 +19,7 @@
 import { createPlayfield } from '../playfield.js';
 import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, effectAt, effectNow, hasFlag } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
-import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawItem, drawFlagship, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
+import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
 
 const C = BRAND.color;
 const BLUE = C.dot;
@@ -62,6 +62,9 @@ export function createView(canvas, g, opts = {}) {
   view.resize = resize;
   resize();
 
+  // the shield dome's moments: when it went up, where it was hit (Phex: the shield "really well visible - like a bubble")
+  const shieldFx = new Map();
+  const domeOf = (p) => { const fx = shieldFx.get(p.id); return { up: fx ? (T - fx.up) / 0.6 : 1, hits: (fx?.hits ?? []).map((h) => ({ a: h.a, age: T - h.t })), left: p.shieldUntil - g.T }; };
   const mark = (m) => { marks.push({ t: 0, life: 1, ...m }); if (marks.length > 120) marks.shift(); };
 
   // what happened -> the field and the marks
@@ -78,8 +81,9 @@ export function createView(canvas, g, opts = {}) {
         case 'retreatStart': mark({ x: e.x, y: e.y, kind: 'gather', color: col, life: RULES.retreatS, fid: e.fid }); break;
         case 'retreat': field.stream(e.fx, e.fy, e.x, e.y, col, 0.8); field.impact(e.x, e.y, 0.4, col); break;
         case 'teleport': field.swirl(e.fx, e.fy, col, 1.2); field.impact(e.x, e.y, 1, col); mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 260, life: 1 }); break;
-        case 'shield': field.impact(e.x, e.y, 0.6, C['mood-sky']); break;
-        case 'shieldDown': mark({ x: e.x, y: e.y, kind: 'shards', color: C['mood-sky'], life: 0.9 }); break;
+        case 'shield': field.impact(e.x, e.y, 0.6, C['mood-sky']); shieldFx.set(e.pid, { up: T, hits: [] }); break;
+        case 'shieldDown': shieldFx.delete(e.pid); mark({ x: e.x, y: e.y, kind: 'dome', broken: e.why === 'broken', pid: e.pid, life: e.why === 'broken' ? 1.4 : 0.8 }); break;
+        case 'blocked': { const q = g.players.find((p) => p.shieldOn && Math.hypot(p.x - e.x, p.y - e.y) < RULES.msR + 140); if (q) { const fx = shieldFx.get(q.id) ?? { up: -9, hits: [] }; fx.hits = fx.hits.filter((h) => T - h.t < 1.4).concat({ a: Math.atan2(e.y - q.y, e.x - q.x), t: T }).slice(-6); shieldFx.set(q.id, fx); } break; }
         case 'breaker': field.stream(e.fx, e.fy, e.x, e.y, C['mood-coral'], 1); field.impact(e.x, e.y, 0.9, C['mood-coral']); break;
         case 'msDown': field.crack(e.x, e.y, C.bad); break;
         case 'burn': field.impact(e.x, e.y, 0.8, C['mood-coral']); break;
@@ -203,14 +207,14 @@ export function createView(canvas, g, opts = {}) {
       const dead = p.defeated;
       if (62 * P.z < LOD && p.id !== me) {   // far out on a big map: a team disc, burning ones dim
         ctx.fillStyle = dead ? alpha(C['mood-coral'], 0.6) : col; ctx.beginPath(); dotPath(sx, sy, 3.5); ctx.fill();
-        if (p.shieldOn) dottedCircle(p.x, p.y, 7 / P.z, C['mood-sky'], { step: 4, size: 0.8, a: 0.8 });
+        if (p.shieldOn) drawShield(ctx, sx, sy, 8, T, domeOf(p));
         continue;
       }
       // glow: only your own carries the face's blue
       if (p.id === me) { ctx.fillStyle = 'rgba(64,140,255,0.16)'; ctx.beginPath(); dotPath(sx, sy, r * 2.1); ctx.fill(); }
       // a lit sphere of dots with two orbit rings, in its team's die look (looks.js)
       drawMothership(ctx, sx, sy, r, T, col, { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull,
-        state: !dead ? 'ok' : p.lastStand === 'spent' ? 'burn' : 'armed', shield: p.shieldOn });
+        state: !dead ? 'ok' : p.lastStand === 'spent' ? 'burn' : 'armed', shield: p.shieldOn && domeOf(p) });
       // fortify: mint dots round its fleets' home
       if (g.T < p.fortifyUntil) dottedCircle(p.x, p.y, 105, C['mood-mint'], { step: 7, size: 1.3, spin: T, a: 0.7 });
       // beaten: its one scoring fight still to come
@@ -368,7 +372,7 @@ export function createView(canvas, g, opts = {}) {
       if (m.t >= m.life) { marks.splice(k, 1); continue; }
       const u = m.t / m.life;
       if (m.kind === 'ring') dottedCircle(m.x, m.y, m.r * (0.3 + u * 0.7), m.color, { step: 10, size: 1.6, a: 1 - u });
-      if (m.kind === 'shards') for (let i = 0; i < 3; i++) dottedCircle(m.x, m.y, 150 + u * 80 + i * 18, m.color, { step: 22 + i * 6, size: 1.5, a: (1 - u) * 0.7, spin: i });
+      if (m.kind === 'dome') { const [sx, sy] = S(m.x, m.y); if (onScreen(sx, sy, 300)) drawShieldGone(ctx, sx, sy, Math.max(62 * P.z < LOD && m.pid !== me ? 8 : 12, 62 * P.z), u, m.broken); }
       if (m.kind === 'help') dottedCircle(m.x, m.y, 90 + Math.sin(u * 18) * 20, m.color, { step: 8, size: 2, a: 1 - u });
       if (m.kind === 'gather') {
         const f = g.F(m.fid);
@@ -427,5 +431,6 @@ export function createView(canvas, g, opts = {}) {
     if (m && t !== m) dottedLine(m.x, m.y, t.x, t.y, col, { step: 16, size: 1.5, a: 0.5, off: (T * 2) % 1 });
   }
 
+  view.shieldFx = shieldFx; view.domeOf = domeOf;
   return view;
 }

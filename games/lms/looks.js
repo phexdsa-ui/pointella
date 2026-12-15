@@ -149,21 +149,77 @@ export function drawMothership(g, x, y, R, t, colour, o = {}) {
       g.beginPath(); dotP(g, x + Math.cos(a) * R * 1.45, y + Math.sin(a) * R * 1.45, Math.max(0.8, R * 0.022)); g.fill();
     }
   }
-  if (o.shield) drawShield(g, x, y, R, t);
+  if (o.shield) drawShield(g, x, y, R, t, typeof o.shield === 'object' ? o.shield : {});
 }
 
-// the shield: Frost, a dotted bubble with a glint sweeping round
-export function drawShield(g, x, y, R, t) {
-  const pts = SPHERES[R < 16 ? 60 : 220], sky = hex(C['mood-sky']);
-  const ca = Math.cos(t * 0.2), sa = Math.sin(t * 0.2);
-  for (let i = 0; i < pts.length; i++) {
-    const s = pts[i], p = [s[0] * ca + s[2] * sa, s[1], -s[0] * sa + s[2] * ca];
-    if (p[2] < -0.2) continue;
-    const d = light(p), sh = 0.5 + 0.5 * Math.sin(t * 3 + i * 0.7);
-    g.fillStyle = rgba(mix(sky, WHITE, Math.pow(d, 20)), (0.12 + 0.3 * Math.pow(1 - p[2], 2) + Math.pow(d, 30) * 0.9) * (0.6 + 0.4 * sh));
-    g.beginPath(); dotP(g, x + p[0] * R * 1.75, y + p[1] * R * 1.75, Math.max(0.8, R * 0.022 * (0.7 + 0.5 * Math.pow(d, 10)))); g.fill();
+// the shield: a honeycomb dome (Phex picked look B from the mock canvas): hexagons of dots over
+// the dome, brighter towards its edge, a band of light scanning across, and a bright rim of dots.
+// R is the mothership's radius; the dome is 1.75 R. o: { up 0..1 (going up), hits [{ a, age }]
+// (a = the screen angle it was hit from, age in s), left (s to go: it flickers in its last 5) }.
+// Zoomed out it keeps fewer, bigger hexagons and its rim, so it still reads at a glance.
+const HONEY = {};
+function honeyDots(step) {
+  if (HONEY[step]) return HONEY[step];
+  const out = [];
+  for (let j = -Math.ceil(1 / (step * 0.866)); j * step * 0.866 <= 1; j++) for (let i = -Math.ceil(1 / step) - 1; i * step <= 1 + step; i++) {
+    const cx0 = (i + (j & 1 ? 0.5 : 0)) * step, cy0 = j * step * 0.866;
+    for (let k = 0; k < 6; k++) for (let q = 0; q < 3; q++) {
+      const a1 = k * Math.PI / 3 + Math.PI / 6, a2 = a1 + Math.PI / 3, f = q / 3, rr = step * 0.55;
+      const u = cx0 + (Math.cos(a1) * (1 - f) + Math.cos(a2) * f) * rr, v = cy0 + (Math.sin(a1) * (1 - f) + Math.sin(a2) * f) * rr;
+      if (u * u + v * v <= 0.985) out.push([u, v, 1 - Math.sqrt(1 - u * u - v * v)]);
+    }
   }
-  for (let k = 0; k < 14; k++) { const b = t * 0.8 + k * 0.05; g.fillStyle = `rgba(255,255,255,${0.8 - k * 0.05})`; g.beginPath(); dotP(g, x + Math.cos(b) * R * 1.65, y + Math.sin(b) * R * 1.57, Math.max(0.8, R * 0.03 * (1 - k / 16))); g.fill(); }
+  return (HONEY[step] = out);
+}
+export function drawShield(g, x, y, R, t, o = {}) {
+  const up = o.up ?? 1, k = 1 + Math.sin(Math.min(1, up) * Math.PI * 1.5) * Math.exp(-up * 3) * 0.3;
+  const D = R * 1.75 * Math.min(1, up * 1.6) * k;            // the dome's radius in px
+  if (D < 1) return;
+  let a0 = Math.min(1, up * 1.4);
+  if (o.left != null && o.left < 5) a0 *= Math.sin(t * 28) > 0 ? 0.85 : 0.3 + 0.4 * (o.left / 5);
+  const sky = hex(C['mood-sky']);
+  glow(g, x, y, D * 1.3, sky, 0.14 * a0);
+  const hits = (o.hits ?? []).filter((h) => h.age < 1.4);
+  if (D >= 14) {
+    const dots = honeyDots(D < 40 ? 0.34 : D < 90 ? 0.22 : 0.16), r = Math.max(0.7, D * (D < 40 ? 0.03 : 0.014));
+    const scanY = Math.sin(t * 0.9) * 1.1;
+    for (const [u, v, rim] of dots) {
+      const scan = Math.exp(-((v - scanY) ** 2) / 0.02);
+      let hit = 0;
+      for (const h of hits) { const d = Math.hypot(u - Math.cos(h.a), v - Math.sin(h.a)); hit += Math.exp(-((d - h.age * 1.6) ** 2) / 0.03) * (1 - h.age / 1.4); }
+      const c = mix(sky, WHITE, Math.min(1, scan * 0.6 + hit * 0.8));
+      g.fillStyle = rgba(c, a0 * Math.min(1, 0.14 + rim * 0.75 + scan * 0.9 + hit));
+      g.beginPath(); dotP(g, x + u * D, y + v * D, r * (1 + rim + scan * 0.8 + hit)); g.fill();
+    }
+  }
+  // the rim: a ring of dots, brightest where the light comes from and running round
+  const n = D < 14 ? 28 : D < 40 ? 64 : 160;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, sh = 0.55 + 0.45 * Math.sin(a * 3 - t * 2);
+    let hit = 0; for (const h of hits) { const d = Math.abs(Math.atan2(Math.sin(a - h.a), Math.cos(a - h.a))); hit += Math.exp(-(d * d) / 0.08) * (1 - h.age / 1.4); }
+    g.fillStyle = rgba(mix(sky, WHITE, Math.min(1, hit)), a0 * Math.min(1, sh + hit));
+    g.beginPath(); dotP(g, x + Math.cos(a) * D, y + Math.sin(a) * D, Math.max(0.9, D * (D < 40 ? 0.045 : 0.022)) * (1 + hit)); g.fill();
+  }
+}
+// the dome bursting into dots (o.broken: a ✸ broke it, coral cracks first) or fading out; u 0..1 of its life
+export function drawShieldGone(g, x, y, R, u, broken) {
+  const D = R * 1.75, sky = hex(C['mood-sky']), coral = hex(C['mood-coral']);
+  const dots = honeyDots(D < 40 ? 0.34 : 0.22), r = Math.max(0.8, D * 0.016);
+  if (broken && u < 0.3) {
+    const k = u / 0.3;
+    for (let c = 0; c < 7; c++) {
+      let a = c * 0.9 + 0.3, px = x + Math.cos(a) * D * 0.2, py = y + Math.sin(a) * D * 0.2;
+      for (let s = 0; s < 22 * k; s++) { a += (Math.sin(c * 31 + s * 12.9898) % 1) * 0.9; px += Math.cos(a) * D * 0.04; py += Math.sin(a) * D * 0.04; if (Math.hypot(px - x, py - y) > D) break; g.fillStyle = rgba(coral, 1); g.beginPath(); dotP(g, px, py, r * 1.3); g.fill(); }
+    }
+    return;
+  }
+  const k = broken ? (u - 0.3) / 0.7 : u;
+  dots.forEach(([dx, dy], i) => {
+    if (i % 3) return;
+    const sp = broken ? 1 + k * (0.6 + (i * 0.618) % 1) : 1 + k * 0.15;
+    g.fillStyle = rgba(broken && i % 2 ? coral : sky, (1 - k) * 0.8);
+    g.beginPath(); dotP(g, x + dx * D * sp, y + dy * D * sp + (broken ? k * k * D * 0.3 : 0), r); g.fill();
+  });
 }
 
 // ---------- ships ----------
