@@ -203,8 +203,8 @@
   #start .pt-panel { width: min(94vw, 460px); max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; padding-top: 12px; }
   #start .head { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; }
   #start h1 { margin: 0; font-size: 26px; }
-  #tabs { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
-  #tabs .pt-chip { height: 30px; padding: 0 14px; font-size: 13px; color: var(--ink-muted); cursor: pointer; }
+  #tabs { display: flex; gap: 5px; justify-content: center; flex-wrap: nowrap; }
+  #tabs .pt-chip { flex: 0 1 auto; min-width: 0; height: 30px; padding: 0 clamp(7px, 2.6vw, 14px); font-size: clamp(11px, 3.3vw, 13px); white-space: nowrap; color: var(--ink-muted); cursor: pointer; }
   #tabs .pt-chip.on { color: var(--ink); border-color: var(--dot); box-shadow: var(--glow-dot); }
   /* Phex: "those scrollbars have to go": the tabs still scroll up and down by touch or wheel, but show no bar, and never sideways */
   #start .tab { overflow: hidden auto; margin-top: 8px; min-height: 0; flex: 1 1 auto; scrollbar-width: none; }
@@ -263,12 +263,10 @@
     font: 600 11px/20px var(--font-text); color: var(--ink-muted); text-align: center; }
   #setup .pt-chip { height: 34px; justify-content: center; font-size: 13px; cursor: pointer; font-family: var(--font-text); color: var(--ink); }
   #setup .srow.on .no { border-color: var(--dot); color: var(--ink); box-shadow: var(--glow-dot); }
-  #teamRow { display: grid; grid-template-columns: auto 32px 1fr 32px 34px; gap: 8px; align-items: center; margin-top: 8px; text-align: left; font-size: 14px; }
-  #teamRow .pt-disc { width: 32px; height: 32px; font-size: 18px; }
-  #teamN { width: 100%; accent-color: var(--dot); }
-  #teamNOut { font: 400 16px/1 var(--font-display); color: var(--dot-soft); text-align: center; }
-  #teamPresets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 6px 0 0; }
-  #teamPresets .pt-chip { height: 30px; padding: 0 10px 0 8px; gap: 6px; color: var(--dot-soft); font: 400 13px/1 var(--font-display); cursor: pointer; }
+  #teamRow { margin-top: 8px; text-align: left; font-size: 14px; }
+  /* Phex: "get rid of the slider and the 2 / see that the buttons fit in one row / same for the tabs above" */
+  #teamPresets { display: flex; flex-wrap: nowrap; justify-content: center; gap: 5px; margin: 6px 0 0; }
+  #teamPresets .pt-chip { flex: 1 1 auto; min-width: 0; max-width: 96px; height: 30px; padding: 0 6px; gap: 5px; justify-content: center; color: var(--dot-soft); font: 400 13px/1 var(--font-display); cursor: pointer; }
   #teamPresets .pt-chip.on { color: var(--dot); box-shadow: var(--glow-dot); }
   #teamPresets .blips { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 4px); gap: 2px; }
   #teamPresets .blips i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
@@ -362,14 +360,8 @@
     <section class="tab on" data-tab="setup" role="tabpanel">
       <div class="cols">
         <div class="col">
-          <div id="teamRow">
-            <b>Players a team</b>
-            <button class="pt-disc" id="teamMinus" title="One fewer">−</button>
-            <input type="range" id="teamN" min="2" max="100" step="1" value="25" aria-label="Players a team">
-            <button class="pt-disc" id="teamPlus" title="One more">+</button>
-            <output id="teamNOut">25</output>
-          </div>
-          <div id="teamPresets" aria-label="Quick picks"></div>
+          <div id="teamRow"><b>Players a team</b></div>
+          <div id="teamPresets" role="radiogroup" aria-label="Players a team"></div>
           <p id="teamAbout"></p>
           <div id="setup"></div>
           <p class="small">Tap a type for the next one, a flagship to pick from all five: it is the fleet's weapon modifier.</p>

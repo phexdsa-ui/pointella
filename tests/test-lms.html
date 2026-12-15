@@ -37,9 +37,10 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks, wait, until, tap, drag, safeCapture, keepStorage } from './test-touch.js';
-import { createGame, mapFor, createGrid, TYPES, RULES, MONSTERS, MONSTER_IDS, FLAGS, FLAG_IDS, counter, effectAt, effectNow, hitCounter } from '../games/lms/rules.js';
+import { createGame, mapFor, createGrid, TYPES, TEAMS, RULES, MONSTERS, MONSTER_IDS, FLAGS, FLAG_IDS, counter, effectAt, effectNow, hitCounter } from '../games/lms/rules.js';
 import { createBots, HELP_AGAIN_S } from '../games/lms/bots.js';
 import { cleanArgs, COMMANDS } from '../games/lms/sync.js';
+import { BRAND } from '../ui/brand.js';
 import { formation } from '../games/lms/view.js';
 import { createPlayfield } from '../games/playfield.js';
 import { spriteCount, SPRITE_MAX } from '../games/lms/looks.js';
@@ -1045,6 +1046,30 @@ try {
     const foeP = g.players.find((p) => g.hostile(p.id, 0) && !p.defeated);
     const [r1, g1, b1] = pix(foeP.x, foeP.y);
     check('an enemy mothership shows in its team colour', r1 + g1 + b1 > 200 && !(b1 > r1 + 80 && b1 > g1), `${r1},${g1},${b1}`);
+    // Phex: "does the minimap contain a lot of irrelevant info?" - B, "but i would prefer solid colors and symbols for enemies"
+    {
+      const fresh = () => { L.drawMini(1); const d = mm.getContext('2d').getImageData(0, 0, mm.width, mm.height).data;
+        return (wx, wy) => { const r = mb.width / 2 - 4, x = Math.round((mb.width / 2 + wx / g.R * r) * kx), y = Math.round((mb.height / 2 + wy / g.R * r) * kx), i = (y * mm.width + x) * 4; return [d[i], d[i + 1], d[i + 2]]; }; };
+      const hexRGB = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+      const same = (a, b, tol = 12) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
+      const ground = hexRGB(BRAND.color['night-800']);
+      const lone = g.zones.find((z) => [...g.players, ...g.monsters, ...g.bonuses.filter((b) => b.loose)].every((o) => Math.hypot(o.x - z.x - z.r, o.y - z.y) > 900));
+      let at = fresh();
+      check('no more no-teleport rings on it', !lone || same(at(lone.x + lone.r, lone.y), ground, 20), lone ? String(at(lone.x + lone.r, lone.y)) : 'none');
+      const foeTeam = TEAMS[foeP.team].color;
+      check('an enemy mothership is a solid shape of its team colour', same(at(foeP.x, foeP.y), hexRGB(foeTeam), 30), `${at(foeP.x, foeP.y)} vs ${foeTeam}`);
+      const far = g.monsters.find((m) => Math.hypot(m.x - me.x, m.y - me.y) > Math.max(3000, g.R * 0.25) + 600 && [...g.players].every((p) => Math.hypot(p.x - m.x, p.y - m.y) > 700));
+      if (far) check('a monster far from you is not on it', same(at(far.x, far.y), ground, 20), String(at(far.x, far.y)));
+      const fake = { id: -77, x: far ? far.x : 0, y: far ? far.y + 300 : 300, ms: null, t: 0, lastStand: new Set() };
+      g.battles.push(fake); at = fresh();
+      const dim = (wx, wy) => { L.drawMini(1); const d = mm.getContext('2d').getImageData(0, 0, mm.width, mm.height).data, r = mb.width / 2 - 4;
+        const cx = (mb.width / 2 + wx / g.R * r) * kx, cy = (mb.height / 2 + wy / g.R * r) * kx, R = 5 * kx; let n = 0;
+        for (let y = Math.round(cy - R); y <= cy + R; y++) for (let x = Math.round(cx - R); x <= cx + R; x++) { const i = (y * mm.width + x) * 4; if (d[i] > 180 && d[i + 1] < 140 && d[i + 2] < 160) n++; } return n; };
+      check('…nor a fight your team is not in', dim(fake.x, fake.y) === 0);
+      const mf = me.fleets[0], keep = mf.battle; mf.battle = fake.id; at = fresh();
+      check('…but a fight your team is in shows as a red pulse', dim(fake.x, fake.y) > 0);
+      mf.battle = keep; g.battles.splice(g.battles.indexOf(fake), 1); L.drawMini(1);
+    }
     const modeBefore = L.mode, sel = g.fleets.filter((f) => f.owner === 0 && f.state !== 'home').map((f) => f.target?.x ?? 0).join();
     L.view.cam.x = me.x; L.view.cam.y = me.y;
     await tap(mm, { win, at: { x: mb.left + mb.width / 2, y: mb.top + mb.height / 2 } });
@@ -1299,26 +1324,30 @@ try {
     const sw = sf.contentWindow, sd = sf.contentDocument, S = sw.__lms;
     safeCapture(sw);
     check('a new game opens on the setup: five fleets to pick, the clock waits', !sd.getElementById('start').hidden && S.g.phase === 'setup' && S.g.T === 0);
-    check('…four a team to start with', S.g.players.length === 16 && sd.getElementById('teamNOut').textContent === '4' && /16 motherships/.test(sd.getElementById('teamAbout').textContent));
-    S.g.setType(0, S.g.P(0).fleets[2].id, 'dart');
-    await tap(sd.getElementById('teamPlus'), { win: sw });
-    check('+: five a team, a bigger map, and your picks stay', sw.__lms.g.players.length === 20 && sw.__lms.g.R > 4800 && sw.__lms.g.P(0).fleets[2].type === 'dart' && /20 motherships/.test(sd.getElementById('teamAbout').textContent));
-    const slider = sd.getElementById('teamN');
-    slider.value = '100'; slider.dispatchEvent(new sw.Event('input')); slider.dispatchEvent(new sw.Event('change'));
-    check('the slider to 100: 400 motherships, map ×5', sw.__lms.g.players.length === 400 && sw.__lms.g.R === 24000 && /400 motherships/.test(sd.getElementById('teamAbout').textContent));
-    slider.value = '2'; slider.dispatchEvent(new sw.Event('change'));
-    check('…and down to 2', sw.__lms.g.players.length === 8 && sw.__lms.g.R < 4800);
-    for (let i = 0; i < 2; i++) await tap(sd.getElementById('teamPlus'), { win: sw });
-    check('back to four with +', sw.__lms.g.players.length === 16);
+    check('…four a team to start with', S.g.players.length === 16 && /16 motherships/.test(sd.getElementById('teamAbout').textContent));
+    // Phex: "think we get rid of the slider and the 2 / see that the buttons fit in one row / same for the tabs above"
     const presets = [...sd.querySelectorAll('#teamPresets .pt-chip')];
-    check('quick picks under the slider: 2, 4, 10, 25, 50, 100, more dots each', presets.map((b) => b.textContent).join() === '2,4,10,25,50,100' && presets.every((b, i) => b.querySelectorAll('.blips i').length === 2 * (i + 1)) && sd.getElementById('teamN').getClientRects().length > 0);
-    check('…the one in use is lit (4)', presets.filter((b) => b.classList.contains('on')).map((b) => b.dataset.n).join() === '4');
-    await tap(presets[3], { win: sw });
-    check('tap 25: 100 motherships, the slider and number follow, 25 is lit', sw.__lms.g.players.length === 100 && slider.value === '25' && sd.getElementById('teamNOut').textContent === '25' && presets[3].classList.contains('on') && !presets[1].classList.contains('on'));
-    await tap(sd.getElementById('teamPlus'), { win: sw });
-    check('…+ to 26: no quick pick lit', !presets.some((b) => b.classList.contains('on')));
-    await tap(presets[1], { win: sw });
-    check('tap 4: back to 16 motherships', sw.__lms.g.players.length === 16 && presets[1].classList.contains('on'));
+    check('no slider, no − +: the player picks 4, 10, 25, 50, 100, more dots each', !sd.getElementById('teamN') && !sd.getElementById('teamPlus') && !sd.getElementById('teamMinus') && presets.map((b) => b.textContent).join() === '4,10,25,50,100' && presets.every((b, i) => b.querySelectorAll('.blips i').length === 2 * (i + 1)));
+    check('…the one in use is lit (4)', presets.filter((b) => b.classList.contains('on')).map((b) => b.dataset.n).join() === '4' && presets[0].getAttribute('aria-checked') === 'true');
+    S.g.setType(0, S.g.P(0).fleets[2].id, 'dart');
+    await tap(presets[4], { win: sw });
+    check('tap 100: 400 motherships, map ×5, your picks stay', sw.__lms.g.players.length === 400 && sw.__lms.g.R === 24000 && sw.__lms.g.P(0).fleets[2].type === 'dart' && /400 motherships/.test(sd.getElementById('teamAbout').textContent) && presets[4].classList.contains('on'));
+    await tap(presets[2], { win: sw });
+    check('tap 25: 100 motherships, 25 is lit, 100 not', sw.__lms.g.players.length === 100 && presets[2].classList.contains('on') && !presets[4].classList.contains('on'));
+    await tap(presets[0], { win: sw });
+    check('tap 4: back to 16 motherships', sw.__lms.g.players.length === 16 && presets[0].classList.contains('on'));
+    {
+      const keepW = sf.style.width, keepH = sf.style.height;
+      for (const [w, h] of [[412, 860], [360, 760], [320, 680]]) {
+        sf.style.width = `${w}px`; sf.style.height = `${h}px`; await wait(150);
+        const row = (els, box) => { const rs = els.map((e) => e.getBoundingClientRect()), b = box.getBoundingClientRect(); return rs.every((r) => Math.abs(r.top - rs[0].top) < 1 && r.left >= b.left - 0.5 && r.right <= b.right + 0.5 && r.width > 20); };
+        const chipText = presets.every((b) => b.scrollWidth <= b.clientWidth + 1);
+        check(`at ${w}px: the player picks fit in one row, nothing cut`, row(presets, sd.getElementById('teamPresets')) && chipText);
+        const tabs = [...sd.querySelectorAll('#tabs .pt-chip')].filter((b) => !b.hidden);
+        check(`…and so do the tabs`, row(tabs, sd.getElementById('tabs')) && tabs.every((b) => b.scrollWidth <= b.clientWidth + 1), tabs.length + ' tabs');
+      }
+      sf.style.width = keepW; sf.style.height = keepH; await wait(100);
+    }
     const f0 = S.g.P(0).fleets[0], row = sd.querySelectorAll('#setup .srow')[0];
     const t0 = f0.type, fl0 = f0.flag;
     await tap(row.querySelector('.ty'), { win: sw });
@@ -1429,7 +1458,7 @@ try {
     await until(() => pf.contentWindow?.__lms && pf.contentDocument.querySelectorAll('#setup .srow').length === 5, 15000);
     const pd = pf.contentDocument, P = pf.contentWindow.__lms;
     const lit = [...pd.querySelectorAll('#teamPresets .pt-chip.on')].map((b) => b.dataset.n).join();
-    check('a game outside the tests starts with 25 a team: 100 motherships, slider and quick pick 25', P.g.players.length === 100 && pd.getElementById('teamN').value === '25' && pd.getElementById('teamNOut').textContent === '25' && lit === '25' && /100 motherships/.test(pd.getElementById('teamAbout').textContent));
+    check('a game outside the tests starts with 25 a team: 100 motherships, the pick 25 lit', P.g.players.length === 100 && lit === '25' && /100 motherships/.test(pd.getElementById('teamAbout').textContent));
     pf.remove();
   }
 } catch (e) {
