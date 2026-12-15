@@ -1967,6 +1967,8 @@ function pickTheme(T){thFor=T;$('thH').textContent='Theme for '+T.name;const cur
  const step=()=>{if(i>=cards.length||thFor!==T)return;const b=cards[i++];b.querySelector('img').src=preview(T,b.dataset.th);requestAnimationFrame(step)};requestAnimationFrame(step)}
 $('thGrid').addEventListener('click',e=>{const b=e.target.closest('.tcard');if(!b)return;const T=thFor;
  if(T.std||T.builtin){store.themes=store.themes||{};store.themes[T.id]=b.dataset.th}else T.theme=b.dataset.th;
+ // the picked card shows its picture now, not when the list's turn comes (13 animated looks made the list long)
+ const im=b.querySelector('img');if(!im.getAttribute('src'))im.src=preview(T,b.dataset.th);
  save();[...$('thGrid').children].forEach(c=>c.setAttribute('aria-pressed',c===b));renderSet()});
 $('thDone').addEventListener('click',()=>{thFor=null;close('themeSheet')});
 

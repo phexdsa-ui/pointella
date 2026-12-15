@@ -87,7 +87,7 @@ try {
 
   section('The dice app carries every file the table loads');
   {
-    // Phex's dice app (android/dice) copies only the files it names: head-shapes.js was missing, so the table would not start there
+    // Phex's dice app (android/dice) copies only the files it names: one left out and the table does not start there
     const html = await (await fetch('../games/dice.html')).text(), gradle = await (await fetch('../android/dice/build.gradle.kts')).text();
     const files = [...html.matchAll(/from '\.\/([\w-]+\.js)'/g)].map((m) => 'games/' + m[1]);
     const missing = files.filter((f) => !gradle.includes(`"${f}"`));
