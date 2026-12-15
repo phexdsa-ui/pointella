@@ -13,9 +13,26 @@ nothing for them.
 | Newest page | `main` | `games/lms.html?dev`, and the test pages |
 
 **A release** is a pull request from `main` to `live`; Phex merges it. Server,
-page and app then update by themselves within a few minutes. The Render deploy
-still ends running matches, so release when `/health` shows 0 people. `live`
-takes nothing but merges from `main`.
+page and app then update by themselves within a few minutes. `live` takes
+nothing but merges from `main`.
+
+## The takeover: matches survive a restart
+
+Phones hold a sealed copy of their match (`server/lms/seal.js`, encrypted with
+`SEAL_KEY`): a fresh one every 20 seconds for two of them, and the last one
+for all when the server is told to stop (SIGTERM). A phone that comes back to
+a server that doesn't know its match hands over its copy; the newest copy is
+played on, with the same seats, after about 2 seconds. After a crash up to 20
+seconds of play are lost. There is no database, and it works between hosts
+with the same key (Render to Oracle). How: the top of `server/lms/match.js`.
+
+A match can't go on when:
+
+- the rules changed (`RULES_VERSION`): release those when `/health` shows 0
+  people;
+- the messages changed (the second number of `VERSION` in `sync.js`): players
+  have to reload the page, then their match goes on;
+- everybody in it closed the page.
 
 `server/live-site.sh` puts the released game into the site, `live.yml` starts
 that run after a push to `live`.
@@ -62,8 +79,8 @@ phexdsa-ui.github.io and the app may connect; other origins go in `ORIGINS`
 - An open WebSocket counts as traffic, so a running match keeps it awake.
 - 750 free instance hours a month for the whole workspace (one service
   always on fits).
-- No persistent disk. The server writes nothing and keeps matches in memory,
-  so a restart or deploy ends running matches.
+- No persistent disk. The server writes nothing and keeps matches in memory;
+  over a restart the phones carry them (the takeover, above).
 - 512 MB RAM, 0.1 CPU. Measured 2026-12-15: 50 a team at full speed, 100 a
   team at 12.6 of 20 ticks a second, so `MAX_SEATS` is 200.
 - Render may restart a free service at any time; deploys drop open sockets.

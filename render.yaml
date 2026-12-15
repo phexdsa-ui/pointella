@@ -31,6 +31,9 @@ services:
       # 50 a team runs at full speed, 100 a team at 12.6 of 20 ticks a second.
       - key: MAX_SEATS
         value: "200"
+      # Running matches survive a deploy (server/lms/seal.js). Made once by Render.
+      - key: SEAL_KEY
+        generateValue: true
       - key: NODE_ENV
         value: production
       # Extra allowed origins: add ORIGINS (comma-separated) in the dashboard.
