@@ -1011,13 +1011,20 @@ function towerThrow(list,sw){const now=performance.now(),gap=headTurns()?260:120
  {const m=mouthNow();field.gather(m.x,m.z,'#408cff',(300+Math.max(0,list.length-1)*gap)/1000)}  // Phex: the field glows toward the tower before it spits
  list.forEach((d,k)=>{world.removeBody(d.body);d.inTower=true;tower.q.push({d,t:now+300+k*gap,sw})})}
 function towerStep(now){tower.stepAt=now;
- {const turn=headTurns(),o=turn&&tower.q.find(o=>dice.includes(o.d)),gx=tower.g.position.x,gz=tower.g.position.z;let want=0;
-  if(o){if(!o.aim)o.aim=o.sw?[gx+o.sw.dx,gz+Math.max(.5,o.sw.dz)]:freeSpot(o.d);want=Math.max(-TURN_MAX,Math.min(TURN_MAX,Math.atan2(o.aim[0]-gx,o.aim[1]-gz)))}
-  else if(turn&&now-tower.fall<900)want=tower.yaw||0;   // looks after the last die a moment, then turns back
-  const y=(tower.yaw||0)+(want-(tower.yaw||0))*.22;tower.yaw=Math.abs(y)<1e-4?0:y;tower.g.rotation.y=tower.yaw;
-  const cx=(box.x0+box.x1)/2,room=Math.max(0,(box.x1-box.x0)/2-(HEAD.x1-HEAD.x0)*.3),wx=turn?(o?Math.max(cx-room,Math.min(cx+room,o.aim[0])):(tower.slide||0)):0;
-  const sx=(tower.slide||0)+(wx-(tower.slide||0))*.03;tower.slide=Math.abs(sx-wx)<1e-3?wx:sx;tower.g.position.x=tower.slide;
-  if(tower.body){tower.body.quaternion.setFromEuler(0,tower.yaw,0);tower.body.position.x=tower.slide}if(Math.abs(want-tower.yaw)>1e-3||tower.slide!==wx)dirty=true}
+ // Phex 2026-12-15: "the head is moving only in one direction. it should turn around before hitting the wall": while it spits
+ // the head walks along its band (tower.dir), looking the way it goes, and turns round before the table's edge
+ {const turn=headTurns(),o=turn&&tower.q.find(o=>dice.includes(o.d)),gx=tower.g.position.x,gz=tower.g.position.z,dt=Math.min(.05,Math.max(0,(now-(tower.walkAt||now))/1000));tower.walkAt=now;
+  const cx=(box.x0+box.x1)/2,room=Math.max(0,(box.x1-box.x0)/2-(HEAD.x1-HEAD.x0)*.3),spitting=turn&&(tower.q.length>0||now-tower.fall<700),V=Math.max(.5,room*.9);
+  if(o&&!o.aim)o.aim=o.sw?[gx+o.sw.dx,gz+Math.max(.5,o.sw.dz)]:freeSpot(o.d);
+  if(!tower.dir)tower.dir=1;let sl=tower.slide||0;
+  if(spitting&&room>0){if((sl-cx)*tower.dir+V*.35>=room)tower.dir=-tower.dir;   // nearly at the edge: turn round
+   sl=Math.max(cx-room,Math.min(cx+room,sl+tower.dir*V*dt));dirty=true}
+  else if(!turn){sl+=(0-sl)*.03;if(Math.abs(sl)<1e-3)sl=0;else dirty=true}
+  tower.slide=sl;tower.g.position.x=sl;
+  const walk=tower.dir*.45,aimY=o?Math.atan2(o.aim[0]-gx,o.aim[1]-gz):0;
+  let want=!turn?0:o?aimY*.5+walk:spitting?walk:now-tower.fall<900?tower.yaw||0:0;want=Math.max(-TURN_MAX,Math.min(TURN_MAX,want));
+  const y=(tower.yaw||0)+(want-(tower.yaw||0))*.12;tower.yaw=Math.abs(y)<1e-4?0:y;tower.g.rotation.y=tower.yaw;
+  if(tower.body){tower.body.quaternion.setFromEuler(0,tower.yaw,0);tower.body.position.x=sl}if(Math.abs(want-tower.yaw)>1e-3)dirty=true}
  tower.q=tower.q.filter(o=>{if(!dice.includes(o.d))return false;if(now<o.t)return true;const d=o.d,b=d.body,m=mouthNow();d.inTower=false;tower.g.userData.d.hitAt=now;
   // each die is spat toward its own free spot, so they spread over the table instead of piling up
   const [tx,tz]=o.aim&&!o.sw?o.aim:freeSpot(d),fx=tx-m.x,fz=tz-m.z,fl=Math.hypot(fx,fz)||1,dx=o.sw?o.sw.dx:fx,dz=o.sw?Math.max(.5,o.sw.dz):fz,l=Math.hypot(dx,dz)||1,sp=o.sw?Math.max(4,o.sw.sp*.7):Math.max(3.5,Math.min(9,fl*1.9));

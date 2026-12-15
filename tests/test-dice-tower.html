@@ -180,6 +180,13 @@ try {
       check('... the dice still land on the table, none inside the head', D().dice.every((d) => { const p = d.body.position, b = D().box; return !d.inTower && p.x >= b.x0 - .1 && p.x <= b.x1 + .1 && p.z <= b.z1 + .1 && (p.x < H.x0 + .1 || p.x > H.x1 - .1 || p.z - zc < H.z0 + .1 || p.z - zc > H.mouth.z - .1); }));
       await until(() => Math.abs(tw.yaw || 0) < .02, 3000);
       check('... then it looks straight ahead again', Math.abs(tw.yaw || 0) < .02, (tw.yaw || 0).toFixed(3));
+      { // Phex: "the head is moving only in one direction. it should turn around before hitting the wall"
+        const b = D().box, cx = (b.x0 + b.x1) / 2, room = (b.x1 - b.x0) / 2 - (tw.head.x1 - tw.head.x0) * .3;
+        tw.slide = cx + room - .05; tw.dir = 1; xs.clear(); yMax = 0; yMin = 0;
+        const dirs = []; const wd = setInterval(() => { if (dirs[dirs.length - 1] !== tw.dir) dirs.push(tw.dir); }, 5);
+        await press($('roll')); await settled(); clearInterval(wd);
+        const v = [...xs].map(Number);
+        check('... near the right edge it turns round and walks back, never past the edge', dirs[0] === 1 && dirs[1] === -1 && Math.min(...v) < cx + room - .3 && Math.max(...v) <= cx + room + 1e-3 && yMin < -.1, `x ${Math.min(...v).toFixed(2)}..${Math.max(...v).toFixed(2)} of ${(cx + room).toFixed(2)}, dirs ${dirs.join()}, yaw ${yMin.toFixed(2)}..${yMax.toFixed(2)}`); }
       clearInterval(wy);
       await press($('home')); await press(doc().querySelector('[data-play=s1]'));
       check('a game without the tower has no ↔', $('turnBtn').hidden);
