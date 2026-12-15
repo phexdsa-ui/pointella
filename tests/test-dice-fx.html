@@ -1,0 +1,211 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella Dice games: animated dice test</title>
+<!--
+  The 13 animated dice looks (games/dice-fx.js: Poison cloud, Swarm, Sand, Slime, Black hole, Watching eyes,
+  Bloom, Magnet fluid, Ghost, Ink, Clockwork, Mimic, Popcorn). First the parts on their own (the looks' list,
+  where the prints sit, the loose dots), then on the dice table (games/dice.html) in a phone-sized frame,
+  picked and thrown with simulated touches. It needs the network: three.js and cannon-es come from jsdelivr.
+  How the animations look and feel at full speed is for a phone.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 360px; height: 640px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; }
+  #out { margin-right: 380px; }
+</style>
+<pre id="out">running…</pre>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module">
+import { createChecks, wait, until, tap, keepStorage, frameErrors } from './test-touch.js';
+import * as THREE from 'three';
+import { FX_THEMES, FX_HOOKS, FX_FIRST, printCentres, createDiceFx, faceNumber } from '../games/dice-fx.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+let frame = null;
+
+try {
+  // ======================= 1. the parts on their own =======================
+  section('The 13 looks');
+  const want = ['Poison cloud', 'Swarm', 'Sand', 'Slime', 'Black hole', 'Watching eyes', 'Bloom', 'Magnet fluid', 'Ghost', 'Ink', 'Clockwork', 'Mimic', 'Popcorn'];
+  check('all 13 looks from the mockups, by name', JSON.stringify(FX_THEMES.map((x) => x.name)) === JSON.stringify(want), FX_THEMES.map((x) => x.name).join(', '));
+  check('... each its own shader number from 16 on (the 15 older dot themes keep 1-15)', FX_THEMES.every((x, i) => x.fx === FX_FIRST + i) && FX_FIRST === 16);
+  check('... each with its hooks (what it does in the air and on landing)', FX_THEMES.every((x) => FX_HOOKS[x.id]));
+  check('a face reads as a number where it is one ("pips:5", "12", "?")', faceNumber('pips:5') === 5 && faceNumber('12') === 12 && faceNumber('?') === null);
+
+  section('Where the prints sit');
+  {
+    // a face (z = .5) with two pips of 9 dots each and a few body dots
+    const dots = [], add = (x, y, print) => dots.push({ x, y, z: .5, nx: 0, ny: 0, nz: 1, face: 0, print });
+    for (const [cx, cy] of [[-.25, -.25], [.25, .25]]) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) add(cx + i * .02, cy + j * .02, true);
+    add(-.3, .3, false); add(.3, -.28, false); add(-.18, -.2, false);
+    const pc = printCentres(dots, .02);
+    check('two pips are found, each in its middle', pc.pips.length === 2 && pc.pips.some((p) => Math.abs(p.x + .25) < 1e-6 && Math.abs(p.y + .25) < 1e-6) && pc.pips.every((p) => p.nz === 1), JSON.stringify(pc.pips));
+    const body = dots.length - 1;   // the body dot next to the first pip
+    check('a body dot is given the pip nearest to it', Math.abs(pc.cen[body * 3] + .25) < 1e-6 && pc.cr[body] > 0);
+    const lone = printCentres([{ x: 0, y: 0, z: .5, face: 1, print: false }], .02);
+    check('a face without prints has none (size -1)', lone.pips.length === 0 && lone.cr[0] === -1);
+  }
+
+  section('The loose dots');
+  {
+    const fx = createDiceFx(THREE);
+    fx.emit({ x: 0, y: 1, z: 0, g: -10, floor: true, life: 5, size: .1 });
+    for (let i = 0; i < 120; i++) fx.step(1 / 60);
+    const p = fx.list[0];
+    check('a falling dot lands on the table and stays there', p && Math.abs(p.y - .03) < .01 && p.vy === 0, p && p.y.toFixed(3));
+    fx.clear();
+    fx.emit({ x: 0, y: 1, z: 0, once: true });
+    check('a dot of one frame is drawn once', fx.step(1 / 60) === 1 && fx.points.geometry.drawRange.count === 1);
+    check('... and gone in the next', fx.step(1 / 60) === 0);
+    fx.emit({ x: 0, y: 1, z: 0, delay: .5, life: 1 });
+    fx.step(1 / 60);
+    check('a dot that waits is not drawn yet', fx.points.geometry.drawRange.count === 0);
+    for (let i = 0; i < 40; i++) fx.step(1 / 60);
+    check('... and shows when its time comes', fx.points.geometry.drawRange.count === 1);
+    fx.clear();
+    const die = (val) => ({ x: 0, y: .5, z: 0, R: .87, rolling: false, landAgo: 0, throwAgo: 1, t: 0, val, st: {}, pips: () => [] });
+    FX_HOOKS.poison.land(fx, die('pips:6')); const six = fx.list.length; fx.clear();
+    FX_HOOKS.poison.land(fx, die('pips:1')); const one = fx.list.length; fx.clear();
+    check('Poison cloud: a 1 is a critical, twice the cloud', six > 50 && one >= six * 2 - 2, `${six} for a 6, ${one} for a 1`);
+    const mim = die('3'); FX_HOOKS.mimic.tick(fx, { ...mim, landAgo: .5 }, 1 / 60);
+    check('Mimic: its mouth is wide open half a second after landing', mim.st.jaw > .9, mim.st.jaw);
+    FX_HOOKS.mimic.tick(fx, { ...mim, landAgo: 3, t: 0 }, 1 / 60);
+    check('... and nearly shut a while later', mim.st.jaw < .2);
+    fx.clear();
+    const sl = die('2'); FX_HOOKS.slime.tick(fx, { ...sl, landAgo: 0 }, 1 / 60);
+    check('Slime: it squashes as it lands', sl.st.sq > .3, sl.st.sq);
+    const ck = die('2'); FX_HOOKS.clockwork.tick(fx, ck, .6); const g0 = ck.st.gt; FX_HOOKS.clockwork.tick(fx, ck, .1);
+    check('Clockwork: the gears tick on every half second', g0 > 0 && Math.abs(g0 - Math.PI / 6) < 1e-6, g0);
+    check('Ghost hides its body always, Sand while it crumbles, Swarm while it flies apart',
+      FX_HOOKS.ghost.hide(die('1')) && FX_HOOKS.sand.hide({ ...die('1'), landAgo: .6 }) && !FX_HOOKS.sand.hide({ ...die('1'), landAgo: 3 }) && FX_HOOKS.swarm.hide({ st: { roll: .8 } }) && !FX_HOOKS.swarm.hide({ st: { roll: 0 } }));
+  }
+
+  section('The dice app carries every file the table loads');
+  {
+    // Phex's dice app (android/dice) copies only the files it names: head-shapes.js was missing, so the table would not start there
+    const html = await (await fetch('../games/dice.html')).text(), gradle = await (await fetch('../android/dice/build.gradle.kts')).text();
+    const files = [...html.matchAll(/from '\.\/([\w-]+\.js)'/g)].map((m) => 'games/' + m[1]);
+    const missing = files.filter((f) => !gradle.includes(`"${f}"`));
+    check('every games/*.js the table imports is in the dice app', files.length >= 4 && missing.length === 0, missing.join(', ') || files.join(', '));
+  }
+
+  // ======================= 2. on the dice table =======================
+  for (const k of ['dicetable:v2', 'dicetable:best', 'dicetable:mute']) localStorage.removeItem(k);
+  localStorage.setItem('dicetable:mute', '1');
+  frame = document.createElement('iframe');
+  frame.src = '../games/dice.html';
+  document.body.append(frame);
+  const win = () => frame.contentWindow, doc = () => frame.contentDocument;
+  const $ = (id) => doc().getElementById(id);
+  const D = () => win().__dice;
+  const press = async (el) => { await tap(el, { win: win() }); await wait(150); };
+  await until(() => D() && doc().querySelector('[data-play]'), 30000);
+  const dots = (d) => d.mesh.getObjectByName('dots');
+  const fxu = (d) => dots(d)?.material.uniforms;
+  async function settled() { await wait(300); return until(() => !D().state().rolling, 90000); }
+  async function pickLook(id) {
+    await press($('home'));
+    await press(doc().querySelector('[data-gedit=h1]'));
+    await press(doc().querySelector('[data-theme=d6]'));
+    const card = doc().querySelector(`#thGrid [data-th=${id}]`);
+    if (card) await press(card);
+    await press($('thDone')); await press($('setDone'));
+    await press(doc().querySelector('[data-play=h1]'));
+    await wait(400);
+    return card;
+  }
+
+  section('In the theme list');
+  {
+    await press(doc().querySelector('[data-gedit=h1]'));
+    await press(doc().querySelector('[data-theme=d6]'));
+    const names = FX_THEMES.map((x) => doc().querySelector(`#thGrid [data-th=${x.id}]`)?.textContent.trim() || '');
+    check('all 13 looks are in the theme list, by name', names.every((n, i) => n === FX_THEMES[i].name), names.join(', '));
+    await press($('thDone')); await press($('setDone'));
+    await press($('home'));
+  }
+
+  section('Poison cloud on the table');
+  {
+    const card = await pickLook('poison');
+    check('picked with a tap on its card', !!card);
+    const tab = () => D().dice.filter((d) => !d.aside);
+    check('every die is a dot die with the Poison cloud shader', tab().length && tab().every((d) => fxu(d)?.uFx.value === 16), tab().map((d) => fxu(d)?.uFx.value).join(','));
+    const g = dots(tab()[0]).geometry;
+    check('... its dots know the prints near them', !!g.attributes.aCen && g.userData.pips.length >= 21, g.userData.pips?.length);
+    await press($('roll'));
+    let flew = false;
+    await until(() => { flew = flew || tab().some((d) => fxu(d).uRoll.value > .2 && fxu(d).uLand.value === -1); return flew; }, 4000);
+    check('in the air: the dice know they fly (the cloud trails them)', flew);
+    await settled();
+    await wait(500);
+    const lying = tab().filter((d) => d.locked);   // a die left leaning is not landed yet
+    check('landed: each knows how long ago it landed', lying.length && lying.every((d) => fxu(d).uLand.value >= 0 && fxu(d).uLand.value < 60), tab().map((d) => fxu(d).uLand.value.toFixed(1)).join(','));
+    check('... and the cloud rolls out over the table', D().diceFx.list.length > 60, D().diceFx.list.length);
+    check('... rising from the pips that face up', tab().every((d) => D().fxPips(d).length > 0));
+    const faces = tab().map((d) => D().readFace(d)), at = tab().map((d) => d.body.position.toArray().map((v) => v.toFixed(4)).join());
+    await wait(2500);
+    check('the animation never moves a die or changes what it shows', JSON.stringify(tab().map((d) => D().readFace(d))) === JSON.stringify(faces) && JSON.stringify(tab().map((d) => d.body.position.toArray().map((v) => v.toFixed(4)).join())) === JSON.stringify(at));
+  }
+
+  section('Watching eyes follow a finger');
+  {
+    await pickLook('eyes');
+    const d = D().dice.find((x) => !x.aside), u = fxu(d);
+    const r = $('table').getBoundingClientRect();
+    const PE = win().PointerEvent;
+    $('table').dispatchEvent(new PE('pointermove', { clientX: r.left + 10, clientY: r.top + r.height / 2, bubbles: true }));
+    await wait(200);
+    const a = u.uPtr.value.clone();
+    $('table').dispatchEvent(new PE('pointermove', { clientX: r.right - 10, clientY: r.top + r.height / 2, bubbles: true }));
+    await wait(200);
+    const b = u.uPtr.value.clone();
+    check('the eyes are told where the finger is, and it moves with it', a.distanceTo(b) > 1, `${a.toArray().map((v) => v.toFixed(2))} -> ${b.toArray().map((v) => v.toFixed(2))}`);
+    let blinked = false;
+    await until(() => (blinked = blinked || D().dice.some((x) => fxu(x)?.uBlink.value > .3)), 8000);
+    check('... and they blink now and then', blinked);
+  }
+
+  section('Ghost and Sand hide the solid die');
+  {
+    await pickLook('ghost');
+    const tab = () => D().dice.filter((d) => !d.aside);
+    await wait(300);
+    const hidden = (d) => d.mesh.material?.colorWrite === false;
+    check('a ghost die shows only its dots (its body is see-through)', tab().every(hidden));
+    await pickLook('sand');
+    await wait(300);
+    check('another look gives the body back', tab().every((d) => !hidden(d)));
+    await press($('roll'));
+    let crumbled = false;
+    await until(() => (crumbled = crumbled || tab().some(hidden)) && !D().state().rolling, 90000);
+    await settled();
+    check('Sand: as it lands it crumbles (no solid body while it lies as a heap)', crumbled);
+    await until(() => tab().every((d) => !hidden(d)), 6000);
+    check('... and builds itself back up', tab().every((d) => !hidden(d)));
+  }
+
+  section('Every look runs on the table');
+  {
+    const bad = [];
+    for (const x of FX_THEMES) {
+      await pickLook(x.id);
+      const tab = D().dice.filter((d) => !d.aside);
+      if (!tab.length || !tab.every((d) => fxu(d)?.uFx.value === x.fx)) bad.push(x.id);
+    }
+    check('each of the 13 dresses the dice with its own shader number', bad.length === 0, bad.join(', '));
+    check('no errors in the dice page (the shader compiles for every look)', frameErrors(frame).length === 0 && !win().__diceErr, frameErrors(frame)[0] || win().__diceErr);
+  }
+} catch (err) {
+  check('the test itself ran to the end', false, err?.stack ?? String(err));
+} finally {
+  frame?.remove();
+  restore();
+  t.done();
+}
+</script>

@@ -18,7 +18,7 @@ mkdir -p "$t/build" "$t/examples/jsm"
 cp vendor/tmp/three/package/build/three.module.js "$t/build/"
 # three.module.js may import its core from a file next to it (newer builds)
 for f in three.core.js; do [ -f "vendor/tmp/three/package/build/$f" ] && cp "vendor/tmp/three/package/build/$f" "$t/build/"; done
-for d in geometries math environments; do cp -r "vendor/tmp/three/package/examples/jsm/$d" "$t/examples/jsm/"; done
+for d in geometries math environments objects; do cp -r "vendor/tmp/three/package/examples/jsm/$d" "$t/examples/jsm/"; done
 c="$out/cannon-es@0.20.0/dist"
 mkdir -p "$c"
 cp vendor/tmp/cannon/package/dist/cannon-es.js "$c/"
