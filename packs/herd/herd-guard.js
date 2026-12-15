@@ -291,11 +291,22 @@ export function createHerdGuard({ host, face, events = {}, act = {}, rng = Math.
   let banner = null; // { text, sub, until }
   let t = 0, over = true, raf = 0, last = performance.now(), moodAt = 0;
 
+  // The meadow under the grass is a field of Pointella dots (games/playfield.js,
+  // Phex: playfield animations): the fling streaks it, a bowled lumberjack
+  // rings it gold, a lost cow cracks it, the stampede shakes it. Only drawn.
+  // Loaded on the side, so this pack still plays in an app from before the field.
+  const still = () => {};
+  let field = { box: {}, resize: still, wipe: still, impact: still, crack: still, burst: still, wake: still, step: still, draw2d: still };
+  import('../../games/playfield.js').then(({ createPlayfield }) => {
+    field = createPlayfield({ level: 'calm' });
+    if (W) field.resize({ x0: 0, y0: TOP, x1: W, y1: H, spacing: 18 });
+  }).catch(() => {});
   function fit() {
     const ow = W, oh = H;
     W = innerWidth; H = innerHeight; U = Math.min(W, H);
     TOP = hud.height;
     canvas.fit();
+    if (field.box.x1 !== W || field.box.y1 !== H || field.box.y0 !== TOP) field.resize({ x0: 0, y0: TOP, x1: W, y1: H, spacing: 18 });
     FR = U * 0.075; CR = U * 0.06; JR = U * 0.055; AR = U * 0.03;
     sprites = makeSprites(U * 0.12, U * 0.15, canvas.dpr);
     layout();
@@ -412,6 +423,7 @@ export function createHerdGuard({ host, face, events = {}, act = {}, rng = Math.
     hint.style.top = `${TOP + 14}px`;
     hint.textContent = 'Pull back anywhere, let go to fling the face';
     startWave(1);
+    field.wipe(1);
     act.mood?.('joy', 0.6, 2);
   }
 
@@ -476,6 +488,7 @@ export function createHerdGuard({ host, face, events = {}, act = {}, rng = Math.
     if (over) return;
     const sp = maxSpeed() * Math.max(0.15, power);
     fc.vx = nx * sp; fc.vy = ny * sp;
+    field.impact(fc.x, fc.y, 0.3 + power * 0.5, '#408cff');
     combo = 0;
     flings++;
     hint.textContent = '';
@@ -639,7 +652,7 @@ export function createHerdGuard({ host, face, events = {}, act = {}, rng = Math.
         }
         const hit = cows.find((c) => !c.lost && !c.home && !c.charge && Math.hypot(c.x - a.x, c.y - a.y) < CR + AR * 0.4);
         if (hit) { loseCow(hit, a); a.state = 'stuck'; a.vx = 0; a.vy = 0; a.life = 1.5; continue; }
-        if (a.dist >= a.max) { a.state = 'stuck'; a.vx = 0; a.vy = 0; a.life = 2.5; }
+        if (a.dist >= a.max) { a.state = 'stuck'; a.vx = 0; a.vy = 0; a.life = 2.5; field.impact(a.x, a.y, 0.3, '#9fb0d4'); }
       } else { // friendly: bowls over lumberjacks on its way out
         a.life -= dt;
         a.vx *= Math.exp(-0.8 * dt); a.vy *= Math.exp(-0.8 * dt);
@@ -693,6 +706,7 @@ export function createHerdGuard({ host, face, events = {}, act = {}, rng = Math.
     j.vx = vx * 0.9; j.vy = vy * 0.9 - U * 0.3;
     j.turn = (vx >= 0 ? 1 : -1) * (9 + rng() * 5);
     knocked++;
+    if (trample) field.crack(j.x, j.y, '#ff7b54'); else field.impact(j.x, j.y, trick ? 1 : 0.7, trick ? '#b388eb' : '#ffd166');
     let pts;
     if (trample) pts = 200;
     else if (trick) { pts = 150; fill(15); } else { fill(12); combo++; bestCombo = Math.max(bestCombo, combo); pts = comboPoints(combo); }
@@ -707,6 +721,7 @@ export function createHerdGuard({ host, face, events = {}, act = {}, rng = Math.
 
   function loseCow(c, a) {
     c.lost = true;
+    field.crack(c.x, c.y, '#ff6b6b');
     const away = c.x < W / 2 ? -1 : 1;
     c.vx = away * U * 1.1; c.vy = (rng() - 0.5) * U * 0.3; c.dir = away;
     pops.push({ x: c.x, y: c.y - CR * 1.6, t: 0, label: 'Moo!', hue: 0, big: true });
@@ -760,6 +775,7 @@ export function createHerdGuard({ host, face, events = {}, act = {}, rng = Math.
     meter = 0;
     hint.textContent = '';
     stampede = { until: t + 7, back: false };
+    field.burst((pen.x0 + pen.x1) / 2, (pen.y0 + pen.y1) / 2, '#ff7b54');
     for (const c of liveCows()) { c.charge = true; c.homeSpot = c.home ?? { x: c.x, y: c.y }; c.home = null; c.mode = 'walk'; c.to = null; }
     banner = { text: 'STAMPEDE!', sub: 'The herd breaks out!', until: t + 1.8 };
     // The fence gives way: planks fly.
@@ -833,6 +849,9 @@ export function createHerdGuard({ host, face, events = {}, act = {}, rng = Math.
     t += dt;
     stepFace(dt);
     stepCows(dt);
+    if (Math.hypot(fc.vx, fc.vy) > U * 0.2) field.wake(fc.x, fc.y, fc.vx, fc.vy, FR);
+    if (stampede && !stampede.back) for (const c of cows) if (c.charge && !c.lost) field.wake(c.x, c.y + CR * 0.6, c.vx, c.vy, CR);
+    field.step(dt);
     if (over && !cows.length && !jacks.length) return;
     stepJacks(dt);
     stepAxes(dt);
@@ -848,6 +867,7 @@ export function createHerdGuard({ host, face, events = {}, act = {}, rng = Math.
     g.clearRect(0, 0, canvas.width, canvas.height);
     if (bg) g.drawImage(bg, 0, 0);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    field.draw2d(g, { r: 1.4, alpha: 0.18 });
     drawFence();
     for (const a of axes) if (a.state === 'stuck') { g.globalAlpha = Math.min(1, a.life); drawAxe(g, AR * 2.2, a.spin, a.x, a.y); g.globalAlpha = 1; }
     // Shadows, then cows and lumberjacks from back to front.
@@ -1152,6 +1172,7 @@ export function createHerdGuard({ host, face, events = {}, act = {}, rng = Math.
   raf = requestAnimationFrame(frame);
 
   return {
+    get field() { return field; }, // the meadow's dots, for tests
     stop() {
       cancelAnimationFrame(raf);
       removeEventListener('blur', drop);

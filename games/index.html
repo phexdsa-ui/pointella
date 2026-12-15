@@ -29,9 +29,12 @@
   .best b { font-family: 'Bungee', system-ui, sans-serif; font-weight: 400; }
   footer { text-align: center; color: #778; font-size: 13px; padding: 4px 18px 26px; }
   footer a { color: #aab; }
+  /* the ground: Pointella's dot field (playfield.js), behind everything, reacting to touches */
+  #field { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 </style>
 </head>
 <body>
+<canvas id="field" aria-hidden="true"></canvas>
 <header>
   <h1>Mini games</h1>
   <p>Play with the dot face. Scores stay on this device.</p>
@@ -40,6 +43,30 @@
 <footer><a href="../index.html">Start page</a> · also in the Android app: hold the face, then 🎮 Games</footer>
 <script type="module">
   import { GAME_LIST, PAGE_GAMES } from './list.js';
+  import { createPlayfield } from './playfield.js';
+  // The ground is a field of dots: a touch rings it, a finger parts it, and
+  // it sleeps (no frames) when still. Only for looks: taps go to the cards.
+  const cv = document.getElementById('field'), g = cv.getContext('2d'), field = createPlayfield({ level: 'calm' });
+  let dpr = 1, running = false, last = 0, down = false;
+  function fitField() {
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
+    field.resize({ x0: 0, y0: 0, x1: innerWidth, y1: innerHeight, spacing: 18 });
+    paint();
+  }
+  function paint() { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight); field.draw2d(g, { r: 1.5, alpha: 0.5 }); }
+  function run() { if (running) return; running = true; last = performance.now(); requestAnimationFrame(tick); }
+  function tick(now) {
+    const awake = field.step((now - last) / 1000); last = now; paint();
+    if (awake) requestAnimationFrame(tick); else running = false;
+  }
+  addEventListener('resize', fitField);
+  addEventListener('pointerdown', (e) => { down = true; field.impact(e.clientX, e.clientY, 0.6, '#408cff'); field.touch(e.clientX, e.clientY); run(); });
+  addEventListener('pointermove', (e) => { if (down) { field.touch(e.clientX, e.clientY); run(); } });
+  for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { down = false; field.touch(null); run(); });
+  fitField();
+  field.wipe(1); run();
+  window.__hubField = field;
   const best = (board) => {
     if (!board) return null;
     try { return JSON.parse(localStorage.getItem(`dotface:board:${board}`) || '[]')[0] ?? null; } catch { return null; }

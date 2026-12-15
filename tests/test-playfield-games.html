@@ -1,0 +1,136 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella playfield in the mini-games test</title>
+<!--
+  The playfield (games/playfield.js) under the mini-games, played with
+  simulated touches:
+    1. Pool: the felt is a dot field; a shot rings it, rolling balls part
+       it, the face dropping in a pocket swirls it, a new rack wipes it
+    2. Face catch: the sky is a dot field; a catch sparks it gold, a kick
+       rings and streams it, a red star cracks it
+    3. Herd Guard (a pack): the meadow's field loads on the side; a fling
+       rings it, the stampede bursts it
+    4. the games hub: a tap rings the ground, then it sleeps (no frames)
+  Each field sleeps when still. How it looks over other apps is for Phex
+  to see on the phone.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; position: relative; z-index: 30; pointer-events: none; }
+  iframe { width: 360px; height: 640px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; z-index: 40; }
+</style>
+<pre id="out">running…</pre>
+<div id="face" style="background:#fff3"></div>
+<script type="module">
+import { createChecks, wait, until, tap, drag, safeCapture, keepStorage } from './test-touch.js';
+import { createPool } from '../games/pool.js';
+import { createFaceCatch } from '../games/face-catch.js';
+import { createHerdGuard } from '../packs/herd/herd-guard.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+safeCapture(window);
+const errors = [];
+addEventListener('error', (e) => errors.push(String(e.message || e.error)));
+const face = document.getElementById('face');
+const act = { mood() {}, kick() {}, bump() {}, pose() {}, track() {}, tracked: () => ({}), mic() {}, tint() {} };
+// counts the calls of a field's scenes
+function spy(field, names) {
+  const n = {};
+  for (const k of names) { n[k] = 0; const real = field[k].bind(field); field[k] = (...a) => { n[k]++; return real(...a); }; }
+  return n;
+}
+
+try {
+  // ======================= 1. Pool =======================
+  section('Pool: the felt');
+  const before = new Set(document.body.children);
+  const pool = createPool({ host: document.body, face, events: {}, angle: () => null });
+  const F = pool.field;
+  check('the felt is a dot field, Calm', !!F && F.level === 'calm' && F.n > 300, F && F.n);
+  const n = spy(F, ['impact', 'wake', 'swirl', 'wipe']);
+  const canvas = [...document.querySelectorAll('canvas')].find((c) => c.style.width === '100%');
+  const s0 = pool.state(), cue = s0.balls.find((b) => b.n === 0);
+  // pulled back toward the near-right: the face flies the other way, into the rack
+  await drag(canvas, { x: cue.x, y: cue.y }, { x: cue.x, y: cue.y + 120 }, { steps: 6, ms: 120 });
+  check('a shot rings the felt', await until(() => n.impact > 0, 2000), n.impact);
+  check('... rolling balls part it', await until(() => n.wake > 5, 2000), n.wake);
+  check('... and the felt sleeps once all is still', await until(() => !F.awake, 20000));
+  // the face sent at the nearest pocket, until one drops (balls may be in the way)
+  for (let k = 0; k < 5 && !n.swirl; k++) {
+    await until(() => !F.awake, 20000);
+    const s1 = pool.state(), c1 = s1.balls.find((b) => b.n === 0);
+    if (c1.sunk) { await wait(1500); continue; }
+    const pk = s1.pockets.reduce((a, p) => (Math.hypot(p[0] - c1.x, p[1] - c1.y) < Math.hypot(a[0] - c1.x, a[1] - c1.y) ? p : a));
+    const dx = pk[0] - c1.x, dy = pk[1] - c1.y, l = Math.hypot(dx, dy);
+    await drag(canvas, { x: c1.x, y: c1.y }, { x: c1.x - dx / l * 200, y: c1.y - dy / l * 200 }, { steps: 6, ms: 120 });
+    await until(() => n.swirl > 0, 4000);
+  }
+  check('a ball in a pocket swirls the dots there', n.swirl > 0, n.swirl);
+  const w0 = n.wipe;
+  await tap([...document.querySelectorAll('button')].find((b) => b.textContent === '↺'));
+  check('a new rack wipes the felt', n.wipe === w0 + 1);
+  pool.stop();
+  for (const el of [...document.body.children]) if (!before.has(el)) el.remove();
+
+  // ======================= 2. Face catch =======================
+  section('Face catch: the sky');
+  const cat = createFaceCatch({ host: document.body, face, events: {}, act });
+  const C = cat.field;
+  check('the sky is a dot field, Calm', !!C && C.level === 'calm' && C.n > 200, C && C.n);
+  const c = spy(C, ['impact', 'stream', 'crack', 'burst', 'wipe']);
+  await tap(document.querySelector('.dfg-screen .dfg-play'));
+  await wait(200);
+  check('a run starts by wiping the sky', c.wipe >= 1);
+  cat.eat();
+  check('a catch sparks it gold', c.impact === 1, c.impact);
+  await until(() => cat.state.kickReady, 2000);
+  cat.kick(0, -1);
+  check('a kick rings the ground and streams up', c.impact === 2 && c.stream === 1, JSON.stringify(c));
+  check('... landing rings it again', await until(() => !cat.state.flying && c.impact >= 3, 6000), c.impact);
+  cat.stop();
+  { let k = 0; while (C.step(1 / 60) && k < 300) k++; check('the sky sleeps once nothing happens', k < 300, k); }
+  for (const el of [...document.body.children]) if (!before.has(el)) el.remove();
+
+  // ======================= 3. Herd Guard =======================
+  section('Herd Guard: the meadow');
+  const herd = createHerdGuard({ host: document.body, face, events: {}, act });
+  check('the meadow\'s dots load on the side', await until(() => herd.field.n > 200, 4000), herd.field.n);
+  const H = herd.field;
+  check('... Calm, under the grass', H.level === 'calm');
+  const h = spy(H, ['impact', 'burst', 'crack', 'wake']);
+  herd.newRun?.();
+  herd.fling(0, -1, 1);
+  check('a fling rings the meadow', h.impact === 1, h.impact);
+  check('... the flying face parts it', await until(() => h.wake > 0, 2000), h.wake);
+  herd.fill(100); herd.startStampede();
+  check('the stampede bursts it', h.burst === 1, h.burst);
+  check('... and the charging cows part it', await until(() => h.wake > 20, 3000), h.wake);
+  herd.stop();
+  for (const el of [...document.body.children]) if (!before.has(el)) el.remove();
+
+  // ======================= 4. the hub =======================
+  section('the games hub');
+  const frame = document.createElement('iframe');
+  frame.src = '../games/index.html';
+  document.body.append(frame);
+  const win = () => frame.contentWindow;
+  check('the hub\'s ground is a dot field', await until(() => win().__hubField?.n > 100, 8000));
+  const HF = win().__hubField;
+  check('... it wipes in, then sleeps', await until(() => !HF.awake, 6000));
+  safeCapture(win());
+  await tap(frame.contentDocument.querySelector('header'), { win: win(), hold: 200 });
+  check('a touch rings it', HF.awake || HF.busy > 0);
+  check('... then it sleeps again', await until(() => !HF.awake, 6000));
+  check('the hub still lists every game', frame.contentDocument.querySelectorAll('a.game').length >= 8, frame.contentDocument.querySelectorAll('a.game').length);
+  frame.remove();
+} catch (e) {
+  check('the page ran to the end', false, String(e && e.stack || e));
+}
+check('no errors on this page', errors.length === 0, errors[0]);
+restore();
+t.done();
+</script>

@@ -255,13 +255,20 @@ try {
       while (game.state.shieldUntil - game.state.t > 0.15 && !game.state.over) {
         const s = game.state;
         const next = s.waveDrops.filter((d) => d.y < s.catchY + 10).sort((a, b) => b.y - a.y)[0];
-        if (next && skip >= 0 && !skipped && s.charge === skip) {
+        // (the wave's first dots may already be caught in the air: then the next one high enough
+        // to steer away from in time is let fall)
+        if (next && skip >= 0 && !skipped && s.charge >= skip && next.y < s.catchY - innerHeight * 0.3) {
           // let this one fall: steer far away until it is gone, uncaught
-          const away = next.x < innerWidth / 2 ? innerWidth * 0.95 : innerWidth * 0.05;
+          // to the spot farthest from every wave dot (dots pile up at the edges too)
+          let away = innerWidth / 2, gap = -1;
+          for (let ax = innerWidth * 0.1; ax <= innerWidth * 0.9; ax += 10) {
+            const m = Math.min(...s.waveDrops.map((d) => Math.abs(d.x - ax)));
+            if (m > gap) { gap = m; away = ax; }
+          }
           fire(canvas, 'pointermove', away, innerHeight * 0.85);
-          const left = s.waveDrops.length + s.wave;
+          const left = s.waveDrops.length + s.wave, had = s.charge;
           await until(() => game.state.waveDrops.length + game.state.wave < left, 4000);
-          skipped = game.state.charge === skip;
+          skipped = game.state.charge === had;
           if (!skipped) return { ok: false, why: 'the dot to let fall was caught' };
         } else if (next) {
           fire(canvas, 'pointermove', next.x, innerHeight * 0.85);
@@ -285,7 +292,7 @@ try {
   check('↺ again: ready', await fresh());
   {
     const r = await play(1, { skip: 2 });
-    check('a bot lets the 3rd blue dot fall', r.ok && skipped0(), r.why);
+    check('a bot lets a blue dot of the wave fall', r.ok && skipped0(), r.why);
     await until(() => !game.state.shielded, SHIELD * 1000 + 2000);
     await wait(150);
     check('one blue dot let fall: no kick when the shield ends', !game.state.kickReady && game.state.kicks === 0, `kicks ${game.state.kicks}`);
