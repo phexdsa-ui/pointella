@@ -6,6 +6,9 @@ in the pull request that closes it.
 
 ## Waiting on Phex
 
+- Last Man Standing chill mode: confirm my numbers and readings (4x health, 2.5x damage,
+  twice the monsters, a treasure for everyone who fought, which skills stay) in
+  [lms/rules.md](lms/rules.md#chill-mode). Online drop-in waits on the server side.
 - Last Man Standing: confirm the filled-in rules marked **choice** in
   [lms/rules.md](lms/rules.md), above all what each flagship does and the
   clock scaling.

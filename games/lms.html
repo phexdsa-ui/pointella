@@ -278,6 +278,14 @@
   #setup .srow.on .no { border-color: var(--dot); color: var(--ink); box-shadow: var(--glow-dot); }
   #teamRow { margin-top: 8px; text-align: left; font-size: 14px; }
   /* Phex: "get rid of the slider and the 2 / see that the buttons fit in one row / same for the tabs above" */
+  #modePicks { display: flex; gap: 6px; justify-content: center; margin: 0 0 8px; }
+  #modePicks .pt-chip { flex: 1 1 0; max-width: 140px; height: 32px; justify-content: center; color: var(--dot-soft); font: 400 14px/1 var(--font-display); cursor: pointer; }
+  #modePicks .pt-chip.on { color: var(--dot); border-color: var(--dot); box-shadow: var(--glow-dot); }
+  /* chill (Phex: "no points"): no score, no clock, no fight skills, no help asks */
+  body:not([data-mode=chill]) #found,
+  [data-mode=chill] #clock, [data-mode=chill] #teams, [data-mode=chill] #sk-shield, [data-mode=chill] #sk-breaker,
+  [data-mode=chill] #sk-double, [data-mode=chill] #sk-help, [data-mode=chill] #cam-target, [data-mode=chill] #asks { display: none !important; }
+  [data-mode=chill] #teamRow b::after { content: ' (seats)'; font-weight: 400; color: var(--ink-muted); }
   #teamPresets { display: flex; flex-wrap: nowrap; justify-content: center; gap: 5px; margin: 6px 0 0; }
   #teamPresets .pt-chip { flex: 1 1 auto; min-width: 0; max-width: 96px; height: 30px; padding: 0 6px; gap: 5px; justify-content: center; color: var(--dot-soft); font: 400 13px/1 var(--font-display); cursor: pointer; }
   #teamPresets .pt-chip.on { color: var(--dot); box-shadow: var(--glow-dot); }
@@ -322,7 +330,7 @@
 <canvas id="map"></canvas>
 <canvas id="edge" hidden></canvas>
 <div id="hud">
-<div id="top"><span id="clock" class="pt-chip">15:00</span><span id="teams"></span><span id="reserve" class="pt-chip"></span></div>
+<div id="top"><span id="clock" class="pt-chip">15:00</span><span id="teams"></span><span id="reserve" class="pt-chip"></span><span id="found" class="pt-chip" title="Treasures you found"></span></div>
 <div id="edgeR">
 <canvas id="minimap" title="The whole map: tap or drag to look there"></canvas>
 <div id="side">
@@ -373,6 +381,7 @@
     <section class="tab on" data-tab="setup" role="tabpanel">
       <div class="cols">
         <div class="col">
+          <div id="modePicks" role="radiogroup" aria-label="Game"><button class="pt-chip" role="radio" data-mode="battle" title="Four teams, a clock and points">Battle</button><button class="pt-chip" role="radio" data-mode="chill" title="Just be there: no points, really hard monsters and their treasures">Chill</button></div>
           <div id="teamRow"><b>Players a team</b></div>
           <div id="teamPresets" role="radiogroup" aria-label="Players a team"></div>
           <p id="teamAbout"></p>
@@ -420,6 +429,7 @@
       <p>A teammate's ask shows the mothership at stake with <b>🛡</b> (defend) or <b>⚔</b> (attack). Its <b>🎯</b> looks there, marks him in amber and shows how far he is. Red dots flash round the screen while your own mothership is attacked; lava stays round it once it is destroyed.</p>
       <p>Bonuses lie in amber rings where no one can teleport, behind rocks: ✚ ships, ♥ repair, ↻ recharge, ✦ overcharge. The ones with a ring of colours (TEAM) give it to your whole team.</p>
       <p><b>Space monsters</b> guard amber treasures out in the open. Tap one to send your group at it. Beat it and your team gets the treasure's points (110 to 160). Ships it shoots down are not lost: they come back whole when the fleet gets home. A beaten monster returns after 3 minutes. Each one has a ship type that hits it 1.5x: see the Guide.</p>
+      <p><b>Chill</b> (pick it in Setup): just be there. No teams to beat, no clock, no points: nobody fights people. The monsters are four times as tough, hit two and a half times as hard, and there are twice as many. Beat one together and everyone who fought it gets its treasure for their collection (✦ at the top). Shield, shieldbreaker, ×2 and help asks are not needed there. Online, anyone can drop in and leave any time.</p>
       <p>Orbs lie loose on the map: <b style="color: var(--mood-mint)">⬢</b> a fortify charge, <b style="color: var(--mood-amber)">×2</b> a double-points charge, a <b style="color: var(--mood-lilac)">lilac orb</b> with a flagship's sign gives the fleet that takes it that modifier too, for 90 s.</p>
     </section>
     <section class="tab" data-tab="guide" role="tabpanel" hidden>
