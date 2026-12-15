@@ -939,7 +939,13 @@ function drawHeadRing(){const el=hring.el,mode=hring.mode,r=$('table').getBoundi
  if(!el.classList.contains('on'))requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')));
  // the pictures that are missing: one at a time, so the ring opens at once
  const todo=(mode==='shape'?L.map(c=>c.id):[shapeNow]).filter(id=>!headPicture(id));clearTimeout(hring.pics);
- if(todo.length)hring.pics=setTimeout(()=>{if(!hring)return;drawHeadPicture(todo[0]);drawHeadRing()},60)}
+ // each finished picture goes into its buttons in place: redrawing the whole ring swapped the buttons under a finger mid-tap,
+ // so a tap on Look (or a head) right after the ring opened was lost
+ const next=()=>{if(!hring||hring.el!==el)return;const id=todo.shift();drawHeadPicture(id);const u=headPicture(id);
+  if(u)el.querySelectorAll('button[data-pick]').forEach(b=>{if((mode==='shape'?b.dataset.pick:shapeNow)!==id)return;const sp=b.querySelector('span.hi');if(!sp)return;
+   const im=document.createElement('img');im.alt='';im.src=u;im.style.filter=sp.style.filter;sp.replaceWith(im)});
+  if(todo.length)hring.pics=setTimeout(next,60)};
+ if(todo.length)hring.pics=setTimeout(next,60)}
 function pokeHead(h){tower.poke.copy(tower.bust.worldToLocal(h.point.clone()));tower.pokeAt=performance.now();tower.holding=true;tower.nod=performance.now();buzz&&buzz(12);dirty=true}
 // Phex 2026-12-15: "can the head turn left and right while spitting dices? (maybe a toggle button)": ↔ in the rail, per game
 // (set.headTurn). On: the head turns to look where each die will land and spits it there, a little slower one by one.

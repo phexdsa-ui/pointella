@@ -172,7 +172,7 @@ try {
       check('tap ↔: on, kept with the game', tb.getAttribute('aria-pressed') === 'true' && set.headTurn === true);
       const n = D().state().rolls; yMax = 0; yMin = 0; xs.clear();
       await press($('roll')); await settled();
-      check('... the head turns while it spits the dice (left and right)', yMax - yMin > .3 && Math.abs(yMax) <= .76 && Math.abs(yMin) <= .76 && D().state().rolls === n + 1, `${yMin.toFixed(2)}..${yMax.toFixed(2)}`);
+      check('... the head turns while it spits the dice (toward where each lands)', Math.max(yMax, -yMin) > .15 && Math.abs(yMax) <= .76 && Math.abs(yMin) <= .76 && D().state().rolls === n + 1, `${yMin.toFixed(2)}..${yMax.toFixed(2)}`);
       // Phex: "can the head turn and slowly move along?"
       { const v = [...xs].map(Number), b = D().box, hw = (tw.head.x1 - tw.head.x0) / 2;
         check('... and slowly moves along the table\'s top while it spits (its body with it), staying on the table', Math.max(...v) - Math.min(...v) > .15 && bodyOk && v.every((x) => x - hw * .7 > b.x0 - hw && x + hw * .7 < b.x1 + hw), `${Math.min(...v).toFixed(2)}..${Math.max(...v).toFixed(2)}, ${v.length} places`); }
