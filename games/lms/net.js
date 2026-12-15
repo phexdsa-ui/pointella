@@ -18,6 +18,10 @@
 //   net.go()  net.team(t)  net.again()  net.leave()   leave: back to the lobby
 //   net.close()         hang up; the seat stays yours for a while
 //
+// The server leaves a sealed copy of the match with us now and then. If it
+// restarts, we bring the copy to the new one, and the match goes on there. It
+// is in sessionStorage too, so a reload of the page in between is fine.
+//
 // The page gives orders with g.send(...) and so on, as offline: they answer at
 // once what the rules would say, and what is allowed goes to the server.
 
@@ -26,9 +30,14 @@ import { COMMANDS, VERSION, createReplica } from './sync.js';
 
 const FAR = 100;        // ticks behind (5 s, a page that slept): take the whole game instead
 const RETRY_MS = 2000;
+const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
 export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {} }) {
   const KEY = `lms.token.${new URL(url).host}`;
+  const COPY = `lms.copy.${new URL(url).host}`;
+  let held = null, bye = false;   // held: { match, data }
+  try { held = JSON.parse(sessionStorage.getItem(COPY)); } catch { /* none */ }
+  const hold = (c) => { held = c; try { if (c) sessionStorage.setItem(COPY, JSON.stringify(c)); else sessionStorage.removeItem(COPY); } catch { /* too big or private mode: only in memory */ } };
   let ws = null, closed = false, rep = null, match = null, asked = false, startsAt = null;
   const say = (m) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
   const token = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
@@ -36,7 +45,8 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
   function begin(m) {
     const moved = net.pid !== m.pid;
     net.pid = m.pid;
-    asked = false;
+    asked = false; bye = false;
+    if (held && held.match !== m.match) hold(null);
     if (match === m.match) { rep.load(m.n, m.state); if (moved) onStart(net); else onSay('Connected again'); return; }
     match = m.match;
     const g = createGame({ seed: m.seed, teamSize: m.size, setup: true });
@@ -56,7 +66,9 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
   const on = {
     welcome(m) { try { localStorage.setItem(KEY, m.token); } catch { /* private mode: no way back in after a drop */ } },
     start: begin,
-    lobby(m) { match = null; onLobby(m.matches); },
+    copy(m) { hold({ match: m.match, data: m.data }); if (m.bye) bye = true; },
+    want(m) { if (held?.match === m.match) say({ t: 'copy', data: held.data }); },
+    lobby(m) { match = null; hold(null); onLobby(m.matches); },
     room(m) { net.room = { code: m.code, host: m.host }; startsAt = m.left === null ? null : performance.now() + m.left * 1000; },
     tick(m) { rep?.take(m); },
     key(m) { asked = false; rep?.load(m.n, m.state); },
@@ -70,12 +82,13 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
 
   function open() {
     ws = new WebSocket(url);
-    ws.onopen = () => say({ t: 'hello', v: VERSION, token: token() });
+    ws.onopen = () => say({ t: 'hello', v: VERSION, token: token(), ...((match ?? held?.match) && !net.g?.over && { had: match ?? held.match }) });
     ws.onmessage = (e) => { const m = JSON.parse(e.data); if (Object.hasOwn(on, m.t)) on[m.t](m); };
     ws.onclose = () => {
       if (closed) return;
-      onSay(rep ? 'Connection lost, trying again' : "Can't reach the server, trying again");
-      setTimeout(() => { if (!closed) open(); }, RETRY_MS);
+      onSay(bye ? 'The server restarts: one moment' : rep ? 'Connection lost, trying again' : "Can't reach the server, trying again");
+      setTimeout(() => { if (!closed) open(); }, bye ? BYE_MS : RETRY_MS);
+      bye = false;
     };
   }
 

@@ -60,6 +60,15 @@ JS in `ui/brand.js`) instead of new colours. Read it before styling anything.
 - Pages load `test-errors.js` as a plain script first, so errors show on a
   phone without a console.
 
+## Last Man Standing: live and main
+
+Players get the game, its server and its app from the `live` branch only
+([docs/lms-render.md](docs/lms-render.md)). Merge work to `main` as usual; a
+release is a pull request from `main` to `live`, merged by Phex. Never commit
+to `live` directly. In `games/lms/`: randomness in the rules only from
+`g.rand`, new game state goes into `g.save` / `g.load`, and a rules change
+raises `RULES_VERSION` (a changed message: the second number in `sync.js`).
+
 ## File layout
 
 - The root keeps only the entry pages (`index.html`, `overlay.html`,

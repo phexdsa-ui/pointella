@@ -15,7 +15,7 @@
 // ?test: no start screen, seed 7, window.__lms = { g, bots, view, ui, TICK, drawBetween, ... }.
 // ?test&setup: the same, but with the setup screen.
 // ?seed=N picks the map's seed.
-// Online play uses SERVER_URL; ?online: the server this page came from; ?server=wss://...: another one (?test: none unless asked).
+// Online play uses SERVER_URL; ?online: the server this page came from; ?dev: the dev server, with main's newest version; ?server=wss://...: another one (?test: none unless asked).
 
 import { createGame, mapFor, TYPES, TYPE_IDS, TEAMS, RULES, FLAGS, FLAG_IDS } from './rules.js';
 import { createBots } from './bots.js';
@@ -93,7 +93,12 @@ dotIcon($('brk'), 'breaker');
 
 // ---------- the chat (chat.js): your team's lines and the game's events ----------
 const chat = createChat({ box: $('chat'), bar: $('chatBar'),
-  onSend(text) { const ok = !!net?.chat(text); if (!ok) hint('Not connected: not sent'); return ok; } });
+  onSend(text, to) {
+    // offline (Phex missed the text line): it goes in your own tab; the bots don't read
+    if (!net) { chat.message({ pid: ME, name: g.P(ME).name, text, to }); return true; }
+    const ok = !!net.chat(text, to); if (!ok) hint('Not connected: not sent'); return ok;
+  },
+  onLook(x, y) { view.cam.x = x; view.cam.y = y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam(); } });
 $('chatBar').addEventListener('click', () => chat.toggle(true));
 $('chatClose').addEventListener('click', () => chat.toggle(false));
 
@@ -702,17 +707,16 @@ function drawTiles(t) {
 // ---------- how many a team (Phex: "player numbers per team choseable from 2 - 100 and the map size being adjusted accordingly") ----------
 function showTeamSize() {
   const m = mapFor(teamSize);
-  $('teamN').value = String(teamSize);
-  $('teamNOut').textContent = teamSize;
-  for (const b of $('teamPresets').children) b.classList.toggle('on', Number(b.dataset.n) === teamSize);
+  for (const b of $('teamPresets').children) { const on = Number(b.dataset.n) === teamSize; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
   $('teamAbout').textContent = `${teamSize * 4} motherships · map ${(m.R * 2 / 1000).toFixed(1)}k across${m.s !== 1 ? ` (×${(m.s).toFixed(1)})` : ''} · ${Math.round(m.gameS / 60)} min`;
 }
-// quick picks under the slider (Phex: "nice player number bracket blibs (keep the slider too)"): more dots, bigger games
-const TEAM_PRESETS = [2, 4, 10, 25, 50, 100];
+// the player picks (Phex: "nice player number bracket blibs", then "get rid of the slider and the 2"): more dots, bigger games
+const TEAM_PRESETS = [4, 10, 25, 50, 100];
 TEAM_PRESETS.forEach((n, i) => {
   const b = document.createElement('button');
   b.className = 'pt-chip'; b.dataset.n = String(n); b.title = `${n} a team, ${n * 4} motherships`;
   b.innerHTML = `<span class="blips">${'<i></i>'.repeat(2 * (i + 1))}</span>${n}`;
+  b.setAttribute('role', 'radio');
   b.addEventListener('click', () => setTeamSize(n));
   $('teamPresets').appendChild(b);
 });
@@ -725,10 +729,6 @@ function setTeamSize(n) {
   updateSetup(); updateTop(); updateSkills();
   showTeamSize();
 }
-$('teamN').addEventListener('input', () => { $('teamNOut').textContent = $('teamN').value; $('teamAbout').textContent = `${$('teamN').value * 4} motherships`; });
-$('teamN').addEventListener('change', () => setTeamSize(Number($('teamN').value)));
-$('teamMinus').addEventListener('click', () => setTeamSize(teamSize - 1));
-$('teamPlus').addEventListener('click', () => setTeamSize(teamSize + 1));
 
 // ---------- the camera: your station, the last ask ----------
 $('cam-home').addEventListener('click', () => { focusHome(); hint('Your mothership', 1200); });
@@ -838,6 +838,17 @@ mini.addEventListener('pointerdown', (e) => { e.stopPropagation(); miniDrag = tr
 mini.addEventListener('pointermove', (e) => { if (miniDrag) miniLook(e); });
 mini.addEventListener('pointerup', () => { miniDrag = false; });
 mini.addEventListener('pointercancel', () => { miniDrag = false; });
+// the enemy teams' shapes on the minimap (yours are round dots)
+const ENEMY_SHAPE = ['tri', 'square', 'diamond', 'hex'];
+export function miniShape(c, x, y, r, shape, col) {
+  c.globalAlpha = 1; c.fillStyle = col; c.beginPath();
+  const n = { tri: 3, square: 4, diamond: 4, hex: 6, star: 8 }[shape] ?? 4, rot = { tri: -Math.PI / 2, square: Math.PI / 4, diamond: 0, hex: 0, star: 0 }[shape] ?? 0;
+  for (let i = 0; i < n; i++) {
+    const a = rot + i / n * Math.PI * 2, rr = shape === 'star' && i % 2 ? r * 0.45 : shape === 'tri' ? r * 1.2 : r;
+    if (i) c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); else c.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  c.closePath(); c.fill();
+}
 function drawMini(t) {
   const { css, k } = miniSize(), c = mctx, r = css / 2 - 4, s = r / g.R, o = css / 2;
   const X = (x) => (o + x * s) * k, Y = (y) => (o + y * s) * k;
@@ -847,20 +858,26 @@ function drawMini(t) {
   // the ground and its rim, in dots
   c.globalAlpha = 0.9; c.fillStyle = MC['night-800']; c.beginPath(); c.arc(o * k, o * k, r * k, 0, 7); c.fill();
   for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2 + t * 0.05; dot((o + Math.cos(a) * r) * k, (o + Math.sin(a) * r) * k, 0.9, MC['rim-strong'], 0.9); }
-  // the no-teleport rings, faint
+  // Phex: "does the minimap contain a lot of irrelevant info?" - picked B, "but i would prefer
+  // solid colors and symbols for enemies": no rings, no far fights or monsters; your team as
+  // round dots, every enemy mothership a solid shape of its team (bigger when near you).
   const ring = (x, y, rr, n, col, a, sz = 0.6) => { for (let i = 0; i < n; i++) { const q = i / n * 6.283; dot(x + Math.cos(q) * rr * k, y + Math.sin(q) * rr * k, sz, col, a); } };
-  for (const z of g.zones) ring(X(z.x), Y(z.y), Math.max(2, z.r * s), 10, MC['mood-amber'], 0.45);
-  // monsters: a red dot in a ring of their colour
-  for (const m of g.monsters) if (m.alive) { ring(X(m.x), Y(m.y), 2.6, 6, MONSTER_COLOUR[m.kind], 0.8, 0.5); dot(X(m.x), Y(m.y), 1.1, MC.bad, 0.9); }
-  // battles: a white dot that throbs
-  for (const b of g.battles) dot(X(b.x), Y(b.y), 1.6 + 0.6 * Math.sin(t * 6), '#eaf0ff', 0.85);
-  // motherships
+  const me0 = g.P(ME), NEAR = Math.max(3000, g.R * 0.25), near = (o) => Math.hypot(o.x - me0.x, o.y - me0.y) < NEAR;
+  const ours = (pid) => g.P(pid).team === me0.team;
+  // fights your team is in: a red pulse
+  for (const b of g.battles) {
+    if (!((b.ms != null && ours(b.ms)) || g.fleets.some((f) => f.battle === b.id && ours(f.owner)))) continue;
+    ring(X(b.x), Y(b.y), 2.6 + 0.6 * Math.sin(t * 6), 6, MC.bad, 0.9, 0.7);
+  }
+  // monsters near you: a little star in their colour
+  for (const m of g.monsters) if (m.alive && near(m)) miniShape(c, X(m.x), Y(m.y), 2.2 * k, 'star', MONSTER_COLOUR[m.kind]);
+  // motherships: teammates round, enemies a solid shape of their team
   const big = g.players.length > 60;
   for (const p of g.players) {
-    if (p.id === ME) continue;
-    const col = teamColor(p.team), rad = big ? 1.2 : 2;
-    if (p.defeated) { c.globalAlpha = 0.6; c.strokeStyle = col; c.lineWidth = 0.8 * k; c.beginPath(); c.arc(X(p.x), Y(p.y), rad * k, 0, 7); c.stroke(); }
-    else dot(X(p.x), Y(p.y), rad, col, 0.95);
+    if (p.id === ME || p.defeated) continue;
+    const col = teamColor(p.team);
+    if (ours(p.id)) dot(X(p.x), Y(p.y), big ? 1.3 : 1.8, col, 0.95);
+    else miniShape(c, X(p.x), Y(p.y), (near(p) ? 2.6 : big ? 1.5 : 1.9) * k, ENEMY_SHAPE[p.team % ENEMY_SHAPE.length], col);
   }
   // your fleets out on the map
   for (const f of g.fleets) if (f.owner === ME && f.state !== 'home' && f.ships > 0) dot(X(f.x), Y(f.y), 1.3, MC.dot, 0.9);
@@ -1060,11 +1077,14 @@ showFull();
 
 // ---------- online (net.js, server/lms) ----------
 const SERVER_URL = 'wss://pointella-lms.onrender.com/lms';   // Render's free plan: asleep after 15 minutes with nobody on, then about a minute to wake
+const DEV_URL = 'wss://pointella-lms-dev.onrender.com/lms';
 const SERVER = (() => {
   const asked = q.get('server');
   if (asked) { try { return /^wss?:$/.test(new URL(asked).protocol) ? asked : ''; } catch { return ''; } }
-  return q.has('online') && location.host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/lms` : TEST ? '' : SERVER_URL;
+  return q.has('online') && location.host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/lms` : q.has('dev') ? DEV_URL : TEST ? '' : SERVER_URL;
 })();
+// the newest version, not the released one: say so
+$('devMark').hidden = !(SERVER && new URL(SERVER).host === new URL(DEV_URL).host);
 document.querySelector('#tabs [data-tab="online"]').hidden = !SERVER;
 const NAME_KEY = 'lms.name';
 try { $('netName').value = localStorage.getItem(NAME_KEY) ?? ''; } catch { /* private mode */ }

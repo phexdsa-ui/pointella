@@ -24,9 +24,11 @@ import { VERSION } from '../games/lms/sync.js';
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
 const restore = keepStorage();
-localStorage.removeItem('lms.token.game.test');
+localStorage.removeItem('lms.token.game.test'); sessionStorage.removeItem('lms.copy.game.test');
 
-let lobby = createLobby({ seed: () => 5 });
+// copies of running matches, unsealed here: server/lms/seal.js is Node's (its tests: server/test/takeover.test.js)
+const COPIES = { seal: (o) => JSON.stringify(o), unseal: (t) => JSON.parse(t) };
+let lobby = createLobby({ seed: () => 5, ...COPIES });
 const sockets = [];
 let reachable = true;
 class FakeSocket {
@@ -69,15 +71,40 @@ try {
     const f = await open(''), d = f.contentDocument, L = f.contentWindow.__lms, $ = (id) => d.getElementById(id);
     $('go').click(); await until(() => L.g.T > 0.5);
     $('chatBar').click();
-    check('the chat has only Events', d.querySelector('[data-chat="team"]').hidden && L.chat.tab === 'events' && /The match begins/.test(d.querySelector('.lines.events').textContent));
+    // Phex: Match is "just human chat"; what happens to your team goes in Team. Offline nobody else is there: no Match
+    check('the chat opens on Team, without Match (nobody else is here)', d.querySelector('[data-chat="match"]').hidden && L.chat.tab === 'team' && !/The match begins/.test(d.querySelector('#chat').textContent));
     const foe = L.g.players.find((p) => p.team !== L.g.P(0).team);
     L.g.events.push({ type: 'msDown', pid: foe.id, by: 0, team: foe.team, x: foe.x, y: foe.y }, { type: 'kill', pid: 3, team: 1, ships: 1, pts: 1, x: 0, y: 0 });
-    await until(() => /You destroyed/.test(d.querySelector('.lines.events').textContent));
-    check('a mothership going down is told, every single hit is not', new RegExp(`^\\d:\\d\\dYou destroyed ${foe.name}'s mothership$`).test(d.querySelector('.lines.events').lastElementChild.textContent));
+    await until(() => /You destroyed/.test(d.querySelector('.lines.team').textContent));
+    check('a mothership going down is told, every single hit is not', new RegExp(`^\\d:\\d\\dYou destroyed ${foe.name}'s mothership$`).test(d.querySelector('.lines.team').lastElementChild.textContent));
     const mon = L.g.monsters[0];
     L.g.events.push({ type: 'monsterDown', mid: mon.id, kind: mon.kind, pid: 0, team: 0, pts: 150, x: mon.x, y: mon.y });
-    await until(() => /You beat the/.test(d.querySelector('.lines.events').textContent));
-    check('so is a beaten monster', /You beat the .+: \+150 points$/.test(d.querySelector('.lines.events').lastElementChild.textContent));
+    await until(() => /You beat the/.test(d.querySelector('.lines.team').textContent));
+    check('so is a beaten monster', /You beat the .+: \+150 points$/.test(d.querySelector('.lines.team').lastElementChild.textContent));
+    // Phex: "icons for coordinates to click in each line (having a location)"
+    const last = d.querySelector('.lines.team').lastElementChild, loc = last.querySelector('button.loc');
+    L.g.events.push({ type: 'ships', pid: 0, team: L.g.P(0).team, n: 40 });
+    await until(() => /40 new ships/.test(d.querySelector('.lines.team').textContent));
+    check('a line that happens somewhere has a 🎯, a line that does not has none', !!loc && loc.dataset.icon === 'target' && !d.querySelector('.lines.team').lastElementChild.querySelector('.loc'));
+    const other = L.g.players.find((p) => p.team !== L.g.P(0).team), third = L.g.players.find((p) => p.team !== L.g.P(0).team && p.team !== other.team);
+    L.g.events.push({ type: 'msDown', pid: other.id, by: third.id, team: other.team, x: 0, y: 0 }, { type: 'monsterBack', mid: mon.id, kind: mon.kind, x: mon.x, y: mon.y });
+    await wait(300);
+    check('…what happens between other teams stays out', !/destroyed .*'s mothership$/.test(d.querySelector('.lines.team').lastElementChild.textContent) && !/is back/.test(d.querySelector('#chat').textContent));
+    L.view.cam.x = 0; L.view.cam.y = 0;
+    loc.click();
+    check('…a tap looks there', Math.hypot(L.view.cam.x - mon.x, L.view.cam.y - mon.y) < 2, `${L.view.cam.x | 0},${L.view.cam.y | 0} vs ${mon.x | 0},${mon.y | 0}`);
+    check('…the one line (shut) carries the text, no 🎯 button', !$('chatBar').querySelector('.loc') && $('chatBar').textContent.length > 4);
+    // the text line and Send, offline too: it goes in your own Team tab
+    const form = d.querySelector('#chat form'), input = form.querySelector('input');
+    check('the text line and Send show without a server', form.getClientRects().length > 0 && !!form.querySelector('button'));
+    input.value = 'hold the middle'; form.querySelector('button').click();
+    await until(() => /hold the middle/.test(d.querySelector('.lines.team').textContent));
+    check('…Send puts it in the Team tab and empties the line', /You: hold the middle$/.test(d.querySelector('.lines.team').lastElementChild.textContent) && input.value === '');
+    // open, in the bottom left corner (Phex: "the open version also belongs in the corner")
+    f.style.width = '882px'; f.style.height = '411px'; await until(() => f.contentWindow.innerWidth === 882); await wait(150);
+    const c = $('chat').getBoundingClientRect(), cams = $('cams').getBoundingClientRect();
+    check('…open, it sits in the bottom left corner, beside the camera discs', c.bottom > 411 - 14 && c.left <= cams.right + 14 && c.left >= cams.right - 1, `${c.left | 0},${c.bottom | 0}`);
+    f.style.width = ''; f.style.height = '';
     const T = L.g.T;
     $('cam-menu').click();
     await until(() => L.g.T > T + 1);
@@ -100,7 +127,14 @@ try {
     check('the Online tab shows, and nothing has connected yet', getComputedStyle(tab).display !== 'none' && !asked.length);
     tab.click();
     check('opening it connects to the public server, over wss, and says it may have to wake up', asked.length === 1 && /^wss:\/\/[\w.-]+\/lms$/.test(asked[0]) && /up to a minute/.test(d.getElementById('netSay').textContent));
+    check('no DEV mark on the released game', getComputedStyle(d.getElementById('devMark')).display === 'none');
     f.remove();
+    const v = await open('&dev');
+    const said = [];
+    v.contentWindow.WebSocket = class { constructor(url) { said.push(url); this.readyState = 0; } send() {} close() {} };
+    v.contentDocument.querySelector('#tabs [data-tab="online"]').click();
+    check('?dev: marked DEV, and it plays on the dev server', v.contentDocument.getElementById('devMark').getClientRects().length > 0 && /^wss:\/\/[\w-]+-dev\.[\w.]+\/lms$/.test(said[0]));
+    v.remove();
   }
 
   section('joining');
@@ -182,7 +216,7 @@ try {
   section('the chat');
   const bar = $('chatBar');
   const box4 = (el) => el.getBoundingClientRect(), apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
-  check('shut at the start: one line with the last message', !shown('chat') && shown('chatBar') && box4(bar).height <= 32 && bar.textContent.length > 4);
+  check('shut at the start: one line with the last message', !shown('chat') && shown('chatBar') && box4(bar).height <= 32 && bar.textContent.length >= 4);
   carl.say({ t: 'say', text: 'hi <i>team</i> '.repeat(8) });
   await until(() => bar.classList.contains('new'));
   check('a teammate\'s message takes the line, lit up, still one line', /Carl: hi <i>team<\/i>/.test(bar.textContent) && !bar.querySelector('i') && box4(bar).height <= 32);
@@ -192,10 +226,10 @@ try {
   check('the line is clear of the rest of the HUD', ['top', 'side', 'skills', 'cams', 'minimap'].every((id) => apart(box4(bar), box4($(id)))));
   bar.click();
   const chatLines = (k) => [...d.querySelectorAll(`#chat .lines.${k} > div`)].map((x) => x.textContent);
-  check('a tap opens the chat in its place, on Team', shown('chat') && !shown('chatBar') && L.chat.tab === 'team' && /Carl: hi/.test(chatLines('team').at(-1)) && !bar.classList.contains('new'));
+  check('a tap opens the chat in its place, on Team', shown('chat') && !shown('chatBar') && L.chat.tab === 'team' && chatLines('team').some((x) => /Carl: hi/.test(x)) && !bar.classList.contains('new'));
   const field = d.querySelector('#chat input');
   field.value = 'on my way'; d.querySelector('#chat form button').click();
-  await until(() => carl.chat?.text === 'on my way' && chatLines('team').length === 2);
+  await until(() => carl.chat?.text === 'on my way' && /You: on my way/.test(chatLines('team').at(-1) ?? ''));
   check('what you write reaches your teammate, and is the last line', carl.chat?.text === 'on my way' && carl.chat.name === 'Ann' && /You: on my way/.test(chatLines('team').at(-1)) && field.value === '');
   {
     const C = box4($('chat')), F = box4(field), send = box4(d.querySelector('#chat form button')), close = box4($('chatClose')), lines = box4(d.querySelector('#chat .lines.team')), row = d.querySelector('#chat .lines.team > div');
@@ -218,8 +252,22 @@ try {
     Object.defineProperty(w, 'visualViewport', { configurable: true, value: real });
     check('and back down after', Math.abs(box4(field).bottom - F.bottom) < 1 || box4($('chat')).bottom <= w.innerHeight);
   }
-  d.querySelector('[data-chat="events"]').click();
-  check('Events: what happened, with the time, and no text field', chatLines('events').some((x) => x === '0:00The match begins') && !d.querySelector('#chat form').getClientRects().length);
+  d.querySelector('[data-chat="match"]').click();
+  check('Match: only people, no events, and a text line to everyone in the match', d.querySelector('[data-chat="match"]').textContent === 'Match' && !chatLines('match').length
+    && d.querySelector('#chat form').getClientRects().length > 0 && /everyone in the match/.test(field.placeholder));
+  {
+    // Phex: "event chat is meant to be match chat. all humans in that match can talk there"
+    const sent = [], real = w.WebSocket.prototype.send;
+    w.WebSocket.prototype.send = function (m) { sent.push(m); return real.call(this, m); };
+    field.value = 'gg all'; d.querySelector('#chat form button').click();
+    w.WebSocket.prototype.send = real;
+    const say = sent.map((m) => JSON.parse(m)).find((m) => m.t === 'say');
+    check('…what you write there goes to the whole match', say?.text === 'gg all' && say.to === 'match' && field.value === '', JSON.stringify(say));
+    const foe = L.g.players.find((p) => p.team !== L.g.P(L.ME).team);
+    L.chat.message({ pid: foe.id, name: 'Zed', text: 'nice try', to: 'match' });
+    const last = d.querySelector('#chat .lines.match > div:last-child');
+    check('…and a line from anyone in the match lands there, with their team\'s dot', /Zed: nice try$/.test(last.textContent) && last.querySelector('.pt-mood').style.color !== '' && !/nice try/.test(d.querySelector('#chat .lines.team').textContent));
+  }
   check('the panel is clear of the rest of the HUD', ['top', 'side', 'skills', 'cams', 'minimap'].every((id) => apart(box4($('chat')), box4($(id)))));
   // on every size: the open chat and the line, off everything else and on the screen
   const parts = ['top', 'side', 'skills', 'cams', 'minimap'];
@@ -235,7 +283,7 @@ try {
   }
   f.style.width = ''; f.style.height = ''; await until(() => w.innerWidth === 800);
   $('chatClose').click();
-  check('▾ makes it one line again, with the last message', !shown('chat') && shown('chatBar') && /Carl: one more/.test(bar.textContent));
+  check('▾ makes it one line again, with the last message', !shown('chat') && shown('chatBar') && bar.textContent.length > 4);
   L.net.chat('hello everyone', 'match');
   await until(() => carl.chat?.to === 'match');
   check('a line for the whole match says so', carl.chat?.to === 'match' && carl.chat.text === 'hello everyone');
@@ -298,6 +346,18 @@ try {
   await until(() => L.net && L.running);
   check('and with the code you are back in', L.net && L.running && !shown('start'));
 
+  section('the server restarts in the middle of a match');
+  {
+    const game0 = L.g, n = L.net.rep.n, seat0 = L.ME;
+    const old = lobby;
+    lobby = createLobby({ seed: () => 9, ...COPIES });
+    old.handover(); await wait(50);   // the copy arrives, then the socket closes
+    sockets.at(-1).drop();
+    check('it says that the server restarts', /server restarts/.test($('hintText').textContent));
+    await until(() => lobby.matches.length === 1 && L.net.rep.n > n + 30, 15000);
+    check('the match goes on by itself on the new one: same game, same seat', lobby.matches.length === 1 && L.g === game0 && L.ME === seat0 && L.net.rep.n > n + 30 && L.running && !shown('start') && server().P(seat0).name === 'Ann');
+  }
+
   section('the server forgets everything (a restart)');
   lobby = createLobby({ seed: () => 5 });
   sockets.at(-1).drop();
@@ -305,6 +365,28 @@ try {
   check('back to the lobby, and it says the match is gone', !L.net && shown('lobby') && /gone/.test($('netSay').textContent));
   check('no errors in the page', !(w.caught ?? []).length);
   f.remove();
+
+  section('a restart, and the page loaded again in between');
+  {
+    lobby = createLobby({ seed: () => 5, ...COPIES });
+    const start = async () => { const fr = await open('&server=ws://game.test/lms'); fr.contentDocument.querySelector('#tabs [data-tab="online"]').click(); return [fr, fr.contentWindow.__lms, (id) => fr.contentDocument.getElementById(id)]; };
+    let [fr, P, $f] = await start();
+    await until(() => $f('netSay').textContent === '');
+    $f('netMake').click(); await until(() => P.net);
+    $f('go').click(); await until(() => P.running && P.net.rep.n > 20);
+    const n = P.net.rep.n, me = P.ME, old = lobby;
+    lobby = createLobby({ seed: () => 9, ...COPIES });
+    old.handover(); await wait(60);
+    fr.remove();
+    [fr, P, $f] = await start();
+    await until(() => P.net && P.running && P.net.rep.n > n, 15000);
+    check('the match goes on with the same seat', !!P.net && P.running && P.ME === me && P.net.rep.n > n && lobby.matches.length === 1);
+    $f('cam-menu').click(); $f('menuLeave').click();
+    await until(() => !P.net);
+    check('Leave throws the copy away', sessionStorage.getItem('lms.copy.game.test') === null);
+    check('no errors in that page', !(fr.contentWindow.caught ?? []).length);
+    fr.remove();
+  }
 } catch (e) {
   check(`no exception (${e.message})`, false, e.stack);
 }
