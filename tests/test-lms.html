@@ -1188,6 +1188,15 @@ try {
     const gb = sd.getElementById('go').getBoundingClientRect(), hb = sd.getElementById('hero').getBoundingClientRect(), rb = sd.getElementById('setup').getBoundingClientRect();
     check('a phone on its side: the setup in two columns, the preview beside the fleets', hb.left > rb.right - 4 && hb.top < rb.bottom);
     check('…and Start on the screen without scrolling', gb.bottom <= 390 && gb.top >= 0 && gb.height > 20, `${gb.top | 0}..${gb.bottom | 0}`);
+    // Phex: "those scrollbars have to go" (a sideways bar over Start on a wide browser window)
+    for (const [w, h] of [[878, 602], [820, 390], [412, 700]]) {
+      sf.style.width = w + 'px'; sf.style.height = h + 'px';
+      await wait(700);
+      const tabs = [...sd.querySelectorAll('#start .tab')].filter((t) => !t.hidden);
+      const wide = tabs.filter((t) => t.scrollWidth > t.clientWidth + 1).map((t) => `${t.dataset.tab} ${t.scrollWidth}>${t.clientWidth}`);
+      const bars = [...sd.querySelectorAll('#start .tab, #start .pt-panel')].filter((t) => !t.hidden && (t.offsetWidth - t.clientWidth - t.clientLeft * 2 > 0 || t.offsetHeight - t.clientHeight - t.clientTop * 2 > 0)).map((t) => t.dataset.tab || 'panel');
+      check(`setup at ${w}×${h}: nothing wider than the screen, no scrollbars`, !wide.length && !bars.length, wide.concat(bars).join(' '));
+    }
     sf.style.width = ''; sf.style.height = '';
     const fsCalls = []; sd.documentElement.requestFullscreen = () => { fsCalls.push('enter'); return Promise.resolve(); };
     await tap(sd.getElementById('go'), { win: sw });
