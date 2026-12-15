@@ -275,6 +275,9 @@ try {
   f.style.width = ''; f.style.height = ''; await until(() => w.innerWidth === 800);
   $('chatClose').click();
   check('▾ makes it one line again, with the last message', !shown('chat') && shown('chatBar') && bar.textContent.length > 4);
+  L.net.chat('hello everyone', 'match');
+  await until(() => carl.chat?.to === 'match');
+  check('a line for the whole match says so', carl.chat?.to === 'match' && carl.chat.text === 'hello everyone');
 
   section('the menu while the game goes on');
   const n0 = L.net.rep.n;

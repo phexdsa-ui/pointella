@@ -12,7 +12,7 @@
 import { TYPE_IDS, FLAG_IDS, RULES_VERSION } from './rules.js';
 
 // Page and server must speak the same: raise the second number when a message changes.
-export const VERSION = `${RULES_VERSION}.3`;
+export const VERSION = `${RULES_VERSION}.4`;
 
 export const TICK = 0.05;
 export const CHECK_EVERY = 40;

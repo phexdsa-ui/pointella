@@ -1,0 +1,24 @@
+# Pointella design docs
+
+What Pointella should look like and how its parts behave, written down from
+the choices Phex made. Code tells you what is; these tell you what was
+meant. Read the doc for the part you touch before changing it. Every pull
+request keeps these true and extends them: what to update is listed in
+[CLAUDE.md](../CLAUDE.md#design-docs-keep-them-growing).
+
+| Doc | What it covers |
+| --- | --- |
+| [brand.md](brand.md) | Palette, type, shapes, the `.pt-*` components, voice. For all UI. |
+| [rings.md](rings.md) | The ring menus: floater ring, singer ring, center rings (tap / hold the middle), dice rings. |
+| [playfield.md](playfield.md) | The dot-field ground under the dice table and the mini-games. |
+| [dice-table.md](dice-table.md) | The 3D dice table: what it is for, rules Phex set, looks, the tower head. |
+| [mini-games.md](mini-games.md) | The floater's mini-games: shape of a game, controls Phex ruled out. |
+| [lms/rules.md](lms/rules.md) | Last Man Standing: Phex's rules and the choices made to fill the gaps. |
+| [lms/performance.md](lms/performance.md) | Running 400 motherships smoothly: what was measured, what was fixed, what comes next. |
+| [lms/online-server.md](lms/online-server.md) | The multiplayer server plan: architecture, protocol, hosting, milestones. |
+| [mocks/README.md](mocks/README.md) | The mock-ups Phex picked from, by subject. |
+| [gaps.md](gaps.md) | Open leftovers from finished work. |
+
+Older docs: [app/](app/) has how-tos for Android features (Discord, the IG
+event helper, the account switcher); [superpowers/](superpowers/) has the
+first plans and specs from 2026-12-07.
