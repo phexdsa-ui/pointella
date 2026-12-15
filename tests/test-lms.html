@@ -930,10 +930,26 @@ try {
   check('⛨ raises the shield', me.shieldOn && doc.getElementById('sk-shield').classList.contains('live'));
   const enemy = g.P(4);
   enemy.shieldOn = true; enemy.shieldUntil = g.T + 30;
+  // Phex: "shield breaker probably is best a click target and use on target (confirm on tap) ... the selection button is annyoing"
   await tap(doc.getElementById('sk-breaker'), { win });
-  L.view.cam.x = enemy.x; L.view.cam.y = enemy.y;
-  await tap(canvas, { win, at: at(enemy.x, enemy.y) });
-  check('✸ then an enemy mothership: its shield breaks', !enemy.shieldOn && L.mode === null);
+  check('✸ in the skills only tells you how: no mode to pick first', L.mode === null && /tap a shielded enemy mothership/.test(doc.getElementById('hintText').textContent));
+  L.view.cam.x = enemy.x; L.view.cam.y = enemy.y; refresh();
+  const brk = doc.getElementById('brk');
+  await tap(canvas, { win, at: at(enemy.x, enemy.y) }); await wait(80);
+  const bb = brk.getBoundingClientRect(), ep = at(enemy.x, enemy.y);
+  check('tap a shielded enemy mothership: ✸ comes up on it, the shield still up', !brk.hidden && L.brkPid === enemy.id && enemy.shieldOn && brk.dataset.icon === 'breaker' && Math.abs(bb.left + bb.width / 2 - ep.x) < 3 && bb.bottom < ep.y + 2, `${bb.left | 0},${bb.top | 0} vs ${ep.x | 0},${ep.y | 0}`);
+  await tap(canvas, { win, at: { x: ep.x + 200, y: ep.y + 120 } });
+  check('…a tap elsewhere puts it away', brk.hidden && L.brkPid === null && enemy.shieldOn);
+  await tap(canvas, { win, at: at(enemy.x, enemy.y) }); await wait(80);
+  await tap(brk, { win });
+  check('…tap ✸: its shield breaks, ✸ goes', !enemy.shieldOn && brk.hidden && L.mode === null);
+  enemy.shieldOn = true; enemy.shieldUntil = g.T + 30; refresh();
+  await tap(canvas, { win, at: at(enemy.x, enemy.y) }); await wait(80);
+  check('…while it recharges ✸ shows the seconds and can\'t be tapped; the skill shows them too', !brk.hidden && brk.disabled && /\d+ s/.test(brk.textContent) && /\d+/.test(doc.querySelector('#sk-breaker small').textContent));
+  await tap(brk, { win });
+  check('…and the shield stays up', enemy.shieldOn);
+  await tap(canvas, { win, at: { x: ep.x + 200, y: ep.y + 120 } });
+  enemy.shieldOn = false;
 
   // help
   L.view.cam.x = me.x; L.view.cam.y = me.y;

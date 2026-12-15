@@ -78,6 +78,7 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 const HUD_ICONS = { 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
   'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
+dotIcon($('brk'), 'breaker');
 
 // ---------- the sidebar ----------
 const STATE_WORD = { home: 'home', move: 'flying', hold: 'waiting', battle: 'fight' };
@@ -302,10 +303,31 @@ $('sk-teleport').addEventListener('click', () => {
   setMode('teleport', 'Tap the map: where your mothership goes');
 });
 $('sk-shield').addEventListener('click', () => { const r = g.shield(ME); hint(r.ok ? `Shield up for ${RULES.shieldS} s: it drops when you start an attack` : `Shield: ${r.why}`, 3000); });
+// Phex: "shield breaker probably is best a click target and use on target (confirm on tap) ... the selection button is annoying":
+// tap a shielded enemy mothership and ✸ comes up on it; tap ✸ to break the shield. The ✸ in the skills only shows its recharge.
 $('sk-breaker').addEventListener('click', () => {
   const p = g.P(ME);
-  if (g.T < p.breakerReady) { hint(`Shieldbreaker ready in ${Math.ceil(p.breakerReady - g.T)} s`); return; }
-  setMode('breaker', 'Tap a shielded enemy mothership');
+  hint(g.T < p.breakerReady ? `Shieldbreaker ready in ${Math.ceil(p.breakerReady - g.T)} s` : 'Shieldbreaker: tap a shielded enemy mothership, then ✸ on it', 2600);
+});
+let brkPid = null;
+function openBrk(t) { brkPid = t.id; $('brk').hidden = false; updateBrk(); hint(`${t.name} has a shield: tap ✸ to break it`, 2200); }
+function closeBrk() { brkPid = null; $('brk').hidden = true; }
+function updateBrk() {
+  if (brkPid === null) return;
+  const t = g.P(brkPid), me = g.P(ME);
+  if (!t || !t.shieldOn || t.defeated || g.over) { closeBrk(); return; }
+  const left = Math.max(0, me.breakerReady - g.T), b = $('brk'), p = view.toScreen(t.x, t.y);
+  b.disabled = left > 0;
+  b.querySelector('span').textContent = left > 0 ? `${Math.ceil(left)} s` : 'Break';
+  b.style.left = `${Math.round(p.x)}px`; b.style.top = `${Math.round(p.y - Math.max(46, RULES.msR * view.cam.z + 34))}px`;
+}
+$('brk').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const t = brkPid === null ? null : g.P(brkPid);
+  const r = t ? g.breaker(ME, t.id) : { ok: false, why: 'no target' };
+  hint(r.ok ? `${t.name}'s shield is down` : `Shieldbreaker: ${r.why}`);
+  if (r.ok) closeBrk(); else updateBrk();
+  updateSkills();
 });
 $('sk-fortify').addEventListener('click', () => { const r = g.fortify(ME); hint(r.ok ? `Fortify: your fleets take half the damage for ${RULES.fortifyS} s` : `Fortify: ${r.why}`, 3000); updateSkills(); });
 $('sk-double').addEventListener('click', () => { const r = g.double(ME); hint(r.ok ? (r.now ? `2x points in your ${r.now} fight${r.now > 1 ? 's' : ''}` : '2x points in your next fight') : `2x: ${r.why}`, 3000); updateSkills(); });
@@ -448,6 +470,10 @@ function tapMap(sx, sy) {
     if (r.ok) setMode(null);
     return;
   }
+  // a shielded enemy mothership: ✸ comes up on it (see openBrk)
+  const shielded = nearest(g.players.filter((p) => g.hostile(p.id, ME) && p.shieldOn && !p.defeated), w, Math.max(110, 30 / view.cam.z));
+  if (!mode && shielded) { closeRing(); openBrk(shielded); return; }
+  closeBrk();
   if (mode === 'help') {
     const mine = Math.hypot(w.x - g.P(ME).x, w.y - g.P(ME).y) < Math.max(140, 30 / view.cam.z);
     g.help(ME, mine ? 'defend' : 'attack', w.x, w.y);
@@ -888,6 +914,7 @@ function loop(now) {
     updateTracks();
     drawMini(now / 1000);
     updateRing(now / 1000);
+    updateBrk();
   });
   drawEdge(dt, now / 1000);
   drawTiles(now / 1000);
@@ -941,7 +968,7 @@ updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
   window.__lms = {
-    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
+    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
     get mode() { return mode; },

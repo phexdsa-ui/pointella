@@ -79,6 +79,13 @@
   #side .fl .ic canvas.di { width: 100%; height: 100%; }
   #cam-full.on { background: var(--night-600); border-color: var(--dot); box-shadow: var(--glow-dot); }
   /* a fleet's ring: brand discs round it on a halo of drifting dots */
+  /* ✸ on a shielded enemy mothership: tap to break its shield */
+  #brk { position: fixed; left: 0; top: 0; z-index: 4; width: 52px; height: 52px; margin: -26px 0 0 -26px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border-color: var(--mood-coral); box-shadow: 0 0 16px rgba(255, 123, 84, .5); animation: fring-pop .28s cubic-bezier(.2, 1.2, .5, 1) backwards; }
+  #brk[hidden] { display: none; }
+  #brk[disabled] { opacity: .55; box-shadow: none; }
+  #brk canvas.di { width: 26px; height: 26px; }
+  #brk span { font: 500 8.5px/1 var(--font-text); color: var(--ink-muted); margin-top: 1px; }
   #fring { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 4; }
   #fring[hidden] { display: none; }
   #fring .halo { position: absolute; left: -106px; top: -106px; width: 212px; height: 212px; pointer-events: none; }
@@ -255,6 +262,7 @@
 </div>
 <div id="tracks"></div>
 <div id="fring" hidden></div>
+<button id="brk" class="pt-disc" hidden title="Break its shield"><span>Break</span></button>
 <div id="upd" class="ub up"></div>
 
 <div class="screen" id="start">
