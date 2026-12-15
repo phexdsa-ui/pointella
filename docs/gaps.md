@@ -9,6 +9,10 @@ in the pull request that closes it.
 - Last Man Standing chill mode: confirm my numbers and readings (4x health, 2.5x damage,
   twice the monsters, a treasure for everyone who fought, which skills stay) in
   [lms/rules.md](lms/rules.md#chill-mode). Online drop-in waits on the server side.
+- Last Man Standing boss fights: confirm my numbers (family of 3 at 2/3 and 1/3, 8% health
+  each, 70% of the damage on them, +25% hits each, rage at 20% for 1.5x) and the boss names
+  and calls ([lms/rules.md](lms/rules.md#boss-fights-chill)). The battle animations are not
+  yet seen on a phone (frame time in a big fight).
 - Last Man Standing: confirm the filled-in rules marked **choice** in
   [lms/rules.md](lms/rules.md), above all what each flagship does and the
   clock scaling.

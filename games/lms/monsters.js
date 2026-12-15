@@ -175,3 +175,5 @@ export function drawMonsterFar(g, kind, x, y, r, t) {
   for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + t * 0.8; dot(g, x + Math.cos(a) * r, y + Math.sin(a) * r, Math.max(0.8, r * 0.2), c, 0.9); }
   dot(g, x, y, Math.max(1, r * 0.45), hex(C.bad), 0.9);
 }
+// the drawing pieces, for battle-fx.js (attacks, family)
+export const PARTS = Object.freeze({ ball, eye, limb, dot, glow, hex, mix, H, ship, maw, C, TAU });
