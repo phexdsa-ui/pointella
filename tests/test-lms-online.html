@@ -60,7 +60,7 @@ try {
   section('without a server');
   {
     const f = await open('');
-    check('no Online tab', getComputedStyle(f.contentDocument.querySelector('#tabs [data-tab="online"]')).display === 'none');
+    check('no Online tab (a test page that names none)', getComputedStyle(f.contentDocument.querySelector('#tabs [data-tab="online"]')).display === 'none');
     f.remove();
   }
 
@@ -85,6 +85,21 @@ try {
     const was = L.g;
     $('menuLeave').click();
     check('Leave game: back to the setup of a new one', L.g !== was && !L.running && L.g.phase === 'setup' && !$('setupFoot').hidden && $('menuFoot').hidden && !d.querySelector('.tab[data-tab="setup"]').hidden);
+    f.remove();
+  }
+
+  section('the real page');
+  {
+    // not a test page: nothing connects until the Online tab is opened, and then to the public server
+    const f = document.createElement('iframe');
+    f.src = '../games/lms.html'; document.body.append(f);
+    await until(() => f.contentDocument?.querySelectorAll('#setup .srow').length === 5, 15000);
+    const w = f.contentWindow, d = f.contentDocument, asked = [];
+    w.WebSocket = class { constructor(url) { asked.push(url); this.readyState = 0; } send() {} close() {} };
+    const tab = d.querySelector('#tabs [data-tab="online"]');
+    check('the Online tab shows, and nothing has connected yet', getComputedStyle(tab).display !== 'none' && !asked.length);
+    tab.click();
+    check('opening it connects to the public server, over wss, and says it may have to wake up', asked.length === 1 && /^wss:\/\/[\w.-]+\/lms$/.test(asked[0]) && /up to a minute/.test(d.getElementById('netSay').textContent));
     f.remove();
   }
 

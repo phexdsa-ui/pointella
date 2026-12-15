@@ -15,7 +15,7 @@
 // ?test: no start screen, seed 7, window.__lms = { g, bots, view, ui, TICK, drawBetween, ... }.
 // ?test&setup: the same, but with the setup screen.
 // ?seed=N picks the map's seed.
-// ?online: the Online tab, with the server this page came from; ?server=wss://... another one.
+// Online play uses SERVER_URL; ?online: the server this page came from; ?server=wss://...: another one (?test: none unless asked).
 
 import { createGame, mapFor, TYPES, TYPE_IDS, TEAMS, RULES, FLAGS, FLAG_IDS } from './rules.js';
 import { createBots } from './bots.js';
@@ -1059,10 +1059,11 @@ fsDoc.addEventListener('fullscreenchange', showFull);
 showFull();
 
 // ---------- online (net.js, server/lms) ----------
+const SERVER_URL = 'wss://pointella-lms.onrender.com/lms';   // Render's free plan: asleep after 15 minutes with nobody on, then about a minute to wake
 const SERVER = (() => {
   const asked = q.get('server');
   if (asked) { try { return /^wss?:$/.test(new URL(asked).protocol) ? asked : ''; } catch { return ''; } }
-  return q.has('online') && location.host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/lms` : '';
+  return q.has('online') && location.host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/lms` : TEST ? '' : SERVER_URL;
 })();
 document.querySelector('#tabs [data-tab="online"]').hidden = !SERVER;
 const NAME_KEY = 'lms.name';
@@ -1075,7 +1076,7 @@ const netName = () => { const n = $('netName').value.trim(); try { localStorage.
 // opening the Online tab connects, to see the open matches
 function openNet() {
   if (conn || !SERVER) return;
-  $('netSay').textContent = 'Connecting…';
+  $('netSay').textContent = 'Connecting… the server may have to wake up first: up to a minute';
   conn = createNet({ url: SERVER, onSay: netSay,
     onLobby(matches) {
       if (net) { leaveMatch(); if (!left) netSay('That match is gone'); }

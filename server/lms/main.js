@@ -4,6 +4,7 @@
 //   cd server && npm ci && npm start          then open http://localhost:8080
 //   PORT=8080                                 the port
 //   HOST=0.0.0.0                              also for other devices on the network (default: this computer only)
+//   MAX_SEATS=200                             motherships over all matches, for a slow machine (default 400)
 //   ORIGINS=https://a.example,https://b.example   pages elsewhere that may connect
 //
 // The matches are in match.js.
@@ -23,8 +24,8 @@ const STEP_MS = 100;
 const ALIVE_MS = 15000;
 const MAX_BEHIND = 4 << 20;     // bytes waiting for one phone: it is gone or far too slow
 
-export function startServer({ port = 8080, host = '127.0.0.1', origins = ORIGINS } = {}) {
-  const lobby = createLobby();
+export function startServer({ port = 8080, host = '127.0.0.1', origins = ORIGINS, maxSeats } = {}) {
+  const lobby = createLobby({ maxSeats });
   const http = createServer((req, res) => {
     const path = req.url.split('?')[0];
     const end = (code, type, body) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(body); };
@@ -67,6 +68,6 @@ export function startServer({ port = 8080, host = '127.0.0.1', origins = ORIGINS
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const extra = (process.env.ORIGINS ?? '').split(',').filter(Boolean);
   const host = process.env.HOST || '127.0.0.1';
-  const s = await startServer({ port: Number(process.env.PORT) || 8080, host, origins: [...ORIGINS, ...extra] });
+  const s = await startServer({ port: Number(process.env.PORT) || 8080, host, origins: [...ORIGINS, ...extra], maxSeats: Number(process.env.MAX_SEATS) || undefined });
   console.log(`Last Man Standing on http://${host}:${s.port}`);
 }

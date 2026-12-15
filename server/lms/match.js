@@ -27,7 +27,7 @@ import { TICK, CHECK_EVERY, COMMANDS, cleanArgs, sum, VERSION } from '../../game
 export const SETUP_S = 45;      // to pick fleets and wait for others
 export const DROP_S = 5;        // a lost phone's seat goes to a bot after this
 export const EMPTY_S = 60;      // a match with nobody in it ends after this
-export const MAX_SEATS = 400;   // over all matches
+export const MAX_SEATS = 400;   // over all matches, bots too
 export const MAX_CMDS = 20;     // messages a second from one phone
 export const MAX_CHAT = 5;      // chat lines from one person in CHAT_S
 export const CHAT_S = 10;
@@ -167,7 +167,7 @@ export function cleanName(v) {
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';   // no I and O: they read as 1 and 0
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => LETTERS[b % LETTERS.length]).join('');
 
-export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0] } = {}) {
+export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS } = {}) {
   let matches = [], listed = '';
   const waiting = new Set();   // phones looking at the list
   const used = () => matches.reduce((k, m) => k + (m.g.over ? 0 : m.size * 4), 0);   // a finished one costs nothing
@@ -175,7 +175,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     .map((m) => ({ id: m.id, size: m.size, people: m.people(), min: m.g.phase === 'setup' ? null : Math.floor(m.g.T / 60) })) });
   function make(size, code = null) {
     size = mapFor(Number.isFinite(size) ? size : undefined).teamSize;
-    if (used() + size * 4 > MAX_SEATS) return null;
+    if (used() + size * 4 > maxSeats) return null;
     const m = createMatch({ size, seed: seed(), code });
     matches.push(m);
     return m;
