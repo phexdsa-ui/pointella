@@ -1116,7 +1116,10 @@ function openNet() {
   if (conn || !SERVER) return;
   $('netSay').textContent = 'Connecting… the server may have to wake up first: up to a minute';
   conn = createNet({ url: SERVER, onSay: netSay,
-    onLobby(matches) {
+    onLobby(matches, chill) {
+      // the one chill world (Phex: "just join and be there"), when the server has it
+      $('netChill').hidden = typeof conn?.chill !== 'function';
+      $('netChillN').textContent = Number.isFinite(chill) ? `· ${chill} ${chill === 1 ? 'person' : 'people'} there` : '';
       if (net) { leaveMatch(); if (!left) netSay('That match is gone'); }
       else if (/^Connecting|^Can't reach/.test($('netSay').textContent)) $('netSay').textContent = '';
       left = false;
@@ -1174,6 +1177,7 @@ for (const n of TEAM_PRESETS.filter((n) => n < 100)) {
 function showSizes() { for (const b of $('netSizes').children) b.classList.toggle('on', Number(b.dataset.n) === netSize); }
 showSizes();
 $('netQuick').addEventListener('click', () => conn?.quick(netName(), netSize));
+$('netChill').addEventListener('click', () => conn?.chill?.(netName()));
 $('netMake').addEventListener('click', () => conn?.make(netName(), netSize));
 const joinCode = () => { const code = $('netCode').value.trim(); if (code.length === 4) conn?.join(netName(), { code }); else netSay('A room code has 4 letters'); };
 $('netJoin').addEventListener('click', joinCode);

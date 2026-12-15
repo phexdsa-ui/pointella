@@ -278,6 +278,9 @@
   #setup .srow.on .no { border-color: var(--dot); color: var(--ink); box-shadow: var(--glow-dot); }
   #teamRow { margin-top: 8px; text-align: left; font-size: 14px; }
   /* Phex: "get rid of the slider and the 2 / see that the buttons fit in one row / same for the tabs above" */
+  #netChill { width: 100%; margin-top: 8px; }
+  #netChill[hidden] { display: none; }
+  #netChillN { margin-left: 8px; font: 500 12px/1 var(--font-text); color: var(--ink-muted); }
   #modePicks { display: flex; gap: 6px; justify-content: center; margin: 0 0 8px; }
   #modePicks .pt-chip { flex: 1 1 0; max-width: 140px; height: 32px; justify-content: center; color: var(--dot-soft); font: 400 14px/1 var(--font-display); cursor: pointer; }
   #modePicks .pt-chip.on { color: var(--dot); border-color: var(--dot); box-shadow: var(--glow-dot); }
@@ -400,6 +403,7 @@
           <label class="netRow">Your name <input id="netName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
           <div class="netRow">Players a team <div id="netSizes"></div></div>
           <button class="pt-btn game" id="netQuick">Quick match</button>
+          <button class="pt-btn" id="netChill" hidden title="Chill: no points, no fights between people, really hard monsters and their treasures. Drop in, leave any time">Chill world<span id="netChillN"></span></button>
           <div class="netRow two"><button class="pt-btn" id="netMake">New room</button><input id="netCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button class="pt-btn" id="netJoin">Join</button></div>
           <p class="small">A room is for friends: it gets a code, and only people who type it in can join.</p>
         </div>

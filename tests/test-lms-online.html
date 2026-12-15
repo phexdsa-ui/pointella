@@ -144,6 +144,8 @@ try {
   const shown = (id) => getComputedStyle($(id)).display !== 'none' && $(id).getClientRects().length > 0;
   d.querySelector('#tabs [data-tab="online"]').click();
   check('the Online tab opens the lobby: no Start, no match yet', shown('lobby') && !shown('room') && !shown('setupFoot') && await until(() => $('netSay').textContent === '') && shown('netNone'));
+  // Phex's chill mode: the Chill world button shows exactly when the server offers the world (net.chill)
+  check('Chill world: shown when the server offers it, hidden when it does not', $('netChill').hidden === (typeof L.conn?.chill !== 'function'));
   // somebody else, with no page: hears the server and can talk to it
   const other = () => { const o = { got: [] }; const c = lobby.connect((text) => { const m = JSON.parse(text); if (m.t === 'start') o.pid = m.pid; if (m.t === 'room') o.room = m; if (m.t === 'chat') o.chat = m; }); o.say = (m) => c.message(JSON.stringify(m)); o.close = () => c.close(); o.say({ t: 'hello', v: VERSION }); return o; };
   const bob = other();
