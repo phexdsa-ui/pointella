@@ -3,7 +3,7 @@
 // gives orders with the same commands a person uses (rules.js), so a bot can
 // never do what you can't.
 //
-//   const bots = createBots(game, { aggression })
+//   const bots = createBots(game, { aggression, rand })   rand: the bots' own random numbers (online: so the game's stay the same on every phone)
 //   bots.step(dt)                      every frame, after game.step
 //   bots.answer(help)                  (used by step) allies answer help requests
 
@@ -13,7 +13,7 @@ export const HELP_AGAIN_S = 60;   // a bot asks for help at most once a minute
 
 export function createBots(g, opts = {}) {
   const mem = new Map();
-  const rand = g.rand;
+  const rand = opts.rand ?? g.rand;
   const aggression = opts.aggression ?? 1;
   const power = (f) => f.ships * TYPES[f.type].atk * TYPES[f.type].hp;
   const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -148,7 +148,10 @@ export function createBots(g, opts = {}) {
       for (const p of g.players) {
         if (!p.bot) continue;
         let m = mem.get(p.id);
-        if (!m) mem.set(p.id, (m = { t: 0.5 + rand() * 2, tp: 1 + rand() * 4, seenHelp: 0, push: 20 + rand() * 30, helpFor: null }));
+        if (!m) {
+          mem.set(p.id, (m = { t: 0.5 + rand() * 2, tp: 1 + rand() * 4, seenHelp: 0, push: 20 + rand() * 30, helpFor: null }));
+          if (g.T > 10) { m.tp = null; m.seenHelp = g.helps.at(-1)?.id ?? 0; }   // takes over a person's seat mid-game: stay there, skip old asks
+        }
         if (m.tp != null && g.T >= m.tp) { m.tp = null; teleportStart(p); }
         m.t -= dt;
         if (m.t > 0) continue;

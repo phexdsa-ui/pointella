@@ -1,0 +1,100 @@
+// Last Man Standing online: what the server (server/lms/match.js) and the page
+// (net.js) share. The server runs the real game and sends every command that
+// went through, marked with the tick it came at. The page runs the same rules
+// on the same commands at the same ticks, so its copy stays the same without
+// the positions ever being sent. Every CHECK_EVERY ticks the server adds a
+// sum of its game; a page whose sum differs asks for the whole game again.
+//
+//   const args = cleanArgs(g, name, args)   a person's command from the network, checked; null: refuse it
+//   const r = createReplica(g, n)           the page's copy, n ticks old
+//   r.take({ n, c, h })  r.step()  r.pump()  r.load(n, state)  r.ask(name, args)
+
+import { TYPE_IDS, FLAG_IDS, RULES_VERSION } from './rules.js';
+
+// Page and server must speak the same: raise the second number when a message changes.
+export const VERSION = `${RULES_VERSION}.3`;
+
+export const TICK = 0.05;
+export const CHECK_EVERY = 40;
+// every command, the player's id first (begin takes none)
+export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'begin'];
+
+const num = (v) => typeof v === 'number' && Number.isFinite(v);
+
+function cleanTarget(g, t) {
+  if (!t || typeof t !== 'object') return null;
+  if (t.kind === 'home') return { kind: 'home' };
+  if (t.kind === 'point') return num(t.x) && num(t.y) ? { kind: 'point', x: t.x, y: t.y } : null;
+  const there = { ms: () => g.P(t.id), fleet: () => g.F(t.id), battle: () => g.B(t.id), bonus: () => g.bonuses.some((b) => b.id === t.id) };
+  return Number.isInteger(t.id) && Object.hasOwn(there, t.kind) && there[t.kind]() ? { kind: t.kind, id: t.id } : null;
+}
+
+// The arguments after the player's id, rebuilt from what the network sent.
+export function cleanArgs(g, name, a) {
+  if (!Array.isArray(a)) return null;
+  const setup = name === 'setType' || name === 'setFlag';
+  if (g.phase === 'setup' && !setup) return null;
+  switch (name) {
+    case 'send': {
+      const to = cleanTarget(g, a[1]);
+      return to && Array.isArray(a[0]) && a[0].length <= 5 && a[0].every(Number.isInteger) ? [a[0], to] : null;
+    }
+    case 'boost': case 'retreat': case 'breaker': return Number.isInteger(a[0]) ? [a[0]] : null;
+    case 'setType': return Number.isInteger(a[0]) && TYPE_IDS.includes(a[1]) ? [a[0], a[1]] : null;
+    case 'setFlag': return Number.isInteger(a[0]) && FLAG_IDS.includes(a[1]) ? [a[0], a[1]] : null;
+    case 'teleport': return num(a[0]) && num(a[1]) ? [a[0], a[1]] : null;
+    case 'help': return (a[0] === 'defend' || a[0] === 'attack') && num(a[1]) && num(a[2]) ? [a[0], a[1], a[2]] : null;
+    case 'shield': case 'fortify': case 'double': return [];
+    default: return null;
+  }
+}
+
+// One number for the state of a game (whole units: the last digits may differ between browsers).
+export function sum(g) {
+  let h = 2166136261;
+  const add = (v) => { h = Math.imul(h ^ (Math.round(v) | 0), 16777619); };
+  for (const p of g.players) { add(p.x); add(p.y); add(p.points); add(p.reserve); add(p.hull); }
+  for (const f of g.fleets) { add(f.x); add(f.y); add(f.ships); add(f.state.length); }
+  add(g.battles.length); add(g.rand.save()); add(g.T); add(g.over ? g.over.winner + 1 : 0);
+  return h >>> 0;
+}
+
+export function createReplica(g, n = 0) {
+  const raw = Object.fromEntries(COMMANDS.map((c) => [c, g[c]]));
+  let cmds = [], sums = new Map();
+  const r = {
+    n, target: n,   // ticks played, ticks the server has sent
+    wrong: false,   // the last sum differed: ask for the whole game
+    take(m) {
+      for (const c of m.c) cmds.push(c);
+      if (m.h) sums.set(m.h[0], m.h[1]);
+      r.target = m.n;
+    },
+    // the commands due now
+    pump() {
+      let k = 0;
+      while (k < cmds.length && cmds[k][0] <= r.n) { const [, name, ...args] = cmds[k++]; raw[name]?.(...args); }
+      if (k) cmds.splice(0, k);
+      return k;
+    },
+    step() {
+      r.pump();
+      if (r.n >= r.target) return false;
+      g.step(TICK);
+      r.n++;
+      const want = sums.get(r.n);
+      if (want !== undefined) { sums.delete(r.n); if (want !== sum(g)) r.wrong = true; }
+      r.pump();
+      return true;
+    },
+    load(at, state) { cmds = []; sums = new Map(); g.load(state); r.n = r.target = at; r.wrong = false; },
+    // what a command would answer now, changing nothing: the real one comes back from the server
+    ask(name, args) {
+      const was = g.save(), events = g.events.slice();
+      const answer = raw[name](...args);
+      g.load(was); g.events.length = 0; g.events.push(...events);
+      return answer;
+    },
+  };
+  return r;
+}

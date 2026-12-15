@@ -1,0 +1,257 @@
+// Last Man Standing, the server's matches, with no sockets in here (main.js
+// has them) and nothing of Node's, so tests (tests/test-lms-online.html too) play whole matches with plain functions.
+//
+//   const lobby = createLobby();
+//   const c = lobby.connect(send)     send(text) reaches this phone
+//   c.message(text)  c.close()
+//   lobby.step(seconds)               a few times a second
+//   lobby.stats()
+//
+// A phone says hello and gets the list of open matches, then takes a quick
+// match, makes a room (a 4-letter code, not in the list) or joins one. The
+// first person in is the host and starts it; a quick match also starts by
+// itself after SETUP_S.
+//
+// A match runs the rules the page runs (games/lms/rules.js). Every seat starts
+// as a bot; a person takes one over on the team with the fewest people. Every
+// command that goes through, a person's or a bot's, is sent on with the number
+// of ticks played before it (games/lms/sync.js says why).
+//
+// shortcut: every match runs on the one thread, so a slow tick in one delays
+// the others; give each match a worker when several big ones run at once.
+
+import { createGame, defaultPlayers, mapFor, rng, TEAMS } from '../../games/lms/rules.js';
+import { createBots } from '../../games/lms/bots.js';
+import { TICK, CHECK_EVERY, COMMANDS, cleanArgs, sum, VERSION } from '../../games/lms/sync.js';
+
+export const SETUP_S = 45;      // to pick fleets and wait for others
+export const DROP_S = 5;        // a lost phone's seat goes to a bot after this
+export const EMPTY_S = 60;      // a match with nobody in it ends after this
+export const MAX_SEATS = 400;   // over all matches
+export const MAX_CMDS = 20;     // messages a second from one phone
+export const MAX_CHAT = 5;      // chat lines from one person in CHAT_S
+export const CHAT_S = 10;
+
+const id = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+export function createMatch({ size, seed, code = null }) {
+  const players = defaultPlayers(size).map((p, i) => ({ ...p, bot: true, name: `${TEAMS[p.team].name} ${i % size + 1}` }));
+  const g = createGame({ seed, players, teamSize: size, setup: true });
+  const bots = createBots(g, { rand: rng(seed ^ 0x5bd1e995) });
+  const seats = new Map();      // token -> { pid, send, gone }
+  const botName = players.map((p) => p.name);
+  let n = 0, left = code ? null : SETUP_S, acc = 0, empty = 0, after = 0;
+  let log = [], check = null, sent = 0;
+  for (const name of COMMANDS) {
+    const raw = g[name];
+    g[name] = (...args) => { const r = raw(...args); if (r.ok) log.push([n, name, ...args]); return r; };
+  }
+
+  const all = (m) => { const text = JSON.stringify(m); for (const s of seats.values()) s.send?.(text); };
+  function flush() {
+    if (!log.length && sent === n) return;
+    all({ t: 'tick', n, c: log, ...(check && { h: check }) });
+    log = []; check = null; sent = n;
+  }
+  const seatNews = (pid) => { const p = g.P(pid); all({ t: 'seat', pid, name: p.name, bot: p.bot }); };
+
+  // the first person still connected
+  const host = () => [...seats.values()].find((s) => s.send)?.pid ?? null;
+  const roomNews = () => all({ t: 'room', code, host: host(), left });
+  const free = (t) => g.players.find((p) => p.team === t && p.bot && !p.defeated && !m.held(p.id));
+  function start(s) {
+    flush();   // the others' copies and this state end at the same command
+    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, n, state: g.save() }));
+    seatNews(s.pid); roomNews();
+  }
+
+  const m = {
+    id: id(8), size, code, g, seats,
+    get n() { return n; },
+    get done() { return after >= EMPTY_S || empty >= EMPTY_S; },
+    get open() { return !g.over && g.players.some((p) => p.bot && !p.defeated && !m.held(p.id)); },
+    held: (pid) => [...seats.values()].some((s) => s.pid === pid),
+    people: () => [...seats.values()].filter((s) => s.send).length,
+    // A seat for this token: its own if it has one, else a bot's. False: none left.
+    // No name: keep the one the seat has.
+    join(token, send, name) {
+      let s = seats.get(token);
+      if (!s) {
+        const people = (t) => [...seats.values()].filter((x) => g.P(x.pid).team === t).length;
+        const team = TEAMS.map((t) => t.id).filter(free).sort((a, b) => people(a) - people(b))[0];
+        if (team === undefined) return false;
+        seats.set(token, (s = { pid: free(team).id }));
+      }
+      s.gone = 0;
+      if (s.send && s.send !== send) s.send(JSON.stringify({ t: 'moved' }));
+      s.send = send;
+      const p = g.P(s.pid);
+      p.bot = false; if (name) p.name = name;
+      start(s);
+      return true;
+    },
+    // Another team, before the start: the fleets picked so far come along.
+    team(token, t) {
+      const s = seats.get(token);
+      if (!s?.send || g.phase !== 'setup' || g.P(s.pid).team === t) return;
+      const to = free(t), from = g.P(s.pid);
+      if (!to) { s.send(JSON.stringify({ t: 'no', name: 'team', why: 'that team is full' })); return; }
+      to.name = from.name; to.bot = false;
+      from.name = botName[from.id]; from.bot = true;
+      from.fleets.forEach((f, i) => { g.setType(to.id, to.fleets[i].id, f.type); g.setFlag(to.id, to.fleets[i].id, f.flag); });
+      s.pid = to.id;
+      start(s); seatNews(from.id);
+    },
+    command(token, name, args) {
+      const s = seats.get(token), a = s && cleanArgs(g, name, args);
+      const r = a ? g[name](s.pid, ...a) : { ok: false, why: 'not a command' };
+      if (!r.ok) s?.send?.(JSON.stringify({ t: 'no', name, why: r.why }));
+    },
+    // a chat line, to the people on the same team
+    say(token, text) {
+      const s = seats.get(token), clean = cleanText(text);
+      if (!s?.send || !clean) return;
+      const now = performance.now();
+      s.said = (s.said ?? []).filter((t) => now - t < CHAT_S * 1000);
+      if (s.said.length >= MAX_CHAT) { s.send(JSON.stringify({ t: 'no', name: 'say', why: 'Slow down: too many messages' })); return; }
+      s.said.push(now);
+      const p = g.P(s.pid), line = JSON.stringify({ t: 'chat', pid: p.id, name: p.name, text: clean });
+      for (const o of seats.values()) if (g.P(o.pid).team === p.team) o.send?.(line);
+    },
+    go(token) { if (seats.has(token) && seats.get(token).pid === host()) g.begin(); },
+    key(token) { flush(); seats.get(token)?.send?.(JSON.stringify({ t: 'key', n, state: g.save() })); },
+    // send: the socket that closed; a newer one of the same phone stays
+    drop(token, send) { const s = seats.get(token); if (s?.send === send) { s.send = null; s.gone = 0; roomNews(); } },
+    leave(token) {
+      const s = seats.get(token);
+      if (!s) return;
+      seats.delete(token);
+      const p = g.P(s.pid);
+      p.bot = true; p.name = botName[s.pid];
+      seatNews(s.pid); roomNews();
+    },
+    step(dt) {
+      for (const s of seats.values()) {
+        if (s.send || g.P(s.pid).bot) continue;
+        s.gone += dt;
+        if (s.gone >= DROP_S) { g.P(s.pid).bot = true; seatNews(s.pid); }
+      }
+      empty = m.people() ? 0 : empty + dt;
+      if (g.over) after += dt;
+      if (g.phase === 'setup' && left !== null) { left = Math.max(0, left - dt); if (!left) g.begin(); }
+      if (g.phase === 'play' && !g.over) {
+        acc = Math.min(acc + dt, 1);   // a stall longer than a second is not caught up
+        while (acc >= TICK - 1e-9 && !g.over) {
+          acc -= TICK;
+          g.step(TICK); n++;
+          if (n % CHECK_EVERY === 0 || g.over) check = [n, sum(g)];
+          if (!g.over) bots.step(TICK);
+        }
+      }
+      flush();
+    },
+  };
+  return m;
+}
+
+// One line of chat: no control or invisible characters, at most 140.
+export function cleanText(v) {
+  return typeof v === 'string' ? [...v.replace(/[\p{C}\s]+/gu, ' ').trim()].slice(0, 140).join('') : '';
+}
+
+export function cleanName(v) {
+  const s = String(v ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+  return s.length >= 2 ? s : 'Player';
+}
+
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';   // no I and O: they read as 1 and 0
+const newCode = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => LETTERS[b % LETTERS.length]).join('');
+
+export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0] } = {}) {
+  let matches = [], listed = '';
+  const waiting = new Set();   // phones looking at the list
+  const used = () => matches.reduce((k, m) => k + (m.g.over ? 0 : m.size * 4), 0);   // a finished one costs nothing
+  const list = () => JSON.stringify({ t: 'lobby', matches: matches.filter((m) => !m.code && m.open && m.people())
+    .map((m) => ({ id: m.id, size: m.size, people: m.people(), min: m.g.phase === 'setup' ? null : Math.floor(m.g.T / 60) })) });
+  function make(size, code = null) {
+    size = mapFor(Number.isFinite(size) ? size : undefined).teamSize;
+    if (used() + size * 4 > MAX_SEATS) return null;
+    const m = createMatch({ size, seed: seed(), code });
+    matches.push(m);
+    return m;
+  }
+  // one still filling, else a running one, else a new one
+  function quick(size) {
+    const open = matches.filter((m) => !m.code && m.size === size && m.open);
+    return open.find((m) => m.g.phase === 'setup') ?? open[0] ?? make(size);
+  }
+  const byCode = (code) => matches.find((m) => m.code === code && !m.g.over);
+
+  return {
+    get matches() { return matches; },
+    stats: () => ({ version: VERSION, matches: matches.length, people: matches.reduce((k, m) => k + m.people(), 0) }),
+    step(dt) {
+      for (const m of matches) m.step(dt);
+      matches = matches.filter((m) => !m.done);
+      const now = list();
+      if (now !== listed) { listed = now; for (const send of waiting) send(now); }
+    },
+    connect(send) {
+      let token = null, match = null, budget = MAX_CMDS, at = performance.now();
+      const say = (m) => send(JSON.stringify(m));
+      const look = () => { match = null; waiting.add(send); send(list()); };
+      // into match m; null: no room for a new one
+      function enter(m, name) {
+        if (!m) { say({ t: 'full' }); return false; }
+        if (!m.join(token, send, name)) { say({ t: 'no', name: 'join', why: 'that match is full' }); return false; }
+        match = m; waiting.delete(send);
+        return true;
+      }
+      const outside = {
+        quick: (m) => enter(quick(mapFor(Number.isFinite(m.size) ? m.size : undefined).teamSize), cleanName(m.name)),
+        make(m) { let code; do code = newCode(); while (byCode(code)); enter(make(m.size, code), cleanName(m.name)); },
+        join(m) {
+          const to = typeof m.code === 'string' ? byCode(m.code.toUpperCase()) : matches.find((x) => x.id === m.id && !x.code && !x.g.over);
+          if (to) enter(to, cleanName(m.name)); else say({ t: 'no', name: 'join', why: m.code ? 'no room with that code' : 'that match is over' });
+        },
+      };
+      const inside = {
+        cmd: (m) => match.command(token, m.name, m.args),
+        say: (m) => match.say(token, m.text),
+        go: () => match.go(token),
+        key: () => match.key(token),
+        team: (m) => match.team(token, m.team),
+        leave() { match.leave(token); look(); },
+        // after the end: a room meets again under its code, a quick match is the next one
+        again() {
+          if (!match.g.over) return;
+          const { code, size, seats } = match, name = match.g.P(seats.get(token)?.pid)?.name;
+          match.leave(token);
+          if (!enter(code ? byCode(code) ?? make(size, code) : quick(size), name)) look();
+        },
+      };
+      function hello(m) {
+        if (m.v !== VERSION) { say({ t: 'update' }); return; }
+        token = typeof m.token === 'string' && /^[0-9a-f]{32}$/.test(m.token) ? m.token : id(16);
+        say({ t: 'welcome', token });
+        const mine = matches.find((x) => !x.g.over && x.seats.has(token));   // dropped out of one: straight back in
+        if (!mine || !enter(mine)) look();
+      }
+      return {
+        message(text) {
+          const now = performance.now();
+          budget = Math.min(MAX_CMDS, budget + (now - at) / 1000 * MAX_CMDS); at = now;
+          if (budget < 1) return;
+          budget--;
+          let m;
+          try { m = JSON.parse(text); } catch { return; }
+          if (!m || typeof m !== 'object') return;
+          if (!token) { if (m.t === 'hello') hello(m); return; }
+          const can = match ? inside : outside;
+          if (Object.hasOwn(can, m.t)) can[m.t](m);
+        },
+        close() { waiting.delete(send); match?.drop(token, send); match = null; },
+      };
+    },
+  };
+}
