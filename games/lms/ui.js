@@ -1090,7 +1090,7 @@ const NAME_KEY = 'lms.name';
 try { $('netName').value = localStorage.getItem(NAME_KEY) ?? ''; } catch { /* private mode */ }
 let roomKey = '', left = false;   // left: you pressed Leave (not: the match went away)
 let conn = null;   // the connection while the Online tab or a match needs it; net is the same one, in a match
-let netSize = teamSize, ownSize = teamSize;   // ownSize: the Setup's, for after an online match
+let netSize = Math.min(teamSize, 50), ownSize = teamSize;   // ownSize: the Setup's, for after an online match
 const netSay = (text) => { $('netSay').textContent = text; hint(text, 3000); };
 const netName = () => { const n = $('netName').value.trim(); try { localStorage.setItem(NAME_KEY, n); } catch { /* private mode */ } return n; };
 // opening the Online tab connects, to see the open matches
@@ -1146,7 +1146,8 @@ function showMatches(list) {
   }));
   $('netNone').hidden = list.length > 0;
 }
-for (const n of [2, 4, 10, 25, 50, 100]) {
+// the same picks as the Setup's, in one row; not 100: more motherships than the server takes
+for (const n of TEAM_PRESETS.filter((n) => n < 100)) {
   const b = document.createElement('button');
   b.className = 'pt-chip'; b.dataset.n = String(n); b.textContent = n;
   b.addEventListener('click', () => { netSize = n; showSizes(); });
