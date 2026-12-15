@@ -15,11 +15,15 @@
        teleport once, then recharge, never round a bonus; speed-up with a
        cooldown; new ships every 2 minutes; a beaten mothership scores 2x in
        its first fight only, then burns; help asks answered by an ally bot;
-       the last team standing wins
+       the last team standing wins; random start spots outside the rings;
+       loose orbs give fortify / 2x charges (up to 3) and a second modifier;
+       flagships: Shifter, Piercer, Bulwark, Jammer, Burster; the setup phase
     2. the page, played with simulated touches: sidebar select, All, a tap
        on the map sends them, ⚡ and ⤺, hold a disc to change type, 🌀
        teleport, ⛨ shield, ✸ shieldbreaker, 📣 help, an ally's ask with
-       Send, a drag looks round without giving an order, the end screen
+       Send, a drag looks round without giving an order, ⚡ under All and a
+       double tap (disc or map) speed up, blue rings round your own fleets,
+       the end screen; then the setup screen (?test&setup) with its pills
   How it plays and looks on a phone is for Phex to see.
 -->
 <style>
@@ -30,10 +34,10 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks, wait, until, tap, drag, safeCapture, keepStorage } from './test-touch.js';
-import { createGame, TYPES, RULES, counter, effectAt } from '../games/lms/rules.js';
+import { createGame, TYPES, RULES, FLAGS, FLAG_IDS, counter, effectAt, effectNow, hitCounter } from '../games/lms/rules.js';
 import { createBots } from '../games/lms/bots.js';
 import { formation } from '../games/lms/view.js';
-import { drawMothership, drawShip, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawShield, sphereFor, TEAM_LOOKS } from '../games/lms/looks.js';
+import { drawMothership, drawShip, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawShield, drawItem, drawFlagship, sphereFor, TEAM_LOOKS } from '../games/lms/looks.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -43,9 +47,10 @@ const errors = [];
 addEventListener('error', (e) => errors.push(String(e.message || e.error)));
 
 const run = (g, s, bots) => { for (let i = 0; i < Math.round(s * 20); i++) { g.step(0.05); bots?.step(0.05); } };
-// a small game: teams of the given list, no rocks in the way unless asked
-const small = (teams = [0, 1], { rocks = false } = {}) => {
-  const g = createGame({ seed: 5, players: teams.map((team, i) => ({ team, bot: false, name: `P${i}` })) });
+// a small game: teams of the given list, no rocks in the way unless asked, no flagship modifiers unless given
+const NOFLAGS = [null, null, null, null, null];
+const small = (teams = [0, 1], { rocks = false, flags = NOFLAGS } = {}) => {
+  const g = createGame({ seed: 5, players: teams.map((team, i) => ({ team, bot: false, name: `P${i}`, flags })) });
   if (!rocks) g.rocks.length = 0;
   return g;
 };
@@ -90,6 +95,9 @@ try {
       clear(); fn(); if (lit() < 40) { ok = false; t.note(`${name} drew nothing`); }
     }
     check('rocks, bonuses, popcorn, the bolt and the spikes draw', ok);
+    clear(); drawItem(c, 100, 100, 20, 0.5, '⬢', '#5ef0a0');
+    const item = lit(); clear(); drawFlagship(c, 100, 100, 10, '#5ef0a0', 0, 'lance', 0.5);
+    check('a loose item and a flagship draw', item > 200 && lit() > 100);
   }
 
   section('motherships and fleets at the start');
@@ -98,8 +106,26 @@ try {
   check('five fleets each, 20 ships, docked at home', g0.players.every((p) => p.fleets.length === 5 && p.fleets.every((f) => f.ships === 20 && f.state === 'home')));
   check('enough ships to fill the fleets twice', g0.players.every((p) => p.reserve + p.fleets.reduce((s, f) => s + f.ships, 0) === 200));
   check('the three types are all there', new Set(g0.P(0).fleets.map((f) => f.type)).size === 3);
-  check('nine bonuses lie in no-teleport rings', g0.bonuses.length === 9 && g0.bonuses.every((b) => g0.inZone(b.x, b.y)));
-  check('every bonus has rocks round it', g0.bonuses.every((b) => g0.rocks.filter((r) => Math.hypot(r.x - b.x, r.y - b.y) < 320).length >= 4));
+  const ringed = g0.bonuses.filter((b) => !b.loose);
+  check('nine bonuses lie in no-teleport rings', ringed.length === 9 && ringed.every((b) => g0.inZone(b.x, b.y)));
+  check('every bonus has rocks round it', ringed.every((b) => g0.rocks.filter((r) => Math.hypot(r.x - b.x, r.y - b.y) < 320).length >= 4));
+  {
+    // Phex: "placement should be random and not together like now. just not in the no teleport areas"
+    let gap = Infinity, inRing = false, sameTeamNear = 0;
+    const seeds = [7, 8, 9, 10];
+    const spots = seeds.map((seed) => { const g = createGame({ seed }); for (const a of g.players) { if (g.inZone(a.x, a.y)) inRing = true; for (const b of g.players) if (a !== b) gap = Math.min(gap, Math.hypot(a.x - b.x, a.y - b.y)); } return g.P(0); });
+    check('motherships start at random spots: different for every map', new Set(spots.map((p) => `${p.x | 0},${p.y | 0}`)).size === 4);
+    check('…never in a no-teleport ring', !inRing);
+    check('…and spread out, not together', gap > RULES.spawnGap / 2 - 1, `closest ${gap.toFixed(0)}`);
+    const team = g0.players.filter((p) => p.team === 0), spread = Math.max(...team.map((a) => Math.max(...team.map((b) => Math.hypot(a.x - b.x, a.y - b.y)))));
+    check('a team is not huddled on one side', spread > 2000, `${spread.toFixed(0)}`);
+  }
+  {
+    const loose = g0.bonuses.filter((b) => b.loose);
+    check(`${RULES.items} loose items: fortify, 2x and modifier orbs, out in the open`, loose.length === RULES.items &&
+      ['fortify', 'double', 'mod'].every((k) => loose.some((b) => b.kind === k)) && loose.every((b) => !g0.inZone(b.x, b.y) && !g0.inRock(b.x, b.y, 100)));
+    check('every fleet flies under a flagship, five different ones', g0.P(0).fleets.every((f) => FLAGS[f.flag]) && new Set(g0.P(0).fleets.map((f) => f.flag)).size === 5);
+  }
   check('the map is a huge circle (radius 4800)', RULES.mapR === 4800 && g0.players.every((p) => Math.hypot(p.x, p.y) < RULES.mapR));
 
   section('flying');
@@ -107,9 +133,9 @@ try {
     const g = small();
     const [d, , w] = g.P(0).fleets;
     g.send(0, [d.id, w.id], { kind: 'point', x: g.P(0).x * 0.5, y: g.P(0).y * 0.5 });
-    const d0 = Math.hypot(d.x - g.P(0).x, d.y - g.P(0).y), w0 = Math.hypot(w.x - g.P(0).x, w.y - g.P(0).y);
+    const d0 = { x: d.x, y: d.y }, w0 = { x: w.x, y: w.y };
     run(g, 2);
-    const dd = Math.hypot(d.x - g.P(0).x, d.y - g.P(0).y) - d0, wd = Math.hypot(w.x - g.P(0).x, w.y - g.P(0).y) - w0;
+    const dd = Math.hypot(d.x - d0.x, d.y - d0.y), wd = Math.hypot(w.x - w0.x, w.y - w0.y);
     check('a sent fleet flies', d.state === 'move' && dd > 100);
     check('Darts fly faster than Wards', dd > wd * 1.6, `${dd.toFixed(0)} vs ${wd.toFixed(0)}`);
     run(g, 20);
@@ -161,7 +187,7 @@ try {
     // team bonuses: the effect goes to every teammate
     const g = createGame({ seed: 7, players: [{ team: 0 }, { team: 0 }, { team: 0 }, { team: 1 }] });
     g.rocks.length = 0;
-    const tb = g.bonuses.filter((b) => b.team), solo = g.bonuses.filter((b) => !b.team);
+    const tb = g.bonuses.filter((b) => b.team), solo = g.bonuses.filter((b) => !b.team && !b.loose);
     check('there are team bonuses (the middle five) and own ones', tb.length === 5 && solo.length === 4);
     const ships = tb.find((b) => b.kind === 'ships');
     g.P(2).defeated = true;
@@ -248,7 +274,83 @@ try {
     check('fortify: your fleets lose fewer ships', fort < plain, `${fort} vs ${plain}`);
     const g = small();
     g.fortify(0);
-    check('fortify works once', !g.fortify(0).ok);
+    check('fortify: one charge at the start, then none left', g.P(0).fortifyN === 0 && !g.fortify(0).ok && (run(g, RULES.fortifyS + 0.1), /none left/.test(g.fortify(0).why)));
+  }
+
+  section('one-use skills from the map');
+  {
+    // Phex: "the 1x use items should be collectible on the map to replenish"
+    const g = small();
+    const p = g.P(0), f = g.P(0).fleets[0];
+    p.fortifyN = 0; p.doubleN = 0;
+    const take = (kind) => { const b = g.bonuses.find((x) => x.loose && x.kind === kind && x.active); place(g, f, b.x + 200, b.y); g.send(0, [f.id], { kind: 'bonus', id: b.id }); run(g, 5); return b; };
+    const fb = take('fortify');
+    check('fly over a ⬢ orb: +1 fortify charge', p.fortifyN === 1 && !fb.active);
+    check('…and fortify works again', g.fortify(0).ok);
+    take('double');
+    check('fly over a ×2 orb: +1 double charge', p.doubleN === 1 && g.double(0).ok);
+    p.fortifyN = RULES.skillMax;
+    const b2 = g.bonuses.find((x) => x.loose && x.kind === 'fortify' && x.active);
+    place(g, f, b2.x, b2.y); run(g, 0.1);
+    check(`no more than ${RULES.skillMax} charges`, p.fortifyN === RULES.skillMax);
+    const was = { x: fb.x, y: fb.y };
+    place(g, f, 0, 0); run(g, RULES.itemRespawn + 1);
+    check('a taken orb comes back somewhere else', fb.active && Math.hypot(fb.x - was.x, fb.y - was.y) > 1 && !g.inZone(fb.x, fb.y));
+    const mb = take('mod');
+    check('a modifier orb gives the fleet a second modifier for a while', f.mod === mb.mod && f.modUntil > g.T + RULES.modS - 10 && f.flag === null);
+  }
+
+  section('flagships: the weapon modifiers');
+  {
+    const T = 0, on = { on: true, atk: 1, def: 1 }, off = { on: false, atk: 1, def: 1 };
+    const fl = (type, flag) => ({ type, flag, mod: null, modUntil: 0 });
+    // Phex: "we add flagships to each fleet, they represent the modifiers"
+    check('⇄ Shifter: while its effect is on, it beats the type that beats it', hitCounter(fl('lance', 'shift'), 'dart', on, T) === RULES.strong && hitCounter(fl('lance', 'shift'), 'dart', off, T) === RULES.weak);
+    check('…and its own prey is only even then', hitCounter(fl('lance', 'shift'), 'ward', on, T) === 1 && hitCounter(fl('lance', null), 'ward', on, T) === RULES.strong);
+    check('➹ Piercer: no weak side', hitCounter(fl('dart', 'pierce'), 'ward', off, T) === 1 && hitCounter(fl('dart', 'pierce'), 'lance', off, T) === RULES.strong);
+    check('a picked-up modifier counts until it runs out', hitCounter({ type: 'dart', flag: null, mod: 'pierce', modUntil: 10 }, 'ward', off, 5) === 1 && hitCounter({ type: 'dart', flag: null, mod: 'pierce', modUntil: 10 }, 'ward', off, 11) < 1);
+    const jammed = { type: 'lance', fx: 3, jamUntil: 5 };
+    check('≋ a jammed fleet has no effect: no volley', effectNow(jammed, 1).atk < 1 && effectNow(jammed, 6).atk === 2.4);
+    // the same fight with and without a flagship
+    const loss = (flag, mine = 'lance', theirs = 'lance', s = 6) => {
+      const g = small([0, 1], { flags: [flag, flag, flag, flag, flag] });
+      g.P(1).fleets.forEach((f) => { f.flag = null; });
+      const a = place(g, g.P(0).fleets[1], 0, 0), e = place(g, g.P(1).fleets[1], 80, 0);
+      a.type = mine; e.type = theirs;
+      run(g, s);
+      const sum = (pid) => kills(g).filter((k) => k.pid === pid).reduce((n, k) => n + k.ships, 0);
+      return { lost: sum(1), killed: sum(0), g, a, e };
+    };
+    const plain = loss(null, 'lance', 'lance', 3), guard = loss('guard', 'lance', 'lance', 3);
+    check('⬣ Bulwark: the fleet loses fewer ships', guard.lost < plain.lost, `${guard.lost} vs ${plain.lost}`);
+    check('…but flies slower', (() => { const g = small([0, 1], { flags: ['guard', null, null, null, null] }); const [a, b] = [g.P(0).fleets[0], g.P(0).fleets[4]]; b.type = a.type; const to = { kind: 'point', x: g.P(0).x * 0.5, y: g.P(0).y * 0.5 }; g.send(0, [a.id, b.id], to); const pa = { x: a.x, y: a.y }, pb = { x: b.x, y: b.y }; run(g, 2); return Math.hypot(a.x - pa.x, a.y - pa.y) < Math.hypot(b.x - pb.x, b.y - pb.y) * 0.9; })());
+    const jam = loss('jam', 'dart', 'lance', 1);
+    check('≋ Jammer: the fleets it hits lose their effect', jam.g.T < jam.e.jamUntil);
+    const sh = loss('shift', 'lance', 'dart', 8), shPlain = loss(null, 'lance', 'dart', 8);
+    check('⇄ Shifter Lances do better against Darts', sh.killed > shPlain.killed, `${sh.killed} vs ${shPlain.killed}`);
+    // two enemy fleets in one fight: only a Burster hurts the smaller one it is not aiming at
+    const second = (flag) => {
+      const g = small([0, 1], { flags: [flag, null, null, null, null] });
+      const a = place(g, g.P(0).fleets[0], 0, 0), e1 = place(g, g.P(1).fleets[0], 80, 0), e2 = place(g, g.P(1).fleets[3], 60, 40);
+      a.type = 'lance'; e1.type = 'lance'; e2.type = 'lance'; e2.ships = 12;
+      run(g, 1.2);
+      return !!(a.battle && e2.battle === a.battle) && (12 - e2.ships) * TYPES.lance.hp + e2.dmg;
+    };
+    const splash = second('burst'), none = second(null);
+    check('✺ Burster: its hits splash onto a second enemy fleet', splash > 0.5 && none === 0, `${splash} vs ${none}`);
+  }
+
+  section('the setup');
+  {
+    // Phex: "we need a setup phase. fleets should be able to be picked"
+    const g = createGame({ seed: 4, setup: true });
+    const bots = createBots(g);
+    check('a game with a setup waits: the clock does not run', g.phase === 'setup' && (g.step(1), g.T === 0));
+    const f = g.P(0).fleets[0];
+    check('in the setup a fleet can change its type and flagship', g.setType(0, f.id, 'ward').ok && g.setFlag(0, f.id, 'jam').ok && f.type === 'ward' && f.flag === 'jam');
+    check('bots pick their own fleets', g.players.filter((p) => p.bot).some((p) => p.fleets.some((x, i) => x.flag !== ['shift', 'pierce', 'guard', 'jam', 'burst'][i] || x.type !== ['dart', 'lance', 'ward', 'lance', 'dart'][i])));
+    check('begin starts the game', g.begin().ok && g.phase === 'play' && (g.step(0.5), g.T > 0));
+    check('after that the flagship stays', !g.setFlag(0, f.id, 'shift').ok && f.flag === 'jam');
   }
   {
     const g = small([0, 1, 1]);
@@ -433,6 +535,36 @@ try {
     `${(L.view.cam.x - cam0.x).toFixed(0)},${(L.view.cam.y - cam0.y).toFixed(0)} ${me.fleets[4].state}`);
   L.view.selected.clear(); L.running = true;
 
+  // speed up, made easier (Phex: "speed up needs to be easier to trigger")
+  L.running = false;
+  const [, s1, , , s4] = me.fleets;
+  for (const f of me.fleets) { f.boostReady = 0; f.boostUntil = 0; }
+  g.send(0, [s1.id, s4.id], { kind: 'point', x: me.x * 0.7, y: me.y * 0.7 });
+  L.view.selected.clear(); refresh();
+  await tap(doc.getElementById('boostAll'), { win });
+  check('⚡ under All speeds up every fleet that flies', g.T < s1.boostUntil && g.T < s4.boostUntil && me.fleets[2].boostUntil === 0);
+  s1.boostReady = 0; s1.boostUntil = 0;
+  await tap(disc(1), { win }); await wait(60); await tap(disc(1), { win }); refresh();
+  check('a double tap on a flying fleet\'s disc speeds it up', g.T < s1.boostUntil && !L.view.selected.has(s1.id));
+  s4.boostReady = 0; s4.boostUntil = 0; L.view.selected.clear();
+  for (let i = 0; i < 5; i++) g.step(0.2);   // out of the dock, on its way
+  L.view.cam.x = s4.x; L.view.cam.y = s4.y;
+  await tap(canvas, { win, at: at(s4.x, s4.y) }); await wait(60); await tap(canvas, { win, at: at(s4.x, s4.y) });
+  check('a double tap on your fleet on the map speeds it up', g.T < s4.boostUntil, `${s4.state} ${s4.boostUntil}`);
+  // Phex: "own fleets need circles": blue dots round your fleets, none round an enemy's
+  const blueNear = (f) => {
+    L.view.cam.x = f.x; L.view.cam.y = f.y; L.view.frame(0.016);
+    const k = canvas.width / canvas.clientWidth, c = at(f.x, f.y), R = Math.max(18, 46 * L.view.cam.z) + 6;
+    const d = canvas.getContext('2d').getImageData((c.x - R) * k, (c.y - R) * k, 2 * R * k, 2 * R * k).data;
+    let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 220 && d[i] < 110 && d[i + 1] < 175) n++;
+    return n;
+  };
+  const foe2 = place(g, g.P(8).fleets[0], s4.x + 900, s4.y);
+  const mineBlue = blueNear(s4), foeBlue = blueNear(foe2);
+  check('your own fleets wear a ring of blue dots, enemies do not', mineBlue > 20 && foeBlue < mineBlue / 4, `${mineBlue} vs ${foeBlue}`);
+  foe2.state = 'home';
+  L.view.selected.clear(); L.running = true;
+
   // teleport
   me.tpReady = 0;
   L.view.cam.x = me.x; L.view.cam.y = me.y;
@@ -473,6 +605,29 @@ try {
   await tap(doc.getElementById('again'), { win });
   check('Play again starts a fresh game', doc.getElementById('end').hidden && win.__lms.g !== g && !win.__lms.g.over);
   check('no errors in the page', !(win.caught ?? []).length);
+  frame.remove();
+
+  section('the setup screen');
+  {
+    const sf = document.createElement('iframe');
+    sf.src = '../games/lms.html?test&setup';
+    document.body.append(sf);
+    await until(() => sf.contentWindow?.__lms && sf.contentDocument.querySelectorAll('#setup .srow').length === 5, 15000);
+    const sw = sf.contentWindow, sd = sf.contentDocument, S = sw.__lms;
+    safeCapture(sw);
+    check('a new game opens on the setup: five fleets to pick, the clock waits', !sd.getElementById('start').hidden && S.g.phase === 'setup' && S.g.T === 0);
+    const f0 = S.g.P(0).fleets[0], row = sd.querySelectorAll('#setup .srow')[0];
+    const t0 = f0.type, fl0 = f0.flag;
+    await tap(row.querySelector('.ty'), { win: sw });
+    check('tap the type pill: the next ship type', f0.type !== t0 && row.querySelector('.ty').textContent.includes(TYPES[f0.type].name));
+    await tap(row.querySelector('.fg'), { win: sw });
+    check('tap the flagship pill: the next flagship, and what it does', f0.flag !== fl0 && row.querySelector('.fg').textContent.includes(FLAGS[f0.flag].name) && sd.getElementById('setupAbout').textContent.includes(FLAGS[f0.flag].about));
+    await tap(sd.getElementById('go'), { win: sw });
+    await until(() => S.g.T > 0, 3000);
+    check('Start: the game begins with those picks', sd.getElementById('start').hidden && S.g.phase === 'play' && S.g.T > 0 && f0.flag !== fl0);
+    check('no errors in the setup page', !(sw.caught ?? []).length);
+    sf.remove();
+  }
 } catch (e) {
   check(`no exception (${e.message})`, false, e.stack);
 }

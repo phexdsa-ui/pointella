@@ -49,7 +49,10 @@
     color: var(--ink); font-size: 13px; padding: 0; position: relative; overflow: hidden; }
   #side .mini button[disabled] { opacity: .35; }
   #side .mini button.on { border-color: var(--mood-amber); color: var(--mood-amber); }
-  #all { height: 28px; padding: 0 10px; font-size: 13px; align-self: center; }
+  #sideTop { display: flex; gap: 4px; justify-content: center; }
+  #all { height: 28px; padding: 0 10px; font-size: 13px; }
+  #boostAll { height: 28px; width: 34px; padding: 0; font-size: 14px; }
+  #boostAll[disabled] { opacity: .35; }
   .cd { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
     background: conic-gradient(rgba(5, 7, 15, .72) calc(var(--left, 0) * 1turn), transparent 0); }
 
@@ -77,20 +80,28 @@
   .screen .types { display: grid; gap: 6px; margin: 10px 0; text-align: left; }
   .screen .types .pt-row { padding: 8px 12px; }
   .screen .rank { display: grid; gap: 6px; margin: 12px 0; }
+  /* the setup: a row a fleet, tap a pill for the next type / flagship */
+  #setup { display: grid; gap: 6px; margin: 10px 0 6px; }
+  #setup .srow { display: grid; grid-template-columns: 22px 1fr 1fr; gap: 6px; align-items: center; }
+  #setup .no { width: 22px; height: 22px; border-radius: 50%; background: var(--night-800); border: 1px solid var(--rim-strong);
+    font: 600 11px/20px var(--font-text); color: var(--ink-muted); text-align: center; }
+  #setup .pt-chip { height: 34px; justify-content: center; font-size: 13px; cursor: pointer; font-family: var(--font-text); color: var(--ink); }
+  #setup .srow.on .no { border-color: var(--dot); color: var(--ink); box-shadow: var(--glow-dot); }
+  #setupAbout { font-size: 12px !important; color: var(--ink-muted); min-height: 3.6em; }
 </style>
 </head>
 <body>
 <canvas id="map"></canvas>
 <div id="top"><span id="clock" class="pt-chip">15:00</span><span id="teams"></span><span id="reserve" class="pt-chip"></span></div>
 <div id="side">
-  <button id="all" class="pt-btn">All</button>
+  <div id="sideTop"><button id="all" class="pt-btn">All</button><button id="boostAll" class="pt-btn" title="Speed up the selected fleets that fly (or all of them)">⚡</button></div>
 </div>
 <div id="skills">
   <button class="pt-disc" id="sk-teleport" title="Teleport: tap it, then the map">🌀<small></small></button>
   <button class="pt-disc" id="sk-shield" title="Shield: your mothership can't be attacked (ends when you attack)">⛨<small></small></button>
   <button class="pt-disc" id="sk-breaker" title="Shieldbreaker: tap it, then an enemy mothership">✸<small></small></button>
-  <button class="pt-disc" id="sk-fortify" title="Fortify: your fleets take half the damage for 30 s, once">⬢<small>1x</small></button>
-  <button class="pt-disc" id="sk-double" title="2x points for your fights now, or the next one, once">×2<small>1x</small></button>
+  <button class="pt-disc" id="sk-fortify" title="Fortify: your fleets take half the damage for 30 s. One charge; pick up more on the map">⬢<small>1x</small></button>
+  <button class="pt-disc" id="sk-double" title="2x points for your fights now, or the next one. One charge; pick up more on the map">×2<small>1x</small></button>
   <button class="pt-disc" id="sk-help" title="Ask your team for help: tap it, then your mothership (defend) or a target (attack)">📣<small></small></button>
   <button class="pt-disc" id="sk-view" title="See the whole map / back to your mothership">⌖<small></small></button>
 </div>
@@ -102,10 +113,14 @@
     <h1 class="pt-grad">LAST MAN STANDING</h1>
     <p>You (<b style="color: var(--mood-mint)">Mint</b>) and three allies against three teams of four. Keep your mothership alive: the last team standing wins, or the most points after 15 minutes.</p>
     <p><b>Select</b> fleets in the sidebar (or All), then <b>tap the map</b>: an enemy fleet or mothership to attack, a fight to join, a bonus to fetch, your mothership to come home, anywhere to fly there. Drag to look round, pinch to zoom.</p>
-    <div class="types" id="types"></div>
-    <p>A beaten fleet comes home with half its ships. <b>⤺</b> retreats: home in 3 s for 10% of the ships. <b>⚡</b> speeds a fleet up. Ships come home to fill up from the reserve; more arrive every 2 minutes.</p>
-    <p>Your mothership may <b>🌀 teleport</b> once now, then it recharges. Bonuses lie in amber rings where no one can teleport, behind rocks: ✚ ships, ♥ repair, ↻ recharge, ✦ overcharge. The ones with a ring of colours (TEAM) give it to your whole team.</p>
+    <p><b>Set up your five fleets:</b> tap a pill for the next ship type or flagship. The flagship is the fleet's weapon modifier.</p>
+    <div id="setup"></div>
+    <p id="setupAbout"></p>
     <button class="pt-btn game" id="go">Start</button>
+    <div class="types" id="types"></div>
+    <p>A beaten fleet comes home with half its ships. <b>⤺</b> retreats: home in 3 s for 10% of the ships. <b>⚡</b> speeds a fleet up (or double tap it). Ships come home to fill up from the reserve; more arrive every 2 minutes.</p>
+    <p>Everyone starts somewhere random. Your mothership may <b>🌀 teleport</b> once now, then it recharges. Bonuses lie in amber rings where no one can teleport, behind rocks: ✚ ships, ♥ repair, ↻ recharge, ✦ overcharge. The ones with a ring of colours (TEAM) give it to your whole team.</p>
+    <p>Orbs lie loose on the map: <b style="color: var(--mood-mint)">⬢</b> a fortify charge, <b style="color: var(--mood-amber)">×2</b> a double-points charge, a <b style="color: var(--mood-lilac)">lilac orb</b> with a flagship's sign gives the fleet that takes it that modifier too, for 90 s.</p>
   </div>
 </div>
 <div class="screen" id="end" hidden>

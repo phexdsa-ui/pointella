@@ -7,7 +7,7 @@
 //   bots.step(dt)                      every frame, after game.step
 //   bots.answer(help)                  (used by step) allies answer help requests
 
-import { RULES, TYPES } from './rules.js';
+import { RULES, TYPES, TYPE_IDS, FLAG_IDS } from './rules.js';
 
 export function createBots(g, opts = {}) {
   const mem = new Map();
@@ -21,12 +21,22 @@ export function createBots(g, opts = {}) {
       ((f.state === 'home' && f.ships >= RULES.cap * 0.7) || f.state === 'hold'));
   }
 
+  // the start teleport: a hop to somewhere near, toward a teammate now and then
   function teleportStart(p) {
     for (let k = 0; k < 20; k++) {
-      const a = Math.atan2(p.y, p.x) + (rand() - 0.5) * 0.9, r = 2600 + rand() * 1600;
-      if (g.teleport(p.id, Math.cos(a) * r, Math.sin(a) * r).ok) return true;
+      const a = rand() * Math.PI * 2, r = 400 + rand() * 1400;
+      const x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
+      if (Math.hypot(x, y) < RULES.mapR - 400 && g.teleport(p.id, x, y).ok) return true;
     }
     return false;
+  }
+
+  // the setup: every bot picks its fleets' types and flagships
+  if (g.phase === 'setup') {
+    for (const p of g.players) {
+      if (!p.bot) continue;
+      for (const f of p.fleets) { g.setType(p.id, f.id, TYPE_IDS[Math.floor(rand() * 3)]); g.setFlag(p.id, f.id, FLAG_IDS[Math.floor(rand() * FLAG_IDS.length)]); }
+    }
   }
 
   function answerHelps(p, m, free) {
@@ -62,8 +72,10 @@ export function createBots(g, opts = {}) {
     if (!home && threat.length && !p.shieldOn && g.T >= p.shieldReady && rand() < 0.5) g.shield(p.id);
     // in battle: skills, and run when it goes badly
     const fighting = p.fleets.filter((f) => f.battle);
-    if (fighting.length >= 2 && !p.fortifyUsed && rand() < 0.3) g.fortify(p.id);
-    if (fighting.length >= 3 && !p.doubleUsed && rand() < 0.3) g.double(p.id);
+    if (fighting.length >= 2 && p.fortifyN > 0 && g.T >= p.fortifyUntil && rand() < 0.3) g.fortify(p.id);
+    if (fighting.length >= 3 && p.doubleN > 0 && !p.double && rand() < 0.3) g.double(p.id);
+    // speed up fleets on their way to a fight or a mothership
+    for (const f of p.fleets) if (f.state === 'move' && (f.order?.kind === 'battle' || f.order?.kind === 'ms') && g.T >= f.boostReady && rand() < 0.4) g.boost(p.id, f.id);
     for (const f of fighting) {
       if (f.state === 'home' || f.retreat > 0) continue;
       const b = g.B(f.battle);

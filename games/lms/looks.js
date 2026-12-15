@@ -9,6 +9,8 @@
 //   drawShip(g, x, y, s, colour, heading, kind)       one lit ship of dots
 //   drawRock(g, x, y, R, t, seed)                      a lumpy lit Sand boulder
 //   drawBonus(g, x, y, R, t, icon, { team, active })   a Black hole gem, the prize in its eye
+//   drawItem(g, x, y, R, t, icon, colour)             a loose item: a bobbing lit orb with its icon
+//   drawFlagship(g, x, y, s, colour, heading, kind, t) a fleet's flagship: a big ship in a ring of dots
 //   drawPopcorn(g, x, y, s, u, colour, n)              a kill's puff, u 0..1 through it
 //   drawBolt(g, ax, ay, bx, by, s, t, colour)          the Lances' volley: a forked bolt of dots
 //   drawSpikes(g, x, y, r, s, t, k)                    the Wards' magnet fluid round a ring
@@ -246,4 +248,29 @@ export function drawBonus(g, x, y, R, t, icon, o = {}) {
   }
   g.fillStyle = C['mood-amber']; g.font = `600 ${Math.max(10, R * 0.7)}px Fredoka, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(icon, x, y + 1);
+}
+
+// a loose item: a small lit orb of dots that bobs, with its icon (one-use skill charges, modifiers)
+export function drawItem(g, x, y, R, t, icon, colour) {
+  const base = hex(colour), yy = y + Math.sin(t * 2.2 + x * 0.01) * R * 0.15, spin = t * 0.8;
+  glow(g, x, yy, R * 1.7, base, 0.28);
+  for (const p of SPHERES[60]) {
+    const c = Math.cos(spin), s = Math.sin(spin), px = p[0] * c + p[2] * s, pz = -p[0] * s + p[2] * c;
+    if (pz < -0.2) continue;
+    litDot(g, x + px * R, yy + p[1] * R, Math.max(0.7, R * 0.11), base, [px, p[1], pz]);
+  }
+  g.fillStyle = C.ink; g.font = `600 ${Math.max(9, R * 0.95)}px Fredoka, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(icon, x, yy + R * 0.05);
+}
+
+// a fleet's flagship: a bigger lit ship with a turning ring of dots (its modifier)
+export function drawFlagship(g, x, y, s, colour, heading, kind, t) {
+  const base = hex(colour);
+  if (s < 3) { g.fillStyle = rgba(mix(base, WHITE, 0.45)); g.beginPath(); dotP(g, x, y, Math.max(1.6, s * 0.8)); g.fill(); return; }
+  drawShip(g, x, y, s * 1.9, colour, heading, kind);
+  const m = 10, r = s * 1.5;
+  g.fillStyle = rgba(mix(base, WHITE, 0.6), 0.85);
+  g.beginPath();
+  for (let i = 0; i < m; i++) { const a = i / m * TAU + t * 1.5; dotP(g, x + Math.cos(a) * r, y + Math.sin(a) * r, Math.max(0.7, s * 0.12)); }
+  g.fill();
 }

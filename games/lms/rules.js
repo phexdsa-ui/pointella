@@ -10,6 +10,8 @@
 //   g.boost(pid, fid)  g.retreat(pid, fid)  g.setType(pid, fid, type)
 //   g.teleport(pid, x, y)  g.shield(pid)  g.breaker(pid, targetPid)
 //   g.fortify(pid)  g.double(pid)  g.help(pid, kind, x, y)
+//   g.setFlag(pid, fid, flag)  g.begin()       (opts.setup: the game waits in
+//                                              g.phase 'setup' until begin)
 //   Every command answers { ok, why }.
 //   g.events: what happened since the view last emptied it (kills, battles, ...).
 //
@@ -19,6 +21,12 @@
 // effect runs in a loop from the moment it enters a battle and changes how
 // hard it hits or how much it takes (effectAt). Types beat each other in a
 // circle: Darts > Lances > Wards > Darts.
+//
+// Every fleet flies under a flagship (FLAGS, picked in the setup), the
+// fleet's weapon modifier: it changes how the fleet hits and what it is
+// strong or weak against. Loose items on the map give a second modifier for
+// a while (✧ mod), or a charge of a one-use skill (⬢ fortify, ×2 double).
+// Motherships start at random spots, never in a no-teleport ring.
 
 export const TYPES = Object.freeze({
   dart: Object.freeze({ id: 'dart', name: 'Darts', icon: '➶', speed: 150, atk: 1.0, hp: 3, value: 1, beats: 'lance',
@@ -29,6 +37,18 @@ export const TYPES = Object.freeze({
     effect: 'Pulse', about: 'Slow and tough. Their shield ring pulses and takes 60% less. Beat Darts, lose to Lances.' }),
 });
 export const TYPE_IDS = ['dart', 'lance', 'ward'];
+
+// The flagships: one a fleet, its weapon modifier (Phex: "flagships to each
+// fleet, they represent the modifiers").
+export const FLAGS = Object.freeze({
+  shift: Object.freeze({ id: 'shift', name: 'Shifter', icon: '⇄', about: 'While its effect is on, it beats the type that beats it.' }),
+  pierce: Object.freeze({ id: 'pierce', name: 'Piercer', icon: '➹', about: 'No weak side: full damage even against its counter.' }),
+  guard: Object.freeze({ id: 'guard', name: 'Bulwark', icon: '⬣', about: 'Takes 25% less damage, flies 15% slower.' }),
+  jam: Object.freeze({ id: 'jam', name: 'Jammer', icon: '≋', about: 'Fleets it hits lose their effect (swarm, volley, pulse) for a moment.' }),
+  burst: Object.freeze({ id: 'burst', name: 'Burster', icon: '✺', about: 'Some of its damage splashes onto a second enemy fleet.' }),
+});
+export const FLAG_IDS = Object.keys(FLAGS);
+export const DEFAULT_FLAGS = ['shift', 'pierce', 'guard', 'jam', 'burst'];
 
 export const TEAMS = Object.freeze([
   { id: 0, name: 'Mint', color: '#5ef0a0' },
@@ -42,6 +62,10 @@ export const BONUS_KINDS = Object.freeze({
   repair: { icon: '♥', name: 'Repair', about: 'Mothership hull +80' },
   recharge: { icon: '↻', name: 'Recharge', about: 'Teleport, shield and shieldbreaker ready now' },
   overcharge: { icon: '✦', name: 'Overcharge', about: 'This fleet hits 1.5x for 60 s' },
+  // loose items, out in the open with no ring round them; they come back somewhere else
+  fortify: { icon: '⬢', name: 'Fortify', about: '+1 fortify charge', loose: true },
+  double: { icon: '×2', name: '2x points', about: '+1 double-points charge', loose: true },
+  mod: { icon: '✧', name: 'Modifier', about: 'A second flagship modifier for this fleet for 90 s', loose: true },
 });
 
 export const RULES = Object.freeze({
@@ -57,13 +81,17 @@ export const RULES = Object.freeze({
   strong: 1.5, weak: 0.67,
   defeatAt: 0.5,       // a fleet that has lost half the ships it came with is beaten: home with the rest
   retreatS: 3, retreatLoss: 0.1,
-  boost: 1.8, boostS: 5, boostCd: 30,
+  boost: 1.8, boostS: 5, boostCd: 20,
   teleportCd: 90,      // the first teleport is free (at the start), then this recharge
   replenishS: 120, replenishN: 40,
   hull: 1000, guns: 10, // the mothership's own guns, in ships' attack
   dockRefill: 4,       // ships a second a docked fleet takes from the reserve
   shieldS: 45, shieldCd: 60, breakerCd: 75,
-  fortifyS: 30, fortify: 0.5,   // damage taken by your fleets, once a game
+  fortifyS: 30, fortify: 0.5,   // damage taken by your fleets; one charge at the start, more from the map
+  skillMax: 3,         // charges of fortify / double you can hold
+  items: 12, itemRespawn: 75, modS: 90,   // loose items on the map
+  burst: 0.35, jamS: 0.6, guard: 0.75, guardSpeed: 0.85,   // flagship numbers
+  spawnGap: 1100,      // motherships start at least this far apart
   msKill: 25,          // points for bringing a mothership down
   noTpR: 380,          // no teleport round a bonus
   pickupR: 55, bonusRespawn: 60,
@@ -81,6 +109,22 @@ export function effectAt(type, t) {
 }
 
 // How hard type a hits type b.
+// What a fleet's effect does now: effectAt, unless a Jammer has hit it.
+const OFF = { dart: { on: false, k: 0, atk: 1, def: 1 }, lance: { on: false, k: 0, atk: 0.65, def: 1 }, ward: { on: false, k: 0, atk: 1, def: 1 } };
+export function effectNow(f, T) { return T < (f.jamUntil ?? 0) ? OFF[f.type] : effectAt(f.type, f.fx); }
+
+// Does fleet f fly under this modifier now (its flagship, or a picked-up one)?
+export function hasFlag(f, id, T) { return f.flag === id || (f.mod === id && T < (f.modUntil ?? 0)); }
+
+// How hard fleet u hits a target of type tt, with u's modifiers; fx: u's effect now.
+export function hitCounter(u, tt, fx, T) {
+  let c = counter(u.type, tt);
+  if (!tt) return c;
+  if (hasFlag(u, 'shift', T) && fx.on) { if (TYPES[tt].beats === u.type) c = RULES.strong; else if (TYPES[u.type].beats === tt) c = 1; }
+  if (hasFlag(u, 'pierce', T) && c < 1) c = 1;
+  return c;
+}
+
 export function counter(a, b) {
   if (!a || !b) return 1;
   if (TYPES[a].beats === b) return RULES.strong;
@@ -120,7 +164,7 @@ export function createGame(opts = {}) {
   const R = RULES.mapR;
   const rand = rng(opts.seed ?? 7);
   const g = {
-    T: 0, over: null, events: [], helps: [], rand,
+    T: 0, over: null, phase: opts.setup ? 'setup' : 'play', events: [], helps: [], rand,
     players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [],
   };
   let nextId = 1;
@@ -153,24 +197,50 @@ export function createGame(opts = {}) {
     g.rocks.push({ x: Math.cos(b) * d, y: Math.sin(b) * d, r: 60 + rand() * 40 });
   }
 
+  // a free spot in the open: in the map, out of the no-teleport rings, off the rocks
+  const zoneAt = (x, y, pad) => g.zones.some((z) => Math.hypot(x - z.x, y - z.y) < z.r + pad);
+  const rockAt = (x, y, pad) => g.rocks.some((r) => Math.hypot(x - r.x, y - r.y) < r.r + pad);
+  function openSpot(rMin, rMax, ok = () => true) {
+    let x = 0, y = 0;
+    for (let k = 0; k < 600; k++) {
+      const a = rand() * Math.PI * 2, d = rMin + Math.sqrt(rand()) * (rMax - rMin);
+      x = Math.cos(a) * d; y = Math.sin(a) * d;
+      if (!zoneAt(x, y, 80) && !rockAt(x, y, 150) && ok(x, y, k)) break;
+    }
+    return { x, y };
+  }
+  g.openSpot = openSpot;
+
+  // loose items: one-use skill charges and modifiers, out in the open
+  const LOOSE = ['fortify', 'double', 'mod'];
+  for (let k = 0; k < RULES.items; k++) {
+    const kind = LOOSE[k % 3];
+    const at = openSpot(700, R - 300, (x, y) => g.bonuses.every((b) => Math.hypot(b.x - x, b.y - y) > 500));
+    g.bonuses.push({ id: nextId++, ...at, kind, loose: true, team: false, mod: kind === 'mod' ? FLAG_IDS[Math.floor(rand() * FLAG_IDS.length)] : null, active: true, back: 0 });
+  }
+
   // ---------- players ----------
+  // Every mothership starts at a random spot, away from the others (Phex:
+  // "placement should be random and not together ... just not in the no
+  // teleport areas").
   const list = opts.players ?? defaultPlayers();
-  const perTeam = {};
+  const spawns = [];
   list.forEach((p, i) => {
-    const k = perTeam[p.team] = (perTeam[p.team] ?? -1) + 1;
-    const a = p.team * Math.PI / 2 + (k - 1.5) * 0.17, d = 3900;
+    const at = openSpot(900, R - 400, (x, y, k) => spawns.every((s) => Math.hypot(s.x - x, s.y - y) > (k < 400 ? RULES.spawnGap : RULES.spawnGap / 2)));
+    spawns.push(at);
     const pl = {
       id: i, team: p.team, bot: !!p.bot, name: p.name ?? `P${i + 1}`,
-      x: Math.cos(a) * d, y: Math.sin(a) * d,
+      x: at.x, y: at.y,
       hull: RULES.hull, defeated: false, lastStand: 'none', // 'armed' after defeat, 'using' in its first fight, 'spent' (burning)
       reserve: RULES.reserve, points: 0, kills: 0, nextShips: RULES.replenishS,
       tpReady: 0, shieldOn: false, shieldUntil: 0, shieldReady: 0, breakerReady: 0,
-      fortifyUsed: false, fortifyUntil: 0, doubleUsed: false, double: null,
+      fortifyN: 1, fortifyUntil: 0, doubleN: 1, double: null,
       fleets: [],
     };
     for (let f = 0; f < RULES.fleets; f++) {
       const fl = {
-        id: nextId++, owner: i, idx: f, type: (p.types ?? DEFAULT_TYPES)[f], ships: RULES.cap,
+        id: nextId++, owner: i, idx: f, type: (p.types ?? DEFAULT_TYPES)[f], flag: (p.flags ?? DEFAULT_FLAGS)[f],
+        mod: null, modUntil: 0, jamUntil: 0, ships: RULES.cap,
         x: pl.x, y: pl.y, hx: 1, hy: 0, state: 'home', order: null, path: null, repath: 0,
         battle: null, start: RULES.cap, dmg: 0, fx: 0, boostUntil: 0, boostReady: 0,
         retreat: 0, overUntil: 0, beaten: null,
@@ -340,6 +410,21 @@ export function createGame(opts = {}) {
     return yes();
   };
 
+  g.setFlag = (pid, fid, flag) => {
+    const f = F(fid);
+    if (!f || f.owner !== pid) return no('no fleet');
+    if (!FLAGS[flag]) return no('no such flagship');
+    if (g.phase !== 'setup') return no('only in the setup');
+    f.flag = flag;
+    return yes();
+  };
+  g.begin = () => {
+    if (g.phase !== 'setup') return no('already playing');
+    g.phase = 'play';
+    ev({ type: 'begin' });
+    return yes();
+  };
+
   g.teleport = (pid, x, y) => {
     const p = P(pid);
     if (g.T < p.tpReady) return no(`ready in ${Math.ceil(p.tpReady - g.T)} s`);
@@ -384,8 +469,9 @@ export function createGame(opts = {}) {
 
   g.fortify = (pid) => {
     const p = P(pid);
-    if (p.fortifyUsed) return no('used');
-    p.fortifyUsed = true; p.fortifyUntil = g.T + RULES.fortifyS;
+    if (g.T < p.fortifyUntil) return no('already on');
+    if (p.fortifyN <= 0) return no('none left: pick up ⬢ on the map');
+    p.fortifyN--; p.fortifyUntil = g.T + RULES.fortifyS;
     ev({ type: 'fortify', pid, x: p.x, y: p.y, team: p.team });
     return yes();
   };
@@ -393,8 +479,9 @@ export function createGame(opts = {}) {
   // 2x points for every fight you are in now, or else the next one
   g.double = (pid) => {
     const p = P(pid);
-    if (p.doubleUsed) return no('used');
-    p.doubleUsed = true;
+    if (p.double) return no('already on');
+    if (p.doubleN <= 0) return no('none left: pick up ×2 on the map');
+    p.doubleN--;
     const now = new Set(p.fleets.filter((f) => f.battle).map((f) => f.battle));
     for (const b of g.battles) if (b.ms === pid) now.add(b.id);
     p.double = { battles: now, next: now.size === 0 };
@@ -501,9 +588,15 @@ export function createGame(opts = {}) {
       if (u.retreat > 0) continue;
       const t = pick(u.owner, u.type);
       if (!t) continue;
-      const fx = effectAt(u.type, u.fx);
+      const fx = effectNow(u, g.T);
       const over = g.T < u.overUntil ? 1.5 : 1;
-      hits.push({ from: u, to: t, d: u.ships * TYPES[u.type].atk * counter(u.type, t.type) * fx.atk * over * RULES.dps * dt });
+      const d = u.ships * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt;
+      hits.push({ from: u, to: t, d: d * hitCounter(u, t.type, fx, g.T) });
+      // Burster: a share splashes onto a second enemy fleet
+      if (!t.fleets && hasFlag(u, 'burst', g.T)) {
+        const other = units.filter((o) => o !== t && hostile(o.owner, u.owner)).sort((a, b) => b.ships - a.ships)[0];
+        if (other) hits.push({ from: u, to: other, d: d * RULES.burst * hitCounter(u, other.type, fx, g.T), splash: true });
+      }
     }
     if (msAlive) {
       const t = pick(ms.id, null);
@@ -523,7 +616,8 @@ export function createGame(opts = {}) {
         continue;
       }
       const t = h.to, tp = P(t.owner);
-      const def = effectAt(t.type, t.fx).def * (g.T < tp.fortifyUntil ? RULES.fortify : 1);
+      const def = effectNow(t, g.T).def * (g.T < tp.fortifyUntil ? RULES.fortify : 1) * (hasFlag(t, 'guard', g.T) ? RULES.guard : 1);
+      if (h.from.fleets == null && hasFlag(h.from, 'jam', g.T)) t.jamUntil = g.T + RULES.jamS;   // Jammer: no effect for a moment
       t.dmg += h.d * def;
       const hp = TYPES[t.type].hp;
       let killed = 0;
@@ -602,7 +696,7 @@ export function createGame(opts = {}) {
     let w = f.path[0];
     while (f.path.length > 1 && Math.hypot(w.x - f.x, w.y - f.y) < 18) { f.path.shift(); w = f.path[0]; }
     if (f.path.length === 1) w = t;
-    const sp = TYPES[f.type].speed * (g.T < f.boostUntil ? RULES.boost : 1);
+    const sp = TYPES[f.type].speed * (g.T < f.boostUntil ? RULES.boost : 1) * (hasFlag(f, 'guard', g.T) ? RULES.guardSpeed : 1);
     const dx = w.x - f.x, dy = w.y - f.y, l = Math.hypot(dx, dy);
     if (l > 0.01) {
       const s = Math.min(l, sp * dt);
@@ -620,7 +714,14 @@ export function createGame(opts = {}) {
   function pickup(f, b) {
     if (!b.active) return;
     const p = P(f.owner);
-    b.active = false; b.back = g.T + (b.team ? RULES.teamBonusRespawn : RULES.bonusRespawn);
+    b.active = false; b.back = g.T + (b.loose ? RULES.itemRespawn : b.team ? RULES.teamBonusRespawn : RULES.bonusRespawn);
+    if (b.loose) {   // a one-use skill charge, or a modifier for this fleet (Phex: "the 1x use items should be collectible on the map")
+      if (b.kind === 'fortify') p.fortifyN = Math.min(RULES.skillMax, p.fortifyN + 1);
+      if (b.kind === 'double') p.doubleN = Math.min(RULES.skillMax, p.doubleN + 1);
+      if (b.kind === 'mod') { f.mod = b.mod; f.modUntil = g.T + RULES.modS; }
+      ev({ type: 'pickup', fid: f.id, pid: p.id, team: p.team, kind: b.kind, mod: b.mod, x: b.x, y: b.y, loose: true, n: 1 });
+      return;
+    }
     // a team bonus gives its effect to every teammate still standing (Phex: "there should be team bonus items")
     const who = b.team ? g.players.filter((q) => q.team === p.team && (!q.defeated || q === p)) : [p];
     for (const q of who) {
@@ -645,7 +746,15 @@ export function createGame(opts = {}) {
         while (f.fill >= 1 && f.ships < RULES.cap && p.reserve > 0) { f.fill--; f.ships++; p.reserve--; }
       }
     }
-    for (const b of g.bonuses) if (!b.active && g.T >= b.back) { b.active = true; ev({ type: 'bonusBack', x: b.x, y: b.y, kind: b.kind }); }
+    for (const b of g.bonuses) {
+      if (b.active || g.T < b.back) continue;
+      if (b.loose) {   // a loose item comes back somewhere else, maybe as another modifier
+        const at = openSpot(700, R - 300, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 400));
+        b.x = at.x; b.y = at.y;
+        if (b.kind === 'mod') b.mod = FLAG_IDS[Math.floor(rand() * FLAG_IDS.length)];
+      }
+      b.active = true; ev({ type: 'bonusBack', x: b.x, y: b.y, kind: b.kind });
+    }
     for (const f of g.fleets) move(f, dt);
     for (const f of g.fleets) {
       if (f.retreat <= 0) continue;
@@ -680,7 +789,7 @@ export function createGame(opts = {}) {
   }
 
   g.step = (dt) => {
-    if (g.over) return;
+    if (g.over || g.phase !== 'play') return;
     let left = Math.min(dt, 1);
     while (left > 1e-6) { const s = Math.min(left, 0.05); tick(s); left -= s; }
   };

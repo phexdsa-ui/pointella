@@ -15,14 +15,16 @@
 //   view.field                    the playfield
 
 import { createPlayfield } from '../playfield.js';
-import { TYPES, TEAMS, RULES, BONUS_KINDS, effectAt } from './rules.js';
+import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, effectAt, effectNow, hasFlag } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
-import { drawMothership, drawShip, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, TEAM_LOOKS } from './looks.js';
+import { drawMothership, drawShip, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawItem, drawFlagship, TEAM_LOOKS } from './looks.js';
 
 const C = BRAND.color;
 const BLUE = C.dot;
 
-const FIELD_SP = 110;   // the ground's dot spacing in world units
+const FIELD_SP = 110;
+// the loose items' colours
+const ITEM_COLOUR = { fortify: C['mood-mint'], double: C['mood-amber'], mod: C['mood-lilac'] };   // the ground's dot spacing in world units
 export const teamColor = (t) => TEAMS[t]?.color ?? C.ink;
 
 // Where ship i of n sits in its fleet's constellation (forward is +x).
@@ -167,6 +169,10 @@ export function createView(canvas, g, opts = {}) {
     for (const b of g.bonuses) {
       const [sx, sy] = S(b.x, b.y);
       if (!onScreen(sx, sy, 60)) continue;
+      if (b.loose) {   // a loose item: a small orb, gone until it comes back elsewhere
+        if (b.active) drawItem(ctx, sx, sy, Math.max(6, 22 * P.z), T, b.kind === 'mod' ? FLAGS[b.mod].icon : BONUS_KINDS[b.kind].icon, ITEM_COLOUR[b.kind]);
+        continue;
+      }
       const r = Math.max(8, 40 * P.z);
       if (b.active) {
         drawBonus(ctx, sx, sy, r, T, BONUS_KINDS[b.kind].icon, { team: b.team });   // a Black hole gem (looks.js)
@@ -229,7 +235,8 @@ export function createView(canvas, g, opts = {}) {
       const col = teamColor(owner.team);
       const [sx, sy] = S(f.x, f.y);
       if (!onScreen(sx, sy, 80)) continue;
-      const fx = f.battle ? effectAt(f.type, f.fx) : effectAt(f.type, T + f.idx * 0.7);
+      const jammed = g.T < f.jamUntil;
+      const fx = f.battle ? effectNow(f, g.T) : effectAt(f.type, T + f.idx * 0.7);
       const fight = !!f.battle;
       const n = Math.min(f.ships, RULES.cap);
       const docked = f.state === 'home' && !f.battle;
@@ -242,6 +249,14 @@ export function createView(canvas, g, opts = {}) {
       }
       // halo when selected
       if (view.selected.has(f.id)) { ctx.fillStyle = 'rgba(64,140,255,0.22)'; ctx.beginPath(); dotPath(sx, sy, Math.max(16, 44 * sc)); ctx.fill(); }
+      // your own fleets out on the map: a turning ring of blue dots (Phex: "own fleets need circles")
+      if (f.owner === me && !docked) {
+        const rr = Math.max(18, 46 * sc), m = Math.max(12, Math.min(40, Math.round(rr * 0.6)));
+        ctx.fillStyle = view.selected.has(f.id) ? BLUE : alpha(BLUE, 0.7);
+        ctx.beginPath();
+        for (let k = 0; k < m; k++) { const a = k / m * 6.283 + T * 0.6; dotPath(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr, view.selected.has(f.id) ? 2 : 1.5); }
+        ctx.fill();
+      }
       // ships: lit little bodies of dots once there is room (looks.js), plain dots when far out
       const ss = 5 * sc, head = Math.atan2(sin, cos);
       ctx.fillStyle = col;
@@ -256,7 +271,27 @@ export function createView(canvas, g, opts = {}) {
         else drawShip(ctx, x, y, ss, col, hd, f.type);
       }
       ctx.fill();
+      // the flagship: the fleet's modifier, in the middle of the constellation
+      if (!docked || P.z > 0.25) {
+        const [fl, fy] = f.type === 'ward' ? [0, 0] : f.type === 'dart' ? [-2, 0] : [6, 0];
+        drawFlagship(ctx, sx + (fl * cos - fy * sin) * sc * 1.4, sy + (fl * sin + fy * cos) * sc * 1.4, docked ? Math.min(ss, 2.9) : ss, col, head, f.type, T);   // docked: a bright dot
+      }
       if (docked) continue;   // at home: just the little constellation
+      // its modifiers' icons when close enough to read: the flagship's, and a picked-up one
+      if (P.z > 0.18) {
+        const mod = hasFlag(f, f.mod, g.T) && f.mod !== f.flag ? FLAGS[f.mod]?.icon ?? '' : '';
+        ctx.font = '600 11px Fredoka, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = alpha(C.ink, 0.85);
+        ctx.fillText((FLAGS[f.flag]?.icon ?? '') + (mod ? ' ' : ''), sx, sy + Math.max(18, 40 * sc));
+        if (mod) { ctx.fillStyle = C['mood-lilac']; ctx.fillText(mod, sx + 9, sy + Math.max(18, 40 * sc)); }
+      }
+      // jammed: its effect is off, a static of sky dots
+      if (jammed) {
+        ctx.fillStyle = alpha(C['mood-sky'], 0.6);
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) dotPath(sx + Math.sin(T * 31 + k * 7) * 26 * sc * 1.4, sy + Math.cos(T * 27 + k * 3) * 26 * sc * 1.4, zr * 0.6);
+        ctx.fill();
+      }
       // effects
       if (f.type === 'dart' && fx.on && (fight || f.state === 'move')) {
         ctx.fillStyle = alpha(col, 0.35);
