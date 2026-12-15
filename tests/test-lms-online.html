@@ -190,7 +190,7 @@ try {
   await wait(300);
   check('only the host can start it', server().phase === 'setup');
   d.querySelector('#tabs [data-tab="setup"]').click();
-  check('Setup is for the fleets only now: no team size', !shown('teamRow') && shown('go') && d.querySelectorAll('#setup .srow').length === 5);
+  check('Setup is for the fleets only now: no team size, no Battle / Chill', !shown('teamRow') && !shown('modePicks') && shown('go') && d.querySelectorAll('#setup .srow').length === 5);
   check('the page is the same game as the server', JSON.stringify(L.g.rocks.map((r) => Math.round(r.x))) === JSON.stringify(server().rocks.map((r) => Math.round(r.x))));
 
   const before = server().P(L.ME).fleets[0].type;

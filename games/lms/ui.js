@@ -1149,7 +1149,7 @@ function leaveMatch() {
 }
 // the Online tab: the lobby, or the room you are in; in one, the size is fixed
 function showNet() {
-  for (const id of ['teamRow', 'teamPresets', 'lobby']) $(id).hidden = !!net;
+  for (const id of ['modePicks', 'teamRow', 'teamPresets', 'lobby']) $(id).hidden = !!net;
   $('room').hidden = !net;
   if (!net) { $('go').textContent = 'Start'; $('go').disabled = false; }
 }
@@ -1185,19 +1185,21 @@ $('netCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinCod
 $('roomLeave').addEventListener('click', () => { left = true; net?.leave(); });
 // who is in, by team; a tap on a team moves you there
 function showRoom() {
-  const { code, host } = net.room, people = g.players.filter((p) => !p.bot);
+  const { code, host } = net.room, chillOn = g.mode === 'chill', people = g.players.filter((p) => !p.bot && !p.away);
   const key = JSON.stringify([g.phase, menuOpen, code, host, ME, people.map((p) => [p.id, p.name])]);
   if (key === roomKey) return;
   roomKey = key;
   $('roomLeave').hidden = menuOpen;   // Leave game is under the menu then
-  $('roomName').textContent = code ?? 'Quick match';
-  $('roomAbout').textContent = `${code ? 'The room code: friends type it in to join. ' : ''}${teamSize} a team, bots take the empty seats.${g.phase === 'setup' ? ' Tap a team to play in it; pick your fleets in Setup.' : ''}`;
+  $('roomName').textContent = chillOn ? 'Chill world' : code ?? 'Quick match';
+  $('roomAbout').textContent = chillOn ? `${people.length} ${people.length === 1 ? 'person' : 'people'} here, up to ${teamSize * 4}. No bots, no points: come and go any time.`
+    : `${code ? 'The room code: friends type it in to join. ' : ''}${teamSize} a team, bots take the empty seats.${g.phase === 'setup' ? ' Tap a team to play in it; pick your fleets in Setup.' : ''}`;
   $('roomTeams').replaceChildren(...TEAMS.map((t) => {
     const b = document.createElement('button'), mine = people.filter((p) => p.team === t.id);
     b.className = 'team'; b.dataset.team = String(t.id); b.classList.toggle('on', g.P(ME).team === t.id);
     b.style.setProperty('--team', t.color);
     const head = document.createElement('b'); head.textContent = t.name;
-    const rest = document.createElement('i'); rest.textContent = `${teamSize - mine.length} bot${teamSize - mine.length === 1 ? '' : 's'}`;
+    const free = teamSize - mine.length, rest = document.createElement('i');
+    rest.textContent = chillOn ? `${free} free` : `${free} bot${free === 1 ? '' : 's'}`;
     b.append(head, ...mine.map((p) => { const s = document.createElement('span'); s.textContent = `${p.id === host ? '★ ' : ''}${p.name}${p.id === ME ? ' (you)' : ''}`; return s; }), rest);
     b.disabled = g.phase !== 'setup';
     b.addEventListener('click', () => net?.team(t.id));
