@@ -1,0 +1,26 @@
+# Render Blueprint: Last Man Standing online server (fallback host to Oracle).
+# Render › New › Blueprint › pick this repo. Free plan only: no card, no upgrades.
+# Free web services sleep after 15 min without traffic; the next request wakes
+# them in about a minute. No persistent disk on free: local files (SQLite) are
+# lost on every restart and deploy.
+services:
+  - type: web
+    name: pointella-lms
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    rootDir: server/lms
+    buildCommand: npm ci --omit=dev || npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - server/lms/**
+        - games/lms/**
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
