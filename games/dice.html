@@ -378,6 +378,7 @@ const INK={blue:'#3fb6e0',pink:'#c4237a',yellow:'#f2d417',orange:'#ef6a2b',green
 const BODY=['#f6f6f8','#1b1b1e','#d9374b','#2f6fd6','#7a4cc9','#1aa6a6','#ef7a2b','#e0559a','#f2cf2a','#2f9e64'];
 const INKS=['#1b1b1e','#ffffff','#f2cf2a','#d9374b','#2f6fd6'];
 const SHAPES={d4:4,d6:6,d8:8,d10:10,d12:12,d20:20};
+function noteShape(sh){if(SHAPES[sh]&&store.lastShape!==sh){store.lastShape=sh;save()}}   // the shape last picked or saved: a new die starts as it
 const seq=n=>Array.from({length:n},(_,i)=>String(i+1));
 const STD=[
  {id:'d3',name:'D3',shape:'d6',body:'#1aa6a6',ink:'#ffffff',faces:['1','2','3','3','2','1']},
@@ -1668,7 +1669,7 @@ function ringItems(){const kinds=kindsOnTable();let base;
  // die's last one leaves it moves to a die still on the table, never to "new die" (where a tap would add)
  if(ring.selId&&ring.sel===ring._s){const j=inner.findIndex(x=>ringId(x)===ring.selId);if(j>=0)sel=j;else if(ring.selId!=='nu'&&base.length)sel=Math.min(sel,base.length-1)}
  if(inner[sel].back){const sh=inner[sel].k.T.shape;ring.zoom=null;ring.selId='g:'+sh;ring.sel=ring._s=sel;return ringItems()}
- ring.sel=ring._s=sel;const it=inner[sel];ring.selId=ringId(it);let outer;
+ ring.sel=ring._s=sel;const it=inner[sel];ring.selId=ringId(it);noteShape(it.g||(it.k&&it.k.T&&it.k.T.shape));let outer;
  // Phex: "thats jumping around ... when i edit it looks like its gone": editing keeps YOUR ring as it is (the actions only
  // dim), what is left out waits on a small dim ring outside; a tap slides a disc from one ring to the other
  if(ring.edit&&!it.g){const T=it.nu?null:it.k.T;let main,spare;
@@ -1697,8 +1698,10 @@ function ringEdit(o){if(!o||o.dim)return;ring.slots={};
 function ringAct(o){if(o&&ring&&ring.edit){ringEdit(o);return}if(!o)return;
  // Phex: "can adding be non blocking?" - adding never waits for the dice in flight; taking away and faces still do
  // Phex: "can i have a dice workshop here?" - 🛠 opens the workshop for that die, saving changes the dice on the table
- if(o.act=='zoom'){ring.zoom=o.T.id;ring.selId=o.T.id;ring._s=ring.sel;ring.mark=0;drawRing();return}
- if(o.act=='make'){wsBack={main:true};wsAdd=true;closeRing();editDie({id:null,name:'My die',shape:'d6',body:'#f6f6f8',ink:'#1b1b1e',faces:seq(6)});return}
+ if(o.act=='zoom'){noteShape(o.T.shape);ring.zoom=o.T.id;ring.selId=o.T.id;ring._s=ring.sel;ring.mark=0;drawRing();return}
+ // Phex 2026-12-15: "could it stick to the last edited or selected type (shape)?" - a new die starts as the shape last picked
+ // on the 🎲 ring or saved in the workshop (store.lastShape), a plain D6 only the first time
+ if(o.act=='make'){const sh=SHAPES[store.lastShape]?store.lastShape:'d6';wsBack={main:true};wsAdd=true;closeRing();editDie({id:null,name:'My die',shape:sh,body:'#f6f6f8',ink:'#1b1b1e',faces:seq(SHAPES[sh])});return}
  if(o.act=='clearShape'){if(rolling)return;const mine=dice.filter(d=>d.T.shape===o.g&&!d.extra),ids=new Set(mine.map(d=>d.T.id));if(!mine.length||dice.filter(d=>!d.extra).length-mine.length<1)return;
   mine.forEach(d=>{world.removeBody(d.body);scene.remove(d.mesh);dice.splice(dice.indexOf(d),1)});dice.forEach((d,i)=>d.i=i);ids.forEach(id=>setCount(id,0));ring.sel=0;ring.selId=null;save();marks();ui();dirty=true;drawRing();return}
  if(o.act=='shop'){const T=o.T;wsBack=ring.die?{d:ring.die,x:ring.at.x,y:ring.at.y}:{main:true};closeRing();shopFromTable(T);return}
@@ -2117,7 +2120,7 @@ $('wsQuick').addEventListener('click',e=>{const b=e.target.closest('button');if(
  if(q=='sym'){const SYM=['💀','🛡','⚔','★','❤','⚡','🔥','💧','🌙','☀','🐾','🐱'],i=SYM.indexOf(String(draft.faces[wsFace]).trim());setFace(SYM[(i+1)%SYM.length])}else if(q=='cross'){const m=String(draft.faces[wsFace]).match(/^x:(\w+)/);setFace('x:'+COLS[(COLS.indexOf(m&&m[1])+1)%COLS.length])}else setFace(q=='pips'?'pips:'+Math.min(9,wsFace+1):q)});
 $('wsName').addEventListener('input',e=>{draft.name=e.target.value});
 $('wsCancel').addEventListener('click',wsClose);
-$('wsSave').addEventListener('click',()=>{draft.name=$('wsName').value.trim()||'My die';
+$('wsSave').addEventListener('click',()=>{draft.name=$('wsName').value.trim()||'My die';noteShape(draft.shape);
  if(draft.id){const i=store.custom.findIndex(t=>t.id===draft.id);store.custom[i]=draft}else{draft.id='c'+Date.now();store.custom.push(draft);if(editing&&editing.dice.length<MAXDICE)editing.dice.push(draft.id)}
  if(wsFrom){const from=wsFrom,set=curSet();if(set&&!set.dice.includes(draft.id))set.dice.push(draft.id);swapKind(from,draft)}
  // made from the 🎲 ring's "new die": it joins the game and one is thrown onto the table
@@ -2157,7 +2160,7 @@ else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playi
 new ResizeObserver(()=>{layout();if(dice.length)marks()}).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
-window.__dice={get box(){return box},SFX,diceFx,fxPips:d=>fxPips(d),field,fieldPts,fieldTags,fieldLevel,toggleTurn,HEAD_SHAPES,headShape,setHeadShape,applyHeadLook,openHeadRing,closeHeadRing,get hring(){return hring},get headNow(){return HD},drawHeadPicture,mouthNow,variantOf,HEAD_LOOKS,nextHeadLook,buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
+window.__dice={get box(){return box},draftShape:()=>draft&&draft.shape,SFX,diceFx,fxPips:d=>fxPips(d),field,fieldPts,fieldTags,fieldLevel,toggleTurn,HEAD_SHAPES,headShape,setHeadShape,applyHeadLook,openHeadRing,closeHeadRing,get hring(){return hring},get headNow(){return HD},drawHeadPicture,mouthNow,variantOf,HEAD_LOOKS,nextHeadLook,buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
 </script>
 </body>
 </html>
