@@ -82,6 +82,7 @@ export const SHAPES = {
   group: { name: 'In the group', col: C.dot, draw(g) {
     g.lineWidth = 12; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(18, 52); g.lineTo(40, 74); g.lineTo(82, 28); g.stroke(); } },
   ungroup: { name: 'Not in the group', col: C.mute, draw(g) { ring(g, 50, 50, 30, 9); } },
+  menu: { name: 'Menu', col: C.soft, draw(g) { for (const y of [22, 46, 70]) g.fillRect(16, y, 68, 10); } },
   close: { name: 'Close', col: C.mute, draw(g) {
     g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.moveTo(26, 26); g.lineTo(74, 74); g.moveTo(74, 26); g.lineTo(26, 74); g.stroke(); } },
   dart: { name: 'Darts', col: C.mint, draw(g) { poly(g, [[50, 10], [82, 86], [50, 68], [18, 86]]); g.fill(); } },

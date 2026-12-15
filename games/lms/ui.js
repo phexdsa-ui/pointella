@@ -15,6 +15,7 @@
 // ?test: no start screen, seed 7, window.__lms = { g, bots, view, ui, TICK, drawBetween, ... }.
 // ?test&setup: the same, but with the setup screen.
 // ?seed=N picks the map's seed.
+// ?online: the Online tab, with the server this page came from; ?server=wss://... another one.
 
 import { createGame, mapFor, TYPES, TYPE_IDS, TEAMS, RULES, FLAGS, FLAG_IDS } from './rules.js';
 import { createBots } from './bots.js';
@@ -23,16 +24,19 @@ import { drawFleetPreview, FLAG_COLOUR, drawMothership, TEAM_LOOKS } from './loo
 import { BRAND } from '../../ui/brand.js';
 import { dotIcon } from './icons.js';
 import { createGuide } from './guide.js';
+import { createNet } from './net.js';
+import { createChat } from './chat.js';
 import { MONSTER_COLOUR } from './monsters.js';
 
 const q = new URLSearchParams(location.search);
 const TEST = q.has('test');
 const SETUP = !TEST || q.has('setup');
 const $ = (id) => document.getElementById(id);
-const ME = 0;
+let ME = 0;   // your seat (online the server picks it)
 const MAX_Z = 2.2;   // close enough to see the hi-res ships
 
 let g, bots, view;
+let net = null;   // the online match (net.js), null offline
 let running = false, mode = null, speed = 1;
 let hintTimer = 0;
 const seenHelp = new Set();
@@ -42,11 +46,17 @@ const PLAY_TEAM = 25;
 const teamAsked = q.get('team');
 let teamSize = Math.max(RULES.minTeam, Math.min(RULES.maxTeam, teamAsked === 'play' || (!TEST && !teamAsked) ? PLAY_TEAM : Number(teamAsked) || RULES.teamSize)), seedNow = 0;
 function newGame(seed, setup = SETUP, size = teamSize) {
-  seedNow = seed; teamSize = size;
+  seedNow = seed; teamSize = size; ME = 0;
   g = createGame({ seed, setup, teamSize: size });
   bots = createBots(g);
+  showGame();
+}
+// everything on the page that belongs to one game, for the game g
+function showGame() {
   if (view) { const cam = view.cam; view = createView($('map'), g, { me: ME }); Object.assign(view.cam, cam); } else view = createView($('map'), g, { me: ME });
   view.field.wipe(1);
+  chat.game(g, ME, !!net);
+  closeBrk();
   focusHome();
   buildSide();
   selectAll();
@@ -77,9 +87,15 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
 const HUD_ICONS = { 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', homeAll: 'home', boostAll: 'boost', all: 'all' };
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', 'cam-menu': 'menu', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 dotIcon($('brk'), 'breaker');
+
+// ---------- the chat (chat.js): your team's lines and the game's events ----------
+const chat = createChat({ box: $('chat'), bar: $('chatBar'),
+  onSend(text) { const ok = !!net?.chat(text); if (!ok) hint('Not connected: not sent'); return ok; } });
+$('chatBar').addEventListener('click', () => chat.toggle(true));
+$('chatClose').addEventListener('click', () => chat.toggle(false));
 
 // ---------- the sidebar ----------
 const STATE_WORD = { home: 'home', move: 'flying', hold: 'waiting', battle: 'fight', monster: 'fighting a monster' };
@@ -919,6 +935,7 @@ function showTypes() {
 function showEnd() {
   const o = g.over;
   const mine = g.P(ME).team;
+  $('againSay').textContent = '';
   $('endTitle').textContent = o.winner === mine ? 'YOU WIN' : 'GAME OVER';
   $('rank').innerHTML = o.rank.map((r, i) => `<div class="pt-row"><span class="pt-mood" style="color:${TEAMS[r.team].color}"></span><div class="txt"><b>${i + 1}. ${TEAMS[r.team].name}${r.team === mine ? ' (you)' : ''}</b><span>${r.points} points${r.alive ? '' : ' · down'}</span></div></div>`).join('');
   $('end').hidden = false;
@@ -949,19 +966,21 @@ function drawBetween(draw) {
 function loop(now) {
   const dt = Math.min(0.1, (now - (lastT || now)) / 1000);
   lastT = now;
+  if (net) followNet();
   if (running) {
-    acc = Math.min(acc + dt * speed, 1);
+    acc = Math.min(acc + dt * speed * (net ? net.rate() : 1), 1);
     while (acc >= TICK && running) {
+      if (net && !net.ready()) { acc = TICK; break; }   // the server's next tick is not here yet
       snapFleets();
-      g.step(TICK);
-      bots.step(TICK);
+      if (net) net.step(); else { g.step(TICK); bots.step(TICK); }
       acc -= TICK;
       if (g.over) break;
     }
     sideT -= dt;
     if (sideT <= 0) { sideT = 0.15; updateSide(); updateSkills(); updateTop(); updateAsks(); }
-    if (g.over && !ended) { ended = true; running = false; showEnd(); }
+    if (g.over && !ended) { ended = true; running = false; closeMenu(); showEnd(); }
   }
+  chat.read();   // before view.frame, which empties the events
   drawBetween(() => {
     view.frame(dt);
     updateTracks();
@@ -975,11 +994,44 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+// ☰: the menu over a running game, which goes on behind it (Phex: "a back to
+// menu button? (the game continues)"). Setup is over by then; online, the
+// Online tab shows who is in.
+let menuOpen = false;
+function openMenu() {
+  if (!running || menuOpen) return;
+  menuOpen = true; roomKey = '';
+  closeRing(); closeBrk(); setMode(null); chat.toggle(false);
+  const tab = (id) => document.querySelector(`#tabs [data-tab="${id}"]`);
+  tab('setup').hidden = true; tab('online').hidden = !net;
+  $('menuFoot').hidden = false; $('start').classList.add('over');
+  showTab(net ? 'online' : 'play');
+  $('start').hidden = false;
+}
+function closeMenu() {
+  if (!menuOpen) return;
+  menuOpen = false;
+  document.querySelector('#tabs [data-tab="setup"]').hidden = false;
+  document.querySelector('#tabs [data-tab="online"]').hidden = !SERVER;
+  $('menuFoot').hidden = true; $('start').classList.remove('over');
+  $('start').hidden = true;
+}
+$('cam-menu').addEventListener('click', openMenu);
+$('menuBack').addEventListener('click', closeMenu);
+// out of this game: online your seat goes to a bot, offline the game ends
+$('menuLeave').addEventListener('click', () => {
+  closeMenu();
+  if (net) { left = true; net.leave(); return; }
+  running = false; newGame((Math.random() * 1e9) | 0, true);
+  showTab('setup'); $('start').hidden = false;
+});
+
 // the start menu's tabs (Phex: "a menu with tabs. setup and preview at front page. help and explanations on other tabs")
 function showTab(id) {
   for (const b of document.querySelectorAll('#tabs [data-tab]')) { const on = b.dataset.tab === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
   for (const t of document.querySelectorAll('#start .tab')) { const on = t.dataset.tab === id; t.classList.toggle('on', on); t.hidden = !on; }
-  $('setupFoot').hidden = id !== 'setup';
+  $('setupFoot').hidden = menuOpen || !(id === 'setup' || (id === 'online' && net));   // in a room Start is there too
+  if (id === 'online') openNet();
 }
 for (const b of document.querySelectorAll('#tabs [data-tab]')) b.addEventListener('click', () => showTab(b.dataset.tab));
 const guide = createGuide({ stage: $('guideStage'), name: $('guideName'), about: $('guideAbout'), count: $('guideCount'), chips: $('guideChips'), prev: $('guidePrev'), next: $('guideNext') });
@@ -1006,15 +1058,132 @@ $('cam-full').addEventListener('click', () => { toggleFull(); setTimeout(showFul
 fsDoc.addEventListener('fullscreenchange', showFull);
 showFull();
 
+// ---------- online (net.js, server/lms) ----------
+const SERVER = (() => {
+  const asked = q.get('server');
+  if (asked) { try { return /^wss?:$/.test(new URL(asked).protocol) ? asked : ''; } catch { return ''; } }
+  return q.has('online') && location.host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/lms` : '';
+})();
+document.querySelector('#tabs [data-tab="online"]').hidden = !SERVER;
+const NAME_KEY = 'lms.name';
+try { $('netName').value = localStorage.getItem(NAME_KEY) ?? ''; } catch { /* private mode */ }
+let roomKey = '', left = false;   // left: you pressed Leave (not: the match went away)
+let conn = null;   // the connection while the Online tab or a match needs it; net is the same one, in a match
+let netSize = teamSize, ownSize = teamSize;   // ownSize: the Setup's, for after an online match
+const netSay = (text) => { $('netSay').textContent = text; hint(text, 3000); };
+const netName = () => { const n = $('netName').value.trim(); try { localStorage.setItem(NAME_KEY, n); } catch { /* private mode */ } return n; };
+// opening the Online tab connects, to see the open matches
+function openNet() {
+  if (conn || !SERVER) return;
+  $('netSay').textContent = 'Connecting…';
+  conn = createNet({ url: SERVER, onSay: netSay,
+    onLobby(matches) {
+      if (net) { leaveMatch(); if (!left) netSay('That match is gone'); }
+      else if (/^Connecting|^Can't reach/.test($('netSay').textContent)) $('netSay').textContent = '';
+      left = false;
+      showMatches(matches);
+    },
+    onChat: (m) => { if (net) chat.message(m); },
+    onSeat(p, was) { if (net && g.phase === 'play' && p.id !== ME) chat.news(p.bot ? `${was.name} is gone, a bot plays on` : `${p.name} is in`, p.team); },
+    onStart(n) {
+      closeMenu();
+      if (!net) ownSize = teamSize;
+      net = n; g = n.g; bots = null; ME = n.pid; teamSize = g.teamSize;
+      running = false; ended = false; acc = 0; roomKey = ''; left = false;
+      closePick(); showGame(); showNet(); showTab('online');
+      $('netSay').textContent = '';
+      $('start').hidden = false; $('end').hidden = true;
+    },
+    onLost(why) { const was = net; conn = null; if (was) leaveMatch(); showMatches([]); netSay(why); } });
+}
+window.addEventListener('pagehide', () => conn?.close());
+// back to a game of your own behind the menu
+function leaveMatch() {
+  closeMenu();
+  net = null; running = false; ended = false;
+  newGame((Math.random() * 1e9) | 0, true, ownSize);
+  showNet(); showTab('online');
+  $('start').hidden = false; $('end').hidden = true;
+}
+// the Online tab: the lobby, or the room you are in; in one, the size is fixed
+function showNet() {
+  for (const id of ['teamRow', 'teamPresets', 'lobby']) $(id).hidden = !!net;
+  $('room').hidden = !net;
+  if (!net) { $('go').textContent = 'Start'; $('go').disabled = false; }
+}
+function showMatches(list) {
+  $('netList').replaceChildren(...list.map((m) => {
+    const b = document.createElement('button');
+    b.className = 'pt-row'; b.dataset.id = m.id;
+    const txt = document.createElement('div'); txt.className = 'txt';
+    const name = document.createElement('b'); name.textContent = `${m.size} a team`;
+    const about = document.createElement('span');
+    about.textContent = `${m.people} ${m.people === 1 ? 'person' : 'people'} in · ${m.min === null ? 'starts soon' : `running for ${m.min} min`}`;
+    txt.append(name, about); b.append(txt);
+    b.addEventListener('click', () => conn?.join(netName(), { id: m.id }));
+    return b;
+  }));
+  $('netNone').hidden = list.length > 0;
+}
+for (const n of [2, 4, 10, 25, 50, 100]) {
+  const b = document.createElement('button');
+  b.className = 'pt-chip'; b.dataset.n = String(n); b.textContent = n;
+  b.addEventListener('click', () => { netSize = n; showSizes(); });
+  $('netSizes').append(b);
+}
+function showSizes() { for (const b of $('netSizes').children) b.classList.toggle('on', Number(b.dataset.n) === netSize); }
+showSizes();
+$('netQuick').addEventListener('click', () => conn?.quick(netName(), netSize));
+$('netMake').addEventListener('click', () => conn?.make(netName(), netSize));
+const joinCode = () => { const code = $('netCode').value.trim(); if (code.length === 4) conn?.join(netName(), { code }); else netSay('A room code has 4 letters'); };
+$('netJoin').addEventListener('click', joinCode);
+$('netCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinCode(); });
+$('roomLeave').addEventListener('click', () => { left = true; net?.leave(); });
+// who is in, by team; a tap on a team moves you there
+function showRoom() {
+  const { code, host } = net.room, people = g.players.filter((p) => !p.bot);
+  const key = JSON.stringify([g.phase, menuOpen, code, host, ME, people.map((p) => [p.id, p.name])]);
+  if (key === roomKey) return;
+  roomKey = key;
+  $('roomLeave').hidden = menuOpen;   // Leave game is under the menu then
+  $('roomName').textContent = code ?? 'Quick match';
+  $('roomAbout').textContent = `${code ? 'The room code: friends type it in to join. ' : ''}${teamSize} a team, bots take the empty seats.${g.phase === 'setup' ? ' Tap a team to play in it; pick your fleets in Setup.' : ''}`;
+  $('roomTeams').replaceChildren(...TEAMS.map((t) => {
+    const b = document.createElement('button'), mine = people.filter((p) => p.team === t.id);
+    b.className = 'team'; b.dataset.team = String(t.id); b.classList.toggle('on', g.P(ME).team === t.id);
+    b.style.setProperty('--team', t.color);
+    const head = document.createElement('b'); head.textContent = t.name;
+    const rest = document.createElement('i'); rest.textContent = `${teamSize - mine.length} bot${teamSize - mine.length === 1 ? '' : 's'}`;
+    b.append(head, ...mine.map((p) => { const s = document.createElement('span'); s.textContent = `${p.id === host ? '★ ' : ''}${p.name}${p.id === ME ? ' (you)' : ''}`; return s; }), rest);
+    b.disabled = g.phase !== 'setup';
+    b.addEventListener('click', () => net?.team(t.id));
+    return b;
+  }));
+}
+// every frame: the commands due now, the room, and the start when the server gives it
+function followNet() {
+  if (net.pump() && g.phase === 'setup') updateSetup();
+  if (g.phase === 'setup' || menuOpen) showRoom();
+  if (g.phase === 'setup') {
+    const s = net.left(), host = net.room.host, secs = s === null ? '' : ` · ${Math.ceil(s)} s`;
+    $('go').disabled = host !== ME;
+    const text = host === ME ? `Start now${secs}` : s === null ? `Waiting for ${g.P(host)?.name ?? 'the host'} to start` : `Starting${secs}`;
+    if ($('go').textContent !== text) $('go').textContent = text;
+  } else if (!running && !ended) { $('start').hidden = true; closePick(); running = true; hint('Tip: teleport once now, then send fleets with the sidebar', 4000); }
+}
+
 $('go').addEventListener('click', () => {
+  if (net) { enterFull(); net.go(); return; }
   enterFull(); $('start').hidden = true; g.begin(); running = true; hint('Tip: teleport once now, then send fleets with the sidebar', 4000); });
 $('again').addEventListener('click', () => {
   enterFull();
+  if (net) { $('againSay').textContent = net.again() ? 'Finding the next match…' : 'Not connected to the server, trying again…'; return; }
   $('end').hidden = true; ended = false;
   newGame((Math.random() * 1e9) | 0);
   if (SETUP) { showTab('setup'); $('start').hidden = false; running = false; } else running = true;
 });
 
+showNet();
 showTypes();
 newGame(TEST ? 7 : Number(q.get('seed')) || ((Math.random() * 1e9) | 0));
 updateTop(); updateSkills();
@@ -1027,6 +1196,11 @@ if (TEST) {
     get mode() { return mode; },
     set speed(v) { speed = v; },
     get running() { return running; },
+    get net() { return net; },
+    get conn() { return conn; },
+    chat, openMenu, closeMenu,
+    get menuOpen() { return menuOpen; },
+    get ME() { return ME; },
     set running(v) { running = v; },
     refresh() { updateSide(); updateSkills(); updateTop(); updateAsks(); },
     boostFleets,

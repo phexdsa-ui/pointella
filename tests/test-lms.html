@@ -1027,7 +1027,7 @@ try {
     const mm = doc.getElementById('minimap'), mb = mm.getBoundingClientRect();
     const box = (id) => doc.getElementById(id).getBoundingClientRect();
     const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
-    check('the minimap shows, round, in the bottom left corner', mb.width >= 80 && mb.left < 40 && mb.bottom > win.innerHeight - 140 && win.getComputedStyle(mm).borderRadius === '50%');
+    check('the minimap shows, round, at the top right', mb.width >= 80 && mb.right > win.innerWidth - 140 && mb.top < 80 && win.getComputedStyle(mm).borderRadius === '50%');
     check('…clear of the skills, the camera buttons and the fleets', apart(mb, box('skills')) && apart(mb, box('cams')) && apart(mb, box('side')));
     L.drawMini(1);
     const px = mm.getContext('2d').getImageData(0, 0, mm.width, mm.height).data, kx = mm.width / mb.width;
@@ -1324,7 +1324,7 @@ try {
     await tap(sd.querySelector(`#pickGrid .pick[data-flag="${want}"]`), { win: sw });
     check('tap one: the fleet flies under it, and the setup says what it does', f0.flag === want && sd.getElementById('pick').hidden && row.querySelector('.fg').textContent.includes(FLAGS[want].name) && sd.getElementById('setupAbout').textContent.includes(FLAGS[want].about));
     // Phex: "can we make this a menu with tabs. setup and preview at front page. help and explanations on other tabs"
-    const tabs = [...sd.querySelectorAll('#tabs [data-tab]')], panel = (id) => sd.querySelector(`#start .tab[data-tab="${id}"]`);
+    const tabs = [...sd.querySelectorAll('#tabs [data-tab]:not([hidden])')], panel = (id) => sd.querySelector(`#start .tab[data-tab="${id}"]`);
     const shown = (el) => !!el && !el.hidden && el.getClientRects().length > 0;
     check('the start menu has tabs: Setup first, then How to play, Help and Guide', tabs.map((b) => b.dataset.tab).join() === 'setup,play,help,guide' && tabs[0].classList.contains('on'));
     check('…Setup shows the players a team, the fleets, the preview and Start', ['teamRow', 'setup', 'hero'].every((id) => shown(sd.getElementById(id)) && panel('setup').contains(sd.getElementById(id))) && shown(sd.getElementById('go')));
