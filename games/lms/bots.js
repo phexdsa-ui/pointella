@@ -1,0 +1,122 @@
+// Last Man Standing: the bots that play the other motherships (and your
+// ally). Simple on purpose: every couple of seconds each bot looks round and
+// gives orders with the same commands a person uses (rules.js), so a bot can
+// never do what you can't.
+//
+//   const bots = createBots(game, { aggression })
+//   bots.step(dt)                      every frame, after game.step
+//   bots.answer(help)                  (used by step) allies answer help requests
+
+import { RULES, TYPES } from './rules.js';
+
+export function createBots(g, opts = {}) {
+  const mem = new Map();
+  const rand = g.rand;
+  const aggression = opts.aggression ?? 1;
+  const power = (f) => f.ships * TYPES[f.type].atk * TYPES[f.type].hp;
+  const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  function idle(p) {
+    return p.fleets.filter((f) => f.ships > 0 && !f.battle && f.retreat <= 0 &&
+      ((f.state === 'home' && f.ships >= RULES.cap * 0.7) || f.state === 'hold'));
+  }
+
+  function teleportStart(p) {
+    for (let k = 0; k < 20; k++) {
+      const a = Math.atan2(p.y, p.x) + (rand() - 0.5) * 1.2, r = 1300 + rand() * 800;
+      if (g.teleport(p.id, Math.cos(a) * r, Math.sin(a) * r).ok) return true;
+    }
+    return false;
+  }
+
+  function answerHelps(p, m, free) {
+    for (const h of g.helps) {
+      if (h.id <= m.seenHelp) continue;
+      m.seenHelp = h.id;
+      if (h.team !== p.team || h.from === p.id || !free.length) continue;
+      const n = Math.min(free.length, h.kind === 'defend' ? 2 : 2);
+      const go = free.splice(0, n).map((f) => f.id);
+      const atMs = g.battles.find((b) => b.ms === h.from);
+      if (h.kind === 'defend') g.send(p.id, go, atMs ? { kind: 'battle', id: atMs.id } : { kind: 'ms', id: h.from });
+      else {
+        const near = g.battles.find((b) => Math.hypot(b.x - h.x, b.y - h.y) < 300);
+        const ms = g.players.find((q) => g.hostile(q.id, p.id) && !q.defeated && Math.hypot(q.x - h.x, q.y - h.y) < 250);
+        g.send(p.id, go, near ? { kind: 'battle', id: near.id } : ms ? { kind: 'ms', id: ms.id } : { kind: 'point', x: h.x, y: h.y });
+      }
+      g.events.push({ T: g.T, type: 'helpAnswer', pid: p.id, to: h.from, help: h.id, n: go.length });
+    }
+  }
+
+  function think(p, m) {
+    const free = idle(p);
+    answerHelps(p, m, free);
+    const home = g.battles.find((b) => b.ms === p.id);
+    // under attack: call for help once, pull fleets home
+    if (home) {
+      if (m.helpFor !== home.id) { m.helpFor = home.id; g.help(p.id, 'defend', p.x, p.y); }
+      const out = free.filter((f) => f.state === 'hold');
+      if (out.length) g.send(p.id, out.map((f) => f.id), { kind: 'battle', id: home.id });
+    }
+    // shield up when enemies come close
+    const threat = g.fleets.filter((f) => g.hostile(f.owner, p.id) && f.state === 'move' && d(f, p) < 700);
+    if (!home && threat.length && !p.shieldOn && g.T >= p.shieldReady && rand() < 0.5) g.shield(p.id);
+    // in battle: skills, and run when it goes badly
+    const fighting = p.fleets.filter((f) => f.battle);
+    if (fighting.length >= 2 && !p.fortifyUsed && rand() < 0.3) g.fortify(p.id);
+    if (fighting.length >= 3 && !p.doubleUsed && rand() < 0.3) g.double(p.id);
+    for (const f of fighting) {
+      if (f.state === 'home' || f.retreat > 0) continue;
+      const b = g.B(f.battle);
+      if (!b) continue;
+      const mine = g.fleets.filter((o) => o.battle === b.id && !g.hostile(o.owner, p.id)).reduce((s, o) => s + power(o), 0);
+      const theirs = g.fleets.filter((o) => o.battle === b.id && g.hostile(o.owner, p.id)).reduce((s, o) => s + power(o), 0);
+      if (f.ships < f.start * 0.75 && theirs > mine * 1.4 && rand() < 0.5) g.retreat(p.id, f.id);
+    }
+    // worn fleets out in the open go home to fill up
+    for (const f of p.fleets) if (f.state === 'hold' && f.ships < RULES.cap * 0.5) g.send(p.id, [f.id], { kind: 'home' });
+    let left = idle(p);
+    if (!left.length) return;
+    // a big push on a mothership now and then
+    m.push -= 2;
+    if (m.push <= 0 && left.length >= 3 && g.T > 60 / aggression) {
+      m.push = (35 + rand() * 30) / aggression;
+      const foes = g.players.filter((q) => g.hostile(q.id, p.id) && !q.defeated).sort((a, b) => d(a, p) + a.hull * 3 - d(b, p) - b.hull * 3);
+      const t = foes[0];
+      if (t) {
+        if (t.shieldOn && g.T >= p.breakerReady) g.breaker(p.id, t.id);
+        if (!t.shieldOn) { const go = left.slice(0, 3).map((f) => f.id); g.send(p.id, go, { kind: 'ms', id: t.id }); left = left.slice(3); }
+      }
+    }
+    for (const f of left) {
+      if (rand() > 0.35 * aggression) continue;
+      // join a friend's fight close by
+      const friend = g.battles.find((b) => d(b, f) < 1200 && g.fleets.some((o) => o.battle === b.id && !g.hostile(o.owner, p.id)) &&
+        g.fleets.some((o) => o.battle === b.id && g.hostile(o.owner, p.id)));
+      if (friend) { g.send(p.id, [f.id], { kind: 'battle', id: friend.id }); continue; }
+      // hunt a fleet we beat
+      const prey = g.fleets.filter((o) => g.hostile(o.owner, p.id) && o.state !== 'home' && o.ships > 0 && d(o, f) < 1300)
+        .sort((a, b) => (TYPES[f.type].beats === b.type) - (TYPES[f.type].beats === a.type) || d(a, f) - d(b, f))[0];
+      if (prey && (TYPES[f.type].beats === prey.type || prey.ships < f.ships * 0.8)) { g.send(p.id, [f.id], { kind: 'fleet', id: prey.id }); continue; }
+      // fetch a bonus
+      const bonus = g.bonuses.filter((b) => b.active && d(b, f) < 1600).sort((a, b) => d(a, f) - d(b, f))[0];
+      if (bonus && rand() < 0.5) { g.send(p.id, [f.id], { kind: 'bonus', id: bonus.id }); continue; }
+      // otherwise drift back home
+      if (f.state === 'hold' && rand() < 0.3) g.send(p.id, [f.id], { kind: 'home' });
+    }
+  }
+
+  return {
+    step(dt) {
+      for (const p of g.players) {
+        if (!p.bot) continue;
+        let m = mem.get(p.id);
+        if (!m) mem.set(p.id, (m = { t: 0.5 + rand() * 2, tp: 1 + rand() * 4, seenHelp: 0, push: 20 + rand() * 30, helpFor: null }));
+        if (m.tp != null && g.T >= m.tp) { m.tp = null; teleportStart(p); }
+        m.t -= dt;
+        if (m.t > 0) continue;
+        m.t = 1.6 + rand() * 0.8;
+        think(p, m);
+      }
+    },
+  };
+}

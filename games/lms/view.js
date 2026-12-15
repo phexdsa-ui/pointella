@@ -1,0 +1,407 @@
+// Last Man Standing: drawing the game on a 2D canvas, all of it dots.
+// The ground is the Pointella playfield (games/playfield.js) laid over the
+// whole round map: fleets part it as they fly, battles ring it, a mothership
+// going down cracks it, double points throb it gold. Ships fly in their
+// type's constellation and show their effect (Darts swarm, Lances charge and
+// fire dotted volleys, Wards pulse a ring). Motherships are turning rings of
+// dots, like the dice's dot looks; a shield is a dotted bubble, a beaten one
+// burns.
+//
+//   const view = createView(canvas, game, { me })
+//   view.cam = { x, y, z }        z: CSS px per world unit
+//   view.frame(dt)                drains game.events into the field, draws
+//   view.toWorld(sx, sy) / view.toScreen(wx, wy)
+//   view.selected                 Set of fleet ids drawn with the blue halo
+//   view.field                    the playfield
+
+import { createPlayfield } from '../playfield.js';
+import { TYPES, TEAMS, RULES, BONUS_KINDS, effectAt } from './rules.js';
+import { BRAND } from '../../ui/brand.js';
+
+const C = BRAND.color;
+const BLUE = C.dot;
+
+export const teamColor = (t) => TEAMS[t]?.color ?? C.ink;
+
+// Where ship i of n sits in its fleet's constellation (forward is +x).
+export function formation(type, i, n) {
+  if (type === 'dart') {           // an arrowhead: rows of 1, 2, 3, ...
+    let row = 0, first = 0;
+    while (first + row + 1 <= i) { first += row + 1; row++; }
+    return [14 - row * 8, (i - first - row / 2) * 8];
+  }
+  if (type === 'lance') {          // a block four wide
+    const row = Math.floor(i / 4), col = i % 4;
+    return [16 - row * 8, (col - 1.5) * 7];
+  }
+  const a = (i / Math.max(1, n)) * Math.PI * 2, r = 10 + n * 0.7;   // a ring
+  return [Math.cos(a) * r, Math.sin(a) * r];
+}
+
+export function createView(canvas, g, opts = {}) {
+  const me = opts.me ?? 0;
+  const R = RULES.mapR;
+  const ctx = canvas.getContext('2d');
+  const field = createPlayfield({ x0: -R, y0: -R, x1: R, y1: R, spacing: 75, level: opts.level ?? 'calm' });
+  const inside = [];
+  for (let i = 0; i < field.n; i++) if (Math.hypot(field.homeX[i], field.homeY[i]) < R - 20) inside.push(i);
+  // rocks are clusters of dots
+  const rockDots = g.rocks.map((r) => {
+    const pts = [], n = Math.round(r.r * r.r / 90);
+    for (let k = 0; k < n; k++) { const a = g.rand() * 6.283, d = Math.sqrt(g.rand()) * r.r; pts.push(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d, 2 + g.rand() * 4); }
+    return pts;
+  });
+  const last = new Map();   // fleet id -> last position (for the wake)
+  const marks = [];         // short-lived rings and streams drawn over the field: { x, y, t, life, color, kind }
+  let W = 0, H = 0, dpr = 1, T = 0;
+  const view = {
+    cam: { x: 0, y: 0, z: 0.2 }, selected: new Set(), field, marks, hover: null,
+    get size() { return { W, H }; },
+  };
+  const P = view.cam;
+  view.toWorld = (sx, sy) => ({ x: (sx - W / 2) / P.z + P.x, y: (sy - H / 2) / P.z + P.y });
+  view.toScreen = (wx, wy) => ({ x: (wx - P.x) * P.z + W / 2, y: (wy - P.y) * P.z + H / 2 });
+  view.fit = () => { P.x = 0; P.y = 0; P.z = Math.min(W, H) / (2 * R + 200); };
+  view.minZ = () => Math.min(W, H) / (2 * R + 600);
+
+  function resize() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = canvas.clientWidth; H = canvas.clientHeight;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  }
+  view.resize = resize;
+  resize();
+
+  const mark = (m) => { marks.push({ t: 0, life: 1, ...m }); if (marks.length > 120) marks.shift(); };
+
+  // what happened -> the field and the marks
+  function events() {
+    for (const e of g.events) {
+      const col = e.team != null ? teamColor(e.team) : BLUE;
+      switch (e.type) {
+        case 'battle': field.impact(e.x, e.y, 0.7, '#eaf0ff'); mark({ x: e.x, y: e.y, kind: 'ring', color: '#eaf0ff', r: 160, life: 0.8 }); break;
+        case 'kill': field.impact(e.x, e.y, Math.min(0.5, 0.15 + e.ships * 0.06), col); mark({ x: e.x, y: e.y, kind: 'pop', color: col, n: e.ships, life: 0.6, mult: e.mult, pts: e.pts }); break;
+        case 'beaten': field.stream(e.fx, e.fy, e.x, e.y, col, 0.9); mark({ x: e.fx, y: e.fy, kind: 'ring', color: C.bad, r: 90, life: 0.7 }); break;
+        case 'retreatStart': mark({ x: e.x, y: e.y, kind: 'gather', color: col, life: RULES.retreatS, fid: e.fid }); break;
+        case 'retreat': field.stream(e.fx, e.fy, e.x, e.y, col, 0.8); field.impact(e.x, e.y, 0.4, col); break;
+        case 'teleport': field.swirl(e.fx, e.fy, col, 1.2); field.impact(e.x, e.y, 1, col); mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 260, life: 1 }); break;
+        case 'shield': field.impact(e.x, e.y, 0.6, C['mood-sky']); break;
+        case 'shieldDown': mark({ x: e.x, y: e.y, kind: 'shards', color: C['mood-sky'], life: 0.9 }); break;
+        case 'breaker': field.stream(e.fx, e.fy, e.x, e.y, C['mood-coral'], 1); field.impact(e.x, e.y, 0.9, C['mood-coral']); break;
+        case 'msDown': field.crack(e.x, e.y, C.bad); break;
+        case 'burn': field.impact(e.x, e.y, 0.8, C['mood-coral']); break;
+        case 'double': if (g.P(e.pid).team === g.P(me).team) field.burst(e.x, e.y, C['mood-amber']); else field.impact(e.x, e.y, 0.8, C['mood-amber']); break;
+        case 'fortify': field.impact(e.x, e.y, 0.8, C['mood-mint']); break;
+        case 'pickup': field.swirl(e.x, e.y, col, 1); mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 140, life: 0.8 }); break;
+        case 'bonusBack': field.impact(e.x, e.y, 0.5, C['mood-amber']); break;
+        case 'boost': mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 60, life: 0.4 }); break;
+        case 'help': mark({ x: e.x, y: e.y, kind: 'help', color: col, life: 2.5 }); break;
+        case 'order': mark({ x: e.x, y: e.y, kind: 'ring', color: BLUE, r: 70, life: 0.5 }); break;
+        case 'over': { const p = g.players.find((q) => q.team === e.winner); if (p) field.burst(p.x, p.y, C['mood-amber']); break; }
+        default: break;
+      }
+    }
+    g.events.length = 0;
+  }
+
+  // ---------- drawing ----------
+  const dotPath = (x, y, r) => { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 6.2832); };
+  const S = (x, y) => [(x - P.x) * P.z + W / 2, (y - P.y) * P.z + H / 2];
+  const onScreen = (sx, sy, m = 40) => sx > -m && sy > -m && sx < W + m && sy < H + m;
+  const alpha = (hex, a) => { const v = parseInt(hex.slice(1), 16); return `rgba(${v >> 16 & 255},${v >> 8 & 255},${v & 255},${a})`; };
+
+  function drawField() {
+    const { px, py, al, lit, lr, lg, lb } = field.out;
+    const r = Math.max(0.7, 75 * P.z * 0.08);
+    ctx.fillStyle = 'rgba(42,61,107,0.55)';
+    ctx.beginPath();
+    const hot = new Map();
+    for (const i of inside) {
+      const [sx, sy] = S(px[i], py[i]);
+      if (!onScreen(sx, sy, 10)) continue;
+      if (lit[i] > 0.03 || al[i] < 0.97) {
+        if (al[i] < 0.03) continue;
+        const L = Math.min(5, Math.round(lit[i] * 5)), A = Math.min(4, Math.round(al[i] * 4));
+        const key = ((Math.round(lr[i] * 7) * 8 + Math.round(lg[i] * 7)) * 8 + Math.round(lb[i] * 7)) * 64 + L * 8 + A;
+        let l = hot.get(key); if (!l) hot.set(key, (l = [])); l.push(sx, sy);
+        continue;
+      }
+      dotPath(sx, sy, r);
+    }
+    ctx.fill();
+    for (const [key, l] of hot) {
+      const A = (key & 7) / 4, L = ((key >> 3) & 7) / 5, c = key >> 6;
+      const cr = (c >> 6) / 7, cg = ((c >> 3) & 7) / 7, cb = (c & 7) / 7, u = Math.min(1, L * 1.4 + (L > 0 ? 0.35 : 0));
+      const rad = r * (1 + L * 1.4);
+      ctx.fillStyle = `rgba(${Math.round((0.16 + (cr - 0.16) * u) * 255)},${Math.round((0.24 + (cg - 0.24) * u) * 255)},${Math.round((0.42 + (cb - 0.42) * u) * 255)},${(0.55 + L * 0.45) * A})`;
+      ctx.beginPath();
+      for (let k = 0; k < l.length; k += 2) dotPath(l[k], l[k + 1], rad);
+      ctx.fill();
+    }
+  }
+
+  function dottedCircle(x, y, r, color, { step = 14, size = 1.6, spin = 0, a = 1 } = {}) {
+    const [sx, sy] = S(x, y), rr = r * P.z;
+    if (!onScreen(sx, sy, rr + 20)) return;
+    const n = Math.max(12, Math.min(260, Math.round((6.283 * rr) / step)));
+    ctx.fillStyle = a < 1 ? alpha(color, a) : color;
+    ctx.beginPath();
+    for (let k = 0; k < n; k++) { const t = (k / n) * 6.283 + spin; dotPath(sx + Math.cos(t) * rr, sy + Math.sin(t) * rr, size); }
+    ctx.fill();
+  }
+  function dottedLine(ax, ay, bx, by, color, { step = 10, size = 1.4, a = 1, off = 0 } = {}) {
+    const [x0, y0] = S(ax, ay), [x1, y1] = S(bx, by), l = Math.hypot(x1 - x0, y1 - y0);
+    const n = Math.min(300, Math.floor(l / step));
+    ctx.fillStyle = a < 1 ? alpha(color, a) : color;
+    ctx.beginPath();
+    for (let k = 0; k <= n; k++) { const t = n ? ((k + off) % (n + 1)) / n : 0; dotPath(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, size); }
+    ctx.fill();
+  }
+
+  function drawMap() {
+    dottedCircle(0, 0, R, C['rim-strong'], { step: 9, size: 1.6, spin: T * 0.01 });
+    // no-teleport rings round the bonuses
+    for (const z of g.zones) dottedCircle(z.x, z.y, z.r, C['mood-amber'], { step: 12, size: 1.2, a: 0.45, spin: -T * 0.05 });
+    // rocks
+    ctx.fillStyle = 'rgba(88,120,184,0.75)';
+    ctx.beginPath();
+    g.rocks.forEach((r, k) => {
+      const [sx, sy] = S(r.x, r.y);
+      if (!onScreen(sx, sy, r.r * P.z + 10)) return;
+      const pts = rockDots[k];
+      for (let i = 0; i < pts.length; i += 3) { const [x, y] = S(pts[i], pts[i + 1]); dotPath(x, y, Math.max(0.6, pts[i + 2] * P.z)); }
+    });
+    ctx.fill();
+    // bonuses: a gem of turning dots
+    for (const b of g.bonuses) {
+      const [sx, sy] = S(b.x, b.y);
+      if (!onScreen(sx, sy, 60)) continue;
+      const r = Math.max(6, 34 * P.z);
+      if (b.active) {
+        ctx.fillStyle = alpha(C['mood-amber'], 0.2);
+        ctx.beginPath(); dotPath(sx, sy, r * 1.8); ctx.fill();
+        ctx.fillStyle = C['mood-amber'];
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) { const t = k / 8 * 6.283 + T * 1.5; dotPath(sx + Math.cos(t) * r, sy + Math.sin(t) * r, Math.max(1.2, r * 0.13)); }
+        ctx.fill();
+        ctx.font = `600 ${Math.max(11, r * 1.1)}px Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(BONUS_KINDS[b.kind].icon, sx, sy + 1);
+      } else {
+        dottedCircle(b.x, b.y, 34, C['ink-muted'], { step: 8, size: 1, a: 0.4 });
+        ctx.font = `500 ${Math.max(10, r * 0.6)}px Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = C['ink-muted'];
+        ctx.fillText(String(Math.max(0, Math.ceil(b.back - g.T))), sx, sy);
+      }
+    }
+  }
+
+  function drawMotherships() {
+    for (const p of g.players) {
+      const [sx, sy] = S(p.x, p.y);
+      const r = Math.max(10, 48 * P.z);
+      if (!onScreen(sx, sy, r * 4)) continue;
+      const col = teamColor(p.team);
+      const dead = p.defeated;
+      // glow: only your own carries the face's blue
+      if (p.id === me) { ctx.fillStyle = 'rgba(64,140,255,0.16)'; ctx.beginPath(); dotPath(sx, sy, r * 2.1); ctx.fill(); }
+      // rings of dots turning opposite ways
+      const rings = [[r, 22, 0.6], [r * 0.66, 14, -0.9], [r * 0.34, 7, 1.4]];
+      for (const [rr, n, spd] of rings) {
+        ctx.fillStyle = dead ? alpha(col, 0.35) : col;
+        ctx.beginPath();
+        for (let k = 0; k < n; k++) {
+          let t = k / n * 6.283 + T * spd * (dead ? 0.15 : 1);
+          let q = rr;
+          if (dead) { q *= 1 + 0.12 * Math.sin(k * 7.1); t += Math.sin(k * 3.3) * 0.08; }
+          dotPath(sx + Math.cos(t) * q, sy + Math.sin(t) * q, Math.max(1, r * 0.075));
+        }
+        ctx.fill();
+      }
+      ctx.fillStyle = dead ? '#3a2a2a' : (p.id === me ? BLUE : col);
+      ctx.beginPath(); dotPath(sx, sy, r * 0.16); ctx.fill();
+      // hull: an arc of dots outside, lit for what is left
+      if (!dead) {
+        const n = 30, lit = Math.round((p.hull / RULES.hull) * n);
+        for (let k = 0; k < n; k++) {
+          const t = -Math.PI / 2 + k / n * 6.283;
+          ctx.fillStyle = k < lit ? (p.hull < RULES.hull * 0.3 ? C.bad : C['mood-mint']) : 'rgba(42,61,107,0.8)';
+          ctx.beginPath(); dotPath(sx + Math.cos(t) * r * 1.28, sy + Math.sin(t) * r * 1.28, Math.max(0.9, r * 0.05)); ctx.fill();
+        }
+      }
+      // shield bubble
+      if (p.shieldOn) {
+        dottedCircle(p.x, p.y, 150, C['mood-sky'], { step: 9, size: 1.8, spin: T * 0.4, a: 0.65 + 0.25 * Math.sin(T * 4) });
+        dottedCircle(p.x, p.y, 135, C['mood-sky'], { step: 14, size: 1.1, spin: -T * 0.3, a: 0.35 });
+      }
+      // fortify: mint dots round its fleets' home
+      if (g.T < p.fortifyUntil) dottedCircle(p.x, p.y, 105, C['mood-mint'], { step: 7, size: 1.3, spin: T, a: 0.7 });
+      // beaten: smoulders; after its one scoring fight, burns
+      if (dead) {
+        const burn = p.lastStand === 'spent', n = burn ? 26 : 8;
+        for (let k = 0; k < n; k++) {
+          const ph = (T * (burn ? 0.9 : 0.5) + k * 0.37) % 1;
+          const x = sx + Math.sin(k * 12.9 + T * 0.7) * r * 0.7, y = sy - ph * r * (burn ? 2.2 : 1.2) + r * 0.3;
+          ctx.fillStyle = alpha(ph < 0.4 ? C['mood-amber'] : (ph < 0.7 ? C['mood-coral'] : C.bad), (1 - ph) * (burn ? 0.95 : 0.5));
+          ctx.beginPath(); dotPath(x, y, Math.max(1, r * (burn ? 0.12 : 0.08) * (1 - ph * 0.6))); ctx.fill();
+        }
+        if (p.lastStand === 'armed' || p.lastStand === 'using') dottedCircle(p.x, p.y, 70, C['mood-amber'], { step: 10, size: 1.4, spin: T * 2, a: 0.5 + 0.4 * Math.sin(T * 6) });
+      }
+      // name
+      ctx.font = `500 ${Math.max(10, Math.min(14, r * 0.42))}px Fredoka, system-ui`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillStyle = p.id === me ? C.ink : alpha(col, 0.9);
+      ctx.fillText(p.id === me ? 'You' : p.name, sx, sy + r * 1.5 + 2);
+    }
+  }
+
+  function drawBattles() {
+    for (const b of g.battles) {
+      dottedCircle(b.x, b.y, 115, '#eaf0ff', { step: 10, size: 1.3, spin: b.t * 0.7, a: 0.35 + 0.15 * Math.sin(b.t * 5) });
+      // sparks
+      const [sx, sy] = S(b.x, b.y);
+      ctx.fillStyle = 'rgba(234,240,255,0.8)';
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) { const t = k * 2.4 + b.t * 3, d = (Math.sin(b.t * 7 + k * 5) * 0.5 + 0.5) * 70 * P.z; dotPath(sx + Math.cos(t) * d, sy + Math.sin(t) * d, 1.3); }
+      ctx.fill();
+    }
+  }
+
+  function drawFleets() {
+    const zr = Math.max(1.3, 5 * P.z);
+    for (const f of g.fleets) {
+      if (f.ships <= 0) continue;
+      const owner = g.P(f.owner);
+      const col = teamColor(owner.team);
+      const [sx, sy] = S(f.x, f.y);
+      if (!onScreen(sx, sy, 80)) continue;
+      const fx = f.battle ? effectAt(f.type, f.fx) : effectAt(f.type, T + f.idx * 0.7);
+      const fight = !!f.battle;
+      const n = Math.min(f.ships, RULES.cap);
+      const docked = f.state === 'home' && !f.battle;
+      const sc = Math.max(P.z, 0.06) * (f.state === 'home' ? 0.45 : 1);
+      const cos = f.hx, sin = f.hy;
+      // the order line (yours only)
+      if (f.owner === me && f.state === 'move' && f.path?.length) {
+        let ax = f.x, ay = f.y;
+        for (const w of f.path) { dottedLine(ax, ay, w.x, w.y, BLUE, { step: 9, size: 1, a: 0.35, off: (T * 3) % 1 }); ax = w.x; ay = w.y; }
+      }
+      // halo when selected
+      if (view.selected.has(f.id)) { ctx.fillStyle = 'rgba(64,140,255,0.22)'; ctx.beginPath(); dotPath(sx, sy, Math.max(16, 44 * sc)); ctx.fill(); }
+      // ships
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        let [lx, ly] = formation(f.type, i, n);
+        if (f.type === 'dart' && fx.on) { lx += Math.sin(T * 23 + i * 1.7) * 5; ly += Math.cos(T * 19 + i * 2.3) * 5; }
+        if (f.type === 'ward') { const k = fx.on ? 1 + 0.25 * Math.sin(fx.k * Math.PI) : 1; lx *= k; ly *= k; }
+        const x = sx + (lx * cos - ly * sin) * sc * 1.4, y = sy + (lx * sin + ly * cos) * sc * 1.4;
+        dotPath(x, y, zr);
+      }
+      ctx.fill();
+      if (docked) continue;   // at home: just the little constellation
+      // effects
+      if (f.type === 'dart' && fx.on && (fight || f.state === 'move')) {
+        ctx.fillStyle = alpha(col, 0.35);
+        ctx.beginPath();
+        for (let i = 0; i < n; i += 2) { const [lx, ly] = formation('dart', i, n); const x = sx + ((lx - 16) * cos - ly * sin) * sc * 1.4, y = sy + ((lx - 16) * sin + ly * cos) * sc * 1.4; dotPath(x, y, zr * 0.6); }
+        ctx.fill();
+      }
+      if (f.type === 'lance') {
+        // charge: the column's nose glows brighter; volley: a dotted beam into the fight
+        const glow = fight ? (fx.on ? 1 : fx.k) : 0.2;
+        ctx.fillStyle = alpha('#ffffff', 0.25 + 0.6 * glow);
+        ctx.beginPath(); dotPath(sx + cos * 24 * sc * 1.4, sy + sin * 24 * sc * 1.4, zr * (1 + glow * 1.5)); ctx.fill();
+        if (fight && fx.on) {
+          const b = g.B(f.battle);
+          if (b) dottedLine(f.x, f.y, b.x + (b.x - f.x) * 0.6, b.y + (b.y - f.y) * 0.6, col, { step: 6, size: 1.6, a: 0.9, off: (T * 8) % 1 });
+        }
+      }
+      if (f.type === 'ward') {
+        const rr = (14 + n * 0.9 + 10) * sc * 1.4 * (fx.on ? 1 + 0.3 * Math.sin(fx.k * Math.PI) : 1);
+        const m = 18;
+        ctx.fillStyle = alpha(C['mood-sky'], fx.on ? 0.85 : 0.25);
+        ctx.beginPath();
+        for (let k = 0; k < m; k++) { const t = k / m * 6.283 + T * 0.8; dotPath(sx + Math.cos(t) * rr, sy + Math.sin(t) * rr, zr * 0.7); }
+        ctx.fill();
+      }
+      if (g.T < f.overUntil) dottedCircle(f.x, f.y, 40, C['mood-amber'], { step: 6, size: 1, spin: T * 3, a: 0.6 });
+      if (g.T < f.boostUntil) {
+        ctx.fillStyle = alpha(col, 0.5);
+        ctx.beginPath();
+        for (let k = 1; k < 7; k++) dotPath(sx - cos * k * 9, sy - sin * k * 9, zr * (1 - k / 8));
+        ctx.fill();
+      }
+      // retreating: dots pulled in, a countdown ring
+      if (f.retreat > 0) {
+        const left = f.retreat / RULES.retreatS, m = 16;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        for (let k = 0; k < Math.ceil(m * left); k++) { const t = -Math.PI / 2 + k / m * 6.283; dotPath(sx + Math.cos(t) * 30, sy + Math.sin(t) * 30, 1.8); }
+        ctx.fill();
+      }
+      // your fleets carry their number
+      if (f.owner === me && f.state !== 'home') {
+        ctx.font = '600 11px Fredoka, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = C.ink;
+        ctx.fillText(String(f.idx + 1), sx, sy - Math.max(14, 34 * sc));
+      }
+    }
+  }
+
+  function drawMarks(dt) {
+    for (let k = marks.length - 1; k >= 0; k--) {
+      const m = marks[k];
+      m.t += dt;
+      if (m.t >= m.life) { marks.splice(k, 1); continue; }
+      const u = m.t / m.life;
+      if (m.kind === 'ring') dottedCircle(m.x, m.y, m.r * (0.3 + u * 0.7), m.color, { step: 10, size: 1.6, a: 1 - u });
+      if (m.kind === 'shards') for (let i = 0; i < 3; i++) dottedCircle(m.x, m.y, 150 + u * 80 + i * 18, m.color, { step: 22 + i * 6, size: 1.5, a: (1 - u) * 0.7, spin: i });
+      if (m.kind === 'help') dottedCircle(m.x, m.y, 90 + Math.sin(u * 18) * 20, m.color, { step: 8, size: 2, a: 1 - u });
+      if (m.kind === 'gather') {
+        const f = g.F(m.fid);
+        if (f && f.retreat > 0) dottedCircle(f.x, f.y, 60 * (1 - u), m.color, { step: 6, size: 1.4, a: 0.8, spin: u * 9 });
+      }
+      if (m.kind === 'pop') {
+        const [sx, sy] = S(m.x, m.y);
+        if (!onScreen(sx, sy)) continue;
+        ctx.fillStyle = alpha(m.color, 1 - u);
+        ctx.beginPath();
+        for (let i = 0; i < 6 + m.n * 2; i++) { const t = i * 2.39, d = u * (18 + i * 2); dotPath(sx + Math.cos(t) * d, sy + Math.sin(t) * d, 1.6 * (1 - u) + 0.4); }
+        ctx.fill();
+        if (m.pts && m.mult !== 1) {
+          ctx.font = '400 13px Bungee, Fredoka, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(m.mult ? `+${m.pts}` : '+0', sx, sy - 14 - u * 16);
+        }
+      }
+    }
+  }
+
+  view.frame = (dt) => {
+    T += dt;
+    if (canvas.clientWidth !== W || canvas.clientHeight !== H) resize();
+    events();
+    for (const f of g.fleets) {
+      const l = last.get(f.id);
+      if (l && f.state === 'move' && dt > 0) {
+        const vx = (f.x - l.x) / dt, vy = (f.y - l.y) / dt;
+        if (vx * vx + vy * vy > 100) {
+          field.wake(f.x, f.y, vx, vy, 40);
+          if (g.T < f.boostUntil) field.trail(f.x, f.y, f.x - l.x, f.y - l.y, teamColor(g.P(f.owner).team));
+        }
+      }
+      if (l) { l.x = f.x; l.y = f.y; } else last.set(f.id, { x: f.x, y: f.y });
+    }
+    field.step(Math.min(dt, 0.05));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = C['night-900'];
+    ctx.fillRect(0, 0, W, H);
+    drawField();
+    drawMap();
+    drawBattles();
+    drawMotherships();
+    drawFleets();
+    drawMarks(dt);
+  };
+
+  return view;
+}

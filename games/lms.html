@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Last Man Standing · Pointella</title>
+<!-- Last Man Standing: Phex's side project, a fleet game on a huge round map
+     of Pointella dots. You and an ally against three teams of bots. Rules:
+     games/lms/rules.js, bots: games/lms/bots.js, drawing: games/lms/view.js,
+     touches and the sidebar: games/lms/ui.js. ?test: no start screen, a
+     fixed seed, window.__lms for tests/test-lms.html. -->
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink);
+    font-family: var(--font-text); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: none; }
+  button { -webkit-tap-highlight-color: transparent; font-family: var(--font-text); }
+  button:focus:not(:focus-visible) { outline: none; }
+  #map { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  /* top: the clock, every team's points, your reserve */
+  #top { position: fixed; top: max(6px, env(safe-area-inset-top)); left: 6px; right: 6px; display: flex; gap: 6px; align-items: center;
+    justify-content: center; flex-wrap: wrap; pointer-events: none; }
+  #top .pt-chip { height: 28px; padding: 0 10px 0 8px; font-size: 13px; background: rgba(10, 14, 31, .88); }
+  #top .pt-chip.me { border-color: var(--dot); box-shadow: var(--glow-dot); }
+  #top .pt-chip.out { opacity: .45; text-decoration: line-through; }
+  #clock { font: 400 14px/1 var(--font-display); color: var(--dot-soft); min-width: 46px; text-align: center; }
+  #reserve { font-size: 12px; color: var(--ink-muted); }
+
+  /* the sidebar: your five fleets */
+  #side { position: fixed; left: max(6px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 6px; padding: 8px 6px; border-radius: var(--radius-lg);
+    background: rgba(10, 14, 31, .82); border: 1px solid var(--rim); box-shadow: var(--lift); }
+  #side .row { display: flex; align-items: center; gap: 4px; }
+  #side .fl { position: relative; width: 50px; height: 50px; border-radius: 50%; border: 2px solid var(--rim-strong);
+    background: var(--night-600); color: var(--ink); padding: 0; display: grid; place-items: center; cursor: pointer; }
+  #side .fl .ic { font-size: 17px; line-height: 1; margin-top: -6px; }
+  #side .fl .n { position: absolute; bottom: 6px; left: 0; right: 0; font: 400 11px/1 var(--font-display); }
+  #side .fl .no { position: absolute; top: -4px; left: -4px; width: 17px; height: 17px; border-radius: 50%; background: var(--night-800);
+    border: 1px solid var(--rim-strong); font: 600 10px/15px var(--font-text); color: var(--ink-muted); }
+  #side .fl.sel { border-color: var(--dot); box-shadow: var(--glow-dot); background: #173062; }
+  #side .fl[data-state=battle] { border-color: var(--bad); }
+  #side .fl[data-state=move] .ic, #side .fl[data-state=hold] .ic { color: var(--dot-soft); }
+  #side .fl.empty { opacity: .45; }
+  #side .st { position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 500 9px/1 var(--font-text);
+    background: var(--night-800); border-radius: 8px; padding: 2px 5px; color: var(--ink-muted); }
+  #side .mini { display: flex; flex-direction: column; gap: 4px; }
+  #side .mini button { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--rim-strong); background: var(--night-700);
+    color: var(--ink); font-size: 13px; padding: 0; position: relative; overflow: hidden; }
+  #side .mini button[disabled] { opacity: .35; }
+  #side .mini button.on { border-color: var(--mood-amber); color: var(--mood-amber); }
+  #all { height: 28px; padding: 0 10px; font-size: 13px; align-self: center; }
+  .cd { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+    background: conic-gradient(rgba(5, 7, 15, .72) calc(var(--left, 0) * 1turn), transparent 0); }
+
+  /* the skills along the bottom */
+  #skills { position: fixed; bottom: max(8px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; gap: 6px;
+    padding: 6px; border-radius: var(--radius-round); background: rgba(10, 14, 31, .88); border: 1px solid var(--rim); box-shadow: var(--lift); }
+  #skills .pt-disc { width: 44px; height: 44px; font-size: 19px; position: relative; overflow: hidden; }
+  #skills .pt-disc small { position: absolute; bottom: 3px; left: 0; right: 0; font: 400 9px/1 var(--font-display); color: var(--ink-muted); }
+  #skills .pt-disc.used { opacity: .3; }
+  #skills .pt-disc.live { border-color: var(--mood-amber); box-shadow: 0 0 14px rgba(255, 209, 102, .5); }
+
+  #hint { position: fixed; top: calc(max(6px, env(safe-area-inset-top)) + 40px); left: 50%; transform: translateX(-50%); pointer-events: none;
+    opacity: 0; transition: opacity .2s; max-width: 86vw; text-align: center; }
+  #hint.on { opacity: 1; }
+  #asks { position: fixed; right: 8px; top: calc(max(6px, env(safe-area-inset-top)) + 80px); display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  #asks .pt-toast { padding: 6px 6px 6px 12px; font-size: 13px; }
+  #asks .pt-btn { height: 32px; padding: 0 12px; font-size: 13px; }
+
+  /* start and end */
+  .screen { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(5, 7, 15, .78); z-index: 5; }
+  .screen[hidden] { display: none; }
+  .screen .pt-panel { width: min(92vw, 420px); max-height: 88vh; overflow: auto; text-align: center; }
+  .screen h1 { margin: 4px 0 8px; font: 400 30px/1.05 var(--font-display); }
+  .screen p { text-align: left; font-size: 14px !important; margin: 6px 0 !important; }
+  .screen .types { display: grid; gap: 6px; margin: 10px 0; text-align: left; }
+  .screen .types .pt-row { padding: 8px 12px; }
+  .screen .rank { display: grid; gap: 6px; margin: 12px 0; }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="top"><span id="clock" class="pt-chip">15:00</span><span id="teams"></span><span id="reserve" class="pt-chip"></span></div>
+<div id="side">
+  <button id="all" class="pt-btn">All</button>
+</div>
+<div id="skills">
+  <button class="pt-disc" id="sk-teleport" title="Teleport: tap it, then the map">🌀<small></small></button>
+  <button class="pt-disc" id="sk-shield" title="Shield: your mothership can't be attacked (ends when you attack)">⛨<small></small></button>
+  <button class="pt-disc" id="sk-breaker" title="Shieldbreaker: tap it, then an enemy mothership">✸<small></small></button>
+  <button class="pt-disc" id="sk-fortify" title="Fortify: your fleets take half the damage for 30 s, once">⬢<small>1x</small></button>
+  <button class="pt-disc" id="sk-double" title="2x points for your fights now, or the next one, once">×2<small>1x</small></button>
+  <button class="pt-disc" id="sk-help" title="Ask your team for help: tap it, then your mothership (defend) or a target (attack)">📣<small></small></button>
+  <button class="pt-disc" id="sk-view" title="See the whole map / back to your mothership">⌖<small></small></button>
+</div>
+<div id="hint" class="pt-toast"><span class="pt-mood" style="color: var(--dot)"></span><span id="hintText"></span></div>
+<div id="asks"></div>
+
+<div class="screen" id="start">
+  <div class="pt-panel">
+    <h1 class="pt-grad">LAST MAN STANDING</h1>
+    <p>You (<b style="color: var(--mood-mint)">Mint</b>) and an ally against three teams. Keep your mothership alive: the last team standing wins, or the most points after 15 minutes.</p>
+    <p><b>Select</b> fleets in the sidebar (or All), then <b>tap the map</b>: an enemy fleet or mothership to attack, a fight to join, a bonus to fetch, your mothership to come home, anywhere to fly there. Drag to look round, pinch to zoom.</p>
+    <div class="types" id="types"></div>
+    <p>A beaten fleet comes home with half its ships. <b>⤺</b> retreats: home in 3 s for 10% of the ships. <b>⚡</b> speeds a fleet up. Ships come home to fill up from the reserve; more arrive every 2 minutes.</p>
+    <p>Your mothership may <b>🌀 teleport</b> once now, then it recharges. Bonuses lie in amber rings where no one can teleport, behind rocks.</p>
+    <button class="pt-btn game" id="go">Start</button>
+  </div>
+</div>
+<div class="screen" id="end" hidden>
+  <div class="pt-panel">
+    <h1 class="pt-grad" id="endTitle">GAME OVER</h1>
+    <div class="rank" id="rank"></div>
+    <button class="pt-btn game" id="again">Play again</button>
+  </div>
+</div>
+<script type="module" src="lms/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,354 @@
+// Last Man Standing: the page (games/lms.html). Touches on the map, the
+// fleet sidebar, the skills, help asks from your team, start and end.
+//
+// Map: drag looks round, pinch (or the wheel) zooms, a tap gives the order
+// for the selected fleets (or, with a skill waiting for a spot, uses it).
+// Sidebar: tap a fleet's disc to select it (several at once), All selects
+// every fleet that can fly; ⚡ boost, ⤺ retreat; hold a disc at home to
+// change its ship type.
+//
+// ?test: no start screen, seed 7, window.__lms = { g, bots, view, ui }.
+// ?seed=N picks the map's seed.
+
+import { createGame, TYPES, TYPE_IDS, TEAMS, RULES } from './rules.js';
+import { createBots } from './bots.js';
+import { createView, teamColor } from './view.js';
+
+const q = new URLSearchParams(location.search);
+const TEST = q.has('test');
+const $ = (id) => document.getElementById(id);
+const ME = 0;
+
+let g, bots, view;
+let running = false, mode = null, speed = 1;
+let hintTimer = 0;
+const seenHelp = new Set();
+
+function newGame(seed) {
+  g = createGame({ seed });
+  bots = createBots(g);
+  if (view) { const cam = view.cam; view = createView($('map'), g, { me: ME }); Object.assign(view.cam, cam); } else view = createView($('map'), g, { me: ME });
+  view.field.wipe(1);
+  focusHome();
+  buildSide();
+  mode = null;
+  seenHelp.clear();
+  $('asks').replaceChildren();
+  if (window.__lms) Object.assign(window.__lms, { g, bots, view });
+}
+
+function focusHome() {
+  const me = g.P(ME);
+  view.resize();
+  const { W, H } = view.size;
+  view.cam.x = me.x * 0.85; view.cam.y = me.y * 0.85;
+  view.cam.z = Math.min(W, H) / 1500;
+}
+
+// ---------- hint pill ----------
+function hint(text, ms = 2200) {
+  $('hintText').textContent = text;
+  $('hint').classList.add('on');
+  clearTimeout(hintTimer);
+  if (ms) hintTimer = setTimeout(() => $('hint').classList.remove('on'), ms);
+}
+const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on'); };
+
+// ---------- the sidebar ----------
+const STATE_WORD = { home: 'home', move: 'flying', hold: 'waiting', battle: 'fight' };
+function buildSide() {
+  const side = $('side');
+  side.querySelectorAll('.row').forEach((r) => r.remove());
+  for (const f of g.P(ME).fleets) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.dataset.fid = f.id;
+    row.innerHTML = `<button class="fl" data-fid="${f.id}"><span class="no">${f.idx + 1}</span><span class="ic"></span><span class="n"></span><span class="st"></span></button>
+      <div class="mini"><button class="boost" title="Speed up">⚡<i class="cd"></i></button><button class="ret" title="Retreat: home in ${RULES.retreatS} s, lose 10%">⤺</button></div>`;
+    side.append(row);
+    const disc = row.querySelector('.fl');
+    let held = null;
+    disc.addEventListener('pointerdown', () => {
+      held = setTimeout(() => { held = 'done'; cycleType(f); }, 550);
+    });
+    const up = () => {
+      if (held === 'done') { held = null; return; }
+      clearTimeout(held); held = null;
+      toggle(f);
+    };
+    disc.addEventListener('pointerup', up);
+    disc.addEventListener('pointercancel', () => { clearTimeout(held); held = null; });
+    disc.addEventListener('click', (e) => e.preventDefault());
+    row.querySelector('.boost').addEventListener('click', () => { const r = g.boost(ME, f.id); if (!r.ok) hint(`Fleet ${f.idx + 1}: ${r.why}`); else hint(`Fleet ${f.idx + 1}: speed up`); });
+    row.querySelector('.ret').addEventListener('click', () => { const r = g.retreat(ME, f.id); if (!r.ok) hint(`Fleet ${f.idx + 1}: ${r.why}`); else hint(`Fleet ${f.idx + 1} retreats: home in ${RULES.retreatS} s`); });
+  }
+  updateSide();
+}
+function toggle(f) {
+  if (view.selected.has(f.id)) view.selected.delete(f.id); else view.selected.add(f.id);
+  if (view.selected.size) hint(`${view.selected.size} selected: tap the map`, 1600);
+  updateSide();
+}
+function cycleType(f) {
+  const next = TYPE_IDS[(TYPE_IDS.indexOf(f.type) + 1) % TYPE_IDS.length];
+  const r = g.setType(ME, f.id, next);
+  hint(r.ok ? `Fleet ${f.idx + 1}: ${TYPES[next].name} · ${TYPES[next].about}` : `Fleet ${f.idx + 1}: ${r.why}`, 3200);
+  updateSide();
+}
+function updateSide() {
+  for (const f of g.P(ME).fleets) {
+    const row = document.querySelector(`#side .row[data-fid="${f.id}"]`);
+    if (!row) continue;
+    const disc = row.querySelector('.fl');
+    disc.classList.toggle('sel', view.selected.has(f.id));
+    disc.classList.toggle('empty', f.ships <= 0);
+    disc.dataset.state = f.retreat > 0 ? 'retreat' : f.battle ? 'battle' : f.state;
+    disc.querySelector('.ic').textContent = TYPES[f.type].icon;
+    disc.querySelector('.ic').style.color = '';
+    disc.querySelector('.n').textContent = f.ships;
+    disc.querySelector('.st').textContent = f.retreat > 0 ? `⤺ ${f.retreat.toFixed(1)}` : f.battle && f.state === 'home' ? 'defend' : STATE_WORD[f.state];
+    disc.title = `Fleet ${f.idx + 1}: ${f.ships} ${TYPES[f.type].name}`;
+    const b = row.querySelector('.boost'), cdLeft = Math.max(0, f.boostReady - g.T) / RULES.boostCd;
+    b.querySelector('.cd').style.setProperty('--left', cdLeft.toFixed(3));
+    b.disabled = f.state === 'home' || f.state === 'battle';
+    b.classList.toggle('on', g.T < f.boostUntil);
+    const r = row.querySelector('.ret');
+    r.disabled = f.state === 'home' || f.retreat > 0;
+  }
+}
+$('all').addEventListener('click', () => {
+  const can = g.P(ME).fleets.filter((f) => f.ships > 0 && !f.battle && f.retreat <= 0);
+  const allOn = can.length && can.every((f) => view.selected.has(f.id));
+  view.selected.clear();
+  if (!allOn) for (const f of can) view.selected.add(f.id);
+  hint(allOn ? 'None selected' : `${view.selected.size} selected: tap the map`, 1600);
+  updateSide();
+});
+
+// ---------- skills ----------
+function setMode(m, text) {
+  mode = mode === m ? null : m;
+  document.querySelectorAll('#skills .pt-disc').forEach((b) => b.classList.toggle('on', b.id === `sk-${mode}`));
+  if (mode) hint(text, 0); else unhint();
+}
+$('sk-teleport').addEventListener('click', () => {
+  const p = g.P(ME);
+  if (g.T < p.tpReady) { hint(`Teleport ready in ${Math.ceil(p.tpReady - g.T)} s`); return; }
+  setMode('teleport', 'Tap the map: where your mothership goes');
+});
+$('sk-shield').addEventListener('click', () => { const r = g.shield(ME); hint(r.ok ? `Shield up for ${RULES.shieldS} s: it drops when you start an attack` : `Shield: ${r.why}`, 3000); });
+$('sk-breaker').addEventListener('click', () => {
+  const p = g.P(ME);
+  if (g.T < p.breakerReady) { hint(`Shieldbreaker ready in ${Math.ceil(p.breakerReady - g.T)} s`); return; }
+  setMode('breaker', 'Tap a shielded enemy mothership');
+});
+$('sk-fortify').addEventListener('click', () => { const r = g.fortify(ME); hint(r.ok ? `Fortify: your fleets take half the damage for ${RULES.fortifyS} s` : `Fortify: ${r.why}`, 3000); });
+$('sk-double').addEventListener('click', () => { const r = g.double(ME); hint(r.ok ? (r.now ? `2x points in your ${r.now} fight${r.now > 1 ? 's' : ''}` : '2x points in your next fight') : `2x: ${r.why}`, 3000); });
+$('sk-help').addEventListener('click', () => setMode('help', 'Tap your mothership (defend me) or a target (attack there)'));
+let wide = false;
+$('sk-view').addEventListener('click', () => { wide = !wide; if (wide) view.fit(); else focusHome(); });
+
+function updateSkills() {
+  const p = g.P(ME);
+  const cd = (id, ready, total) => {
+    const b = $(id), left = Math.max(0, ready - g.T);
+    b.querySelector('small').textContent = left > 0 ? Math.ceil(left) : '';
+    b.style.background = left > 0 ? `conic-gradient(rgba(5,7,15,.7) ${left / total}turn, var(--night-600) 0)` : '';
+  };
+  cd('sk-teleport', p.tpReady, RULES.teleportCd);
+  cd('sk-breaker', p.breakerReady, RULES.breakerCd);
+  if (p.shieldOn) { $('sk-shield').querySelector('small').textContent = Math.ceil(p.shieldUntil - g.T); $('sk-shield').style.background = ''; } else cd('sk-shield', p.shieldReady, RULES.shieldCd);
+  $('sk-shield').classList.toggle('live', p.shieldOn);
+  $('sk-fortify').classList.toggle('used', p.fortifyUsed && g.T >= p.fortifyUntil);
+  $('sk-fortify').classList.toggle('live', g.T < p.fortifyUntil);
+  $('sk-double').classList.toggle('used', p.doubleUsed && !p.double);
+  $('sk-double').classList.toggle('live', !!p.double);
+}
+
+// ---------- top bar ----------
+function updateTop() {
+  const left = Math.max(0, RULES.gameS - g.T);
+  $('clock').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+  const mine = g.P(ME).team;
+  const html = TEAMS.filter((t) => g.players.some((p) => p.team === t.id)).map((t) => {
+    const out = g.players.filter((p) => p.team === t.id).every((p) => p.defeated);
+    return `<span class="pt-chip${t.id === mine ? ' me' : ''}${out ? ' out' : ''}" data-team="${t.id}"><span class="pt-mood" style="color:${t.color}"></span>${g.teamPoints(t.id)}</span>`;
+  }).join(' ');
+  if ($('teams').innerHTML !== html) $('teams').innerHTML = html;
+  const p = g.P(ME);
+  $('reserve').textContent = `▣ ${p.reserve} · +${RULES.replenishN} in ${Math.ceil(p.nextShips - g.T)} s`;
+}
+
+// ---------- help asks from your team ----------
+function updateAsks() {
+  for (const h of g.helps) {
+    if (seenHelp.has(h.id)) continue;
+    seenHelp.add(h.id);
+    if (h.from === ME || h.team !== g.P(ME).team) continue;
+    const who = g.P(h.from);
+    const el = document.createElement('div');
+    el.className = 'pt-toast ask';
+    el.innerHTML = `<span class="pt-mood" style="color:${teamColor(who.team)}"></span><span>${who.name}: ${h.kind === 'defend' ? 'help, we are attacked!' : 'attack with us!'}</span><button class="pt-btn primary">Send</button>`;
+    el.querySelector('button').addEventListener('click', () => {
+      const ids = view.selected.size ? [...view.selected] : g.P(ME).fleets.filter((f) => f.state === 'home' && f.ships > 0 && !f.battle).map((f) => f.id);
+      const atMs = g.battles.find((b) => b.ms === h.from);
+      const r = g.send(ME, ids, h.kind === 'defend' ? (atMs ? { kind: 'battle', id: atMs.id } : { kind: 'ms', id: h.from }) : { kind: 'point', x: h.x, y: h.y });
+      hint(r.ok ? `${r.sent} fleet${r.sent > 1 ? 's' : ''} on the way` : r.why);
+      el.remove();
+    });
+    $('asks').append(el);
+    setTimeout(() => el.remove(), 10000);
+  }
+}
+
+// ---------- taps on the map ----------
+function nearest(list, w, r) {
+  let best = null, bd = r;
+  for (const o of list) { const d = Math.hypot(o.x - w.x, o.y - w.y); if (d < bd) { bd = d; best = o; } }
+  return best;
+}
+// What a tap at world point w means.
+export function targetAt(w) {
+  const z = view.cam.z, px = (n) => Math.max(n, 26 / z);
+  const ms = nearest(g.players, w, px(90));
+  if (ms) return ms.id === ME ? { kind: 'home' } : { kind: 'ms', id: ms.id };
+  const fl = nearest(g.fleets.filter((f) => f.ships > 0 && f.state !== 'home' && g.hostile(f.owner, ME)), w, px(55));
+  if (fl) return fl.battle ? { kind: 'battle', id: fl.battle } : { kind: 'fleet', id: fl.id };
+  const b = nearest(g.battles, w, px(130));
+  if (b) return { kind: 'battle', id: b.id };
+  const bonus = nearest(g.bonuses.filter((x) => x.active), w, px(70));
+  if (bonus) return { kind: 'bonus', id: bonus.id };
+  return { kind: 'point', x: w.x, y: w.y };
+}
+const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', point: 'flying there' };
+
+function tapMap(sx, sy) {
+  const w = view.toWorld(sx, sy);
+  if (mode === 'teleport') {
+    const r = g.teleport(ME, w.x, w.y);
+    hint(r.ok ? `Teleported. Next one in ${RULES.teleportCd} s` : `Teleport: ${r.why}`, 2600);
+    if (r.ok) setMode(null);
+    return;
+  }
+  if (mode === 'breaker') {
+    const t = nearest(g.players.filter((p) => g.hostile(p.id, ME)), w, Math.max(120, 30 / view.cam.z));
+    const r = t ? g.breaker(ME, t.id) : { ok: false, why: 'tap an enemy mothership' };
+    hint(r.ok ? `${t.name}'s shield is down` : `Shieldbreaker: ${r.why}`);
+    if (r.ok) setMode(null);
+    return;
+  }
+  if (mode === 'help') {
+    const mine = Math.hypot(w.x - g.P(ME).x, w.y - g.P(ME).y) < Math.max(140, 30 / view.cam.z);
+    g.help(ME, mine ? 'defend' : 'attack', w.x, w.y);
+    hint(mine ? 'Asked your team to defend you' : 'Asked your team to attack there');
+    setMode(null);
+    return;
+  }
+  // own fleet out on the map: select it
+  const own = nearest(g.fleets.filter((f) => f.owner === ME && f.state !== 'home' && f.ships > 0), w, Math.max(50, 24 / view.cam.z));
+  if (own && !view.selected.size) { toggle(own); return; }
+  if (!view.selected.size) {
+    const meMs = g.P(ME);
+    if (Math.hypot(w.x - meMs.x, w.y - meMs.y) < Math.max(90, 26 / view.cam.z)) { $('all').click(); return; }
+    hint('Select fleets in the sidebar first');
+    return;
+  }
+  const t = targetAt(w);
+  const r = g.send(ME, [...view.selected], t);
+  hint(r.ok ? `${r.sent} fleet${r.sent > 1 ? 's' : ''} ${WORD[t.kind]}` : r.why);
+  if (r.ok && t.kind === 'point') view.marks.push({ x: w.x, y: w.y, t: 0, life: 0.5, kind: 'ring', color: '#408cff', r: 60 });
+  updateSide();
+}
+
+// drag to look, pinch to zoom, tap to order
+const pts = new Map();
+let pan = null, pinch = null;
+const canvas = $('map');
+canvas.addEventListener('pointerdown', (e) => {
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* made-up touches */ }
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 1) pan = { x: e.clientX, y: e.clientY, cx: view.cam.x, cy: view.cam.y, moved: false };
+  if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: view.cam.z }; pan = null; }
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pts.size >= 2) {
+    const [a, b] = [...pts.values()];
+    view.cam.z = Math.max(view.minZ(), Math.min(0.8, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
+  } else if (pan) {
+    const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
+    if (Math.hypot(dx, dy) > 8) pan.moved = true;
+    if (pan.moved) { view.cam.x = pan.cx - dx / view.cam.z; view.cam.y = pan.cy - dy / view.cam.z; clampCam(); }
+  }
+});
+const lift = (e) => {
+  if (!pts.has(e.pointerId)) return;
+  pts.delete(e.pointerId);
+  if (pan && !pan.moved && e.type === 'pointerup' && !g.over) tapMap(e.clientX, e.clientY);
+  if (!pts.size) { pan = null; pinch = null; }
+};
+canvas.addEventListener('pointerup', lift);
+canvas.addEventListener('pointercancel', lift);
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const before = view.toWorld(e.clientX, e.clientY);
+  view.cam.z = Math.max(view.minZ(), Math.min(0.8, view.cam.z * Math.exp(-e.deltaY * 0.0015)));
+  const after = view.toWorld(e.clientX, e.clientY);
+  view.cam.x += before.x - after.x; view.cam.y += before.y - after.y;
+  clampCam();
+}, { passive: false });
+function clampCam() {
+  const r = Math.hypot(view.cam.x, view.cam.y), max = RULES.mapR;
+  if (r > max) { view.cam.x *= max / r; view.cam.y *= max / r; }
+}
+
+// ---------- start, end, the loop ----------
+function showTypes() {
+  $('types').innerHTML = TYPE_IDS.map((id) => {
+    const t = TYPES[id];
+    return `<div class="pt-row"><span style="font-size:22px">${t.icon}</span><div class="txt"><b>${t.name} · ${t.effect}</b><span>${t.about}</span></div></div>`;
+  }).join('');
+}
+function showEnd() {
+  const o = g.over;
+  const mine = g.P(ME).team;
+  $('endTitle').textContent = o.winner === mine ? 'YOU WIN' : 'GAME OVER';
+  $('rank').innerHTML = o.rank.map((r, i) => `<div class="pt-row"><span class="pt-mood" style="color:${TEAMS[r.team].color}"></span><div class="txt"><b>${i + 1}. ${TEAMS[r.team].name}${r.team === mine ? ' (you)' : ''}</b><span>${r.points} points${r.alive ? '' : ' · down'}</span></div></div>`).join('');
+  $('end').hidden = false;
+}
+let lastT = 0, sideT = 0, ended = false;
+function loop(now) {
+  const dt = Math.min(0.1, (now - (lastT || now)) / 1000);
+  lastT = now;
+  if (running) {
+    g.step(dt * speed);
+    bots.step(dt * speed);
+    sideT -= dt;
+    if (sideT <= 0) { sideT = 0.15; updateSide(); updateSkills(); updateTop(); updateAsks(); }
+    if (g.over && !ended) { ended = true; running = false; showEnd(); }
+  }
+  view.frame(dt);
+  requestAnimationFrame(loop);
+}
+
+$('go').addEventListener('click', () => { $('start').hidden = true; running = true; hint('Tip: 🌀 teleport once now, then send fleets with the sidebar', 4000); });
+$('again').addEventListener('click', () => { $('end').hidden = true; ended = false; newGame((Math.random() * 1e9) | 0); running = true; });
+
+showTypes();
+newGame(TEST ? 7 : Number(q.get('seed')) || ((Math.random() * 1e9) | 0));
+updateTop(); updateSkills();
+if (TEST) {
+  $('start').hidden = true;
+  running = true;
+  window.__lms = {
+    g, bots, view, targetAt, tapMap,
+    get mode() { return mode; },
+    set speed(v) { speed = v; },
+    get running() { return running; },
+    set running(v) { running = v; },
+    refresh() { updateSide(); updateSkills(); updateTop(); updateAsks(); },
+    newGame,
+  };
+}
+requestAnimationFrame(loop);

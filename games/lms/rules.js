@@ -1,0 +1,682 @@
+// Last Man Standing: the rules, with no drawing and no page (Phex's side
+// project, 2026-12-15). games/lms.html draws it (view.js) and plays it with
+// touches (ui.js); bots.js plays the other motherships.
+//
+//   const g = createGame({ seed, players });   players: [{ team, bot, name }]
+//   g.step(dt)                                 seconds; split into small steps
+//   g.send(pid, fleetIds, target)              target: { kind: 'point', x, y } | { kind: 'fleet', id }
+//                                              | { kind: 'ms', id } | { kind: 'battle', id }
+//                                              | { kind: 'bonus', id } | { kind: 'home' }
+//   g.boost(pid, fid)  g.retreat(pid, fid)  g.setType(pid, fid, type)
+//   g.teleport(pid, x, y)  g.shield(pid)  g.breaker(pid, targetPid)
+//   g.fortify(pid)  g.double(pid)  g.help(pid, kind, x, y)
+//   Every command answers { ok, why }.
+//   g.events: what happened since the view last emptied it (kills, battles, ...).
+//
+// The world is a circle of radius RULES.mapR round (0, 0), in world units.
+// Every player has a mothership (it never flies: it teleports) and five
+// fleets. A fleet is one ship type, flying in that type's constellation; its
+// effect runs in a loop from the moment it enters a battle and changes how
+// hard it hits or how much it takes (effectAt). Types beat each other in a
+// circle: Darts > Lances > Wards > Darts.
+
+export const TYPES = Object.freeze({
+  dart: Object.freeze({ id: 'dart', name: 'Darts', icon: '➶', speed: 150, atk: 1.0, hp: 3, value: 1, beats: 'lance',
+    effect: 'Swarm', about: 'Fast. Every 4 s they swarm and dodge half the hits. Beat Lances, lose to Wards.' }),
+  lance: Object.freeze({ id: 'lance', name: 'Lances', icon: '⟰', speed: 100, atk: 1.6, hp: 4, value: 2, beats: 'ward',
+    effect: 'Charge', about: 'They charge up, then fire a volley that hits 2.4x. Beat Wards, lose to Darts.' }),
+  ward: Object.freeze({ id: 'ward', name: 'Wards', icon: '◎', speed: 70, atk: 0.7, hp: 8, value: 3, beats: 'dart',
+    effect: 'Pulse', about: 'Slow and tough. Their shield ring pulses and takes 60% less. Beat Darts, lose to Lances.' }),
+});
+export const TYPE_IDS = ['dart', 'lance', 'ward'];
+
+export const TEAMS = Object.freeze([
+  { id: 0, name: 'Mint', color: '#5ef0a0' },
+  { id: 1, name: 'Rose', color: '#ff4fa3' },
+  { id: 2, name: 'Amber', color: '#ffd166' },
+  { id: 3, name: 'Lilac', color: '#b388eb' },
+]);
+
+export const BONUS_KINDS = Object.freeze({
+  ships: { icon: '✚', name: 'Ships', about: '+30 ships in reserve' },
+  repair: { icon: '♥', name: 'Repair', about: 'Mothership hull +80' },
+  recharge: { icon: '↻', name: 'Recharge', about: 'Teleport, shield and shieldbreaker ready now' },
+  overcharge: { icon: '✦', name: 'Overcharge', about: 'This fleet hits 1.5x for 60 s' },
+});
+
+export const RULES = Object.freeze({
+  mapR: 2400,          // the map's radius
+  fleets: 5,
+  cap: 20,             // ships a fleet holds
+  reserve: 100,        // ships in the mothership at the start: the fleets fill twice
+  engageR: 110,        // hostile fleets this close start a battle
+  battleR: 170,        // a fleet this close to a battle joins it
+  msR: 160,            // a fleet this close to a hostile mothership attacks it
+  dps: 0.5,            // damage a ship does a second, times its attack
+  strong: 1.5, weak: 0.67,
+  defeatAt: 0.5,       // a fleet that has lost half the ships it came with is beaten: home with the rest
+  retreatS: 3, retreatLoss: 0.1,
+  boost: 1.8, boostS: 5, boostCd: 30,
+  teleportCd: 90,      // the first teleport is free (at the start), then this recharge
+  replenishS: 120, replenishN: 40,
+  hull: 1000, guns: 10, // the mothership's own guns, in ships' attack
+  dockRefill: 4,       // ships a second a docked fleet takes from the reserve
+  shieldS: 45, shieldCd: 60, breakerCd: 75,
+  fortifyS: 30, fortify: 0.5,   // damage taken by your fleets, once a game
+  msKill: 25,          // points for bringing a mothership down
+  noTpR: 380,          // no teleport round a bonus
+  pickupR: 55, bonusRespawn: 60,
+  gameS: 15 * 60,
+});
+
+// What a ship type's effect does t seconds into a battle: on (the visible
+// part of the loop), k (0..1 through the current part), atk and def
+// multipliers (def is damage taken).
+export function effectAt(type, t) {
+  if (type === 'dart') { const p = t % 4; const on = p >= 2.8; return { on, k: on ? (p - 2.8) / 1.2 : p / 2.8, atk: 1, def: on ? 0.5 : 1 }; }
+  if (type === 'lance') { const p = t % 3.5; const on = p >= 2.7; return { on, k: on ? (p - 2.7) / 0.8 : p / 2.7, atk: on ? 2.4 : 0.65, def: 1 }; }
+  const p = t % 3; const on = p < 1; return { on, k: on ? p : (p - 1) / 2, atk: 1, def: on ? 0.4 : 1 };
+}
+
+// How hard type a hits type b.
+export function counter(a, b) {
+  if (!a || !b) return 1;
+  if (TYPES[a].beats === b) return RULES.strong;
+  if (TYPES[b].beats === a) return RULES.weak;
+  return 1;
+}
+
+export function rng(seed = 1) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// distance from point p to the segment a-b
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+  const t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0;
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+
+export const DEFAULT_TYPES = ['dart', 'lance', 'ward', 'lance', 'dart'];
+
+// Four teams of two; player 0 is you, the rest bots.
+export function defaultPlayers() {
+  const out = [];
+  for (let t = 0; t < 4; t++) for (let k = 0; k < 2; k++) out.push({ team: t, bot: !(t === 0 && k === 0), name: t === 0 && k === 0 ? 'You' : `${TEAMS[t].name} ${k + 1}` });
+  return out;
+}
+
+export function createGame(opts = {}) {
+  const R = RULES.mapR;
+  const rand = rng(opts.seed ?? 7);
+  const g = {
+    T: 0, over: null, events: [], helps: [], rand,
+    players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [],
+  };
+  let nextId = 1;
+  const ev = (e) => { g.events.push({ T: g.T, ...e }); if (g.events.length > 400) g.events.splice(0, 100); };
+
+  // ---------- the map: bonuses in no-teleport rings, rocks round them ----------
+  const kinds = Object.keys(BONUS_KINDS);
+  for (let k = 0; k < 4; k++) {
+    const a = Math.PI / 4 + k * Math.PI / 2, x = Math.cos(a) * 1150, y = Math.sin(a) * 1150;
+    g.bonuses.push({ id: nextId++, x, y, kind: kinds[k], active: true, back: 0 });
+    g.zones.push({ x, y, r: RULES.noTpR });
+    const gap = Math.floor(rand() * 4);
+    for (let s = 0; s < 8; s++) {
+      if (s === gap || s === gap + 4) continue;   // two ways in, on opposite sides
+      const b = a + s * Math.PI / 4 + 0.2;
+      g.rocks.push({ x: x + Math.cos(b) * 240, y: y + Math.sin(b) * 240, r: 72 + rand() * 14 });
+    }
+  }
+  g.bonuses.push({ id: nextId++, x: 0, y: 0, kind: 'ships', active: true, back: 0 });
+  g.zones.push({ x: 0, y: 0, r: RULES.noTpR });
+  for (let s = 0; s < 6; s++) {
+    const b = s * Math.PI / 3 + 0.5;
+    if (s === 1 || s === 4) continue;
+    g.rocks.push({ x: Math.cos(b) * 250, y: Math.sin(b) * 250, r: 85 + rand() * 15 });
+  }
+  // a few loose rocks out in the open
+  for (let s = 0; s < 6; s++) {
+    const b = s * Math.PI / 3 + rand() * 0.6, d = 1500 + rand() * 300;
+    g.rocks.push({ x: Math.cos(b) * d, y: Math.sin(b) * d, r: 60 + rand() * 40 });
+  }
+
+  // ---------- players ----------
+  const list = opts.players ?? defaultPlayers();
+  const perTeam = {};
+  list.forEach((p, i) => {
+    const k = perTeam[p.team] = (perTeam[p.team] ?? -1) + 1;
+    const a = p.team * Math.PI / 2 + (k ? 0.22 : -0.22), d = 1950;
+    const pl = {
+      id: i, team: p.team, bot: !!p.bot, name: p.name ?? `P${i + 1}`,
+      x: Math.cos(a) * d, y: Math.sin(a) * d,
+      hull: RULES.hull, defeated: false, lastStand: 'none', // 'armed' after defeat, 'using' in its first fight, 'spent' (burning)
+      reserve: RULES.reserve, points: 0, kills: 0, nextShips: RULES.replenishS,
+      tpReady: 0, shieldOn: false, shieldUntil: 0, shieldReady: 0, breakerReady: 0,
+      fortifyUsed: false, fortifyUntil: 0, doubleUsed: false, double: null,
+      fleets: [],
+    };
+    for (let f = 0; f < RULES.fleets; f++) {
+      const fl = {
+        id: nextId++, owner: i, idx: f, type: (p.types ?? DEFAULT_TYPES)[f], ships: RULES.cap,
+        x: pl.x, y: pl.y, hx: 1, hy: 0, state: 'home', order: null, path: null, repath: 0,
+        battle: null, start: RULES.cap, dmg: 0, fx: 0, boostUntil: 0, boostReady: 0,
+        retreat: 0, overUntil: 0, beaten: null,
+      };
+      pl.fleets.push(fl);
+      g.fleets.push(fl);
+    }
+    g.players.push(pl);
+  });
+  for (const p of g.players) dockAll(p);
+
+  // ---------- helpers ----------
+  const P = (id) => g.players[id];
+  const F = (id) => g.fleets.find((f) => f.id === id);
+  const B = (id) => g.battles.find((b) => b.id === id);
+  const hostile = (a, b) => P(a).team !== P(b).team;
+  g.P = P; g.F = F; g.B = B; g.hostile = hostile;
+  g.inZone = (x, y) => g.zones.some((z) => Math.hypot(x - z.x, y - z.y) < z.r);
+  g.inRock = (x, y, pad = 0) => g.rocks.some((r) => Math.hypot(x - r.x, y - r.y) < r.r + pad);
+  g.teamPoints = (t) => g.players.filter((p) => p.team === t).reduce((s, p) => s + p.points, 0);
+  g.fleetAt = (f) => ({ x: f.x, y: f.y });
+  g.msUnderAttack = (pid) => g.battles.some((b) => b.ms === pid);
+
+  function dockAt(p, f) {
+    const a = f.idx / RULES.fleets * Math.PI * 2 - Math.PI / 2;
+    f.x = p.x + Math.cos(a) * 75; f.y = p.y + Math.sin(a) * 75; f.hx = Math.cos(a); f.hy = Math.sin(a);
+  }
+  function dockAll(p) { for (const f of p.fleets) if (f.state === 'home') dockAt(p, f); }
+
+  // ---------- paths round the rocks (A* on a coarse grid, then straightened) ----------
+  const CELL = 60, N = Math.ceil(2 * R / CELL), PAD = 34;
+  const blocked = new Uint8Array(N * N);
+  const cx = (i) => -R + (i + 0.5) * CELL;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = cx(i), y = cx(j);
+    blocked[j * N + i] = Math.hypot(x, y) > R - 40 || g.inRock(x, y, PAD) ? 1 : 0;
+  }
+  g.los = (ax, ay, bx, by, pad = PAD - 6) => g.rocks.every((r) => segDist(r.x, r.y, ax, ay, bx, by) > r.r + pad);
+  const cellOf = (x, y) => [Math.max(0, Math.min(N - 1, Math.floor((x + R) / CELL))), Math.max(0, Math.min(N - 1, Math.floor((y + R) / CELL)))];
+  function freeNear(i, j) {
+    if (!blocked[j * N + i]) return [i, j];
+    for (let d = 1; d < 8; d++) for (let a = -d; a <= d; a++) for (const [di, dj] of [[a, -d], [a, d], [-d, a], [d, a]]) {
+      const ii = i + di, jj = j + dj;
+      if (ii >= 0 && jj >= 0 && ii < N && jj < N && !blocked[jj * N + ii]) return [ii, jj];
+    }
+    return [i, j];
+  }
+  const gs = new Float32Array(N * N), from = new Int32Array(N * N), seen = new Uint8Array(N * N);
+  g.findPath = (ax, ay, bx, by) => {
+    if (g.los(ax, ay, bx, by)) return [{ x: bx, y: by }];
+    const [si, sj] = freeNear(...cellOf(ax, ay)), [ti, tj] = freeNear(...cellOf(bx, by));
+    const s = sj * N + si, t = tj * N + ti;
+    gs.fill(Infinity); seen.fill(0); from.fill(-1);
+    const heap = [[0, s]]; gs[s] = 0;
+    const h = (k) => { const i = k % N, j = (k / N) | 0; const dx = Math.abs(i - ti), dy = Math.abs(j - tj); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); };
+    const push = (e) => { heap.push(e); let c = heap.length - 1; while (c) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
+    let found = false;
+    while (heap.length) {
+      const [, k] = pop();
+      if (seen[k]) continue;
+      seen[k] = 1;
+      if (k === t) { found = true; break; }
+      const i = k % N, j = (k / N) | 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue;
+        const ii = i + di, jj = j + dj;
+        if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue;
+        const q = jj * N + ii;
+        if (blocked[q] || seen[q]) continue;
+        if (di && dj && (blocked[j * N + ii] || blocked[jj * N + i])) continue;   // no cutting corners
+        const c = gs[k] + (di && dj ? 1.414 : 1);
+        if (c < gs[q]) { gs[q] = c; from[q] = k; push([c + h(q), q]); }
+      }
+    }
+    if (!found) return [{ x: bx, y: by }];
+    const cells = [];
+    for (let k = t; k !== -1; k = from[k]) cells.push({ x: cx(k % N), y: cx((k / N) | 0) });
+    cells.reverse();
+    cells[cells.length - 1] = { x: bx, y: by };
+    // straighten: from where we are, jump to the furthest point in sight
+    const out = [];
+    let at = { x: ax, y: ay }, k = 0;
+    while (k < cells.length) {
+      let far = k;
+      for (let m = cells.length - 1; m > k; m--) if (g.los(at.x, at.y, cells[m].x, cells[m].y)) { far = m; break; }
+      out.push(cells[far]);
+      at = cells[far];
+      k = far + 1;
+    }
+    return out;
+  };
+
+  // ---------- commands ----------
+  const no = (why) => ({ ok: false, why });
+  const yes = (extra) => ({ ok: true, ...extra });
+
+  function targetPos(f) {
+    const o = f.order;
+    if (!o) return null;
+    if (o.kind === 'point') return o;
+    if (o.kind === 'home') return P(f.owner);
+    if (o.kind === 'ms') return P(o.id);
+    if (o.kind === 'fleet') { const t = F(o.id); return t && t.state !== 'home' && t.ships > 0 ? t : null; }
+    if (o.kind === 'battle') return B(o.id) ?? null;
+    if (o.kind === 'bonus') { const b = g.bonuses.find((x) => x.id === o.id); return b?.active ? b : null; }
+    return null;
+  }
+
+  g.send = (pid, ids, target) => {
+    const p = P(pid);
+    if (g.over) return no('the game is over');
+    const fleets = ids.map(F).filter((f) => f && f.owner === pid);
+    if (!fleets.length) return no('no fleet');
+    if (!target) return no('no target');
+    if (target.kind === 'point') {
+      const r = Math.hypot(target.x, target.y);
+      if (r > R - 60) target = { kind: 'point', x: target.x / r * (R - 60), y: target.y / r * (R - 60) };
+    }
+    if (target.kind === 'ms' && !hostile(pid, target.id) && target.id !== pid) target = { kind: 'ms', id: target.id };
+    if (target.kind === 'ms' && target.id === pid) target = { kind: 'home' };
+    if (target.kind === 'home' && fleets.every((f) => f.state === 'home')) return no('already home');
+    let sent = 0;
+    const why = [];
+    for (const f of fleets) {
+      if (f.retreat > 0) { why.push('retreating'); continue; }
+      if (f.state === 'battle') { why.push('in battle: retreat first'); continue; }
+      if (f.state === 'home' && f.battle) { why.push('defending'); continue; }
+      if (f.ships <= 0) { why.push('empty'); continue; }
+      if (target.kind === 'home' && f.state === 'home') continue;
+      f.order = { ...target };
+      f.state = 'move';
+      f.path = null; f.repath = 0;
+      sent++;
+    }
+    if (!sent) return no(why[0] ?? 'nothing to send');
+    if (target.kind === 'fleet' || target.kind === 'ms') { const t = targetPos(fleets[0]); if (t) ev({ type: 'order', pid, x: t.x, y: t.y }); }
+    return yes({ sent });
+  };
+
+  g.boost = (pid, fid) => {
+    const f = F(fid);
+    if (!f || f.owner !== pid) return no('no fleet');
+    if (f.state === 'home' || f.state === 'battle') return no('only while flying');
+    if (g.T < f.boostReady) return no(`ready in ${Math.ceil(f.boostReady - g.T)} s`);
+    f.boostUntil = g.T + RULES.boostS; f.boostReady = g.T + RULES.boostCd;
+    ev({ type: 'boost', fid, x: f.x, y: f.y, team: P(pid).team });
+    return yes();
+  };
+
+  g.retreat = (pid, fid) => {
+    const f = F(fid);
+    if (!f || f.owner !== pid) return no('no fleet');
+    if (f.state === 'home') return no('already home');
+    if (f.retreat > 0) return no('already retreating');
+    f.retreat = RULES.retreatS;
+    ev({ type: 'retreatStart', fid, x: f.x, y: f.y, team: P(pid).team });
+    return yes();
+  };
+
+  g.setType = (pid, fid, type) => {
+    const f = F(fid);
+    if (!f || f.owner !== pid) return no('no fleet');
+    if (!TYPES[type]) return no('no such type');
+    if (f.state !== 'home' || f.battle) return no('only at home');
+    f.type = type;
+    return yes();
+  };
+
+  g.teleport = (pid, x, y) => {
+    const p = P(pid);
+    if (g.T < p.tpReady) return no(`ready in ${Math.ceil(p.tpReady - g.T)} s`);
+    if (g.msUnderAttack(pid)) return no('not while under attack');
+    if (Math.hypot(x, y) > R - 200) return no('too close to the edge');
+    if (g.inZone(x, y)) return no('no teleport round a bonus');
+    if (g.inRock(x, y, 120)) return no('too close to rocks');
+    if (g.players.some((q) => q !== p && Math.hypot(q.x - x, q.y - y) < 260)) return no('too close to another mothership');
+    const fx = p.x, fy = p.y;
+    p.x = x; p.y = y;
+    dockAll(p);
+    p.tpReady = g.T + RULES.teleportCd;
+    ev({ type: 'teleport', pid, fx, fy, x, y, team: p.team });
+    return yes();
+  };
+
+  g.shield = (pid) => {
+    const p = P(pid);
+    if (p.shieldOn) return no('already up');
+    if (g.T < p.shieldReady) return no(`ready in ${Math.ceil(p.shieldReady - g.T)} s`);
+    if (g.msUnderAttack(pid)) return no('not while under attack');
+    p.shieldOn = true; p.shieldUntil = g.T + RULES.shieldS;
+    ev({ type: 'shield', pid, x: p.x, y: p.y, team: p.team });
+    return yes();
+  };
+  function dropShield(p, why) {
+    if (!p.shieldOn) return;
+    p.shieldOn = false; p.shieldReady = g.T + RULES.shieldCd;
+    ev({ type: 'shieldDown', pid: p.id, x: p.x, y: p.y, why, team: p.team });
+  }
+
+  g.breaker = (pid, tid) => {
+    const p = P(pid), t = P(tid);
+    if (!t || !hostile(pid, tid)) return no('pick an enemy mothership');
+    if (g.T < p.breakerReady) return no(`ready in ${Math.ceil(p.breakerReady - g.T)} s`);
+    if (!t.shieldOn) return no('it has no shield');
+    p.breakerReady = g.T + RULES.breakerCd;
+    dropShield(t, 'broken');
+    ev({ type: 'breaker', pid, tid, fx: p.x, fy: p.y, x: t.x, y: t.y, team: p.team });
+    return yes();
+  };
+
+  g.fortify = (pid) => {
+    const p = P(pid);
+    if (p.fortifyUsed) return no('used');
+    p.fortifyUsed = true; p.fortifyUntil = g.T + RULES.fortifyS;
+    ev({ type: 'fortify', pid, x: p.x, y: p.y, team: p.team });
+    return yes();
+  };
+
+  // 2x points for every fight you are in now, or else the next one
+  g.double = (pid) => {
+    const p = P(pid);
+    if (p.doubleUsed) return no('used');
+    p.doubleUsed = true;
+    const now = new Set(p.fleets.filter((f) => f.battle).map((f) => f.battle));
+    for (const b of g.battles) if (b.ms === pid) now.add(b.id);
+    p.double = { battles: now, next: now.size === 0 };
+    ev({ type: 'double', pid, x: p.x, y: p.y, team: p.team, now: now.size });
+    return yes({ now: now.size });
+  };
+
+  g.help = (pid, kind, x, y) => {
+    const p = P(pid);
+    const h = { id: nextId++, from: pid, team: p.team, kind, x: x ?? p.x, y: y ?? p.y, T: g.T };
+    g.helps.push(h);
+    if (g.helps.length > 40) g.helps.shift();
+    ev({ type: 'help', ...h });
+    return yes({ help: h });
+  };
+
+  // ---------- battles ----------
+  function newBattle(x, y, ms = null) {
+    const b = { id: nextId++, x, y, ms, t: 0, lastStand: new Set() };
+    g.battles.push(b);
+    ev({ type: 'battle', bid: b.id, x, y });
+    return b;
+  }
+  function join(f, b) {
+    if (f.battle === b.id) return;
+    f.battle = b.id;
+    if (f.state !== 'home') f.state = 'battle';
+    f.start = f.ships; f.dmg = 0; f.fx = 0; f.path = null;
+    const p = P(f.owner);
+    if (p.double?.next) { p.double.battles.add(b.id); p.double.next = false; }
+  }
+  const attacking = (f, target) => f.order && ((f.order.kind === 'fleet' && f.order.id === target.id) || f.order.kind === 'ms');
+  function msBattle(p, attacker) {
+    let b = g.battles.find((x) => x.ms === p.id);
+    if (!b) {
+      b = newBattle(p.x, p.y, p.id);
+      if (attacker) dropShield(P(attacker.owner), 'attacked');
+    }
+    for (const d of p.fleets) if (d.state === 'home' && d.ships > 0 && d.beaten !== b.id) join(d, b);
+    return b;
+  }
+
+  function engage() {
+    const free = g.fleets.filter((f) => f.ships > 0 && f.state !== 'home' && !f.battle && f.retreat <= 0);
+    for (const f of free) {
+      if (f.battle) continue;
+      // a battle near by with an enemy in it
+      for (const b of g.battles) {
+        if (Math.hypot(f.x - b.x, f.y - b.y) > RULES.battleR) continue;
+        const enemy = g.fleets.some((o) => o.battle === b.id && hostile(o.owner, f.owner)) || (b.ms != null && hostile(b.ms, f.owner) && !P(b.ms).defeated);
+        if (enemy) { join(f, b); break; }
+      }
+      if (f.battle) continue;
+      // a hostile mothership
+      for (const p of g.players) {
+        if (!hostile(p.id, f.owner) || p.defeated || p.shieldOn) continue;
+        if (Math.hypot(f.x - p.x, f.y - p.y) < RULES.msR) { join(f, msBattle(p, f)); break; }
+      }
+      if (f.battle) continue;
+      // a hostile fleet
+      for (const o of g.fleets) {
+        if (o === f || o.ships <= 0 || o.state === 'home' || !hostile(o.owner, f.owner)) continue;
+        if (Math.hypot(f.x - o.x, f.y - o.y) > RULES.engageR) continue;
+        if (o.battle) { join(f, B(o.battle)); break; }
+        if (o.retreat > 0) continue;
+        const b = newBattle((f.x + o.x) / 2, (f.y + o.y) / 2);
+        if (attacking(f, o)) dropShield(P(f.owner), 'attacked');
+        if (attacking(o, f)) dropShield(P(o.owner), 'attacked');
+        join(f, b); join(o, b);
+        break;
+      }
+    }
+  }
+
+  function award(pid, ships, value, b, x, y) {
+    const p = P(pid);
+    let mult = 1;
+    if (p.double?.battles.has(b.id)) mult *= 2;
+    if (p.defeated) {
+      if (p.lastStand === 'armed') { p.lastStand = 'using'; b.lastStand.add(pid); }
+      if (p.lastStand === 'using' && b.lastStand.has(pid)) mult *= 2;
+      else mult = 0;
+    }
+    const pts = ships * value * mult;
+    p.points += pts; p.kills += ships;
+    ev({ type: 'kill', pid, team: p.team, ships, pts, x, y, mult });
+  }
+
+  function fight(b, dt) {
+    b.t += dt;
+    const units = g.fleets.filter((f) => f.battle === b.id && f.ships > 0);
+    const ms = b.ms != null ? P(b.ms) : null;
+    const msAlive = ms && !ms.defeated;
+    // who hits whom
+    const hits = [];
+    const pick = (owner, type) => {
+      const foes = units.filter((u) => hostile(u.owner, owner));
+      if (!foes.length) return msAlive && hostile(ms.id, owner) ? ms : null;
+      if (type) { const good = foes.filter((u) => TYPES[type].beats === u.type); if (good.length) return good.reduce((a, c) => (c.ships > a.ships ? c : a)); }
+      return foes.reduce((a, c) => (c.ships > a.ships ? c : a));
+    };
+    for (const u of units) {
+      u.fx += dt;
+      if (u.retreat > 0) continue;
+      const t = pick(u.owner, u.type);
+      if (!t) continue;
+      const fx = effectAt(u.type, u.fx);
+      const over = g.T < u.overUntil ? 1.5 : 1;
+      hits.push({ from: u, to: t, d: u.ships * TYPES[u.type].atk * counter(u.type, t.type) * fx.atk * over * RULES.dps * dt });
+    }
+    if (msAlive) {
+      const t = pick(ms.id, null);
+      if (t) hits.push({ from: ms, to: t, d: RULES.guns * RULES.dps * dt });
+    }
+    for (const h of hits) {
+      const owner = h.from.owner ?? h.from.id;
+      if (h.to.fleets) {   // the mothership's hull
+        const p = h.to;
+        if (p.defeated) continue;
+        p.hull -= h.d;
+        if (p.hull <= 0 && !p.defeated) {
+          p.hull = 0; p.defeated = true; p.lastStand = 'armed'; p.shieldOn = false;
+          P(owner).points += RULES.msKill;
+          ev({ type: 'msDown', pid: p.id, by: owner, x: p.x, y: p.y, team: p.team, pts: RULES.msKill });
+        }
+        continue;
+      }
+      const t = h.to, tp = P(t.owner);
+      const def = effectAt(t.type, t.fx).def * (g.T < tp.fortifyUntil ? RULES.fortify : 1);
+      t.dmg += h.d * def;
+      const hp = TYPES[t.type].hp;
+      let killed = 0;
+      while (t.dmg >= hp && t.ships > 0) { t.dmg -= hp; t.ships--; killed++; }
+      if (killed) award(owner, killed, TYPES[t.type].value, b, t.x, t.y);
+    }
+    // beaten fleets go home with what is left
+    for (const u of units) {
+      if (u.battle !== b.id) continue;
+      if (u.ships <= Math.floor(u.start * RULES.defeatAt)) {
+        u.battle = null; u.beaten = b.id; u.retreat = 0; u.dmg = 0;
+        const fromX = u.x, fromY = u.y;
+        u.state = 'home'; u.order = null; u.path = null;
+        dockAt(P(u.owner), u);
+        ev({ type: 'beaten', fid: u.id, pid: u.owner, team: P(u.owner).team, fx: fromX, fy: fromY, x: u.x, y: u.y, ships: u.ships });
+      }
+    }
+    // is it over?
+    const teams = new Set(g.fleets.filter((f) => f.battle === b.id && f.ships > 0).map((f) => P(f.owner).team));
+    if (ms && !ms.defeated) teams.add(ms.team);
+    if (teams.size < 2) endBattle(b, teams);
+  }
+
+  function endBattle(b, teams) {
+    g.battles = g.battles.filter((x) => x !== b);
+    for (const f of g.fleets) {
+      if (f.beaten === b.id) f.beaten = null;
+      if (f.battle !== b.id) continue;
+      f.battle = null; f.fx = 0;
+      if (f.state === 'home') continue;
+      const t = targetPos(f);
+      f.state = t && f.order?.kind !== 'battle' ? 'move' : 'hold';
+      if (f.state === 'hold') f.order = null;
+      f.path = null;
+    }
+    for (const pid of b.lastStand) { const p = P(pid); if (p.lastStand === 'using') { p.lastStand = 'spent'; ev({ type: 'burn', pid, x: p.x, y: p.y, team: p.team }); } }
+    for (const p of g.players) if (p.double) { p.double.battles.delete(b.id); if (!p.double.battles.size && !p.double.next) p.double = null; }
+    ev({ type: 'battleEnd', bid: b.id, x: b.x, y: b.y, team: teams.size === 1 ? [...teams][0] : null });
+  }
+
+  // ---------- moving ----------
+  function move(f, dt) {
+    if (f.state === 'battle') {
+      const b = B(f.battle);
+      if (!b) return;
+      // circle the battle on our side
+      const p = P(f.owner), a = Math.atan2(p.y - b.y, p.x - b.x) + (f.idx - 2) * 0.35 + Math.sin(b.t * 0.6 + f.idx) * 0.15;
+      const tx = b.x + Math.cos(a) * 70, ty = b.y + Math.sin(a) * 70;
+      f.x += (tx - f.x) * Math.min(1, dt * 2); f.y += (ty - f.y) * Math.min(1, dt * 2);
+      const hx = b.x - f.x, hy = b.y - f.y, l = Math.hypot(hx, hy) || 1;
+      f.hx = hx / l; f.hy = hy / l;
+      return;
+    }
+    if (f.state !== 'move') return;
+    const t = targetPos(f);
+    if (!t) { f.state = 'hold'; f.order = null; f.path = null; return; }
+    const o = f.order;
+    // arrived?
+    const d = Math.hypot(t.x - f.x, t.y - f.y);
+    if (o.kind === 'home' && d < 80) { f.state = 'home'; f.order = null; f.path = null; dockAt(P(f.owner), f); return; }
+    if (o.kind === 'point' && d < 12) { f.state = 'hold'; f.order = null; f.path = null; return; }
+    if (o.kind === 'bonus' && d < RULES.pickupR) { pickup(f, t); f.state = 'hold'; f.order = null; f.path = null; return; }
+    if (o.kind === 'ms' && !hostile(f.owner, o.id) && d < 120) { f.state = 'hold'; f.order = null; return; }
+    if (o.kind === 'ms' && hostile(f.owner, o.id)) {
+      const p = P(o.id);
+      if (p.defeated) { f.state = 'hold'; f.order = null; return; }
+      if (p.shieldOn && d < RULES.msR + 60) { f.state = 'hold'; f.order = null; ev({ type: 'blocked', fid: f.id, pid: f.owner, x: f.x, y: f.y }); return; }
+    }
+    // follow the path
+    f.repath -= dt;
+    if (!f.path || !f.path.length || f.repath <= 0) {
+      const end = f.path?.[f.path.length - 1];
+      if (!f.path || !end || Math.hypot(end.x - t.x, end.y - t.y) > 40 || f.repath <= -1) { f.path = g.findPath(f.x, f.y, t.x, t.y); }
+      f.repath = o.kind === 'fleet' || o.kind === 'battle' ? 0.6 : 3;
+    }
+    let w = f.path[0];
+    while (f.path.length > 1 && Math.hypot(w.x - f.x, w.y - f.y) < 18) { f.path.shift(); w = f.path[0]; }
+    if (f.path.length === 1) w = t;
+    const sp = TYPES[f.type].speed * (g.T < f.boostUntil ? RULES.boost : 1);
+    const dx = w.x - f.x, dy = w.y - f.y, l = Math.hypot(dx, dy);
+    if (l > 0.01) {
+      const s = Math.min(l, sp * dt);
+      f.x += dx / l * s; f.y += dy / l * s;
+      f.hx += (dx / l - f.hx) * Math.min(1, dt * 6); f.hy += (dy / l - f.hy) * Math.min(1, dt * 6);
+      const hl = Math.hypot(f.hx, f.hy) || 1; f.hx /= hl; f.hy /= hl;
+    }
+    // never inside a rock
+    for (const r of g.rocks) {
+      const q = Math.hypot(f.x - r.x, f.y - r.y);
+      if (q < r.r + 14) { const k = (r.r + 14) / (q || 1); f.x = r.x + (f.x - r.x) * k; f.y = r.y + (f.y - r.y) * k; }
+    }
+  }
+
+  function pickup(f, b) {
+    if (!b.active) return;
+    const p = P(f.owner);
+    b.active = false; b.back = g.T + RULES.bonusRespawn;
+    if (b.kind === 'ships') p.reserve += 30;
+    if (b.kind === 'repair') p.hull = Math.min(RULES.hull, p.hull + 80);
+    if (b.kind === 'recharge') { p.tpReady = Math.min(p.tpReady, g.T); p.breakerReady = g.T; if (!p.shieldOn) p.shieldReady = g.T; }
+    if (b.kind === 'overcharge') f.overUntil = g.T + 60;
+    ev({ type: 'pickup', fid: f.id, pid: p.id, team: p.team, kind: b.kind, x: b.x, y: b.y });
+  }
+
+  // ---------- the clock ----------
+  function tick(dt) {
+    g.T += dt;
+    for (const p of g.players) {
+      if (p.shieldOn && g.T >= p.shieldUntil) dropShield(p, 'time');
+      if (!p.defeated && g.T >= p.nextShips) { p.reserve += RULES.replenishN; p.nextShips += RULES.replenishS; ev({ type: 'ships', pid: p.id, x: p.x, y: p.y, team: p.team, n: RULES.replenishN }); }
+      // docked fleets fill up from the reserve
+      for (const f of p.fleets) {
+        if (f.state !== 'home' || f.battle || f.ships >= RULES.cap || p.reserve <= 0) { f.fill = 0; continue; }
+        f.fill = (f.fill ?? 0) + RULES.dockRefill * dt;
+        while (f.fill >= 1 && f.ships < RULES.cap && p.reserve > 0) { f.fill--; f.ships++; p.reserve--; }
+      }
+    }
+    for (const b of g.bonuses) if (!b.active && g.T >= b.back) { b.active = true; ev({ type: 'bonusBack', x: b.x, y: b.y, kind: b.kind }); }
+    for (const f of g.fleets) move(f, dt);
+    for (const f of g.fleets) {
+      if (f.retreat <= 0) continue;
+      f.retreat -= dt;
+      if (f.retreat > 0) continue;
+      f.retreat = 0;
+      const lost = f.ships > 0 ? Math.ceil(f.ships * RULES.retreatLoss) : 0;
+      f.ships -= lost;
+      const fromX = f.x, fromY = f.y;
+      f.battle = null; f.state = 'home'; f.order = null; f.path = null; f.dmg = 0;
+      dockAt(P(f.owner), f);
+      ev({ type: 'retreat', fid: f.id, pid: f.owner, team: P(f.owner).team, lost, fx: fromX, fy: fromY, x: f.x, y: f.y });
+    }
+    engage();
+    for (const b of [...g.battles]) fight(b, dt);
+    // pickups by fleets that fly over a bonus
+    for (const f of g.fleets) {
+      if (f.state !== 'move' && f.state !== 'hold') continue;
+      for (const b of g.bonuses) if (b.active && Math.hypot(f.x - b.x, f.y - b.y) < RULES.pickupR) pickup(f, b);
+    }
+    // the end: one team still standing, or the clock
+    if (!g.over) {
+      const alive = new Set(g.players.filter((p) => !p.defeated).map((p) => p.team));
+      if (alive.size <= 1 || g.T >= RULES.gameS) {
+        const rank = TEAMS.map((t) => ({ team: t.id, points: g.teamPoints(t.id), alive: alive.has(t.id) }))
+          .filter((r) => g.players.some((p) => p.team === r.team))
+          .sort((a, b) => (alive.size <= 1 ? (b.alive ? 1 : 0) - (a.alive ? 1 : 0) : 0) || b.points - a.points);
+        g.over = { why: alive.size <= 1 ? 'standing' : 'time', winner: rank[0].team, rank };
+        ev({ type: 'over', ...g.over });
+      }
+    }
+  }
+
+  g.step = (dt) => {
+    if (g.over) return;
+    let left = Math.min(dt, 1);
+    while (left > 1e-6) { const s = Math.min(left, 0.05); tick(s); left -= s; }
+  };
+
+  return g;
+}

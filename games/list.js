@@ -17,4 +17,5 @@ export const GAME_LIST = [
 // in a screen of their own (app.openDice -> DiceActivity).
 export const PAGE_GAMES = [
   { name: 'dice', icon: '🎲', title: 'Dice games', page: 'dice.html', about: 'A 3D dice table: pick a game, throw, put dice aside, play with chips. Make your own dice and rules.' },
+  { name: 'lms', icon: '🛸', title: 'Last Man Standing', page: 'lms.html', about: 'Fleets of dots on a huge round map: send them out, win the fights, keep your mothership alive. You and an ally against three teams of bots.' },
 ];
