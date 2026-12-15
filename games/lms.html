@@ -213,6 +213,8 @@
   /* the start menu: tabs (Setup first, How to play, Help); in landscape the setup sits in two columns */
   #start .pt-panel { width: min(94vw, 460px); max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; padding-top: 12px; }
   #start .head { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; }
+  #devMark { height: 22px; padding: 0 10px; font: 400 12px/1 var(--font-display); color: var(--mood-amber); border-color: var(--mood-amber); }
+  #devMark[hidden] { display: none; }
   #start h1 { margin: 0; font-size: 26px; }
   #tabs { display: flex; gap: 5px; justify-content: center; flex-wrap: nowrap; }
   #tabs .pt-chip { flex: 0 1 auto; min-width: 0; height: 30px; padding: 0 clamp(7px, 2.6vw, 14px); font-size: clamp(11px, 3.3vw, 13px); white-space: nowrap; color: var(--ink-muted); cursor: pointer; }
@@ -359,7 +361,7 @@
 <div class="screen" id="start">
   <div class="pt-panel">
     <div class="head">
-      <h1 class="pt-grad">LAST MAN STANDING</h1>
+      <h1 class="pt-grad">LAST MAN STANDING</h1><span class="pt-chip" id="devMark" hidden title="The newest version, for trying out. Not the one players get.">DEV</span>
       <nav id="tabs" role="tablist">
         <button class="pt-chip on" role="tab" data-tab="setup" aria-selected="true">Setup</button>
         <button class="pt-chip" role="tab" data-tab="online" aria-selected="false" hidden>Online</button>

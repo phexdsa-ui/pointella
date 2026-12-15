@@ -15,7 +15,7 @@
 // ?test: no start screen, seed 7, window.__lms = { g, bots, view, ui, TICK, drawBetween, ... }.
 // ?test&setup: the same, but with the setup screen.
 // ?seed=N picks the map's seed.
-// Online play uses SERVER_URL; ?online: the server this page came from; ?server=wss://...: another one (?test: none unless asked).
+// Online play uses SERVER_URL; ?online: the server this page came from; ?dev: the dev server, with main's newest version; ?server=wss://...: another one (?test: none unless asked).
 
 import { createGame, mapFor, TYPES, TYPE_IDS, TEAMS, RULES, FLAGS, FLAG_IDS } from './rules.js';
 import { createBots } from './bots.js';
@@ -1077,11 +1077,14 @@ showFull();
 
 // ---------- online (net.js, server/lms) ----------
 const SERVER_URL = 'wss://pointella-lms.onrender.com/lms';   // Render's free plan: asleep after 15 minutes with nobody on, then about a minute to wake
+const DEV_URL = 'wss://pointella-lms-dev.onrender.com/lms';
 const SERVER = (() => {
   const asked = q.get('server');
   if (asked) { try { return /^wss?:$/.test(new URL(asked).protocol) ? asked : ''; } catch { return ''; } }
-  return q.has('online') && location.host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/lms` : TEST ? '' : SERVER_URL;
+  return q.has('online') && location.host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/lms` : q.has('dev') ? DEV_URL : TEST ? '' : SERVER_URL;
 })();
+// the newest version, not the released one: say so
+$('devMark').hidden = !(SERVER && new URL(SERVER).host === new URL(DEV_URL).host);
 document.querySelector('#tabs [data-tab="online"]').hidden = !SERVER;
 const NAME_KEY = 'lms.name';
 try { $('netName').value = localStorage.getItem(NAME_KEY) ?? ''; } catch { /* private mode */ }

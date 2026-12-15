@@ -127,7 +127,14 @@ try {
     check('the Online tab shows, and nothing has connected yet', getComputedStyle(tab).display !== 'none' && !asked.length);
     tab.click();
     check('opening it connects to the public server, over wss, and says it may have to wake up', asked.length === 1 && /^wss:\/\/[\w.-]+\/lms$/.test(asked[0]) && /up to a minute/.test(d.getElementById('netSay').textContent));
+    check('no DEV mark on the released game', getComputedStyle(d.getElementById('devMark')).display === 'none');
     f.remove();
+    const v = await open('&dev');
+    const said = [];
+    v.contentWindow.WebSocket = class { constructor(url) { said.push(url); this.readyState = 0; } send() {} close() {} };
+    v.contentDocument.querySelector('#tabs [data-tab="online"]').click();
+    check('?dev: marked DEV, and it plays on the dev server', v.contentDocument.getElementById('devMark').getClientRects().length > 0 && /^wss:\/\/[\w-]+-dev\.[\w.]+\/lms$/.test(said[0]));
+    v.remove();
   }
 
   section('joining');

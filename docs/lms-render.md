@@ -10,7 +10,8 @@ nothing for them.
 | Server | `live` | `pointella-lms` on Render (`render.yaml`) |
 | Game page | `live` | `https://phexdsa-ui.github.io/pointella/lms/`; the old link, `games/lms.html`, sends players there |
 | App | `live` | release `lms` (`pointella-lms.apk`) |
-| Newest page | `main` | `games/lms.html?dev`, and the test pages |
+| Dev server | `main` | `pointella-lms-dev` on Render, with its own page: `https://pointella-lms-dev.onrender.com/`, marked DEV |
+| Newest page | `main` | `games/lms.html?dev` (plays on the dev server), and the test pages |
 
 **A release** is a pull request from `main` to `live`; Phex merges it. Server,
 page and app then update by themselves within a few minutes. `live` takes
@@ -77,8 +78,9 @@ phexdsa-ui.github.io and the app may connect; other origins go in `ORIGINS`
   wakes it in about a minute. The client should show "waking the server"
   and retry, and can call `/health` early (lobby open) to wake it.
 - An open WebSocket counts as traffic, so a running match keeps it awake.
-- 750 free instance hours a month for the whole workspace (one service
-  always on fits).
+- 750 free instance hours a month for the whole workspace: one service always
+  on fits, two don't. Both sleep when nobody is on; don't keep them awake.
+  When the hours are used up, both stop until the next month.
 - No persistent disk. The server writes nothing and keeps matches in memory;
   over a restart the phones carry them (the takeover, above).
 - 512 MB RAM, 0.1 CPU. Measured 2026-12-15: 50 a team at full speed, 100 a
