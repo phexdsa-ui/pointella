@@ -5,6 +5,8 @@
 //   PORT=8080                                 the port
 //   HOST=0.0.0.0                              also for other devices on the network (default: this computer only)
 //   MAX_SEATS=200                             motherships over all matches, for a slow machine (default 400)
+//   SEAL_KEY=...                              the same secret before and after a restart: running matches
+//                                             go on (match.js, "the takeover"); none: they end
 //   ORIGINS=https://a.example,https://b.example   pages elsewhere that may connect
 //
 // The matches are in match.js.
@@ -15,6 +17,7 @@ import { extname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { createLobby } from './match.js';
+import { createSeal } from './seal.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const ORIGINS = ['https://phexdsa-ui.github.io', 'https://appassets.androidplatform.net'];
@@ -22,10 +25,12 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 const SERVED = /^\/(?:(?:games|ui|src)\/(?:[\w-]+\/)*[\w.-]+|test-errors\.js|version\.js)$/;   // no folder may start with a dot
 const STEP_MS = 100;
 const ALIVE_MS = 15000;
+const MAX_TEXT = 4096;          // bytes from a phone, but for the copy of its match
+const MAX_COPY = 2 << 20;
 const MAX_BEHIND = 4 << 20;     // bytes waiting for one phone: it is gone or far too slow
 
-export function startServer({ port = 8080, host = '127.0.0.1', origins = ORIGINS, maxSeats } = {}) {
-  const lobby = createLobby({ maxSeats });
+export function startServer({ port = 8080, host = '127.0.0.1', origins = ORIGINS, maxSeats, sealKey } = {}) {
+  const lobby = createLobby({ maxSeats, ...createSeal(sealKey) });
   const http = createServer((req, res) => {
     const path = req.url.split('?')[0];
     const end = (code, type, body) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(body); };
@@ -38,7 +43,7 @@ export function startServer({ port = 8080, host = '127.0.0.1', origins = ORIGINS
   });
 
   const own = (req) => { try { return new URL(req.headers.origin).host === req.headers.host; } catch { return false; } };
-  const wss = new WebSocketServer({ server: http, path: '/lms', maxPayload: 4096, perMessageDeflate: { threshold: 1024 },
+  const wss = new WebSocketServer({ server: http, path: '/lms', maxPayload: MAX_COPY, perMessageDeflate: { threshold: 1024 },
     verifyClient: ({ req }) => own(req) || origins.includes(req.headers.origin) });
   wss.on('connection', (ws) => {
     const c = lobby.connect((text) => {
@@ -47,7 +52,7 @@ export function startServer({ port = 8080, host = '127.0.0.1', origins = ORIGINS
     });
     ws.alive = true;
     ws.on('pong', () => { ws.alive = true; });
-    ws.on('message', (data) => c.message(String(data)));
+    ws.on('message', (data) => { if (data.length > MAX_TEXT && !c.asked) ws.terminate(); else c.message(String(data)); });
     ws.on('close', () => c.close());
     ws.on('error', () => ws.terminate());
   });
@@ -60,6 +65,14 @@ export function startServer({ port = 8080, host = '127.0.0.1', origins = ORIGINS
     http.once('error', reject);
     http.listen(port, host, () => resolve({
       lobby, port: http.address().port,
+      // told to stop: the phones get their matches and go to the next server
+      async handover() {
+        clearInterval(clock);
+        lobby.handover();
+        for (const ws of wss.clients) ws.close(1012);   // after what is still being sent
+        for (let i = 0; i < 50 && wss.clients.size; i++) await new Promise((r) => setTimeout(r, 100));
+        await this.close();
+      },
       close() { clearInterval(clock); clearInterval(pings); for (const ws of wss.clients) ws.terminate(); wss.close(); return new Promise((r) => { http.close(r); http.closeAllConnections(); }); },
     }));
   });
@@ -68,6 +81,7 @@ export function startServer({ port = 8080, host = '127.0.0.1', origins = ORIGINS
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const extra = (process.env.ORIGINS ?? '').split(',').filter(Boolean);
   const host = process.env.HOST || '127.0.0.1';
-  const s = await startServer({ port: Number(process.env.PORT) || 8080, host, origins: [...ORIGINS, ...extra], maxSeats: Number(process.env.MAX_SEATS) || undefined });
+  const s = await startServer({ port: Number(process.env.PORT) || 8080, host, origins: [...ORIGINS, ...extra], maxSeats: Number(process.env.MAX_SEATS) || undefined, sealKey: process.env.SEAL_KEY });
+  for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, async () => { await s.handover(); process.exit(0); });
   console.log(`Last Man Standing on http://${host}:${s.port}`);
 }

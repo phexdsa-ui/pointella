@@ -44,5 +44,6 @@ in the pull request that closes it.
 - The dice artifact copy cannot take `games/head-shapes.js` (single file),
   so it lacks the animal heads.
 - The user site (phexdsa-ui.github.io) has no notice matching `NOTICE.md`.
-- Last Man Standing online: a deploy ends running matches (the takeover is
-  next), and there is no way to mute someone.
+- Last Man Standing online: there is no way to mute someone. While Render
+  swaps servers (about a minute), a phone that drops out of the old one can
+  restart the match from an older copy on the new one.

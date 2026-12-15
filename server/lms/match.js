@@ -6,6 +6,17 @@
 //   c.message(text)  c.close()
 //   lobby.step(seconds)               a few times a second
 //   lobby.stats()
+//   lobby.handover()                  this server stops: every phone gets the last copy
+//
+// The takeover: a match lives on when the server restarts. Phones hold a
+// sealed copy of it (seal.js): a fresh one every COPY_S for COPY_PHONES of
+// them, and the last one for all when the server is told to stop. A phone that
+// comes back to a server that doesn't know its match is asked for its copy; the
+// newest one offered within OFFER_S is played on. Players keep their seats.
+//
+// shortcut: while an old and a new server overlap (Render: about a minute), a
+// phone that drops out of the old one starts its copy on the new one, and the
+// others join that older state later; hand over before the switch if it hurts.
 //
 // A phone says hello and gets the list of open matches, then takes a quick
 // match, makes a room (a 4-letter code, not in the list) or joins one. The
@@ -20,7 +31,7 @@
 // shortcut: every match runs on the one thread, so a slow tick in one delays
 // the others; give each match a worker when several big ones run at once.
 
-import { createGame, defaultPlayers, mapFor, rng, TEAMS } from '../../games/lms/rules.js';
+import { createGame, defaultPlayers, mapFor, rng, RULES_VERSION, TEAMS } from '../../games/lms/rules.js';
 import { createBots } from '../../games/lms/bots.js';
 import { TICK, CHECK_EVERY, COMMANDS, cleanArgs, sum, VERSION } from '../../games/lms/sync.js';
 
@@ -32,16 +43,28 @@ export const MAX_CMDS = 20;     // messages a second from one phone
 export const MAX_CHAT = 5;      // chat lines from one person in CHAT_S
 export const CHAT_S = 10;
 
+export const COPY_S = 20;       // how old a copy can get: what a crash costs at most
+export const COPY_PHONES = 2;
+export const OFFER_S = 1.5;     // wait this long for a newer copy from another phone
+export const ASK_S = 10;        // a phone waits this long for its match to come back
+export const HOLD_S = 8;        // a match taken over waits this long for everybody
+export const COPY_MAX_S = 300;  // older copies are refused
+
 const id = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
-export function createMatch({ size, seed, code = null }) {
+export function createMatch({ size, seed, code = null, from = null }) {
   const players = defaultPlayers(size).map((p, i) => ({ ...p, bot: true, name: `${TEAMS[p.team].name} ${i % size + 1}` }));
   const g = createGame({ seed, players, teamSize: size, setup: true });
   const bots = createBots(g, { rand: rng(seed ^ 0x5bd1e995) });
   const seats = new Map();      // token -> { pid, send, gone }
   const botName = players.map((p) => p.name);
   let n = 0, left = code ? null : SETUP_S, acc = 0, empty = 0, after = 0;
-  let log = [], check = null, sent = 0;
+  let log = [], check = null, sent = 0, hold = 0;
+  if (from) {   // taken over from a copy
+    g.load(from.state);
+    n = sent = from.n; left = from.left; hold = HOLD_S;
+    for (const [token, pid] of from.seats) seats.set(token, { pid, send: null, gone: 0 });
+  }
   for (const name of COMMANDS) {
     const raw = g[name];
     g[name] = (...args) => { const r = raw(...args); if (r.ok) log.push([n, name, ...args]); return r; };
@@ -66,7 +89,11 @@ export function createMatch({ size, seed, code = null }) {
   }
 
   const m = {
-    id: id(8), size, code, g, seats,
+    id: from?.id ?? id(8), size, code, g, seats,
+    // everything another server needs to go on
+    copy() { flush(); return { rules: RULES_VERSION, at: Date.now(), id: m.id, size, seed, code, n, left, seats: [...seats].map(([token, s]) => [token, s.pid]), state: g.save() }; },
+    // to the first phones connected
+    send(text, phones = Infinity) { for (const s of seats.values()) if (s.send && phones-- > 0) s.send(text); },
     get n() { return n; },
     get done() { return after >= EMPTY_S || empty >= EMPTY_S; },
     get open() { return !g.over && g.players.some((p) => p.bot && !p.defeated && !m.held(p.id)); },
@@ -131,6 +158,10 @@ export function createMatch({ size, seed, code = null }) {
       seatNews(s.pid); roomNews();
     },
     step(dt) {
+      if (hold > 0) {   // taken over: not without the others
+        hold = [...seats.values()].every((s) => s.send || g.P(s.pid).bot) ? 0 : hold - dt;
+        return;
+      }
       for (const s of seats.values()) {
         if (s.send || g.P(s.pid).bot) continue;
         s.gone += dt;
@@ -167,8 +198,10 @@ export function cleanName(v) {
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';   // no I and O: they read as 1 and 0
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => LETTERS[b % LETTERS.length]).join('');
 
-export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS } = {}) {
-  let matches = [], listed = '';
+export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null } = {}) {
+  let matches = [], listed = '', copyIn = COPY_S;
+  const offers = new Map();    // match id -> { copy, wait }: the newest copy so far
+  const askers = new Set();    // phones whose match isn't here (yet): { id, token, wait, enter, look }
   const waiting = new Set();   // phones looking at the list
   const used = () => matches.reduce((k, m) => k + (m.g.over ? 0 : m.size * 4), 0);   // a finished one costs nothing
   const list = () => JSON.stringify({ t: 'lobby', matches: matches.filter((m) => !m.code && m.open && m.people())
@@ -185,19 +218,47 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     const open = matches.filter((m) => !m.code && m.size === size && m.open);
     return open.find((m) => m.g.phase === 'setup') ?? open[0] ?? make(size);
   }
+  const copyText = (m, bye) => JSON.stringify({ t: 'copy', match: m.id, data: seal(m.copy()), ...(bye && { bye }) });
+  function offer(matchId, data) {
+    const c = typeof data === 'string' ? unseal(data) : null, age = c ? (Date.now() - c.at) / 1000 : Infinity;
+    if (!c || c.id !== matchId || c.rules !== RULES_VERSION || Math.abs(age) > COPY_MAX_S || matches.some((m) => m.id === c.id)) return;
+    const o = offers.get(c.id);
+    if (!o) offers.set(c.id, { copy: c, wait: OFFER_S }); else if (c.n > o.copy.n) o.copy = c;
+  }
+  function takeOver(dt) {
+    for (const [key, o] of offers) {
+      o.wait -= dt;
+      if (o.wait > 0) continue;
+      offers.delete(key);
+      const c = o.copy;
+      if (used() + c.size * 4 <= maxSeats) matches.push(createMatch({ size: c.size, seed: c.seed, code: c.code, from: c }));
+    }
+    for (const a of askers) {
+      const m = matches.find((x) => x.id === a.id && !x.g.over && x.seats.has(a.token));
+      a.wait -= dt;
+      if (m) { askers.delete(a); a.enter(m); } else if (a.wait <= 0) { askers.delete(a); a.look(); }
+    }
+  }
   const byCode = (code) => matches.find((m) => m.code === code && !m.g.over);
 
   return {
     get matches() { return matches; },
     stats: () => ({ version: VERSION, matches: matches.length, people: matches.reduce((k, m) => k + m.people(), 0) }),
     step(dt) {
+      takeOver(dt);
       for (const m of matches) m.step(dt);
+      copyIn -= dt;
+      if (seal && copyIn <= 0) { copyIn = COPY_S; for (const m of matches) if (!m.g.over && m.people()) m.send(copyText(m), COPY_PHONES); }
       matches = matches.filter((m) => !m.done);
       const now = list();
       if (now !== listed) { listed = now; for (const send of waiting) send(now); }
     },
+    handover() {
+      for (const m of matches) if (seal && !m.g.over && m.people()) m.send(copyText(m, true));
+      matches = [];
+    },
     connect(send) {
-      let token = null, match = null, budget = MAX_CMDS, at = performance.now();
+      let token = null, match = null, asker = null, budget = MAX_CMDS, at = performance.now();
       const say = (m) => send(JSON.stringify(m));
       const look = () => { match = null; waiting.add(send); send(list()); };
       // into match m; null: no room for a new one
@@ -235,9 +296,15 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         token = typeof m.token === 'string' && /^[0-9a-f]{32}$/.test(m.token) ? m.token : id(16);
         say({ t: 'welcome', token });
         const mine = matches.find((x) => !x.g.over && x.seats.has(token));   // dropped out of one: straight back in
-        if (!mine || !enter(mine)) look();
+        if (mine && enter(mine)) return;
+        if (!unseal || typeof m.had !== 'string') { look(); return; }
+        // its match ran on a server that is gone: ask for the copy
+        asker = { id: m.had, token, wait: ASK_S, enter(x) { asker = null; if (!enter(x)) look(); }, look() { asker = null; look(); } };
+        askers.add(asker);
+        say({ t: 'want', match: m.had });
       }
       return {
+        get asked() { return !!asker; },   // a copy may come: far longer than any other message
         message(text) {
           const now = performance.now();
           budget = Math.min(MAX_CMDS, budget + (now - at) / 1000 * MAX_CMDS); at = now;
@@ -247,10 +314,11 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           try { m = JSON.parse(text); } catch { return; }
           if (!m || typeof m !== 'object') return;
           if (!token) { if (m.t === 'hello') hello(m); return; }
+          if (asker) { if (m.t === 'copy') offer(asker.id, m.data); return; }
           const can = match ? inside : outside;
           if (Object.hasOwn(can, m.t)) can[m.t](m);
         },
-        close() { waiting.delete(send); match?.drop(token, send); match = null; },
+        close() { waiting.delete(send); askers.delete(asker); match?.drop(token, send); match = null; },
       };
     },
   };

@@ -24,9 +24,11 @@ import { VERSION } from '../games/lms/sync.js';
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
 const restore = keepStorage();
-localStorage.removeItem('lms.token.game.test');
+localStorage.removeItem('lms.token.game.test'); sessionStorage.removeItem('lms.copy.game.test');
 
-let lobby = createLobby({ seed: () => 5 });
+// copies of running matches, unsealed here: server/lms/seal.js is Node's (its tests: server/test/takeover.test.js)
+const COPIES = { seal: (o) => JSON.stringify(o), unseal: (t) => JSON.parse(t) };
+let lobby = createLobby({ seed: () => 5, ...COPIES });
 const sockets = [];
 let reachable = true;
 class FakeSocket {
@@ -298,6 +300,18 @@ try {
   await until(() => L.net && L.running);
   check('and with the code you are back in', L.net && L.running && !shown('start'));
 
+  section('the server restarts in the middle of a match');
+  {
+    const game0 = L.g, n = L.net.rep.n, seat0 = L.ME;
+    const old = lobby;
+    lobby = createLobby({ seed: () => 9, ...COPIES });
+    old.handover(); await wait(50);   // the copy arrives, then the socket closes
+    sockets.at(-1).drop();
+    check('it says that the server restarts', /server restarts/.test($('hintText').textContent));
+    await until(() => lobby.matches.length === 1 && L.net.rep.n > n + 30, 15000);
+    check('the match goes on by itself on the new one: same game, same seat', lobby.matches.length === 1 && L.g === game0 && L.ME === seat0 && L.net.rep.n > n + 30 && L.running && !shown('start') && server().P(seat0).name === 'Ann');
+  }
+
   section('the server forgets everything (a restart)');
   lobby = createLobby({ seed: () => 5 });
   sockets.at(-1).drop();
@@ -305,6 +319,28 @@ try {
   check('back to the lobby, and it says the match is gone', !L.net && shown('lobby') && /gone/.test($('netSay').textContent));
   check('no errors in the page', !(w.caught ?? []).length);
   f.remove();
+
+  section('a restart, and the page loaded again in between');
+  {
+    lobby = createLobby({ seed: () => 5, ...COPIES });
+    const start = async () => { const fr = await open('&server=ws://game.test/lms'); fr.contentDocument.querySelector('#tabs [data-tab="online"]').click(); return [fr, fr.contentWindow.__lms, (id) => fr.contentDocument.getElementById(id)]; };
+    let [fr, P, $f] = await start();
+    await until(() => $f('netSay').textContent === '');
+    $f('netMake').click(); await until(() => P.net);
+    $f('go').click(); await until(() => P.running && P.net.rep.n > 20);
+    const n = P.net.rep.n, me = P.ME, old = lobby;
+    lobby = createLobby({ seed: () => 9, ...COPIES });
+    old.handover(); await wait(60);
+    fr.remove();
+    [fr, P, $f] = await start();
+    await until(() => P.net && P.running && P.net.rep.n > n, 15000);
+    check('the match goes on with the same seat', !!P.net && P.running && P.ME === me && P.net.rep.n > n && lobby.matches.length === 1);
+    $f('cam-menu').click(); $f('menuLeave').click();
+    await until(() => !P.net);
+    check('Leave throws the copy away', sessionStorage.getItem('lms.copy.game.test') === null);
+    check('no errors in that page', !(fr.contentWindow.caught ?? []).length);
+    fr.remove();
+  }
 } catch (e) {
   check(`no exception (${e.message})`, false, e.stack);
 }
