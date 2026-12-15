@@ -17,7 +17,8 @@
 //   guide.group(id)      open another group at its first object
 //   guide.now            { group, index, item, morphing }
 
-import { TYPES, TYPE_IDS, FLAGS, FLAG_IDS, BONUS_KINDS, RULES } from './rules.js';
+import { TYPES, TYPE_IDS, FLAGS, FLAG_IDS, BONUS_KINDS, RULES, MONSTERS, MONSTER_IDS } from './rules.js';
+import { drawMonster, drawTreasure } from './monsters.js';
 import { drawMothership, drawShipHD, drawFlagship, drawRock, drawBonus, drawItem, drawPopcorn, formation, TEAM_LOOKS, LOOK_NAMES, FLAG_COLOUR } from './looks.js';
 import { BRAND } from '../../ui/brand.js';
 
@@ -62,6 +63,13 @@ export const GUIDE = Object.freeze([
     { id: 'team', name: 'Team bonus', about: 'The ring of four colours: whoever takes it gives it to the whole team, every standing teammate.',
       draw: (g, w, h, t) => drawBonus(g, w / 2, h / 2, S(w, h) * 0.24, t, '✚', { team: true }) },
   ] },
+  { id: 'monsters', name: 'Monsters', items: MONSTER_IDS.map((id) => ({ id, name: `${MONSTERS[id].name}: +${MONSTERS[id].pts}`,
+    about: `${MONSTERS[id].about} It guards a treasure: beat it and your team gets ${MONSTERS[id].pts} points. ${TYPES[MONSTERS[id].weak].name} hit it 1.5x. Ships it shoots down come back whole when the fleet gets home: no losses. It comes back after ${Math.round(RULES.monsterBack / 60)} minutes.`,
+    draw: (g, w, h, t) => {
+      const r = S(w, h) * (id === 'wyrm' ? 0.1 : id === 'maw' ? 0.17 : 0.12), tx = w / 2 + Math.cos(t * 0.6) * w * 0.35, ty = h / 2 + Math.sin(t * 0.9) * h * 0.3;
+      drawTreasure(g, w / 2, id === 'wyrm' ? h / 2 : h * 0.8, S(w, h) * 0.05, t);
+      drawMonster(g, id, w / 2, id === 'wyrm' ? h / 2 : h * 0.44, r, t, tx, ty);
+    } })) },
   { id: 'orbs', name: 'Orbs', items: ['fortify', 'double', 'mod'].map((id) => ({ id, name: `${BONUS_KINDS[id].icon} ${BONUS_KINDS[id].name}`, about: `${BONUS_KINDS[id].about}. Orbs lie loose on the map and come back somewhere else.${id === 'mod' ? '' : ` You keep up to ${RULES.skillMax}.`}`,
     draw: (g, w, h, t) => drawItem(g, w / 2, h / 2, S(w, h) * 0.17, t, BONUS_KINDS[id].icon, id === 'fortify' ? C['mood-mint'] : id === 'double' ? C['mood-amber'] : C['mood-lilac']) })) },
   { id: 'map', name: 'The map', items: [

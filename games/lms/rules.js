@@ -68,6 +68,20 @@ export const BONUS_KINDS = Object.freeze({
   mod: { icon: '✧', name: 'Modifier', about: 'A second flagship modifier for this fleet for 90 s', loose: true },
 });
 
+// Space monsters (Phex: "space monsters with dangerous looking animations. those guard
+// treasures which give extra points. ships lost in those battles are restored full at
+// home (no losses)"). hp: damage to beat it; dps: the damage it does a second (in a
+// ship's hp); pts: the treasure; weak: the ship type that hits it 1.5x. My numbers.
+export const MONSTERS = Object.freeze({
+  kraken: Object.freeze({ id: 'kraken', name: 'Kraken', hp: 900, dps: 2.5, pts: 150, weak: 'lance', about: 'Tough. Eight arms lash at the ships round it.' }),
+  maw: Object.freeze({ id: 'maw', name: 'Void maw', hp: 450, dps: 5, pts: 120, weak: 'ward', about: 'Fierce: hits hard, but goes down quickly.' }),
+  wyrm: Object.freeze({ id: 'wyrm', name: 'Star wyrm', hp: 650, dps: 3, pts: 130, weak: 'dart', about: 'Coils round its hoard and breathes sparks. Darts catch it best.' }),
+  hive: Object.freeze({ id: 'hive', name: 'Hive queen', hp: 600, dps: 3.5, pts: 110, weak: 'lance', about: 'Sends her drones at whoever comes. Lances break the swarm.' }),
+  spider: Object.freeze({ id: 'spider', name: 'Crystal spider', hp: 750, dps: 2.8, pts: 140, weak: 'dart', about: 'Crystal legs and venom. Darts get under its guard.' }),
+  watcher: Object.freeze({ id: 'watcher', name: 'Watcher', hp: 800, dps: 4, pts: 160, weak: 'ward', about: 'Nine eyes and a beam. Wards stand up to it.' }),
+});
+export const MONSTER_IDS = Object.freeze(Object.keys(MONSTERS));
+
 export const RULES = Object.freeze({
   mapR: 4800,          // the map's radius with teams of four (Phex: doubled); it grows with the teams (mapFor)
   teamSize: 4,         // motherships a team by default (Phex: doubled); the setup picks 2 to 100
@@ -99,6 +113,10 @@ export const RULES = Object.freeze({
   pickupR: 55, bonusRespawn: 60,
   teamBonusRespawn: 90, teamShips: 20,   // team bonuses: the effect for every teammate (ships: 20 each)
   gameS: 15 * 60,
+  monsters: 6,         // monsters on a map with teams of four; more on a bigger map
+  monsterR: 150,       // a fleet this close to the monster it was sent to fights it
+  monsterBack: 180,    // a beaten monster (and its treasure) comes back after this
+  monsterWeak: 1.5,
 });
 
 // What a ship type's effect does t seconds into a battle: on (the visible
@@ -200,7 +218,7 @@ export function createGame(opts = {}) {
   const g = {
     R, teamSize: map.teamSize, gameS: map.gameS,
     T: 0, over: null, phase: opts.setup ? 'setup' : 'play', events: [], helps: [], rand,
-    players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [],
+    players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [], monsters: [],
   };
   let nextId = 1;
   const ev = (e) => { g.events.push({ T: g.T, ...e }); if (g.events.length > 400) g.events.splice(0, 100); };
@@ -304,6 +322,15 @@ export function createGame(opts = {}) {
   });
   for (const p of g.players) dockAll(p);
 
+  // ---------- space monsters: out in the open, away from motherships and rings ----------
+  const monOff = Math.floor(rand() * MONSTER_IDS.length);
+  for (let k = 0, n = Math.max(3, Math.round(RULES.monsters * AREA)); k < n; k++) {
+    const at = openSpot(1300, R - 600, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1300)
+      && g.bonuses.every((b) => Math.hypot(b.x - x, b.y - y) > 700) && g.monsters.every((m) => Math.hypot(m.x - x, m.y - y) > 1400));
+    const kind = MONSTER_IDS[(k + monOff) % MONSTER_IDS.length];
+    g.monsters.push({ id: nextId++, kind, x: at.x, y: at.y, hp: MONSTERS[kind].hp, alive: true, back: 0, by: null });
+  }
+
   // ---------- helpers ----------
   // the rocks in a grid; built again if the list of rocks changes (tests clear it)
   const rockGrid = createGrid();
@@ -320,6 +347,7 @@ export function createGame(opts = {}) {
   // battles by id: rebuilt only when the list changes (a battle starts or ends)
   let battleList = null, battleLen = -1;
   const battleById = new Map();
+  g.M = (id) => g.monsters.find((m) => m.id === id);
   const B = (id) => {
     if (battleList !== g.battles || battleLen !== g.battles.length) { battleById.clear(); for (const b of g.battles) battleById.set(b.id, b); battleList = g.battles; battleLen = g.battles.length; }
     return battleById.get(id);
@@ -333,6 +361,8 @@ export function createGame(opts = {}) {
   g.msUnderAttack = (pid) => g.battles.some((b) => b.ms === pid);
 
   function dockAt(p, f) {
+    // ships lost to a monster come back whole at home (Phex: "no losses")
+    if (f.monLost) { ev({ type: 'whole', fid: f.id, pid: p.id, team: p.team, n: f.monLost, x: p.x, y: p.y }); f.ships += f.monLost; f.monLost = 0; }
     const a = f.idx / RULES.fleets * Math.PI * 2 - Math.PI / 2;
     f.x = p.x + Math.cos(a) * 125; f.y = p.y + Math.sin(a) * 125; f.hx = Math.cos(a); f.hy = Math.sin(a);
   }
@@ -457,6 +487,7 @@ export function createGame(opts = {}) {
     if (o.kind === 'fleet') { const t = F(o.id); return t && t.state !== 'home' && t.ships > 0 ? t : null; }
     if (o.kind === 'battle') return B(o.id) ?? null;
     if (o.kind === 'bonus') { const b = bonusById(o.id); return b?.active ? b : null; }
+    if (o.kind === 'monster') { const m = g.M(o.id); return m?.alive ? m : null; }
     return null;
   }
 
@@ -480,6 +511,7 @@ export function createGame(opts = {}) {
       if (f.state === 'battle') { why.push('in battle: retreat first'); continue; }
       if (f.state === 'home' && f.battle) { why.push('defending'); continue; }
       if (f.ships <= 0) { why.push('empty'); continue; }
+      if (target.kind === 'monster' && !g.M(target.id)?.alive) { why.push('that monster is gone'); continue; }
       if (target.kind === 'home' && f.state === 'home') continue;
       f.order = { ...target };
       f.state = 'move';
@@ -632,6 +664,7 @@ export function createGame(opts = {}) {
     if (f.battle === b.id) return;
     f.battle = b.id;
     if (f.state !== 'home') f.state = 'battle';
+    f.mon = null;
     f.start = f.ships; f.dmg = 0; f.fx = 0; f.path = null;
     const p = P(f.owner);
     if (p.double?.next) { p.double.battles.add(b.id); p.double.next = false; }
@@ -817,6 +850,17 @@ export function createGame(opts = {}) {
       f.hx = hx / l; f.hy = hy / l;
       return;
     }
+    if (f.state === 'monster') {
+      const m = g.M(f.mon);
+      if (!m?.alive) { leaveMonster(f); return; }
+      // circle it, the fleets of a player spread round it
+      const a = Math.atan2(f.y - m.y, f.x - m.x) + dt * 0.25, r = RULES.monsterR - 30;
+      const tx = m.x + Math.cos(a) * r, ty = m.y + Math.sin(a) * r;
+      f.x += (tx - f.x) * Math.min(1, dt * 2); f.y += (ty - f.y) * Math.min(1, dt * 2);
+      const hx = m.x - f.x, hy = m.y - f.y, l = Math.hypot(hx, hy) || 1;
+      f.hx = hx / l; f.hy = hy / l;
+      return;
+    }
     if (f.state !== 'move') return;
     const t = targetPos(f);
     if (!t) { f.state = 'hold'; f.order = null; f.path = null; return; }
@@ -825,6 +869,7 @@ export function createGame(opts = {}) {
     const d = Math.hypot(t.x - f.x, t.y - f.y);
     if (o.kind === 'home' && d < 80) { f.state = 'home'; f.order = null; f.path = null; dockAt(P(f.owner), f); return; }
     if (o.kind === 'point' && d < 12) { f.state = 'hold'; f.order = null; f.path = null; return; }
+    if (o.kind === 'monster' && d < RULES.monsterR) { f.state = 'monster'; f.mon = o.id; f.order = null; f.path = null; f.start = f.ships; f.dmg = 0; f.fx = 0; ev({ type: 'monsterFight', fid: f.id, pid: f.owner, mid: o.id, x: f.x, y: f.y }); return; }
     if (o.kind === 'bonus' && d < RULES.pickupR) { pickup(f, t); f.state = 'hold'; f.order = null; f.path = null; return; }
     if (o.kind === 'ms' && !hostile(f.owner, o.id) && d < 120) { f.state = 'hold'; f.order = null; return; }
     if (o.kind === 'ms' && hostile(f.owner, o.id)) {
@@ -886,6 +931,51 @@ export function createGame(opts = {}) {
     ev({ type: 'pickup', fid: f.id, pid: p.id, team: p.team, kind: b.kind, x: b.x, y: b.y, teamBonus: !!b.team, n: who.length });
   }
 
+  // ---------- space monsters ----------
+  // a fleet done with its monster flies home, where its lost ships come back
+  function leaveMonster(f) {
+    f.mon = null; f.dmg = 0; f.fx = 0;
+    f.order = { kind: 'home' }; f.state = 'move'; f.path = null; f.repath = 0;
+  }
+  function monsters(dt) {
+    for (const m of g.monsters) {
+      if (!m.alive) {
+        if (g.T >= m.back) { m.alive = true; m.hp = MONSTERS[m.kind].hp; m.by = null; ev({ type: 'monsterBack', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
+        continue;
+      }
+      const units = g.fleets.filter((f) => f.state === 'monster' && f.mon === m.id && f.ships > 0 && !f.battle);
+      if (!units.length) { m.hp = Math.min(MONSTERS[m.kind].hp, m.hp + MONSTERS[m.kind].hp * 0.02 * dt); continue; }   // it heals when left alone
+      const M = MONSTERS[m.kind];
+      // the fleets hit it
+      for (const u of units) {
+        u.fx += dt;
+        if (u.retreat > 0) continue;
+        const fx = effectNow(u, g.T), over = g.T < u.overUntil ? 1.5 : 1;
+        m.hp -= u.ships * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * (u.type === M.weak ? RULES.monsterWeak : 1);
+        m.by = u.owner;
+      }
+      if (m.hp <= 0) {
+        m.hp = 0; m.alive = false; m.back = g.T + RULES.monsterBack;
+        const p = P(m.by);
+        p.points += M.pts;
+        ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: M.pts, x: m.x, y: m.y });
+        for (const u of units) leaveMonster(u);
+        continue;
+      }
+      // it hits back: the biggest fleet first, a share on the rest
+      const big = units.reduce((a, c) => (c.ships > a.ships ? c : a));
+      for (const u of units) {
+        const share = u === big ? 0.6 : 0.4 / Math.max(1, units.length - 1);
+        const def = effectNow(u, g.T).def * (g.T < P(u.owner).fortifyUntil ? RULES.fortify : 1) * (hasFlag(u, 'guard', g.T) ? RULES.guard : 1);
+        u.dmg += M.dps * dt * (units.length === 1 ? 1 : share) * def;
+        const hp = TYPES[u.type].hp;
+        while (u.dmg >= hp && u.ships > 0) { u.dmg -= hp; u.ships--; u.monLost = (u.monLost ?? 0) + 1; }
+        // beaten (half gone): home, whole again there
+        if (u.ships <= Math.floor(u.start * RULES.defeatAt)) { ev({ type: 'monsterBeat', fid: u.id, pid: u.owner, mid: m.id, x: u.x, y: u.y }); leaveMonster(u); }
+      }
+    }
+  }
+
   // ---------- the clock ----------
   function tick(dt) {
     g.T += dt;
@@ -927,6 +1017,7 @@ export function createGame(opts = {}) {
     const inB = new Map();
     for (const f of g.fleets) if (f.battle && f.ships > 0) { let a = inB.get(f.battle); if (!a) inB.set(f.battle, (a = [])); a.push(f); }
     for (const b of [...g.battles]) fight(b, dt, inB.get(b.id) ?? []);
+    monsters(dt);
     // pickups by fleets that fly over a bonus
     bonusGrid.clear();
     for (const b of g.bonuses) if (b.active) bonusGrid.add(b);

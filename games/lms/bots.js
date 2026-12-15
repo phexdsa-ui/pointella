@@ -7,7 +7,7 @@
 //   bots.step(dt)                      every frame, after game.step
 //   bots.answer(help)                  (used by step) allies answer help requests
 
-import { RULES, TYPES, TYPE_IDS, FLAG_IDS, createGrid } from './rules.js';
+import { RULES, TYPES, TYPE_IDS, FLAG_IDS, MONSTERS, createGrid } from './rules.js';
 
 export const HELP_AGAIN_S = 60;   // a bot asks for help at most once a minute
 
@@ -124,6 +124,16 @@ export function createBots(g, opts = {}) {
       if (t) {
         if (t.shieldOn && g.T >= p.breakerReady) g.breaker(p.id, t.id);
         if (!t.shieldOn) { const go = left.slice(0, 3).map((f) => f.id); g.send(p.id, go, { kind: 'ms', id: t.id }); left = left.slice(3); }
+      }
+    }
+    // now and then a hunt: a monster near home, with the fleets it is weak against first
+    if (left.length >= 2 && rand() < 0.2 * aggression) {
+      const mon = g.monsters.filter((q) => q.alive && d(q, p) < 2800).sort((a, b) => d(a, p) - d(b, p))[0];
+      if (mon) {
+        const weak = MONSTERS[mon.kind].weak;
+        const go = [...left].sort((a, b) => (b.type === weak) - (a.type === weak)).slice(0, 3);
+        g.send(p.id, go.map((f) => f.id), { kind: 'monster', id: mon.id });
+        left = left.filter((f) => !go.includes(f));
       }
     }
     for (const f of left) {

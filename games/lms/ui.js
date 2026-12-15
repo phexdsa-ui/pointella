@@ -6,7 +6,7 @@
 // Sidebar: tap a fleet's disc to look at it and open its ring (✓ group, 🎯
 // send, ⌂ home, ⤺ retreat, ⚡, type); swipe along the discs to select a
 // group, All selects every fleet that can fly, ⌂ under it brings them home;
-// ⚡ boost, ⤺ retreat by each disc; hold a disc at home to change its type. Speeding up: ⚡ by a fleet, the ⚡ under All (every
+// ⚡ boost, ⤺ retreat by each disc; a tap on a disc adds it to the group, two quick taps take it out, a long tap picks only it. Speeding up: ⚡ by a fleet, the ⚡ under All (every
 // selected fleet that flies, or all of them), or a double tap on a fleet (its
 // disc or the fleet on the map).
 // Setup (the start screen): each fleet's ship type and flagship, picked with
@@ -23,6 +23,7 @@ import { drawFleetPreview, FLAG_COLOUR, drawMothership, TEAM_LOOKS } from './loo
 import { BRAND } from '../../ui/brand.js';
 import { dotIcon } from './icons.js';
 import { createGuide } from './guide.js';
+import { MONSTER_COLOUR } from './monsters.js';
 
 const q = new URLSearchParams(location.search);
 const TEST = q.has('test');
@@ -78,9 +79,10 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 const HUD_ICONS = { 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
   'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
+dotIcon($('brk'), 'breaker');
 
 // ---------- the sidebar ----------
-const STATE_WORD = { home: 'home', move: 'flying', hold: 'waiting', battle: 'fight' };
+const STATE_WORD = { home: 'home', move: 'flying', hold: 'waiting', battle: 'fight', monster: 'fighting a monster' };
 let swipe = null;
 function buildSide() {
   const side = $('side');
@@ -94,7 +96,8 @@ function buildSide() {
     const disc = row.querySelector('.fl');
     let held = null;
     disc.addEventListener('pointerdown', (e) => {
-      held = setTimeout(() => { held = 'done'; cycleType(f); }, 550);
+      // Phex: "a long tap selects only that fleet"
+      held = setTimeout(() => { held = 'done'; selectOnly(f); }, 550);
       swipe = { y: e.clientY, x: e.clientX, from: f, on: null, seen: new Set() };
     });
     let lastUp = 0;
@@ -105,8 +108,11 @@ function buildSide() {
       clearTimeout(held); held = null;
       if (swiped) return;
       const now = performance.now();
-      if (now - lastUp < 350 && f.state !== 'home') { lastUp = 0; boostFleets([f]); return; }   // double tap: speed up
+      // Phex: "two short taps on the fleet icon remove it from formation
+      // (first selects, 2nd removes)"
+      if (now - lastUp < 350) { lastUp = 0; view.selected.delete(f.id); closeRing(); updateSide(); hint(`Fleet ${f.idx + 1} left the group`, 1400); return; }
       lastUp = now;
+      view.selected.add(f.id); updateSide();
       // Phex: "clicking them on the right sides should put focus view on them" (+ its ring)
       focusFleet(f); openRing(f);
     };
@@ -136,6 +142,12 @@ function buildSide() {
   }
   updateSide();
 }
+// only this fleet in the group (a long tap on its disc)
+function selectOnly(f) {
+  view.selected.clear(); view.selected.add(f.id);
+  closeRing(); updateSide(); focusFleet(f);
+  hint(`Only fleet ${f.idx + 1}`, 1400);
+}
 // speed up these fleets, the ones that fly
 function boostFleets(list) {
   const flying = list.filter((f) => f.state === 'move' || f.state === 'hold');
@@ -162,12 +174,6 @@ $('boostAll').addEventListener('click', () => {
 function toggle(f) {
   if (view.selected.has(f.id)) view.selected.delete(f.id); else view.selected.add(f.id);
   if (view.selected.size) hint(`${view.selected.size} selected: tap the map`, 1600);
-  updateSide();
-}
-function cycleType(f) {
-  const next = TYPE_IDS[(TYPE_IDS.indexOf(f.type) + 1) % TYPE_IDS.length];
-  const r = g.setType(ME, f.id, next);
-  hint(r.ok ? `Fleet ${f.idx + 1}: ${TYPES[next].name} · ${TYPES[next].about}` : `Fleet ${f.idx + 1}: ${r.why}`, 3200);
   updateSide();
 }
 function updateSide() {
@@ -210,15 +216,45 @@ $('all').addEventListener('click', () => {
 // ✓ in the group (or not), 🎯 send just this one (then tap the map), ⌂ fly
 // home, ⤺ retreat, ⚡ speed up, and at home the next ship type. A tap on the
 // map closes it (and still gives the order). ✕ closes it too.
-const RING_R = 66;
-let ringFid = null;
+const RING_R = 66, OUTER_R = 128;
+let ringFid = null, typesOpen = false;
+// the outer ring of ship types, fanned out round the type disc; the fleet's own type lit
+function toggleTypes(f) {
+  const box = $('fring');
+  box.querySelectorAll('.outer').forEach((b) => b.remove());
+  typesOpen = !typesOpen;
+  if (!typesOpen) return;
+  const tb = box.querySelector('[data-id="type"]');
+  const a0 = Math.atan2(Number(tb.style.getPropertyValue('--y')), Number(tb.style.getPropertyValue('--x')));
+  TYPE_IDS.forEach((id, i) => {
+    const a = a0 + (i - (TYPE_IDS.length - 1) / 2) * 0.44;
+    const b = document.createElement('button');
+    b.className = 'pt-disc outer'; b.dataset.type = id; b.title = `${TYPES[id].name}: ${TYPES[id].about}`;
+    b.style.setProperty('--x', Math.cos(a).toFixed(3)); b.style.setProperty('--y', Math.sin(a).toFixed(3));
+    b.style.animationDelay = `${i * 30}ms`;
+    b.innerHTML = `<span>${TYPES[id].name}</span>`;
+    b.classList.toggle('on', id === f.type);
+    dotIcon(b, id);
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const fl = g.F(ringFid);
+      if (fl && fl.type !== id) {
+        const r = g.setType(ME, fl.id, id);
+        hint(r.ok ? `Fleet ${fl.idx + 1}: ${TYPES[id].name} · ${TYPES[id].about}` : `Fleet ${fl.idx + 1}: ${r.why}`, 3200);
+        updateSide();
+      }
+      toggleTypes(fl);
+      updateRing();
+    });
+    box.append(b);
+  });
+}
 function focusFleet(f) {
   view.cam.x = f.x; view.cam.y = f.y;
   view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100);
   clampCam();
 }
 function ringItems(f) {
-  const next = TYPE_IDS[(TYPE_IDS.indexOf(f.type) + 1) % TYPE_IDS.length];
   const flying = f.state === 'move' || f.state === 'hold';
   return [
     { id: 'sel', icon: view.selected.has(f.id) ? 'group' : 'ungroup', label: view.selected.has(f.id) ? 'In group' : 'Group', on: view.selected.has(f.id),
@@ -231,13 +267,15 @@ function ringItems(f) {
       run: () => { const r = g.retreat(ME, f.id); hint(r.ok ? `Fleet ${f.idx + 1} retreats: home in ${RULES.retreatS} s` : `Fleet ${f.idx + 1}: ${r.why}`); updateSide(); } },
     { id: 'boost', icon: 'boost', label: g.T < f.boostReady && flying ? `${Math.ceil(f.boostReady - g.T)} s` : 'Speed', off: !flying || g.T < f.boostReady,
       run: () => boostFleets([f]) },
-    { id: 'type', icon: next, label: TYPES[next].name, off: f.state !== 'home' || !!f.battle,
-      run: () => cycleType(f) },
+    // Phex: "the fleet type toggle is confusing - show the actual selection there and
+    // when clicking do a pointella style outer ring"
+    { id: 'type', icon: f.type, label: TYPES[f.type].name, off: f.state !== 'home' || !!f.battle, on: typesOpen,
+      run: () => toggleTypes(f) },
     { id: 'close', icon: 'close', label: 'Close', run: () => closeRing() },
   ];
 }
 function openRing(f) {
-  ringFid = f.id;
+  ringFid = f.id; typesOpen = false;
   const box = $('fring');
   box.replaceChildren();
   const halo = document.createElement('canvas'); halo.className = 'halo'; box.append(halo);
@@ -256,7 +294,7 @@ function openRing(f) {
   box.hidden = false;
   updateRing();
 }
-function closeRing() { ringFid = null; $('fring').hidden = true; $('fring').replaceChildren(); }
+function closeRing() { ringFid = null; typesOpen = false; $('fring').hidden = true; $('fring').replaceChildren(); }
 function updateRing(t = 0) {
   if (ringFid === null) return;
   const f = g.F(ringFid), box = $('fring');
@@ -270,7 +308,8 @@ function updateRing(t = 0) {
   }
   box.querySelector('.mid').textContent = String(f.idx + 1);
   // round the fleet, kept on the screen
-  const p = view.toScreen(f.x, f.y), m = RING_R + 34, W = innerWidth, H = innerHeight;
+  if (typesOpen && (f.state !== 'home' || f.battle)) toggleTypes(f);
+  const p = view.toScreen(f.x, f.y), m = (typesOpen ? OUTER_R : RING_R) + 34, W = innerWidth, H = innerHeight;
   box.style.left = `${Math.max(m, Math.min(W - m - 70, p.x))}px`;
   box.style.top = `${Math.max(m, Math.min(H - m, p.y))}px`;
   // the halo: a dark disc with dots drifting round, like the floater's
@@ -302,10 +341,31 @@ $('sk-teleport').addEventListener('click', () => {
   setMode('teleport', 'Tap the map: where your mothership goes');
 });
 $('sk-shield').addEventListener('click', () => { const r = g.shield(ME); hint(r.ok ? `Shield up for ${RULES.shieldS} s: it drops when you start an attack` : `Shield: ${r.why}`, 3000); });
+// Phex: "shield breaker probably is best a click target and use on target (confirm on tap) ... the selection button is annoying":
+// tap a shielded enemy mothership and ✸ comes up on it; tap ✸ to break the shield. The ✸ in the skills only shows its recharge.
 $('sk-breaker').addEventListener('click', () => {
   const p = g.P(ME);
-  if (g.T < p.breakerReady) { hint(`Shieldbreaker ready in ${Math.ceil(p.breakerReady - g.T)} s`); return; }
-  setMode('breaker', 'Tap a shielded enemy mothership');
+  hint(g.T < p.breakerReady ? `Shieldbreaker ready in ${Math.ceil(p.breakerReady - g.T)} s` : 'Shieldbreaker: tap a shielded enemy mothership, then ✸ on it', 2600);
+});
+let brkPid = null;
+function openBrk(t) { brkPid = t.id; $('brk').hidden = false; updateBrk(); hint(`${t.name} has a shield: tap ✸ to break it`, 2200); }
+function closeBrk() { brkPid = null; $('brk').hidden = true; }
+function updateBrk() {
+  if (brkPid === null) return;
+  const t = g.P(brkPid), me = g.P(ME);
+  if (!t || !t.shieldOn || t.defeated || g.over) { closeBrk(); return; }
+  const left = Math.max(0, me.breakerReady - g.T), b = $('brk'), p = view.toScreen(t.x, t.y);
+  b.disabled = left > 0;
+  b.querySelector('span').textContent = left > 0 ? `${Math.ceil(left)} s` : 'Break';
+  b.style.left = `${Math.round(p.x)}px`; b.style.top = `${Math.round(p.y - Math.max(46, RULES.msR * view.cam.z + 34))}px`;
+}
+$('brk').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const t = brkPid === null ? null : g.P(brkPid);
+  const r = t ? g.breaker(ME, t.id) : { ok: false, why: 'no target' };
+  hint(r.ok ? `${t.name}'s shield is down` : `Shieldbreaker: ${r.why}`);
+  if (r.ok) closeBrk(); else updateBrk();
+  updateSkills();
 });
 $('sk-fortify').addEventListener('click', () => { const r = g.fortify(ME); hint(r.ok ? `Fortify: your fleets take half the damage for ${RULES.fortifyS} s` : `Fortify: ${r.why}`, 3000); updateSkills(); });
 $('sk-double').addEventListener('click', () => { const r = g.double(ME); hint(r.ok ? (r.now ? `2x points in your ${r.now} fight${r.now > 1 ? 's' : ''}` : '2x points in your next fight') : `2x: ${r.why}`, 3000); updateSkills(); });
@@ -326,7 +386,11 @@ function updateSkills() {
   $('sk-shield').classList.toggle('live', p.shieldOn);
   $('sk-fortify').classList.toggle('used', p.fortifyN <= 0 && g.T >= p.fortifyUntil);
   $('sk-fortify').classList.toggle('live', g.T < p.fortifyUntil);
-  $('sk-fortify').querySelector('small').textContent = `${p.fortifyN}x`;
+  // Phex: "fortify icon needs a gold fill when activated and fill has to decrease to
+  // indicate how long it's active"
+  const fortLeft = Math.min(RULES.fortifyS, Math.max(0, p.fortifyUntil - g.T));
+  $('sk-fortify').style.setProperty('--fill', (fortLeft / RULES.fortifyS).toFixed(3));
+  $('sk-fortify').querySelector('small').textContent = fortLeft > 0 ? `${Math.min(RULES.fortifyS, Math.ceil(fortLeft))} s` : `${p.fortifyN}x`;
   $('sk-double').classList.toggle('used', p.doubleN <= 0 && !p.double);
   $('sk-double').classList.toggle('live', !!p.double);
   $('sk-double').querySelector('small').textContent = `${p.doubleN}x`;
@@ -426,12 +490,14 @@ export function targetAt(w) {
   if (fl) return fl.battle ? { kind: 'battle', id: fl.battle } : { kind: 'fleet', id: fl.id };
   const b = nearest(g.battles, w, px(130));
   if (b) return { kind: 'battle', id: b.id };
+  const mon = nearest(g.monsters.filter((x) => x.alive), w, px(150));
+  if (mon) return { kind: 'monster', id: mon.id };
   const bonus = nearest(g.bonuses.filter((x) => x.active), w, px(70));
   if (bonus) return { kind: 'bonus', id: bonus.id };
   return { kind: 'point', x: w.x, y: w.y };
 }
 const lastOwnTap = { id: null, t: 0 };
-const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', point: 'flying there' };
+const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', monster: 'off to fight the monster', point: 'flying there' };
 
 function tapMap(sx, sy) {
   const w = view.toWorld(sx, sy);
@@ -448,6 +514,10 @@ function tapMap(sx, sy) {
     if (r.ok) setMode(null);
     return;
   }
+  // a shielded enemy mothership: ✸ comes up on it (see openBrk)
+  const shielded = nearest(g.players.filter((p) => g.hostile(p.id, ME) && p.shieldOn && !p.defeated), w, Math.max(110, 30 / view.cam.z));
+  if (!mode && shielded) { closeRing(); openBrk(shielded); return; }
+  closeBrk();
   if (mode === 'help') {
     const mine = Math.hypot(w.x - g.P(ME).x, w.y - g.P(ME).y) < Math.max(140, 30 / view.cam.z);
     g.help(ME, mine ? 'defend' : 'attack', w.x, w.y);
@@ -455,8 +525,10 @@ function tapMap(sx, sy) {
     setMode(null);
     return;
   }
+  // Phex: "the own mothership has always higher click priority than the own fleets"
+  const meMs = g.P(ME), onMine = Math.hypot(w.x - meMs.x, w.y - meMs.y) < Math.max(90, 26 / view.cam.z);
   // own fleet out on the map: select it; a double tap speeds it up
-  const own = nearest(g.fleets.filter((f) => f.owner === ME && f.state !== 'home' && f.ships > 0), w, Math.max(50, 24 / view.cam.z));
+  const own = onMine ? null : nearest(g.fleets.filter((f) => f.owner === ME && f.state !== 'home' && f.ships > 0), w, Math.max(50, 24 / view.cam.z));
   const now = performance.now();
   if (own && lastOwnTap.id === own.id && now - lastOwnTap.t < 350) {
     lastOwnTap.id = null;
@@ -468,8 +540,7 @@ function tapMap(sx, sy) {
   if (own && (!view.selected.size || view.selected.has(own.id))) { openRing(own); return; }
   closeRing();
   if (!view.selected.size) {
-    const meMs = g.P(ME);
-    if (Math.hypot(w.x - meMs.x, w.y - meMs.y) < Math.max(90, 26 / view.cam.z)) { $('all').click(); return; }
+    if (onMine) { $('all').click(); return; }
     hint('Select fleets in the sidebar first');
     return;
   }
@@ -757,6 +828,8 @@ function drawMini(t) {
   // the no-teleport rings, faint
   const ring = (x, y, rr, n, col, a, sz = 0.6) => { for (let i = 0; i < n; i++) { const q = i / n * 6.283; dot(x + Math.cos(q) * rr * k, y + Math.sin(q) * rr * k, sz, col, a); } };
   for (const z of g.zones) ring(X(z.x), Y(z.y), Math.max(2, z.r * s), 10, MC['mood-amber'], 0.45);
+  // monsters: a red dot in a ring of their colour
+  for (const m of g.monsters) if (m.alive) { ring(X(m.x), Y(m.y), 2.6, 6, MONSTER_COLOUR[m.kind], 0.8, 0.5); dot(X(m.x), Y(m.y), 1.1, MC.bad, 0.9); }
   // battles: a white dot that throbs
   for (const b of g.battles) dot(X(b.x), Y(b.y), 1.6 + 0.6 * Math.sin(t * 6), '#eaf0ff', 0.85);
   // motherships
@@ -888,6 +961,7 @@ function loop(now) {
     updateTracks();
     drawMini(now / 1000);
     updateRing(now / 1000);
+    updateBrk();
   });
   drawEdge(dt, now / 1000);
   drawTiles(now / 1000);
@@ -941,7 +1015,7 @@ updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
   window.__lms = {
-    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
+    g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
     get mode() { return mode; },

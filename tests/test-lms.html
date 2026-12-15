@@ -19,10 +19,11 @@
        loose orbs give fortify / 2x charges (up to 3) and a second modifier;
        flagships: Shifter, Piercer, Bulwark, Jammer, Burster; the setup phase
     2. the page, played with simulated touches: sidebar select, All, a tap
-       on the map sends them, ⚡ and ⤺, hold a disc to change type, 🌀
+       on the map sends them, ⚡ and ⤺, a disc tap adds it, two taps take it out, a long tap
+       picks only it, 🌀
        teleport, ⛨ shield, ✸ shieldbreaker, 📣 help, an ally's ask with
        Send, a drag looks round without giving an order, ⚡ under All and a
-       double tap (disc or map) speed up, blue rings round your own fleets,
+       double tap on the map speeds up, blue rings round your own fleets,
        the sidebar on the right, the ⚡ on the track (number, arrival time,
        tap to speed up), 🛰 and 🎯, the end screen; then the setup screen
        (?test&setup): live tiles, the preview, the flagship picker
@@ -36,12 +37,12 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks, wait, until, tap, drag, safeCapture, keepStorage } from './test-touch.js';
-import { createGame, mapFor, createGrid, TYPES, RULES, FLAGS, FLAG_IDS, counter, effectAt, effectNow, hitCounter } from '../games/lms/rules.js';
+import { createGame, mapFor, createGrid, TYPES, RULES, MONSTERS, MONSTER_IDS, FLAGS, FLAG_IDS, counter, effectAt, effectNow, hitCounter } from '../games/lms/rules.js';
 import { createBots, HELP_AGAIN_S } from '../games/lms/bots.js';
 import { formation } from '../games/lms/view.js';
 import { createPlayfield } from '../games/playfield.js';
 import { spriteCount, SPRITE_MAX } from '../games/lms/looks.js';
-import { drawMothership, drawShip, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawShield, drawItem, drawFlagship, drawShipHD, drawFleetPreview, sphereFor, TEAM_LOOKS } from '../games/lms/looks.js';
+import { drawMothership, drawShip, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawShield, drawShieldGone, drawItem, drawFlagship, drawShipHD, drawFleetPreview, sphereFor, TEAM_LOOKS } from '../games/lms/looks.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -90,6 +91,25 @@ try {
     check('with a white glint', bright(55, 55, 100, 100) > 700);
     clear(); drawShield(c, 100, 100, 40, 1);
     check('the shield bubble draws', lit() > 100);
+    // Phex: "shield animation needs to be really well visible - like a bubble effect" (picked B, the honeycomb dome)
+    {
+      const px = (x0, y0, w, h) => { const d = c.getImageData(x0, y0, w, h).data; let n = 0, sum = 0; for (let i = 0; i < d.length; i += 4) { const b = d[i] + d[i + 1] + d[i + 2]; if (b > 90) n++; sum += Math.max(0, b - 30); } return { n, sum }; };
+      clear(); drawShield(c, 100, 100, 40, 1);
+      const dome = px(0, 0, 200, 200);
+      check('…a honeycomb dome 1.75x the mothership, lit right to its rim', px(100 - 72, 96, 6, 8).n > 3 && px(100 + 66, 96, 6, 8).n > 3 && dome.n > 2000, `${dome.n}`);
+      clear(); drawShield(c, 100, 100, 40, 1, { up: 0.1 });
+      check('…going up it starts small and grows', px(0, 0, 200, 200).n < dome.n * 0.6);
+      clear(); drawShield(c, 100, 100, 40, 1, { hits: [{ a: 0, age: 0.05 }] });
+      const right = px(150, 80, 50, 40).sum; clear(); drawShield(c, 100, 100, 40, 1, { hits: [{ a: Math.PI, age: 0.05 }] }); const right2 = px(150, 80, 50, 40).sum;
+      check('…a hit lights the side it came from', right > right2 * 1.3, `${right} vs ${right2}`);
+      const fl = []; for (const tt of [1, 1.06, 1.12, 1.18]) { clear(); drawShield(c, 100, 100, 40, tt, { left: 2 }); fl.push(px(0, 0, 200, 200).sum); }
+      check('…in its last seconds it flickers', Math.max(...fl) > Math.min(...fl) * 1.5, fl.join(' '));
+      clear(); drawShield(c, 100, 100, 6, 1);
+      check('…zoomed right out it still shows: a ring of dots and a glow', px(80, 80, 40, 40).n > 40);
+      clear(); drawShieldGone(c, 100, 100, 40, 0.2, true);
+      const cd = c.getImageData(0, 0, 200, 200).data; let coral = 0; for (let i = 0; i < cd.length; i += 4) if (cd[i + 3] > 100 && cd[i] > 200 && cd[i + 1] < 160) coral++;
+      check('…broken by ✸: coral cracks, then it bursts', coral > 10);
+    }
     clear(); drawShip(c, 100, 100, 2, '#ff4fa3', 0, 'dart'); const tiny = lit();
     clear(); drawShip(c, 100, 100, 12, '#ff4fa3', 0, 'dart'); const big = lit();
     check('a far-off ship is one dot, a near one a lit body', tiny > 0 && tiny < 30 && big > tiny * 4, `${tiny} vs ${big}`);
@@ -526,6 +546,66 @@ try {
     check('new ships arrive every 2 minutes', g.P(0).reserve === RULES.reserve + RULES.replenishN);
   }
 
+  // Phex: "space monsters with dangerous looking animations. those guard treasures which
+  // give extra points. ships lost in those battles are restored full at home (no losses)"
+  section('space monsters');
+  {
+    const g = createGame({ seed: 7 });
+    check(`a map with teams of four has ${RULES.monsters} monsters, every kind once`, g.monsters.length === RULES.monsters && new Set(g.monsters.map((m) => m.kind)).size === MONSTER_IDS.length, g.monsters.map((m) => m.kind).join());
+    check('…out in the open: away from motherships, rings and each other', g.monsters.every((m) => g.players.every((p) => Math.hypot(p.x - m.x, p.y - m.y) > 1300) && !g.inZone(m.x, m.y) && g.monsters.every((o) => o === m || Math.hypot(o.x - m.x, o.y - m.y) > 1400) && Math.hypot(m.x, m.y) < g.R - 500));
+    check('…the same seed, the same monsters (online games replay the rules)', JSON.stringify(createGame({ seed: 7 }).monsters) === JSON.stringify(g.monsters));
+    check('a bigger map has more of them', createGame({ seed: 7, teamSize: 25 }).monsters.length > 3 * RULES.monsters);
+  }
+  {
+    const g = small([0, 1]);
+    const m = g.monsters[0], me = g.P(0), f = me.fleets[0];
+    m.kind = 'kraken'; m.hp = MONSTERS.kraken.hp;
+    place(g, f, m.x + 500, m.y);
+    const r = g.send(0, [f.id], { kind: 'monster', id: m.id });
+    run(g, 6);
+    check('send a fleet at a monster: it flies there and fights it', r.ok && f.state === 'monster' && f.mon === m.id, `${f.state}`);
+    check('…the monster takes damage', m.hp < MONSTERS.kraken.hp);
+    check('…and shoots ships down', f.ships < RULES.cap && f.monLost === RULES.cap - f.ships, `${f.ships} ${f.monLost}`);
+    run(g, 60);
+    check('a fleet that loses half its ships to it flies home', f.state === 'move' && f.order?.kind === 'home' || f.state === 'home', `${f.state}`);
+    check('…the monster heals when left alone', (() => { const h = m.hp; run(g, 2); return m.hp > h || m.hp === MONSTERS.kraken.hp; })());
+    run(g, 120);
+    check('…and at home its lost ships come back: no losses', f.state === 'home' && f.ships === RULES.cap && !f.monLost && g.events.some((e) => e.type === 'whole' && e.fid === f.id), `${f.state} ${f.ships}`);
+  }
+  {
+    const g = small([0, 1]);
+    const m = g.monsters[0], me = g.P(0);
+    m.kind = 'maw'; m.hp = 40;
+    for (const f of me.fleets) place(g, f, m.x + 300, m.y);
+    const pts = me.points;
+    g.send(0, me.fleets.map((f) => f.id), { kind: 'monster', id: m.id });
+    run(g, 8);
+    check('beat a monster: its treasure\'s points go to the team', !m.alive && me.points === pts + MONSTERS.maw.pts && g.teamPoints(0) >= MONSTERS.maw.pts, `${me.points}`);
+    check('…with an event the map shows', g.events.some((e) => e.type === 'monsterDown' && e.mid === m.id && e.pts === MONSTERS.maw.pts && e.pid === 0));
+    check('…and every fleet that fought it flies home', me.fleets.every((f) => f.state === 'move' && f.order?.kind === 'home' || f.state === 'home'));
+    check('a beaten monster can\'t be a target', !g.send(0, [me.fleets[0].id], { kind: 'monster', id: m.id }).ok || me.fleets[0].order?.kind !== 'monster');
+    run(g, RULES.monsterBack);
+    check(`it comes back after ${RULES.monsterBack} s, whole`, m.alive && m.hp === MONSTERS.maw.hp);
+  }
+  {
+    // the type it is weak against hits it 1.5x
+    const hit = (kind, type) => {
+      const g = small([0, 1]), m = g.monsters[0], f = g.P(0).fleets[0];
+      m.kind = kind; m.hp = MONSTERS[kind].hp; f.type = type;
+      place(g, f, m.x + 40, m.y); f.state = 'monster'; f.mon = m.id; f.start = f.ships;
+      g.step(0.05);
+      return MONSTERS[kind].hp - m.hp;
+    };
+    const ratio = hit('kraken', 'lance') / hit('maw', 'lance');
+    check('the ship type a monster is weak against hits it 1.5x', Math.abs(ratio - RULES.monsterWeak) < 0.01, ratio.toFixed(3));
+  }
+  {
+    const g = createGame({ seed: 3 }); for (const p of g.players) p.bot = true;
+    const bots = createBots(g);
+    run(g, 600, bots);
+    check('bots hunt monsters too: some are beaten in ten minutes', g.monsters.some((m) => !m.alive) || g.events.some((e) => e.type === 'monsterDown'));
+  }
+
   section('a beaten mothership');
   {
     const g = small([0, 1, 1]);
@@ -662,9 +742,24 @@ try {
   check('a tap on a disc looks at that fleet', Math.hypot(L.view.cam.x - me.fleets[1].x, L.view.cam.y - me.fleets[1].y) < 2);
   check('…and opens its ring: group, send, home, retreat, speed, type, close', !ring().hidden && L.ringFid === me.fleets[1].id && [...ring().querySelectorAll('.pt-disc')].map((b) => b.dataset.id).join() === 'sel,send,home,ret,boost,type,close');
   check('…round the fleet on the map', (() => { const r = ring().getBoundingClientRect(), p = at(me.fleets[1].x, me.fleets[1].y); return Math.hypot(r.left - p.x, r.top - p.y) < 2; })());
-  check('…its discs wear dot icons: group, send, home, retreat, speed, the next type, close', [...ring().querySelectorAll('.pt-disc')].map((b) => b.dataset.icon).join() === `${L.view.selected.has(me.fleets[1].id) ? 'group' : 'ungroup'},send,home,retreat,boost,${['dart', 'lance', 'ward'][(['dart', 'lance', 'ward'].indexOf(me.fleets[1].type) + 1) % 3]},close` && [...ring().querySelectorAll('.pt-disc')].every((b) => b.querySelector('canvas.di')));
-  check('…the tap selects nothing', L.view.selected.size === 3);
-  check('…at home: no home, no retreat, no speed; the next type', rbtn('home').disabled && rbtn('ret').disabled && rbtn('boost').disabled && !rbtn('type').disabled);
+  check('…its discs wear dot icons: group, send, home, retreat, speed, its own type, close', [...ring().querySelectorAll('.pt-disc')].map((b) => b.dataset.icon).join() === `${L.view.selected.has(me.fleets[1].id) ? 'group' : 'ungroup'},send,home,retreat,boost,${me.fleets[1].type},close` && [...ring().querySelectorAll('.pt-disc')].every((b) => b.querySelector('canvas.di')));
+  check('…it was in the group already, so it stays in it', L.view.selected.size === 3 && L.view.selected.has(me.fleets[1].id));
+  check('…at home: no home, no retreat, no speed; the type', rbtn('home').disabled && rbtn('ret').disabled && rbtn('boost').disabled && !rbtn('type').disabled);
+  // Phex: "the fleet type toggle is confusing - show the actual selection there and
+  // when clicking do a pointella style outer ring"
+  const t0 = me.fleets[1].type, other = ['dart', 'lance', 'ward'].find((t) => t !== t0);
+  check('the type disc shows the fleet\'s own type, by name', rbtn('type').dataset.icon === t0 && rbtn('type').textContent.includes({ dart: 'Darts', lance: 'Lances', ward: 'Wards' }[t0]));
+  await tap(rbtn('type'), { win });
+  const outer = () => [...ring().querySelectorAll('.outer')];
+  check('a tap on it opens an outer ring of the three types, its own one lit', outer().map((b) => b.dataset.type).join() === 'dart,lance,ward' && outer().filter((b) => b.classList.contains('on')).map((b) => b.dataset.type).join() === t0 && rbtn('type').classList.contains('on'));
+  check('…further out than the ring, beside the type disc', (() => { const c = ring().getBoundingClientRect(), tb = rbtn('type').getBoundingClientRect(), o = outer()[1].getBoundingClientRect();
+    const d = (r) => Math.hypot(r.left + r.width / 2 - c.left, r.top + r.height / 2 - c.top);
+    return d(o) > d(tb) + 40 && Math.hypot(o.left - tb.left, o.top - tb.top) < 80; })());
+  check('…each wears its dot icon', outer().every((b) => b.dataset.icon === b.dataset.type && b.querySelector('canvas.di')));
+  await tap(outer().find((b) => b.dataset.type === other), { win }); refresh();
+  check('a tap on another type changes the fleet to it, the outer ring closes', me.fleets[1].type === other && outer().length === 0 && rbtn('type').dataset.icon === other && disc(1).querySelector('.ic').dataset.icon === other);
+  await tap(rbtn('type'), { win }); await tap(rbtn('type'), { win });
+  check('a second tap on the type disc closes the outer ring, nothing changes', outer().length === 0 && me.fleets[1].type === other);
   await tap(rbtn('sel'), { win }); refresh();
   check('✓ takes it out of the group', !L.view.selected.has(me.fleets[1].id) && L.view.selected.size === 2 && rbtn('sel').dataset.icon === 'ungroup');
   await tap(rbtn('close'), { win });
@@ -695,11 +790,20 @@ try {
   await tap(doc.getElementById('all'), { win }); refresh();
   check('All again selects none', L.view.selected.size === 0);
 
-  // hold a disc at home: next ship type
+  // Phex: "two short taps on the fleet icon remove it from formation (first selects,
+  // 2nd removes), a long tap selects only that fleet"
   const f2 = me.fleets[1], before = f2.type;
-  await tap(disc(1), { win, hold: 700 }); refresh();
-  check('hold a disc at home: it changes ship type', f2.type !== before && disc(1).querySelector('.ic').dataset.icon === f2.type);
-  check('…and the hold does not select it', !L.view.selected.has(f2.id));
+  L.view.selected.clear(); L.closeRing(); refresh();
+  await tap(disc(1), { win }); refresh();
+  check('a tap on a disc out of the group puts it in', L.view.selected.has(f2.id) && disc(1).classList.contains('sel'));
+  await wait(400); L.view.selected.add(me.fleets[0].id); L.view.selected.add(me.fleets[2].id); refresh();
+  await tap(disc(1), { win }); await wait(60); await tap(disc(1), { win }); refresh();
+  check('two short taps on a disc take it out of the group, the others stay', !L.view.selected.has(f2.id) && !disc(1).classList.contains('sel') && L.view.selected.size === 2);
+  await wait(400);
+  await tap(disc(3), { win, hold: 700 }); refresh();
+  check('a long tap on a disc selects only that fleet', L.view.selected.size === 1 && L.view.selected.has(me.fleets[3].id) && disc(3).classList.contains('sel') && !disc(0).classList.contains('sel'));
+  check('…and changes nothing else (its type stays)', f2.type === before && ring().hidden);
+  L.view.selected.clear(); refresh();
 
   // an enemy fleet: attack it
   const foe = place(g, g.P(4).fleets[0], me.x * 0.6, me.y * 0.6);
@@ -736,8 +840,6 @@ try {
   await tap(doc.getElementById('boostAll'), { win });
   check('⚡ under All speeds up every fleet that flies', g.T < s1.boostUntil && g.T < s4.boostUntil && me.fleets[2].boostUntil === 0);
   s1.boostReady = 0; s1.boostUntil = 0;
-  await tap(disc(1), { win }); await wait(60); await tap(disc(1), { win }); refresh();
-  check('a double tap on a flying fleet\'s disc speeds it up', g.T < s1.boostUntil && !L.view.selected.has(s1.id));
   s4.boostReady = 0; s4.boostUntil = 0; L.view.selected.clear();
   for (let i = 0; i < 5; i++) g.step(0.2);   // out of the dock, on its way
   L.view.cam.x = s4.x; L.view.cam.y = s4.y;
@@ -761,6 +863,54 @@ try {
   check('⌂ in the ring: it flies home', s4.order?.kind === 'home' && s4.state === 'move');
   await tap(canvas, { win, at: { x: 30, y: 30 } });
   check('a tap on the map closes the ring', ring().hidden);
+  // Phex: "fortify icon needs a gold fill when activated and fill has to decrease to indicate how long it's active"
+  {
+    const fb = doc.getElementById('sk-fortify'), gold = fb.querySelector('.gold');
+    me.fortifyN = 1; me.fortifyUntil = 0; L.refresh();
+    check('fortify unused: no gold fill', gold && gold.getBoundingClientRect().height < 1);
+    await tap(fb, { win }); L.refresh(); await wait(350);
+    const h0 = gold.getBoundingClientRect().height, H = fb.getBoundingClientRect().height;
+    check('tap fortify: the disc fills with gold', h0 > H * 0.9 && /255, 209, 102/.test(win.getComputedStyle(gold).backgroundImage), `${h0.toFixed(0)} of ${H.toFixed(0)}`);
+    check('…and shows the seconds left', (() => { const n = parseInt(fb.querySelector('small').textContent, 10); return / s$/.test(fb.querySelector('small').textContent) && n <= RULES.fortifyS && n >= RULES.fortifyS - 3; })(), fb.querySelector('small').textContent);
+    me.fortifyUntil = g.T + RULES.fortifyS / 3; L.refresh(); await wait(350);
+    const h1 = gold.getBoundingClientRect().height;
+    check('…the gold drains as it runs out', Math.abs(h1 - H / 3) < 4 && fb.querySelector('small').textContent === `${Math.ceil(RULES.fortifyS / 3)} s`, `${h1.toFixed(0)}`);
+    me.fortifyUntil = g.T; L.refresh(); await wait(350);
+    check('…and is gone when it ends', gold.getBoundingClientRect().height < 1);
+  }
+  // space monsters on the page
+  {
+    const m = g.monsters.find((q) => q.alive);
+    L.closeRing(); L.view.selected.clear();
+    const f = me.fleets.find((q) => q.state === 'home' && q.ships > 0);
+    L.view.selected.add(f.id); refresh();
+    L.view.cam.x = m.x; L.view.cam.y = m.y; L.view.cam.z = 1; L.view.frame(0.016);
+    check('a tap on a monster means: fight it', JSON.stringify(L.targetAt({ x: m.x + 40, y: m.y + 30 })) === JSON.stringify({ kind: 'monster', id: m.id }));
+    const cx = canvas.getContext('2d'), k = canvas.width / canvas.clientWidth, c = at(m.x, m.y);
+    const lit = (x, y, r) => { const d = cx.getImageData((x - r) * k, (y - r) * k, 2 * r * k, 2 * r * k).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 300) n++; return n; };
+    check('…it is drawn on the map, alive with dots', lit(c.x, c.y, 60) > 200, `${lit(c.x, c.y, 60)}`);
+    await tap(canvas, { win, at: at(m.x + 20, m.y + 20) }); refresh();
+    check('…the group flies off to fight it, its disc says so', f.order?.kind === 'monster' && f.order.id === m.id && /monster/.test(doc.getElementById('hint')?.textContent ?? ''), `${JSON.stringify(f.order)}`);
+    f.state = 'monster'; f.mon = m.id; f.order = null; refresh();
+    check('a fleet fighting a monster: its disc shows it red, "fighting a monster"', disc(f.idx).dataset.state === 'monster' && /fighting a monster/.test(disc(f.idx).title));
+    m.hp = MONSTERS[m.kind].hp / 2; L.view.frame(0.016);
+    check('a hurt monster wears a ring of red dots for its health', (() => { const d = cx.getImageData(0, 0, canvas.width, canvas.height).data, r = 70 * L.view.cam.z * 2.4 * k; let n = 0;
+      for (let i = 0; i < 30; i++) { const a = Math.PI * 0.75 + i / 29 * Math.PI * 1.5; const x = Math.round(c.x * k + Math.cos(a) * r), y = Math.round(c.y * k + Math.sin(a) * r), j = (y * canvas.width + x) * 4; if (d[j] > 200 && d[j + 1] < 140) n++; } return n >= 8; })());
+    m.hp = MONSTERS[m.kind].hp;
+    f.state = 'home'; f.mon = null; f.order = null; L.view.selected.clear(); refresh();
+  }
+  // Phex: "the own mothership has always higher click priority than the own fleets"
+  await wait(400); L.closeRing();
+  const s4at = { x: s4.x, y: s4.y };
+  s4.x = me.x + 30; s4.y = me.y; L.view.selected.clear();
+  L.view.cam.x = me.x; L.view.cam.y = me.y; refresh();
+  await tap(canvas, { win, at: at(me.x + 12, me.y) });
+  check('a tap on your mothership with one of your fleets right by it: the mothership wins (All, no fleet ring)', L.ringFid === null && L.view.selected.size >= 2);
+  L.view.selected.clear(); L.view.selected.add(s4.id); refresh();
+  await tap(canvas, { win, at: at(me.x + 12, me.y) });
+  check('…and with a group, the tap sends it home', (s4.order?.kind === 'home' || s4.state === 'home') && L.ringFid === null, `${s4.state} ${JSON.stringify(s4.order)}`);
+  s4.x = s4at.x; s4.y = s4at.y; if (s4.state === 'home') g.send(0, [s4.id], { kind: 'point', x: s4at.x, y: s4at.y });
+  L.view.selected.clear();
   g.send(0, [s1.id], { kind: 'point', x: me.x * 0.6, y: me.y * 0.6 });
   L.view.selected.clear();
   await tap(doc.getElementById('homeAll'), { win });
@@ -928,12 +1078,32 @@ try {
   // shield and shieldbreaker
   await tap(doc.getElementById('sk-shield'), { win }); refresh();
   check('⛨ raises the shield', me.shieldOn && doc.getElementById('sk-shield').classList.contains('live'));
+  await wait(100);
+  check('…the map shows its dome going up', L.view.shieldFx.has(0) && L.view.domeOf(me).up >= 0 && L.view.domeOf(me).up < 20);
   const enemy = g.P(4);
   enemy.shieldOn = true; enemy.shieldUntil = g.T + 30;
+  // Phex: "shield breaker probably is best a click target and use on target (confirm on tap) ... the selection button is annyoing"
   await tap(doc.getElementById('sk-breaker'), { win });
-  L.view.cam.x = enemy.x; L.view.cam.y = enemy.y;
-  await tap(canvas, { win, at: at(enemy.x, enemy.y) });
-  check('✸ then an enemy mothership: its shield breaks', !enemy.shieldOn && L.mode === null);
+  check('✸ in the skills only tells you how: no mode to pick first', L.mode === null && /tap a shielded enemy mothership/.test(doc.getElementById('hintText').textContent));
+  L.view.cam.x = enemy.x; L.view.cam.y = enemy.y; refresh();
+  const brk = doc.getElementById('brk');
+  await tap(canvas, { win, at: at(enemy.x, enemy.y) }); await wait(80);
+  const bb = brk.getBoundingClientRect(), ep = at(enemy.x, enemy.y);
+  check('tap a shielded enemy mothership: ✸ comes up on it, the shield still up', !brk.hidden && L.brkPid === enemy.id && enemy.shieldOn && brk.dataset.icon === 'breaker' && Math.abs(bb.left + bb.width / 2 - ep.x) < 3 && bb.bottom < ep.y + 2, `${bb.left | 0},${bb.top | 0} vs ${ep.x | 0},${ep.y | 0}`);
+  await tap(canvas, { win, at: { x: ep.x + 200, y: ep.y + 120 } });
+  check('…a tap elsewhere puts it away', brk.hidden && L.brkPid === null && enemy.shieldOn);
+  await tap(canvas, { win, at: at(enemy.x, enemy.y) }); await wait(80);
+  await tap(brk, { win });
+  check('…tap ✸: its shield breaks, ✸ goes', !enemy.shieldOn && brk.hidden && L.mode === null);
+  await wait(100);
+  check('…and its dome bursts on the map', L.view.marks.some((m) => m.kind === 'dome' && m.broken && m.pid === enemy.id));
+  enemy.shieldOn = true; enemy.shieldUntil = g.T + 30; refresh();
+  await tap(canvas, { win, at: at(enemy.x, enemy.y) }); await wait(80);
+  check('…while it recharges ✸ shows the seconds and can\'t be tapped; the skill shows them too', !brk.hidden && brk.disabled && /\d+ s/.test(brk.textContent) && /\d+/.test(doc.querySelector('#sk-breaker small').textContent));
+  await tap(brk, { win });
+  check('…and the shield stays up', enemy.shieldOn);
+  await tap(canvas, { win, at: { x: ep.x + 200, y: ep.y + 120 } });
+  enemy.shieldOn = false;
 
   // help
   L.view.cam.x = me.x; L.view.cam.y = me.y;
@@ -1147,7 +1317,7 @@ try {
       const stage = sd.getElementById('guideStage'), nm = () => sd.getElementById('guideName').textContent, cnt = () => sd.getElementById('guideCount').textContent;
       const litS = () => { const d = stage.getContext('2d').getImageData(0, 0, stage.width, stage.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i + 3] > 60 && d[i] + d[i + 1] + d[i + 2] > 150) n++; return n; };
       await wait(300);
-      check('the Guide: groups of the same kind as chips', [...sd.querySelectorAll('#guideChips .pt-chip')].map((c) => c.textContent).join() === 'Motherships,Ships,Flagships,Bonuses,Orbs,The map' && sd.querySelector('#guideChips .pt-chip.on')?.dataset.group === 'ms');
+      check('the Guide: groups of the same kind as chips', [...sd.querySelectorAll('#guideChips .pt-chip')].map((c) => c.textContent).join() === 'Motherships,Ships,Flagships,Bonuses,Monsters,Orbs,The map' && sd.querySelector('#guideChips .pt-chip.on')?.dataset.group === 'ms');
       check('…the first object big on the stage, with its name and what it does', litS() > 100 && nm() === 'Your mothership' && /alive/.test(sd.getElementById('guideAbout').textContent) && cnt() === `1 / ${G.GUIDE[0].items.length}`, `${litS()} ${nm()}`);
       let every = 0, all = 0;
       const tc = document.createElement('canvas'); tc.width = 300; tc.height = 200;
@@ -1177,6 +1347,9 @@ try {
       check('a swipe to the left on the stage: the next one', GD.now.index === 1 && /Lances/.test(nm()));
       await drag(stage, { x: sb.left + sb.width * 0.2, y: sb.top + sb.height / 2 }, { x: sb.left + sb.width * 0.8, y: sb.top + sb.height / 2 }, { win: sw });
       check('…to the right: back', GD.now.index === 0);
+      await tap(sd.querySelector('#guideChips [data-group="monsters"]'), { win: sw });
+      await until(() => !GD.now.morphing, 3000); await wait(100);
+      check('the Guide shows the six monsters, each with its treasure\'s points', GD.now.group === 'monsters' && G.GUIDE.find((x) => x.id === 'monsters').items.length === 6 && /\+\d+/.test(nm()) && litS() > 100, nm());
       const dots = G.sampleDots(stage);
       check('sampleDots reads a picture back as coloured dots', dots.length > 50 && dots.length <= 700 && dots.every((d) => d.r + d.g + d.b > 150));
     }
