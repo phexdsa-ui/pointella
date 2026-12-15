@@ -26,7 +26,7 @@ export function createBots(g, opts = {}) {
     for (let k = 0; k < 20; k++) {
       const a = rand() * Math.PI * 2, r = 400 + rand() * 1400;
       const x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
-      if (Math.hypot(x, y) < RULES.mapR - 400 && g.teleport(p.id, x, y).ok) return true;
+      if (Math.hypot(x, y) < (g.R ?? RULES.mapR) - 400 && g.teleport(p.id, x, y).ok) return true;
     }
     return false;
   }

@@ -36,7 +36,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks, wait, until, tap, drag, safeCapture, keepStorage } from './test-touch.js';
-import { createGame, TYPES, RULES, FLAGS, FLAG_IDS, counter, effectAt, effectNow, hitCounter } from '../games/lms/rules.js';
+import { createGame, mapFor, createGrid, TYPES, RULES, FLAGS, FLAG_IDS, counter, effectAt, effectNow, hitCounter } from '../games/lms/rules.js';
 import { createBots } from '../games/lms/bots.js';
 import { formation } from '../games/lms/view.js';
 import { drawMothership, drawShip, drawRock, drawBonus, drawPopcorn, drawBolt, drawSpikes, drawShield, drawItem, drawFlagship, drawShipHD, drawFleetPreview, sphereFor, TEAM_LOOKS } from '../games/lms/looks.js';
@@ -362,6 +362,41 @@ try {
     check('✺ Burster: its hits splash onto a second enemy fleet', splash > 0.5 && none === 0, `${splash} vs ${none}`);
   }
 
+  section('players a team: 2 to 100, the map grows with them');
+  {
+    // Phex: "player numbers per team choseable from 2 - 100 and the map size being adjusted accordingly"
+    const m2 = mapFor(2), m4 = mapFor(4), m100 = mapFor(100);
+    check('teams of four keep the map they had (radius 4800, 15 min)', m4.R === 4800 && m4.gameS === 900);
+    check('the radius grows with the square root: the same room a mothership', Math.abs(m100.R / m4.R - 5) < 0.01 && Math.abs(m2.R / m4.R - Math.SQRT1_2) < 0.01);
+    check('2 to 100 only', mapFor(1).teamSize === 2 && mapFor(500).teamSize === 100);
+    check('a bigger map gets a longer clock', m100.gameS > m4.gameS && m2.gameS === 900);
+    const big = createGame({ seed: 2, teamSize: 100 });
+    let gap = Infinity;
+    for (let i = 0; i < big.players.length; i += 7) for (const b of big.players) if (b !== big.players[i]) gap = Math.min(gap, Math.hypot(b.x - big.players[i].x, b.y - big.players[i].y));
+    check('100 a team: 400 motherships on a map of radius 24000', big.players.length === 400 && big.R === 24000 && big.players.every((p) => Math.hypot(p.x, p.y) < big.R && !big.inZone(p.x, p.y)));
+    check('…spread out', gap > RULES.spawnGap / 2 - 1, gap.toFixed(0));
+    const ringed = big.bonuses.filter((b) => !b.loose), loose = big.bonuses.filter((b) => b.loose);
+    check('…with bonuses, rocks and orbs for the whole map (same density)', ringed.length > 9 * 20 && loose.length > RULES.items * 20 && big.rocks.length > 30 * 25 && ringed.some((b) => b.team) && ringed.some((b) => !b.team));
+    check('…out to the edge', Math.max(...ringed.map((b) => Math.hypot(b.x, b.y))) > big.R * 0.7);
+    const small2 = createGame({ seed: 2, teamSize: 2 });
+    check('2 a team: 8 motherships on a smaller map', small2.players.length === 8 && small2.R < 4800 && small2.players.every((p) => Math.hypot(p.x, p.y) < small2.R));
+    // the rocks are looked up through a grid now: it must say the same as looking at every rock
+    let same = true;
+    const brute = (ax, ay, bx, by, pad = 28) => big.rocks.every((r) => { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t2 = l ? Math.max(0, Math.min(1, ((r.x - ax) * dx + (r.y - ay) * dy) / l)) : 0; return Math.hypot(r.x - ax - t2 * dx, r.y - ay - t2 * dy) > r.r + pad; });
+    for (let i = 0; i < 300; i++) { const a = big.rand() * 6.283, d = big.rand() * 20000, l = 300 + big.rand() * 6000, b2 = big.rand() * 6.283; const ax = Math.cos(a) * d, ay = Math.sin(a) * d, bx = ax + Math.cos(b2) * l, by = ay + Math.sin(b2) * l; if (big.los(ax, ay, bx, by) !== brute(ax, ay, bx, by)) same = false; }
+    for (let i = 0; i < 300; i++) { const x = (big.rand() - 0.5) * 40000, y = (big.rand() - 0.5) * 40000; if (big.inRock(x, y, 50) !== big.rocks.some((r) => Math.hypot(x - r.x, y - r.y) < r.r + 50)) same = false; }
+    check('the rock grid sees the same rocks as a look at every one', same);
+    const grid = createGrid(100); const pts = Array.from({ length: 200 }, (_, i) => ({ x: Math.sin(i) * 900, y: Math.cos(i * 1.7) * 900 })); pts.forEach((p) => grid.add(p));
+    let found = 0; grid.each(0, 0, 300, (p) => { if (Math.hypot(p.x, p.y) < 300) found++; return false; });
+    check('the grid finds everything near', found === pts.filter((p) => Math.hypot(p.x, p.y) < 300).length);
+    // fast enough: 400 bots playing
+    for (const p of big.players) p.bot = true;
+    const bb = createBots(big);
+    run(big, 3, bb);
+    const t0 = performance.now(); run(big, 5, bb); const per = (performance.now() - t0) / 5;
+    check('400 bots play a second of game in well under a second', per < 1000 && big.battles.length >= 0 && !big.fleets.some((f) => !Number.isFinite(f.x)), `${per.toFixed(0)} ms a game second`);
+  }
+
   section('the setup');
   {
     // Phex: "we need a setup phase. fleets should be able to be picked"
@@ -617,7 +652,7 @@ try {
   // Phex: "a station icon to center on myself. last attack target or defense target (whatever was posted last)"
   L.view.cam.x = 0; L.view.cam.y = 0;
   await tap(doc.getElementById('cam-home'), { win });
-  check('🛰 centers the map on your mothership', Math.hypot(L.view.cam.x - me.x * 0.85, L.view.cam.y - me.y * 0.85) < 2);
+  check('🛰 centers the map on your mothership', Math.hypot(L.view.cam.x - me.x, L.view.cam.y - me.y) < 2);
   g.help(1, 'attack', 1234, -567);
   g.help(2, 'defend', g.P(2).x, g.P(2).y);
   await tap(doc.getElementById('cam-target'), { win });
@@ -679,6 +714,17 @@ try {
     const sw = sf.contentWindow, sd = sf.contentDocument, S = sw.__lms;
     safeCapture(sw);
     check('a new game opens on the setup: five fleets to pick, the clock waits', !sd.getElementById('start').hidden && S.g.phase === 'setup' && S.g.T === 0);
+    check('…four a team to start with', S.g.players.length === 16 && sd.getElementById('teamNOut').textContent === '4' && /16 motherships/.test(sd.getElementById('teamAbout').textContent));
+    S.g.setType(0, S.g.P(0).fleets[2].id, 'dart');
+    await tap(sd.getElementById('teamPlus'), { win: sw });
+    check('+: five a team, a bigger map, and your picks stay', sw.__lms.g.players.length === 20 && sw.__lms.g.R > 4800 && sw.__lms.g.P(0).fleets[2].type === 'dart' && /20 motherships/.test(sd.getElementById('teamAbout').textContent));
+    const slider = sd.getElementById('teamN');
+    slider.value = '100'; slider.dispatchEvent(new sw.Event('input')); slider.dispatchEvent(new sw.Event('change'));
+    check('the slider to 100: 400 motherships, map ×5', sw.__lms.g.players.length === 400 && sw.__lms.g.R === 24000 && /400 motherships/.test(sd.getElementById('teamAbout').textContent));
+    slider.value = '2'; slider.dispatchEvent(new sw.Event('change'));
+    check('…and down to 2', sw.__lms.g.players.length === 8 && sw.__lms.g.R < 4800);
+    for (let i = 0; i < 2; i++) await tap(sd.getElementById('teamPlus'), { win: sw });
+    check('back to four with +', sw.__lms.g.players.length === 16);
     const f0 = S.g.P(0).fleets[0], row = sd.querySelectorAll('#setup .srow')[0];
     const t0 = f0.type, fl0 = f0.flag;
     await tap(row.querySelector('.ty'), { win: sw });

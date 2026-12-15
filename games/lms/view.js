@@ -22,7 +22,7 @@ import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn,
 const C = BRAND.color;
 const BLUE = C.dot;
 
-const FIELD_SP = 110;
+const FIELD_SP0 = 110;   // the ground's dot spacing on the map of teams of four; it grows with the map, so the dots stay as many
 // the loose items' colours
 const ITEM_COLOUR = { fortify: C['mood-mint'], double: C['mood-amber'], mod: C['mood-lilac'] };   // the ground's dot spacing in world units
 export const teamColor = (t) => TEAMS[t]?.color ?? C.ink;
@@ -31,7 +31,10 @@ export { formation };   // lives in looks.js now
 
 export function createView(canvas, g, opts = {}) {
   const me = opts.me ?? 0;
-  const R = RULES.mapR;
+  const R = g.R ?? RULES.mapR;
+  const FIELD_SP = FIELD_SP0 * R / RULES.mapR;
+  // far out on a big map, everything is drawn as plain dots (LOD): hundreds of lit spheres would stall a phone
+  const LOD = 6;
   const ctx = canvas.getContext('2d');
   const field = createPlayfield({ x0: -R, y0: -R, x1: R, y1: R, spacing: FIELD_SP, level: opts.level ?? 'calm' });
   const inside = [];
@@ -150,17 +153,26 @@ export function createView(canvas, g, opts = {}) {
     // rocks: lumpy lit Sand boulders (looks.js)
     g.rocks.forEach((r, k) => {
       const [sx, sy] = S(r.x, r.y);
-      if (onScreen(sx, sy, r.r * P.z + 10)) drawRock(ctx, sx, sy, r.r * P.z, T, k + 1);
+      if (!onScreen(sx, sy, r.r * P.z + 10)) return;
+      if (r.r * P.z < LOD) { ctx.fillStyle = 'rgba(214,180,120,0.55)'; ctx.beginPath(); dotPath(sx, sy, Math.max(1.2, r.r * P.z)); ctx.fill(); return; }
+      drawRock(ctx, sx, sy, r.r * P.z, T, k + 1);
     });
     // bonuses: a gem of turning dots
     for (const b of g.bonuses) {
       const [sx, sy] = S(b.x, b.y);
       if (!onScreen(sx, sy, 60)) continue;
       if (b.loose) {   // a loose item: a small orb, gone until it comes back elsewhere
-        if (b.active) drawItem(ctx, sx, sy, Math.max(6, 22 * P.z), T, b.kind === 'mod' ? FLAGS[b.mod].icon : BONUS_KINDS[b.kind].icon, ITEM_COLOUR[b.kind]);
+        if (b.active && 22 * P.z < 3) { ctx.fillStyle = ITEM_COLOUR[b.kind]; ctx.beginPath(); dotPath(sx, sy, 2); ctx.fill(); }
+        else if (b.active) drawItem(ctx, sx, sy, Math.max(6, 22 * P.z), T, b.kind === 'mod' ? FLAGS[b.mod].icon : BONUS_KINDS[b.kind].icon, ITEM_COLOUR[b.kind]);
         continue;
       }
       const r = Math.max(8, 40 * P.z);
+      if (40 * P.z < 4) {   // far out: an amber dot (a ring of colours for a team one)
+        if (!b.active) continue;
+        if (b.team) { ctx.fillStyle = C['mood-lilac']; ctx.beginPath(); dotPath(sx, sy, 4); ctx.fill(); }
+        ctx.fillStyle = C['mood-amber']; ctx.beginPath(); dotPath(sx, sy, 2.6); ctx.fill();
+        continue;
+      }
       if (b.active) {
         drawBonus(ctx, sx, sy, r, T, BONUS_KINDS[b.kind].icon, { team: b.team });   // a Black hole gem (looks.js)
         if (b.team) {   // a team bonus: TEAM under it (its ring of mood dots is drawBonus's)
@@ -183,6 +195,11 @@ export function createView(canvas, g, opts = {}) {
       if (!onScreen(sx, sy, r * 4)) continue;
       const col = teamColor(p.team);
       const dead = p.defeated;
+      if (62 * P.z < LOD && p.id !== me) {   // far out on a big map: a team disc, burning ones dim
+        ctx.fillStyle = dead ? alpha(C['mood-coral'], 0.6) : col; ctx.beginPath(); dotPath(sx, sy, 3.5); ctx.fill();
+        if (p.shieldOn) dottedCircle(p.x, p.y, 7 / P.z, C['mood-sky'], { step: 4, size: 0.8, a: 0.8 });
+        continue;
+      }
       // glow: only your own carries the face's blue
       if (p.id === me) { ctx.fillStyle = 'rgba(64,140,255,0.16)'; ctx.beginPath(); dotPath(sx, sy, r * 2.1); ctx.fill(); }
       // a lit sphere of dots with two orbit rings, in its team's die look (looks.js)
@@ -229,6 +246,12 @@ export function createView(canvas, g, opts = {}) {
       const docked = f.state === 'home' && !f.battle;
       const sc = Math.max(P.z, 0.06) * (f.state === 'home' ? 0.45 : 1);
       const cos = f.hx, sin = f.hy;
+      // far out on a big map: a docked fleet is part of its mothership's disc, a flying one a single dot
+      if (62 * P.z < LOD && f.owner !== me) {
+        if (docked) continue;
+        ctx.fillStyle = col; ctx.beginPath(); dotPath(sx, sy, f.battle ? 2.6 : 1.8); ctx.fill();
+        continue;
+      }
       // the order line (yours only)
       if (f.owner === me && f.state === 'move' && f.path?.length) {
         let ax = f.x, ay = f.y;

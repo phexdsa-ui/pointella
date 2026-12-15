@@ -15,7 +15,7 @@
 // ?test&setup: the same, but with the setup screen.
 // ?seed=N picks the map's seed.
 
-import { createGame, TYPES, TYPE_IDS, TEAMS, RULES, FLAGS, FLAG_IDS } from './rules.js';
+import { createGame, mapFor, TYPES, TYPE_IDS, TEAMS, RULES, FLAGS, FLAG_IDS } from './rules.js';
 import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
 import { drawFleetPreview, FLAG_COLOUR } from './looks.js';
@@ -32,8 +32,10 @@ let running = false, mode = null, speed = 1;
 let hintTimer = 0;
 const seenHelp = new Set();
 
-function newGame(seed, setup = SETUP) {
-  g = createGame({ seed, setup });
+let teamSize = RULES.teamSize, seedNow = 0;
+function newGame(seed, setup = SETUP, size = teamSize) {
+  seedNow = seed; teamSize = size;
+  g = createGame({ seed, setup, teamSize: size });
   bots = createBots(g);
   if (view) { const cam = view.cam; view = createView($('map'), g, { me: ME }); Object.assign(view.cam, cam); } else view = createView($('map'), g, { me: ME });
   view.field.wipe(1);
@@ -43,6 +45,7 @@ function newGame(seed, setup = SETUP) {
   seenHelp.clear();
   $('asks').replaceChildren();
   buildSetup();
+  showTeamSize();
   if (window.__lms) Object.assign(window.__lms, { g, bots, view });
 }
 
@@ -50,7 +53,7 @@ function focusHome() {
   const me = g.P(ME);
   view.resize();
   const { W, H } = view.size;
-  view.cam.x = me.x * 0.85; view.cam.y = me.y * 0.85;
+  view.cam.x = me.x; view.cam.y = me.y;   // your station in the middle
   view.cam.z = Math.min(W, H) / 1100;
 }
 
@@ -199,7 +202,7 @@ function updateSkills() {
 
 // ---------- top bar ----------
 function updateTop() {
-  const left = Math.max(0, RULES.gameS - g.T);
+  const left = Math.max(0, g.gameS - g.T);
   $('clock').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
   const mine = g.P(ME).team;
   const html = TEAMS.filter((t) => g.players.some((p) => p.team === t.id)).map((t) => {
@@ -218,6 +221,7 @@ function updateAsks() {
     seenHelp.add(h.id);
     if (h.from === ME || h.team !== g.P(ME).team) continue;
     const who = g.P(h.from);
+    while ($('asks').children.length >= 3) $('asks').firstElementChild.remove();   // a big team asks a lot: the newest three
     const el = document.createElement('div');
     el.className = 'pt-toast ask';
     el.innerHTML = `<span class="pt-mood" style="color:${teamColor(who.team)}"></span><span>${who.name}: ${h.kind === 'defend' ? 'help, we are attacked!' : 'attack with us!'}</span><button class="pt-btn primary">Send</button>`;
@@ -340,7 +344,7 @@ canvas.addEventListener('wheel', (e) => {
   clampCam();
 }, { passive: false });
 function clampCam() {
-  const r = Math.hypot(view.cam.x, view.cam.y), max = RULES.mapR;
+  const r = Math.hypot(view.cam.x, view.cam.y), max = g.R;
   if (r > max) { view.cam.x *= max / r; view.cam.y *= max / r; }
 }
 
@@ -426,6 +430,27 @@ function drawTiles(t) {
     drawFleetPreview(x, w, h, t, tl.type(), tl.flag(), col, c === $('hero') ? 10 : 7);
   }
 }
+
+// ---------- how many a team (Phex: "player numbers per team choseable from 2 - 100 and the map size being adjusted accordingly") ----------
+function showTeamSize() {
+  const m = mapFor(teamSize);
+  $('teamN').value = String(teamSize);
+  $('teamNOut').textContent = teamSize;
+  $('teamAbout').textContent = `${teamSize * 4} motherships · map ${(m.R * 2 / 1000).toFixed(1)}k across${m.s !== 1 ? ` (×${(m.s).toFixed(1)})` : ''} · ${Math.round(m.gameS / 60)} min`;
+}
+function setTeamSize(n) {
+  n = Math.max(RULES.minTeam, Math.min(RULES.maxTeam, Math.round(n)));
+  if (n === teamSize) { showTeamSize(); return; }
+  const picks = g.P(ME).fleets.map((f) => [f.type, f.flag]);
+  newGame(seedNow, true, n);
+  g.P(ME).fleets.forEach((f, i) => { g.setType(ME, f.id, picks[i][0]); g.setFlag(ME, f.id, picks[i][1]); });
+  updateSetup(); updateTop(); updateSkills();
+  showTeamSize();
+}
+$('teamN').addEventListener('input', () => { $('teamNOut').textContent = $('teamN').value; $('teamAbout').textContent = `${$('teamN').value * 4} motherships`; });
+$('teamN').addEventListener('change', () => setTeamSize(Number($('teamN').value)));
+$('teamMinus').addEventListener('click', () => setTeamSize(teamSize - 1));
+$('teamPlus').addEventListener('click', () => setTeamSize(teamSize + 1));
 
 // ---------- the camera: your station, the last ask ----------
 $('cam-home').addEventListener('click', () => { focusHome(); hint('Your mothership', 1200); });
