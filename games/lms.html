@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Last Man Standing · Pointella</title>
 <!-- Last Man Standing: Phex's side project, a fleet game on a huge round map
-     of Pointella dots. You and an ally against three teams of bots. Rules:
+     of Pointella dots. You and three allies against three teams of four bots. Rules:
      games/lms/rules.js, bots: games/lms/bots.js, drawing: games/lms/view.js,
      touches and the sidebar: games/lms/ui.js. ?test: no start screen, a
      fixed seed, window.__lms for tests/test-lms.html. -->
@@ -100,11 +100,11 @@
 <div class="screen" id="start">
   <div class="pt-panel">
     <h1 class="pt-grad">LAST MAN STANDING</h1>
-    <p>You (<b style="color: var(--mood-mint)">Mint</b>) and an ally against three teams. Keep your mothership alive: the last team standing wins, or the most points after 15 minutes.</p>
+    <p>You (<b style="color: var(--mood-mint)">Mint</b>) and three allies against three teams of four. Keep your mothership alive: the last team standing wins, or the most points after 15 minutes.</p>
     <p><b>Select</b> fleets in the sidebar (or All), then <b>tap the map</b>: an enemy fleet or mothership to attack, a fight to join, a bonus to fetch, your mothership to come home, anywhere to fly there. Drag to look round, pinch to zoom.</p>
     <div class="types" id="types"></div>
     <p>A beaten fleet comes home with half its ships. <b>⤺</b> retreats: home in 3 s for 10% of the ships. <b>⚡</b> speeds a fleet up. Ships come home to fill up from the reserve; more arrive every 2 minutes.</p>
-    <p>Your mothership may <b>🌀 teleport</b> once now, then it recharges. Bonuses lie in amber rings where no one can teleport, behind rocks.</p>
+    <p>Your mothership may <b>🌀 teleport</b> once now, then it recharges. Bonuses lie in amber rings where no one can teleport, behind rocks: ✚ ships, ♥ repair, ↻ recharge, ✦ overcharge. The ones with a ring of colours (TEAM) give it to your whole team.</p>
     <button class="pt-btn game" id="go">Start</button>
   </div>
 </div>

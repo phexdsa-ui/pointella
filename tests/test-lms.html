@@ -66,13 +66,13 @@ try {
 
   section('motherships and fleets at the start');
   const g0 = createGame({ seed: 7 });
-  check('four teams of two, eight motherships', g0.players.length === 8 && new Set(g0.players.map((p) => p.team)).size === 4);
+  check('four teams of four, sixteen motherships', g0.players.length === 16 && new Set(g0.players.map((p) => p.team)).size === 4);
   check('five fleets each, 20 ships, docked at home', g0.players.every((p) => p.fleets.length === 5 && p.fleets.every((f) => f.ships === 20 && f.state === 'home')));
   check('enough ships to fill the fleets twice', g0.players.every((p) => p.reserve + p.fleets.reduce((s, f) => s + f.ships, 0) === 200));
   check('the three types are all there', new Set(g0.P(0).fleets.map((f) => f.type)).size === 3);
-  check('bonuses lie in no-teleport rings', g0.bonuses.length >= 4 && g0.bonuses.every((b) => g0.inZone(b.x, b.y)));
+  check('nine bonuses lie in no-teleport rings', g0.bonuses.length === 9 && g0.bonuses.every((b) => g0.inZone(b.x, b.y)));
   check('every bonus has rocks round it', g0.bonuses.every((b) => g0.rocks.filter((r) => Math.hypot(r.x - b.x, r.y - b.y) < 320).length >= 4));
-  check('the map is a huge circle', RULES.mapR >= 2000 && g0.players.every((p) => Math.hypot(p.x, p.y) < RULES.mapR));
+  check('the map is a huge circle (radius 4800)', RULES.mapR === 4800 && g0.players.every((p) => Math.hypot(p.x, p.y) < RULES.mapR));
 
   section('flying');
   {
@@ -128,6 +128,27 @@ try {
     g.send(0, [f.id], { kind: 'home' });
     check('and comes back later', (run(g, RULES.bonusRespawn + 1), b.active));
     check('no teleport inside its ring', /bonus/.test(g.teleport(0, b.x + 50, b.y).why));
+  }
+  {
+    // team bonuses: the effect goes to every teammate
+    const g = createGame({ seed: 7, players: [{ team: 0 }, { team: 0 }, { team: 0 }, { team: 1 }] });
+    g.rocks.length = 0;
+    const tb = g.bonuses.filter((b) => b.team), solo = g.bonuses.filter((b) => !b.team);
+    check('there are team bonuses (the middle five) and own ones', tb.length === 5 && solo.length === 4);
+    const ships = tb.find((b) => b.kind === 'ships');
+    g.P(2).defeated = true;
+    const before = g.players.map((p) => p.reserve);
+    const f = place(g, g.P(0).fleets[0], ships.x + 200, ships.y);
+    g.send(0, [f.id], { kind: 'bonus', id: ships.id });
+    for (let i = 0; i < 200 && ships.active; i++) g.step(0.05);
+    check('a team ships bonus: every standing teammate gets ships', g.P(0).reserve === before[0] + RULES.teamShips && g.P(1).reserve === before[1] + RULES.teamShips);
+    check('…not a beaten teammate, not the other team', g.P(2).reserve === before[2] && g.P(3).reserve === before[3]);
+    check('it comes back later than an own bonus', ships.back - g.T > RULES.bonusRespawn);
+    const rep = tb.find((b) => b.kind === 'repair');
+    g.P(1).hull = 500; g.P(3).hull = 500;
+    place(g, f, rep.x + 20, rep.y);
+    g.step(0.05);
+    check('a team repair heals a teammate too', !rep.active && g.P(1).hull === 580 && g.P(3).hull === 500);
   }
 
   section('battles');
@@ -362,13 +383,13 @@ try {
   check('…and the hold does not select it', !L.view.selected.has(f2.id));
 
   // an enemy fleet: attack it
-  const foe = place(g, g.P(2).fleets[0], me.x * 0.6, me.y * 0.6);
+  const foe = place(g, g.P(4).fleets[0], me.x * 0.6, me.y * 0.6);
   L.view.cam.x = foe.x; L.view.cam.y = foe.y;
   await tap(disc(3), { win });
   await tap(canvas, { win, at: at(foe.x, foe.y) });
   check('tap an enemy fleet: attack it', me.fleets[3].order?.kind === 'fleet' && me.fleets[3].order.id === foe.id);
-  await tap(canvas, { win, at: at(g.P(2).x, g.P(2).y) });
-  check('tap an enemy mothership: attack it', me.fleets[3].order?.kind === 'ms' && me.fleets[3].order.id === 2);
+  await tap(canvas, { win, at: at(g.P(4).x, g.P(4).y) });
+  check('tap an enemy mothership: attack it', me.fleets[3].order?.kind === 'ms' && me.fleets[3].order.id === 4);
   L.view.cam.x = me.x; L.view.cam.y = me.y;
   await tap(canvas, { win, at: at(me.x, me.y) });
   check('tap your mothership: come home', me.fleets[3].order?.kind === 'home');

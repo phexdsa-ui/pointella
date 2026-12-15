@@ -45,7 +45,8 @@ export const BONUS_KINDS = Object.freeze({
 });
 
 export const RULES = Object.freeze({
-  mapR: 2400,          // the map's radius
+  mapR: 4800,          // the map's radius (Phex: doubled)
+  teamSize: 4,         // motherships a team (Phex: doubled)
   fleets: 5,
   cap: 20,             // ships a fleet holds
   reserve: 100,        // ships in the mothership at the start: the fleets fill twice
@@ -66,6 +67,7 @@ export const RULES = Object.freeze({
   msKill: 25,          // points for bringing a mothership down
   noTpR: 380,          // no teleport round a bonus
   pickupR: 55, bonusRespawn: 60,
+  teamBonusRespawn: 90, teamShips: 20,   // team bonuses: the effect for every teammate (ships: 20 each)
   gameS: 15 * 60,
 });
 
@@ -110,7 +112,7 @@ export const DEFAULT_TYPES = ['dart', 'lance', 'ward', 'lance', 'dart'];
 // Four teams of two; player 0 is you, the rest bots.
 export function defaultPlayers() {
   const out = [];
-  for (let t = 0; t < 4; t++) for (let k = 0; k < 2; k++) out.push({ team: t, bot: !(t === 0 && k === 0), name: t === 0 && k === 0 ? 'You' : `${TEAMS[t].name} ${k + 1}` });
+  for (let t = 0; t < 4; t++) for (let k = 0; k < RULES.teamSize; k++) out.push({ team: t, bot: !(t === 0 && k === 0), name: t === 0 && k === 0 ? 'You' : `${TEAMS[t].name} ${k + 1}` });
   return out;
 }
 
@@ -126,9 +128,10 @@ export function createGame(opts = {}) {
 
   // ---------- the map: bonuses in no-teleport rings, rocks round them ----------
   const kinds = Object.keys(BONUS_KINDS);
-  for (let k = 0; k < 4; k++) {
-    const a = Math.PI / 4 + k * Math.PI / 2, x = Math.cos(a) * 1150, y = Math.sin(a) * 1150;
-    g.bonuses.push({ id: nextId++, x, y, kind: kinds[k], active: true, back: 0 });
+  for (let k = 0; k < 8; k++) {   // four out between the teams, four nearer the middle
+    const a = k < 4 ? Math.PI / 4 + k * Math.PI / 2 : (k - 4) * Math.PI / 2, d = k < 4 ? 2500 : 1400;
+    const x = Math.cos(a) * d, y = Math.sin(a) * d;
+    g.bonuses.push({ id: nextId++, x, y, kind: kinds[k % 4], team: k >= 4, active: true, back: 0 });   // the inner four help the whole team
     g.zones.push({ x, y, r: RULES.noTpR });
     const gap = Math.floor(rand() * 4);
     for (let s = 0; s < 8; s++) {
@@ -137,7 +140,7 @@ export function createGame(opts = {}) {
       g.rocks.push({ x: x + Math.cos(b) * 240, y: y + Math.sin(b) * 240, r: 72 + rand() * 14 });
     }
   }
-  g.bonuses.push({ id: nextId++, x: 0, y: 0, kind: 'ships', active: true, back: 0 });
+  g.bonuses.push({ id: nextId++, x: 0, y: 0, kind: 'ships', team: true, active: true, back: 0 });
   g.zones.push({ x: 0, y: 0, r: RULES.noTpR });
   for (let s = 0; s < 6; s++) {
     const b = s * Math.PI / 3 + 0.5;
@@ -145,8 +148,8 @@ export function createGame(opts = {}) {
     g.rocks.push({ x: Math.cos(b) * 250, y: Math.sin(b) * 250, r: 85 + rand() * 15 });
   }
   // a few loose rocks out in the open
-  for (let s = 0; s < 6; s++) {
-    const b = s * Math.PI / 3 + rand() * 0.6, d = 1500 + rand() * 300;
+  for (let s = 0; s < 12; s++) {
+    const b = s * Math.PI / 6 + rand() * 0.3, d = 2900 + rand() * 600;
     g.rocks.push({ x: Math.cos(b) * d, y: Math.sin(b) * d, r: 60 + rand() * 40 });
   }
 
@@ -155,7 +158,7 @@ export function createGame(opts = {}) {
   const perTeam = {};
   list.forEach((p, i) => {
     const k = perTeam[p.team] = (perTeam[p.team] ?? -1) + 1;
-    const a = p.team * Math.PI / 2 + (k ? 0.22 : -0.22), d = 1950;
+    const a = p.team * Math.PI / 2 + (k - 1.5) * 0.17, d = 3900;
     const pl = {
       id: i, team: p.team, bot: !!p.bot, name: p.name ?? `P${i + 1}`,
       x: Math.cos(a) * d, y: Math.sin(a) * d,
@@ -198,7 +201,7 @@ export function createGame(opts = {}) {
   function dockAll(p) { for (const f of p.fleets) if (f.state === 'home') dockAt(p, f); }
 
   // ---------- paths round the rocks (A* on a coarse grid, then straightened) ----------
-  const CELL = 60, N = Math.ceil(2 * R / CELL), PAD = 34;
+  const CELL = 80, N = Math.ceil(2 * R / CELL), PAD = 34;
   const blocked = new Uint8Array(N * N);
   const cx = (i) => -R + (i + 0.5) * CELL;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -617,12 +620,16 @@ export function createGame(opts = {}) {
   function pickup(f, b) {
     if (!b.active) return;
     const p = P(f.owner);
-    b.active = false; b.back = g.T + RULES.bonusRespawn;
-    if (b.kind === 'ships') p.reserve += 30;
-    if (b.kind === 'repair') p.hull = Math.min(RULES.hull, p.hull + 80);
-    if (b.kind === 'recharge') { p.tpReady = Math.min(p.tpReady, g.T); p.breakerReady = g.T; if (!p.shieldOn) p.shieldReady = g.T; }
-    if (b.kind === 'overcharge') f.overUntil = g.T + 60;
-    ev({ type: 'pickup', fid: f.id, pid: p.id, team: p.team, kind: b.kind, x: b.x, y: b.y });
+    b.active = false; b.back = g.T + (b.team ? RULES.teamBonusRespawn : RULES.bonusRespawn);
+    // a team bonus gives its effect to every teammate still standing (Phex: "there should be team bonus items")
+    const who = b.team ? g.players.filter((q) => q.team === p.team && (!q.defeated || q === p)) : [p];
+    for (const q of who) {
+      if (b.kind === 'ships') q.reserve += b.team ? RULES.teamShips : 30;
+      if (b.kind === 'repair') q.hull = q.defeated ? q.hull : Math.min(RULES.hull, q.hull + 80);
+      if (b.kind === 'recharge') { q.tpReady = Math.min(q.tpReady, g.T); q.breakerReady = g.T; if (!q.shieldOn) q.shieldReady = g.T; }
+      if (b.kind === 'overcharge') { if (b.team) { for (const o of q.fleets) if (o.state !== 'home') o.overUntil = g.T + 60; } else f.overUntil = g.T + 60; }
+    }
+    ev({ type: 'pickup', fid: f.id, pid: p.id, team: p.team, kind: b.kind, x: b.x, y: b.y, teamBonus: !!b.team, n: who.length });
   }
 
   // ---------- the clock ----------

@@ -23,7 +23,7 @@ export function createBots(g, opts = {}) {
 
   function teleportStart(p) {
     for (let k = 0; k < 20; k++) {
-      const a = Math.atan2(p.y, p.x) + (rand() - 0.5) * 1.2, r = 1300 + rand() * 800;
+      const a = Math.atan2(p.y, p.x) + (rand() - 0.5) * 0.9, r = 2600 + rand() * 1600;
       if (g.teleport(p.id, Math.cos(a) * r, Math.sin(a) * r).ok) return true;
     }
     return false;
@@ -58,7 +58,7 @@ export function createBots(g, opts = {}) {
       if (out.length) g.send(p.id, out.map((f) => f.id), { kind: 'battle', id: home.id });
     }
     // shield up when enemies come close
-    const threat = g.fleets.filter((f) => g.hostile(f.owner, p.id) && f.state === 'move' && d(f, p) < 700);
+    const threat = g.fleets.filter((f) => g.hostile(f.owner, p.id) && f.state === 'move' && d(f, p) < 900);
     if (!home && threat.length && !p.shieldOn && g.T >= p.shieldReady && rand() < 0.5) g.shield(p.id);
     // in battle: skills, and run when it goes badly
     const fighting = p.fleets.filter((f) => f.battle);
@@ -90,15 +90,15 @@ export function createBots(g, opts = {}) {
     for (const f of left) {
       if (rand() > 0.35 * aggression) continue;
       // join a friend's fight close by
-      const friend = g.battles.find((b) => d(b, f) < 1200 && g.fleets.some((o) => o.battle === b.id && !g.hostile(o.owner, p.id)) &&
+      const friend = g.battles.find((b) => d(b, f) < 2200 && g.fleets.some((o) => o.battle === b.id && !g.hostile(o.owner, p.id)) &&
         g.fleets.some((o) => o.battle === b.id && g.hostile(o.owner, p.id)));
       if (friend) { g.send(p.id, [f.id], { kind: 'battle', id: friend.id }); continue; }
       // hunt a fleet we beat
-      const prey = g.fleets.filter((o) => g.hostile(o.owner, p.id) && o.state !== 'home' && o.ships > 0 && d(o, f) < 1300)
+      const prey = g.fleets.filter((o) => g.hostile(o.owner, p.id) && o.state !== 'home' && o.ships > 0 && d(o, f) < 2200)
         .sort((a, b) => (TYPES[f.type].beats === b.type) - (TYPES[f.type].beats === a.type) || d(a, f) - d(b, f))[0];
       if (prey && (TYPES[f.type].beats === prey.type || prey.ships < f.ships * 0.8)) { g.send(p.id, [f.id], { kind: 'fleet', id: prey.id }); continue; }
       // fetch a bonus
-      const bonus = g.bonuses.filter((b) => b.active && d(b, f) < 1600).sort((a, b) => d(a, f) - d(b, f))[0];
+      const bonus = g.bonuses.filter((b) => b.active && d(b, f) < 2600).sort((a, b) => d(a, f) - d(b, f))[0];
       if (bonus && rand() < 0.5) { g.send(p.id, [f.id], { kind: 'bonus', id: bonus.id }); continue; }
       // otherwise drift back home
       if (f.state === 'hold' && rand() < 0.3) g.send(p.id, [f.id], { kind: 'home' });

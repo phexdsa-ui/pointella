@@ -21,6 +21,8 @@ import { BRAND } from '../../ui/brand.js';
 const C = BRAND.color;
 const BLUE = C.dot;
 
+const FIELD_SP = 110;   // the ground's dot spacing in world units
+const MOOD_RING = [C['mood-mint'], C['mood-rose'], C['mood-amber'], C['mood-lilac']];   // a team bonus's ring
 export const teamColor = (t) => TEAMS[t]?.color ?? C.ink;
 
 // Where ship i of n sits in its fleet's constellation (forward is +x).
@@ -42,7 +44,7 @@ export function createView(canvas, g, opts = {}) {
   const me = opts.me ?? 0;
   const R = RULES.mapR;
   const ctx = canvas.getContext('2d');
-  const field = createPlayfield({ x0: -R, y0: -R, x1: R, y1: R, spacing: 75, level: opts.level ?? 'calm' });
+  const field = createPlayfield({ x0: -R, y0: -R, x1: R, y1: R, spacing: FIELD_SP, level: opts.level ?? 'calm' });
   const inside = [];
   for (let i = 0; i < field.n; i++) if (Math.hypot(field.homeX[i], field.homeY[i]) < R - 20) inside.push(i);
   // rocks are clusters of dots
@@ -112,7 +114,7 @@ export function createView(canvas, g, opts = {}) {
 
   function drawField() {
     const { px, py, al, lit, lr, lg, lb } = field.out;
-    const r = Math.max(0.7, 75 * P.z * 0.08);
+    const r = Math.max(0.7, Math.min(2.2, FIELD_SP * P.z * 0.035));
     ctx.fillStyle = 'rgba(42,61,107,0.55)';
     ctx.beginPath();
     const hot = new Map();
@@ -186,6 +188,11 @@ export function createView(canvas, g, opts = {}) {
         ctx.fill();
         ctx.font = `600 ${Math.max(11, r * 1.1)}px Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(BONUS_KINDS[b.kind].icon, sx, sy + 1);
+        if (b.team) {   // a team bonus: a second ring of mood dots and TEAM under it
+          for (let k = 0; k < 14; k++) { const t = k / 14 * 6.283 - T; ctx.fillStyle = MOOD_RING[k % MOOD_RING.length]; ctx.beginPath(); dotPath(sx + Math.cos(t) * r * 1.45, sy + Math.sin(t) * r * 1.45, Math.max(1.2, r * 0.1)); ctx.fill(); }
+          ctx.font = `400 ${Math.max(9, r * 0.38)}px Bungee, Fredoka, system-ui`; ctx.fillStyle = C['mood-amber'];
+          ctx.fillText('TEAM', sx, sy + r * 2.1);
+        }
       } else {
         dottedCircle(b.x, b.y, 34, C['ink-muted'], { step: 8, size: 1, a: 0.4 });
         ctx.font = `500 ${Math.max(10, r * 0.6)}px Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
