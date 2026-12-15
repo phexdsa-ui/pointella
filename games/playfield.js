@@ -48,6 +48,7 @@ export function createPlayfield(opts = {}) {
   let waves = [], cracks = [], streams = [], gathers = [], swirls = [], trails = 0;
   let glow = null, wipe = null, finger = null, T = 0, awake = true, quietFor = 0;
   const S = () => (level === 'lively' ? 1 : 0.7);
+  const cache = { ok: true, key: '', canvas: null };   // draw2d's picture of the resting dots
 
   function resize(o) {
     x0 = o.x0; y0 = o.y0; x1 = o.x1; y1 = o.y1;
@@ -339,29 +340,65 @@ export function createPlayfield(opts = {}) {
     draw2d(g, { r = sp * 0.1, alpha = 0.55 } = {}) {
       if (!on()) return;
       const { px, py, al, lit, lr, lg, lb } = out, [br, bg, bb] = FIELD_BASE;
-      // resting dots: one path
-      g.fillStyle = `rgba(${br * 255 | 0},${bg * 255 | 0},${bb * 255 | 0},${alpha})`;
-      g.beginPath();
-      for (let i = 0; i < n; i++) {
-        if (lit[i] > 0.02 || al[i] < 0.98) continue;
-        const X = px[i], Y = py[i];
-        g.moveTo(X + r, Y); g.arc(X, Y, r, 0, 6.2832);
+      // Resting dots come from a picture made once (per size): a phone then
+      // draws one image a frame, plus only the dots that are doing something.
+      // A dot that fades or sinks needs the full draw (the picture can't dim).
+      const scale = (g.getTransform ? g.getTransform().a : 1) || 1;
+      let full = !cache.ok;
+      for (let i = 0; i < n && !full; i++) if (al[i] < 0.98) full = true;
+      if (!full) {
+        const key = [n, r, alpha, scale, x0, y0, x1, y1].join();
+        if (cache.key !== key) {
+          const cw = Math.ceil((x1 - x0) * scale), ch = Math.ceil((y1 - y0) * scale);
+          const c = cache.canvas || (cache.canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(cw, ch) : Object.assign(document.createElement('canvas')));
+          c.width = cw; c.height = ch;
+          const cg = c.getContext('2d');
+          cg.setTransform(scale, 0, 0, scale, -x0 * scale, -y0 * scale);
+          cg.fillStyle = `rgba(${br * 255 | 0},${bg * 255 | 0},${bb * 255 | 0},${alpha})`;
+          cg.beginPath();
+          for (let i = 0; i < n; i++) { cg.moveTo(hx[i] + r, hy[i]); cg.arc(hx[i], hy[i], r, 0, 6.2832); }
+          cg.fill();
+          cache.key = key;
+        }
+        g.drawImage(cache.canvas, x0, y0, x1 - x0, y1 - y0);
+      } else {
+        g.fillStyle = `rgba(${br * 255 | 0},${bg * 255 | 0},${bb * 255 | 0},${alpha})`;
+        g.beginPath();
+        for (let i = 0; i < n; i++) {
+          if (lit[i] > 0.02 || al[i] < 0.98) continue;
+          g.moveTo(px[i] + r, py[i]); g.arc(px[i], py[i], r, 0, 6.2832);
+        }
+        g.fill();
       }
-      g.fill();
+      // the rest in buckets of like colour and size: one path each (a phone
+      // draws a few dozen paths a frame, not a fill per dot)
+      const core = new Map(), glow = new Map();
       for (let i = 0; i < n; i++) {
         const h = lit[i];
         if (h <= 0.02 && al[i] >= 0.98) continue;
         if (al[i] < 0.02) continue;
-        const u = Math.min(1, h * 1.4 + (h > 0 ? 0.35 : 0));
-        const R = Math.round((br + (lr[i] - br) * u) * 255), G = Math.round((bg + (lg[i] - bg) * u) * 255), B = Math.round((bb + (lb[i] - bb) * u) * 255);
-        const a = (alpha + h * (1 - alpha)) * al[i], rad = r * (1 + h * 1.3) * (0.6 + 0.4 * al[i]);
-        g.fillStyle = `rgba(${R},${G},${B},${a})`;
-        g.beginPath(); g.arc(px[i], py[i], rad, 0, 6.2832); g.fill();
-        if (h > 0.25) {
-          g.fillStyle = `rgba(${lr[i] * 255 | 0},${lg[i] * 255 | 0},${lb[i] * 255 | 0},${(h - 0.25) * 0.25 * al[i]})`;
-          g.beginPath(); g.arc(px[i], py[i], rad * 3, 0, 6.2832); g.fill();
-        }
+        const L = Math.min(5, Math.round(h * 5)), A = Math.min(4, Math.round(al[i] * 4));
+        const kr = Math.round(lr[i] * 7), kg = Math.round(lg[i] * 7), kb = Math.round(lb[i] * 7);
+        const key = ((kr * 8 + kg) * 8 + kb) * 64 + L * 8 + A;
+        let list = core.get(key);
+        if (!list) core.set(key, (list = []));
+        list.push(i);
+        if (L >= 2) { let gl = glow.get(key); if (!gl) glow.set(key, (gl = [])); gl.push(i); }
       }
+      const paint = (map, halo) => {
+        for (const [key, list] of map) {
+          const A = (key & 7) / 4, L = ((key >> 3) & 7) / 5, c = key >> 6, cr = (c >> 6) / 7, cg = ((c >> 3) & 7) / 7, cb = (c & 7) / 7;
+          const u = Math.min(1, L * 1.4 + (L > 0 ? 0.35 : 0));
+          const rad = r * (1 + L * 1.3) * (0.6 + 0.4 * A) * (halo ? 3 : 1);
+          if (halo) g.fillStyle = `rgba(${cr * 255 | 0},${cg * 255 | 0},${cb * 255 | 0},${(L - 0.25) * 0.25 * A})`;
+          else g.fillStyle = `rgba(${Math.round((br + (cr - br) * u) * 255)},${Math.round((bg + (cg - bg) * u) * 255)},${Math.round((bb + (cb - bb) * u) * 255)},${(alpha + L * (1 - alpha)) * A})`;
+          g.beginPath();
+          for (const i of list) { g.moveTo(px[i] + rad, py[i]); g.arc(px[i], py[i], rad, 0, 6.2832); }
+          g.fill();
+        }
+      };
+      paint(glow, true);
+      paint(core, false);
     },
   };
   return f;

@@ -30,6 +30,7 @@
 // events: { exit() }
 
 import { createKit, DISPLAY } from './kit.js';
+import { createPlayfield } from './playfield.js';
 
 export const SHIELD = 5;        // seconds of immunity after landing
 export const KICKS = { start: 1, max: 3, every: 8, early: 0.25 }; // kicks a run starts with, holds at most, bright dots per new one, s a flick may come early
@@ -90,9 +91,14 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
   let kicked = false;           // this touch already flicked
   let hintTimer = 0;
 
+  // The sky is a field of Pointella dots (games/playfield.js, Phex: playfield
+  // animations): the face landing rings it, a kick streaks it, a catch sparks
+  // gold, a red star cracks it, the face parts it as it glides. Only drawn.
+  const field = createPlayfield({ level: 'calm' });
   function fit() {
     W = innerWidth; H = innerHeight;
     canvas.fit();
+    if (field.box.x1 !== W || field.box.y1 !== H) field.resize({ x0: 0, y0: 0, x1: W, y1: H, spacing: 18 });
     base = Math.min(W, H / 1.25) * 0.36;
     x = Math.min(Math.max(x || W / 2, 0), W);
   }
@@ -114,6 +120,7 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     fly = null; shieldUntil = 0; kicks = KICKS.start; charge = 0;
     wave = []; cycleUntil = 0; held = null; bare = 0; kickedOnce = false;
     act.mood?.('joy', 0.5, 3);
+    field.wipe(1);
   }
 
   // ---------- steering, and the flick that kicks ----------
@@ -175,6 +182,8 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     const up = Math.sqrt(2 * GRAVITY() * rise) * 1.05;
     fly = { vx: up * Math.tan(a), vy: up, h: 0, spin: 0, turn: Math.sign(a || 1) * 9 };
     kicks--;
+    field.impact(x, groundY(), 0.8, '#408cff');
+    field.stream(x, groundY(), x + up * Math.tan(a) * 0.4, groundY() - H * 0.6, '#4fd1ff', 0.35);
     kickedOnce = true;
     held = null;
     planWave();
@@ -198,6 +207,7 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
       shieldUntil = t + SHIELD;
       vx = 0;
       act.kick?.(0.5, 0.9, 0.5);
+      field.impact(x, groundY() + faceW() * 0.4, 1, '#408cff');
       act.mood?.('joy', 1, 2);
       kit.tone(180, 0.15, 'sine', 0.1);
     }
@@ -280,6 +290,7 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
         if (d.bad) hurt(d); else eat(d);
       } else if (d.y > H + 30) {
         d.gone = true;
+        if (!d.bad) field.impact(d.x, H - 6, 0.35, '#8fbaff');
         if (!d.bad && ++missed >= 3) breakStreak();
       }
     }
@@ -296,6 +307,7 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     const sp = Math.max(H * 0.6, Math.hypot(d.vx, d.vy));
     d.vx = (nx / n) * sp; d.vy = (ny / n) * sp - H * 0.2;
     d.bad = 'gone'; // drawn dim, can't hurt any more
+    field.impact(d.x, d.y, 0.5, '#ff6b6b');
     kit.tone(1500, 0.06, 'square', 0.04);
   }
 
@@ -307,6 +319,7 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     const points = 10 * m;
     score += points;
     caught++;
+    field.impact(x, faceY(), 0.45, '#ffd166');
     if (kicks < KICKS.max && ++charge >= KICKS.every) { // a new kick earned
       charge = 0;
       kicks++;
@@ -319,6 +332,7 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     if (m > multiplierFor(streak - 1)) { // a new multiplier
       pops.push({ x, y: faceY() - faceW() * 0.95, t: -0.2, label: `×${m}!`, hue: 30, big: true });
       kit.tone(1046, 0.25);
+      field.burst(x, faceY(), '#ffd166');
       act.mood?.('joy', 1, 2);
     } else act.mood?.('joy', 0.9, 1.2);
   }
@@ -329,6 +343,7 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
   }
   function hurt(d) {
     hearts--;
+    field.crack(d.x, d.y, '#ff6b6b');
     breakStreak();
     size = Math.max(1, size - 0.15);
     kit.tone(150, 0.3, 'square', 0.07);
@@ -355,6 +370,7 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     g.clearRect(0, 0, W, H);
     g.fillStyle = 'rgba(0, 10, 30, 0.25)';
     g.fillRect(0, 0, W, H);
+    field.draw2d(g, { r: 1.5, alpha: 0.35 });
     for (const d of drops) {
       if (d.bad) {
         g.save(); g.translate(d.x, d.y); g.rotate(d.spin);
@@ -430,6 +446,8 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
     last = now;
     if (innerWidth !== W || innerHeight !== H) fit();
     step(dt);
+    if (!fly && Math.abs(vx) > 20) field.wake(x, groundY() + faceW() * 0.45, vx, 0, faceW() * 0.5);
+    field.step(dt);
     for (const p of pops) p.t += dt;
     pops = pops.filter((p) => p.t < (p.label ? 0.9 : 0.35));
     kit.placeFace(x, faceY(), faceW(), { transform: fly ? `rotate(${fly.spin.toFixed(2)}rad)` : '' });
@@ -442,6 +460,7 @@ export function createFaceCatch({ host, face, events = {}, act = {}, rng = Math.
   raf = requestAnimationFrame(frame);
 
   return {
+    field, // the sky's dots, for tests
     stop() {
       cancelAnimationFrame(raf);
       clearTimeout(hintTimer);

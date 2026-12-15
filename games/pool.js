@@ -13,6 +13,7 @@
 //   const game = createPool({ host, face, events });
 //   game.stop();
 //   game.state()   what is on the table, for the test page (tests/test-pool.html)
+//   game.field     the felt's dots (games/playfield.js): cushions ring it, pockets swirl
 //
 // Landscape: the table's long side runs across the screen, so the rack, the
 // side pockets and the face's spot turn with it. Turning the phone keeps
@@ -34,6 +35,7 @@
 //         strength 0..1; rolled(vx): the cue ball's sideways speed, -1..1.
 
 import { createKit } from './kit.js';
+import { createPlayfield } from './playfield.js';
 
 const COLORS = ['#f5c400', '#1f5fd6', '#d62a2a', '#6b2bb5', '#f07a12', '#1a8a3a', '#8a1c1c', '#111',
   '#f5c400', '#1f5fd6', '#d62a2a', '#6b2bb5', '#f07a12', '#1a8a3a', '#8a1c1c'];
@@ -127,6 +129,11 @@ export function createPool({ host, face, events = {}, angle: angleOf = screenAng
   Object.assign(tag.style, pill, { font: 'bold 13px system-ui', color: '#08101c', border: '0', display: 'none', transform: 'translateX(-50%)' });
   host.append(canvas, bar, status, tag);
   const g = canvas.getContext('2d');
+  // The felt is a field of Pointella dots (games/playfield.js): balls ring it
+  // on the cushions, part it as they roll, a pocket swirls it (Phex: playfield
+  // animations). Only drawn: it never moves a ball.
+  const field = createPlayfield({ level: 'calm' });
+  const ballCol = (b) => (b.cue ? '#408cff' : b.color);
 
   let W = 0, H = 0, R = 10, RC = 15, POCKET = 20, RAIL = 12;
   let balls = [];     // { x, y, vx, vy, r, color, stripe, n, cue, sunk, fade }
@@ -177,6 +184,7 @@ export function createPool({ host, face, events = {}, angle: angleOf = screenAng
     RC = R * 1.8; // the face is bigger than the balls
     POCKET = R * 1.9;
     RAIL = Math.max(8, R * 0.7);
+    if (field.box.x1 !== W || field.box.y1 !== H) field.resize({ x0: 0, y0: 0, x1: W, y1: H, spacing: 16 });
   }
 
   function rack() {
@@ -190,6 +198,7 @@ export function createPool({ host, face, events = {}, angle: angleOf = screenAng
     angle = readAngle(); settle = null; aim = null;
     if (players === 2) showTurn('');
     else flash.at = -Infinity;
+    field.wipe(1);
     // A triangle of 15 a third down the long side, the 8 (black) in the middle,
     // its tip towards the face.
     const order = [0, 9, 1, 10, 7, 2, 11, 3, 12, 4, 13, 5, 14, 6, 8];
@@ -269,6 +278,7 @@ export function createPool({ host, face, events = {}, angle: angleOf = screenAng
           const imp = (2 * rel) / (ma + mb) * 0.96;
           a.vx -= imp * mb * nx; a.vy -= imp * mb * ny;
           b.vx += imp * ma * nx; b.vy += imp * ma * ny;
+          if (rel > R * 8) field.impact(a.x + nx * a.r, a.y + ny * a.r, Math.min(0.6, rel / (R * 80)), ballCol(a.cue ? b : a));
           if (a.cue || b.cue) {
             // The face is hit on the side facing the ball.
             const [ox, oy] = a.cue ? [nx, ny] : [-nx, -ny];
@@ -284,6 +294,7 @@ export function createPool({ host, face, events = {}, angle: angleOf = screenAng
     const v = axis === 'x' ? 'vx' : 'vy';
     const speed = Math.abs(b[v]);
     b[v] = -b[v] * 0.78;
+    if (speed > R * 4) field.impact(b.x, b.y, Math.min(1, speed / (R * 50)), ballCol(b));
     if (b.cue && speed > R * 6) feel(() => events.wall?.(edge, Math.min(1, speed / (R * 60))));
   }
 
@@ -297,6 +308,7 @@ export function createPool({ host, face, events = {}, angle: angleOf = screenAng
 
   function sink(b, px, py) {
     b.sunk = true;
+    field.swirl(px, py, ballCol(b), 1.1);
     b.vx = (px - b.x) * 4; b.vy = (py - b.y) * 4; // slides into the hole
     b.fade = 1;
     if (b.cue) {
@@ -373,6 +385,7 @@ export function createPool({ host, face, events = {}, angle: angleOf = screenAng
     const speed = power * R * 85;
     const d = Math.hypot(dx, dy);
     cue.vx = (dx / d) * speed; cue.vy = (dy / d) * speed;
+    field.impact(cue.x, cue.y, 0.3 + power * 0.5, '#408cff');
     shots++;
     if (players === 2) shot = { potted: [], scratch: false };
   };
@@ -386,6 +399,7 @@ export function createPool({ host, face, events = {}, angle: angleOf = screenAng
     // A see-through felt, a rail and the pockets.
     g.fillStyle = 'rgba(0, 70, 40, 0.28)';
     g.fillRect(0, 0, W, H);
+    field.draw2d(g, { r: 1.5, alpha: 0.35 });
     const two = players === 2 && !won;
     g.strokeStyle = two ? PLAYER_COLORS[turn] : 'rgba(120, 220, 160, 0.5)';
     g.lineWidth = two ? 3 : 2;
@@ -512,6 +526,8 @@ export function createPool({ host, face, events = {}, angle: angleOf = screenAng
     if (innerWidth !== W || innerHeight !== H) resized(now);
     if (settle && now > settle.until) settle = null;
     if (!settle) step(dt);
+    for (const b of balls) if (!b.sunk && (b.vx || b.vy)) field.wake(b.x, b.y, b.vx, b.vy, b.r);
+    field.step(dt);
     for (const b of balls) if (b.sunk && b.fade > 0) b.fade = Math.max(0, b.fade - dt * 2.5);
     if (cue.sunk && performance.now() > scratchAt) { // back on the table
       const [x, y] = table(0.72, 0.5);
@@ -556,6 +572,7 @@ export function createPool({ host, face, events = {}, angle: angleOf = screenAng
   raf = requestAnimationFrame(frame);
 
   return {
+    field,
     state: () => ({
       W, H, angle, landscape: landscape(), settling: !!settle, players, turn, groups: [...groups], won, R, RC, RAIL,
       balls: balls.map(({ n, x, y, r, sunk, cue: c }) => ({ n: c ? 0 : n, x, y, r, sunk })),
