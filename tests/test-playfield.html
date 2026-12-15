@@ -1,0 +1,252 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella playfield test</title>
+<!--
+  The playfield (games/playfield.js): the ground of a game as a field of dots
+  that react and settle back, and the dice table on it (games/dice.html).
+    1. the field alone: built in its box, asleep when still; Land (impact),
+       Settle (footprints), Crit (burst), Fumble (crack), Tower (gather,
+       stream), Pool (swirl), Wipe, Breathe only when lively, Off does nothing
+    2. Touch with simulated drags on a canvas drawn with draw2d: the dots
+       part round the finger, and go home and sleep after it lifts
+    3. the dice table: D20 duel has the field (Calm), Crosses & pips has none
+       (Phex: "just the rolls"); a roll rings it, leaves footprints and then
+       it sleeps; the field never moves a die; crit and fumble tags; the tower
+       draws the field to its mouth and streams to each die; a finger on the
+       table parts it and throws nothing; the editor's Table dots
+  How it looks on a phone is for Phex to see. Needs the network for the dice
+  table (three.js and cannon-es from jsdelivr).
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 380px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  /* fixed: on screen, or the browser stops the frame's animation frames */
+  iframe, #pad { width: 360px; height: 640px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; }
+  #pad { background: #05070f; z-index: 2; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, drag, safeCapture, keepStorage, frameErrors } from './test-touch.js';
+import { createPlayfield, FIELD_LEVELS } from '../games/playfield.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+safeCapture(window);
+const errors = [];
+addEventListener('error', (e) => errors.push(String(e.message || e.error)));
+
+const box = { x0: 0, y0: 0, x1: 360, y1: 640 };
+const run = (f, seconds, fps = 60) => { let a = false; for (let i = 0; i < seconds * fps; i++) a = f.step(1 / fps); return a; };
+const idsNear = (f, x, y, r) => { const out = []; for (let i = 0; i < f.n; i++) if (Math.hypot(f.homeX[i] - x, f.homeY[i] - y) < r) out.push(i); return out; };
+const maxLit = (f, ids) => Math.max(0, ...ids.map((i) => f.out.lit[i]));
+const homeAll = (f) => { for (let i = 0; i < f.n; i++) if (Math.abs(f.out.px[i] - f.homeX[i]) > 1e-3 || Math.abs(f.out.py[i] - f.homeY[i]) > 1e-3) return false; return true; };
+
+try {
+  // ======================= 1. the field alone =======================
+  section('the field alone');
+  const f = createPlayfield({ ...box, spacing: 15, level: 'calm', random: () => 0.5 });
+  check('levels are off, calm, lively', FIELD_LEVELS.join() === 'off,calm,lively');
+  check('dots fill the box about 15 apart', f.n > 900 && f.n < 1300, f.n);
+  check('every dot lies inside the box', [...f.homeX].every((x) => x > 0 && x < 360) && [...f.homeY].every((y) => y > 0 && y < 640));
+  check('nothing happened: asleep, nothing to draw', run(f, 0.5) === false && !f.awake);
+
+  f.impact(180, 320, 0.8, '#ff4fa3');
+  check('an impact wakes it', f.awake && f.busy > 0);
+  run(f, 0.35);
+  const ring = idsNear(f, 180, 320, 90).filter((i) => Math.hypot(f.homeX[i] - 180, f.homeY[i] - 320) > 40), far = idsNear(f, 20, 30, 20);
+  check('Land: a ring of hot dots runs out from it', maxLit(f, ring) > 0.3, maxLit(f, ring).toFixed(2));
+  const hot = ring.reduce((a, i) => (f.out.lit[i] > f.out.lit[a] ? i : a), ring[0]);
+  check('... in the colour it was given (pink)', f.out.lr[hot] > 0.9 && f.out.lb[hot] > 0.5 && f.out.lg[hot] < 0.5, [f.out.lr[hot], f.out.lg[hot], f.out.lb[hot]].map((v) => v.toFixed(2)).join());
+  check('... and far dots stay dark', maxLit(f, far) < 0.02, maxLit(f, far).toFixed(3));
+  let s = 0; while (f.step(1 / 60) && s < 600) s++;
+  check('then it settles and sleeps within 2.5 s', s / 60 < 2.5, (s / 60).toFixed(2) + ' s');
+  check('... every dot back home', homeAll(f));
+
+  f.footprint(100, 100, 30, '#408cff');
+  run(f, 1.5);
+  const under = idsNear(f, 100, 100, 20);
+  check('Settle: dots under a die at rest dim', under.every((i) => f.out.al[i] < 0.4), f.out.al[under[0]].toFixed(2));
+  check('... and it still sleeps (a footprint does not animate)', run(f, 1) === false);
+  f.clearPrints(); run(f, 1.5);
+  check('a new roll clears them', under.every((i) => f.out.al[i] > 0.95));
+  f.footprint(100, 100, 30, '#408cff', { ring: false });
+  check('a footprint without its ring adds no wave', f.busy === 0);
+  f.clearPrints(); run(f, 2);
+
+  f.burst(180, 320, '#ffd166');
+  run(f, 0.3);
+  const corner = idsNear(f, 330, 600, 25);
+  const ci = corner.reduce((a, i) => (f.out.lit[i] > f.out.lit[a] ? i : a), corner[0]);
+  check('Crit: the whole field glows warm (a far corner too)', f.out.lit[ci] > 0.05 && f.out.lr[ci] > 0.9 && f.out.lb[ci] < 0.5, f.out.lit[ci].toFixed(2));
+  // Phex: "crit also got to keep pulsing"
+  run(f, 1.7);
+  const gold = () => [...Array(f.n).keys()].filter((i) => f.out.lit[i] > 0.15 && f.out.lr[i] > 0.9 && f.out.lb[i] < 0.5).length;
+  let lo = 1, hi = 0;
+  for (let k = 0; k < 30; k++) { run(f, 1 / 60); lo = Math.min(lo, f.out.lit[ci]); hi = Math.max(hi, f.out.lit[ci]); }
+  check('... after 2 s it still pulses: the far corner throbs up and down', hi - lo > 0.1 && f.busy > 0, lo.toFixed(2) + '..' + hi.toFixed(2));
+  check('... and gold covers the table, not just the middle', gold() > f.n * 0.25, gold());
+  run(f, 1.5);
+  check('... then it fades and the field sleeps again', maxLit(f, [...Array(f.n).keys()]) < 0.05 && run(f, 0.5) === false, maxLit(f, [...Array(f.n).keys()]).toFixed(2));
+  run(f, 0.5);
+
+  // Phex: "fumble is way too little intense. got to hit the whole board for some time"
+  f.crack(180, 320, '#ff6b6b');
+  run(f, 0.8);
+  const all = [...Array(f.n).keys()], edge = all.filter((i) => Math.hypot(f.homeX[i] - 180, f.homeY[i] - 320) > 250);
+  const red = (ids) => ids.filter((i) => f.out.lit[i] > 0.5 && f.out.lr[i] > 0.9 && f.out.lg[i] < 0.5).length;
+  check('Fumble: cracks of red dots run out to the table\'s edges', red(edge) > 10, red(edge));
+  check('... the whole field throbs red (a far corner too)', idsNear(f, 20, 20, 30).some((i) => f.out.lit[i] > 0.2 && f.out.lr[i] > 0.9), maxLit(f, idsNear(f, 20, 20, 30)).toFixed(2));
+  check('... and every dot sinks', all.filter((i) => f.out.al[i] < 0.7).length > f.n * 0.9, all.filter((i) => f.out.al[i] < 0.7).length);
+  run(f, 1.4);
+  check('... it still holds the board after 2 s', red(all) > 30 && f.busy > 0, red(all));
+  run(f, 2.2);
+  check('... then all grows back', all.every((i) => f.out.al[i] > 0.95) && maxLit(f, all) < 0.05);
+  const pull = idsNear(f, 180, 100, 120).filter((i) => Math.hypot(f.homeX[i] - 180, f.homeY[i] - 100) > 30);
+  f.gather(180, 100, '#408cff', 0.5);
+  run(f, 0.25);
+  const inward = pull.filter((i) => Math.hypot(f.out.px[i] - 180, f.out.py[i] - 100) < Math.hypot(f.homeX[i] - 180, f.homeY[i] - 100) - 0.3).length;
+  check('Tower: the field is drawn toward the mouth', inward > pull.length * 0.5, `${inward}/${pull.length}`);
+  run(f, 2);
+  f.stream(180, 100, 180, 500, '#ff7b54', 0.4);
+  run(f, 0.4);
+  check('... and a stream reaches where the die lands, warm', maxLit(f, idsNear(f, 180, 500, 20)) > 0.3);
+  run(f, 2.5);
+
+  f.swirl(300, 320, '#ff4fa3', 0.8);
+  run(f, 0.5);
+  const sw = idsNear(f, 300, 320, 60).filter((i) => Math.hypot(f.homeX[i] - 300, f.homeY[i] - 320) > 10);
+  const turned = sw.filter((i) => { const a = Math.atan2(f.homeY[i] - 320, f.homeX[i] - 300), b = Math.atan2(f.out.py[i] - 320, f.out.px[i] - 300); return Math.sin(b - a) > 0.01; }).length;
+  check('Pool: dots turn round a pocket', turned > sw.length * 0.5, `${turned}/${sw.length}`);
+  run(f, 3);
+
+  f.wipe(1);
+  run(f, 0.65);
+  const left = idsNear(f, 40, 320, 30), right = idsNear(f, 330, 320, 20);
+  check('Wipe: the dots leave from the left first', left.every((i) => f.out.al[i] < 0.2) && right.some((i) => f.out.al[i] > 0.3));
+  run(f, 2.5);
+  check('... and all come back', [...f.out.al].every((a) => a > 0.95) && run(f, 0.5) === false);
+
+  check('Breathe: calm stays asleep', run(f, 1) === false);
+  f.level = 'lively';
+  run(f, 3);
+  check('... lively breathes on its own', f.step(1 / 60) === true && maxLit(f, [...Array(f.n).keys()]) > 0.1);
+  f.level = 'off';
+  f.impact(180, 320, 1); f.burst(10, 10); f.wipe(); f.touch(5, 5);
+  check('Off: nothing reacts, nothing to draw', f.step(1 / 60) === false && f.busy === 0 && !f.awake);
+
+  // ======================= 2. Touch with a finger =======================
+  section('a finger on the field (draw2d)');
+  const pad = document.createElement('canvas');
+  pad.id = 'pad'; pad.width = 360; pad.height = 640; document.body.append(pad);
+  const g = pad.getContext('2d'), p2 = createPlayfield({ ...box, spacing: 15, level: 'calm' });
+  let down = false, maxOff = 0;
+  const at = (e) => { const r = pad.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  pad.addEventListener('pointerdown', (e) => { down = true; p2.touch(...at(e)); });
+  pad.addEventListener('pointermove', (e) => { if (down) p2.touch(...at(e)); });
+  pad.addEventListener('pointerup', () => { down = false; p2.touch(null); });
+  let raf = true, frames = 0;
+  const loop = () => { if (!raf) return; if (p2.step(1 / 60)) frames++; g.clearRect(0, 0, 360, 640); p2.draw2d(g, { r: 1.6 }); requestAnimationFrame(loop); };
+  loop();
+  await wait(100);
+  const r = pad.getBoundingClientRect();
+  const watch = setInterval(() => { for (let i = 0; i < p2.n; i++) maxOff = Math.max(maxOff, Math.hypot(p2.out.px[i] - p2.homeX[i], p2.out.py[i] - p2.homeY[i])); }, 16);
+  await drag(pad, { x: r.left + 100, y: r.top + 200 }, { x: r.left + 260, y: r.top + 420 }, { steps: 20, ms: 500 });
+  clearInterval(watch);
+  check('dots part round the finger while it moves', maxOff > 5, maxOff.toFixed(1) + ' px');
+  const px = g.getImageData(0, 0, 360, 640).data; let lit = 0; for (let i = 3; i < px.length; i += 4) if (px[i]) lit++;
+  check('draw2d paints the dots', lit > 1000, lit);
+  check('after the finger lifts it goes home and sleeps', await until(() => !p2.awake, 3000) && homeAll(p2));
+  const before = frames; await wait(300);
+  check('asleep: no more frames with work', frames === before, frames - before);
+  raf = false; pad.remove();
+
+  // ======================= 3. the dice table =======================
+  section('the dice table');
+  for (const k of ['dicetable:v2', 'dicetable:best', 'dicetable:mute']) localStorage.removeItem(k);
+  localStorage.setItem('dicetable:mute', '1');
+  const frame = document.createElement('iframe');
+  frame.src = '../games/dice.html';
+  document.body.append(frame);
+  const win = () => frame.contentWindow, doc = () => frame.contentDocument, $ = (id) => doc().getElementById(id), D = () => win().__dice;
+  const press = async (el) => { await tap(el, { win: win() }); await wait(200); };
+  await until(() => win().__diceReady && D(), 60000);
+  safeCapture(win());
+  const play = async (id) => { if ($('launcher').hidden) await press($('home')); await press(doc().querySelector(`[data-play=${id}]`)); await wait(400); };
+  const rest = () => until(() => !D().state().rolling, 90000);
+
+  await play('s1');
+  check('Crosses & pips: no table dots (Phex: just the rolls)', D().fieldLevel() === 'off' && !D().fieldPts.visible && !$('table').classList.contains('field'));
+  await play('s4');
+  check('D20 duel: the table is a dot field, Calm', D().fieldLevel() === 'calm' && D().fieldPts.visible && $('table').classList.contains('field'));
+  check('... the dots cover the table', D().field.n > 600, D().field.n);
+
+  const F = D().field, calls = { impact: 0, wake: 0, footprint: 0 };
+  for (const k of Object.keys(calls)) { const real = F[k]; F[k] = (...a) => { calls[k]++; return real(...a); }; }
+  D().throwDice(D().dice.filter((d) => !d.aside));
+  check('a roll: each die landing rings the field', await until(() => calls.impact >= 2, 8000), calls.impact);
+  await rest();
+  check('... rolling dice part it', calls.wake > 0, calls.wake);
+  check('... the dice at rest leave footprints', calls.footprint >= D().dice.length, calls.footprint);
+  check('... and it sleeps soon after', await until(() => !F.awake, 5000));
+
+  const snap = () => D().dice.map((d) => [d.body.position.x, d.body.position.y, d.body.position.z, d.body.quaternion.x, d.body.quaternion.w, d.face].map((v) => v.toFixed(5)).join()).join(';');
+  const was = snap();
+  F.burst(0, 0, '#ffd166'); F.crack(0, 0); F.wipe(); F.impact(0, 0, 1); F.gather(0, 0); F.touch(0, 0);
+  await wait(1200); F.touch(null);
+  check('the field never moves a die (positions, turns, faces the same)', snap() === was);
+
+  // a finger on the empty table: the dots part, nothing is thrown
+  const rolls0 = D().state().rolls, tr = $('table').getBoundingClientRect();
+  let moved = 0; const mw = setInterval(() => { for (let i = 0; i < F.n; i++) moved = Math.max(moved, Math.hypot(F.out.px[i] - F.homeX[i], F.out.py[i] - F.homeY[i])); }, 16);
+  await drag($('table').querySelector('canvas'), { x: tr.left + 70, y: tr.top + 120 }, { x: tr.left + 78, y: tr.top + 126 }, { win: win(), steps: 12, ms: 600 });
+  clearInterval(mw);
+  check('a finger on the table parts the dots', moved > F.spacing * 0.05, moved.toFixed(3));
+  check('... and throws nothing', D().state().rolls === rolls0 && !D().state().rolling);
+
+  // crit and fumble: D20 check has 1 = Fumble, 20 = Crit
+  await play('c1');
+  const d20 = D().dice[0], faceOf = (lab) => d20.S.faces.find((G) => D().faceLabel(d20.T.faces[G.f]) === lab);
+  D().turnDieTo(d20, faceOf('20')); win().__fieldLast = ''; D().fieldTags(null);
+  check('Crit: a 20 bursts the field gold', win().__fieldLast === 'burst', win().__fieldLast);
+  D().turnDieTo(d20, faceOf('1')); win().__fieldLast = ''; D().fieldTags(null);
+  check('Fumble: a 1 cracks it red', win().__fieldLast === 'crack', win().__fieldLast);
+
+  // the tower: the field glows toward the mouth, a stream to each die
+  await play('tw1');
+  const T2 = D().field, tc = { gather: 0, stream: 0 };
+  for (const k of Object.keys(tc)) { const real = T2[k]; T2[k] = (...a) => { tc[k]++; return real(...a); }; }
+  D().throwDice(D().dice.filter((d) => !d.aside));
+  await rest();
+  check('Tower table: the field is drawn to the mouth before it spits', tc.gather === 1, tc.gather);
+  check('... and streams to every die it spits', tc.stream === D().dice.length, `${tc.stream} for ${D().dice.length}`);
+
+  // the editor: Table dots
+  await press($('home'));
+  await press(doc().querySelector('[data-gedit=s4]'));
+  const seg = $('rField');
+  check('the editor has Table dots: Off, Calm, Lively', !!seg && [...seg.children].map((b) => b.textContent).join() === 'Off,Calm,Lively');
+  check('... Calm is on for D20 duel', seg.querySelector('[data-fl=calm]').getAttribute('aria-pressed') === 'true');
+  await press(seg.querySelector('[data-fl=lively]'));
+  check('Lively is kept for the game', D().store.sets.find((x) => x.id === 's4').rules.show.field === 'lively');
+  await press($('setDone'));
+  await play('s4');
+  check('... and the table breathes on its own', await until(() => D().field.level === 'lively' && D().field.awake, 3000));
+  await press($('home'));
+  await press(doc().querySelector('[data-gedit=s4]'));
+  await press($('rField').querySelector('[data-fl=off]'));
+  await press($('setDone'));
+  await play('s4');
+  check('Off: the CSS dots are back, no field', D().fieldLevel() === 'off' && !$('table').classList.contains('field') && !D().fieldPts.visible);
+  check('saves keep it (store v14)', D().store.v >= 14);
+  check('no errors in the dice page', frameErrors(frame).length === 0, frameErrors(frame)[0]);
+  frame.remove();
+} catch (e) {
+  check('the page ran to the end', false, String(e && e.stack || e));
+}
+check('no errors on this page', errors.length === 0, errors[0]);
+restore();
+t.done();
+</script>
