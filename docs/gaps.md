@@ -9,8 +9,6 @@ in the pull request that closes it.
 - Last Man Standing: confirm the filled-in rules marked **choice** in
   [lms/rules.md](lms/rules.md), above all what each flagship does and the
   clock scaling.
-- Last Man Standing: pick the selection model (swipe + ring ✓, ring only,
-  or hold to select).
 - Online server on Oracle (Frankfurt, no free machine yet): Pay As You Go or
   free only, DuckDNS or a domain ([lms/online-server.md](lms/online-server.md)).
 - GitHub Pages: if the start page's build line still says "local copy", set
@@ -21,6 +19,8 @@ in the pull request that closes it.
 - Last Man Standing online: a match with several real people, and typing in
   the chat with the phone's keyboard open.
 - Last Man Standing APK (and the game is not yet in Pointella's Games ring).
+  Also: whether the camera hole on the right edge covers part of a fleet disc,
+  now that the fleets reach the edge.
 - Center rings (tap / hold the middle) on the floater and the singer.
 - Singer: flick throw, tap outside to shrink, ✕ closing the window, Android
   15 full-screen switch, split-voice speed, live AI filter speed. If centred

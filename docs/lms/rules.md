@@ -97,13 +97,31 @@ while building, open to change; Phex has not confirmed these).
 
 ## Controls and screens
 
-- Sidebar on the **right**: one disc per fleet on the edge, with a state
-  dot; tap a disc to focus that fleet; swipe the sidebar to select a group.
+- **HUD, from Phex's sketch** (landscape): the minimap sits in the **top right
+  corner**, with ⌂ ⚡ All round its lower left. The fleets run down the
+  **right edge** under it, the skills sit to the right next to them, and the
+  chat line takes **2/5** of the width at the bottom left. The camera discs
+  are on the left. **choice**: the sides keep 8 px and no safe-area inset, so
+  the fleets reach the edge.
+- Fleet discs (Phex): a tap adds the fleet to the group and focuses it, a
+  second quick tap takes it out, and a long tap selects only that fleet. Your
+  own mothership wins a tap over your own fleets.
 - Tap a fleet: a Pointella ring (✓ group, 🎯 send, ⌂ home, ⤺ retreat,
-  ⚡, type, ✕). Selection model (swipe + ring ✓) is still open: Phex has
-  not picked between it, ring only, and hold to select.
-- 🛰 centres on your own mothership. Minimap bottom left (tap or drag to
-  look there). Full screen in the browser; Android bars hidden in the app.
+  ⚡, type, ✕). The type disc shows the fleet's type, and a tap opens an
+  outer ring with the three types.
+- 🛰 centres on your own mothership. The minimap: tap or drag it to look
+  there. It shows teammates as dots, enemy teams as solid shapes, your own
+  fights, and monsters near you (Phex picked B). Full screen in the browser;
+  Android bars hidden in the app.
+- **Chat**, one line at the bottom left; open, it stays in that corner. Phex:
+  "event chat is meant to be match chat", "no events there. just human
+  chat".
+  - **Team**: your team's talk plus what happens to your team (Phex picked
+    this on a card). Events between other teams are left out.
+  - **Match**: only what the people in the match write. Online only.
+  - The text line and Send show offline too.
+  - A line that happens somewhere has a 🎯 that looks there (Phex: "icons for
+    coordinates to click in each line").
 - Start screen is tabs: Setup (fleet tiles + preview + flagship picker),
   Play, Help, Guide (every object, grouped, switching with the dot morph
   the animated dice use).
