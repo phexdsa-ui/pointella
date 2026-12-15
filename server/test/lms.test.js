@@ -90,6 +90,26 @@ test('a copy that went wrong is noticed and put right', () => {
   assert.equal(ann.rep.wrong, false); same(ann.g, g);
 });
 
+test('a fight with a monster is the same on the phone, also after a reload in the middle', () => {
+  const lobby = createLobby({ seed: () => 5 }), ann = phone(lobby), g = lobby.matches[0].g;
+  ann.say({ t: 'go' }); run(lobby, 1);
+  const mon = g.monsters[0], mine = g.P(ann.pid).fleets;
+  for (const f of mine) { f.state = 'hold'; f.x = mon.x + 250; f.y = mon.y; }   // close by, or the flight takes minutes
+  ann.say({ t: 'key' });
+  assert.deepEqual(cleanArgs(g, 'send', [[mine[0].id], { kind: 'monster', id: mon.id }])[1], { kind: 'monster', id: mon.id });
+  assert.equal(cleanArgs(g, 'send', [[mine[0].id], { kind: 'monster', id: 1 }]), null);
+  ann.say({ t: 'cmd', name: 'send', args: [mine.map((f) => f.id), { kind: 'monster', id: mon.id }] });
+  for (let i = 0; i < 400 && !mine.some((f) => f.monLost); i++) lobby.step(0.1);
+  assert.ok(mine.some((f) => f.state === 'monster' && f.monLost), 'it fights, and ships are down');
+  ann.catchUp(); assert.equal(ann.rep.wrong, false); same(ann.g, g);
+  ann.say({ t: 'key' }); same(ann.g, g);
+  run(lobby, 60); ann.catchUp();
+  assert.equal(ann.rep.wrong, false); same(ann.g, g);
+  ann.g.monsters[1].hp -= 50;
+  for (let i = 0; i < 30; i++) lobby.step(0.1);
+  ann.catchUp(); assert.equal(ann.rep.wrong, true, 'a monster that differs is noticed');
+});
+
 test('asking what a command would do changes nothing', () => {
   const lobby = createLobby({ seed: () => 5 }), ann = phone(lobby);
   ann.say({ t: 'go' }); run(lobby, 1); ann.catchUp();

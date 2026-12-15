@@ -25,7 +25,7 @@ function cleanTarget(g, t) {
   if (!t || typeof t !== 'object') return null;
   if (t.kind === 'home') return { kind: 'home' };
   if (t.kind === 'point') return num(t.x) && num(t.y) ? { kind: 'point', x: t.x, y: t.y } : null;
-  const there = { ms: () => g.P(t.id), fleet: () => g.F(t.id), battle: () => g.B(t.id), bonus: () => g.bonuses.some((b) => b.id === t.id) };
+  const there = { ms: () => g.P(t.id), fleet: () => g.F(t.id), battle: () => g.B(t.id), monster: () => g.M(t.id), bonus: () => g.bonuses.some((b) => b.id === t.id) };
   return Number.isInteger(t.id) && Object.hasOwn(there, t.kind) && there[t.kind]() ? { kind: t.kind, id: t.id } : null;
 }
 
@@ -55,6 +55,7 @@ export function sum(g) {
   const add = (v) => { h = Math.imul(h ^ (Math.round(v) | 0), 16777619); };
   for (const p of g.players) { add(p.x); add(p.y); add(p.points); add(p.reserve); add(p.hull); }
   for (const f of g.fleets) { add(f.x); add(f.y); add(f.ships); add(f.state.length); }
+  for (const m of g.monsters) add(m.hp);
   add(g.battles.length); add(g.rand.save()); add(g.T); add(g.over ? g.over.winner + 1 : 0);
   return h >>> 0;
 }

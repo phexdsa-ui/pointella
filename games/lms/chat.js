@@ -15,7 +15,7 @@
 // covers it, the panel moves up. Names and texts come from other people: they only
 // ever go in as text.
 
-import { TEAMS, BONUS_KINDS, RULES } from './rules.js';
+import { TEAMS, BONUS_KINDS, MONSTERS, RULES } from './rules.js';
 
 const KEEP = 80;        // lines a tab keeps
 const HOLD_MS = 8000;   // a teammate's message stays on the line this long before an event takes it
@@ -37,6 +37,10 @@ export function eventLine(g, me, e) {
       if (e.teamBonus && e.team === team) return [`${who(e.pid)} got ${e.kind === 'ships' ? `${RULES.teamShips} ships` : kind.name} for the whole team`, e.team];
       return mine ? [`Your ${fleet(e.fid)} got ${kind.name}`, e.team] : null;
     }
+    case 'monsterDown': return [`${who(e.pid)} beat the ${MONSTERS[e.kind].name}: +${e.pts} points`, e.team];
+    case 'monsterBack': return [`The ${MONSTERS[e.kind].name} is back`];
+    case 'monsterBeat': return mine ? [`Your ${fleet(e.fid)} lost to the ${MONSTERS[g.M(e.mid).kind].name} and flies home`, team] : null;
+    case 'whole': return mine ? [`Your ${fleet(e.fid)} is whole again: ${e.n} ship${e.n === 1 ? '' : 's'} back`, e.team] : null;
     case 'over': return [`${TEAMS[e.winner].name} wins`, e.winner];
     default: return null;
   }
