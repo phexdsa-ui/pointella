@@ -27,6 +27,15 @@ tests in the same pull request. No tests, no merge.
 - A bug fix gets a check that fails without the fix.
 - Run the new page and the pages it touches before merging, and say in the
   pull request what ran where (headless, phone, the index's Run all).
+- Headless runs: Playwright with `page.route` serving the repo from disk
+  (with byte ranges for audio), and `cdn.jsdelivr.net/npm` mapped to a local
+  npm install of the same versions (three@0.170.0, cannon-es@0.20.0). A
+  frame under test must stay on screen: offscreen frames stop rAF.
+- Phex runs Run all on the phone in a Firefox-style browser: avoid
+  WebKit-only checks. Timing checks on heavy pages (dice ring, catch flick)
+  can flake under load: rerun them alone before calling them broken.
+- The dice table's tests are five pages (`test-dice`, `-readers`, `-tower`,
+  `-ring`, `-dots`); a new dice check goes in the page of its subject.
 
 ## Look
 
@@ -38,9 +47,60 @@ JS in `ui/brand.js`) instead of new colours. Read it before styling anything.
 
 ## Conventions
 
-- Only "Phex" may appear as a name in files, commits and pull requests.
-- New JS goes in a folder (`src/`, `ui/`, `games/`, `tests/`), not at the root.
+- Only "Phex" may appear as a name in files, commits, branch names and pull
+  requests: never another name or nickname, never a local home path,
+  never a real person's details.
+- Samples, mock-ups and screenshots never name other companies' games, apps
+  or brands ("this game", "the helper app").
+- Pull requests: Phex's standing word is "just merge them when they are
+  done". A finished pull request whose tests pass may be merged without a
+  review; if the tools refuse the merge, ask Phex to say merge.
+- App WebViews must never navigate away from appassets: links out go through
+  `WebAssets.openOutside`. (WebSockets are not navigation.)
 - Pages load `test-errors.js` as a plain script first, so errors show on a
   phone without a console.
-- App WebViews must never navigate away from appassets: links out go through
-  `WebAssets.openOutside`.
+
+## File layout
+
+- The root keeps only the entry pages (`index.html`, `overlay.html`,
+  `ghost.html`), the start page lists (`home.js`, `tests.js`),
+  `test-errors.js`, `version.js` and the licence files. New JS goes in a
+  folder: `src/` (face engine), `ui/` (shared controls), `games/`, `packs/`,
+  `ig/`, `tests/`.
+- The APK build copies every `**/*.js` and `**/*.html`, so a new folder
+  needs no build change. Moving a file the app uses: also update the include
+  list in `android/app/build.gradle.kts` and the paths trigger in
+  `.github/workflows/android-overlay.yml`. A new import in `games/dice.html`
+  must be added to the dice apps' include list (`android/dice/`);
+  `tests/check-lists.mjs` fails otherwise.
+- `tests.js` and `home.js` about strings are single-quoted: escape `'`.
+  Run `node tests/check-lists.mjs` before pushing a list edit (one stray
+  quote emptied the start page once).
+- Code is MIT. The Pointella and former Dot Face names, icons, thumbs, face
+  art and the mock-ups in `docs/mocks/` are reserved: list new identity art
+  in `NOTICE.md`.
+
+## Design docs: keep them growing
+
+Read the doc for the part you touch before changing it. The index is
+[docs/README.md](docs/README.md): brand, rings, playfield, dice table,
+mini-games, Last Man Standing (rules, performance, online server), the
+mock-ups, and [docs/gaps.md](docs/gaps.md), the open leftovers.
+
+The docs are part of the work, like tests. Every pull request keeps them
+true, in the same pull request:
+
+- **A change to how something looks or behaves**: update its doc in
+  `docs/`. A rule or choice Phex gives goes in with Phex's words where they
+  are short; a choice made while building is marked as one, so Phex can
+  confirm it.
+- **A new feature, game or screen**: add a doc for it (or a section in the
+  nearest one) and list it in `docs/README.md`.
+- **A mock-up Phex picks from**: add it to `docs/mocks/<subject>/` as a
+  scaled JPEG, list it in `docs/mocks/README.md`, and link it from the doc.
+- **A rule that holds for the whole repo** (how to test, build, name, lay
+  out files): add it to this file.
+- **Something left open** (not tried on a phone, waiting on Phex, a flaky
+  check, a known bug): add it to `docs/gaps.md`; remove the line in the
+  pull request that closes it.
+- Say in the pull request which docs changed, or why none needed to.

@@ -1,0 +1,47 @@
+# Open gaps
+
+Leftovers from finished work, to pick up later. Phex's rule: never call
+something done while anything is open; what is left goes here. Remove a line
+in the pull request that closes it.
+
+## Waiting on Phex
+
+- Last Man Standing: confirm the filled-in rules marked **choice** in
+  [lms/rules.md](lms/rules.md), above all what each flagship does and the
+  clock scaling.
+- Last Man Standing: pick the selection model (swipe + ring ✓, ring only,
+  or hold to select).
+- Online server: region, Pay As You Go or free only, DuckDNS or a domain,
+  small matches first, chat or not ([lms/online-server.md](lms/online-server.md)).
+- GitHub Pages: if the start page's build line still says "local copy", set
+  Pages Source to GitHub Actions in the repository settings.
+
+## Not tried on a phone yet
+
+- Last Man Standing APK (and the game is not yet in Pointella's Games ring).
+- Center rings (tap / hold the middle) on the floater and the singer.
+- Singer: flick throw, tap outside to shrink, ✕ closing the window, Android
+  15 full-screen switch, split-voice speed, live AI filter speed. If centred
+  taps on the big singer's ring still open Mood, suspect a native touch
+  offset in `SingerOverlay`.
+- Dice table: grouped 🎲 ring, crit and fumble sounds, animal tower heads.
+- Dot sculpt editing; the playfield on the mini-games.
+
+## Known failing or flaky checks
+
+- `test-dice-ring`: "Save: the new die joins the table, and the ring comes
+  back" fails under load; rerun alone.
+- `test-catch-flick`: "after a drag the face glides to a stop" fails on main
+  headless.
+- `test-playfield-games`: the pool swirl check is flaky.
+
+## Smaller leftovers
+
+- Mini-games: when a game ends, `overlay.html` clears `game` before
+  `closeMenu`, so the app gets `closeMenu`, never `gameOver`.
+- The dice artifact copy cannot take `games/head-shapes.js` (single file),
+  so it lacks the animal heads.
+- The user site (phexdsa-ui.github.io) has no notice matching `NOTICE.md`.
+- Last Man Standing online needs rules changes first: one fixed tick rate,
+  bots with their own random generator, `g.save` / `g.load`,
+  `RULES_VERSION`.

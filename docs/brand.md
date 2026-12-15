@@ -7,6 +7,8 @@ classes) and [`ui/brand.js`](../ui/brand.js) (the same numbers for canvas,
 WebGL and tests). Change a value in both; `tests/test-brand.html` checks
 that they match.
 
+The boards Phex picked from are in [mocks/](mocks/README.md#brand).
+
 **Pointella is round, lit from inside, made of dots, on a night-blue ground.**
 Every control should look like it could be one of the face's own dots.
 
