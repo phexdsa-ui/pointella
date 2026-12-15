@@ -13,6 +13,8 @@
 //   view.toWorld(sx, sy) / view.toScreen(wx, wy)
 //   view.selected                 Set of fleet ids drawn with the blue halo
 //   view.field                    the playfield
+//   view.target                   { pid } or null: a mothership marked from a help ask,
+//                                 amber rings round it and a dotted trail from yours
 
 import { createPlayfield } from '../playfield.js';
 import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, effectAt, effectNow, hasFlag } from './rules.js';
@@ -411,7 +413,19 @@ export function createView(canvas, g, opts = {}) {
     drawMotherships();
     drawFleets();
     drawMarks(dt);
+    drawTarget();
   };
+  view.target = null;
+  // a marked mothership (a help ask's 🎯): amber rings that breathe, and a trail
+  // of dots from your mothership to it
+  function drawTarget() {
+    const t = view.target && g.P(view.target.pid), m = g.P(me);
+    if (!t) return;
+    const col = C['mood-amber'];
+    dottedCircle(t.x, t.y, 120 + Math.sin(T * 4) * 12, col, { step: 9, size: 2, spin: T * 0.8, a: 0.9 });
+    dottedCircle(t.x, t.y, 160, col, { step: 14, size: 1.4, spin: -T * 0.5, a: 0.45 });
+    if (m && t !== m) dottedLine(m.x, m.y, t.x, t.y, col, { step: 16, size: 1.5, a: 0.5, off: (T * 2) % 1 });
+  }
 
   return view;
 }

@@ -604,7 +604,24 @@ try {
   const disc = (i) => doc.querySelectorAll('#side .fl')[i];
   const refresh = () => L.refresh();
 
-  await tap(disc(0), { win }); await tap(disc(2), { win }); refresh();
+  // Phex: "select and unselect needs a different solution": a swipe along the discs picks a group
+  const mid = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  await drag(disc(0), mid(disc(0)), mid(disc(2)), { win }); refresh();
+  check('a swipe along the discs selects every fleet it crosses', L.view.selected.size === 3 && [0, 1, 2].every((i) => disc(i).classList.contains('sel')));
+  check('…and opens no ring', L.ringFid === null);
+  // Phex: "clicking them on the right sides should put focus view on them", "pointella style ring menus"
+  const ring = () => doc.getElementById('fring'), rbtn = (id) => ring().querySelector(`[data-id="${id}"]`);
+  L.view.cam.x = 0; L.view.cam.y = 0;
+  await tap(disc(1), { win }); refresh();
+  check('a tap on a disc looks at that fleet', Math.hypot(L.view.cam.x - me.fleets[1].x, L.view.cam.y - me.fleets[1].y) < 2);
+  check('…and opens its ring: group, send, home, retreat, speed, type, close', !ring().hidden && L.ringFid === me.fleets[1].id && [...ring().querySelectorAll('.pt-disc')].map((b) => b.dataset.id).join() === 'sel,send,home,ret,boost,type,close');
+  check('…round the fleet on the map', (() => { const r = ring().getBoundingClientRect(), p = at(me.fleets[1].x, me.fleets[1].y); return Math.hypot(r.left - p.x, r.top - p.y) < 2; })());
+  check('…the tap selects nothing', L.view.selected.size === 3);
+  check('…at home: no home, no retreat, no speed; the next type', rbtn('home').disabled && rbtn('ret').disabled && rbtn('boost').disabled && !rbtn('type').disabled);
+  await tap(rbtn('sel'), { win }); refresh();
+  check('✓ takes it out of the group', !L.view.selected.has(me.fleets[1].id) && L.view.selected.size === 2 && rbtn('sel').textContent.includes('○'));
+  await tap(rbtn('close'), { win });
+  check('✕ closes the ring', ring().hidden && L.ringFid === null);
   check('tap two fleet discs: both selected', L.view.selected.size === 2 && disc(0).classList.contains('sel') && disc(2).classList.contains('sel'));
   L.view.cam.x = me.x * 0.8; L.view.cam.y = me.y * 0.8;
   const spot = { x: me.x * 0.8, y: me.y * 0.8 + 100 };
@@ -640,6 +657,9 @@ try {
   const foe = place(g, g.P(4).fleets[0], me.x * 0.6, me.y * 0.6);
   L.view.cam.x = foe.x; L.view.cam.y = foe.y;
   await tap(disc(3), { win });
+  await tap(rbtn('send'), { win });
+  check('🎯 in the ring: just that fleet is selected, the ring closes', L.view.selected.size === 1 && L.view.selected.has(me.fleets[3].id) && ring().hidden);
+  L.view.cam.x = foe.x; L.view.cam.y = foe.y;
   await tap(canvas, { win, at: at(foe.x, foe.y) });
   check('tap an enemy fleet: attack it', me.fleets[3].order?.kind === 'fleet' && me.fleets[3].order.id === foe.id);
   await tap(canvas, { win, at: at(g.P(4).x, g.P(4).y) });
@@ -652,7 +672,7 @@ try {
   // a drag looks round and gives no order
   const cam0 = { ...L.view.cam };
   L.running = false;
-  await tap(disc(4), { win });
+  L.view.selected.add(me.fleets[4].id); L.closeRing();
   const orders = me.fleets[4].state;
   await drag(canvas, { x: 200, y: 400 }, { x: 80, y: 300 }, { win });
   check('a drag moves the view, no order', Math.hypot(L.view.cam.x - cam0.x, L.view.cam.y - cam0.y) > 50 && me.fleets[4].state === orders && orders === 'home',
@@ -687,6 +707,16 @@ try {
   const mineBlue = blueNear(s4), foeBlue = blueNear(foe2);
   check('your own fleets wear a ring of blue dots, enemies do not', mineBlue > 20 && foeBlue < mineBlue / 4, `${mineBlue} vs ${foeBlue}`);
   foe2.state = 'home';
+  check('…its first tap opened its ring', L.ringFid === s4.id && !ring().hidden);
+  check('…which offers ⌂ home and ⤺ while it flies', !rbtn('home').disabled && !rbtn('ret').disabled && rbtn('type').disabled);
+  await tap(rbtn('home'), { win });
+  check('⌂ in the ring: it flies home', s4.order?.kind === 'home' && s4.state === 'move');
+  await tap(canvas, { win, at: { x: 30, y: 30 } });
+  check('a tap on the map closes the ring', ring().hidden);
+  g.send(0, [s1.id], { kind: 'point', x: me.x * 0.6, y: me.y * 0.6 });
+  L.view.selected.clear();
+  await tap(doc.getElementById('homeAll'), { win });
+  check('⌂ under All brings every fleet out home', s1.order?.kind === 'home' && s4.order?.kind === 'home');
   L.view.selected.clear();
 
   // Phex: "the fleets go on the right"
@@ -728,6 +758,27 @@ try {
   await tap(doc.getElementById('cam-target'), { win });
   check('…whichever was posted last, yours too', L.view.cam.x === -800 && L.view.cam.y === 900);
   g.helps.length = 0; doc.getElementById('asks').replaceChildren();
+
+  // Phex: "browser version definately need to go into fullscreen"
+  {
+    const root = doc.documentElement, calls = [];
+    const realReq = root.requestFullscreen, realExit = doc.exitFullscreen;
+    let full = null;
+    Object.defineProperty(doc, 'fullscreenElement', { configurable: true, get: () => full });
+    root.requestFullscreen = (o) => { calls.push(['enter', o?.navigationUI]); full = root; doc.dispatchEvent(new win.Event('fullscreenchange')); return Promise.resolve(); };
+    doc.exitFullscreen = () => { calls.push(['exit']); full = null; doc.dispatchEvent(new win.Event('fullscreenchange')); return Promise.resolve(); };
+    L.showFull();
+    const fb = doc.getElementById('cam-full');
+    check('⛶ shows on the left in a browser', !fb.hidden && fb.textContent === '⛶' && doc.getElementById('cams').contains(fb));
+    await tap(fb, { win });
+    check('⛶ goes fullscreen, the browser\'s bars hidden', calls.length === 1 && calls[0][0] === 'enter' && calls[0][1] === 'hide' && fb.textContent === '🗗');
+    await tap(fb, { win });
+    check('🗗 leaves it', calls.at(-1)[0] === 'exit' && fb.textContent === '⛶');
+    win.Android = {}; L.showFull();
+    check('in the app (already fullscreen) there is no ⛶', fb.hidden);
+    delete win.Android; L.showFull();
+    root.requestFullscreen = realReq; doc.exitFullscreen = realExit; delete doc.fullscreenElement; L.showFull();
+  }
 
   // Phex: "i guess we need a minimap": the whole round map in a corner, tap or drag to look there
   {
@@ -814,12 +865,90 @@ try {
   await tap(doc.getElementById('sk-help'), { win });
   await tap(canvas, { win, at: at(me.x, me.y) });
   check('📣 then your mothership: asks the team to defend you', g.helps.some((h) => h.from === 0 && h.kind === 'defend'));
-  g.help(1, 'defend', g.P(1).x, g.P(1).y);
-  refresh();
-  const ask = await until(() => doc.querySelector('#asks .ask'), 2000);
-  check('an ally\'s ask shows with Send', !!ask && /help/.test(ask.textContent));
-  if (ask) await tap(ask.querySelector('button'), { win });
-  check('Send sends your fleets at home to them', g.fleets.some((f) => f.owner === 0 && f.order?.kind === 'ms' && f.order.id === 1) && !doc.querySelector('#asks .ask'));
+  // Phex: "the i need help texts just need: a small icon representing the attacked guy. 1 icon to snap
+  // view there and showing distance after clicking and marking him"
+  {
+    const ally = g.P(1);
+    g.help(1, 'defend', ally.x, ally.y);
+    refresh();
+    const ask = await until(() => doc.querySelector('#asks .ask'), 2000);
+    check('an ally\'s ask shows', !!ask);
+    check('…as a small picture of the attacked mothership with a 🛡, no text', !!ask?.querySelector('.who canvas') && /🛡/.test(ask.querySelector('.who').textContent) && ask.dataset.pid === '1' && !/help|attacked|Send/.test(ask.textContent));
+    const cv = ask.querySelector('.who canvas'), px = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+    let lit = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 60) lit++;
+    check('…the picture is drawn', lit > 20, `${lit} px`);
+    const looks = ask.querySelectorAll('button');
+    check('…and one button: 🎯', looks.length === 1 && /🎯/.test(looks[0].textContent));
+    check('no distance before it is marked', ask.querySelector('.far').textContent === '');
+    // the map round him before the mark, for the amber check below (same spot, same zoom)
+    const amberOnMap = async () => {
+      await wait(120);
+      const d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i] > 180 && d[i + 1] > 140 && d[i + 2] < 150) n++;
+      return n;
+    };
+    L.view.cam.x = ally.x; L.view.cam.y = ally.y; L.view.cam.z = Math.max(L.view.cam.z, Math.min(L.view.size.W, L.view.size.H) / 1400);
+    const without = await amberOnMap();
+    L.view.cam.x = me.x; L.view.cam.y = me.y;
+    await tap(looks[0], { win }); refresh();
+    check('🎯 snaps the view to him', Math.hypot(L.view.cam.x - ally.x, L.view.cam.y - ally.y) < 1);
+    check('…and marks him on the map', L.view.target?.pid === 1 && ask.classList.contains('marked'));
+    const far = Math.hypot(ally.x - me.x, ally.y - me.y), shown = ask.querySelector('.far').textContent;
+    check('…and the ask shows how far he is from you', shown !== '' && Math.abs(parseFloat(shown) * (/k/.test(shown) ? 1000 : 1) - far) < 60, `${shown} vs ${far | 0}`);
+    // the mark on the map: amber dots round him (more amber on the map with the mark than without)
+    const withMark = await amberOnMap();
+    check('…amber rings round him on the map', withMark > without + 30, `${withMark} vs ${without}`);
+    g.T += 20; refresh();
+    check('a marked ask stays past the usual 10 s', !!doc.querySelector('#asks .ask.marked'));
+    await tap(looks[0], { win }); refresh();
+    check('🎯 again lets him go: no mark, the ask goes', L.view.target === null && !doc.querySelector('#asks .ask'));
+    g.help(1, 'defend', ally.x, ally.y); refresh();
+    check('a new ask comes', !!doc.querySelector('#asks .ask'));
+    g.T += 11; refresh();
+    check('…and goes by itself after 10 s when not marked', !doc.querySelector('#asks .ask'));
+    const foe = g.players.find((p) => g.hostile(p.id, 0) && !p.defeated);
+    g.help(1, 'attack', foe.x + 30, foe.y - 30); refresh();
+    const atk = doc.querySelector('#asks .ask');
+    check('an attack ask shows the enemy mothership there, with ⚔', atk?.dataset.pid === String(foe.id) && /⚔/.test(atk.textContent));
+    g.help(1, 'attack', foe.x, foe.y); refresh();
+    check('…once per mothership', doc.querySelectorAll('#asks .ask').length === 1);
+    doc.getElementById('asks').replaceChildren(); L.view.target = null;
+  }
+
+  // Phex: "when the own mothership is attacked the screen needs a lighting effect border flashing red",
+  // "after the mothership got destroyed a lava border effect stays permanent"
+  {
+    const edge = doc.getElementById('edge');
+    const px = (x, y) => { const k = edge.width / win.innerWidth; return edge.getContext('2d').getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data; };
+    // the brightest dot near a spot on the frame
+    const near = (x0, y0) => { let best = [0, 0, 0, 0]; for (let x = x0 - 6; x <= x0 + 6; x++) for (let y = y0 - 6; y <= y0 + 6; y++) { const p = px(x, y); if (p[3] > best[3]) best = p; } return best; };
+    L.running = false;
+    check('no frame round the screen in peace', edge.hidden && L.edgeState().alarm === 0);
+    const fake = { id: -77, ms: 0, x: me.x, y: me.y, t: 0, fleets: [] };
+    g.battles.push(fake);
+    let peak = 0, low = 255;
+    for (let i = 0; i < 24; i++) { await wait(40); const p = near(4, Math.round(win.innerHeight / 2)); peak = Math.max(peak, p[3]); if (i > 8) low = Math.min(low, p[3]); }
+    const p = near(4, Math.round(win.innerHeight / 2));
+    check('your mothership under attack: red dots round the screen', !edge.hidden && L.edgeState().alarm > 0.9 && peak > 150);
+    check('…that flash', peak - low > 60, `${low}..${peak}`);
+    const mid = px(win.innerWidth / 2, win.innerHeight / 2);
+    check('…only at the edge, the middle stays clear', mid[3] === 0);
+    check('…red, not lava', p[0] > 200 && p[1] < 140);
+    g.battles.splice(g.battles.indexOf(fake), 1);
+    await until(() => edge.hidden, 2000);
+    check('the attack over: the frame goes', edge.hidden && L.edgeState().alarm === 0);
+    const keep = { hull: me.hull, defeated: me.defeated, lastStand: me.lastStand };
+    me.defeated = true; me.hull = 0;
+    await wait(2500);
+    let orange = 0, n = 0;
+    for (let x = 20; x < win.innerWidth - 20; x += 23) { const q = near(x, 4); n++; if (q[3] > 60 && q[0] > 200 && q[1] > 60) orange++; }
+    check('your mothership destroyed: a lava frame round the screen', !edge.hidden && L.edgeState().lava > 0.9 && orange > n * 0.5, `${orange}/${n}`);
+    await wait(2000);
+    check('…which stays', !edge.hidden && L.edgeState().lava > 0.95);
+    Object.assign(me, keep);
+    await until(() => edge.hidden, 5000);
+    L.running = true;
+  }
 
   // the end
   for (const p of g.players) if (p.team !== 0) { p.defeated = true; p.hull = 0; }
@@ -887,7 +1016,71 @@ try {
     const want = FLAG_IDS.find((x) => x !== fl0);
     await tap(sd.querySelector(`#pickGrid .pick[data-flag="${want}"]`), { win: sw });
     check('tap one: the fleet flies under it, and the setup says what it does', f0.flag === want && sd.getElementById('pick').hidden && row.querySelector('.fg').textContent.includes(FLAGS[want].name) && sd.getElementById('setupAbout').textContent.includes(FLAGS[want].about));
+    // Phex: "can we make this a menu with tabs. setup and preview at front page. help and explanations on other tabs"
+    const tabs = [...sd.querySelectorAll('#tabs [data-tab]')], panel = (id) => sd.querySelector(`#start .tab[data-tab="${id}"]`);
+    const shown = (el) => !!el && !el.hidden && el.getClientRects().length > 0;
+    check('the start menu has tabs: Setup first, then How to play, Help and Guide', tabs.map((b) => b.dataset.tab).join() === 'setup,play,help,guide' && tabs[0].classList.contains('on'));
+    check('…Setup shows the players a team, the fleets, the preview and Start', ['teamRow', 'setup', 'hero', 'go'].every((id) => shown(sd.getElementById(id)) && panel('setup').contains(sd.getElementById(id))));
+    check('…and no long texts', !shown(panel('play')) && !shown(panel('help')) && !/tap the map|Bonuses lie|Orbs lie/.test(panel('setup').textContent));
+    await tap(tabs[1], { win: sw });
+    check('How to play: the rules and the ship types, the setup hidden', shown(panel('play')) && !shown(panel('setup')) && /tap the map/.test(panel('play').textContent) && shown(sd.getElementById('types')) && tabs[1].classList.contains('on') && !tabs[0].classList.contains('on'));
+    await tap(tabs[2], { win: sw });
+    check('Help: the controls, the asks, the minimap, bonuses and orbs', shown(panel('help')) && !shown(panel('play')) && ['⚡', '🛰', 'minimap', '🛡', 'Bonuses', 'Orbs'].every((w) => panel('help').textContent.includes(w)));
+    // Phex: "add some detailed help page presenting each object. same kind together to switch through with
+    // some fancy pointella style animation (the last ones we used for the animated die)"
+    {
+      const GD = sw.__lms.guide, G = await import('../games/lms/guide.js');
+      const gt = sd.querySelector('#tabs [data-tab="guide"]');
+      check('a fourth tab: Guide', !!gt && gt === tabs[3]);
+      await tap(gt, { win: sw });
+      const stage = sd.getElementById('guideStage'), nm = () => sd.getElementById('guideName').textContent, cnt = () => sd.getElementById('guideCount').textContent;
+      const litS = () => { const d = stage.getContext('2d').getImageData(0, 0, stage.width, stage.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i + 3] > 60 && d[i] + d[i + 1] + d[i + 2] > 150) n++; return n; };
+      await wait(300);
+      check('the Guide: groups of the same kind as chips', [...sd.querySelectorAll('#guideChips .pt-chip')].map((c) => c.textContent).join() === 'Motherships,Ships,Flagships,Bonuses,Orbs,The map' && sd.querySelector('#guideChips .pt-chip.on')?.dataset.group === 'ms');
+      check('…the first object big on the stage, with its name and what it does', litS() > 100 && nm() === 'Your mothership' && /alive/.test(sd.getElementById('guideAbout').textContent) && cnt() === `1 / ${G.GUIDE[0].items.length}`, `${litS()} ${nm()}`);
+      let every = 0, all = 0;
+      const tc = document.createElement('canvas'); tc.width = 300; tc.height = 200;
+      for (const grp of G.GUIDE) for (const it of grp.items) {
+        all++; const x = tc.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 300, 200);
+        it.draw(x, 300, 200, 1.3);
+        const d = x.getImageData(0, 0, 300, 200).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i + 3] > 60) n++;
+        if (n > 40 && it.name && it.about.length > 30) every++;
+      }
+      check(`every object draws, with a name and an explanation (${all})`, every === all && all >= 25, `${every}/${all}`);
+      check('…all three ship types, five flagships, the four team looks', G.GUIDE.find((x) => x.id === 'ships').items.length === 3 && G.GUIDE.find((x) => x.id === 'flags').items.length === 5 && G.GUIDE[0].items.filter((x) => x.id.startsWith('team-')).length === 4);
+      await tap(sd.getElementById('guideNext'), { win: sw });
+      check('› : the next one of the group, and the dots swarm over', GD.now.index === 1 && GD.now.morphing && cnt().startsWith('2 /') && nm() !== 'Your mothership');
+      await wait(G.MORPH_S * 450);
+      const midDots = litS();
+      check('…half way: the stage is a swarm of dots, not empty', midDots > 50, `${midDots}`);
+      await until(() => !GD.now.morphing, 3000);
+      await wait(100);
+      check('…then the new object, alive', !GD.now.morphing && litS() > 100);
+      await tap(sd.getElementById('guidePrev'), { win: sw }); await tap(sd.getElementById('guidePrev'), { win: sw });
+      check('‹ walks back round to the last of the group', GD.now.index === G.GUIDE[0].items.length - 1);
+      await tap(sd.querySelector('#guideChips [data-group="ships"]'), { win: sw });
+      check('a chip opens its group at the first', GD.now.group === 'ships' && GD.now.index === 0 && /Darts/.test(nm()) && sd.querySelector('#guideChips .pt-chip.on').dataset.group === 'ships');
+      await until(() => !GD.now.morphing, 3000);
+      const sb = stage.getBoundingClientRect();
+      await drag(stage, { x: sb.left + sb.width * 0.8, y: sb.top + sb.height / 2 }, { x: sb.left + sb.width * 0.2, y: sb.top + sb.height / 2 }, { win: sw });
+      check('a swipe to the left on the stage: the next one', GD.now.index === 1 && /Lances/.test(nm()));
+      await drag(stage, { x: sb.left + sb.width * 0.2, y: sb.top + sb.height / 2 }, { x: sb.left + sb.width * 0.8, y: sb.top + sb.height / 2 }, { win: sw });
+      check('…to the right: back', GD.now.index === 0);
+      const dots = G.sampleDots(stage);
+      check('sampleDots reads a picture back as coloured dots', dots.length > 50 && dots.length <= 700 && dots.every((d) => d.r + d.g + d.b > 150));
+    }
+    await tap(tabs[0], { win: sw });
+    check('back to Setup', shown(panel('setup')) && !shown(panel('help')));
+    // a phone on its side (Phex's picture: the text pushed the setup off the screen)
+    sf.style.width = '820px'; sf.style.height = '390px';
+    await wait(200);
+    const gb = sd.getElementById('go').getBoundingClientRect(), hb = sd.getElementById('hero').getBoundingClientRect(), rb = sd.getElementById('setup').getBoundingClientRect();
+    check('a phone on its side: the setup in two columns, the preview beside the fleets', hb.left > rb.right - 4 && hb.top < rb.bottom);
+    check('…and Start on the screen without scrolling', gb.bottom <= 390 && gb.top >= 0 && gb.height > 20, `${gb.top | 0}..${gb.bottom | 0}`);
+    sf.style.width = ''; sf.style.height = '';
+    const fsCalls = []; sd.documentElement.requestFullscreen = () => { fsCalls.push('enter'); return Promise.resolve(); };
     await tap(sd.getElementById('go'), { win: sw });
+    check('Start goes fullscreen in a browser', fsCalls.join() === 'enter');
     await until(() => S.g.T > 0, 3000);
     check('Start: the game begins with those picks', sd.getElementById('start').hidden && S.g.phase === 'play' && S.g.T > 0 && f0.flag !== fl0);
     check('no errors in the setup page', !(sw.caught ?? []).length);

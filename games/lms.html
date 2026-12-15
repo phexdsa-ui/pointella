@@ -54,6 +54,21 @@
   #all { height: 28px; padding: 0 10px; font-size: 13px; }
   #boostAll { height: 28px; width: 34px; padding: 0; font-size: 14px; }
   #boostAll[disabled] { opacity: .35; }
+  #homeAll { height: 28px; width: 34px; padding: 0; font-size: 15px; }
+  /* a fleet's ring: brand discs round it on a halo of drifting dots */
+  #fring { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 4; }
+  #fring[hidden] { display: none; }
+  #fring .halo { position: absolute; left: -106px; top: -106px; width: 212px; height: 212px; pointer-events: none; }
+  #fring .mid { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+    font: 400 13px/1 var(--font-display); color: var(--ink); border: 1.5px solid var(--dot); box-shadow: var(--glow-dot); background: rgba(10, 14, 31, .9); pointer-events: none; }
+  #fring .pt-disc { position: absolute; left: calc(var(--x) * 66px - 23px); top: calc(var(--y) * 66px - 23px); width: 46px; height: 46px; padding: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(27, 38, 71, .94);
+    animation: fring-pop .28s cubic-bezier(.2, 1.2, .5, 1) backwards; }
+  #fring .pt-disc b { font-size: 17px; line-height: 18px; font-weight: normal; }
+  #fring .pt-disc span { font: 500 8.5px/1 var(--font-text); color: var(--ink-muted); margin-top: 1px; white-space: nowrap; }
+  #fring .pt-disc.on { border-color: var(--dot); box-shadow: var(--glow-dot); }
+  #fring .pt-disc[disabled] { opacity: .35; }
+  @keyframes fring-pop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
   .cd { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
     background: conic-gradient(rgba(5, 7, 15, .72) calc(var(--left, 0) * 1turn), transparent 0); }
 
@@ -72,8 +87,13 @@
   /* the camera, on the left: your station, the last ask */
   #cams { position: fixed; left: max(8px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; }
   #cams .pt-disc { width: 44px; height: 44px; font-size: 19px; background: rgba(10, 14, 31, .88); }
+  #cams .pt-disc[hidden] { display: none; }
+  @media (max-height: 420px) { #cams { top: 45%; } #cams .pt-disc { width: 40px; height: 40px; font-size: 17px; } }
   /* a newer build of the app: Pointella's speech bubble under the top bar (games/dice-update.js) */
   #upd { position: fixed; left: calc(50% - min(160px, 50vw - 8px)); top: calc(max(6px, env(safe-area-inset-top)) + 40px); width: min(320px, calc(100vw - 16px)); z-index: 6; --ub-tail: 50%; }
+  /* the screen's edge: red flashes while your mothership is attacked, lava once it is destroyed */
+  #edge { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #edge[hidden] { display: none; }
   /* the minimap, bottom left (above the skills on a narrow screen) */
   #minimap { position: fixed; left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); width: 112px; height: 112px;
     border-radius: 50%; background: rgba(10, 14, 31, .82); border: 1px solid var(--rim); box-shadow: var(--lift); touch-action: none; cursor: pointer; }
@@ -90,13 +110,54 @@
   .trk .cd { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(5, 7, 15, .65) calc(var(--left, 0) * 100%), transparent 0); }
   .trk.on { border-color: var(--mood-amber); box-shadow: 0 0 12px rgba(255, 209, 102, .55); }
   .trk.wait .bz { opacity: .4; }
-  #asks .pt-toast { padding: 6px 6px 6px 12px; font-size: 13px; }
-  #asks .pt-btn { height: 32px; padding: 0 12px; font-size: 13px; }
+  /* a help ask: the mothership at stake, small, with 🛡 or ⚔, and 🎯 to look there and mark him */
+  #asks .ask { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: var(--radius-round);
+    background: rgba(10, 14, 31, .88); border: 1px solid var(--rim); box-shadow: var(--lift); }
+  #asks .ask.marked { border-color: var(--mood-amber); box-shadow: 0 0 14px rgba(255, 209, 102, .45); }
+  #asks .who { position: relative; width: 34px; height: 34px; border-radius: 50%; background: var(--night-700); display: grid; place-items: center; }
+  #asks .who canvas { width: 22px; height: 22px; }
+  #asks .who b { position: absolute; right: -3px; bottom: -3px; font-size: 11px; line-height: 1; }
+  #asks .look { width: 34px; height: 34px; font-size: 16px; }
+  #asks .far { font: 400 12px/1 var(--font-display); color: var(--mood-amber); padding-right: 6px; }
+  #asks .far:empty { display: none; }
 
   /* start and end */
   .screen { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(5, 7, 15, .78); z-index: 5; }
   .screen[hidden] { display: none; }
   .screen .pt-panel { width: min(92vw, 420px); max-height: 88vh; overflow: auto; text-align: center; }
+  /* the start menu: tabs (Setup first, How to play, Help); in landscape the setup sits in two columns */
+  #start .pt-panel { width: min(94vw, 460px); max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; padding-top: 12px; }
+  #start .head { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; }
+  #start h1 { margin: 0; font-size: 26px; }
+  #tabs { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  #tabs .pt-chip { height: 30px; padding: 0 14px; font-size: 13px; color: var(--ink-muted); cursor: pointer; }
+  #tabs .pt-chip.on { color: var(--ink); border-color: var(--dot); box-shadow: var(--glow-dot); }
+  #start .tab { overflow: auto; margin-top: 8px; min-height: 0; flex: 1 1 auto; }
+  #start .tab[hidden] { display: none; }
+  #start .cols { display: grid; gap: 8px; }
+  #start .col { min-width: 0; }
+  #start p.small { font-size: 12px !important; color: var(--ink-muted); }
+  #go { width: 100%; margin-top: 6px; }
+  /* the Guide: every object big, grouped; ‹ › or a swipe, the dots swarm from one to the next */
+  #guideChips { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; margin-bottom: 6px; }
+  #guideChips .pt-chip { height: 26px; padding: 0 10px; font-size: 12px; color: var(--ink-muted); cursor: pointer; }
+  #guideChips .pt-chip.on { color: var(--ink); border-color: var(--dot); }
+  #guideBox { display: grid; gap: 6px; }
+  #guideStage { width: 100%; height: 200px; border-radius: 18px; background: var(--night-900); display: block; touch-action: pan-y; border: 1px solid var(--rim); }
+  #guideNav { display: flex; align-items: center; justify-content: center; gap: 12px; }
+  #guideNav .pt-disc { width: 36px; height: 36px; font-size: 20px; }
+  #guideCount { font: 400 12px/1 var(--font-display); color: var(--ink-muted); min-width: 44px; }
+  #guideName { font: 400 17px/1.2 var(--font-display); margin: 4px 0 2px; color: var(--ink); }
+  @media (orientation: landscape) and (min-width: 600px) {
+    #guideBox { grid-template-columns: 1.1fr 1fr; align-items: center; }
+    #guideStage { height: min(240px, 52vh); }
+  }
+  @media (orientation: landscape) and (min-width: 600px) {
+    #start .pt-panel { width: min(96vw, 860px); max-height: 94vh; }
+    #start .head { flex-direction: row; justify-content: space-between; }
+    #start .cols { grid-template-columns: 1.15fr 1fr; align-items: start; }
+    #start .cols .col:last-child { position: sticky; top: 0; }
+  }
   .screen h1 { margin: 4px 0 8px; font: 400 30px/1.05 var(--font-display); }
   .screen p { text-align: left; font-size: 14px !important; margin: 6px 0 !important; }
   .screen .types { display: grid; gap: 6px; margin: 10px 0; text-align: left; }
@@ -130,9 +191,10 @@
 </head>
 <body>
 <canvas id="map"></canvas>
+<canvas id="edge" hidden></canvas>
 <div id="top"><span id="clock" class="pt-chip">15:00</span><span id="teams"></span><span id="reserve" class="pt-chip"></span></div>
 <div id="side">
-  <div id="sideTop"><button id="all" class="pt-btn">All</button><button id="boostAll" class="pt-btn" title="Speed up the selected fleets that fly (or all of them)">⚡</button></div>
+  <div id="sideTop"><button id="all" class="pt-btn">All</button><button id="boostAll" class="pt-btn" title="Speed up the selected fleets that fly (or all of them)">⚡</button><button id="homeAll" class="pt-btn" title="Home: the selected fleets (or all of them) fly home">⌂</button></div>
 </div>
 <div id="skills">
   <button class="pt-disc" id="sk-teleport" title="Teleport: tap it, then the map">🌀<small></small></button>
@@ -146,35 +208,72 @@
 <div id="cams">
   <button class="pt-disc" id="cam-home" title="Your station: back to your mothership">🛰</button>
   <button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team">🎯</button>
+  <button class="pt-disc" id="cam-full" title="Fullscreen">⛶</button>
 </div>
 <canvas id="minimap" title="The whole map: tap or drag to look there"></canvas>
 <div id="tracks"></div>
+<div id="fring" hidden></div>
 <div id="upd" class="ub up"></div>
 <div id="hint" class="pt-toast"><span class="pt-mood" style="color: var(--dot)"></span><span id="hintText"></span></div>
 <div id="asks"></div>
 
 <div class="screen" id="start">
   <div class="pt-panel">
-    <h1 class="pt-grad">LAST MAN STANDING</h1>
-    <p>You (<b style="color: var(--mood-mint)">Mint</b>) and your team against three other teams: pick how many a team, from 2 to 100. The map grows with them. Keep your mothership alive: the last team standing wins, or the most points when the clock runs out.</p>
-    <p><b>Select</b> fleets in the sidebar (or All), then <b>tap the map</b>: an enemy fleet or mothership to attack, a fight to join, a bonus to fetch, your mothership to come home, anywhere to fly there. Drag to look round, pinch to zoom.</p>
-    <div id="teamRow">
-      <b>Players a team</b>
-      <button class="pt-disc" id="teamMinus" title="One fewer">−</button>
-      <input type="range" id="teamN" min="2" max="100" step="1" value="4" aria-label="Players a team">
-      <button class="pt-disc" id="teamPlus" title="One more">+</button>
-      <output id="teamNOut">4</output>
+    <div class="head">
+      <h1 class="pt-grad">LAST MAN STANDING</h1>
+      <nav id="tabs" role="tablist">
+        <button class="pt-chip on" role="tab" data-tab="setup" aria-selected="true">Setup</button>
+        <button class="pt-chip" role="tab" data-tab="play" aria-selected="false">How to play</button>
+        <button class="pt-chip" role="tab" data-tab="help" aria-selected="false">Help</button>
+        <button class="pt-chip" role="tab" data-tab="guide" aria-selected="false">Guide</button>
+      </nav>
     </div>
-    <p id="teamAbout"></p>
-    <p><b>Set up your five fleets:</b> each tile shows the fleet as it will fly. Tap the type for the next one, the flagship to pick from all five. The flagship is the fleet's weapon modifier.</p>
-    <div id="setup"></div>
-    <canvas id="hero"></canvas>
-    <p id="setupAbout"></p>
-    <button class="pt-btn game" id="go">Start</button>
-    <div class="types" id="types"></div>
-    <p>A beaten fleet comes home with half its ships. <b>⤺</b> retreats: home in 3 s for 10% of the ships. <b>⚡</b> speeds a fleet up: tap the ⚡ on its track (it shows the fleet's number and when it gets there), the ⚡ by its disc, or double tap it. <b>🛰</b> takes you back to your mothership, <b>🎯</b> to your team's last attack or defense ask. Ships come home to fill up from the reserve; more arrive every 2 minutes.</p>
-    <p>Everyone starts somewhere random. Your mothership may <b>🌀 teleport</b> once now, then it recharges. Bonuses lie in amber rings where no one can teleport, behind rocks: ✚ ships, ♥ repair, ↻ recharge, ✦ overcharge. The ones with a ring of colours (TEAM) give it to your whole team.</p>
-    <p>Orbs lie loose on the map: <b style="color: var(--mood-mint)">⬢</b> a fortify charge, <b style="color: var(--mood-amber)">×2</b> a double-points charge, a <b style="color: var(--mood-lilac)">lilac orb</b> with a flagship's sign gives the fleet that takes it that modifier too, for 90 s.</p>
+    <section class="tab on" data-tab="setup" role="tabpanel">
+      <div class="cols">
+        <div class="col">
+          <div id="teamRow">
+            <b>Players a team</b>
+            <button class="pt-disc" id="teamMinus" title="One fewer">−</button>
+            <input type="range" id="teamN" min="2" max="100" step="1" value="4" aria-label="Players a team">
+            <button class="pt-disc" id="teamPlus" title="One more">+</button>
+            <output id="teamNOut">4</output>
+          </div>
+          <p id="teamAbout"></p>
+          <div id="setup"></div>
+          <p class="small">Tap a type for the next one, a flagship to pick from all five: it is the fleet's weapon modifier.</p>
+        </div>
+        <div class="col">
+          <canvas id="hero"></canvas>
+          <p id="setupAbout"></p>
+          <button class="pt-btn game" id="go">Start</button>
+        </div>
+      </div>
+    </section>
+    <section class="tab" data-tab="play" role="tabpanel" hidden>
+      <p>You (<b style="color: var(--mood-mint)">Mint</b>) and your team against three other teams: pick how many a team, from 2 to 100. The map grows with them. Keep your mothership alive: the last team standing wins, or the most points when the clock runs out.</p>
+      <p><b>Tap a fleet</b> (its disc on the right, or the fleet on the map): the view goes there and its ring opens: 🎯 send just it, ⌂ home, ⤺ retreat, ⚡ speed up, ✓ add it to the group. <b>Swipe along the discs</b> on the right to pick a group (or All), then <b>tap the map</b>: an enemy fleet or mothership to attack, a fight to join, a bonus to fetch, your mothership to come home, anywhere to fly there. Drag to look round, pinch to zoom.</p>
+      <div class="types" id="types"></div>
+      <p>A beaten fleet comes home with half its ships. <b>⤺</b> retreats: home in 3 s for 10% of the ships. Ships come home to fill up from the reserve; more arrive every 2 minutes.</p>
+      <p>Everyone starts somewhere random. Your mothership may <b>🌀 teleport</b> once now, then it recharges.</p>
+    </section>
+    <section class="tab" data-tab="help" role="tabpanel" hidden>
+      <p><b>⌂</b> under All brings the selected fleets (or all of them) home. <b>⚡</b> speeds a fleet up: tap the ⚡ on its track (it shows the fleet's number and when it gets there), the ⚡ by its disc, or double tap it.</p>
+      <p><b>⛶</b> on the left goes fullscreen (Start does too). <b>🛰</b> takes you back to your mothership, <b>🎯</b> to your team's last attack or defense ask. The <b>minimap</b> in the corner shows the whole map: tap or drag it to look there.</p>
+      <p>A teammate's ask shows the mothership at stake with <b>🛡</b> (defend) or <b>⚔</b> (attack). Its <b>🎯</b> looks there, marks him in amber and shows how far he is. Red dots flash round the screen while your own mothership is attacked; lava stays round it once it is destroyed.</p>
+      <p>Bonuses lie in amber rings where no one can teleport, behind rocks: ✚ ships, ♥ repair, ↻ recharge, ✦ overcharge. The ones with a ring of colours (TEAM) give it to your whole team.</p>
+      <p>Orbs lie loose on the map: <b style="color: var(--mood-mint)">⬢</b> a fortify charge, <b style="color: var(--mood-amber)">×2</b> a double-points charge, a <b style="color: var(--mood-lilac)">lilac orb</b> with a flagship's sign gives the fleet that takes it that modifier too, for 90 s.</p>
+    </section>
+    <section class="tab" data-tab="guide" role="tabpanel" hidden>
+      <div id="guideChips"></div>
+      <div id="guideBox">
+        <canvas id="guideStage" title="Swipe for the next one"></canvas>
+        <div id="guideText">
+          <div id="guideNav"><button class="pt-disc" id="guidePrev" title="The one before">‹</button><span id="guideCount"></span><button class="pt-disc" id="guideNext" title="The next one">›</button></div>
+          <h2 id="guideName"></h2>
+          <p id="guideAbout"></p>
+        </div>
+      </div>
+    </section>
   </div>
 </div>
 <div class="screen" id="pick" hidden>
