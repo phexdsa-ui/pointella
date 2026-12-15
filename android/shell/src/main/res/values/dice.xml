@@ -7,4 +7,7 @@
          inside Pointella, Settings › Update does that). -->
     <string name="dice_release" translatable="false"></string>
     <string name="dice_apk" translatable="false"></string>
+    <!-- Hide the status and navigation bars (swipe from an edge brings them
+         back for a moment): Last Man Standing (android/lms) sets it. -->
+    <bool name="dice_immersive">false</bool>
 </resources>

@@ -876,6 +876,7 @@ function loop(now) {
 function showTab(id) {
   for (const b of document.querySelectorAll('#tabs [data-tab]')) { const on = b.dataset.tab === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
   for (const t of document.querySelectorAll('#start .tab')) { const on = t.dataset.tab === id; t.classList.toggle('on', on); t.hidden = !on; }
+  $('setupFoot').hidden = id !== 'setup';
 }
 for (const b of document.querySelectorAll('#tabs [data-tab]')) b.addEventListener('click', () => showTab(b.dataset.tab));
 const guide = createGuide({ stage: $('guideStage'), name: $('guideName'), about: $('guideAbout'), count: $('guideCount'), chips: $('guideChips'), prev: $('guidePrev'), next: $('guideNext') });

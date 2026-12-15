@@ -1024,6 +1024,10 @@ try {
     const ci = await (await fetch('../.github/workflows/android-overlay.yml')).text();
     const sets = await (await fetch('../android/settings.gradle.kts')).text();
     check('the app is its own module with its own app id', /":lms"/.test(sets) && gradle.includes('applicationId = "com.phex.pointella.lms"'));
+    const shellRes = await (await fetch('../android/shell/src/main/res/values/dice.xml')).text();
+    const act = await (await fetch('../android/shell/src/main/java/com/phex/dotface/DiceActivity.java')).text();
+    // Phex: "you see the android bar on the side?" (the app showed the navigation bar)
+    check('the app hides the status and navigation bars (the dice apps keep theirs)', /<bool name="dice_immersive">true<\/bool>/.test(res) && /<bool name="dice_immersive">false<\/bool>/.test(shellRes) && /systemBars\(\)/.test(act) && /BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE/.test(act) && /onWindowFocusChanged/.test(act));
     check('…which opens games/lms.html and updates from release lms', res.includes('>games/lms.html<') && res.includes('>lms<') && res.includes('>pointella-lms.apk<'));
     check('…and the build checks its page and publishes pointella-lms.apk', ci.includes('check-web.mjs android/lms/build/generated/web/web games/lms.html') && ci.includes('gh release create lms pointella-lms.apk') && /FILES="[^"]*pointella-lms\.apk/.test(ci));
   }
@@ -1066,10 +1070,18 @@ try {
     const tabs = [...sd.querySelectorAll('#tabs [data-tab]')], panel = (id) => sd.querySelector(`#start .tab[data-tab="${id}"]`);
     const shown = (el) => !!el && !el.hidden && el.getClientRects().length > 0;
     check('the start menu has tabs: Setup first, then How to play, Help and Guide', tabs.map((b) => b.dataset.tab).join() === 'setup,play,help,guide' && tabs[0].classList.contains('on'));
-    check('…Setup shows the players a team, the fleets, the preview and Start', ['teamRow', 'setup', 'hero', 'go'].every((id) => shown(sd.getElementById(id)) && panel('setup').contains(sd.getElementById(id))));
+    check('…Setup shows the players a team, the fleets, the preview and Start', ['teamRow', 'setup', 'hero'].every((id) => shown(sd.getElementById(id)) && panel('setup').contains(sd.getElementById(id))) && shown(sd.getElementById('go')));
+    // Phex: "can it be that the page takes the wrong size? (start button off screen)" (a phone upright, 412×780 with the browser's bar)
+    {
+      sf.style.width = '412px'; sf.style.height = '700px';
+      await wait(200);
+      const gb = sd.getElementById('go').getBoundingClientRect();
+      check('a phone upright: Start on the screen without scrolling', gb.top >= 0 && gb.bottom <= 700 && gb.height > 20, `${gb.top | 0}..${gb.bottom | 0}`);
+      sf.style.width = ''; sf.style.height = '';
+    }
     check('…and no long texts', !shown(panel('play')) && !shown(panel('help')) && !/tap the map|Bonuses lie|Orbs lie/.test(panel('setup').textContent));
     await tap(tabs[1], { win: sw });
-    check('How to play: the rules and the ship types, the setup hidden', shown(panel('play')) && !shown(panel('setup')) && /tap the map/.test(panel('play').textContent) && shown(sd.getElementById('types')) && tabs[1].classList.contains('on') && !tabs[0].classList.contains('on'));
+    check('How to play: the rules and the ship types, the setup and Start hidden', !shown(sd.getElementById('go')) && shown(panel('play')) && !shown(panel('setup')) && /tap the map/.test(panel('play').textContent) && shown(sd.getElementById('types')) && tabs[1].classList.contains('on') && !tabs[0].classList.contains('on'));
     await tap(tabs[2], { win: sw });
     check('Help: the controls, the asks, the minimap, bonuses and orbs', shown(panel('help')) && !shown(panel('play')) && ['⚡', '🛰', 'minimap', '🛡', 'Bonuses', 'Orbs'].every((w) => panel('help').textContent.includes(w)));
     // Phex: "add some detailed help page presenting each object. same kind together to switch through with

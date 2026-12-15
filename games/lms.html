@@ -137,7 +137,11 @@
   #start .cols { display: grid; gap: 8px; }
   #start .col { min-width: 0; }
   #start p.small { font-size: 12px !important; color: var(--ink-muted); }
-  #go { width: 100%; margin-top: 6px; }
+  /* Start: pinned under the setup, always on the screen (Phex: "start button off screen") */
+  #start .foot { flex: none; padding-top: 8px; }
+  #start .foot[hidden] { display: none; }
+  #go { width: 100%; }
+  @media (orientation: portrait) { #hero { height: 120px; } }
   /* the Guide: every object big, grouped; ‹ › or a swipe, the dots swarm from one to the next */
   #guideChips { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; margin-bottom: 6px; }
   #guideChips .pt-chip { height: 26px; padding: 0 10px; font-size: 12px; color: var(--ink-muted); cursor: pointer; }
@@ -245,10 +249,10 @@
         <div class="col">
           <canvas id="hero"></canvas>
           <p id="setupAbout"></p>
-          <button class="pt-btn game" id="go">Start</button>
         </div>
       </div>
     </section>
+    <div class="foot" id="setupFoot"><button class="pt-btn game" id="go">Start</button></div>
     <section class="tab" data-tab="play" role="tabpanel" hidden>
       <p>You (<b style="color: var(--mood-mint)">Mint</b>) and your team against three other teams: pick how many a team, from 2 to 100. The map grows with them. Keep your mothership alive: the last team standing wins, or the most points when the clock runs out.</p>
       <p><b>Tap a fleet</b> (its disc on the right, or the fleet on the map): the view goes there and its ring opens: 🎯 send just it, ⌂ home, ⤺ retreat, ⚡ speed up, ✓ add it to the group. <b>Swipe along the discs</b> on the right to pick a group (or All), then <b>tap the map</b>: an enemy fleet or mothership to attack, a fight to join, a bonus to fetch, your mothership to come home, anywhere to fly there. Drag to look round, pinch to zoom.</p>
