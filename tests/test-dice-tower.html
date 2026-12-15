@@ -165,14 +165,17 @@ try {
       // Phex 2026-12-15: "can the head turn left and right while spitting dices? (maybe a toggle button)"
       const set = D().store.sets.find((g) => g.id === 'h1'), tb = $('turnBtn');
       check('↔ on the table\'s right column with the tower, off at first', !!tb && !tb.hidden && $('rail').contains(tb) && tb.getAttribute('aria-pressed') === 'false');
-      let yMax = 0, yMin = 0; const wy = setInterval(() => { yMax = Math.max(yMax, tw.yaw || 0); yMin = Math.min(yMin, tw.yaw || 0); }, 5);
+      let yMax = 0, yMin = 0, xs = new Set(), bodyOk = true; const wy = setInterval(() => { yMax = Math.max(yMax, tw.yaw || 0); yMin = Math.min(yMin, tw.yaw || 0); xs.add(tw.g.position.x.toFixed(2)); if (tw.body && Math.abs(tw.body.position.x - tw.g.position.x) > 1e-6) bodyOk = false; }, 5);
       await press($('roll')); await settled();
-      check('... off: the head looks straight ahead while it spits', yMax === 0 && yMin === 0, `${yMin.toFixed(2)}..${yMax.toFixed(2)}`);
+      check('... off: the head looks straight ahead while it spits, and stays in the middle', yMax === 0 && yMin === 0 && xs.size === 1, `${yMin.toFixed(2)}..${yMax.toFixed(2)}, ${xs.size} places`);
       await press(tb);
       check('tap ↔: on, kept with the game', tb.getAttribute('aria-pressed') === 'true' && set.headTurn === true);
-      const n = D().state().rolls; yMax = 0; yMin = 0;
+      const n = D().state().rolls; yMax = 0; yMin = 0; xs.clear();
       await press($('roll')); await settled();
-      check('... the head turns while it spits the dice (left and right)', yMax - yMin > .3 && Math.abs(yMax) <= .76 && Math.abs(yMin) <= .76 && D().state().rolls === n + 1, `${yMin.toFixed(2)}..${yMax.toFixed(2)}`);
+      check('... the head turns while it spits the dice (toward where each lands)', Math.max(yMax, -yMin) > .15 && Math.abs(yMax) <= .76 && Math.abs(yMin) <= .76 && D().state().rolls === n + 1, `${yMin.toFixed(2)}..${yMax.toFixed(2)}`);
+      // Phex: "can the head turn and slowly move along?"
+      { const v = [...xs].map(Number), b = D().box, hw = (tw.head.x1 - tw.head.x0) / 2;
+        check('... and slowly moves along the table\'s top while it spits (its body with it), staying on the table', Math.max(...v) - Math.min(...v) > .15 && bodyOk && v.every((x) => x - hw * .7 > b.x0 - hw && x + hw * .7 < b.x1 + hw), `${Math.min(...v).toFixed(2)}..${Math.max(...v).toFixed(2)}, ${v.length} places`); }
       const zc = tw.g.position.z, H = tw.head;
       check('... the dice still land on the table, none inside the head', D().dice.every((d) => { const p = d.body.position, b = D().box; return !d.inTower && p.x >= b.x0 - .1 && p.x <= b.x1 + .1 && p.z <= b.z1 + .1 && (p.x < H.x0 + .1 || p.x > H.x1 - .1 || p.z - zc < H.z0 + .1 || p.z - zc > H.mouth.z - .1); }));
       await until(() => Math.abs(tw.yaw || 0) < .02, 3000);
@@ -184,6 +187,8 @@ try {
       check('back in the tower game: ↔ still on', $('turnBtn').getAttribute('aria-pressed') === 'true');
       await press($('turnBtn'));
       check('tap again: off', $('turnBtn').getAttribute('aria-pressed') === 'false' && !set.headTurn);
+      await until(() => Math.abs(tw.g.position.x) < .01, 4000);
+      check('... the head glides back to the middle', Math.abs(tw.g.position.x) < .01, tw.g.position.x.toFixed(3));
       delete set.headTurn; D().save();
     }
     {
