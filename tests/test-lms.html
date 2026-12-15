@@ -1332,6 +1332,91 @@ try {
   check('no errors in the page', !(win.caught ?? []).length);
   frame.remove();
 
+  section('chill mode');
+  // Phex: "lets add a chill mode. just join and be there. no points. just people and (really hard) monsters and treasures"
+  {
+    const chill = (teams, away = []) => {
+      const g = createGame({ seed: 5, mode: 'chill', players: teams.map((team, i) => ({ team, bot: true, away: away.includes(i), name: `P${i}`, flags: NOFLAGS })) });
+      g.rocks.length = 0;
+      return g;
+    };
+    const battle = createGame({ seed: 7 }), c = createGame({ seed: 7, mode: 'chill' });
+    check('a chill world: no clock, nobody is a bot, really hard monsters, twice as many', c.mode === 'chill' && c.gameS === Infinity && c.players.every((p) => !p.bot)
+      && c.monsters.length === battle.monsters.length * RULES.chillMonsters && c.monsters.every((m) => m.hp === MONSTERS[m.kind].hp * RULES.chillHp) && c.monHp('maw') === MONSTERS.maw.hp * RULES.chillHp);
+    check('…no ×2 items lying around (no points to double)', !c.bonuses.some((b) => b.loose && b.kind === 'double') && battle.bonuses.some((b) => b.loose && b.kind === 'double'));
+    const g = chill([0, 1]);
+    const a = g.P(0), b = g.P(1);
+    check('nobody fights people: other seats are not hostile, their motherships can\'t be shot', !g.hostile(0, 1) && !g.breaker(0, 1).ok);
+    place(g, a.fleets[0], 0, 0); place(g, b.fleets[0], 30, 0);
+    run(g, 3);
+    check('…two fleets of different colours meet: no battle', !g.battles.length && a.fleets[0].ships === RULES.cap && b.fleets[0].ships === RULES.cap);
+    check('no fight skills: shield, ×2 and help asks are refused', !g.shield(0).ok && !g.double(0).ok && !g.help(0, 'defend').ok && /chill/.test(g.shield(0).why));
+    g.T = RULES.gameS * 3; run(g, 1);
+    check('…and it never ends, whatever the clock says', !g.over);
+  }
+  {
+    const g = createGame({ seed: 5, mode: 'chill', players: [0, 1, 2].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS, away: i === 2 })) });
+    g.rocks.length = 0;
+    const m = g.monsters[0], a = g.P(0), b = g.P(1);
+    m.kind = 'maw'; m.hp = 60;
+    place(g, a.fleets[0], m.x + 60, m.y); place(g, b.fleets[0], m.x - 60, m.y);
+    g.send(0, [a.fleets[0].id], { kind: 'monster', id: m.id }); g.send(1, [b.fleets[0].id], { kind: 'monster', id: m.id });
+    run(g, 6);
+    const down = g.events.find((e) => e.type === 'monsterDown' && e.mid === m.id);
+    check('beaten together: its treasure goes into the collection of everyone who fought it', !m.alive && a.treasures === 1 && b.treasures === 1 && a.found.maw === 1 && b.found.maw === 1 && g.P(2).treasures === 0, `${a.treasures} ${b.treasures}`);
+    check('…and no points', a.points === 0 && b.points === 0 && down?.pts === 0 && down.who.length === 2);
+    run(g, RULES.monsterBack + 1);
+    check(`it comes back after ${RULES.monsterBack} s, as hard as before`, m.alive && m.hp === MONSTERS.maw.hp * RULES.chillHp);
+    // the monster hits back 2.5x harder
+    const hurt = (mode) => {
+      const h = createGame({ seed: 5, mode, players: [{ team: 0, name: 'A', flags: NOFLAGS }, { team: 1, name: 'B', flags: NOFLAGS }] });
+      const mm = h.monsters[0], f = h.P(0).fleets[0];
+      mm.kind = 'kraken'; mm.hp = 1e6; f.type = 'dart';
+      place(h, f, mm.x + 40, mm.y); f.state = 'monster'; f.mon = mm.id; f.start = f.ships;
+      h.step(0.05);
+      return f.dmg;
+    };
+    check(`…and hits ${RULES.chillDps}x harder`, Math.abs(hurt('chill') / hurt('battle') - RULES.chillDps) < 0.01);
+  }
+  {
+    // seats: people come and go any time
+    const g = createGame({ seed: 5, mode: 'chill', players: [0, 1].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS, away: i === 1 })) });
+    const b = g.P(1);
+    check('an empty seat waits: away, no new ships for it', b.away && (() => { const r = b.reserve; run(g, RULES.replenishS + 1); return b.reserve === r; })());
+    const r = g.seat(1, 'Zed');
+    check('g.seat: a person takes it, with their name, and everyone hears', r.ok && !b.away && b.name === 'Zed' && g.events.some((e) => e.type === 'seatIn' && e.pid === 1));
+    const f = b.fleets[0], m = g.monsters[0];
+    place(g, f, m.x + 60, m.y); g.send(1, [f.id], { kind: 'monster', id: m.id }); run(g, 3);
+    const lost = f.monLost;
+    g.unseat(1);
+    check('g.unseat: they leave, their fleets are home again, whole', b.away && b.fleets.every((x) => x.state === 'home' && x.ships === RULES.cap) && lost > 0 && g.events.some((e) => e.type === 'seatOut' && e.pid === 1));
+    check('a battle game has no seats to take', !createGame({ seed: 5 }).seat(1, 'Zed').ok);
+    const copy = createGame({ seed: 5, mode: 'chill', players: [0, 1].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS })) });
+    g.P(0).treasures = 3; g.P(0).found = { maw: 3 };
+    copy.load(JSON.parse(JSON.stringify(g.save())));
+    check('save and load keep who is away and the treasures (online games replay the rules)', copy.P(1).away && copy.P(0).treasures === 3 && copy.P(0).found.maw === 3);
+  }
+  {
+    // the page
+    const cf = document.createElement('iframe');
+    cf.src = '../games/lms.html?test&setup';
+    document.body.append(cf);
+    await until(() => cf.contentWindow?.__lms && cf.contentDocument.querySelectorAll('#setup .srow').length === 5, 15000);
+    const cw = cf.contentWindow, cd = cf.contentDocument;
+    safeCapture(cw);
+    const picks = [...cd.querySelectorAll('#modePicks .pt-chip')];
+    check('Setup: Battle or Chill, Battle lit', picks.map((x) => x.textContent).join() === 'Battle,Chill' && picks[0].classList.contains('on'));
+    await tap(picks[1], { win: cw });
+    const G = cw.__lms.g, shownC = (id) => cd.getElementById(id).getClientRects().length > 0;
+    check('a tap on Chill: a chill world, you alone in it (every other seat empty)', G.mode === 'chill' && !G.P(0).away && G.players.filter((p) => p.away).length === G.players.length - 1 && picks[1].getAttribute('aria-checked') === 'true');
+    check('…it says what it is', /no clock, no points/.test(cd.getElementById('teamAbout').textContent));
+    check('…no score, no clock, no fight skills, no help asks; your treasures instead', !shownC('teams') && !shownC('clock') && !shownC('sk-shield') && !shownC('sk-breaker') && !shownC('sk-double') && !shownC('sk-help') && !shownC('cam-target')
+      && shownC('sk-teleport') && shownC('sk-fortify') && shownC('found') && /0 treasures/.test(cd.getElementById('found').textContent));
+    await tap(picks[0], { win: cw });
+    check('Battle again: the teams, the clock and the skills are back', cw.__lms.g.mode === 'battle' && shownC('clock') && shownC('sk-shield') && !shownC('found'));
+    cf.remove();
+  }
+
   section('the setup screen');
   {
     const sf = document.createElement('iframe');

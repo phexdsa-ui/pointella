@@ -3,10 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
-import { createGame, rng } from '../../games/lms/rules.js';
+import { createGame, rng, RULES } from '../../games/lms/rules.js';
 import { createBots } from '../../games/lms/bots.js';
 import { createReplica, cleanArgs, TICK, VERSION } from '../../games/lms/sync.js';
-import { createLobby, cleanName, cleanText, MAX_CMDS, MAX_CHAT, SETUP_S, EMPTY_S } from '../lms/match.js';
+import { createLobby, cleanName, cleanText, CHILL_DROP_S, CHILL_SIZE, MAX_CMDS, MAX_CHAT, SETUP_S, EMPTY_S } from '../lms/match.js';
 import { startServer } from '../lms/main.js';
 
 // a phone with no page: keeps a copy of the game as net.js does
@@ -16,7 +16,7 @@ function phone(lobby, { name = 'Ann', size = 2, token = null, v = VERSION, ask =
     const m = JSON.parse(text);
     p.got.push(m);
     if (m.t === 'welcome') p.token = m.token;
-    if (m.t === 'start') { p.pid = m.pid; p.g = createGame({ seed: m.seed, teamSize: m.size, setup: true }); p.rep = createReplica(p.g, m.n); p.rep.load(m.n, m.state); }
+    if (m.t === 'start') { p.pid = m.pid; p.g = createGame({ seed: m.seed, teamSize: m.size, setup: true, mode: m.mode }); p.rep = createReplica(p.g, m.n); p.rep.load(m.n, m.state); }
     if (m.t === 'tick') p.rep.take(m);
     if (m.t === 'seat') Object.assign(p.g.P(m.pid), { name: m.name, bot: m.bot });
     if (m.t === 'key') p.rep.load(m.n, m.state);
@@ -290,6 +290,60 @@ test('match chat reaches everyone in the match, and nobody outside it', () => {
   assert.equal(eve.last('chat').text, 'you too', 'anything else is for the team');
   for (let i = 0; i < 10; i++) ann.say({ t: 'say', text: `x${i}`, to: i % 2 ? 'match' : 'team' });
   assert.equal(ann.got.filter((m) => m.t === 'chat' && m.pid === ann.pid).length, MAX_CHAT, 'one limit for both');
+});
+
+test('the chill world: one for everybody, come and go, no bots, no end', () => {
+  const lobby = createLobby({ seed: () => 5 }), eve = phone(lobby, { ask: null }), chill = (name, o = {}) => phone(lobby, { name, ask: { t: 'chill' }, ...o });
+  const ann = chill('Ann'), bob = chill('Bob'), m = lobby.matches[0], g = m.g;
+  assert.equal(lobby.matches.length, 1); assert.equal(g.mode, 'chill'); assert.equal(g.players.length, CHILL_SIZE * 4);
+  assert.equal(g.phase, 'play', 'no waiting for a start'); assert.equal(ann.last('start').mode, 'chill');
+  assert.equal(g.players.filter((p) => !p.away).length, 2); assert.equal(g.players.filter((p) => p.bot).length, 0);
+  lobby.step(0.1);
+  assert.deepEqual([eve.last('lobby').chill, eve.last('lobby').matches.length], [2, 0], 'the number of people, not a match in the list');
+  eve.say({ t: 'join', id: m.id, name: 'Eve' }); assert.equal(eve.rep, null);
+  assert.notEqual(phone(lobby, { name: 'Q', size: CHILL_SIZE }).last('start').match, m.id, 'a quick match is another one');
+  run(lobby, 20 * 60); ann.catchUp(); bob.catchUp();
+  assert.equal(g.over, null);
+  // somebody comes in the middle, on every copy at the same tick
+  const carl = chill('Carl'), seat = g.P(carl.pid);
+  assert.equal(seat.away, false); assert.equal(seat.name, 'Carl');
+  seat.treasures = 3; seat.found = { kraken: 3 }; for (const p of [ann, bob, carl]) p.say({ t: 'key' });
+  run(lobby, 5);
+  for (const p of [ann, bob, carl]) { p.catchUp(); assert.equal(p.rep.wrong, false); same(p.g, g); }
+  // leaving empties the seat, the next one starts fresh and is not flooded with ships
+  carl.say({ t: 'leave' }); assert.equal(seat.away, true); assert.ok(carl.last('lobby'));
+  run(lobby, 15 * 60);
+  const dan = Array.from({ length: 4 }, (_, i) => chill(`D${i}`)).find((p) => p.pid === carl.pid);
+  assert.ok(dan, 'the empty seat is taken again');
+  assert.deepEqual([seat.treasures, seat.found], [0, {}]);
+  run(lobby, 2); assert.equal(seat.reserve, RULES.reserve);
+  for (const name of ['seat', 'unseat']) { ann.say({ t: 'cmd', name, args: [bob.pid] }); assert.equal(g.P(bob.pid).away, false, `${name} is the server's alone`); }
+  // a lost phone keeps its place a while, then it is empty
+  bob.close(); run(lobby, CHILL_DROP_S - 2); assert.equal(g.P(bob.pid).away, false);
+  const back = phone(lobby, { token: bob.token, ask: null }); assert.equal(back.pid, bob.pid);
+  back.close(); run(lobby, CHILL_DROP_S + 1); assert.equal(g.P(bob.pid).away, true);
+  ann.catchUp(); assert.equal(ann.rep.wrong, false); same(ann.g, g);
+});
+
+test('the chill world is gone once it is empty, and the next one is new', () => {
+  const lobby = createLobby({ seed: () => 5 }), ann = phone(lobby, { ask: { t: 'chill' } }), old = lobby.matches[0];
+  ann.say({ t: 'leave' }); run(lobby, EMPTY_S + 1);
+  assert.equal(lobby.matches.length, 0);
+  ann.say({ t: 'chill', name: 'Ann' }); assert.notEqual(lobby.matches[0], old);
+  const full = createLobby({ maxSeats: 8 }); assert.ok(phone(full, { ask: { t: 'chill' } }).last('full'));
+});
+
+test('a chill world of people who all do something stays the same everywhere', () => {
+  const lobby = createLobby({ seed: () => 5 }), r = rng(3), all = Array.from({ length: CHILL_SIZE * 4 }, (_, i) => phone(lobby, { name: `P${i}`, ask: { t: 'chill' } })), g = lobby.matches[0].g;
+  assert.equal(new Set(all.map((p) => p.pid)).size, CHILL_SIZE * 4);
+  assert.equal(phone(lobby, { ask: { t: 'chill' } }).last('no').why, 'that match is full');
+  for (let s = 0; s < 240; s++) {
+    for (const p of all) if (r() < 0.1) p.say({ t: 'cmd', name: 'send', args: [g.P(p.pid).fleets.map((f) => f.id), { kind: 'monster', id: g.monsters[Math.floor(r() * g.monsters.length)].id }] });
+    run(lobby, 1);
+  }
+  assert.ok(g.players.some((p) => p.fleets.some((f) => f.state === 'monster')) || g.players.some((p) => p.treasures), 'they hunt');
+  assert.equal(g.battles.length, 0, 'nobody fights a person');
+  for (const p of all.slice(0, 3)) { p.catchUp(); assert.equal(p.rep.wrong, false); same(p.g, g); }
 });
 
 test('names', () => {

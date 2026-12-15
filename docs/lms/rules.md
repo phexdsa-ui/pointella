@@ -95,6 +95,26 @@ while building, open to change; Phex has not confirmed these).
 - **choice**: a marked ask lasts 45 s; bots ask at most once a minute; the
   🎯 camera steps through the last minute's asks, one per mothership.
 
+## Chill mode
+
+- **Phex**: "lets add a chill mode. just join and be there. no points. just
+  people and (really hard) monsters and treasures".
+- **choice** (my reading, told to Phex):
+  - One open world with no clock that never ends. Pick it in Setup (Battle /
+    Chill), or with `?mode=chill`.
+  - No bots: a seat nobody holds is empty (`away`). `g.seat` and `g.unseat`
+    let people come and go any time; leaving sends your fleets home whole.
+  - No points, and nobody fights people: `hostile` is always false. Shield,
+    shieldbreaker, ×2 and help asks are refused and hidden, and no ×2 items
+    lie around.
+  - Monsters: 4x the health (`chillHp`), 2.5x the damage (`chillDps`), and
+    twice as many (`chillMonsters`). A beaten monster's treasure goes into the
+    collection of everyone who fought it (`treasures`, `found` by kind),
+    shown as ✦ at the top.
+  - Offline you are alone in the world. Online drop-in needs the server
+    side (server thread), and the Online tab gets a Chill world button once
+    that call exists.
+
 ## Controls and screens
 
 - **HUD, from Phex's sketch** (landscape): the minimap sits in the **top right

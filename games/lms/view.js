@@ -234,7 +234,7 @@ export function createView(canvas, g, opts = {}) {
       drawTreasure(ctx, sx, wyrm ? sy : sy + r * 1.6, Math.max(4, r * 0.35), mt);
       drawMonster(ctx, m.kind, sx, wyrm ? sy : sy - r * 0.3, wyrm ? r * 0.75 : m.kind === 'maw' ? r * 1.3 : r, mt, tx, ty);
       // its health: a ring of dots under it once it is hurt
-      const hp = m.hp / MONSTERS[m.kind].hp;
+      const hp = m.hp / g.monHp(m.kind);
       if (hp < 0.999) {
         const n = 30;
         for (let i = 0; i < n; i++) {
@@ -285,6 +285,7 @@ export function createView(canvas, g, opts = {}) {
   }
   function drawMotherships() {
     for (const p of g.players) {
+      if (p.away) continue;   // chill: an empty seat is not on the map
       const [sx, sy] = S(p.x, p.y);
       const r = Math.max(12, 62 * P.z);
       if (!onScreen(sx, sy, r * 4)) continue;
@@ -331,6 +332,7 @@ export function createView(canvas, g, opts = {}) {
     for (const f of g.fleets) {
       if (f.ships <= 0) continue;
       const owner = g.P(f.owner);
+      if (owner.away) continue;
       const col = teamColor(owner.team);
       const [sx, sy] = S(f.x, f.y);
       if (!onScreen(sx, sy, 80)) continue;
@@ -469,7 +471,7 @@ export function createView(canvas, g, opts = {}) {
         if (m.kind === 'loot') for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, d = 20 + u * 90; ctx.fillStyle = alpha(m.color, 1 - u); ctx.beginPath(); dotPath(sx + Math.cos(a) * d, sy + Math.sin(a) * d - u * 30, 2.2); ctx.fill(); }
         ctx.fillStyle = alpha(m.color, 1 - u * u);
         ctx.font = `400 ${m.kind === 'loot' ? 22 : 13}px Bungee, Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(m.kind === 'loot' ? `+${m.pts}` : `+${m.n} back`, sx, sy - 30 - u * 40);
+        ctx.fillText(m.kind === 'loot' ? (m.pts ? `+${m.pts}` : 'Treasure!') : `+${m.n} back`, sx, sy - 30 - u * 40);
         continue;
       }
       if (m.kind === 'pop') {
