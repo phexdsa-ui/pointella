@@ -42,7 +42,15 @@ export function eventLine(g, me, e) {
       if (e.teamBonus && e.team === team) return [`${who(e.pid)} got ${e.kind === 'ships' ? `${RULES.teamShips} ships` : kind.name} for the whole team`, e.team];
       return mine ? [`Your ${fleet(e.fid)} got ${kind.name}`, e.team] : null;
     }
-    case 'monsterDown': return [`${who(e.pid)} beat the ${MONSTERS[e.kind].name}: +${e.pts} points`, e.team];
+    case 'monsterDown':
+      if (e.who) {   // chill: a treasure for everyone who fought it
+        const n = e.who.length - (e.who.includes(me) ? 1 : 0), others = n ? ` and ${n} other${n === 1 ? '' : 's'}` : '';
+        return e.who.includes(me) ? [`You${others} beat the ${MONSTERS[e.kind].name}: a treasure for your collection`, team]
+          : [`${e.who.length} beat the ${MONSTERS[e.kind].name} and share its treasure`, e.team];
+      }
+      return [`${who(e.pid)} beat the ${MONSTERS[e.kind].name}: +${e.pts} points`, e.team];
+    case 'seatIn': return e.pid === me ? null : [`${g.P(e.pid).name} is here`, e.team];
+    case 'seatOut': return [`${g.P(e.pid).name} left`, e.team];
     case 'monsterBack': return [`The ${MONSTERS[e.kind].name} is back`];
     case 'monsterBeat': return mine ? [`Your ${fleet(e.fid)} lost to the ${MONSTERS[g.M(e.mid).kind].name} and flies home`, team] : null;
     case 'whole': return mine ? [`Your ${fleet(e.fid)} is whole again: ${e.n} ship${e.n === 1 ? '' : 's'} back`, e.team] : null;
@@ -57,7 +65,8 @@ export function teamEvent(g, me, e) {
   switch (e.type) {
     case 'begin': case 'over': case 'monsterBack': return false;
     case 'msDown': return e.team === team || g.P(e.by)?.team === team;
-    case 'monsterDown': return e.team === team;
+    case 'monsterDown': return e.who ? true : e.team === team;
+    case 'seatIn': case 'seatOut': return g.mode === 'chill';
     default: return true;   // eventLine keeps only yours and your team's of the rest
   }
 }

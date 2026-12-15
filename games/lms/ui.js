@@ -17,7 +17,7 @@
 // ?seed=N picks the map's seed.
 // Online play uses SERVER_URL; ?online: the server this page came from; ?dev: the dev server, with main's newest version; ?server=wss://...: another one (?test: none unless asked).
 
-import { createGame, mapFor, TYPES, TYPE_IDS, TEAMS, RULES, FLAGS, FLAG_IDS } from './rules.js';
+import { createGame, defaultPlayers, mapFor, TYPES, TYPE_IDS, TEAMS, RULES, FLAGS, FLAG_IDS } from './rules.js';
 import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
 import { drawFleetPreview, FLAG_COLOUR, drawMothership, TEAM_LOOKS } from './looks.js';
@@ -45,14 +45,20 @@ const seenHelp = new Set();
 const PLAY_TEAM = 25;
 const teamAsked = q.get('team');
 let teamSize = Math.max(RULES.minTeam, Math.min(RULES.maxTeam, teamAsked === 'play' || (!TEST && !teamAsked) ? PLAY_TEAM : Number(teamAsked) || RULES.teamSize)), seedNow = 0;
-function newGame(seed, setup = SETUP, size = teamSize) {
-  seedNow = seed; teamSize = size; ME = 0;
-  g = createGame({ seed, setup, teamSize: size });
+// Phex: "lets add a chill mode. just join and be there. no points. just people and (really hard)
+// monsters and treasures". Offline you are alone in it: every other seat is empty.
+let gameMode = q.get('mode') === 'chill' ? 'chill' : 'battle';
+function newGame(seed, setup = SETUP, size = teamSize, gm = gameMode) {
+  seedNow = seed; teamSize = size; gameMode = gm; ME = 0;
+  const players = gm === 'chill' ? defaultPlayers(size).map((p, i) => ({ ...p, bot: false, away: i !== 0 })) : undefined;
+  g = createGame({ seed, setup, teamSize: size, mode: gm, players });
   bots = createBots(g);
   showGame();
 }
 // everything on the page that belongs to one game, for the game g
 function showGame() {
+  document.body.dataset.mode = g.mode;   // chill hides the score, the clock and the fight skills (lms.html)
+  for (const b of $('modePicks').children) { const on = b.dataset.mode === g.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
   if (view) { const cam = view.cam; view = createView($('map'), g, { me: ME }); Object.assign(view.cam, cam); } else view = createView($('map'), g, { me: ME });
   view.field.wipe(1);
   chat.game(g, ME, !!net);
@@ -431,6 +437,7 @@ function updateTop() {
   }).join(' ');
   if ($('teams').innerHTML !== html) $('teams').innerHTML = html;
   const p = g.P(ME);
+  if (g.mode === 'chill') $('found').textContent = `✦ ${p.treasures} treasure${p.treasures === 1 ? '' : 's'}`;
   $('reserve').textContent = `▣ ${p.reserve} · +${RULES.replenishN} in ${Math.ceil(p.nextShips - g.T)} s`;
 }
 
@@ -708,6 +715,7 @@ function drawTiles(t) {
 function showTeamSize() {
   const m = mapFor(teamSize);
   for (const b of $('teamPresets').children) { const on = Number(b.dataset.n) === teamSize; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
+  if (gameMode === 'chill') { $('teamAbout').textContent = `A world for ${teamSize * 4} people · map ${(m.R * 2 / 1000).toFixed(1)}k across · no clock, no points: really hard monsters and their treasures`; return; }
   $('teamAbout').textContent = `${teamSize * 4} motherships · map ${(m.R * 2 / 1000).toFixed(1)}k across${m.s !== 1 ? ` (×${(m.s).toFixed(1)})` : ''} · ${Math.round(m.gameS / 60)} min`;
 }
 // the player picks (Phex: "nice player number bracket blibs", then "get rid of the slider and the 2"): more dots, bigger games
@@ -720,6 +728,16 @@ TEAM_PRESETS.forEach((n, i) => {
   b.addEventListener('click', () => setTeamSize(n));
   $('teamPresets').appendChild(b);
 });
+// Battle or Chill
+for (const b of $('modePicks').children) b.addEventListener('click', () => setGameMode(b.dataset.mode));
+function setGameMode(gm) {
+  if (gm === gameMode) return;
+  const picks = g.P(ME).fleets.map((f) => [f.type, f.flag]);
+  newGame(seedNow, true, teamSize, gm);
+  g.P(ME).fleets.forEach((f, i) => { g.setType(ME, f.id, picks[i][0]); g.setFlag(ME, f.id, picks[i][1]); });
+  updateSetup(); updateTop(); updateSkills();
+  showTeamSize();
+}
 function setTeamSize(n) {
   n = Math.max(RULES.minTeam, Math.min(RULES.maxTeam, Math.round(n)));
   if (n === teamSize) { showTeamSize(); return; }
@@ -874,7 +892,7 @@ function drawMini(t) {
   // motherships: teammates round, enemies a solid shape of their team
   const big = g.players.length > 60;
   for (const p of g.players) {
-    if (p.id === ME || p.defeated) continue;
+    if (p.id === ME || p.defeated || p.away) continue;
     const col = teamColor(p.team);
     if (ours(p.id)) dot(X(p.x), Y(p.y), big ? 1.3 : 1.8, col, 0.95);
     else miniShape(c, X(p.x), Y(p.y), (near(p) ? 2.6 : big ? 1.5 : 1.9) * k, ENEMY_SHAPE[p.team % ENEMY_SHAPE.length], col);

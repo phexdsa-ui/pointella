@@ -73,7 +73,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 3;
+export const RULES_VERSION = 4;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -125,6 +125,9 @@ export const RULES = Object.freeze({
   monsterR: 150,       // a fleet this close to the monster it was sent to fights it
   monsterBack: 180,    // a beaten monster (and its treasure) comes back after this
   monsterWeak: 1.5,
+  // chill mode (Phex: "just join and be there. no points. just people and (really hard) monsters and
+  // treasures"): monsters this much tougher and harder hitting, and this many times as many. My numbers.
+  chillHp: 4, chillDps: 2.5, chillMonsters: 2,
 });
 
 // What a ship type's effect does t seconds into a battle: on (the visible
@@ -226,8 +229,11 @@ export function createGame(opts = {}) {
   const map = mapFor(opts.teamSize ?? Math.max(RULES.teamSize, biggest));
   const R = map.R, S = map.s, AREA = S * S;
   const rand = rng(opts.seed ?? 7);
+  // mode 'chill': one open world, no clock, no points, no fights between people, empty seats
+  // (away) instead of bots; people take and leave seats any time (g.seat / g.unseat)
+  const chill = opts.mode === 'chill';
   const g = {
-    R, teamSize: map.teamSize, gameS: map.gameS,
+    R, teamSize: map.teamSize, gameS: chill ? Infinity : map.gameS, mode: chill ? 'chill' : 'battle',
     T: 0, over: null, phase: opts.setup ? 'setup' : 'play', events: [], helps: [], rand,
     players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [], monsters: [],
   };
@@ -294,7 +300,7 @@ export function createGame(opts = {}) {
   }
 
   // loose items: one-use skill charges and modifiers, out in the open
-  const LOOSE = ['fortify', 'double', 'mod'];
+  const LOOSE = chill ? ['fortify', 'fortify', 'mod'] : ['fortify', 'double', 'mod'];   // chill: no points, so no 2x
   for (let k = 0, items = Math.max(6, Math.round(RULES.items * AREA)); k < items; k++) {
     const kind = LOOSE[k % 3];
     const at = openSpot(700, R - 300, (x, y) => g.bonuses.every((b) => Math.hypot(b.x - x, b.y - y) > 500));
@@ -310,7 +316,7 @@ export function createGame(opts = {}) {
     const at = openSpot(900, R - 400, (x, y, k) => spawns.every((s) => Math.hypot(s.x - x, s.y - y) > (k < 400 ? RULES.spawnGap : RULES.spawnGap / 2)));
     spawns.push(at);
     const pl = {
-      id: i, team: p.team, bot: !!p.bot, name: p.name ?? `P${i + 1}`,
+      id: i, team: p.team, bot: !chill && !!p.bot, away: chill && !!p.away, name: p.name ?? `P${i + 1}`, treasures: 0, found: {},
       x: at.x, y: at.y,
       hull: RULES.hull, defeated: false, lastStand: 'none', // 'armed' after defeat, 'using' in its first fight, 'spent' (burning)
       reserve: RULES.reserve, points: 0, kills: 0, nextShips: RULES.replenishS,
@@ -335,11 +341,13 @@ export function createGame(opts = {}) {
 
   // ---------- space monsters: out in the open, away from motherships and rings ----------
   const monOff = Math.floor(rand() * MONSTER_IDS.length);
-  for (let k = 0, n = Math.max(3, Math.round(RULES.monsters * AREA)); k < n; k++) {
+  const monHp = (kind) => MONSTERS[kind].hp * (chill ? RULES.chillHp : 1);
+  g.monHp = monHp;
+  for (let k = 0, n = Math.max(3, Math.round(RULES.monsters * AREA)) * (chill ? RULES.chillMonsters : 1); k < n; k++) {
     const at = openSpot(1300, R - 600, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1300)
       && g.bonuses.every((b) => Math.hypot(b.x - x, b.y - y) > 700) && g.monsters.every((m) => Math.hypot(m.x - x, m.y - y) > 1400));
     const kind = MONSTER_IDS[(k + monOff) % MONSTER_IDS.length];
-    g.monsters.push({ id: nextId++, kind, x: at.x, y: at.y, hp: MONSTERS[kind].hp, alive: true, back: 0, by: null });
+    g.monsters.push({ id: nextId++, kind, x: at.x, y: at.y, hp: monHp(kind), alive: true, back: 0, by: null });
   }
 
   // ---------- helpers ----------
@@ -363,7 +371,7 @@ export function createGame(opts = {}) {
     if (battleList !== g.battles || battleLen !== g.battles.length) { battleById.clear(); for (const b of g.battles) battleById.set(b.id, b); battleList = g.battles; battleLen = g.battles.length; }
     return battleById.get(id);
   };
-  const hostile = (a, b) => P(a).team !== P(b).team;
+  const hostile = (a, b) => !chill && P(a).team !== P(b).team;   // chill: nobody fights people
   g.P = P; g.F = F; g.B = B; g.hostile = hostile;
   g.inZone = (x, y) => g.zones.some((z) => Math.hypot(x - z.x, y - z.y) < z.r);
   g.inRock = (x, y, pad = 0) => rocksNow() || rockGrid.each(x, y, MAXROCK + pad, (r) => Math.hypot(x - r.x, y - r.y) < r.r + pad);
@@ -378,6 +386,28 @@ export function createGame(opts = {}) {
     f.x = p.x + Math.cos(a) * 125; f.y = p.y + Math.sin(a) * 125; f.hx = Math.cos(a); f.hy = Math.sin(a);
   }
   function dockAll(p) { for (const f of p.fleets) if (f.state === 'home') dockAt(p, f); }
+
+  // chill: a person takes an empty seat, or leaves it (the server calls these, for everyone at
+  // once; they are not commands from a phone). A seat left empty waits with its fleets at home.
+  g.seat = (pid, name) => {
+    const p = P(pid);
+    if (!chill || !p) return no('not a chill seat');
+    p.away = false; if (name) p.name = name;
+    ev({ type: 'seatIn', pid, team: p.team, x: p.x, y: p.y });
+    return yes({});
+  };
+  g.unseat = (pid) => {
+    const p = P(pid);
+    if (!chill || !p) return no('not a chill seat');
+    p.away = true; p.tpTo = null;
+    for (const f of p.fleets) {
+      f.ships += f.monLost ?? 0; f.monLost = 0;
+      Object.assign(f, { state: 'home', order: null, path: null, mon: null, battle: null, retreat: 0, boostUntil: 0, x: p.x, y: p.y });
+    }
+    dockAll(p);
+    ev({ type: 'seatOut', pid, team: p.team, x: p.x, y: p.y });
+    return yes({});
+  };
 
   // ---------- paths round the rocks (A* on a coarse grid, then straightened) ----------
   const CELL = 80, N = Math.ceil(2 * R / CELL), PAD = 34;
@@ -641,6 +671,7 @@ export function createGame(opts = {}) {
   }
 
   g.shield = (pid) => {
+    if (chill) return no('not in chill mode');
     const p = P(pid);
     if (p.shieldOn) return no('already up');
     if (g.T < p.shieldReady) return no(`ready in ${Math.ceil(p.shieldReady - g.T)} s`);
@@ -656,6 +687,7 @@ export function createGame(opts = {}) {
   }
 
   g.breaker = (pid, tid) => {
+    if (chill) return no('not in chill mode');
     const p = P(pid), t = P(tid);
     if (!t || !hostile(pid, tid)) return no('pick an enemy mothership');
     if (g.T < p.breakerReady) return no(`ready in ${Math.ceil(p.breakerReady - g.T)} s`);
@@ -677,6 +709,7 @@ export function createGame(opts = {}) {
 
   // 2x points for every fight you are in now, or else the next one
   g.double = (pid) => {
+    if (chill) return no('not in chill mode');
     const p = P(pid);
     if (p.double) return no('already on');
     if (p.doubleN <= 0) return no('none left: pick up ×2 on the map');
@@ -689,6 +722,7 @@ export function createGame(opts = {}) {
   };
 
   g.help = (pid, kind, x, y) => {
+    if (chill) return no('not in chill mode');
     const p = P(pid);
     const h = { id: nextId++, from: pid, team: p.team, kind, x: x ?? p.x, y: y ?? p.y, T: g.T };
     g.helps.push(h);
@@ -984,11 +1018,11 @@ export function createGame(opts = {}) {
   function monsters(dt) {
     for (const m of g.monsters) {
       if (!m.alive) {
-        if (g.T >= m.back) { m.alive = true; m.hp = MONSTERS[m.kind].hp; m.by = null; ev({ type: 'monsterBack', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
+        if (g.T >= m.back) { m.alive = true; m.hp = monHp(m.kind); m.by = null; ev({ type: 'monsterBack', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
         continue;
       }
       const units = g.fleets.filter((f) => f.state === 'monster' && f.mon === m.id && f.ships > 0 && !f.battle);
-      if (!units.length) { m.hp = Math.min(MONSTERS[m.kind].hp, m.hp + MONSTERS[m.kind].hp * 0.02 * dt); continue; }   // it heals when left alone
+      if (!units.length) { m.hp = Math.min(monHp(m.kind), m.hp + monHp(m.kind) * 0.02 * dt); continue; }   // it heals when left alone
       const M = MONSTERS[m.kind];
       // the fleets hit it
       for (const u of units) {
@@ -1001,8 +1035,15 @@ export function createGame(opts = {}) {
       if (m.hp <= 0) {
         m.hp = 0; m.alive = false; m.back = g.T + RULES.monsterBack;
         const p = P(m.by);
-        p.points += M.pts;
-        ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: M.pts, x: m.x, y: m.y });
+        if (chill) {
+          // no points: everyone who fought it gets its treasure for their collection
+          const who = [...new Set(units.map((u) => u.owner))];
+          for (const id of who) { const q = P(id); q.treasures++; q.found[m.kind] = (q.found[m.kind] ?? 0) + 1; }
+          ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: 0, who, x: m.x, y: m.y });
+        } else {
+          p.points += M.pts;
+          ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: M.pts, x: m.x, y: m.y });
+        }
         for (const u of units) leaveMonster(u);
         continue;
       }
@@ -1011,7 +1052,7 @@ export function createGame(opts = {}) {
       for (const u of units) {
         const share = u === big ? 0.6 : 0.4 / Math.max(1, units.length - 1);
         const def = effectNow(u, g.T).def * (g.T < P(u.owner).fortifyUntil ? RULES.fortify : 1) * (hasFlag(u, 'guard', g.T) ? RULES.guard : 1);
-        u.dmg += M.dps * dt * (units.length === 1 ? 1 : share) * def;
+        u.dmg += M.dps * (chill ? RULES.chillDps : 1) * dt * (units.length === 1 ? 1 : share) * def;
         const hp = TYPES[u.type].hp;
         while (u.dmg >= hp && u.ships > 0) { u.dmg -= hp; u.ships--; u.monLost = (u.monLost ?? 0) + 1; }
         // beaten (half gone): home, whole again there
@@ -1027,6 +1068,7 @@ export function createGame(opts = {}) {
     for (const p of g.players) {
       if (p.tpTo && g.T >= p.tpTo.at) teleportNow(p);
       if (p.shieldOn && g.T >= p.shieldUntil) dropShield(p, 'time');
+      if (p.away) continue;   // an empty seat waits, as it is
       if (!p.defeated && g.T >= p.nextShips) { p.reserve += RULES.replenishN; p.nextShips += RULES.replenishS; ev({ type: 'ships', pid: p.id, x: p.x, y: p.y, team: p.team, n: RULES.replenishN }); }
       // docked fleets fill up from the reserve
       for (const f of p.fleets) {
@@ -1070,8 +1112,8 @@ export function createGame(opts = {}) {
       if (f.state !== 'move' && f.state !== 'hold') continue;
       bonusGrid.each(f.x, f.y, RULES.pickupR, (b) => { if (b.active && Math.hypot(f.x - b.x, f.y - b.y) < RULES.pickupR) pickup(f, b); return false; });
     }
-    // the end: one team still standing, or the clock
-    if (!g.over) {
+    // the end: one team still standing, or the clock (a chill world never ends)
+    if (!g.over && !chill) {
       const alive = new Set(g.players.filter((p) => !p.defeated).map((p) => p.team));
       if (alive.size <= 1 || g.T >= g.gameS) {
         const rank = TEAMS.map((t) => ({ team: t.id, points: g.teamPoints(t.id), alive: alive.has(t.id) }))
