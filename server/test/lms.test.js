@@ -264,7 +264,7 @@ test('team chat reaches the team, and only the team', () => {
   bob.say({ t: 'team', team });
   ann.say({ t: 'go' });
   ann.say({ t: 'say', text: '  attack\n<b>Rose</b>\u202e now ' });
-  assert.deepEqual(bob.last('chat'), { t: 'chat', pid: ann.pid, name: 'Ann', text: 'attack <b>Rose</b> now' });
+  assert.deepEqual(bob.last('chat'), { t: 'chat', to: 'team', pid: ann.pid, name: 'Ann', text: 'attack <b>Rose</b> now' });
   assert.ok(ann.last('chat'), 'you see your own line');
   assert.equal(eve.last('chat'), undefined, 'the other team hears nothing');
   for (const text of ['', '   ', null, 5, {}]) ann.say({ t: 'say', text });
@@ -272,6 +272,24 @@ test('team chat reaches the team, and only the team', () => {
   assert.equal(bob.got.filter((m) => m.t === 'chat').length, MAX_CHAT);
   assert.match(ann.last('no').why, /Slow down/);
   assert.equal(cleanText('😀'.repeat(200)), '😀'.repeat(140));
+});
+
+test('match chat reaches everyone in the match, and nobody outside it', () => {
+  const lobby = createLobby({ seed: () => 5 });
+  const ann = phone(lobby, { size: 4, ask: { t: 'make' } }), { code } = ann.last('room');
+  const eve = phone(lobby, { name: 'Eve', ask: { t: 'join', code } }), out = phone(lobby, { name: 'Out' });
+  assert.notEqual(ann.g.P(ann.pid).team, ann.g.P(eve.pid).team);
+  ann.say({ t: 'say', text: 'good luck all', to: 'match' });   // in the room already, before the start
+  assert.deepEqual(eve.last('chat'), { t: 'chat', to: 'match', pid: ann.pid, name: 'Ann', text: 'good luck all' });
+  assert.equal(ann.last('chat').to, 'match');
+  ann.say({ t: 'go' });
+  eve.say({ t: 'say', text: 'you too', to: 'match' });
+  assert.equal(ann.last('chat').text, 'you too');
+  assert.equal(out.last('chat'), undefined);
+  ann.say({ t: 'say', text: 'secret', to: 'everyone' });
+  assert.equal(eve.last('chat').text, 'you too', 'anything else is for the team');
+  for (let i = 0; i < 10; i++) ann.say({ t: 'say', text: `x${i}`, to: i % 2 ? 'match' : 'team' });
+  assert.equal(ann.got.filter((m) => m.t === 'chat' && m.pid === ann.pid).length, MAX_CHAT, 'one limit for both');
 });
 
 test('names', () => {

@@ -5,7 +5,7 @@
 //   onLobby(matches)    in no match: the open ones [{ id, size, people, min }] (min: minutes played, null: filling)
 //   net.quick(name, size)  net.make(name, size)  net.join(name, { id } or { code })
 //   onStart(net)        in a match, or at another seat of it: net.g is the game, net.pid your seat
-//   onChat({ pid, name, text })   a line from your team (your own too)
+//   onChat({ to, pid, name, text })   a chat line (your own too); to: 'match', from anyone in it, or 'team'
 //   onSeat(p, was)      a person took or lost seat p; was: { name, bot } before
 //   onSay(text)         something for the player to read
 //   onLost(why)         it is over for good (wrong version, server full)
@@ -14,7 +14,7 @@
 //   net.rate()          how fast to play: a little faster when ticks pile up
 //   net.room            { code, host } code: null in a quick match; host: the seat that starts it
 //   net.left()          seconds until the match starts, null: when the host says so
-//   net.chat(text)      to your team; false: not connected
+//   net.chat(text, to)  to: 'match', everyone in it, or 'team' (the default); false: not connected
 //   net.go()  net.team(t)  net.again()  net.leave()   leave: back to the lobby
 //   net.close()         hang up; the seat stays yours for a while
 //
@@ -94,7 +94,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     quick(name, size) { say({ t: 'quick', name, size }); },
     make(name, size) { say({ t: 'make', name, size }); },
     join(name, which) { say({ t: 'join', name, ...which }); },
-    chat(text) { const up = ws?.readyState === 1; say({ t: 'say', text }); return up; },
+    chat(text, to = 'team') { const up = ws?.readyState === 1; say({ t: 'say', text, to }); return up; },
     team(team) { say({ t: 'team', team }); },
     again() { const up = ws?.readyState === 1; say({ t: 'again' }); return up; },   // false: not connected
     go() { say({ t: 'go' }); },
