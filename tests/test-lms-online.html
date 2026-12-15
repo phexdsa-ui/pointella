@@ -379,7 +379,10 @@ try {
     const dan = other(); dan.say({ t: 'chill', name: 'Dan' });
     fr.contentDocument.querySelector('#tabs [data-tab="online"]').click();
     await until(() => P.conn && $f('netSay').textContent === '');
-    P.conn.chill('Ann');
+    // what the person does: the Chill world button, which says who is there
+    check('the Online tab shows Chill world, with how many are there', await until(() => !$f('netChill').hidden && /1 person there/.test($f('netChill').textContent)), $f('netChill').textContent);
+    $f('netName').value = 'Ann';
+    await tap($f('netChill'), { win: fr.contentWindow });
     await until(() => P.net && P.running);
     const world = lobby.matches[0].g;
     check('you are in at once, with who is there: no setup, no bots', P.net.mode === 'chill' && P.running && P.g.mode === 'chill' && P.g.P(P.ME).name === 'Ann' && P.g.P(dan.pid).away === false && P.g.players.filter((p) => !p.away).length === 2 && lobby.matches.length === 1);
