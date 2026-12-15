@@ -118,9 +118,10 @@ export function createMatch({ size, seed, code = null, mode = null, from = null 
       }
       s.gone = 0;
       if (s.send && s.send !== send) s.send(JSON.stringify({ t: 'moved' }));
-      s.send = send;
       const p = g.P(s.pid);
       if (chill) { if (p.away) g.seat(p.id, name ?? p.name); } else { p.bot = false; if (name) p.name = name; }
+      flush();   // what came before is in the state this phone starts from
+      s.send = send;
       start(s);
       return true;
     },

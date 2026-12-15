@@ -393,6 +393,8 @@ export function createGame(opts = {}) {
     const p = P(pid);
     if (!chill || !p) return no('not a chill seat');
     p.away = false; if (name) p.name = name;
+    // whoever sat here before: their collection goes, and no ships have piled up while it was empty
+    p.treasures = 0; p.found = {}; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
     ev({ type: 'seatIn', pid, team: p.team, x: p.x, y: p.y });
     return yes({});
   };
