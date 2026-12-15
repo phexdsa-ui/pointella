@@ -5,27 +5,38 @@
 // for the selected fleets (or, with a skill waiting for a spot, uses it).
 // Sidebar: tap a fleet's disc to select it (several at once), All selects
 // every fleet that can fly; ⚡ boost, ⤺ retreat; hold a disc at home to
-// change its ship type.
+// change its ship type. Speeding up: ⚡ by a fleet, the ⚡ under All (every
+// selected fleet that flies, or all of them), or a double tap on a fleet (its
+// disc or the fleet on the map).
+// Setup (the start screen): each fleet's ship type and flagship, picked with
+// a tap on its pills, before the game begins.
 //
-// ?test: no start screen, seed 7, window.__lms = { g, bots, view, ui }.
+// ?test: no start screen, seed 7, window.__lms = { g, bots, view, ui, TICK, drawBetween, ... }.
+// ?test&setup: the same, but with the setup screen.
 // ?seed=N picks the map's seed.
 
-import { createGame, TYPES, TYPE_IDS, TEAMS, RULES } from './rules.js';
+import { createGame, mapFor, TYPES, TYPE_IDS, TEAMS, RULES, FLAGS, FLAG_IDS } from './rules.js';
 import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
+import { drawFleetPreview, FLAG_COLOUR } from './looks.js';
+import { BRAND } from '../../ui/brand.js';
 
 const q = new URLSearchParams(location.search);
 const TEST = q.has('test');
+const SETUP = !TEST || q.has('setup');
 const $ = (id) => document.getElementById(id);
 const ME = 0;
+const MAX_Z = 2.2;   // close enough to see the hi-res ships
 
 let g, bots, view;
 let running = false, mode = null, speed = 1;
 let hintTimer = 0;
 const seenHelp = new Set();
 
-function newGame(seed) {
-  g = createGame({ seed });
+let teamSize = RULES.teamSize, seedNow = 0;
+function newGame(seed, setup = SETUP, size = teamSize) {
+  seedNow = seed; teamSize = size;
+  g = createGame({ seed, setup, teamSize: size });
   bots = createBots(g);
   if (view) { const cam = view.cam; view = createView($('map'), g, { me: ME }); Object.assign(view.cam, cam); } else view = createView($('map'), g, { me: ME });
   view.field.wipe(1);
@@ -34,6 +45,8 @@ function newGame(seed) {
   mode = null;
   seenHelp.clear();
   $('asks').replaceChildren();
+  buildSetup();
+  showTeamSize();
   if (window.__lms) Object.assign(window.__lms, { g, bots, view });
 }
 
@@ -41,8 +54,8 @@ function focusHome() {
   const me = g.P(ME);
   view.resize();
   const { W, H } = view.size;
-  view.cam.x = me.x * 0.85; view.cam.y = me.y * 0.85;
-  view.cam.z = Math.min(W, H) / 1500;
+  view.cam.x = me.x; view.cam.y = me.y;   // your station in the middle
+  view.cam.z = Math.min(W, H) / 1100;
 }
 
 // ---------- hint pill ----------
@@ -71,9 +84,13 @@ function buildSide() {
     disc.addEventListener('pointerdown', () => {
       held = setTimeout(() => { held = 'done'; cycleType(f); }, 550);
     });
+    let lastUp = 0;
     const up = () => {
       if (held === 'done') { held = null; return; }
       clearTimeout(held); held = null;
+      const now = performance.now();
+      if (now - lastUp < 350 && f.state !== 'home') { lastUp = 0; toggle(f); boostFleets([f]); return; }   // double tap: speed up
+      lastUp = now;
       toggle(f);
     };
     disc.addEventListener('pointerup', up);
@@ -84,6 +101,21 @@ function buildSide() {
   }
   updateSide();
 }
+// speed up these fleets, the ones that fly
+function boostFleets(list) {
+  const flying = list.filter((f) => f.state === 'move' || f.state === 'hold');
+  if (!flying.length) { hint('Speed up: no fleet is flying'); return 0; }
+  const ok = flying.filter((f) => g.boost(ME, f.id).ok);
+  if (ok.length) hint(ok.length === 1 ? `Fleet ${ok[0].idx + 1}: speed up` : `${ok.length} fleets speed up`);
+  else { const f = flying[0]; hint(`Speed up ready in ${Math.ceil(f.boostReady - g.T)} s`); }
+  updateSide();
+  return ok.length;
+}
+$('boostAll').addEventListener('click', () => {
+  const mine = g.P(ME).fleets;
+  boostFleets(view.selected.size ? mine.filter((f) => view.selected.has(f.id)) : mine);
+});
+
 function toggle(f) {
   if (view.selected.has(f.id)) view.selected.delete(f.id); else view.selected.add(f.id);
   if (view.selected.size) hint(`${view.selected.size} selected: tap the map`, 1600);
@@ -142,8 +174,8 @@ $('sk-breaker').addEventListener('click', () => {
   if (g.T < p.breakerReady) { hint(`Shieldbreaker ready in ${Math.ceil(p.breakerReady - g.T)} s`); return; }
   setMode('breaker', 'Tap a shielded enemy mothership');
 });
-$('sk-fortify').addEventListener('click', () => { const r = g.fortify(ME); hint(r.ok ? `Fortify: your fleets take half the damage for ${RULES.fortifyS} s` : `Fortify: ${r.why}`, 3000); });
-$('sk-double').addEventListener('click', () => { const r = g.double(ME); hint(r.ok ? (r.now ? `2x points in your ${r.now} fight${r.now > 1 ? 's' : ''}` : '2x points in your next fight') : `2x: ${r.why}`, 3000); });
+$('sk-fortify').addEventListener('click', () => { const r = g.fortify(ME); hint(r.ok ? `Fortify: your fleets take half the damage for ${RULES.fortifyS} s` : `Fortify: ${r.why}`, 3000); updateSkills(); });
+$('sk-double').addEventListener('click', () => { const r = g.double(ME); hint(r.ok ? (r.now ? `2x points in your ${r.now} fight${r.now > 1 ? 's' : ''}` : '2x points in your next fight') : `2x: ${r.why}`, 3000); updateSkills(); });
 $('sk-help').addEventListener('click', () => setMode('help', 'Tap your mothership (defend me) or a target (attack there)'));
 let wide = false;
 $('sk-view').addEventListener('click', () => { wide = !wide; if (wide) view.fit(); else focusHome(); });
@@ -159,15 +191,19 @@ function updateSkills() {
   cd('sk-breaker', p.breakerReady, RULES.breakerCd);
   if (p.shieldOn) { $('sk-shield').querySelector('small').textContent = Math.ceil(p.shieldUntil - g.T); $('sk-shield').style.background = ''; } else cd('sk-shield', p.shieldReady, RULES.shieldCd);
   $('sk-shield').classList.toggle('live', p.shieldOn);
-  $('sk-fortify').classList.toggle('used', p.fortifyUsed && g.T >= p.fortifyUntil);
+  $('sk-fortify').classList.toggle('used', p.fortifyN <= 0 && g.T >= p.fortifyUntil);
   $('sk-fortify').classList.toggle('live', g.T < p.fortifyUntil);
-  $('sk-double').classList.toggle('used', p.doubleUsed && !p.double);
+  $('sk-fortify').querySelector('small').textContent = `${p.fortifyN}x`;
+  $('sk-double').classList.toggle('used', p.doubleN <= 0 && !p.double);
   $('sk-double').classList.toggle('live', !!p.double);
+  $('sk-double').querySelector('small').textContent = `${p.doubleN}x`;
+  const fl = g.fleets.filter((f) => f.owner === ME && (f.state === 'move' || f.state === 'hold'));
+  $('boostAll').disabled = !fl.length;
 }
 
 // ---------- top bar ----------
 function updateTop() {
-  const left = Math.max(0, RULES.gameS - g.T);
+  const left = Math.max(0, g.gameS - g.T);
   $('clock').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
   const mine = g.P(ME).team;
   const html = TEAMS.filter((t) => g.players.some((p) => p.team === t.id)).map((t) => {
@@ -186,6 +222,7 @@ function updateAsks() {
     seenHelp.add(h.id);
     if (h.from === ME || h.team !== g.P(ME).team) continue;
     const who = g.P(h.from);
+    while ($('asks').children.length >= 3) $('asks').firstElementChild.remove();   // a big team asks a lot: the newest three
     const el = document.createElement('div');
     el.className = 'pt-toast ask';
     el.innerHTML = `<span class="pt-mood" style="color:${teamColor(who.team)}"></span><span>${who.name}: ${h.kind === 'defend' ? 'help, we are attacked!' : 'attack with us!'}</span><button class="pt-btn primary">Send</button>`;
@@ -220,6 +257,7 @@ export function targetAt(w) {
   if (bonus) return { kind: 'bonus', id: bonus.id };
   return { kind: 'point', x: w.x, y: w.y };
 }
+const lastOwnTap = { id: null, t: 0 };
 const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', point: 'flying there' };
 
 function tapMap(sx, sy) {
@@ -244,9 +282,17 @@ function tapMap(sx, sy) {
     setMode(null);
     return;
   }
-  // own fleet out on the map: select it
+  // own fleet out on the map: select it; a double tap speeds it up
   const own = nearest(g.fleets.filter((f) => f.owner === ME && f.state !== 'home' && f.ships > 0), w, Math.max(50, 24 / view.cam.z));
-  if (own && !view.selected.size) { toggle(own); return; }
+  const now = performance.now();
+  if (own && lastOwnTap.id === own.id && now - lastOwnTap.t < 350) {
+    lastOwnTap.id = null;
+    if (!view.selected.has(own.id)) toggle(own);
+    boostFleets([own]);
+    return;
+  }
+  lastOwnTap.id = own?.id ?? null; lastOwnTap.t = now;
+  if (own && (!view.selected.size || view.selected.has(own.id))) { if (!view.selected.has(own.id)) toggle(own); else hint(`Fleet ${own.idx + 1} selected: tap again quickly to speed up`, 1600); return; }
   if (!view.selected.size) {
     const meMs = g.P(ME);
     if (Math.hypot(w.x - meMs.x, w.y - meMs.y) < Math.max(90, 26 / view.cam.z)) { $('all').click(); return; }
@@ -275,7 +321,7 @@ canvas.addEventListener('pointermove', (e) => {
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pinch && pts.size >= 2) {
     const [a, b] = [...pts.values()];
-    view.cam.z = Math.max(view.minZ(), Math.min(0.8, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
+    view.cam.z = Math.max(view.minZ(), Math.min(MAX_Z, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
   } else if (pan) {
     const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
     if (Math.hypot(dx, dy) > 8) pan.moved = true;
@@ -293,14 +339,243 @@ canvas.addEventListener('pointercancel', lift);
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
   const before = view.toWorld(e.clientX, e.clientY);
-  view.cam.z = Math.max(view.minZ(), Math.min(0.8, view.cam.z * Math.exp(-e.deltaY * 0.0015)));
+  view.cam.z = Math.max(view.minZ(), Math.min(MAX_Z, view.cam.z * Math.exp(-e.deltaY * 0.0015)));
   const after = view.toWorld(e.clientX, e.clientY);
   view.cam.x += before.x - after.x; view.cam.y += before.y - after.y;
   clampCam();
 }, { passive: false });
 function clampCam() {
-  const r = Math.hypot(view.cam.x, view.cam.y), max = RULES.mapR;
+  const r = Math.hypot(view.cam.x, view.cam.y), max = g.R;
   if (r > max) { view.cam.x *= max / r; view.cam.y *= max / r; }
+}
+
+// ---------- the setup: each fleet's type and flagship ----------
+// Every row shows its fleet alive in a little tile (ships and flagship, hi-res);
+// the fleet last touched flies big in the preview. The type pill cycles; the
+// flagship pill opens a picker with all five flagships alive.
+let setupFocus = 0, pickFor = null;
+const tiles = [];   // { canvas, type(), flag(), big }
+function tile(canvas, type, flag) { tiles.push({ canvas, type, flag }); return canvas; }
+function buildSetup() {
+  const box = $('setup');
+  if (!box) return;
+  box.replaceChildren();
+  tiles.length = 0;
+  for (const f of g.P(ME).fleets) {
+    const row = document.createElement('div');
+    row.className = 'srow';
+    row.dataset.fid = f.id;
+    row.innerHTML = `<span class="no">${f.idx + 1}</span><canvas class="tile"></canvas><button class="pt-chip ty"></button><button class="pt-chip fg"></button>`;
+    tile(row.querySelector('canvas'), () => f.type, () => f.flag);
+    row.querySelector('canvas').addEventListener('click', () => { setupFocus = f.idx; updateSetup(); });
+    row.querySelector('.ty').addEventListener('click', () => {
+      g.setType(ME, f.id, TYPE_IDS[(TYPE_IDS.indexOf(f.type) + 1) % TYPE_IDS.length]);
+      setupFocus = f.idx; updateSetup();
+    });
+    row.querySelector('.fg').addEventListener('click', () => { setupFocus = f.idx; updateSetup(); openPick(f); });
+    box.append(row);
+  }
+  tile($('hero'), () => g.P(ME).fleets[setupFocus].type, () => g.P(ME).fleets[setupFocus].flag);
+  // the flagship picker
+  const grid = $('pickGrid');
+  grid.replaceChildren();
+  for (const id of FLAG_IDS) {
+    const b = document.createElement('button');
+    b.className = 'pick';
+    b.dataset.flag = id;
+    b.innerHTML = `<canvas></canvas><b style="color:${FLAG_COLOUR[id]}">${FLAGS[id].icon} ${FLAGS[id].name}</b><span>${FLAGS[id].about}</span>`;
+    tile(b.querySelector('canvas'), () => (pickFor ? pickFor.type : 'dart'), () => id).pick = true;
+    b.addEventListener('click', () => {
+      if (pickFor) g.setFlag(ME, pickFor.id, id);
+      closePick();
+    });
+    grid.append(b);
+  }
+  updateSetup();
+}
+function openPick(f) {
+  pickFor = f;
+  $('pickTitle').textContent = `FLEET ${f.idx + 1} · FLAGSHIP`;
+  for (const b of document.querySelectorAll('#pickGrid .pick')) b.classList.toggle('on', b.dataset.flag === f.flag);
+  $('pick').hidden = false;
+}
+function closePick() { $('pick').hidden = true; pickFor = null; updateSetup(); }
+$('pick').addEventListener('click', (e) => { if (e.target === $('pick')) closePick(); });
+function updateSetup() {
+  for (const f of g.P(ME).fleets) {
+    const row = document.querySelector(`#setup .srow[data-fid="${f.id}"]`);
+    if (!row) continue;
+    row.querySelector('.ty').textContent = `${TYPES[f.type].icon} ${TYPES[f.type].name}`;
+    const fg = row.querySelector('.fg');
+    fg.textContent = `${FLAGS[f.flag].icon} ${FLAGS[f.flag].name}`;
+    fg.style.color = FLAG_COLOUR[f.flag];
+    row.classList.toggle('on', f.idx === setupFocus);
+  }
+  const f = g.P(ME).fleets[setupFocus];
+  $('setupAbout').innerHTML = `<b>Fleet ${f.idx + 1}:</b> ${TYPES[f.type].about} <b>${FLAGS[f.flag].icon} ${FLAGS[f.flag].name}:</b> ${FLAGS[f.flag].about}`;
+  updateSide();
+}
+// the tiles, drawn while the setup shows (every other frame: they are many dots)
+let tileFrame = 0;
+function drawTiles(t) {
+  if ($('start').hidden || (tileFrame++ & 1)) return;
+  const col = teamColor(g.P(ME).team), dpr = Math.min(2, window.devicePixelRatio || 1);
+  for (const tl of tiles) {
+    if (tl.pick && $('pick').hidden) continue;
+    const c = tl.canvas, w = c.clientWidth, h = c.clientHeight;
+    if (!w || !h) continue;
+    if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const x = c.getContext('2d');
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.fillStyle = '#05070f'; x.fillRect(0, 0, w, h);
+    drawFleetPreview(x, w, h, t, tl.type(), tl.flag(), col, c === $('hero') ? 10 : 7);
+  }
+}
+
+// ---------- how many a team (Phex: "player numbers per team choseable from 2 - 100 and the map size being adjusted accordingly") ----------
+function showTeamSize() {
+  const m = mapFor(teamSize);
+  $('teamN').value = String(teamSize);
+  $('teamNOut').textContent = teamSize;
+  $('teamAbout').textContent = `${teamSize * 4} motherships · map ${(m.R * 2 / 1000).toFixed(1)}k across${m.s !== 1 ? ` (×${(m.s).toFixed(1)})` : ''} · ${Math.round(m.gameS / 60)} min`;
+}
+function setTeamSize(n) {
+  n = Math.max(RULES.minTeam, Math.min(RULES.maxTeam, Math.round(n)));
+  if (n === teamSize) { showTeamSize(); return; }
+  const picks = g.P(ME).fleets.map((f) => [f.type, f.flag]);
+  newGame(seedNow, true, n);
+  g.P(ME).fleets.forEach((f, i) => { g.setType(ME, f.id, picks[i][0]); g.setFlag(ME, f.id, picks[i][1]); });
+  updateSetup(); updateTop(); updateSkills();
+  showTeamSize();
+}
+$('teamN').addEventListener('input', () => { $('teamNOut').textContent = $('teamN').value; $('teamAbout').textContent = `${$('teamN').value * 4} motherships`; });
+$('teamN').addEventListener('change', () => setTeamSize(Number($('teamN').value)));
+$('teamMinus').addEventListener('click', () => setTeamSize(teamSize - 1));
+$('teamPlus').addEventListener('click', () => setTeamSize(teamSize + 1));
+
+// ---------- the camera: your station, the last ask ----------
+$('cam-home').addEventListener('click', () => { focusHome(); hint('Your mothership', 1200); });
+$('cam-target').addEventListener('click', () => {
+  const mine = g.P(ME).team;
+  const h = [...g.helps].reverse().find((x) => x.team === mine);
+  if (!h) { hint('No attack or defense ask yet'); return; }
+  view.cam.x = h.x; view.cam.y = h.y;
+  view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1400);
+  const who = g.P(h.from);
+  hint(`${h.from === ME ? 'Your' : `${who.name}'s`} ${h.kind === 'defend' ? 'defense' : 'attack'} ask`, 1600);
+});
+
+// ---------- the minimap: the whole round map in a corner ----------
+// (Phex: "i guess we need a minimap") Motherships by team colour (yours blue
+// and bigger, beaten ones hollow), your fleets, battles, the team's last ask
+// and the camera's view as a dotted box. Tap or drag on it to look there.
+const MC = BRAND.color;
+const mini = $('minimap'), mctx = mini.getContext('2d');
+let miniDrag = false;
+function miniSize() {
+  const css = mini.clientWidth || 112, dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (mini.width !== Math.round(css * dpr)) { mini.width = mini.height = Math.round(css * dpr); }
+  return { css, k: mini.width / css };
+}
+// a spot on the minimap (css px from its corner) to a spot on the map
+function miniToWorld(mx, my) {
+  const { css } = miniSize(), r = css / 2 - 4, s = g.R / r;
+  let x = (mx - css / 2) * s, y = (my - css / 2) * s;
+  const d = Math.hypot(x, y);
+  if (d > g.R) { x *= g.R / d; y *= g.R / d; }
+  return { x, y };
+}
+function miniLook(e) {
+  const b = mini.getBoundingClientRect(), w = miniToWorld(e.clientX - b.left - mini.clientLeft, e.clientY - b.top - mini.clientTop);
+  view.cam.x = w.x; view.cam.y = w.y; clampCam();
+}
+mini.addEventListener('pointerdown', (e) => { e.stopPropagation(); miniDrag = true; mini.setPointerCapture?.(e.pointerId); miniLook(e); });
+mini.addEventListener('pointermove', (e) => { if (miniDrag) miniLook(e); });
+mini.addEventListener('pointerup', () => { miniDrag = false; });
+mini.addEventListener('pointercancel', () => { miniDrag = false; });
+function drawMini(t) {
+  const { css, k } = miniSize(), c = mctx, r = css / 2 - 4, s = r / g.R, o = css / 2;
+  const X = (x) => (o + x * s) * k, Y = (y) => (o + y * s) * k;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, mini.width, mini.height);
+  const dot = (x, y, rad, col, a = 1) => { c.globalAlpha = a; c.fillStyle = col; c.beginPath(); c.arc(x, y, rad * k, 0, 7); c.fill(); };
+  // the ground and its rim, in dots
+  c.globalAlpha = 0.9; c.fillStyle = MC['night-800']; c.beginPath(); c.arc(o * k, o * k, r * k, 0, 7); c.fill();
+  for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2 + t * 0.05; dot((o + Math.cos(a) * r) * k, (o + Math.sin(a) * r) * k, 0.9, MC['rim-strong'], 0.9); }
+  // the no-teleport rings, faint
+  const ring = (x, y, rr, n, col, a, sz = 0.6) => { for (let i = 0; i < n; i++) { const q = i / n * 6.283; dot(x + Math.cos(q) * rr * k, y + Math.sin(q) * rr * k, sz, col, a); } };
+  for (const z of g.zones) ring(X(z.x), Y(z.y), Math.max(2, z.r * s), 10, MC['mood-amber'], 0.45);
+  // battles: a white dot that throbs
+  for (const b of g.battles) dot(X(b.x), Y(b.y), 1.6 + 0.6 * Math.sin(t * 6), '#eaf0ff', 0.85);
+  // motherships
+  const big = g.players.length > 60;
+  for (const p of g.players) {
+    if (p.id === ME) continue;
+    const col = teamColor(p.team), rad = big ? 1.2 : 2;
+    if (p.defeated) { c.globalAlpha = 0.6; c.strokeStyle = col; c.lineWidth = 0.8 * k; c.beginPath(); c.arc(X(p.x), Y(p.y), rad * k, 0, 7); c.stroke(); }
+    else dot(X(p.x), Y(p.y), rad, col, 0.95);
+  }
+  // your fleets out on the map
+  for (const f of g.fleets) if (f.owner === ME && f.state !== 'home' && f.ships > 0) dot(X(f.x), Y(f.y), 1.3, MC.dot, 0.9);
+  // the team's last ask
+  const team = g.P(ME).team, h = [...g.helps].reverse().find((x) => x.team === team);
+  if (h) ring(X(h.x), Y(h.y), 4 + Math.sin(t * 4), 8, MC['mood-amber'], 0.9, 0.8);
+  // you
+  const me = g.P(ME);
+  c.shadowColor = MC.dot; c.shadowBlur = 6 * k;
+  dot(X(me.x), Y(me.y), 3, MC.dot, 1);
+  c.shadowBlur = 0;
+  // the camera's view, a box of dots
+  const a = view.toWorld(0, 0), b = view.toWorld(view.size.W, view.size.H);
+  const x0 = Math.max(X(a.x), 0), y0 = Math.max(Y(a.y), 0), x1 = Math.min(X(b.x), mini.width), y1 = Math.min(Y(b.y), mini.height);
+  if (x1 - x0 < mini.width * 0.95 || y1 - y0 < mini.height * 0.95) {
+    const step = 4 * k;
+    for (let x = x0; x <= x1; x += step) { dot(x, y0, 0.7, MC.ink, 0.8); dot(x, y1, 0.7, MC.ink, 0.8); }
+    for (let y = y0; y <= y1; y += step) { dot(x0, y, 0.7, MC.ink, 0.8); dot(x1, y, 0.7, MC.ink, 0.8); }
+  }
+  c.globalAlpha = 1;
+}
+
+// ---------- ⚡ on the track: speed up and the arrival time, per flying fleet ----------
+// (Phex: "wherever i tap a speed icon with the fleet number is placed on the track
+// close", "arrival time needs to be shown per icon")
+function updateTracks() {
+  const box = $('tracks');
+  const placed = [];   // fleets flying together: their ⚡ step aside instead of piling up
+  for (const f of g.P(ME).fleets) {
+    let b = box.querySelector(`.trk[data-fid="${f.id}"]`);
+    const show = f.state === 'move' && f.ships > 0 && f.retreat <= 0;
+    if (!show) { if (b) b.hidden = true; continue; }
+    if (!b) {
+      b = document.createElement('button');
+      b.className = 'trk';
+      b.dataset.fid = f.id;
+      b.innerHTML = '<span class="bz">⚡</span><b></b><i></i><span class="cd"></span>';
+      b.addEventListener('pointerdown', (e) => e.stopPropagation());
+      b.addEventListener('click', () => {
+        const r = g.boost(ME, f.id);
+        hint(r.ok ? `Fleet ${f.idx + 1}: speed up` : `Fleet ${f.idx + 1}: ${r.why}`);
+      });
+      box.append(b);
+    }
+    b.hidden = false;
+    // on the track, a little ahead of the fleet
+    const next = f.path?.[0] ?? (f.order?.x != null ? f.order : f);   // a new order gets its path on the next tick
+    const fs = view.toScreen(f.x, f.y), ns = view.toScreen(next.x, next.y);
+    let dx = ns.x - fs.x, dy = ns.y - fs.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+    const ahead = Math.min(l, 52);
+    let px = fs.x + dx * ahead, py = fs.y + dy * ahead;
+    for (let k = 0; k < 5 && placed.some((q) => Math.abs(q.x - px) < 70 && Math.abs(q.y - py) < 32); k++) { px += -dy * 34; py += dx * 34; }
+    placed.push({ x: px, y: py });
+    b.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(-50%, -50%)`;
+    b.querySelector('b').textContent = f.idx + 1;
+    const eta = g.eta(f);
+    b.querySelector('i').textContent = eta == null ? '' : eta < 60 ? `${Math.ceil(eta)}s` : `${Math.floor(eta / 60)}:${String(Math.ceil(eta % 60)).padStart(2, '0')}`;
+    const left = Math.max(0, f.boostReady - g.T) / RULES.boostCd;
+    b.querySelector('.cd').style.setProperty('--left', left.toFixed(3));
+    b.classList.toggle('on', g.T < f.boostUntil);
+    b.classList.toggle('wait', left > 0 && g.T >= f.boostUntil);
+  }
 }
 
 // ---------- start, end, the loop ----------
@@ -318,37 +593,95 @@ function showEnd() {
   $('end').hidden = false;
 }
 let lastT = 0, sideT = 0, ended = false;
+// The rules run at a fixed 20 Hz (the step the tests use), not once per drawn
+// frame: at 100 a team, ticking at 60 Hz cost a phone most of its frame.
+// Between ticks the fleets are drawn where they would be (interpolated).
+export const TICK = 0.05;
+let acc = 0, prevX = new Float32Array(0), prevY = new Float32Array(0);
+const JUMP = 400;   // a teleport or a retreat home: drawn where it lands, not slid
+function snapFleets() {
+  const fl = g.fleets;
+  if (prevX.length !== fl.length) { prevX = new Float32Array(fl.length); prevY = new Float32Array(fl.length); }
+  for (let i = 0; i < fl.length; i++) { prevX[i] = fl[i].x; prevY[i] = fl[i].y; }
+}
+// moves every fleet to its drawn spot, runs draw(), puts them back
+function drawBetween(draw) {
+  const fl = g.fleets, a = acc / TICK;
+  if (!running || prevX.length !== fl.length || a >= 1) { draw(); return; }
+  const tx = new Float32Array(fl.length), ty = new Float32Array(fl.length);
+  for (let i = 0; i < fl.length; i++) {
+    const f = fl[i]; tx[i] = f.x; ty[i] = f.y;
+    if (Math.abs(f.x - prevX[i]) + Math.abs(f.y - prevY[i]) < JUMP) { f.x = prevX[i] + (f.x - prevX[i]) * a; f.y = prevY[i] + (f.y - prevY[i]) * a; }
+  }
+  try { draw(); } finally { for (let i = 0; i < fl.length; i++) { fl[i].x = tx[i]; fl[i].y = ty[i]; } }
+}
 function loop(now) {
   const dt = Math.min(0.1, (now - (lastT || now)) / 1000);
   lastT = now;
   if (running) {
-    g.step(dt * speed);
-    bots.step(dt * speed);
+    acc = Math.min(acc + dt * speed, 1);
+    while (acc >= TICK && running) {
+      snapFleets();
+      g.step(TICK);
+      bots.step(TICK);
+      acc -= TICK;
+      if (g.over) break;
+    }
     sideT -= dt;
     if (sideT <= 0) { sideT = 0.15; updateSide(); updateSkills(); updateTop(); updateAsks(); }
     if (g.over && !ended) { ended = true; running = false; showEnd(); }
   }
-  view.frame(dt);
+  drawBetween(() => {
+    view.frame(dt);
+    updateTracks();
+    drawMini(now / 1000);
+  });
+  drawTiles(now / 1000);
   requestAnimationFrame(loop);
 }
 
-$('go').addEventListener('click', () => { $('start').hidden = true; running = true; hint('Tip: 🌀 teleport once now, then send fleets with the sidebar', 4000); });
-$('again').addEventListener('click', () => { $('end').hidden = true; ended = false; newGame((Math.random() * 1e9) | 0); running = true; });
+$('go').addEventListener('click', () => { $('start').hidden = true; g.begin(); running = true; hint('Tip: 🌀 teleport once now, then send fleets with the sidebar', 4000); });
+$('again').addEventListener('click', () => {
+  $('end').hidden = true; ended = false;
+  newGame((Math.random() * 1e9) | 0);
+  if (SETUP) { $('start').hidden = false; running = false; } else running = true;
+});
 
 showTypes();
 newGame(TEST ? 7 : Number(q.get('seed')) || ((Math.random() * 1e9) | 0));
 updateTop(); updateSkills();
 if (TEST) {
-  $('start').hidden = true;
-  running = true;
+  if (!SETUP) { $('start').hidden = true; running = true; }
   window.__lms = {
-    g, bots, view, targetAt, tapMap,
+    g, bots, view, targetAt, tapMap, miniToWorld, drawMini, TICK, drawBetween, snapFleets,
+    get acc() { return acc; },
+    set acc(v) { acc = v; },
     get mode() { return mode; },
     set speed(v) { speed = v; },
     get running() { return running; },
     set running(v) { running = v; },
     refresh() { updateSide(); updateSkills(); updateTop(); updateAsks(); },
+    boostFleets,
     newGame,
   };
 }
 requestAnimationFrame(loop);
+
+// ---------- the app (android/lms): a newer build of it ----------
+// The shell's page (DiceActivity) calls diceUpdate({latest, mine, build, name})
+// when a newer Last Man Standing is out (and diceUpdating for each step): then
+// Pointella's speech bubble (games/dice-update.js) says so under the top bar,
+// a tap updates (Android.update). Loaded only once the app calls.
+let updLoad = null;
+function loadUpdate() {
+  // under the top bar, which takes two lines on a narrow screen
+  const place = () => { $('upd').style.top = `${Math.round($('top').getBoundingClientRect().bottom + 8)}px`; };
+  updLoad ??= import('../dice-update.js').then(({ startDiceUpdate }) => {
+    place(); window.addEventListener('resize', place);
+    window.__lmsUpd = startDiceUpdate({ el: $('upd') });
+  });
+  return updLoad;
+}
+window.diceUpdate = (m) => { window.__diceUpdate = m; return loadUpdate(); };
+window.diceUpdating = (s) => { window.__diceUpdating = s; return loadUpdate(); };
+if (window.__diceUpdate || window.__diceUpdating) loadUpdate();

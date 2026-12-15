@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "pointella-overlay"
-include(":shell", ":app", ":dice")
+include(":shell", ":app", ":dice", ":lms")

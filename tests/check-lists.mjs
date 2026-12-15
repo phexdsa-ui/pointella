@@ -92,14 +92,18 @@ export function listProblems({ GROUPS, NEWEST, TESTS }, home, exists = () => tru
 // The dice apps (android/dice) copy only the files listed in their build.gradle.kts and the three.js addon folders
 // that android/tools/fetch-vendor.sh keeps. What games/dice.html imports and they leave out is a 404 in the app
 // (2026-12-15: games/head-shapes.js). Returns what is missing: [] when nothing.
-export function diceApkMissing({ read, start = 'games/dice.html', gradle, vendor }) {
+// Last Man Standing's app (android/lms) the same way, from games/lms.html: its <script src>, <link href> and the
+// fonts its style sheet loads count too (tags: true).
+export function diceApkMissing({ read, start = 'games/dice.html', gradle, vendor = '', gradlePath = 'android/dice/build.gradle.kts', tags = false }) {
   const want = new Set(), addons = new Set(), seen = new Set();
   const norm = (base, rel) => { const parts = base.split('/').slice(0, -1); for (const x of rel.split('/')) { if (x === '..') parts.pop(); else if (x !== '.') parts.push(x); } return parts.join('/'); };
   const walk = (f) => {
     if (seen.has(f)) return; seen.add(f);
     const src = read(f); if (src == null) return;
-    for (const m of src.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
-      const spec = m[1];
+    const specs = [...src.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((m) => m[1]);
+    if (tags && f.endsWith('.html')) for (const m of src.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)=["']([^"']+)["']/g)) specs.push(m[1].startsWith('.') ? m[1] : './' + m[1]);
+    if (tags && f.endsWith('.css')) for (const m of src.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)) if (m[1].startsWith('.')) specs.push(m[1]);
+    for (const spec of specs) {
       if (spec.startsWith('three/addons/')) addons.add(spec.split('/')[2]);
       else if (spec.startsWith('./') || spec.startsWith('../')) { const to = norm(f, spec.split(/[?#]/)[0]); want.add(to); walk(to); }
     }
@@ -108,7 +112,7 @@ export function diceApkMissing({ read, start = 'games/dice.html', gradle, vendor
   const globs = [...gradle.matchAll(/include\(([^)]*)\)/g)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
   const hit = (f) => globs.some((g) => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '.*').replace(/(?<!\.)\*/g, '[^/]*') + '$').test(f));
   const dirs = (vendor.match(/for d in ([^;]+);/) || [, ''])[1].trim().split(/\s+/);
-  return [...[...want].filter((f) => !hit(f)).map((f) => `${f} is not in android/dice/build.gradle.kts`),
+  return [...[...want].filter((f) => !hit(f)).map((f) => `${f} is not in ${gradlePath}`),
     ...[...addons].filter((d) => !dirs.includes(d)).map((d) => `three/addons/${d}/ is not kept by android/tools/fetch-vendor.sh`)];
 }
 
@@ -146,6 +150,8 @@ if (tests) {
   const rd = (f) => { try { return readFileSync(join(ROOT, f), 'utf8'); } catch { return null; } };
   const miss = diceApkMissing({ read: rd, gradle: rd('android/dice/build.gradle.kts') || '', vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('the dice apps carry every file games/dice.html imports (and the three.js addons it uses)', !miss.length, miss.join('\n'));
+  const lms = diceApkMissing({ read: rd, start: 'games/lms.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true });
+  check('the Last Man Standing app carries every file games/lms.html loads (scripts, imports, styles, fonts)', !lms.length, lms.join('\n'));
 }
 
 // ---- the checks catch what broke the start page (2026-12-14) ----
@@ -162,6 +168,8 @@ if (process.argv.includes('--self-test')) {
     listProblems({ GROUPS: G, NEWEST: 1, TESTS: [{ file: 'a', title: 'A', group: 'nope', about: 'x' }, { file: 'a', title: 'A', group: 'core', about: 'x' }] }, null, () => false).length === 4);
   const page = { 'games/dice.html': "<script type=module>import {a} from './head-shapes.js';import {B} from 'three/addons/objects/MarchingCubes.js';</script>", 'games/head-shapes.js': "import {H} from './dice-head.js';" };
   check('self-test: a file the dice app leaves out is caught (games/head-shapes.js, 2026-12-15)', diceApkMissing({ read: (f) => page[f] ?? '', gradle: 'include("games/dice.html", "games/dice-head.js")', vendor: 'for d in geometries math; do' }).join() === 'games/head-shapes.js is not in android/dice/build.gradle.kts,three/addons/objects/ is not kept by android/tools/fetch-vendor.sh');
+  const lmsPage = { 'games/lms.html': '<script src="../test-errors.js"></script><link rel="stylesheet" href="../ui/brand.css"><script type="module" src="lms/ui.js"></script>', 'ui/brand.css': "src: url('../media/fonts/F.ttf')", 'games/lms/ui.js': "import { x } from './rules.js';" };
+  check('self-test: a file the Last Man Standing app leaves out is caught (script, style, font, import)', diceApkMissing({ read: (f) => lmsPage[f] ?? '', start: 'games/lms.html', gradle: 'include("games/lms.html", "games/lms/ui.js")', gradlePath: 'L', tags: true }).sort().join() === 'games/lms/rules.js is not in L,media/fonts/F.ttf is not in L,test-errors.js is not in L,ui/brand.css is not in L');
   check('self-test: ... and none when listed', diceApkMissing({ read: (f) => page[f] ?? '', gradle: 'include("games/*.js", "games/dice.html")', vendor: 'for d in geometries objects; do' }).length === 0);
   check('self-test: empty news is caught', listProblems({ GROUPS: G, NEWEST: 1, TESTS: [{ file: 'a', title: 'A', group: 'core', about: 'x' }] }, { FEATURED: [], NEWS: [] }).length === 2);
 }

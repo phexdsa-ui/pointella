@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Last Man Standing · Pointella</title>
 <!-- Last Man Standing: Phex's side project, a fleet game on a huge round map
-     of Pointella dots. You and an ally against three teams of bots. Rules:
+     of Pointella dots. You and three allies against three teams of four bots. Rules:
      games/lms/rules.js, bots: games/lms/bots.js, drawing: games/lms/view.js,
      touches and the sidebar: games/lms/ui.js. ?test: no start screen, a
      fixed seed, window.__lms for tests/test-lms.html. -->
 <script src="../test-errors.js"></script>
 <link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="../ui/update-bubble.css">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink);
     font-family: var(--font-text); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: none; }
@@ -27,8 +28,8 @@
   #clock { font: 400 14px/1 var(--font-display); color: var(--dot-soft); min-width: 46px; text-align: center; }
   #reserve { font-size: 12px; color: var(--ink-muted); }
 
-  /* the sidebar: your five fleets */
-  #side { position: fixed; left: max(6px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%);
+  /* the sidebar: your five fleets, on the right */
+  #side { position: fixed; right: max(6px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%);
     display: flex; flex-direction: column; gap: 6px; padding: 8px 6px; border-radius: var(--radius-lg);
     background: rgba(10, 14, 31, .82); border: 1px solid var(--rim); box-shadow: var(--lift); }
   #side .row { display: flex; align-items: center; gap: 4px; }
@@ -49,7 +50,10 @@
     color: var(--ink); font-size: 13px; padding: 0; position: relative; overflow: hidden; }
   #side .mini button[disabled] { opacity: .35; }
   #side .mini button.on { border-color: var(--mood-amber); color: var(--mood-amber); }
-  #all { height: 28px; padding: 0 10px; font-size: 13px; align-self: center; }
+  #sideTop { display: flex; gap: 4px; justify-content: center; }
+  #all { height: 28px; padding: 0 10px; font-size: 13px; }
+  #boostAll { height: 28px; width: 34px; padding: 0; font-size: 14px; }
+  #boostAll[disabled] { opacity: .35; }
   .cd { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
     background: conic-gradient(rgba(5, 7, 15, .72) calc(var(--left, 0) * 1turn), transparent 0); }
 
@@ -64,7 +68,28 @@
   #hint { position: fixed; top: calc(max(6px, env(safe-area-inset-top)) + 40px); left: 50%; transform: translateX(-50%); pointer-events: none;
     opacity: 0; transition: opacity .2s; max-width: 86vw; text-align: center; }
   #hint.on { opacity: 1; }
-  #asks { position: fixed; right: 8px; top: calc(max(6px, env(safe-area-inset-top)) + 80px); display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  #asks { position: fixed; left: 8px; top: calc(max(6px, env(safe-area-inset-top)) + 80px); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  /* the camera, on the left: your station, the last ask */
+  #cams { position: fixed; left: max(8px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; }
+  #cams .pt-disc { width: 44px; height: 44px; font-size: 19px; background: rgba(10, 14, 31, .88); }
+  /* a newer build of the app: Pointella's speech bubble under the top bar (games/dice-update.js) */
+  #upd { position: fixed; left: calc(50% - min(160px, 50vw - 8px)); top: calc(max(6px, env(safe-area-inset-top)) + 40px); width: min(320px, calc(100vw - 16px)); z-index: 6; --ub-tail: 50%; }
+  /* the minimap, bottom left (above the skills on a narrow screen) */
+  #minimap { position: fixed; left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); width: 112px; height: 112px;
+    border-radius: 50%; background: rgba(10, 14, 31, .82); border: 1px solid var(--rim); box-shadow: var(--lift); touch-action: none; cursor: pointer; }
+  @media (max-width: 560px) { #minimap { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 64px); width: 96px; height: 96px; } }
+  /* ⚡ on each flying fleet's track: its number and when it gets there */
+  #tracks { position: fixed; inset: 0; pointer-events: none; }
+  .trk { position: absolute; left: 0; top: 0; pointer-events: auto; height: 30px; min-width: 30px; padding: 0 8px 0 4px; border-radius: 15px;
+    display: flex; align-items: center; gap: 3px; border: 1.5px solid var(--dot); background: rgba(10, 14, 31, .9); color: var(--ink);
+    box-shadow: var(--glow-dot); font: 500 12px/1 var(--font-text); overflow: hidden; cursor: pointer; }
+  .trk[hidden] { display: none; }
+  .trk .bz { font-size: 14px; color: var(--mood-amber); }
+  .trk b { font: 400 12px/1 var(--font-display); }
+  .trk i { font-style: normal; color: var(--ink-muted); font-size: 11px; }
+  .trk .cd { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(5, 7, 15, .65) calc(var(--left, 0) * 100%), transparent 0); }
+  .trk.on { border-color: var(--mood-amber); box-shadow: 0 0 12px rgba(255, 209, 102, .55); }
+  .trk.wait .bz { opacity: .4; }
   #asks .pt-toast { padding: 6px 6px 6px 12px; font-size: 13px; }
   #asks .pt-btn { height: 32px; padding: 0 12px; font-size: 13px; }
 
@@ -77,35 +102,85 @@
   .screen .types { display: grid; gap: 6px; margin: 10px 0; text-align: left; }
   .screen .types .pt-row { padding: 8px 12px; }
   .screen .rank { display: grid; gap: 6px; margin: 12px 0; }
+  /* the setup: a row a fleet, tap a pill for the next type / flagship */
+  #setup { display: grid; gap: 6px; margin: 10px 0 6px; }
+  #setup .srow { display: grid; grid-template-columns: 22px 64px 1fr 1fr; gap: 6px; align-items: center; padding: 4px; border-radius: 16px; border: 1px solid transparent; }
+  #setup .srow.on { border-color: var(--dot); background: rgba(64, 140, 255, .08); }
+  #setup .tile { width: 64px; height: 46px; border-radius: 10px; background: var(--night-900); display: block; }
+  #hero { width: 100%; height: 150px; border-radius: 18px; background: var(--night-900); display: block; border: 1px solid var(--dot); box-shadow: var(--glow-dot); }
+  #pick .pt-panel { width: min(94vw, 440px); }
+  #pickGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+  #pickGrid .pick { display: flex; flex-direction: column; gap: 2px; padding: 0 0 8px; border-radius: 18px; border: 1px solid var(--rim); background: var(--night-800);
+    color: var(--ink); text-align: left; overflow: hidden; cursor: pointer; }
+  #pickGrid .pick.on { border: 2px solid var(--dot); box-shadow: var(--glow-dot); }
+  #pickGrid canvas { width: 100%; height: 96px; display: block; background: var(--night-900); }
+  #pickGrid b { padding: 4px 10px 0; font-size: 14px; }
+  #pickGrid span { padding: 0 10px; font-size: 11px; line-height: 1.3; color: var(--ink-muted); }
+  #setup .no { width: 22px; height: 22px; border-radius: 50%; background: var(--night-800); border: 1px solid var(--rim-strong);
+    font: 600 11px/20px var(--font-text); color: var(--ink-muted); text-align: center; }
+  #setup .pt-chip { height: 34px; justify-content: center; font-size: 13px; cursor: pointer; font-family: var(--font-text); color: var(--ink); }
+  #setup .srow.on .no { border-color: var(--dot); color: var(--ink); box-shadow: var(--glow-dot); }
+  #teamRow { display: grid; grid-template-columns: auto 32px 1fr 32px 34px; gap: 8px; align-items: center; margin-top: 8px; text-align: left; font-size: 14px; }
+  #teamRow .pt-disc { width: 32px; height: 32px; font-size: 18px; }
+  #teamN { width: 100%; accent-color: var(--dot); }
+  #teamNOut { font: 400 16px/1 var(--font-display); color: var(--dot-soft); text-align: center; }
+  #teamAbout { font-size: 12px !important; color: var(--ink-muted); text-align: center !important; margin: 2px 0 6px !important; }
+  #setupAbout { font-size: 12px !important; color: var(--ink-muted); min-height: 3.6em; }
 </style>
 </head>
 <body>
 <canvas id="map"></canvas>
 <div id="top"><span id="clock" class="pt-chip">15:00</span><span id="teams"></span><span id="reserve" class="pt-chip"></span></div>
 <div id="side">
-  <button id="all" class="pt-btn">All</button>
+  <div id="sideTop"><button id="all" class="pt-btn">All</button><button id="boostAll" class="pt-btn" title="Speed up the selected fleets that fly (or all of them)">⚡</button></div>
 </div>
 <div id="skills">
   <button class="pt-disc" id="sk-teleport" title="Teleport: tap it, then the map">🌀<small></small></button>
   <button class="pt-disc" id="sk-shield" title="Shield: your mothership can't be attacked (ends when you attack)">⛨<small></small></button>
   <button class="pt-disc" id="sk-breaker" title="Shieldbreaker: tap it, then an enemy mothership">✸<small></small></button>
-  <button class="pt-disc" id="sk-fortify" title="Fortify: your fleets take half the damage for 30 s, once">⬢<small>1x</small></button>
-  <button class="pt-disc" id="sk-double" title="2x points for your fights now, or the next one, once">×2<small>1x</small></button>
+  <button class="pt-disc" id="sk-fortify" title="Fortify: your fleets take half the damage for 30 s. One charge; pick up more on the map">⬢<small>1x</small></button>
+  <button class="pt-disc" id="sk-double" title="2x points for your fights now, or the next one. One charge; pick up more on the map">×2<small>1x</small></button>
   <button class="pt-disc" id="sk-help" title="Ask your team for help: tap it, then your mothership (defend) or a target (attack)">📣<small></small></button>
   <button class="pt-disc" id="sk-view" title="See the whole map / back to your mothership">⌖<small></small></button>
 </div>
+<div id="cams">
+  <button class="pt-disc" id="cam-home" title="Your station: back to your mothership">🛰</button>
+  <button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team">🎯</button>
+</div>
+<canvas id="minimap" title="The whole map: tap or drag to look there"></canvas>
+<div id="tracks"></div>
+<div id="upd" class="ub up"></div>
 <div id="hint" class="pt-toast"><span class="pt-mood" style="color: var(--dot)"></span><span id="hintText"></span></div>
 <div id="asks"></div>
 
 <div class="screen" id="start">
   <div class="pt-panel">
     <h1 class="pt-grad">LAST MAN STANDING</h1>
-    <p>You (<b style="color: var(--mood-mint)">Mint</b>) and an ally against three teams. Keep your mothership alive: the last team standing wins, or the most points after 15 minutes.</p>
+    <p>You (<b style="color: var(--mood-mint)">Mint</b>) and your team against three other teams: pick how many a team, from 2 to 100. The map grows with them. Keep your mothership alive: the last team standing wins, or the most points when the clock runs out.</p>
     <p><b>Select</b> fleets in the sidebar (or All), then <b>tap the map</b>: an enemy fleet or mothership to attack, a fight to join, a bonus to fetch, your mothership to come home, anywhere to fly there. Drag to look round, pinch to zoom.</p>
-    <div class="types" id="types"></div>
-    <p>A beaten fleet comes home with half its ships. <b>⤺</b> retreats: home in 3 s for 10% of the ships. <b>⚡</b> speeds a fleet up. Ships come home to fill up from the reserve; more arrive every 2 minutes.</p>
-    <p>Your mothership may <b>🌀 teleport</b> once now, then it recharges. Bonuses lie in amber rings where no one can teleport, behind rocks.</p>
+    <div id="teamRow">
+      <b>Players a team</b>
+      <button class="pt-disc" id="teamMinus" title="One fewer">−</button>
+      <input type="range" id="teamN" min="2" max="100" step="1" value="4" aria-label="Players a team">
+      <button class="pt-disc" id="teamPlus" title="One more">+</button>
+      <output id="teamNOut">4</output>
+    </div>
+    <p id="teamAbout"></p>
+    <p><b>Set up your five fleets:</b> each tile shows the fleet as it will fly. Tap the type for the next one, the flagship to pick from all five. The flagship is the fleet's weapon modifier.</p>
+    <div id="setup"></div>
+    <canvas id="hero"></canvas>
+    <p id="setupAbout"></p>
     <button class="pt-btn game" id="go">Start</button>
+    <div class="types" id="types"></div>
+    <p>A beaten fleet comes home with half its ships. <b>⤺</b> retreats: home in 3 s for 10% of the ships. <b>⚡</b> speeds a fleet up: tap the ⚡ on its track (it shows the fleet's number and when it gets there), the ⚡ by its disc, or double tap it. <b>🛰</b> takes you back to your mothership, <b>🎯</b> to your team's last attack or defense ask. Ships come home to fill up from the reserve; more arrive every 2 minutes.</p>
+    <p>Everyone starts somewhere random. Your mothership may <b>🌀 teleport</b> once now, then it recharges. Bonuses lie in amber rings where no one can teleport, behind rocks: ✚ ships, ♥ repair, ↻ recharge, ✦ overcharge. The ones with a ring of colours (TEAM) give it to your whole team.</p>
+    <p>Orbs lie loose on the map: <b style="color: var(--mood-mint)">⬢</b> a fortify charge, <b style="color: var(--mood-amber)">×2</b> a double-points charge, a <b style="color: var(--mood-lilac)">lilac orb</b> with a flagship's sign gives the fleet that takes it that modifier too, for 90 s.</p>
+  </div>
+</div>
+<div class="screen" id="pick" hidden>
+  <div class="pt-panel">
+    <h1 id="pickTitle" style="font-size: 22px">FLAGSHIP</h1>
+    <div id="pickGrid"></div>
   </div>
 </div>
 <div class="screen" id="end" hidden>

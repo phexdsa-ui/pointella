@@ -10,6 +10,8 @@
 //   g.boost(pid, fid)  g.retreat(pid, fid)  g.setType(pid, fid, type)
 //   g.teleport(pid, x, y)  g.shield(pid)  g.breaker(pid, targetPid)
 //   g.fortify(pid)  g.double(pid)  g.help(pid, kind, x, y)
+//   g.setFlag(pid, fid, flag)  g.begin()       (opts.setup: the game waits in
+//                                              g.phase 'setup' until begin)
 //   Every command answers { ok, why }.
 //   g.events: what happened since the view last emptied it (kills, battles, ...).
 //
@@ -19,6 +21,12 @@
 // effect runs in a loop from the moment it enters a battle and changes how
 // hard it hits or how much it takes (effectAt). Types beat each other in a
 // circle: Darts > Lances > Wards > Darts.
+//
+// Every fleet flies under a flagship (FLAGS, picked in the setup), the
+// fleet's weapon modifier: it changes how the fleet hits and what it is
+// strong or weak against. Loose items on the map give a second modifier for
+// a while (✧ mod), or a charge of a one-use skill (⬢ fortify, ×2 double).
+// Motherships start at random spots, never in a no-teleport ring.
 
 export const TYPES = Object.freeze({
   dart: Object.freeze({ id: 'dart', name: 'Darts', icon: '➶', speed: 150, atk: 1.0, hp: 3, value: 1, beats: 'lance',
@@ -29,6 +37,18 @@ export const TYPES = Object.freeze({
     effect: 'Pulse', about: 'Slow and tough. Their shield ring pulses and takes 60% less. Beat Darts, lose to Lances.' }),
 });
 export const TYPE_IDS = ['dart', 'lance', 'ward'];
+
+// The flagships: one a fleet, its weapon modifier (Phex: "flagships to each
+// fleet, they represent the modifiers").
+export const FLAGS = Object.freeze({
+  shift: Object.freeze({ id: 'shift', name: 'Shifter', icon: '⇄', about: 'While its effect is on, it beats the type that beats it.' }),
+  pierce: Object.freeze({ id: 'pierce', name: 'Piercer', icon: '➹', about: 'No weak side: full damage even against its counter.' }),
+  guard: Object.freeze({ id: 'guard', name: 'Bulwark', icon: '⬣', about: 'Takes 25% less damage, flies 15% slower.' }),
+  jam: Object.freeze({ id: 'jam', name: 'Jammer', icon: '≋', about: 'Fleets it hits lose their effect (swarm, volley, pulse) for a moment.' }),
+  burst: Object.freeze({ id: 'burst', name: 'Burster', icon: '✺', about: 'Some of its damage splashes onto a second enemy fleet.' }),
+});
+export const FLAG_IDS = Object.keys(FLAGS);
+export const DEFAULT_FLAGS = ['shift', 'pierce', 'guard', 'jam', 'burst'];
 
 export const TEAMS = Object.freeze([
   { id: 0, name: 'Mint', color: '#5ef0a0' },
@@ -42,10 +62,16 @@ export const BONUS_KINDS = Object.freeze({
   repair: { icon: '♥', name: 'Repair', about: 'Mothership hull +80' },
   recharge: { icon: '↻', name: 'Recharge', about: 'Teleport, shield and shieldbreaker ready now' },
   overcharge: { icon: '✦', name: 'Overcharge', about: 'This fleet hits 1.5x for 60 s' },
+  // loose items, out in the open with no ring round them; they come back somewhere else
+  fortify: { icon: '⬢', name: 'Fortify', about: '+1 fortify charge', loose: true },
+  double: { icon: '×2', name: '2x points', about: '+1 double-points charge', loose: true },
+  mod: { icon: '✧', name: 'Modifier', about: 'A second flagship modifier for this fleet for 90 s', loose: true },
 });
 
 export const RULES = Object.freeze({
-  mapR: 2400,          // the map's radius
+  mapR: 4800,          // the map's radius with teams of four (Phex: doubled); it grows with the teams (mapFor)
+  teamSize: 4,         // motherships a team by default (Phex: doubled); the setup picks 2 to 100
+  minTeam: 2, maxTeam: 100,
   fleets: 5,
   cap: 20,             // ships a fleet holds
   reserve: 100,        // ships in the mothership at the start: the fleets fill twice
@@ -56,16 +82,22 @@ export const RULES = Object.freeze({
   strong: 1.5, weak: 0.67,
   defeatAt: 0.5,       // a fleet that has lost half the ships it came with is beaten: home with the rest
   retreatS: 3, retreatLoss: 0.1,
-  boost: 1.8, boostS: 5, boostCd: 30,
+  boost: 1.8, boostS: 5, boostCd: 20,
   teleportCd: 90,      // the first teleport is free (at the start), then this recharge
   replenishS: 120, replenishN: 40,
   hull: 1000, guns: 10, // the mothership's own guns, in ships' attack
   dockRefill: 4,       // ships a second a docked fleet takes from the reserve
   shieldS: 45, shieldCd: 60, breakerCd: 75,
-  fortifyS: 30, fortify: 0.5,   // damage taken by your fleets, once a game
+  fortifyS: 30, fortify: 0.5,   // damage taken by your fleets; one charge at the start, more from the map
+  skillMax: 3,         // charges of fortify / double you can hold
+  items: 12, itemRespawn: 75, modS: 90,   // loose items on the map
+  burst: 0.35, jamS: 0.6, guard: 0.75, guardSpeed: 0.85,   // flagship numbers
+  spawnGap: 1100,      // motherships start at least this far apart
   msKill: 25,          // points for bringing a mothership down
   noTpR: 380,          // no teleport round a bonus
+  pathBudget: 12,      // searches round rocks a tick (more wait for the next): keeps a big map's ticks even
   pickupR: 55, bonusRespawn: 60,
+  teamBonusRespawn: 90, teamShips: 20,   // team bonuses: the effect for every teammate (ships: 20 each)
   gameS: 15 * 60,
 });
 
@@ -79,6 +111,22 @@ export function effectAt(type, t) {
 }
 
 // How hard type a hits type b.
+// What a fleet's effect does now: effectAt, unless a Jammer has hit it.
+const OFF = { dart: { on: false, k: 0, atk: 1, def: 1 }, lance: { on: false, k: 0, atk: 0.65, def: 1 }, ward: { on: false, k: 0, atk: 1, def: 1 } };
+export function effectNow(f, T) { return T < (f.jamUntil ?? 0) ? OFF[f.type] : effectAt(f.type, f.fx); }
+
+// Does fleet f fly under this modifier now (its flagship, or a picked-up one)?
+export function hasFlag(f, id, T) { return f.flag === id || (f.mod === id && T < (f.modUntil ?? 0)); }
+
+// How hard fleet u hits a target of type tt, with u's modifiers; fx: u's effect now.
+export function hitCounter(u, tt, fx, T) {
+  let c = counter(u.type, tt);
+  if (!tt) return c;
+  if (hasFlag(u, 'shift', T) && fx.on) { if (TYPES[tt].beats === u.type) c = RULES.strong; else if (TYPES[u.type].beats === tt) c = 1; }
+  if (hasFlag(u, 'pierce', T) && c < 1) c = 1;
+  return c;
+}
+
 export function counter(a, b) {
   if (!a || !b) return 1;
   if (TYPES[a].beats === b) return RULES.strong;
@@ -98,6 +146,24 @@ export function rng(seed = 1) {
 }
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+// A spatial hash, so a game of 400 motherships and 2000 fleets only looks at
+// what is near: grid.add(o), grid.each(x, y, r, fn) calls fn(o) for everything
+// in the cells round (x, y) out to r (fn returns true to stop).
+const GCELL = 256;
+export function createGrid(cell = GCELL) {
+  const m = new Map();
+  const key = (ix, iy) => (ix + 2048) * 4096 + (iy + 2048);
+  return {
+    clear() { m.clear(); },
+    add(o) { const k = key(Math.floor(o.x / cell), Math.floor(o.y / cell)); let a = m.get(k); if (!a) m.set(k, (a = [])); a.push(o); },
+    each(x, y, r, fn) {
+      const x0 = Math.floor((x - r) / cell), x1 = Math.floor((x + r) / cell), y0 = Math.floor((y - r) / cell), y1 = Math.floor((y + r) / cell);
+      for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) { const a = m.get(key(i, j)); if (a) for (const o of a) if (fn(o)) return true; }
+      return false;
+    },
+  };
+}
 // distance from point p to the segment a-b
 function segDist(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
@@ -107,18 +173,33 @@ function segDist(px, py, ax, ay, bx, by) {
 
 export const DEFAULT_TYPES = ['dart', 'lance', 'ward', 'lance', 'dart'];
 
-// Four teams of two; player 0 is you, the rest bots.
-export function defaultPlayers() {
+// The map for teams of n (Phex: "player numbers per team choseable from 2 - 100 and
+// the map size being adjusted accordingly"): the same room for every
+// mothership, so the radius grows with the square root of the team size; the
+// clock grows a little with it, the bonuses, rocks and orbs with the area.
+export function mapFor(teamSize = RULES.teamSize) {
+  const n = Math.max(RULES.minTeam, Math.min(RULES.maxTeam, Math.round(teamSize)));
+  const s = Math.sqrt(n / 4);
+  return { teamSize: n, s, R: Math.round(RULES.mapR * s), gameS: Math.round(15 * Math.max(1, Math.sqrt(s))) * 60 };
+}
+
+// Four teams of n; player 0 is you, the rest bots.
+export function defaultPlayers(teamSize = RULES.teamSize) {
   const out = [];
-  for (let t = 0; t < 4; t++) for (let k = 0; k < 2; k++) out.push({ team: t, bot: !(t === 0 && k === 0), name: t === 0 && k === 0 ? 'You' : `${TEAMS[t].name} ${k + 1}` });
+  for (let t = 0; t < 4; t++) for (let k = 0; k < teamSize; k++) out.push({ team: t, bot: !(t === 0 && k === 0), name: t === 0 && k === 0 ? 'You' : `${TEAMS[t].name} ${k + 1}` });
   return out;
 }
 
 export function createGame(opts = {}) {
-  const R = RULES.mapR;
+  const list = opts.players ?? defaultPlayers(mapFor(opts.teamSize).teamSize);
+  // the map's size follows the biggest team
+  const biggest = Math.max(1, ...[0, 1, 2, 3].map((t) => list.filter((p) => p.team === t).length));
+  const map = mapFor(opts.teamSize ?? Math.max(RULES.teamSize, biggest));
+  const R = map.R, S = map.s, AREA = S * S;
   const rand = rng(opts.seed ?? 7);
   const g = {
-    T: 0, over: null, events: [], helps: [], rand,
+    R, teamSize: map.teamSize, gameS: map.gameS,
+    T: 0, over: null, phase: opts.setup ? 'setup' : 'play', events: [], helps: [], rand,
     players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [],
   };
   let nextId = 1;
@@ -126,9 +207,10 @@ export function createGame(opts = {}) {
 
   // ---------- the map: bonuses in no-teleport rings, rocks round them ----------
   const kinds = Object.keys(BONUS_KINDS);
-  for (let k = 0; k < 4; k++) {
-    const a = Math.PI / 4 + k * Math.PI / 2, x = Math.cos(a) * 1150, y = Math.sin(a) * 1150;
-    g.bonuses.push({ id: nextId++, x, y, kind: kinds[k], active: true, back: 0 });
+  for (let k = 0; k < 8; k++) {   // four out between the teams, four nearer the middle
+    const a = k < 4 ? Math.PI / 4 + k * Math.PI / 2 : (k - 4) * Math.PI / 2, d = (k < 4 ? 2500 : 1400) * S;
+    const x = Math.cos(a) * d, y = Math.sin(a) * d;
+    g.bonuses.push({ id: nextId++, x, y, kind: kinds[k % 4], team: k >= 4, active: true, back: 0 });   // the inner four help the whole team
     g.zones.push({ x, y, r: RULES.noTpR });
     const gap = Math.floor(rand() * 4);
     for (let s = 0; s < 8; s++) {
@@ -137,7 +219,7 @@ export function createGame(opts = {}) {
       g.rocks.push({ x: x + Math.cos(b) * 240, y: y + Math.sin(b) * 240, r: 72 + rand() * 14 });
     }
   }
-  g.bonuses.push({ id: nextId++, x: 0, y: 0, kind: 'ships', active: true, back: 0 });
+  g.bonuses.push({ id: nextId++, x: 0, y: 0, kind: 'ships', team: true, active: true, back: 0 });
   g.zones.push({ x: 0, y: 0, r: RULES.noTpR });
   for (let s = 0; s < 6; s++) {
     const b = s * Math.PI / 3 + 0.5;
@@ -145,29 +227,72 @@ export function createGame(opts = {}) {
     g.rocks.push({ x: Math.cos(b) * 250, y: Math.sin(b) * 250, r: 85 + rand() * 15 });
   }
   // a few loose rocks out in the open
-  for (let s = 0; s < 6; s++) {
-    const b = s * Math.PI / 3 + rand() * 0.6, d = 1500 + rand() * 300;
+  for (let s = 0; s < 12; s++) {
+    const b = s * Math.PI / 6 + rand() * 0.3, d = (2900 + rand() * 600) * S;
     g.rocks.push({ x: Math.cos(b) * d, y: Math.sin(b) * d, r: 60 + rand() * 40 });
   }
 
+  // a free spot in the open: in the map, out of the no-teleport rings, off the rocks
+  const zoneAt = (x, y, pad) => g.zones.some((z) => Math.hypot(x - z.x, y - z.y) < z.r + pad);
+  const rockAt = (x, y, pad) => g.rocks.some((r) => Math.hypot(x - r.x, y - r.y) < r.r + pad);
+  function openSpot(rMin, rMax, ok = () => true) {
+    let x = 0, y = 0;
+    for (let k = 0; k < 600; k++) {
+      const a = rand() * Math.PI * 2, d = rMin + Math.sqrt(rand()) * (rMax - rMin);
+      x = Math.cos(a) * d; y = Math.sin(a) * d;
+      if (!zoneAt(x, y, 80) && !rockAt(x, y, 150) && ok(x, y, k)) break;
+    }
+    return { x, y };
+  }
+  g.openSpot = openSpot;
+
+  // a bigger map: more bonuses in their rings (half of them team ones) and more loose rocks, for the same density
+  for (let k = 0, extra = Math.round(8 * (AREA - 1)); k < extra; k++) {
+    const { x, y } = openSpot(900, R - 700, (px, py) => g.zones.every((z) => Math.hypot(z.x - px, z.y - py) > 1200));
+    const a = rand() * Math.PI * 2;
+    g.bonuses.push({ id: nextId++, x, y, kind: kinds[k % 4], team: k % 2 === 1, active: true, back: 0 });
+    g.zones.push({ x, y, r: RULES.noTpR });
+    const gap = Math.floor(rand() * 4);
+    for (let s = 0; s < 8; s++) {
+      if (s === gap || s === gap + 4) continue;
+      const b = a + s * Math.PI / 4 + 0.2;
+      g.rocks.push({ x: x + Math.cos(b) * 240, y: y + Math.sin(b) * 240, r: 72 + rand() * 14 });
+    }
+  }
+  for (let k = 0, extra = Math.round(12 * (AREA - 1)); k < extra; k++) {
+    const { x, y } = openSpot(1200, R - 300);
+    g.rocks.push({ x, y, r: 60 + rand() * 40 });
+  }
+
+  // loose items: one-use skill charges and modifiers, out in the open
+  const LOOSE = ['fortify', 'double', 'mod'];
+  for (let k = 0, items = Math.max(6, Math.round(RULES.items * AREA)); k < items; k++) {
+    const kind = LOOSE[k % 3];
+    const at = openSpot(700, R - 300, (x, y) => g.bonuses.every((b) => Math.hypot(b.x - x, b.y - y) > 500));
+    g.bonuses.push({ id: nextId++, ...at, kind, loose: true, team: false, mod: kind === 'mod' ? FLAG_IDS[Math.floor(rand() * FLAG_IDS.length)] : null, active: true, back: 0 });
+  }
+
   // ---------- players ----------
-  const list = opts.players ?? defaultPlayers();
-  const perTeam = {};
+  // Every mothership starts at a random spot, away from the others (Phex:
+  // "placement should be random and not together ... just not in the no
+  // teleport areas").
+  const spawns = [];
   list.forEach((p, i) => {
-    const k = perTeam[p.team] = (perTeam[p.team] ?? -1) + 1;
-    const a = p.team * Math.PI / 2 + (k ? 0.22 : -0.22), d = 1950;
+    const at = openSpot(900, R - 400, (x, y, k) => spawns.every((s) => Math.hypot(s.x - x, s.y - y) > (k < 400 ? RULES.spawnGap : RULES.spawnGap / 2)));
+    spawns.push(at);
     const pl = {
       id: i, team: p.team, bot: !!p.bot, name: p.name ?? `P${i + 1}`,
-      x: Math.cos(a) * d, y: Math.sin(a) * d,
+      x: at.x, y: at.y,
       hull: RULES.hull, defeated: false, lastStand: 'none', // 'armed' after defeat, 'using' in its first fight, 'spent' (burning)
       reserve: RULES.reserve, points: 0, kills: 0, nextShips: RULES.replenishS,
       tpReady: 0, shieldOn: false, shieldUntil: 0, shieldReady: 0, breakerReady: 0,
-      fortifyUsed: false, fortifyUntil: 0, doubleUsed: false, double: null,
+      fortifyN: 1, fortifyUntil: 0, doubleN: 1, double: null,
       fleets: [],
     };
     for (let f = 0; f < RULES.fleets; f++) {
       const fl = {
-        id: nextId++, owner: i, idx: f, type: (p.types ?? DEFAULT_TYPES)[f], ships: RULES.cap,
+        id: nextId++, owner: i, idx: f, type: (p.types ?? DEFAULT_TYPES)[f], flag: (p.flags ?? DEFAULT_FLAGS)[f],
+        mod: null, modUntil: 0, jamUntil: 0, ships: RULES.cap,
         x: pl.x, y: pl.y, hx: 1, hy: 0, state: 'home', order: null, path: null, repath: 0,
         battle: null, start: RULES.cap, dmg: 0, fx: 0, boostUntil: 0, boostReady: 0,
         retreat: 0, overUntil: 0, beaten: null,
@@ -180,32 +305,59 @@ export function createGame(opts = {}) {
   for (const p of g.players) dockAll(p);
 
   // ---------- helpers ----------
+  // the rocks in a grid; built again if the list of rocks changes (tests clear it)
+  const rockGrid = createGrid();
+  let MAXROCK = 0, rocksSeen = null, rocksLen = -1;
+  const rocksNow = () => {
+    if (rocksSeen === g.rocks && rocksLen === g.rocks.length) return;
+    rockGrid.clear(); for (const r of g.rocks) rockGrid.add(r);
+    MAXROCK = Math.max(0, ...g.rocks.map((r) => r.r)); rocksSeen = g.rocks; rocksLen = g.rocks.length;
+  };
+  rocksNow();
+  const fleetById = new Map(g.fleets.map((f) => [f.id, f]));
   const P = (id) => g.players[id];
-  const F = (id) => g.fleets.find((f) => f.id === id);
-  const B = (id) => g.battles.find((b) => b.id === id);
+  const F = (id) => fleetById.get(id);
+  // battles by id: rebuilt only when the list changes (a battle starts or ends)
+  let battleList = null, battleLen = -1;
+  const battleById = new Map();
+  const B = (id) => {
+    if (battleList !== g.battles || battleLen !== g.battles.length) { battleById.clear(); for (const b of g.battles) battleById.set(b.id, b); battleList = g.battles; battleLen = g.battles.length; }
+    return battleById.get(id);
+  };
   const hostile = (a, b) => P(a).team !== P(b).team;
   g.P = P; g.F = F; g.B = B; g.hostile = hostile;
   g.inZone = (x, y) => g.zones.some((z) => Math.hypot(x - z.x, y - z.y) < z.r);
-  g.inRock = (x, y, pad = 0) => g.rocks.some((r) => Math.hypot(x - r.x, y - r.y) < r.r + pad);
+  g.inRock = (x, y, pad = 0) => rocksNow() || rockGrid.each(x, y, MAXROCK + pad, (r) => Math.hypot(x - r.x, y - r.y) < r.r + pad);
   g.teamPoints = (t) => g.players.filter((p) => p.team === t).reduce((s, p) => s + p.points, 0);
   g.fleetAt = (f) => ({ x: f.x, y: f.y });
   g.msUnderAttack = (pid) => g.battles.some((b) => b.ms === pid);
 
   function dockAt(p, f) {
     const a = f.idx / RULES.fleets * Math.PI * 2 - Math.PI / 2;
-    f.x = p.x + Math.cos(a) * 75; f.y = p.y + Math.sin(a) * 75; f.hx = Math.cos(a); f.hy = Math.sin(a);
+    f.x = p.x + Math.cos(a) * 125; f.y = p.y + Math.sin(a) * 125; f.hx = Math.cos(a); f.hy = Math.sin(a);
   }
   function dockAll(p) { for (const f of p.fleets) if (f.state === 'home') dockAt(p, f); }
 
   // ---------- paths round the rocks (A* on a coarse grid, then straightened) ----------
-  const CELL = 60, N = Math.ceil(2 * R / CELL), PAD = 34;
+  const CELL = 80, N = Math.ceil(2 * R / CELL), PAD = 34;
   const blocked = new Uint8Array(N * N);
   const cx = (i) => -R + (i + 0.5) * CELL;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = cx(i), y = cx(j);
     blocked[j * N + i] = Math.hypot(x, y) > R - 40 || g.inRock(x, y, PAD) ? 1 : 0;
   }
-  g.los = (ax, ay, bx, by, pad = PAD - 6) => g.rocks.every((r) => segDist(r.x, r.y, ax, ay, bx, by) > r.r + pad);
+  let losStamp = 0;
+  // nothing in the way from a to b: walk the segment through the rock grid
+  g.los = (ax, ay, bx, by, pad = PAD - 6) => {
+    rocksNow();
+    const l = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(l / GCELL)), reach = GCELL * 0.5 + MAXROCK + pad;
+    const mark = ++losStamp;   // each rock looked at once a call
+    for (let i = 0; i <= n; i++) {
+      const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n;
+      if (rockGrid.each(x, y, reach, (r) => { if (r._los === mark) return false; r._los = mark; return segDist(r.x, r.y, ax, ay, bx, by) <= r.r + pad; })) return false;
+    }
+    return true;
+  };
   const cellOf = (x, y) => [Math.max(0, Math.min(N - 1, Math.floor((x + R) / CELL))), Math.max(0, Math.min(N - 1, Math.floor((y + R) / CELL)))];
   function freeNear(i, j) {
     if (!blocked[j * N + i]) return [i, j];
@@ -215,21 +367,43 @@ export function createGame(opts = {}) {
     }
     return [i, j];
   }
-  const gs = new Float32Array(N * N), from = new Int32Array(N * N), seen = new Uint8Array(N * N);
+  // stamps instead of clearing the arrays for every search (a big map has 360,000 cells)
+  const gs = new Float32Array(N * N), from = new Int32Array(N * N), seen = new Uint32Array(N * N), touched = new Uint32Array(N * N);
+  let stamp = 0;
+  // the open list: a binary heap in typed arrays (no garbage per search)
+  let hk = new Float64Array(1 << 14), hv = new Int32Array(1 << 14), hn = 0;
+  const hpush = (key, v) => {
+    if (hn === hk.length) { const k2 = new Float64Array(hn * 2), v2 = new Int32Array(hn * 2); k2.set(hk); v2.set(hv); hk = k2; hv = v2; }
+    let c = hn++;
+    while (c) { const p = (c - 1) >> 1; if (hk[p] <= key) break; hk[c] = hk[p]; hv[c] = hv[p]; c = p; }
+    hk[c] = key; hv[c] = v;
+  };
+  const hpop = () => {
+    const top = hv[0], key = hk[--hn], v = hv[hn];
+    let c = 0;
+    for (;;) { const l = 2 * c + 1, r = l + 1; let m = -1, mk = key; if (l < hn && hk[l] < mk) { m = l; mk = hk[l]; } if (r < hn && hk[r] < mk) m = r; if (m < 0) break; hk[c] = hk[m]; hv[c] = hv[m]; c = m; }
+    if (hn) { hk[c] = key; hv[c] = v; }
+    return top;
+  };
+  // searches round rocks are the costly part: at most PATH_BUDGET a tick,
+  // the rest get null and keep their old path (or fly straight) a moment longer
+  g.pathBudget = Infinity;
   g.findPath = (ax, ay, bx, by) => {
     if (g.los(ax, ay, bx, by)) return [{ x: bx, y: by }];
+    if (g.pathBudget <= 0) return null;
+    g.pathBudget--;
     const [si, sj] = freeNear(...cellOf(ax, ay)), [ti, tj] = freeNear(...cellOf(bx, by));
     const s = sj * N + si, t = tj * N + ti;
-    gs.fill(Infinity); seen.fill(0); from.fill(-1);
-    const heap = [[0, s]]; gs[s] = 0;
-    const h = (k) => { const i = k % N, j = (k / N) | 0; const dx = Math.abs(i - ti), dy = Math.abs(j - tj); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); };
-    const push = (e) => { heap.push(e); let c = heap.length - 1; while (c) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
-    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
+    stamp++;
+    const G = (q) => (touched[q] === stamp ? gs[q] : Infinity);
+    hn = 0; hpush(0, s); gs[s] = 0; touched[s] = stamp; from[s] = -1;
+    // a little greedy (x1.2): far quicker on a big map, paths barely longer
+    const h = (k) => { const i = k % N, j = (k / N) | 0; const dx = Math.abs(i - ti), dy = Math.abs(j - tj); return 1.2 * (Math.max(dx, dy) + 0.414 * Math.min(dx, dy)); };
     let found = false;
-    while (heap.length) {
-      const [, k] = pop();
-      if (seen[k]) continue;
-      seen[k] = 1;
+    while (hn) {
+      const k = hpop();
+      if (seen[k] === stamp) continue;
+      seen[k] = stamp;
       if (k === t) { found = true; break; }
       const i = k % N, j = (k / N) | 0;
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
@@ -237,10 +411,10 @@ export function createGame(opts = {}) {
         const ii = i + di, jj = j + dj;
         if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue;
         const q = jj * N + ii;
-        if (blocked[q] || seen[q]) continue;
+        if (blocked[q] || seen[q] === stamp) continue;
         if (di && dj && (blocked[j * N + ii] || blocked[jj * N + i])) continue;   // no cutting corners
         const c = gs[k] + (di && dj ? 1.414 : 1);
-        if (c < gs[q]) { gs[q] = c; from[q] = k; push([c + h(q), q]); }
+        if (c < G(q)) { gs[q] = c; touched[q] = stamp; from[q] = k; hpush(c + h(q), q); }
       }
     }
     if (!found) return [{ x: bx, y: by }];
@@ -248,12 +422,15 @@ export function createGame(opts = {}) {
     for (let k = t; k !== -1; k = from[k]) cells.push({ x: cx(k % N), y: cx((k / N) | 0) });
     cells.reverse();
     cells[cells.length - 1] = { x: bx, y: by };
-    // straighten: from where we are, jump to the furthest point in sight
+    // straighten: from where we are, go on to the last point still in sight
     const out = [];
     let at = { x: ax, y: ay }, k = 0;
     while (k < cells.length) {
-      let far = k;
-      for (let m = cells.length - 1; m > k; m--) if (g.los(at.x, at.y, cells[m].x, cells[m].y)) { far = m; break; }
+      // gallop out (1, 2, 4, ... cells on) while in sight, then halve back: a few looks, not one a cell
+      const sees = (m) => g.los(at.x, at.y, cells[m].x, cells[m].y);
+      let far = k, step = 1;
+      while (far + step < cells.length && sees(far + step)) { far += step; step *= 2; }
+      for (step >>= 1; step >= 1; step >>= 1) if (far + step < cells.length && sees(far + step)) far += step;
       out.push(cells[far]);
       at = cells[far];
       k = far + 1;
@@ -265,6 +442,12 @@ export function createGame(opts = {}) {
   const no = (why) => ({ ok: false, why });
   const yes = (extra) => ({ ok: true, ...extra });
 
+  let bonusList = null, bonusLen = -1;
+  const bonusMap = new Map();
+  const bonusById = (id) => {
+    if (bonusList !== g.bonuses || bonusLen !== g.bonuses.length) { bonusMap.clear(); for (const b of g.bonuses) bonusMap.set(b.id, b); bonusList = g.bonuses; bonusLen = g.bonuses.length; }
+    return bonusMap.get(id);
+  };
   function targetPos(f) {
     const o = f.order;
     if (!o) return null;
@@ -273,7 +456,7 @@ export function createGame(opts = {}) {
     if (o.kind === 'ms') return P(o.id);
     if (o.kind === 'fleet') { const t = F(o.id); return t && t.state !== 'home' && t.ships > 0 ? t : null; }
     if (o.kind === 'battle') return B(o.id) ?? null;
-    if (o.kind === 'bonus') { const b = g.bonuses.find((x) => x.id === o.id); return b?.active ? b : null; }
+    if (o.kind === 'bonus') { const b = bonusById(o.id); return b?.active ? b : null; }
     return null;
   }
 
@@ -308,6 +491,19 @@ export function createGame(opts = {}) {
     return yes({ sent });
   };
 
+  // how fast a fleet flies now, and when it gets where it is going (null when it is not flying)
+  g.speedOf = (f) => TYPES[f.type].speed * (hasFlag(f, 'guard', g.T) ? RULES.guardSpeed : 1);
+  g.eta = (f) => {
+    if (!f || f.state !== 'move') return null;
+    const t = targetPos(f);
+    if (!t) return null;
+    let len = 0, ax = f.x, ay = f.y;
+    for (const w of f.path ?? []) { len += Math.hypot(w.x - ax, w.y - ay); ax = w.x; ay = w.y; }
+    len += Math.hypot(t.x - ax, t.y - ay);
+    const v = g.speedOf(f), bt = Math.max(0, f.boostUntil - g.T), fast = v * RULES.boost * bt;
+    return len <= fast ? len / (v * RULES.boost) : bt + (len - fast) / v;
+  };
+
   g.boost = (pid, fid) => {
     const f = F(fid);
     if (!f || f.owner !== pid) return no('no fleet');
@@ -334,6 +530,21 @@ export function createGame(opts = {}) {
     if (!TYPES[type]) return no('no such type');
     if (f.state !== 'home' || f.battle) return no('only at home');
     f.type = type;
+    return yes();
+  };
+
+  g.setFlag = (pid, fid, flag) => {
+    const f = F(fid);
+    if (!f || f.owner !== pid) return no('no fleet');
+    if (!FLAGS[flag]) return no('no such flagship');
+    if (g.phase !== 'setup') return no('only in the setup');
+    f.flag = flag;
+    return yes();
+  };
+  g.begin = () => {
+    if (g.phase !== 'setup') return no('already playing');
+    g.phase = 'play';
+    ev({ type: 'begin' });
     return yes();
   };
 
@@ -381,8 +592,9 @@ export function createGame(opts = {}) {
 
   g.fortify = (pid) => {
     const p = P(pid);
-    if (p.fortifyUsed) return no('used');
-    p.fortifyUsed = true; p.fortifyUntil = g.T + RULES.fortifyS;
+    if (g.T < p.fortifyUntil) return no('already on');
+    if (p.fortifyN <= 0) return no('none left: pick up ⬢ on the map');
+    p.fortifyN--; p.fortifyUntil = g.T + RULES.fortifyS;
     ev({ type: 'fortify', pid, x: p.x, y: p.y, team: p.team });
     return yes();
   };
@@ -390,8 +602,9 @@ export function createGame(opts = {}) {
   // 2x points for every fight you are in now, or else the next one
   g.double = (pid) => {
     const p = P(pid);
-    if (p.doubleUsed) return no('used');
-    p.doubleUsed = true;
+    if (p.double) return no('already on');
+    if (p.doubleN <= 0) return no('none left: pick up ×2 on the map');
+    p.doubleN--;
     const now = new Set(p.fleets.filter((f) => f.battle).map((f) => f.battle));
     for (const b of g.battles) if (b.ms === pid) now.add(b.id);
     p.double = { battles: now, next: now.size === 0 };
@@ -434,35 +647,57 @@ export function createGame(opts = {}) {
     return b;
   }
 
+  const outGrid = createGrid(), msGrid = createGrid(), battleGrid = createGrid();
   function engage() {
-    const free = g.fleets.filter((f) => f.ships > 0 && f.state !== 'home' && !f.battle && f.retreat <= 0);
+    const free = [];
+    outGrid.clear(); msGrid.clear(); battleGrid.clear();
+    for (const f of g.fleets) {
+      if (f.ships <= 0 || f.state === 'home') continue;
+      outGrid.add(f);
+      if (!f.battle && f.retreat <= 0) free.push(f);
+    }
+    if (!free.length) return;
+    for (const p of g.players) msGrid.add(p);
+    // the teams in each battle
+    const teamsIn = new Map();
+    for (const b of g.battles) { teamsIn.set(b.id, new Set(b.ms != null && !P(b.ms).defeated ? [P(b.ms).team] : [])); battleGrid.add(b); }
+    for (const f of g.fleets) if (f.battle && f.ships > 0) teamsIn.get(f.battle)?.add(P(f.owner).team);
+    const joinT = (f, b) => { join(f, b); teamsIn.get(b.id)?.add(P(f.owner).team) ?? teamsIn.set(b.id, new Set([P(f.owner).team])); };
+    const placeBattle = (b) => { battleGrid.add(b); teamsIn.set(b.id, new Set(b.ms != null ? [P(b.ms).team] : [])); return b; };
     for (const f of free) {
       if (f.battle) continue;
+      const team = P(f.owner).team;
       // a battle near by with an enemy in it
-      for (const b of g.battles) {
-        if (Math.hypot(f.x - b.x, f.y - b.y) > RULES.battleR) continue;
-        const enemy = g.fleets.some((o) => o.battle === b.id && hostile(o.owner, f.owner)) || (b.ms != null && hostile(b.ms, f.owner) && !P(b.ms).defeated);
-        if (enemy) { join(f, b); break; }
-      }
+      battleGrid.each(f.x, f.y, RULES.battleR, (b) => {
+        if (B(b.id) !== b || Math.hypot(f.x - b.x, f.y - b.y) > RULES.battleR) return false;
+        const ts = teamsIn.get(b.id);
+        if (ts && [...ts].some((t) => t !== team)) { joinT(f, b); return true; }
+        return false;
+      });
       if (f.battle) continue;
       // a hostile mothership
-      for (const p of g.players) {
-        if (!hostile(p.id, f.owner) || p.defeated || p.shieldOn) continue;
-        if (Math.hypot(f.x - p.x, f.y - p.y) < RULES.msR) { join(f, msBattle(p, f)); break; }
-      }
+      msGrid.each(f.x, f.y, RULES.msR, (p) => {
+        if (!hostile(p.id, f.owner) || p.defeated || p.shieldOn || Math.hypot(f.x - p.x, f.y - p.y) >= RULES.msR) return false;
+        const had = g.battles.find((x) => x.ms === p.id);
+        const b = msBattle(p, f);
+        if (!had) placeBattle(b);
+        for (const d of p.fleets) if (d.battle === b.id) teamsIn.get(b.id).add(p.team);
+        joinT(f, b);
+        return true;
+      });
       if (f.battle) continue;
       // a hostile fleet
-      for (const o of g.fleets) {
-        if (o === f || o.ships <= 0 || o.state === 'home' || !hostile(o.owner, f.owner)) continue;
-        if (Math.hypot(f.x - o.x, f.y - o.y) > RULES.engageR) continue;
-        if (o.battle) { join(f, B(o.battle)); break; }
-        if (o.retreat > 0) continue;
-        const b = newBattle((f.x + o.x) / 2, (f.y + o.y) / 2);
+      outGrid.each(f.x, f.y, RULES.engageR, (o) => {
+        if (o === f || o.ships <= 0 || o.state === 'home' || !hostile(o.owner, f.owner)) return false;
+        if (Math.hypot(f.x - o.x, f.y - o.y) > RULES.engageR) return false;
+        if (o.battle) { const b = B(o.battle); if (b) { joinT(f, b); return true; } return false; }
+        if (o.retreat > 0) return false;
+        const b = placeBattle(newBattle((f.x + o.x) / 2, (f.y + o.y) / 2));
         if (attacking(f, o)) dropShield(P(f.owner), 'attacked');
         if (attacking(o, f)) dropShield(P(o.owner), 'attacked');
-        join(f, b); join(o, b);
-        break;
-      }
+        joinT(f, b); joinT(o, b);
+        return true;
+      });
     }
   }
 
@@ -480,9 +715,10 @@ export function createGame(opts = {}) {
     ev({ type: 'kill', pid, team: p.team, ships, pts, x, y, mult });
   }
 
-  function fight(b, dt) {
+  const bonusGrid = createGrid();
+  function fight(b, dt, list) {
     b.t += dt;
-    const units = g.fleets.filter((f) => f.battle === b.id && f.ships > 0);
+    const units = list.filter((f) => f.battle === b.id && f.ships > 0);
     const ms = b.ms != null ? P(b.ms) : null;
     const msAlive = ms && !ms.defeated;
     // who hits whom
@@ -498,9 +734,15 @@ export function createGame(opts = {}) {
       if (u.retreat > 0) continue;
       const t = pick(u.owner, u.type);
       if (!t) continue;
-      const fx = effectAt(u.type, u.fx);
+      const fx = effectNow(u, g.T);
       const over = g.T < u.overUntil ? 1.5 : 1;
-      hits.push({ from: u, to: t, d: u.ships * TYPES[u.type].atk * counter(u.type, t.type) * fx.atk * over * RULES.dps * dt });
+      const d = u.ships * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt;
+      hits.push({ from: u, to: t, d: d * hitCounter(u, t.type, fx, g.T) });
+      // Burster: a share splashes onto a second enemy fleet
+      if (!t.fleets && hasFlag(u, 'burst', g.T)) {
+        const other = units.filter((o) => o !== t && hostile(o.owner, u.owner)).sort((a, b) => b.ships - a.ships)[0];
+        if (other) hits.push({ from: u, to: other, d: d * RULES.burst * hitCounter(u, other.type, fx, g.T), splash: true });
+      }
     }
     if (msAlive) {
       const t = pick(ms.id, null);
@@ -520,7 +762,8 @@ export function createGame(opts = {}) {
         continue;
       }
       const t = h.to, tp = P(t.owner);
-      const def = effectAt(t.type, t.fx).def * (g.T < tp.fortifyUntil ? RULES.fortify : 1);
+      const def = effectNow(t, g.T).def * (g.T < tp.fortifyUntil ? RULES.fortify : 1) * (hasFlag(t, 'guard', g.T) ? RULES.guard : 1);
+      if (h.from.fleets == null && hasFlag(h.from, 'jam', g.T)) t.jamUntil = g.T + RULES.jamS;   // Jammer: no effect for a moment
       t.dmg += h.d * def;
       const hp = TYPES[t.type].hp;
       let killed = 0;
@@ -539,7 +782,7 @@ export function createGame(opts = {}) {
       }
     }
     // is it over?
-    const teams = new Set(g.fleets.filter((f) => f.battle === b.id && f.ships > 0).map((f) => P(f.owner).team));
+    const teams = new Set(units.filter((f) => f.battle === b.id && f.ships > 0).map((f) => P(f.owner).team));
     if (ms && !ms.defeated) teams.add(ms.team);
     if (teams.size < 2) endBattle(b, teams);
   }
@@ -593,13 +836,18 @@ export function createGame(opts = {}) {
     f.repath -= dt;
     if (!f.path || !f.path.length || f.repath <= 0) {
       const end = f.path?.[f.path.length - 1];
-      if (!f.path || !end || Math.hypot(end.x - t.x, end.y - t.y) > 40 || f.repath <= -1) { f.path = g.findPath(f.x, f.y, t.x, t.y); }
-      f.repath = o.kind === 'fleet' || o.kind === 'battle' ? 0.6 : 3;
+      let late = false;
+      if (!f.path || !end || Math.hypot(end.x - t.x, end.y - t.y) > 40 || f.repath <= -1) {
+        const np = g.findPath(f.x, f.y, t.x, t.y);
+        if (np) f.path = np;
+        else { late = true; if (!f.path?.length) f.path = [{ x: t.x, y: t.y }]; }   // over this tick's budget: try again soon
+      }
+      f.repath = late ? 0.05 + (f.id % 7) * 0.05 : (o.kind === 'fleet' || o.kind === 'battle') && Math.hypot(t.x - f.x, t.y - f.y) < 900 ? 0.6 : 3;   // a far target can be looked at less often
     }
     let w = f.path[0];
     while (f.path.length > 1 && Math.hypot(w.x - f.x, w.y - f.y) < 18) { f.path.shift(); w = f.path[0]; }
     if (f.path.length === 1) w = t;
-    const sp = TYPES[f.type].speed * (g.T < f.boostUntil ? RULES.boost : 1);
+    const sp = TYPES[f.type].speed * (g.T < f.boostUntil ? RULES.boost : 1) * (hasFlag(f, 'guard', g.T) ? RULES.guardSpeed : 1);
     const dx = w.x - f.x, dy = w.y - f.y, l = Math.hypot(dx, dy);
     if (l > 0.01) {
       const s = Math.min(l, sp * dt);
@@ -608,26 +856,40 @@ export function createGame(opts = {}) {
       const hl = Math.hypot(f.hx, f.hy) || 1; f.hx /= hl; f.hy /= hl;
     }
     // never inside a rock
-    for (const r of g.rocks) {
+    rocksNow();
+    rockGrid.each(f.x, f.y, MAXROCK + 14, (r) => {
       const q = Math.hypot(f.x - r.x, f.y - r.y);
       if (q < r.r + 14) { const k = (r.r + 14) / (q || 1); f.x = r.x + (f.x - r.x) * k; f.y = r.y + (f.y - r.y) * k; }
-    }
+      return false;
+    });
   }
 
   function pickup(f, b) {
     if (!b.active) return;
     const p = P(f.owner);
-    b.active = false; b.back = g.T + RULES.bonusRespawn;
-    if (b.kind === 'ships') p.reserve += 30;
-    if (b.kind === 'repair') p.hull = Math.min(RULES.hull, p.hull + 80);
-    if (b.kind === 'recharge') { p.tpReady = Math.min(p.tpReady, g.T); p.breakerReady = g.T; if (!p.shieldOn) p.shieldReady = g.T; }
-    if (b.kind === 'overcharge') f.overUntil = g.T + 60;
-    ev({ type: 'pickup', fid: f.id, pid: p.id, team: p.team, kind: b.kind, x: b.x, y: b.y });
+    b.active = false; b.back = g.T + (b.loose ? RULES.itemRespawn : b.team ? RULES.teamBonusRespawn : RULES.bonusRespawn);
+    if (b.loose) {   // a one-use skill charge, or a modifier for this fleet (Phex: "the 1x use items should be collectible on the map")
+      if (b.kind === 'fortify') p.fortifyN = Math.min(RULES.skillMax, p.fortifyN + 1);
+      if (b.kind === 'double') p.doubleN = Math.min(RULES.skillMax, p.doubleN + 1);
+      if (b.kind === 'mod') { f.mod = b.mod; f.modUntil = g.T + RULES.modS; }
+      ev({ type: 'pickup', fid: f.id, pid: p.id, team: p.team, kind: b.kind, mod: b.mod, x: b.x, y: b.y, loose: true, n: 1 });
+      return;
+    }
+    // a team bonus gives its effect to every teammate still standing (Phex: "there should be team bonus items")
+    const who = b.team ? g.players.filter((q) => q.team === p.team && (!q.defeated || q === p)) : [p];
+    for (const q of who) {
+      if (b.kind === 'ships') q.reserve += b.team ? RULES.teamShips : 30;
+      if (b.kind === 'repair') q.hull = q.defeated ? q.hull : Math.min(RULES.hull, q.hull + 80);
+      if (b.kind === 'recharge') { q.tpReady = Math.min(q.tpReady, g.T); q.breakerReady = g.T; if (!q.shieldOn) q.shieldReady = g.T; }
+      if (b.kind === 'overcharge') { if (b.team) { for (const o of q.fleets) if (o.state !== 'home') o.overUntil = g.T + 60; } else f.overUntil = g.T + 60; }
+    }
+    ev({ type: 'pickup', fid: f.id, pid: p.id, team: p.team, kind: b.kind, x: b.x, y: b.y, teamBonus: !!b.team, n: who.length });
   }
 
   // ---------- the clock ----------
   function tick(dt) {
     g.T += dt;
+    g.pathBudget = RULES.pathBudget;
     for (const p of g.players) {
       if (p.shieldOn && g.T >= p.shieldUntil) dropShield(p, 'time');
       if (!p.defeated && g.T >= p.nextShips) { p.reserve += RULES.replenishN; p.nextShips += RULES.replenishS; ev({ type: 'ships', pid: p.id, x: p.x, y: p.y, team: p.team, n: RULES.replenishN }); }
@@ -638,7 +900,15 @@ export function createGame(opts = {}) {
         while (f.fill >= 1 && f.ships < RULES.cap && p.reserve > 0) { f.fill--; f.ships++; p.reserve--; }
       }
     }
-    for (const b of g.bonuses) if (!b.active && g.T >= b.back) { b.active = true; ev({ type: 'bonusBack', x: b.x, y: b.y, kind: b.kind }); }
+    for (const b of g.bonuses) {
+      if (b.active || g.T < b.back) continue;
+      if (b.loose) {   // a loose item comes back somewhere else, maybe as another modifier
+        const at = openSpot(700, R - 300, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 400));
+        b.x = at.x; b.y = at.y;
+        if (b.kind === 'mod') b.mod = FLAG_IDS[Math.floor(rand() * FLAG_IDS.length)];
+      }
+      b.active = true; ev({ type: 'bonusBack', x: b.x, y: b.y, kind: b.kind });
+    }
     for (const f of g.fleets) move(f, dt);
     for (const f of g.fleets) {
       if (f.retreat <= 0) continue;
@@ -653,16 +923,21 @@ export function createGame(opts = {}) {
       ev({ type: 'retreat', fid: f.id, pid: f.owner, team: P(f.owner).team, lost, fx: fromX, fy: fromY, x: f.x, y: f.y });
     }
     engage();
-    for (const b of [...g.battles]) fight(b, dt);
+    // who is in which battle, once a tick
+    const inB = new Map();
+    for (const f of g.fleets) if (f.battle && f.ships > 0) { let a = inB.get(f.battle); if (!a) inB.set(f.battle, (a = [])); a.push(f); }
+    for (const b of [...g.battles]) fight(b, dt, inB.get(b.id) ?? []);
     // pickups by fleets that fly over a bonus
+    bonusGrid.clear();
+    for (const b of g.bonuses) if (b.active) bonusGrid.add(b);
     for (const f of g.fleets) {
       if (f.state !== 'move' && f.state !== 'hold') continue;
-      for (const b of g.bonuses) if (b.active && Math.hypot(f.x - b.x, f.y - b.y) < RULES.pickupR) pickup(f, b);
+      bonusGrid.each(f.x, f.y, RULES.pickupR, (b) => { if (b.active && Math.hypot(f.x - b.x, f.y - b.y) < RULES.pickupR) pickup(f, b); return false; });
     }
     // the end: one team still standing, or the clock
     if (!g.over) {
       const alive = new Set(g.players.filter((p) => !p.defeated).map((p) => p.team));
-      if (alive.size <= 1 || g.T >= RULES.gameS) {
+      if (alive.size <= 1 || g.T >= g.gameS) {
         const rank = TEAMS.map((t) => ({ team: t.id, points: g.teamPoints(t.id), alive: alive.has(t.id) }))
           .filter((r) => g.players.some((p) => p.team === r.team))
           .sort((a, b) => (alive.size <= 1 ? (b.alive ? 1 : 0) - (a.alive ? 1 : 0) : 0) || b.points - a.points);
@@ -673,7 +948,7 @@ export function createGame(opts = {}) {
   }
 
   g.step = (dt) => {
-    if (g.over) return;
+    if (g.over || g.phase !== 'play') return;
     let left = Math.min(dt, 1);
     while (left > 1e-6) { const s = Math.min(left, 0.05); tick(s); left -= s; }
   };
