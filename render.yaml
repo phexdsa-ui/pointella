@@ -27,6 +27,10 @@ services:
         value: "22.12.0"
       - key: HOST
         value: 0.0.0.0
+      # 200 motherships at once. Measured on the free plan, 2026-12-15: one match of
+      # 50 a team runs at full speed, 100 a team at 12.6 of 20 ticks a second.
+      - key: MAX_SEATS
+        value: "200"
       - key: NODE_ENV
         value: production
       # Extra allowed origins: add ORIGINS (comma-separated) in the dashboard.
