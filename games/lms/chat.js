@@ -1,10 +1,10 @@
 // Last Man Standing: the chat. One line that always shows the last message
 // (Phex: "the chat window should be a one line (last message) visible and
 // expandable"); a tap opens the panel in its place. Two tabs: Team, what your team
-// writes (online only, the server sends it to your team alone), and Events,
-// what happens in the game that is worth knowing.
+// writes (the server sends it to your team alone) and what happens to your team,
+// and Match: what every human in the match writes, nothing else (online only).
 //
-//   const chat = createChat({ box, bar, onSend });      box: the panel, bar: the line
+//   const chat = createChat({ box, bar, onSend, onLook });   box: the panel, bar: the line, onLook(x, y): a line's 🎯
 //   chat.game(g, me, online)      a new game, or another seat in it; another game empties both tabs
 //   chat.read()                   every frame, before the view empties g.events
 //   chat.message({ pid, name, text })   chat.news(text, team)   online: something about a person
@@ -16,11 +16,16 @@
 // ever go in as text.
 
 import { TEAMS, BONUS_KINDS, MONSTERS, RULES } from './rules.js';
+import { dotIcon } from './icons.js';
+
+// events that happen somewhere: their line gets a 🎯 that looks there (Phex: "icons for coordinates
+// to click in each line (having a location)")
+const PLACED = new Set(['msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole']);
 
 const KEEP = 80;        // lines a tab keeps
 const HOLD_MS = 8000;   // a teammate's message stays on the line this long before an event takes it
 
-// What an event is called in the Events tab; null: not worth a line. [text, team of the dot]
+// What an event is called in the chat; null: not worth a line. [text, team of the dot]
 export function eventLine(g, me, e) {
   const who = (pid) => (pid === me ? 'You' : g.P(pid).name), mine = e.pid === me, team = g.P(me).team;
   const fleet = (fid) => `fleet ${g.F(fid).idx + 1}`;
@@ -46,22 +51,33 @@ export function eventLine(g, me, e) {
   }
 }
 
-export function createChat({ box, bar, onSend }) {
-  const tabs = { team: box.querySelector('[data-chat="team"]'), events: box.querySelector('[data-chat="events"]') };
-  const lists = { team: box.querySelector('.lines.team'), events: box.querySelector('.lines.events') };
+// is an event about your team (the rest of the game is left out of the chat)
+export function teamEvent(g, me, e) {
+  const team = g.P(me).team;
+  switch (e.type) {
+    case 'begin': case 'over': case 'monsterBack': return false;
+    case 'msDown': return e.team === team || g.P(e.by)?.team === team;
+    case 'monsterDown': return e.team === team;
+    default: return true;   // eventLine keeps only yours and your team's of the rest
+  }
+}
+
+export function createChat({ box, bar, onSend, onLook }) {
+  const tabs = { team: box.querySelector('[data-chat="team"]'), match: box.querySelector('[data-chat="match"]') };
+  const lists = { team: box.querySelector('.lines.team'), match: box.querySelector('.lines.match') };
   const form = box.querySelector('form'), input = box.querySelector('input');
-  let g = null, me = 0, online = false, tab = 'events';
+  let g = null, me = 0, online = null, tab = 'team';
   let holdUntil = 0, barTab = null;   // barTab: the tab of the message on the line
 
   // the line: the dot, the last message, and a light while a teammate's is unread
-  function onBar(where, row) {
+  function onBar(where, row, said) {
     const now = performance.now();
-    if (where === 'events' && now < holdUntil) return;
-    holdUntil = where === 'team' ? now + HOLD_MS : 0;
+    if (!said && now < holdUntil) return;
+    holdUntil = said ? now + HOLD_MS : 0;
     barTab = where;
-    bar.replaceChildren(...[...row.children].slice(1).map((n) => n.cloneNode(true)));
+    bar.replaceChildren(...[...row.children].slice(1).filter((n) => !n.classList.contains('loc')).map((n) => n.cloneNode(true)));
   }
-  function line(where, text, team, name) {
+  function line(where, text, team, name, at0) {   // name: a person said it
     const row = document.createElement('div');
     const at = document.createElement('i'), dot = document.createElement('span'), body = document.createElement('span');
     const s = Math.floor(g.T);
@@ -70,20 +86,27 @@ export function createChat({ box, bar, onSend }) {
     if (name) { const b = document.createElement('b'); b.textContent = `${name}: `; body.append(b); }
     body.append(text);
     row.append(at, dot, body);
+    if (at0 && Number.isFinite(at0.x) && Number.isFinite(at0.y)) {
+      const look = document.createElement('button');
+      look.className = 'loc'; look.title = 'Look there';
+      look.addEventListener('click', () => onLook?.(at0.x, at0.y));
+      row.append(look); dotIcon(look, 'target');
+    }
     const l = lists[where], low = l.scrollHeight - l.scrollTop - l.clientHeight < 30;   // reading further up: stay there
     l.append(row);
     while (l.children.length > KEEP) l.firstElementChild.remove();
     if (low) l.scrollTop = l.scrollHeight;
-    onBar(where, row);
+    onBar(where, row, !!name);
   }
   function show(id) {
     tab = id;
-    for (const k of ['team', 'events']) { tabs[k].classList.toggle('on', k === id); tabs[k].setAttribute('aria-selected', String(k === id)); lists[k].hidden = k !== id; }
-    form.hidden = id !== 'team';
+    for (const k of ['team', 'match']) { tabs[k].classList.toggle('on', k === id); tabs[k].setAttribute('aria-selected', String(k === id)); lists[k].hidden = k !== id; }
+    input.placeholder = id === 'team' ? 'To your team' : 'To everyone in the match';
+    input.setAttribute('aria-label', id === 'team' ? 'Message to your team' : 'Message to everyone in the match');
     lists[id].scrollTop = lists[id].scrollHeight;
     if (id === 'team' && !box.hidden) bar.classList.remove('new');
   }
-  for (const k of ['team', 'events']) tabs[k].addEventListener('click', () => show(k));
+  for (const k of ['team', 'match']) tabs[k].addEventListener('click', () => show(k));
   // up by what the keyboard covers
   function lift() {
     const v = window.visualViewport, under = v && document.activeElement === input ? innerHeight - v.height - v.offsetTop : 0;
@@ -94,7 +117,7 @@ export function createChat({ box, bar, onSend }) {
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = input.value.trim();
-    if (text && onSend(text)) input.value = '';
+    if (text && onSend(text, tab === 'team' ? 'team' : 'match')) input.value = '';
   });
 
   return {
@@ -103,14 +126,17 @@ export function createChat({ box, bar, onSend }) {
     game(game, pid, net) {
       if (game !== g) { for (const l of Object.values(lists)) l.replaceChildren(); bar.textContent = 'Chat'; bar.classList.remove('new'); holdUntil = 0; barTab = null; }
       g = game; me = pid;
-      tabs.team.hidden = !net;
-      if (net !== online) { online = net; show(net ? 'team' : 'events'); }
+      if (net !== online) { online = net; tabs.match.hidden = !net; show('team'); }   // offline nobody else is in the match
     },
-    read() { for (const e of g.events) { const l = eventLine(g, me, e); if (l) line('events', l[0], l[1]); } },
-    news(text, team) { line('events', text, team); },
-    message({ pid, name, text }) {
-      line('team', text, g.P(me).team, pid === me ? 'You' : name);
-      if (pid === me || (!box.hidden && tab === 'team')) return;
+    // Phex: Match is "just human chat": what happens goes in Team, and only what is about your team
+    read() { for (const e of g.events) { const l = teamEvent(g, me, e) && eventLine(g, me, e); if (l) line('team', l[0], l[1], null, PLACED.has(e.type) ? e : null); } },
+    news(text, team) { line('team', text, team); },
+    // to: 'match' (Phex: "event chat is meant to be match chat. all humans in that match can talk there")
+    // and its Match tab holds nothing else (Phex: "no events there. just human chat"); else your team's tab
+    message({ pid, name, text, to }) {
+      const where = to === 'match' ? 'match' : 'team';
+      line(where, text, g.P(pid)?.team ?? g.P(me).team, pid === me ? 'You' : name);
+      if (pid === me || (!box.hidden && tab === where)) return;
       bar.classList.add('new');
     },
     toggle(on = box.hidden) {
