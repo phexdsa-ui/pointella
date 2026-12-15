@@ -353,8 +353,9 @@ function setMode(m, text) {
 }
 $('sk-teleport').addEventListener('click', () => {
   const p = g.P(ME);
+  if (p.tpTo) { g.cancelTeleport(ME); hint('Teleport stopped', 1600); return; }   // tapping 🌀 while it charges stops it too
   if (g.T < p.tpReady) { hint(`Teleport ready in ${Math.ceil(p.tpReady - g.T)} s`); return; }
-  setMode('teleport', 'Tap the map: where your mothership goes');
+  setMode('teleport', 'Tap the map: where your mothership goes. Your group comes along');
 });
 $('sk-shield').addEventListener('click', () => { const r = g.shield(ME); hint(r.ok ? `Shield up for ${RULES.shieldS} s: it drops when you start an attack` : `Shield: ${r.why}`, 3000); });
 // Phex: "shield breaker probably is best a click target and use on target (confirm on tap) ... the selection button is annoying":
@@ -518,11 +519,16 @@ const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'atta
 function tapMap(sx, sy) {
   const w = view.toWorld(sx, sy);
   if (mode === 'teleport') {
-    const r = g.teleport(ME, w.x, w.y);
-    hint(r.ok ? `Teleported. Next one in ${RULES.teleportCd} s` : `Teleport: ${r.why}`, 2600);
+    // Phex: "A" (the group comes along) - "its an implicit recall. delaying the teleport"
+    const group = [...view.selected].filter((id) => g.F(id)?.state !== 'home');
+    const r = g.teleport(ME, w.x, w.y, group);
+    hint(r.ok ? `Teleport in ${RULES.teleportDelay} s${group.length ? `, ${group.length} fleet${group.length > 1 ? 's' : ''} along` : ''}. Tap it to stop` : `Teleport: ${r.why}`, r.ok ? RULES.teleportDelay * 1000 : 2600);
     if (r.ok) setMode(null);
     return;
   }
+  // a teleport on its way: a tap on it stops it (Phex: "an abort by tapping it")
+  const tp = g.P(ME).tpTo;
+  if (tp && Math.hypot(w.x - tp.x, w.y - tp.y) < Math.max(150, 40 / view.cam.z)) { g.cancelTeleport(ME); hint('Teleport stopped', 1600); return; }
   if (mode === 'breaker') {
     const t = nearest(g.players.filter((p) => g.hostile(p.id, ME)), w, Math.max(120, 30 / view.cam.z));
     const r = t ? g.breaker(ME, t.id) : { ok: false, why: 'tap an enemy mothership' };

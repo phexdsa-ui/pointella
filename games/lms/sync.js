@@ -17,7 +17,7 @@ export const VERSION = `${RULES_VERSION}.3`;
 export const TICK = 0.05;
 export const CHECK_EVERY = 40;
 // every command, the player's id first (begin takes none)
-export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'begin'];
+export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'begin'];
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -42,9 +42,12 @@ export function cleanArgs(g, name, a) {
     case 'boost': case 'retreat': case 'breaker': return Number.isInteger(a[0]) ? [a[0]] : null;
     case 'setType': return Number.isInteger(a[0]) && TYPE_IDS.includes(a[1]) ? [a[0], a[1]] : null;
     case 'setFlag': return Number.isInteger(a[0]) && FLAG_IDS.includes(a[1]) ? [a[0], a[1]] : null;
-    case 'teleport': return num(a[0]) && num(a[1]) ? [a[0], a[1]] : null;
+    case 'teleport': {   // the spot, and the group's fleets that come along
+      const fids = a[2] ?? [];
+      return num(a[0]) && num(a[1]) && Array.isArray(fids) && fids.length <= 5 && fids.every(Number.isInteger) ? [a[0], a[1], fids] : null;
+    }
     case 'help': return (a[0] === 'defend' || a[0] === 'attack') && num(a[1]) && num(a[2]) ? [a[0], a[1], a[2]] : null;
-    case 'shield': case 'fortify': case 'double': return [];
+    case 'shield': case 'fortify': case 'double': case 'cancelTeleport': return [];
     default: return null;
   }
 }

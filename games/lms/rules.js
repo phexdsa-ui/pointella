@@ -73,7 +73,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 2;
+export const RULES_VERSION = 3;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -105,6 +105,7 @@ export const RULES = Object.freeze({
   retreatS: 3, retreatLoss: 0.1,
   boost: 1.8, boostS: 5, boostCd: 20,
   teleportCd: 90,      // the first teleport is free (at the start), then this recharge
+  teleportDelay: 3,    // a teleport charges this long before it happens (tap it to abort)
   replenishS: 120, replenishN: 40,
   hull: 1000, guns: 10, // the mothership's own guns, in ships' attack
   dockRefill: 4,       // ships a second a docked fleet takes from the reserve
@@ -313,7 +314,7 @@ export function createGame(opts = {}) {
       x: at.x, y: at.y,
       hull: RULES.hull, defeated: false, lastStand: 'none', // 'armed' after defeat, 'using' in its first fight, 'spent' (burning)
       reserve: RULES.reserve, points: 0, kills: 0, nextShips: RULES.replenishS,
-      tpReady: 0, shieldOn: false, shieldUntil: 0, shieldReady: 0, breakerReady: 0,
+      tpReady: 0, tpTo: null, shieldOn: false, shieldUntil: 0, shieldReady: 0, breakerReady: 0,
       fortifyN: 1, fortifyUntil: 0, doubleN: 1, double: null,
       fleets: [],
     };
@@ -590,21 +591,54 @@ export function createGame(opts = {}) {
     return yes();
   };
 
-  g.teleport = (pid, x, y) => {
+  // Teleport: it charges for RULES.teleportDelay s, then the mothership jumps,
+  // and with it its docked fleets and the fleets named in fids (Phex: "the group
+  // comes along ... its an implicit recall. delaying the teleport and all its
+  // consequences ... an abort by tapping it"). Nothing happens until it jumps:
+  // no recharge, no move. Fleets fighting (a battle or a monster) or retreating stay.
+  const tpWhy = (p, x, y) => {
+    if (g.msUnderAttack(p.id)) return 'not while under attack';
+    if (Math.hypot(x, y) > R - 200) return 'too close to the edge';
+    if (g.inZone(x, y)) return 'no teleport round a bonus';
+    if (g.inRock(x, y, 120)) return 'too close to rocks';
+    if (g.players.some((q) => q !== p && Math.hypot(q.x - x, q.y - y) < 260)) return 'too close to another mothership';
+    if (g.players.some((q) => q !== p && q.tpTo && Math.hypot(q.tpTo.x - x, q.tpTo.y - y) < 260)) return 'another mothership is going there';
+    return null;
+  };
+  g.teleport = (pid, x, y, fids = []) => {
     const p = P(pid);
+    if (p.tpTo) return no('already teleporting');
     if (g.T < p.tpReady) return no(`ready in ${Math.ceil(p.tpReady - g.T)} s`);
-    if (g.msUnderAttack(pid)) return no('not while under attack');
-    if (Math.hypot(x, y) > R - 200) return no('too close to the edge');
-    if (g.inZone(x, y)) return no('no teleport round a bonus');
-    if (g.inRock(x, y, 120)) return no('too close to rocks');
-    if (g.players.some((q) => q !== p && Math.hypot(q.x - x, q.y - y) < 260)) return no('too close to another mothership');
-    const fx = p.x, fy = p.y;
-    p.x = x; p.y = y;
-    dockAll(p);
-    p.tpReady = g.T + RULES.teleportCd;
-    ev({ type: 'teleport', pid, fx, fy, x, y, team: p.team });
+    const why = tpWhy(p, x, y);
+    if (why) return no(why);
+    p.tpTo = { x, y, at: g.T + RULES.teleportDelay, fids: fids.filter((id) => F(id)?.owner === pid) };
+    ev({ type: 'teleportStart', pid, fx: p.x, fy: p.y, x, y, team: p.team });
+    return yes({ at: p.tpTo.at });
+  };
+  g.cancelTeleport = (pid) => {
+    const p = P(pid);
+    if (!p.tpTo) return no('not teleporting');
+    const t = p.tpTo; p.tpTo = null;
+    ev({ type: 'teleportStop', pid, x: t.x, y: t.y, team: p.team, why: 'aborted' });
     return yes();
   };
+  function teleportNow(p) {
+    const t = p.tpTo; p.tpTo = null;
+    const why = tpWhy(p, t.x, t.y);
+    if (why) { ev({ type: 'teleportStop', pid: p.id, x: t.x, y: t.y, team: p.team, why }); return; }
+    const fx = p.x, fy = p.y;
+    p.x = t.x; p.y = t.y;
+    const came = [];
+    for (const id of t.fids) {
+      const f = F(id);
+      if (!f || f.state === 'home' || f.ships <= 0 || f.battle || f.retreat > 0 || f.state === 'monster' || f.state === 'battle') continue;
+      f.state = 'home'; f.order = null; f.path = null; f.mon = null; f.dmg = 0;
+      came.push(f.id);
+    }
+    dockAll(p);
+    p.tpReady = g.T + RULES.teleportCd;
+    ev({ type: 'teleport', pid: p.id, fx, fy, x: t.x, y: t.y, team: p.team, fleets: came });
+  }
 
   g.shield = (pid) => {
     const p = P(pid);
@@ -991,6 +1025,7 @@ export function createGame(opts = {}) {
     g.T += dt;
     g.pathBudget = RULES.pathBudget;
     for (const p of g.players) {
+      if (p.tpTo && g.T >= p.tpTo.at) teleportNow(p);
       if (p.shieldOn && g.T >= p.shieldUntil) dropShield(p, 'time');
       if (!p.defeated && g.T >= p.nextShips) { p.reserve += RULES.replenishN; p.nextShips += RULES.replenishS; ev({ type: 'ships', pid: p.id, x: p.x, y: p.y, team: p.team, n: RULES.replenishN }); }
       // docked fleets fill up from the reserve
@@ -1059,7 +1094,7 @@ export function createGame(opts = {}) {
   const copyFleet = (f) => ({ ...f, order: f.order && { ...f.order }, path: f.path && f.path.map((w) => ({ x: w.x, y: w.y })) });
   g.save = () => ({
     T: g.T, over: g.over, phase: g.phase, nextId, rand: rand.save(), helps: g.helps.map((h) => ({ ...h })),
-    players: g.players.map(({ fleets, double, ...p }) => ({ ...p, double: double && { battles: [...double.battles], next: double.next } })),
+    players: g.players.map(({ fleets, double, tpTo, ...p }) => ({ ...p, tpTo: tpTo && { ...tpTo, fids: [...tpTo.fids] }, double: double && { battles: [...double.battles], next: double.next } })),
     fleets: g.fleets.map(copyFleet),
     battles: g.battles.map((b) => ({ ...b, lastStand: [...b.lastStand] })),
     bonuses: g.bonuses.map((b) => ({ ...b })),
@@ -1068,7 +1103,7 @@ export function createGame(opts = {}) {
   g.load = (s) => {
     g.T = s.T; g.over = s.over; g.phase = s.phase; nextId = s.nextId; rand.load(s.rand);
     g.helps = s.helps.map((h) => ({ ...h }));
-    s.players.forEach((p, i) => Object.assign(g.players[i], p, { double: p.double && { battles: new Set(p.double.battles), next: p.double.next } }));
+    s.players.forEach((p, i) => Object.assign(g.players[i], p, { tpTo: p.tpTo ? { ...p.tpTo, fids: [...p.tpTo.fids] } : null, double: p.double && { battles: new Set(p.double.battles), next: p.double.next } }));
     s.fleets.forEach((f, i) => Object.assign(g.fleets[i], copyFleet(f)));
     g.battles = s.battles.map((b) => ({ ...b, lastStand: new Set(b.lastStand) }));
     g.bonuses = s.bonuses.map((b) => ({ ...b }));

@@ -39,6 +39,7 @@
 import { createChecks, wait, until, tap, drag, safeCapture, keepStorage } from './test-touch.js';
 import { createGame, mapFor, createGrid, TYPES, RULES, MONSTERS, MONSTER_IDS, FLAGS, FLAG_IDS, counter, effectAt, effectNow, hitCounter } from '../games/lms/rules.js';
 import { createBots, HELP_AGAIN_S } from '../games/lms/bots.js';
+import { cleanArgs, COMMANDS } from '../games/lms/sync.js';
 import { formation } from '../games/lms/view.js';
 import { createPlayfield } from '../games/playfield.js';
 import { spriteCount, SPRITE_MAX } from '../games/lms/looks.js';
@@ -530,11 +531,35 @@ try {
   {
     const g = small();
     const p = g.P(0);
-    check('🌀 the first teleport is free', g.teleport(0, -300, -1700).ok && p.x === -300);
-    check('the fleets at home come along', p.fleets.every((f) => Math.hypot(f.x - p.x, f.y - p.y) < 150));
+    // Phex: the group comes along, "its an implicit recall. delaying the teleport and all its consequences ... an abort by tapping it"
+    const x0 = p.x, out = place(g, p.fleets[1], p.x + 900, p.y), stay = place(g, p.fleets[2], p.x - 900, p.y);
+    const r0 = g.teleport(0, -300, -1700, [out.id]);
+    check('🌀 the first teleport is free, but it charges first: nothing moves yet', r0.ok && p.x === x0 && p.tpTo && p.tpReady === 0 && g.events.some((e) => e.type === 'teleportStart'));
+    check('…a second one while it charges: no', /already/.test(g.teleport(0, 300, -1700).why));
+    run(g, RULES.teleportDelay - 0.2);
+    check(`…still there just before ${RULES.teleportDelay} s`, p.x === x0 && out.state === 'hold');
+    run(g, 0.3);
+    check('…then it jumps', p.x === -300 && p.y === -1700 && !p.tpTo && g.events.some((e) => e.type === 'teleport' && e.fleets.includes(out.id)));
+    check('the fleets at home come along', p.fleets.filter((f) => f.state === 'home').every((f) => Math.hypot(f.x - p.x, f.y - p.y) < 150));
+    check('…and so does a fleet of the group out on the map, docked at the new spot', out.state === 'home' && Math.hypot(out.x - p.x, out.y - p.y) < 150);
+    check('…one not in the group stays where it was', stay.state === 'hold' && Math.abs(stay.x - (x0 - 900)) < 1);
     check('then it recharges', /ready in 9\d s/.test(g.teleport(0, 300, -1700).why));
     run(g, RULES.teleportCd + 0.1);
     check('…and works again after 90 s', g.teleport(0, 300, -1700).ok);
+    check('a tap on it stops it: nothing happens, no recharge', g.cancelTeleport(0).ok && !p.tpTo && (run(g, RULES.teleportDelay + 0.5), p.x === -300) && g.T >= p.tpReady && g.events.some((e) => e.type === 'teleportStop' && e.why === 'aborted'));
+    check('…stopping when none is on its way: no', !g.cancelTeleport(0).ok);
+    {   // online games: the charging teleport is part of the saved game, and both commands go over the network
+      const g2 = small(); const q = g2.P(0), o = place(g2, q.fleets[1], q.x + 600, q.y);
+      g2.teleport(0, -300, -1700, [o.id]); run(g2, 1);
+      const g3 = small(); g3.load(JSON.parse(JSON.stringify(g2.save()))); run(g2, 3); run(g3, 3);
+      check('a charging teleport survives save and load: both copies jump the same', g3.P(0).x === -300 && g2.P(0).x === -300 && g3.F(o.id).state === 'home' && g2.F(o.id).state === 'home');
+      check('…and the network takes teleport with its group, and the stop', JSON.stringify(cleanArgs(g2, 'teleport', [1, 2, [o.id]])) === JSON.stringify([1, 2, [o.id]]) && cleanArgs(g2, 'teleport', [1, 2, ['x']]) === null && JSON.stringify(cleanArgs(g2, 'cancelTeleport', [])) === '[]' && COMMANDS.includes('cancelTeleport'));
+    }
+    g.teleport(0, 300, -1700);
+    { const q = g.P(1); q.x = 300; q.y = -1500; }
+    run(g, RULES.teleportDelay + 0.1);
+    check('if its spot is no good by the time it jumps (a mothership got there), it fails, with no recharge', p.x === -300 && g.T >= p.tpReady && g.events.some((e) => e.type === 'teleportStop' && /another mothership/.test(e.why)));
+    g.P(1).x = 3000; g.P(1).y = 3000; g.P(1).fleets.forEach((f) => { if (f.state === 'home') { f.x = 3000; f.y = 3000; } });
     g.P(0).tpReady = 0;
     const e = place(g, g.P(1).fleets[1], p.x + 60, p.y);
     run(g, 0.2);
@@ -1070,8 +1095,25 @@ try {
   const dest = { x: me.x * 0.75, y: me.y * 0.75 };
   await tap(doc.getElementById('sk-teleport'), { win });
   check('🌀 waits for a spot on the map', L.mode === 'teleport');
+  const grp = me.fleets.find((f) => f.state === 'home');
+  place(g, grp, me.x * 0.9 + 400, me.y * 0.9); L.view.selected.clear(); L.view.selected.add(grp.id); refresh();
+  const from = { x: me.x, y: me.y };
   await tap(canvas, { win, at: at(dest.x, dest.y) });
-  check('tap the map: the mothership teleports there', Math.hypot(me.x - dest.x, me.y - dest.y) < 2 && L.mode === null);
+  check('tap the map: the teleport charges there, the mothership still where it was', me.tpTo && Math.hypot(me.tpTo.x - dest.x, me.tpTo.y - dest.y) < 2 && me.x === from.x && L.mode === null && /Tap it to stop/.test(doc.getElementById('hintText').textContent));
+  check('…with the group along', me.tpTo.fids.join() === String(grp.id));
+  L.view.cam.x = dest.x; L.view.cam.y = dest.y; L.view.frame(0.016);
+  check('…the new spot shows it forming, with a countdown', (() => { const cx = canvas.getContext('2d'), k = canvas.width / canvas.clientWidth, c = at(dest.x, dest.y), r = 40 * k * 3;
+    const d = cx.getImageData(c.x * k - r, c.y * k - r, 2 * r, 2 * r).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 300) n++; return n > 150; })());
+  await tap(canvas, { win, at: at(dest.x + 20, dest.y) });
+  check('a tap on it stops it', !me.tpTo && me.x === from.x);
+  await tap(doc.getElementById('sk-teleport'), { win });
+  await tap(canvas, { win, at: at(dest.x, dest.y) });
+  await tap(doc.getElementById('sk-teleport'), { win });
+  check('so does 🌀 while it charges', !me.tpTo && me.x === from.x && L.mode === null);
+  await tap(doc.getElementById('sk-teleport'), { win });
+  await tap(canvas, { win, at: at(dest.x, dest.y) });
+  await until(() => !me.tpTo, (RULES.teleportDelay + 3) * 1000);
+  check('left alone, the mothership teleports there, and the group with it', Math.hypot(me.x - dest.x, me.y - dest.y) < 2 && grp.state === 'home' && Math.hypot(grp.x - me.x, grp.y - me.y) < 150, `${grp.state}`);
   await tap(doc.getElementById('sk-teleport'), { win });
   check('then 🌀 is recharging', L.mode === null && /ready in/.test(doc.getElementById('hintText').textContent));
 
