@@ -1,0 +1,141 @@
+# Last Man Standing: the chill world's economy
+
+Roadmap step 2 on the star system ([star-system.md](star-system.md)):
+resources to gather, structures to build, and pirates. It is built in three
+pull requests; this page says what each holds and what is still to come.
+Code so far: `games/lms/economy.js` (deposits, mining, the banks, the
+energy teleport) and `games/lms/build.js` (sites, convoys, structures,
+limits), both without DOM so the server runs them; `games/lms/eco-view.js`
+and `games/lms/build-view.js` (drawing, the bank pills, the build bar);
+small hooks in `rules.js`, `view.js`, `ui.js` and `sync.js`. Tests:
+`tests/test-lms-economy.html`, `tests/test-lms-build.html`.
+Battle mode has no economy.
+
+Each rule is marked **Phex** or **choice** (filled in while building; Phex
+has not confirmed it).
+
+## What Phex asked for
+
+- **Phex** (2026-12-15): "next we add resources to gather and structures to
+  build (1 station, defense systems, warp portals, ...)".
+- **Phex** (2026-12-16), of three directions (A a bank, B build sites,
+  C drones; [mock](../mocks/lms/economy-directions.jpg)): "i go with C but a
+  bit more. but to build you need to wait for a convoy to deliver resources.
+  teleportation shouldnt be on a timer but needs energy. energy also has to
+  be gathered or produced. and i want pirate fleets - weak - easy to kill.
+  but dangerous enough for drones and convoys".
+- **Phex**: "shared bank yes. and things stay till destroyed. but i guess we
+  should introduce overall limits based on an command and a logistics
+  attribute".
+- **Phex**: "we definately need per player resources too. 10% of a players
+  earnings go into team".
+
+## Step 1: resources and energy (built)
+
+- Four resources: **ore**, **ice**, **gas** and **energy** (**choice**:
+  energy as the fourth resource, gathered like the others).
+- **Deposits** (`g.deposits`) sit where the system puts them and ride it:
+  3 rich ore asteroids on the corridor side of each belt band; ice on every
+  moon and on the ice planet; gas in the ringed planet's ring; energy at four
+  spots on the sun's corona edge and in the comet's tail (**choice**). Each
+  holds an amount and fills again at its own pace (ore 400 at 2/s, ice 300
+  at 1.5/s, gas 250 at 1/s, energy 300 at 3/s; **choice**).
+- **Mining**: tap a deposit with fleets selected ("off to mine"). The fleet
+  circles it and fills its hold (a ship carries Dart 2, Lance 3, Ward 5 and
+  gathers 0.25 a second; **choice**), then flies home by itself. A load of
+  another kind is dropped when it starts on a new deposit.
+- **Two banks** (**Phex**): each player's own (`p.ore`, `p.ice`, `p.gas`,
+  `p.energy`) and one shared by the team (`g.banks[team]`). Whatever a
+  player earns (a docked hold, a drone's load, what their structures make,
+  the energy trickle) goes 90% to them and 10% to the team (`eco.earn`).
+  Everyone starts with 150 energy, no ore, ice or gas; energy tops out at
+  2,000 for a player and 5,000 for a team (**choice**). Each seated
+  mothership makes 0.5 energy a second, so nobody is ever stuck
+  (**choice**). A person taking a seat starts with a fresh bank of their
+  own; the team's stays; what that seat's fleets carried is lost.
+- **Teleport in chill**: no recharge timer (**Phex**). It costs energy from
+  your own bank: 30 + 10 per 1,000 units of distance + 10 per fleet along
+  (**choice**), paid when it jumps. Too little: it is refused and says what
+  it needs. Battle mode keeps its 90 s timer.
+- The top bar shows the banks as four pills with a mood dot each (ore
+  amber, ice sky, gas lilac, energy coral): your amount big, the team's
+  small after it. Holds show as a ring round a
+  fleet, a mining fleet as a thin beam to its deposit.
+- Online: the deposits and banks are in `g.save`, the check sum adds the
+  banks; `RULES_VERSION` 7, `VERSION` 7.6 (8 and 8.7 with step 2).
+
+As built: [the ore asteroid being mined](../mocks/lms/economy-live.jpg).
+
+## Step 2: build sites, convoys, structures (built)
+
+- **Phex**: "to build you need to wait for a convoy to deliver resources".
+  🛠 in the skills opens the build bar: one pill a structure with its cost
+  (dimmed when you are short). Pick one, tap the map: the site goes down as
+  a dotted outline and is paid at once; a convoy of three haulers leaves the
+  team's station (or your mothership before there is one) and flies
+  straight to it (haulers thread their way through rocks; **choice**). The
+  structure stands when it arrives.
+- Who pays (**choice**): you pay for what you build; the station is the
+  team's, so the team bank pays it.
+- The seven kinds (`STRUCT` in `build.js`; costs and numbers are
+  **choices**):
+  - **Station** (150 ore, 50 ice): one a team; +4 command, +2 logistics;
+    convoys start here and drones dock here.
+  - **Solar array** (60 ore, 10 ice): 1.5 energy a second.
+  - **Gas reactor** (80 ore, 20 gas): burns 0.5 of your gas a second for 3
+    energy.
+  - **Turret** (80 ore, 20 ice): hits a monster within 900 that your team's
+    fleets are fighting, 8 a second (pirates come in step 3).
+  - **Drill** (70 ore): next to an ore, ice or gas deposit, one a deposit,
+    it may sit on its asteroid and rides it round. It digs 1 a second into a
+    store of 40; each 20 its drone flies home and the load is your earnings.
+  - **Warp portal** (100 ore, 40 gas): send fleets to it (tap it) and they
+    come out at your team's next portal, for 10 of your energy; with one
+    portal they wait there.
+  - **Shipyard** (150 ore, 40 ice, 20 gas): +2 logistics.
+- Where (**choice**): not on the sun, rocks or in a no-teleport ring, not
+  within 260 of a mothership, with room between structures, not past the
+  edge.
+- **Phex**: "things stay till destroyed": a structure stays when its
+  builder leaves; what it makes still goes to them. Only pirates (step 3)
+  will destroy things.
+- **Phex**: "overall limits based on an command and a logistics attribute".
+  **Choice** (to confirm): **command** caps how many structures a team keeps,
+  sites included (3, +4 with the station); **logistics** caps how many
+  convoys and drones fly at once (2, +2 with the station, +2 a shipyard). A
+  drill whose drone can't fly waits.
+- Online: the `build` command (kind, x, y), a `portal` target; structures
+  and haulers in `g.save` and the check sum. `RULES_VERSION` 8, `VERSION` 8.7.
+
+As built: [the build bar](../mocks/lms/economy-build.jpg),
+[a station and a solar array](../mocks/lms/economy-built.jpg).
+
+## Step 3: pirates (built)
+
+- **Phex**: "i want pirate fleets - weak - easy to kill. but dangerous enough
+  for drones and convoys". Code: `games/lms/pirates.js` (no DOM), drawn in
+  `build-view.js`. Tests: `tests/test-lms-pirates.html`. Numbers are
+  **choices** (`PIRATE`).
+- A raid (2 pirates) comes in from the edge about every 2.5 minutes, the
+  first after 90 s, and only while there is something to raid; at most 4
+  pirates are out. Where they come from is drawn by `g.rand`.
+- They go for the nearest convoy, drone or structure (sites too), never
+  motherships or fleets. They are faster than convoys and drones (180), stop
+  at it and circle it as they shoot (5 a second). A convoy or drone takes
+  25: a lost convoy takes its site and load with it, a lost drone its load.
+  A structure loses health (shown as an arc of dots) and goes at none.
+  Pirates are the only thing that destroys a structure.
+- Weak (40 health): fleets within 220 shoot them without stopping what they
+  do (20 darts beat one in 4 s); tap a pirate to send fleets after it. A
+  fleet within 450 makes them run, slower (125): darts catch them, lances
+  and wards don't. Turrets (within 900, 8 a second) and seated motherships
+  (within 500, 6 a second) shoot them too.
+- A beaten pirate drops 30 ore for whoever beat it (a tenth to the team).
+  After 5 minutes they fly back to the edge and are gone.
+- The chat (Team tab) says when pirates come, when they destroy your team's
+  convoys, drones or structures, when you beat one, and when a structure
+  stands. Pirates show as rose diamonds on the minimap.
+- Online: pirates and the next raid's time in `g.save` and the check sum, a
+  `pirate` target; `RULES_VERSION` 9, `VERSION` 9.8.
+
+As built: [two pirates on a solar array](../mocks/lms/economy-pirates.jpg).

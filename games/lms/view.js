@@ -20,6 +20,8 @@ import { createPlayfield } from '../playfield.js';
 import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, MONSTERS, effectAt, effectNow, hasFlag } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
 import { drawSystem } from './stars.js';
+import { drawDeposits, drawCargo } from './eco-view.js';
+import { drawStructs, drawHaulers, drawPirates } from './build-view.js';
 import { drawMonster, drawMonsterFar, drawTreasure, MONSTER_COLOUR } from './monsters.js';
 import { BOSS, burst, drawMissiles, drawLance, drawHexShield, drawTracers, drawAttack, drawKin, drawCall } from './battle-fx.js';
 import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
@@ -184,6 +186,8 @@ export function createView(canvas, g, opts = {}) {
       if (r.r * P.z < LOD) { ctx.fillStyle = 'rgba(214,180,120,0.55)'; ctx.beginPath(); dotPath(sx, sy, Math.max(1.2, r.r * P.z)); ctx.fill(); return; }
       drawRock(ctx, sx, sy, r.r * P.z, T, r.look ?? k + 1);
     });
+    if (g.eco) drawDeposits(ctx, g, { S, z: P.z, t: T, W, H });   // chill: what fleets mine (eco-view.js)
+    if (g.bld) drawStructs(ctx, g, { S, z: P.z, t: T, W, H });   // chill: sites and structures (build-view.js)
     // bonuses: a gem of turning dots
     for (const b of g.bonuses) {
       const [sx, sy] = S(b.x, b.y);
@@ -571,6 +575,9 @@ export function createView(canvas, g, opts = {}) {
     drawMotherships();
     drawTeleports();
     drawFleets();
+    if (g.eco) drawCargo(ctx, g, { S, z: P.z, t: T, W, H });   // chill: mining beams and full holds
+    if (g.bld) drawHaulers(ctx, g, { S, z: P.z, t: T, W, H });   // chill: convoys and drones
+    if (g.pir) drawPirates(ctx, g, { S, z: P.z, t: T, W, H });   // chill: pirates
     drawMarks(dt);
     drawTarget();
   };

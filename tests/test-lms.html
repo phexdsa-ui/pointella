@@ -720,7 +720,7 @@ try {
   await until(() => frame.contentWindow?.__lms && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 15000);
   const win = frame.contentWindow, doc = frame.contentDocument, L = win.__lms;
   safeCapture(win);
-  check('the page opens with the map, five fleet discs and the skills', !!L && doc.querySelectorAll('#side .fl').length === 5 && doc.querySelectorAll('#skills .pt-disc').length === 7);
+  check('the page opens with the map, five fleet discs and the skills', !!L && doc.querySelectorAll('#side .fl').length === 5 && doc.querySelectorAll('#skills .pt-disc').length === 8);   // 🛠 build is there too, hidden outside chill
   L.running = false;
   for (const p of L.g.players) p.bot = false;     // quiet bots: only we give orders
   L.g.events.length = 0;
@@ -1421,7 +1421,7 @@ try {
   // Phex: "i need some serious battle animations (missilies, energy bursts, ...). especially the monsters.
   // in chill mode the monsters also need aid from "family". classic boss fights"
   {
-    check('a rules change: RULES_VERSION is 6 (the chill star system)', RULES_VERSION === 6);
+    check('a rules change: RULES_VERSION is 9 (chill pirates)', RULES_VERSION === 9);
     const boss = (mode = 'chill') => {
       const g = createGame({ seed: 5, mode, players: [0, 1].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS })) });
       g.rocks.length = 0;

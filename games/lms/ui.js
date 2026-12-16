@@ -28,6 +28,9 @@ import { createNet } from './net.js';
 import { createChat } from './chat.js';
 import { MONSTER_COLOUR } from './monsters.js';
 import { drawSystemMini } from './stars.js';
+import { resPills } from './eco-view.js';
+import { buildPills } from './build-view.js';
+import { STRUCT } from './build.js';
 
 const q = new URLSearchParams(location.search);
 const TEST = q.has('test');
@@ -93,7 +96,7 @@ function hint(text, ms = 2200) {
 const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on'); };
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
-const HUD_ICONS = { 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
+const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
   'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', 'cam-menu': 'menu', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 dotIcon($('brk'), 'breaker');
@@ -363,6 +366,22 @@ function setMode(m, text) {
   document.querySelectorAll('#skills .pt-disc').forEach((b) => b.classList.toggle('on', b.id === `sk-${mode}`));
   if (mode) hint(text, 0); else unhint();
 }
+// chill: 🛠 opens the build bar; pick a structure, then tap the map (Phex: "to build you need to wait for a convoy")
+let buildKind = null;
+function closeBuild() { buildKind = null; $('buildBar').hidden = true; if (mode === 'build') setMode('build'); }
+$('sk-build').addEventListener('click', () => {
+  if (!$('buildBar').hidden) { closeBuild(); unhint(); return; }
+  $('buildBar').hidden = false; $('buildBar').dataset.h = ''; updateTop();
+  const L = g.bld.limits(g.P(ME).team);
+  hint(`Build: pick a structure (command ${L.cmdUsed}/${L.cmd}, logistics ${L.logUsed}/${L.log})`, 3000);
+});
+$('buildBar').addEventListener('click', (e) => {
+  const b = e.target.closest('.bk');
+  if (!b) return;
+  buildKind = b.dataset.kind; $('buildBar').dataset.h = ''; updateTop();
+  if (mode !== 'build') setMode('build', '');
+  hint(`${STRUCT[buildKind].name}: tap the map where it goes${buildKind === 'drill' ? ' (next to ore, ice or gas)' : ''}`, 0);
+});
 $('sk-teleport').addEventListener('click', () => {
   const p = g.P(ME);
   if (p.tpTo) { g.cancelTeleport(ME); hint('Teleport stopped', 1600); return; }   // tapping 🌀 while it charges stops it too
@@ -439,6 +458,8 @@ function updateTop() {
   if ($('teams').innerHTML !== html) $('teams').innerHTML = html;
   const p = g.P(ME);
   if (g.mode === 'chill') $('found').textContent = `✦ ${p.treasures} treasure${p.treasures === 1 ? '' : 's'}`;
+  if (g.eco) { const h = resPills(p, g.eco.bank(p)); if ($('res').innerHTML !== h) $('res').innerHTML = h; }
+  if (g.bld && !$('buildBar').hidden) { const h = buildPills(p, g.eco.bank(p)).replace(`data-kind="${buildKind}"`, `data-kind="${buildKind}" data-on`); if ($('buildBar').dataset.h !== h) { $('buildBar').dataset.h = h; $('buildBar').innerHTML = h; $('buildBar').querySelector('[data-on]')?.classList.add('on'); } }
   $('reserve').textContent = `▣ ${p.reserve} · +${RULES.replenishN} in ${Math.ceil(p.nextShips - g.T)} s`;
 }
 
@@ -522,20 +543,32 @@ export function targetAt(w) {
   if (b) return { kind: 'battle', id: b.id };
   const mon = nearest(g.monsters.filter((x) => x.alive), w, px(150));
   if (mon) return { kind: 'monster', id: mon.id };
+  const pir = nearest(g.pirates ?? [], w, px(80));
+  if (pir) return { kind: 'pirate', id: pir.id };
+  const portal = nearest((g.structs ?? []).filter((s) => s.kind === 'portal' && s.built), w, px(80));
+  if (portal) return { kind: 'portal', id: portal.id };
+  const dep = nearest(g.deposits ?? [], w, px(90));
+  if (dep) return { kind: 'deposit', id: dep.id };
   const bonus = nearest(g.bonuses.filter((x) => x.active), w, px(70));
   if (bonus) return { kind: 'bonus', id: bonus.id };
   return { kind: 'point', x: w.x, y: w.y };
 }
 const lastOwnTap = { id: null, t: 0 };
-const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', monster: 'off to fight the monster', point: 'flying there' };
+const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', monster: 'off to fight the monster', deposit: 'off to mine', portal: 'off through the portal', pirate: 'chasing the pirate', point: 'flying there' };
 
 function tapMap(sx, sy) {
   const w = view.toWorld(sx, sy);
+  if (mode === 'build' && buildKind) {
+    const kind = buildKind, r = g.build(ME, kind, w.x, w.y);
+    hint(r.ok ? `${STRUCT[kind].name}: a convoy is on its way` : `${STRUCT[kind].name}: ${r.why}`, 2600);
+    if (r.ok) closeBuild();
+    return;
+  }
   if (mode === 'teleport') {
     // Phex: "A" (the group comes along) - "its an implicit recall. delaying the teleport"
     const group = [...view.selected].filter((id) => g.F(id)?.state !== 'home');
     const r = g.teleport(ME, w.x, w.y, group);
-    hint(r.ok ? `Teleport in ${RULES.teleportDelay} s${group.length ? `, ${group.length} fleet${group.length > 1 ? 's' : ''} along` : ''}. Tap it to stop` : `Teleport: ${r.why}`, r.ok ? RULES.teleportDelay * 1000 : 2600);
+    hint(r.ok ? `Teleport in ${RULES.teleportDelay} s${group.length ? `, ${group.length} fleet${group.length > 1 ? 's' : ''} along` : ''}${r.cost ? `, ${r.cost} energy` : ''}. Tap it to stop` : `Teleport: ${r.why}`, r.ok ? RULES.teleportDelay * 1000 : 2600);
     if (r.ok) setMode(null);
     return;
   }
@@ -891,6 +924,7 @@ function drawMini(t) {
   }
   // monsters near you: a little star in their colour
   for (const m of g.monsters) if (m.alive && near(m)) miniShape(c, X(m.x), Y(m.y), 2.2 * k, 'star', MONSTER_COLOUR[m.kind]);
+  for (const p of g.pirates ?? []) miniShape(c, X(p.x), Y(p.y), 1.8 * k, 'diamond', BRAND.color['mood-rose']);   // pirates, wherever they are
   // motherships: teammates round, enemies a solid shape of their team
   const big = g.players.length > 60;
   for (const p of g.players) {

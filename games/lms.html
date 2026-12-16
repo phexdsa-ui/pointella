@@ -42,6 +42,16 @@
   #edgeR > * { pointer-events: auto; flex: none; }
   #top { grid-area: top; display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; pointer-events: none !important; }
   #top .pt-chip { height: 28px; padding: 0 10px 0 8px; font-size: 13px; background: rgba(10, 14, 31, .88); }
+  #top .res small { margin-left: 4px; font-size: 10px; color: var(--ink-muted); }
+  /* chill: the build bar, one pill a structure with its cost (build-view.js) */
+  #buildBar { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 5; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+    max-width: min(96vw, 760px); padding: 6px; border-radius: 22px; background: rgba(10, 14, 31, .92); border: 1px solid var(--rim); box-shadow: var(--lift); }
+  #buildBar[hidden] { display: none; }
+  #buildBar .bk { height: 32px; font-size: 12px; gap: 5px; }
+  #buildBar .bk small { font-size: 10px; color: var(--ink-muted); }
+  #buildBar .bk i { font-style: normal; font-size: 8px; margin-right: 1px; }
+  #buildBar .bk.short { opacity: .45; }
+  #buildBar .bk.on { border-color: var(--dot); box-shadow: var(--glow-dot); }
   #top .pt-chip.me { border-color: var(--dot); box-shadow: var(--glow-dot); }
   #top .pt-chip.out { opacity: .45; text-decoration: line-through; }
   #clock { font: 400 14px/1 var(--font-display); color: var(--dot-soft); min-width: 46px; text-align: center; }
@@ -286,7 +296,7 @@
   #modePicks .pt-chip { flex: 1 1 0; max-width: 140px; height: 32px; justify-content: center; color: var(--dot-soft); font: 400 14px/1 var(--font-display); cursor: pointer; }
   #modePicks .pt-chip.on { color: var(--dot); border-color: var(--dot); box-shadow: var(--glow-dot); }
   /* chill (Phex: "no points"): no score, no clock, no fight skills, no help asks */
-  body:not([data-mode=chill]) #found,
+  body:not([data-mode=chill]) #found, body:not([data-mode=chill]) #res, body:not([data-mode=chill]) #sk-build, body:not([data-mode=chill]) #buildBar,
   [data-mode=chill] #clock, [data-mode=chill] #teams, [data-mode=chill] #sk-shield, [data-mode=chill] #sk-breaker,
   [data-mode=chill] #sk-double, [data-mode=chill] #sk-help, [data-mode=chill] #cam-target, [data-mode=chill] #asks { display: none !important; }
   [data-mode=chill] #teamRow b::after { content: ' (seats)'; font-weight: 400; color: var(--ink-muted); }
@@ -334,7 +344,7 @@
 <canvas id="map"></canvas>
 <canvas id="edge" hidden></canvas>
 <div id="hud">
-<div id="top"><span id="clock" class="pt-chip">15:00</span><span id="teams"></span><span id="reserve" class="pt-chip"></span><span id="found" class="pt-chip" title="Treasures you found"></span></div>
+<div id="top"><span id="clock" class="pt-chip">15:00</span><span id="teams"></span><span id="reserve" class="pt-chip"></span><span id="found" class="pt-chip" title="Treasures you found"></span><span id="res"></span></div>
 <div id="edgeR">
 <canvas id="minimap" title="The whole map: tap or drag to look there"></canvas>
 <div id="side">
@@ -342,6 +352,7 @@
 </div>
 </div>
 <div id="skills">
+  <button class="pt-disc" id="sk-build" title="Build: pick a structure, then tap the map. A convoy brings what it costs">🛠<small></small></button>
   <button class="pt-disc" id="sk-teleport" title="Teleport: tap it, then the map. It charges 3 s (tap it to stop); your group comes along">🌀<small></small></button>
   <button class="pt-disc" id="sk-shield" title="Shield: your mothership can't be attacked (ends when you attack)">⛨<small></small></button>
   <button class="pt-disc" id="sk-breaker" title="Shieldbreaker: tap it, then an enemy mothership">✸<small></small></button>
@@ -356,6 +367,7 @@
   <button class="pt-disc" id="cam-full" title="Fullscreen">⛶</button>
   <button class="pt-disc" id="cam-menu" title="Menu: the game goes on behind it">☰</button>
 </div>
+<div id="buildBar" hidden></div>
 <div id="hint" class="pt-toast"><span class="pt-mood" style="color: var(--dot)"></span><span id="hintText"></span></div>
 <div id="asks"></div>
 <button id="chatBar" title="Open the chat" aria-live="polite">Chat</button>

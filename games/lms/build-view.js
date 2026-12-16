@@ -1,0 +1,113 @@
+// Last Man Standing: drawing what teams build in the chill world (build.js) in
+// Pointella dots: a structure is a lit disc in its team's colour with a mood dot
+// for its kind and a ring of dots; a site is a dotted outline that waits for its
+// convoy; convoys and drones are small dot ships with a trail; a turret firing
+// at a monster sends a line of dots. And the build bar's HTML.
+//
+//   drawStructs(ctx, g, v)    v: { S(x, y) -> [sx, sy], z, t, W, H, team }   (under the fleets)
+//   drawHaulers(ctx, g, v)    (over the fleets)
+//   drawPirates(ctx, g, v)    pirates: rose dot raiders with a health ring, their fire
+//   buildPills(p, bank)       the build bar: one pill a kind, with its cost
+//   KIND_COLOUR[kind]
+
+import { BRAND } from '../../ui/brand.js';
+import { TEAMS } from './rules.js';
+import { STRUCT, STRUCT_IDS } from './build.js';
+import { RES_COLOUR } from './eco-view.js';
+
+const C = BRAND.color;
+const TAU = Math.PI * 2;
+export const KIND_COLOUR = Object.freeze({ station: C['mood-sky'], solar: C['mood-amber'], reactor: C['mood-coral'], turret: C['mood-rose'] ?? C['mood-coral'], drill: C['mood-amber'], portal: C['mood-lilac'], shipyard: C['mood-mint'] });
+export const KIND_MARK = Object.freeze({ station: '◉', solar: '☀', reactor: '⚛', turret: '✦', drill: '⛏', portal: '◎', shipyard: '⚓' });
+const dotP = (g, x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); };
+const teamCol = (t) => TEAMS[t]?.color ?? C.dot;
+
+export function drawStructs(g, game, v) {
+  const { S, z, t, W, H } = v;
+  for (const s of game.structs ?? []) {
+    const K = STRUCT[s.kind], [x, y] = S(s.x, s.y), r = Math.max(5, K.r * z);
+    if (x < -r - 40 || y < -r - 40 || x > W + r + 40 || y > H + r + 40) continue;
+    const kc = KIND_COLOUR[s.kind], tc = teamCol(s.team);
+    if (!s.built) {   // a site: a dotted outline, its dots chasing round while the convoy comes
+      const n = 20;
+      for (let i = 0; i < n; i++) {
+        const a = i / n * TAU + t * 0.6, on = (i + Math.floor(t * 6)) % 4 === 0;
+        g.fillStyle = on ? kc : 'rgba(159,176,212,0.45)';
+        g.beginPath(); dotP(g, x + Math.cos(a) * r, y + Math.sin(a) * r, Math.max(1, r * 0.07)); g.fill();
+      }
+      g.fillStyle = kc; g.globalAlpha = 0.5; g.beginPath(); dotP(g, x, y, Math.max(1.5, r * 0.18)); g.fill(); g.globalAlpha = 1;
+      continue;
+    }
+    // built: a lit disc in the team's colour, a ring of kind-coloured dots, a mood dot in the middle
+    const q = g.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+    q.addColorStop(0, tc); q.addColorStop(1, 'rgba(10,14,30,0.9)');
+    g.fillStyle = q; g.beginPath(); dotP(g, x, y, r * 0.72); g.fill();
+    const n = s.kind === 'portal' ? 24 : 14, spin = s.kind === 'portal' ? t * 1.4 : s.kind === 'solar' ? t * 0.3 : 0;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + spin;
+      g.fillStyle = kc; g.beginPath(); dotP(g, x + Math.cos(a) * r, y + Math.sin(a) * r, Math.max(1, r * (s.kind === 'portal' ? 0.05 : 0.08))); g.fill();
+    }
+    g.fillStyle = kc; g.beginPath(); dotP(g, x, y, Math.max(1.5, r * 0.2)); g.fill();
+    if (s.kind === 'drill' && s.store > 0) {   // what it dug, as an arc of dots
+      const m = 10;
+      for (let i = 0; i < m * Math.min(1, s.store / STRUCT.drill.store); i++) { const a = -Math.PI / 2 + i / m * Math.PI; g.fillStyle = RES_COLOUR.ore; g.beginPath(); dotP(g, x + Math.cos(a) * r * 1.3, y + Math.sin(a) * r * 1.3, Math.max(1, r * 0.06)); g.fill(); }
+    }
+    if (s.kind === 'turret' && s.shot != null) {   // firing at a monster: a line of dots
+      const m = game.M?.(s.shot);
+      if (m?.alive && Math.hypot(m.x - s.x, m.y - s.y) < STRUCT.turret.range) {
+        const [mx, my] = S(m.x, m.y);
+        for (let i = 0; i < 6; i++) { const k = (t * 2 + i / 6) % 1; g.fillStyle = kc; g.beginPath(); dotP(g, x + (mx - x) * k, y + (my - y) * k, Math.max(1, 5 * z)); g.fill(); }
+      }
+      s.shot = null;
+    }
+    if (s.kind === 'turret' && s.shotP != null) {   // firing at a pirate
+      const p = game.pir?.p(s.shotP);
+      if (p) { const [px, py] = S(p.x, p.y); for (let i = 0; i < 6; i++) { const k = (t * 2.5 + i / 6) % 1; g.fillStyle = kc; g.beginPath(); dotP(g, x + (px - x) * k, y + (py - y) * k, Math.max(1, 5 * z)); g.fill(); } }
+      s.shotP = null;
+    }
+    if (s.hp < K.hp) {   // hurt: an arc of dots for what is left
+      const m = 12, left = Math.max(0, s.hp / K.hp);
+      for (let i = 0; i < m; i++) { const a = Math.PI * 0.75 + i / (m - 1) * Math.PI * 1.5; g.fillStyle = i / (m - 1) <= left ? C['mood-mint'] : 'rgba(255,79,163,0.7)'; g.beginPath(); dotP(g, x + Math.cos(a) * r * 1.25, y + Math.sin(a) * r * 1.25, Math.max(1, r * 0.05)); g.fill(); }
+    }
+  }
+}
+
+export function drawHaulers(g, game, v) {
+  const { S, z, t } = v;
+  for (const h of game.haulers ?? []) {
+    const [x, y] = S(h.x, h.y), hx = h.hx ?? 1, hy = h.hy ?? 0, col = h.kind === 'convoy' ? teamCol(h.team) : RES_COLOUR[Object.keys(h.load)[0]] ?? RES_COLOUR.ore;
+    const ships = h.kind === 'convoy' ? 3 : 1, s = Math.max(2, 16 * z);
+    for (let k = 0; k < ships; k++) {
+      const ox = x - hx * s * 1.6 * k + -hy * s * (k - 1) * 0.8, oy = y - hy * s * 1.6 * k + hx * s * (k - 1) * 0.8;
+      for (let i = 1; i < 4; i++) { g.fillStyle = `rgba(159,176,212,${0.35 - i * 0.08})`; g.beginPath(); dotP(g, ox - hx * s * i * 0.9, oy - hy * s * i * 0.9, Math.max(0.8, s * 0.18)); g.fill(); }
+      g.fillStyle = col; g.beginPath(); dotP(g, ox, oy, Math.max(1.2, s * 0.42)); g.fill();
+    }
+    if (h.kind === 'convoy') { g.fillStyle = C['mood-amber']; g.beginPath(); dotP(g, x + Math.sin(t * 5) * 0.5, y, Math.max(1, s * 0.2)); g.fill(); }
+  }
+}
+
+// pirates: a small wedge of rose dots with a dark core, a health ring, dots of fire at their prey
+export function drawPirates(g, game, v) {
+  const { S, z, t } = v, rose = C['mood-rose'];
+  for (const p of game.pirates ?? []) {
+    const [x, y] = S(p.x, p.y), s = Math.max(3, 30 * z), hx = p.hx ?? 1, hy = p.hy ?? 0;
+    const pts = [[1.2, 0], [-0.6, 0.7], [-0.6, -0.7], [-0.1, 0.35], [-0.1, -0.35], [0.5, 0]];
+    for (const [a, b] of pts) { g.fillStyle = rose; g.beginPath(); dotP(g, x + (hx * a - hy * b) * s, y + (hy * a + hx * b) * s, Math.max(1, s * 0.2)); g.fill(); }
+    g.fillStyle = '#05070f'; g.beginPath(); dotP(g, x, y, Math.max(0.8, s * 0.16)); g.fill();
+    if (p.flee) { for (let i = 1; i < 4; i++) { g.fillStyle = `rgba(255,79,163,${0.4 - i * 0.1})`; g.beginPath(); dotP(g, x - hx * s * (1 + i * 0.6), y - hy * s * (1 + i * 0.6), Math.max(0.8, s * 0.12)); g.fill(); } }
+    const m = 10, left = Math.max(0, p.hp / 40);
+    for (let i = 0; i < m; i++) { const a = -Math.PI / 2 + i / m * TAU; g.fillStyle = i / m < left ? 'rgba(255,79,163,0.85)' : 'rgba(159,176,212,0.25)'; g.beginPath(); dotP(g, x + Math.cos(a) * s * 1.5, y + Math.sin(a) * s * 1.5, Math.max(0.8, s * 0.08)); g.fill(); }
+    if (p.firing != null) {
+      const o = game.haulers.find((h) => h.id === p.firing) ?? game.structs.find((q) => q.id === p.firing);
+      if (o) { const [ox, oy] = S(o.x, o.y); for (let i = 0; i < 4; i++) { const k = (t * 3 + i / 4) % 1; g.fillStyle = rose; g.beginPath(); dotP(g, x + (ox - x) * k, y + (oy - y) * k, Math.max(1, 4 * z)); g.fill(); } }
+    }
+  }
+}
+
+const costText = (c) => Object.entries(c).map(([k, n]) => `<i style="color:${RES_COLOUR[k]}">●</i>${n}`).join(' ');
+export function buildPills(p, bank) {
+  return STRUCT_IDS.map((k) => {
+    const K = STRUCT[k], from = K.one ? bank : p, can = Object.entries(K.cost).every(([r, n]) => (from[r] ?? 0) >= n);
+    return `<button class="pt-chip bk${can ? '' : ' short'}" data-kind="${k}" title="${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}"><b style="color:${KIND_COLOUR[k]}">${KIND_MARK[k]}</b> ${K.name} <small>${costText(K.cost)}</small></button>`;
+  }).join('');
+}

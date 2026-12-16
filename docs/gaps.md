@@ -12,6 +12,13 @@ in the pull request that closes it.
 - Last Man Standing star system: confirm the choices in
   [lms/star-system.md](lms/star-system.md) (sizes, laps, what each planet
   holds, the belt's two bands and 5 s steps, planets not being walls).
+- Last Man Standing economy: confirm the choices in
+  [lms/economy.md](lms/economy.md) (what sits where, holds, rates, the
+  teleport's price, the energy trickle, who pays for what, every
+  structure's cost and effect), and how command and logistics should cap
+  structures, convoys and drones; the pirates' numbers (how often, how
+  strong, what they go for, that motherships shoot them). Bots don't build
+  or hunt pirates yet.
 - Last Man Standing boss fights: confirm my numbers (family of 3 at 2/3 and 1/3, 8% health
   each, 70% of the damage on them, +25% hits each, rage at 20% for 1.5x) and the boss names
   and calls ([lms/rules.md](lms/rules.md#boss-fights-chill)). The battle animations are not
@@ -30,6 +37,9 @@ in the pull request that closes it.
   phone, and whether a chill world online stays in step with the server for
   hours (the system's own sines are engine-proof, but monster fights still
   use `Math.cos`; a wrong check sum reloads the game).
+
+- Last Man Standing economy: mining, the bank pills, the build bar and pirates on a phone, and a
+  chill world online with deposits and team banks staying in step.
 
 - Last Man Standing online: a match with several real people, and typing in
   the chat with the phone's keyboard open.
