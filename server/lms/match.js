@@ -153,6 +153,13 @@ export function createMatch({ size, seed, code = null, mode = null, from = null 
       const p = g.P(s.pid), match = to === 'match', line = JSON.stringify({ t: 'chat', to: match ? 'match' : 'team', pid: p.id, name: p.name, text: clean });
       for (const o of seats.values()) if (match || g.P(o.pid).team === p.team) o.send?.(line);
     },
+    // a new name for your seat, any time (Phex: "setting the name after game start in a profile icon")
+    rename(token, name) {
+      const s = seats.get(token);
+      if (!s?.send || g.P(s.pid).bot) return;
+      g.P(s.pid).name = name;
+      seatNews(s.pid); roomNews();
+    },
     go(token) { if (seats.has(token) && seats.get(token).pid === host()) g.begin(); },
     key(token) { flush(); seats.get(token)?.send?.(JSON.stringify({ t: 'key', n, state: g.save() })); },
     // send: the socket that closed; a newer one of the same phone stays
@@ -292,6 +299,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         go: () => match.go(token),
         key: () => match.key(token),
         team: (m) => match.team(token, m.team),
+        name: (m) => match.rename(token, cleanName(m.name)),
         leave() { match.leave(token); look(); },
         // after the end: a room meets again under its code, a quick match is the next one
         again() {

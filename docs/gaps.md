@@ -38,6 +38,8 @@ in the pull request that closes it.
   hours (the system's own sines are engine-proof, but monster fights still
   use `Math.cos`; a wrong check sum reloads the game).
 
+- Last Man Standing chill link and 👤: the phone's share sheet, and Share in
+  the app (its WebView may neither share nor copy: then the link shows to copy by hand).
 - Last Man Standing economy: mining, the bank pills, the build bar and pirates on a phone, and a
   chill world online with deposits and team banks staying in step.
 

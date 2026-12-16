@@ -58,6 +58,9 @@ export const SHAPES = {
   whole: { name: 'Whole map', col: C.soft, draw(g) {
     ring(g, 50, 50, 36, 7);
     g.lineWidth = 5; g.beginPath(); g.ellipse(50, 50, 16, 36, 0, 0, TAU); g.stroke(); g.beginPath(); g.moveTo(14, 50); g.lineTo(86, 50); g.stroke(); } },
+  me: { name: 'You', col: C.dot, draw(g) {   // a head and shoulders
+    g.beginPath(); g.arc(50, 34, 18, 0, TAU); g.fill();
+    g.beginPath(); g.ellipse(50, 84, 32, 24, 0, Math.PI, TAU); g.fill(); } },
   station: { name: 'My station', col: C.dot, moves: true, draw(g, t) {   // your mothership, its moon going round
     g.beginPath(); g.arc(50, 50, 18, 0, TAU); g.fill();
     g.lineWidth = 5; g.beginPath(); g.ellipse(50, 50, 38, 14, -0.4, 0, TAU); g.stroke();
