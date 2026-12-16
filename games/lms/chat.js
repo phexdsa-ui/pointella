@@ -17,10 +17,11 @@
 
 import { TEAMS, BONUS_KINDS, MONSTERS, RULES } from './rules.js';
 import { dotIcon } from './icons.js';
+import { STRUCT } from './build.js';
 
 // events that happen somewhere: their line gets a 🎯 that looks there (Phex: "icons for coordinates
 // to click in each line (having a location)")
-const PLACED = new Set(['msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole']);
+const PLACED = new Set(['msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole', 'pirates', 'pirateDown', 'haulerLost', 'structLost', 'built']);
 
 const KEEP = 80;        // lines a tab keeps
 const HOLD_MS = 8000;   // a teammate's message stays on the line this long before an event takes it
@@ -54,6 +55,11 @@ export function eventLine(g, me, e) {
     case 'monsterBack': return [`The ${MONSTERS[e.kind].name} is back`];
     case 'monsterBeat': return mine ? [`Your ${fleet(e.fid)} lost to the ${MONSTERS[g.M(e.mid).kind].name} and flies home`, team] : null;
     case 'whole': return mine ? [`Your ${fleet(e.fid)} is whole again: ${e.n} ship${e.n === 1 ? '' : 's'} back`, e.team] : null;
+    case 'pirates': return [`Pirates! ${e.n} coming in from the edge`];
+    case 'pirateDown': return e.pid === me ? [`You beat a pirate: +${e.loot} ore`, team] : null;
+    case 'haulerLost': return e.team === team ? [`Pirates destroyed ${mine ? 'your' : `${g.P(e.pid).name}'s`} ${e.kind === 'convoy' ? 'convoy and its load' : 'drone and its load'}`, e.team] : null;
+    case 'structLost': return e.team === team ? [`Pirates destroyed ${mine ? 'your' : `${g.P(e.pid).name}'s`} ${STRUCT[e.kind].name.toLowerCase()}`, e.team] : null;
+    case 'built': return e.team === team ? [`${mine ? 'Your' : `${g.P(e.pid).name}'s`} ${STRUCT[e.kind].name.toLowerCase()} stands`, e.team] : null;
     case 'over': return [`${TEAMS[e.winner].name} wins`, e.winner];
     default: return null;
   }

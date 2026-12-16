@@ -543,6 +543,8 @@ export function targetAt(w) {
   if (b) return { kind: 'battle', id: b.id };
   const mon = nearest(g.monsters.filter((x) => x.alive), w, px(150));
   if (mon) return { kind: 'monster', id: mon.id };
+  const pir = nearest(g.pirates ?? [], w, px(80));
+  if (pir) return { kind: 'pirate', id: pir.id };
   const portal = nearest((g.structs ?? []).filter((s) => s.kind === 'portal' && s.built), w, px(80));
   if (portal) return { kind: 'portal', id: portal.id };
   const dep = nearest(g.deposits ?? [], w, px(90));
@@ -552,7 +554,7 @@ export function targetAt(w) {
   return { kind: 'point', x: w.x, y: w.y };
 }
 const lastOwnTap = { id: null, t: 0 };
-const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', monster: 'off to fight the monster', deposit: 'off to mine', portal: 'off through the portal', point: 'flying there' };
+const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', monster: 'off to fight the monster', deposit: 'off to mine', portal: 'off through the portal', pirate: 'chasing the pirate', point: 'flying there' };
 
 function tapMap(sx, sy) {
   const w = view.toWorld(sx, sy);
@@ -922,6 +924,7 @@ function drawMini(t) {
   }
   // monsters near you: a little star in their colour
   for (const m of g.monsters) if (m.alive && near(m)) miniShape(c, X(m.x), Y(m.y), 2.2 * k, 'star', MONSTER_COLOUR[m.kind]);
+  for (const p of g.pirates ?? []) miniShape(c, X(p.x), Y(p.y), 1.8 * k, 'diamond', BRAND.color['mood-rose']);   // pirates, wherever they are
   // motherships: teammates round, enemies a solid shape of their team
   const big = g.players.length > 60;
   for (const p of g.players) {

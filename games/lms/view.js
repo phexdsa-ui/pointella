@@ -21,7 +21,7 @@ import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, MONSTERS, effectAt, effectNow,
 import { BRAND } from '../../ui/brand.js';
 import { drawSystem } from './stars.js';
 import { drawDeposits, drawCargo } from './eco-view.js';
-import { drawStructs, drawHaulers } from './build-view.js';
+import { drawStructs, drawHaulers, drawPirates } from './build-view.js';
 import { drawMonster, drawMonsterFar, drawTreasure, MONSTER_COLOUR } from './monsters.js';
 import { BOSS, burst, drawMissiles, drawLance, drawHexShield, drawTracers, drawAttack, drawKin, drawCall } from './battle-fx.js';
 import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
@@ -577,6 +577,7 @@ export function createView(canvas, g, opts = {}) {
     drawFleets();
     if (g.eco) drawCargo(ctx, g, { S, z: P.z, t: T, W, H });   // chill: mining beams and full holds
     if (g.bld) drawHaulers(ctx, g, { S, z: P.z, t: T, W, H });   // chill: convoys and drones
+    if (g.pir) drawPirates(ctx, g, { S, z: P.z, t: T, W, H });   // chill: pirates
     drawMarks(dt);
     drawTarget();
   };
