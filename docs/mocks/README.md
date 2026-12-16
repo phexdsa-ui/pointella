@@ -77,7 +77,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   the chill world, A a bank / B build sites / C drones (Phex picked C, with
   convoys, energy and pirates). As built (step 1):
   [economy-live.jpg](lms/economy-live.jpg); step 2: [economy-build.jpg](lms/economy-build.jpg)
-  (the build bar), [economy-built.jpg](lms/economy-built.jpg) ([../lms/economy.md](../lms/economy.md)).
+  (the build bar), [economy-built.jpg](lms/economy-built.jpg); step 3:
+  [economy-pirates.jpg](lms/economy-pirates.jpg) ([../lms/economy.md](../lms/economy.md)).
 - [battles.jpg](lms/battles.jpg): battle animations (missiles, energy
   lances, hex shields, siege), each monster's attack, chill boss fights with
   phases and family, and who each monster calls (Phex: "fine do it").

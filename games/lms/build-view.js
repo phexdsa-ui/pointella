@@ -6,6 +6,7 @@
 //
 //   drawStructs(ctx, g, v)    v: { S(x, y) -> [sx, sy], z, t, W, H, team }   (under the fleets)
 //   drawHaulers(ctx, g, v)    (over the fleets)
+//   drawPirates(ctx, g, v)    pirates: rose dot raiders with a health ring, their fire
 //   buildPills(p, bank)       the build bar: one pill a kind, with its cost
 //   KIND_COLOUR[kind]
 
@@ -59,6 +60,15 @@ export function drawStructs(g, game, v) {
       }
       s.shot = null;
     }
+    if (s.kind === 'turret' && s.shotP != null) {   // firing at a pirate
+      const p = game.pir?.p(s.shotP);
+      if (p) { const [px, py] = S(p.x, p.y); for (let i = 0; i < 6; i++) { const k = (t * 2.5 + i / 6) % 1; g.fillStyle = kc; g.beginPath(); dotP(g, x + (px - x) * k, y + (py - y) * k, Math.max(1, 5 * z)); g.fill(); } }
+      s.shotP = null;
+    }
+    if (s.hp < K.hp) {   // hurt: an arc of dots for what is left
+      const m = 12, left = Math.max(0, s.hp / K.hp);
+      for (let i = 0; i < m; i++) { const a = Math.PI * 0.75 + i / (m - 1) * Math.PI * 1.5; g.fillStyle = i / (m - 1) <= left ? C['mood-mint'] : 'rgba(255,79,163,0.7)'; g.beginPath(); dotP(g, x + Math.cos(a) * r * 1.25, y + Math.sin(a) * r * 1.25, Math.max(1, r * 0.05)); g.fill(); }
+    }
   }
 }
 
@@ -73,6 +83,24 @@ export function drawHaulers(g, game, v) {
       g.fillStyle = col; g.beginPath(); dotP(g, ox, oy, Math.max(1.2, s * 0.42)); g.fill();
     }
     if (h.kind === 'convoy') { g.fillStyle = C['mood-amber']; g.beginPath(); dotP(g, x + Math.sin(t * 5) * 0.5, y, Math.max(1, s * 0.2)); g.fill(); }
+  }
+}
+
+// pirates: a small wedge of rose dots with a dark core, a health ring, dots of fire at their prey
+export function drawPirates(g, game, v) {
+  const { S, z, t } = v, rose = C['mood-rose'];
+  for (const p of game.pirates ?? []) {
+    const [x, y] = S(p.x, p.y), s = Math.max(3, 30 * z), hx = p.hx ?? 1, hy = p.hy ?? 0;
+    const pts = [[1.2, 0], [-0.6, 0.7], [-0.6, -0.7], [-0.1, 0.35], [-0.1, -0.35], [0.5, 0]];
+    for (const [a, b] of pts) { g.fillStyle = rose; g.beginPath(); dotP(g, x + (hx * a - hy * b) * s, y + (hy * a + hx * b) * s, Math.max(1, s * 0.2)); g.fill(); }
+    g.fillStyle = '#05070f'; g.beginPath(); dotP(g, x, y, Math.max(0.8, s * 0.16)); g.fill();
+    if (p.flee) { for (let i = 1; i < 4; i++) { g.fillStyle = `rgba(255,79,163,${0.4 - i * 0.1})`; g.beginPath(); dotP(g, x - hx * s * (1 + i * 0.6), y - hy * s * (1 + i * 0.6), Math.max(0.8, s * 0.12)); g.fill(); } }
+    const m = 10, left = Math.max(0, p.hp / 40);
+    for (let i = 0; i < m; i++) { const a = -Math.PI / 2 + i / m * TAU; g.fillStyle = i / m < left ? 'rgba(255,79,163,0.85)' : 'rgba(159,176,212,0.25)'; g.beginPath(); dotP(g, x + Math.cos(a) * s * 1.5, y + Math.sin(a) * s * 1.5, Math.max(0.8, s * 0.08)); g.fill(); }
+    if (p.firing != null) {
+      const o = game.haulers.find((h) => h.id === p.firing) ?? game.structs.find((q) => q.id === p.firing);
+      if (o) { const [ox, oy] = S(o.x, o.y); for (let i = 0; i < 4; i++) { const k = (t * 3 + i / 4) % 1; g.fillStyle = rose; g.beginPath(); dotP(g, x + (ox - x) * k, y + (oy - y) * k, Math.max(1, 4 * z)); g.fill(); } }
+    }
   }
 }
 

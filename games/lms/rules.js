@@ -34,6 +34,7 @@
 import { buildSystem, STEP_S } from './system.js';
 import { createEconomy } from './economy.js';
 import { createBuilder } from './build.js';
+import { createPirates } from './pirates.js';
 
 export const TYPES = Object.freeze({
   dart: Object.freeze({ id: 'dart', name: 'Darts', icon: '➶', speed: 150, atk: 1.0, hp: 3, value: 1, beats: 'lance',
@@ -77,7 +78,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 8;
+export const RULES_VERSION = 9;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -246,7 +247,7 @@ export function createGame(opts = {}) {
   const g = {
     R, teamSize: map.teamSize, gameS: chill ? Infinity : map.gameS, mode: chill ? 'chill' : 'battle',
     T: 0, over: null, phase: opts.setup ? 'setup' : 'play', events: [], helps: [], rand,
-    players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [], monsters: [], deposits: [], banks: [], structs: [], haulers: [], sys, eco: null, bld: null,
+    players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [], monsters: [], deposits: [], banks: [], structs: [], haulers: [], pirates: [], pirateAt: 0, sys, eco: null, bld: null, pir: null,
   };
   let nextId = 1;
   const ev = (e) => { g.events.push({ T: g.T, ...e }); if (g.events.length > 400) g.events.splice(0, 100); };
@@ -399,6 +400,7 @@ export function createGame(opts = {}) {
     // the economy (economy.js): deposits to mine, a bank, energy
     g.eco = createEconomy(g, { sys, rand, newId: () => nextId++, ev });
     g.bld = createBuilder(g, { sys, R, newId: () => nextId++, ev, yes: (e) => yes(e), no: (w) => no(w) });
+    g.pir = createPirates(g, { R, rand, newId: () => nextId++, ev, TYPES, RULES });
     ride(0);
   }
 
@@ -622,6 +624,7 @@ export function createGame(opts = {}) {
     if (o.kind === 'monster') { const m = g.M(o.id); return m?.alive ? m : null; }
     if (o.kind === 'deposit') return g.eco?.dep(o.id) ?? null;
     if (o.kind === 'portal') { const s = g.bld?.s(o.id); return s?.built ? s : null; }
+    if (o.kind === 'pirate') return g.pir?.p(o.id) ?? null;
     return null;
   }
 
@@ -1226,6 +1229,7 @@ export function createGame(opts = {}) {
     }
     g.eco?.tick(dt);
     g.bld?.tick(dt);
+    g.pir?.tick(dt);
     for (const f of g.fleets) move(f, dt);
     for (const f of g.fleets) {
       if (f.retreat <= 0) continue;
@@ -1285,6 +1289,7 @@ export function createGame(opts = {}) {
     banks: (g.banks ?? []).map((b) => ({ ...b })),
     structs: g.structs.map((x) => ({ ...x })),
     haulers: g.haulers.map((h) => ({ ...h, load: { ...h.load } })),
+    pirates: g.pirates.map((p) => ({ ...p })), pirateAt: g.pirateAt,
   });
   g.load = (s) => {
     g.T = s.T; g.over = s.over; g.phase = s.phase; nextId = s.nextId; rand.load(s.rand);
@@ -1298,6 +1303,7 @@ export function createGame(opts = {}) {
     if (s.banks) g.banks = s.banks.map((b) => ({ ...b }));
     if (s.structs) g.structs = s.structs.map((x) => ({ ...x }));
     if (s.haulers) g.haulers = s.haulers.map((h) => ({ ...h, load: { ...h.load } }));
+    if (s.pirates) { g.pirates = s.pirates.map((p) => ({ ...p })); g.pirateAt = s.pirateAt; }
     if (sys) { beltAt = -1; ride(g.T); beltMoved(false); }   // the system from the clock
   };
 

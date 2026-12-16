@@ -1,0 +1,121 @@
+// Last Man Standing: the chill world's economy, step 3: pirates (Phex 2026-12-16:
+// "i want pirate fleets - weak - easy to kill. but dangerous enough for drones and
+// convoys"). No DOM: the server runs it too. Plan: docs/lms/economy.md.
+//
+//   const pir = createPirates(g, { R, rand, newId, ev, TYPES, RULES })   chill only (g.pir)
+//   g.pirates: [{ id, x, y, hx, hy, hp, prey, flee, left }]
+//   g.pirateAt: when the next raid comes
+//   pir.tick(dt)  pir.p(id)
+// A raid comes in from the edge when there is something to raid: it goes for the
+// nearest convoy, drone or structure, never motherships or fleets, and runs from
+// fleets that come close. Fleets near a pirate shoot it (no need to fight), turrets
+// too; a beaten pirate drops ore for whoever beat it. A pirate that hits a convoy or
+// drone long enough destroys it and its load; a structure loses health and goes at 0.
+// Randomness only from g.rand, so every copy agrees.
+
+import { sin, cos } from './system.js';
+
+// my numbers (choice), for Phex to confirm
+export const PIRATE = Object.freeze({
+  first: 90,        // the first raid, seconds into a world
+  every: 150,       // then one every so often (a little random)
+  max: 4,           // pirates out at once
+  n: 2,             // pirates in a raid
+  hp: 40,           // easy to kill: 20 darts take one in 4 s
+  speed: 180,       // faster than convoys (150) and drones (170)
+  fleeSpeed: 125,   // loaded down when they run: darts catch them, lances and wards don't
+  reach: 160,       // how close they shoot
+  dps: 5,           // against convoys, drones and structures
+  haulerHp: 25,     // what a convoy or drone takes
+  fleeR: 450,       // a fleet this close: they run
+  shootR: 220,      // fleets this close shoot them
+  loot: 30,         // ore for whoever beats one
+  msR: 500, msDps: 6,   // a seated mothership shoots pirates this close
+  turretDps: 8, turretR: 900,
+  stay: 300,        // then they go home
+});
+
+export function createPirates(g, { R, rand, newId, ev, TYPES, RULES }) {
+  g.pirates = [];
+  g.pirateAt = PIRATE.first;
+  const byId = (id) => g.pirates.find((p) => p.id === id);
+  const prey = () => [...g.haulers, ...g.structs];
+  const preyById = (id) => g.haulers.find((h) => h.id === id) ?? g.structs.find((s) => s.id === id);
+  const hunters = () => g.fleets.filter((f) => f.ships > 0 && f.state !== 'home' && f.state !== 'battle' && !g.P(f.owner).away);
+
+  function raid() {
+    const n = Math.min(PIRATE.n, PIRATE.max - g.pirates.length);
+    const a = rand() * Math.PI * 2;
+    for (let k = 0; k < n; k++) {
+      const b = a + (k - (n - 1) / 2) * 0.08, r = R - 250;
+      g.pirates.push({ id: newId(), x: cos(b) * r, y: sin(b) * r, hx: -cos(b), hy: -sin(b), hp: PIRATE.hp, prey: null, flee: false, left: PIRATE.stay });
+    }
+    ev({ type: 'pirates', n, x: cos(a) * (R - 250), y: sin(a) * (R - 250) });
+  }
+  function down(p, by) {
+    g.pirates.splice(g.pirates.indexOf(p), 1);
+    if (by) g.eco.earn(by, 'ore', PIRATE.loot);
+    ev({ type: 'pirateDown', id: p.id, pid: by?.id ?? null, loot: by ? PIRATE.loot : 0, x: p.x, y: p.y });
+  }
+  function lose(o) {
+    if (o.kind === 'convoy' || o.kind === 'drone') {
+      g.haulers.splice(g.haulers.indexOf(o), 1);
+      if (o.kind === 'drone') { const d = g.bld.s(o.from); if (d) d.drone = null; }
+      if (o.kind === 'convoy') { const s = g.bld.s(o.to); if (s && !s.built) g.structs.splice(g.structs.indexOf(s), 1); }   // no convoy, no site
+      ev({ type: 'haulerLost', kind: o.kind, team: o.team, pid: o.owner, x: o.x, y: o.y });
+    } else {
+      g.structs.splice(g.structs.indexOf(o), 1);
+      ev({ type: 'structLost', kind: o.kind, team: o.team, pid: o.owner, x: o.x, y: o.y });
+    }
+  }
+  const step = (p, tx, ty, v) => {
+    const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy) || 1, s = Math.min(v, d);
+    p.x += dx / d * s; p.y += dy / d * s; p.hx = dx / d; p.hy = dy / d;
+    const r = Math.hypot(p.x, p.y); if (r > R - 60) { p.x *= (R - 60) / r; p.y *= (R - 60) / r; }
+  };
+
+  return {
+    p: byId,
+    tick(dt) {
+      if (g.T >= g.pirateAt) {
+        if (prey().length && g.pirates.length < PIRATE.max) raid();
+        g.pirateAt = g.T + PIRATE.every * (0.75 + rand() * 0.5);
+      }
+      const hunt = hunters();
+      for (const p of [...g.pirates]) {
+        p.left -= dt;
+        // fleets close by: run from the nearest; fleets in reach shoot
+        let near = null, nd = PIRATE.fleeR, hit = 0, by = null, best = 0;
+        for (const f of hunt) {
+          const d = Math.hypot(f.x - p.x, f.y - p.y);
+          if (d < nd) { nd = d; near = f; }
+          if (d < PIRATE.shootR) { const h = f.ships * TYPES[f.type].atk * RULES.dps * dt; hit += h; if (h > best) { best = h; by = g.P(f.owner); } }
+        }
+        for (const q of g.players) if (!q.away && Math.hypot(q.x - p.x, q.y - p.y) < PIRATE.msR) { hit += PIRATE.msDps * dt; if (!by) by = q; }   // a mothership guards what is near it
+        for (const s of g.structs) if (s.kind === 'turret' && s.built && Math.hypot(s.x - p.x, s.y - p.y) < PIRATE.turretR) { hit += PIRATE.turretDps * dt; s.shotP = p.id; if (!by) by = g.P(s.owner); }
+        p.hp -= hit; p.hit = hit > 0;
+        if (p.hp <= 0) { down(p, by); continue; }
+        p.flee = !!near;
+        const v = PIRATE.speed * dt;
+        if (near) { step(p, p.x + (p.x - near.x), p.y + (p.y - near.y), PIRATE.fleeSpeed * dt); continue; }
+        if (p.left <= 0) {   // time's up: back to the edge and gone
+          const r = Math.hypot(p.x, p.y) || 1;
+          step(p, p.x / r * R, p.y / r * R, v);
+          if (r > R - 120) { g.pirates.splice(g.pirates.indexOf(p), 1); ev({ type: 'piratesGone', id: p.id, x: p.x, y: p.y }); }
+          continue;
+        }
+        // the nearest prey (a new look every tick: there are few)
+        let o = preyById(p.prey);
+        if (!o) { let bd = Infinity; for (const q of prey()) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; o = q; } } p.prey = o?.id ?? null; }
+        if (!o) { step(p, p.x * 0.9, p.y * 0.9, v * 0.3); continue; }
+        const d = Math.hypot(o.x - p.x, o.y - p.y);
+        if (d > PIRATE.reach * 0.85) step(p, o.x, o.y, v);
+        else { const ux = (p.x - o.x) / (d || 1), uy = (p.y - o.y) / (d || 1), w = p.id % 2 ? 0.5 : -0.5, rr = PIRATE.reach * (p.id % 2 ? 0.8 : 0.6); step(p, o.x + (ux - uy * w) * rr, o.y + (uy + ux * w) * rr, v * 0.4); }   // circle it as they shoot
+        if (d < PIRATE.reach) {
+          o.hp = (o.hp ?? PIRATE.haulerHp) - PIRATE.dps * dt; p.firing = o.id;
+          if (o.hp <= 0) { lose(o); p.prey = null; p.firing = null; }
+        } else p.firing = null;
+      }
+    },
+  };
+}

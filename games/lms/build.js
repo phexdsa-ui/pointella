@@ -93,7 +93,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       if (at.dep) { s.dep = at.dep.id; s.dx = x - at.dep.x; s.dy = y - at.dep.y; s.store = 0; s.drone = null; }
       g.structs.push(s);
       const from = stationOf(p.team) ?? p;
-      g.haulers.push({ id: newId(), kind: 'convoy', team: p.team, owner: pid, x: from.x, y: from.y, to: s.id, load: { ...K.cost } });
+      g.haulers.push({ id: newId(), kind: 'convoy', team: p.team, owner: pid, x: from.x, y: from.y, to: s.id, load: { ...K.cost }, hp: 25 });
       ev({ type: 'site', sid: s.id, pid, team: p.team, kind, x, y });
       return yes({ id: s.id });
     },
@@ -144,7 +144,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
           if (s.drone == null && s.store >= BUILD.load) {
             const L = b.limits(s.team);
             if (L.logUsed < L.log) {
-              const h = { id: newId(), kind: 'drone', team: s.team, owner: s.owner, x: s.x, y: s.y, from: s.id, load: { [d?.kind ?? 'ore']: BUILD.load } };
+              const h = { id: newId(), kind: 'drone', team: s.team, owner: s.owner, x: s.x, y: s.y, from: s.id, load: { [d?.kind ?? 'ore']: BUILD.load }, hp: 25 };
               s.store -= BUILD.load; s.drone = h.id; g.haulers.push(h);
             }
           }

@@ -13,7 +13,7 @@ import { TYPE_IDS, FLAG_IDS, RULES_VERSION } from './rules.js';
 import { STRUCT_IDS } from './build.js';
 
 // Page and server must speak the same: raise the second number when a message changes.
-export const VERSION = `${RULES_VERSION}.7`;
+export const VERSION = `${RULES_VERSION}.8`;
 
 export const TICK = 0.05;
 export const CHECK_EVERY = 40;
@@ -26,7 +26,7 @@ function cleanTarget(g, t) {
   if (!t || typeof t !== 'object') return null;
   if (t.kind === 'home') return { kind: 'home' };
   if (t.kind === 'point') return num(t.x) && num(t.y) ? { kind: 'point', x: t.x, y: t.y } : null;
-  const there = { ms: () => g.P(t.id), fleet: () => g.F(t.id), battle: () => g.B(t.id), monster: () => g.M(t.id), bonus: () => g.bonuses.some((b) => b.id === t.id), deposit: () => (g.deposits ?? []).some((d) => d.id === t.id), portal: () => (g.structs ?? []).some((s) => s.id === t.id && s.kind === 'portal') };
+  const there = { ms: () => g.P(t.id), fleet: () => g.F(t.id), battle: () => g.B(t.id), monster: () => g.M(t.id), bonus: () => g.bonuses.some((b) => b.id === t.id), deposit: () => (g.deposits ?? []).some((d) => d.id === t.id), portal: () => (g.structs ?? []).some((s) => s.id === t.id && s.kind === 'portal'), pirate: () => (g.pirates ?? []).some((p) => p.id === t.id) };
   return Number.isInteger(t.id) && Object.hasOwn(there, t.kind) && there[t.kind]() ? { kind: t.kind, id: t.id } : null;
 }
 
@@ -63,6 +63,8 @@ export function sum(g) {
   for (const b of g.banks ?? []) { add(b.energy); add(b.ore); add(b.ice); add(b.gas); }
   for (const s of g.structs ?? []) { add(s.x); add(s.y); add(s.hp); add(s.built ? 1 : 0); }
   for (const h of g.haulers ?? []) { add(h.x); add(h.y); }
+  for (const p of g.pirates ?? []) { add(p.x); add(p.y); add(p.hp); }
+  add(g.pirateAt ?? 0);
   for (const f of g.fleets) { add(f.x); add(f.y); add(f.ships); add(f.state.length); }
   for (const m of g.monsters) add(m.hp);
   add(g.battles.length); add(g.rand.save()); add(g.T); add(g.over ? g.over.winner + 1 : 0);

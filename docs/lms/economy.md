@@ -110,9 +110,32 @@ As built: [the ore asteroid being mined](../mocks/lms/economy-live.jpg).
 As built: [the build bar](../mocks/lms/economy-build.jpg),
 [a station and a solar array](../mocks/lms/economy-built.jpg).
 
-## Step 3: pirates (after)
+## Step 3: pirates (built)
 
-- **Phex**: "pirate fleets - weak - easy to kill. but dangerous enough for
-  drones and convoys". **Choice**: they come in from the edge, go for
-  drones, convoys, drills and sites, never motherships, flee from real
-  fleets, and drop what they carry when beaten. Turrets shoot them.
+- **Phex**: "i want pirate fleets - weak - easy to kill. but dangerous enough
+  for drones and convoys". Code: `games/lms/pirates.js` (no DOM), drawn in
+  `build-view.js`. Tests: `tests/test-lms-pirates.html`. Numbers are
+  **choices** (`PIRATE`).
+- A raid (2 pirates) comes in from the edge about every 2.5 minutes, the
+  first after 90 s, and only while there is something to raid; at most 4
+  pirates are out. Where they come from is drawn by `g.rand`.
+- They go for the nearest convoy, drone or structure (sites too), never
+  motherships or fleets. They are faster than convoys and drones (180), stop
+  at it and circle it as they shoot (5 a second). A convoy or drone takes
+  25: a lost convoy takes its site and load with it, a lost drone its load.
+  A structure loses health (shown as an arc of dots) and goes at none.
+  Pirates are the only thing that destroys a structure.
+- Weak (40 health): fleets within 220 shoot them without stopping what they
+  do (20 darts beat one in 4 s); tap a pirate to send fleets after it. A
+  fleet within 450 makes them run, slower (125): darts catch them, lances
+  and wards don't. Turrets (within 900, 8 a second) and seated motherships
+  (within 500, 6 a second) shoot them too.
+- A beaten pirate drops 30 ore for whoever beat it (a tenth to the team).
+  After 5 minutes they fly back to the edge and are gone.
+- The chat (Team tab) says when pirates come, when they destroy your team's
+  convoys, drones or structures, when you beat one, and when a structure
+  stands. Pirates show as rose diamonds on the minimap.
+- Online: pirates and the next raid's time in `g.save` and the check sum, a
+  `pirate` target; `RULES_VERSION` 9, `VERSION` 9.8.
+
+As built: [two pirates on a solar array](../mocks/lms/economy-pirates.jpg).

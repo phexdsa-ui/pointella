@@ -16,8 +16,9 @@ in the pull request that closes it.
   [lms/economy.md](lms/economy.md) (what sits where, holds, rates, the
   teleport's price, the energy trickle, who pays for what, every
   structure's cost and effect), and how command and logistics should cap
-  structures, convoys and drones. Step 3 (pirates) is still to build; until
-  then nothing destroys a structure.
+  structures, convoys and drones; the pirates' numbers (how often, how
+  strong, what they go for, that motherships shoot them). Bots don't build
+  or hunt pirates yet.
 - Last Man Standing boss fights: confirm my numbers (family of 3 at 2/3 and 1/3, 8% health
   each, 70% of the damage on them, +25% hits each, rage at 20% for 1.5x) and the boss names
   and calls ([lms/rules.md](lms/rules.md#boss-fights-chill)). The battle animations are not
@@ -37,7 +38,7 @@ in the pull request that closes it.
   hours (the system's own sines are engine-proof, but monster fights still
   use `Math.cos`; a wrong check sum reloads the game).
 
-- Last Man Standing economy: mining, the bank pills and the build bar on a phone, and a
+- Last Man Standing economy: mining, the bank pills, the build bar and pirates on a phone, and a
   chill world online with deposits and team banks staying in step.
 
 - Last Man Standing online: a match with several real people, and typing in

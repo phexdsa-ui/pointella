@@ -1,0 +1,190 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing pirates test</title>
+<!--
+  The chill world's economy, step 3: pirates (games/lms/pirates.js; Phex: "i want
+  pirate fleets - weak - easy to kill. but dangerous enough for drones and
+  convoys"):
+    1. the rules on their own: no raid while there is nothing to raid; then
+       raids from the edge, the same from the same seed; they go for convoys,
+       drones and structures, never motherships; a lost convoy takes its site
+       and load, a lost drone its load, a structure goes at no health; weak: a
+       fleet beats one in seconds and its owner gets the loot, fleets close by
+       make them run, turrets and motherships shoot them; they go home after a
+       while; a copy from a save stays the same; a pirate is an online target
+    2. the page (lms.html?test&mode=chill), with touches: pirates drawn, the
+       chat says they come, a tap on one sends the selected fleet after it
+  How it looks and plays on a phone is for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 470px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 450px; height: 400px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createGame, defaultPlayers, RULES_VERSION } from '../games/lms/rules.js';
+import { PIRATE } from '../games/lms/pirates.js';
+import { STRUCT } from '../games/lms/build.js';
+import { cleanArgs, sum } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+const SIZE = 10;
+const seats = (n = 1) => defaultPlayers(SIZE).map((p, i) => ({ ...p, bot: false, away: i >= n }));
+const chillGame = (seed = 5, n = 1) => createGame({ seed, players: seats(n), teamSize: SIZE, mode: 'chill' });
+const run = (g, s) => { for (let k = 0; k < Math.round(s / 0.05); k++) g.step(0.05); };
+const runUntil = (g, f, s) => { for (let k = 0; k < Math.round(s / 0.05) && !f(); k++) g.step(0.05); return f(); };
+const rich = (g, p) => { Object.assign(p, { ore: 5000, ice: 2000, gas: 2000, energy: 1500 }); Object.assign(g.banks[p.team], { ore: 2000, ice: 1000, gas: 500 }); };
+// a free spot for a kind, at least `from` away from the player's mothership
+function spotFor(g, p, kind, from = 1200) {
+  for (let r = from; r < 5000; r += 90) for (let k = 0; k < 24; k++) {
+    const a = k / 24 * Math.PI * 2, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
+    if (!g.bld.spot(p.id, kind, x, y).why) return { x, y };
+  }
+  return null;
+}
+const raidNow = (g) => { g.pirateAt = g.T; g.step(0.05); };
+
+try {
+  // ======================= 1. the rules =======================
+  section('raids');
+  {
+    const g = chillGame(5), p = g.P(0);
+    run(g, PIRATE.first + 10);
+    check('no raid while there is nothing to raid', g.pirates.length === 0 && g.pirateAt > PIRATE.first);
+    rich(g, p);
+    const q = spotFor(g, p, 'solar'); g.build(p.id, 'solar', q.x, q.y);
+    raidNow(g);
+    check(`with something to raid, pirates come in from the edge (${g.pirates.length})`, g.pirates.length === PIRATE.n && g.pirates.every((x) => Math.hypot(x.x, x.y) > g.R - 400) && g.events.some((e) => e.type === 'pirates'));
+    check(`weak: ${PIRATE.hp} health each`, g.pirates.every((x) => x.hp === PIRATE.hp));
+    const h = chillGame(5), hp = h.P(0); run(h, PIRATE.first + 10); rich(h, hp); h.build(hp.id, 'solar', q.x, q.y); h.pirateAt = h.T; h.step(0.05);
+    check('the same seed sends the same raid', JSON.stringify(g.pirates) === JSON.stringify(h.pirates));
+    const next = g.pirateAt - g.T;
+    check('the next raid comes a while later', next >= PIRATE.every * 0.75 - 1 && next <= PIRATE.every * 1.25 + 1, next);
+    check('battle mode has no pirates', !createGame({ seed: 5, teamSize: 4 }).pir);
+  }
+
+  section('what they go for');
+  {
+    const g = chillGame(5), p = g.P(0);
+    rich(g, p);
+    const q = spotFor(g, p, 'solar', 2500), r = g.build(p.id, 'solar', q.x, q.y);
+    const convoy = g.haulers.find((h) => h.to === r.id);
+    raidNow(g);
+    const near = g.pirates.map((x) => x.prey);
+    check('they go for the convoy (the only prey), not the mothership', near.every((id) => id === convoy.id || id === r.id), JSON.stringify(near));
+    const hit = runUntil(g, () => !g.haulers.includes(convoy) || g.bld.s(r.id)?.built, 200);
+    const lost = !g.haulers.includes(convoy) && !g.bld.s(r.id);
+    check('a convoy they catch is destroyed, and with it the site and its load', hit && (lost || g.bld.s(r.id)?.built) && (lost ? g.events.some((e) => e.type === 'haulerLost' && e.kind === 'convoy') : true), lost ? 'lost' : 'it got there first');
+    // a built structure far from any mothership: they wear it down
+    const s = { id: 99001, kind: 'solar', team: p.team, owner: p.id, x: q.x, y: q.y, hp: STRUCT.solar.hp, built: true };
+    g.structs.push(s);
+    for (const x of g.pirates) { x.prey = null; x.left = 999; }
+    if (!g.pirates.length) raidNow(g);
+    check('they wear a structure down', runUntil(g, () => s.hp < STRUCT.solar.hp, 200));
+    check('…and it goes at no health', runUntil(g, () => !g.structs.includes(s), 200) && g.events.some((e) => e.type === 'structLost' && e.kind === 'solar'));
+    check('motherships are never prey', g.pirates.every((x) => !g.players.some((pl) => pl.id === x.prey)));
+  }
+
+  section('drones');
+  {
+    const g = chillGame(5), p = g.P(0);
+    rich(g, p);
+    const drill = { id: 99002, kind: 'drill', team: p.team, owner: p.id, x: 0, y: 0, hp: STRUCT.drill.hp, built: true, dep: null, store: 0, drone: 99003 };
+    const drone = { id: 99003, kind: 'drone', team: p.team, owner: p.id, x: p.x + 3000, y: p.y, from: drill.id, load: { ore: 20 }, hp: PIRATE.haulerHp };
+    g.structs.push(drill); g.haulers.push(drone);
+    g.pirates.push({ id: 99004, x: drone.x + 400, y: drone.y, hx: -1, hy: 0, hp: PIRATE.hp, prey: drone.id, flee: false, left: 300 });
+    const ore0 = p.ore;
+    check('a drone they catch is destroyed with its load', runUntil(g, () => !g.haulers.includes(drone), 60) && p.ore === ore0 && drill.drone === null);
+  }
+
+  section('weak: easy to beat');
+  {
+    const g = chillGame(5), p = g.P(0);
+    const f = p.fleets.find((x) => x.type === 'dart');
+    const x = { id: 99010, x: p.x + 1500, y: p.y, hx: -1, hy: 0, hp: PIRATE.hp, prey: null, flee: false, left: 300 };
+    g.pirates.push(x);
+    const r = g.send(p.id, [f.id], { kind: 'pirate', id: x.id });
+    check('a fleet can be sent after a pirate', r.ok, r.why);
+    const ore0 = p.ore, t0 = g.T;
+    runUntil(g, () => !g.pirates.includes(x), 60);
+    check(`a fleet of ${f.ships} darts beats it quickly (${(g.T - t0).toFixed(1)} s)`, !g.pirates.includes(x) && g.T - t0 < 30);
+    check('its owner gets the loot (a tenth to the team)', Math.abs(p.ore - ore0 - PIRATE.loot * 0.9) < 1e-6 && g.events.some((e) => e.type === 'pirateDown' && e.pid === p.id), p.ore - ore0);
+    const fr = Math.hypot(f.x, f.y) || 1;   // toward the middle: not into the map's edge
+    const y = { id: 99011, x: f.x - f.x / fr * 300, y: f.y - f.y / fr * 300, hx: -1, hy: 0, hp: 1e6, prey: null, flee: false, left: 300 };
+    g.pirates.push(y); f.state = 'hold'; f.order = null;
+    const d0 = Math.hypot(y.x - f.x, y.y - f.y);
+    run(g, 1);
+    check('a fleet close by makes them run', y.flee && Math.hypot(y.x - f.x, y.y - f.y) > d0 + 50, `${y.flee} ${d0.toFixed(0)} -> ${Math.hypot(y.x - f.x, y.y - f.y).toFixed(0)} ${f.state} ${f.ships}`);
+    g.pirates.length = 0;
+    const z = { id: 99012, x: p.x + 300, y: p.y, hx: -1, hy: 0, hp: PIRATE.hp, prey: null, flee: false, left: 300 };
+    for (const fl of p.fleets) { fl.state = 'home'; }
+    g.pirates.push(z);
+    check('a mothership shoots pirates that come close', runUntil(g, () => !g.pirates.includes(z), 30));
+    rich(g, p);
+    const q = spotFor(g, p, 'turret', 2500);
+    g.structs.push({ id: 99013, kind: 'turret', team: p.team, owner: p.id, x: q.x, y: q.y, hp: STRUCT.turret.hp, built: true });
+    const w = { id: 99014, x: q.x + 400, y: q.y, hx: -1, hy: 0, hp: PIRATE.hp, prey: 99013, flee: false, left: 300 };
+    g.pirates.push(w);
+    check('a turret shoots them', runUntil(g, () => !g.pirates.includes(w), 30));
+    const v = { id: 99015, x: 0, y: g.R - 400, hx: -1, hy: 0, hp: PIRATE.hp, prey: null, flee: false, left: 1 };
+    g.pirates.push(v);
+    check('after a while they go home', runUntil(g, () => !g.pirates.includes(v), 30) && g.events.some((e) => e.type === 'piratesGone'));
+  }
+
+  section('online');
+  {
+    const g = chillGame(7, 2), p = g.P(0);
+    rich(g, p);
+    const q = spotFor(g, p, 'solar'); g.build(p.id, 'solar', q.x, q.y);
+    raidNow(g); run(g, 20);
+    const h = chillGame(7, 2);
+    h.load(JSON.parse(JSON.stringify(g.save())));
+    check('a loaded copy has the same sum', sum(g) === sum(h));
+    run(g, 60); run(h, 60);
+    check('pirates, structures and banks agree after a minute', JSON.stringify(g.pirates) === JSON.stringify(h.pirates) && JSON.stringify(g.structs) === JSON.stringify(h.structs) && sum(g) === sum(h));
+    const x = g.pirates[0] ?? (raidNow(g), g.pirates[0]);
+    check('a pirate is an online target; a made-up one is not', JSON.stringify(cleanArgs(g, 'send', [[1], { kind: 'pirate', id: x.id }])) === JSON.stringify([[1], { kind: 'pirate', id: x.id }]) && cleanArgs(g, 'send', [[1], { kind: 'pirate', id: 123456 }]) === null);
+    check(`the rules version is raised for pirates (${RULES_VERSION})`, RULES_VERSION >= 9);
+  }
+
+  // ======================= 2. the page =======================
+  section('the page, with touches');
+  const frame = document.createElement('iframe');
+  frame.src = '../games/lms.html?test&mode=chill&team=10';
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.g?.pir && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 15000);
+  const win = frame.contentWindow, doc = frame.contentDocument, L = win.__lms, g = L.g, me = g.P(0);
+  safeCapture(win);
+  rich(g, me);
+  const q = spotFor(g, me, 'solar', 1500); g.build(me.id, 'solar', q.x, q.y);
+  g.pirateAt = g.T;
+  await until(() => g.pirates.length > 0, 3000);
+  await until(() => /Pirates!/.test(doc.getElementById('chat').textContent + doc.getElementById('chatBar').textContent), 3000);
+  check('the chat says pirates are coming', /Pirates!/.test(doc.getElementById('chat').textContent + doc.getElementById('chatBar').textContent));
+  L.speed = 0;
+  const x = g.pirates[0];
+  L.view.cam.x = x.x; L.view.cam.y = x.y; L.view.cam.z = 0.5;
+  await wait(400);
+  const canvas = doc.getElementById('map'), at = L.view.toScreen(x.x, x.y), k = canvas.width / canvas.clientWidth;
+  const img = canvas.getContext('2d').getImageData(Math.round((at.x - 25) * k), Math.round((at.y - 25) * k), Math.round(50 * k), Math.round(50 * k)).data;
+  let rose = 0; for (let i = 0; i < img.length; i += 4) if (img[i] > 200 && img[i + 1] < 140 && img[i + 2] > 120) rose++;
+  check('a pirate is drawn: rose dots where the rules have it', rose > 10, rose);
+  const f = me.fleets.find((fl) => fl.type === 'dart');
+  L.view.selected.clear(); L.view.selected.add(f.id); L.refresh();
+  await tap(canvas, { at: { x: at.x, y: at.y } });
+  await until(() => f.order?.kind === 'pirate', 2000);
+  check('a tap on a pirate sends the fleet after it', f.order?.kind === 'pirate' && f.order.id === x.id && /chasing the pirate/.test(doc.getElementById('hintText').textContent), JSON.stringify(f.order));
+  L.speed = 1;
+  frame.remove();
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+restore();
+t.done();
+</script>
