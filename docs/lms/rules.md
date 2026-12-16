@@ -131,6 +131,14 @@ while building, open to change; Phex has not confirmed these).
   with Share (the phone's share sheet, or it copies). In the app the card
   shows the released page's link, since its own page is a local copy
   (**choice**). [Mock-up of the card](../mocks/lms/profile.jpg).
+- **Phex**: "is there a direct entry to 25 player matches?" The link is the
+  game page with `?match=25` (or 4, 10, 50: the Online tab's sizes; a bare or
+  other `?match` is 25, **choice**), for players
+  `https://phexdsa-ui.github.io/pointella/lms/?match=25`. Online it takes a
+  quick match of that size as soon as the server answers, with your last name,
+  so friends with the same link land in the same match while it waits to
+  start; with no server it opens the Setup at that size. In a battle 👤's link
+  is `?match=<your size>` (in chill, `?chill`). No rules change.
 - **Phex**: "chill mode has no player limit. one mode for all". Chill has no
   size to pick (Setup hides the size row and picks; Battle keeps its own
   pick). The world starts at `chillTeam` (10) a team; online, when every seat
