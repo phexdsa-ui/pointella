@@ -57,6 +57,10 @@ JS in `ui/brand.js`) instead of new colours. Read it before styling anything.
   review; if the tools refuse the merge, ask Phex to say merge.
 - App WebViews must never navigate away from appassets: links out go through
   `WebAssets.openOutside`. (WebSockets are not navigation.)
+- Every APK updates the same way ([docs/app-updates.md](docs/app-updates.md)):
+  quiet check, update bubble, update in the app, and it opens again by itself
+  after the install. A new APK builds on `android/shell` and `SelfUpdate`;
+  `RestartAfterUpdateTest` fails when an app has no restart.
 - Pages load `test-errors.js` as a plain script first, so errors show on a
   phone without a console.
 

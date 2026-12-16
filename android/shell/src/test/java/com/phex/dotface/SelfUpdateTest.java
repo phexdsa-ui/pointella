@@ -1,7 +1,9 @@
 package com.phex.dotface;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.json.JSONObject;
 import org.junit.Test;
@@ -42,5 +44,18 @@ public class SelfUpdateTest {
         assertEquals("{\"stage\":\"fail\",\"build\":0,\"pct\":-1,\"text\":\"cancelled\"}", SelfUpdate.answer(3, "whatever"));
         assertEquals("{\"stage\":\"fail\",\"build\":0,\"pct\":-1,\"text\":\"not installed: conflict\"}", SelfUpdate.answer(1, "conflict"));
         assertEquals("{\"stage\":\"fail\",\"build\":0,\"pct\":-1,\"text\":\"not installed\"}", SelfUpdate.answer(1, null));
+    }
+
+    @Test public void comesBackOnlyAfterItsOwnUpdate() {
+        String replaced = "android.intent.action.MY_PACKAGE_REPLACED";
+        assertTrue("its own update asked: it opens again", SelfUpdate.restartNow(replaced, true));
+        assertFalse("updated some other way (a browser download, adb): it stays closed", SelfUpdate.restartNow(replaced, false));
+        assertFalse("another broadcast", SelfUpdate.restartNow("android.intent.action.BOOT_COMPLETED", true));
+        assertFalse(SelfUpdate.restartNow(null, true));
+    }
+
+    @Test public void theNoteNamesTheAppAndBuild() {
+        assertEquals("Pointella Tower is updated to build 212. Tap to open it.", SelfUpdate.updatedText("Pointella Tower", 212));
+        assertEquals("Last Man Standing is updated. Tap to open it.", SelfUpdate.updatedText("Last Man Standing", 0));
     }
 }

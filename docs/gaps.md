@@ -55,6 +55,9 @@ in the pull request that closes it.
   offset in `SingerOverlay`.
 - Dice table: grouped 🎲 ring, crit and fumble sounds, animal tower heads.
 - Dot sculpt editing; the playfield on the mini-games.
+- Restart after update in Pointella Dice, Pointella Tower and Last Man
+  Standing: whether the app opens by itself or only through the "updated,
+  tap to open" note on Phex's phone ([app-updates.md](app-updates.md)).
 
 ## Known failing or flaky checks
 
