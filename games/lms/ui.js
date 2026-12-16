@@ -28,6 +28,7 @@ import { createNet } from './net.js';
 import { createChat } from './chat.js';
 import { MONSTER_COLOUR } from './monsters.js';
 import { drawSystemMini } from './stars.js';
+import { resPills } from './eco-view.js';
 
 const q = new URLSearchParams(location.search);
 const TEST = q.has('test');
@@ -439,6 +440,7 @@ function updateTop() {
   if ($('teams').innerHTML !== html) $('teams').innerHTML = html;
   const p = g.P(ME);
   if (g.mode === 'chill') $('found').textContent = `✦ ${p.treasures} treasure${p.treasures === 1 ? '' : 's'}`;
+  if (g.eco) { const h = resPills(g.eco.bank(p)); if ($('res').innerHTML !== h) $('res').innerHTML = h; }
   $('reserve').textContent = `▣ ${p.reserve} · +${RULES.replenishN} in ${Math.ceil(p.nextShips - g.T)} s`;
 }
 
@@ -522,12 +524,14 @@ export function targetAt(w) {
   if (b) return { kind: 'battle', id: b.id };
   const mon = nearest(g.monsters.filter((x) => x.alive), w, px(150));
   if (mon) return { kind: 'monster', id: mon.id };
+  const dep = nearest(g.deposits ?? [], w, px(90));
+  if (dep) return { kind: 'deposit', id: dep.id };
   const bonus = nearest(g.bonuses.filter((x) => x.active), w, px(70));
   if (bonus) return { kind: 'bonus', id: bonus.id };
   return { kind: 'point', x: w.x, y: w.y };
 }
 const lastOwnTap = { id: null, t: 0 };
-const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', monster: 'off to fight the monster', point: 'flying there' };
+const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', monster: 'off to fight the monster', deposit: 'off to mine', point: 'flying there' };
 
 function tapMap(sx, sy) {
   const w = view.toWorld(sx, sy);
@@ -535,7 +539,7 @@ function tapMap(sx, sy) {
     // Phex: "A" (the group comes along) - "its an implicit recall. delaying the teleport"
     const group = [...view.selected].filter((id) => g.F(id)?.state !== 'home');
     const r = g.teleport(ME, w.x, w.y, group);
-    hint(r.ok ? `Teleport in ${RULES.teleportDelay} s${group.length ? `, ${group.length} fleet${group.length > 1 ? 's' : ''} along` : ''}. Tap it to stop` : `Teleport: ${r.why}`, r.ok ? RULES.teleportDelay * 1000 : 2600);
+    hint(r.ok ? `Teleport in ${RULES.teleportDelay} s${group.length ? `, ${group.length} fleet${group.length > 1 ? 's' : ''} along` : ''}${r.cost ? `, ${r.cost} energy` : ''}. Tap it to stop` : `Teleport: ${r.why}`, r.ok ? RULES.teleportDelay * 1000 : 2600);
     if (r.ok) setMode(null);
     return;
   }
