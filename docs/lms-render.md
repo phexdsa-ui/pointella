@@ -40,8 +40,13 @@ that run after a push to `live`.
 
 ## The chill world
 
-One open world of 10 a team (40 seats, `CHILL_SIZE`) for everybody, beside the
-matches: people come and go, nobody's seat is played by a bot, and it never
+One open world for everybody, beside the matches, with no player limit
+(**Phex**: "chill mode has no player limit. one mode for all"). It starts with
+10 seats a team (`CHILL_SIZE` = `RULES.chillTeam`); when all are taken, the
+server adds one (`addSeat`, a logged command every phone replays) on the team
+with the fewest players, at a free spot. Only the server's overall cap
+(`MAX_SEATS`, 200 on Render, counted over all matches) stops it (**choice**).
+People come and go, nobody's seat is played by a bot, and it never
 ends. A lost phone keeps its place for 60 seconds. When the last person has
 been gone for a minute, the world is thrown away, and the next one is new. The
 rules are in [lms/rules.md](lms/rules.md).

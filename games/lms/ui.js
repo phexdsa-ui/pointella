@@ -52,7 +52,9 @@ let teamSize = Math.max(RULES.minTeam, Math.min(RULES.maxTeam, teamAsked === 'pl
 // Phex: "lets add a chill mode. just join and be there. no points. just people and (really hard)
 // monsters and treasures". Offline you are alone in it: every other seat is empty.
 let gameMode = q.get('mode') === 'chill' ? 'chill' : 'battle';
+let battleSize = teamSize;   // the Setup's size for battle; chill is one world size for all
 function newGame(seed, setup = SETUP, size = teamSize, gm = gameMode) {
+  if (gm === 'chill') size = RULES.chillTeam; else battleSize = size;
   seedNow = seed; teamSize = size; gameMode = gm; ME = 0;
   const players = gm === 'chill' ? defaultPlayers(size).map((p, i) => ({ ...p, bot: false, away: i !== 0 })) : undefined;
   g = createGame({ seed, setup, teamSize: size, mode: gm, players });
@@ -749,7 +751,7 @@ function drawTiles(t) {
 function showTeamSize() {
   const m = mapFor(teamSize);
   for (const b of $('teamPresets').children) { const on = Number(b.dataset.n) === teamSize; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
-  if (gameMode === 'chill') { $('teamAbout').textContent = `A world for ${teamSize * 4} people · map ${(m.R * 2 / 1000).toFixed(1)}k across · no clock, no points: really hard monsters and their treasures`; return; }
+  if (gameMode === 'chill') { $('teamAbout').textContent = `One world for everybody, no player limit: seats are added as people come · map ${(m.R * 2 / 1000).toFixed(1)}k across · no clock, no points: really hard monsters and their treasures`; return; }
   $('teamAbout').textContent = `${teamSize * 4} motherships · map ${(m.R * 2 / 1000).toFixed(1)}k across${m.s !== 1 ? ` (×${(m.s).toFixed(1)})` : ''} · ${Math.round(m.gameS / 60)} min`;
 }
 // the player picks (Phex: "nice player number bracket blibs", then "get rid of the slider and the 2"): more dots, bigger games
@@ -767,7 +769,7 @@ for (const b of $('modePicks').children) b.addEventListener('click', () => setGa
 function setGameMode(gm) {
   if (gm === gameMode) return;
   const picks = g.P(ME).fleets.map((f) => [f.type, f.flag]);
-  newGame(seedNow, true, teamSize, gm);
+  newGame(seedNow, true, gm === 'chill' ? teamSize : battleSize, gm);
   g.P(ME).fleets.forEach((f, i) => { g.setType(ME, f.id, picks[i][0]); g.setFlag(ME, f.id, picks[i][1]); });
   updateSetup(); updateTop(); updateSkills();
   showTeamSize();

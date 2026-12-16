@@ -131,6 +131,13 @@ while building, open to change; Phex has not confirmed these).
   with Share (the phone's share sheet, or it copies). In the app the card
   shows the released page's link, since its own page is a local copy
   (**choice**). [Mock-up of the card](../mocks/lms/profile.jpg).
+- **Phex**: "chill mode has no player limit. one mode for all". Chill has no
+  size to pick (Setup hides the size row and picks; Battle keeps its own
+  pick). The world starts at `chillTeam` (10) a team; online, when every seat
+  is held, `g.addSeat()` (server-only command, like `seat`) adds a player on
+  the team with the fewest, at a free spot away from everyone, with full
+  reserve. Grown worlds save and load whole. Only the server's overall
+  `MAX_SEATS` caps it (**choice**). `RULES_VERSION` 10, `VERSION` 10.10.
 
 ### Boss fights (chill)
 

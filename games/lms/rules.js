@@ -78,7 +78,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 9;
+export const RULES_VERSION = 10;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -133,6 +133,7 @@ export const RULES = Object.freeze({
   // chill mode (Phex: "just join and be there. no points. just people and (really hard) monsters and
   // treasures"): monsters this much tougher and harder hitting, and this many times as many. My numbers.
   chillHp: 4, chillDps: 2.5, chillMonsters: 2,
+  chillTeam: 10,       // the chill world starts with this many seats a team and grows past them (Phex: "chill mode has no player limit. one mode for all")
   // chill boss fights (Phex: "in chill mode the monsters also need aid from "family". classic boss
   // fights"): at 2/3 and 1/3 of its health a monster calls kinN of its family. While any of them
   // stands, kinShare of the fleets' damage goes to them, and each adds kinDps of the boss's own
@@ -351,9 +352,7 @@ export function createGame(opts = {}) {
   // "placement should be random and not together ... just not in the no
   // teleport areas").
   const spawns = [];
-  list.forEach((p, i) => {
-    const at = openSpot(900, R - 400, (x, y, k) => spawns.every((s) => Math.hypot(s.x - x, s.y - y) > (k < 400 ? RULES.spawnGap : RULES.spawnGap / 2)));
-    spawns.push(at);
+  function addPlayer(p, i, at) {
     const pl = {
       id: i, team: p.team, bot: !chill && !!p.bot, away: chill && !!p.away, name: p.name ?? `P${i + 1}`, treasures: 0, found: {},
       x: at.x, y: at.y,
@@ -375,6 +374,12 @@ export function createGame(opts = {}) {
       g.fleets.push(fl);
     }
     g.players.push(pl);
+    return pl;
+  }
+  list.forEach((p, i) => {
+    const at = openSpot(900, R - 400, (x, y, k) => spawns.every((s) => Math.hypot(s.x - x, s.y - y) > (k < 400 ? RULES.spawnGap : RULES.spawnGap / 2)));
+    spawns.push(at);
+    addPlayer(p, i, at);
   });
   for (const p of g.players) dockAll(p);
 
@@ -453,6 +458,19 @@ export function createGame(opts = {}) {
     g.eco?.reset(p);   // a fresh bank
     ev({ type: 'seatIn', pid, team: p.team, x: p.x, y: p.y });
     return yes({});
+  };
+  // chill has no player limit (Phex: "chill mode has no player limit. one mode for all"): when every
+  // seat is taken the server adds one, on the team with the fewest, at a free spot. Empty until g.seat.
+  g.addSeat = () => {
+    if (!chill) return no('only the chill world grows');
+    const n = TEAMS.map((t) => g.players.filter((p) => p.team === t.id).length), team = n.indexOf(Math.min(...n)), i = g.players.length;
+    const at = openSpot(900, R - 400, (x, y, k) => g.players.every((q) => Math.hypot(q.x - x, q.y - y) > (k < 400 ? RULES.spawnGap / 2 : RULES.spawnGap / 4)));
+    const p = addPlayer({ team, away: true, name: `${TEAMS[team].name} ${n[team] + 1}` }, i, at);
+    p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
+    g.eco?.reset(p);
+    dockAll(p);
+    ev({ type: 'seatAdded', pid: i, team, x: p.x, y: p.y });
+    return yes({ pid: i });
   };
   g.unseat = (pid) => {
     const p = P(pid);
@@ -1294,6 +1312,8 @@ export function createGame(opts = {}) {
   g.load = (s) => {
     g.T = s.T; g.over = s.over; g.phase = s.phase; nextId = s.nextId; rand.load(s.rand);
     g.helps = s.helps.map((h) => ({ ...h }));
+    while (g.players.length < s.players.length) addPlayer({ team: s.players[g.players.length].team }, g.players.length, { x: 0, y: 0 });   // a chill world that grew
+    nextId = s.nextId;   // the ids those fleets took come from the save below
     s.players.forEach((p, i) => Object.assign(g.players[i], p, { tpTo: p.tpTo ? { ...p.tpTo, fids: [...p.tpTo.fids] } : null, double: p.double && { battles: new Set(p.double.battles), next: p.double.next } }));
     s.fleets.forEach((f, i) => Object.assign(g.fleets[i], copyFleet(f)));
     g.battles = s.battles.map((b) => ({ ...b, lastStand: new Set(b.lastStand) }));

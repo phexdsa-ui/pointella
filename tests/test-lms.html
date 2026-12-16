@@ -1410,18 +1410,39 @@ try {
     const G = cw.__lms.g, shownC = (id) => cd.getElementById(id).getClientRects().length > 0;
     check('a tap on Chill: a chill world, you alone in it (every other seat empty)', G.mode === 'chill' && !G.P(0).away && G.players.filter((p) => p.away).length === G.players.length - 1 && picks[1].getAttribute('aria-checked') === 'true');
     check('…it says what it is', /no clock, no points/.test(cd.getElementById('teamAbout').textContent));
+    // Phex: "chill mode has no player limit. one mode for all"
+    check('…one world for all: no size to pick, the same seats as the server\'s chill world', !shownC('teamPresets') && !shownC('teamRow') && G.players.length === RULES.chillTeam * 4 && /no player limit/.test(cd.getElementById('teamAbout').textContent));
     check('…no score, no clock, no fight skills, no help asks; your treasures instead', !shownC('teams') && !shownC('clock') && !shownC('sk-shield') && !shownC('sk-breaker') && !shownC('sk-double') && !shownC('sk-help') && !shownC('cam-target')
       && shownC('sk-teleport') && shownC('sk-fortify') && shownC('found') && /0 treasures/.test(cd.getElementById('found').textContent));
     await tap(picks[0], { win: cw });
-    check('Battle again: the teams, the clock and the skills are back', cw.__lms.g.mode === 'battle' && shownC('clock') && shownC('sk-shield') && !shownC('found'));
+    check('Battle again: the teams, the clock and the skills are back, and its size picks with the size it had', cw.__lms.g.mode === 'battle' && shownC('clock') && shownC('sk-shield') && !shownC('found') && shownC('teamPresets') && cw.__lms.g.teamSize === RULES.teamSize);
     cf.remove();
+  }
+
+  section('chill: no player limit');
+  {
+    const g = createGame({ seed: 5, mode: 'chill', players: [0, 1, 2, 3].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS, away: i > 0 })) });
+    const n0 = g.players.length, f0 = g.fleets.length;
+    const r = g.addSeat();
+    const p = g.P(r.pid);
+    check('every seat taken: the world adds one (empty until someone sits)', r.ok && g.players.length === n0 + 1 && p.away && p.fleets.length === RULES.fleets && g.fleets.length === f0 + RULES.fleets);
+    check('…on a team with the fewest, at a free spot away from the others', p.team === 0 && g.players.every((q) => q === p || Math.hypot(q.x - p.x, q.y - p.y) > RULES.spawnGap / 4) && !g.inRock(p.x, p.y) && !g.inZone(p.x, p.y));
+    g.addSeat(); g.addSeat(); g.addSeat();
+    check('the next ones go round the teams', [0, 1, 2, 3].every((t) => g.players.filter((q) => q.team === t).length === 2));
+    g.seat(p.id, 'New');
+    for (let k = 0; k < 200; k++) g.step(0.05);
+    const h = createGame({ seed: 5, mode: 'chill', players: [0, 1, 2, 3].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS, away: i > 0 })) });
+    h.load(JSON.parse(JSON.stringify(g.save())));
+    for (let k = 0; k < 200; k++) { g.step(0.05); h.step(0.05); }
+    check('a copy from a save has the grown world and stays the same', h.players.length === g.players.length && JSON.stringify(h.save()) === JSON.stringify(g.save()));
+    check('battle mode never grows', !createGame({ seed: 5, teamSize: 4 }).addSeat().ok);
   }
 
   section('boss fights: chill monsters call their family');
   // Phex: "i need some serious battle animations (missilies, energy bursts, ...). especially the monsters.
   // in chill mode the monsters also need aid from "family". classic boss fights"
   {
-    check('a rules change: RULES_VERSION is 9 (chill pirates)', RULES_VERSION === 9);
+    check('a rules change: RULES_VERSION is 10 (the chill world grows)', RULES_VERSION === 10);
     const boss = (mode = 'chill') => {
       const g = createGame({ seed: 5, mode, players: [0, 1].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS })) });
       g.rocks.length = 0;
