@@ -1,0 +1,170 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing economy test</title>
+<!--
+  The chill world's economy, step 1: resources and energy (games/lms/economy.js,
+  eco-view.js; Phex picked "C" with "teleportation shouldnt be on a timer but
+  needs energy. energy also has to be gathered or produced"):
+    1. the rules on their own: deposits from the seed, riding the system; a
+       fleet sent to a deposit mines it, fills its hold, flies home and unloads
+       into the team's shared bank; deposits fill again; energy trickles in; a chill teleport
+       has no timer, costs energy by distance and fleets along, and is refused
+       when short; battle mode keeps its timer and has no economy; a copy loaded
+       from a save stays the same
+    2. the page (lms.html?test&mode=chill), with touches: the bank pills, a tap
+       on a deposit sends the selected fleet to mine it
+  How it looks and plays on a phone is for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 470px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 450px; height: 400px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createGame, defaultPlayers, RULES_VERSION } from '../games/lms/rules.js';
+import { ECO, RES } from '../games/lms/economy.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+const SIZE = 10;
+const seats = (n = 1) => defaultPlayers(SIZE).map((p, i) => ({ ...p, bot: false, away: i >= n }));
+const chillGame = (seed = 5, n = 1) => createGame({ seed, players: seats(n), teamSize: SIZE, mode: 'chill' });
+const run = (g, s) => { for (let k = 0; k < Math.round(s / 0.05); k++) g.step(0.05); };
+const runUntil = (g, f, s) => { for (let k = 0; k < Math.round(s / 0.05) && !f(); k++) g.step(0.05); return f(); };
+
+try {
+  // ======================= 1. the rules =======================
+  section('deposits from the seed');
+  {
+    const a = chillGame(5), b = chillGame(5), c = chillGame(6);
+    const kinds = (g) => RES.map((k) => g.deposits.filter((d) => d.kind === k).length);
+    check(`a chill game has deposits of all four kinds (${kinds(a).join(' / ')})`, kinds(a).every((n) => n > 0), kinds(a));
+    check('the same seed gives the same deposits', JSON.stringify(a.deposits) === JSON.stringify(b.deposits));
+    check('another seed puts the belt ore elsewhere', JSON.stringify(a.deposits.filter((d) => d.belt)) !== JSON.stringify(c.deposits.filter((d) => d.belt)));
+    check('ore sits in the belt, ice on moons, gas at the ringed planet, energy by the sun and on the comet',
+      a.deposits.filter((d) => d.kind === 'ore').every((d) => d.belt) &&
+      a.deposits.filter((d) => d.kind === 'ice').every((d) => d.on != null && ['moon', 'planet'].includes(a.sys.bodies[d.on].kind)) &&
+      a.deposits.filter((d) => d.kind === 'gas').every((d) => a.sys.bodies[d.on].ringed) &&
+      a.deposits.filter((d) => d.kind === 'energy').every((d) => d.on === a.sys.comet || Math.abs(Math.hypot(d.x, d.y) - a.sys.sun.corona - 200 * a.sys.k) < 1));
+    check('every deposit is reachable: not inside a rock', a.deposits.every((d) => !a.inRock(d.x, d.y)), a.deposits.filter((d) => a.inRock(d.x, d.y)).map((d) => d.kind));
+    const moon = a.deposits.find((d) => d.kind === 'ice' && a.sys.bodies[d.on].kind === 'moon');
+    const x0 = moon.x, y0 = moon.y;
+    run(a, 60);
+    const at = a.sys.at(moon.on);
+    check('deposits ride their bodies: the moon\'s ice moved with the moon', Math.hypot(moon.x - x0, moon.y - y0) > 5 && Math.abs(Math.hypot(moon.x - at.x, moon.y - at.y) - Math.abs(moon.off)) < 2);
+    check('each team starts with one shared bank: no ore, ice or gas, some energy', a.banks.length === 4 && a.banks.every((b) => b.ore === 0 && b.ice === 0 && b.gas === 0 && b.energy >= ECO.start.energy) && a.players.every((p) => a.eco.bank(p) === a.banks[p.team]));
+    const battle = createGame({ seed: 5, teamSize: 4 });
+    check('battle mode has no economy: no deposits, no bank', !battle.eco && battle.deposits.length === 0 && battle.banks.length === 0);
+    check(`the rules version is raised for the economy (${RULES_VERSION})`, RULES_VERSION >= 7);
+  }
+
+  section('mining: fill the hold, fly home, unload');
+  {
+    const g = chillGame(5, 2), p = g.P(0), ore = g.deposits.find((d) => d.kind === 'ore');
+    const mate = g.players.find((q) => q.team === p.team && q !== p), bank = g.eco.bank(p);
+    const f = p.fleets.find((x) => x.type === 'ward');
+    const r = g.send(p.id, [f.id], { kind: 'deposit', id: ore.id });
+    check('a fleet can be sent to a deposit', r.ok && f.state === 'move', r.why);
+    check('it gets there and mines', runUntil(g, () => f.state === 'mine', 240), f.state);
+    const amt0 = ore.amt;
+    run(g, 5);
+    check('mining fills the hold and empties the deposit', f.cargo > 0 && f.cargoKind === 'ore' && ore.amt < amt0, `${f.cargo} ${ore.amt}`);
+    check('it circles the deposit while it mines', Math.hypot(f.x - ore.x, f.y - ore.y) < ECO.mineR);
+    const hold = f.ships * ECO.hold.ward;
+    check('a full hold sends it home', runUntil(g, () => f.state !== 'mine', 400) && f.order?.kind === 'home' && Math.abs(f.cargo - hold) < 1e-6, `${f.state} ${f.cargo}/${hold}`);
+    check('home, the cargo goes into the team\'s bank', runUntil(g, () => bank.ore > 0, 300) && bank.ore === Math.floor(hold) && f.cargo === 0 && f.cargoKind === null, `bank ${bank.ore}`);
+    check('a teammate sees the same bank (Phex: "shared bank yes")', g.eco.bank(mate) === bank && g.banks.filter((b) => b !== bank).every((b) => b.ore === 0));
+    ore.amt = 10;
+    run(g, 5);
+    check('a drained deposit fills again, at its own pace', Math.abs(ore.amt - 10 - ECO.deposit.ore.regen * 5) < 0.01, ore.amt);
+    run(g, 600);
+    check('…up to its size', ore.amt === ore.max);
+    // a smaller hold: darts carry less
+    check('wards carry more than darts', ECO.hold.ward > ECO.hold.lance && ECO.hold.lance > ECO.hold.dart);
+  }
+
+  section('energy and the teleport');
+  {
+    const g = chillGame(5), p = g.P(0), bank = g.eco.bank(p);
+    const e0 = bank.energy;
+    run(g, 10);
+    check('energy trickles into the bank from each seated mothership', Math.abs(bank.energy - e0 - ECO.trickle * 10) < 0.1, bank.energy - e0);
+    const sunE = g.deposits.find((d) => d.kind === 'energy');
+    const f = p.fleets[0];
+    g.send(p.id, [f.id], { kind: 'deposit', id: sunE.id });
+    check('energy can be gathered too (a fleet fills its hold with it)', runUntil(g, () => f.cargoKind === 'energy' && f.cargo > 0, 300), `${f.state} ${f.cargoKind}`);
+    // a spot to jump to, far away and free
+    let to = null;
+    for (let k = 0; k < 200 && !to; k++) { const q = { x: -p.x * 0.6 + (k % 10) * 150, y: -p.y * 0.6 + Math.floor(k / 10) * 150 }; if (!g.inZone(q.x, q.y) && !g.inRock(q.x, q.y, 200) && g.players.every((o) => Math.hypot(o.x - q.x, o.y - q.y) > 400)) to = q; }
+    const cost = g.eco.tpCost(p, to.x, to.y, 2);
+    check('a far teleport costs more than a near one, and fleets along add to it', cost > g.eco.tpCost(p, p.x + 300, p.y, 2) && cost > g.eco.tpCost(p, to.x, to.y, 0));
+    bank.energy = cost - 1;
+    const no = g.teleport(p.id, to.x, to.y, p.fleets.slice(1, 3).map((x) => x.id));
+    check('short of energy: the teleport is refused and says what it needs', !no.ok && /needs \d+ energy/.test(no.why), no.why);
+    bank.energy = cost + 500;
+    const yes = g.teleport(p.id, to.x, to.y, p.fleets.slice(1, 3).map((x) => x.id));
+    check('with enough energy it charges and tells the cost', yes.ok && yes.cost === cost, yes.why);
+    const before = bank.energy;
+    run(g, 4);
+    check('it jumps and the team\'s bank pays the energy', Math.hypot(p.x - to.x, p.y - to.y) < 1 && Math.abs(before + ECO.trickle * 4 - cost - bank.energy) < 0.2, `${Math.round(bank.energy)}`);
+    const again = g.teleport(p.id, to.x + 2000 * Math.sign(-to.x || 1), to.y, []);
+    check('no timer: the next teleport may start right away', again.ok || !/ready in/.test(again.why), again.why);
+    const b = createGame({ seed: 5, teamSize: 4 }), bp = b.P(0);
+    b.teleport(bp.id, -bp.x * 0.5, -bp.y * 0.5, []); run(b, 4);
+    const bt = b.teleport(bp.id, bp.x * 0.5, bp.y * 0.5, []);
+    check('battle mode keeps the recharge timer', !bt.ok && /ready in/.test(bt.why), bt.why);
+  }
+
+  section('a copy from a save stays the same');
+  {
+    const g = chillGame(7, 2), p = g.P(0), ore = g.deposits.find((d) => d.kind === 'ore');
+    g.send(p.id, [p.fleets[2].id], { kind: 'deposit', id: ore.id });
+    run(g, 90);
+    const h = chillGame(7, 2);
+    h.load(JSON.parse(JSON.stringify(g.save())));
+    run(g, 120); run(h, 120);
+    const same = g.deposits.every((d, i) => Math.abs(d.amt - h.deposits[i].amt) < 1e-9 && Math.abs(d.x - h.deposits[i].x) < 1e-9)
+      && g.banks.every((b, i) => RES.every((k) => b[k] === h.banks[i][k]))
+      && g.fleets.every((f, i) => f.cargo === h.fleets[i].cargo && f.cargoKind === h.fleets[i].cargoKind);
+    check('deposits, team banks and holds agree after two minutes', same);
+  }
+
+  // ======================= 2. the page =======================
+  section('the page, with touches');
+  const frame = document.createElement('iframe');
+  frame.src = '../games/lms.html?test&mode=chill&team=10';
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.g?.eco && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 15000);
+  const win = frame.contentWindow, doc = frame.contentDocument, L = win.__lms, g = L.g, me = g.P(0);
+  safeCapture(win);
+  await until(() => doc.querySelectorAll('#res .res').length === 4, 3000);
+  const pills = [...doc.querySelectorAll('#res .res')];
+  check('the top bar shows the team\'s bank: four pills, ore, ice, gas, energy', pills.map((x) => x.dataset.res).join() === RES.join() && getComputedStyle(doc.getElementById('res')).display !== 'none');
+  check('the energy pill shows the team\'s energy', Math.abs(+pills[3].textContent - g.eco.bank(me).energy) < 2, pills[3].textContent);
+  // a tap on a deposit sends the selected fleet to mine it
+  const dep = g.deposits.filter((d) => d.kind === 'ore').sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+  const f = me.fleets[4];
+  L.view.selected.clear(); L.view.selected.add(f.id); L.refresh();
+  L.speed = 0;
+  L.view.cam.x = dep.x; L.view.cam.y = dep.y; L.view.cam.z = 0.4;
+  await wait(300);
+  const at = L.view.toScreen(dep.x, dep.y);
+  await tap(doc.getElementById('map'), { at: { x: at.x, y: at.y } });
+  await until(() => f.order?.kind === 'deposit', 2000);
+  check('a tap on a deposit sends the fleet off to mine it', f.order?.kind === 'deposit' && f.order.id === dep.id, JSON.stringify(f.order));
+  L.speed = 40;
+  await until(() => f.state === 'mine', 30000);
+  check('…and it mines there', f.state === 'mine' && f.dep === dep.id, f.state);
+  L.speed = 1;
+  frame.remove();
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+restore();
+t.done();
+</script>

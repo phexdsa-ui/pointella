@@ -116,6 +116,9 @@ while building, open to change; Phex has not confirmed these).
     that call exists.
 - **Phex**: the chill world's map is a star system (sun, planets, a comet, a
   turning belt): [star-system.md](star-system.md).
+- **Phex**: in chill, resources to gather and a shared bank a team, and
+  "teleportation shouldnt be on a timer but needs energy":
+  [economy.md](economy.md). Battle mode keeps the recharge.
 
 ### Boss fights (chill)
 

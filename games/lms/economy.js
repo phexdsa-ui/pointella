@@ -1,0 +1,119 @@
+// Last Man Standing: the chill world's economy, step 1: resources and energy
+// (Phex 2026-12-16: "resources to gather and structures to build"; picked "C" with
+// "teleportation shouldnt be on a timer but needs energy. energy also has to be
+// gathered or produced"). No DOM: the server runs it too. Plan: the doc "Chill mode
+// resources and structures plan"; docs/lms/economy.md.
+//
+//   const eco = createEconomy(g, { sys, rand, newId, ev })   chill only (g.eco)
+//   g.deposits: [{ id, kind, x, y, amt, max, on | belt }]   what fleets mine; they ride the system
+//   g.banks[team]: { ore, ice, gas, energy }                one bank a team (Phex: "shared bank yes")
+//   fleet:  f.cargo, f.cargoKind, f.dep                      what it carries, the deposit it mines
+//   eco.startMine(f, id)  eco.mine(f, dt)  eco.unload(p, f)  eco.tick(dt)
+//   eco.tpCost(p, x, y, n)                                   a teleport's energy (n fleets along)
+// Everything comes from the game clock and g.rand, so every copy agrees.
+
+import { sin, cos } from './system.js';
+
+export const RES = ['ore', 'ice', 'gas', 'energy'];
+// my numbers (choice), for Phex to confirm
+export const ECO = Object.freeze({
+  start: Object.freeze({ ore: 0, ice: 0, gas: 0, energy: 150 }),
+  energyMax: 5000,                   // a team bank's energy at most
+  trickle: 0.5,                      // energy a second from each seated mothership, so nobody is ever stuck
+  hold: Object.freeze({ dart: 2, lance: 3, ward: 5 }),   // cargo a ship carries
+  rate: 0.25,                        // what a ship gathers a second
+  mineR: 150,                        // a fleet this close to its deposit mines it
+  deposit: Object.freeze({           // how much a deposit holds, and how fast it fills again (a second)
+    ore: Object.freeze({ max: 400, regen: 2 }),
+    ice: Object.freeze({ max: 300, regen: 1.5 }),
+    gas: Object.freeze({ max: 250, regen: 1 }),
+    energy: Object.freeze({ max: 300, regen: 3 }),
+  }),
+  tpBase: 30, tpPerK: 10, tpFleet: 10,   // teleport: base + per 1,000 units + per fleet along
+});
+
+export function createEconomy(g, { sys, rand, newId, ev }) {
+  const D = (kind) => ECO.deposit[kind];
+  const add = (kind, at) => {
+    const d = { id: newId(), kind, x: 0, y: 0, amt: D(kind).max, max: D(kind).max, ...at };
+    g.deposits.push(d);
+    return d;
+  };
+  g.deposits = [];
+  // ore: rich asteroids on the corridor side of both belt bands
+  sys.bands.forEach((band, b) => {
+    for (let k = 0; k < 3; k++) {
+      const a = (k + 0.5) * Math.PI * 2 / 3 + b * 0.7 + rand() * 0.5;
+      const d = band.d + (b === 0 ? 1 : -1) * 150 * sys.k;
+      add('ore', { belt: { b, a, d } });
+    }
+  });
+  // ice: on every moon and on the ice planet; gas: in the ringed planet's ring
+  sys.bodies.forEach((o, i) => {
+    if (o.kind === 'moon') add('ice', { on: i, off: o.r + 90 * sys.k });
+    if (o.kind === 'planet' && o.look === 'sky') add('ice', { on: i, off: -(o.r + 120 * sys.k) });
+    if (o.kind === 'planet' && o.ringed) add('gas', { on: i, off: o.r * 1.75 });
+  });
+  // energy: four spots at the edge of the sun's corona, and the comet's tail
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2 + Math.PI / 4, r = sys.sun.corona + 200 * sys.k;
+    add('energy', { x: cos(a) * r, y: sin(a) * r });
+  }
+  add('energy', { on: sys.comet, off: 140 * sys.k });   // in its tail, away from the sun
+
+  g.banks = [0, 1, 2, 3].map(() => ({ ...ECO.start }));
+  for (const f of g.fleets) Object.assign(f, { cargo: 0, cargoKind: null, dep: null });
+
+  const byId = (id) => g.deposits.find((d) => d.id === id);
+  const room = (f) => f.ships * ECO.hold[f.type] - f.cargo;
+  const eco = {
+    dep: byId,
+    bank: (p) => g.banks[p.team],
+    // a fleet reached its deposit: it circles it and fills its hold (a load of another kind is dropped)
+    startMine(f, id) {
+      const d = byId(id);
+      if (!d) return;
+      if (f.cargoKind && f.cargoKind !== d.kind) { f.cargo = 0; }
+      f.cargoKind = d.kind; f.dep = id; f.state = 'mine'; f.order = null; f.path = null;
+      ev({ type: 'mine', fid: f.id, pid: f.owner, kind: d.kind, x: d.x, y: d.y });
+    },
+    mine(f, dt) {
+      const d = byId(f.dep);
+      if (!d) { f.state = 'hold'; f.dep = null; return; }
+      // circle it, like a monster (turned with the + and x sin/cos, so every copy agrees)
+      const w = dt * 0.35, c = cos(w), sn = sin(w), r = ECO.mineR - 40;
+      let ux = f.x - d.x, uy = f.y - d.y;
+      const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul;
+      const tx = d.x + (ux * c - uy * sn) * r, ty = d.y + (ux * sn + uy * c) * r;
+      f.x += (tx - f.x) * Math.min(1, dt * 2); f.y += (ty - f.y) * Math.min(1, dt * 2);
+      const hx = d.x - f.x, hy = d.y - f.y, l = Math.hypot(hx, hy) || 1;
+      f.hx = hx / l; f.hy = hy / l;
+      const take = Math.min(f.ships * ECO.rate * dt, d.amt, Math.max(0, room(f)));
+      d.amt -= take; f.cargo += take;
+      // full, or the deposit ran dry: home with it
+      if (room(f) <= 1e-6 || d.amt <= 1e-6) {
+        ev({ type: 'loaded', fid: f.id, pid: f.owner, kind: f.cargoKind, n: Math.floor(f.cargo), x: f.x, y: f.y });
+        f.state = 'move'; f.order = { kind: 'home' }; f.path = null; f.dep = null; f.repath = 0;
+      }
+    },
+    // docking at home: the cargo goes into the bank
+    unload(p, f) {
+      if (!f.cargo || !f.cargoKind) return;
+      const n = Math.floor(f.cargo);
+      const b = g.banks[p.team];
+      b[f.cargoKind] = Math.min(f.cargoKind === 'energy' ? ECO.energyMax : Infinity, b[f.cargoKind] + n);
+      ev({ type: 'unload', fid: f.id, pid: p.id, kind: f.cargoKind, n, x: p.x, y: p.y });
+      f.cargo = 0; f.cargoKind = null;
+    },
+    tick(dt) {
+      for (const d of g.deposits) d.amt = Math.min(d.max, d.amt + D(d.kind).regen * dt);
+      for (const p of g.players) if (!p.away) { const b = g.banks[p.team]; b.energy = Math.min(ECO.energyMax, b.energy + ECO.trickle * dt); }
+    },
+    tpCost(p, x, y, n = 0) {
+      return Math.round(ECO.tpBase + Math.hypot(x - p.x, y - p.y) / 1000 * ECO.tpPerK + n * ECO.tpFleet);
+    },
+    // a person takes a seat: the team's bank stays; what the seat's fleets carried is lost
+    reset(p) { for (const f of p.fleets) Object.assign(f, { cargo: 0, cargoKind: null, dep: null }); },
+  };
+  return eco;
+}

@@ -73,6 +73,10 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   (Phex picked C). As built: [star-system-live.jpg](lms/star-system-live.jpg),
   [star-system-giant.jpg](lms/star-system-giant.jpg)
   ([../lms/star-system.md](../lms/star-system.md)).
+- [economy-directions.jpg](lms/economy-directions.jpg): gather and build in
+  the chill world, A a bank / B build sites / C drones (Phex picked C, with
+  convoys, energy and pirates). As built (step 1):
+  [economy-live.jpg](lms/economy-live.jpg) ([../lms/economy.md](../lms/economy.md)).
 - [battles.jpg](lms/battles.jpg): battle animations (missiles, energy
   lances, hex shields, siege), each monster's attack, chill boss fights with
   phases and family, and who each monster calls (Phex: "fine do it").

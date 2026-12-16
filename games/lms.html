@@ -286,7 +286,7 @@
   #modePicks .pt-chip { flex: 1 1 0; max-width: 140px; height: 32px; justify-content: center; color: var(--dot-soft); font: 400 14px/1 var(--font-display); cursor: pointer; }
   #modePicks .pt-chip.on { color: var(--dot); border-color: var(--dot); box-shadow: var(--glow-dot); }
   /* chill (Phex: "no points"): no score, no clock, no fight skills, no help asks */
-  body:not([data-mode=chill]) #found,
+  body:not([data-mode=chill]) #found, body:not([data-mode=chill]) #res,
   [data-mode=chill] #clock, [data-mode=chill] #teams, [data-mode=chill] #sk-shield, [data-mode=chill] #sk-breaker,
   [data-mode=chill] #sk-double, [data-mode=chill] #sk-help, [data-mode=chill] #cam-target, [data-mode=chill] #asks { display: none !important; }
   [data-mode=chill] #teamRow b::after { content: ' (seats)'; font-weight: 400; color: var(--ink-muted); }
@@ -334,7 +334,7 @@
 <canvas id="map"></canvas>
 <canvas id="edge" hidden></canvas>
 <div id="hud">
-<div id="top"><span id="clock" class="pt-chip">15:00</span><span id="teams"></span><span id="reserve" class="pt-chip"></span><span id="found" class="pt-chip" title="Treasures you found"></span></div>
+<div id="top"><span id="clock" class="pt-chip">15:00</span><span id="teams"></span><span id="reserve" class="pt-chip"></span><span id="found" class="pt-chip" title="Treasures you found"></span><span id="res"></span></div>
 <div id="edgeR">
 <canvas id="minimap" title="The whole map: tap or drag to look there"></canvas>
 <div id="side">
