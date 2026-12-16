@@ -1159,6 +1159,8 @@ function openNet() {
       $('netChill').hidden = typeof conn?.chill !== 'function';
       // the shared link (?chill): straight in, with the name you had (or Player)
       if (autoChill && !net && typeof conn?.chill === 'function') { autoChill = false; conn.chill(netName()); $('netSay').textContent = 'Into the chill world…'; return; }
+      // the shared match link (?match=25): straight into a quick match of that size
+      if (autoMatch && !net) { netSize = autoMatch; showSizes(); conn.quick(netName(), autoMatch); autoMatch = 0; $('netSay').textContent = `Finding a match of ${netSize} a team…`; return; }
       $('netChillN').textContent = Number.isFinite(chill) ? `· ${chill} ${chill === 1 ? 'person' : 'people'} there` : '';
       if (net) { leaveMatch(); if (!left) netSay('That match is gone'); }
       else if (/^Connecting|^Can't reach/.test($('netSay').textContent)) $('netSay').textContent = '';
@@ -1230,20 +1232,29 @@ $('roomLeave').addEventListener('click', () => { left = true; net?.leave(); });
 // (no menu); with no server it starts a chill world of your own. 👤 opens a card: your name (saved,
 // and online the server tells everyone) and the link, to share or copy.
 let autoChill = q.has('chill');
+// Phex: "is there a direct entry to 25 player matches?": the page with ?match=25 (or 4, 10, 50) joins a
+// quick online match of that size as soon as the server answers, like ?chill; with no server it opens
+// the Setup at that size. A bare ?match, or a size the server doesn't take, is 25 (choice).
+const NET_SIZES = TEAM_PRESETS.filter((n) => n < 100);
+const matchSize = (n) => (NET_SIZES.includes(Number(n)) ? Number(n) : PLAY_TEAM);
+let autoMatch = !autoChill && q.has('match') ? matchSize(q.get('match')) : 0;
 const PUBLIC_PAGE = 'https://phexdsa-ui.github.io/pointella/lms/';   // the released game (docs/lms-render.md)
-export const chillLink = () => {
+// the 👤 card's link: into the chill world from chill, into a match of your size from a battle
+export const shareLink = (chillOn = g.mode === 'chill') => {
   // in the app the page is a local copy nobody else can open: share the released page instead
   const u = new URL(/^https?:$/.test(location.protocol) && !/appassets/.test(location.host) ? location.href : PUBLIC_PAGE), keep = ['dev', 'server'];
   for (const k of [...u.searchParams.keys()]) if (!keep.includes(k)) u.searchParams.delete(k);
-  u.searchParams.set('chill', '');
+  if (chillOn) u.searchParams.set('chill', ''); else u.searchParams.set('match', String(matchSize(teamSize)));
   u.hash = '';
   return u.href.replace(/chill=(&|$)/, 'chill$1');
 };
+export const chillLink = () => shareLink(true);
 const cleanName = (v) => { const s = String(v ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16); return s.length >= 2 ? s : ''; };
 function openProfile() {
   closeRing(); setMode(null);
   $('meName').value = g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.P(ME).name : $('netName').value;
-  $('meLink').textContent = chillLink();
+  $('meLink').textContent = shareLink();
+  $('meShareSay').textContent = g.mode === 'chill' ? 'Bring friends straight into the chill world:' : `Bring friends straight into an online match of ${matchSize(teamSize)} a team:`;
   $('meShareBox').hidden = !SERVER && !TEST;   // a link into the chill world needs the server, but tests see it too
   $('profile').hidden = false;
 }
@@ -1260,9 +1271,9 @@ function saveName() {
 $('meSave').addEventListener('click', saveName);
 $('meName').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveName(); });
 $('meShare').addEventListener('click', async () => {
-  const url = chillLink();
+  const url = shareLink();
   try {
-    if (navigator.share) { await navigator.share({ title: 'Last Man Standing: the chill world', url }); return; }
+    if (navigator.share) { await navigator.share({ title: g.mode === 'chill' ? 'Last Man Standing: the chill world' : `Last Man Standing: ${matchSize(teamSize)} a team`, url }); return; }
     await navigator.clipboard.writeText(url); hint('Link copied: send it to your friends', 2200);
   } catch { hint('Copy the link above', 2200); }
 });
@@ -1319,6 +1330,10 @@ newGame(TEST ? 7 : Number(q.get('seed')) || ((Math.random() * 1e9) | 0));
 if (autoChill) {
   if (SERVER) { $('netSay').textContent = 'Connecting to the chill world…'; setTimeout(() => showTab('online'), 400); }   // a moment for a test page to put its made-up socket in
   else { autoChill = false; newGame(TEST ? 7 : (Math.random() * 1e9) | 0, false, teamSize, 'chill'); $('start').hidden = true; g.begin(); running = true; }
+}
+if (autoMatch) {
+  if (SERVER) { $('netSay').textContent = `Connecting for a match of ${autoMatch} a team…`; setTimeout(() => showTab('online'), 400); }
+  else { newGame(TEST ? 7 : (Math.random() * 1e9) | 0, true, autoMatch, 'battle'); ownSize = autoMatch; autoMatch = 0; $('start').hidden = false; running = false; showTab('setup'); }
 }
 updateTop(); updateSkills();
 if (TEST) {
