@@ -18,6 +18,7 @@
 //   net.left()          seconds until the match starts, null: when the host says so
 //   net.chat(text, to)  to: 'match', everyone in it, or 'team' (the default); false: not connected
 //   net.go()  net.team(t)  net.again()  net.leave()   leave: back to the lobby
+//   net.rename(name)    a new name for your seat, in a match (the server tells everyone)
 //   net.close()         hang up; the seat stays yours for a while
 //
 // The server leaves a sealed copy of the match with us now and then. If it
@@ -110,6 +111,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     chill(name) { say({ t: 'chill', name }); },
     make(name, size) { say({ t: 'make', name, size }); },
     join(name, which) { say({ t: 'join', name, ...which }); },
+    rename(name) { say({ t: 'name', name }); },
     chat(text, to = 'team') { const up = ws?.readyState === 1; say({ t: 'say', text, to }); return up; },
     team(team) { say({ t: 'team', team }); },
     again() { const up = ws?.readyState === 1; say({ t: 'again' }); return up; },   // false: not connected

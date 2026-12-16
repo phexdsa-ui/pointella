@@ -325,6 +325,17 @@ test('the chill world: one for everybody, come and go, no bots, no end', () => {
   ann.catchUp(); assert.equal(ann.rep.wrong, false); same(ann.g, g);
 });
 
+test('a new name any time: everyone in the match hears it, the name is cleaned', () => {
+  const lobby = createLobby({ seed: () => 5 }), chill = (name) => phone(lobby, { name, ask: { t: 'chill' } });
+  const ann = chill('Ann'), bob = chill('Bob'), g = lobby.matches[0].g;
+  ann.say({ t: 'name', name: '  Annie <b>!  ' });
+  assert.equal(g.P(ann.pid).name, 'Annie b');
+  assert.deepEqual([bob.last('seat').pid, bob.last('seat').name], [ann.pid, 'Annie b'], 'the others are told');
+  ann.say({ t: 'name', name: '' }); assert.equal(g.P(ann.pid).name, 'Player', 'too short: Player');
+  const eve = phone(lobby, { ask: null }); eve.say({ t: 'name', name: 'Eve' });
+  assert.ok(!g.players.some((p) => p.name === 'Eve'), 'not in a match: nothing to rename');
+});
+
 test('the chill world is gone once it is empty, and the next one is new', () => {
   const lobby = createLobby({ seed: () => 5 }), ann = phone(lobby, { ask: { t: 'chill' } }), old = lobby.matches[0];
   ann.say({ t: 'leave' }); run(lobby, EMPTY_S + 1);

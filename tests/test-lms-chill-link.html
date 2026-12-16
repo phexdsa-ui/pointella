@@ -1,0 +1,116 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing chill link and profile test</title>
+<!--
+  A direct way into the chill world, and 👤 for your name (Phex: "a direct
+  entry to the chill mode which can be shared would be nice. maybe setting the
+  name after game start in a profile icon?"):
+    1. no server: the page with ?chill starts a chill world of your own at
+       once, no menu; 👤 opens the card, a new name is saved and kept, a too
+       short one refused; the card's link is the page with ?chill only; Share
+       copies it when the browser can't share
+    2. with the real server code behind a made-up WebSocket: ?chill joins the
+       chill world as soon as the server answers, with the name you had; a
+       new name from 👤 reaches the server and the other people there
+  On a phone (the share sheet, the app's copy of the page) it is for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 470px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 450px; height: 400px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { VERSION } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+localStorage.removeItem('lms.token.game.test');
+
+let lobby = createLobby({ seed: () => 5 });
+class FakeSocket {
+  constructor(url) {
+    this.url = url; this.readyState = 0;
+    setTimeout(() => {
+      this.readyState = 1;
+      this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 10));
+      this.onopen?.();
+    }, 10);
+  }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now();
+const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+// the page, with the made-up socket put in before it connects (it waits a moment for that)
+async function open(query) {
+  const frame = document.createElement('iframe');
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 15000;
+  while (!frame.contentWindow?.__lms && performance.now() < end) await wait(5);
+  frame.contentWindow.WebSocket = FakeSocket;
+  safeCapture(frame.contentWindow);
+  return frame;
+}
+const other = (name) => { const o = {}; const c = lobby.connect((text) => { const m = JSON.parse(text); if (m.t === 'start') o.pid = m.pid; if (m.t === 'seat') o.seat = m; }); o.say = (m) => c.message(JSON.stringify(m)); o.say({ t: 'hello', v: VERSION }); o.say({ t: 'chill', name }); return o; };
+
+try {
+  section('no server: a chill world of your own');
+  {
+    const fr = await open('&chill&seed=4'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    await until(() => L.g.mode === 'chill' && L.g.T > 0.3, 5000);
+    check('?chill: straight into a running chill world, no menu', L.g.mode === 'chill' && L.g.phase === 'play' && $('start').hidden && L.g.T > 0);
+    check('👤 is there, with its dot icon', getComputedStyle($('cam-me')).display !== 'none' && !!$('cam-me').dataset.icon);
+    await tap($('cam-me'));
+    check('a tap opens the card: your name and the link', !$('profile').hidden && !$('meShareBox').hidden);
+    const link = new URL($('meLink').textContent);
+    check('the link is this page with ?chill and nothing else (no test, no seed)', link.pathname.endsWith('/games/lms.html') && link.search === '?chill', link.href);
+    $('meName').value = 'x';
+    await tap($('meSave'));
+    check('a one-letter name is refused', !$('profile').hidden && L.g.P(L.ME).name !== 'x' && /2 letters/.test($('hintText').textContent));
+    $('meName').value = '  Zoë <3 ';
+    await tap($('meSave'));
+    check('a new name: cleaned, yours at once, the card closes', L.g.P(L.ME).name === 'Zoë 3' && $('profile').hidden, L.g.P(L.ME).name);
+    check('…and kept for next time', localStorage.getItem('lms.name') === 'Zoë 3');
+    // Share: the browser can't share here, so it copies
+    let copied = null;
+    Object.defineProperty(w.navigator, 'share', { value: undefined, configurable: true });
+    Object.defineProperty(w.navigator, 'clipboard', { value: { writeText: async (s) => { copied = s; } }, configurable: true });
+    await tap($('cam-me'));
+    await tap($('meShare'));
+    await until(() => copied && /copied/.test($('hintText').textContent), 1000);
+    check('Share copies the link when the browser can\'t share', copied === $('meLink').textContent && /copied/.test($('hintText').textContent), copied);
+    fr.remove();
+  }
+
+  section('online: straight into the chill world');
+  {
+    const ann = other('Ann');
+    localStorage.setItem('lms.name', 'Bea');
+    const fr = await open('&chill&server=ws://game.test/lms'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    await until(() => L.net && L.running, 8000);
+    const world = lobby.matches.find((m) => m.chill)?.g;
+    check('?chill joins the chill world as soon as the server answers: no menu, no tap', L.net?.mode === 'chill' && L.running && !!world && $('start').hidden);
+    check('with the name you had', L.g.P(L.ME).name === 'Bea' && world.P(L.ME).name === 'Bea');
+    check('with whoever is there', world.players.filter((p) => !p.away).length === 2 && L.g.P(ann.pid).away === false);
+    await tap($('cam-me'));
+    $('meName').value = 'Bee';
+    await tap($('meSave'));
+    await until(() => world.P(L.ME).name === 'Bee' && ann.seat?.name === 'Bee' && L.g.P(L.ME).name === 'Bee', 3000);
+    check('a new name from 👤 reaches the server, the others there and your own page', world.P(L.ME).name === 'Bee' && ann.seat?.name === 'Bee' && L.g.P(L.ME).name === 'Bee', `${world.P(L.ME).name} ${ann.seat?.name} ${L.g.P(L.ME).name}`);
+    check('…and your page stays the same as the server', await until(() => !L.net.rep.wrong, 2000));
+    fr.remove();
+  }
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+clearInterval(clock);
+restore();
+t.done();
+</script>
