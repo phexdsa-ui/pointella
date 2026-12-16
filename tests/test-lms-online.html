@@ -100,6 +100,16 @@ try {
     input.value = 'hold the middle'; form.querySelector('button').click();
     await until(() => /hold the middle/.test(d.querySelector('.lines.team').textContent));
     check('…Send puts it in the Team tab and empties the line', /You: hold the middle$/.test(d.querySelector('.lines.team').lastElementChild.textContent) && input.value === '');
+    // Phex: "chat open slows down extreme": every line's 🎯 icon was redrawn 15 times a second, seen or not
+    const mate = L.g.players.find((p) => p.team === L.g.P(0).team && p.id !== 0);
+    for (let i = 0; i < 60; i++) L.g.events.push({ type: 'help', team: L.g.P(0).team, from: mate.id, kind: 'defend', x: i, y: 0 });
+    await until(() => d.querySelectorAll('.lines.team .loc canvas').length >= 60);
+    await wait(300);
+    const icons = [...d.querySelectorAll('.lines.team .loc canvas')], blank = (cv) => !cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data.some((v, i) => i % 4 === 3 && v > 0);
+    const far = icons[0], near = icons[icons.length - 1];
+    for (const cv of [far, near]) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+    await wait(300);
+    check('a long chat: only the 🎯 icons on screen keep being drawn, the ones scrolled out of sight stay still', blank(far) && !blank(near));
     // open, in the bottom left corner (Phex: "the open version also belongs in the corner")
     f.style.width = '882px'; f.style.height = '411px'; await until(() => f.contentWindow.innerWidth === 882); await wait(150);
     const c = $('chat').getBoundingClientRect(), cams = $('cams').getBoundingClientRect();

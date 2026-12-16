@@ -139,7 +139,14 @@ export function drawIcon(g, key, x, y, w, t, dim = false) {
 }
 
 // ---------- icons on buttons ----------
-const live = new Set();
+// Only icons on screen are drawn each tick (Phex: "chat open slows down extreme": every line of an
+// open chat had a 🎯 icon, eighty of them redrawn with a layout read each, 17 -> 96 ms a frame).
+// An IntersectionObserver keeps `seen`: hidden ones and ones scrolled out of a list stay still.
+const live = new Set(), seen = new Set();
+const watch = typeof IntersectionObserver === 'function' ? new IntersectionObserver((es) => {
+  const t = now();
+  for (const e of es) { if (e.isIntersecting) { seen.add(e.target); draw(e.target, t); } else seen.delete(e.target); }
+}) : null;
 export function dotIcon(el, key) {
   if (!SHAPES[key]) throw new Error(`no dot icon "${key}"`);
   let cv = el.querySelector(':scope > canvas.di');
@@ -150,7 +157,7 @@ export function dotIcon(el, key) {
   }
   el.dataset.icon = key; cv.dataset.icon = key;
   if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', el.title || SHAPES[key].name);
-  live.add(cv);
+  if (!live.has(cv)) { live.add(cv); if (watch) watch.observe(cv); else seen.add(cv); }
   start();
   draw(cv, now());
   return cv;
@@ -174,8 +181,9 @@ function tick(ms) {
   if (ms - last >= 66) {          // 15 a second is plenty for a light going round
     last = ms;
     const t = ms / 1000;
-    for (const cv of live) { if (!cv.isConnected) { live.delete(cv); continue; } if (!document.hidden) draw(cv, t); }
+    for (const cv of live) if (!cv.isConnected) { live.delete(cv); seen.delete(cv); watch?.unobserve(cv); }
+    if (!document.hidden) for (const cv of seen) draw(cv, t);
   }
   if (live.size) start();
 }
-export const __icons = { live, dotsOf };
+export const __icons = { live, seen, dotsOf };
