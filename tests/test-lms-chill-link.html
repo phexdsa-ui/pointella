@@ -15,6 +15,11 @@
        chill world as soon as the server answers, with the name you had; a
        new name from 👤 reaches the server and the other people there; a full
        chill world adds a seat for the next one (no player limit)
+    3. a direct way into a match (Phex: "is there a direct entry to 25 player
+       matches?"): ?match=25 (or 4, 10, 50) joins a quick online match of that
+       size at once, a second phone with the same link lands in the same one;
+       with no server it opens the Setup at that size; in a battle 👤's link
+       is ?match=<your size>; a bare or odd ?match is 25
   On a phone (the share sheet, the app's copy of the page) it is for Phex to see.
 -->
 <style>
@@ -119,6 +124,40 @@ try {
     check('one more comes in: the world adds a seat for them', world.players.length === n0 + 1 && L.ME === n0 && !world.P(n0).away);
     check('…and their page has the grown world and stays the same as the server', L.g.players.length === n0 + 1 && await until(() => L.net.rep.n > 40 && !L.net.rep.wrong, 4000));
     fr.remove();
+  }
+  section('no server: ?match opens the Setup at that size');
+  {
+    const fr = await open('&setup&match=10'), d = fr.contentDocument, L = fr.contentWindow.__lms, $ = (id) => d.getElementById(id);
+    await until(() => L.g.teamSize === 10, 3000);
+    check('?match=10: a battle of 10 a team waits in the Setup', L.g.mode === 'battle' && L.g.teamSize === 10 && L.g.phase === 'setup' && !$('start').hidden && !L.running);
+    check('…the size pick shows 10', d.querySelector('#teamPresets .on')?.textContent === '10', d.querySelector('#teamPresets .on')?.textContent);
+    $('start').hidden = true;
+    await tap($('cam-me'));
+    const link = new URL($('meLink').textContent);
+    check('👤 in a battle: the link is this page with ?match=10 only', link.pathname.endsWith('/games/lms.html') && link.search === '?match=10', link.href);
+    check('…and the card says so', /online match of 10 a team/.test($('meShareSay').textContent), $('meShareSay').textContent);
+    fr.remove();
+    const fr2 = await open('&setup&match=7'), L2 = fr2.contentWindow.__lms;
+    await until(() => L2.g.teamSize === 25, 3000);
+    check('a size the server doesn\'t take (?match=7) is 25', L2.g.teamSize === 25);
+    fr2.remove();
+  }
+
+  section('online: ?match=25 straight into a match of 25 a team');
+  {
+    localStorage.setItem('lms.name', 'Cid');
+    localStorage.removeItem('lms.token.game.test');
+    const fr = await open('&match=25&server=ws://game.test/lms'), d = fr.contentDocument, L = fr.contentWindow.__lms, $ = (id) => d.getElementById(id);
+    await until(() => L.net, 8000);
+    const m = lobby.matches.find((x) => !x.chill && x.g.players.some((p) => p.name === 'Cid'));
+    check('?match=25 joins a quick match of 25 a team as soon as the server answers: no tap', !!L.net && L.g.mode === 'battle' && L.g.teamSize === 25 && m?.size === 25, `${L.g.teamSize} ${m?.size}`);
+    check('…with the name you had, in its room', L.g.P(L.ME).name === 'Cid' && !$('room').hidden);
+    localStorage.setItem('lms.name', 'Dot');
+    localStorage.removeItem('lms.token.game.test');
+    const fr2 = await open('&match=25&server=ws://game.test/lms'), L2 = fr2.contentWindow.__lms;
+    await until(() => L2.net, 8000);
+    check('a friend with the same link lands in the same match', m.g.players.some((p) => p.name === 'Dot' && !p.bot) && L2.net.room && L2.g.P(L.ME)?.name === 'Cid');
+    fr2.remove(); fr.remove();
   }
 } catch (e) {
   check(`no error: ${e.message}`, false, e.stack);
