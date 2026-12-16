@@ -97,7 +97,7 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
 const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', 'cam-menu': 'menu', homeAll: 'home', boostAll: 'boost', all: 'all' };
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-me': 'me', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', 'cam-menu': 'menu', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 dotIcon($('brk'), 'breaker');
 
@@ -1155,6 +1155,8 @@ function openNet() {
     onLobby(matches, chill) {
       // the one chill world (Phex: "just join and be there"), when the server has it
       $('netChill').hidden = typeof conn?.chill !== 'function';
+      // the shared link (?chill): straight in, with the name you had (or Player)
+      if (autoChill && !net && typeof conn?.chill === 'function') { autoChill = false; conn.chill(netName()); $('netSay').textContent = 'Into the chill world…'; return; }
       $('netChillN').textContent = Number.isFinite(chill) ? `· ${chill} ${chill === 1 ? 'person' : 'people'} there` : '';
       if (net) { leaveMatch(); if (!left) netSay('That match is gone'); }
       else if (/^Connecting|^Can't reach/.test($('netSay').textContent)) $('netSay').textContent = '';
@@ -1219,6 +1221,49 @@ const joinCode = () => { const code = $('netCode').value.trim(); if (code.length
 $('netJoin').addEventListener('click', joinCode);
 $('netCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinCode(); });
 $('roomLeave').addEventListener('click', () => { left = true; net?.leave(); });
+
+// ---------- a direct way into the chill world, and 👤 for your name (Phex: "a direct entry to the chill
+// mode which can be shared would be nice. maybe setting the name after game start in a profile icon?") ----------
+// The link is this page with ?chill: online it joins the chill world as soon as the server answers
+// (no menu); with no server it starts a chill world of your own. 👤 opens a card: your name (saved,
+// and online the server tells everyone) and the link, to share or copy.
+let autoChill = q.has('chill');
+const PUBLIC_PAGE = 'https://phexdsa-ui.github.io/pointella/lms/';   // the released game (docs/lms-render.md)
+export const chillLink = () => {
+  // in the app the page is a local copy nobody else can open: share the released page instead
+  const u = new URL(/^https?:$/.test(location.protocol) && !/appassets/.test(location.host) ? location.href : PUBLIC_PAGE), keep = ['dev', 'server'];
+  for (const k of [...u.searchParams.keys()]) if (!keep.includes(k)) u.searchParams.delete(k);
+  u.searchParams.set('chill', '');
+  u.hash = '';
+  return u.href.replace(/chill=(&|$)/, 'chill$1');
+};
+const cleanName = (v) => { const s = String(v ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16); return s.length >= 2 ? s : ''; };
+function openProfile() {
+  closeRing(); setMode(null);
+  $('meName').value = g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.P(ME).name : $('netName').value;
+  $('meLink').textContent = chillLink();
+  $('meShareBox').hidden = !SERVER && !TEST;   // a link into the chill world needs the server, but tests see it too
+  $('profile').hidden = false;
+}
+const closeProfile = () => { $('profile').hidden = true; };
+$('cam-me').addEventListener('click', () => ($('profile').hidden ? openProfile() : closeProfile()));
+$('meClose').addEventListener('click', closeProfile);
+function saveName() {
+  const n = cleanName($('meName').value);
+  if (!n) { hint('A name needs 2 letters or more', 2200); return; }
+  $('netName').value = n; netName();   // kept for next time
+  if (net) net.rename(n); else g.P(ME).name = n;
+  hint(`You are ${n} now`, 2000); closeProfile();
+}
+$('meSave').addEventListener('click', saveName);
+$('meName').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveName(); });
+$('meShare').addEventListener('click', async () => {
+  const url = chillLink();
+  try {
+    if (navigator.share) { await navigator.share({ title: 'Last Man Standing: the chill world', url }); return; }
+    await navigator.clipboard.writeText(url); hint('Link copied: send it to your friends', 2200);
+  } catch { hint('Copy the link above', 2200); }
+});
 // who is in, by team; a tap on a team moves you there
 function showRoom() {
   const { code, host } = net.room, chillOn = g.mode === 'chill', people = g.players.filter((p) => !p.bot && !p.away);
@@ -1268,6 +1313,11 @@ $('again').addEventListener('click', () => {
 showNet();
 showTypes();
 newGame(TEST ? 7 : Number(q.get('seed')) || ((Math.random() * 1e9) | 0));
+// the shared link: online, into the chill world once the server answers; with no server, a chill world of your own
+if (autoChill) {
+  if (SERVER) { $('netSay').textContent = 'Connecting to the chill world…'; setTimeout(() => showTab('online'), 400); }   // a moment for a test page to put its made-up socket in
+  else { autoChill = false; newGame(TEST ? 7 : (Math.random() * 1e9) | 0, false, teamSize, 'chill'); $('start').hidden = true; g.begin(); running = true; }
+}
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }

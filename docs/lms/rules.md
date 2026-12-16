@@ -119,6 +119,18 @@ while building, open to change; Phex has not confirmed these).
 - **Phex**: in chill, resources to gather, a bank of your own and a shared one a team (10% of what you earn), structures to build, and
   "teleportation shouldnt be on a timer but needs energy":
   [economy.md](economy.md). Battle mode keeps the recharge.
+- **Phex**: "a direct entry to the chill mode which can be shared would be
+  nice. maybe setting the name after game start in a profile icon?". The
+  link is the game page with `?chill`
+  (`https://phexdsa-ui.github.io/pointella/lms/?chill` for players): online
+  it joins the chill world as soon as the server answers, with no menu and
+  the name you used last (or Player); with no server it starts a chill world
+  of your own. 👤 (top of the left buttons) opens a card with your name
+  (cleaned like the server does, 2 to 16 letters, kept for next time;
+  online the new `name` message tells everyone, `VERSION` 9.9) and the link,
+  with Share (the phone's share sheet, or it copies). In the app the card
+  shows the released page's link, since its own page is a local copy
+  (**choice**). [Mock-up of the card](../mocks/lms/profile.jpg).
 
 ### Boss fights (chill)
 

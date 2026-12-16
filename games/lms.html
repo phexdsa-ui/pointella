@@ -47,6 +47,16 @@
   #buildBar { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 5; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
     max-width: min(96vw, 760px); padding: 6px; border-radius: 22px; background: rgba(10, 14, 31, .92); border: 1px solid var(--rim); box-shadow: var(--lift); }
   #buildBar[hidden] { display: none; }
+  /* 👤: your name, and the chill world's link to share (Phex: "a direct entry to the chill mode which can be shared") */
+  #profile { position: absolute; left: 64px; top: 50%; transform: translateY(-50%); z-index: 6; width: min(320px, 80vw); padding: 14px; display: grid; gap: 10px;
+    background: rgba(10, 14, 31, .96); border: 1px solid var(--rim); border-radius: 22px; box-shadow: var(--lift); text-align: left; }
+  #profile[hidden] { display: none; }
+  #profile .title { font: 400 16px var(--font-display); }
+  #profile .netRow { margin: 0; }
+  #profile .row { display: flex; gap: 8px; }
+  #meShareBox { display: grid; gap: 6px; font-size: 13px; color: var(--ink-muted); }
+  #meShareBox[hidden] { display: none; }
+  #meLink { font-size: 11px; word-break: break-all; color: var(--ink); background: var(--night-800); padding: 6px 10px; border-radius: 12px; user-select: all; }
   #buildBar .bk { height: 32px; font-size: 12px; gap: 5px; }
   #buildBar .bk small { font-size: 10px; color: var(--ink-muted); }
   #buildBar .bk i { font-style: normal; font-size: 8px; margin-right: 1px; }
@@ -362,12 +372,19 @@
   <button class="pt-disc" id="sk-view" title="See the whole map / back to your mothership">⌖<small></small></button>
 </div>
 <div id="cams">
+  <button class="pt-disc" id="cam-me" title="You: your name, and a link to share">👤</button>
   <button class="pt-disc" id="cam-home" title="Your station: back to your mothership">🛰</button>
   <button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team">🎯</button>
   <button class="pt-disc" id="cam-full" title="Fullscreen">⛶</button>
   <button class="pt-disc" id="cam-menu" title="Menu: the game goes on behind it">☰</button>
 </div>
 <div id="buildBar" hidden></div>
+<div id="profile" class="pt-panel" hidden>
+  <b class="title">You</b>
+  <label class="netRow">Your name <input id="meName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
+  <div class="row"><button class="pt-btn primary" id="meSave">Save name</button><button class="pt-btn" id="meClose">Close</button></div>
+  <div id="meShareBox"><span>Bring friends straight into the chill world:</span><code id="meLink"></code><button class="pt-btn game" id="meShare">Share the link</button></div>
+</div>
 <div id="hint" class="pt-toast"><span class="pt-mood" style="color: var(--dot)"></span><span id="hintText"></span></div>
 <div id="asks"></div>
 <button id="chatBar" title="Open the chat" aria-live="polite">Chat</button>
