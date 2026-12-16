@@ -1,0 +1,275 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing building test</title>
+<!--
+  The chill world's economy, step 2: build sites, convoys, structures, drills
+  and drones (games/lms/build.js, build-view.js; Phex: "to build you need to
+  wait for a convoy to deliver resources", "things stay till destroyed",
+  "overall limits based on an command and a logistics attribute"):
+    1. the rules on their own: a site needs what it costs (you pay, the team
+       bank pays the station); a convoy leaves the mothership (later the station)
+       and the structure stands once it arrives; where it may go; command caps
+       structures, logistics caps convoys and drones, a station raises both;
+       solar arrays and reactors make energy; a drill on a deposit digs and its
+       drone carries it home; warp portals pass fleets to their twin for energy;
+       turrets help in a monster fight; structures stay when their builder
+       leaves; a copy from a save stays the same; the online command is checked
+    2. the page (lms.html?test&mode=chill), with touches: 🛠 opens the build
+       bar, a pill then a tap on the map places a site, the convoy brings it,
+       a tap on a portal sends the selected fleet through
+  How it looks and plays on a phone is for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 470px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 450px; height: 400px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createGame, defaultPlayers, RULES_VERSION } from '../games/lms/rules.js';
+import { STRUCT, STRUCT_IDS, BUILD } from '../games/lms/build.js';
+import { ECO } from '../games/lms/economy.js';
+import { cleanArgs, sum, COMMANDS } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+const SIZE = 10;
+const seats = (n = 1) => defaultPlayers(SIZE).map((p, i) => ({ ...p, bot: false, away: i >= n }));
+const chillGame = (seed = 5, n = 1) => createGame({ seed, players: seats(n), teamSize: SIZE, mode: 'chill' });
+const run = (g, s) => { for (let k = 0; k < Math.round(s / 0.05); k++) g.step(0.05); };
+const runUntil = (g, f, s) => { for (let k = 0; k < Math.round(s / 0.05) && !f(); k++) g.step(0.05); return f(); };
+const rich = (g, p) => { Object.assign(p, { ore: 5000, ice: 2000, gas: 2000, energy: 1500 }); Object.assign(g.banks[p.team], { ore: 2000, ice: 1000, gas: 500 }); };
+// a free spot for a kind, round the player's mothership
+function spotFor(g, p, kind, from = 500) {
+  for (let r = from; r < 4000; r += 90) for (let k = 0; k < 24; k++) {
+    const a = k / 24 * Math.PI * 2, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
+    if (!g.bld.spot(p.id, kind, x, y).why) return { x, y };
+  }
+  return null;
+}
+const build = (g, p, kind) => { const q = spotFor(g, p, kind); return { q, r: q ? g.build(p.id, kind, q.x, q.y) : { ok: false, why: 'no spot' } }; };
+const done = (g, id, s = 120) => runUntil(g, () => g.bld.s(id)?.built, s);
+
+try {
+  // ======================= 1. the rules =======================
+  section('sites and convoys');
+  {
+    const battle = createGame({ seed: 5, teamSize: 4 });
+    check('battle mode builds nothing', !battle.bld && !battle.build(0, 'solar', 900, 900).ok);
+    const g = chillGame(5), p = g.P(0), bank = g.banks[p.team];
+    const poor = build(g, p, 'solar');
+    check('a site needs what it costs: refused with nothing in the bank', !poor.r.ok && /needs 60 ore/.test(poor.r.why), poor.r.why);
+    check(`seven kinds to build (${STRUCT_IDS.join(', ')})`, STRUCT_IDS.length === 7 && STRUCT_IDS.every((k) => STRUCT[k].cost.ore > 0));
+    Object.assign(p, { ore: 100, ice: 20 });
+    const { r, q } = build(g, p, 'solar');
+    check('with enough, a solar array site goes down and you pay', r.ok && p.ore === 40 && p.ice === 10 && bank.ore === 0, r.why);
+    const s = g.bld.s(r.id), c = g.haulers.find((h) => h.to === r.id);
+    check('…it waits for a convoy, which leaves the mothership with the cost', !s.built && !!c && c.kind === 'convoy' && Math.hypot(c.x - p.x, c.y - p.y) < 1 && c.load.ore === 60);
+    run(g, 2);
+    check('the convoy flies toward the site', Math.hypot(c.x - q.x, c.y - q.y) < Math.hypot(p.x - q.x, p.y - q.y) - 200);
+    check('once it arrives the structure stands and the convoy is gone', done(g, r.id) && !g.haulers.length && g.events.some((e) => e.type === 'built' && e.sid === r.id));
+    Object.assign(bank, { ore: 100, ice: 40 });
+    const st = build(g, p, 'station');
+    check('the station is the team\'s: refused while the team bank is short, whatever you have', !st.r.ok && /your team has/.test(st.r.why), st.r.why);
+    Object.assign(bank, { ore: 200, ice: 60 }); p.ore = 0;
+    const st2 = build(g, p, 'station');
+    check('…the team bank pays it', st2.r.ok && bank.ore === 50 && bank.ice === 10, st2.r.why);
+    check('one station a team', /has its station/.test(g.bld.spot(p.id, 'station', 0, 0).why ?? ''), g.bld.spot(p.id, 'station', 0, 0).why);
+    done(g, st2.r.id);
+    rich(g, p);
+    const after = build(g, p, 'turret'), c2 = g.haulers.find((h) => h.to === after.r.id);
+    const sta = g.bld.s(st2.r.id);
+    check('with a station, convoys start from it', after.r.ok && Math.hypot(c2.x - sta.x, c2.y - sta.y) < 1);
+  }
+
+  section('where a structure may go');
+  {
+    const g = chillGame(5), p = g.P(0);
+    rich(g, p);
+    check('not on the sun', /rocks or the sun/.test(g.build(p.id, 'solar', 0, 0).why ?? ''));
+    check('not next to a mothership', /mothership/.test(g.build(p.id, 'solar', p.x + 100, p.y).why ?? ''));
+    check('not past the edge', /edge/.test(g.build(p.id, 'solar', 1e6, 0).why ?? ''));
+    const a = build(g, p, 'solar');
+    check('not on top of another structure', /another structure/.test(g.build(p.id, 'turret', a.q.x + 60, a.q.y).why ?? ''));
+    check('a drill only next to ore, ice or gas', /next to ore/.test(g.build(p.id, 'drill', p.x + 700, p.y + 700).why ?? '') || !!g.bld.spot(p.id, 'drill', p.x + 700, p.y + 700).dep);
+    const ore = g.deposits.find((d) => d.kind === 'ore');
+    const d1 = g.build(p.id, 'drill', ore.x + 150, ore.y);
+    check('a drill may sit on its asteroid in the belt', d1.ok, d1.why);
+    check('one drill a deposit', /has a drill/.test(g.build(p.id, 'drill', ore.x - 150, ore.y).why ?? ''));
+    check('an unknown kind is refused', !g.build(p.id, 'castle', p.x + 900, p.y).ok);
+  }
+
+  section('command and logistics');
+  {
+    const g = chillGame(5), p = g.P(0);
+    rich(g, p);
+    const L0 = g.bld.limits(p.team);
+    check(`before a station: command ${BUILD.cmd}, logistics ${BUILD.log}`, L0.cmd === BUILD.cmd && L0.log === BUILD.log && L0.cmdUsed === 0 && L0.logUsed === 0);
+    const a = build(g, p, 'solar'), b = build(g, p, 'solar'), c = build(g, p, 'solar');
+    check('logistics caps the convoys flying at once', a.r.ok && b.r.ok && !c.r.ok && /logistics full: 2 of 2/.test(c.r.why), c.r.why);
+    done(g, a.r.id); done(g, b.r.id);
+    const d = build(g, p, 'solar'); done(g, d.r.id);
+    const e = build(g, p, 'solar');
+    check('command caps the structures a team keeps (sites count)', d.r.ok && !e.r.ok && /command full: 3 of 3/.test(e.r.why), e.r.why);
+    g.structs.splice(0, 1);   // make room for the station
+    Object.assign(g.banks[p.team], { ore: 500, ice: 200 });
+    const st = build(g, p, 'station'); done(g, st.r.id);
+    const L = g.bld.limits(p.team);
+    check(`a station raises both (command ${L.cmd}, logistics ${L.log})`, L.cmd === BUILD.cmd + STRUCT.station.cmd && L.log === BUILD.log + STRUCT.station.log);
+    const y = build(g, p, 'shipyard'); done(g, y.r.id);
+    check('a shipyard raises logistics', g.bld.limits(p.team).log === L.log + STRUCT.shipyard.log);
+    const mate = g.players.find((q) => q.team === p.team && q !== p);
+    check('the limits are the team\'s: a teammate shares them', JSON.stringify(g.bld.limits(mate.team)) === JSON.stringify(g.bld.limits(p.team)));
+  }
+
+  section('what structures do');
+  {
+    const g = chillGame(5, 2), p = g.P(0), bank = g.banks[p.team];
+    rich(g, p);
+    const sta = build(g, p, 'station'); done(g, sta.r.id);   // room for six structures
+    const sol = build(g, p, 'solar'); done(g, sol.r.id);
+    let e0 = p.energy, t0 = bank.energy;
+    run(g, 10);
+    const per = (ECO.trickle + STRUCT.solar.energy) * 10;
+    check('a solar array makes energy for its builder, a tenth for the team', Math.abs(p.energy - e0 - per * 0.9) < 0.2 && Math.abs(bank.energy - t0 - per * 0.1 - ECO.trickle * 10 * 0.1) < 0.2, `${(p.energy - e0).toFixed(1)} ${(bank.energy - t0).toFixed(1)}`);
+    const rea = build(g, p, 'reactor'); done(g, rea.r.id);
+    p.energy = 100; const gas0 = p.gas; e0 = p.energy;
+    run(g, 10);
+    check('a gas reactor burns your gas for more energy', p.gas < gas0 && Math.abs(gas0 - p.gas - STRUCT.reactor.burn * 10) < 0.1 && p.energy - e0 > (ECO.trickle + STRUCT.solar.energy) * 9);
+    p.gas = 0; e0 = p.energy;
+    run(g, 5);
+    check('…and stops without gas', Math.abs(p.energy - e0 - (ECO.trickle + STRUCT.solar.energy) * 5 * 0.9) < 0.2);
+    // a drill on an ore deposit
+    const ore = g.deposits.filter((d) => d.kind === 'ore').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    const dr = g.build(p.id, 'drill', ore.x + 120, ore.y); done(g, dr.id, 300);
+    const drill = g.bld.s(dr.id), x0 = drill.x;
+    const amt = ore.amt, ore0 = p.ore;
+    run(g, 5);
+    check('a drill digs its deposit', drill.store > 0 && ore.amt < amt + ECO.deposit.ore.regen * 5);
+    check('it rides its deposit round the belt', Math.abs(drill.x - ore.x - 120) < 1e-6 && (drill.x !== x0 || g.T < 5));
+    check('with a load dug, a drone flies it home', runUntil(g, () => g.haulers.some((h) => h.kind === 'drone' && h.from === dr.id), 60));
+    check('…and the ore lands in your bank (a tenth for the team)', runUntil(g, () => p.ore >= ore0 + BUILD.load * 0.9 - 1e-6, 400), `${p.ore - ore0}`);
+    // warp portals
+    p.gas = 500;
+    const f = p.fleets[0];
+    const p1 = build(g, p, 'portal'); done(g, p1.r.id);
+    g.send(p.id, [f.id], { kind: 'portal', id: p1.r.id });
+    runUntil(g, () => f.state !== 'move', 120);
+    check('one portal alone: a fleet sent to it stays (no twin)', f.state === 'hold' && Math.hypot(f.x - p1.q.x, f.y - p1.q.y) < 200 && g.events.some((e) => e.type === 'noJump'), `${f.state} ${Math.round(Math.hypot(f.x - p1.q.x, f.y - p1.q.y))} ${JSON.stringify(p1.r)} ${g.events.filter((e) => e.type === 'noJump').length}`);
+    const far = spotFor(g, p, 'portal', 2500), p2 = g.build(p.id, 'portal', far.x, far.y); done(g, p2.id, 300);
+    p.energy = 500;
+    g.send(p.id, [f.id], { kind: 'portal', id: p1.r.id });
+    runUntil(g, () => f.state !== 'move', 120);
+    check('two portals: the fleet comes out at the twin and pays energy', Math.hypot(f.x - far.x, f.y - far.y) < 200 && p.energy < 500 - STRUCT.portal.jump + 5, `${Math.round(Math.hypot(f.x - far.x, f.y - far.y))} away, ${p.energy}`);
+  }
+
+  section('turrets in a monster fight');
+  {
+    const fightWith = (turret) => {
+      const g = chillGame(5), p = g.P(0), m = g.monsters[0];
+      rich(g, p);
+      if (turret) {   // a turret right next to the monster (placed by hand: it stands still in this test)
+        g.structs.push({ id: 9999, kind: 'turret', team: p.team, owner: p.id, x: m.x + 300, y: m.y, hp: 300, built: true });
+      }
+      g.send(p.id, p.fleets.map((f) => f.id), { kind: 'monster', id: m.id });
+      runUntil(g, () => p.fleets.some((f) => f.state === 'monster'), 400);
+      const hp0 = m.hp, T0 = g.T;
+      for (let k = 0; k < 100; k++) { g.step(0.05); const s = g.structs.find((x) => x.id === 9999); if (s) { s.x = m.x + 300; s.y = m.y; } }
+      return { lost: hp0 - m.hp, fought: p.fleets.some((f) => f.state === 'monster') };
+    };
+    const a = fightWith(false), b = fightWith(true);
+    check('a turret near the fight hits the monster too', a.fought && b.lost > a.lost + STRUCT.turret.dps * 4, `${a.lost.toFixed(0)} vs ${b.lost.toFixed(0)}`);
+  }
+
+  section('things stay till destroyed');
+  {
+    const g = chillGame(5, 2), p = g.P(0);
+    rich(g, p);
+    const s = build(g, p, 'solar'); done(g, s.r.id);
+    g.unseat(p.id);
+    run(g, 60);
+    check('the builder leaves: the structure stays', g.bld.s(s.r.id)?.built === true);
+    g.seat(p.id, 'Someone');
+    check('a new person in the seat starts with a fresh bank of their own; the structure is still there', p.ore === 0 && !!g.bld.s(s.r.id));
+  }
+
+  section('online: a copy from a save, the command');
+  {
+    const g = chillGame(7, 2), p = g.P(0);
+    rich(g, p);
+    build(g, p, 'solar'); build(g, p, 'turret');
+    run(g, 3);
+    const h = chillGame(7, 2);
+    h.load(JSON.parse(JSON.stringify(g.save())));
+    check('a loaded copy has the same sum', sum(g) === sum(h));
+    run(g, 90); run(h, 90);
+    check('structures, convoys and banks agree after a minute and a half', JSON.stringify(g.structs) === JSON.stringify(h.structs) && JSON.stringify(g.haulers) === JSON.stringify(h.haulers) && sum(g) === sum(h));
+    const before = sum(g);
+    const q = spotFor(g, p, 'solar'); g.build(p.id, 'solar', q.x, q.y);
+    check('a new site changes the sum', sum(g) !== before);
+    check('build is an online command, its arguments checked', COMMANDS.includes('build') && JSON.stringify(cleanArgs(g, 'build', ['solar', 1, 2])) === '["solar",1,2]' && cleanArgs(g, 'build', ['castle', 1, 2]) === null && cleanArgs(g, 'build', ['solar', 'x', 2]) === null);
+    const portal = g.structs.find((s) => s.kind === 'turret');
+    check('a portal is a target only when it is one', cleanArgs(g, 'send', [[1], { kind: 'portal', id: portal.id }]) === null);
+    check(`the rules version is raised for building (${RULES_VERSION})`, RULES_VERSION >= 8);
+  }
+
+  // ======================= 2. the page =======================
+  section('the page, with touches');
+  const frame = document.createElement('iframe');
+  frame.src = '../games/lms.html?test&mode=chill&team=10';
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.g?.bld && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 15000);
+  const win = frame.contentWindow, doc = frame.contentDocument, L = win.__lms, g = L.g, me = g.P(0);
+  safeCapture(win);
+  rich(g, me);
+  const btn = doc.getElementById('sk-build'), bar = doc.getElementById('buildBar');
+  check('🛠 shows in chill, with a dot icon', getComputedStyle(btn).display !== 'none' && !!btn.dataset.icon);
+  await tap(btn);
+  await until(() => !bar.hidden && bar.querySelectorAll('.bk').length === 7, 2000);
+  check('🛠 opens the build bar: seven pills with their costs', !bar.hidden && bar.querySelectorAll('.bk').length === 7 && /150/.test(bar.querySelector('[data-kind=station]').textContent));
+  await tap(bar.querySelector('[data-kind=solar]'));
+  await until(() => bar.querySelector('[data-kind=solar]')?.classList.contains('on'), 2000);
+  check('a pill picks what to build', bar.querySelector('[data-kind=solar]').classList.contains('on') && /tap the map/.test(doc.getElementById('hintText').textContent));
+  L.speed = 0;
+  const q = spotFor(g, me, 'solar', 700);
+  L.view.cam.x = q.x; L.view.cam.y = q.y; L.view.cam.z = 0.3;
+  await wait(300);
+  const at = L.view.toScreen(q.x, q.y), ore0 = me.ore;
+  await tap(doc.getElementById('map'), { at: { x: at.x, y: at.y } });
+  await until(() => g.structs.some((s) => s.kind === 'solar'), 2000);
+  const site = g.structs.find((s) => s.kind === 'solar');
+  check('a tap on the map places the site there and you pay', !!site && Math.hypot(site.x - q.x, site.y - q.y) < 40 && me.ore === ore0 - 60 && bar.hidden, site && Math.round(Math.hypot(site.x - q.x, site.y - q.y)));
+  check('the hint says the convoy is coming', /convoy/.test(doc.getElementById('hintText').textContent));
+  L.speed = 40;
+  await until(() => site.built, 20000);
+  L.speed = 0;
+  check('the convoy brings it and it stands', site.built);
+  // a portal pair, then a tap on one with a fleet selected
+  const a1 = spotFor(g, me, 'portal', 800), s1 = g.build(me.id, 'portal', a1.x, a1.y);
+  const a2 = spotFor(g, me, 'portal', 2500), s2 = g.build(me.id, 'portal', a2.x, a2.y);
+  L.speed = 40;
+  await until(() => g.bld.s(s1.id)?.built && g.bld.s(s2.id)?.built, 30000);
+  L.speed = 0;
+  const f = me.fleets[3];
+  L.view.selected.clear(); L.view.selected.add(f.id); L.refresh();
+  L.view.cam.x = a1.x; L.view.cam.y = a1.y; L.view.cam.z = 0.3;
+  await wait(300);
+  const pa = L.view.toScreen(a1.x, a1.y);
+  await tap(doc.getElementById('map'), { at: { x: pa.x, y: pa.y } });
+  await until(() => f.order?.kind === 'portal', 2000);
+  check('a tap on a portal sends the fleet through it', f.order?.kind === 'portal' && f.order.id === s1.id, JSON.stringify(f.order));
+  L.speed = 40;
+  await until(() => f.state === 'hold', 30000);
+  L.speed = 1;
+  check('…and it comes out at the twin', Math.hypot(f.x - a2.x, f.y - a2.y) < 200, Math.round(Math.hypot(f.x - a2.x, f.y - a2.y)));
+  frame.remove();
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+restore();
+t.done();
+</script>

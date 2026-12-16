@@ -10,14 +10,15 @@
 //   r.take({ n, c, h })  r.step()  r.pump()  r.load(n, state)  r.ask(name, args)
 
 import { TYPE_IDS, FLAG_IDS, RULES_VERSION } from './rules.js';
+import { STRUCT_IDS } from './build.js';
 
 // Page and server must speak the same: raise the second number when a message changes.
-export const VERSION = `${RULES_VERSION}.6`;
+export const VERSION = `${RULES_VERSION}.7`;
 
 export const TICK = 0.05;
 export const CHECK_EVERY = 40;
 // every command, the player's id first (begin takes none); begin, seat and unseat are the server's alone
-export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'begin', 'seat', 'unseat'];
+export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'build', 'begin', 'seat', 'unseat'];
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -25,7 +26,7 @@ function cleanTarget(g, t) {
   if (!t || typeof t !== 'object') return null;
   if (t.kind === 'home') return { kind: 'home' };
   if (t.kind === 'point') return num(t.x) && num(t.y) ? { kind: 'point', x: t.x, y: t.y } : null;
-  const there = { ms: () => g.P(t.id), fleet: () => g.F(t.id), battle: () => g.B(t.id), monster: () => g.M(t.id), bonus: () => g.bonuses.some((b) => b.id === t.id), deposit: () => (g.deposits ?? []).some((d) => d.id === t.id) };
+  const there = { ms: () => g.P(t.id), fleet: () => g.F(t.id), battle: () => g.B(t.id), monster: () => g.M(t.id), bonus: () => g.bonuses.some((b) => b.id === t.id), deposit: () => (g.deposits ?? []).some((d) => d.id === t.id), portal: () => (g.structs ?? []).some((s) => s.id === t.id && s.kind === 'portal') };
   return Number.isInteger(t.id) && Object.hasOwn(there, t.kind) && there[t.kind]() ? { kind: t.kind, id: t.id } : null;
 }
 
@@ -47,6 +48,7 @@ export function cleanArgs(g, name, a) {
       return num(a[0]) && num(a[1]) && Array.isArray(fids) && fids.length <= 5 && fids.every(Number.isInteger) ? [a[0], a[1], fids] : null;
     }
     case 'help': return (a[0] === 'defend' || a[0] === 'attack') && num(a[1]) && num(a[2]) ? [a[0], a[1], a[2]] : null;
+    case 'build': return STRUCT_IDS.includes(a[0]) && num(a[1]) && num(a[2]) ? [a[0], a[1], a[2]] : null;
     case 'shield': case 'fortify': case 'double': case 'cancelTeleport': return [];
     default: return null;
   }
@@ -57,7 +59,10 @@ export function sum(g) {
   let h = 2166136261;
   const add = (v) => { h = Math.imul(h ^ (Math.round(v) | 0), 16777619); };
   for (const p of g.players) { add(p.x); add(p.y); add(p.points); add(p.reserve); add(p.hull); }
+  for (const p of g.players) if (p.energy !== undefined) { add(p.energy); add(p.ore); add(p.ice); add(p.gas); }
   for (const b of g.banks ?? []) { add(b.energy); add(b.ore); add(b.ice); add(b.gas); }
+  for (const s of g.structs ?? []) { add(s.x); add(s.y); add(s.hp); add(s.built ? 1 : 0); }
+  for (const h of g.haulers ?? []) { add(h.x); add(h.y); }
   for (const f of g.fleets) { add(f.x); add(f.y); add(f.ships); add(f.state.length); }
   for (const m of g.monsters) add(m.hp);
   add(g.battles.length); add(g.rand.save()); add(g.T); add(g.over ? g.over.winner + 1 : 0);

@@ -14,9 +14,10 @@ in the pull request that closes it.
   holds, the belt's two bands and 5 s steps, planets not being walls).
 - Last Man Standing economy: confirm the choices in
   [lms/economy.md](lms/economy.md) (what sits where, holds, rates, the
-  teleport's price, the energy trickle), and how command and logistics
-  should cap structures, convoys and drones. Steps 2 (sites, convoys,
-  structures) and 3 (pirates) are still to build.
+  teleport's price, the energy trickle, who pays for what, every
+  structure's cost and effect), and how command and logistics should cap
+  structures, convoys and drones. Step 3 (pirates) is still to build; until
+  then nothing destroys a structure.
 - Last Man Standing boss fights: confirm my numbers (family of 3 at 2/3 and 1/3, 8% health
   each, 70% of the damage on them, +25% hits each, rage at 20% for 1.5x) and the boss names
   and calls ([lms/rules.md](lms/rules.md#boss-fights-chill)). The battle animations are not
@@ -36,7 +37,7 @@ in the pull request that closes it.
   hours (the system's own sines are engine-proof, but monster fights still
   use `Math.cos`; a wrong check sum reloads the game).
 
-- Last Man Standing economy: mining and the bank pills on a phone, and a
+- Last Man Standing economy: mining, the bank pills and the build bar on a phone, and a
   chill world online with deposits and team banks staying in step.
 
 - Last Man Standing online: a match with several real people, and typing in

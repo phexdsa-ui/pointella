@@ -34,6 +34,9 @@ export const SHAPES = {
     g.lineWidth = 9; g.lineCap = 'round'; g.beginPath();
     for (let i = 0; i <= 80; i++) { const k = i / 80, a = k * TAU * 2.1 - t * 2.2, r = 6 + k * 34; const x = 50 + Math.cos(a) * r, y = 50 + Math.sin(a) * r; i ? g.lineTo(x, y) : g.moveTo(x, y); }
     g.stroke(); } },
+  build: { name: 'Build', col: C.amber, draw(g) {   // a hammer over a dot of a structure
+    g.save(); g.translate(50, 50); g.rotate(-0.7); g.fillRect(-6, -10, 12, 50); g.fillRect(-24, -30, 48, 20); g.restore();
+    g.beginPath(); g.arc(24, 78, 12, 0, TAU); g.fill(); } },
   shield: { name: 'Shield', col: C.sky, draw(g) {
     poly(g, [[50, 10], [84, 22], [80, 58], [50, 90], [20, 58], [16, 22]]); g.fill();
     g.globalCompositeOperation = 'destination-out'; poly(g, [[50, 24], [71, 31], [68, 55], [50, 75], [32, 55], [29, 31]]); g.fill();
