@@ -1,9 +1,13 @@
 package com.phex.dotface;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInstaller;
 import android.net.Uri;
 import android.os.Build;
@@ -21,6 +25,11 @@ import java.net.URL;
  * face's scan (src/app/update-scan.js). Pointella (Updater, android/app) and
  * the standalone apps (DiceActivity: Pointella Dice, Pointella Tower) share
  * it: the steps' JSON, the download into Android's installer, the answer.
+ *
+ * Every APK comes back by itself after its update (Phex 2026-12-16: "like
+ * update check standard for all APKs"). Pointella has Updater.Restarter; the
+ * standalone apps have Restarter here, listed in the shell's manifest so any
+ * app built on the shell gets it.
  *
  * A step: {"stage":..., "build":N, "pct":P, "text":...}. stage: check
  * (looking), download (pct 0..100, -1 = size not known), install (handed to
@@ -98,7 +107,8 @@ final class SelfUpdate {
                             Uri.parse("package:" + ctx.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                     return;
                 }
-                install(ctx, ReleaseCheck.downloadUrl(tag, apk), apk, ReleaseCheck.build(latest), p, Done.class, null);
+                install(ctx, ReleaseCheck.downloadUrl(tag, apk), apk, ReleaseCheck.build(latest), p, Done.class,
+                        () -> restartAfterUpdate(ctx, true));
             } catch (Exception e) {
                 Log.w(TAG, "update", e);
                 tell(p, step("fail", latest > 0 ? ReleaseCheck.build(latest) : 0, -1, String.valueOf(e.getMessage())));
@@ -177,8 +187,85 @@ final class SelfUpdate {
                 if (ask != null) ctx.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 return;
             }
+            if (status != PackageInstaller.STATUS_SUCCESS) restartAfterUpdate(ctx, false);
             String step = answer(status, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
             if (step != null) tell(listener, step);
+        }
+    }
+
+    private static final String PREFS = "self-update", RESTART = "restartAfterUpdate";
+    static final String CHANNEL = "updates";
+    static final int NOTE = 0x5e1f;
+
+    private static SharedPreferences prefs(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    /** Set just before Android installs the update, cleared when it fails: the app comes back after it. */
+    static void restartAfterUpdate(Context ctx, boolean on) {
+        prefs(ctx).edit().putBoolean(RESTART, on).commit();
+    }
+
+    /** The broadcast is "this app was replaced" and the app's own update asked to come back. */
+    static boolean restartNow(String action, boolean asked) {
+        return asked && Intent.ACTION_MY_PACKAGE_REPLACED.equals(action);
+    }
+
+    /** The words of the "tap to open" note, when Android keeps the app from opening itself. */
+    static String updatedText(String name, long build) {
+        return name + " is updated" + (build > 0 ? " to build " + build : "") + ". Tap to open it.";
+    }
+
+    /** The app opened (by itself or from the note): the note goes away. */
+    static void clearNote(Context ctx) {
+        NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+        if (nm != null) nm.cancel(NOTE);
+    }
+
+    /**
+     * The app was replaced: if its own update did it, it opens again. Android
+     * 10 and newer let an app open a screen from the background only in some
+     * cases (Pointella may: it draws over other apps; the standalone apps
+     * usually may not), so a note says it is updated too, and a tap on it
+     * opens the app; the app takes the note away when it opens (clearNote).
+     */
+    public static class Restarter extends BroadcastReceiver {
+        @Override public void onReceive(Context ctx, Intent intent) {
+            if (!restartNow(intent.getAction(), prefs(ctx).getBoolean(RESTART, false))) return;
+            restartAfterUpdate(ctx, false);
+            Intent open = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+            if (open == null) return;
+            open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (Build.VERSION.SDK_INT >= 29) note(ctx, open);
+            try {
+                ctx.startActivity(open);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "restart after update", e);
+            }
+        }
+
+        private static void note(Context ctx, Intent open) {
+            try {
+                NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+                if (nm == null) return;
+                if (Build.VERSION.SDK_INT >= 33 && !nm.areNotificationsEnabled()) return;
+                nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Updates", NotificationManager.IMPORTANCE_HIGH));
+                CharSequence label = ctx.getApplicationInfo().loadLabel(ctx.getPackageManager());
+                String name = label != null ? label.toString() : "Pointella";
+                long build = ReleaseCheck.build(ReleaseCheck.versionCode(ctx));
+                PendingIntent tap = PendingIntent.getActivity(ctx, NOTE, open,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                nm.notify(NOTE, new Notification.Builder(ctx, CHANNEL)
+                        .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                        .setColor(Brand.DOT)
+                        .setContentTitle(name)
+                        .setContentText(updatedText(name, build))
+                        .setContentIntent(tap)
+                        .setAutoCancel(true)
+                        .build());
+            } catch (Exception e) {
+                Log.w(TAG, "updated note", e);
+            }
         }
     }
 }
