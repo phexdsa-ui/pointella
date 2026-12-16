@@ -9,7 +9,7 @@
   needs energy. energy also has to be gathered or produced"):
     1. the rules on their own: deposits from the seed, riding the system; a
        fleet sent to a deposit mines it, fills its hold, flies home and unloads
-       into the team's shared bank; deposits fill again; energy trickles in; a chill teleport
+       into the player's own bank, a tenth into the team's shared bank; deposits fill again; energy trickles in; a chill teleport
        has no timer, costs energy by distance and fleets along, and is refused
        when short; battle mode keeps its timer and has no economy; a copy loaded
        from a save stays the same
@@ -58,6 +58,7 @@ try {
     const at = a.sys.at(moon.on);
     check('deposits ride their bodies: the moon\'s ice moved with the moon', Math.hypot(moon.x - x0, moon.y - y0) > 5 && Math.abs(Math.hypot(moon.x - at.x, moon.y - at.y) - Math.abs(moon.off)) < 2);
     check('each team starts with one shared bank: no ore, ice or gas, some energy', a.banks.length === 4 && a.banks.every((b) => b.ore === 0 && b.ice === 0 && b.gas === 0 && b.energy >= ECO.start.energy) && a.players.every((p) => a.eco.bank(p) === a.banks[p.team]));
+    check('and each player a bank of their own (Phex: "per player resources too")', a.players.every((p) => p.ore === 0 && p.ice === 0 && p.gas === 0 && p.energy >= ECO.start.energy));
     const battle = createGame({ seed: 5, teamSize: 4 });
     check('battle mode has no economy: no deposits, no bank', !battle.eco && battle.deposits.length === 0 && battle.banks.length === 0);
     check(`the rules version is raised for the economy (${RULES_VERSION})`, RULES_VERSION >= 7);
@@ -77,8 +78,8 @@ try {
     check('it circles the deposit while it mines', Math.hypot(f.x - ore.x, f.y - ore.y) < ECO.mineR);
     const hold = f.ships * ECO.hold.ward;
     check('a full hold sends it home', runUntil(g, () => f.state !== 'mine', 400) && f.order?.kind === 'home' && Math.abs(f.cargo - hold) < 1e-6, `${f.state} ${f.cargo}/${hold}`);
-    check('home, the cargo goes into the team\'s bank', runUntil(g, () => bank.ore > 0, 300) && bank.ore === Math.floor(hold) && f.cargo === 0 && f.cargoKind === null, `bank ${bank.ore}`);
-    check('a teammate sees the same bank (Phex: "shared bank yes")', g.eco.bank(mate) === bank && g.banks.filter((b) => b !== bank).every((b) => b.ore === 0));
+    check('home, the cargo goes into the player\'s bank, a tenth into the team\'s (Phex: "10% of a players earnings go into team")', runUntil(g, () => p.ore > 0, 300) && Math.abs(p.ore - hold * 0.9) < 1e-6 && Math.abs(bank.ore - hold * 0.1) < 1e-6 && f.cargo === 0 && f.cargoKind === null, `${p.ore} ${bank.ore}`);
+    check('a teammate shares the team bank, not the player\'s (Phex: "shared bank yes")', g.eco.bank(mate) === bank && mate.ore === 0 && g.banks.filter((b) => b !== bank).every((b) => b.ore === 0));
     ore.amt = 10;
     run(g, 5);
     check('a drained deposit fills again, at its own pace', Math.abs(ore.amt - 10 - ECO.deposit.ore.regen * 5) < 0.01, ore.amt);
@@ -91,9 +92,9 @@ try {
   section('energy and the teleport');
   {
     const g = chillGame(5), p = g.P(0), bank = g.eco.bank(p);
-    const e0 = bank.energy;
+    const e0 = p.energy, t0 = bank.energy;
     run(g, 10);
-    check('energy trickles into the bank from each seated mothership', Math.abs(bank.energy - e0 - ECO.trickle * 10) < 0.1, bank.energy - e0);
+    check('energy trickles in from each seated mothership, a tenth to the team', Math.abs(p.energy - e0 - ECO.trickle * 9) < 0.1 && Math.abs(bank.energy - t0 - ECO.trickle) < 0.1, `${p.energy - e0} ${bank.energy - t0}`);
     const sunE = g.deposits.find((d) => d.kind === 'energy');
     const f = p.fleets[0];
     g.send(p.id, [f.id], { kind: 'deposit', id: sunE.id });
@@ -103,15 +104,15 @@ try {
     for (let k = 0; k < 200 && !to; k++) { const q = { x: -p.x * 0.6 + (k % 10) * 150, y: -p.y * 0.6 + Math.floor(k / 10) * 150 }; if (!g.inZone(q.x, q.y) && !g.inRock(q.x, q.y, 200) && g.players.every((o) => Math.hypot(o.x - q.x, o.y - q.y) > 400)) to = q; }
     const cost = g.eco.tpCost(p, to.x, to.y, 2);
     check('a far teleport costs more than a near one, and fleets along add to it', cost > g.eco.tpCost(p, p.x + 300, p.y, 2) && cost > g.eco.tpCost(p, to.x, to.y, 0));
-    bank.energy = cost - 1;
+    p.energy = cost - 1;
     const no = g.teleport(p.id, to.x, to.y, p.fleets.slice(1, 3).map((x) => x.id));
     check('short of energy: the teleport is refused and says what it needs', !no.ok && /needs \d+ energy/.test(no.why), no.why);
-    bank.energy = cost + 500;
+    p.energy = cost + 500;
     const yes = g.teleport(p.id, to.x, to.y, p.fleets.slice(1, 3).map((x) => x.id));
     check('with enough energy it charges and tells the cost', yes.ok && yes.cost === cost, yes.why);
-    const before = bank.energy;
+    const before = p.energy;
     run(g, 4);
-    check('it jumps and the team\'s bank pays the energy', Math.hypot(p.x - to.x, p.y - to.y) < 1 && Math.abs(before + ECO.trickle * 4 - cost - bank.energy) < 0.2, `${Math.round(bank.energy)}`);
+    check('it jumps and the player pays the energy', Math.hypot(p.x - to.x, p.y - to.y) < 1 && Math.abs(before + ECO.trickle * 0.9 * 4 - cost - p.energy) < 0.2, `${Math.round(p.energy)}`);
     const again = g.teleport(p.id, to.x + 2000 * Math.sign(-to.x || 1), to.y, []);
     check('no timer: the next teleport may start right away', again.ok || !/ready in/.test(again.why), again.why);
     const b = createGame({ seed: 5, teamSize: 4 }), bp = b.P(0);
@@ -129,7 +130,7 @@ try {
     h.load(JSON.parse(JSON.stringify(g.save())));
     run(g, 120); run(h, 120);
     const same = g.deposits.every((d, i) => Math.abs(d.amt - h.deposits[i].amt) < 1e-9 && Math.abs(d.x - h.deposits[i].x) < 1e-9)
-      && g.banks.every((b, i) => RES.every((k) => b[k] === h.banks[i][k]))
+      && g.banks.every((b, i) => RES.every((k) => b[k] === h.banks[i][k])) && g.players.every((q, i) => RES.every((k) => q[k] === h.P(i)[k]))
       && g.fleets.every((f, i) => f.cargo === h.fleets[i].cargo && f.cargoKind === h.fleets[i].cargoKind);
     check('deposits, team banks and holds agree after two minutes', same);
   }
@@ -144,8 +145,8 @@ try {
   safeCapture(win);
   await until(() => doc.querySelectorAll('#res .res').length === 4, 3000);
   const pills = [...doc.querySelectorAll('#res .res')];
-  check('the top bar shows the team\'s bank: four pills, ore, ice, gas, energy', pills.map((x) => x.dataset.res).join() === RES.join() && getComputedStyle(doc.getElementById('res')).display !== 'none');
-  check('the energy pill shows the team\'s energy', Math.abs(+pills[3].textContent - g.eco.bank(me).energy) < 2, pills[3].textContent);
+  check('the top bar shows the banks: four pills, ore, ice, gas, energy', pills.map((x) => x.dataset.res).join() === RES.join() && getComputedStyle(doc.getElementById('res')).display !== 'none');
+  check('the energy pill shows yours, then the team\'s', Math.abs(+pills[3].querySelector('b').textContent - me.energy) < 2 && Math.abs(+pills[3].querySelector('small').textContent - g.eco.bank(me).energy) < 2, pills[3].textContent);
   // a tap on a deposit sends the selected fleet to mine it
   const dep = g.deposits.filter((d) => d.kind === 'ore').sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
   const f = me.fleets[4];

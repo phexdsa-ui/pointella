@@ -6,7 +6,9 @@
 //
 //   const eco = createEconomy(g, { sys, rand, newId, ev })   chill only (g.eco)
 //   g.deposits: [{ id, kind, x, y, amt, max, on | belt }]   what fleets mine; they ride the system
-//   g.banks[team]: { ore, ice, gas, energy }                one bank a team (Phex: "shared bank yes")
+//   player: p.ore, p.ice, p.gas, p.energy                   each player's own bank (Phex: "per player resources too")
+//   g.banks[team]: { ore, ice, gas, energy }                the team's shared bank (Phex: "shared bank yes")
+//   eco.earn(p, kind, n)                                    90% to the player, 10% to the team ("10% of a players earnings go into team")
 //   fleet:  f.cargo, f.cargoKind, f.dep                      what it carries, the deposit it mines
 //   eco.startMine(f, id)  eco.mine(f, dt)  eco.unload(p, f)  eco.tick(dt)
 //   eco.tpCost(p, x, y, n)                                   a teleport's energy (n fleets along)
@@ -18,7 +20,9 @@ export const RES = ['ore', 'ice', 'gas', 'energy'];
 // my numbers (choice), for Phex to confirm
 export const ECO = Object.freeze({
   start: Object.freeze({ ore: 0, ice: 0, gas: 0, energy: 150 }),
-  energyMax: 5000,                   // a team bank's energy at most
+  energyMax: 2000,                   // a player's energy at most
+  teamEnergyMax: 5000,               // a team bank's energy at most
+  teamShare: 0.1,                    // Phex: "10% of a players earnings go into team"
   trickle: 0.5,                      // energy a second from each seated mothership, so nobody is ever stuck
   hold: Object.freeze({ dart: 2, lance: 3, ward: 5 }),   // cargo a ship carries
   rate: 0.25,                        // what a ship gathers a second
@@ -62,6 +66,7 @@ export function createEconomy(g, { sys, rand, newId, ev }) {
   add('energy', { on: sys.comet, off: 140 * sys.k });   // in its tail, away from the sun
 
   g.banks = [0, 1, 2, 3].map(() => ({ ...ECO.start }));
+  for (const p of g.players) Object.assign(p, ECO.start);
   for (const f of g.fleets) Object.assign(f, { cargo: 0, cargoKind: null, dep: null });
 
   const byId = (id) => g.deposits.find((d) => d.id === id);
@@ -100,20 +105,25 @@ export function createEconomy(g, { sys, rand, newId, ev }) {
     unload(p, f) {
       if (!f.cargo || !f.cargoKind) return;
       const n = Math.floor(f.cargo);
-      const b = g.banks[p.team];
-      b[f.cargoKind] = Math.min(f.cargoKind === 'energy' ? ECO.energyMax : Infinity, b[f.cargoKind] + n);
+      eco.earn(p, f.cargoKind, n);
       ev({ type: 'unload', fid: f.id, pid: p.id, kind: f.cargoKind, n, x: p.x, y: p.y });
       f.cargo = 0; f.cargoKind = null;
     },
     tick(dt) {
       for (const d of g.deposits) d.amt = Math.min(d.max, d.amt + D(d.kind).regen * dt);
-      for (const p of g.players) if (!p.away) { const b = g.banks[p.team]; b.energy = Math.min(ECO.energyMax, b.energy + ECO.trickle * dt); }
+      for (const p of g.players) if (!p.away) eco.earn(p, 'energy', ECO.trickle * dt);
     },
     tpCost(p, x, y, n = 0) {
       return Math.round(ECO.tpBase + Math.hypot(x - p.x, y - p.y) / 1000 * ECO.tpPerK + n * ECO.tpFleet);
     },
-    // a person takes a seat: the team's bank stays; what the seat's fleets carried is lost
-    reset(p) { for (const f of p.fleets) Object.assign(f, { cargo: 0, cargoKind: null, dep: null }); },
+    // what a player earns: most for them, a tenth for the team
+    earn(p, kind, n) {
+      const b = g.banks[p.team], t = n * ECO.teamShare;
+      p[kind] = Math.min(kind === 'energy' ? ECO.energyMax : Infinity, p[kind] + n - t);
+      b[kind] = Math.min(kind === 'energy' ? ECO.teamEnergyMax : Infinity, b[kind] + t);
+    },
+    // a person takes a seat: a fresh bank of their own; the team's stays; what the seat's fleets carried is lost
+    reset(p) { Object.assign(p, ECO.start); for (const f of p.fleets) Object.assign(f, { cargo: 0, cargoKind: null, dep: null }); },
   };
   return eco;
 }
