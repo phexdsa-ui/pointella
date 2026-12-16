@@ -1,7 +1,9 @@
 package com.phex.dotface;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -30,7 +32,9 @@ import com.phex.pointella.shell.R;
  * in the app (SelfUpdate: download, Android installs) and each step goes to
  * the page (diceUpdating) for the bubble's dots and the face's scan. three.js and
  * cannon-es come from the APK when bundled (WebAssets.vendorAsset), else
- * from jsdelivr.
+ * from jsdelivr. After the update the app opens again by itself
+ * (SelfUpdate.Restarter); on Android 13+ the tap first asks to allow notes,
+ * for the "updated, tap to open" note when Android keeps it from opening.
  */
 public class DiceActivity extends Activity {
     private static final String TAG = "PointellaDice";
@@ -85,7 +89,33 @@ public class DiceActivity extends Activity {
         immersive();
         web.loadUrl(WebAssets.ROOT + getString(R.string.dice_page));
         SelfUpdate.listener = progress; // Android's answer (cancelled, failed) comes later
+        SelfUpdate.clearNote(this); // opened after an update: its note has done its job
         checkUpdate();
+    }
+
+    private static final int ASK_NOTES = 41;
+
+    /** The update itself: after Android's answer about notes when it asks (13+), else now. */
+    private void startUpdate() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                && !getSharedPreferences("self-update", MODE_PRIVATE).getBoolean("askedNotes", false)) {
+            getSharedPreferences("self-update", MODE_PRIVATE).edit().putBoolean("askedNotes", true).apply();
+            requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, ASK_NOTES);
+            return;
+        }
+        runUpdate();
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code == ASK_NOTES) runUpdate(); // allowed or not, the update goes on
+    }
+
+    private void runUpdate() {
+        String tag = getString(R.string.dice_release), apk = getString(R.string.dice_apk);
+        if (tag.isEmpty() || apk.isEmpty()) return;
+        SelfUpdate.run(this, tag, apk, appName(), progress);
     }
 
     /**
@@ -166,9 +196,7 @@ public class DiceActivity extends Activity {
 
         /** The update bubble's tap: the newer APK comes down in the app, Android installs it over this one. */
         @JavascriptInterface public void update() {
-            String tag = getString(R.string.dice_release), apk = getString(R.string.dice_apk);
-            if (tag.isEmpty() || apk.isEmpty()) return;
-            main.post(() -> SelfUpdate.run(DiceActivity.this, tag, apk, appName(), progress));
+            main.post(DiceActivity.this::startUpdate);
         }
     }
 }

@@ -309,7 +309,8 @@
   body:not([data-mode=chill]) #found, body:not([data-mode=chill]) #res, body:not([data-mode=chill]) #sk-build, body:not([data-mode=chill]) #buildBar,
   [data-mode=chill] #clock, [data-mode=chill] #teams, [data-mode=chill] #sk-shield, [data-mode=chill] #sk-breaker,
   [data-mode=chill] #sk-double, [data-mode=chill] #sk-help, [data-mode=chill] #cam-target, [data-mode=chill] #asks { display: none !important; }
-  [data-mode=chill] #teamRow b::after { content: ' (seats)'; font-weight: 400; color: var(--ink-muted); }
+  /* Phex: "chill mode has no player limit. one mode for all": no size to pick */
+  [data-mode=chill] #teamRow, [data-mode=chill] #teamPresets { display: none !important; }
   #teamPresets { display: flex; flex-wrap: nowrap; justify-content: center; gap: 5px; margin: 6px 0 0; }
   #teamPresets .pt-chip { flex: 1 1 auto; min-width: 0; max-width: 96px; height: 30px; padding: 0 6px; gap: 5px; justify-content: center; color: var(--dot-soft); font: 400 13px/1 var(--font-display); cursor: pointer; }
   #teamPresets .pt-chip.on { color: var(--dot); box-shadow: var(--glow-dot); }

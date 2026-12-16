@@ -1,2 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Every APK comes back after its own update (SelfUpdate.Restarter). When
+         Android keeps a standalone app from opening itself, a note says it is
+         updated and a tap opens it: that note needs this on Android 13+. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <!-- Merged into every app built on the shell: after an update the app
+             started (SelfUpdate.run), it opens again. Pointella's own update
+             has Updater$Restarter; this one does nothing there. -->
+        <receiver android:name="com.phex.dotface.SelfUpdate$Restarter" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

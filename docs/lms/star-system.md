@@ -31,8 +31,8 @@ Mock-ups: [the three directions](../mocks/lms/star-system-directions.jpg)
 
 ## Layout (choice)
 
-Sizes are for the chill world on the server (10 seats a team, radius
-7,590) and scale with the map. The layout comes from `g.rand`: the same seed
+Sizes are for the chill world on the server (it starts with 10 seats a team, radius
+7,590; added seats don't change the map) and scale with the map. The layout comes from `g.rand`: the same seed
 gives the same system.
 
 | Body | Where | What it holds |

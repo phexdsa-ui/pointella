@@ -35,14 +35,14 @@
 // shortcut: every match runs on the one thread, so a slow tick in one delays
 // the others; give each match a worker when several big ones run at once.
 
-import { createGame, defaultPlayers, mapFor, rng, RULES_VERSION, TEAMS } from '../../games/lms/rules.js';
+import { createGame, defaultPlayers, mapFor, rng, RULES, RULES_VERSION, TEAMS } from '../../games/lms/rules.js';
 import { createBots } from '../../games/lms/bots.js';
 import { TICK, CHECK_EVERY, COMMANDS, cleanArgs, sum, VERSION } from '../../games/lms/sync.js';
 
 export const SETUP_S = 45;      // to pick fleets and wait for others
 export const DROP_S = 5;        // a lost phone's seat goes to a bot after this
 export const EMPTY_S = 60;      // a match with nobody in it ends after this
-export const CHILL_SIZE = 10;    // seats a team in the chill world
+export const CHILL_SIZE = RULES.chillTeam;    // seats a team the chill world starts with; it grows past them (Phex: "chill mode has no player limit")
 export const CHILL_DROP_S = 60;  // a lost phone keeps its place there this long
 export const MAX_SEATS = 400;   // over all matches, bots too
 export const MAX_CMDS = 20;     // messages a second from one phone
@@ -58,7 +58,7 @@ export const COPY_MAX_S = 300;  // older copies are refused
 
 const id = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
-export function createMatch({ size, seed, code = null, mode = null, from = null }) {
+export function createMatch({ size, seed, code = null, mode = null, from = null, grow = () => true }) {
   const chill = mode === 'chill';
   const players = defaultPlayers(size).map((p, i) => ({ ...p, bot: !chill, away: chill, name: `${TEAMS[p.team].name} ${i % size + 1}` }));
   const g = createGame({ seed, players, teamSize: size, setup: !chill, mode });
@@ -103,7 +103,8 @@ export function createMatch({ size, seed, code = null, mode = null, from = null 
     send(text, phones = Infinity) { for (const s of seats.values()) if (s.send && phones-- > 0) s.send(text); },
     get n() { return n; },
     get done() { return after >= EMPTY_S || empty >= EMPTY_S; },
-    get open() { return !g.over && TEAMS.some((t) => free(t.id)); },
+    get open() { return !g.over && (TEAMS.some((t) => free(t.id)) || (chill && grow())); },
+    seatsUsed: () => (chill ? g.players.length : size * 4),
     held: (pid) => [...seats.values()].some((s) => s.pid === pid),
     people: () => [...seats.values()].filter((s) => s.send).length,
     // A seat for this token: its own if it has one, else a bot's. False: none left.
@@ -112,7 +113,8 @@ export function createMatch({ size, seed, code = null, mode = null, from = null 
       let s = seats.get(token);
       if (!s) {
         const people = (t) => [...seats.values()].filter((x) => g.P(x.pid).team === t).length;
-        const team = TEAMS.map((t) => t.id).filter(free).sort((a, b) => people(a) - people(b))[0];
+        let team = TEAMS.map((t) => t.id).filter(free).sort((a, b) => people(a) - people(b))[0];
+        if (team === undefined && chill && grow()) team = g.P(g.addSeat().pid).team;   // every seat taken: one more
         if (team === undefined) return false;
         seats.set(token, (s = { pid: free(team).id }));
       }
@@ -219,13 +221,13 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   const offers = new Map();    // match id -> { copy, wait }: the newest copy so far
   const askers = new Set();    // phones whose match isn't here (yet): { id, token, wait, enter, look }
   const waiting = new Set();   // phones looking at the list
-  const used = () => matches.reduce((k, m) => k + (m.g.over ? 0 : m.size * 4), 0);   // a finished one costs nothing
+  const used = () => matches.reduce((k, m) => k + (m.g.over ? 0 : m.seatsUsed()), 0);   // a finished one costs nothing; the chill world what it grew to
   const list = () => JSON.stringify({ t: 'lobby', chill: matches.find((m) => m.chill)?.people() ?? 0, matches: matches.filter((m) => !m.code && !m.chill && m.open && m.people())
     .map((m) => ({ id: m.id, size: m.size, people: m.people(), min: m.g.phase === 'setup' ? null : Math.floor(m.g.T / 60) })) });
   function make(size, code = null, mode = null) {
     size = mapFor(Number.isFinite(size) ? size : undefined).teamSize;
     if (used() + size * 4 > maxSeats) return null;
-    const m = createMatch({ size, seed: seed(), code, mode });
+    const m = createMatch({ size, seed: seed(), code, mode, grow: () => used() + 1 <= maxSeats });
     matches.push(m);
     return m;
   }
@@ -247,7 +249,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       if (o.wait > 0) continue;
       offers.delete(key);
       const c = o.copy;
-      if (used() + c.size * 4 <= maxSeats) matches.push(createMatch({ size: c.size, seed: c.seed, code: c.code, mode: c.mode, from: c }));
+      if (used() + (c.mode === 'chill' ? c.state.players.length : c.size * 4) <= maxSeats) matches.push(createMatch({ size: c.size, seed: c.seed, code: c.code, mode: c.mode, from: c, grow: () => used() + 1 <= maxSeats }));
     }
     for (const a of askers) {
       const m = matches.find((x) => x.id === a.id && !x.g.over && x.seats.has(a.token));

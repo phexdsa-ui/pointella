@@ -13,7 +13,8 @@
        copies it when the browser can't share
     2. with the real server code behind a made-up WebSocket: ?chill joins the
        chill world as soon as the server answers, with the name you had; a
-       new name from 👤 reaches the server and the other people there
+       new name from 👤 reaches the server and the other people there; a full
+       chill world adds a seat for the next one (no player limit)
   On a phone (the share sheet, the app's copy of the page) it is for Phex to see.
 -->
 <style>
@@ -105,6 +106,18 @@ try {
     await until(() => world.P(L.ME).name === 'Bee' && ann.seat?.name === 'Bee' && L.g.P(L.ME).name === 'Bee', 3000);
     check('a new name from 👤 reaches the server, the others there and your own page', world.P(L.ME).name === 'Bee' && ann.seat?.name === 'Bee' && L.g.P(L.ME).name === 'Bee', `${world.P(L.ME).name} ${ann.seat?.name} ${L.g.P(L.ME).name}`);
     check('…and your page stays the same as the server', await until(() => !L.net.rep.wrong, 2000));
+    fr.remove();
+  }
+  section('online: a full chill world grows (Phex: "chill mode has no player limit")');
+  {
+    const world = lobby.matches.find((m) => m.chill).g, n0 = world.players.length;
+    for (let i = world.players.filter((p) => !p.away).length; i < n0; i++) other(`C${i}`);
+    check(`every one of the ${n0} seats is taken`, world.players.every((p) => !p.away));
+    localStorage.removeItem('lms.token.game.test');   // a new phone, not the one before
+    const fr = await open('&chill&server=ws://game.test/lms'), L = fr.contentWindow.__lms;
+    await until(() => L.net && L.running, 8000);
+    check('one more comes in: the world adds a seat for them', world.players.length === n0 + 1 && L.ME === n0 && !world.P(n0).away);
+    check('…and their page has the grown world and stays the same as the server', L.g.players.length === n0 + 1 && await until(() => L.net.rep.n > 40 && !L.net.rep.wrong, 4000));
     fr.remove();
   }
 } catch (e) {

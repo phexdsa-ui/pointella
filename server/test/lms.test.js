@@ -18,7 +18,7 @@ function phone(lobby, { name = 'Ann', size = 2, token = null, v = VERSION, ask =
     if (m.t === 'welcome') p.token = m.token;
     if (m.t === 'start') { p.pid = m.pid; p.g = createGame({ seed: m.seed, teamSize: m.size, setup: true, mode: m.mode }); p.rep = createReplica(p.g, m.n); p.rep.load(m.n, m.state); }
     if (m.t === 'tick') p.rep.take(m);
-    if (m.t === 'seat') Object.assign(p.g.P(m.pid), { name: m.name, bot: m.bot });
+    if (m.t === 'seat' && p.g.P(m.pid)) Object.assign(p.g.P(m.pid), { name: m.name, bot: m.bot });   // a seat the world just grew comes with the next tick
     if (m.t === 'key') p.rep.load(m.n, m.state);
   });
   p.say = (m) => c.message(JSON.stringify(m));
@@ -347,14 +347,31 @@ test('the chill world is gone once it is empty, and the next one is new', () => 
 test('a chill world of people who all do something stays the same everywhere', () => {
   const lobby = createLobby({ seed: () => 5 }), r = rng(3), all = Array.from({ length: CHILL_SIZE * 4 }, (_, i) => phone(lobby, { name: `P${i}`, ask: { t: 'chill' } })), g = lobby.matches[0].g;
   assert.equal(new Set(all.map((p) => p.pid)).size, CHILL_SIZE * 4);
-  assert.equal(phone(lobby, { ask: { t: 'chill' } }).last('no').why, 'that match is full');
+  // no player limit (Phex: "chill mode has no player limit. one mode for all"): every seat taken, one more
+  const extra = Array.from({ length: 5 }, (_, i) => phone(lobby, { name: `X${i}`, ask: { t: 'chill' } }));
+  assert.equal(g.players.length, CHILL_SIZE * 4 + 5, 'the world grew by a seat each');
+  assert.ok(extra.every((p) => p.pid >= CHILL_SIZE * 4 && !g.P(p.pid).away && g.P(p.pid).fleets.length === 5));
+  const teams = [0, 1, 2, 3].map((t) => g.players.filter((p) => p.team === t).length);
+  assert.ok(Math.max(...teams) - Math.min(...teams) <= 1, `the new seats spread over the teams: ${teams}`);
+  all.push(...extra);
   for (let s = 0; s < 240; s++) {
     for (const p of all) if (r() < 0.1) p.say({ t: 'cmd', name: 'send', args: [g.P(p.pid).fleets.map((f) => f.id), { kind: 'monster', id: g.monsters[Math.floor(r() * g.monsters.length)].id }] });
     run(lobby, 1);
   }
   assert.ok(g.players.some((p) => p.fleets.some((f) => f.state === 'monster')) || g.players.some((p) => p.treasures), 'they hunt');
   assert.equal(g.battles.length, 0, 'nobody fights a person');
-  for (const p of all.slice(0, 3)) { p.catchUp(); assert.equal(p.rep.wrong, false); same(p.g, g); }
+  for (const p of [...all.slice(0, 3), ...extra.slice(-2)]) { p.catchUp(); assert.equal(p.rep.wrong, false); same(p.g, g); }
+  // a phone that comes in now gets the grown world, and stays the same
+  const late = phone(lobby, { name: 'Late', ask: { t: 'chill' } });
+  run(lobby, 5); late.catchUp(); assert.equal(late.g.players.length, g.players.length); assert.equal(late.rep.wrong, false); same(late.g, g);
+});
+
+test('the chill world grows only as far as the server takes', () => {
+  const lobby = createLobby({ seed: () => 5, maxSeats: CHILL_SIZE * 4 + 2 });
+  const ps = Array.from({ length: CHILL_SIZE * 4 + 2 }, (_, i) => phone(lobby, { name: `P${i}`, ask: { t: 'chill' } }));
+  assert.equal(lobby.matches[0].g.players.length, CHILL_SIZE * 4 + 2);
+  assert.ok(ps.every((p) => p.pid !== undefined));
+  assert.equal(phone(lobby, { ask: { t: 'chill' } }).last('no').why, 'that match is full', 'the server is full');
 });
 
 test('names', () => {
