@@ -368,7 +368,7 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {SHAPES as HEAD_SHAPES,headShape} from './head-shapes.js';
 import {startDiceUpdate} from './dice-update.js';
 import {createPlayfield} from './playfield.js';
-import {FX_FIRST,FX_THEMES,FX_HOOKS,FX_UNIFORMS,FX_GLSL_FN,FX_GLSL,fxUniformValues,printCentres,createDiceFx} from './dice-fx.js';
+import {FX_FIRST,FX_THEMES,FX_HOOKS,FX_UNIFORMS,FX_GLSL_FN,FX_GLSL,FX_REST,fxUniformValues,printCentres,createDiceFx} from './dice-fx.js';
 const envFor=r=>{const p=new THREE.PMREMGenerator(r),t=p.fromScene(new RoomEnvironment(),.04).texture;p.dispose();return t};
 const $=id=>document.getElementById(id);
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -700,6 +700,7 @@ void main(){float k=exp(-uPulse*2.5),tw=1.-aSpark*.4*(.5+.5*sin(uTime*(1.5+aPhas
  else if(fx==15){vec3 q=floor(p*3.5);float id=h1(dot(q,vec3(1.,7.,31.))+floor(t*2.5)),on=step(.55,id),run=pow(fract(dot(p,vec3(2.,1.3,.7))-t*1.2),6.);
   vec3 nc=mix(vec3(1.,.12,.05),vec3(.2,1.,.25),step(.5,h1(dot(q,vec3(3.,5.,11.)))));c=c*(body*.55+prt*.9+edge*.2)+nc*edge*on*(1.2+run*2.)+vec3(.5,.5,.55)*body*.25;sz=1.+edge*on*run*.9;}
  ${FX_GLSL}
+ ${FX_REST}
  vec4 mv=modelViewMatrix*vec4(p+off+normal*(.01+max(w,0.)),1.);gl_Position=projectionMatrix*mv;
  gl_PointSize=clamp(aSize*sz*uScale*(1.+aSpark*1.8)*(.9+k*.5)/-mv.z,1.5,48.);vC=c;vS=max(aSpark,fx>0?.35:0.)*vk;
  vA=max(smoothstep(-.05,.3,dot(normalize(normalMatrix*normal),normalize(-mv.xyz))),see)*am;}`,
