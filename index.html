@@ -81,6 +81,12 @@
   .feature .go small a { color: var(--dim); }
   .feature.video { grid-row: span 2; }
   .feature video { display: block; width: 100%; height: 340px; flex: 1 1 auto; object-fit: contain; background: var(--night-900); }
+  .feature-wrap { display: flex; flex-direction: column; gap: 6px; }
+  .feature-wrap > .feature { flex: 1; }
+  .feature-wrap .apps { display: flex; flex-wrap: wrap; gap: 6px; }
+  .feature-wrap .apps a { font: 500 13px/1 var(--font-text); color: var(--fg); text-decoration: none; padding: 8px 12px;
+                          border: 1.5px solid var(--rim-strong); border-radius: var(--radius-round); }
+  .feature-wrap .apps a:hover, .feature-wrap .apps a:focus-visible { border-color: var(--dot); }
   .kind { font: 400 11px/1.2 var(--font-display); letter-spacing: 1px; text-transform: uppercase; color: var(--dot-soft); }
 
   /* ---- news ---- */
@@ -119,7 +125,17 @@
   #lists li a { color: var(--fg); font-weight: 600; text-decoration: none; }
   #lists li a:hover { color: var(--accent); }
   #lists li .file { color: var(--dim); font: 12px monospace; margin-left: 6px; }
-  #lists li .about { grid-column: 1; color: var(--dim); font-size: 13px; }
+  #lists li .about { grid-column: 1; color: var(--dim); font-size: 13px; cursor: pointer;
+       display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  #lists li .about.full { display: block; -webkit-line-clamp: unset; line-clamp: none; }
+  /* The fold over the list: a quiet pill with a dot that turns. */
+  #allTests > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; margin: 12px 0 4px;
+       min-height: 40px; padding: 0 18px 0 14px; border: 1.5px solid var(--rim-strong); border-radius: var(--radius-round);
+       font: 500 15px/1 var(--font-text); color: var(--fg); }
+  #allTests > summary::-webkit-details-marker { display: none; }
+  #allTests > summary::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--dot-soft); transition: transform 0.15s; }
+  #allTests[open] > summary::before { background: var(--dot); box-shadow: 0 0 8px rgba(64, 140, 255, 0.6); }
+  #allTests > summary:focus-visible { outline: 2px dotted var(--dot); outline-offset: 3px; }
   /* The page Run all is on now. */
   #lists li.running { background: var(--night-600); box-shadow: 0 0 0 1.5px var(--dot), var(--glow-dot); }
   #lists li.running .result { color: var(--accent); }
@@ -187,7 +203,10 @@
       <span id="summary"></span>
     </div>
     <div id="report"></div>
-    <div id="lists"></div>
+    <details id="allTests">
+      <summary><span id="allTestsLabel">Show the test pages</span></summary>
+      <div id="lists"></div>
+    </details>
   </section>
 </main>
 <iframe id="frame" title="test runner"></iframe>
@@ -209,7 +228,7 @@ const lists = $('lists');
 const frame = $('frame');
 const summary = $('summary');
 const runAllButton = $('runAll');
-const rows = new Map(); // file -> [row elements] (a page can be in "Newest" and its group)
+const rows = new Map(); // file -> [row elements]
 const results = JSON.parse(localStorage.getItem('dotface-tests') ?? '{}');
 const titleOf = (file) => TESTS.find((t) => t.file === file)?.title
   ?? FEATURED.find((f) => f.file === file)?.title ?? file;
@@ -319,13 +338,30 @@ for (const f of FEATURED) {
     a.querySelector('small').textContent = f.note ?? '';
   } else {
     pageLink(a, f.file);
-    a.innerHTML = `<div class="pic"></div><div class="body"><span class="kind">Project</span>
-      <b></b><span class="about"></span><span class="go"><span class="btn">Open</span></span></div>`;
+    a.innerHTML = `<div class="pic"></div><div class="body"><span class="kind"></span>
+      <b></b><span class="about"></span><span class="go"><span class="btn"></span></span></div>`;
+    a.querySelector('.kind').textContent = f.tag ?? 'In your browser';
+    a.querySelector('.btn').textContent = f.go ?? 'Open';
     a.querySelector('.pic').style.backgroundImage = `url("${f.card}")`;
   }
   a.querySelector('b').textContent = f.title;
   a.querySelector('.about').textContent = f.about ?? '';
   $('featured').append(a);
+  if (f.apks?.length) {
+    // Android apps of the card, as pills under it (links can't nest in the card).
+    const wrap = document.createElement('div');
+    wrap.className = 'feature-wrap';
+    const apps = document.createElement('div');
+    apps.className = 'apps';
+    for (const app of f.apks) {
+      const link = document.createElement('a');
+      link.href = `${REPO}/releases/download/${app.release}/${app.asset}`;
+      link.textContent = `📱 ${app.label}`;
+      apps.append(link);
+    }
+    a.replaceWith(wrap);
+    wrap.append(a, apps);
+  }
   if (f.releases) {
     const more = document.createElement('a');
     more.href = `${REPO}/releases`;
@@ -404,7 +440,7 @@ function section(title, about, entries, extra = {}) {
   p.className = 'sub';
   p.textContent = about;
   const ul = document.createElement('ul');
-  for (const t of entries) ul.append(row(t, extra));
+  for (const t of entries) ul.append(row(t, { tag: tagOf(t), ...extra }));
   lists.append(h, p, ul);
 }
 
@@ -416,7 +452,10 @@ function row(t, { tag } = {}) {
   a.textContent = t.title;
   if (tag) a.insertAdjacentHTML('afterend', `<span class="new-tag">${tag}</span>`);
   li.querySelector('.file').textContent = t.file;
-  li.querySelector('.about').textContent = t.about ?? '';
+  // Long lines show two lines; a tap on them shows the rest.
+  const about = li.querySelector('.about');
+  about.textContent = t.about ?? '';
+  about.onclick = () => about.classList.toggle('full');
   const run = li.querySelector('button');
   run.setAttribute('aria-label', `Run ${t.title}`);
   run.title = 'Check this page out of sight and show the result here';
@@ -565,6 +604,7 @@ function showReport(files, seconds, stopped) {
 
 runAllButton.onclick = async () => {
   runAllButton.disabled = true;
+  allTests.open = true; // so the running page can be followed
   const files = [...rows.keys()];
   for (const f of files) { delete results[f]; showResult(f); }
   localStorage.setItem('dotface-tests', JSON.stringify(results));
@@ -598,11 +638,21 @@ for (const t of TESTS.filter((t) => t.card && !FEATURED.some((f) => f.file === t
   cards.append(a);
 }
 
-section('Newest', 'The latest pages, newest first', TESTS.slice(0, NEWEST), { tag: 'new' });
+// Every page once, in its group; the newest few carry a "new" tag.
+const newest = new Set(TESTS.slice(0, NEWEST).map((t) => t.file));
+const tagOf = (t) => (newest.has(t.file) ? 'new' : '');
 for (const g of GROUPS) section(g.label, g.about, TESTS.filter((t) => t.group === g.id));
 const orphans = TESTS.filter((t) => !GROUPS.some((g) => g.id === t.group));
 section('Other', 'Entries whose group is not in GROUPS', orphans);
 updateSummary();
+
+// The list is folded for visitors; whoever opened it last time gets it open.
+const allTests = $('allTests');
+const FOLD_KEY = 'pointella-tests-open';
+const label = () => { $('allTestsLabel').textContent = `${allTests.open ? 'Hide' : 'Show'} the ${rows.size} test pages`; };
+allTests.open = localStorage.getItem(FOLD_KEY) === '1';
+label();
+allTests.addEventListener('toggle', () => { localStorage.setItem(FOLD_KEY, allTests.open ? '1' : '0'); label(); });
 
 // ---------- the menu marks the section in view ----------
 
