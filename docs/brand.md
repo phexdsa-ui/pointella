@@ -16,6 +16,17 @@ Every control should look like it could be one of the face's own dots.
 
 1. **The face leads.** The UI is night and quiet, so the blue dots are the
    brightest thing on screen. Nothing else glows in dot blue unless it is "on".
+
+   **What this rule covers: the UI, not the content.** The blue glow, the
+   quiet night and the mood-dot rules are for controls and chrome: buttons,
+   rings, menus, panels, toasts, bars, page frames. What a page *shows* keeps
+   its own colours and its own light: a sun shines red or gold, monsters,
+   fleets, dice, game worlds, the faces in pictures and clips (also tinted or
+   cycling through colours), art and mock-ups. Don't ask Phex whether art may
+   glow in another colour, and don't strip colour from content to fit this
+   page. (Phex 2026-12-17, after being asked if the sun could shine red and
+   after the projects page's colour-cycling faces were turned blue: the line
+   was read too widely.)
 2. **Everything you tap is round.** Use discs and pills. Only surfaces you
    read (panels, dialogs, cards) have corners, and those are big (`--radius-lg`).
 3. **Dots, not lines.** Dividers are rows of dots (`.pt-dotline`), drag grips
@@ -66,8 +77,9 @@ games, apps or brands: write "this game" or "the helper app" instead.
 - **Contrast:** `ink`, `ink-muted` and `dot-soft` pass 4.5:1 on every night
   surface. `rim` is too faint to mark a control: rims of things you tap use
   `rim-strong`.
-- **The mood dots** are the only bright colours. Use them as dots (chips,
-  toasts, the icon), never as large fills.
+- **The mood dots** are the only bright colours in the UI. Use them as dots
+  (chips, toasts, the icon), never as large fills. Content (art, game
+  worlds, effects) is not limited to them.
 - **The games gradient** (`--game-gradient`, amber to coral to rose to
   periwinkle) is only for games and celebrations: game titles, the Play
   button, a new best score. Never use it on tools or settings. Under dark
