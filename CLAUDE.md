@@ -30,7 +30,12 @@ tests in the same pull request. No tests, no merge.
 - Headless runs: Playwright with `page.route` serving the repo from disk
   (with byte ranges for audio), and `cdn.jsdelivr.net/npm` mapped to a local
   npm install of the same versions (three@0.170.0, cannon-es@0.20.0). A
-  frame under test must stay on screen: offscreen frames stop rAF.
+  frame under test must stay on screen: offscreen frames stop rAF (on the
+  phone also for frames of the same page) and an IntersectionObserver sees
+  nothing there. Pin it (`position: fixed`), not below a growing `#out`.
+  Refuse its `requestFullscreen` in the test: headless Chromium grants it
+  and the frame then covers the screen, which hides a frame left off it;
+  the start page's runner frame allows no fullscreen.
 - Phex runs Run all on the phone in a Firefox-style browser: avoid
   WebKit-only checks. Timing checks on heavy pages (dice ring, catch flick)
   can flake under load: rerun them alone before calling them broken.
