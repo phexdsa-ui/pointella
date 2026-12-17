@@ -69,6 +69,18 @@ cat, dog, dragon, bear, owl, frog, horned wyrm, frilled drake;
 `games/head-shapes.js`) and **Look** (Pointella, Lava, Frost, Milky Way).
 With ↔ the head walks while spitting and turns round before the edge.
 
+**Landscape** (Phex, 2026-12-17, a wide phone with the head squeezed at the
+top: "guess we need another arrangement in landscape"): when the table is
+wider than tall (over 1.15:1), a tower game turns its view a quarter. The
+head lies on the left beside the dice sets and the size bar, its mouth
+towards the middle, and spits the dice to the right, along the long side;
+with ↔ it walks up and down. Only the camera turns: the table's world is the
+same, so the throws, the walk and the reading stay as they were. Choices
+made while building, for Phex to confirm: the head is sized to fit the
+table's height, the game's "place" is held back to a little (so the head
+is not pushed under the left controls), and the dice keep clear of the
+buttons down the right side. A game without the tower is not turned.
+
 ![Tower heads](mocks/dice/animal-heads.jpg)
 
 ## The apps' icons

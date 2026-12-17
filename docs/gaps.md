@@ -60,6 +60,7 @@ in the pull request that closes it.
 - Dice table: grouped 🎲 ring, crit and fumble sounds, animal tower heads.
 - Dot sculpt editing; the playfield on the mini-games.
 - Dice table: 8 dice sets with the size bar stepping down under them, scrolling the sets on a short screen, and the switched-on ↔ (blue disc) in Pointella Tower.
+- Pointella Tower in landscape (view turned a quarter, head on the left, dice thrown right): checked headless only; how it feels on the phone, and the choices in [dice-table.md](dice-table.md#the-tower-head) (head size, place held back) wait on Phex.
 - Restart after update in Pointella Dice, Pointella Tower and Last Man
   Standing: whether the app opens by itself or only through the "updated,
   tap to open" note on Phex's phone ([app-updates.md](app-updates.md)).
