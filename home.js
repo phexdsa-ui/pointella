@@ -3,7 +3,7 @@
 // FEATURED: the big cards at the top. kind 'apk' is a download, kind 'page'
 //   opens a page inside the start page, fullscreen, kind 'video' plays a
 //   video in the card (muted, looping; a tap opens it with sound controls).
-//   A 'page' card may have tag (the small word over the title), go (its
+//   file may carry ?game=<id> (a dice table preset). A 'page' card may have tag (the small word over the title), go (its
 //   button, default 'Open') and apks: Android apps of the game, each
 //   { label, release, asset }, shown as pills under the card.
 // NEWS: recent changes, newest first. Add new entries at the TOP. The start
@@ -46,15 +46,23 @@ export const FEATURED = [
   {
     kind: 'page',
     tag: 'Dice',
-    title: 'Dice games',
-    about: 'A 3D dice table: pick a game, throw, put dice aside, reroll with chips. Make your own dice, themes and rules. Also as two apps: the table, and the table on a head tower.',
-    file: 'games/dice.html',
+    title: 'Pointella Dice',
+    about: 'A 3D dice table, opening on Crosses & pips: throw, put dice aside, reroll with chips. ⌂ has every other game, and you can make your own dice, themes and rules.',
+    // Always this game (?game=s1): without it the table reopens the last game played.
+    file: 'games/dice.html?game=s1',
     card: 'thumbs/dice.jpg',
     go: 'Play',
-    apks: [
-      { label: 'Dice app', release: 'dice', asset: 'pointella-dice.apk' },
-      { label: 'Tower app', release: 'dice-tower', asset: 'pointella-tower.apk' },
-    ],
+    apks: [{ label: 'Dice app', release: 'dice', asset: 'pointella-dice.apk' }],
+  },
+  {
+    kind: 'page',
+    tag: 'Dice tower',
+    title: 'Pointella Tower',
+    about: 'The dice table on a tower: the Pointella head keeps the dice in its eyes and spits them out when you roll. Two Pointella Dots D20s and a D6 set.',
+    file: 'games/dice.html?game=tw1',
+    card: 'thumbs/tower.jpg',
+    go: 'Play',
+    apks: [{ label: 'Tower app', release: 'dice-tower', asset: 'pointella-tower.apk' }],
   },
   {
     kind: 'page',
@@ -79,14 +87,15 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-17', text: 'Pointella Dice and Pointella Tower each get their own card: Dice opens Crosses & pips, Tower the tower table, never the last game played.' },
   { date: '2026-12-17', text: 'The start page says what Pointella is, puts its games first, and folds the test pages away.' },
   { date: '2026-12-16', text: 'Last Man Standing: the chill world gets an economy (mine, bank, build with convoys) and pirates, and a link takes friends straight into it.', page: 'games/lms.html' },
   { date: '2026-12-16', text: 'Every Android app opens again by itself after an update.' },
   { date: '2026-12-15', text: 'Last Man Standing: play online, in battles of up to 100 a team or the open chill world with space monsters and a star system.', page: 'games/lms.html' },
   { date: '2026-12-15', text: 'Last Man Standing: a fleet game on a round map of dots, with bots and its own Android app.', page: 'games/lms.html' },
-  { date: '2026-12-15', text: 'Dice games: 13 animated dot dice, a head tower that walks while it spits dice, and a Tower app.', page: 'games/dice.html' },
-  { date: '2026-12-13', text: 'Dice games: free tables for real games (aside tray, turns, score pad, rounds, turn timer), a ? for the rules, aside dice turned to you.', page: 'games/dice.html' },
-  { date: '2026-12-13', text: 'Dice games: a 3D dice table with a launcher of games, each with its own dice and rules. Also in the floater\'s Games ring.', page: 'games/dice.html' },
+  { date: '2026-12-15', text: 'Dice games: 13 animated dot dice, a head tower that walks while it spits dice, and a Tower app.', page: 'games/dice.html?game=s1' },
+  { date: '2026-12-13', text: 'Dice games: free tables for real games (aside tray, turns, score pad, rounds, turn timer), a ? for the rules, aside dice turned to you.', page: 'games/dice.html?game=s1' },
+  { date: '2026-12-13', text: 'Dice games: a 3D dice table with a launcher of games, each with its own dice and rules. Also in the floater\'s Games ring.', page: 'games/dice.html?game=s1' },
   { date: '2026-12-09', text: 'Game mode: the floater\'s menu focuses on one game, with its own accounts, Discord channel and texts to say in the game\'s chat.' },
   { date: '2026-12-09', text: 'Discord in the floater: mute or leave voice, see and answer new messages, and post a call to arms to your server without leaving the game.' },
   { date: '2026-12-09', text: 'Mini games in the browser: a games hub with every game on its own page, and its best score.', page: 'games/index.html' },

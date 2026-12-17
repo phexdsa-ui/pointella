@@ -230,8 +230,10 @@ const summary = $('summary');
 const runAllButton = $('runAll');
 const rows = new Map(); // file -> [row elements]
 const results = JSON.parse(localStorage.getItem('dotface-tests') ?? '{}');
-const titleOf = (file) => TESTS.find((t) => t.file === file)?.title
-  ?? FEATURED.find((f) => f.file === file)?.title ?? file;
+// A page's name: its featured card or test entry (a ?game=<id> picks the card), else by its file alone.
+const base = (file) => file.split('?')[0];
+const titleOf = (file) => FEATURED.find((f) => f.file === file)?.title ?? TESTS.find((t) => t.file === file)?.title
+  ?? FEATURED.find((f) => f.file && base(f.file) === base(file))?.title ?? TESTS.find((t) => t.file === base(file))?.title ?? file;
 
 // ---------- opening a page inside the start page ----------
 //
@@ -260,14 +262,14 @@ function route() {
       page?.remove();
       page = document.createElement('iframe');
       page.id = 'page';
-      page.title = titleOf(file.split('?')[0]);
+      page.title = titleOf(file);
       page.allow = 'camera; microphone; fullscreen; autoplay; clipboard-write';
       page.allowFullscreen = true;
       page.dataset.file = file;
       page.src = file;
       document.body.append(page);
     }
-    $('pageTitle').textContent = titleOf(file.split('?')[0]);
+    $('pageTitle').textContent = titleOf(file);
     $('pageAlone').href = file;
     root.classList.add('open');
     peek(false);
