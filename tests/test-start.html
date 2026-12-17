@@ -48,14 +48,17 @@ check('it is in Fredoka, with the name in Bungee',
 section('the games come first');
 const features = [...doc.querySelectorAll('#featured .feature')];
 const titles = features.map((f) => f.querySelector('b').textContent);
-check('Last Man Standing, Dice games and Mini games are featured', ['Last Man Standing', 'Dice games', 'Mini games'].every((x) => titles.includes(x)), titles.join(', '));
+check('Last Man Standing, Pointella Dice, Pointella Tower and Mini games are featured', ['Last Man Standing', 'Pointella Dice', 'Pointella Tower', 'Mini games'].every((x) => titles.includes(x)), titles.join(', '));
 const lms = features.find((f) => f.querySelector('b').textContent === 'Last Man Standing');
 check('Last Man Standing opens its game, with a Play button', lms?.dataset.open === 'games/lms.html' && lms.querySelector('.btn').textContent === 'Play');
 const appsOf = (f) => [...(f?.closest('.feature-wrap')?.querySelectorAll('.apps a') ?? [])].map((a) => a.getAttribute('href'));
 check('its Android app is a pill under the card', appsOf(lms).length === 1 && /releases\/download\/lms\/pointella-lms\.apk$/.test(appsOf(lms)[0]), appsOf(lms).join(' '));
-const dice = features.find((f) => f.querySelector('b').textContent === 'Dice games');
-check('Dice games has the Dice and the Tower app', appsOf(dice).length === 2 && appsOf(dice).some((h) => h.endsWith('/dice/pointella-dice.apk'))
-  && appsOf(dice).some((h) => h.endsWith('/dice-tower/pointella-tower.apk')), appsOf(dice).join(' '));
+const dice = features.find((f) => f.querySelector('b').textContent === 'Pointella Dice');
+const tower = features.find((f) => f.querySelector('b').textContent === 'Pointella Tower');
+check('Pointella Dice always opens Crosses & pips (?game=s1), never the last game played', dice?.dataset.open === 'games/dice.html?game=s1');
+check('... with the Dice app only', appsOf(dice).length === 1 && appsOf(dice)[0].endsWith('/dice/pointella-dice.apk'), appsOf(dice).join(' '));
+check('Pointella Tower opens the tower table (?game=tw1)', tower?.dataset.open === 'games/dice.html?game=tw1');
+check('... with the Tower app only', appsOf(tower).length === 1 && appsOf(tower)[0].endsWith('/dice-tower/pointella-tower.apk'), appsOf(tower).join(' '));
 check('the cards name what they are, not "Project"', features.every((f) => f.querySelector('.kind').textContent.trim() && !/^Project$/.test(f.querySelector('.kind').textContent.trim())));
 const pics = features.map((f) => f.querySelector('.pic')).filter(Boolean);
 const urls = pics.map((p) => win.getComputedStyle(p).backgroundImage.match(/url\("?([^")]+)/)?.[1]).filter(Boolean);
@@ -128,6 +131,21 @@ check('the row says "passed", in mint', state?.textContent === 'passed' && li.qu
   li.querySelector('.result').textContent);
 check('with the time it ran', /\d{1,2}:\d{2}/.test(li.querySelector('.result').textContent), li.querySelector('.result').textContent);
 check('the result is read out when it changes', li.querySelector('.result').getAttribute('aria-live') === 'polite');
+
+section('a tap on a featured card');
+// The dice table itself is not under test here and is heavy in a frame in a frame
+// (it took a headless browser down): load a blank page in its place for this tap.
+const srcProp = Object.getOwnPropertyDescriptor(win.HTMLIFrameElement.prototype, 'src');
+Object.defineProperty(win.HTMLIFrameElement.prototype, 'src', { configurable: true, get: srcProp.get,
+  set(v) { srcProp.set.call(this, String(v).includes('dice.html') ? 'about:blank' : v); } });
+await tap(tower, { win });
+const towerFrame = await until(() => doc.getElementById('page')?.dataset.file === 'games/dice.html?game=tw1' && doc.getElementById('page'), 3000);
+check('a tap on Tower opens that table inside the start page, named Pointella Tower', !!towerFrame && doc.getElementById('pageTitle').textContent === 'Pointella Tower',
+  doc.getElementById('pageTitle').textContent);
+// Not ✕: it steps back in history, and in a test frame that can leave the test page itself.
+win.location.replace('#top');
+await until(() => !doc.getElementById('page'), 3000);
+Object.defineProperty(win.HTMLIFrameElement.prototype, 'src', srcProp);
 
 frame.remove();
 restore();

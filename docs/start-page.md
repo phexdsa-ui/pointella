@@ -16,11 +16,15 @@ pages and the Visuals cards (entries with a `card`). Looks follow
   music and floats over the other apps on your Android phone." (choice made
   while building, from a design review Phex passed on; Phex can reword it.)
 - **Featured**: the demo video, the floater APK, then the games: Last Man
-  Standing, Dice games, Mini games, then Sing along. A game card says what
-  it is (its `tag`, e.g. "Fleet game"), its button is Play, and its Android
-  apps sit under it as pills (`apks` in `home.js`): Last Man Standing's app,
-  the Dice and Tower apps. (Choice made while building, from Phex's "do it"
-  on the second design review.)
+  Standing, Pointella Dice, Pointella Tower, Mini games, then Sing along. A
+  game card says what it is (its `tag`, e.g. "Fleet game"), its button is
+  Play, and its Android app sits under it as a pill (`apks` in `home.js`).
+  (Choice made while building, from Phex's "do it" on the second design
+  review.) Dice and Tower are two fixed entries, each with its own app:
+  Dice opens Crosses & pips (`games/dice.html?game=s1`), Tower the tower
+  preset (`?game=tw1`), never the last game played. Phex: "i want the one
+  to launch the dice game and the other to launch a tower preset". A page
+  opened with `?game=` takes its name from the card with that exact file.
 - **News**: newest first, the first `NEWS_SHOWN` shown, the rest behind
   "Older news". Add a line to `home.js` when shipping something visible.
 - **Visuals**: cards with a square thumb from `thumbs/`.
