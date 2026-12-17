@@ -64,13 +64,24 @@ With ↔ the head walks while spitting and turns round before the edge.
 ## The apps' icons
 
 Pointella Dice: a cross die and a pip die in a ring of the face's blue dots
-(`android/tools/dice-icon.py`, in `android/dice/src/main/res`). Pointella
-Tower has its own (Phex, 2026-12-17: "tower needs its own icon"): the tower
-head as blue dots, dice in its eye sockets and one tumbling out of its open
-mouth, in the same ring so the two read as one family
-(`android/tools/tower-icon.py`, in `android/dice/src/tower/res`; the look is
-a choice made while building). `tests/check-lists.mjs` fails when a dice app
-after the first has no icon of its own.
+(`android/tools/dice-icon.py`, in `android/dice/src/main/res`).
+
+Pointella Tower has its own (Phex, 2026-12-17: "tower needs its own icon"):
+an ember dragon in profile with antlers and whiskers, jaws open, a white D6
+leaving its mouth and a blue dotted D20 dropped below the jaw. Phex's picks:
+"2 interesting dices coming out of a dragons mouth", ember, "dont overlap the
+dices", head D · Antlers
+([dragons](mocks/dice/tower-icon-dragons.jpg), [heads](mocks/dice/tower-icon-heads.jpg)).
+Drawn by `android/tools/tower-icon/dragon.js`, rendered with
+`node android/tools/tower-icon/render.js` into `android/dice/src/tower/res`
+and `media/icons/pointella-tower.png`.
+
+The pages use the same picture (Phex: "can we use that for the pages?"): on
+the tower table (`?game=tw1`) it takes the mood face's place in the header and
+is the tab icon; any other game shows the mood face again, and so does the
+update scan, which runs on the face. The start page's Tower card shows it on
+its picture (`icon` in `home.js`). `tests/check-lists.mjs` fails when a dice
+app after the first has no icon of its own.
 
 ## Rings on the table
 

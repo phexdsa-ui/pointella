@@ -37,6 +37,9 @@ scaled down JPEGs of the originals.
   out of the mouth.
 - [add-remove-ring-mock.jpg](dice/add-remove-ring-mock.jpg): the 🎲 ring to
   add and remove dice.
+- [tower-icon-dragons.jpg](dice/tower-icon-dragons.jpg), [tower-icon-heads.jpg](dice/tower-icon-heads.jpg):
+  the Pointella Tower icon: three dragons (Phex: ember), then four ember heads
+  (Phex: D · Antlers).
 
 ## Playfield
 

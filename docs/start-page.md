@@ -25,6 +25,9 @@ pages and the Visuals cards (entries with a `card`). Looks follow
   preset (`?game=tw1`), never the last game played. Phex: "i want the one
   to launch the dice game and the other to launch a tower preset". A page
   opened with `?game=` takes its name from the card with that exact file.
+  A card with `icon` (Tower) shows that app's icon on its picture, bottom
+  left, as on the phone's home screen (Phex: "can we use that for the
+  pages?"; placement a choice made while building).
 - **News**: newest first, the first `NEWS_SHOWN` shown, the rest behind
   "Older news". Add a line to `home.js` when shipping something visible.
 - **Visuals**: cards with a square thumb from `thumbs/`.

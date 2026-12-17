@@ -80,7 +80,7 @@ export function listProblems({ GROUPS, NEWEST, TESTS }, home, exists = () => tru
     });
     (home.FEATURED || []).forEach((f, i) => {
       if (!['apk', 'page', 'video'].includes(f?.kind)) bad.push(`FEATURED[${i}]: unknown kind`);
-      for (const k of ['file', 'card', 'video', 'poster']) {
+      for (const k of ['file', 'card', 'video', 'poster', 'icon']) {
         if (f?.[k] && !exists(f[k])) bad.push(`FEATURED[${i}]: ${k} ${f[k]} missing`);
       }
     });

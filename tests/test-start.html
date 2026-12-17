@@ -59,6 +59,10 @@ check('Pointella Dice always opens Crosses & pips (?game=s1), never the last gam
 check('... with the Dice app only', appsOf(dice).length === 1 && appsOf(dice)[0].endsWith('/dice/pointella-dice.apk'), appsOf(dice).join(' '));
 check('Pointella Tower opens the tower table (?game=tw1)', tower?.dataset.open === 'games/dice.html?game=tw1');
 check('... with the Tower app only', appsOf(tower).length === 1 && appsOf(tower)[0].endsWith('/dice-tower/pointella-tower.apk'), appsOf(tower).join(' '));
+const towerIco = tower?.querySelector('.pic .app-ico');
+await until(() => towerIco?.complete, 5000);
+check('the Tower card shows the Pointella Tower app icon on its picture', !!towerIco && shown(towerIco) && towerIco.naturalWidth > 0 && towerIco.getAttribute('src') === 'media/icons/pointella-tower.png', towerIco?.getAttribute('src'));
+check('... and the other cards none', features.filter((f) => f !== tower).every((f) => !f.querySelector('.app-ico')));
 check('the cards name what they are, not "Project"', features.every((f) => f.querySelector('.kind').textContent.trim() && !/^Project$/.test(f.querySelector('.kind').textContent.trim())));
 const pics = features.map((f) => f.querySelector('.pic')).filter(Boolean);
 const urls = pics.map((p) => win.getComputedStyle(p).backgroundImage.match(/url\("?([^")]+)/)?.[1]).filter(Boolean);
