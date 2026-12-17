@@ -76,6 +76,8 @@ in the pull request that closes it.
 
 - Mini-games: when a game ends, `overlay.html` clears `game` before
   `closeMenu`, so the app gets `closeMenu`, never `gameOver`.
+- Living dice at rest (plain numbers after landing, PR for Phex's tower
+  screenshot): checked headless only, not yet on a phone.
 - The dice artifact copy cannot take `games/head-shapes.js` (single file),
   so it lacks the animal heads.
 - The user site (phexdsa-ui.github.io) has no notice matching `NOTICE.md`.

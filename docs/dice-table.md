@@ -43,6 +43,16 @@ differently by attacker and defender.
   (`games/dice-fx.js`: poison cloud, swarm, sand, slime, black hole,
   watching eyes, bloom, magnet fluid, ghost, ink, clockwork, mimic,
   popcorn). No brand names in theme names.
+- Living dice stay readable (Phex 2026-12-17, four of them "too hard to
+  read" on the tower table: Magnet fluid's spikes, Swarm's buzz, Ghost's
+  dim blue see-through numbers, Watching eyes' blue pupils): about 2 s
+  after a die lands its prints (numbers, pips) are plain again: still,
+  upright, in the look's light colour, never seen through from behind
+  (`FX_REST` in `games/dice-fx.js`). The look plays in full while the die
+  flies and lands, and goes on in the body and edges at rest. Ghost and
+  Swarm print in white now. *Choice made while building: the rule holds
+  for all 13 living dice, so Black hole's spinning numbers and
+  Clockwork's gear numbers also stop at rest.*
 - A result is a slow dotted ring round the top face's number; selected dice
   get a combo ring; marker colour = die body (blue for white/black dice).
 - The playfield ground reacts to every throw; crit and fumble shake the
