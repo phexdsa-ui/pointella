@@ -1,0 +1,95 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella start page checks</title>
+<!--
+  The start page (index.html, docs/start-page.md) as a visitor sees it: a
+  line at the top says what Pointella is; News is filled from home.js; the
+  Visuals cards have their pictures; no note for authors (tests.js) shows;
+  the menu's ✕ ↗ › have names a screen reader says. Then a tap on a Run:
+  its button says "Running…" and waits, the row shows "running", then
+  "passed" with the time. The results are put back as they were.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 800px; height: 600px; border: 1px solid #345; display: block; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, tap, until, wait, keepStorage } from './test-touch.js';
+import { NEWS, NEWS_SHOWN } from '../home.js';
+import { TESTS } from '../tests.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+const frame = document.createElement('iframe');
+frame.src = '../index.html';
+document.body.prepend(frame); // on screen: off-screen frames get no rAF
+await until(() => frame.contentDocument?.querySelectorAll('#lists li').length > 10, 15000);
+const doc = frame.contentDocument;
+const win = frame.contentWindow;
+const shown = (el) => !!el && el.getClientRects().length > 0 && win.getComputedStyle(el).visibility !== 'hidden';
+
+section('what Pointella is');
+const tagline = doc.getElementById('tagline');
+check('a line at the top says what Pointella is', shown(tagline) && /Pointella is a face made of dots/.test(tagline.textContent));
+const feat = doc.getElementById('featured');
+check('it comes before the featured cards', !!tagline && !!feat
+  && (tagline.compareDocumentPosition(feat) & Node.DOCUMENT_POSITION_FOLLOWING) > 0);
+check('it is in Fredoka, with the name in Bungee',
+  /Fredoka/.test(win.getComputedStyle(tagline).fontFamily) && /Bungee/.test(win.getComputedStyle(tagline.querySelector('b')).fontFamily));
+
+section('news and visuals have content');
+const news = [...doc.querySelectorAll('#news li')];
+check('News lists every entry from home.js', news.length === NEWS.length, `${news.length} of ${NEWS.length}`);
+check(`the first ${NEWS_SHOWN} are shown, the rest behind "Older news"`,
+  news.filter(shown).length === Math.min(NEWS_SHOWN, NEWS.length) && (NEWS.length <= NEWS_SHOWN || !!doc.getElementById('moreNews')));
+const cards = [...doc.querySelectorAll('#cards .card')];
+check('Visuals has cards', cards.length > 0, `${cards.length}`);
+for (const c of cards) c.querySelector('img').loading = 'eager';
+const loaded = await until(() => cards.every((c) => c.querySelector('img').complete && c.querySelector('img').naturalWidth > 0), 8000);
+check('every Visuals card shows its picture', loaded,
+  cards.filter((c) => !c.querySelector('img').naturalWidth).map((c) => c.querySelector('b').textContent).join(', '));
+
+section('no notes for authors');
+// The section intros, not a test's own about line (one is about tests.js).
+const intros = [...doc.querySelectorAll('main > section > p')].map((p) => p.innerText).join('\n');
+check('no section intro tells visitors to edit tests.js', intros.length > 0 && !/tests\.js|go at the top/.test(intros), intros);
+check('Tests says what Run does', /Run checks it out of sight/.test(doc.querySelector('#tests .sub').textContent));
+
+section('names for the small symbols');
+for (const id of ['pageClose', 'pageAlone', 'handle']) {
+  const el = doc.getElementById(id);
+  check(`${el?.textContent.trim()} (#${id}) has a name: "${el?.getAttribute('aria-label')}"`, !!el?.getAttribute('aria-label'));
+}
+const runs = [...doc.querySelectorAll('#lists li button')];
+check('every Run button names its page', runs.length > 0 && runs.every((b) => /^Run .+/.test(b.getAttribute('aria-label') ?? '')),
+  runs.find((b) => !/^Run .+/.test(b.getAttribute('aria-label') ?? ''))?.outerHTML);
+
+section('a tap on Run');
+const file = 'tests/test-runner.html';
+const title = TESTS.find((x) => x.file === file).title;
+const li = [...doc.querySelectorAll('#lists li')].find((r) => r.querySelector('a').dataset.open === file);
+const button = li.querySelector('button');
+li.scrollIntoView({ block: 'center' });
+check(`the row's button is "Run ${title}"`, button.getAttribute('aria-label') === `Run ${title}`);
+await tap(button, { win });
+const running = await until(() => button.textContent === 'Running…' && button.disabled, 2000);
+check('the button says "Running…" and waits', running, button.textContent);
+check('the row shows "running"', li.querySelector('.result .state')?.textContent === 'running' && li.classList.contains('running'));
+const ended = await until(() => !button.disabled, 20000);
+check('then the button is Run again', ended && button.textContent === 'Run');
+const state = li.querySelector('.result .state');
+check('the row says "passed", in mint', state?.textContent === 'passed' && li.querySelector('.result').classList.contains('ok'),
+  li.querySelector('.result').textContent);
+check('with the time it ran', /\d{1,2}:\d{2}/.test(li.querySelector('.result').textContent), li.querySelector('.result').textContent);
+check('the result is read out when it changes', li.querySelector('.result').getAttribute('aria-live') === 'polite');
+
+frame.remove();
+restore();
+await wait(0);
+t.done();
+</script>

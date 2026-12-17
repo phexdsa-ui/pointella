@@ -57,6 +57,10 @@
   html.open #handle { display: block; }
   html.open.peek #handle { display: none; }
 
+  /* ---- what Pointella is, in one line ---- */
+  #tagline { margin: 18px 0 0; font-size: 17px; line-height: 1.45; color: var(--dim); max-width: 36em; }
+  #tagline b { font: 400 17px/1 var(--font-display); color: var(--fg); letter-spacing: 0.5px; }
+
   /* ---- featured ---- */
   #featured { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
   .feature { display: flex; flex-direction: column; border: 1px solid var(--rim); border-radius: var(--radius-lg); overflow: hidden;
@@ -132,6 +136,11 @@
   #report li.bad pre { color: var(--bad); }
   #report li.info pre { color: var(--info); }
   #lists li .result { grid-column: 1 / -1; font: 12px monospace; white-space: pre-wrap; word-break: break-word; }
+  #lists li .result:empty { display: none; }
+  /* The state of a run, said in a word: a pill with its mood dot. */
+  #lists li .state { display: inline-flex; align-items: center; gap: 5px; font: 600 12px/1 var(--font-text);
+                     padding: 4px 9px 4px 7px; margin-right: 6px; border-radius: var(--radius-round); background: var(--night-600); }
+  #lists li .state::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
   #lists li button { grid-row: 1 / span 2; grid-column: 2; align-self: center; padding: 4px 10px; font-size: 13px; }
   .new-tag { font: 400 10px/1.6 var(--font-display); color: var(--on-dot); background: var(--dot); border-radius: var(--radius-round);
              padding: 0 7px; margin-left: 6px; vertical-align: 2px; }
@@ -147,12 +156,14 @@
   <a class="tab" href="#news-section" data-section="news-section">News</a>
   <a class="tab" href="#visuals" data-section="visuals">Visuals</a>
   <a class="tab" href="#tests" data-section="tests">Tests</a>
-  <span class="page"><button id="pageClose" title="Back to the start page">✕</button><b id="pageTitle"></b><a id="pageAlone"
-    target="_blank" title="Open this page on its own">↗</a></span>
+  <span class="page"><button id="pageClose" title="Back to the start page" aria-label="Back to the start page">✕</button><b id="pageTitle"></b><a id="pageAlone"
+    target="_blank" title="Open this page on its own" aria-label="Open this page on its own">↗</a></span>
 </nav>
 <button id="handle" title="Show the menu" aria-label="Show the menu">›</button>
 <main>
   <section id="top">
+    <p id="tagline"><b>Pointella</b> is a face made of dots. It follows your face, sings along with music
+      and floats over the other apps on your Android phone.</p>
     <div id="featured"></div>
   </section>
 
@@ -169,8 +180,8 @@
 
   <section id="tests">
     <h2>Tests</h2>
-    <p class="sub">Tap a name to open its page. "Run" opens it out of sight and reports its result.
-      New pages go at the top of <code>tests.js</code>.</p>
+    <p class="sub">Checks for every part of the face and its games. Tap a name to open its page;
+      Run checks it out of sight and shows here whether it passed.</p>
     <div id="bar">
       <button id="runAll" class="primary">Run all</button>
       <span id="summary"></span>
@@ -400,25 +411,37 @@ function section(title, about, entries, extra = {}) {
 function row(t, { tag } = {}) {
   const li = document.createElement('li');
   li.innerHTML = `<div><a></a><span class="file"></span></div>
-    <div class="about"></div><button>Run</button><div class="result"></div>`;
+    <div class="about"></div><button>Run</button><div class="result" aria-live="polite"></div>`;
   const a = pageLink(li.querySelector('a'), t.file);
   a.textContent = t.title;
   if (tag) a.insertAdjacentHTML('afterend', `<span class="new-tag">${tag}</span>`);
   li.querySelector('.file').textContent = t.file;
   li.querySelector('.about').textContent = t.about ?? '';
-  li.querySelector('button').onclick = () => runOne(t.file);
+  const run = li.querySelector('button');
+  run.setAttribute('aria-label', `Run ${t.title}`);
+  run.title = 'Check this page out of sight and show the result here';
+  run.onclick = () => runOne(t.file);
   if (!rows.has(t.file)) rows.set(t.file, []);
   rows.get(t.file).push(li);
   showResult(t.file);
   return li;
 }
 
+// What a result is called on its row (and what the summary calls it too).
+const STATE = { ok: 'passed', bad: 'failing', info: 'to look at' };
+
 function showResult(file) {
   const r = results[file];
   for (const li of rows.get(file) ?? []) {
     const el = li.querySelector('.result');
     el.className = `result ${r?.kind ?? ''}`;
-    el.textContent = r ? `${r.kind === 'ok' ? '✓' : r.kind === 'bad' ? '✗' : '·'} ${r.text}` : '';
+    el.textContent = '';
+    if (!r) continue;
+    const state = document.createElement('span');
+    state.className = 'state';
+    state.textContent = STATE[r.kind] ?? r.kind;
+    const at = r.at ? ` · ${new Date(r.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
+    el.append(state, `${r.kind === 'ok' ? '✓' : r.kind === 'bad' ? '✗' : '·'} ${r.text}${at}`);
   }
 }
 
@@ -452,11 +475,14 @@ function judge({ box, out }, finished) {
 }
 
 async function runOne(file, { limit = TESTS.find((t) => t.file === file)?.limit ?? 20000 } = {}) {
-  for (const li of rows.get(file) ?? []) li.classList.add('running');
   for (const li of rows.get(file) ?? []) {
+    li.classList.add('running');
+    const button = li.querySelector('button');
+    button.textContent = 'Running…';
+    button.disabled = true;
     const el = li.querySelector('.result');
     el.className = 'result';
-    el.textContent = '… running';
+    el.innerHTML = '<span class="state">running</span>';
   }
   // location.replace, not src: a new src adds a history entry each time.
   frame.contentWindow.location.replace('about:blank');
@@ -490,7 +516,12 @@ async function runOne(file, { limit = TESTS.find((t) => t.file === file)?.limit 
   results[file] = { ...verdict, at: Date.now() };
   localStorage.setItem('dotface-tests', JSON.stringify(results));
   showResult(file);
-  for (const li of rows.get(file) ?? []) li.classList.remove('running');
+  for (const li of rows.get(file) ?? []) {
+    li.classList.remove('running');
+    const button = li.querySelector('button');
+    button.textContent = 'Run';
+    button.disabled = false;
+  }
   frame.contentWindow.location.replace('about:blank');
   updateSummary();
   return verdict;
