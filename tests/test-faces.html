@@ -31,6 +31,7 @@ import { PARAMS } from '../src/face/params.js';
 import expression from '../src/plugins/expression.js';
 import faces from '../src/plugins/faces.js';
 import { dotOptions, addDotSlider } from '../ui/dot-slider.js';
+import { tap, until } from './test-touch.js';
 
 const lines = [];
 let failed = 0;
@@ -43,7 +44,7 @@ const limit = createConfig().person.limit;
 const o = [0, 0, 0];
 
 // ---- the data ----
-check('faces: neutral, male, female and elder', ['neutral', 'male', 'female', 'elder'].every((id) => FACE_IDS.includes(id)));
+check('faces: neutral, male, female, rugged, fierce and elder', ['neutral', 'male', 'female', 'rugged', 'fierce', 'elder'].every((id) => FACE_IDS.includes(id)));
 check('faces: every one has a label', FACE_IDS.every((id) => typeof FACES[id].label === 'string'));
 const names = new Set(ANCHORS.map((a) => a.name.replace(/[LR]$/, '')));
 check('faces: every shift names an anchor', FACE_IDS.every((id) => Object.keys(FACES[id].shift).every((n) => names.has(n))));
@@ -85,6 +86,20 @@ const jawAt = (id) => { const a = ANCHORS.find((x) => x.name === 'jawCornerR'); 
 check('male: the jaw goes out', jawAt('male') > 0.02);
 const lipOf = (id) => { const a = ANCHORS.find((x) => x.name === 'upperLipDip'); return faceOffset(id, { reach })(o, a.u, a.v)[2]; };
 check('elder: thinner lips than neutral', lipOf('elder') < -0.005);
+// The striking pair: the male and female differences pushed further.
+const point = (id, name, c) => { const a = ANCHORS.find((x) => x.name === name); return faceOffset(id, { reach })(o, a.u, a.v)[c]; };
+check('rugged: a wider jaw than male', jawAt('rugged') > jawAt('male') + 0.005);
+check('rugged: lower, heavier brows than male', point('rugged', 'browPeakR', 1) < point('male', 'browPeakR', 1) && point('rugged', 'browPeakR', 2) > 0.02);
+check('rugged: the chin comes forward', point('rugged', 'chinBottom', 2) > 0.015);
+check('fierce: the jaw comes in', jawAt('fierce') < -0.02);
+check('fierce: the outer eye corners lift (cat eyes)', point('fierce', 'eyeOuterR', 1) > 0.01);
+check('fierce: high cheekbones', point('fierce', 'cheekBoneR', 1) > 0.01 && point('fierce', 'cheekBoneR', 2) > 0.015);
+check('fierce: full lips', point('fierce', 'upperLipDip', 2) > 0.01 && point('fierce', 'lowerLipEdge', 2) > 0.01);
+const schema = new Set(Object.keys(PARAMS));
+check('looks: name only face parameters, within their range', FACE_IDS.every((id) => Object.entries(FACES[id].look ?? {})
+  .every(([n, v]) => schema.has(n) && v >= (PARAMS[n].min ?? -Infinity) && v <= (PARAMS[n].max ?? Infinity))));
+check('looks: rugged and fierce have one, the others none', !!FACES.rugged.look && !!FACES.fierce.look
+  && ['neutral', 'male', 'female', 'elder'].every((id) => !FACES[id].look));
 female(o, 3, 3);
 check('female: nothing far from the face', Math.hypot(...o) === 0);
 
@@ -111,7 +126,7 @@ check('field: the same face again changes nothing', (field.setFace(female), call
 // ---- the plugin ----
 function plugged(options = {}) {
   const config = createConfig();
-  const core = createCore({ config });
+  const core = createCore({ config, schema: PARAMS });
   const got = { face: [], said: [], resets: 0 };
   core.provide('dots', { setFace: (fn) => got.face.push(fn) });
   core.events.on('face:changed', (e) => got.said.push(e));
@@ -136,6 +151,19 @@ check('plugin: choosing a face with a person set resets the person', got.resets 
 core.events.emit('person:changed', { person: {} });
 core.events.emit('face:set', { name: 'female' });
 check('plugin: ...also the face it already has', got.resets === 2 && got.said.length === 5);
+// The look: held on top of the mood while the face is chosen, gone with a person.
+({ core, got } = plugged());
+const param = (n) => (core.layers.resolve(), core.layers.values[n]);
+core.events.emit('face:set', { name: 'rugged' });
+check('plugin: rugged holds its look (squint, cheekbones)', param('eyeSquint') === FACES.rugged.look.eyeSquint && param('cheekbones') === FACES.rugged.look.cheekbones);
+core.events.emit('face:set', { name: 'fierce' });
+check('plugin: fierce swaps it for its own', param('browFurrow') === 0 && param('cheekboneHeight') === FACES.fierce.look.cheekboneHeight);
+core.events.emit('person:changed', { person: {} });
+check('plugin: a person drops the look', param('cheekbones') === 0 && param('eyeSquint') === 0);
+core.events.emit('person:changed', { person: null });
+check('plugin: it comes back when the person goes', param('cheekbones') === FACES.fierce.look.cheekbones);
+core.events.emit('face:set', { name: 'neutral' });
+check('plugin: neutral has none', param('cheekbones') === 0 && param('eyeSquint') === 0);
 ({ got } = plugged({ face: 'female' }));
 check('plugin: option face picks the start', typeof got.face[0] === 'function');
 let kept = null;
@@ -146,10 +174,6 @@ if (kept) {
   localStorage.removeItem('dotface:face');
 }
 
-const out = document.getElementById('out');
-lines.push('', failed ? `${failed} checks FAILED` : `${lines.length} checks, all passed`);
-out.textContent = lines.join('\n');
-setTimeout(() => out.classList.add('done'), 4000);
 
 // ---- live: the face, with a button per built-in face ----
 const q = new URLSearchParams(location.search);
@@ -185,4 +209,23 @@ for (const pair of (q.get('set') ?? '').split(',').filter(Boolean)) {
 }
 if (q.has('mood')) live.events.emit('expression:set', { name: q.get('mood'), intensity: 1, duration: 0 });
 live.start();
+
+// ---- what the person does: tap a face's button ----
+const shown = (n) => (live.layers.resolve(), live.layers.values[n]);
+const button = (id) => buttons.find(([x]) => x === id)[1];
+const before0 = q.get('face') ?? 'neutral';
+await tap(button('rugged'));
+check('tap Rugged: its button lights, the hard look shows', await until(() => button('rugged').classList.contains('on'))
+  && shown('eyeSquint') >= FACES.rugged.look.eyeSquint - 1e-6);
+await tap(button('fierce'));
+check('tap Fierce: its button lights, the sharp cheekbones show', await until(() => button('fierce').classList.contains('on'))
+  && !button('rugged').classList.contains('on') && shown('cheekbones') >= FACES.fierce.look.cheekbones - 1e-6);
+await tap(button(before0));
+check('tap back: the look goes', await until(() => button(before0).classList.contains('on'))
+  && (FACES[before0].look ? true : shown('cheekbones') === 0));
+
+const out = document.getElementById('out');
+lines.push('', failed ? `${lines.length} checks, ${failed} FAILED` : `${lines.length} checks, all passed`);
+out.textContent = lines.join('\n');
+setTimeout(() => out.classList.add('done'), 4000);
 </script>

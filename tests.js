@@ -75,7 +75,7 @@ export const TESTS = [
   { file: 'tests/test-profiler.html', title: 'Monitor', group: 'core', about: 'Frame profiler and the on-screen monitor: fps, time per plugin, memory, the app\'s CPU; the report it saves' },
   { file: 'tests/test-floater.html', title: 'Floater menu', group: 'core', about: 'The floater\'s ring menu tapped through, in a browser and with a fake Android app', limit: 120000 },
   { file: 'tests/test-games.html', title: 'Mini-games', group: 'games', about: 'Every mini-game started, played with simulated touches and left; leaderboards', limit: 120000 },
-  { file: 'tests/test-faces.html', title: 'Built-in faces', group: 'plugins', about: 'Switch the face between neutral, male, female and elder; your own face goes over any of them' },
+  { file: 'tests/test-faces.html', title: 'Built-in faces', group: 'plugins', about: 'Switch the face between neutral, male, female, rugged, fierce and elder (tap their buttons); rugged and fierce hold a hard look on top; your own face goes over any of them' },
   { file: 'tests/test-listen.html', title: 'Listen along', group: 'plugins', about: 'The mouth follows what other apps play, with the voice split off live; try it on a browser tab' },
   { file: 'tests/test-library.html', title: 'Music library', group: 'plugins', about: 'Free music, a cappella vocals, archive and phone songs for the singer; credits in a speech bubble' },
   { file: 'tests/test-impact.html', title: 'Throw the face', group: 'plugins', about: 'A fast drag throws the head: it spins, dents, sparks, wobbles and reacts, then springs back', card: 'thumbs/impact.jpg' },
