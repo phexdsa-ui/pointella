@@ -15,13 +15,23 @@ pages and the Visuals cards (entries with a `card`). Looks follow
   "Pointella is a face made of dots. It follows your face, sings along with
   music and floats over the other apps on your Android phone." (choice made
   while building, from a design review Phex passed on; Phex can reword it.)
-- **Featured**: the demo video, the APK, Mini games, Dice games, Sing along.
+- **Featured**: the demo video, the floater APK, then the games: Last Man
+  Standing, Dice games, Mini games, then Sing along. A game card says what
+  it is (its `tag`, e.g. "Fleet game"), its button is Play, and its Android
+  apps sit under it as pills (`apks` in `home.js`): Last Man Standing's app,
+  the Dice and Tower apps. (Choice made while building, from Phex's "do it"
+  on the second design review.)
 - **News**: newest first, the first `NEWS_SHOWN` shown, the rest behind
   "Older news". Add a line to `home.js` when shipping something visible.
 - **Visuals**: cards with a square thumb from `thumbs/`.
-- **Tests**: one row per page, grouped, the newest three on top. The intro
-  says what the page is for and what Run does. Notes for people adding pages
-  (where entries go) stay in `tests.js` and `CLAUDE.md`, not on the page.
+- **Tests**: the intro, Run all and its summary stay in sight; the rows are
+  folded under "Show the N test pages" (a `<details>`). Whoever opened it
+  gets it open next time (`pointella-tests-open` in localStorage), and Run
+  all opens it to follow the running page. Each page has one row, in its
+  group (Games first: the mini-games, dice and Last Man Standing); the
+  newest three carry a "new" tag. A row's about shows two lines; a tap on it
+  shows the rest. Notes for people adding pages (where entries go) stay in
+  `tests.js` and `CLAUDE.md`, not on the page.
 
 ## Run and its states
 
@@ -43,3 +53,9 @@ tagline, the authors' note moved off the page, names and states for Run and
 the symbols. Left out because they were wrong (the review saw no pictures
 and no script output): News is filled from `home.js`, and the Visuals
 cards already have thumbnails.
+
+A second review (2026-12-17, looked at in a browser) led to: the folded
+test list, one row per page, the Games group, the game cards with their
+apps, and News up to date. Kept on purpose: the build line under the name
+(Phex asked for it in PR 58) and Sing along's `tests/` address (moving the
+file touches the app's include list).
