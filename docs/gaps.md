@@ -66,8 +66,6 @@ in the pull request that closes it.
 - `test-catch-flick`: "after a drag the face glides to a stop" fails on main
   headless.
 - `test-playfield-games`: the pool swirl check is flaky.
-- `test-brand`: "a tapped menu tab lights up as a night-600 pill" fails on
-  main headless (the framed start page may still mark Start).
 
 ## Smaller leftovers
 
