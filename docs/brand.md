@@ -70,7 +70,11 @@ games, apps or brands: write "this game" or "the helper app" instead.
   toasts, the icon), never as large fills.
 - **The games gradient** (`--game-gradient`, amber to coral to rose to
   periwinkle) is only for games and celebrations: game titles, the Play
-  button, a new best score. Never use it on tools or settings.
+  button, a new best score. Never use it on tools or settings. Under dark
+  text (Play, Start, badges) use `--game-fill`: amber to coral to rose,
+  without the periwinkle end, so the text reads the same across the whole
+  pill (Phex 2026-12-17, from a contrast sheet: option A). Gradient text
+  (titles) keeps the full gradient.
 - **Errors** use `bad`, always with words.
 
 ## Type
