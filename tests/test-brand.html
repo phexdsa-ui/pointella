@@ -50,6 +50,12 @@ check('seven mood dots', MOODS.length === 7 && MOODS.every(Boolean));
 check('radii match', ['sm', 'md', 'lg'].every((k) => cssVar(`radius-${k}`) === `${BRAND.radius[k]}px`));
 check('spacing matches', [1, 2, 3, 4, 6, 8].every((n, i) => cssVar(`space-${n}`) === `${BRAND.space[i]}px`));
 check('the games gradient matches', cssVar('game-gradient').replace(/\s/g, '') === BRAND.gameGradient.toLowerCase().replace(/\s/g, ''));
+check('the games fill matches', cssVar('game-fill').replace(/\s/g, '') === BRAND.gameFill.toLowerCase().replace(/\s/g, ''));
+// Dark text on the fill: every colour stop reads, and it ends warm, not periwinkle.
+const stops = BRAND.gameFill.match(/#[0-9a-f]{6}/gi);
+check('the fill has no periwinkle end', !stops.includes(BRAND.color['mood-peri']) && stops.at(-1) === BRAND.color['mood-rose'], stops.join(' '));
+check('dark text reads on every stop of the fill (5.5:1 or more)', stops.every((s) => contrast('#1a0f2e', s) >= 5.5),
+  stops.map((s) => contrast('#1a0f2e', s).toFixed(1)).join(' '));
 
 section('contrast');
 const c = BRAND.color;
@@ -103,6 +109,7 @@ check('primary is dot blue with on-dot text', st(primary).backgroundColor === rg
 check('quiet is clear with a strong rim', st(quiet).backgroundColor === 'rgba(0, 0, 0, 0)' && st(quiet).borderTopColor === rgb(c['rim-strong']));
 check('the game button is 52 px, in Bungee, on the gradient', game.getBoundingClientRect().height === BRAND.size.pillGame
   && st(game).fontFamily.includes('Bungee') && st(game).backgroundImage.startsWith('linear-gradient'));
+check('... the fill, bright to its end (no periwinkle)', !/123, 140, 255/.test(st(game).backgroundImage) && /255, 79, 163\)\)$/.test(st(game).backgroundImage.replace(/\s+/g, ' ').replace(/, /g, ', ')), st(game).backgroundImage);
 
 const sw = add('<span class="pt-switch"></span>');
 const dotLeft = () => parseFloat(st(sw, '::after').left);
@@ -231,6 +238,9 @@ section('the mini-games');
   check('the leaderboard is a night-700 card', st(scr.querySelector('.dfg-board')).backgroundColor === rgb(c['night-700']));
   const me = scr.querySelector('.dfg-row.me');
   if (me) check('your own row is a rose pill', parseFloat(st(me).borderTopLeftRadius) >= 12 && st(me).boxShadow.includes('255, 79, 163'));
+  const play = scr.querySelector('.dfg-play');
+  check('the start screen\'s Play pill is bright to its end, no periwinkle under its text', !!play
+    && !/123, 140, 255/.test(st(play).backgroundImage) && /255, 79, 163\)\)$/.test(st(play).backgroundImage), play && st(play).backgroundImage);
   const quit = scr.querySelector('.dfg-quit');
   check('✕ is a 56 px disc', quit.offsetWidth === 56 && st(quit).backgroundColor === rgb(c['night-600']), `${quit.offsetWidth} ${st(quit).backgroundColor}`);
   await tap(quit);

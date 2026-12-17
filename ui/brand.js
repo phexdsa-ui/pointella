@@ -33,6 +33,8 @@ export const BRAND = Object.freeze({
   }),
   // Games and celebrations only.
   gameGradient: 'linear-gradient(90deg, #ffd166, #ff7b54 35%, #ff4fa3 65%, #7b8cff)',
+  // The same, for fills under dark text: bright to the end, no periwinkle.
+  gameFill: 'linear-gradient(90deg, #ffd166, #ff7b54 50%, #ff4fa3)',
   font: Object.freeze({
     text: "'Fredoka', system-ui, sans-serif",
     display: "'Bungee', 'Fredoka', system-ui, sans-serif",

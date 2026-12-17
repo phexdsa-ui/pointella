@@ -23,6 +23,8 @@ export const DISPLAY = "'Bungee', 'Fredoka', system-ui, sans-serif";
 export const TEXT = "'Fredoka', system-ui, sans-serif";
 // The colours of the games' type: warm to cool, as on the stats.
 export const GRADIENT = 'linear-gradient(90deg, #ffd166, #ff7b54 35%, #ff4fa3 65%, #7b8cff)';
+// Fills under dark text (Play, badges): bright to the end, so the text reads everywhere.
+export const FILL = 'linear-gradient(90deg, #ffd166, #ff7b54 50%, #ff4fa3)';
 const PALETTE = ['#ffd166', '#ff7b54', '#ff4fa3', '#b388eb', '#7b8cff', '#4fd1ff', '#5ef0a0'];
 
 let styled = false;
@@ -60,7 +62,7 @@ function addStyle() {
     .dfg-screen .dfg-icon { font-size: 54px; line-height: 1; filter: drop-shadow(0 0 16px rgba(64, 140, 255, 0.55)); }
     .dfg-screen .dfg-sub { font: 500 16px ${TEXT}; color: ${C['ink-muted']}; text-align: center; max-width: 340px; }
     .dfg-stat b.dfg-big, .dfg-big { font: clamp(56px, 20vw, 96px) ${DISPLAY}; line-height: 1.05; padding: 0 4px; }
-    .dfg-badge { font: 15px ${DISPLAY}; padding: 6px 14px; border-radius: 20px; color: #1a0f2e; background: ${GRADIENT};
+    .dfg-badge { font: 15px ${DISPLAY}; padding: 6px 14px; border-radius: 20px; color: #1a0f2e; background: ${FILL};
       animation: dfg-glow 1s ease-in-out infinite alternate; }
     @keyframes dfg-glow { from { box-shadow: 0 0 6px #ff4fa3; } to { box-shadow: 0 0 22px #ffd166; } }
     .dfg-board { width: min(340px, 100%); border-radius: 16px; background: ${C['night-700']};
@@ -73,7 +75,7 @@ function addStyle() {
     .dfg-row.me { background: rgba(255, 79, 163, 0.16); box-shadow: inset 0 0 0 1.5px ${C['mood-rose']}; border-radius: 999px; }
     .dfg-empty { text-align: center; font: 14px ${TEXT}; color: ${C['ink-muted']}; padding: 6px; }
     .dfg-actions { display: flex; gap: 12px; margin-top: 4px; }
-    .dfg-play { font: 20px ${DISPLAY}; padding: 14px 28px; border: 0; border-radius: 30px; color: #1a0f2e; background: ${GRADIENT};
+    .dfg-play { font: 20px ${DISPLAY}; padding: 14px 28px; border: 0; border-radius: 30px; color: #1a0f2e; background: ${FILL};
       box-shadow: 0 6px 22px rgba(255, 79, 163, 0.45); }
     .dfg-play:active { transform: scale(0.96); }
     .dfg-quit { font: 20px ${TEXT}; width: 56px; height: 56px; border-radius: 50%; border: 1.5px solid ${C['rim-strong']};
