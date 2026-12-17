@@ -662,7 +662,7 @@ const io = new IntersectionObserver((entries) => {
   for (const e of entries) seen.set(e.target.id, e.isIntersecting);
   const best = ['top', 'news-section', 'visuals', 'tests'].find((id) => seen.get(id));
   if (best) for (const a of tabs) a.classList.toggle('here', a.dataset.section === best);
-}, { rootMargin: '-50px 0px -60% 0px' });
+}, { root: document, rootMargin: '-50px 0px -60% 0px' }); // root: the page itself, also inside a frame
 for (const id of ['top', 'news-section', 'visuals', 'tests']) io.observe($(id));
 
 route(); // opened with #open=... (a reload, or a shared link)

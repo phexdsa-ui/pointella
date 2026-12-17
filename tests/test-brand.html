@@ -182,9 +182,10 @@ if (home) {
   if (card) check('visual cards have the medium radius', parseFloat(hs(card).borderTopLeftRadius) === BRAND.radius.md);
   // What the person does: taps News in the menu; the tab it lands on lights up as a pill.
   const tab = home.querySelector('#nav a.tab[data-section="news-section"]');
+  frame.scrollIntoView(); // on screen: an off-screen frame gets no IntersectionObserver updates
   await tap(tab, { win: w });
-  const lit = await until(() => home.querySelector('#nav a.tab.here'), 3000);
-  check('a tapped menu tab lights up as a night-600 pill', !!lit && hs(lit).backgroundColor === rgb(c['night-600'])
+  const lit = await until(() => home.querySelector('#nav a.tab.here[data-section="news-section"]'), 3000);
+  check('the tapped News tab lights up as a night-600 pill', !!lit && hs(lit).backgroundColor === rgb(c['night-600'])
     && parseFloat(hs(lit).borderTopLeftRadius) >= lit.getBoundingClientRect().height / 2 - 1);
 }
 
