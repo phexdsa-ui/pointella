@@ -143,11 +143,12 @@ main[hidden]{display:none}
 .rrd{position:relative;width:52px;height:52px;border-radius:50%;border:2px solid var(--line);background:var(--n6,#1b2647);color:var(--ink);font:600 22px Fredoka,system-ui,sans-serif;cursor:pointer;display:inline-grid;place-items:center;padding:0}
 .rrd:disabled{opacity:.4;cursor:default}.rrd i{position:absolute;right:-4px;top:-4px;min-width:20px;height:20px;border-radius:999px;background:var(--acc);color:#04122b;font:700 12px/20px Fredoka,sans-serif;font-style:normal}
 .rrd .f{font-size:15px}.rrd[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:#04122b;box-shadow:0 0 16px rgba(64,140,255,.6)}
-.rail{position:absolute;right:8px;top:60px;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:3;max-height:calc(100% - 120px);overflow-y:auto;scrollbar-width:none}
+.rail{position:absolute;right:0;top:52px;padding:8px 8px 8px 14px;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:3;max-height:calc(100% - 120px);overflow-y:auto;scrollbar-width:none}
+.rail>*,.presets>*{pointer-events:auto}
 .rail .bar{flex-direction:column;flex-wrap:nowrap;gap:8px}.rail .bar[hidden]{display:none}
 .rail .chiplab{font-size:11px;color:var(--mute,#9fb0d4);margin:0}.rail .step{flex-direction:column-reverse;gap:4px}
 .rail .step button{width:40px;height:40px;background:rgba(10,14,31,.85)}.rail .step b{font:400 18px Bungee,sans-serif}
-.rail .rrd{width:44px;height:44px;font-size:19px;background:rgba(10,14,31,.85)}
+.rail .rrd{width:44px;height:44px;font-size:19px;background:rgba(10,14,31,.85)}.rail .rrd[aria-pressed=true]{background:var(--acc)}   /* on: blue disc, dark glyph (it was dark on dark, an empty circle) */
 .dring{background:radial-gradient(circle at var(--cx) var(--cy),rgba(5,7,15,.55),rgba(5,7,15,.85) 70%)}
 .dring.ondie{background:radial-gradient(circle at var(--cx) var(--cy),rgba(5,7,15,.1),rgba(5,7,15,.35) 70%)}   /* the dice landing stay in view */
 .dring button{width:var(--dd,46px);height:var(--dd,46px);margin:calc(var(--dd,46px)/-2) 0 0 calc(var(--dd,46px)/-2);display:grid;place-items:center}
@@ -163,9 +164,9 @@ main[hidden]{display:none}
 .hring button.mode{--dd:50px;font:400 10px Bungee,sans-serif;color:#9fb0d4;background:#121a33}.hring button.mode.on{color:var(--ink)}
 .hring button.mid{--dd:92px;font:400 14px/1.1 Bungee,sans-serif;padding:0 8px}.hring button.mid span{display:block;max-width:80px;margin:0 auto}
 .dring p{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92vw,420px);margin:0;background:#121a33;border:2px solid #2a3d6b;border-radius:22px;padding:8px 14px;font:500 13px/1.35 Fredoka,sans-serif;color:var(--ink);text-align:center}
-.presets{position:absolute;left:8px;top:14px;display:flex;flex-direction:column;align-items:center;gap:7px;z-index:3;max-height:calc(50% - 122px);overflow-y:auto;scrollbar-width:none;padding:2px}
+.presets{position:absolute;left:0;top:6px;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:7px;z-index:3;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:10px 14px 10px 8px}   /* room for the glow: a scroll box clips it square */
 .presets::-webkit-scrollbar{display:none}
-.pre{position:relative;flex:none;width:38px;height:38px;border-radius:50%;border:2px solid var(--line);background:rgba(10,14,31,.85);color:var(--ink);font:400 14px Bungee,sans-serif;cursor:pointer;padding:0;display:grid;place-items:center;user-select:none;-webkit-user-select:none;touch-action:none}
+.pre{position:relative;flex:none;width:38px;height:38px;border-radius:50%;border:2px solid var(--line);background:rgba(10,14,31,.85);color:var(--ink);font:400 14px Bungee,sans-serif;cursor:pointer;padding:0;display:grid;place-items:center;user-select:none;-webkit-user-select:none;touch-action:pan-y}
 .pre .dots{position:absolute;left:50%;bottom:3px;transform:translateX(-50%);display:flex;gap:2px}.pre .dots i{width:5px;height:5px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
 .pre[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 12px rgba(64,140,255,.6)}
 .pre.add{width:30px;height:30px;border-style:dotted;font:600 18px Fredoka,system-ui,sans-serif;opacity:.75}
@@ -212,7 +213,7 @@ main[hidden]{display:none}
 .rollview{display:grid;gap:6px}.rollview h4{margin:0;font:600 14px Fredoka,system-ui,sans-serif;color:var(--dim)}.rollview h4 b{color:var(--ink)}
 .rollview .row{display:flex;flex-wrap:wrap;gap:4px}.rollview figure{margin:0;display:grid;justify-items:center;gap:0}.rollview img{width:44px;height:44px}
 .rollview figcaption{font:400 12px Bungee,sans-serif;color:var(--ink)}
-.stats{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--dim)}.stats b{font:400 15px Bungee,sans-serif;color:var(--ink)}
+.stats{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--dim)}.stats b{font:400 15px Bungee,sans-serif;color:var(--ink);margin-left:3px}
 @media (prefers-reduced-motion:reduce){.callout.go{animation:none;opacity:1;transform:translate(-50%,-50%)}#face.hop{animation:none}}
 .sheet{position:fixed;inset:0;background:rgba(5,10,30,.55);display:none;align-items:flex-end;justify-content:center;z-index:5}
 .sheet.on{display:flex}
@@ -1278,11 +1279,21 @@ const presetsOf=set=>{store.presets=store.presets||{};return store.presets[set.i
 function tablePool(set){const pl={};set.dice.forEach(id=>pl[id]=0);kindsOnTable().forEach(k=>pl[k.id]=k.n);return pl}
 const poolKey=pl=>Object.entries(pl).filter(([,n])=>n>0).sort().map(([id,n])=>id+':'+n).join(',');
 const poolLabel=pl=>Object.entries(pl).filter(([,n])=>n>0).map(([id,n])=>n+' '+((typeById(id)||{}).name||id)).join(', ');
-function presetsUi(){const el=document.getElementById('presets');if(!el)return;const set=curSet();if(!set){el.innerHTML='';return}
+function presetsUi(){presetsFill();sideLayout()}
+function presetsFill(){const el=document.getElementById('presets');if(!el)return;const set=curSet();if(!set){el.innerHTML='';return}
  const list=presetsOf(set),now=poolKey(tablePool(set));
  el.innerHTML=list.map((pl,i)=>{const kinds=Object.entries(pl).filter(([,n])=>n>0),tot=kinds.reduce((a,[,n])=>a+n,0);
   return `<button class="pre" data-pre="${i}" aria-pressed="${poolKey(pl)===now}" aria-label="Dice set ${i+1}: ${esc(poolLabel(pl))}" title="${esc(poolLabel(pl))}">${tot}<span class="dots">${kinds.slice(0,4).map(([id])=>`<i style="background:${(typeById(id)||{}).body||'#888'}"></i>`).join('')}</span></button>`}).join('')
   +(list.length<PRESET_MAX?`<button class="pre add" data-pre="add" aria-label="Keep the dice on the table as a set" title="Keep these dice as a set">+</button>`:'')}
+// Phex 2026-12-17: "left side sets run into a problem": the list was cut at half the table, mid disc, its + out of reach.
+// Now the size bar steps down under the sets, its track shrinks when the table is short, and only then does the list scroll.
+function sideLayout(){const t=$('table'),el=$('presets'),sb=$('sizeBar'),tr=$('sizeTrack');if(!t||!el||!sb||!tr)return;const H=t.clientHeight;if(!H)return;
+ const TOP=6,GAP=2,FOOT=58,TRACK=120,TMIN=56;   // FOOT: the corner under the bar stays free (⤢, the dock's edge)
+ el.style.maxHeight='none';tr.style.height=TRACK+'px';const ph=el.scrollHeight,sh=sb.offsetHeight;
+ let top=Math.max(Math.round(H/2-sh/2),TOP+ph+GAP);
+ const over=top+sh-(H-FOOT);let tk=TRACK;if(over>0){tk=Math.max(TMIN,TRACK-over);tr.style.height=tk+'px';top=Math.min(top,H-FOOT-(sh-TRACK+tk))}
+ const room=top-GAP-TOP;if(ph>room){const step=45,pad=10;el.style.maxHeight=(Math.max(1,Math.floor((room-pad)/step))*step+pad)+'px'}   // ends in the gap after a disc   // whole discs only, the rest scrolls
+ sb.style.top=top+'px';sb.style.transform='none'}
 function presetGo(i){const set=curSet(),pl=presetsOf(set)[i];if(!pl||rolling)return;store.pool=store.pool||{};const z={};set.dice.forEach(id=>z[id]=0);store.pool[set.id]={...z,...pl};chainN=null;tn.stage=0;save();buildDice();clearRings();marks();ui()}
 function presetAdd(){const set=curSet(),list=presetsOf(set);if(list.length>=PRESET_MAX)return;const pl=tablePool(set);if(!Object.values(pl).some(n=>n>0))return;
  const k=poolKey(pl),j=list.findIndex(x=>poolKey(x)===k);if(j<0)list.push(pl);save();presetsUi()}
@@ -2157,7 +2168,7 @@ if(START&&!store.sets.some(g=>g.id===START)){const d=DEFAULT_SETS.find(g=>g.id==
 await Promise.all([JADE,...store.custom.map(t=>t.texture)].map(loadImg));
 if(START&&store.sets.some(g=>g.id===START))play(START);
 else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playing);else showLauncher();
-new ResizeObserver(()=>{layout();if(dice.length)marks()}).observe(table);
+new ResizeObserver(()=>{layout();sideLayout();if(dice.length)marks()}).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
 window.__dice={get box(){return box},draftShape:()=>draft&&draft.shape,SFX,diceFx,fxPips:d=>fxPips(d),field,fieldPts,fieldTags,fieldLevel,toggleTurn,HEAD_SHAPES,headShape,setHeadShape,applyHeadLook,openHeadRing,closeHeadRing,get hring(){return hring},get headNow(){return HD},drawHeadPicture,mouthNow,variantOf,HEAD_LOOKS,nextHeadLook,buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};
