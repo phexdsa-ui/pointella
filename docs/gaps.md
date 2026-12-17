@@ -33,6 +33,10 @@ in the pull request that closes it.
 
 ## Not tried on a phone yet
 
+- Pointella Tower's own icon: not yet seen on the phone's home screen (some
+  launchers keep the old icon until the app is reinstalled or the launcher
+  restarts).
+
 - Last Man Standing star system: how it looks and how smooth it runs on a
   phone, and whether a chill world online stays in step with the server for
   hours (the system's own sines are engine-proof, but monster fights still
