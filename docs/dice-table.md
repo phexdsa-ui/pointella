@@ -67,6 +67,16 @@ See [rings.md](rings.md). Workshop (🛠): groups inside, choices outside;
 tap the die = next choice, hold = next group. 🎲 ring adds and removes
 dice; a new die starts as the last shape used. Hold a die: 🗑, +1,
 colours, ✎. Dice sets per game are discs top left (hold to save or delete).
+Up to 8 sets show in one column; the die-size bar (+, track, −) sits in
+the middle of the left side and steps down under the sets when they need
+the room (Phex 2026-12-17: "left side sets run into a problem"). On a short
+table its track shrinks first, then the sets list scrolls, cut between
+discs, never through one. *Choice made while building:* the bar keeps a
+58 px foot free at the bottom left.
+
+The right column (📜, 🎲, ▦, ↔ and the game's own buttons) shows a switched
+on button as a blue disc with a dark glyph. Both columns leave room round
+their discs so a glow is not clipped square.
 
 ## Keeping it working
 

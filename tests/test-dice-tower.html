@@ -170,6 +170,10 @@ try {
       check('... off: the head looks straight ahead while it spits, and stays in the middle', yMax === 0 && yMin === 0 && xs.size === 1, `${yMin.toFixed(2)}..${yMax.toFixed(2)}, ${xs.size} places`);
       await press(tb);
       check('tap ↔: on, kept with the game', tb.getAttribute('aria-pressed') === 'true' && set.headTurn === true);
+      // Phex 2026-12-17 (a look over the table): "the empty glowing blue circle": on, the rail's dark background hid the blue fill, so the dark ↔ vanished
+      { const cs = win().getComputedStyle(tb); check('... on, ↔ is a blue disc with its dark arrow showing, not an empty circle', cs.backgroundColor !== cs.color && /rgb\(\s*\d+,\s*\d+,\s*(1\d\d|2\d\d)/.test(cs.backgroundColor), `${cs.backgroundColor} / ${cs.color}`); }
+      // a scroll box clips a glow square: the rail leaves it room
+      { const rl = $('rail').getBoundingClientRect(), r = tb.getBoundingClientRect(); check('... its glow has room inside the rail (no square edge)', r.left - rl.left >= 12 && rl.right - r.right >= 6, `${(r.left - rl.left).toFixed(0)} / ${(rl.right - r.right).toFixed(0)}`); }
       const n = D().state().rolls; yMax = 0; yMin = 0; xs.clear();
       await press($('roll')); await settled();
       check('... the head turns while it spits the dice (toward where each lands)', Math.max(yMax, -yMin) > .15 && Math.abs(yMax) <= .76 && Math.abs(yMin) <= .76 && D().state().rolls === n + 1, `${yMin.toFixed(2)}..${yMax.toFixed(2)}`);
