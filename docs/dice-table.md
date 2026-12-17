@@ -61,6 +61,17 @@ With ↔ the head walks while spitting and turns round before the edge.
 
 ![Tower heads](mocks/dice/animal-heads.jpg)
 
+## The apps' icons
+
+Pointella Dice: a cross die and a pip die in a ring of the face's blue dots
+(`android/tools/dice-icon.py`, in `android/dice/src/main/res`). Pointella
+Tower has its own (Phex, 2026-12-17: "tower needs its own icon"): the tower
+head as blue dots, dice in its eye sockets and one tumbling out of its open
+mouth, in the same ring so the two read as one family
+(`android/tools/tower-icon.py`, in `android/dice/src/tower/res`; the look is
+a choice made while building). `tests/check-lists.mjs` fails when a dice app
+after the first has no icon of its own.
+
 ## Rings on the table
 
 See [rings.md](rings.md). Workshop (🛠): groups inside, choices outside;

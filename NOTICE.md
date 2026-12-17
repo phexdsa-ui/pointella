@@ -22,6 +22,7 @@ These are **not** covered by the MIT licence. All rights reserved by Phex:
 | The name "Pointella" as the name of an app, site or product | everywhere |
 | The former name "Dot Face" (also written "dot-face" or "Dot face") as the name of an app, site or product | everywhere |
 | The app icons and their generators | `android/app/src/main/res/mipmap-*/ic_launcher*.png`, `mipmap-anydpi-v26/ic_launcher.xml`, `android/app/src/main/res/drawable/ic_face.xml`, `android/tools/icon.py`, `android/tools/launcher-icon/` |
+| The dice apps' icons (Pointella Dice, Pointella Tower) and their generators | `android/dice/src/*/res/mipmap-*/ic_launcher*.png`, `android/tools/dice-icon.py`, `android/tools/tower-icon.py` |
 | The start page thumbnails | `thumbs/` |
 | The design mock-ups (pictures and mock-up pages) | `docs/mocks/` |
 | The look of the Herd Guard characters and meadow: the dotted cows, lumberjacks, trees, stumps and fence, and the start screen's scene (the drawings, not the code that draws them) | `drawCow`, `drawJack`, `drawAxe`, `drawTree`, `drawStump`, `drawDotFace`, the fence and the start scene in `packs/herd/herd-guard.js` |
