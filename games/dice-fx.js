@@ -14,14 +14,14 @@ export const FX_FIRST = 16;
 // lite = its prints (pips, numbers), cols = the sprinkle on the theme's flat picture.
 export const FX_THEMES = [
   { id: 'poison', name: 'Poison cloud', rim: '#b388eb', night: '#2a1a40', lite: '#5ef0a0', cols: ['#5ef0a0', '#b388eb'] },
-  { id: 'swarm', name: 'Swarm', rim: '#ffd166', night: '#3a2a08', lite: '#ff7b54', cols: ['#ffd166', '#ff7b54'] },
+  { id: 'swarm', name: 'Swarm', rim: '#ffd166', night: '#3a2a08', lite: '#f4f8ff', cols: ['#ffd166', '#ff7b54'] },
   { id: 'sand', name: 'Sand', rim: '#ffd166', night: '#4a3410', lite: '#ff7b54', cols: ['#ffd166', '#e8b85a'] },
   { id: 'slime', name: 'Slime', rim: '#5ef0a0', night: '#0a3020', lite: '#f4f8ff', cols: ['#5ef0a0', '#2fae74'] },
   { id: 'blackhole', name: 'Black hole', rim: '#7b8cff', night: '#141a40', lite: '#ffd166', cols: ['#7b8cff', '#4fd1ff'] },
   { id: 'eyes', name: 'Watching eyes', rim: '#5878b8', night: '#1b2647', lite: '#f4f8ff', cols: ['#f4f8ff', '#408cff'] },
   { id: 'bloom', name: 'Bloom', rim: '#5ef0a0', night: '#0e2a1c', lite: '#ffd166', cols: ['#5ef0a0', '#ff4fa3', '#ffd166'] },
   { id: 'ferro', name: 'Magnet fluid', rim: '#9fb0d4', night: '#1b2230', lite: '#8fbaff', cols: ['#9fb0d4', '#408cff'] },
-  { id: 'ghost', name: 'Ghost', rim: '#eaf0ff', night: '#2a3050', lite: '#7b8cff', cols: ['#eaf0ff', '#7b8cff'] },
+  { id: 'ghost', name: 'Ghost', rim: '#eaf0ff', night: '#2a3050', lite: '#dfe6ff', cols: ['#eaf0ff', '#7b8cff'] },
   { id: 'ink', name: 'Ink', rim: '#7b8cff', night: '#0d1440', lite: '#eaf0ff', cols: ['#7b8cff', '#4fd1ff'] },
   { id: 'clockwork', name: 'Clockwork', rim: '#ff7b54', night: '#2a1408', lite: '#ffd166', cols: ['#ff7b54', '#ffd166'] },
   { id: 'mimic', name: 'Mimic', rim: '#ff4fa3', night: '#3a0a24', lite: '#f4f8ff', cols: ['#ff4fa3', '#f4f8ff'] },
@@ -40,6 +40,15 @@ export const FX_UNIFORMS = 'attribute vec3 aCen;attribute float aCR;uniform floa
 export const FX_GLSL_FN = 'vec3 rot3(vec3 v,vec3 k,float a){float c=cos(a),s=sin(a);return v*c+cross(k,v)*s+k*dot(k,v)*(1.-c);}';
 export const fxUniformValues = (THREE) => ({ uRoll: { value: 0 }, uLand: { value: 99 }, uR: { value: 1 }, uBot: { value: 1 }, uSq: { value: 0 }, uH: { value: .2 }, uGear: { value: 0 }, uJaw: { value: .1 }, uBlink: { value: 0 },
   uUp: { value: new THREE.Vector3(0, 1, 0) }, uBack: { value: new THREE.Vector3(0, 0, -1) }, uPtr: { value: new THREE.Vector3(0, 0, 9) } });
+// Phex 2026-12-17 (four living dice "too hard to read": magnet fluid, swarm, ghost, watching eyes): once a die
+// rests (2 s after it landed) its prints (numbers, pips) are plain again: still, upright, in their own light,
+// never seen through. The show goes on in the body and the edges, and plays in full while the die flies and lands.
+// Runs after the branches; tw and k are the main shader's twinkle and landing pulse.
+export const FX_REST = `
+ if(fx>=16){float rs=prt*step(0.,uLand)*smoothstep(1.4,2.,uLand)*(1.-uRoll);
+  if(fx==17||fx==20||fx==21||fx==23)off*=1.-rs;
+  c=mix(c,aColor*(tw+k*1.1)*1.15,rs);sz=mix(sz,1.15,rs);am=mix(am,1.,rs);vk=mix(vk,1.,rs);see*=1.-prt;}
+`;
 // The branches go on the dot shader's chain of `else if(fx==N)`; they may set c (colour), sz (size),
 // off (offset in the die's space), am (alpha) and see (how much the far side shows).
 export const FX_GLSL = `
