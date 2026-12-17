@@ -1,7 +1,7 @@
 // Built-in faces: shapes the dots can take without a camera picture. Data and
 // one small maker.
 //
-// FACES: { id: { label, emoji, shift, bands } }. shift names anchors (person/anchors.js)
+// FACES: { id: { label, emoji, shift, bands, look } }. shift names anchors (person/anchors.js)
 // without their L or R ending and gives how that point moves from the
 // neutral face, [x, y, z] in head units (+x away from the midline, +y up,
 // +z towards the viewer), for the viewer's right side; the left side is its
@@ -11,7 +11,9 @@
 // = from (no change) to v = to (full change) the face is narrowed by the
 // share narrow (negative widens), lifted by lift and moved back by back (head
 // units), with a smooth step in between, and stays so beyond to. 'neutral'
-// is the face as it was first drawn: no shift.
+// is the face as it was first drawn: no shift. look (optional) holds face
+// parameters (params.js) on top of every mood while the face is chosen, for
+// what a shape cannot show (cheekbones, a squint); the faces plugin adds it.
 //
 // faceOffset(id, { reach }) -> offset(out, u, v) for rig.setOffset (via
 // dots.setFace), or null for a face without shift or an unknown id. Between
@@ -23,7 +25,10 @@
 // a flatter brow ridge with higher, more arched brows, slightly wider set
 // eyes, a smaller, slightly upturned nose, fuller lips, fuller and higher
 // cheeks, a rounder forehead with a lower hairline; male the other way.
-// Elder: longer nose, thinner lips, hollow cheeks, sagging jaw. Tuned by eye on
+// Elder: longer nose, thinner lips, hollow cheeks, sagging jaw. Rugged and
+// Fierce are the striking pair Phex asked for ("real hot and tough looking man
+// and woman"): the male and female differences pushed further, with sharp
+// cheekbones, and a look held on top. Tuned by eye on
 // tests/test-faces.html.
 
 import { ANCHORS } from './person/anchors.js';
@@ -95,6 +100,77 @@ export const FACES = {
     },
     // lower face: narrower jaw, softer angle, shorter and smaller chin
     bands: [{ from: -0.2, to: -0.95, narrow: 0.12, lift: 0.045, back: 0.012 }],
+  },
+  rugged: {
+    label: 'Rugged',
+    emoji: '🧔',
+    shift: {
+      // brows: low, straight and heavy, over a strong ridge (eyes look deep set)
+      browInner:    [0, -0.028, 0.035],
+      browPeak:     [0, -0.04, 0.04],
+      browOuter:    [0.004, -0.024, 0.03],
+      eyeInner:     [0, 0, -0.008],
+      eyeOuter:     [0, 0.004, -0.01],
+      // nose: strong and straight, a high bridge
+      noseTop:      [0, 0, 0.016],
+      noseTip:      [0, -0.01, 0.024],
+      noseBase:     [0, -0.006, 0.006],
+      noseWing:     [0.008, -0.004, 0.004],
+      // lips: firm, the mouth a touch wider
+      mouthCorner:  [0.012, 0, 0],
+      upperLipDip:  [0, 0, -0.006],
+      upperLipPeak: [0, -0.003, -0.006],
+      lowerLipEdge: [0, 0.004, -0.004],
+      // cheeks: high, sharp bones with deep hollows under them
+      cheekBone:    [0.016, 0.008, 0.014],
+      cheekHollow:  [-0.012, 0, -0.026],
+      temple:       [-0.006, 0, 0],
+      // chin: strong and forward
+      chinBottom:   [0, -0.018, 0.026],
+      hairline:     [0, 0.015, 0],
+    },
+    // lower face: a wide, square jaw
+    bands: [
+      { from: -0.25, to: -0.68, narrow: -0.14, lift: -0.025, back: -0.01 },
+      { from: -0.75, to: -1, narrow: 0.05, lift: 0, back: 0 }, // the chin square, not wide
+    ],
+    // held on top of every mood: a set jaw, a hard look
+    look: { cheekbones: 0.8, eyeSquint: 0.45, browFurrow: 0.25, lipPress: 0.2 },
+  },
+  fierce: {
+    label: 'Fierce',
+    emoji: '👩‍🎤',
+    shift: {
+      // cheeks: high, sculpted bones and a hollow under them
+      cheekBone:    [0.01, 0.02, 0.025],
+      cheekHollow:  [-0.012, 0.005, -0.012],
+      temple:       [-0.005, 0, 0],
+      // brows: high, arched, the tails lifted
+      browInner:    [0, 0.008, -0.012],
+      browPeak:     [0.006, 0.03, -0.01],
+      browOuter:    [0.008, 0.03, -0.01],
+      // eyes: the outer corners up (cat eyes)
+      eyeInner:     [0.002, -0.003, 0],
+      eyeOuter:     [0.012, 0.016, 0],
+      // nose: small and straight, the tip a little up
+      noseTop:      [0, 0, -0.006],
+      noseTip:      [0, 0.012, -0.025],
+      noseBase:     [0, 0.008, -0.008],
+      noseWing:     [-0.016, 0.006, -0.006],
+      nostril:      [-0.008, 0.008, -0.008],
+      // lips: full
+      mouthCorner:  [0, 0.006, 0],
+      upperLipDip:  [0, 0.004, 0.02],
+      upperLipPeak: [0, 0.012, 0.02],
+      lowerLipEdge: [0, -0.016, 0.022],
+      // chin: small but clear, a little forward
+      chinBottom:   [0, 0, 0.015],
+      hairline:     [0, -0.03, 0.01],
+    },
+    // lower face: a narrow, sharp V jaw
+    bands: [{ from: -0.25, to: -0.95, narrow: 0.1, lift: 0.03, back: 0.005 }],
+    // held on top of every mood: sharp cheekbones, a level, knowing look
+    look: { cheekbones: 1, cheekboneHeight: 0.5, eyeSquint: 0.25 },
   },
   elder: {
     label: 'Elder',

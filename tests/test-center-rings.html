@@ -143,7 +143,7 @@ try {
   await wait(300);
   check('... seen over the face, inside the small ring: it covers none of its discs',
     hintBox()?.width > 0 && !smallBoxes().some((b) => hits(hintBox(), b)), JSON.stringify(hintBox()));
-  const faceBefore = labels().filter((l) => ['Neutral', 'Male', 'Female', 'Elder'].includes(l));
+  const faceBefore = labels().filter((l) => ['Neutral', 'Male', 'Female', 'Rugged', 'Fierce', 'Elder'].includes(l));
   const litFace = lit()[0];
   await face();
   const litNow = lit()[0];

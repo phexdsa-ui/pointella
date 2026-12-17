@@ -71,6 +71,8 @@ in the pull request that closes it.
   back" fails under load; rerun alone.
 - `test-catch-flick`: "after a drag the face glides to a stop" fails on main
   headless.
+- Rugged and Fierce faces: confirm the choices in [faces.md](faces.md#rugged-and-fierce)
+  (names, icons, how far each goes, the look held on top); not yet seen on a phone.
 - `test-playfield-games`: the pool swirl check is flaky.
 
 ## Smaller leftovers
