@@ -41,8 +41,9 @@ tests in the same pull request. No tests, no merge.
 
 All UI (pages, floater, games, native Android screens) follows the brand
 design in [docs/brand.md](docs/brand.md): night ground, the face's blue as the
-only glow, mood dots, Fredoka + Bungee, discs and pills, dots instead of
-lines. Use the tokens and `.pt-*` classes in `ui/brand.css` (same values for
+only glow of the controls, mood dots, Fredoka + Bungee, discs and pills, dots
+instead of lines. Those rules are for the UI (controls, panels, menus); art,
+game worlds, effects and pictures keep their own colours and light. Use the tokens and `.pt-*` classes in `ui/brand.css` (same values for
 JS in `ui/brand.js`) instead of new colours. Read it before styling anything.
 
 ## Conventions
