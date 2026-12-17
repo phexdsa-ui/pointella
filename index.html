@@ -66,7 +66,9 @@
   .feature { display: flex; flex-direction: column; border: 1px solid var(--rim); border-radius: var(--radius-lg); overflow: hidden;
              background: var(--night-700); color: var(--fg); text-decoration: none; min-height: 150px; }
   .feature:hover, .feature:focus-visible { border-color: var(--dot); box-shadow: var(--glow-dot); }
-  .feature .pic { height: 150px; background: #000 center / cover no-repeat; }
+  .feature .pic { height: 150px; background: #000 center / cover no-repeat; position: relative; }
+  .feature .app-ico { position: absolute; left: 10px; bottom: 10px; width: 52px; height: 52px; border-radius: 50%;
+    filter: drop-shadow(0 0 8px rgba(64, 140, 255, 0.55)); }
   .feature .apk-pic { height: 150px; display: grid; place-items: center; background:
       radial-gradient(circle at 50% 45%, rgba(64, 140, 255, 0.2) 0 22%, transparent 23%),
       radial-gradient(rgba(64, 140, 255, 0.4) 1.2px, transparent 1.6px) 0 0 / 12px 12px, var(--night-900); }
@@ -345,6 +347,14 @@ for (const f of FEATURED) {
     a.querySelector('.kind').textContent = f.tag ?? 'In your browser';
     a.querySelector('.btn').textContent = f.go ?? 'Open';
     a.querySelector('.pic').style.backgroundImage = `url("${f.card}")`;
+    if (f.icon) {
+      // the app's own icon on the picture (Pointella Tower), as on the phone's home screen
+      const ico = document.createElement('img');
+      ico.className = 'app-ico';
+      ico.src = f.icon;
+      ico.alt = '';
+      a.querySelector('.pic').append(ico);
+    }
   }
   a.querySelector('b').textContent = f.title;
   a.querySelector('.about').textContent = f.about ?? '';

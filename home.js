@@ -61,6 +61,7 @@ export const FEATURED = [
     about: 'The dice table on a tower: the Pointella head keeps the dice in its eyes and spits them out when you roll. Two Pointella Dots D20s and a D6 set.',
     file: 'games/dice.html?game=tw1',
     card: 'thumbs/tower.jpg',
+    icon: 'media/icons/pointella-tower.png',
     go: 'Play',
     apks: [{ label: 'Tower app', release: 'dice-tower', asset: 'pointella-tower.apk' }],
   },
@@ -87,6 +88,7 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-17', text: 'Pointella Tower gets its own icon: an ember dragon with antlers, a D6 and a D20 out of its mouth. The tower table and its card show it too.', page: 'games/dice.html?game=tw1' },
   { date: '2026-12-17', text: 'Living dice keep their numbers readable: once a die lies still its numbers are plain again (Magnet fluid, Swarm, Ghost, Watching eyes were hard to read).', page: 'games/dice.html?game=tw1' },
   { date: '2026-12-17', text: 'Pointella Dice and Pointella Tower each get their own card: Dice opens Crosses & pips, Tower the tower table, never the last game played.' },
   { date: '2026-12-17', text: 'The start page says what Pointella is, puts its games first, and folds the test pages away.' },

@@ -325,6 +325,26 @@ try {
     check('... drawn without errors', !frameErrors(frame).length, frameErrors(frame)[0]);
   }
 
+  // ======================= the Tower app's icon on the page =======================
+  section('the tower table shows the Pointella Tower icon');
+  {
+    const ico = () => $('appIcon'), fav = () => doc().getElementById('favicon');
+    const seen = (el) => !!el && !el.hidden && el.getClientRects().length > 0 && win().getComputedStyle(el).display !== 'none';
+    await press($('home'));
+    await press(doc().querySelector('[data-play=tw1]'));
+    await until(() => ico()?.complete && ico().naturalWidth > 0, 5000);
+    check('a tap on the tower table puts its app icon in the header', seen(ico()) && /media\/icons\/pointella-tower\.png$/.test(ico().src) && ico().naturalWidth > 0, ico()?.src);
+    check('... in place of the mood face', !seen($('face')));
+    check('... and as the tab icon', /media\/icons\/pointella-tower\.png$/.test(fav()?.href || ''), fav()?.href || 'none');
+    const r = ico().getBoundingClientRect(), t = $('title').getBoundingClientRect();
+    check('it sits where the face was, left of the title, 40 px round', Math.round(r.width) === 40 && r.right <= t.left + 1, `${r.width} ${r.right} ${t.left}`);
+    await press($('home'));
+    check('back on the games list the mood face comes back, the icon goes', seen($('face')) && !seen(ico()) && !fav());
+    await press(doc().querySelector('[data-play=h1]'));
+    check('another game keeps the mood face and no tab icon', seen($('face')) && !seen(ico()) && !fav());
+    check('... without errors', !frameErrors(frame).length, frameErrors(frame)[0]);
+  }
+
 } catch (err) {
   check('the test itself ran to the end', false, err?.stack ?? String(err));
 } finally {

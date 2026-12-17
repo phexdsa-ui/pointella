@@ -194,8 +194,8 @@ main[hidden]{display:none}
 .seg button,.tags button{min-height:44px;border-radius:999px;border:2px solid var(--rim);background:var(--n6);color:var(--ink);font:600 14px Fredoka,sans-serif;padding:0 14px;cursor:pointer}
 .seg button[aria-pressed=true],.tags button[aria-pressed=true]{background:var(--acc);color:#04122b;border-color:var(--acc);box-shadow:0 0 12px rgba(64,140,255,.5)}
 .top{display:flex;align-items:center;gap:10px}
-#face{width:40px;height:40px;flex:none;filter:drop-shadow(0 0 6px rgba(64,140,255,.7));transition:transform .25s}
-#face.hop{animation:hop .5s}
+#face,#appIcon{width:40px;height:40px;flex:none;filter:drop-shadow(0 0 6px rgba(64,140,255,.7));transition:transform .25s}
+#face.hop,#appIcon.hop{animation:hop .5s}
 @keyframes hop{30%{transform:translateY(-8px) scale(1.08)}60%{transform:translateY(0) scale(.96)}}
 #face circle{transition:cx .3s,cy .3s,r .3s,fill .3s}
 .mute{width:44px;height:44px;border-radius:50%;border:2px solid var(--rim);background:var(--n6);color:var(--ink);font:600 20px Fredoka,sans-serif;cursor:pointer;padding:0}
@@ -266,7 +266,7 @@ main[hidden]{display:none}
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"}}</script>
 </head>
 <body>
-<header><svg id="face" viewBox="0 0 100 100" aria-hidden="true"></svg><h1 id="title">Dice games</h1><span id="count"></span><button class="disc" id="mute" aria-pressed="false" aria-label="Sound">♪</button><button class="disc" id="home" aria-label="Back to the games" hidden>⌂</button><button class="disc" id="quit" aria-label="Close">✕</button></header><div id="upd" class="ub up"></div>
+<header><svg id="face" viewBox="0 0 100 100" aria-hidden="true"></svg><img id="appIcon" alt="" hidden><h1 id="title">Dice games</h1><span id="count"></span><button class="disc" id="mute" aria-pressed="false" aria-label="Sound">♪</button><button class="disc" id="home" aria-label="Back to the games" hidden>⌂</button><button class="disc" id="quit" aria-label="Close">✕</button></header><div id="upd" class="ub up"></div>
 
 <main id="launcher">
  <div class="cards" id="cards"></div>
@@ -1317,7 +1317,7 @@ function openPrePop(i,btn){closePrePop();const t=$('table'),r=btn.getBoundingCli
 function ui(){{const n=dice.filter(d=>!d.extra).length,bn=document.getElementById('diceN');if(bn)bn.textContent=n}presetsUi();
  if(tower.on&&tower.eyeKey!==eyeTypes().slice(0,2).map(T=>T.id).join()){towerEyes();dirty=true}
  $('table').classList.toggle('moving',rolling);const leaning=dice.some(d=>!d.aside&&d.reroll),set=curSet(),r=R(),free=!!r.free,h=r.help,ta=dice.filter(d=>!d.aside),as=dice.filter(d=>d.aside),multi=r.players.length>1;
- $('title').textContent=set.name;document.title=set.name+' · Dice games';
+ $('title').textContent=set.name;document.title=set.name+' · Dice games';appIcon(set.id);
  $('asideBox').hidden=r.asideMax<1||!dice.some(d=>d.aside);
  {const H=$('table').clientHeight,old=dockAt;if(H&&old&&dockBand(H)!==old)layout();const dk=$('dock');if(dk)$('hint').style.bottom=(dk.offsetHeight+18)+'px'}   // the hint sits above the dock, never on Roll   // Phex: the tray only takes room while dice lie in it
  const sl=$('slots');sl.innerHTML='';as.forEach(d=>sl.appendChild(trayDie(d)));
@@ -1503,7 +1503,12 @@ function drawFace(){const c=MOODC[mood],svg=$('face');let h='';
  if(mood=='wow')for(let i=0;i<8;i++){const a=i/8*Math.PI*2;h+=dot(50+7*Math.cos(a),70+7*Math.sin(a),2.4)}
  else{const k=mood=='happy'?11:mood=='sad'?-7:mood=='think'?0:4;for(let i=0;i<5;i++){const x=34+i*8,t=(x-50)/16;h+=dot(x,67+k*(1-t*t),3)}}
  svg.innerHTML=h}
-function face(m,hop){mood=m;drawFace();const f=$('face');if(hop){f.classList.remove('hop');void f.getBoundingClientRect();f.classList.add('hop')}clearTimeout(moodT);if(m!='think'&&m!='idle')moodT=setTimeout(()=>face('idle'),5000)}
+// A game with its own app shows that app's icon in the header and the tab instead of the mood face
+// (Phex 2026-12-17, the Pointella Tower icon: "can we use that for the pages?"). Same picture as the launcher icon.
+const APP_ICONS={tw1:'../media/icons/pointella-tower.png'};let iconScan=false;
+function appIcon(id){const src=APP_ICONS[id],im=$('appIcon');im.hidden=!src||iconScan;$('face').style.display=src&&!iconScan?'none':'';if(src&&im.getAttribute('src')!==src)im.setAttribute('src',src);
+ let l=document.getElementById('favicon');if(src&&!l){l=document.createElement('link');l.id='favicon';l.rel='icon';document.head.append(l)}if(l){if(src)l.href=src;else l.remove()}}
+function face(m,hop){mood=m;drawFace();const f=$('appIcon').hidden?$('face'):$('appIcon');if(hop){f.classList.remove('hop');void f.getBoundingClientRect();f.classList.add('hop')}clearTimeout(moodT);if(m!='think'&&m!='idle')moodT=setTimeout(()=>face('idle'),5000)}
 setInterval(()=>{blink=true;drawFace();setTimeout(()=>{blink=false;drawFace()},140)},3800);
 face('idle');
 
@@ -1915,7 +1920,7 @@ const ruleText=g=>{const r=g.rules,p=[];p.push(g.dice.length+' dice');
 function renderCards(){$('cards').innerHTML=store.sets.map(g=>`<div class="card" role="button" tabindex="0" data-play="${esc(g.id)}"><span class="ico">${esc(g.icon||'🎲')}</span><b>${esc(g.name)}</b><small>${esc(ruleText(g))}</small><button class="ed" data-gedit="${esc(g.id)}" aria-label="Edit ${esc(g.name)}">✎</button></div>`).join('')+
  `<div class="card new" role="button" tabindex="0" data-newgame="1"><span class="ico">+</span><b>New game</b><small>Pick dice and rules</small></div>`+
  `<div class="card new" role="button" tabindex="0" data-newgame="free"><span class="ico">+</span><b>New free table</b><small>Dice and helpers, no rules</small></div>`}
-function showLauncher(){store.playing=null;save();$('play').hidden=true;$('launcher').hidden=false;$('home').hidden=true;$('mute').hidden=false;$('title').textContent='Dice games';$('count').textContent='';document.title='Dice games';renderCards();face('idle')}
+function showLauncher(){store.playing=null;save();$('play').hidden=true;$('launcher').hidden=false;$('home').hidden=true;$('mute').hidden=false;$('title').textContent='Dice games';$('count').textContent='';document.title='Dice games';appIcon(null);renderCards();face('idle')}
 function play(id){$('tip').hidden=true;stopTimer(true);store.cur=id;store.playing=id;save();$('launcher').hidden=true;$('play').hidden=false;$('home').hidden=false;layout();buildDice();fieldStep(0);field.wipe(1);hist.length=0;combosHit=0;stats()}
 $('cards').addEventListener('click',e=>{const ed=e.target.closest('[data-gedit]');if(ed){editSet(store.sets.find(g=>g.id===ed.dataset.gedit));return}
  const c=e.target.closest('.card');if(!c)return;if(c.dataset.newgame){const fr=c.dataset.newgame=='free',g={id:'s'+Date.now(),icon:fr?'🃏':'🎲',name:fr?'Free table':'New game',dice:['d6','d6'],rules:mkRules(fr?{free:true,show:{combos:false}}:{})};store.sets.push(g);save();editSet(g);$('setName').select();return}play(c.dataset.play)});
@@ -2156,7 +2161,7 @@ document.addEventListener('keydown',e=>{if(e.key=='Escape'){if($('themeSheet').c
 // and while it runs the face scans itself and turns with the progress.
 const upd=startDiceUpdate({el:$('upd'),
  react:m=>face(m=='sad'?'sad':m=='joy'?'happy':'wow',true),
- redraw:on=>{$('face').classList.toggle('scan',on);drawFace()}});
+ redraw:on=>{iconScan=on;appIcon(store.playing&&curSet().id);$('face').classList.toggle('scan',on);drawFace()}});
 faceShade=upd.shade;
 window.__diceUpd=upd;
 
