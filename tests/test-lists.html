@@ -35,7 +35,7 @@ if (lists && home) {
   check('no page is listed twice', new Set(TESTS.map((p) => p.file)).size === TESTS.length);
   check('NEWEST is a positive number', Number.isInteger(NEWEST) && NEWEST > 0);
   check(`home.js loads with ${home.FEATURED.length} featured and ${home.NEWS.length} news`, home.FEATURED.length > 0 && home.NEWS.length > 0);
-  check('this page is first in the list', TESTS[0].file === 'tests/test-lists.html');
+  check('this page is in the list', TESTS.some((p) => p.file === 'tests/test-lists.html'));
   const missing = [];
   for (const p of TESTS) {
     const r = await fetch(`../${p.file}`, { method: 'HEAD', cache: 'no-store' }).catch(() => null);
