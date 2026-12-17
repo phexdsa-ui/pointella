@@ -254,6 +254,34 @@ try {
       delete D().store.sets.find((x) => x.id === 's1').diceSize; D().save(); }
   }
 
+  // Phex 2026-12-17 (a landscape phone, the head squeezed at the top of a wide table): "guess we need another
+  // arrangement in landscape". A tower game on a wide table turns its view a quarter: head on the left, dice thrown right.
+  section('the tower table turned for landscape');
+  {
+    const scr = (v) => { const r = $('table').getBoundingClientRect(), p = v.clone().project(D().camera); return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height, r }; };
+    const fit = (w, h) => { frame.style.width = w + 'px'; frame.style.height = h + 'px'; };
+    await press($('home'));
+    await press(doc().querySelector('[data-play=h1]'));
+    fit(720, 340);
+    const tw = D().tower, cam = D().camera;
+    check('a wide table turns the tower game\'s view a quarter (screen up is +x)', await until(() => cam.up.x > .9, 4000), cam.up.toArray().join());
+    { const bx = D().box; check('... the table is long along the throw: the head\'s axis takes the screen\'s width', bx.z1 - bx.z0 > (bx.x1 - bx.x0) * 1.8, `${(bx.z1 - bx.z0).toFixed(2)} x ${(bx.x1 - bx.x0).toFixed(2)}`); }
+    { const h = scr(tw.g.position), m = scr(tw.mouth), r = h.r, sb = $('sizeBar').getBoundingClientRect();
+      check('... the head lies on the left, its mouth towards the middle', h.x < r.left + r.width * .35 && m.x > h.x + 20, `head ${Math.round(h.x - r.left)} mouth ${Math.round(m.x - r.left)} of ${Math.round(r.width)}`);
+      const back = scr(new (tw.g.position.constructor)(0, 0, tw.g.position.z + tw.head.z0)), top = scr(new (tw.g.position.constructor)(tw.head.x1, 0, tw.g.position.z)), bot = scr(new (tw.g.position.constructor)(tw.head.x0, 0, tw.g.position.z));
+      check('... whole on the table: not pushed off past the size bar, not cut at the top or bottom', back.x > sb.left - 4 && top.y > r.top - 4 && bot.y < r.bottom + 4, `back ${Math.round(back.x)} bar ${Math.round(sb.left)} top ${Math.round(top.y - r.top)} bottom ${Math.round(r.bottom - bot.y)}`); }
+    await press($('roll')); await settled();
+    { const h = scr(tw.g.position), rail = $('rail').getBoundingClientRect(), ds = D().dice.filter((d) => !d.aside).map((d) => scr(d.mesh.position));
+      check('... thrown, the dice land right of the head', ds.length > 0 && ds.every((p) => p.x > h.x), ds.map((p) => Math.round(p.x)).join() + ' head ' + Math.round(h.x));
+      check('... and stay left of the buttons down the right side', ds.every((p) => p.x < rail.left + 8), ds.map((p) => Math.round(p.x)).join() + ' rail ' + Math.round(rail.left)); }
+    await press($('home')); await press(doc().querySelector('[data-play=s1]'));
+    check('... a game without the tower stays as it was on a wide table', await until(() => cam.up.z < -.9, 3000) && !D().tower.on, cam.up.toArray().join());
+    await press($('home')); await press(doc().querySelector('[data-play=h1]'));
+    fit(360, 640);
+    check('back on a tall table the view turns back: head at the top again', await until(() => cam.up.z < -.9, 4000) && D().tower.g.position.z < D().box.z0 + (D().box.z1 - D().box.z0) * .4, cam.up.toArray().join());
+    { const bx = D().box; check('... every die lies inside the tall table', D().dice.filter((d) => !d.aside).every((d) => { const q = d.body.position; return q.x >= bx.x0 - .01 && q.x <= bx.x1 + .01 && q.z >= bx.z0 - .01 && q.z <= bx.z1 + .01; })); }
+  }
+
   // ======================= 4g. die workshop rings =======================
   section('the die workshop: groups on the inner ring, choices on the outer');
   {

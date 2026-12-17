@@ -868,7 +868,9 @@ function headBounds(){const B=(S)=>{let x0=9,x1=-9,z0=9,z1=-9,y1=0;const D=S.dot
  const b=B(HD);if(HD.id!=='pointella')b.z0=B(headShape('pointella')).z0;return{...b,mouth:hp(HD.at.mouth),neck:hp([0,-1,0])}}
 function applyTV(fit=true){const set=k=>{HS=k;HLIFT=TV.lift*HS;HROT=new THREE.Euler(-(Math.PI/2-TV.tilt*Math.PI/180),0,0);HEAD=headBounds()};set(TV.size);
  // on a short table the head shrinks to fit: it never takes more than about half of the table, so the dice keep room to land
- if(fit){const n=dice.filter(d=>!d.aside).length,room=(box.z1-box.z0)*Math.max(.26,.55-Math.max(0,n-6)*.03);set(TV_FIT);const len=HEAD.mouth.z-HEAD.z0+.6;set(TV.size*Math.min(1,room/len))}}
+ if(fit){const n=dice.filter(d=>!d.aside).length,room=(box.z1-box.z0)*Math.max(.26,.55-Math.max(0,n-6)*.03);set(TV_FIT);const len=HEAD.mouth.z-HEAD.z0+.6;
+  // turned (landscape): the head lies across the table's short side, so its width fits that side too
+  const across=turned?(box.x1-box.x0)*.95*TV_FIT/((HEAD.x1-HEAD.x0)*TV.size):9;set(TV.size*Math.min(1,room/len,across))}}
 applyTV(false);
 const tableCut=[new THREE.Plane(new THREE.Vector3(0,1,0),0)];   // the head rises out of the table: nothing of it below
 function headGeo(){const pos=[],opn=[],nor=[],col=[],size=[],ph=[],spk=[],r=rng(4242),E=[HD.at.eyeL,HD.at.eyeR],hole=HD.at.hole,D=HD.dots;
@@ -931,7 +933,7 @@ function towerUpdate(){const want=!!(R().show.tower&&dice.length);
  if(want!==tower.on){tower.on=want;tower.g.visible=want;if(!want&&tower.body)world.removeBody(tower.body)}
  $('adj').hidden=true;if(adj.open)adj.close();   // Phex: tower settings live in the game editor now
  $('turnBtn').hidden=!want;if(!headTurns())tower.slide=0;$('turnBtn').setAttribute('aria-pressed',String(headTurns()));
- if(!want)return;applyTV();towerPlace();const zc=box.z0-HEAD.z0+.05+TV.shift+HEAD.y1*Math.tan(camTilt*Math.PI/180);tower.g.position.set(tower.slide||0,0,zc);tower.body.position.set(tower.slide||0,0,zc);world.addBody(tower.body);
+ if(!want)return;applyTV();towerPlace();const zc=box.z0-HEAD.z0+.05+towerShift()+HEAD.y1*Math.tan(camTilt*Math.PI/180);tower.g.position.set(tower.slide||0,0,zc);tower.body.position.set(tower.slide||0,0,zc);world.addBody(tower.body);
  // a head pushed (nearly) off the table still spits its dice onto it, never behind the far wall
  tower.mouth.set(HEAD.mouth.x,HEAD.mouth.y,Math.max(box.z0+.45,zc+HEAD.mouth.z+.25));towerEyes();dirty=true}
 // Touch the head like the real face: it dents under the finger, nods, and rolls the dice out of its mouth.
@@ -1048,25 +1050,38 @@ let lastDots=0,thrown=false,rolls=0,rolling=false,settleFrames=0,rollTime=0,nudg
 
 // the band at the table's bottom that the dock may take: the Roll row as it is laid out now,
 // plus the Aside tray when the game has one (counted even while it is empty, so walls don't move)
+// a tower game on a wide (landscape) table: the view is turned a quarter, see layout(); the head then stays
+// (nearly) whole beside the left controls: the game's shift back is held to a little (a choice made while building)
+let turned=false;const towerShift=()=>turned?Math.max(-.3,TV.shift):TV.shift,towerGame=()=>{try{return !!R().show.tower}catch(e){return false}};
 let dockAt=0;function dockBand(H){let tray=96;try{tray=R().asideMax>0?96:0}catch(e){}const dk=$('dock'),ab=$('asideBox'),open=ab&&!ab.hidden&&dk&&dk.contains(ab);
  const h=dk&&dk.offsetHeight?dk.offsetHeight-(open?ab.offsetHeight+6:0)+tray:($('roll')?.parentElement?.offsetHeight||44)+tray;dockAt=Math.round(Math.min(H*.5,h+20));return dockAt}
 function layout(){
  const W=table.clientWidth,H=table.clientHeight;if(!W||!H)return;
  renderer.setSize(W,H,false);camera.aspect=W/H;
  // Phex: a die size, so many dice roll freely: smaller dice = a wider table under the same camera
- const ds=1/Math.min(1.5,Math.max(.4,TV.dice||1)),half=W<H?{x:3.2*ds,z:3.2*ds*H/W}:{x:3.5*ds*W/H,z:3.5*ds};
+ // Phex 2026-12-17 (a landscape phone, the head squeezed at the top): "guess we need another arrangement in landscape".
+ // On a wide table the tower game turns its view a quarter: the head sits on the left and spits its dice to the
+ // right, along the long side. The world stays as it was (head at the far wall z0, dice towards z1); only the
+ // camera turns, so the screen's left is z0 and its top is +x.
+ turned=W>H*1.15&&towerGame();
+ const ds=1/Math.min(1.5,Math.max(.4,TV.dice||1)),half=turned?{x:3.5*ds,z:3.5*ds*W/H}:W<H?{x:3.2*ds,z:3.2*ds*H/W}:{x:3.5*ds*W/H,z:3.5*ds};
  const t=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
- const h=Math.max(half.z/t,half.x/(t*camera.aspect))*1.02+1;
+ const h=(turned?Math.max(half.x/t,half.z/(t*camera.aspect)):Math.max(half.z/t,half.x/(t*camera.aspect)))*1.02+1;
  // Phex: every die seen like one in the middle, flat and square: straight
  // from above, with a narrow lens so dice near the edges show no sides
- {const a=camTilt*Math.PI/180;camera.up.set(0,0,-1);camera.position.set(0,h*Math.cos(a),h*Math.sin(a));camera.lookAt(0,0,a?-.6*Math.sin(a)*3:0)}camera.updateProjectionMatrix();camera.updateMatrixWorld();
+ {const a=camTilt*Math.PI/180;if(turned)camera.up.set(1,0,0);else camera.up.set(0,0,-1);camera.position.set(0,h*Math.cos(a),h*Math.sin(a));camera.lookAt(0,0,a?-.6*Math.sin(a)*3:0)}camera.updateProjectionMatrix();camera.updateMatrixWorld();
  const r=new THREE.Raycaster(),pl=new THREE.Plane(up,-1);
  const hit=(nx,ny)=>{r.setFromCamera(new THREE.Vector2(nx,ny),camera);const p=new THREE.Vector3();r.ray.intersectPlane(pl,p);return p};
  // Phex: nothing below the table; the bottom band is kept for the dock (Roll, Aside),
  // so dice never land under it. Fixed band: the walls don't move when the tray shows.
- const DOCK=dockBand(H),tl=hit(-1,1),tr=hit(1,1),bl=hit(-1,-1+2*DOCK/H),m=.75;
+ const DOCK=dockBand(H),m=.75;
+ if(turned){// the same bands on screen (size bar left, dock below), on the turned axes; the dice fly to the right,
+  // so the buttons down the right side keep their column too (a choice made while building)
+  const rw=Math.min(W*.2,$('rail')?.offsetWidth||60),L=-1+2*46/W,Rt=1-2*rw/W,B=-1+2*DOCK/H,tl=hit(L,1),tr=hit(Rt,1),bl=hit(L,B),br=hit(Rt,B);
+  box={x0:Math.max(bl.x,br.x)+m,x1:Math.min(tl.x,tr.x)-m,z0:Math.max(tl.z,bl.z)+m,z1:Math.min(tr.z,br.z)-m}}
+ else{const tl=hit(-1,1),tr=hit(1,1),bl=hit(-1,-1+2*DOCK/H);
  box={x0:Math.max(tl.x,bl.x)+m+46/W*(tr.x-tl.x),   // the die-size bar keeps the left edge
- x1:Math.min(tr.x,-bl.x)-m,z0:tl.z+m,z1:bl.z-m};
+ x1:Math.min(tr.x,-bl.x)-m,z0:tl.z+m,z1:bl.z-m}}
  wallL.position.set(box.x0-.5,0,0);wallR.position.set(box.x1+.5,0,0);wallFar.position.set(0,0,box.z0-.5);wallNear.position.set(0,0,box.z1+.5);
  fieldFit(W,H);
  if(typeof towerUpdate=='function'&&dice.length)towerUpdate();
@@ -1114,7 +1129,7 @@ function buildDice(){
  // lay them out in rows, then let them settle
  // Phex: "that selection isnt fitting" - rows sized by the dice (die size can change), in the free part of the table below the head
  const n=dice.length,Rm=Math.max(.3,...dice.map(d=>d.S.R)),cell=Rm*2.25,tw=R().show.tower;
- const zc=tw?Math.min(box.z1-1,(box.z0+HEAD.z1-HEAD.z0+TV.shift+.6+box.z1)/2):(box.z0+box.z1)/2,zTop=tw?Math.max(box.z0,2*zc-box.z1):box.z0;
+ const zc=tw?Math.min(box.z1-1,(box.z0+HEAD.z1-HEAD.z0+towerShift()+.6+box.z1)/2):(box.z0+box.z1)/2,zTop=tw?Math.max(box.z0,2*zc-box.z1):box.z0;
  // the grid that keeps the dice furthest apart; if the part below the head is too small, the whole table
  const grid=zt=>{const W=Math.max(0,box.x1-box.x0-Rm*2.2),H=Math.max(0,box.z1-zt-Rm*2.2);let best=null;
   for(let cols=1;cols<=n;cols++){const rows=Math.ceil(n/cols),sx=cols>1?Math.min(cell,W/(cols-1)):cell,sz=rows>1?Math.min(cell,H/(rows-1)):cell,q=Math.min(sx,sz);if(!best||q>best.q+1e-6)best={cols,rows,sx:cols>1?sx:0,sz:rows>1?sz:0,q,zt}}return best};
