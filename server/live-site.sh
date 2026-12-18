@@ -7,7 +7,8 @@
 #
 #   <site>/lms/              the game as it is on the live branch
 #   <site>/games/lms.html    main's page: players are sent on to /lms/. Tests
-#                            (framed, or ?test), ?dev, ?server and ?online stay.
+#                            (framed, or ?test), ?dev, ?server, ?online and
+#                            ?galaxy (a preview of main's galaxy, Phex) stay.
 set -euo pipefail
 ref=$1 site=$2
 mkdir "$site/lms"
@@ -22,5 +23,5 @@ cat > "$site/lms/index.html" <<'HTML'
 HTML
 page="$site/games/lms.html"
 grep -q '^<meta charset="utf-8">$' "$page"
-sed -i '0,/^<meta charset="utf-8">$/s##&\n<script>if (top === self \&\& !/[?\&](test|dev|server|online)\\b/.test(location.search)) location.replace("../lms/" + location.search);</script>#' "$page"
+sed -i '0,/^<meta charset="utf-8">$/s##&\n<script>if (top === self \&\& !/[?\&](test|dev|server|online|galaxy)\\b/.test(location.search)) location.replace("../lms/" + location.search);</script>#' "$page"
 grep -q 'location.replace("../lms/"' "$page"

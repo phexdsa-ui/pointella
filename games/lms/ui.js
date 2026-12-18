@@ -27,6 +27,7 @@ import { BRAND } from '../../ui/brand.js';
 import { dotIcon } from './icons.js';
 import { createGuide } from './guide.js';
 import { createNet } from './net.js';
+import { VERSION as GAME_VERSION } from './sync.js';
 import { createChat } from './chat.js';
 import { MONSTER_COLOUR } from './monsters.js';
 import { drawSystemMini } from './stars.js';
@@ -1339,16 +1340,29 @@ if (autoMatch) {
   if (SERVER) { $('netSay').textContent = `Connecting for a match of ${autoMatch} a team…`; setTimeout(() => showTab('online'), 400); }
   else { newGame(TEST ? 7 : (Math.random() * 1e9) | 0, true, autoMatch, 'battle'); ownSize = autoMatch; autoMatch = 0; $('start').hidden = false; running = false; showTab('setup'); }
 }
+// The version on the start screen (Phex: "lets add a version number visible on the start screen. also for
+// prebuilds the build number"). The released game (under /lms/) shows the game's version and its build; main's
+// page, the preview, says Preview with the build, commit and time. The build comes from version.js, stamped by
+// the Pages workflow, fetched fresh each time (a cached copy would show an old build).
+const RELEASED = /\/lms\/games\//.test(location.pathname);
+function versionLine(v, released = RELEASED) {
+  const at = v && new Date(v.at), when = at && !Number.isNaN(at.getTime()) ? ` · ${at.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
+  if (!v) return `v${GAME_VERSION} · local copy`;
+  return released ? `v${GAME_VERSION} · build ${v.build}` : `Preview · v${GAME_VERSION} · build ${v.build} · ${v.sha}${when}`;
+}
+let galaxy = null, galView = null, galHere = -1, verText = '';   // the galaxy (?galaxy, below) shows the version too
+const showVersion = (v) => { const t = versionLine(v); $('verMark').textContent = t; $('verMark').classList.toggle('preview', /^Preview/.test(t)); verText = t; galView?.version(t); };
+showVersion(null);
+import(`../../version.js?t=${Date.now()}`).then(({ VERSION }) => showVersion(VERSION)).catch(() => {});
 // ---------- the chill galaxy, step 1 (Phex: "yes plan the galaxy. lets say ... 400 systems with spiral arms?") ----------
 // Behind ?galaxy for now: the galaxy view over the game, and Visit starts that system offline (docs/lms/galaxy.md).
-let galaxy = null, galView = null, galHere = -1;
 if (q.has('galaxy')) {
   galaxy = buildGalaxy(Number(q.get('galaxy')) || 1);
   galView = createGalaxyView(document.body, galaxy, { team: 0,
     onVisit(s) { galHere = s.id; galView.close(); newGame(s.seed, false, teamSize, 'chill'); $('start').hidden = true; g.begin(); running = true; updateTop(); updateSkills(); hint(`${s.name}: ${s.heart ? 'the Heart' : s.zone === 'core' ? 'in the core' : 'a ' + s.zone + ' system'}`); } });
   const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = 'The galaxy: 400 systems on four arms'; b.textContent = '🌌';
   $('cams').insertBefore(b, $('cam-me')); dotIcon(b, 'galaxy'); b.addEventListener('click', () => (galView.isOpen ? galView.close() : galView.open(galHere >= 0 ? galHere : galView.home)));
-  galHere = galView.home; galView.open(galView.home);
+  galHere = galView.home; galView.version(verText); galView.open(galView.home);
   // you start in your home system, playing: the start screen would cover 🌌 (Phex: "i cant hit the galaxy button")
   if (!$('start').hidden) { newGame(galaxy.systems[galHere].seed, false, teamSize, 'chill'); $('start').hidden = true; g.begin(); running = true; }
 }
@@ -1376,6 +1390,7 @@ if (TEST) {
     get galaxy() { return galaxy; },
     get galView() { return galView; },
     get galHere() { return galHere; },
+    versionLine, showVersion,
   };
 }
 requestAnimationFrame(loop);
