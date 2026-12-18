@@ -48,6 +48,14 @@ has not confirmed it).
   a fleet with a full hold, or with a load of another kind, docks at home first, banks it, and then
   flies on to the deposit by itself. A part load of the same kind goes straight there (**choice**).
   (A load of another kind is no longer dropped.) Rules version 12.
+- **A lair's monster guards its planet** (Phex picked on a card: "a monster attacks fleets that
+  mine its planet; passing fleets stay safe"). A fleet that starts mining a deposit on the body a
+  monster lives on (the wyrm at Frostling, the kraken on Big Peri's moon) is pulled into a fight with
+  it at once (`monsterFight` with `guard`); its team chat says "The Star wyrm guards its planet: your
+  fleet … has to fight it". Flying past or waiting next to it is safe. Beaten, the fleet flies home
+  with its load and its ships come back whole, as in any monster fight. With the monster beaten its
+  planet can be mined until it comes back (180 s). Hives in the belt and monsters in the open guard
+  nothing. Rules version 13. Tests: `tests/test-lms-lair.html`, `tests/test-lms-economy.html`.
 - **Two banks** (**Phex**): each player's own (`p.ore`, `p.ice`, `p.gas`,
   `p.energy`) and one shared by the team (`g.banks[team]`). Whatever a
   player earns (a docked hold, a drone's load, what their structures make,

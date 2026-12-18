@@ -27,6 +27,7 @@
 import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
 import { createGame, defaultPlayers, RULES_VERSION } from '../games/lms/rules.js';
 import { ECO, RES } from '../games/lms/economy.js';
+import { eventLine } from '../games/lms/chat.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -116,6 +117,31 @@ try {
     check('a load of another kind goes home first too, so none of it is dropped', f.order?.kind === 'home' && f.order.then?.id === ice.id, JSON.stringify(f.order));
     const q0 = p.ore;
     check('…and is banked there', runUntil(g, () => p.ore > q0, 400) && p.ore - q0 > kept * 0.9 - 1, `${p.ore - q0} of ${kept}`);
+  }
+
+  section('a lair\'s monster guards its planet (Phex picked "attacks miners at its planet")');
+  {
+    const g = chillGame(5, 2), p = g.P(0);
+    const wyrm = g.monsters.find((m) => m.kind === 'wyrm' && m.on != null), dep = g.deposits.find((d) => d.on === wyrm?.on);
+    check('(the wyrm lives at an ice planet with a deposit)', !!wyrm && dep?.kind === 'ice', `${wyrm?.on} ${dep?.kind}`);
+    const f = p.fleets.find((x) => x.type === 'ward');
+    g.send(p.id, [f.id], { kind: 'deposit', id: dep.id });
+    check('a fleet sent to mine its planet is pulled into a fight with it', runUntil(g, () => f.state === 'monster', 400) && f.mon === wyrm.id && !(f.cargo > 0), `${f.state} ${f.cargo}`);
+    const line = eventLine(g, p.id, { type: 'monsterFight', guard: true, fid: f.id, pid: p.id, mid: wyrm.id, x: 0, y: 0 });
+    check('…a line in your team chat names the monster', /Star wyrm guards its planet: your fleet \d/.test(line?.[0] ?? ''), line?.[0]);
+    // passing by is fine: a fleet sent to a spot right by the wyrm only waits there
+    const g2 = chillGame(5, 2), p2 = g2.P(0), w2 = g2.M(wyrm.id), f2 = p2.fleets.find((x) => x.type === 'ward');
+    g2.send(p2.id, [f2.id], { kind: 'point', x: w2.x + 300, y: w2.y });
+    runUntil(g2, () => f2.state === 'hold', 600); run(g2, 5);
+    check('a fleet passing by or waiting next to it is left alone', f2.state === 'hold' && f2.mon == null, f2.state);
+    // beaten: mine in peace
+    const g3 = chillGame(5, 2), p3 = g3.P(0), w3 = g3.M(wyrm.id), d3 = g3.eco.dep(dep.id), f3 = p3.fleets.find((x) => x.type === 'ward');
+    w3.alive = false; w3.back = 1e9;
+    g3.send(p3.id, [f3.id], { kind: 'deposit', id: d3.id });
+    check('with the monster beaten, its planet can be mined', runUntil(g3, () => f3.state === 'mine', 400) && (run(g3, 5), f3.state === 'mine' && f3.cargo > 0), `${f3.state} ${f3.cargo}`);
+    w3.alive = true;
+    check('when it comes back it guards again', runUntil(g3, () => f3.state === 'monster' || f3.state === 'move', 10) && f3.state === 'monster', f3.state);
+    check('the rules\' version went up for it', RULES_VERSION >= 13, RULES_VERSION);
   }
 
   section('energy and the teleport');
