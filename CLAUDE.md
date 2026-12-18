@@ -61,6 +61,9 @@ only glow of the controls, mood dots, Fredoka + Bungee, discs and pills, dots
 instead of lines. Those rules are for the UI (controls, panels, menus); art,
 game worlds, effects and pictures keep their own colours and light. Use the tokens and `.pt-*` classes in `ui/brand.css` (same values for
 JS in `ui/brand.js`) instead of new colours. Read it before styling anything.
+When Phex says "Pointella style", that is brand.md plus the pieces each
+project built on it: the table "Where Pointella style lives, per project" in
+brand.md says where they are. A new project's pieces get a row there.
 How the controls are built and how to add one (the layers, the five shapes:
 disc, arc, ring round a spot, pill, panel; `games/lms/ring.js`, `.lms-arc`):
 [docs/ui-patterns.md](docs/ui-patterns.md). Build a new control from those
