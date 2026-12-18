@@ -48,6 +48,9 @@ Parts 1 and 2 do not change the terms of anything Phex did not make:
 
 - Songs and recordings in `media/`: see [media/LICENSE.md](media/LICENSE.md).
   Phex claims no rights over them.
+- The heroine and hero models of Characters in dots, also seen in
+  `thumbs/characters.jpg` and `media/demo/lms-plans.mp4`: CC BY 4.0, credited
+  in [docs/characters.md](docs/characters.md) and on the page.
 - Libraries and models loaded at runtime, and the MediaPipe data in
   `src/face/person/canonical.js`: see
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

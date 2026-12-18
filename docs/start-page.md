@@ -16,7 +16,14 @@ pages and the Visuals cards (entries with a `card`). Looks follow
   music and floats over the other apps on your Android phone." (choice made
   while building, from a design review Phex passed on; Phex can reword it.)
 - **Featured**: the demo video, the floater APK, then the games: Last Man
-  Standing, Pointella Dice, Pointella Tower, Mini games, then Sing along. A
+  Standing, its plans clip, Pointella Dice, Pointella Tower, Characters in
+  dots, Mini games, then Sing along. The plans clip ("In the works",
+  `media/demo/lms-plans.mp4`, Phex's clip of the heroes and the chill galaxy
+  mock-ups, scaled to 960x540) is a video card with `wide: true`: landscape,
+  so it takes the whole row at 16:9 instead of two rows of a column. A video
+  card's small word is its `tag` (default "Demo video"). (Placement right
+  after Last Man Standing, and the Characters card with a thumb cut from the
+  clip, are choices made while building, 2026-12-18.) A
   game card says what it is (its `tag`, e.g. "Fleet game"), its button is
   Play, and its Android app sits under it as a pill (`apks` in `home.js`).
   (Choice made while building, from Phex's "do it" on the second design

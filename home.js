@@ -2,7 +2,9 @@
 //
 // FEATURED: the big cards at the top. kind 'apk' is a download, kind 'page'
 //   opens a page inside the start page, fullscreen, kind 'video' plays a
-//   video in the card (muted, looping; a tap opens it with sound controls).
+//   video in the card (muted, looping; a tap opens it with sound controls;
+//   tag is its small word, default 'Demo video'; wide: true for a landscape
+//   clip, which takes the whole row).
 //   file may carry ?game=<id> (a dice table preset). A 'page' card may have tag (the small word over the title), go (its
 //   button, default 'Open') and apks: Android apps of the game, each
 //   { label, release, asset }, shown as pills under the card.
@@ -44,6 +46,16 @@ export const FEATURED = [
     apks: [{ label: 'Last Man Standing app', release: 'lms', asset: 'pointella-lms.apk' }],
   },
   {
+    kind: 'video',
+    tag: 'In the works',
+    title: 'Last Man Standing: what comes next',
+    about: 'The heroes in dots, then mock-ups of the chill galaxy: 400 star systems, scouting planets, a space whale friend, the core with its ancient tech, and the vault titan with its guards and swarms.',
+    // Phex's clip (1:43, no sound), made from the mock-ups and the characters page.
+    video: 'media/demo/lms-plans.mp4',
+    poster: 'media/demo/lms-plans.jpg',
+    wide: true, // landscape: the whole row
+  },
+  {
     kind: 'page',
     tag: 'Dice',
     title: 'Pointella Dice',
@@ -64,6 +76,15 @@ export const FEATURED = [
     icon: 'media/icons/pointella-tower.png',
     go: 'Play',
     apks: [{ label: 'Tower app', release: 'dice-tower', asset: 'pointella-tower.apk' }],
+  },
+  {
+    kind: 'page',
+    tag: 'Characters',
+    title: 'Characters in dots',
+    about: 'A heroine and a hero as 3D models of glowing dots: they blink, look round, talk and take moods, with the same engine as the face.',
+    file: 'games/characters.html',
+    card: 'thumbs/characters.jpg',
+    go: 'Meet them',
   },
   {
     kind: 'page',
@@ -88,8 +109,14 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-18', text: 'Last Man Standing: a clip of what comes next, the chill galaxy with its core, the vault titan, its guards and swarms. It is on the start page.' },
+  { date: '2026-12-18', text: 'Characters in dots talk slower, and the mouth glides from shape to shape.', page: 'games/characters.html' },
   { date: '2026-12-18', text: 'Characters in dots: the hero joins the heroine, in armour with his suit\'s own lights.', page: 'games/characters.html?cast=hero' },
   { date: '2026-12-18', text: 'Characters in dots: a sci-fi heroine as a 3D model of glowing dots that blinks, looks round, talks and takes moods.', page: 'games/characters.html' },
+  { date: '2026-12-18', text: 'Pointella Tower\'s icon gets a fine grid of dots and a glowing rim.', page: 'games/dice.html?game=tw1' },
+  { date: '2026-12-18', text: 'Dice table: on a wide table the sets sit in a row along the top, and the tower\'s dice lie beside the head.', page: 'games/dice.html?game=tw1' },
+  { date: '2026-12-17', text: 'Rugged and Fierce: a striking man and woman face, with a look held on top.', page: 'tests/test-faces.html' },
+  { date: '2026-12-17', text: 'Pointella Tower turns its view in landscape: the head on the left, the dice thrown to the right.', page: 'games/dice.html?game=tw1' },
   { date: '2026-12-17', text: 'Pointella Tower gets its own icon: an ember dragon with antlers, a D6 and a D20 out of its mouth. The tower table and its card show it too.', page: 'games/dice.html?game=tw1' },
   { date: '2026-12-17', text: 'Living dice keep their numbers readable: once a die lies still its numbers are plain again (Magnet fluid, Swarm, Ghost, Watching eyes were hard to read).', page: 'games/dice.html?game=tw1' },
   { date: '2026-12-17', text: 'Pointella Dice and Pointella Tower each get their own card: Dice opens Crosses & pips, Tower the tower table, never the last game played.' },
