@@ -15,7 +15,7 @@ import { createCore } from '../core/core.js';
 import { PARAMS } from '../face/params.js';
 import expression from '../plugins/expression.js';
 import lipsync from '../plugins/lipsync.js';
-import life from './life.js';
+import life, { WORD } from './life.js';
 import { decode } from './pack.js';
 import { createRenderer } from './render.js';
 import { poseFrom } from './pose.js';
@@ -100,7 +100,7 @@ export function createCharacter({ canvas, cast, data, seed, voice = true, gl: gi
       const said = text ?? cast.say?.[line++ % cast.say.length] ?? '';
       const words = said.trim().split(/\s+/).length;
       // with a voice, talk a little longer than the words and stop when it ends
-      core.events.emit('life:say', { text: said, seconds: words * 0.32 + 0.3 });
+      core.events.emit('life:say', { text: said, seconds: words * WORD + 0.3 });
       if (speak(said)) core.events.emit('life:say', { text: said, seconds: words * 0.5 + 1.5 });
       return said;
     },
