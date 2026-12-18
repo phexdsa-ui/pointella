@@ -97,6 +97,21 @@ export const SHAPES = {
   group: { name: 'In the group', col: C.dot, draw(g) {
     g.lineWidth = 12; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(18, 52); g.lineTo(40, 74); g.lineTo(82, 28); g.stroke(); } },
   ungroup: { name: 'Not in the group', col: C.mute, draw(g) { ring(g, 50, 50, 30, 9); } },
+  // the structures you build (the build ring, Phex picked C: "spawn ring, show preview, select on the ring")
+  'st-station': { name: 'Station', col: C.sky, draw(g) { ring(g, 50, 50, 34, 9); g.beginPath(); g.arc(50, 50, 12, 0, TAU); g.fill();
+    for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + TAU / 8; g.save(); g.translate(50, 50); g.rotate(a); g.fillRect(10, -4, 24, 8); g.restore(); } } },
+  'st-solar': { name: 'Solar array', col: C.amber, draw(g) { g.fillRect(8, 34, 32, 32); g.fillRect(60, 34, 32, 32); g.fillRect(38, 46, 24, 8); g.beginPath(); g.arc(50, 50, 10, 0, TAU); g.fill(); } },
+  'st-reactor': { name: 'Gas reactor', col: C.coral, moves: true, draw(g, t) { g.lineWidth = 7;
+    for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(50, 50, 40, 14, k * Math.PI / 3 + t * 0.4, 0, TAU); g.stroke(); }
+    g.beginPath(); g.arc(50, 50, 10, 0, TAU); g.fill(); } },
+  'st-turret': { name: 'Turret', col: C.rose, draw(g) { g.beginPath(); g.arc(50, 70, 26, Math.PI, 0); g.fill(); g.fillRect(20, 70, 60, 12);
+    g.save(); g.translate(50, 58); g.rotate(-Math.PI / 4); g.fillRect(-6, -48, 12, 44); g.restore(); } },
+  'st-drill': { name: 'Drill', col: C.amber, draw(g) { g.fillRect(22, 10, 56, 14); poly(g, [[30, 28], [70, 28], [50, 92]]); g.fill();
+    g.globalCompositeOperation = 'destination-out'; g.lineWidth = 5; g.beginPath(); g.moveTo(36, 44); g.lineTo(64, 38); g.moveTo(40, 62); g.lineTo(60, 56); g.stroke(); g.globalCompositeOperation = 'source-over'; } },
+  'st-portal': { name: 'Warp portal', col: C.lilac, moves: true, draw(g, t) { g.lineWidth = 10; g.beginPath(); g.ellipse(50, 50, 40, 26, 0, 0, TAU); g.stroke();
+    for (let k = 0; k < 3; k++) { const a = t * 1.6 + k * TAU / 3; g.beginPath(); g.arc(50 + Math.cos(a) * 18, 50 + Math.sin(a) * 10, 5, 0, TAU); g.fill(); } } },
+  'st-shipyard': { name: 'Shipyard', col: C.mint, draw(g) { g.fillRect(10, 24, 80, 10); g.fillRect(10, 66, 80, 10); g.fillRect(10, 24, 10, 52);
+    poly(g, [[34, 50], [80, 38], [72, 50], [80, 62]]); g.fill(); } },
   menu: { name: 'Menu', col: C.soft, draw(g) { for (const y of [22, 46, 70]) g.fillRect(16, y, 68, 10); } },
   close: { name: 'Close', col: C.mute, draw(g) {
     g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.moveTo(26, 26); g.lineTo(74, 74); g.moveTo(74, 26); g.lineTo(26, 74); g.stroke(); } },

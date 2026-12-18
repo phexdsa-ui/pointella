@@ -32,8 +32,8 @@ import { createChat } from './chat.js';
 import { MONSTER_COLOUR } from './monsters.js';
 import { drawSystemMini } from './stars.js';
 import { createHud, hudAudit } from './hud.js';
-import { buildPills } from './build-view.js';
-import { STRUCT } from './build.js';
+import { KIND_COLOUR } from './build-view.js';
+import { STRUCT, STRUCT_IDS } from './build.js';
 import { buildGalaxy } from './galaxy.js';
 import { createGalaxyView } from './galaxy-view.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
@@ -374,22 +374,95 @@ function setMode(m, text) {
   document.querySelectorAll('#skills .pt-disc').forEach((b) => b.classList.toggle('on', b.id === `sk-${mode}`));
   if (mode) hint(text, 0); else unhint();
 }
-// chill: 🛠 opens the build bar; pick a structure, then tap the map (Phex: "to build you need to wait for a convoy")
-let buildKind = null;
-function closeBuild() { buildKind = null; $('buildBar').hidden = true; if (mode === 'build') setMode('build'); }
+// chill: the build ring (Phex picked C: "got to be a touch, spawn ring, show preview, select on the ring. confirm to
+// build by pressing the element in the mid process"). 🛠, then touch the map: a ring of the structures opens round that
+// spot, each with its cost in dots; a pick shows it in the middle and its outline on the spot; pressing the middle
+// builds it (a convoy brings it: "to build you need to wait for a convoy"). Another touch moves the ring there.
+const BRING_R = 92, RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color['mood-sky'], gas: BRAND.color['mood-lilac'] };
+let buildKind = null, buildAt = null;
+const payer = (kind) => (STRUCT[kind].one ? g.eco.bank(g.P(ME)) : g.P(ME));
+const canPay = (kind) => Object.entries(STRUCT[kind].cost).every(([r, n]) => (payer(kind)[r] ?? 0) >= n);
+function closeBuild() { buildKind = null; buildAt = null; $('bring').hidden = true; $('bring').replaceChildren(); if (mode === 'build') setMode('build'); }
 $('sk-build').addEventListener('click', () => {
-  if (!$('buildBar').hidden) { closeBuild(); unhint(); return; }
-  $('buildBar').hidden = false; $('buildBar').dataset.h = ''; updateTop();
+  if (mode === 'build') { closeBuild(); unhint(); return; }
+  closeRing();
   const L = g.bld.limits(g.P(ME).team);
-  hint(`Build: pick a structure (command ${L.cmdUsed}/${L.cmd}, logistics ${L.logUsed}/${L.log})`, 3000);
+  setMode('build', `Build: touch where it goes (command ${L.cmdUsed}/${L.cmd}, logistics ${L.logUsed}/${L.log})`);
 });
-$('buildBar').addEventListener('click', (e) => {
-  const b = e.target.closest('.bk');
-  if (!b) return;
-  buildKind = b.dataset.kind; $('buildBar').dataset.h = ''; updateTop();
-  if (mode !== 'build') setMode('build', '');
-  hint(`${STRUCT[buildKind].name}: tap the map where it goes${buildKind === 'drill' ? ' (next to ore, ice or gas)' : ''}`, 0);
-});
+function openBuild(w) {
+  buildAt = { x: w.x, y: w.y };
+  const box = $('bring');
+  if (!box.hidden) { updateBuild(); return; }   // already open: it moves to the new spot, the pick stays
+  box.replaceChildren();
+  const halo = document.createElement('canvas'); halo.className = 'halo'; box.append(halo);
+  STRUCT_IDS.forEach((k, i) => {
+    const K = STRUCT[k], a = -Math.PI / 2 + i / STRUCT_IDS.length * Math.PI * 2, b = document.createElement('button');
+    b.className = 'pt-disc'; b.dataset.kind = k; b.title = `${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}`;
+    b.style.setProperty('--x', Math.cos(a).toFixed(3)); b.style.setProperty('--y', Math.sin(a).toFixed(3)); b.style.setProperty('--k', KIND_COLOUR[k]);
+    b.style.animationDelay = `${i * 25}ms`;
+    const c = document.createElement('span'); c.className = 'cost'; b.append(c);
+    dotIcon(b, `st-${k}`);
+    b.addEventListener('click', (e) => {
+      e.stopPropagation(); buildKind = k; updateBuild();
+      const why = g.bld.spot(ME, k, buildAt.x, buildAt.y).why;
+      hint(`${K.name}: ${K.about}. ${why ? `Not here: ${why}` : canPay(k) ? 'Press the middle to build' : 'Not enough to pay for it'}`, 3200);
+    });
+    box.append(b);
+  });
+  const mid = document.createElement('button'); mid.className = 'pt-disc mid'; mid.innerHTML = '<span>Pick</span>';
+  mid.title = 'Pick a structure on the ring, then press here to build it';
+  mid.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!buildKind) { hint('Pick a structure on the ring first', 1800); return; }
+    const kind = buildKind, r = g.build(ME, kind, buildAt.x, buildAt.y);
+    hint(r.ok ? `${STRUCT[kind].name}: a convoy is on its way` : `${STRUCT[kind].name}: ${r.why}`, 2600);
+    if (r.ok) closeBuild();
+  });
+  box.append(mid);
+  box.hidden = false;
+  updateBuild();
+}
+function updateBuild(t = performance.now() / 1000) {
+  const box = $('bring');
+  if (!buildAt || box.hidden) return;
+  if (g.over || mode !== 'build') { closeBuild(); return; }
+  for (const b of box.querySelectorAll('.pt-disc[data-kind]')) {
+    const k = b.dataset.kind, from = payer(k), c = b.querySelector('.cost');
+    const h = Object.entries(STRUCT[k].cost).map(([r, n]) => `<b class="${(from[r] ?? 0) >= n ? '' : 'no'}"><i style="background:${RES_DOT[r]}"></i>${n}</b>`).join('');
+    if (c.dataset.h !== h) { c.dataset.h = h; c.innerHTML = h; }
+    b.classList.toggle('short', !canPay(k)); b.classList.toggle('on', k === buildKind);
+  }
+  const mid = box.querySelector('.mid'), why = buildKind ? g.bld.spot(ME, buildKind, buildAt.x, buildAt.y).why : null, ok = !!buildKind && !why && canPay(buildKind);
+  if (buildKind && mid.dataset.icon !== `st-${buildKind}`) { dotIcon(mid, `st-${buildKind}`); mid.style.setProperty('--k', KIND_COLOUR[buildKind]); }
+  const word = !buildKind ? 'Pick' : ok ? 'Build' : why ? 'Not here' : 'Short';
+  if (mid.querySelector('span').textContent !== word) mid.querySelector('span').textContent = word;
+  mid.classList.toggle('go', ok); mid.classList.toggle('bad', !!buildKind && !ok);
+  // round the spot, kept on the screen
+  const p = view.toScreen(buildAt.x, buildAt.y), m = BRING_R + 40, W = innerWidth, H = innerHeight;
+  const sx = Math.max(m, Math.min(W - m, p.x)), sy = Math.max(m, Math.min(H - m, p.y));
+  box.style.left = `${sx}px`; box.style.top = `${sy}px`;
+  // the halo: a dark disc with drifting dots, and the picked structure's outline on the spot (red where it can't go)
+  const c = box.querySelector('.halo'), dpr = Math.min(2, devicePixelRatio || 1), S = 300;
+  if (c.width !== Math.round(S * dpr)) { c.width = c.height = Math.round(S * dpr); }
+  const x = c.getContext('2d');
+  x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, S, S);
+  const gr = x.createRadialGradient(S / 2, S / 2, 10, S / 2, S / 2, S / 2);
+  gr.addColorStop(0, 'rgba(5,7,15,0.55)'); gr.addColorStop(0.7, 'rgba(5,7,15,0.5)'); gr.addColorStop(1, 'rgba(5,7,15,0)');
+  x.fillStyle = gr; x.beginPath(); x.arc(S / 2, S / 2, S / 2, 0, 7); x.fill();
+  if (buildKind) {
+    const r = Math.max(12, STRUCT[buildKind].r * view.cam.z), cx = S / 2 + (p.x - sx), cy = S / 2 + (p.y - sy);
+    x.fillStyle = why ? BRAND.color['mood-coral'] : KIND_COLOUR[buildKind];
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2 + t * 0.6; x.globalAlpha = 0.45 + 0.4 * ((i + Math.floor(t * 6)) % 4 === 0); x.beginPath(); x.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1.8, 0, 7); x.fill(); }
+    x.globalAlpha = 1;
+  }
+  x.fillStyle = MC.dot;
+  for (let i = 0; i < 44; i++) {
+    const a = i / 44 * Math.PI * 2 + t * (i % 2 ? 0.2 : -0.15), r = BRING_R * (i % 3 === 0 ? 0.62 : 1.38) + Math.sin(t * 1.3 + i) * 3;
+    x.globalAlpha = 0.3 + 0.2 * Math.sin(t * 2 + i * 1.7);
+    x.beginPath(); x.arc(S / 2 + Math.cos(a) * r, S / 2 + Math.sin(a) * r, 1.3, 0, 7); x.fill();
+  }
+  x.globalAlpha = 1;
+}
 $('sk-teleport').addEventListener('click', () => {
   const p = g.P(ME);
   if (p.tpTo) { g.cancelTeleport(ME); hint('Teleport stopped', 1600); return; }   // tapping 🌀 while it charges stops it too
@@ -470,7 +543,6 @@ function updateTop() {
   const p = g.P(ME);
   if (g.mode === 'chill') gauges.set('treasure', p.treasures, null, 1);
   if (g.eco) { const bank = g.eco.bank(p); for (const k of ['ore', 'ice', 'gas', 'energy']) { const me = p[k] ?? 0, team = bank?.[k] ?? 0; gauges.set(k, me, team, team > 0 ? me / team : 0); } }
-  if (g.bld && !$('buildBar').hidden) { const h = buildPills(p, g.eco.bank(p)).replace(`data-kind="${buildKind}"`, `data-kind="${buildKind}" data-on`); if ($('buildBar').dataset.h !== h) { $('buildBar').dataset.h = h; $('buildBar').innerHTML = h; $('buildBar').querySelector('[data-on]')?.classList.add('on'); } }
   gauges.set('ships', p.reserve, null, 1 - (p.nextShips - g.T) / RULES.replenishS);
   gauges.check();
 }
@@ -570,12 +642,7 @@ const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'atta
 
 function tapMap(sx, sy) {
   const w = view.toWorld(sx, sy);
-  if (mode === 'build' && buildKind) {
-    const kind = buildKind, r = g.build(ME, kind, w.x, w.y);
-    hint(r.ok ? `${STRUCT[kind].name}: a convoy is on its way` : `${STRUCT[kind].name}: ${r.why}`, 2600);
-    if (r.ok) closeBuild();
-    return;
-  }
+  if (mode === 'build') { openBuild(w); return; }
   if (mode === 'teleport') {
     // Phex: "A" (the group comes along) - "its an implicit recall. delaying the teleport"
     const group = [...view.selected].filter((id) => g.F(id)?.state !== 'home');
@@ -1073,6 +1140,7 @@ function loop(now) {
       updateTracks();
       drawMini(now / 1000);
       updateRing(now / 1000);
+      updateBuild(now / 1000);
       updateBrk();
     });
     drawEdge(dt, now / 1000);
