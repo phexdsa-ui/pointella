@@ -1,0 +1,85 @@
+// Last Man Standing: the HUD as one part (Phex: "is the HUD a clear seperate testable part?").
+//
+// The HUD is everything over the map while you play. Its markup is in games/lms.html (#hud, #avatar, #cams,
+// #gauges, #chat ...), its look in games/lms/hud.css, its placing here, and its layout checks in
+// tests/test-lms-hud.html: every size, every state, nothing overlapping, all on screen, big enough to tap.
+//
+//   const hud = createHud()      makes the counters (gauges.js) and places what CSS can't
+//   hud.place()                  after a resize or a change of mode: the avatar frame level with the minimap,
+//                                the camera discs under it, the counters between the frame and the minimap
+//   hud.gauges                   the counters: set(key, me, team, fill), check(), fit()
+//   hudParts(doc)                every HUD part on screen now: [{ name, el, r }] (r: its box)
+//   hudAudit(doc)                what is wrong with them now: { overlap: ['a / b'], off: [...], small: [...] }
+import { createGauges } from './gauges.js';
+
+// the parts, by selector; each element found is one part. A part may only overlap the ones named in LAP.
+export const HUD_PARTS = [
+  ['top', '#clock, #teams > .pt-chip'],
+  ['counter', '#gauges .gg'],
+  ['avatar', '#cam-me'], ['name', '#avName'], ['avatar disc', '#cam-full, #cam-help'],
+  ['minimap', '#minimap'], ['minimap disc', '#sideTop .pt-disc'],
+  ['fleet', '#side .fl'],
+  ['skill', '#skills .pt-disc'],
+  ['camera disc', '#cams .pt-disc'],
+  ['chat', '#chatBar, #chat'],
+  ['ask', '#asks .ask'],
+];
+const LAP = new Set(['avatar|name']);   // the name pill lies across the frame's foot
+const TAP = new Set(['avatar disc', 'minimap disc', 'fleet', 'skill', 'camera disc', 'avatar']);
+
+export function createHud(doc = document) {
+  const $ = (id) => doc.getElementById(id);
+  const gauges = createGauges($('gauges'));
+  function place() {
+    // level with the minimap: in the corner on its side, under the top bar upright; the camera discs start under it
+    const mm = $('minimap').getBoundingClientRect(), av = $('avatar'), cams = $('cams');
+    if (!mm.height) return;
+    const top = Math.round(mm.top) + 'px';
+    if (av.style.top !== top) { av.style.top = top; requestAnimationFrame(() => gauges.fit()); }
+    const room = Math.max(0, Math.round(mm.bottom + 30 - cams.getBoundingClientRect().top + (parseFloat(cams.style.marginTop) || 0))) + 'px';
+    if (cams.style.marginTop !== room) cams.style.marginTop = room;
+  }
+  return { gauges, place };
+}
+
+const seen = (el) => {
+  if (!el.isConnected || el.closest('[hidden]')) return false;
+  const cs = getComputedStyle(el);
+  if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0;
+};
+// parts are rounded boxes (a disc is a box rounded all the way): two overlap when their boxes, shrunk by their
+// corner radius, are closer than the two radii together. So round discs on an arc may touch corners, not dots.
+const radius = (el, r) => { const v = getComputedStyle(el).borderTopLeftRadius, n = parseFloat(v) || 0; return Math.min(v.endsWith('%') ? n / 100 * r.width : n, r.width / 2, r.height / 2); };
+function gap(a, b) {
+  const ra = radius(a.el, a.r), rb = radius(b.el, b.r);
+  const dx = Math.max(0, Math.max(a.r.left + ra, b.r.left + rb) - Math.min(a.r.right - ra, b.r.right - rb));
+  const dy = Math.max(0, Math.max(a.r.top + ra, b.r.top + rb) - Math.min(a.r.bottom - ra, b.r.bottom - rb));
+  if (dx === 0 && dy === 0) {   // the inner boxes overlap: by how much
+    const ox = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), oy = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+    return -Math.min(ox, oy);
+  }
+  return Math.hypot(dx, dy) - ra - rb;
+}
+export function hudParts(doc = document) {
+  const out = [];
+  for (const [name, sel] of HUD_PARTS) for (const el of doc.querySelectorAll(sel)) if (seen(el)) out.push({ name, el, r: el.getBoundingClientRect(), id: el.id || el.dataset.k || el.dataset.icon || el.className });
+  return out;
+}
+export function hudAudit(doc = document, { tap = 30 } = {}) {
+  const win = doc.defaultView, W = win.innerWidth, H = win.innerHeight, parts = hudParts(doc);
+  const overlap = [], off = [], small = [];
+  for (const p of parts) {
+    const r = p.r;
+    if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) off.push(`${p.name} ${p.id}`);
+    if (TAP.has(p.name) && Math.min(r.width, r.height) < tap) small.push(`${p.name} ${p.id} ${Math.round(r.width)}x${Math.round(r.height)}`);
+  }
+  for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
+    const a = parts[i], b = parts[j];
+    if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+    if (LAP.has(`${a.name}|${b.name}`) || LAP.has(`${b.name}|${a.name}`)) continue;
+    if (gap(a, b) < -1) overlap.push(`${a.name} ${a.id} / ${b.name} ${b.id}`);
+  }
+  return { overlap, off, small, parts: parts.length };
+}

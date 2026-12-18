@@ -1,0 +1,257 @@
+/* Last Man Standing: the HUD (heads-up display): everything over the map while you play.
+   The top (clock, teams), the counters, the avatar frame, the minimap and the fleets, the skills, the camera
+   discs, the chat, the help asks, the fleet ring, the build bar, the galaxy's switch. Its markup is in
+   games/lms.html (#hud and its neighbours), its placing in games/lms/hud.js, its layout checks in
+   tests/test-lms-hud.html (every size, every state: nothing overlaps, all on screen, big enough to tap). */
+/* top: the clock, every team's points, your reserve */
+/* the HUD grid (Phex: "the help request is overlapping, we need a HUD grid"): every part has its own cell, nothing sits on another
+     top  top  top
+     left msg  right      msg: the hint; right: the minimap in the corner, your fleets under it
+     left asks right      asks: help asks, right of the camera discs
+     low  low  right      low: the chat line at the left, the skills in the middle of the screen
+   (upright: the chat line and the skills on a row each. Phex: "put the chat bottom left and the minimap top right") */
+#hud { position: fixed; inset: 0; pointer-events: none; display: grid; gap: 6px 10px;
+  /* the sides: right up to the edge (Phex drew the fleets onto it), the camera's hole may sit over a disc */
+  padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) 8px;
+  grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "top top right" "left msg right" "left asks right" "low low right"; }
+#hud > * { pointer-events: auto; min-width: 0; }
+@media (orientation: portrait) {
+  #hud { grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "top top top" "msg msg right" "left asks right" "chat chat chat" "low low low"; }
+}
+/* the right edge: minimap, then fleets; on a low screen there is no room under it, so it sits beside them */
+/* Phex's sketch: the minimap in the top right corner, ⌂ ⚡ All round its lower left, the fleets under it on the edge */
+#edgeR { --mm: 112px; position: relative; grid-area: right; justify-self: end; align-self: stretch; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none !important; }
+#edgeR > * { pointer-events: auto; flex: none; }
+#top { grid-area: top; display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; pointer-events: none !important; }
+#top .pt-chip { height: 28px; padding: 0 10px 0 8px; font-size: 13px; background: rgba(10, 14, 31, .88); }
+#top .res small { margin-left: 4px; font-size: 10px; color: var(--ink-muted); }
+/* chill: the build bar, one pill a structure with its cost (build-view.js) */
+#buildBar { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 5; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+  max-width: min(96vw, 760px); padding: 6px; border-radius: 22px; background: rgba(10, 14, 31, .92); border: 1px solid var(--rim); box-shadow: var(--lift); }
+#buildBar[hidden] { display: none; }
+/* 👤: your name, and the chill world's link to share (Phex: "a direct entry to the chill mode which can be shared") */
+/* the chill galaxy (?galaxy, docs/lms/galaxy.md): a full-screen view over the game */
+/* the galaxy sits where the map is, under the game's own HUD; only the skills switch (docs/lms/galaxy.md) */
+#galaxy { position: fixed; inset: 0; background: var(--night-900, #05070f); touch-action: none; }
+#galaxy[hidden] { display: none; }
+#galaxy canvas { position: absolute; inset: 0; display: block; }
+body:not([data-galaxy]) #skills .pt-disc.gk { display: none; }
+#cams #cam-galaxy.on { border-color: var(--mood-amber); box-shadow: 0 0 12px rgba(255, 209, 102, .55); }
+body[data-galaxy] #skills > :not(.gk), body[data-galaxy] #side, body[data-galaxy] #sideTop { display: none !important; }
+/* the game's map is not drawn while the galaxy is open: hide it, so nothing of it can show through on a phone */
+body[data-galaxy] #map, body[data-galaxy] #edge { visibility: hidden; }
+#skills .gk:disabled { opacity: .4; }
+#profile { position: absolute; left: 8px; top: calc(max(6px, env(safe-area-inset-top)) + 140px); z-index: 6; width: min(320px, 80vw); padding: 14px; display: grid; gap: 10px;
+  background: rgba(10, 14, 31, .96); border: 1px solid var(--rim); border-radius: 22px; box-shadow: var(--lift); text-align: left; }
+#profile[hidden] { display: none; }
+#profile .title { font: 400 16px var(--font-display); }
+#profile .netRow { margin: 0; }
+#profile .row { display: flex; gap: 8px; }
+#meShareBox { display: grid; gap: 6px; font-size: 13px; color: var(--ink-muted); }
+#meShareBox[hidden] { display: none; }
+#meLink { font-size: 11px; word-break: break-all; color: var(--ink); background: var(--night-800); padding: 6px 10px; border-radius: 12px; user-select: all; }
+#buildBar .bk { height: 32px; font-size: 12px; gap: 5px; }
+#buildBar .bk small { font-size: 10px; color: var(--ink-muted); }
+#buildBar .bk i { font-style: normal; font-size: 8px; margin-right: 1px; }
+#buildBar .bk.short { opacity: .45; }
+#buildBar .bk.on { border-color: var(--dot); box-shadow: var(--glow-dot); }
+#top .pt-chip.me { border-color: var(--dot); box-shadow: var(--glow-dot); }
+#top .pt-chip.out { opacity: .45; text-decoration: line-through; }
+#clock { font: 400 14px/1 var(--font-display); color: var(--dot-soft); min-width: 46px; text-align: center; }
+/* the counters: gauge rings between the avatar frame and the minimap (Phex picked B); gauges.js places and scales them */
+#gauges { position: fixed; pointer-events: none; z-index: 1; overflow: visible; }
+#gauges .gin { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; gap: 4px; align-items: center; transform-origin: 0 0; transition: transform .45s cubic-bezier(.3, .9, .3, 1); }
+#gauges .grow { display: flex; flex-wrap: nowrap; gap: 8px; white-space: nowrap; }
+#gauges .grow:empty { display: none; }
+#gauges .gg { display: inline-flex; align-items: center; gap: 5px; pointer-events: auto; }
+#gauges .gring { position: relative; width: 34px; height: 34px; flex: none; }
+#gauges .gring canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#gauges .gic { position: absolute; inset: 8px; }
+#gauges .gic canvas.di { width: 100%; height: 100%; display: block; }
+#gauges .gnum { display: grid; justify-items: end; line-height: 1; }
+#gauges .gnum b { font: 400 17px/1 var(--font-display); color: var(--c); font-variant-numeric: tabular-nums; letter-spacing: .3px; text-shadow: 0 0 8px color-mix(in srgb, var(--c) 40%, transparent); }
+#gauges .gnum small { font: 500 11px/1 var(--font-body, Fredoka), system-ui; color: var(--c); opacity: .7; margin-top: 2px; font-variant-numeric: tabular-nums; }
+#gauges .gnum small:empty { display: none; }
+#gauges.under .grow { gap: 6px; }
+#gauges.under .gg { flex-direction: column; align-items: flex-end; gap: 2px; }
+#gauges.under .gring { align-self: center; }
+
+/* the sidebar: your five fleets, on the right. No panel round it (Phex: "that sideframe ... needs a solution"):
+   the discs float on the map edge like the camera discs on the left. A fleet's own ⚡ and ⤺ are in its ring. */
+#side { margin: auto 0; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none !important; }
+#side > * { pointer-events: auto; }
+#side .row { display: flex; }
+#side .fl { position: relative; width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--rim-strong);
+  background: rgba(18, 24, 48, .78); color: var(--ink); padding: 0; display: grid; place-items: center; cursor: pointer; touch-action: none; }
+#side .fl .ic { font-size: 15px; line-height: 1; margin-top: -14px; }
+#side .fl .n { position: absolute; bottom: 7px; left: 0; right: 0; font: 400 12px/1 var(--font-display); }
+#side .fl .no { position: absolute; top: -3px; left: -3px; width: 16px; height: 16px; border-radius: 50%; background: var(--night-800);
+  border: 1px solid var(--rim-strong); font: 600 10px/14px var(--font-text); color: var(--ink-muted); }
+#side .fl.sel { border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); }
+#side .fl[data-state=battle], #side .fl[data-state=monster] { border-color: var(--bad); }
+#side .fl.fast { box-shadow: 0 0 10px var(--mood-amber); }
+#side .fl.empty { opacity: .45; }
+/* what the fleet does, as a dot on the rim instead of a word: none at home */
+#side .st { position: absolute; bottom: -3px; right: -3px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--night-800); background: transparent; }
+#side .fl[data-state=move] .st { background: var(--dot); box-shadow: var(--glow-dot); }
+#side .fl[data-state=hold] .st { background: var(--dot-soft); }
+#side .fl[data-state=battle] .st, #side .fl[data-state=monster] .st { background: var(--bad); }
+#side .fl[data-state=retreat] .st { background: var(--mood-lilac); }
+#side .fl[data-state=home] .st { display: none; }
+#sideTop { position: absolute; top: 0; right: 0; width: var(--mm); height: var(--mm); pointer-events: none !important; }
+#sideTop .pt-disc { position: absolute; width: 34px; height: 34px; font-size: 15px; background: rgba(18, 24, 48, .78); pointer-events: auto;
+  --d: calc(var(--mm) / 2 + 21px); left: calc(50% + cos(var(--a)) * var(--d) - 17px); top: calc(50% - sin(var(--a)) * var(--d) - 17px); }
+#homeAll { --a: 190deg; } #boostAll { --a: 222deg; } #all { --a: 254deg; }
+#all { font: 400 11px/1 var(--font-display) !important; }
+#all.on { color: #fff; }
+#boostAll[disabled] { opacity: .35; }
+@media (max-height: 420px) { #side { gap: 6px; } #side .fl { width: 44px; height: 44px; } }
+@media (max-height: 380px) { #side .fl { width: 40px; height: 40px; } #side .fl .n { bottom: 5px; } }
+/* dot icons on the buttons (games/lms/icons.js) */
+canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
+#skills .pt-disc, #cams .pt-disc, #sideTop .pt-disc { display: grid; place-items: center; }
+#skills .pt-disc canvas.di { width: 28px; height: 28px; margin-top: -6px; }
+#fring .pt-disc canvas.di { width: 26px; height: 26px; }
+#side .fl .ic { display: block; width: 22px; height: 22px; }
+#side .fl .ic canvas.di { width: 100%; height: 100%; }
+#cam-full.on { background: var(--night-600); border-color: var(--dot); box-shadow: var(--glow-dot); }
+/* a fleet's ring: brand discs round it on a halo of drifting dots */
+/* ✸ on a shielded enemy mothership: tap to break its shield */
+#brk { position: fixed; left: 0; top: 0; z-index: 4; width: 52px; height: 52px; margin: -26px 0 0 -26px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-color: var(--mood-coral); box-shadow: 0 0 16px rgba(255, 123, 84, .5); animation: fring-pop .28s cubic-bezier(.2, 1.2, .5, 1) backwards; }
+#brk[hidden] { display: none; }
+#brk[disabled] { opacity: .55; box-shadow: none; }
+#brk canvas.di { width: 26px; height: 26px; }
+#brk span { font: 500 8.5px/1 var(--font-text); color: var(--ink-muted); margin-top: 1px; }
+#fring { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 4; }
+#fring[hidden] { display: none; }
+#fring .halo { position: absolute; left: -106px; top: -106px; width: 212px; height: 212px; pointer-events: none; }
+#fring .mid { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  font: 400 13px/1 var(--font-display); color: var(--ink); border: 1.5px solid var(--dot); box-shadow: var(--glow-dot); background: rgba(10, 14, 31, .9); pointer-events: none; }
+#fring .pt-disc { position: absolute; left: calc(var(--x) * 66px - 23px); top: calc(var(--y) * 66px - 23px); width: 46px; height: 46px; padding: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(27, 38, 71, .94);
+  animation: fring-pop .28s cubic-bezier(.2, 1.2, .5, 1) backwards; }
+#fring .pt-disc b { font-size: 17px; line-height: 18px; font-weight: normal; }
+#fring .pt-disc span { font: 500 8.5px/1 var(--font-text); color: var(--ink-muted); margin-top: 1px; white-space: nowrap; }
+#fring .pt-disc.on { border-color: var(--dot); box-shadow: var(--glow-dot); }
+#fring .pt-disc[disabled] { opacity: .35; }
+#fring .pt-disc.outer { left: calc(var(--x) * 128px - 23px); top: calc(var(--y) * 128px - 23px); background: rgba(10, 14, 31, .94); }
+@keyframes fring-pop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+.cd { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(rgba(5, 7, 15, .72) calc(var(--left, 0) * 1turn), transparent 0); }
+
+/* the skills along the bottom */
+/* Phex: the skills to the right, next to the fleets; the chat line takes 2/5 at the left */
+#skills { grid-area: low; grid-column: 1 / 3; justify-self: end; align-self: end; display: flex; gap: 6px; max-width: 100%;
+  padding: 6px; border-radius: var(--radius-round); background: rgba(10, 14, 31, .88); border: 1px solid var(--rim); box-shadow: var(--lift); }
+#skills .pt-disc { width: 44px; height: 44px; font-size: 19px; position: relative; overflow: hidden; }
+#skills .pt-disc small { position: absolute; bottom: 3px; left: 0; right: 0; font: 400 9px/1 var(--font-display); color: var(--ink-muted); }
+#skills .pt-disc.used { opacity: .3; }
+#skills .pt-disc.live { border-color: var(--mood-amber); box-shadow: 0 0 14px rgba(255, 209, 102, .5); }
+#skills .pt-disc .gold { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--fill, 0) * 100%); pointer-events: none;
+  background: linear-gradient(to top, rgba(255, 209, 102, .95), rgba(255, 209, 102, .6)); box-shadow: 0 -1px 6px rgba(255, 209, 102, .8); transition: height .25s linear; }
+#skills .pt-disc canvas.di, #skills .pt-disc small { position: relative; z-index: 1; }
+#skills .pt-disc small { position: absolute; }
+
+#hint { grid-area: msg; justify-self: center; align-self: start; pointer-events: none !important;
+  opacity: 0; transition: opacity .2s; max-width: 100%; text-align: center; }
+#hint.on { opacity: 1; }
+#asks { grid-area: asks; justify-self: start; align-self: start; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; max-height: 100%; overflow: hidden; }
+#hud > #asks:empty { pointer-events: none; }
+/* the camera, on the left: your station, the last ask */
+#cams { grid-area: left; justify-self: start; align-self: center; display: flex; flex-direction: column; gap: 8px; }
+#cams .pt-disc { width: 44px; height: 44px; font-size: 19px; background: rgba(10, 14, 31, .88); }
+#cams .pt-disc[hidden] { display: none; }
+/* you: a rounded tile the size of the minimap in the top left corner, your name on a pill across its foot, ⛶ and ? on
+   an arc round its lower right, as ⌂ ⚡ All round the minimap (Phex picked A, "Avatar frame" mock). JS puts its top level with the minimap's. */
+#avatar { --av: 112px; position: fixed; left: 8px; top: max(6px, env(safe-area-inset-top)); width: var(--av); height: var(--av); pointer-events: none; z-index: 1; }
+@media (max-width: 560px), (max-height: 420px) { #avatar { --av: 96px; } }
+#avatar > * { pointer-events: auto; }
+#cam-me { position: absolute; inset: 0; padding: 0; border-radius: 30px; overflow: hidden; border: 2.5px solid var(--dot); box-shadow: var(--glow-dot); background: var(--night-800); cursor: pointer; }
+#cam-me img, #cam-me canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+#cam-me img:not([src]), #cam-me img[src=""] { display: none; }
+#avName { position: absolute; left: 0; bottom: -11px; max-width: calc(var(--av) - 26px); box-sizing: border-box; height: 22px; padding: 0 9px; display: block; line-height: 19px; border-radius: 999px;   /* clear of ? (Phex's phone: a long name ran under it) */
+  background: rgba(10, 14, 31, .92); border: 1.5px solid var(--dot); font: 400 11px/1 var(--font-display); letter-spacing: .3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; pointer-events: none; }
+#avatar .pt-disc.av { position: absolute; width: 34px; height: 34px; font-size: 15px; background: rgba(18, 24, 48, .78); display: grid; place-items: center;
+  --d: calc(var(--av) / 2 + 30px);   /* clear of the frame's rounded corner (the HUD test measures it) */ left: calc(50% + cos(var(--a)) * var(--d) - 17px); top: calc(50% - sin(var(--a)) * var(--d) - 17px); }
+#avatar .pt-disc.av canvas.di { width: 22px; height: 22px; }
+#cam-full { --a: -12deg; } #cam-help { --a: -44deg; font: 400 16px/1 var(--font-display) !important; }
+#cams { margin-top: calc(var(--av-room, 0px)); }
+@media (max-height: 420px) { #cams .pt-disc { width: 40px; height: 40px; font-size: 17px; } }
+/* the chat: one line at the bottom left, beside the skills (upright, or narrow: above them). Open, it grows up from there */
+#chat, #chatBar { justify-self: start; align-self: end; box-sizing: border-box; }
+#chatBar { grid-area: low; grid-column: 1 / 3; width: min(40vw, 100% - 370px); }
+/* open, it sits in the bottom left corner too (Phex), right of the camera discs, as wide as the line */
+/* the open chat sits where the chat line is, at the bottom: on an upright phone in the line's grid row, full width,
+   and the HUD above makes room; on its side chat.js places it beside the camera discs and it grows up */
+#chat { position: fixed; left: 8px; bottom: max(8px, env(safe-area-inset-bottom)); width: min(40vw, 100% - 370px); z-index: 2; }
+#hud:has(#chat:not([hidden])) #asks { justify-self: end; }   /* the asks step aside */
+#chat { max-height: min(45vh, 260px); display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 18px; background: rgba(10, 14, 31, .92); border: 1px solid var(--rim); box-shadow: var(--lift); }
+#chat[hidden] { display: none; }
+/* text at the left, everything to press at the right edge */
+#chat .bar, #chat form { display: flex; align-items: center; gap: 6px; flex: none; }
+#chat .title { flex: 1; min-width: 0; padding-left: 4px; text-align: left; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chat form[hidden], #chat .lines[hidden], #chat .pt-chip[hidden] { display: none; }
+#chat .pt-chip { flex: none; height: 28px; padding: 0 10px; font-size: 13px; color: var(--ink-muted); cursor: pointer; }
+#chat .pt-chip.on { color: var(--ink); border-color: var(--dot); }
+#chat form .pt-chip { height: 32px; }
+#chat input { flex: 1; min-width: 0; height: 32px; padding: 0 12px; box-sizing: border-box; border-radius: var(--radius-round); border: 1px solid var(--rim-strong); background: var(--night-800);
+  color: var(--ink); font: 500 14px/1 var(--font-text); user-select: text; -webkit-user-select: text; touch-action: auto; }
+#chat input:focus { outline: none; border-color: var(--dot); }
+#chat .lines { overflow-y: auto; min-height: 60px; padding-left: 4px; text-align: left; touch-action: pan-y; }
+#chat .lines > div, #chatBar { display: flex; gap: 6px; align-items: baseline; padding: 2px 0; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
+#chat .lines:not([hidden]) { display: flex; flex-direction: column; }
+#chat .lines > div { flex: none; }
+#chat .lines > div:first-child { margin-top: auto; }   /* a few lines sit at the bottom, by the text field */
+#chat .lines i { flex: none; font: 400 10px/1.3 var(--font-display); color: var(--ink-muted); min-width: 30px; }
+#chat .pt-mood, #chatBar .pt-mood { flex: none; }
+#chat .lines .loc { flex: none; align-self: center; margin-left: auto; width: 24px; height: 24px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+  border: 1px solid var(--rim-strong); background: var(--night-800); cursor: pointer; }
+#chat .lines .loc canvas.di { width: 18px; height: 18px; }
+#chatBar { position: relative; height: 30px; align-items: center; padding: 0 12px; border-radius: var(--radius-round); background: rgba(10, 14, 31, .88); border: 1px solid var(--rim);
+  color: var(--ink); font-family: var(--font-text); text-align: left; cursor: pointer; }
+#chatBar[hidden] { display: none; }
+#chatBar > span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chatBar.new { border-color: var(--dot); box-shadow: var(--glow-dot); }
+@media (orientation: portrait) { #chatBar { grid-area: chat; width: 100%; } #skills { grid-column: 1 / -1; justify-self: center; } #chat { grid-area: chat; position: static; width: 100% !important; max-height: min(40vh, 300px); }
+  @media (max-height: 700px) { #chat { grid-column: 1 / 3; max-height: 30vh; } }   /* short phones: the fleets keep their column (choice) */
+  #hud:has(#chat:not([hidden])) #asks { justify-self: start; } #hud:has(#chat:not([hidden])) #cams { align-self: start; } }
+/* an upright phone with the chat open: the camera discs need two columns to stay off it */
+/* only then: with the chat closed they stay one column (Phex: "any reason why the buttons are in 2 columns in portrait?") */
+@media (orientation: portrait) and (max-height: 820px) { #hud:has(#chat:not([hidden])) #cams { display: grid; grid-template-columns: auto auto; } }
+/* a newer build of the app: Pointella's speech bubble under the top bar (games/dice-update.js) */
+#upd { position: fixed; left: calc(50% - min(160px, 50vw - 8px)); top: calc(max(6px, env(safe-area-inset-top)) + 40px); width: min(320px, calc(100vw - 16px)); z-index: 6; --ub-tail: 50%; }
+/* the screen's edge: red flashes while your mothership is attacked, lava once it is destroyed */
+#edge { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#edge[hidden] { display: none; }
+/* the minimap, top right */
+#minimap { width: 112px; height: 112px;
+  border-radius: 50%; background: rgba(10, 14, 31, .82); border: 1px solid var(--rim); box-shadow: var(--lift); touch-action: none; cursor: pointer; }
+#minimap { width: var(--mm); height: var(--mm); }
+@media (max-width: 560px), (max-height: 420px) { #edgeR { --mm: 96px; } }
+/* ⚡ on each flying fleet's track: its number and when it gets there */
+#tracks { position: fixed; inset: 0; pointer-events: none; }
+.trk { position: absolute; left: 0; top: 0; pointer-events: auto; height: 30px; min-width: 30px; padding: 0 8px 0 4px; border-radius: 15px;
+  display: flex; align-items: center; gap: 3px; border: 1.5px solid var(--dot); background: rgba(10, 14, 31, .9); color: var(--ink);
+  box-shadow: var(--glow-dot); font: 500 12px/1 var(--font-text); overflow: hidden; cursor: pointer; }
+.trk[hidden] { display: none; }
+.trk .bz { font-size: 14px; color: var(--mood-amber); }
+.trk b { font: 400 12px/1 var(--font-display); }
+.trk i { font-style: normal; color: var(--ink-muted); font-size: 11px; }
+.trk .cd { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(5, 7, 15, .65) calc(var(--left, 0) * 100%), transparent 0); }
+.trk.on { border-color: var(--mood-amber); box-shadow: 0 0 12px rgba(255, 209, 102, .55); }
+.trk.wait .bz { opacity: .4; }
+/* a help ask: the mothership at stake, small, with 🛡 or ⚔, and 🎯 to look there and mark him */
+#asks .ask { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: var(--radius-round);
+  background: rgba(10, 14, 31, .88); border: 1px solid var(--rim); box-shadow: var(--lift); }
+#asks .ask.marked { border-color: var(--mood-amber); box-shadow: 0 0 14px rgba(255, 209, 102, .45); }
+#asks .who { position: relative; width: 34px; height: 34px; border-radius: 50%; background: var(--night-700); display: grid; place-items: center; }
+#asks .who canvas { width: 22px; height: 22px; }
+#asks .who b { position: absolute; right: -3px; bottom: -3px; font-size: 11px; line-height: 1; }
+#asks .look { width: 34px; height: 34px; font-size: 16px; display: grid; place-items: center; }
+#asks .look canvas.di { width: 22px; height: 22px; }
+#asks .far { font: 400 12px/1 var(--font-display); color: var(--mood-amber); padding-right: 6px; }
+#asks .far:empty { display: none; }
+
