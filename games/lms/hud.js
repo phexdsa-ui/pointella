@@ -50,6 +50,10 @@ export function createHud(doc = document) {
     // browser measure the HUD afresh, and nothing stays pinned to an old height for the other parts to measure
     hudEl.style.height = Math.round(window.innerHeight) + 'px'; void hudEl.offsetHeight;
     hudEl.style.height = ''; void hudEl.offsetHeight;
+    // after PR 223 Phex's phone still showed the discs cut off half way: laid out right but painted only down to the
+    // old height. Taking the HUD out of the page and back in one go (no frame drawn between) makes the browser
+    // paint all of it again. Not while its text field has the keyboard: that would take the focus away.
+    if (!hudEl.contains(doc.activeElement)) { hudEl.style.display = 'none'; void hudEl.offsetHeight; hudEl.style.display = ''; }
     place(); gauges.fit();
   }
   let timers = [];

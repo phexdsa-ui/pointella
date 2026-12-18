@@ -200,6 +200,13 @@ while building, open to change; Phex has not confirmed these).
   room beside them.
 - A **touch anywhere else closes the open chat** (Phex: "in game text view should collapse as soon as one
   clicks / touches elsewhere"); the touch still does its own job there.
+- **A text not sent yet** stays when the chat closes: the text field with Send and the newest chat line
+  over it (Phex: "when i enter a text and decide to not send it yet, it shall be shown with the send button
+  + 1 line of actual chat"). A tap on that line opens the whole chat; Send, or emptying the field, goes
+  back to the one line bar.
+- **Typing on its side**: the keyboard leaves a strip, and the whole chat fills it, over the rest of the HUD,
+  its text field just above the keyboard (Phex: "the open chat window can overlay things and be larger").
+  The open chat is also taller on its side now (up to 60% of the height, 360 px).
 - 🛰 flies the camera to your mothership with no "Your mothership" pop-up (Phex: "useless").
 - Fleet discs (Phex): a tap adds the fleet to the group and focuses it, a
   second quick tap takes it out, and a long tap selects only that fleet. Your

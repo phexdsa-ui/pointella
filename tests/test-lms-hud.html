@@ -89,6 +89,51 @@ try {
       const a = L.hudAudit(d);
       check('after the keyboard: nothing overlaps, all on screen', !a.overlap.length && !a.off.length, say(a));
     }
+    section('the chat: a text not sent yet stays, with Send and one line (Phex)');
+    { const chat = d.getElementById('chat'), bar = d.getElementById('chatBar'), input = chat.querySelector('input');
+      await size(fr, 844, 390);
+      L.chat.news('first line', L.g.P(L.ME).team); L.chat.news('newest line', L.g.P(L.ME).team);
+      L.chat.toggle(true); await wait(100);
+      input.value = 'see you at the'; input.dispatchEvent(new w.Event('input', { bubbles: true }));
+      await tap(d.getElementById('map'), { at: { x: 420, y: 150 } }); await wait(150);
+      const lines = [...chat.querySelectorAll('.lines:not([hidden]) > div')].filter((x) => x.offsetParent);
+      check('a tap elsewhere with a text not sent: the text and Send stay, the one line chat bar does not show', !chat.hidden && !!input.offsetParent && !!chat.querySelector('form button').offsetParent && bar.hidden && input.value === 'see you at the');
+      check('…with one line of the chat over it, the newest', lines.length === 1 && /newest line/.test(lines[0].textContent), lines.map((x) => x.textContent).join(' | '));
+      check('…and no tabs or title', !chat.querySelector('.bar').offsetParent);
+      check('…and it is small: one line and the text field', chat.getBoundingClientRect().height < 110, chat.getBoundingClientRect().height);
+      let a = L.hudAudit(d);
+      check('…clear of the other parts', !a.overlap.length && !a.off.length, say(a));
+      await tap(lines[0]); await wait(150);
+      check('a tap on that line opens the whole chat again, the text still there', !chat.classList.contains('draft') && !!chat.querySelector('.bar').offsetParent && input.value === 'see you at the');
+      chat.querySelector('#chatClose').click(); await wait(100);
+      check('▾ with a text not sent: back to the text, Send and one line', chat.classList.contains('draft') && !chat.hidden);
+      chat.querySelector('form button').click(); await wait(150);
+      check('Send there sends it and the chat goes back to its one line bar', chat.hidden && !bar.hidden && input.value === '', `${chat.hidden} ${bar.hidden} "${input.value}"`);
+      L.chat.toggle(true); input.value = 'later'; L.chat.toggle(false);
+      input.value = ''; input.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(50);
+      check('an emptied text: back to the one line bar', chat.hidden && !bar.hidden);
+    }
+    section('the chat with the keyboard, on its side: open, close, open again (Phex: "still pretty instable")');
+    { const chat = d.getElementById('chat'), input = chat.querySelector('input'), real = Object.getOwnPropertyDescriptor(w, 'visualViewport');
+      const box = (id) => d.getElementById(id).getBoundingClientRect(), apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+      await size(fr, 844, 390);
+      for (const round of [1, 2]) {
+        L.chat.toggle(true); await wait(100);
+        // the keyboard: it covers all but the top 170 px (the page itself keeps its height, as on the phone)
+        Object.defineProperty(w, 'visualViewport', { configurable: true, value: { width: 844, height: 170, offsetTop: 0, offsetLeft: 0, scale: 1, addEventListener() {}, removeEventListener() {} } });
+        input.focus(); w.dispatchEvent(new w.Event('resize')); await wait(100);
+        const c = box('chat'), f = input.getBoundingClientRect();
+        check(`round ${round}, keyboard up: the text field shows above the keyboard`, !chat.hidden && f.height > 0 && f.bottom <= 170 + 1 && f.top >= 0, `${f.top | 0}-${f.bottom | 0}`);
+        check(`round ${round}, keyboard up: the whole chat fills the strip above the keyboard, over the rest (Phex: "can overlay things and be larger")`, chat.classList.contains('typing') && c.top >= 0 && c.bottom <= 171 && c.height > 120 && c.width > 600 && !!chat.querySelector('.bar').offsetParent, `${c.top | 0}-${c.bottom | 0} ${c.width | 0}`);
+        check(`round ${round}, keyboard up: its tabs and lines show`, [...chat.querySelectorAll('.lines:not([hidden]) > div')].filter((x) => x.offsetParent).length >= 1);
+        // the keyboard goes
+        if (real) Object.defineProperty(w, 'visualViewport', real); else delete w.visualViewport;
+        input.blur(); w.dispatchEvent(new w.Event('resize')); await wait(900);
+        const a = L.hudAudit(d), c2 = box('chat');
+        check(`round ${round}, keyboard down: the whole chat back at the bottom left, nothing overlaps`, !chat.hidden && !chat.classList.contains('typing') && !!chat.querySelector('.bar').offsetParent && c2.bottom > 390 - 20 && !a.overlap.length && !a.off.length, `${c2.top | 0}-${c2.bottom | 0} ${say(a)}`);
+        L.chat.toggle(false); await wait(100);
+      }
+    }
     section('chill, a long name and big numbers');
     const p = L.g.P(L.ME), keep = { name: p.name, ore: p.ore, ice: p.ice, gas: p.gas, energy: p.energy, reserve: p.reserve };
     p.name = 'Phex aka Demonstrator of Dots';
