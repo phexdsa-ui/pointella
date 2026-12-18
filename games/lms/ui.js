@@ -60,11 +60,12 @@ let teamSize = Math.max(RULES.minTeam, Math.min(RULES.maxTeam, teamAsked === 'pl
 // monsters and treasures". Offline you are alone in it: every other seat is empty.
 let gameMode = q.get('mode') === 'chill' ? 'chill' : 'battle';
 let battleSize = teamSize;   // the Setup's size for battle; chill is one world size for all
-function newGame(seed, setup = SETUP, size = teamSize, gm = gameMode) {
+// more: more for createGame (the galaxy: { galaxy: { gal, here } }, so a system plays its zone offline too)
+function newGame(seed, setup = SETUP, size = teamSize, gm = gameMode, more = {}) {
   if (gm === 'chill') size = RULES.chillTeam; else battleSize = size;
   seedNow = seed; teamSize = size; gameMode = gm; ME = 0;
   const players = gm === 'chill' ? defaultPlayers(size).map((p, i) => ({ ...p, bot: false, away: i !== 0 })) : undefined;
-  g = createGame({ seed, setup, teamSize: size, mode: gm, players });
+  g = createGame({ seed, setup, teamSize: size, mode: gm, players, ...more });
   bots = createBots(g);
   showGame();
 }
@@ -1517,7 +1518,7 @@ if (q.has('galaxy')) {
     // online (step 2): the jump goes to the server, which puts you in that system's match (Phex: "for now the
     // server is in "exploration phase". meaning players can teleport anywhere as they like for free")
     if (net?.gal) { const r = g.jump(ME, s.id); if (!r.ok) { hint(r.why, 3000); return; } closeGal(); hint(`Jumping to ${s.name}…`, 3000); return; }
-    galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill'); $('start').hidden = true; g.begin(); running = true; updateTop(); updateSkills();
+    galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: s.id, explore: true } }); $('start').hidden = true; g.begin(); running = true; updateTop(); updateSkills();
     hint(`${s.name}: ${s.heart ? 'the Heart' : s.zone === 'core' ? 'in the core' : 'a ' + s.zone + ' system'}`); });
   // a tap on the minimap goes back to the system you are in
   $('minimap').addEventListener('pointerdown', (e) => { if (galView.isOpen) { e.stopPropagation(); closeGal(); } }, true);
@@ -1541,7 +1542,7 @@ if (q.has('galaxy')) {
   galHere = galView.home; galView.version(verText); openGal();
   if (SERVER) { autoGalaxy = true; setTimeout(openNet, 400); }   // a moment for a test page to put its made-up socket in
   // you start in your home system, playing: the start screen would cover 🌌 (Phex: "i cant hit the galaxy button")
-  if (!$('start').hidden) { newGame(galaxy.systems[galHere].seed, false, teamSize, 'chill'); $('start').hidden = true; g.begin(); running = true; }
+  if (!$('start').hidden) { newGame(galaxy.systems[galHere].seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: galHere, explore: true } }); $('start').hidden = true; g.begin(); running = true; }
 }
 updateTop(); updateSkills();
 if (TEST) {

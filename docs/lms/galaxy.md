@@ -44,7 +44,8 @@ and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
 1. **The galaxy and its view, offline** (built).
 2. **Online**: a match per awake system, jumping, the galaxy on phones,
    discovery (built, below).
-3. Zones: the barriers, rare resources, the systems' variety in play.
+3. Zones: their dangers and rare resources (3a, built, below); the barriers
+   (3b); the systems' star kinds and layouts in play.
 4. The core: ancient structures, battles, the threat level and the vault.
 5. Keeping it: sealed copies on phones.
 6. Progression: the week-long upgrade path to level 15.
@@ -222,6 +223,42 @@ and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
 - Messages: VERSION 11.11, RULES_VERSION 11 (discovery: 12.12). New: `galaxy`, `jump` (a cmd),
   `where` (people per system), `galcopy`, `want` with `galaxy`, `found`
   (a team's new system), and `found` in a galaxy start (the team's list).
+
+## Zones in play (step 3a)
+
+Code: `games/lms/zones.js` (`playOf(system)`, `dangerOf`), hooks in `rules.js`
+(monsters), `pirates.js` (raids), `economy.js` (deposits). Tests:
+`tests/test-lms-zones.html`. RULES_VERSION 14.
+
+- **Phex's plan**: rim safe, no pirates; outer arms as today's chill world;
+  inner arms pirates 2x, monsters 1.5x, crystal; core antimatter (battles
+  there are step 4). The numbers below are **choice**.
+
+| Zone | Monsters | Pirate raids | Rare deposits |
+| --- | --- | --- | --- |
+| Rim | as chill | none | none |
+| Outer arms | as chill | as chill | none |
+| Inner arms | 1.5x tough and hard-hitting | 2x as often | 2 crystal |
+| Core | 2x, and a quarter more of them | 2x, one pirate more each | 2 crystal, 2 antimatter |
+
+- **Specials** (**choice**): pirate haven: raids twice as often again, one
+  pirate more; monster nest: half as many monsters again; ship graveyard:
+  three more ore deposits (salvage) in the outer reaches; comet storm: two
+  more ice deposits and one of energy on the comet; ancient ruin: a crystal
+  cache, even out on the rim; wormhole: nothing yet (a free way out comes
+  with the portals).
+- **Crystal** (mint) rides the planets, **antimatter** (rose) sits close to
+  the sun inside its corona. They are mined like the rest (a tenth to the
+  team), fill again slowly (crystal 120, 0.3 a second; antimatter 60, 0.15),
+  and come along on a jump. What they buy comes with the barriers and the
+  core (steps 3b, 4). The counters at the top don't show them yet: that's
+  the HUD's part (`gauges.js`).
+- The galaxy map says what a picked system holds, in amber under its lanes
+  line: "safe: no pirates", "monsters 1.5x · pirates 2x · crystal".
+- Offline (`?galaxy` with no server), your home and Jump there also play the
+  system's zone.
+- The systems' star kind and layout don't change the world yet (**choice**:
+  later).
 
 ## Later steps: what the plan holds
 

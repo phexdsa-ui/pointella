@@ -13,6 +13,7 @@
 import { BRAND } from '../../ui/brand.js';
 import { BARRIERS, ZONES, STARS, LAYOUTS, SPECIALS, armAngle, ARMS } from './galaxy.js';
 import { TEAMS } from './rules.js';
+import { dangerOf } from './zones.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
 // the stars keep their own colours (game world, not UI)
@@ -149,7 +150,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     const [hx, hy] = at(here); cx.fillStyle = TEAMS[team].color; cx.fillText(people.get(here) > 1 ? `You +${people.get(here) - 1}` : 'You', hx, hy - Math.max(16 + 2 * big, R + 8));
     if (picked >= 0) { const [px, py] = at(picked), ps = gal.systems[picked], y0 = py + Math.max(26 + 2 * big, starR(ps) * 2 + 20);
       cx.font = `400 14px ${BRAND.font.display}`; cx.fillStyle = C.ink; cx.fillText(nameOf(ps), px, y0);
-      cx.font = `400 12px ${BRAND.font.text}`; cx.fillStyle = C['ink-muted']; cx.fillText(about(ps), px, y0 + 16); cx.fillText(lanesFromHome(picked), px, y0 + 31); }
+      cx.font = `400 12px ${BRAND.font.text}`; cx.fillStyle = C['ink-muted']; cx.fillText(about(ps), px, y0 + 16); cx.fillText(lanesFromHome(picked), px, y0 + 31);
+      const dz = isKnown(picked) ? dangerOf(ps) : ''; if (dz) { cx.fillStyle = C['mood-amber']; cx.fillText(dz, px, y0 + 46); } }   // step 3: what its zone holds
     if (ver) {   // under the minimap, right-aligned, in two short lines: clear of the skills and the chat (Phex's phone)
       const mm = document.getElementById('minimap')?.getBoundingClientRect(), parts = ver.split(' · '), x = mm?.width ? mm.right : W - 8, y = mm?.width ? mm.bottom + 16 : 20;
       cx.font = `400 10px ${BRAND.font.text}`; cx.textAlign = 'right'; cx.fillStyle = C['mood-amber']; cx.globalAlpha = 0.7;
@@ -191,7 +193,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     version(t) { ver = t; },
     get ver() { return ver; },
     // what the map says under the picked system (drawn on the canvas, no card)
-    get caption() { if (picked < 0) return null; const s = gal.systems[picked]; return { name: nameOf(s), about: about(s), lanes: lanesFromHome(picked) }; },
+    get caption() { if (picked < 0) return null; const s = gal.systems[picked]; return { danger: isKnown(s.id) ? dangerOf(s) : '', name: nameOf(s), about: about(s), lanes: lanesFromHome(picked) }; },
     goHome() { const s = gal.systems[home]; fly(s.x, s.y, Math.max(cam.z, 6)); pick(home); },
     whole() { fly(0, 0, 1); },
     showRoute() { if (picked >= 0 && picked !== here) route = gal.path(here, picked); return route; },

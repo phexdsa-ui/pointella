@@ -12,8 +12,9 @@ import { ECO } from './economy.js';
 
 const C = BRAND.color;
 const TAU = Math.PI * 2;
-export const RES_COLOUR = Object.freeze({ ore: C['mood-amber'], ice: C['mood-sky'], gas: C['mood-lilac'], energy: C['mood-coral'] });
-export const RES_NAME = Object.freeze({ ore: 'ore', ice: 'ice', gas: 'gas', energy: 'energy' });
+// crystal mint, antimatter rose: the galaxy's rare ones (choice)
+export const RES_COLOUR = Object.freeze({ ore: C['mood-amber'], ice: C['mood-sky'], gas: C['mood-lilac'], energy: C['mood-coral'], crystal: C['mood-mint'], antimatter: C['mood-rose'] });
+export const RES_NAME = Object.freeze({ ore: 'ore', ice: 'ice', gas: 'gas', energy: 'energy', crystal: 'crystal', antimatter: 'antimatter' });
 const hex = (h) => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
 const rgba = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${Math.max(0, Math.min(1, a))})`;
 const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };

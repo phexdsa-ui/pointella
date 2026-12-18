@@ -60,8 +60,8 @@ export function sum(g) {
   let h = 2166136261;
   const add = (v) => { h = Math.imul(h ^ (Math.round(v) | 0), 16777619); };
   for (const p of g.players) { add(p.x); add(p.y); add(p.points); add(p.reserve); add(p.hull); }
-  for (const p of g.players) if (p.energy !== undefined) { add(p.energy); add(p.ore); add(p.ice); add(p.gas); }
-  for (const b of g.banks ?? []) { add(b.energy); add(b.ore); add(b.ice); add(b.gas); }
+  for (const p of g.players) if (p.energy !== undefined) { add(p.energy); add(p.ore); add(p.ice); add(p.gas); add(p.crystal ?? 0); add(p.antimatter ?? 0); }
+  for (const b of g.banks ?? []) { add(b.energy); add(b.ore); add(b.ice); add(b.gas); add(b.crystal ?? 0); add(b.antimatter ?? 0); }
   for (const s of g.structs ?? []) { add(s.x); add(s.y); add(s.hp); add(s.built ? 1 : 0); }
   for (const h of g.haulers ?? []) { add(h.x); add(h.y); }
   for (const p of g.pirates ?? []) { add(p.x); add(p.y); add(p.hp); }
