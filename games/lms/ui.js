@@ -1168,7 +1168,9 @@ const netName = () => { const n = $('netName').value.trim(); try { localStorage.
 function openNet() {
   if (conn || !SERVER) return;
   $('netSay').textContent = 'Connecting… the server may have to wake up first: up to a minute';
-  conn = createNet({ url: SERVER, onSay: netSay,
+  // ?galaxy: quiet, the connection shows on 🌌 and on the galaxy map instead of a pill every few seconds
+  // (Phex: "that needs a better solution")
+  conn = createNet({ url: SERVER, onSay: netSay, quiet: !!galaxy, onStatus: (st) => galStatus(st),
     onLobby(matches, chill) {
       // the one chill world (Phex: "just join and be there"), when the server has it
       $('netChill').hidden = typeof conn?.chill !== 'function';
@@ -1403,7 +1405,7 @@ function versionLine(v, released = RELEASED) {
   if (!v) return `v${GAME_VERSION} · local copy`;
   return released ? `v${GAME_VERSION} · build ${v.build}` : `Preview · v${GAME_VERSION} · build ${v.build} · ${v.sha}${when}`;
 }
-let galaxy = null, galView = null, galHere = -1, verText = '', galaxyIn = () => {};   // the galaxy (?galaxy, below) shows the version too
+let galaxy = null, galView = null, galHere = -1, verText = '', galaxyIn = () => {}, galStatus = () => {};   // the galaxy (?galaxy, below) shows the version too
 const showVersion = (v) => { const t = versionLine(v); $('verMark').textContent = t; $('verMark').classList.toggle('preview', /^Preview/.test(t)); verText = t; galView?.version(t); };
 showVersion(null);
 import(`../../version.js?t=${Date.now()}`).then(({ VERSION }) => showVersion(VERSION)).catch(() => {});
@@ -1447,6 +1449,16 @@ if (q.has('galaxy')) {
     galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galHere = n.sys;
     if (galView.isOpen) closeGal();
     const s = galaxy.systems[n.sys]; if (s) hint(`${s.name}: ${s.heart ? 'the Heart' : s.zone === 'core' ? 'in the core' : 'a ' + s.zone + ' system'}`, 3000);
+  };
+  // the connection, quietly (Phex: a pill "Can't reach the server" every 2 s "needs a better solution"): while it
+  // waits a dotted amber ring turns round 🌌 and the galaxy map says how long; you play your home offline meanwhile
+  // and go online by yourself when the server answers (choice: what you did offline stays offline)
+  galStatus = (st) => {
+    const wait = st.state !== 'online';
+    if (wait) b.dataset.net = 'wait'; else delete b.dataset.net;
+    galView.status(wait ? () => { const s = Math.floor((performance.now() - st.since) / 1000), t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      return s < 120 ? `Offline · waking the galaxy server · ${t}` : `Offline · the galaxy server does not answer, still trying · ${t}`; } : null);
+    b.title = wait ? 'Offline: the galaxy server is waking up. Tap for the galaxy' : galView.isOpen ? 'Back to your system' : 'The galaxy: 400 systems on four arms';
   };
   galHere = galView.home; galView.version(verText); openGal();
   if (SERVER) { autoGalaxy = true; setTimeout(openNet, 400); }   // a moment for a test page to put its made-up socket in

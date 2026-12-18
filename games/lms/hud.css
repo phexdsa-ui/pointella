@@ -39,6 +39,10 @@
 #galaxy canvas { position: absolute; inset: 0; display: block; }
 body:not([data-galaxy]) #skills .pt-disc.gk { display: none; }
 #cams #cam-galaxy.on { border-color: var(--mood-amber); box-shadow: 0 0 12px rgba(255, 209, 102, .55); }
+/* the galaxy server not reached yet: a dotted amber ring turns round 🌌 (ui.js galStatus) */
+#cams #cam-galaxy[data-net="wait"] { position: relative; }
+#cams #cam-galaxy[data-net="wait"]::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 3px dotted var(--mood-amber); opacity: .85; pointer-events: none; animation: lms-net-wait 3s linear infinite; }
+@keyframes lms-net-wait { to { transform: rotate(1turn); } }
 body[data-galaxy] #skills > :not(.gk), body[data-galaxy] #side, body[data-galaxy] #sideTop { display: none !important; }
 /* in the galaxy ⌂ at the bottom takes you home: the mothership disc would say the same (Phex: "the your mothership button is redundant") */
 body[data-galaxy] #cam-home { display: none !important; }

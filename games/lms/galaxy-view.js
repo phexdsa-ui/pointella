@@ -28,7 +28,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   const cv = el.querySelector('canvas'), cx = cv.getContext('2d');
   let home = gal.homes[team] ?? gal.homes[0], here = home, people = new Map();
   const cam = { x: 0, y: 0, z: 1 };            // z: share of the shorter side the rim's radius fills / 0.46
-  let W = 0, H = 0, dpr = 1, picked = -1, route = null, raf = 0, isOpen = false, ver = '';
+  let W = 0, H = 0, dpr = 1, picked = -1, route = null, raf = 0, isOpen = false, ver = '', status = null;
   // dust along the arms, made once (only looks)
   const dust = []; { let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 2600; i++) { const k = i % ARMS, rr = 0.08 + r() * 0.95, a = armAngle(k, rr) + (r() - 0.5) * 0.5 / Math.max(rr, 0.25); dust.push([Math.cos(a) * rr, Math.sin(a) * rr, r()]); } }
@@ -146,6 +146,10 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
       cx.font = `400 10px ${BRAND.font.text}`; cx.textAlign = 'right'; cx.fillStyle = C['mood-amber']; cx.globalAlpha = 0.7;
       cx.fillText(parts.slice(0, 3).join(' · '), x, y); if (parts.length > 3) cx.fillText(parts.slice(3).join(' · '), x, y + 13);
       cx.globalAlpha = 1; cx.textAlign = 'left'; }
+    if (status) { const text = status(); if (text) { cx.font = `400 13px ${BRAND.font.text}`; cx.textAlign = 'center'; const y = Math.max(70, H * 0.2), w = cx.measureText(text).width + 28;
+      cx.globalAlpha = 0.75; cx.fillStyle = C['night-800']; cx.beginPath(); cx.roundRect(W / 2 - w / 2, y - 18, w, 26, 13); cx.fill();   // a night pill under it: readable over the arms
+      cx.fillStyle = C['mood-amber']; cx.globalAlpha = 0.95;
+      cx.fillText(text, W / 2, y); cx.globalAlpha = 1; cx.textAlign = 'left'; } }
     if (k > 420) { cx.fillStyle = C['ink-muted']; cx.font = `400 10px ${BRAND.font.text}`; for (const s of gal.systems) { if (s.id === picked) continue; const [x, y] = at(s.id); if (x > 0 && x < W && y > 0 && y < H) cx.fillText(s.name, x, y + starR(s) * 1.7 + 12); } }
   }
   // one loop while open; a resize draws at once, so the cleared canvas never shows (it flickered on phones)
@@ -178,6 +182,9 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     goHome() { const s = gal.systems[home]; fly(s.x, s.y, Math.max(cam.z, 6)); pick(home); },
     whole() { fly(0, 0, 1); },
     showRoute() { if (picked >= 0 && picked !== here) route = gal.path(here, picked); return route; },
+    // a line in amber at the top (the connection, ui.js), from a function called every frame; null: none
+    status(fn) { status = fn; },
+    get statusText() { return status?.() ?? null; },
     setTeam(t) { team = t; home = gal.homes[t] ?? gal.homes[0]; },
     setHere(id) { if (gal.systems[id]) { here = id; route = null; } },
     setPeople(list) { people = new Map((list ?? []).filter(([id, n]) => gal.systems[id] && n > 0)); },

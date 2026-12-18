@@ -9,6 +9,9 @@
 //   onChat({ to, pid, name, text })   a chat line (your own too); to: 'match', from anyone in it, or 'team'
 //   onSeat(p, was)      a person took or lost seat p; was: { name, bot } before
 //   onSay(text)         something for the player to read
+//   onStatus(st)        the connection: { state: 'connecting' | 'online' | 'waiting', tries, since } (since: ms of
+//                       performance.now() when it was last online or first tried); quiet: retries are told here
+//                       only, not by onSay (the galaxy: Phex found a pill every 2 s "needs a better solution")
 //   onLost(why)         it is over for good (wrong version, server full)
 //   net.ready()         a tick is waiting; net.step() plays it
 //   net.pump()          every frame: commands due now; asks for the whole game when far behind
@@ -41,9 +44,12 @@ import { buildGalaxy } from './galaxy.js';
 
 const FAR = 100;        // ticks behind (5 s, a page that slept): take the whole game instead
 const RETRY_MS = 2000;
+const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {} }) {
+export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, quiet = false }) {
+  let tries = 0, since = performance.now();
+  const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
   const COPY = `lms.copy.${new URL(url).host}`;
   const GAL = `lms.galaxy.${new URL(url).host}`;   // { galaxy, at, data }: the sealed galaxy
@@ -105,18 +111,21 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
   function open() {
     ws = new WebSocket(url);
     const gc = galHeld();
-    ws.onopen = () => say({ t: 'hello', v: VERSION, token: token(), ...((match ?? held?.match) && !net.g?.over && { had: match ?? held.match }), ...(gc && { gal: gc.galaxy, galAt: gc.at }) });
+    ws.onopen = () => { tries = 0; since = performance.now(); status('online'); say({ t: 'hello', v: VERSION, token: token(), ...((match ?? held?.match) && !net.g?.over && { had: match ?? held.match }), ...(gc && { gal: gc.galaxy, galAt: gc.at }) }); };
     ws.onmessage = (e) => { const m = JSON.parse(e.data); if (Object.hasOwn(on, m.t)) on[m.t](m); };
     ws.onclose = () => {
       if (closed) return;
-      onSay(bye ? 'The server restarts: one moment' : rep ? 'Connection lost, trying again' : "Can't reach the server, trying again");
-      setTimeout(() => { if (!closed) open(); }, bye ? BYE_MS : RETRY_MS);
+      if (!tries) since = performance.now();   // offline from now
+      tries++;
+      status('waiting');
+      if (!quiet || bye) onSay(bye ? 'The server restarts: one moment' : rep ? 'Connection lost, trying again' : "Can't reach the server, trying again");
+      setTimeout(() => { if (!closed) { status('connecting'); open(); } }, bye ? BYE_MS : Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** Math.max(0, tries - 1)));
       bye = false;
     };
   }
 
   const net = {
-    g: null, pid: -1, mode: null, room: { code: null, host: null }, sys: null, gal: null, explore: false,
+    g: null, pid: -1, mode: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, sys: null, gal: null, explore: false,
     get rep() { return rep; },
     ready: () => rep.n < rep.target,
     step: () => rep.step(),
@@ -141,5 +150,6 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     close() { closed = true; ws?.close(); },
   };
   open();
+  status('connecting');
   return net;
 }

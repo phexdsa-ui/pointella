@@ -31,10 +31,12 @@ sessionStorage.removeItem('lms.copy.game.test');
 const COPIES = { seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s) };
 let lobby = createLobby({ seed: () => 5, ...COPIES });
 const sockets = [];
+let reachable = true, tried = 0;
 class FakeSocket {
   constructor(url) {
-    this.url = url; this.readyState = 0; sockets.push(this);
+    this.url = url; this.readyState = 0; sockets.push(this); tried++;
     setTimeout(() => {
+      if (!reachable) { this.drop(); return; }
       this.readyState = 1;
       this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 10));
       this.onopen?.();
@@ -71,7 +73,23 @@ try {
   section('into the galaxy online');
   const bob = other('Bob');
   await until(() => bob.sys !== undefined);
+  // the server asleep at first (Phex's screenshot: a pill "Can't reach the server, trying again" every 2 s,
+  // "that needs a better solution")
+  reachable = false;
   let f = await open(), L = f.contentWindow.__lms, d = f.contentDocument, $ = (id) => d.getElementById(id);
+  const said = [];
+  new f.contentWindow.MutationObserver(() => said.push($('hintText').textContent)).observe($('hintText'), { childList: true, characterData: true, subtree: true });
+  section('while the server does not answer');
+  tried = 0;
+  check('🌌 wears a turning dotted amber ring', await until(() => $('cam-galaxy').dataset.net === 'wait', 8000) && getComputedStyle($('cam-galaxy'), '::after').borderTopStyle === 'dotted');
+  check('the galaxy map says it, with the time', /^Offline · waking the galaxy server · 0:0\d$/.test(L.galView.statusText ?? ''), L.galView.statusText);
+  await new Promise((r) => setTimeout(r, 7000));
+  check('no pill about it: nothing in the hint line', !said.some((x) => /reach the server|trying again/.test(x)), JSON.stringify(said));
+  check('retries back off: 3 tries or fewer in 7 s (2, 4, 8 s apart)', tried >= 2 && tried <= 3, `${tried} tries`);
+  check('meanwhile your home plays offline', L.running && !L.net && L.g.mode === 'chill');
+  reachable = true;
+  section('into the galaxy online');
+  check('the server answers: online by itself, the ring and the line gone', await until(() => L.net?.sys !== null && L.net?.sys !== undefined && L.running, 20000) && !$('cam-galaxy').dataset.net && L.galView.statusText === null, `net ${!!L.net} ring ${$('cam-galaxy').dataset.net} line ${L.galView.statusText}`);
   check('with a server, ?galaxy goes online at once', await until(() => L.net?.sys !== null && L.net?.sys !== undefined && L.running, 15000), `net ${!!L.net} sys ${L.net?.sys}`);
   const gal = L.net.gal, team = L.g.P(L.ME).team, home = gal.homes[team];
   check('you land in your arm\'s home, a team of your own (the one with fewest people)', L.net.sys === home && team !== lobby.matches.find((m) => m.sys === bob.sys).g.P(bob.pid).team, `sys ${L.net.sys} home ${home}`);
