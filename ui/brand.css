@@ -122,3 +122,10 @@
 .pt-tag { font: 400 13px/1.2 var(--font-display); letter-spacing: 1px; color: var(--dot-soft); }
 .pt-grad { background: var(--game-gradient); -webkit-background-clip: text;
   background-clip: text; color: transparent; }
+
+/* Old files: a page from an old cached copy (ui/fresh.js, docs/fresh-files.md). A small pill with an amber
+   mood dot, the blue glow of a control; tapping it reloads the page. */
+.pt-fresh { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 8px; margin: 0 0 0 6px;
+  border-radius: var(--radius-round); border: 1px solid var(--dot); background: var(--night-800); color: var(--ink);
+  box-shadow: var(--glow-dot); font: 500 12px/1 var(--font-text); cursor: pointer; vertical-align: middle; white-space: nowrap; }
+.pt-fresh::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--mood-amber); }
