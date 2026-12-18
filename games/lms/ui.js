@@ -31,7 +31,7 @@ import { VERSION as GAME_VERSION } from './sync.js';
 import { createChat } from './chat.js';
 import { MONSTER_COLOUR } from './monsters.js';
 import { drawSystemMini } from './stars.js';
-import { createGauges } from './gauges.js';
+import { createHud, hudAudit } from './hud.js';
 import { buildPills } from './build-view.js';
 import { STRUCT } from './build.js';
 import { buildGalaxy } from './galaxy.js';
@@ -456,7 +456,7 @@ function updateSkills() {
 
 // ---------- top bar ----------
 let avReady = false;   // the avatar frame (below) is set up
-const gauges = createGauges($('gauges'));
+const hud = createHud(), gauges = hud.gauges;
 function updateTop() {
   if (avReady) showAvatar();
   const left = Math.max(0, g.gameS - g.T);
@@ -1292,10 +1292,7 @@ function showAvatar() {
   $('avDots').hidden = !!pic; $('meNoPic').hidden = !pic;
   const mine = typeof g === 'undefined' ? null : g?.P?.(ME), n = mine?.name && !/^(You|Player)$/.test(mine.name) ? mine.name : ($('netName').value || 'Player');
   if ($('avName').textContent !== n) $('avName').textContent = n;
-  // level with the minimap: in the corner on its side, under the top bar upright; the camera discs start under it
-  const mm = $('minimap').getBoundingClientRect(), av = $('avatar');
-  if (mm.height) { const top = Math.round(mm.top) + 'px'; if (av.style.top !== top) { av.style.top = top; requestAnimationFrame(() => gauges.fit()); }
-    const room = Math.max(0, Math.round(mm.bottom + 30 - $('cams').getBoundingClientRect().top + (parseFloat($('cams').style.marginTop) || 0))) + 'px'; if ($('cams').style.marginTop !== room) $('cams').style.marginTop = room; }
+  hud.place();   // the frame level with the minimap, the camera discs under it (hud.js)
 }
 // a picture: cut to a square and made small, so it fits in localStorage
 function takePicture(file) {
@@ -1443,7 +1440,7 @@ if (q.has('galaxy')) {
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { gauges,
+  window.__lms = { gauges, hud, hudAudit,
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
