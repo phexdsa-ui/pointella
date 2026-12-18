@@ -21,10 +21,12 @@ export const HUD_PARTS = [
   ['fleet', '#side .fl'],
   ['skill', '#skills .pt-disc'],
   ['camera disc', '#cams .pt-disc'],
-  ['chat', '#chatBar, #chat'],
+  ['chat', '#chatBar'], ['open chat', '#chat'],
   ['ask', '#asks .ask'],
 ];
 const LAP = new Set(['avatar|name']);   // the name pill lies across the frame's foot
+// the open chat may lie over the rest (Phex: "actually the open chat window can overlay things and be larger")
+const OVER = new Set(['open chat']);
 const TAP = new Set(['avatar disc', 'minimap disc', 'fleet', 'skill', 'camera disc', 'avatar']);
 
 export function createHud(doc = document) {
@@ -100,7 +102,7 @@ export function hudAudit(doc = document, { tap = 30 } = {}) {
   for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
     const a = parts[i], b = parts[j];
     if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
-    if (LAP.has(`${a.name}|${b.name}`) || LAP.has(`${b.name}|${a.name}`)) continue;
+    if (LAP.has(`${a.name}|${b.name}`) || LAP.has(`${b.name}|${a.name}`) || OVER.has(a.name) || OVER.has(b.name)) continue;
     if (gap(a, b) < -1) overlap.push(`${a.name} ${a.id} / ${b.name} ${b.id}`);
   }
   return { overlap, off, small, parts: parts.length };
