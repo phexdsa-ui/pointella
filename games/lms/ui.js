@@ -36,6 +36,7 @@ import { buildPills } from './build-view.js';
 import { STRUCT } from './build.js';
 import { buildGalaxy } from './galaxy.js';
 import { createGalaxyView } from './galaxy-view.js';
+import { checkFresh, freshButton } from '../../ui/fresh.js';
 
 const q = new URLSearchParams(location.search);
 const TEST = q.has('test');
@@ -1402,6 +1403,8 @@ let galaxy = null, galView = null, galHere = -1, verText = '';   // the galaxy (
 const showVersion = (v) => { const t = versionLine(v); $('verMark').textContent = t; $('verMark').classList.toggle('preview', /^Preview/.test(t)); verText = t; galView?.version(t); };
 showVersion(null);
 import(`../../version.js?t=${Date.now()}`).then(({ VERSION }) => showVersion(VERSION)).catch(() => {});
+// Old files (docs/fresh-files.md): a page from an old cached copy says so beside the version, tap reloads it.
+checkFresh().then((f) => freshButton(f, $('verMark'), { where: 'after' })).catch(() => {});
 // ---------- the chill galaxy, step 1 (Phex: "yes plan the galaxy. lets say ... 400 systems with spiral arms?") ----------
 // Behind ?galaxy for now: the galaxy view over the game, and Visit starts that system offline (docs/lms/galaxy.md).
 if (q.has('galaxy')) {

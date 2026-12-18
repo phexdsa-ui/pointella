@@ -8,7 +8,8 @@ pages and the Visuals cards (entries with a `card`). Looks follow
 ## From top to bottom
 
 - **Menu**: Pointella with the build line under it, then Start, News,
-  Visuals, Tests. Hidden while a page is open fullscreen inside the start
+  Visuals, Tests. A start page from an old cached copy shows **Old files ·
+  reload** beside the name ([fresh-files.md](fresh-files.md)). Hidden while a page is open fullscreen inside the start
   page; the slim tab on the left edge (›) brings it back, ✕ closes the page,
   ↗ opens it on its own.
 - **One line on what Pointella is** (`#tagline`), above the featured cards:

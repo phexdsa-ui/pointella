@@ -1,0 +1,154 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Fresh files checks</title>
+<!--
+  Fresh files (docs/fresh-files.md). 1) The stamp the Pages workflow puts on
+  the site (ui/stamp.js): every relative script, module and style URL gets
+  ?v=<build>, other URLs stay; the real pages and scripts come out with no
+  static import left unstamped. 2) The check (ui/fresh.js): a copy with no
+  stamps says nothing; a page whose build is the one out is fresh; an older
+  page, or a file of an older build, is old. 3) What the person sees: the
+  start page and the Last Man Standing start screen, made from an old build,
+  show "Old files · reload" beside the version, and a tap reloads the page;
+  on the newest build nothing shows.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  /* on screen, pinned: an off-screen frame gets no rAF */
+  iframe { position: fixed; right: 0; bottom: 0; width: 412px; height: 600px; border: 1px solid #345; background: #000; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, tap, until, wait } from './test-touch.js';
+import { stampText, unstamped } from '../ui/stamp.js';
+import { MINE, buildOf, oldFiles, checkFresh, freshButton } from '../ui/fresh.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const root = new URL('../', import.meta.url).href;
+
+section('the stamp (ui/stamp.js)');
+// Written with % for the dot: the published copy of this page is stamped too,
+// and its examples must stay as they are.
+const D = (x) => x.replace(/%(m?js|css)\b/g, '.$1');
+const js = D([
+  "import { a } from './a%js';",
+  'export { b } from "../ui/b%js";',
+  "import './side%js';",
+  "import * as THREE from 'three';",
+  "import { x } from 'https://cdn.example/x%js';",
+  "const m = await import('./later%js');",
+  'const c = await import(`../cast/${name}%js`);',
+  'const v = await import(`./version%js?t=${Date.now()}`);',
+  'const p = await import(url);',
+  "const css = new URL('./brand%css', import.meta.url);",
+  "const page = new URL('games/dice.html', location.href);",
+].join('\n'));
+const P = (x) => x.replace(/\.(m?js|css)\b/g, '%$1'); // back to % to compare
+const s = P(stampText(js, 231).text).split('\n');
+check('a static import gets ?v=<build>', s[0] === "import { a } from './a%js?v=231';", s[0]);
+check('... an export from, in double quotes too', s[1] === 'export { b } from "../ui/b%js?v=231";', s[1]);
+check('... an import for its side effects', s[2] === "import './side%js?v=231';", s[2]);
+check('a bare name (from the import map) stays', s[3] === "import * as THREE from 'three';");
+check('a URL to another site stays', s[4].endsWith("'https://cdn.example/x%js';"));
+check('import(\'./later.js\') gets it', s[5].includes("import('./later%js?v=231')"), s[5]);
+check('... and a template that ends in .js', s[6].includes('import(`../cast/${name}%js?v=231`)'), s[6]);
+check('a URL that already has a query (version.js?t=) stays', s[7] === 'const v = await import(`./version%js?t=${Date.now()}`);', s[7]);
+check('an import of a variable stays', s[8] === 'const p = await import(url);');
+check('new URL(\'./brand.css\', import.meta.url) gets it', s[9].includes("new URL('./brand%css?v=231', import.meta.url)"), s[9]);
+check('a page link stays (pages load fresh themselves)', s[10] === "const page = new URL('games/dice.html', location.href);");
+check('stamping twice changes nothing', stampText(stampText(js, 231).text, 231).text === stampText(js, 231).text);
+const html = D('<script src="../test-errors%js"><\/script>\n<link rel="stylesheet" href="ui/brand%css">\n<script type="module" src="lms/ui%js"><\/script>\n<a href="games/lms.html">x</a>\n<img src="thumbs/a.jpg">\n<script src="https://x.test/y%js"><\/script>');
+const h = P(stampText(html, 9, 'html').text).split('\n');
+check('<script src> and <link href> of a page get it', h[0] === '<script src="../test-errors%js?v=9"><\/script>' && h[1].includes('href="ui/brand%css?v=9"') && h[2].includes('src="lms/ui%js?v=9"'), h.slice(0, 3).join(' '));
+check('links, pictures and other sites stay', h[3] === '<a href="games/lms.html">x</a>' && h[4] === '<img src="thumbs/a.jpg">' && h[5].includes('"https://x.test/y%js"'));
+
+section('the real pages, stamped');
+const REAL = ['index.html', 'games/lms.html', 'games/dice.html', 'games/lms/ui.js', 'ui/brand.js', 'tests/test-fresh.html'];
+for (const f of REAL) {
+  const text = await fetch(root + f, { cache: 'no-store' }).then((r) => r.text());
+  const st = stampText(text, 5, f.endsWith('.html') ? 'html' : 'js');
+  const left = unstamped(st.text);
+  check(`${f}: its code URLs carry the build, no static import left without it`, /\?v=\d+/.test(st.text) && !left.length, left.join(' '));
+}
+
+section('the check (ui/fresh.js)');
+const self = buildOf(document.querySelector('script[src*="test-errors"]').src); // this page's own stamp: none in the repo, the build on the site
+check(self === null ? 'this copy has no stamps: MINE is null' : `the published copy: MINE is its build (${self})`, MINE === self);
+check('the build is read back from a URL', buildOf('https://x/ui/fresh.js?v=231') === 231 && buildOf('./a.js') === null && buildOf('./a.js?v=x') === null);
+const urls = ['https://x/a.js?v=8', 'https://x/b.css?v=8', 'https://x/c.js?v=7', 'https://x/thumb.jpg'];
+check('files of another build are named', oldFiles(8, urls).join() === 'c.js', oldFiles(8, urls).join());
+const live = (n) => async () => `export const VERSION = { build: ${n}, sha: 'abc', at: '' };`;
+let f = await checkFresh({ mine: null, fetchText: live(8), urls });
+check('a copy with no stamps (app, Acode, local) is "local"', f.state === 'local');
+f = await checkFresh({ mine: 8, fetchText: live(8), urls: urls.slice(0, 2) });
+check('a page of the build that is out is "fresh"', f.state === 'fresh' && f.live === 8, JSON.stringify(f));
+f = await checkFresh({ mine: 7, fetchText: live(8), urls: [] });
+check('a page of an older build is "old"', f.state === 'old' && f.mine === 7 && f.live === 8, JSON.stringify(f));
+f = await checkFresh({ mine: 8, fetchText: live(8), urls });
+check('a new page with a file of an older build is "old" too, and names it', f.state === 'old' && f.old.join() === 'c.js', JSON.stringify(f));
+f = await checkFresh({ mine: 8, fetchText: async () => 'export const VERSION = null;', urls });
+check('a version.js with no build (a local copy) says "unknown", no pill', f.state === 'unknown' && freshButton(f, document.body) === null);
+f = await checkFresh({ mine: 8, fetchText: async () => { throw new Error('offline'); }, urls });
+check('offline: "unknown", no pill', f.state === 'unknown');
+f = await checkFresh({ mine: null });
+check('a page with no stamp is "local", whatever version.js says', f.state === 'local');
+
+// A page made from an old build (7) while build 8 is out, or from the newest one:
+// the page itself, stamped, in a frame, with the build out set before it loads.
+async function open(file, mine, out) {
+  const text = await fetch(root + file, { cache: 'no-store' }).then((r) => r.text());
+  const head = `<base href="${new URL(file, root).href}"><script>window.__freshTest = { mine: ${mine}, live: ${out} };`
+    + ' HTMLElement.prototype.requestFullscreen = () => Promise.reject(new Error("no fullscreen in a test"));<\/script>';
+  const frame = document.createElement('iframe');
+  frame.srcdoc = stampText(text, mine, 'html').text.replace('<meta charset="utf-8">', (m) => m + head);
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__freshTest && frame.contentDocument.readyState === 'complete', 15000);
+  frame.contentWindow.__first = true; // gone once the page loads again
+  return frame;
+}
+
+section('the start page, from an old build');
+let frame = await open('index.html', 7, 8);
+let doc = frame.contentDocument;
+const pill = await until(() => doc.querySelector('#nav .pt-fresh'), 8000) || null;
+check('"Old files · reload" shows beside the version under the name', !!pill && pill.textContent === 'Old files · reload'
+  && pill.previousElementSibling?.classList.contains('brand'), pill?.outerHTML);
+check('... a glowing pill with an amber dot, in Fredoka', !!pill && /Fredoka/.test(frame.contentWindow.getComputedStyle(pill).fontFamily)
+  && frame.contentWindow.getComputedStyle(pill, '::before').backgroundColor === 'rgb(255, 209, 102)');
+check('... it says which builds', /build 7/.test(pill?.title) && /build 8 is out/.test(pill?.title), pill?.title);
+check('the start page still lists its tests', doc.querySelectorAll('#lists li').length > 10);
+if (pill) await tap(pill);
+await until(() => frame.contentWindow?.__freshTest && !frame.contentWindow.__first && frame.contentDocument.readyState === 'complete', 8000);
+check('a tap on it loads the page again', frame.contentWindow && !frame.contentWindow.__first);
+frame.remove();
+
+section('the start page, newest build');
+frame = await open('index.html', 8, 8);
+await until(() => frame.contentWindow.__fresh, 5000);
+const fr = await frame.contentWindow.__fresh;
+check('it is "fresh", no pill', fr?.state === 'fresh' && !frame.contentDocument.querySelector('.pt-fresh'), JSON.stringify(fr));
+frame.remove();
+
+section('Last Man Standing\'s start screen, from an old build');
+frame = await open('games/lms.html', 7, 8);
+doc = frame.contentDocument;
+const lp = await until(() => doc.querySelector('.pt-fresh'), 10000) || null;
+check('"Old files · reload" shows right after the version', !!lp && lp.previousElementSibling?.id === 'verMark', lp?.outerHTML);
+check('... on the start screen, where you see it', !!lp && lp.getClientRects().length > 0 && !doc.getElementById('start').hidden);
+if (lp) await tap(lp);
+await until(() => frame.contentWindow?.__freshTest && !frame.contentWindow.__first && frame.contentDocument.readyState === 'complete', 8000);
+check('a tap on it loads the game again', frame.contentWindow && !frame.contentWindow.__first);
+frame.remove();
+
+section('Last Man Standing, newest build');
+frame = await open('games/lms.html', 8, 8);
+await wait(1500);
+check('no pill', !frame.contentDocument.querySelector('.pt-fresh') && frame.contentDocument.getElementById('verMark').textContent.length > 0);
+frame.remove();
+
+t.done();
+</script>

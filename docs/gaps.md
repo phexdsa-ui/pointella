@@ -41,6 +41,12 @@ in the pull request that closes it.
 
 ## Not tried on a phone yet
 
+- Fresh files ([fresh-files.md](fresh-files.md)): the stamped site and the
+  Old files · reload pill checked headless only; to see on the phone after
+  the first stamped build. Dice and Tower have no pill (no version line), a
+  pack's game file is not stamped. The released Last Man Standing shows the
+  pill from its next release.
+
 - Pointella Tower's own icon: not yet seen on the phone's home screen (some
   launchers keep the old icon until the app is reinstalled or the launcher
   restarts).

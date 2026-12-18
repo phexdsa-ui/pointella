@@ -219,6 +219,7 @@
 import { TESTS, GROUPS, NEWEST } from './tests.js';
 import { FEATURED, NEWS, NEWS_SHOWN, REPO } from './home.js';
 import { realErrors } from './tests/judge.js';
+import { checkFresh, freshButton } from './ui/fresh.js';
 // The build under the name, so a new one is easy to spot (stamped by the Pages
 // workflow). Fetched fresh each time: a cached copy would show an old build.
 import(`./version.js?t=${Date.now()}`).then(({ VERSION }) => {
@@ -227,6 +228,8 @@ import(`./version.js?t=${Date.now()}`).then(({ VERSION }) => {
   const when = Number.isNaN(at.getTime()) ? '' : ` · ${at.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
   document.getElementById('version').textContent = `v${VERSION.build} · ${VERSION.sha}${when}`;
 }).catch(() => {});
+// Old files (docs/fresh-files.md): a page from an old cached copy says so under the name, tap reloads it.
+window.__fresh = checkFresh().then((f) => { freshButton(f, document.querySelector('#nav .brand'), { where: 'after' }); return f; }).catch(() => null);
 
 const $ = (id) => document.getElementById(id);
 const lists = $('lists');
