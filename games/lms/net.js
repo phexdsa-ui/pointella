@@ -27,6 +27,8 @@
 //                       arm's home; net.sys: the system you are in, net.gal: the galaxy (galaxy.js), null outside;
 //                       net.explore: jumps go anywhere for nothing; g.jump(pid, to) takes you to another system
 //   onWhere(here)       in the galaxy: [[system, people], ...] for every system with people in it
+//   net.found           in the galaxy: a Set of the systems your team has found (discovery)
+//   onFound({ sys, by }) someone on your team found a new system (you too)
 //
 // The galaxy is kept on the phones too (Phex: "keep the galaxy as copies on phones"): the server leaves
 // a sealed copy of it now and then, kept in localStorage; a server that knows less asks for it.
@@ -47,7 +49,7 @@ const RETRY_MS = 2000;
 const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, quiet = false }) {
+export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, quiet = false }) {
   let tries = 0, since = performance.now();
   const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
@@ -67,9 +69,10 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     net.pid = m.pid;
     asked = false; bye = false;
     if (held && held.match !== m.match) hold(null);
+    if (m.found) net.found = new Set(m.found);
     if (match === m.match) { rep.load(m.n, m.state); if (moved) onStart(net); else onSay('Connected again'); return; }
     match = m.match; net.mode = m.mode ?? null;
-    net.sys = m.sys ?? null; net.explore = !!m.explore;
+    net.sys = m.sys ?? null; net.explore = !!m.explore; if (!m.found) net.found = null;
     net.gal = m.sys === undefined ? null : gals.get(m.galaxy) ?? gals.set(m.galaxy, buildGalaxy(m.galaxy)).get(m.galaxy);
     const g = createGame({ seed: m.seed, teamSize: m.size, setup: true, mode: m.mode, ...(net.gal && { galaxy: { gal: net.gal, here: net.sys, explore: net.explore } }) });
     rep = createReplica(g, m.n);
@@ -96,6 +99,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     },
     galcopy(m) { try { localStorage.setItem(GAL, JSON.stringify({ galaxy: m.galaxy, at: m.at, data: m.data })); } catch { /* full or private mode */ } if (m.bye) bye = true; },
     where(m) { onWhere(m.here); },
+    found(m) { if (!net.found || net.g?.P(net.pid)?.team !== m.team || net.found.has(m.sys)) return; net.found.add(m.sys); onFound(m); },
     lobby(m) { match = null; hold(null); net.sys = null; net.gal = null; onLobby(m.matches, m.chill ?? 0, m.galaxy ?? null); },
     room(m) { net.room = { code: m.code, host: m.host }; startsAt = m.left === null ? null : performance.now() + m.left * 1000; },
     tick(m) { rep?.take(m); },
@@ -125,7 +129,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
   }
 
   const net = {
-    g: null, pid: -1, mode: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, sys: null, gal: null, explore: false,
+    g: null, pid: -1, mode: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, sys: null, gal: null, explore: false, found: null,
     get rep() { return rep; },
     ready: () => rep.n < rep.target,
     step: () => rep.step(),

@@ -193,3 +193,31 @@ test('the chill world and battles are not touched by the galaxy', () => {
   assert.equal(world.g.jump, undefined, 'no jump there');
   assert.ok(c.sys !== null);
 });
+
+test('discovery: a team finds a system on its first visit, the whole team hears it, it is kept in the copies', () => {
+  const seal = createSeal('k');
+  const lobby = createLobby({ seed: () => 5, ...seal });
+  const ann = phone(lobby, { name: 'Ann' });
+  run(lobby, 0.5);
+  const team = lobby.matches[0].g.P(ann.pid).team, home = gal.homes[team];
+  assert.deepEqual(ann.last('start').found, [home], 'a team starts knowing its home');
+  const far = gal.homes[(team + 2) % 4];
+  ann.say({ t: 'cmd', name: 'jump', args: [far] });
+  run(lobby, 0.5);
+  const news = ann.last('found');
+  assert.deepEqual([news.sys, news.team, news.by], [far, team, 'Ann'], 'Ann found it, for her team');
+  assert.deepEqual(lobby.galaxy.foundOf(team), [home, far]);
+  assert.ok(!lobby.galaxy.foundOf((team + 1) % 4).includes(far), 'not for the other teams');
+  ann.say({ t: 'cmd', name: 'jump', args: [home] });
+  run(lobby, 0.5);
+  const n = ann.got.filter((m) => m.t === 'found').length;
+  ann.say({ t: 'cmd', name: 'jump', args: [far] });
+  run(lobby, 0.5);
+  assert.equal(ann.got.filter((m) => m.t === 'found').length, n, 'found once only');
+  assert.ok(ann.last('start').found.includes(far), 'a start says what the team has found');
+  const copy = seal.unseal(JSON.parse(JSON.stringify({ d: seal.seal(lobby.galaxy.copy(lobby.matches)) })).d);
+  const fresh = createLobby({ seed: () => 5, ...seal });
+  fresh.galaxy.take(copy);
+  assert.deepEqual(fresh.galaxy.foundOf(team), [home, far], 'a new server takes what was found from a copy');
+  assert.equal(fresh.galaxy.found[team].get(far), 'Ann', 'and who found it');
+});
