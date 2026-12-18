@@ -14,6 +14,7 @@
 //                                              g.phase 'setup' until begin)
 //   Every command answers { ok, why }.
 //   g.save() / g.load(state)                   the whole game as plain data, for the online game
+//   g.jump(pid, system)                        chill in the galaxy (opts.galaxy, travel.js): leave along a lane
 //                                              (games/lms/sync.js, server/lms): load keeps the
 //                                              fleets and players as the same objects
 //   g.events: what happened since the view last emptied it (kills, battles, ...).
@@ -35,6 +36,7 @@ import { buildSystem, STEP_S } from './system.js';
 import { createEconomy } from './economy.js';
 import { createBuilder } from './build.js';
 import { createPirates } from './pirates.js';
+import { installJump } from './travel.js';
 
 export const TYPES = Object.freeze({
   dart: Object.freeze({ id: 'dart', name: 'Darts', icon: '➶', speed: 150, atk: 1.0, hp: 3, value: 1, beats: 'lance',
@@ -78,7 +80,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 10;
+export const RULES_VERSION = 11;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -449,21 +451,24 @@ export function createGame(opts = {}) {
 
   // chill: a person takes an empty seat, or leaves it (the server calls these, for everyone at
   // once; they are not commands from a phone). A seat left empty waits with its fleets at home.
-  g.seat = (pid, name) => {
+  // carry (galaxy, travel.js): what the person brings from the system they jumped from
+  g.seat = (pid, name, carry) => {
     const p = P(pid);
     if (!chill || !p) return no('not a chill seat');
     p.away = false; if (name) p.name = name;
     // whoever sat here before: their collection goes, and no ships have piled up while it was empty
     p.treasures = 0; p.found = {}; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
     g.eco?.reset(p);   // a fresh bank
+    if (carry) { for (const k of ['ore', 'ice', 'gas', 'energy']) p[k] = carry[k]; p.treasures = carry.treasures; p.found = { ...carry.found }; }
     ev({ type: 'seatIn', pid, team: p.team, x: p.x, y: p.y });
     return yes({});
   };
   // chill has no player limit (Phex: "chill mode has no player limit. one mode for all"): when every
   // seat is taken the server adds one, on the team with the fewest, at a free spot. Empty until g.seat.
-  g.addSeat = () => {
+  // team: on that team (the galaxy keeps you on your arm's team), else the one with the fewest
+  g.addSeat = (want) => {
     if (!chill) return no('only the chill world grows');
-    const n = TEAMS.map((t) => g.players.filter((p) => p.team === t.id).length), team = n.indexOf(Math.min(...n)), i = g.players.length;
+    const n = TEAMS.map((t) => g.players.filter((p) => p.team === t.id).length), team = TEAMS.some((t) => t.id === want) ? want : n.indexOf(Math.min(...n)), i = g.players.length;
     const at = openSpot(900, R - 400, (x, y, k) => g.players.every((q) => Math.hypot(q.x - x, q.y - y) > (k < 400 ? RULES.spawnGap / 2 : RULES.spawnGap / 4)));
     const p = addPlayer({ team, away: true, name: `${TEAMS[team].name} ${n[team] + 1}` }, i, at);
     p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
@@ -1326,6 +1331,9 @@ export function createGame(opts = {}) {
     if (s.pirates) { g.pirates = s.pirates.map((p) => ({ ...p })); g.pirateAt = s.pirateAt; }
     if (sys) { beltAt = -1; ride(g.T); beltMoved(false); }   // the system from the clock
   };
+
+  // the galaxy (opts.galaxy = { gal, here, explore }, travel.js): this chill game is one of its systems, g.jump leaves it
+  if (chill && opts.galaxy) installJump(g, opts.galaxy.gal, opts.galaxy.here, !!opts.galaxy.explore);
 
   return g;
 }

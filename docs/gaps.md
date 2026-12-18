@@ -116,3 +116,8 @@ in the pull request that closes it.
   restart the match from an older copy on the new one.
 - Last Man Standing: the avatar picture stays on the phone that took it; other players don't see it yet (needs the server to carry it).
 - Last Man Standing: the gauge counters at the top on an upright phone (scaled to about 0.7, two lines) not seen on a phone yet; Phex to say if they are big enough.
+- Last Man Standing galaxy online (step 2): not tried on a phone or on the
+  dev server yet; the galaxy copy coming back after a real Render restart not
+  tried. Choices for Phex to confirm in [lms/galaxy.md](lms/galaxy.md#online-step-2)
+  (newcomer team, clock stops while asleep, 24 awake systems, mint people rings,
+  jump cost once exploring ends). Discovery is not built yet.

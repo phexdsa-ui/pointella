@@ -13,12 +13,12 @@ import { TYPE_IDS, FLAG_IDS, RULES_VERSION } from './rules.js';
 import { STRUCT_IDS } from './build.js';
 
 // Page and server must speak the same: raise the second number when a message changes.
-export const VERSION = `${RULES_VERSION}.10`;
+export const VERSION = `${RULES_VERSION}.11`;
 
 export const TICK = 0.05;
 export const CHECK_EVERY = 40;
 // every command, the player's id first (begin and addSeat take none); begin, seat, unseat and addSeat are the server's alone
-export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'build', 'begin', 'seat', 'unseat', 'addSeat'];
+export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'build', 'jump', 'begin', 'seat', 'unseat', 'addSeat'];
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -48,6 +48,7 @@ export function cleanArgs(g, name, a) {
       return num(a[0]) && num(a[1]) && Array.isArray(fids) && fids.length <= 5 && fids.every(Number.isInteger) ? [a[0], a[1], fids] : null;
     }
     case 'help': return (a[0] === 'defend' || a[0] === 'attack') && num(a[1]) && num(a[2]) ? [a[0], a[1], a[2]] : null;
+    case 'jump': return typeof g.jump === 'function' && Number.isInteger(a[0]) ? [a[0]] : null;
     case 'build': return STRUCT_IDS.includes(a[0]) && num(a[1]) && num(a[2]) ? [a[0], a[1], a[2]] : null;
     case 'shield': case 'fortify': case 'double': case 'cancelTeleport': return [];
     default: return null;

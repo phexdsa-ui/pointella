@@ -32,12 +32,19 @@
 // command that goes through, a person's or a bot's, is sent on with the number
 // of ticks played before it (games/lms/sync.js says why).
 //
+// The galaxy (galaxy.js, docs/lms/galaxy.md): each awake system is a chill match of its own (sys: its
+// id). A phone says galaxy and lands in the system it was last in, else its arm's home; jump (a logged
+// command) takes it along a lane into the next system's match, woken from its record if it slept.
+// A system nobody is in sleeps after EMPTY_S. Phones keep sealed copies of the whole galaxy.
+//
 // shortcut: every match runs on the one thread, so a slow tick in one delays
 // the others; give each match a worker when several big ones run at once.
 
 import { createGame, defaultPlayers, mapFor, rng, RULES, RULES_VERSION, TEAMS } from '../../games/lms/rules.js';
 import { createBots } from '../../games/lms/bots.js';
 import { TICK, CHECK_EVERY, COMMANDS, cleanArgs, sum, VERSION } from '../../games/lms/sync.js';
+import { wakeSystem } from '../../games/lms/travel.js';
+import { createGalaxy, MAX_AWAKE } from './galaxy.js';
 
 export const SETUP_S = 45;      // to pick fleets and wait for others
 export const DROP_S = 5;        // a lost phone's seat goes to a bot after this
@@ -58,10 +65,13 @@ export const COPY_MAX_S = 300;  // older copies are refused
 
 const id = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
-export function createMatch({ size, seed, code = null, mode = null, from = null, grow = () => true }) {
-  const chill = mode === 'chill';
+// galaxy: { gx, sys, rec }: system sys of the galaxy, woken from its record rec (null: as its seed makes it)
+export function createMatch({ size, seed, code = null, mode = null, from = null, grow = () => true, galaxy = null }) {
+  const chill = mode === 'chill' || !!galaxy;
+  if (galaxy) mode = 'chill';
   const players = defaultPlayers(size).map((p, i) => ({ ...p, bot: !chill, away: chill, name: `${TEAMS[p.team].name} ${i % size + 1}` }));
-  const g = createGame({ seed, players, teamSize: size, setup: !chill, mode });
+  const g = createGame({ seed, players, teamSize: size, setup: !chill, mode, ...(galaxy && { galaxy: { gal: galaxy.gx.gal, here: galaxy.sys, explore: galaxy.gx.explore } }) });
+  if (galaxy?.rec && !from) wakeSystem(g, galaxy.rec);
   const bots = chill ? null : createBots(g, { rand: rng(seed ^ 0x5bd1e995) });
   const seats = new Map();      // token -> { pid, send, gone }
   const botName = players.map((p) => p.name);
@@ -74,6 +84,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
   }
   for (const name of COMMANDS) {
     const raw = g[name];
+    if (typeof raw !== 'function') continue;   // jump: only in a galaxy system
     g[name] = (...args) => { const r = raw(...args); if (r.ok) log.push([n, name, ...args]); return r; };
   }
 
@@ -91,29 +102,30 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
   const free = (t) => g.players.find((p) => p.team === t && (chill ? p.away : p.bot && !p.defeated) && !m.held(p.id));
   function start(s) {
     flush();   // the others' copies and this state end at the same command
-    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save() }));
+    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save(), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore }) }));
     seatNews(s.pid); roomNews();
   }
 
   const m = {
-    id: from?.id ?? id(8), size, code, chill, g, seats,
+    id: from?.id ?? id(8), size, code, chill, g, seats, sys: galaxy?.sys ?? null,
     // everything another server needs to go on
-    copy() { flush(); return { rules: RULES_VERSION, at: Date.now(), id: m.id, size, seed, code, mode, n, left, seats: [...seats].map(([token, s]) => [token, s.pid]), state: g.save() }; },
+    copy() { flush(); return { rules: RULES_VERSION, at: Date.now(), id: m.id, size, seed, code, mode, n, left, seats: [...seats].map(([token, s]) => [token, s.pid]), state: g.save(), ...(galaxy && { sys: galaxy.sys }) }; },
     // to the first phones connected
     send(text, phones = Infinity) { for (const s of seats.values()) if (s.send && phones-- > 0) s.send(text); },
     get n() { return n; },
     get done() { return after >= EMPTY_S || empty >= EMPTY_S; },
     get open() { return !g.over && (TEAMS.some((t) => free(t.id)) || (chill && grow())); },
-    seatsUsed: () => (chill ? g.players.length : size * 4),
+    seatsUsed: () => (galaxy ? seats.size : chill ? g.players.length : size * 4),   // a galaxy system: MAX_AWAKE caps them instead
     held: (pid) => [...seats.values()].some((s) => s.pid === pid),
     people: () => [...seats.values()].filter((s) => s.send).length,
     // A seat for this token: its own if it has one, else a bot's. False: none left.
-    // No name: keep the one the seat has.
-    join(token, send, name) {
+    // No name: keep the one the seat has. team (the galaxy): on that team; carry: the bank brought along.
+    join(token, send, name, team = null, carry = null) {
       let s = seats.get(token);
       if (!s) {
         const people = (t) => [...seats.values()].filter((x) => g.P(x.pid).team === t).length;
-        let team = TEAMS.map((t) => t.id).filter(free).sort((a, b) => people(a) - people(b))[0];
+        if (team === null) team = TEAMS.map((t) => t.id).filter(free).sort((a, b) => people(a) - people(b))[0];
+        else if (!free(team)) team = grow() ? g.P(g.addSeat(team).pid).team : undefined;
         if (team === undefined && chill && grow()) team = g.P(g.addSeat().pid).team;   // every seat taken: one more
         if (team === undefined) return false;
         seats.set(token, (s = { pid: free(team).id }));
@@ -121,7 +133,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
       s.gone = 0;
       if (s.send && s.send !== send) s.send(JSON.stringify({ t: 'moved' }));
       const p = g.P(s.pid);
-      if (chill) { if (p.away) g.seat(p.id, name ?? p.name); } else { p.bot = false; if (name) p.name = name; }
+      if (chill) { if (p.away) g.seat(p.id, name ?? p.name, carry ?? undefined); } else { p.bot = false; if (name) p.name = name; }
       flush();   // what came before is in the state this phone starts from
       s.send = send;
       start(s);
@@ -143,7 +155,10 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
       const s = seats.get(token), a = s && cleanArgs(g, name, args);
       const r = a ? g[name](s.pid, ...a) : { ok: false, why: 'not a command' };
       if (!r.ok) s?.send?.(JSON.stringify({ t: 'no', name, why: r.why }));
+      return r;
     },
+    // jumped out (g.jump has emptied the seat): the token has no seat here any more
+    gone(token) { const s = seats.get(token); if (!s) return; flush(); seats.delete(token); seatNews(s.pid); roomNews(); },
     // a chat line: to everyone in the match (to: 'match'), else to the people on the same team
     say(token, text, to) {
       const s = seats.get(token), clean = cleanText(text);
@@ -171,6 +186,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
       if (!s) return;
       seats.delete(token);
       const p = g.P(s.pid);
+      if (galaxy) galaxy.gx.out(token, p);   // their bank goes with them
       if (chill) g.unseat(p.id); else { p.bot = true; p.name = botName[s.pid]; }
       seatNews(s.pid); roomNews();
     },
@@ -216,13 +232,15 @@ export function cleanName(v) {
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';   // no I and O: they read as 1 and 0
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => LETTERS[b % LETTERS.length]).join('');
 
-export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null } = {}) {
-  let matches = [], listed = '', copyIn = COPY_S;
+// galaxy: the galaxy's seed (0: none); explore: the exploration phase, jumps to anywhere for nothing (Phex: on for now)
+export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null, galaxy = 1, explore = true } = {}) {
+  let matches = [], listed = '', copyIn = COPY_S, where = '';
+  const gx = galaxy ? createGalaxy({ seed: galaxy, explore }) : null;
   const offers = new Map();    // match id -> { copy, wait }: the newest copy so far
   const askers = new Set();    // phones whose match isn't here (yet): { id, token, wait, enter, look }
   const waiting = new Set();   // phones looking at the list
   const used = () => matches.reduce((k, m) => k + (m.g.over ? 0 : m.seatsUsed()), 0);   // a finished one costs nothing; the chill world what it grew to
-  const list = () => JSON.stringify({ t: 'lobby', chill: matches.find((m) => m.chill)?.people() ?? 0, matches: matches.filter((m) => !m.code && !m.chill && m.open && m.people())
+  const list = () => JSON.stringify({ t: 'lobby', chill: matches.find((m) => m.chill && m.sys === null)?.people() ?? 0, ...(gx && { galaxy: galaxyPeople() }), matches: matches.filter((m) => !m.code && !m.chill && m.open && m.people())
     .map((m) => ({ id: m.id, size: m.size, people: m.people(), min: m.g.phase === 'setup' ? null : Math.floor(m.g.T / 60) })) });
   function make(size, code = null, mode = null) {
     size = mapFor(Number.isFinite(size) ? size : undefined).teamSize;
@@ -231,6 +249,36 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     matches.push(m);
     return m;
   }
+  // ---------- the galaxy ----------
+  const systems = () => matches.filter((m) => m.sys !== null && !m.done);
+  const awake = (id) => systems().find((m) => m.sys === id) ?? null;
+  const galaxyPeople = () => systems().reduce((k, m) => k + m.people(), 0);
+  // system id's match: awake, else woken from its record; null: too many awake
+  function wake(id) {
+    const m = awake(id);
+    if (m || systems().length >= MAX_AWAKE) return m;
+    const w = createMatch({ size: CHILL_SIZE, seed: gx.gal.systems[id].seed, galaxy: { gx, sys: id, rec: gx.record(id) }, grow: () => used() + 1 <= maxSeats });
+    matches.push(w);
+    return w;
+  }
+  // for the galaxy view: how many people are in each awake system, to everyone in one
+  function tellWhere() {
+    const here = systems().map((m) => [m.sys, m.people()]).filter(([, k]) => k);
+    const text = JSON.stringify({ t: 'where', here });
+    if (text === where) return;
+    where = text;
+    for (const m of systems()) m.send(text);
+  }
+  const galaxyCopy = (bye) => JSON.stringify({ t: 'galcopy', galaxy: gx.seed, at: gx.at, data: seal(gx.copy(matches)), ...(bye && { bye }) });
+  function sendGalaxy(bye) {
+    if (!gx || !seal) return;
+    const sys = systems().filter((m) => m.people());
+    if (!sys.length) return;
+    const text = galaxyCopy(bye);
+    let k = bye ? Infinity : COPY_PHONES;
+    for (const m of sys) { if (k <= 0) break; const n = Math.min(k, m.people()); m.send(text, n); k -= n; }
+  }
+
   // one still filling, else a running one, else a new one
   function quick(size) {
     const open = matches.filter((m) => !m.code && !m.chill && m.size === size && m.open);
@@ -249,6 +297,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       if (o.wait > 0) continue;
       offers.delete(key);
       const c = o.copy;
+      if (c.sys !== undefined) { if (gx?.gal.systems[c.sys] && !awake(c.sys) && systems().length < MAX_AWAKE) matches.push(createMatch({ size: c.size, seed: c.seed, mode: c.mode, from: c, galaxy: { gx, sys: c.sys, rec: null }, grow: () => used() + 1 <= maxSeats })); continue; }
       if (used() + (c.mode === 'chill' ? c.state.players.length : c.size * 4) <= maxSeats) matches.push(createMatch({ size: c.size, seed: c.seed, code: c.code, mode: c.mode, from: c, grow: () => used() + 1 <= maxSeats }));
     }
     for (const a of askers) {
@@ -261,34 +310,44 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
 
   return {
     get matches() { return matches; },
-    stats: () => ({ version: VERSION, matches: matches.length, people: matches.reduce((k, m) => k + m.people(), 0) }),
+    get galaxy() { return gx; },
+    stats: () => ({ version: VERSION, matches: matches.length, people: matches.reduce((k, m) => k + m.people(), 0), ...(gx && { awake: systems().length }) }),
     step(dt) {
       takeOver(dt);
       for (const m of matches) m.step(dt);
       copyIn -= dt;
-      if (seal && copyIn <= 0) { copyIn = COPY_S; for (const m of matches) if (!m.g.over && m.people()) m.send(copyText(m), COPY_PHONES); }
+      if (seal && copyIn <= 0) { copyIn = COPY_S; for (const m of matches) if (!m.g.over && m.people()) m.send(copyText(m), COPY_PHONES); sendGalaxy(false); }
+      for (const m of matches) if (m.done && m.sys !== null) gx.sleep(m);   // asleep: its record stays
       matches = matches.filter((m) => !m.done);
+      if (gx) tellWhere();
       const now = list();
       if (now !== listed) { listed = now; for (const send of waiting) send(now); }
     },
     handover() {
+      sendGalaxy(true);
       for (const m of matches) if (seal && !m.g.over && m.people()) m.send(copyText(m, true));
       matches = [];
     },
     connect(send) {
-      let token = null, match = null, asker = null, budget = MAX_CMDS, at = performance.now();
+      let token = null, match = null, asker = null, galWant = false, galNext = null, budget = MAX_CMDS, at = performance.now();
       const say = (m) => send(JSON.stringify(m));
       const look = () => { match = null; waiting.add(send); send(list()); };
       // into match m; null: no room for a new one
-      function enter(m, name) {
+      function enter(m, name, team = null, carry = null) {
         if (!m) { say({ t: 'full' }); return false; }
-        if (!m.join(token, send, name)) { say({ t: 'no', name: 'join', why: 'that match is full' }); return false; }
+        if (!m.join(token, send, name, team, carry)) { say({ t: 'no', name: 'join', why: 'that match is full' }); return false; }
         match = m; waiting.delete(send);
         return true;
       }
       const outside = {
         quick: (m) => enter(quick(mapFor(Number.isFinite(m.size) ? m.size : undefined).teamSize), cleanName(m.name)),
-        chill: (m) => enter(matches.find((x) => x.chill) ?? make(CHILL_SIZE, null, 'chill'), cleanName(m.name)),
+        chill: (m) => enter(matches.find((x) => x.chill && x.sys === null) ?? make(CHILL_SIZE, null, 'chill'), cleanName(m.name)),
+        // the galaxy: where you were last, else your arm's home (Phex: "one arm per team")
+        galaxy(m) {
+          if (!gx) { say({ t: 'no', name: 'galaxy', why: 'this server has no galaxy' }); return; }
+          const p = gx.person(token);
+          if (enter(wake(p.sys), cleanName(m.name), p.team, p.carry)) gx.seated(token);
+        },
         make(m) { let code; do code = newCode(); while (byCode(code)); enter(make(m.size, code), cleanName(m.name)); },
         join(m) {
           const to = typeof m.code === 'string' ? byCode(m.code.toUpperCase()) : matches.find((x) => x.id === m.id && !x.code && !x.chill && !x.g.over);
@@ -296,7 +355,18 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         },
       };
       const inside = {
-        cmd: (m) => match.command(token, m.name, m.args),
+        cmd(m) {
+          if (m.name !== 'jump' || match.sys === null) { match.command(token, m.name, m.args); return; }
+          // along a lane into the next system: its match, woken if it sleeps
+          const to = Array.isArray(m.args) ? m.args[0] : null, s = match.seats.get(token);
+          if (!s || !gx.gal.systems[to]) return;
+          if (!awake(to) && systems().length >= MAX_AWAKE) { say({ t: 'no', name: 'jump', why: 'The galaxy is busy: try again in a minute' }); return; }
+          const name = match.g.P(s.pid).name, r = match.command(token, 'jump', m.args);
+          if (!r?.ok) return;
+          match.gone(token);
+          gx.moved(token, r.to, r.carry);
+          if (enter(wake(r.to), name, gx.person(token).team, r.carry)) gx.seated(token); else look();
+        },
         say: (m) => match.say(token, m.text, m.to),
         go: () => match.go(token),
         key: () => match.key(token),
@@ -315,6 +385,8 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         if (m.v !== VERSION) { say({ t: 'update' }); return; }
         token = typeof m.token === 'string' && /^[0-9a-f]{32}$/.test(m.token) ? m.token : id(16);
         say({ t: 'welcome', token });
+        // this phone holds a newer copy of the galaxy than this server knows (it restarted): ask for it
+        if (gx && unseal && m.gal === gx.seed && typeof m.galAt === 'number' && m.galAt > gx.at) { galWant = true; say({ t: 'want', galaxy: gx.seed }); }
         const mine = matches.find((x) => !x.g.over && x.seats.has(token));   // dropped out of one: straight back in
         if (mine && enter(mine)) return;
         if (!unseal || typeof m.had !== 'string') { look(); return; }
@@ -324,7 +396,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         say({ t: 'want', match: m.had });
       }
       return {
-        get asked() { return !!asker; },   // a copy may come: far longer than any other message
+        get asked() { return !!asker || galWant; },   // a copy may come: far longer than any other message
         message(text) {
           const now = performance.now();
           budget = Math.min(MAX_CMDS, budget + (now - at) / 1000 * MAX_CMDS); at = now;
@@ -334,6 +406,11 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           try { m = JSON.parse(text); } catch { return; }
           if (!m || typeof m !== 'object') return;
           if (!token) { if (m.t === 'hello') hello(m); return; }
+          if (m.t === 'galcopy') {
+            if (galWant && typeof m.data === 'string') { galWant = false; gx.take(unseal(m.data), (sys) => !!awake(sys)); if (galNext) outside.galaxy(galNext); galNext = null; }
+            return;
+          }
+          if (galWant && m.t === 'galaxy' && !match) { galNext = m; return; }   // after its copy is in: it may say where this phone was
           if (asker) { if (m.t === 'copy') offer(asker.id, m.data); return; }
           const can = match ? inside : outside;
           if (Object.hasOwn(can, m.t)) can[m.t](m);

@@ -397,7 +397,7 @@ test('over a real WebSocket, with the page and /health beside it', async () => {
     ws.send(JSON.stringify({ t: 'go' }));
     await ticks;
     assert.deepEqual(got.slice(0, 2).map((m) => m.t), ['welcome', 'lobby']);
-    assert.deepEqual(await (await get('/health')).json(), { version: VERSION, matches: 1, people: 1 });
+    assert.deepEqual(await (await get('/health')).json(), { version: VERSION, matches: 1, people: 1, awake: 0 });
     ws.close();
   } finally { await s.close(); }
 });

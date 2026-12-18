@@ -1,0 +1,117 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing galaxy online test</title>
+<!--
+  The chill galaxy online, step 2 (docs/lms/galaxy.md): games/lms.html?galaxy with the real server
+  code (server/lms/match.js, galaxy.js) behind a made-up WebSocket. The server's own checks:
+  cd server && npm test (test/galaxy.test.js). Over a real network and on a phone: for a person.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  /* the game stays on screen (a frame off it gets no animation frames) */
+  iframe { width: 800px; height: 400px; border: 0; display: block; position: fixed; top: 0; left: 0; z-index: 1; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 408px 0 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { VERSION } from '../games/lms/sync.js';
+import { jumpCost } from '../games/lms/travel.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+for (const k of ['lms.token.game.test', 'lms.galaxy.game.test']) localStorage.removeItem(k);
+sessionStorage.removeItem('lms.copy.game.test');
+
+// sealed copies are only JSON here: server/lms/seal.js is Node's (its checks: server/test/galaxy.test.js)
+const COPIES = { seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s) };
+let lobby = createLobby({ seed: () => 5, ...COPIES });
+const sockets = [];
+class FakeSocket {
+  constructor(url) {
+    this.url = url; this.readyState = 0; sockets.push(this);
+    setTimeout(() => {
+      this.readyState = 1;
+      this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 10));
+      this.onopen?.();
+    }, 10);
+  }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { this.drop(); }
+  drop() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now();
+const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+
+// another person, with no page: straight into the galaxy
+function other(name) {
+  const o = { got: [] };
+  o.c = lobby.connect((text) => { const m = JSON.parse(text); o.got.push(m); if (m.t === 'start') { o.pid = m.pid; o.sys = m.sys; } });
+  o.say = (m) => o.c.message(JSON.stringify(m));
+  o.say({ t: 'hello', v: VERSION }); o.say({ t: 'galaxy', name });
+  return o;
+}
+
+async function open() {
+  const frame = document.createElement('iframe');
+  frame.src = '../games/lms.html?test&galaxy&server=ws://game.test/lms';
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.galView, 15000);
+  frame.contentWindow.WebSocket = FakeSocket;
+  frame.contentDocument.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
+  safeCapture(frame.contentWindow);
+  return frame;
+}
+
+try {
+  section('into the galaxy online');
+  const bob = other('Bob');
+  await until(() => bob.sys !== undefined);
+  let f = await open(), L = f.contentWindow.__lms, d = f.contentDocument, $ = (id) => d.getElementById(id);
+  check('with a server, ?galaxy goes online at once', await until(() => L.net?.sys !== null && L.net?.sys !== undefined && L.running, 15000), `net ${!!L.net} sys ${L.net?.sys}`);
+  const gal = L.net.gal, team = L.g.P(L.ME).team, home = gal.homes[team];
+  check('you land in your arm\'s home, a team of your own (the one with fewest people)', L.net.sys === home && team !== lobby.matches.find((m) => m.sys === bob.sys).g.P(bob.pid).team, `sys ${L.net.sys} home ${home}`);
+  check('one chill match per awake system: yours and Bob\'s', lobby.matches.length === 2 && lobby.matches.every((m) => m.sys !== null && m.chill));
+  check('the page plays that system: its seed, the server\'s state', L.g.mode === 'chill' && L.net.mode === 'chill' && L.g.P(L.ME).away === false && L.galHere === home);
+  check('the galaxy view: seen from your arm, "You" at your system', L.galView.home === home && L.galView.here === home);
+  check('exploration phase on (Phex: "teleport anywhere as they like for free")', L.net.explore === true && jumpCost(gal, home, bob.sys, true) === 0);
+  check('where people are reaches the page (Bob\'s system, 1)', await until(() => L.galView.people.get(bob.sys) === 1 && L.galView.people.get(home) === 1), JSON.stringify([...L.galView.people]));
+
+  section('a jump from the galaxy view');
+  $('cam-galaxy').click();
+  check('🌌 opens the galaxy', L.galView.isOpen);
+  L.galView.pick(bob.sys);
+  check('Jump there is ready for Bob\'s system (no lane from here needed while exploring)', !$('gk-visit').disabled && !gal.near[home].includes(bob.sys));
+  const energy = L.g.P(L.ME).energy;
+  await tap($('gk-visit'));
+  check('the jump: you are in Bob\'s system, on your own team', await until(() => L.net.sys === bob.sys && L.running, 8000) && L.g.P(L.ME).team === team, `sys ${L.net.sys}`);
+  const there = lobby.matches.find((m) => m.sys === bob.sys);
+  check('the server: two people in that system now, Bob sees you', there.people() === 2 && there.g.P(L.ME).away === false && bob.got.some((m) => m.t === 'tick' && m.c.some((c) => c[1] === 'seat' && c[2] === L.ME)));
+  check('free while exploring: your energy came along whole', Math.abs(L.g.P(L.ME).energy - energy) < 5, `${energy} -> ${L.g.P(L.ME).energy}`);
+  check('the galaxy closed and says where you are', !L.galView.isOpen && L.galView.here === bob.sys && L.galHere === bob.sys);
+  check('your home empties and is counted no more', await until(() => L.galView.people.get(bob.sys) === 2 && !L.galView.people.has(home)), JSON.stringify([...L.galView.people]));
+  $('cam-galaxy').click(); L.galView.pick(bob.sys);
+  check('Jump there is off for the system you are in', $('gk-visit').disabled);
+  $('cam-galaxy').click();
+
+  section('the galaxy as a sealed copy on the phone');
+  const sys = L.net.sys, me = L.ME, old = lobby;
+  lobby = createLobby({ seed: () => 9, ...COPIES });   // the next server: knows nothing yet
+  old.handover();
+  setTimeout(() => { for (const s of sockets) s.drop(); }, 200);   // the old server goes
+  check('the server\'s last copy of the galaxy is kept on the phone (localStorage)', await until(() => { try { return JSON.parse(localStorage.getItem('lms.galaxy.game.test')).galaxy === 1; } catch { return false; } }, 5000));
+  check('the new server asks the phone and takes its galaxy', await until(() => lobby.galaxy.at > 0 && lobby.galaxy.people.size >= 1, 10000));
+  check('you are back in the same system', await until(() => L.net?.sys === sys && L.running, 10000), `sys ${L.net?.sys} / ${sys} seat ${L.ME}/${me}`);
+  check('no errors in that page', !(f.contentWindow.caught ?? []).length, JSON.stringify(f.contentWindow.caught ?? []));
+  f.remove();
+} catch (e) {
+  check(`no exception (${e.message})`, false, e.stack);
+}
+clearInterval(clock);
+restore();
+t.done();
+</script>

@@ -8,6 +8,8 @@
 //   SEAL_KEY=...                              the same secret before and after a restart: running matches
 //                                             go on (match.js, "the takeover"); none: they end
 //   ORIGINS=https://a.example,https://b.example   pages elsewhere that may connect
+//   GALAXY_SEED=1                             the chill galaxy's seed (0: no galaxy)
+//   EXPLORE=0                                 the galaxy's exploration phase off: jumps only along lanes, for energy
 //
 // The matches are in match.js.
 
@@ -29,8 +31,8 @@ const MAX_TEXT = 4096;          // bytes from a phone, but for the copy of its m
 const MAX_COPY = 2 << 20;
 const MAX_BEHIND = 4 << 20;     // bytes waiting for one phone: it is gone or far too slow
 
-export function startServer({ port = 8080, host = '127.0.0.1', origins = ORIGINS, maxSeats, sealKey } = {}) {
-  const lobby = createLobby({ maxSeats, ...createSeal(sealKey) });
+export function startServer({ port = 8080, host = '127.0.0.1', origins = ORIGINS, maxSeats, sealKey, galaxy = 1, explore = true } = {}) {
+  const lobby = createLobby({ maxSeats, galaxy, explore, ...createSeal(sealKey) });
   const http = createServer((req, res) => {
     const path = req.url.split('?')[0];
     const end = (code, type, body) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(body); };
@@ -81,7 +83,8 @@ export function startServer({ port = 8080, host = '127.0.0.1', origins = ORIGINS
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const extra = (process.env.ORIGINS ?? '').split(',').filter(Boolean);
   const host = process.env.HOST || '127.0.0.1';
-  const s = await startServer({ port: Number(process.env.PORT) || 8080, host, origins: [...ORIGINS, ...extra], maxSeats: Number(process.env.MAX_SEATS) || undefined, sealKey: process.env.SEAL_KEY });
+  const s = await startServer({ port: Number(process.env.PORT) || 8080, host, origins: [...ORIGINS, ...extra], maxSeats: Number(process.env.MAX_SEATS) || undefined, sealKey: process.env.SEAL_KEY,
+    galaxy: process.env.GALAXY_SEED === undefined ? 1 : Number(process.env.GALAXY_SEED) || 0, explore: process.env.EXPLORE !== '0' });
   for (const sig of ['SIGTERM', 'SIGINT']) process.once(sig, async () => { await s.handover(); process.exit(0); });
   console.log(`Last Man Standing on http://${host}:${s.port}`);
 }
