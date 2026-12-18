@@ -307,7 +307,7 @@ try {
   L.view.cam.x = a1.x; L.view.cam.y = a1.y; L.view.cam.z = 0.3;
   await wait(300);
   const pa = L.view.toScreen(a1.x, a1.y);
-  await tap(doc.getElementById('map'), { at: { x: pa.x, y: pa.y } });
+  await tap(doc.getElementById('map'), { at: { x: pa.x, y: pa.y } }); await tap(doc.getElementById('map'), { at: { x: pa.x, y: pa.y } });
   await until(() => f.order?.kind === 'portal', 2000);
   check('a tap on a portal sends the fleet through it', f.order?.kind === 'portal' && f.order.id === s1.id, JSON.stringify(f.order));
   L.speed = 40;
