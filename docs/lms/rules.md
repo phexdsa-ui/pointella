@@ -218,6 +218,13 @@ while building, open to change; Phex has not confirmed these).
 - Fleet discs (Phex): a tap adds the fleet to the group and focuses it, a
   second quick tap takes it out, and a long tap selects only that fleet. Your
   own mothership wins a tap over your own fleets.
+- **Sending is a quick double tap** (Phex: "sending fleets needs to become a quick double tap with
+  visual pointella style feedback after the first tap"). With fleets picked, the first tap on the map
+  only aims: a ring of dots closes in on the spot (coral on an enemy, a monster or a pirate, amber on a
+  deposit, mint on your mothership, blue elsewhere) and dots run to it from each picked fleet. A second
+  tap on the same spot or the same target within 0.7 s sends; a tap elsewhere moves the aim; with no
+  second tap the ring fades. The window (0.7 s) and reach (48 px) are **choices**. The ring's 🎯 and
+  the sidebar still send in one tap.
 - Tap a fleet: a Pointella ring (✓ group, 🎯 send, ⌂ home, ⤺ retreat,
   ⚡, type, ✕). The type disc shows the fleet's type, and a tap opens an
   outer ring with the three types.

@@ -580,8 +580,29 @@ export function createView(canvas, g, opts = {}) {
     if (g.pir) drawPirates(ctx, g, { S, z: P.z, t: T, W, H });   // chill: pirates
     drawMarks(dt);
     drawTarget();
+    drawAim();
   };
   view.target = null;
+  // the first tap of a send (Phex: "a quick double tap with visual pointella style feedback after the first
+  // tap"): a dotted ring closes in on the spot while the second tap can still come, and dots run from each
+  // picked fleet to it. view.aim = { x, y, t0 (s, performance.now), life, color, fids }
+  view.aim = null;
+  function drawAim() {
+    const a = view.aim; if (!a) return;
+    const u = (performance.now() / 1000 - a.t0) / a.life;
+    if (u >= 1) { view.aim = null; return; }
+    const [sx, sy] = S(a.x, a.y), r = 64 - 40 * u, n = 18, spin = u * 2.2;
+    ctx.fillStyle = alpha(a.color, 0.95 - 0.35 * u); ctx.beginPath();
+    for (let k = 0; k < n; k++) { const t = k / n * 6.2832 + spin; dotPath(sx + Math.cos(t) * r, sy + Math.sin(t) * r, k % 3 === 0 ? 3.4 : 2.2); }
+    dotPath(sx, sy, 4); ctx.fill();
+    ctx.fillStyle = alpha(a.color, 0.55 * (1 - u)); ctx.beginPath();
+    for (const id of a.fids) {
+      const f = g.F(id), o = f && (f.state === 'home' ? g.P(f.owner) : f); if (!o) continue;
+      const [fx, fy] = S(o.x, o.y), d = Math.hypot(sx - fx, sy - fy), m = Math.min(40, Math.floor(d / 22));
+      for (let k = 1; k < m; k++) { const v = ((k / m) + u * 0.6) % 1; dotPath(fx + (sx - fx) * v, fy + (sy - fy) * v, 1.8); }
+    }
+    ctx.fill();
+  }
   // a marked mothership (a help ask's 🎯): amber rings that breathe, and a trail
   // of dots from your mothership to it
   function drawTarget() {

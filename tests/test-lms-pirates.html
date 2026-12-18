@@ -177,7 +177,7 @@ try {
   check('a pirate is drawn: rose dots where the rules have it', rose > 10, rose);
   const f = me.fleets.find((fl) => fl.type === 'dart');
   L.view.selected.clear(); L.view.selected.add(f.id); L.refresh();
-  await tap(canvas, { at: { x: at.x, y: at.y } });
+  await tap(canvas, { at: { x: at.x, y: at.y } }); await tap(canvas, { at: { x: at.x, y: at.y } });
   await until(() => f.order?.kind === 'pirate', 2000);
   check('a tap on a pirate sends the fleet after it', f.order?.kind === 'pirate' && f.order.id === x.id && /chasing the pirate/.test(doc.getElementById('hintText').textContent), JSON.stringify(f.order));
   L.speed = 1;

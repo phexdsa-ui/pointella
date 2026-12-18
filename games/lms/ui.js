@@ -659,6 +659,9 @@ export function targetAt(w) {
 const lastOwnTap = { id: null, t: 0 };
 const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', monster: 'off to fight the monster', deposit: 'off to mine', portal: 'off through the portal', pirate: 'chasing the pirate', point: 'flying there' };
 
+const AIM_T = 0.7, AIM_PX = 48;   // the double tap's window and reach (choices)
+let aimAt = null;
+const aimColour = (k) => BRAND.color[['ms', 'fleet', 'battle', 'monster', 'pirate'].includes(k) ? 'mood-coral' : k === 'deposit' ? 'mood-amber' : k === 'home' ? 'mood-mint' : 'dot'];
 function tapMap(sx, sy) {
   const w = view.toWorld(sx, sy);
   if (mode === 'build') { openBuild(w); return; }
@@ -710,7 +713,16 @@ function tapMap(sx, sy) {
     hint('Select fleets in the sidebar first');
     return;
   }
-  const t = targetAt(w);
+  // Phex: "sending fleets needs to become a quick double tap with visual pointella style feedback after the
+  // first tap": the first tap aims (view.aim), a second on the same spot or target within AIM_T sends
+  const t = targetAt(w), nowS = now / 1000, same = aimAt && nowS - aimAt.t0 < AIM_T
+    && (Math.hypot(sx - aimAt.sx, sy - aimAt.sy) < AIM_PX || (t.kind === aimAt.t.kind && t.id != null && t.id === aimAt.t.id));
+  if (!same) {
+    aimAt = { sx, sy, t0: nowS, t };
+    view.aim = { x: w.x, y: w.y, t0: nowS, life: AIM_T, color: aimColour(t.kind), fids: [...view.selected] };
+    return;
+  }
+  aimAt = null; view.aim = null;
   const r = g.send(ME, [...view.selected], t);
   hint(r.ok ? `${r.sent} fleet${r.sent > 1 ? 's' : ''} ${WORD[t.kind]}` : r.why);
   if (r.ok && t.kind === 'point') view.marks.push({ x: w.x, y: w.y, t: 0, life: 0.5, kind: 'ring', color: '#408cff', r: 60 });
