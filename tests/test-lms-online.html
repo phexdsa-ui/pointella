@@ -50,6 +50,9 @@ class FakeSocket {
 let last = performance.now();
 const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
 
+// the server's last copy (handover) has reached the page: in sessionStorage, at least as far as tick n.
+// A slow phone can take far longer than a few ms to deliver it (the game frame shares this page's thread)
+const gotCopy = (n) => { try { const c = JSON.parse(sessionStorage.getItem('lms.copy.game.test')); return JSON.parse(c.data).n >= n; } catch { return false; } };
 const open = async (query) => {
   const frame = document.createElement('iframe');
   frame.src = `../games/lms.html?test&setup&team=2${query}`;
@@ -374,7 +377,7 @@ try {
     const game0 = L.g, n = L.net.rep.n, seat0 = L.ME;
     const old = lobby;
     lobby = createLobby({ seed: () => 9, ...COPIES });
-    old.handover(); await wait(50);   // the copy arrives, then the socket closes
+    old.handover(); await until(() => gotCopy(n), 5000);   // the copy arrives, then the socket closes
     sockets.at(-1).drop();
     check('it says that the server restarts', /server restarts/.test($('hintText').textContent));
     await until(() => lobby.matches.length === 1 && L.net.rep.n > n + 30, 15000);
@@ -420,16 +423,20 @@ try {
     lobby = createLobby({ seed: () => 5, ...COPIES });
     const start = async () => { const fr = await open('&server=ws://game.test/lms'); fr.contentDocument.querySelector('#tabs [data-tab="online"]').click(); return [fr, fr.contentWindow.__lms, (id) => fr.contentDocument.getElementById(id)]; };
     let [fr, P, $f] = await start();
-    await until(() => $f('netSay').textContent === '');
-    $f('netMake').click(); await until(() => P.net);
-    $f('go').click(); await until(() => P.running && P.net.rep.n > 20);
+    // a phone is slow here: the page loads, connects and starts in seconds, not in the default 3
+    await until(() => $f('netSay').textContent === '', 15000);
+    // Start can only be pressed once the room says you are its host: a tap before that does nothing
+    $f('netMake').click(); await until(() => P.net && !$f('go').disabled, 15000);
+    $f('go').click();
+    check('a match of your own is running', await until(() => P.running && P.net.rep.n > 20, 15000), `running ${P.running} tick ${P.net?.rep.n}`);
     const n = P.net.rep.n, me = P.ME, old = lobby;
     lobby = createLobby({ seed: () => 9, ...COPIES });
-    old.handover(); await wait(60);
+    old.handover();
+    check('the server\'s last copy reaches the page before it goes', await until(() => gotCopy(n), 5000));
     fr.remove();
     [fr, P, $f] = await start();
     await until(() => P.net && P.running && P.net.rep.n > n, 15000);
-    check('the match goes on with the same seat', !!P.net && P.running && P.ME === me && P.net.rep.n > n && lobby.matches.length === 1);
+    check('the match goes on with the same seat', !!P.net && P.running && P.ME === me && P.net.rep.n > n && lobby.matches.length === 1, `net ${!!P.net} running ${P.running} seat ${P.ME}/${me} tick ${P.net?.rep.n}/${n} matches ${lobby.matches.length} says "${$f('netSay').textContent}"`);
     $f('cam-menu').click(); $f('menuLeave').click();
     await until(() => !P.net);
     check('Leave throws the copy away', sessionStorage.getItem('lms.copy.game.test') === null);
