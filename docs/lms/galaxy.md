@@ -42,8 +42,8 @@ and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
 ## Build order
 
 1. **The galaxy and its view, offline** (built).
-2. **Online**: a match per awake system, jumping, the galaxy on phones (built,
-   below). Discovery is still to come.
+2. **Online**: a match per awake system, jumping, the galaxy on phones,
+   discovery (built, below).
 3. Zones: the barriers, rare resources, the systems' variety in play.
 4. The core: ancient structures, battles, the threat level and the vault.
 5. Keeping it: sealed copies on phones.
@@ -205,9 +205,23 @@ and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
   home offline meanwhile and go online by yourself when it answers
   (**choice**: what you did offline stays offline). Battles and the Online
   tab keep their messages.
+- **Discovery** (the plan's step 2; Phex's scout plan: "reveals systems for
+  team"; no names by players, Phex: "problematic"). Online, each team knows
+  its home at first. The first of a team to enter a system finds it for the
+  whole team (**choice**: per team, by being there). The Team chat says
+  "Ann found Naxsha" ("You found …" and a hint for yourself). On the map a
+  system not found yet is a grey dot with no name, star or details, brighter
+  when it is one lane from a found one; lanes show only from found systems;
+  a picked one reads "Unknown system · Rim · not found yet: jump there to
+  find it"; the top line says "Your team has found 12 of 400 systems"
+  (**choice**: the looks and the words). In the exploration phase you can
+  jump into the unknown. The server keeps who found what in the galaxy
+  copies on phones. Offline everything shows, as in step 1. The scout ship
+  and scanning planets come with the progression steps.
 - Server env: `GALAXY_SEED` (default 1, 0: no galaxy), `EXPLORE=0`.
-- Messages: VERSION 11.11, RULES_VERSION 11. New: `galaxy`, `jump` (a cmd),
-  `where` (people per system), `galcopy`, `want` with `galaxy`.
+- Messages: VERSION 11.11, RULES_VERSION 11 (discovery: 12.12). New: `galaxy`, `jump` (a cmd),
+  `where` (people per system), `galcopy`, `want` with `galaxy`, `found`
+  (a team's new system), and `found` in a galaxy start (the team's list).
 
 ## Later steps: what the plan holds
 

@@ -1287,6 +1287,13 @@ function openNet() {
     },
     onChat: (m) => { if (net) chat.message(m); },
     onWhere: (here) => galView?.setPeople(here),
+    // discovery: someone on your team found a system (you too): told in the Team chat, and on the map
+    onFound(m) {
+      const s = galaxy?.systems[m.sys]; if (!s || !net) return;
+      const mine = m.by === g.P(ME)?.name && m.sys === net.sys;
+      chat.news(mine ? `You found ${s.name}` : `${m.by} found ${s.name}`, m.team);
+      if (mine) hint(`New system found: ${s.name}`, 3000);
+    },
     onSeat(p, was) { if (net && g.phase === 'play' && p.id !== ME) chat.news(p.bot ? `${was.name} is gone, a bot plays on` : `${p.name} is in`, p.team); },
     onStart(n) {
       closeMenu();
@@ -1557,7 +1564,7 @@ if (q.has('galaxy')) {
   // online: you are where the server says (onStart), seen from your own arm
   galaxyIn = (n) => {
     if (n.gal.seed !== galaxy.seed) hint(`The server plays galaxy ${n.gal.seed}, this page shows ${galaxy.seed}`, 4000);
-    galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galHere = n.sys;
+    galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galView.setKnown(n.found); galHere = n.sys;
     if (galView.isOpen) closeGal();
     const s = galaxy.systems[n.sys]; if (s) hint(`${s.name}: ${s.heart ? 'the Heart' : s.zone === 'core' ? 'in the core' : 'a ' + s.zone + ' system'}`, 3000);
   };
