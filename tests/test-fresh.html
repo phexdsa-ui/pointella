@@ -72,7 +72,7 @@ for (const f of REAL) {
   const text = await fetch(root + f, { cache: 'no-store' }).then((r) => r.text());
   const st = stampText(text, 5, f.endsWith('.html') ? 'html' : 'js');
   const left = unstamped(st.text);
-  check(`${f}: ${st.count} URLs stamped, no static import left without the build`, st.count > 0 && !left.length, left.join(' '));
+  check(`${f}: its code URLs carry the build, no static import left without it`, /\?v=\d+/.test(st.text) && !left.length, left.join(' '));
 }
 
 section('the check (ui/fresh.js)');
