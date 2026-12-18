@@ -102,7 +102,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
   const free = (t) => g.players.find((p) => p.team === t && (chill ? p.away : p.bot && !p.defeated) && !m.held(p.id));
   function start(s) {
     flush();   // the others' copies and this state end at the same command
-    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save(), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore }) }));
+    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save(), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore, found: galaxy.gx.foundOf(g.P(s.pid).team) }) }));
     seatNews(s.pid); roomNews();
   }
 
@@ -269,6 +269,13 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     where = text;
     for (const m of systems()) m.send(text);
   }
+  // the first of a team in a system finds it for the whole team: everyone in the galaxy hears it (a phone keeps its own team's)
+  function discover(m, token) {
+    const p = m.g.P(m.seats.get(token)?.pid);
+    if (!p || !gx.find(p.team, m.sys, p.name)) return;
+    const text = JSON.stringify({ t: 'found', sys: m.sys, team: p.team, by: p.name });
+    for (const x of systems()) x.send(text);
+  }
   const galaxyCopy = (bye) => JSON.stringify({ t: 'galcopy', galaxy: gx.seed, at: gx.at, data: seal(gx.copy(matches)), ...(bye && { bye }) });
   function sendGalaxy(bye) {
     if (!gx || !seal) return;
@@ -337,6 +344,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         if (!m) { say({ t: 'full' }); return false; }
         if (!m.join(token, send, name, team, carry)) { say({ t: 'no', name: 'join', why: 'that match is full' }); return false; }
         match = m; waiting.delete(send);
+        if (m.sys !== null) discover(m, token);
         return true;
       }
       const outside = {
