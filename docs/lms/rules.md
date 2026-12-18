@@ -125,7 +125,7 @@ while building, open to change; Phex has not confirmed these).
   (`https://phexdsa-ui.github.io/pointella/lms/?chill` for players): online
   it joins the chill world as soon as the server answers, with no menu and
   the name you used last (or Player); with no server it starts a chill world
-  of your own. 👤 (top of the left buttons) opens a card with your name
+  of your own. 👤 (top of the left buttons) opened a card (now the avatar's fan, below) with your name
   (cleaned like the server does, 2 to 16 letters, kept for next time;
   online the new `name` message tells everyone, `VERSION` 9.9) and the link,
   with Share (the phone's share sheet, or it copies). In the app the card
@@ -187,7 +187,13 @@ while building, open to change; Phex has not confirmed these).
   A rounded tile the minimap's size, level with it, your name on a pill
   across its foot, ⛶ and ? on an arc round its lower right. Tap it for your
   card: 📷 Take a photo, 🖼 From the phone, No picture. Without a picture it
-  shows a dotted outline. A long name is cut short with … so it stays clear of ?. ? is the menu and the help in one, with the
+  shows a dotted outline. A long name is cut short with … so it stays clear of ?.
+  **No card since** (Phex sent the old card's screenshot; "no big card panels over a scene"): a tap on
+  the frame fans dot-icon discs on an arc under it (take a photo, a picture from the phone, no
+  picture once you have one, share the link) and the name pill turns into a field. Enter or a touch
+  anywhere else keeps the name; a tap on the frame folds it. While it is open ⛶, ? and the camera discs
+  under the frame step aside (**choice**). Share uses the phone's share sheet, or copies the link (the
+  link is no longer printed; if copying fails the hint shows it). ? is the menu and the help in one, with the
   game's dot help icon: ☰ went (Phex: "same goes for the help button with the three dashes ... meanwhile the ? is
   doing the job but aint looking pointella"). Offline it opens on the guide, online on who is in (**choice**). The picture is a
   192 px square kept on this phone only (**choice**).

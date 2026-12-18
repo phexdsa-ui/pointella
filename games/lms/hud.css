@@ -73,15 +73,18 @@ body[data-galaxy] #cam-home { display: none !important; }
 /* the game's map is not drawn while the galaxy is open: hide it, so nothing of it can show through on a phone */
 body[data-galaxy] #map, body[data-galaxy] #edge { visibility: hidden; }
 #skills .gk:disabled { opacity: .4; }
-#profile { position: absolute; left: 8px; top: calc(max(6px, env(safe-area-inset-top)) + 140px); z-index: 6; width: min(320px, 80vw); padding: 14px; display: grid; gap: 10px;
-  background: rgba(10, 14, 31, .96); border: 1px solid var(--rim); border-radius: 22px; box-shadow: var(--lift); text-align: left; }
-#profile[hidden] { display: none; }
-#profile .title { font: 400 16px var(--font-display); }
-#profile .netRow { margin: 0; }
-#profile .row { display: flex; gap: 8px; }
-#meShareBox { display: grid; gap: 6px; font-size: 13px; color: var(--ink-muted); }
-#meShareBox[hidden] { display: none; }
-#meLink { font-size: 11px; word-break: break-all; color: var(--ink); background: var(--night-800); padding: 6px 10px; border-radius: 12px; user-select: all; }
+/* you (Phex: no card): a tap on your frame fans picture and share discs round it and the name pill turns into a field */
+#meRing { position: absolute; inset: 0; pointer-events: none; z-index: 7; }
+#meRing[hidden] { display: none; }
+#meRing .pt-disc.me { position: absolute; width: 44px; height: 44px; pointer-events: auto; background: rgba(18, 24, 48, .9); display: grid; place-items: center;
+  --d: calc(var(--av) / 2 + 114px); left: calc(50% + cos(var(--a)) * var(--d) - 22px); top: calc(50% - sin(var(--a)) * var(--d) - 22px); animation: lms-me-in .18s ease-out both; }
+#meRing .pt-disc.me[hidden] { display: none; }
+#meRing .pt-disc.me canvas.di { width: 28px; height: 28px; }
+@keyframes lms-me-in { from { opacity: 0; transform: scale(.4); } }
+#meName { position: absolute; left: 0; top: calc(100% - 13px); z-index: 7; width: min(230px, 62vw); height: 30px; box-sizing: border-box; padding: 0 12px; border-radius: 999px;
+  background: rgba(10, 14, 31, .96); border: 2px solid var(--dot); box-shadow: var(--glow-dot); color: var(--ink); font: 400 13px var(--font-display); letter-spacing: .3px; outline: none; }
+#meName[hidden], #avatar.edit #avName { display: none; }
+#avatar.edit #cam-me { border-color: var(--mood-mint); }
 #top .pt-chip.me { border-color: var(--dot); box-shadow: var(--glow-dot); }
 #top .pt-chip.out { opacity: .45; text-decoration: line-through; }
 #top .pt-fresh { pointer-events: auto; height: 28px; margin: 0; }   /* Old files · reload (ui/fresh.js): a page from an old cached copy */
@@ -286,3 +289,5 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #asks .far { font: 400 12px/1 var(--font-display); color: var(--mood-amber); padding-right: 6px; }
 #asks .far:empty { display: none; }
 
+/* while you edit yourself, the frame's own discs and the camera discs under it step aside for the fan (choice) */
+#avatar.edit #cam-full, #avatar.edit #cam-help, body:has(#avatar.edit) #cams { visibility: hidden; }

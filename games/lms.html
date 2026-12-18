@@ -173,6 +173,14 @@
 <div id="avatar">
   <button id="cam-me" title="You: your picture, your name, a link to share"><img id="avPic" alt=""><canvas id="avDots" aria-hidden="true"></canvas></button>
   <span id="avName" class="name">Player</span>
+  <input id="meName" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name" hidden>
+  <div id="meRing" hidden>
+    <button class="pt-disc me" id="mePhoto" title="Take a photo for your frame">📷</button>
+    <button class="pt-disc me" id="mePick" title="A picture from the phone">🖼</button>
+    <button class="pt-disc me" id="meNoPic" title="No picture" hidden>✕</button>
+    <button class="pt-disc me" id="meShare" title="Share the link">🔗</button>
+  </div>
+  <input type="file" id="meFileCam" accept="image/*" capture="user" hidden><input type="file" id="meFile" accept="image/*" hidden>
   <button class="pt-disc av" id="cam-full" title="Fullscreen">⛶</button>
   <button class="pt-disc av" id="cam-help" title="Menu and help: the guide, how to play, leave; the game goes on behind it">?</button>
 </div>
@@ -181,14 +189,6 @@
   <button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team">🎯</button>
 </div>
 <div id="bring" hidden></div>
-<div id="profile" class="pt-panel" hidden>
-  <b class="title">You</b>
-  <div class="row" id="mePicRow"><button class="pt-btn" id="mePhoto">📷 Take a photo</button><button class="pt-btn" id="mePick">🖼 From the phone</button><button class="pt-btn" id="meNoPic" hidden>No picture</button></div>
-  <input type="file" id="meFileCam" accept="image/*" capture="user" hidden><input type="file" id="meFile" accept="image/*" hidden>
-  <label class="netRow">Your name <input id="meName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
-  <div class="row"><button class="pt-btn primary" id="meSave">Save name</button><button class="pt-btn" id="meClose">Close</button></div>
-  <div id="meShareBox"><span id="meShareSay">Bring friends straight into the chill world:</span><code id="meLink"></code><button class="pt-btn game" id="meShare">Share the link</button></div>
-</div>
 <div id="hint" class="pt-toast"><span class="pt-mood" style="color: var(--dot)"></span><span id="hintText"></span></div>
 <div id="asks"></div>
 <button id="chatBar" title="Open the chat" aria-live="polite">Chat</button>

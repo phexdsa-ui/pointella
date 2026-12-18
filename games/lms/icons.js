@@ -115,6 +115,14 @@ export const SHAPES = {
   // over a structure that can't be built: not allowed (here, or no room left), or wait (every convoy is out)
   nope: { name: 'Not allowed', col: C.coral, draw(g) { ring(g, 50, 50, 36, 12); g.save(); g.translate(50, 50); g.rotate(-Math.PI / 4); g.fillRect(-40, -6, 80, 12); g.restore(); } },
   wait: { name: 'Wait', col: C.amber, draw(g) { poly(g, [[22, 10], [78, 10], [50, 50]]); g.fill(); poly(g, [[50, 50], [78, 90], [22, 90]]); g.fill(); g.fillRect(16, 6, 68, 8); g.fillRect(16, 86, 68, 8); } },
+  photo: { name: 'Take a photo', col: C.sky, draw(g) { poly(g, [[12, 30], [34, 30], [40, 18], [60, 18], [66, 30], [88, 30], [88, 82], [12, 82]]); g.fill();
+    g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(50, 56, 19, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; g.beginPath(); g.arc(50, 56, 10, 0, TAU); g.fill(); } },
+  pick: { name: 'A picture from the phone', col: C.lilac, draw(g) { g.lineWidth = 8; g.strokeRect(12, 18, 76, 64);
+    poly(g, [[16, 78], [40, 48], [56, 66], [66, 56], [84, 78]]); g.fill(); g.beginPath(); g.arc(68, 36, 8, 0, TAU); g.fill(); } },
+  nopic: { name: 'No picture', col: C.mute, draw(g) { g.lineWidth = 8; g.strokeRect(12, 18, 76, 64);
+    g.save(); g.translate(50, 50); g.rotate(-Math.PI / 4); g.fillRect(-46, -5, 92, 10); g.restore(); } },
+  share: { name: 'Share the link', col: C.mint, draw(g) { for (const [x, y] of [[26, 50], [72, 24], [72, 76]]) { g.beginPath(); g.arc(x, y, 13, 0, TAU); g.fill(); }
+    for (let i = 1; i < 4; i++) for (const ty of [24, 76]) { const u = i / 4; g.beginPath(); g.arc(26 + (72 - 26) * u, 50 + (ty - 50) * u, 3.5, 0, TAU); g.fill(); } } },
   menu: { name: 'Menu', col: C.soft, draw(g) { for (const y of [22, 46, 70]) g.fillRect(16, y, 68, 10); } },
   close: { name: 'Close', col: C.mute, draw(g) {
     g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.moveTo(26, 26); g.lineTo(74, 74); g.moveTo(74, 26); g.lineTo(26, 74); g.stroke(); } },
