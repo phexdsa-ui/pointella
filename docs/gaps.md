@@ -41,6 +41,8 @@ in the pull request that closes it.
 
 ## Not tried on a phone yet
 
+- `test-lms-online` after PRs 192 and 211 (frame pinned on screen, waits made for a slow phone):
+  97 checks pass headless and on Phex's PC; not yet rerun on the phone (expect 97, all passed).
 - Fresh files ([fresh-files.md](fresh-files.md)): the stamped site and the
   Old files · reload pill checked headless only; to see on the phone after
   the first stamped build. Dice and Tower have no pill (no version line), a
