@@ -43,8 +43,11 @@ has not confirmed it).
   at 1.5/s, gas 250 at 1/s, energy 300 at 3/s; **choice**).
 - **Mining**: tap a deposit with fleets selected ("off to mine"). The fleet
   circles it and fills its hold (a ship carries Dart 2, Lance 3, Ward 5 and
-  gathers 0.25 a second; **choice**), then flies home by itself. A load of
-  another kind is dropped when it starts on a new deposit.
+  gathers 0.25 a second; **choice**), then flies home by itself.
+- **Sent to mine with a load** (Phex: "when sending to mine, dont fly there with fully loaded fleets"):
+  a fleet with a full hold, or with a load of another kind, docks at home first, banks it, and then
+  flies on to the deposit by itself. A part load of the same kind goes straight there (**choice**).
+  (A load of another kind is no longer dropped.) Rules version 12.
 - **Two banks** (**Phex**): each player's own (`p.ore`, `p.ice`, `p.gas`,
   `p.energy`) and one shared by the team (`g.banks[team]`). Whatever a
   player earns (a docked hold, a drone's load, what their structures make,
