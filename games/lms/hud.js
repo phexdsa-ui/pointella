@@ -14,7 +14,7 @@ import { createGauges } from './gauges.js';
 
 // the parts, by selector; each element found is one part. A part may only overlap the ones named in LAP.
 export const HUD_PARTS = [
-  ['top', '#clock, #teams > .pt-chip'],
+  ['top', '#clock, #teams > .pt-chip, #top > .pt-fresh'],   // .pt-fresh: Old files · reload (ui/fresh.js)
   ['counter', '#gauges .gg'],
   ['avatar', '#cam-me'], ['name', '#avName'], ['avatar disc', '#cam-full, #cam-help'],
   ['minimap', '#minimap'], ['minimap disc', '#sideTop .pt-disc'],

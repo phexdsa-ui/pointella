@@ -84,6 +84,7 @@ body[data-galaxy] #map, body[data-galaxy] #edge { visibility: hidden; }
 #meLink { font-size: 11px; word-break: break-all; color: var(--ink); background: var(--night-800); padding: 6px 10px; border-radius: 12px; user-select: all; }
 #top .pt-chip.me { border-color: var(--dot); box-shadow: var(--glow-dot); }
 #top .pt-chip.out { opacity: .45; text-decoration: line-through; }
+#top .pt-fresh { pointer-events: auto; height: 28px; margin: 0; }   /* Old files · reload (ui/fresh.js): a page from an old cached copy */
 #clock { font: 400 14px/1 var(--font-display); color: var(--dot-soft); min-width: 46px; text-align: center; }
 /* the counters: gauge rings between the avatar frame and the minimap (Phex picked B); gauges.js places and scales them */
 #gauges { position: fixed; pointer-events: none; z-index: 1; overflow: visible; }

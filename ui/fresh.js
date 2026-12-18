@@ -30,9 +30,14 @@ export function oldFiles(live, urls = performance.getEntriesByType('resource').m
     .map((u) => new URL(u, 'http://x/').pathname.split('/').pop());
 }
 
-// Test pages set window.__freshTest = { mine, live } in a page before it loads
-// (tests/test-fresh.html), to see the pill on an unstamped copy.
-export async function checkFresh(opts = globalThis.__freshTest ? { mine: globalThis.__freshTest.mine, fetchText: async () => `build: ${globalThis.__freshTest.live}`, urls: [] } : {}) {
+// Test pages set window.__freshTest = { mine, live } in a page before it loads,
+// or the same in sessionStorage 'pointella-fresh-test' for a page opened by its
+// URL (tests/test-fresh.html), to see the pill on an unstamped copy.
+const testing = () => {
+  if (globalThis.__freshTest) return globalThis.__freshTest;
+  try { return JSON.parse(sessionStorage.getItem('pointella-fresh-test')); } catch { return null; }
+};
+export async function checkFresh(opts = testing() ? { mine: testing().mine, fetchText: async () => `build: ${testing().live}`, urls: [] } : {}) {
   const { mine = MINE, fetchText, urls } = opts;
   if (mine === null) return { state: 'local', mine, live: null, old: [] };
   const live = await liveBuild(fetchText).catch(() => null);

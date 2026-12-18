@@ -1497,7 +1497,8 @@ const showVersion = (v) => { const t = versionLine(v); $('verMark').textContent 
 showVersion(null);
 import(`../../version.js?t=${Date.now()}`).then(({ VERSION }) => showVersion(VERSION)).catch(() => {});
 // Old files (docs/fresh-files.md): a page from an old cached copy says so beside the version, tap reloads it.
-checkFresh().then((f) => freshButton(f, $('verMark'), { where: 'after' })).catch(() => {});
+// In the game's top bar too: ?galaxy (and ?chill, ?match) start without the start screen (Phex: "we got a direct start into galaxy ... maybe add it there too?").
+checkFresh().then((f) => { freshButton(f, $('verMark'), { where: 'after' }); freshButton(f, $('top')); }).catch(() => {});
 // ---------- the chill galaxy, step 1 (Phex: "yes plan the galaxy. lets say ... 400 systems with spiral arms?") ----------
 // Behind ?galaxy for now: the galaxy view over the game, and Visit starts that system offline (docs/lms/galaxy.md).
 if (q.has('galaxy')) {
