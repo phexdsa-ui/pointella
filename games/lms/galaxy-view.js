@@ -34,8 +34,18 @@ export function createGalaxyView(host, gal, { team = 0, before = null, onPick } 
   const toG = (x, y) => { const k = scale(); return [cam.x + (x - W / 2) / k, cam.y + (y - H / 2) / k]; };
   function size() { dpr = Math.min(2, devicePixelRatio || 1); W = el.clientWidth || innerWidth; H = el.clientHeight || innerHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
-  // tiny dots as squares: thousands of arcs a frame are slow on phones, and under 1.3 px nobody sees the corners
-  const dot = (x, y, r, c, a = 1) => { cx.globalAlpha = a; cx.fillStyle = c; if (r < 1.3) { cx.fillRect(x - r, y - r, r * 2, r * 2); return; } cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fill(); };
+  // Dots are batched: each colour and see-through step is one path and one fill, a few dozen fills a frame instead of
+  // thousands of single draws, which the phone's Firefox could not keep up with (it flickered). Tiny dots are squares.
+  // The arrays are kept from frame to frame, so drawing makes no garbage.
+  // three layers, drawn in order: 0 under (dust, walls, lanes, orbits, belts, clouds), 1 the bodies (stars,
+  // planets, discs), 2 on top (night sides, dark hearts, hot spots, rings, moons, marks, home and pick rings)
+  const layers = [new Map(), new Map(), new Map()]; let layer = 0;
+  const dot = (x, y, r, c, a = 1) => { const q = Math.round(a * 10); if (q <= 0) return; const m = layers[layer];
+    let bc = m.get(c); if (!bc) { bc = Array.from({ length: 11 }, () => []); m.set(c, bc); } bc[q > 10 ? 10 : q].push(x, y, r); };
+  const flush = () => { for (const m of layers) for (const [c, bc] of m) for (let q = 1; q <= 10; q++) { const l = bc[q]; if (!l.length) continue;
+    cx.globalAlpha = q / 10; cx.fillStyle = c; cx.beginPath();
+    for (let i = 0; i < l.length; i += 3) { const x = l[i], y = l[i + 1], r = l[i + 2]; if (r < 1.3) cx.rect(x - r, y - r, r * 2, r * 2); else { cx.moveTo(x + r, y); cx.arc(x, y, r, 0, TAU); } }
+    cx.fill(); l.length = 0; } cx.globalAlpha = 1; layer = 0; };
   // what a system looks like up close, made once from its own seed (only looks: the real worlds come in a later step)
   const details = new Map();
   const detailOf = (s) => { let d = details.get(s.id); if (d) return d;
@@ -50,6 +60,7 @@ export function createGalaxyView(host, gal, { team = 0, before = null, onPick } 
     d = { planets, belts, cloud, tilt: 0.55 + rnd() * 0.3, spin: rnd() * TAU }; details.set(s.id, d); return d; };
   function drawSystem(s, x, y, r, R, c, t) {
     const d = detailOf(s), close = R > 22, closer = R > 55, tw = (i) => 0.5 + 0.5 * Math.sin(t * 2.3 + i * 1.7 + s.id);
+    layer = 0;
     // a nebula behind it
     if (d.cloud.length && R > 10) for (let i = 0; i < d.cloud.length; i += closer ? 1 : 3) { const [u, v, w] = d.cloud[i]; dot(x + u * R, y + v * R, 1 + w * (closer ? 2.4 : 1.2), w > 0.5 ? C['mood-lilac'] : C['mood-rose'], 0.12 + 0.12 * tw(i)); }
     // orbits, belts and planets, flattened a little so the system lies in a plane
@@ -58,18 +69,18 @@ export function createGalaxyView(host, gal, { team = 0, before = null, onPick } 
       for (const b of d.belts) { const n = Math.round(24 + b * R * 1.4); for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 0.04 + (i * 7 % 5) * 0.02, j = 1 + ((i * 13) % 7 - 3) * 0.012;
         dot(x + Math.cos(a) * b * R * j, y + Math.sin(a) * b * R * ky * j, 0.7 + (i % 3) * 0.25, i % 4 ? '#9aa3c7' : C['mood-amber'], 0.55 * fa); } }
       for (const p of d.planets) { const a = p.a0 + t * p.sp * 0.3, px = x + Math.cos(a) * p.orb * R, py = y + Math.sin(a) * p.orb * R * ky, pr = Math.max(1.2, p.size * R);
-        if (closer) halo(px, py, pr * 3, p.col, 0.35 * fa);
-        dot(px, py, pr, p.col, fa);
-        if (closer) { const sx = px - x, sy = py - y, l = Math.hypot(sx, sy) || 1; dot(px + sx / l * pr * 0.35, py + sy / l * pr * 0.35, pr * 0.75, C['night-900'], 0.5 * fa);   // its night side, away from the star
+        layer = 0; if (closer) halo(px, py, pr * 3, p.col, 0.35 * fa);
+        layer = 1; dot(px, py, pr, p.col, fa);
+        layer = 2; if (closer) { const sx = px - x, sy = py - y, l = Math.hypot(sx, sy) || 1; dot(px + sx / l * pr * 0.35, py + sy / l * pr * 0.35, pr * 0.75, C['night-900'], 0.5 * fa);   // its night side, away from the star
           if (p.ringed) for (let i = 0; i < 18; i++) { const b = i / 18 * TAU; dot(px + Math.cos(b) * pr * 1.9, py + Math.sin(b) * pr * 0.55, 0.7, '#e6dcc0', 0.7 * fa); }
           for (let m = 0; m < p.moons; m++) { const b = t * (0.9 + m * 0.4) + m * 2.1, mr = pr * (1.8 + m * 0.7); dot(px + Math.cos(b) * mr, py + Math.sin(b) * mr * 0.7, Math.max(0.8, pr * 0.22), '#c9cfe6', 0.85 * fa); } } } }
     // the star, by kind
-    halo(x, y, r * 4.5, c, s.star === 'hole' ? 0.18 : 0.3);
+    layer = 0; halo(x, y, r * 4.5, c, s.star === 'hole' ? 0.18 : 0.3); layer = 1;
     if (s.star === 'hole') {   // a dark heart with a turning disc of dots
       const n = closer ? 60 : close ? 36 : 14; for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 1.2, rr = r * (1.6 + (i % 3) * 0.35); dot(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.38, i % 3 ? 0.8 : 1.2, i % 2 ? C['mood-rose'] : C['mood-amber'], 0.5 + 0.5 * tw(i)); }
-      dot(x, y, r * 0.95, '#000', 1); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; dot(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.7, C['mood-rose'], 0.9); }
+      layer = 2; dot(x, y, r * 0.95, '#000', 1); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; dot(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.7, C['mood-rose'], 0.9); }
     } else {
-      dot(x, y, r, c, 1); dot(x - r * 0.25, y - r * 0.25, r * 0.45, '#fff', 0.55);   // a hot spot
+      dot(x, y, r, c, 1); layer = 2; dot(x - r * 0.25, y - r * 0.25, r * 0.45, '#fff', 0.55); layer = 1;   // a hot spot
       // its corona: twinkling dots round it, more when close
       const n = closer ? 28 : close ? 16 : 8; for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 0.15, rr = r * (1.5 + 0.5 * tw(i)); dot(x + Math.cos(a) * rr, y + Math.sin(a) * rr, 0.7, c, 0.35 + 0.5 * tw(i + 3)); }
       if (s.star === 'twin') { const a = t * 0.8 + d.spin, o = r * 1.6; dot(x + Math.cos(a) * o, y + Math.sin(a) * o, r * 0.65, C['mood-amber'], 1); dot(x + Math.cos(a) * o, y + Math.sin(a) * o, r * 0.3, '#fff', 0.5); }
@@ -78,6 +89,7 @@ export function createGalaxyView(host, gal, { team = 0, before = null, onPick } 
       if (s.star === 'red') dot(x, y, r * 0.6, C['mood-rose'], 0.25 + 0.2 * tw(1));
     }
     // the specials, told by a mark of dots
+    layer = 2;
     if (s.special) { const sp = s.special, ro = r * 2.6 + (closer ? 6 : 0);
       if (sp === 'wormhole') for (let i = 0; i < (close ? 30 : 12); i++) { const a = i * 0.55 - t * 2, rr = ro * (0.3 + i / 30); dot(x + R * 0.55 + Math.cos(a) * rr * 0.6, y - R * 0.3 + Math.sin(a) * rr * 0.6, 0.8, C['mood-peri'], 1 - i / 32); }
       else if (sp === 'comets') for (let m = 0; m < (close ? 3 : 1); m++) { const a = t * 0.35 + m * 2.1 + d.spin, o = Math.max(ro, R * 0.7), px = x + Math.cos(a) * o, py = y + Math.sin(a) * o * 0.6; dot(px, py, 1.4, '#fff', 0.95);
@@ -85,11 +97,11 @@ export function createGalaxyView(host, gal, { team = 0, before = null, onPick } 
       else if (sp === 'nest') for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + d.spin, p = 0.4 + 0.6 * tw(i); dot(x + Math.cos(a) * ro, y + Math.sin(a) * ro, 1 + p, C.bad, p); }
       else if (sp === 'haven') for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + t * 0.5; dot(x + Math.cos(a) * ro, y + Math.sin(a) * ro, i % 2 ? 0.8 : 1.3, C['mood-coral'], 0.8); }
       else if (sp === 'graveyard') for (let i = 0; i < (close ? 14 : 6); i++) { const a = d.spin + i * 2.4, rr = ro * (0.9 + (i % 4) * 0.25) + Math.sin(t * 0.4 + i) * 1.5; dot(x + Math.cos(a) * rr, y + Math.sin(a) * rr, 0.9, '#8a8fa8', 0.7); }
-      else if (sp === 'ruin') for (let i = 0; i < 8; i++) { const a = i / 8 * TAU - t * 0.2, sx = x + Math.cos(a) * ro, sy = y + Math.sin(a) * ro; cx.globalAlpha = 0.85; cx.fillStyle = C['mood-amber']; cx.fillRect(sx - 1.2, sy - 1.2, 2.4, 2.4); }
+      else if (sp === 'ruin') for (let i = 0; i < 8; i++) { const a = i / 8 * TAU - t * 0.2, sx = x + Math.cos(a) * ro, sy = y + Math.sin(a) * ro; dot(sx, sy, 1.2, C['mood-amber'], 0.85); }
     }
   }
   // a soft glow as three see-through discs: no pictures drawn into the canvas. Glow pictures (drawImage of small
-  // canvases) came out as big torn blobs every couple of seconds in the phone's Firefox (Phex's recording, PR 210)
+  // canvases) came out as big torn blobs every couple of seconds in the phone's Firefox (Phex's recording, PR 213)
   const halo = (x, y, rr, c, a) => { dot(x, y, rr, c, a * 0.12); dot(x, y, rr * 0.6, c, a * 0.22); dot(x, y, rr * 0.32, c, a * 0.4); };
   function render(now = performance.now()) {
     const t = now / 1000, k = scale(); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.globalAlpha = 1; cx.fillStyle = C['night-900']; cx.fillRect(0, 0, W, H);
@@ -109,9 +121,11 @@ export function createGalaxyView(host, gal, { team = 0, before = null, onPick } 
     const starR = (s) => (s.heart ? 5 : s.star === 'blue' ? 2.6 : s.star === 'red' ? 1.8 : 2.2) * big * (R > 40 ? 1 + (R - 40) / 70 : 1);
     for (const s of gal.systems) { const x = ox + s.x * k, y = oy + s.y * k, m = Math.max(20, R * 1.2); if (x < -m || x > W + m || y < -m || y > H + m) continue;
       const c = STAR_COLOUR[s.star], r = starR(s);
-      drawSystem(s, x, y, r, R, c, t); const hr = Math.max(8 + 2 * big, R * 0.98), pr = Math.max(13 + 2 * big, R * 1.08);
+      drawSystem(s, x, y, r, R, c, t); layer = 2;
+      const hr = Math.max(8 + 2 * big, R * 0.98), pr = Math.max(13 + 2 * big, R * 1.08);
       if (s.home != null) { const tc = TEAMS[s.home].color; for (let i = 0, n = Math.round(12 + hr / 4); i < n; i++) { const a = i / n * TAU - t * 0.4; dot(x + Math.cos(a) * hr, y + Math.sin(a) * hr, s.id === home ? 1.8 : 1.2, tc, s.id === home ? 1 : 0.6); } }
       if (s.id === picked) for (let i = 0, n = Math.round(16 + pr / 4); i < n; i++) { const a = i / n * TAU + t * 0.6; dot(x + Math.cos(a) * pr, y + Math.sin(a) * pr, 1.6, C.dot, 1); } }
+    flush();
     cx.globalAlpha = 1; cx.font = `400 ${12}px ${BRAND.font.text}`; cx.textAlign = 'center';
     const [hx, hy] = at(home); cx.fillStyle = TEAMS[team].color; cx.fillText('You', hx, hy - Math.max(16 + 2 * big, R + 8));
     if (picked >= 0) { const [px, py] = at(picked), ps = gal.systems[picked], y0 = py + Math.max(26 + 2 * big, starR(ps) * 2 + 20);

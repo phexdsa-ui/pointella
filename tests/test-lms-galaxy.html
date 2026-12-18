@@ -169,6 +169,13 @@ try {
       const gcx = $('galaxy').querySelector('canvas').getContext('2d'), orig = gcx.drawImage; let pics = 0; gcx.drawImage = function (...a) { pics++; return orig.apply(this, a); };
       const vf = L.view.frame; let frames = 0; L.view.frame = function (...a) { frames++; return vf.apply(this, a); };
       L.galView.cam.z = 12; await wait(400);
+      let fills = 0; const of = gcx.fill, ofr = gcx.fillRect; gcx.fill = function (...a) { fills++; return of.apply(this, a); }; gcx.fillRect = function (...a) { fills++; return ofr.apply(this, a); };
+      const fr0 = await new Promise((r) => { let n = 0; const f0 = fills; const st = () => (++n < 10 ? requestAnimationFrame(st) : r((fills - f0) / 10)); requestAnimationFrame(st); });
+      L.galView.cam.z = 1; await wait(100); const f1 = fills; await wait(300); const fWhole = fills - f1;
+      gcx.fill = of; gcx.fillRect = ofr;
+      check('the dots go out in batches: a few hundred fills a frame at most, not thousands (the phone flickered)', fr0 < 400 && fWhole < 400 * 20, `${fr0.toFixed(0)} a frame close up, ${fWhole} in 0.3 s for the whole galaxy`);
+      check('the game\'s own map is hidden under the galaxy, so none of it shows through', getComputedStyle($('map')).visibility === 'hidden');
+      L.galView.cam.z = 12; await wait(100);
       check('the galaxy draws no pictures, only dots (the phone tore them)', pics === 0, pics);
       check('…and the game\'s map is not drawn under it while it is open', frames === 0, frames);
       L.galView.cam.z = 1; await tap($('cam-galaxy')); await wait(300);

@@ -55,6 +55,8 @@
   #galaxy canvas { position: absolute; inset: 0; display: block; }
   body:not([data-galaxy]) #skills .pt-disc.gk { display: none; }
   body[data-galaxy] #skills > :not(.gk), body[data-galaxy] #side, body[data-galaxy] #sideTop { display: none !important; }
+  /* the game's map is not drawn while the galaxy is open: hide it, so nothing of it can show through on a phone */
+  body[data-galaxy] #map, body[data-galaxy] #edge { visibility: hidden; }
   #skills .gk:disabled { opacity: .4; }
   #profile { position: absolute; left: 64px; top: 50%; transform: translateY(-50%); z-index: 6; width: min(320px, 80vw); padding: 14px; display: grid; gap: 10px;
     background: rgba(10, 14, 31, .96); border: 1px solid var(--rim); border-radius: 22px; box-shadow: var(--lift); text-align: left; }
