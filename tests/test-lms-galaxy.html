@@ -87,8 +87,14 @@ try {
     const fr = await open('&galaxy'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id), G = $('galaxy');
     await until(() => L.galView?.isOpen, 3000);
     const gv = L.galView, gal = L.galaxy, home = gal.homes[0];
-    check('the galaxy view opens at once over the game', !!G && !G.hidden && gv.isOpen && getComputedStyle(G).position === 'fixed');
-    check('your home is picked: its card says so', gv.picked === home && !G.querySelector('.gCard').hidden && /your home/.test(G.querySelector('.gCard .name').textContent), G.querySelector('.gCard .name').textContent);
+    check('the galaxy view opens at once, in the map\'s place', !!G && !G.hidden && gv.isOpen && getComputedStyle(G).position === 'fixed');
+    check('no card: the old system card is gone (Phex: "utterly ugly and useless")', !G.querySelector('.gCard, .gTop, .gClose, .gHome') && G.children.length === 1);
+    const onTop = (el) => { const r = el.getBoundingClientRect(), t = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return el.contains(t); };
+    check('the game\'s HUD stays on top of it: top bar, minimap, 🌌 and the other buttons (Phex: "we want a consistant HUD just switch buttons")', getComputedStyle(G).zIndex === 'auto' && !!(G.compareDocumentPosition($('hud')) & 4) && $('top').getBoundingClientRect().width > 0 && onTop($('minimap')) && onTop($('cam-galaxy')) && onTop($('cam-menu')) && onTop($('chatBar')));
+    const shown = (el) => el && getComputedStyle(el).display !== 'none';
+    check('…only the skills switch: galaxy buttons in, the game\'s skills and fleets out', ['gk-home', 'gk-whole', 'gk-route', 'gk-visit'].every((id) => shown($(id)) && $(id).parentElement === $('skills') && $(id).dataset.icon) && !shown($('sk-build')) && !shown($('sk-view')) && !shown($('side')));
+    check('your home is picked, and the map says so under it', gv.picked === home && gv.caption?.lanes === 'Your home' && gv.caption.name === gal.systems[home].name, JSON.stringify(gv.caption));
+    check('…Route is off at home, Jump there is on', $('gk-route').disabled && !$('gk-visit').disabled);
     const cv = G.querySelector('canvas'), cx = cv.getContext('2d');
     await wait(100);
     const [hx, hy] = gv.at(home), px = cx.getImageData(Math.round(hx * cv.width / cv.clientWidth), Math.round(hy * cv.height / cv.clientHeight), 1, 1).data;
@@ -106,25 +112,44 @@ try {
     check('a system to tap is on screen', !!target);
     const [tx, ty] = gv.at(target.id);
     await tap(cv, { at: { x: box.left + tx, y: box.top + ty } });
-    check('a tap on it opens its card', gv.picked === target.id && G.querySelector('.gCard .name').textContent.startsWith(target.name), G.querySelector('.gCard .name').textContent);
+    check('a tap on it picks it: its name is on the map', gv.picked === target.id && gv.caption.name === target.name && !$('gk-route').disabled, JSON.stringify(gv.caption));
     const steps = gal.path(home, target.id).length - 1;
-    check('the card tells its star, zone and lanes from home', G.querySelector('.gCard .what').textContent.includes(STARS[target.star].name) && G.querySelector('.gCard .lanes').textContent.startsWith(`${steps} lane`), G.querySelector('.gCard .what').textContent + ' / ' + G.querySelector('.gCard .lanes').textContent);
-    await tap(G.querySelector('.gRoute'));
+    check('…with its star, zone and lanes from home', gv.caption.about.includes(STARS[target.star].name) && gv.caption.lanes.startsWith(`${steps} lane`), JSON.stringify(gv.caption));
+    await tap($('gk-route'));
     check('Route lights the lanes from home', gv.route?.[0] === home && gv.route.at(-1) === target.id);
-    await tap(G.querySelector('.gHome'));
-    check('⌂ goes back to your home', gv.picked === home && gv.cam.z >= 2.5);
-    await tap(G.querySelector('.gClose'));
-    check('✕ closes it: the game is there', G.hidden && !gv.isOpen);
+    await tap($('gk-home'));
+    check('the home button goes back to your home', gv.picked === home && gv.cam.z >= 2.5);
+    const z1 = gv.cam.z; await tap($('gk-whole'));
+    check('the whole-galaxy button zooms all the way out', gv.cam.z === 1 && z1 > 1);
+    await tap($('cam-galaxy'));
+    check('🌌 closes it: the game is there, with its own skills back', G.hidden && !gv.isOpen && shown($('sk-build')) && !shown($('gk-visit')) && shown($('side')));
+    await tap($('cam-galaxy')); await tap(d.getElementById('minimap'));
+    check('a tap on the minimap also goes back to the game', G.hidden && !gv.isOpen);
     check('🌌 sits with the other buttons, with its dot icon', !!$('cam-galaxy') && $('cam-galaxy').parentElement === $('cams') && !!$('cam-galaxy').dataset.icon);
     await tap($('cam-galaxy'));
     check('🌌 brings it back', !G.hidden && gv.isOpen);
     gv.pick(target.id);
-    await tap(G.querySelector('.gVisit'));
+    await tap($('gk-visit'));
     await until(() => L.game.T > 0.2, 3000);
-    check('Visit plays that system: a chill world from its own seed, running, the view closed', G.hidden && L.galHere === target.id && L.game.mode === 'chill' && L.seedNow === target.seed && L.running, `${L.seedNow} ${target.seed}`);
+    check('Jump there plays that system: a chill world from its own seed, running, the view closed', G.hidden && L.galHere === target.id && L.game.mode === 'chill' && L.seedNow === target.seed && L.running, `${L.seedNow} ${target.seed}`);
     check('…and says where you are', $('hintText').textContent.startsWith(target.name), $('hintText').textContent);
     await tap($('cam-galaxy'));
     check('🌌 then opens on the system you are in', gv.isOpen && gv.picked === target.id);
+    // more dots and effects the closer you look (Phex: "the systems are very simple", "getting more detailed when zooming in")
+    {
+      const cv = G.querySelector('canvas'), cx = cv.getContext('2d'), s = target, box = 120;
+      // lit dots in a ring round the star (outside the star and its glow): orbits, planets, belts
+      const ring = (r0, r1) => { const [x, y] = gv.at(s.id), sx = cv.width / cv.clientWidth, d = cx.getImageData(Math.round((x - r1) * sx), Math.round((y - r1) * sx), Math.round(r1 * 2 * sx), Math.round(r1 * 2 * sx)), wd = d.width;
+        let n = 0; const hues = new Set(); for (let i = 0; i < d.data.length; i += 4) { const px = (i / 4) % wd / sx - r1, py = Math.floor(i / 4 / wd) / sx - r1, rr = Math.hypot(px, py);
+          if (rr < r0 || rr > r1) continue; const [R, G2, B] = [d.data[i], d.data[i + 1], d.data[i + 2]]; if (R + G2 + B > 150) { n++; hues.add(`${R >> 6}${G2 >> 6}${B >> 6}`); } } return { n, hues: hues.size }; };
+      gv.cam.x = s.x; gv.cam.y = s.y; gv.cam.z = 20; gv.pick(-1); await wait(150);
+      const k = Math.min(cv.clientWidth, cv.clientHeight) * 0.46 * 20, R = Math.min(0.035 * k, 130), near = ring(R * 0.25, R * 0.95);
+      check('zoomed right in, a system shows its orbits and planets in many colours', near.n > 300 && near.hues >= 3, `${near.n} px, ${near.hues} colours`);
+      gv.cam.z = 3; await wait(150); const R3 = Math.min(0.035 * Math.min(cv.clientWidth, cv.clientHeight) * 0.46 * 3, 130), mid = ring(R3 * 0.25, R3 * 0.95);
+      check('…and less the further out (a ring of the same share)', mid.n * 5 < near.n, `${mid.n} vs ${near.n}`);
+      const box2 = cv.getBoundingClientRect(); for (let i = 0; i < 20; i++) cv.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -400, clientX: box2.left + 200, clientY: box2.top + 200, bubbles: true, cancelable: true }));
+      check('…the wheel zooms that far, and no further', gv.cam.z === 20, gv.cam.z);
+    }
     fr.remove();
   }
   section('?galaxy on its own: you start at home, playing, and can reach 🌌 (Phex: "i cant hit the galaxy button")');
@@ -133,9 +158,9 @@ try {
     await until(() => L.galView?.isOpen, 3000);
     const home = L.galaxy.systems[L.galaxy.homes[0]];
     check('no start screen: your home system runs as a chill world', $('start').hidden && L.running && L.game.mode === 'chill' && L.seedNow === home.seed, `${$('start').hidden} ${L.running} ${L.seedNow}`);
-    await tap($('galaxy').querySelector('.gClose'));
+    await tap($('cam-galaxy'));
     const b = $('cam-galaxy').getBoundingClientRect(), top = d.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-    check('after ✕, nothing covers 🌌', $('cam-galaxy').contains(top), top?.id || top?.className);
+    check('after closing, nothing covers 🌌', $('cam-galaxy').contains(top), top?.id || top?.className);
     await tap($('cam-galaxy'));
     check('…and a tap on it opens the galaxy', L.galView.isOpen);
     const cv = $('galaxy').querySelector('canvas'), cx = cv.getContext('2d');
@@ -160,7 +185,7 @@ try {
     const fr2 = await open('&galaxy'), L2 = fr2.contentWindow.__lms;
     await until(() => L2.galView?.isOpen, 3000);
     L2.showVersion(B);
-    check('the galaxy view shows it too (it has no start screen)', fr2.contentDocument.querySelector('#galaxy .ver').textContent === L2.versionLine(B), fr2.contentDocument.querySelector('#galaxy .ver').textContent);
+    check('the galaxy view shows it too (it has no start screen)', L2.galView.ver === L2.versionLine(B), L2.galView.ver);
     fr2.remove();
   }
   section('without ?galaxy nothing changes');
