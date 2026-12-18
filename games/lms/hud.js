@@ -39,7 +39,25 @@ export function createHud(doc = document) {
     const room = Math.max(0, Math.round(mm.bottom + 30 - cams.getBoundingClientRect().top + (parseFloat(cams.style.marginTop) || 0))) + 'px';
     if (cams.style.marginTop !== room) cams.style.marginTop = room;
   }
-  return { gauges, place };
+  // the phone's keyboard shrinks the window; on some phones (Firefox) the HUD kept that short height after the
+  // keyboard went, cutting the discs off at about half height until a later resize (Phex's screenshot). So after
+  // any resize or when a text field lets go: make the HUD measure itself afresh,
+  // and place the parts once more, a few times while the keyboard slides away.
+  const hudEl = $('hud');
+  function relayout() {
+    if (!hudEl) return;
+    // give it the window's height for one layout, then let go again (inset 0 holds it): the change makes the
+    // browser measure the HUD afresh, and nothing stays pinned to an old height for the other parts to measure
+    hudEl.style.height = Math.round(window.innerHeight) + 'px'; void hudEl.offsetHeight;
+    hudEl.style.height = ''; void hudEl.offsetHeight;
+    place(); gauges.fit();
+  }
+  let timers = [];
+  const soon = () => { for (const t of timers) clearTimeout(t); relayout(); timers = [50, 300, 700].map((ms) => setTimeout(relayout, ms)); };
+  window.addEventListener('resize', soon);
+  window.visualViewport?.addEventListener('resize', soon);
+  doc.addEventListener('focusout', soon);
+  return { gauges, place, relayout };
 }
 
 const seen = (el) => {

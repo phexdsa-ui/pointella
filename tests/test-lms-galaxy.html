@@ -91,9 +91,10 @@ try {
     check('the galaxy view opens at once, in the map\'s place', !!G && !G.hidden && gv.isOpen && getComputedStyle(G).position === 'fixed');
     check('no card: the old system card is gone (Phex: "utterly ugly and useless")', !G.querySelector('.gCard, .gTop, .gClose, .gHome') && G.children.length === 1);
     const onTop = (el) => { const r = el.getBoundingClientRect(), t = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return el.contains(t); };
-    check('the game\'s HUD stays on top of it: top bar, minimap, 🌌 and the other buttons (Phex: "we want a consistant HUD just switch buttons")', getComputedStyle(G).zIndex === 'auto' && !!(G.compareDocumentPosition($('hud')) & 4) && $('top').getBoundingClientRect().width > 0 && onTop($('minimap')) && onTop($('cam-galaxy')) && onTop($('cam-menu')) && onTop($('chatBar')));
+    check('the game\'s HUD stays on top of it: top bar, minimap, 🌌 and the other buttons (Phex: "we want a consistant HUD just switch buttons")', getComputedStyle(G).zIndex === 'auto' && !!(G.compareDocumentPosition($('hud')) & 4) && $('top').getBoundingClientRect().width > 0 && onTop($('minimap')) && onTop($('cam-galaxy')) && onTop($('cam-help')) && onTop($('chatBar')));
     const shown = (el) => el && getComputedStyle(el).display !== 'none';
     check('…only the skills switch: galaxy buttons in, the game\'s skills and fleets out', ['gk-home', 'gk-whole', 'gk-route', 'gk-visit'].every((id) => shown($(id)) && $(id).parentElement === $('skills') && $(id).dataset.icon) && !shown($('sk-build')) && !shown($('sk-view')) && !shown($('side')));
+    check('the mothership disc hides in the galaxy, ⌂ at the bottom does its job (Phex: "redundant")', !shown($('cam-home')));
     check('your home is picked, and the map says so under it', gv.picked === home && gv.caption?.lanes === 'Your home' && gv.caption.name === gal.systems[home].name, JSON.stringify(gv.caption));
     check('…Route is off at home, Jump there is on', $('gk-route').disabled && !$('gk-visit').disabled);
     const cv = G.querySelector('canvas'), cx = cv.getContext('2d');
@@ -259,7 +260,8 @@ try {
     $('chatBar').click(); await wait(200);
     const cr = $('chat').getBoundingClientRect();
     check('the open chat sits at the bottom, full width (Phex: "didnt we say the chat belongs on the bottom? portrait make it full width")', Math.abs(cr.bottom - barR.bottom) < 3 && Math.abs(cr.left - 8) < 2 && Math.abs(cr.width - (412 - 16)) < 3, `${cr.left},${cr.bottom},${cr.width} bar ${barR.bottom}`);
-    check('chat open: two columns, to stay off it', xs() === 2, xs());
+    { const off = [...d.querySelectorAll('#cams .pt-disc')].filter((b) => b.offsetParent).every((b) => b.getBoundingClientRect().bottom <= cr.top + 1);
+      check('chat open: the camera discs stay off it (in two columns when there are more than fit)', off, xs()); }
     fr.remove();
   }
   section('a phone on its side: the open chat at the bottom left, beside the buttons ("landscape its also looking strange")');

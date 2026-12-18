@@ -129,6 +129,12 @@ export function createChat({ box, bar, onSend, onLook }) {
   }
   for (const e of ['focus', 'blur']) input.addEventListener(e, lift);
   for (const e of ['resize', 'scroll']) window.visualViewport?.addEventListener(e, lift);
+  // a touch anywhere else closes the open chat (Phex: "in game text view should collapse as soon as one clicks /
+  // touches elsewhere"); the touch still does what it does there (the map, a button)
+  document.addEventListener('pointerdown', (e) => {
+    if (box.hidden || box.contains(e.target) || bar.contains(e.target)) return;
+    api.toggle(false);
+  }, true);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = input.value.trim();
@@ -148,7 +154,7 @@ export function createChat({ box, bar, onSend, onLook }) {
     box.style.bottom = Math.max(8, roomy ? innerHeight - r.bottom : innerHeight - sk.top + 6) + 'px';
   }
   addEventListener('resize', () => { if (!box.hidden) place(); });
-  return {
+  const api = {
     get tab() { return tab; },
     show,
     game(game, pid, net) {
@@ -176,4 +182,5 @@ export function createChat({ box, bar, onSend, onLook }) {
       else input.blur();
     },
   };
+  return api;
 }

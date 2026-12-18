@@ -114,6 +114,8 @@ and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
   telling me my home system is utterly ugly and useless"): the picked
   system's name, star, layout, zone and lanes from home are written on the
   map under it. 🌌 or a tap on the minimap goes back to the game.
+- 🛰 hides while the galaxy is open: ⌂ at the bottom takes you home (Phex: "the your mothership button is
+  redundant or?").
 - 🌌 **toggles and says which way** (Phex: "the galaxy button has to toggle.
   clearly recognizeable. different symbol. different color for insystem
   view and galaxy map"): in a system it shows the galaxy's spiral in lilac;

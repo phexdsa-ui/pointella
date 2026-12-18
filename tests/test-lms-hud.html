@@ -24,7 +24,7 @@
 </style>
 <pre id="out">running…</pre>
 <script type="module">
-import { createChecks, wait, until, safeCapture } from './test-touch.js';
+import { createChecks, wait, until, safeCapture, tap } from './test-touch.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -68,6 +68,27 @@ try {
     }
     section('chill, the chat open');
     L.chat.toggle(true); await sweep(fr, 'chill, chat open'); L.chat.toggle(false);
+    section('the chat: a touch elsewhere closes it, the keyboard going gives the HUD its height back');
+    { const chat = d.getElementById('chat'), bar = d.getElementById('chatBar'), hud = d.getElementById('hud');
+      await size(fr, 844, 390);
+      L.chat.toggle(true); await wait(100);
+      await tap(chat.querySelector('input'));
+      check('a tap inside the open chat keeps it open', !chat.hidden);
+      await tap(d.getElementById('map'), { at: { x: 420, y: 150 } }); await wait(100);
+      check('a tap on the map closes the open chat (Phex: "collapse as soon as one clicks / touches elsewhere")', chat.hidden && !bar.hidden);
+      // the keyboard: the chat's text field takes focus and the window gets short; then the keyboard goes
+      L.chat.toggle(true); chat.querySelector('input').focus();
+      await size(fr, 844, 180);
+      await size(fr, 844, 390);
+      // phone Firefox kept the short height after that (Phex's screenshot, discs cut off at half height): play that
+      hud.style.height = '180px'; await wait(50);
+      await tap(d.getElementById('map'), { at: { x: 420, y: 150 } }); await wait(900);
+      const hb = hud.getBoundingClientRect(), sk = [...d.querySelectorAll('#skills .pt-disc')].filter((b) => b.offsetParent).map((b) => b.getBoundingClientRect().bottom);
+      check('after the keyboard the HUD is as tall as the window again', Math.abs(hb.bottom - w.innerHeight) < 2, `HUD bottom ${hb.bottom}, window ${w.innerHeight}`);
+      check('the skills sit at the bottom again, not cut off half way', sk.length && Math.max(...sk) > w.innerHeight - 70, `lowest skill ${Math.max(...sk)}`);
+      const a = L.hudAudit(d);
+      check('after the keyboard: nothing overlaps, all on screen', !a.overlap.length && !a.off.length, say(a));
+    }
     section('chill, a long name and big numbers');
     const p = L.g.P(L.ME), keep = { name: p.name, ore: p.ore, ice: p.ice, gas: p.gas, energy: p.energy, reserve: p.reserve };
     p.name = 'Phex aka Demonstrator of Dots';

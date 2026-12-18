@@ -41,6 +41,9 @@ in the pull request that closes it.
 
 ## Not tried on a phone yet
 
+- Last Man Standing HUD after the chat's keyboard ([lms/hud.md](lms/hud.md#the-keyboard)): the relayout that
+  should stop the HUD staying cut off at half height on phone Firefox is checked headless only, by playing
+  the stuck height.
 - `test-lms-online` after PRs 192 and 211 (frame pinned on screen, waits made for a slow phone):
   97 checks pass headless and on Phex's PC; not yet rerun on the phone (expect 97, all passed).
 - Fresh files ([fresh-files.md](fresh-files.md)): the stamped site and the

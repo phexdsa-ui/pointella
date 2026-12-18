@@ -105,7 +105,7 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
 const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', 'cam-menu': 'menu', homeAll: 'home', boostAll: 'boost', all: 'all' };
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', 'cam-help': 'help', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 dotIcon($('brk'), 'breaker');
 
@@ -795,7 +795,7 @@ function setTeamSize(n) {
 }
 
 // ---------- the camera: your station, the last ask ----------
-$('cam-home').addEventListener('click', () => { focusHome(); hint('Your mothership', 1200); });
+$('cam-home').addEventListener('click', () => focusHome());   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
 // 🎯: the team's newest ask; tapped again soon, the one before it, and so on
 // (one per mothership, the last minute's), so it does not land on the same one every time
 let camAsk = { list: [], i: 0, t: 0 };
@@ -1082,7 +1082,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-// ☰: the menu over a running game, which goes on behind it (Phex: "a back to
+// the menu (? on the avatar) over a running game, which goes on behind it (Phex: "a back to
 // menu button? (the game continues)"). Setup is over by then; online, the
 // Online tab shows who is in.
 let menuOpen = false;
@@ -1104,7 +1104,6 @@ function closeMenu() {
   $('menuFoot').hidden = true; $('start').classList.remove('over');
   $('start').hidden = true;
 }
-$('cam-menu').addEventListener('click', openMenu);
 $('menuBack').addEventListener('click', closeMenu);
 // out of this game: online your seat goes to a bot, offline the game ends
 $('menuLeave').addEventListener('click', () => {
@@ -1310,7 +1309,7 @@ $('mePick').addEventListener('click', () => $('meFile').click());
 for (const id of ['meFileCam', 'meFile']) $(id).addEventListener('change', (e) => { takePicture(e.target.files?.[0]); e.target.value = ''; });
 $('meNoPic').addEventListener('click', () => { try { localStorage.removeItem(PIC_KEY); } catch { /* private mode */ } showAvatar(); });
 // ?: the guide, in the menu over the running game
-$('cam-help').addEventListener('click', () => { if (!running) return; openMenu(); showTab('guide'); });
+$('cam-help').addEventListener('click', () => { if (!running) return; openMenu(); if (!net) showTab('guide'); });   // ? is the menu too (☰ went, Phex): online it opens on who is in, offline on the guide
 avDots(); avReady = true; showAvatar();
 addEventListener('resize', () => setTimeout(showAvatar, 50));
 $('meClose').addEventListener('click', closeProfile);
