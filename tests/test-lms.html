@@ -1454,7 +1454,7 @@ try {
   // Phex: "i need some serious battle animations (missilies, energy bursts, ...). especially the monsters.
   // in chill mode the monsters also need aid from "family". classic boss fights"
   {
-    check('a rules change: RULES_VERSION is 12 (a fleet sent to mine with a load docks at home first)', RULES_VERSION === 12);
+    check('a rules change: RULES_VERSION is 13 (a lair monster attacks fleets mining its planet)', RULES_VERSION === 13);
     const boss = (mode = 'chill') => {
       const g = createGame({ seed: 5, mode, players: [0, 1].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS })) });
       g.rocks.length = 0;
