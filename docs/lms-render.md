@@ -11,7 +11,14 @@ nothing for them.
 | Game page | `live` | `https://phexdsa-ui.github.io/pointella/lms/`; the old link, `games/lms.html`, sends players there |
 | App | `live` | release `lms` (`pointella-lms.apk`) |
 | Dev server | `main` | `pointella-lms-dev` on Render, with its own page: `https://pointella-lms-dev.onrender.com/`, marked DEV |
-| Newest page | `main` | `games/lms.html?dev` (plays on the dev server), and the test pages |
+| Newest page | `main` | `games/lms.html?dev` (plays on the dev server), `games/lms.html?galaxy` (the galaxy preview), and the test pages |
+
+Which one you have: the start screen shows the version (Phex: "lets add a
+version number visible on the start screen. also for prebuilds the build
+number"). The released game says `v<game version> · build <N>`; main's page
+says `Preview · v<game version> · build <N> · <commit> · <time>` in amber; a
+copy with no stamp (the app, a local checkout) says `local copy`. The build is
+`version.js`, stamped by the Pages workflow and fetched fresh each time.
 
 **A release** is a pull request from `main` to `live`; Phex merges it. Server,
 page and app then update by themselves within a few minutes. `live` takes

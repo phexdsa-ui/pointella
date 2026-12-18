@@ -28,6 +28,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks, wait, until, tap, drag, safeCapture } from './test-touch.js';
+import { VERSION as GAME_VERSION } from '../games/lms/sync.js';
 import { buildGalaxy, ZONES, SIZE, STARS, LAYOUTS, SPECIALS, galaxyRand } from '../games/lms/galaxy.js';
 
 const t = createChecks(document.getElementById('out'));
@@ -142,6 +143,25 @@ try {
     const px = cx.getImageData(0, 0, cv.width, cv.height).data; let lit = 0; for (let i = 0; i < px.length; i += 16) if (px[i] + px[i + 1] + px[i + 2] > 120) lit++;
     check('a resize (a phone\'s address bar) draws at once: no blank frame', lit > 50, lit);
     fr.remove();
+  }
+  section('the version on the start screen (Phex: "lets add a version number visible on the start screen. also for prebuilds the build number")');
+  {
+    const fr = await open('&setup'), d = fr.contentDocument, L = fr.contentWindow.__lms, v = d.getElementById('verMark');
+    await wait(300);
+    const shown = (el) => el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0;
+    check('the start screen shows the game\'s version', !d.getElementById('start').hidden && shown(v) && v.textContent.includes(`v${GAME_VERSION}`), v?.textContent);
+    check('…a copy with no build stamp says so', v.textContent === `v${GAME_VERSION} · local copy`, v.textContent);
+    const B = { build: 412, sha: 'abc1234', at: '2026-12-18T13:00:00Z' };
+    check('the released game: its version and build', L.versionLine(B, true) === `v${GAME_VERSION} · build 412`, L.versionLine(B, true));
+    check('a preview (main\'s page): Preview, the build, the commit and when', /^Preview · v[\d.]+ · build 412 · abc1234 · /.test(L.versionLine(B, false)), L.versionLine(B, false));
+    L.showVersion(B);
+    check('…shown on the start screen, marked as a preview', v.textContent.startsWith('Preview · ') && v.classList.contains('preview'), v.textContent);
+    fr.remove();
+    const fr2 = await open('&galaxy'), L2 = fr2.contentWindow.__lms;
+    await until(() => L2.galView?.isOpen, 3000);
+    L2.showVersion(B);
+    check('the galaxy view shows it too (it has no start screen)', fr2.contentDocument.querySelector('#galaxy .ver').textContent === L2.versionLine(B), fr2.contentDocument.querySelector('#galaxy .ver').textContent);
+    fr2.remove();
   }
   section('without ?galaxy nothing changes');
   {

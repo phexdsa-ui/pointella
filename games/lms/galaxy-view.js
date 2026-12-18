@@ -19,7 +19,7 @@ const ZONE_NAME = Object.fromEntries(ZONES.map((z) => [z.id, z.name]));
 export function createGalaxyView(host, gal, { team = 0, onVisit, onClose } = {}) {
   const el = document.createElement('div'); el.id = 'galaxy'; el.hidden = true;
   el.innerHTML = `<canvas></canvas>
-    <div class="gTop"><b class="title">Galaxy</b><span class="sub">400 systems · four arms · drag, pinch, tap a system</span></div>
+    <div class="gTop"><b class="title">Galaxy</b><span class="sub">400 systems · four arms · drag, pinch, tap a system</span><span class="sub ver"></span></div>
     <button class="pt-disc gClose" title="Back to your system" aria-label="Close the galaxy">✕</button>
     <button class="pt-disc gHome" title="Your home system" aria-label="Your home system">⌂</button>
     <div class="gCard pt-panel" hidden><b class="name"></b><span class="what"></span><span class="lanes"></span>
@@ -98,6 +98,7 @@ export function createGalaxyView(host, gal, { team = 0, onVisit, onClose } = {})
   el.querySelector('.gRoute').onclick = () => { if (picked >= 0) route = gal.path(home, picked); };
   addEventListener('resize', () => { if (isOpen) { size(); render(); } });
   const api = {
+    version(t) { el.querySelector('.ver').textContent = t; },
     el, cam, get isOpen() { return isOpen; }, get picked() { return picked; }, get route() { return route; }, home, at, pick,
     open(id = -1) { el.hidden = false; isOpen = true; size(); cancelAnimationFrame(raf); pick(id); draw(); },
     close() { el.hidden = true; isOpen = false; cancelAnimationFrame(raf); },

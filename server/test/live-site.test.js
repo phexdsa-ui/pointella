@@ -37,7 +37,7 @@ test('the live game is complete under /lms/, and main\'s page sends players ther
     const goes = (search, framed = false) => { let to = null; const self = {}; new Function('top', 'self', 'location', code)(framed ? {} : self, self, { search, replace: (u) => { to = u; } }); return to; };
     assert.equal(goes(''), '../lms/');
     assert.equal(goes('?seed=4'), '../lms/?seed=4');
-    for (const s of ['?test', '?test&setup', '?seed=4&test', '?dev', '?online', '?server=wss://x.example/lms']) assert.equal(goes(s), null, s);
+    for (const s of ['?test', '?test&setup', '?seed=4&test', '?dev', '?online', '?server=wss://x.example/lms', '?galaxy', '?galaxy&v=2']) assert.equal(goes(s), null, s);
     assert.equal(goes('', true), null, 'a test page that frames it');
     assert.doesNotMatch(readFileSync(join(site, 'lms/games/lms.html'), 'utf8'), /top === self/);
   } finally { rmSync(site, { recursive: true, force: true }); }

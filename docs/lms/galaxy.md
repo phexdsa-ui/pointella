@@ -101,7 +101,11 @@ and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
   closes. 🌌 (with the other buttons on the left) brings it back.
 - **Visit** plays that system as a chill world of your own, from its seed
   (**choice**: offline in step 1; jumping online is step 2).
-- Without `?galaxy` nothing changes for players.
+- Without `?galaxy` nothing changes for players. The published
+  `games/lms.html` sends players on to the released game under `/lms/`, but
+  keeps `?galaxy` on main's page (`server/live-site.sh`), so
+  https://phexdsa-ui.github.io/pointella/games/lms.html?galaxy is the preview
+  of main's galaxy (it was sent on to the released game, which has none).
 
 ## Later steps: what the plan holds
 
