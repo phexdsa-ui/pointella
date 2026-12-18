@@ -76,7 +76,22 @@
   #top .pt-chip.me { border-color: var(--dot); box-shadow: var(--glow-dot); }
   #top .pt-chip.out { opacity: .45; text-decoration: line-through; }
   #clock { font: 400 14px/1 var(--font-display); color: var(--dot-soft); min-width: 46px; text-align: center; }
-  #reserve { font-size: 12px; color: var(--ink-muted); }
+  /* the counters: gauge rings between the avatar frame and the minimap (Phex picked B); gauges.js places and scales them */
+  #gauges { position: fixed; pointer-events: none; z-index: 1; overflow: visible; }
+  #gauges .gin { position: absolute; left: 0; top: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; justify-content: center; transform-origin: 0 0; transition: transform .45s cubic-bezier(.3, .9, .3, 1); }
+  #gauges .gbr { flex-basis: 100%; height: 0; }
+  #gauges .gg { display: inline-flex; align-items: center; gap: 5px; pointer-events: auto; }
+  #gauges .gring { position: relative; width: 34px; height: 34px; flex: none; }
+  #gauges .gring canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #gauges .gic { position: absolute; inset: 8px; }
+  #gauges .gic canvas.di { width: 100%; height: 100%; display: block; }
+  #gauges .gnum { display: grid; justify-items: end; line-height: 1; }
+  #gauges .gnum b { font: 400 17px/1 var(--font-display); color: var(--c); font-variant-numeric: tabular-nums; letter-spacing: .3px; text-shadow: 0 0 8px color-mix(in srgb, var(--c) 40%, transparent); }
+  #gauges .gnum small { font: 500 11px/1 var(--font-body, Fredoka), system-ui; color: var(--c); opacity: .7; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  #gauges .gnum small:empty { display: none; }
+  #gauges.under .gin { gap: 4px 6px; }
+  #gauges.under .gg { flex-direction: column; align-items: flex-end; gap: 2px; }
+  #gauges.under .gring { align-self: center; }
 
   /* the sidebar: your five fleets, on the right. No panel round it (Phex: "that sideframe ... needs a solution"):
      the discs float on the map edge like the camera discs on the left. A fleet's own ⚡ and ⤺ are in its ring. */
@@ -337,7 +352,7 @@
   #modePicks .pt-chip { flex: 1 1 0; max-width: 140px; height: 32px; justify-content: center; color: var(--dot-soft); font: 400 14px/1 var(--font-display); cursor: pointer; }
   #modePicks .pt-chip.on { color: var(--dot); border-color: var(--dot); box-shadow: var(--glow-dot); }
   /* chill (Phex: "no points"): no score, no clock, no fight skills, no help asks */
-  body:not([data-mode=chill]) #found, body:not([data-mode=chill]) #res, body:not([data-mode=chill]) #sk-build, body:not([data-mode=chill]) #buildBar,
+  body:not([data-mode=chill]) #found, body:not([data-mode=chill]) #gauges [data-res], body:not([data-mode=chill]) #sk-build, body:not([data-mode=chill]) #buildBar,
   [data-mode=chill] #clock, [data-mode=chill] #teams, [data-mode=chill] #sk-shield, [data-mode=chill] #sk-breaker,
   [data-mode=chill] #sk-double, [data-mode=chill] #sk-help, [data-mode=chill] #cam-target, [data-mode=chill] #asks { display: none !important; }
   /* Phex: "chill mode has no player limit. one mode for all": no size to pick */
@@ -386,7 +401,8 @@
 <canvas id="map"></canvas>
 <canvas id="edge" hidden></canvas>
 <div id="hud">
-<div id="top"><span id="clock" class="pt-chip">15:00</span><span id="teams"></span><span id="reserve" class="pt-chip"></span><span id="found" class="pt-chip" title="Treasures you found"></span><span id="res"></span></div>
+<div id="top"><span id="clock" class="pt-chip">15:00</span><span id="teams"></span></div>
+<div id="gauges"></div>
 <div id="edgeR">
 <canvas id="minimap" title="The whole map: tap or drag to look there"></canvas>
 <div id="side">

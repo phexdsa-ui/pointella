@@ -5,7 +5,6 @@
 //
 //   drawDeposits(ctx, g, v)   v: { S(x, y) -> [sx, sy], z, t, W, H }
 //   drawCargo(ctx, g, v)      after the fleets
-//   resPills(p, bank)         the top bar's HTML: a player's own bank, the team's small
 //   RES_COLOUR[kind]
 
 import { BRAND } from '../../ui/brand.js';
@@ -86,6 +85,3 @@ export function drawCargo(g, game, v) {
 }
 
 // the top bar: four pills with a mood dot each (ore, ice, gas, energy)
-export function resPills(p, bank) {
-  return ['ore', 'ice', 'gas', 'energy'].map((k) => `<span class="pt-chip res" data-res="${k}" title="${RES_NAME[k]}: yours, then your team's"><span class="pt-mood" style="color:${RES_COLOUR[k]}"></span><b>${Math.floor(p[k] ?? 0)}</b><small>${Math.floor(bank?.[k] ?? 0)}</small></span>`).join('');
-}

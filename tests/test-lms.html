@@ -1413,7 +1413,7 @@ try {
     // Phex: "chill mode has no player limit. one mode for all"
     check('…one world for all: no size to pick, the same seats as the server\'s chill world', !shownC('teamPresets') && !shownC('teamRow') && G.players.length === RULES.chillTeam * 4 && /no player limit/.test(cd.getElementById('teamAbout').textContent));
     check('…no score, no clock, no fight skills, no help asks; your treasures instead', !shownC('teams') && !shownC('clock') && !shownC('sk-shield') && !shownC('sk-breaker') && !shownC('sk-double') && !shownC('sk-help') && !shownC('cam-target')
-      && shownC('sk-teleport') && shownC('sk-fortify') && shownC('found') && /0 treasures/.test(cd.getElementById('found').textContent));
+      && shownC('sk-teleport') && shownC('sk-fortify') && shownC('found') && cd.getElementById('found').querySelector('b').textContent === '0');
     await tap(picks[0], { win: cw });
     check('Battle again: the teams, the clock and the skills are back, and its size picks with the size it had', cw.__lms.g.mode === 'battle' && shownC('clock') && shownC('sk-shield') && !shownC('found') && shownC('teamPresets') && cw.__lms.g.teamSize === RULES.teamSize);
     cf.remove();

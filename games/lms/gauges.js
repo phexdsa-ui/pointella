@@ -1,0 +1,117 @@
+// Last Man Standing: the counters at the top, gauge rings (Phex picked B from the
+// "Resource counters" mock: "no texts. using the colors for the primary numbers?
+// alliance values beneath - both right side aligned").
+//
+// Each counter is a ring of dots round a dot icon, your number in its colour beside
+// it, your team's small under it, both right-aligned. The ring fills:
+//   ships     toward the next ships that come (+40 every 2 minutes)
+//   treasures always full
+//   ore, ice, gas, energy   your share of your team's bank (choice)
+//
+// They sit between the avatar frame and the minimap and scale to fit (Phex: "make
+// sure it fits between avatar and map and scales in size. it may wrap in two lines
+// but not more. and when wrapping it doesnt get more space, it gets smaller
+// animated"): one line if that is biggest, else two lines, never more; the whole
+// block scales down, with a transition, instead of taking more room.
+//
+//   const gauges = createGauges(box)
+//   gauges.set(key, me, team, fill)   key: ships, treasure, ore, ice, gas, energy
+//   gauges.check()                    after the sets: lays out again when the sizes changed
+//   gauges.fit()                      lay out again (resize, HUD moved)
+//   gauges.layout                     { lines, scale } after the last fit
+import { dotIcon } from './icons.js';
+import { BRAND } from '../../ui/brand.js';
+
+const B = BRAND.color;
+export const GAUGE_COLOUR = Object.freeze({ ships: B['dot-soft'], treasure: B['mood-amber'], ore: B['mood-amber'], ice: B['mood-sky'], gas: B['mood-lilac'], energy: B['mood-coral'] });
+const NAME = { ships: 'Ships in reserve', treasure: 'Treasures you found', ore: 'Ore', ice: 'Ice', gas: 'Gas', energy: 'Energy' };
+const KEYS = ['ships', 'treasure', 'ore', 'ice', 'gas', 'energy'];
+const ID = { ships: 'reserve', treasure: 'found' };
+const DOTS = 20, TAU = Math.PI * 2;
+const fmt = (n) => { n = Math.floor(n); return n >= 100000 ? Math.round(n / 1000) + 'k' : n >= 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n); };
+
+export function createGauges(box) {
+  const inner = document.createElement('div'); inner.className = 'gin'; box.append(inner);
+  const br = document.createElement('i'); br.className = 'gbr';
+  const items = {};
+  for (const k of KEYS) {
+    const el = document.createElement('span'); el.className = 'gg'; el.dataset.k = k; if (ID[k]) el.id = ID[k]; else el.dataset.res = k;
+    el.style.setProperty('--c', GAUGE_COLOUR[k]);
+    el.innerHTML = '<span class="gring"><canvas></canvas><span class="gic"></span></span><span class="gnum"><b></b><small></small></span>';
+    dotIcon(el.querySelector('.gic'), k);
+    inner.append(el);
+    items[k] = { el, cv: el.querySelector('canvas'), b: el.querySelector('b'), small: el.querySelector('small'), fill: -1, sig: '' };
+  }
+  let sig = '', layout = { lines: 1, scale: 1 };
+  function ring(it) {
+    const cv = it.cv, w = cv.clientWidth;
+    if (!w) return;
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    if (cv.width !== Math.round(w * dpr)) { cv.width = cv.height = Math.round(w * dpr); }
+    const g = cv.getContext('2d'), r = w / 2 - 2.2, col = GAUGE_COLOUR[it.el.dataset.k];
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, w);
+    const on = Math.round(it.fill * DOTS);
+    for (let i = 0; i < DOTS; i++) {
+      const a = -Math.PI / 2 + i / DOTS * TAU, lit = i < on;
+      g.globalAlpha = lit ? 1 : 0.35; g.fillStyle = lit ? col : B['rim-strong'];
+      g.beginPath(); g.arc(w / 2 + Math.cos(a) * r, w / 2 + Math.sin(a) * r, lit ? 1.7 : 1.2, 0, TAU); g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+  function set(k, me, team, fill) {
+    const it = items[k]; if (!it) return;
+    const a = fmt(me), b = team == null ? '' : fmt(team);
+    if (it.b.textContent !== a) it.b.textContent = a;
+    if (it.small.textContent !== b) it.small.textContent = b;
+    it.el.title = `${NAME[k]}: ${Math.floor(me)}${team == null ? '' : `, your team's ${Math.floor(team)}`}`;
+    const f = Math.max(0, Math.min(1, fill ?? 1));
+    if (Math.round(f * DOTS) !== Math.round(it.fill * DOTS)) { it.fill = f; ring(it); }
+  }
+  // once per update: lay out again only when a number got longer or shorter or a counter came or went
+  function check() {
+    const s = KEYS.map((x) => items[x].b.textContent.length + ':' + items[x].small.textContent.length + ':' + (items[x].el.offsetParent ? 1 : 0)).join();
+    if (s !== sig) { sig = s; fit(); }
+  }
+  // the room: right of the avatar frame and its discs, left of the minimap and its discs, as tall as the frame
+  function room() {
+    const r = (id) => document.getElementById(id)?.getBoundingClientRect();
+    const tile = r('cam-me'), mm = r('minimap'), top = r('top');
+    if (!tile?.width || !mm?.width) return null;
+    let y0 = tile.top; const y1 = tile.bottom;
+    if (top?.height) y0 = Math.max(y0, top.bottom + 4);   // under the clock and the teams when they show
+    const over = (q) => q && q.width && q.top < y1 && q.bottom > y0;
+    let left = tile.right, right = mm.left;
+    for (const id of ['cam-full', 'cam-help']) { const q = r(id); if (over(q)) left = Math.max(left, q.right); }
+    for (const id of ['homeAll', 'boostAll', 'all']) { const q = r(id); if (over(q)) right = Math.min(right, q.left); }
+    return { x: left + 8, y: y0, w: right - left - 16, h: y1 - y0 };
+  }
+  function fit() {
+    const R = room(); if (!R || R.w <= 0) return;
+    box.style.left = R.x + 'px'; box.style.top = R.y + 'px'; box.style.width = R.w + 'px'; box.style.height = R.h + 'px';
+    br.remove();
+    const shown = KEYS.map((k) => items[k].el).filter((el) => el.offsetParent);
+    if (!shown.length) return;
+    inner.style.width = 'max-content';
+    // two looks: the numbers beside the ring, or under it (narrower, for a narrow room); one line or two
+    let best = null;
+    for (const under of [false, true]) {
+      box.classList.toggle('under', under);
+      const gap = under ? 6 : 8, ws = shown.map((el) => el.offsetWidth), h = Math.max(...shown.map((el) => el.offsetHeight));
+      const sum = (a) => a.reduce((x, y) => x + y, 0) + gap * Math.max(0, a.length - 1);
+      const try1 = (o) => { if (!best || o.scale > best.scale + 0.02) best = o; };
+      try1({ under, lines: 1, at: -1, width: sum(ws), scale: Math.min(1, R.w / sum(ws), R.h / h) });
+      for (let k = 1; k < shown.length; k++) {   // two lines: every split, the biggest scale wins
+        const w = Math.max(sum(ws.slice(0, k)), sum(ws.slice(k)));
+        try1({ under, lines: 2, at: k, width: w, scale: Math.min(1, R.w / w, R.h / (2 * h + 4)) });
+      }
+    }
+    box.classList.toggle('under', best.under);
+    if (best.lines === 2) shown[best.at].before(br);
+    inner.style.width = best.width + 1 + 'px';
+    const s = Math.max(0.3, best.scale), x = (R.w - best.width * s) / 2;
+    inner.style.transform = `translateX(${x.toFixed(1)}px) scale(${s.toFixed(3)})`;
+    layout = { lines: best.lines, scale: s, under: best.under };
+  }
+  addEventListener('resize', () => requestAnimationFrame(fit));
+  return { set, check, fit, items, get layout() { return layout; } };
+}
