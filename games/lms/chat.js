@@ -84,13 +84,17 @@ export function createChat({ box, bar, onSend, onLook }) {
   let g = null, me = 0, online = null, tab = 'team';
   let holdUntil = 0, barTab = null;   // barTab: the tab of the message on the line
 
-  // the line: the dot, the last message, and a light while a teammate's is unread
+  // shut, the chat shows its last two lines: the dot and the message, and a light while a teammate's is unread
+  // (Phex: "maybe always show 2 lines in collapsed. either last 2 or 1 + actual typed")
   function onBar(where, row, said) {
     const now = performance.now();
     if (!said && now < holdUntil) return;
     holdUntil = said ? now + HOLD_MS : 0;
     barTab = where;
-    bar.replaceChildren(...[...row.children].slice(1).filter((n) => !n.classList.contains('loc')).map((n) => n.cloneNode(true)));
+    const r = document.createElement('div'); r.className = 'bl';
+    r.append(...[...row.children].slice(1).filter((n) => !n.classList.contains('loc')).map((n) => n.cloneNode(true)));
+    const prev = bar.querySelector('.bl:last-child');
+    bar.replaceChildren(...(prev ? [prev, r] : [r]));
   }
   function line(where, text, team, name, at0) {   // name: a person said it
     const row = document.createElement('div');
@@ -159,14 +163,13 @@ export function createChat({ box, bar, onSend, onLook }) {
   // the open chat takes the chat line's place at the bottom: full width on an upright phone, the line's width on its
   // side, growing upwards (Phex: "didnt we say the chat belongs on the bottom? portrait make it full width")
   function place() {
+    // on its side: just where the shut chat is, as wide, growing up over what is above it (Phex: "it should be the
+    // same element in two different states", "the open chat window can overlay things and be larger")
     const was = bar.hidden; bar.hidden = false; const r = bar.getBoundingClientRect(); bar.hidden = was;
     box.style.left = box.style.width = box.style.bottom = '';
     if (innerHeight > innerWidth || !r.width) return;   // upright: the CSS grid row does it
-    const cams = document.getElementById('cams')?.getBoundingClientRect(), left = cams?.width ? Math.max(r.left, cams.right + 8) : r.left;
-    box.style.left = left + 'px'; const sk = document.getElementById('skills')?.getBoundingClientRect(), right = sk?.width ? Math.min(r.right, sk.left - 8) : r.right;
-    const roomy = right - left >= 160;   // beside the camera discs, clear of the skills; no room there: just above the skills
-    box.style.width = (roomy ? right - left : Math.max(160, r.right - left)) + 'px';
-    box.style.bottom = Math.max(8, roomy ? innerHeight - r.bottom : innerHeight - sk.top + 6) + 'px';
+    box.style.left = r.left + 'px'; box.style.width = r.width + 'px';
+    box.style.bottom = Math.max(0, innerHeight - r.bottom) + 'px';
   }
   addEventListener('resize', () => { if (!box.hidden && !box.classList.contains('typing')) place(); });
   form.addEventListener('input', () => { if (!input.value.trim() && box.classList.contains('draft')) api.toggle(false); });

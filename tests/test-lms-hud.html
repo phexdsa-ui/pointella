@@ -89,6 +89,17 @@ try {
       const a = L.hudAudit(d);
       check('after the keyboard: nothing overlaps, all on screen', !a.overlap.length && !a.off.length, say(a));
     }
+    section('the chat shut and open: one box in two states (Phex: "it should be the same element in two different states")');
+    { const chat = d.getElementById('chat'), bar = d.getElementById('chatBar'), team = L.g.P(L.ME).team;
+      L.chat.toggle(false); L.chat.news('the line before', team); L.chat.news('the newest line', team); await wait(100);
+      const rows = [...bar.querySelectorAll('.bl')].map((x) => x.textContent);
+      check('shut, it shows the last two lines (Phex: "maybe always show 2 lines in collapsed")', rows.length === 2 && /the line before/.test(rows[0]) && /the newest line/.test(rows[1]), rows.join(' | '));
+      for (const [W, H] of [[412, 915], [412, 640], [360, 640], [844, 390], [1280, 720]]) {
+        await size(fr, W, H); L.chat.toggle(false); await wait(150);
+        const b = bar.getBoundingClientRect(); L.chat.toggle(true); await wait(150); const c = chat.getBoundingClientRect(); L.chat.toggle(false);
+        check(`${W}×${H}: open, it is as wide as shut and starts where it does (Phex: "why is the window not as wide as the collapsed one?")`, Math.abs(c.width - b.width) < 2 && Math.abs(c.left - b.left) < 2 && Math.abs(c.bottom - b.bottom) < 3, `open ${c.left | 0}+${c.width | 0} shut ${b.left | 0}+${b.width | 0}, bottoms ${c.bottom | 0}/${b.bottom | 0}`);
+      }
+    }
     section('the chat: a text not sent yet stays, with Send and one line (Phex)');
     { const chat = d.getElementById('chat'), bar = d.getElementById('chatBar'), input = chat.querySelector('input');
       await size(fr, 844, 390);
