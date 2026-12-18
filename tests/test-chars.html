@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test: characters in dots</title>
+<script src="../test-errors.js"></script>
+<style>
+body { margin: 0; background: #0a0c16; color: #dfe8ff; font: 14px/1.4 system-ui, sans-serif; }
+#out { margin: 8px; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+/* the page under test stays on screen (offscreen frames stop drawing) */
+#stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+</head>
+<body>
+<pre id="out">running…</pre>
+<iframe id="stage" title="characters page"></iframe>
+<script type="module">
+import { encode, decode } from '../src/chars/pack.js';
+import { headMatrix, poseFrom } from '../src/chars/pose.js';
+import { createCore } from '../src/core/core.js';
+import { PARAMS } from '../src/face/params.js';
+import expression from '../src/plugins/expression.js';
+import life from '../src/chars/life.js';
+import heroine, { data as heroineData } from '../src/chars/cast/heroine.js';
+import { createChecks, tap, drag, until, wait, safeCapture } from './test-touch.js';
+
+const t = createChecks(document.getElementById('out'));
+const near = (a, b, e = 1e-3) => Math.abs(a - b) < e;
+
+// ---- the pack ----
+t.section('pack: a baked character in a string');
+const L = {
+  pos: [0, 0, 0, 1, 2, 3, -0.5, 1.25, 2.5], dir: [0, 0, 1, 1, 0, 0, 0, -1, 0], col: [1, 0.5, 0, 1.8, 0, 0.2, 0, 0, 0],
+  kind: [0, 0, 1, 0, 3, 0], rig: [1, 0, 0, 1, -0.25, 2.5, 0, 0.4, 0, -1, 1, 0],
+};
+const back = decode(encode(L));
+t.check('pack: three dots come back as three', back.count === 3);
+t.check('pack: places come back within a hair', [...back.pos].every((v, i) => near(v, L.pos[i], 2e-4)));
+t.check('pack: colours above 1 (bright lines) survive', near(back.col[3], 1.8, 0.01));
+t.check('pack: kinds come back', back.kind[0] === 0 && back.kind[2] === 1 && back.kind[4] === 3);
+t.check('pack: rig weights come back (jaw, mouth corner, iris, brow, head)', near(back.rig[0], 1, 0.01) && near(back.rig[4], -0.25, 0.01) && near(back.rig[5], 2.5, 0.03) && near(back.rig[9], -1, 0.03) && near(back.rig[10], 1, 0.01) && near(back.rig[7], 0.4, 0.01));
+let threw = false; try { decode({ count: 5, min: [0, 0, 0], max: [1, 1, 1], data: encode(L).data }); } catch { threw = true; }
+t.check('pack: a wrong dot count is refused', threw);
+
+t.section('the heroine, baked');
+const hero = decode({ ...heroine.pack, data: heroineData });
+t.check('heroine: over 100 000 dots', hero.count > 100000);
+t.check('heroine: credits the model and its licence', /razzaaqfarhan69/.test(heroine.credit.by) && heroine.credit.licence === 'CC BY 4.0' && /^https:\/\/sketchfab\.com\//.test(heroine.credit.url));
+const kinds = [0, 0, 0, 0]; for (let i = 0; i < hero.count; i++) kinds[hero.kind[i * 2]]++;
+t.check('heroine: has skin and armour, hair, lights and lines', kinds.every((k) => k > 1000));
+let lids = 0, irises = 0, brows = 0, jaw = 0, head = 0, corners = 0;
+for (let i = 0; i < hero.count; i++) {
+  const r = hero.rig.subarray(i * 4, i * 4 + 4);
+  if (r[1] > 0.5 && r[1] < 1.5) lids++; if (r[1] < -0.5) irises++; if (r[1] > 1.9) corners++;
+  if (r[2] > 0.5) brows++; if (r[0] > 0.5) jaw++; if (r[3] > 0.9) head++;
+}
+t.check('heroine: rigged lids, irises, brows, jaw, mouth line, head', lids > 30 && irises > 30 && brows > 30 && jaw > 300 && corners > 30 && head > 20000);
+t.check('heroine: the nose is inside the dots', heroine.nose.every((v, i) => v > heroine.pack.min[i] && v < heroine.pack.max[i]));
+
+// ---- the pose ----
+t.section('pose: face parameters to the renderer');
+const apply = (m, v) => [0, 1, 2].map((r) => m[r] * v[0] + m[3 + r] * v[1] + m[6 + r] * v[2]);
+const f1 = apply(headMatrix(0.3, 0, 0), [0, 0, 1]);
+t.check('head: turning (+yaw) faces the viewer\'s right', f1[0] > 0.25 && near(f1[1], 0));
+const f2 = apply(headMatrix(0, 0.3, 0), [0, 0, 1]);
+t.check('head: nodding (+pitch) faces down', f2[1] < -0.25);
+const m = headMatrix(0.2, -0.1, 0.15), c0 = apply(m, [1, 0, 0]), c1 = apply(m, [0, 1, 0]);
+t.check('head: turns keep sizes (no stretch)', near(Math.hypot(...c0), 1) && near(Math.hypot(...c1), 1) && near(c0[0] * c1[0] + c0[1] * c1[1] + c0[2] * c1[2], 0));
+const p1 = poseFrom({ jawOpen: 0.5, browFurrow: 1, smile: 0.4, gazeX: 0.5, eyeClose: 1 }, heroine);
+t.check('pose: jaw, smile and gaze pass through', p1.jaw === 0.5 && p1.smile === 0.4 && p1.gaze[0] === 0.5);
+t.check('pose: a furrow pulls the brows down', p1.brow < 0);
+t.check('pose: eyes closed', p1.blink === 1);
+t.check('pose: a raise lifts them', poseFrom({ browRaise: 1 }, heroine).brow > 1);
+t.check('pose: the head turns round the neck, below the nose', poseFrom({}, heroine).pivot[1] < heroine.nose[1] - 0.5);
+
+// ---- life, ticked by hand ----
+t.section('life: blinks, idle, talking');
+const core = createCore({ schema: PARAMS, seed: 3 });
+core.use(expression); core.use(life);
+const P = core.layers.values;
+const run = (s, fn) => { for (let i = 0; i < s * 60; i++) { core.tick(1 / 60); fn?.(); } };
+let maxBlink = 0; run(6, () => { maxBlink = Math.max(maxBlink, P.eyeClose); });
+t.check('life: blinks within 6 s', maxBlink > 0.9);
+let lo = 1, hi = -1; run(4, () => { lo = Math.min(lo, P.headYaw); hi = Math.max(hi, P.headYaw); });
+t.check('life: the head drifts on its own', hi - lo > 0.02);
+const talks = []; core.events.on('life:talk', (e) => talks.push(e.on));
+core.events.emit('life:say', { text: 'Systems online. Ready when you are.', seconds: 2 });
+let maxJaw = 0, opens = 0, was = 0; run(1.6, () => { maxJaw = Math.max(maxJaw, P.jawOpen); if (P.jawOpen > 0.3 && was <= 0.3) opens++; was = P.jawOpen; });
+t.check('talk: says it starts', talks[0] === true);
+t.check('talk: the jaw opens', maxJaw > 0.4);
+t.check('talk: in syllables (opens again and again)', opens >= 4);
+run(1.2);
+t.check('talk: stops after its time, mouth shut', talks.at(-1) === false && P.jawOpen < 0.05);
+core.events.emit('life:say', { text: 'one two three four five six' }); run(0.3); core.events.emit('life:hush'); run(0.4);
+t.check('talk: life:hush stops it at once', talks.at(-1) === false && P.jawOpen < 0.05);
+core.events.emit('life:still', { on: true }); run(0.5);
+let still = true; run(6, () => { if (P.eyeClose > 0 || P.headYaw !== 0) still = false; });
+t.check('still: no blinks, no head moves', still);
+core.events.emit('life:still', { on: false });
+core.events.emit('expression:set', { name: 'anger' }); run(1);
+t.check('mood: anger furrows the brows (same presets as the face)', poseFrom(P, heroine).brow < -0.3);
+core.dispose();
+
+// ---- the page, played with touches ----
+t.section('the characters page');
+const frame = document.getElementById('stage');
+frame.src = '../games/characters.html?mute';
+const ready = await until(() => frame.contentWindow?.charsReady, 60000);
+t.check('page: the heroine loads', !!ready);
+const w = frame.contentWindow, d = frame.contentDocument;
+if (ready) {
+  safeCapture(w);
+  w.document.documentElement.requestFullscreen = () => Promise.reject(new Error('no fullscreen in tests'));
+  const c = w.__chars;
+  const f0 = c.frames;
+  await until(() => c.frames > f0 + 5, 5000);
+  t.check('page: draws frame after frame', c.frames > f0 + 5);
+  // pixels: draw a frame and read it back in the same task
+  c.core.tick(1 / 60);
+  const gl = c.gl, W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(W * H * 4);
+  gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  let lit = 0; for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 60) lit++;
+  t.check('page: the character is on screen (lit pixels)', lit > W * H * 0.05);
+  // the rig moves dots on the screen: jaw shut vs open around the mouth
+  const shot = () => { c.core.tick(1 / 60); const o = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, o); return o; };
+  c.core.events.emit('life:still', { on: true });
+  c.hold({ jawOpen: 0 }); const a = shot(); c.hold({ jawOpen: 1 }); const b = shot(); c.hold(null);
+  c.core.events.emit('life:still', { on: false });
+  let diff = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 2] - b[i + 2]) > 40) diff++;
+  t.check('rig: opening the jaw moves dots on screen', diff > 50);
+
+  // Talk
+  const line = d.getElementById('line');
+  await tap(d.getElementById('talk'));
+  t.check('tap Talk: the line shows', await until(() => line.classList.contains('on') && line.textContent.length > 5, 2000));
+  t.check('tap Talk: it is one of the cast\'s lines', c.core && w.__chars === c && (await import('../src/chars/cast/heroine.js')).default.say.includes(line.textContent));
+  let jawSeen = 0; await until(() => { jawSeen = Math.max(jawSeen, c.pose?.jaw ?? 0); return jawSeen > 0.4; }, 2000);
+  t.check('tap Talk: the mouth moves', jawSeen > 0.4);
+  // (slow headless frames make her time run slow: the core clamps each step)
+t.check('tap Talk: the line goes when she is done', await until(() => !line.classList.contains('on'), 20000));
+  await tap(d.getElementById('talk'));
+  t.check('tap Talk again: the next line', await until(() => line.classList.contains('on'), 2000) && line.textContent !== '');
+
+  // Mood
+  const moodName = d.getElementById('moodName');
+  const moods = [];
+  c.core.events.on('expression:change', (e) => moods.push(e.name));
+  await tap(d.getElementById('mood'));
+  t.check('tap Mood: Joy', moodName.textContent === 'Joy' && moods.at(-1) === 'joy');
+  await tap(d.getElementById('mood'));
+  await wait(600);
+  t.check('tap Mood again: Angry, brows down', moodName.textContent === 'Angry' && c.pose.brow < -0.3);
+  for (let i = 0; i < 3; i++) await tap(d.getElementById('mood'));
+  t.check('Mood goes round to Calm', moodName.textContent === 'Calm' && moods.at(-1) === 'neutral');
+
+  // Your voice: the microphone through the face's lipsync
+  const mics = [];
+  c.core.events.on('lipsync:mic', (e) => mics.push(e.on));
+  if (w.navigator.mediaDevices) w.navigator.mediaDevices.getUserMedia = () => Promise.reject(new Error('no microphone in tests'));
+  await tap(d.getElementById('voice'));
+  t.check('tap Your voice: asks lipsync for the microphone', mics[0] === true && d.getElementById('voice').getAttribute('aria-pressed') === 'true');
+  await tap(d.getElementById('voice'));
+  t.check('tap again: lets it go', mics[1] === false && d.getElementById('voice').getAttribute('aria-pressed') === 'false');
+
+  // drag turns, wheel zooms
+  const yaw0 = c.view.yaw;
+  const cv = d.getElementById('gl');
+  await drag(cv, { x: 250, y: 300 }, { x: 120, y: 300 });
+  t.check('drag: turns her', c.view.yaw > yaw0 + 0.5);
+  const dist0 = c.view.dist;
+  cv.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -300, bubbles: true, cancelable: true }));
+  t.check('wheel: zooms in', c.view.dist < dist0);
+  t.check('page: no errors', !(w.__pageErrors?.length));
+}
+frame.src = 'about:blank';
+t.done();
+</script>
+</body>
+</html>

@@ -11,6 +11,7 @@ request keeps these true and extends them: what to update is listed in
 | [brand.md](brand.md) | Palette, type, shapes, the `.pt-*` components, voice. For all UI. |
 | [start-page.md](start-page.md) | The start page: what sits where, the tagline, Run and its states. |
 | [faces.md](faces.md) | The built-in faces (Neutral, Male, Female, Rugged, Fierce, Elder, Mine): what each is, the look held on top. |
+| [characters.md](characters.md) | Characters in dots: the 3D heroine, her strong lines, how she blinks, talks and takes moods, how a character is baked. |
 | [rings.md](rings.md) | The ring menus: floater ring, singer ring, center rings (tap / hold the middle), dice rings. |
 | [playfield.md](playfield.md) | The dot-field ground under the dice table and the mini-games. |
 | [dice-table.md](dice-table.md) | The 3D dice table: what it is for, rules Phex set, looks, the tower head. |

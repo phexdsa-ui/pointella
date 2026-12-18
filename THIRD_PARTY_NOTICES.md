@@ -17,6 +17,18 @@ Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
 Copyright for MediaPipe: Google LLC. Demucs: Meta Platforms, Inc.
 MIT License: https://opensource.org/license/mit
 
+## 3D models
+
+The characters (`src/chars/`, docs/characters.md) are made from these
+models: turned into dots, with lines and a rig added. The baked dots
+(`src/chars/cast/<name>.js`) are adaptations under the same licence.
+
+| What | Author | From | License |
+| --- | --- | --- | --- |
+| Sci-fi female armor (`src/chars/cast/models/heroine.glb`) | razzaaqfarhan69 | https://sketchfab.com/3d-models/sci-fi-female-armor-15b8a4e822624801ba4019fd00814450 | CC BY 4.0 |
+
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
 ## In the Android app (APK)
 
 The APK build (`.github/workflows/android-overlay.yml`) also bundles, for
