@@ -92,9 +92,12 @@ and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
   (Phex found the start screen covering 🌌: "i cant hit the galaxy button").
 - **Jump there** plays the picked system as a chill world of your own, from
   its seed (**choice**: offline in step 1; jumping online is step 2).
-- Each star's glow is drawn once and reused, and a resize (a phone's
-  address bar) redraws at once: 400 gradients a frame and a blank frame
-  after each resize made it flicker on the phone. The other
+- Glows are three see-through discs, never pictures drawn in: small glow
+  canvases drawn with drawImage tore into big blobs every couple of seconds
+  in the phone's Firefox (Phex's recording, "you see the flickering?"). While
+  the galaxy is open the game goes on but only its minimap is drawn. A
+  resize (a phone's address bar) redraws at once: a blank frame after each
+  resize also flickered. The other
   homes are ringed in their teams' colours, specials have a ring of amber
   dots.
 - **The game's own HUD stays** (Phex: "we want a consistant HUD just switch

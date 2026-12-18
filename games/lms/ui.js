@@ -1059,15 +1059,20 @@ function loop(now) {
     if (g.over && !ended) { ended = true; running = false; closeMenu(); showEnd(); }
   }
   chat.read();   // before view.frame, which empties the events
-  drawBetween(() => {
-    view.frame(dt);
-    updateTracks();
-    drawMini(now / 1000);
-    updateRing(now / 1000);
-    updateBrk();
-  });
-  drawEdge(dt, now / 1000);
-  drawTiles(now / 1000);
+  // while the galaxy covers the map, the game goes on but only the minimap is drawn: two full-screen canvases
+  // drawn every frame were too much for the phone (Phex's recording of the galaxy)
+  if (galView?.isOpen) { g.events.length = 0; drawMini(now / 1000); }
+  else {
+    drawBetween(() => {
+      view.frame(dt);
+      updateTracks();
+      drawMini(now / 1000);
+      updateRing(now / 1000);
+      updateBrk();
+    });
+    drawEdge(dt, now / 1000);
+    drawTiles(now / 1000);
+  }
   if (!$('start').hidden && !document.querySelector('#start .tab[data-tab="guide"]').hidden) guide.frame(now / 1000);
   requestAnimationFrame(loop);
 }
