@@ -1020,7 +1020,7 @@ try {
     doc.exitFullscreen = () => { calls.push(['exit']); full = null; doc.dispatchEvent(new win.Event('fullscreenchange')); return Promise.resolve(); };
     L.showFull();
     const fb = doc.getElementById('cam-full');
-    check('⛶ shows on the left in a browser', !fb.hidden && fb.dataset.icon === 'full' && !fb.classList.contains('on') && doc.getElementById('cams').contains(fb));
+    check('⛶ shows in a browser, on the arc round your avatar frame', !fb.hidden && fb.dataset.icon === 'full' && !fb.classList.contains('on') && doc.getElementById('avatar').contains(fb));
     await tap(fb, { win });
     check('⛶ goes fullscreen, the browser\'s bars hidden', calls.length === 1 && calls[0][0] === 'enter' && calls[0][1] === 'hide' && fb.classList.contains('on'));
     await tap(fb, { win });

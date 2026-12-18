@@ -114,6 +114,11 @@ and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
   telling me my home system is utterly ugly and useless"): the picked
   system's name, star, layout, zone and lanes from home are written on the
   map under it. 🌌 or a tap on the minimap goes back to the game.
+- 🌌 **toggles and says which way** (Phex: "the galaxy button has to toggle.
+  clearly recognizeable. different symbol. different color for insystem
+  view and galaxy map"): in a system it shows the galaxy's spiral in lilac;
+  on the galaxy map a star system (sun, orbit, planet) in amber, ringed
+  amber and pressed (**choice**: the colours).
 - Drag to look round, pinch or the wheel to zoom, up to 20x; names show
   when zoomed in, tap a system to pick it.
 - **More detail the closer you look** (Phex: "the systems are very simple.

@@ -106,3 +106,4 @@ in the pull request that closes it.
 - Last Man Standing online: there is no way to mute someone. While Render
   swaps servers (about a minute), a phone that drops out of the old one can
   restart the match from an older copy on the new one.
+- Last Man Standing: the avatar picture stays on the phone that took it; other players don't see it yet (needs the server to carry it).

@@ -135,6 +135,19 @@ export function createChat({ box, bar, onSend, onLook }) {
     if (text && onSend(text, tab === 'team' ? 'team' : 'match')) input.value = '';
   });
 
+  // the open chat takes the chat line's place at the bottom: full width on an upright phone, the line's width on its
+  // side, growing upwards (Phex: "didnt we say the chat belongs on the bottom? portrait make it full width")
+  function place() {
+    const was = bar.hidden; bar.hidden = false; const r = bar.getBoundingClientRect(); bar.hidden = was;
+    box.style.left = box.style.width = box.style.bottom = '';
+    if (innerHeight > innerWidth || !r.width) return;   // upright: the CSS grid row does it
+    const cams = document.getElementById('cams')?.getBoundingClientRect(), left = cams?.width ? Math.max(r.left, cams.right + 8) : r.left;
+    box.style.left = left + 'px'; const sk = document.getElementById('skills')?.getBoundingClientRect(), right = sk?.width ? Math.min(r.right, sk.left - 8) : r.right;
+    const roomy = right - left >= 160;   // beside the camera discs, clear of the skills; no room there: just above the skills
+    box.style.width = (roomy ? right - left : Math.max(160, r.right - left)) + 'px';
+    box.style.bottom = Math.max(8, roomy ? innerHeight - r.bottom : innerHeight - sk.top + 6) + 'px';
+  }
+  addEventListener('resize', () => { if (!box.hidden) place(); });
   return {
     get tab() { return tab; },
     show,
@@ -155,6 +168,9 @@ export function createChat({ box, bar, onSend, onLook }) {
       bar.classList.add('new');
     },
     toggle(on = box.hidden) {
+      // the open chat takes the chat line's place at the bottom: full width on an upright phone, the line's width on its
+      // side, growing upwards (Phex: "didnt we say the chat belongs on the bottom? portrait make it full width")
+      if (on) place();
       box.hidden = !on; bar.hidden = on;
       if (on) show(barTab ?? tab);
       else input.blur();

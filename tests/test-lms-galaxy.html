@@ -163,6 +163,13 @@ try {
     check('after closing, nothing covers 🌌', $('cam-galaxy').contains(top), top?.id || top?.className);
     await tap($('cam-galaxy'));
     check('…and a tap on it opens the galaxy', L.galView.isOpen);
+    {
+      const b = $('cam-galaxy'), col = () => getComputedStyle(b).borderTopColor;
+      check('on the galaxy map 🌌 shows the star system, ringed amber, pressed (Phex: "the galaxy button has to toggle. clearly recognizeable")', b.dataset.icon === 'system' && b.classList.contains('on') && b.getAttribute('aria-pressed') === 'true' && /back to your system/i.test(b.title), `${b.dataset.icon} ${b.title}`);
+      const onCol = col(); await tap(b);
+      check('…in the system it shows the galaxy again, in another colour', b.dataset.icon === 'galaxy' && !b.classList.contains('on') && b.getAttribute('aria-pressed') === 'false' && col() !== onCol, `${b.dataset.icon} ${col()} vs ${onCol}`);
+      await tap(b);
+    }
     // Phex's recording: big torn blobs every couple of seconds on the phone. The glows were small canvases drawn in
     // with drawImage, and the game's own map was still drawn every frame under the galaxy.
     {
@@ -213,8 +220,42 @@ try {
     fr.style.width = '412px'; fr.style.height = '780px'; await until(() => L.galView?.isOpen, 3000); await wait(200);
     const xs = () => new Set([...$('cams').children].filter((b) => !b.hidden && b.getBoundingClientRect().width > 0).map((b) => Math.round(b.getBoundingClientRect().left))).size;
     check('chat closed: one column', xs() === 1, xs());
+    const me = $('cam-me').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), others = [...$('cams').children].filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.getBoundingClientRect());
+    check('👤 is your avatar frame on the left, level with the minimap (Phex: "the profile button becomes an avatar frame", picked A)', me.left < 20 && Math.abs(me.top - mm.top) < 3 && Math.abs(me.width - mm.width) < 3 && others.every((r) => r.top > me.bottom + 12), `${me.left},${me.top} vs ${mm.top}`);
+    check('…your name on it, ⛶ and ? on an arc round it', $('avName').textContent === 'Player' && ['cam-full', 'cam-help'].every((id) => $('avatar').contains($(id)) && $(id).getBoundingClientRect().left > me.left + me.width * 0.6 && $(id).getBoundingClientRect().top > me.top + me.height * 0.4), $('avName').textContent);
+    check('…no picture yet: your outline in dots', $('avDots').getBoundingClientRect().width > 0 && !$('avPic').getAttribute('src'));
+    const oldName = w.localStorage.getItem('lms.name'), oldPic = w.localStorage.getItem('lms.picture');
+    $('cam-me').click(); await wait(100); const pr = $('profile').getBoundingClientRect();
+    check('a tap opens your card under the frame, on screen, with picture buttons', !$('profile').hidden && pr.top >= me.bottom && pr.bottom <= 780 && !!$('mePhoto') && !!$('mePick'), `${pr.top} ${pr.bottom}`);
+    // a picture from the phone: a made-up file goes through the same path as a real one
+    const pc = d.createElement('canvas'); pc.width = 300; pc.height = 200; const px = pc.getContext('2d'); px.fillStyle = '#ff7b54'; px.fillRect(0, 0, 300, 200);
+    const blob = await new Promise((r) => pc.toBlob(r, 'image/png')), dt = new w.DataTransfer(); dt.items.add(new w.File([blob], 'me.png', { type: 'image/png' }));
+    $('meFile').files = dt.files; $('meFile').dispatchEvent(new w.Event('change'));
+    await until(() => !!$('avPic').getAttribute('src'), 3000);
+    const kept = w.localStorage.getItem('lms.picture') || '';
+    check('a picture from the phone goes into the frame, square and small, and is kept', $('avPic').getAttribute('src') === kept && kept.startsWith('data:image/jpeg') && kept.length < 60000 && $('avDots').hidden, kept.length);
+    $('meNoPic').click();
+    check('…and "No picture" takes it out again', !$('avPic').getAttribute('src') && !w.localStorage.getItem('lms.picture'));
+    $('meName').value = 'Nova'; $('meSave').click(); await wait(50);
+    check('a new name shows on the frame', $('avName').textContent === 'Nova', $('avName').textContent);
+    if (oldName == null) w.localStorage.removeItem('lms.name'); else w.localStorage.setItem('lms.name', oldName);
+    if (oldPic != null) w.localStorage.setItem('lms.picture', oldPic);
+    const help = $('cam-help'); help.click(); await wait(100);
+    check('? opens the guide over the running game', !$('start').hidden && !d.querySelector('#start .tab[data-tab="guide"]').hidden, '');
+    const barR = $('chatBar').getBoundingClientRect();
     $('chatBar').click(); await wait(200);
+    const cr = $('chat').getBoundingClientRect();
+    check('the open chat sits at the bottom, full width (Phex: "didnt we say the chat belongs on the bottom? portrait make it full width")', Math.abs(cr.bottom - barR.bottom) < 3 && Math.abs(cr.left - 8) < 2 && Math.abs(cr.width - (412 - 16)) < 3, `${cr.left},${cr.bottom},${cr.width} bar ${barR.bottom}`);
     check('chat open: two columns, to stay off it', xs() === 2, xs());
+    fr.remove();
+  }
+  section('a phone on its side: the open chat at the bottom left, beside the buttons ("landscape its also looking strange")');
+  {
+    const fr = await open('&galaxy'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    fr.style.width = '915px'; fr.style.height = '412px'; await until(() => L.galView?.isOpen, 3000); await wait(200);
+    const barR = $('chatBar').getBoundingClientRect(); $('chatBar').click(); await wait(200);
+    const cr = $('chat').getBoundingClientRect(), cams = $('cams').getBoundingClientRect();
+    check('the open chat grows up from the chat line, beside the camera discs, not over them', Math.abs(cr.bottom - barR.bottom) < 3 && cr.left >= cams.right && cr.left < 120 && cr.right < 915 / 2 + 40, `${cr.left}-${cr.right} bottom ${cr.bottom} (bar ${barR.bottom}), cams end ${cams.right}`);
     fr.remove();
   }
   section('without ?galaxy nothing changes');
