@@ -87,7 +87,12 @@ and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
 ## The view (step 1, behind `?galaxy`)
 
 - `games/lms.html?galaxy` (or `?galaxy=<seed>`, default 1) opens the galaxy
-  over the game, your home picked and lit in your team's colour. The other
+  over the game, your home picked and lit in your team's colour. There is
+  no start screen: your home system already runs as a chill world behind it
+  (Phex found the start screen covering 🌌: "i cant hit the galaxy button").
+- Each star's glow is drawn once and reused, and a resize (a phone's
+  address bar) redraws at once: 400 gradients a frame and a blank frame
+  after each resize made it flicker on the phone. The other
   homes are ringed in their teams' colours, specials have a ring of amber
   dots.
 - Drag to look round, pinch or the wheel to zoom (names show when zoomed

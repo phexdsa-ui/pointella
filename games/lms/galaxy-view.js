@@ -38,7 +38,10 @@ export function createGalaxyView(host, gal, { team = 0, onVisit, onClose } = {})
   function size() { dpr = Math.min(2, devicePixelRatio || 1); W = el.clientWidth || innerWidth; H = el.clientHeight || innerHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
   const dot = (x, y, r, c, a = 1) => { cx.globalAlpha = a; cx.fillStyle = c; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fill(); };
-  function draw(now = performance.now()) {
+  // a soft glow per colour, drawn once: 400 gradients a frame made phones stutter
+  const glows = {}; const glowOf = (c) => glows[c] ??= (() => { const g = document.createElement('canvas'); g.width = g.height = 64; const x = g.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, c); gr.addColorStop(1, 'transparent'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return g; })();
+  function render(now = performance.now()) {
     const t = now / 1000, k = scale(); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.globalAlpha = 1; cx.fillStyle = C['night-900']; cx.fillRect(0, 0, W, H);
     const ox = W / 2 - cam.x * k, oy = H / 2 - cam.y * k;
     for (const [x, y, s] of dust) dot(ox + x * k, oy + y * k, 0.8 + s * 0.6, s > 0.7 ? '#cfd8ff' : C['dot-soft'], 0.08 + 0.12 * s);
@@ -54,7 +57,7 @@ export function createGalaxyView(host, gal, { team = 0, onVisit, onClose } = {})
     const big = Math.max(1, Math.min(2.4, k / 260));
     for (const s of gal.systems) { const x = ox + s.x * k, y = oy + s.y * k; if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
       const c = STAR_COLOUR[s.star], r = (s.heart ? 5 : s.star === 'blue' ? 2.6 : s.star === 'red' ? 1.8 : 2.2) * big;
-      cx.globalAlpha = 0.25; const gr = cx.createRadialGradient(x, y, 0, x, y, r * 4); gr.addColorStop(0, c); gr.addColorStop(1, 'transparent'); cx.fillStyle = gr; cx.fillRect(x - r * 4, y - r * 4, r * 8, r * 8);
+      cx.globalAlpha = 0.25; cx.drawImage(glowOf(c), x - r * 4, y - r * 4, r * 8, r * 8);
       dot(x, y, r, c, 1); if (s.star === 'twin') dot(x + r * 1.4, y - r * 0.6, r * 0.7, c, 0.9);
       if (s.special) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + t * 0.6; dot(x + Math.cos(a) * r * 2.4, y + Math.sin(a) * r * 2.4, 0.9, C['mood-amber'], 0.8); }
       if (s.home != null) { const tc = TEAMS[s.home].color; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU - t; dot(x + Math.cos(a) * (8 + 2 * big), y + Math.sin(a) * (8 + 2 * big), s.id === home ? 1.8 : 1.2, tc, s.id === home ? 1 : 0.6); } }
@@ -63,8 +66,9 @@ export function createGalaxyView(host, gal, { team = 0, onVisit, onClose } = {})
     const [hx, hy] = at(home); cx.fillStyle = TEAMS[team].color; cx.fillText('You', hx, hy - 16 - 2 * big);
     if (picked >= 0) { const [px, py] = at(picked); cx.fillStyle = C.ink; cx.fillText(gal.systems[picked].name, px, py + 24 + 2 * big); }
     if (k > 700) { cx.fillStyle = C['ink-muted']; cx.font = `400 10px ${BRAND.font.text}`; for (const s of gal.systems) { if (s.id === picked) continue; const [x, y] = at(s.id); if (x > 0 && x < W && y > 0 && y < H) cx.fillText(s.name, x, y + 16); } }
-    if (isOpen) raf = requestAnimationFrame(draw);
   }
+  // one loop while open; a resize draws at once, so the cleared canvas never shows (it flickered on phones)
+  function draw(now) { render(now); if (isOpen) raf = requestAnimationFrame(draw); }
   function pick(i) {
     picked = i; route = null; if (i < 0) { card.hidden = true; return; }
     const s = gal.systems[i], bits = [STARS[s.star].name, LAYOUTS[s.layout].name.toLowerCase(), ZONE_NAME[s.zone]];
@@ -92,7 +96,7 @@ export function createGalaxyView(host, gal, { team = 0, onVisit, onClose } = {})
   el.querySelector('.gHome').onclick = () => { const s = gal.systems[home]; cam.x = s.x; cam.y = s.y; cam.z = Math.max(cam.z, 2.5); pick(home); };
   el.querySelector('.gVisit').onclick = () => { if (picked >= 0) onVisit?.(gal.systems[picked]); };
   el.querySelector('.gRoute').onclick = () => { if (picked >= 0) route = gal.path(home, picked); };
-  addEventListener('resize', () => { if (isOpen) size(); });
+  addEventListener('resize', () => { if (isOpen) { size(); render(); } });
   const api = {
     el, cam, get isOpen() { return isOpen; }, get picked() { return picked; }, get route() { return route; }, home, at, pick,
     open(id = -1) { el.hidden = false; isOpen = true; size(); cancelAnimationFrame(raf); pick(id); draw(); },

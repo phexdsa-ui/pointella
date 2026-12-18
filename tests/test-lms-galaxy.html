@@ -126,6 +126,23 @@ try {
     check('🌌 then opens on the system you are in', gv.isOpen && gv.picked === target.id);
     fr.remove();
   }
+  section('?galaxy on its own: you start at home, playing, and can reach 🌌 (Phex: "i cant hit the galaxy button")');
+  {
+    const fr = await open('&setup&galaxy'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    await until(() => L.galView?.isOpen, 3000);
+    const home = L.galaxy.systems[L.galaxy.homes[0]];
+    check('no start screen: your home system runs as a chill world', $('start').hidden && L.running && L.game.mode === 'chill' && L.seedNow === home.seed, `${$('start').hidden} ${L.running} ${L.seedNow}`);
+    await tap($('galaxy').querySelector('.gClose'));
+    const b = $('cam-galaxy').getBoundingClientRect(), top = d.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    check('after ✕, nothing covers 🌌', $('cam-galaxy').contains(top), top?.id || top?.className);
+    await tap($('cam-galaxy'));
+    check('…and a tap on it opens the galaxy', L.galView.isOpen);
+    const cv = $('galaxy').querySelector('canvas'), cx = cv.getContext('2d');
+    w.dispatchEvent(new w.Event('resize'));
+    const px = cx.getImageData(0, 0, cv.width, cv.height).data; let lit = 0; for (let i = 0; i < px.length; i += 16) if (px[i] + px[i + 1] + px[i + 2] > 120) lit++;
+    check('a resize (a phone\'s address bar) draws at once: no blank frame', lit > 50, lit);
+    fr.remove();
+  }
   section('without ?galaxy nothing changes');
   {
     const fr = await open(''), d = fr.contentDocument;

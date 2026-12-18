@@ -1349,6 +1349,8 @@ if (q.has('galaxy')) {
   const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = 'The galaxy: 400 systems on four arms'; b.textContent = '🌌';
   $('cams').insertBefore(b, $('cam-me')); dotIcon(b, 'galaxy'); b.addEventListener('click', () => (galView.isOpen ? galView.close() : galView.open(galHere >= 0 ? galHere : galView.home)));
   galHere = galView.home; galView.open(galView.home);
+  // you start in your home system, playing: the start screen would cover 🌌 (Phex: "i cant hit the galaxy button")
+  if (!$('start').hidden) { newGame(galaxy.systems[galHere].seed, false, teamSize, 'chill'); $('start').hidden = true; g.begin(); running = true; }
 }
 updateTop(); updateSkills();
 if (TEST) {
