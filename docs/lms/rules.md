@@ -194,10 +194,11 @@ while building, open to change; Phex has not confirmed these).
 - The **open chat sits at the bottom** (Phex: "didnt we say the chat belongs
   on the bottom? portrait make it full width. landscape its also looking
   strange"): on an upright phone full width in the chat line's row, the
-  HUD above makes room (on short phones, under 700 px, it keeps clear of the
-  fleets' column: **choice**); on its side in the bottom left corner beside
-  the camera discs, growing up, or just above the skills when there is no
-  room beside them.
+  HUD above makes room (on short phones, under 700 px, it is lower: **choice**);
+  on its side in the bottom left corner, where the shut chat is.
+- **Shut and open are one box** (Phex: "it should be the same element in two different states"): shut, it
+  shows the last two lines ("maybe always show 2 lines in collapsed. either last 2 or 1 + actual typed");
+  open, it grows up from the same place, as wide, and may lie over the camera discs and what else is above.
 - A **touch anywhere else closes the open chat** (Phex: "in game text view should collapse as soon as one
   clicks / touches elsewhere"); the touch still does its own job there.
 - **A text not sent yet** stays when the chat closes: the text field with Send and the newest chat line

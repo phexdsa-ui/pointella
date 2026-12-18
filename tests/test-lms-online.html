@@ -123,7 +123,7 @@ try {
     // open, in the bottom left corner (Phex: "the open version also belongs in the corner")
     f.style.width = '882px'; f.style.height = '411px'; await until(() => f.contentWindow.innerWidth === 882); await wait(150);
     const c = $('chat').getBoundingClientRect(), cams = $('cams').getBoundingClientRect();
-    check('…open, it sits in the bottom left corner, beside the camera discs', c.bottom > 411 - 14 && c.left <= cams.right + 14 && c.left >= cams.right - 1, `${c.left | 0},${c.bottom | 0}`);
+    check('…open, it sits in the bottom left corner, where the shut chat is (Phex: "the same element in two different states")', c.bottom > 411 - 14 && c.left < 12, `${c.left | 0},${c.bottom | 0}`);
     f.style.width = ''; f.style.height = '';
     const T = L.g.T;
     $('cam-help').click();
@@ -242,10 +242,10 @@ try {
   section('the chat');
   const bar = $('chatBar');
   const box4 = (el) => el.getBoundingClientRect(), apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
-  check('shut at the start: one line with the last message', !shown('chat') && shown('chatBar') && box4(bar).height <= 32 && bar.textContent.length >= 4);
+  check('shut at the start: the last lines in the same box (Phex: two lines)', !shown('chat') && shown('chatBar') && box4(bar).height <= 60 && bar.textContent.length >= 4);
   carl.say({ t: 'say', text: 'hi <i>team</i> '.repeat(8) });
   await until(() => bar.classList.contains('new'));
-  check('a teammate\'s message takes the line, lit up, still one line', /Carl: hi <i>team<\/i>/.test(bar.textContent) && !bar.querySelector('i') && box4(bar).height <= 32);
+  check('a teammate\'s message takes the newest line, lit up, two lines at most', /Carl: hi <i>team<\/i>/.test(bar.querySelector('.bl:last-child').textContent) && !bar.querySelector('i') && box4(bar).height <= 60);
   L.g.events.push({ type: 'ships', pid: L.ME, team: L.g.P(L.ME).team, n: 1 });
   await wait(200);
   check('an event right after does not push it away', /Carl/.test(bar.textContent));
@@ -300,7 +300,7 @@ try {
   for (const [W, H] of [[390, 780], [360, 640], [640, 360], [844, 390], [915, 412], [1280, 720]]) {
     f.style.width = `${W}px`; f.style.height = `${H}px`;
     await until(() => w.innerWidth === W && w.innerHeight === H); await wait(150);
-    const bad = [], look = (id) => { const a = box4($(id)); if (a.left < 0 || a.top < 0 || a.right > W || a.bottom > H || a.width < 80) bad.push(`${id} ${a.left | 0},${a.top | 0} ${a.width | 0}x${a.height | 0}`); for (const p of parts) if (!apart(a, box4($(p)))) bad.push(`${id}/${p}`); };
+    const bad = [], look = (id) => { const a = box4($(id)); if (a.left < 0 || a.top < 0 || a.right > W || a.bottom > H || a.width < 80) bad.push(`${id} ${a.left | 0},${a.top | 0} ${a.width | 0}x${a.height | 0}`); if (id === 'chatBar') for (const p of parts) if (!apart(a, box4($(p)))) bad.push(`${id}/${p}`); };   // the open chat may lie over the rest (Phex)
     look('chat'); L.chat.toggle(false); look('chatBar');
     for (const [a, b] of [['minimap', 'side'], ['minimap', 'top'], ['minimap', 'skills'], ['cams', 'skills'], ['side', 'skills'], ['cams', 'minimap']]) if (!apart(box4($(a)), box4($(b)))) bad.push(`${a}/${b}`);
     const m = box4($('minimap')), c = box4(bar);

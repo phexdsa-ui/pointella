@@ -270,7 +270,7 @@ try {
     fr.style.width = '915px'; fr.style.height = '412px'; await until(() => L.galView?.isOpen, 3000); await wait(200);
     const barR = $('chatBar').getBoundingClientRect(); $('chatBar').click(); await wait(200);
     const cr = $('chat').getBoundingClientRect(), cams = $('cams').getBoundingClientRect();
-    check('the open chat grows up from the chat line, beside the camera discs, not over them', Math.abs(cr.bottom - barR.bottom) < 3 && cr.left >= cams.right && cr.left < 120 && cr.right < 915 / 2 + 40, `${cr.left}-${cr.right} bottom ${cr.bottom} (bar ${barR.bottom}), cams end ${cams.right}`);
+    check('the open chat grows up from the chat line, as wide as it (Phex: "the same element in two different states")', Math.abs(cr.bottom - barR.bottom) < 3 && Math.abs(cr.left - barR.left) < 2 && Math.abs(cr.width - barR.width) < 2, `${cr.left}-${cr.right} bottom ${cr.bottom} (bar ${barR.left}-${barR.right} ${barR.bottom}), cams end ${cams.right}`);
     fr.remove();
   }
   section('without ?galaxy nothing changes');

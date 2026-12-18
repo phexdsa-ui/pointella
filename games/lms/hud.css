@@ -219,7 +219,7 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
   color: var(--ink); font: 500 14px/1 var(--font-text); user-select: text; -webkit-user-select: text; touch-action: auto; }
 #chat input:focus { outline: none; border-color: var(--dot); }
 #chat .lines { overflow-y: auto; min-height: 60px; padding-left: 4px; text-align: left; touch-action: pan-y; }
-#chat .lines > div, #chatBar { display: flex; gap: 6px; align-items: baseline; padding: 2px 0; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
+#chat .lines > div, #chatBar .bl { display: flex; gap: 6px; align-items: baseline; padding: 2px 0; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
 #chat .lines:not([hidden]) { display: flex; flex-direction: column; }
 #chat .lines > div { flex: none; }
 /* a text not sent yet: only the text field, Send and the newest line stay (Phex) */
@@ -232,13 +232,14 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #chat .lines .loc { flex: none; align-self: center; margin-left: auto; width: 24px; height: 24px; padding: 0; border-radius: 50%; display: grid; place-items: center;
   border: 1px solid var(--rim-strong); background: var(--night-800); cursor: pointer; }
 #chat .lines .loc canvas.di { width: 18px; height: 18px; }
-#chatBar { position: relative; height: 30px; align-items: center; padding: 0 12px; border-radius: var(--radius-round); background: rgba(10, 14, 31, .88); border: 1px solid var(--rim);
+/* shut, the same box as the open chat (Phex: "it should be the same element in two different states"): two lines */
+#chatBar { position: relative; display: block; min-height: 30px; text-align: left; padding: 5px 12px; border-radius: 18px; background: rgba(10, 14, 31, .88); border: 1px solid var(--rim);
   color: var(--ink); font-family: var(--font-text); text-align: left; cursor: pointer; }
 #chatBar[hidden] { display: none; }
-#chatBar > span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chatBar .bl > span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #chatBar.new { border-color: var(--dot); box-shadow: var(--glow-dot); }
 @media (orientation: portrait) { #chatBar { grid-area: chat; width: 100%; } #skills { grid-column: 1 / -1; justify-self: center; } #chat { grid-area: chat; position: static; width: 100% !important; max-height: min(40vh, 300px); }
-  @media (max-height: 700px) { #chat { grid-column: 1 / 3; max-height: 30vh; } }   /* short phones: the fleets keep their column (choice) */
+  @media (max-height: 700px) { #chat { max-height: 30vh; } }   /* short phones: lower, still as wide as the shut chat (Phex: "why is the window not as wide as the collapsed one?") */
   #hud:has(#chat:not([hidden])) #asks { justify-self: start; } #hud:has(#chat:not([hidden])) #cams { align-self: start; } }
 /* an upright phone with the chat open: the camera discs need two columns to stay off it */
 /* only then: with the chat closed they stay one column (Phex: "any reason why the buttons are in 2 columns in portrait?") */
