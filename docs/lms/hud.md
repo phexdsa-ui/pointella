@@ -64,6 +64,14 @@ the check found in each. Add sizes to keep just those (`412x915 844x390`).
 They are for a look by eye: the check knows overlaps, not whether something
 looks right.
 
+## The counters and a top bar that grows
+
+The counters fit again whenever the top bar changes size (a `ResizeObserver` on `#top`): the
+"Old files · reload" pill (`ui/fresh.js`) comes after the first fit and pushed them onto the bar.
+They have no smallest size any more: with big numbers on a small phone a floor of 0.3 let them run
+onto the minimap; now they get smaller and stay in their room (**choice**). The HUD page checks both
+(chill, big numbers, the pill coming late at 640×360, then every size).
+
 ## What only a phone shows
 
 The browser's bars coming and going, the camera hole, a font that loads late

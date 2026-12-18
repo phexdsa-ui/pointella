@@ -154,6 +154,16 @@ try {
 
   section('the galaxy');
   { const fr = await open('&galaxy'), L = fr.contentWindow.__lms; await until(() => L.galView?.isOpen, 8000); await sweep(fr, 'galaxy'); fr.remove(); }
+  section('chill: big numbers, and the "Old files · reload" pill coming late (the counters ran onto the top bar)');
+  { const fr = await open('&chill'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms;
+    await size(fr, 640, 360);
+    await until(() => L.running && L.g.T > 0.5, 8000);
+    Object.assign(L.g.P(L.ME), { ore: 123456, ice: 98765, gas: 45678, energy: 99999 }); await wait(300);
+    const pill = d.createElement('button'); pill.className = 'pt-fresh'; pill.textContent = 'Old files · reload';
+    d.getElementById('top').append(pill); await wait(500);   // it comes later, with no resize
+    { const a = L.hudAudit(d); check('640×360: the pill comes late, the counters make room at once', !a.overlap.length && !a.off.length, say(a)); }
+    await sweep(fr, 'chill, big numbers, the pill');
+    pill.remove(); fr.remove(); }
 } catch (e) {
   check(`no error: ${e.message}`, false, e.stack);
 }
