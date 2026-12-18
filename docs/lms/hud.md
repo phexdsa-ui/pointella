@@ -67,6 +67,11 @@ looks right.
 
 ## The counters and a top bar that grows
 
+Eight counters at most: ships, treasures, ore, ice, gas, energy, and the galaxy's rare resources
+**crystal** (mint, a cut gem) and **antimatter** (rose, an atom), which show only once you or your team
+hold some (the galaxy's step 3a). With all eight and big numbers they still fit in two lines at every
+size the HUD page checks.
+
 The counters fit again whenever the top bar changes size (a `ResizeObserver` on `#top`): the
 "Old files · reload" pill (`ui/fresh.js`) comes after the first fit and pushed them onto the bar.
 They have no smallest size any more: with big numbers on a small phone a floor of 0.3 let them run
