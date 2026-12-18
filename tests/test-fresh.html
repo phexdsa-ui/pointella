@@ -136,12 +136,34 @@ frame.remove();
 section('Last Man Standing\'s start screen, from an old build');
 frame = await open('games/lms.html', 7, 8);
 doc = frame.contentDocument;
-const lp = await until(() => doc.querySelector('.pt-fresh'), 10000) || null;
+const lp = await until(() => doc.querySelector('#verMark + .pt-fresh'), 10000) || null;
 check('"Old files · reload" shows right after the version', !!lp && lp.previousElementSibling?.id === 'verMark', lp?.outerHTML);
 check('... on the start screen, where you see it', !!lp && lp.getClientRects().length > 0 && !doc.getElementById('start').hidden);
 if (lp) await tap(lp);
 await until(() => frame.contentWindow?.__freshTest && !frame.contentWindow.__first && frame.contentDocument.readyState === 'complete', 8000);
 check('a tap on it loads the game again', frame.contentWindow && !frame.contentWindow.__first);
+frame.remove();
+
+section('Last Man Standing straight into the galaxy (?galaxy), from an old build');
+// opened by its URL (a srcdoc frame has no ?galaxy): the builds come from sessionStorage
+sessionStorage.setItem('pointella-fresh-test', JSON.stringify({ mine: 7, live: 8 }));
+frame = document.createElement('iframe');
+frame.src = '../games/lms.html?galaxy';
+document.body.append(frame);
+await until(() => frame.contentWindow?.location.search === '?galaxy' && frame.contentDocument.readyState === 'complete', 15000);
+frame.contentWindow.HTMLElement.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+frame.contentWindow.__first = true;
+doc = frame.contentDocument;
+check('the page sees ?galaxy (no start screen)', frame.contentWindow.location.search === '?galaxy', frame.contentWindow.location.search);
+const gp = await until(() => doc.querySelector('#top .pt-fresh'), 10000) || null;
+const gr = gp?.getBoundingClientRect();
+check('"Old files · reload" shows in the game\'s top bar', !!gp && gp.textContent === 'Old files · reload' && doc.getElementById('start').hidden, gp?.outerHTML);
+check('... on screen, and nothing covers it', !!gr && gr.width > 0 && gr.top >= 0 && gr.bottom <= frame.contentWindow.innerHeight
+  && doc.elementFromPoint(gr.left + gr.width / 2, gr.top + gr.height / 2) === gp, JSON.stringify(gr));
+if (gp) await tap(gp);
+await until(() => frame.contentWindow && !frame.contentWindow.__first && frame.contentDocument.readyState === 'complete', 8000);
+check('a tap on it loads the game again', frame.contentWindow && !frame.contentWindow.__first);
+sessionStorage.removeItem('pointella-fresh-test');
 frame.remove();
 
 section('Last Man Standing, newest build');

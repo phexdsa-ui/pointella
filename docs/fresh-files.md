@@ -31,7 +31,9 @@ new set of URLs.
   loaded file's `?v=`. A page or a file of another build means the page came
   from an old cached copy.
 - **What the person sees.** The start page (beside the build under the name)
-  and the Last Man Standing start screen (beside the version) then show a
+  and the Last Man Standing start screen (beside the version) and its game's
+  top bar (for `?galaxy`, `?chill` and `?match`, which skip the start screen;
+  Phex: "we got a direct start into galaxy ... maybe add it there too?") show a
   small pill, **Old files · reload** (amber mood dot, the blue glow of a
   control, `.pt-fresh` in `ui/brand.css`). A tap reloads the page: the browser
   asks for the page again and the new page names the new files. On the newest
