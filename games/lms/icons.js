@@ -100,6 +100,18 @@ export const SHAPES = {
   menu: { name: 'Menu', col: C.soft, draw(g) { for (const y of [22, 46, 70]) g.fillRect(16, y, 68, 10); } },
   close: { name: 'Close', col: C.mute, draw(g) {
     g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.moveTo(26, 26); g.lineTo(74, 74); g.moveTo(74, 26); g.lineTo(26, 74); g.stroke(); } },
+  // the counters at the top (Phex picked B, gauge rings)
+  ships: { name: 'Ships in reserve', col: C.soft, draw(g) { poly(g, [[34, 14], [58, 62], [34, 50], [10, 62]]); g.fill(); poly(g, [[66, 38], [90, 86], [66, 74], [42, 86]]); g.fill(); } },
+  treasure: { name: 'Treasures', col: C.amber, draw(g) {
+    poly(g, [...Array(10)].map((_, i) => { const a = i * TAU / 10 - Math.PI / 2, r = i % 2 ? 18 : 44; return [50 + Math.cos(a) * r, 52 + Math.sin(a) * r]; })); g.fill(); } },
+  ore: { name: 'Ore', col: C.amber, draw(g) { poly(g, [[44, 10], [84, 30], [88, 70], [56, 90], [16, 76], [12, 36]]); g.fill();
+    g.globalCompositeOperation = 'destination-out'; g.lineWidth = 6; g.beginPath(); g.moveTo(44, 10); g.lineTo(50, 50); g.lineTo(88, 70); g.moveTo(50, 50); g.lineTo(16, 76); g.stroke(); g.globalCompositeOperation = 'source-over'; } },
+  ice: { name: 'Ice', col: C.sky, draw(g) { g.lineWidth = 10; g.lineCap = 'round'; g.beginPath();
+    for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; g.moveTo(50 - Math.cos(a) * 40, 50 - Math.sin(a) * 40); g.lineTo(50 + Math.cos(a) * 40, 50 + Math.sin(a) * 40); }
+    g.stroke(); g.beginPath(); g.arc(50, 50, 12, 0, TAU); g.fill(); } },
+  gas: { name: 'Gas', col: C.lilac, moves: true, draw(g, t) {
+    for (const [x, y, r, k] of [[34, 56, 22, 0], [58, 44, 24, 1], [66, 66, 18, 2], [44, 72, 16, 3]]) { g.beginPath(); g.arc(x + Math.sin(t * 0.8 + k) * 3, y + Math.cos(t * 0.7 + k) * 3, r, 0, TAU); g.fill(); } } },
+  energy: { name: 'Energy', col: C.coral, draw(g) { poly(g, [[60, 6], [22, 56], [48, 56], [38, 94], [80, 40], [54, 40]]); g.fill(); } },
   dart: { name: 'Darts', col: C.mint, draw(g) { poly(g, [[50, 10], [82, 86], [50, 68], [18, 86]]); g.fill(); } },
   lance: { name: 'Lances', col: C.coral, draw(g) { poly(g, [[50, 6], [64, 60], [50, 94], [36, 60]]); g.fill(); g.fillRect(26, 58, 48, 8); } },
   ward: { name: 'Wards', col: C.lilac, draw(g) {

@@ -31,7 +31,7 @@ import { VERSION as GAME_VERSION } from './sync.js';
 import { createChat } from './chat.js';
 import { MONSTER_COLOUR } from './monsters.js';
 import { drawSystemMini } from './stars.js';
-import { resPills } from './eco-view.js';
+import { createGauges } from './gauges.js';
 import { buildPills } from './build-view.js';
 import { STRUCT } from './build.js';
 import { buildGalaxy } from './galaxy.js';
@@ -456,6 +456,7 @@ function updateSkills() {
 
 // ---------- top bar ----------
 let avReady = false;   // the avatar frame (below) is set up
+const gauges = createGauges($('gauges'));
 function updateTop() {
   if (avReady) showAvatar();
   const left = Math.max(0, g.gameS - g.T);
@@ -467,10 +468,11 @@ function updateTop() {
   }).join(' ');
   if ($('teams').innerHTML !== html) $('teams').innerHTML = html;
   const p = g.P(ME);
-  if (g.mode === 'chill') $('found').textContent = `✦ ${p.treasures} treasure${p.treasures === 1 ? '' : 's'}`;
-  if (g.eco) { const h = resPills(p, g.eco.bank(p)); if ($('res').innerHTML !== h) $('res').innerHTML = h; }
+  if (g.mode === 'chill') gauges.set('treasure', p.treasures, null, 1);
+  if (g.eco) { const bank = g.eco.bank(p); for (const k of ['ore', 'ice', 'gas', 'energy']) { const me = p[k] ?? 0, team = bank?.[k] ?? 0; gauges.set(k, me, team, team > 0 ? me / team : 0); } }
   if (g.bld && !$('buildBar').hidden) { const h = buildPills(p, g.eco.bank(p)).replace(`data-kind="${buildKind}"`, `data-kind="${buildKind}" data-on`); if ($('buildBar').dataset.h !== h) { $('buildBar').dataset.h = h; $('buildBar').innerHTML = h; $('buildBar').querySelector('[data-on]')?.classList.add('on'); } }
-  $('reserve').textContent = `▣ ${p.reserve} · +${RULES.replenishN} in ${Math.ceil(p.nextShips - g.T)} s`;
+  gauges.set('ships', p.reserve, null, 1 - (p.nextShips - g.T) / RULES.replenishS);
+  gauges.check();
 }
 
 // ---------- help asks from your team ----------
@@ -1292,7 +1294,7 @@ function showAvatar() {
   if ($('avName').textContent !== n) $('avName').textContent = n;
   // level with the minimap: in the corner on its side, under the top bar upright; the camera discs start under it
   const mm = $('minimap').getBoundingClientRect(), av = $('avatar');
-  if (mm.height) { const top = Math.round(mm.top) + 'px'; if (av.style.top !== top) av.style.top = top;
+  if (mm.height) { const top = Math.round(mm.top) + 'px'; if (av.style.top !== top) { av.style.top = top; requestAnimationFrame(() => gauges.fit()); }
     const room = Math.max(0, Math.round(mm.bottom + 30 - $('cams').getBoundingClientRect().top + (parseFloat($('cams').style.marginTop) || 0))) + 'px'; if ($('cams').style.marginTop !== room) $('cams').style.marginTop = room; }
 }
 // a picture: cut to a square and made small, so it fits in localStorage
@@ -1441,7 +1443,7 @@ if (q.has('galaxy')) {
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = {
+  window.__lms = { gauges,
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

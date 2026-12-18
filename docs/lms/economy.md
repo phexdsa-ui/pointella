@@ -6,7 +6,8 @@ pull requests; this page says what each holds and what is still to come.
 Code so far: `games/lms/economy.js` (deposits, mining, the banks, the
 energy teleport) and `games/lms/build.js` (sites, convoys, structures,
 limits), both without DOM so the server runs them; `games/lms/eco-view.js`
-and `games/lms/build-view.js` (drawing, the bank pills, the build bar);
+and `games/lms/build-view.js` (drawing, the build bar), `games/lms/gauges.js`
+(the counters at the top);
 small hooks in `rules.js`, `view.js`, `ui.js` and `sync.js`. Tests:
 `tests/test-lms-economy.html`, `tests/test-lms-build.html`.
 Battle mode has no economy.
@@ -57,9 +58,23 @@ has not confirmed it).
   your own bank: 30 + 10 per 1,000 units of distance + 10 per fleet along
   (**choice**), paid when it jumps. Too little: it is refused and says what
   it needs. Battle mode keeps its 90 s timer.
-- The top bar shows the banks as four pills with a mood dot each (ore
-  amber, ice sky, gas lilac, energy coral): your amount big, the team's
-  small after it. Holds show as a ring round a
+- **The counters at the top** are gauge rings (Phex: "no texts. using the
+  colors for the primary numbers? alliance values beneath - both right side
+  aligned ... something pointella style"; Phex picked B from
+  [the mock](https://claude.ai/artifact/TWgTRfG99PWRQ6jnAnnpb5)): ships,
+  treasures, ore (amber), ice (sky), gas (lilac), energy (coral). Each is a
+  ring of dots round a dot icon, your number in its colour beside it, your
+  team's small under it, both right-aligned; no words (a long press shows
+  the name). The ring fills: ships toward the next 40, treasures always full,
+  a resource with your share of your team's bank (**choice**). They sit
+  between the avatar frame and the minimap (Phex: "make sure it fits between
+  avatar and map and scales in size. it may wrap in two lines but not more.
+  and when wrapping it doesnt get more space, it gets smaller animated"):
+  one line or two, the block scales down with a transition instead of
+  growing. In a narrow room the numbers go under the ring (**choice**), which
+  lets them stay bigger. In a battle only the ships show, under the clock and
+  the teams.
+- Holds show as a ring round a
   fleet, a mining fleet as a thin beam to its deposit.
 - Online: the deposits and banks are in `g.save`, the check sum adds the
   banks; `RULES_VERSION` 7, `VERSION` 7.6 (8 and 8.7 with step 2).

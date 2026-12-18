@@ -113,3 +113,4 @@ in the pull request that closes it.
   swaps servers (about a minute), a phone that drops out of the old one can
   restart the match from an older copy on the new one.
 - Last Man Standing: the avatar picture stays on the phone that took it; other players don't see it yet (needs the server to carry it).
+- Last Man Standing: the gauge counters at the top on an upright phone (scaled to about 0.7, two lines) not seen on a phone yet; Phex to say if they are big enough.
