@@ -22,7 +22,9 @@ part with its own files and its own test.
 For eleven sizes (360×640, 390×844, 412×915, 412×780, 640×360, 844×390,
 915×412, 768×1024, 1024×768, 1280×720, 1920×1080) and five states (battle,
 chill, chill with the chat open, chill with a long name and big numbers, the
-galaxy):
+galaxy), plus the chat and the keyboard: a tap elsewhere closes the open chat, and after the keyboard
+(the window short, then tall again, the HUD played stuck at the short height) the HUD is as tall as the
+window and the skills sit at the bottom again:
 
 - **No two parts overlap.** Parts are rounded boxes: a disc is round all the
   way, so discs on an arc may sit by a corner of the frame but not on it.
@@ -37,6 +39,15 @@ The first run found two real overlaps, now fixed: ? sat on the avatar
 frame's rounded corner (the arc is now further out), and on big screens ⚡
 touched the minimap's edge (the check read the minimap's 50% corner as
 50 px; that was the check's own mistake).
+
+## The keyboard
+
+Phex's phone (Firefox, on its side) kept the HUD at the keyboard's short height after the chat's
+keyboard went: the discs were cut off half way until a later resize. `hud.js` `relayout()` makes the
+HUD measure itself afresh (its height set to the window's for one layout, then let go) and places the
+parts again, on every resize, viewport resize and when a text field lets go (again after 50, 300 and
+700 ms while the keyboard slides away). Headless Chrome never shows the bug, so the test plays it by
+setting the short height itself; whether it is gone on the phone is open ([gaps](../gaps.md)).
 
 ## Pictures
 

@@ -126,7 +126,7 @@ try {
     check('…open, it sits in the bottom left corner, beside the camera discs', c.bottom > 411 - 14 && c.left <= cams.right + 14 && c.left >= cams.right - 1, `${c.left | 0},${c.bottom | 0}`);
     f.style.width = ''; f.style.height = '';
     const T = L.g.T;
-    $('cam-menu').click();
+    $('cam-help').click();
     await until(() => L.g.T > T + 1);
     check('☰: the game goes on, no Online tab', L.g.T > T + 1 && !$('start').hidden && getComputedStyle(d.querySelector('#tabs [data-tab="online"]')).display === 'none' && !$('menuFoot').hidden);
     const was = L.g;
@@ -316,8 +316,8 @@ try {
 
   section('the menu while the game goes on');
   const n0 = L.net.rep.n;
-  $('cam-menu').click();
-  check('☰ opens the menu on who is in; no Setup, no Start', shown('room') && shown('menuBack') && !shown('go') && getComputedStyle(d.querySelector('#tabs [data-tab="setup"]')).display === 'none' && await until(() => /Carl/.test($('roomTeams').textContent)));
+  $('cam-help').click();
+  check('? opens the menu on who is in; no Setup, no Start', shown('room') && shown('menuBack') && !shown('go') && getComputedStyle(d.querySelector('#tabs [data-tab="setup"]')).display === 'none' && await until(() => /Carl/.test($('roomTeams').textContent)));
   d.querySelector('#tabs [data-tab="help"]').click();
   check('the other tabs work', shown('menuBack') && !d.querySelector('.tab[data-tab="help"]').hidden);
   await until(() => L.net.rep.n > n0 + 20);
@@ -365,7 +365,7 @@ try {
   section('leaving from the menu');
   server().begin(); await until(() => L.running);
   const seat = server().P(L.ME);
-  $('cam-menu').click(); $('menuLeave').click();
+  $('cam-help').click(); $('menuLeave').click();
   await until(() => !L.net);
   check('Leave game: back in the lobby, a bot plays your seat', !L.net && shown('lobby') && !shown('menuFoot') && seat.bot === true && carl.room?.host === carl.pid);
   $('netCode').value = code; $('netJoin').click();
@@ -411,7 +411,7 @@ try {
     dan.say({ t: 'leave' });
     check('somebody leaving empties their seat here too', await until(() => P.g.P(dan.pid).away === true) && !P.net.rep.wrong);
     const me = P.ME;
-    $f('cam-menu').click(); $f('menuLeave').click();
+    $f('cam-help').click(); $f('menuLeave').click();
     await until(() => !P.net);
     check('Leave: your seat is empty, and you are back in the lobby', world.P(me).away === true && $f('lobby').getClientRects().length > 0);
     check('no errors in that page', !(fr.contentWindow.caught ?? []).length);
@@ -437,7 +437,7 @@ try {
     [fr, P, $f] = await start();
     await until(() => P.net && P.running && P.net.rep.n > n, 15000);
     check('the match goes on with the same seat', !!P.net && P.running && P.ME === me && P.net.rep.n > n && lobby.matches.length === 1, `net ${!!P.net} running ${P.running} seat ${P.ME}/${me} tick ${P.net?.rep.n}/${n} matches ${lobby.matches.length} says "${$f('netSay').textContent}"`);
-    $f('cam-menu').click(); $f('menuLeave').click();
+    $f('cam-help').click(); $f('menuLeave').click();
     await until(() => !P.net);
     check('Leave throws the copy away', sessionStorage.getItem('lms.copy.game.test') === null);
     check('no errors in that page', !(fr.contentWindow.caught ?? []).length);

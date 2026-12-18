@@ -142,7 +142,7 @@
   #roomLeave[hidden] { display: none; }
   #menuFoot { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
   #menuFoot[hidden] { display: none; }
-  /* ☰ over a running game: you still see it behind */
+  /* the menu (? on the avatar) over a running game: you still see it behind */
   #start.over { background: rgba(5, 7, 15, .45); }
   #setupAbout { font-size: 12px !important; color: var(--ink-muted); min-height: 3.6em; }
 </style>
@@ -174,12 +174,11 @@
   <button id="cam-me" title="You: your picture, your name, a link to share"><img id="avPic" alt=""><canvas id="avDots" aria-hidden="true"></canvas></button>
   <span id="avName" class="name">Player</span>
   <button class="pt-disc av" id="cam-full" title="Fullscreen">⛶</button>
-  <button class="pt-disc av" id="cam-help" title="Help: the guide to the game">?</button>
+  <button class="pt-disc av" id="cam-help" title="Menu and help: the guide, how to play, leave; the game goes on behind it">?</button>
 </div>
 <div id="cams">
   <button class="pt-disc" id="cam-home" title="Your station: back to your mothership">🛰</button>
   <button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team">🎯</button>
-  <button class="pt-disc" id="cam-menu" title="Menu: the game goes on behind it">☰</button>
 </div>
 <div id="buildBar" hidden></div>
 <div id="profile" class="pt-panel" hidden>

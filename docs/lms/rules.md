@@ -187,7 +187,9 @@ while building, open to change; Phex has not confirmed these).
   A rounded tile the minimap's size, level with it, your name on a pill
   across its foot, ⛶ and ? on an arc round its lower right. Tap it for your
   card: 📷 Take a photo, 🖼 From the phone, No picture. Without a picture it
-  shows a dotted outline. A long name is cut short with … so it stays clear of ?. ? opens the guide (**choice**). The picture is a
+  shows a dotted outline. A long name is cut short with … so it stays clear of ?. ? is the menu and the help in one, with the
+  game's dot help icon: ☰ went (Phex: "same goes for the help button with the three dashes ... meanwhile the ? is
+  doing the job but aint looking pointella"). Offline it opens on the guide, online on who is in (**choice**). The picture is a
   192 px square kept on this phone only (**choice**).
 - The **open chat sits at the bottom** (Phex: "didnt we say the chat belongs
   on the bottom? portrait make it full width. landscape its also looking
@@ -196,6 +198,9 @@ while building, open to change; Phex has not confirmed these).
   fleets' column: **choice**); on its side in the bottom left corner beside
   the camera discs, growing up, or just above the skills when there is no
   room beside them.
+- A **touch anywhere else closes the open chat** (Phex: "in game text view should collapse as soon as one
+  clicks / touches elsewhere"); the touch still does its own job there.
+- 🛰 flies the camera to your mothership with no "Your mothership" pop-up (Phex: "useless").
 - Fleet discs (Phex): a tap adds the fleet to the group and focuses it, a
   second quick tap takes it out, and a long tap selects only that fleet. Your
   own mothership wins a tap over your own fleets.
