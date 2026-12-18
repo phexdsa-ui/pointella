@@ -83,6 +83,9 @@
   .feature .go small a { color: var(--dim); }
   .feature.video { grid-row: span 2; }
   .feature video { display: block; width: 100%; height: 340px; flex: 1 1 auto; object-fit: contain; background: var(--night-900); }
+  /* A landscape clip (wide: true) takes the whole row, at its own shape. */
+  .feature.video.wide { grid-row: auto; grid-column: 1 / -1; }
+  .feature.video.wide video { height: auto; aspect-ratio: 16 / 9; flex: none; }
   .feature-wrap { display: flex; flex-direction: column; gap: 6px; }
   .feature-wrap > .feature { flex: 1; }
   .feature-wrap .apps { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -327,11 +330,12 @@ for (const f of FEATURED) {
   a.className = 'feature';
   if (f.kind === 'video') {
     // Plays in the card, muted and looping; a tap opens the file itself (with controls and sound).
-    a.className = 'feature video';
+    a.className = 'feature video' + (f.wide ? ' wide' : '');
     a.href = f.video;
     a.target = '_blank';
-    a.innerHTML = `<video muted loop playsinline autoplay preload="metadata"></video><div class="body"><span class="kind">Demo video</span>
+    a.innerHTML = `<video muted loop playsinline autoplay preload="metadata"></video><div class="body"><span class="kind"></span>
       <b></b><span class="about"></span><span class="go"><span class="btn">Watch</span></span></div>`;
+    a.querySelector('.kind').textContent = f.tag ?? 'Demo video';
     const v = a.querySelector('video');
     v.src = f.video;
     v.poster = f.poster ?? '';

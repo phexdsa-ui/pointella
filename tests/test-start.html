@@ -64,6 +64,20 @@ await until(() => towerIco?.complete, 5000);
 check('the Tower card shows the Pointella Tower app icon on its picture', !!towerIco && shown(towerIco) && towerIco.naturalWidth > 0 && towerIco.getAttribute('src') === 'media/icons/pointella-tower.png', towerIco?.getAttribute('src'));
 check('... and the other cards none', features.filter((f) => f !== tower).every((f) => !f.querySelector('.app-ico')));
 check('the cards name what they are, not "Project"', features.every((f) => f.querySelector('.kind').textContent.trim() && !/^Project$/.test(f.querySelector('.kind').textContent.trim())));
+const chars = features.find((f) => f.querySelector('b').textContent === 'Characters in dots');
+check('Characters in dots is featured and opens the characters page', chars?.dataset.open === 'games/characters.html' && chars.querySelector('.btn').textContent === 'Meet them');
+const videos = features.filter((f) => f.classList.contains('video'));
+const plans = videos.find((f) => f.querySelector('b').textContent === 'Last Man Standing: what comes next');
+check('the plans clip is a video card marked "In the works", right after Last Man Standing',
+  !!plans && plans.querySelector('.kind').textContent === 'In the works' && features[features.indexOf(lms) + 1] === plans,
+  plans?.querySelector('.kind').textContent);
+check('... landscape, it takes the whole row', plans?.classList.contains('wide') && Math.abs(plans.getBoundingClientRect().width - feat.getBoundingClientRect().width) < 2,
+  `${plans?.getBoundingClientRect().width} of ${feat.getBoundingClientRect().width}`);
+check('... it plays the clip muted in the card, a tap opens the file', plans?.querySelector('video')?.muted && plans.getAttribute('href') === 'media/demo/lms-plans.mp4');
+check('the demo video still says "Demo video"', videos.some((f) => f !== plans && f.querySelector('.kind').textContent === 'Demo video'));
+const vidFiles = await Promise.all(videos.flatMap((f) => [f.href, f.querySelector('video').poster])
+  .map((u) => fetch(u, { method: 'HEAD' }).then((r) => r.ok).catch(() => false)));
+check('every video and its poster is there', vidFiles.length === videos.length * 2 && vidFiles.every(Boolean));
 const pics = features.map((f) => f.querySelector('.pic')).filter(Boolean);
 const urls = pics.map((p) => win.getComputedStyle(p).backgroundImage.match(/url\("?([^")]+)/)?.[1]).filter(Boolean);
 const okPics = await Promise.all(urls.map((u) => fetch(u, { method: 'HEAD' }).then((r) => r.ok).catch(() => false)));
