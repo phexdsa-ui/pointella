@@ -54,11 +54,12 @@
   #galaxy[hidden] { display: none; }
   #galaxy canvas { position: absolute; inset: 0; display: block; }
   body:not([data-galaxy]) #skills .pt-disc.gk { display: none; }
+  #cams #cam-galaxy.on { border-color: var(--mood-amber); box-shadow: 0 0 12px rgba(255, 209, 102, .55); }
   body[data-galaxy] #skills > :not(.gk), body[data-galaxy] #side, body[data-galaxy] #sideTop { display: none !important; }
   /* the game's map is not drawn while the galaxy is open: hide it, so nothing of it can show through on a phone */
   body[data-galaxy] #map, body[data-galaxy] #edge { visibility: hidden; }
   #skills .gk:disabled { opacity: .4; }
-  #profile { position: absolute; left: 64px; top: 50%; transform: translateY(-50%); z-index: 6; width: min(320px, 80vw); padding: 14px; display: grid; gap: 10px;
+  #profile { position: absolute; left: 8px; top: calc(max(6px, env(safe-area-inset-top)) + 140px); z-index: 6; width: min(320px, 80vw); padding: 14px; display: grid; gap: 10px;
     background: rgba(10, 14, 31, .96); border: 1px solid var(--rim); border-radius: 22px; box-shadow: var(--lift); text-align: left; }
   #profile[hidden] { display: none; }
   #profile .title { font: 400 16px var(--font-display); }
@@ -163,15 +164,31 @@
   #cams { grid-area: left; justify-self: start; align-self: center; display: flex; flex-direction: column; gap: 8px; }
   #cams .pt-disc { width: 44px; height: 44px; font-size: 19px; background: rgba(10, 14, 31, .88); }
   #cams .pt-disc[hidden] { display: none; }
+  /* you: a rounded tile the size of the minimap in the top left corner, your name on a pill across its foot, ⛶ and ? on
+     an arc round its lower right, as ⌂ ⚡ All round the minimap (Phex picked A, "Avatar frame" mock). JS puts its top level with the minimap's. */
+  #avatar { --av: 112px; position: fixed; left: 8px; top: max(6px, env(safe-area-inset-top)); width: var(--av); height: var(--av); pointer-events: none; z-index: 1; }
+  @media (max-width: 560px), (max-height: 420px) { #avatar { --av: 96px; } }
+  #avatar > * { pointer-events: auto; }
+  #cam-me { position: absolute; inset: 0; padding: 0; border-radius: 30px; overflow: hidden; border: 2.5px solid var(--dot); box-shadow: var(--glow-dot); background: var(--night-800); cursor: pointer; }
+  #cam-me img, #cam-me canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  #cam-me img:not([src]), #cam-me img[src=""] { display: none; }
+  #avName { position: absolute; left: 6px; bottom: -11px; max-width: calc(var(--av) + 20px); height: 22px; padding: 0 9px; display: flex; align-items: center; border-radius: 999px;
+    background: rgba(10, 14, 31, .92); border: 1.5px solid var(--dot); font: 400 11px/1 var(--font-display); letter-spacing: .3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; pointer-events: none; }
+  #avatar .pt-disc.av { position: absolute; width: 34px; height: 34px; font-size: 15px; background: rgba(18, 24, 48, .78); display: grid; place-items: center;
+    --d: calc(var(--av) / 2 + 21px); left: calc(50% + cos(var(--a)) * var(--d) - 17px); top: calc(50% - sin(var(--a)) * var(--d) - 17px); }
+  #avatar .pt-disc.av canvas.di { width: 22px; height: 22px; }
+  #cam-full { --a: -12deg; } #cam-help { --a: -44deg; font: 400 16px/1 var(--font-display) !important; }
+  #cams { margin-top: calc(var(--av-room, 0px)); }
   @media (max-height: 420px) { #cams .pt-disc { width: 40px; height: 40px; font-size: 17px; } }
   /* the chat: one line at the bottom left, beside the skills (upright, or narrow: above them). Open, it grows up from there */
   #chat, #chatBar { justify-self: start; align-self: end; box-sizing: border-box; }
   #chatBar { grid-area: low; grid-column: 1 / 3; width: min(40vw, 100% - 370px); }
   /* open, it sits in the bottom left corner too (Phex), right of the camera discs, as wide as the line */
-  #chat { grid-row: 3 / 5; grid-column: 2; width: min(40vw, 100% - 370px); }
-  @media (max-width: 760px) { #chat { grid-row: 3; width: min(320px, 100%); } }
+  /* the open chat sits where the chat line is, at the bottom: on an upright phone in the line's grid row, full width,
+     and the HUD above makes room; on its side chat.js places it beside the camera discs and it grows up */
+  #chat { position: fixed; left: 8px; bottom: max(8px, env(safe-area-inset-bottom)); width: min(40vw, 100% - 370px); z-index: 2; }
   #hud:has(#chat:not([hidden])) #asks { justify-self: end; }   /* the asks step aside */
-  #chat { max-height: min(100%, 260px); display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 18px; background: rgba(10, 14, 31, .92); border: 1px solid var(--rim); box-shadow: var(--lift); }
+  #chat { max-height: min(45vh, 260px); display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 18px; background: rgba(10, 14, 31, .92); border: 1px solid var(--rim); box-shadow: var(--lift); }
   #chat[hidden] { display: none; }
   /* text at the left, everything to press at the right edge */
   #chat .bar, #chat form { display: flex; align-items: center; gap: 6px; flex: none; }
@@ -198,7 +215,8 @@
   #chatBar[hidden] { display: none; }
   #chatBar > span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #chatBar.new { border-color: var(--dot); box-shadow: var(--glow-dot); }
-  @media (orientation: portrait) { #chatBar { grid-area: chat; width: 100%; } #skills { grid-column: 1 / -1; justify-self: center; } #chat { grid-row: 3 / 5; grid-column: 1 / 3; width: 100%; max-height: 30vh; }
+  @media (orientation: portrait) { #chatBar { grid-area: chat; width: 100%; } #skills { grid-column: 1 / -1; justify-self: center; } #chat { grid-area: chat; position: static; width: 100% !important; max-height: min(40vh, 300px); }
+    @media (max-height: 700px) { #chat { grid-column: 1 / 3; max-height: 30vh; } }   /* short phones: the fleets keep their column (choice) */
     #hud:has(#chat:not([hidden])) #asks { justify-self: start; } #hud:has(#chat:not([hidden])) #cams { align-self: start; } }
   /* an upright phone with the chat open: the camera discs need two columns to stay off it */
   /* only then: with the chat closed they stay one column (Phex: "any reason why the buttons are in 2 columns in portrait?") */
@@ -385,16 +403,23 @@
   <button class="pt-disc" id="sk-help" title="Ask your team for help: tap it, then your mothership (defend) or a target (attack)">📣<small></small></button>
   <button class="pt-disc" id="sk-view" title="See the whole map / back to your mothership">⌖<small></small></button>
 </div>
+<!-- you: your picture and name in the top left corner, ⛶ and ? on an arc round it (Phex: "the profile button becomes an avatar frame. picture to upload. name be shown") -->
+<div id="avatar">
+  <button id="cam-me" title="You: your picture, your name, a link to share"><img id="avPic" alt=""><canvas id="avDots" aria-hidden="true"></canvas></button>
+  <span id="avName" class="name">Player</span>
+  <button class="pt-disc av" id="cam-full" title="Fullscreen">⛶</button>
+  <button class="pt-disc av" id="cam-help" title="Help: the guide to the game">?</button>
+</div>
 <div id="cams">
-  <button class="pt-disc" id="cam-me" title="You: your name, and a link to share">👤</button>
   <button class="pt-disc" id="cam-home" title="Your station: back to your mothership">🛰</button>
   <button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team">🎯</button>
-  <button class="pt-disc" id="cam-full" title="Fullscreen">⛶</button>
   <button class="pt-disc" id="cam-menu" title="Menu: the game goes on behind it">☰</button>
 </div>
 <div id="buildBar" hidden></div>
 <div id="profile" class="pt-panel" hidden>
   <b class="title">You</b>
+  <div class="row" id="mePicRow"><button class="pt-btn" id="mePhoto">📷 Take a photo</button><button class="pt-btn" id="mePick">🖼 From the phone</button><button class="pt-btn" id="meNoPic" hidden>No picture</button></div>
+  <input type="file" id="meFileCam" accept="image/*" capture="user" hidden><input type="file" id="meFile" accept="image/*" hidden>
   <label class="netRow">Your name <input id="meName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
   <div class="row"><button class="pt-btn primary" id="meSave">Save name</button><button class="pt-btn" id="meClose">Close</button></div>
   <div id="meShareBox"><span id="meShareSay">Bring friends straight into the chill world:</span><code id="meLink"></code><button class="pt-btn game" id="meShare">Share the link</button></div>

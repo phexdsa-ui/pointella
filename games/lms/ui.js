@@ -105,7 +105,7 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
 const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-me': 'me', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', 'cam-menu': 'menu', homeAll: 'home', boostAll: 'boost', all: 'all' };
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', 'cam-menu': 'menu', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 dotIcon($('brk'), 'breaker');
 
@@ -455,7 +455,9 @@ function updateSkills() {
 }
 
 // ---------- top bar ----------
+let avReady = false;   // the avatar frame (below) is set up
 function updateTop() {
+  if (avReady) showAvatar();
   const left = Math.max(0, g.gameS - g.T);
   $('clock').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
   const mine = g.P(ME).team;
@@ -1267,17 +1269,58 @@ function openProfile() {
   $('meLink').textContent = shareLink();
   $('meShareSay').textContent = g.mode === 'chill' ? 'Bring friends straight into the chill world:' : `Bring friends straight into an online match of ${matchSize(teamSize)} a team:`;
   $('meShareBox').hidden = !SERVER && !TEST;   // a link into the chill world needs the server, but tests see it too
+  $('profile').style.top = Math.round($('cam-me').getBoundingClientRect().bottom + 20) + 'px';   // under your frame
   $('profile').hidden = false;
 }
 const closeProfile = () => { $('profile').hidden = true; };
 $('cam-me').addEventListener('click', () => ($('profile').hidden ? openProfile() : closeProfile()));
+// ---------- you: the avatar frame (Phex: "the profile button becomes an avatar frame. picture to upload. name be shown") ----------
+// The picture stays on this phone (a small JPEG in localStorage; **choice**: others do not see it yet).
+const PIC_KEY = 'lms.picture';
+function avDots() {   // no picture yet: your outline in dots, to tap
+  const cv = $('avDots'), S = 192; cv.width = cv.height = S; const x = cv.getContext('2d');
+  const gr = x.createLinearGradient(0, 0, 0, S); gr.addColorStop(0, '#1b2a5a'); gr.addColorStop(1, '#2a1640'); x.fillStyle = gr; x.fillRect(0, 0, S, S);
+  x.fillStyle = MC['dot-soft']; x.globalAlpha = 0.6;
+  for (let y = 6; y < S; y += 11) for (let X = 6; X < S; X += 11) { const dx = X - S / 2, dy = y - S * 0.4, body = y > S * 0.66 && Math.abs(dx) < S * 0.3 + (y - S * 0.66) * 0.6;
+    if (Math.hypot(dx / 0.8, dy) < S * 0.2 || body) { x.beginPath(); x.arc(X, y, 2.6, 0, Math.PI * 2); x.fill(); } }
+}
+function showAvatar() {
+  let pic = ''; try { pic = localStorage.getItem(PIC_KEY) || ''; } catch { /* private mode */ }
+  const img = $('avPic'); if ((img.getAttribute('src') || '') !== pic) { if (pic) img.src = pic; else img.removeAttribute('src'); }
+  $('avDots').hidden = !!pic; $('meNoPic').hidden = !pic;
+  const mine = typeof g === 'undefined' ? null : g?.P?.(ME), n = mine?.name && !/^(You|Player)$/.test(mine.name) ? mine.name : ($('netName').value || 'Player');
+  if ($('avName').textContent !== n) $('avName').textContent = n;
+  // level with the minimap: in the corner on its side, under the top bar upright; the camera discs start under it
+  const mm = $('minimap').getBoundingClientRect(), av = $('avatar');
+  if (mm.height) { const top = Math.round(mm.top) + 'px'; if (av.style.top !== top) av.style.top = top;
+    const room = Math.max(0, Math.round(mm.bottom + 30 - $('cams').getBoundingClientRect().top + (parseFloat($('cams').style.marginTop) || 0))) + 'px'; if ($('cams').style.marginTop !== room) $('cams').style.marginTop = room; }
+}
+// a picture: cut to a square and made small, so it fits in localStorage
+function takePicture(file) {
+  if (!file) return;
+  const url = URL.createObjectURL(file), im = new Image();
+  im.onload = () => { const S = 192, cv = document.createElement('canvas'); cv.width = cv.height = S; const s = Math.min(im.width, im.height);
+    cv.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, S, S); URL.revokeObjectURL(url);
+    try { localStorage.setItem(PIC_KEY, cv.toDataURL('image/jpeg', 0.82)); hint('Your picture is in your frame', 2000); } catch { hint('This phone would not keep the picture', 2400); }
+    showAvatar(); };
+  im.onerror = () => { URL.revokeObjectURL(url); hint('That file is not a picture', 2200); };
+  im.src = url;
+}
+$('mePhoto').addEventListener('click', () => $('meFileCam').click());
+$('mePick').addEventListener('click', () => $('meFile').click());
+for (const id of ['meFileCam', 'meFile']) $(id).addEventListener('change', (e) => { takePicture(e.target.files?.[0]); e.target.value = ''; });
+$('meNoPic').addEventListener('click', () => { try { localStorage.removeItem(PIC_KEY); } catch { /* private mode */ } showAvatar(); });
+// ?: the guide, in the menu over the running game
+$('cam-help').addEventListener('click', () => { if (!running) return; openMenu(); showTab('guide'); });
+avDots(); avReady = true; showAvatar();
+addEventListener('resize', () => setTimeout(showAvatar, 50));
 $('meClose').addEventListener('click', closeProfile);
 function saveName() {
   const n = cleanName($('meName').value);
   if (!n) { hint('A name needs 2 letters or more', 2200); return; }
   $('netName').value = n; netName();   // kept for next time
   if (net) net.rename(n); else g.P(ME).name = n;
-  hint(`You are ${n} now`, 2000); closeProfile();
+  hint(`You are ${n} now`, 2000); closeProfile(); showAvatar();
 }
 $('meSave').addEventListener('click', saveName);
 $('meName').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveName(); });
@@ -1370,13 +1413,18 @@ if (q.has('galaxy')) {
   // (Phex: "we want a consistant HUD just switch buttons"), the picked system is told on the map itself
   galView = createGalaxyView(document.body, galaxy, { team: 0, before: $('hud'), onPick: () => galButtons() });
   const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = 'The galaxy: 400 systems on four arms'; b.textContent = '🌌';
-  $('cams').insertBefore(b, $('cam-me')); dotIcon(b, 'galaxy');
+  $('cams').prepend(b); dotIcon(b, 'galaxy');
   const GK = [['gk-home', 'home', 'Your home system'], ['gk-whole', 'whole', 'The whole galaxy'],
     ['gk-route', 'target', 'Route: the lanes from home to the picked system'], ['gk-visit', 'teleport', 'Jump there: play the picked system']];
   for (const [id, icon, title] of GK) { const k = document.createElement('button'); k.className = 'pt-disc gk'; k.id = id; k.title = title; $('skills').appendChild(k); dotIcon(k, icon); }
   const galButtons = () => { const p = galView.picked; $('gk-route').disabled = p < 0 || p === galView.home; $('gk-visit').disabled = p < 0; };
-  const openGal = () => { galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; galButtons(); };
-  const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; };
+  // 🌌 toggles, and says which way (Phex: "the galaxy button has to toggle. clearly recognizeable. different symbol.
+  // different color for insystem view and galaxy map"): in a system it shows the galaxy in lilac, on the galaxy map
+  // the star system in amber, ringed amber
+  const galToggle = (on) => { b.classList.toggle('on', on); dotIcon(b, on ? 'system' : 'galaxy');
+    b.title = on ? 'Back to your system' : 'The galaxy: 400 systems on four arms'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)); };
+  const openGal = () => { galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; galButtons(); galToggle(true); };
+  const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; galToggle(false); };
   b.addEventListener('click', () => (galView.isOpen ? closeGal() : openGal()));
   $('gk-home').addEventListener('click', () => galView.goHome());
   $('gk-whole').addEventListener('click', () => galView.whole());

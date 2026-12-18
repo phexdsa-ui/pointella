@@ -179,6 +179,23 @@ while building, open to change; Phex has not confirmed these).
 - On an upright phone the camera discs stay in **one column**. They go to
   two columns only while the chat is open, to stay off it (Phex: "any
   reason why the buttons are in 2 columns in portrait?").
+- 👤 is now an **avatar frame** in the top left corner (Phex: "the profile
+  button becomes an avatar frame. picture to upload. name be shown ...
+  rounded a bit so the full screen button and the help button can be
+  attached like on the other side at the minimap"; Phex picked A, the
+  rounded tile, from [the mock](https://claude.ai/artifact/8aooSzELL93eVGjxgngpKC)).
+  A rounded tile the minimap's size, level with it, your name on a pill
+  across its foot, ⛶ and ? on an arc round its lower right. Tap it for your
+  card: 📷 Take a photo, 🖼 From the phone, No picture. Without a picture it
+  shows a dotted outline. ? opens the guide (**choice**). The picture is a
+  192 px square kept on this phone only (**choice**).
+- The **open chat sits at the bottom** (Phex: "didnt we say the chat belongs
+  on the bottom? portrait make it full width. landscape its also looking
+  strange"): on an upright phone full width in the chat line's row, the
+  HUD above makes room (on short phones, under 700 px, it keeps clear of the
+  fleets' column: **choice**); on its side in the bottom left corner beside
+  the camera discs, growing up, or just above the skills when there is no
+  room beside them.
 - Fleet discs (Phex): a tap adds the fleet to the group and focuses it, a
   second quick tap takes it out, and a long tap selects only that fleet. Your
   own mothership wins a tap over your own fleets.

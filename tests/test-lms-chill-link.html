@@ -72,7 +72,7 @@ try {
     const fr = await open('&chill&seed=4'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
     await until(() => L.g.mode === 'chill' && L.g.T > 0.3, 5000);
     check('?chill: straight into a running chill world, no menu', L.g.mode === 'chill' && L.g.phase === 'play' && $('start').hidden && L.g.T > 0);
-    check('👤 is there, with its dot icon', getComputedStyle($('cam-me')).display !== 'none' && !!$('cam-me').dataset.icon);
+    check('👤 is there: your avatar frame, with your name', getComputedStyle($('cam-me')).display !== 'none' && $('cam-me').getBoundingClientRect().width > 60 && $('avName').textContent.length > 0);
     await tap($('cam-me'));
     check('a tap opens the card: your name and the link', !$('profile').hidden && !$('meShareBox').hidden);
     const link = new URL($('meLink').textContent);
