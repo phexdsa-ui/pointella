@@ -101,8 +101,10 @@ As built: [the ore asteroid being mined](../mocks/lms/economy-live.jpg).
   "got to be a touch, spawn ring, show preview, select on the ring. confirm to build by pressing the
   element in the mid"): 🛠, then touch the map. The camera centres on that spot (Phex: "you can simple
   recenter on a build click") and a ring of the seven structures opens round it, each a dot-icon disc
-  with its cost as coloured dots under it: green numbers when you can pay, red for what you miss, the
-  disc dim (Phex: "resource + red costs what we miss / green costs if all is fine"). A pick lights it,
+  with its cost as coloured dots under it (Phex: "resource + red costs what we miss / green costs if all
+  is fine"): all there, every number green; else what you have in its resource's colour, what you miss
+  red, the disc dim. Every disc wears its own state for this spot: ⊘ where it can't go, ⏳ while every
+  convoy is out (Phex: "the forbidden signs are not shown": before, only the middle had them). A pick lights it,
   shows it in the middle and its outline on the spot (red where it can't go). The middle has no text
   (Phex: "no text in the center"); it has four states:
   - **go**: pressing it builds;
@@ -116,8 +118,9 @@ As built: [the ore asteroid being mined](../mocks/lms/economy-live.jpg).
   The sign is drawn into the structure's own icon canvas (`dotSign` in `icons.js`), the icon dimmed
   under ⊘ (Phex: "the forbidden signs are flickering. guess icons need to be rendered joined"); a
   separate sign canvas shown and hidden on its own missed frames.
-  A tap on a disc, or on a middle that can't build, says why in the hint. Another touch moves the ring
-  there, keeping the pick; 🛠 again closes it. (It replaced the bar of text pills.) Then the site goes
+  A tap on a disc, or on a middle that can't build, says why in the hint. A touch anywhere else, a drag
+  of the map included, folds it away and does nothing else (Phex: "when clicking elsewhere it doesnt
+  collapse and gets displaced due to scrolling"); 🛠 again closes it too. (It replaced the bar of text pills.) Then the site goes
   down as a dotted outline and is paid at once; a convoy of three haulers leaves the
   team's station (or your mothership before there is one) and flies
   straight to it (haulers thread their way through rocks; **choice**). The

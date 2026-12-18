@@ -62,7 +62,9 @@ export function createHud(doc = document) {
   const soon = () => { for (const t of timers) clearTimeout(t); relayout(); timers = [50, 300, 700].map((ms) => setTimeout(relayout, ms)); };
   window.addEventListener('resize', soon);
   window.visualViewport?.addEventListener('resize', soon);
-  doc.addEventListener('focusout', soon);
+  // only a text field letting go (the keyboard): a button losing focus at every tap made the whole HUD and the
+  // build ring blink 4 times on Phex's phone ("the ring flickers as whole like 3x")
+  doc.addEventListener('focusout', (e) => { if (e.target?.matches?.('input, textarea, [contenteditable]')) soon(); });
   return { gauges, place, relayout };
 }
 

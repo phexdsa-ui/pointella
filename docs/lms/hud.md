@@ -73,6 +73,16 @@ They have no smallest size any more: with big numbers on a small phone a floor o
 onto the minimap; now they get smaller and stay in their room (**choice**). The HUD page checks both
 (chill, big numbers, the pill coming late at 640×360, then every size).
 
+## Blinks, hints and the ⚡ pills
+
+- The HUD measures itself afresh (`relayout` in `hud.js`, taking it out of the page and back) after a
+  resize and when a **text field** lets go of the keyboard. It once did that whenever any button lost
+  focus, so every tap made the whole HUD and the build ring blink four times (Phex: "the ring flickers
+  as whole like 3x").
+- The hint pill drops under the counters when it would lie on them (`dropHint` in `ui.js`).
+- The ⚡ pills on flying fleets step aside while a fleet ring, the build ring, the open chat or your
+  avatar's fan is up (**choice**: they lay over them on Phex's phone).
+
 ## What only a phone shows
 
 The browser's bars coming and going, the camera hole, a font that loads late

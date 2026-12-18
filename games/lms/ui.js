@@ -96,9 +96,17 @@ function focusHome() {
 }
 
 // ---------- hint pill ----------
+// the pill sits under the counters, never on them (Phex's phone: "Build: touch where it goes" lay over them)
+function dropHint() {
+  const h = $('hint'), gg = $('gauges'); h.style.marginTop = '';
+  if (!gg?.offsetParent && getComputedStyle(gg ?? h).position !== 'fixed') return;
+  const a = h.getBoundingClientRect(), b = gg.getBoundingClientRect();
+  if (b.height && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) h.style.marginTop = `${Math.ceil(b.bottom - a.top + 6)}px`;
+}
 function hint(text, ms = 2200) {
   $('hintText').textContent = text;
   $('hint').classList.add('on');
+  dropHint();
   clearTimeout(hintTimer);
   if (ms) hintTimer = setTimeout(() => $('hint').classList.remove('on'), ms);
 }
@@ -358,7 +366,7 @@ function setMode(m, text) {
 // chill: the build ring (Phex picked C: "got to be a touch, spawn ring, show preview, select on the ring. confirm to
 // build by pressing the element in the mid process"). 🛠, then touch the map: a ring of the structures opens round that
 // spot, each with its cost in dots; a pick shows it in the middle and its outline on the spot; pressing the middle
-// builds it (a convoy brings it: "to build you need to wait for a convoy"). Another touch moves the ring there.
+// builds it (a convoy brings it: "to build you need to wait for a convoy"). A touch anywhere else folds it away.
 const BRING_R = BUILD_HALO.r, RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color['mood-sky'], gas: BRAND.color['mood-lilac'] };
 let buildKind = null, buildAt = null;
 const payer = (kind) => (STRUCT[kind].one ? g.eco.bank(g.P(ME)) : g.P(ME));
@@ -373,6 +381,15 @@ function buildState(k) {
   if (!canPay(k)) return { s: 'short', why: 'Not enough to pay for it' };
   return { s: 'go', why: '' };
 }
+// a touch anywhere but the ring folds it away (Phex: "when clicking elsewhere it doesnt collapse and gets
+// displaced due to scrolling"); that touch does nothing else
+let swallowTap = false;
+document.addEventListener('pointerdown', (e) => {
+  const box = $('bring');
+  if (box.hidden || box.contains(e.target) || e.target.closest?.('#sk-build')) return;
+  closeBuild(); unhint(); swallowTap = true;
+}, true);
+document.addEventListener('pointerup', () => setTimeout(() => { swallowTap = false; }, 0), true);
 function closeBuild() { buildKind = null; buildAt = null; $('bring').hidden = true; $('bring').replaceChildren(); if (mode === 'build') setMode('build'); }
 $('sk-build').addEventListener('click', () => {
   if (mode === 'build') { closeBuild(); unhint(); return; }
@@ -422,10 +439,17 @@ function updateBuild(t = performance.now() / 1000) {
   const team = g.P(ME).team;
   for (const b of box.querySelectorAll('.pt-disc[data-kind]')) {
     const k = b.dataset.kind, from = payer(k), c = b.querySelector('.cost');
-    const h = Object.entries(STRUCT[k].cost).map(([r, n]) => `<b class="${(from[r] ?? 0) >= n ? '' : 'no'}"><i style="background:${RES_DOT[r]}"></i>${n}</b>`).join('');
+    // Phex: "resource + red costs what we miss / green costs if all is fine": all there, every number green; else
+    // what you have in its resource's colour, what you miss red
+    const all = canPay(k);
+    const h = Object.entries(STRUCT[k].cost).map(([r, n]) => { const have = (from[r] ?? 0) >= n;
+      return `<b class="${all ? 'ok' : have ? 'has' : 'no'}"${!all && have ? ` style="color:${RES_DOT[r]}"` : ''}><i style="background:${RES_DOT[r]}"></i>${n}</b>`; }).join('');
     if (c.dataset.h !== h) { c.dataset.h = h; c.innerHTML = h; }
-    const taken = STRUCT[k].one && g.structs.some((s) => s.team === team && s.kind === k);   // your team has its station: nope on the ring itself
-    b.classList.toggle('short', !canPay(k)); b.classList.toggle('on', k === buildKind); b.classList.toggle('nope', taken); dotSign(b, taken ? 'nope' : null);
+    // every disc carries its own state (Phex: "the forbidden signs are not shown"): ⊘ where it can't go here (or your
+    // team has its station), ⏳ while every convoy is out
+    const taken = STRUCT[k].one && g.structs.some((s) => s.team === team && s.kind === k), ds = taken ? 'nope' : buildState(k).s;
+    b.classList.toggle('short', ds === 'short'); b.classList.toggle('on', k === buildKind); b.classList.toggle('nope', ds === 'nope'); b.classList.toggle('wait', ds === 'wait');
+    dotSign(b, ds === 'nope' || ds === 'wait' ? ds : null);
   }
   const mid = box.querySelector('.mid'), st = buildKind ? buildState(buildKind) : null;
   if (buildKind && mid.dataset.icon !== `st-${buildKind}`) { dotIcon(mid, `st-${buildKind}`); mid.style.setProperty('--k', KIND_COLOUR[buildKind]); }
@@ -714,7 +738,8 @@ canvas.addEventListener('pointermove', (e) => {
 const lift = (e) => {
   if (!pts.has(e.pointerId)) return;
   pts.delete(e.pointerId);
-  if (pan && !pan.moved && e.type === 'pointerup' && !g.over) tapMap(e.clientX, e.clientY);
+  if (pan && !pan.moved && e.type === 'pointerup' && !g.over && !swallowTap) tapMap(e.clientX, e.clientY);
+  if (!pts.size) swallowTap = false;
   if (!pts.size) { pan = null; pinch = null; }
 };
 canvas.addEventListener('pointerup', lift);
@@ -1546,7 +1571,7 @@ if (q.has('galaxy')) {
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { gauges, hud, hudAudit,
+  window.__lms = { gauges, hud, hudAudit, hint,
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
