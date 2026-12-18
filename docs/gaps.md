@@ -6,12 +6,10 @@ in the pull request that closes it.
 
 ## Waiting on Phex
 
-- Characters in dots ([characters.md](characters.md)): the hero model may be a
-  copy of another artist's game model (its material names a "vanguard
-  soldier" artist), so only the heroine is in the repo; confirm the choices
+- Characters in dots ([characters.md](characters.md)): confirm the choices
   marked there (line lengths, bake density, the voice's pitch). Not yet seen
-  on a phone (frame time with 230 000 dots, the voice, the microphone). The
-  baked heroine adds about 5 MB to the APK.
+  on a phone (frame time with 220 000 dots, the voice, the microphone). The
+  baked heroine and hero add about 10 MB to the APK.
 - Last Man Standing chill mode: confirm my numbers and readings (4x health, 2.5x damage,
   twice the monsters, a treasure for everyone who fought, which skills stay) in
   [lms/rules.md](lms/rules.md#chill-mode). Online drop-in waits on the server side.

@@ -26,6 +26,7 @@ models: turned into dots, with lines and a rig added. The baked dots
 | What | Author | From | License |
 | --- | --- | --- | --- |
 | Sci-fi female armor (`src/chars/cast/models/heroine.glb`) | razzaaqfarhan69 | https://sketchfab.com/3d-models/sci-fi-female-armor-15b8a4e822624801ba4019fd00814450 | CC BY 4.0 |
+| Male Sitting Pose (`src/chars/cast/models/hero.glb`) | Imagigoo | https://sketchfab.com/3d-models/male-sitting-pose-ca26a65ccbef41b2acf15258099ca859 | CC BY 4.0 |
 
 CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 
