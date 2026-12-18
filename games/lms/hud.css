@@ -41,13 +41,20 @@
 #bring .cost { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 2px; display: flex; gap: 4px; white-space: nowrap;
   font: 600 9px/1 var(--font-text); color: var(--ink); text-shadow: 0 0 3px #05070f, 0 0 3px #05070f; pointer-events: none; }
 #bring .cost i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 2px; vertical-align: 1px; }
+#bring .cost b { color: var(--mood-mint); }   /* green: you have it; red: what you miss (Phex) */
 #bring .cost .no { color: var(--mood-coral); }
 #bring .mid { position: absolute; left: -34px; top: -34px; width: 68px; height: 68px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
   background: rgba(10, 14, 31, .55); border-style: dashed; }
 #bring .mid canvas.di { width: 34px; height: 34px; }
-#bring .mid span { font: 400 10px/1 var(--font-display); letter-spacing: .04em; color: var(--ink); }
+/* no words in the middle (Phex: "no text in the center"): the structure, and a sign over it when it can't be built */
+#bring .sign { position: absolute; inset: 6px; display: none; pointer-events: none; }
+#bring .sign canvas.di { width: 100%; height: 100%; }
+#bring .nope > .sign, #bring .wait > .sign { display: block; }
+#bring .pt-disc[data-kind] .sign { inset: 4px; }
 #bring .mid.go { border-style: solid; border-color: var(--k, var(--dot)); box-shadow: 0 0 18px var(--k, var(--dot)); background: rgba(10, 14, 31, .85); }
-#bring .mid.bad { border-color: var(--mood-coral); }
+#bring .mid.short, #bring .mid.nope { border-color: var(--mood-coral); }
+#bring .mid.wait { border-color: var(--mood-amber); }
+#bring .mid.nope canvas.di:not(.sign canvas), #bring .pt-disc.nope > canvas.di { opacity: .35; }
 /* 👤: your name, and the chill world's link to share (Phex: "a direct entry to the chill mode which can be shared") */
 /* the chill galaxy (?galaxy, docs/lms/galaxy.md): a full-screen view over the game */
 /* the galaxy sits where the map is, under the game's own HUD; only the skills switch (docs/lms/galaxy.md) */

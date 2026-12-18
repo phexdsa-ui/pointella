@@ -382,6 +382,16 @@ const BRING_R = 92, RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color
 let buildKind = null, buildAt = null;
 const payer = (kind) => (STRUCT[kind].one ? g.eco.bank(g.P(ME)) : g.P(ME));
 const canPay = (kind) => Object.entries(STRUCT[kind].cost).every(([r, n]) => (payer(kind)[r] ?? 0) >= n);
+// what a structure here would meet: go, short (red costs), nope (not allowed: the spot, the one station, no room
+// left) or wait (every convoy and drone is out); why says it in words for the hint
+function buildState(k) {
+  const L = g.bld.limits(g.P(ME).team), spot = buildAt ? g.bld.spot(ME, k, buildAt.x, buildAt.y).why : null;
+  if (spot) return { s: 'nope', why: `Not here: ${spot}` };
+  if (L.cmdUsed >= L.cmd) return { s: 'nope', why: `Command full: ${L.cmdUsed} of ${L.cmd} structures` };
+  if (L.logUsed >= L.log) return { s: 'wait', why: `Wait: ${L.logUsed} of ${L.log} convoys and drones are out` };
+  if (!canPay(k)) return { s: 'short', why: 'Not enough to pay for it' };
+  return { s: 'go', why: '' };
+}
 function closeBuild() { buildKind = null; buildAt = null; $('bring').hidden = true; $('bring').replaceChildren(); if (mode === 'build') setMode('build'); }
 $('sk-build').addEventListener('click', () => {
   if (mode === 'build') { closeBuild(); unhint(); return; }
@@ -391,6 +401,7 @@ $('sk-build').addEventListener('click', () => {
 });
 function openBuild(w) {
   buildAt = { x: w.x, y: w.y };
+  view.cam.x = w.x; view.cam.y = w.y; clampCam();   // the spot to the middle, so the ring fits (Phex: "you can simple recenter on a build click")
   const box = $('bring');
   if (!box.hidden) { updateBuild(); return; }   // already open: it moves to the new spot, the pick stays
   box.replaceChildren();
@@ -402,19 +413,23 @@ function openBuild(w) {
     b.style.animationDelay = `${i * 25}ms`;
     const c = document.createElement('span'); c.className = 'cost'; b.append(c);
     dotIcon(b, `st-${k}`);
+    const sg = document.createElement('span'); sg.className = 'sign'; b.append(sg); dotIcon(sg, 'nope');
     b.addEventListener('click', (e) => {
       e.stopPropagation(); buildKind = k; updateBuild();
-      const why = g.bld.spot(ME, k, buildAt.x, buildAt.y).why;
-      hint(`${K.name}: ${K.about}. ${why ? `Not here: ${why}` : canPay(k) ? 'Press the middle to build' : 'Not enough to pay for it'}`, 3200);
+      const st = buildState(k);
+      hint(`${K.name}: ${K.about}${st.why ? `. ${st.why}` : ''}`, 3200);
     });
     box.append(b);
   });
-  const mid = document.createElement('button'); mid.className = 'pt-disc mid'; mid.innerHTML = '<span>Pick</span>';
+  const mid = document.createElement('button'); mid.className = 'pt-disc mid';
+  const ms = document.createElement('span'); ms.className = 'sign'; mid.append(ms); dotIcon(ms, 'nope');
   mid.title = 'Pick a structure on the ring, then press here to build it';
   mid.addEventListener('click', (e) => {
     e.stopPropagation();
     if (!buildKind) { hint('Pick a structure on the ring first', 1800); return; }
-    const kind = buildKind, r = g.build(ME, kind, buildAt.x, buildAt.y);
+    const kind = buildKind, st = buildState(kind);
+    if (st.s !== 'go') { hint(`${STRUCT[kind].name}: ${st.why}`, 2600); return; }
+    const r = g.build(ME, kind, buildAt.x, buildAt.y);
     hint(r.ok ? `${STRUCT[kind].name}: a convoy is on its way` : `${STRUCT[kind].name}: ${r.why}`, 2600);
     if (r.ok) closeBuild();
   });
@@ -426,17 +441,21 @@ function updateBuild(t = performance.now() / 1000) {
   const box = $('bring');
   if (!buildAt || box.hidden) return;
   if (g.over || mode !== 'build') { closeBuild(); return; }
+  const team = g.P(ME).team;
   for (const b of box.querySelectorAll('.pt-disc[data-kind]')) {
     const k = b.dataset.kind, from = payer(k), c = b.querySelector('.cost');
     const h = Object.entries(STRUCT[k].cost).map(([r, n]) => `<b class="${(from[r] ?? 0) >= n ? '' : 'no'}"><i style="background:${RES_DOT[r]}"></i>${n}</b>`).join('');
     if (c.dataset.h !== h) { c.dataset.h = h; c.innerHTML = h; }
-    b.classList.toggle('short', !canPay(k)); b.classList.toggle('on', k === buildKind);
+    const taken = STRUCT[k].one && g.structs.some((s) => s.team === team && s.kind === k);   // your team has its station: nope on the ring itself
+    b.classList.toggle('short', !canPay(k)); b.classList.toggle('on', k === buildKind); b.classList.toggle('nope', taken);
   }
-  const mid = box.querySelector('.mid'), why = buildKind ? g.bld.spot(ME, buildKind, buildAt.x, buildAt.y).why : null, ok = !!buildKind && !why && canPay(buildKind);
+  const mid = box.querySelector('.mid'), st = buildKind ? buildState(buildKind) : null;
   if (buildKind && mid.dataset.icon !== `st-${buildKind}`) { dotIcon(mid, `st-${buildKind}`); mid.style.setProperty('--k', KIND_COLOUR[buildKind]); }
-  const word = !buildKind ? 'Pick' : ok ? 'Build' : why ? 'Not here' : 'Short';
-  if (mid.querySelector('span').textContent !== word) mid.querySelector('span').textContent = word;
-  mid.classList.toggle('go', ok); mid.classList.toggle('bad', !!buildKind && !ok);
+  const sign = mid.querySelector('.sign');
+  if (st?.s === 'wait' && sign.dataset.icon !== 'wait') dotIcon(sign, 'wait');
+  if (st?.s === 'nope' && sign.dataset.icon !== 'nope') dotIcon(sign, 'nope');
+  for (const s of ['go', 'short', 'nope', 'wait']) mid.classList.toggle(s, st?.s === s);
+  const why = st?.s === 'nope';
   // round the spot, kept on the screen
   const p = view.toScreen(buildAt.x, buildAt.y), m = BRING_R + 40, W = innerWidth, H = innerHeight;
   const sx = Math.max(m, Math.min(W - m, p.x)), sy = Math.max(m, Math.min(H - m, p.y));

@@ -91,10 +91,21 @@ As built: [the ore asteroid being mined](../mocks/lms/economy-live.jpg).
 - **Phex**: "to build you need to wait for a convoy to deliver resources".
   **The build ring** (Phex picked C from [the mock](https://claude.ai/artifact/LKVCtiAPPQsQVrho54T7g5):
   "got to be a touch, spawn ring, show preview, select on the ring. confirm to build by pressing the
-  element in the mid"): 🛠, then touch the map. A ring of the seven structures opens round that spot,
-  each a dot-icon disc with its cost as coloured dots under it (dim, with the missing cost lit, when you
-  are short). A pick lights it, shows it in the middle and its outline on the spot (red where it can't
-  go); the middle says Build, Not here or Short, and pressing it builds. Another touch moves the ring
+  element in the mid"): 🛠, then touch the map. The camera centres on that spot (Phex: "you can simple
+  recenter on a build click") and a ring of the seven structures opens round it, each a dot-icon disc
+  with its cost as coloured dots under it: green numbers when you can pay, red for what you miss, the
+  disc dim (Phex: "resource + red costs what we miss / green costs if all is fine"). A pick lights it,
+  shows it in the middle and its outline on the spot (red where it can't go). The middle has no text
+  (Phex: "no text in the center"); it has four states:
+  - **go**: pressing it builds;
+  - **short** (coral rim): you can't pay;
+  - **not allowed** (a dot ⊘ sign over it, Phex: "not allowed sign over it if not possible"): the spot
+    (edge, rocks or sun, a no-teleport ring, too close to a structure or a mothership, a drill with no
+    deposit or one already drilled) or command full; the station disc carries the sign on the ring
+    itself once your team has one;
+  - **wait** (an amber hourglass): every convoy and drone is out (logistics full). Choice made while
+    building: wait is its own sign, since it clears by itself.
+  A tap on a disc, or on a middle that can't build, says why in the hint. Another touch moves the ring
   there, keeping the pick; 🛠 again closes it. (It replaced the bar of text pills.) Then the site goes
   down as a dotted outline and is paid at once; a convoy of three haulers leaves the
   team's station (or your mothership before there is one) and flies

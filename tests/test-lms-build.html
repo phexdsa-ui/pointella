@@ -230,7 +230,7 @@ try {
   check('🛠 shows in chill, with a dot icon', getComputedStyle(btn).display !== 'none' && !!btn.dataset.icon);
   L.speed = 0;
   const q = spotFor(g, me, 'solar', 700);
-  L.view.cam.x = q.x; L.view.cam.y = q.y; L.view.cam.z = 0.3;
+  L.view.cam.x = q.x + 300; L.view.cam.y = q.y + 150; L.view.cam.z = 0.3;   // the spot off the middle: the touch centres it
   await wait(300);
   await tap(btn);
   check('🛠: touch where it goes (Phex picked C: "got to be a touch, spawn ring")', btn.classList.contains('on') && ringBox.hidden && /touch where it goes/.test(hintT()), hintT());
@@ -238,14 +238,16 @@ try {
   await tap(doc.getElementById('map'), { at: { x: at.x, y: at.y } });
   await until(() => !ringBox.hidden, 2000);
   const discs = [...ringBox.querySelectorAll('.pt-disc[data-kind]')], mid = ringBox.querySelector('.mid');
-  const rb = ringBox.getBoundingClientRect();
-  check('a touch on the map opens the ring right there: a disc for each of the seven structures', !ringBox.hidden && discs.length === 7 && Math.hypot(rb.left - at.x, rb.top - at.y) < 3, `${discs.length} ${Math.round(rb.left)},${Math.round(rb.top)} vs ${Math.round(at.x)},${Math.round(at.y)}`);
+  const rb = ringBox.getBoundingClientRect(), now = L.view.toScreen(q.x, q.y), mapR = doc.getElementById('map').getBoundingClientRect();
+  check('a touch on the map opens the ring on that spot: a disc for each of the seven structures', !ringBox.hidden && discs.length === 7 && Math.hypot(rb.left - now.x, rb.top - now.y) < 3, `${discs.length} ${Math.round(rb.left)},${Math.round(rb.top)} vs ${Math.round(now.x)},${Math.round(now.y)}`);
+  check('…and the camera centres on the spot (Phex: "you can simple recenter on a build click")', Math.hypot(now.x - (mapR.left + mapR.width / 2), now.y - (mapR.top + mapR.height / 2)) < 30 && Math.hypot(now.x - at.x, now.y - at.y) > 5, `${Math.round(now.x)},${Math.round(now.y)} touched ${Math.round(at.x)},${Math.round(at.y)}`);
   check('…each with its dot icon and its cost in dots, no words', discs.every((b) => b.dataset.icon === `st-${b.dataset.kind}` && b.querySelector('.cost i')) && /150/.test(ringBox.querySelector('[data-kind=station] .cost').textContent));
-  check('…the middle waits for a pick', /Pick/.test(mid.textContent) && !mid.classList.contains('go'));
+  check('…the middle waits for a pick, with no text in it (Phex: "no text in the center")', mid.textContent.trim() === '' && !mid.classList.contains('go'));
+  check('…costs you can pay are green (Phex: "green costs if all is fine")', [...ringBox.querySelectorAll('[data-kind=solar] .cost b')].every((b) => !b.classList.contains('no') && getComputedStyle(b).color === 'rgb(94, 240, 160)'), getComputedStyle(ringBox.querySelector('[data-kind=solar] .cost b')).color);
   await tap(mid); await wait(100);
   check('the middle before a pick builds nothing', !g.structs.some((s) => s.kind === 'solar') && /Pick a structure/.test(hintT()));
   await tap(ringBox.querySelector('[data-kind=solar]')); await wait(150);
-  check('a pick on the ring: lit, shown in the middle, ready to build (the preview)', ringBox.querySelector('[data-kind=solar]').classList.contains('on') && mid.dataset.icon === 'st-solar' && mid.classList.contains('go') && /Build/.test(mid.textContent), mid.textContent);
+  check('a pick on the ring: lit, shown in the middle, ready to build (the preview)', ringBox.querySelector('[data-kind=solar]').classList.contains('on') && mid.dataset.icon === 'st-solar' && mid.classList.contains('go') && mid.textContent.trim() === '' && getComputedStyle(mid.querySelector('.sign')).display === 'none', mid.className);
   check('…and nothing is built yet', !g.structs.some((s) => s.kind === 'solar'));
   await tap(mid);
   await until(() => g.structs.some((s) => s.kind === 'solar'), 2000);
@@ -264,18 +266,33 @@ try {
     await until(() => !ringBox.hidden, 2000);
     await tap(ringBox.querySelector('[data-kind=turret]')); await wait(150);
     const mid = ringBox.querySelector('.mid'), n0 = g.structs.length;
-    check('next to your mothership: the middle says it can\'t go there, and why', mid.classList.contains('bad') && /Not here/.test(mid.textContent) && /mothership/.test(hintT()), `${mid.textContent} | ${hintT()}`);
+    check('next to your mothership: a "not allowed" sign over the middle (Phex: "not allowed sign over it if not possible"), the hint says why', mid.classList.contains('nope') && mid.querySelector('.sign').dataset.icon === 'nope' && getComputedStyle(mid.querySelector('.sign')).display !== 'none' && mid.textContent.trim() === '' && /mothership/.test(hintT()), `${mid.className} | ${hintT()}`);
     await tap(mid); await wait(100);
     check('…and pressing it builds nothing', g.structs.length === n0);
     const far = spotFor(g, me, 'turret', 900);
     L.view.cam.x = far.x; L.view.cam.y = far.y; await wait(200);
     const fs2 = L.view.toScreen(far.x, far.y);
     await tap(doc.getElementById('map'), { at: { x: fs2.x, y: fs2.y } }); await wait(150);
-    const rb2 = ringBox.getBoundingClientRect();
-    check('another touch moves the ring there, the pick stays', !ringBox.hidden && Math.hypot(rb2.left - fs2.x, rb2.top - fs2.y) < 3 && ringBox.querySelector('[data-kind=turret]').classList.contains('on') && mid.classList.contains('go'), `${Math.round(rb2.left)},${Math.round(rb2.top)} ${mid.textContent}`);
+    const rb2 = ringBox.getBoundingClientRect(), fs3 = L.view.toScreen(far.x, far.y);
+    check('another touch moves the ring there, the pick stays', !ringBox.hidden && Math.hypot(rb2.left - fs3.x, rb2.top - fs3.y) < 3 && ringBox.querySelector('[data-kind=turret]').classList.contains('on') && mid.classList.contains('go'), `${Math.round(rb2.left)},${Math.round(rb2.top)} ${mid.textContent}`);
     const keep = { ...me }; me.ore = 0; await wait(150);
-    check('what you can\'t pay for stays dim, its cost lit', ringBox.querySelector('[data-kind=solar]').classList.contains('short') && !!ringBox.querySelector('[data-kind=solar] .cost .no') && /Short/.test(mid.textContent));
+    const no = ringBox.querySelector('[data-kind=solar] .cost .no');
+    check('what you can\'t pay for stays dim, the missing resource red (Phex: "resource + red costs what we miss")', ringBox.querySelector('[data-kind=solar]').classList.contains('short') && !!no && getComputedStyle(no).color === 'rgb(255, 123, 84)', no && getComputedStyle(no).color);
+    await tap(ringBox.querySelector('[data-kind=solar]')); await wait(150);
+    check('…picked, the middle shows it short and builds nothing', mid.classList.contains('short') && !mid.classList.contains('go') && mid.textContent.trim() === '');
     me.ore = keep.ore;
+    { // every convoy and drone out: wait
+      const lim = g.bld.limits; g.bld.limits = (t) => { const L2 = lim(t); return { ...L2, logUsed: L2.log }; }; await wait(150);
+      check('every convoy and drone out: the middle shows wait, with an hourglass sign', mid.classList.contains('wait') && mid.querySelector('.sign').dataset.icon === 'wait' && getComputedStyle(mid.querySelector('.sign')).display !== 'none');
+      const n1 = g.structs.length; await tap(mid); await wait(100);
+      check('…pressing it builds nothing and says to wait', g.structs.length === n1 && /convoys and drones/.test(hintT()), hintT());
+      g.bld.limits = lim; await wait(150);
+    }
+    { // the team already has its station: not allowed on the ring itself
+      const fake = { ...site, id: -99, kind: 'station' }; g.structs.push(fake); await wait(150);
+      check('your team has its station: a "not allowed" sign on the station disc', ringBox.querySelector('[data-kind=station]').classList.contains('nope') && getComputedStyle(ringBox.querySelector('[data-kind=station] .sign')).display !== 'none');
+      g.structs.splice(g.structs.indexOf(fake), 1); await wait(150);
+    }
     await tap(btn); await wait(100);
     check('🛠 again closes the ring', ringBox.hidden && !btn.classList.contains('on'));
   }
