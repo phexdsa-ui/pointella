@@ -16,6 +16,10 @@ in the pull request that closes it.
 - Last Man Standing star system: confirm the choices in
   [lms/star-system.md](lms/star-system.md) (sizes, laps, what each planet
   holds, the belt's two bands and 5 s steps, planets not being walls).
+- Last Man Standing galaxy: confirm the choices in
+  [lms/galaxy.md](lms/galaxy.md) (arm shape, zone distances, how lanes are
+  laid, homes, the variety tables). Step 1 is offline behind `?galaxy` and
+  not yet seen on a phone (pinch, size of the dots); steps 2 to 6 to build.
 - Last Man Standing economy: confirm the choices in
   [lms/economy.md](lms/economy.md) (what sits where, holds, rates, the
   teleport's price, the energy trickle, who pays for what, every
