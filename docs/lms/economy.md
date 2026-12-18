@@ -6,7 +6,7 @@ pull requests; this page says what each holds and what is still to come.
 Code so far: `games/lms/economy.js` (deposits, mining, the banks, the
 energy teleport) and `games/lms/build.js` (sites, convoys, structures,
 limits), both without DOM so the server runs them; `games/lms/eco-view.js`
-and `games/lms/build-view.js` (drawing, the build bar), `games/lms/gauges.js`
+and `games/lms/build-view.js` (drawing; the build ring is in `ui.js`, its icons `st-*` in `icons.js`), `games/lms/gauges.js`
 (the counters at the top);
 small hooks in `rules.js`, `view.js`, `ui.js` and `sync.js`. Tests:
 `tests/test-lms-economy.html`, `tests/test-lms-build.html`.
@@ -89,9 +89,14 @@ As built: [the ore asteroid being mined](../mocks/lms/economy-live.jpg).
 ## Step 2: build sites, convoys, structures (built)
 
 - **Phex**: "to build you need to wait for a convoy to deliver resources".
-  🛠 in the skills opens the build bar: one pill a structure with its cost
-  (dimmed when you are short). Pick one, tap the map: the site goes down as
-  a dotted outline and is paid at once; a convoy of three haulers leaves the
+  **The build ring** (Phex picked C from [the mock](https://claude.ai/artifact/LKVCtiAPPQsQVrho54T7g5):
+  "got to be a touch, spawn ring, show preview, select on the ring. confirm to build by pressing the
+  element in the mid"): 🛠, then touch the map. A ring of the seven structures opens round that spot,
+  each a dot-icon disc with its cost as coloured dots under it (dim, with the missing cost lit, when you
+  are short). A pick lights it, shows it in the middle and its outline on the spot (red where it can't
+  go); the middle says Build, Not here or Short, and pressing it builds. Another touch moves the ring
+  there, keeping the pick; 🛠 again closes it. (It replaced the bar of text pills.) Then the site goes
+  down as a dotted outline and is paid at once; a convoy of three haulers leaves the
   team's station (or your mothership before there is one) and flies
   straight to it (haulers thread their way through rocks; **choice**). The
   structure stands when it arrives.
@@ -127,7 +132,7 @@ As built: [the ore asteroid being mined](../mocks/lms/economy-live.jpg).
 - Online: the `build` command (kind, x, y), a `portal` target; structures
   and haulers in `g.save` and the check sum. `RULES_VERSION` 8, `VERSION` 8.7.
 
-As built: [the build bar](../mocks/lms/economy-build.jpg),
+As built: [the build ring](../mocks/lms/build-ring.jpg) (before it, [the build bar](../mocks/lms/economy-build.jpg)),
 [a station and a solar array](../mocks/lms/economy-built.jpg).
 
 ## Step 3: pirates (built)

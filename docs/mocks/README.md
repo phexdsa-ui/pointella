@@ -80,8 +80,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 - [economy-directions.jpg](lms/economy-directions.jpg): gather and build in
   the chill world, A a bank / B build sites / C drones (Phex picked C, with
   convoys, energy and pirates). As built (step 1):
-  [economy-live.jpg](lms/economy-live.jpg); step 2: [economy-build.jpg](lms/economy-build.jpg)
-  (the build bar), [economy-built.jpg](lms/economy-built.jpg); step 3:
+  [economy-live.jpg](lms/economy-live.jpg); step 2: [economy-build.jpg](lms/economy-build.jpg) (the old bar), [build-ring.jpg](lms/build-ring.jpg) (the build ring, Phex picked C)
+  [economy-built.jpg](lms/economy-built.jpg); step 3:
   [economy-pirates.jpg](lms/economy-pirates.jpg)
 - [galaxy-plan.jpg](lms/galaxy-plan.jpg): the chill galaxy plan, four arms,
   barriers, whales and the core; [galaxy-titans.jpg](lms/galaxy-titans.jpg):

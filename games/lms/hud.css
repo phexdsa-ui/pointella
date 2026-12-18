@@ -27,10 +27,27 @@
 #top { grid-area: top; display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; pointer-events: none !important; }
 #top .pt-chip { height: 28px; padding: 0 10px 0 8px; font-size: 13px; background: rgba(10, 14, 31, .88); }
 #top .res small { margin-left: 4px; font-size: 10px; color: var(--ink-muted); }
-/* chill: the build bar, one pill a structure with its cost (build-view.js) */
-#buildBar { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 5; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
-  max-width: min(96vw, 760px); padding: 6px; border-radius: 22px; background: rgba(10, 14, 31, .92); border: 1px solid var(--rim); box-shadow: var(--lift); }
-#buildBar[hidden] { display: none; }
+/* the build ring (Phex picked C: "got to be a touch, spawn ring, show preview, select on the ring. confirm to build by
+   pressing the element in the mid") */
+#bring { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 4; }
+#bring[hidden] { display: none; }
+#bring .halo { position: absolute; left: -150px; top: -150px; width: 300px; height: 300px; pointer-events: none; }
+#bring .pt-disc { position: absolute; left: calc(var(--x) * 92px - 25px); top: calc(var(--y) * 92px - 25px); width: 50px; height: 50px; padding: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(10, 14, 31, .9);
+  animation: fring-pop .28s cubic-bezier(.2, 1.2, .5, 1) backwards; }
+#bring .pt-disc canvas.di { width: 30px; height: 30px; }
+#bring .pt-disc.short canvas.di { opacity: .4; }
+#bring .pt-disc.on { border-color: var(--k, var(--dot)); box-shadow: 0 0 14px var(--k, var(--dot)); }
+#bring .cost { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 2px; display: flex; gap: 4px; white-space: nowrap;
+  font: 600 9px/1 var(--font-text); color: var(--ink); text-shadow: 0 0 3px #05070f, 0 0 3px #05070f; pointer-events: none; }
+#bring .cost i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 2px; vertical-align: 1px; }
+#bring .cost .no { color: var(--mood-coral); }
+#bring .mid { position: absolute; left: -34px; top: -34px; width: 68px; height: 68px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  background: rgba(10, 14, 31, .55); border-style: dashed; }
+#bring .mid canvas.di { width: 34px; height: 34px; }
+#bring .mid span { font: 400 10px/1 var(--font-display); letter-spacing: .04em; color: var(--ink); }
+#bring .mid.go { border-style: solid; border-color: var(--k, var(--dot)); box-shadow: 0 0 18px var(--k, var(--dot)); background: rgba(10, 14, 31, .85); }
+#bring .mid.bad { border-color: var(--mood-coral); }
 /* 👤: your name, and the chill world's link to share (Phex: "a direct entry to the chill mode which can be shared") */
 /* the chill galaxy (?galaxy, docs/lms/galaxy.md): a full-screen view over the game */
 /* the galaxy sits where the map is, under the game's own HUD; only the skills switch (docs/lms/galaxy.md) */
@@ -58,11 +75,6 @@ body[data-galaxy] #map, body[data-galaxy] #edge { visibility: hidden; }
 #meShareBox { display: grid; gap: 6px; font-size: 13px; color: var(--ink-muted); }
 #meShareBox[hidden] { display: none; }
 #meLink { font-size: 11px; word-break: break-all; color: var(--ink); background: var(--night-800); padding: 6px 10px; border-radius: 12px; user-select: all; }
-#buildBar .bk { height: 32px; font-size: 12px; gap: 5px; }
-#buildBar .bk small { font-size: 10px; color: var(--ink-muted); }
-#buildBar .bk i { font-style: normal; font-size: 8px; margin-right: 1px; }
-#buildBar .bk.short { opacity: .45; }
-#buildBar .bk.on { border-color: var(--dot); box-shadow: var(--glow-dot); }
 #top .pt-chip.me { border-color: var(--dot); box-shadow: var(--glow-dot); }
 #top .pt-chip.out { opacity: .45; text-decoration: line-through; }
 #clock { font: 400 14px/1 var(--font-display); color: var(--dot-soft); min-width: 46px; text-align: center; }
