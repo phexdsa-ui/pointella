@@ -76,7 +76,8 @@ for (const f of REAL) {
 }
 
 section('the check (ui/fresh.js)');
-check('this copy has no stamps: MINE is null', MINE === null);
+const self = buildOf(document.querySelector('script[src*="test-errors"]').src); // this page's own stamp: none in the repo, the build on the site
+check(self === null ? 'this copy has no stamps: MINE is null' : `the published copy: MINE is its build (${self})`, MINE === self);
 check('the build is read back from a URL', buildOf('https://x/ui/fresh.js?v=231') === 231 && buildOf('./a.js') === null && buildOf('./a.js?v=x') === null);
 const urls = ['https://x/a.js?v=8', 'https://x/b.css?v=8', 'https://x/c.js?v=7', 'https://x/thumb.jpg'];
 check('files of another build are named', oldFiles(8, urls).join() === 'c.js', oldFiles(8, urls).join());
@@ -94,7 +95,7 @@ check('a version.js with no build (a local copy) says "unknown", no pill', f.sta
 f = await checkFresh({ mine: 8, fetchText: async () => { throw new Error('offline'); }, urls });
 check('offline: "unknown", no pill', f.state === 'unknown');
 f = await checkFresh({ mine: null });
-check('the repo\'s own version.js: "local"', f.state === 'local');
+check('a page with no stamp is "local", whatever version.js says', f.state === 'local');
 
 // A page made from an old build (7) while build 8 is out, or from the newest one:
 // the page itself, stamped, in a frame, with the build out set before it loads.
