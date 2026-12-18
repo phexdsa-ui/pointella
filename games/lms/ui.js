@@ -105,7 +105,7 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
 const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', 'cam-help': 'help', homeAll: 'home', boostAll: 'boost', all: 'all' };
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 dotIcon($('brk'), 'breaker');
 
@@ -1359,17 +1359,30 @@ export const shareLink = (chillOn = g.mode === 'chill') => {
 };
 export const chillLink = () => shareLink(true);
 const cleanName = (v) => { const s = String(v ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16); return s.length >= 2 ? s : ''; };
+// a tap on your frame (Phex: no card over the scene): picture and share discs fan round it, the name pill
+// turns into a field (Enter or a touch elsewhere keeps it). A tap on the frame again, or anywhere else, folds it.
+const meOpen = () => !$('meRing').hidden;
 function openProfile() {
   closeRing(); setMode(null);
   $('meName').value = g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.P(ME).name : $('netName').value;
-  $('meLink').textContent = shareLink();
-  $('meShareSay').textContent = g.mode === 'chill' ? 'Bring friends straight into the chill world:' : `Bring friends straight into an online match of ${matchSize(teamSize)} a team:`;
-  $('meShareBox').hidden = !SERVER && !TEST;   // a link into the chill world needs the server, but tests see it too
-  $('profile').style.top = Math.round($('cam-me').getBoundingClientRect().bottom + 20) + 'px';   // under your frame
-  $('profile').hidden = false;
+  const sh = $('meShare');
+  sh.dataset.link = shareLink();
+  sh.title = g.mode === 'chill' ? 'Share the link: friends come straight into the chill world' : `Share the link: friends come straight into an online match of ${matchSize(teamSize)} a team`;
+  sh.hidden = !SERVER && !TEST;   // a link into the chill world needs the server, but tests see it too
+  $('meRing').hidden = false; $('meName').hidden = false; $('avatar').classList.add('edit');
+  placeMe();
 }
-const closeProfile = () => { $('profile').hidden = true; };
-$('cam-me').addEventListener('click', () => ($('profile').hidden ? openProfile() : closeProfile()));
+function placeMe() {   // the shown discs spread evenly on the arc under and right of the frame
+  const shown = [...$('meRing').children].filter((b) => !b.hidden), A0 = -40, A1 = -100;   // below the name field
+  shown.forEach((b, i) => b.style.setProperty('--a', `${shown.length < 2 ? (A0 + A1) / 2 : A0 + (A1 - A0) * i / (shown.length - 1)}deg`));
+}
+function closeProfile(keep = true) {
+  if (!meOpen()) return;
+  $('meRing').hidden = true; $('meName').hidden = true; $('avatar').classList.remove('edit'); $('meName').blur();
+  if (keep) { const n = cleanName($('meName').value), was = g.P(ME)?.name; if (n && n !== was) saveName(); }
+}
+$('cam-me').addEventListener('click', () => (meOpen() ? closeProfile() : openProfile()));
+document.addEventListener('pointerdown', (e) => { if (meOpen() && !$('avatar').contains(e.target)) closeProfile(); }, true);
 // ---------- you: the avatar frame (Phex: "the profile button becomes an avatar frame. picture to upload. name be shown") ----------
 // The picture stays on this phone (a small JPEG in localStorage; **choice**: others do not see it yet).
 const PIC_KEY = 'lms.picture';
@@ -1383,7 +1396,7 @@ function avDots() {   // no picture yet: your outline in dots, to tap
 function showAvatar() {
   let pic = ''; try { pic = localStorage.getItem(PIC_KEY) || ''; } catch { /* private mode */ }
   const img = $('avPic'); if ((img.getAttribute('src') || '') !== pic) { if (pic) img.src = pic; else img.removeAttribute('src'); }
-  $('avDots').hidden = !!pic; $('meNoPic').hidden = !pic;
+  $('avDots').hidden = !!pic; $('meNoPic').hidden = !pic; if (meOpen()) placeMe();
   const mine = typeof g === 'undefined' ? null : g?.P?.(ME), n = mine?.name && !/^(You|Player)$/.test(mine.name) ? mine.name : ($('netName').value || 'Player');
   if ($('avName').textContent !== n) $('avName').textContent = n;
   hud.place();   // the frame level with the minimap, the camera discs under it (hud.js)
@@ -1407,22 +1420,20 @@ $('meNoPic').addEventListener('click', () => { try { localStorage.removeItem(PIC
 $('cam-help').addEventListener('click', () => { if (!running) return; openMenu(); if (!net) showTab('guide'); });   // ? is the menu too (☰ went, Phex): online it opens on who is in, offline on the guide
 avDots(); avReady = true; showAvatar();
 addEventListener('resize', () => setTimeout(showAvatar, 50));
-$('meClose').addEventListener('click', closeProfile);
 function saveName() {
   const n = cleanName($('meName').value);
-  if (!n) { hint('A name needs 2 letters or more', 2200); return; }
+  if (!n) { hint('A name needs 2 letters or more', 2200); return false; }
   $('netName').value = n; netName();   // kept for next time
   if (net) net.rename(n); else g.P(ME).name = n;
-  hint(`You are ${n} now`, 2000); closeProfile(); showAvatar();
+  hint(`You are ${n} now`, 2000); showAvatar(); return true;
 }
-$('meSave').addEventListener('click', saveName);
-$('meName').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveName(); });
+$('meName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (saveName()) closeProfile(false); } });
 $('meShare').addEventListener('click', async () => {
-  const url = shareLink();
+  const url = shareLink(); $('meShare').dataset.link = url;
   try {
     if (navigator.share) { await navigator.share({ title: g.mode === 'chill' ? 'Last Man Standing: the chill world' : `Last Man Standing: ${matchSize(teamSize)} a team`, url }); return; }
     await navigator.clipboard.writeText(url); hint('Link copied: send it to your friends', 2200);
-  } catch { hint('Copy the link above', 2200); }
+  } catch { hint(`The link: ${url}`, 5000); }
 });
 // who is in, by team; a tap on a team moves you there
 function showRoom() {

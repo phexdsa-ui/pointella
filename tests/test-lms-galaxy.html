@@ -236,8 +236,12 @@ try {
     check('…your name on it, ⛶ and ? on an arc round it', $('avName').textContent === 'Player' && ['cam-full', 'cam-help'].every((id) => $('avatar').contains($(id)) && $(id).getBoundingClientRect().left > me.left + me.width * 0.6 && $(id).getBoundingClientRect().top > me.top + me.height * 0.4), $('avName').textContent);
     check('…no picture yet: your outline in dots', $('avDots').getBoundingClientRect().width > 0 && !$('avPic').getAttribute('src'));
     const oldName = w.localStorage.getItem('lms.name'), oldPic = w.localStorage.getItem('lms.picture');
-    $('cam-me').click(); await wait(100); const pr = $('profile').getBoundingClientRect();
-    check('a tap opens your card under the frame, on screen, with picture buttons', !$('profile').hidden && pr.top >= me.bottom && pr.bottom <= 780 && !!$('mePhoto') && !!$('mePick'), `${pr.top} ${pr.bottom}`);
+    $('cam-me').click(); await wait(250);
+    { const ds = ['mePhoto', 'mePick', 'meShare'].map((id) => $(id).getBoundingClientRect()), nm = $('meName').getBoundingClientRect();
+      const apart = ds.every((a, i) => ds.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+      const vis = (el) => getComputedStyle(el).visibility !== 'hidden', cams = [...$('cams').children].filter((b) => !b.hidden && vis(b)).map((b) => b.getBoundingClientRect());
+      const clear = ds.every((a) => [me, nm, ...cams, ...['cam-full', 'cam-help'].filter((id) => vis($(id))).map((id) => $(id).getBoundingClientRect())].every((b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+      check('a tap fans dot discs round your frame (no card, Phex): on screen, apart, clear of the frame, the name field and every disc still shown', ['mePhoto', 'mePick', 'meShare'].every((id) => $(id).offsetWidth >= 40) && ds.every((r) => r.left >= 0 && r.top >= 0 && r.right <= w.innerWidth && r.bottom <= w.innerHeight) && apart && clear && !$('meName').hidden, ds.map((r) => `${r.left | 0},${r.top | 0},${r.width | 0}`).join(" ") + " | " + [...$('cams').children].filter((b) => !b.hidden && vis(b)).map((b) => b.id).join(',') + ' ' + vis($('cam-help')) + ` ${apart}`); }
     // a picture from the phone: a made-up file goes through the same path as a real one
     const pc = d.createElement('canvas'); pc.width = 300; pc.height = 200; const px = pc.getContext('2d'); px.fillStyle = '#ff7b54'; px.fillRect(0, 0, 300, 200);
     const blob = await new Promise((r) => pc.toBlob(r, 'image/png')), dt = new w.DataTransfer(); dt.items.add(new w.File([blob], 'me.png', { type: 'image/png' }));
@@ -245,11 +249,13 @@ try {
     await until(() => !!$('avPic').getAttribute('src'), 3000);
     const kept = w.localStorage.getItem('lms.picture') || '';
     check('a picture from the phone goes into the frame, square and small, and is kept', $('avPic').getAttribute('src') === kept && kept.startsWith('data:image/jpeg') && kept.length < 60000 && $('avDots').hidden, kept.length);
+    await wait(250);   // its fan-in
+    check('…and a "No picture" disc joins the fan', !$('meNoPic').hidden && $('meNoPic').offsetWidth >= 40, `${$('meRing').hidden} ${$('meNoPic').hidden} ${$('meNoPic').getBoundingClientRect().width}`);
     $('meNoPic').click();
     check('…and "No picture" takes it out again', !$('avPic').getAttribute('src') && !w.localStorage.getItem('lms.picture'));
-    $('meName').value = 'Nova'; $('meSave').click(); await wait(50);
+    $('meName').value = 'Nova'; $('meName').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(50);
     check('a new name shows on the frame', $('avName').textContent === 'Nova', $('avName').textContent);
-    $('meName').value = 'Phex aka Demonstrator'; $('meSave').click(); await wait(80);
+    $('cam-me').click(); await wait(50); $('meName').value = 'Phex aka Demonstrator'; $('meName').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(80);
     { const n = $('avName').getBoundingClientRect(), q = $('cam-help').getBoundingClientRect();
       check('a long name stays clear of ? (cut short with …), as on Phex\'s phone', (n.right <= q.left + 1 || n.bottom <= q.top + 1) && $('avName').scrollWidth > $('avName').clientWidth, `${n.right | 0} ${q.left | 0}`); }
     if (oldName == null) w.localStorage.removeItem('lms.name'); else w.localStorage.setItem('lms.name', oldName);

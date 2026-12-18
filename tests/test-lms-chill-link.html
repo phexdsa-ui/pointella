@@ -74,15 +74,15 @@ try {
     check('?chill: straight into a running chill world, no menu', L.g.mode === 'chill' && L.g.phase === 'play' && $('start').hidden && L.g.T > 0);
     check('👤 is there: your avatar frame, with your name', getComputedStyle($('cam-me')).display !== 'none' && $('cam-me').getBoundingClientRect().width > 60 && $('avName').textContent.length > 0);
     await tap($('cam-me'));
-    check('a tap opens the card: your name and the link', !$('profile').hidden && !$('meShareBox').hidden);
-    const link = new URL($('meLink').textContent);
+    check('a tap fans dot discs round your frame, no card (Phex), and the name pill becomes a field', !$('meRing').hidden && !$('meShare').hidden && !$('meName').hidden && !d.getElementById('profile') && ['mePhoto', 'mePick', 'meShare'].every((id) => !!$(id).dataset.icon));
+    const link = new URL($('meShare').dataset.link);
     check('the link is this page with ?chill and nothing else (no test, no seed)', link.pathname.endsWith('/games/lms.html') && link.search === '?chill', link.href);
     $('meName').value = 'x';
-    await tap($('meSave'));
-    check('a one-letter name is refused', !$('profile').hidden && L.g.P(L.ME).name !== 'x' && /2 letters/.test($('hintText').textContent));
+    $('meName').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(50);
+    check('a one-letter name is refused', !$('meRing').hidden && L.g.P(L.ME).name !== 'x' && /2 letters/.test($('hintText').textContent));
     $('meName').value = '  Zoë <3 ';
-    await tap($('meSave'));
-    check('a new name: cleaned, yours at once, the card closes', L.g.P(L.ME).name === 'Zoë 3' && $('profile').hidden, L.g.P(L.ME).name);
+    $('meName').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(50);
+    check('a new name with Enter: cleaned, yours at once, the discs fold away', L.g.P(L.ME).name === 'Zoë 3' && $('meRing').hidden && $('meName').hidden, L.g.P(L.ME).name);
     check('…and kept for next time', localStorage.getItem('lms.name') === 'Zoë 3');
     // Share: the browser can't share here, so it copies
     let copied = null;
@@ -91,7 +91,13 @@ try {
     await tap($('cam-me'));
     await tap($('meShare'));
     await until(() => copied && /copied/.test($('hintText').textContent), 1000);
-    check('Share copies the link when the browser can\'t share', copied === $('meLink').textContent && /copied/.test($('hintText').textContent), copied);
+    check('Share copies the link when the browser can\'t share', copied === $('meShare').dataset.link && /copied/.test($('hintText').textContent), copied);
+    // a touch elsewhere folds it and keeps the name typed
+    if (!$('meRing').hidden) { await tap($('cam-me')); await wait(50); }   // still open after Share: the frame folds it
+    await tap($('cam-me')); await wait(50);
+    $('meName').value = 'Rue';
+    await tap(d.getElementById('map'), { at: { x: 400, y: 400 } }); await wait(80);
+    check('a touch elsewhere folds the discs and keeps the name typed', $('meRing').hidden && L.g.P(L.ME).name === 'Rue', L.g.P(L.ME).name);
     fr.remove();
   }
 
@@ -107,7 +113,7 @@ try {
     check('with whoever is there', world.players.filter((p) => !p.away).length === 2 && L.g.P(ann.pid).away === false);
     await tap($('cam-me'));
     $('meName').value = 'Bee';
-    await tap($('meSave'));
+    $('meName').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await until(() => world.P(L.ME).name === 'Bee' && ann.seat?.name === 'Bee' && L.g.P(L.ME).name === 'Bee', 3000);
     check('a new name from 👤 reaches the server, the others there and your own page', world.P(L.ME).name === 'Bee' && ann.seat?.name === 'Bee' && L.g.P(L.ME).name === 'Bee', `${world.P(L.ME).name} ${ann.seat?.name} ${L.g.P(L.ME).name}`);
     check('…and your page stays the same as the server', await until(() => !L.net.rep.wrong, 2000));
@@ -133,9 +139,9 @@ try {
     check('…the size pick shows 10', d.querySelector('#teamPresets .on')?.textContent === '10', d.querySelector('#teamPresets .on')?.textContent);
     $('start').hidden = true;
     await tap($('cam-me'));
-    const link = new URL($('meLink').textContent);
+    const link = new URL($('meShare').dataset.link);
     check('👤 in a battle: the link is this page with ?match=10 only', link.pathname.endsWith('/games/lms.html') && link.search === '?match=10', link.href);
-    check('…and the card says so', /online match of 10 a team/.test($('meShareSay').textContent), $('meShareSay').textContent);
+    check('…and the share disc says so', /online match of 10 a team/.test($('meShare').title), $('meShare').title);
     fr.remove();
     const fr2 = await open('&setup&match=7'), L2 = fr2.contentWindow.__lms;
     await until(() => L2.g.teamSize === 25, 3000);
