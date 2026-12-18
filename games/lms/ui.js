@@ -24,7 +24,7 @@ import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
 import { drawFleetPreview, FLAG_COLOUR, drawMothership, TEAM_LOOKS } from './looks.js';
 import { BRAND } from '../../ui/brand.js';
-import { dotIcon } from './icons.js';
+import { dotIcon, dotSign } from './icons.js';
 import { createGuide } from './guide.js';
 import { createNet } from './net.js';
 import { VERSION as GAME_VERSION } from './sync.js';
@@ -393,7 +393,6 @@ function openBuild(w) {
     b.style.setProperty('--k', KIND_COLOUR[k]);
     const c = document.createElement('span'); c.className = 'cost'; b.append(c);
     dotIcon(b, `st-${k}`);
-    const sg = document.createElement('span'); sg.className = 'sign'; b.append(sg); dotIcon(sg, 'nope');
     b.addEventListener('click', (e) => {
       e.stopPropagation(); buildKind = k; updateBuild();
       const st = buildState(k);
@@ -402,7 +401,6 @@ function openBuild(w) {
     box.append(b);
   });
   const mid = document.createElement('button'); mid.className = 'pt-disc mid';
-  const ms = document.createElement('span'); ms.className = 'sign'; mid.append(ms); dotIcon(ms, 'nope');
   mid.title = 'Pick a structure on the ring, then press here to build it';
   mid.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -427,12 +425,11 @@ function updateBuild(t = performance.now() / 1000) {
     const h = Object.entries(STRUCT[k].cost).map(([r, n]) => `<b class="${(from[r] ?? 0) >= n ? '' : 'no'}"><i style="background:${RES_DOT[r]}"></i>${n}</b>`).join('');
     if (c.dataset.h !== h) { c.dataset.h = h; c.innerHTML = h; }
     const taken = STRUCT[k].one && g.structs.some((s) => s.team === team && s.kind === k);   // your team has its station: nope on the ring itself
-    b.classList.toggle('short', !canPay(k)); b.classList.toggle('on', k === buildKind); b.classList.toggle('nope', taken);
+    b.classList.toggle('short', !canPay(k)); b.classList.toggle('on', k === buildKind); b.classList.toggle('nope', taken); dotSign(b, taken ? 'nope' : null);
   }
   const mid = box.querySelector('.mid'), st = buildKind ? buildState(buildKind) : null;
   if (buildKind && mid.dataset.icon !== `st-${buildKind}`) { dotIcon(mid, `st-${buildKind}`); mid.style.setProperty('--k', KIND_COLOUR[buildKind]); }
-  const sign = mid.querySelector('.sign');
-  if (st?.s === 'wait' || st?.s === 'nope') dotIcon(sign, st.s);
+  if (buildKind) dotSign(mid, st?.s === 'wait' || st?.s === 'nope' ? st.s : null);   // drawn into the icon itself
   for (const s of ['go', 'short', 'nope', 'wait']) mid.classList.toggle(s, st?.s === s);
   const why = st?.s === 'nope';
   // round the spot, kept on the screen

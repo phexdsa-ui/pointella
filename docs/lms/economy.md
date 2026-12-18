@@ -113,6 +113,9 @@ As built: [the ore asteroid being mined](../mocks/lms/economy-live.jpg).
     itself once your team has one;
   - **wait** (an amber hourglass): every convoy and drone is out (logistics full). Choice made while
     building: wait is its own sign, since it clears by itself.
+  The sign is drawn into the structure's own icon canvas (`dotSign` in `icons.js`), the icon dimmed
+  under ⊘ (Phex: "the forbidden signs are flickering. guess icons need to be rendered joined"); a
+  separate sign canvas shown and hidden on its own missed frames.
   A tap on a disc, or on a middle that can't build, says why in the hint. Another touch moves the ring
   there, keeping the pick; 🛠 again closes it. (It replaced the bar of text pills.) Then the site goes
   down as a dotted outline and is paid at once; a convoy of three haulers leaves the
