@@ -184,7 +184,7 @@ try {
   L.view.cam.x = dep.x; L.view.cam.y = dep.y; L.view.cam.z = 0.4;
   await wait(300);
   const at = L.view.toScreen(dep.x, dep.y);
-  await tap(doc.getElementById('map'), { at: { x: at.x, y: at.y } });
+  await tap(doc.getElementById('map'), { at: { x: at.x, y: at.y } }); await tap(doc.getElementById('map'), { at: { x: at.x, y: at.y } });
   await until(() => f.order?.kind === 'deposit', 2000);
   check('a tap on a deposit sends the fleet off to mine it', f.order?.kind === 'deposit' && f.order.id === dep.id, JSON.stringify(f.order));
   L.speed = 40;

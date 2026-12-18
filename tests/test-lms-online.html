@@ -227,7 +227,7 @@ try {
   const spot = [[-150, 60], [150, 60], [-150, -40], [150, -40], [0, 110], [0, -90]].map(([x, y]) => [w.innerWidth / 2 + x, w.innerHeight / 2 + y])
     .find(([x, y]) => d.elementFromPoint(x, y)?.id === 'map' && L.targetAt(L.view.toWorld(x, y)).kind === 'point');
   const touch = (type, [x, y]) => $('map').dispatchEvent(new w.PointerEvent(type, { pointerId: 7, clientX: x, clientY: y, bubbles: true, isPrimary: true }));
-  touch('pointerdown', spot); touch('pointerup', spot);
+  touch('pointerdown', spot); touch('pointerup', spot); touch('pointerdown', spot); touch('pointerup', spot);   // a double tap sends
   await until(() => server().P(L.ME).fleets.some((x) => x.state === 'move'));
   check('a tap on the map sends your fleets on the server', server().P(L.ME).fleets.some((x) => x.order?.kind === 'point'));
   check('and then here', await until(() => me.fleets.some((x) => x.state === 'move')));
