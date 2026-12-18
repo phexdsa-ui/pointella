@@ -82,6 +82,17 @@ in the pull request that closes it.
 - Rugged and Fierce faces: confirm the choices in [faces.md](faces.md#rugged-and-fierce)
   (names, icons, how far each goes, the look held on top); not yet seen on a phone.
 - `test-playfield-games`: the pool swirl check is flaky.
+- Failing on main 2026-12-18 with `tests/run-all.mjs` (headless Chromium), also
+  when run alone: `test-dice` "any number of dice may go aside" and "rolling
+  the rest keeps the aside dice"; `test-dice-readers` "Dice draft: tapped dice
+  are claimed for player 1" and the player 2 claim after it; `test-live-voice`
+  "then the live split voice"; `test-split-app` "in step with it". The two
+  voice ones may be headless audio; none checked on a phone yet.
+- `test-dice-ring` runs past its 200 s limit headless, also alone (last check
+  seen: "starting as the shape picked last on the ring").
+- `tests/run-all.mjs` with 4 pages at once: timing checks in `test-lms`,
+  `test-playfield`, `test-dice-dots`, `test-ring-close`, `test-packs` and
+  `test-dice-app` failed and passed alone. Trust a failure only after a rerun alone.
 
 ## Smaller leftovers
 

@@ -33,6 +33,12 @@ tests in the same pull request. No tests, no merge.
   frame under test must stay on screen: offscreen frames stop rAF (on the
   phone also for frames of the same page) and an IntersectionObserver sees
   nothing there. Pin it (`position: fixed`), not below a growing `#out`.
+  `tests/run-all.mjs` does all of that for every page in `tests.js`:
+  `PW_MODULES=<folder>/node_modules node tests/run-all.mjs [pages at once] [name]`
+  (setup at its top; the npm install stays outside the repo).
+- Heavy jobs (the whole suite, Last Man Standing load tests and long bot runs,
+  video renders, APK builds) run on Phex's PC: many CPU cores, no real GPU.
+  GPU work does not go there.
   Refuse its `requestFullscreen` in the test: headless Chromium grants it
   and the frame then covers the screen, which hides a frame left off it;
   the start page's runner frame allows no fullscreen.
