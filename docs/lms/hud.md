@@ -1,0 +1,53 @@
+# Last Man Standing: the HUD
+
+The HUD is everything over the map while you play: the top (clock and teams
+in a battle), the counters, the avatar frame with ⛶ and ?, the minimap with
+⌂ ⚡ All, the fleets, the skills, the camera discs, the chat and the help
+asks. Phex asked: "is the HUD a clear seperate testable part?" It is now one
+part with its own files and its own test.
+
+| What | Where |
+| --- | --- |
+| Markup | `games/lms.html`: `#hud` and its neighbours (`#avatar`, `#gauges`, `#cams`, `#chat` ...) |
+| Look | `games/lms/hud.css` (the in-game part of the page's style; the start screen's stays in the page) |
+| Placing | `games/lms/hud.js`: `createHud()` places what CSS can't (the avatar frame level with the minimap, the camera discs under it, the counters through `gauges.js`) |
+| Counters | `games/lms/gauges.js` ([economy.md](economy.md)) |
+| Chat | `games/lms/chat.js` (where the open chat sits) |
+| Check | `hudAudit(document)` in `hud.js`: every HUD part on screen, by pairs |
+| Test | `tests/test-lms-hud.html` |
+| Pictures | `tests/hud-shots.mjs` |
+
+## The rules the test holds
+
+For eleven sizes (360×640, 390×844, 412×915, 412×780, 640×360, 844×390,
+915×412, 768×1024, 1024×768, 1280×720, 1920×1080) and five states (battle,
+chill, chill with the chat open, chill with a long name and big numbers, the
+galaxy):
+
+- **No two parts overlap.** Parts are rounded boxes: a disc is round all the
+  way, so discs on an arc may sit by a corner of the frame but not on it.
+  The one allowed overlap: the name pill lies across the frame's foot.
+- **Everything is on screen.**
+- **Every disc is big enough to tap**: 30 px at least.
+
+A failing line names the two parts, so a new HUD part only needs a line in
+`HUD_PARTS` (in `hud.js`) to be checked against all the others.
+
+The first run found two real overlaps, now fixed: ? sat on the avatar
+frame's rounded corner (the arc is now further out), and on big screens ⚡
+touched the minimap's edge (the check read the minimap's 50% corner as
+50 px; that was the check's own mistake).
+
+## Pictures
+
+`PW_MODULES=<folder>/node_modules node tests/hud-shots.mjs <out folder>`
+writes one picture per state and size (55) outside the repo and says what
+the check found in each. Add sizes to keep just those (`412x915 844x390`).
+They are for a look by eye: the check knows overlaps, not whether something
+looks right.
+
+## What only a phone shows
+
+The browser's bars coming and going, the camera hole, a font that loads late
+and how small the counters get on an upright phone (two lines at about 0.7)
+are for Phex to see ([gaps.md](../gaps.md)).

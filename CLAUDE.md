@@ -45,6 +45,11 @@ tests in the same pull request. No tests, no merge.
 - Phex runs Run all on the phone in a Firefox-style browser: avoid
   WebKit-only checks. Timing checks on heavy pages (dice ring, catch flick)
   can flake under load: rerun them alone before calling them broken.
+- Last Man Standing's HUD ([docs/lms/hud.md](docs/lms/hud.md)): a change to
+  anything over the map runs `tests/test-lms-hud.html` (eleven sizes, five
+  states: no overlaps, on screen, tap sizes). A new HUD part gets a line in
+  `HUD_PARTS` in `games/lms/hud.js`. `tests/hud-shots.mjs` makes pictures of
+  every state for a look by eye.
 - The dice table's tests are five pages (`test-dice`, `-readers`, `-tower`,
   `-ring`, `-dots`); a new dice check goes in the page of its subject.
 

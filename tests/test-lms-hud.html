@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing HUD test</title>
+<!--
+  The HUD as one part (Phex: "is the HUD a clear seperate testable part?"):
+  games/lms/hud.css, games/lms/hud.js. The game at eleven sizes (small and big
+  phones upright and on their side, tablets, desktops), in every state:
+  battle, chill, chill with the chat open, chill with a long name and big
+  numbers, the galaxy. Each time hudAudit checks every pair of HUD parts:
+    - no two overlap (only the name pill lies across the avatar frame)
+    - all on screen
+    - discs big enough to tap (30 px at least)
+  A failing line names the parts. tests/hud-shots.mjs saves a picture of
+  every state for a look by eye.
+  On a phone: the browser's bars, the camera hole and a real late font are
+  for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, safeCapture } from './test-touch.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+export const SIZES = [[360, 640], [390, 844], [412, 915], [412, 780], [640, 360], [844, 390], [915, 412], [768, 1024], [1024, 768], [1280, 720], [1920, 1080]];
+async function open(query) {
+  const frame = document.createElement('iframe');
+  frame.style.width = '412px'; frame.style.height = '780px';
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 15000;
+  while (!frame.contentWindow?.__lms?.g && performance.now() < end) await wait(5);
+  frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(frame.contentWindow);
+  return frame;
+}
+async function size(fr, W, H) { fr.style.width = W + 'px'; fr.style.height = H + 'px'; await until(() => fr.contentWindow.innerWidth === W && fr.contentWindow.innerHeight === H, 3000); await wait(450); }
+const say = (a) => [a.overlap.length ? `overlap: ${a.overlap.join('; ')}` : '', a.off.length ? `off screen: ${a.off.join('; ')}` : '', a.small.length ? `too small: ${a.small.join('; ')}` : ''].filter(Boolean).join(' | ');
+async function sweep(fr, label, before) {
+  const L = fr.contentWindow.__lms;
+  for (const [W, H] of SIZES) {
+    await size(fr, W, H);
+    if (before) await before();
+    const a = L.hudAudit(fr.contentDocument);
+    check(`${label}, ${W}×${H}: nothing overlaps, all on screen, big enough to tap (${a.parts} parts)`, a.parts > 5 && !a.overlap.length && !a.off.length && !a.small.length, say(a));
+  }
+}
+
+try {
+  section('a battle');
+  { const fr = await open(''), L = fr.contentWindow.__lms; await until(() => L.g.T > 0.5, 8000); await sweep(fr, 'battle'); fr.remove(); }
+
+  section('chill');
+  { const fr = await open('&chill&seed=4'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms;
+    await until(() => L.g.mode === 'chill' && L.g.T > 0.5, 8000);
+    await sweep(fr, 'chill');
+    { // the check itself: a skill pushed onto the minimap is caught and named
+      const sk = [...d.querySelectorAll('#skills .pt-disc')].find((b) => b.offsetParent), mm = d.getElementById('minimap').getBoundingClientRect(), r = sk.getBoundingClientRect();
+      sk.style.transition = "none"; sk.style.transform = `translate(${mm.left - r.left + 10}px, ${mm.top - r.top + 10}px)`; await wait(100);
+      const a = L.hudAudit(d); sk.style.transform = sk.style.transition = '';
+      check('the check catches a part on another one and names both', a.overlap.some((x) => /^minimap .* \/ skill|^skill .* \/ minimap/.test(x)), a.overlap.join('; '));
+    }
+    section('chill, the chat open');
+    L.chat.toggle(true); await sweep(fr, 'chill, chat open'); L.chat.toggle(false);
+    section('chill, a long name and big numbers');
+    const p = L.g.P(L.ME), keep = { name: p.name, ore: p.ore, ice: p.ice, gas: p.gas, energy: p.energy, reserve: p.reserve };
+    p.name = 'Phex aka Demonstrator of Dots';
+    await sweep(fr, 'chill, long name and big numbers', async () => { Object.assign(p, { ore: 123456, ice: 98765, gas: 45678, energy: 9999, reserve: 1234 }); await wait(200); L.gauges.fit(); await wait(450); });
+    Object.assign(p, keep);
+    fr.remove(); }
+
+  section('the galaxy');
+  { const fr = await open('&galaxy'), L = fr.contentWindow.__lms; await until(() => L.galView?.isOpen, 8000); await sweep(fr, 'galaxy'); fr.remove(); }
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+t.done();
+</script>
