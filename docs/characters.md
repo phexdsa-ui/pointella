@@ -48,7 +48,7 @@ Characters run on the same core and face parameters as the dot face
 | --- | --- |
 | `expression:set` / `mix` / `mood` | Moods from the same presets as the face (`src/plugins/presets.js`). |
 | `lipsync:mic` / `lipsync:play` | The mouth follows your voice or a song, as on the face. |
-| `life:say { text }` | Talks: the jaw opens and shuts in syllables, the brows lift a little, the head nods. |
+| `life:say { text }` | Talks: the jaw opens and shuts in syllables (about 2 a second, gliding on a soft spring; Phex: the first, snappier mouth "looks too hasty"), the brows lift a little, the head nods. A word takes 0.45 s when there is no voice. |
 | `life:hush`, `life:still` | Stop talking; hold still (no blinks, no idle moves). |
 
 On its own (src/chars/life.js) a character blinks every 2 to 5 s, drifts its

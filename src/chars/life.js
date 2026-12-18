@@ -14,7 +14,7 @@
 //
 // Randomness from ctx.rng (repeatable with a seed).
 
-const WORD = 0.32; // seconds a word takes
+export const WORD = 0.45; // seconds a word takes (unhurried: Phex found 0.32 "too hasty")
 
 export default {
   name: 'life',
@@ -60,14 +60,15 @@ export default {
       this.talkLeft -= dt;
       if (this.talkLeft <= 0) this.stopTalking();
     }
-    // syllables: open, then nearly shut; now and then a longer gap between words
+    // syllables: open, then nearly shut; now and then a longer gap between words.
+    // About 3 a second, calm enough to read on a dot face.
     if (this.talking && t >= this.nextSyl) {
       this.open = !this.open;
-      if (this.open) { this.jawGoal = 0.45 + r() * 0.55; this.nextSyl = t + 0.08 + r() * 0.08; }
-      else { this.jawGoal = 0.04; this.nextSyl = t + (r() < 0.2 ? 0.15 + r() * 0.12 : 0.05 + r() * 0.05); }
+      if (this.open) { this.jawGoal = 0.4 + r() * 0.45; this.nextSyl = t + 0.16 + r() * 0.12; }
+      else { this.jawGoal = 0.05; this.nextSyl = t + (r() < 0.25 ? 0.28 + r() * 0.17 : 0.1 + r() * 0.08); }
     } else if (!this.talking) { this.jawGoal = 0; this.open = false; }
-    // a quick spring, so the mouth snaps but never jumps
-    this.jawV += ((this.jawGoal - this.jaw) * 380 - this.jawV * 32) * dt;
+    // a soft spring (critically damped), so the mouth glides instead of snapping
+    this.jawV += ((this.jawGoal - this.jaw) * 160 - this.jawV * 25) * dt;
     this.jaw = Math.max(0, Math.min(1, this.jaw + this.jawV * dt));
     // blinks
     if (!this.still && t >= this.nextBlink) {
