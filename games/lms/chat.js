@@ -21,7 +21,7 @@ import { STRUCT } from './build.js';
 
 // events that happen somewhere: their line gets a 🎯 that looks there (Phex: "icons for coordinates
 // to click in each line (having a location)")
-const PLACED = new Set(['msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole', 'pirates', 'pirateDown', 'haulerLost', 'structLost', 'built']);
+const PLACED = new Set(['msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole', 'pirates', 'pirateDown', 'monsterFight', 'haulerLost', 'structLost', 'built']);
 
 const KEEP = 80;        // lines a tab keeps
 const HOLD_MS = 8000;   // a teammate's message stays on the line this long before an event takes it
@@ -33,6 +33,7 @@ export function eventLine(g, me, e) {
   switch (e.type) {
     case 'begin': return ['The match begins'];
     case 'msDown': return [mine ? `Your mothership is destroyed by ${g.P(e.by).name}` : `${who(e.by)} destroyed ${g.P(e.pid).name}'s mothership`, e.team];
+    case 'monsterFight': return e.guard && mine ? [`The ${MONSTERS[g.M(e.mid).kind].name} guards its planet: your ${fleet(e.fid)} has to fight it`, g.P(me).team] : null;
     case 'beaten': return mine ? [`Your ${fleet(e.fid)} is beaten: home with ${e.ships} ships`, e.team] : null;
     case 'shieldDown': return mine ? [e.why === 'time' ? 'Your shield has run out' : e.why === 'broken' ? 'Your shield was broken' : 'Your shield is down: you attacked', e.team] : null;
     case 'help': return e.team === team && !mine ? [`${who(e.from)} asks for help: ${e.kind === 'defend' ? 'defend them' : 'attack with them'}`, e.team] : null;

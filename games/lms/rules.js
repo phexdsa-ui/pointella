@@ -80,7 +80,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 12;
+export const RULES_VERSION = 13;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -1073,7 +1073,13 @@ export function createGame(opts = {}) {
       f.hx = hx / l; f.hy = hy / l;
       return;
     }
-    if (f.state === 'mine') { g.eco.mine(f, dt); return; }
+    if (f.state === 'mine') {
+      // a lair's monster guards its planet (Phex picked "attacks miners at its planet"): a fleet mining
+      // there is pulled into a fight; passing fleets are left alone. Beat it to mine in peace.
+      const dep = g.eco.dep?.(f.dep), m = dep && dep.on != null ? g.monsters.find((q) => q.alive && q.on === dep.on) : null;
+      if (m) { f.state = 'monster'; f.mon = m.id; f.order = null; f.path = null; f.start = f.ships; f.dmg = 0; f.fx = 0; ev({ type: 'monsterFight', fid: f.id, pid: f.owner, mid: m.id, x: f.x, y: f.y, guard: true }); return; }
+      g.eco.mine(f, dt); return;
+    }
     if (f.state !== 'move') return;
     const t = targetPos(f);
     if (!t) { f.state = 'hold'; f.order = null; f.path = null; return; }
