@@ -8,9 +8,16 @@ let seed=5;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
 const dot=(c,x,y,r,col,a=1)=>{c.globalAlpha=a;c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill();c.globalAlpha=1};
 const P=(c,S,pts)=>{const p=new Path2D();pts.forEach(([x,y],i)=>i?p.lineTo(x*S,y*S):p.moveTo(x*S,y*S));p.closePath();return p};
 // fill a shape with dots, brighter to the top left; outline as a dotted rim
-function dotted(c,S,path,cols,n,rim,dr=.0075){const b=[S,S,0,0];seed=9;
- for(let i=0;i<n;i++){const x=rnd()*S,y=rnd()*S;const m=c.getTransform();if(!c.isPointInPath(path,m.a*x+m.e,m.d*y+m.f))continue;const L=Math.min(1,Math.max(.25,1.05-x/S*.5-y/S*.6));
-  const k=rnd();const col=k<.008?'#ffd166':k<.014?'#ff4fa3':cols(L);dot(c,x,y,S*dr*(.7+.6*rnd()),col)}
+// How the dragon's skin is dotted: 'grid' = round dots on a jittered grid with night between them, so the
+// head still reads as dots at home-screen size (Phex 2026-12-18: "the dragon head is too less dots", picked D · Fine grid, glowing rim).
+let DOTS={mode:'grid',step:.012,r:.005,halo:true};
+function dotted(c,S,path,cols,n,rim,dr=.0075){seed=9;const m=c.getTransform(),inside=(x,y)=>c.isPointInPath(path,m.a*x+m.e,m.d*y+m.f);
+ const paint=(x,y,r)=>{const L=Math.min(1,Math.max(.25,1.05-x/S*.5-y/S*.6)),k=rnd();dot(c,x,y,r,k<.008?'#ffd166':k<.014?'#ff4fa3':cols(L))};
+ if(DOTS.mode=='grid'){const st=S*DOTS.step*(dr<.007?.8:1);for(let y=st/2;y<S;y+=st*.866)for(let x=st/2+((y/st/.866|0)%2)*st/2;x<S;x+=st){
+   const jx=x+(rnd()-.5)*st*.25,jy=y+(rnd()-.5)*st*.25;if(inside(jx,jy))paint(jx,jy,S*DOTS.r*(dr<.007?.8:1)*(.85+.3*rnd()))}}
+ else{const k=DOTS.mul||1;for(let i=0;i<n*k;i++){const x=rnd()*S,y=rnd()*S;if(inside(x,y))paint(x,y,S*dr*(DOTS.rmul||1)*(.7+.6*rnd()))}}
+ if(DOTS.halo){seed=13;for(let i=0;i<n*.6;i++){const x=rnd()*S,y=rnd()*S;if(!inside(x,y))continue;let edge=false;const e=S*.02;
+   for(const[a,b]of[[e,0],[-e,0],[0,e],[0,-e]])if(!inside(x+a,y+b))edge=true;if(edge)dot(c,x,y,S*.004,rim,.9)}}
  c.save();c.setLineDash([0,S*.02]);c.lineCap='round';c.lineWidth=S*.012;c.strokeStyle=rim;c.shadowColor=rim;c.shadowBlur=S*.02;c.stroke(path);c.restore()}
 function glow(c,x,y,r,col){const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,'transparent');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)}
 // a D20 as seen face on: hexagon, inner triangle, spokes; edges as glowing dots, a number in the middle

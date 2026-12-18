@@ -39,7 +39,8 @@ scaled down JPEGs of the originals.
   add and remove dice.
 - [tower-icon-dragons.jpg](dice/tower-icon-dragons.jpg), [tower-icon-heads.jpg](dice/tower-icon-heads.jpg):
   the Pointella Tower icon: three dragons (Phex: ember), then four ember heads
-  (Phex: D · Antlers).
+  (Phex: D · Antlers). [tower-icon-dots.jpg](dice/tower-icon-dots.jpg): its
+  dotted skin four ways (Phex: D · Fine grid, glowing rim).
 
 ## Playfield
 

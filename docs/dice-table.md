@@ -102,7 +102,9 @@ leaving its mouth and a blue dotted D20 dropped below the jaw. Phex's picks:
 "2 interesting dices coming out of a dragons mouth", ember, "dont overlap the
 dices", head D · Antlers
 ([dragons](mocks/dice/tower-icon-dragons.jpg), [heads](mocks/dice/tower-icon-heads.jpg)).
-Drawn by `android/tools/tower-icon/dragon.js`, rendered with
+Its skin is a fine grid of ember dots with a glowing dotted rim (Phex: "the
+dragon head is too less dots", picked D · Fine grid, glowing rim from
+[these](mocks/dice/tower-icon-dots.jpg)). Drawn by `android/tools/tower-icon/dragon.js`, rendered with
 `node android/tools/tower-icon/render.js` into `android/dice/src/tower/res`
 and `media/icons/pointella-tower.png`.
 
