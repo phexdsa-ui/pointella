@@ -58,13 +58,13 @@ export function createGalaxyView(host, gal, { team = 0, before = null, onPick } 
       for (const b of d.belts) { const n = Math.round(24 + b * R * 1.4); for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 0.04 + (i * 7 % 5) * 0.02, j = 1 + ((i * 13) % 7 - 3) * 0.012;
         dot(x + Math.cos(a) * b * R * j, y + Math.sin(a) * b * R * ky * j, 0.7 + (i % 3) * 0.25, i % 4 ? '#9aa3c7' : C['mood-amber'], 0.55 * fa); } }
       for (const p of d.planets) { const a = p.a0 + t * p.sp * 0.3, px = x + Math.cos(a) * p.orb * R, py = y + Math.sin(a) * p.orb * R * ky, pr = Math.max(1.2, p.size * R);
-        if (closer) { cx.globalAlpha = 0.35 * fa; cx.drawImage(glowOf(p.col), px - pr * 3, py - pr * 3, pr * 6, pr * 6); }
+        if (closer) halo(px, py, pr * 3, p.col, 0.35 * fa);
         dot(px, py, pr, p.col, fa);
         if (closer) { const sx = px - x, sy = py - y, l = Math.hypot(sx, sy) || 1; dot(px + sx / l * pr * 0.35, py + sy / l * pr * 0.35, pr * 0.75, C['night-900'], 0.5 * fa);   // its night side, away from the star
           if (p.ringed) for (let i = 0; i < 18; i++) { const b = i / 18 * TAU; dot(px + Math.cos(b) * pr * 1.9, py + Math.sin(b) * pr * 0.55, 0.7, '#e6dcc0', 0.7 * fa); }
           for (let m = 0; m < p.moons; m++) { const b = t * (0.9 + m * 0.4) + m * 2.1, mr = pr * (1.8 + m * 0.7); dot(px + Math.cos(b) * mr, py + Math.sin(b) * mr * 0.7, Math.max(0.8, pr * 0.22), '#c9cfe6', 0.85 * fa); } } } }
     // the star, by kind
-    cx.globalAlpha = s.star === 'hole' ? 0.18 : 0.3; cx.drawImage(glowOf(c), x - r * 4.5, y - r * 4.5, r * 9, r * 9);
+    halo(x, y, r * 4.5, c, s.star === 'hole' ? 0.18 : 0.3);
     if (s.star === 'hole') {   // a dark heart with a turning disc of dots
       const n = closer ? 60 : close ? 36 : 14; for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 1.2, rr = r * (1.6 + (i % 3) * 0.35); dot(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.38, i % 3 ? 0.8 : 1.2, i % 2 ? C['mood-rose'] : C['mood-amber'], 0.5 + 0.5 * tw(i)); }
       dot(x, y, r * 0.95, '#000', 1); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; dot(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.7, C['mood-rose'], 0.9); }
@@ -88,9 +88,9 @@ export function createGalaxyView(host, gal, { team = 0, before = null, onPick } 
       else if (sp === 'ruin') for (let i = 0; i < 8; i++) { const a = i / 8 * TAU - t * 0.2, sx = x + Math.cos(a) * ro, sy = y + Math.sin(a) * ro; cx.globalAlpha = 0.85; cx.fillStyle = C['mood-amber']; cx.fillRect(sx - 1.2, sy - 1.2, 2.4, 2.4); }
     }
   }
-  // a soft glow per colour, drawn once: 400 gradients a frame made phones stutter
-  const glows = {}; const glowOf = (c) => glows[c] ??= (() => { const g = document.createElement('canvas'); g.width = g.height = 64; const x = g.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, c); gr.addColorStop(1, 'transparent'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return g; })();
+  // a soft glow as three see-through discs: no pictures drawn into the canvas. Glow pictures (drawImage of small
+  // canvases) came out as big torn blobs every couple of seconds in the phone's Firefox (Phex's recording, PR 210)
+  const halo = (x, y, rr, c, a) => { dot(x, y, rr, c, a * 0.12); dot(x, y, rr * 0.6, c, a * 0.22); dot(x, y, rr * 0.32, c, a * 0.4); };
   function render(now = performance.now()) {
     const t = now / 1000, k = scale(); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.globalAlpha = 1; cx.fillStyle = C['night-900']; cx.fillRect(0, 0, W, H);
     const ox = W / 2 - cam.x * k, oy = H / 2 - cam.y * k;

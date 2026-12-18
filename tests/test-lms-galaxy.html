@@ -163,6 +163,18 @@ try {
     check('after closing, nothing covers 🌌', $('cam-galaxy').contains(top), top?.id || top?.className);
     await tap($('cam-galaxy'));
     check('…and a tap on it opens the galaxy', L.galView.isOpen);
+    // Phex's recording: big torn blobs every couple of seconds on the phone. The glows were small canvases drawn in
+    // with drawImage, and the game's own map was still drawn every frame under the galaxy.
+    {
+      const gcx = $('galaxy').querySelector('canvas').getContext('2d'), orig = gcx.drawImage; let pics = 0; gcx.drawImage = function (...a) { pics++; return orig.apply(this, a); };
+      const vf = L.view.frame; let frames = 0; L.view.frame = function (...a) { frames++; return vf.apply(this, a); };
+      L.galView.cam.z = 12; await wait(400);
+      check('the galaxy draws no pictures, only dots (the phone tore them)', pics === 0, pics);
+      check('…and the game\'s map is not drawn under it while it is open', frames === 0, frames);
+      L.galView.cam.z = 1; await tap($('cam-galaxy')); await wait(300);
+      check('…but it is again once the galaxy closes', frames > 3, frames);
+      gcx.drawImage = orig; L.view.frame = vf; await tap($('cam-galaxy'));
+    }
     const cv = $('galaxy').querySelector('canvas'), cx = cv.getContext('2d');
     w.dispatchEvent(new w.Event('resize'));
     const px = cx.getImageData(0, 0, cv.width, cv.height).data; let lit = 0; for (let i = 0; i < px.length; i += 16) if (px[i] + px[i + 1] + px[i + 2] > 120) lit++;
