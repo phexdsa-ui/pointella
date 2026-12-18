@@ -80,7 +80,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 11;
+export const RULES_VERSION = 12;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -673,7 +673,11 @@ export function createGame(opts = {}) {
       if (f.ships <= 0) { why.push('empty'); continue; }
       if (target.kind === 'monster' && !g.M(target.id)?.alive) { why.push('that monster is gone'); continue; }
       if (target.kind === 'home' && f.state === 'home') continue;
-      f.order = { ...target };
+      // chill: a fleet sent to mine with a full hold, or a load of another kind, docks at home first and then
+      // goes (Phex: "when sending to mine, dont fly there with fully loaded fleets")
+      const dep = target.kind === 'deposit' && f.cargo > 0 && f.state !== 'home' ? g.eco?.dep(target.id) : null;
+      const unloadFirst = !!dep && (f.cargoKind !== dep.kind || f.cargo >= f.ships * (g.eco?.hold(f) ?? Infinity) - 1e-6);
+      f.order = unloadFirst ? { kind: 'home', then: { ...target } } : { ...target };
       f.state = 'move';
       f.path = null; f.repath = 0;
       sent++;
@@ -1076,7 +1080,11 @@ export function createGame(opts = {}) {
     const o = f.order;
     // arrived?
     const d = Math.hypot(t.x - f.x, t.y - f.y);
-    if (o.kind === 'home' && d < 80) { f.state = 'home'; f.order = null; f.path = null; dockAt(P(f.owner), f); return; }
+    if (o.kind === 'home' && d < 80) {
+      f.state = 'home'; f.order = null; f.path = null; dockAt(P(f.owner), f);
+      if (o.then) { f.order = o.then; f.state = 'move'; f.repath = 0; }   // unloaded on the way to a deposit: on it goes
+      return;
+    }
     if (o.kind === 'point' && d < 12) { f.state = 'hold'; f.order = null; f.path = null; return; }
     if (o.kind === 'monster' && d < RULES.monsterR) { f.state = 'monster'; f.mon = o.id; f.order = null; f.path = null; f.start = f.ships; f.dmg = 0; f.fx = 0; ev({ type: 'monsterFight', fid: f.id, pid: f.owner, mid: o.id, x: f.x, y: f.y }); return; }
     if (o.kind === 'deposit' && d < 150) { g.eco.startMine(f, o.id); return; }
@@ -1300,7 +1308,7 @@ export function createGame(opts = {}) {
 
   // ---------- the whole game as plain data (JSON-safe), and back ----------
   // Not in it: the rocks and rings (the seed gives the same ones) and g.events.
-  const copyFleet = (f) => ({ ...f, order: f.order && { ...f.order }, path: f.path && f.path.map((w) => ({ x: w.x, y: w.y })) });
+  const copyFleet = (f) => ({ ...f, order: f.order && { ...f.order, ...(f.order.then && { then: { ...f.order.then } }) }, path: f.path && f.path.map((w) => ({ x: w.x, y: w.y })) });
   g.save = () => ({
     T: g.T, over: g.over, phase: g.phase, nextId, rand: rand.save(), helps: g.helps.map((h) => ({ ...h })),
     players: g.players.map(({ fleets, double, tpTo, ...p }) => ({ ...p, tpTo: tpTo && { ...tpTo, fids: [...tpTo.fids] }, double: double && { battles: [...double.battles], next: double.next } })),

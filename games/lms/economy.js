@@ -74,6 +74,7 @@ export function createEconomy(g, { sys, rand, newId, ev }) {
   const eco = {
     dep: byId,
     bank: (p) => g.banks[p.team],
+    hold: (f) => ECO.hold[f.type],   // cargo one ship of the fleet carries
     // a fleet reached its deposit: it circles it and fills its hold (a load of another kind is dropped)
     startMine(f, id) {
       const d = byId(id);

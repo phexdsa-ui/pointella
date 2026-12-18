@@ -89,6 +89,35 @@ try {
     check('wards carry more than darts', ECO.hold.ward > ECO.hold.lance && ECO.hold.lance > ECO.hold.dart);
   }
 
+  section('sent to mine with a full hold: home first, then the deposit (Phex: "dont fly there with fully loaded fleets")');
+  {
+    const g = chillGame(5, 2), p = g.P(0), ore = g.deposits.find((d) => d.kind === 'ore'), ice = g.deposits.find((d) => d.kind === 'ice');
+    const f = p.fleets.find((x) => x.type === 'ward');
+    g.send(p.id, [f.id], { kind: 'deposit', id: ore.id });
+    runUntil(g, () => f.state === 'move' && f.order?.kind === 'home' && f.cargo > 0, 900);
+    const hold = f.ships * ECO.hold.ward;
+    check('(a full hold of ore, on its way home)', Math.abs(f.cargo - hold) < 1e-6, f.cargo);
+    g.send(p.id, [f.id], { kind: 'deposit', id: ore.id });
+    check('sent to the deposit again, full: it flies home first, the deposit next', f.order?.kind === 'home' && f.order.then?.kind === 'deposit' && f.order.then.id === ore.id, JSON.stringify(f.order));
+    const s = g.save(), copy = chillGame(5, 2); copy.load(s);
+    const cf = copy.F(f.id);
+    check('a save keeps that plan, as its own copy', cf.order?.then?.id === ore.id && cf.order.then !== f.order.then);
+    const p0 = p.ore;
+    check('it unloads at home…', runUntil(g, () => p.ore > p0, 400) && f.cargo === 0, `${p.ore} ${f.cargo}`);
+    check('…and goes on to the deposit by itself', f.state === 'move' && f.order?.kind === 'deposit' && f.order.id === ore.id, `${f.state} ${JSON.stringify(f.order)}`);
+    check('there it mines with an empty hold', runUntil(g, () => f.state === 'mine', 400) && f.cargo < hold, `${f.state} ${f.cargo}`);
+    run(g, 2);
+    const half = f.cargo;
+    g.send(p.id, [f.id], { kind: 'deposit', id: ore.id });
+    check('a part load of the same kind goes straight on', f.order?.kind === 'deposit' && !f.order.then && half > 0 && half < hold, JSON.stringify(f.order));
+    runUntil(g, () => f.state === 'mine', 400); run(g, 2);
+    const kept = f.cargo;
+    g.send(p.id, [f.id], { kind: 'deposit', id: ice.id });
+    check('a load of another kind goes home first too, so none of it is dropped', f.order?.kind === 'home' && f.order.then?.id === ice.id, JSON.stringify(f.order));
+    const q0 = p.ore;
+    check('…and is banked there', runUntil(g, () => p.ore > q0, 400) && p.ore - q0 > kept * 0.9 - 1, `${p.ore - q0} of ${kept}`);
+  }
+
   section('energy and the teleport');
   {
     const g = chillGame(5), p = g.P(0), bank = g.eco.bank(p);
