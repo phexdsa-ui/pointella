@@ -15,6 +15,8 @@
 // ?test: no start screen, seed 7, window.__lms = { g, bots, view, ui, TICK, drawBetween, ... }.
 // ?test&setup: the same, but with the setup screen.
 // ?seed=N picks the map's seed.
+// ?galaxy: the chill galaxy, step 1 (docs/lms/galaxy.md): opens the galaxy view, 🌌 brings it back; Visit plays
+// that system as a chill world of your own. Behind this link only until it goes online.
 // Online play uses SERVER_URL; ?online: the server this page came from; ?dev: the dev server, with main's newest version; ?server=wss://...: another one (?test: none unless asked).
 
 import { createGame, defaultPlayers, mapFor, TYPES, TYPE_IDS, TEAMS, RULES, FLAGS, FLAG_IDS } from './rules.js';
@@ -31,6 +33,8 @@ import { drawSystemMini } from './stars.js';
 import { resPills } from './eco-view.js';
 import { buildPills } from './build-view.js';
 import { STRUCT } from './build.js';
+import { buildGalaxy } from './galaxy.js';
+import { createGalaxyView } from './galaxy-view.js';
 
 const q = new URLSearchParams(location.search);
 const TEST = q.has('test');
@@ -1335,6 +1339,17 @@ if (autoMatch) {
   if (SERVER) { $('netSay').textContent = `Connecting for a match of ${autoMatch} a team…`; setTimeout(() => showTab('online'), 400); }
   else { newGame(TEST ? 7 : (Math.random() * 1e9) | 0, true, autoMatch, 'battle'); ownSize = autoMatch; autoMatch = 0; $('start').hidden = false; running = false; showTab('setup'); }
 }
+// ---------- the chill galaxy, step 1 (Phex: "yes plan the galaxy. lets say ... 400 systems with spiral arms?") ----------
+// Behind ?galaxy for now: the galaxy view over the game, and Visit starts that system offline (docs/lms/galaxy.md).
+let galaxy = null, galView = null, galHere = -1;
+if (q.has('galaxy')) {
+  galaxy = buildGalaxy(Number(q.get('galaxy')) || 1);
+  galView = createGalaxyView(document.body, galaxy, { team: 0,
+    onVisit(s) { galHere = s.id; galView.close(); newGame(s.seed, false, teamSize, 'chill'); $('start').hidden = true; g.begin(); running = true; updateTop(); updateSkills(); hint(`${s.name}: ${s.heart ? 'the Heart' : s.zone === 'core' ? 'in the core' : 'a ' + s.zone + ' system'}`); } });
+  const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = 'The galaxy: 400 systems on four arms'; b.textContent = '🌌';
+  $('cams').insertBefore(b, $('cam-me')); dotIcon(b, 'galaxy'); b.addEventListener('click', () => (galView.isOpen ? galView.close() : galView.open(galHere >= 0 ? galHere : galView.home)));
+  galHere = galView.home; galView.open(galView.home);
+}
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
@@ -1354,6 +1369,11 @@ if (TEST) {
     refresh() { updateSide(); updateSkills(); updateTop(); updateAsks(); },
     boostFleets,
     newGame,
+    get game() { return g; },
+    get seedNow() { return seedNow; },
+    get galaxy() { return galaxy; },
+    get galView() { return galView; },
+    get galHere() { return galHere; },
   };
 }
 requestAnimationFrame(loop);

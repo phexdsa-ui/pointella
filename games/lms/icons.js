@@ -30,6 +30,10 @@ const arrowHead = (g, x, y, a, s) => { poly(g, [[x + Math.cos(a) * s, y + Math.s
 const hexagon = (g, r, turn = -Math.PI / 2) => poly(g, [...Array(6)].map((_, i) => [50 + Math.cos(i * TAU / 6 + turn) * r, 50 + Math.sin(i * TAU / 6 + turn) * r]));
 
 export const SHAPES = {
+  galaxy: { name: 'Galaxy', col: C.soft, moves: true, draw(g, t) {   // four spiral arms round a bright middle (the chill galaxy)
+    g.lineWidth = 8; g.lineCap = 'round';
+    for (let k = 0; k < 4; k++) { g.beginPath(); for (let i = 0; i <= 30; i++) { const u = i / 30, a = k * TAU / 4 + u * 2.6 + t * .4, r = 6 + u * 36; const x = 50 + Math.cos(a) * r, y = 50 + Math.sin(a) * r; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+    g.beginPath(); g.arc(50, 50, 10, 0, TAU); g.fill(); } },
   teleport: { name: 'Teleport', col: C.sky, moves: true, draw(g, t) {   // a spiral that turns
     g.lineWidth = 9; g.lineCap = 'round'; g.beginPath();
     for (let i = 0; i <= 80; i++) { const k = i / 80, a = k * TAU * 2.1 - t * 2.2, r = 6 + k * 34; const x = 50 + Math.cos(a) * r, y = 50 + Math.sin(a) * r; i ? g.lineTo(x, y) : g.moveTo(x, y); }
