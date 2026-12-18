@@ -166,6 +166,10 @@ main[hidden]{display:none}
 .dring p{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92vw,420px);margin:0;background:#121a33;border:2px solid #2a3d6b;border-radius:22px;padding:8px 14px;font:500 13px/1.35 Fredoka,sans-serif;color:var(--ink);text-align:center}
 .presets{position:absolute;left:0;top:6px;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:7px;z-index:3;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:10px 14px 10px 8px}   /* room for the glow: a scroll box clips it square */
 .presets::-webkit-scrollbar{display:none}
+/* Phex 2026-12-18, landscape: "dice sets maybe should be sideways?": on a wide table the sets run in a row along the top,
+   right of the size bar, so the bar keeps the whole left side and nothing is stacked on a short screen */
+.table.wide .presets{flex-direction:row;left:48px;top:0;max-width:calc(100% - 150px);overflow-x:auto;overflow-y:hidden;padding:10px 12px 12px}
+.table.wide .pre{touch-action:pan-x}
 .pre{position:relative;flex:none;width:38px;height:38px;border-radius:50%;border:2px solid var(--line);background:rgba(10,14,31,.85);color:var(--ink);font:400 14px Bungee,sans-serif;cursor:pointer;padding:0;display:grid;place-items:center;user-select:none;-webkit-user-select:none;touch-action:pan-y}
 .pre .dots{position:absolute;left:50%;bottom:3px;transform:translateX(-50%);display:flex;gap:2px}.pre .dots i{width:5px;height:5px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
 .pre[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 12px rgba(64,140,255,.6)}
@@ -1063,7 +1067,9 @@ function layout(){
  // On a wide table the tower game turns its view a quarter: the head sits on the left and spits its dice to the
  // right, along the long side. The world stays as it was (head at the far wall z0, dice towards z1); only the
  // camera turns, so the screen's left is z0 and its top is +x.
- turned=W>H*1.15&&towerGame();
+ const wide=W>H*1.15;table.classList.toggle('wide',wide);turned=wide&&towerGame();
+ // the sets' row along the top of a wide table: dice keep out from under it
+ const TOPB=wide?Math.min(H*.3,($('presets')?.offsetHeight||0)):0;
  const ds=1/Math.min(1.5,Math.max(.4,TV.dice||1)),half=turned?{x:3.5*ds,z:3.5*ds*W/H}:W<H?{x:3.2*ds,z:3.2*ds*H/W}:{x:3.5*ds*W/H,z:3.5*ds};
  const t=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
  const h=(turned?Math.max(half.x/t,half.z/(t*camera.aspect)):Math.max(half.z/t,half.x/(t*camera.aspect)))*1.02+1;
@@ -1077,9 +1083,9 @@ function layout(){
  const DOCK=dockBand(H),m=.75;
  if(turned){// the same bands on screen (size bar left, dock below), on the turned axes; the dice fly to the right,
   // so the buttons down the right side keep their column too (a choice made while building)
-  const rw=Math.min(W*.2,$('rail')?.offsetWidth||60),L=-1+2*46/W,Rt=1-2*rw/W,B=-1+2*DOCK/H,tl=hit(L,1),tr=hit(Rt,1),bl=hit(L,B),br=hit(Rt,B);
+  const rw=Math.min(W*.2,$('rail')?.offsetWidth||60),L=-1+2*46/W,Rt=1-2*rw/W,B=-1+2*DOCK/H,T=1-2*TOPB/H,tl=hit(L,T),tr=hit(Rt,T),bl=hit(L,B),br=hit(Rt,B);
   box={x0:Math.max(bl.x,br.x)+m,x1:Math.min(tl.x,tr.x)-m,z0:Math.max(tl.z,bl.z)+m,z1:Math.min(tr.z,br.z)-m}}
- else{const tl=hit(-1,1),tr=hit(1,1),bl=hit(-1,-1+2*DOCK/H);
+ else{const T=1-2*TOPB/H,tl=hit(-1,T),tr=hit(1,T),bl=hit(-1,-1+2*DOCK/H);
  box={x0:Math.max(tl.x,bl.x)+m+46/W*(tr.x-tl.x),   // the die-size bar keeps the left edge
  x1:Math.min(tr.x,-bl.x)-m,z0:tl.z+m,z1:bl.z-m}}
  wallL.position.set(box.x0-.5,0,0);wallR.position.set(box.x1+.5,0,0);wallFar.position.set(0,0,box.z0-.5);wallNear.position.set(0,0,box.z1+.5);
@@ -1133,11 +1139,12 @@ function buildDice(){
  // the grid that keeps the dice furthest apart; if the part below the head is too small, the whole table
  const grid=zt=>{const W=Math.max(0,box.x1-box.x0-Rm*2.2),H=Math.max(0,box.z1-zt-Rm*2.2);let best=null;
   for(let cols=1;cols<=n;cols++){const rows=Math.ceil(n/cols),sx=cols>1?Math.min(cell,W/(cols-1)):cell,sz=rows>1?Math.min(cell,H/(rows-1)):cell,q=Math.min(sx,sz);if(!best||q>best.q+1e-6)best={cols,rows,sx:cols>1?sx:0,sz:rows>1?sz:0,q,zt}}return best};
- let g=grid(zTop);if(g.q<Rm*2&&zTop>box.z0){const g2=grid(box.z0);if(g2.q>g.q)g=g2}
+ // turned (landscape) the head takes the table's whole height: dice laid over it would hide under it, so they stay beside it
+ let g=grid(zTop);if(g.q<Rm*2&&zTop>box.z0&&!(tw&&turned)){const g2=grid(box.z0);if(g2.q>g.q)g=g2}
  const {cols,rows,sx,sz}=g,cx=(box.x0+box.x1)/2,cz=(g.zt+box.z1)/2;
  dice.forEach((d,k)=>{const r=Math.floor(k/cols),inRow=r<rows-1?cols:n-r*cols,c=k%cols;
   d.body.position.set(cx+(c-(inRow-1)/2)*sx,0,cz+(r-(rows-1)/2)*sz);lay(d,d.S.faces[d.S.faces.length-1],0);d.face=readFace(d);stop(d.body);d.body.sleep()});
- if(g.q<Rm*2)spreadDice({...box});   // still tight: push the dice apart
+ if(g.q<Rm*2&&!(tw&&turned))spreadDice({...box});   // still tight: push the dice apart
  setHeadShape(headShapeOf(curSet()));towerUpdate();applyHeadLook();newGame();ui()}
 
 // ---------- throw & settle ----------
@@ -1305,6 +1312,10 @@ function presetsFill(){const el=document.getElementById('presets');if(!el)return
 // Now the size bar steps down under the sets, its track shrinks when the table is short, and only then does the list scroll.
 function sideLayout(){const t=$('table'),el=$('presets'),sb=$('sizeBar'),tr=$('sizeTrack');if(!t||!el||!sb||!tr)return;const H=t.clientHeight;if(!H)return;
  const TOP=6,GAP=2,FOOT=58,TRACK=120,TMIN=56;   // FOOT: the corner under the bar stays free (⤢, the dock's edge)
+ if(t.classList.contains('wide')){// the sets are a row along the top: the bar has the side to itself, in the middle of what is left
+  el.style.maxHeight='none';tr.style.height=TRACK+'px';const sh=sb.offsetHeight,top0=el.offsetHeight+GAP,room=H-FOOT-top0;let tk=TRACK;
+  if(sh>room){tk=Math.max(TMIN,TRACK-(sh-room));tr.style.height=tk+'px'}const sh2=sh-TRACK+tk;
+  sb.style.top=Math.max(top0,Math.round(top0+(room-sh2)/2))+'px';sb.style.transform='none';return}
  el.style.maxHeight='none';tr.style.height=TRACK+'px';const ph=el.scrollHeight,sh=sb.offsetHeight;
  let top=Math.max(Math.round(H/2-sh/2),TOP+ph+GAP);
  const over=top+sh-(H-FOOT);let tk=TRACK;if(over>0){tk=Math.max(TMIN,TRACK-over);tr.style.height=tk+'px';top=Math.min(top,H-FOOT-(sh-TRACK+tk))}
@@ -1316,7 +1327,8 @@ function presetAdd(){const set=curSet(),list=presetsOf(set);if(list.length>=PRES
 let prePop=null;function closePrePop(){if(prePop){prePop.remove();prePop=null}}
 function openPrePop(i,btn){closePrePop();const t=$('table'),r=btn.getBoundingClientRect(),tr=t.getBoundingClientRect();
  prePop=document.createElement('div');prePop.className='prepop';prePop.innerHTML='<button data-pp="save">Save table here</button><button data-pp="mix" aria-label="Shuffle colours and themes">🎨</button><button data-pp="del" aria-label="Delete this set">🗑</button>';
- prePop.style.left=(r.right-tr.left+8)+'px';prePop.style.top=(r.top-tr.top+2)+'px';t.appendChild(prePop);
+ if(t.classList.contains('wide')){prePop.style.left=(r.left-tr.left)+'px';prePop.style.top=(r.bottom-tr.top+8)+'px'}   // under a disc of the row
+ else{prePop.style.left=(r.right-tr.left+8)+'px';prePop.style.top=(r.top-tr.top+2)+'px'}t.appendChild(prePop);
  prePop.addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(!b)return;e.stopPropagation();const set=curSet(),list=presetsOf(set);
   if(b.dataset.pp=='mix'){if(rolling)return;list[i]=shuffleLooks(list[i]);save();closePrePop();presetGo(i);presetsUi();return}
   if(b.dataset.pp=='del')list.splice(i,1);else list[i]=tablePool(set);save();closePrePop();presetsUi()});

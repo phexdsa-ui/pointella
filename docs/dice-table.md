@@ -81,6 +81,14 @@ table's height, the game's "place" is held back to a little (so the head
 is not pushed under the left controls), and the dice keep clear of the
 buttons down the right side. A game without the tower is not turned.
 
+**Sets sideways** (Phex, 2026-12-18: "i meant the collision of the interface
+items ... dice sets maye should be sideways?"): on any wide table the dice
+sets run in a row along the top, right of the size bar, and the size bar
+has the left side to itself, centred below the row. Dice keep out from
+under the row, and a set's Save / 🎨 / 🗑 pop opens under its disc. On a
+turned tower table the dice are laid out beside the head at the start,
+never under it. Upright, the sets are a column down the left as before.
+
 ![Tower heads](mocks/dice/animal-heads.jpg)
 
 ## The apps' icons
