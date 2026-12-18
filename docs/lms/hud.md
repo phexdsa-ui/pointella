@@ -48,6 +48,12 @@ HUD measure itself afresh (its height set to the window's for one layout, then l
 parts again, on every resize, viewport resize and when a text field lets go (again after 50, 300 and
 700 ms while the keyboard slides away). Headless Chrome never shows the bug, so the test plays it by
 setting the short height itself; whether it is gone on the phone is open ([gaps](../gaps.md)).
+After PR 223 the phone still showed the discs cut off, so `relayout()` now also takes the HUD out of the
+page and back in one go (not while its text field has the focus), which makes the browser paint all of it.
+
+The test also plays the keyboard on its side twice (a fake `visualViewport` 170 px tall): the text field
+must sit above it with the whole chat in the strip, and after the keyboard the chat must be back at the
+bottom left with nothing overlapping.
 
 ## Pictures
 
