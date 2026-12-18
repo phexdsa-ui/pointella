@@ -196,6 +196,15 @@ and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
   newer records win, awake systems keep their own. A phone cannot read or
   change it (sealed with `SEAL_KEY`, as the match copies). Awake systems
   also go on through the match takeover of `lms-render.md`.
+- **While the server does not answer** (Phex, on a pill "Can't reach the
+  server, trying again" coming back every 2 s: "that needs a better
+  solution"): no pill. A dotted amber ring turns round 🌌, and the galaxy map
+  says "Offline · waking the galaxy server · 0:23" on a night pill (after two
+  minutes: "does not answer, still trying"). Retries back off: 2, 4, 8, then
+  every 15 s (a free server takes about a minute to wake). You play your
+  home offline meanwhile and go online by yourself when it answers
+  (**choice**: what you did offline stays offline). Battles and the Online
+  tab keep their messages.
 - Server env: `GALAXY_SEED` (default 1, 0: no galaxy), `EXPLORE=0`.
 - Messages: VERSION 11.11, RULES_VERSION 11. New: `galaxy`, `jump` (a cmd),
   `where` (people per system), `galcopy`, `want` with `galaxy`.
