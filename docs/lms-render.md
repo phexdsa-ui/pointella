@@ -39,6 +39,12 @@ played on, with the same seats, after about 2 seconds. After a crash up to 20
 seconds of play are lost. There is no database, and it works between hosts
 with the same key (Render to Oracle). How: the top of `server/lms/match.js`.
 
+The chill galaxy (`docs/lms/galaxy.md`) is kept the same way: phones hold a
+sealed copy of the whole galaxy (sleeping systems' records, where everybody
+is), and a server that knows less asks the first phone that has a newer one.
+`GALAXY_SEED` (default 1, 0: none) and `EXPLORE` (`0`: jumps only along lanes,
+for energy; the default is Phex's exploration phase) are optional env vars.
+
 A match can't go on when:
 
 - the rules changed (`RULES_VERSION`): release those when `/health` shows 0

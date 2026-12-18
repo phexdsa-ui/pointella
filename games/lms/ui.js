@@ -1152,7 +1152,8 @@ const DEV_URL = 'wss://pointella-lms-dev.onrender.com/lms';
 const SERVER = (() => {
   const asked = q.get('server');
   if (asked) { try { return /^wss?:$/.test(new URL(asked).protocol) ? asked : ''; } catch { return ''; } }
-  return q.has('online') && location.host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/lms` : q.has('dev') ? DEV_URL : TEST ? '' : SERVER_URL;
+  // ?galaxy: main's dev server, the released one has no galaxy yet
+  return q.has('online') && location.host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/lms` : q.has('dev') ? DEV_URL : TEST ? '' : q.has('galaxy') ? DEV_URL : SERVER_URL;
 })();
 // the newest version, not the released one: say so
 $('devMark').hidden = !(SERVER && new URL(SERVER).host === new URL(DEV_URL).host);
@@ -1173,6 +1174,8 @@ function openNet() {
       // the one chill world (Phex: "just join and be there"), when the server has it
       $('netChill').hidden = typeof conn?.chill !== 'function';
       // the shared link (?chill): straight in, with the name you had (or Player)
+      // ?galaxy with a server: into the galaxy online (step 2), where you were last or your arm's home
+      if (autoGalaxy && !net && typeof conn?.galaxy === 'function') { autoGalaxy = false; conn.galaxy(netName()); hint('Into the galaxy…', 3000); return; }
       if (autoChill && !net && typeof conn?.chill === 'function') { autoChill = false; conn.chill(netName()); $('netSay').textContent = 'Into the chill world…'; return; }
       // the shared match link (?match=25): straight into a quick match of that size
       if (autoMatch && !net) { netSize = autoMatch; showSizes(); conn.quick(netName(), autoMatch); autoMatch = 0; $('netSay').textContent = `Finding a match of ${netSize} a team…`; return; }
@@ -1183,6 +1186,7 @@ function openNet() {
       showMatches(matches);
     },
     onChat: (m) => { if (net) chat.message(m); },
+    onWhere: (here) => galView?.setPeople(here),
     onSeat(p, was) { if (net && g.phase === 'play' && p.id !== ME) chat.news(p.bot ? `${was.name} is gone, a bot plays on` : `${p.name} is in`, p.team); },
     onStart(n) {
       closeMenu();
@@ -1192,6 +1196,7 @@ function openNet() {
       closePick(); showGame(); showNet(); showTab('online');
       $('netSay').textContent = '';
       $('start').hidden = false; $('end').hidden = true;
+      if (n.sys !== null) galaxyIn(n);
     },
     onLost(why) { const was = net; conn = null; if (was) leaveMatch(); showMatches([]); netSay(why); } });
 }
@@ -1247,6 +1252,7 @@ $('roomLeave').addEventListener('click', () => { left = true; net?.leave(); });
 // (no menu); with no server it starts a chill world of your own. 👤 opens a card: your name (saved,
 // and online the server tells everyone) and the link, to share or copy.
 let autoChill = q.has('chill');
+let autoGalaxy = false;   // ?galaxy with a server (below)
 // Phex: "is there a direct entry to 25 player matches?": the page with ?match=25 (or 4, 10, 50) joins a
 // quick online match of that size as soon as the server answers, like ?chill; with no server it opens
 // the Setup at that size. A bare ?match, or a size the server doesn't take, is 25 (choice).
@@ -1398,7 +1404,7 @@ function versionLine(v, released = RELEASED) {
   if (!v) return `v${GAME_VERSION} · local copy`;
   return released ? `v${GAME_VERSION} · build ${v.build}` : `Preview · v${GAME_VERSION} · build ${v.build} · ${v.sha}${when}`;
 }
-let galaxy = null, galView = null, galHere = -1, verText = '';   // the galaxy (?galaxy, below) shows the version too
+let galaxy = null, galView = null, galHere = -1, verText = '', galaxyIn = () => {};   // the galaxy (?galaxy, below) shows the version too
 const showVersion = (v) => { const t = versionLine(v); $('verMark').textContent = t; $('verMark').classList.toggle('preview', /^Preview/.test(t)); verText = t; galView?.version(t); };
 showVersion(null);
 import(`../../version.js?t=${Date.now()}`).then(({ VERSION }) => showVersion(VERSION)).catch(() => {});
@@ -1416,7 +1422,7 @@ if (q.has('galaxy')) {
   const GK = [['gk-home', 'home', 'Your home system'], ['gk-whole', 'whole', 'The whole galaxy'],
     ['gk-route', 'target', 'Route: the lanes from home to the picked system'], ['gk-visit', 'teleport', 'Jump there: play the picked system']];
   for (const [id, icon, title] of GK) { const k = document.createElement('button'); k.className = 'pt-disc gk'; k.id = id; k.title = title; $('skills').appendChild(k); dotIcon(k, icon); }
-  const galButtons = () => { const p = galView.picked; $('gk-route').disabled = p < 0 || p === galView.home; $('gk-visit').disabled = p < 0; };
+  const galButtons = () => { const p = galView.picked; $('gk-route').disabled = p < 0 || p === galView.here; $('gk-visit').disabled = p < 0 || (!!net?.gal && p === galView.here); };
   // 🌌 toggles, and says which way (Phex: "the galaxy button has to toggle. clearly recognizeable. different symbol.
   // different color for insystem view and galaxy map"): in a system it shows the galaxy in lilac, on the galaxy map
   // the star system in amber, ringed amber
@@ -1429,11 +1435,22 @@ if (q.has('galaxy')) {
   $('gk-whole').addEventListener('click', () => galView.whole());
   $('gk-route').addEventListener('click', () => galView.showRoute());
   $('gk-visit').addEventListener('click', () => { const s = galaxy.systems[galView.picked]; if (!s) return;
+    // online (step 2): the jump goes to the server, which puts you in that system's match (Phex: "for now the
+    // server is in "exploration phase". meaning players can teleport anywhere as they like for free")
+    if (net?.gal) { const r = g.jump(ME, s.id); if (!r.ok) { hint(r.why, 3000); return; } closeGal(); hint(`Jumping to ${s.name}…`, 3000); return; }
     galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill'); $('start').hidden = true; g.begin(); running = true; updateTop(); updateSkills();
     hint(`${s.name}: ${s.heart ? 'the Heart' : s.zone === 'core' ? 'in the core' : 'a ' + s.zone + ' system'}`); });
   // a tap on the minimap goes back to the system you are in
   $('minimap').addEventListener('pointerdown', (e) => { if (galView.isOpen) { e.stopPropagation(); closeGal(); } }, true);
+  // online: you are where the server says (onStart), seen from your own arm
+  galaxyIn = (n) => {
+    if (n.gal.seed !== galaxy.seed) hint(`The server plays galaxy ${n.gal.seed}, this page shows ${galaxy.seed}`, 4000);
+    galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galHere = n.sys;
+    if (galView.isOpen) closeGal();
+    const s = galaxy.systems[n.sys]; if (s) hint(`${s.name}: ${s.heart ? 'the Heart' : s.zone === 'core' ? 'in the core' : 'a ' + s.zone + ' system'}`, 3000);
+  };
   galHere = galView.home; galView.version(verText); openGal();
+  if (SERVER) { autoGalaxy = true; setTimeout(openNet, 400); }   // a moment for a test page to put its made-up socket in
   // you start in your home system, playing: the start screen would cover 🌌 (Phex: "i cant hit the galaxy button")
   if (!$('start').hidden) { newGame(galaxy.systems[galHere].seed, false, teamSize, 'chill'); $('start').hidden = true; g.begin(); running = true; }
 }

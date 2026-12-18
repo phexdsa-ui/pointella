@@ -1442,7 +1442,7 @@ try {
   // Phex: "i need some serious battle animations (missilies, energy bursts, ...). especially the monsters.
   // in chill mode the monsters also need aid from "family". classic boss fights"
   {
-    check('a rules change: RULES_VERSION is 10 (the chill world grows)', RULES_VERSION === 10);
+    check('a rules change: RULES_VERSION is 11 (the galaxy: jump, a seat brings its bank)', RULES_VERSION === 11);
     const boss = (mode = 'chill') => {
       const g = createGame({ seed: 5, mode, players: [0, 1].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS })) });
       g.rocks.length = 0;

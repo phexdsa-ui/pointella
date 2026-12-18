@@ -5,9 +5,13 @@ a galaxy of 400 systems. The full plan, with everything Phex decided, is the
 Claude Doc "Chill galaxy plan". This page says what is built and repeats the
 rules the code follows.
 
-Code: `games/lms/galaxy.js` (the layout, no DOM; the server will build it
-too), `games/lms/galaxy-view.js` (the view), a hook in `ui.js` (`?galaxy`),
-the 🌌 icon in `icons.js`. Tests: `tests/test-lms-galaxy.html`.
+Code: `games/lms/galaxy.js` (the layout, no DOM; the server builds it too),
+`games/lms/galaxy-view.js` (the view), a hook in `ui.js` (`?galaxy`), the 🌌
+icon in `icons.js`; online (step 2): `games/lms/travel.js` (jump, carry,
+system records), `server/lms/galaxy.js` (what the galaxy remembers), hooks in
+`server/lms/match.js` and `games/lms/net.js`. Tests:
+`tests/test-lms-galaxy.html`, `tests/test-lms-galaxy-online.html`,
+`server/test/galaxy.test.js`.
 
 Each rule is marked **Phex** or **choice** (filled in while building; Phex
 has not confirmed it).
@@ -37,8 +41,9 @@ and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
 
 ## Build order
 
-1. **The galaxy and its view, offline** (this step, built).
-2. Online: a match per awake system, jumping along lanes, discovery.
+1. **The galaxy and its view, offline** (built).
+2. **Online**: a match per awake system, jumping, the galaxy on phones (built,
+   below). Discovery is still to come.
 3. Zones: the barriers, rare resources, the systems' variety in play.
 4. The core: ancient structures, battles, the threat level and the vault.
 5. Keeping it: sealed copies on phones.
@@ -138,6 +143,60 @@ and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
   keeps `?galaxy` on main's page (`server/live-site.sh`), so
   https://phexdsa-ui.github.io/pointella/games/lms.html?galaxy is the preview
   of main's galaxy (it was sent on to the released game, which has none).
+
+## Online (step 2)
+
+- **Phex**: one lockstep match per awake system, which sleeps after it
+  empties and keeps a record of its changes; a logged `jump` command; travel
+  C (lanes, crystal portals later); the galaxy kept as copies on phones.
+- **Phex** (2026-12-18): "for now the server is in "exploration phase".
+  meaning players can teleport anywhere as they like for free". So the
+  server starts with **explore on**: a jump goes to any system and costs
+  nothing. With `EXPLORE=0` (server env) jumps go one lane only and cost
+  energy: 20 plus 600 per galaxy unit of the lane, 33 to 134 (**choice**).
+  Every start message says which, so the page and the server agree.
+- **How you get in**: the page with `?galaxy` and a server joins the galaxy
+  at once (`{ t: 'galaxy' }`); on the published page `?galaxy` uses main's
+  dev server (the released one has no galaxy yet). With no server (`?test`)
+  it stays offline as in step 1.
+- **Where you land**: the system you were last in, else your arm's home. A
+  newcomer joins the team with the fewest people in the galaxy (**choice**)
+  and keeps it in every system (one arm per team, **Phex**).
+- **A system is a chill match** (`match.js`, `sys` its id): the star system
+  from its seed, no bots, seats come and go, the same 10-a-team map as the
+  chill world. The chill world itself stays as it was.
+- **Jump** (`g.jump(pid, system)`, `travel.js`): a rules command, logged
+  like the others, so every phone sees you leave. Your mothership and fleets
+  go whole (fleets out are called home), your own bank and treasures come
+  along (the seat in the next system takes them: `g.seat(pid, name, carry)`),
+  no timer, nothing charges (**choice**). The server moves your seat to that
+  system's match and wakes it if it slept. 🌌, pick a system, **Jump there**.
+- **Sleep**: a system with nobody in it for 60 s (`EMPTY_S`) sleeps. Its
+  **record** holds only what changed from its seed: the clock, structures
+  and convoys, team banks, how full each deposit is (about half a KB).
+  Monsters, pirates and items come fresh from the seed when it wakes, the
+  first raid at least 90 s later (**choice**). The clock stops while it
+  sleeps (**choice**). People who left keep their own bank in the galaxy's
+  list of people, for when they come back.
+- **Awake at once**: at most 24 systems (`MAX_AWAKE`, **choice**: each runs
+  its whole world every tick); a jump into a 25th is refused ("The galaxy is
+  busy"), and you stay where you are.
+- **The galaxy view online**: seen from your arm (your home ringed), "You"
+  at the system you are in, lanes counted from there, and a **mint ring of
+  dots with a number** round every system with people in it (**choice**:
+  mint). Jump there is off for the system you are in.
+- **Kept on phones** (**Phex**: "keep the galaxy as copies on phones"):
+  every 20 s two phones get a sealed copy of the whole galaxy (records,
+  awake systems as they are now, where everybody is and their banks), all
+  phones get one when the server is told to stop. The phone keeps it in
+  localStorage (`lms.galaxy.<host>`). A phone that holds a newer copy than
+  its server knows (a server that restarted knows nothing) is asked for it;
+  newer records win, awake systems keep their own. A phone cannot read or
+  change it (sealed with `SEAL_KEY`, as the match copies). Awake systems
+  also go on through the match takeover of `lms-render.md`.
+- Server env: `GALAXY_SEED` (default 1, 0: no galaxy), `EXPLORE=0`.
+- Messages: VERSION 11.11, RULES_VERSION 11. New: `galaxy`, `jump` (a cmd),
+  `where` (people per system), `galcopy`, `want` with `galaxy`.
 
 ## Later steps: what the plan holds
 
