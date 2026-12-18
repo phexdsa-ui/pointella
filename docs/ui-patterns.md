@@ -108,6 +108,10 @@ middle with `ui/center-rings.js`: see [rings.md](rings.md). They are sized
 in `vw` round the face, not round a spot on a map, so they don't use
 `ring.js` (**choice**).
 
+The ring and the arc stay in the game for now: they move to `ui/` (as
+`.pt-ring` / `.pt-arc` in `brand.css`) once a second page needs a ring round
+a spot (Phex picked "Keep them in the game for now", 2026-12-18).
+
 ### 4. A pill (`.pt-chip`, `.pt-toast`, `.pt-btn`)
 
 Words that belong to a control: the chat's tabs and Send (`.pt-chip`), the
