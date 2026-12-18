@@ -213,6 +213,15 @@ try {
     await until(() => L2.galView?.isOpen, 3000);
     L2.showVersion(B);
     check('the galaxy view shows it too (it has no start screen)', L2.galView.ver === L2.versionLine(B), L2.galView.ver);
+    { // where it is drawn: under the minimap, clear of the skills and the chat (Phex's phone: it was behind them)
+      const d2 = fr2.contentDocument, cv = d2.querySelector('#galaxy canvas');
+      const cx = cv.getContext('2d'), real = cx.fillText, said = [];
+      cx.fillText = function (t, x, y, ...r) { if (/Preview|build|abc1234/.test(t)) said.push([t, x, y]); return real.call(this, t, x, y, ...r); };
+      await until(() => said.length >= 2, 3000); cx.fillText = real;
+      const mm = d2.getElementById('minimap').getBoundingClientRect(), rects = ['skills', 'chatBar', 'chat'].map((id) => d2.getElementById(id).getBoundingClientRect()).filter((r) => r.width);
+      const ok = said.length >= 2 && said.slice(0, 2).every(([t, x, y]) => Math.abs(x - mm.right) < 1 && y > mm.bottom && rects.every((r) => y < r.top - 2 || y - 12 > r.bottom || x < r.left));
+      check('…under the minimap, right-aligned, clear of the skills and the chat', ok, JSON.stringify(said.slice(0, 2)) + ` mm ${mm.right | 0},${mm.bottom | 0}`);
+    }
     fr2.remove();
   }
   section('an upright phone: the buttons on the left stay one column (Phex: "any reason why the buttons are in 2 columns in portrait?")');
@@ -239,6 +248,9 @@ try {
     check('…and "No picture" takes it out again', !$('avPic').getAttribute('src') && !w.localStorage.getItem('lms.picture'));
     $('meName').value = 'Nova'; $('meSave').click(); await wait(50);
     check('a new name shows on the frame', $('avName').textContent === 'Nova', $('avName').textContent);
+    $('meName').value = 'Phex aka Demonstrator'; $('meSave').click(); await wait(80);
+    { const n = $('avName').getBoundingClientRect(), q = $('cam-help').getBoundingClientRect();
+      check('a long name stays clear of ? (cut short with …), as on Phex\'s phone', (n.right <= q.left + 1 || n.bottom <= q.top + 1) && $('avName').scrollWidth > $('avName').clientWidth, `${n.right | 0} ${q.left | 0}`); }
     if (oldName == null) w.localStorage.removeItem('lms.name'); else w.localStorage.setItem('lms.name', oldName);
     if (oldPic != null) w.localStorage.setItem('lms.picture', oldPic);
     const help = $('cam-help'); help.click(); await wait(100);

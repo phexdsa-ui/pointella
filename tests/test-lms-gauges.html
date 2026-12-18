@@ -77,6 +77,14 @@ try {
     const r = room();
     check(`${W}×${H}: between the avatar and the minimap, clear of their discs, one or two lines`, !r.bad.length && r.lines <= 2 && r.rows <= 2, `${r.bad.join(' ')} lines ${r.lines} scale ${r.scale.toFixed(2)}`);
   }
+  await size(fr, 844, 390);
+  check('844×390 (a phone on its side): one line, a little smaller rather than a line for energy alone', L.gauges.layout.lines === 1 && L.gauges.layout.scale >= 0.75, JSON.stringify(L.gauges.layout));
+  { // the numbers' font comes late and is wider (as on Phex's phone), before the next fit: still no counter alone on a line
+    const st = d.createElement('style'); st.textContent = '#gauges .gnum b { font-size: 26px !important; }'; d.head.append(st); await wait(80);
+    const tops = new Set([...d.querySelectorAll('#gauges .gg')].filter((el) => el.offsetParent).map((el) => Math.round(el.getBoundingClientRect().top)));
+    check('wider numbers before the next fit don\'t push a counter onto a line of its own', tops.size === L.gauges.layout.lines, `${tops.size} lines, layout ${L.gauges.layout.lines}`);
+    st.remove(); L.gauges.fit(); await wait(500);
+  }
   section('narrower: smaller, not taller');
   await size(fr, 915, 412); const wide = room();
   check('on its side there is room for one line at full size', wide.lines === 1 && wide.scale === 1, JSON.stringify(L.gauges.layout));

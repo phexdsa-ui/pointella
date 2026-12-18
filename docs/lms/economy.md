@@ -71,7 +71,9 @@ has not confirmed it).
   avatar and map and scales in size. it may wrap in two lines but not more.
   and when wrapping it doesnt get more space, it gets smaller animated"):
   one line or two, the block scales down with a transition instead of
-  growing. In a narrow room the numbers go under the ring (**choice**), which
+  growing. One line wins while it keeps at least 3/4 size (**choice**; Phex's
+  phone showed energy alone on a second line). The lines never wrap by
+  themselves, and the block is measured again once the font has loaded. In a narrow room the numbers go under the ring (**choice**), which
   lets them stay bigger. In a battle only the ships show, under the clock and
   the teams.
 - Holds show as a ring round a
