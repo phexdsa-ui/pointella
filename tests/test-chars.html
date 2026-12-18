@@ -23,6 +23,7 @@ import { PARAMS } from '../src/face/params.js';
 import expression from '../src/plugins/expression.js';
 import life from '../src/chars/life.js';
 import heroine, { data as heroineData } from '../src/chars/cast/heroine.js';
+import heroMeta, { data as heroData } from '../src/chars/cast/hero.js';
 import { createChecks, tap, drag, until, wait, safeCapture } from './test-touch.js';
 
 const t = createChecks(document.getElementById('out'));
@@ -57,6 +58,16 @@ for (let i = 0; i < hero.count; i++) {
 }
 t.check('heroine: rigged lids, irises, brows, jaw, mouth line, head', lids > 30 && irises > 30 && brows > 30 && jaw > 300 && corners > 30 && head > 20000);
 t.check('heroine: the nose is inside the dots', heroine.nose.every((v, i) => v > heroine.pack.min[i] && v < heroine.pack.max[i]));
+
+t.section('the hero, baked');
+const him = decode({ ...heroMeta.pack, data: heroData });
+t.check('hero: over 100 000 dots', him.count > 100000);
+t.check('hero: credits the model and its licence', heroMeta.credit.by === 'Imagigoo' && heroMeta.credit.licence === 'CC BY 4.0' && /^https:\/\/sketchfab\.com\//.test(heroMeta.credit.url));
+const hk = [0, 0, 0]; for (let i = 0; i < him.count; i++) hk[Math.min(2, him.kind[i * 2])]++;
+t.check('hero: has skin and armour, short hair, his suit\'s lights and lines', hk.every((k) => k > 1000));
+let hl = 0, hj = 0, hh = 0; for (let i = 0; i < him.count; i++) { const r = him.rig.subarray(i * 4, i * 4 + 4); if (r[1] > 0.5 && r[1] < 1.5) hl++; if (r[0] > 0.5) hj++; if (r[3] > 0.9) hh++; }
+t.check('hero: rigged lids, jaw, head', hl > 30 && hj > 300 && hh > 20000);
+t.check('hero: his own lines to say', heroMeta.say.length >= 3 && heroMeta.say.every((l) => !heroine.say.includes(l)));
 
 // ---- the pose ----
 t.section('pose: face parameters to the renderer');
@@ -171,6 +182,16 @@ t.check('tap Talk: the line goes when she is done', await until(() => !line.clas
   const dist0 = c.view.dist;
   cv.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -300, bubbles: true, cancelable: true }));
   t.check('wheel: zooms in', c.view.dist < dist0);
+  // the cast: Hero swaps him in, Heroine brings her back
+  const castBtn = (n) => [...d.querySelectorAll('#cast button')].find((b) => b.dataset.cast === n);
+  t.check('cast: a button for each', !!castBtn('heroine') && !!castBtn('hero'));
+  await tap(castBtn('hero'));
+  t.check('tap Hero: he loads and is drawn', await until(() => w.__chars !== c && w.__chars.count === him.count && w.__chars.frames > 3, 30000));
+  t.check('tap Hero: his credit shows', /Imagigoo/.test(d.getElementById('credit').textContent) && castBtn('hero').classList.contains('primary'));
+  await tap(d.getElementById('talk'));
+  t.check('tap Talk: he says one of his lines', await until(() => line.classList.contains('on') && heroMeta.say.includes(line.textContent), 3000));
+  await tap(castBtn('heroine'));
+  t.check('tap Heroine: she is back', await until(() => w.__chars.count === hero.count && /razzaaqfarhan69/.test(d.getElementById('credit').textContent), 30000));
   t.check('page: no errors', !(w.__pageErrors?.length));
 }
 frame.src = 'about:blank';

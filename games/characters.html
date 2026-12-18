@@ -37,7 +37,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: non
 // The characters page. ?cast=heroine picks one; tests drive it through
 // window.__chars (the character, see src/chars/character.js).
 import { createCharacter } from '../src/chars/character.js';
-const CAST = ['heroine'];
+const CAST = ['heroine', 'hero'];
 const MOODS = [['neutral', 'Calm', 'sky'], ['joy', 'Joy', 'mint'], ['anger', 'Angry', 'coral'], ['surprise', 'Surprised', 'amber'], ['sadness', 'Sad', 'peri']];
 const $ = (id) => document.getElementById(id);
 const canvas = $('gl');

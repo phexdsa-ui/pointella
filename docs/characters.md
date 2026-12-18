@@ -1,6 +1,7 @@
 # Characters in dots
 
-Full characters (head and shoulders, hair, armour, glowing tech) drawn as lit
+Full characters (head and shoulders, hair, armour, glowing tech), a heroine
+and a hero, drawn as lit
 dots, that blink, look round, talk and take moods. Page:
 [games/characters.html](../games/characters.html). Code: `src/chars/`. Tests:
 [tests/test-chars.html](../tests/test-chars.html).
@@ -82,7 +83,7 @@ lifts the mouth line's corners; breathing lifts everything a little.
 | Name | Model | State |
 | --- | --- | --- |
 | Heroine | "Sci-fi female armor" by razzaaqfarhan69, CC BY 4.0 | In the app. |
-| Hero | "Male Sitting Pose" by Imagigoo, CC BY 4.0 | Not in the repo: its material is named after another artist's game soldier, so it may be a copy of someone else's model. Waits on that check (docs/gaps.md). |
+| Hero | "Male Sitting Pose" by Imagigoo, CC BY 4.0 | In the app (arms lowered from the T-pose, his suit's own orange lights). Its material names another artist's "vanguard soldier"; Phex: "there are thausand vanguard soldiers..." and chose to add him with the credit (2026-12-18). If the original artist objects, he comes out. |
 
 Models Phex sent that were left out: a uniform girl (an anime schoolgirl
 look), an alien woman (Sketchfab Standard licence, not allowed in an open
