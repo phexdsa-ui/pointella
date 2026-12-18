@@ -109,10 +109,12 @@ export function createGauges(box) {
     box.classList.toggle('under', best.under);
     if (best.lines === 2) for (const el of shown.slice(best.at)) rows[1].append(el);
     inner.style.width = best.width + 2 + 'px';
-    const s = Math.max(0.3, best.scale), x = (R.w - best.width * s) / 2;
+    const s = best.scale, x = (R.w - best.width * s) / 2;   // no floor: a floor let big numbers run onto the minimap on a small phone
     inner.style.transform = `translateX(${x.toFixed(1)}px) scale(${s.toFixed(3)})`;
     layout = { lines: best.lines, scale: s, under: best.under };
   }
+  // the top bar can grow after the first fit (Old files · reload, ui/fresh.js; the teams): fit again then
+  if (typeof ResizeObserver === 'function') { const top = document.getElementById('top'); if (top) new ResizeObserver(() => requestAnimationFrame(fit)).observe(top); }
   document.fonts?.ready.then(() => fit());   // the numbers' font may come after the first fit: measure again
   document.fonts?.addEventListener?.('loadingdone', () => fit());
   addEventListener('resize', () => requestAnimationFrame(fit));
