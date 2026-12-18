@@ -30,7 +30,7 @@ const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
 const show = document.getElementById('show');
 const keep = new URLSearchParams(location.search).has('keep');
-const links = () => [...document.querySelectorAll('link[rel="stylesheet"]')].filter((l) => l.href.endsWith('/ui/brand.css'));
+const links = () => [...document.querySelectorAll('link[rel="stylesheet"]')].filter((l) => /\/ui\/brand\.css(\?v=\d+)?$/.test(l.href));
 
 section('stylesheet');
 await addBrandStyle();
@@ -164,7 +164,7 @@ if (home) {
   const w = frame.contentWindow;
   const hs = (el, pseudo) => w.getComputedStyle(el, pseudo);
   await w.document.fonts.ready;
-  check('it links ui/brand.css', !!home.querySelector('link[href="ui/brand.css"]'));
+  check('it links ui/brand.css', !!home.querySelector('link[href^="ui/brand.css"]'));
   check('its ground is night-900', hs(home.body).backgroundColor === rgb(c['night-900']));
   check('its text is Fredoka in ink', hs(home.body).fontFamily.includes('Fredoka') && hs(home.body).color === rgb(c.ink));
   check('the name in the menu is Bungee', hs(home.querySelector('#nav .brand')).fontFamily.includes('Bungee'));
@@ -255,7 +255,7 @@ section('the mini-games');
 
 section('the floater page');
 const overlay = await (await fetch('../overlay.html')).text();
-check('overlay.html links ui/brand.css (fonts and tokens for its bubbles)', overlay.includes('href="ui/brand.css"'));
+check('overlay.html links ui/brand.css (fonts and tokens for its bubbles)', /href="ui\/brand\.css(\?v=\d+)?"/.test(overlay));
 // the bubble's look is shared with the standalone apps (ui/update-bubble.css)
 const bubbleCss = await (await fetch('../ui/update-bubble.css')).text();
 check('its update bubble speaks in the brand font (ui/update-bubble.css, linked)', overlay.includes('href="ui/update-bubble.css"') && /\.ub \{[^}]*var\(--font-text/.test(bubbleCss));

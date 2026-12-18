@@ -31,36 +31,40 @@ const { check, section } = t;
 const root = new URL('../', import.meta.url).href;
 
 section('the stamp (ui/stamp.js)');
-const js = [
-  "import { a } from './a.js';",
-  'export { b } from "../ui/b.js";',
-  "import './side.js';",
+// Written with % for the dot: the published copy of this page is stamped too,
+// and its examples must stay as they are.
+const D = (x) => x.replace(/%(m?js|css)\b/g, '.$1');
+const js = D([
+  "import { a } from './a%js';",
+  'export { b } from "../ui/b%js";',
+  "import './side%js';",
   "import * as THREE from 'three';",
-  "import { x } from 'https://cdn.example/x.js';",
-  "const m = await import('./later.js');",
-  'const c = await import(`../cast/${name}.js`);',
-  'const v = await import(`./version.js?t=${Date.now()}`);',
+  "import { x } from 'https://cdn.example/x%js';",
+  "const m = await import('./later%js');",
+  'const c = await import(`../cast/${name}%js`);',
+  'const v = await import(`./version%js?t=${Date.now()}`);',
   'const p = await import(url);',
-  "const css = new URL('./brand.css', import.meta.url);",
+  "const css = new URL('./brand%css', import.meta.url);",
   "const page = new URL('games/dice.html', location.href);",
-].join('\n');
-const s = stampText(js, 231).text.split('\n');
-check('a static import gets ?v=<build>', s[0] === "import { a } from './a.js?v=231';", s[0]);
-check('... an export from, in double quotes too', s[1] === 'export { b } from "../ui/b.js?v=231";', s[1]);
-check('... an import for its side effects', s[2] === "import './side.js?v=231';", s[2]);
+].join('\n'));
+const P = (x) => x.replace(/\.(m?js|css)\b/g, '%$1'); // back to % to compare
+const s = P(stampText(js, 231).text).split('\n');
+check('a static import gets ?v=<build>', s[0] === "import { a } from './a%js?v=231';", s[0]);
+check('... an export from, in double quotes too', s[1] === 'export { b } from "../ui/b%js?v=231";', s[1]);
+check('... an import for its side effects', s[2] === "import './side%js?v=231';", s[2]);
 check('a bare name (from the import map) stays', s[3] === "import * as THREE from 'three';");
-check('a URL to another site stays', s[4].endsWith("'https://cdn.example/x.js';"));
-check('import(\'./later.js\') gets it', s[5].includes("import('./later.js?v=231')"), s[5]);
-check('... and a template that ends in .js', s[6].includes('import(`../cast/${name}.js?v=231`)'), s[6]);
-check('a URL that already has a query (version.js?t=) stays', s[7] === 'const v = await import(`./version.js?t=${Date.now()}`);', s[7]);
+check('a URL to another site stays', s[4].endsWith("'https://cdn.example/x%js';"));
+check('import(\'./later.js\') gets it', s[5].includes("import('./later%js?v=231')"), s[5]);
+check('... and a template that ends in .js', s[6].includes('import(`../cast/${name}%js?v=231`)'), s[6]);
+check('a URL that already has a query (version.js?t=) stays', s[7] === 'const v = await import(`./version%js?t=${Date.now()}`);', s[7]);
 check('an import of a variable stays', s[8] === 'const p = await import(url);');
-check('new URL(\'./brand.css\', import.meta.url) gets it', s[9].includes("new URL('./brand.css?v=231', import.meta.url)"), s[9]);
+check('new URL(\'./brand.css\', import.meta.url) gets it', s[9].includes("new URL('./brand%css?v=231', import.meta.url)"), s[9]);
 check('a page link stays (pages load fresh themselves)', s[10] === "const page = new URL('games/dice.html', location.href);");
 check('stamping twice changes nothing', stampText(stampText(js, 231).text, 231).text === stampText(js, 231).text);
-const html = '<script src="../test-errors.js"><\/script>\n<link rel="stylesheet" href="ui/brand.css">\n<script type="module" src="lms/ui.js"><\/script>\n<a href="games/lms.html">x</a>\n<img src="thumbs/a.jpg">\n<script src="https://x.test/y.js"><\/script>';
-const h = stampText(html, 9, 'html').text.split('\n');
-check('<script src> and <link href> of a page get it', h[0] === '<script src="../test-errors.js?v=9"><\/script>' && h[1].includes('href="ui/brand.css?v=9"') && h[2].includes('src="lms/ui.js?v=9"'), h.slice(0, 3).join(' '));
-check('links, pictures and other sites stay', h[3] === '<a href="games/lms.html">x</a>' && h[4] === '<img src="thumbs/a.jpg">' && h[5].includes('"https://x.test/y.js"'));
+const html = D('<script src="../test-errors%js"><\/script>\n<link rel="stylesheet" href="ui/brand%css">\n<script type="module" src="lms/ui%js"><\/script>\n<a href="games/lms.html">x</a>\n<img src="thumbs/a.jpg">\n<script src="https://x.test/y%js"><\/script>');
+const h = P(stampText(html, 9, 'html').text).split('\n');
+check('<script src> and <link href> of a page get it', h[0] === '<script src="../test-errors%js?v=9"><\/script>' && h[1].includes('href="ui/brand%css?v=9"') && h[2].includes('src="lms/ui%js?v=9"'), h.slice(0, 3).join(' '));
+check('links, pictures and other sites stay', h[3] === '<a href="games/lms.html">x</a>' && h[4] === '<img src="thumbs/a.jpg">' && h[5].includes('"https://x.test/y%js"'));
 
 section('the real pages, stamped');
 const REAL = ['index.html', 'games/lms.html', 'games/dice.html', 'games/lms/ui.js', 'ui/brand.js', 'tests/test-fresh.html'];
