@@ -8,7 +8,8 @@
 //
 //   dotIcon(button, 'teleport')  puts a <canvas class="di"> in the button (its
 //                                text glyph goes), sets data-icon; again with
-//                                another key just changes the icon
+//                                another key just changes the icon, with the
+//                                same key does nothing (fine to call every frame)
 //   SHAPES                       the icons: key -> { name, col, draw, moves }
 //
 // One loop draws every icon on the page at 15 frames a second, and skips the
@@ -203,6 +204,7 @@ const watch = typeof IntersectionObserver === 'function' ? new IntersectionObser
 export function dotIcon(el, key) {
   if (!SHAPES[key]) throw new Error(`no dot icon "${key}"`);
   let cv = el.querySelector(':scope > canvas.di');
+  if (cv && el.dataset.icon === key && cv.dataset.icon === key && live.has(cv)) return cv;   // the same icon: nothing to do (cheap every frame)
   if (!cv) {
     for (const n of [...el.childNodes]) if (n.nodeType === 3 && n.textContent.trim()) n.remove();   // the old text glyph goes
     cv = document.createElement('canvas'); cv.className = 'di'; cv.setAttribute('aria-hidden', 'true');

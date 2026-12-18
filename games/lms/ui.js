@@ -33,6 +33,7 @@ import { MONSTER_COLOUR } from './monsters.js';
 import { drawSystemMini } from './stars.js';
 import { createHud, hudAudit } from './hud.js';
 import { KIND_COLOUR } from './build-view.js';
+import { ringDisc, addHalo, keepOn, drawHalo, FLEET_HALO, BUILD_HALO } from './ring.js';
 import { STRUCT, STRUCT_IDS } from './build.js';
 import { buildGalaxy } from './galaxy.js';
 import { createGalaxyView } from './galaxy-view.js';
@@ -224,7 +225,7 @@ function updateSide() {
     disc.classList.toggle('empty', f.ships <= 0);
     disc.dataset.state = f.retreat > 0 ? 'retreat' : f.battle ? 'battle' : f.state;
     const ic = disc.querySelector('.ic');
-    if (ic.dataset.icon !== f.type) dotIcon(ic, f.type);
+    dotIcon(ic, f.type);
     disc.querySelector('.n').textContent = f.ships;
     disc.classList.toggle('fast', g.T < f.boostUntil);
     const word = f.retreat > 0 ? `retreat ${f.retreat.toFixed(1)} s` : f.battle && f.state === 'home' ? 'defend' : STATE_WORD[f.state];
@@ -255,7 +256,7 @@ $('all').addEventListener('click', () => {
 // ✓ in the group (or not), 🎯 send just this one (then tap the map), ⌂ fly
 // home, ⤺ retreat, ⚡ speed up, and at home the next ship type. A tap on the
 // map closes it (and still gives the order). ✕ closes it too.
-const RING_R = 66, OUTER_R = 128;
+const RING_R = FLEET_HALO.r, OUTER_R = 128;   // hud.css #fring: --R, --R2
 let ringFid = null, typesOpen = false;
 // the outer ring of ship types, fanned out round the type disc; the fleet's own type lit
 function toggleTypes(f) {
@@ -267,10 +268,8 @@ function toggleTypes(f) {
   const a0 = Math.atan2(Number(tb.style.getPropertyValue('--y')), Number(tb.style.getPropertyValue('--x')));
   TYPE_IDS.forEach((id, i) => {
     const a = a0 + (i - (TYPE_IDS.length - 1) / 2) * 0.44;
-    const b = document.createElement('button');
-    b.className = 'pt-disc outer'; b.dataset.type = id; b.title = `${TYPES[id].name}: ${TYPES[id].about}`;
-    b.style.setProperty('--x', Math.cos(a).toFixed(3)); b.style.setProperty('--y', Math.sin(a).toFixed(3));
-    b.style.animationDelay = `${i * 30}ms`;
+    const b = ringDisc(i, TYPE_IDS.length, { a, cls: 'outer', step: 30 });
+    b.dataset.type = id; b.title = `${TYPES[id].name}: ${TYPES[id].about}`;
     b.innerHTML = `<span>${TYPES[id].name}</span>`;
     b.classList.toggle('on', id === f.type);
     dotIcon(b, id);
@@ -317,15 +316,12 @@ function openRing(f) {
   ringFid = f.id; typesOpen = false;
   const box = $('fring');
   box.replaceChildren();
-  const halo = document.createElement('canvas'); halo.className = 'halo'; box.append(halo);
+  addHalo(box);
   const mid = document.createElement('div'); mid.className = 'mid'; box.append(mid);
   const items = ringItems(f);
   items.forEach((it, i) => {
-    const a = -Math.PI / 2 + i / items.length * Math.PI * 2;
-    const b = document.createElement('button');
-    b.className = 'pt-disc'; b.dataset.id = it.id;
-    b.style.setProperty('--x', Math.cos(a).toFixed(3)); b.style.setProperty('--y', Math.sin(a).toFixed(3));
-    b.style.animationDelay = `${i * 25}ms`;
+    const b = ringDisc(i, items.length);
+    b.dataset.id = it.id;
     b.innerHTML = '<span></span>';
     b.addEventListener('click', (e) => { e.stopPropagation(); const now = ringItems(g.F(ringFid)).find((x) => x.id === it.id); if (now && !now.off) now.run(); updateRing(); });
     box.append(b);
@@ -341,31 +337,16 @@ function updateRing(t = 0) {
   for (const it of ringItems(f)) {
     const b = box.querySelector(`[data-id="${it.id}"]`);
     if (!b) continue;
-    if (b.dataset.icon !== it.icon) dotIcon(b, it.icon);
+    dotIcon(b, it.icon);
     b.querySelector('span').textContent = it.label;
     b.disabled = !!it.off; b.classList.toggle('on', !!it.on);
   }
   box.querySelector('.mid').textContent = String(f.idx + 1);
   // round the fleet, kept on the screen
   if (typesOpen && (f.state !== 'home' || f.battle)) toggleTypes(f);
-  const p = view.toScreen(f.x, f.y), m = (typesOpen ? OUTER_R : RING_R) + 34, W = innerWidth, H = innerHeight;
-  box.style.left = `${Math.max(m, Math.min(W - m - 70, p.x))}px`;
-  box.style.top = `${Math.max(m, Math.min(H - m, p.y))}px`;
+  keepOn(box, view.toScreen(f.x, f.y), { all: (typesOpen ? OUTER_R : RING_R) + 34, right: 70 });   // clear of the fleets
   // the halo: a dark disc with dots drifting round, like the floater's
-  const c = box.querySelector('.halo'), dpr = Math.min(2, devicePixelRatio || 1), S = 2 * (RING_R + 40);
-  if (c.width !== Math.round(S * dpr)) { c.width = c.height = Math.round(S * dpr); }
-  const x = c.getContext('2d');
-  x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, S, S);
-  const gr = x.createRadialGradient(S / 2, S / 2, 10, S / 2, S / 2, S / 2);
-  gr.addColorStop(0, 'rgba(5,7,15,0.82)'); gr.addColorStop(0.75, 'rgba(5,7,15,0.6)'); gr.addColorStop(1, 'rgba(5,7,15,0)');
-  x.fillStyle = gr; x.beginPath(); x.arc(S / 2, S / 2, S / 2, 0, 7); x.fill();
-  x.fillStyle = MC.dot;
-  for (let i = 0; i < 40; i++) {
-    const a = i / 40 * Math.PI * 2 + t * (i % 2 ? 0.25 : -0.18), r = RING_R * (i % 3 === 0 ? 0.55 : 1.42) + Math.sin(t * 1.3 + i) * 3;
-    x.globalAlpha = 0.35 + 0.25 * Math.sin(t * 2 + i * 1.7);
-    x.beginPath(); x.arc(S / 2 + Math.cos(a) * r, S / 2 + Math.sin(a) * r, 1.3, 0, 7); x.fill();
-  }
-  x.globalAlpha = 1;
+  drawHalo(box.querySelector('.halo'), t, FLEET_HALO);
 }
 
 // ---------- skills ----------
@@ -378,7 +359,7 @@ function setMode(m, text) {
 // build by pressing the element in the mid process"). 🛠, then touch the map: a ring of the structures opens round that
 // spot, each with its cost in dots; a pick shows it in the middle and its outline on the spot; pressing the middle
 // builds it (a convoy brings it: "to build you need to wait for a convoy"). Another touch moves the ring there.
-const BRING_R = 92, RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color['mood-sky'], gas: BRAND.color['mood-lilac'] };
+const BRING_R = BUILD_HALO.r, RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color['mood-sky'], gas: BRAND.color['mood-lilac'] };
 let buildKind = null, buildAt = null;
 const payer = (kind) => (STRUCT[kind].one ? g.eco.bank(g.P(ME)) : g.P(ME));
 const canPay = (kind) => Object.entries(STRUCT[kind].cost).every(([r, n]) => (payer(kind)[r] ?? 0) >= n);
@@ -405,12 +386,11 @@ function openBuild(w) {
   const box = $('bring');
   if (!box.hidden) { updateBuild(); return; }   // already open: it moves to the new spot, the pick stays
   box.replaceChildren();
-  const halo = document.createElement('canvas'); halo.className = 'halo'; box.append(halo);
+  addHalo(box);
   STRUCT_IDS.forEach((k, i) => {
-    const K = STRUCT[k], a = -Math.PI / 2 + i / STRUCT_IDS.length * Math.PI * 2, b = document.createElement('button');
-    b.className = 'pt-disc'; b.dataset.kind = k; b.title = `${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}`;
-    b.style.setProperty('--x', Math.cos(a).toFixed(3)); b.style.setProperty('--y', Math.sin(a).toFixed(3)); b.style.setProperty('--k', KIND_COLOUR[k]);
-    b.style.animationDelay = `${i * 25}ms`;
+    const K = STRUCT[k], b = ringDisc(i, STRUCT_IDS.length);
+    b.dataset.kind = k; b.title = `${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}`;
+    b.style.setProperty('--k', KIND_COLOUR[k]);
     const c = document.createElement('span'); c.className = 'cost'; b.append(c);
     dotIcon(b, `st-${k}`);
     const sg = document.createElement('span'); sg.className = 'sign'; b.append(sg); dotIcon(sg, 'nope');
@@ -452,35 +432,18 @@ function updateBuild(t = performance.now() / 1000) {
   const mid = box.querySelector('.mid'), st = buildKind ? buildState(buildKind) : null;
   if (buildKind && mid.dataset.icon !== `st-${buildKind}`) { dotIcon(mid, `st-${buildKind}`); mid.style.setProperty('--k', KIND_COLOUR[buildKind]); }
   const sign = mid.querySelector('.sign');
-  if (st?.s === 'wait' && sign.dataset.icon !== 'wait') dotIcon(sign, 'wait');
-  if (st?.s === 'nope' && sign.dataset.icon !== 'nope') dotIcon(sign, 'nope');
+  if (st?.s === 'wait' || st?.s === 'nope') dotIcon(sign, st.s);
   for (const s of ['go', 'short', 'nope', 'wait']) mid.classList.toggle(s, st?.s === s);
   const why = st?.s === 'nope';
   // round the spot, kept on the screen
-  const p = view.toScreen(buildAt.x, buildAt.y), m = BRING_R + 40, W = innerWidth, H = innerHeight;
-  const sx = Math.max(m, Math.min(W - m, p.x)), sy = Math.max(m, Math.min(H - m, p.y));
-  box.style.left = `${sx}px`; box.style.top = `${sy}px`;
+  const p = view.toScreen(buildAt.x, buildAt.y), at = keepOn(box, p, BRING_R + 40);
   // the halo: a dark disc with drifting dots, and the picked structure's outline on the spot (red where it can't go)
-  const c = box.querySelector('.halo'), dpr = Math.min(2, devicePixelRatio || 1), S = 300;
-  if (c.width !== Math.round(S * dpr)) { c.width = c.height = Math.round(S * dpr); }
-  const x = c.getContext('2d');
-  x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, S, S);
-  const gr = x.createRadialGradient(S / 2, S / 2, 10, S / 2, S / 2, S / 2);
-  gr.addColorStop(0, 'rgba(5,7,15,0.55)'); gr.addColorStop(0.7, 'rgba(5,7,15,0.5)'); gr.addColorStop(1, 'rgba(5,7,15,0)');
-  x.fillStyle = gr; x.beginPath(); x.arc(S / 2, S / 2, S / 2, 0, 7); x.fill();
-  if (buildKind) {
-    const r = Math.max(12, STRUCT[buildKind].r * view.cam.z), cx = S / 2 + (p.x - sx), cy = S / 2 + (p.y - sy);
+  const outline = buildKind && ((x, S) => {
+    const r = Math.max(12, STRUCT[buildKind].r * view.cam.z), cx = S / 2 + (p.x - at.x), cy = S / 2 + (p.y - at.y);
     x.fillStyle = why ? BRAND.color['mood-coral'] : KIND_COLOUR[buildKind];
     for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2 + t * 0.6; x.globalAlpha = 0.45 + 0.4 * ((i + Math.floor(t * 6)) % 4 === 0); x.beginPath(); x.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1.8, 0, 7); x.fill(); }
-    x.globalAlpha = 1;
-  }
-  x.fillStyle = MC.dot;
-  for (let i = 0; i < 44; i++) {
-    const a = i / 44 * Math.PI * 2 + t * (i % 2 ? 0.2 : -0.15), r = BRING_R * (i % 3 === 0 ? 0.62 : 1.38) + Math.sin(t * 1.3 + i) * 3;
-    x.globalAlpha = 0.3 + 0.2 * Math.sin(t * 2 + i * 1.7);
-    x.beginPath(); x.arc(S / 2 + Math.cos(a) * r, S / 2 + Math.sin(a) * r, 1.3, 0, 7); x.fill();
-  }
-  x.globalAlpha = 1;
+  });
+  drawHalo(box.querySelector('.halo'), t, { ...BUILD_HALO, under: outline || null });
 }
 $('sk-teleport').addEventListener('click', () => {
   const p = g.P(ME);
