@@ -35,7 +35,9 @@ export const PIRATE = Object.freeze({
   stay: 300,        // then they go home
 });
 
-export function createPirates(g, { R, rand, newId, ev, TYPES, RULES }) {
+// play (zones.js): the galaxy system's zone: raids more often (pirates), none (0), more in each (raidN)
+export function createPirates(g, { R, rand, newId, ev, TYPES, RULES, play = null }) {
+  const often = play?.pirates ?? 1;
   g.pirates = [];
   g.pirateAt = PIRATE.first;
   const byId = (id) => g.pirates.find((p) => p.id === id);
@@ -44,7 +46,7 @@ export function createPirates(g, { R, rand, newId, ev, TYPES, RULES }) {
   const hunters = () => g.fleets.filter((f) => f.ships > 0 && f.state !== 'home' && f.state !== 'battle' && !g.P(f.owner).away);
 
   function raid() {
-    const n = Math.min(PIRATE.n, PIRATE.max - g.pirates.length);
+    const n = Math.min(PIRATE.n + (play?.raidN ?? 0), PIRATE.max - g.pirates.length);
     const a = rand() * Math.PI * 2;
     for (let k = 0; k < n; k++) {
       const b = a + (k - (n - 1) / 2) * 0.08, r = R - 250;
@@ -77,9 +79,9 @@ export function createPirates(g, { R, rand, newId, ev, TYPES, RULES }) {
   return {
     p: byId,
     tick(dt) {
-      if (g.T >= g.pirateAt) {
+      if (often && g.T >= g.pirateAt) {   // the rim: no raids (Phex's plan: "safe")
         if (prey().length && g.pirates.length < PIRATE.max) raid();
-        g.pirateAt = g.T + PIRATE.every * (0.75 + rand() * 0.5);
+        g.pirateAt = g.T + PIRATE.every / often * (0.75 + rand() * 0.5);
       }
       const hunt = hunters();
       for (const p of [...g.pirates]) {

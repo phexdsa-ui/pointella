@@ -30,7 +30,7 @@ export const jumpCost = (gal, from, to, explore = false) => {
   return Math.round(JUMP.base + JUMP.perUnit * Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)));
 };
 
-const RES = ['ore', 'ice', 'gas', 'energy'];
+const RES = ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter'];
 export const carryOf = (p) => ({ ...Object.fromEntries(RES.map((k) => [k, Math.floor(p[k] ?? 0)])), treasures: p.treasures ?? 0, found: { ...(p.found ?? {}) } });
 
 // A carry from the network or a copy, rebuilt: only numbers that can be

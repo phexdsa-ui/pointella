@@ -43,8 +43,9 @@ try {
   section('deposits from the seed');
   {
     const a = chillGame(5), b = chillGame(5), c = chillGame(6);
-    const kinds = (g) => RES.map((k) => g.deposits.filter((d) => d.kind === k).length);
+    const kinds = (g) => RES.slice(0, 4).map((k) => g.deposits.filter((d) => d.kind === k).length);
     check(`a chill game has deposits of all four kinds (${kinds(a).join(' / ')})`, kinds(a).every((n) => n > 0), kinds(a));
+    check('the plain chill world has no crystal or antimatter (those are the galaxy\'s: test-lms-zones)', !a.deposits.some((d) => d.kind === 'crystal' || d.kind === 'antimatter'));
     check('the same seed gives the same deposits', JSON.stringify(a.deposits) === JSON.stringify(b.deposits));
     check('another seed puts the belt ore elsewhere', JSON.stringify(a.deposits.filter((d) => d.belt)) !== JSON.stringify(c.deposits.filter((d) => d.belt)));
     check('ore sits in the belt, ice on moons, gas at the ringed planet, energy by the sun and on the comet',
@@ -200,7 +201,7 @@ try {
   safeCapture(win);
   await until(() => doc.querySelectorAll('#gauges [data-res]').length === 4, 3000);
   const pills = [...doc.querySelectorAll('#gauges [data-res]')];
-  check('the top shows the banks: four counters, ore, ice, gas, energy', pills.map((x) => x.dataset.res).join() === RES.join() && pills.every((x) => x.offsetParent));
+  check('the top shows the banks: four counters, ore, ice, gas, energy', pills.map((x) => x.dataset.res).join() === RES.slice(0, 4).join() && pills.every((x) => x.offsetParent));
   check('the energy counter shows yours, the team\'s under it', Math.abs(+pills[3].querySelector('b').textContent - me.energy) < 2 && Math.abs(+pills[3].querySelector('small').textContent - g.eco.bank(me).energy) < 2, pills[3].textContent);
   // a tap on a deposit sends the selected fleet to mine it
   const dep = g.deposits.filter((d) => d.kind === 'ore').sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];

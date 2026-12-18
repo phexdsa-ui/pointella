@@ -1,0 +1,125 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing galaxy zones test</title>
+<!--
+  The chill galaxy, step 3a (docs/lms/galaxy.md › Zones in play): a system's zone and special change
+  its world (games/lms/zones.js): monsters, pirates, crystal and antimatter. Then the page: the galaxy
+  map says what a system holds, Jump there plays it with its zone, a tap on crystal mines it.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  iframe { width: 800px; height: 400px; border: 0; display: block; position: fixed; top: 0; left: 0; z-index: 1; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 408px 0 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createGame, RULES_VERSION } from '../games/lms/rules.js';
+import { buildGalaxy } from '../games/lms/galaxy.js';
+import { playOf, dangerOf, ZONE_PLAY } from '../games/lms/zones.js';
+import { sum } from '../games/lms/sync.js';
+import { carryOf } from '../games/lms/travel.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+const gal = buildGalaxy(1);
+const find = (f) => gal.systems.find(f);
+const world = (s) => createGame({ seed: s.seed, teamSize: 10, mode: 'chill', galaxy: { gal, here: s.id } });
+const plainOf = (s) => createGame({ seed: s.seed, teamSize: 10, mode: 'chill' });
+const count = (g, kind) => g.deposits.filter((d) => d.kind === kind).length;
+const run = (g, s) => { for (let i = 0; i < Math.round(s / 0.05); i++) g.step(0.05); };
+
+try {
+  section('the zones (zones.js)');
+  const rim = gal.systems[gal.homes[0]], outer = find((s) => s.zone === 'outer' && !s.special), inner = find((s) => s.zone === 'inner' && !s.special);
+  const core = find((s) => s.zone === 'core' && !s.special && !s.landing && !s.heart);
+  check('RULES_VERSION is 14 (zones in play)', RULES_VERSION === 14);
+  check('no galaxy: the plain chill world, as before', plainOf(outer).play === null && count(plainOf(outer), 'crystal') === 0);
+  const [r, o, i, c] = [rim, outer, inner, core].map(world), [pr, po, pi, pc] = [rim, outer, inner, core].map(plainOf);
+  check('the outer arms play like today\'s chill world: same monsters, same deposits', o.monsters.length === po.monsters.length && o.monsters[0].hp === po.monsters[0].hp && o.deposits.length === po.deposits.length);
+  check('inner arms: monsters 1.5x as tough', Math.abs(i.monsters[0].hp / pi.monsters[0].hp - 1.5) < 1e-9);
+  check('core: monsters 2x as tough and a quarter more of them', Math.abs(c.monsters[0].hp / pc.monsters[0].hp - 2) < 1e-9 && c.monsters.length === Math.round(pc.monsters.length * 1.25));
+  check('crystal in the inner arms (2) and the core (2), antimatter only in the core (2)', count(i, 'crystal') === 2 && count(c, 'crystal') === 2 && count(c, 'antimatter') === 2 && count(i, 'antimatter') === 0 && count(r, 'crystal') === 0 && count(o, 'crystal') === 0);
+  check('crystal rides a planet, antimatter sits close to the sun', i.deposits.filter((d) => d.kind === 'crystal').every((d) => i.sys.bodies[d.on]?.kind === 'planet')
+    && c.deposits.filter((d) => d.kind === 'antimatter').every((d) => Math.hypot(d.x, d.y) < c.sys.sun.corona));
+  // specials
+  const sp = (k) => find((s) => s.special === k);
+  check('a monster nest: half as many monsters again', Math.abs(world(sp('nest')).monsters.length - Math.round(plainOf(sp('nest')).monsters.length * ZONE_PLAY[sp('nest').zone].monN * 1.5)) <= 1);
+  check('a ship graveyard: three more ore deposits (salvage)', count(world(sp('graveyard')), 'ore') === count(plainOf(sp('graveyard')), 'ore') + 3);
+  check('a comet storm: two more ice deposits and one of energy', count(world(sp('comets')), 'ice') === count(plainOf(sp('comets')), 'ice') + 2 && count(world(sp('comets')), 'energy') === count(plainOf(sp('comets')), 'energy') + 1);
+  const ruin = find((s) => s.special === 'ruin' && s.zone === 'outer');
+  check('an ancient ruin: a crystal cache, even in the outer arms', !ruin || count(world(ruin), 'crystal') === 1);
+  const haven = sp('haven');
+  check('a pirate haven: raids twice as often as its zone, one pirate more', playOf(haven).pirates === ZONE_PLAY[haven.zone].pirates * 2 && playOf(haven).raidN === ZONE_PLAY[haven.zone].raidN + 1);
+  check('the map line: the rim is safe, the inner arms say monsters, pirates and crystal', dangerOf(rim) === 'safe: no pirates' && /monsters 1.5x/.test(dangerOf(inner)) && /pirates 2x/.test(dangerOf(inner)) && /crystal/.test(dangerOf(inner)) && /antimatter/.test(dangerOf(core)));
+
+  section('pirates by zone');
+  // something to raid: a solar array, built at once
+  const prey = (g) => { g.seat(0, 'Ann'); const p = g.P(0); p.ore = 999; p.ice = 999; g.build(0, 'solar', p.x + 300, p.y); run(g, 60); };
+  // raids that came, and times a raid was due (a raid is skipped while too many pirates are still out)
+  const raids = (g) => { let n = 0, due = 0, at = g.pirateAt; for (let k = 0; k < 1200 / 0.05; k++) { g.step(0.05); n += g.events.filter((e) => e.type === 'pirates').length; g.events.length = 0; if (g.pirateAt !== at) { due++; at = g.pirateAt; } } return [n, due]; };
+  const [gr, go, gi] = [rim, outer, inner].map(world);
+  for (const g of [gr, go, gi]) prey(g);
+  const [[nr], [no, dueO], [ni, dueI]] = [gr, go, gi].map(raids);
+  check(`the rim is safe: no raid in 20 minutes (outer ${no}, inner ${ni})`, nr === 0 && no > 0 && ni > 0);
+  check('the inner arms: raids due about twice as often as in the outer', dueI >= dueO * 1.6, `${dueI} vs ${dueO}`);
+
+  section('the same everywhere');
+  {
+    const a = world(core), b = world(core);
+    a.seat(0, 'Ann'); b.seat(0, 'Ann'); run(a, 30); run(b, 30);
+    check('the same system, the same world', sum(a) === sum(b) && JSON.stringify(a.deposits) === JSON.stringify(b.deposits));
+    const h = world(core); h.load(JSON.parse(JSON.stringify(a.save()))); run(a, 30); run(h, 30);
+    check('a copy from a save stays the same (crystal and antimatter too)', sum(a) === sum(h));
+    a.P(0).crystal = 7; a.P(0).antimatter = 3;
+    const cr = carryOf(a.P(0)), w = world(inner); w.seat(1, 'Ann', cr);
+    check('a jump takes your crystal and antimatter along', w.P(1).crystal === 7 && w.P(1).antimatter === 3);
+  }
+
+  section('mining crystal');
+  {
+    const g = world(inner); g.seat(0, 'Ann');
+    const p = g.P(0), dep = g.deposits.find((d) => d.kind === 'crystal'), f = p.fleets[0];
+    g.send(0, [f.id], { kind: 'deposit', id: dep.id });
+    for (let k = 0; k < 1200 && !(f.state === 'home' && p.crystal > 0); k++) run(g, 1);
+    check('a fleet mines crystal and brings it home: yours, a tenth for the team', p.crystal > 0 && g.banks[p.team].crystal > 0 && Math.abs(g.banks[p.team].crystal / (p.crystal + g.banks[p.team].crystal) - 0.1) < 0.02, `${p.crystal} / ${g.banks[p.team].crystal}`);
+  }
+
+  section('the page (?galaxy, offline)');
+  {
+    const frame = document.createElement('iframe');
+    frame.src = '../games/lms.html?test&galaxy';
+    document.body.append(frame);
+    await until(() => frame.contentWindow?.__lms?.galView?.isOpen, 15000);
+    const w = frame.contentWindow, d = frame.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
+    safeCapture(w);
+    check('your home plays its zone offline too: the rim', L.g.play?.zone === 'rim');
+    L.galView.pick(inner.id);
+    check('the map says what the picked system holds', L.galView.caption.danger === dangerOf(inner), JSON.stringify(L.galView.caption));
+    await tap($('gk-visit'));
+    await until(() => L.g.play?.zone === 'inner');
+    check('Jump there plays it with its zone: crystal deposits, tougher monsters', L.g.play?.zone === 'inner' && L.g.deposits.some((x) => x.kind === 'crystal'));
+    // a tap on a crystal deposit sends the selected fleet to mine it
+    const g = L.g, me = g.P(0), dep = g.deposits.filter((x) => x.kind === 'crystal').sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0], f = me.fleets[4];
+    L.view.selected.clear(); L.view.selected.add(f.id); L.refresh();
+    L.speed = 0;
+    L.view.cam.x = dep.x; L.view.cam.y = dep.y; L.view.cam.z = 0.4;
+    await wait(300);
+    const at = L.view.toScreen(dep.x, dep.y);
+    await tap($('map'), { at: { x: at.x, y: at.y } }); await tap($('map'), { at: { x: at.x, y: at.y } });
+    await until(() => f.order?.kind === 'deposit', 2000);
+    check('a tap on crystal sends the fleet to mine it', f.order?.kind === 'deposit' && f.order.id === dep.id, JSON.stringify(f.order));
+    L.speed = 1;
+    check('no errors in that page', !(w.caught ?? []).length, JSON.stringify(w.caught ?? []));
+    frame.remove();
+  }
+} catch (e) {
+  check(`no exception (${e.message})`, false, e.stack);
+}
+restore();
+t.done();
+</script>

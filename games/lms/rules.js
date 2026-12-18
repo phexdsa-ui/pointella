@@ -37,6 +37,7 @@ import { createEconomy } from './economy.js';
 import { createBuilder } from './build.js';
 import { createPirates } from './pirates.js';
 import { installJump } from './travel.js';
+import { playOf } from './zones.js';
 
 export const TYPES = Object.freeze({
   dart: Object.freeze({ id: 'dart', name: 'Darts', icon: '➶', speed: 150, atk: 1.0, hp: 3, value: 1, beats: 'lance',
@@ -80,7 +81,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 13;
+export const RULES_VERSION = 14;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -247,10 +248,12 @@ export function createGame(opts = {}) {
   const chill = opts.mode === 'chill';
   // chill: the map is a star system (system.js; Phex: "make chill modes map a star system")
   const sys = chill ? buildSystem(R, rand) : null;
+  // the galaxy: the system's zone and special change its world (zones.js); null: the plain chill world
+  const play = chill && opts.galaxy ? playOf(opts.galaxy.gal.systems[opts.galaxy.here]) : null;
   const g = {
     R, teamSize: map.teamSize, gameS: chill ? Infinity : map.gameS, mode: chill ? 'chill' : 'battle',
     T: 0, over: null, phase: opts.setup ? 'setup' : 'play', events: [], helps: [], rand,
-    players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [], monsters: [], deposits: [], banks: [], structs: [], haulers: [], pirates: [], pirateAt: 0, sys, eco: null, bld: null, pir: null,
+    play, players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [], monsters: [], deposits: [], banks: [], structs: [], haulers: [], pirates: [], pirateAt: 0, sys, eco: null, bld: null, pir: null,
   };
   let nextId = 1;
   const ev = (e) => { g.events.push({ T: g.T, ...e }); if (g.events.length > 400) g.events.splice(0, 100); };
@@ -387,9 +390,9 @@ export function createGame(opts = {}) {
 
   // ---------- space monsters: out in the open, away from motherships and rings ----------
   const monOff = Math.floor(rand() * MONSTER_IDS.length);
-  const monHp = (kind) => MONSTERS[kind].hp * (chill ? RULES.chillHp : 1);
+  const monHp = (kind) => MONSTERS[kind].hp * (chill ? RULES.chillHp : 1) * (play?.monHp ?? 1);
   g.monHp = monHp;
-  for (let k = 0, n = Math.max(3, Math.round(RULES.monsters * AREA)) * (chill ? RULES.chillMonsters : 1); k < n; k++) {
+  for (let k = 0, n = Math.round(Math.max(3, Math.round(RULES.monsters * AREA)) * (chill ? RULES.chillMonsters : 1) * (play?.monN ?? 1)); k < n; k++) {
     const at = openSpot(1300, R - 600, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1300)
       && g.bonuses.every((b) => Math.hypot(b.x - x, b.y - y) > 700) && g.monsters.every((m) => Math.hypot(m.x - x, m.y - y) > 1400));
     const kind = MONSTER_IDS[(k + monOff) % MONSTER_IDS.length];
@@ -405,9 +408,9 @@ export function createGame(opts = {}) {
       if (l.belt) m.belt = { ...l.belt }; else { m.on = l.on; m.off = l.off; }
     });
     // the economy (economy.js): deposits to mine, a bank, energy
-    g.eco = createEconomy(g, { sys, rand, newId: () => nextId++, ev });
+    g.eco = createEconomy(g, { sys, rand, newId: () => nextId++, ev, play });
     g.bld = createBuilder(g, { sys, R, newId: () => nextId++, ev, yes: (e) => yes(e), no: (w) => no(w) });
-    g.pir = createPirates(g, { R, rand, newId: () => nextId++, ev, TYPES, RULES });
+    g.pir = createPirates(g, { R, rand, newId: () => nextId++, ev, TYPES, RULES, play });
     ride(0);
   }
 
@@ -459,7 +462,7 @@ export function createGame(opts = {}) {
     // whoever sat here before: their collection goes, and no ships have piled up while it was empty
     p.treasures = 0; p.found = {}; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
     g.eco?.reset(p);   // a fresh bank
-    if (carry) { for (const k of ['ore', 'ice', 'gas', 'energy']) p[k] = carry[k]; p.treasures = carry.treasures; p.found = { ...carry.found }; }
+    if (carry) { for (const k of ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter']) p[k] = carry[k] ?? 0; p.treasures = carry.treasures; p.found = { ...carry.found }; }
     ev({ type: 'seatIn', pid, team: p.team, x: p.x, y: p.y });
     return yes({});
   };
@@ -1229,7 +1232,7 @@ export function createGame(opts = {}) {
       for (const u of units) {
         const share = u === big ? 0.6 : 0.4 / Math.max(1, units.length - 1);
         const def = effectNow(u, g.T).def * (g.T < P(u.owner).fortifyUntil ? RULES.fortify : 1) * (hasFlag(u, 'guard', g.T) ? RULES.guard : 1);
-        u.dmg += M.dps * (chill ? RULES.chillDps : 1) * (m.rage ? RULES.rage : 1) * (1 + m.kin.length * RULES.kinDps) * dt * (units.length === 1 ? 1 : share) * def;
+        u.dmg += M.dps * (chill ? RULES.chillDps : 1) * (play?.monDps ?? 1) * (m.rage ? RULES.rage : 1) * (1 + m.kin.length * RULES.kinDps) * dt * (units.length === 1 ? 1 : share) * def;
         const hp = TYPES[u.type].hp;
         while (u.dmg >= hp && u.ships > 0) { u.dmg -= hp; u.ships--; u.monLost = (u.monLost ?? 0) + 1; }
         // beaten (half gone): home, whole again there
