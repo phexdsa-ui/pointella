@@ -92,6 +92,9 @@ raises `RULES_VERSION` (a changed message: the second number in `sync.js`).
   `.github/workflows/android-overlay.yml`. A new import in `games/dice.html`
   must be added to the dice apps' include list (`android/dice/`);
   `tests/check-lists.mjs` fails otherwise.
+- A character (`src/chars/cast/`) changes only through its `<name>.def.js`:
+  bake it again with `node src/chars/cast/bake.mjs <name> --three <dir>`
+  ([docs/characters.md](docs/characters.md)); never edit the baked file.
 - `tests.js` and `home.js` about strings are single-quoted: escape `'`.
   Run `node tests/check-lists.mjs` before pushing a list edit (one stray
   quote emptied the start page once).

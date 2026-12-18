@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Characters · Pointella</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<style>
+/* Characters in dots: a baked cast (src/chars) that blinks, looks round, talks and takes moods. */
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text, Fredoka, system-ui, sans-serif); }
+#sky { position: fixed; inset: 0; background: radial-gradient(120% 80% at 50% 30%, rgba(var(--tint-a, 120,60,200), .22), transparent 60%), radial-gradient(90% 60% at 50% 110%, rgba(var(--tint-b, 230,100,40), .2), transparent 70%), #04050b; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#bar { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 10px; z-index: 2; }
+#cast { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: center; gap: 8px; z-index: 2; }
+#credit { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: 0; right: 0; margin: 0; text-align: center; font-size: 13px; opacity: .6; z-index: 2; }
+#credit a { color: #9fc0ff; }
+#line { position: fixed; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 64px); transform: translateX(-50%); z-index: 2; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+#line.on { opacity: 1; }
+#msg { position: fixed; top: 45%; left: 0; right: 0; text-align: center; opacity: .75; z-index: 2; pointer-events: none; }
+#mood .pt-mood { color: var(--mood-sky, #4fd1ff); }
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<canvas id="gl"></canvas>
+<div id="msg">Loading…</div>
+<div id="cast"></div>
+<p id="credit"></p>
+<div id="line" class="pt-bubble"></div>
+<div id="bar">
+  <button id="talk" class="pt-btn primary">Talk</button>
+  <button id="mood" class="pt-btn"><span class="pt-mood"></span> <span id="moodName">Calm</span></button>
+  <button id="voice" class="pt-btn" aria-pressed="false">Your voice</button>
+</div>
+<script type="module">
+// The characters page. ?cast=heroine picks one; tests drive it through
+// window.__chars (the character, see src/chars/character.js).
+import { createCharacter } from '../src/chars/character.js';
+const CAST = ['heroine'];
+const MOODS = [['neutral', 'Calm', 'sky'], ['joy', 'Joy', 'mint'], ['anger', 'Angry', 'coral'], ['surprise', 'Surprised', 'amber'], ['sadness', 'Sad', 'peri']];
+const $ = (id) => document.getElementById(id);
+const canvas = $('gl');
+const q = new URLSearchParams(location.search);
+let c = null, moodAt = 0, lineTimer = 0;
+
+function size() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = Math.round(innerWidth * dpr); canvas.height = Math.round(innerHeight * dpr);
+}
+addEventListener('resize', size);
+size();
+
+async function show(name) {
+  $('msg').textContent = 'Loading…'; $('msg').hidden = false;
+  const mod = await import(`../src/chars/cast/${name}.js`);
+  const cast = mod.default;
+  c?.dispose();
+  c = createCharacter({ canvas, cast, data: mod.data, gl: c?.gl, voice: !q.has('mute') }).start();
+  window.__chars = c;
+  document.documentElement.style.setProperty('--tint-a', cast.tint?.[0] ?? '120,60,200');
+  document.documentElement.style.setProperty('--tint-b', cast.tint?.[1] ?? '230,100,40');
+  const cr = $('credit'); cr.textContent = '';
+  const a = document.createElement('a'); a.href = cast.credit.url; a.target = '_blank'; a.rel = 'noopener';
+  a.textContent = `"${cast.credit.title}" by ${cast.credit.by}`; cr.append('Model: ', a, `, ${cast.credit.licence}`);
+  for (const b of $('cast').children) b.classList.toggle('primary', b.dataset.cast === name);
+  c.core.events.on('life:talk', ({ on, text }) => {
+    clearTimeout(lineTimer);
+    if (on) { $('line').textContent = text; $('line').classList.add('on'); } else lineTimer = setTimeout(() => $('line').classList.remove('on'), 600);
+  });
+  moodAt = 0; setMood();
+  $('msg').hidden = true;
+}
+
+function setMood() {
+  const [id, label, colour] = MOODS[moodAt];
+  c?.mood(id, 0.9);
+  $('moodName').textContent = label;
+  document.querySelector('#mood .pt-mood').style.color = `var(--mood-${colour})`;
+}
+
+for (const name of CAST) {
+  const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.cast = name;
+  b.textContent = name[0].toUpperCase() + name.slice(1);
+  b.onclick = () => show(name);
+  $('cast').append(b);
+}
+$('talk').onclick = () => c?.say();
+$('mood').onclick = () => { moodAt = (moodAt + 1) % MOODS.length; setMood(); };
+$('voice').onclick = () => {
+  const on = $('voice').getAttribute('aria-pressed') !== 'true';
+  $('voice').setAttribute('aria-pressed', String(on)); $('voice').classList.toggle('primary', on);
+  c?.core.events.emit('lipsync:mic', { on });
+};
+
+// drag to turn, pinch or wheel to zoom
+const pts = new Map();
+canvas.addEventListener('pointerdown', (e) => { try { canvas.setPointerCapture(e.pointerId); } catch { /* made-up pointer */ } pts.set(e.pointerId, [e.clientX, e.clientY]); });
+canvas.addEventListener('pointermove', (e) => {
+  if (!pts.has(e.pointerId) || !c) return;
+  const [x, y] = pts.get(e.pointerId);
+  if (pts.size === 1) {
+    c.view.yaw -= (e.clientX - x) * 0.008;
+    c.view.pitch = Math.max(-0.6, Math.min(0.8, c.view.pitch + (e.clientY - y) * 0.006));
+  } else if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    const before = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    const [d, f] = [...pts.values()];
+    const after = Math.hypot(d[0] - f[0], d[1] - f[1]);
+    if (before > 0 && after > 0) c.view.dist = Math.max(4, Math.min(30, c.view.dist * before / after));
+    return;
+  }
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+});
+for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, (e) => pts.delete(e.pointerId));
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (c) c.view.dist = Math.max(4, Math.min(30, c.view.dist * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+
+try {
+  await show(CAST.includes(q.get('cast')) ? q.get('cast') : CAST[0]);
+} catch (err) {
+  $('msg').textContent = String(err.message ?? err);
+  throw err;
+}
+window.charsReady = true;
+</script>
+</body>
+</html>

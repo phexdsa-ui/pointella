@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bake a character</title>
+<script src="../../../test-errors.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body style="background:#04050b;color:#dfe8ff;font:14px system-ui">
+<pre id="out">baking…</pre>
+<script type="module">
+// Turns a cast definition (?cast=heroine -> heroine.def.js) and its model into
+// a pack (src/chars/pack.js). bake.mjs runs this page headless and writes the
+// result to <cast>.js; open it in a browser to see the numbers.
+import { loadGlb, bakeCast } from '../sample.js';
+import { encode } from '../pack.js';
+const q = new URLSearchParams(location.search);
+const name = q.get('cast') ?? 'heroine';
+const def = (await import(`./${name}.def.js`)).default;
+const scene = await loadGlb(new URL(def.model, location.href).href);
+const L = bakeCast(scene, def, { density: +(q.get('density') ?? 1600) });
+const pack = encode(L);
+const kinds = [0, 0, 0, 0]; for (let i = 0; i < L.kind.length; i += 2) kinds[L.kind[i]]++;
+window.result = { name, pack };
+document.getElementById('out').textContent = `${name}: ${pack.count} dots (surface ${kinds[0]}, hair ${kinds[1]}, lights ${kinds[2]}, lines ${kinds[3]}), ${(pack.data.length / 1e6).toFixed(2)} MB`;
+</script>
+</body>
+</html>

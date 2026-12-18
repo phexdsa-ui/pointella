@@ -88,6 +88,7 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-18', text: 'Characters in dots: a sci-fi heroine as a 3D model of glowing dots that blinks, looks round, talks and takes moods.', page: 'games/characters.html' },
   { date: '2026-12-17', text: 'Pointella Tower gets its own icon: an ember dragon with antlers, a D6 and a D20 out of its mouth. The tower table and its card show it too.', page: 'games/dice.html?game=tw1' },
   { date: '2026-12-17', text: 'Living dice keep their numbers readable: once a die lies still its numbers are plain again (Magnet fluid, Swarm, Ghost, Watching eyes were hard to read).', page: 'games/dice.html?game=tw1' },
   { date: '2026-12-17', text: 'Pointella Dice and Pointella Tower each get their own card: Dice opens Crosses & pips, Tower the tower table, never the last game played.' },
