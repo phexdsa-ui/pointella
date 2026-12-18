@@ -68,6 +68,21 @@ the last (**choices**):
 | Orbital dock | fleets unload at the planet, no flight home | docked fleets refill ships here | a warp portal of its own | 120 ore, 40 ice, 20 gas |
 | Defence grid | shoots pirates near the planet | network +50% health | turrets help against a waking guard | 100 ore, 30 gas, 60 energy |
 
+## How the structures look (draft)
+
+**Phex** (on the first mock): "more pep. serious designs for structures". The second mock draws each one
+as dot machinery in its own colours, growing with its level (all **choices**):
+
+- **Suppression network**: six pylons round the planet, lattice spires on a hex foot with a crackling
+  tip; running arcs of dots join the tips, a cable runs to the guard, held in three turning rings
+  that zap it when it stirs. Dark without power.
+- **Deep mining rig**: a lattice derrick with a turning drill, ice riding a belt up to a silo;
+  level 2 a second derrick, level 3 a space elevator to orbit.
+- **Orbital dock**: a turning ring with spokes and running lights, ships docking; level 2 an inner
+  ring of fuel tanks, level 3 a warp ring above it.
+- **Defence grid**: hex-footed twin-barrel turrets that track raiders and fire; level 2 a shield
+  dome, level 3 a third turret.
+
 ## Open questions for Phex
 
 1. Does the network hold the guard down **for good** (while powered), or
