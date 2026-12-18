@@ -82,6 +82,10 @@ in the pull request that closes it.
 - Rugged and Fierce faces: confirm the choices in [faces.md](faces.md#rugged-and-fierce)
   (names, icons, how far each goes, the look held on top); not yet seen on a phone.
 - `test-playfield-games`: the pool swirl check is flaky.
+- `test-lms-online`: a headless run on Phex's PC (2026-12-18) failed "…open, it sits in the bottom
+  left corner, beside the camera discs". It passes here on main at six screen sizes and at
+  pixel ratios 1.25 to 2. Before PR 192 it failed here whenever the game got fullscreen. To confirm
+  with a PC run on main after PR 192.
 - Failing on main 2026-12-18 with `tests/run-all.mjs` (headless Chromium), also
   when run alone: `test-dice` "any number of dice may go aside" and "rolling
   the rest keeps the aside dice"; `test-dice-readers` "Dice draft: tapped dice
