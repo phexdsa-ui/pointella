@@ -166,7 +166,7 @@ As [CLAUDE.md](../CLAUDE.md) says: a test page that taps it like a person
 its line in `HUD_PARTS`. `tests/test-lms-ring.html` is a small example: the
 module on its own first, then the page with touches, then `hudAudit`.
 
-## What this review changed (PR after 237)
+## What this review changed (PR 238)
 
 - `games/lms/ring.js`: the fleet ring and the build ring had the same
   placing, halo and keep-on-screen code twice in `ui.js`; now both use it.
