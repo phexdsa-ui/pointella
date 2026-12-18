@@ -94,8 +94,12 @@ and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
   its seed (**choice**: offline in step 1; jumping online is step 2).
 - Glows are three see-through discs, never pictures drawn in: small glow
   canvases drawn with drawImage tore into big blobs every couple of seconds
-  in the phone's Firefox (Phex's recording, "you see the flickering?"). While
-  the galaxy is open the game goes on but only its minimap is drawn. A
+  in the phone's Firefox (Phex's recording, "you see the flickering?"). It
+  still flickered after that ("i did. still flickering"), so the dots are
+  batched: each colour and see-through step (0.1) is one path and one fill,
+  in three layers (under, bodies, on top), a few hundred fills a frame
+  instead of thousands, and no garbage per frame. While the galaxy is open
+  the game goes on but only its minimap is drawn, and its map is hidden. A
   resize (a phone's address bar) redraws at once: a blank frame after each
   resize also flickered. The other
   homes are ringed in their teams' colours, specials have a ring of amber
