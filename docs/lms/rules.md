@@ -176,6 +176,9 @@ while building, open to change; Phex has not confirmed these).
   chat line takes **2/5** of the width at the bottom left. The camera discs
   are on the left. **choice**: the sides keep 8 px and no safe-area inset, so
   the fleets reach the edge.
+- On an upright phone the camera discs stay in **one column**. They go to
+  two columns only while the chat is open, to stay off it (Phex: "any
+  reason why the buttons are in 2 columns in portrait?").
 - Fleet discs (Phex): a tap adds the fleet to the group and focuses it, a
   second quick tap takes it out, and a long tap selects only that fleet. Your
   own mothership wins a tap over your own fleets.

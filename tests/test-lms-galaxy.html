@@ -207,6 +207,16 @@ try {
     check('the galaxy view shows it too (it has no start screen)', L2.galView.ver === L2.versionLine(B), L2.galView.ver);
     fr2.remove();
   }
+  section('an upright phone: the buttons on the left stay one column (Phex: "any reason why the buttons are in 2 columns in portrait?")');
+  {
+    const fr = await open('&galaxy'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    fr.style.width = '412px'; fr.style.height = '780px'; await until(() => L.galView?.isOpen, 3000); await wait(200);
+    const xs = () => new Set([...$('cams').children].filter((b) => !b.hidden && b.getBoundingClientRect().width > 0).map((b) => Math.round(b.getBoundingClientRect().left))).size;
+    check('chat closed: one column', xs() === 1, xs());
+    $('chatBar').click(); await wait(200);
+    check('chat open: two columns, to stay off it', xs() === 2, xs());
+    fr.remove();
+  }
   section('without ?galaxy nothing changes');
   {
     const fr = await open(''), d = fr.contentDocument;
