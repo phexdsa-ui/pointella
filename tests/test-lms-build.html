@@ -28,7 +28,7 @@
 </style>
 <pre id="out">running…</pre>
 <script type="module">
-import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createChecks, wait, until, tap, drag, safeCapture, keepStorage } from './test-touch.js';
 import { createGame, defaultPlayers, RULES_VERSION } from '../games/lms/rules.js';
 import { STRUCT, STRUCT_IDS, BUILD } from '../games/lms/build.js';
 import { ECO } from '../games/lms/economy.js';
@@ -233,13 +233,16 @@ try {
   L.view.cam.x = q.x + 300; L.view.cam.y = q.y + 150; L.view.cam.z = 0.3;   // the spot off the middle: the touch centres it
   await wait(300);
   await tap(btn);
+  const hudFlips = []; new win.MutationObserver((rs) => { for (const r of rs) if (/display: none/.test(r.oldValue || '')) hudFlips.push(1); }).observe(doc.getElementById('hud'), { attributes: true, attributeFilter: ['style'], attributeOldValue: true });
   check('🛠: touch where it goes (Phex picked C: "got to be a touch, spawn ring")', btn.classList.contains('on') && ringBox.hidden && /touch where it goes/.test(hintT()), hintT());
   const at = L.view.toScreen(q.x, q.y), ore0 = me.ore;
+  btn.focus(); btn.blur();   // a real tap on the map takes the focus off 🛠 (made-up touches don't)
   await tap(doc.getElementById('map'), { at: { x: at.x, y: at.y } });
   await until(() => !ringBox.hidden, 2000);
   const discs = [...ringBox.querySelectorAll('.pt-disc[data-kind]')], mid = ringBox.querySelector('.mid');
   const rb = ringBox.getBoundingClientRect(), now = L.view.toScreen(q.x, q.y), mapR = doc.getElementById('map').getBoundingClientRect();
   check('a touch on the map opens the ring on that spot: a disc for each of the seven structures', !ringBox.hidden && discs.length === 7 && Math.hypot(rb.left - now.x, rb.top - now.y) < 3, `${discs.length} ${Math.round(rb.left)},${Math.round(rb.top)} vs ${Math.round(now.x)},${Math.round(now.y)}`);
+  check('opening it does not blink the HUD (a button losing focus made the whole HUD and the ring blink: Phex "the ring flickers as whole like 3x")', hudFlips.length === 0, `${hudFlips.length} blinks`);
   check('…and the camera centres on the spot (Phex: "you can simple recenter on a build click")', Math.hypot(now.x - (mapR.left + mapR.width / 2), now.y - (mapR.top + mapR.height / 2)) < 30 && Math.hypot(now.x - at.x, now.y - at.y) > 5, `${Math.round(now.x)},${Math.round(now.y)} touched ${Math.round(at.x)},${Math.round(at.y)}`);
   check('…each with its dot icon and its cost in dots, no words', discs.every((b) => b.dataset.icon === `st-${b.dataset.kind}` && b.querySelector('.cost i')) && /150/.test(ringBox.querySelector('[data-kind=station] .cost').textContent));
   check('…the middle waits for a pick, with no text in it (Phex: "no text in the center")', mid.textContent.trim() === '' && !mid.classList.contains('go'));
@@ -264,8 +267,10 @@ try {
     const near = L.view.toScreen(me.x + 120, me.y);
     await tap(doc.getElementById('map'), { at: { x: near.x, y: near.y } });
     await until(() => !ringBox.hidden, 2000);
+    { const ds = [...ringBox.querySelectorAll('.pt-disc[data-kind]')];
+      check('right by your mothership every disc on the ring wears the ⊘ (Phex: "the forbidden signs are not shown")', ds.every((b) => b.classList.contains('nope') && b.dataset.sign === 'nope'), ds.map((b) => `${b.dataset.kind}:${b.dataset.sign || '-'}`).join(' ')); }
     await tap(ringBox.querySelector('[data-kind=turret]')); await wait(150);
-    const mid = ringBox.querySelector('.mid'), n0 = g.structs.length;
+    let mid = ringBox.querySelector('.mid'); const n0 = g.structs.length;
     check('next to your mothership: a "not allowed" sign over the middle (Phex: "not allowed sign over it if not possible"), the hint says why', mid.classList.contains('nope') && mid.dataset.sign === 'nope' && mid.textContent.trim() === '' && /mothership/.test(hintT()), `${mid.className} | ${hintT()}`);
     { // joined: the sign is drawn into the icon's own canvas, and stays in every frame (Phex: "the forbidden signs are flickering. guess icons need to be rendered joined")
       const cvs = mid.querySelectorAll('canvas.di'), cv = cvs[0], cx = cv.getContext('2d');
@@ -276,16 +281,31 @@ try {
     await tap(mid); await wait(100);
     check('…and pressing it builds nothing', g.structs.length === n0);
     const far = spotFor(g, me, 'turret', 900);
+    { const cam0 = { ...L.view.cam }, sel0 = [...L.view.selected], orders0 = JSON.stringify(me.fleets.map((f) => f.order));
+      await tap(doc.getElementById('map'), { at: { x: 60, y: 300 } }); await wait(150);
+      check('a touch elsewhere folds the ring away and does nothing else (Phex: "when clicking elsewhere it doesnt collapse")', ringBox.hidden && !btn.classList.contains('on') && JSON.stringify(me.fleets.map((f) => f.order)) === orders0 && !L.view.aim && L.view.cam.x === cam0.x, `${ringBox.hidden} ${btn.classList.contains('on')}`); }
     L.view.cam.x = far.x; L.view.cam.y = far.y; await wait(200);
+    await tap(btn);
     const fs2 = L.view.toScreen(far.x, far.y);
-    await tap(doc.getElementById('map'), { at: { x: fs2.x, y: fs2.y } }); await wait(150);
-    const rb2 = ringBox.getBoundingClientRect(), fs3 = L.view.toScreen(far.x, far.y);
-    check('another touch moves the ring there, the pick stays', !ringBox.hidden && Math.hypot(rb2.left - fs3.x, rb2.top - fs3.y) < 3 && ringBox.querySelector('[data-kind=turret]').classList.contains('on') && mid.classList.contains('go'), `${Math.round(rb2.left)},${Math.round(rb2.top)} ${mid.textContent}`);
-    const keep = { ...me }; me.ore = 0; await wait(150);
+    await tap(doc.getElementById('map'), { at: { x: fs2.x, y: fs2.y } }); await until(() => !ringBox.hidden, 2000);
+    await tap(ringBox.querySelector('[data-kind=turret]')); await wait(150);
+    const mid2 = ringBox.querySelector('.mid');
+    check('🛠 and a touch open it again, at the new spot', !ringBox.hidden && mid2.classList.contains('go'), mid2.className);
+    { // a drag (scrolling the map) folds it too, so it never slides off its spot
+      await drag(doc.getElementById('map'), { x: 200, y: 200 }, { x: 320, y: 260 }); await wait(100);
+      check('…and a drag on the map folds it, it never slides along', ringBox.hidden);
+      await tap(btn); await tap(doc.getElementById('map'), { at: L.view.toScreen(far.x, far.y) }); await until(() => !ringBox.hidden, 2000);
+      await tap(ringBox.querySelector('[data-kind=turret]')); await wait(150);
+    }
+    const mid3 = ringBox.querySelector('.mid');
+    const keep = { ...me }; me.ore = 0; me.ice = 1e6; await wait(150);
     const no = ringBox.querySelector('[data-kind=solar] .cost .no');
     check('what you can\'t pay for stays dim, the missing resource red (Phex: "resource + red costs what we miss")', ringBox.querySelector('[data-kind=solar]').classList.contains('short') && !!no && getComputedStyle(no).color === 'rgb(255, 123, 84)', no && getComputedStyle(no).color);
     await tap(ringBox.querySelector('[data-kind=solar]')); await wait(150);
-    check('…picked, the middle shows it short and builds nothing', mid.classList.contains('short') && !mid.classList.contains('go') && mid.textContent.trim() === '');
+    { const ice = [...ringBox.querySelectorAll('[data-kind=solar] .cost b')].find((b) => !b.classList.contains('no'));
+      check('…and what you do have shows in its resource\'s colour (ice sky blue), not green', !!ice && getComputedStyle(ice).color === 'rgb(79, 209, 255)', ice && getComputedStyle(ice).color); }
+    mid = mid3;
+    check('…picked, the middle shows it short and builds nothing', (await tap(ringBox.querySelector('[data-kind=solar]')), await wait(150), mid.classList.contains('short')) && !mid.classList.contains('go') && mid.textContent.trim() === '');
     me.ore = keep.ore;
     { // every convoy and drone out: wait
       const lim = g.bld.limits; g.bld.limits = (t) => { const L2 = lim(t); return { ...L2, logUsed: L2.log }; }; await wait(150);

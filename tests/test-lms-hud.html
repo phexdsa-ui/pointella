@@ -66,7 +66,20 @@ try {
       const a = L.hudAudit(d); sk.style.transform = sk.style.transition = '';
       check('the check catches a part on another one and names both', a.overlap.some((x) => /^minimap .* \/ skill|^skill .* \/ minimap/.test(x)), a.overlap.join('; '));
     }
-    section('chill, the chat open');
+    section('a hint pill and the ⚡ pills (Phex\'s phone: the hint lay on the counters, the ⚡ pills on the rings)');
+    for (const [W, H] of SIZES) {
+      await size(fr, W, H);
+      L.hint('Build: touch where it goes (command 0/3, logistics 0/2)', 0); await wait(80);
+      const a = d.getElementById('hint').getBoundingClientRect(), cs = [...d.querySelectorAll('#gauges .gg')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect());
+      const hit = cs.filter((c) => a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top);
+      check(`${W}×${H}: the hint pill stays off the counters`, !hit.length && a.bottom <= H, `${hit.length} counters under it, hint ${a.top | 0}-${a.bottom | 0}`);
+    }
+    d.getElementById('hint').classList.remove('on');
+    { const f = L.g.P(L.ME).fleets[0]; L.g.send(L.ME, [f.id], { kind: 'point', x: L.g.P(L.ME).x + 3000, y: L.g.P(L.ME).y }); await wait(300);
+      const vis = () => getComputedStyle(d.getElementById('tracks')).visibility !== 'hidden';
+      const shown = vis(); L.openRing(f); await wait(100); const inRing = vis(); L.closeRing(); L.chat.toggle(true); await wait(100); const inChat = vis(); L.chat.toggle(false); await wait(100);
+      check('the ⚡ pills show on the map, and step aside while a fleet ring or the open chat is up', shown && !inRing && !inChat && vis(), `${shown} ${inRing} ${inChat}`); }
+  section('chill, the chat open');
     L.chat.toggle(true); await sweep(fr, 'chill, chat open'); L.chat.toggle(false);
     section('the chat: a touch elsewhere closes it, the keyboard going gives the HUD its height back');
     { const chat = d.getElementById('chat'), bar = d.getElementById('chatBar'), hud = d.getElementById('hud');

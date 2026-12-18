@@ -36,7 +36,7 @@
 #bring .cost { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 2px; display: flex; gap: 4px; white-space: nowrap;
   font: 600 9px/1 var(--font-text); color: var(--ink); text-shadow: 0 0 3px #05070f, 0 0 3px #05070f; pointer-events: none; }
 #bring .cost i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 2px; vertical-align: 1px; }
-#bring .cost b { color: var(--mood-mint); }   /* green: you have it; red: what you miss (Phex) */
+#bring .cost b.ok { color: var(--mood-mint); }   /* all there: green; else what you have in its colour, what you miss red (Phex) */
 #bring .cost .no { color: var(--mood-coral); }
 #bring .mid { position: absolute; left: -34px; top: -34px; width: 68px; height: 68px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
   background: rgba(10, 14, 31, .55); border-style: dashed; }
@@ -265,6 +265,8 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 @media (max-width: 560px), (max-height: 420px) { #edgeR { --mm: 96px; } }
 /* ⚡ on each flying fleet's track: its number and when it gets there */
 #tracks { position: fixed; inset: 0; pointer-events: none; }
+/* the ⚡ pills step aside while a ring, the build ring, the open chat or your fan is up: they lay over them on Phex's phone */
+body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, body:has(#fring:not([hidden])) #tracks, body:has(#avatar.edit) #tracks { visibility: hidden; }
 .trk { position: absolute; left: 0; top: 0; pointer-events: auto; height: 30px; min-width: 30px; padding: 0 8px 0 4px; border-radius: 15px;
   display: flex; align-items: center; gap: 3px; border: 1.5px solid var(--dot); background: rgba(10, 14, 31, .9); color: var(--ink);
   box-shadow: var(--glow-dot); font: 500 12px/1 var(--font-text); overflow: hidden; cursor: pointer; }
