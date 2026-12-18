@@ -78,8 +78,9 @@
   #clock { font: 400 14px/1 var(--font-display); color: var(--dot-soft); min-width: 46px; text-align: center; }
   /* the counters: gauge rings between the avatar frame and the minimap (Phex picked B); gauges.js places and scales them */
   #gauges { position: fixed; pointer-events: none; z-index: 1; overflow: visible; }
-  #gauges .gin { position: absolute; left: 0; top: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; justify-content: center; transform-origin: 0 0; transition: transform .45s cubic-bezier(.3, .9, .3, 1); }
-  #gauges .gbr { flex-basis: 100%; height: 0; }
+  #gauges .gin { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; gap: 4px; align-items: center; transform-origin: 0 0; transition: transform .45s cubic-bezier(.3, .9, .3, 1); }
+  #gauges .grow { display: flex; flex-wrap: nowrap; gap: 8px; white-space: nowrap; }
+  #gauges .grow:empty { display: none; }
   #gauges .gg { display: inline-flex; align-items: center; gap: 5px; pointer-events: auto; }
   #gauges .gring { position: relative; width: 34px; height: 34px; flex: none; }
   #gauges .gring canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -89,7 +90,7 @@
   #gauges .gnum b { font: 400 17px/1 var(--font-display); color: var(--c); font-variant-numeric: tabular-nums; letter-spacing: .3px; text-shadow: 0 0 8px color-mix(in srgb, var(--c) 40%, transparent); }
   #gauges .gnum small { font: 500 11px/1 var(--font-body, Fredoka), system-ui; color: var(--c); opacity: .7; margin-top: 2px; font-variant-numeric: tabular-nums; }
   #gauges .gnum small:empty { display: none; }
-  #gauges.under .gin { gap: 4px 6px; }
+  #gauges.under .grow { gap: 6px; }
   #gauges.under .gg { flex-direction: column; align-items: flex-end; gap: 2px; }
   #gauges.under .gring { align-self: center; }
 
@@ -187,7 +188,7 @@
   #cam-me { position: absolute; inset: 0; padding: 0; border-radius: 30px; overflow: hidden; border: 2.5px solid var(--dot); box-shadow: var(--glow-dot); background: var(--night-800); cursor: pointer; }
   #cam-me img, #cam-me canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   #cam-me img:not([src]), #cam-me img[src=""] { display: none; }
-  #avName { position: absolute; left: 6px; bottom: -11px; max-width: calc(var(--av) + 20px); height: 22px; padding: 0 9px; display: flex; align-items: center; border-radius: 999px;
+  #avName { position: absolute; left: 0; bottom: -11px; max-width: calc(var(--av) - 26px); box-sizing: border-box; height: 22px; padding: 0 9px; display: block; line-height: 19px; border-radius: 999px;   /* clear of ? (Phex's phone: a long name ran under it) */
     background: rgba(10, 14, 31, .92); border: 1.5px solid var(--dot); font: 400 11px/1 var(--font-display); letter-spacing: .3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; pointer-events: none; }
   #avatar .pt-disc.av { position: absolute; width: 34px; height: 34px; font-size: 15px; background: rgba(18, 24, 48, .78); display: grid; place-items: center;
     --d: calc(var(--av) / 2 + 21px); left: calc(50% + cos(var(--a)) * var(--d) - 17px); top: calc(50% - sin(var(--a)) * var(--d) - 17px); }

@@ -32,14 +32,14 @@ const fmt = (n) => { n = Math.floor(n); return n >= 100000 ? Math.round(n / 1000
 
 export function createGauges(box) {
   const inner = document.createElement('div'); inner.className = 'gin'; box.append(inner);
-  const br = document.createElement('i'); br.className = 'gbr';
+  const rows = [document.createElement('div'), document.createElement('div')]; for (const r of rows) { r.className = 'grow'; inner.append(r); }
   const items = {};
   for (const k of KEYS) {
     const el = document.createElement('span'); el.className = 'gg'; el.dataset.k = k; if (ID[k]) el.id = ID[k]; else el.dataset.res = k;
     el.style.setProperty('--c', GAUGE_COLOUR[k]);
     el.innerHTML = '<span class="gring"><canvas></canvas><span class="gic"></span></span><span class="gnum"><b></b><small></small></span>';
     dotIcon(el.querySelector('.gic'), k);
-    inner.append(el);
+    rows[0].append(el);
     items[k] = { el, cv: el.querySelector('canvas'), b: el.querySelector('b'), small: el.querySelector('small'), fill: -1, sig: '' };
   }
   let sig = '', layout = { lines: 1, scale: 1 };
@@ -88,30 +88,33 @@ export function createGauges(box) {
   function fit() {
     const R = room(); if (!R || R.w <= 0) return;
     box.style.left = R.x + 'px'; box.style.top = R.y + 'px'; box.style.width = R.w + 'px'; box.style.height = R.h + 'px';
-    br.remove();
-    const shown = KEYS.map((k) => items[k].el).filter((el) => el.offsetParent);
+    const all = KEYS.map((k) => items[k].el); for (const el of all) rows[0].append(el);
+    const shown = all.filter((el) => el.offsetParent);
     if (!shown.length) return;
-    inner.style.width = 'max-content';
-    // two looks: the numbers beside the ring, or under it (narrower, for a narrow room); one line or two
-    let best = null;
+    // two looks: the numbers beside the ring, or under it (narrower, for a narrow room); one line or two.
+    // One line wins while it stays fairly big (Phex: "when wrapping it doesnt get more space, it gets smaller")
+    let one = null, two = null;
     for (const under of [false, true]) {
       box.classList.toggle('under', under);
       const gap = under ? 6 : 8, ws = shown.map((el) => el.offsetWidth), h = Math.max(...shown.map((el) => el.offsetHeight));
       const sum = (a) => a.reduce((x, y) => x + y, 0) + gap * Math.max(0, a.length - 1);
-      const try1 = (o) => { if (!best || o.scale > best.scale + 0.02) best = o; };
-      try1({ under, lines: 1, at: -1, width: sum(ws), scale: Math.min(1, R.w / sum(ws), R.h / h) });
-      for (let k = 1; k < shown.length; k++) {   // two lines: every split, the biggest scale wins
-        const w = Math.max(sum(ws.slice(0, k)), sum(ws.slice(k)));
-        try1({ under, lines: 2, at: k, width: w, scale: Math.min(1, R.w / w, R.h / (2 * h + 4)) });
+      const o1 = { under, lines: 1, at: -1, width: sum(ws), scale: Math.min(1, R.w / sum(ws), R.h / h) };
+      if (!one || o1.scale > one.scale + 0.02) one = o1;
+      for (let k = 1; k < shown.length; k++) {   // two lines: the split that gives the biggest size
+        const w = Math.max(sum(ws.slice(0, k)), sum(ws.slice(k))), o2 = { under, lines: 2, at: k, width: w, scale: Math.min(1, R.w / w, R.h / (2 * h + 4)) };
+        if (!two || o2.scale > two.scale + 0.02 || (Math.abs(o2.scale - two.scale) <= 0.02 && Math.abs(2 * k - shown.length) < Math.abs(2 * two.at - shown.length))) two = o2;
       }
     }
+    const best = one.scale >= 0.75 || one.scale >= two.scale ? one : two;
     box.classList.toggle('under', best.under);
-    if (best.lines === 2) shown[best.at].before(br);
-    inner.style.width = best.width + 1 + 'px';
+    if (best.lines === 2) for (const el of shown.slice(best.at)) rows[1].append(el);
+    inner.style.width = best.width + 2 + 'px';
     const s = Math.max(0.3, best.scale), x = (R.w - best.width * s) / 2;
     inner.style.transform = `translateX(${x.toFixed(1)}px) scale(${s.toFixed(3)})`;
     layout = { lines: best.lines, scale: s, under: best.under };
   }
+  document.fonts?.ready.then(() => fit());   // the numbers' font may come after the first fit: measure again
+  document.fonts?.addEventListener?.('loadingdone', () => fit());
   addEventListener('resize', () => requestAnimationFrame(fit));
   return { set, check, fit, items, get layout() { return layout; } };
 }

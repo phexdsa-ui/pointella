@@ -131,7 +131,11 @@ export function createGalaxyView(host, gal, { team = 0, before = null, onPick } 
     if (picked >= 0) { const [px, py] = at(picked), ps = gal.systems[picked], y0 = py + Math.max(26 + 2 * big, starR(ps) * 2 + 20);
       cx.font = `400 14px ${BRAND.font.display}`; cx.fillStyle = C.ink; cx.fillText(ps.name, px, y0);
       cx.font = `400 12px ${BRAND.font.text}`; cx.fillStyle = C['ink-muted']; cx.fillText(about(ps), px, y0 + 16); cx.fillText(lanesFromHome(picked), px, y0 + 31); }
-    if (ver) { cx.font = `400 11px ${BRAND.font.text}`; cx.textAlign = 'left'; cx.fillStyle = C['mood-amber']; cx.globalAlpha = 0.7; cx.fillText(ver, 72, H - 52); cx.globalAlpha = 1; }
+    if (ver) {   // under the minimap, right-aligned, in two short lines: clear of the skills and the chat (Phex's phone)
+      const mm = document.getElementById('minimap')?.getBoundingClientRect(), parts = ver.split(' · '), x = mm?.width ? mm.right : W - 8, y = mm?.width ? mm.bottom + 16 : 20;
+      cx.font = `400 10px ${BRAND.font.text}`; cx.textAlign = 'right'; cx.fillStyle = C['mood-amber']; cx.globalAlpha = 0.7;
+      cx.fillText(parts.slice(0, 3).join(' · '), x, y); if (parts.length > 3) cx.fillText(parts.slice(3).join(' · '), x, y + 13);
+      cx.globalAlpha = 1; cx.textAlign = 'left'; }
     if (k > 420) { cx.fillStyle = C['ink-muted']; cx.font = `400 10px ${BRAND.font.text}`; for (const s of gal.systems) { if (s.id === picked) continue; const [x, y] = at(s.id); if (x > 0 && x < W && y > 0 && y < H) cx.fillText(s.name, x, y + starR(s) * 1.7 + 12); } }
   }
   // one loop while open; a resize draws at once, so the cleared canvas never shows (it flickered on phones)

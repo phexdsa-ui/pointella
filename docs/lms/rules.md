@@ -187,7 +187,7 @@ while building, open to change; Phex has not confirmed these).
   A rounded tile the minimap's size, level with it, your name on a pill
   across its foot, ⛶ and ? on an arc round its lower right. Tap it for your
   card: 📷 Take a photo, 🖼 From the phone, No picture. Without a picture it
-  shows a dotted outline. ? opens the guide (**choice**). The picture is a
+  shows a dotted outline. A long name is cut short with … so it stays clear of ?. ? opens the guide (**choice**). The picture is a
   192 px square kept on this phone only (**choice**).
 - The **open chat sits at the bottom** (Phex: "didnt we say the chat belongs
   on the bottom? portrait make it full width. landscape its also looking

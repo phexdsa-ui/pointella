@@ -19,6 +19,9 @@ number"). The released game says `v<game version> · build <N>`; main's page
 says `Preview · v<game version> · build <N> · <commit> · <time>` in amber; a
 copy with no stamp (the app, a local checkout) says `local copy`. The build is
 `version.js`, stamped by the Pages workflow and fetched fresh each time.
+The galaxy view (no start screen) draws the same line in two short lines
+under the minimap, right-aligned, clear of the skills and the chat (it was
+behind them on Phex's phone).
 A page from an old cached copy shows **Old files · reload** beside the version
 ([fresh-files.md](fresh-files.md)); the released game gets it with the next release.
 
