@@ -112,6 +112,9 @@ export const SHAPES = {
     for (let k = 0; k < 3; k++) { const a = t * 1.6 + k * TAU / 3; g.beginPath(); g.arc(50 + Math.cos(a) * 18, 50 + Math.sin(a) * 10, 5, 0, TAU); g.fill(); } } },
   'st-shipyard': { name: 'Shipyard', col: C.mint, draw(g) { g.fillRect(10, 24, 80, 10); g.fillRect(10, 66, 80, 10); g.fillRect(10, 24, 10, 52);
     poly(g, [[34, 50], [80, 38], [72, 50], [80, 62]]); g.fill(); } },
+  // over a structure that can't be built: not allowed (here, or no room left), or wait (every convoy is out)
+  nope: { name: 'Not allowed', col: C.coral, draw(g) { ring(g, 50, 50, 36, 12); g.save(); g.translate(50, 50); g.rotate(-Math.PI / 4); g.fillRect(-40, -6, 80, 12); g.restore(); } },
+  wait: { name: 'Wait', col: C.amber, draw(g) { poly(g, [[22, 10], [78, 10], [50, 50]]); g.fill(); poly(g, [[50, 50], [78, 90], [22, 90]]); g.fill(); g.fillRect(16, 6, 68, 8); g.fillRect(16, 86, 68, 8); } },
   menu: { name: 'Menu', col: C.soft, draw(g) { for (const y of [22, 46, 70]) g.fillRect(16, y, 68, 10); } },
   close: { name: 'Close', col: C.mute, draw(g) {
     g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.moveTo(26, 26); g.lineTo(74, 74); g.moveTo(74, 26); g.lineTo(26, 74); g.stroke(); } },
