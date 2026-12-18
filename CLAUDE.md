@@ -101,6 +101,10 @@ raises `RULES_VERSION` (a changed message: the second number in `sync.js`).
 - A character (`src/chars/cast/`) changes only through its `<name>.def.js`:
   bake it again with `node src/chars/cast/bake.mjs <name> --three <dir>`
   ([docs/characters.md](docs/characters.md)); never edit the baked file.
+- The published site stamps every relative code URL with its build
+  (`?v=<build>`, [docs/fresh-files.md](docs/fresh-files.md)): import code by a
+  literal relative path (or a template ending in `.js`), never the same file
+  both by such a path and by a URL built at run time.
 - `tests.js` and `home.js` about strings are single-quoted: escape `'`.
   Run `node tests/check-lists.mjs` before pushing a list edit (one stray
   quote emptied the start page once).

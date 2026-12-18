@@ -61,6 +61,12 @@ jobs:
           cat version.js
           cp version.js lms/version.js
 
+      # Fresh files (docs/fresh-files.md): every script, module and style URL
+      # gets ?v=<build>, so a new build is a new set of URLs and no browser
+      # mixes cached old files into it. After the version, before the upload.
+      - name: Stamp the files with the build
+        run: node tests/stamp-site.mjs . "$GITHUB_RUN_NUMBER"
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3

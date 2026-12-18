@@ -19,6 +19,8 @@ number"). The released game says `v<game version> · build <N>`; main's page
 says `Preview · v<game version> · build <N> · <commit> · <time>` in amber; a
 copy with no stamp (the app, a local checkout) says `local copy`. The build is
 `version.js`, stamped by the Pages workflow and fetched fresh each time.
+A page from an old cached copy shows **Old files · reload** beside the version
+([fresh-files.md](fresh-files.md)); the released game gets it with the next release.
 
 **A release** is a pull request from `main` to `live`; Phex merges it. Server,
 page and app then update by themselves within a few minutes. `live` takes

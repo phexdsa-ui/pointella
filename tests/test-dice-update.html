@@ -204,7 +204,7 @@ try {
       if (seen.has(f)) continue;
       seen.add(f);
       const src = await text('../' + f), dir = f.split('/').slice(0, -1);
-      for (const m of src.matchAll(/(?:from\s+|href=)['"](\.\.?\/[\w./-]+\.(?:js|css))['"]/g)) {
+      for (const m of src.matchAll(/(?:from\s+|href=)['"](\.\.?\/[\w./-]+\.(?:js|css))(?:\?v=\d+)?['"]/g)) {
         const parts = [...dir];
         for (const p of m[1].split('/')) { if (p === '..') parts.pop(); else if (p !== '.') parts.push(p); }
         todo.push(parts.join('/'));
