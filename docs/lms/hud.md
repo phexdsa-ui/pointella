@@ -1,7 +1,8 @@
 # Last Man Standing: the HUD
 
 The HUD is everything over the map while you play: the top (clock and teams
-in a battle), the counters, the avatar frame with ⛶ and ?, the minimap with
+in a battle, and Old files · reload when the page came from an old cached copy,
+[fresh-files.md](../fresh-files.md)), the counters, the avatar frame with ⛶ and ?, the minimap with
 ⌂ ⚡ All, the fleets, the skills, the camera discs, the chat and the help
 asks. Phex asked: "is the HUD a clear seperate testable part?" It is now one
 part with its own files and its own test.

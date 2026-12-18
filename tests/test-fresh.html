@@ -160,6 +160,10 @@ const gr = gp?.getBoundingClientRect();
 check('"Old files · reload" shows in the game\'s top bar', !!gp && gp.textContent === 'Old files · reload' && doc.getElementById('start').hidden, gp?.outerHTML);
 check('... on screen, and nothing covers it', !!gr && gr.width > 0 && gr.top >= 0 && gr.bottom <= frame.contentWindow.innerHeight
   && doc.elementFromPoint(gr.left + gr.width / 2, gr.top + gr.height / 2) === gp, JSON.stringify(gr));
+const { hudAudit } = await import('../games/lms/hud.js');
+const { hudParts } = await import('../games/lms/hud.js');
+const audit = hudAudit(doc), mine = [...audit.overlap, ...audit.off].filter((x) => /\btop\b/.test(x));
+check('... a HUD part of the top: nothing of the top overlaps or is off screen with it', hudParts(doc).some((p) => p.el === gp && p.name === 'top') && !mine.length, mine.join(', '));
 if (gp) await tap(gp);
 await until(() => frame.contentWindow && !frame.contentWindow.__first && frame.contentDocument.readyState === 'complete', 8000);
 check('a tap on it loads the game again', frame.contentWindow && !frame.contentWindow.__first);
