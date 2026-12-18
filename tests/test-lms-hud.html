@@ -79,6 +79,18 @@ try {
       const vis = () => getComputedStyle(d.getElementById('tracks')).visibility !== 'hidden';
       const shown = vis(); L.openRing(f); await wait(100); const inRing = vis(); L.closeRing(); L.chat.toggle(true); await wait(100); const inChat = vis(); L.chat.toggle(false); await wait(100);
       check('the ⚡ pills show on the map, and step aside while a fleet ring or the open chat is up', shown && !inRing && !inChat && vis(), `${shown} ${inRing} ${inChat}`); }
+  section('the rare resources: crystal and antimatter show only once you hold some, the counters still fit in two lines');
+    { const me = L.g.P(L.ME), bank = L.g.eco.bank(me), gg = (k) => d.querySelector(`#gauges .gg[data-k="${k}"]`), shown = (k) => !!gg(k)?.offsetParent;
+      Object.assign(me, { crystal: 0, antimatter: 0 }); if (bank) Object.assign(bank, { crystal: 0, antimatter: 0 }); await wait(400);
+      check('none held: no crystal or antimatter counter', !!gg('crystal') && !shown('crystal') && !shown('antimatter'));
+      me.crystal = 25; await wait(400);
+      check('crystal held: its counter shows, mint, with its dot icon', shown('crystal') && !shown('antimatter') && gg('crystal').querySelector('.gic').dataset.icon === 'crystal' && gg('crystal').querySelector('b').textContent === '25', gg('crystal').querySelector('b').textContent);
+      me.antimatter = 3; Object.assign(me, { ore: 123456, ice: 98765, gas: 45678, energy: 99999 }); await wait(400);
+      check('antimatter too: both show', shown('crystal') && shown('antimatter'));
+      for (const [W, H] of SIZES) { await size(fr, W, H); const a = L.hudAudit(d), lay = L.gauges.layout;
+        check(`${W}×${H}, eight counters: nothing overlaps, on screen, at most two lines`, !a.overlap.length && !a.off.length && lay.lines <= 2, `${say(a)} lines ${lay.lines} scale ${lay.scale.toFixed(2)}`); }
+      Object.assign(me, { crystal: 0, antimatter: 0, ore: 0, ice: 0, gas: 0, energy: 150 }); await wait(400);
+      check('back to none: they go again', !shown('crystal') && !shown('antimatter')); }
   section('chill, the chat open');
     L.chat.toggle(true); await sweep(fr, 'chill, chat open'); L.chat.toggle(false);
     section('the chat: a touch elsewhere closes it, the keyboard going gives the HUD its height back');

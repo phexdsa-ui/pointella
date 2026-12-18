@@ -546,7 +546,7 @@ function updateTop() {
   if ($('teams').innerHTML !== html) $('teams').innerHTML = html;
   const p = g.P(ME);
   if (g.mode === 'chill') gauges.set('treasure', p.treasures, null, 1);
-  if (g.eco) { const bank = g.eco.bank(p); for (const k of ['ore', 'ice', 'gas', 'energy']) { const me = p[k] ?? 0, team = bank?.[k] ?? 0; gauges.set(k, me, team, team > 0 ? me / team : 0); } }
+  if (g.eco) { const bank = g.eco.bank(p); for (const k of ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter']) { const me = p[k] ?? 0, team = bank?.[k] ?? 0; gauges.set(k, me, team, team > 0 ? me / team : 0); } }
   gauges.set('ships', p.reserve, null, 1 - (p.nextShips - g.T) / RULES.replenishS);
   gauges.check();
 }

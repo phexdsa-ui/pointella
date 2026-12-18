@@ -84,6 +84,7 @@ body[data-galaxy] #map, body[data-galaxy] #edge { visibility: hidden; }
 #gauges .gin { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; gap: 4px; align-items: center; transform-origin: 0 0; transition: transform .45s cubic-bezier(.3, .9, .3, 1); }
 #gauges .grow { display: flex; flex-wrap: nowrap; gap: 8px; white-space: nowrap; }
 #gauges .grow:empty { display: none; }
+#gauges .gg[hidden] { display: none; }
 #gauges .gg { display: inline-flex; align-items: center; gap: 5px; pointer-events: auto; }
 #gauges .gring { position: relative; width: 34px; height: 34px; flex: none; }
 #gauges .gring canvas { position: absolute; inset: 0; width: 100%; height: 100%; }

@@ -139,6 +139,10 @@ export const SHAPES = {
   gas: { name: 'Gas', col: C.lilac, moves: true, draw(g, t) {
     for (const [x, y, r, k] of [[34, 56, 22, 0], [58, 44, 24, 1], [66, 66, 18, 2], [44, 72, 16, 3]]) { g.beginPath(); g.arc(x + Math.sin(t * 0.8 + k) * 3, y + Math.cos(t * 0.7 + k) * 3, r, 0, TAU); g.fill(); } } },
   energy: { name: 'Energy', col: C.coral, draw(g) { poly(g, [[60, 6], [22, 56], [48, 56], [38, 94], [80, 40], [54, 40]]); g.fill(); } },
+  crystal: { name: 'Crystal', col: C.mint, draw(g) { poly(g, [[50, 6], [80, 34], [50, 94], [20, 34]]); g.fill();
+    g.globalCompositeOperation = 'destination-out'; g.lineWidth = 5; g.beginPath(); g.moveTo(20, 34); g.lineTo(80, 34); g.moveTo(50, 6); g.lineTo(50, 94); g.stroke(); g.globalCompositeOperation = 'source-over'; } },
+  antimatter: { name: 'Antimatter', col: C.rose, moves: true, draw(g, t) { g.beginPath(); g.arc(50, 50, 12, 0, TAU); g.fill();
+    g.lineWidth = 6; for (let k = 0; k < 3; k++) { g.save(); g.translate(50, 50); g.rotate(k * Math.PI / 3 + t * 0.6); g.beginPath(); g.ellipse(0, 0, 40, 14, 0, 0, TAU); g.stroke(); g.restore(); } } },
   dart: { name: 'Darts', col: C.mint, draw(g) { poly(g, [[50, 10], [82, 86], [50, 68], [18, 86]]); g.fill(); } },
   lance: { name: 'Lances', col: C.coral, draw(g) { poly(g, [[50, 6], [64, 60], [50, 94], [36, 60]]); g.fill(); g.fillRect(26, 58, 48, 8); } },
   ward: { name: 'Wards', col: C.lilac, draw(g) {

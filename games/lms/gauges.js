@@ -15,7 +15,7 @@
 // block scales down, with a transition, instead of taking more room.
 //
 //   const gauges = createGauges(box)
-//   gauges.set(key, me, team, fill)   key: ships, treasure, ore, ice, gas, energy
+//   gauges.set(key, me, team, fill)   key: ships, treasure, ore, ice, gas, energy, crystal, antimatter (these two hidden while 0)
 //   gauges.check()                    after the sets: lays out again when the sizes changed
 //   gauges.fit()                      lay out again (resize, HUD moved)
 //   gauges.layout                     { lines, scale } after the last fit
@@ -23,9 +23,11 @@ import { dotIcon } from './icons.js';
 import { BRAND } from '../../ui/brand.js';
 
 const B = BRAND.color;
-export const GAUGE_COLOUR = Object.freeze({ ships: B['dot-soft'], treasure: B['mood-amber'], ore: B['mood-amber'], ice: B['mood-sky'], gas: B['mood-lilac'], energy: B['mood-coral'] });
-const NAME = { ships: 'Ships in reserve', treasure: 'Treasures you found', ore: 'Ore', ice: 'Ice', gas: 'Gas', energy: 'Energy' };
-const KEYS = ['ships', 'treasure', 'ore', 'ice', 'gas', 'energy'];
+export const GAUGE_COLOUR = Object.freeze({ ships: B['dot-soft'], treasure: B['mood-amber'], ore: B['mood-amber'], ice: B['mood-sky'], gas: B['mood-lilac'], energy: B['mood-coral'], crystal: B['mood-mint'], antimatter: B['mood-rose'] });
+const NAME = { ships: 'Ships in reserve', treasure: 'Treasures you found', ore: 'Ore', ice: 'Ice', gas: 'Gas', energy: 'Energy', crystal: 'Crystal', antimatter: 'Antimatter' };
+const KEYS = ['ships', 'treasure', 'ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter'];
+// the galaxy's rare resources show only once you or your team hold some (the galaxy thread's step 3a)
+const RARE = new Set(['crystal', 'antimatter']);
 const ID = { ships: 'reserve', treasure: 'found' };
 const DOTS = 20, TAU = Math.PI * 2;
 const fmt = (n) => { n = Math.floor(n); return n >= 100000 ? Math.round(n / 1000) + 'k' : n >= 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n); };
@@ -39,6 +41,7 @@ export function createGauges(box) {
     el.style.setProperty('--c', GAUGE_COLOUR[k]);
     el.innerHTML = '<span class="gring"><canvas></canvas><span class="gic"></span></span><span class="gnum"><b></b><small></small></span>';
     dotIcon(el.querySelector('.gic'), k);
+    if (RARE.has(k)) el.hidden = true;
     rows[0].append(el);
     items[k] = { el, cv: el.querySelector('canvas'), b: el.querySelector('b'), small: el.querySelector('small'), fill: -1, sig: '' };
   }
@@ -60,6 +63,7 @@ export function createGauges(box) {
   }
   function set(k, me, team, fill) {
     const it = items[k]; if (!it) return;
+    if (RARE.has(k)) { const none = !(me > 0) && !(team > 0); if (it.el.hidden !== none) it.el.hidden = none; if (none) return; }
     const a = fmt(me), b = team == null ? '' : fmt(team);
     if (it.b.textContent !== a) it.b.textContent = a;
     if (it.small.textContent !== b) it.small.textContent = b;
