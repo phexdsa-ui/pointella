@@ -19,6 +19,7 @@ request keeps these true and extends them: what to update is listed in
 | [lms/rules.md](lms/rules.md) | Last Man Standing: Phex's rules and the choices made to fill the gaps. |
 | [lms/star-system.md](lms/star-system.md) | Last Man Standing: the chill world's star system (sun, orbits, turning belt) and Phex's roadmap to a galaxy. |
 | [lms/economy.md](lms/economy.md) | Last Man Standing: the chill world's economy: resources, player and team banks, energy teleport, build sites, convoys, structures, command and logistics, pirates. |
+| [lms/planets.md](lms/planets.md) | Last Man Standing: lair guards (built), and the draft for selecting planets, the suppression network and planet upgrades. |
 | [lms/galaxy.md](lms/galaxy.md) | Last Man Standing: the chill galaxy (400 systems, four spiral arms, zones, lanes, barriers, the core and the vault); step 1, the galaxy view, is built behind `?galaxy`. |
 | [lms/hud.md](lms/hud.md) | Last Man Standing: the HUD as one part (`hud.css`, `hud.js`), the layout check over every size and state, the pictures script. |
 | [lms/performance.md](lms/performance.md) | Running 400 motherships smoothly: what was measured, what was fixed, what comes next. |
