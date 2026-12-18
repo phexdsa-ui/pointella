@@ -1358,11 +1358,27 @@ import(`../../version.js?t=${Date.now()}`).then(({ VERSION }) => showVersion(VER
 // Behind ?galaxy for now: the galaxy view over the game, and Visit starts that system offline (docs/lms/galaxy.md).
 if (q.has('galaxy')) {
   galaxy = buildGalaxy(Number(q.get('galaxy')) || 1);
-  galView = createGalaxyView(document.body, galaxy, { team: 0,
-    onVisit(s) { galHere = s.id; galView.close(); newGame(s.seed, false, teamSize, 'chill'); $('start').hidden = true; g.begin(); running = true; updateTop(); updateSkills(); hint(`${s.name}: ${s.heart ? 'the Heart' : s.zone === 'core' ? 'in the core' : 'a ' + s.zone + ' system'}`); } });
+  // the galaxy takes the map's place under the game's own HUD; only the skills switch
+  // (Phex: "we want a consistant HUD just switch buttons"), the picked system is told on the map itself
+  galView = createGalaxyView(document.body, galaxy, { team: 0, before: $('hud'), onPick: () => galButtons() });
   const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = 'The galaxy: 400 systems on four arms'; b.textContent = '🌌';
-  $('cams').insertBefore(b, $('cam-me')); dotIcon(b, 'galaxy'); b.addEventListener('click', () => (galView.isOpen ? galView.close() : galView.open(galHere >= 0 ? galHere : galView.home)));
-  galHere = galView.home; galView.version(verText); galView.open(galView.home);
+  $('cams').insertBefore(b, $('cam-me')); dotIcon(b, 'galaxy');
+  const GK = [['gk-home', 'home', 'Your home system'], ['gk-whole', 'whole', 'The whole galaxy'],
+    ['gk-route', 'target', 'Route: the lanes from home to the picked system'], ['gk-visit', 'teleport', 'Jump there: play the picked system']];
+  for (const [id, icon, title] of GK) { const k = document.createElement('button'); k.className = 'pt-disc gk'; k.id = id; k.title = title; $('skills').appendChild(k); dotIcon(k, icon); }
+  const galButtons = () => { const p = galView.picked; $('gk-route').disabled = p < 0 || p === galView.home; $('gk-visit').disabled = p < 0; };
+  const openGal = () => { galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; galButtons(); };
+  const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; };
+  b.addEventListener('click', () => (galView.isOpen ? closeGal() : openGal()));
+  $('gk-home').addEventListener('click', () => galView.goHome());
+  $('gk-whole').addEventListener('click', () => galView.whole());
+  $('gk-route').addEventListener('click', () => galView.showRoute());
+  $('gk-visit').addEventListener('click', () => { const s = galaxy.systems[galView.picked]; if (!s) return;
+    galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill'); $('start').hidden = true; g.begin(); running = true; updateTop(); updateSkills();
+    hint(`${s.name}: ${s.heart ? 'the Heart' : s.zone === 'core' ? 'in the core' : 'a ' + s.zone + ' system'}`); });
+  // a tap on the minimap goes back to the system you are in
+  $('minimap').addEventListener('pointerdown', (e) => { if (galView.isOpen) { e.stopPropagation(); closeGal(); } }, true);
+  galHere = galView.home; galView.version(verText); openGal();
   // you start in your home system, playing: the start screen would cover 🌌 (Phex: "i cant hit the galaxy button")
   if (!$('start').hidden) { newGame(galaxy.systems[galHere].seed, false, teamSize, 'chill'); $('start').hidden = true; g.begin(); running = true; }
 }

@@ -90,17 +90,37 @@ and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
   over the game, your home picked and lit in your team's colour. There is
   no start screen: your home system already runs as a chill world behind it
   (Phex found the start screen covering 🌌: "i cant hit the galaxy button").
+- **Jump there** plays the picked system as a chill world of your own, from
+  its seed (**choice**: offline in step 1; jumping online is step 2).
 - Each star's glow is drawn once and reused, and a resize (a phone's
   address bar) redraws at once: 400 gradients a frame and a blank frame
   after each resize made it flicker on the phone. The other
   homes are ringed in their teams' colours, specials have a ring of amber
   dots.
-- Drag to look round, pinch or the wheel to zoom (names show when zoomed
-  in), tap a system for its card: name, star, layout, zone, special, lanes
-  from home. **Route** lights the lanes from home, ⌂ goes back home, ✕
-  closes. 🌌 (with the other buttons on the left) brings it back.
-- **Visit** plays that system as a chill world of your own, from its seed
-  (**choice**: offline in step 1; jumping online is step 2).
+- **The game's own HUD stays** (Phex: "we want a consistant HUD just switch
+  buttons"): the galaxy takes the map's place under it. The top bar,
+  minimap, the buttons on the left (🌌 with them) and the chat stay; only
+  the skills switch to four galaxy buttons: home, the whole galaxy, Route
+  (the lanes from home to the picked system) and Jump there (plays it).
+  The fleets on the right hide while the galaxy is open (**choice**: they
+  steer the system you are in). There is **no card** (Phex: "the card
+  telling me my home system is utterly ugly and useless"): the picked
+  system's name, star, layout, zone and lanes from home are written on the
+  map under it. 🌌 or a tap on the minimap goes back to the game.
+- Drag to look round, pinch or the wheel to zoom, up to 20x; names show
+  when zoomed in, tap a system to pick it.
+- **More detail the closer you look** (Phex: "the systems are very simple.
+  we can do something nice? using a bit more dots and effects?", "getting
+  more detailed when zooming in"). Far out each star has a glow, a hot spot
+  and a corona of twinkling dots; by kind: twin suns turn round each
+  other, a blue giant flares now and then, a pulsar sweeps two beams, a
+  black hole is a dark heart in a turning disc, a red dwarf flickers.
+  Closer in come the orbits, planets (with a night side, some ringed, some
+  with moons), belts and nebulas, by the system's layout, and the
+  specials' marks (wormhole swirl, comets with tails, pulsing nest, pirate
+  ring, wrecks, ruin blocks). These looks come from each system's seed and
+  only show the layout: the real worlds are built in a later step
+  (**choice**). Tiny dots are drawn as squares so the phone keeps up.
 - Without `?galaxy` nothing changes for players. The published
   `games/lms.html` sends players on to the released game under `/lms/`, but
   keeps `?galaxy` on main's page (`server/live-site.sh`), so

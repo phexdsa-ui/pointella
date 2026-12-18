@@ -86,6 +86,17 @@ in the pull request that closes it.
   left corner, beside the camera discs". It passes here on main at six screen sizes and at
   pixel ratios 1.25 to 2. Before PR 192 it failed here whenever the game got fullscreen. To confirm
   with a PC run on main after PR 192.
+- Failing on main 2026-12-18 with `tests/run-all.mjs` (headless Chromium), also
+  when run alone: `test-dice` "any number of dice may go aside" and "rolling
+  the rest keeps the aside dice"; `test-dice-readers` "Dice draft: tapped dice
+  are claimed for player 1" and the player 2 claim after it; `test-live-voice`
+  "then the live split voice"; `test-split-app` "in step with it". The two
+  voice ones may be headless audio; none checked on a phone yet.
+- `test-dice-ring` runs past its 200 s limit headless, also alone (last check
+  seen: "starting as the shape picked last on the ring").
+- `tests/run-all.mjs` with 4 pages at once: timing checks in `test-lms`,
+  `test-playfield`, `test-dice-dots`, `test-ring-close`, `test-packs` and
+  `test-dice-app` failed and passed alone. Trust a failure only after a rerun alone.
 
 ## Smaller leftovers
 

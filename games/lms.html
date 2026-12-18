@@ -49,21 +49,13 @@
   #buildBar[hidden] { display: none; }
   /* 👤: your name, and the chill world's link to share (Phex: "a direct entry to the chill mode which can be shared") */
   /* the chill galaxy (?galaxy, docs/lms/galaxy.md): a full-screen view over the game */
-  #galaxy { position: fixed; inset: 0; z-index: 20; background: var(--night-900, #05070f); touch-action: none; }
+  /* the galaxy sits where the map is, under the game's own HUD; only the skills switch (docs/lms/galaxy.md) */
+  #galaxy { position: fixed; inset: 0; background: var(--night-900, #05070f); touch-action: none; }
   #galaxy[hidden] { display: none; }
   #galaxy canvas { position: absolute; inset: 0; display: block; }
-  #galaxy .gTop { position: absolute; left: 16px; top: 12px; max-width: calc(100% - 136px); pointer-events: none; display: grid; gap: 2px; }
-  #galaxy .gTop .title { font: 400 22px var(--font-display); }
-  #galaxy .gTop .sub { color: var(--ink-muted); font-size: 13px; }
-  #galaxy .gTop .ver { color: var(--mood-amber); font-size: 12px; }
-  #galaxy .gClose, #galaxy .gHome { position: absolute; top: 12px; width: 40px; height: 40px; display: grid; place-items: center; }
-  #galaxy .gClose { right: 12px; } #galaxy .gHome { right: 60px; }
-  #galaxy .gCard { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(360px, 90vw); padding: 12px 14px; display: grid; gap: 4px; }
-  #galaxy .gCard[hidden] { display: none; }
-  #galaxy .gCard .name { font: 400 16px var(--font-display); }
-  #galaxy .gCard .what, #galaxy .gCard .lanes { color: var(--ink-muted); font-size: 13px; }
-  #galaxy .gCard .row { display: flex; gap: 8px; margin-top: 6px; }
-  #galaxy .gCard [hidden] { display: none; }
+  body:not([data-galaxy]) #skills .pt-disc.gk { display: none; }
+  body[data-galaxy] #skills > :not(.gk), body[data-galaxy] #side, body[data-galaxy] #sideTop { display: none !important; }
+  #skills .gk:disabled { opacity: .4; }
   #profile { position: absolute; left: 64px; top: 50%; transform: translateY(-50%); z-index: 6; width: min(320px, 80vw); padding: 14px; display: grid; gap: 10px;
     background: rgba(10, 14, 31, .96); border: 1px solid var(--rim); border-radius: 22px; box-shadow: var(--lift); text-align: left; }
   #profile[hidden] { display: none; }
