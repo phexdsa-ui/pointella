@@ -156,7 +156,7 @@
 <div id="edgeR">
 <canvas id="minimap" title="The whole map: tap or drag to look there"></canvas>
 <div id="side">
-  <div id="sideTop"><button id="homeAll" class="pt-disc" title="Home: the selected fleets (or all of them) fly home">⌂</button><button id="boostAll" class="pt-disc" title="Speed up the selected fleets that fly (or all of them)">⚡</button><button id="all" class="pt-disc" title="Select all fleets, or none">All</button></div>
+  <div id="sideTop"><button id="homeAll" class="pt-disc lms-arc" title="Home: the selected fleets (or all of them) fly home">⌂</button><button id="boostAll" class="pt-disc lms-arc" title="Speed up the selected fleets that fly (or all of them)">⚡</button><button id="all" class="pt-disc lms-arc" title="Select all fleets, or none">All</button></div>
 </div>
 </div>
 <div id="skills">
@@ -175,20 +175,20 @@
   <span id="avName" class="name">Player</span>
   <input id="meName" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name" hidden>
   <div id="meRing" hidden>
-    <button class="pt-disc me" id="mePhoto" title="Take a photo for your frame">📷</button>
-    <button class="pt-disc me" id="mePick" title="A picture from the phone">🖼</button>
-    <button class="pt-disc me" id="meNoPic" title="No picture" hidden>✕</button>
-    <button class="pt-disc me" id="meShare" title="Share the link">🔗</button>
+    <button class="pt-disc me lms-arc" id="mePhoto" title="Take a photo for your frame">📷</button>
+    <button class="pt-disc me lms-arc" id="mePick" title="A picture from the phone">🖼</button>
+    <button class="pt-disc me lms-arc" id="meNoPic" title="No picture" hidden>✕</button>
+    <button class="pt-disc me lms-arc" id="meShare" title="Share the link">🔗</button>
   </div>
   <input type="file" id="meFileCam" accept="image/*" capture="user" hidden><input type="file" id="meFile" accept="image/*" hidden>
-  <button class="pt-disc av" id="cam-full" title="Fullscreen">⛶</button>
-  <button class="pt-disc av" id="cam-help" title="Menu and help: the guide, how to play, leave; the game goes on behind it">?</button>
+  <button class="pt-disc av lms-arc" id="cam-full" title="Fullscreen">⛶</button>
+  <button class="pt-disc av lms-arc" id="cam-help" title="Menu and help: the guide, how to play, leave; the game goes on behind it">?</button>
 </div>
 <div id="cams">
   <button class="pt-disc" id="cam-home" title="Your station: back to your mothership">🛰</button>
   <button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team">🎯</button>
 </div>
-<div id="bring" hidden></div>
+<div id="bring" class="lms-ring" hidden></div>
 <div id="hint" class="pt-toast"><span class="pt-mood" style="color: var(--dot)"></span><span id="hintText"></span></div>
 <div id="asks"></div>
 <button id="chatBar" title="Open the chat" aria-live="polite">Chat</button>
@@ -199,7 +199,7 @@
 </div>
 </div>
 <div id="tracks"></div>
-<div id="fring" hidden></div>
+<div id="fring" class="lms-ring" hidden></div>
 <button id="brk" class="pt-disc" hidden title="Break its shield"><span>Break</span></button>
 <div id="upd" class="ub up"></div>
 

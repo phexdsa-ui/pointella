@@ -14,6 +14,7 @@ part with its own files and its own test.
 | Placing | `games/lms/hud.js`: `createHud()` places what CSS can't (the avatar frame level with the minimap, the camera discs under it, the counters through `gauges.js`) |
 | Counters | `games/lms/gauges.js` ([economy.md](economy.md)) |
 | Chat | `games/lms/chat.js` (where the open chat sits) |
+| Rings and arcs | `games/lms/ring.js`, `.lms-ring` and `.lms-arc` in `hud.css` ([ui-patterns.md](../ui-patterns.md)); test `tests/test-lms-ring.html` |
 | Check | `hudAudit(document)` in `hud.js`: every HUD part on screen, by pairs |
 | Test | `tests/test-lms-hud.html` |
 | Pictures | `tests/hud-shots.mjs` |

@@ -29,12 +29,7 @@
 #top .res small { margin-left: 4px; font-size: 10px; color: var(--ink-muted); }
 /* the build ring (Phex picked C: "got to be a touch, spawn ring, show preview, select on the ring. confirm to build by
    pressing the element in the mid") */
-#bring { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 4; }
-#bring[hidden] { display: none; }
-#bring .halo { position: absolute; left: -150px; top: -150px; width: 300px; height: 300px; pointer-events: none; }
-#bring .pt-disc { position: absolute; left: calc(var(--x) * 92px - 25px); top: calc(var(--y) * 92px - 25px); width: 50px; height: 50px; padding: 0;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(10, 14, 31, .9);
-  animation: fring-pop .28s cubic-bezier(.2, 1.2, .5, 1) backwards; }
+#bring { --R: 92px; --s: 50px; --S: 300px; --ring-bg: rgba(10, 14, 31, .9); }   /* a .lms-ring (below) */
 #bring .pt-disc canvas.di { width: 30px; height: 30px; }
 #bring .pt-disc.short canvas.di { opacity: .4; }
 #bring .pt-disc.on { border-color: var(--k, var(--dot)); box-shadow: 0 0 14px var(--k, var(--dot)); }
@@ -76,8 +71,8 @@ body[data-galaxy] #map, body[data-galaxy] #edge { visibility: hidden; }
 /* you (Phex: no card): a tap on your frame fans picture and share discs round it and the name pill turns into a field */
 #meRing { position: absolute; inset: 0; pointer-events: none; z-index: 7; }
 #meRing[hidden] { display: none; }
-#meRing .pt-disc.me { position: absolute; width: 44px; height: 44px; pointer-events: auto; background: rgba(18, 24, 48, .9); display: grid; place-items: center;
-  --d: calc(var(--av) / 2 + 114px); left: calc(50% + cos(var(--a)) * var(--d) - 22px); top: calc(50% - sin(var(--a)) * var(--d) - 22px); animation: lms-me-in .18s ease-out both; }
+#meRing .pt-disc.me { --s: 44px; pointer-events: auto; background: rgba(18, 24, 48, .9); display: grid; place-items: center;
+  --d: calc(var(--av) / 2 + 114px); animation: lms-me-in .18s ease-out both; }
 #meRing .pt-disc.me[hidden] { display: none; }
 #meRing .pt-disc.me canvas.di { width: 28px; height: 28px; }
 @keyframes lms-me-in { from { opacity: 0; transform: scale(.4); } }
@@ -130,8 +125,11 @@ body[data-galaxy] #map, body[data-galaxy] #edge { visibility: hidden; }
 #side .fl[data-state=retreat] .st { background: var(--mood-lilac); }
 #side .fl[data-state=home] .st { display: none; }
 #sideTop { position: absolute; top: 0; right: 0; width: var(--mm); height: var(--mm); pointer-events: none !important; }
-#sideTop .pt-disc { position: absolute; width: 34px; height: 34px; font-size: 15px; background: rgba(18, 24, 48, .78); pointer-events: auto;
-  --d: calc(var(--mm) / 2 + 21px); left: calc(50% + cos(var(--a)) * var(--d) - 17px); top: calc(50% - sin(var(--a)) * var(--d) - 17px); }
+/* discs on an arc round a fixed round thing (⌂ ⚡ All round the minimap, ⛶ ? round the avatar frame, the fan under it;
+   docs/ui-patterns.md): --a the angle (0 at the right, 90deg up), --d the distance from its middle, --s the disc's size */
+.pt-disc.lms-arc { position: absolute; width: var(--s); height: var(--s);
+  left: calc(50% + cos(var(--a)) * var(--d) - var(--s) / 2); top: calc(50% - sin(var(--a)) * var(--d) - var(--s) / 2); }
+#sideTop .pt-disc { --s: 34px; font-size: 15px; background: rgba(18, 24, 48, .78); pointer-events: auto; --d: calc(var(--mm) / 2 + 21px); }
 #homeAll { --a: 190deg; } #boostAll { --a: 222deg; } #all { --a: 254deg; }
 #all { font: 400 11px/1 var(--font-display) !important; }
 #all.on { color: #fff; }
@@ -154,19 +152,24 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #brk[disabled] { opacity: .55; box-shadow: none; }
 #brk canvas.di { width: 26px; height: 26px; }
 #brk span { font: 500 8.5px/1 var(--font-text); color: var(--ink-muted); margin-top: 1px; }
-#fring { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 4; }
-#fring[hidden] { display: none; }
-#fring .halo { position: absolute; left: -106px; top: -106px; width: 212px; height: 212px; pointer-events: none; }
+/* a ring of discs round a spot on the map (games/lms/ring.js; the fleet's ring, the build ring; docs/ui-patterns.md):
+   the box has no size, its middle on the spot. --R the ring's radius, --R2 the outer ring's, --s a disc's size,
+   --S the halo's, --ring-bg the discs' fill. ring.js sets each disc's --x / --y (its direction from the middle). */
+.lms-ring { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 4; }
+.lms-ring[hidden] { display: none; }
+.lms-ring > .halo { position: absolute; left: calc(var(--S) / -2); top: calc(var(--S) / -2); width: var(--S); height: var(--S); pointer-events: none; }
+.lms-ring > .pt-disc { position: absolute; left: calc(var(--x) * var(--R) - var(--s) / 2); top: calc(var(--y) * var(--R) - var(--s) / 2);
+  width: var(--s); height: var(--s); padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--ring-bg); animation: fring-pop .28s cubic-bezier(.2, 1.2, .5, 1) backwards; }
+.lms-ring > .pt-disc.outer { left: calc(var(--x) * var(--R2) - var(--s) / 2); top: calc(var(--y) * var(--R2) - var(--s) / 2); }
+#fring { --R: 66px; --R2: 128px; --s: 46px; --S: 212px; --ring-bg: rgba(27, 38, 71, .94); }
+#fring .outer { --ring-bg: rgba(10, 14, 31, .94); }
 #fring .mid { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
   font: 400 13px/1 var(--font-display); color: var(--ink); border: 1.5px solid var(--dot); box-shadow: var(--glow-dot); background: rgba(10, 14, 31, .9); pointer-events: none; }
-#fring .pt-disc { position: absolute; left: calc(var(--x) * 66px - 23px); top: calc(var(--y) * 66px - 23px); width: 46px; height: 46px; padding: 0;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(27, 38, 71, .94);
-  animation: fring-pop .28s cubic-bezier(.2, 1.2, .5, 1) backwards; }
 #fring .pt-disc b { font-size: 17px; line-height: 18px; font-weight: normal; }
 #fring .pt-disc span { font: 500 8.5px/1 var(--font-text); color: var(--ink-muted); margin-top: 1px; white-space: nowrap; }
 #fring .pt-disc.on { border-color: var(--dot); box-shadow: var(--glow-dot); }
 #fring .pt-disc[disabled] { opacity: .35; }
-#fring .pt-disc.outer { left: calc(var(--x) * 128px - 23px); top: calc(var(--y) * 128px - 23px); background: rgba(10, 14, 31, .94); }
 @keyframes fring-pop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
 .cd { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
   background: conic-gradient(rgba(5, 7, 15, .72) calc(var(--left, 0) * 1turn), transparent 0); }
@@ -203,8 +206,8 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #cam-me img:not([src]), #cam-me img[src=""] { display: none; }
 #avName { position: absolute; left: 0; bottom: -11px; max-width: calc(var(--av) - 26px); box-sizing: border-box; height: 22px; padding: 0 9px; display: block; line-height: 19px; border-radius: 999px;   /* clear of ? (Phex's phone: a long name ran under it) */
   background: rgba(10, 14, 31, .92); border: 1.5px solid var(--dot); font: 400 11px/1 var(--font-display); letter-spacing: .3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; pointer-events: none; }
-#avatar .pt-disc.av { position: absolute; width: 34px; height: 34px; font-size: 15px; background: rgba(18, 24, 48, .78); display: grid; place-items: center;
-  --d: calc(var(--av) / 2 + 30px);   /* clear of the frame's rounded corner (the HUD test measures it) */ left: calc(50% + cos(var(--a)) * var(--d) - 17px); top: calc(50% - sin(var(--a)) * var(--d) - 17px); }
+#avatar .pt-disc.av { --s: 34px; font-size: 15px; background: rgba(18, 24, 48, .78); display: grid; place-items: center;
+  --d: calc(var(--av) / 2 + 30px); }   /* clear of the frame's rounded corner (the HUD test measures it) */
 #avatar .pt-disc.av canvas.di { width: 22px; height: 22px; }
 #cam-full { --a: -12deg; } #cam-help { --a: -44deg; font: 400 16px/1 var(--font-display) !important; }
 #cams { margin-top: calc(var(--av-room, 0px)); }
