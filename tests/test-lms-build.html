@@ -247,7 +247,7 @@ try {
   await tap(mid); await wait(100);
   check('the middle before a pick builds nothing', !g.structs.some((s) => s.kind === 'solar') && /Pick a structure/.test(hintT()));
   await tap(ringBox.querySelector('[data-kind=solar]')); await wait(150);
-  check('a pick on the ring: lit, shown in the middle, ready to build (the preview)', ringBox.querySelector('[data-kind=solar]').classList.contains('on') && mid.dataset.icon === 'st-solar' && mid.classList.contains('go') && mid.textContent.trim() === '' && getComputedStyle(mid.querySelector('.sign')).display === 'none', mid.className);
+  check('a pick on the ring: lit, shown in the middle, ready to build (the preview)', ringBox.querySelector('[data-kind=solar]').classList.contains('on') && mid.dataset.icon === 'st-solar' && mid.classList.contains('go') && mid.textContent.trim() === '' && !mid.dataset.sign, mid.className);
   check('…and nothing is built yet', !g.structs.some((s) => s.kind === 'solar'));
   await tap(mid);
   await until(() => g.structs.some((s) => s.kind === 'solar'), 2000);
@@ -266,7 +266,13 @@ try {
     await until(() => !ringBox.hidden, 2000);
     await tap(ringBox.querySelector('[data-kind=turret]')); await wait(150);
     const mid = ringBox.querySelector('.mid'), n0 = g.structs.length;
-    check('next to your mothership: a "not allowed" sign over the middle (Phex: "not allowed sign over it if not possible"), the hint says why', mid.classList.contains('nope') && mid.querySelector('.sign').dataset.icon === 'nope' && getComputedStyle(mid.querySelector('.sign')).display !== 'none' && mid.textContent.trim() === '' && /mothership/.test(hintT()), `${mid.className} | ${hintT()}`);
+    check('next to your mothership: a "not allowed" sign over the middle (Phex: "not allowed sign over it if not possible"), the hint says why', mid.classList.contains('nope') && mid.dataset.sign === 'nope' && mid.textContent.trim() === '' && /mothership/.test(hintT()), `${mid.className} | ${hintT()}`);
+    { // joined: the sign is drawn into the icon's own canvas, and stays in every frame (Phex: "the forbidden signs are flickering. guess icons need to be rendered joined")
+      const cvs = mid.querySelectorAll('canvas.di'), cv = cvs[0], cx = cv.getContext('2d');
+      const coral = () => { const d = cx.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 90 && d[i + 1] < 160 && d[i + 2] < 120 && d[i + 3] > 150) n++; return n; };
+      const seen = []; for (let k = 0; k < 12; k++) { seen.push(coral()); await wait(45); }
+      check('…one canvas with the sign drawn in, and the sign is there in every frame (no flicker)', cvs.length === 1 && cv.dataset.sign === 'nope' && seen.every((n) => n > 40), `${cvs.length} canvases, coral ${seen.join(',')}`);
+    }
     await tap(mid); await wait(100);
     check('…and pressing it builds nothing', g.structs.length === n0);
     const far = spotFor(g, me, 'turret', 900);
@@ -283,14 +289,14 @@ try {
     me.ore = keep.ore;
     { // every convoy and drone out: wait
       const lim = g.bld.limits; g.bld.limits = (t) => { const L2 = lim(t); return { ...L2, logUsed: L2.log }; }; await wait(150);
-      check('every convoy and drone out: the middle shows wait, with an hourglass sign', mid.classList.contains('wait') && mid.querySelector('.sign').dataset.icon === 'wait' && getComputedStyle(mid.querySelector('.sign')).display !== 'none');
+      check('every convoy and drone out: the middle shows wait, with an hourglass sign', mid.classList.contains('wait') && mid.dataset.sign === 'wait' && mid.querySelectorAll('canvas.di').length === 1);
       const n1 = g.structs.length; await tap(mid); await wait(100);
       check('…pressing it builds nothing and says to wait', g.structs.length === n1 && /convoys and drones/.test(hintT()), hintT());
       g.bld.limits = lim; await wait(150);
     }
     { // the team already has its station: not allowed on the ring itself
       const fake = { ...site, id: -99, kind: 'station' }; g.structs.push(fake); await wait(150);
-      check('your team has its station: a "not allowed" sign on the station disc', ringBox.querySelector('[data-kind=station]').classList.contains('nope') && getComputedStyle(ringBox.querySelector('[data-kind=station] .sign')).display !== 'none');
+      check('your team has its station: a "not allowed" sign on the station disc', ringBox.querySelector('[data-kind=station]').classList.contains('nope') && ringBox.querySelector('[data-kind=station]').dataset.sign === 'nope' && ringBox.querySelectorAll('[data-kind=station] canvas.di').length === 1);
       g.structs.splice(g.structs.indexOf(fake), 1); await wait(150);
     }
     await tap(btn); await wait(100);

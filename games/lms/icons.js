@@ -217,6 +217,15 @@ export function dotIcon(el, key) {
   draw(cv, now());
   return cv;
 }
+// a sign drawn over el's icon, or none: dotSign(el, 'nope' | 'wait' | null). Cheap when nothing changes.
+export function dotSign(el, sign) {
+  const cv = el.querySelector(':scope > canvas.di'); if (!cv) return;
+  const v = sign || '';
+  if ((cv.dataset.sign || '') === v) return;
+  if (v) cv.dataset.sign = v; else delete cv.dataset.sign;
+  el.dataset.sign = v;
+  draw(cv, now());
+}
 const now = () => performance.now() / 1000;
 function draw(cv, t) {
   const w = cv.clientWidth, h = cv.clientHeight;
@@ -225,8 +234,11 @@ function draw(cv, t) {
   if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const g = cv.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-  const b = cv.parentElement, dim = !!(b && (b.disabled || b.classList.contains('used')));
+  const b = cv.parentElement, sign = cv.dataset.sign, dim = !!(b && (b.disabled || b.classList.contains('used'))) || sign === 'nope';
   drawIcon(g, cv.dataset.icon, w / 2, h / 2, Math.min(w, h), t, dim);
+  // a sign over the icon, in the same canvas (Phex: "the forbidden signs are flickering. guess icons need to be
+  // rendered joined"): a second canvas shown and hidden on its own missed frames
+  if (sign && SHAPES[sign]) drawIcon(g, sign, w / 2, h / 2, Math.min(w, h) * 1.08, t);
   return true;
 }
 let raf = 0, last = 0;

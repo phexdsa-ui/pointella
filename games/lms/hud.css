@@ -42,14 +42,9 @@
   background: rgba(10, 14, 31, .55); border-style: dashed; }
 #bring .mid canvas.di { width: 34px; height: 34px; }
 /* no words in the middle (Phex: "no text in the center"): the structure, and a sign over it when it can't be built */
-#bring .sign { position: absolute; inset: 6px; display: none; pointer-events: none; }
-#bring .sign canvas.di { width: 100%; height: 100%; }
-#bring .nope > .sign, #bring .wait > .sign { display: block; }
-#bring .pt-disc[data-kind] .sign { inset: 4px; }
 #bring .mid.go { border-style: solid; border-color: var(--k, var(--dot)); box-shadow: 0 0 18px var(--k, var(--dot)); background: rgba(10, 14, 31, .85); }
 #bring .mid.short, #bring .mid.nope { border-color: var(--mood-coral); }
 #bring .mid.wait { border-color: var(--mood-amber); }
-#bring .mid.nope canvas.di:not(.sign canvas), #bring .pt-disc.nope > canvas.di { opacity: .35; }
 /* 👤: your name, and the chill world's link to share (Phex: "a direct entry to the chill mode which can be shared") */
 /* the chill galaxy (?galaxy, docs/lms/galaxy.md): a full-screen view over the game */
 /* the galaxy sits where the map is, under the game's own HUD; only the skills switch (docs/lms/galaxy.md) */
