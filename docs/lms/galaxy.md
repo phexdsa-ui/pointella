@@ -121,9 +121,15 @@ main's dev server. Next: step 4, the core.
   (the lanes from home to the picked system) and Jump there (plays it).
   The fleets on the right hide while the galaxy is open (**choice**: they
   steer the system you are in). There is **no card** (Phex: "the card
-  telling me my home system is utterly ugly and useless"): the picked
-  system's name, star, layout, zone and lanes from home are written on the
-  map under it. 🌌 or a tap on the minimap goes back to the game.
+  telling me my home system is utterly ugly and useless"). Later Phex
+  (2026-12-19): "put details on a side board with a system preview": only
+  the picked system's name stays on the map; a side board at the right,
+  between the minimap (and the version under it) and the skills, shows a
+  round preview of the system drawn with the map's own dots, its name,
+  star, layout, zone, lanes from home, and its dangers, gate and ruins in
+  their colours. It is part of the galaxy view, not the HUD (**choice**:
+  280 px wide, brand panel). 🌌 or a tap on the minimap goes back to the
+  game.
 - 🛰 hides while the galaxy is open: ⌂ at the bottom takes you home (Phex: "the your mothership button is
   redundant or?").
 - 🌌 **toggles and says which way** (Phex: "the galaxy button has to toggle.
@@ -150,6 +156,35 @@ main's dev server. Next: step 4, the core.
   keeps `?galaxy` on main's page (`server/live-site.sh`), so
   https://phexdsa-ui.github.io/pointella/games/lms.html?galaxy is the preview
   of main's galaxy (it was sent on to the released game, which has none).
+
+## Inside a system: the same as on the map
+
+Phex (2026-12-19): "map and system content should match. aka generate some
+matching inners". `games/lms/system-plan.js` (`planOf(s)`) makes one plan
+per system from its seed, star and layout; the galaxy map draws it
+(`galaxy-view.js`) and the world is built from it (`buildSystem(R, rand,
+plan, name)` in `system.js`). Rules 17.
+
+- **The star** by kind (`STAR_KIND`, sizes **choice**): yellow sun, red
+  dwarf (smaller, rose), blue giant (bigger, sky), twin suns (two round each
+  other), pulsar (small, two turning beams), black hole (a dark heart with a
+  turning disc; the Heart's). The minimap's sun takes its colour.
+- **Planets** in the plan's order, colour, orbit, rings and moons, named
+  after the system ("Terlo I", "Terlo II"…). Sizes and laps from the plan
+  (**choice**: lap grows with the orbit, some turn the other way).
+- **Belts**: every system has a main belt (the world's two turning bands
+  with gaps; **choice**: where the layout had none, the plan now adds a thin
+  one, so the map shows it too); a double belt or rubble adds rings of loose
+  rocks where the map draws them. Planets keep clear of the main belt.
+- **A nebula** (and the Heart) draws its cloud over the system.
+- **Monsters' homes** on what the system has (**choice**): the kraken on
+  the biggest planet's first moon (else on the planet), the wyrm at the
+  outermost other planet, a cache by the innermost, fortify and mod items on
+  the moons left, the belt's hives as before. Crystal goes on planets with
+  no lair first. A system with no planets (the Heart) has its crystal by the
+  star; one with no moons or ringed planet has no ice or gas there.
+- With no galaxy (plain chill offline) the world is the old one: Cinder,
+  Verdant, Big Peri, Frostling.
 
 ## Online (step 2)
 

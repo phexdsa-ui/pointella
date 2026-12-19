@@ -17,6 +17,7 @@ import { TEAMS } from './rules.js';
 import { dangerOf } from './zones.js';
 import { gateOf, WALLS } from './walls.js';
 import { ruinsOf } from './ancients.js';
+import { planOf } from './system-plan.js';
 import { STRUCT } from './build.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
@@ -31,7 +32,21 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   const el = document.createElement('div'); el.id = 'galaxy'; el.hidden = true;
   el.innerHTML = '<canvas></canvas>';
   host.insertBefore(el, before);   // before the HUD, so the HUD stays on top
-  const cv = el.querySelector('canvas'), cx = cv.getContext('2d');
+  const cv = el.querySelector('canvas'), main = cv.getContext('2d');
+  let cx = main;   // where the dots go: the map, or for a moment the side board's preview
+  // the side board (Phex: "put details on a side board with a system preview"): the picked system's preview, drawn
+  // with the map's own dots, and what it is, at the right between the minimap and the skills; no words over the map
+  const board = document.createElement('div'); board.className = 'pt-panel gal-board'; board.hidden = true;
+  board.innerHTML = '<canvas class="gb-pre"></canvas><div class="gb-head"><b class="gb-name"></b><span class="gb-about"></span><span class="gb-lanes"></span></div><div class="gb-more"></div>';
+  Object.assign(board.style, { position: 'absolute', padding: '10px 12px', display: 'grid', gridTemplateColumns: '84px 1fr', gap: '4px 10px', alignContent: 'start', overflow: 'hidden', touchAction: 'none' });
+  el.append(board);
+  const pre = board.querySelector('.gb-pre'), px2 = pre.getContext('2d');
+  Object.assign(pre.style, { position: 'static', inset: 'auto', display: 'block', width: '84px', height: '84px', borderRadius: '50%', background: C['night-900'] });   // not the map's own canvas rule (#galaxy canvas fills the screen)
+  Object.assign(board.querySelector('.gb-head').style, { display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '2px', minWidth: 0 });
+  Object.assign(board.querySelector('.gb-name').style, { font: `400 15px/1.2 ${BRAND.font.display}`, color: C.ink, letterSpacing: '0.03em' });
+  for (const k of ['.gb-about', '.gb-lanes']) Object.assign(board.querySelector(k).style, { font: `400 12px/1.3 ${BRAND.font.text}`, color: C['ink-muted'] });
+  Object.assign(board.querySelector('.gb-more').style, { gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '3px', font: `400 12px/1.3 ${BRAND.font.text}` });
+  for (const ev of ['pointerdown', 'pointerup', 'wheel']) board.addEventListener(ev, (e) => e.stopPropagation());
   let home = gal.homes[team] ?? gal.homes[0], here = home, people = new Map(), known = null, opened = null;
   const isKnown = (i) => !known || known.has(i);
   // one lane from a found system: seen from there, a dot without a name (choice)
@@ -60,16 +75,11 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     cx.fill(); l.length = 0; } cx.globalAlpha = 1; layer = 0; };
   // what a system looks like up close, made once from its own seed (only looks: the real worlds come in a later step)
   const details = new Map();
+  // the plan of its inside (system-plan.js): the same the world is built from, in the map's colours
+  const LOOK_COL = { mint: C['mood-mint'], sky: C['mood-sky'], amber: C['mood-amber'], peri: C['mood-peri'], coral: C['mood-coral'], lilac: C['mood-lilac'], rose: C['mood-rose'] ?? C['mood-coral'], ink: '#dff4ff' };
   const detailOf = (s) => { let d = details.get(s.id); if (d) return d;
-    let q = (s.seed >>> 0) % 2147483646 + 1; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647;
-    const L = s.layout, n = s.heart ? 0 : L === 'lonely' ? 1 : L === 'crowded' ? 6 + Math.floor(rnd() * 3) : L === 'rubble' ? 2 : 3 + Math.floor(rnd() * 3);
-    const look = L === 'frozen' ? [C['mood-sky'], '#dff4ff', C['mood-peri']] : L === 'molten' ? [C['mood-coral'], C['mood-amber'], C['mood-rose']] : [C['mood-mint'], C['mood-sky'], C['mood-amber'], C['mood-peri'], C['mood-coral'], C['mood-lilac']];
-    const planets = []; for (let i = 0; i < n; i++) { const orb = L === 'lonely' ? 0.6 : 0.3 + 0.62 * (i + 0.5 + (rnd() - 0.5) * 0.4) / n;
-      planets.push({ orb, size: L === 'lonely' ? 0.16 : 0.035 + rnd() * 0.05, col: look[Math.floor(rnd() * look.length)], a0: rnd() * TAU, sp: 0.25 / Math.sqrt(orb) * (rnd() < 0.15 ? -1 : 1),
-        ringed: rnd() < 0.25, moons: Math.floor(rnd() * rnd() * 4) }); }
-    const belts = L === 'double' ? [0.5, 0.8] : L === 'rubble' ? [0.45, 0.62, 0.78] : L === 'classic' || L === 'crowded' ? [0.55 + rnd() * 0.2] : L === 'frozen' ? [0.85] : [];
-    const cloud = []; if (L === 'nebula' || s.heart) for (let i = 0; i < 70; i++) { const a = rnd() * TAU, rr = Math.sqrt(rnd()) * 0.95; cloud.push([Math.cos(a) * rr, Math.sin(a) * rr * 0.75, rnd()]); }
-    d = { planets, belts, cloud, tilt: 0.55 + rnd() * 0.3, spin: rnd() * TAU }; details.set(s.id, d); return d; };
+    const P = planOf(s);
+    d = { ...P, planets: P.planets.map((p) => ({ ...p, col: LOOK_COL[p.look] ?? C.ink })) }; details.set(s.id, d); return d; };
   function drawSystem(s, x, y, r, R, c, t) {
     const d = detailOf(s), close = R > 22, closer = R > 55, tw = (i) => 0.5 + 0.5 * Math.sin(t * 2.3 + i * 1.7 + s.id);
     layer = 0;
@@ -153,12 +163,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     for (const [id, n] of people) { if (id === here) continue; const [x, y] = at(id); cx.font = `400 11px ${BRAND.font.display}`; cx.fillStyle = C['mood-mint']; cx.fillText(String(n), x, y - Math.max(14 + 2 * big, R + 6)); }
     cx.font = `400 ${12}px ${BRAND.font.text}`;
     const [hx, hy] = at(here); cx.fillStyle = TEAMS[team].color; cx.fillText(people.get(here) > 1 ? `You +${people.get(here) - 1}` : 'You', hx, hy - Math.max(16 + 2 * big, R + 8));
-    if (picked >= 0) { const [px, py] = at(picked), ps = gal.systems[picked], y0 = py + Math.max(26 + 2 * big, starR(ps) * 2 + 20);
-      cx.font = `400 14px ${BRAND.font.display}`; cx.fillStyle = C.ink; cx.fillText(nameOf(ps), px, y0);
-      cx.font = `400 12px ${BRAND.font.text}`; cx.fillStyle = C['ink-muted']; cx.fillText(about(ps), px, y0 + 16); cx.fillText(lanesFromHome(picked), px, y0 + 31);
-      const dz = isKnown(picked) ? dangerOf(ps) : ''; if (dz) { cx.fillStyle = C['mood-amber']; cx.fillText(dz, px, y0 + 46); }
-      const gt = isKnown(picked) ? gateText(picked) : ''; if (gt) { cx.fillStyle = C['mood-sky']; cx.fillText(gt, px, y0 + (dz ? 61 : 46)); }
-      const rt = isKnown(picked) ? ruinText(picked) : ''; if (rt) { cx.fillStyle = C['mood-lilac']; cx.fillText(rt, px, y0 + 46 + (dz ? 15 : 0) + (gt ? 15 : 0)); } }   // step 3: what its zone holds; 3b: a gate
+    if (picked >= 0) { const [px, py] = at(picked); cx.font = `400 12px ${BRAND.font.display}`; cx.fillStyle = C.ink; cx.fillText(nameOf(gal.systems[picked]), px, py + Math.max(26 + 2 * big, starR(gal.systems[picked]) * 2 + 20)); }   // its name only: the rest is on the side board
+    drawBoard(t);
     if (ver) {   // under the minimap, right-aligned, in two short lines: clear of the skills and the chat (Phex's phone)
       const mm = document.getElementById('minimap')?.getBoundingClientRect(), parts = ver.split(' · '), x = mm?.width ? mm.right : W - 8, y = mm?.width ? mm.bottom + 16 : 20;
       cx.font = `400 10px ${BRAND.font.text}`; cx.textAlign = 'right'; cx.fillStyle = C['mood-amber']; cx.globalAlpha = 0.7;
@@ -172,6 +178,35 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
       cx.fillStyle = C['mood-amber']; cx.globalAlpha = 0.95;
       cx.fillText(text, W / 2, y); cx.globalAlpha = 1; cx.textAlign = 'left'; } }
     if (k > 420) { cx.fillStyle = C['ink-muted']; cx.font = `400 10px ${BRAND.font.text}`; for (const s of gal.systems) { if (s.id === picked || !isKnown(s.id)) continue; const [x, y] = at(s.id); if (x > 0 && x < W && y > 0 && y < H) cx.fillText(s.name, x, y + starR(s) * 1.7 + 12); } }
+  }
+  // the side board: placed each frame between the minimap (and the version under it) and the skills, at the right
+  let boardFor = null;
+  function drawBoard(t) {
+    if (picked < 0 || !isOpen) { board.hidden = true; return; }
+    const s = gal.systems[picked], key = `${picked}|${here}|${home}|${known?.size}|${opened?.size}`;
+    if (boardFor !== key) {
+      boardFor = key; const kn = isKnown(picked);
+      board.querySelector('.gb-name').textContent = nameOf(s);
+      board.querySelector('.gb-about').textContent = about(s);
+      board.querySelector('.gb-lanes').textContent = lanesFromHome(picked);
+      const more = board.querySelector('.gb-more'); more.replaceChildren();
+      for (const [text, col] of [[kn ? dangerOf(s) : '', C['mood-amber']], [kn ? gateText(picked) : '', C['mood-sky']], [kn ? ruinText(picked) : '', C['mood-lilac']]]) {
+        if (!text) continue; const l = document.createElement('span'); l.textContent = text; l.style.color = col; more.append(l); }
+      more.hidden = !more.children.length;
+    }
+    board.hidden = false;
+    const mm = document.getElementById('minimap')?.getBoundingClientRect(), sk = document.getElementById('skills')?.getBoundingClientRect();
+    const right = mm?.width ? Math.max(8, W - mm.right) : 8, top = mm?.width ? mm.bottom + (ver ? 36 : 10) : 10, bottom = sk?.height ? sk.top - 10 : H - 10;
+    const w = Math.min(280, W - right - 8);
+    Object.assign(board.style, { right: `${right}px`, top: `${top}px`, width: `${w}px`, maxHeight: `${Math.max(96, bottom - top)}px` });
+    // the preview: the system up close, drawn with the map's own dots into its little canvas
+    const S = 84, d = Math.min(2, devicePixelRatio || 1);
+    if (pre.width !== S * d) { pre.width = S * d; pre.height = S * d; }
+    px2.setTransform(d, 0, 0, d, 0, 0); px2.globalAlpha = 1; px2.fillStyle = C['night-900']; px2.fillRect(0, 0, S, S);
+    cx = px2; layer = 0;
+    if (isKnown(picked)) drawSystem(s, S / 2, S / 2, s.heart ? 9 : 6, 60, STAR_COLOUR[s.star], t);
+    else { dot(S / 2, S / 2, 3, C['ink-muted'], 0.8); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + t * 0.3; dot(S / 2 + Math.cos(a) * 18, S / 2 + Math.sin(a) * 18, 1.2, C['dot-soft'], 0.5); } }   // not found yet: a grey dot in a ring
+    flush(); cx = main;
   }
   // one loop while open; a resize draws at once, so the cleared canvas never shows (it flickered on phones)
   function draw(now) { render(now); if (isOpen) raf = requestAnimationFrame(draw); }
@@ -204,6 +239,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     version(t) { ver = t; },
     get ver() { return ver; },
     // what the map says under the picked system (drawn on the canvas, no card)
+    get board() { return board; },
+    planOf: (id) => detailOf(gal.systems[id]),   // what the map draws inside a system (system-plan.js)
     get caption() { if (picked < 0) return null; const s = gal.systems[picked]; return { gate: isKnown(s.id) ? gateText(s.id) : '', ruins: isKnown(s.id) ? ruinText(s.id) : '', danger: isKnown(s.id) ? dangerOf(s) : '', name: nameOf(s), about: about(s), lanes: lanesFromHome(picked) }; },
     goHome() { const s = gal.systems[home]; fly(s.x, s.y, Math.max(cam.z, 6)); pick(home); },
     whole() { fly(0, 0, 1); },

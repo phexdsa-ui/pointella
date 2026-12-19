@@ -1,0 +1,206 @@
+# Last Man Standing: the 🏗 page, what your team built (draft)
+
+**Status: a plan for Phex to check. Nothing here is built yet.** Rules are
+marked **Phex** (Phex's words) or **choice** (made while drafting).
+
+Mock (fourth version): [Built across the galaxy](https://claude.ai/artifact/CYpT1i6tupE4ZR6qi83yRU)
+(picture: [../mocks/lms/built-overview.jpg](../mocks/lms/built-overview.jpg)).
+The 3D dot models are in the mock's `models.js`.
+
+## What Phex asked for
+
+- **Phex** (2026-12-19): "we need to plan an overview of built things in
+  galaxy. plan a page. attributes, nice visuals of the structure. clear
+  arrangement of systems, navigation quick links to view live".
+- On the first mock: "quality on level of the core bosses please";
+  "switchable between own and team"; a list of every system with tiles "too
+  hard to use for so many structures", instead "probably a single system
+  focus (actual) and a way to check others".
+- On the questions: "only own" (your team's, never other teams'), "watch
+  shall work yes", "a disk", "action buttons too", "no need to count" (no
+  shots or kills per structure).
+- On the second mock: "looks good, as long as i get high quality buttons and
+  no pills but serious tab design"; "all actions"; "repair and takedown are
+  fine" (repair up to half the build cost, half back on take down); "opens
+  on mine".
+- On the third mock: "lesser texts. icons. numbers only. when someone
+  watches the detailed structure you can show texts about it in a
+  sideboard. also think on portrait mode"; "think upright the sideboard
+  becomes bottom half?".
+
+## Icons and numbers, words in the sideboard
+
+**Phex**: the page shows **icons and numbers only**; words about a structure
+live in its **sideboard**. So (the icons are **choices**):
+
+- No labels anywhere on the page: the system bar (star, name, ⌂, people),
+  the Mine / Team tabs (a person, a group, each with its count), the line
+  under them (structures, energy a second), the rows (model, ×count, a dot
+  icon and number for each stat, health dots, ›), the keys (icon and a
+  number: ore to repair, fleets that go, next level, ore back).
+- Icons are drawn as dots (`icon(name)` in the mock: health heart, range
+  arcs, damage burst, energy bolt, command flag, logistics box, reach
+  circle, pick, store, drop, clock, gate, eye, people, lanes, alert, info).
+  Names of systems stay (they are what you pick by).
+- **The sideboard** (ⓘ on a structure): its name, what it does, where it
+  stands, who built it and when, each stat with its word, and what each
+  action costs or does. **On its side** it stays open on the right, beside
+  the model. **Upright it is the bottom half** (**Phex**): the model moves to
+  the top half, the words fill the bottom, the keys stay at the foot; drag
+  it down or tap ⓘ to shut it.
+
+## Where it opens
+
+- Its own **🏗 disc** beside 🌌 (**Phex**: "a disk"). Like the galaxy view
+  it takes the map's place under the HUD; the top bar, minimap, chat and the
+  left discs stay. 🏗 toggles; 🌌 or the minimap goes back.
+
+## One system at a time
+
+- It opens on **the system you are in** (**Phex**). On top, a **system bar**
+  (a panel with 14 px corners, not a pill): the star, the name (⌂ for home),
+  "Rim · you are here · 3 in it", and a ▾ key that opens the others, with a
+  rose dot when another system needs you (a structure being hit).
+- Under it, **Mine / Team tabs** (**Phex**: switchable): your own structures,
+  or everything your team built there, each with its count. It **opens on
+  Mine** (**Phex**). Never other teams' structures (**Phex**: "only own").
+- A line: "11 built here · 6 yours · +7.5 ⚡/s".
+- **The small map**: the system from above (sun, orbits, planets), every
+  structure a dot in its kind's colour in a ring of your team's dots (dimmer
+  for a teammate's), a rose glow when hit, "You" at your mothership. A tap
+  on a mark opens that structure.
+- **The list**: one row per kind built here: a still picture of its model,
+  name, "×3", what it does in numbers (range 900 · damage 8/s), a row of
+  health dots for each one (mint, amber when low, rose when being hit, lilac
+  while repairing), and a › key. A tap opens the first; ‹ › step through the
+  rest.
+
+## Checking other systems
+
+- A tap on the pill opens a **sheet of your team's systems** (those with
+  something built), the one needing you first, then by lanes from you
+  (**choice**). Each: star, name, zone, lanes, state (asleep, awake · 2 in
+  it, pirates at a drill, repairing the ancient gate), a dot per structure,
+  the number built and how many are yours. A search field, Mine / Team
+  tabs, and a row of small tabs to filter (All, Needs you, a zone each).
+- A tap on one shows that system the same way, with **👁 Watch** and **🚀
+  Jump** beside the pill, and an alert line with 🛡 Defend when something
+  there is under attack.
+
+## A structure's page
+
+- **The model**, a third of the screen, turning slowly; drag to turn it.
+- Name, and where: "Naxsha ⌂ · inner orbit, by Big Peri's moon · built by
+  you, 2 h 14 m ago".
+- **Its numbers** from `STRUCT` in `build.js`: health (number and dots), then
+  what its kind does: range and damage (turret, bastion), energy (solar,
+  reactor, the gas it burns), reach, rate and store (drill), jump cost
+  (portal), command and logistics (station, shipyard), what it opens (veil
+  anchor, ancient gate), what it makes (forge), repair time (ancient ones).
+  No counts of shots or kills (**Phex**).
+- **Action buttons**, all five (**Phex**: "action buttons too", "all
+  actions"), as keys (below): 🎯 Show on map (camera on it, in the system you are in), 🔧
+  Repair (cost by damage taken, up to half the build cost; **Phex**: fine), 🛡
+  Defend (your idle fleets in that system fly to it), ⬆ Upgrade (only where
+  a kind has levels, such as the planet upgrades of
+  [planets.md](planets.md)), 🗑 Take down (half the cost back, **Phex**: fine; only your
+  own, **choice**). In another system: 👁 Watch and 🚀 Jump instead of Show
+  on map; Repair and Defend still work there (a convoy or your fleets in
+  that system).
+
+## Tabs and keys, not pills
+
+**Phex**: "high quality buttons and no pills but serious tab design". So this
+page uses no pills (all **choices** in the mock, for Phex to see):
+
+- **Tabs** (Mine / Team, the filters, the structure picker): side by side
+  over a rule of `--rim-strong`, corners cut at the top (9 px), Bungee
+  labels, a count in a small box. The open tab is taller, lighter (night-600
+  into night-700), and joins the panel under it; a row of glowing blue dots
+  runs along its top edge.
+- **Keys** (the actions, Watch, Jump, ›, ‹, ▾): 14 px corners (12 px for
+  the 40 px square ones), a lit top edge and a darker bottom lip, a
+  `--rim-strong` rim, an icon **drawn as dots** (a target, a wrench, a
+  shield, chevrons, a bin, an eye, an arrow; no emoji), the word under it
+  and a small line with what it costs or does ("24 ore", "3 fleets",
+  "+40 ore"). The main action is filled in the face's blue and glows; Take
+  down has a red rim. 62 px high in the action row, 42 px with the icon
+  beside the word elsewhere.
+- This goes against brand.md's "everything you tap is round" for this page;
+  if Phex wants it for the whole game, brand.md and ui-patterns.md get a
+  tab and a key shape (**open**).
+
+## Watch live
+
+**Phex**: "watch shall work yes". 👁 looks into another system **without
+moving** your mothership: the server gives you a watch-only seat in that
+system's match (it takes no commands). A sleeping system wakes while
+watched and counts toward the 24 awake (**choice**). The map shows it with a
+"Watching Orisha · ✕" pill, the camera on the structure; ✕ or 🏗 takes you
+back to your own system, which went on meanwhile. 🚀 Jump is the jump that
+exists (`g.jump`), then the camera on the structure.
+
+## The models
+
+Phex wants them at the level of the core boss mock-ups
+([galaxy-titans.jpg](../mocks/lms/galaxy-titans.jpg)): 3D models of dense
+glowing dots (2,000 to 7,000 each), seen in perspective, nearer dots
+brighter, parts that turn, lights that blink. In the mock (all **choices**):
+
+| Kind | Model |
+| --- | --- |
+| Station | hex hull with a sky core, a turning habitat ring on six spokes with running lights, docking pods, a mast with your team's light |
+| Solar array | lattice mast, two wings of panel cells, a glint sweeping over them |
+| Gas reactor | a ring reactor wrapped in coils, coral plasma running round it, a column, four lilac gas tanks |
+| Turret | hex foot, a turning head with twin long barrels that swing to aim, muzzle flashes, a radar ring |
+| Drill | an asteroid with ore, a lattice derrick, a spiral bit turning into the rock, its drone circling |
+| Warp portal | a ring of sixteen blocks with lights, a turning vortex inside |
+| Shipyard | an open gantry, a crane running along it, a ship's hull filling in dot by dot |
+| Veil anchor | a four-legged spire, turning rings, crystals at its foot, a waving veil of dots behind |
+| Ancient gate | a ring of twenty stone blocks round a rose rift; while repaired the grey blocks take your team's colour |
+| Ancient forge | a stepped pyramid, four pylons, an antimatter core in three turning rings |
+| Ancient beacon | a tall obelisk, a turning lens on top sweeping a beam |
+| Ancient bastion | an eight-sided fort with towers, a dome of shield dots, two turning gun towers |
+
+In the game they go in one module, `games/lms/struct-art.js`
+(`structModel(kind)`, `drawStruct(g, model, w, h, t, view)`). On a phone the
+page's big model turns live; the rows show still pictures drawn once
+(**choice**, for speed).
+
+## Where the data comes from
+
+- Awake systems hold their structures in their match (`g.structs`); a
+  sleeping system's record holds them too (`systemRecord` in `travel.js`).
+  The server gathers your team's from both: a new message `built` (the
+  systems with something of your team's, and for the one shown its
+  structures: id, kind, hp, built, fixAt, x, y, owner), sent when 🏗 opens,
+  on picking a system, and every 5 s while open (**choice**), plus
+  `attacked` when one of your team's loses health in any system.
+- The actions are rules commands (`repair`, `defend`, `takeDown`,
+  `upgrade`), logged like the others, so a new `RULES_VERSION`.
+
+## Tests (when it is built)
+
+- `tests/test-lms-built.html`: 🏗 opens and closes; the pill shows the system
+  you are in; Mine / Team changes the rows; a tap on a row and on a map mark
+  opens the structure with the right numbers per kind; ‹ › step; the sheet
+  lists systems needing you first, filters and search work; picking one
+  shows it with Watch and Jump; each action sends its command; an attack
+  shows the rose dot and the alert line.
+- A rules page for the actions (repair cost, defend, take down refund).
+- `server/test/galaxy.test.js`: `built` from records and awake matches, only
+  your team's; watch-only seats refuse commands.
+- 🏗 is a HUD part: a line in `HUD_PARTS` and `tests/test-lms-hud.html`.
+
+## Still open for Phex
+
+1. May you take down a teammate's structure? (The draft: only your own.)
+2. Tabs and keys for this page only, or for the whole game (brand.md)?
+
+## Building it (when Phex says go)
+
+1. `struct-art.js` and the page (`games/lms/built-view.js`, hooks in `ui.js`,
+   🏗 in `icons.js`), offline first with the system you are in.
+2. The actions as rules commands.
+3. Online: `built` and `attacked`, the sheet of systems.
+4. Watch: the watch-only seat (server and `net.js`), the Watching pill.

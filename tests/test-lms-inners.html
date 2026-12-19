@@ -1,0 +1,92 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing galaxy system insides test</title>
+<!--
+  Phex: "map and system content should match. aka generate some matching inners". A galaxy system's
+  inside comes from one plan (games/lms/system-plan.js): the galaxy map draws it, the world is built
+  from it (system.js): the star's kind, the planets (count, order, colour, rings, moons), the belts and
+  a nebula. Then the page: Jump to the Heart and its world is a black hole with no planets.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  iframe { width: 800px; height: 400px; border: 0; display: block; position: fixed; top: 0; left: 0; z-index: 1; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 408px 0 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createGame, RULES_VERSION } from '../games/lms/rules.js';
+import { buildGalaxy } from '../games/lms/galaxy.js';
+import { planOf } from '../games/lms/system-plan.js';
+import { sum } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+const gal = buildGalaxy(1);
+const world = (s) => createGame({ seed: s.seed, teamSize: 10, mode: 'chill', galaxy: { gal, here: s.id } });
+const planets = (g) => g.sys.bodies.filter((b) => b.kind === 'planet');
+
+try {
+  section('one plan for the map and the world');
+  check('RULES_VERSION is 17 (galaxy systems built from their plan)', RULES_VERSION === 17);
+  const kinds = new Set(), layouts = new Set(), sample = gal.systems.filter((s, i) => i % 9 === 0 || s.heart || s.landing);
+  let same = 0, n = 0, why = '';
+  for (const s of sample) {
+    const P = planOf(s), g = world(s), ps = planets(g);
+    kinds.add(s.star); layouts.add(s.layout); n++;
+    const ok = ps.length === P.planets.length && g.sys.sun.kind === s.star
+      && ps.every((b, i) => b.look === P.planets[i].look && b.ringed === P.planets[i].ringed && Math.abs(b.orb / g.R - P.planets[i].orb * 0.92) < 1e-9
+        && g.sys.bodies.filter((m) => m.kind === 'moon' && m.parent === g.sys.bodies.indexOf(b)).length === P.planets[i].moons)
+      && Math.abs(g.sys.belt.mid / g.R - P.belts[0] * 0.92) < 1e-9;
+    if (ok) same++; else if (!why) why = `${s.name} (${s.star}, ${s.layout}): ${ps.length} planets vs ${P.planets.length}`;
+  }
+  check(`the world has what the plan says: the star, each planet in order (colour, orbit, rings, moons), the belt (${same} of ${n} systems)`, same === n, why);
+  check('…over every kind of star and layout', kinds.size === 6 && layouts.size === 8, `${[...kinds]} | ${[...layouts]}`);
+  check('the same system, the same plan and the same world', JSON.stringify(planOf(gal.systems[7])) === JSON.stringify(planOf(buildGalaxy(1).systems[7])) && sum(world(gal.systems[7])) === sum(world(gal.systems[7])));
+  const named = planets(world(gal.systems[gal.homes[0]]));
+  check('planets are named after their system: "<system> I", "<system> II"…', named.length > 0 && named.every((b, i) => b.name === `${gal.systems[gal.homes[0]].name} ${['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'][i]}`), named.map((b) => b.name).join());
+  const plain = createGame({ seed: 4, teamSize: 10, mode: 'chill' });
+  check('no galaxy: the plain chill world as before (Big Peri and the rest)', planets(plain).map((b) => b.name).join() === 'Cinder,Verdant,Big Peri,Frostling' && plain.sys.sun.kind === 'yellow');
+  const heart = gal.systems.find((s) => s.heart), H = world(heart);
+  check('the Heart: a black hole, no planets, its nebula', H.sys.sun.kind === 'hole' && planets(H).length === 0 && H.sys.plan.cloud.length > 0);
+  const dbl = gal.systems.find((s) => s.layout === 'double'), D = world(dbl), loose = (g) => g.sys.rocks.filter((r) => !r.sun && !r.belt && Math.hypot(r.x, r.y) < g.R - 800).length;
+  check('a double belt: a second ring of rocks where the map draws it', loose(D) > 20 && D.sys.rocks.some((r) => !r.belt && !r.sun && Math.abs(Math.hypot(r.x, r.y) - planOf(dbl).belts[1] * 0.92 * D.R) < 200));
+  { // the monsters' homes on what the system has
+    const withMoon = sample.map((s) => world(s)).find((g) => planets(g).length > 1 && g.sys.bodies.some((b) => b.kind === 'moon'));
+    const L = withMoon.sys.lairs.map((l) => l.kind);
+    check('lairs on what the system has: a kraken, a wyrm, the belt\'s hives', L.includes('kraken') && L.includes('wyrm') && L.filter((k) => k === 'hive').length === 3, L.join());
+  }
+  { // it plays: a minute in a few odd ones
+    let err = '';
+    for (const s of [heart, dbl, gal.systems.find((x) => x.star === 'pulsar'), gal.systems.find((x) => x.layout === 'lonely')]) { try { const g = world(s); g.seat(0, 'Ann'); for (let i = 0; i < 1200; i++) g.step(0.05); } catch (e) { err ||= `${s.name}: ${e.message}`; } }
+    check('a minute in the Heart, a double belt, a pulsar and a lonely giant runs', !err, err);
+  }
+
+  section('the page (?galaxy, offline)');
+  {
+    const frame = document.createElement('iframe');
+    frame.src = '../games/lms.html?test&galaxy';
+    document.body.append(frame);
+    await until(() => frame.contentWindow?.__lms?.galView?.isOpen, 15000);
+    const w = frame.contentWindow, d = frame.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
+    safeCapture(w);
+    const s = gal.systems[41];
+    check('the map draws a system\'s inside from the same plan', JSON.stringify(L.galView.planOf(41).planets.map((p) => [p.orb, p.look, p.moons])) === JSON.stringify(planOf(s).planets.map((p) => [p.orb, p.look, p.moons])));
+    L.galView.pick(heart.id);
+    await tap($('gk-visit'));
+    await until(() => L.g.sys?.sun.kind === 'hole', 8000);
+    check('Jump to the Heart: its world is the black hole the map shows, with no planets', L.g.sys.sun.kind === 'hole' && planets(L.g).length === 0);
+    await wait(500);
+    check('no errors in that page', !(w.caught ?? []).length, JSON.stringify(w.caught ?? []));
+    frame.remove();
+  }
+} catch (e) {
+  check(`no exception (${e.message})`, false, e.stack);
+}
+restore();
+t.done();
+</script>

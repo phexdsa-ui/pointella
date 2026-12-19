@@ -22,6 +22,7 @@ request keeps these true and extends them: what to update is listed in
 | [lms/economy.md](lms/economy.md) | Last Man Standing: the chill world's economy: resources, player and team banks, energy teleport, build sites, convoys, structures, command and logistics, pirates. |
 | [lms/planets.md](lms/planets.md) | Last Man Standing: lair guards (built), and the draft for selecting planets, the suppression network and planet upgrades. |
 | [lms/galaxy.md](lms/galaxy.md) | Last Man Standing: the chill galaxy (400 systems, four spiral arms, zones, lanes, barriers, the core and the vault); built: the view (`?galaxy`), online systems, discovery, zones in play and the walls and the core's ancient structures (steps 1 to 4a). |
+| [lms/built.md](lms/built.md) | Last Man Standing: draft of the 🏗 page: what you or your team built, one system at a time with a picker for the others, 3D dot models, numbers, actions, Watch and Jump. Not built yet. |
 | [lms/hud.md](lms/hud.md) | Last Man Standing: the HUD as one part (`hud.css`, `hud.js`), the layout check over every size and state, the pictures script. |
 | [lms/performance.md](lms/performance.md) | Running 400 motherships smoothly: what was measured, what was fixed, what comes next. |
 | [lms/online-server.md](lms/online-server.md) | The multiplayer server plan: architecture, protocol, hosting, milestones. |

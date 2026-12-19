@@ -50,11 +50,41 @@ export const SUN = { r: 520, corona: 1150 };
 export const BELT = { mid: 0.52, half: 180, row: 110, inner: { gaps: 4, lap: 120 }, outer: { gaps: 3, lap: 180 }, gapHalf: 300, spacing: 150, rock: [95, 120] };
 export const COMET = { a: 0.58, e: 0.6, lap: 40 };
 
-export function buildSystem(R, rand) {
-  const k = R / REF_R;
-  const sys = { R, k, bodies: [], bands: [], rocks: [], lairs: [], items: [], sun: { x: 0, y: 0, r: SUN.r * k, corona: SUN.corona * k } };
+// a galaxy system's star (system-plan.js): its size and corona against the plain sun (choice)
+export const STAR_KIND = Object.freeze({ yellow: { r: 1, c: 1 }, red: { r: 0.75, c: 0.85 }, blue: { r: 1.3, c: 1.2 }, twin: { r: 0.85, c: 1.15 }, pulsar: { r: 0.55, c: 1 }, hole: { r: 0.7, c: 1.1 } });
+// numerals for a galaxy system's planets: "<system> II"
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
+// a galaxy system (plan from system-plan.js, name its name): its own planets, moons, belts and star instead of the
+// one plain layout above, so the world matches its picture on the galaxy map
+function planetsOf(plan, name, R, k) {
+  const out = [], ps = plan.planets;
+  for (let i = 0; i < ps.length; i++) {
+    const p = ps[i], r = Math.min(600, Math.max(110, p.size * 0.65 * REF_R)), orb = p.orb * 0.92;
+    const lap = 14 * Math.pow(orb / 0.23, 1.5) * (p.sp < 0 ? -1 : 1);
+    const moons = [];
+    for (let m = 0; m < p.moons; m++) moons.push({ r: 45 + ((i * 7 + m * 13) % 4) * 8, d: r + 200 + m * 170, lap: 3 + m * 2.5, look: ['ink', 'lilac', 'sky'][(i + m) % 3] });
+    out.push({ name: `${name} ${ROMAN[i] ?? i + 1}`, look: p.look, orb, r, lap, zone: r * 1.4 + 300, ringed: p.ringed, moons });
+  }
+  // the monsters' homes and the loose items, on what the system has (choice): the kraken on the biggest planet's
+  // first moon (else on the planet), the wyrm at the outermost other planet, a cache by the innermost, a fortify and
+  // a mod on the moons left
+  if (out.length) {
+    const big = out.reduce((a, b) => (b.r > a.r ? b : a));
+    if (big.moons.length) big.moons[0].lair = 'kraken'; else big.lair = 'kraken';
+    const far = out[out.length - 1]; if (far !== big) far.lair = 'wyrm';
+    out[0].cache = true;
+    const free = out.flatMap((p) => p.moons).filter((m) => !m.lair);
+    if (free[0]) free[0].item = 'fortify';
+    if (free[1]) free[1].item = 'mod';
+  }
+  return out;
+}
+
+export function buildSystem(R, rand, plan = null, name = '') {
+  const k = R / REF_R, kind = plan ? STAR_KIND[plan.star] ?? STAR_KIND.yellow : STAR_KIND.yellow;
+  const sys = { R, k, bodies: [], bands: [], rocks: [], lairs: [], items: [], plan, sun: { x: 0, y: 0, r: SUN.r * k * kind.r, corona: SUN.corona * k * kind.c, kind: plan?.star ?? 'yellow' } };
   const B = sys.bodies;
-  for (const p of PLANETS) {
+  for (const p of plan ? planetsOf(plan, name, R, k) : PLANETS) {
     const i = B.length;
     B.push({ kind: 'planet', name: p.name, look: p.look, r: p.r * k, orb: p.orb * R, lapS: p.lap * 60, a0: rand() * TAU, zone: p.zone * k, ringed: !!p.ringed, parent: -1 });
     if (p.lair) sys.lairs.push({ on: i, off: p.r * k + 160, kind: p.lair });
@@ -71,7 +101,7 @@ export function buildSystem(R, rand) {
   sys.items.push({ on: sys.comet, off: 0, kind: 'mod' });
 
   // the belt's two bands: one ring of big rocks each, overlapping into a wall, with gaps
-  const mid = BELT.mid * R, half = BELT.half * k;
+  const mid = (plan ? plan.belts[0] * 0.92 : BELT.mid) * R, half = BELT.half * k;
   [['inner', mid - half - BELT.row * k], ['outer', mid + half + BELT.row * k]].forEach(([id, d], b) => {
     const band = { id, d, lapS: BELT[id].lap * 60, a0: rand() * TAU, gaps: [], gapHalf: BELT.gapHalf / d };
     const n = BELT[id].gaps;
@@ -88,6 +118,11 @@ export function buildSystem(R, rand) {
   for (let h = 0; h < 3; h++) sys.lairs.push({ belt: { b: 0, a: (h + 0.5) * TAU / 3 + rand() * 0.4, d: mid }, kind: 'hive' });
   // the sun's core is a wall
   sys.rocks.push({ x: 0, y: 0, r: sys.sun.r, sun: true });
+  // a galaxy system's other belts (a double belt, rubble): rings of loose rocks where the map shows them
+  for (const b of plan?.belts.slice(1) ?? []) {
+    const d0 = b * 0.92 * R, n = Math.round(d0 * TAU / (260 * k));
+    for (let i = 0; i < n; i++) { const a = i / n * TAU + (rand() - 0.5) * 0.04, d = d0 + (rand() - 0.5) * 160 * k; sys.rocks.push({ x: cos(a) * d, y: sin(a) * d, r: 60 + rand() * 50 }); }
+  }
   // a thin ring of rocks near the edge (the outer reaches)
   for (let s = 0, n = Math.round(46 * k * k); s < n; s++) {
     const a = rand() * TAU, d = R - 200 * k - rand() * 500 * k;
