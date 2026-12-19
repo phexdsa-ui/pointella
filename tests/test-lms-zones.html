@@ -62,6 +62,11 @@ try {
   check('a pirate haven: raids twice as often as its zone, one pirate more', playOf(haven).pirates === ZONE_PLAY[haven.zone].pirates * 2 && playOf(haven).raidN === ZONE_PLAY[haven.zone].raidN + 1);
   check('the map line: the rim is safe, the inner arms say monsters, pirates and crystal', dangerOf(rim) === 'safe: no pirates' && /monsters 1.5x/.test(dangerOf(inner)) && /pirates 2x/.test(dangerOf(inner)) && /crystal/.test(dangerOf(inner)) && /antimatter/.test(dangerOf(core)));
 
+  // each team's wilds (Phex: "the same as in the battle zones. but less rewarding")
+  const wild = find((s) => s.zone === 'wild' && !s.special), w = world(wild), pw = plainOf(wild);
+  check('the wilds: monsters and pirates as in a battle zone, but 1 crystal, not 2', playOf(wild).monHp === playOf(inner).monHp && playOf(wild).pirates === playOf(inner).pirates && count(w, 'crystal') === 1 && Math.abs(w.monsters[0].hp / pw.monsters[0].hp - 1.5) < 1e-9);
+  check('…and the map line says so', /monsters 1.5x/.test(dangerOf(wild)) && /pirates 2x/.test(dangerOf(wild)) && /crystal/.test(dangerOf(wild)));
+
   section('pirates by zone');
   // something to raid: a solar array, built at once
   const prey = (g) => { g.seat(0, 'Ann'); const p = g.P(0); p.ore = 999; p.ice = 999; g.build(0, 'solar', p.x + 300, p.y); run(g, 60); };

@@ -55,7 +55,8 @@ try {
   const dbl = gal.systems.find((s) => s.layout === 'double'), D = world(dbl), loose = (g) => g.sys.rocks.filter((r) => !r.sun && !r.belt && Math.hypot(r.x, r.y) < g.R - 800).length;
   check('a double belt: a second ring of rocks where the map draws it', loose(D) > 20 && D.sys.rocks.some((r) => !r.belt && !r.sun && Math.abs(Math.hypot(r.x, r.y) - planOf(dbl).belts[1] * 0.92 * D.R) < 200));
   { // the monsters' homes on what the system has
-    const withMoon = sample.map((s) => world(s)).find((g) => planets(g).length > 1 && g.sys.bodies.some((b) => b.kind === 'moon'));
+    // (a system whose biggest planet is its outermost has no wyrm: it goes to the outermost other planet)
+    const withMoon = sample.map((s) => world(s)).find((g) => { const P = planets(g); return P.length > 1 && g.sys.bodies.some((b) => b.kind === 'moon') && P.reduce((a, b) => (b.r > a.r ? b : a)) !== P.reduce((a, b) => (b.orb > a.orb ? b : a)); });
     const L = withMoon.sys.lairs.map((l) => l.kind);
     check('lairs on what the system has: a kraken, a wyrm, the belt\'s hives', L.includes('kraken') && L.includes('wyrm') && L.filter((k) => k === 'hive').length === 3, L.join());
   }

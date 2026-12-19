@@ -14,7 +14,7 @@
 
 import { BARRIERS } from './galaxy.js';
 
-const DEPTH = { rim: 0, outer: 1, inner: 2, core: 3 };
+const DEPTH = { rim: 0, outer: 1, inner: 2, wild: 2, core: 3 };   // the wilds: past the Warden at the tip, like a battle zone
 
 // choice: the numbers and the words
 export const WALLS = Object.freeze({
@@ -39,7 +39,7 @@ export function crossing(gal, from, to) {
 // another team's island: no way in, ever (choice: also not to a teammate's guest; out of it is free)
 export function border(gal, team, to) {
   const s = gal.systems[to];
-  return s && s.arm >= 0 && s.arm !== team && (s.zone === 'rim' || s.zone === 'outer') ? ['border'] : [];
+  return s && s.arm >= 0 && s.arm !== team && (s.zone === 'rim' || s.zone === 'outer' || s.zone === 'wild') ? ['border'] : [];   // the wilds are the team's own too
 }
 
 // what a refused jump says
@@ -50,7 +50,7 @@ export function gateOf(gal, id) {
   const s = gal.systems[id];
   if (!s) return null;
   if (s.landing) return 'rift';
-  // a lane deeper in: the rim's to the gate side, the gate side's to a battle zone or straight to a landing (the tip)
+  // a lane deeper in: the rim's to the gate side, the gate side's to a battle zone or the wilds (the tip)
   const d = depth(s);
   if (d > 1 || !gal.near[id].some((j) => depth(gal.systems[j]) > d)) return null;
   return d === 0 ? 'veil' : 'warden';

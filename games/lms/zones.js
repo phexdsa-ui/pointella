@@ -16,6 +16,8 @@ export const ZONE_PLAY = Object.freeze({
   rim: Object.freeze({ monHp: 1, monDps: 1, monN: 1, pirates: 0, raidN: 0, deposits: {} }),
   outer: Object.freeze({ monHp: 1, monDps: 1, monN: 1, pirates: 1, raidN: 0, deposits: {} }),
   inner: Object.freeze({ monHp: 1.5, monDps: 1.5, monN: 1, pirates: 2, raidN: 0, deposits: { crystal: 2 } }),
+  // each team's wilds: the same dangers as a battle zone, less to gain (Phex: "but less rewarding"; choice: 1 crystal, no prizes)
+  wild: Object.freeze({ monHp: 1.5, monDps: 1.5, monN: 1, pirates: 2, raidN: 0, deposits: { crystal: 1 } }),
   core: Object.freeze({ monHp: 2, monDps: 2, monN: 1.25, pirates: 2, raidN: 1, deposits: { crystal: 2, antimatter: 2 } }),
 });
 

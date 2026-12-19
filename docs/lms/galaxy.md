@@ -70,17 +70,32 @@ steps 3 and 4 still hold:
 | `rim` | Home side | 120 (30 an island) | the half of each island away from the middle; safe, no pirates |
 | `outer` | Gate side | 140 (35 an island) | the half of each island towards the middle |
 | `inner` | Battle zone | 100 (25 a zone) | four zones, each between two neighbouring islands |
+| `wild` | Wilds | 40 (10 a team) | each team's own danger zone on its direct way in, between its island's tip and its door |
 | `core` | Core | 40 | the middle: the Heart, eight landings (4 doors, 4 from the battle zones), the ruin field |
 
 - **Islands** (**choice**: their sizes and places): one per team, centred on
   the diagonals at 0.66 from the middle, 0.26 across. Every island is **the
   same island, only turned** (places, stars, layouts, specials, lanes), so
-  every team is as far from everything: home to the Heart is 13 lanes (the
-  direct way), to a battle zone 10 (galaxy 1). Each team's **home** is at its
+  every team is as far from everything: home to the Heart is 16 lanes
+  through a battle zone, 18 through its own wilds, to a battle zone 10
+  (galaxy 1). Each team's **home** is at its
   island's far end.
 - **Per team** (Phex asked "how many systems per team?"): own island 65 (30
-  home side, 35 gate side), its two battle zones 50 (25 each, each shared
-  with that neighbour), the core 40 (shared by all four).
+  home side, 35 gate side), its own wilds 10, its two battle zones 50 (25
+  each, each shared with that neighbour), the core 40 (shared by all four).
+  440 in all (**Phex** picked "Added, 440 in all" for the wilds).
+- **The wilds** (**Phex**: "a small endangered but non battle zone between
+  island and center so people can get the same as in the battle zones. but
+  less rewarding"; `LAYOUT` 4): 10 systems a team on its direct way in, past
+  the Warden at the tip and before the door. Only its own team gets in (the
+  border, like the island). Monsters and pirates as in a battle zone, but 1
+  crystal instead of 2 and no prize systems (**choice**). The vault breaks
+  them too (below). A quick way through: each end has a lane to the system
+  nearest the middle (**choice**): the tip to the door is 4 lanes.
+- **What the vault breaks** at threat 10 (**Phex**, card: "Core + all 4
+  battle zones", plus the wilds): everything built in the core, the four
+  battle zones and the four wilds, 180 systems. The islands are never
+  touched. Not built yet (step 4c).
 - **Natural scattering** (**Phex**: "the circles look dumb. a bit of a
   natural scattering", `LAYOUT` 3): islands, battle zones and the core are
   scattered in lumpy outlines (`gal.shapes`, `shapeAt`; a few waves round
@@ -90,7 +105,7 @@ steps 3 and 4 still hold:
   outline, no circles. Every island keeps the same outline (fair).
 - **The direct way in** (**Phex**: "also a direct entry to the center would
   be nice"): each island has a **third gate at its tip**, towards the middle,
-  with a lane straight to **its own door**, a landing in the core. It is a
+  with a lane into **its wilds** and on to **its own door**, a landing in the core. It is a
   Warden gate, and the door a rift landing with an ancient gate and a
   bastion like the others: the way still crosses the Warden line and the
   rift. The core is built as **one quarter turned four times** (a door, a
