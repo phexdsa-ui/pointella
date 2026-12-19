@@ -3,9 +3,10 @@
 Plan of 2026-12-15 ([performance review](performance.md) for the numbers). Built since then: `server/lms/`, the lobby,
 rooms, chat and reconnect. It differs from the plan in three ways: 20 ticks a
 second, no keyframes (pages replay the commands and ask for the whole game
-when a checksum differs), and one thread for all matches. While Oracle has no
-Ampere capacity in Frankfurt, it runs on Render: hosting and releases are in
-[../lms-render.md](../lms-render.md).
+when a checksum differs), and one thread for all matches. It runs on Render
+(hosting and releases: [../lms-render.md](../lms-render.md)); Oracle never gave
+a machine, and where it should run next is open: see
+[Where it runs now](#where-it-runs-now-2026-12-19).
 
 ## Summary
 
@@ -132,6 +133,29 @@ Start without sign-in. Add it only when there is something worth keeping across 
 - Names: 2 to 16 characters, a short blocklist, and a server-side rename for abuse.
 - The token is a secret: sent only in `hello` over `wss://`, stored hashed.
 
+## Where it runs now (2026-12-19)
+
+- **Render** (free) is the host, live and dev ([../lms-render.md](../lms-render.md)). It is
+  enough up to 50 a team; 100 a team runs at about 12.6 of 20 ticks a second there.
+- **Oracle did not work.** Frankfurt answered "Out of host capacity" to all 187 tries to
+  create the free Ampere machine (run from Phex's PC, 2026-12-15 to 12-19). Nothing was
+  created at Oracle, so nothing costs anything. Phex (2026-12-19): "guess we got none".
+- **Options asked of Phex, none picked yet (open):**
+  1. Keep trying Oracle with a timer on Phex's PC (every 10 minutes, without a session;
+     it stops by itself when a machine is created).
+  2. Move the Oracle account to Pay As You Go (stays $0 within the free size; paying
+     accounts are said to get machines more easily, nothing promised).
+  3. **OVHcloud** (Phex asked: "OVHCloud ?"): not free. Its smallest server, the VPS-1,
+     was listed from €4.53 a month with VAT (2 vCores, 4 GB, 500 Mbit/s, no traffic limit,
+     data centres in Germany); the "from" price usually comes with a commitment of some
+     months. On Phex's PC a 100-a-team match used about 6% of one core, so it would run
+     full size, always on (no waking up). The takeover (same `SEAL_KEY`) moves running
+     matches over. Phex would book it (Ubuntu 24.04, Germany) with an SSH key made on
+     the PC; the setup after that is about 15 minutes.
+  4. Stay on Render only.
+- Whatever replaces Render keeps Caddy, the setup script and the deploy below; only the
+  Oracle console steps are Oracle's own.
+
 ## Hosting on Oracle Always Free
 
 One VM, its own public IP, Caddy in front for TLS. No Oracle load balancer: the free one is capped at 10 Mbit/s, below a full match's 40.
@@ -208,6 +232,8 @@ Every milestone's pull request carries its tests, as the repo's rules require.
 
 ## Open questions
 
+- [ ] Where the server goes after Render: keep trying Oracle, Oracle Pay As You Go,
+  OVHcloud VPS-1, or Render only ([above](#where-it-runs-now-2026-12-19)).
 - [ ] Which region: where will most players be?
 - [ ] Pay As You Go (recommended, no idle reclaim) or Always Free only?
 - [ ] DuckDNS name (free) or a bought domain?

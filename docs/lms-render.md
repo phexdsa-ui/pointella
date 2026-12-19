@@ -72,7 +72,9 @@ rules are in [lms/rules.md](lms/rules.md).
 
 ## Hosting
 
-Fallback host while Oracle has no free Ampere capacity. The blueprint is
+The host for now: Oracle never gave a free machine (187 tries refused,
+2026-12-15 to 12-19), and what comes after Render (Oracle, OVHcloud or Render only)
+waits on Phex ([lms/online-server.md](lms/online-server.md#where-it-runs-now-2026-12-19)). The blueprint is
 `render.yaml` at the repo root. Free plan only: no card, no upgrades.
 
 ## Connect (Phex, once)
