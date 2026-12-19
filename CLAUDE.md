@@ -67,8 +67,9 @@ brand.md says where they are. A new project's pieces get a row there.
 How the controls are built and how to add one (the layers, the shapes:
 disc, arc, ring round a spot, pill, panel, tab, key; `games/lms/ring.js`,
 `.lms-arc`): [docs/ui-patterns.md](docs/ui-patterns.md). Build a new control
-from those before inventing another way. Icons on controls come from the one
-list, [docs/icons.md](docs/icons.md), by key: coloured dot icons, no emoji.
+from those before inventing another way. In the game, icons come from the one
+list, [docs/icons.md](docs/icons.md), by key: coloured dot icons on controls,
+tabs and in text, no emoji; resources in any text show icon + colour.
 
 ## Conventions
 

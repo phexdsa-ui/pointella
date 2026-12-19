@@ -143,7 +143,7 @@ games, apps or brands: write "this game" or "the helper app" instead.
 | Tag | `.pt-tag` (`.pt-grad` in games) | Small Bungee caps. |
 | Tab | `.pt-tab` (to build) | Side by side over a `--rim-strong` rule, top corners cut (9 px), an icon and a count in a small box. The open tab is taller, lighter (night-600 into night-700), joins the panel under it, and a row of glowing blue dots runs along its top edge. |
 | Key | `.pt-key` (`.main`, `.danger`; to build) | 14 px corners (12 px when 40 px square), lit top edge, darker bottom lip, `--rim-strong` rim, a coloured icon and a number (its cost or effect). The main key is filled in the face's blue and glows; a key that destroys has a red rim. 62 px high in an action row, 42 px elsewhere. |
-| Icon | `dotIcon` (`games/lms/icons.js`, moves to `ui/`) | Only from [icons.md](icons.md), by key: two to four coloured parts drawn in dots. No emoji on controls. |
+| Icon | `dotIcon` (`games/lms/icons.js`) | In the game only from [icons.md](icons.md), by key: two to four coloured parts drawn in dots, on controls, tabs and inline in text. Resources in any text: icon + number in the resource colour. No emoji or glyphs. |
 
 The whole set is shown live in the design system page "Pointella brand
 design" (Phex's claude.ai artifacts).
@@ -189,7 +189,7 @@ below and reuse it; how the controls are put together is in
 | IG event helper | A page on the brand | `ig/event.html` |
 | Android app | Colours, type, discs, toasts, the Setup screen | `Brand.java`, `BrandToast.java`, `Toasts` (above) |
 | Projects site (other repo, `phexdsa-ui.github.io`) | The projects overview page, on the brand | that repo |
-| Icons (all projects) | The one icon list: key, colours, use | [icons.md](icons.md), `games/lms/icons.js` |
+| Icons (Last Man Standing) | The game's one icon list: key, colours, use, in text and tabs too | [icons.md](icons.md), `games/lms/icons.js` |
 | Tabs and keys | Cut-corner tabs with a lit dot edge, keys with icon and number (first on the 🏗 page) | [lms/built.md](lms/built.md), mock in [mocks/lms/built-overview.jpg](mocks/lms/built-overview.jpg) |
 | Mock-ups | The boards Phex picked from, per subject | [mocks/README.md](mocks/README.md) |
 
