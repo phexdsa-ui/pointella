@@ -38,6 +38,8 @@
 #bring .cost i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 2px; vertical-align: 1px; }
 #bring .cost b.ok { color: var(--mood-mint); }   /* all there: green; else what you have in its colour, what you miss red (Phex) */
 #bring .cost .no { color: var(--mood-coral); }
+#bring .abort { left: -21px; top: calc(var(--R) + 42px); width: 42px; height: 42px; padding: 0; }   /* ✕ under the ring (Phex: "an abort button at bottom") */
+#bring .abort canvas.di { width: 24px; height: 24px; }
 #bring .mid { position: absolute; left: -34px; top: -34px; width: 68px; height: 68px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
   background: rgba(10, 14, 31, .55); border-style: dashed; }
 #bring .mid canvas.di { width: 34px; height: 34px; }

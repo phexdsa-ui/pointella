@@ -160,7 +160,22 @@ try {
   check('🛠 and a touch: the build ring, a .lms-ring, its seven structures on 92 px, 50 px each', br.classList.contains('lms-ring') && kinds.length === 7 && !bad.length && kinds.every((d) => near(d.getBoundingClientRect().width, 50)), bad.join(' '));
   const bm = br.querySelector('.mid').getBoundingClientRect(), bo = br.getBoundingClientRect(), bh = br.querySelector('.halo').getBoundingClientRect();
   check('…the middle disc on the spot (68 px), the halo round it (300 px)', near(bm.width, 68) && near(bm.left + 34, bo.left) && near(bm.top + 34, bo.top) && near(bh.width, 300) && near(bh.left + 150, bo.left));
-  $('sk-build').click(); await wait(100);
+  // Phex: "keep the build button selected and move the building spot when clicking elsewhere and add an abort button at bottom"
+  await tap(br.querySelector('[data-kind="turret"]'), { win }); await wait(200);
+  const at0 = L.view.plan && { x: L.view.plan.x, y: L.view.plan.y }, z0 = L.view.cam.z, mp2 = $('map').getBoundingClientRect();
+  await tap($('map'), { win, at: { x: mp2.left + mp2.width * 0.5 + 60, y: mp2.top + mp2.height * 0.5 + 40 } }); await wait(300);
+  const at1 = L.view.plan;
+  check('a touch elsewhere on the map: the ring stays, 🛠 stays on, the turret stays picked', !br.hidden && $('sk-build').classList.contains('on') && br.querySelector('[data-kind="turret"]').classList.contains('on'));
+  check('…and the spot moves there', at0 && at1 && Math.abs(at1.x - at0.x - 60 / z0) < 8 && Math.abs(at1.y - at0.y - 40 / z0) < 8, `${JSON.stringify(at0)} -> ${JSON.stringify(at1 && { x: at1.x, y: at1.y })}`);
+  const ab = br.querySelector('.abort'), abr = ab?.getBoundingClientRect(), bo2 = br.getBoundingClientRect();
+  check('✕ under the ring, at its bottom, below the costs, on the screen', ab && near(abr.left + abr.width / 2, bo2.left) && abr.top > bo2.top + 92 + 25 + 14 && abr.bottom <= win.innerHeight && near(abr.width, 42), abr && `${abr.top - bo2.top} ${abr.bottom} ${abr.width}`);
+  // pushed to the bottom of the screen: the ring keeps room for ✕
+  L.view.cam.y -= ($('map').clientHeight / 2 - 20) / L.view.cam.z; await wait(200);
+  const abr2 = ab.getBoundingClientRect();
+  check('…kept on the screen when the spot is at the bottom edge', abr2.bottom <= win.innerHeight + 0.5, `${abr2.bottom} of ${win.innerHeight}`);
+  await tap(ab, { win }); await wait(150);
+  check('✕ folds it: no ring, 🛠 off, no range on the map', br.hidden && !$('sk-build').classList.contains('on') && L.view.plan === null);
+  check('keepOn keeps room at the bottom when asked', (() => { const d = doc.createElement('div'); const r = keepOn(d, { x: 200, y: 770 }, { all: 100, bottom: 40 }, 400, 780); return r.y === 640 && r.x === 200; })());
 
   section('the page: discs on an arc');
   const arcOk = (els, round, d) => {
