@@ -3,7 +3,7 @@
 **Status: a plan for Phex to check. Nothing here is built yet.** Rules are
 marked **Phex** (Phex's words) or **choice** (made while drafting).
 
-Mock (fourth version): [Built across the galaxy](https://claude.ai/artifact/CYpT1i6tupE4ZR6qi83yRU)
+Mock (fifth version): [Built across the galaxy](https://claude.ai/artifact/CYpT1i6tupE4ZR6qi83yRU)
 (picture: [../mocks/lms/built-overview.jpg](../mocks/lms/built-overview.jpg)).
 The 3D dot models are in the mock's `models.js`.
 
@@ -42,9 +42,21 @@ live in its **sideboard**. So (the icons are **choices**):
   arcs, damage burst, energy bolt, command flag, logistics box, reach
   circle, pick, store, drop, clock, gate, eye, people, lanes, alert, info).
   Names of systems stay (they are what you pick by).
-- **The sideboard** (ⓘ on a structure): its name, what it does, where it
-  stands, who built it and when, each stat with its word, and what each
-  action costs or does. **On its side** it stays open on the right, beside
+- **The sideboard** (ⓘ on a structure): its name, one short line on what it
+  does, each stat with its word, and what each action costs or does.
+- **Where it stands is a picture, not a sentence** (**Phex**: "keep the where
+  we are info in a nice visual, dont add such bloated texts"): a small map of
+  the system (its sun or suns, the orbits, the structure's orbit lit in
+  blue, the planet and moon it sits by, the structure blinking in your
+  team's ring, raiders as rose dots) and beside it icon lines: star and
+  system name (⌂ for home), orbit number, who built it (you or a teammate)
+  with how long ago, raiders on it.
+- **Resources are coloured icons** (**Phex**: "iconize and colorize texts
+  like ore. can be dual (icon + text) if its in a textual detail
+  description"): ore an amber rock, energy a coral bolt, gas a lilac drop,
+  antimatter a rose drop (the game's resource colours, `RES_COLOUR`). On keys
+  and rows: the icon and the number in that colour. In the sideboard: icon,
+  number and word, all in that colour ("24 ore"). **On its side** it stays open on the right, beside
   the model. **Upright it is the bottom half** (**Phex**): the model moves to
   the top half, the words fill the bottom, the keys stay at the foot; drag
   it down or tap ⓘ to shut it.
