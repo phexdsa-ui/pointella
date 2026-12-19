@@ -10,8 +10,8 @@
 //   onRing(el, a)                  put el on the ring at angle a (sets --x, --y)
 //   ringDisc(i, n, opts)           a <button class="pt-disc"> on the ring, popping in after the ones before it
 //   addHalo(box)                   the halo's canvas, first in the box
-//   keepOn(box, p, m)              the box's middle at screen point p, at least m px from every edge (m.right: more
-//                                  room at the right); returns where it went { x, y }
+//   keepOn(box, p, m)              the box's middle at screen point p, at least m px from every edge (m.right,
+//                                  m.bottom: more room there); returns where it went { x, y }
 //   drawHalo(canvas, t, look)      the halo: a dark disc fading out, dots drifting round on two rings, twinkling
 //                                  look: { S, r, n, fade, rings, spin, alpha, under(x, S) }; FLEET_HALO and BUILD_HALO
 //                                  are the two looks in use
@@ -45,7 +45,7 @@ export function addHalo(box, doc = box.ownerDocument) {
 
 export function keepOn(box, p, m, W = innerWidth, H = innerHeight) {
   const mm = typeof m === 'number' ? { all: m, right: 0 } : m;
-  const x = Math.max(mm.all, Math.min(W - mm.all - (mm.right ?? 0), p.x)), y = Math.max(mm.all, Math.min(H - mm.all, p.y));
+  const x = Math.max(mm.all, Math.min(W - mm.all - (mm.right ?? 0), p.x)), y = Math.max(mm.all, Math.min(H - mm.all - (mm.bottom ?? 0), p.y));
   box.style.left = `${x}px`;
   box.style.top = `${y}px`;
   return { x, y };

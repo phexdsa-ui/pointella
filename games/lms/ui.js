@@ -371,7 +371,8 @@ function setMode(m, text) {
 // build by pressing the element in the mid process"). 🛠, then touch the map: a ring of the structures opens round that
 // spot, each with its cost in dots; a pick shows it in the middle and its outline on the spot; pressing the middle
 // builds it (a convoy brings it: "to build you need to wait for a convoy"). A touch anywhere else folds it away.
-const BRING_R = BUILD_HALO.r, RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color['mood-sky'], gas: BRAND.color['mood-lilac'], energy: BRAND.color['mood-coral'], crystal: BRAND.color['mood-mint'], antimatter: BRAND.color['mood-rose'] ?? BRAND.color['mood-coral'] };
+const BRING_R = BUILD_HALO.r, ABORT_DOWN = 44,   // ✕ sits under the ring: room for it under the screen's edge too
+   RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color['mood-sky'], gas: BRAND.color['mood-lilac'], energy: BRAND.color['mood-coral'], crystal: BRAND.color['mood-mint'], antimatter: BRAND.color['mood-rose'] ?? BRAND.color['mood-coral'] };
 let buildKind = null, buildAt = null;
 const payer = (kind) => (STRUCT[kind].one ? g.eco.bank(g.P(ME)) : g.P(ME));
 const canPay = (kind) => Object.entries(STRUCT[kind].cost).every(([r, n]) => (payer(kind)[r] ?? 0) >= n);
@@ -385,16 +386,21 @@ function buildState(k) {
   if (!canPay(k)) return { s: 'short', why: 'Not enough to pay for it' };
   return { s: 'go', why: '' };
 }
-// a touch anywhere but the ring folds it away (Phex: "when clicking elsewhere it doesnt collapse and gets
-// displaced due to scrolling"); that touch does nothing else
+// a touch on another control folds it away (Phex: "when clicking elsewhere it doesnt collapse and gets
+// displaced due to scrolling"); that touch does nothing else. A touch on the map moves the spot there, 🛠 stays
+// on and the pick stays (Phex: "keep the build button selected and move the building spot when clicking
+// elsewhere and add an abort button at bottom"): ✕ under the ring folds it
 let swallowTap = false;
 document.addEventListener('pointerdown', (e) => {
   const box = $('bring');
-  if (box.hidden || box.contains(e.target) || e.target.closest?.('#sk-build')) return;
+  if (box.hidden || box.contains(e.target) || e.target.closest?.('#sk-build') || e.target === $('map')) return;
   closeBuild(); unhint(); swallowTap = true;
 }, true);
 document.addEventListener('pointerup', () => setTimeout(() => { swallowTap = false; }, 0), true);
-function closeBuild() { buildKind = null; buildAt = null; view.plan = null; $('bring').hidden = true; $('bring').replaceChildren(); if (mode === 'build') setMode('build'); }
+function closeBuild() { foldBuild(); buildKind = null; if (mode === 'build') setMode('build'); }
+// a drag or pinch on the map folds the ring, so it never slides off its spot; 🛠 stays on and the pick stays: the
+// next touch opens it there (choice)
+function foldBuild() { buildAt = null; view.plan = null; $('bring').hidden = true; $('bring').replaceChildren(); }
 $('sk-build').addEventListener('click', () => {
   if (mode === 'build') { closeBuild(); unhint(); return; }
   closeRing();
@@ -429,6 +435,10 @@ function openBuild(w) {
     });
     box.append(b);
   });
+  const abort = document.createElement('button'); abort.className = 'pt-disc abort'; abort.title = 'Stop building';
+  dotIcon(abort, 'close');
+  abort.addEventListener('click', (e) => { e.stopPropagation(); closeBuild(); unhint(); });
+  box.append(abort);
   const mid = document.createElement('button'); mid.className = 'pt-disc mid';
   mid.title = 'Pick a structure on the ring, then press here to build it';
   mid.addEventListener('click', (e) => {
@@ -473,7 +483,7 @@ function updateBuild(t = performance.now() / 1000) {
   const re = buildKind && reachOf(buildKind), sp = re ? g.bld.spot(ME, buildKind, buildAt.x, buildAt.y) : null;
   view.plan = re ? { kind: buildKind, x: sp.ruin?.x ?? buildAt.x, y: sp.ruin?.y ?? buildAt.y, team, bad: why, dep: sp.dep ?? null } : null;
   // round the spot, kept on the screen
-  const p = view.toScreen(buildAt.x, buildAt.y), at = keepOn(box, p, BRING_R + 40);
+  const p = view.toScreen(buildAt.x, buildAt.y), at = keepOn(box, p, { all: BRING_R + 40, bottom: ABORT_DOWN });
   // the halo: a dark disc with drifting dots, and the picked structure's outline on the spot (red where it can't go)
   const outline = buildKind && ((x, S) => {
     const r = Math.max(12, STRUCT[buildKind].r * view.cam.z), cx = S / 2 + (p.x - at.x), cy = S / 2 + (p.y - at.y);
@@ -744,7 +754,7 @@ canvas.addEventListener('pointerdown', (e) => {
   try { canvas.setPointerCapture(e.pointerId); } catch { /* made-up touches */ }
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pts.size === 1) pan = { x: e.clientX, y: e.clientY, cx: view.cam.x, cy: view.cam.y, moved: false };
-  if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: view.cam.z }; pan = null; }
+  if (pts.size === 2) { if (!$('bring').hidden) foldBuild(); const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: view.cam.z }; pan = null; }
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!pts.has(e.pointerId)) return;
@@ -755,6 +765,7 @@ canvas.addEventListener('pointermove', (e) => {
   } else if (pan) {
     const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
     if (Math.hypot(dx, dy) > 8) pan.moved = true;
+    if (pan.moved && !$('bring').hidden) foldBuild();
     if (pan.moved) { view.cam.x = pan.cx - dx / view.cam.z; view.cam.y = pan.cy - dy / view.cam.z; clampCam(); }
   }
 });

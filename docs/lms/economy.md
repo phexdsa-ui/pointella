@@ -128,9 +128,13 @@ As built: [the ore asteroid being mined](../mocks/lms/economy-live.jpg).
   The sign is drawn into the structure's own icon canvas (`dotSign` in `icons.js`), the icon dimmed
   under ⊘ (Phex: "the forbidden signs are flickering. guess icons need to be rendered joined"); a
   separate sign canvas shown and hidden on its own missed frames.
-  A tap on a disc, or on a middle that can't build, says why in the hint. A touch anywhere else, a drag
-  of the map included, folds it away and does nothing else (Phex: "when clicking elsewhere it doesnt
-  collapse and gets displaced due to scrolling"); 🛠 again closes it too. (It replaced the bar of text pills.) Then the site goes
+  A tap on a disc, or on a middle that can't build, says why in the hint. A touch elsewhere on the map
+  moves the spot there, 🛠 stays on and the pick stays (Phex 2026-12-19: "keep the build button selected
+  and move the building spot when clicking elsewhere and add an abort button at bottom"); ✕ under the ring
+  (kept on the screen with it) stops building, and so does 🛠 again. A touch on another control folds it
+  away and does nothing else (Phex, before: "when clicking elsewhere it doesnt collapse and gets displaced
+  due to scrolling"). A drag or pinch of the map folds the ring so it never slides off its spot, but 🛠
+  stays on and the pick stays: the next touch opens it there (**choice**). (It replaced the bar of text pills.) Then the site goes
   down as a dotted outline and is paid at once; a convoy of three haulers leaves the
   team's station (or your mothership before there is one) and flies
   straight to it (haulers thread their way through rocks; **choice**). The
