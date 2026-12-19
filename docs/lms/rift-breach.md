@@ -1,0 +1,218 @@
+# Last Man Standing: Rift Breach (plan)
+
+**Status: a plan for Phex to check. Nothing here is built yet.** A third mode
+beside Battle and Chill. Rules are marked **Phex** (Phex's words) or
+**choice** (made while planning, open: Phex has not confirmed them). Building
+waits for Phex's go.
+
+Mock: [../mocks/lms/rift-breach.jpg](../mocks/lms/rift-breach.jpg) (the whole
+map, a landscape phone in play beside the rift, anchor and HQ states, the
+builds, the Setup tab).
+
+![Rift Breach mock](../mocks/lms/rift-breach.jpg)
+
+## What Phex asked for
+
+- **Phex** (2026-12-19): "i want another mode planned named "rift breach".
+  its left vs right linear battles. two teams trying to cross the rift. a
+  symetric linear map from start of one team to the other. goal is to
+  capture the others teams HQ. section inbetween have rift ankers to capture
+  (simply get there with fleets) and motherships can teleport at those in
+  anker places than. rest to plan".
+
+So, from Phex: two teams, left against right; one long map, the same from
+both ends; a rift to cross; the goal is the other team's HQ; the sections in
+between hold **rift anchors**; fleets take an anchor by being there; a
+mothership can teleport to an anchor its team holds. Everything below that
+is not quoted is a **choice**.
+
+## The map
+
+- **choice**: a long band, four times as long as it is high, mirrored round
+  its middle. Your team always sees itself on the **left** (the view flips
+  for the right team), so "forward" is always to the right. Upright the view
+  does not turn: you see all the lanes and less of the length.
+- **choice**: seven sections, left to right:
+
+| Section | Holds |
+| --- | --- |
+| HQ | your HQ and where your motherships start; your own teleport ground |
+| Outer | anchor column 1, a bonus pocket |
+| Mid | anchor column 2, a bonus pocket |
+| Rift | the rift down the middle, one bridge a lane, an anchor on every bridge (column 3) |
+| Mid, Outer, HQ | the same, mirrored, for the other team (columns 4 and 5) |
+
+- **choice**, lanes: the band is split into **lanes** by ridges of rocks
+  (the sand rocks of Battle). A ridge has a gap at every anchor column, so
+  fleets change lanes at anchors. Lanes by team size: **2** lanes up to 6 a
+  team, **3** up to 15, **4** up to 25. Anchors = 5 columns × lanes (10, 15
+  or 20).
+- **choice**, the rift: a tear of lilac and rose dots from top to bottom.
+  It is a wall (fleets path round it like rocks) except at the **bridges**,
+  one a lane, each with an anchor on it. Crossing the rift means going over
+  a bridge: that is where the fights gather.
+- **choice**, size: the band's height grows with the square root of the
+  team size (the same room a mothership as Battle): about 19,000 × 4,750 at
+  10 a team. Bonus pockets (ships, repair, recharge, overcharge) in no-teleport
+  rings, mirrored, off the lanes' middles; loose fortify and modifier orbs as
+  in Battle. **No monsters** in the first version.
+
+## Rift anchors
+
+- **Phex**: taken "simply" by getting there with fleets.
+- **choice**, taking one: an anchor has a ring (radius about 320). Fleets
+  of one team inside and no enemy fleet or mothership inside: the ring fills.
+  **12 s** with one fleet, each more fleet of the team +25%, up to twice as
+  fast. An enemy's anchor first empties, then fills for you (so twice as
+  long). Enemies in the ring: it stops (**contested**, ⚠ on it). Nobody in
+  it: it slides back to its holder, 5% a second.
+- **choice**, your mothership standing in the ring counts as holding it: it
+  stops the enemy filling the ring, but does not fill it itself (only fleets
+  take anchors, as Phex said).
+- **choice, open (the main question for Phex)**: **linked anchors.** An
+  anchor counts for you while it is **linked**: joined to your HQ through
+  anchors you hold (the one before it in the lane, or the one beside it in
+  the same column). You may take any anchor, linked or not, but a **cut off**
+  one (a deep raid) gives no teleport and no energy until the line reaches
+  it again. That keeps the fight linear (a front line moving across), and a
+  raid still cuts the enemy's line behind it. The other way would be "any
+  anchor you hold counts", which makes it a race of raids.
+- An anchor shows: neutral (grey ring), filling (a ring of dots in the
+  taker's colour with the seconds left), contested (⚠), yours and linked
+  (team colour, teleport lit), yours and cut off (dim, a dotted outer ring).
+
+## Motherships and teleport
+
+- **Phex**: motherships teleport to anchors their team holds.
+- **choice**: in Rift Breach a mothership may teleport only to **its HQ
+  section** or into the ring of a **linked anchor its team holds**, nowhere
+  else. Teleport charges 3 s as in Battle, then **60 s** to recharge (Battle
+  90 s: here it is the only way forward). No teleport to a contested anchor.
+- **choice**: the teleport key (in the skills, with its recharge) lights
+  the anchors you can go to, on the map and in the front strip; tap one.
+- **choice**: an anchor lost while your mothership sits on it leaves it
+  there, in the open: teleport out or fight for it.
+- **choice**, a beaten mothership: after 20 s it comes back at its HQ with
+  half its hull, teleport recharging; its fleets fly home. (Battle's "fights
+  on, burns" is for the last-man-standing end; here the goal is the HQ.)
+
+## The HQ
+
+- **Phex**: the goal is to capture the other team's HQ.
+- **choice**: the HQ sits in the middle of its HQ section, a big hexagon
+  with a sky shield of dots. It is **shielded** while its team holds all of
+  its own outer column (column 1 for the left team). Once the enemy holds
+  one of those anchors **and it is linked** for them, the shield breaks:
+  **breached** (rose, broken dots).
+- **choice**, taking it: like an anchor but slow: **60 s** of fleets in its
+  ring with nobody of its team there (each more fleet +25%, up to twice as
+  fast). Two turrets on it shoot fleets in the ring. Retaking your outer
+  column shields it again and empties its ring.
+- **choice**: the HQ taken ends the match: that team wins.
+
+## Match length and the end
+
+- **choice**: **20 min** at 10 a team (15 min at 5, 25 min at 25).
+- **choice**, when the clock ends: the team holding more **linked**
+  anchors wins; equal, then **2 min of overtime** with anchors taking half
+  the time; still equal, the team that held more anchor-seconds over the
+  match wins.
+- **choice**: ship kills still score points, shown at the end, but don't
+  decide the winner. ×2 points is left out.
+
+## Teams
+
+- **Phex**: two teams, left against right.
+- **choice**: Mint on the left, Rose on the right (`TEAMS` 0 and 1). Team
+  size in Setup **5, 10 or 25** (keys), 10 by default; online the same three
+  sizes as quick matches. Bots fill free seats, as in Battle.
+- Help asks, the Team and Match chats, the 🎯 lines: as in Battle.
+
+## Fleets, flagships, skills
+
+- **choice**: as in Battle: 5 fleets, the counter triangle, flagships picked
+  in Setup, speed-up, retreat, ⌂. Skills: shield, shieldbreaker and fortify
+  stay; ×2 points goes (no points race).
+- **choice**: ships: Battle's reserve (100) and +40 every 2 min, and +10 a
+  minute to the team for each shipyard (below).
+
+## Resources and builds
+
+- **choice, open**: three ways, from none to Chill's whole economy:
+  - **A, none**: anchors only give teleport spots. Simplest.
+  - **B, light (my pick)**: every **linked** anchor gives the team **1
+    energy a second** (one team bank, the coral energy icon). The team
+    spends it on three builds at an anchor it holds, at once, no convoys
+    (Battle's pace): a **turret** (150: shoots fleets in the ring), a
+    **pylon** (100: taking the anchor lasts twice as long), a **shipyard**
+    (200: +10 ships a minute to the team). One build an anchor; it goes with
+    the anchor when the anchor is lost. Who may spend: anyone in the team
+    (**choice**).
+  - **C, Chill's economy**: ore, ice, gas, convoys and build sites. Too slow
+    for a 20 min match, I think.
+
+## How it fits with Battle and Chill
+
+- **choice**: a third tab in Setup's mode row: Battle, Chill, **Breach**
+  (rift icon), with the team size keys and a line of icons (lanes, anchors,
+  minutes). Link: `?mode=rift` (offline) and `?rift=10` for a quick online
+  match of that size, like `?match=25`.
+- Battle (four teams, a round map, last one standing or points) and Chill
+  (the open world) stay as they are. Rift Breach uses the same motherships,
+  fleets, flagships, looks, chat, help asks and bots, on its own map with its
+  own goal.
+- **choice**, the HUD: the minimap becomes the **front strip**: the whole
+  band in a wide rounded box at the top right (HQ, the anchor columns, the
+  enemy HQ, your view's box), with ⌂ and ⚡ All on the arc at its lower left
+  as now. Between the avatar and the strip, gauge rings for the clock, the
+  team's energy (with its rate), ships in reserve and anchors held. It gets
+  a line in `HUD_PARTS` and goes through `tests/test-lms-hud.html`.
+- **choice**, new icons for [../icons.md](../icons.md) (drafts in the mock):
+  `rb-anchor` rift anchor (lilac ring, steel spike), `rb-hq` HQ (team hexagon,
+  amber core), `rb-breach` breach (broken dome, rose crack), `rb-pylon` pylon
+  (sky dome, steel spike). Turret and shipyard reuse `st-turret` and
+  `st-shipyard`; the mode tab uses `rift`.
+
+## Bots
+
+- **choice**: every bot keeps to a lane (spread evenly over the lanes).
+  It sends fleets to the nearest anchor in its lane it can link, keeps one
+  fleet back when an anchor of its team behind it is being taken, teleports
+  its mothership to the newest linked anchor in its lane when its recharge is
+  up, and once the enemy HQ is breached sends everything there. They build
+  when the bank has enough (turret on a bridge first).
+
+## How it would be built (once Phex says go)
+
+1. Rules: `games/lms/rift.js` (no DOM): the band and its lanes, ridges and
+   rift (walls in the path grid), anchors and their rings, linking, the
+   capture tick, the HQ and its shield, the end. Hooks in `rules.js`:
+   `mode: 'rift'` in `newGame`, two teams, the teleport check, the beaten
+   mothership coming back, the end of the match. Randomness only from
+   `g.rand`; anchors, HQs and the bank in `g.save` / `g.load`;
+   `RULES_VERSION` up.
+2. View: `games/lms/rift-view.js`: the rift, the bridges, anchor rings with
+   their filling dots, the HQ and its shield, the view flipped for the right
+   team. HUD: the front strip and the gauges (`hud.js`, `HUD_PARTS`).
+3. Setup tab, links, bots (`bots.js`).
+4. Online: a match kind for the server (`server/lms/`, `sync.js` second
+   number up), quick matches of 5, 10, 25.
+5. Builds (if B).
+
+Tests (one page, `tests/test-lms-rift.html`): the map is mirrored; fleets in
+a ring take an anchor in 12 s and faster with more; an enemy in the ring
+stops it; a cut off anchor gives no teleport or energy; teleport only to
+linked anchors and the HQ section; the HQ shield breaks when the outer column
+falls and comes back when it is retaken; taking the HQ ends the match; the
+clock's end picks the team with more linked anchors; save and load keep it
+all; taps on the front strip and on an anchor to teleport. Plus the HUD page
+for the strip, and a long bot run on Phex's PC (bots finish a match).
+
+## Open for Phex
+
+- Linked anchors (front line) or any anchor counts.
+- Resources: A none, B light energy and three builds (my pick), C Chill's.
+- The numbers: 12 s an anchor, 60 s the HQ, 60 s teleport recharge, 20 min,
+  team sizes 5 / 10 / 25 (or up to 100 like Battle), lanes by size.
+- The HQ shield rule (shielded while you hold your whole outer column).
+- No monsters in the first version.

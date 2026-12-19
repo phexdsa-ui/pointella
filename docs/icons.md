@@ -224,6 +224,18 @@ nothing in the game uses the new drawings yet.
 | `pick` | A picture from the phone | lilac, mint, amber | 🖼 | 🖼 emoji |
 | `nopic` | No picture | peri, coral |  | grey |
 
+## Drafts for Rift Breach (not in the list yet)
+
+For the planned mode ([lms/rift-breach.md](lms/rift-breach.md)), drawn only
+in its mock. They join the list above when the mode is built.
+
+| Key | Icon | Colours | Used for |
+|---|---|---|---|
+| `rb-anchor` | Rift anchor | lilac, steel, ink | an anchor, anchors held |
+| `rb-hq` | HQ | team, steel, amber | a team's HQ |
+| `rb-breach` | Breach | steel, rose, amber | an HQ with its shield broken |
+| `rb-pylon` | Pylon | sky, steel, ink | the build that slows taking an anchor |
+
 ## In the code (built 2026-12-19, Phex: "yes")
 
 - `games/lms/icons.js` holds the list (`SHAPES`, the same keys as above) and
