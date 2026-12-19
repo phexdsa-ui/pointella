@@ -12,6 +12,16 @@ Phex turned down (below); it gets redrawn once the open points are answered.
 
 ![Rift Breach mock](../mocks/lms/rift-breach.jpg)
 
+Second mock (**Phex**: "gimme some mocks of maps, sections and battles"):
+[../mocks/lms/rift-breach-maps.jpg](../mocks/lms/rift-breach-maps.jpg): four
+drawn maps (2 lanes sand, 3 lanes ice, 3 lanes ember with a lane without a
+bridge and a rock island, 4 lanes crystal) with closed ridges, forks and
+anchor levels; close-ups of the HQ section, a fork and the rift; three
+battles (a bridge storm against a level 2 turret, a teleport with its two
+wormholes and counters, an HQ breach).
+
+![Rift Breach maps, sections, battles](../mocks/lms/rift-breach-maps.jpg)
+
 ## What Phex asked for
 
 - **Phex** (2026-12-19): "i want another mode planned named "rift breach".
