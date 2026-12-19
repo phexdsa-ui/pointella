@@ -3,7 +3,7 @@
 **Status: a plan for Phex to check. Nothing here is built yet.** Rules are
 marked **Phex** (Phex's words) or **choice** (made while drafting).
 
-Mock (second version): [Built across the galaxy](https://claude.ai/artifact/CYpT1i6tupE4ZR6qi83yRU)
+Mock (third version): [Built across the galaxy](https://claude.ai/artifact/CYpT1i6tupE4ZR6qi83yRU)
 (picture: [../mocks/lms/built-overview.jpg](../mocks/lms/built-overview.jpg)).
 The 3D dot models are in the mock's `models.js`.
 
@@ -19,6 +19,10 @@ The 3D dot models are in the mock's `models.js`.
 - On the questions: "only own" (your team's, never other teams'), "watch
   shall work yes", "a disk", "action buttons too", "no need to count" (no
   shots or kills per structure).
+- On the second mock: "looks good, as long as i get high quality buttons and
+  no pills but serious tab design"; "all actions"; "repair and takedown are
+  fine" (repair up to half the build cost, half back on take down); "opens
+  on mine".
 
 ## Where it opens
 
@@ -28,21 +32,23 @@ The 3D dot models are in the mock's `models.js`.
 
 ## One system at a time
 
-- It opens on **the system you are in** (**Phex**). On top, a **system pill**:
-  the star, the name (⌂ for home), "Rim · you are here · 3 in it". A rose dot
-  on the pill when another system needs you (a structure being hit).
-- Beside it, **Mine / Team** (**Phex**: switchable): your own structures, or
-  everything your team built there. Team is the start (**choice**). Never
-  other teams' structures (**Phex**: "only own").
+- It opens on **the system you are in** (**Phex**). On top, a **system bar**
+  (a panel with 14 px corners, not a pill): the star, the name (⌂ for home),
+  "Rim · you are here · 3 in it", and a ▾ key that opens the others, with a
+  rose dot when another system needs you (a structure being hit).
+- Under it, **Mine / Team tabs** (**Phex**: switchable): your own structures,
+  or everything your team built there, each with its count. It **opens on
+  Mine** (**Phex**). Never other teams' structures (**Phex**: "only own").
 - A line: "11 built here · 6 yours · +7.5 ⚡/s".
 - **The small map**: the system from above (sun, orbits, planets), every
   structure a dot in its kind's colour in a ring of your team's dots (dimmer
   for a teammate's), a rose glow when hit, "You" at your mothership. A tap
   on a mark opens that structure.
 - **The list**: one row per kind built here: a still picture of its model,
-  name, "×3", what it does in numbers (range 900 · damage 8/s), and a row of
+  name, "×3", what it does in numbers (range 900 · damage 8/s), a row of
   health dots for each one (mint, amber when low, rose when being hit, lilac
-  while repairing). A tap opens the first; ‹ › step through the rest.
+  while repairing), and a › key. A tap opens the first; ‹ › step through the
+  rest.
 
 ## Checking other systems
 
@@ -50,8 +56,8 @@ The 3D dot models are in the mock's `models.js`.
   something built), the one needing you first, then by lanes from you
   (**choice**). Each: star, name, zone, lanes, state (asleep, awake · 2 in
   it, pirates at a drill, repairing the ancient gate), a dot per structure,
-  the number built and how many are yours. A search field and chips (All,
-  Needs you, a zone each). Mine / Team here too.
+  the number built and how many are yours. A search field, Mine / Team
+  tabs, and a row of small tabs to filter (All, Needs you, a zone each).
 - A tap on one shows that system the same way, with **👁 Watch** and **🚀
   Jump** beside the pill, and an alert line with 🛡 Defend when something
   there is under attack.
@@ -67,15 +73,37 @@ The 3D dot models are in the mock's `models.js`.
   (portal), command and logistics (station, shipyard), what it opens (veil
   anchor, ancient gate), what it makes (forge), repair time (ancient ones).
   No counts of shots or kills (**Phex**).
-- **Action buttons** (**Phex**: "action buttons too"; which ones are
-  **choices**): 🎯 Show on map (camera on it, in the system you are in), 🔧
-  Repair (cost by damage taken: ore, half the build cost for full health), 🛡
+- **Action buttons**, all five (**Phex**: "action buttons too", "all
+  actions"), as keys (below): 🎯 Show on map (camera on it, in the system you are in), 🔧
+  Repair (cost by damage taken, up to half the build cost; **Phex**: fine), 🛡
   Defend (your idle fleets in that system fly to it), ⬆ Upgrade (only where
   a kind has levels, such as the planet upgrades of
-  [planets.md](planets.md)), 🗑 Take down (half the cost back; only your
+  [planets.md](planets.md)), 🗑 Take down (half the cost back, **Phex**: fine; only your
   own, **choice**). In another system: 👁 Watch and 🚀 Jump instead of Show
   on map; Repair and Defend still work there (a convoy or your fleets in
   that system).
+
+## Tabs and keys, not pills
+
+**Phex**: "high quality buttons and no pills but serious tab design". So this
+page uses no pills (all **choices** in the mock, for Phex to see):
+
+- **Tabs** (Mine / Team, the filters, the structure picker): side by side
+  over a rule of `--rim-strong`, corners cut at the top (9 px), Bungee
+  labels, a count in a small box. The open tab is taller, lighter (night-600
+  into night-700), and joins the panel under it; a row of glowing blue dots
+  runs along its top edge.
+- **Keys** (the actions, Watch, Jump, ›, ‹, ▾): 14 px corners (12 px for
+  the 40 px square ones), a lit top edge and a darker bottom lip, a
+  `--rim-strong` rim, an icon **drawn as dots** (a target, a wrench, a
+  shield, chevrons, a bin, an eye, an arrow; no emoji), the word under it
+  and a small line with what it costs or does ("24 ore", "3 fleets",
+  "+40 ore"). The main action is filled in the face's blue and glows; Take
+  down has a red rim. 62 px high in the action row, 42 px with the icon
+  beside the word elsewhere.
+- This goes against brand.md's "everything you tap is round" for this page;
+  if Phex wants it for the whole game, brand.md and ui-patterns.md get a
+  tab and a key shape (**open**).
 
 ## Watch live
 
@@ -141,11 +169,8 @@ page's big model turns live; the rows show still pictures drawn once
 
 ## Still open for Phex
 
-1. The action buttons: which of Show on map, Repair, Defend, Upgrade, Take
-   down; may you take down a teammate's?
-2. Repair cost (the draft: up to half the build cost) and the take down
-   refund (half).
-3. Team or Mine first when 🏗 opens?
+1. May you take down a teammate's structure? (The draft: only your own.)
+2. Tabs and keys for this page only, or for the whole game (brand.md)?
 
 ## Building it (when Phex says go)
 
