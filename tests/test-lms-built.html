@@ -1,0 +1,134 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing built page test</title>
+<!--
+  The 🏗 page, step 1 (games/lms/built-view.js, docs/lms/built.md; Phex: "plan an
+  overview of built things in galaxy ... attributes, nice visuals of the structure"):
+    - 🏗 is a camera disc in a chill world, none in a battle; it opens and shuts
+      the page in the map's place, the HUD stays without overlaps
+    - it opens on Mine (Phex: "opens on mine"), Team shows the team's too
+    - a row a kind with its 3D model, count, numbers and health; a tap opens
+      the structure, so does a tap on its mark on the small map; ‹ › step
+    - the structure's page: its numbers per kind, a turning model you drag,
+      ⓘ the sideboard with the words (bottom half upright, right on its side)
+    - Show on map: the page shuts and the camera is on it
+    - a structure losing health glows rose
+  On a phone: how the models turn and how it feels is for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, drag, safeCapture } from './test-touch.js';
+import { statsOf } from '../games/lms/built-view.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+async function open(query, W, H) {
+  const frame = document.createElement('iframe');
+  frame.style.width = W + 'px'; frame.style.height = H + 'px';
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 15000;
+  while (!frame.contentWindow?.__lms?.g && performance.now() < end) await wait(5);
+  frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(frame.contentWindow);
+  return frame;
+}
+const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+const box = (el) => el.getBoundingClientRect();
+
+try {
+  section('numbers per kind');
+  const st = (kind, more = {}) => statsOf({ kind, hp: 100, built: true, ...more }).map(([k, v]) => `${k}:${v}`).join(' ');
+  check('turret: health, range, damage', st('turret') === 'health:100/300 range:900 damage:8/s', st('turret'));
+  check('drill: reach, digs, its store', st('drill', { store: 12 }) === 'health:100/200 reach:400 dig:1/s store:12/40', st('drill', { store: 12 }));
+  check('station: command and logistics; reactor: energy and the gas it burns', /command:\+4 logistics:\+2/.test(st('station')) && /energy:\+3\/s gas:−0.5\/s/.test(st('reactor')), st('reactor'));
+
+  section('a battle has no 🏗');
+  {
+    const fr = await open('&seed=3', 412, 780), d = fr.contentDocument;
+    await until(() => fr.contentWindow.__lms.g.T > 0.5, 6000);
+    check('no 🏗 disc in a battle', !vis(d.getElementById('cam-built')));
+    fr.remove();
+  }
+
+  section('chill: open, Mine and Team, rows');
+  const fr = await open('&chill&seed=4', 412, 780), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id), q = (s) => d.querySelector(s);
+  await until(() => L.g.mode === 'chill' && L.g.T > 1, 8000); await wait(300);
+  const g = L.g, me = g.P(L.ME), mate = g.players.find((p) => p.team === me.team && p.id !== L.ME);
+  let id = 9000;
+  const add = (kind, dx, dy, owner = L.ME, hp) => { const s = { id: id++, kind, team: me.team, owner, x: me.x + dx, y: me.y + dy, hp: hp ?? 300, built: true, store: 0 }; g.structs.push(s); return s; };
+  const sta = add('station', 300, 0, L.ME, 600), t1 = add('turret', -500, 200, L.ME, 140), t2 = add('turret', -700, -300), dr = add('drill', 900, 500, L.ME, 200), mates = add('reactor', -200, -1200, mate.id, 250);
+  check('🏗 is a camera disc with its icon', vis($('cam-built')) && $('cam-built').querySelector('canvas.di') && $('cam-built').dataset.icon === 'built');
+  await tap($('cam-built')); await wait(400);
+  check('a tap opens the page in the map\'s place, 🏗 lit', L.builtView.isOpen && vis($('built')) && $('cam-built').classList.contains('on') && 'built' in d.body.dataset);
+  const a = L.hudAudit(d);
+  check('the HUD over it: no overlaps, all on screen', !a.overlap.length && !a.off.length, [...a.overlap, ...a.off].join(' | '));
+  const inner = box(q('#built .bv-in')), cams = box($('cams'));
+  check('the page sits right of the camera discs and inside the screen', inner.left >= cams.right && inner.right <= w.innerWidth && inner.bottom <= w.innerHeight && inner.height > 300, `${inner.left} ${inner.right} ${inner.height}`);
+  const tabs = [...d.querySelectorAll('#built .bv-tabs .pt-tab')];
+  check('it opens on Mine, the tab lit, with the counts: 4 mine, 5 the team\'s', L.builtView.who === 'mine' && tabs[0].classList.contains('on') && tabs[0].textContent === '4' && tabs[1].textContent === '5', tabs.map((b) => b.textContent).join('/'));
+  const rows = () => [...d.querySelectorAll('#built .bv-row')].map((r) => r.dataset.kind);
+  check('a row a kind, in the list order: station, turret, drill', rows().join() === 'station,turret,drill', rows().join());
+  const tr = q('#built .bv-row[data-kind="turret"]');
+  check('the turret\'s row: its model drawn, ×2, its numbers, two health bars (one low)', tr.querySelector('canvas.bv-still').width > 0 && /×2/.test(tr.textContent) && /900/.test(tr.textContent) && tr.querySelectorAll('.bv-hp').length === 2
+    && tr.querySelector('.bv-hp').style.getPropertyValue('--c').includes('ffd166'));
+  check('no words on the page: icons and numbers', !/[a-z]{3,}/i.test(q('#built .bv-list').textContent.replace(q('#built .bv-name').textContent, '')), q('#built .bv-list').textContent.slice(0, 80));
+  await tap(tabs[1]); await wait(200);
+  check('Team: the teammate\'s reactor too', L.builtView.who === 'team' && rows().includes('reactor') && tabs[1].classList.contains('on'));
+  await tap(tabs[0]); await wait(200);
+  check('back on Mine: no reactor', !rows().includes('reactor'));
+
+  section('a structure\'s page');
+  await tap(q('#built .bv-row[data-kind="turret"]')); await wait(400);
+  check('a tap on a row opens its first: the turret, its numbers', L.builtView.one === t1.id && vis(q('#built .bv-one')) && /140\/300/.test(q('#built .bv-stats').textContent) && /900/.test(q('#built .bv-stats').textContent));
+  check('n/4 with ‹ › to step', /^\d\/4$/.test(q('#built .bv-of').textContent), q('#built .bv-of').textContent);
+  const at = q('#built .bv-of').textContent;
+  await tap(q('#built .bv-next')); await wait(200);
+  check('› the next one', L.builtView.one !== t1.id && q('#built .bv-of').textContent !== at);
+  await tap(q('#built .bv-prev')); await wait(200);
+  check('‹ back', L.builtView.one === t1.id);
+  const art = q('#built .bv-art');
+  await until(() => art.width > 0, 2000);
+  const lit = () => { const x = art.getContext('2d').getImageData(0, 0, art.width, art.height).data; let n = 0; for (let i = 3; i < x.length; i += 16) if (x[i] > 30) n++; return n; };
+  check('the big model is drawn', lit() > 200, String(lit()));
+  const ab = box(art), y0 = L.builtView.yaw;
+  await drag(art, { x: ab.left + ab.width * 0.3, y: ab.top + ab.height / 2 }, { x: ab.left + ab.width * 0.7, y: ab.top + ab.height / 2 }); await wait(50);
+  check('dragging turns it', L.builtView.yaw - y0 > 1, `${y0.toFixed(2)} -> ${L.builtView.yaw.toFixed(2)}`);
+  check('no sideboard yet', !vis(q('#built .bv-side')));
+  await tap(q('#built .bv-info')); await wait(300);
+  const sb = q('#built .bv-side');
+  check('ⓘ opens the sideboard: the words, who built it, the cost in colour', vis(sb) && /helps your fleets/.test(sb.textContent) && /You/.test(sb.textContent) && sb.querySelector('.tr [data-ic="ore"]') && /80 ore/.test(sb.textContent));
+  check('upright it is the bottom half, under the model', box(sb).top >= box(art).bottom - 1 && box(sb).height > box(q('#built .bv-one')).height * 0.3, `${box(sb).top} ${box(art).bottom}`);
+  fr.style.width = '900px'; fr.style.height = '420px'; await until(() => w.innerWidth === 900, 2000); await wait(400); L.builtView.place && w.dispatchEvent(new w.Event('resize')); await wait(300);
+  check('on its side it stands at the right of the model', box(sb).left >= box(art).right - 1 && Math.abs(box(sb).top - box(art).top) < 40, `${box(sb).left} ${box(art).right}`);
+  fr.style.width = '412px'; fr.style.height = '780px'; await until(() => w.innerWidth === 412, 2000); w.dispatchEvent(new w.Event('resize')); await wait(300);
+  await tap(q('#built .bv-info')); await wait(200);
+  check('ⓘ again shuts it', !vis(sb));
+  await tap(q('#built .bv-back')); await wait(300);
+  check('the list key goes back to the list', L.builtView.one == null && vis(q('#built .bv-list')));
+
+  section('the small map, hits, Show on map');
+  const mapEl = q('#built .bv-map'), mb = box(mapEl);
+  const R = g.R, k = (Math.min(mb.width, mb.height) / 2 - 8) / R;
+  await tap(mapEl, { at: { x: mb.left + mb.width / 2 + dr.x * k, y: mb.top + mb.height / 2 + dr.y * k } }); await wait(300);
+  check('a tap on a mark on the small map opens that structure', L.builtView.one === dr.id, String(L.builtView.one));
+  L.builtView.list(); await wait(100);
+  sta.hp -= 50; await wait(700);
+  check('a structure losing health glows rose', !!q('#built .bv-row[data-kind="station"] .bv-hp.hit'));
+  L.builtView.show(dr.id); await wait(200);
+  await tap(q('#built .bv-look')); await wait(300);
+  check('Show on map: the page shuts, the camera on the drill', !L.builtView.isOpen && !vis($('built')) && Math.hypot(L.view.cam.x - dr.x, L.view.cam.y - dr.y) < 1 && !$('cam-built').classList.contains('on'));
+  await tap($('cam-built')); await wait(200); await tap($('cam-built')); await wait(200);
+  check('🏗 twice: open, then shut', !L.builtView.isOpen && !('built' in d.body.dataset));
+  g.structs.splice(0, g.structs.length, ...g.structs.filter((s) => s.id < 9000));
+  fr.remove();
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+t.done();
+</script>

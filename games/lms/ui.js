@@ -38,6 +38,7 @@ import { STRUCT, STRUCT_IDS } from './build.js';
 import { buildGalaxy } from './galaxy.js';
 import { crossing, border, shutWhy } from './walls.js';
 import { createGalaxyView } from './galaxy-view.js';
+import { createBuiltView } from './built-view.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
 
 const q = new URLSearchParams(location.search);
@@ -118,7 +119,7 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
 const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', homeAll: 'home', boostAll: 'boost', all: 'all' };
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-built': 'built', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 dotIcon($('brk'), 'breaker');
 dotIcons(document);   // tabs, keys and icons in the menu's texts (data-ic)
@@ -921,6 +922,23 @@ function setTeamSize(n) {
 }
 
 // ---------- the camera: your station, the last ask ----------
+// 🏗: what you and your team built here (built-view.js; Phex: "plan an overview of built things in galaxy")
+const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => ME, isHome: () => galaxy != null && galView != null && galHere >= 0 && galHere === galView.home,
+  sysName: () => (galaxy && galHere >= 0 ? galaxy.systems[galHere]?.name : ''),
+  onLook(x, y) { builtToggle(false); view.cam.x = x; view.cam.y = y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam(); } });
+function builtPlace() {   // the page fills the room between the HUD's parts
+  if (!builtView.isOpen) return;
+  const cams = $('cams').getBoundingClientRect(), av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
+  const top = Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom) + 10, bottom = bar.height ? innerHeight - bar.top + 8 : 12;
+  builtView.place({ left: Math.round(cams.right + 8), top: Math.round(top), right: 8, bottom: Math.round(bottom) });
+}
+function builtToggle(on = !builtView.isOpen) {
+  if (on && galView?.isOpen) $('cam-galaxy')?.click();
+  if (on) { builtView.open(); builtPlace(); } else builtView.close();
+  $('cam-built').classList.toggle('on', on); $('cam-built').setAttribute('aria-pressed', String(on));
+}
+$('cam-built').addEventListener('click', () => builtToggle());
+addEventListener('resize', () => requestAnimationFrame(builtPlace));
 $('cam-home').addEventListener('click', () => focusHome());   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
 // 🎯: the team's newest ask; tapped again soon, the one before it, and so on
 // (one per mothership, the last minute's), so it does not land on the same one every time
@@ -1195,6 +1213,7 @@ function loop(now) {
   // while the galaxy covers the map, the game goes on but nothing of it is drawn: two full-screen canvases
   // drawn every frame were too much for the phone (Phex's recording of the galaxy); the minimap is hidden there
   if (galView?.isOpen) { g.events.length = 0; }
+  else if (builtView.isOpen) { g.events.length = 0; drawMini(now / 1000); builtView.tick(now / 1000); }   // 🏗 covers the map (built-view.js)
   else {
     drawBetween(() => {
       view.frame(dt);
@@ -1583,7 +1602,7 @@ if (q.has('galaxy')) {
   const galToggle = (on) => { b.classList.toggle('on', on); dotIcon(b, on ? 'system' : 'galaxy');
     b.title = on ? 'Back to your system' : 'The galaxy: 440 systems, four islands'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)); };
   // the minimap hides on the galaxy map (Phex: "the minimap makes no sense in the galaxy view"); the side board takes its corner
-  const openGal = () => { galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); };
+  const openGal = () => { if (builtView.isOpen) builtToggle(false); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); };
   const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; $('minimap').style.visibility = ''; galToggle(false); };
   b.addEventListener('click', () => (galView.isOpen ? closeGal() : openGal()));
   $('gk-home').addEventListener('click', () => galView.goHome());
@@ -1622,7 +1641,7 @@ if (q.has('galaxy')) {
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { gauges, hud, hudAudit, hint, galaxyServer,
+  window.__lms = { gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle,
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

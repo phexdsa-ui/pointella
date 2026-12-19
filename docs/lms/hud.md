@@ -11,6 +11,7 @@ part with its own files and its own test.
 | --- | --- |
 | Markup | `games/lms.html`: `#hud` and its neighbours (`#avatar`, `#gauges`, `#cams`, `#chat` ...) |
 | Look | `games/lms/hud.css` (the in-game part of the page's style; the start screen's stays in the page) |
+| 🏗 page | `games/lms/built-view.js` over the map, under the HUD: it fills the room right of the camera discs, under the avatar and the minimap, over the chat line (`builtPlace` in `ui.js`); fleets and skills hide while it is open |
 | Placing | `games/lms/hud.js`: `createHud()` places what CSS can't (the avatar frame level with the minimap, the camera discs under it, the counters through `gauges.js`) |
 | Counters | `games/lms/gauges.js` ([economy.md](economy.md)) |
 | Chat | `games/lms/chat.js` (where the open chat sits) |

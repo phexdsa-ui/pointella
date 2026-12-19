@@ -306,3 +306,64 @@ body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, b
 .ti.big { width: 30px; height: 30px; vertical-align: middle; }
 #guideName .ti { width: 1.1em; height: 1.1em; }
 #guideNav .pt-disc canvas.di { width: 22px; height: 22px; }
+
+/* 🏗 what you built (built-view.js, docs/lms/built.md): a night page in the map's place, under the HUD.
+   Icons and numbers only; the words in the sideboard (ⓘ): at the right on its side, the bottom half upright */
+#built { position: fixed; inset: 0; background: rgba(5, 8, 18, .96); }
+#built[hidden] { display: none; }
+body[data-built] #side, body[data-built] #skills, body[data-built] #bring, body[data-built] #edge { visibility: hidden; }
+#built .bv-in { position: absolute; left: 72px; top: 120px; right: 8px; bottom: 60px; display: flex; flex-direction: column; min-height: 0; }
+#built .bv-list, #built .bv-one { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
+#built .bv-list[hidden], #built .bv-one[hidden], #built [hidden] { display: none; }
+#built .bv-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 14px; font: 400 15px/1 var(--font-display); color: var(--ink); flex: none; }
+#built .bv-bar .bv-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: .03em; }
+#built .bv-bar .ti { width: 22px; height: 22px; }
+#built .bv-people { color: var(--ink-muted); font: 500 14px/1 var(--font-text); white-space: nowrap; }
+#built .bv-tabs { flex: none; }
+#built .bv-tabs .pt-tab { flex: 1 1 0; }
+#built .bv-sum { display: flex; gap: 14px; align-items: center; font: 400 14px/1 var(--font-display); color: var(--ink); flex: none; padding: 0 4px; }
+#built .bv-sum .ti { width: 20px; height: 20px; }
+#built .bv-map { width: 100%; height: clamp(90px, 24vh, 200px); border-radius: 14px; flex: none; display: block; cursor: pointer; }
+#built .bv-rows { display: flex; flex-direction: column; gap: 6px; overflow: hidden auto; min-height: 0; flex: 1; touch-action: pan-y; }
+#built .bv-row { display: grid; grid-template-columns: 52px auto 1fr auto 18px; grid-template-rows: auto auto; align-items: center; gap: 2px 10px;
+  padding: 6px 10px 6px 6px; border-radius: 14px; border: 1px solid var(--rim); background: var(--night-700); color: var(--ink); text-align: left; cursor: pointer; font: 400 14px/1 var(--font-display); }
+#built .bv-still { grid-row: 1 / 3; width: 52px; height: 52px; display: block; }
+#built .bv-k { display: inline-flex; align-items: center; gap: 4px; }
+#built .bv-k .ti { width: 24px; height: 24px; }
+#built .bv-k b { font-weight: 400; color: var(--ink-muted); }
+#built .bv-st { display: inline-flex; gap: 10px; color: var(--ink-muted); font: 500 13px/1 var(--font-text); white-space: nowrap; overflow: hidden; }
+#built .bv-hps { grid-column: 2 / 5; display: flex; gap: 5px; flex-wrap: wrap; }
+#built .bv-go { grid-row: 1 / 3; grid-column: 5; width: 18px; height: 18px; }
+#built .bv-hp { display: inline-block; width: 26px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--c) calc(var(--f) * 100%), rgba(255, 255, 255, .1) 0); }
+#built .bv-hp.hit { box-shadow: 0 0 8px var(--mood-rose); }
+#built .bv-none:not([hidden]) { flex: 1; display: grid; place-items: center; margin: 0; opacity: .5; }
+#built .bv-split { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+@media (orientation: landscape) {   /* on its side: the small map at the left, the rows beside it */
+  #built .bv-split { flex-direction: row; }
+  #built .bv-map { width: min(40%, 260px); height: auto; aspect-ratio: 1; max-height: 100%; align-self: flex-start; }
+}
+#built .bv-top { display: flex; align-items: center; gap: 6px; flex: none; }
+#built .bv-top .pt-key { width: 40px; height: 40px; padding: 0; border-radius: 12px; flex: none; }
+#built .bv-top .pt-key.on { border-color: var(--dot); box-shadow: var(--glow-dot); }
+#built .bv-oname { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font: 400 15px/1 var(--font-display); color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#built .bv-oname .ti { width: 26px; height: 26px; flex: none; }
+#built .bv-of { font: 500 13px/1 var(--font-text); color: var(--ink-muted); }
+#built .bv-body { flex: 1; min-height: 0; display: flex; gap: 8px; }
+#built .bv-art { flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#built .bv-side { flex: 0 0 min(300px, 42%); overflow: hidden auto; padding: 10px 14px; border-radius: 16px; font: 400 14px/1.45 var(--font-text); color: var(--ink); touch-action: pan-y; }
+#built .bv-side h3 { margin: 0 0 6px; font: 400 15px/1.2 var(--font-display); display: flex; align-items: center; gap: 6px; }
+#built .bv-side h3 .ti { width: 24px; height: 24px; }
+#built .bv-side p { margin: 4px 0; color: var(--ink-muted); }
+#built .bv-side ul { margin: 6px 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+#built .bv-side li b { font-weight: 600; color: var(--ink); }
+@media (orientation: portrait) {   /* upright the sideboard is the bottom half (Phex) */
+  #built .bv-body { flex-direction: column; }
+  #built .bv-side { flex: 1 1 50%; }
+}
+#built .bv-stats { display: flex; flex-wrap: wrap; gap: 8px 14px; flex: none; font: 400 14px/1 var(--font-display); color: var(--ink); }
+#built .bv-stats span { display: inline-flex; align-items: center; gap: 3px; }
+#built .bv-stats .ti { width: 22px; height: 22px; }
+#built .bv-stats b { font-weight: 400; }
+#built .bv-keys { display: flex; gap: 8px; flex: none; }
+#built .bv-keys .pt-key { flex: 1; height: 54px; }
+#built .bv-keys .pt-key canvas.di { width: 28px; height: 28px; }
