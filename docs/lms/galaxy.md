@@ -50,6 +50,10 @@ and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
 5. Keeping it: sealed copies on phones.
 6. Progression: the week-long upgrade path to level 15.
 
+Steps 1 to 3b went out to players with the release of 2026-12-19 (the release pull
+request from `main` to `live`, PR 247). `?galaxy` on the published page still plays on
+main's dev server. Next: step 4, the core.
+
 ## The layout (step 1)
 
 | Zone | Systems | Distance from the middle (rim = 1) |
@@ -159,9 +163,16 @@ and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
   energy: 20 plus 600 per galaxy unit of the lane, 33 to 134 (**choice**).
   Every start message says which, so the page and the server agree.
 - **How you get in**: the page with `?galaxy` and a server joins the galaxy
-  at once (`{ t: 'galaxy' }`); on the published page `?galaxy` uses main's
-  dev server (the released one has no galaxy yet). With no server (`?test`)
-  it stays offline as in step 1.
+  at once (`{ t: 'galaxy' }`). With no server (`?test`) it stays offline as
+  in step 1.
+- **The galaxy is chill mode** (Phex, card 2026-12-19: "Galaxy on for
+  chill"): with a server, Chill on the start screen, Chill world on the
+  Online tab and the `?chill` link (👤's share link) all open the page with
+  `?galaxy`, in the app too. With no server (offline, test pages) Chill is
+  still a chill world of your own. The released game and the app play the
+  galaxy on the live server; main's preview page (the site outside `/lms/`)
+  on the dev server, with main's code (`galaxyServer`, **choice**). The
+  server's old one-world chill match is still there but nothing leads to it.
 - **Where you land**: the system you were last in, else your arm's home. A
   newcomer joins the team with the fewest people in the galaxy (**choice**)
   and keeps it in every system (one arm per team, **Phex**).
@@ -250,7 +261,7 @@ Code: `games/lms/zones.js` (`playOf(system)`, `dangerOf`), hooks in `rules.js`
 - **Crystal** (mint) rides the planets, **antimatter** (rose) sits close to
   the sun inside its corona. They are mined like the rest (a tenth to the
   team), fill again slowly (crystal 120, 0.3 a second; antimatter 60, 0.15),
-  and come along on a jump. What they buy comes with the core (step 4).
+  and come along on a jump. They pay for the core's ancient repairs (step 4a).
   Their counters at the top show once you hold some (`gauges.js`).
 - The galaxy map says what a picked system holds, in amber under its lanes
   line: "safe: no pirates", "monsters 1.5x · pirates 2x · crystal".
@@ -289,16 +300,52 @@ need help from those who are inside already".
   Beaten, it opens the Warden line for every team that fought it and comes
   back after 3 days (the plan's pace). The win is kept in the game
   (`g.wardenWins`) and the server opens the wall from it.
-- **The rift** stays shut: it opens at a repaired ancient gate at a landing,
-  which comes with the core (step 4).
+- **The rift** opens at a repaired ancient gate at a landing (step 4a,
+  below). A landing sits on the rift's outer bank (**choice**): you reach it
+  without crossing the rift, and the rift stops the way on into the core.
 - The map: a wall your team opened is drawn in calm mint (**choice**); a
   picked gate system says, in sky under its zone line, "Ion veil gate ·
   build a veil anchor here", "Warden line gate · beat its Warden", "Gravity
-  rift gate · the ancient gate (comes with the core)", or "… · open for your
+  rift gate · repair its ancient gate", or "… · open for your
   team". The Team chat says "<name> opened the ion veil for your team".
 - Not built yet from the plan: the Team help ask at a shut crossing, the
   mentor treasure and escorts across teams; walls closing again.
 - Rules 15.
+
+## The core: ancient structures (step 4a)
+
+`games/lms/ancients.js`, four new kinds in `build.js`, the server's
+`openings` in `match.js`. Phex: "the core needs ancient technology
+structures to repair", "ancient tech should effect the battle and the loot".
+Phex said "yes core" on 2026-12-19.
+
+- **The ruins** (`ruinsOf`): each landing holds an **ancient gate** and an
+  **ancient bastion**; the ruin field holds 4 **forges**, 3 **beacons** and 6
+  more **bastions**, placed from the galaxy's seed. The Heart has none yet
+  (it comes with the vault). In a system they lie out in the open as broken
+  rings of grey dots with a dim mark of their kind.
+- **Repairing**: from the build ring, touching a ruin; the ring shows only
+  the ruins this system holds. You pay (**choice**: you, not the team bank),
+  a convoy brings it like a build, then the repair takes its time on the
+  system's clock (dots round it fill in your team's colour). One team per
+  ruin. Ancient structures don't take command (**choice**).
+
+| | Cost (all **choices**) | Repair | What it does |
+|---|---|---|---|
+| Ancient gate | 400 ore, 60 crystal, 30 antimatter, 300 energy | 6 h | opens the gravity rift for your team |
+| Ancient forge | 300 ore, 40 crystal, 20 antimatter | 2 h | 0.05 antimatter a second to the team bank |
+| Ancient beacon | 200 ore, 50 crystal, 200 energy | 1 h | your team finds every system of the core |
+| Ancient bastion | 500 ore, 200 ice, 30 crystal | 2 h | guns: 20 a second at monsters and pirates within 1400 |
+
+- The plan had the gate take 3 to 4 days; the system's clock stops while
+  it sleeps, so I took 6 h (**choice**, for Phex to confirm).
+- The galaxy map says, in lilac, "Ruins: ancient gate, ancient bastion ·
+  repair them with crystal and antimatter".
+- Not built yet: battles between teams in the core (ships lost for good,
+  enemies breaking structures back, the +5% damage / +10% loot edges, relic
+  parts and relic ships), pirate fortresses, the Heart, the threat level and
+  the vault (steps 4b, 4c). Pirates can already break a repair site.
+- Rules 16.
 
 ## Later steps: what the plan holds
 

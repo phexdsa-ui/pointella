@@ -19,13 +19,16 @@ const DEPTH = { rim: 0, outer: 1, inner: 2, core: 3 };
 export const WALLS = Object.freeze({
   veil: Object.freeze({ name: 'Ion veil', how: 'build a veil anchor in a gate system on the rim' }),
   warden: Object.freeze({ name: 'Warden line', how: 'beat the Warden in a gate system of the outer arms: it opens for every team that fought it' }),
-  rift: Object.freeze({ name: 'Gravity rift', how: 'repair the ancient gate at a landing (comes with the core)' }),
+  rift: Object.freeze({ name: 'Gravity rift', how: 'repair the ancient gate at a landing' }),
 });
 export const WALL_IDS = Object.freeze(BARRIERS.map((b) => b.id));   // outermost first: veil, warden, rift
 export const WARDEN = Object.freeze({ hp: 6, backS: 3 * 24 * 3600 });   // a Warden: 6x its kind's health; back after 3 days (the plan)
 
+// a landing sits on the rift's outer bank (choice, step 4a): you reach it to repair its ancient gate, and the rift
+// stops the way from there into the core
+const depth = (s) => (s?.landing ? 2 : DEPTH[s?.zone]);
 export function crossing(gal, from, to) {
-  const a = DEPTH[gal.systems[from]?.zone], b = DEPTH[gal.systems[to]?.zone];
+  const a = depth(gal.systems[from]), b = depth(gal.systems[to]);
   if (a === undefined || b === undefined || b <= a) return [];
   return WALL_IDS.slice(a, b);
 }

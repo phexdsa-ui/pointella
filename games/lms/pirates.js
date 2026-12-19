@@ -31,7 +31,7 @@ export const PIRATE = Object.freeze({
   shootR: 220,      // fleets this close shoot them
   loot: 30,         // ore for whoever beats one
   msR: 500, msDps: 6,   // a seated mothership shoots pirates this close
-  turretDps: 8, turretR: 900,
+  turretDps: 8, turretR: 900, bastionDps: 20, bastionR: 1400,
   stay: 300,        // then they go home
 });
 
@@ -95,6 +95,7 @@ export function createPirates(g, { R, rand, newId, ev, TYPES, RULES, play = null
         }
         for (const q of g.players) if (!q.away && Math.hypot(q.x - p.x, q.y - p.y) < PIRATE.msR) { hit += PIRATE.msDps * dt; if (!by) by = q; }   // a mothership guards what is near it
         for (const s of g.structs) if (s.kind === 'turret' && s.built && Math.hypot(s.x - p.x, s.y - p.y) < PIRATE.turretR) { hit += PIRATE.turretDps * dt; s.shotP = p.id; if (!by) by = g.P(s.owner); }
+        for (const s of g.structs) if (s.kind === 'bastion' && s.built && Math.hypot(s.x - p.x, s.y - p.y) < PIRATE.bastionR) { hit += PIRATE.bastionDps * dt; s.shotP = p.id; if (!by) by = g.P(s.owner); }   // the core's ancient guns
         p.hp -= hit; p.hit = hit > 0;
         if (p.hp <= 0) { down(p, by); continue; }
         p.flee = !!near;

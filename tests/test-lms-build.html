@@ -63,7 +63,7 @@ try {
     const g = chillGame(5), p = g.P(0), bank = g.banks[p.team];
     const poor = build(g, p, 'solar');
     check('a site needs what it costs: refused with nothing in the bank', !poor.r.ok && /needs 60 ore/.test(poor.r.why), poor.r.why);
-    check(`eight kinds to build (${STRUCT_IDS.join(', ')})`, STRUCT_IDS.length === 8 && STRUCT_IDS.every((k) => STRUCT[k].cost.ore > 0));
+    check(`twelve kinds to build (${STRUCT_IDS.join(', ')})`, STRUCT_IDS.length === 12 && STRUCT_IDS.every((k) => STRUCT[k].cost.ore > 0));
     Object.assign(p, { ore: 100, ice: 20 });
     const { r, q } = build(g, p, 'solar');
     check('with enough, a solar array site goes down and you pay', r.ok && p.ore === 40 && p.ice === 10 && bank.ore === 0, r.why);
@@ -283,7 +283,10 @@ try {
     const far = spotFor(g, me, 'turret', 900);
     { const cam0 = { ...L.view.cam }, sel0 = [...L.view.selected], orders0 = JSON.stringify(me.fleets.map((f) => f.order));
       await tap(doc.getElementById('map'), { at: { x: 60, y: 300 } }); await wait(150);
-      check('a touch elsewhere folds the ring away and does nothing else (Phex: "when clicking elsewhere it doesnt collapse")', ringBox.hidden && !btn.classList.contains('on') && JSON.stringify(me.fleets.map((f) => f.order)) === orders0 && !L.view.aim && L.view.cam.x === cam0.x, `${ringBox.hidden} ${btn.classList.contains('on')}`); }
+      check('a touch elsewhere on the map moves the ring there, 🛠 stays on, and does nothing else (Phex: "keep the build button selected and move the building spot when clicking elsewhere")', !ringBox.hidden && btn.classList.contains('on') && JSON.stringify(me.fleets.map((f) => f.order)) === orders0 && !L.view.aim && L.view.cam.x !== cam0.x, `${ringBox.hidden} ${btn.classList.contains('on')}`); }
+    { const tp = doc.getElementById('sk-teleport'); await tap(tp); await wait(150);
+      check('a touch on another control folds it away and 🛠 goes off', ringBox.hidden && !btn.classList.contains('on'));
+      if (tp.classList.contains('on')) { await tap(tp); await wait(100); } }
     L.view.cam.x = far.x; L.view.cam.y = far.y; await wait(200);
     await tap(btn);
     const fs2 = L.view.toScreen(far.x, far.y);
@@ -293,8 +296,8 @@ try {
     check('🛠 and a touch open it again, at the new spot', !ringBox.hidden && mid2.classList.contains('go'), mid2.className);
     { // a drag (scrolling the map) folds it too, so it never slides off its spot
       await drag(doc.getElementById('map'), { x: 200, y: 200 }, { x: 320, y: 260 }); await wait(100);
-      check('…and a drag on the map folds it, it never slides along', ringBox.hidden);
-      await tap(btn); await tap(doc.getElementById('map'), { at: L.view.toScreen(far.x, far.y) }); await until(() => !ringBox.hidden, 2000);
+      check('…and a drag on the map folds it, it never slides along; 🛠 stays on', ringBox.hidden && btn.classList.contains('on'));
+      await tap(doc.getElementById('map'), { at: L.view.toScreen(far.x, far.y) }); await until(() => !ringBox.hidden, 2000);
       await tap(ringBox.querySelector('[data-kind=turret]')); await wait(150);
     }
     const mid3 = ringBox.querySelector('.mid');

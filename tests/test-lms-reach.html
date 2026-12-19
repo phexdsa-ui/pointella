@@ -1,0 +1,126 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing build ranges test</title>
+<!--
+  Placing a structure shows its range of effect (Phex: "when placing mines and
+  turrets alike, its necessary to see their range of effect";
+  games/lms/build-view.js reachOf / drawPlan, ui.js updateBuild):
+    1. reachOf: turret and bastion fire range (the same numbers pirates.js
+       uses), the drill's mining reach, nothing for the rest
+    2. drawPlan on a canvas: a ring of dots at the range, a faint disc inside,
+       nothing outside, coral where it can't go, your team's others of that
+       kind dimmer, another team's not at all, a drill's line of dots to its
+       deposit
+    3. the page (lms.html?test&mode=chill), with touches: 🛠, a touch on the
+       map, a pick on the build ring sets the range round the spot and draws
+       it; a kind with no range, closing the ring: none; a bastion's range
+       sits on its ruin; a drill's names its deposit
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; width: 412px; height: 780px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture } from './test-touch.js';
+import { reachOf, drawPlan, KIND_COLOUR } from '../games/lms/build-view.js';
+import { STRUCT, STRUCT_IDS } from '../games/lms/build.js';
+import { PIRATE } from '../games/lms/pirates.js';
+import { BRAND } from '../ui/brand.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+try {
+  section('reachOf');
+  check('a turret: fire range 900, as pirates.js and the monster fight use', reachOf('turret').r === STRUCT.turret.range && reachOf('turret').r === PIRATE.turretR && reachOf('turret').word === 'fire range');
+  check('a bastion: fire range 1400, as pirates.js uses', reachOf('bastion').r === STRUCT.bastion.range && reachOf('bastion').r === PIRATE.bastionR);
+  check('a drill: mining reach 400 (how far its deposit may be)', reachOf('drill').r === STRUCT.drill.near && reachOf('drill').word === 'mining reach');
+  const none = STRUCT_IDS.filter((k) => !['turret', 'bastion', 'drill'].includes(k));
+  check(`no range for the rest (${none.join(', ')})`, none.every((k) => reachOf(k) === null) && reachOf('castle') === null);
+
+  section('drawPlan');
+  const W = 600, z = 0.25, S = (x, y) => [W / 2 + x * z, W / 2 + y * z];
+  const canvas = (fn) => { const c = document.createElement('canvas'); c.width = c.height = W; const x = c.getContext('2d'); const r = fn(x); return { px: (a, b) => [...x.getImageData(Math.round(a), Math.round(b), 1, 1).data], r }; };
+  const near = (p, hex, e = 40) => rgb(hex).every((v, i) => Math.abs(v - p[i]) <= e);
+  const game = { structs: [] };
+  const a = canvas((x) => drawPlan(x, game, { S, z, t: 0 }, { kind: 'turret', x: 0, y: 0, team: 0 }));
+  const rr = 900 * z;   // 225 px
+  const ring = a.px(W / 2 + rr, W / 2), inside = a.px(W / 2 + rr * 0.6, W / 2), out = a.px(W / 2 + rr + 12, W / 2);
+  check('a turret: a dot of its colour on the ring at its range', a.r === true && ring[3] > 150 && near(ring, KIND_COLOUR.turret), String(ring));
+  check('…a faint disc inside it', inside[3] > 5 && inside[3] < 40, String(inside));
+  check('…nothing past it', out[3] === 0, String(out));
+  const b = canvas((x) => drawPlan(x, game, { S, z, t: 0 }, { kind: 'turret', x: 0, y: 0, team: 0, bad: true }));
+  check('where it can\'t go: coral', near(b.px(W / 2 + rr, W / 2), BRAND.color['mood-coral']));
+  const c = canvas((x) => drawPlan(x, game, { S, z, t: 0 }, { kind: 'solar', x: 0, y: 0, team: 0 }));
+  check('a solar array: nothing drawn', c.r === false && c.px(W / 2 + rr, W / 2)[3] === 0);
+  const g2 = { structs: [{ kind: 'turret', team: 0, x: 0, y: -800 }, { kind: 'turret', team: 1, x: 0, y: 800 }, { kind: 'solar', team: 0, x: 800, y: 0 }] };
+  const d = canvas((x) => drawPlan(x, g2, { S, z, t: 0 }, { kind: 'turret', x: 0, y: 0, team: 0 }));
+  const mine = d.px(W / 2 + rr, W / 2 - 800 * z), theirs = d.px(W / 2 + rr, W / 2 + 800 * z);
+  check('your team\'s other turret: its range too, dimmer', mine[3] > 30 && mine[3] < ring[3] * 0.6, `${mine} vs ${ring}`);
+  check('…another team\'s: not drawn', theirs[3] === 0, String(theirs));
+  const e = canvas((x) => drawPlan(x, game, { S, z, t: 0 }, { kind: 'drill', x: 0, y: 0, team: 0, dep: { x: 0, y: 300 } }));
+  let line = 0; for (let y = W / 2 + 15; y < W / 2 + 300 * z - 20; y++) if (e.px(W / 2, y)[3] > 60) line++;
+  check('a drill: a line of dots to the deposit it would take (dots, not a line)', line > 6 && line < 300 * z - 35, `${line}`);
+  check('…and its mining reach at 400', e.px(W / 2 + 400 * z, W / 2)[3] > 150);
+
+  section('the page: the build ring with touches');
+  const frame = document.createElement('iframe');
+  frame.src = '../games/lms.html?test&mode=chill&team=10';
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.g?.bld && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 15000);
+  const win = frame.contentWindow, doc = frame.contentDocument, L = win.__lms, $ = (id) => doc.getElementById(id);
+  win.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(win);
+  const g = L.g, me = g.P(0);
+  // a bastion ruin to repair, near but not under the touch (so its range sits on the ruin, not the touch)
+  const ruin = { kind: 'bastion', x: me.x + 900, y: me.y + 150 };
+  g.ruins = [...(g.ruins ?? []), ruin];
+  const open = async (wx, wy) => {
+    if (!$('bring').hidden) { await tap($('sk-build'), { win }); await wait(100); }   // folds the open ring
+    await tap($('sk-build'), { win }); await wait(100);
+    L.view.cam.x = wx; L.view.cam.y = wy; L.view.cam.z = 0.5;   // close in: a pick must zoom out
+    const mp = $('map').getBoundingClientRect();
+    await tap($('map'), { win, at: { x: mp.left + mp.width / 2, y: mp.top + mp.height / 2 } });
+    await until(() => !$('bring').hidden, 2000); await wait(200);
+  };
+  const pick = async (k) => { await tap($('bring').querySelector(`[data-kind="${k}"]`), { win }); await wait(250); };
+  await open(me.x + 900, me.y);
+  const w0 = L.view.toWorld($('map').clientWidth / 2, $('map').clientHeight / 2);
+  check('🛠 and a touch: the ring, no range yet', !$('bring').hidden && L.view.plan === null);
+  await pick('turret');
+  let P = L.view.plan;
+  check('a turret picked: its range set round the spot', P?.kind === 'turret' && Math.abs(P.x - w0.x) < 30 && Math.abs(P.y - w0.y) < 30 && P.team === me.team, JSON.stringify(P));
+  L.view.planDrawn = false; await until(() => L.view.planDrawn, 1500);
+  check('…and drawn on the map', L.view.planDrawn === true);
+  const { W: mw, H: mh } = L.view.size;
+  check('…the camera zoomed out so the whole range is on the screen', 900 * L.view.cam.z <= Math.min(mw, mh) / 2, `${(900 * L.view.cam.z).toFixed(0)} px in ${mw}x${mh}`);
+  const zIn = L.view.cam.z;
+  await pick('drill');
+  check('…a smaller range never zooms back in', L.view.cam.z === zIn);
+  await pick('turret');
+  check('…the hint says how far', /fire range 900/.test($('hint')?.textContent ?? doc.body.textContent));
+  await pick('solar');
+  check('a solar array picked: no range', L.view.plan === null);
+  await pick('bastion');
+  P = L.view.plan;
+  check('a bastion picked: its fire range sits on its ruin, not the touch', P?.kind === 'bastion' && P.x === ruin.x && P.y === ruin.y, JSON.stringify(P));
+  const dep = g.deposits.find((q) => q.kind !== 'energy');
+  if (dep) {
+    await open(dep.x + 150, dep.y);
+    await pick('drill');
+    P = L.view.plan;
+    check('a drill next to a deposit: its reach, and the deposit it would take', P?.kind === 'drill' && P.dep && Math.hypot(P.dep.x - P.x, P.dep.y - P.y) <= STRUCT.drill.near, JSON.stringify(P));
+  } else check('a deposit to drill on this map', false);
+  await tap($('sk-build'), { win }); await wait(150);
+  check('🛠 again folds the ring: no range left on the map', $('bring').hidden && L.view.plan === null);
+  frame.remove();
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+t.done();
+</script>

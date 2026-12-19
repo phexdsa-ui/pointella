@@ -116,6 +116,11 @@ export const SHAPES = {
   // the veil anchor (galaxy walls): a mast with a pennant over a ring of three feet
   'st-anchor': { name: 'Veil anchor', col: C.sky, draw(g) { g.fillRect(45, 12, 10, 66); poly(g, [[55, 14], [88, 26], [55, 38]]); g.fill();
     ring(g, 50, 80, 30, 8); } },
+  // the core's ancient structures (ancients.js)
+  'st-gateway': { name: 'Ancient gate', col: C.lilac, draw(g) { ring(g, 50, 50, 36, 10); g.fillRect(28, 20, 10, 60); g.fillRect(62, 20, 10, 60); g.fillRect(20, 16, 60, 10); } },
+  'st-forge': { name: 'Ancient forge', col: C.rose ?? C.coral, draw(g) { poly(g, [[14, 56], [86, 56], [74, 74], [26, 74]]); g.fill(); g.fillRect(40, 74, 20, 14); poly(g, [[30, 52], [50, 18], [70, 52]]); g.fill(); } },
+  'st-beacon': { name: 'Ancient beacon', col: C.amber, draw(g) { g.fillRect(44, 40, 12, 50); poly(g, [[30, 90], [70, 90], [56, 76], [44, 76]]); g.fill(); g.beginPath(); g.arc(50, 28, 12, 0, TAU); g.fill(); ring(g, 50, 28, 26, 5); } },
+  'st-bastion': { name: 'Ancient bastion', col: C.mint, draw(g) { g.beginPath(); g.arc(50, 64, 34, Math.PI, 0); g.fill(); g.fillRect(16, 64, 68, 14); g.fillRect(46, 12, 8, 22); g.fillRect(24, 22, 8, 18); g.fillRect(68, 22, 8, 18); } },
   // over a structure that can't be built: not allowed (here, or no room left), or wait (every convoy is out)
   nope: { name: 'Not allowed', col: C.coral, draw(g) { ring(g, 50, 50, 36, 12); g.save(); g.translate(50, 50); g.rotate(-Math.PI / 4); g.fillRect(-40, -6, 80, 12); g.restore(); } },
   wait: { name: 'Wait', col: C.amber, draw(g) { poly(g, [[22, 10], [78, 10], [50, 50]]); g.fill(); poly(g, [[50, 50], [78, 90], [22, 90]]); g.fill(); g.fillRect(16, 6, 68, 8); g.fillRect(16, 86, 68, 8); } },

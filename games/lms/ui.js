@@ -32,7 +32,7 @@ import { createChat } from './chat.js';
 import { MONSTER_COLOUR } from './monsters.js';
 import { drawSystemMini } from './stars.js';
 import { createHud, hudAudit } from './hud.js';
-import { KIND_COLOUR } from './build-view.js';
+import { KIND_COLOUR, reachOf } from './build-view.js';
 import { ringDisc, addHalo, keepOn, drawHalo, FLEET_HALO, BUILD_HALO } from './ring.js';
 import { STRUCT, STRUCT_IDS } from './build.js';
 import { buildGalaxy } from './galaxy.js';
@@ -41,6 +41,8 @@ import { createGalaxyView } from './galaxy-view.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
 
 const q = new URLSearchParams(location.search);
+// Phex 2026-12-19 (card): "Galaxy on for chill": the chill link (?chill) opens the galaxy, online with everyone
+if (q.has('chill')) { q.delete('chill'); q.set('galaxy', ''); }
 const TEST = q.has('test');
 const SETUP = !TEST || q.has('setup');
 const $ = (id) => document.getElementById(id);
@@ -369,7 +371,8 @@ function setMode(m, text) {
 // build by pressing the element in the mid process"). 🛠, then touch the map: a ring of the structures opens round that
 // spot, each with its cost in dots; a pick shows it in the middle and its outline on the spot; pressing the middle
 // builds it (a convoy brings it: "to build you need to wait for a convoy"). A touch anywhere else folds it away.
-const BRING_R = BUILD_HALO.r, RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color['mood-sky'], gas: BRAND.color['mood-lilac'], energy: BRAND.color['mood-coral'] };
+const BRING_R = BUILD_HALO.r, ABORT_DOWN = 44,   // ✕ sits under the ring: room for it under the screen's edge too
+   RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color['mood-sky'], gas: BRAND.color['mood-lilac'], energy: BRAND.color['mood-coral'], crystal: BRAND.color['mood-mint'], antimatter: BRAND.color['mood-rose'] ?? BRAND.color['mood-coral'] };
 let buildKind = null, buildAt = null;
 const payer = (kind) => (STRUCT[kind].one ? g.eco.bank(g.P(ME)) : g.P(ME));
 const canPay = (kind) => Object.entries(STRUCT[kind].cost).every(([r, n]) => (payer(kind)[r] ?? 0) >= n);
@@ -383,16 +386,21 @@ function buildState(k) {
   if (!canPay(k)) return { s: 'short', why: 'Not enough to pay for it' };
   return { s: 'go', why: '' };
 }
-// a touch anywhere but the ring folds it away (Phex: "when clicking elsewhere it doesnt collapse and gets
-// displaced due to scrolling"); that touch does nothing else
+// a touch on another control folds it away (Phex: "when clicking elsewhere it doesnt collapse and gets
+// displaced due to scrolling"); that touch does nothing else. A touch on the map moves the spot there, 🛠 stays
+// on and the pick stays (Phex: "keep the build button selected and move the building spot when clicking
+// elsewhere and add an abort button at bottom"): ✕ under the ring folds it
 let swallowTap = false;
 document.addEventListener('pointerdown', (e) => {
   const box = $('bring');
-  if (box.hidden || box.contains(e.target) || e.target.closest?.('#sk-build')) return;
+  if (box.hidden || box.contains(e.target) || e.target.closest?.('#sk-build') || e.target === $('map')) return;
   closeBuild(); unhint(); swallowTap = true;
 }, true);
 document.addEventListener('pointerup', () => setTimeout(() => { swallowTap = false; }, 0), true);
-function closeBuild() { buildKind = null; buildAt = null; $('bring').hidden = true; $('bring').replaceChildren(); if (mode === 'build') setMode('build'); }
+function closeBuild() { foldBuild(); buildKind = null; if (mode === 'build') setMode('build'); }
+// a drag or pinch on the map folds the ring, so it never slides off its spot; 🛠 stays on and the pick stays: the
+// next touch opens it there (choice)
+function foldBuild() { buildAt = null; view.plan = null; $('bring').hidden = true; $('bring').replaceChildren(); }
 $('sk-build').addEventListener('click', () => {
   if (mode === 'build') { closeBuild(); unhint(); return; }
   closeRing();
@@ -406,8 +414,8 @@ function openBuild(w) {
   if (!box.hidden) { updateBuild(); return; }   // already open: it moves to the new spot, the pick stays
   box.replaceChildren();
   addHalo(box);
-  // a kind that needs a gate system (the veil anchor) shows only there
-  const kinds = STRUCT_IDS.filter((k) => !STRUCT[k].gate || STRUCT[k].gate === g.gate);
+  // a kind that needs a gate system (the veil anchor) shows only there; an ancient one only where its ruin is
+  const kinds = STRUCT_IDS.filter((k) => (!STRUCT[k].gate || STRUCT[k].gate === g.gate) && (!STRUCT[k].ruin || g.ruins?.some((r) => r.kind === k)));
   kinds.forEach((k, i) => {
     const K = STRUCT[k], b = ringDisc(i, kinds.length);
     b.dataset.kind = k; b.title = `${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}`;
@@ -415,12 +423,22 @@ function openBuild(w) {
     const c = document.createElement('span'); c.className = 'cost'; b.append(c);
     dotIcon(b, `st-${k}`);
     b.addEventListener('click', (e) => {
-      e.stopPropagation(); buildKind = k; updateBuild();
+      e.stopPropagation(); buildKind = k;
+      const re = reachOf(k);
+      if (re) {   // its whole range on the screen: zoom out round the spot if it doesn't fit (never in)
+        const { W, H } = view.size, fit = (Math.min(W, H) / 2 - 24) / re.r;
+        if (view.cam.z > fit) { view.cam.z = Math.max(view.minZ(), fit); view.cam.x = buildAt.x; view.cam.y = buildAt.y; clampCam(); }
+      }
+      updateBuild();
       const st = buildState(k);
-      hint(`${K.name}: ${K.about}${st.why ? `. ${st.why}` : ''}`, 3200);
+      hint(`${K.name}: ${K.about}${re ? ` (${re.word} ${re.r})` : ''}${st.why ? `. ${st.why}` : ''}`, 3200);
     });
     box.append(b);
   });
+  const abort = document.createElement('button'); abort.className = 'pt-disc abort'; abort.title = 'Stop building';
+  dotIcon(abort, 'close');
+  abort.addEventListener('click', (e) => { e.stopPropagation(); closeBuild(); unhint(); });
+  box.append(abort);
   const mid = document.createElement('button'); mid.className = 'pt-disc mid';
   mid.title = 'Pick a structure on the ring, then press here to build it';
   mid.addEventListener('click', (e) => {
@@ -429,7 +447,7 @@ function openBuild(w) {
     const kind = buildKind, st = buildState(kind);
     if (st.s !== 'go') { hint(`${STRUCT[kind].name}: ${st.why}`, 2600); return; }
     const r = g.build(ME, kind, buildAt.x, buildAt.y);
-    hint(r.ok ? `${STRUCT[kind].name}: a convoy is on its way` : `${STRUCT[kind].name}: ${r.why}`, 2600);
+    hint(r.ok ? `${STRUCT[kind].name}: a convoy is on its way${STRUCT[kind].fix ? `, then the repair takes ${Math.round(STRUCT[kind].fix / 3600)} h` : ''}` : `${STRUCT[kind].name}: ${r.why}`, 2600);
     if (r.ok) closeBuild();
   });
   box.append(mid);
@@ -460,13 +478,24 @@ function updateBuild(t = performance.now() / 1000) {
   if (buildKind) dotSign(mid, st?.s === 'wait' || st?.s === 'nope' ? st.s : null);   // drawn into the icon itself
   for (const s of ['go', 'short', 'nope', 'wait']) mid.classList.toggle(s, st?.s === s);
   const why = st?.s === 'nope';
+  // its range of effect round the spot, on the map (Phex: "when placing mines and turrets alike, its necessary to see
+  // their range of effect"): a ruin's kind sits on its ruin, a drill shows the deposit it would take
+  const re = buildKind && reachOf(buildKind), sp = re ? g.bld.spot(ME, buildKind, buildAt.x, buildAt.y) : null;
+  view.plan = re ? { kind: buildKind, x: sp.ruin?.x ?? buildAt.x, y: sp.ruin?.y ?? buildAt.y, team, bad: why, dep: sp.dep ?? null } : null;
   // round the spot, kept on the screen
-  const p = view.toScreen(buildAt.x, buildAt.y), at = keepOn(box, p, BRING_R + 40);
+  const p = view.toScreen(buildAt.x, buildAt.y), at = keepOn(box, p, { all: BRING_R + 40, bottom: ABORT_DOWN });
   // the halo: a dark disc with drifting dots, and the picked structure's outline on the spot (red where it can't go)
   const outline = buildKind && ((x, S) => {
     const r = Math.max(12, STRUCT[buildKind].r * view.cam.z), cx = S / 2 + (p.x - at.x), cy = S / 2 + (p.y - at.y);
     x.fillStyle = why ? BRAND.color['mood-coral'] : KIND_COLOUR[buildKind];
     for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2 + t * 0.6; x.globalAlpha = 0.45 + 0.4 * ((i + Math.floor(t * 6)) % 4 === 0); x.beginPath(); x.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1.8, 0, 7); x.fill(); }
+    // a range small enough to sit under the halo shows on it too, not dimmed by it
+    const rr = re && re.r * view.cam.z, q = view.plan && view.toScreen(view.plan.x, view.plan.y);
+    if (rr && rr < S / 2) {
+      const n = Math.max(16, Math.round(Math.PI * 2 * rr / 11)), qx = S / 2 + (q.x - at.x), qy = S / 2 + (q.y - at.y);
+      x.globalAlpha = 0.85;
+      for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + t * 0.08; x.beginPath(); x.arc(qx + Math.cos(a) * rr, qy + Math.sin(a) * rr, i % 4 === 0 ? 2.2 : 1.5, 0, 7); x.fill(); }
+    }
   });
   drawHalo(box.querySelector('.halo'), t, { ...BUILD_HALO, under: outline || null });
 }
@@ -725,7 +754,7 @@ canvas.addEventListener('pointerdown', (e) => {
   try { canvas.setPointerCapture(e.pointerId); } catch { /* made-up touches */ }
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pts.size === 1) pan = { x: e.clientX, y: e.clientY, cx: view.cam.x, cy: view.cam.y, moved: false };
-  if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: view.cam.z }; pan = null; }
+  if (pts.size === 2) { if (!$('bring').hidden) foldBuild(); const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: view.cam.z }; pan = null; }
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!pts.has(e.pointerId)) return;
@@ -736,6 +765,7 @@ canvas.addEventListener('pointermove', (e) => {
   } else if (pan) {
     const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
     if (Math.hypot(dx, dy) > 8) pan.moved = true;
+    if (pan.moved && !$('bring').hidden) foldBuild();
     if (pan.moved) { view.cam.x = pan.cx - dx / view.cam.z; view.cam.y = pan.cy - dy / view.cam.z; clampCam(); }
   }
 });
@@ -862,7 +892,15 @@ TEAM_PRESETS.forEach((n, i) => {
   $('teamPresets').appendChild(b);
 });
 // Battle or Chill
-for (const b of $('modePicks').children) b.addEventListener('click', () => setGameMode(b.dataset.mode));
+// Chill with a server: the galaxy (Phex's card, "Galaxy on for chill"); with none (offline, tests) a chill world of your own
+for (const b of $('modePicks').children) b.addEventListener('click', () => (b.dataset.mode === 'chill' && SERVER && !galaxy ? toGalaxy() : setGameMode(b.dataset.mode)));
+// the same page with ?galaxy, in the app too (it stays on appassets); ?test, ?dev and ?server come along
+function toGalaxy() {
+  const u = new URL(location.href), keep = ['test', 'dev', 'server'];
+  for (const k of [...u.searchParams.keys()]) if (!keep.includes(k)) u.searchParams.delete(k);
+  u.searchParams.set('galaxy', '');
+  location.href = u.href.replace('galaxy=', 'galaxy');
+}
 function setGameMode(gm) {
   if (gm === gameMode) return;
   const picks = g.P(ME).fleets.map((f) => [f.type, f.flag]);
@@ -1236,11 +1274,14 @@ showFull();
 // ---------- online (net.js, server/lms) ----------
 const SERVER_URL = 'wss://pointella-lms.onrender.com/lms';   // Render's free plan: asleep after 15 minutes with nobody on, then about a minute to wake
 const DEV_URL = 'wss://pointella-lms-dev.onrender.com/lms';
+// the galaxy's server: main's preview page (on the site, not the released /lms/) plays on the dev server with main's
+// code; the released game and the app on the live server, which runs the same code as they do (choice)
+const galaxyServer = (host = location.host, path = location.pathname) => (/github\.io$/.test(host) && !/\/lms\/games\//.test(path) ? DEV_URL : SERVER_URL);
 const SERVER = (() => {
   const asked = q.get('server');
   if (asked) { try { return /^wss?:$/.test(new URL(asked).protocol) ? asked : ''; } catch { return ''; } }
-  // ?galaxy: main's dev server, the released one has no galaxy yet
-  return q.has('online') && location.host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/lms` : q.has('dev') ? DEV_URL : TEST ? '' : q.has('galaxy') ? DEV_URL : SERVER_URL;
+  // ?galaxy (and ?chill, now the galaxy): galaxyServer above
+  return q.has('online') && location.host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/lms` : q.has('dev') ? DEV_URL : TEST ? '' : q.has('galaxy') ? galaxyServer() : SERVER_URL;
 })();
 // the newest version, not the released one: say so
 $('devMark').hidden = !(SERVER && new URL(SERVER).host === new URL(DEV_URL).host);
@@ -1337,7 +1378,7 @@ for (const n of TEAM_PRESETS.filter((n) => n < 100)) {
 function showSizes() { for (const b of $('netSizes').children) b.classList.toggle('on', Number(b.dataset.n) === netSize); }
 showSizes();
 $('netQuick').addEventListener('click', () => conn?.quick(netName(), netSize));
-$('netChill').addEventListener('click', () => conn?.chill?.(netName()));
+$('netChill').addEventListener('click', () => (galaxy ? conn?.galaxy?.(netName()) : toGalaxy()));   // the chill world is the galaxy now
 $('netMake').addEventListener('click', () => conn?.make(netName(), netSize));
 const joinCode = () => { const code = $('netCode').value.trim(); if (code.length === 4) conn?.join(netName(), { code }); else netSay('A room code has 4 letters'); };
 $('netJoin').addEventListener('click', joinCode);
@@ -1579,7 +1620,7 @@ if (q.has('galaxy')) {
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { gauges, hud, hudAudit, hint,
+  window.__lms = { gauges, hud, hudAudit, hint, galaxyServer,
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

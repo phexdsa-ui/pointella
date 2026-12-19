@@ -105,7 +105,17 @@ As built: [the ore asteroid being mined](../mocks/lms/economy-live.jpg).
   is fine"): all there, every number green; else what you have in its resource's colour, what you miss
   red, the disc dim. Every disc wears its own state for this spot: ⊘ where it can't go, ⏳ while every
   convoy is out (Phex: "the forbidden signs are not shown": before, only the middle had them). A pick lights it,
-  shows it in the middle and its outline on the spot (red where it can't go). The middle has no text
+  shows it in the middle and its outline on the spot (red where it can't go).
+  **Its range of effect** (Phex: "when placing mines and turrets alike, its necessary to see their range
+  of effect"; `reachOf` / `drawPlan` in `build-view.js`): a turret's and a bastion's fire range (the same
+  900 and 1400 the monster fight and `pirates.js` use), a drill's mining reach (400: how far its deposit
+  may be) show round the spot as a ring of dots in the kind's colour over a faint disc, coral where it
+  can't go; a drill also draws a line of dots to the deposit it would take, a bastion's sits on its ruin.
+  Your team's others of that kind show theirs too, dimmer, to see how they cover together. The hint says
+  the number ("fire range 900"). If the range doesn't fit, the camera zooms out round the spot (never in).
+  Kinds without a range (station, solar, reactor, portal, shipyard, anchor, gate, forge, beacon) show none.
+  Choices made while building, for Phex to confirm: the dimmer rings of your own others, the auto zoom out.
+  The middle has no text
   (Phex: "no text in the center"); it has four states:
   - **go**: pressing it builds;
   - **short** (coral rim): you can't pay;
@@ -118,9 +128,13 @@ As built: [the ore asteroid being mined](../mocks/lms/economy-live.jpg).
   The sign is drawn into the structure's own icon canvas (`dotSign` in `icons.js`), the icon dimmed
   under ⊘ (Phex: "the forbidden signs are flickering. guess icons need to be rendered joined"); a
   separate sign canvas shown and hidden on its own missed frames.
-  A tap on a disc, or on a middle that can't build, says why in the hint. A touch anywhere else, a drag
-  of the map included, folds it away and does nothing else (Phex: "when clicking elsewhere it doesnt
-  collapse and gets displaced due to scrolling"); 🛠 again closes it too. (It replaced the bar of text pills.) Then the site goes
+  A tap on a disc, or on a middle that can't build, says why in the hint. A touch elsewhere on the map
+  moves the spot there, 🛠 stays on and the pick stays (Phex 2026-12-19: "keep the build button selected
+  and move the building spot when clicking elsewhere and add an abort button at bottom"); ✕ under the ring
+  (kept on the screen with it) stops building, and so does 🛠 again. A touch on another control folds it
+  away and does nothing else (Phex, before: "when clicking elsewhere it doesnt collapse and gets displaced
+  due to scrolling"). A drag or pinch of the map folds the ring so it never slides off its spot, but 🛠
+  stays on and the pick stays: the next touch opens it there (**choice**). (It replaced the bar of text pills.) Then the site goes
   down as a dotted outline and is paid at once; a convoy of three haulers leaves the
   team's station (or your mothership before there is one) and flies
   straight to it (haulers thread their way through rocks; **choice**). The
