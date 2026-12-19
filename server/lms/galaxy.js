@@ -21,9 +21,12 @@
 //   gx.open(team, wall, by)    the walls (walls.js): that team opened it, true when it is new
 //   gx.openOf(team)            the walls open for that team
 //   gx.shut(team, from, to)    the walls a jump would go through that are shut for that team ([] while exploring)
+//   gx.builder(sys, sid, token)  who built a structure (the 🏗 page's Mine across systems, docs/lms/built.md)
+//   gx.builtOf(team, token, matches, sys)  the 🏗 page: the team's systems with something built, and system sys's structures
 
 import { buildGalaxy } from '../../games/lms/galaxy.js';
 import { TEAMS } from '../../games/lms/rules.js';
+import { STRUCT } from '../../games/lms/build.js';
 import { carryOf, cleanCarry, systemRecord } from '../../games/lms/travel.js';
 import { crossing, border, WALL_IDS } from '../../games/lms/walls.js';
 
@@ -38,6 +41,10 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
   // the walls each team has opened: team -> Map wall -> who opened it (Phex: openings count for newcomers)
   const opened = TEAMS.map(() => new Map());
   let at = 0;
+  // the 🏗 page (step 3): who built what ("sys:id" -> token; a seat's number changes when a system wakes again)
+  // and when one of a team's structures last lost health ("sys:id" -> [hp, ms])
+  const builders = new Map(), seen = new Map();
+  const HIT_MS = 10000;   // lost health in the last 10 s: under attack (choice)
   const gx = {
     gal, seed, records, people, explore, found,
     find(team, sys, by) {
@@ -76,6 +83,33 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
       at = Date.now();
     },
     record: (id) => records.get(id) ?? null,
+    builders,
+    builder(sys, sid, token) { if (Number.isInteger(sys) && Number.isInteger(sid) && typeof token === 'string') builders.set(`${sys}:${sid}`, token); },
+    // every system with something of the team's: [{ sys, n, mine, hurt, hit, awake, people }], the ones that need you
+    // first (under attack, then hurt), then by count; and for sys its structures
+    builtOf(team, token, matches, sys = null) {
+      const now = Date.now(), live = new Map(matches.filter((m) => m.sys != null && !m.g.over).map((m) => [m.sys, m]));
+      const ids = new Set([...records.keys(), ...live.keys()]), out = [];
+      let shown = null;
+      for (const id of ids) {
+        const m = live.get(id), list = (m ? m.g.structs : records.get(id)?.structs ?? []).filter((s) => s.team === team);
+        if (!list.length) continue;
+        const one = list.map((s) => {
+          const key = `${id}:${s.id}`, was = seen.get(key);
+          let hitAt = was?.[1] ?? 0;
+          if (m && was && s.hp < was[0] - 0.01) hitAt = now;
+          if (m) seen.set(key, [s.hp, hitAt]);
+          const max = STRUCT[s.kind]?.hp ?? s.hp;
+          return { id: s.id, kind: s.kind, hp: Math.round(s.hp), built: !!s.built, x: Math.round(s.x), y: Math.round(s.y), ...(s.fixAt != null && { fixAt: s.fixAt }),
+            ...(s.since != null && { since: s.since }), ...(s.store != null && { store: Math.floor(s.store) }), mine: builders.get(key) === token, hurt: s.built && s.hp < max - 0.5, hit: now - hitAt < HIT_MS, ...(s.rep > 0 && { rep: 1 }) };
+        });
+        const people = m ? m.g.players.filter((p) => p.team === team && !p.bot && !p.away).length : 0;
+        out.push({ sys: id, n: one.length, mine: one.filter((s) => s.mine).length, hurt: one.filter((s) => s.hurt).length, hit: one.filter((s) => s.hit).length, awake: !!m, people });
+        if (id === sys) shown = { sys: id, T: m ? m.g.T : records.get(id)?.T ?? 0, structs: one };
+      }
+      out.sort((a, b) => (b.hit > 0) - (a.hit > 0) || (b.hurt > 0) - (a.hurt > 0) || b.n - a.n || a.sys - b.sys);
+      return { systems: out, shown };
+    },
     copy(matches) {
       const rec = new Map(records), who = new Map([...people].map(([t, p]) => [t, { ...p }]));
       for (const m of matches) {
@@ -83,7 +117,7 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
         rec.set(m.sys, { at: Date.now(), ...systemRecord(m.g) });
         for (const [token, s] of m.seats) { const p = who.get(token), pl = m.g.P(s.pid); if (p && !pl.away) p.carry = carryOf(pl); }
       }
-      return { galaxy: seed, layout: gal.layout, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]), opened: opened.map((o) => [...o]) };
+      return { galaxy: seed, layout: gal.layout, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]), opened: opened.map((o) => [...o]), builders: [...builders] };
     },
     // a phone's copy: only for this galaxy and its layout (a copy of the spiral arms is not taken); what is newer here stays (choice: also across rules versions,
     // a record is only structures, banks and deposits)
@@ -102,6 +136,7 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
       }
       if (Array.isArray(c.found)) c.found.forEach((list, team) => { if (found[team] && Array.isArray(list)) for (const e of list) if (Array.isArray(e) && gal.systems[e[0]] && !found[team].has(e[0])) found[team].set(e[0], typeof e[1] === 'string' ? e[1].slice(0, 16) : null); });
       if (Array.isArray(c.opened)) c.opened.forEach((list, team) => { if (opened[team] && Array.isArray(list)) for (const e of list) if (Array.isArray(e) && WALL_IDS.includes(e[0]) && !opened[team].has(e[0])) opened[team].set(e[0], typeof e[1] === 'string' ? e[1].slice(0, 16) : null); });
+      if (Array.isArray(c.builders)) for (const e of c.builders) if (Array.isArray(e) && typeof e[0] === 'string' && /^\d+:\d+$/.test(e[0]) && typeof e[1] === 'string' && /^[0-9a-f]{32}$/.test(e[1]) && !builders.has(e[0])) builders.set(e[0], e[1]);
       at = Math.max(at, c.at ?? 0);
       return true;
     },

@@ -259,6 +259,38 @@ page's big model turns live; the rows show still pictures drawn once
 - Tests: `tests/test-lms-built-actions.html` (the rules),
   `tests/test-lms-built.html` (the keys with touches).
 
+## Built: step 3, your team's other systems
+
+- Online in the galaxy the bar (star, name, ⌂, people) is a key with ⋯: it
+  opens the **sheet of your team's systems** with something built. Tabs
+  with counts: All, Needs you (under attack or hurt), Where you built; a
+  search by name. Each row: a dot in its zone's colour, the name, ◉ where you
+  are, ⌂ your home, then icons and numbers: under attack (rose), hurt,
+  people of your team there, built there, yours.
+- A tap on one shows it like the system you are in (rows, small map with
+  its orbits, Mine / Team, a structure's page with its turning model and
+  sideboard), with **Jump** and **back to where you are** under the tabs.
+  There only Jump: Repair, Defend and Take down are commands of the system
+  you are in (**choice**).
+- The server: a new message `built` (`server/lms/galaxy.js builtOf`, asked
+  by `net.built(sys)`): the team's systems from awake matches and sleeping
+  records, the ones that need you first, and the picked one's structures
+  (never another team's). Asked when 🏗 opens and every 5 s while the
+  sheet or another system is shown (**choice**). Under attack: a structure
+  that lost health in the last 10 s (**choice**), seen by the server when
+  it is asked (no message of its own pushed yet).
+- **Mine across systems**: the server keeps who built each structure (the
+  build command's token, `gx.builders`, kept in the galaxy's copies), as a
+  seat's number changes when a system sleeps and wakes again.
+  Known gap: in the system you are in, Mine still goes by the seat, so
+  after a system woke again your older structures there may show as the
+  team's (`docs/gaps.md`).
+- Offline (your own chill world) the bar is not a key: there is only the
+  one system.
+- `VERSION` second number 14 (a new message).
+- Tests: `tests/test-lms-built-online.html` (the page with the real server
+  code behind a made-up WebSocket), `server/test/galaxy.test.js`.
+
 ## Building it (when Phex says go)
 
 1. `struct-art.js` and the page (`games/lms/built-view.js`, hooks in `ui.js`,
