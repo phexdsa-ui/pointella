@@ -104,7 +104,7 @@
   #modePicks .pt-chip { flex: 1 1 0; max-width: 140px; height: 32px; justify-content: center; color: var(--dot-soft); font: 400 14px/1 var(--font-display); cursor: pointer; }
   #modePicks .pt-chip.on { color: var(--dot); border-color: var(--dot); box-shadow: var(--glow-dot); }
   /* chill (Phex: "no points"): no score, no clock, no fight skills, no help asks */
-  body:not([data-mode=chill]) #found, body:not([data-mode=chill]) #gauges [data-res], body:not([data-mode=chill]) #sk-build, body:not([data-mode=chill]) #bring,
+  body:not([data-mode=chill]) #found, body:not([data-mode=chill]) #gauges [data-res], body:not([data-mode=chill]) #sk-build, body:not([data-mode=chill]) #cam-built, body:not([data-mode=chill]) #bring,
   [data-mode=chill] #clock, [data-mode=chill] #teams, [data-mode=chill] #sk-shield, [data-mode=chill] #sk-breaker,
   [data-mode=chill] #sk-double, [data-mode=chill] #sk-help, [data-mode=chill] #cam-target, [data-mode=chill] #asks { display: none !important; }
   /* Phex: "chill mode has no player limit. one mode for all": no size to pick */
@@ -189,6 +189,7 @@
 <div id="cams">
   <button class="pt-disc" id="cam-home" title="Your station: back to your mothership"></button>
   <button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team"></button>
+  <button class="pt-disc" id="cam-built" title="What you built: your structures here, their numbers"></button>
 </div>
 <div id="bring" class="lms-ring" hidden></div>
 <div id="hint" class="pt-toast"><span class="pt-mood" style="color: var(--dot)"></span><span id="hintText"></span></div>
