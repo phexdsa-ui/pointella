@@ -61,6 +61,7 @@ try {
     await until(() => L.g.mode === 'chill' && L.g.T > 0.5, 8000);
     await sweep(fr, 'chill');
     { // the check itself: a skill pushed onto the minimap is caught and named
+      if (L.galView?.isOpen) { d.getElementById('cam-galaxy').click(); await wait(150); }   // chill opens the galaxy, where the minimap hides: back to the system
       const sk = [...d.querySelectorAll('#skills .pt-disc')].find((b) => b.offsetParent), mm = d.getElementById('minimap').getBoundingClientRect(), r = sk.getBoundingClientRect();
       sk.style.transition = "none"; sk.style.transform = `translate(${mm.left - r.left + 10}px, ${mm.top - r.top + 10}px)`; await wait(100);
       const a = L.hudAudit(d); sk.style.transform = sk.style.transition = '';
