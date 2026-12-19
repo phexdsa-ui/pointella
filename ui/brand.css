@@ -129,3 +129,34 @@
   border-radius: var(--radius-round); border: 1px solid var(--dot); background: var(--night-800); color: var(--ink);
   box-shadow: var(--glow-dot); font: 500 12px/1 var(--font-text); cursor: pointer; vertical-align: middle; white-space: nowrap; }
 .pt-fresh::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--mood-amber); }
+
+/* Tabs (Phex: "no pills but serious tab design", "yes in brand"): side by side on a rule,
+   top corners cut, the open one taller and lit with a row of dots along its top edge. */
+.pt-tabs { display: flex; gap: 3px; align-items: flex-end; position: relative; }
+.pt-tabs::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1.5px; background: var(--rim-strong); opacity: .6; }
+.pt-tab { flex: 1 1 0; min-width: 40px; height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 0 10px; border: 0; color: var(--ink-muted); font: 400 12px/1 var(--font-display); letter-spacing: .6px; white-space: nowrap;
+  background: linear-gradient(var(--night-700), var(--night-800)); clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%, 0 9px);
+  position: relative; cursor: pointer; }
+.pt-tab.on, .pt-tab[aria-selected="true"] { height: 40px; color: var(--ink); background: linear-gradient(color-mix(in srgb, var(--dot) 22%, var(--night-600)), var(--night-700) 80%); z-index: 1; }
+.pt-tab.on::before, .pt-tab[aria-selected="true"]::before { content: ""; position: absolute; left: 12px; right: 12px; top: 3px; height: 3px;
+  background: radial-gradient(circle, var(--dot-soft) 1.2px, transparent 1.6px) 0 0 / 6px 3px repeat-x; filter: drop-shadow(0 0 3px var(--dot)); }
+.pt-tab b { font: 600 11px/1 var(--font-text); color: var(--ink); background: rgba(88, 120, 184, .25); border-radius: 6px; padding: 2px 6px; }
+.pt-tab b:empty { display: none; }
+.pt-tab.on b { background: var(--dot); }
+.pt-tab canvas.di { width: 20px; height: 20px; flex: none; }
+.pt-tab[hidden] { display: none; }
+
+/* Keys: actions on one thing, a coloured icon and a number (Phex: "high quality buttons") */
+.pt-key { min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px;
+  border-radius: 14px; border: 1.5px solid var(--rim-strong); color: var(--ink); font: 500 13px/1 var(--font-text); cursor: pointer;
+  background: linear-gradient(180deg, var(--night-600) 0%, var(--night-700) 55%, var(--night-800) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 -3px 0 rgba(0, 0, 0, .4), 0 4px 10px rgba(0, 0, 0, .45); }
+.pt-key.main { border-color: var(--dot-soft); background: linear-gradient(180deg, var(--dot-soft), var(--dot) 60%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -3px 0 rgba(0, 0, 0, .25), var(--glow-dot); }
+.pt-key.danger { border-color: var(--bad); }
+.pt-key canvas.di { width: 22px; height: 22px; flex: none; }
+
+/* an icon inside a line of text, and a resource in its colour (games/lms/icons.js ti, res) */
+.ti { display: inline-block; width: 1.3em; height: 1.3em; vertical-align: -0.32em; margin: 0 .08em; font-style: normal; }
+.ti > canvas.di { width: 100%; height: 100%; display: block; }
+.tr { font-weight: 600; white-space: nowrap; }

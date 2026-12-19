@@ -1,0 +1,128 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing icons test</title>
+<!--
+  The game's one icon list (docs/icons.md; Phex: "some icons are seriously
+  colorless and simple. we need a global list of all", "game only. but it
+  needs also icons in texts, tabs, ... to be consistant", "resources got a
+  color + icon. that should also match all texts"):
+    - every key of docs/icons.md is in games/lms/icons.js and draws, in two
+      colours or more
+    - no emoji or glyph left in the game's HUD, menu tabs, How to play, Help,
+      the guide, the chat and the hint
+    - the menu and chat tabs are tabs with icons, Send and ▾ are keys
+    - a resource in a text is its icon and number in its colour
+  On a phone: how the icons look small in text is for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { SHAPES, drawIcon, ti, res, iconText, __icons } from '../games/lms/icons.js';
+import { buildPills } from '../games/lms/build-view.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+// emoji, arrows, dingbats, geometric shapes: what a control or a game text must not show any more (× · … stay: maths and words)
+const GLYPH = /[\u2190-\u21FF\u2300-\u23FF\u25A0-\u27BF\u2900-\u297F\u2B00-\u2BFF\u{1F300}-\u{1FAFF}]/u;
+const rgb = (h) => { const v = parseInt(h.slice(1), 16); return `rgb(${v >> 16 & 255}, ${v >> 8 & 255}, ${v & 255})`; };
+async function open(query, W, H) {
+  const frame = document.createElement('iframe');
+  frame.style.width = W + 'px'; frame.style.height = H + 'px';
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 15000;
+  while (!frame.contentWindow?.__lms?.g && performance.now() < end) await wait(5);
+  frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(frame.contentWindow);
+  return frame;
+}
+// the text of el without what a person typed (chat lines with a name), hidden or not
+function texts(el) {
+  const out = [], w = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) { if (n.parentElement.closest('script, style, .said')) continue; if (n.textContent.trim()) out.push(n.textContent.trim()); }
+  return out;
+}
+
+try {
+  section('the list');
+  const md = await (await fetch('../docs/icons.md')).text();
+  const listed = [...md.matchAll(/^\| `([a-z0-9-]+)` \|/gm)].map((m) => m[1]), keys = Object.keys(SHAPES);
+  check(`docs/icons.md and icons.js hold the same ${keys.length} keys`, listed.length === keys.length && listed.every((k) => SHAPES[k]),
+    listed.filter((k) => !SHAPES[k]).concat(keys.filter((k) => !listed.includes(k))).join() || `${listed.length} / ${keys.length}`);
+  const cv = document.createElement('canvas'); cv.width = cv.height = 60; const cg = cv.getContext('2d', { willReadFrequently: true });
+  const lit = () => { const d = cg.getImageData(0, 0, 60, 60).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; };
+  const blank = keys.filter((k) => { cg.clearRect(0, 0, 60, 60); drawIcon(cg, k, 30, 30, 50, 1); return lit() < 30; });
+  check('every icon draws something', !blank.length, blank.join());
+  const flat = keys.filter((k) => new Set(SHAPES[k].parts.map(([c]) => c)).size < 2);
+  check('every icon has two colours or more (no grey, no one pale colour)', !flat.length, flat.join());
+  const hidden = keys.filter((k) => __icons.dotsOf(k, 1).some((p) => !p.edge.length));
+  check('no part is covered whole by the parts over it', !hidden.length, hidden.join());
+
+  section('icons in text');
+  const r = document.createElement('div'); r.innerHTML = res('ore', 24, true);
+  check('a resource: its icon, the number and the word, in its colour', r.querySelector('.tr i.ti[data-ic="ore"]') && r.textContent === '24 ore' && r.firstElementChild.style.color === rgb(SHAPES.ore.col));
+  const x = document.createElement('div'); x.innerHTML = iconText('Convoy: 120 ore and 40 ice, tap :breaker: <b>');
+  check('iconText: "120 ore" and "40 ice" in their colours, :breaker: an icon, tags stay text', x.querySelectorAll('.tr').length === 2 && x.querySelector('.tr [data-ic="ice"]')
+    && x.querySelector('[data-ic="breaker"]') && !x.querySelector('b') && x.textContent.includes('<b>'), x.innerHTML.slice(0, 120));
+  check('an unknown :mark: stays as it is', iconText('a :nothing: b') === 'a :nothing: b');
+  const pills = document.createElement('div'); pills.innerHTML = buildPills({ ore: 999, ice: 999, gas: 999, energy: 999 }, {});
+  check('the build list: each kind with its icon, its cost as resource icons, no glyphs', pills.querySelectorAll('[data-ic^="st-"]').length >= 6 && pills.querySelector('.tr [data-ic="ore"]') && !GLYPH.test(pills.textContent));
+
+  section('in the game: no emoji left, tabs and keys');
+  const fr = await open('&chill&seed=4', 412, 780), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+  await until(() => L.g.mode === 'chill' && L.g.T > 1, 8000); await wait(500);
+  const hudLeft = texts($('hud')).filter((s) => GLYPH.test(s));
+  check('the HUD shows no emoji or glyphs', !hudLeft.length, hudLeft.join(' | '));
+  await tap($('cam-help')); await until(() => !$('start').hidden, 2000);
+  check('? opens the menu over the game', !$('start').hidden);
+  L.showTab('play'); await wait(300);
+  const menuLeft = texts($('start')).filter((s) => GLYPH.test(s));
+  check('the menu (Setup, How to play, Help, Guide) shows no emoji or glyphs', !menuLeft.length, menuLeft.join(' | ').slice(0, 200));
+  const tabs = [...d.querySelectorAll('#tabs [data-tab]')];
+  check('the menu tabs are tabs with an icon each', tabs.length === 5 && tabs.every((b) => b.classList.contains('pt-tab') && b.querySelector('canvas.di')) && $('tabs').classList.contains('pt-tabs'));
+  const inText = [...d.querySelectorAll('#start section [data-ic]')];
+  check('How to play and Help carry their icons in the text', inText.length >= 20 && inText.every((i) => i.querySelector('canvas.di')), String(inText.length));
+  await tap(d.querySelector('#tabs [data-tab="help"]'));
+  check('tapping the Help tab opens Help and lights its tab', !d.querySelector('section[data-tab="help"]').hidden && d.querySelector('#tabs [data-tab="help"]').classList.contains('on'));
+  L.showTab('guide'); await wait(200);
+  for (let i = 0; i < 40 && !/Flagships/.test(d.querySelector('#guideChips .on')?.textContent ?? ''); i++) { L.guide.next?.(); await wait(10); }
+  const chipF = [...d.querySelectorAll('#guideChips [data-group]')].find((b) => b.dataset.group === 'flags');
+  if (chipF) { await tap(chipF); await wait(200); }
+  check('the guide: a flagship\'s name with its icon', $('guideName').querySelector('[data-ic] canvas.di') && !GLYPH.test($('guideName').textContent), $('guideName').innerHTML.slice(0, 80));
+  L.showTab('setup'); await wait(100);
+  check('the setup rows: type and flagship by icon', [...d.querySelectorAll('#setup .srow .ty, #setup .srow .fg')].every((e) => e.querySelector('[data-ic]') && !GLYPH.test(e.textContent)));
+  fr.style.width = '360px'; await until(() => w.innerWidth === 360, 2000); await wait(200);
+  const shut = tabs.filter((b) => !b.hidden && !b.classList.contains('on'));
+  check('narrow: the menu tabs keep their icons, only the open one its word', shut.every((b) => getComputedStyle(b.querySelector('span')).display === 'none' && b.querySelector('canvas.di').clientWidth > 10)
+    && getComputedStyle(d.querySelector('#tabs .pt-tab.on span')).display !== 'none', shut.map((b) => `${b.dataset.tab}:${getComputedStyle(b.querySelector('span')).display}/${b.querySelector('canvas.di').clientWidth}`).join(' '));
+  fr.style.width = '412px'; await until(() => w.innerWidth === 412, 2000);
+  // back to the game
+  d.getElementById('menuBack')?.click(); await wait(300);
+
+  section('the chat and the hint');
+  L.chat.toggle(true); await wait(200);
+  const ct = [...d.querySelectorAll('#chat [data-chat]')];
+  check('Team and Match are tabs with icons; ▾ and Send are keys with icons', ct.every((b) => b.classList.contains('pt-tab') && b.querySelector('canvas.di'))
+    && $('chatClose').classList.contains('pt-key') && $('chatClose').querySelector('canvas.di') && d.querySelector('#chat form .pt-key.main canvas.di'));
+  L.chat.news('Convoy landed: 120 ore and 40 ice', L.g.P(L.ME).team); await wait(150);
+  const last = d.querySelector('#chat .lines.team > div:last-child');
+  check('a game line: resources as icon and number in their colour', last.querySelectorAll('.tr').length === 2 && last.querySelector('.tr').style.color === rgb(SHAPES.ore.col) && last.querySelector('.tr canvas.di'));
+  L.chat.message({ pid: L.ME, name: 'You', text: 'see :breaker: 5 ore', to: 'team' }); await wait(100);
+  const said = d.querySelector('#chat .lines.team > div:last-child');
+  check('what a person types stays as typed', said.textContent.includes(':breaker: 5 ore') && !said.querySelector('.tr, .ti'));
+  L.chat.toggle(false);
+  L.hint('Shieldbreaker: tap :breaker: on it', 3000); await wait(150);
+  check('the hint draws its icon and shows no mark', $('hintText').querySelector('[data-ic="breaker"] canvas.di') && !/:breaker:/.test($('hintText').textContent));
+  fr.remove();
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+restore();
+t.done();
+</script>

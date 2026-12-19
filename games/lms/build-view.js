@@ -17,11 +17,11 @@ import { BRAND } from '../../ui/brand.js';
 import { TEAMS } from './rules.js';
 import { STRUCT, STRUCT_IDS } from './build.js';
 import { RES_COLOUR } from './eco-view.js';
+import { ti, res } from './icons.js';
 
 const C = BRAND.color;
 const TAU = Math.PI * 2;
 export const KIND_COLOUR = Object.freeze({ station: C['mood-sky'], solar: C['mood-amber'], reactor: C['mood-coral'], turret: C['mood-rose'] ?? C['mood-coral'], drill: C['mood-amber'], portal: C['mood-lilac'], shipyard: C['mood-mint'], anchor: C['mood-sky'], gateway: C['mood-lilac'], forge: C['mood-rose'] ?? C['mood-coral'], beacon: C['mood-amber'], bastion: C['mood-mint'] });
-export const KIND_MARK = Object.freeze({ station: '◉', solar: '☀', reactor: '⚛', turret: '✦', drill: '⛏', portal: '◎', shipyard: '⚓', anchor: '⚑', gateway: '⛩', forge: '⚒', beacon: '✺', bastion: '⛨' });
 const dotP = (g, x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); };
 const teamCol = (t) => TEAMS[t]?.color ?? C.dot;
 
@@ -163,11 +163,11 @@ export function drawPlan(g, game, v, plan) {
   return true;
 }
 
-const costText = (c) => Object.entries(c).map(([k, n]) => `<i style="color:${RES_COLOUR[k]}">●</i>${n}`).join(' ');
+const costText = (c) => Object.entries(c).map(([k, n]) => res(k, n)).join(' ');
 // gate: the system's gate (g.gate): a kind that needs one shows only there
 export function buildPills(p, bank, gate = null, ruins = []) {
   return STRUCT_IDS.filter((k) => (!STRUCT[k].gate || STRUCT[k].gate === gate) && (!STRUCT[k].ruin || ruins.some((r) => r.kind === k))).map((k) => {
     const K = STRUCT[k], from = K.one ? bank : p, can = Object.entries(K.cost).every(([r, n]) => (from[r] ?? 0) >= n);
-    return `<button class="pt-chip bk${can ? '' : ' short'}" data-kind="${k}" title="${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}"><b style="color:${KIND_COLOUR[k]}">${KIND_MARK[k]}</b> ${K.name} <small>${costText(K.cost)}</small></button>`;
+    return `<button class="pt-chip bk${can ? '' : ' short'}" data-kind="${k}" title="${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}">${ti(`st-${k}`)} ${K.name} <small>${costText(K.cost)}</small></button>`;
   }).join('');
 }

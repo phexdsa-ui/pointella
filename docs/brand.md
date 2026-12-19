@@ -141,9 +141,9 @@ games, apps or brands: write "this game" or "the helper app" instead.
 | Setup row | `.pt-row` | An emoji, a title, one line of `ink-muted`, and a switch or a status on the right. |
 | Divider | `.pt-dotline` | A row of dots. |
 | Tag | `.pt-tag` (`.pt-grad` in games) | Small Bungee caps. |
-| Tab | `.pt-tab` (to build) | Side by side over a `--rim-strong` rule, top corners cut (9 px), an icon and a count in a small box. The open tab is taller, lighter (night-600 into night-700), joins the panel under it, and a row of glowing blue dots runs along its top edge. |
-| Key | `.pt-key` (`.main`, `.danger`; to build) | 14 px corners (12 px when 40 px square), lit top edge, darker bottom lip, `--rim-strong` rim, a coloured icon and a number (its cost or effect). The main key is filled in the face's blue and glows; a key that destroys has a red rim. 62 px high in an action row, 42 px elsewhere. |
-| Icon | `dotIcon` (`games/lms/icons.js`) | In the game only from [icons.md](icons.md), by key: two to four coloured parts drawn in dots, on controls, tabs and inline in text. Resources in any text: icon + number in the resource colour. No emoji or glyphs. |
+| Tab | `.pt-tabs` + `.pt-tab` (`.on`) | Side by side over a `--rim-strong` rule, top corners cut (9 px), an icon and a count in a small box. The open tab is taller, lighter (night-600 into night-700), joins the panel under it, and a row of glowing blue dots runs along its top edge. |
+| Key | `.pt-key` (`.main`, `.danger`) | 14 px corners (12 px when 40 px square), lit top edge, darker bottom lip, `--rim-strong` rim, a coloured icon and a number (its cost or effect). The main key is filled in the face's blue and glows; a key that destroys has a red rim. 62 px high in an action row, 42 px elsewhere. |
+| Icon | `dotIcon`, `ti`, `res`, `iconText` (`games/lms/icons.js`) | In the game only from [icons.md](icons.md), by key: two to four coloured parts drawn in dots, on controls, tabs and inline in text. Resources in any text: icon + number in the resource colour. No emoji or glyphs. |
 
 The whole set is shown live in the design system page "Pointella brand
 design" (Phex's claude.ai artifacts).
