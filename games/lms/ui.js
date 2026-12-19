@@ -32,7 +32,7 @@ import { createChat } from './chat.js';
 import { MONSTER_COLOUR } from './monsters.js';
 import { drawSystemMini } from './stars.js';
 import { createHud, hudAudit } from './hud.js';
-import { KIND_COLOUR } from './build-view.js';
+import { KIND_COLOUR, reachOf } from './build-view.js';
 import { ringDisc, addHalo, keepOn, drawHalo, FLEET_HALO, BUILD_HALO } from './ring.js';
 import { STRUCT, STRUCT_IDS } from './build.js';
 import { buildGalaxy } from './galaxy.js';
@@ -392,7 +392,7 @@ document.addEventListener('pointerdown', (e) => {
   closeBuild(); unhint(); swallowTap = true;
 }, true);
 document.addEventListener('pointerup', () => setTimeout(() => { swallowTap = false; }, 0), true);
-function closeBuild() { buildKind = null; buildAt = null; $('bring').hidden = true; $('bring').replaceChildren(); if (mode === 'build') setMode('build'); }
+function closeBuild() { buildKind = null; buildAt = null; view.plan = null; $('bring').hidden = true; $('bring').replaceChildren(); if (mode === 'build') setMode('build'); }
 $('sk-build').addEventListener('click', () => {
   if (mode === 'build') { closeBuild(); unhint(); return; }
   closeRing();
@@ -415,9 +415,15 @@ function openBuild(w) {
     const c = document.createElement('span'); c.className = 'cost'; b.append(c);
     dotIcon(b, `st-${k}`);
     b.addEventListener('click', (e) => {
-      e.stopPropagation(); buildKind = k; updateBuild();
+      e.stopPropagation(); buildKind = k;
+      const re = reachOf(k);
+      if (re) {   // its whole range on the screen: zoom out round the spot if it doesn't fit (never in)
+        const { W, H } = view.size, fit = (Math.min(W, H) / 2 - 24) / re.r;
+        if (view.cam.z > fit) { view.cam.z = Math.max(view.minZ(), fit); view.cam.x = buildAt.x; view.cam.y = buildAt.y; clampCam(); }
+      }
+      updateBuild();
       const st = buildState(k);
-      hint(`${K.name}: ${K.about}${st.why ? `. ${st.why}` : ''}`, 3200);
+      hint(`${K.name}: ${K.about}${re ? ` (${re.word} ${re.r})` : ''}${st.why ? `. ${st.why}` : ''}`, 3200);
     });
     box.append(b);
   });
@@ -460,6 +466,10 @@ function updateBuild(t = performance.now() / 1000) {
   if (buildKind) dotSign(mid, st?.s === 'wait' || st?.s === 'nope' ? st.s : null);   // drawn into the icon itself
   for (const s of ['go', 'short', 'nope', 'wait']) mid.classList.toggle(s, st?.s === s);
   const why = st?.s === 'nope';
+  // its range of effect round the spot, on the map (Phex: "when placing mines and turrets alike, its necessary to see
+  // their range of effect"): a ruin's kind sits on its ruin, a drill shows the deposit it would take
+  const re = buildKind && reachOf(buildKind), sp = re ? g.bld.spot(ME, buildKind, buildAt.x, buildAt.y) : null;
+  view.plan = re ? { kind: buildKind, x: sp.ruin?.x ?? buildAt.x, y: sp.ruin?.y ?? buildAt.y, team, bad: why, dep: sp.dep ?? null } : null;
   // round the spot, kept on the screen
   const p = view.toScreen(buildAt.x, buildAt.y), at = keepOn(box, p, BRING_R + 40);
   // the halo: a dark disc with drifting dots, and the picked structure's outline on the spot (red where it can't go)
@@ -467,6 +477,13 @@ function updateBuild(t = performance.now() / 1000) {
     const r = Math.max(12, STRUCT[buildKind].r * view.cam.z), cx = S / 2 + (p.x - at.x), cy = S / 2 + (p.y - at.y);
     x.fillStyle = why ? BRAND.color['mood-coral'] : KIND_COLOUR[buildKind];
     for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2 + t * 0.6; x.globalAlpha = 0.45 + 0.4 * ((i + Math.floor(t * 6)) % 4 === 0); x.beginPath(); x.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1.8, 0, 7); x.fill(); }
+    // a range small enough to sit under the halo shows on it too, not dimmed by it
+    const rr = re && re.r * view.cam.z, q = view.plan && view.toScreen(view.plan.x, view.plan.y);
+    if (rr && rr < S / 2) {
+      const n = Math.max(16, Math.round(Math.PI * 2 * rr / 11)), qx = S / 2 + (q.x - at.x), qy = S / 2 + (q.y - at.y);
+      x.globalAlpha = 0.85;
+      for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + t * 0.08; x.beginPath(); x.arc(qx + Math.cos(a) * rr, qy + Math.sin(a) * rr, i % 4 === 0 ? 2.2 : 1.5, 0, 7); x.fill(); }
+    }
   });
   drawHalo(box.querySelector('.halo'), t, { ...BUILD_HALO, under: outline || null });
 }

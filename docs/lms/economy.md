@@ -105,7 +105,17 @@ As built: [the ore asteroid being mined](../mocks/lms/economy-live.jpg).
   is fine"): all there, every number green; else what you have in its resource's colour, what you miss
   red, the disc dim. Every disc wears its own state for this spot: ⊘ where it can't go, ⏳ while every
   convoy is out (Phex: "the forbidden signs are not shown": before, only the middle had them). A pick lights it,
-  shows it in the middle and its outline on the spot (red where it can't go). The middle has no text
+  shows it in the middle and its outline on the spot (red where it can't go).
+  **Its range of effect** (Phex: "when placing mines and turrets alike, its necessary to see their range
+  of effect"; `reachOf` / `drawPlan` in `build-view.js`): a turret's and a bastion's fire range (the same
+  900 and 1400 the monster fight and `pirates.js` use), a drill's mining reach (400: how far its deposit
+  may be) show round the spot as a ring of dots in the kind's colour over a faint disc, coral where it
+  can't go; a drill also draws a line of dots to the deposit it would take, a bastion's sits on its ruin.
+  Your team's others of that kind show theirs too, dimmer, to see how they cover together. The hint says
+  the number ("fire range 900"). If the range doesn't fit, the camera zooms out round the spot (never in).
+  Kinds without a range (station, solar, reactor, portal, shipyard, anchor, gate, forge, beacon) show none.
+  Choices made while building, for Phex to confirm: the dimmer rings of your own others, the auto zoom out.
+  The middle has no text
   (Phex: "no text in the center"); it has four states:
   - **go**: pressing it builds;
   - **short** (coral rim): you can't pay;
