@@ -369,7 +369,7 @@ function setMode(m, text) {
 // build by pressing the element in the mid process"). 🛠, then touch the map: a ring of the structures opens round that
 // spot, each with its cost in dots; a pick shows it in the middle and its outline on the spot; pressing the middle
 // builds it (a convoy brings it: "to build you need to wait for a convoy"). A touch anywhere else folds it away.
-const BRING_R = BUILD_HALO.r, RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color['mood-sky'], gas: BRAND.color['mood-lilac'], energy: BRAND.color['mood-coral'] };
+const BRING_R = BUILD_HALO.r, RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color['mood-sky'], gas: BRAND.color['mood-lilac'], energy: BRAND.color['mood-coral'], crystal: BRAND.color['mood-mint'], antimatter: BRAND.color['mood-rose'] ?? BRAND.color['mood-coral'] };
 let buildKind = null, buildAt = null;
 const payer = (kind) => (STRUCT[kind].one ? g.eco.bank(g.P(ME)) : g.P(ME));
 const canPay = (kind) => Object.entries(STRUCT[kind].cost).every(([r, n]) => (payer(kind)[r] ?? 0) >= n);
@@ -406,8 +406,8 @@ function openBuild(w) {
   if (!box.hidden) { updateBuild(); return; }   // already open: it moves to the new spot, the pick stays
   box.replaceChildren();
   addHalo(box);
-  // a kind that needs a gate system (the veil anchor) shows only there
-  const kinds = STRUCT_IDS.filter((k) => !STRUCT[k].gate || STRUCT[k].gate === g.gate);
+  // a kind that needs a gate system (the veil anchor) shows only there; an ancient one only where its ruin is
+  const kinds = STRUCT_IDS.filter((k) => (!STRUCT[k].gate || STRUCT[k].gate === g.gate) && (!STRUCT[k].ruin || g.ruins?.some((r) => r.kind === k)));
   kinds.forEach((k, i) => {
     const K = STRUCT[k], b = ringDisc(i, kinds.length);
     b.dataset.kind = k; b.title = `${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}`;
@@ -429,7 +429,7 @@ function openBuild(w) {
     const kind = buildKind, st = buildState(kind);
     if (st.s !== 'go') { hint(`${STRUCT[kind].name}: ${st.why}`, 2600); return; }
     const r = g.build(ME, kind, buildAt.x, buildAt.y);
-    hint(r.ok ? `${STRUCT[kind].name}: a convoy is on its way` : `${STRUCT[kind].name}: ${r.why}`, 2600);
+    hint(r.ok ? `${STRUCT[kind].name}: a convoy is on its way${STRUCT[kind].fix ? `, then the repair takes ${Math.round(STRUCT[kind].fix / 3600)} h` : ''}` : `${STRUCT[kind].name}: ${r.why}`, 2600);
     if (r.ok) closeBuild();
   });
   box.append(mid);

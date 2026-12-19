@@ -42,7 +42,7 @@ function spotFor(g, p, kind, from = 500) {
 
 try {
   section('the walls (walls.js)');
-  check('RULES_VERSION is 15 (the walls)', RULES_VERSION === 15);
+  check('RULES_VERSION is 15 or later (the walls)', RULES_VERSION >= 15);
   check('three walls, outermost first: ion veil, Warden line, gravity rift', WALL_IDS.join() === 'veil,warden,rift');
   const home = gal.homes[0], heart = gal.systems.find((s) => s.heart).id, outer = gal.systems.find((s) => s.zone === 'outer').id;
   check('from home to the Heart: through all three walls', crossing(gal, home, heart).join() === 'veil,warden,rift');

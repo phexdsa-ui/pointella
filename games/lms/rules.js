@@ -39,6 +39,7 @@ import { createPirates } from './pirates.js';
 import { installJump } from './travel.js';
 import { playOf } from './zones.js';
 import { gateOf, WARDEN } from './walls.js';
+import { ruinsOf } from './ancients.js';
 
 export const TYPES = Object.freeze({
   dart: Object.freeze({ id: 'dart', name: 'Darts', icon: '➶', speed: 150, atk: 1.0, hp: 3, value: 1, beats: 'lance',
@@ -82,7 +83,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 15;
+export const RULES_VERSION = 16;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -408,6 +409,11 @@ export function createGame(opts = {}) {
     const m = { id: nextId++, kind: 'watcher', x: at.x, y: at.y, alive: true, back: 0, by: null, phase: 0, rage: false, kin: [], warden: true };
     m.hp = monHp('watcher', m); g.monsters.push(m);
   }
+  // the core (ancients.js): the ruins of the ancient structures, each waiting to be repaired on its spot
+  g.ruins = (chill && opts.galaxy ? ruinsOf(opts.galaxy.gal, opts.galaxy.here) : []).map((kind, i) => {
+    const at = openSpot(1500 + i * 600, R - 900, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1200) && g.monsters.every((m) => Math.hypot(m.x - x, m.y - y) > 700));
+    return { kind, x: at.x, y: at.y };
+  });
   // the star system's lairs: the first monsters move in (a kraken on a moon, a wyrm at
   // the ice planet, hives in the belt's corridor) and ride along
   if (sys) {
