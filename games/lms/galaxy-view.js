@@ -16,6 +16,8 @@ import { BARRIERS, ZONES, STARS, LAYOUTS, SPECIALS, armAngle, ARMS } from './gal
 import { TEAMS } from './rules.js';
 import { dangerOf } from './zones.js';
 import { gateOf, WALLS } from './walls.js';
+import { ruinsOf } from './ancients.js';
+import { STRUCT } from './build.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
 // the stars keep their own colours (game world, not UI)
@@ -155,7 +157,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
       cx.font = `400 14px ${BRAND.font.display}`; cx.fillStyle = C.ink; cx.fillText(nameOf(ps), px, y0);
       cx.font = `400 12px ${BRAND.font.text}`; cx.fillStyle = C['ink-muted']; cx.fillText(about(ps), px, y0 + 16); cx.fillText(lanesFromHome(picked), px, y0 + 31);
       const dz = isKnown(picked) ? dangerOf(ps) : ''; if (dz) { cx.fillStyle = C['mood-amber']; cx.fillText(dz, px, y0 + 46); }
-      const gt = isKnown(picked) ? gateText(picked) : ''; if (gt) { cx.fillStyle = C['mood-sky']; cx.fillText(gt, px, y0 + (dz ? 61 : 46)); } }   // step 3: what its zone holds; 3b: a gate
+      const gt = isKnown(picked) ? gateText(picked) : ''; if (gt) { cx.fillStyle = C['mood-sky']; cx.fillText(gt, px, y0 + (dz ? 61 : 46)); }
+      const rt = isKnown(picked) ? ruinText(picked) : ''; if (rt) { cx.fillStyle = C['mood-lilac']; cx.fillText(rt, px, y0 + 46 + (dz ? 15 : 0) + (gt ? 15 : 0)); } }   // step 3: what its zone holds; 3b: a gate
     if (ver) {   // under the minimap, right-aligned, in two short lines: clear of the skills and the chat (Phex's phone)
       const mm = document.getElementById('minimap')?.getBoundingClientRect(), parts = ver.split(' · '), x = mm?.width ? mm.right : W - 8, y = mm?.width ? mm.bottom + 16 : 20;
       cx.font = `400 10px ${BRAND.font.text}`; cx.textAlign = 'right'; cx.fillStyle = C['mood-amber']; cx.globalAlpha = 0.7;
@@ -174,7 +177,9 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   function draw(now) { render(now); if (isOpen) raf = requestAnimationFrame(draw); }
   // what a system is, for the line under its name on the map
   // a gate system: which wall, and how it opens (walls.js)
-  const gateText = (i) => { const w = gateOf(gal, i); if (!w) return ''; return opened?.has(w) ? `${WALLS[w].name} gate · open for your team` : `${WALLS[w].name} gate · ${w === 'veil' ? 'build a veil anchor here' : w === 'warden' ? 'beat its Warden' : 'the ancient gate (comes with the core)'}`; };
+  const gateText = (i) => { const w = gateOf(gal, i); if (!w) return ''; return opened?.has(w) ? `${WALLS[w].name} gate · open for your team` : `${WALLS[w].name} gate · ${w === 'veil' ? 'build a veil anchor here' : w === 'warden' ? 'beat its Warden' : 'repair its ancient gate'}`; };
+  // the core's ruins (ancients.js), step 4a
+  const ruinText = (i) => { const r = ruinsOf(gal, i); return r.length ? `Ruins: ${r.map((k) => STRUCT[k].name.toLowerCase()).join(', ')} · repair them with crystal and antimatter` : ''; };
   const nameOf = (s) => (isKnown(s.id) ? s.name : 'Unknown system');
   const about = (s) => !isKnown(s.id) ? `${ZONE_NAME[s.zone]} · not found yet: jump there to find it` : s.heart ? 'The middle of the galaxy' : [STARS[s.star].name, LAYOUTS[s.layout].name, ZONE_NAME[s.zone], s.special && SPECIALS[s.special].name, s.landing && 'landing'].filter(Boolean).join(' · ');
   const lanesFromHome = (i) => (i === here ? (i === home ? 'Your home' : 'You are here') : here === home ? `${gal.path(home, i).length - 1} lanes from home` : `${gal.path(here, i).length - 1} lanes from here`);
@@ -199,7 +204,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     version(t) { ver = t; },
     get ver() { return ver; },
     // what the map says under the picked system (drawn on the canvas, no card)
-    get caption() { if (picked < 0) return null; const s = gal.systems[picked]; return { gate: isKnown(s.id) ? gateText(s.id) : '', danger: isKnown(s.id) ? dangerOf(s) : '', name: nameOf(s), about: about(s), lanes: lanesFromHome(picked) }; },
+    get caption() { if (picked < 0) return null; const s = gal.systems[picked]; return { gate: isKnown(s.id) ? gateText(s.id) : '', ruins: isKnown(s.id) ? ruinText(s.id) : '', danger: isKnown(s.id) ? dangerOf(s) : '', name: nameOf(s), about: about(s), lanes: lanesFromHome(picked) }; },
     goHome() { const s = gal.systems[home]; fly(s.x, s.y, Math.max(cam.z, 6)); pick(home); },
     whole() { fly(0, 0, 1); },
     showRoute() { if (picked >= 0 && picked !== here) route = gal.path(here, picked); return route; },

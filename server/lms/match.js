@@ -275,6 +275,17 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   function openings(m) {
     const opens = [];
     for (const s of m.g.structs) if (s.kind === 'anchor' && s.built) opens.push([s.team, 'veil', m.g.P(s.owner)?.name]);
+    // the core (ancients.js): a repaired ancient gate opens the gravity rift; a repaired beacon shows the team every core system
+    for (const s of m.g.structs) if (s.kind === 'gateway' && s.built) opens.push([s.team, 'rift', m.g.P(s.owner)?.name]);
+    m.lit ??= new Set();   // beacons already shining (the server's own mark, not the rules')
+    for (const s of m.g.structs) if (s.kind === 'beacon' && s.built && !m.lit.has(s.id)) {
+      m.lit.add(s.id);
+      const by = m.g.P(s.owner)?.name ?? null;
+      for (const c of gx.gal.systems) if (c.zone === 'core' && gx.find(s.team, c.id, by)) {
+        const text = JSON.stringify({ t: 'found', sys: c.id, team: s.team, by, beacon: true });
+        for (const x of systems()) x.send(text);
+      }
+    }
     const wins = m.g.wardenWins;
     for (let i = m.wardensSeen ?? 0; i < wins.length; i++) for (const t of wins[i].teams) opens.push([t, 'warden', null]);
     m.wardensSeen = wins.length;

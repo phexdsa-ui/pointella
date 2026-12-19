@@ -283,3 +283,31 @@ test('the walls: shut inward per team out of exploring, opened by a veil anchor 
   assert.deepEqual(open.galaxy.shut(team, home, gal.systems.findIndex((s) => s.heart)), []);
   assert.deepEqual(crossing(gal, home, gal.systems.findIndex((s) => s.heart)), ['veil', 'warden', 'rift']);
 });
+
+test('the core: a repaired ancient gate opens the rift for its team, a repaired beacon shows it every core system', async () => {
+  const { crossing } = await import('../../games/lms/walls.js');
+  const { ruinsOf } = await import('../../games/lms/ancients.js');
+  const lobby = createLobby({ seed: () => 5, explore: false });
+  const ann = phone(lobby, { name: 'Ann' });
+  run(lobby, 0.5);
+  const m = lobby.matches[0], team = m.g.P(ann.pid).team;
+  const landing = gal.systems.find((s) => s.landing), field = gal.near[landing.id].find((j) => gal.systems[j].zone === 'core' && !gal.systems[j].landing);
+  const inner = gal.near[landing.id].find((j) => gal.systems[j].zone === 'inner');
+  assert.deepEqual(crossing(gal, inner, landing.id), [], 'a landing is on the rift\'s outer bank: you reach it to repair its gate');
+  assert.deepEqual(crossing(gal, landing.id, field), ['rift'], 'the rift stops the way on into the core');
+  assert.deepEqual(ruinsOf(gal, landing.id), ['gateway', 'bastion']);
+  // as if repaired (the repair itself is the rules', tested in test-lms-core.html)
+  m.g.structs.push({ id: 9001, kind: 'gateway', team, owner: ann.pid, x: 0, y: 0, hp: 2000, built: true });
+  run(lobby, 0.3);
+  assert.deepEqual([ann.last('opened').wall, ann.last('opened').team, ann.last('opened').by], ['rift', team, 'Ann']);
+  assert.deepEqual(lobby.galaxy.shut(team, landing.id, field), [], 'the rift is open for the team');
+  const core = gal.systems.filter((s) => s.zone === 'core').map((s) => s.id);
+  const n0 = ann.got.filter((x) => x.t === 'found').length;
+  m.g.structs.push({ id: 9002, kind: 'beacon', team, owner: ann.pid, x: 500, y: 0, hp: 1200, built: true });
+  run(lobby, 0.3);
+  assert.ok(core.every((id) => lobby.galaxy.foundOf(team).includes(id)), 'every core system found for the team');
+  assert.equal(ann.got.filter((x) => x.t === 'found').length - n0, core.length, 'and the team hears each one');
+  run(lobby, 0.3);
+  assert.equal(ann.got.filter((x) => x.t === 'found').length - n0, core.length, 'once');
+  assert.ok(!lobby.galaxy.foundOf((team + 1) % 4).includes(core[0]), 'not for the other teams');
+});

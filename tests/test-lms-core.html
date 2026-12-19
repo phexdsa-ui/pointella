@@ -1,0 +1,145 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing galaxy core test</title>
+<!--
+  The chill galaxy, step 4a (docs/lms/galaxy.md › The core): the ancient structures in the core's ruins
+  (games/lms/ancients.js, build.js): an ancient gate and a bastion at each landing, forges, beacons and
+  bastions in the ruin field; repaired on their ruin (a convoy brings the cost, then the repair takes its
+  time); a forge makes antimatter, a bastion's guns help. The server side (the gate opens the rift, the
+  beacon shows the core) is in server/test/galaxy.test.js. Then the page: the map names the ruins, the
+  build ring in a landing offers the repair and starts it on the ruin.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  iframe { width: 800px; height: 400px; border: 0; display: block; position: fixed; top: 0; left: 0; z-index: 1; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 408px 0 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createGame, RULES_VERSION } from '../games/lms/rules.js';
+import { buildGalaxy } from '../games/lms/galaxy.js';
+import { ruinsOf, ANCIENT_IDS } from '../games/lms/ancients.js';
+import { crossing, gateOf } from '../games/lms/walls.js';
+import { STRUCT } from '../games/lms/build.js';
+import { sum } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+const gal = buildGalaxy(1);
+const world = (s) => createGame({ seed: s.seed, teamSize: 10, mode: 'chill', galaxy: { gal, here: s.id } });
+const run = (g, s) => { for (let i = 0; i < Math.round(s / 0.05); i++) g.step(0.05); };
+const rich = (p) => Object.assign(p, { ore: 1e4, ice: 1e4, gas: 1e4, energy: 1e4, crystal: 1e3, antimatter: 1e3 });
+const landing = gal.systems.find((s) => s.landing);
+const ofKind = (k) => gal.systems.find((s) => !s.landing && ruinsOf(gal, s.id).includes(k));
+
+try {
+  section('the ruins (ancients.js)');
+  check('RULES_VERSION is 16 (the core\'s ancient structures)', RULES_VERSION === 16);
+  const n = {}; for (const s of gal.systems) for (const k of ruinsOf(gal, s.id)) n[k] = (n[k] ?? 0) + 1;
+  check('the plan\'s ruins: 4 ancient gates, 4 forges, 3 beacons, 10 bastions (one at each landing, 6 in the field)', n.gateway === 4 && n.forge === 4 && n.beacon === 3 && n.bastion === 10, JSON.stringify(n));
+  check('every landing holds an ancient gate and a bastion', gal.systems.filter((s) => s.landing).every((s) => ruinsOf(gal, s.id).join() === 'gateway,bastion'));
+  check('ruins only in the core, none at the Heart (it comes with the vault)', gal.systems.every((s) => s.zone === 'core' || !ruinsOf(gal, s.id).length) && !ruinsOf(gal, gal.systems.find((s) => s.heart).id).length);
+  check('the same galaxy, the same ruins', JSON.stringify(gal.systems.map((s) => ruinsOf(gal, s.id))) === JSON.stringify(buildGalaxy(1).systems.map((s) => ruinsOf(gal, s.id))));
+  const inner = gal.near[landing.id].find((j) => gal.systems[j].zone === 'inner'), field = gal.near[landing.id].find((j) => gal.systems[j].zone === 'core' && !gal.systems[j].landing);
+  check('a landing is on the rift\'s outer bank: reached without crossing it, the way on into the core crosses it', crossing(gal, inner, landing.id).length === 0 && crossing(gal, landing.id, field).join() === 'rift' && gateOf(gal, landing.id) === 'rift');
+  const g0 = world(landing);
+  check('a landing\'s world has its two ruins, out in the open', g0.ruins.map((r) => r.kind).join() === 'gateway,bastion' && g0.ruins.every((r) => Math.hypot(r.x, r.y) > 1000));
+  check('no ruins outside the core, nor without the galaxy', world(gal.systems[gal.homes[0]]).ruins.length === 0 && createGame({ seed: landing.seed, teamSize: 10, mode: 'chill' }).ruins.length === 0);
+
+  section('repairing an ancient gate');
+  {
+    const g = world(landing); g.seat(0, 'Ann'); g.seat(10, 'Bob'); g.pirateAt = 1e12;   // no raids in the way
+    const p = rich(g.P(0)), q = rich(g.P(10)), ru = g.ruins.find((r) => r.kind === 'gateway');
+    check('away from its ruin: refused', /on its ruin/.test(g.bld.spot(0, 'gateway', ru.x + 1500, ru.y).why ?? ''));
+    check('an ancient kind with no ruin here: refused', /no ancient forge ruin/.test(g.bld.spot(0, 'forge', ru.x, ru.y).why ?? ''));
+    const cmd0 = g.bld.limits(p.team).cmdUsed, cry0 = p.crystal;
+    const r = g.build(0, 'gateway', ru.x + 60, ru.y - 40);
+    const s = g.structs.find((x) => x.kind === 'gateway');
+    check('near its ruin: the repair starts right on the ruin', r.ok && s.x === ru.x && s.y === ru.y);
+    check('you pay its cost: crystal and antimatter too', p.crystal === cry0 - STRUCT.gateway.cost.crystal && STRUCT.gateway.cost.antimatter > 0);
+    check('an ancient one does not take command', g.bld.limits(p.team).cmdUsed === cmd0);
+    check('the other team can\'t take the same ruin', /is taken/.test(g.bld.spot(10, 'gateway', ru.x, ru.y).why ?? ''));
+    let ev = null;
+    for (let k = 0; k < 20 * 600 && !ev; k++) { g.step(0.05); ev = g.events.find((e) => e.type === 'repairing'); g.events.length = 0; }
+    check('the convoy brings it, then the repair takes its time (6 h of the system\'s clock)', !!ev && !s.built && Math.abs(s.fixAt - g.T - STRUCT.gateway.fix) < 1 && STRUCT.gateway.fix === 6 * 3600);
+    const h = world(landing); h.load(JSON.parse(JSON.stringify(g.save())));
+    check('a save keeps the repair under way', h.structs.find((x) => x.kind === 'gateway').fixAt === s.fixAt && sum(h) === sum(g));
+    s.fixAt = g.T + 1;   // skip the wait
+    let done = null;
+    for (let k = 0; k < 60 && !done; k++) { g.step(0.05); done = g.events.find((e) => e.type === 'repaired'); g.events.length = 0; }
+    check('repaired: it stands, in the team\'s colour', !!done && s.built && s.fixAt === null && done.team === p.team);
+  }
+
+  section('what they do');
+  {
+    const g = world(ofKind('forge')); g.seat(0, 'Ann'); g.pirateAt = 1e12;
+    rich(g.P(0));
+    const ru = g.ruins[0];
+    g.build(0, 'forge', ru.x, ru.y);
+    const s = g.structs.find((x) => x.kind === 'forge');
+    for (let k = 0; k < 20 * 600 && s.fixAt == null; k++) g.step(0.05);
+    s.fixAt = g.T; run(g, 0.1);
+    const team = g.P(0).team, a0 = g.banks[team].antimatter;
+    run(g, 100);
+    check('a forge makes antimatter for the team (0.05 a second)', Math.abs(g.banks[team].antimatter - a0 - 5) < 0.5, `${(g.banks[team].antimatter - a0).toFixed(2)}`);
+  }
+  {
+    const g = world(landing); g.seat(0, 'Ann'); g.pirateAt = 1e12;
+    const ru = g.ruins.find((r) => r.kind === 'bastion');
+    g.structs.push({ id: 9e5, kind: 'bastion', team: g.P(0).team, owner: 0, x: ru.x, y: ru.y, hp: STRUCT.bastion.hp, built: true });
+    const m = { x: ru.x + 800, y: ru.y };
+    const f = { owner: 0 };
+    check('a bastion\'s guns help your fleets against a monster near it (more than a turret)', Math.abs(g.bld.turretHit(m, [f], 1) - STRUCT.bastion.dps) < 1e-9 && STRUCT.bastion.dps > STRUCT.turret.dps);
+    check('…not against one far off', g.bld.turretHit({ x: ru.x + 3000, y: ru.y }, [f], 1) === 0);
+  }
+
+  section('the page (?galaxy, offline)');
+  {
+    const frame = document.createElement('iframe');
+    frame.src = '../games/lms.html?test&galaxy';
+    document.body.append(frame);
+    await until(() => frame.contentWindow?.__lms?.galView?.isOpen, 15000);
+    const w = frame.contentWindow, d = frame.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
+    safeCapture(w);
+    L.galView.pick(landing.id);
+    check('the map names a landing\'s ruins', /^Ruins: ancient gate, ancient bastion/.test(L.galView.caption.ruins), JSON.stringify(L.galView.caption));
+    check('…and says the rift opens by repairing its ancient gate', /^Gravity rift gate · repair its ancient gate/.test(L.galView.caption.gate));
+    L.galView.pick(gal.homes[0]);
+    check('…no ruins line out on the rim', L.galView.caption.ruins === '');
+    L.galView.pick(landing.id);
+    await tap($('gk-visit'));
+    await until(() => L.g.ruins?.length === 2, 8000);
+    const g = L.g, me = rich(g.P(0)), ru = g.ruins.find((r) => r.kind === 'gateway');
+    g.pirateAt = 1e12;
+    L.speed = 0;
+    const btn = $('sk-build'), ringBox = $('bring');
+    L.view.cam.x = ru.x; L.view.cam.y = ru.y; L.view.cam.z = 0.3;
+    await wait(300);
+    await tap(btn);
+    btn.focus(); btn.blur();
+    const at = L.view.toScreen(ru.x + 40, ru.y);
+    await tap($('map'), { at: { x: at.x, y: at.y } });
+    await until(() => !ringBox.hidden, 2000);
+    const kinds = [...ringBox.querySelectorAll('.pt-disc[data-kind]')].map((b) => b.dataset.kind);
+    check('in a landing the build ring offers its two repairs, not the other ancient kinds', kinds.includes('gateway') && kinds.includes('bastion') && !kinds.includes('forge') && !kinds.includes('beacon'), kinds.join());
+    check('…with its dot icon and its cost, crystal included', ringBox.querySelector('[data-kind=gateway]').dataset.icon === 'st-gateway' && /60/.test(ringBox.querySelector('[data-kind=gateway] .cost').textContent));
+    await tap(ringBox.querySelector('[data-kind=gateway]')); await wait(150);
+    await tap(ringBox.querySelector('.mid'));
+    await until(() => g.structs.some((s) => s.kind === 'gateway'), 2000);
+    const s = g.structs.find((x) => x.kind === 'gateway');
+    check('pressing the middle starts the repair on the ruin', !!s && s.x === ru.x && s.y === ru.y && /repair takes 6 h/.test($('hintText').textContent), $('hintText').textContent);
+    L.speed = 1;
+    check('no errors in that page', !(w.caught ?? []).length, JSON.stringify(w.caught ?? []));
+    frame.remove();
+  }
+} catch (e) {
+  check(`no exception (${e.message})`, false, e.stack);
+}
+restore();
+t.done();
+</script>

@@ -28,6 +28,12 @@ export const STRUCT = Object.freeze({
   shipyard: Object.freeze({ name: 'Shipyard', cost: Object.freeze({ ore: 150, ice: 40, gas: 20 }), hp: 400, r: 70, log: 2, about: 'more logistics: more convoys and drones at once' }),
   // the galaxy (walls.js): only in a gate system of the rim; built, it opens the ion veil for your team
   anchor: Object.freeze({ name: 'Veil anchor', cost: Object.freeze({ ore: 300, ice: 120, gas: 60, energy: 200 }), hp: 800, r: 80, gate: 'veil', about: 'opens the ion veil for your team: only in a gate system on the rim' }),
+  // the core (ancients.js): repaired on their ruins, not built anywhere; a convoy brings the cost, then the repair
+  // takes its time (fix, seconds of the system's clock); they don't count against command (all choices)
+  gateway: Object.freeze({ name: 'Ancient gate', cost: Object.freeze({ ore: 400, crystal: 60, antimatter: 30, energy: 300 }), hp: 2000, r: 110, ruin: true, fix: 6 * 3600, about: 'repaired, it opens the gravity rift for your team' }),
+  forge: Object.freeze({ name: 'Ancient forge', cost: Object.freeze({ ore: 300, crystal: 40, antimatter: 20 }), hp: 1500, r: 95, ruin: true, fix: 2 * 3600, make: 0.05, about: 'repaired, it makes antimatter for your team' }),
+  beacon: Object.freeze({ name: 'Ancient beacon', cost: Object.freeze({ ore: 200, crystal: 50, energy: 200 }), hp: 1200, r: 85, ruin: true, fix: 3600, about: 'repaired, it shows your team every system of the core' }),
+  bastion: Object.freeze({ name: 'Ancient bastion', cost: Object.freeze({ ore: 500, ice: 200, crystal: 30 }), hp: 3000, r: 100, ruin: true, fix: 2 * 3600, range: 1400, dps: 20, about: 'repaired, its guns help your fleets against monsters and pirates near it' }),
 });
 export const STRUCT_IDS = Object.freeze(Object.keys(STRUCT));
 export const BUILD = Object.freeze({
@@ -55,7 +61,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       const built = teamOf(t);
       return {
         cmd: BUILD.cmd + built.reduce((n, s) => n + (S(s).cmd ?? 0), 0),
-        cmdUsed: teamOf(t, false).length,
+        cmdUsed: teamOf(t, false).filter((s) => !S(s).ruin).length,
         log: BUILD.log + built.reduce((n, s) => n + (S(s).log ?? 0), 0),
         logUsed: g.haulers.filter((h) => h.team === t).length,
       };
@@ -67,6 +73,13 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       if (K.one && g.structs.some((s) => s.team === p.team && s.kind === kind)) return { why: `your team has its ${K.name.toLowerCase()}` };
       if (K.gate && g.gate !== K.gate) return { why: `only in a gate system on the rim (one with a lane through the ion veil)` };
       if (K.gate && g.structs.some((s) => s.team === p.team && s.kind === kind)) return { why: `your team has a ${K.name.toLowerCase()} here` };
+      if (K.ruin) {   // on its ruin: the nearest one of that kind, if no one is repairing it already
+        const ru = (g.ruins ?? []).filter((r) => r.kind === kind).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+        if (!ru) return { why: `no ${K.name.toLowerCase()} ruin in this system` };
+        if (Math.hypot(ru.x - x, ru.y - y) > K.r + 300) return { why: `on its ruin: touch the ${K.name.toLowerCase()} ruin` };
+        if (g.structs.some((s) => s.kind === kind && s.x === ru.x && s.y === ru.y)) return { why: `the ${K.name.toLowerCase()} is taken` };
+        return { ruin: ru };
+      }
       if (Math.hypot(x, y) > R - 200) return { why: 'too close to the edge' };
       if (kind !== 'drill' && (sys.busy(x, y) || g.inRock(x, y, K.r + 30))) return { why: 'not on rocks or the sun' };   // a drill sits on its asteroid
       if (g.inZone(x, y)) return { why: 'not in a no-teleport ring' };
@@ -93,6 +106,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       const bank = K.one ? g.banks[p.team] : p, whose = K.one ? 'your team has' : 'you have';
       for (const [k, n] of Object.entries(K.cost)) if (bank[k] < n) return no(`needs ${fmt(K.cost)} (${whose} ${Math.floor(bank[k])} ${k})`);
       for (const [k, n] of Object.entries(K.cost)) bank[k] -= n;
+      if (at.ruin) { x = at.ruin.x; y = at.ruin.y; }
       const s = { id: newId(), kind, team: p.team, owner: pid, x, y, hp: K.hp, built: false };
       if (at.dep) { s.dep = at.dep.id; s.dx = x - at.dep.x; s.dy = y - at.dep.y; s.store = 0; s.drone = null; }
       g.structs.push(s);
@@ -116,7 +130,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
     turretHit(m, units, dt) {
       let hit = 0;
       const teams = new Set(units.map((u) => g.P(u.owner).team));
-      for (const s of g.structs) if (s.kind === 'turret' && s.built && teams.has(s.team) && Math.hypot(s.x - m.x, s.y - m.y) < STRUCT.turret.range) { hit += STRUCT.turret.dps * dt; s.shot = m.id; }
+      for (const s of g.structs) if ((s.kind === 'turret' || s.kind === 'bastion') && s.built && teams.has(s.team) && Math.hypot(s.x - m.x, s.y - m.y) < S(s).range) { hit += S(s).dps * dt; s.shot = m.id; }
       return hit;
     },
     tick(dt) {
@@ -129,7 +143,8 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
         const dx = to.x - h.x, dy = to.y - h.y, d = Math.hypot(dx, dy), v = (h.kind === 'convoy' ? BUILD.convoy : BUILD.drone) * dt;
         if (d > v + 40) { h.x += dx / d * v; h.y += dy / d * v; h.hx = dx / d; h.hy = dy / d; continue; }
         g.haulers.splice(g.haulers.indexOf(h), 1);
-        if (h.kind === 'convoy') { to.built = true; ev({ type: 'built', sid: to.id, pid: h.owner, team: h.team, kind: to.kind, x: to.x, y: to.y }); }
+        if (h.kind === 'convoy' && S(to).fix) { to.fixAt = g.T + S(to).fix; ev({ type: 'repairing', sid: to.id, pid: h.owner, team: h.team, kind: to.kind, until: to.fixAt, x: to.x, y: to.y }); }
+        else if (h.kind === 'convoy') { to.built = true; ev({ type: 'built', sid: to.id, pid: h.owner, team: h.team, kind: to.kind, x: to.x, y: to.y }); }
         else {
           for (const [k, n] of Object.entries(h.load)) g.eco.earn(g.P(h.owner), k, n);
           const dr = byId(h.from); if (dr) dr.drone = null;
@@ -137,10 +152,12 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
         }
       }
       for (const s of g.structs) {
+        if (!s.built && s.fixAt != null && g.T >= s.fixAt) { s.built = true; s.fixAt = null; ev({ type: 'repaired', sid: s.id, pid: s.owner, team: s.team, kind: s.kind, x: s.x, y: s.y }); }
         if (!s.built) continue;
         // what a structure makes is its builder's earnings (a tenth to the team); the station's go to the team
         const K = S(s), p = g.P(s.owner), earn = (k, n) => (K.one ? (g.banks[s.team][k] += n) : g.eco.earn(p, k, n));
         if (s.kind === 'solar') earn('energy', K.energy * dt);
+        if (s.kind === 'forge') g.banks[s.team].antimatter += K.make * dt;   // the team's (choice)
         if (s.kind === 'reactor' && p.gas >= K.burn * dt && p.energy < ECO.energyMax) { p.gas -= K.burn * dt; earn('energy', K.energy * dt); }
         if (s.kind === 'drill') {
           const d = g.eco.dep(s.dep);

@@ -125,5 +125,6 @@ in the pull request that closes it.
   (newcomer team, clock stops while asleep, 24 awake systems, mint people rings,
   jump cost once exploring ends, discovery per team and its looks).
 - Last Man Standing planets ([lms/planets.md](lms/planets.md)): selecting planets, the suppression network and upgrades are a draft waiting on Phex (four open questions there). The lair guard is built but not tried on a phone.
-- Last Man Standing galaxy zones (step 3a): crystal and antimatter buy nothing yet; the zone numbers are choices for Phex; not tried on a phone.
-- Last Man Standing galaxy walls (step 3b): the rift stays shut until the ancient gate (step 4); the Warden is a tougher watcher with no model of its own; no Team help ask at a shut crossing yet; anchor cost and Warden toughness are choices for Phex; not tried on a phone, and walls only stop anyone once the exploration phase ends.
+- Last Man Standing galaxy zones (step 3a): the zone numbers are choices for Phex; not tried on a phone.
+- Last Man Standing galaxy walls (step 3b): the Warden is a tougher watcher with no model of its own; no Team help ask at a shut crossing yet; anchor cost and Warden toughness are choices for Phex; not tried on a phone, and walls only stop anyone once the exploration phase ends.
+- Last Man Standing galaxy core (step 4a): ancient structure costs, repair times (gate 6 h, not the plan's days) and effects are choices for Phex; no team battles, relic parts, fortresses, Heart, threat or vault yet; not tried on a phone.

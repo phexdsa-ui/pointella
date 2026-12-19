@@ -17,13 +17,22 @@ import { RES_COLOUR } from './eco-view.js';
 
 const C = BRAND.color;
 const TAU = Math.PI * 2;
-export const KIND_COLOUR = Object.freeze({ station: C['mood-sky'], solar: C['mood-amber'], reactor: C['mood-coral'], turret: C['mood-rose'] ?? C['mood-coral'], drill: C['mood-amber'], portal: C['mood-lilac'], shipyard: C['mood-mint'], anchor: C['mood-sky'] });
-export const KIND_MARK = Object.freeze({ station: '◉', solar: '☀', reactor: '⚛', turret: '✦', drill: '⛏', portal: '◎', shipyard: '⚓', anchor: '⚑' });
+export const KIND_COLOUR = Object.freeze({ station: C['mood-sky'], solar: C['mood-amber'], reactor: C['mood-coral'], turret: C['mood-rose'] ?? C['mood-coral'], drill: C['mood-amber'], portal: C['mood-lilac'], shipyard: C['mood-mint'], anchor: C['mood-sky'], gateway: C['mood-lilac'], forge: C['mood-rose'] ?? C['mood-coral'], beacon: C['mood-amber'], bastion: C['mood-mint'] });
+export const KIND_MARK = Object.freeze({ station: '◉', solar: '☀', reactor: '⚛', turret: '✦', drill: '⛏', portal: '◎', shipyard: '⚓', anchor: '⚑', gateway: '⛩', forge: '⚒', beacon: '✺', bastion: '⛨' });
 const dotP = (g, x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); };
 const teamCol = (t) => TEAMS[t]?.color ?? C.dot;
 
 export function drawStructs(g, game, v) {
   const { S, z, t, W, H } = v;
+  // the core's ruins (ancients.js): broken rings of grey dots, a dim mark of what they were; gone once a team works on one
+  for (const ru of game.ruins ?? []) {
+    if ((game.structs ?? []).some((s) => s.kind === ru.kind && s.x === ru.x && s.y === ru.y)) continue;
+    const K = STRUCT[ru.kind], [x, y] = S(ru.x, ru.y), r = Math.max(6, K.r * z);
+    if (x < -r - 40 || y < -r - 40 || x > W + r + 40 || y > H + r + 40) continue;
+    for (let i = 0; i < 28; i++) { if (i % 7 === 3 || i % 11 === 5) continue; const a = i / 28 * TAU, rr = r * (1 + 0.08 * Math.sin(i * 2.3));
+      g.fillStyle = 'rgba(159,176,212,0.5)'; g.beginPath(); dotP(g, x + Math.cos(a) * rr, y + Math.sin(a) * rr, Math.max(1, r * 0.06)); g.fill(); }
+    g.fillStyle = KIND_COLOUR[ru.kind]; g.globalAlpha = 0.35 + 0.15 * Math.sin(t * 1.5); g.beginPath(); dotP(g, x, y, Math.max(2, r * 0.22)); g.fill(); g.globalAlpha = 1;
+  }
   for (const s of game.structs ?? []) {
     const K = STRUCT[s.kind], [x, y] = S(s.x, s.y), r = Math.max(5, K.r * z);
     if (x < -r - 40 || y < -r - 40 || x > W + r + 40 || y > H + r + 40) continue;
@@ -36,6 +45,10 @@ export function drawStructs(g, game, v) {
         g.beginPath(); dotP(g, x + Math.cos(a) * r, y + Math.sin(a) * r, Math.max(1, r * 0.07)); g.fill();
       }
       g.fillStyle = kc; g.globalAlpha = 0.5; g.beginPath(); dotP(g, x, y, Math.max(1.5, r * 0.18)); g.fill(); g.globalAlpha = 1;
+      if (s.fixAt != null && K.fix) {   // an ancient one under repair: how far, as dots in the team's colour
+        const m = 24, done = Math.max(0, Math.min(1, 1 - (s.fixAt - game.T) / K.fix));
+        for (let i = 0; i < Math.round(m * done); i++) { const a = -Math.PI / 2 + i / m * TAU; g.fillStyle = tc; g.beginPath(); dotP(g, x + Math.cos(a) * r * 1.25, y + Math.sin(a) * r * 1.25, Math.max(1, r * 0.06)); g.fill(); }
+      }
       continue;
     }
     // built: a lit disc in the team's colour, a ring of kind-coloured dots, a mood dot in the middle
@@ -52,15 +65,15 @@ export function drawStructs(g, game, v) {
       const m = 10;
       for (let i = 0; i < m * Math.min(1, s.store / STRUCT.drill.store); i++) { const a = -Math.PI / 2 + i / m * Math.PI; g.fillStyle = RES_COLOUR.ore; g.beginPath(); dotP(g, x + Math.cos(a) * r * 1.3, y + Math.sin(a) * r * 1.3, Math.max(1, r * 0.06)); g.fill(); }
     }
-    if (s.kind === 'turret' && s.shot != null) {   // firing at a monster: a line of dots
+    if ((s.kind === 'turret' || s.kind === 'bastion') && s.shot != null) {   // firing at a monster: a line of dots
       const m = game.M?.(s.shot);
-      if (m?.alive && Math.hypot(m.x - s.x, m.y - s.y) < STRUCT.turret.range) {
+      if (m?.alive && Math.hypot(m.x - s.x, m.y - s.y) < K.range) {
         const [mx, my] = S(m.x, m.y);
         for (let i = 0; i < 6; i++) { const k = (t * 2 + i / 6) % 1; g.fillStyle = kc; g.beginPath(); dotP(g, x + (mx - x) * k, y + (my - y) * k, Math.max(1, 5 * z)); g.fill(); }
       }
       s.shot = null;
     }
-    if (s.kind === 'turret' && s.shotP != null) {   // firing at a pirate
+    if ((s.kind === 'turret' || s.kind === 'bastion') && s.shotP != null) {   // firing at a pirate
       const p = game.pir?.p(s.shotP);
       if (p) { const [px, py] = S(p.x, p.y); for (let i = 0; i < 6; i++) { const k = (t * 2.5 + i / 6) % 1; g.fillStyle = kc; g.beginPath(); dotP(g, x + (px - x) * k, y + (py - y) * k, Math.max(1, 5 * z)); g.fill(); } }
       s.shotP = null;
@@ -106,8 +119,8 @@ export function drawPirates(g, game, v) {
 
 const costText = (c) => Object.entries(c).map(([k, n]) => `<i style="color:${RES_COLOUR[k]}">●</i>${n}`).join(' ');
 // gate: the system's gate (g.gate): a kind that needs one shows only there
-export function buildPills(p, bank, gate = null) {
-  return STRUCT_IDS.filter((k) => !STRUCT[k].gate || STRUCT[k].gate === gate).map((k) => {
+export function buildPills(p, bank, gate = null, ruins = []) {
+  return STRUCT_IDS.filter((k) => (!STRUCT[k].gate || STRUCT[k].gate === gate) && (!STRUCT[k].ruin || ruins.some((r) => r.kind === k))).map((k) => {
     const K = STRUCT[k], from = K.one ? bank : p, can = Object.entries(K.cost).every(([r, n]) => (from[r] ?? 0) >= n);
     return `<button class="pt-chip bk${can ? '' : ' short'}" data-kind="${k}" title="${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}"><b style="color:${KIND_COLOUR[k]}">${KIND_MARK[k]}</b> ${K.name} <small>${costText(K.cost)}</small></button>`;
   }).join('');
