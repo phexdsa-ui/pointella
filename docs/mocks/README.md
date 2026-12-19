@@ -89,8 +89,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   [galaxy-guards-swarm.jpg](lms/galaxy-guards-swarm.jpg): the vault's guards
   and swarms (Phex: "yes all"). As built (step 1):
   [galaxy-live.jpg](lms/galaxy-live.jpg) ([../lms/galaxy.md](../lms/galaxy.md)).
-- [built-overview.jpg](lms/built-overview.jpg): draft of the 🏗 page (second
-  mock): one system at a time, Mine / Team, 3D dot models of all twelve
+- [built-overview.jpg](lms/built-overview.jpg): draft of the 🏗 page (third
+  mock): one system at a time, Mine / Team tabs, keys with dot icons, 3D dot models of all twelve
   structures, actions, Watch and Jump
   ([../lms/built.md](../lms/built.md)); live mock:
   [Built across the galaxy](https://claude.ai/artifact/CYpT1i6tupE4ZR6qi83yRU).
