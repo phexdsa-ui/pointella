@@ -1590,7 +1590,7 @@ if (q.has('galaxy')) {
   // the galaxy takes the map's place under the game's own HUD; only the skills switch
   // (Phex: "we want a consistant HUD just switch buttons"), the picked system is told on the map itself
   galView = createGalaxyView(document.body, galaxy, { team: 0, before: $('hud'), onPick: () => galButtons() });
-  const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = 'The galaxy: 400 systems on four arms';
+  const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = 'The galaxy: 440 systems, four islands';
   $('cams').prepend(b); dotIcon(b, 'galaxy');
   const GK = [['gk-home', 'home', 'Your home system'], ['gk-whole', 'whole', 'The whole galaxy'],
     ['gk-route', 'target', 'Route: the lanes from home to the picked system'], ['gk-visit', 'teleport', 'Jump there: play the picked system']];
@@ -1600,7 +1600,7 @@ if (q.has('galaxy')) {
   // different color for insystem view and galaxy map"): in a system it shows the galaxy in lilac, on the galaxy map
   // the star system in amber, ringed amber
   const galToggle = (on) => { b.classList.toggle('on', on); dotIcon(b, on ? 'system' : 'galaxy');
-    b.title = on ? 'Back to your system' : 'The galaxy: 400 systems on four arms'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)); };
+    b.title = on ? 'Back to your system' : 'The galaxy: 440 systems, four islands'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)); };
   // the minimap hides on the galaxy map (Phex: "the minimap makes no sense in the galaxy view"); the side board takes its corner
   const openGal = () => { if (builtView.isOpen) builtToggle(false); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); };
   const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; $('minimap').style.visibility = ''; galToggle(false); };
@@ -1615,7 +1615,7 @@ if (q.has('galaxy')) {
       if (shut.length) { hint(shutWhy(shut[0]), 4000); return; }
       const r = g.jump(ME, s.id); if (!r.ok) { hint(r.why, 3000); return; } closeGal(); hint(`Jumping to ${s.name}…`, 3000); return; }
     galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: s.id, explore: true } }); $('start').hidden = true; g.begin(); running = true; updateTop(); updateSkills();
-    hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.zone === 'core' ? 'in the core' : s.zone === 'inner' ? 'a battle zone' : `${TEAMS[s.arm]?.name ?? 'an'} island`}`); });
+    hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.zone === 'core' ? 'in the core' : s.zone === 'inner' ? 'a battle zone' : s.zone === 'wild' ? `${TEAMS[s.arm]?.name ?? 'a team'}'s wilds` : `${TEAMS[s.arm]?.name ?? 'an'} island`}`); });
   // online: you are where the server says (onStart), seen from your own arm
   galaxyIn = (n) => {
     if (n.gal.seed !== galaxy.seed) hint(`The server plays galaxy ${n.gal.seed}, this page shows ${galaxy.seed}`, 4000);
@@ -1631,7 +1631,7 @@ if (q.has('galaxy')) {
     if (wait) b.dataset.net = 'wait'; else delete b.dataset.net;
     galView.status(wait ? () => { const s = Math.floor((performance.now() - st.since) / 1000), t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
       return s < 120 ? `Offline · waking the galaxy server · ${t}` : `Offline · the galaxy server does not answer, still trying · ${t}`; } : null);
-    b.title = wait ? 'Offline: the galaxy server is waking up. Tap for the galaxy' : galView.isOpen ? 'Back to your system' : 'The galaxy: 400 systems on four arms';
+    b.title = wait ? 'Offline: the galaxy server is waking up. Tap for the galaxy' : galView.isOpen ? 'Back to your system' : 'The galaxy: 440 systems, four islands';
   };
   galHere = galView.home; galView.version(verText); openGal();
   if (SERVER) { autoGalaxy = true; setTimeout(openNet, 400); }   // a moment for a test page to put its made-up socket in

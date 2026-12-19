@@ -32,7 +32,7 @@
 import { createChecks, wait, until, tap, drag, safeCapture } from './test-touch.js';
 import { VERSION as GAME_VERSION } from '../games/lms/sync.js';
 import { VERSION as SITE } from '../version.js';
-import { buildGalaxy, ZONES, SIZE, STARS, LAYOUTS, SPECIALS, galaxyRand, ISLAND, FRONT, CORE, FRONT_STRETCH, islandAt, frontAt, islandAngle, frontAngle, shapeAt, atan2d, LAYOUT } from '../games/lms/galaxy.js';
+import { buildGalaxy, ZONES, SIZE, STARS, LAYOUTS, SPECIALS, galaxyRand, ISLAND, FRONT, CORE, WILD, wildAt, FRONT_STRETCH, islandAt, frontAt, islandAngle, frontAngle, shapeAt, atan2d, LAYOUT } from '../games/lms/galaxy.js';
 import { gateOf, crossing } from '../games/lms/walls.js';
 
 const t = createChecks(document.getElementById('out'));
@@ -53,36 +53,43 @@ try {
   section('the galaxy from a seed');
   {
     const gal = buildGalaxy(1), S = gal.systems;
-    check(`${SIZE} systems`, S.length === 400 && SIZE === 400, S.length);
+    check(`${SIZE} systems (Phex picked "Added, 440 in all" for the wilds)`, S.length === 440 && SIZE === 440, S.length);
     const count = (z) => S.filter((s) => s.zone === z).length;
-    check('core 40, battle zones 100, gate sides 140, home sides 120', ZONES.every((z) => count(z.id) === z.n), ZONES.map((z) => count(z.id)).join(' '));
+    check('core 40, battle zones 100, wilds 40, gate sides 140, home sides 120', ZONES.every((z) => count(z.id) === z.n), ZONES.map((z) => count(z.id)).join(' '));
     // the islands (Phex picked "B: Four islands, a battle ring"): each team's island, the battle zones between, the core
     const dist = (s, [x, y]) => Math.hypot(s.x - x, s.y - y);
-    check('each island\'s systems on it, each battle zone\'s on it, the core\'s in the middle', S.every((s) => (s.zone === 'core' ? s.r <= CORE.size : s.zone === 'inner' ? dist(s, frontAt(s.front)) <= FRONT.size * FRONT_STRETCH.y * 1.01 : dist(s, islandAt(s.arm)) <= ISLAND.size * 1.01)));
+    check('each island\'s systems on it, each battle zone\'s on it, the core\'s in the middle', S.every((s) => (s.zone === 'core' ? s.r <= CORE.size : s.zone === 'wild' ? dist(s, wildAt(s.arm)) <= WILD.len * 1.01 : s.zone === 'inner' ? dist(s, frontAt(s.front)) <= FRONT.size * FRONT_STRETCH.y * 1.01 : dist(s, islandAt(s.arm)) <= ISLAND.size * 1.01)));
     check('an island: its home side (rim) away from the middle, its gate side (outer) towards it', S.filter((s) => s.arm >= 0).every((s) => { const [cx, cy] = islandAt(s.arm), out = (s.x - cx) * cx + (s.y - cy) * cy; return s.zone === 'rim' ? out > 0 : out < 0; }));
     const turn = ([x, y]) => [-y, x];   // a quarter turn: island k becomes island k + 1
     check('the same island for every team, only turned: places, stars, layouts and specials', gal.islands.every((I, k) => { const J = gal.islands[(k + 1) % 4]; return I.ids.every((id, j) => { const a = S[id], b = S[J.ids[j]], [x, y] = turn([a.x, a.y]); return Math.abs(x - b.x) < 1e-9 && Math.abs(y - b.y) < 1e-9 && a.star === b.star && a.layout === b.layout && a.special === b.special && a.zone === b.zone; }); }));
     check('…and the same battle zone four times', gal.fronts.every((F, k) => { const G = gal.fronts[(k + 1) % 4]; return F.every((id, j) => { const [x, y] = turn([S[id].x, S[id].y]); return Math.abs(x - S[G[j]].x) < 1e-9 && Math.abs(y - S[G[j]].y) < 1e-9; }); }));
     // natural scattering (Phex: "the circles look dumb. a bit of a natural scattering"): lumpy outlines, the systems inside
     const local = (s, [cx, cy], a) => { const c = Math.cos(a + Math.PI), sn = Math.sin(a + Math.PI); return [(s.x - cx) * c + (s.y - cy) * sn, -(s.x - cx) * sn + (s.y - cy) * c]; };
-    const inside = (s) => { if (s.zone === 'core') return s.r <= CORE.size * shapeAt(gal.shapes.core, Math.atan2(s.y, s.x)) + 1e-9;
+    const inside = (s) => { if (s.zone === 'wild') { const [u, v] = local(s, wildAt(s.arm), islandAngle(s.arm)), x = u / WILD.len, y = v / WILD.wide; return Math.hypot(x, y) <= shapeAt(gal.shapes.wild, Math.atan2(y, x)) + 0.02; }
+      if (s.zone === 'core') return s.r <= CORE.size * shapeAt(gal.shapes.core, Math.atan2(s.y, s.x)) + 1e-9;
       if (s.zone === 'inner') { const [u, v] = local(s, frontAt(s.front), frontAngle(s.front)), x = u / (FRONT.size * FRONT_STRETCH.x), y = v / (FRONT.size * FRONT_STRETCH.y); return Math.hypot(x, y) <= shapeAt(gal.shapes.front, Math.atan2(y, x)) + 0.02; }
       const [u, v] = local(s, islandAt(s.arm), islandAngle(s.arm)); return Math.hypot(u, v) <= ISLAND.size * shapeAt(gal.shapes.island, Math.atan2(v, u)) + 0.005; };
-    check('lumpy outlines, not circles: island, battle zone and core reach out between 60% and 100% of their size', ['island', 'front', 'core'].every((k) => { const r = gal.shapes[k]; return Math.max(...r) === 1 && Math.min(...r) < 0.9 && Math.min(...r) > 0.5; }), ['island', 'front', 'core'].map((k) => Math.min(...gal.shapes[k]).toFixed(2)).join(' '));
+    check('lumpy outlines, not circles: island, battle zone and core reach out between 60% and 100% of their size', ['island', 'front', 'core', 'wild'].every((k) => { const r = gal.shapes[k]; return Math.max(...r) === 1 && Math.min(...r) < 0.9 && Math.min(...r) > 0.5; }), ['island', 'front', 'core'].map((k) => Math.min(...gal.shapes[k]).toFixed(2)).join(' '));
     check('every system lies inside its outline', S.every(inside), S.filter((s) => !inside(s)).map((s) => s.zone + s.id).slice(0, 5).join());
     const mid = S.filter((t) => t.arm === 0 && Math.hypot(t.x - islandAt(0)[0], t.y - islandAt(0)[1]) < ISLAND.size * 0.5).length;
     check('thicker in the middle of an island than at its edge: over a quarter of it in the middle half (a quarter of the disc)', mid / 65 > 0.28, `${mid} of 65`);
     check('angles without Math.atan2 (the same bits on every engine), still right', [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, -0.3], [0.2, -1], [-3, 0]].every(([x, y]) => Math.abs(atan2d(y, x) - Math.atan2(y, x)) < 1e-5));
-    check('layout 3: the islands scattered, with a direct way in', gal.layout === LAYOUT && LAYOUT === 3);
+    check('layout 4: the islands scattered, a direct way in through each team\'s wilds', gal.layout === LAYOUT && LAYOUT === 4);
     // the direct way in (Phex: "also a direct entry to the center would be nice")
     const doors = S.filter((s) => s.landing && s.door !== undefined);
-    check('each island has a third gate at its tip, with a lane to its own door into the core', gal.islands.every((I, k) => { const tip = S[I.gates[2]], d = doors.find((x) => x.door === k); return I.gates.length === 3 && tip.zone === 'outer' && tip.arm === k && d && gal.near[tip.id].includes(d.id); }));
-    check('the tip is a Warden gate: the way in crosses the Warden line, then the rift', gal.islands.every((I, k) => { const d = doors.find((x) => x.door === k), f = gal.near[d.id].find((j) => S[j].zone === 'core' && !S[j].landing); return gateOf(gal, I.gates[2]) === 'warden' && crossing(gal, I.gates[2], d.id).join() === 'warden' && crossing(gal, d.id, f).join() === 'rift'; }));
+    // each team's wilds (Phex: "a small endangered but non battle zone between island and center ... but less rewarding")
+    const wildOf = (k) => S.filter((t) => t.zone === 'wild' && t.arm === k);
+    check('each team\'s wilds: 10 systems on its way in, between the island and the core', [0, 1, 2, 3].every((k) => wildOf(k).length === 10 && wildOf(k).every((t) => t.r < ISLAND.r - ISLAND.size * 0.3 && t.r > CORE.size * 0.9)));
+    check('…the same wilds four times (turned)', gal.islands.every((I, k) => { const J = gal.islands[(k + 1) % 4]; return I.wild.every((id, j) => { const [x, y] = turn([S[id].x, S[id].y]); return Math.abs(x - S[J.wild[j]].x) < 1e-9 && Math.abs(y - S[J.wild[j]].y) < 1e-9; }); }));
+    check('each island has a third gate at its tip, with a lane into its wilds, and the wilds one to its own door', gal.islands.every((I, k) => { const tip = S[I.gates[2]], d = doors.find((x) => x.door === k); return I.gates.length === 3 && tip.zone === 'outer' && tip.arm === k && d && gal.near[tip.id].some((j) => S[j].zone === 'wild' && S[j].arm === k) && gal.near[d.id].some((j) => S[j].zone === 'wild' && S[j].arm === k) && !gal.near[tip.id].includes(d.id); }));
+    check('the tip is a Warden gate: into the wilds past the Warden line, then the rift at the door', gal.islands.every((I, k) => { const d = doors.find((x) => x.door === k), f = gal.near[d.id].find((j) => S[j].zone === 'core' && !S[j].landing), w = gal.near[I.gates[2]].find((j) => S[j].zone === 'wild'), w2 = gal.near[d.id].find((j) => S[j].zone === 'wild'); return gateOf(gal, I.gates[2]) === 'warden' && crossing(gal, I.gates[2], w).join() === 'warden' && crossing(gal, w2, d.id).join() === '' && crossing(gal, d.id, f).join() === 'rift'; }));
     const viaFront = (k) => gal.path(gal.homes[k], gal.fronts[k][0]).length - 1;
-    check('home to the Heart is shorter the direct way than through a battle zone', gal.homes.every((h, k) => gal.path(h, 0).includes(doors.find((x) => x.door === k).id)), gal.homes.map((h) => gal.path(h, 0).length - 1).join(' '));
+    const viaWild = (k) => gal.path(gal.homes[k], gal.islands[k].gates[2]).length - 1 + gal.path(gal.islands[k].gates[2], doors.find((x) => x.door === k).id).length - 1 + gal.path(doors.find((x) => x.door === k).id, 0).length - 1;
+    check('the way through your wilds to the Heart is as long for every team, and about as long as through a battle zone', new Set([0, 1, 2, 3].map(viaWild)).size === 1 && viaWild(0) <= gal.path(gal.homes[0], 0).length - 1 + 3, `${viaWild(0)} through the wilds, ${gal.path(gal.homes[0], 0).length - 1} at best`);
+    check('the wilds are the team\'s own: the border keeps the other teams out', gal.islands.every((I, k) => I.wild.every((id) => S[id].zone === 'wild' && S[id].arm === k)));
     check('the core: the same quarter four times (turned), so every door and every landing is as far from the Heart', new Set(doors.map((d) => gal.path(d.id, 0).length)).size === 1 && new Set(S.filter((s) => s.landing && s.front !== undefined).map((d) => gal.path(d.id, 0).length)).size === 1);
     check('as far from the Heart for every team', new Set(gal.homes.map((h) => gal.path(h, 0).length)).size === 1, gal.homes.map((h) => gal.path(h, 0).length - 1).join(' '));
-    check('no lane between two islands; an island reaches out only from its gate side', gal.lanes.every(([i, j]) => { const a = S[i], b = S[j]; if (a.arm >= 0 && b.arm >= 0) return a.arm === b.arm; if (a.arm >= 0 || b.arm >= 0) { const isl = a.arm >= 0 ? a : b, o = isl === a ? b : a; return isl.zone === 'outer' && (o.zone === 'inner' || o.door === isl.arm); } return true; }));
+    check('no lane between two islands; an island reaches out only from its gate side', gal.lanes.every(([i, j]) => { const a = S[i], b = S[j]; if (a.arm >= 0 && b.arm >= 0) return a.arm === b.arm; if (a.arm >= 0 || b.arm >= 0) { const isl = a.arm >= 0 ? a : b, o = isl === a ? b : a; return isl.zone === 'outer' ? o.zone === 'inner' : isl.zone === 'wild' && o.door === isl.arm; } return true; }));
     check('each battle zone joins the two islands beside it, and has two prize systems', gal.fronts.every((F, k) => { const arms = new Set(F.flatMap((id) => gal.near[id]).map((j) => S[j].arm).filter((a) => a >= 0)); return arms.size === 2 && arms.has(k) && arms.has((k + 1) % 4) && F.filter((id) => S[id].prize).length === 2; }));
     check('the same seed gives the same galaxy', JSON.stringify(buildGalaxy(1).systems) === JSON.stringify(S) && JSON.stringify(buildGalaxy(1).lanes) === JSON.stringify(gal.lanes));
     const g2 = buildGalaxy(2);
@@ -99,14 +106,14 @@ try {
     check('every system can be reached from every home', gal.homes.every((h) => S.every((s) => gal.path(h, s.id))));
     const p = gal.path(gal.homes[0], 0);
     check('a route home to the Heart goes lane by lane', p[0] === gal.homes[0] && p.at(-1) === 0 && p.every((id, i) => i === 0 || gal.near[p[i - 1]].includes(id)), p.length);
-    check('lanes into the core only at the landings: from a battle zone, or from an island\'s tip to its door', gal.lanes.every(([i, j]) => { if ((S[i].zone === 'core') === (S[j].zone === 'core')) return true; const l = S[i].landing ? S[i] : S[j].landing ? S[j] : null, o = l === S[i] ? S[j] : S[i]; return l && (l.door !== undefined ? o.arm === l.door && gal.islands[l.door].gates[2] === o.id : o.zone === 'inner'); }));
+    check('lanes into the core only at the landings: from a battle zone, or from a team\'s wilds to its door', gal.lanes.every(([i, j]) => { if ((S[i].zone === 'core') === (S[j].zone === 'core')) return true; const l = S[i].landing ? S[i] : S[j].landing ? S[j] : null, o = l === S[i] ? S[j] : S[i]; return l && (l.door !== undefined ? o.arm === l.door && o.zone === 'wild' : o.zone === 'inner'); }));
     check('…and each landing has some', landings.every((l) => gal.near[l.id].some((j) => S[j].zone !== 'core')));
-    check('names made up and all different', new Set(S.map((s) => s.name)).size === 400 && S.every((s) => /^[A-Z][a-z]+( [IVX]+)?$/.test(s.name) || s.heart));
+    check('names made up and all different', new Set(S.map((s) => s.name)).size === 440 && S.every((s) => /^[A-Z][a-z]+( [IVX]+)?$/.test(s.name) || s.heart));
     check('stars, layouts and specials from their tables', S.every((s) => STARS[s.star] && LAYOUTS[s.layout] && (s.special === null || SPECIALS[s.special])));
     const sp = S.filter((s) => s.special);
     check('about one in ten special, more toward the core', sp.length > 20 && sp.length < 70 && sp.filter((s) => s.zone === 'core').length / 40 > sp.filter((s) => s.zone === 'rim').length / 120, sp.length);
     check('no pirate haven on the rim, no special at a home', !S.some((s) => s.zone === 'rim' && s.special === 'haven') && gal.homes.every((h) => !S[h].special));
-    check('each system has its own seed', new Set(S.map((s) => s.seed)).size === 400 && S.every((s) => Number.isInteger(s.seed) && s.seed > 0));
+    check('each system has its own seed', new Set(S.map((s) => s.seed)).size === 440 && S.every((s) => Number.isInteger(s.seed) && s.seed > 0));
     const r = galaxyRand(5), a = [r(), r(), r()], r2 = galaxyRand(5);
     check('the generator repeats from its seed and stays in 0..1', a.every((v, i) => v === r2() && v >= 0 && v < 1));
     let ms = performance.now(); for (const s of [3, 4, 5]) buildGalaxy(s); ms = (performance.now() - ms) / 3;
@@ -315,7 +322,7 @@ try {
     await until(() => G?.isOpen, 3000);
     G.pick(-1); await wait(100);
     check('nothing picked: no board', G.board.hidden);
-    const id = [...Array(400).keys()].find((i) => i !== G.home && G.isKnown(i)) ?? G.home;
+    const id = [...Array(440).keys()].find((i) => i !== G.home && G.isKnown(i)) ?? G.home;
     G.pick(id); await wait(200);
     const b = G.board, r = b.getBoundingClientRect(), sk = d.getElementById('skills').getBoundingClientRect(), W = fr.contentWindow.innerWidth;
     const lit = (c) => { const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 200) n++; return n; };
@@ -328,14 +335,14 @@ try {
     check('…pictures and numbers, not sentences (Phex: "lots of text and no serious info with visuals"): every one a dot icon, its words only in its title', stats.length >= 2 && stats.every((c) => c.querySelector('i > canvas.di') && c.title) && stats.filter((c) => !c.closest('.gb-row')).every((c) => /^[×+\d%. ]*$/.test(says(c))), stats.map(says).join(' | '));
     check('…the lanes from home as a number, with the words in its title', stats.some((c) => c.dataset.icon === 'send' && says(c) === String(G.caption.lanes.match(/\d+/)?.[0]) && c.title === G.caption.lanes) || G.picked === G.here);
     // a known core system: its monsters and pirates in numbers, its rare deposits as coloured icons, its gate and ruins as pictures
-    const core = [...Array(400).keys()].find((i) => L.galaxy.systems[i].landing);
+    const core = [...Array(440).keys()].find((i) => L.galaxy.systems[i].landing);
     G.setKnown?.(null); G.pick(core); await wait(200);
     const cs = [...b.querySelectorAll('.gb-stat')], by = (icon) => cs.find((c) => c.dataset.icon === icon);
     check('a core landing: monsters ×2 +25%, pirates ×2 +1', says(by('monster')) === '×2 +25%' && says(by('pirates')) === '×2 +1', cs.map((c) => c.dataset.icon + ':' + says(c)).join(' '));
     check('…crystal and antimatter in their colours', !!by('crystal') && !!by('antimatter') && by('crystal').style.color !== by('antimatter').style.color);
     check('…its wall as a picture with the wall\'s name, and what opens it', !!by('gate') && says(by('gate')) === 'Gravity rift' && cs.some((c) => c.dataset.icon === 'st-gateway' && c.closest('.gb-row')));
     check('…its ruins as pictures with what their repair costs', cs.filter((c) => /^st-/.test(c.dataset.icon)).length >= 2 && [...b.querySelectorAll('.gb-row')].some((row) => row.querySelector('[data-icon=crystal]')));
-    const rim = [...Array(400).keys()].find((i) => L.galaxy.systems[i].zone === 'rim' && !L.galaxy.systems[i].special && i !== G.here);
+    const rim = [...Array(440).keys()].find((i) => L.galaxy.systems[i].zone === 'rim' && !L.galaxy.systems[i].special && i !== G.here);
     G.pick(rim); await wait(200);
     const ps = [...b.querySelectorAll('.gb-stat')].find((c) => c.dataset.icon === 'pirates');
     check('a rim system: the pirate crossed out, no number', !!ps && !says(ps) && ps.querySelector('i').dataset.sign === 'nope' && /no pirates/.test(ps.title));

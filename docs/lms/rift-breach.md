@@ -12,15 +12,40 @@ Phex turned down (below); it gets redrawn once the open points are answered.
 
 ![Rift Breach mock](../mocks/lms/rift-breach.jpg)
 
-Second mock (**Phex**: "gimme some mocks of maps, sections and battles"):
+Second mock (**Phex**: "gimme some mocks of maps, sections and battles"),
+redrawn with the shared-anchor forks:
 [../mocks/lms/rift-breach-maps.jpg](../mocks/lms/rift-breach-maps.jpg): four
-drawn maps (2 lanes sand, 3 lanes ice, 3 lanes ember with a lane without a
+drawn maps (3 lanes sand, 3 lanes ice, 3 lanes ember with a lane without a
 bridge and a rock island, 4 lanes crystal) with closed ridges, forks and
 anchor levels; close-ups of the HQ section, a fork and the rift; three
 battles (a bridge storm against a level 2 turret, a teleport with its two
 wormholes and counters, an HQ breach).
 
 ![Rift Breach maps, sections, battles](../mocks/lms/rift-breach-maps.jpg)
+
+### How the map's objects look
+
+- **Phex**: "i assume the maps object quality is on latest level (like
+  structures)". So the anchors, the HQs, the bridges and the wormholes are
+  **3D dot models** at the level of the structures on the 🏗 page (lit dot
+  points, parts that turn, blinking and pulsing lights, the team's colour),
+  not the flat sketches of the maps mock. Third mock:
+  [../mocks/lms/rift-breach-models.jpg](../mocks/lms/rift-breach-models.jpg)
+  (models in the project files, `lms/rift-breach/models.html`, built on the
+  🏗 mock's `models.js`).
+- **choice**, what each looks like: the **rift anchor** is a turning lilac
+  crystal with a rose heart held by three claws over an octagon plate, its
+  ring of team dots on the ground and level pips on the plate; level 1 adds
+  a sky dome of dots, level 2 an amber turret, level 3 a mint mending ring
+  and a small yard. The **HQ** is a stepped hexagon fortress with an amber
+  core, a spire with the team's light, six pylons and two turrets under a
+  sky dome; breached, the dome hangs in pieces with rose cracks and the
+  capture ring fills. A **bridge** is a deck on four lit pylons over the
+  falling lilac and rose dots of the rift, its anchor in the middle. A
+  **teleport** is a turning wormhole of sky and lilac rings with the
+  mothership streaming into it, the counter ring over it.
+
+![Rift Breach models](../mocks/lms/rift-breach-models.jpg)
 
 ## What Phex asked for
 
@@ -54,22 +79,30 @@ is not quoted is a **choice**.
 | Mid, Outer, HQ | the same, mirrored, for the other team (columns 4 and 5) |
 
 - **Phex** (on the plan): "map size looks fine but it needs variety. 2-4
-  width. also not each time the same map". So the band is **2 to 4 lanes
-  wide**, and every match draws a new map.
+  width. also not each time the same map", then "i would say 2 lanes is too
+  few, it just can be due to a fork only 2 on a column". So the band is **3
+  or 4 lanes wide**, a column has 2 anchors only where a fork takes one away,
+  and every match draws a new map.
 - **choice**, lanes: the band is split into **lanes** by ridges of rocks
-  (the sand rocks of Battle). Each match draws 2, 3 or 4 lanes (any team
-  size); the band's height follows the lane count, its length the team
-  size. Anchors = 5 columns × lanes (10, 15 or 20).
+  (the sand rocks of Battle). Each match draws 3 or 4 lanes (any team size);
+  the band's height follows the lane count, its length the team size.
+  Anchors: one a lane in each column, less one for each fork (below): about
+  12 to 19.
 - **Phex**: "guess crossing lanes counts as full length back to the last
   crossing and forth. we may need some forks though. not many and just 2
   way". So the ridges are **closed**: a lane is its own way, and to change
   lanes you go back to the last crossing and forward again in the other lane.
-- **choice**, crossings (my reading of "forks"): lanes meet only at the HQ
-  section (every lane starts there) and at a few **forks**. A fork is a gap
-  in one ridge, so it always joins **two** neighbouring lanes, never three.
-  Each half of the map gets **1 or 2 forks** (drawn per match, mirrored),
-  never in the rift's section, and never two forks in the same ridge side
-  by side. Ships, bots, linking and teleport times all go by this way along
+- **Phex** on the first fork drawings (a gap in a ridge): "dont like those
+  kind of forks. its more like the section moves inbetween two lanes". So a
+  **fork** is an anchor column where two neighbouring lanes **share one
+  anchor**: the ridge between them opens round it and the anchor sits in the
+  middle, between the two lanes, reached from both (my reading). That column
+  has one anchor fewer; a 3 lane column with a fork has 2.
+- **choice**, forks: lanes meet only at the HQ section (every lane starts
+  there) and at these shared anchors. A fork always joins **two** lanes,
+  never three. Each half gets **1 or 2 forks** (drawn per match, mirrored),
+  in the outer or mid column, never on the rift, never two in one column on
+  a 3 lane map. Ships, bots, linking and teleport times all go by this way along
   the lanes, never through a ridge.
 - **choice**, the rift: a tear of lilac and rose dots from top to bottom.
   It is a wall (fleets path round it like rocks) except at the **bridges**,
@@ -87,7 +120,7 @@ is not quoted is a **choice**.
   match differs and the server and the phones still draw the same one. What
   is drawn, left half only, then mirrored left to right so both teams get
   the same:
-  - the lane count (2, 3 or 4) and how wide each lane is (a lane may be
+  - the lane count (3 or 4) and how wide each lane is (a lane may be
     half as wide again as its neighbour);
   - the ridges: how they wind and how thick, where the forks are (above),
     and now and then a short third ridge that splits a lane round an island
@@ -128,7 +161,8 @@ is not quoted is a **choice**.
   - **Every anchor you hold counts**: teleport spot, levels, the end count.
   - **A new anchor must connect**: you can only start filling an anchor's
     ring if it is next to one you hold, along the lanes (the one before or
-    after it in its lane, or across a fork; never through a ridge), or next
+    after it in its lane, or a fork anchor shared with the next lane; never
+    through a ridge), or next
     to your HQ section. The anchor it connects to may itself be cut off.
   - **Cut off** = no longer joined to your HQ through anchors you hold. It
     still counts and still connects new ones, with a **penalty**
@@ -156,7 +190,7 @@ is not quoted is a **choice**.
 - **choice**, how long: **6 s, plus 1 s for every 1,000 of the way**, at
   most 20 s (about 8 s to the next column, 15 s from the HQ to the rift).
   **Phex**: the way is counted along the lanes, so a jump into another lane
-  counts back to the last crossing (a fork or the HQ) and forward again: a
+  counts back to the last crossing (a fork anchor or the HQ) and forward again: a
   jump straight across a ridge can take longer than one far down your own
   lane (the 20 s cap still holds, **choice**).
   Through the rift's own section, +50% (the disturbance is strongest there).
@@ -318,7 +352,7 @@ for the strip, and a long bot run on Phex's PC (bots finish a match).
 - The penalty for a cut off anchor (no growth, level off, slower teleport).
 - Anchor levels: when they come, what each gives, the 60 s fast retake.
 - Map variety: what is drawn each match (above), mirrored left to right.
-- Forks: 1 or 2 a half, each joining two lanes; lanes also meet at the HQ.
+- Forks: 1 or 2 a half, a shared anchor between two lanes; lanes also meet at the HQ.
 - Teleport: travel times, being hit at both ends, landing on a lost anchor.
 - The numbers: 12 s an anchor, 60 s the HQ, 60 s teleport recharge, 20 min,
   team sizes 5 / 10 / 25 (or up to 100 like Battle).
