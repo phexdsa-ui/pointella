@@ -301,13 +301,13 @@ try {
     const core = [...Array(400).keys()].find((i) => L.galaxy.systems[i].landing);
     G.setKnown?.(null); G.pick(core); await wait(200);
     const cs = [...b.querySelectorAll('.gb-stat')], by = (icon) => cs.find((c) => c.dataset.icon === icon);
-    check('a core landing: monsters ×2 +25%, pirates ×2 +1', says(by('monster')) === '×2 +25%' && says(by('pirate')) === '×2 +1', cs.map((c) => c.dataset.icon + ':' + says(c)).join(' '));
+    check('a core landing: monsters ×2 +25%, pirates ×2 +1', says(by('monster')) === '×2 +25%' && says(by('pirates')) === '×2 +1', cs.map((c) => c.dataset.icon + ':' + says(c)).join(' '));
     check('…crystal and antimatter in their colours', !!by('crystal') && !!by('antimatter') && by('crystal').style.color !== by('antimatter').style.color);
-    check('…its wall as a picture with the wall\'s name, and what opens it', !!by('wall') && says(by('wall')) === 'Gravity rift' && cs.some((c) => c.dataset.icon === 'st-gateway' && c.closest('.gb-row')));
+    check('…its wall as a picture with the wall\'s name, and what opens it', !!by('gate') && says(by('gate')) === 'Gravity rift' && cs.some((c) => c.dataset.icon === 'st-gateway' && c.closest('.gb-row')));
     check('…its ruins as pictures with what their repair costs', cs.filter((c) => /^st-/.test(c.dataset.icon)).length >= 2 && [...b.querySelectorAll('.gb-row')].some((row) => row.querySelector('[data-icon=crystal]')));
     const rim = [...Array(400).keys()].find((i) => L.galaxy.systems[i].zone === 'rim' && !L.galaxy.systems[i].special && i !== G.here);
     G.pick(rim); await wait(200);
-    const ps = [...b.querySelectorAll('.gb-stat')].find((c) => c.dataset.icon === 'pirate');
+    const ps = [...b.querySelectorAll('.gb-stat')].find((c) => c.dataset.icon === 'pirates');
     check('a rim system: the pirate crossed out, no number', !!ps && !says(ps) && ps.querySelector('i').dataset.sign === 'nope' && /no pirates/.test(ps.title));
     // upright: the bottom half (Phex: "think upright the sideboard becomes bottom half?", the built page's rule)
     fr.style.width = '360px'; fr.style.height = '640px'; await wait(400);

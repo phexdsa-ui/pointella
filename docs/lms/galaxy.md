@@ -148,8 +148,9 @@ main's dev server. Next: step 4, the core.
     they reach over) to the skills, 300 px wide. **Upright it is the bottom
     half**, across the screen: the preview on the left, the rest beside
     it (the built page's rule).
-  - New dot icons for it: monster, pirate, wall (**choice**: their
-    drawings). It is part of the galaxy view, not the HUD. 🌌 goes back to
+  - New dot icons for it, under their keys from [../icons.md](../icons.md):
+    `monster`, `pirates`, `gate` (**choice**: drawn in one colour for now,
+    until the icon list's drawings come in). It is part of the galaxy view, not the HUD. 🌌 goes back to
     the game.
 - 🛰 hides while the galaxy is open: ⌂ at the bottom takes you home (Phex: "the your mothership button is
   redundant or?").

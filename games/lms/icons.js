@@ -126,12 +126,12 @@ export const SHAPES = {
     g.beginPath(); g.arc(50, 56, 32, 0, TAU); g.fill(); poly(g, [[26, 34], [16, 8], [42, 26]]); g.fill(); poly(g, [[74, 34], [84, 8], [58, 26]]); g.fill();
     g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(38, 52, 7, 0, TAU); g.fill(); g.beginPath(); g.arc(62, 52, 7, 0, TAU); g.fill();
     poly(g, [[32, 68], [68, 68], [62, 78], [56, 71], [50, 78], [44, 71], [38, 78]]); g.fill(); g.globalCompositeOperation = 'source-over'; } },
-  pirate: { name: 'Pirates', col: C.rose, draw(g) {   // a skull over crossed bones
+  pirates: { name: 'Pirates', col: C.rose, draw(g) {   // a skull over crossed bones
     g.save(); g.translate(50, 70); for (const a of [0.62, -0.62]) { g.save(); g.rotate(a); g.fillRect(-40, -5, 80, 10); g.restore(); } g.restore();
     g.beginPath(); g.arc(50, 38, 26, 0, TAU); g.fill(); g.fillRect(37, 50, 26, 18);
     g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(40, 38, 7, 0, TAU); g.fill(); g.beginPath(); g.arc(60, 38, 7, 0, TAU); g.fill();
     g.fillRect(45, 58, 3, 10); g.fillRect(52, 58, 3, 10); g.globalCompositeOperation = 'source-over'; } },
-  wall: { name: 'Wall', col: C.sky, draw(g) {   // a ring round a system with a gap: the gate
+  gate: { name: 'Gate in a wall', col: C.sky, draw(g) {   // a ring round a system with a gap: the gate
     g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.arc(50, 50, 34, -Math.PI / 2 + 0.6, Math.PI * 1.5 - 0.6); g.stroke();
     g.beginPath(); g.arc(50, 50, 10, 0, TAU); g.fill(); } },
   // over a structure that can't be built: not allowed (here, or no room left), or wait (every convoy is out)

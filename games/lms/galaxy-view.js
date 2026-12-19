@@ -210,15 +210,15 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     if (p) {   // what its zone and special do (zones.js): monsters, pirates, the deposits it adds
       const more = p.monN > 1 ? ` +${Math.round(p.monN * 100 - 100)}%` : '';
       put(stats, cell('monster', `×${p.monHp}${more}`, C['mood-coral'], `Monsters ${p.monHp}x as tough${more ? `, ${more.trim()} more of them` : ''}`));
-      put(stats, p.pirates ? cell('pirate', `×${p.pirates}${p.raidN ? ` +${p.raidN}` : ''}`, C['mood-rose'], `Pirates raid ${p.pirates}x as often${p.raidN ? `, ${p.raidN} more in each raid` : ''}`)
-        : cell('pirate', '', C['ink-muted'], 'Safe: no pirates', 'nope'));
+      put(stats, p.pirates ? cell('pirates', `×${p.pirates}${p.raidN ? ` +${p.raidN}` : ''}`, C['mood-rose'], `Pirates raid ${p.pirates}x as often${p.raidN ? `, ${p.raidN} more in each raid` : ''}`)
+        : cell('pirates', '', C['ink-muted'], 'Safe: no pirates', 'nope'));
       for (const [k, n] of Object.entries(p.deposits)) put(stats, cell(k, `+${n}`, RES_COLOUR[k], `${n} more ${k} deposit${n > 1 ? 's' : ''}`));
     }
     const line = () => { const r = document.createElement('div'); r.className = 'gb-row'; Object.assign(r.style, { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 12px' }); rows.append(r); return r; };
     const w = kn ? gateOf(gal, picked) : null;
     if (w) {   // a gate of a wall: which wall, open for your team or what opens it
       const r = line(); r.title = gateText(picked);
-      const wc = put(r, cell('wall', WALLS[w].name, WALL_COLOUR[w], gateText(picked))); wc.style.font = `500 14px/1 ${BRAND.font.text}`;
+      const wc = put(r, cell('gate', WALLS[w].name, WALL_COLOUR[w], gateText(picked))); wc.style.font = `500 14px/1 ${BRAND.font.text}`;
       put(r, opened?.has(w) ? cell('send', '', C['mood-mint'], 'Open for your team') : cell(opener[w], '', C['mood-amber'], gateText(picked)));
     }
     const ru = kn ? ruinsOf(gal, picked) : [];
