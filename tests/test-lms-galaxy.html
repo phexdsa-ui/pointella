@@ -89,7 +89,7 @@ try {
     await until(() => L.galView?.isOpen, 3000);
     const gv = L.galView, gal = L.galaxy, home = gal.homes[0];
     check('the galaxy view opens at once, in the map\'s place', !!G && !G.hidden && gv.isOpen && getComputedStyle(G).position === 'fixed');
-    check('no card: the old system card is gone (Phex: "utterly ugly and useless")', !G.querySelector('.gCard, .gTop, .gClose, .gHome') && G.children.length === 1);
+    check('no card: the old system card is gone (Phex: "utterly ugly and useless"); only the map and the side board Phex asked for later', !G.querySelector('.gCard, .gTop, .gClose, .gHome') && G.children.length === 2 && !!G.querySelector('.gal-board'));
     const onTop = (el) => { const r = el.getBoundingClientRect(), t = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return el.contains(t); };
     check('the game\'s HUD stays on top of it: top bar, minimap, 🌌 and the other buttons (Phex: "we want a consistant HUD just switch buttons")', getComputedStyle(G).zIndex === 'auto' && !!(G.compareDocumentPosition($('hud')) & 4) && $('top').getBoundingClientRect().width > 0 && onTop($('minimap')) && onTop($('cam-galaxy')) && onTop($('cam-help')) && onTop($('chatBar')));
     const shown = (el) => el && getComputedStyle(el).display !== 'none';
@@ -277,6 +277,25 @@ try {
     const barR = $('chatBar').getBoundingClientRect(); $('chatBar').click(); await wait(200);
     const cr = $('chat').getBoundingClientRect(), cams = $('cams').getBoundingClientRect();
     check('the open chat grows up from the chat line, as wide as it (Phex: "the same element in two different states")', Math.abs(cr.bottom - barR.bottom) < 3 && Math.abs(cr.left - barR.left) < 2 && Math.abs(cr.width - barR.width) < 2, `${cr.left}-${cr.right} bottom ${cr.bottom} (bar ${barR.left}-${barR.right} ${barR.bottom}), cams end ${cams.right}`);
+    fr.remove();
+  }
+  section('the side board (Phex: "put details on a side board with a system preview")');
+  {
+    const fr = await open('&galaxy'), L = fr.contentWindow.__lms, d = fr.contentDocument, G = L.galView;
+    await until(() => G?.isOpen, 3000);
+    G.pick(-1); await wait(100);
+    check('nothing picked: no board', G.board.hidden);
+    const id = [...Array(400).keys()].find((i) => i !== G.home && G.isKnown(i)) ?? G.home;
+    G.pick(id); await wait(200);
+    const b = G.board, r = b.getBoundingClientRect(), mm = d.getElementById('minimap').getBoundingClientRect(), sk = d.getElementById('skills').getBoundingClientRect();
+    check('a pick shows the board with the system\'s name, what it is and its lanes', !b.hidden && b.querySelector('.gb-name').textContent === G.caption.name && b.querySelector('.gb-about').textContent === G.caption.about && b.querySelector('.gb-lanes').textContent === G.caption.lanes);
+    check('…a preview of the system, drawn with dots', b.querySelector('canvas.gb-pre').getBoundingClientRect().width === 84 && (() => { const c = b.querySelector('canvas.gb-pre'), px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 200) lit++; return lit > 30; })());
+    const clear = (a, q) => a.right <= q.left || q.right <= a.left || a.bottom <= q.top || q.bottom <= a.top;
+    check('…at the right, clear of the minimap and the skills, on screen', clear(r, mm) && clear(r, sk) && r.right <= fr.contentWindow.innerWidth && r.top >= 0 && r.right > fr.contentWindow.innerWidth - 40, `${r.left|0},${r.top|0} ${r.width|0}x${r.height|0}`);
+    const lines = [...b.querySelectorAll('.gb-more span')].map((x) => x.textContent);
+    check('…with its zone\'s dangers, its gate and its ruins (what the map said under it before)', [G.caption.danger, G.caption.gate, G.caption.ruins].filter(Boolean).join('|') === lines.join('|'), lines.join(' | '));
+    G.close(); await wait(50);
+    check('closing the map hides it', fr.contentDocument.getElementById('galaxy').hidden);
     fr.remove();
   }
   section('which server the galaxy plays on (Phex, card: "Galaxy on for chill")');

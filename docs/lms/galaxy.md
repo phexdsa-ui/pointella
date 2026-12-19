@@ -121,9 +121,15 @@ main's dev server. Next: step 4, the core.
   (the lanes from home to the picked system) and Jump there (plays it).
   The fleets on the right hide while the galaxy is open (**choice**: they
   steer the system you are in). There is **no card** (Phex: "the card
-  telling me my home system is utterly ugly and useless"): the picked
-  system's name, star, layout, zone and lanes from home are written on the
-  map under it. 🌌 or a tap on the minimap goes back to the game.
+  telling me my home system is utterly ugly and useless"). Later Phex
+  (2026-12-19): "put details on a side board with a system preview": only
+  the picked system's name stays on the map; a side board at the right,
+  between the minimap (and the version under it) and the skills, shows a
+  round preview of the system drawn with the map's own dots, its name,
+  star, layout, zone, lanes from home, and its dangers, gate and ruins in
+  their colours. It is part of the galaxy view, not the HUD (**choice**:
+  280 px wide, brand panel). 🌌 or a tap on the minimap goes back to the
+  game.
 - 🛰 hides while the galaxy is open: ⌂ at the bottom takes you home (Phex: "the your mothership button is
   redundant or?").
 - 🌌 **toggles and says which way** (Phex: "the galaxy button has to toggle.
