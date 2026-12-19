@@ -223,10 +223,15 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 /* text at the left, everything to press at the right edge */
 #chat .bar, #chat form { display: flex; align-items: center; gap: 6px; flex: none; }
 #chat .title { flex: 1; min-width: 0; padding-left: 4px; text-align: left; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#chat form[hidden], #chat .lines[hidden], #chat .pt-chip[hidden] { display: none; }
-#chat .pt-chip { flex: none; height: 28px; padding: 0 10px; font-size: 13px; color: var(--ink-muted); cursor: pointer; }
-#chat .pt-chip.on { color: var(--ink); border-color: var(--dot); }
-#chat form .pt-chip { height: 32px; }
+#chat form[hidden], #chat .lines[hidden], #chat .pt-tab[hidden] { display: none; }
+/* Team / Match are tabs, ▾ and Send are keys (Phex: "no pills but serious tab design") */
+#chat .title .ti { width: 22px; height: 22px; vertical-align: middle; }
+#chat .bar .pt-tabs { flex: none; }
+#chat .bar .pt-tab { flex: none; height: 30px; padding: 0 9px; font-size: 11px; }
+#chat .bar .pt-tab.on { height: 34px; }
+#chat .bar .pt-tab canvas.di { width: 18px; height: 18px; }
+#chat .pt-key { flex: none; min-width: 0; width: 36px; height: 32px; padding: 0; border-radius: 12px; }
+#chat .pt-key canvas.di { width: 20px; height: 20px; }
 #chat input { flex: 1; min-width: 0; height: 32px; padding: 0 12px; box-sizing: border-box; border-radius: var(--radius-round); border: 1px solid var(--rim-strong); background: var(--night-800);
   color: var(--ink); font: 500 14px/1 var(--font-text); user-select: text; -webkit-user-select: text; touch-action: auto; }
 #chat input:focus { outline: none; border-color: var(--dot); }
@@ -274,7 +279,8 @@ body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, b
   display: flex; align-items: center; gap: 3px; border: 1.5px solid var(--dot); background: rgba(10, 14, 31, .9); color: var(--ink);
   box-shadow: var(--glow-dot); font: 500 12px/1 var(--font-text); overflow: hidden; cursor: pointer; }
 .trk[hidden] { display: none; }
-.trk .bz { font-size: 14px; color: var(--mood-amber); }
+.trk .bz { display: inline-block; width: 16px; height: 16px; }
+.trk .bz canvas.di { width: 100%; height: 100%; }
 .trk b { font: 400 12px/1 var(--font-display); }
 .trk i { font-style: normal; color: var(--ink-muted); font-size: 11px; }
 .trk .cd { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(5, 7, 15, .65) calc(var(--left, 0) * 100%), transparent 0); }
@@ -286,7 +292,8 @@ body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, b
 #asks .ask.marked { border-color: var(--mood-amber); box-shadow: 0 0 14px rgba(255, 209, 102, .45); }
 #asks .who { position: relative; width: 34px; height: 34px; border-radius: 50%; background: var(--night-700); display: grid; place-items: center; }
 #asks .who canvas { width: 22px; height: 22px; }
-#asks .who b { position: absolute; right: -3px; bottom: -3px; font-size: 11px; line-height: 1; }
+#asks .who b { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; }
+#asks .who b canvas.di { width: 100%; height: 100%; }
 #asks .look { width: 34px; height: 34px; font-size: 16px; display: grid; place-items: center; }
 #asks .look canvas.di { width: 22px; height: 22px; }
 #asks .far { font: 400 12px/1 var(--font-display); color: var(--mood-amber); padding-right: 6px; }
@@ -294,3 +301,8 @@ body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, b
 
 /* while you edit yourself, the frame's own discs and the camera discs under it step aside for the fan (choice) */
 #avatar.edit #cam-full, #avatar.edit #cam-help, body:has(#avatar.edit) #cams { visibility: hidden; }
+
+/* icons in the menu's texts (icons.js ti): a fleet type's row, the guide's name */
+.ti.big { width: 30px; height: 30px; vertical-align: middle; }
+#guideName .ti { width: 1.1em; height: 1.1em; }
+#guideNav .pt-disc canvas.di { width: 22px; height: 22px; }

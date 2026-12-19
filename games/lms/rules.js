@@ -857,7 +857,7 @@ export function createGame(opts = {}) {
   g.fortify = (pid) => {
     const p = P(pid);
     if (g.T < p.fortifyUntil) return no('already on');
-    if (p.fortifyN <= 0) return no('none left: pick up ⬢ on the map');
+    if (p.fortifyN <= 0) return no('none left: pick up :fortify: on the map');
     p.fortifyN--; p.fortifyUntil = g.T + RULES.fortifyS;
     ev({ type: 'fortify', pid, x: p.x, y: p.y, team: p.team });
     return yes();
@@ -868,7 +868,7 @@ export function createGame(opts = {}) {
     if (chill) return no('not in chill mode');
     const p = P(pid);
     if (p.double) return no('already on');
-    if (p.doubleN <= 0) return no('none left: pick up ×2 on the map');
+    if (p.doubleN <= 0) return no('none left: pick up :double: on the map');
     p.doubleN--;
     const now = new Set(p.fleets.filter((f) => f.battle).map((f) => f.battle));
     for (const b of g.battles) if (b.ms === pid) now.add(b.id);

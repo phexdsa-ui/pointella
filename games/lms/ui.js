@@ -24,7 +24,7 @@ import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
 import { drawFleetPreview, FLAG_COLOUR, drawMothership, TEAM_LOOKS } from './looks.js';
 import { BRAND } from '../../ui/brand.js';
-import { dotIcon, dotSign } from './icons.js';
+import { dotIcon, dotSign, dotIcons, ti, iconText } from './icons.js';
 import { createGuide } from './guide.js';
 import { createNet } from './net.js';
 import { VERSION as GAME_VERSION } from './sync.js';
@@ -107,8 +107,8 @@ function dropHint() {
   const a = h.getBoundingClientRect(), b = gg.getBoundingClientRect();
   if (b.height && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) h.style.marginTop = `${Math.ceil(b.bottom - a.top + 6)}px`;
 }
-function hint(text, ms = 2200) {
-  $('hintText').textContent = text;
+function hint(text, ms = 2200) {   // :key: marks and "24 ore" come out as icons (icons.js iconText)
+  $('hintText').innerHTML = iconText(text); dotIcons($('hintText'));
   $('hint').classList.add('on');
   dropHint();
   clearTimeout(hintTimer);
@@ -121,6 +121,7 @@ const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield':
   'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 dotIcon($('brk'), 'breaker');
+dotIcons(document);   // tabs, keys and icons in the menu's texts (data-ic)
 
 // ---------- the chat (chat.js): your team's lines and the game's events ----------
 const chat = createChat({ box: $('chat'), bar: $('chatBar'),
@@ -510,10 +511,10 @@ $('sk-shield').addEventListener('click', () => { const r = g.shield(ME); hint(r.
 // tap a shielded enemy mothership and ✸ comes up on it; tap ✸ to break the shield. The ✸ in the skills only shows its recharge.
 $('sk-breaker').addEventListener('click', () => {
   const p = g.P(ME);
-  hint(g.T < p.breakerReady ? `Shieldbreaker ready in ${Math.ceil(p.breakerReady - g.T)} s` : 'Shieldbreaker: tap a shielded enemy mothership, then ✸ on it', 2600);
+  hint(g.T < p.breakerReady ? `Shieldbreaker ready in ${Math.ceil(p.breakerReady - g.T)} s` : 'Shieldbreaker: tap a shielded enemy mothership, then :breaker: on it', 2600);
 });
 let brkPid = null;
-function openBrk(t) { brkPid = t.id; $('brk').hidden = false; updateBrk(); hint(`${t.name} has a shield: tap ✸ to break it`, 2200); }
+function openBrk(t) { brkPid = t.id; $('brk').hidden = false; updateBrk(); hint(`${t.name} has a shield: tap :breaker: to break it`, 2200); }
 function closeBrk() { brkPid = null; $('brk').hidden = true; }
 function updateBrk() {
   if (brkPid === null) return;
@@ -625,8 +626,8 @@ function updateAsks() {
     el.className = 'ask';
     el.dataset.pid = String(p.id); el.dataset.kind = h.kind; el.dataset.until = String(g.T + ASK_S);
     el.title = `${g.P(h.from).name}: ${h.kind === 'defend' ? 'help, we are attacked!' : 'attack with us!'}`;
-    el.innerHTML = `<span class="who"><canvas width="44" height="44"></canvas><b>${h.kind === 'defend' ? '🛡' : '⚔'}</b></span><button class="pt-disc look" title="Look there and mark him">🎯</button><span class="far"></span>`;
-    dotIcon(el.querySelector('.look'), 'target');
+    el.innerHTML = `<span class="who"><canvas width="44" height="44"></canvas><b data-ic="${h.kind === 'defend' ? 'defend' : 'attack'}"></b></span><button class="pt-disc look" title="Look there and mark him"></button><span class="far"></span>`;
+    dotIcon(el.querySelector('.look'), 'target'); dotIcons(el);
     el.querySelector('.look').addEventListener('click', () => markAsk(el, p.id));
     $('asks').append(el);
   }
@@ -825,7 +826,7 @@ function buildSetup() {
     const b = document.createElement('button');
     b.className = 'pick';
     b.dataset.flag = id;
-    b.innerHTML = `<canvas></canvas><b style="color:${FLAG_COLOUR[id]}">${FLAGS[id].icon} ${FLAGS[id].name}</b><span>${FLAGS[id].about}</span>`;
+    b.innerHTML = `<canvas></canvas><b style="color:${FLAG_COLOUR[id]}">${ti(id)} ${FLAGS[id].name}</b><span>${FLAGS[id].about}</span>`; dotIcons(b);
     tile(b.querySelector('canvas'), () => (pickFor ? pickFor.type : 'dart'), () => id).pick = true;
     b.addEventListener('click', () => {
       if (pickFor) g.setFlag(ME, pickFor.id, id);
@@ -847,14 +848,14 @@ function updateSetup() {
   for (const f of g.P(ME).fleets) {
     const row = document.querySelector(`#setup .srow[data-fid="${f.id}"]`);
     if (!row) continue;
-    row.querySelector('.ty').textContent = `${TYPES[f.type].icon} ${TYPES[f.type].name}`;
+    row.querySelector('.ty').innerHTML = `${ti(f.type)} ${TYPES[f.type].name}`; dotIcons(row.querySelector('.ty'));
     const fg = row.querySelector('.fg');
-    fg.textContent = `${FLAGS[f.flag].icon} ${FLAGS[f.flag].name}`;
+    fg.innerHTML = `${ti(f.flag)} ${FLAGS[f.flag].name}`; dotIcons(fg);
     fg.style.color = FLAG_COLOUR[f.flag];
     row.classList.toggle('on', f.idx === setupFocus);
   }
   const f = g.P(ME).fleets[setupFocus];
-  $('setupAbout').innerHTML = `<b>Fleet ${f.idx + 1}:</b> ${TYPES[f.type].about} <b>${FLAGS[f.flag].icon} ${FLAGS[f.flag].name}:</b> ${FLAGS[f.flag].about}`;
+  $('setupAbout').innerHTML = `<b>Fleet ${f.idx + 1}:</b> ${TYPES[f.type].about} <b>${ti(f.flag)} ${FLAGS[f.flag].name}:</b> ${FLAGS[f.flag].about}`; dotIcons($('setupAbout'));
   updateSide();
 }
 // the tiles, drawn while the setup shows (every other frame: they are many dots)
@@ -1105,7 +1106,8 @@ function updateTracks() {
       b = document.createElement('button');
       b.className = 'trk';
       b.dataset.fid = f.id;
-      b.innerHTML = '<span class="bz">⚡</span><b></b><i></i><span class="cd"></span>';
+      b.innerHTML = '<span class="bz" data-ic="boost"></span><b></b><i></i><span class="cd"></span>';
+      dotIcons(b);
       b.addEventListener('pointerdown', (e) => e.stopPropagation());
       b.addEventListener('click', () => {
         const r = g.boost(ME, f.id);
@@ -1137,8 +1139,9 @@ function updateTracks() {
 function showTypes() {
   $('types').innerHTML = TYPE_IDS.map((id) => {
     const t = TYPES[id];
-    return `<div class="pt-row"><span style="font-size:22px">${t.icon}</span><div class="txt"><b>${t.name} · ${t.effect}</b><span>${t.about}</span></div></div>`;
+    return `<div class="pt-row"><span class="ti big" data-ic="${id}"></span><div class="txt"><b>${t.name} · ${t.effect}</b><span>${t.about}</span></div></div>`;
   }).join('');
+  dotIcons($('types'));
 }
 function showEnd() {
   const o = g.over;
@@ -1503,7 +1506,7 @@ function showRoom() {
     const head = document.createElement('b'); head.textContent = t.name;
     const free = teamSize - mine.length, rest = document.createElement('i');
     rest.textContent = chillOn ? `${free} free` : `${free} bot${free === 1 ? '' : 's'}`;
-    b.append(head, ...mine.map((p) => { const s = document.createElement('span'); s.textContent = `${p.id === host ? '★ ' : ''}${p.name}${p.id === ME ? ' (you)' : ''}`; return s; }), rest);
+    b.append(head, ...mine.map((p) => { const s = document.createElement('span'); s.textContent = `${p.name}${p.id === ME ? ' (you)' : ''}`; if (p.id === host) { s.insertAdjacentHTML('afterbegin', ti('host')); dotIcons(s); } return s; }), rest);
     b.disabled = g.phase !== 'setup';
     b.addEventListener('click', () => net?.team(t.id));
     return b;
@@ -1568,7 +1571,7 @@ if (q.has('galaxy')) {
   // the galaxy takes the map's place under the game's own HUD; only the skills switch
   // (Phex: "we want a consistant HUD just switch buttons"), the picked system is told on the map itself
   galView = createGalaxyView(document.body, galaxy, { team: 0, before: $('hud'), onPick: () => galButtons() });
-  const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = 'The galaxy: 400 systems on four arms'; b.textContent = '🌌';
+  const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = 'The galaxy: 400 systems on four arms';
   $('cams').prepend(b); dotIcon(b, 'galaxy');
   const GK = [['gk-home', 'home', 'Your home system'], ['gk-whole', 'whole', 'The whole galaxy'],
     ['gk-route', 'target', 'Route: the lanes from home to the picked system'], ['gk-visit', 'teleport', 'Jump there: play the picked system']];

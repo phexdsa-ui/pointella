@@ -126,13 +126,13 @@ Only for things you read: the open chat, the menu. Phex has said no cards over
 the scene (the avatar card became the fan, the build bar became the ring), so
 reach for a ring or an arc first.
 
-### 6. Tabs (`.pt-tab`, to build)
+### 6. Tabs (`.pt-tabs` + `.pt-tab`, `ui/brand.css`)
 
 For picking between views of one panel: Mine / Team, filters, a picker of
 kinds. Never pills for this. Shape and states in [brand.md](brand.md)
-(Components); first use and the mock: [lms/built.md](lms/built.md).
+(Components); first use: the game's menu and chat tabs (`games/lms.html`), the mock in [lms/built.md](lms/built.md). The icon goes in with `data-ic` and `dotIcons(root)`; keep the word in a `<span>` (a bare text node is taken by the icon).
 
-### 7. Keys (`.pt-key`, to build)
+### 7. Keys (`.pt-key`, `ui/brand.css`)
 
 For actions on one thing (repair, defend, upgrade, take down, watch, jump):
 a solid key with a coloured icon from [icons.md](icons.md) and a number for

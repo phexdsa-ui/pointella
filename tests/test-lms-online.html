@@ -176,7 +176,7 @@ try {
   $('netList').children[0].click();
   await until(() => L.net);
   check('a tap on it joins: a guest waits for the countdown', L.net && L.g.players.length === 16 && !shown('lobby') && shown('room') && await until(() => $('go').disabled && /^Starting · \d+ s$/.test($('go').textContent)));
-  check('both people are shown, the host with a star', /★ bBobb/.test($('roomTeams').textContent) && /Ann \(you\)/.test($('roomTeams').textContent));
+  check('both people are shown, the host with the host icon', [...$('roomTeams').querySelectorAll('span')].some((e) => /^bBobb/.test(e.textContent) && e.querySelector('[data-ic="host"]')) && /Ann \(you\)/.test($('roomTeams').textContent));
   $('roomLeave').click();
   await until(() => !L.net);
   check('Leave goes back to the lobby and a game of your own', !L.net && shown('lobby') && !shown('setupFoot') && L.ME === 0 && L.g.players.length !== 16 && lobby.matches[0].people() === 1 && !/gone/.test($('netSay').textContent));
@@ -260,7 +260,7 @@ try {
   {
     const C = box4($('chat')), F = box4(field), send = box4(d.querySelector('#chat form button')), close = box4($('chatClose')), lines = box4(d.querySelector('#chat .lines.team')), row = d.querySelector('#chat .lines.team > div');
     check('the text field is at the bottom, under the messages', F.top >= lines.bottom && C.bottom - F.bottom < 14);
-    check('buttons end at the right edge, text starts at the left', Math.abs(send.right - close.right) < 1 && C.right - send.right < 12 && box4(row).left - C.left < 16 && F.left - C.left < 12 && box4(d.querySelector('[data-chat="team"]')).left > C.left + C.width * 0.3);
+    check('buttons end at the right edge, text starts at the left', Math.abs(send.right - close.right) < 1 && C.right - send.right < 12 && box4(row).left - C.left < 16 && F.left - C.left < 12 && box4(d.querySelector('[data-chat="team"]')).left > box4(d.querySelector('#chat .title')).right - 1 && box4(d.querySelector('[data-chat="team"]')).left > C.left + C.width * 0.25, `send ${send.right} close ${close.right} C ${C.left}-${C.right} row ${box4(row).left} F ${F.left} team ${box4(d.querySelector('[data-chat="team"]')).left}`);
     check('the newest line is right above the text field', F.top - box4(d.querySelector('#chat .lines.team > div:last-child')).bottom < 12);
     for (let i = 0; i < 4; i++) carl.say({ t: 'say', text: `line ${i} ${'long '.repeat(20)}` });
     const list = d.querySelector('#chat .lines.team');
@@ -279,8 +279,9 @@ try {
     check('and back down after', Math.abs(box4(field).bottom - F.bottom) < 1 || box4($('chat')).bottom <= w.innerHeight);
   }
   d.querySelector('[data-chat="match"]').click();
-  check('Match: only people, no events, and a text line to everyone in the match', d.querySelector('[data-chat="match"]').textContent === 'Match' && !chatLines('match').length
-    && d.querySelector('#chat form').getClientRects().length > 0 && /everyone in the match/.test(field.placeholder));
+  { const m = d.querySelector('[data-chat="match"]');
+    check('Match: only people, no events, and a text line to everyone in the match', m.textContent === 'Match' && !chatLines('match').length
+    && d.querySelector('#chat form').getClientRects().length > 0 && /everyone in the match/.test(field.placeholder), `"${m.textContent}" ${chatLines('match').length} lines, form ${d.querySelector('#chat form').getClientRects().length}, "${field.placeholder}"`); }
   {
     // Phex: "event chat is meant to be match chat. all humans in that match can talk there"
     const sent = [], real = w.WebSocket.prototype.send;

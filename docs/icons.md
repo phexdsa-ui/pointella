@@ -224,12 +224,21 @@ nothing in the game uses the new drawings yet.
 | `pick` | A picture from the phone | lilac, mint, amber | 🖼 | 🖼 emoji |
 | `nopic` | No picture | peri, coral |  | grey |
 
-## Still to build
+## In the code (built 2026-12-19, Phex: "yes")
 
-The drawings are a draft: in the code only the old one-colour `dotIcon`
-shapes exist. Building it: new parts-based drawing in `games/lms/icons.js`
-(same keys), an inline form for text (`<i data-ic="ore">`), `.pt-tab` /
-`.pt-key`, then every emoji and glyph in `games/lms.html`, `ui.js`,
-`rules.js`, `guide.js`, `build-view.js` and `chat.js` swapped for its key,
-with a test page that fails on an emoji left in the game's controls or texts
-(**choice**, for Phex to confirm).
+- `games/lms/icons.js` holds the list (`SHAPES`, the same keys as above) and
+  draws it: `dotIcon(button, key)` on a control, `dotIcons(root)` for every
+  `[data-ic]` under root (tabs, keys, `<i class="ti">` in text).
+- In text: `ti(key)` is an icon on the line, `res(key, n, word)` a resource
+  in its colour, `iconText(text)` turns `:key:` marks and "24 ore" into both
+  (HTML escaped first). The hint, the chat's game lines, the guide and rule
+  messages (`no('... :fortify: ...')`) go through it; what people type in the
+  chat stays as typed.
+- Tabs and keys: `.pt-tabs` / `.pt-tab` and `.pt-key` in `ui/brand.css`. The
+  menu tabs show their word only when open on a narrow screen (under 440 px:
+  **choice**); "How to play" is "Play" on its tab (**choice**).
+- Left as they were (**choice**, for Phex to confirm): what is drawn on the
+  map itself (bonus gems, orbs, the flagship mark over a fleet) keeps its
+  glyphs, as game-world art drawn every frame for many fleets; the galaxy
+  board's own cells (the galaxy thread's). "×" stays where it is maths (×2).
+- Test: `tests/test-lms-icons.html`.

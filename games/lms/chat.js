@@ -16,7 +16,7 @@
 // ever go in as text.
 
 import { TEAMS, BONUS_KINDS, MONSTERS, RULES } from './rules.js';
-import { dotIcon } from './icons.js';
+import { dotIcon, dotIcons, iconText } from './icons.js';
 import { STRUCT } from './build.js';
 
 // events that happen somewhere: their line gets a 🎯 that looks there (Phex: "icons for coordinates
@@ -96,6 +96,7 @@ export function createChat({ box, bar, onSend, onLook }) {
     r.append(...[...row.children].slice(1).filter((n) => !n.classList.contains('loc')).map((n) => n.cloneNode(true)));
     const prev = bar.querySelector('.bl:last-child');
     bar.replaceChildren(...(prev ? [prev, r] : [r]));
+    dotIcons(r);
   }
   function line(where, text, team, name, at0) {   // name: a person said it
     const row = document.createElement('div');
@@ -104,7 +105,8 @@ export function createChat({ box, bar, onSend, onLook }) {
     at.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     dot.className = 'pt-mood'; dot.style.color = TEAMS[team]?.color ?? 'var(--ink-muted)';
     if (name) { const b = document.createElement('b'); b.textContent = `${name}: `; body.append(b); }
-    body.append(text);
+    if (name) body.append(text);   // what people type stays as typed
+    else { body.insertAdjacentHTML('beforeend', iconText(text)); dotIcons(body); }   // the game's own lines: icons, resources in colour
     row.append(at, dot, body);
     if (at0 && Number.isFinite(at0.x) && Number.isFinite(at0.y)) {
       const look = document.createElement('button');
