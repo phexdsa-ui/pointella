@@ -199,8 +199,8 @@ try {
   await until(() => frame.contentWindow?.__lms?.g?.eco && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 15000);
   const win = frame.contentWindow, doc = frame.contentDocument, L = win.__lms, g = L.g, me = g.P(0);
   safeCapture(win);
-  await until(() => doc.querySelectorAll('#gauges [data-res]').length === 4, 3000);
-  const pills = [...doc.querySelectorAll('#gauges [data-res]')];
+  await until(() => doc.querySelectorAll('#gauges [data-res]:not([hidden])').length === 4, 3000);
+  const pills = [...doc.querySelectorAll('#gauges [data-res]:not([hidden])')];
   check('the top shows the banks: four counters, ore, ice, gas, energy', pills.map((x) => x.dataset.res).join() === RES.slice(0, 4).join() && pills.every((x) => x.offsetParent));
   check('the energy counter shows yours, the team\'s under it', Math.abs(+pills[3].querySelector('b').textContent - me.energy) < 2 && Math.abs(+pills[3].querySelector('small').textContent - g.eco.bank(me).energy) < 2, pills[3].textContent);
   // a tap on a deposit sends the selected fleet to mine it

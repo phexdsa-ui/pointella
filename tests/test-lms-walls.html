@@ -1,0 +1,146 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing galaxy walls test</title>
+<!--
+  The chill galaxy, step 3b (docs/lms/galaxy.md › The walls): the walls between the zones stop only the
+  way in, per team (games/lms/walls.js); a veil anchor in a gate system on the rim opens the ion veil,
+  a beaten Warden in a gate system of the outer arms the Warden line for every team that fought it.
+  The server side (shut jumps, openings, copies) is in server/test/galaxy.test.js. Then the page:
+  the galaxy map marks gate systems, the build ring offers the anchor only in a veil gate.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  iframe { width: 800px; height: 400px; border: 0; display: block; position: fixed; top: 0; left: 0; z-index: 1; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 408px 0 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createGame, RULES_VERSION } from '../games/lms/rules.js';
+import { buildGalaxy } from '../games/lms/galaxy.js';
+import { crossing, gateOf, WARDEN, WALL_IDS } from '../games/lms/walls.js';
+import { STRUCT } from '../games/lms/build.js';
+import { buildPills } from '../games/lms/build-view.js';
+import { sum } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+const gal = buildGalaxy(1);
+const world = (s) => createGame({ seed: s.seed, teamSize: 10, mode: 'chill', galaxy: { gal, here: s.id } });
+const run = (g, s) => { for (let i = 0; i < Math.round(s / 0.05); i++) g.step(0.05); };
+const ids = (w) => gal.systems.filter((s) => gateOf(gal, s.id) === w);
+function spotFor(g, p, kind, from = 500) {
+  for (let r = from; r < 4000; r += 90) for (let k = 0; k < 24; k++) {
+    const a = k / 24 * Math.PI * 2, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
+    if (!g.bld.spot(p.id, kind, x, y).why) return { x, y };
+  }
+  return null;
+}
+
+try {
+  section('the walls (walls.js)');
+  check('RULES_VERSION is 15 (the walls)', RULES_VERSION === 15);
+  check('three walls, outermost first: ion veil, Warden line, gravity rift', WALL_IDS.join() === 'veil,warden,rift');
+  const home = gal.homes[0], heart = gal.systems.find((s) => s.heart).id, outer = gal.systems.find((s) => s.zone === 'outer').id;
+  check('from home to the Heart: through all three walls', crossing(gal, home, heart).join() === 'veil,warden,rift');
+  check('only the way in: out is free, along a zone too', crossing(gal, heart, home).length === 0 && crossing(gal, outer, home).length === 0 && crossing(gal, home, gal.homes[1]).length === 0);
+  const [veils, wardens, rifts] = ['veil', 'warden', 'rift'].map(ids);
+  check('gate systems: veil gates on the rim, Warden gates in the outer arms, the four landings for the rift', veils.length > 0 && veils.every((s) => s.zone === 'rim') && wardens.length > 0 && wardens.every((s) => s.zone === 'outer') && rifts.length === 4 && rifts.every((s) => s.landing), `${veils.length} ${wardens.length} ${rifts.length}`);
+  check('a veil gate has a lane through the veil, a Warden gate one through the Warden line', veils.every((s) => gal.near[s.id].some((j) => gal.systems[j].zone === 'outer')) && wardens.every((s) => gal.near[s.id].some((j) => gal.systems[j].zone === 'inner')));
+  { // every home reaches a veil gate along the rim, so no team is shut in
+    const ok = gal.homes.every((h) => { const seen = new Set([h]), q = [h]; while (q.length) { const a = q.shift(); if (gateOf(gal, a) === 'veil') return true; for (const b of gal.near[a]) if (!seen.has(b) && gal.systems[b].zone === 'rim') { seen.add(b); q.push(b); } } return false; });
+    check('every home reaches a veil gate along the rim', ok);
+  }
+
+  section('the veil anchor');
+  {
+    const g = world(veils[0]); g.seat(0, 'Ann'); const p = g.P(0);
+    Object.assign(p, { ore: 1e4, ice: 1e4, gas: 1e4, energy: 1e4 });
+    check('a veil gate system knows it is one', g.gate === 'veil');
+    const q = spotFor(g, p, 'anchor');
+    check('a veil anchor can be built there', !!q && g.build(0, 'anchor', q.x, q.y).ok);
+    const q2 = spotFor(g, p, 'solar', 1200);
+    check('…one per team and system', /has a veil anchor here/.test(g.bld.spot(0, 'anchor', q2.x, q2.y).why ?? ''));
+    const ore0 = p.ore; run(g, 1);
+    check('it costs ore, ice, gas and energy', Object.keys(STRUCT.anchor.cost).join() === 'ore,ice,gas,energy' && ore0 === 1e4 - STRUCT.anchor.cost.ore);
+    const o = world(gal.systems[outer]); o.seat(0, 'Bob'); Object.assign(o.P(0), { ore: 1e4, ice: 1e4, gas: 1e4, energy: 1e4 });
+    check('anywhere else it is refused', o.gate !== 'veil' && /gate system/.test(o.bld.spot(0, 'anchor', o.P(0).x + 900, o.P(0).y).why ?? ''));
+    check('the build list shows it only in a veil gate', /data-kind="anchor"/.test(buildPills(p, {}, 'veil')) && !/data-kind="anchor"/.test(buildPills(p, {}, null)) && !/data-kind="anchor"/.test(buildPills(p, {}, 'warden')));
+  }
+
+  section('the Warden');
+  {
+    const s = wardens[0], g = world(s), plain = createGame({ seed: s.seed, teamSize: 10, mode: 'chill', galaxy: { gal, here: s.id } });
+    const w = g.monsters.find((m) => m.warden);
+    check('a Warden gate has its Warden: a watcher', g.gate === 'warden' && !!w && w.kind === 'watcher' && g.monsters.filter((m) => m.warden).length === 1);
+    check(`six times as tough as its kind here (${WARDEN.hp}x)`, Math.abs(w.hp / g.monHp('watcher') - WARDEN.hp) < 1e-9);
+    check('no Warden anywhere else', !world(gal.systems[outer]).monsters.some((m) => m.warden) || gateOf(gal, outer) === 'warden');
+    check('the same system, the same Warden', JSON.stringify(plain.monsters.find((m) => m.warden)) === JSON.stringify(w));
+    // two teams fight it; it goes down
+    g.seat(0, 'Ann'); g.seat(10, 'Bob');
+    const a = g.P(0), b = g.P(10);
+    check('two teams in the system', a.team !== b.team);
+    g.send(0, a.fleets.map((f) => f.id), { kind: 'monster', id: w.id });
+    g.send(10, b.fleets.map((f) => f.id), { kind: 'monster', id: w.id });
+    let down = null;
+    // it holds until both teams are on it, then falls
+    const on = (p) => p.fleets.some((f) => f.state === 'monster' && f.mon === w.id);
+    for (let k = 0; k < 20 * 600 && !down; k++) { w.hp = on(a) && on(b) ? Math.min(w.hp, 1) : g.monHp('watcher', w); g.step(0.05); down = g.events.find((e) => e.type === 'monsterDown' && e.warden); g.events.length = 0; }
+    check('beaten: the event says it was the Warden', !!down);
+    check('the win is kept with every team that fought it', g.wardenWins.length === 1 && g.wardenWins[0].teams.join() === [a.team, b.team].sort().join(), JSON.stringify(g.wardenWins));
+    check('it comes back after three days, not the usual time', !w.alive && Math.abs(w.back - g.T - WARDEN.backS) < 1);
+    const h = world(s); h.load(JSON.parse(JSON.stringify(g.save())));
+    check('a save keeps the wins and the Warden', h.wardenWins.length === 1 && h.monsters.find((m) => m.id === w.id).warden === true && sum(h) === sum(g));
+  }
+
+  section('the page (?galaxy, offline)');
+  {
+    const frame = document.createElement('iframe');
+    frame.src = '../games/lms.html?test&galaxy';
+    document.body.append(frame);
+    await until(() => frame.contentWindow?.__lms?.galView?.isOpen, 15000);
+    const w = frame.contentWindow, d = frame.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
+    safeCapture(w);
+    L.galView.pick(veils[0].id);
+    check('the map marks a veil gate and says how it opens', /^Ion veil gate · build a veil anchor here/.test(L.galView.caption.gate), JSON.stringify(L.galView.caption));
+    L.galView.pick(wardens[0].id);
+    check('…a Warden gate', /^Warden line gate · beat its Warden/.test(L.galView.caption.gate));
+    L.galView.pick(outer);
+    check('…and nothing on a plain system', L.galView.caption.gate === '' || gateOf(gal, outer));
+    L.galView.setOpened(new Set(['veil'])); L.galView.pick(veils[0].id);
+    check('an opened wall: "open for your team"', /open for your team/.test(L.galView.caption.gate));
+    L.galView.setOpened(null);
+    L.galView.pick(veils[0].id);
+    await tap($('gk-visit'));
+    await until(() => L.g.gate === 'veil', 8000);
+    const g = L.g, me = g.P(0);
+    Object.assign(me, { ore: 1e4, ice: 1e4, gas: 1e4, energy: 1e4 });
+    L.speed = 0;
+    const q = spotFor(g, me, 'anchor', 700), btn = $('sk-build'), ringBox = $('bring');
+    L.view.cam.x = q.x; L.view.cam.y = q.y; L.view.cam.z = 0.3;
+    await wait(300);
+    await tap(btn);
+    btn.focus(); btn.blur();
+    const at = L.view.toScreen(q.x, q.y);
+    await tap($('map'), { at: { x: at.x, y: at.y } });
+    await until(() => !ringBox.hidden, 2000);
+    check('in a veil gate the build ring offers the veil anchor too (eight discs)', !!ringBox.querySelector('[data-kind=anchor]') && ringBox.querySelectorAll('.pt-disc[data-kind]').length === 8, ringBox.querySelectorAll('.pt-disc[data-kind]').length);
+    check('…with its dot icon and its cost, energy included', ringBox.querySelector('[data-kind=anchor]').dataset.icon === 'st-anchor' && /200/.test(ringBox.querySelector('[data-kind=anchor] .cost').textContent));
+    await tap(ringBox.querySelector('[data-kind=anchor]')); await wait(150);
+    await tap(ringBox.querySelector('.mid'));
+    await until(() => g.structs.some((s) => s.kind === 'anchor'), 2000);
+    check('pressing the middle builds it', g.structs.some((s) => s.kind === 'anchor' && s.team === me.team));
+    L.speed = 1;
+    check('no errors in that page', !(w.caught ?? []).length, JSON.stringify(w.caught ?? []));
+    frame.remove();
+  }
+} catch (e) {
+  check(`no exception (${e.message})`, false, e.stack);
+}
+restore();
+t.done();
+</script>

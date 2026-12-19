@@ -26,6 +26,8 @@ export const STRUCT = Object.freeze({
   drill: Object.freeze({ name: 'Drill', cost: Object.freeze({ ore: 70 }), hp: 200, r: 45, near: 400, rate: 1, store: 40, about: 'on a deposit: its drone carries what it digs home' }),
   portal: Object.freeze({ name: 'Warp portal', cost: Object.freeze({ ore: 100, gas: 40 }), hp: 300, r: 60, jump: 10, about: 'fleets sent to it come out at your team\'s next portal' }),
   shipyard: Object.freeze({ name: 'Shipyard', cost: Object.freeze({ ore: 150, ice: 40, gas: 20 }), hp: 400, r: 70, log: 2, about: 'more logistics: more convoys and drones at once' }),
+  // the galaxy (walls.js): only in a gate system of the rim; built, it opens the ion veil for your team
+  anchor: Object.freeze({ name: 'Veil anchor', cost: Object.freeze({ ore: 300, ice: 120, gas: 60, energy: 200 }), hp: 800, r: 80, gate: 'veil', about: 'opens the ion veil for your team: only in a gate system on the rim' }),
 });
 export const STRUCT_IDS = Object.freeze(Object.keys(STRUCT));
 export const BUILD = Object.freeze({
@@ -63,6 +65,8 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       const p = g.P(pid), K = STRUCT[kind];
       if (!K) return { why: 'no such structure' };
       if (K.one && g.structs.some((s) => s.team === p.team && s.kind === kind)) return { why: `your team has its ${K.name.toLowerCase()}` };
+      if (K.gate && g.gate !== K.gate) return { why: `only in a gate system on the rim (one with a lane through the ion veil)` };
+      if (K.gate && g.structs.some((s) => s.team === p.team && s.kind === kind)) return { why: `your team has a ${K.name.toLowerCase()} here` };
       if (Math.hypot(x, y) > R - 200) return { why: 'too close to the edge' };
       if (kind !== 'drill' && (sys.busy(x, y) || g.inRock(x, y, K.r + 30))) return { why: 'not on rocks or the sun' };   // a drill sits on its asteroid
       if (g.inZone(x, y)) return { why: 'not in a no-teleport ring' };
