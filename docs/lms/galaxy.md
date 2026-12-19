@@ -70,13 +70,33 @@ steps 3 and 4 still hold:
 | `rim` | Home side | 120 (30 an island) | the half of each island away from the middle; safe, no pirates |
 | `outer` | Gate side | 140 (35 an island) | the half of each island towards the middle |
 | `inner` | Battle zone | 100 (25 a zone) | four zones, each between two neighbouring islands |
-| `core` | Core | 40 | the middle: the Heart, four landings, the ruin field |
+| `core` | Core | 40 | the middle: the Heart, eight landings (4 doors, 4 from the battle zones), the ruin field |
 
 - **Islands** (**choice**: their sizes and places): one per team, centred on
   the diagonals at 0.66 from the middle, 0.26 across. Every island is **the
   same island, only turned** (places, stars, layouts, specials, lanes), so
-  every team is as far from everything: home to the Heart is 19 lanes, to a
-  battle zone 10. Each team's **home** is at its island's far end.
+  every team is as far from everything: home to the Heart is 13 lanes (the
+  direct way), to a battle zone 10 (galaxy 1). Each team's **home** is at its
+  island's far end.
+- **Per team** (Phex asked "how many systems per team?"): own island 65 (30
+  home side, 35 gate side), its two battle zones 50 (25 each, each shared
+  with that neighbour), the core 40 (shared by all four).
+- **Natural scattering** (**Phex**: "the circles look dumb. a bit of a
+  natural scattering", `LAYOUT` 3): islands, battle zones and the core are
+  scattered in lumpy outlines (`gal.shapes`, `shapeAt`; a few waves round
+  the centre, **choice**), thicker in the middle and thinning out at the
+  edge (distance x rand^0.625, **choice**). A battle zone is drawn out along
+  the line between its two islands. The map draws each border along its
+  outline, no circles. Every island keeps the same outline (fair).
+- **The direct way in** (**Phex**: "also a direct entry to the center would
+  be nice"): each island has a **third gate at its tip**, towards the middle,
+  with a lane straight to **its own door**, a landing in the core. It is a
+  Warden gate, and the door a rift landing with an ancient gate and a
+  bastion like the others: the way still crosses the Warden line and the
+  rift. The core is built as **one quarter turned four times** (a door, a
+  battle zone's landing, 7 ruin systems) so every door and landing is as
+  far from the Heart; three more ruin systems sit on lanes between two
+  systems equally far from the Heart, so no way gets shorter (**choice**).
 - **The walls on an island**: the **ion veil** runs across its middle
   (home side to gate side); its **two gates** (gate side, one towards each
   neighbouring battle zone) are where the **Warden line** is crossed.
@@ -93,9 +113,7 @@ steps 3 and 4 still hold:
   While exploring nothing is stopped.
 - **Looks** (**choice**, from the mock): each island's dust in its team's
   colour and its own way (Mint dust lanes, Rose nebula clumps, Amber a bar,
-  Lilac oval fields), its border a ring of dots in the team's colour, the
-  veil across it, the Warden line as rings round its two gates, the rift a
-  ring round the core.
+  Lilac oval fields), its border dots along its outline in the team's colour, the veil across it, the Warden line as rings round its three gates, the rift dots along the core's outline.
 - **The map turns** so **your team's island is at the bottom** (**Phex**:
   "can the galaxy be turned so your team is always in focus"). Upright with
   the side board open, the map's middle moves up so your island stays in
@@ -377,9 +395,9 @@ need help from those who are inside already".
   on the rim".
 - **Gate systems** (`gateOf`): a rim system with a lane to the gate side is
   a veil gate, an outer system with a lane to a battle zone a Warden gate,
-  the four landings are the rift's. With the islands (layout 2) every
-  island has 5 veil gates and 2 Warden gates (its two gates toward the
-  battle zones), the same on all four; every home reaches a veil gate along
+  the eight landings are the rift's. With the islands every island has
+  its veil gates (5 in galaxy 1) and 3 Warden gates (its two gates toward the
+  battle zones and its tip, the direct way in), the same on all four; every home reaches a veil gate along
   the rim.
 - **The veil anchor**: a new structure, only in a veil gate, one per team
   and system; 300 ore, 120 ice, 60 gas, 200 energy (**choice**), hp 800,

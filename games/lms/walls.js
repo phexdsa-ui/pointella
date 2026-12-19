@@ -19,7 +19,7 @@ const DEPTH = { rim: 0, outer: 1, inner: 2, core: 3 };
 // choice: the numbers and the words
 export const WALLS = Object.freeze({
   veil: Object.freeze({ name: 'Ion veil', how: 'build a veil anchor in a gate system on the rim' }),
-  warden: Object.freeze({ name: 'Warden line', how: 'beat the Warden in a gate system of the outer arms: it opens for every team that fought it' }),
+  warden: Object.freeze({ name: 'Warden line', how: 'beat the Warden in a gate system on the gate side: it opens for every team that fought it' }),
   rift: Object.freeze({ name: 'Gravity rift', how: 'repair the ancient gate at a landing' }),
   // not a wall that opens: another team's island is closed to you (Phex: "safe home", the islands mock)
   border: Object.freeze({ name: 'Team border', how: 'that is another team\'s island: meet them in a battle zone' }),
@@ -50,7 +50,8 @@ export function gateOf(gal, id) {
   const s = gal.systems[id];
   if (!s) return null;
   if (s.landing) return 'rift';
-  const next = { rim: 'outer', outer: 'inner' }[s.zone];
-  if (!next || !gal.near[id].some((j) => gal.systems[j].zone === next)) return null;
-  return s.zone === 'rim' ? 'veil' : 'warden';
+  // a lane deeper in: the rim's to the gate side, the gate side's to a battle zone or straight to a landing (the tip)
+  const d = depth(s);
+  if (d > 1 || !gal.near[id].some((j) => depth(gal.systems[j]) > d)) return null;
+  return d === 0 ? 'veil' : 'warden';
 }

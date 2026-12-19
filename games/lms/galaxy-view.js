@@ -12,7 +12,7 @@
 //   gv.setKnown(set) discovery: only the systems your team has found show what they are (null: all, offline)
 
 import { BRAND } from '../../ui/brand.js';
-import { ZONES, STARS, SPECIALS, ARMS, ISLAND, FRONT, CORE, islandAt, islandAngle, frontAt } from './galaxy.js';
+import { ZONES, STARS, SPECIALS, ARMS, ISLAND, FRONT, CORE, FRONT_STRETCH, islandAt, islandAngle, frontAt, frontAngle, shapeAt } from './galaxy.js';
 import { TEAMS } from './rules.js';
 import { dangerOf, playOf } from './zones.js';
 import { RES_COLOUR } from './eco-view.js';
@@ -63,18 +63,32 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   let W = 0, H = 0, dpr = 1, picked = -1, route = null, raf = 0, isOpen = false, ver = '', status = null;
   // dust, made once (only looks): each island in its own way, in its team's colour (the islands mock: dust lanes,
   // a nebula rift, a bar, an empty oval field; choice), a haze over each battle zone, a glow round the core
+  // the outlines the systems were scattered in (gal.shapes, Phex: "the circles look dumb"): a template point (u, v),
+  // + u towards the middle, put in its place; `edge(kind, k, m, n)`: n points round island / front / core k, m out
+  const shapes = gal.shapes, putAt = (cx0, cy0, a, u, v) => { const c = Math.cos(a + TAU / 2), sn = Math.sin(a + TAU / 2); return [cx0 + u * c - v * sn, cy0 + u * sn + v * c]; };
+  const edge = (kind, k, m, n) => { const out = [];
+    for (let i = 0; i < n; i++) { const th = i / n * TAU, c = Math.cos(th), sn = Math.sin(th);
+      if (kind === 'island') { const r = ISLAND.size * shapeAt(shapes.island, th) + m, [x0, y0] = islandAt(k); out.push(putAt(x0, y0, islandAngle(k), c * r, sn * r)); }
+      else if (kind === 'front') { const f = shapeAt(shapes.front, th), [x0, y0] = frontAt(k); out.push(putAt(x0, y0, frontAngle(k), c * (FRONT.size * FRONT_STRETCH.x * f + m), sn * (FRONT.size * FRONT_STRETCH.y * f + m))); }
+      else { const r = CORE.size * shapeAt(shapes.core, th) + m; out.push([c * r, sn * r]); } }
+    return out; };
+  // a point in the template inside the outline (share m of it)?
+  const inIsland = (u, v, m) => Math.hypot(u, v) <= m * ISLAND.size * shapeAt(shapes.island, Math.atan2(v, u));
   const dust = []; { let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, g = () => (r() + r() + r() - 1.5) / 1.5;
     for (let k = 0; k < ARMS; k++) {
-      const [cx0, cy0] = islandAt(k), a0 = islandAngle(k), col = TEAMS[k].color, R0 = ISLAND.size, put = (u, v, w) => dust.push([cx0 + u, cy0 + v, w, col]);
+      const [cx0, cy0] = islandAt(k), a0 = islandAngle(k), col = TEAMS[k].color, R0 = ISLAND.size;
+      // u, v about the centre in the galaxy's frame; kept only inside the island's outline
+      const put = (u, v, w) => { const c = Math.cos(a0 + TAU / 2), sn = Math.sin(a0 + TAU / 2), tu = u * c + v * sn, tv = -u * sn + v * c; if (inIsland(tu, tv, 1.04)) dust.push([cx0 + u, cy0 + v, w, col]); };
       for (let i = 0; i < 700; i++) {
         if (k === 0) { const arm = i % 2, rr = 0.02 + r() * R0, a = arm * Math.PI + rr * 14 + g() * 0.35; put(Math.cos(a) * rr, Math.sin(a) * rr, r()); }
         else if (k === 1) { const c = i % 5, ca = c / 5 * TAU + 0.7, cr = R0 * (0.25 + (c % 3) * 0.2), a = r() * TAU, d = Math.abs(g()) * 0.06; put(Math.cos(ca) * cr + Math.cos(a) * d, Math.sin(ca) * cr + Math.sin(a) * d, r()); }
         else if (k === 2) { const u = g() * R0 * 0.95, v = g() * 0.03, b = a0 + 0.6; put(u * Math.cos(b) - v * Math.sin(b), u * Math.sin(b) + v * Math.cos(b), r()); }
         else { const c = i % 3, ca = c / 3 * TAU + 0.4, a = r() * TAU, d = Math.sqrt(r()); put(Math.cos(ca) * R0 * 0.45 + Math.cos(a) * 0.065 * d, Math.sin(ca) * R0 * 0.45 + Math.sin(a) * 0.04 * d, r() * 0.8); }
       }
-      for (let k2 = 0; k2 < 1; k2++) for (let i = 0; i < 160; i++) { const [fx, fy] = frontAt(k), a = r() * TAU, d = Math.abs(g()) * FRONT.size * 1.1; dust.push([fx + Math.cos(a) * d, fy + Math.sin(a) * d, r() * 0.7, i % 2 ? TEAMS[k].color : TEAMS[(k + 1) % ARMS].color]); }
+      for (let i = 0; i < 160; i++) { const [fx, fy] = frontAt(k), a = r() * TAU, d = Math.abs(g()) * shapeAt(shapes.front, a), [x, y] = putAt(fx, fy, frontAngle(k), Math.cos(a) * d * FRONT.size * FRONT_STRETCH.x, Math.sin(a) * d * FRONT.size * FRONT_STRETCH.y);
+        dust.push([x, y, r() * 0.7, i % 2 ? TEAMS[k].color : TEAMS[(k + 1) % ARMS].color]); }
     }
-    for (let i = 0; i < 500; i++) { const a = r() * TAU, d = Math.pow(r(), 1.6) * CORE.size; dust.push([Math.cos(a) * d, Math.sin(a) * d, r(), r() < 0.5 ? '#ffe2b0' : '#cfd8ff']); } }
+    for (let i = 0; i < 500; i++) { const a = r() * TAU, d = Math.pow(r(), 1.6) * CORE.size * shapeAt(shapes.core, a); dust.push([Math.cos(a) * d, Math.sin(a) * d, r(), r() < 0.5 ? '#ffe2b0' : '#cfd8ff']); } }
   const scale = () => Math.min(W, H) * 0.46 * cam.z;
   // the map turns so your team's island is always at the bottom (Phex: "can the galaxy be turned so your team is always in
   // focus"); the camera works in the turned frame, V turns a galaxy point into it
@@ -158,15 +172,20 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     for (const [x0, y0, s, c] of dust) { const [x, y] = V(x0, y0); dot(ox + x * k, oy + y * k, 0.8 + s * 0.6, s > 0.8 ? '#cfd8ff' : c, 0.06 + 0.12 * s); }
     // the walls, as dots; a wall your team opened: mint and calm (choice). Each island's border in its team's colour
     // (no one else jumps in), the ion veil across it, the Warden line round its two gates, the gravity rift round the core
+    // a wall along an outline: dots that breathe, walking slowly round
+    const along = (pts, col, a0, spin) => { const n = pts.length, sh = ((t * spin * n) % n + n) % n;
+      for (let i = 0; i < n; i++) { const p = pts[Math.floor(i + sh) % n], [x0, y0] = V(p[0], p[1]); dot(ox + x0 * k, oy + y0 * k, 1.3, col, a0 * (0.55 + 0.45 * Math.sin(i / n * TAU * 7 + t) ** 2)); } };
     const ringAt = (gx, gy, rr, col, a0, n, spin) => { const [x0, y0] = V(gx, gy); for (let i = 0; i < n; i++) { const a = i / n * TAU + t * spin; dot(ox + (x0 + Math.cos(a) * rr) * k, oy + (y0 + Math.sin(a) * rr) * k, 1.3, col, a0 * (0.55 + 0.45 * Math.sin(a * 7 + t) ** 2)); } };
     const wallCol = (w) => (opened?.has(w) ? C['mood-mint'] : WALL_COLOUR[w]), wallA = (w) => (opened?.has(w) ? 0.35 : 0.6);
     for (let q = 0; q < ARMS; q++) {
-      const [gx0, gy0] = islandAt(q), [x0, y0] = V(gx0, gy0), a = islandAngle(q) + TAU / 4 + Math.atan2(ss, sc), h = ISLAND.size * 0.98, n = Math.max(12, Math.round(h * k / 5));
-      ringAt(gx0, gy0, ISLAND.size + 0.02, TEAMS[q].color, 0.5, Math.round(120 + ISLAND.size * k / 6), q % 2 ? 0.01 : -0.01);
-      for (let i = 0; i <= n; i++) { const u = (i / n * 2 - 1) * h; dot(ox + (x0 + Math.cos(a) * u) * k, oy + (y0 + Math.sin(a) * u) * k, 1.3, wallCol('veil'), wallA('veil') * (0.6 + 0.4 * Math.sin(i + t * 2) ** 2)); }
+      const [gx0, gy0] = islandAt(q), ia = islandAngle(q), up = ISLAND.size * shapeAt(shapes.island, TAU / 4) * 0.98, dn = ISLAND.size * shapeAt(shapes.island, -TAU / 4) * 0.98;
+      along(edge('island', q, 0.022, Math.round(120 + ISLAND.size * k / 6)), TEAMS[q].color, 0.5, q % 2 ? 0.002 : -0.002);
+      // the ion veil: across the island, from edge to edge, between its home side and its gate side
+      const n = Math.max(12, Math.round((up + dn) * k / 5));
+      for (let i = 0; i <= n; i++) { const v = -dn + i / n * (up + dn), [gx, gy] = putAt(gx0, gy0, ia, 0, v), [x, y] = V(gx, gy); dot(ox + x * k, oy + y * k, 1.3, wallCol('veil'), wallA('veil') * (0.6 + 0.4 * Math.sin(i + t * 2) ** 2)); }
       for (const gid of gal.islands?.[q]?.gates ?? []) { const s0 = gal.systems[gid]; ringAt(s0.x, s0.y, 0.032, wallCol('warden'), wallA('warden'), 18, 0.3); }
     }
-    ringAt(0, 0, CORE.size + 0.025, wallCol('rift'), wallA('rift'), Math.round(90 + CORE.size * k / 3), -0.02);
+    along(edge('core', 0, 0.025, Math.round(90 + CORE.size * k / 3)), wallCol('rift'), wallA('rift'), -0.003);
     // lanes
     const onRoute = new Set(); if (route) for (let i = 1; i < route.length; i++) onRoute.add(Math.min(route[i - 1], route[i]) * 1000 + Math.max(route[i - 1], route[i]));
     for (const [i, j] of gal.lanes) { const a = gal.systems[i], b = gal.systems[j], [au, av] = V(a.x, a.y), [bu, bv] = V(b.x, b.y), ax = ox + au * k, ay = oy + av * k, bx = ox + bu * k, by = oy + bv * k;
@@ -265,10 +284,10 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     const S = 44, d = Math.min(2, devicePixelRatio || 1); if (where.width !== S * d) { where.width = S * d; where.height = S * d; }
     wx.setTransform(d, 0, 0, d, 0, 0); wx.clearRect(0, 0, S, S);
     const s = gal.systems[picked], k = 20, ring = (r, col, a) => { const n = Math.max(6, Math.round(r * k * 1.2)); wx.fillStyle = col; wx.globalAlpha = a; for (let i = 0; i < n; i++) { const t = i / n * TAU; wx.beginPath(); wx.arc(S / 2 + Math.cos(t) * r * k, S / 2 + Math.sin(t) * r * k, 0.8, 0, TAU); wx.fill(); } };
-    const blob = (x, y, r, col, a) => { const n = Math.max(6, Math.round(r * k * 2.4)); wx.fillStyle = col; wx.globalAlpha = a; for (let i = 0; i < n; i++) { const q = i / n * TAU; wx.beginPath(); wx.arc(S / 2 + (V(x, y)[0] + Math.cos(q) * r) * k, S / 2 + (V(x, y)[1] + Math.sin(q) * r) * k, 0.8, 0, TAU); wx.fill(); } };
-    for (let q = 0; q < ARMS; q++) { const [x, y] = islandAt(q), mine = s.arm === q && (s.zone === 'rim' || s.zone === 'outer'); blob(x, y, ISLAND.size, TEAMS[q].color, mine ? 1 : 0.35); }
-    for (let q = 0; q < ARMS; q++) { const [x, y] = frontAt(q), mine = s.zone === 'inner' && s.front === q; blob(x, y, FRONT.size, C.ink, mine ? 0.9 : 0.25); }
-    blob(0, 0, CORE.size, C['mood-coral'], s.zone === 'core' ? 0.9 : 0.3);
+    const blob = (pts, col, a) => { wx.fillStyle = col; wx.globalAlpha = a; for (const [x, y] of pts) { const [u, v] = V(x, y); wx.beginPath(); wx.arc(S / 2 + u * k, S / 2 + v * k, 0.8, 0, TAU); wx.fill(); } };
+    for (let q = 0; q < ARMS; q++) { const mine = s.arm === q && (s.zone === 'rim' || s.zone === 'outer'); blob(edge('island', q, 0, 13), TEAMS[q].color, mine ? 1 : 0.35); }
+    for (let q = 0; q < ARMS; q++) { const mine = s.zone === 'inner' && s.front === q; blob(edge('front', q, 0, 8), C.ink, mine ? 0.9 : 0.25); }
+    blob(edge('core', 0, 0, 9), C['mood-coral'], s.zone === 'core' ? 0.9 : 0.3);
     const pin = (i, r, col) => { const q = gal.systems[i]; wx.globalAlpha = 1; wx.fillStyle = col; wx.beginPath(); wx.arc(S / 2 + V(q.x, q.y)[0] * k, S / 2 + V(q.x, q.y)[1] * k, r, 0, TAU); wx.fill(); };
     if (here !== picked) pin(here, 1.6, C['mood-mint']);
     pin(picked, 2.6, isKnown(picked) ? STAR_COLOUR[s.star] : C['ink-muted']);
