@@ -109,27 +109,48 @@ main's dev server. Next: step 4, the core.
   batched: each colour and see-through step (0.1) is one path and one fill,
   in three layers (under, bodies, on top), a few hundred fills a frame
   instead of thousands, and no garbage per frame. While the galaxy is open
-  the game goes on but only its minimap is drawn, and its map is hidden. A
+  the game goes on but none of it is drawn, and its map is hidden. A
   resize (a phone's address bar) redraws at once: a blank frame after each
   resize also flickered. The other
   homes are ringed in their teams' colours, specials have a ring of amber
   dots.
 - **The game's own HUD stays** (Phex: "we want a consistant HUD just switch
   buttons"): the galaxy takes the map's place under it. The top bar,
-  minimap, the buttons on the left (🌌 with them) and the chat stay; only
+  the buttons on the left (🌌 with them) and the chat stay; only
   the skills switch to four galaxy buttons: home, the whole galaxy, Route
   (the lanes from home to the picked system) and Jump there (plays it).
   The fleets on the right hide while the galaxy is open (**choice**: they
   steer the system you are in). There is **no card** (Phex: "the card
   telling me my home system is utterly ugly and useless"). Later Phex
   (2026-12-19): "put details on a side board with a system preview": only
-  the picked system's name stays on the map; a side board at the right,
-  between the minimap (and the version under it) and the skills, shows a
-  round preview of the system drawn with the map's own dots, its name,
-  star, layout, zone, lanes from home, and its dangers, gate and ruins in
-  their colours. It is part of the galaxy view, not the HUD (**choice**:
-  280 px wide, brand panel). 🌌 or a tap on the minimap goes back to the
-  game.
+  the picked system's name stays on the map; the rest is on a side board.
+- **The side board follows the built page's sideboard** (Phex: "that one
+  should also follow the sideboard logic we just make for structures.
+  first of all the minimap makes no sense in the galaxy view. second its
+  lots of text and no serious info with visuals"; [built.md](built.md)):
+  - The **minimap hides** while the galaxy is open; the board takes its
+    corner. The version line moves under the counters, centred.
+  - On top a **preview** of the system across the board, drawn with the
+    map's own dots. Beside the name a **little galaxy** (the four zones'
+    rings, the system's ring lit, the system in its star's colour, you in
+    mint) instead of words on where it lies. Under the name **one short
+    line**: star, zone, special, landing.
+  - Then **pictures and numbers** (dot icons, words only in each one's
+    title): lanes from home (or ⌂ / you when it is here), people there,
+    monsters (`×2 +25%`: as tough, how many more), pirates (`×2 +1`: how
+    often, how many more a raid; on the rim the pirate crossed out), the
+    deposits the zone adds as coloured resource icons (`+2`). A row for a
+    gate: the wall's picture and name, and what opens it (the veil
+    anchor, the Warden, the ancient gate) or an arrow when it is open for
+    your team. A row for ruins: each ancient structure with how many, and
+    the crystal and antimatter all their repairs cost.
+  - **On its side** at the right, from the top (under the counters where
+    they reach over) to the skills, 300 px wide. **Upright it is the bottom
+    half**, across the screen: the preview on the left, the rest beside
+    it (the built page's rule).
+  - New dot icons for it: monster, pirate, wall (**choice**: their
+    drawings). It is part of the galaxy view, not the HUD. 🌌 goes back to
+    the game.
 - 🛰 hides while the galaxy is open: ⌂ at the bottom takes you home (Phex: "the your mothership button is
   redundant or?").
 - 🌌 **toggles and says which way** (Phex: "the galaxy button has to toggle.

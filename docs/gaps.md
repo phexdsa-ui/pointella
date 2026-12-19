@@ -131,6 +131,7 @@ in the pull request that closes it.
 - Last Man Standing planets ([lms/planets.md](lms/planets.md)): selecting planets, the suppression network and upgrades are a draft waiting on Phex (four open questions there). The lair guard is built but not tried on a phone.
 - Last Man Standing galaxy zones (step 3a): the zone numbers are choices for Phex; not tried on a phone.
 - Last Man Standing galaxy walls (step 3b): the Warden is a tougher watcher with no model of its own; no Team help ask at a shut crossing yet; anchor cost and Warden toughness are choices for Phex; not tried on a phone, and walls only stop anyone once the exploration phase ends.
+- Last Man Standing galaxy side board in pictures (built-page style, minimap hidden on the galaxy map): not tried on a phone; the monster, pirate and wall icon drawings are choices for Phex.
 - Last Man Standing galaxy core (step 4a): ancient structure costs, repair times (gate 6 h, not the plan's days) and effects are choices for Phex; no team battles, relic parts, fortresses, Heart, threat or vault yet; not tried on a phone.
 - Last Man Standing build ranges (turret, bastion, drill shown while placing) and the build ring's moving spot and ✕: not tried on a phone; the auto zoom out, the dimmer rings of your own others and a drag folding the ring with 🛠 still on are choices for Phex.
 - Last Man Standing 🏗 built overview ([lms/built.md](lms/built.md)): a plan and mock (fifth version, Phex: "looks good"), not built yet; two small questions open there.

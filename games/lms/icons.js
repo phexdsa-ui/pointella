@@ -121,6 +121,19 @@ export const SHAPES = {
   'st-forge': { name: 'Ancient forge', col: C.rose ?? C.coral, draw(g) { poly(g, [[14, 56], [86, 56], [74, 74], [26, 74]]); g.fill(); g.fillRect(40, 74, 20, 14); poly(g, [[30, 52], [50, 18], [70, 52]]); g.fill(); } },
   'st-beacon': { name: 'Ancient beacon', col: C.amber, draw(g) { g.fillRect(44, 40, 12, 50); poly(g, [[30, 90], [70, 90], [56, 76], [44, 76]]); g.fill(); g.beginPath(); g.arc(50, 28, 12, 0, TAU); g.fill(); ring(g, 50, 28, 26, 5); } },
   'st-bastion': { name: 'Ancient bastion', col: C.mint, draw(g) { g.beginPath(); g.arc(50, 64, 34, Math.PI, 0); g.fill(); g.fillRect(16, 64, 68, 14); g.fillRect(46, 12, 8, 22); g.fillRect(24, 22, 8, 18); g.fillRect(68, 22, 8, 18); } },
+  // the galaxy's side board (galaxy-view.js): what a system holds, as pictures (Phex: "lots of text and no serious info with visuals")
+  monster: { name: 'Monsters', col: C.coral, draw(g) {   // a horned round head
+    g.beginPath(); g.arc(50, 56, 32, 0, TAU); g.fill(); poly(g, [[26, 34], [16, 8], [42, 26]]); g.fill(); poly(g, [[74, 34], [84, 8], [58, 26]]); g.fill();
+    g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(38, 52, 7, 0, TAU); g.fill(); g.beginPath(); g.arc(62, 52, 7, 0, TAU); g.fill();
+    poly(g, [[32, 68], [68, 68], [62, 78], [56, 71], [50, 78], [44, 71], [38, 78]]); g.fill(); g.globalCompositeOperation = 'source-over'; } },
+  pirate: { name: 'Pirates', col: C.rose, draw(g) {   // a skull over crossed bones
+    g.save(); g.translate(50, 70); for (const a of [0.62, -0.62]) { g.save(); g.rotate(a); g.fillRect(-40, -5, 80, 10); g.restore(); } g.restore();
+    g.beginPath(); g.arc(50, 38, 26, 0, TAU); g.fill(); g.fillRect(37, 50, 26, 18);
+    g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(40, 38, 7, 0, TAU); g.fill(); g.beginPath(); g.arc(60, 38, 7, 0, TAU); g.fill();
+    g.fillRect(45, 58, 3, 10); g.fillRect(52, 58, 3, 10); g.globalCompositeOperation = 'source-over'; } },
+  wall: { name: 'Wall', col: C.sky, draw(g) {   // a ring round a system with a gap: the gate
+    g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.arc(50, 50, 34, -Math.PI / 2 + 0.6, Math.PI * 1.5 - 0.6); g.stroke();
+    g.beginPath(); g.arc(50, 50, 10, 0, TAU); g.fill(); } },
   // over a structure that can't be built: not allowed (here, or no room left), or wait (every convoy is out)
   nope: { name: 'Not allowed', col: C.coral, draw(g) { ring(g, 50, 50, 36, 12); g.save(); g.translate(50, 50); g.rotate(-Math.PI / 4); g.fillRect(-40, -6, 80, 12); g.restore(); } },
   wait: { name: 'Wait', col: C.amber, draw(g) { poly(g, [[22, 10], [78, 10], [50, 50]]); g.fill(); poly(g, [[50, 50], [78, 90], [22, 90]]); g.fill(); g.fillRect(16, 6, 68, 8); g.fillRect(16, 86, 68, 8); } },

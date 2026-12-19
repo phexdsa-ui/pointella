@@ -91,7 +91,8 @@ try {
     check('the galaxy view opens at once, in the map\'s place', !!G && !G.hidden && gv.isOpen && getComputedStyle(G).position === 'fixed');
     check('no card: the old system card is gone (Phex: "utterly ugly and useless"); only the map and the side board Phex asked for later', !G.querySelector('.gCard, .gTop, .gClose, .gHome') && G.children.length === 2 && !!G.querySelector('.gal-board'));
     const onTop = (el) => { const r = el.getBoundingClientRect(), t = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return el.contains(t); };
-    check('the game\'s HUD stays on top of it: top bar, minimap, 🌌 and the other buttons (Phex: "we want a consistant HUD just switch buttons")', getComputedStyle(G).zIndex === 'auto' && !!(G.compareDocumentPosition($('hud')) & 4) && $('top').getBoundingClientRect().width > 0 && onTop($('minimap')) && onTop($('cam-galaxy')) && onTop($('cam-help')) && onTop($('chatBar')));
+    check('the game\'s HUD stays on top of it: top bar, 🌌 and the other buttons (Phex: "we want a consistant HUD just switch buttons")', getComputedStyle(G).zIndex === 'auto' && !!(G.compareDocumentPosition($('hud')) & 4) && $('top').getBoundingClientRect().width > 0 && onTop($('cam-galaxy')) && onTop($('cam-help')) && onTop($('chatBar')));
+    check('…but not the minimap (Phex: "the minimap makes no sense in the galaxy view")', getComputedStyle($('minimap')).visibility === 'hidden' && !onTop($('minimap')));
     const shown = (el) => el && getComputedStyle(el).display !== 'none';
     check('…only the skills switch: galaxy buttons in, the game\'s skills and fleets out', ['gk-home', 'gk-whole', 'gk-route', 'gk-visit'].every((id) => shown($(id)) && $(id).parentElement === $('skills') && $(id).dataset.icon) && !shown($('sk-build')) && !shown($('sk-view')) && !shown($('side')));
     check('the mothership disc hides in the galaxy, ⌂ at the bottom does its job (Phex: "redundant")', !shown($('cam-home')));
@@ -125,11 +126,10 @@ try {
     check('the whole-galaxy button zooms all the way out', gv.cam.z === 1 && z1 > 1);
     await tap($('cam-galaxy'));
     check('🌌 closes it: the game is there, with its own skills back', G.hidden && !gv.isOpen && shown($('sk-build')) && !shown($('gk-visit')) && shown($('side')));
-    await tap($('cam-galaxy')); await tap(d.getElementById('minimap'));
-    check('a tap on the minimap also goes back to the game', G.hidden && !gv.isOpen);
+    check('…and the minimap is back', getComputedStyle($('minimap')).visibility === 'visible');
     check('🌌 sits with the other buttons, with its dot icon', !!$('cam-galaxy') && $('cam-galaxy').parentElement === $('cams') && !!$('cam-galaxy').dataset.icon);
     await tap($('cam-galaxy'));
-    check('🌌 brings it back', !G.hidden && gv.isOpen);
+    check('🌌 brings it back, the minimap hidden again', !G.hidden && gv.isOpen && getComputedStyle($('minimap')).visibility === 'hidden');
     gv.pick(target.id);
     await tap($('gk-visit'));
     await until(() => L.game.T > 0.2, 3000);
@@ -214,14 +214,14 @@ try {
     await until(() => L2.galView?.isOpen, 3000);
     L2.showVersion(B);
     check('the galaxy view shows it too (it has no start screen)', L2.galView.ver === L2.versionLine(B), L2.galView.ver);
-    { // where it is drawn: under the minimap, clear of the skills and the chat (Phex's phone: it was behind them)
+    { // where it is drawn: centred under the counters (the minimap is hidden there), clear of the skills and the chat (Phex's phone: it was behind them)
       const d2 = fr2.contentDocument, cv = d2.querySelector('#galaxy canvas');
       const cx = cv.getContext('2d'), real = cx.fillText, said = [];
       cx.fillText = function (t, x, y, ...r) { if (/Preview|build|abc1234/.test(t)) said.push([t, x, y]); return real.call(this, t, x, y, ...r); };
-      await until(() => said.length >= 2, 3000); cx.fillText = real;
-      const mm = d2.getElementById('minimap').getBoundingClientRect(), rects = ['skills', 'chatBar', 'chat'].map((id) => d2.getElementById(id).getBoundingClientRect()).filter((r) => r.width);
-      const ok = said.length >= 2 && said.slice(0, 2).every(([t, x, y]) => Math.abs(x - mm.right) < 1 && y > mm.bottom && rects.every((r) => y < r.top - 2 || y - 12 > r.bottom || x < r.left));
-      check('…under the minimap, right-aligned, clear of the skills and the chat', ok, JSON.stringify(said.slice(0, 2)) + ` mm ${mm.right | 0},${mm.bottom | 0}`);
+      await until(() => said.length >= 1, 3000); cx.fillText = real;
+      const gz = [...d2.querySelectorAll('#gauges [data-res]:not([hidden])')].map((e) => e.getBoundingClientRect()).reduce((a, q) => (q.bottom > a.bottom ? q : a), { bottom: 0 }), rects = ['skills', 'chatBar', 'chat'].map((id) => d2.getElementById(id).getBoundingClientRect()).filter((r) => r.width), W2 = fr2.contentWindow.innerWidth;
+      const ok = said.length >= 1 && said.slice(0, 1).every(([t, x, y]) => Math.abs(x - W2 / 2) < 1 && y > gz.bottom && rects.every((r) => y < r.top - 2 || y - 12 > r.bottom));
+      check('…centred under the counters, clear of the skills and the chat', ok, JSON.stringify(said.slice(0, 1)) + ` gauges bottom ${gz.bottom | 0}`);
     }
     fr2.remove();
   }
@@ -287,13 +287,33 @@ try {
     check('nothing picked: no board', G.board.hidden);
     const id = [...Array(400).keys()].find((i) => i !== G.home && G.isKnown(i)) ?? G.home;
     G.pick(id); await wait(200);
-    const b = G.board, r = b.getBoundingClientRect(), mm = d.getElementById('minimap').getBoundingClientRect(), sk = d.getElementById('skills').getBoundingClientRect();
-    check('a pick shows the board with the system\'s name, what it is and its lanes', !b.hidden && b.querySelector('.gb-name').textContent === G.caption.name && b.querySelector('.gb-about').textContent === G.caption.about && b.querySelector('.gb-lanes').textContent === G.caption.lanes);
-    check('…a preview of the system, drawn with dots', b.querySelector('canvas.gb-pre').getBoundingClientRect().width === 84 && (() => { const c = b.querySelector('canvas.gb-pre'), px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 200) lit++; return lit > 30; })());
+    const b = G.board, r = b.getBoundingClientRect(), sk = d.getElementById('skills').getBoundingClientRect(), W = fr.contentWindow.innerWidth;
+    const lit = (c) => { const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 200) n++; return n; };
+    check('a pick shows the board with the system\'s name and one short line on what it is', !b.hidden && b.querySelector('.gb-name').textContent === G.caption.name && b.querySelector('.gb-about').textContent === G.caption.about && G.caption.about.split(' · ').length <= 4);
+    check('…a preview of the system across the board, drawn with dots', (() => { const c = b.querySelector('canvas.gb-pre'); return c.getBoundingClientRect().width > b.getBoundingClientRect().width * 0.7 && lit(c) > 30; })());
+    check('…a little galaxy beside the name that shows where it lies', (() => { const c = b.querySelector('canvas.gb-where'); return c.getBoundingClientRect().width === 44 && lit(c) > 5; })());
     const clear = (a, q) => a.right <= q.left || q.right <= a.left || a.bottom <= q.top || q.bottom <= a.top;
-    check('…at the right, clear of the minimap and the skills, on screen', clear(r, mm) && clear(r, sk) && r.right <= fr.contentWindow.innerWidth && r.top >= 0 && r.right > fr.contentWindow.innerWidth - 40, `${r.left|0},${r.top|0} ${r.width|0}x${r.height|0}`);
-    const lines = [...b.querySelectorAll('.gb-more span')].map((x) => x.textContent);
-    check('…with its zone\'s dangers, its gate and its ruins (what the map said under it before)', [G.caption.danger, G.caption.gate, G.caption.ruins].filter(Boolean).join('|') === lines.join('|'), lines.join(' | '));
+    check('…at the right in the minimap\'s corner, clear of the skills, on screen', clear(r, sk) && r.right <= W && r.top >= 0 && r.top < 100 && r.right > W - 40, `${r.left|0},${r.top|0} ${r.width|0}x${r.height|0}`);
+    const stats = [...b.querySelectorAll('.gb-stat')], says = (el) => el.querySelector('b')?.textContent ?? '';
+    check('…pictures and numbers, not sentences (Phex: "lots of text and no serious info with visuals"): every one a dot icon, its words only in its title', stats.length >= 2 && stats.every((c) => c.querySelector('i > canvas.di') && c.title) && stats.filter((c) => !c.closest('.gb-row')).every((c) => /^[×+\d%. ]*$/.test(says(c))), stats.map(says).join(' | '));
+    check('…the lanes from home as a number, with the words in its title', stats.some((c) => c.dataset.icon === 'send' && says(c) === String(G.caption.lanes.match(/\d+/)?.[0]) && c.title === G.caption.lanes) || G.picked === G.here);
+    // a known core system: its monsters and pirates in numbers, its rare deposits as coloured icons, its gate and ruins as pictures
+    const core = [...Array(400).keys()].find((i) => L.galaxy.systems[i].landing);
+    G.setKnown?.(null); G.pick(core); await wait(200);
+    const cs = [...b.querySelectorAll('.gb-stat')], by = (icon) => cs.find((c) => c.dataset.icon === icon);
+    check('a core landing: monsters ×2 +25%, pirates ×2 +1', says(by('monster')) === '×2 +25%' && says(by('pirate')) === '×2 +1', cs.map((c) => c.dataset.icon + ':' + says(c)).join(' '));
+    check('…crystal and antimatter in their colours', !!by('crystal') && !!by('antimatter') && by('crystal').style.color !== by('antimatter').style.color);
+    check('…its wall as a picture with the wall\'s name, and what opens it', !!by('wall') && says(by('wall')) === 'Gravity rift' && cs.some((c) => c.dataset.icon === 'st-gateway' && c.closest('.gb-row')));
+    check('…its ruins as pictures with what their repair costs', cs.filter((c) => /^st-/.test(c.dataset.icon)).length >= 2 && [...b.querySelectorAll('.gb-row')].some((row) => row.querySelector('[data-icon=crystal]')));
+    const rim = [...Array(400).keys()].find((i) => L.galaxy.systems[i].zone === 'rim' && !L.galaxy.systems[i].special && i !== G.here);
+    G.pick(rim); await wait(200);
+    const ps = [...b.querySelectorAll('.gb-stat')].find((c) => c.dataset.icon === 'pirate');
+    check('a rim system: the pirate crossed out, no number', !!ps && !says(ps) && ps.querySelector('i').dataset.sign === 'nope' && /no pirates/.test(ps.title));
+    // upright: the bottom half (Phex: "think upright the sideboard becomes bottom half?", the built page's rule)
+    fr.style.width = '360px'; fr.style.height = '640px'; await wait(400);
+    { const r2 = b.getBoundingClientRect(), H2 = fr.contentWindow.innerHeight, W2 = fr.contentWindow.innerWidth;
+      check('upright: the board is the bottom half, across the screen', Math.abs(r2.top - H2 / 2) < 3 && r2.width > W2 - 20 && r2.bottom <= H2, `${r2.left|0},${r2.top|0} ${r2.width|0}x${r2.height|0} of ${W2}x${H2}`); }
+    fr.style.width = ''; fr.style.height = ''; await wait(200);
     G.close(); await wait(50);
     check('closing the map hides it', fr.contentDocument.getElementById('galaxy').hidden);
     fr.remove();

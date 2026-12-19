@@ -14,7 +14,9 @@
 import { BRAND } from '../../ui/brand.js';
 import { BARRIERS, ZONES, STARS, LAYOUTS, SPECIALS, armAngle, ARMS } from './galaxy.js';
 import { TEAMS } from './rules.js';
-import { dangerOf } from './zones.js';
+import { dangerOf, playOf } from './zones.js';
+import { RES_COLOUR } from './eco-view.js';
+import { dotIcon, dotSign } from './icons.js';
 import { gateOf, WALLS } from './walls.js';
 import { ruinsOf } from './ancients.js';
 import { planOf } from './system-plan.js';
@@ -34,18 +36,24 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   host.insertBefore(el, before);   // before the HUD, so the HUD stays on top
   const cv = el.querySelector('canvas'), main = cv.getContext('2d');
   let cx = main;   // where the dots go: the map, or for a moment the side board's preview
-  // the side board (Phex: "put details on a side board with a system preview"): the picked system's preview, drawn
-  // with the map's own dots, and what it is, at the right between the minimap and the skills; no words over the map
+  // the side board (Phex: "put details on a side board with a system preview"; then "that one should also follow the
+  // sideboard logic we just make for structures ... its lots of text and no serious info with visuals"): the picked
+  // system's preview drawn with the map's own dots, a little galaxy that shows where it lies, its name and what it is
+  // in one short line, then pictures and numbers: lanes, monsters, pirates, deposits, its wall's gate, its ruins.
+  // Words only in each picture's title. On its side it stands at the right, upright it is the bottom half (built.md).
   const board = document.createElement('div'); board.className = 'pt-panel gal-board'; board.hidden = true;
-  board.innerHTML = '<canvas class="gb-pre"></canvas><div class="gb-head"><b class="gb-name"></b><span class="gb-about"></span><span class="gb-lanes"></span></div><div class="gb-more"></div>';
-  Object.assign(board.style, { position: 'absolute', padding: '10px 12px', display: 'grid', gridTemplateColumns: '84px 1fr', gap: '4px 10px', alignContent: 'start', overflow: 'hidden', touchAction: 'none' });
+  board.innerHTML = '<canvas class="gb-pre"></canvas><canvas class="gb-where"></canvas><div class="gb-head"><b class="gb-name"></b><span class="gb-about"></span></div><div class="gb-stats"></div><div class="gb-rows"></div>';
+  Object.assign(board.style, { position: 'absolute', padding: '10px 12px', display: 'grid', gap: '8px 10px', alignContent: 'start', overflow: 'hidden auto', touchAction: 'pan-y' });
   el.append(board);
-  const pre = board.querySelector('.gb-pre'), px2 = pre.getContext('2d');
-  Object.assign(pre.style, { position: 'static', inset: 'auto', display: 'block', width: '84px', height: '84px', borderRadius: '50%', background: C['night-900'] });   // not the map's own canvas rule (#galaxy canvas fills the screen)
-  Object.assign(board.querySelector('.gb-head').style, { display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '2px', minWidth: 0 });
-  Object.assign(board.querySelector('.gb-name').style, { font: `400 15px/1.2 ${BRAND.font.display}`, color: C.ink, letterSpacing: '0.03em' });
-  for (const k of ['.gb-about', '.gb-lanes']) Object.assign(board.querySelector(k).style, { font: `400 12px/1.3 ${BRAND.font.text}`, color: C['ink-muted'] });
-  Object.assign(board.querySelector('.gb-more').style, { gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '3px', font: `400 12px/1.3 ${BRAND.font.text}` });
+  const pre = board.querySelector('.gb-pre'), px2 = pre.getContext('2d'), where = board.querySelector('.gb-where'), wx = where.getContext('2d');
+  for (const c of [pre, where]) Object.assign(c.style, { position: 'static', inset: 'auto', display: 'block', background: C['night-900'] });   // not the map's own canvas rule (#galaxy canvas fills the screen)
+  Object.assign(pre.style, { gridArea: 'pre', width: '100%', borderRadius: '16px' });
+  Object.assign(where.style, { gridArea: 'where', width: '44px', height: '44px', borderRadius: '50%', alignSelf: 'center' });
+  Object.assign(board.querySelector('.gb-head').style, { gridArea: 'head', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '2px', minWidth: 0 });
+  Object.assign(board.querySelector('.gb-name').style, { font: `400 16px/1.2 ${BRAND.font.display}`, color: C.ink, letterSpacing: '0.03em' });
+  Object.assign(board.querySelector('.gb-about').style, { font: `400 12px/1.3 ${BRAND.font.text}`, color: C['ink-muted'] });
+  Object.assign(board.querySelector('.gb-stats').style, { gridArea: 'stats', display: 'flex', flexWrap: 'wrap', gap: '8px 14px', alignItems: 'center' });
+  Object.assign(board.querySelector('.gb-rows').style, { gridArea: 'rows', display: 'flex', flexDirection: 'column', gap: '8px' });
   for (const ev of ['pointerdown', 'pointerup', 'wheel']) board.addEventListener(ev, (e) => e.stopPropagation());
   let home = gal.homes[team] ?? gal.homes[0], here = home, people = new Map(), known = null, opened = null;
   const isKnown = (i) => !known || known.has(i);
@@ -165,47 +173,104 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     const [hx, hy] = at(here); cx.fillStyle = TEAMS[team].color; cx.fillText(people.get(here) > 1 ? `You +${people.get(here) - 1}` : 'You', hx, hy - Math.max(16 + 2 * big, R + 8));
     if (picked >= 0) { const [px, py] = at(picked); cx.font = `400 12px ${BRAND.font.display}`; cx.fillStyle = C.ink; cx.fillText(nameOf(gal.systems[picked]), px, py + Math.max(26 + 2 * big, starR(gal.systems[picked]) * 2 + 20)); }   // its name only: the rest is on the side board
     drawBoard(t);
-    if (ver) {   // under the minimap, right-aligned, in two short lines: clear of the skills and the chat (Phex's phone)
-      const mm = document.getElementById('minimap')?.getBoundingClientRect(), parts = ver.split(' · '), x = mm?.width ? mm.right : W - 8, y = mm?.width ? mm.bottom + 16 : 20;
-      cx.font = `400 10px ${BRAND.font.text}`; cx.textAlign = 'right'; cx.fillStyle = C['mood-amber']; cx.globalAlpha = 0.7;
-      cx.fillText(parts.slice(0, 3).join(' · '), x, y); if (parts.length > 3) cx.fillText(parts.slice(3).join(' · '), x, y + 13);
-      cx.globalAlpha = 1; cx.textAlign = 'left'; }
+    if (ver) {   // centred under the counters (the minimap is hidden on the galaxy map, Phex: "the minimap makes no sense in the galaxy view")
+      cx.font = `400 10px ${BRAND.font.text}`; cx.textAlign = 'center'; cx.fillStyle = C['mood-amber']; cx.globalAlpha = 0.7;
+      cx.fillText(ver, W / 2, verY()); cx.globalAlpha = 1; cx.textAlign = 'left'; }
     if (known && !status?.()) {   // discovery: how much your team has found (choice: under the gauges, muted)
       cx.font = `400 12px ${BRAND.font.text}`; cx.textAlign = 'center'; cx.fillStyle = C['ink-muted']; cx.globalAlpha = 0.85;
-      cx.fillText(`Your team has found ${known.size} of ${gal.systems.length} systems`, W / 2, Math.max(70, H * 0.2)); cx.globalAlpha = 1; cx.textAlign = 'left'; }
-    if (status) { const text = status(); if (text) { cx.font = `400 13px ${BRAND.font.text}`; cx.textAlign = 'center'; const y = Math.max(70, H * 0.2), w = cx.measureText(text).width + 28;
+      cx.fillText(`Your team has found ${known.size} of ${gal.systems.length} systems`, W / 2, lineY()); cx.globalAlpha = 1; cx.textAlign = 'left'; }
+    if (status) { const text = status(); if (text) { cx.font = `400 13px ${BRAND.font.text}`; cx.textAlign = 'center'; const y = lineY(), w = cx.measureText(text).width + 28;
       cx.globalAlpha = 0.75; cx.fillStyle = C['night-800']; cx.beginPath(); cx.roundRect(W / 2 - w / 2, y - 18, w, 26, 13); cx.fill();   // a night pill under it: readable over the arms
       cx.fillStyle = C['mood-amber']; cx.globalAlpha = 0.95;
       cx.fillText(text, W / 2, y); cx.globalAlpha = 1; cx.textAlign = 'left'; } }
     if (k > 420) { cx.fillStyle = C['ink-muted']; cx.font = `400 10px ${BRAND.font.text}`; for (const s of gal.systems) { if (s.id === picked || !isKnown(s.id)) continue; const [x, y] = at(s.id); if (x > 0 && x < W && y > 0 && y < H) cx.fillText(s.name, x, y + starR(s) * 1.7 + 12); } }
   }
-  // the side board: placed each frame between the minimap (and the version under it) and the skills, at the right
-  let boardFor = null;
+  // one picture and its number, in a colour; its words are its title (read out, shown on a long press)
+  const cell = (icon, text, col, title, sign) => {
+    const c = document.createElement('span'); c.className = 'gb-stat'; c.title = title; c.setAttribute('aria-label', title); c.dataset.icon = icon;
+    Object.assign(c.style, { display: 'inline-flex', alignItems: 'center', gap: '4px', font: `400 15px/1 ${BRAND.font.display}`, color: col, whiteSpace: 'nowrap' });
+    const i = document.createElement('i'); i.title = title; Object.assign(i.style, { display: 'inline-block', width: '28px', height: '28px', flex: 'none' }); c.append(i);
+    if (text) { const b = document.createElement('b'); b.textContent = text; b.style.fontWeight = '400'; c.append(b); }
+    c.paint = () => { const cv = dotIcon(i, icon); Object.assign(cv.style, { position: 'static', inset: 'auto', width: '100%', height: '100%', display: 'block' }); if (sign) dotSign(i, sign); };
+    return c;
+  };
+  const opener = { veil: 'st-anchor', warden: 'monster', rift: 'st-gateway' };
+  function fillBoard() {
+    const s = gal.systems[picked], kn = isKnown(picked), p = kn ? playOf(s) : null;
+    board.querySelector('.gb-name').textContent = nameOf(s);
+    board.querySelector('.gb-about').textContent = about(s);
+    const stats = board.querySelector('.gb-stats'), rows = board.querySelector('.gb-rows'), made = [];
+    stats.replaceChildren(); rows.replaceChildren();
+    const put = (box, c) => { box.append(c); made.push(c); return c; };
+    // where you stand to it
+    if (picked === here) put(stats, cell(picked === home ? 'home' : 'me', '', C['mood-mint'], lanesFromHome(picked)));
+    else put(stats, cell('send', String(gal.path(here, picked).length - 1), C['dot-soft'], lanesFromHome(picked)));
+    if (picked === home && picked !== here) put(stats, cell('home', '', TEAMS[team].color, 'Your home'));
+    const pn = people.get(picked) ?? 0; if (pn) put(stats, cell('group', String(pn), C['mood-mint'], `${pn} ${pn === 1 ? 'player' : 'players'} here`));
+    if (p) {   // what its zone and special do (zones.js): monsters, pirates, the deposits it adds
+      const more = p.monN > 1 ? ` +${Math.round(p.monN * 100 - 100)}%` : '';
+      put(stats, cell('monster', `×${p.monHp}${more}`, C['mood-coral'], `Monsters ${p.monHp}x as tough${more ? `, ${more.trim()} more of them` : ''}`));
+      put(stats, p.pirates ? cell('pirate', `×${p.pirates}${p.raidN ? ` +${p.raidN}` : ''}`, C['mood-rose'], `Pirates raid ${p.pirates}x as often${p.raidN ? `, ${p.raidN} more in each raid` : ''}`)
+        : cell('pirate', '', C['ink-muted'], 'Safe: no pirates', 'nope'));
+      for (const [k, n] of Object.entries(p.deposits)) put(stats, cell(k, `+${n}`, RES_COLOUR[k], `${n} more ${k} deposit${n > 1 ? 's' : ''}`));
+    }
+    const line = () => { const r = document.createElement('div'); r.className = 'gb-row'; Object.assign(r.style, { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 12px' }); rows.append(r); return r; };
+    const w = kn ? gateOf(gal, picked) : null;
+    if (w) {   // a gate of a wall: which wall, open for your team or what opens it
+      const r = line(); r.title = gateText(picked);
+      const wc = put(r, cell('wall', WALLS[w].name, WALL_COLOUR[w], gateText(picked))); wc.style.font = `500 14px/1 ${BRAND.font.text}`;
+      put(r, opened?.has(w) ? cell('send', '', C['mood-mint'], 'Open for your team') : cell(opener[w], '', C['mood-amber'], gateText(picked)));
+    }
+    const ru = kn ? ruinsOf(gal, picked) : [];
+    if (ru.length) {   // the core's ruins (ancients.js): each kind with how many, then what their repair costs in rare resources
+      const r = line(); r.title = ruinText(picked); const n = {}, cost = {};
+      for (const k of ru) { n[k] = (n[k] ?? 0) + 1; for (const [res, v] of Object.entries(STRUCT[k].cost)) cost[res] = (cost[res] ?? 0) + v; }
+      for (const [k, m] of Object.entries(n)) put(r, cell(`st-${k}`, m > 1 ? `×${m}` : '', C['mood-lilac'], `${STRUCT[k].name}: ${STRUCT[k].about}`));
+      for (const res of ['crystal', 'antimatter']) if (cost[res]) put(r, cell(res, String(cost[res]), RES_COLOUR[res], `${cost[res]} ${res} to repair them all`));
+    }
+    rows.hidden = !rows.children.length;
+    return made;
+  }
+  // a little galaxy: the zones' rings, the picked system lit, you in mint
+  function drawWhere() {
+    const S = 44, d = Math.min(2, devicePixelRatio || 1); if (where.width !== S * d) { where.width = S * d; where.height = S * d; }
+    wx.setTransform(d, 0, 0, d, 0, 0); wx.clearRect(0, 0, S, S);
+    const s = gal.systems[picked], k = 19, ring = (r, col, a) => { const n = Math.max(6, Math.round(r * k * 1.2)); wx.fillStyle = col; wx.globalAlpha = a; for (let i = 0; i < n; i++) { const t = i / n * TAU; wx.beginPath(); wx.arc(S / 2 + Math.cos(t) * r * k, S / 2 + Math.sin(t) * r * k, 0.8, 0, TAU); wx.fill(); } };
+    for (const z of ZONES) ring(z.r1, z.id === s.zone ? C.ink : C['ink-muted'], z.id === s.zone ? 0.9 : 0.3);
+    const pin = (i, r, col) => { const q = gal.systems[i]; wx.globalAlpha = 1; wx.fillStyle = col; wx.beginPath(); wx.arc(S / 2 + q.x * k, S / 2 + q.y * k, r, 0, TAU); wx.fill(); };
+    if (here !== picked) pin(here, 1.6, C['mood-mint']);
+    pin(picked, 2.6, isKnown(picked) ? STAR_COLOUR[s.star] : C['ink-muted']);
+    wx.globalAlpha = 1;
+  }
+  // placed each frame: on its side at the right between the top and the skills, upright the bottom half
+  let boardFor = null, cells = [];
   function drawBoard(t) {
     if (picked < 0 || !isOpen) { board.hidden = true; return; }
-    const s = gal.systems[picked], key = `${picked}|${here}|${home}|${known?.size}|${opened?.size}`;
-    if (boardFor !== key) {
-      boardFor = key; const kn = isKnown(picked);
-      board.querySelector('.gb-name').textContent = nameOf(s);
-      board.querySelector('.gb-about').textContent = about(s);
-      board.querySelector('.gb-lanes').textContent = lanesFromHome(picked);
-      const more = board.querySelector('.gb-more'); more.replaceChildren();
-      for (const [text, col] of [[kn ? dangerOf(s) : '', C['mood-amber']], [kn ? gateText(picked) : '', C['mood-sky']], [kn ? ruinText(picked) : '', C['mood-lilac']]]) {
-        if (!text) continue; const l = document.createElement('span'); l.textContent = text; l.style.color = col; more.append(l); }
-      more.hidden = !more.children.length;
-    }
+    const s = gal.systems[picked], key = `${picked}|${here}|${home}|${known?.size}|${opened?.size}|${people.get(picked) ?? 0}`, wasHidden = board.hidden;
+    if (boardFor !== key) { boardFor = key; cells = fillBoard(); drawWhere(); }
     board.hidden = false;
-    const mm = document.getElementById('minimap')?.getBoundingClientRect(), sk = document.getElementById('skills')?.getBoundingClientRect();
-    const right = mm?.width ? Math.max(8, W - mm.right) : 8, top = mm?.width ? mm.bottom + (ver ? 36 : 10) : 10, bottom = sk?.height ? sk.top - 10 : H - 10;
-    const w = Math.min(280, W - right - 8);
-    Object.assign(board.style, { right: `${right}px`, top: `${top}px`, width: `${w}px`, maxHeight: `${Math.max(96, bottom - top)}px` });
-    // the preview: the system up close, drawn with the map's own dots into its little canvas
-    const S = 84, d = Math.min(2, devicePixelRatio || 1);
-    if (pre.width !== S * d) { pre.width = S * d; pre.height = S * d; }
-    px2.setTransform(d, 0, 0, d, 0, 0); px2.globalAlpha = 1; px2.fillStyle = C['night-900']; px2.fillRect(0, 0, S, S);
+    if (wasHidden || cells.some((c) => !c.painted)) for (const c of cells) if (c.isConnected) { c.paint(); c.painted = true; }
+    const rect = (id) => { const r = document.getElementById(id)?.getBoundingClientRect(); return r?.width ? r : null; };
+    const mm = rect('minimap'), sk = rect('skills'), chat = rect('chatBar'), gz = counters(), up = H > W * 1.1;
+    let top, bottom;
+    if (up) {
+      top = Math.round(H / 2); bottom = Math.min(sk ? sk.top : H, chat && chat.top > top ? chat.top : H) - 8;
+      Object.assign(board.style, { left: '8px', right: '8px', width: 'auto', top: `${top}px`, maxHeight: `${Math.max(120, bottom - top)}px`, gridTemplateColumns: '120px 44px minmax(0, 1fr)',
+        gridTemplateAreas: '"pre where head" "pre stats stats" "pre rows rows"' });
+    } else {
+      const right = mm ? Math.max(8, W - mm.right) : 8, bw = Math.min(300, W - right - 8);
+      top = mm ? mm.top : 10; if (gz && gz.right > W - right - bw) top = Math.max(top, gz.bottom + 6);   // below the counters where they reach over
+      bottom = sk ? sk.top - 10 : H - 10;
+      Object.assign(board.style, { left: 'auto', right: `${right}px`, width: `${bw}px`, top: `${top}px`, maxHeight: `${Math.max(120, bottom - top)}px`,
+        gridTemplateColumns: '44px minmax(0, 1fr)', gridTemplateAreas: '"pre pre" "where head" "stats stats" "rows rows"' });
+    }
+    // the preview: the system up close, drawn with the map's own dots into its canvas
+    const PW = Math.max(60, Math.round(pre.clientWidth || 120)), PH = up ? 120 : Math.round(Math.max(64, Math.min(112, (bottom - top) - 230))), d = Math.min(2, devicePixelRatio || 1), k = Math.min(PW, PH) / 84;
+    if (pre.width !== PW * d || pre.height !== PH * d) { pre.width = PW * d; pre.height = PH * d; pre.style.height = `${PH}px`; }
+    px2.setTransform(d, 0, 0, d, 0, 0); px2.globalAlpha = 1; px2.fillStyle = C['night-900']; px2.fillRect(0, 0, PW, PH);
     cx = px2; layer = 0;
-    if (isKnown(picked)) drawSystem(s, S / 2, S / 2, s.heart ? 9 : 6, 60, STAR_COLOUR[s.star], t);
-    else { dot(S / 2, S / 2, 3, C['ink-muted'], 0.8); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + t * 0.3; dot(S / 2 + Math.cos(a) * 18, S / 2 + Math.sin(a) * 18, 1.2, C['dot-soft'], 0.5); } }   // not found yet: a grey dot in a ring
+    if (isKnown(picked)) drawSystem(s, PW / 2, PH / 2, (s.heart ? 9 : 6) * k, 60 * k, STAR_COLOUR[s.star], t);
+    else { dot(PW / 2, PH / 2, 3, C['ink-muted'], 0.8); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + t * 0.3; dot(PW / 2 + Math.cos(a) * 18 * k, PH / 2 + Math.sin(a) * 18 * k, 1.2, C['dot-soft'], 0.5); } }   // not found yet: a grey dot in a ring
     flush(); cx = main;
   }
   // one loop while open; a resize draws at once, so the cleared canvas never shows (it flickered on phones)
@@ -216,7 +281,14 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   // the core's ruins (ancients.js), step 4a
   const ruinText = (i) => { const r = ruinsOf(gal, i); return r.length ? `Ruins: ${r.map((k) => STRUCT[k].name.toLowerCase()).join(', ')} · repair them with crystal and antimatter` : ''; };
   const nameOf = (s) => (isKnown(s.id) ? s.name : 'Unknown system');
-  const about = (s) => !isKnown(s.id) ? `${ZONE_NAME[s.zone]} · not found yet: jump there to find it` : s.heart ? 'The middle of the galaxy' : [STARS[s.star].name, LAYOUTS[s.layout].name, ZONE_NAME[s.zone], s.special && SPECIALS[s.special].name, s.landing && 'landing'].filter(Boolean).join(' · ');
+  // the version line under the counters, the found / status line under it
+  // the counters as drawn (their box is taller than the rings that show)
+  const counters = () => { let r = null; for (const e of document.querySelectorAll('#gauges [data-res]:not([hidden])')) { const q = e.getBoundingClientRect(); if (!q.width) continue;
+    r = r ? { left: Math.min(r.left, q.left), right: Math.max(r.right, q.right), bottom: Math.max(r.bottom, q.bottom) } : { left: q.left, right: q.right, bottom: q.bottom }; } return r; };
+  const verY = () => (counters()?.bottom ?? 40) + 14;
+  const lineY = () => Math.max(70, H * 0.2, ver ? verY() + 22 : 0);
+  // one short line: star, zone, special (the layout is in the preview; the rest are pictures)
+  const about = (s) => !isKnown(s.id) ? `${ZONE_NAME[s.zone]} · not found yet` : s.heart ? 'The middle of the galaxy' : [STARS[s.star].name, ZONE_NAME[s.zone], s.special && SPECIALS[s.special].name, s.landing && 'Landing'].filter(Boolean).join(' · ');
   const lanesFromHome = (i) => (i === here ? (i === home ? 'Your home' : 'You are here') : here === home ? `${gal.path(home, i).length - 1} lanes from home` : `${gal.path(here, i).length - 1} lanes from here`);
   function pick(i) { picked = i; route = null; onPick?.(i); }
   // input: drag to pan, pinch or wheel to zoom, tap to pick

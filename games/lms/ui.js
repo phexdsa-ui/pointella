@@ -1189,9 +1189,9 @@ function loop(now) {
     if (g.over && !ended) { ended = true; running = false; closeMenu(); showEnd(); }
   }
   chat.read();   // before view.frame, which empties the events
-  // while the galaxy covers the map, the game goes on but only the minimap is drawn: two full-screen canvases
-  // drawn every frame were too much for the phone (Phex's recording of the galaxy)
-  if (galView?.isOpen) { g.events.length = 0; drawMini(now / 1000); }
+  // while the galaxy covers the map, the game goes on but nothing of it is drawn: two full-screen canvases
+  // drawn every frame were too much for the phone (Phex's recording of the galaxy); the minimap is hidden there
+  if (galView?.isOpen) { g.events.length = 0; }
   else {
     drawBetween(() => {
       view.frame(dt);
@@ -1579,8 +1579,9 @@ if (q.has('galaxy')) {
   // the star system in amber, ringed amber
   const galToggle = (on) => { b.classList.toggle('on', on); dotIcon(b, on ? 'system' : 'galaxy');
     b.title = on ? 'Back to your system' : 'The galaxy: 400 systems on four arms'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)); };
-  const openGal = () => { galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; galButtons(); galToggle(true); };
-  const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; galToggle(false); };
+  // the minimap hides on the galaxy map (Phex: "the minimap makes no sense in the galaxy view"); the side board takes its corner
+  const openGal = () => { galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); };
+  const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; $('minimap').style.visibility = ''; galToggle(false); };
   b.addEventListener('click', () => (galView.isOpen ? closeGal() : openGal()));
   $('gk-home').addEventListener('click', () => galView.goHome());
   $('gk-whole').addEventListener('click', () => galView.whole());
@@ -1593,8 +1594,6 @@ if (q.has('galaxy')) {
       const r = g.jump(ME, s.id); if (!r.ok) { hint(r.why, 3000); return; } closeGal(); hint(`Jumping to ${s.name}…`, 3000); return; }
     galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: s.id, explore: true } }); $('start').hidden = true; g.begin(); running = true; updateTop(); updateSkills();
     hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.zone === 'core' ? 'in the core' : (/^[aeiou]/.test(s.zone) ? 'an ' : 'a ') + s.zone + ' system'}`); });
-  // a tap on the minimap goes back to the system you are in
-  $('minimap').addEventListener('pointerdown', (e) => { if (galView.isOpen) { e.stopPropagation(); closeGal(); } }, true);
   // online: you are where the server says (onStart), seen from your own arm
   galaxyIn = (n) => {
     if (n.gal.seed !== galaxy.seed) hint(`The server plays galaxy ${n.gal.seed}, this page shows ${galaxy.seed}`, 4000);
