@@ -7,7 +7,8 @@ waits for Phex's go.
 
 Mock: [../mocks/lms/rift-breach.jpg](../mocks/lms/rift-breach.jpg) (the whole
 map (one draw: every match draws a new one, below), a landscape phone in play beside the rift, anchor and HQ states, the
-builds, the Setup tab).
+builds, the Setup tab). The mock still shows the energy and builds that
+Phex turned down (below); it gets redrawn once the open points are answered.
 
 ![Rift Breach mock](../mocks/lms/rift-breach.jpg)
 
@@ -104,7 +105,7 @@ is not quoted is a **choice**.
   anchor counts for you while it is **linked**: joined to your HQ through
   anchors you hold (the one before it in the lane, or the one beside it in
   the same column). You may take any anchor, linked or not, but a **cut off**
-  one (a deep raid) gives no teleport and no energy until the line reaches
+  one (a deep raid) gives no teleport and does not grow (below) until the line reaches
   it again. That keeps the fight linear (a front line moving across), and a
   raid still cuts the enemy's line behind it. The other way would be "any
   anchor you hold counts", which makes it a race of raids.
@@ -165,22 +166,37 @@ is not quoted is a **choice**.
   in Setup, speed-up, retreat, ⌂. Skills: shield, shieldbreaker and fortify
   stay; ×2 points goes (no points race).
 - **choice**: ships: Battle's reserve (100) and +40 every 2 min, and +10 a
-  minute to the team for each shipyard (below).
+  minute to the team for each anchor of level 3 (below).
 
-## Resources and builds
+## No resources: anchors grow by themselves
 
-- **choice, open**: three ways, from none to Chill's whole economy:
-  - **A, none**: anchors only give teleport spots. Simplest.
-  - **B, light (my pick)**: every **linked** anchor gives the team **1
-    energy a second** (one team bank, the coral energy icon). The team
-    spends it on three builds at an anchor it holds, at once, no convoys
-    (Battle's pace): a **turret** (150: shoots fleets in the ring), a
-    **pylon** (100: taking the anchor lasts twice as long), a **shipyard**
-    (200: +10 ships a minute to the team). One build an anchor; it goes with
-    the anchor when the anchor is lost. Who may spend: anyone in the team
-    (**choice**).
-  - **C, Chill's economy**: ore, ice, gas, convoys and build sites. Too slow
-    for a 20 min match, I think.
+- **Phex** (on the plan): "resources we got to talk. i think players should
+  concentrate on fighting. taken anchors shall upgrade themself slowely so
+  fast retakes are advantageous". So: **no resources, no bank, nothing to
+  build.** An anchor gets stronger the longer one team holds it, and a team
+  that takes back a lost anchor quickly faces a weak one.
+- **choice**, the levels (held and linked, counted from the take):
+
+| Level | After | What it gives its holder |
+| --- | --- | --- |
+| 0 | just taken | a teleport spot, nothing more |
+| 1 | 90 s | taking it lasts 1.5 times as long |
+| 2 | 3 min | a turret on it shoots enemy fleets in its ring |
+| 3 | 5 min | your fleets in its ring mend 1 ship every 5 s; +10 ships a minute to your team's reserve |
+
+- **choice**: a taken anchor starts again at **level 0** for its new holder,
+  so its old levels are gone. A cut off anchor stops growing (it keeps its
+  level). A contested anchor keeps growing.
+- **choice**, the fast retake: if the team that lost an anchor takes it back
+  within **60 s**, it gets its old level back, less one. A quick answer to a
+  raid is worth more than a slow one, and an anchor that has changed hands
+  many times stays small.
+- **choice**: the level shows as dots round the anchor's ring (one, two,
+  three, in the holder's colour), and filling between levels as the next dot
+  growing; in the front strip each anchor shows its level the same way. The
+  draft pylon icon, the turret and shipyard keys and the energy gauge in the
+  mock go.
+- **choice**: the HQ has no levels: its two turrets are always there.
 
 ## How it fits with Battle and Chill
 
@@ -193,16 +209,14 @@ is not quoted is a **choice**.
   fleets, flagships, looks, chat, help asks and bots, on its own map with its
   own goal.
 - **choice**, the HUD: the minimap becomes the **front strip**: the whole
-  band in a wide rounded box at the top right (HQ, the anchor columns, the
-  enemy HQ, your view's box), with ⌂ and ⚡ All on the arc at its lower left
-  as now. Between the avatar and the strip, gauge rings for the clock, the
-  team's energy (with its rate), ships in reserve and anchors held. It gets
+  band in a wide rounded box at the top right (HQ, the anchor columns with
+  their levels, the enemy HQ, your view's box), with ⌂ and ⚡ All on the arc at its lower left
+  as now. Between the avatar and the strip, gauge rings for the clock,
+  ships in reserve and anchors held. It gets
   a line in `HUD_PARTS` and goes through `tests/test-lms-hud.html`.
 - **choice**, new icons for [../icons.md](../icons.md) (drafts in the mock):
   `rb-anchor` rift anchor (lilac ring, steel spike), `rb-hq` HQ (team hexagon,
-  amber core), `rb-breach` breach (broken dome, rose crack), `rb-pylon` pylon
-  (sky dome, steel spike). Turret and shipyard reuse `st-turret` and
-  `st-shipyard`; the mode tab uses `rift`.
+  amber core), `rb-breach` breach (broken dome, rose crack). The mode tab uses `rift`.
 
 ## Bots
 
@@ -210,8 +224,8 @@ is not quoted is a **choice**.
   It sends fleets to the nearest anchor in its lane it can link, keeps one
   fleet back when an anchor of its team behind it is being taken, teleports
   its mothership to the newest linked anchor in its lane when its recharge is
-  up, and once the enemy HQ is breached sends everything there. They build
-  when the bank has enough (turret on a bridge first).
+  up, goes back first for a lost anchor of a high level (the fast retake),
+  and once the enemy HQ is breached sends everything there.
 
 ## How it would be built (once Phex says go)
 
@@ -228,11 +242,12 @@ is not quoted is a **choice**.
 3. Setup tab, links, bots (`bots.js`).
 4. Online: a match kind for the server (`server/lms/`, `sync.js` second
    number up), quick matches of 5, 10, 25.
-5. Builds (if B).
 
 Tests (one page, `tests/test-lms-rift.html`): the map is mirrored; fleets in
 a ring take an anchor in 12 s and faster with more; an enemy in the ring
-stops it; a cut off anchor gives no teleport or energy; teleport only to
+stops it; a cut off anchor gives no teleport and does not grow; levels come at
+90 s, 3 min and 5 min and reset on a take; a retake within 60 s gives the
+old level less one; teleport only to
 linked anchors and the HQ section; the HQ shield breaks when the outer column
 falls and comes back when it is retaken; taking the HQ ends the match; the
 clock's end picks the team with more linked anchors; save and load keep it
@@ -242,7 +257,7 @@ for the strip, and a long bot run on Phex's PC (bots finish a match).
 ## Open for Phex
 
 - Linked anchors (front line) or any anchor counts.
-- Resources: A none, B light energy and three builds (my pick), C Chill's.
+- Anchor levels: when they come, what each gives, the 60 s fast retake.
 - Map variety: what is drawn each match (above), mirrored left to right.
 - The numbers: 12 s an anchor, 60 s the HQ, 60 s teleport recharge, 20 min,
   team sizes 5 / 10 / 25 (or up to 100 like Battle).
