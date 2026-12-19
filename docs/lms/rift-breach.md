@@ -118,10 +118,31 @@ is not quoted is a **choice**.
 - **Phex**: motherships teleport to anchors their team holds.
 - **choice**: in Rift Breach a mothership may teleport only to **its HQ
   section** or into the ring of a **linked anchor its team holds**, nowhere
-  else. Teleport charges 3 s as in Battle, then **60 s** to recharge (Battle
-  90 s: here it is the only way forward). No teleport to a contested anchor.
+  else. **60 s** to recharge after it lands (Battle 90 s: here it is the
+  only way forward). No teleport to a contested anchor.
+- **Phex**: "teleportations must take time as of the rift disturbances.
+  they are visualised with a wormhole with countets and the stations
+  materialising (animated at start and origin at the same time)".
+- **choice**, how long: **6 s, plus 1 s for every 1,000 of distance**, at
+  most 20 s (about 8 s to the next column, 15 s from the HQ to the rift).
+  Through the rift's own section, +50% (the disturbance is strongest there).
+- **choice**, what you see: at the start a wormhole opens under the
+  mothership and a second one at the landing spot, **both at once**. The
+  mothership comes apart into its dots at the start while the same dots
+  gather at the landing (a mothership of dots, so it is drawn as dots
+  streaming out and in); a ring of dots round each wormhole fills, and a
+  **counter** (seconds left, Bungee, in the team's colour) stands over both.
+  The landing wormhole and its counter show to **both teams**, so the
+  enemy can see where you come and wait for you.
+- **choice**, while it travels: the mothership is half at each end. It can
+  be hit at **either end**, each hit counting half; fleets taken along come
+  with it and arrive with it. It can still be stopped by a tap on either
+  counter (it stays where it started, the recharge starts as half). If the
+  anchor is lost or becomes contested before it lands, it **still lands**
+  (the danger of a slow jump; **choice**).
 - **choice**: the teleport key (in the skills, with its recharge) lights
-  the anchors you can go to, on the map and in the front strip; tap one.
+  the anchors you can go to, on the map and in the front strip, each with its
+  travel time; tap one.
 - **choice**: an anchor lost while your mothership sits on it leaves it
   there, in the open: teleport out or fight for it.
 - **choice**, a beaten mothership: after 20 s it comes back at its HQ with
@@ -248,7 +269,8 @@ a ring take an anchor in 12 s and faster with more; an enemy in the ring
 stops it; a cut off anchor gives no teleport and does not grow; levels come at
 90 s, 3 min and 5 min and reset on a take; a retake within 60 s gives the
 old level less one; teleport only to
-linked anchors and the HQ section; the HQ shield breaks when the outer column
+linked anchors and the HQ section, taking 6 s + 1 s a 1,000 (+50% through
+the rift), hit at either end at half; the HQ shield breaks when the outer column
 falls and comes back when it is retaken; taking the HQ ends the match; the
 clock's end picks the team with more linked anchors; save and load keep it
 all; taps on the front strip and on an anchor to teleport. Plus the HUD page
@@ -259,6 +281,7 @@ for the strip, and a long bot run on Phex's PC (bots finish a match).
 - Linked anchors (front line) or any anchor counts.
 - Anchor levels: when they come, what each gives, the 60 s fast retake.
 - Map variety: what is drawn each match (above), mirrored left to right.
+- Teleport: travel times, being hit at both ends, landing on a lost anchor.
 - The numbers: 12 s an anchor, 60 s the HQ, 60 s teleport recharge, 20 min,
   team sizes 5 / 10 / 25 (or up to 100 like Battle).
 - The HQ shield rule (shielded while you hold your whole outer column).
