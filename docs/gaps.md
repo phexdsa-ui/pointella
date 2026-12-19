@@ -34,8 +34,10 @@ in the pull request that closes it.
 - Last Man Standing: confirm the filled-in rules marked **choice** in
   [lms/rules.md](lms/rules.md), above all what each flagship does and the
   clock scaling.
-- Online server on Oracle (Frankfurt, no free machine yet): Pay As You Go or
-  free only, DuckDNS or a domain ([lms/online-server.md](lms/online-server.md)).
+- Last Man Standing server after Render: Oracle Frankfurt refused all 187 tries
+  ("Out of host capacity"). Phex to pick: keep trying Oracle (timer on the PC), Oracle Pay
+  As You Go, OVHcloud VPS-1 (paid, about €5 a month), or Render only
+  ([lms/online-server.md](lms/online-server.md#where-it-runs-now-2026-12-19)).
 - GitHub Pages: if the start page's build line still says "local copy", set
   Pages Source to GitHub Actions in the repository settings.
 
@@ -93,6 +95,8 @@ in the pull request that closes it.
 - Rugged and Fierce faces: confirm the choices in [faces.md](faces.md#rugged-and-fierce)
   (names, icons, how far each goes, the look held on top); not yet seen on a phone.
 - `test-playfield-games`: the pool swirl check is flaky.
+- GitHub Pages deploy: now and then fails with "No artifacts named github-pages"; a fresh
+  run of the Pages workflow (`workflow_dispatch` of `pages.yml`) fixes it.
 - Failing on main 2026-12-18 with `tests/run-all.mjs` (headless Chromium), also
   when run alone: `test-dice` "any number of dice may go aside" and "rolling
   the rest keeps the aside dice"; `test-dice-readers` "Dice draft: tapped dice

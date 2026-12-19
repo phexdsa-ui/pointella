@@ -50,6 +50,10 @@ and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
 5. Keeping it: sealed copies on phones.
 6. Progression: the week-long upgrade path to level 15.
 
+Steps 1 to 3b went out to players with the release of 2026-12-19 (the release pull
+request from `main` to `live`, PR 247). `?galaxy` on the published page still plays on
+main's dev server. Next: step 4, the core.
+
 ## The layout (step 1)
 
 | Zone | Systems | Distance from the middle (rim = 1) |
@@ -160,7 +164,7 @@ and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
   Every start message says which, so the page and the server agree.
 - **How you get in**: the page with `?galaxy` and a server joins the galaxy
   at once (`{ t: 'galaxy' }`); on the published page `?galaxy` uses main's
-  dev server (the released one has no galaxy yet). With no server (`?test`)
+  dev server (the released one had no galaxy before 2026-12-19; still the dev one). With no server (`?test`)
   it stays offline as in step 1.
 - **Where you land**: the system you were last in, else your arm's home. A
   newcomer joins the team with the fewest people in the galaxy (**choice**)
