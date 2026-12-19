@@ -84,7 +84,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 20;
+export const RULES_VERSION = 21;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -711,6 +711,18 @@ export function createGame(opts = {}) {
 
   // chill: a build site (build.js); the team's bank pays, a convoy carries it there
   g.build = (pid, kind, x, y) => (g.bld ? g.bld.build(pid, kind, x, y) : no('only in a chill world'));
+  // the 🏗 page's actions (built.md): mend a structure of your team, take your own down, and Defend:
+  // your fleets at home fly to it
+  g.repair = (pid, sid) => (g.bld ? g.bld.repair(pid, sid) : no('only in a chill world'));
+  g.takeDown = (pid, sid) => (g.bld ? g.bld.takeDown(pid, sid) : no('only in a chill world'));
+  g.defend = (pid, sid) => {
+    const p = P(pid), s = (g.structs ?? []).find((q) => q.id === sid);
+    if (!p || !s || s.team !== p.team) return no('not your team\'s');
+    const ids = g.fleets.filter((f) => f.owner === pid && f.state === 'home' && f.ships > 0).map((f) => f.id);
+    if (!ids.length) return no('no fleet at home');
+    const r = g.send(pid, ids, { kind: 'point', x: s.x, y: s.y });
+    return r.ok ? yes({ sent: r.sent }) : r;
+  };
 
   // how fast a fleet flies now, and when it gets where it is going (null when it is not flying)
   g.speedOf = (f) => TYPES[f.type].speed * (hasFlag(f, 'guard', g.T) ? RULES.guardSpeed : 1);

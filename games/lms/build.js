@@ -11,6 +11,8 @@
 //   b.limits(team)             { cmd, cmdUsed, log, logUsed }
 //   b.jump(f, s)               a fleet at a portal comes out at its twin
 //   b.turretHit(m, units, dt)  what the turrets near a monster add to a fight
+//   b.repair(pid, sid)         a hurt structure of your team mends over REPAIR.s; you pay up to half its cost, by the damage
+//   b.takeDown(pid, sid)       your own structure goes, half its cost back (to who paid it)
 //   b.tick(dt)
 // Everything comes from the game clock and the commands, so every copy agrees.
 
@@ -36,6 +38,12 @@ export const STRUCT = Object.freeze({
   bastion: Object.freeze({ name: 'Ancient bastion', cost: Object.freeze({ ore: 500, ice: 200, crystal: 30 }), hp: 3000, r: 100, ruin: true, fix: 2 * 3600, range: 1400, dps: 20, about: 'repaired, its guns help your fleets against monsters and pirates near it' }),
 });
 export const STRUCT_IDS = Object.freeze(Object.keys(STRUCT));
+// the 🏗 page's actions (docs/lms/built.md; Phex: "repair and takedown are fine"): my numbers (choice)
+export const REPAIR = Object.freeze({
+  s: 20,           // a repair takes this long, whatever the damage
+  share: 0.5,      // all of the damage costs this share of the build cost
+  back: 0.5,       // taking one down gives this share of its cost back
+});
 export const BUILD = Object.freeze({
   cmd: 3,          // structures a team may keep (sites count) before a station
   log: 2,          // convoys and drones flying at once before a station
@@ -107,7 +115,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       for (const [k, n] of Object.entries(K.cost)) if (bank[k] < n) return no(`needs ${fmt(K.cost)} (${whose} ${Math.floor(bank[k])} ${k})`);
       for (const [k, n] of Object.entries(K.cost)) bank[k] -= n;
       if (at.ruin) { x = at.ruin.x; y = at.ruin.y; }
-      const s = { id: newId(), kind, team: p.team, owner: pid, x, y, hp: K.hp, built: false };
+      const s = { id: newId(), kind, team: p.team, owner: pid, x, y, hp: K.hp, built: false, since: g.T };
       if (at.dep) { s.dep = at.dep.id; s.dx = x - at.dep.x; s.dy = y - at.dep.y; s.store = 0; s.drone = null; }
       g.structs.push(s);
       const from = stationOf(p.team) ?? p;
@@ -126,6 +134,37 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       f.x = to.x + cos(a) * (STRUCT.portal.r + 50); f.y = to.y + sin(a) * (STRUCT.portal.r + 50);
       ev({ type: 'jump', fid: f.id, pid: f.owner, fx, fy, x: f.x, y: f.y });
       return true;
+    },
+    // what mending s costs now: its share of the build cost, by the damage taken (whole units, at least 1 of each)
+    repairCost(s) {
+      const K = S(s), miss = Math.max(0, K.hp - s.hp) / K.hp;
+      return Object.fromEntries(Object.entries(K.cost).map(([k, n]) => [k, Math.max(1, Math.ceil(n * REPAIR.share * miss))]));
+    },
+    repair(pid, sid) {
+      const p = g.P(pid), s = byId(sid);
+      if (!p || !s || s.team !== p.team) return no('not your team\'s');
+      if (!s.built) return no('not built yet');
+      if (s.rep > 0) return no('already mending');
+      if (s.hp >= S(s).hp - 0.5) return no('not hurt');
+      const cost = b.repairCost(s), bank = S(s).one ? g.banks[p.team] : p, whose = S(s).one ? 'your team has' : 'you have';
+      for (const [k, n] of Object.entries(cost)) if ((bank[k] ?? 0) < n) return no(`needs ${fmt(cost)} (${whose} ${Math.floor(bank[k] ?? 0)} ${k})`);
+      for (const [k, n] of Object.entries(cost)) bank[k] -= n;
+      s.rep = REPAIR.s; s.repHp = (S(s).hp - s.hp) / REPAIR.s;
+      ev({ type: 'mending', sid: s.id, pid, team: s.team, kind: s.kind, x: s.x, y: s.y, cost });
+      return yes({ cost });
+    },
+    takeDown(pid, sid) {
+      const p = g.P(pid), s = byId(sid);
+      if (!p || !s) return no('nothing there');
+      if (s.owner !== pid) return no('only the one who built it');
+      if (S(s).ruin) return no('an ancient one stays');
+      const back = Object.fromEntries(Object.entries(S(s).cost).map(([k, n]) => [k, Math.floor(n * REPAIR.back)]));
+      const bank = S(s).one ? g.banks[p.team] : p;
+      for (const [k, n] of Object.entries(back)) bank[k] = (bank[k] ?? 0) + n;
+      g.structs.splice(g.structs.indexOf(s), 1);
+      for (const h of [...g.haulers]) if (h.to === s.id || h.from === s.id) g.haulers.splice(g.haulers.indexOf(h), 1);
+      ev({ type: 'takenDown', sid: s.id, pid, team: s.team, kind: s.kind, x: s.x, y: s.y, back });
+      return yes({ back });
     },
     turretHit(m, units, dt) {
       let hit = 0;
@@ -154,6 +193,10 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       for (const s of g.structs) {
         if (!s.built && s.fixAt != null && g.T >= s.fixAt) { s.built = true; s.fixAt = null; ev({ type: 'repaired', sid: s.id, pid: s.owner, team: s.team, kind: s.kind, x: s.x, y: s.y }); }
         if (!s.built) continue;
+        if (s.rep > 0) {   // mending (repair)
+          s.hp = Math.min(S(s).hp, s.hp + s.repHp * dt); s.rep -= dt;
+          if (s.rep <= 0 || s.hp >= S(s).hp) { s.rep = 0; s.repHp = 0; s.hp = Math.min(S(s).hp, s.hp); }
+        }
         // what a structure makes is its builder's earnings (a tenth to the team); the station's go to the team
         const K = S(s), p = g.P(s.owner), earn = (k, n) => (K.one ? (g.banks[s.team][k] += n) : g.eco.earn(p, k, n));
         if (s.kind === 'solar') earn('energy', K.energy * dt);

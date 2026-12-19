@@ -11,7 +11,7 @@
 // are in its sideboard (ⓘ): on its side at the right, upright the bottom half (Phex: "think upright the
 // sideboard becomes bottom half?"). Tabs and keys, no pills (Phex: "serious tab design").
 import { BRAND } from '../../ui/brand.js';
-import { STRUCT } from './build.js';
+import { STRUCT, REPAIR } from './build.js';
 import { TEAMS } from './rules.js';
 import { KIND_COLOUR } from './build-view.js';
 import { structModel, drawStruct } from './struct-art.js';
@@ -20,6 +20,11 @@ import { dotIcons, ti, res } from './icons.js';
 const C = BRAND.color, TAU = Math.PI * 2;
 const rgb = (h) => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// what mending costs now (the same sum as build.js repairCost)
+function repairCost(s) {
+  const K = STRUCT[s.kind], miss = Math.max(0, K.hp - s.hp) / K.hp;
+  return Object.fromEntries(Object.entries(K.cost).map(([k, n]) => [k, Math.max(1, Math.ceil(n * REPAIR.share * miss))]));
+}
 const n1 = (x) => (Math.round(x * 10) / 10).toString();
 const hrs = (s) => (s >= 3600 ? `${n1(s / 3600)} h` : `${Math.round(s / 60)} min`);
 
@@ -39,7 +44,7 @@ export function statsOf(s, g = null) {
   return out;
 }
 
-export function createBuiltView({ before, game, me, onLook, isHome = () => false, sysName = () => '', doc = document }) {
+export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok: false }), isHome = () => false, sysName = () => '', doc = document }) {
   const el = doc.createElement('div'); el.id = 'built'; el.hidden = true;
   el.innerHTML = `<div class="bv-in">
   <div class="bv-list">
@@ -54,7 +59,7 @@ export function createBuiltView({ before, game, me, onLook, isHome = () => false
     <div class="bv-top"><button class="pt-key bv-back" data-ic="menu" title="Back to the list" aria-label="Back to the list"></button><b class="bv-oname"></b><button class="pt-key bv-prev" data-ic="back" title="The one before" aria-label="The one before"></button><span class="bv-of"></span><button class="pt-key bv-next" data-ic="next" title="The next one" aria-label="The next one"></button><button class="pt-key bv-info" data-ic="info" title="About it" aria-label="About it"></button></div>
     <div class="bv-body"><canvas class="bv-art" title="Drag to turn it"></canvas><div class="bv-side pt-panel" hidden></div></div>
     <div class="bv-stats"></div>
-    <div class="bv-keys"><button class="pt-key main bv-look" data-ic="map" title="Show on map: the camera on it" aria-label="Show on map"></button></div>
+    <div class="bv-keys"><button class="pt-key main bv-look" data-ic="map" title="Show on map: the camera on it" aria-label="Show on map"></button><button class="pt-key bv-act" data-act="repair" data-ic="repair" title="Repair: it mends in 20 s, you pay by the damage" aria-label="Repair"><span></span></button><button class="pt-key bv-act" data-act="defend" data-ic="defend" title="Defend: your fleets at home fly to it" aria-label="Defend"><span></span></button><button class="pt-key danger bv-act" data-act="takeDown" data-ic="takedown" title="Take down: half its cost back. Tap twice" aria-label="Take down"><span></span></button></div>
   </div>
 </div>`;
   before.parentNode.insertBefore(el, before);
@@ -78,7 +83,7 @@ export function createBuiltView({ before, game, me, onLook, isHome = () => false
   }
   function healthDots(s) {
     const K = STRUCT[s.kind], f = s.hp / K.hp, hit = isHit(s);
-    const col = !s.built ? C['ink-muted'] : hit ? C['mood-rose'] : f < 0.5 ? C['mood-amber'] : C['mood-mint'];
+    const col = !s.built ? C['ink-muted'] : s.rep > 0 ? C['mood-lilac'] : hit ? C['mood-rose'] : f < 0.5 ? C['mood-amber'] : C['mood-mint'];
     return `<i class="bv-hp${hit ? ' hit' : ''}" style="--c:${col};--f:${Math.max(0.08, f).toFixed(2)}" title="${Math.ceil(s.hp)} of ${K.hp}"></i>`;
   }
   function fill() {
@@ -158,8 +163,22 @@ export function createBuiltView({ before, game, me, onLook, isHome = () => false
     put($('.bv-oname'), `${ti(`st-${s.kind}`)}<span>${esc(K.name)}</span>`);
     $('.bv-of').textContent = shown.length > 1 ? `${i + 1}/${shown.length}` : '';
     $('.bv-prev').hidden = $('.bv-next').hidden = shown.length < 2;
-    put($('.bv-stats'), statsOf(s, G).map(([ic, v, w]) => `<span title="${esc(w)}">${ti(ic)}<b>${esc(v)}</b></span>`).join('') + (s.built ? '' : `<span title="On its way: a convoy brings what it costs">${ti('wait')}</span>`));
+    put($('.bv-stats'), statsOf(s, G).map(([ic, v, w]) => `<span title="${esc(w)}">${ti(ic)}<b>${esc(v)}</b></span>`).join('') + (s.built ? '' : `<span title="On its way: a convoy brings what it costs">${ti('wait')}</span>`) + `<span class="bv-hps">${healthDots(s)}</span>`);
+    keys(s);
     side();
+  }
+  // the keys: each with what it costs or does, in numbers (Phex: "icons. numbers only")
+  let armed = 0;
+  function keys(s) {
+    const G = g(), K = STRUCT[s.kind], mine = s.owner === ME(), hurt = s.built && s.hp < K.hp - 0.5;
+    const [rep, def, td] = ['repair', 'defend', 'takeDown'].map((a) => el.querySelector(`.bv-act[data-act="${a}"]`));
+    const cost = repairCost(s), home = G.fleets.filter((f) => f.owner === ME() && f.state === 'home' && f.ships > 0).length;
+    put(rep.querySelector('span'), hurt ? Object.entries(cost).slice(0, 2).map(([k, n]) => res(k, n)).join('') : '');
+    rep.disabled = !hurt || s.rep > 0; rep.classList.toggle('busy', s.rep > 0);
+    put(def.querySelector('span'), `${home}`); def.disabled = !home;
+    td.hidden = !mine || !!K.ruin;
+    put(td.querySelector('span'), res('ore', `+${Math.floor((K.cost.ore ?? 0) * REPAIR.back)}`));
+    td.classList.toggle('armed', armed > G.T);
   }
   // the sideboard: the words (icon + word, resources in their colour)
   function side() {
@@ -171,7 +190,11 @@ export function createBuiltView({ before, game, me, onLook, isHome = () => false
       <p class="bv-by">${ti('build')}<b style="color:${team}">${s.owner === ME() ? 'You' : esc(by?.name ?? 'a teammate')}</b>${s.built ? '' : ` · ${ti('wait')}on its way`}</p>
       <ul>${statsOf(s, G).map(([ic, v, w]) => `<li>${ti(ic)}<b>${esc(v)}</b> ${esc(w)}</li>`).join('')}</ul>
       <p class="bv-cost">${ti('ore')}cost ${Object.entries(K.cost).map(([k, n]) => res(k, n, true)).join(' ')}</p>
-      <p>${ti('map')}<b>Show on map</b>: the camera on it.</p>`);
+      <p>${ti('map')}<b>Show on map</b>: the camera on it.</p>
+      <p>${ti('repair')}<b>Repair</b>: it mends in ${REPAIR.s} s; you pay by the damage, up to half its cost${s.built && s.hp < K.hp - 0.5 ? `: now ${Object.entries(repairCost(s)).map(([k, n]) => res(k, n, true)).join(' ')}` : ''}.</p>
+      <p>${ti('defend')}<b>Defend</b>: your fleets at home fly to it.</p>
+      ${s.owner === ME() && !K.ruin ? `<p>${ti('takedown')}<b>Take down</b> (tap twice): it goes, half its cost back: ${Object.entries(K.cost).map(([k, n]) => res(k, Math.floor(n * REPAIR.back), true)).join(' ')}.</p>` : ''}
+      ${s.since != null ? `<p>${ti('time')}built ${hrs(Math.max(60, G.T - s.since))} ago</p>` : ''}`);
   }
   function step(d) { const shown = mineOf(); if (shown.length < 2) return; const i = shown.findIndex((q) => q.id === one); show(shown[(i + d + shown.length) % shown.length].id); }
   function art(t) {
@@ -198,6 +221,13 @@ export function createBuiltView({ before, game, me, onLook, isHome = () => false
   $('.bv-next').addEventListener('click', () => step(1));
   $('.bv-info').addEventListener('click', () => { sideOn = !sideOn; side(); });
   $('.bv-look').addEventListener('click', () => { const s = (g().structs ?? []).find((q) => q.id === one); if (!s) return; api.close(); onLook?.(s.x, s.y, s); });
+  for (const b of el.querySelectorAll('.bv-act')) b.addEventListener('click', () => {
+    const s = (g().structs ?? []).find((q) => q.id === one); if (!s) return;
+    if (b.dataset.act === 'takeDown' && armed <= g().T) { armed = g().T + 4; page(); onAct('arm', s); return; }   // tap twice: it can't be undone
+    armed = 0;
+    const r = onAct(b.dataset.act, s);
+    if (b.dataset.act === 'takeDown' && r?.ok) list(); else page();
+  });
   const artEl = $('.bv-art');
   artEl.addEventListener('pointerdown', (e) => { dragX = e.clientX; artEl.setPointerCapture?.(e.pointerId); });
   artEl.addEventListener('pointermove', (e) => { if (dragX == null) return; yaw += (e.clientX - dragX) * 0.012; dragX = e.clientX; });
@@ -209,6 +239,7 @@ export function createBuiltView({ before, game, me, onLook, isHome = () => false
     get one() { return one; },
     get who() { return who; },
     get yaw() { return yaw; },
+    get armed() { return armed > g().T; },
     set who(v) { who = v === 'team' ? 'team' : 'mine'; sig = ''; if (open) (one == null ? fill() : page()); },
     open() { open = true; el.hidden = false; doc.body.dataset.built = ''; who = 'mine'; sideOn = false; list(); },
     close() { open = false; el.hidden = true; delete doc.body.dataset.built; one = null; },

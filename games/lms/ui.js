@@ -925,6 +925,14 @@ function setTeamSize(n) {
 // 🏗: what you and your team built here (built-view.js; Phex: "plan an overview of built things in galaxy")
 const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => ME, isHome: () => galaxy != null && galView != null && galHere >= 0 && galHere === galView.home,
   sysName: () => (galaxy && galHere >= 0 ? galaxy.systems[galHere]?.name : ''),
+  onAct(act, s) {   // the page's keys are rules commands (online they go to the server)
+    if (act === 'arm') { hint(':takedown: Tap again to take it down', 3000); return null; }
+    const r = g[act](ME, s.id);
+    if (!r?.ok) { hint(r?.why ?? 'not now', 2400); return r; }
+    const sum = (o) => Object.entries(o ?? {}).map(([k, n]) => `${n} ${k}`).join(', ');
+    hint(act === 'repair' ? `:repair: Mending: ${sum(r.cost)}` : act === 'defend' ? `:defend: ${r.sent ?? ''} on their way` : `:takedown: Taken down: +${sum(r.back)}`, 2400);
+    return r;
+  },
   onLook(x, y) { builtToggle(false); view.cam.x = x; view.cam.y = y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam(); } });
 function builtPlace() {   // the page fills the room between the HUD's parts
   if (!builtView.isOpen) return;
