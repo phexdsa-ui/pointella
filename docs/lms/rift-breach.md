@@ -23,6 +23,30 @@ wormholes and counters, an HQ breach).
 
 ![Rift Breach maps, sections, battles](../mocks/lms/rift-breach-maps.jpg)
 
+### How the map's objects look
+
+- **Phex**: "i assume the maps object quality is on latest level (like
+  structures)". So the anchors, the HQs, the bridges and the wormholes are
+  **3D dot models** at the level of the structures on the 🏗 page (lit dot
+  points, parts that turn, blinking and pulsing lights, the team's colour),
+  not the flat sketches of the maps mock. Third mock:
+  [../mocks/lms/rift-breach-models.jpg](../mocks/lms/rift-breach-models.jpg)
+  (models in the project files, `lms/rift-breach/models.html`, built on the
+  🏗 mock's `models.js`).
+- **choice**, what each looks like: the **rift anchor** is a turning lilac
+  crystal with a rose heart held by three claws over an octagon plate, its
+  ring of team dots on the ground and level pips on the plate; level 1 adds
+  a sky dome of dots, level 2 an amber turret, level 3 a mint mending ring
+  and a small yard. The **HQ** is a stepped hexagon fortress with an amber
+  core, a spire with the team's light, six pylons and two turrets under a
+  sky dome; breached, the dome hangs in pieces with rose cracks and the
+  capture ring fills. A **bridge** is a deck on four lit pylons over the
+  falling lilac and rose dots of the rift, its anchor in the middle. A
+  **teleport** is a turning wormhole of sky and lilac rings with the
+  mothership streaming into it, the counter ring over it.
+
+![Rift Breach models](../mocks/lms/rift-breach-models.jpg)
+
 ## What Phex asked for
 
 - **Phex** (2026-12-19): "i want another mode planned named "rift breach".
