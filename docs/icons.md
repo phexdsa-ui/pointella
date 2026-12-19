@@ -227,13 +227,13 @@ nothing in the game uses the new drawings yet.
 ## Drafts for Rift Breach (not in the list yet)
 
 For the planned mode ([lms/rift-breach.md](lms/rift-breach.md)), drawn only
-in its mock. They join the list above when the mode is built.
+in its mock. They join the list above (a table row each, and `icons.js`) when
+the mode is built; until then they stay a plain list, because
+`tests/test-lms-icons.html` checks that every table row's key draws.
 
-| Key | Icon | Colours | Used for |
-|---|---|---|---|
-| `rb-anchor` | Rift anchor | lilac, steel, ink | an anchor, anchors held |
-| `rb-hq` | HQ | team, steel, amber | a team's HQ |
-| `rb-breach` | Breach | steel, rose, amber | an HQ with its shield broken |
+- `rb-anchor`, Rift anchor (lilac, steel, ink): an anchor, anchors held.
+- `rb-hq`, HQ (team, steel, amber): a team's HQ.
+- `rb-breach`, Breach (steel, rose, amber): an HQ with its shield broken.
 
 ## In the code (built 2026-12-19, Phex: "yes")
 
