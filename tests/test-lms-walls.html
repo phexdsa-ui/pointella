@@ -48,7 +48,7 @@ try {
   check('from home to the Heart: through all three walls', crossing(gal, home, heart).join() === 'veil,warden,rift');
   check('only the way in: out is free, along a zone too', crossing(gal, heart, home).length === 0 && crossing(gal, outer, home).length === 0 && crossing(gal, home, gal.homes[1]).length === 0);
   const [veils, wardens, rifts] = ['veil', 'warden', 'rift'].map(ids);
-  check('gate systems: veil gates on the rim, Warden gates in the outer arms, the four landings for the rift', veils.length > 0 && veils.every((s) => s.zone === 'rim') && wardens.length > 0 && wardens.every((s) => s.zone === 'outer') && rifts.length === 4 && rifts.every((s) => s.landing), `${veils.length} ${wardens.length} ${rifts.length}`);
+  check('gate systems: veil gates on an island\'s home side, Warden gates on its gate side, the four landings for the rift', veils.length > 0 && veils.every((s) => s.zone === 'rim') && wardens.length > 0 && wardens.every((s) => s.zone === 'outer') && rifts.length === 4 && rifts.every((s) => s.landing), `${veils.length} ${wardens.length} ${rifts.length}`);
   check('a veil gate has a lane through the veil, a Warden gate one through the Warden line', veils.every((s) => gal.near[s.id].some((j) => gal.systems[j].zone === 'outer')) && wardens.every((s) => gal.near[s.id].some((j) => gal.systems[j].zone === 'inner')));
   { // every home reaches a veil gate along the rim, so no team is shut in
     const ok = gal.homes.every((h) => { const seen = new Set([h]), q = [h]; while (q.length) { const a = q.shift(); if (gateOf(gal, a) === 'veil') return true; for (const b of gal.near[a]) if (!seen.has(b) && gal.systems[b].zone === 'rim') { seen.add(b); q.push(b); } } return false; });
@@ -83,6 +83,8 @@ try {
     g.seat(0, 'Ann'); g.seat(10, 'Bob');
     const a = g.P(0), b = g.P(10);
     check('two teams in the system', a.team !== b.team);
+    for (let i = g.monsters.length - 1; i >= 0; i--) if (g.monsters[i] !== w) g.monsters.splice(i, 1);   // only the Warden: other monsters on the way catch fleets (the system's own layout)
+    for (const [p, dx] of [[a, -900], [b, 900]]) { p.x = w.x + dx; p.y = w.y; for (const f of p.fleets) { f.x = p.x; f.y = p.y; } }   // both as near: their fleets come together
     g.send(0, a.fleets.map((f) => f.id), { kind: 'monster', id: w.id });
     g.send(10, b.fleets.map((f) => f.id), { kind: 'monster', id: w.id });
     let down = null;

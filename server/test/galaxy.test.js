@@ -268,7 +268,15 @@ test('the walls: shut inward per team out of exploring, opened by a veil anchor 
   const news = ann.last('opened');
   assert.deepEqual([news.team, news.wall, news.by], [team, 'veil', 'Ann']);
   assert.deepEqual(lobby.galaxy.openOf(team), ['veil']);
-  assert.deepEqual(lobby.galaxy.shut((team + 1) % 4, gate, outer), ['veil'], 'still shut for the other teams');
+  assert.deepEqual(lobby.galaxy.shut((team + 1) % 4, gate, outer), ['border', 'veil'], 'still shut for the other teams (and it is not their island)');
+  // the islands (Phex picked "B: Four islands, a battle ring"): another team's island is closed for good
+  const theirs = gal.homes[(team + 1) % 4];
+  assert.deepEqual(lobby.galaxy.shut(team, gate, theirs).slice(0, 1), ['border']);
+  here().g.P(ann.pid).energy = 1e6;
+  ann.say({ t: 'cmd', name: 'jump', args: [theirs] });
+  run(lobby, 0.5);
+  assert.match(ann.last('no').why, /another team's island/);
+  assert.equal(lobby.galaxy.people.get(ann.token).sys, gate, 'and she stays');
   here().g.P(ann.pid).energy = 1e6;
   ann.say({ t: 'cmd', name: 'jump', args: [outer] });
   run(lobby, 0.5);
@@ -281,6 +289,9 @@ test('the walls: shut inward per team out of exploring, opened by a veil anchor 
   assert.ok(ann.last('start').opened.includes('veil'), 'a start says what the team has opened');
   const copy = seal.unseal(JSON.parse(JSON.stringify({ d: seal.seal(lobby.galaxy.copy(lobby.matches)) })).d);
   const fresh = createLobby({ seed: () => 5, explore: false, ...seal });
+  const old = createLobby({ seed: () => 5, explore: false, ...seal });
+  assert.equal(old.galaxy.take({ ...copy, layout: 1 }), false, 'a copy of another layout (the spiral arms) is not taken');
+  assert.equal(copy.layout, gal.layout, 'a copy says its layout');
   fresh.galaxy.take(copy);
   assert.deepEqual(fresh.galaxy.openOf(team), ['veil', 'warden'], 'a new server takes the openings from a copy');
   // while exploring (Phex: "Walls off while exploring") nothing is shut

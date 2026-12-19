@@ -44,7 +44,7 @@ import { createGame, defaultPlayers, mapFor, rng, RULES, RULES_VERSION, TEAMS } 
 import { createBots } from '../../games/lms/bots.js';
 import { TICK, CHECK_EVERY, COMMANDS, cleanArgs, sum, VERSION } from '../../games/lms/sync.js';
 import { wakeSystem } from '../../games/lms/travel.js';
-import { WALLS } from '../../games/lms/walls.js';
+import { shutWhy } from '../../games/lms/walls.js';
 import { createGalaxy, MAX_AWAKE } from './galaxy.js';
 
 export const SETUP_S = 45;      // to pick fleets and wait for others
@@ -397,7 +397,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           if (!awake(to) && systems().length >= MAX_AWAKE) { say({ t: 'no', name: 'jump', why: 'The galaxy is busy: try again in a minute' }); return; }
           // the walls (walls.js): only the way in, and not while exploring
           const team = match.g.P(s.pid).team, shut = gx.shut(team, match.sys, to);
-          if (shut.length) { say({ t: 'no', name: 'jump', why: `The ${WALLS[shut[0]].name.toLowerCase()} is shut for your team: ${WALLS[shut[0]].how}` }); return; }
+          if (shut.length) { say({ t: 'no', name: 'jump', why: shutWhy(shut[0]) }); return; }
           const name = match.g.P(s.pid).name, r = match.command(token, 'jump', m.args);
           if (!r?.ok) return;
           match.gone(token);

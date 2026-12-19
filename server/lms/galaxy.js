@@ -25,7 +25,7 @@
 import { buildGalaxy } from '../../games/lms/galaxy.js';
 import { TEAMS } from '../../games/lms/rules.js';
 import { carryOf, cleanCarry, systemRecord } from '../../games/lms/travel.js';
-import { crossing, WALL_IDS } from '../../games/lms/walls.js';
+import { crossing, border, WALL_IDS } from '../../games/lms/walls.js';
 
 export const MAX_AWAKE = 24;     // systems awake at once (choice: each runs its whole world every tick)
 
@@ -55,7 +55,7 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
       return true;
     },
     openOf: (team) => [...(opened[team]?.keys() ?? [])],
-    shut: (team, from, to) => (explore ? [] : crossing(gal, from, to).filter((w) => !opened[team]?.has(w))),
+    shut: (team, from, to) => (explore ? [] : [...border(gal, team, to), ...crossing(gal, from, to).filter((w) => !opened[team]?.has(w))]),
     get at() { return at; },
     // a newcomer joins the team with the fewest people in the galaxy (choice) and starts at its home
     person(token) {
@@ -83,12 +83,12 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
         rec.set(m.sys, { at: Date.now(), ...systemRecord(m.g) });
         for (const [token, s] of m.seats) { const p = who.get(token), pl = m.g.P(s.pid); if (p && !pl.away) p.carry = carryOf(pl); }
       }
-      return { galaxy: seed, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]), opened: opened.map((o) => [...o]) };
+      return { galaxy: seed, layout: gal.layout, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]), opened: opened.map((o) => [...o]) };
     },
-    // a phone's copy: only for this galaxy; what is newer here stays (choice: also across rules versions,
+    // a phone's copy: only for this galaxy and its layout (a copy of the spiral arms is not taken); what is newer here stays (choice: also across rules versions,
     // a record is only structures, banks and deposits)
     take(c, awake = () => false) {
-      if (!c || c.galaxy !== seed || !Array.isArray(c.systems) || !Array.isArray(c.people)) return false;
+      if (!c || c.galaxy !== seed || c.layout !== gal.layout || !Array.isArray(c.systems) || !Array.isArray(c.people)) return false;
       for (const e of c.systems) {
         if (!Array.isArray(e) || !Number.isInteger(e[0]) || !gal.systems[e[0]] || !e[1] || typeof e[1] !== 'object') continue;
         const [id, r] = e, have = records.get(id);
