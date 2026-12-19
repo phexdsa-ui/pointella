@@ -933,7 +933,11 @@ const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => M
     hint(act === 'repair' ? `:repair: Mending: ${sum(r.cost)}` : act === 'defend' ? `:defend: ${r.sent ?? ''} on their way` : `:takedown: Taken down: +${sum(r.back)}`, 2400);
     return r;
   },
+  // online in the galaxy (step 3): the bar opens the sheet of your team's systems, from the server
+  online: () => !!net?.gal && typeof conn?.built === 'function', ask: (sys) => conn?.built?.(sys), galaxy: () => galaxy, here: () => (net?.gal ? net.sys : galHere),
+  onJump(sys) { builtToggle(false); galVisit(galaxy?.systems[sys]); },
   onLook(x, y) { builtToggle(false); view.cam.x = x; view.cam.y = y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam(); } });
+let galVisit = () => {};   // the galaxy's Visit / Jump, set where the galaxy map is made
 function builtPlace() {   // the page fills the room between the HUD's parts
   if (!builtView.isOpen) return;
   const cams = $('cams').getBoundingClientRect(), av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
@@ -1350,6 +1354,7 @@ function openNet() {
     // the walls: your team opened one (walls.js), told in the Team chat
     onOpened(m) { if (!net) return; const w = { veil: 'the ion veil', warden: 'the Warden line', rift: 'the gravity rift' }[m.wall]; chat.news(m.by ? `${m.by} opened ${w} for your team` : `Your team opened ${w}`, m.team); hint(`${w[0].toUpperCase()}${w.slice(1)} is open for your team`, 3000); },
     // discovery: someone on your team found a system (you too): told in the Team chat, and on the map
+    onBuilt(m) { builtView.take(m); },
     onFound(m) {
       const s = galaxy?.systems[m.sys]; if (!s || !net) return;
       const mine = m.by === g.P(ME)?.name && m.sys === net.sys;
@@ -1616,14 +1621,15 @@ if (q.has('galaxy')) {
   $('gk-home').addEventListener('click', () => galView.goHome());
   $('gk-whole').addEventListener('click', () => galView.whole());
   $('gk-route').addEventListener('click', () => galView.showRoute());
-  $('gk-visit').addEventListener('click', () => { const s = galaxy.systems[galView.picked]; if (!s) return;
+  $('gk-visit').addEventListener('click', () => galVisit(galaxy.systems[galView.picked]));
+  galVisit = (s) => { if (!s) return;
     // online (step 2): the jump goes to the server, which puts you in that system's match (Phex: "for now the
     // server is in "exploration phase". meaning players can teleport anywhere as they like for free")
     if (net?.gal) { const shut = net.explore ? [] : [...border(galaxy, g.P(ME).team, s.id), ...crossing(galaxy, net.sys, s.id).filter((w) => !net.opened?.has(w))];
       if (shut.length) { hint(shutWhy(shut[0]), 4000); return; }
       const r = g.jump(ME, s.id); if (!r.ok) { hint(r.why, 3000); return; } closeGal(); hint(`Jumping to ${s.name}…`, 3000); return; }
     galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: s.id, explore: true } }); $('start').hidden = true; g.begin(); running = true; updateTop(); updateSkills();
-    hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.zone === 'core' ? 'in the core' : s.zone === 'inner' ? 'a battle zone' : s.zone === 'wild' ? `${TEAMS[s.arm]?.name ?? 'a team'}'s wilds` : `${TEAMS[s.arm]?.name ?? 'an'} island`}`); });
+    hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.zone === 'core' ? 'in the core' : s.zone === 'inner' ? 'a battle zone' : s.zone === 'wild' ? `${TEAMS[s.arm]?.name ?? 'a team'}'s wilds` : `${TEAMS[s.arm]?.name ?? 'an'} island`}`); };
   // online: you are where the server says (onStart), seen from your own arm
   galaxyIn = (n) => {
     if (n.gal.seed !== galaxy.seed) hint(`The server plays galaxy ${n.gal.seed}, this page shows ${galaxy.seed}`, 4000);

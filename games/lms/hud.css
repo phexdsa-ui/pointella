@@ -313,9 +313,9 @@ body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, b
 #built[hidden] { display: none; }
 body[data-built] #side, body[data-built] #skills, body[data-built] #bring, body[data-built] #edge { visibility: hidden; }
 #built .bv-in { position: absolute; left: 72px; top: 120px; right: 8px; bottom: 60px; display: flex; flex-direction: column; min-height: 0; }
-#built .bv-list, #built .bv-one { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
-#built .bv-list[hidden], #built .bv-one[hidden], #built [hidden] { display: none; }
-#built .bv-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 14px; font: 400 15px/1 var(--font-display); color: var(--ink); flex: none; }
+#built .bv-list, #built .bv-one, #built .bv-systems { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
+#built .bv-list[hidden], #built .bv-one[hidden], #built .bv-systems[hidden], #built [hidden] { display: none; }
+#built .bv-bar { width: 100%; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 14px; font: 400 15px/1 var(--font-display); color: var(--ink); flex: none; }
 #built .bv-bar .bv-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: .03em; }
 #built .bv-bar .ti { width: 22px; height: 22px; }
 #built .bv-people { color: var(--ink-muted); font: 500 14px/1 var(--font-text); white-space: nowrap; }
@@ -374,3 +374,24 @@ body[data-built] #side, body[data-built] #skills, body[data-built] #bring, body[
 #built .bv-keys .pt-key.main { flex: 1.4; }
 #built .bv-keys .pt-key canvas.di { width: 26px; height: 26px; }
 #built .bv-stats .bv-hps { align-items: center; } #built .bv-stats .bv-hp { width: 48px; }
+
+/* step 3: the bar opens the sheet of your team's systems; another system shows Jump and back to where you are */
+#built .bv-bar:disabled { cursor: default; opacity: 1; }
+#built .bv-bar:not(:disabled):hover { border-color: var(--dot); }
+#built .bv-far { display: flex; gap: 8px; flex: none; }
+#built .bv-far .pt-key { flex: 1; height: 44px; }
+#built .bv-far .pt-key.main { flex: 2; }
+#built .bv-search { flex: 1; display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 40px; border-radius: 12px; }
+#built .bv-search .ti { width: 20px; height: 20px; }
+#built .bv-search input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--ink); font: 500 15px/1 var(--font-text); }
+#built .bv-stabs { flex: none; }
+#built .bv-stabs .pt-tab { flex: 1 1 0; }
+#built .bv-srows { display: flex; flex-direction: column; gap: 6px; overflow: hidden auto; min-height: 0; flex: 1; touch-action: pan-y; }
+#built .bv-sys { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--rim); background: var(--night-700); color: var(--ink); text-align: left; cursor: pointer; font: 400 14px/1 var(--font-display); }
+#built .bv-sys.on { border-color: var(--dot); box-shadow: var(--glow-dot); }
+#built .bv-sys .ti { width: 18px; height: 18px; }
+#built .bv-star { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); flex: none; }
+#built .bv-sname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; letter-spacing: .03em; }
+#built .bv-snum { margin-left: auto; display: inline-flex; gap: 10px; color: var(--ink-muted); font: 500 13px/1 var(--font-text); white-space: nowrap; }
+#built .bv-snum > span { display: inline-flex; align-items: center; gap: 3px; }
+#built .bv-alert { color: var(--mood-rose); }

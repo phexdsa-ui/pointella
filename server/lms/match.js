@@ -390,7 +390,11 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       };
       const inside = {
         cmd(m) {
-          if (m.name !== 'jump' || match.sys === null) { match.command(token, m.name, m.args); return; }
+          if (m.name !== 'jump' || match.sys === null) {
+            const r = match.command(token, m.name, m.args);
+            if (m.name === 'build' && r?.ok && match.sys !== null) gx.builder(match.sys, r.id, token);   // the 🏗 page's Mine across systems
+            return;
+          }
           // along a lane into the next system: its match, woken if it sleeps
           const to = Array.isArray(m.args) ? m.args[0] : null, s = match.seats.get(token);
           if (!s || !gx.gal.systems[to]) return;
@@ -403,6 +407,13 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           match.gone(token);
           gx.moved(token, r.to, r.carry);
           if (enter(wake(r.to), name, gx.person(token).team, r.carry)) gx.seated(token); else look();
+        },
+        // the 🏗 page (docs/lms/built.md, step 3): your team's systems with something built, and the one picked
+        built(m) {
+          if (!gx || match.sys === null) return;
+          const p = match.g.P(match.seats.get(token)?.pid); if (!p) return;
+          const sys = Number.isInteger(m.sys) && gx.gal.systems[m.sys] ? m.sys : null;
+          say({ t: 'built', ...gx.builtOf(p.team, token, matches, sys) });
         },
         say: (m) => match.say(token, m.text, m.to),
         go: () => match.go(token),

@@ -327,3 +327,50 @@ test('the core: a repaired ancient gate opens the rift for its team, a repaired 
   assert.equal(ann.got.filter((x) => x.t === 'found').length - n0, core.length, 'once');
   assert.ok(!lobby.galaxy.foundOf((team + 1) % 4).includes(core[0]), 'not for the other teams');
 });
+
+test('the 🏗 page: your team\'s systems with something built, Mine by who built it, also asleep, under attack', () => {
+  const lobby = createLobby({ seed: () => 5 });
+  const ann = phone(lobby), bob = phone(lobby, { name: 'Bob' });
+  run(lobby, 1);
+  const m = lobby.matches.find((x) => x.sys === ann.sys), p = m.g.P(ann.pid);
+  p.ore = 900; p.ice = 300;
+  ann.say({ t: 'cmd', name: 'build', args: ['solar', ...spotFor(m.g, p, 'solar')] });
+  run(lobby, 120);
+  const s = m.g.structs.find((x) => x.team === p.team);
+  assert.ok(s?.built, 'built');
+  assert.equal(lobby.galaxy.builders.get(`${m.sys}:${s.id}`), ann.token, 'the server knows who built it');
+  ann.say({ t: 'built', sys: m.sys });
+  let b = ann.last('built');
+  const row = b.systems.find((x) => x.sys === m.sys);
+  assert.ok(row && row.n >= 1 && row.mine === 1 && row.awake && row.people >= 1, JSON.stringify(row));
+  assert.equal(b.shown.sys, m.sys);
+  const mine = b.shown.structs.find((x) => x.id === s.id);
+  assert.ok(mine.mine && mine.kind === 'solar' && mine.built && !mine.hurt && !mine.hit);
+  s.hp -= 40;
+  ann.say({ t: 'built', sys: m.sys });
+  b = ann.last('built');
+  assert.ok(b.shown.structs.find((x) => x.id === s.id).hit && b.systems[0].sys === m.sys && b.systems[0].hit === 1, 'losing health: under attack, first in the list');
+  // another team's: never shown
+  const other = { id: 9999, kind: 'turret', team: (p.team + 1) % 4, owner: 1, x: 0, y: 0, hp: 300, built: true };
+  m.g.structs.push(other);
+  ann.say({ t: 'built', sys: m.sys });
+  assert.ok(!ann.last('built').shown.structs.some((x) => x.id === 9999), 'not another team\'s');
+  m.g.structs.splice(m.g.structs.indexOf(other), 1);
+  // asleep: from its record, still Mine
+  const token = ann.token, sys = m.sys;
+  ann.close(); bob.close();
+  run(lobby, CHILL_DROP_S + EMPTY_S + 2);
+  assert.ok(!lobby.matches.some((x) => x.sys === sys), 'asleep');
+  const again = phone(lobby, { token });
+  run(lobby, 1);
+  again.say({ t: 'cmd', name: 'jump', args: [gal.near[sys][0]] });
+  run(lobby, 1);
+  if (lobby.matches.some((x) => x.sys === sys)) run(lobby, EMPTY_S + 2);
+  again.say({ t: 'built', sys });
+  b = again.last('built');
+  const r2 = b.systems.find((x) => x.sys === sys);
+  assert.ok(r2 && r2.mine === 1, `asleep, still yours: ${JSON.stringify(r2)}`);
+  assert.ok(b.shown.structs.find((x) => x.id === s.id)?.mine);
+  // the builders go with the galaxy's copies
+  assert.ok(lobby.galaxy.copy(lobby.matches).builders.some(([k, t]) => k === `${sys}:${s.id}` && t === token));
+});
