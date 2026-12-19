@@ -1,7 +1,7 @@
 # Last Man Standing: the chill galaxy
 
 Step 3 of the chill roadmap: the chill world grows from one star system into
-a galaxy of 400 systems. The full plan, with everything Phex decided, is the
+a galaxy of 440 systems (400 until the wilds). The full plan, with everything Phex decided, is the
 Claude Doc "Chill galaxy plan". This page says what is built and repeats the
 rules the code follows.
 
