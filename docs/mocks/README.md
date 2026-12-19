@@ -106,7 +106,9 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   ([../lms/rift-breach.md](../lms/rift-breach.md)). Not built yet.
   [rift-breach-maps.jpg](lms/rift-breach-maps.jpg): four drawn maps (forks as a shared anchor between two lanes), the HQ
   section, a fork and the rift close up, three battles (bridge, teleport,
-  breach).
+  breach). [rift-breach-models.jpg](lms/rift-breach-models.jpg): the map's
+  objects as 3D dot models like the structures: the anchor at levels 0 to 3,
+  the HQ shielded and breached, a bridge, a teleport wormhole.
 - [battles.jpg](lms/battles.jpg): battle animations (missiles, energy
   lances, hex shields, siege), each monster's attack, chill boss fights with
   phases and family, and who each monster calls (Phex: "fine do it").
