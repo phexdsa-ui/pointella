@@ -75,6 +75,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
   if (galaxy?.rec && !from) wakeSystem(g, galaxy.rec);
   const bots = chill ? null : createBots(g, { rand: rng(seed ^ 0x5bd1e995) });
   const seats = new Map();      // token -> { pid, send, gone }
+  const watchers = new Set();   // the 🏗 page's Watch (docs/lms/built.md): phones that only look, no seat, no commands
   const botName = players.map((p) => p.name);
   let n = 0, left = code || chill ? null : SETUP_S, acc = 0, empty = 0, after = 0;
   let log = [], check = null, sent = 0, hold = 0;
@@ -93,6 +94,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
   function flush() {
     if (!log.length && sent === n) return;
     all({ t: 'tick', n, c: log, ...(check && { h: check }) });
+    if (watchers.size) { const text = JSON.stringify({ t: 'wtick', match: m.id, n, c: log, ...(check && { h: check }) }); for (const w of watchers) w(text); }
     log = []; check = null; sent = n;
   }
   const seatNews = (pid) => { const p = g.P(pid); all({ t: 'seat', pid, name: p.name, bot: p.bot }); };
@@ -118,6 +120,10 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
     get open() { return !g.over && (TEAMS.some((t) => free(t.id)) || (chill && grow())); },
     seatsUsed: () => (galaxy ? seats.size : chill ? g.players.length : size * 4),   // a galaxy system: MAX_AWAKE caps them instead
     held: (pid) => [...seats.values()].some((s) => s.pid === pid),
+    // Watch: the game as it is now, then its ticks as 'wtick'; a watched system stays awake (choice)
+    watch(send) { flush(); watchers.add(send); send(JSON.stringify({ t: 'watch', match: m.id, seed, size, mode, n, state: g.save(), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore }) })); },
+    unwatch(send) { watchers.delete(send); },
+    get watched() { return watchers.size; },
     people: () => [...seats.values()].filter((s) => s.send).length,
     // A seat for this token: its own if it has one, else a bot's. False: none left.
     // No name: keep the one the seat has. team (the galaxy): on that team; carry: the bank brought along.
@@ -202,7 +208,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
         if (chill) { if (s.gone >= CHILL_DROP_S) m.leave(token); continue; }
         if (s.gone >= DROP_S) { g.P(s.pid).bot = true; seatNews(s.pid); }
       }
-      empty = m.people() ? 0 : empty + dt;
+      empty = m.people() || watchers.size ? 0 : empty + dt;
       if (g.over) after += dt;
       if (g.phase === 'setup' && left !== null) { left = Math.max(0, left - dt); if (!left) g.begin(); }
       if (g.phase === 'play' && !g.over) {
@@ -362,6 +368,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       matches = [];
     },
     connect(send) {
+      let watching = null;   // the 🏗 page's Watch: the match this phone looks into
       let token = null, match = null, asker = null, galWant = false, galNext = null, budget = MAX_CMDS, at = performance.now();
       const say = (m) => send(JSON.stringify(m));
       const look = () => { match = null; waiting.add(send); send(list()); };
@@ -405,6 +412,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           const name = match.g.P(s.pid).name, r = match.command(token, 'jump', m.args);
           if (!r?.ok) return;
           match.gone(token);
+          watching?.unwatch(send); watching = null;
           gx.moved(token, r.to, r.carry);
           if (enter(wake(r.to), name, gx.person(token).team, r.carry)) gx.seated(token); else look();
         },
@@ -415,12 +423,25 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           const sys = Number.isInteger(m.sys) && gx.gal.systems[m.sys] ? m.sys : null;
           say({ t: 'built', ...gx.builtOf(p.team, token, matches, sys) });
         },
+        // 👁 Watch (step 4): look into another system of the galaxy without moving; it wakes if it sleeps.
+        // Only a system where your team has built something (choice).
+        watch(m) {
+          if (!gx || match.sys === null) return;
+          const p = match.g.P(match.seats.get(token)?.pid), sys = m.sys;
+          if (!p || !Number.isInteger(sys) || !gx.gal.systems[sys] || sys === match.sys) return;
+          if (!gx.builtOf(p.team, token, matches).systems.some((r) => r.sys === sys)) { say({ t: 'no', name: 'watch', why: 'Nothing of your team\'s there' }); return; }
+          const w = wake(sys);
+          if (!w) { say({ t: 'no', name: 'watch', why: 'The galaxy is busy: try again in a minute' }); return; }
+          watching?.unwatch(send);
+          watching = w; w.watch(send);
+        },
+        unwatch() { watching?.unwatch(send); watching = null; },
         say: (m) => match.say(token, m.text, m.to),
         go: () => match.go(token),
         key: () => match.key(token),
         team: (m) => match.team(token, m.team),
         name: (m) => match.rename(token, cleanName(m.name)),
-        leave() { match.leave(token); look(); },
+        leave() { watching?.unwatch(send); watching = null; match.leave(token); look(); },
         // after the end: a room meets again under its code, a quick match is the next one
         again() {
           if (!match.g.over) return;
@@ -463,7 +484,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           const can = match ? inside : outside;
           if (Object.hasOwn(can, m.t)) can[m.t](m);
         },
-        close() { waiting.delete(send); askers.delete(asker); match?.drop(token, send); match = null; },
+        close() { waiting.delete(send); askers.delete(asker); watching?.unwatch(send); watching = null; match?.drop(token, send); match = null; },
       };
     },
   };

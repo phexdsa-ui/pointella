@@ -13,7 +13,7 @@ import { TYPE_IDS, FLAG_IDS, RULES_VERSION } from './rules.js';
 import { STRUCT_IDS } from './build.js';
 
 // Page and server must speak the same: raise the second number when a message changes.
-export const VERSION = `${RULES_VERSION}.14`;
+export const VERSION = `${RULES_VERSION}.15`;
 
 export const TICK = 0.05;
 export const CHECK_EVERY = 40;

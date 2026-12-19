@@ -109,11 +109,41 @@ try {
   await tap(q('#built .bv-here')); await wait(300);
   check('back to the system you are in: your solar array', L.builtView.at === null && [...d.querySelectorAll('#built .bv-row')].some((r) => r.dataset.kind === 'solar'));
 
-  section('under attack, and Jump');
+  section('under attack');
   await tap(q('#built .bv-bar')); await until(() => rows().length === 2, 3000);
   sol.hp -= 30;
   check('a structure losing health here: the sheet shows it under attack within 6 s', await until(() => !!q(`#built .bv-sys[data-sys="${here}"] .bv-alert`), 7000));
   await tap(q(`#built .bv-sys[data-sys="${farSys}"]`)); await until(() => L.builtView.at === farSys, 3000);
+
+  section('👁 Watch: that system live, without moving');
+  check('Watch is the main key there', vis(q('#built .bv-far .bv-watch')) && q('#built .bv-far .bv-watch').classList.contains('main'));
+  await tap(q('#built .bv-far .bv-watch'));
+  check('a tap: the page shuts, its system live over the map', await until(() => L.watchView?.isOn, 6000) && !L.builtView.isOpen && vis($('watch')));
+  const wm = lobby.matches.find((x) => x.sys === farSys);
+  check('the server woke it for a watcher, no seat for you there', !!wm && wm.watched === 1 && !wm.seats.has(token));
+  check('you did not move: still in your home', L.net.sys === here && L.net.watched?.sys === farSys);
+  check('the bar: its name, ✕', q('#watch .wv-name').textContent === farName && vis(q('#watch .wv-close')));
+  const n0 = L.net.watched.rep.n;
+  check('it plays: its copy follows the server', await until(() => L.net.watched && L.net.watched.rep.n > n0 + 10, 5000) && !L.net.watched.rep.wrong, `${n0} -> ${L.net.watched?.rep.n}`);
+  check('the camera on your turret there', Math.hypot(L.watchView.view.cam.x - 1200, L.watchView.view.cam.y + 300) < 1);
+  const cv = q('#watch .wv-map'), lit = () => { const c = d.createElement('canvas'); c.width = 60; c.height = 60; const x = c.getContext('2d'); x.drawImage(cv, 0, 0, 60, 60); const px = x.getImageData(0, 0, 60, 60).data; let k = 0; for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 60) k++; return k; };
+  check('it is drawn', await until(() => lit() > 30, 3000), String(lit()));
+  const a = L.hudAudit(d);
+  check('the HUD over it: no overlaps, all on screen', !a.overlap.length && !a.off.length, [...a.overlap, ...a.off].join(' | '));
+  const gT = L.g.T; await wait(600);
+  check('your own system goes on meanwhile', L.g.T > gT);
+  await tap(q('#watch .wv-close')); await wait(300);
+  check('✕: back to your system, the server stops sending it', !L.watchView.isOn && !vis($('watch')) && !L.net.watched && wm.watched === 0);
+  await tap($('cam-built')); await wait(300);
+  await tap(q('#built .bv-bar')); await until(() => rows().length === 2, 3000);
+  await tap(q(`#built .bv-sys[data-sys="${farSys}"]`)); await until(() => L.builtView.at === farSys, 3000);
+  await tap(q('#built .bv-far .bv-watch')); await until(() => L.watchView.isOn, 6000);
+  await tap($('cam-built')); await wait(300);
+  check('🏗 while watching: back to your system too', !L.watchView.isOn && !L.builtView.isOpen && wm.watched === 0);
+  await tap($('cam-built')); await wait(300);
+  await tap(q('#built .bv-bar')); await until(() => rows().length === 2, 3000);
+  await tap(q(`#built .bv-sys[data-sys="${farSys}"]`)); await until(() => L.builtView.at === farSys, 3000);
+  section('Jump');
   await tap(q('#built .bv-far .bv-jump'));
   check('Jump: the page shuts, you land in that system', await until(() => L.net.sys === farSys, 8000) && !L.builtView.isOpen, `sys ${L.net.sys}`);
 } catch (e) { check('ran without an error', false, e.stack || String(e)); }

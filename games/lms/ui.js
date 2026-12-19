@@ -39,6 +39,7 @@ import { buildGalaxy } from './galaxy.js';
 import { crossing, border, shutWhy } from './walls.js';
 import { createGalaxyView } from './galaxy-view.js';
 import { createBuiltView } from './built-view.js';
+import { createWatchView } from './watch-view.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
 
 const q = new URLSearchParams(location.search);
@@ -936,8 +937,26 @@ const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => M
   // online in the galaxy (step 3): the bar opens the sheet of your team's systems, from the server
   online: () => !!net?.gal && typeof conn?.built === 'function', ask: (sys) => conn?.built?.(sys), galaxy: () => galaxy, here: () => (net?.gal ? net.sys : galHere),
   onJump(sys) { builtToggle(false); galVisit(galaxy?.systems[sys]); },
+  // 👁 Watch (step 4): the server sends that system's game, net.js keeps a copy following it
+  onWatch(sys, s) { if (!conn?.watch) return; watchWant = { sys, x: s?.x ?? 0, y: s?.y ?? 0 }; conn.watch(sys); },
   onLook(x, y) { builtToggle(false); view.cam.x = x; view.cam.y = y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam(); } });
 let galVisit = () => {};   // the galaxy's Visit / Jump, set where the galaxy map is made
+let watchWant = null;
+const watchView = createWatchView({ before: $('hud'), onClose: () => watchStop() });
+function watchStop() { conn?.unwatch?.(); watchView.stop(); watchWant = null; }
+function watchGot(w) {   // net.js onWatch: a watched game arrived (or ended: null)
+  if (!w) { watchView.stop(); return; }
+  if (watchWant?.sys !== w.sys) return;
+  builtToggle(false);
+  watchView.start(w, { name: galaxy?.systems[w.sys]?.name ?? '', team: g.P(ME).team, x: watchWant.x, y: watchWant.y });
+  watchPlace();
+}
+function watchPlace() {   // the bar under the avatar and the minimap, right of the camera discs
+  if (!watchView.isOn) return;
+  const cams = $('cams').getBoundingClientRect(), av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect();
+  watchView.place({ left: Math.round(cams.right + 8), top: Math.round(Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom, $('cam-help').getBoundingClientRect().bottom) + 10), right: 8 });
+}
+addEventListener('resize', watchPlace);
 function builtPlace() {   // the page fills the room between the HUD's parts
   if (!builtView.isOpen) return;
   const cams = $('cams').getBoundingClientRect(), av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
@@ -946,6 +965,7 @@ function builtPlace() {   // the page fills the room between the HUD's parts
 }
 function builtToggle(on = !builtView.isOpen) {
   if (on && galView?.isOpen) $('cam-galaxy')?.click();
+  if (on && watchView.isOn) { watchStop(); on = false; }   // 🏗 while watching: back to your own system
   if (on) { builtView.open(); builtPlace(); } else builtView.close();
   $('cam-built').classList.toggle('on', on); $('cam-built').setAttribute('aria-pressed', String(on));
 }
@@ -1226,6 +1246,7 @@ function loop(now) {
   // drawn every frame were too much for the phone (Phex's recording of the galaxy); the minimap is hidden there
   if (galView?.isOpen) { g.events.length = 0; }
   else if (builtView.isOpen) { g.events.length = 0; drawMini(now / 1000); builtView.tick(now / 1000); }   // 🏗 covers the map (built-view.js)
+  else if (watchView.isOn) { g.events.length = 0; drawMini(now / 1000); net?.stepWatch?.(); watchView.frame(dt); }   // 👁 another system over the map (watch-view.js)
   else {
     drawBetween(() => {
       view.frame(dt);
@@ -1355,6 +1376,7 @@ function openNet() {
     onOpened(m) { if (!net) return; const w = { veil: 'the ion veil', warden: 'the Warden line', rift: 'the gravity rift' }[m.wall]; chat.news(m.by ? `${m.by} opened ${w} for your team` : `Your team opened ${w}`, m.team); hint(`${w[0].toUpperCase()}${w.slice(1)} is open for your team`, 3000); },
     // discovery: someone on your team found a system (you too): told in the Team chat, and on the map
     onBuilt(m) { builtView.take(m); },
+    onWatch: (w) => watchGot(w),
     onFound(m) {
       const s = galaxy?.systems[m.sys]; if (!s || !net) return;
       const mine = m.by === g.P(ME)?.name && m.sys === net.sys;
@@ -1615,7 +1637,7 @@ if (q.has('galaxy')) {
   const galToggle = (on) => { b.classList.toggle('on', on); dotIcon(b, on ? 'system' : 'galaxy');
     b.title = on ? 'Back to your system' : 'The galaxy: 440 systems, four islands'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)); };
   // the minimap hides on the galaxy map (Phex: "the minimap makes no sense in the galaxy view"); the side board takes its corner
-  const openGal = () => { if (builtView.isOpen) builtToggle(false); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); };
+  const openGal = () => { if (builtView.isOpen) builtToggle(false); if (watchView.isOn) watchStop(); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); };
   const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; $('minimap').style.visibility = ''; galToggle(false); };
   b.addEventListener('click', () => (galView.isOpen ? closeGal() : openGal()));
   $('gk-home').addEventListener('click', () => galView.goHome());
@@ -1655,7 +1677,7 @@ if (q.has('galaxy')) {
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle,
+  window.__lms = { gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, watchView,
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

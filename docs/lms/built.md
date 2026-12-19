@@ -1,4 +1,4 @@
-# Last Man Standing: the 🏗 page, what your team built (draft)
+# Last Man Standing: the 🏗 page, what your team built
 
 **Status: a plan for Phex to check. Nothing here is built yet.** Rules are
 marked **Phex** (Phex's words) or **choice** (made while drafting).
@@ -290,6 +290,29 @@ page's big model turns live; the rows show still pictures drawn once
 - `VERSION` second number 14 (a new message).
 - Tests: `tests/test-lms-built-online.html` (the page with the real server
   code behind a made-up WebSocket), `server/test/galaxy.test.js`.
+
+## Built: step 4, Watch
+
+- **👁 Watch** is the main key under another system's tabs and on its
+  structures' pages (Jump beside it). A tap: the server sends that system's
+  game (`watch`, then its ticks as `wtick`; `server/lms/match.js`
+  `m.watch`), `net.js` keeps a copy following it (`net.watched`,
+  `net.stepWatch`), and `games/lms/watch-view.js` draws it over the map with
+  the map's own drawing, the camera on the structure. A bar under the
+  avatar: 👁, its name, a blinking online dot, ✕. Drag to look around, the
+  wheel zooms.
+- You don't move: no seat there, your mothership and your own system go on
+  (its commands, chat and the minimap stay yours). ✕, 🏗 or 🌌 take you back;
+  a jump ends it.
+- **Choices** while building, for Phex to confirm: only a system where your
+  team has built something can be watched; a sleeping one wakes for it and
+  stays awake while watched (it counts toward the 24 awake); it is drawn as
+  one of your team's seats there (your team's colours); no pill: a bar
+  with ✕ (Phex: no pills); no tap on its fleets or structures yet.
+- `VERSION` second number 15 (new messages).
+- Tests: `tests/test-lms-built-online.html` (Watch section),
+  `server/test/galaxy.test.js` (the server's side, the copy stays the same
+  game).
 
 ## Building it (when Phex says go)
 
