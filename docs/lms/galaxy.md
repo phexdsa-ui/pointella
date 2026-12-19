@@ -250,9 +250,8 @@ Code: `games/lms/zones.js` (`playOf(system)`, `dangerOf`), hooks in `rules.js`
 - **Crystal** (mint) rides the planets, **antimatter** (rose) sits close to
   the sun inside its corona. They are mined like the rest (a tenth to the
   team), fill again slowly (crystal 120, 0.3 a second; antimatter 60, 0.15),
-  and come along on a jump. What they buy comes with the barriers and the
-  core (steps 3b, 4). The counters at the top don't show them yet: that's
-  the HUD's part (`gauges.js`).
+  and come along on a jump. What they buy comes with the core (step 4).
+  Their counters at the top show once you hold some (`gauges.js`).
 - The galaxy map says what a picked system holds, in amber under its lanes
   line: "safe: no pirates", "monsters 1.5x · pirates 2x · crystal".
 - Offline (`?galaxy` with no server), your home and Jump there also play the
@@ -260,15 +259,53 @@ Code: `games/lms/zones.js` (`playOf(system)`, `dangerOf`), hooks in `rules.js`
 - The systems' star kind and layout don't change the world yet (**choice**:
   later).
 
+## The walls (step 3b)
+
+`games/lms/walls.js`, the server's `server/lms/galaxy.js` (`gx.opened`,
+`gx.shut`) and `match.js` (`openings`). Phex: "barriers between zones.
+serious barriers", and latecomers must get in: "people who come later may
+need help from those who are inside already".
+
+- Three walls, outermost first: the **ion veil** (rim to outer arms), the
+  **Warden line** (outer to inner) and the **gravity rift** (inner to core).
+  A wall stops only the way **in**; out is always free. It opens **per
+  team**, and once open it stays open for every teammate, newcomers too.
+- Phex (card, 2026-12-19): **"Walls off while exploring"**. While the server
+  is in the exploration phase (`EXPLORE`, on for now) nothing is stopped;
+  the walls show on the map and their openings can already be made. With
+  `EXPLORE=0` a jump through a wall your team hasn't opened is refused with
+  "The ion veil is shut for your team: build a veil anchor in a gate system
+  on the rim".
+- **Gate systems** (`gateOf`): a rim system with a lane to the outer arms is
+  a veil gate, an outer system with a lane to the inner arms a Warden gate,
+  the four landings are the rift's. Galaxy 1 has 3 veil gates, 5 Warden
+  gates; every home reaches a veil gate along the rim.
+- **The veil anchor**: a new structure, only in a veil gate, one per team
+  and system; 300 ore, 120 ice, 60 gas, 200 energy (**choice**), hp 800,
+  brought by a convoy like the rest. Built, it opens the ion veil for its
+  team. On the build ring it shows only in a veil gate (sky disc, ⚑ icon).
+- **The Warden**: each Warden gate has one, a watcher six times as tough as
+  the zone's (**choice**: the plan's guardian boss, no model of its own yet).
+  Beaten, it opens the Warden line for every team that fought it and comes
+  back after 3 days (the plan's pace). The win is kept in the game
+  (`g.wardenWins`) and the server opens the wall from it.
+- **The rift** stays shut: it opens at a repaired ancient gate at a landing,
+  which comes with the core (step 4).
+- The map: a wall your team opened is drawn in calm mint (**choice**); a
+  picked gate system says, in sky under its zone line, "Ion veil gate ·
+  build a veil anchor here", "Warden line gate · beat its Warden", "Gravity
+  rift gate · the ancient gate (comes with the core)", or "… · open for your
+  team". The Team chat says "<name> opened the ion veil for your team".
+- Not built yet from the plan: the Team help ask at a shut crossing, the
+  mentor treasure and escorts across teams; walls closing again.
+- Rules 15.
+
 ## Later steps: what the plan holds
 
 The plan doc holds the details; in short:
 
-- **Barriers** (step 3): the ion veil opens when a veil anchor is built at
-  an arm's gate system (about a day); four **Wardens**, bosses that open the
-  line for everyone who fought them and come back after 3 days; the rift
-  opens at a repaired ancient gate (3 to 4 days). Walls only block the way
-  in, openings count for newcomers, a closed crossing gives a Team help ask.
+- **Barriers**: built in step 3b (above) but the rift's ancient gate (3 to
+  4 days to repair, step 4) and a closed crossing's Team help ask.
 - **The scout ship**: fast, unarmed, not held by barriers, scans planets
   (each player once per planet in the galaxy; in the core the first scanner
   takes the find, back after each vault cycle), finds become artifact

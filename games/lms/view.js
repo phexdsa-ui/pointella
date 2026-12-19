@@ -245,7 +245,7 @@ export function createView(canvas, g, opts = {}) {
         if (d < best && d < 600) { best = d; [tx, ty] = S(f.x, f.y); prey = f.state === 'monster' && f.mon === m.id ? f : null; }
       }
       const wyrm = m.kind === 'wyrm', mt = (T + m.id * 1.7) * (m.rage ? 1.8 : 1), col = MONSTER_COLOUR[m.kind] ?? C.bad;
-      const hp = m.hp / g.monHp(m.kind);
+      const hp = m.hp / g.monHp(m.kind, m);
       if (m.rage) { const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, r * 4); gr.addColorStop(0, alpha(C.bad, 0.22 + 0.08 * Math.sin(T * 8))); gr.addColorStop(1, alpha(C.bad, 0)); ctx.fillStyle = gr; ctx.beginPath(); dotPath(sx, sy, r * 4); ctx.fill(); }
       drawTreasure(ctx, sx, wyrm ? sy : sy + r * 1.6, Math.max(4, r * 0.35), mt);
       drawMonster(ctx, m.kind, sx, wyrm ? sy : sy - r * 0.3, (wyrm ? r * 0.75 : m.kind === 'maw' ? r * 1.3 : r) * (m.rage ? 1.06 : 1), mt, tx, ty);

@@ -36,6 +36,7 @@ import { KIND_COLOUR } from './build-view.js';
 import { ringDisc, addHalo, keepOn, drawHalo, FLEET_HALO, BUILD_HALO } from './ring.js';
 import { STRUCT, STRUCT_IDS } from './build.js';
 import { buildGalaxy } from './galaxy.js';
+import { crossing, WALLS } from './walls.js';
 import { createGalaxyView } from './galaxy-view.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
 
@@ -368,7 +369,7 @@ function setMode(m, text) {
 // build by pressing the element in the mid process"). 🛠, then touch the map: a ring of the structures opens round that
 // spot, each with its cost in dots; a pick shows it in the middle and its outline on the spot; pressing the middle
 // builds it (a convoy brings it: "to build you need to wait for a convoy"). A touch anywhere else folds it away.
-const BRING_R = BUILD_HALO.r, RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color['mood-sky'], gas: BRAND.color['mood-lilac'] };
+const BRING_R = BUILD_HALO.r, RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color['mood-sky'], gas: BRAND.color['mood-lilac'], energy: BRAND.color['mood-coral'] };
 let buildKind = null, buildAt = null;
 const payer = (kind) => (STRUCT[kind].one ? g.eco.bank(g.P(ME)) : g.P(ME));
 const canPay = (kind) => Object.entries(STRUCT[kind].cost).every(([r, n]) => (payer(kind)[r] ?? 0) >= n);
@@ -405,8 +406,10 @@ function openBuild(w) {
   if (!box.hidden) { updateBuild(); return; }   // already open: it moves to the new spot, the pick stays
   box.replaceChildren();
   addHalo(box);
-  STRUCT_IDS.forEach((k, i) => {
-    const K = STRUCT[k], b = ringDisc(i, STRUCT_IDS.length);
+  // a kind that needs a gate system (the veil anchor) shows only there
+  const kinds = STRUCT_IDS.filter((k) => !STRUCT[k].gate || STRUCT[k].gate === g.gate);
+  kinds.forEach((k, i) => {
+    const K = STRUCT[k], b = ringDisc(i, kinds.length);
     b.dataset.kind = k; b.title = `${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}`;
     b.style.setProperty('--k', KIND_COLOUR[k]);
     const c = document.createElement('span'); c.className = 'cost'; b.append(c);
@@ -1273,6 +1276,8 @@ function openNet() {
     },
     onChat: (m) => { if (net) chat.message(m); },
     onWhere: (here) => galView?.setPeople(here),
+    // the walls: your team opened one (walls.js), told in the Team chat
+    onOpened(m) { if (!net) return; const w = { veil: 'the ion veil', warden: 'the Warden line', rift: 'the gravity rift' }[m.wall]; chat.news(m.by ? `${m.by} opened ${w} for your team` : `Your team opened ${w}`, m.team); hint(`${w[0].toUpperCase()}${w.slice(1)} is open for your team`, 3000); },
     // discovery: someone on your team found a system (you too): told in the Team chat, and on the map
     onFound(m) {
       const s = galaxy?.systems[m.sys]; if (!s || !net) return;
@@ -1542,7 +1547,9 @@ if (q.has('galaxy')) {
   $('gk-visit').addEventListener('click', () => { const s = galaxy.systems[galView.picked]; if (!s) return;
     // online (step 2): the jump goes to the server, which puts you in that system's match (Phex: "for now the
     // server is in "exploration phase". meaning players can teleport anywhere as they like for free")
-    if (net?.gal) { const r = g.jump(ME, s.id); if (!r.ok) { hint(r.why, 3000); return; } closeGal(); hint(`Jumping to ${s.name}…`, 3000); return; }
+    if (net?.gal) { const shut = net.explore ? [] : crossing(galaxy, net.sys, s.id).filter((w) => !net.opened?.has(w));
+      if (shut.length) { hint(`The ${WALLS[shut[0]].name.toLowerCase()} is shut for your team: ${WALLS[shut[0]].how}`, 4000); return; }
+      const r = g.jump(ME, s.id); if (!r.ok) { hint(r.why, 3000); return; } closeGal(); hint(`Jumping to ${s.name}…`, 3000); return; }
     galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: s.id, explore: true } }); $('start').hidden = true; g.begin(); running = true; updateTop(); updateSkills();
     hint(`${s.name}: ${s.heart ? 'the Heart' : s.zone === 'core' ? 'in the core' : 'a ' + s.zone + ' system'}`); });
   // a tap on the minimap goes back to the system you are in
@@ -1550,7 +1557,7 @@ if (q.has('galaxy')) {
   // online: you are where the server says (onStart), seen from your own arm
   galaxyIn = (n) => {
     if (n.gal.seed !== galaxy.seed) hint(`The server plays galaxy ${n.gal.seed}, this page shows ${galaxy.seed}`, 4000);
-    galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galView.setKnown(n.found); galHere = n.sys;
+    galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galView.setKnown(n.found); galView.setOpened(n.opened); galHere = n.sys;
     if (galView.isOpen) closeGal();
     const s = galaxy.systems[n.sys]; if (s) hint(`${s.name}: ${s.heart ? 'the Heart' : s.zone === 'core' ? 'in the core' : 'a ' + s.zone + ' system'}`, 3000);
   };

@@ -8,12 +8,14 @@
 //   gv.open(id?)  gv.close()  gv.pick(id)  gv.goHome()  gv.whole()  gv.showRoute()  gv.at(id) -> [x, y]  gv.isOpen  gv.cam
 //   online (step 2): gv.setTeam(t) your arm's home, gv.setHere(id) the system you are in ("You" is there, the
 //   lanes count from there), gv.setPeople([[id, n], ...]) where people are: a mint ring of dots and the number,
+//   gv.setOpened(set) the walls open for your team: drawn in mint (null: none shown as open)
 //   gv.setKnown(set) discovery: only the systems your team has found show what they are (null: all, offline)
 
 import { BRAND } from '../../ui/brand.js';
 import { BARRIERS, ZONES, STARS, LAYOUTS, SPECIALS, armAngle, ARMS } from './galaxy.js';
 import { TEAMS } from './rules.js';
 import { dangerOf } from './zones.js';
+import { gateOf, WALLS } from './walls.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
 // the stars keep their own colours (game world, not UI)
@@ -28,7 +30,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   el.innerHTML = '<canvas></canvas>';
   host.insertBefore(el, before);   // before the HUD, so the HUD stays on top
   const cv = el.querySelector('canvas'), cx = cv.getContext('2d');
-  let home = gal.homes[team] ?? gal.homes[0], here = home, people = new Map(), known = null;
+  let home = gal.homes[team] ?? gal.homes[0], here = home, people = new Map(), known = null, opened = null;
   const isKnown = (i) => !known || known.has(i);
   // one lane from a found system: seen from there, a dot without a name (choice)
   const sighted = (i) => isKnown(i) || gal.near[i].some((j) => known.has(j));
@@ -116,7 +118,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     const ox = W / 2 - cam.x * k, oy = H / 2 - cam.y * k;
     for (const [x, y, s] of dust) dot(ox + x * k, oy + y * k, 0.8 + s * 0.6, s > 0.7 ? '#cfd8ff' : C['dot-soft'], 0.08 + 0.12 * s);
     // the walls between the zones: rings of dots
-    for (const b of BARRIERS) { const n = Math.round(90 + b.r * 260); for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 0.02 * (b.r < 0.3 ? -1 : 1); dot(ox + Math.cos(a) * b.r * k, oy + Math.sin(a) * b.r * k, 1.3, WALL_COLOUR[b.id], 0.25 + 0.3 * Math.sin(a * 7 + t) ** 2); } }
+    // a wall your team opened: mint and calm (choice)
+    for (const b of BARRIERS) { const open = opened?.has(b.id), n = Math.round(90 + b.r * 260); for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 0.02 * (b.r < 0.3 ? -1 : 1); dot(ox + Math.cos(a) * b.r * k, oy + Math.sin(a) * b.r * k, 1.3, open ? C['mood-mint'] : WALL_COLOUR[b.id], open ? 0.3 : 0.25 + 0.3 * Math.sin(a * 7 + t) ** 2); } }
     // lanes
     const onRoute = new Set(); if (route) for (let i = 1; i < route.length; i++) onRoute.add(Math.min(route[i - 1], route[i]) * 1000 + Math.max(route[i - 1], route[i]));
     for (const [i, j] of gal.lanes) { const a = gal.systems[i], b = gal.systems[j], ax = ox + a.x * k, ay = oy + a.y * k, bx = ox + b.x * k, by = oy + b.y * k;
@@ -151,7 +154,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     if (picked >= 0) { const [px, py] = at(picked), ps = gal.systems[picked], y0 = py + Math.max(26 + 2 * big, starR(ps) * 2 + 20);
       cx.font = `400 14px ${BRAND.font.display}`; cx.fillStyle = C.ink; cx.fillText(nameOf(ps), px, y0);
       cx.font = `400 12px ${BRAND.font.text}`; cx.fillStyle = C['ink-muted']; cx.fillText(about(ps), px, y0 + 16); cx.fillText(lanesFromHome(picked), px, y0 + 31);
-      const dz = isKnown(picked) ? dangerOf(ps) : ''; if (dz) { cx.fillStyle = C['mood-amber']; cx.fillText(dz, px, y0 + 46); } }   // step 3: what its zone holds
+      const dz = isKnown(picked) ? dangerOf(ps) : ''; if (dz) { cx.fillStyle = C['mood-amber']; cx.fillText(dz, px, y0 + 46); }
+      const gt = isKnown(picked) ? gateText(picked) : ''; if (gt) { cx.fillStyle = C['mood-sky']; cx.fillText(gt, px, y0 + (dz ? 61 : 46)); } }   // step 3: what its zone holds; 3b: a gate
     if (ver) {   // under the minimap, right-aligned, in two short lines: clear of the skills and the chat (Phex's phone)
       const mm = document.getElementById('minimap')?.getBoundingClientRect(), parts = ver.split(' · '), x = mm?.width ? mm.right : W - 8, y = mm?.width ? mm.bottom + 16 : 20;
       cx.font = `400 10px ${BRAND.font.text}`; cx.textAlign = 'right'; cx.fillStyle = C['mood-amber']; cx.globalAlpha = 0.7;
@@ -169,6 +173,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   // one loop while open; a resize draws at once, so the cleared canvas never shows (it flickered on phones)
   function draw(now) { render(now); if (isOpen) raf = requestAnimationFrame(draw); }
   // what a system is, for the line under its name on the map
+  // a gate system: which wall, and how it opens (walls.js)
+  const gateText = (i) => { const w = gateOf(gal, i); if (!w) return ''; return opened?.has(w) ? `${WALLS[w].name} gate · open for your team` : `${WALLS[w].name} gate · ${w === 'veil' ? 'build a veil anchor here' : w === 'warden' ? 'beat its Warden' : 'the ancient gate (comes with the core)'}`; };
   const nameOf = (s) => (isKnown(s.id) ? s.name : 'Unknown system');
   const about = (s) => !isKnown(s.id) ? `${ZONE_NAME[s.zone]} · not found yet: jump there to find it` : s.heart ? 'The middle of the galaxy' : [STARS[s.star].name, LAYOUTS[s.layout].name, ZONE_NAME[s.zone], s.special && SPECIALS[s.special].name, s.landing && 'landing'].filter(Boolean).join(' · ');
   const lanesFromHome = (i) => (i === here ? (i === home ? 'Your home' : 'You are here') : here === home ? `${gal.path(home, i).length - 1} lanes from home` : `${gal.path(here, i).length - 1} lanes from here`);
@@ -193,7 +199,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     version(t) { ver = t; },
     get ver() { return ver; },
     // what the map says under the picked system (drawn on the canvas, no card)
-    get caption() { if (picked < 0) return null; const s = gal.systems[picked]; return { danger: isKnown(s.id) ? dangerOf(s) : '', name: nameOf(s), about: about(s), lanes: lanesFromHome(picked) }; },
+    get caption() { if (picked < 0) return null; const s = gal.systems[picked]; return { gate: isKnown(s.id) ? gateText(s.id) : '', danger: isKnown(s.id) ? dangerOf(s) : '', name: nameOf(s), about: about(s), lanes: lanesFromHome(picked) }; },
     goHome() { const s = gal.systems[home]; fly(s.x, s.y, Math.max(cam.z, 6)); pick(home); },
     whole() { fly(0, 0, 1); },
     showRoute() { if (picked >= 0 && picked !== here) route = gal.path(here, picked); return route; },
@@ -203,6 +209,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     setTeam(t) { team = t; home = gal.homes[t] ?? gal.homes[0]; },
     setHere(id) { if (gal.systems[id]) { here = id; route = null; } },
     setKnown(set) { known = set ?? null; },
+    setOpened(set) { opened = set ?? null; },
+    get opened() { return opened; },
     get known() { return known; },
     isKnown,
     setPeople(list) { people = new Map((list ?? []).filter(([id, n]) => gal.systems[id] && n > 0)); },

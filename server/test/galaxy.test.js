@@ -221,3 +221,65 @@ test('discovery: a team finds a system on its first visit, the whole team hears 
   assert.deepEqual(fresh.galaxy.foundOf(team), [home, far], 'a new server takes what was found from a copy');
   assert.equal(fresh.galaxy.found[team].get(far), 'Ann', 'and who found it');
 });
+
+test('the walls: shut inward per team out of exploring, opened by a veil anchor or a beaten Warden, kept in the copies', async () => {
+  const { gateOf, crossing } = await import('../../games/lms/walls.js');
+  const seal = createSeal('k');
+  const lobby = createLobby({ seed: () => 5, explore: false, ...seal });
+  const ann = phone(lobby, { name: 'Ann' });
+  run(lobby, 0.5);
+  const m0 = lobby.matches[0], team = m0.g.P(ann.pid).team, home = gal.homes[team];
+  assert.deepEqual(ann.last('start').opened, [], 'no wall open at the start');
+  // along the rim to a veil gate
+  const seen = new Map([[home, -1]]), q = [home];
+  while (q.length) { const a = q.shift(); for (const b of gal.near[a]) if (!seen.has(b) && gal.systems[b].zone === 'rim') { seen.set(b, a); q.push(b); } }
+  const gate = [...seen.keys()].find((id) => gateOf(gal, id) === 'veil');
+  assert.ok(gate !== undefined, 'a home reaches a veil gate on the rim');
+  const way = []; for (let x = gate; x !== home; x = seen.get(x)) way.unshift(x);
+  const here = () => lobby.matches.find((m) => m.sys === lobby.galaxy.people.get(ann.token).sys && !m.done);
+  for (const to of way) {
+    here().g.P(ann.pid).energy = 1e6;
+    ann.say({ t: 'cmd', name: 'jump', args: [to] });
+    run(lobby, 0.5);
+  }
+  assert.equal(lobby.galaxy.people.get(ann.token).sys, gate, 'on the rim: no wall in the way');
+  const outer = gal.near[gate].find((j) => gal.systems[j].zone === 'outer');
+  assert.deepEqual(crossing(gal, gate, outer), ['veil']);
+  assert.deepEqual(crossing(gal, outer, gate), [], 'out is always free');
+  here().g.P(ann.pid).energy = 1e6;
+  ann.say({ t: 'cmd', name: 'jump', args: [outer] });
+  run(lobby, 0.5);
+  assert.match(ann.last('no').why, /ion veil is shut for your team/);
+  assert.equal(lobby.galaxy.people.get(ann.token).sys, gate, 'and she stays');
+  // a veil anchor, built, opens it for the team
+  const g = here().g, p = g.P(ann.pid);
+  Object.assign(p, { ore: 1e4, ice: 1e4, gas: 1e4, energy: 1e4 });
+  let r = null;
+  for (let k = 0; k < 40 && !r?.ok; k++) { const a = k * 0.7; r = g.build(ann.pid, 'anchor', p.x + Math.cos(a) * (500 + k * 40), p.y + Math.sin(a) * (500 + k * 40)); }
+  assert.ok(r?.ok, 'a veil anchor can be built in a gate system');
+  assert.match(g.build(ann.pid, 'anchor', p.x - 700, p.y).why, /has a veil anchor here/, 'one per team and system');
+  g.structs.find((s) => s.kind === 'anchor').built = true;
+  run(lobby, 0.3);
+  const news = ann.last('opened');
+  assert.deepEqual([news.team, news.wall, news.by], [team, 'veil', 'Ann']);
+  assert.deepEqual(lobby.galaxy.openOf(team), ['veil']);
+  assert.deepEqual(lobby.galaxy.shut((team + 1) % 4, gate, outer), ['veil'], 'still shut for the other teams');
+  here().g.P(ann.pid).energy = 1e6;
+  ann.say({ t: 'cmd', name: 'jump', args: [outer] });
+  run(lobby, 0.5);
+  assert.equal(lobby.galaxy.people.get(ann.token).sys, outer, 'through the veil now');
+  // a beaten Warden opens the Warden line for the teams that fought it
+  here().g.wardenWins.push({ T: here().g.T, teams: [team, (team + 1) % 4] });
+  run(lobby, 0.3);
+  assert.deepEqual(lobby.galaxy.openOf(team), ['veil', 'warden']);
+  assert.deepEqual(lobby.galaxy.openOf((team + 1) % 4), ['warden']);
+  assert.ok(ann.last('start').opened.includes('veil'), 'a start says what the team has opened');
+  const copy = seal.unseal(JSON.parse(JSON.stringify({ d: seal.seal(lobby.galaxy.copy(lobby.matches)) })).d);
+  const fresh = createLobby({ seed: () => 5, explore: false, ...seal });
+  fresh.galaxy.take(copy);
+  assert.deepEqual(fresh.galaxy.openOf(team), ['veil', 'warden'], 'a new server takes the openings from a copy');
+  // while exploring (Phex: "Walls off while exploring") nothing is shut
+  const open = createLobby({ seed: () => 5 });
+  assert.deepEqual(open.galaxy.shut(team, home, gal.systems.findIndex((s) => s.heart)), []);
+  assert.deepEqual(crossing(gal, home, gal.systems.findIndex((s) => s.heart)), ['veil', 'warden', 'rift']);
+});

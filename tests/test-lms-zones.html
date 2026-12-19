@@ -36,7 +36,7 @@ try {
   section('the zones (zones.js)');
   const rim = gal.systems[gal.homes[0]], outer = find((s) => s.zone === 'outer' && !s.special), inner = find((s) => s.zone === 'inner' && !s.special);
   const core = find((s) => s.zone === 'core' && !s.special && !s.landing && !s.heart);
-  check('RULES_VERSION is 14 (zones in play)', RULES_VERSION === 14);
+  check('RULES_VERSION is 14 or later (zones in play)', RULES_VERSION >= 14);
   check('no galaxy: the plain chill world, as before', plainOf(outer).play === null && count(plainOf(outer), 'crystal') === 0);
   const [r, o, i, c] = [rim, outer, inner, core].map(world), [pr, po, pi, pc] = [rim, outer, inner, core].map(plainOf);
   check('the outer arms play like today\'s chill world: same monsters, same deposits', o.monsters.length === po.monsters.length && o.monsters[0].hp === po.monsters[0].hp && o.deposits.length === po.deposits.length);

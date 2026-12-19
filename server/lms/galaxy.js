@@ -18,10 +18,14 @@
 //   gx.at                      when the galaxy last changed (ms); 0: knows nothing yet
 //   gx.find(team, sys, by)     discovery: a team's first visit to a system (by: who), true when it is new
 //   gx.foundOf(team)           the systems that team has found, its home first
+//   gx.open(team, wall, by)    the walls (walls.js): that team opened it, true when it is new
+//   gx.openOf(team)            the walls open for that team
+//   gx.shut(team, from, to)    the walls a jump would go through that are shut for that team ([] while exploring)
 
 import { buildGalaxy } from '../../games/lms/galaxy.js';
 import { TEAMS } from '../../games/lms/rules.js';
 import { carryOf, cleanCarry, systemRecord } from '../../games/lms/travel.js';
+import { crossing, WALL_IDS } from '../../games/lms/walls.js';
 
 export const MAX_AWAKE = 24;     // systems awake at once (choice: each runs its whole world every tick)
 
@@ -31,6 +35,8 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
   const people = new Map();    // token -> { team, sys, carry }
   // discovery (step 2, choice: per team, Phex's scout plan "reveals systems for team"): team -> Map system -> who found it
   const found = TEAMS.map((t) => new Map([[gal.homes[t.id], null]]));
+  // the walls each team has opened: team -> Map wall -> who opened it (Phex: openings count for newcomers)
+  const opened = TEAMS.map(() => new Map());
   let at = 0;
   const gx = {
     gal, seed, records, people, explore, found,
@@ -41,6 +47,15 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
       return true;
     },
     foundOf: (team) => [...(found[team]?.keys() ?? [])],
+    opened,
+    open(team, wall, by) {
+      const o = opened[team];
+      if (!o || !WALL_IDS.includes(wall) || o.has(wall)) return false;
+      o.set(wall, by ?? null); at = Date.now();
+      return true;
+    },
+    openOf: (team) => [...(opened[team]?.keys() ?? [])],
+    shut: (team, from, to) => (explore ? [] : crossing(gal, from, to).filter((w) => !opened[team]?.has(w))),
     get at() { return at; },
     // a newcomer joins the team with the fewest people in the galaxy (choice) and starts at its home
     person(token) {
@@ -68,7 +83,7 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
         rec.set(m.sys, { at: Date.now(), ...systemRecord(m.g) });
         for (const [token, s] of m.seats) { const p = who.get(token), pl = m.g.P(s.pid); if (p && !pl.away) p.carry = carryOf(pl); }
       }
-      return { galaxy: seed, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]) };
+      return { galaxy: seed, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]), opened: opened.map((o) => [...o]) };
     },
     // a phone's copy: only for this galaxy; what is newer here stays (choice: also across rules versions,
     // a record is only structures, banks and deposits)
@@ -86,6 +101,7 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
         people.set(e[0], { team: p.team, sys: p.sys, carry: cleanCarry(p.carry) });
       }
       if (Array.isArray(c.found)) c.found.forEach((list, team) => { if (found[team] && Array.isArray(list)) for (const e of list) if (Array.isArray(e) && gal.systems[e[0]] && !found[team].has(e[0])) found[team].set(e[0], typeof e[1] === 'string' ? e[1].slice(0, 16) : null); });
+      if (Array.isArray(c.opened)) c.opened.forEach((list, team) => { if (opened[team] && Array.isArray(list)) for (const e of list) if (Array.isArray(e) && WALL_IDS.includes(e[0]) && !opened[team].has(e[0])) opened[team].set(e[0], typeof e[1] === 'string' ? e[1].slice(0, 16) : null); });
       at = Math.max(at, c.at ?? 0);
       return true;
     },
