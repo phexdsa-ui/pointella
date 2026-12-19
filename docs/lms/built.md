@@ -1,153 +1,156 @@
-# Last Man Standing: built across the galaxy (draft)
+# Last Man Standing: the 🏗 page, what your team built (draft)
 
-**Status: a plan for Phex to check. Nothing here is built yet.** Every rule
-below is a **choice** made while drafting unless it says **Phex**.
+**Status: a plan for Phex to check. Nothing here is built yet.** Rules are
+marked **Phex** (Phex's words) or **choice** (made while drafting).
 
-Mock: [Built across the galaxy](https://claude.ai/artifact/CYpT1i6tupE4ZR6qi83yRU)
+Mock (second version): [Built across the galaxy](https://claude.ai/artifact/CYpT1i6tupE4ZR6qi83yRU)
 (picture: [../mocks/lms/built-overview.jpg](../mocks/lms/built-overview.jpg)).
+The 3D dot models are in the mock's `models.js`.
 
 ## What Phex asked for
 
 - **Phex** (2026-12-19): "we need to plan an overview of built things in
   galaxy. plan a page. attributes, nice visuals of the structure. clear
   arrangement of systems, navigation quick links to view live".
+- On the first mock: "quality on level of the core bosses please";
+  "switchable between own and team"; a list of every system with tiles "too
+  hard to use for so many structures", instead "probably a single system
+  focus (actual) and a way to check others".
+- On the questions: "only own" (your team's, never other teams'), "watch
+  shall work yes", "a disk", "action buttons too", "no need to count" (no
+  shots or kills per structure).
 
 ## Where it opens
 
-- A new **🏗 disc** beside 🌌 on the left (**choice**; or a tab on the galaxy
-  map: open). Like the galaxy view it **takes the map's place under the
-  HUD**: the top bar, minimap, chat and the left discs stay (Phex: "we want a
-  consistant HUD just switch buttons"). 🏗 toggles; 🌌 or the minimap goes
-  back. It is a page you read, so it is a panel, not a card over the scene
-  ([ui-patterns.md](../ui-patterns.md#5-a-panel-night-glass---radius-lg-or-18-px)).
-- Online in the galaxy only. Offline (a chill world of your own) it lists the
-  one system you are in.
+- Its own **🏗 disc** beside 🌌 (**Phex**: "a disk"). Like the galaxy view
+  it takes the map's place under the HUD; the top bar, minimap, chat and the
+  left discs stay. 🏗 toggles; 🌌 or the minimap goes back.
 
-## The overview
+## One system at a time
 
-- **Title line**: "Built · 30 structures in 7 systems · +12 ⚡/s while
-  awake".
-- **Counters that filter**: pills in a row that scrolls sideways: All,
-  Under attack, Repairing, then one per kind (its dot icon and a count). A
-  tap filters the list; a second tap clears it.
-- **Systems grouped by zone** (Rim, Outer, Inner, Core, each a Bungee tag with
-  its zone's dot), and inside a zone by **lanes from you** (**choice**; open:
-  or most built). The system you are in comes first, marked "You are here";
-  your home has ⌂.
-- **A system** is a row (night-800 panel, 18 px): the star as a lit dot in
-  its kind's colour, the name, a line "Awake · 2 in it · 9 lanes" (mint dot)
-  or "Asleep · 2 lanes" (grey dot), and two discs: 👁 **Watch** and 🌌 **on
-  the galaxy map**. Under it, **tiles**: one per kind built there, a moving
-  picture, the name, "×2" when there are more, and health as a row of dots
-  (mint, amber when low, lilac while a ruin is being repaired). Past three
-  tiles a "+7 more" tile opens the whole system.
-- **Alerts**: a structure being hit shows a blinking rose dot on its tile and
-  a line under the system, "Pirates at the drill · 2 raiders". A repair
-  shows its time left and a bar of lilac dots.
-- **On its side**: the galaxy, small, on the left; every system with
-  something of yours wears a ring of your team's dots (bigger with more
-  built), red glow when under attack. A tap scrolls the list there.
+- It opens on **the system you are in** (**Phex**). On top, a **system pill**:
+  the star, the name (⌂ for home), "Rim · you are here · 3 in it". A rose dot
+  on the pill when another system needs you (a structure being hit).
+- Beside it, **Mine / Team** (**Phex**: switchable): your own structures, or
+  everything your team built there. Team is the start (**choice**). Never
+  other teams' structures (**Phex**: "only own").
+- A line: "11 built here · 6 yours · +7.5 ⚡/s".
+- **The small map**: the system from above (sun, orbits, planets), every
+  structure a dot in its kind's colour in a ring of your team's dots (dimmer
+  for a teammate's), a rose glow when hit, "You" at your mothership. A tap
+  on a mark opens that structure.
+- **The list**: one row per kind built here: a still picture of its model,
+  name, "×3", what it does in numbers (range 900 · damage 8/s), and a row of
+  health dots for each one (mint, amber when low, rose when being hit, lilac
+  while repairing). A tap opens the first; ‹ › step through the rest.
+
+## Checking other systems
+
+- A tap on the pill opens a **sheet of your team's systems** (those with
+  something built), the one needing you first, then by lanes from you
+  (**choice**). Each: star, name, zone, lanes, state (asleep, awake · 2 in
+  it, pirates at a drill, repairing the ancient gate), a dot per structure,
+  the number built and how many are yours. A search field and chips (All,
+  Needs you, a zone each). Mine / Team here too.
+- A tap on one shows that system the same way, with **👁 Watch** and **🚀
+  Jump** beside the pill, and an alert line with 🛡 Defend when something
+  there is under attack.
 
 ## A structure's page
 
-A tap on a tile opens it in the same place (‹ goes back):
-
-- **The big picture** (a third of the screen), moving.
-- **Name and where**: "Turret · Naxsha ⌂ · Rim · near Big Peri's moon · 1 of 2".
-- **Its numbers**, as tiles: health (number and dots), then what the kind
-  does, from `STRUCT` in `build.js`: fire range and damage (turret,
-  bastion), energy (solar, reactor, and the gas it burns), reach, rate and
-  store (drill), jump cost (portal), command and logistics (station,
-  shipyard), what it opens (veil anchor, ancient gate), what it makes
-  (forge); built by (a name in your team, or "you") and how long ago on that
-  system's clock. Counts such as shots or kills need new bookkeeping in the
-  rules (**open**: worth it?).
-- **Quick links**: 👁 **Watch live**, 🚀 **Jump** (moves you and your
-  fleets, free while the galaxy is exploring), 🌌 **Map**.
-- A row of round icons steps through the others in that system.
-- Nothing to do to the structure from here at first (**choice**; open:
-  repair, take down, send fleets to defend).
+- **The model**, a third of the screen, turning slowly; drag to turn it.
+- Name, and where: "Naxsha ⌂ · inner orbit, by Big Peri's moon · built by
+  you, 2 h 14 m ago".
+- **Its numbers** from `STRUCT` in `build.js`: health (number and dots), then
+  what its kind does: range and damage (turret, bastion), energy (solar,
+  reactor, the gas it burns), reach, rate and store (drill), jump cost
+  (portal), command and logistics (station, shipyard), what it opens (veil
+  anchor, ancient gate), what it makes (forge), repair time (ancient ones).
+  No counts of shots or kills (**Phex**).
+- **Action buttons** (**Phex**: "action buttons too"; which ones are
+  **choices**): 🎯 Show on map (camera on it, in the system you are in), 🔧
+  Repair (cost by damage taken: ore, half the build cost for full health), 🛡
+  Defend (your idle fleets in that system fly to it), ⬆ Upgrade (only where
+  a kind has levels, such as the planet upgrades of
+  [planets.md](planets.md)), 🗑 Take down (half the cost back; only your
+  own, **choice**). In another system: 👁 Watch and 🚀 Jump instead of Show
+  on map; Repair and Defend still work there (a convoy or your fleets in
+  that system).
 
 ## Watch live
 
-The quick link Phex asked for. Two ways, both in the draft (**open**):
+**Phex**: "watch shall work yes". 👁 looks into another system **without
+moving** your mothership: the server gives you a watch-only seat in that
+system's match (it takes no commands). A sleeping system wakes while
+watched and counts toward the 24 awake (**choice**). The map shows it with a
+"Watching Orisha · ✕" pill, the camera on the structure; ✕ or 🏗 takes you
+back to your own system, which went on meanwhile. 🚀 Jump is the jump that
+exists (`g.jump`), then the camera on the structure.
 
-- **Watch** (👁): look into another system **without moving** your
-  mothership. The server gives you a watch-only seat in that system's match
-  (no commands, does not wake it for long; a sleeping system wakes while
-  watched, counting toward the 24 awake). The map shows it with a "Watching
-  Orisha · ✕" pill and the camera on the structure; ✕ or 🏗 takes you back
-  to your own system, which went on meanwhile.
-- **Jump** (🚀): the jump that exists (`g.jump`), then the camera on the
-  structure. Free while exploring; with `EXPLORE=0` it costs energy and goes
-  one lane at a time, which is where Watch matters.
+## The models
 
-## What each structure looks like
+Phex wants them at the level of the core boss mock-ups
+([galaxy-titans.jpg](../mocks/lms/galaxy-titans.jpg)): 3D models of dense
+glowing dots (2,000 to 7,000 each), seen in perspective, nearer dots
+brighter, parts that turn, lights that blink. In the mock (all **choices**):
 
-Dot machinery in the style of the planet mock ([planets.md](planets.md#how-the-structures-look-draft)),
-each in its kind's colour (`KIND_COLOUR`), your team's colour for its
-lights (all **choices**):
-
-| Kind | Picture |
+| Kind | Model |
 | --- | --- |
-| Station | a lit hull in a turning ring with spokes, running lights, a mast with your team's light |
-| Solar array | two wings of panel dots, a glint sweeping over them |
-| Gas reactor | a stack with a coral core pulsing, gas spiralling in |
-| Turret | a hex foot, twin barrels tracking a raider and firing |
-| Drill | a lattice derrick on a rock with ore, a turning bit, its drone flying out and back |
-| Warp portal | a lilac ring with dots swirling into it |
-| Shipyard | a gantry, a crane, a ship being drawn in dot by dot, welding sparks |
-| Veil anchor | a spire with a rippling veil of dots behind it |
-| Ancient gate | a big ring of blocks, a rift swirling inside; while repairing the blocks fill in |
-| Ancient forge | a stepped block with a rose antimatter flame |
-| Ancient beacon | a tower sweeping an amber beam |
-| Ancient bastion | a dome of dots with two big guns |
+| Station | hex hull with a sky core, a turning habitat ring on six spokes with running lights, docking pods, a mast with your team's light |
+| Solar array | lattice mast, two wings of panel cells, a glint sweeping over them |
+| Gas reactor | a ring reactor wrapped in coils, coral plasma running round it, a column, four lilac gas tanks |
+| Turret | hex foot, a turning head with twin long barrels that swing to aim, muzzle flashes, a radar ring |
+| Drill | an asteroid with ore, a lattice derrick, a spiral bit turning into the rock, its drone circling |
+| Warp portal | a ring of sixteen blocks with lights, a turning vortex inside |
+| Shipyard | an open gantry, a crane running along it, a ship's hull filling in dot by dot |
+| Veil anchor | a four-legged spire, turning rings, crystals at its foot, a waving veil of dots behind |
+| Ancient gate | a ring of twenty stone blocks round a rose rift; while repaired the grey blocks take your team's colour |
+| Ancient forge | a stepped pyramid, four pylons, an antimatter core in three turning rings |
+| Ancient beacon | a tall obelisk, a turning lens on top sweeping a beam |
+| Ancient bastion | an eight-sided fort with towers, a dome of shield dots, two turning gun towers |
 
-The drawings go in one module, `games/lms/struct-art.js`
-(`drawStruct(g, kind, x, y, size, t, opts)`), used by this page and, later,
-by the build ring's picks and the map when zoomed in (**open**). Small tiles
-draw a still frame unless they are on screen, so a long list stays cheap.
+In the game they go in one module, `games/lms/struct-art.js`
+(`structModel(kind)`, `drawStruct(g, model, w, h, t, view)`). On a phone the
+page's big model turns live; the rows show still pictures drawn once
+(**choice**, for speed).
 
 ## Where the data comes from
 
-- The awake systems hold their structures in their match (`g.structs`); a
-  sleeping system's **record** holds them too (`systemRecord` in
-  `travel.js`). The server (`server/lms/galaxy.js`) gathers a team's list
-  from both: a new message `built` `{ sys: [{ id, name, zone, awake, people,
-  structs: [{ id, kind, hp, built, fixAt, x, y, owner, near }] }] }`, sent
-  when 🏗 opens and again every 5 s while it is open (**choice**), plus an
-  `attacked` note when a structure of yours loses health in any system.
-- Only **your team's** structures (**choice**; open: also other teams' you
-  have seen).
-- The phone copies stay sealed; the page reads only the message.
+- Awake systems hold their structures in their match (`g.structs`); a
+  sleeping system's record holds them too (`systemRecord` in `travel.js`).
+  The server gathers your team's from both: a new message `built` (the
+  systems with something of your team's, and for the one shown its
+  structures: id, kind, hp, built, fixAt, x, y, owner), sent when 🏗 opens,
+  on picking a system, and every 5 s while open (**choice**), plus
+  `attacked` when one of your team's loses health in any system.
+- The actions are rules commands (`repair`, `defend`, `takeDown`,
+  `upgrade`), logged like the others, so a new `RULES_VERSION`.
 
 ## Tests (when it is built)
 
-- `tests/test-lms-built.html`: a fake galaxy with structures in awake and
-  sleeping systems; 🏗 opens and closes it, grouping by zone and lanes, the
-  counters filter, a tile opens its page with the right numbers per kind,
-  Watch sends the watch message and puts the camera on it, Jump sends the
-  jump, an attack shows its dot and line.
-- `server/test/galaxy.test.js`: the `built` list from records and awake
-  matches, only your team's, watch-only seats refuse commands.
+- `tests/test-lms-built.html`: 🏗 opens and closes; the pill shows the system
+  you are in; Mine / Team changes the rows; a tap on a row and on a map mark
+  opens the structure with the right numbers per kind; ‹ › step; the sheet
+  lists systems needing you first, filters and search work; picking one
+  shows it with Watch and Jump; each action sends its command; an attack
+  shows the rose dot and the alert line.
+- A rules page for the actions (repair cost, defend, take down refund).
+- `server/test/galaxy.test.js`: `built` from records and awake matches, only
+  your team's; watch-only seats refuse commands.
 - 🏗 is a HUD part: a line in `HUD_PARTS` and `tests/test-lms-hud.html`.
 
-## Open questions for Phex
+## Still open for Phex
 
-1. Only your team's structures, or also other teams' you have seen?
-2. Watch without going there (a watch-only seat), or is Jump enough while
-   the galaxy is exploring?
-3. Its own 🏗 disc beside 🌌, or a tab on the galaxy map?
-4. Sort by zone then lanes from you, by lanes only, or by most built?
-5. Should a structure's page let you act (repair, take down, send fleets),
-   or only show and link?
-6. Keep counts such as shots and kills per structure (needs rules
-   bookkeeping), or only what `STRUCT` already says?
+1. The action buttons: which of Show on map, Repair, Defend, Upgrade, Take
+   down; may you take down a teammate's?
+2. Repair cost (the draft: up to half the build cost) and the take down
+   refund (half).
+3. Team or Mine first when 🏗 opens?
 
 ## Building it (when Phex says go)
 
 1. `struct-art.js` and the page (`games/lms/built-view.js`, hooks in `ui.js`,
    🏗 in `icons.js`), offline first with the system you are in.
-2. Online: `built` and `attacked` from the server, the list over the galaxy.
-3. Watch: the watch-only seat (server and `net.js`), the camera on a
-   structure, the Watching pill.
+2. The actions as rules commands.
+3. Online: `built` and `attacked`, the sheet of systems.
+4. Watch: the watch-only seat (server and `net.js`), the Watching pill.
