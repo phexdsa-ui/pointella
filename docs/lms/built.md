@@ -3,7 +3,7 @@
 **Status: a plan for Phex to check. Nothing here is built yet.** Rules are
 marked **Phex** (Phex's words) or **choice** (made while drafting).
 
-Mock (third version): [Built across the galaxy](https://claude.ai/artifact/CYpT1i6tupE4ZR6qi83yRU)
+Mock (fourth version): [Built across the galaxy](https://claude.ai/artifact/CYpT1i6tupE4ZR6qi83yRU)
 (picture: [../mocks/lms/built-overview.jpg](../mocks/lms/built-overview.jpg)).
 The 3D dot models are in the mock's `models.js`.
 
@@ -23,6 +23,31 @@ The 3D dot models are in the mock's `models.js`.
   no pills but serious tab design"; "all actions"; "repair and takedown are
   fine" (repair up to half the build cost, half back on take down); "opens
   on mine".
+- On the third mock: "lesser texts. icons. numbers only. when someone
+  watches the detailed structure you can show texts about it in a
+  sideboard. also think on portrait mode"; "think upright the sideboard
+  becomes bottom half?".
+
+## Icons and numbers, words in the sideboard
+
+**Phex**: the page shows **icons and numbers only**; words about a structure
+live in its **sideboard**. So (the icons are **choices**):
+
+- No labels anywhere on the page: the system bar (star, name, ⌂, people),
+  the Mine / Team tabs (a person, a group, each with its count), the line
+  under them (structures, energy a second), the rows (model, ×count, a dot
+  icon and number for each stat, health dots, ›), the keys (icon and a
+  number: ore to repair, fleets that go, next level, ore back).
+- Icons are drawn as dots (`icon(name)` in the mock: health heart, range
+  arcs, damage burst, energy bolt, command flag, logistics box, reach
+  circle, pick, store, drop, clock, gate, eye, people, lanes, alert, info).
+  Names of systems stay (they are what you pick by).
+- **The sideboard** (ⓘ on a structure): its name, what it does, where it
+  stands, who built it and when, each stat with its word, and what each
+  action costs or does. **On its side** it stays open on the right, beside
+  the model. **Upright it is the bottom half** (**Phex**): the model moves to
+  the top half, the words fill the bottom, the keys stay at the foot; drag
+  it down or tap ⓘ to shut it.
 
 ## Where it opens
 
