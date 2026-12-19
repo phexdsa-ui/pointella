@@ -234,7 +234,6 @@ in its mock. They join the list above when the mode is built.
 | `rb-anchor` | Rift anchor | lilac, steel, ink | an anchor, anchors held |
 | `rb-hq` | HQ | team, steel, amber | a team's HQ |
 | `rb-breach` | Breach | steel, rose, amber | an HQ with its shield broken |
-| `rb-pylon` | Pylon | sky, steel, ink | the build that slows taking an anchor |
 
 ## In the code (built 2026-12-19, Phex: "yes")
 
