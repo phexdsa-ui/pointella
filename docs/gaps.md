@@ -34,6 +34,9 @@ in the pull request that closes it.
 - Last Man Standing: confirm the filled-in rules marked **choice** in
   [lms/rules.md](lms/rules.md), above all what each flagship does and the
   clock scaling.
+- Last Man Standing Rift Breach ([lms/rift-breach.md](lms/rift-breach.md)): a plan
+  waiting on Phex: linked anchors or any anchor, resources A / B / C, the numbers,
+  the HQ shield rule; building waits for Phex's go.
 - Last Man Standing server after Render: Oracle Frankfurt refused all 187 tries
   ("Out of host capacity"). Phex to pick: keep trying Oracle (timer on the PC), Oracle Pay
   As You Go, OVHcloud VPS-1 (paid, about €5 a month), or Render only

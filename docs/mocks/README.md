@@ -100,6 +100,10 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   [Built across the galaxy](https://claude.ai/artifact/CYpT1i6tupE4ZR6qi83yRU).
 - [profile.jpg](lms/profile.jpg): 👤's card in the chill world, your name
   and the link to share ([../lms/rules.md](../lms/rules.md#chill-mode)). ([../lms/economy.md](../lms/economy.md)).
+- [rift-breach.jpg](lms/rift-breach.jpg): plan of the Rift Breach mode: the
+  mirrored map with lanes, anchors and the rift, a phone in play with the
+  front strip, anchor and HQ states, builds, the Setup tab
+  ([../lms/rift-breach.md](../lms/rift-breach.md)). Not built yet.
 - [battles.jpg](lms/battles.jpg): battle animations (missiles, energy
   lances, hex shields, siege), each monster's attack, chill boss fights with
   phases and family, and who each monster calls (Phex: "fine do it").
