@@ -6,7 +6,7 @@ beside Battle and Chill. Rules are marked **Phex** (Phex's words) or
 waits for Phex's go.
 
 Mock: [../mocks/lms/rift-breach.jpg](../mocks/lms/rift-breach.jpg) (the whole
-map, a landscape phone in play beside the rift, anchor and HQ states, the
+map (one draw: every match draws a new one, below), a landscape phone in play beside the rift, anchor and HQ states, the
 builds, the Setup tab).
 
 ![Rift Breach mock](../mocks/lms/rift-breach.jpg)
@@ -42,20 +42,51 @@ is not quoted is a **choice**.
 | Rift | the rift down the middle, one bridge a lane, an anchor on every bridge (column 3) |
 | Mid, Outer, HQ | the same, mirrored, for the other team (columns 4 and 5) |
 
+- **Phex** (on the plan): "map size looks fine but it needs variety. 2-4
+  width. also not each time the same map". So the band is **2 to 4 lanes
+  wide**, and every match draws a new map.
 - **choice**, lanes: the band is split into **lanes** by ridges of rocks
   (the sand rocks of Battle). A ridge has a gap at every anchor column, so
-  fleets change lanes at anchors. Lanes by team size: **2** lanes up to 6 a
-  team, **3** up to 15, **4** up to 25. Anchors = 5 columns × lanes (10, 15
-  or 20).
+  fleets change lanes at anchors. Each match draws 2, 3 or 4 lanes (any team
+  size); the band's height follows the lane count, its length the team
+  size. Anchors = 5 columns × lanes (10, 15 or 20).
 - **choice**, the rift: a tear of lilac and rose dots from top to bottom.
   It is a wall (fleets path round it like rocks) except at the **bridges**,
   one a lane, each with an anchor on it. Crossing the rift means going over
   a bridge: that is where the fights gather.
-- **choice**, size: the band's height grows with the square root of the
-  team size (the same room a mothership as Battle): about 19,000 × 4,750 at
-  10 a team. Bonus pockets (ships, repair, recharge, overcharge) in no-teleport
-  rings, mirrored, off the lanes' middles; loose fortify and modifier orbs as
-  in Battle. **No monsters** in the first version.
+- **choice**, size: the band's length grows with the square root of the
+  team size (the same room a mothership as Battle): about 19,000 long at 10 a
+  team, about 1,580 high a lane. Bonus pockets (ships, repair, recharge,
+  overcharge) in no-teleport rings; loose fortify and modifier orbs as in
+  Battle. **No monsters** in the first version.
+
+### A new map every match
+
+- **choice**: the map is made from the match's seed (`g.rand`), so every
+  match differs and the server and the phones still draw the same one. What
+  is drawn, left half only, then mirrored left to right so both teams get
+  the same:
+  - the lane count (2, 3 or 4) and how wide each lane is (a lane may be
+    half as wide again as its neighbour);
+  - the ridges: how they wind, how thick, where a ridge is broken by an
+    extra gap between columns, and now and then a short third ridge that
+    splits a lane round an island of rock;
+  - where each anchor sits in its column (shifted along the lane and up or
+    down, never into a ridge), and the column spacing (sections 12% to 20%
+    of the length);
+  - the rift: its wiggle, how wide it is, where the bridges sit in their
+    lanes, and sometimes a lane with **no bridge** (that lane's rift anchor
+    moves to the nearest bridge, so there may be one rift anchor fewer);
+  - the bonus pockets (where, which kind) and a few rock fields or dust
+    clouds in the open that fleets go round;
+  - one of a few **looks** for the ground (sand rocks, ice shards, ember
+    rock, crystal), art only.
+- **choice**: the fairness checks run on every drawn map, and it is drawn
+  again if one fails: every anchor reachable, the paths from each HQ to the
+  first bridge the same length, no anchor ring touching a ridge or the
+  rift.
+- **choice**: Setup shows the drawn map in the front strip before Start,
+  with a ↻ key to draw another (offline; online the server draws it).
 
 ## Rift anchors
 
@@ -212,7 +243,8 @@ for the strip, and a long bot run on Phex's PC (bots finish a match).
 
 - Linked anchors (front line) or any anchor counts.
 - Resources: A none, B light energy and three builds (my pick), C Chill's.
+- Map variety: what is drawn each match (above), mirrored left to right.
 - The numbers: 12 s an anchor, 60 s the HQ, 60 s teleport recharge, 20 min,
-  team sizes 5 / 10 / 25 (or up to 100 like Battle), lanes by size.
+  team sizes 5 / 10 / 25 (or up to 100 like Battle).
 - The HQ shield rule (shielded while you hold your whole outer column).
 - No monsters in the first version.
