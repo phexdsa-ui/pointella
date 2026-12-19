@@ -19,20 +19,25 @@
 //   gal.homes[team]                 each team's home system: the far end of its own island
 //   gal.path(a, b)                  the fewest lanes from a to b (a list of ids), or null
 //   gal.layout                      LAYOUT: which layout this is (sealed copies of another are not taken)
-//   gal.islands[k]                  { ids, gates: [towards battle zone k, towards battle zone k - 1, the tip: the direct way in] }
-//   gal.shapes                      { island, front, core }: the lumpy outlines (shapeAt), the map draws the borders along them
+//   gal.islands[k]                  { ids, gates: [towards battle zone k, towards battle zone k - 1, the tip: the direct way in], wild }
+//                                   wild: the ids of the team's wilds (zone 'wild', arm k), between its tip and its door
+//   gal.shapes                      { island, front, core, wild }: the lumpy outlines (shapeAt), the map draws the borders along them
 //
 // Positions are in galaxy units: the edge is 1. Only + x / and sqrt are used (and sin, cos
 // from system.js, made of + and x): the same bits on the server's Node and on a phone.
 
 import { sin, cos, TAU } from './system.js';
 
-export const LAYOUT = 3;   // 1: four spiral arms (PR 206), 2: four islands and a battle ring, 3: the same, scattered, with a direct way in
+export const LAYOUT = 4;   // 1: four spiral arms (PR 206), 2: four islands and a battle ring, 3: the same, scattered, with a direct way in,
+                           // 4: and each team's wilds on its way in
 
 // The zones (choice, Phex: "yes" to the numbers, 2026-12-17; their places since the islands)
 export const ZONES = Object.freeze([
   { id: 'core', name: 'Core', n: 40 },
   { id: 'inner', name: 'Battle zone', n: 100 },
+  // each team's own danger zone on its direct way in (Phex: "a small endangered but non battle zone between island and
+  // center so people can get the same as in the battle zones. but less rewarding"; picked "Added, 440 in all")
+  { id: 'wild', name: 'Wilds', n: 40 },
   { id: 'outer', name: 'Gate side', n: 140 },
   { id: 'rim', name: 'Home side', n: 120 },
 ]);
@@ -43,13 +48,14 @@ export const BARRIERS = Object.freeze([
   { id: 'rift', name: 'Gravity rift', between: ['inner', 'core'] },
 ]);
 export const ARMS = 4;   // teams: one island each
-export const SIZE = ZONES.reduce((n, z) => n + z.n, 0);   // 400
+export const SIZE = ZONES.reduce((n, z) => n + z.n, 0);   // 440
 // where things lie (choice): island centres on the diagonals, battle zones between them, the core in the middle.
 // size: the farthest a system lies from the centre; the shapes (gal.shapes) are lumpy and thin out at the edge
 // (Phex: "the circles look dumb. a bit of a natural scattering")
 export const ISLAND = Object.freeze({ r: 0.66, size: 0.26 });
 export const FRONT = Object.freeze({ r: 0.56, size: 0.12 });
 export const CORE = Object.freeze({ size: 0.17, landing: 0.16 });
+export const WILD = Object.freeze({ r: 0.3, len: 0.095, wide: 0.055 });   // its middle on the island's diagonal; half its length and width
 export const islandAngle = (k) => TAU / 8 + k * TAU / ARMS;
 export const frontAngle = (k) => islandAngle(k) + TAU / 8;   // between island k and island k + 1
 const at = (a, r) => [cos(a) * r, sin(a) * r];
@@ -77,6 +83,7 @@ export function shapeAt(shape, a) {
   return shape[i] * (1 - f) + shape[j] * f;
 }
 export const islandAt = (k) => at(islandAngle(k), ISLAND.r);
+export const wildAt = (k) => at(islandAngle(k), WILD.r);
 export const frontAt = (k) => at(frontAngle(k), FRONT.r);
 
 // Variety (Phex: "i hope you plan some variety for systems"). Weights by zone: rim, outer, inner, core.
@@ -163,12 +170,13 @@ export function buildGalaxy(seed = 1) {
   const rand = galaxyRand(seed), systems = [], used = new Set(), lanes = [], has = new Set();
   const add = (o) => { const s = { id: systems.length, arm: -1, ...o }; s.r = Math.sqrt(s.x * s.x + s.y * s.y); systems.push(s); return s; };
   const lane = (i, j) => { const a = Math.min(i, j), b = Math.max(i, j), key = a * 1000 + b; if (a === b || has.has(key)) return; has.add(key); lanes.push([a, b]); };
-  const zi = (z) => ['rim', 'outer', 'inner', 'core'].indexOf(z);
+  const zi = (z) => ['rim', 'outer', 'inner', 'core'].indexOf(z === 'wild' ? 'inner' : z);   // the wilds look like a battle zone
   const looks = (z, plain) => { const star = pick(STARS, zi(z), rand), layout = pick(LAYOUTS, zi(z), rand);
     return { star, layout, special: !plain && rand() < SPECIAL_ODDS[zi(z)] ? pick(SPECIALS, zi(z), rand) : null }; };
   // one island, made once in its own frame (+x towards the middle), then turned for each team: the same for all four
   // (choice: its home at the far end, the veil across its middle, a gate towards each battle zone)
   const shapes = { island: makeShape(rand), front: makeShape(rand, 0.8), core: makeShape(rand, 1, CORE_LUMPS) };
+  shapes.wild = makeShape(rand, 0.8);
   const inShape = (sh, x, y, m = 1) => { const d = Math.sqrt(x * x + y * y); return d <= m * shapeAt(sh, atan2d(y, x)); };
   const IS = ISLAND.size, ia = islandAngle(0), [icx, icy] = islandAt(0);
   const local = (x, y, a, cx0, cy0) => { const c = cos(a + TAU / 2), s0 = sin(a + TAU / 2); return [(x - cx0) * c + (y - cy0) * s0, -(x - cx0) * s0 + (y - cy0) * c]; };
@@ -193,6 +201,16 @@ export function buildGalaxy(seed = 1) {
   { const mid = fr.map((p, i) => [p.x * p.x + p.y * p.y, i]).filter(([, i]) => fr[i].end === undefined).sort((p, q) => p[0] - q[0]);
     fr[mid[0][1]].prize = true; fr[mid[mid.length - 1][1]].prize = true; fr[mid[0][1]].special = null; fr[mid[mid.length - 1][1]].special = null; }
   const frWeb = web(fr);
+  // the wilds, the same way (+x towards the middle): an end towards the island's tip, an end towards its door
+  const WX = WILD.len, WY = WILD.wide, inWild = (x, y, m = 1) => inShape(shapes.wild, x / WX, y / WY, m);
+  const wEnds = [-1, 1].map((d) => { let m = 0; while (inWild(d * (m + 0.002), 0, 0.85)) m += 0.002; return { x: d * m, y: 0 }; });
+  const wild = scatter(rand, 10 - 2, WX, 0.034, wEnds.map((p, e) => ({ ...p, end: e })), (x, y) => inWild(x, y, 0.97));
+  for (const p of wild) Object.assign(p, looks('wild', false));
+  const wildWeb = web(wild);
+  // a quick way through (choice): each end to the system nearest the middle, so the wilds add 4 lanes, not 6
+  { const dg = wild.map(() => 0); for (const [i, j] of wildWeb) { dg[i]++; dg[j]++; }
+    const mid = wild.map((p, i) => [p.x * p.x + p.y * p.y + (dg[i] > 2 ? 1 : 0), i]).filter(([, i]) => wild[i].end === undefined).sort((p, q) => p[0] - q[0])[0][1];
+    for (const e of [0, 1]) { const i = wild.findIndex((p) => p.end === e), key = (q) => q[0] === Math.min(i, mid) && q[1] === Math.max(i, mid); if (!wildWeb.some(key)) wildWeb.push([Math.min(i, mid), Math.max(i, mid)]); } }
   const place = (p, a, cx0, cy0) => { const c = cos(a + TAU / 2), s0 = sin(a + TAU / 2); return [cx0 + p.x * c - p.y * s0, cy0 + p.x * s0 + p.y * c]; };
   // the core: the Heart in the middle, a landing towards each battle zone and one towards each island (the direct
   // way in), the ruin field between
@@ -213,6 +231,7 @@ export function buildGalaxy(seed = 1) {
   for (let k = 0; k < ARMS; k++) { const p = rot(Q[2], k); landings.push(add({ x: p.x, y: p.y, zone: 'core', front: k, landing: true, ...looks('core', true) })); }
   for (let k = 0; k < ARMS; k++) { const p = rot(Q[1], k); doors.push(add({ x: p.x, y: p.y, zone: 'core', door: k, landing: true, ...looks('core', true) })); }
   const fieldLooks = Q.slice(3).map(() => looks('core', false));
+  if (!fieldLooks.some((l) => l.special)) fieldLooks[fieldLooks.length - 1].special = pick(SPECIALS, 3, rand);   // the core is the wildest: a special in every quarter at least
   for (let k = 0; k < ARMS; k++) for (let i = 3; i < Q.length; i++) { const p = rot(Q[i], k); add({ x: p.x, y: p.y, zone: 'core', ...fieldLooks[i - 3] }); }
   for (let k = 0; k < ARMS; k++) for (const [i, j] of qWeb) lane(idOf(k, i), idOf(k, j));
   // between neighbouring quarters: the shortest lane from a ruin system of one to one of the next
@@ -246,7 +265,11 @@ export function buildGalaxy(seed = 1) {
     for (const [i, j] of islWeb) lane(ids[i], ids[j]);
     homes.push(ids[isl.findIndex((p) => p.home)]); systems[homes[k]].home = k;
     islands.push({ ids, gates: [0, 1, 2].map((g) => ids[isl.findIndex((p) => p.gate === g)]) });
-    lane(islands[k].gates[2], doors[k].id);   // the direct way in: past the Warden at the tip, to its own landing
+    // the direct way in: past the Warden at the tip, through the team's wilds, to its own door
+    { const [wx, wy] = wildAt(k), wids = wild.map((p) => { const [x, y] = place(p, a, wx, wy); return add({ x, y, zone: 'wild', arm: k, star: p.star, layout: p.layout, special: p.special }).id; });
+      for (const [i, j] of wildWeb) lane(wids[i], wids[j]);
+      lane(islands[k].gates[2], wids[wild.findIndex((p) => p.end === 0)]); lane(wids[wild.findIndex((p) => p.end === 1)], doors[k].id);
+      islands[k].wild = wids; }
   }
   for (let k = 0; k < ARMS; k++) {
     const a = frontAngle(k), [cx0, cy0] = frontAt(k);
