@@ -54,31 +54,62 @@ Steps 1 to 3b went out to players with the release of 2026-12-19 (the release pu
 request from `main` to `live`, PR 247). `?galaxy` on the published page still plays on
 main's dev server. Next: step 4, the core.
 
-## The layout (step 1)
+## The layout: four islands and a battle ring
 
-| Zone | Systems | Distance from the middle (rim = 1) |
-| --- | --- | --- |
-| Core | 40 | 0 to 0.17 |
-| Inner arms | 100 | 0.22 to 0.45 |
-| Outer arms | 140 | 0.49 to 0.71 |
-| Rim | 120 | 0.75 to 1 |
+**Phex** (2026-12-19, on a picture of four team galaxies round a middle): "my
+problem is, it doesnt make sense when the teams cant fight. bit more
+seperation and later on clear battle zones inbetween like our online battle
+map". Phex picked **"B: Four islands, a battle ring"** on a card and gave the
+mock a 👍 ([mock](https://claude.ai/artifact/1pLQMCYNEtd5Z2HD1mqMpV)). This
+replaces the four spiral arms of step 1 (`LAYOUT` 2 in `galaxy.js`; a sealed
+copy of the arms is not taken). The zones keep their ids, so the rules of
+steps 3 and 4 still hold:
 
-- **Phex**: 400 systems, four spiral arms, one arm per team. **choice**: the
-  arms wind about one and a half turns (`armAngle`); outside the core each
-  zone puts a quarter of its systems on each arm, scattered across it.
-- **choice**: the core is the Heart in the middle (a black hole), a
-  **landing** where each arm meets the core, and 35 systems of ruin field.
-- **choice**: each team's **home** is the rim system nearest its own arm's
-  tip (never a special one).
-- **choice**: the walls between zones are drawn as rings: the **ion veil**
-  (rim and outer arms, 0.73), the **Warden line** (outer and inner, 0.47),
-  the **gravity rift** (inner arms and core, 0.195). What they stop comes in
-  step 3.
+| Zone id | Name | Systems | Where |
+| --- | --- | --- | --- |
+| `rim` | Home side | 120 (30 an island) | the half of each island away from the middle; safe, no pirates |
+| `outer` | Gate side | 140 (35 an island) | the half of each island towards the middle |
+| `inner` | Battle zone | 100 (25 a zone) | four zones, each between two neighbouring islands |
+| `core` | Core | 40 | the middle: the Heart, four landings, the ruin field |
+
+- **Islands** (**choice**: their sizes and places): one per team, centred on
+  the diagonals at 0.66 from the middle, 0.26 across. Every island is **the
+  same island, only turned** (places, stars, layouts, specials, lanes), so
+  every team is as far from everything: home to the Heart is 19 lanes, to a
+  battle zone 10. Each team's **home** is at its island's far end.
+- **The walls on an island**: the **ion veil** runs across its middle
+  (home side to gate side); its **two gates** (gate side, one towards each
+  neighbouring battle zone) are where the **Warden line** is crossed.
+- **Battle zones**: four, at 0.56 from the middle between the islands, the
+  same zone four times. Each joins the two islands beside it (one lane from
+  each island's gate) and has a **landing** in the core over the **gravity
+  rift**. Each has **two prize systems** (amber dots going round; **choice**:
+  two, and what holding one gives comes with the battles). They play as the
+  old inner arms (pirates 2x, monsters 1.5x, crystal).
+- **Safe islands** (Phex's pick, the mock: "No enemy can jump onto your
+  island"): no jump into another team's island, ever, once the exploration
+  phase ends (`border()` in `walls.js`; the jump is refused with "That is
+  another team's island: meet them in a battle zone"). Leaving is free.
+  While exploring nothing is stopped.
+- **Looks** (**choice**, from the mock): each island's dust in its team's
+  colour and its own way (Mint dust lanes, Rose nebula clumps, Amber a bar,
+  Lilac oval fields), its border a ring of dots in the team's colour, the
+  veil across it, the Warden line as rings round its two gates, the rift a
+  ring round the core.
+- **The map turns** so **your team's island is at the bottom** (**Phex**:
+  "can the galaxy be turned so your team is always in focus"). Upright with
+  the side board open, the map's middle moves up so your island stays in
+  sight above the board.
+- Not built yet (the battles, step 4b): fights between teams in battle
+  zones, holding prize systems, clashes, war score.
+
 - **Lanes** (**Phex**: lanes plus portals; **choice**: how they are laid):
   the shortest lanes that keep every system reachable, then each system's
   nearest neighbours, 2 to 5 lanes a system. Lanes cross the rift only at
   the landings, two from each. `gal.path(a, b)` gives the fewest lanes
-  between two systems (home to the Heart is about 50).
+  between two systems. Since the islands: inside an island and a battle zone
+  as before, an island's two gates to its battle zones, each battle zone two
+  lanes to its landing; no lane between two islands.
 - **Names** (**Phex**: no player names): made up from syllables, all
   different, from the seed.
 - **Variety** (**Phex**: "some variety"; **choice**: the tables and weights
@@ -230,9 +261,9 @@ plan, name)` in `system.js`). Rules 17.
   galaxy on the live server; main's preview page (the site outside `/lms/`)
   on the dev server, with main's code (`galaxyServer`, **choice**). The
   server's old one-world chill match is still there but nothing leads to it.
-- **Where you land**: the system you were last in, else your arm's home. A
+- **Where you land**: the system you were last in, else your island's home. A
   newcomer joins the team with the fewest people in the galaxy (**choice**)
-  and keeps it in every system (one arm per team, **Phex**).
+  and keeps it in every system (one arm per team, **Phex**; since the islands layout: one island per team).
 - **A system is a chill match** (`match.js`, `sys` its id): the star system
   from its seed, no bots, seats come and go, the same 10-a-team map as the
   chill world. The chill world itself stays as it was.
@@ -252,7 +283,7 @@ plan, name)` in `system.js`). Rules 17.
 - **Awake at once**: at most 24 systems (`MAX_AWAKE`, **choice**: each runs
   its whole world every tick); a jump into a 25th is refused ("The galaxy is
   busy"), and you stay where you are.
-- **The galaxy view online**: seen from your arm (your home ringed), "You"
+- **The galaxy view online**: turned so your island is at the bottom (your home ringed), "You"
   at the system you are in, lanes counted from there, and a **mint ring of
   dots with a number** round every system with people in it (**choice**:
   mint). Jump there is off for the system you are in.
@@ -305,8 +336,8 @@ Code: `games/lms/zones.js` (`playOf(system)`, `dangerOf`), hooks in `rules.js`
 | Zone | Monsters | Pirate raids | Rare deposits |
 | --- | --- | --- | --- |
 | Rim | as chill | none | none |
-| Outer arms | as chill | as chill | none |
-| Inner arms | 1.5x tough and hard-hitting | 2x as often | 2 crystal |
+| Gate side (outer) | as chill | as chill | none |
+| Battle zone (inner) | 1.5x tough and hard-hitting | 2x as often | 2 crystal |
 | Core | 2x, and a quarter more of them | 2x, one pirate more each | 2 crystal, 2 antimatter |
 
 - **Specials** (**choice**): pirate haven: raids twice as often again, one
@@ -334,7 +365,7 @@ Code: `games/lms/zones.js` (`playOf(system)`, `dangerOf`), hooks in `rules.js`
 serious barriers", and latecomers must get in: "people who come later may
 need help from those who are inside already".
 
-- Three walls, outermost first: the **ion veil** (rim to outer arms), the
+- Three walls, outermost first: the **ion veil** (rim to gate side), the
   **Warden line** (outer to inner) and the **gravity rift** (inner to core).
   A wall stops only the way **in**; out is always free. It opens **per
   team**, and once open it stays open for every teammate, newcomers too.
@@ -344,10 +375,12 @@ need help from those who are inside already".
   `EXPLORE=0` a jump through a wall your team hasn't opened is refused with
   "The ion veil is shut for your team: build a veil anchor in a gate system
   on the rim".
-- **Gate systems** (`gateOf`): a rim system with a lane to the outer arms is
-  a veil gate, an outer system with a lane to the inner arms a Warden gate,
-  the four landings are the rift's. Galaxy 1 has 3 veil gates, 5 Warden
-  gates; every home reaches a veil gate along the rim.
+- **Gate systems** (`gateOf`): a rim system with a lane to the gate side is
+  a veil gate, an outer system with a lane to a battle zone a Warden gate,
+  the four landings are the rift's. With the islands (layout 2) every
+  island has 5 veil gates and 2 Warden gates (its two gates toward the
+  battle zones), the same on all four; every home reaches a veil gate along
+  the rim.
 - **The veil anchor**: a new structure, only in a veil gate, one per team
   and system; 300 ore, 120 ice, 60 gas, 200 energy (**choice**), hp 800,
   brought by a convoy like the rest. Built, it opens the ion veil for its

@@ -12,7 +12,7 @@
 //   gv.setKnown(set) discovery: only the systems your team has found show what they are (null: all, offline)
 
 import { BRAND } from '../../ui/brand.js';
-import { BARRIERS, ZONES, STARS, LAYOUTS, SPECIALS, armAngle, ARMS } from './galaxy.js';
+import { ZONES, STARS, SPECIALS, ARMS, ISLAND, FRONT, CORE, islandAt, islandAngle, frontAt } from './galaxy.js';
 import { TEAMS } from './rules.js';
 import { dangerOf, playOf } from './zones.js';
 import { RES_COLOUR } from './eco-view.js';
@@ -61,12 +61,30 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   const sighted = (i) => isKnown(i) || gal.near[i].some((j) => known.has(j));
   const cam = { x: 0, y: 0, z: 1 };            // z: share of the shorter side the rim's radius fills / 0.46
   let W = 0, H = 0, dpr = 1, picked = -1, route = null, raf = 0, isOpen = false, ver = '', status = null;
-  // dust along the arms, made once (only looks)
-  const dust = []; { let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 2600; i++) { const k = i % ARMS, rr = 0.08 + r() * 0.95, a = armAngle(k, rr) + (r() - 0.5) * 0.5 / Math.max(rr, 0.25); dust.push([Math.cos(a) * rr, Math.sin(a) * rr, r()]); } }
+  // dust, made once (only looks): each island in its own way, in its team's colour (the islands mock: dust lanes,
+  // a nebula rift, a bar, an empty oval field; choice), a haze over each battle zone, a glow round the core
+  const dust = []; { let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, g = () => (r() + r() + r() - 1.5) / 1.5;
+    for (let k = 0; k < ARMS; k++) {
+      const [cx0, cy0] = islandAt(k), a0 = islandAngle(k), col = TEAMS[k].color, R0 = ISLAND.size, put = (u, v, w) => dust.push([cx0 + u, cy0 + v, w, col]);
+      for (let i = 0; i < 700; i++) {
+        if (k === 0) { const arm = i % 2, rr = 0.02 + r() * R0, a = arm * Math.PI + rr * 14 + g() * 0.35; put(Math.cos(a) * rr, Math.sin(a) * rr, r()); }
+        else if (k === 1) { const c = i % 5, ca = c / 5 * TAU + 0.7, cr = R0 * (0.25 + (c % 3) * 0.2), a = r() * TAU, d = Math.abs(g()) * 0.06; put(Math.cos(ca) * cr + Math.cos(a) * d, Math.sin(ca) * cr + Math.sin(a) * d, r()); }
+        else if (k === 2) { const u = g() * R0 * 0.95, v = g() * 0.03, b = a0 + 0.6; put(u * Math.cos(b) - v * Math.sin(b), u * Math.sin(b) + v * Math.cos(b), r()); }
+        else { const c = i % 3, ca = c / 3 * TAU + 0.4, a = r() * TAU, d = Math.sqrt(r()); put(Math.cos(ca) * R0 * 0.45 + Math.cos(a) * 0.065 * d, Math.sin(ca) * R0 * 0.45 + Math.sin(a) * 0.04 * d, r() * 0.8); }
+      }
+      for (let k2 = 0; k2 < 1; k2++) for (let i = 0; i < 160; i++) { const [fx, fy] = frontAt(k), a = r() * TAU, d = Math.abs(g()) * FRONT.size * 1.1; dust.push([fx + Math.cos(a) * d, fy + Math.sin(a) * d, r() * 0.7, i % 2 ? TEAMS[k].color : TEAMS[(k + 1) % ARMS].color]); }
+    }
+    for (let i = 0; i < 500; i++) { const a = r() * TAU, d = Math.pow(r(), 1.6) * CORE.size; dust.push([Math.cos(a) * d, Math.sin(a) * d, r(), r() < 0.5 ? '#ffe2b0' : '#cfd8ff']); } }
   const scale = () => Math.min(W, H) * 0.46 * cam.z;
-  const at = (i) => { const s = gal.systems[i], k = scale(); return [W / 2 + (s.x - cam.x) * k, H / 2 + (s.y - cam.y) * k]; };
-  const toG = (x, y) => { const k = scale(); return [cam.x + (x - W / 2) / k, cam.y + (y - H / 2) / k]; };
+  // the map turns so your team's island is always at the bottom (Phex: "can the galaxy be turned so your team is always in
+  // focus"); the camera works in the turned frame, V turns a galaxy point into it
+  let sc = 1, ss = 0; const turn = () => { const a = TAU / 4 - islandAngle(team); sc = Math.cos(a); ss = Math.sin(a); };
+  const V = (x, y) => [x * sc - y * ss, x * ss + y * sc];
+  turn();
+  // the map's middle: upright with the board open (the bottom half) it moves up, so your island at the bottom stays in sight
+  const midY = () => (picked >= 0 && H > W * 1.1 ? H * 0.3 : H / 2);
+  const at = (i) => { const s = gal.systems[i], k = scale(), [x, y] = V(s.x, s.y); return [W / 2 + (x - cam.x) * k, midY() + (y - cam.y) * k]; };
+  const toG = (x, y) => { const k = scale(); return [cam.x + (x - W / 2) / k, cam.y + (y - midY()) / k]; };
   function size() { dpr = Math.min(2, devicePixelRatio || 1); W = el.clientWidth || innerWidth; H = el.clientHeight || innerHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
   // Dots are batched: each colour and see-through step is one path and one fill, a few dozen fills a frame instead of
@@ -118,8 +136,9 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
       if (s.star === 'pulsar') { const a = t * 2.2 + d.spin, len = closer ? R * 0.9 : close ? R * 0.7 : r * 6; for (const sg of [1, -1]) for (let i = 2; i < 16; i++) { const l = r + (len - r) * i / 15; dot(x + Math.cos(a) * l * sg, y + Math.sin(a) * l * sg, 0.9, C['mood-lilac'], 0.85 * (1 - i / 17)); } }
       if (s.star === 'red') dot(x, y, r * 0.6, C['mood-rose'], 0.25 + 0.2 * tw(1));
     }
-    // the specials, told by a mark of dots
+    // the specials, told by a mark of dots; a battle zone's prize system by five amber dots going round (choice)
     layer = 2;
+    if (s.prize) { const ro = r * 3.2 + (closer ? 6 : 0) + 3; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU - t * 0.8; dot(x + Math.cos(a) * ro, y + Math.sin(a) * ro, 1.7, C['mood-amber'], 0.95); } }
     if (s.special) { const sp = s.special, ro = r * 2.6 + (closer ? 6 : 0);
       if (sp === 'wormhole') for (let i = 0; i < (close ? 30 : 12); i++) { const a = i * 0.55 - t * 2, rr = ro * (0.3 + i / 30); dot(x + R * 0.55 + Math.cos(a) * rr * 0.6, y - R * 0.3 + Math.sin(a) * rr * 0.6, 0.8, C['mood-peri'], 1 - i / 32); }
       else if (sp === 'comets') for (let m = 0; m < (close ? 3 : 1); m++) { const a = t * 0.35 + m * 2.1 + d.spin, o = Math.max(ro, R * 0.7), px = x + Math.cos(a) * o, py = y + Math.sin(a) * o * 0.6; dot(px, py, 1.4, '#fff', 0.95);
@@ -135,14 +154,22 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   const halo = (x, y, rr, c, a) => { dot(x, y, rr, c, a * 0.12); dot(x, y, rr * 0.6, c, a * 0.22); dot(x, y, rr * 0.32, c, a * 0.4); };
   function render(now = performance.now()) {
     const t = now / 1000, k = scale(); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.globalAlpha = 1; cx.fillStyle = C['night-900']; cx.fillRect(0, 0, W, H);
-    const ox = W / 2 - cam.x * k, oy = H / 2 - cam.y * k;
-    for (const [x, y, s] of dust) dot(ox + x * k, oy + y * k, 0.8 + s * 0.6, s > 0.7 ? '#cfd8ff' : C['dot-soft'], 0.08 + 0.12 * s);
-    // the walls between the zones: rings of dots
-    // a wall your team opened: mint and calm (choice)
-    for (const b of BARRIERS) { const open = opened?.has(b.id), n = Math.round(90 + b.r * 260); for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 0.02 * (b.r < 0.3 ? -1 : 1); dot(ox + Math.cos(a) * b.r * k, oy + Math.sin(a) * b.r * k, 1.3, open ? C['mood-mint'] : WALL_COLOUR[b.id], open ? 0.3 : 0.25 + 0.3 * Math.sin(a * 7 + t) ** 2); } }
+    const ox = W / 2 - cam.x * k, oy = midY() - cam.y * k;
+    for (const [x0, y0, s, c] of dust) { const [x, y] = V(x0, y0); dot(ox + x * k, oy + y * k, 0.8 + s * 0.6, s > 0.8 ? '#cfd8ff' : c, 0.06 + 0.12 * s); }
+    // the walls, as dots; a wall your team opened: mint and calm (choice). Each island's border in its team's colour
+    // (no one else jumps in), the ion veil across it, the Warden line round its two gates, the gravity rift round the core
+    const ringAt = (gx, gy, rr, col, a0, n, spin) => { const [x0, y0] = V(gx, gy); for (let i = 0; i < n; i++) { const a = i / n * TAU + t * spin; dot(ox + (x0 + Math.cos(a) * rr) * k, oy + (y0 + Math.sin(a) * rr) * k, 1.3, col, a0 * (0.55 + 0.45 * Math.sin(a * 7 + t) ** 2)); } };
+    const wallCol = (w) => (opened?.has(w) ? C['mood-mint'] : WALL_COLOUR[w]), wallA = (w) => (opened?.has(w) ? 0.35 : 0.6);
+    for (let q = 0; q < ARMS; q++) {
+      const [gx0, gy0] = islandAt(q), [x0, y0] = V(gx0, gy0), a = islandAngle(q) + TAU / 4 + Math.atan2(ss, sc), h = ISLAND.size * 0.98, n = Math.max(12, Math.round(h * k / 5));
+      ringAt(gx0, gy0, ISLAND.size + 0.02, TEAMS[q].color, 0.5, Math.round(120 + ISLAND.size * k / 6), q % 2 ? 0.01 : -0.01);
+      for (let i = 0; i <= n; i++) { const u = (i / n * 2 - 1) * h; dot(ox + (x0 + Math.cos(a) * u) * k, oy + (y0 + Math.sin(a) * u) * k, 1.3, wallCol('veil'), wallA('veil') * (0.6 + 0.4 * Math.sin(i + t * 2) ** 2)); }
+      for (const gid of gal.islands?.[q]?.gates ?? []) { const s0 = gal.systems[gid]; ringAt(s0.x, s0.y, 0.032, wallCol('warden'), wallA('warden'), 18, 0.3); }
+    }
+    ringAt(0, 0, CORE.size + 0.025, wallCol('rift'), wallA('rift'), Math.round(90 + CORE.size * k / 3), -0.02);
     // lanes
     const onRoute = new Set(); if (route) for (let i = 1; i < route.length; i++) onRoute.add(Math.min(route[i - 1], route[i]) * 1000 + Math.max(route[i - 1], route[i]));
-    for (const [i, j] of gal.lanes) { const a = gal.systems[i], b = gal.systems[j], ax = ox + a.x * k, ay = oy + a.y * k, bx = ox + b.x * k, by = oy + b.y * k;
+    for (const [i, j] of gal.lanes) { const a = gal.systems[i], b = gal.systems[j], [au, av] = V(a.x, a.y), [bu, bv] = V(b.x, b.y), ax = ox + au * k, ay = oy + av * k, bx = ox + bu * k, by = oy + bv * k;
       if ((ax < -40 && bx < -40) || (ax > W + 40 && bx > W + 40) || (ay < -40 && by < -40) || (ay > H + 40 && by > H + 40)) continue;
       if (!isKnown(i) && !isKnown(j)) continue;   // undiscovered both ends: no lane yet
       const lit = onRoute.has(i * 1000 + j), n = Math.max(2, Math.round(Math.hypot(bx - ax, by - ay) / (lit ? 6 : 8)));
@@ -151,7 +178,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     const big = Math.max(1.4, Math.min(2.6, k / 200));   // bigger on phones: Phex could not make out the systems
     const R = Math.min(0.035 * k, 130);                    // a system's own room on screen, in px
     const starR = (s) => (s.heart ? 5 : s.star === 'blue' ? 2.6 : s.star === 'red' ? 1.8 : 2.2) * big * (R > 40 ? 1 + (R - 40) / 70 : 1);
-    for (const s of gal.systems) { const x = ox + s.x * k, y = oy + s.y * k, m = Math.max(20, R * 1.2); if (x < -m || x > W + m || y < -m || y > H + m) continue;
+    for (const s of gal.systems) { const [u0, v0] = V(s.x, s.y), x = ox + u0 * k, y = oy + v0 * k, m = Math.max(20, R * 1.2); if (x < -m || x > W + m || y < -m || y > H + m) continue;
       const c = STAR_COLOUR[s.star], r = starR(s);
       // not found yet (discovery): a grey dot, brighter one lane from a found system; no star, no details, no name
       if (!isKnown(s.id)) { layer = 1; const near = sighted(s.id); dot(x, y, r * (near ? 0.85 : 0.65), near ? C['ink-muted'] : C['dot-soft'], near ? 0.85 : 0.45);
@@ -206,6 +233,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     if (picked === here) put(stats, cell(picked === home ? 'home' : 'me', '', C['mood-mint'], lanesFromHome(picked)));
     else put(stats, cell('send', String(gal.path(here, picked).length - 1), C['dot-soft'], lanesFromHome(picked)));
     if (picked === home && picked !== here) put(stats, cell('home', '', TEAMS[team].color, 'Your home'));
+    if (s.arm >= 0 && s.arm !== team) put(stats, cell('gate', '', TEAMS[s.arm].color, `${TEAMS[s.arm].name}'s island: no jumping in, meet them in a battle zone`, 'nope'));
+    if (kn && s.prize) put(stats, cell('treasure', '', C['mood-amber'], 'A prize system: holding it will give your team a bonus (the battles come next)'));
     const pn = people.get(picked) ?? 0; if (pn) put(stats, cell('group', String(pn), C['mood-mint'], `${pn} ${pn === 1 ? 'player' : 'players'} here`));
     if (p) {   // what its zone and special do (zones.js): monsters, pirates, the deposits it adds
       const more = p.monN > 1 ? ` +${Math.round(p.monN * 100 - 100)}%` : '';
@@ -235,9 +264,12 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   function drawWhere() {
     const S = 44, d = Math.min(2, devicePixelRatio || 1); if (where.width !== S * d) { where.width = S * d; where.height = S * d; }
     wx.setTransform(d, 0, 0, d, 0, 0); wx.clearRect(0, 0, S, S);
-    const s = gal.systems[picked], k = 19, ring = (r, col, a) => { const n = Math.max(6, Math.round(r * k * 1.2)); wx.fillStyle = col; wx.globalAlpha = a; for (let i = 0; i < n; i++) { const t = i / n * TAU; wx.beginPath(); wx.arc(S / 2 + Math.cos(t) * r * k, S / 2 + Math.sin(t) * r * k, 0.8, 0, TAU); wx.fill(); } };
-    for (const z of ZONES) ring(z.r1, z.id === s.zone ? C.ink : C['ink-muted'], z.id === s.zone ? 0.9 : 0.3);
-    const pin = (i, r, col) => { const q = gal.systems[i]; wx.globalAlpha = 1; wx.fillStyle = col; wx.beginPath(); wx.arc(S / 2 + q.x * k, S / 2 + q.y * k, r, 0, TAU); wx.fill(); };
+    const s = gal.systems[picked], k = 20, ring = (r, col, a) => { const n = Math.max(6, Math.round(r * k * 1.2)); wx.fillStyle = col; wx.globalAlpha = a; for (let i = 0; i < n; i++) { const t = i / n * TAU; wx.beginPath(); wx.arc(S / 2 + Math.cos(t) * r * k, S / 2 + Math.sin(t) * r * k, 0.8, 0, TAU); wx.fill(); } };
+    const blob = (x, y, r, col, a) => { const n = Math.max(6, Math.round(r * k * 2.4)); wx.fillStyle = col; wx.globalAlpha = a; for (let i = 0; i < n; i++) { const q = i / n * TAU; wx.beginPath(); wx.arc(S / 2 + (V(x, y)[0] + Math.cos(q) * r) * k, S / 2 + (V(x, y)[1] + Math.sin(q) * r) * k, 0.8, 0, TAU); wx.fill(); } };
+    for (let q = 0; q < ARMS; q++) { const [x, y] = islandAt(q), mine = s.arm === q && (s.zone === 'rim' || s.zone === 'outer'); blob(x, y, ISLAND.size, TEAMS[q].color, mine ? 1 : 0.35); }
+    for (let q = 0; q < ARMS; q++) { const [x, y] = frontAt(q), mine = s.zone === 'inner' && s.front === q; blob(x, y, FRONT.size, C.ink, mine ? 0.9 : 0.25); }
+    blob(0, 0, CORE.size, C['mood-coral'], s.zone === 'core' ? 0.9 : 0.3);
+    const pin = (i, r, col) => { const q = gal.systems[i]; wx.globalAlpha = 1; wx.fillStyle = col; wx.beginPath(); wx.arc(S / 2 + V(q.x, q.y)[0] * k, S / 2 + V(q.x, q.y)[1] * k, r, 0, TAU); wx.fill(); };
     if (here !== picked) pin(here, 1.6, C['mood-mint']);
     pin(picked, 2.6, isKnown(picked) ? STAR_COLOUR[s.star] : C['ink-muted']);
     wx.globalAlpha = 1;
@@ -288,7 +320,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   const verY = () => (counters()?.bottom ?? 40) + 14;
   const lineY = () => Math.max(70, H * 0.2, ver ? verY() + 22 : 0);
   // one short line: star, zone, special (the layout is in the preview; the rest are pictures)
-  const about = (s) => !isKnown(s.id) ? `${ZONE_NAME[s.zone]} · not found yet` : s.heart ? 'The middle of the galaxy' : [STARS[s.star].name, ZONE_NAME[s.zone], s.special && SPECIALS[s.special].name, s.landing && 'Landing'].filter(Boolean).join(' · ');
+  const place = (s) => (s.arm >= 0 ? `${TEAMS[s.arm].name} island` : ZONE_NAME[s.zone]);
+  const about = (s) => !isKnown(s.id) ? `${place(s)} · not found yet` : s.heart ? 'The middle of the galaxy' : [STARS[s.star].name, place(s), s.special && SPECIALS[s.special].name, s.landing && 'Landing', s.prize && 'Prize'].filter(Boolean).join(' · ');
   const lanesFromHome = (i) => (i === here ? (i === home ? 'Your home' : 'You are here') : here === home ? `${gal.path(home, i).length - 1} lanes from home` : `${gal.path(here, i).length - 1} lanes from here`);
   function pick(i) { picked = i; route = null; onPick?.(i); }
   // input: drag to pan, pinch or wheel to zoom, tap to pick
@@ -314,13 +347,14 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     get board() { return board; },
     planOf: (id) => detailOf(gal.systems[id]),   // what the map draws inside a system (system-plan.js)
     get caption() { if (picked < 0) return null; const s = gal.systems[picked]; return { gate: isKnown(s.id) ? gateText(s.id) : '', ruins: isKnown(s.id) ? ruinText(s.id) : '', danger: isKnown(s.id) ? dangerOf(s) : '', name: nameOf(s), about: about(s), lanes: lanesFromHome(picked) }; },
-    goHome() { const s = gal.systems[home]; fly(s.x, s.y, Math.max(cam.z, 6)); pick(home); },
+    goHome() { const s = gal.systems[home], [x, y] = V(s.x, s.y); fly(x, y, Math.max(cam.z, 6)); pick(home); },
     whole() { fly(0, 0, 1); },
+    look(id, z = cam.z) { const s = gal.systems[id], [x, y] = V(s.x, s.y); fly(x, y, z); },   // the camera on a system (the map is turned)
     showRoute() { if (picked >= 0 && picked !== here) route = gal.path(here, picked); return route; },
     // a line in amber at the top (the connection, ui.js), from a function called every frame; null: none
     status(fn) { status = fn; },
     get statusText() { return status?.() ?? null; },
-    setTeam(t) { team = t; home = gal.homes[t] ?? gal.homes[0]; },
+    setTeam(t) { team = t; home = gal.homes[t] ?? gal.homes[0]; turn(); },
     setHere(id) { if (gal.systems[id]) { here = id; route = null; } },
     setKnown(set) { known = set ?? null; },
     setOpened(set) { opened = set ?? null; },

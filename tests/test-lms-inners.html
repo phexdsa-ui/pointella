@@ -31,7 +31,7 @@ const planets = (g) => g.sys.bodies.filter((b) => b.kind === 'planet');
 
 try {
   section('one plan for the map and the world');
-  check('RULES_VERSION is 17 (galaxy systems built from their plan)', RULES_VERSION === 17);
+  check('RULES_VERSION is 17 or more (galaxy systems built from their plan)', RULES_VERSION >= 17);
   const kinds = new Set(), layouts = new Set(), sample = gal.systems.filter((s, i) => i % 9 === 0 || s.heart || s.landing);
   let same = 0, n = 0, why = '';
   for (const s of sample) {
