@@ -8,6 +8,9 @@
 //   drawHaulers(ctx, g, v)    (over the fleets)
 //   drawPirates(ctx, g, v)    pirates: rose dot raiders with a health ring, their fire
 //   buildPills(p, bank)       the build bar: one pill a kind, with its cost
+//   reachOf(kind)             { r, word } the area a kind acts on (turret, bastion: fire; drill: mining), or null
+//   drawPlan(ctx, g, v, plan) while placing (the build ring): the picked kind's range round its spot, your team's
+//                             others of that kind with theirs (dimmer), a drill's deposit; plan { kind, x, y, team, bad, dep }
 //   KIND_COLOUR[kind]
 
 import { BRAND } from '../../ui/brand.js';
@@ -115,6 +118,49 @@ export function drawPirates(g, game, v) {
       if (o) { const [ox, oy] = S(o.x, o.y); for (let i = 0; i < 4; i++) { const k = (t * 3 + i / 4) % 1; g.fillStyle = rose; g.beginPath(); dotP(g, x + (ox - x) * k, y + (oy - y) * k, Math.max(1, 4 * z)); g.fill(); } }
     }
   }
+}
+
+// the range of effect a kind has (Phex: "when placing mines and turrets alike, its necessary to see their range of
+// effect"): guns fire within range (monsters and pirates alike, pirates.js uses the same numbers), a drill takes
+// the nearest ore, ice or gas deposit within near
+export function reachOf(kind) {
+  const K = STRUCT[kind];
+  if (!K) return null;
+  if (K.range) return { r: K.range, word: 'fire range' };
+  if (kind === 'drill') return { r: K.near, word: 'mining reach' };
+  return null;
+}
+// a range as dots: a faint disc for the area, a ring of dots on its edge spaced by screen pixels, so it reads the
+// same at every zoom (choice: no lines, as everywhere in the game)
+function rangeDots(g, x, y, rr, col, a, spin, fill) {
+  if (fill) { g.globalAlpha = fill; g.fillStyle = col; g.beginPath(); dotP(g, x, y, rr); g.fill(); }
+  const n = Math.max(16, Math.min(360, Math.round(TAU * rr / 11)));
+  g.globalAlpha = a; g.fillStyle = col; g.beginPath();
+  for (let i = 0; i < n; i++) { const q = i / n * TAU + spin; dotP(g, x + Math.cos(q) * rr, y + Math.sin(q) * rr, i % 4 === 0 ? 2.2 : 1.5); }
+  g.fill(); g.globalAlpha = 1;
+}
+export function drawPlan(g, game, v, plan) {
+  const reach = plan && reachOf(plan.kind);
+  if (!reach) return false;
+  const { S, z, t } = v, kc = KIND_COLOUR[plan.kind], bad = C['mood-coral'];
+  // your team's others of this kind, with their ranges, dimmer: how the new one covers next to them
+  for (const s of game.structs ?? []) {
+    if (s.kind !== plan.kind || s.team !== plan.team) continue;
+    const [x, y] = S(s.x, s.y);
+    rangeDots(g, x, y, reach.r * z, kc, 0.3, -t * 0.05, 0);
+  }
+  const [x, y] = S(plan.x, plan.y), col = plan.bad ? bad : kc;
+  rangeDots(g, x, y, reach.r * z, col, 0.85, t * 0.08, 0.07);
+  if (plan.dep) {   // the deposit this drill would take: a ring of dots round it, a line of dots to it
+    const [dx, dy] = S(plan.dep.x, plan.dep.y), dr = Math.max(8, 70 * z), m = 16;
+    g.fillStyle = col;
+    for (let i = 0; i < m; i++) { const q = i / m * TAU - t * 0.8; g.globalAlpha = 0.5 + 0.4 * (i % 4 === 0); g.beginPath(); dotP(g, dx + Math.cos(q) * dr, dy + Math.sin(q) * dr, 1.8); g.fill(); }
+    const l = Math.hypot(dx - x, dy - y), k = Math.floor(l / 10);
+    g.globalAlpha = 0.6;
+    for (let i = 1; i < k; i++) { g.beginPath(); dotP(g, x + (dx - x) * i / k, y + (dy - y) * i / k, 1.2); g.fill(); }
+    g.globalAlpha = 1;
+  }
+  return true;
 }
 
 const costText = (c) => Object.entries(c).map(([k, n]) => `<i style="color:${RES_COLOUR[k]}">●</i>${n}`).join(' ');

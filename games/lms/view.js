@@ -21,7 +21,7 @@ import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, MONSTERS, effectAt, effectNow,
 import { BRAND } from '../../ui/brand.js';
 import { drawSystem } from './stars.js';
 import { drawDeposits, drawCargo } from './eco-view.js';
-import { drawStructs, drawHaulers, drawPirates } from './build-view.js';
+import { drawStructs, drawHaulers, drawPirates, drawPlan } from './build-view.js';
 import { drawMonster, drawMonsterFar, drawTreasure, MONSTER_COLOUR } from './monsters.js';
 import { BOSS, burst, drawMissiles, drawLance, drawHexShield, drawTracers, drawAttack, drawKin, drawCall } from './battle-fx.js';
 import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
@@ -51,6 +51,7 @@ export function createView(canvas, g, opts = {}) {
   let W = 0, H = 0, dpr = 1, T = 0;
   const view = {
     cam: { x: 0, y: 0, z: 0.2 }, selected: new Set(), field, marks, hover: null,
+    plan: null,   // the build ring's pick: { kind, x, y, team, bad, dep }, its range drawn round the spot (drawPlan)
     get size() { return { W, H }; },
   };
   const P = view.cam;
@@ -188,6 +189,7 @@ export function createView(canvas, g, opts = {}) {
     });
     if (g.eco) drawDeposits(ctx, g, { S, z: P.z, t: T, W, H });   // chill: what fleets mine (eco-view.js)
     if (g.bld) drawStructs(ctx, g, { S, z: P.z, t: T, W, H });   // chill: sites and structures (build-view.js)
+    if (g.bld && view.plan) view.planDrawn = drawPlan(ctx, g, { S, z: P.z, t: T, W, H }, view.plan);   // placing: its range
     // bonuses: a gem of turning dots
     for (const b of g.bonuses) {
       const [sx, sy] = S(b.x, b.y);
