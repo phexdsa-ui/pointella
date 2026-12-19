@@ -21,7 +21,7 @@ import { STRUCT } from './build.js';
 
 // events that happen somewhere: their line gets a 🎯 that looks there (Phex: "icons for coordinates
 // to click in each line (having a location)")
-const PLACED = new Set(['msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole', 'pirates', 'pirateDown', 'monsterFight', 'haulerLost', 'structLost', 'built']);
+const PLACED = new Set(['msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole', 'pirates', 'pirateDown', 'monsterFight', 'haulerLost', 'structLost', 'built', 'mending', 'takenDown']);
 
 const KEEP = 80;        // lines a tab keeps
 const HOLD_MS = 8000;   // a teammate's message stays on the line this long before an event takes it
@@ -61,6 +61,8 @@ export function eventLine(g, me, e) {
     case 'haulerLost': return e.team === team ? [`Pirates destroyed ${mine ? 'your' : `${g.P(e.pid).name}'s`} ${e.kind === 'convoy' ? 'convoy and its load' : 'drone and its load'}`, e.team] : null;
     case 'structLost': return e.team === team ? [`Pirates destroyed ${mine ? 'your' : `${g.P(e.pid).name}'s`} ${STRUCT[e.kind].name.toLowerCase()}`, e.team] : null;
     case 'built': return e.team === team ? [`${mine ? 'Your' : `${g.P(e.pid).name}'s`} ${STRUCT[e.kind].name.toLowerCase()} stands`, e.team] : null;
+    case 'mending': return e.team === team ? [`:repair: ${who(e.pid)} ${mine ? 'are' : 'is'} mending the ${STRUCT[e.kind].name.toLowerCase()}: ${Object.entries(e.cost).map(([k, n]) => `${n} ${k}`).join(', ')}`, e.team] : null;
+    case 'takenDown': return e.team === team ? [`:takedown: ${who(e.pid)} took down ${mine ? 'your' : 'a'} ${STRUCT[e.kind].name.toLowerCase()}: ${Object.entries(e.back).map(([k, n]) => `+${n} ${k}`).join(', ')}`, e.team] : null;
     case 'over': return [`${TEAMS[e.winner].name} wins`, e.winner];
     default: return null;
   }

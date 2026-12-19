@@ -234,6 +234,31 @@ page's big model turns live; the rows show still pictures drawn once
   time for it: step 2 adds it with the rules).
 - Test: `tests/test-lms-built.html`.
 
+## Built: step 2, the actions
+
+- Three new rules commands (`COMMANDS` in `sync.js`, so online they go to
+  the server like a build; `RULES_VERSION` 21):
+  - **Repair** (`g.repair`, `build.js`): a hurt structure of your team
+    mends over 20 s; it costs up to half its build cost, by the damage
+    (`REPAIR` in `build.js`: half the cost for a structure at 0 health, a
+    quarter at half). A teammate may mend yours; a station is paid from the
+    team bank, the rest by who taps. One repair at a time. The health bar is
+    lilac while it mends.
+  - **Defend** (`g.defend`): your fleets at home fly to it. The key shows
+    how many are home.
+  - **Take down** (`g.takeDown`): only who built it (Phex), half its cost
+    back to who paid, its convoy and drone go too; ancient ones stay.
+- **Upgrade** is not on the page yet: no structure has levels yet (the
+  planets draft has the first ones). It comes with them.
+- Structures now keep when they were built (`since`); the sideboard says
+  how long ago.
+- **Choices** while building, for Phex to confirm: the repair numbers above
+  (20 s, half the cost at most), Take down needs **two taps** (the first
+  turns the key red and the hint asks again, for 4 s), Defend sends every
+  fleet at home, the chat says who mended or took down what.
+- Tests: `tests/test-lms-built-actions.html` (the rules),
+  `tests/test-lms-built.html` (the keys with touches).
+
 ## Building it (when Phex says go)
 
 1. `struct-art.js` and the page (`games/lms/built-view.js`, hooks in `ui.js`,

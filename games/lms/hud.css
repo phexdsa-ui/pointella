@@ -365,5 +365,12 @@ body[data-built] #side, body[data-built] #skills, body[data-built] #bring, body[
 #built .bv-stats .ti { width: 22px; height: 22px; }
 #built .bv-stats b { font-weight: 400; }
 #built .bv-keys { display: flex; gap: 8px; flex: none; }
-#built .bv-keys .pt-key { flex: 1; height: 54px; }
-#built .bv-keys .pt-key canvas.di { width: 28px; height: 28px; }
+#built .bv-keys .pt-key { flex: 1; height: 58px; min-width: 0; padding: 0 6px; flex-direction: column; gap: 3px; }
+#built .bv-keys .pt-key span { display: inline-flex; gap: 4px; font: 400 12px/1 var(--font-display); color: var(--ink-muted); white-space: nowrap; }
+#built .bv-keys .pt-key span .ti { width: 16px; height: 16px; }
+#built .bv-keys .pt-key:disabled { opacity: .45; }
+#built .bv-keys .pt-key.busy { border-color: var(--mood-lilac); box-shadow: 0 0 12px color-mix(in srgb, var(--mood-lilac) 50%, transparent); }
+#built .bv-keys .pt-key.armed { background: var(--bad); border-color: var(--bad); }
+#built .bv-keys .pt-key.main { flex: 1.4; }
+#built .bv-keys .pt-key canvas.di { width: 26px; height: 26px; }
+#built .bv-stats .bv-hps { align-items: center; } #built .bv-stats .bv-hp { width: 48px; }
