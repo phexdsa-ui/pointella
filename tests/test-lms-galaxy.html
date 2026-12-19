@@ -279,6 +279,14 @@ try {
     check('the open chat grows up from the chat line, as wide as it (Phex: "the same element in two different states")', Math.abs(cr.bottom - barR.bottom) < 3 && Math.abs(cr.left - barR.left) < 2 && Math.abs(cr.width - barR.width) < 2, `${cr.left}-${cr.right} bottom ${cr.bottom} (bar ${barR.left}-${barR.right} ${barR.bottom}), cams end ${cams.right}`);
     fr.remove();
   }
+  section('which server the galaxy plays on (Phex, card: "Galaxy on for chill")');
+  {
+    const fr = await open('&galaxy'), L = fr.contentWindow.__lms;
+    await until(() => L.galaxyServer, 3000);
+    check('the released game and the app: the live server', /pointella-lms\.onrender/.test(L.galaxyServer('phexdsa-ui.github.io', '/pointella/lms/games/lms.html')) && /pointella-lms\.onrender/.test(L.galaxyServer('appassets.androidplatform.net', '/assets/web/games/lms.html')));
+    check('main\'s preview page: the dev server, with main\'s code', /pointella-lms-dev/.test(L.galaxyServer('phexdsa-ui.github.io', '/pointella/games/lms.html')));
+    fr.remove();
+  }
   section('without ?galaxy nothing changes');
   {
     const fr = await open(''), d = fr.contentDocument;

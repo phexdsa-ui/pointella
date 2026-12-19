@@ -392,29 +392,23 @@ try {
   check('no errors in the page', !(w.caught ?? []).length);
   f.remove();
 
-  section('the chill world');
+  section('the chill world is the galaxy now (Phex, card: "Galaxy on for chill")');
   {
     lobby = createLobby({ seed: () => 5, ...COPIES });
-    const fr = await open('&server=ws://game.test/lms'), P = fr.contentWindow.__lms, $f = (id) => fr.contentDocument.getElementById(id);
-    const dan = other(); dan.say({ t: 'chill', name: 'Dan' });
+    let fr = await open('&server=ws://game.test/lms'), P = fr.contentWindow.__lms, $f = (id) => fr.contentDocument.getElementById(id);
     fr.contentDocument.querySelector('#tabs [data-tab="online"]').click();
     await until(() => P.conn && $f('netSay').textContent === '');
-    // what the person does: the Chill world button, which says who is there
-    check('the Online tab shows Chill world, with how many are there', await until(() => !$f('netChill').hidden && /1 person there/.test($f('netChill').textContent)), $f('netChill').textContent);
-    $f('netName').value = 'Ann';
+    check('the Online tab shows Chill world', await until(() => !$f('netChill').hidden));
     await tap($f('netChill'), { win: fr.contentWindow });
-    await until(() => P.net && P.running);
-    const world = lobby.matches[0].g;
-    check('you are in at once, with who is there: no setup, no bots', P.net.mode === 'chill' && P.running && P.g.mode === 'chill' && P.g.P(P.ME).name === 'Ann' && P.g.P(dan.pid).away === false && P.g.players.filter((p) => !p.away).length === 2 && lobby.matches.length === 1);
-    P.g.send(P.ME, P.g.P(P.ME).fleets.map((x) => x.id), { kind: 'monster', id: P.g.monsters[0].id });
-    check('your fleets go for a monster, on the server too', await until(() => world.P(P.ME).fleets.every((x) => x.order?.kind === 'monster') && P.g.P(P.ME).fleets.every((x) => x.state === 'move')));
-    dan.say({ t: 'leave' });
-    check('somebody leaving empties their seat here too', await until(() => P.g.P(dan.pid).away === true) && !P.net.rep.wrong);
-    const me = P.ME;
-    $f('cam-help').click(); $f('menuLeave').click();
-    await until(() => !P.net);
-    check('Leave: your seat is empty, and you are back in the lobby', world.P(me).away === true && $f('lobby').getClientRects().length > 0);
-    check('no errors in that page', !(fr.contentWindow.caught ?? []).length);
+    const went = await until(() => { try { return /galaxy/.test(fr.contentWindow.location.search); } catch { return false; } }, 5000);
+    const u = new URL(fr.contentWindow.location.href);
+    check('a tap on Chill world opens the galaxy: the same page with ?galaxy, the server kept', went && u.searchParams.has('galaxy') && u.searchParams.get('server') === 'ws://game.test/lms' && u.searchParams.has('test'), u.search);
+    fr.remove();
+    fr = await open('&setup&server=ws://game.test/lms');
+    await until(() => fr.contentDocument.querySelectorAll('#modePicks .pt-chip').length === 2);
+    await tap(fr.contentDocument.querySelector('#modePicks [data-mode=chill]'), { win: fr.contentWindow });
+    const went2 = await until(() => { try { return /galaxy/.test(fr.contentWindow.location.search); } catch { return false; } }, 5000);
+    check('…and so does Chill on the start screen, with a server', went2);
     fr.remove();
   }
 
