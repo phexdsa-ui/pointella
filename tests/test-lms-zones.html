@@ -28,7 +28,11 @@ const restore = keepStorage();
 const gal = buildGalaxy(1);
 const find = (f) => gal.systems.find(f);
 const world = (s) => createGame({ seed: s.seed, teamSize: 10, mode: 'chill', galaxy: { gal, here: s.id } });
-const plainOf = (s) => createGame({ seed: s.seed, teamSize: 10, mode: 'chill' });
+const noGal = (s) => createGame({ seed: s.seed, teamSize: 10, mode: 'chill' });
+// the same system's world (its own planets and belts, system-plan.js) with no zone and no special: what the zone adds
+const plainOf = (s) => { const t = { ...s, zone: 'outer', special: null, landing: false };
+  const g2 = { ...gal, systems: gal.systems.map((x) => (x.id === s.id ? t : x)), near: gal.near.map((n, i) => (i === s.id ? [] : n)) };
+  const g = createGame({ seed: s.seed, teamSize: 10, mode: 'chill', galaxy: { gal: g2, here: s.id } }); g.play = null; return g; };
 const count = (g, kind) => g.deposits.filter((d) => d.kind === kind).length;
 const run = (g, s) => { for (let i = 0; i < Math.round(s / 0.05); i++) g.step(0.05); };
 
@@ -37,7 +41,7 @@ try {
   const rim = gal.systems[gal.homes[0]], outer = find((s) => s.zone === 'outer' && !s.special), inner = find((s) => s.zone === 'inner' && !s.special);
   const core = find((s) => s.zone === 'core' && !s.special && !s.landing && !s.heart);
   check('RULES_VERSION is 14 or later (zones in play)', RULES_VERSION >= 14);
-  check('no galaxy: the plain chill world, as before', plainOf(outer).play === null && count(plainOf(outer), 'crystal') === 0);
+  check('no galaxy: the plain chill world, as before', noGal(outer).play === null && count(noGal(outer), 'crystal') === 0);
   const [r, o, i, c] = [rim, outer, inner, core].map(world), [pr, po, pi, pc] = [rim, outer, inner, core].map(plainOf);
   check('the outer arms play like today\'s chill world: same monsters, same deposits', o.monsters.length === po.monsters.length && o.monsters[0].hp === po.monsters[0].hp && o.deposits.length === po.deposits.length);
   check('inner arms: monsters 1.5x as tough', Math.abs(i.monsters[0].hp / pi.monsters[0].hp - 1.5) < 1e-9);
@@ -82,7 +86,9 @@ try {
   section('mining crystal');
   {
     const g = world(inner); g.seat(0, 'Ann');
-    const p = g.P(0), dep = g.deposits.find((d) => d.kind === 'crystal'), f = p.fleets[0];
+    // one away from the monsters (a lair's monster guards its planet: test-lms-lair.html)
+    const calm = (g, d) => g.monsters.every((m) => !m.alive || Math.hypot(m.x - d.x, m.y - d.y) > 900);
+    const p = g.P(0), dep = g.deposits.find((d) => d.kind === 'crystal' && calm(g, d)) ?? g.deposits.find((d) => d.kind === 'crystal'), f = p.fleets[0];
     g.send(0, [f.id], { kind: 'deposit', id: dep.id });
     for (let k = 0; k < 1200 && !(f.state === 'home' && p.crystal > 0); k++) run(g, 1);
     check('a fleet mines crystal and brings it home: yours, a tenth for the team', p.crystal > 0 && g.banks[p.team].crystal > 0 && Math.abs(g.banks[p.team].crystal / (p.crystal + g.banks[p.team].crystal) - 0.1) < 0.02, `${p.crystal} / ${g.banks[p.team].crystal}`);
@@ -104,7 +110,7 @@ try {
     await until(() => L.g.play?.zone === 'inner');
     check('Jump there plays it with its zone: crystal deposits, tougher monsters', L.g.play?.zone === 'inner' && L.g.deposits.some((x) => x.kind === 'crystal'));
     // a tap on a crystal deposit sends the selected fleet to mine it
-    const g = L.g, me = g.P(0), dep = g.deposits.filter((x) => x.kind === 'crystal').sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0], f = me.fleets[4];
+    const g = L.g, me = g.P(0), dep = g.deposits.filter((x) => x.kind === 'crystal' && g.monsters.every((m) => !m.alive || Math.hypot(m.x - x.x, m.y - x.y) > 900)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0], f = me.fleets[4];
     L.view.selected.clear(); L.view.selected.add(f.id); L.refresh();
     L.speed = 0;
     L.view.cam.x = dep.x; L.view.cam.y = dep.y; L.view.cam.z = 0.4;

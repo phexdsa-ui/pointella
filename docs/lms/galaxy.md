@@ -157,6 +157,35 @@ main's dev server. Next: step 4, the core.
   https://phexdsa-ui.github.io/pointella/games/lms.html?galaxy is the preview
   of main's galaxy (it was sent on to the released game, which has none).
 
+## Inside a system: the same as on the map
+
+Phex (2026-12-19): "map and system content should match. aka generate some
+matching inners". `games/lms/system-plan.js` (`planOf(s)`) makes one plan
+per system from its seed, star and layout; the galaxy map draws it
+(`galaxy-view.js`) and the world is built from it (`buildSystem(R, rand,
+plan, name)` in `system.js`). Rules 17.
+
+- **The star** by kind (`STAR_KIND`, sizes **choice**): yellow sun, red
+  dwarf (smaller, rose), blue giant (bigger, sky), twin suns (two round each
+  other), pulsar (small, two turning beams), black hole (a dark heart with a
+  turning disc; the Heart's). The minimap's sun takes its colour.
+- **Planets** in the plan's order, colour, orbit, rings and moons, named
+  after the system ("Terlo I", "Terlo II"…). Sizes and laps from the plan
+  (**choice**: lap grows with the orbit, some turn the other way).
+- **Belts**: every system has a main belt (the world's two turning bands
+  with gaps; **choice**: where the layout had none, the plan now adds a thin
+  one, so the map shows it too); a double belt or rubble adds rings of loose
+  rocks where the map draws them. Planets keep clear of the main belt.
+- **A nebula** (and the Heart) draws its cloud over the system.
+- **Monsters' homes** on what the system has (**choice**): the kraken on
+  the biggest planet's first moon (else on the planet), the wyrm at the
+  outermost other planet, a cache by the innermost, fortify and mod items on
+  the moons left, the belt's hives as before. Crystal goes on planets with
+  no lair first. A system with no planets (the Heart) has its crystal by the
+  star; one with no moons or ringed planet has no ice or gas there.
+- With no galaxy (plain chill offline) the world is the old one: Cinder,
+  Verdant, Big Peri, Frostling.
+
 ## Online (step 2)
 
 - **Phex**: one lockstep match per awake system, which sleeps after it

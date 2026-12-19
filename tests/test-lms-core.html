@@ -38,7 +38,7 @@ const ofKind = (k) => gal.systems.find((s) => !s.landing && ruinsOf(gal, s.id).i
 
 try {
   section('the ruins (ancients.js)');
-  check('RULES_VERSION is 16 (the core\'s ancient structures)', RULES_VERSION === 16);
+  check('RULES_VERSION is 16 or later (the core\'s ancient structures)', RULES_VERSION >= 16);
   const n = {}; for (const s of gal.systems) for (const k of ruinsOf(gal, s.id)) n[k] = (n[k] ?? 0) + 1;
   check('the plan\'s ruins: 4 ancient gates, 4 forges, 3 beacons, 10 bastions (one at each landing, 6 in the field)', n.gateway === 4 && n.forge === 4 && n.beacon === 3 && n.bastion === 10, JSON.stringify(n));
   check('every landing holds an ancient gate and a bastion', gal.systems.filter((s) => s.landing).every((s) => ruinsOf(gal, s.id).join() === 'gateway,bastion'));

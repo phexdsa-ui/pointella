@@ -14,6 +14,11 @@ const gal = buildGalaxy(1);
 const run = (lobby, s) => { for (let i = 0; i < Math.round(s * 10); i++) lobby.step(0.1); };
 const same = (a, b) => assert.equal(JSON.stringify(a.save()), JSON.stringify(b.save()));
 
+// a free spot to build near a mothership (each galaxy system has its own planets and belts)
+function spotFor(g, p, kind) {
+  for (let r = 300; r < 4000; r += 90) for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r; if (!g.bld.spot(p.id, kind, x, y).why) return [x, y]; }
+  return [p.x + 300, p.y];
+}
 // a phone as net.js is one: a game per system, its galaxy copy kept
 function phone(lobby, { name = 'Ann', token = null, galAt = null, held = null } = {}) {
   const p = { got: [], token, g: null, rep: null, pid: -1, sys: null, held };
@@ -116,7 +121,7 @@ test('back after a break: the system you were in, your bank kept; a woken system
   run(lobby, 1);
   const m = lobby.matches[0], p = m.g.P(ann.pid);
   p.ore = 500; p.ice = 200;
-  ann.say({ t: 'cmd', name: 'build', args: ['solar', p.x + 300, p.y] });
+  ann.say({ t: 'cmd', name: 'build', args: ['solar', ...spotFor(m.g, p, 'solar')] });
   run(lobby, 120);
   assert.ok(m.g.structs[0]?.built, 'built');
   const sys = ann.sys, token = ann.token;
@@ -155,7 +160,7 @@ test('the galaxy as sealed copies on phones: a new server takes it from the firs
   const ann = phone(old);
   run(old, 1);
   const p = old.matches[0].g.P(ann.pid); p.ore = 500; p.ice = 200;
-  ann.say({ t: 'cmd', name: 'build', args: ['solar', p.x + 300, p.y] });
+  ann.say({ t: 'cmd', name: 'build', args: ['solar', ...spotFor(old.matches[0].g, p, 'solar')] });
   run(old, 30);
   assert.equal(ann.last('galcopy').galaxy, 1, 'phones get copies of the galaxy');
   assert.ok(!/solar/.test(ann.last('galcopy').data), 'sealed: a phone can not read it');
