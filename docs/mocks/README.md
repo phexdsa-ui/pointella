@@ -12,6 +12,9 @@ scaled down JPEGs of the originals.
   brand on the floater ring and a game's start card.
 - [start-page-restyled.jpg](brand/start-page-restyled.jpg): the start page
   in the brand.
+- [icon-list.jpg](brand/icon-list.jpg): the one icon list (draft, 84
+  coloured dot icons, the redrawn ones marked) behind
+  [../icons.md](../icons.md).
 
 ## Rings
 
