@@ -23,6 +23,7 @@ export const HUD_PARTS = [
   ['camera disc', '#cams .pt-disc'],
   ['chat', '#chatBar'], ['open chat', '#chat'],
   ['ask', '#asks .ask'],
+  ['watch bar', '#watch .wv-bar'],   // 👁 Watch (watch-view.js): another system live, its name and ✕
 ];
 const LAP = new Set(['avatar|name']);   // the name pill lies across the frame's foot
 // the open chat may lie over the rest (Phex: "actually the open chat window can overlay things and be larger")

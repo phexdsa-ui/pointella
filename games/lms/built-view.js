@@ -5,6 +5,7 @@
 // 'built' message, net.built(sys)); a tap on one shows it the same way, with Jump to go there.
 //
 //   const bv = createBuiltView({ before, game, me, onLook, onAct, ask, galaxy, here, onJump })
+//   onWatch(sys, s)  👁 Watch (step 4): that system live without moving (watch-view.js)
 //   ask(sys)  ask the server for the team's systems and sys's structures; online(): in the galaxy online
 //   bv.take(m)  the server's answer
 //   bv.open() / bv.close() / bv.isOpen / bv.tick(t)   tick: every frame while open
@@ -49,12 +50,12 @@ export function statsOf(s, g = null) {
   return out;
 }
 
-export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok: false }), isHome = () => false, sysName = () => '', ask = () => {}, online = () => false, galaxy = () => null, here = () => null, onJump = () => {}, doc = document }) {
+export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok: false }), isHome = () => false, sysName = () => '', ask = () => {}, online = () => false, galaxy = () => null, here = () => null, onJump = () => {}, onWatch = () => {}, doc = document }) {
   const el = doc.createElement('div'); el.id = 'built'; el.hidden = true;
   el.innerHTML = `<div class="bv-in">
   <div class="bv-list">
     <button class="bv-bar pt-panel" title="Your team's systems"><i class="ti" data-ic="system"></i><b class="bv-name"></b><span class="bv-home"></span><span class="bv-people"></span><i class="ti bv-more" data-ic="more"></i></button>
-    <div class="bv-far" hidden><button class="pt-key main bv-jump" data-ic="jump" title="Jump there" aria-label="Jump there"></button><button class="pt-key bv-here" data-ic="home" title="Back to the system you are in" aria-label="Back to where you are"></button></div>
+    <div class="bv-far" hidden><button class="pt-key main bv-watch" data-ic="watch" title="Watch it live, without moving" aria-label="Watch"></button><button class="pt-key bv-jump" data-ic="jump" title="Jump there" aria-label="Jump there"></button><button class="pt-key bv-here" data-ic="home" title="Back to the system you are in" aria-label="Back to where you are"></button></div>
     <nav class="pt-tabs bv-tabs" role="tablist"><button class="pt-tab on" role="tab" data-who="mine" data-ic="mine" title="Mine: what you built" aria-selected="true"><b></b></button><button class="pt-tab" role="tab" data-who="team" data-ic="team" title="Team: what your team built here" aria-selected="false"><b></b></button></nav>
     <div class="bv-sum"></div>
     <div class="bv-split"><canvas class="bv-map" title="Your structures in this system: tap one"></canvas>
@@ -71,7 +72,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
     <div class="bv-top"><button class="pt-key bv-back" data-ic="menu" title="Back to the list" aria-label="Back to the list"></button><b class="bv-oname"></b><button class="pt-key bv-prev" data-ic="back" title="The one before" aria-label="The one before"></button><span class="bv-of"></span><button class="pt-key bv-next" data-ic="next" title="The next one" aria-label="The next one"></button><button class="pt-key bv-info" data-ic="info" title="About it" aria-label="About it"></button></div>
     <div class="bv-body"><canvas class="bv-art" title="Drag to turn it"></canvas><div class="bv-side pt-panel" hidden></div></div>
     <div class="bv-stats"></div>
-    <div class="bv-keys"><button class="pt-key main bv-look" data-ic="map" title="Show on map: the camera on it" aria-label="Show on map"></button><button class="pt-key bv-act" data-act="repair" data-ic="repair" title="Repair: it mends in 20 s, you pay by the damage" aria-label="Repair"><span></span></button><button class="pt-key bv-act" data-act="defend" data-ic="defend" title="Defend: your fleets at home fly to it" aria-label="Defend"><span></span></button><button class="pt-key danger bv-act" data-act="takeDown" data-ic="takedown" title="Take down: half its cost back. Tap twice" aria-label="Take down"><span></span></button><button class="pt-key main bv-jump" data-ic="jump" title="Jump there" aria-label="Jump there" hidden></button></div>
+    <div class="bv-keys"><button class="pt-key main bv-look" data-ic="map" title="Show on map: the camera on it" aria-label="Show on map"></button><button class="pt-key bv-act" data-act="repair" data-ic="repair" title="Repair: it mends in 20 s, you pay by the damage" aria-label="Repair"><span></span></button><button class="pt-key bv-act" data-act="defend" data-ic="defend" title="Defend: your fleets at home fly to it" aria-label="Defend"><span></span></button><button class="pt-key danger bv-act" data-act="takeDown" data-ic="takedown" title="Take down: half its cost back. Tap twice" aria-label="Take down"><span></span></button><button class="pt-key main bv-watch" data-ic="watch" title="Watch it live, without moving" aria-label="Watch" hidden></button><button class="pt-key bv-jump" data-ic="jump" title="Jump there" aria-label="Jump there" hidden></button></div>
   </div>
 </div>`;
   before.parentNode.insertBefore(el, before);
@@ -196,7 +197,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
     const G = g(), K = STRUCT[s.kind], mine = isMine(s), hurt = s.built && s.hp < K.hp - 0.5;
     const [rep, def, td] = ['repair', 'defend', 'takeDown'].map((a) => el.querySelector(`.bv-act[data-act="${a}"]`));
     // another system: only Jump there (the actions are the rules of the system you are in)
-    $('.bv-keys .bv-look').hidden = far(); $('.bv-keys .bv-jump').hidden = !far();
+    $('.bv-keys .bv-look').hidden = far(); $('.bv-keys .bv-jump').hidden = !far(); $('.bv-keys .bv-watch').hidden = !far();
     for (const b of [rep, def]) b.hidden = far();
     if (far()) { td.hidden = true; return; }
     const cost = repairCost(s), home = G.fleets.filter((f) => f.owner === ME() && f.state === 'home' && f.ships > 0).length;
@@ -217,7 +218,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
       <p class="bv-by">${ti('build')}<b style="color:${team}">${isMine(s) ? 'You' : esc(by?.name ?? 'a teammate')}</b>${s.built ? '' : ` · ${ti('wait')}on its way`}</p>
       <ul>${statsOf(s, { T: nowT() }).map(([ic, v, w]) => `<li>${ti(ic)}<b>${esc(v)}</b> ${esc(w)}</li>`).join('')}</ul>
       <p class="bv-cost">${ti('ore')}cost ${Object.entries(K.cost).map(([k, n]) => res(k, n, true)).join(' ')}</p>
-      ${far() ? `<p>${ti('jump')}<b>Jump there</b>: to repair, defend or take it down, be in its system.</p>` : `<p>${ti('map')}<b>Show on map</b>: the camera on it.</p>
+      ${far() ? `<p>${ti('watch')}<b>Watch</b>: its system live, you stay where you are.</p><p>${ti('jump')}<b>Jump there</b>: to repair, defend or take it down, be in its system.</p>` : `<p>${ti('map')}<b>Show on map</b>: the camera on it.</p>
       <p>${ti('repair')}<b>Repair</b>: it mends in ${REPAIR.s} s; you pay by the damage, up to half its cost${s.built && s.hp < K.hp - 0.5 ? `: now ${Object.entries(repairCost(s)).map(([k, n]) => res(k, n, true)).join(' ')}` : ''}.</p>
       <p>${ti('defend')}<b>Defend</b>: your fleets at home fly to it.</p>
       ${isMine(s) && !K.ruin ? `<p>${ti('takedown')}<b>Take down</b> (tap twice): it goes, half its cost back: ${Object.entries(K.cost).map(([k, n]) => res(k, Math.floor(n * REPAIR.back), true)).join(' ')}.</p>` : ''}`}
@@ -270,6 +271,8 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
   });
   $('.bv-here').addEventListener('click', () => { at = null; list(); });
   for (const b of el.querySelectorAll('.bv-jump')) b.addEventListener('click', () => { if (far()) onJump(at); });
+  // 👁 Watch (step 4): that system live, the camera on the structure shown, or on the first of the list
+  for (const b of el.querySelectorAll('.bv-watch')) b.addEventListener('click', () => { if (far()) onWatch(at, byId(one) ?? mineOf()[0] ?? teamOf()[0] ?? null); });
   for (const b of el.querySelectorAll('.bv-tabs .pt-tab')) b.addEventListener('click', () => { who = b.dataset.who; sig = ''; fill(); });
   $('.bv-rows').addEventListener('click', (e) => { const r = e.target.closest('.bv-row'); if (!r) return; const s = mineOf().find((q) => q.kind === r.dataset.kind); if (s) show(s.id); });
   $('.bv-map').addEventListener('click', (e) => {

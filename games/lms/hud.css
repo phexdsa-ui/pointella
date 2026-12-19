@@ -395,3 +395,15 @@ body[data-built] #side, body[data-built] #skills, body[data-built] #bring, body[
 #built .bv-snum { margin-left: auto; display: inline-flex; gap: 10px; color: var(--ink-muted); font: 500 13px/1 var(--font-text); white-space: nowrap; }
 #built .bv-snum > span { display: inline-flex; align-items: center; gap: 3px; }
 #built .bv-alert { color: var(--mood-rose); }
+
+/* 👁 Watch (watch-view.js, docs/lms/built.md step 4): another system live over the map, a bar with its name and ✕ */
+#watch { position: fixed; inset: 0; background: #000; }
+#watch[hidden] { display: none; }
+#watch .wv-map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#watch .wv-bar { position: absolute; left: 72px; top: 120px; right: 8px; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 14px; font: 400 15px/1 var(--font-display); color: var(--ink); letter-spacing: .03em; }
+#watch .wv-bar .ti { width: 22px; height: 22px; }
+#watch .wv-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#watch .wv-live .ti { width: 16px; height: 16px; animation: wv-live 1.6s ease-in-out infinite; }
+@keyframes wv-live { 50% { opacity: .35; } }
+#watch .wv-close { width: 40px; height: 40px; padding: 0; border-radius: 12px; flex: none; }
+body[data-watch] #side, body[data-watch] #skills, body[data-watch] #bring, body[data-watch] #edge { visibility: hidden; }

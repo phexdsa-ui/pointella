@@ -374,3 +374,37 @@ test('the 🏗 page: your team\'s systems with something built, Mine by who buil
   // the builders go with the galaxy's copies
   assert.ok(lobby.galaxy.copy(lobby.matches).builders.some(([k, t]) => k === `${sys}:${s.id}` && t === token));
 });
+
+test('👁 Watch: look into a system of your team without moving, its ticks follow, it stays awake, stop', () => {
+  const lobby = createLobby({ seed: () => 5 });
+  const ann = phone(lobby);
+  run(lobby, 1);
+  const home = ann.sys, far = gal.near[home][0], team = lobby.matches[0].g.P(ann.pid).team;
+  ann.say({ t: 'watch', sys: far });
+  assert.match(ann.last('no')?.why ?? '', /Nothing of your team/, 'only where your team built');
+  lobby.galaxy.records.set(far, { at: Date.now(), T: 100, nextId: 9000, structs: [{ id: 8101, kind: 'turret', team, owner: 0, x: 1200, y: 0, hp: 300, built: true }], haulers: [], banks: null, deposits: [] });
+  ann.say({ t: 'watch', sys: far });
+  const w = ann.last('watch');
+  assert.ok(w && w.sys === far && w.state, 'the watched game as it is');
+  const m = lobby.matches.find((x) => x.sys === far);
+  assert.ok(m && m.watched === 1, 'the system woke, one watcher');
+  assert.equal(ann.sys, home, 'you did not move');
+  assert.ok(!m.seats.has(ann.token), 'no seat there');
+  const before = ann.got.filter((x) => x.t === 'wtick').length;
+  run(lobby, 2);
+  assert.ok(ann.got.filter((x) => x.t === 'wtick').length > before, 'its ticks come as wtick');
+  // a copy of the watched game follows it
+  const g = createGame({ seed: w.seed, teamSize: w.size, setup: true, mode: w.mode, galaxy: { gal, here: w.sys, explore: w.explore } }), rep = createReplica(g, w.n);
+  rep.load(w.n, w.state);
+  for (const x of ann.got.filter((y) => y.t === 'wtick')) rep.take(x);
+  while (rep.step());
+  assert.equal(rep.n, m.n, 'played up to the server');
+  assert.ok(!rep.wrong, 'and the same game');
+  run(lobby, EMPTY_S + 3);
+  assert.ok(lobby.matches.some((x) => x.sys === far), 'watched: it stays awake');
+  ann.say({ t: 'cmd', name: 'build', args: ['solar', 0, 0] });   // commands go to your own system still
+  ann.say({ t: 'unwatch' });
+  run(lobby, EMPTY_S + 3);
+  assert.ok(!lobby.matches.some((x) => x.sys === far), 'not watched: it sleeps again');
+  assert.ok(lobby.matches.some((x) => x.sys === home), 'your own system went on');
+});

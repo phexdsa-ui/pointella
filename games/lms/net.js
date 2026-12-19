@@ -32,6 +32,9 @@
 //   net.opened          in the galaxy: a Set of the walls open for your team (walls.js); onOpened({ wall, by })
 //   net.built(sys)      the 🏗 page (docs/lms/built.md): asks for your team's systems with something built and sys's
 //                       structures; onBuilt({ systems, shown })
+//   net.watch(sys)      👁 Watch: a copy of another system's game that follows it, without moving; onWatch(w)
+//   net.watched         { g, rep, sys } while watching, else null; net.unwatch() stops
+//   net.stepWatch()     every frame while watching: plays its ticks
 //
 // The galaxy is kept on the phones too (Phex: "keep the galaxy as copies on phones"): the server leaves
 // a sealed copy of it now and then, kept in localStorage; a server that knows less asks for it.
@@ -52,7 +55,7 @@ const RETRY_MS = 2000;
 const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, quiet = false }) {
+export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, quiet = false }) {
   let tries = 0, since = performance.now();
   const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
@@ -76,6 +79,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     if (m.opened) net.opened = new Set(m.opened);
     if (match === m.match) { rep.load(m.n, m.state); if (moved) onStart(net); else onSay('Connected again'); return; }
     match = m.match; net.mode = m.mode ?? null;
+    if (net.watched) { net.watched = null; onWatch(null); }
     net.sys = m.sys ?? null; net.explore = !!m.explore; if (!m.found) net.found = null; if (!m.opened) net.opened = null;
     net.gal = m.sys === undefined ? null : gals.get(m.galaxy) ?? gals.set(m.galaxy, buildGalaxy(m.galaxy)).get(m.galaxy);
     const g = createGame({ seed: m.seed, teamSize: m.size, setup: true, mode: m.mode, ...(net.gal && { galaxy: { gal: net.gal, here: net.sys, explore: net.explore } }) });
@@ -104,6 +108,14 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     galcopy(m) { try { localStorage.setItem(GAL, JSON.stringify({ galaxy: m.galaxy, at: m.at, data: m.data })); } catch { /* full or private mode */ } if (m.bye) bye = true; },
     where(m) { onWhere(m.here); },
     built(m) { onBuilt(m); },
+    watch(m) {
+      const gal = gals.get(m.galaxy) ?? gals.set(m.galaxy, buildGalaxy(m.galaxy)).get(m.galaxy);
+      const g = createGame({ seed: m.seed, teamSize: m.size, setup: true, mode: m.mode, galaxy: { gal, here: m.sys, explore: !!m.explore } });
+      const r = createReplica(g, m.n); r.load(m.n, m.state);
+      net.watched = { g, rep: r, sys: m.sys, match: m.match };
+      onWatch(net.watched);
+    },
+    wtick(m) { if (net.watched?.match === m.match) net.watched.rep.take(m); },
     opened(m) { if (!net.opened || net.g?.P(net.pid)?.team !== m.team || net.opened.has(m.wall)) return; net.opened.add(m.wall); onOpened(m); },
     found(m) { if (!net.found || net.g?.P(net.pid)?.team !== m.team || net.found.has(m.sys)) return; net.found.add(m.sys); onFound(m); },
     lobby(m) { match = null; hold(null); net.sys = null; net.gal = null; onLobby(m.matches, m.chill ?? 0, m.galaxy ?? null); },
@@ -126,6 +138,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     ws.onclose = () => {
       if (closed) return;
       if (!tries) since = performance.now();   // offline from now
+      if (net.watched) { net.watched = null; onWatch(null); }   // a new connection watches nothing
       tries++;
       status('waiting');
       if (!quiet || bye) onSay(bye ? 'The server restarts: one moment' : rep ? 'Connection lost, trying again' : "Can't reach the server, trying again");
@@ -135,7 +148,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
   }
 
   const net = {
-    g: null, pid: -1, mode: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, sys: null, gal: null, explore: false, found: null, opened: null,
+    g: null, pid: -1, mode: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, sys: null, gal: null, explore: false, found: null, opened: null, watched: null,
     get rep() { return rep; },
     ready: () => rep.n < rep.target,
     step: () => rep.step(),
@@ -149,6 +162,9 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     quick(name, size) { say({ t: 'quick', name, size }); },
     chill(name) { say({ t: 'chill', name }); },
     galaxy(name) { say({ t: 'galaxy', name }); },
+    watch(sys) { say({ t: 'watch', sys }); },
+    unwatch() { if (net.watched) { net.watched = null; say({ t: 'unwatch' }); onWatch(null); } },
+    stepWatch() { const w = net.watched; if (!w) return; let k = 0; while (k++ < 40 && w.rep.step()); },
     built(sys = null) { say({ t: 'built', ...(Number.isInteger(sys) && { sys }) }); },
     make(name, size) { say({ t: 'make', name, size }); },
     join(name, which) { say({ t: 'join', name, ...which }); },
