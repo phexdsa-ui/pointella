@@ -69,9 +69,11 @@ export function createEconomy(g, { sys, rand, newId, ev, play = null }) {
   add('energy', { on: sys.comet, off: 140 * sys.k });   // in its tail, away from the sun
   // the galaxy: what the zone and the special add (zones.js; choice: where). Crystal grows on the planets,
   // antimatter sits close to the sun, salvage (ore) in the outer reaches, comet ice and energy on the comet.
-  const extra = play?.deposits ?? {}, planets = sys.bodies.map((o, i) => [o, i]).filter(([o]) => o.kind === 'planet');
+  const extra = play?.deposits ?? {}, lairOn = new Set(sys.lairs.filter((l) => l.on != null).flatMap((l) => [l.on, sys.bodies[l.on]?.parent])),
+    planets = sys.bodies.map((o, i) => [o, i]).filter(([o]) => o.kind === 'planet').sort(([, a], [, b]) => lairOn.has(a) - lairOn.has(b) || a - b);   // planets with no lair first (a lair's monster guards its planet)
   for (const kind of ['crystal', 'antimatter', 'ore', 'ice', 'energy']) for (let n = 0; n < (extra[kind] ?? 0); n++) {
-    if (kind === 'crystal') { const [o, i] = planets[(n * 3 + 1) % planets.length]; add('crystal', { on: i, off: (n % 2 ? -1 : 1) * (o.r + 110 * sys.k) }); }
+    if (kind === 'crystal' && planets.length) { const [o, i] = planets[n % planets.length]; add('crystal', { on: i, off: (n % 2 ? -1 : 1) * (o.r + 110 * sys.k) }); }
+    else if (kind === 'crystal') { const a = rand() * Math.PI * 2, r = sys.sun.corona + 600 * sys.k; add('crystal', { x: cos(a) * r, y: sin(a) * r }); }   // no planets (the Heart): by the star
     else if (kind === 'antimatter') { const a = rand() * Math.PI * 2, r = sys.sun.corona * 0.82; add('antimatter', { x: cos(a) * r, y: sin(a) * r }); }
     else if (kind === 'ore') { const a = rand() * Math.PI * 2, r = sys.R * (0.8 + rand() * 0.08); add('ore', { x: cos(a) * r, y: sin(a) * r }); }
     else add(kind, { on: sys.comet, off: (n + 2) * 140 * sys.k * (kind === 'ice' ? -1 : 1) });

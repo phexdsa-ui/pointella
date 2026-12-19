@@ -17,6 +17,7 @@ import { TEAMS } from './rules.js';
 import { dangerOf } from './zones.js';
 import { gateOf, WALLS } from './walls.js';
 import { ruinsOf } from './ancients.js';
+import { planOf } from './system-plan.js';
 import { STRUCT } from './build.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
@@ -74,16 +75,11 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     cx.fill(); l.length = 0; } cx.globalAlpha = 1; layer = 0; };
   // what a system looks like up close, made once from its own seed (only looks: the real worlds come in a later step)
   const details = new Map();
+  // the plan of its inside (system-plan.js): the same the world is built from, in the map's colours
+  const LOOK_COL = { mint: C['mood-mint'], sky: C['mood-sky'], amber: C['mood-amber'], peri: C['mood-peri'], coral: C['mood-coral'], lilac: C['mood-lilac'], rose: C['mood-rose'] ?? C['mood-coral'], ink: '#dff4ff' };
   const detailOf = (s) => { let d = details.get(s.id); if (d) return d;
-    let q = (s.seed >>> 0) % 2147483646 + 1; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647;
-    const L = s.layout, n = s.heart ? 0 : L === 'lonely' ? 1 : L === 'crowded' ? 6 + Math.floor(rnd() * 3) : L === 'rubble' ? 2 : 3 + Math.floor(rnd() * 3);
-    const look = L === 'frozen' ? [C['mood-sky'], '#dff4ff', C['mood-peri']] : L === 'molten' ? [C['mood-coral'], C['mood-amber'], C['mood-rose']] : [C['mood-mint'], C['mood-sky'], C['mood-amber'], C['mood-peri'], C['mood-coral'], C['mood-lilac']];
-    const planets = []; for (let i = 0; i < n; i++) { const orb = L === 'lonely' ? 0.6 : 0.3 + 0.62 * (i + 0.5 + (rnd() - 0.5) * 0.4) / n;
-      planets.push({ orb, size: L === 'lonely' ? 0.16 : 0.035 + rnd() * 0.05, col: look[Math.floor(rnd() * look.length)], a0: rnd() * TAU, sp: 0.25 / Math.sqrt(orb) * (rnd() < 0.15 ? -1 : 1),
-        ringed: rnd() < 0.25, moons: Math.floor(rnd() * rnd() * 4) }); }
-    const belts = L === 'double' ? [0.5, 0.8] : L === 'rubble' ? [0.45, 0.62, 0.78] : L === 'classic' || L === 'crowded' ? [0.55 + rnd() * 0.2] : L === 'frozen' ? [0.85] : [];
-    const cloud = []; if (L === 'nebula' || s.heart) for (let i = 0; i < 70; i++) { const a = rnd() * TAU, rr = Math.sqrt(rnd()) * 0.95; cloud.push([Math.cos(a) * rr, Math.sin(a) * rr * 0.75, rnd()]); }
-    d = { planets, belts, cloud, tilt: 0.55 + rnd() * 0.3, spin: rnd() * TAU }; details.set(s.id, d); return d; };
+    const P = planOf(s);
+    d = { ...P, planets: P.planets.map((p) => ({ ...p, col: LOOK_COL[p.look] ?? C.ink })) }; details.set(s.id, d); return d; };
   function drawSystem(s, x, y, r, R, c, t) {
     const d = detailOf(s), close = R > 22, closer = R > 55, tw = (i) => 0.5 + 0.5 * Math.sin(t * 2.3 + i * 1.7 + s.id);
     layer = 0;
@@ -244,6 +240,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     get ver() { return ver; },
     // what the map says under the picked system (drawn on the canvas, no card)
     get board() { return board; },
+    planOf: (id) => detailOf(gal.systems[id]),   // what the map draws inside a system (system-plan.js)
     get caption() { if (picked < 0) return null; const s = gal.systems[picked]; return { gate: isKnown(s.id) ? gateText(s.id) : '', ruins: isKnown(s.id) ? ruinText(s.id) : '', danger: isKnown(s.id) ? dangerOf(s) : '', name: nameOf(s), about: about(s), lanes: lanesFromHome(picked) }; },
     goHome() { const s = gal.systems[home]; fly(s.x, s.y, Math.max(cam.z, 6)); pick(home); },
     whole() { fly(0, 0, 1); },

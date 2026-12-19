@@ -40,6 +40,7 @@ import { installJump } from './travel.js';
 import { playOf } from './zones.js';
 import { gateOf, WARDEN } from './walls.js';
 import { ruinsOf } from './ancients.js';
+import { planOf } from './system-plan.js';
 
 export const TYPES = Object.freeze({
   dart: Object.freeze({ id: 'dart', name: 'Darts', icon: '➶', speed: 150, atk: 1.0, hp: 3, value: 1, beats: 'lance',
@@ -83,7 +84,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 16;
+export const RULES_VERSION = 17;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -249,7 +250,9 @@ export function createGame(opts = {}) {
   // (away) instead of bots; people take and leave seats any time (g.seat / g.unseat)
   const chill = opts.mode === 'chill';
   // chill: the map is a star system (system.js; Phex: "make chill modes map a star system")
-  const sys = chill ? buildSystem(R, rand) : null;
+  // a galaxy system is built from its plan, the same the galaxy map draws (system-plan.js)
+  const galSys = chill && opts.galaxy ? opts.galaxy.gal.systems[opts.galaxy.here] : null;
+  const sys = chill ? buildSystem(R, rand, galSys ? planOf(galSys) : null, galSys?.name ?? '') : null;
   // the galaxy: the system's zone and special change its world (zones.js); null: the plain chill world
   const play = chill && opts.galaxy ? playOf(opts.galaxy.gal.systems[opts.galaxy.here]) : null;
   const g = {

@@ -56,12 +56,43 @@ function sphere(g, x, y, r, col, t, lx, ly, o = {}) {
   }
 }
 
-export function drawSun(g, x, y, r, t) {
-  glow(g, x, y, r * 4.2, FLARE, 0.18);
-  glow(g, x, y, r * 2.2, SUN, 0.35);
+// a galaxy system's star by its kind (system-plan.js, the galaxy map's colours): core and flare colours
+const STAR_COLS = { yellow: [SUN, FLARE], red: [hex(C['mood-rose'] ?? C['mood-coral']), hex(C['mood-coral'])], blue: [hex(C['mood-sky']), hex(C['mood-peri'])],
+  pulsar: [mix(hex(C['mood-lilac']), WHITE, 0.5), hex(C['mood-lilac'])] };
+export const sunColour = (kind) => (STAR_COLS[kind] ?? STAR_COLS.yellow)[0];
+export function drawSun(g, x, y, r, t, kind = 'yellow') {
+  if (kind === 'twin') {   // two suns round each other
+    const a = t * 0.25, o = r * 0.95;
+    drawSun(g, x + Math.cos(a) * o * 0.6, y + Math.sin(a) * o * 0.6, r * 0.75, t, 'yellow');
+    drawSun(g, x - Math.cos(a) * o, y - Math.sin(a) * o, r * 0.5, t + 3, 'red');
+    return;
+  }
+  if (kind === 'hole') {   // a dark heart with a turning disc of dots, its light bent round it
+    const LIL = hex(C['mood-lilac']), ROSE = hex(C['mood-rose'] ?? C['mood-coral']);
+    glow(g, x, y, r * 4, LIL, 0.14);
+    for (let i = 0; i < 160; i++) {
+      const band = i % 4, a = i / 160 * TAU * 3 + t * (0.6 - band * 0.1), rr = r * (1.35 + band * 0.35 + 0.05 * Math.sin(i));
+      g.fillStyle = rgba(i % 3 ? ROSE : SUN, 0.35 + 0.5 * (0.5 + 0.5 * Math.sin(a * 2 + t)));
+      g.beginPath(); dotP(g, x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.42, Math.max(0.8, r * 0.035)); g.fill();
+    }
+    g.fillStyle = 'rgb(1,1,3)'; g.beginPath(); dotP(g, x, y, r); g.fill();
+    g.fillStyle = rgba(ROSE, 0.8); g.beginPath();
+    for (let i = 0; i < 36; i++) { const a = i / 36 * TAU; dotP(g, x + Math.cos(a) * r * 1.03, y + Math.sin(a) * r * 1.03, Math.max(0.8, r * 0.03)); }
+    g.fill();
+    return;
+  }
+  const [CORE, FL] = STAR_COLS[kind] ?? STAR_COLS.yellow;
+  if (kind === 'pulsar') {   // two beams of dots turning round it
+    const a = t * 1.6;
+    g.fillStyle = rgba(FL, 0.8); g.beginPath();
+    for (const sg of [1, -1]) for (let i = 1; i < 26; i++) { const l = r * (1.2 + i * 0.45); dotP(g, x + Math.cos(a) * l * sg, y + Math.sin(a) * l * sg, Math.max(1, r * 0.08 * (1 - i / 30))); }
+    g.fill();
+  }
+  glow(g, x, y, r * 4.2, FL, 0.18);
+  glow(g, x, y, r * 2.2, CORE, 0.35);
   if (r > 6) for (let k = 0; k < 5; k++) {   // flares: arcs of dots that rise and fall
     const a = k / 5 * TAU + t * 0.07, top = 1.3 + 0.25 * Math.sin(t * 0.8 + k * 2);
-    g.fillStyle = rgba(FLARE, 0.7);
+    g.fillStyle = rgba(FL, 0.7);
     g.beginPath();
     for (let j = 0; j < 10; j++) {
       const u = Math.sin(j / 9 * Math.PI), aa = a + u * 0.35, d = r + (r * top - r) * u * 1.4;
@@ -69,7 +100,7 @@ export function drawSun(g, x, y, r, t) {
     }
     g.fill();
   }
-  sphere(g, x, y, r, SUN, t, 0, 0, { self: true, flare: true, spin: 0.05 });
+  sphere(g, x, y, r, CORE, t, 0, 0, { self: true, flare: true, spin: 0.05 });
 }
 
 export function drawPlanet(g, x, y, r, t, look, lx, ly, o = {}) {
@@ -138,7 +169,10 @@ export function drawSystem(g, game, v) {
   }
   g.fill();
   // the sun
-  if (on(ox, oy, sys.sun.r * z * 4.5)) drawSun(g, ox, oy, sys.sun.r * z, t);
+  // a nebula (a galaxy system's plan): faint lilac and rose dots over the room
+  if (sys.plan?.cloud?.length) for (const [u, v, w2] of sys.plan.cloud) { const [sx, sy] = S(u * sys.R * 0.92, v * sys.R * 0.92); if (!on(sx, sy, 60)) continue;
+    g.fillStyle = rgba(w2 > 0.5 ? LOOK.lilac : LOOK.rose, 0.08 + 0.06 * Math.sin(t * 0.5 + u * 9)); g.beginPath(); dotP(g, sx, sy, Math.max(2, 260 * z * (0.5 + w2))); g.fill(); }
+  if (on(ox, oy, sys.sun.r * z * 12)) drawSun(g, ox, oy, sys.sun.r * z, t, sys.sun.kind);
   // planets, moons, the comet
   sys.bodies.forEach((o, i) => {
     const p = sys.at(i), [sx, sy] = S(p.x, p.y), r = o.r * z;
@@ -161,8 +195,9 @@ export function drawSystemMini(c, game, X, Y, s, k) {
   const dot = (x, y, rad, col, a = 1) => { c.globalAlpha = a; c.fillStyle = rgba(col); c.beginPath(); c.arc(x, y, rad * k, 0, TAU); c.fill(); };
   const rr = sys.belt.mid * s * k, n = Math.max(24, Math.round(rr / k * 1.2));
   for (let i = 0; i < n; i++) { const a = i / n * TAU; dot(X(0) + Math.cos(a) * rr, Y(0) + Math.sin(a) * rr, 0.6, [190, 170, 130], 0.6); }
-  c.shadowColor = rgba(SUN); c.shadowBlur = 6 * k;
-  dot(X(0), Y(0), Math.max(2.4, sys.sun.r * s), SUN, 1);
+  const sc = sys.sun.kind === 'hole' ? hex(C['mood-lilac']) : sunColour(sys.sun.kind);
+  c.shadowColor = rgba(sc); c.shadowBlur = 6 * k;
+  dot(X(0), Y(0), Math.max(2.4, sys.sun.r * s), sys.sun.kind === 'hole' ? [1, 1, 3] : sc, 1);
   c.shadowBlur = 0;
   sys.bodies.forEach((o, i) => {
     if (o.kind === 'moon') return;
