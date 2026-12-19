@@ -104,6 +104,9 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   mirrored map with lanes, anchors and the rift, a phone in play with the
   front strip, anchor and HQ states, builds, the Setup tab
   ([../lms/rift-breach.md](../lms/rift-breach.md)). Not built yet.
+  [rift-breach-maps.jpg](lms/rift-breach-maps.jpg): four drawn maps, the HQ
+  section, a fork and the rift close up, three battles (bridge, teleport,
+  breach).
 - [battles.jpg](lms/battles.jpg): battle animations (missiles, energy
   lances, hex shields, siege), each monster's attack, chill boss fights with
   phases and family, and who each monster calls (Phex: "fine do it").
