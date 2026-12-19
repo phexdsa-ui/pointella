@@ -121,23 +121,33 @@ is not quoted is a **choice**.
 - **choice**, your mothership standing in the ring counts as holding it: it
   stops the enemy filling the ring, but does not fill it itself (only fleets
   take anchors, as Phex said).
-- **choice, open (the main question for Phex)**: **linked anchors.** An
-  anchor counts for you while it is **linked**: joined to your HQ through
-  anchors you hold, along the lanes (the one before it in its lane, or
-  across a fork, never through a ridge). You may take any anchor, linked or not, but a **cut off**
-  one (a deep raid) gives no teleport and does not grow (below) until the line reaches
-  it again. That keeps the fight linear (a front line moving across), and a
-  raid still cuts the enemy's line behind it. The other way would be "any
-  anchor you hold counts", which makes it a race of raids.
+- **Phex** (on the plan): "any anchor counts. new anchors must connect to an
+  anchor but later on that may not be HQ anymore. even cut ones can be used
+  to connect new ones. but I would give some penalty so cutting is
+  beneficial". So:
+  - **Every anchor you hold counts**: teleport spot, levels, the end count.
+  - **A new anchor must connect**: you can only start filling an anchor's
+    ring if it is next to one you hold, along the lanes (the one before or
+    after it in its lane, or across a fork; never through a ridge), or next
+    to your HQ section. The anchor it connects to may itself be cut off.
+  - **Cut off** = no longer joined to your HQ through anchors you hold. It
+    still counts and still connects new ones, with a **penalty**
+    (**choice**, my reading): while cut off it does not grow, its level
+    gives nothing (no slower take, no turret, no mending, no ships), and a
+    teleport to it takes 50% longer. Joined up again, all comes back at the
+    level it has. So cutting the enemy's line weakens everything behind
+    the cut, without taking it away.
 - An anchor shows: neutral (grey ring), filling (a ring of dots in the
-  taker's colour with the seconds left), contested (⚠), yours and linked
-  (team colour, teleport lit), yours and cut off (dim, a dotted outer ring).
+  taker's colour with the seconds left), contested (⚠), yours (team
+  colour, its level dots), yours and cut off (dim level dots, a dotted outer
+  ring), and an anchor you can't start yet (not next to one of yours) has no
+  glow for you.
 
 ## Motherships and teleport
 
 - **Phex**: motherships teleport to anchors their team holds.
 - **choice**: in Rift Breach a mothership may teleport only to **its HQ
-  section** or into the ring of a **linked anchor its team holds**, nowhere
+  section** or into the ring of **any anchor its team holds**, nowhere
   else. **60 s** to recharge after it lands (Battle 90 s: here it is the
   only way forward). No teleport to a contested anchor.
 - **Phex**: "teleportations must take time as of the rift disturbances.
@@ -179,7 +189,7 @@ is not quoted is a **choice**.
 - **choice**: the HQ sits in the middle of its HQ section, a big hexagon
   with a sky shield of dots. It is **shielded** while its team holds all of
   its own outer column (column 1 for the left team). Once the enemy holds
-  one of those anchors **and it is linked** for them, the shield breaks:
+  one of those anchors, the shield breaks:
   **breached** (rose, broken dots).
 - **choice**, taking it: like an anchor but slow: **60 s** of fleets in its
   ring with nobody of its team there (each more fleet +25%, up to twice as
@@ -190,8 +200,8 @@ is not quoted is a **choice**.
 ## Match length and the end
 
 - **choice**: **20 min** at 10 a team (15 min at 5, 25 min at 25).
-- **choice**, when the clock ends: the team holding more **linked**
-  anchors wins; equal, then **2 min of overtime** with anchors taking half
+- **choice**, when the clock ends: the team holding more anchors wins (a
+  cut off one counts too); equal, then **2 min of overtime** with anchors taking half
   the time; still equal, the team that held more anchor-seconds over the
   match wins.
 - **choice**: ship kills still score points, shown at the end, but don't
@@ -220,7 +230,7 @@ is not quoted is a **choice**.
   fast retakes are advantageous". So: **no resources, no bank, nothing to
   build.** An anchor gets stronger the longer one team holds it, and a team
   that takes back a lost anchor quickly faces a weak one.
-- **choice**, the levels (held and linked, counted from the take):
+- **choice**, the levels (held and not cut off, counted from the take):
 
 | Level | After | What it gives its holder |
 | --- | --- | --- |
@@ -230,8 +240,8 @@ is not quoted is a **choice**.
 | 3 | 5 min | your fleets in its ring mend 1 ship every 5 s; +10 ships a minute to your team's reserve |
 
 - **choice**: a taken anchor starts again at **level 0** for its new holder,
-  so its old levels are gone. A cut off anchor stops growing (it keeps its
-  level). A contested anchor keeps growing.
+  so its old levels are gone. A cut off anchor stops growing and its level
+  does nothing until it is joined up again (above). A contested anchor keeps growing.
 - **choice**, the fast retake: if the team that lost an anchor takes it back
   within **60 s**, it gets its old level back, less one. A quick answer to a
   raid is worth more than a slow one, and an anchor that has changed hands
@@ -266,16 +276,17 @@ is not quoted is a **choice**.
 ## Bots
 
 - **choice**: every bot keeps to a lane (spread evenly over the lanes).
-  It sends fleets to the nearest anchor in its lane it can link, keeps one
+  It sends fleets to the nearest anchor in its lane it can connect to,
+  goes for an anchor that cuts the enemy's line when one is close, keeps one
   fleet back when an anchor of its team behind it is being taken, teleports
-  its mothership to the newest linked anchor in its lane when its recharge is
+  its mothership to the newest anchor in its lane when its recharge is
   up, goes back first for a lost anchor of a high level (the fast retake),
   and once the enemy HQ is breached sends everything there.
 
 ## How it would be built (once Phex says go)
 
 1. Rules: `games/lms/rift.js` (no DOM): the band and its lanes, ridges and
-   rift (walls in the path grid), anchors and their rings, linking, the
+   rift (walls in the path grid), anchors and their rings, connecting and cut off, the
    capture tick, the HQ and its shield, the end. Hooks in `rules.js`:
    `mode: 'rift'` in `newGame`, two teams, the teleport check, the beaten
    mothership coming back, the end of the match. Randomness only from
@@ -290,19 +301,21 @@ is not quoted is a **choice**.
 
 Tests (one page, `tests/test-lms-rift.html`): the map is mirrored; fleets in
 a ring take an anchor in 12 s and faster with more; an enemy in the ring
-stops it; a cut off anchor gives no teleport and does not grow; levels come at
+stops it; an anchor not next to one of yours can't be started; a cut off
+anchor still counts and connects, does not grow, its level does nothing and
+a teleport to it takes 50% longer; levels come at
 90 s, 3 min and 5 min and reset on a take; a retake within 60 s gives the
 old level less one; teleport only to
-linked anchors and the HQ section, taking 6 s + 1 s a 1,000 (+50% through
+your anchors and the HQ section, taking 6 s + 1 s a 1,000 (+50% through
 the rift), hit at either end at half; the HQ shield breaks when the outer column
 falls and comes back when it is retaken; taking the HQ ends the match; the
-clock's end picks the team with more linked anchors; save and load keep it
+clock's end picks the team with more anchors; save and load keep it
 all; taps on the front strip and on an anchor to teleport. Plus the HUD page
 for the strip, and a long bot run on Phex's PC (bots finish a match).
 
 ## Open for Phex
 
-- Linked anchors (front line) or any anchor counts.
+- The penalty for a cut off anchor (no growth, level off, slower teleport).
 - Anchor levels: when they come, what each gives, the 60 s fast retake.
 - Map variety: what is drawn each match (above), mirrored left to right.
 - Forks: 1 or 2 a half, each joining two lanes; lanes also meet at the HQ.
