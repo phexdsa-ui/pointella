@@ -163,9 +163,16 @@ main's dev server. Next: step 4, the core.
   energy: 20 plus 600 per galaxy unit of the lane, 33 to 134 (**choice**).
   Every start message says which, so the page and the server agree.
 - **How you get in**: the page with `?galaxy` and a server joins the galaxy
-  at once (`{ t: 'galaxy' }`); on the published page `?galaxy` uses main's
-  dev server (the released one had no galaxy before 2026-12-19; still the dev one). With no server (`?test`)
-  it stays offline as in step 1.
+  at once (`{ t: 'galaxy' }`). With no server (`?test`) it stays offline as
+  in step 1.
+- **The galaxy is chill mode** (Phex, card 2026-12-19: "Galaxy on for
+  chill"): with a server, Chill on the start screen, Chill world on the
+  Online tab and the `?chill` link (👤's share link) all open the page with
+  `?galaxy`, in the app too. With no server (offline, test pages) Chill is
+  still a chill world of your own. The released game and the app play the
+  galaxy on the live server; main's preview page (the site outside `/lms/`)
+  on the dev server, with main's code (`galaxyServer`, **choice**). The
+  server's old one-world chill match is still there but nothing leads to it.
 - **Where you land**: the system you were last in, else your arm's home. A
   newcomer joins the team with the fewest people in the galaxy (**choice**)
   and keeps it in every system (one arm per team, **Phex**).

@@ -41,6 +41,8 @@ import { createGalaxyView } from './galaxy-view.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
 
 const q = new URLSearchParams(location.search);
+// Phex 2026-12-19 (card): "Galaxy on for chill": the chill link (?chill) opens the galaxy, online with everyone
+if (q.has('chill')) { q.delete('chill'); q.set('galaxy', ''); }
 const TEST = q.has('test');
 const SETUP = !TEST || q.has('setup');
 const $ = (id) => document.getElementById(id);
@@ -879,7 +881,15 @@ TEAM_PRESETS.forEach((n, i) => {
   $('teamPresets').appendChild(b);
 });
 // Battle or Chill
-for (const b of $('modePicks').children) b.addEventListener('click', () => setGameMode(b.dataset.mode));
+// Chill with a server: the galaxy (Phex's card, "Galaxy on for chill"); with none (offline, tests) a chill world of your own
+for (const b of $('modePicks').children) b.addEventListener('click', () => (b.dataset.mode === 'chill' && SERVER && !galaxy ? toGalaxy() : setGameMode(b.dataset.mode)));
+// the same page with ?galaxy, in the app too (it stays on appassets); ?test, ?dev and ?server come along
+function toGalaxy() {
+  const u = new URL(location.href), keep = ['test', 'dev', 'server'];
+  for (const k of [...u.searchParams.keys()]) if (!keep.includes(k)) u.searchParams.delete(k);
+  u.searchParams.set('galaxy', '');
+  location.href = u.href.replace('galaxy=', 'galaxy');
+}
 function setGameMode(gm) {
   if (gm === gameMode) return;
   const picks = g.P(ME).fleets.map((f) => [f.type, f.flag]);
@@ -1253,11 +1263,14 @@ showFull();
 // ---------- online (net.js, server/lms) ----------
 const SERVER_URL = 'wss://pointella-lms.onrender.com/lms';   // Render's free plan: asleep after 15 minutes with nobody on, then about a minute to wake
 const DEV_URL = 'wss://pointella-lms-dev.onrender.com/lms';
+// the galaxy's server: main's preview page (on the site, not the released /lms/) plays on the dev server with main's
+// code; the released game and the app on the live server, which runs the same code as they do (choice)
+const galaxyServer = (host = location.host, path = location.pathname) => (/github\.io$/.test(host) && !/\/lms\/games\//.test(path) ? DEV_URL : SERVER_URL);
 const SERVER = (() => {
   const asked = q.get('server');
   if (asked) { try { return /^wss?:$/.test(new URL(asked).protocol) ? asked : ''; } catch { return ''; } }
-  // ?galaxy: main's dev server, the released one has no galaxy yet
-  return q.has('online') && location.host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/lms` : q.has('dev') ? DEV_URL : TEST ? '' : q.has('galaxy') ? DEV_URL : SERVER_URL;
+  // ?galaxy (and ?chill, now the galaxy): galaxyServer above
+  return q.has('online') && location.host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/lms` : q.has('dev') ? DEV_URL : TEST ? '' : q.has('galaxy') ? galaxyServer() : SERVER_URL;
 })();
 // the newest version, not the released one: say so
 $('devMark').hidden = !(SERVER && new URL(SERVER).host === new URL(DEV_URL).host);
@@ -1354,7 +1367,7 @@ for (const n of TEAM_PRESETS.filter((n) => n < 100)) {
 function showSizes() { for (const b of $('netSizes').children) b.classList.toggle('on', Number(b.dataset.n) === netSize); }
 showSizes();
 $('netQuick').addEventListener('click', () => conn?.quick(netName(), netSize));
-$('netChill').addEventListener('click', () => conn?.chill?.(netName()));
+$('netChill').addEventListener('click', () => (galaxy ? conn?.galaxy?.(netName()) : toGalaxy()));   // the chill world is the galaxy now
 $('netMake').addEventListener('click', () => conn?.make(netName(), netSize));
 const joinCode = () => { const code = $('netCode').value.trim(); if (code.length === 4) conn?.join(netName(), { code }); else netSay('A room code has 4 letters'); };
 $('netJoin').addEventListener('click', joinCode);
@@ -1596,7 +1609,7 @@ if (q.has('galaxy')) {
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { gauges, hud, hudAudit, hint,
+  window.__lms = { gauges, hud, hudAudit, hint, galaxyServer,
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

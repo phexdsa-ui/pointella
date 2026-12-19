@@ -101,34 +101,26 @@ try {
     fr.remove();
   }
 
-  section('online: straight into the chill world');
+  section('online: straight into the galaxy (Phex, card: "Galaxy on for chill")');
   {
     const ann = other('Ann');
     localStorage.setItem('lms.name', 'Bea');
     const fr = await open('&chill&server=ws://game.test/lms'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
-    await until(() => L.net && L.running, 8000);
-    const world = lobby.matches.find((m) => m.chill)?.g;
-    check('?chill joins the chill world as soon as the server answers: no menu, no tap', L.net?.mode === 'chill' && L.running && !!world && $('start').hidden);
+    await until(() => L.net && L.running && L.net.sys != null, 8000);
+    const world = lobby.matches.find((m) => m.sys === L.net.sys && !m.done)?.g;
+    check('?chill joins the galaxy as soon as the server answers: no menu, no tap, at your arm\'s home', L.net?.mode === 'chill' && L.running && !!world && $('start').hidden && L.net.sys === L.net.gal.homes[world.P(L.ME).team]);
+    check('…with the galaxy\'s map and 🌌', !!d.getElementById('cam-galaxy') && !!L.galView);
     check('with the name you had', L.g.P(L.ME).name === 'Bea' && world.P(L.ME).name === 'Bea');
-    check('with whoever is there', world.players.filter((p) => !p.away).length === 2 && L.g.P(ann.pid).away === false);
+    const old = lobby.matches.find((m) => m.chill && m.sys == null);
+    check('…not the old one-world chill (where Ann still is)', !!old && !old.g.players.some((p) => p.name === 'Bea' && !p.away));
     await tap($('cam-me'));
     $('meName').value = 'Bee';
     $('meName').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    await until(() => world.P(L.ME).name === 'Bee' && ann.seat?.name === 'Bee' && L.g.P(L.ME).name === 'Bee', 3000);
-    check('a new name from 👤 reaches the server, the others there and your own page', world.P(L.ME).name === 'Bee' && ann.seat?.name === 'Bee' && L.g.P(L.ME).name === 'Bee', `${world.P(L.ME).name} ${ann.seat?.name} ${L.g.P(L.ME).name}`);
+    await until(() => world.P(L.ME).name === 'Bee' && L.g.P(L.ME).name === 'Bee', 3000);
+    check('a new name from 👤 reaches the server and your own page', world.P(L.ME).name === 'Bee' && L.g.P(L.ME).name === 'Bee', `${world.P(L.ME).name} ${L.g.P(L.ME).name}`);
     check('…and your page stays the same as the server', await until(() => !L.net.rep.wrong, 2000));
-    fr.remove();
-  }
-  section('online: a full chill world grows (Phex: "chill mode has no player limit")');
-  {
-    const world = lobby.matches.find((m) => m.chill).g, n0 = world.players.length;
-    for (let i = world.players.filter((p) => !p.away).length; i < n0; i++) other(`C${i}`);
-    check(`every one of the ${n0} seats is taken`, world.players.every((p) => !p.away));
-    localStorage.removeItem('lms.token.game.test');   // a new phone, not the one before
-    const fr = await open('&chill&server=ws://game.test/lms'), L = fr.contentWindow.__lms;
-    await until(() => L.net && L.running, 8000);
-    check('one more comes in: the world adds a seat for them', world.players.length === n0 + 1 && L.ME === n0 && !world.P(n0).away);
-    check('…and their page has the grown world and stays the same as the server', L.g.players.length === n0 + 1 && await until(() => L.net.rep.n > 40 && !L.net.rep.wrong, 4000));
+    const link = new URL($('meShare').dataset.link);
+    check('👤\'s link is still ?chill (it opens the galaxy)', link.searchParams.has('chill') && !link.searchParams.has('test'), link.href);
     fr.remove();
   }
   section('no server: ?match opens the Setup at that size');

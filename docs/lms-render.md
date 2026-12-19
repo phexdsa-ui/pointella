@@ -11,7 +11,7 @@ nothing for them.
 | Game page | `live` | `https://phexdsa-ui.github.io/pointella/lms/`; the old link, `games/lms.html`, sends players there |
 | App | `live` | release `lms` (`pointella-lms.apk`) |
 | Dev server | `main` | `pointella-lms-dev` on Render, with its own page: `https://pointella-lms-dev.onrender.com/`, marked DEV |
-| Newest page | `main` | `games/lms.html?dev` (plays on the dev server), `games/lms.html?galaxy` (the galaxy preview), and the test pages |
+| Newest page | `main` | `games/lms.html?dev` (plays on the dev server), `games/lms.html?galaxy` (the galaxy on the dev server; the released game's Chill opens the galaxy on the live server), and the test pages |
 
 Which one you have: the start screen shows the version (Phex: "lets add a
 version number visible on the start screen. also for prebuilds the build
