@@ -134,5 +134,6 @@ in the pull request that closes it.
 - Last Man Standing galaxy side board in pictures (built-page style, minimap hidden on the galaxy map): not tried on a phone; the monster, pirate and wall icon drawings are choices for Phex.
 - Last Man Standing galaxy core (step 4a): ancient structure costs, repair times (gate 6 h, not the plan's days) and effects are choices for Phex; no team battles, relic parts, fortresses, Heart, threat or vault yet; not tried on a phone.
 - Last Man Standing build ranges (turret, bastion, drill shown while placing) and the build ring's moving spot and ✕: not tried on a phone; the auto zoom out, the dimmer rings of your own others and a drag folding the ring with 🛠 still on are choices for Phex.
-- Last Man Standing 🏗 built overview ([lms/built.md](lms/built.md)): a plan and mock (fifth version, Phex: "looks good"), not built yet; two small questions open there.
+- Icons ([icons.md](icons.md)): the game's one list is a draft (116 icons, also for text and tabs, resources as icon + colour in every text); not in code yet (drawings, inline icons, `.pt-tab` / `.pt-key`, emoji swapped out).
+- Last Man Standing 🏗 built overview ([lms/built.md](lms/built.md)): a plan and mock (fifth version, Phex: "looks good", all questions answered), not built yet; waiting on Phex's go.
 - Last Man Standing galaxy system insides: star sizes, planet sizes and laps, where lairs and items go, and the thin main belt everywhere are choices for Phex; the twin suns and pulsar are drawn only (no own rules); not tried on a phone.

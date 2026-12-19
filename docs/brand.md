@@ -27,8 +27,12 @@ Every control should look like it could be one of the face's own dots.
    page. (Phex 2026-12-17, after being asked if the sun could shine red and
    after the projects page's colour-cycling faces were turned blue: the line
    was read too widely.)
-2. **Everything you tap is round.** Use discs and pills. Only surfaces you
-   read (panels, dialogs, cards) have corners, and those are big (`--radius-lg`).
+2. **Everything you tap is round, except tabs and keys.** Use discs and
+   pills. Only surfaces you read (panels, dialogs, cards) have corners, and
+   those are big (`--radius-lg`). Where a page picks between views or offers
+   actions on a thing, use **tabs** and **keys** (below), not pills. (Phex
+   2026-12-19: "high quality buttons and no pills but serious tab design",
+   then "yes in brand".)
 3. **Dots, not lines.** Dividers are rows of dots (`.pt-dotline`), drag grips
    are dot grids (`.pt-grip`), and the focus ring is dotted. Don't use solid
    rules or square checkboxes.
@@ -37,6 +41,9 @@ Every control should look like it could be one of the face's own dots.
    below it.
 5. **Small over other apps.** Anything floating over a game takes as little
    room as it can and can be dragged away.
+6. **Icons and numbers, not words.** A control shows a coloured icon from
+   [icons.md](icons.md) and a number; sentences go in a sideboard or panel
+   you open. (Phex 2026-12-19: "lesser texts. icons. numbers only".)
 
 ## Voice
 
@@ -134,6 +141,9 @@ games, apps or brands: write "this game" or "the helper app" instead.
 | Setup row | `.pt-row` | An emoji, a title, one line of `ink-muted`, and a switch or a status on the right. |
 | Divider | `.pt-dotline` | A row of dots. |
 | Tag | `.pt-tag` (`.pt-grad` in games) | Small Bungee caps. |
+| Tab | `.pt-tab` (to build) | Side by side over a `--rim-strong` rule, top corners cut (9 px), an icon and a count in a small box. The open tab is taller, lighter (night-600 into night-700), joins the panel under it, and a row of glowing blue dots runs along its top edge. |
+| Key | `.pt-key` (`.main`, `.danger`; to build) | 14 px corners (12 px when 40 px square), lit top edge, darker bottom lip, `--rim-strong` rim, a coloured icon and a number (its cost or effect). The main key is filled in the face's blue and glows; a key that destroys has a red rim. 62 px high in an action row, 42 px elsewhere. |
+| Icon | `dotIcon` (`games/lms/icons.js`) | In the game only from [icons.md](icons.md), by key: two to four coloured parts drawn in dots, on controls, tabs and inline in text. Resources in any text: icon + number in the resource colour. No emoji or glyphs. |
 
 The whole set is shown live in the design system page "Pointella brand
 design" (Phex's claude.ai artifacts).
@@ -179,6 +189,8 @@ below and reuse it; how the controls are put together is in
 | IG event helper | A page on the brand | `ig/event.html` |
 | Android app | Colours, type, discs, toasts, the Setup screen | `Brand.java`, `BrandToast.java`, `Toasts` (above) |
 | Projects site (other repo, `phexdsa-ui.github.io`) | The projects overview page, on the brand | that repo |
+| Icons (Last Man Standing) | The game's one icon list: key, colours, use, in text and tabs too | [icons.md](icons.md), `games/lms/icons.js` |
+| Tabs and keys | Cut-corner tabs with a lit dot edge, keys with icon and number (first on the 🏗 page) | [lms/built.md](lms/built.md), mock in [mocks/lms/built-overview.jpg](mocks/lms/built-overview.jpg) |
 | Mock-ups | The boards Phex picked from, per subject | [mocks/README.md](mocks/README.md) |
 
 A new project with its own Pointella-style pieces gets a row here in the same
@@ -189,7 +201,10 @@ pull request.
 - Link `ui/brand.css` (or call `addBrandStyle()`) and use its variables and
   classes. Don't add new hex colours to a page.
 - Use Fredoka for text and Bungee only for titles, numbers and tags.
-- Everything tappable is a disc or a pill, at least 40 px.
+- Everything tappable is a disc or a pill, at least 40 px; picking a view is
+  tabs, actions on a thing are keys.
+- Icons come from [icons.md](icons.md); a control shows icon and number, not
+  a sentence.
 - Use dots instead of lines. Keep one primary per view. Use the gradient
   only in games.
 - Over another app: keep it small, make it draggable, and use `--lift`.

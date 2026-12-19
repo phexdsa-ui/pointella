@@ -138,9 +138,10 @@ page uses no pills (all **choices** in the mock, for Phex to see):
   "+40 ore"). The main action is filled in the face's blue and glows; Take
   down has a red rim. 62 px high in the action row, 42 px with the icon
   beside the word elsewhere.
-- This goes against brand.md's "everything you tap is round" for this page;
-  if Phex wants it for the whole game, brand.md and ui-patterns.md get a
-  tab and a key shape (**open**).
+- **Phex**: "and yes in brand". Tabs and keys are now brand-wide shapes:
+  [brand.md](../brand.md) (principle 2, Components) and
+  [ui-patterns.md](../ui-patterns.md) (shapes 6 and 7). Their icons come
+  from the one list, [icons.md](../icons.md).
 
 ## Watch live
 
@@ -204,10 +205,12 @@ page's big model turns live; the rows show still pictures drawn once
   your team's; watch-only seats refuse commands.
 - 🏗 is a HUD part: a line in `HUD_PARTS` and `tests/test-lms-hud.html`.
 
-## Still open for Phex
+## Answered
 
-1. May you take down a teammate's structure? (The draft: only your own.)
-2. Tabs and keys for this page only, or for the whole game (brand.md)?
+- Take down: **Phex**: "own structure can be taken down yes". Only the one
+  who built it sees the Take down key; on a teammate's structure it is not
+  shown.
+- Tabs and keys: **Phex**: "yes in brand" (above).
 
 ## Building it (when Phex says go)
 
