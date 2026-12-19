@@ -21,7 +21,7 @@
 <script type="module">
 import { createChecks, wait, until, tap, keepStorage, frameErrors } from './test-touch.js';
 import * as THREE from 'three';
-import { FX_THEMES, FX_HOOKS, FX_FIRST, printCentres, createDiceFx, faceNumber } from '../games/dice-fx.js';
+import { FX_THEMES, FX_HOOKS, FX_FIRST, printCentres, createDiceFx, faceNumber, fxUniformValues } from '../games/dice-fx.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -89,7 +89,7 @@ try {
   {
     // Phex's dice app (android/dice) copies only the files it names: one left out and the table does not start there
     const html = await (await fetch('../games/dice.html')).text(), gradle = await (await fetch('../android/dice/build.gradle.kts')).text();
-    const files = [...html.matchAll(/from '\.\/([\w-]+\.js)'/g)].map((m) => 'games/' + m[1]);
+    const files = [...html.matchAll(/from '\.\/([\w-]+\.js)(?:\?v=\d+)?'/g)].map((m) => 'games/' + m[1]);
     const missing = files.filter((f) => !gradle.includes(`"${f}"`));
     check('every games/*.js the table imports is in the dice app', files.length >= 4 && missing.length === 0, missing.join(', ') || files.join(', '));
   }
@@ -200,6 +200,54 @@ try {
     }
     check('each of the 13 dresses the dice with its own shader number', bad.length === 0, bad.join(', '));
     check('no errors in the dice page (the shader compiles for every look)', frameErrors(frame).length === 0 && !win().__diceErr, frameErrors(frame)[0] || win().__diceErr);
+  }
+  section('Numbers stay readable once a die rests');
+  {
+    // Phex 2026-12-17: Magnet fluid, Swarm, Ghost and Watching eyes were "too hard to read" on the tower table.
+    // One print dot (part of a number) drawn by the table's own dot shader, read back from the picture:
+    // at rest it must sit and shine like a plain dot die's print; while the die lands the look still plays.
+    const mat = dots(D().dice.find((d) => !d.aside)).material, S = 128;
+    const cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const rr = new THREE.WebGLRenderer({ canvas: cv, preserveDrawingBuffer: true }); rr.setPixelRatio(1); rr.setSize(S, S, false);
+    const cam = new THREE.PerspectiveCamera(30, 1, .1, 10); cam.position.set(0, 0, 3); cam.lookAt(0, 0, 0);
+    const geo = new THREE.BufferGeometry(), at = (n, v) => geo.setAttribute(n, new THREE.Float32BufferAttribute(v, v.length));
+    // a dot a little off the middle of its print, facing the camera
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([.1, 0, 0], 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1], 3));
+    geo.setAttribute('aColor', new THREE.Float32BufferAttribute([1, 1, 1], 3)); geo.setAttribute('aCen', new THREE.Float32BufferAttribute([0, 0, 0], 3));
+    at('aSize', [.05]); at('aPhase', [.3]); at('aSpark', [0]); at('aKind', [2]); at('aCR', [.25]);
+    const sm = new THREE.ShaderMaterial({ vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uTime: { value: 0 }, uPulse: { value: 9 }, uScale: { value: S / (2 * Math.tan(15 * Math.PI / 180)) }, uFx: { value: 0 }, ...fxUniformValues(THREE) } });
+    const u = sm.uniforms; u.uUp.value.set(0, 0, 1); u.uBack.value.set(0, 1, 0); u.uR.value = 1;
+    const scene = new THREE.Scene(); scene.add(new THREE.Points(geo, sm));
+    const px = new Uint8Array(S * S * 4), gl = rr.getContext();
+    function look(fx, { land = 99, roll = 0, time = 0 } = {}) {
+      u.uFx.value = fx; u.uLand.value = land; u.uRoll.value = roll; u.uTime.value = time;
+      rr.setClearColor(0x000000, 1); rr.render(scene, cam); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let w = 0, x = 0, y = 0, r = 0, g = 0, b = 0;
+      for (let i = 0; i < S * S; i++) { const R = px[i * 4], G = px[i * 4 + 1], B = px[i * 4 + 2], l = R + G + B; if (!l) continue; w += l; x += (i % S) * l; y += Math.floor(i / S) * l; r += R; g += G; b += B; }
+      return w ? { x: x / w, y: y / w, light: w, col: [r, g, b].map((c) => c / Math.max(r, g, b)) } : { x: -99, y: -99, light: 0, col: [0, 0, 0] };
+    }
+    const plain = look(0), fmt = (m) => `at ${m.x.toFixed(1)},${m.y.toFixed(1)} light ${Math.round(m.light)} colour ${m.col.map((c) => c.toFixed(2))}`;
+    check('a plain print dot shows (the read-back works)', plain.light > 0, fmt(plain));
+    for (const id of ['ferro', 'swarm', 'ghost', 'eyes']) {
+      const x = FX_THEMES.find((q) => q.id === id), bad = [];
+      for (const time of [0, 1.3, 4.1]) {
+        const m = look(x.fx, { time });
+        if (Math.hypot(m.x - plain.x, m.y - plain.y) > .75) bad.push(`t ${time}: moved, ${fmt(m)}`);
+        else if (m.light < plain.light * .85) bad.push(`t ${time}: dim, ${fmt(m)}`);
+        else if (m.col.some((c, i) => Math.abs(c - plain.col[i]) > .12)) bad.push(`t ${time}: tinted, ${fmt(m)}`);
+      }
+      check(`${x.name}: at rest a number sits still, as bright and plain as on a Pointella Dots die`, bad.length === 0, bad.join('; ') || fmt(plain));
+    }
+    const fe = FX_THEMES.find((q) => q.id === 'ferro').fx, landing = look(fe, { land: .3, time: .5 });
+    check('Magnet fluid: while it lands its numbers still grow spikes (the look is kept)',
+      Math.hypot(landing.x - plain.x, landing.y - plain.y) > .75 || landing.col.some((c, i) => Math.abs(c - plain.col[i]) > .12), fmt(landing));
+    const ey = FX_THEMES.find((q) => q.id === 'eyes').fx, flying = look(ey, { land: -1, roll: 1, time: .5 });
+    check('Watching eyes: in the air its prints are still eyes (grey with a blue pupil, not plain)', flying.col.some((c, i) => Math.abs(c - plain.col[i]) > .12), fmt(flying));
+    const gh = FX_THEMES.find((q) => q.id === 'ghost'), sw = FX_THEMES.find((q) => q.id === 'swarm');
+    const lum = (h) => { const c = new THREE.Color(h); return .2126 * c.r + .7152 * c.g + .0722 * c.b; };
+    check('Ghost and Swarm print their numbers in a light colour', lum(gh.lite) > .6 && lum(sw.lite) > .6, `${gh.lite} ${sw.lite}`);
+    rr.dispose(); sm.dispose(); geo.dispose();
   }
 } catch (err) {
   check('the test itself ran to the end', false, err?.stack ?? String(err));

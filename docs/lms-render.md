@@ -11,7 +11,20 @@ nothing for them.
 | Game page | `live` | `https://phexdsa-ui.github.io/pointella/lms/`; the old link, `games/lms.html`, sends players there |
 | App | `live` | release `lms` (`pointella-lms.apk`) |
 | Dev server | `main` | `pointella-lms-dev` on Render, with its own page: `https://pointella-lms-dev.onrender.com/`, marked DEV |
-| Newest page | `main` | `games/lms.html?dev` (plays on the dev server), and the test pages |
+| Newest page | `main` | `games/lms.html?dev` (plays on the dev server), `games/lms.html?galaxy` (the galaxy preview), and the test pages |
+
+Which one you have: the start screen shows the version (Phex: "lets add a
+version number visible on the start screen. also for prebuilds the build
+number"). The released game says `v<game version> · build <N>`; main's page
+says `Preview · v<game version> · build <N> · <commit> · <time>` in amber; a
+copy with no stamp (the app, a local checkout) says `local copy`. The build is
+`version.js`, stamped by the Pages workflow and fetched fresh each time.
+The galaxy view (no start screen) draws the same line in two short lines
+under the minimap, right-aligned, clear of the skills and the chat (it was
+behind them on Phex's phone).
+A page from an old cached copy shows **Old files · reload** beside the version
+and in the game's top bar
+([fresh-files.md](fresh-files.md)); the released game gets it with the next release.
 
 **A release** is a pull request from `main` to `live`; Phex merges it. Server,
 page and app then update by themselves within a few minutes. `live` takes
@@ -26,6 +39,12 @@ a server that doesn't know its match hands over its copy; the newest copy is
 played on, with the same seats, after about 2 seconds. After a crash up to 20
 seconds of play are lost. There is no database, and it works between hosts
 with the same key (Render to Oracle). How: the top of `server/lms/match.js`.
+
+The chill galaxy (`docs/lms/galaxy.md`) is kept the same way: phones hold a
+sealed copy of the whole galaxy (sleeping systems' records, where everybody
+is), and a server that knows less asks the first phone that has a newer one.
+`GALAXY_SEED` (default 1, 0: none) and `EXPLORE` (`0`: jumps only along lanes,
+for energy; the default is Phex's exploration phase) are optional env vars.
 
 A match can't go on when:
 

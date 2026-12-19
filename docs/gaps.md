@@ -6,12 +6,20 @@ in the pull request that closes it.
 
 ## Waiting on Phex
 
+- Characters in dots ([characters.md](characters.md)): confirm the choices
+  marked there (line lengths, bake density, the voice's pitch). Not yet seen
+  on a phone (frame time with 220 000 dots, the voice, the microphone). The
+  baked heroine and hero add about 10 MB to the APK.
 - Last Man Standing chill mode: confirm my numbers and readings (4x health, 2.5x damage,
   twice the monsters, a treasure for everyone who fought, which skills stay) in
   [lms/rules.md](lms/rules.md#chill-mode). Online drop-in waits on the server side.
 - Last Man Standing star system: confirm the choices in
   [lms/star-system.md](lms/star-system.md) (sizes, laps, what each planet
   holds, the belt's two bands and 5 s steps, planets not being walls).
+- Last Man Standing galaxy: confirm the choices in
+  [lms/galaxy.md](lms/galaxy.md) (arm shape, zone distances, how lanes are
+  laid, homes, the variety tables). Step 1 is offline behind `?galaxy` and
+  not yet seen on a phone (pinch, size of the dots); steps 2 to 6 to build.
 - Last Man Standing economy: confirm the choices in
   [lms/economy.md](lms/economy.md) (what sits where, holds, rates, the
   teleport's price, the energy trickle, who pays for what, every
@@ -32,6 +40,21 @@ in the pull request that closes it.
   Pages Source to GitHub Actions in the repository settings.
 
 ## Not tried on a phone yet
+
+- Last Man Standing HUD after the chat's keyboard ([lms/hud.md](lms/hud.md#the-keyboard)): the relayout that
+  should stop the HUD staying cut off at half height on phone Firefox is checked headless only, by playing
+  the stuck height.
+- `test-lms-online` after PRs 192 and 211 (frame pinned on screen, waits made for a slow phone):
+  97 checks pass headless and on Phex's PC; not yet rerun on the phone (expect 97, all passed).
+- Fresh files ([fresh-files.md](fresh-files.md)): the stamped site and the
+  Old files · reload pill checked headless only; to see on the phone after
+  the first stamped build. Dice and Tower have no pill (no version line), a
+  pack's game file is not stamped. The released Last Man Standing shows the
+  pill from its next release.
+
+- Pointella Tower's own icon: not yet seen on the phone's home screen (some
+  launchers keep the old icon until the app is reinstalled or the launcher
+  restarts).
 
 - Last Man Standing star system: how it looks and how smooth it runs on a
   phone, and whether a chill world online stays in step with the server for
@@ -55,6 +78,8 @@ in the pull request that closes it.
   offset in `SingerOverlay`.
 - Dice table: grouped 🎲 ring, crit and fumble sounds, animal tower heads.
 - Dot sculpt editing; the playfield on the mini-games.
+- Dice table: 8 dice sets with the size bar stepping down under them, scrolling the sets on a short screen, and the switched-on ↔ (blue disc) in Pointella Tower.
+- Pointella Tower in landscape (view turned a quarter, head on the left, dice thrown right; sets as a row along the top): checked headless only; how it feels on the phone, and the choices in [dice-table.md](dice-table.md#the-tower-head) (head size, place held back) wait on Phex.
 - Restart after update in Pointella Dice, Pointella Tower and Last Man
   Standing: whether the app opens by itself or only through the "updated,
   tap to open" note on Phex's phone ([app-updates.md](app-updates.md)).
@@ -65,15 +90,40 @@ in the pull request that closes it.
   back" fails under load; rerun alone.
 - `test-catch-flick`: "after a drag the face glides to a stop" fails on main
   headless.
+- Rugged and Fierce faces: confirm the choices in [faces.md](faces.md#rugged-and-fierce)
+  (names, icons, how far each goes, the look held on top); not yet seen on a phone.
 - `test-playfield-games`: the pool swirl check is flaky.
+- Failing on main 2026-12-18 with `tests/run-all.mjs` (headless Chromium), also
+  when run alone: `test-dice` "any number of dice may go aside" and "rolling
+  the rest keeps the aside dice"; `test-dice-readers` "Dice draft: tapped dice
+  are claimed for player 1" and the player 2 claim after it; `test-live-voice`
+  "then the live split voice"; `test-split-app` "in step with it". The two
+  voice ones may be headless audio; none checked on a phone yet.
+- `test-dice-ring` runs past its 200 s limit headless, also alone (last check
+  seen: "starting as the shape picked last on the ring").
+- `tests/run-all.mjs` with 4 pages at once: timing checks in `test-lms`,
+  `test-playfield`, `test-dice-dots`, `test-ring-close`, `test-packs` and
+  `test-dice-app` failed and passed alone. Trust a failure only after a rerun alone.
 
 ## Smaller leftovers
 
 - Mini-games: when a game ends, `overlay.html` clears `game` before
   `closeMenu`, so the app gets `closeMenu`, never `gameOver`.
+- Living dice at rest (plain numbers after landing, PR for Phex's tower
+  screenshot): checked headless only, not yet on a phone.
 - The dice artifact copy cannot take `games/head-shapes.js` (single file),
   so it lacks the animal heads.
 - The user site (phexdsa-ui.github.io) has no notice matching `NOTICE.md`.
 - Last Man Standing online: there is no way to mute someone. While Render
   swaps servers (about a minute), a phone that drops out of the old one can
   restart the match from an older copy on the new one.
+- Last Man Standing: the avatar picture stays on the phone that took it; other players don't see it yet (needs the server to carry it).
+- Last Man Standing: the gauge counters at the top on an upright phone (scaled to about 0.7, two lines) not seen on a phone yet; Phex to say if they are big enough.
+- Last Man Standing galaxy online (step 2): not tried on a phone or on the
+  dev server yet; the galaxy copy coming back after a real Render restart not
+  tried. Choices for Phex to confirm in [lms/galaxy.md](lms/galaxy.md#online-step-2)
+  (newcomer team, clock stops while asleep, 24 awake systems, mint people rings,
+  jump cost once exploring ends, discovery per team and its looks).
+- Last Man Standing planets ([lms/planets.md](lms/planets.md)): selecting planets, the suppression network and upgrades are a draft waiting on Phex (four open questions there). The lair guard is built but not tried on a phone.
+- Last Man Standing galaxy zones (step 3a): crystal and antimatter buy nothing yet; the zone numbers are choices for Phex; not tried on a phone.
+- Last Man Standing galaxy walls (step 3b): the rift stays shut until the ancient gate (step 4); the Warden is a tougher watcher with no model of its own; no Team help ask at a shut crossing yet; anchor cost and Warden toughness are choices for Phex; not tried on a phone, and walls only stop anyone once the exploration phase ends.

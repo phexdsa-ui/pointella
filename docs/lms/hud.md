@@ -1,0 +1,95 @@
+# Last Man Standing: the HUD
+
+The HUD is everything over the map while you play: the top (clock and teams
+in a battle, and Old files · reload when the page came from an old cached copy,
+[fresh-files.md](../fresh-files.md)), the counters, the avatar frame with ⛶ and ?, the minimap with
+⌂ ⚡ All, the fleets, the skills, the camera discs, the chat and the help
+asks. Phex asked: "is the HUD a clear seperate testable part?" It is now one
+part with its own files and its own test.
+
+| What | Where |
+| --- | --- |
+| Markup | `games/lms.html`: `#hud` and its neighbours (`#avatar`, `#gauges`, `#cams`, `#chat` ...) |
+| Look | `games/lms/hud.css` (the in-game part of the page's style; the start screen's stays in the page) |
+| Placing | `games/lms/hud.js`: `createHud()` places what CSS can't (the avatar frame level with the minimap, the camera discs under it, the counters through `gauges.js`) |
+| Counters | `games/lms/gauges.js` ([economy.md](economy.md)) |
+| Chat | `games/lms/chat.js` (where the open chat sits) |
+| Rings and arcs | `games/lms/ring.js`, `.lms-ring` and `.lms-arc` in `hud.css` ([ui-patterns.md](../ui-patterns.md)); test `tests/test-lms-ring.html` |
+| Check | `hudAudit(document)` in `hud.js`: every HUD part on screen, by pairs |
+| Test | `tests/test-lms-hud.html` |
+| Pictures | `tests/hud-shots.mjs` |
+
+## The rules the test holds
+
+For eleven sizes (360×640, 390×844, 412×915, 412×780, 640×360, 844×390,
+915×412, 768×1024, 1024×768, 1280×720, 1920×1080) and five states (battle,
+chill, chill with the chat open, chill with a long name and big numbers, the
+galaxy), plus the chat and the keyboard: a tap elsewhere closes the open chat, and after the keyboard
+(the window short, then tall again, the HUD played stuck at the short height) the HUD is as tall as the
+window and the skills sit at the bottom again:
+
+- **No two parts overlap.** Parts are rounded boxes: a disc is round all the
+  way, so discs on an arc may sit by a corner of the frame but not on it.
+  The one allowed overlap: the name pill lies across the frame's foot.
+- **Everything is on screen.**
+- **Every disc is big enough to tap**: 30 px at least.
+
+A failing line names the two parts, so a new HUD part only needs a line in
+`HUD_PARTS` (in `hud.js`) to be checked against all the others.
+
+The first run found two real overlaps, now fixed: ? sat on the avatar
+frame's rounded corner (the arc is now further out), and on big screens ⚡
+touched the minimap's edge (the check read the minimap's 50% corner as
+50 px; that was the check's own mistake).
+
+## The keyboard
+
+Phex's phone (Firefox, on its side) kept the HUD at the keyboard's short height after the chat's
+keyboard went: the discs were cut off half way until a later resize. `hud.js` `relayout()` makes the
+HUD measure itself afresh (its height set to the window's for one layout, then let go) and places the
+parts again, on every resize, viewport resize and when a text field lets go (again after 50, 300 and
+700 ms while the keyboard slides away). Headless Chrome never shows the bug, so the test plays it by
+setting the short height itself; whether it is gone on the phone is open ([gaps](../gaps.md)).
+After PR 223 the phone still showed the discs cut off, so `relayout()` now also takes the HUD out of the
+page and back in one go (not while its text field has the focus), which makes the browser paint all of it.
+
+The test also plays the keyboard on its side twice (a fake `visualViewport` 170 px tall): the text field
+must sit above it with the whole chat in the strip, and after the keyboard the chat must be back at the
+bottom left with nothing overlapping.
+
+## Pictures
+
+`PW_MODULES=<folder>/node_modules node tests/hud-shots.mjs <out folder>`
+writes one picture per state and size (55) outside the repo and says what
+the check found in each. Add sizes to keep just those (`412x915 844x390`).
+They are for a look by eye: the check knows overlaps, not whether something
+looks right.
+
+## The counters and a top bar that grows
+
+Eight counters at most: ships, treasures, ore, ice, gas, energy, and the galaxy's rare resources
+**crystal** (mint, a cut gem) and **antimatter** (rose, an atom), which show only once you or your team
+hold some (the galaxy's step 3a). With all eight and big numbers they still fit in two lines at every
+size the HUD page checks.
+
+The counters fit again whenever the top bar changes size (a `ResizeObserver` on `#top`): the
+"Old files · reload" pill (`ui/fresh.js`) comes after the first fit and pushed them onto the bar.
+They have no smallest size any more: with big numbers on a small phone a floor of 0.3 let them run
+onto the minimap; now they get smaller and stay in their room (**choice**). The HUD page checks both
+(chill, big numbers, the pill coming late at 640×360, then every size).
+
+## Blinks, hints and the ⚡ pills
+
+- The HUD measures itself afresh (`relayout` in `hud.js`, taking it out of the page and back) after a
+  resize and when a **text field** lets go of the keyboard. It once did that whenever any button lost
+  focus, so every tap made the whole HUD and the build ring blink four times (Phex: "the ring flickers
+  as whole like 3x").
+- The hint pill drops under the counters when it would lie on them (`dropHint` in `ui.js`).
+- The ⚡ pills on flying fleets step aside while a fleet ring, the build ring, the open chat or your
+  avatar's fan is up (**choice**: they lay over them on Phex's phone).
+
+## What only a phone shows
+
+The browser's bars coming and going, the camera hole, a font that loads late
+and how small the counters get on an upright phone (two lines at about 0.7)
+are for Phex to see ([gaps.md](../gaps.md)).

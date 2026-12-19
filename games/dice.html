@@ -143,11 +143,12 @@ main[hidden]{display:none}
 .rrd{position:relative;width:52px;height:52px;border-radius:50%;border:2px solid var(--line);background:var(--n6,#1b2647);color:var(--ink);font:600 22px Fredoka,system-ui,sans-serif;cursor:pointer;display:inline-grid;place-items:center;padding:0}
 .rrd:disabled{opacity:.4;cursor:default}.rrd i{position:absolute;right:-4px;top:-4px;min-width:20px;height:20px;border-radius:999px;background:var(--acc);color:#04122b;font:700 12px/20px Fredoka,sans-serif;font-style:normal}
 .rrd .f{font-size:15px}.rrd[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:#04122b;box-shadow:0 0 16px rgba(64,140,255,.6)}
-.rail{position:absolute;right:8px;top:60px;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:3;max-height:calc(100% - 120px);overflow-y:auto;scrollbar-width:none}
+.rail{position:absolute;right:0;top:52px;padding:8px 8px 8px 14px;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:3;max-height:calc(100% - 120px);overflow-y:auto;scrollbar-width:none}
+.rail>*,.presets>*{pointer-events:auto}
 .rail .bar{flex-direction:column;flex-wrap:nowrap;gap:8px}.rail .bar[hidden]{display:none}
 .rail .chiplab{font-size:11px;color:var(--mute,#9fb0d4);margin:0}.rail .step{flex-direction:column-reverse;gap:4px}
 .rail .step button{width:40px;height:40px;background:rgba(10,14,31,.85)}.rail .step b{font:400 18px Bungee,sans-serif}
-.rail .rrd{width:44px;height:44px;font-size:19px;background:rgba(10,14,31,.85)}
+.rail .rrd{width:44px;height:44px;font-size:19px;background:rgba(10,14,31,.85)}.rail .rrd[aria-pressed=true]{background:var(--acc)}   /* on: blue disc, dark glyph (it was dark on dark, an empty circle) */
 .dring{background:radial-gradient(circle at var(--cx) var(--cy),rgba(5,7,15,.55),rgba(5,7,15,.85) 70%)}
 .dring.ondie{background:radial-gradient(circle at var(--cx) var(--cy),rgba(5,7,15,.1),rgba(5,7,15,.35) 70%)}   /* the dice landing stay in view */
 .dring button{width:var(--dd,46px);height:var(--dd,46px);margin:calc(var(--dd,46px)/-2) 0 0 calc(var(--dd,46px)/-2);display:grid;place-items:center}
@@ -163,9 +164,13 @@ main[hidden]{display:none}
 .hring button.mode{--dd:50px;font:400 10px Bungee,sans-serif;color:#9fb0d4;background:#121a33}.hring button.mode.on{color:var(--ink)}
 .hring button.mid{--dd:92px;font:400 14px/1.1 Bungee,sans-serif;padding:0 8px}.hring button.mid span{display:block;max-width:80px;margin:0 auto}
 .dring p{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92vw,420px);margin:0;background:#121a33;border:2px solid #2a3d6b;border-radius:22px;padding:8px 14px;font:500 13px/1.35 Fredoka,sans-serif;color:var(--ink);text-align:center}
-.presets{position:absolute;left:8px;top:14px;display:flex;flex-direction:column;align-items:center;gap:7px;z-index:3;max-height:calc(50% - 122px);overflow-y:auto;scrollbar-width:none;padding:2px}
+.presets{position:absolute;left:0;top:6px;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:7px;z-index:3;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:10px 14px 10px 8px}   /* room for the glow: a scroll box clips it square */
 .presets::-webkit-scrollbar{display:none}
-.pre{position:relative;flex:none;width:38px;height:38px;border-radius:50%;border:2px solid var(--line);background:rgba(10,14,31,.85);color:var(--ink);font:400 14px Bungee,sans-serif;cursor:pointer;padding:0;display:grid;place-items:center;user-select:none;-webkit-user-select:none;touch-action:none}
+/* Phex 2026-12-18, landscape: "dice sets maybe should be sideways?": on a wide table the sets run in a row along the top,
+   right of the size bar, so the bar keeps the whole left side and nothing is stacked on a short screen */
+.table.wide .presets{flex-direction:row;left:48px;top:0;max-width:calc(100% - 150px);overflow-x:auto;overflow-y:hidden;padding:10px 12px 12px}
+.table.wide .pre{touch-action:pan-x}
+.pre{position:relative;flex:none;width:38px;height:38px;border-radius:50%;border:2px solid var(--line);background:rgba(10,14,31,.85);color:var(--ink);font:400 14px Bungee,sans-serif;cursor:pointer;padding:0;display:grid;place-items:center;user-select:none;-webkit-user-select:none;touch-action:pan-y}
 .pre .dots{position:absolute;left:50%;bottom:3px;transform:translateX(-50%);display:flex;gap:2px}.pre .dots i{width:5px;height:5px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
 .pre[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 12px rgba(64,140,255,.6)}
 .pre.add{width:30px;height:30px;border-style:dotted;font:600 18px Fredoka,system-ui,sans-serif;opacity:.75}
@@ -193,8 +198,8 @@ main[hidden]{display:none}
 .seg button,.tags button{min-height:44px;border-radius:999px;border:2px solid var(--rim);background:var(--n6);color:var(--ink);font:600 14px Fredoka,sans-serif;padding:0 14px;cursor:pointer}
 .seg button[aria-pressed=true],.tags button[aria-pressed=true]{background:var(--acc);color:#04122b;border-color:var(--acc);box-shadow:0 0 12px rgba(64,140,255,.5)}
 .top{display:flex;align-items:center;gap:10px}
-#face{width:40px;height:40px;flex:none;filter:drop-shadow(0 0 6px rgba(64,140,255,.7));transition:transform .25s}
-#face.hop{animation:hop .5s}
+#face,#appIcon{width:40px;height:40px;flex:none;filter:drop-shadow(0 0 6px rgba(64,140,255,.7));transition:transform .25s}
+#face.hop,#appIcon.hop{animation:hop .5s}
 @keyframes hop{30%{transform:translateY(-8px) scale(1.08)}60%{transform:translateY(0) scale(.96)}}
 #face circle{transition:cx .3s,cy .3s,r .3s,fill .3s}
 .mute{width:44px;height:44px;border-radius:50%;border:2px solid var(--rim);background:var(--n6);color:var(--ink);font:600 20px Fredoka,sans-serif;cursor:pointer;padding:0}
@@ -212,7 +217,7 @@ main[hidden]{display:none}
 .rollview{display:grid;gap:6px}.rollview h4{margin:0;font:600 14px Fredoka,system-ui,sans-serif;color:var(--dim)}.rollview h4 b{color:var(--ink)}
 .rollview .row{display:flex;flex-wrap:wrap;gap:4px}.rollview figure{margin:0;display:grid;justify-items:center;gap:0}.rollview img{width:44px;height:44px}
 .rollview figcaption{font:400 12px Bungee,sans-serif;color:var(--ink)}
-.stats{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--dim)}.stats b{font:400 15px Bungee,sans-serif;color:var(--ink)}
+.stats{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--dim)}.stats b{font:400 15px Bungee,sans-serif;color:var(--ink);margin-left:3px}
 @media (prefers-reduced-motion:reduce){.callout.go{animation:none;opacity:1;transform:translate(-50%,-50%)}#face.hop{animation:none}}
 .sheet{position:fixed;inset:0;background:rgba(5,10,30,.55);display:none;align-items:flex-end;justify-content:center;z-index:5}
 .sheet.on{display:flex}
@@ -265,7 +270,7 @@ main[hidden]{display:none}
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"}}</script>
 </head>
 <body>
-<header><svg id="face" viewBox="0 0 100 100" aria-hidden="true"></svg><h1 id="title">Dice games</h1><span id="count"></span><button class="disc" id="mute" aria-pressed="false" aria-label="Sound">♪</button><button class="disc" id="home" aria-label="Back to the games" hidden>⌂</button><button class="disc" id="quit" aria-label="Close">✕</button></header><div id="upd" class="ub up"></div>
+<header><svg id="face" viewBox="0 0 100 100" aria-hidden="true"></svg><img id="appIcon" alt="" hidden><h1 id="title">Dice games</h1><span id="count"></span><button class="disc" id="mute" aria-pressed="false" aria-label="Sound">♪</button><button class="disc" id="home" aria-label="Back to the games" hidden>⌂</button><button class="disc" id="quit" aria-label="Close">✕</button></header><div id="upd" class="ub up"></div>
 
 <main id="launcher">
  <div class="cards" id="cards"></div>
@@ -367,7 +372,7 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {SHAPES as HEAD_SHAPES,headShape} from './head-shapes.js';
 import {startDiceUpdate} from './dice-update.js';
 import {createPlayfield} from './playfield.js';
-import {FX_FIRST,FX_THEMES,FX_HOOKS,FX_UNIFORMS,FX_GLSL_FN,FX_GLSL,fxUniformValues,printCentres,createDiceFx} from './dice-fx.js';
+import {FX_FIRST,FX_THEMES,FX_HOOKS,FX_UNIFORMS,FX_GLSL_FN,FX_GLSL,FX_REST,fxUniformValues,printCentres,createDiceFx} from './dice-fx.js';
 const envFor=r=>{const p=new THREE.PMREMGenerator(r),t=p.fromScene(new RoomEnvironment(),.04).texture;p.dispose();return t};
 const $=id=>document.getElementById(id);
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -699,6 +704,7 @@ void main(){float k=exp(-uPulse*2.5),tw=1.-aSpark*.4*(.5+.5*sin(uTime*(1.5+aPhas
  else if(fx==15){vec3 q=floor(p*3.5);float id=h1(dot(q,vec3(1.,7.,31.))+floor(t*2.5)),on=step(.55,id),run=pow(fract(dot(p,vec3(2.,1.3,.7))-t*1.2),6.);
   vec3 nc=mix(vec3(1.,.12,.05),vec3(.2,1.,.25),step(.5,h1(dot(q,vec3(3.,5.,11.)))));c=c*(body*.55+prt*.9+edge*.2)+nc*edge*on*(1.2+run*2.)+vec3(.5,.5,.55)*body*.25;sz=1.+edge*on*run*.9;}
  ${FX_GLSL}
+ ${FX_REST}
  vec4 mv=modelViewMatrix*vec4(p+off+normal*(.01+max(w,0.)),1.);gl_Position=projectionMatrix*mv;
  gl_PointSize=clamp(aSize*sz*uScale*(1.+aSpark*1.8)*(.9+k*.5)/-mv.z,1.5,48.);vC=c;vS=max(aSpark,fx>0?.35:0.)*vk;
  vA=max(smoothstep(-.05,.3,dot(normalize(normalMatrix*normal),normalize(-mv.xyz))),see)*am;}`,
@@ -866,7 +872,9 @@ function headBounds(){const B=(S)=>{let x0=9,x1=-9,z0=9,z1=-9,y1=0;const D=S.dot
  const b=B(HD);if(HD.id!=='pointella')b.z0=B(headShape('pointella')).z0;return{...b,mouth:hp(HD.at.mouth),neck:hp([0,-1,0])}}
 function applyTV(fit=true){const set=k=>{HS=k;HLIFT=TV.lift*HS;HROT=new THREE.Euler(-(Math.PI/2-TV.tilt*Math.PI/180),0,0);HEAD=headBounds()};set(TV.size);
  // on a short table the head shrinks to fit: it never takes more than about half of the table, so the dice keep room to land
- if(fit){const n=dice.filter(d=>!d.aside).length,room=(box.z1-box.z0)*Math.max(.26,.55-Math.max(0,n-6)*.03);set(TV_FIT);const len=HEAD.mouth.z-HEAD.z0+.6;set(TV.size*Math.min(1,room/len))}}
+ if(fit){const n=dice.filter(d=>!d.aside).length,room=(box.z1-box.z0)*Math.max(.26,.55-Math.max(0,n-6)*.03);set(TV_FIT);const len=HEAD.mouth.z-HEAD.z0+.6;
+  // turned (landscape): the head lies across the table's short side, so its width fits that side too
+  const across=turned?(box.x1-box.x0)*.95*TV_FIT/((HEAD.x1-HEAD.x0)*TV.size):9;set(TV.size*Math.min(1,room/len,across))}}
 applyTV(false);
 const tableCut=[new THREE.Plane(new THREE.Vector3(0,1,0),0)];   // the head rises out of the table: nothing of it below
 function headGeo(){const pos=[],opn=[],nor=[],col=[],size=[],ph=[],spk=[],r=rng(4242),E=[HD.at.eyeL,HD.at.eyeR],hole=HD.at.hole,D=HD.dots;
@@ -929,7 +937,7 @@ function towerUpdate(){const want=!!(R().show.tower&&dice.length);
  if(want!==tower.on){tower.on=want;tower.g.visible=want;if(!want&&tower.body)world.removeBody(tower.body)}
  $('adj').hidden=true;if(adj.open)adj.close();   // Phex: tower settings live in the game editor now
  $('turnBtn').hidden=!want;if(!headTurns())tower.slide=0;$('turnBtn').setAttribute('aria-pressed',String(headTurns()));
- if(!want)return;applyTV();towerPlace();const zc=box.z0-HEAD.z0+.05+TV.shift+HEAD.y1*Math.tan(camTilt*Math.PI/180);tower.g.position.set(tower.slide||0,0,zc);tower.body.position.set(tower.slide||0,0,zc);world.addBody(tower.body);
+ if(!want)return;applyTV();towerPlace();const zc=box.z0-HEAD.z0+.05+towerShift()+HEAD.y1*Math.tan(camTilt*Math.PI/180);tower.g.position.set(tower.slide||0,0,zc);tower.body.position.set(tower.slide||0,0,zc);world.addBody(tower.body);
  // a head pushed (nearly) off the table still spits its dice onto it, never behind the far wall
  tower.mouth.set(HEAD.mouth.x,HEAD.mouth.y,Math.max(box.z0+.45,zc+HEAD.mouth.z+.25));towerEyes();dirty=true}
 // Touch the head like the real face: it dents under the finger, nods, and rolls the dice out of its mouth.
@@ -1046,25 +1054,40 @@ let lastDots=0,thrown=false,rolls=0,rolling=false,settleFrames=0,rollTime=0,nudg
 
 // the band at the table's bottom that the dock may take: the Roll row as it is laid out now,
 // plus the Aside tray when the game has one (counted even while it is empty, so walls don't move)
+// a tower game on a wide (landscape) table: the view is turned a quarter, see layout(); the head then stays
+// (nearly) whole beside the left controls: the game's shift back is held to a little (a choice made while building)
+let turned=false;const towerShift=()=>turned?Math.max(-.3,TV.shift):TV.shift,towerGame=()=>{try{return !!R().show.tower}catch(e){return false}};
 let dockAt=0;function dockBand(H){let tray=96;try{tray=R().asideMax>0?96:0}catch(e){}const dk=$('dock'),ab=$('asideBox'),open=ab&&!ab.hidden&&dk&&dk.contains(ab);
  const h=dk&&dk.offsetHeight?dk.offsetHeight-(open?ab.offsetHeight+6:0)+tray:($('roll')?.parentElement?.offsetHeight||44)+tray;dockAt=Math.round(Math.min(H*.5,h+20));return dockAt}
 function layout(){
  const W=table.clientWidth,H=table.clientHeight;if(!W||!H)return;
  renderer.setSize(W,H,false);camera.aspect=W/H;
  // Phex: a die size, so many dice roll freely: smaller dice = a wider table under the same camera
- const ds=1/Math.min(1.5,Math.max(.4,TV.dice||1)),half=W<H?{x:3.2*ds,z:3.2*ds*H/W}:{x:3.5*ds*W/H,z:3.5*ds};
+ // Phex 2026-12-17 (a landscape phone, the head squeezed at the top): "guess we need another arrangement in landscape".
+ // On a wide table the tower game turns its view a quarter: the head sits on the left and spits its dice to the
+ // right, along the long side. The world stays as it was (head at the far wall z0, dice towards z1); only the
+ // camera turns, so the screen's left is z0 and its top is +x.
+ const wide=W>H*1.15;table.classList.toggle('wide',wide);turned=wide&&towerGame();
+ // the sets' row along the top of a wide table: dice keep out from under it
+ const TOPB=wide?Math.min(H*.3,($('presets')?.offsetHeight||0)):0;
+ const ds=1/Math.min(1.5,Math.max(.4,TV.dice||1)),half=turned?{x:3.5*ds,z:3.5*ds*W/H}:W<H?{x:3.2*ds,z:3.2*ds*H/W}:{x:3.5*ds*W/H,z:3.5*ds};
  const t=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
- const h=Math.max(half.z/t,half.x/(t*camera.aspect))*1.02+1;
+ const h=(turned?Math.max(half.x/t,half.z/(t*camera.aspect)):Math.max(half.z/t,half.x/(t*camera.aspect)))*1.02+1;
  // Phex: every die seen like one in the middle, flat and square: straight
  // from above, with a narrow lens so dice near the edges show no sides
- {const a=camTilt*Math.PI/180;camera.up.set(0,0,-1);camera.position.set(0,h*Math.cos(a),h*Math.sin(a));camera.lookAt(0,0,a?-.6*Math.sin(a)*3:0)}camera.updateProjectionMatrix();camera.updateMatrixWorld();
+ {const a=camTilt*Math.PI/180;if(turned)camera.up.set(1,0,0);else camera.up.set(0,0,-1);camera.position.set(0,h*Math.cos(a),h*Math.sin(a));camera.lookAt(0,0,a?-.6*Math.sin(a)*3:0)}camera.updateProjectionMatrix();camera.updateMatrixWorld();
  const r=new THREE.Raycaster(),pl=new THREE.Plane(up,-1);
  const hit=(nx,ny)=>{r.setFromCamera(new THREE.Vector2(nx,ny),camera);const p=new THREE.Vector3();r.ray.intersectPlane(pl,p);return p};
  // Phex: nothing below the table; the bottom band is kept for the dock (Roll, Aside),
  // so dice never land under it. Fixed band: the walls don't move when the tray shows.
- const DOCK=dockBand(H),tl=hit(-1,1),tr=hit(1,1),bl=hit(-1,-1+2*DOCK/H),m=.75;
+ const DOCK=dockBand(H),m=.75;
+ if(turned){// the same bands on screen (size bar left, dock below), on the turned axes; the dice fly to the right,
+  // so the buttons down the right side keep their column too (a choice made while building)
+  const rw=Math.min(W*.2,$('rail')?.offsetWidth||60),L=-1+2*46/W,Rt=1-2*rw/W,B=-1+2*DOCK/H,T=1-2*TOPB/H,tl=hit(L,T),tr=hit(Rt,T),bl=hit(L,B),br=hit(Rt,B);
+  box={x0:Math.max(bl.x,br.x)+m,x1:Math.min(tl.x,tr.x)-m,z0:Math.max(tl.z,bl.z)+m,z1:Math.min(tr.z,br.z)-m}}
+ else{const T=1-2*TOPB/H,tl=hit(-1,T),tr=hit(1,T),bl=hit(-1,-1+2*DOCK/H);
  box={x0:Math.max(tl.x,bl.x)+m+46/W*(tr.x-tl.x),   // the die-size bar keeps the left edge
- x1:Math.min(tr.x,-bl.x)-m,z0:tl.z+m,z1:bl.z-m};
+ x1:Math.min(tr.x,-bl.x)-m,z0:tl.z+m,z1:bl.z-m}}
  wallL.position.set(box.x0-.5,0,0);wallR.position.set(box.x1+.5,0,0);wallFar.position.set(0,0,box.z0-.5);wallNear.position.set(0,0,box.z1+.5);
  fieldFit(W,H);
  if(typeof towerUpdate=='function'&&dice.length)towerUpdate();
@@ -1112,15 +1135,16 @@ function buildDice(){
  // lay them out in rows, then let them settle
  // Phex: "that selection isnt fitting" - rows sized by the dice (die size can change), in the free part of the table below the head
  const n=dice.length,Rm=Math.max(.3,...dice.map(d=>d.S.R)),cell=Rm*2.25,tw=R().show.tower;
- const zc=tw?Math.min(box.z1-1,(box.z0+HEAD.z1-HEAD.z0+TV.shift+.6+box.z1)/2):(box.z0+box.z1)/2,zTop=tw?Math.max(box.z0,2*zc-box.z1):box.z0;
+ const zc=tw?Math.min(box.z1-1,(box.z0+HEAD.z1-HEAD.z0+towerShift()+.6+box.z1)/2):(box.z0+box.z1)/2,zTop=tw?Math.max(box.z0,2*zc-box.z1):box.z0;
  // the grid that keeps the dice furthest apart; if the part below the head is too small, the whole table
  const grid=zt=>{const W=Math.max(0,box.x1-box.x0-Rm*2.2),H=Math.max(0,box.z1-zt-Rm*2.2);let best=null;
   for(let cols=1;cols<=n;cols++){const rows=Math.ceil(n/cols),sx=cols>1?Math.min(cell,W/(cols-1)):cell,sz=rows>1?Math.min(cell,H/(rows-1)):cell,q=Math.min(sx,sz);if(!best||q>best.q+1e-6)best={cols,rows,sx:cols>1?sx:0,sz:rows>1?sz:0,q,zt}}return best};
- let g=grid(zTop);if(g.q<Rm*2&&zTop>box.z0){const g2=grid(box.z0);if(g2.q>g.q)g=g2}
+ // turned (landscape) the head takes the table's whole height: dice laid over it would hide under it, so they stay beside it
+ let g=grid(zTop);if(g.q<Rm*2&&zTop>box.z0&&!(tw&&turned)){const g2=grid(box.z0);if(g2.q>g.q)g=g2}
  const {cols,rows,sx,sz}=g,cx=(box.x0+box.x1)/2,cz=(g.zt+box.z1)/2;
  dice.forEach((d,k)=>{const r=Math.floor(k/cols),inRow=r<rows-1?cols:n-r*cols,c=k%cols;
   d.body.position.set(cx+(c-(inRow-1)/2)*sx,0,cz+(r-(rows-1)/2)*sz);lay(d,d.S.faces[d.S.faces.length-1],0);d.face=readFace(d);stop(d.body);d.body.sleep()});
- if(g.q<Rm*2)spreadDice({...box});   // still tight: push the dice apart
+ if(g.q<Rm*2&&!(tw&&turned))spreadDice({...box});   // still tight: push the dice apart
  setHeadShape(headShapeOf(curSet()));towerUpdate();applyHeadLook();newGame();ui()}
 
 // ---------- throw & settle ----------
@@ -1278,18 +1302,33 @@ const presetsOf=set=>{store.presets=store.presets||{};return store.presets[set.i
 function tablePool(set){const pl={};set.dice.forEach(id=>pl[id]=0);kindsOnTable().forEach(k=>pl[k.id]=k.n);return pl}
 const poolKey=pl=>Object.entries(pl).filter(([,n])=>n>0).sort().map(([id,n])=>id+':'+n).join(',');
 const poolLabel=pl=>Object.entries(pl).filter(([,n])=>n>0).map(([id,n])=>n+' '+((typeById(id)||{}).name||id)).join(', ');
-function presetsUi(){const el=document.getElementById('presets');if(!el)return;const set=curSet();if(!set){el.innerHTML='';return}
+function presetsUi(){presetsFill();sideLayout()}
+function presetsFill(){const el=document.getElementById('presets');if(!el)return;const set=curSet();if(!set){el.innerHTML='';return}
  const list=presetsOf(set),now=poolKey(tablePool(set));
  el.innerHTML=list.map((pl,i)=>{const kinds=Object.entries(pl).filter(([,n])=>n>0),tot=kinds.reduce((a,[,n])=>a+n,0);
   return `<button class="pre" data-pre="${i}" aria-pressed="${poolKey(pl)===now}" aria-label="Dice set ${i+1}: ${esc(poolLabel(pl))}" title="${esc(poolLabel(pl))}">${tot}<span class="dots">${kinds.slice(0,4).map(([id])=>`<i style="background:${(typeById(id)||{}).body||'#888'}"></i>`).join('')}</span></button>`}).join('')
   +(list.length<PRESET_MAX?`<button class="pre add" data-pre="add" aria-label="Keep the dice on the table as a set" title="Keep these dice as a set">+</button>`:'')}
+// Phex 2026-12-17: "left side sets run into a problem": the list was cut at half the table, mid disc, its + out of reach.
+// Now the size bar steps down under the sets, its track shrinks when the table is short, and only then does the list scroll.
+function sideLayout(){const t=$('table'),el=$('presets'),sb=$('sizeBar'),tr=$('sizeTrack');if(!t||!el||!sb||!tr)return;const H=t.clientHeight;if(!H)return;
+ const TOP=6,GAP=2,FOOT=58,TRACK=120,TMIN=56;   // FOOT: the corner under the bar stays free (⤢, the dock's edge)
+ if(t.classList.contains('wide')){// the sets are a row along the top: the bar has the side to itself, in the middle of what is left
+  el.style.maxHeight='none';tr.style.height=TRACK+'px';const sh=sb.offsetHeight,top0=el.offsetHeight+GAP,room=H-FOOT-top0;let tk=TRACK;
+  if(sh>room){tk=Math.max(TMIN,TRACK-(sh-room));tr.style.height=tk+'px'}const sh2=sh-TRACK+tk;
+  sb.style.top=Math.max(top0,Math.round(top0+(room-sh2)/2))+'px';sb.style.transform='none';return}
+ el.style.maxHeight='none';tr.style.height=TRACK+'px';const ph=el.scrollHeight,sh=sb.offsetHeight;
+ let top=Math.max(Math.round(H/2-sh/2),TOP+ph+GAP);
+ const over=top+sh-(H-FOOT);let tk=TRACK;if(over>0){tk=Math.max(TMIN,TRACK-over);tr.style.height=tk+'px';top=Math.min(top,H-FOOT-(sh-TRACK+tk))}
+ const room=top-GAP-TOP;if(ph>room){const step=45,pad=10;el.style.maxHeight=(Math.max(1,Math.floor((room-pad)/step))*step+pad)+'px'}   // ends in the gap after a disc   // whole discs only, the rest scrolls
+ sb.style.top=top+'px';sb.style.transform='none'}
 function presetGo(i){const set=curSet(),pl=presetsOf(set)[i];if(!pl||rolling)return;store.pool=store.pool||{};const z={};set.dice.forEach(id=>z[id]=0);store.pool[set.id]={...z,...pl};chainN=null;tn.stage=0;save();buildDice();clearRings();marks();ui()}
 function presetAdd(){const set=curSet(),list=presetsOf(set);if(list.length>=PRESET_MAX)return;const pl=tablePool(set);if(!Object.values(pl).some(n=>n>0))return;
  const k=poolKey(pl),j=list.findIndex(x=>poolKey(x)===k);if(j<0)list.push(pl);save();presetsUi()}
 let prePop=null;function closePrePop(){if(prePop){prePop.remove();prePop=null}}
 function openPrePop(i,btn){closePrePop();const t=$('table'),r=btn.getBoundingClientRect(),tr=t.getBoundingClientRect();
  prePop=document.createElement('div');prePop.className='prepop';prePop.innerHTML='<button data-pp="save">Save table here</button><button data-pp="mix" aria-label="Shuffle colours and themes">🎨</button><button data-pp="del" aria-label="Delete this set">🗑</button>';
- prePop.style.left=(r.right-tr.left+8)+'px';prePop.style.top=(r.top-tr.top+2)+'px';t.appendChild(prePop);
+ if(t.classList.contains('wide')){prePop.style.left=(r.left-tr.left)+'px';prePop.style.top=(r.bottom-tr.top+8)+'px'}   // under a disc of the row
+ else{prePop.style.left=(r.right-tr.left+8)+'px';prePop.style.top=(r.top-tr.top+2)+'px'}t.appendChild(prePop);
  prePop.addEventListener('click',e=>{const b=e.target.closest('[data-pp]');if(!b)return;e.stopPropagation();const set=curSet(),list=presetsOf(set);
   if(b.dataset.pp=='mix'){if(rolling)return;list[i]=shuffleLooks(list[i]);save();closePrePop();presetGo(i);presetsUi();return}
   if(b.dataset.pp=='del')list.splice(i,1);else list[i]=tablePool(set);save();closePrePop();presetsUi()});
@@ -1305,7 +1344,7 @@ function openPrePop(i,btn){closePrePop();const t=$('table'),r=btn.getBoundingCli
 function ui(){{const n=dice.filter(d=>!d.extra).length,bn=document.getElementById('diceN');if(bn)bn.textContent=n}presetsUi();
  if(tower.on&&tower.eyeKey!==eyeTypes().slice(0,2).map(T=>T.id).join()){towerEyes();dirty=true}
  $('table').classList.toggle('moving',rolling);const leaning=dice.some(d=>!d.aside&&d.reroll),set=curSet(),r=R(),free=!!r.free,h=r.help,ta=dice.filter(d=>!d.aside),as=dice.filter(d=>d.aside),multi=r.players.length>1;
- $('title').textContent=set.name;document.title=set.name+' · Dice games';
+ $('title').textContent=set.name;document.title=set.name+' · Dice games';appIcon(set.id);
  $('asideBox').hidden=r.asideMax<1||!dice.some(d=>d.aside);
  {const H=$('table').clientHeight,old=dockAt;if(H&&old&&dockBand(H)!==old)layout();const dk=$('dock');if(dk)$('hint').style.bottom=(dk.offsetHeight+18)+'px'}   // the hint sits above the dock, never on Roll   // Phex: the tray only takes room while dice lie in it
  const sl=$('slots');sl.innerHTML='';as.forEach(d=>sl.appendChild(trayDie(d)));
@@ -1491,7 +1530,12 @@ function drawFace(){const c=MOODC[mood],svg=$('face');let h='';
  if(mood=='wow')for(let i=0;i<8;i++){const a=i/8*Math.PI*2;h+=dot(50+7*Math.cos(a),70+7*Math.sin(a),2.4)}
  else{const k=mood=='happy'?11:mood=='sad'?-7:mood=='think'?0:4;for(let i=0;i<5;i++){const x=34+i*8,t=(x-50)/16;h+=dot(x,67+k*(1-t*t),3)}}
  svg.innerHTML=h}
-function face(m,hop){mood=m;drawFace();const f=$('face');if(hop){f.classList.remove('hop');void f.getBoundingClientRect();f.classList.add('hop')}clearTimeout(moodT);if(m!='think'&&m!='idle')moodT=setTimeout(()=>face('idle'),5000)}
+// A game with its own app shows that app's icon in the header and the tab instead of the mood face
+// (Phex 2026-12-17, the Pointella Tower icon: "can we use that for the pages?"). Same picture as the launcher icon.
+const APP_ICONS={tw1:'../media/icons/pointella-tower.png'};let iconScan=false;
+function appIcon(id){const src=APP_ICONS[id],im=$('appIcon');im.hidden=!src||iconScan;$('face').style.display=src&&!iconScan?'none':'';if(src&&im.getAttribute('src')!==src)im.setAttribute('src',src);
+ let l=document.getElementById('favicon');if(src&&!l){l=document.createElement('link');l.id='favicon';l.rel='icon';document.head.append(l)}if(l){if(src)l.href=src;else l.remove()}}
+function face(m,hop){mood=m;drawFace();const f=$('appIcon').hidden?$('face'):$('appIcon');if(hop){f.classList.remove('hop');void f.getBoundingClientRect();f.classList.add('hop')}clearTimeout(moodT);if(m!='think'&&m!='idle')moodT=setTimeout(()=>face('idle'),5000)}
 setInterval(()=>{blink=true;drawFace();setTimeout(()=>{blink=false;drawFace()},140)},3800);
 face('idle');
 
@@ -1903,7 +1947,7 @@ const ruleText=g=>{const r=g.rules,p=[];p.push(g.dice.length+' dice');
 function renderCards(){$('cards').innerHTML=store.sets.map(g=>`<div class="card" role="button" tabindex="0" data-play="${esc(g.id)}"><span class="ico">${esc(g.icon||'🎲')}</span><b>${esc(g.name)}</b><small>${esc(ruleText(g))}</small><button class="ed" data-gedit="${esc(g.id)}" aria-label="Edit ${esc(g.name)}">✎</button></div>`).join('')+
  `<div class="card new" role="button" tabindex="0" data-newgame="1"><span class="ico">+</span><b>New game</b><small>Pick dice and rules</small></div>`+
  `<div class="card new" role="button" tabindex="0" data-newgame="free"><span class="ico">+</span><b>New free table</b><small>Dice and helpers, no rules</small></div>`}
-function showLauncher(){store.playing=null;save();$('play').hidden=true;$('launcher').hidden=false;$('home').hidden=true;$('mute').hidden=false;$('title').textContent='Dice games';$('count').textContent='';document.title='Dice games';renderCards();face('idle')}
+function showLauncher(){store.playing=null;save();$('play').hidden=true;$('launcher').hidden=false;$('home').hidden=true;$('mute').hidden=false;$('title').textContent='Dice games';$('count').textContent='';document.title='Dice games';appIcon(null);renderCards();face('idle')}
 function play(id){$('tip').hidden=true;stopTimer(true);store.cur=id;store.playing=id;save();$('launcher').hidden=true;$('play').hidden=false;$('home').hidden=false;layout();buildDice();fieldStep(0);field.wipe(1);hist.length=0;combosHit=0;stats()}
 $('cards').addEventListener('click',e=>{const ed=e.target.closest('[data-gedit]');if(ed){editSet(store.sets.find(g=>g.id===ed.dataset.gedit));return}
  const c=e.target.closest('.card');if(!c)return;if(c.dataset.newgame){const fr=c.dataset.newgame=='free',g={id:'s'+Date.now(),icon:fr?'🃏':'🎲',name:fr?'Free table':'New game',dice:['d6','d6'],rules:mkRules(fr?{free:true,show:{combos:false}}:{})};store.sets.push(g);save();editSet(g);$('setName').select();return}play(c.dataset.play)});
@@ -2144,7 +2188,7 @@ document.addEventListener('keydown',e=>{if(e.key=='Escape'){if($('themeSheet').c
 // and while it runs the face scans itself and turns with the progress.
 const upd=startDiceUpdate({el:$('upd'),
  react:m=>face(m=='sad'?'sad':m=='joy'?'happy':'wow',true),
- redraw:on=>{$('face').classList.toggle('scan',on);drawFace()}});
+ redraw:on=>{iconScan=on;appIcon(store.playing&&curSet().id);$('face').classList.toggle('scan',on);drawFace()}});
 faceShade=upd.shade;
 window.__diceUpd=upd;
 
@@ -2157,7 +2201,7 @@ if(START&&!store.sets.some(g=>g.id===START)){const d=DEFAULT_SETS.find(g=>g.id==
 await Promise.all([JADE,...store.custom.map(t=>t.texture)].map(loadImg));
 if(START&&store.sets.some(g=>g.id===START))play(START);
 else if(store.playing&&store.sets.some(g=>g.id===store.playing))play(store.playing);else showLauncher();
-new ResizeObserver(()=>{layout();if(dice.length)marks()}).observe(table);
+new ResizeObserver(()=>{layout();sideLayout();if(dice.length)marks()}).observe(table);
 requestAnimationFrame(frame);
 window.__diceReady=true;
 window.__dice={get box(){return box},draftShape:()=>draft&&draft.shape,SFX,diceFx,fxPips:d=>fxPips(d),field,fieldPts,fieldTags,fieldLevel,toggleTurn,HEAD_SHAPES,headShape,setHeadShape,applyHeadLook,openHeadRing,closeHeadRing,get hring(){return hring},get headNow(){return HD},drawHeadPicture,mouthNow,variantOf,HEAD_LOOKS,nextHeadLook,buildDice,propped,cocked:d=>cocked(d),unlockDie,forceSettle:(n,t)=>{nudges=n;rollTime=t;settleFrames=0;rolling=true},topPoint,pickRings,lineUp,swapKind,markLook,faceLabel,save:()=>save(),dress,dbg:()=>({rollTime,settleFrames,nudges,moving:dice.filter(d=>!d.aside&&!d.locked).map(d=>[+d.body.velocity.length().toFixed(2),+d.body.angularVelocity.length().toFixed(2),d.body.sleepState,+d.body.position.y.toFixed(2),d.inTower?1:0,d.body.world?1:0])}),yachtScores,tenkScore,sccRead,miaRead,get tower(){return tower},lean(d){d.reroll=true;if(d.locked)unlockDie(d);stop(d.body);marks();ui()},squareOff,unlockDie,startSettle,readRoll,rerollSet,turnDieTo,get tn(){return tn},get dice(){return dice},state:()=>({rolling,rolls,box,leaning:dice.filter(d=>d.reroll).length,locked:dice.filter(d=>d.locked).length,rings:rings.length,squaring:squaring.length}),throwDice,putAside,putBack,readFace,bottom,camera,store,shape,valueOf};

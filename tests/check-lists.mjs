@@ -80,7 +80,7 @@ export function listProblems({ GROUPS, NEWEST, TESTS }, home, exists = () => tru
     });
     (home.FEATURED || []).forEach((f, i) => {
       if (!['apk', 'page', 'video'].includes(f?.kind)) bad.push(`FEATURED[${i}]: unknown kind`);
-      for (const k of ['file', 'card', 'video', 'poster']) {
+      for (const k of ['file', 'card', 'video', 'poster', 'icon']) {
         if (f?.[k] && !exists(f[k])) bad.push(`FEATURED[${i}]: ${k} ${f[k]} missing`);
       }
     });
@@ -146,12 +146,35 @@ if (tests) {
   check(`the start page's lists are well formed (${tests.TESTS?.length} tests, ${home?.NEWS?.length} news)`, !problems.length, problems.join('\n'));
 }
 
+// Every dice app after the first (android/dice productFlavors) is its own app on the phone, so it needs its own
+// launcher icon in src/<flavour>/res/mipmap-*: without one it shows the first app's icon (2026-12-17: Pointella
+// Tower looked just like Pointella Dice). Returns what is missing or the same as main's: [] when nothing.
+export const ICON_DENSITIES = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'];
+export function flavourIconProblems({ gradle, bytes }) {
+  const flavours = [...gradle.matchAll(/create\("([\w-]+)"\)/g)].map((m) => m[1]);
+  const out = [];
+  for (const f of flavours.slice(1)) {
+    for (const dpi of ICON_DENSITIES) {
+      for (const name of ['ic_launcher.png', 'ic_launcher_foreground.png']) {
+        const own = bytes(`android/dice/src/${f}/res/mipmap-${dpi}/${name}`);
+        const main = bytes(`android/dice/src/main/res/mipmap-${dpi}/${name}`);
+        if (!own) out.push(`${f} has no mipmap-${dpi}/${name}`);
+        else if (main && Buffer.compare(own, main) === 0) out.push(`${f}'s mipmap-${dpi}/${name} is the same as main's`);
+      }
+    }
+  }
+  return out;
+}
+
 {
   const rd = (f) => { try { return readFileSync(join(ROOT, f), 'utf8'); } catch { return null; } };
   const miss = diceApkMissing({ read: rd, gradle: rd('android/dice/build.gradle.kts') || '', vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('the dice apps carry every file games/dice.html imports (and the three.js addons it uses)', !miss.length, miss.join('\n'));
   const lms = diceApkMissing({ read: rd, start: 'games/lms.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true });
   check('the Last Man Standing app carries every file games/lms.html loads (scripts, imports, styles, fonts)', !lms.length, lms.join('\n'));
+  const bin = (f) => { try { return readFileSync(join(ROOT, f)); } catch { return null; } };
+  const icons = flavourIconProblems({ gradle: rd('android/dice/build.gradle.kts') || '', bytes: bin });
+  check('every dice app after the first has its own launcher icon (Pointella Tower)', !icons.length, icons.join('\n'));
 }
 
 // ---- the checks catch what broke the start page (2026-12-14) ----
@@ -171,6 +194,11 @@ if (process.argv.includes('--self-test')) {
   const lmsPage = { 'games/lms.html': '<script src="../test-errors.js"></script><link rel="stylesheet" href="../ui/brand.css"><script type="module" src="lms/ui.js"></script>', 'ui/brand.css': "src: url('../media/fonts/F.ttf')", 'games/lms/ui.js': "import { x } from './rules.js';" };
   check('self-test: a file the Last Man Standing app leaves out is caught (script, style, font, import)', diceApkMissing({ read: (f) => lmsPage[f] ?? '', start: 'games/lms.html', gradle: 'include("games/lms.html", "games/lms/ui.js")', gradlePath: 'L', tags: true }).sort().join() === 'games/lms/rules.js is not in L,media/fonts/F.ttf is not in L,test-errors.js is not in L,ui/brand.css is not in L');
   check('self-test: ... and none when listed', diceApkMissing({ read: (f) => page[f] ?? '', gradle: 'include("games/*.js", "games/dice.html")', vendor: 'for d in geometries objects; do' }).length === 0);
+  const g2 = 'create("crosses") {} create("tower") {}';
+  const A = Buffer.from('a'), B = Buffer.from('b');
+  check('self-test: a dice app with the first app\'s icon, or none, is caught (Pointella Tower, 2026-12-17)',
+    flavourIconProblems({ gradle: g2, bytes: (f) => (f.includes('/main/') ? A : f.includes('xxxhdpi') ? null : A) }).length === 10);
+  check('self-test: ... and none when it has its own', flavourIconProblems({ gradle: g2, bytes: (f) => (f.includes('/main/') ? A : B) }).length === 0);
   check('self-test: empty news is caught', listProblems({ GROUPS: G, NEWEST: 1, TESTS: [{ file: 'a', title: 'A', group: 'core', about: 'x' }] }, { FEATURED: [], NEWS: [] }).length === 2);
 }
 

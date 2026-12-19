@@ -1,0 +1,293 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing galaxy test</title>
+<!--
+  The chill galaxy, step 1 (Phex: "yes plan the galaxy. lets say ... 400
+  systems with spiral arms?"; docs/lms/galaxy.md):
+    1. games/lms/galaxy.js: 400 systems, 40 / 100 / 140 / 120 in the core,
+       inner arms, outer arms and rim; the same seed gives the same galaxy,
+       another seed another one; four arms; the Heart in the middle and a
+       landing at each arm's end in the core; one home per team at its own
+       arm's tip on the rim; every system reached by lanes, 2 to 5 lanes each;
+       lanes into the core only at the landings; names unique and made up;
+       stars, layouts and specials from the tables, no pirate haven on the rim
+    2. the page with ?galaxy: the view opens at once over the game, your home
+       picked and lit; a drag moves it, the wheel zooms; a tap on a system
+       opens its card (name, star, zone, lanes from home), Route lights the
+       lanes home, ✕ closes it, 🌌 brings it back; Visit plays that system as
+       a chill world of your own, its own seed; without ?galaxy there is no 🌌
+  How it looks on a phone (the pinch, the colours) is for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 520px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 500px; height: 420px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, drag, safeCapture } from './test-touch.js';
+import { VERSION as GAME_VERSION } from '../games/lms/sync.js';
+import { VERSION as SITE } from '../version.js';
+import { buildGalaxy, ZONES, SIZE, STARS, LAYOUTS, SPECIALS, galaxyRand } from '../games/lms/galaxy.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+
+async function open(query) {
+  const frame = document.createElement('iframe');
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 15000;
+  while (!frame.contentWindow?.__lms && performance.now() < end) await wait(5);
+  safeCapture(frame.contentWindow);
+  frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in the test'));
+  return frame;
+}
+
+try {
+  section('the galaxy from a seed');
+  {
+    const gal = buildGalaxy(1), S = gal.systems;
+    check(`${SIZE} systems`, S.length === 400 && SIZE === 400, S.length);
+    const count = (z) => S.filter((s) => s.zone === z).length;
+    check('core 40, inner arms 100, outer arms 140, rim 120', ZONES.every((z) => count(z.id) === z.n), ZONES.map((z) => count(z.id)).join(' '));
+    check('each zone at its distance from the middle', S.every((s) => { const z = ZONES.find((q) => q.id === s.zone); return s.r <= z.r1 + 0.03 && s.r >= z.r0 - 0.03; }));
+    check('the same seed gives the same galaxy', JSON.stringify(buildGalaxy(1).systems) === JSON.stringify(S) && JSON.stringify(buildGalaxy(1).lanes) === JSON.stringify(gal.lanes));
+    const g2 = buildGalaxy(2);
+    check('another seed another one', JSON.stringify(g2.systems.map((s) => [s.x, s.y])) !== JSON.stringify(S.map((s) => [s.x, s.y])));
+    check('four arms outside the core, a quarter of each zone on each', ['inner', 'outer', 'rim'].every((z) => [0, 1, 2, 3].every((k) => S.filter((s) => s.zone === z && s.arm === k).length === S.filter((s) => s.zone === z).length / 4)));
+    const heart = S.filter((s) => s.heart), landings = S.filter((s) => s.landing);
+    check('the Heart in the middle, a black hole', heart.length === 1 && heart[0].r === 0 && heart[0].star === 'hole' && heart[0].name === 'The Heart');
+    check('a landing at each arm\'s end in the core', landings.length === 4 && landings.every((s) => s.zone === 'core') && new Set(landings.map((s) => s.arm)).size === 4);
+    check('one home per team, on the rim at its own arm\'s far end', gal.homes.length === 4 && gal.homes.every((id, k) => S[id].zone === 'rim' && S[id].arm === k && S[id].home === k && S[id].r > 0.85), gal.homes.map((id) => S[id].r.toFixed(2)).join(' '));
+    check('no two systems on top of each other', S.every((a) => S.every((b) => a === b || Math.hypot(a.x - b.x, a.y - b.y) > 0.01)));
+    const deg = gal.near.map((n) => n.length);
+    check('every system has 2 to 5 lanes', Math.min(...deg) >= 2 && Math.max(...deg) <= 5, `${Math.min(...deg)} to ${Math.max(...deg)}`);
+    check('lanes are listed once, low id first', gal.lanes.every(([i, j]) => i < j) && new Set(gal.lanes.map(([i, j]) => i * 1000 + j)).size === gal.lanes.length);
+    check('every system can be reached from every home', gal.homes.every((h) => S.every((s) => gal.path(h, s.id))));
+    const p = gal.path(gal.homes[0], 0);
+    check('a route home to the Heart goes lane by lane', p[0] === gal.homes[0] && p.at(-1) === 0 && p.every((id, i) => i === 0 || gal.near[p[i - 1]].includes(id)), p.length);
+    check('lanes over the rift only at the landings', gal.lanes.every(([i, j]) => (S[i].zone === 'core') === (S[j].zone === 'core') || (S[i].landing ? S[j] : S[i]).zone === 'inner' && (S[i].landing || S[j].landing)));
+    check('…and each landing has some', landings.every((l) => gal.near[l.id].some((j) => S[j].zone === 'inner')));
+    check('names made up and all different', new Set(S.map((s) => s.name)).size === 400 && S.every((s) => /^[A-Z][a-z]+( [IVX]+)?$/.test(s.name) || s.heart));
+    check('stars, layouts and specials from their tables', S.every((s) => STARS[s.star] && LAYOUTS[s.layout] && (s.special === null || SPECIALS[s.special])));
+    const sp = S.filter((s) => s.special);
+    check('about one in ten special, more toward the core', sp.length > 20 && sp.length < 70 && sp.filter((s) => s.zone === 'core').length / 40 > sp.filter((s) => s.zone === 'rim').length / 120, sp.length);
+    check('no pirate haven on the rim, no special at a home', !S.some((s) => s.zone === 'rim' && s.special === 'haven') && gal.homes.every((h) => !S[h].special));
+    check('each system has its own seed', new Set(S.map((s) => s.seed)).size === 400 && S.every((s) => Number.isInteger(s.seed) && s.seed > 0));
+    const r = galaxyRand(5), a = [r(), r(), r()], r2 = galaxyRand(5);
+    check('the generator repeats from its seed and stays in 0..1', a.every((v, i) => v === r2() && v >= 0 && v < 1));
+    let ms = performance.now(); for (const s of [3, 4, 5]) buildGalaxy(s); ms = (performance.now() - ms) / 3;
+    check('built fast enough to do on the spot (under 300 ms)', ms < 300, `${ms.toFixed(0)} ms`);
+  }
+
+  section('the page with ?galaxy');
+  {
+    const fr = await open('&galaxy'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id), G = $('galaxy');
+    await until(() => L.galView?.isOpen, 3000);
+    const gv = L.galView, gal = L.galaxy, home = gal.homes[0];
+    check('the galaxy view opens at once, in the map\'s place', !!G && !G.hidden && gv.isOpen && getComputedStyle(G).position === 'fixed');
+    check('no card: the old system card is gone (Phex: "utterly ugly and useless")', !G.querySelector('.gCard, .gTop, .gClose, .gHome') && G.children.length === 1);
+    const onTop = (el) => { const r = el.getBoundingClientRect(), t = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return el.contains(t); };
+    check('the game\'s HUD stays on top of it: top bar, minimap, 🌌 and the other buttons (Phex: "we want a consistant HUD just switch buttons")', getComputedStyle(G).zIndex === 'auto' && !!(G.compareDocumentPosition($('hud')) & 4) && $('top').getBoundingClientRect().width > 0 && onTop($('minimap')) && onTop($('cam-galaxy')) && onTop($('cam-help')) && onTop($('chatBar')));
+    const shown = (el) => el && getComputedStyle(el).display !== 'none';
+    check('…only the skills switch: galaxy buttons in, the game\'s skills and fleets out', ['gk-home', 'gk-whole', 'gk-route', 'gk-visit'].every((id) => shown($(id)) && $(id).parentElement === $('skills') && $(id).dataset.icon) && !shown($('sk-build')) && !shown($('sk-view')) && !shown($('side')));
+    check('the mothership disc hides in the galaxy, ⌂ at the bottom does its job (Phex: "redundant")', !shown($('cam-home')));
+    check('your home is picked, and the map says so under it', gv.picked === home && gv.caption?.lanes === 'Your home' && gv.caption.name === gal.systems[home].name, JSON.stringify(gv.caption));
+    check('…Route is off at home, Jump there is on', $('gk-route').disabled && !$('gk-visit').disabled);
+    const cv = G.querySelector('canvas'), cx = cv.getContext('2d');
+    await wait(100);
+    const [hx, hy] = gv.at(home), px = cx.getImageData(Math.round(hx * cv.width / cv.clientWidth), Math.round(hy * cv.height / cv.clientHeight), 1, 1).data;
+    check('the home system is drawn where it is', px[0] + px[1] + px[2] > 200, [...px].join(','));
+    const x0 = gv.cam.x;
+    const box = cv.getBoundingClientRect();
+    await drag(cv, { x: box.left + 200, y: box.top + 200 }, { x: box.left + 120, y: box.top + 200 });
+    check('a drag moves the view', gv.cam.x > x0 + 0.05, `${x0.toFixed(2)} -> ${gv.cam.x.toFixed(2)}`);
+    check('…and a drag picks nothing new', gv.picked === home);
+    const z0 = gv.cam.z;
+    cv.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -300, clientX: box.left + 250, clientY: box.top + 200, bubbles: true, cancelable: true }));
+    check('the wheel zooms in', gv.cam.z > z0 * 1.3, `${z0.toFixed(2)} -> ${gv.cam.z.toFixed(2)}`);
+    // tap a system that is on screen and not the home
+    const target = gal.systems.find((s) => { const [x, y] = gv.at(s.id); return s.id !== home && !s.heart && !s.landing && x > 40 && x < box.width - 40 && y > 80 && y < box.height - 160; });
+    check('a system to tap is on screen', !!target);
+    const [tx, ty] = gv.at(target.id);
+    await tap(cv, { at: { x: box.left + tx, y: box.top + ty } });
+    check('a tap on it picks it: its name is on the map', gv.picked === target.id && gv.caption.name === target.name && !$('gk-route').disabled, JSON.stringify(gv.caption));
+    const steps = gal.path(home, target.id).length - 1;
+    check('…with its star, zone and lanes from home', gv.caption.about.includes(STARS[target.star].name) && gv.caption.lanes.startsWith(`${steps} lane`), JSON.stringify(gv.caption));
+    await tap($('gk-route'));
+    check('Route lights the lanes from home', gv.route?.[0] === home && gv.route.at(-1) === target.id);
+    await tap($('gk-home'));
+    check('the home button goes back to your home', gv.picked === home && gv.cam.z >= 2.5);
+    const z1 = gv.cam.z; await tap($('gk-whole'));
+    check('the whole-galaxy button zooms all the way out', gv.cam.z === 1 && z1 > 1);
+    await tap($('cam-galaxy'));
+    check('🌌 closes it: the game is there, with its own skills back', G.hidden && !gv.isOpen && shown($('sk-build')) && !shown($('gk-visit')) && shown($('side')));
+    await tap($('cam-galaxy')); await tap(d.getElementById('minimap'));
+    check('a tap on the minimap also goes back to the game', G.hidden && !gv.isOpen);
+    check('🌌 sits with the other buttons, with its dot icon', !!$('cam-galaxy') && $('cam-galaxy').parentElement === $('cams') && !!$('cam-galaxy').dataset.icon);
+    await tap($('cam-galaxy'));
+    check('🌌 brings it back', !G.hidden && gv.isOpen);
+    gv.pick(target.id);
+    await tap($('gk-visit'));
+    await until(() => L.game.T > 0.2, 3000);
+    check('Jump there plays that system: a chill world from its own seed, running, the view closed', G.hidden && L.galHere === target.id && L.game.mode === 'chill' && L.seedNow === target.seed && L.running, `${L.seedNow} ${target.seed}`);
+    check('…and says where you are', $('hintText').textContent.startsWith(target.name), $('hintText').textContent);
+    await tap($('cam-galaxy'));
+    check('🌌 then opens on the system you are in', gv.isOpen && gv.picked === target.id);
+    // more dots and effects the closer you look (Phex: "the systems are very simple", "getting more detailed when zooming in")
+    {
+      const cv = G.querySelector('canvas'), cx = cv.getContext('2d'), s = target, box = 120;
+      // lit dots in a ring round the star (outside the star and its glow): orbits, planets, belts
+      const ring = (r0, r1) => { const [x, y] = gv.at(s.id), sx = cv.width / cv.clientWidth, d = cx.getImageData(Math.round((x - r1) * sx), Math.round((y - r1) * sx), Math.round(r1 * 2 * sx), Math.round(r1 * 2 * sx)), wd = d.width;
+        let n = 0; const hues = new Set(); for (let i = 0; i < d.data.length; i += 4) { const px = (i / 4) % wd / sx - r1, py = Math.floor(i / 4 / wd) / sx - r1, rr = Math.hypot(px, py);
+          if (rr < r0 || rr > r1) continue; const [R, G2, B] = [d.data[i], d.data[i + 1], d.data[i + 2]]; if (R + G2 + B > 150) { n++; hues.add(`${R >> 6}${G2 >> 6}${B >> 6}`); } } return { n, hues: hues.size }; };
+      gv.cam.x = s.x; gv.cam.y = s.y; gv.cam.z = 20; gv.pick(-1); await wait(150);
+      const k = Math.min(cv.clientWidth, cv.clientHeight) * 0.46 * 20, R = Math.min(0.035 * k, 130), near = ring(R * 0.25, R * 0.95);
+      check('zoomed right in, a system shows its orbits and planets in many colours', near.n > 300 && near.hues >= 3, `${near.n} px, ${near.hues} colours`);
+      gv.cam.z = 3; await wait(150); const R3 = Math.min(0.035 * Math.min(cv.clientWidth, cv.clientHeight) * 0.46 * 3, 130), mid = ring(R3 * 0.25, R3 * 0.95);
+      check('…and less the further out (a ring of the same share)', mid.n * 5 < near.n, `${mid.n} vs ${near.n}`);
+      const box2 = cv.getBoundingClientRect(); for (let i = 0; i < 20; i++) cv.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -400, clientX: box2.left + 200, clientY: box2.top + 200, bubbles: true, cancelable: true }));
+      check('…the wheel zooms that far, and no further', gv.cam.z === 20, gv.cam.z);
+    }
+    fr.remove();
+  }
+  section('?galaxy on its own: you start at home, playing, and can reach 🌌 (Phex: "i cant hit the galaxy button")');
+  {
+    const fr = await open('&setup&galaxy'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    await until(() => L.galView?.isOpen, 3000);
+    const home = L.galaxy.systems[L.galaxy.homes[0]];
+    check('no start screen: your home system runs as a chill world', $('start').hidden && L.running && L.game.mode === 'chill' && L.seedNow === home.seed, `${$('start').hidden} ${L.running} ${L.seedNow}`);
+    await tap($('cam-galaxy'));
+    const b = $('cam-galaxy').getBoundingClientRect(), top = d.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    check('after closing, nothing covers 🌌', $('cam-galaxy').contains(top), top?.id || top?.className);
+    await tap($('cam-galaxy'));
+    check('…and a tap on it opens the galaxy', L.galView.isOpen);
+    {
+      const b = $('cam-galaxy'), col = () => getComputedStyle(b).borderTopColor;
+      check('on the galaxy map 🌌 shows the star system, ringed amber, pressed (Phex: "the galaxy button has to toggle. clearly recognizeable")', b.dataset.icon === 'system' && b.classList.contains('on') && b.getAttribute('aria-pressed') === 'true' && /back to your system/i.test(b.title), `${b.dataset.icon} ${b.title}`);
+      const onCol = col(); await tap(b);
+      check('…in the system it shows the galaxy again, in another colour', b.dataset.icon === 'galaxy' && !b.classList.contains('on') && b.getAttribute('aria-pressed') === 'false' && col() !== onCol, `${b.dataset.icon} ${col()} vs ${onCol}`);
+      await tap(b);
+    }
+    // Phex's recording: big torn blobs every couple of seconds on the phone. The glows were small canvases drawn in
+    // with drawImage, and the game's own map was still drawn every frame under the galaxy.
+    {
+      const gcx = $('galaxy').querySelector('canvas').getContext('2d'), orig = gcx.drawImage; let pics = 0; gcx.drawImage = function (...a) { pics++; return orig.apply(this, a); };
+      const vf = L.view.frame; let frames = 0; L.view.frame = function (...a) { frames++; return vf.apply(this, a); };
+      L.galView.cam.z = 12; await wait(400);
+      let fills = 0; const of = gcx.fill, ofr = gcx.fillRect; gcx.fill = function (...a) { fills++; return of.apply(this, a); }; gcx.fillRect = function (...a) { fills++; return ofr.apply(this, a); };
+      const fr0 = await new Promise((r) => { let n = 0; const f0 = fills; const st = () => (++n < 10 ? requestAnimationFrame(st) : r((fills - f0) / 10)); requestAnimationFrame(st); });
+      L.galView.cam.z = 1; await wait(100); const f1 = fills; await wait(300); const fWhole = fills - f1;
+      gcx.fill = of; gcx.fillRect = ofr;
+      check('the dots go out in batches: a few hundred fills a frame at most, not thousands (the phone flickered)', fr0 < 400 && fWhole < 400 * 20, `${fr0.toFixed(0)} a frame close up, ${fWhole} in 0.3 s for the whole galaxy`);
+      check('the game\'s own map is hidden under the galaxy, so none of it shows through', getComputedStyle($('map')).visibility === 'hidden');
+      L.galView.cam.z = 12; await wait(100);
+      check('the galaxy draws no pictures, only dots (the phone tore them)', pics === 0, pics);
+      check('…and the game\'s map is not drawn under it while it is open', frames === 0, frames);
+      L.galView.cam.z = 1; await tap($('cam-galaxy')); await wait(300);
+      check('…but it is again once the galaxy closes', frames > 3, frames);
+      gcx.drawImage = orig; L.view.frame = vf; await tap($('cam-galaxy'));
+    }
+    const cv = $('galaxy').querySelector('canvas'), cx = cv.getContext('2d');
+    w.dispatchEvent(new w.Event('resize'));
+    const px = cx.getImageData(0, 0, cv.width, cv.height).data; let lit = 0; for (let i = 0; i < px.length; i += 16) if (px[i] + px[i + 1] + px[i + 2] > 120) lit++;
+    check('a resize (a phone\'s address bar) draws at once: no blank frame', lit > 50, lit);
+    fr.remove();
+  }
+  section('the version on the start screen (Phex: "lets add a version number visible on the start screen. also for prebuilds the build number")');
+  {
+    const fr = await open('&setup'), d = fr.contentDocument, L = fr.contentWindow.__lms, v = d.getElementById('verMark');
+    await wait(300);
+    const shown = (el) => el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0;
+    check('the start screen shows the game\'s version', !d.getElementById('start').hidden && shown(v) && v.textContent.includes(`v${GAME_VERSION}`), v?.textContent);
+    check(SITE ? '…the published site: its build line' : '…a copy with no build stamp says so', v.textContent === (SITE ? L.versionLine(SITE, false) : `v${GAME_VERSION} · local copy`), v.textContent);
+    const B = { build: 412, sha: 'abc1234', at: '2026-12-18T13:00:00Z' };
+    check('the released game: its version and build', L.versionLine(B, true) === `v${GAME_VERSION} · build 412`, L.versionLine(B, true));
+    check('a preview (main\'s page): Preview, the build, the commit and when', /^Preview · v[\d.]+ · build 412 · abc1234 · /.test(L.versionLine(B, false)), L.versionLine(B, false));
+    L.showVersion(B);
+    check('…shown on the start screen, marked as a preview', v.textContent.startsWith('Preview · ') && v.classList.contains('preview'), v.textContent);
+    fr.remove();
+    const fr2 = await open('&galaxy'), L2 = fr2.contentWindow.__lms;
+    await until(() => L2.galView?.isOpen, 3000);
+    L2.showVersion(B);
+    check('the galaxy view shows it too (it has no start screen)', L2.galView.ver === L2.versionLine(B), L2.galView.ver);
+    { // where it is drawn: under the minimap, clear of the skills and the chat (Phex's phone: it was behind them)
+      const d2 = fr2.contentDocument, cv = d2.querySelector('#galaxy canvas');
+      const cx = cv.getContext('2d'), real = cx.fillText, said = [];
+      cx.fillText = function (t, x, y, ...r) { if (/Preview|build|abc1234/.test(t)) said.push([t, x, y]); return real.call(this, t, x, y, ...r); };
+      await until(() => said.length >= 2, 3000); cx.fillText = real;
+      const mm = d2.getElementById('minimap').getBoundingClientRect(), rects = ['skills', 'chatBar', 'chat'].map((id) => d2.getElementById(id).getBoundingClientRect()).filter((r) => r.width);
+      const ok = said.length >= 2 && said.slice(0, 2).every(([t, x, y]) => Math.abs(x - mm.right) < 1 && y > mm.bottom && rects.every((r) => y < r.top - 2 || y - 12 > r.bottom || x < r.left));
+      check('…under the minimap, right-aligned, clear of the skills and the chat', ok, JSON.stringify(said.slice(0, 2)) + ` mm ${mm.right | 0},${mm.bottom | 0}`);
+    }
+    fr2.remove();
+  }
+  section('an upright phone: the buttons on the left stay one column (Phex: "any reason why the buttons are in 2 columns in portrait?")');
+  {
+    const fr = await open('&galaxy'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    fr.style.width = '412px'; fr.style.height = '780px'; await until(() => L.galView?.isOpen, 3000); await wait(200);
+    const xs = () => new Set([...$('cams').children].filter((b) => !b.hidden && b.getBoundingClientRect().width > 0).map((b) => Math.round(b.getBoundingClientRect().left))).size;
+    check('chat closed: one column', xs() === 1, xs());
+    const me = $('cam-me').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), others = [...$('cams').children].filter((b) => b.getBoundingClientRect().width > 0).map((b) => b.getBoundingClientRect());
+    check('👤 is your avatar frame on the left, level with the minimap (Phex: "the profile button becomes an avatar frame", picked A)', me.left < 20 && Math.abs(me.top - mm.top) < 3 && Math.abs(me.width - mm.width) < 3 && others.every((r) => r.top > me.bottom + 12), `${me.left},${me.top} vs ${mm.top}`);
+    check('…your name on it, ⛶ and ? on an arc round it', $('avName').textContent === 'Player' && ['cam-full', 'cam-help'].every((id) => $('avatar').contains($(id)) && $(id).getBoundingClientRect().left > me.left + me.width * 0.6 && $(id).getBoundingClientRect().top > me.top + me.height * 0.4), $('avName').textContent);
+    check('…no picture yet: your outline in dots', $('avDots').getBoundingClientRect().width > 0 && !$('avPic').getAttribute('src'));
+    const oldName = w.localStorage.getItem('lms.name'), oldPic = w.localStorage.getItem('lms.picture');
+    $('cam-me').click(); await wait(250);
+    { const ds = ['mePhoto', 'mePick', 'meShare'].map((id) => $(id).getBoundingClientRect()), nm = $('meName').getBoundingClientRect();
+      const apart = ds.every((a, i) => ds.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+      const vis = (el) => getComputedStyle(el).visibility !== 'hidden', cams = [...$('cams').children].filter((b) => !b.hidden && vis(b)).map((b) => b.getBoundingClientRect());
+      const clear = ds.every((a) => [me, nm, ...cams, ...['cam-full', 'cam-help'].filter((id) => vis($(id))).map((id) => $(id).getBoundingClientRect())].every((b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+      check('a tap fans dot discs round your frame (no card, Phex): on screen, apart, clear of the frame, the name field and every disc still shown', ['mePhoto', 'mePick', 'meShare'].every((id) => $(id).offsetWidth >= 40) && ds.every((r) => r.left >= 0 && r.top >= 0 && r.right <= w.innerWidth && r.bottom <= w.innerHeight) && apart && clear && !$('meName').hidden, ds.map((r) => `${r.left | 0},${r.top | 0},${r.width | 0}`).join(" ") + " | " + [...$('cams').children].filter((b) => !b.hidden && vis(b)).map((b) => b.id).join(',') + ' ' + vis($('cam-help')) + ` ${apart}`); }
+    // a picture from the phone: a made-up file goes through the same path as a real one
+    const pc = d.createElement('canvas'); pc.width = 300; pc.height = 200; const px = pc.getContext('2d'); px.fillStyle = '#ff7b54'; px.fillRect(0, 0, 300, 200);
+    const blob = await new Promise((r) => pc.toBlob(r, 'image/png')), dt = new w.DataTransfer(); dt.items.add(new w.File([blob], 'me.png', { type: 'image/png' }));
+    $('meFile').files = dt.files; $('meFile').dispatchEvent(new w.Event('change'));
+    await until(() => !!$('avPic').getAttribute('src'), 3000);
+    const kept = w.localStorage.getItem('lms.picture') || '';
+    check('a picture from the phone goes into the frame, square and small, and is kept', $('avPic').getAttribute('src') === kept && kept.startsWith('data:image/jpeg') && kept.length < 60000 && $('avDots').hidden, kept.length);
+    await wait(250);   // its fan-in
+    check('…and a "No picture" disc joins the fan', !$('meNoPic').hidden && $('meNoPic').offsetWidth >= 40, `${$('meRing').hidden} ${$('meNoPic').hidden} ${$('meNoPic').getBoundingClientRect().width}`);
+    $('meNoPic').click();
+    check('…and "No picture" takes it out again', !$('avPic').getAttribute('src') && !w.localStorage.getItem('lms.picture'));
+    $('meName').value = 'Nova'; $('meName').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(50);
+    check('a new name shows on the frame', $('avName').textContent === 'Nova', $('avName').textContent);
+    $('cam-me').click(); await wait(50); $('meName').value = 'Phex aka Demonstrator'; $('meName').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await wait(80);
+    { const n = $('avName').getBoundingClientRect(), q = $('cam-help').getBoundingClientRect();
+      check('a long name stays clear of ? (cut short with …), as on Phex\'s phone', (n.right <= q.left + 1 || n.bottom <= q.top + 1) && $('avName').scrollWidth > $('avName').clientWidth, `${n.right | 0} ${q.left | 0}`); }
+    if (oldName == null) w.localStorage.removeItem('lms.name'); else w.localStorage.setItem('lms.name', oldName);
+    if (oldPic != null) w.localStorage.setItem('lms.picture', oldPic);
+    const help = $('cam-help'); help.click(); await wait(100);
+    check('? opens the guide over the running game', !$('start').hidden && !d.querySelector('#start .tab[data-tab="guide"]').hidden, '');
+    const barR = $('chatBar').getBoundingClientRect();
+    $('chatBar').click(); await wait(200);
+    const cr = $('chat').getBoundingClientRect();
+    check('the open chat sits at the bottom, full width (Phex: "didnt we say the chat belongs on the bottom? portrait make it full width")', Math.abs(cr.bottom - barR.bottom) < 3 && Math.abs(cr.left - 8) < 2 && Math.abs(cr.width - (412 - 16)) < 3, `${cr.left},${cr.bottom},${cr.width} bar ${barR.bottom}`);
+    { const off = [...d.querySelectorAll('#cams .pt-disc')].filter((b) => b.offsetParent).every((b) => b.getBoundingClientRect().bottom <= cr.top + 1);
+      check('chat open: the camera discs stay off it (in two columns when there are more than fit)', off, xs()); }
+    fr.remove();
+  }
+  section('a phone on its side: the open chat at the bottom left, beside the buttons ("landscape its also looking strange")');
+  {
+    const fr = await open('&galaxy'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    fr.style.width = '915px'; fr.style.height = '412px'; await until(() => L.galView?.isOpen, 3000); await wait(200);
+    const barR = $('chatBar').getBoundingClientRect(); $('chatBar').click(); await wait(200);
+    const cr = $('chat').getBoundingClientRect(), cams = $('cams').getBoundingClientRect();
+    check('the open chat grows up from the chat line, as wide as it (Phex: "the same element in two different states")', Math.abs(cr.bottom - barR.bottom) < 3 && Math.abs(cr.left - barR.left) < 2 && Math.abs(cr.width - barR.width) < 2, `${cr.left}-${cr.right} bottom ${cr.bottom} (bar ${barR.left}-${barR.right} ${barR.bottom}), cams end ${cams.right}`);
+    fr.remove();
+  }
+  section('without ?galaxy nothing changes');
+  {
+    const fr = await open(''), d = fr.contentDocument;
+    await wait(300);
+    check('no galaxy view, no 🌌', !d.getElementById('galaxy') && !d.getElementById('cam-galaxy'));
+    fr.remove();
+  }
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+t.done();
+</script>

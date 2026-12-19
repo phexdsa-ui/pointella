@@ -9,6 +9,10 @@ request keeps these true and extends them: what to update is listed in
 | Doc | What it covers |
 | --- | --- |
 | [brand.md](brand.md) | Palette, type, shapes, the `.pt-*` components, voice. For all UI. |
+| [start-page.md](start-page.md) | The start page: what sits where, the tagline, Run and its states. |
+| [faces.md](faces.md) | The built-in faces (Neutral, Male, Female, Rugged, Fierce, Elder, Mine): what each is, the look held on top. |
+| [characters.md](characters.md) | Characters in dots: the 3D heroine, her strong lines, how she blinks, talks and takes moods, how a character is baked. |
+| [ui-patterns.md](ui-patterns.md) | How the controls are built (tokens, markup, CSS, `create...()` modules, tests) and the five shapes to pick from (disc, arc, ring round a spot, pill, panel); how to add a HUD part. Read before adding a control. |
 | [rings.md](rings.md) | The ring menus: floater ring, singer ring, center rings (tap / hold the middle), dice rings. |
 | [playfield.md](playfield.md) | The dot-field ground under the dice table and the mini-games. |
 | [dice-table.md](dice-table.md) | The 3D dice table: what it is for, rules Phex set, looks, the tower head. |
@@ -16,9 +20,13 @@ request keeps these true and extends them: what to update is listed in
 | [lms/rules.md](lms/rules.md) | Last Man Standing: Phex's rules and the choices made to fill the gaps. |
 | [lms/star-system.md](lms/star-system.md) | Last Man Standing: the chill world's star system (sun, orbits, turning belt) and Phex's roadmap to a galaxy. |
 | [lms/economy.md](lms/economy.md) | Last Man Standing: the chill world's economy: resources, player and team banks, energy teleport, build sites, convoys, structures, command and logistics, pirates. |
+| [lms/planets.md](lms/planets.md) | Last Man Standing: lair guards (built), and the draft for selecting planets, the suppression network and planet upgrades. |
+| [lms/galaxy.md](lms/galaxy.md) | Last Man Standing: the chill galaxy (400 systems, four spiral arms, zones, lanes, barriers, the core and the vault); built: the view (`?galaxy`), online systems, discovery, zones in play and the walls (steps 1 to 3b). |
+| [lms/hud.md](lms/hud.md) | Last Man Standing: the HUD as one part (`hud.css`, `hud.js`), the layout check over every size and state, the pictures script. |
 | [lms/performance.md](lms/performance.md) | Running 400 motherships smoothly: what was measured, what was fixed, what comes next. |
 | [lms/online-server.md](lms/online-server.md) | The multiplayer server plan: architecture, protocol, hosting, milestones. |
 | [lms-render.md](lms-render.md) | Last Man Standing: live and newest, how to release, the Render server. |
+| [fresh-files.md](fresh-files.md) | The site always loads one build's files: the deploy stamps every code URL with the build, the start screens say Old files · reload. |
 | [app-updates.md](app-updates.md) | How every APK checks for, shows and installs its update, and restarts after it. |
 | [mocks/README.md](mocks/README.md) | The mock-ups Phex picked from, by subject. |
 | [gaps.md](gaps.md) | Open leftovers from finished work. |

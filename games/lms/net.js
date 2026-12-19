@@ -9,6 +9,9 @@
 //   onChat({ to, pid, name, text })   a chat line (your own too); to: 'match', from anyone in it, or 'team'
 //   onSeat(p, was)      a person took or lost seat p; was: { name, bot } before
 //   onSay(text)         something for the player to read
+//   onStatus(st)        the connection: { state: 'connecting' | 'online' | 'waiting', tries, since } (since: ms of
+//                       performance.now() when it was last online or first tried); quiet: retries are told here
+//                       only, not by onSay (the galaxy: Phex found a pill every 2 s "needs a better solution")
 //   onLost(why)         it is over for good (wrong version, server full)
 //   net.ready()         a tick is waiting; net.step() plays it
 //   net.pump()          every frame: commands due now; asks for the whole game when far behind
@@ -20,6 +23,16 @@
 //   net.go()  net.team(t)  net.again()  net.leave()   leave: back to the lobby
 //   net.rename(name)    a new name for your seat, in a match (the server tells everyone)
 //   net.close()         hang up; the seat stays yours for a while
+//   net.galaxy(name)    into the chill galaxy (docs/lms/galaxy.md): the system you were last in, else your
+//                       arm's home; net.sys: the system you are in, net.gal: the galaxy (galaxy.js), null outside;
+//                       net.explore: jumps go anywhere for nothing; g.jump(pid, to) takes you to another system
+//   onWhere(here)       in the galaxy: [[system, people], ...] for every system with people in it
+//   net.found           in the galaxy: a Set of the systems your team has found (discovery)
+//   onFound({ sys, by }) someone on your team found a new system (you too)
+//   net.opened          in the galaxy: a Set of the walls open for your team (walls.js); onOpened({ wall, by })
+//
+// The galaxy is kept on the phones too (Phex: "keep the galaxy as copies on phones"): the server leaves
+// a sealed copy of it now and then, kept in localStorage; a server that knows less asks for it.
 //
 // The server leaves a sealed copy of the match with us now and then. If it
 // restarts, we bring the copy to the new one, and the match goes on there. It
@@ -30,14 +43,21 @@
 
 import { createGame } from './rules.js';
 import { COMMANDS, VERSION, createReplica } from './sync.js';
+import { buildGalaxy } from './galaxy.js';
 
 const FAR = 100;        // ticks behind (5 s, a page that slept): take the whole game instead
 const RETRY_MS = 2000;
+const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {} }) {
+export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, quiet = false }) {
+  let tries = 0, since = performance.now();
+  const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
   const COPY = `lms.copy.${new URL(url).host}`;
+  const GAL = `lms.galaxy.${new URL(url).host}`;   // { galaxy, at, data }: the sealed galaxy
+  const galHeld = () => { try { return JSON.parse(localStorage.getItem(GAL)); } catch { return null; } };
+  let gals = new Map();   // seed -> galaxy, built once (about 30 ms)
   let held = null, bye = false;   // held: { match, data }
   try { held = JSON.parse(sessionStorage.getItem(COPY)); } catch { /* none */ }
   const hold = (c) => { held = c; try { if (c) sessionStorage.setItem(COPY, JSON.stringify(c)); else sessionStorage.removeItem(COPY); } catch { /* too big or private mode: only in memory */ } };
@@ -50,12 +70,17 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     net.pid = m.pid;
     asked = false; bye = false;
     if (held && held.match !== m.match) hold(null);
+    if (m.found) net.found = new Set(m.found);
+    if (m.opened) net.opened = new Set(m.opened);
     if (match === m.match) { rep.load(m.n, m.state); if (moved) onStart(net); else onSay('Connected again'); return; }
     match = m.match; net.mode = m.mode ?? null;
-    const g = createGame({ seed: m.seed, teamSize: m.size, setup: true, mode: m.mode });
+    net.sys = m.sys ?? null; net.explore = !!m.explore; if (!m.found) net.found = null; if (!m.opened) net.opened = null;
+    net.gal = m.sys === undefined ? null : gals.get(m.galaxy) ?? gals.set(m.galaxy, buildGalaxy(m.galaxy)).get(m.galaxy);
+    const g = createGame({ seed: m.seed, teamSize: m.size, setup: true, mode: m.mode, ...(net.gal && { galaxy: { gal: net.gal, here: net.sys, explore: net.explore } }) });
     rep = createReplica(g, m.n);
     rep.load(m.n, m.state);
     for (const c of COMMANDS) {
+      if (typeof g[c] !== 'function') continue;   // jump: only in a galaxy system
       g[c] = (...args) => {
         const answer = ws?.readyState === 1 ? rep.ask(c, args) : { ok: false, why: 'not connected' };
         if (answer.ok) say({ t: 'cmd', name: c, args: args.slice(1) });
@@ -70,8 +95,15 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     welcome(m) { try { localStorage.setItem(KEY, m.token); } catch { /* private mode: no way back in after a drop */ } },
     start: begin,
     copy(m) { hold({ match: m.match, data: m.data }); if (m.bye) bye = true; },
-    want(m) { if (held?.match === m.match) say({ t: 'copy', data: held.data }); },
-    lobby(m) { match = null; hold(null); onLobby(m.matches, m.chill ?? 0); },
+    want(m) {
+      if (m.galaxy !== undefined) { const c = galHeld(); if (c?.galaxy === m.galaxy) say({ t: 'galcopy', data: c.data }); return; }
+      if (held?.match === m.match) say({ t: 'copy', data: held.data });
+    },
+    galcopy(m) { try { localStorage.setItem(GAL, JSON.stringify({ galaxy: m.galaxy, at: m.at, data: m.data })); } catch { /* full or private mode */ } if (m.bye) bye = true; },
+    where(m) { onWhere(m.here); },
+    opened(m) { if (!net.opened || net.g?.P(net.pid)?.team !== m.team || net.opened.has(m.wall)) return; net.opened.add(m.wall); onOpened(m); },
+    found(m) { if (!net.found || net.g?.P(net.pid)?.team !== m.team || net.found.has(m.sys)) return; net.found.add(m.sys); onFound(m); },
+    lobby(m) { match = null; hold(null); net.sys = null; net.gal = null; onLobby(m.matches, m.chill ?? 0, m.galaxy ?? null); },
     room(m) { net.room = { code: m.code, host: m.host }; startsAt = m.left === null ? null : performance.now() + m.left * 1000; },
     tick(m) { rep?.take(m); },
     key(m) { asked = false; rep?.load(m.n, m.state); },
@@ -85,18 +117,22 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
 
   function open() {
     ws = new WebSocket(url);
-    ws.onopen = () => say({ t: 'hello', v: VERSION, token: token(), ...((match ?? held?.match) && !net.g?.over && { had: match ?? held.match }) });
+    const gc = galHeld();
+    ws.onopen = () => { tries = 0; since = performance.now(); status('online'); say({ t: 'hello', v: VERSION, token: token(), ...((match ?? held?.match) && !net.g?.over && { had: match ?? held.match }), ...(gc && { gal: gc.galaxy, galAt: gc.at }) }); };
     ws.onmessage = (e) => { const m = JSON.parse(e.data); if (Object.hasOwn(on, m.t)) on[m.t](m); };
     ws.onclose = () => {
       if (closed) return;
-      onSay(bye ? 'The server restarts: one moment' : rep ? 'Connection lost, trying again' : "Can't reach the server, trying again");
-      setTimeout(() => { if (!closed) open(); }, bye ? BYE_MS : RETRY_MS);
+      if (!tries) since = performance.now();   // offline from now
+      tries++;
+      status('waiting');
+      if (!quiet || bye) onSay(bye ? 'The server restarts: one moment' : rep ? 'Connection lost, trying again' : "Can't reach the server, trying again");
+      setTimeout(() => { if (!closed) { status('connecting'); open(); } }, bye ? BYE_MS : Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** Math.max(0, tries - 1)));
       bye = false;
     };
   }
 
   const net = {
-    g: null, pid: -1, mode: null, room: { code: null, host: null },
+    g: null, pid: -1, mode: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, sys: null, gal: null, explore: false, found: null, opened: null,
     get rep() { return rep; },
     ready: () => rep.n < rep.target,
     step: () => rep.step(),
@@ -109,6 +145,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     left: () => (startsAt === null ? null : Math.max(0, (startsAt - performance.now()) / 1000)),
     quick(name, size) { say({ t: 'quick', name, size }); },
     chill(name) { say({ t: 'chill', name }); },
+    galaxy(name) { say({ t: 'galaxy', name }); },
     make(name, size) { say({ t: 'make', name, size }); },
     join(name, which) { say({ t: 'join', name, ...which }); },
     rename(name) { say({ t: 'name', name }); },
@@ -120,5 +157,6 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     close() { closed = true; ws?.close(); },
   };
   open();
+  status('connecting');
   return net;
 }

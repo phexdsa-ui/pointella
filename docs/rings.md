@@ -58,7 +58,9 @@ intuitive", and it is the same everywhere:
   [dice-table.md](dice-table.md).
 - **Last Man Standing**: tapping a fleet opens a ring (✓ group, 🎯 send,
   ⌂ home, ⤺ retreat, ⚡ speed-up, type, ✕). Buttons are drawn as dots
-  ("Constellation" look, `games/lms/icons.js`).
+  ("Constellation" look, `games/lms/icons.js`). In chill, 🛠 and a touch on the map
+  open the build ring round that spot. Both are built with
+  `games/lms/ring.js` (see [ui-patterns.md](ui-patterns.md), shape 3).
 
 ## Labels
 

@@ -30,10 +30,26 @@ tests in the same pull request. No tests, no merge.
 - Headless runs: Playwright with `page.route` serving the repo from disk
   (with byte ranges for audio), and `cdn.jsdelivr.net/npm` mapped to a local
   npm install of the same versions (three@0.170.0, cannon-es@0.20.0). A
-  frame under test must stay on screen: offscreen frames stop rAF.
+  frame under test must stay on screen: offscreen frames stop rAF (on the
+  phone also for frames of the same page) and an IntersectionObserver sees
+  nothing there. Pin it (`position: fixed`), not below a growing `#out`.
+  `tests/run-all.mjs` does all of that for every page in `tests.js`:
+  `PW_MODULES=<folder>/node_modules node tests/run-all.mjs [pages at once] [name]`
+  (setup at its top; the npm install stays outside the repo).
+- Heavy jobs (the whole suite, Last Man Standing load tests and long bot runs,
+  video renders, APK builds) run on Phex's PC: many CPU cores, no real GPU.
+  GPU work does not go there.
+  Refuse its `requestFullscreen` in the test: headless Chromium grants it
+  and the frame then covers the screen, which hides a frame left off it;
+  the start page's runner frame allows no fullscreen.
 - Phex runs Run all on the phone in a Firefox-style browser: avoid
   WebKit-only checks. Timing checks on heavy pages (dice ring, catch flick)
   can flake under load: rerun them alone before calling them broken.
+- Last Man Standing's HUD ([docs/lms/hud.md](docs/lms/hud.md)): a change to
+  anything over the map runs `tests/test-lms-hud.html` (eleven sizes, five
+  states: no overlaps, on screen, tap sizes). A new HUD part gets a line in
+  `HUD_PARTS` in `games/lms/hud.js`. `tests/hud-shots.mjs` makes pictures of
+  every state for a look by eye.
 - The dice table's tests are five pages (`test-dice`, `-readers`, `-tower`,
   `-ring`, `-dots`); a new dice check goes in the page of its subject.
 
@@ -41,9 +57,17 @@ tests in the same pull request. No tests, no merge.
 
 All UI (pages, floater, games, native Android screens) follows the brand
 design in [docs/brand.md](docs/brand.md): night ground, the face's blue as the
-only glow, mood dots, Fredoka + Bungee, discs and pills, dots instead of
-lines. Use the tokens and `.pt-*` classes in `ui/brand.css` (same values for
+only glow of the controls, mood dots, Fredoka + Bungee, discs and pills, dots
+instead of lines. Those rules are for the UI (controls, panels, menus); art,
+game worlds, effects and pictures keep their own colours and light. Use the tokens and `.pt-*` classes in `ui/brand.css` (same values for
 JS in `ui/brand.js`) instead of new colours. Read it before styling anything.
+When Phex says "Pointella style", that is brand.md plus the pieces each
+project built on it: the table "Where Pointella style lives, per project" in
+brand.md says where they are. A new project's pieces get a row there.
+How the controls are built and how to add one (the layers, the five shapes:
+disc, arc, ring round a spot, pill, panel; `games/lms/ring.js`, `.lms-arc`):
+[docs/ui-patterns.md](docs/ui-patterns.md). Build a new control from those
+before inventing another way.
 
 ## Conventions
 
@@ -86,6 +110,13 @@ raises `RULES_VERSION` (a changed message: the second number in `sync.js`).
   `.github/workflows/android-overlay.yml`. A new import in `games/dice.html`
   must be added to the dice apps' include list (`android/dice/`);
   `tests/check-lists.mjs` fails otherwise.
+- A character (`src/chars/cast/`) changes only through its `<name>.def.js`:
+  bake it again with `node src/chars/cast/bake.mjs <name> --three <dir>`
+  ([docs/characters.md](docs/characters.md)); never edit the baked file.
+- The published site stamps every relative code URL with its build
+  (`?v=<build>`, [docs/fresh-files.md](docs/fresh-files.md)): import code by a
+  literal relative path (or a template ending in `.js`), never the same file
+  both by such a path and by a URL built at run time.
 - `tests.js` and `home.js` about strings are single-quoted: escape `'`.
   Run `node tests/check-lists.mjs` before pushing a list edit (one stray
   quote emptied the start page once).

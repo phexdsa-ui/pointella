@@ -252,6 +252,28 @@ try {
     const pop2 = $('table').querySelector('.prepop');
     await press(pop2?.querySelector('[data-pp=del]'));
     check('... delete takes that set away, the dice stay', pres().length === 1 && D().dice.length === n0 + 1 && !$('table').querySelector('.prepop'));
+    {
+      // Phex 2026-12-17: "left side sets run into a problem": with many sets the list was cut mid disc at half the table and its + was out of reach
+      { const list = D().store.presets.s2, base = list[0], id = Object.keys(base).find((k) => base[k] > 0);
+        for (let k = 2; list.length < 7; k++) list.push({ ...base, [id]: k + 3 });
+        await press(add()); }   // + keeps the table as the 8th set and redraws the list
+      check('... (8 sets, the most a game keeps)', pres().length === 8, String(pres().length));
+      const box = (el) => el.getBoundingClientRect(), pl = $('presets'), sb = $('sizeBar'), tb = box($('table'));
+      const low = () => Math.min(box(pl).bottom, box(pl.lastElementChild).bottom);   // lowest disc edge in view (the list keeps a little room for the glow)
+      const discs = [...pl.querySelectorAll('.pre')], shown = discs.filter((b) => box(b).bottom <= box(pl).bottom + 1 && box(b).top >= box(pl).top - 1);
+      const cut = discs.filter((b) => box(b).top < box(pl).bottom - 1 && box(b).bottom > box(pl).bottom + 1);
+      check('many sets: the list never shows half a disc', cut.length === 0, JSON.stringify({ n: discs.length, pl: box(pl).bottom, cut: cut.map((b) => box(b).top) }));
+      check('... the size bar sits under the sets, not on them, and stays inside the table', box(sb).top >= low() + 4 && box(sb).bottom <= tb.bottom - 40, JSON.stringify({ pl: low(), sb: [box(sb).top, box(sb).bottom], tb: tb.bottom }));
+      check('... the list scrolls when the table is short, so every set can be reached', shown.length === discs.length || pl.scrollHeight > pl.clientHeight && win().getComputedStyle(discs[0]).touchAction.includes('pan-y'), JSON.stringify({ shown: shown.length, n: discs.length, sh: pl.scrollHeight, ch: pl.clientHeight }));
+      pl.scrollTop = pl.scrollHeight; await wait(100);
+      const last = discs[discs.length - 1];
+      check('... the last one comes fully into view at the end of the list', box(last).bottom <= box(pl).bottom + 1 && box(last).top >= box(pl).top - 1, JSON.stringify({ last: [box(last).top, box(last).bottom], pl: [box(pl).top, box(pl).bottom] }));
+      // a tall phone: room for all of them, nothing scrolls
+      frame.style.height = '900px'; await wait(400);
+      check('... on a tall table every set shows at once, the size bar below them', pl.scrollHeight <= pl.clientHeight + 1 && box(sb).top >= low() + 4 && box(sb).bottom <= box($('table')).bottom - 40, JSON.stringify({ sh: pl.scrollHeight, ch: pl.clientHeight, pl: low(), sb: [box(sb).top, box(sb).bottom], tb: box($('table')).bottom }));
+      frame.style.height = ''; await wait(400);
+      pl.scrollTop = 0;
+    }
     delete D().store.presets.s2; delete D().store.pool.s2; D().store.variants = []; D().save();
   }
   {

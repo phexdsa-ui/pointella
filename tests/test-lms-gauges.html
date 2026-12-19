@@ -1,0 +1,110 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing counters test</title>
+<!--
+  The counters at the top, gauge rings (Phex picked B: "no texts. using the
+  colors for the primary numbers? alliance values beneath - both right side
+  aligned", then "make sure it fits between avatar and map and scales in size.
+  it may wrap in two lines but not more. and when wrapping it doesnt get more
+  space, it gets smaller animated"):
+    - six counters (ships, treasures, ore, ice, gas, energy), no words, your
+      number in its colour, your team's under it, both right-aligned
+    - between the avatar frame (and ⛶ ?) and the minimap (and ⌂ ⚡ All), at
+      every size; one or two lines, never more, inside the room it has
+    - a narrower screen makes them smaller, not taller, with a transition
+    - the ships ring fills toward the next ships
+    - in a battle only the ships counter, under the clock and the teams
+  On a phone: how small they get on an upright phone is for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 0 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, safeCapture } from './test-touch.js';
+import { GAUGE_COLOUR } from '../games/lms/gauges.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+async function open(query, W, H) {
+  const frame = document.createElement('iframe');
+  frame.style.width = W + 'px'; frame.style.height = H + 'px';
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 15000;
+  while (!frame.contentWindow?.__lms?.g && performance.now() < end) await wait(5);
+  frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(frame.contentWindow);
+  return frame;
+}
+const rgb = (h) => { const v = parseInt(h.slice(1), 16); return `rgb(${v >> 16 & 255}, ${v >> 8 & 255}, ${v & 255})`; };
+const apart = (a, b) => !b.width || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
+const inside = (a, b) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+async function size(fr, W, H) { fr.style.width = W + 'px'; fr.style.height = H + 'px'; await until(() => fr.contentWindow.innerWidth === W && fr.contentWindow.innerHeight === H, 3000); await wait(700); }
+
+try {
+  section('chill: six counters, no words');
+  const fr = await open('&chill&seed=4', 412, 780), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+  await until(() => L.g.mode === 'chill' && L.g.T > 1, 8000); await wait(600);
+  const gg = [...d.querySelectorAll('#gauges .gg')].filter((el) => el.offsetParent);
+  check('six counters: ships, treasures, ore, ice, gas, energy', gg.map((el) => el.dataset.k).join() === 'ships,treasure,ore,ice,gas,energy', gg.map((el) => el.dataset.k).join());
+  check('no words on them: only numbers', /^[\d.k\s]*$/.test($('gauges').textContent), $('gauges').textContent);
+  check('each has a ring of dots and a dot icon', gg.every((el) => el.querySelector('.gring canvas').width > 0 && el.querySelector('.gic canvas.di')));
+  check('your number in the counter\'s colour', gg.every((el) => getComputedStyle(el.querySelector('b')).color === rgb(GAUGE_COLOUR[el.dataset.k])), gg.map((el) => getComputedStyle(el.querySelector('b')).color).join(' '));
+  const res = gg.filter((el) => el.dataset.res);
+  check('the resources: your team\'s number under yours, both right-aligned', res.length === 4 && res.every((el) => { const b = el.querySelector('b').getBoundingClientRect(), s = el.querySelector('small').getBoundingClientRect(); return s.width && s.top >= b.bottom - 1 && Math.abs(s.right - b.right) < 1.5; }));
+  const p = L.g.P(L.ME), bank = L.g.eco.bank(p);
+  check('they show your bank and your team\'s', res.every((el) => el.querySelector('b').textContent === String(Math.floor(p[el.dataset.res])) && el.querySelector('small').textContent === String(Math.floor(bank[el.dataset.res]))));
+  check('the ships: your reserve; the treasures: what you found', $('reserve').querySelector('b').textContent === String(p.reserve) && $('found').querySelector('b').textContent === String(p.treasures));
+  const sf = L.gauges.items.ships.fill, want = 1 - (p.nextShips - L.g.T) / 120;
+  check('the ships ring fills toward the next ships', Math.abs(sf - want) < 0.08, `${sf} ${want}`);
+  check('a counter says what it is when you hold on it (title)', /^Ore: \d+, your team's \d+$/.test(d.querySelector('[data-res="ore"]').title), d.querySelector('[data-res="ore"]').title);
+
+  const room = () => {
+    const box = $('gauges').getBoundingClientRect(), its = [...d.querySelectorAll('#gauges .gg')].filter((el) => el.offsetParent).map((el) => el.getBoundingClientRect());
+    const bad = [];
+    for (const id of ['cam-me', 'cam-full', 'cam-help', 'avName', 'minimap', 'homeAll', 'boostAll', 'all', 'top']) for (const r of its) if (!apart(r, $(id).getBoundingClientRect())) bad.push(id);
+    for (const r of its) if (!inside(r, box)) bad.push('outside');
+    const tops = new Set(its.map((r) => Math.round(r.top / 4)));
+    return { bad: [...new Set(bad)], lines: L.gauges.layout.lines, rows: tops.size, scale: L.gauges.layout.scale, box };
+  };
+  for (const [W, H] of [[412, 780], [360, 640], [915, 412], [640, 360], [1280, 720]]) {
+    await size(fr, W, H);
+    const r = room();
+    check(`${W}×${H}: between the avatar and the minimap, clear of their discs, one or two lines`, !r.bad.length && r.lines <= 2 && r.rows <= 2, `${r.bad.join(' ')} lines ${r.lines} scale ${r.scale.toFixed(2)}`);
+  }
+  await size(fr, 844, 390);
+  check('844×390 (a phone on its side): one line, a little smaller rather than a line for energy alone', L.gauges.layout.lines === 1 && L.gauges.layout.scale >= 0.75, JSON.stringify(L.gauges.layout));
+  { // the numbers' font comes late and is wider (as on Phex's phone), before the next fit: still no counter alone on a line
+    const st = d.createElement('style'); st.textContent = '#gauges .gnum b { font-size: 26px !important; }'; d.head.append(st); await wait(80);
+    const tops = new Set([...d.querySelectorAll('#gauges .gg')].filter((el) => el.offsetParent).map((el) => Math.round(el.getBoundingClientRect().top)));
+    check('wider numbers before the next fit don\'t push a counter onto a line of its own', tops.size === L.gauges.layout.lines, `${tops.size} lines, layout ${L.gauges.layout.lines}`);
+    st.remove(); L.gauges.fit(); await wait(500);
+  }
+  section('narrower: smaller, not taller');
+  await size(fr, 915, 412); const wide = room();
+  check('on its side there is room for one line at full size', wide.lines === 1 && wide.scale === 1, JSON.stringify(L.gauges.layout));
+  await size(fr, 412, 780); const up = room();
+  await size(fr, 360, 640); const small = room();
+  check('an upright phone: two lines, scaled down', up.lines === 2 && up.scale < 1, JSON.stringify(L.gauges.layout));
+  check('a narrower phone: smaller again, in the same height', small.scale < up.scale && Math.abs(small.box.height - up.box.height) < 20, `${up.scale} ${small.scale} ${up.box.height} ${small.box.height}`);
+  check('the scaling is animated (a transition on the transform)', /transform/.test(getComputedStyle(d.querySelector('#gauges .gin')).transitionProperty) && parseFloat(getComputedStyle(d.querySelector('#gauges .gin')).transitionDuration) > 0.2);
+  fr.remove();
+
+  section('a battle: only the ships');
+  const fb = await open('', 915, 412), db = fb.contentDocument, Lb = fb.contentWindow.__lms;
+  await until(() => Lb.g.mode === 'battle' && Lb.g.T > 0.5, 8000); await wait(600);
+  const shownB = [...db.querySelectorAll('#gauges .gg')].filter((el) => el.offsetParent).map((el) => el.dataset.k);
+  check('in a battle only the ships counter shows', shownB.join() === 'ships', shownB.join());
+  const top = db.getElementById('top').getBoundingClientRect(), sh = db.getElementById('reserve').getBoundingClientRect();
+  check('it sits under the clock and the teams, not over them', apart(sh, top) && sh.top >= top.bottom - 1, `${sh.top} ${top.bottom}`);
+  fb.remove();
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+t.done();
+</script>

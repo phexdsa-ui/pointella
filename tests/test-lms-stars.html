@@ -215,7 +215,7 @@ try {
   L.view.cam.x = dest.x; L.view.cam.y = dest.y; L.view.cam.z = 0.1;
   await wait(200);
   const at = L.view.toScreen(dest.x, dest.y);
-  await tap(canvas, { at: { x: at.x, y: at.y } });
+  await tap(canvas, { at: { x: at.x, y: at.y } }); await tap(canvas, { at: { x: at.x, y: at.y } });
   const f = me.fleets[0];
   await until(() => f.state === 'move', 2000);
   const to = f.order && { x: f.order.x, y: f.order.y };

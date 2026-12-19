@@ -5,7 +5,8 @@ moons on orbits, a comet, and an asteroid belt that turns. Code:
 `games/lms/system.js` (the layout and the orbits, no DOM, the server runs
 it), `games/lms/stars.js` (drawing), small hooks in `rules.js` (`sys`, the
 `ride` step, `beltMoved`), `view.js` (`drawSystem`) and `ui.js` (the
-minimap). Tests: `tests/test-lms-stars.html`. Battle mode keeps its old map.
+minimap). Tests: `tests/test-lms-stars.html`. Battle mode keeps its old map. The galaxy
+of these systems: [galaxy.md](galaxy.md).
 
 Each rule is marked **Phex** or **choice** (filled in while building; Phex
 has not confirmed it).

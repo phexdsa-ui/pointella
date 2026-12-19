@@ -170,6 +170,10 @@ try {
       check('... off: the head looks straight ahead while it spits, and stays in the middle', yMax === 0 && yMin === 0 && xs.size === 1, `${yMin.toFixed(2)}..${yMax.toFixed(2)}, ${xs.size} places`);
       await press(tb);
       check('tap ↔: on, kept with the game', tb.getAttribute('aria-pressed') === 'true' && set.headTurn === true);
+      // Phex 2026-12-17 (a look over the table): "the empty glowing blue circle": on, the rail's dark background hid the blue fill, so the dark ↔ vanished
+      { const cs = win().getComputedStyle(tb); check('... on, ↔ is a blue disc with its dark arrow showing, not an empty circle', cs.backgroundColor !== cs.color && /rgb\(\s*\d+,\s*\d+,\s*(1\d\d|2\d\d)/.test(cs.backgroundColor), `${cs.backgroundColor} / ${cs.color}`); }
+      // a scroll box clips a glow square: the rail leaves it room
+      { const rl = $('rail').getBoundingClientRect(), r = tb.getBoundingClientRect(); check('... its glow has room inside the rail (no square edge)', r.left - rl.left >= 12 && rl.right - r.right >= 6, `${(r.left - rl.left).toFixed(0)} / ${(rl.right - r.right).toFixed(0)}`); }
       const n = D().state().rolls; yMax = 0; yMin = 0; xs.clear();
       await press($('roll')); await settled();
       check('... the head turns while it spits the dice (toward where each lands)', Math.max(yMax, -yMin) > .15 && Math.abs(yMax) <= .76 && Math.abs(yMin) <= .76 && D().state().rolls === n + 1, `${yMin.toFixed(2)}..${yMax.toFixed(2)}`);
@@ -250,6 +254,44 @@ try {
       delete D().store.sets.find((x) => x.id === 's1').diceSize; D().save(); }
   }
 
+  // Phex 2026-12-17 (a landscape phone, the head squeezed at the top of a wide table): "guess we need another
+  // arrangement in landscape". A tower game on a wide table turns its view a quarter: head on the left, dice thrown right.
+  section('the tower table turned for landscape');
+  {
+    const scr = (v) => { const r = $('table').getBoundingClientRect(), p = v.clone().project(D().camera); return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height, r }; };
+    const fit = (w, h) => { frame.style.width = w + 'px'; frame.style.height = h + 'px'; };
+    await press($('home'));
+    await press(doc().querySelector('[data-play=h1]'));
+    fit(760, 400);   // about Phex's phone held sideways
+    const tw = D().tower, cam = D().camera;
+    check('a wide table turns the tower game\'s view a quarter (screen up is +x)', await until(() => cam.up.x > .9, 4000), cam.up.toArray().join());
+    { const bx = D().box; check('... the table is long along the throw: the head\'s axis takes the screen\'s width', bx.z1 - bx.z0 > (bx.x1 - bx.x0) * 1.8, `${(bx.z1 - bx.z0).toFixed(2)} x ${(bx.x1 - bx.x0).toFixed(2)}`); }
+    { const h = scr(tw.g.position), m = scr(tw.mouth), r = h.r, sb = $('sizeBar').getBoundingClientRect();
+      check('... the head lies on the left, its mouth towards the middle', h.x < r.left + r.width * .35 && m.x > h.x + 20, `head ${Math.round(h.x - r.left)} mouth ${Math.round(m.x - r.left)} of ${Math.round(r.width)}`);
+      const back = scr(new (tw.g.position.constructor)(0, 0, tw.g.position.z + tw.head.z0)), top = scr(new (tw.g.position.constructor)(tw.head.x1, 0, tw.g.position.z)), bot = scr(new (tw.g.position.constructor)(tw.head.x0, 0, tw.g.position.z));
+      check('... whole on the table: not pushed off past the size bar, not cut at the top or bottom', back.x > sb.left - 4 && top.y > r.top - 4 && bot.y < r.bottom + 4, `back ${Math.round(back.x)} bar ${Math.round(sb.left)} top ${Math.round(top.y - r.top)} bottom ${Math.round(r.bottom - bot.y)}`); }
+    // Phex 2026-12-18: "i meant the collision of the interface items ... dice sets maye should be sideways?"
+    { const ps = [...$('presets').children].map((e) => e.getBoundingClientRect()), sb = $('sizeBar').getBoundingClientRect(), tr = $('sizeTrack').getBoundingClientRect();
+      check('the dice sets run in a row along the top of a wide table', ps.length > 0 && ps.every((q, i) => i === 0 || (q.left > ps[i - 1].left && Math.abs((q.top + q.bottom) / 2 - (ps[0].top + ps[0].bottom) / 2) < 6)), ps.map((q) => Math.round(q.left) + '/' + Math.round(q.top)).join(' '));
+      check('... the size bar has the side to itself: under the row, nothing on top of it, its track not squeezed', ps.every((q) => q.bottom <= sb.top + 2 || q.left >= sb.right) && tr.height >= 100, `bar ${Math.round(sb.top)}..${Math.round(sb.bottom)} track ${Math.round(tr.height)}`);
+      const pts = D().dice.filter((d) => !d.aside).map((d) => scr(d.mesh.position)), top = Math.max(...ps.map((q) => q.bottom));
+      check('... no die lies under the row', pts.every((q) => q.y > top), pts.map((q) => Math.round(q.y)).join() + ' row ends ' + Math.round(top)); }
+    await press($('home')); await press(doc().querySelector('[data-play=h1]'));
+    { const front = tw.g.position.z + tw.head.z1, ds = D().dice.filter((d) => !d.aside);
+      check('... a game started on the wide table lays its dice beside the head, none under it', ds.length > 0 && ds.every((d) => d.body.position.z > front), ds.map((d) => d.body.position.z.toFixed(1)).join() + ' head front ' + front.toFixed(1)); }
+    await press($('roll')); await settled();
+    { const h = scr(tw.g.position), rail = $('rail').getBoundingClientRect(), ds = D().dice.filter((d) => !d.aside).map((d) => scr(d.mesh.position));
+      check('... thrown, the dice land right of the head', ds.length > 0 && ds.every((p) => p.x > h.x), ds.map((p) => Math.round(p.x)).join() + ' head ' + Math.round(h.x));
+      check('... and stay left of the buttons down the right side', ds.every((p) => p.x < rail.left + 8), ds.map((p) => Math.round(p.x)).join() + ' rail ' + Math.round(rail.left)); }
+    await press($('home')); await press(doc().querySelector('[data-play=s1]'));
+    check('... a game without the tower stays as it was on a wide table', await until(() => cam.up.z < -.9, 3000) && !D().tower.on, cam.up.toArray().join());
+    await press($('home')); await press(doc().querySelector('[data-play=h1]'));
+    fit(360, 640);
+    check('back on a tall table the view turns back: head at the top again', await until(() => cam.up.z < -.9, 4000) && D().tower.g.position.z < D().box.z0 + (D().box.z1 - D().box.z0) * .4, cam.up.toArray().join());
+    check('... and the sets go back to a column down the left', win().getComputedStyle($('presets')).flexDirection === 'column' && !$('table').classList.contains('wide'));
+    { const bx = D().box; check('... every die lies inside the tall table', D().dice.filter((d) => !d.aside).every((d) => { const q = d.body.position; return q.x >= bx.x0 - .01 && q.x <= bx.x1 + .01 && q.z >= bx.z0 - .01 && q.z <= bx.z1 + .01; })); }
+  }
+
   // ======================= 4g. die workshop rings =======================
   section('the die workshop: groups on the inner ring, choices on the outer');
   {
@@ -319,6 +361,26 @@ try {
     check('moving themes: each one sets its own animation on the die (1 to 15)', got.join() === ids.map((_, i) => i + 1).join(), got.join());
     D().store.themes = JSON.parse(saved); D().save(); D().dress(D().dice[0].mesh, D().dice[0].T);
     check('... drawn without errors', !frameErrors(frame).length, frameErrors(frame)[0]);
+  }
+
+  // ======================= the Tower app's icon on the page =======================
+  section('the tower table shows the Pointella Tower icon');
+  {
+    const ico = () => $('appIcon'), fav = () => doc().getElementById('favicon');
+    const seen = (el) => !!el && !el.hidden && el.getClientRects().length > 0 && win().getComputedStyle(el).display !== 'none';
+    await press($('home'));
+    await press(doc().querySelector('[data-play=tw1]'));
+    await until(() => ico()?.complete && ico().naturalWidth > 0, 5000);
+    check('a tap on the tower table puts its app icon in the header', seen(ico()) && /media\/icons\/pointella-tower\.png$/.test(ico().src) && ico().naturalWidth > 0, ico()?.src);
+    check('... in place of the mood face', !seen($('face')));
+    check('... and as the tab icon', /media\/icons\/pointella-tower\.png$/.test(fav()?.href || ''), fav()?.href || 'none');
+    const r = ico().getBoundingClientRect(), t = $('title').getBoundingClientRect();
+    check('it sits where the face was, left of the title, 40 px round', Math.round(r.width) === 40 && r.right <= t.left + 1, `${r.width} ${r.right} ${t.left}`);
+    await press($('home'));
+    check('back on the games list the mood face comes back, the icon goes', seen($('face')) && !seen(ico()) && !fav());
+    await press(doc().querySelector('[data-play=h1]'));
+    check('another game keeps the mood face and no tab icon', seen($('face')) && !seen(ico()) && !fav());
+    check('... without errors', !frameErrors(frame).length, frameErrors(frame)[0]);
   }
 
 } catch (err) {

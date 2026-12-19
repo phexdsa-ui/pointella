@@ -245,7 +245,7 @@ export function createView(canvas, g, opts = {}) {
         if (d < best && d < 600) { best = d; [tx, ty] = S(f.x, f.y); prey = f.state === 'monster' && f.mon === m.id ? f : null; }
       }
       const wyrm = m.kind === 'wyrm', mt = (T + m.id * 1.7) * (m.rage ? 1.8 : 1), col = MONSTER_COLOUR[m.kind] ?? C.bad;
-      const hp = m.hp / g.monHp(m.kind);
+      const hp = m.hp / g.monHp(m.kind, m);
       if (m.rage) { const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, r * 4); gr.addColorStop(0, alpha(C.bad, 0.22 + 0.08 * Math.sin(T * 8))); gr.addColorStop(1, alpha(C.bad, 0)); ctx.fillStyle = gr; ctx.beginPath(); dotPath(sx, sy, r * 4); ctx.fill(); }
       drawTreasure(ctx, sx, wyrm ? sy : sy + r * 1.6, Math.max(4, r * 0.35), mt);
       drawMonster(ctx, m.kind, sx, wyrm ? sy : sy - r * 0.3, (wyrm ? r * 0.75 : m.kind === 'maw' ? r * 1.3 : r) * (m.rage ? 1.06 : 1), mt, tx, ty);
@@ -580,8 +580,29 @@ export function createView(canvas, g, opts = {}) {
     if (g.pir) drawPirates(ctx, g, { S, z: P.z, t: T, W, H });   // chill: pirates
     drawMarks(dt);
     drawTarget();
+    drawAim();
   };
   view.target = null;
+  // the first tap of a send (Phex: "a quick double tap with visual pointella style feedback after the first
+  // tap"): a dotted ring closes in on the spot while the second tap can still come, and dots run from each
+  // picked fleet to it. view.aim = { x, y, t0 (s, performance.now), life, color, fids }
+  view.aim = null;
+  function drawAim() {
+    const a = view.aim; if (!a) return;
+    const u = (performance.now() / 1000 - a.t0) / a.life;
+    if (u >= 1) { view.aim = null; return; }
+    const [sx, sy] = S(a.x, a.y), r = 64 - 40 * u, n = 18, spin = u * 2.2;
+    ctx.fillStyle = alpha(a.color, 0.95 - 0.35 * u); ctx.beginPath();
+    for (let k = 0; k < n; k++) { const t = k / n * 6.2832 + spin; dotPath(sx + Math.cos(t) * r, sy + Math.sin(t) * r, k % 3 === 0 ? 3.4 : 2.2); }
+    dotPath(sx, sy, 4); ctx.fill();
+    ctx.fillStyle = alpha(a.color, 0.55 * (1 - u)); ctx.beginPath();
+    for (const id of a.fids) {
+      const f = g.F(id), o = f && (f.state === 'home' ? g.P(f.owner) : f); if (!o) continue;
+      const [fx, fy] = S(o.x, o.y), d = Math.hypot(sx - fx, sy - fy), m = Math.min(40, Math.floor(d / 22));
+      for (let k = 1; k < m; k++) { const v = ((k / m) + u * 0.6) % 1; dotPath(fx + (sx - fx) * v, fy + (sy - fy) * v, 1.8); }
+    }
+    ctx.fill();
+  }
   // a marked mothership (a help ask's 🎯): amber rings that breathe, and a trail
   // of dots from your mothership to it
   function drawTarget() {

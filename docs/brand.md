@@ -16,6 +16,17 @@ Every control should look like it could be one of the face's own dots.
 
 1. **The face leads.** The UI is night and quiet, so the blue dots are the
    brightest thing on screen. Nothing else glows in dot blue unless it is "on".
+
+   **What this rule covers: the UI, not the content.** The blue glow, the
+   quiet night and the mood-dot rules are for controls and chrome: buttons,
+   rings, menus, panels, toasts, bars, page frames. What a page *shows* keeps
+   its own colours and its own light: a sun shines red or gold, monsters,
+   fleets, dice, game worlds, the faces in pictures and clips (also tinted or
+   cycling through colours), art and mock-ups. Don't ask Phex whether art may
+   glow in another colour, and don't strip colour from content to fit this
+   page. (Phex 2026-12-17, after being asked if the sun could shine red and
+   after the projects page's colour-cycling faces were turned blue: the line
+   was read too widely.)
 2. **Everything you tap is round.** Use discs and pills. Only surfaces you
    read (panels, dialogs, cards) have corners, and those are big (`--radius-lg`).
 3. **Dots, not lines.** Dividers are rows of dots (`.pt-dotline`), drag grips
@@ -66,11 +77,16 @@ games, apps or brands: write "this game" or "the helper app" instead.
 - **Contrast:** `ink`, `ink-muted` and `dot-soft` pass 4.5:1 on every night
   surface. `rim` is too faint to mark a control: rims of things you tap use
   `rim-strong`.
-- **The mood dots** are the only bright colours. Use them as dots (chips,
-  toasts, the icon), never as large fills.
+- **The mood dots** are the only bright colours in the UI. Use them as dots
+  (chips, toasts, the icon), never as large fills. Content (art, game
+  worlds, effects) is not limited to them.
 - **The games gradient** (`--game-gradient`, amber to coral to rose to
   periwinkle) is only for games and celebrations: game titles, the Play
-  button, a new best score. Never use it on tools or settings.
+  button, a new best score. Never use it on tools or settings. Under dark
+  text (Play, Start, badges) use `--game-fill`: amber to coral to rose,
+  without the periwinkle end, so the text reads the same across the whole
+  pill (Phex 2026-12-17, from a contrast sheet: option A). Gradient text
+  (titles) keeps the full gradient.
 - **Errors** use `bad`, always with words.
 
 ## Type
@@ -141,6 +157,33 @@ directly. The Setup screen (`MainActivity`) is built from these pieces:
 Bungee title and tags, rows on `night-700`, pill start button, and dot-blue
 switches and sliders.
 
+## Where Pointella style lives, per project
+
+"Pointella style" means this page plus the pieces each project built on it.
+When Phex asks for something in Pointella style, start from the closest piece
+below and reuse it; how the controls are put together is in
+[ui-patterns.md](ui-patterns.md).
+
+| Project | Its Pointella-style pieces | Where |
+| --- | --- | --- |
+| All pages | Tokens, fonts, `.pt-*` classes (disc, pill, chip, toast, panel, bubble, switch, row, dot line) | `ui/brand.css`, `ui/brand.js` |
+| Floater | The ring menu round the face on a halo of drifting dots | `overlay.html`, [rings.md](rings.md) |
+| Singer over apps | The same ring and halo, small face, song card | `ui/float-ring.js` |
+| Rings steered from the middle | Modes inside, choices outside, tap / hold the middle, the hint pill | `ui/center-rings.js` |
+| Speech and update bubbles | The paper bubble with a tail, "new build" bubble | `ui/speech-bubble.js`, `ui/update-bubble.css`, `games/dice-update.js` |
+| Start page | Menu, featured, news, Run states | `index.html`, `home.js`, [start-page.md](start-page.md) |
+| Mini-games | The shared game bar, stats that pop, the full-screen card, the leaderboard, the games gradient | `games/kit.js`, [mini-games.md](mini-games.md) (Pool keeps its own) |
+| Dot ground | A field of dots that reacts to what happens on it | `games/playfield.js`, [playfield.md](playfield.md) |
+| Dice table | Workshop and add/remove rings, dot themes, the tower head | `games/dice.html` (`#ringIn`, `#ringOut`), [dice-table.md](dice-table.md) |
+| Last Man Standing | Dot icons ("Constellation", `dotIcon`), rings round a spot on the map, discs on an arc, gauge rings for counters, avatar frame and fan, chat as one line | `games/lms/icons.js`, `ring.js`, `gauges.js`, `chat.js`, `hud.css`, [lms/hud.md](lms/hud.md), [ui-patterns.md](ui-patterns.md) |
+| IG event helper | A page on the brand | `ig/event.html` |
+| Android app | Colours, type, discs, toasts, the Setup screen | `Brand.java`, `BrandToast.java`, `Toasts` (above) |
+| Projects site (other repo, `phexdsa-ui.github.io`) | The projects overview page, on the brand | that repo |
+| Mock-ups | The boards Phex picked from, per subject | [mocks/README.md](mocks/README.md) |
+
+A new project with its own Pointella-style pieces gets a row here in the same
+pull request.
+
 ## Checklist for new UI
 
 - Link `ui/brand.css` (or call `addBrandStyle()`) and use its variables and
@@ -150,3 +193,4 @@ switches and sliders.
 - Use dots instead of lines. Keep one primary per view. Use the gradient
   only in games.
 - Over another app: keep it small, make it draggable, and use `--lift`.
+- Look first for a piece that already exists (the table above) and reuse it.

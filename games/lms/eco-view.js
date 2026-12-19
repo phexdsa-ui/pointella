@@ -5,7 +5,6 @@
 //
 //   drawDeposits(ctx, g, v)   v: { S(x, y) -> [sx, sy], z, t, W, H }
 //   drawCargo(ctx, g, v)      after the fleets
-//   resPills(p, bank)         the top bar's HTML: a player's own bank, the team's small
 //   RES_COLOUR[kind]
 
 import { BRAND } from '../../ui/brand.js';
@@ -13,8 +12,9 @@ import { ECO } from './economy.js';
 
 const C = BRAND.color;
 const TAU = Math.PI * 2;
-export const RES_COLOUR = Object.freeze({ ore: C['mood-amber'], ice: C['mood-sky'], gas: C['mood-lilac'], energy: C['mood-coral'] });
-export const RES_NAME = Object.freeze({ ore: 'ore', ice: 'ice', gas: 'gas', energy: 'energy' });
+// crystal mint, antimatter rose: the galaxy's rare ones (choice)
+export const RES_COLOUR = Object.freeze({ ore: C['mood-amber'], ice: C['mood-sky'], gas: C['mood-lilac'], energy: C['mood-coral'], crystal: C['mood-mint'], antimatter: C['mood-rose'] });
+export const RES_NAME = Object.freeze({ ore: 'ore', ice: 'ice', gas: 'gas', energy: 'energy', crystal: 'crystal', antimatter: 'antimatter' });
 const hex = (h) => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
 const rgba = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${Math.max(0, Math.min(1, a))})`;
 const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -86,6 +86,3 @@ export function drawCargo(g, game, v) {
 }
 
 // the top bar: four pills with a mood dot each (ore, ice, gas, energy)
-export function resPills(p, bank) {
-  return ['ore', 'ice', 'gas', 'energy'].map((k) => `<span class="pt-chip res" data-res="${k}" title="${RES_NAME[k]}: yours, then your team's"><span class="pt-mood" style="color:${RES_COLOUR[k]}"></span><b>${Math.floor(p[k] ?? 0)}</b><small>${Math.floor(bank?.[k] ?? 0)}</small></span>`).join('');
-}

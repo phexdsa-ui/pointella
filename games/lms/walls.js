@@ -1,0 +1,41 @@
+// Last Man Standing: the chill galaxy, step 3b (docs/lms/galaxy.md › The walls). No DOM: the server
+// and the page both use it.
+//
+//   crossing(gal, from, to)   the walls a jump from `from` to `to` goes through inward, outermost first
+//   gateOf(gal, id)           'veil' | 'warden' | 'rift' | null: the wall this system is a gate of
+//   WALLS[id]                 how each one opens
+//
+// Phex: "barriers between zones. serious barriers", and they must let latecomers in: "people who
+// come later may need help from those who are inside already". So a wall stops only the way in
+// (out is always free), and it opens per team: once your team opened it, it stays open for every
+// teammate, newcomers too. Phex 2026-12-19 (card): "Walls off while exploring": while the server
+// is in the exploration phase nothing is stopped; the openings can be made all the same.
+
+import { BARRIERS } from './galaxy.js';
+
+const DEPTH = { rim: 0, outer: 1, inner: 2, core: 3 };
+
+// choice: the numbers and the words
+export const WALLS = Object.freeze({
+  veil: Object.freeze({ name: 'Ion veil', how: 'build a veil anchor in a gate system on the rim' }),
+  warden: Object.freeze({ name: 'Warden line', how: 'beat the Warden in a gate system of the outer arms: it opens for every team that fought it' }),
+  rift: Object.freeze({ name: 'Gravity rift', how: 'repair the ancient gate at a landing (comes with the core)' }),
+});
+export const WALL_IDS = Object.freeze(BARRIERS.map((b) => b.id));   // outermost first: veil, warden, rift
+export const WARDEN = Object.freeze({ hp: 6, backS: 3 * 24 * 3600 });   // a Warden: 6x its kind's health; back after 3 days (the plan)
+
+export function crossing(gal, from, to) {
+  const a = DEPTH[gal.systems[from]?.zone], b = DEPTH[gal.systems[to]?.zone];
+  if (a === undefined || b === undefined || b <= a) return [];
+  return WALL_IDS.slice(a, b);
+}
+
+// a gate: a system right at a wall, on its outer side, with a lane through it (a landing for the rift)
+export function gateOf(gal, id) {
+  const s = gal.systems[id];
+  if (!s) return null;
+  if (s.landing) return 'rift';
+  const next = { rim: 'outer', outer: 'inner' }[s.zone];
+  if (!next || !gal.near[id].some((j) => gal.systems[j].zone === next)) return null;
+  return s.zone === 'rim' ? 'veil' : 'warden';
+}

@@ -14,6 +14,7 @@
 //                                              g.phase 'setup' until begin)
 //   Every command answers { ok, why }.
 //   g.save() / g.load(state)                   the whole game as plain data, for the online game
+//   g.jump(pid, system)                        chill in the galaxy (opts.galaxy, travel.js): leave along a lane
 //                                              (games/lms/sync.js, server/lms): load keeps the
 //                                              fleets and players as the same objects
 //   g.events: what happened since the view last emptied it (kills, battles, ...).
@@ -35,6 +36,9 @@ import { buildSystem, STEP_S } from './system.js';
 import { createEconomy } from './economy.js';
 import { createBuilder } from './build.js';
 import { createPirates } from './pirates.js';
+import { installJump } from './travel.js';
+import { playOf } from './zones.js';
+import { gateOf, WARDEN } from './walls.js';
 
 export const TYPES = Object.freeze({
   dart: Object.freeze({ id: 'dart', name: 'Darts', icon: '➶', speed: 150, atk: 1.0, hp: 3, value: 1, beats: 'lance',
@@ -78,7 +82,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 10;
+export const RULES_VERSION = 15;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -245,10 +249,12 @@ export function createGame(opts = {}) {
   const chill = opts.mode === 'chill';
   // chill: the map is a star system (system.js; Phex: "make chill modes map a star system")
   const sys = chill ? buildSystem(R, rand) : null;
+  // the galaxy: the system's zone and special change its world (zones.js); null: the plain chill world
+  const play = chill && opts.galaxy ? playOf(opts.galaxy.gal.systems[opts.galaxy.here]) : null;
   const g = {
     R, teamSize: map.teamSize, gameS: chill ? Infinity : map.gameS, mode: chill ? 'chill' : 'battle',
     T: 0, over: null, phase: opts.setup ? 'setup' : 'play', events: [], helps: [], rand,
-    players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [], monsters: [], deposits: [], banks: [], structs: [], haulers: [], pirates: [], pirateAt: 0, sys, eco: null, bld: null, pir: null,
+    play, players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [], monsters: [], deposits: [], banks: [], structs: [], haulers: [], pirates: [], pirateAt: 0, sys, eco: null, bld: null, pir: null,
   };
   let nextId = 1;
   const ev = (e) => { g.events.push({ T: g.T, ...e }); if (g.events.length > 400) g.events.splice(0, 100); };
@@ -385,13 +391,22 @@ export function createGame(opts = {}) {
 
   // ---------- space monsters: out in the open, away from motherships and rings ----------
   const monOff = Math.floor(rand() * MONSTER_IDS.length);
-  const monHp = (kind) => MONSTERS[kind].hp * (chill ? RULES.chillHp : 1);
+  const monHp = (kind, m) => MONSTERS[kind].hp * (chill ? RULES.chillHp : 1) * (play?.monHp ?? 1) * (m?.warden ? WARDEN.hp : 1);
   g.monHp = monHp;
-  for (let k = 0, n = Math.max(3, Math.round(RULES.monsters * AREA)) * (chill ? RULES.chillMonsters : 1); k < n; k++) {
+  for (let k = 0, n = Math.round(Math.max(3, Math.round(RULES.monsters * AREA)) * (chill ? RULES.chillMonsters : 1) * (play?.monN ?? 1)); k < n; k++) {
     const at = openSpot(1300, R - 600, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1300)
       && g.bonuses.every((b) => Math.hypot(b.x - x, b.y - y) > 700) && g.monsters.every((m) => Math.hypot(m.x - x, m.y - y) > 1400));
     const kind = MONSTER_IDS[(k + monOff) % MONSTER_IDS.length];
     g.monsters.push({ id: nextId++, kind, x: at.x, y: at.y, hp: monHp(kind), alive: true, back: 0, by: null, phase: 0, rage: false, kin: [] });
+  }
+  // the galaxy (walls.js): a gate system of the outer arms has its Warden, a watcher six times as tough;
+  // beating it opens the Warden line for every team that fought it (the server keeps that)
+  g.gate = chill && opts.galaxy ? gateOf(opts.galaxy.gal, opts.galaxy.here) : null;
+  g.wardenWins = [];   // [{ T, teams }] each time a Warden went down
+  if (g.gate === 'warden') {
+    const at = openSpot(1300, R - 600, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1600) && g.monsters.every((m) => Math.hypot(m.x - x, m.y - y) > 1000));
+    const m = { id: nextId++, kind: 'watcher', x: at.x, y: at.y, alive: true, back: 0, by: null, phase: 0, rage: false, kin: [], warden: true };
+    m.hp = monHp('watcher', m); g.monsters.push(m);
   }
   // the star system's lairs: the first monsters move in (a kraken on a moon, a wyrm at
   // the ice planet, hives in the belt's corridor) and ride along
@@ -403,9 +418,9 @@ export function createGame(opts = {}) {
       if (l.belt) m.belt = { ...l.belt }; else { m.on = l.on; m.off = l.off; }
     });
     // the economy (economy.js): deposits to mine, a bank, energy
-    g.eco = createEconomy(g, { sys, rand, newId: () => nextId++, ev });
+    g.eco = createEconomy(g, { sys, rand, newId: () => nextId++, ev, play });
     g.bld = createBuilder(g, { sys, R, newId: () => nextId++, ev, yes: (e) => yes(e), no: (w) => no(w) });
-    g.pir = createPirates(g, { R, rand, newId: () => nextId++, ev, TYPES, RULES });
+    g.pir = createPirates(g, { R, rand, newId: () => nextId++, ev, TYPES, RULES, play });
     ride(0);
   }
 
@@ -449,21 +464,24 @@ export function createGame(opts = {}) {
 
   // chill: a person takes an empty seat, or leaves it (the server calls these, for everyone at
   // once; they are not commands from a phone). A seat left empty waits with its fleets at home.
-  g.seat = (pid, name) => {
+  // carry (galaxy, travel.js): what the person brings from the system they jumped from
+  g.seat = (pid, name, carry) => {
     const p = P(pid);
     if (!chill || !p) return no('not a chill seat');
     p.away = false; if (name) p.name = name;
     // whoever sat here before: their collection goes, and no ships have piled up while it was empty
     p.treasures = 0; p.found = {}; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
     g.eco?.reset(p);   // a fresh bank
+    if (carry) { for (const k of ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter']) p[k] = carry[k] ?? 0; p.treasures = carry.treasures; p.found = { ...carry.found }; }
     ev({ type: 'seatIn', pid, team: p.team, x: p.x, y: p.y });
     return yes({});
   };
   // chill has no player limit (Phex: "chill mode has no player limit. one mode for all"): when every
   // seat is taken the server adds one, on the team with the fewest, at a free spot. Empty until g.seat.
-  g.addSeat = () => {
+  // team: on that team (the galaxy keeps you on your arm's team), else the one with the fewest
+  g.addSeat = (want) => {
     if (!chill) return no('only the chill world grows');
-    const n = TEAMS.map((t) => g.players.filter((p) => p.team === t.id).length), team = n.indexOf(Math.min(...n)), i = g.players.length;
+    const n = TEAMS.map((t) => g.players.filter((p) => p.team === t.id).length), team = TEAMS.some((t) => t.id === want) ? want : n.indexOf(Math.min(...n)), i = g.players.length;
     const at = openSpot(900, R - 400, (x, y, k) => g.players.every((q) => Math.hypot(q.x - x, q.y - y) > (k < 400 ? RULES.spawnGap / 2 : RULES.spawnGap / 4)));
     const p = addPlayer({ team, away: true, name: `${TEAMS[team].name} ${n[team] + 1}` }, i, at);
     p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
@@ -668,7 +686,11 @@ export function createGame(opts = {}) {
       if (f.ships <= 0) { why.push('empty'); continue; }
       if (target.kind === 'monster' && !g.M(target.id)?.alive) { why.push('that monster is gone'); continue; }
       if (target.kind === 'home' && f.state === 'home') continue;
-      f.order = { ...target };
+      // chill: a fleet sent to mine with a full hold, or a load of another kind, docks at home first and then
+      // goes (Phex: "when sending to mine, dont fly there with fully loaded fleets")
+      const dep = target.kind === 'deposit' && f.cargo > 0 && f.state !== 'home' ? g.eco?.dep(target.id) : null;
+      const unloadFirst = !!dep && (f.cargoKind !== dep.kind || f.cargo >= f.ships * (g.eco?.hold(f) ?? Infinity) - 1e-6);
+      f.order = unloadFirst ? { kind: 'home', then: { ...target } } : { ...target };
       f.state = 'move';
       f.path = null; f.repath = 0;
       sent++;
@@ -1064,14 +1086,24 @@ export function createGame(opts = {}) {
       f.hx = hx / l; f.hy = hy / l;
       return;
     }
-    if (f.state === 'mine') { g.eco.mine(f, dt); return; }
+    if (f.state === 'mine') {
+      // a lair's monster guards its planet (Phex picked "attacks miners at its planet"): a fleet mining
+      // there is pulled into a fight; passing fleets are left alone. Beat it to mine in peace.
+      const dep = g.eco.dep?.(f.dep), m = dep && dep.on != null ? g.monsters.find((q) => q.alive && q.on === dep.on) : null;
+      if (m) { f.state = 'monster'; f.mon = m.id; f.order = null; f.path = null; f.start = f.ships; f.dmg = 0; f.fx = 0; ev({ type: 'monsterFight', fid: f.id, pid: f.owner, mid: m.id, x: f.x, y: f.y, guard: true }); return; }
+      g.eco.mine(f, dt); return;
+    }
     if (f.state !== 'move') return;
     const t = targetPos(f);
     if (!t) { f.state = 'hold'; f.order = null; f.path = null; return; }
     const o = f.order;
     // arrived?
     const d = Math.hypot(t.x - f.x, t.y - f.y);
-    if (o.kind === 'home' && d < 80) { f.state = 'home'; f.order = null; f.path = null; dockAt(P(f.owner), f); return; }
+    if (o.kind === 'home' && d < 80) {
+      f.state = 'home'; f.order = null; f.path = null; dockAt(P(f.owner), f);
+      if (o.then) { f.order = o.then; f.state = 'move'; f.repath = 0; }   // unloaded on the way to a deposit: on it goes
+      return;
+    }
     if (o.kind === 'point' && d < 12) { f.state = 'hold'; f.order = null; f.path = null; return; }
     if (o.kind === 'monster' && d < RULES.monsterR) { f.state = 'monster'; f.mon = o.id; f.order = null; f.path = null; f.start = f.ships; f.dmg = 0; f.fx = 0; ev({ type: 'monsterFight', fid: f.id, pid: f.owner, mid: o.id, x: f.x, y: f.y }); return; }
     if (o.kind === 'deposit' && d < 150) { g.eco.startMine(f, o.id); return; }
@@ -1147,13 +1179,13 @@ export function createGame(opts = {}) {
   function monsters(dt) {
     for (const m of g.monsters) {
       if (!m.alive) {
-        if (g.T >= m.back) { m.alive = true; m.hp = monHp(m.kind); m.by = null; calmDown(m); ev({ type: 'monsterBack', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
+        if (g.T >= m.back) { m.alive = true; m.hp = monHp(m.kind, m); m.by = null; calmDown(m); ev({ type: 'monsterBack', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
         continue;
       }
       const units = g.fleets.filter((f) => f.state === 'monster' && f.mon === m.id && f.ships > 0 && !f.battle);
       if (!units.length) {   // it heals when left alone; healed whole, its family goes home and it calms down
-        m.hp = Math.min(monHp(m.kind), m.hp + monHp(m.kind) * 0.02 * dt);
-        if (m.hp >= monHp(m.kind) && (m.phase || m.kin.length)) { calmDown(m); ev({ type: 'familyGone', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
+        m.hp = Math.min(monHp(m.kind, m), m.hp + monHp(m.kind, m) * 0.02 * dt);
+        if (m.hp >= monHp(m.kind, m) && (m.phase || m.kin.length)) { calmDown(m); ev({ type: 'familyGone', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
         continue;
       }
       const M = MONSTERS[m.kind];
@@ -1180,16 +1212,16 @@ export function createGame(opts = {}) {
       m.hp -= hit;
       if (chill && m.hp > 0) {
         // a boss fight: at 2/3 and 1/3 it calls its family, near the end it rages
-        const left = m.hp / monHp(m.kind);
+        const left = m.hp / monHp(m.kind, m);
         while (m.phase < 2 && left <= (2 - m.phase) / 3) {
           m.phase++;
-          for (let i = 0; i < RULES.kinN; i++) m.kin.push({ id: nextId++, hp: monHp(m.kind) * RULES.kinHp, a: rand() * Math.PI * 2 });
+          for (let i = 0; i < RULES.kinN; i++) m.kin.push({ id: nextId++, hp: monHp(m.kind, m) * RULES.kinHp, a: rand() * Math.PI * 2 });
           ev({ type: 'family', mid: m.id, kind: m.kind, phase: m.phase, n: RULES.kinN, x: m.x, y: m.y });
         }
         if (!m.rage && left < RULES.rageAt) { m.rage = true; ev({ type: 'rage', mid: m.id, kind: m.kind, x: m.x, y: m.y }); }
       }
       if (m.hp <= 0) {
-        m.hp = 0; m.alive = false; m.back = g.T + RULES.monsterBack;
+        m.hp = 0; m.alive = false; m.back = g.T + (m.warden ? WARDEN.backS : RULES.monsterBack);
         if (m.kin.length || m.phase) ev({ type: 'familyGone', mid: m.id, kind: m.kind, x: m.x, y: m.y });
         calmDown(m);
         const p = P(m.by);
@@ -1197,7 +1229,8 @@ export function createGame(opts = {}) {
           // no points: everyone who fought it gets its treasure for their collection
           const who = [...new Set(units.map((u) => u.owner))];
           for (const id of who) { const q = P(id); q.treasures++; q.found[m.kind] = (q.found[m.kind] ?? 0) + 1; }
-          ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: 0, who, x: m.x, y: m.y });
+          if (m.warden) g.wardenWins.push({ T: g.T, teams: [...new Set(who.map((id) => P(id).team))].sort() });
+          ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: 0, who, x: m.x, y: m.y, ...(m.warden && { warden: true }) });
         } else {
           p.points += M.pts;
           ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: M.pts, x: m.x, y: m.y });
@@ -1210,7 +1243,7 @@ export function createGame(opts = {}) {
       for (const u of units) {
         const share = u === big ? 0.6 : 0.4 / Math.max(1, units.length - 1);
         const def = effectNow(u, g.T).def * (g.T < P(u.owner).fortifyUntil ? RULES.fortify : 1) * (hasFlag(u, 'guard', g.T) ? RULES.guard : 1);
-        u.dmg += M.dps * (chill ? RULES.chillDps : 1) * (m.rage ? RULES.rage : 1) * (1 + m.kin.length * RULES.kinDps) * dt * (units.length === 1 ? 1 : share) * def;
+        u.dmg += M.dps * (chill ? RULES.chillDps : 1) * (play?.monDps ?? 1) * (m.rage ? RULES.rage : 1) * (1 + m.kin.length * RULES.kinDps) * dt * (units.length === 1 ? 1 : share) * def;
         const hp = TYPES[u.type].hp;
         while (u.dmg >= hp && u.ships > 0) { u.dmg -= hp; u.ships--; u.monLost = (u.monLost ?? 0) + 1; }
         // beaten (half gone): home, whole again there
@@ -1295,7 +1328,7 @@ export function createGame(opts = {}) {
 
   // ---------- the whole game as plain data (JSON-safe), and back ----------
   // Not in it: the rocks and rings (the seed gives the same ones) and g.events.
-  const copyFleet = (f) => ({ ...f, order: f.order && { ...f.order }, path: f.path && f.path.map((w) => ({ x: w.x, y: w.y })) });
+  const copyFleet = (f) => ({ ...f, order: f.order && { ...f.order, ...(f.order.then && { then: { ...f.order.then } }) }, path: f.path && f.path.map((w) => ({ x: w.x, y: w.y })) });
   g.save = () => ({
     T: g.T, over: g.over, phase: g.phase, nextId, rand: rand.save(), helps: g.helps.map((h) => ({ ...h })),
     players: g.players.map(({ fleets, double, tpTo, ...p }) => ({ ...p, tpTo: tpTo && { ...tpTo, fids: [...tpTo.fids] }, double: double && { battles: [...double.battles], next: double.next } })),
@@ -1308,6 +1341,7 @@ export function createGame(opts = {}) {
     structs: g.structs.map((x) => ({ ...x })),
     haulers: g.haulers.map((h) => ({ ...h, load: { ...h.load } })),
     pirates: g.pirates.map((p) => ({ ...p })), pirateAt: g.pirateAt,
+    wardenWins: g.wardenWins.map((w) => ({ T: w.T, teams: [...w.teams] })),
   });
   g.load = (s) => {
     g.T = s.T; g.over = s.over; g.phase = s.phase; nextId = s.nextId; rand.load(s.rand);
@@ -1324,8 +1358,12 @@ export function createGame(opts = {}) {
     if (s.structs) g.structs = s.structs.map((x) => ({ ...x }));
     if (s.haulers) g.haulers = s.haulers.map((h) => ({ ...h, load: { ...h.load } }));
     if (s.pirates) { g.pirates = s.pirates.map((p) => ({ ...p })); g.pirateAt = s.pirateAt; }
+    g.wardenWins = (s.wardenWins ?? []).map((w) => ({ T: w.T, teams: [...w.teams] }));
     if (sys) { beltAt = -1; ride(g.T); beltMoved(false); }   // the system from the clock
   };
+
+  // the galaxy (opts.galaxy = { gal, here, explore }, travel.js): this chill game is one of its systems, g.jump leaves it
+  if (chill && opts.galaxy) installJump(g, opts.galaxy.gal, opts.galaxy.here, !!opts.galaxy.explore);
 
   return g;
 }

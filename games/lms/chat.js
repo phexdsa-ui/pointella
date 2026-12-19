@@ -21,7 +21,7 @@ import { STRUCT } from './build.js';
 
 // events that happen somewhere: their line gets a 🎯 that looks there (Phex: "icons for coordinates
 // to click in each line (having a location)")
-const PLACED = new Set(['msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole', 'pirates', 'pirateDown', 'haulerLost', 'structLost', 'built']);
+const PLACED = new Set(['msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole', 'pirates', 'pirateDown', 'monsterFight', 'haulerLost', 'structLost', 'built']);
 
 const KEEP = 80;        // lines a tab keeps
 const HOLD_MS = 8000;   // a teammate's message stays on the line this long before an event takes it
@@ -33,6 +33,7 @@ export function eventLine(g, me, e) {
   switch (e.type) {
     case 'begin': return ['The match begins'];
     case 'msDown': return [mine ? `Your mothership is destroyed by ${g.P(e.by).name}` : `${who(e.by)} destroyed ${g.P(e.pid).name}'s mothership`, e.team];
+    case 'monsterFight': return e.guard && mine ? [`The ${MONSTERS[g.M(e.mid).kind].name} guards its planet: your ${fleet(e.fid)} has to fight it`, g.P(me).team] : null;
     case 'beaten': return mine ? [`Your ${fleet(e.fid)} is beaten: home with ${e.ships} ships`, e.team] : null;
     case 'shieldDown': return mine ? [e.why === 'time' ? 'Your shield has run out' : e.why === 'broken' ? 'Your shield was broken' : 'Your shield is down: you attacked', e.team] : null;
     case 'help': return e.team === team && !mine ? [`${who(e.from)} asks for help: ${e.kind === 'defend' ? 'defend them' : 'attack with them'}`, e.team] : null;
@@ -84,13 +85,17 @@ export function createChat({ box, bar, onSend, onLook }) {
   let g = null, me = 0, online = null, tab = 'team';
   let holdUntil = 0, barTab = null;   // barTab: the tab of the message on the line
 
-  // the line: the dot, the last message, and a light while a teammate's is unread
+  // shut, the chat shows its last two lines: the dot and the message, and a light while a teammate's is unread
+  // (Phex: "maybe always show 2 lines in collapsed. either last 2 or 1 + actual typed")
   function onBar(where, row, said) {
     const now = performance.now();
     if (!said && now < holdUntil) return;
     holdUntil = said ? now + HOLD_MS : 0;
     barTab = where;
-    bar.replaceChildren(...[...row.children].slice(1).filter((n) => !n.classList.contains('loc')).map((n) => n.cloneNode(true)));
+    const r = document.createElement('div'); r.className = 'bl';
+    r.append(...[...row.children].slice(1).filter((n) => !n.classList.contains('loc')).map((n) => n.cloneNode(true)));
+    const prev = bar.querySelector('.bl:last-child');
+    bar.replaceChildren(...(prev ? [prev, r] : [r]));
   }
   function line(where, text, team, name, at0) {   // name: a person said it
     const row = document.createElement('div');
@@ -123,19 +128,53 @@ export function createChat({ box, bar, onSend, onLook }) {
   }
   for (const k of ['team', 'match']) tabs[k].addEventListener('click', () => show(k));
   // up by what the keyboard covers
+  // On a phone on its side the keyboard leaves a strip of the screen: there the chat fills that strip, over the
+  // rest of the HUD, its text field at the strip's bottom (Phex: "using the chat window is still pretty instable",
+  // then "actually the open chat window can overlay things and be larger")
   function lift() {
-    const v = window.visualViewport, under = v && document.activeElement === input ? innerHeight - v.height - v.offsetTop : 0;
+    const v = window.visualViewport, focused = document.activeElement === input && !box.hidden;
+    const under = v && focused ? innerHeight - v.height - v.offsetTop : 0, typing = under > 1 && innerWidth > innerHeight;
+    const was = box.classList.contains('typing');
+    box.classList.toggle('typing', typing);
+    if (typing) {
+      box.style.left = '8px'; box.style.width = Math.min(innerWidth - 16, 760) + 'px'; box.style.bottom = '8px';
+      box.style.maxHeight = Math.max(120, Math.round(v.height - 12)) + 'px';
+    } else if (was) { box.style.maxHeight = ''; if (!box.hidden) place(); }
     box.style.transform = under > 1 ? `translateY(${-Math.round(under)}px)` : '';
   }
   for (const e of ['focus', 'blur']) input.addEventListener(e, lift);
   for (const e of ['resize', 'scroll']) window.visualViewport?.addEventListener(e, lift);
+  addEventListener('resize', lift);
+  // a touch anywhere else closes the open chat (Phex: "in game text view should collapse as soon as one clicks /
+  // touches elsewhere"); the touch still does what it does there (the map, a button)
+  document.addEventListener('pointerdown', (e) => {
+    if (box.hidden || box.contains(e.target) || bar.contains(e.target)) return;
+    if (!box.classList.contains('draft')) api.toggle(false);
+  }, true);
+  // closed with a text not sent yet: the chat keeps the text and Send, with one line of the chat over it (Phex: "when i
+  // enter a text and decide to not send it yet, it shall be shown with the send button + 1 line of actual chat"); a tap
+  // on that line or the tabs opens it whole again
+  box.addEventListener('click', (e) => { if (box.classList.contains('draft') && !form.contains(e.target) && !e.target.closest('.bar')) api.toggle(true); });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = input.value.trim();
-    if (text && onSend(text, tab === 'team' ? 'team' : 'match')) input.value = '';
+    if (text && onSend(text, tab === 'team' ? 'team' : 'match')) { input.value = ''; if (box.classList.contains('draft')) api.toggle(false); }
   });
 
-  return {
+  // the open chat takes the chat line's place at the bottom: full width on an upright phone, the line's width on its
+  // side, growing upwards (Phex: "didnt we say the chat belongs on the bottom? portrait make it full width")
+  function place() {
+    // on its side: just where the shut chat is, as wide, growing up over what is above it (Phex: "it should be the
+    // same element in two different states", "the open chat window can overlay things and be larger")
+    const was = bar.hidden; bar.hidden = false; const r = bar.getBoundingClientRect(); bar.hidden = was;
+    box.style.left = box.style.width = box.style.bottom = '';
+    if (innerHeight > innerWidth || !r.width) return;   // upright: the CSS grid row does it
+    box.style.left = r.left + 'px'; box.style.width = r.width + 'px';
+    box.style.bottom = Math.max(0, innerHeight - r.bottom) + 'px';
+  }
+  addEventListener('resize', () => { if (!box.hidden && !box.classList.contains('typing')) place(); });
+  form.addEventListener('input', () => { if (!input.value.trim() && box.classList.contains('draft')) api.toggle(false); });
+  const api = {
     get tab() { return tab; },
     show,
     game(game, pid, net) {
@@ -155,9 +194,16 @@ export function createChat({ box, bar, onSend, onLook }) {
       bar.classList.add('new');
     },
     toggle(on = box.hidden) {
-      box.hidden = !on; bar.hidden = on;
+      // the open chat takes the chat line's place at the bottom: full width on an upright phone, the line's width on its
+      // side, growing upwards (Phex: "didnt we say the chat belongs on the bottom? portrait make it full width")
+      if (on) place();
+      const draft = !on && !!input.value.trim();
+      box.classList.toggle('draft', draft);
+      if (draft && box.hidden) place();
+      box.hidden = !on && !draft; bar.hidden = on || draft;
       if (on) show(barTab ?? tab);
       else input.blur();
     },
   };
+  return api;
 }

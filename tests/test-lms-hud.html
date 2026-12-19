@@ -1,0 +1,196 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing HUD test</title>
+<!--
+  The HUD as one part (Phex: "is the HUD a clear seperate testable part?"):
+  games/lms/hud.css, games/lms/hud.js. The game at eleven sizes (small and big
+  phones upright and on their side, tablets, desktops), in every state:
+  battle, chill, chill with the chat open, chill with a long name and big
+  numbers, the galaxy. Each time hudAudit checks every pair of HUD parts:
+    - no two overlap (only the name pill lies across the avatar frame)
+    - all on screen
+    - discs big enough to tap (30 px at least)
+  A failing line names the parts. tests/hud-shots.mjs saves a picture of
+  every state for a look by eye.
+  On a phone: the browser's bars, the camera hole and a real late font are
+  for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, safeCapture, tap } from './test-touch.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+export const SIZES = [[360, 640], [390, 844], [412, 915], [412, 780], [640, 360], [844, 390], [915, 412], [768, 1024], [1024, 768], [1280, 720], [1920, 1080]];
+async function open(query) {
+  const frame = document.createElement('iframe');
+  frame.style.width = '412px'; frame.style.height = '780px';
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 15000;
+  while (!frame.contentWindow?.__lms?.g && performance.now() < end) await wait(5);
+  frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(frame.contentWindow);
+  return frame;
+}
+async function size(fr, W, H) { fr.style.width = W + 'px'; fr.style.height = H + 'px'; await until(() => fr.contentWindow.innerWidth === W && fr.contentWindow.innerHeight === H, 3000); await wait(450); }
+const say = (a) => [a.overlap.length ? `overlap: ${a.overlap.join('; ')}` : '', a.off.length ? `off screen: ${a.off.join('; ')}` : '', a.small.length ? `too small: ${a.small.join('; ')}` : ''].filter(Boolean).join(' | ');
+async function sweep(fr, label, before) {
+  const L = fr.contentWindow.__lms;
+  for (const [W, H] of SIZES) {
+    await size(fr, W, H);
+    if (before) await before();
+    const a = L.hudAudit(fr.contentDocument);
+    check(`${label}, ${W}×${H}: nothing overlaps, all on screen, big enough to tap (${a.parts} parts)`, a.parts > 5 && !a.overlap.length && !a.off.length && !a.small.length, say(a));
+  }
+}
+
+try {
+  section('a battle');
+  { const fr = await open(''), L = fr.contentWindow.__lms; await until(() => L.g.T > 0.5, 8000); await sweep(fr, 'battle'); fr.remove(); }
+
+  section('chill');
+  { const fr = await open('&chill&seed=4'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms;
+    await until(() => L.g.mode === 'chill' && L.g.T > 0.5, 8000);
+    await sweep(fr, 'chill');
+    { // the check itself: a skill pushed onto the minimap is caught and named
+      const sk = [...d.querySelectorAll('#skills .pt-disc')].find((b) => b.offsetParent), mm = d.getElementById('minimap').getBoundingClientRect(), r = sk.getBoundingClientRect();
+      sk.style.transition = "none"; sk.style.transform = `translate(${mm.left - r.left + 10}px, ${mm.top - r.top + 10}px)`; await wait(100);
+      const a = L.hudAudit(d); sk.style.transform = sk.style.transition = '';
+      check('the check catches a part on another one and names both', a.overlap.some((x) => /^minimap .* \/ skill|^skill .* \/ minimap/.test(x)), a.overlap.join('; '));
+    }
+    section('a hint pill and the ⚡ pills (Phex\'s phone: the hint lay on the counters, the ⚡ pills on the rings)');
+    for (const [W, H] of SIZES) {
+      await size(fr, W, H);
+      L.hint('Build: touch where it goes (command 0/3, logistics 0/2)', 0); await wait(80);
+      const a = d.getElementById('hint').getBoundingClientRect(), cs = [...d.querySelectorAll('#gauges .gg')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect());
+      const hit = cs.filter((c) => a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top);
+      check(`${W}×${H}: the hint pill stays off the counters`, !hit.length && a.bottom <= H, `${hit.length} counters under it, hint ${a.top | 0}-${a.bottom | 0}`);
+    }
+    d.getElementById('hint').classList.remove('on');
+    { const f = L.g.P(L.ME).fleets[0]; L.g.send(L.ME, [f.id], { kind: 'point', x: L.g.P(L.ME).x + 3000, y: L.g.P(L.ME).y }); await wait(300);
+      const vis = () => getComputedStyle(d.getElementById('tracks')).visibility !== 'hidden';
+      const shown = vis(); L.openRing(f); await wait(100); const inRing = vis(); L.closeRing(); L.chat.toggle(true); await wait(100); const inChat = vis(); L.chat.toggle(false); await wait(100);
+      check('the ⚡ pills show on the map, and step aside while a fleet ring or the open chat is up', shown && !inRing && !inChat && vis(), `${shown} ${inRing} ${inChat}`); }
+  section('the rare resources: crystal and antimatter show only once you hold some, the counters still fit in two lines');
+    { const me = L.g.P(L.ME), bank = L.g.eco.bank(me), gg = (k) => d.querySelector(`#gauges .gg[data-k="${k}"]`), shown = (k) => !!gg(k)?.offsetParent;
+      Object.assign(me, { crystal: 0, antimatter: 0 }); if (bank) Object.assign(bank, { crystal: 0, antimatter: 0 }); await wait(400);
+      check('none held: no crystal or antimatter counter', !!gg('crystal') && !shown('crystal') && !shown('antimatter'));
+      me.crystal = 25; await wait(400);
+      check('crystal held: its counter shows, mint, with its dot icon', shown('crystal') && !shown('antimatter') && gg('crystal').querySelector('.gic').dataset.icon === 'crystal' && gg('crystal').querySelector('b').textContent === '25', gg('crystal').querySelector('b').textContent);
+      me.antimatter = 3; Object.assign(me, { ore: 123456, ice: 98765, gas: 45678, energy: 99999 }); await wait(400);
+      check('antimatter too: both show', shown('crystal') && shown('antimatter'));
+      for (const [W, H] of SIZES) { await size(fr, W, H); const a = L.hudAudit(d), lay = L.gauges.layout;
+        check(`${W}×${H}, eight counters: nothing overlaps, on screen, at most two lines`, !a.overlap.length && !a.off.length && lay.lines <= 2, `${say(a)} lines ${lay.lines} scale ${lay.scale.toFixed(2)}`); }
+      Object.assign(me, { crystal: 0, antimatter: 0, ore: 0, ice: 0, gas: 0, energy: 150 }); await wait(400);
+      check('back to none: they go again', !shown('crystal') && !shown('antimatter')); }
+  section('chill, the chat open');
+    L.chat.toggle(true); await sweep(fr, 'chill, chat open'); L.chat.toggle(false);
+    section('the chat: a touch elsewhere closes it, the keyboard going gives the HUD its height back');
+    { const chat = d.getElementById('chat'), bar = d.getElementById('chatBar'), hud = d.getElementById('hud');
+      await size(fr, 844, 390);
+      L.chat.toggle(true); await wait(100);
+      await tap(chat.querySelector('input'));
+      check('a tap inside the open chat keeps it open', !chat.hidden);
+      await tap(d.getElementById('map'), { at: { x: 420, y: 150 } }); await wait(100);
+      check('a tap on the map closes the open chat (Phex: "collapse as soon as one clicks / touches elsewhere")', chat.hidden && !bar.hidden);
+      // the keyboard: the chat's text field takes focus and the window gets short; then the keyboard goes
+      L.chat.toggle(true); chat.querySelector('input').focus();
+      await size(fr, 844, 180);
+      await size(fr, 844, 390);
+      // phone Firefox kept the short height after that (Phex's screenshot, discs cut off at half height): play that
+      hud.style.height = '180px'; await wait(50);
+      await tap(d.getElementById('map'), { at: { x: 420, y: 150 } }); await wait(900);
+      const hb = hud.getBoundingClientRect(), sk = [...d.querySelectorAll('#skills .pt-disc')].filter((b) => b.offsetParent).map((b) => b.getBoundingClientRect().bottom);
+      check('after the keyboard the HUD is as tall as the window again', Math.abs(hb.bottom - w.innerHeight) < 2, `HUD bottom ${hb.bottom}, window ${w.innerHeight}`);
+      check('the skills sit at the bottom again, not cut off half way', sk.length && Math.max(...sk) > w.innerHeight - 70, `lowest skill ${Math.max(...sk)}`);
+      const a = L.hudAudit(d);
+      check('after the keyboard: nothing overlaps, all on screen', !a.overlap.length && !a.off.length, say(a));
+    }
+    section('the chat shut and open: one box in two states (Phex: "it should be the same element in two different states")');
+    { const chat = d.getElementById('chat'), bar = d.getElementById('chatBar'), team = L.g.P(L.ME).team;
+      L.chat.toggle(false); L.chat.news('the line before', team); L.chat.news('the newest line', team); await wait(100);
+      const rows = [...bar.querySelectorAll('.bl')].map((x) => x.textContent);
+      check('shut, it shows the last two lines (Phex: "maybe always show 2 lines in collapsed")', rows.length === 2 && /the line before/.test(rows[0]) && /the newest line/.test(rows[1]), rows.join(' | '));
+      for (const [W, H] of [[412, 915], [412, 640], [360, 640], [844, 390], [1280, 720]]) {
+        await size(fr, W, H); L.chat.toggle(false); await wait(150);
+        const b = bar.getBoundingClientRect(); L.chat.toggle(true); await wait(150); const c = chat.getBoundingClientRect(); L.chat.toggle(false);
+        check(`${W}×${H}: open, it is as wide as shut and starts where it does (Phex: "why is the window not as wide as the collapsed one?")`, Math.abs(c.width - b.width) < 2 && Math.abs(c.left - b.left) < 2 && Math.abs(c.bottom - b.bottom) < 3, `open ${c.left | 0}+${c.width | 0} shut ${b.left | 0}+${b.width | 0}, bottoms ${c.bottom | 0}/${b.bottom | 0}`);
+      }
+    }
+    section('the chat: a text not sent yet stays, with Send and one line (Phex)');
+    { const chat = d.getElementById('chat'), bar = d.getElementById('chatBar'), input = chat.querySelector('input');
+      await size(fr, 844, 390);
+      L.chat.news('first line', L.g.P(L.ME).team); L.chat.news('newest line', L.g.P(L.ME).team);
+      L.chat.toggle(true); await wait(100);
+      input.value = 'see you at the'; input.dispatchEvent(new w.Event('input', { bubbles: true }));
+      await tap(d.getElementById('map'), { at: { x: 420, y: 150 } }); await wait(150);
+      const lines = [...chat.querySelectorAll('.lines:not([hidden]) > div')].filter((x) => x.offsetParent);
+      check('a tap elsewhere with a text not sent: the text and Send stay, the one line chat bar does not show', !chat.hidden && !!input.offsetParent && !!chat.querySelector('form button').offsetParent && bar.hidden && input.value === 'see you at the');
+      check('…with one line of the chat over it, the newest', lines.length === 1 && /newest line/.test(lines[0].textContent), lines.map((x) => x.textContent).join(' | '));
+      check('…and no tabs or title', !chat.querySelector('.bar').offsetParent);
+      check('…and it is small: one line and the text field', chat.getBoundingClientRect().height < 110, chat.getBoundingClientRect().height);
+      let a = L.hudAudit(d);
+      check('…clear of the other parts', !a.overlap.length && !a.off.length, say(a));
+      await tap(lines[0]); await wait(150);
+      check('a tap on that line opens the whole chat again, the text still there', !chat.classList.contains('draft') && !!chat.querySelector('.bar').offsetParent && input.value === 'see you at the');
+      chat.querySelector('#chatClose').click(); await wait(100);
+      check('▾ with a text not sent: back to the text, Send and one line', chat.classList.contains('draft') && !chat.hidden);
+      chat.querySelector('form button').click(); await wait(150);
+      check('Send there sends it and the chat goes back to its one line bar', chat.hidden && !bar.hidden && input.value === '', `${chat.hidden} ${bar.hidden} "${input.value}"`);
+      L.chat.toggle(true); input.value = 'later'; L.chat.toggle(false);
+      input.value = ''; input.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(50);
+      check('an emptied text: back to the one line bar', chat.hidden && !bar.hidden);
+    }
+    section('the chat with the keyboard, on its side: open, close, open again (Phex: "still pretty instable")');
+    { const chat = d.getElementById('chat'), input = chat.querySelector('input'), real = Object.getOwnPropertyDescriptor(w, 'visualViewport');
+      const box = (id) => d.getElementById(id).getBoundingClientRect(), apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+      await size(fr, 844, 390);
+      for (const round of [1, 2]) {
+        L.chat.toggle(true); await wait(100);
+        // the keyboard: it covers all but the top 170 px (the page itself keeps its height, as on the phone)
+        Object.defineProperty(w, 'visualViewport', { configurable: true, value: { width: 844, height: 170, offsetTop: 0, offsetLeft: 0, scale: 1, addEventListener() {}, removeEventListener() {} } });
+        input.focus(); w.dispatchEvent(new w.Event('resize')); await wait(100);
+        const c = box('chat'), f = input.getBoundingClientRect();
+        check(`round ${round}, keyboard up: the text field shows above the keyboard`, !chat.hidden && f.height > 0 && f.bottom <= 170 + 1 && f.top >= 0, `${f.top | 0}-${f.bottom | 0}`);
+        check(`round ${round}, keyboard up: the whole chat fills the strip above the keyboard, over the rest (Phex: "can overlay things and be larger")`, chat.classList.contains('typing') && c.top >= 0 && c.bottom <= 171 && c.height > 120 && c.width > 600 && !!chat.querySelector('.bar').offsetParent, `${c.top | 0}-${c.bottom | 0} ${c.width | 0}`);
+        check(`round ${round}, keyboard up: its tabs and lines show`, [...chat.querySelectorAll('.lines:not([hidden]) > div')].filter((x) => x.offsetParent).length >= 1);
+        // the keyboard goes
+        if (real) Object.defineProperty(w, 'visualViewport', real); else delete w.visualViewport;
+        input.blur(); w.dispatchEvent(new w.Event('resize')); await wait(900);
+        const a = L.hudAudit(d), c2 = box('chat');
+        check(`round ${round}, keyboard down: the whole chat back at the bottom left, nothing overlaps`, !chat.hidden && !chat.classList.contains('typing') && !!chat.querySelector('.bar').offsetParent && c2.bottom > 390 - 20 && !a.overlap.length && !a.off.length, `${c2.top | 0}-${c2.bottom | 0} ${say(a)}`);
+        L.chat.toggle(false); await wait(100);
+      }
+    }
+    section('chill, a long name and big numbers');
+    const p = L.g.P(L.ME), keep = { name: p.name, ore: p.ore, ice: p.ice, gas: p.gas, energy: p.energy, reserve: p.reserve };
+    p.name = 'Phex aka Demonstrator of Dots';
+    await sweep(fr, 'chill, long name and big numbers', async () => { Object.assign(p, { ore: 123456, ice: 98765, gas: 45678, energy: 9999, reserve: 1234 }); await wait(200); L.gauges.fit(); await wait(450); });
+    Object.assign(p, keep);
+    fr.remove(); }
+
+  section('the galaxy');
+  { const fr = await open('&galaxy'), L = fr.contentWindow.__lms; await until(() => L.galView?.isOpen, 8000); await sweep(fr, 'galaxy'); fr.remove(); }
+  section('chill: big numbers, and the "Old files · reload" pill coming late (the counters ran onto the top bar)');
+  { const fr = await open('&chill'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms;
+    await size(fr, 640, 360);
+    await until(() => L.running && L.g.T > 0.5, 8000);
+    Object.assign(L.g.P(L.ME), { ore: 123456, ice: 98765, gas: 45678, energy: 99999 }); await wait(300);
+    const pill = d.createElement('button'); pill.className = 'pt-fresh'; pill.textContent = 'Old files · reload';
+    d.getElementById('top').append(pill); await wait(500);   // it comes later, with no resize
+    { const a = L.hudAudit(d); check('640×360: the pill comes late, the counters make room at once', !a.overlap.length && !a.off.length, say(a)); }
+    await sweep(fr, 'chill, big numbers, the pill');
+    pill.remove(); fr.remove(); }
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+t.done();
+</script>

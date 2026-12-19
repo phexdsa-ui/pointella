@@ -1,0 +1,141 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing lair monsters</title>
+<!--
+  A lair monster guards its planet (Phex 2026-12-18 picked: a monster attacks
+  fleets that MINE its planet, its lair; passing fleets stay safe). games/lms/rules.js:
+    1. the rules: the wyrm at Frostling and the kraken on its moon guard the
+       body they sit on; a fleet mining a deposit there is pulled into a fight
+       with it; a fleet that only flies past or
+       waits there is left alone; mining elsewhere is safe; with the guard
+       beaten its planet is safe until it comes back; a beaten miner goes home
+       and its ships come back whole; a copy from a save stays the same
+    2. the page (lms.html?test&mode=chill), with touches: a tap on Frostling's
+       ice sends a fleet to mine it, and the wyrm goes for it
+  How it looks and plays on a phone is for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 470px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 450px; height: 400px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createGame, defaultPlayers, RULES_VERSION } from '../games/lms/rules.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+const SIZE = 10;
+const seats = (n = 1) => defaultPlayers(SIZE).map((p, i) => ({ ...p, bot: false, away: i >= n }));
+const chillGame = (seed = 5, n = 1) => createGame({ seed, players: seats(n), teamSize: SIZE, mode: 'chill' });
+const run = (g, s) => { for (let k = 0; k < Math.round(s / 0.05); k++) g.step(0.05); };
+const runUntil = (g, f, s) => { for (let k = 0; k < Math.round(s / 0.05) && !f(); k++) g.step(0.05); return f(); };
+const frost = (g) => g.sys.bodies.findIndex((o) => o.name === 'Frostling');
+const wyrmOf = (g) => g.monsters.find((m) => m.kind === 'wyrm' && m.on === frost(g));
+const iceOf = (g, body) => g.deposits.find((d) => d.on === body);
+// a fleet put right on a deposit and set mining (no long flight in the rules part)
+const mineAt = (g, f, d) => { f.cargo = 0; f.cargoKind = null; f.x = d.x + 60; f.y = d.y; f.state = 'move'; f.order = { kind: 'deposit', id: d.id }; f.path = null; f.repath = 0; return runUntil(g, () => f.state === 'mine' || f.state === 'monster', 10); };
+
+try {
+  // ======================= 1. the rules =======================
+  section('who guards what');
+  {
+    const g = chillGame(5), i = frost(g), w = wyrmOf(g), ice = iceOf(g, i);
+    check(`a rules change: RULES_VERSION is raised (${RULES_VERSION})`, RULES_VERSION >= 13);
+    check('the wyrm sits at Frostling', !!w && w.on === i);
+    check('Frostling has ice to mine', ice?.kind === 'ice');
+    const kr = g.monsters.find((m) => m.kind === 'kraken' && m.on != null);
+    check('the kraken on Big Peri\'s moon guards that moon, and the moon has ice', !!kr && g.sys.bodies[kr.on].kind === 'moon' && iceOf(g, kr.on)?.kind === 'ice');
+      }
+
+  section('a miner on its planet is attacked');
+  {
+    const g = chillGame(5), p = g.P(0), w = wyrmOf(g), ice = iceOf(g, frost(g));
+    const f = p.fleets.find((x) => x.type === 'ward');
+    g.events.length = 0;
+    mineAt(g, f, ice); g.step(0.05);
+    check('a fleet that starts mining Frostling\'s ice is pulled into a fight with the wyrm', f.state === 'monster' && f.mon === w.id, `${f.state} ${f.mon}`);
+    check('the game says the wyrm went for it (monsterFight, guard)', g.events.some((e) => e.type === 'monsterFight' && e.fid === f.id && e.mid === w.id && e.guard));
+    const hp0 = w.hp;
+    run(g, 3);
+    check('they fight: the wyrm loses health and the fleet takes damage', w.hp < hp0 && (f.dmg > 0 || f.ships < f.start), `${hp0} ${w.hp}`);
+    check('beaten (half gone), it flies home', runUntil(g, () => f.state !== 'monster', 600) && f.order?.kind === 'home', f.state);
+    check('…where its ships come back whole', runUntil(g, () => f.state === 'home', 600) && f.ships >= f.start, `${f.ships}/${f.start}`);
+  }
+
+  section('passing fleets stay safe');
+  {
+    const g = chillGame(5), p = g.P(0), ice = iceOf(g, frost(g));
+    const f = p.fleets[0];
+    f.x = ice.x + 40; f.y = ice.y; f.state = 'hold'; f.order = null;
+    run(g, 6);
+    check('a fleet waiting at the ice without mining is left alone', f.state === 'hold', f.state);
+    const far = p.fleets[1];
+    far.x = ice.x - 400; far.y = ice.y; g.send(p.id, [far.id], { kind: 'point', x: ice.x + 400, y: ice.y });
+    run(g, 6);
+    check('a fleet flying past it is left alone', far.state !== 'monster', far.state);
+  }
+
+  section('mining elsewhere, or with the guard beaten');
+  {
+    const g = chillGame(5), p = g.P(0), w = wyrmOf(g);
+    const sun = g.deposits.find((d) => d.kind === 'energy' && d.on == null);
+    const f = p.fleets.find((x) => x.type === 'ward');
+    mineAt(g, f, sun);
+    run(g, 6);
+    check('a fleet mining the sun\'s energy is not attacked', f.state === 'mine', f.state);
+    const g2 = chillGame(5), w2 = wyrmOf(g2), f2 = g2.P(0).fleets.find((x) => x.type === 'ward');
+    w2.alive = false; w2.hp = 0; w2.back = g2.T + 60;
+    mineAt(g2, f2, iceOf(g2, frost(g2)));
+    run(g2, 6);
+    check('with the wyrm beaten, Frostling\'s ice is safe', f2.state === 'mine' || f2.order?.kind === 'home', f2.state);
+    check('…until it comes back', runUntil(g2, () => w2.alive, 120) && (mineAt(g2, f2, iceOf(g2, frost(g2))), runUntil(g2, () => f2.state === 'monster', 2)), f2.state);
+  }
+
+  section('a copy from a save stays the same');
+  {
+    const a = chillGame(5), b = chillGame(5), ice = iceOf(a, frost(a));
+    const f = a.P(0).fleets.find((x) => x.type === 'ward');
+    mineAt(a, f, ice);
+    run(a, 1);
+    b.load(JSON.parse(JSON.stringify(a.save())));
+    run(a, 8); run(b, 8);
+    const fa = a.F ? a.F(f.id) : a.fleets.find((x) => x.id === f.id), fb = b.fleets.find((x) => x.id === f.id);
+    check('both copies fight on the same: the same damage and ships', fa.state === 'monster' && fb.state === 'monster' && Math.abs(fa.dmg - fb.dmg) < 1e-6 && fa.ships === fb.ships, `${fa.state} ${fb.state}`);
+    check('…and the wyrm has the same health in both', Math.abs(wyrmOf(a).hp - wyrmOf(b).hp) < 1e-6);
+  }
+
+  // ======================= 2. the page =======================
+  section('the page, with touches');
+  const frame = document.createElement('iframe');
+  frame.src = '../games/lms.html?test&mode=chill&team=10';
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.g?.eco && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 15000);
+  const win = frame.contentWindow, doc = frame.contentDocument, L = win.__lms, g = L.g, me = g.P(0);
+  safeCapture(win);
+  const ice = iceOf(g, frost(g)), w = wyrmOf(g);
+  const f = me.fleets[4];
+  f.x = ice.x + 300; f.y = ice.y; f.state = 'hold'; f.order = null; f.path = null;   // close by, so the test needs no long flight
+  L.view.selected.clear(); L.view.selected.add(f.id); L.refresh();
+  L.speed = 0;
+  L.view.cam.x = ice.x; L.view.cam.y = ice.y; L.view.cam.z = 0.4;
+  await wait(300);
+  const at = L.view.toScreen(ice.x, ice.y);
+  await tap(doc.getElementById('map'), { at: { x: at.x, y: at.y } }); await tap(doc.getElementById('map'), { at: { x: at.x, y: at.y } });   // a double tap sends
+  await until(() => f.order?.kind === 'deposit', 2000);
+  check('a double tap on Frostling\'s ice sends the fleet to mine it', f.order?.kind === 'deposit' && f.order.id === ice.id, JSON.stringify(f.order));
+  L.speed = 4;
+  await until(() => f.state === 'monster', 20000);
+  check('…and the wyrm goes for it', f.state === 'monster' && f.mon === w.id, f.state);
+  L.speed = 1;
+  frame.remove();
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+restore();
+t.done();
+</script>

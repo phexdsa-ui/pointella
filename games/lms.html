@@ -12,219 +12,13 @@
 <script src="../test-errors.js"></script>
 <link rel="stylesheet" href="../ui/brand.css">
 <link rel="stylesheet" href="../ui/update-bubble.css">
+<link rel="stylesheet" href="lms/hud.css">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink);
     font-family: var(--font-text); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: none; }
   button { -webkit-tap-highlight-color: transparent; font-family: var(--font-text); }
   button:focus:not(:focus-visible) { outline: none; }
   #map { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-
-  /* top: the clock, every team's points, your reserve */
-  /* the HUD grid (Phex: "the help request is overlapping, we need a HUD grid"): every part has its own cell, nothing sits on another
-       top  top  top
-       left msg  right      msg: the hint; right: the minimap in the corner, your fleets under it
-       left asks right      asks: help asks, right of the camera discs
-       low  low  right      low: the chat line at the left, the skills in the middle of the screen
-     (upright: the chat line and the skills on a row each. Phex: "put the chat bottom left and the minimap top right") */
-  #hud { position: fixed; inset: 0; pointer-events: none; display: grid; gap: 6px 10px;
-    /* the sides: right up to the edge (Phex drew the fleets onto it), the camera's hole may sit over a disc */
-    padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) 8px;
-    grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr) auto;
-    grid-template-areas: "top top right" "left msg right" "left asks right" "low low right"; }
-  #hud > * { pointer-events: auto; min-width: 0; }
-  @media (orientation: portrait) {
-    #hud { grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-      grid-template-areas: "top top top" "msg msg right" "left asks right" "chat chat chat" "low low low"; }
-  }
-  /* the right edge: minimap, then fleets; on a low screen there is no room under it, so it sits beside them */
-  /* Phex's sketch: the minimap in the top right corner, ⌂ ⚡ All round its lower left, the fleets under it on the edge */
-  #edgeR { --mm: 112px; position: relative; grid-area: right; justify-self: end; align-self: stretch; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none !important; }
-  #edgeR > * { pointer-events: auto; flex: none; }
-  #top { grid-area: top; display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; pointer-events: none !important; }
-  #top .pt-chip { height: 28px; padding: 0 10px 0 8px; font-size: 13px; background: rgba(10, 14, 31, .88); }
-  #top .res small { margin-left: 4px; font-size: 10px; color: var(--ink-muted); }
-  /* chill: the build bar, one pill a structure with its cost (build-view.js) */
-  #buildBar { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 5; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
-    max-width: min(96vw, 760px); padding: 6px; border-radius: 22px; background: rgba(10, 14, 31, .92); border: 1px solid var(--rim); box-shadow: var(--lift); }
-  #buildBar[hidden] { display: none; }
-  /* 👤: your name, and the chill world's link to share (Phex: "a direct entry to the chill mode which can be shared") */
-  #profile { position: absolute; left: 64px; top: 50%; transform: translateY(-50%); z-index: 6; width: min(320px, 80vw); padding: 14px; display: grid; gap: 10px;
-    background: rgba(10, 14, 31, .96); border: 1px solid var(--rim); border-radius: 22px; box-shadow: var(--lift); text-align: left; }
-  #profile[hidden] { display: none; }
-  #profile .title { font: 400 16px var(--font-display); }
-  #profile .netRow { margin: 0; }
-  #profile .row { display: flex; gap: 8px; }
-  #meShareBox { display: grid; gap: 6px; font-size: 13px; color: var(--ink-muted); }
-  #meShareBox[hidden] { display: none; }
-  #meLink { font-size: 11px; word-break: break-all; color: var(--ink); background: var(--night-800); padding: 6px 10px; border-radius: 12px; user-select: all; }
-  #buildBar .bk { height: 32px; font-size: 12px; gap: 5px; }
-  #buildBar .bk small { font-size: 10px; color: var(--ink-muted); }
-  #buildBar .bk i { font-style: normal; font-size: 8px; margin-right: 1px; }
-  #buildBar .bk.short { opacity: .45; }
-  #buildBar .bk.on { border-color: var(--dot); box-shadow: var(--glow-dot); }
-  #top .pt-chip.me { border-color: var(--dot); box-shadow: var(--glow-dot); }
-  #top .pt-chip.out { opacity: .45; text-decoration: line-through; }
-  #clock { font: 400 14px/1 var(--font-display); color: var(--dot-soft); min-width: 46px; text-align: center; }
-  #reserve { font-size: 12px; color: var(--ink-muted); }
-
-  /* the sidebar: your five fleets, on the right. No panel round it (Phex: "that sideframe ... needs a solution"):
-     the discs float on the map edge like the camera discs on the left. A fleet's own ⚡ and ⤺ are in its ring. */
-  #side { margin: auto 0; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none !important; }
-  #side > * { pointer-events: auto; }
-  #side .row { display: flex; }
-  #side .fl { position: relative; width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--rim-strong);
-    background: rgba(18, 24, 48, .78); color: var(--ink); padding: 0; display: grid; place-items: center; cursor: pointer; touch-action: none; }
-  #side .fl .ic { font-size: 15px; line-height: 1; margin-top: -14px; }
-  #side .fl .n { position: absolute; bottom: 7px; left: 0; right: 0; font: 400 12px/1 var(--font-display); }
-  #side .fl .no { position: absolute; top: -3px; left: -3px; width: 16px; height: 16px; border-radius: 50%; background: var(--night-800);
-    border: 1px solid var(--rim-strong); font: 600 10px/14px var(--font-text); color: var(--ink-muted); }
-  #side .fl.sel { border-color: var(--dot); box-shadow: var(--glow-dot); background: rgba(23, 48, 98, .85); }
-  #side .fl[data-state=battle], #side .fl[data-state=monster] { border-color: var(--bad); }
-  #side .fl.fast { box-shadow: 0 0 10px var(--mood-amber); }
-  #side .fl.empty { opacity: .45; }
-  /* what the fleet does, as a dot on the rim instead of a word: none at home */
-  #side .st { position: absolute; bottom: -3px; right: -3px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--night-800); background: transparent; }
-  #side .fl[data-state=move] .st { background: var(--dot); box-shadow: var(--glow-dot); }
-  #side .fl[data-state=hold] .st { background: var(--dot-soft); }
-  #side .fl[data-state=battle] .st, #side .fl[data-state=monster] .st { background: var(--bad); }
-  #side .fl[data-state=retreat] .st { background: var(--mood-lilac); }
-  #side .fl[data-state=home] .st { display: none; }
-  #sideTop { position: absolute; top: 0; right: 0; width: var(--mm); height: var(--mm); pointer-events: none !important; }
-  #sideTop .pt-disc { position: absolute; width: 34px; height: 34px; font-size: 15px; background: rgba(18, 24, 48, .78); pointer-events: auto;
-    --d: calc(var(--mm) / 2 + 21px); left: calc(50% + cos(var(--a)) * var(--d) - 17px); top: calc(50% - sin(var(--a)) * var(--d) - 17px); }
-  #homeAll { --a: 190deg; } #boostAll { --a: 222deg; } #all { --a: 254deg; }
-  #all { font: 400 11px/1 var(--font-display) !important; }
-  #all.on { color: #fff; }
-  #boostAll[disabled] { opacity: .35; }
-  @media (max-height: 420px) { #side { gap: 6px; } #side .fl { width: 44px; height: 44px; } }
-  @media (max-height: 380px) { #side .fl { width: 40px; height: 40px; } #side .fl .n { bottom: 5px; } }
-  /* dot icons on the buttons (games/lms/icons.js) */
-  canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
-  #skills .pt-disc, #cams .pt-disc, #sideTop .pt-disc { display: grid; place-items: center; }
-  #skills .pt-disc canvas.di { width: 28px; height: 28px; margin-top: -6px; }
-  #fring .pt-disc canvas.di { width: 26px; height: 26px; }
-  #side .fl .ic { display: block; width: 22px; height: 22px; }
-  #side .fl .ic canvas.di { width: 100%; height: 100%; }
-  #cam-full.on { background: var(--night-600); border-color: var(--dot); box-shadow: var(--glow-dot); }
-  /* a fleet's ring: brand discs round it on a halo of drifting dots */
-  /* ✸ on a shielded enemy mothership: tap to break its shield */
-  #brk { position: fixed; left: 0; top: 0; z-index: 4; width: 52px; height: 52px; margin: -26px 0 0 -26px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    border-color: var(--mood-coral); box-shadow: 0 0 16px rgba(255, 123, 84, .5); animation: fring-pop .28s cubic-bezier(.2, 1.2, .5, 1) backwards; }
-  #brk[hidden] { display: none; }
-  #brk[disabled] { opacity: .55; box-shadow: none; }
-  #brk canvas.di { width: 26px; height: 26px; }
-  #brk span { font: 500 8.5px/1 var(--font-text); color: var(--ink-muted); margin-top: 1px; }
-  #fring { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 4; }
-  #fring[hidden] { display: none; }
-  #fring .halo { position: absolute; left: -106px; top: -106px; width: 212px; height: 212px; pointer-events: none; }
-  #fring .mid { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
-    font: 400 13px/1 var(--font-display); color: var(--ink); border: 1.5px solid var(--dot); box-shadow: var(--glow-dot); background: rgba(10, 14, 31, .9); pointer-events: none; }
-  #fring .pt-disc { position: absolute; left: calc(var(--x) * 66px - 23px); top: calc(var(--y) * 66px - 23px); width: 46px; height: 46px; padding: 0;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(27, 38, 71, .94);
-    animation: fring-pop .28s cubic-bezier(.2, 1.2, .5, 1) backwards; }
-  #fring .pt-disc b { font-size: 17px; line-height: 18px; font-weight: normal; }
-  #fring .pt-disc span { font: 500 8.5px/1 var(--font-text); color: var(--ink-muted); margin-top: 1px; white-space: nowrap; }
-  #fring .pt-disc.on { border-color: var(--dot); box-shadow: var(--glow-dot); }
-  #fring .pt-disc[disabled] { opacity: .35; }
-  #fring .pt-disc.outer { left: calc(var(--x) * 128px - 23px); top: calc(var(--y) * 128px - 23px); background: rgba(10, 14, 31, .94); }
-  @keyframes fring-pop { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
-  .cd { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
-    background: conic-gradient(rgba(5, 7, 15, .72) calc(var(--left, 0) * 1turn), transparent 0); }
-
-  /* the skills along the bottom */
-  /* Phex: the skills to the right, next to the fleets; the chat line takes 2/5 at the left */
-  #skills { grid-area: low; grid-column: 1 / 3; justify-self: end; align-self: end; display: flex; gap: 6px; max-width: 100%;
-    padding: 6px; border-radius: var(--radius-round); background: rgba(10, 14, 31, .88); border: 1px solid var(--rim); box-shadow: var(--lift); }
-  #skills .pt-disc { width: 44px; height: 44px; font-size: 19px; position: relative; overflow: hidden; }
-  #skills .pt-disc small { position: absolute; bottom: 3px; left: 0; right: 0; font: 400 9px/1 var(--font-display); color: var(--ink-muted); }
-  #skills .pt-disc.used { opacity: .3; }
-  #skills .pt-disc.live { border-color: var(--mood-amber); box-shadow: 0 0 14px rgba(255, 209, 102, .5); }
-  #skills .pt-disc .gold { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--fill, 0) * 100%); pointer-events: none;
-    background: linear-gradient(to top, rgba(255, 209, 102, .95), rgba(255, 209, 102, .6)); box-shadow: 0 -1px 6px rgba(255, 209, 102, .8); transition: height .25s linear; }
-  #skills .pt-disc canvas.di, #skills .pt-disc small { position: relative; z-index: 1; }
-  #skills .pt-disc small { position: absolute; }
-
-  #hint { grid-area: msg; justify-self: center; align-self: start; pointer-events: none !important;
-    opacity: 0; transition: opacity .2s; max-width: 100%; text-align: center; }
-  #hint.on { opacity: 1; }
-  #asks { grid-area: asks; justify-self: start; align-self: start; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; max-height: 100%; overflow: hidden; }
-  #hud > #asks:empty { pointer-events: none; }
-  /* the camera, on the left: your station, the last ask */
-  #cams { grid-area: left; justify-self: start; align-self: center; display: flex; flex-direction: column; gap: 8px; }
-  #cams .pt-disc { width: 44px; height: 44px; font-size: 19px; background: rgba(10, 14, 31, .88); }
-  #cams .pt-disc[hidden] { display: none; }
-  @media (max-height: 420px) { #cams .pt-disc { width: 40px; height: 40px; font-size: 17px; } }
-  /* the chat: one line at the bottom left, beside the skills (upright, or narrow: above them). Open, it grows up from there */
-  #chat, #chatBar { justify-self: start; align-self: end; box-sizing: border-box; }
-  #chatBar { grid-area: low; grid-column: 1 / 3; width: min(40vw, 100% - 370px); }
-  /* open, it sits in the bottom left corner too (Phex), right of the camera discs, as wide as the line */
-  #chat { grid-row: 3 / 5; grid-column: 2; width: min(40vw, 100% - 370px); }
-  @media (max-width: 760px) { #chat { grid-row: 3; width: min(320px, 100%); } }
-  #hud:has(#chat:not([hidden])) #asks { justify-self: end; }   /* the asks step aside */
-  #chat { max-height: min(100%, 260px); display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 18px; background: rgba(10, 14, 31, .92); border: 1px solid var(--rim); box-shadow: var(--lift); }
-  #chat[hidden] { display: none; }
-  /* text at the left, everything to press at the right edge */
-  #chat .bar, #chat form { display: flex; align-items: center; gap: 6px; flex: none; }
-  #chat .title { flex: 1; min-width: 0; padding-left: 4px; text-align: left; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #chat form[hidden], #chat .lines[hidden], #chat .pt-chip[hidden] { display: none; }
-  #chat .pt-chip { flex: none; height: 28px; padding: 0 10px; font-size: 13px; color: var(--ink-muted); cursor: pointer; }
-  #chat .pt-chip.on { color: var(--ink); border-color: var(--dot); }
-  #chat form .pt-chip { height: 32px; }
-  #chat input { flex: 1; min-width: 0; height: 32px; padding: 0 12px; box-sizing: border-box; border-radius: var(--radius-round); border: 1px solid var(--rim-strong); background: var(--night-800);
-    color: var(--ink); font: 500 14px/1 var(--font-text); user-select: text; -webkit-user-select: text; touch-action: auto; }
-  #chat input:focus { outline: none; border-color: var(--dot); }
-  #chat .lines { overflow-y: auto; min-height: 60px; padding-left: 4px; text-align: left; touch-action: pan-y; }
-  #chat .lines > div, #chatBar { display: flex; gap: 6px; align-items: baseline; padding: 2px 0; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
-  #chat .lines:not([hidden]) { display: flex; flex-direction: column; }
-  #chat .lines > div { flex: none; }
-  #chat .lines > div:first-child { margin-top: auto; }   /* a few lines sit at the bottom, by the text field */
-  #chat .lines i { flex: none; font: 400 10px/1.3 var(--font-display); color: var(--ink-muted); min-width: 30px; }
-  #chat .pt-mood, #chatBar .pt-mood { flex: none; }
-  #chat .lines .loc { flex: none; align-self: center; margin-left: auto; width: 24px; height: 24px; padding: 0; border-radius: 50%; display: grid; place-items: center;
-    border: 1px solid var(--rim-strong); background: var(--night-800); cursor: pointer; }
-  #chat .lines .loc canvas.di { width: 18px; height: 18px; }
-  #chatBar { position: relative; height: 30px; align-items: center; padding: 0 12px; border-radius: var(--radius-round); background: rgba(10, 14, 31, .88); border: 1px solid var(--rim);
-    color: var(--ink); font-family: var(--font-text); text-align: left; cursor: pointer; }
-  #chatBar[hidden] { display: none; }
-  #chatBar > span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #chatBar.new { border-color: var(--dot); box-shadow: var(--glow-dot); }
-  @media (orientation: portrait) { #chatBar { grid-area: chat; width: 100%; } #skills { grid-column: 1 / -1; justify-self: center; } #chat { grid-row: 3 / 5; grid-column: 1 / 3; width: 100%; max-height: 30vh; }
-    #hud:has(#chat:not([hidden])) #asks { justify-self: start; } #hud:has(#chat:not([hidden])) #cams { align-self: start; } }
-  /* an upright phone with the chat open: the camera discs need two columns to stay off it */
-  @media (orientation: portrait) and (max-height: 820px) { #cams { display: grid; grid-template-columns: auto auto; } }
-  /* a newer build of the app: Pointella's speech bubble under the top bar (games/dice-update.js) */
-  #upd { position: fixed; left: calc(50% - min(160px, 50vw - 8px)); top: calc(max(6px, env(safe-area-inset-top)) + 40px); width: min(320px, calc(100vw - 16px)); z-index: 6; --ub-tail: 50%; }
-  /* the screen's edge: red flashes while your mothership is attacked, lava once it is destroyed */
-  #edge { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  #edge[hidden] { display: none; }
-  /* the minimap, top right */
-  #minimap { width: 112px; height: 112px;
-    border-radius: 50%; background: rgba(10, 14, 31, .82); border: 1px solid var(--rim); box-shadow: var(--lift); touch-action: none; cursor: pointer; }
-  #minimap { width: var(--mm); height: var(--mm); }
-  @media (max-width: 560px), (max-height: 420px) { #edgeR { --mm: 96px; } }
-  /* ⚡ on each flying fleet's track: its number and when it gets there */
-  #tracks { position: fixed; inset: 0; pointer-events: none; }
-  .trk { position: absolute; left: 0; top: 0; pointer-events: auto; height: 30px; min-width: 30px; padding: 0 8px 0 4px; border-radius: 15px;
-    display: flex; align-items: center; gap: 3px; border: 1.5px solid var(--dot); background: rgba(10, 14, 31, .9); color: var(--ink);
-    box-shadow: var(--glow-dot); font: 500 12px/1 var(--font-text); overflow: hidden; cursor: pointer; }
-  .trk[hidden] { display: none; }
-  .trk .bz { font-size: 14px; color: var(--mood-amber); }
-  .trk b { font: 400 12px/1 var(--font-display); }
-  .trk i { font-style: normal; color: var(--ink-muted); font-size: 11px; }
-  .trk .cd { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(5, 7, 15, .65) calc(var(--left, 0) * 100%), transparent 0); }
-  .trk.on { border-color: var(--mood-amber); box-shadow: 0 0 12px rgba(255, 209, 102, .55); }
-  .trk.wait .bz { opacity: .4; }
-  /* a help ask: the mothership at stake, small, with 🛡 or ⚔, and 🎯 to look there and mark him */
-  #asks .ask { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: var(--radius-round);
-    background: rgba(10, 14, 31, .88); border: 1px solid var(--rim); box-shadow: var(--lift); }
-  #asks .ask.marked { border-color: var(--mood-amber); box-shadow: 0 0 14px rgba(255, 209, 102, .45); }
-  #asks .who { position: relative; width: 34px; height: 34px; border-radius: 50%; background: var(--night-700); display: grid; place-items: center; }
-  #asks .who canvas { width: 22px; height: 22px; }
-  #asks .who b { position: absolute; right: -3px; bottom: -3px; font-size: 11px; line-height: 1; }
-  #asks .look { width: 34px; height: 34px; font-size: 16px; display: grid; place-items: center; }
-  #asks .look canvas.di { width: 22px; height: 22px; }
-  #asks .far { font: 400 12px/1 var(--font-display); color: var(--mood-amber); padding-right: 6px; }
-  #asks .far:empty { display: none; }
 
   /* start and end */
   .screen { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(5, 7, 15, .78); z-index: 5; }
@@ -235,6 +29,8 @@
   #start .head { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; }
   #devMark { height: 22px; padding: 0 10px; font: 400 12px/1 var(--font-display); color: var(--mood-amber); border-color: var(--mood-amber); }
   #devMark[hidden] { display: none; }
+  #verMark { font-size: 12px; color: var(--ink-muted); }
+  #verMark.preview { color: var(--mood-amber); }
   #start h1 { margin: 0; font-size: 26px; }
   #tabs { display: flex; gap: 5px; justify-content: center; flex-wrap: nowrap; }
   #tabs .pt-chip { flex: 0 1 auto; min-width: 0; height: 30px; padding: 0 clamp(7px, 2.6vw, 14px); font-size: clamp(11px, 3.3vw, 13px); white-space: nowrap; color: var(--ink-muted); cursor: pointer; }
@@ -306,7 +102,7 @@
   #modePicks .pt-chip { flex: 1 1 0; max-width: 140px; height: 32px; justify-content: center; color: var(--dot-soft); font: 400 14px/1 var(--font-display); cursor: pointer; }
   #modePicks .pt-chip.on { color: var(--dot); border-color: var(--dot); box-shadow: var(--glow-dot); }
   /* chill (Phex: "no points"): no score, no clock, no fight skills, no help asks */
-  body:not([data-mode=chill]) #found, body:not([data-mode=chill]) #res, body:not([data-mode=chill]) #sk-build, body:not([data-mode=chill]) #buildBar,
+  body:not([data-mode=chill]) #found, body:not([data-mode=chill]) #gauges [data-res], body:not([data-mode=chill]) #sk-build, body:not([data-mode=chill]) #bring,
   [data-mode=chill] #clock, [data-mode=chill] #teams, [data-mode=chill] #sk-shield, [data-mode=chill] #sk-breaker,
   [data-mode=chill] #sk-double, [data-mode=chill] #sk-help, [data-mode=chill] #cam-target, [data-mode=chill] #asks { display: none !important; }
   /* Phex: "chill mode has no player limit. one mode for all": no size to pick */
@@ -346,7 +142,7 @@
   #roomLeave[hidden] { display: none; }
   #menuFoot { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
   #menuFoot[hidden] { display: none; }
-  /* ☰ over a running game: you still see it behind */
+  /* the menu (? on the avatar) over a running game: you still see it behind */
   #start.over { background: rgba(5, 7, 15, .45); }
   #setupAbout { font-size: 12px !important; color: var(--ink-muted); min-height: 3.6em; }
 </style>
@@ -355,15 +151,16 @@
 <canvas id="map"></canvas>
 <canvas id="edge" hidden></canvas>
 <div id="hud">
-<div id="top"><span id="clock" class="pt-chip">15:00</span><span id="teams"></span><span id="reserve" class="pt-chip"></span><span id="found" class="pt-chip" title="Treasures you found"></span><span id="res"></span></div>
+<div id="top"><span id="clock" class="pt-chip">15:00</span><span id="teams"></span></div>
+<div id="gauges"></div>
 <div id="edgeR">
 <canvas id="minimap" title="The whole map: tap or drag to look there"></canvas>
 <div id="side">
-  <div id="sideTop"><button id="homeAll" class="pt-disc" title="Home: the selected fleets (or all of them) fly home">⌂</button><button id="boostAll" class="pt-disc" title="Speed up the selected fleets that fly (or all of them)">⚡</button><button id="all" class="pt-disc" title="Select all fleets, or none">All</button></div>
+  <div id="sideTop"><button id="homeAll" class="pt-disc lms-arc" title="Home: the selected fleets (or all of them) fly home">⌂</button><button id="boostAll" class="pt-disc lms-arc" title="Speed up the selected fleets that fly (or all of them)">⚡</button><button id="all" class="pt-disc lms-arc" title="Select all fleets, or none">All</button></div>
 </div>
 </div>
 <div id="skills">
-  <button class="pt-disc" id="sk-build" title="Build: pick a structure, then tap the map. A convoy brings what it costs">🛠<small></small></button>
+  <button class="pt-disc" id="sk-build" title="Build: touch where it goes, pick a structure on the ring, press the middle. A convoy brings what it costs">🛠<small></small></button>
   <button class="pt-disc" id="sk-teleport" title="Teleport: tap it, then the map. It charges 3 s (tap it to stop); your group comes along">🌀<small></small></button>
   <button class="pt-disc" id="sk-shield" title="Shield: your mothership can't be attacked (ends when you attack)">⛨<small></small></button>
   <button class="pt-disc" id="sk-breaker" title="Shieldbreaker: tap it, then an enemy mothership">✸<small></small></button>
@@ -372,20 +169,26 @@
   <button class="pt-disc" id="sk-help" title="Ask your team for help: tap it, then your mothership (defend) or a target (attack)">📣<small></small></button>
   <button class="pt-disc" id="sk-view" title="See the whole map / back to your mothership">⌖<small></small></button>
 </div>
+<!-- you: your picture and name in the top left corner, ⛶ and ? on an arc round it (Phex: "the profile button becomes an avatar frame. picture to upload. name be shown") -->
+<div id="avatar">
+  <button id="cam-me" title="You: your picture, your name, a link to share"><img id="avPic" alt=""><canvas id="avDots" aria-hidden="true"></canvas></button>
+  <span id="avName" class="name">Player</span>
+  <input id="meName" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name" hidden>
+  <div id="meRing" hidden>
+    <button class="pt-disc me lms-arc" id="mePhoto" title="Take a photo for your frame">📷</button>
+    <button class="pt-disc me lms-arc" id="mePick" title="A picture from the phone">🖼</button>
+    <button class="pt-disc me lms-arc" id="meNoPic" title="No picture" hidden>✕</button>
+    <button class="pt-disc me lms-arc" id="meShare" title="Share the link">🔗</button>
+  </div>
+  <input type="file" id="meFileCam" accept="image/*" capture="user" hidden><input type="file" id="meFile" accept="image/*" hidden>
+  <button class="pt-disc av lms-arc" id="cam-full" title="Fullscreen">⛶</button>
+  <button class="pt-disc av lms-arc" id="cam-help" title="Menu and help: the guide, how to play, leave; the game goes on behind it">?</button>
+</div>
 <div id="cams">
-  <button class="pt-disc" id="cam-me" title="You: your name, and a link to share">👤</button>
   <button class="pt-disc" id="cam-home" title="Your station: back to your mothership">🛰</button>
   <button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team">🎯</button>
-  <button class="pt-disc" id="cam-full" title="Fullscreen">⛶</button>
-  <button class="pt-disc" id="cam-menu" title="Menu: the game goes on behind it">☰</button>
 </div>
-<div id="buildBar" hidden></div>
-<div id="profile" class="pt-panel" hidden>
-  <b class="title">You</b>
-  <label class="netRow">Your name <input id="meName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
-  <div class="row"><button class="pt-btn primary" id="meSave">Save name</button><button class="pt-btn" id="meClose">Close</button></div>
-  <div id="meShareBox"><span id="meShareSay">Bring friends straight into the chill world:</span><code id="meLink"></code><button class="pt-btn game" id="meShare">Share the link</button></div>
-</div>
+<div id="bring" class="lms-ring" hidden></div>
 <div id="hint" class="pt-toast"><span class="pt-mood" style="color: var(--dot)"></span><span id="hintText"></span></div>
 <div id="asks"></div>
 <button id="chatBar" title="Open the chat" aria-live="polite">Chat</button>
@@ -396,14 +199,14 @@
 </div>
 </div>
 <div id="tracks"></div>
-<div id="fring" hidden></div>
+<div id="fring" class="lms-ring" hidden></div>
 <button id="brk" class="pt-disc" hidden title="Break its shield"><span>Break</span></button>
 <div id="upd" class="ub up"></div>
 
 <div class="screen" id="start">
   <div class="pt-panel">
     <div class="head">
-      <h1 class="pt-grad">LAST MAN STANDING</h1><span class="pt-chip" id="devMark" hidden title="The newest version, for trying out. Not the one players get.">DEV</span>
+      <h1 class="pt-grad">LAST MAN STANDING</h1><span class="pt-chip" id="devMark" hidden title="The newest version, for trying out. Not the one players get.">DEV</span><span id="verMark" title="The version of the game (a preview shows its build)"></span>
       <nav id="tabs" role="tablist">
         <button class="pt-chip on" role="tab" data-tab="setup" aria-selected="true">Setup</button>
         <button class="pt-chip" role="tab" data-tab="online" aria-selected="false" hidden>Online</button>
@@ -453,7 +256,7 @@
     </section>
     <section class="tab" data-tab="play" role="tabpanel" hidden>
       <p>You (<b style="color: var(--mood-mint)">Mint</b>) and your team against three other teams: pick how many a team, from 2 to 100. The map grows with them. Keep your mothership alive: the last team standing wins, or the most points when the clock runs out.</p>
-      <p><b>Tap a fleet</b> (its disc on the right, or the fleet on the map): the view goes there and its ring opens: 🎯 send just it, ⌂ home, ⤺ retreat, ⚡ speed up, ✓ add it to the group. A tap on a disc also puts that fleet in the group, <b>two quick taps</b> take it out, and a <b>long tap</b> picks only that fleet. <b>Swipe along the discs</b> on the right to pick a group (or All), then <b>tap the map</b>: an enemy fleet or mothership to attack, a fight to join, a monster to fight, a bonus to fetch, your mothership to come home, anywhere to fly there. Drag to look round, pinch to zoom.</p>
+      <p><b>Tap a fleet</b> (its disc on the right, or the fleet on the map): the view goes there and its ring opens: 🎯 send just it, ⌂ home, ⤺ retreat, ⚡ speed up, ✓ add it to the group. A tap on a disc also puts that fleet in the group, <b>two quick taps</b> take it out, and a <b>long tap</b> picks only that fleet. <b>Swipe along the discs</b> on the right to pick a group (or All), then <b>tap the map twice, quickly</b> (the first tap aims: a ring of dots closes in on the spot): an enemy fleet or mothership to attack, a fight to join, a monster to fight, a bonus to fetch, your mothership to come home, anywhere to fly there. Drag to look round, pinch to zoom.</p>
       <div class="types" id="types"></div>
       <p>A beaten fleet comes home with half its ships. <b>⤺</b> retreats: home in 3 s for 10% of the ships. Ships come home to fill up from the reserve; more arrive every 2 minutes.</p>
       <p>Everyone starts somewhere random. Your mothership may <b>🌀 teleport</b> once now, then it recharges. A teleport charges for 3 s while the mothership forms at the new spot: tap it (or 🌀) to stop it. When it jumps, the fleets at home and the fleets in your group come along, unless they are fighting; take a fleet out of the group to leave it where it is.</p>

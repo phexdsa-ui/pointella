@@ -1,0 +1,101 @@
+# Last Man Standing: planets you can take (draft)
+
+**Status: a draft for Phex to check. Nothing here is built yet**, except the
+lair guard (first section). Every number and most rules are **choices** made
+while drafting, marked as such, for Phex to confirm or change.
+
+Mock: [Planet card mock](https://claude.ai/artifact/GMYqaxrn5Fq2yZXCnXk8nj)
+(three states: guarded, guard beaten, held by your team).
+
+## What Phex asked for
+
+- Picked on a card (2026-12-18): a monster attacks fleets that **mine** its
+  planet (its lair); passing fleets stay safe.
+- **Phex**: "i guess we need to make planets upgradeable. in general i wish
+  to be able to select the planet. when its guards are dead a supression
+  network should be buildable. obviously it shall cost something".
+
+## Lair guards (built, rules version 13)
+
+See [economy.md](economy.md) (Step 1, "A lair's monster guards its planet").
+A fleet that starts mining a deposit on the body a live monster sits on (the
+wyrm at Frostling, the kraken on Big Peri's moon) is pulled into a fight with
+it. Waiting next to it or flying past is safe. Tests: `tests/test-lms-lair.html`.
+
+## Selecting a planet (draft)
+
+- A tap on a planet or moon **with no fleet selected** selects it: a turning
+  ring of dots round the body, and the **planet card** (a bottom sheet on an
+  upright phone, beside the map on its side). With fleets selected, a double
+  tap still sends them, as now. A tap on empty map closes the card.
+  (**Choice**: the card is a new HUD part, so it goes in `HUD_PARTS` and
+  `test-lms-hud.html` once built, with the HUD thread.)
+- The card shows: name, kind, lap; the **guard** (its health as a row of
+  dots, or "back in 2:40" when beaten); the **deposits** on it (amount, max,
+  fill rate); who **holds** it; and what you can do there:
+  - guarded: Fight the guard, Mine anyway;
+  - guard beaten: Build network (with its cost);
+  - held by your team: the network's health and power, and the upgrades.
+- The sun, the comet and belt rocks are not selectable (**choice**).
+
+## Suppression network (draft)
+
+- **Buildable only while the planet's guard is beaten** (**Phex**). One per
+  planet. It is a structure like the others (`build.js`): a site on the
+  planet's orbit that rides it, brought by a convoy, counts against command.
+- Cost (**choice**): 200 ore, 80 ice, 40 gas, 150 energy, paid by the
+  builder (or the team bank: **open**).
+- **Race** (**choice**): the convoy has to land before the guard comes back
+  (180 s). If the guard returns first, the site is lost and half the cost
+  comes back.
+- While it stands **and has power**, the guard stays down (drawn caged in a
+  ring of blue dots) and the planet is **held** by the builder's team.
+  Power (**choice**): 0.3 energy a second from the team bank. At zero
+  energy it goes dark and the guard wakes after 30 s.
+- Health 500 (**choice**). Pirates go for it like any structure. Destroyed:
+  the planet is wild again and the guard comes back at full health after
+  30 s.
+
+## Planet upgrades (draft)
+
+Only on a planet your team holds. Each is built from the card like a
+structure (convoy, then it stands), three levels, each level about double
+the last (**choices**):
+
+| Upgrade | Level 1 | Level 2 | Level 3 | Level 1 cost |
+| --- | --- | --- | --- | --- |
+| Deep mining | deposits ×1.5 full and fill ×1.5 | ×2 / ×2 | ×3 / ×2.5 | 120 ore, 40 ice |
+| Orbital dock | fleets unload at the planet, no flight home | docked fleets refill ships here | a warp portal of its own | 120 ore, 40 ice, 20 gas |
+| Defence grid | shoots pirates near the planet | network +50% health | turrets help against a waking guard | 100 ore, 30 gas, 60 energy |
+
+## How the structures look (draft)
+
+**Phex** (on the first mock): "more pep. serious designs for structures". The second mock draws each one
+as dot machinery in its own colours, growing with its level (all **choices**):
+
+- **Suppression network**: six pylons round the planet, lattice spires on a hex foot with a crackling
+  tip; running arcs of dots join the tips, a cable runs to the guard, held in three turning rings
+  that zap it when it stirs. Dark without power.
+- **Deep mining rig**: a lattice derrick with a turning drill, ice riding a belt up to a silo;
+  level 2 a second derrick, level 3 a space elevator to orbit.
+- **Orbital dock**: a turning ring with spokes and running lights, ships docking; level 2 an inner
+  ring of fuel tanks, level 3 a warp ring above it.
+- **Defence grid**: hex-footed twin-barrel turrets that track raiders and fire; level 2 a shield
+  dome, level 3 a third turret.
+
+## Open questions for Phex
+
+1. Does the network hold the guard down **for good** (while powered), or
+   only weaken it (it comes back weaker)? The draft says for good.
+2. May **other teams** still mine a planet your team holds? The draft says
+   yes, they mine in peace too; only you can upgrade it.
+3. Should the **belt hives** guard their stretch of the belt as well, or do
+   only planets and moons have guards?
+4. Does the team bank or the builder pay for the network and the upgrades?
+
+## Building it (when Phex says go)
+
+Rules in `games/lms/build.js` (a `network` structure, `upgrade` command),
+`rules.js` (the guard stays down while a powered network stands), a new
+`RULES_VERSION` and sync message; the card in the HUD (with the HUD thread);
+tests in a page of its own and the HUD layout check.

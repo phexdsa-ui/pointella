@@ -29,6 +29,8 @@
   --mood-lilac: #b388eb;
   --bad: #ff6b6b;
   --game-gradient: linear-gradient(90deg, #ffd166, #ff7b54 35%, #ff4fa3 65%, #7b8cff);
+  /* Under dark text (Play, Start, badges): stays bright to the end, no periwinkle. */
+  --game-fill: linear-gradient(90deg, #ffd166, #ff7b54 50%, #ff4fa3);
   --font-text: 'Fredoka', system-ui, sans-serif;
   --font-display: 'Bungee', 'Fredoka', system-ui, sans-serif;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px; --space-8: 32px;
@@ -63,7 +65,7 @@
   display: inline-flex; align-items: center; gap: var(--space-2); }
 .pt-btn.primary { background: var(--dot); border-color: var(--dot); color: var(--on-dot); font-weight: 600; box-shadow: var(--glow-dot); }
 .pt-btn.game { font: 400 18px/1 var(--font-display); height: 52px; border: 0; color: #1a0f2e;
-  background: var(--game-gradient); box-shadow: 0 6px 22px rgba(255, 79, 163, .4); }
+  background: var(--game-fill); box-shadow: 0 6px 22px rgba(255, 79, 163, .4); }
 .pt-btn.danger { border-color: var(--bad); color: var(--bad); }
 .pt-btn:active { transform: scale(.96); }
 
@@ -120,3 +122,10 @@
 .pt-tag { font: 400 13px/1.2 var(--font-display); letter-spacing: 1px; color: var(--dot-soft); }
 .pt-grad { background: var(--game-gradient); -webkit-background-clip: text;
   background-clip: text; color: transparent; }
+
+/* Old files: a page from an old cached copy (ui/fresh.js, docs/fresh-files.md). A small pill with an amber
+   mood dot, the blue glow of a control; tapping it reloads the page. */
+.pt-fresh { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 8px; margin: 0 0 0 6px;
+  border-radius: var(--radius-round); border: 1px solid var(--dot); background: var(--night-800); color: var(--ink);
+  box-shadow: var(--glow-dot); font: 500 12px/1 var(--font-text); cursor: pointer; vertical-align: middle; white-space: nowrap; }
+.pt-fresh::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--mood-amber); }

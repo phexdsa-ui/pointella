@@ -37,6 +37,10 @@ scaled down JPEGs of the originals.
   out of the mouth.
 - [add-remove-ring-mock.jpg](dice/add-remove-ring-mock.jpg): the 🎲 ring to
   add and remove dice.
+- [tower-icon-dragons.jpg](dice/tower-icon-dragons.jpg), [tower-icon-heads.jpg](dice/tower-icon-heads.jpg):
+  the Pointella Tower icon: three dragons (Phex: ember), then four ember heads
+  (Phex: D · Antlers). [tower-icon-dots.jpg](dice/tower-icon-dots.jpg): its
+  dotted skin four ways (Phex: D · Fine grid, glowing rim).
 
 ## Playfield
 
@@ -76,9 +80,15 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
 - [economy-directions.jpg](lms/economy-directions.jpg): gather and build in
   the chill world, A a bank / B build sites / C drones (Phex picked C, with
   convoys, energy and pirates). As built (step 1):
-  [economy-live.jpg](lms/economy-live.jpg); step 2: [economy-build.jpg](lms/economy-build.jpg)
-  (the build bar), [economy-built.jpg](lms/economy-built.jpg); step 3:
+  [economy-live.jpg](lms/economy-live.jpg); step 2: [economy-build.jpg](lms/economy-build.jpg) (the old bar), [build-ring.jpg](lms/build-ring.jpg) (the build ring, Phex picked C)
+  [economy-built.jpg](lms/economy-built.jpg); step 3:
   [economy-pirates.jpg](lms/economy-pirates.jpg)
+- [galaxy-plan.jpg](lms/galaxy-plan.jpg): the chill galaxy plan, four arms,
+  barriers, whales and the core; [galaxy-titans.jpg](lms/galaxy-titans.jpg):
+  four mechanical titans (Phex: "the vault is the boss");
+  [galaxy-guards-swarm.jpg](lms/galaxy-guards-swarm.jpg): the vault's guards
+  and swarms (Phex: "yes all"). As built (step 1):
+  [galaxy-live.jpg](lms/galaxy-live.jpg) ([../lms/galaxy.md](../lms/galaxy.md)).
 - [profile.jpg](lms/profile.jpg): 👤's card in the chill world, your name
   and the link to share ([../lms/rules.md](../lms/rules.md#chill-mode)). ([../lms/economy.md](../lms/economy.md)).
 - [battles.jpg](lms/battles.jpg): battle animations (missiles, energy

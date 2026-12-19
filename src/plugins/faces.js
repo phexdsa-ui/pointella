@@ -1,5 +1,7 @@
 // Faces plugin: chooses the built-in face the dots take (face/faces.js), such
-// as the neutral, male, female or elder one. Needs the dots (provided as "dots"). A
+// as the neutral, male, female, rugged, fierce or elder one, and holds its look
+// (FACES[id].look, a few face parameters) on its layer while no person is set.
+// Needs the dots (provided as "dots"). A
 // person's own face (person.js) goes over the built-in one while it is set.
 //
 //   core.use(faces)
@@ -27,6 +29,9 @@ const storage = () => { try { return globalThis.localStorage ?? null; } catch { 
 
 export default {
   name: 'faces',
+  // The face's look (FACES[id].look): added on top of the mood, while no
+  // person is set.
+  layer: { priority: 12, mode: 'add' },
 
   init(ctx) {
     this.ctx = ctx;
@@ -40,12 +45,20 @@ export default {
 
     ctx.events.on('face:set', ({ name } = {}) => this.set(name));
     ctx.events.on('face:next', () => this.set(FACE_IDS[(FACE_IDS.indexOf(this.name) + 1) % FACE_IDS.length]));
-    ctx.events.on('person:changed', ({ person } = {}) => { this.person = !!person; });
+    ctx.events.on('person:changed', ({ person } = {}) => { this.person = !!person; this.look(); });
   },
 
   use(name) {
     this.name = name;
     this.ctx.dots.setFace(faceOffset(name, { reach: this.ctx.config.person.reach }));
+    this.look();
+  },
+
+  look() {
+    const layer = this.ctx.layer;
+    if (!layer) return;
+    layer.clear();
+    if (!this.person) layer.assign(FACES[this.name]?.look ?? {});
   },
 
   set(name) {

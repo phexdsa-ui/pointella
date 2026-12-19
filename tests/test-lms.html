@@ -794,7 +794,19 @@ try {
   L.view.cam.x = me.x * 0.8; L.view.cam.y = me.y * 0.8;
   const spot = { x: me.x * 0.8, y: me.y * 0.8 + 100 };
   await tap(canvas, { win, at: at(spot.x, spot.y) });
-  check('a tap on the map sends them there', me.fleets[0].state === 'move' && me.fleets[2].state === 'move' && me.fleets[1].state === 'home');
+  check('one tap only aims: nothing is sent, a ring of dots closes in on the spot (Phex: "a quick double tap with visual pointella style feedback after the first tap")', me.fleets[0].state === 'home' && me.fleets[2].state === 'home' && !!L.view.aim && Math.hypot(L.view.aim.x - spot.x, L.view.aim.y - spot.y) < 60 && L.view.aim.fids.length === 2);
+  await wait(800);
+  check('…it fades when no second tap comes, still nothing sent', !L.view.aim && me.fleets[0].state === 'home');
+  await tap(canvas, { win, at: at(spot.x, spot.y) }); await wait(900);
+  await tap(canvas, { win, at: at(spot.x, spot.y) });
+  check('…two taps far apart in time only aim again', me.fleets[0].state === 'home' && !!L.view.aim);
+  await wait(800);
+  await tap(canvas, { win, at: at(spot.x, spot.y) });
+  await tap(canvas, { win, at: at(spot.x + 200 / L.view.cam.z, spot.y) });
+  check('…a second tap somewhere else moves the aim, sends nothing', me.fleets[0].state === 'home' && Math.hypot(L.view.aim.x - spot.x, L.view.aim.y - spot.y) > 100);
+  await wait(800);
+  await tap(canvas, { win, at: at(spot.x, spot.y) }); await tap(canvas, { win, at: at(spot.x, spot.y) });
+  check('a quick double tap on the map sends them there', me.fleets[0].state === 'move' && me.fleets[2].state === 'move' && me.fleets[1].state === 'home');
   L.running = true; L.speed = 4;
   await wait(300); refresh();
   check('the sidebar shows them flying: a blue dot on the rim', disc(0).dataset.state === 'move' && win.getComputedStyle(disc(0).querySelector('.st')).display !== 'none' && /flying/.test(disc(0).title));
@@ -838,12 +850,12 @@ try {
   await tap(rbtn('send'), { win });
   check('🎯 in the ring: just that fleet is selected, the ring closes', L.view.selected.size === 1 && L.view.selected.has(me.fleets[3].id) && ring().hidden);
   L.view.cam.x = foe.x; L.view.cam.y = foe.y;
-  await tap(canvas, { win, at: at(foe.x, foe.y) });
+  await tap(canvas, { win, at: at(foe.x, foe.y) }); await tap(canvas, { win, at: at(foe.x, foe.y) });
   check('tap an enemy fleet: attack it', me.fleets[3].order?.kind === 'fleet' && me.fleets[3].order.id === foe.id);
-  await tap(canvas, { win, at: at(g.P(4).x, g.P(4).y) });
+  await tap(canvas, { win, at: at(g.P(4).x, g.P(4).y) }); await tap(canvas, { win, at: at(g.P(4).x, g.P(4).y) });
   check('tap an enemy mothership: attack it', me.fleets[3].order?.kind === 'ms' && me.fleets[3].order.id === 4);
   L.view.cam.x = me.x; L.view.cam.y = me.y;
-  await tap(canvas, { win, at: at(me.x, me.y) });
+  await tap(canvas, { win, at: at(me.x, me.y) }); await tap(canvas, { win, at: at(me.x, me.y) });
   check('tap your mothership: come home', me.fleets[3].order?.kind === 'home');
   L.view.selected.clear(); refresh();
 
@@ -915,7 +927,7 @@ try {
     const cx = canvas.getContext('2d'), k = canvas.width / canvas.clientWidth, c = at(m.x, m.y);
     const lit = (x, y, r) => { const d = cx.getImageData((x - r) * k, (y - r) * k, 2 * r * k, 2 * r * k).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 300) n++; return n; };
     check('…it is drawn on the map, alive with dots', lit(c.x, c.y, 60) > 200, `${lit(c.x, c.y, 60)}`);
-    await tap(canvas, { win, at: at(m.x + 20, m.y + 20) }); refresh();
+    await tap(canvas, { win, at: at(m.x + 20, m.y + 20) }); await tap(canvas, { win, at: at(m.x + 20, m.y + 20) }); refresh();
     check('…the group flies off to fight it, its disc says so', f.order?.kind === 'monster' && f.order.id === m.id && /monster/.test(doc.getElementById('hint')?.textContent ?? ''), `${JSON.stringify(f.order)}`);
     f.state = 'monster'; f.mon = m.id; f.order = null; refresh();
     check('a fleet fighting a monster: its disc shows it red, "fighting a monster"', disc(f.idx).dataset.state === 'monster' && /fighting a monster/.test(disc(f.idx).title));
@@ -1020,7 +1032,7 @@ try {
     doc.exitFullscreen = () => { calls.push(['exit']); full = null; doc.dispatchEvent(new win.Event('fullscreenchange')); return Promise.resolve(); };
     L.showFull();
     const fb = doc.getElementById('cam-full');
-    check('⛶ shows on the left in a browser', !fb.hidden && fb.dataset.icon === 'full' && !fb.classList.contains('on') && doc.getElementById('cams').contains(fb));
+    check('⛶ shows in a browser, on the arc round your avatar frame', !fb.hidden && fb.dataset.icon === 'full' && !fb.classList.contains('on') && doc.getElementById('avatar').contains(fb));
     await tap(fb, { win });
     check('⛶ goes fullscreen, the browser\'s bars hidden', calls.length === 1 && calls[0][0] === 'enter' && calls[0][1] === 'hide' && fb.classList.contains('on'));
     await tap(fb, { win });
@@ -1413,7 +1425,7 @@ try {
     // Phex: "chill mode has no player limit. one mode for all"
     check('…one world for all: no size to pick, the same seats as the server\'s chill world', !shownC('teamPresets') && !shownC('teamRow') && G.players.length === RULES.chillTeam * 4 && /no player limit/.test(cd.getElementById('teamAbout').textContent));
     check('…no score, no clock, no fight skills, no help asks; your treasures instead', !shownC('teams') && !shownC('clock') && !shownC('sk-shield') && !shownC('sk-breaker') && !shownC('sk-double') && !shownC('sk-help') && !shownC('cam-target')
-      && shownC('sk-teleport') && shownC('sk-fortify') && shownC('found') && /0 treasures/.test(cd.getElementById('found').textContent));
+      && shownC('sk-teleport') && shownC('sk-fortify') && shownC('found') && cd.getElementById('found').querySelector('b').textContent === '0');
     await tap(picks[0], { win: cw });
     check('Battle again: the teams, the clock and the skills are back, and its size picks with the size it had', cw.__lms.g.mode === 'battle' && shownC('clock') && shownC('sk-shield') && !shownC('found') && shownC('teamPresets') && cw.__lms.g.teamSize === RULES.teamSize);
     cf.remove();
@@ -1442,7 +1454,7 @@ try {
   // Phex: "i need some serious battle animations (missilies, energy bursts, ...). especially the monsters.
   // in chill mode the monsters also need aid from "family". classic boss fights"
   {
-    check('a rules change: RULES_VERSION is 10 (the chill world grows)', RULES_VERSION === 10);
+    check('a rules change: RULES_VERSION is 15 (zone walls)', RULES_VERSION === 15);
     const boss = (mode = 'chill') => {
       const g = createGame({ seed: 5, mode, players: [0, 1].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS })) });
       g.rocks.length = 0;

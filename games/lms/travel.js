@@ -1,0 +1,81 @@
+// Last Man Standing: the chill galaxy online, step 2 (docs/lms/galaxy.md). No DOM: the server and
+// the page both use it.
+//
+//   installJump(g, gal, here, explore)   a chill game that is system `here` of galaxy `gal` (buildGalaxy) gets
+//                               g.jump(pid, to): your mothership and fleets leave along a lane;
+//                               explore: the exploration phase, to any system, for nothing
+//   jumpCost(gal, from, to, explore)  the energy a jump costs, null: no such lane
+//   carryOf(p)                  what a person takes along: their own bank and their treasures
+//   systemRecord(g)             a sleeping system's changes from its fresh state from its seed
+//   wakeSystem(g, rec)          a fresh game from the seed, back to how it was put to sleep
+//
+// Travel is choice C (Phex: lanes, and portals of crystal later): a jump goes one lane, the whole
+// force at once (mothership and fleets), and costs energy by the lane's length, no timer (Phex on
+// teleporting: "shouldnt be on a timer but needs energy").
+//
+// For now the server is in the exploration phase (Phex 2026-12-18: "for now the server is in
+// "exploration phase". meaning players can teleport anywhere as they like for free"): explore lets a
+// jump go to any system and costs nothing. The server says which in every start message.
+
+export const JUMP = Object.freeze({
+  base: 20,          // energy a jump costs at least (choice)
+  perUnit: 600,      // and more by the lane's length: a lane is 0.02 to 0.19 galaxy units, so 33 to 134 (choice)
+});
+
+export const jumpCost = (gal, from, to, explore = false) => {
+  if (!gal?.systems[from] || !gal.systems[to] || from === to) return null;
+  if (explore) return 0;
+  if (!gal.near[from].includes(to)) return null;
+  const a = gal.systems[from], b = gal.systems[to];
+  return Math.round(JUMP.base + JUMP.perUnit * Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)));
+};
+
+const RES = ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter'];
+export const carryOf = (p) => ({ ...Object.fromEntries(RES.map((k) => [k, Math.floor(p[k] ?? 0)])), treasures: p.treasures ?? 0, found: { ...(p.found ?? {}) } });
+
+// A carry from the network or a copy, rebuilt: only numbers that can be
+export function cleanCarry(c) {
+  if (!c || typeof c !== 'object') return null;
+  const n = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+  const found = {};
+  if (c.found && typeof c.found === 'object') for (const [k, v] of Object.entries(c.found)) if (/^[\w-]{1,20}$/.test(k)) found[k] = n(v);
+  return { ...Object.fromEntries(RES.map((k) => [k, n(c[k])])), treasures: n(c.treasures), found };
+}
+
+export function installJump(g, gal, here, explore = false) {
+  g.galaxy = { gal, here, explore };
+  g.jump = (pid, to) => {
+    const p = g.P(pid);
+    if (g.mode !== 'chill' || !p || p.away) return { ok: false, why: 'not here' };
+    const cost = jumpCost(gal, here, to, explore);
+    if (cost === null) return { ok: false, why: to === here ? 'you are there' : 'no lane from here to there' };
+    if ((p.energy ?? 0) < cost) return { ok: false, why: `the jump needs ${cost} energy (you have ${Math.floor(p.energy ?? 0)})` };
+    p.energy -= cost;
+    const carry = carryOf(p);
+    g.unseat(pid);
+    g.events.push({ T: g.T, type: 'jump', pid, team: p.team, to, x: p.x, y: p.y });
+    return { ok: true, to, cost, carry };
+  };
+}
+
+// ---------- sleeping systems: only what changed (the plan: "each system = today's star system from its own seed; only changes stored") ----------
+// Kept: the clock (it stops while the system sleeps: choice), the structures and convoys, the team banks,
+// how full each deposit is and the ids so far. Not kept: monsters, pirates, items, the seats (they come
+// back fresh from the seed; people bring their own bank along).
+export function systemRecord(g) {
+  const s = g.save();
+  return { T: s.T, nextId: s.nextId, structs: s.structs, haulers: s.haulers, banks: s.banks, deposits: s.deposits.map((d) => [d.id, d.amt]), pirateAt: s.pirateAt };
+}
+
+export function wakeSystem(g, rec) {
+  if (!rec) return g;
+  const s = g.save(), amt = new Map((rec.deposits ?? []).map(([id, a]) => [id, a]));
+  s.T = rec.T; s.nextId = Math.max(s.nextId, rec.nextId ?? 0);
+  s.structs = rec.structs ?? []; s.haulers = rec.haulers ?? []; if (rec.banks) s.banks = rec.banks;
+  for (const d of s.deposits) if (amt.has(d.id)) d.amt = amt.get(d.id);
+  if (rec.pirateAt !== undefined) s.pirateAt = Math.max(rec.pirateAt, rec.T + 90);   // no raid the moment it wakes (choice)
+  // seats waiting at home do not get piles of ships from the clock jumping ahead
+  for (const p of s.players) p.nextShips += rec.T;
+  g.load(s);
+  return g;
+}

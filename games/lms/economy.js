@@ -16,10 +16,11 @@
 
 import { sin, cos } from './system.js';
 
-export const RES = ['ore', 'ice', 'gas', 'energy'];
+// crystal and antimatter: the galaxy's rare resources, only in some systems (zones.js)
+export const RES = ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter'];
 // my numbers (choice), for Phex to confirm
 export const ECO = Object.freeze({
-  start: Object.freeze({ ore: 0, ice: 0, gas: 0, energy: 150 }),
+  start: Object.freeze({ ore: 0, ice: 0, gas: 0, energy: 150, crystal: 0, antimatter: 0 }),
   energyMax: 2000,                   // a player's energy at most
   teamEnergyMax: 5000,               // a team bank's energy at most
   teamShare: 0.1,                    // Phex: "10% of a players earnings go into team"
@@ -32,11 +33,13 @@ export const ECO = Object.freeze({
     ice: Object.freeze({ max: 300, regen: 1.5 }),
     gas: Object.freeze({ max: 250, regen: 1 }),
     energy: Object.freeze({ max: 300, regen: 3 }),
+    crystal: Object.freeze({ max: 120, regen: 0.3 }),      // rare: slow to fill again (choice)
+    antimatter: Object.freeze({ max: 60, regen: 0.15 }),
   }),
   tpBase: 30, tpPerK: 10, tpFleet: 10,   // teleport: base + per 1,000 units + per fleet along
 });
 
-export function createEconomy(g, { sys, rand, newId, ev }) {
+export function createEconomy(g, { sys, rand, newId, ev, play = null }) {
   const D = (kind) => ECO.deposit[kind];
   const add = (kind, at) => {
     const d = { id: newId(), kind, x: 0, y: 0, amt: D(kind).max, max: D(kind).max, ...at };
@@ -64,6 +67,15 @@ export function createEconomy(g, { sys, rand, newId, ev }) {
     add('energy', { x: cos(a) * r, y: sin(a) * r });
   }
   add('energy', { on: sys.comet, off: 140 * sys.k });   // in its tail, away from the sun
+  // the galaxy: what the zone and the special add (zones.js; choice: where). Crystal grows on the planets,
+  // antimatter sits close to the sun, salvage (ore) in the outer reaches, comet ice and energy on the comet.
+  const extra = play?.deposits ?? {}, planets = sys.bodies.map((o, i) => [o, i]).filter(([o]) => o.kind === 'planet');
+  for (const kind of ['crystal', 'antimatter', 'ore', 'ice', 'energy']) for (let n = 0; n < (extra[kind] ?? 0); n++) {
+    if (kind === 'crystal') { const [o, i] = planets[(n * 3 + 1) % planets.length]; add('crystal', { on: i, off: (n % 2 ? -1 : 1) * (o.r + 110 * sys.k) }); }
+    else if (kind === 'antimatter') { const a = rand() * Math.PI * 2, r = sys.sun.corona * 0.82; add('antimatter', { x: cos(a) * r, y: sin(a) * r }); }
+    else if (kind === 'ore') { const a = rand() * Math.PI * 2, r = sys.R * (0.8 + rand() * 0.08); add('ore', { x: cos(a) * r, y: sin(a) * r }); }
+    else add(kind, { on: sys.comet, off: (n + 2) * 140 * sys.k * (kind === 'ice' ? -1 : 1) });
+  }
 
   g.banks = [0, 1, 2, 3].map(() => ({ ...ECO.start }));
   for (const p of g.players) Object.assign(p, ECO.start);
@@ -74,6 +86,7 @@ export function createEconomy(g, { sys, rand, newId, ev }) {
   const eco = {
     dep: byId,
     bank: (p) => g.banks[p.team],
+    hold: (f) => ECO.hold[f.type],   // cargo one ship of the fleet carries
     // a fleet reached its deposit: it circles it and fills its hold (a load of another kind is dropped)
     startMine(f, id) {
       const d = byId(id);

@@ -6,7 +6,8 @@ pull requests; this page says what each holds and what is still to come.
 Code so far: `games/lms/economy.js` (deposits, mining, the banks, the
 energy teleport) and `games/lms/build.js` (sites, convoys, structures,
 limits), both without DOM so the server runs them; `games/lms/eco-view.js`
-and `games/lms/build-view.js` (drawing, the bank pills, the build bar);
+and `games/lms/build-view.js` (drawing; the build ring is in `ui.js`, its icons `st-*` in `icons.js`), `games/lms/gauges.js`
+(the counters at the top);
 small hooks in `rules.js`, `view.js`, `ui.js` and `sync.js`. Tests:
 `tests/test-lms-economy.html`, `tests/test-lms-build.html`.
 Battle mode has no economy.
@@ -42,8 +43,19 @@ has not confirmed it).
   at 1.5/s, gas 250 at 1/s, energy 300 at 3/s; **choice**).
 - **Mining**: tap a deposit with fleets selected ("off to mine"). The fleet
   circles it and fills its hold (a ship carries Dart 2, Lance 3, Ward 5 and
-  gathers 0.25 a second; **choice**), then flies home by itself. A load of
-  another kind is dropped when it starts on a new deposit.
+  gathers 0.25 a second; **choice**), then flies home by itself.
+- **Sent to mine with a load** (Phex: "when sending to mine, dont fly there with fully loaded fleets"):
+  a fleet with a full hold, or with a load of another kind, docks at home first, banks it, and then
+  flies on to the deposit by itself. A part load of the same kind goes straight there (**choice**).
+  (A load of another kind is no longer dropped.) Rules version 12.
+- **A lair's monster guards its planet** (Phex picked on a card: "a monster attacks fleets that
+  mine its planet; passing fleets stay safe"). A fleet that starts mining a deposit on the body a
+  monster lives on (the wyrm at Frostling, the kraken on Big Peri's moon) is pulled into a fight with
+  it at once (`monsterFight` with `guard`); its team chat says "The Star wyrm guards its planet: your
+  fleet … has to fight it". Flying past or waiting next to it is safe. Beaten, the fleet flies home
+  with its load and its ships come back whole, as in any monster fight. With the monster beaten its
+  planet can be mined until it comes back (180 s). Hives in the belt and monsters in the open guard
+  nothing. Rules version 13. Tests: `tests/test-lms-lair.html`, `tests/test-lms-economy.html`.
 - **Two banks** (**Phex**): each player's own (`p.ore`, `p.ice`, `p.gas`,
   `p.energy`) and one shared by the team (`g.banks[team]`). Whatever a
   player earns (a docked hold, a drone's load, what their structures make,
@@ -57,9 +69,25 @@ has not confirmed it).
   your own bank: 30 + 10 per 1,000 units of distance + 10 per fleet along
   (**choice**), paid when it jumps. Too little: it is refused and says what
   it needs. Battle mode keeps its 90 s timer.
-- The top bar shows the banks as four pills with a mood dot each (ore
-  amber, ice sky, gas lilac, energy coral): your amount big, the team's
-  small after it. Holds show as a ring round a
+- **The counters at the top** are gauge rings (Phex: "no texts. using the
+  colors for the primary numbers? alliance values beneath - both right side
+  aligned ... something pointella style"; Phex picked B from
+  [the mock](https://claude.ai/artifact/TWgTRfG99PWRQ6jnAnnpb5)): ships,
+  treasures, ore (amber), ice (sky), gas (lilac), energy (coral). Each is a
+  ring of dots round a dot icon, your number in its colour beside it, your
+  team's small under it, both right-aligned; no words (a long press shows
+  the name). The ring fills: ships toward the next 40, treasures always full,
+  a resource with your share of your team's bank (**choice**). They sit
+  between the avatar frame and the minimap (Phex: "make sure it fits between
+  avatar and map and scales in size. it may wrap in two lines but not more.
+  and when wrapping it doesnt get more space, it gets smaller animated"):
+  one line or two, the block scales down with a transition instead of
+  growing. One line wins while it keeps at least 3/4 size (**choice**; Phex's
+  phone showed energy alone on a second line). The lines never wrap by
+  themselves, and the block is measured again once the font has loaded. In a narrow room the numbers go under the ring (**choice**), which
+  lets them stay bigger. In a battle only the ships show, under the clock and
+  the teams.
+- Holds show as a ring round a
   fleet, a mining fleet as a thin beam to its deposit.
 - Online: the deposits and banks are in `g.save`, the check sum adds the
   banks; `RULES_VERSION` 7, `VERSION` 7.6 (8 and 8.7 with step 2).
@@ -69,9 +97,31 @@ As built: [the ore asteroid being mined](../mocks/lms/economy-live.jpg).
 ## Step 2: build sites, convoys, structures (built)
 
 - **Phex**: "to build you need to wait for a convoy to deliver resources".
-  🛠 in the skills opens the build bar: one pill a structure with its cost
-  (dimmed when you are short). Pick one, tap the map: the site goes down as
-  a dotted outline and is paid at once; a convoy of three haulers leaves the
+  **The build ring** (Phex picked C from [the mock](https://claude.ai/artifact/LKVCtiAPPQsQVrho54T7g5):
+  "got to be a touch, spawn ring, show preview, select on the ring. confirm to build by pressing the
+  element in the mid"): 🛠, then touch the map. The camera centres on that spot (Phex: "you can simple
+  recenter on a build click") and a ring of the seven structures opens round it, each a dot-icon disc
+  with its cost as coloured dots under it (Phex: "resource + red costs what we miss / green costs if all
+  is fine"): all there, every number green; else what you have in its resource's colour, what you miss
+  red, the disc dim. Every disc wears its own state for this spot: ⊘ where it can't go, ⏳ while every
+  convoy is out (Phex: "the forbidden signs are not shown": before, only the middle had them). A pick lights it,
+  shows it in the middle and its outline on the spot (red where it can't go). The middle has no text
+  (Phex: "no text in the center"); it has four states:
+  - **go**: pressing it builds;
+  - **short** (coral rim): you can't pay;
+  - **not allowed** (a dot ⊘ sign over it, Phex: "not allowed sign over it if not possible"): the spot
+    (edge, rocks or sun, a no-teleport ring, too close to a structure or a mothership, a drill with no
+    deposit or one already drilled) or command full; the station disc carries the sign on the ring
+    itself once your team has one;
+  - **wait** (an amber hourglass): every convoy and drone is out (logistics full). Choice made while
+    building: wait is its own sign, since it clears by itself.
+  The sign is drawn into the structure's own icon canvas (`dotSign` in `icons.js`), the icon dimmed
+  under ⊘ (Phex: "the forbidden signs are flickering. guess icons need to be rendered joined"); a
+  separate sign canvas shown and hidden on its own missed frames.
+  A tap on a disc, or on a middle that can't build, says why in the hint. A touch anywhere else, a drag
+  of the map included, folds it away and does nothing else (Phex: "when clicking elsewhere it doesnt
+  collapse and gets displaced due to scrolling"); 🛠 again closes it too. (It replaced the bar of text pills.) Then the site goes
+  down as a dotted outline and is paid at once; a convoy of three haulers leaves the
   team's station (or your mothership before there is one) and flies
   straight to it (haulers thread their way through rocks; **choice**). The
   structure stands when it arrives.
@@ -107,7 +157,7 @@ As built: [the ore asteroid being mined](../mocks/lms/economy-live.jpg).
 - Online: the `build` command (kind, x, y), a `portal` target; structures
   and haulers in `g.save` and the check sum. `RULES_VERSION` 8, `VERSION` 8.7.
 
-As built: [the build bar](../mocks/lms/economy-build.jpg),
+As built: [the build ring](../mocks/lms/build-ring.jpg) (before it, [the build bar](../mocks/lms/economy-build.jpg)),
 [a station and a solar array](../mocks/lms/economy-built.jpg).
 
 ## Step 3: pirates (built)

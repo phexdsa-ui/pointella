@@ -27,6 +27,7 @@
 import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
 import { createGame, defaultPlayers, RULES_VERSION } from '../games/lms/rules.js';
 import { ECO, RES } from '../games/lms/economy.js';
+import { eventLine } from '../games/lms/chat.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -42,8 +43,9 @@ try {
   section('deposits from the seed');
   {
     const a = chillGame(5), b = chillGame(5), c = chillGame(6);
-    const kinds = (g) => RES.map((k) => g.deposits.filter((d) => d.kind === k).length);
+    const kinds = (g) => RES.slice(0, 4).map((k) => g.deposits.filter((d) => d.kind === k).length);
     check(`a chill game has deposits of all four kinds (${kinds(a).join(' / ')})`, kinds(a).every((n) => n > 0), kinds(a));
+    check('the plain chill world has no crystal or antimatter (those are the galaxy\'s: test-lms-zones)', !a.deposits.some((d) => d.kind === 'crystal' || d.kind === 'antimatter'));
     check('the same seed gives the same deposits', JSON.stringify(a.deposits) === JSON.stringify(b.deposits));
     check('another seed puts the belt ore elsewhere', JSON.stringify(a.deposits.filter((d) => d.belt)) !== JSON.stringify(c.deposits.filter((d) => d.belt)));
     check('ore sits in the belt, ice on moons, gas at the ringed planet, energy by the sun and on the comet',
@@ -87,6 +89,60 @@ try {
     check('…up to its size', ore.amt === ore.max);
     // a smaller hold: darts carry less
     check('wards carry more than darts', ECO.hold.ward > ECO.hold.lance && ECO.hold.lance > ECO.hold.dart);
+  }
+
+  section('sent to mine with a full hold: home first, then the deposit (Phex: "dont fly there with fully loaded fleets")');
+  {
+    const g = chillGame(5, 2), p = g.P(0), ore = g.deposits.find((d) => d.kind === 'ore'), ice = g.deposits.find((d) => d.kind === 'ice');
+    const f = p.fleets.find((x) => x.type === 'ward');
+    g.send(p.id, [f.id], { kind: 'deposit', id: ore.id });
+    runUntil(g, () => f.state === 'move' && f.order?.kind === 'home' && f.cargo > 0, 900);
+    const hold = f.ships * ECO.hold.ward;
+    check('(a full hold of ore, on its way home)', Math.abs(f.cargo - hold) < 1e-6, f.cargo);
+    g.send(p.id, [f.id], { kind: 'deposit', id: ore.id });
+    check('sent to the deposit again, full: it flies home first, the deposit next', f.order?.kind === 'home' && f.order.then?.kind === 'deposit' && f.order.then.id === ore.id, JSON.stringify(f.order));
+    const s = g.save(), copy = chillGame(5, 2); copy.load(s);
+    const cf = copy.F(f.id);
+    check('a save keeps that plan, as its own copy', cf.order?.then?.id === ore.id && cf.order.then !== f.order.then);
+    const p0 = p.ore;
+    check('it unloads at home…', runUntil(g, () => p.ore > p0, 400) && f.cargo === 0, `${p.ore} ${f.cargo}`);
+    check('…and goes on to the deposit by itself', f.state === 'move' && f.order?.kind === 'deposit' && f.order.id === ore.id, `${f.state} ${JSON.stringify(f.order)}`);
+    check('there it mines with an empty hold', runUntil(g, () => f.state === 'mine', 400) && f.cargo < hold, `${f.state} ${f.cargo}`);
+    run(g, 2);
+    const half = f.cargo;
+    g.send(p.id, [f.id], { kind: 'deposit', id: ore.id });
+    check('a part load of the same kind goes straight on', f.order?.kind === 'deposit' && !f.order.then && half > 0 && half < hold, JSON.stringify(f.order));
+    runUntil(g, () => f.state === 'mine', 400); run(g, 2);
+    const kept = f.cargo;
+    g.send(p.id, [f.id], { kind: 'deposit', id: ice.id });
+    check('a load of another kind goes home first too, so none of it is dropped', f.order?.kind === 'home' && f.order.then?.id === ice.id, JSON.stringify(f.order));
+    const q0 = p.ore;
+    check('…and is banked there', runUntil(g, () => p.ore > q0, 400) && p.ore - q0 > kept * 0.9 - 1, `${p.ore - q0} of ${kept}`);
+  }
+
+  section('a lair\'s monster guards its planet (Phex picked "attacks miners at its planet")');
+  {
+    const g = chillGame(5, 2), p = g.P(0);
+    const wyrm = g.monsters.find((m) => m.kind === 'wyrm' && m.on != null), dep = g.deposits.find((d) => d.on === wyrm?.on);
+    check('(the wyrm lives at an ice planet with a deposit)', !!wyrm && dep?.kind === 'ice', `${wyrm?.on} ${dep?.kind}`);
+    const f = p.fleets.find((x) => x.type === 'ward');
+    g.send(p.id, [f.id], { kind: 'deposit', id: dep.id });
+    check('a fleet sent to mine its planet is pulled into a fight with it', runUntil(g, () => f.state === 'monster', 400) && f.mon === wyrm.id && !(f.cargo > 0), `${f.state} ${f.cargo}`);
+    const line = eventLine(g, p.id, { type: 'monsterFight', guard: true, fid: f.id, pid: p.id, mid: wyrm.id, x: 0, y: 0 });
+    check('…a line in your team chat names the monster', /Star wyrm guards its planet: your fleet \d/.test(line?.[0] ?? ''), line?.[0]);
+    // passing by is fine: a fleet sent to a spot right by the wyrm only waits there
+    const g2 = chillGame(5, 2), p2 = g2.P(0), w2 = g2.M(wyrm.id), f2 = p2.fleets.find((x) => x.type === 'ward');
+    g2.send(p2.id, [f2.id], { kind: 'point', x: w2.x + 300, y: w2.y });
+    runUntil(g2, () => f2.state === 'hold', 600); run(g2, 5);
+    check('a fleet passing by or waiting next to it is left alone', f2.state === 'hold' && f2.mon == null, f2.state);
+    // beaten: mine in peace
+    const g3 = chillGame(5, 2), p3 = g3.P(0), w3 = g3.M(wyrm.id), d3 = g3.eco.dep(dep.id), f3 = p3.fleets.find((x) => x.type === 'ward');
+    w3.alive = false; w3.back = 1e9;
+    g3.send(p3.id, [f3.id], { kind: 'deposit', id: d3.id });
+    check('with the monster beaten, its planet can be mined', runUntil(g3, () => f3.state === 'mine', 400) && (run(g3, 5), f3.state === 'mine' && f3.cargo > 0), `${f3.state} ${f3.cargo}`);
+    w3.alive = true;
+    check('when it comes back it guards again', runUntil(g3, () => f3.state === 'monster' || f3.state === 'move', 10) && f3.state === 'monster', f3.state);
+    check('the rules\' version went up for it', RULES_VERSION >= 13, RULES_VERSION);
   }
 
   section('energy and the teleport');
@@ -143,10 +199,10 @@ try {
   await until(() => frame.contentWindow?.__lms?.g?.eco && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 15000);
   const win = frame.contentWindow, doc = frame.contentDocument, L = win.__lms, g = L.g, me = g.P(0);
   safeCapture(win);
-  await until(() => doc.querySelectorAll('#res .res').length === 4, 3000);
-  const pills = [...doc.querySelectorAll('#res .res')];
-  check('the top bar shows the banks: four pills, ore, ice, gas, energy', pills.map((x) => x.dataset.res).join() === RES.join() && getComputedStyle(doc.getElementById('res')).display !== 'none');
-  check('the energy pill shows yours, then the team\'s', Math.abs(+pills[3].querySelector('b').textContent - me.energy) < 2 && Math.abs(+pills[3].querySelector('small').textContent - g.eco.bank(me).energy) < 2, pills[3].textContent);
+  await until(() => doc.querySelectorAll('#gauges [data-res]:not([hidden])').length === 4, 3000);
+  const pills = [...doc.querySelectorAll('#gauges [data-res]:not([hidden])')];
+  check('the top shows the banks: four counters, ore, ice, gas, energy', pills.map((x) => x.dataset.res).join() === RES.slice(0, 4).join() && pills.every((x) => x.offsetParent));
+  check('the energy counter shows yours, the team\'s under it', Math.abs(+pills[3].querySelector('b').textContent - me.energy) < 2 && Math.abs(+pills[3].querySelector('small').textContent - g.eco.bank(me).energy) < 2, pills[3].textContent);
   // a tap on a deposit sends the selected fleet to mine it
   const dep = g.deposits.filter((d) => d.kind === 'ore').sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
   const f = me.fleets[4];
@@ -155,7 +211,7 @@ try {
   L.view.cam.x = dep.x; L.view.cam.y = dep.y; L.view.cam.z = 0.4;
   await wait(300);
   const at = L.view.toScreen(dep.x, dep.y);
-  await tap(doc.getElementById('map'), { at: { x: at.x, y: at.y } });
+  await tap(doc.getElementById('map'), { at: { x: at.x, y: at.y } }); await tap(doc.getElementById('map'), { at: { x: at.x, y: at.y } });
   await until(() => f.order?.kind === 'deposit', 2000);
   check('a tap on a deposit sends the fleet off to mine it', f.order?.kind === 'deposit' && f.order.id === dep.id, JSON.stringify(f.order));
   L.speed = 40;

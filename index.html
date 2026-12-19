@@ -57,12 +57,18 @@
   html.open #handle { display: block; }
   html.open.peek #handle { display: none; }
 
+  /* ---- what Pointella is, in one line ---- */
+  #tagline { margin: 18px 0 0; font-size: 17px; line-height: 1.45; color: var(--dim); max-width: 36em; }
+  #tagline b { font: 400 17px/1 var(--font-display); color: var(--fg); letter-spacing: 0.5px; }
+
   /* ---- featured ---- */
   #featured { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
   .feature { display: flex; flex-direction: column; border: 1px solid var(--rim); border-radius: var(--radius-lg); overflow: hidden;
              background: var(--night-700); color: var(--fg); text-decoration: none; min-height: 150px; }
   .feature:hover, .feature:focus-visible { border-color: var(--dot); box-shadow: var(--glow-dot); }
-  .feature .pic { height: 150px; background: #000 center / cover no-repeat; }
+  .feature .pic { height: 150px; background: #000 center / cover no-repeat; position: relative; }
+  .feature .app-ico { position: absolute; left: 10px; bottom: 10px; width: 52px; height: 52px; border-radius: 50%;
+    filter: drop-shadow(0 0 8px rgba(64, 140, 255, 0.55)); }
   .feature .apk-pic { height: 150px; display: grid; place-items: center; background:
       radial-gradient(circle at 50% 45%, rgba(64, 140, 255, 0.2) 0 22%, transparent 23%),
       radial-gradient(rgba(64, 140, 255, 0.4) 1.2px, transparent 1.6px) 0 0 / 12px 12px, var(--night-900); }
@@ -77,6 +83,15 @@
   .feature .go small a { color: var(--dim); }
   .feature.video { grid-row: span 2; }
   .feature video { display: block; width: 100%; height: 340px; flex: 1 1 auto; object-fit: contain; background: var(--night-900); }
+  /* A landscape clip (wide: true) takes the whole row, at its own shape. */
+  .feature.video.wide { grid-row: auto; grid-column: 1 / -1; }
+  .feature.video.wide video { height: auto; aspect-ratio: 16 / 9; flex: none; }
+  .feature-wrap { display: flex; flex-direction: column; gap: 6px; }
+  .feature-wrap > .feature { flex: 1; }
+  .feature-wrap .apps { display: flex; flex-wrap: wrap; gap: 6px; }
+  .feature-wrap .apps a { font: 500 13px/1 var(--font-text); color: var(--fg); text-decoration: none; padding: 8px 12px;
+                          border: 1.5px solid var(--rim-strong); border-radius: var(--radius-round); }
+  .feature-wrap .apps a:hover, .feature-wrap .apps a:focus-visible { border-color: var(--dot); }
   .kind { font: 400 11px/1.2 var(--font-display); letter-spacing: 1px; text-transform: uppercase; color: var(--dot-soft); }
 
   /* ---- news ---- */
@@ -115,7 +130,17 @@
   #lists li a { color: var(--fg); font-weight: 600; text-decoration: none; }
   #lists li a:hover { color: var(--accent); }
   #lists li .file { color: var(--dim); font: 12px monospace; margin-left: 6px; }
-  #lists li .about { grid-column: 1; color: var(--dim); font-size: 13px; }
+  #lists li .about { grid-column: 1; color: var(--dim); font-size: 13px; cursor: pointer;
+       display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  #lists li .about.full { display: block; -webkit-line-clamp: unset; line-clamp: none; }
+  /* The fold over the list: a quiet pill with a dot that turns. */
+  #allTests > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; margin: 12px 0 4px;
+       min-height: 40px; padding: 0 18px 0 14px; border: 1.5px solid var(--rim-strong); border-radius: var(--radius-round);
+       font: 500 15px/1 var(--font-text); color: var(--fg); }
+  #allTests > summary::-webkit-details-marker { display: none; }
+  #allTests > summary::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--dot-soft); transition: transform 0.15s; }
+  #allTests[open] > summary::before { background: var(--dot); box-shadow: 0 0 8px rgba(64, 140, 255, 0.6); }
+  #allTests > summary:focus-visible { outline: 2px dotted var(--dot); outline-offset: 3px; }
   /* The page Run all is on now. */
   #lists li.running { background: var(--night-600); box-shadow: 0 0 0 1.5px var(--dot), var(--glow-dot); }
   #lists li.running .result { color: var(--accent); }
@@ -132,6 +157,11 @@
   #report li.bad pre { color: var(--bad); }
   #report li.info pre { color: var(--info); }
   #lists li .result { grid-column: 1 / -1; font: 12px monospace; white-space: pre-wrap; word-break: break-word; }
+  #lists li .result:empty { display: none; }
+  /* The state of a run, said in a word: a pill with its mood dot. */
+  #lists li .state { display: inline-flex; align-items: center; gap: 5px; font: 600 12px/1 var(--font-text);
+                     padding: 4px 9px 4px 7px; margin-right: 6px; border-radius: var(--radius-round); background: var(--night-600); }
+  #lists li .state::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
   #lists li button { grid-row: 1 / span 2; grid-column: 2; align-self: center; padding: 4px 10px; font-size: 13px; }
   .new-tag { font: 400 10px/1.6 var(--font-display); color: var(--on-dot); background: var(--dot); border-radius: var(--radius-round);
              padding: 0 7px; margin-left: 6px; vertical-align: 2px; }
@@ -147,12 +177,14 @@
   <a class="tab" href="#news-section" data-section="news-section">News</a>
   <a class="tab" href="#visuals" data-section="visuals">Visuals</a>
   <a class="tab" href="#tests" data-section="tests">Tests</a>
-  <span class="page"><button id="pageClose" title="Back to the start page">✕</button><b id="pageTitle"></b><a id="pageAlone"
-    target="_blank" title="Open this page on its own">↗</a></span>
+  <span class="page"><button id="pageClose" title="Back to the start page" aria-label="Back to the start page">✕</button><b id="pageTitle"></b><a id="pageAlone"
+    target="_blank" title="Open this page on its own" aria-label="Open this page on its own">↗</a></span>
 </nav>
 <button id="handle" title="Show the menu" aria-label="Show the menu">›</button>
 <main>
   <section id="top">
+    <p id="tagline"><b>Pointella</b> is a face made of dots. It follows your face, sings along with music
+      and floats over the other apps on your Android phone.</p>
     <div id="featured"></div>
   </section>
 
@@ -169,14 +201,17 @@
 
   <section id="tests">
     <h2>Tests</h2>
-    <p class="sub">Tap a name to open its page. "Run" opens it out of sight and reports its result.
-      New pages go at the top of <code>tests.js</code>.</p>
+    <p class="sub">Checks for every part of the face and its games. Tap a name to open its page;
+      Run checks it out of sight and shows here whether it passed.</p>
     <div id="bar">
       <button id="runAll" class="primary">Run all</button>
       <span id="summary"></span>
     </div>
     <div id="report"></div>
-    <div id="lists"></div>
+    <details id="allTests">
+      <summary><span id="allTestsLabel">Show the test pages</span></summary>
+      <div id="lists"></div>
+    </details>
   </section>
 </main>
 <iframe id="frame" title="test runner"></iframe>
@@ -184,6 +219,7 @@
 import { TESTS, GROUPS, NEWEST } from './tests.js';
 import { FEATURED, NEWS, NEWS_SHOWN, REPO } from './home.js';
 import { realErrors } from './tests/judge.js';
+import { checkFresh, freshButton } from './ui/fresh.js';
 // The build under the name, so a new one is easy to spot (stamped by the Pages
 // workflow). Fetched fresh each time: a cached copy would show an old build.
 import(`./version.js?t=${Date.now()}`).then(({ VERSION }) => {
@@ -192,16 +228,20 @@ import(`./version.js?t=${Date.now()}`).then(({ VERSION }) => {
   const when = Number.isNaN(at.getTime()) ? '' : ` · ${at.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
   document.getElementById('version').textContent = `v${VERSION.build} · ${VERSION.sha}${when}`;
 }).catch(() => {});
+// Old files (docs/fresh-files.md): a page from an old cached copy says so under the name, tap reloads it.
+window.__fresh = checkFresh().then((f) => { freshButton(f, document.querySelector('#nav .brand'), { where: 'after' }); return f; }).catch(() => null);
 
 const $ = (id) => document.getElementById(id);
 const lists = $('lists');
 const frame = $('frame');
 const summary = $('summary');
 const runAllButton = $('runAll');
-const rows = new Map(); // file -> [row elements] (a page can be in "Newest" and its group)
+const rows = new Map(); // file -> [row elements]
 const results = JSON.parse(localStorage.getItem('dotface-tests') ?? '{}');
-const titleOf = (file) => TESTS.find((t) => t.file === file)?.title
-  ?? FEATURED.find((f) => f.file === file)?.title ?? file;
+// A page's name: its featured card or test entry (a ?game=<id> picks the card), else by its file alone.
+const base = (file) => file.split('?')[0];
+const titleOf = (file) => FEATURED.find((f) => f.file === file)?.title ?? TESTS.find((t) => t.file === file)?.title
+  ?? FEATURED.find((f) => f.file && base(f.file) === base(file))?.title ?? TESTS.find((t) => t.file === base(file))?.title ?? file;
 
 // ---------- opening a page inside the start page ----------
 //
@@ -230,14 +270,14 @@ function route() {
       page?.remove();
       page = document.createElement('iframe');
       page.id = 'page';
-      page.title = titleOf(file.split('?')[0]);
+      page.title = titleOf(file);
       page.allow = 'camera; microphone; fullscreen; autoplay; clipboard-write';
       page.allowFullscreen = true;
       page.dataset.file = file;
       page.src = file;
       document.body.append(page);
     }
-    $('pageTitle').textContent = titleOf(file.split('?')[0]);
+    $('pageTitle').textContent = titleOf(file);
     $('pageAlone').href = file;
     root.classList.add('open');
     peek(false);
@@ -293,11 +333,12 @@ for (const f of FEATURED) {
   a.className = 'feature';
   if (f.kind === 'video') {
     // Plays in the card, muted and looping; a tap opens the file itself (with controls and sound).
-    a.className = 'feature video';
+    a.className = 'feature video' + (f.wide ? ' wide' : '');
     a.href = f.video;
     a.target = '_blank';
-    a.innerHTML = `<video muted loop playsinline autoplay preload="metadata"></video><div class="body"><span class="kind">Demo video</span>
+    a.innerHTML = `<video muted loop playsinline autoplay preload="metadata"></video><div class="body"><span class="kind"></span>
       <b></b><span class="about"></span><span class="go"><span class="btn">Watch</span></span></div>`;
+    a.querySelector('.kind').textContent = f.tag ?? 'Demo video';
     const v = a.querySelector('video');
     v.src = f.video;
     v.poster = f.poster ?? '';
@@ -308,13 +349,38 @@ for (const f of FEATURED) {
     a.querySelector('small').textContent = f.note ?? '';
   } else {
     pageLink(a, f.file);
-    a.innerHTML = `<div class="pic"></div><div class="body"><span class="kind">Project</span>
-      <b></b><span class="about"></span><span class="go"><span class="btn">Open</span></span></div>`;
+    a.innerHTML = `<div class="pic"></div><div class="body"><span class="kind"></span>
+      <b></b><span class="about"></span><span class="go"><span class="btn"></span></span></div>`;
+    a.querySelector('.kind').textContent = f.tag ?? 'In your browser';
+    a.querySelector('.btn').textContent = f.go ?? 'Open';
     a.querySelector('.pic').style.backgroundImage = `url("${f.card}")`;
+    if (f.icon) {
+      // the app's own icon on the picture (Pointella Tower), as on the phone's home screen
+      const ico = document.createElement('img');
+      ico.className = 'app-ico';
+      ico.src = f.icon;
+      ico.alt = '';
+      a.querySelector('.pic').append(ico);
+    }
   }
   a.querySelector('b').textContent = f.title;
   a.querySelector('.about').textContent = f.about ?? '';
   $('featured').append(a);
+  if (f.apks?.length) {
+    // Android apps of the card, as pills under it (links can't nest in the card).
+    const wrap = document.createElement('div');
+    wrap.className = 'feature-wrap';
+    const apps = document.createElement('div');
+    apps.className = 'apps';
+    for (const app of f.apks) {
+      const link = document.createElement('a');
+      link.href = `${REPO}/releases/download/${app.release}/${app.asset}`;
+      link.textContent = `📱 ${app.label}`;
+      apps.append(link);
+    }
+    a.replaceWith(wrap);
+    wrap.append(a, apps);
+  }
   if (f.releases) {
     const more = document.createElement('a');
     more.href = `${REPO}/releases`;
@@ -393,32 +459,47 @@ function section(title, about, entries, extra = {}) {
   p.className = 'sub';
   p.textContent = about;
   const ul = document.createElement('ul');
-  for (const t of entries) ul.append(row(t, extra));
+  for (const t of entries) ul.append(row(t, { tag: tagOf(t), ...extra }));
   lists.append(h, p, ul);
 }
 
 function row(t, { tag } = {}) {
   const li = document.createElement('li');
   li.innerHTML = `<div><a></a><span class="file"></span></div>
-    <div class="about"></div><button>Run</button><div class="result"></div>`;
+    <div class="about"></div><button>Run</button><div class="result" aria-live="polite"></div>`;
   const a = pageLink(li.querySelector('a'), t.file);
   a.textContent = t.title;
   if (tag) a.insertAdjacentHTML('afterend', `<span class="new-tag">${tag}</span>`);
   li.querySelector('.file').textContent = t.file;
-  li.querySelector('.about').textContent = t.about ?? '';
-  li.querySelector('button').onclick = () => runOne(t.file);
+  // Long lines show two lines; a tap on them shows the rest.
+  const about = li.querySelector('.about');
+  about.textContent = t.about ?? '';
+  about.onclick = () => about.classList.toggle('full');
+  const run = li.querySelector('button');
+  run.setAttribute('aria-label', `Run ${t.title}`);
+  run.title = 'Check this page out of sight and show the result here';
+  run.onclick = () => runOne(t.file);
   if (!rows.has(t.file)) rows.set(t.file, []);
   rows.get(t.file).push(li);
   showResult(t.file);
   return li;
 }
 
+// What a result is called on its row (and what the summary calls it too).
+const STATE = { ok: 'passed', bad: 'failing', info: 'to look at' };
+
 function showResult(file) {
   const r = results[file];
   for (const li of rows.get(file) ?? []) {
     const el = li.querySelector('.result');
     el.className = `result ${r?.kind ?? ''}`;
-    el.textContent = r ? `${r.kind === 'ok' ? '✓' : r.kind === 'bad' ? '✗' : '·'} ${r.text}` : '';
+    el.textContent = '';
+    if (!r) continue;
+    const state = document.createElement('span');
+    state.className = 'state';
+    state.textContent = STATE[r.kind] ?? r.kind;
+    const at = r.at ? ` · ${new Date(r.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
+    el.append(state, `${r.kind === 'ok' ? '✓' : r.kind === 'bad' ? '✗' : '·'} ${r.text}${at}`);
   }
 }
 
@@ -452,11 +533,14 @@ function judge({ box, out }, finished) {
 }
 
 async function runOne(file, { limit = TESTS.find((t) => t.file === file)?.limit ?? 20000 } = {}) {
-  for (const li of rows.get(file) ?? []) li.classList.add('running');
   for (const li of rows.get(file) ?? []) {
+    li.classList.add('running');
+    const button = li.querySelector('button');
+    button.textContent = 'Running…';
+    button.disabled = true;
     const el = li.querySelector('.result');
     el.className = 'result';
-    el.textContent = '… running';
+    el.innerHTML = '<span class="state">running</span>';
   }
   // location.replace, not src: a new src adds a history entry each time.
   frame.contentWindow.location.replace('about:blank');
@@ -490,7 +574,12 @@ async function runOne(file, { limit = TESTS.find((t) => t.file === file)?.limit 
   results[file] = { ...verdict, at: Date.now() };
   localStorage.setItem('dotface-tests', JSON.stringify(results));
   showResult(file);
-  for (const li of rows.get(file) ?? []) li.classList.remove('running');
+  for (const li of rows.get(file) ?? []) {
+    li.classList.remove('running');
+    const button = li.querySelector('button');
+    button.textContent = 'Run';
+    button.disabled = false;
+  }
   frame.contentWindow.location.replace('about:blank');
   updateSummary();
   return verdict;
@@ -534,6 +623,7 @@ function showReport(files, seconds, stopped) {
 
 runAllButton.onclick = async () => {
   runAllButton.disabled = true;
+  allTests.open = true; // so the running page can be followed
   const files = [...rows.keys()];
   for (const f of files) { delete results[f]; showResult(f); }
   localStorage.setItem('dotface-tests', JSON.stringify(results));
@@ -567,11 +657,21 @@ for (const t of TESTS.filter((t) => t.card && !FEATURED.some((f) => f.file === t
   cards.append(a);
 }
 
-section('Newest', 'The latest pages, newest first', TESTS.slice(0, NEWEST), { tag: 'new' });
+// Every page once, in its group; the newest few carry a "new" tag.
+const newest = new Set(TESTS.slice(0, NEWEST).map((t) => t.file));
+const tagOf = (t) => (newest.has(t.file) ? 'new' : '');
 for (const g of GROUPS) section(g.label, g.about, TESTS.filter((t) => t.group === g.id));
 const orphans = TESTS.filter((t) => !GROUPS.some((g) => g.id === t.group));
 section('Other', 'Entries whose group is not in GROUPS', orphans);
 updateSummary();
+
+// The list is folded for visitors; whoever opened it last time gets it open.
+const allTests = $('allTests');
+const FOLD_KEY = 'pointella-tests-open';
+const label = () => { $('allTestsLabel').textContent = `${allTests.open ? 'Hide' : 'Show'} the ${rows.size} test pages`; };
+allTests.open = localStorage.getItem(FOLD_KEY) === '1';
+label();
+allTests.addEventListener('toggle', () => { localStorage.setItem(FOLD_KEY, allTests.open ? '1' : '0'); label(); });
 
 // ---------- the menu marks the section in view ----------
 
@@ -581,7 +681,7 @@ const io = new IntersectionObserver((entries) => {
   for (const e of entries) seen.set(e.target.id, e.isIntersecting);
   const best = ['top', 'news-section', 'visuals', 'tests'].find((id) => seen.get(id));
   if (best) for (const a of tabs) a.classList.toggle('here', a.dataset.section === best);
-}, { rootMargin: '-50px 0px -60% 0px' });
+}, { root: document, rootMargin: '-50px 0px -60% 0px' }); // root: the page itself, also inside a frame
 for (const id of ['top', 'news-section', 'visuals', 'tests']) io.observe($(id));
 
 route(); // opened with #open=... (a reload, or a shared link)

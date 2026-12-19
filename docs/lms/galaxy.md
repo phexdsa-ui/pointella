@@ -1,0 +1,328 @@
+# Last Man Standing: the chill galaxy
+
+Step 3 of the chill roadmap: the chill world grows from one star system into
+a galaxy of 400 systems. The full plan, with everything Phex decided, is the
+Claude Doc "Chill galaxy plan". This page says what is built and repeats the
+rules the code follows.
+
+Code: `games/lms/galaxy.js` (the layout, no DOM; the server builds it too),
+`games/lms/galaxy-view.js` (the view), a hook in `ui.js` (`?galaxy`), the 🌌
+icon in `icons.js`; online (step 2): `games/lms/travel.js` (jump, carry,
+system records), `server/lms/galaxy.js` (what the galaxy remembers), hooks in
+`server/lms/match.js` and `games/lms/net.js`. Tests:
+`tests/test-lms-galaxy.html`, `tests/test-lms-galaxy-online.html`,
+`server/test/galaxy.test.js`.
+
+Each rule is marked **Phex** or **choice** (filled in while building; Phex
+has not confirmed it).
+
+## What Phex asked for
+
+- **Phex** (2026-12-17): "think chill mode has to expand now", "yes plan the
+  galaxy. lets say ... 400 systems with spiral arms?"
+- **Phex**: travel is **C, lanes plus portals** ("sounds good"); **one arm per
+  team**; the zone sizes "yes"; keep the galaxy as copies on phones for now.
+- **Phex**: "barriers between zones. serious barriers", and they must let
+  latecomers get help: "people who come later may need help from those who
+  are inside already".
+- **Phex**: "the core needs ancient technology structures to repair"; "the
+  core itself needs to encourage battles"; a boss that is "a threat which
+  will destroy everything built in the core and the closest sector"; a
+  threat level "which destroys things at 10 and can be zeroed by defeating
+  it". The boss is **the vault** ("the vault is the boss"), with helpers 1 to
+  5 and all six guard and swarm models ("yes all").
+- **Phex**: "i hope you plan some variety for systems"; no player names on
+  systems ("problematic. like player names can be").
+
+Mock-ups: [the galaxy plan](../mocks/lms/galaxy-plan.jpg),
+[the titans](../mocks/lms/galaxy-titans.jpg) (Phex: the vault),
+[guards and swarms](../mocks/lms/galaxy-guards-swarm.jpg) (Phex: "yes all"),
+and step 1 as built: [the galaxy view](../mocks/lms/galaxy-live.jpg).
+
+## Build order
+
+1. **The galaxy and its view, offline** (built).
+2. **Online**: a match per awake system, jumping, the galaxy on phones,
+   discovery (built, below).
+3. Zones: their dangers and rare resources (3a, built, below); the barriers
+   (3b); the systems' star kinds and layouts in play.
+4. The core: ancient structures, battles, the threat level and the vault.
+5. Keeping it: sealed copies on phones.
+6. Progression: the week-long upgrade path to level 15.
+
+## The layout (step 1)
+
+| Zone | Systems | Distance from the middle (rim = 1) |
+| --- | --- | --- |
+| Core | 40 | 0 to 0.17 |
+| Inner arms | 100 | 0.22 to 0.45 |
+| Outer arms | 140 | 0.49 to 0.71 |
+| Rim | 120 | 0.75 to 1 |
+
+- **Phex**: 400 systems, four spiral arms, one arm per team. **choice**: the
+  arms wind about one and a half turns (`armAngle`); outside the core each
+  zone puts a quarter of its systems on each arm, scattered across it.
+- **choice**: the core is the Heart in the middle (a black hole), a
+  **landing** where each arm meets the core, and 35 systems of ruin field.
+- **choice**: each team's **home** is the rim system nearest its own arm's
+  tip (never a special one).
+- **choice**: the walls between zones are drawn as rings: the **ion veil**
+  (rim and outer arms, 0.73), the **Warden line** (outer and inner, 0.47),
+  the **gravity rift** (inner arms and core, 0.195). What they stop comes in
+  step 3.
+- **Lanes** (**Phex**: lanes plus portals; **choice**: how they are laid):
+  the shortest lanes that keep every system reachable, then each system's
+  nearest neighbours, 2 to 5 lanes a system. Lanes cross the rift only at
+  the landings, two from each. `gal.path(a, b)` gives the fewest lanes
+  between two systems (home to the Heart is about 50).
+- **Names** (**Phex**: no player names): made up from syllables, all
+  different, from the seed.
+- **Variety** (**Phex**: "some variety"; **choice**: the tables and weights
+  in `galaxy.js`): a star (yellow, red dwarf, blue giant, twin suns, pulsar,
+  black hole), a layout (classic, crowded, lonely giant, rubble, double
+  belt, nebula, frozen, molten) and about 1 in 10 a special (pirate haven,
+  monster nest, ship graveyard, wormhole, comet storm, ancient ruin), wilder
+  toward the core, no pirate haven on the rim. Step 1 shows them on the
+  view only: the systems themselves take them on in step 3.
+- Each system has its own **seed**: it is today's star system built from
+  that seed.
+- **Same everywhere**: `buildGalaxy(seed)` uses its own 32-bit generator and
+  only + × / and `sqrt` (and the + × `sin`/`cos` of `system.js`), so the
+  server's Node and a phone build the same galaxy. It takes about 30 ms.
+
+## The view (step 1, behind `?galaxy`)
+
+- `games/lms.html?galaxy` (or `?galaxy=<seed>`, default 1) opens the galaxy
+  over the game, your home picked and lit in your team's colour. There is
+  no start screen: your home system already runs as a chill world behind it
+  (Phex found the start screen covering 🌌: "i cant hit the galaxy button").
+- **Jump there** plays the picked system as a chill world of your own, from
+  its seed (**choice**: offline in step 1; jumping online is step 2).
+- Glows are three see-through discs, never pictures drawn in: small glow
+  canvases drawn with drawImage tore into big blobs every couple of seconds
+  in the phone's Firefox (Phex's recording, "you see the flickering?"). It
+  still flickered after that ("i did. still flickering"), so the dots are
+  batched: each colour and see-through step (0.1) is one path and one fill,
+  in three layers (under, bodies, on top), a few hundred fills a frame
+  instead of thousands, and no garbage per frame. While the galaxy is open
+  the game goes on but only its minimap is drawn, and its map is hidden. A
+  resize (a phone's address bar) redraws at once: a blank frame after each
+  resize also flickered. The other
+  homes are ringed in their teams' colours, specials have a ring of amber
+  dots.
+- **The game's own HUD stays** (Phex: "we want a consistant HUD just switch
+  buttons"): the galaxy takes the map's place under it. The top bar,
+  minimap, the buttons on the left (🌌 with them) and the chat stay; only
+  the skills switch to four galaxy buttons: home, the whole galaxy, Route
+  (the lanes from home to the picked system) and Jump there (plays it).
+  The fleets on the right hide while the galaxy is open (**choice**: they
+  steer the system you are in). There is **no card** (Phex: "the card
+  telling me my home system is utterly ugly and useless"): the picked
+  system's name, star, layout, zone and lanes from home are written on the
+  map under it. 🌌 or a tap on the minimap goes back to the game.
+- 🛰 hides while the galaxy is open: ⌂ at the bottom takes you home (Phex: "the your mothership button is
+  redundant or?").
+- 🌌 **toggles and says which way** (Phex: "the galaxy button has to toggle.
+  clearly recognizeable. different symbol. different color for insystem
+  view and galaxy map"): in a system it shows the galaxy's spiral in lilac;
+  on the galaxy map a star system (sun, orbit, planet) in amber, ringed
+  amber and pressed (**choice**: the colours).
+- Drag to look round, pinch or the wheel to zoom, up to 20x; names show
+  when zoomed in, tap a system to pick it.
+- **More detail the closer you look** (Phex: "the systems are very simple.
+  we can do something nice? using a bit more dots and effects?", "getting
+  more detailed when zooming in"). Far out each star has a glow, a hot spot
+  and a corona of twinkling dots; by kind: twin suns turn round each
+  other, a blue giant flares now and then, a pulsar sweeps two beams, a
+  black hole is a dark heart in a turning disc, a red dwarf flickers.
+  Closer in come the orbits, planets (with a night side, some ringed, some
+  with moons), belts and nebulas, by the system's layout, and the
+  specials' marks (wormhole swirl, comets with tails, pulsing nest, pirate
+  ring, wrecks, ruin blocks). These looks come from each system's seed and
+  only show the layout: the real worlds are built in a later step
+  (**choice**). Tiny dots are drawn as squares so the phone keeps up.
+- Without `?galaxy` nothing changes for players. The published
+  `games/lms.html` sends players on to the released game under `/lms/`, but
+  keeps `?galaxy` on main's page (`server/live-site.sh`), so
+  https://phexdsa-ui.github.io/pointella/games/lms.html?galaxy is the preview
+  of main's galaxy (it was sent on to the released game, which has none).
+
+## Online (step 2)
+
+- **Phex**: one lockstep match per awake system, which sleeps after it
+  empties and keeps a record of its changes; a logged `jump` command; travel
+  C (lanes, crystal portals later); the galaxy kept as copies on phones.
+- **Phex** (2026-12-18): "for now the server is in "exploration phase".
+  meaning players can teleport anywhere as they like for free". So the
+  server starts with **explore on**: a jump goes to any system and costs
+  nothing. With `EXPLORE=0` (server env) jumps go one lane only and cost
+  energy: 20 plus 600 per galaxy unit of the lane, 33 to 134 (**choice**).
+  Every start message says which, so the page and the server agree.
+- **How you get in**: the page with `?galaxy` and a server joins the galaxy
+  at once (`{ t: 'galaxy' }`); on the published page `?galaxy` uses main's
+  dev server (the released one has no galaxy yet). With no server (`?test`)
+  it stays offline as in step 1.
+- **Where you land**: the system you were last in, else your arm's home. A
+  newcomer joins the team with the fewest people in the galaxy (**choice**)
+  and keeps it in every system (one arm per team, **Phex**).
+- **A system is a chill match** (`match.js`, `sys` its id): the star system
+  from its seed, no bots, seats come and go, the same 10-a-team map as the
+  chill world. The chill world itself stays as it was.
+- **Jump** (`g.jump(pid, system)`, `travel.js`): a rules command, logged
+  like the others, so every phone sees you leave. Your mothership and fleets
+  go whole (fleets out are called home), your own bank and treasures come
+  along (the seat in the next system takes them: `g.seat(pid, name, carry)`),
+  no timer, nothing charges (**choice**). The server moves your seat to that
+  system's match and wakes it if it slept. 🌌, pick a system, **Jump there**.
+- **Sleep**: a system with nobody in it for 60 s (`EMPTY_S`) sleeps. Its
+  **record** holds only what changed from its seed: the clock, structures
+  and convoys, team banks, how full each deposit is (about half a KB).
+  Monsters, pirates and items come fresh from the seed when it wakes, the
+  first raid at least 90 s later (**choice**). The clock stops while it
+  sleeps (**choice**). People who left keep their own bank in the galaxy's
+  list of people, for when they come back.
+- **Awake at once**: at most 24 systems (`MAX_AWAKE`, **choice**: each runs
+  its whole world every tick); a jump into a 25th is refused ("The galaxy is
+  busy"), and you stay where you are.
+- **The galaxy view online**: seen from your arm (your home ringed), "You"
+  at the system you are in, lanes counted from there, and a **mint ring of
+  dots with a number** round every system with people in it (**choice**:
+  mint). Jump there is off for the system you are in.
+- **Kept on phones** (**Phex**: "keep the galaxy as copies on phones"):
+  every 20 s two phones get a sealed copy of the whole galaxy (records,
+  awake systems as they are now, where everybody is and their banks), all
+  phones get one when the server is told to stop. The phone keeps it in
+  localStorage (`lms.galaxy.<host>`). A phone that holds a newer copy than
+  its server knows (a server that restarted knows nothing) is asked for it;
+  newer records win, awake systems keep their own. A phone cannot read or
+  change it (sealed with `SEAL_KEY`, as the match copies). Awake systems
+  also go on through the match takeover of `lms-render.md`.
+- **While the server does not answer** (Phex, on a pill "Can't reach the
+  server, trying again" coming back every 2 s: "that needs a better
+  solution"): no pill. A dotted amber ring turns round 🌌, and the galaxy map
+  says "Offline · waking the galaxy server · 0:23" on a night pill (after two
+  minutes: "does not answer, still trying"). Retries back off: 2, 4, 8, then
+  every 15 s (a free server takes about a minute to wake). You play your
+  home offline meanwhile and go online by yourself when it answers
+  (**choice**: what you did offline stays offline). Battles and the Online
+  tab keep their messages.
+- **Discovery** (the plan's step 2; Phex's scout plan: "reveals systems for
+  team"; no names by players, Phex: "problematic"). Online, each team knows
+  its home at first. The first of a team to enter a system finds it for the
+  whole team (**choice**: per team, by being there). The Team chat says
+  "Ann found Naxsha" ("You found …" and a hint for yourself). On the map a
+  system not found yet is a grey dot with no name, star or details, brighter
+  when it is one lane from a found one; lanes show only from found systems;
+  a picked one reads "Unknown system · Rim · not found yet: jump there to
+  find it"; the top line says "Your team has found 12 of 400 systems"
+  (**choice**: the looks and the words). In the exploration phase you can
+  jump into the unknown. The server keeps who found what in the galaxy
+  copies on phones. Offline everything shows, as in step 1. The scout ship
+  and scanning planets come with the progression steps.
+- Server env: `GALAXY_SEED` (default 1, 0: no galaxy), `EXPLORE=0`.
+- Messages: VERSION 11.11, RULES_VERSION 11 (discovery: 12.12). New: `galaxy`, `jump` (a cmd),
+  `where` (people per system), `galcopy`, `want` with `galaxy`, `found`
+  (a team's new system), and `found` in a galaxy start (the team's list).
+
+## Zones in play (step 3a)
+
+Code: `games/lms/zones.js` (`playOf(system)`, `dangerOf`), hooks in `rules.js`
+(monsters), `pirates.js` (raids), `economy.js` (deposits). Tests:
+`tests/test-lms-zones.html`. RULES_VERSION 14.
+
+- **Phex's plan**: rim safe, no pirates; outer arms as today's chill world;
+  inner arms pirates 2x, monsters 1.5x, crystal; core antimatter (battles
+  there are step 4). The numbers below are **choice**.
+
+| Zone | Monsters | Pirate raids | Rare deposits |
+| --- | --- | --- | --- |
+| Rim | as chill | none | none |
+| Outer arms | as chill | as chill | none |
+| Inner arms | 1.5x tough and hard-hitting | 2x as often | 2 crystal |
+| Core | 2x, and a quarter more of them | 2x, one pirate more each | 2 crystal, 2 antimatter |
+
+- **Specials** (**choice**): pirate haven: raids twice as often again, one
+  pirate more; monster nest: half as many monsters again; ship graveyard:
+  three more ore deposits (salvage) in the outer reaches; comet storm: two
+  more ice deposits and one of energy on the comet; ancient ruin: a crystal
+  cache, even out on the rim; wormhole: nothing yet (a free way out comes
+  with the portals).
+- **Crystal** (mint) rides the planets, **antimatter** (rose) sits close to
+  the sun inside its corona. They are mined like the rest (a tenth to the
+  team), fill again slowly (crystal 120, 0.3 a second; antimatter 60, 0.15),
+  and come along on a jump. What they buy comes with the core (step 4).
+  Their counters at the top show once you hold some (`gauges.js`).
+- The galaxy map says what a picked system holds, in amber under its lanes
+  line: "safe: no pirates", "monsters 1.5x · pirates 2x · crystal".
+- Offline (`?galaxy` with no server), your home and Jump there also play the
+  system's zone.
+- The systems' star kind and layout don't change the world yet (**choice**:
+  later).
+
+## The walls (step 3b)
+
+`games/lms/walls.js`, the server's `server/lms/galaxy.js` (`gx.opened`,
+`gx.shut`) and `match.js` (`openings`). Phex: "barriers between zones.
+serious barriers", and latecomers must get in: "people who come later may
+need help from those who are inside already".
+
+- Three walls, outermost first: the **ion veil** (rim to outer arms), the
+  **Warden line** (outer to inner) and the **gravity rift** (inner to core).
+  A wall stops only the way **in**; out is always free. It opens **per
+  team**, and once open it stays open for every teammate, newcomers too.
+- Phex (card, 2026-12-19): **"Walls off while exploring"**. While the server
+  is in the exploration phase (`EXPLORE`, on for now) nothing is stopped;
+  the walls show on the map and their openings can already be made. With
+  `EXPLORE=0` a jump through a wall your team hasn't opened is refused with
+  "The ion veil is shut for your team: build a veil anchor in a gate system
+  on the rim".
+- **Gate systems** (`gateOf`): a rim system with a lane to the outer arms is
+  a veil gate, an outer system with a lane to the inner arms a Warden gate,
+  the four landings are the rift's. Galaxy 1 has 3 veil gates, 5 Warden
+  gates; every home reaches a veil gate along the rim.
+- **The veil anchor**: a new structure, only in a veil gate, one per team
+  and system; 300 ore, 120 ice, 60 gas, 200 energy (**choice**), hp 800,
+  brought by a convoy like the rest. Built, it opens the ion veil for its
+  team. On the build ring it shows only in a veil gate (sky disc, ⚑ icon).
+- **The Warden**: each Warden gate has one, a watcher six times as tough as
+  the zone's (**choice**: the plan's guardian boss, no model of its own yet).
+  Beaten, it opens the Warden line for every team that fought it and comes
+  back after 3 days (the plan's pace). The win is kept in the game
+  (`g.wardenWins`) and the server opens the wall from it.
+- **The rift** stays shut: it opens at a repaired ancient gate at a landing,
+  which comes with the core (step 4).
+- The map: a wall your team opened is drawn in calm mint (**choice**); a
+  picked gate system says, in sky under its zone line, "Ion veil gate ·
+  build a veil anchor here", "Warden line gate · beat its Warden", "Gravity
+  rift gate · the ancient gate (comes with the core)", or "… · open for your
+  team". The Team chat says "<name> opened the ion veil for your team".
+- Not built yet from the plan: the Team help ask at a shut crossing, the
+  mentor treasure and escorts across teams; walls closing again.
+- Rules 15.
+
+## Later steps: what the plan holds
+
+The plan doc holds the details; in short:
+
+- **Barriers**: built in step 3b (above) but the rift's ancient gate (3 to
+  4 days to repair, step 4) and a closed crossing's Team help ask.
+- **The scout ship**: fast, unarmed, not held by barriers, scans planets
+  (each player once per planet in the galaxy; in the core the first scanner
+  takes the find, back after each vault cycle), finds become artifact
+  fragments in the laboratory. **The keel** (level 11): normal pace in the
+  core for your mothership's system; the scout's keel burns energy outside it.
+- **The core**: ancient structures to repair (gates, forges, beacons,
+  bastions, the Heart) that boost battle and loot; ships lost there are gone
+  for good. A **threat level** 0 to 10 rises over 1 to 2 weeks; at 10 the
+  vault wakes, a truce starts, it breaks the core and the nearest sector,
+  and beating it sets the threat to 0.
+- **The vault**: a D20 whose faces open, a D12 and a D8 inside, a white core.
+  It rolls itself (beam, shield, clockworks, pull); clockworks rebuild,
+  build cog forges and gear walls; four anchor pylons heal it; three armour
+  layers. Guards: **Lancer** (charges), **Grinder** (bites and grinds),
+  **Clamp** (pins a mothership: no jump, no keel). Swarms that merge into a
+  giant if left alone: **cogs** (a giant wheel), **shards** (a spiked star),
+  **spindles** (a drill). Roles and timings are **choice**.
+- **Whales**, the companion whale and its song language, the space opera
+  layer (story, dailies, weeklies, codex, seasons, events, trading), the
+  upgrade path to level 15, rooms, captains and crew: see the plan doc.

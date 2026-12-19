@@ -125,7 +125,7 @@ while building, open to change; Phex has not confirmed these).
   (`https://phexdsa-ui.github.io/pointella/lms/?chill` for players): online
   it joins the chill world as soon as the server answers, with no menu and
   the name you used last (or Player); with no server it starts a chill world
-  of your own. 👤 (top of the left buttons) opens a card with your name
+  of your own. 👤 (top of the left buttons) opened a card (now the avatar's fan, below) with your name
   (cleaned like the server does, 2 to 16 letters, kept for next time;
   online the new `name` message tells everyone, `VERSION` 9.9) and the link,
   with Share (the phone's share sheet, or it copies). In the app the card
@@ -176,9 +176,55 @@ while building, open to change; Phex has not confirmed these).
   chat line takes **2/5** of the width at the bottom left. The camera discs
   are on the left. **choice**: the sides keep 8 px and no safe-area inset, so
   the fleets reach the edge.
+- On an upright phone the camera discs stay in **one column**. They go to
+  two columns only while the chat is open, to stay off it (Phex: "any
+  reason why the buttons are in 2 columns in portrait?").
+- 👤 is now an **avatar frame** in the top left corner (Phex: "the profile
+  button becomes an avatar frame. picture to upload. name be shown ...
+  rounded a bit so the full screen button and the help button can be
+  attached like on the other side at the minimap"; Phex picked A, the
+  rounded tile, from [the mock](https://claude.ai/artifact/8aooSzELL93eVGjxgngpKC)).
+  A rounded tile the minimap's size, level with it, your name on a pill
+  across its foot, ⛶ and ? on an arc round its lower right. Tap it for your
+  card: 📷 Take a photo, 🖼 From the phone, No picture. Without a picture it
+  shows a dotted outline. A long name is cut short with … so it stays clear of ?.
+  **No card since** (Phex sent the old card's screenshot; "no big card panels over a scene"): a tap on
+  the frame fans dot-icon discs on an arc under it (take a photo, a picture from the phone, no
+  picture once you have one, share the link) and the name pill turns into a field. Enter or a touch
+  anywhere else keeps the name; a tap on the frame folds it. While it is open ⛶, ? and the camera discs
+  under the frame step aside (**choice**). Share uses the phone's share sheet, or copies the link (the
+  link is no longer printed; if copying fails the hint shows it). ? is the menu and the help in one, with the
+  game's dot help icon: ☰ went (Phex: "same goes for the help button with the three dashes ... meanwhile the ? is
+  doing the job but aint looking pointella"). Offline it opens on the guide, online on who is in (**choice**). The picture is a
+  192 px square kept on this phone only (**choice**).
+- The **open chat sits at the bottom** (Phex: "didnt we say the chat belongs
+  on the bottom? portrait make it full width. landscape its also looking
+  strange"): on an upright phone full width in the chat line's row, the
+  HUD above makes room (on short phones, under 700 px, it is lower: **choice**);
+  on its side in the bottom left corner, where the shut chat is.
+- **Shut and open are one box** (Phex: "it should be the same element in two different states"): shut, it
+  shows the last two lines ("maybe always show 2 lines in collapsed. either last 2 or 1 + actual typed");
+  open, it grows up from the same place, as wide, and may lie over the camera discs and what else is above.
+- A **touch anywhere else closes the open chat** (Phex: "in game text view should collapse as soon as one
+  clicks / touches elsewhere"); the touch still does its own job there.
+- **A text not sent yet** stays when the chat closes: the text field with Send and the newest chat line
+  over it (Phex: "when i enter a text and decide to not send it yet, it shall be shown with the send button
+  + 1 line of actual chat"). A tap on that line opens the whole chat; Send, or emptying the field, goes
+  back to the one line bar.
+- **Typing on its side**: the keyboard leaves a strip, and the whole chat fills it, over the rest of the HUD,
+  its text field just above the keyboard (Phex: "the open chat window can overlay things and be larger").
+  The open chat is also taller on its side now (up to 60% of the height, 360 px).
+- 🛰 flies the camera to your mothership with no "Your mothership" pop-up (Phex: "useless").
 - Fleet discs (Phex): a tap adds the fleet to the group and focuses it, a
   second quick tap takes it out, and a long tap selects only that fleet. Your
   own mothership wins a tap over your own fleets.
+- **Sending is a quick double tap** (Phex: "sending fleets needs to become a quick double tap with
+  visual pointella style feedback after the first tap"). With fleets picked, the first tap on the map
+  only aims: a ring of dots closes in on the spot (coral on an enemy, a monster or a pirate, amber on a
+  deposit, mint on your mothership, blue elsewhere) and dots run to it from each picked fleet. A second
+  tap on the same spot or the same target within 0.7 s sends; a tap elsewhere moves the aim; with no
+  second tap the ring fades. The window (0.7 s) and reach (48 px) are **choices**. The ring's 🎯 and
+  the sidebar still send in one tap.
 - Tap a fleet: a Pointella ring (✓ group, 🎯 send, ⌂ home, ⤺ retreat,
   ⚡, type, ✕). The type disc shows the fleet's type, and a tap opens an
   outer ring with the three types.

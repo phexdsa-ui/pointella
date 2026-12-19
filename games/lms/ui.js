@@ -15,6 +15,8 @@
 // ?test: no start screen, seed 7, window.__lms = { g, bots, view, ui, TICK, drawBetween, ... }.
 // ?test&setup: the same, but with the setup screen.
 // ?seed=N picks the map's seed.
+// ?galaxy: the chill galaxy, step 1 (docs/lms/galaxy.md): opens the galaxy view, 🌌 brings it back; Visit plays
+// that system as a chill world of your own. Behind this link only until it goes online.
 // Online play uses SERVER_URL; ?online: the server this page came from; ?dev: the dev server, with main's newest version; ?server=wss://...: another one (?test: none unless asked).
 
 import { createGame, defaultPlayers, mapFor, TYPES, TYPE_IDS, TEAMS, RULES, FLAGS, FLAG_IDS } from './rules.js';
@@ -22,15 +24,21 @@ import { createBots } from './bots.js';
 import { createView, teamColor } from './view.js';
 import { drawFleetPreview, FLAG_COLOUR, drawMothership, TEAM_LOOKS } from './looks.js';
 import { BRAND } from '../../ui/brand.js';
-import { dotIcon } from './icons.js';
+import { dotIcon, dotSign } from './icons.js';
 import { createGuide } from './guide.js';
 import { createNet } from './net.js';
+import { VERSION as GAME_VERSION } from './sync.js';
 import { createChat } from './chat.js';
 import { MONSTER_COLOUR } from './monsters.js';
 import { drawSystemMini } from './stars.js';
-import { resPills } from './eco-view.js';
-import { buildPills } from './build-view.js';
-import { STRUCT } from './build.js';
+import { createHud, hudAudit } from './hud.js';
+import { KIND_COLOUR } from './build-view.js';
+import { ringDisc, addHalo, keepOn, drawHalo, FLEET_HALO, BUILD_HALO } from './ring.js';
+import { STRUCT, STRUCT_IDS } from './build.js';
+import { buildGalaxy } from './galaxy.js';
+import { crossing, WALLS } from './walls.js';
+import { createGalaxyView } from './galaxy-view.js';
+import { checkFresh, freshButton } from '../../ui/fresh.js';
 
 const q = new URLSearchParams(location.search);
 const TEST = q.has('test');
@@ -53,11 +61,12 @@ let teamSize = Math.max(RULES.minTeam, Math.min(RULES.maxTeam, teamAsked === 'pl
 // monsters and treasures". Offline you are alone in it: every other seat is empty.
 let gameMode = q.get('mode') === 'chill' ? 'chill' : 'battle';
 let battleSize = teamSize;   // the Setup's size for battle; chill is one world size for all
-function newGame(seed, setup = SETUP, size = teamSize, gm = gameMode) {
+// more: more for createGame (the galaxy: { galaxy: { gal, here } }, so a system plays its zone offline too)
+function newGame(seed, setup = SETUP, size = teamSize, gm = gameMode, more = {}) {
   if (gm === 'chill') size = RULES.chillTeam; else battleSize = size;
   seedNow = seed; teamSize = size; gameMode = gm; ME = 0;
   const players = gm === 'chill' ? defaultPlayers(size).map((p, i) => ({ ...p, bot: false, away: i !== 0 })) : undefined;
-  g = createGame({ seed, setup, teamSize: size, mode: gm, players });
+  g = createGame({ seed, setup, teamSize: size, mode: gm, players, ...more });
   bots = createBots(g);
   showGame();
 }
@@ -89,9 +98,17 @@ function focusHome() {
 }
 
 // ---------- hint pill ----------
+// the pill sits under the counters, never on them (Phex's phone: "Build: touch where it goes" lay over them)
+function dropHint() {
+  const h = $('hint'), gg = $('gauges'); h.style.marginTop = '';
+  if (!gg?.offsetParent && getComputedStyle(gg ?? h).position !== 'fixed') return;
+  const a = h.getBoundingClientRect(), b = gg.getBoundingClientRect();
+  if (b.height && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) h.style.marginTop = `${Math.ceil(b.bottom - a.top + 6)}px`;
+}
 function hint(text, ms = 2200) {
   $('hintText').textContent = text;
   $('hint').classList.add('on');
+  dropHint();
   clearTimeout(hintTimer);
   if (ms) hintTimer = setTimeout(() => $('hint').classList.remove('on'), ms);
 }
@@ -99,7 +116,7 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
 const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-me': 'me', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', 'cam-menu': 'menu', homeAll: 'home', boostAll: 'boost', all: 'all' };
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 dotIcon($('brk'), 'breaker');
 
@@ -218,7 +235,7 @@ function updateSide() {
     disc.classList.toggle('empty', f.ships <= 0);
     disc.dataset.state = f.retreat > 0 ? 'retreat' : f.battle ? 'battle' : f.state;
     const ic = disc.querySelector('.ic');
-    if (ic.dataset.icon !== f.type) dotIcon(ic, f.type);
+    dotIcon(ic, f.type);
     disc.querySelector('.n').textContent = f.ships;
     disc.classList.toggle('fast', g.T < f.boostUntil);
     const word = f.retreat > 0 ? `retreat ${f.retreat.toFixed(1)} s` : f.battle && f.state === 'home' ? 'defend' : STATE_WORD[f.state];
@@ -249,7 +266,7 @@ $('all').addEventListener('click', () => {
 // ✓ in the group (or not), 🎯 send just this one (then tap the map), ⌂ fly
 // home, ⤺ retreat, ⚡ speed up, and at home the next ship type. A tap on the
 // map closes it (and still gives the order). ✕ closes it too.
-const RING_R = 66, OUTER_R = 128;
+const RING_R = FLEET_HALO.r, OUTER_R = 128;   // hud.css #fring: --R, --R2
 let ringFid = null, typesOpen = false;
 // the outer ring of ship types, fanned out round the type disc; the fleet's own type lit
 function toggleTypes(f) {
@@ -261,10 +278,8 @@ function toggleTypes(f) {
   const a0 = Math.atan2(Number(tb.style.getPropertyValue('--y')), Number(tb.style.getPropertyValue('--x')));
   TYPE_IDS.forEach((id, i) => {
     const a = a0 + (i - (TYPE_IDS.length - 1) / 2) * 0.44;
-    const b = document.createElement('button');
-    b.className = 'pt-disc outer'; b.dataset.type = id; b.title = `${TYPES[id].name}: ${TYPES[id].about}`;
-    b.style.setProperty('--x', Math.cos(a).toFixed(3)); b.style.setProperty('--y', Math.sin(a).toFixed(3));
-    b.style.animationDelay = `${i * 30}ms`;
+    const b = ringDisc(i, TYPE_IDS.length, { a, cls: 'outer', step: 30 });
+    b.dataset.type = id; b.title = `${TYPES[id].name}: ${TYPES[id].about}`;
     b.innerHTML = `<span>${TYPES[id].name}</span>`;
     b.classList.toggle('on', id === f.type);
     dotIcon(b, id);
@@ -311,15 +326,12 @@ function openRing(f) {
   ringFid = f.id; typesOpen = false;
   const box = $('fring');
   box.replaceChildren();
-  const halo = document.createElement('canvas'); halo.className = 'halo'; box.append(halo);
+  addHalo(box);
   const mid = document.createElement('div'); mid.className = 'mid'; box.append(mid);
   const items = ringItems(f);
   items.forEach((it, i) => {
-    const a = -Math.PI / 2 + i / items.length * Math.PI * 2;
-    const b = document.createElement('button');
-    b.className = 'pt-disc'; b.dataset.id = it.id;
-    b.style.setProperty('--x', Math.cos(a).toFixed(3)); b.style.setProperty('--y', Math.sin(a).toFixed(3));
-    b.style.animationDelay = `${i * 25}ms`;
+    const b = ringDisc(i, items.length);
+    b.dataset.id = it.id;
     b.innerHTML = '<span></span>';
     b.addEventListener('click', (e) => { e.stopPropagation(); const now = ringItems(g.F(ringFid)).find((x) => x.id === it.id); if (now && !now.off) now.run(); updateRing(); });
     box.append(b);
@@ -335,31 +347,16 @@ function updateRing(t = 0) {
   for (const it of ringItems(f)) {
     const b = box.querySelector(`[data-id="${it.id}"]`);
     if (!b) continue;
-    if (b.dataset.icon !== it.icon) dotIcon(b, it.icon);
+    dotIcon(b, it.icon);
     b.querySelector('span').textContent = it.label;
     b.disabled = !!it.off; b.classList.toggle('on', !!it.on);
   }
   box.querySelector('.mid').textContent = String(f.idx + 1);
   // round the fleet, kept on the screen
   if (typesOpen && (f.state !== 'home' || f.battle)) toggleTypes(f);
-  const p = view.toScreen(f.x, f.y), m = (typesOpen ? OUTER_R : RING_R) + 34, W = innerWidth, H = innerHeight;
-  box.style.left = `${Math.max(m, Math.min(W - m - 70, p.x))}px`;
-  box.style.top = `${Math.max(m, Math.min(H - m, p.y))}px`;
+  keepOn(box, view.toScreen(f.x, f.y), { all: (typesOpen ? OUTER_R : RING_R) + 34, right: 70 });   // clear of the fleets
   // the halo: a dark disc with dots drifting round, like the floater's
-  const c = box.querySelector('.halo'), dpr = Math.min(2, devicePixelRatio || 1), S = 2 * (RING_R + 40);
-  if (c.width !== Math.round(S * dpr)) { c.width = c.height = Math.round(S * dpr); }
-  const x = c.getContext('2d');
-  x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, S, S);
-  const gr = x.createRadialGradient(S / 2, S / 2, 10, S / 2, S / 2, S / 2);
-  gr.addColorStop(0, 'rgba(5,7,15,0.82)'); gr.addColorStop(0.75, 'rgba(5,7,15,0.6)'); gr.addColorStop(1, 'rgba(5,7,15,0)');
-  x.fillStyle = gr; x.beginPath(); x.arc(S / 2, S / 2, S / 2, 0, 7); x.fill();
-  x.fillStyle = MC.dot;
-  for (let i = 0; i < 40; i++) {
-    const a = i / 40 * Math.PI * 2 + t * (i % 2 ? 0.25 : -0.18), r = RING_R * (i % 3 === 0 ? 0.55 : 1.42) + Math.sin(t * 1.3 + i) * 3;
-    x.globalAlpha = 0.35 + 0.25 * Math.sin(t * 2 + i * 1.7);
-    x.beginPath(); x.arc(S / 2 + Math.cos(a) * r, S / 2 + Math.sin(a) * r, 1.3, 0, 7); x.fill();
-  }
-  x.globalAlpha = 1;
+  drawHalo(box.querySelector('.halo'), t, FLEET_HALO);
 }
 
 // ---------- skills ----------
@@ -368,22 +365,111 @@ function setMode(m, text) {
   document.querySelectorAll('#skills .pt-disc').forEach((b) => b.classList.toggle('on', b.id === `sk-${mode}`));
   if (mode) hint(text, 0); else unhint();
 }
-// chill: 🛠 opens the build bar; pick a structure, then tap the map (Phex: "to build you need to wait for a convoy")
-let buildKind = null;
-function closeBuild() { buildKind = null; $('buildBar').hidden = true; if (mode === 'build') setMode('build'); }
+// chill: the build ring (Phex picked C: "got to be a touch, spawn ring, show preview, select on the ring. confirm to
+// build by pressing the element in the mid process"). 🛠, then touch the map: a ring of the structures opens round that
+// spot, each with its cost in dots; a pick shows it in the middle and its outline on the spot; pressing the middle
+// builds it (a convoy brings it: "to build you need to wait for a convoy"). A touch anywhere else folds it away.
+const BRING_R = BUILD_HALO.r, RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color['mood-sky'], gas: BRAND.color['mood-lilac'], energy: BRAND.color['mood-coral'] };
+let buildKind = null, buildAt = null;
+const payer = (kind) => (STRUCT[kind].one ? g.eco.bank(g.P(ME)) : g.P(ME));
+const canPay = (kind) => Object.entries(STRUCT[kind].cost).every(([r, n]) => (payer(kind)[r] ?? 0) >= n);
+// what a structure here would meet: go, short (red costs), nope (not allowed: the spot, the one station, no room
+// left) or wait (every convoy and drone is out); why says it in words for the hint
+function buildState(k) {
+  const L = g.bld.limits(g.P(ME).team), spot = buildAt ? g.bld.spot(ME, k, buildAt.x, buildAt.y).why : null;
+  if (spot) return { s: 'nope', why: `Not here: ${spot}` };
+  if (L.cmdUsed >= L.cmd) return { s: 'nope', why: `Command full: ${L.cmdUsed} of ${L.cmd} structures` };
+  if (L.logUsed >= L.log) return { s: 'wait', why: `Wait: ${L.logUsed} of ${L.log} convoys and drones are out` };
+  if (!canPay(k)) return { s: 'short', why: 'Not enough to pay for it' };
+  return { s: 'go', why: '' };
+}
+// a touch anywhere but the ring folds it away (Phex: "when clicking elsewhere it doesnt collapse and gets
+// displaced due to scrolling"); that touch does nothing else
+let swallowTap = false;
+document.addEventListener('pointerdown', (e) => {
+  const box = $('bring');
+  if (box.hidden || box.contains(e.target) || e.target.closest?.('#sk-build')) return;
+  closeBuild(); unhint(); swallowTap = true;
+}, true);
+document.addEventListener('pointerup', () => setTimeout(() => { swallowTap = false; }, 0), true);
+function closeBuild() { buildKind = null; buildAt = null; $('bring').hidden = true; $('bring').replaceChildren(); if (mode === 'build') setMode('build'); }
 $('sk-build').addEventListener('click', () => {
-  if (!$('buildBar').hidden) { closeBuild(); unhint(); return; }
-  $('buildBar').hidden = false; $('buildBar').dataset.h = ''; updateTop();
+  if (mode === 'build') { closeBuild(); unhint(); return; }
+  closeRing();
   const L = g.bld.limits(g.P(ME).team);
-  hint(`Build: pick a structure (command ${L.cmdUsed}/${L.cmd}, logistics ${L.logUsed}/${L.log})`, 3000);
+  setMode('build', `Build: touch where it goes (command ${L.cmdUsed}/${L.cmd}, logistics ${L.logUsed}/${L.log})`);
 });
-$('buildBar').addEventListener('click', (e) => {
-  const b = e.target.closest('.bk');
-  if (!b) return;
-  buildKind = b.dataset.kind; $('buildBar').dataset.h = ''; updateTop();
-  if (mode !== 'build') setMode('build', '');
-  hint(`${STRUCT[buildKind].name}: tap the map where it goes${buildKind === 'drill' ? ' (next to ore, ice or gas)' : ''}`, 0);
-});
+function openBuild(w) {
+  buildAt = { x: w.x, y: w.y };
+  view.cam.x = w.x; view.cam.y = w.y; clampCam();   // the spot to the middle, so the ring fits (Phex: "you can simple recenter on a build click")
+  const box = $('bring');
+  if (!box.hidden) { updateBuild(); return; }   // already open: it moves to the new spot, the pick stays
+  box.replaceChildren();
+  addHalo(box);
+  // a kind that needs a gate system (the veil anchor) shows only there
+  const kinds = STRUCT_IDS.filter((k) => !STRUCT[k].gate || STRUCT[k].gate === g.gate);
+  kinds.forEach((k, i) => {
+    const K = STRUCT[k], b = ringDisc(i, kinds.length);
+    b.dataset.kind = k; b.title = `${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}`;
+    b.style.setProperty('--k', KIND_COLOUR[k]);
+    const c = document.createElement('span'); c.className = 'cost'; b.append(c);
+    dotIcon(b, `st-${k}`);
+    b.addEventListener('click', (e) => {
+      e.stopPropagation(); buildKind = k; updateBuild();
+      const st = buildState(k);
+      hint(`${K.name}: ${K.about}${st.why ? `. ${st.why}` : ''}`, 3200);
+    });
+    box.append(b);
+  });
+  const mid = document.createElement('button'); mid.className = 'pt-disc mid';
+  mid.title = 'Pick a structure on the ring, then press here to build it';
+  mid.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!buildKind) { hint('Pick a structure on the ring first', 1800); return; }
+    const kind = buildKind, st = buildState(kind);
+    if (st.s !== 'go') { hint(`${STRUCT[kind].name}: ${st.why}`, 2600); return; }
+    const r = g.build(ME, kind, buildAt.x, buildAt.y);
+    hint(r.ok ? `${STRUCT[kind].name}: a convoy is on its way` : `${STRUCT[kind].name}: ${r.why}`, 2600);
+    if (r.ok) closeBuild();
+  });
+  box.append(mid);
+  box.hidden = false;
+  updateBuild();
+}
+function updateBuild(t = performance.now() / 1000) {
+  const box = $('bring');
+  if (!buildAt || box.hidden) return;
+  if (g.over || mode !== 'build') { closeBuild(); return; }
+  const team = g.P(ME).team;
+  for (const b of box.querySelectorAll('.pt-disc[data-kind]')) {
+    const k = b.dataset.kind, from = payer(k), c = b.querySelector('.cost');
+    // Phex: "resource + red costs what we miss / green costs if all is fine": all there, every number green; else
+    // what you have in its resource's colour, what you miss red
+    const all = canPay(k);
+    const h = Object.entries(STRUCT[k].cost).map(([r, n]) => { const have = (from[r] ?? 0) >= n;
+      return `<b class="${all ? 'ok' : have ? 'has' : 'no'}"${!all && have ? ` style="color:${RES_DOT[r]}"` : ''}><i style="background:${RES_DOT[r]}"></i>${n}</b>`; }).join('');
+    if (c.dataset.h !== h) { c.dataset.h = h; c.innerHTML = h; }
+    // every disc carries its own state (Phex: "the forbidden signs are not shown"): ⊘ where it can't go here (or your
+    // team has its station), ⏳ while every convoy is out
+    const taken = STRUCT[k].one && g.structs.some((s) => s.team === team && s.kind === k), ds = taken ? 'nope' : buildState(k).s;
+    b.classList.toggle('short', ds === 'short'); b.classList.toggle('on', k === buildKind); b.classList.toggle('nope', ds === 'nope'); b.classList.toggle('wait', ds === 'wait');
+    dotSign(b, ds === 'nope' || ds === 'wait' ? ds : null);
+  }
+  const mid = box.querySelector('.mid'), st = buildKind ? buildState(buildKind) : null;
+  if (buildKind && mid.dataset.icon !== `st-${buildKind}`) { dotIcon(mid, `st-${buildKind}`); mid.style.setProperty('--k', KIND_COLOUR[buildKind]); }
+  if (buildKind) dotSign(mid, st?.s === 'wait' || st?.s === 'nope' ? st.s : null);   // drawn into the icon itself
+  for (const s of ['go', 'short', 'nope', 'wait']) mid.classList.toggle(s, st?.s === s);
+  const why = st?.s === 'nope';
+  // round the spot, kept on the screen
+  const p = view.toScreen(buildAt.x, buildAt.y), at = keepOn(box, p, BRING_R + 40);
+  // the halo: a dark disc with drifting dots, and the picked structure's outline on the spot (red where it can't go)
+  const outline = buildKind && ((x, S) => {
+    const r = Math.max(12, STRUCT[buildKind].r * view.cam.z), cx = S / 2 + (p.x - at.x), cy = S / 2 + (p.y - at.y);
+    x.fillStyle = why ? BRAND.color['mood-coral'] : KIND_COLOUR[buildKind];
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2 + t * 0.6; x.globalAlpha = 0.45 + 0.4 * ((i + Math.floor(t * 6)) % 4 === 0); x.beginPath(); x.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1.8, 0, 7); x.fill(); }
+  });
+  drawHalo(box.querySelector('.halo'), t, { ...BUILD_HALO, under: outline || null });
+}
 $('sk-teleport').addEventListener('click', () => {
   const p = g.P(ME);
   if (p.tpTo) { g.cancelTeleport(ME); hint('Teleport stopped', 1600); return; }   // tapping 🌀 while it charges stops it too
@@ -449,7 +535,10 @@ function updateSkills() {
 }
 
 // ---------- top bar ----------
+let avReady = false;   // the avatar frame (below) is set up
+const hud = createHud(), gauges = hud.gauges;
 function updateTop() {
+  if (avReady) showAvatar();
   const left = Math.max(0, g.gameS - g.T);
   $('clock').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
   const mine = g.P(ME).team;
@@ -459,10 +548,10 @@ function updateTop() {
   }).join(' ');
   if ($('teams').innerHTML !== html) $('teams').innerHTML = html;
   const p = g.P(ME);
-  if (g.mode === 'chill') $('found').textContent = `✦ ${p.treasures} treasure${p.treasures === 1 ? '' : 's'}`;
-  if (g.eco) { const h = resPills(p, g.eco.bank(p)); if ($('res').innerHTML !== h) $('res').innerHTML = h; }
-  if (g.bld && !$('buildBar').hidden) { const h = buildPills(p, g.eco.bank(p)).replace(`data-kind="${buildKind}"`, `data-kind="${buildKind}" data-on`); if ($('buildBar').dataset.h !== h) { $('buildBar').dataset.h = h; $('buildBar').innerHTML = h; $('buildBar').querySelector('[data-on]')?.classList.add('on'); } }
-  $('reserve').textContent = `▣ ${p.reserve} · +${RULES.replenishN} in ${Math.ceil(p.nextShips - g.T)} s`;
+  if (g.mode === 'chill') gauges.set('treasure', p.treasures, null, 1);
+  if (g.eco) { const bank = g.eco.bank(p); for (const k of ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter']) { const me = p[k] ?? 0, team = bank?.[k] ?? 0; gauges.set(k, me, team, team > 0 ? me / team : 0); } }
+  gauges.set('ships', p.reserve, null, 1 - (p.nextShips - g.T) / RULES.replenishS);
+  gauges.check();
 }
 
 // ---------- help asks from your team ----------
@@ -558,14 +647,12 @@ export function targetAt(w) {
 const lastOwnTap = { id: null, t: 0 };
 const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', monster: 'off to fight the monster', deposit: 'off to mine', portal: 'off through the portal', pirate: 'chasing the pirate', point: 'flying there' };
 
+const AIM_T = 0.7, AIM_PX = 48;   // the double tap's window and reach (choices)
+let aimAt = null;
+const aimColour = (k) => BRAND.color[['ms', 'fleet', 'battle', 'monster', 'pirate'].includes(k) ? 'mood-coral' : k === 'deposit' ? 'mood-amber' : k === 'home' ? 'mood-mint' : 'dot'];
 function tapMap(sx, sy) {
   const w = view.toWorld(sx, sy);
-  if (mode === 'build' && buildKind) {
-    const kind = buildKind, r = g.build(ME, kind, w.x, w.y);
-    hint(r.ok ? `${STRUCT[kind].name}: a convoy is on its way` : `${STRUCT[kind].name}: ${r.why}`, 2600);
-    if (r.ok) closeBuild();
-    return;
-  }
+  if (mode === 'build') { openBuild(w); return; }
   if (mode === 'teleport') {
     // Phex: "A" (the group comes along) - "its an implicit recall. delaying the teleport"
     const group = [...view.selected].filter((id) => g.F(id)?.state !== 'home');
@@ -614,7 +701,16 @@ function tapMap(sx, sy) {
     hint('Select fleets in the sidebar first');
     return;
   }
-  const t = targetAt(w);
+  // Phex: "sending fleets needs to become a quick double tap with visual pointella style feedback after the
+  // first tap": the first tap aims (view.aim), a second on the same spot or target within AIM_T sends
+  const t = targetAt(w), nowS = now / 1000, same = aimAt && nowS - aimAt.t0 < AIM_T
+    && (Math.hypot(sx - aimAt.sx, sy - aimAt.sy) < AIM_PX || (t.kind === aimAt.t.kind && t.id != null && t.id === aimAt.t.id));
+  if (!same) {
+    aimAt = { sx, sy, t0: nowS, t };
+    view.aim = { x: w.x, y: w.y, t0: nowS, life: AIM_T, color: aimColour(t.kind), fids: [...view.selected] };
+    return;
+  }
+  aimAt = null; view.aim = null;
   const r = g.send(ME, [...view.selected], t);
   hint(r.ok ? `${r.sent} fleet${r.sent > 1 ? 's' : ''} ${WORD[t.kind]}` : r.why);
   if (r.ok && t.kind === 'point') view.marks.push({ x: w.x, y: w.y, t: 0, life: 0.5, kind: 'ring', color: '#408cff', r: 60 });
@@ -646,7 +742,8 @@ canvas.addEventListener('pointermove', (e) => {
 const lift = (e) => {
   if (!pts.has(e.pointerId)) return;
   pts.delete(e.pointerId);
-  if (pan && !pan.moved && e.type === 'pointerup' && !g.over) tapMap(e.clientX, e.clientY);
+  if (pan && !pan.moved && e.type === 'pointerup' && !g.over && !swallowTap) tapMap(e.clientX, e.clientY);
+  if (!pts.size) swallowTap = false;
   if (!pts.size) { pan = null; pinch = null; }
 };
 canvas.addEventListener('pointerup', lift);
@@ -785,7 +882,7 @@ function setTeamSize(n) {
 }
 
 // ---------- the camera: your station, the last ask ----------
-$('cam-home').addEventListener('click', () => { focusHome(); hint('Your mothership', 1200); });
+$('cam-home').addEventListener('click', () => focusHome());   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
 // 🎯: the team's newest ask; tapped again soon, the one before it, and so on
 // (one per mothership, the last minute's), so it does not land on the same one every time
 let camAsk = { list: [], i: 0, t: 0 };
@@ -1054,20 +1151,26 @@ function loop(now) {
     if (g.over && !ended) { ended = true; running = false; closeMenu(); showEnd(); }
   }
   chat.read();   // before view.frame, which empties the events
-  drawBetween(() => {
-    view.frame(dt);
-    updateTracks();
-    drawMini(now / 1000);
-    updateRing(now / 1000);
-    updateBrk();
-  });
-  drawEdge(dt, now / 1000);
-  drawTiles(now / 1000);
+  // while the galaxy covers the map, the game goes on but only the minimap is drawn: two full-screen canvases
+  // drawn every frame were too much for the phone (Phex's recording of the galaxy)
+  if (galView?.isOpen) { g.events.length = 0; drawMini(now / 1000); }
+  else {
+    drawBetween(() => {
+      view.frame(dt);
+      updateTracks();
+      drawMini(now / 1000);
+      updateRing(now / 1000);
+      updateBuild(now / 1000);
+      updateBrk();
+    });
+    drawEdge(dt, now / 1000);
+    drawTiles(now / 1000);
+  }
   if (!$('start').hidden && !document.querySelector('#start .tab[data-tab="guide"]').hidden) guide.frame(now / 1000);
   requestAnimationFrame(loop);
 }
 
-// ☰: the menu over a running game, which goes on behind it (Phex: "a back to
+// the menu (? on the avatar) over a running game, which goes on behind it (Phex: "a back to
 // menu button? (the game continues)"). Setup is over by then; online, the
 // Online tab shows who is in.
 let menuOpen = false;
@@ -1089,7 +1192,6 @@ function closeMenu() {
   $('menuFoot').hidden = true; $('start').classList.remove('over');
   $('start').hidden = true;
 }
-$('cam-menu').addEventListener('click', openMenu);
 $('menuBack').addEventListener('click', closeMenu);
 // out of this game: online your seat goes to a bot, offline the game ends
 $('menuLeave').addEventListener('click', () => {
@@ -1137,7 +1239,8 @@ const DEV_URL = 'wss://pointella-lms-dev.onrender.com/lms';
 const SERVER = (() => {
   const asked = q.get('server');
   if (asked) { try { return /^wss?:$/.test(new URL(asked).protocol) ? asked : ''; } catch { return ''; } }
-  return q.has('online') && location.host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/lms` : q.has('dev') ? DEV_URL : TEST ? '' : SERVER_URL;
+  // ?galaxy: main's dev server, the released one has no galaxy yet
+  return q.has('online') && location.host ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/lms` : q.has('dev') ? DEV_URL : TEST ? '' : q.has('galaxy') ? DEV_URL : SERVER_URL;
 })();
 // the newest version, not the released one: say so
 $('devMark').hidden = !(SERVER && new URL(SERVER).host === new URL(DEV_URL).host);
@@ -1153,11 +1256,15 @@ const netName = () => { const n = $('netName').value.trim(); try { localStorage.
 function openNet() {
   if (conn || !SERVER) return;
   $('netSay').textContent = 'Connecting… the server may have to wake up first: up to a minute';
-  conn = createNet({ url: SERVER, onSay: netSay,
+  // ?galaxy: quiet, the connection shows on 🌌 and on the galaxy map instead of a pill every few seconds
+  // (Phex: "that needs a better solution")
+  conn = createNet({ url: SERVER, onSay: netSay, quiet: !!galaxy, onStatus: (st) => galStatus(st),
     onLobby(matches, chill) {
       // the one chill world (Phex: "just join and be there"), when the server has it
       $('netChill').hidden = typeof conn?.chill !== 'function';
       // the shared link (?chill): straight in, with the name you had (or Player)
+      // ?galaxy with a server: into the galaxy online (step 2), where you were last or your arm's home
+      if (autoGalaxy && !net && typeof conn?.galaxy === 'function') { autoGalaxy = false; conn.galaxy(netName()); hint('Into the galaxy…', 3000); return; }
       if (autoChill && !net && typeof conn?.chill === 'function') { autoChill = false; conn.chill(netName()); $('netSay').textContent = 'Into the chill world…'; return; }
       // the shared match link (?match=25): straight into a quick match of that size
       if (autoMatch && !net) { netSize = autoMatch; showSizes(); conn.quick(netName(), autoMatch); autoMatch = 0; $('netSay').textContent = `Finding a match of ${netSize} a team…`; return; }
@@ -1168,6 +1275,16 @@ function openNet() {
       showMatches(matches);
     },
     onChat: (m) => { if (net) chat.message(m); },
+    onWhere: (here) => galView?.setPeople(here),
+    // the walls: your team opened one (walls.js), told in the Team chat
+    onOpened(m) { if (!net) return; const w = { veil: 'the ion veil', warden: 'the Warden line', rift: 'the gravity rift' }[m.wall]; chat.news(m.by ? `${m.by} opened ${w} for your team` : `Your team opened ${w}`, m.team); hint(`${w[0].toUpperCase()}${w.slice(1)} is open for your team`, 3000); },
+    // discovery: someone on your team found a system (you too): told in the Team chat, and on the map
+    onFound(m) {
+      const s = galaxy?.systems[m.sys]; if (!s || !net) return;
+      const mine = m.by === g.P(ME)?.name && m.sys === net.sys;
+      chat.news(mine ? `You found ${s.name}` : `${m.by} found ${s.name}`, m.team);
+      if (mine) hint(`New system found: ${s.name}`, 3000);
+    },
     onSeat(p, was) { if (net && g.phase === 'play' && p.id !== ME) chat.news(p.bot ? `${was.name} is gone, a bot plays on` : `${p.name} is in`, p.team); },
     onStart(n) {
       closeMenu();
@@ -1177,6 +1294,7 @@ function openNet() {
       closePick(); showGame(); showNet(); showTab('online');
       $('netSay').textContent = '';
       $('start').hidden = false; $('end').hidden = true;
+      if (n.sys !== null) galaxyIn(n);
     },
     onLost(why) { const was = net; conn = null; if (was) leaveMatch(); showMatches([]); netSay(why); } });
 }
@@ -1232,6 +1350,7 @@ $('roomLeave').addEventListener('click', () => { left = true; net?.leave(); });
 // (no menu); with no server it starts a chill world of your own. 👤 opens a card: your name (saved,
 // and online the server tells everyone) and the link, to share or copy.
 let autoChill = q.has('chill');
+let autoGalaxy = false;   // ?galaxy with a server (below)
 // Phex: "is there a direct entry to 25 player matches?": the page with ?match=25 (or 4, 10, 50) joins a
 // quick online match of that size as soon as the server answers, like ?chill; with no server it opens
 // the Setup at that size. A bare ?match, or a size the server doesn't take, is 25 (choice).
@@ -1250,32 +1369,81 @@ export const shareLink = (chillOn = g.mode === 'chill') => {
 };
 export const chillLink = () => shareLink(true);
 const cleanName = (v) => { const s = String(v ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16); return s.length >= 2 ? s : ''; };
+// a tap on your frame (Phex: no card over the scene): picture and share discs fan round it, the name pill
+// turns into a field (Enter or a touch elsewhere keeps it). A tap on the frame again, or anywhere else, folds it.
+const meOpen = () => !$('meRing').hidden;
 function openProfile() {
   closeRing(); setMode(null);
   $('meName').value = g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.P(ME).name : $('netName').value;
-  $('meLink').textContent = shareLink();
-  $('meShareSay').textContent = g.mode === 'chill' ? 'Bring friends straight into the chill world:' : `Bring friends straight into an online match of ${matchSize(teamSize)} a team:`;
-  $('meShareBox').hidden = !SERVER && !TEST;   // a link into the chill world needs the server, but tests see it too
-  $('profile').hidden = false;
+  const sh = $('meShare');
+  sh.dataset.link = shareLink();
+  sh.title = g.mode === 'chill' ? 'Share the link: friends come straight into the chill world' : `Share the link: friends come straight into an online match of ${matchSize(teamSize)} a team`;
+  sh.hidden = !SERVER && !TEST;   // a link into the chill world needs the server, but tests see it too
+  $('meRing').hidden = false; $('meName').hidden = false; $('avatar').classList.add('edit');
+  placeMe();
 }
-const closeProfile = () => { $('profile').hidden = true; };
-$('cam-me').addEventListener('click', () => ($('profile').hidden ? openProfile() : closeProfile()));
-$('meClose').addEventListener('click', closeProfile);
+function placeMe() {   // the shown discs spread evenly on the arc under and right of the frame
+  const shown = [...$('meRing').children].filter((b) => !b.hidden), A0 = -40, A1 = -100;   // below the name field
+  shown.forEach((b, i) => b.style.setProperty('--a', `${shown.length < 2 ? (A0 + A1) / 2 : A0 + (A1 - A0) * i / (shown.length - 1)}deg`));
+}
+function closeProfile(keep = true) {
+  if (!meOpen()) return;
+  $('meRing').hidden = true; $('meName').hidden = true; $('avatar').classList.remove('edit'); $('meName').blur();
+  if (keep) { const n = cleanName($('meName').value), was = g.P(ME)?.name; if (n && n !== was) saveName(); }
+}
+$('cam-me').addEventListener('click', () => (meOpen() ? closeProfile() : openProfile()));
+document.addEventListener('pointerdown', (e) => { if (meOpen() && !$('avatar').contains(e.target)) closeProfile(); }, true);
+// ---------- you: the avatar frame (Phex: "the profile button becomes an avatar frame. picture to upload. name be shown") ----------
+// The picture stays on this phone (a small JPEG in localStorage; **choice**: others do not see it yet).
+const PIC_KEY = 'lms.picture';
+function avDots() {   // no picture yet: your outline in dots, to tap
+  const cv = $('avDots'), S = 192; cv.width = cv.height = S; const x = cv.getContext('2d');
+  const gr = x.createLinearGradient(0, 0, 0, S); gr.addColorStop(0, '#1b2a5a'); gr.addColorStop(1, '#2a1640'); x.fillStyle = gr; x.fillRect(0, 0, S, S);
+  x.fillStyle = MC['dot-soft']; x.globalAlpha = 0.6;
+  for (let y = 6; y < S; y += 11) for (let X = 6; X < S; X += 11) { const dx = X - S / 2, dy = y - S * 0.4, body = y > S * 0.66 && Math.abs(dx) < S * 0.3 + (y - S * 0.66) * 0.6;
+    if (Math.hypot(dx / 0.8, dy) < S * 0.2 || body) { x.beginPath(); x.arc(X, y, 2.6, 0, Math.PI * 2); x.fill(); } }
+}
+function showAvatar() {
+  let pic = ''; try { pic = localStorage.getItem(PIC_KEY) || ''; } catch { /* private mode */ }
+  const img = $('avPic'); if ((img.getAttribute('src') || '') !== pic) { if (pic) img.src = pic; else img.removeAttribute('src'); }
+  $('avDots').hidden = !!pic; $('meNoPic').hidden = !pic; if (meOpen()) placeMe();
+  const mine = typeof g === 'undefined' ? null : g?.P?.(ME), n = mine?.name && !/^(You|Player)$/.test(mine.name) ? mine.name : ($('netName').value || 'Player');
+  if ($('avName').textContent !== n) $('avName').textContent = n;
+  hud.place();   // the frame level with the minimap, the camera discs under it (hud.js)
+}
+// a picture: cut to a square and made small, so it fits in localStorage
+function takePicture(file) {
+  if (!file) return;
+  const url = URL.createObjectURL(file), im = new Image();
+  im.onload = () => { const S = 192, cv = document.createElement('canvas'); cv.width = cv.height = S; const s = Math.min(im.width, im.height);
+    cv.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, S, S); URL.revokeObjectURL(url);
+    try { localStorage.setItem(PIC_KEY, cv.toDataURL('image/jpeg', 0.82)); hint('Your picture is in your frame', 2000); } catch { hint('This phone would not keep the picture', 2400); }
+    showAvatar(); };
+  im.onerror = () => { URL.revokeObjectURL(url); hint('That file is not a picture', 2200); };
+  im.src = url;
+}
+$('mePhoto').addEventListener('click', () => $('meFileCam').click());
+$('mePick').addEventListener('click', () => $('meFile').click());
+for (const id of ['meFileCam', 'meFile']) $(id).addEventListener('change', (e) => { takePicture(e.target.files?.[0]); e.target.value = ''; });
+$('meNoPic').addEventListener('click', () => { try { localStorage.removeItem(PIC_KEY); } catch { /* private mode */ } showAvatar(); });
+// ?: the guide, in the menu over the running game
+$('cam-help').addEventListener('click', () => { if (!running) return; openMenu(); if (!net) showTab('guide'); });   // ? is the menu too (☰ went, Phex): online it opens on who is in, offline on the guide
+avDots(); avReady = true; showAvatar();
+addEventListener('resize', () => setTimeout(showAvatar, 50));
 function saveName() {
   const n = cleanName($('meName').value);
-  if (!n) { hint('A name needs 2 letters or more', 2200); return; }
+  if (!n) { hint('A name needs 2 letters or more', 2200); return false; }
   $('netName').value = n; netName();   // kept for next time
   if (net) net.rename(n); else g.P(ME).name = n;
-  hint(`You are ${n} now`, 2000); closeProfile();
+  hint(`You are ${n} now`, 2000); showAvatar(); return true;
 }
-$('meSave').addEventListener('click', saveName);
-$('meName').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveName(); });
+$('meName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (saveName()) closeProfile(false); } });
 $('meShare').addEventListener('click', async () => {
-  const url = shareLink();
+  const url = shareLink(); $('meShare').dataset.link = url;
   try {
     if (navigator.share) { await navigator.share({ title: g.mode === 'chill' ? 'Last Man Standing: the chill world' : `Last Man Standing: ${matchSize(teamSize)} a team`, url }); return; }
     await navigator.clipboard.writeText(url); hint('Link copied: send it to your friends', 2200);
-  } catch { hint('Copy the link above', 2200); }
+  } catch { hint(`The link: ${url}`, 5000); }
 });
 // who is in, by team; a tap on a team moves you there
 function showRoom() {
@@ -1335,10 +1503,83 @@ if (autoMatch) {
   if (SERVER) { $('netSay').textContent = `Connecting for a match of ${autoMatch} a team…`; setTimeout(() => showTab('online'), 400); }
   else { newGame(TEST ? 7 : (Math.random() * 1e9) | 0, true, autoMatch, 'battle'); ownSize = autoMatch; autoMatch = 0; $('start').hidden = false; running = false; showTab('setup'); }
 }
+// The version on the start screen (Phex: "lets add a version number visible on the start screen. also for
+// prebuilds the build number"). The released game (under /lms/) shows the game's version and its build; main's
+// page, the preview, says Preview with the build, commit and time. The build comes from version.js, stamped by
+// the Pages workflow, fetched fresh each time (a cached copy would show an old build).
+const RELEASED = /\/lms\/games\//.test(location.pathname);
+function versionLine(v, released = RELEASED) {
+  const at = v && new Date(v.at), when = at && !Number.isNaN(at.getTime()) ? ` · ${at.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
+  if (!v) return `v${GAME_VERSION} · local copy`;
+  return released ? `v${GAME_VERSION} · build ${v.build}` : `Preview · v${GAME_VERSION} · build ${v.build} · ${v.sha}${when}`;
+}
+let galaxy = null, galView = null, galHere = -1, verText = '', galaxyIn = () => {}, galStatus = () => {};   // the galaxy (?galaxy, below) shows the version too
+const showVersion = (v) => { const t = versionLine(v); $('verMark').textContent = t; $('verMark').classList.toggle('preview', /^Preview/.test(t)); verText = t; galView?.version(t); };
+showVersion(null);
+import(`../../version.js?t=${Date.now()}`).then(({ VERSION }) => showVersion(VERSION)).catch(() => {});
+// Old files (docs/fresh-files.md): a page from an old cached copy says so beside the version, tap reloads it.
+// In the game's top bar too: ?galaxy (and ?chill, ?match) start without the start screen (Phex: "we got a direct start into galaxy ... maybe add it there too?").
+checkFresh().then((f) => { freshButton(f, $('verMark'), { where: 'after' }); freshButton(f, $('top')); }).catch(() => {});
+// ---------- the chill galaxy, step 1 (Phex: "yes plan the galaxy. lets say ... 400 systems with spiral arms?") ----------
+// Behind ?galaxy for now: the galaxy view over the game, and Visit starts that system offline (docs/lms/galaxy.md).
+if (q.has('galaxy')) {
+  galaxy = buildGalaxy(Number(q.get('galaxy')) || 1);
+  // the galaxy takes the map's place under the game's own HUD; only the skills switch
+  // (Phex: "we want a consistant HUD just switch buttons"), the picked system is told on the map itself
+  galView = createGalaxyView(document.body, galaxy, { team: 0, before: $('hud'), onPick: () => galButtons() });
+  const b = document.createElement('button'); b.className = 'pt-disc'; b.id = 'cam-galaxy'; b.title = 'The galaxy: 400 systems on four arms'; b.textContent = '🌌';
+  $('cams').prepend(b); dotIcon(b, 'galaxy');
+  const GK = [['gk-home', 'home', 'Your home system'], ['gk-whole', 'whole', 'The whole galaxy'],
+    ['gk-route', 'target', 'Route: the lanes from home to the picked system'], ['gk-visit', 'teleport', 'Jump there: play the picked system']];
+  for (const [id, icon, title] of GK) { const k = document.createElement('button'); k.className = 'pt-disc gk'; k.id = id; k.title = title; $('skills').appendChild(k); dotIcon(k, icon); }
+  const galButtons = () => { const p = galView.picked; $('gk-route').disabled = p < 0 || p === galView.here; $('gk-visit').disabled = p < 0 || (!!net?.gal && p === galView.here); };
+  // 🌌 toggles, and says which way (Phex: "the galaxy button has to toggle. clearly recognizeable. different symbol.
+  // different color for insystem view and galaxy map"): in a system it shows the galaxy in lilac, on the galaxy map
+  // the star system in amber, ringed amber
+  const galToggle = (on) => { b.classList.toggle('on', on); dotIcon(b, on ? 'system' : 'galaxy');
+    b.title = on ? 'Back to your system' : 'The galaxy: 400 systems on four arms'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)); };
+  const openGal = () => { galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; galButtons(); galToggle(true); };
+  const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; galToggle(false); };
+  b.addEventListener('click', () => (galView.isOpen ? closeGal() : openGal()));
+  $('gk-home').addEventListener('click', () => galView.goHome());
+  $('gk-whole').addEventListener('click', () => galView.whole());
+  $('gk-route').addEventListener('click', () => galView.showRoute());
+  $('gk-visit').addEventListener('click', () => { const s = galaxy.systems[galView.picked]; if (!s) return;
+    // online (step 2): the jump goes to the server, which puts you in that system's match (Phex: "for now the
+    // server is in "exploration phase". meaning players can teleport anywhere as they like for free")
+    if (net?.gal) { const shut = net.explore ? [] : crossing(galaxy, net.sys, s.id).filter((w) => !net.opened?.has(w));
+      if (shut.length) { hint(`The ${WALLS[shut[0]].name.toLowerCase()} is shut for your team: ${WALLS[shut[0]].how}`, 4000); return; }
+      const r = g.jump(ME, s.id); if (!r.ok) { hint(r.why, 3000); return; } closeGal(); hint(`Jumping to ${s.name}…`, 3000); return; }
+    galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: s.id, explore: true } }); $('start').hidden = true; g.begin(); running = true; updateTop(); updateSkills();
+    hint(`${s.name}: ${s.heart ? 'the Heart' : s.zone === 'core' ? 'in the core' : 'a ' + s.zone + ' system'}`); });
+  // a tap on the minimap goes back to the system you are in
+  $('minimap').addEventListener('pointerdown', (e) => { if (galView.isOpen) { e.stopPropagation(); closeGal(); } }, true);
+  // online: you are where the server says (onStart), seen from your own arm
+  galaxyIn = (n) => {
+    if (n.gal.seed !== galaxy.seed) hint(`The server plays galaxy ${n.gal.seed}, this page shows ${galaxy.seed}`, 4000);
+    galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galView.setKnown(n.found); galView.setOpened(n.opened); galHere = n.sys;
+    if (galView.isOpen) closeGal();
+    const s = galaxy.systems[n.sys]; if (s) hint(`${s.name}: ${s.heart ? 'the Heart' : s.zone === 'core' ? 'in the core' : 'a ' + s.zone + ' system'}`, 3000);
+  };
+  // the connection, quietly (Phex: a pill "Can't reach the server" every 2 s "needs a better solution"): while it
+  // waits a dotted amber ring turns round 🌌 and the galaxy map says how long; you play your home offline meanwhile
+  // and go online by yourself when the server answers (choice: what you did offline stays offline)
+  galStatus = (st) => {
+    const wait = st.state !== 'online';
+    if (wait) b.dataset.net = 'wait'; else delete b.dataset.net;
+    galView.status(wait ? () => { const s = Math.floor((performance.now() - st.since) / 1000), t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      return s < 120 ? `Offline · waking the galaxy server · ${t}` : `Offline · the galaxy server does not answer, still trying · ${t}`; } : null);
+    b.title = wait ? 'Offline: the galaxy server is waking up. Tap for the galaxy' : galView.isOpen ? 'Back to your system' : 'The galaxy: 400 systems on four arms';
+  };
+  galHere = galView.home; galView.version(verText); openGal();
+  if (SERVER) { autoGalaxy = true; setTimeout(openNet, 400); }   // a moment for a test page to put its made-up socket in
+  // you start in your home system, playing: the start screen would cover 🌌 (Phex: "i cant hit the galaxy button")
+  if (!$('start').hidden) { newGame(galaxy.systems[galHere].seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: galHere, explore: true } }); $('start').hidden = true; g.begin(); running = true; }
+}
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = {
+  window.__lms = { gauges, hud, hudAudit, hint,
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
@@ -1354,6 +1595,12 @@ if (TEST) {
     refresh() { updateSide(); updateSkills(); updateTop(); updateAsks(); },
     boostFleets,
     newGame,
+    get game() { return g; },
+    get seedNow() { return seedNow; },
+    get galaxy() { return galaxy; },
+    get galView() { return galView; },
+    get galHere() { return galHere; },
+    versionLine, showVersion,
   };
 }
 requestAnimationFrame(loop);
