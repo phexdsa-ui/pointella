@@ -47,10 +47,20 @@ is not quoted is a **choice**.
   width. also not each time the same map". So the band is **2 to 4 lanes
   wide**, and every match draws a new map.
 - **choice**, lanes: the band is split into **lanes** by ridges of rocks
-  (the sand rocks of Battle). A ridge has a gap at every anchor column, so
-  fleets change lanes at anchors. Each match draws 2, 3 or 4 lanes (any team
+  (the sand rocks of Battle). Each match draws 2, 3 or 4 lanes (any team
   size); the band's height follows the lane count, its length the team
   size. Anchors = 5 columns × lanes (10, 15 or 20).
+- **Phex**: "guess crossing lanes counts as full length back to the last
+  crossing and forth. we may need some forks though. not many and just 2
+  way". So the ridges are **closed**: a lane is its own way, and to change
+  lanes you go back to the last crossing and forward again in the other lane.
+- **choice**, crossings (my reading of "forks"): lanes meet only at the HQ
+  section (every lane starts there) and at a few **forks**. A fork is a gap
+  in one ridge, so it always joins **two** neighbouring lanes, never three.
+  Each half of the map gets **1 or 2 forks** (drawn per match, mirrored),
+  never in the rift's section, and never two forks in the same ridge side
+  by side. Ships, bots, linking and teleport times all go by this way along
+  the lanes, never through a ridge.
 - **choice**, the rift: a tear of lilac and rose dots from top to bottom.
   It is a wall (fleets path round it like rocks) except at the **bridges**,
   one a lane, each with an anchor on it. Crossing the rift means going over
@@ -69,9 +79,9 @@ is not quoted is a **choice**.
   the same:
   - the lane count (2, 3 or 4) and how wide each lane is (a lane may be
     half as wide again as its neighbour);
-  - the ridges: how they wind, how thick, where a ridge is broken by an
-    extra gap between columns, and now and then a short third ridge that
-    splits a lane round an island of rock;
+  - the ridges: how they wind and how thick, where the forks are (above),
+    and now and then a short third ridge that splits a lane round an island
+    of rock (it joins again behind it, so it is no fork);
   - where each anchor sits in its column (shifted along the lane and up or
     down, never into a ridge), and the column spacing (sections 12% to 20%
     of the length);
@@ -103,8 +113,8 @@ is not quoted is a **choice**.
   take anchors, as Phex said).
 - **choice, open (the main question for Phex)**: **linked anchors.** An
   anchor counts for you while it is **linked**: joined to your HQ through
-  anchors you hold (the one before it in the lane, or the one beside it in
-  the same column). You may take any anchor, linked or not, but a **cut off**
+  anchors you hold, along the lanes (the one before it in its lane, or
+  across a fork, never through a ridge). You may take any anchor, linked or not, but a **cut off**
   one (a deep raid) gives no teleport and does not grow (below) until the line reaches
   it again. That keeps the fight linear (a front line moving across), and a
   raid still cuts the enemy's line behind it. The other way would be "any
@@ -123,8 +133,12 @@ is not quoted is a **choice**.
 - **Phex**: "teleportations must take time as of the rift disturbances.
   they are visualised with a wormhole with countets and the stations
   materialising (animated at start and origin at the same time)".
-- **choice**, how long: **6 s, plus 1 s for every 1,000 of distance**, at
+- **choice**, how long: **6 s, plus 1 s for every 1,000 of the way**, at
   most 20 s (about 8 s to the next column, 15 s from the HQ to the rift).
+  **Phex**: the way is counted along the lanes, so a jump into another lane
+  counts back to the last crossing (a fork or the HQ) and forward again: a
+  jump straight across a ridge can take longer than one far down your own
+  lane (the 20 s cap still holds, **choice**).
   Through the rift's own section, +50% (the disturbance is strongest there).
 - **choice**, what you see: at the start a wormhole opens under the
   mothership and a second one at the landing spot, **both at once**. The
@@ -281,6 +295,7 @@ for the strip, and a long bot run on Phex's PC (bots finish a match).
 - Linked anchors (front line) or any anchor counts.
 - Anchor levels: when they come, what each gives, the 60 s fast retake.
 - Map variety: what is drawn each match (above), mirrored left to right.
+- Forks: 1 or 2 a half, each joining two lanes; lanes also meet at the HQ.
 - Teleport: travel times, being hit at both ends, landing on a lost anchor.
 - The numbers: 12 s an anchor, 60 s the HQ, 60 s teleport recharge, 20 min,
   team sizes 5 / 10 / 25 (or up to 100 like Battle).
