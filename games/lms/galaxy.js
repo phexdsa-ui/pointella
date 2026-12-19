@@ -10,7 +10,8 @@
 // gate past the Warden line. Each battle zone has a landing in the core, over the gravity rift.
 //
 //   const gal = buildGalaxy(seed)   the same seed gives the same galaxy, on every engine
-//   gal.systems[i]                  { id, x, y, r, zone, arm, front, name, star, layout, special, seed, landing, heart, prize }
+//   gal.systems[i]                  { id, x, y, r, zone, arm, front, door, name, star, layout, special, seed, landing, heart, prize }
+//                                   door: the island whose direct way in ends at this landing
 //                                   arm: the island's team (rim, outer), else -1; front: the battle zone's number
 //                                   (between islands front and front + 1), for its systems and its landing
 //   gal.lanes                       [[i, j], ...], i < j: the jump lanes
@@ -18,13 +19,15 @@
 //   gal.homes[team]                 each team's home system: the far end of its own island
 //   gal.path(a, b)                  the fewest lanes from a to b (a list of ids), or null
 //   gal.layout                      LAYOUT: which layout this is (sealed copies of another are not taken)
+//   gal.islands[k]                  { ids, gates: [towards battle zone k, towards battle zone k - 1, the tip: the direct way in] }
+//   gal.shapes                      { island, front, core }: the lumpy outlines (shapeAt), the map draws the borders along them
 //
 // Positions are in galaxy units: the edge is 1. Only + x / and sqrt are used (and sin, cos
 // from system.js, made of + and x): the same bits on the server's Node and on a phone.
 
 import { sin, cos, TAU } from './system.js';
 
-export const LAYOUT = 2;   // 1: four spiral arms (PR 206), 2: four islands and a battle ring
+export const LAYOUT = 3;   // 1: four spiral arms (PR 206), 2: four islands and a battle ring, 3: the same, scattered, with a direct way in
 
 // The zones (choice, Phex: "yes" to the numbers, 2026-12-17; their places since the islands)
 export const ZONES = Object.freeze([
@@ -41,13 +44,38 @@ export const BARRIERS = Object.freeze([
 ]);
 export const ARMS = 4;   // teams: one island each
 export const SIZE = ZONES.reduce((n, z) => n + z.n, 0);   // 400
-// where things lie (choice): island centres on the diagonals, battle zones between them, the core in the middle
+// where things lie (choice): island centres on the diagonals, battle zones between them, the core in the middle.
+// size: the farthest a system lies from the centre; the shapes (gal.shapes) are lumpy and thin out at the edge
+// (Phex: "the circles look dumb. a bit of a natural scattering")
 export const ISLAND = Object.freeze({ r: 0.66, size: 0.26 });
 export const FRONT = Object.freeze({ r: 0.56, size: 0.12 });
 export const CORE = Object.freeze({ size: 0.17, landing: 0.16 });
 export const islandAngle = (k) => TAU / 8 + k * TAU / ARMS;
 export const frontAngle = (k) => islandAngle(k) + TAU / 8;   // between island k and island k + 1
 const at = (a, r) => [cos(a) * r, sin(a) * r];
+// a battle zone is drawn out along the line between its two islands (choice)
+export const FRONT_STRETCH = Object.freeze({ x: 0.8, y: 1.3 });
+// a lumpy outline: SHAPE_N radii (share of the size, the largest 1) round the centre, from angle 0 (towards the middle)
+export const SHAPE_N = 48;
+// an angle from + x / and sqrt only (Math.atan2 may differ in its last bits between engines; the galaxy must not)
+export function atan2d(y, x) {
+  const ax = Math.abs(x), ay = Math.abs(y); if (ax === 0 && ay === 0) return 0;
+  const sw = ay > ax, t = sw ? ax / ay : ay / ax, t2 = t * t;
+  let a = t * (0.99997726 + t2 * (-0.33262347 + t2 * (0.19354346 + t2 * (-0.11643287 + t2 * (0.05265332 + t2 * -0.0117212)))));
+  if (sw) a = TAU / 4 - a; if (x < 0) a = TAU / 2 - a; return y < 0 ? -a : a;
+}
+const ISLAND_LUMPS = [[2, 0.16], [3, 0.11], [5, 0.07], [7, 0.04]], CORE_LUMPS = [[4, 0.12], [8, 0.06], [12, 0.035]];   // the core's: the same in its four quarters
+function makeShape(rand, lumps = 1, harm = ISLAND_LUMPS) {
+  const h = harm.map(([n, a]) => [n, a * lumps * (0.6 + 0.8 * rand()), rand() * TAU]);
+  const r = []; for (let i = 0; i < SHAPE_N; i++) { const a = i / SHAPE_N * TAU; r.push(1 + h.reduce((v, [n, amp, ph]) => v + amp * sin(n * a + ph), 0)); }
+  const top = Math.max(...r); return r.map((v) => v / top);
+}
+// the outline's radius (share of the size) at angle a, between the samples
+export function shapeAt(shape, a) {
+  let u = (a / TAU) % 1; if (u < 0) u += 1; u *= SHAPE_N; if (u >= SHAPE_N) u = 0;
+  const i = Math.floor(u) % SHAPE_N, j = (i + 1) % SHAPE_N, f = u - Math.floor(u);
+  return shape[i] * (1 - f) + shape[j] * f;
+}
 export const islandAt = (k) => at(islandAngle(k), ISLAND.r);
 export const frontAt = (k) => at(frontAngle(k), FRONT.r);
 
@@ -106,7 +134,7 @@ export const armAngle = (k, r) => k * TAU / ARMS + 4.2 * r + 2.2 * r * r;
 
 // lanes inside a group of points: the shortest that keep it in one piece, then short ones and enough
 // that every point has two (at most four); ok(i, j) may forbid some
-function web(pts, ok = () => true) {
+function web(pts, ok = () => true, cap = () => 4) {
   const d2 = (a, b) => (pts[a].x - pts[b].x) ** 2 + (pts[a].y - pts[b].y) ** 2, n = pts.length, cand = [];
   for (let i = 0; i < n; i++) {
     const near = [...Array(n).keys()].filter((j) => j !== i && ok(i, j)).sort((p, q) => d2(i, p) - d2(i, q) || p - q).slice(0, 6);
@@ -117,14 +145,15 @@ function web(pts, ok = () => true) {
   const out = [], has = new Set(), deg = Array(n).fill(0);
   const lane = (i, j) => { const key = i * 1000 + j; if (has.has(key)) return; has.add(key); out.push([i, j]); deg[i]++; deg[j]++; };
   for (const [i, j] of cand) if (root(i) !== root(j)) { up[root(i)] = root(j); lane(i, j); }
-  for (const [i, j, d] of cand) if ((deg[i] < 2 || deg[j] < 2 || d < 0.055 * 0.055) && deg[i] < 4 && deg[j] < 4) lane(i, j);
+  for (const [i, j, d] of cand) if ((deg[i] < 2 || deg[j] < 2 || d < 0.055 * 0.055) && deg[i] < cap(i) && deg[j] < cap(j)) lane(i, j);
   return out;
 }
-// points scattered in a disc of radius r (keep(x, y) may cut it), at least gap apart
+// points scattered in a disc of radius r (keep(x, y) may cut it), at least gap apart; thicker in the middle
+// (choice: distance r x rand^0.625, a plain disc would be 0.5)
 function scatter(rand, n, r, gap, fixed = [], keep = () => true) {
   const pts = [...fixed];
   for (let i = 0; pts.length < fixed.length + n; i++) {
-    const a = rand() * TAU, d = Math.sqrt(rand()) * r, x = cos(a) * d, y = sin(a) * d, g = i < 20000 ? gap : gap * 0.6;
+    const a = rand() * TAU, u = rand(), d = Math.sqrt(u) * Math.sqrt(Math.sqrt(Math.sqrt(u))) * r, x = cos(a) * d, y = sin(a) * d, g = i < 20000 ? gap : i < 60000 ? gap * 0.8 : gap * 0.6;
     if (keep(x, y) && pts.every((p) => (p.x - x) ** 2 + (p.y - y) ** 2 >= g * g)) pts.push({ x, y });
   }
   return pts;
@@ -139,32 +168,76 @@ export function buildGalaxy(seed = 1) {
     return { star, layout, special: !plain && rand() < SPECIAL_ODDS[zi(z)] ? pick(SPECIALS, zi(z), rand) : null }; };
   // one island, made once in its own frame (+x towards the middle), then turned for each team: the same for all four
   // (choice: its home at the far end, the veil across its middle, a gate towards each battle zone)
+  const shapes = { island: makeShape(rand), front: makeShape(rand, 0.8), core: makeShape(rand, 1, CORE_LUMPS) };
+  const inShape = (sh, x, y, m = 1) => { const d = Math.sqrt(x * x + y * y); return d <= m * shapeAt(sh, atan2d(y, x)); };
   const IS = ISLAND.size, ia = islandAngle(0), [icx, icy] = islandAt(0);
   const local = (x, y, a, cx0, cy0) => { const c = cos(a + TAU / 2), s0 = sin(a + TAU / 2); return [(x - cx0) * c + (y - cy0) * s0, -(x - cx0) * s0 + (y - cy0) * c]; };
-  const gateDir = [frontAt(0), frontAt(ARMS - 1)].map(([fx, fy]) => { const [x, y] = local(fx, fy, ia, icx, icy), l = Math.sqrt(x * x + y * y); return [x / l * IS * 0.86, y / l * IS * 0.86]; });
-  const fixed = [{ x: -IS * 0.84, y: 0, zone: 'rim', home: true }, ...gateDir.map(([x, y], g) => ({ x, y, zone: 'outer', gate: g }))];
+  const gateDir = [frontAt(0), frontAt(ARMS - 1)].map(([fx, fy]) => { const [x, y] = local(fx, fy, ia, icx, icy), l = Math.sqrt(x * x + y * y); const e = 0.86 * shapeAt(shapes.island, atan2d(y, x)); return [x / l * IS * e, y / l * IS * e]; });
+  // gates 0 and 1 towards the battle zones, gate 2 at the tip: the direct way into the core (Phex: "also a direct
+  // entry to the center would be nice")
+  const tip = 0.86 * shapeAt(shapes.island, 0), back = 0.84 * shapeAt(shapes.island, TAU / 2);
+  const fixed = [{ x: -IS * back, y: 0, zone: 'rim', home: true }, ...gateDir.map(([x, y], g) => ({ x, y, zone: 'outer', gate: g })), { x: IS * tip, y: 0, zone: 'outer', gate: 2 }];
+  const inIsl = (x, y) => inShape(shapes.island, x / IS, y / IS, 0.97);
   let isl = scatter(rand, 0, IS, 0.042, fixed);
-  isl = scatter(rand, 30 - 1, IS * 0.97, 0.042, isl, (x) => x < -0.012);   // the home side
-  isl = scatter(rand, 35 - 2, IS * 0.97, 0.042, isl, (x) => x > 0.012);    // the gate side
+  isl = scatter(rand, 30 - 1, IS, 0.042, isl, (x, y) => x < -0.012 && inIsl(x, y));   // the home side
+  isl = scatter(rand, 35 - 3, IS, 0.042, isl, (x, y) => x > 0.012 && inIsl(x, y));    // the gate side
   for (const p of isl) { p.zone ??= p.x < 0 ? 'rim' : 'outer'; Object.assign(p, looks(p.zone, p.home)); }
   const islWeb = web(isl);
   // one battle zone, the same way (+x towards the middle): two prize systems (choice), a lane end towards each island
   const FS = FRONT.size, fa = frontAngle(0), [fcx, fcy] = frontAt(0);
-  const ends = [islandAt(0), islandAt(1), [0, 0]].map(([x, y]) => { const [u, v] = local(x, y, fa, fcx, fcy), l = Math.sqrt(u * u + v * v); return [u / l * FS * 0.85, v / l * FS * 0.85]; });
-  let fr = scatter(rand, 25 - 3, FS, 0.034, ends.map(([x, y], e) => ({ x, y, end: e })));
+  const FX = FS * FRONT_STRETCH.x, FY = FS * FRONT_STRETCH.y, inFr = (x, y, m = 1) => inShape(shapes.front, x / FX, y / FY, m);
+  const ends = [islandAt(0), islandAt(1), [0, 0]].map(([x, y]) => { const [u, v] = local(x, y, fa, fcx, fcy), l = Math.sqrt(u * u + v * v), ux = u / l, uy = v / l;
+    let m = 0; while (inFr(ux * (m + 0.002), uy * (m + 0.002), 0.85)) m += 0.002; return [ux * m, uy * m]; });
+  let fr = scatter(rand, 25 - 3, Math.max(FX, FY), 0.034, ends.map(([x, y], e) => ({ x, y, end: e })), (x, y) => inFr(x, y, 0.97));
   for (const p of fr) Object.assign(p, looks('inner', false));
   { const mid = fr.map((p, i) => [p.x * p.x + p.y * p.y, i]).filter(([, i]) => fr[i].end === undefined).sort((p, q) => p[0] - q[0]);
     fr[mid[0][1]].prize = true; fr[mid[mid.length - 1][1]].prize = true; fr[mid[0][1]].special = null; fr[mid[mid.length - 1][1]].special = null; }
   const frWeb = web(fr);
   const place = (p, a, cx0, cy0) => { const c = cos(a + TAU / 2), s0 = sin(a + TAU / 2); return [cx0 + p.x * c - p.y * s0, cy0 + p.x * s0 + p.y * c]; };
-  // the core: the Heart in the middle, a landing towards each battle zone, the ruin field between
+  // the core: the Heart in the middle, a landing towards each battle zone and one towards each island (the direct
+  // way in), the ruin field between
   add({ x: 0, y: 0, zone: 'core', heart: true, name: 'The Heart', star: 'hole', layout: 'rubble', special: null });
-  const landings = [];
-  for (let k = 0; k < ARMS; k++) { const [x, y] = at(frontAngle(k), CORE.landing); landings.push(add({ x, y, zone: 'core', front: k, landing: true, ...looks('core', true) })); }
-  const field = scatter(rand, 35, CORE.size - 0.02, 0.026, [{ x: 0, y: 0 }, ...landings.map((l) => ({ x: l.x, y: l.y }))], (x, y) => x * x + y * y > 0.035 * 0.035).slice(5);
-  for (const p of field) add({ x: p.x, y: p.y, zone: 'core', ...looks('core', false) });
-  const core = systems.slice();
-  for (const [i, j] of web(core, (i, j) => !((core[i].heart && core[j].landing) || (core[j].heart && core[i].landing)))) lane(core[i].id, core[j].id);
+  // the core is built as one quarter (a door, a landing, 7 ruin systems), turned four times: every team is as many
+  // lanes from the Heart as the others. Three more ruin systems sit on lanes between two systems equally far from
+  // the Heart (no way gets shorter). Turned by a quarter exactly: (x, y) -> (-y, x)
+  const CS = CORE.size, rot = (p, k) => { let x = p.x, y = p.y; for (let i = 0; i < k; i++) [x, y] = [-y, x]; return { x, y }; };
+  const lr = Math.min(CORE.landing, CS * 0.9 * Math.min(shapeAt(shapes.core, frontAngle(0)), shapeAt(shapes.core, islandAngle(0))));
+  const [dx, dy] = at(islandAngle(0), lr), [lx, ly] = at(frontAngle(0), lr);
+  const e0 = at(islandAngle(0) - TAU / 16, 1), e1 = at(islandAngle(0) + TAU * 3 / 16, 1), M = 0.013;   // quarter 0's wedge, kept M from its edges
+  const inWedge = (x, y) => e0[0] * y - e0[1] * x >= M && x * e1[1] - y * e1[0] >= M;
+  const Q = scatter(rand, 7, CS, 0.026, [{ x: 0, y: 0 }, { x: dx, y: dy }, { x: lx, y: ly }],
+    (x, y) => x * x + y * y > 0.035 * 0.035 && inWedge(x, y) && inShape(shapes.core, x / CS, y / CS, 0.95));
+  const qWeb = web(Q, (i, j) => !((i === 0 && j <= 2) || (j === 0 && i <= 2)), (i) => (i === 0 ? 1 : i === 2 ? 3 : 4));   // one lane to the Heart a quarter; a battle zone's landing has two more outside
+  const idOf = (k, i) => (i === 0 ? 0 : i === 2 ? 1 + k : i === 1 ? 5 + k : 9 + k * 7 + (i - 3));
+  const landings = [], doors = [];
+  for (let k = 0; k < ARMS; k++) { const p = rot(Q[2], k); landings.push(add({ x: p.x, y: p.y, zone: 'core', front: k, landing: true, ...looks('core', true) })); }
+  for (let k = 0; k < ARMS; k++) { const p = rot(Q[1], k); doors.push(add({ x: p.x, y: p.y, zone: 'core', door: k, landing: true, ...looks('core', true) })); }
+  const fieldLooks = Q.slice(3).map(() => looks('core', false));
+  for (let k = 0; k < ARMS; k++) for (let i = 3; i < Q.length; i++) { const p = rot(Q[i], k); add({ x: p.x, y: p.y, zone: 'core', ...fieldLooks[i - 3] }); }
+  for (let k = 0; k < ARMS; k++) for (const [i, j] of qWeb) lane(idOf(k, i), idOf(k, j));
+  // between neighbouring quarters: the shortest lane from a ruin system of one to one of the next
+  { const qd = Q.map(() => 0); for (const [i, j] of qWeb) { qd[i]++; qd[j]++; }
+    let best = null; for (let i = 3; i < Q.length; i++) for (let j = 3; j < Q.length; j++) { if (qd[i] >= 4 || qd[j] >= 4) continue; const b = rot(Q[j], 1), d = (Q[i].x - b.x) ** 2 + (Q[i].y - b.y) ** 2; if (!best || d < best[2]) best = [i, j, d]; }
+    for (let k = 0; k < ARMS; k++) lane(idOf(k, best[0]), idOf((k + 1) % ARMS, best[1])); }
+  { const n = systems.length, nb = systems.map(() => []); for (const [i, j] of lanes) { nb[i].push(j); nb[j].push(i); }
+    const d = Array(n).fill(-1), q = [0]; d[0] = 0; while (q.length) { const i = q.shift(); for (const j of nb[i]) if (d[j] < 0) { d[j] = d[i] + 1; q.push(j); } }
+    const cand = lanes.filter(([i, j]) => i >= 9 && j >= 9 && d[i] === d[j]).map(([i, j]) => [i, j, (systems[i].x - systems[j].x) ** 2 + (systems[i].y - systems[j].y) ** 2]).sort((p, q) => q[2] - p[2] || p[0] - q[0]);
+    let extra = 0;
+    for (const [i, j] of cand) {
+      if (extra >= 3) break;
+      const a = systems[i], b = systems[j], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, l = Math.sqrt(mx * mx + my * my) || 1;
+      if (nb[i].length >= 4 || nb[j].length >= 4) continue;
+      for (const off of [0.03, -0.03, 0.02, -0.02]) {
+        const x = mx + mx / l * off, y = my + my / l * off;
+        if (!inShape(shapes.core, x / CS, y / CS, 0.95) || systems.some((s) => (s.x - x) ** 2 + (s.y - y) ** 2 < 0.022 * 0.022)) continue;
+        const e = add({ x, y, zone: 'core', ...looks('core', false) }); lane(e.id, i); lane(e.id, j); nb[i].push(e.id); nb[j].push(e.id); extra++; break;
+      }
+    }
+    if (extra < 3) for (let i = 9; extra < 3; i += 7) {   // seldom: next to a ruin system, on its own lane
+      const a = systems[i], b = systems[nb[i].find((j) => j >= 9 && d[j] === d[i]) ?? nb[i][0]], x = a.x * 0.85 + b.x * 0.15 + 0.015, y = a.y * 0.85 + b.y * 0.15 - 0.015;
+      const e = add({ x, y, zone: 'core', ...looks('core', false) }); lane(e.id, a.id); lane(e.id, b.id); extra++;
+    }
+  }
   // the islands, then the battle zones
   const islands = [], fronts = [], homes = [];
   for (let k = 0; k < ARMS; k++) {
@@ -172,7 +245,8 @@ export function buildGalaxy(seed = 1) {
     const ids = isl.map((p) => { const [x, y] = place(p, a, cx0, cy0); return add({ x, y, zone: p.zone, arm: k, star: p.star, layout: p.layout, special: p.special }).id; });
     for (const [i, j] of islWeb) lane(ids[i], ids[j]);
     homes.push(ids[isl.findIndex((p) => p.home)]); systems[homes[k]].home = k;
-    islands.push({ ids, gates: [ids[isl.findIndex((p) => p.gate === 0)], ids[isl.findIndex((p) => p.gate === 1)]] });
+    islands.push({ ids, gates: [0, 1, 2].map((g) => ids[isl.findIndex((p) => p.gate === g)]) });
+    lane(islands[k].gates[2], doors[k].id);   // the direct way in: past the Warden at the tip, to its own landing
   }
   for (let k = 0; k < ARMS; k++) {
     const a = frontAngle(k), [cx0, cy0] = frontAt(k);
@@ -192,5 +266,5 @@ export function buildGalaxy(seed = 1) {
   const path = (a, b) => { const from = new Map([[a, -1]]), q = [a];
     while (q.length) { const i = q.shift(); if (i === b) { const p = []; for (let k = b; k !== -1; k = from.get(k)) p.unshift(k); return p; } for (const j of near[i]) if (!from.has(j)) { from.set(j, i); q.push(j); } }
     return null; };
-  return { seed, layout: LAYOUT, systems, lanes, near, homes, path, islands, fronts };
+  return { seed, layout: LAYOUT, systems, lanes, near, homes, path, islands, fronts, shapes };
 }

@@ -33,14 +33,14 @@ const gal = buildGalaxy(1);
 const world = (s) => createGame({ seed: s.seed, teamSize: 10, mode: 'chill', galaxy: { gal, here: s.id } });
 const run = (g, s) => { for (let i = 0; i < Math.round(s / 0.05); i++) g.step(0.05); };
 const rich = (p) => Object.assign(p, { ore: 1e4, ice: 1e4, gas: 1e4, energy: 1e4, crystal: 1e3, antimatter: 1e3 });
-const landing = gal.systems.find((s) => s.landing);
+const landing = gal.systems.find((s) => s.landing && s.front !== undefined);   // a battle zone's landing
 const ofKind = (k) => gal.systems.find((s) => !s.landing && ruinsOf(gal, s.id).includes(k));
 
 try {
   section('the ruins (ancients.js)');
   check('RULES_VERSION is 16 or later (the core\'s ancient structures)', RULES_VERSION >= 16);
   const n = {}; for (const s of gal.systems) for (const k of ruinsOf(gal, s.id)) n[k] = (n[k] ?? 0) + 1;
-  check('the plan\'s ruins: 4 ancient gates, 4 forges, 3 beacons, 10 bastions (one at each landing, 6 in the field)', n.gateway === 4 && n.forge === 4 && n.beacon === 3 && n.bastion === 10, JSON.stringify(n));
+  check('the plan\'s ruins: 8 ancient gates, 4 forges, 3 beacons, 14 bastions (one at each of the 8 landings, 6 in the field)', n.gateway === 8 && n.forge === 4 && n.beacon === 3 && n.bastion === 14, JSON.stringify(n));
   check('every landing holds an ancient gate and a bastion', gal.systems.filter((s) => s.landing).every((s) => ruinsOf(gal, s.id).join() === 'gateway,bastion'));
   check('ruins only in the core, none at the Heart (it comes with the vault)', gal.systems.every((s) => s.zone === 'core' || !ruinsOf(gal, s.id).length) && !ruinsOf(gal, gal.systems.find((s) => s.heart).id).length);
   check('the same galaxy, the same ruins', JSON.stringify(gal.systems.map((s) => ruinsOf(gal, s.id))) === JSON.stringify(buildGalaxy(1).systems.map((s) => ruinsOf(gal, s.id))));
