@@ -1,9 +1,13 @@
 # Pointella icons: the one list
 
 **Phex** (2026-12-19): "some icons are seriously colorless and simple. we
-need a global list of all". This page is that list: every icon a control
-shows, by key, with its colours and what it is for. Draw from it; don't put
-an emoji or a one-colour glyph on a control.
+need a global list of all", then "game only. but it needs also icons in
+texts, tabs, ... to be consistant" and "resources got a color + icon. that
+should also match all texts". This page is that list for **the game (Last
+Man Standing) only**: every icon it shows, on controls, tabs and in text, by
+key, with its colours and what it is for. Draw from it; don't put an emoji
+or a one-colour glyph anywhere in the game. The floater, dice table and
+mini-games keep their own icons.
 
 Live list (turns, with the moving ones moving): the "Pointella icon list"
 draft in Phex's claude.ai artifacts. Picture:
@@ -22,16 +26,25 @@ draft in Phex's claude.ai artifacts. Picture:
 - **Same meaning, same colour.** Resources keep the game's resource colours
   (ore amber, ice sky, gas lilac, energy coral, crystal mint, antimatter rose).
   Danger is rose / bad red, repair and help mint, the team its team colour.
-- **No emoji in controls.** Emoji stay in chat, news and text. Where a page
-  shows words (a sideboard, a description), an icon can stand before its word
-  in the same colour ("24 ORE").
+- **No emoji or glyphs, in controls or in text.** The guide, the help, chat
+  lines, the hint, the galaxy board and the sideboard use the same icons,
+  drawn inline at about 1.3 times the text's height, sitting on its line.
+  A thing that has an icon shows it before its name (a drill, a gate, the
+  pirates). Emoji people type in chat stay as they are.
+- **Resources: icon and colour, everywhere.** Every ore, ice, gas, energy,
+  crystal and antimatter in any text is its icon plus the number (and the
+  word where the text is a description) in its resource colour: "2.4 ore"
+  in amber with the ore icon, also in the guide, chat lines and the hint.
+- **Tabs carry an icon.** Every tab (menu tabs, chat tabs, Mine / Team, the
+  picker) shows its icon; the word only where it fits, a count of new lines
+  in a small box.
 - **Moving icons** (marked in the list) move only while on screen and stop
   with reduced motion.
 
 ## The list
 
-84 icons in seven groups, from Last Man Standing first (its HUD, rings, the
-galaxy and the 🏗 page). "Was" says what a control showed before: an emoji,
+116 icons, game only (the HUD, rings, the galaxy and its board, the 🏗 page,
+the menu, the guide and the chat). "Was" says what a control showed before: an emoji,
 a plain glyph, grey, or one pale colour. All are a **draft for Phex**;
 nothing in the game uses the new drawings yet.
 
@@ -156,6 +169,53 @@ nothing in the game uses the new drawings yet.
 | `wait` | Wait | amber, coral, ink | ⏳ | ⏳ emoji |
 | `ok` | Done | mint, ink | ✓ | ✓ glyph |
 
+### Bonuses
+
+| Key | Icon | Colours | Used for | Was |
+|---|---|---|---|---|
+| `heal` | Repair bonus | rose, ink | ♥ hull +80 | ♥ glyph |
+| `recharge` | Recharge | sky, amber | ↻ skills ready | ↻ glyph |
+| `overcharge` | Overcharge | coral, amber | ✦ hits 1.5x | ✦ glyph (same as treasures) |
+| `modifier` | Second modifier | lilac, mint | ✧ a flagship for 90 s | ✧ glyph |
+| `shift` | Shifter | sky, coral | ⇄ flagship | ⇄ glyph |
+| `pierce` | Piercer | amber, steel, ink | ➹ flagship | ➹ glyph |
+| `guard` | Bulwark | steel, mint, ink | ⬣ flagship | ⬣ glyph |
+| `jam` | Jammer | lilac, rose | ≋ flagship | ≋ glyph |
+| `burst` | Burster | coral, amber, ink | ✺ flagship | ✺ glyph |
+| `host` | Host | amber, rose, coral | ★ who made the match | ★ glyph |
+
+### Places
+
+| Key | Icon | Colours | Used for | Was |
+|---|---|---|---|---|
+| `monster` | Monster | rose, ink, amber | a lair guard, a boss |  |
+| `pirates` | Pirates | coral, ink, bad | raids |  |
+| `danger` | Danger | amber, rose | how hard a zone is |  |
+| `planet` | Planet | sky, amber, ink | planets of a system |  |
+| `belt` | Belt | steel, amber | an asteroid belt |  |
+| `nebula` | Nebula | lilac, rose | a cloud in a system |  |
+| `ruin` | Ruin | lilac, amber | an ancient ruin |  |
+| `gate` | Veil gate | sky, ink | a wall to cross inward |  |
+| `warden` | Warden gate | amber, rose, ink | its watcher |  |
+| `rift` | Rift | rose, lilac | the way into the core |  |
+| `zone` | Zone | peri, lilac, rose | rim, outer, inner, core |  |
+| `unknown` | Not found yet | steel, ink | a system no one saw | grey dots |
+| `online` | Online | sky, mint | the galaxy server |  |
+| `offline` | Offline | amber, bad | waking the server | dotted ring only |
+
+### Menu tabs
+
+| Key | Icon | Colours | Used for | Was |
+|---|---|---|---|---|
+| `setup` | Setup | steel, dot, ink | the menu tab | word only |
+| `play` | How to play | amber, ink, coral | the menu tab | word only |
+| `helpq` | Help | dot, ink | the menu tab, ? | ? glyph |
+| `guide` | Guide | lilac, amber, rose, ink | the menu tab | word only |
+| `chat` | Chat | dot, ink | open the chat | word only |
+| `match` | Match chat | peri, amber | the Match tab: everyone | word only |
+| `say` | Send a line | dot, ink | Send in the chat | word only |
+| `unread` | New lines | rose, ink | a count on a tab |  |
+
 ### You
 
 | Key | Icon | Colours | Used for | Was |
@@ -164,9 +224,12 @@ nothing in the game uses the new drawings yet.
 | `pick` | A picture from the phone | lilac, mint, amber | 🖼 | 🖼 emoji |
 | `nopic` | No picture | peri, coral |  | grey |
 
-## Still to add
+## Still to build
 
-The floater and singer rings (about 70 emoji), the dice table (about 40) and
-the mini-games (about 60) still use emoji or glyphs; they join this list
-group by group. Then the drawing code moves from `games/lms/icons.js` to
-`ui/` so every page draws from it (**choice**, for Phex to confirm).
+The drawings are a draft: in the code only the old one-colour `dotIcon`
+shapes exist. Building it: new parts-based drawing in `games/lms/icons.js`
+(same keys), an inline form for text (`<i data-ic="ore">`), `.pt-tab` /
+`.pt-key`, then every emoji and glyph in `games/lms.html`, `ui.js`,
+`rules.js`, `guide.js`, `build-view.js` and `chat.js` swapped for its key,
+with a test page that fails on an emoji left in the game's controls or texts
+(**choice**, for Phex to confirm).
