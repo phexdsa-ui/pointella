@@ -33,7 +33,8 @@ window and the skills sit at the bottom again:
 
 - **No two parts overlap.** Parts are rounded boxes: a disc is round all the
   way, so discs on an arc may sit by a corner of the frame but not on it.
-  The one allowed overlap: the name pill lies across the frame's foot.
+  The allowed overlaps: the name pill lies across the frame's foot, and a tester's badge
+  ([testers.md](testers.md)) sits on the frame's top left corner.
 - **Everything is on screen.**
 - **Every disc is big enough to tap**: 30 px at least.
 
