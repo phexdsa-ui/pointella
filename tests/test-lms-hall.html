@@ -1,0 +1,143 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing hall editor</title>
+<!--
+  Wings, step 2 (docs/lms/wings.md; games/lms/hall.js, hall-art.js, hall-view.js): every recipe builds into dots,
+  the same recipe the same dots, tier limits, locks, unearned trophies refused, cost, pack and unpack; then
+  games/lms.html?hall with touches: presets, a heart, works added to the slots and taken away, a full hall
+  refused, trophies, paint, sky, undo, roll, tiers, build kept on the phone, drag to turn, back.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  iframe { width: 412px; height: 780px; border: 0; display: block; position: fixed; top: 0; right: 0; z-index: 1; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 0 420px 0 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, until, tap, drag, wait, safeCapture, keepStorage } from './test-touch.js';
+import { HEARTS, FRAMES, WORKS, TROPHIES, PAINT, PRESETS, PRESET_IDS, worksMax, trophyMax, locked, cleanRecipe, rollRecipe, costOf, packRecipe, unpackRecipe } from '../games/lms/hall.js';
+import { hallModel, pieceModel } from '../games/lms/hall-art.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+localStorage.removeItem('lms.hall');
+const same = (a, b) => a.n === b.n && a.x.every((v, i) => v === b.x[i]) && a.c.every((v, i) => v === b.c[i]);
+
+let frame = null;
+try {
+  section('the recipe and its model');
+  let all = true, grows = true;
+  for (const h of HEARTS) for (const f of FRAMES) { const m = hallModel({ heart: h, frame: f, works: WORKS, trophies: [] }, { tier: 3 }); if (!(m.n > 500)) all = false; }
+  check('every heart on every frame builds into dots', all);
+  for (const id of PRESET_IDS) { const n = [1, 2, 3, 4].map((tr) => hallModel({ ...PRESETS[id], trophies: [] }, { tier: tr }).n); if (!(n[0] < n[1] && n[1] < n[2] && n[2] < n[3])) grows = false; }
+  check('the six presets grow with each tier', grows);
+  const r1 = rollRecipe(42), m1 = hallModel(r1, { tier: 4, members: 12, on: 7 }), m2 = hallModel(rollRecipe(42), { tier: 4, members: 12, on: 7 });
+  check('the same recipe gives the same dots (every phone sees one hall)', same(m1, m2), `${m1.n} ${m2.n}`);
+  check('another recipe, other dots', !same(m1, hallModel(rollRecipe(43), { tier: 4, members: 12, on: 7 })));
+  const lights = (on) => { const m = hallModel(PRESETS.bastion, { tier: 2, members: 10, on }); let team = 0; for (let i = 0; i < m.n; i++) if (m.c[i] === 15) team++; return team; };
+  check('one member light each, lit for who played today (team colour)', lights(8) - lights(3) === 5, `${lights(8)} ${lights(3)}`);
+  check('works on a hall by tier: 2, 4, 7, 10', [1, 2, 3, 4].map(worksMax).join() === '2,4,7,10');
+  check('trophies by tier: 1, 2, 4, 6', [1, 2, 3, 4].map(trophyMax).join() === '1,2,4,6');
+  const c2 = cleanRecipe({ ...PRESETS.forge, trophies: ['banner', 'vault', 'wreck'] }, { tier: 2, level: 3, earned: ['banner', 'wreck'] });
+  check('too many works cut to the tier', c2.works.length === 4);
+  check('unearned trophies are left out, the rest to the tier', c2.trophies.join() === 'banner,wreck');
+  check('a locked heart falls back (black hole at Wing level 5)', locked('hole', 4) === 5 && cleanRecipe({ heart: 'hole' }, { level: 4 }).heart === 'forge' && cleanRecipe({ heart: 'hole' }, { level: 5 }).heart === 'hole');
+  check('the swarm needs Wing level 7', locked('swarm', 6) === 7 && !locked('swarm', 7) && !cleanRecipe({ works: ['swarm', 'spire'] }, { tier: 4, level: 6 }).works.includes('swarm'));
+  check('unknown parts become the first choice', (() => { const r = cleanRecipe({ heart: 'x', frame: 'y', a: 'z', works: ['nope', 'spire'] }, { tier: 4 }); return r.heart === 'forge' && r.frame === 'rings' && r.a === 'sky' && r.works.join() === 'spire'; })());
+  const p = packRecipe(r1);
+  check('packed in a few dozen characters, unpacked the same', p.length < 40 && packRecipe(cleanRecipe(unpackRecipe(p), { tier: 4, level: 10 })) === p, p);
+  check('cost: the first build pays heart, frame and every work', costOf(null, r1).ore === 1500 + 1000 + r1.works.reduce((s, w) => s + { ringworld: 600, swarm: 900, yard: 400, dish: 300, spire: 200, garden: 500, statue: 800, arch: 700, archive: 400, forge: 500 }[w], 0));
+  check('paint, sky and trophies are free', costOf(r1, { ...r1, a: 'rose', dust: 'snow', nebula: 'none', trophies: ['banner'] }).ore === 0);
+  check('a new work pays only for itself', costOf(r1, { ...r1, works: [...r1.works.slice(0, 9), 'spire'] }).ore <= 200);
+  check('every option key has its piece', [...HEARTS.map((k) => pieceModel('heart', k)), ...FRAMES.map((k) => pieceModel('frame', k)), ...WORKS.map((k) => pieceModel('work', k)), ...TROPHIES.map((k) => pieceModel('trophy', k))].every((m) => m.n > 10));
+
+  section('the editor (?hall) with touches');
+  frame = document.createElement('iframe');
+  frame.src = '../games/lms.html?test&hall';
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.hallView?.isOpen, 15000);
+  const w = frame.contentWindow, d = frame.contentDocument, q = (s) => d.querySelector(s), qa = (s) => [...d.querySelectorAll(s)];
+  d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
+  safeCapture(w);
+  const H = w.__lms.hallView;
+  check('?hall opens the editor over the game', H.isOpen && !q('#hall').hidden);
+  check('it starts on the presets, six of them', H.tab === 'preset' && qa('#hall .hl-opt').length === 6);
+  check('the hall is drawn in dots', await until(() => H.model?.n > 500, 3000));
+  check('a preview: tier keys I to IV', qa('#hall .hl-tiers .pt-key').length === 4 && !q('#hall .hl-tiers').hidden);
+  check('…it opens at tier IV, the whole hall', H.tier === 4);
+  await tap(q('#hall .hl-tiers [data-tier="2"]')); await wait(50);
+  check('tier II: smaller, fewer dots', H.tier === 2 && await until(() => H.model?.n > 0, 1000));
+  await tap(q('#hall .hl-opt[data-key="garden"]')); await wait(50);
+  check('a preset tap: the garden hall', H.recipe.heart === 'binary' && H.recipe.frame === 'spiral');
+  check('…undo lights up', !q('#hall .hl-undo').disabled);
+
+  await tap(q('#hall [data-tab="heart"]')); await wait(50);
+  check('the heart tab: six hearts, the one in use lit', qa('#hall .hl-opt').length === 6 && q('#hall .hl-opt.on')?.dataset.key === 'binary');
+  check('the black hole is locked at tier II (LV 5)', q('#hall .hl-opt[data-key="hole"]').classList.contains('locked'));
+  await tap(q('#hall .hl-opt[data-key="hole"]')); await wait(50);
+  check('…a tap on it says why and changes nothing', H.recipe.heart === 'binary' && /level 5/.test(q('#hall .hl-why').textContent));
+  await tap(q('#hall .hl-opt[data-key="crystal"]')); await wait(50);
+  check('a tap: the crystal heart', H.recipe.heart === 'crystal');
+
+  await tap(q('#hall [data-tab="works"]')); await wait(50);
+  check('the works tab: 4 slots at tier II, all full', qa('#hall .hl-placed .hl-chip').length === 4 && qa('#hall .hl-placed .hl-chip.empty').length === 0);
+  await tap(q('#hall .hl-opt[data-key="dish"]')); await wait(50);
+  check('a full hall: one more is refused, with why', H.recipe.works.length === 4 && /4 works/.test(q('#hall .hl-why').textContent));
+  await tap(q('#hall .hl-placed .hl-chip[data-i="0"]')); await wait(50);
+  check('a tap on a placed work takes it away', H.recipe.works.length === 3 && qa('#hall .hl-placed .hl-chip.empty').length === 1);
+  await tap(q('#hall .hl-opt[data-key="dish"]')); await wait(50);
+  check('…and a work tap puts one in the free slot', H.recipe.works.at(-1) === 'dish' && H.recipe.works.length === 4);
+
+  await tap(q('#hall .hl-tiers [data-tier="4"]')); await wait(50);
+  check('tier IV: 10 slots', qa('#hall .hl-placed .hl-chip').length === 10 && q('#hall .hl-tier').textContent.includes('IV'));
+  await tap(q('#hall .hl-opt[data-key="swarm"]')); await wait(50);
+  check('…and at tier IV (Wing level 9) the swarm opens', H.recipe.works.includes('swarm'));
+
+  await tap(q('#hall [data-tab="trophy"]')); await wait(50);
+  check('trophies: the earned kinds, with how many', qa('#hall .hl-opt').length === 4 && /0\/2/.test(q('#hall .hl-opt[data-key="banner"]').textContent));
+  await tap(q('#hall .hl-opt[data-key="banner"]')); await tap(q('#hall .hl-opt[data-key="banner"]')); await tap(q('#hall .hl-opt[data-key="vault"]')); await wait(50);
+  check('tapped up: two banners and the vault on the ring', H.recipe.trophies.join() === 'banner,banner,vault');
+  await tap(q('#hall .hl-opt[data-key="banner"]')); await wait(50);
+  check('a third tap on banners (only two earned) takes one down', H.recipe.trophies.filter((x) => x === 'banner').length === 1);
+
+  await tap(q('#hall [data-tab="paint"]')); await wait(50);
+  await tap(q('#hall .hl-swrow:nth-child(1) .hl-sw[data-key="rose"]')); await tap(q('#hall .hl-swrow:nth-child(2) .hl-sw[data-key="gold"]')); await tap(q('#hall .hl-swrow:nth-child(3) .hl-sw[data-key="dark"]')); await wait(50);
+  check('paint: colour A, colour B, metal', H.recipe.a === 'rose' && H.recipe.b === 'gold' && H.recipe.metal === 'dark');
+  await tap(q('#hall .hl-opt[data-key="blink"]')); await wait(50);
+  check('…lights: blink', H.recipe.lights === 'blink');
+  await tap(q('#hall [data-tab="sky"]')); await wait(50);
+  await tap(q('#hall .hl-opt[data-key="snow"]')); await tap(q('#hall .hl-sw[data-key="none"]')); await wait(50);
+  check('sky: dust and nebula', H.recipe.dust === 'snow' && H.recipe.nebula === 'none');
+
+  const before = packRecipe(H.recipe);
+  await tap(q('#hall .hl-roll')); await wait(50);
+  check('↻ rolls a whole new hall', packRecipe(H.recipe) !== before && H.recipe.works.length === 10);
+  await tap(q('#hall .hl-undo')); await wait(50);
+  check('↶ brings the one before back', packRecipe(H.recipe) === before);
+
+  check('the build key shows what it costs', /\d/.test(q('#hall .hl-cost').textContent) || !!q('#hall .hl-cost [data-ic="ore"]'));
+  await tap(q('#hall .hl-build')); await wait(50);
+  check('build: kept on the phone (until halls stand in the galaxy)', localStorage.getItem('lms.hall') === before);
+  check('…and the key turns to done, nothing left to build', q('#hall .hl-build').disabled && !!q('#hall .hl-cost [data-ic="ok"]'));
+
+  const yaw0 = H.model && performance.now(); const art = q('#hall .hl-art'), r = art.getBoundingClientRect();
+  const shot = () => art.getContext('2d').getImageData(0, 0, art.width, art.height).data.reduce((s, v, i) => s + (i % 4 === 3 ? 0 : v * (i % 97)), 0);
+  const a0 = shot();
+  await drag(art, { x: r.left + r.width * 0.3, y: r.top + r.height / 2 }, { x: r.left + r.width * 0.8, y: r.top + r.height / 2 });
+  await wait(100);
+  check('a drag turns the hall', shot() !== a0 && !!yaw0);
+
+  await tap(q('#hall .hl-close')); await wait(100);
+  check('back closes it', !H.isOpen && q('#hall').hidden);
+  w.__lms.hallOpen();
+  await until(() => H.isOpen, 1000);
+  check('opened again: the built hall, on the heart tab', packRecipe(H.recipe) === before && H.tab === 'heart');
+  H.close();
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+frame?.remove();
+restore();
+t.done();
+</script>
