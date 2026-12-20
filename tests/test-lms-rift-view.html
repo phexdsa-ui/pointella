@@ -30,13 +30,13 @@ const cv = document.getElementById('cv');
 await document.fonts?.load?.('400 20px Bungee').catch(() => {});
 const rift = (seed = 3) => createGame({ mode: 'rift', teamSize: 10, seed });
 // lit pixels in a box round a screen spot (canvas pixels are CSS px x dpr)
-function lit(x, y, r) {
+function lit(x, y, r, min = 330) {
   const k = cv.width / cv.clientWidth, c = cv.getContext('2d');
   const x0 = Math.max(0, Math.round((x - r) * k)), y0 = Math.max(0, Math.round((y - r) * k)), w = Math.min(cv.width - x0, Math.round(2 * r * k)), h = Math.min(cv.height - y0, Math.round(2 * r * k));
   if (w <= 0 || h <= 0) return 0;
   const d = c.getImageData(x0, y0, w, h).data;
   let n = 0;
-  for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 150) n++;
+  for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > min) n++;   // brighter than the territory's glow
   return n;
 }
 const frames = (v, n = 3) => { for (let i = 0; i < n; i++) v.frame(1 / 30); };
@@ -77,7 +77,7 @@ try {
   v.cam.z = 150 / RIFT.ringR; frames(v);
   const near = lit(cv.clientWidth / 2, cv.clientHeight / 2, 140);
   check('an anchor far out is a dot, up close its model', far > 0 && near > far * 8, `${far} ${near}`);
-  const ringAt = (vv) => { const s = vv.toScreen(A.x + RIFT.ringR, A.y); return lit(s.x, s.y, 5); };
+  const ringAt = (vv) => { const s = vv.toScreen(A.x + RIFT.ringR, A.y); return lit(s.x, s.y, 5, 150); };
   check('its ring is drawn', ringAt(v) > 0);
   // being taken: filling dots over the ring (Mint's colour)
   const before = lit(cv.clientWidth / 2, cv.clientHeight / 2 - RIFT.ringR * v.cam.z - 6, 8);
@@ -97,6 +97,25 @@ try {
   v.cam.x = 0; v.cam.y = by; v.cam.z = 0.25; frames(v);
   const s0 = v.toScreen(0, by + 900 > m.W / 2 ? by - 900 : by + 900);
   check('the rift is drawn as a tear of dots', lit(s0.x, s0.y, 50) > 0 || lit(s0.x, s0.y, 90) > 0);
+
+  section('who owns what, at a glance (Phex: "serious coloring to show who owns it immediately")');
+  {
+    const g5 = rift(3), m5 = g5.rift.map, v5 = createView(cv, g5, { me: 0 });
+    const a = m5.anchors.find((q) => q.ci === 1), b = m5.anchors.find((q) => q.ci === 3);
+    // the mean colour of a box of ground beside an anchor (off its ring and model)
+    const tint = (vv, q) => { const sp = vv.toScreen(q.x, q.y - 650), k = cv.width / cv.clientWidth, d = cv.getContext('2d').getImageData(Math.round((sp.x - 8) * k), Math.round((sp.y - 8) * k), Math.round(16 * k), Math.round(16 * k)).data; let r = 0, gg = 0, bb = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; bb += d[i + 2]; } const n = d.length / 4; return [r / n, gg / n, bb / n]; };
+    const look = (q) => { v5.cam.x = q.x; v5.cam.y = q.y; v5.cam.z = 0.12; frames(v5, 2); return tint(v5, q); };
+    const free = look(a);
+    g5.rift.st.anchors[a.id].own = 0; g5.rift.st.anchors[b.id].own = 1;
+    const mintT = look(a), roseT = look(b);
+    check('a free anchor\'s ground is dark', free[0] + free[1] + free[2] < 90, free.map(Math.round).join());
+    check('held by Mint: its ground glows mint (green over red)', mintT[1] > free[1] + 15 && mintT[1] > mintT[0] + 15, mintT.map(Math.round).join());
+    check('held by Rose: its ground glows rose (red over green)', roseT[0] > free[0] + 15 && roseT[0] > roseT[1] + 10, roseT.map(Math.round).join());
+    v5.fit(); frames(v5, 2);
+    const hq0 = v5.toScreen(m5.hq[0].x - m5.hqLen * 0.3, -m5.W * 0.3), hq1 = v5.toScreen(m5.hq[1].x + m5.hqLen * 0.3, -m5.W * 0.3);
+    const px = (p0) => { const k = cv.width / cv.clientWidth, d = cv.getContext('2d').getImageData(Math.round(p0.x * k), Math.round(p0.y * k), 1, 1).data; return [d[0], d[1], d[2]]; };
+    check('each HQ section in its team\'s colour', px(hq0)[1] > px(hq0)[0] && px(hq1)[0] > px(hq1)[1], `${px(hq0)} ${px(hq1)}`);
+  }
 
   section('wormholes');
   {

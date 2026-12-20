@@ -2,9 +2,8 @@
 
 **Status: playable offline (Phex: "proceed", 2026-12-20).** The rules
 (`games/lms/rift.js`), the view (`rift-view.js`, `rift-art.js`), the bots and
-the Setup's **Breach** chip are in (below, "How it is built"); still to come:
-the HUD's front strip (the round minimap shows the band for now) and online
-matches. Link: `games/lms.html?mode=rift`. A third mode
+the Setup's **Breach** chip, the ownership colours and the front strip are
+in (below, "How it is built"); still to come: online matches. Link: `games/lms.html?mode=rift`. A third mode
 beside Battle and Chill. Rules are marked **Phex** (Phex's words) or
 **choice** (made while planning, open: Phex has not confirmed them).
 
@@ -319,6 +318,28 @@ is not quoted is a **choice**.
   its mothership to the newest anchor in its lane when its recharge is
   up, goes back first for a lost anchor of a high level (the fast retake),
   and once the enemy HQ is breached sends everything there.
+
+## Who owns what, at a glance
+
+- **Phex** (on the first playable build): "it needs some serious coloring to
+  show who owns it immediately".
+- As built (`rift-view.js` `drawTerritory`, `TERRITORY`): each HQ section
+  glows in its team's colour, fading toward the middle; every held anchor
+  lights the ground round it (about 1,500 across, a little wider each level)
+  in its holder's colour, dimmer when cut off; an anchor being taken glows in
+  the taker's colour as it fills. A held anchor's ring is a double ring of
+  bigger dots in its colour, and far out a solid disc of it. The front strip
+  shows the same colours. **choice**: the glow's size and strength.
+
+## The front strip
+
+- As built: in Rift Breach the minimap (`#minimap`, `hud.css`) becomes a
+  wide rounded box, 2.3 times as wide as the minimap and 0.74 as tall (1.7 by
+  0.56 upright): the whole band with the HQ sections and each held anchor's
+  ground in their colours, anchors as dots by level, teammates, enemies as
+  triangles, your fleets and the view's box; a tap or drag looks there.
+  ⌂ ⚡ All sit in a row under its left end instead of on an arc. **choice**:
+  the sizes, the row. `tests/test-lms-hud.html` sweeps it at all eleven sizes.
 
 ## How it is built
 

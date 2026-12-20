@@ -17,7 +17,7 @@ export const HUD_PARTS = [
   ['top', '#clock, #teams > .pt-chip, #top > .pt-fresh'],   // .pt-fresh: Old files · reload (ui/fresh.js)
   ['counter', '#gauges .gg'],
   ['avatar', '#cam-me'], ['name', '#avName'], ['avatar disc', '#cam-full, #cam-help'],
-  ['minimap', '#minimap'], ['minimap disc', '#sideTop .pt-disc'],
+  ['minimap', '#minimap'], ['minimap disc', '#sideTop .pt-disc'],   // Rift Breach: #minimap is the front strip (wide)
   ['fleet', '#side .fl'],
   ['skill', '#skills .pt-disc'],
   ['camera disc', '#cams .pt-disc'],
