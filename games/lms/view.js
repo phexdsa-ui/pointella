@@ -26,6 +26,7 @@ import { drawStructs, drawHaulers, drawPirates, drawPlan } from './build-view.js
 import { drawRift, drawWormholes } from './rift-view.js';
 import { drawMonster, drawMonsterFar, drawTreasure, MONSTER_COLOUR } from './monsters.js';
 import { BOSS, burst, drawMissiles, drawLance, drawHexShield, drawTracers, drawAttack, drawKin, drawCall } from './battle-fx.js';
+import { drawMsDeco, drawCrown, drawTrail, drawGlow } from './deco.js';
 import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
 
 const C = BRAND.color;
@@ -354,6 +355,9 @@ export function createView(canvas, g, opts = {}) {
       // a lit sphere of dots with two orbit rings, in its team's die look (looks.js)
       drawMothership(ctx, sx, sy, r, T, col, { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull,
         state: !dead ? 'ok' : p.lastStand === 'spent' ? 'burn' : 'armed', shield: p.shieldOn && domeOf(p) });
+      // looks out of treasures (treasure.js, deco.js; docs/lms/wings.md step 4): a halo, a pattern, sparks
+      const deco = view.decoOf?.(p.id);
+      if (deco?.mothership && !dead) drawMsDeco(ctx, sx, sy, r, T, deco.mothership);
       // fortify: mint dots round its fleets' home
       if (g.T < p.fortifyUntil) dottedCircle(p.x, p.y, 105, C['mood-mint'], { step: 7, size: 1.3, spin: T, a: 0.7 });
       // beaten: its one scoring fight still to come
@@ -440,6 +444,13 @@ export function createView(canvas, g, opts = {}) {
       }
       // ships: lit little bodies of dots once there is room (looks.js), plain dots when far out
       const ss = 5 * sc, head = Math.atan2(sin, cos);
+      // a treasure's fleet look (deco.js): a trail behind every ship, an engine glow
+      const fdeco = ss >= 3 && !docked ? view.decoOf?.(f.owner)?.fleet : null;
+      if (fdeco && (fdeco.trail || fdeco.glow)) for (let i = 0; i < n; i++) {
+        const [lx, ly] = formation(f.type, i, n), x = sx + (lx * cos - ly * sin) * sc * 1.4, y = sy + (lx * sin + ly * cos) * sc * 1.4;
+        if (fdeco.glow) drawGlow(ctx, x, y, ss, head, fdeco.glow);
+        if (fdeco.trail && f.state === 'move') drawTrail(ctx, x, y, ss, head, T, fdeco.trail, i);
+      }
       ctx.fillStyle = col;
       ctx.beginPath();
       for (let i = 0; i < n; i++) {
@@ -457,6 +468,8 @@ export function createView(canvas, g, opts = {}) {
       if (f.flag && (!docked || P.z > 0.25)) {
         const [fl, fy] = FLAG_AT[f.type];
         drawFlagship(ctx, sx + (fl * cos - fy * sin) * sc * 1.4, sy + (fl * sin + fy * cos) * sc * 1.4, docked ? Math.min(ss, 3.9) : ss, col, head, f.flag, T);   // docked: a bright dot
+        const crown = !docked && ss >= 4 ? view.decoOf?.(f.owner)?.flagship?.crown : null;
+        if (crown) drawCrown(ctx, sx + (fl * cos - fy * sin) * sc * 1.4, sy + (fl * sin + fy * cos) * sc * 1.4, ss, head, T, crown);
       }
       if (docked) continue;   // at home: just the little constellation
       // its modifiers' icons when close enough to read: the flagship's, and a picked-up one
