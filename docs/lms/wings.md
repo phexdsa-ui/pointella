@@ -275,13 +275,29 @@ it came from (`p.found[kind]`); they are carried on a jump.
 3. **Halls in the galaxy**: the 15 places, the Aerie and its teleporter,
    the own-hall system, weekly ranking, Watch, salutes, building from the
    Wing bank (`LAYOUT` 5 in `galaxy.js`, `RULES_VERSION` up).
-4. **Treasures, analysed in the hall, and the Hangar** (needs a hall):
-   `games/lms/treasure.js` (analysing, loot tables from `g.rand`, dust,
-   only at your Wing's heart), the beam and reveal in `hall-view.js`,
-   `games/lms/hangar-view.js`, looks applied in `looks.js`; the looks kept
-   with the player (`carry`, server people). Tests:
-   `tests/test-lms-treasure.html` (odds, theme, dust, refused outside the
-   hall, stops on leaving, tap to analyse).
+4. **Treasures, analysed in the hall, and the Hangar**:
+   - **4a (built)**: `games/lms/treasure.js` (32 looks: mothership halo,
+     pattern, sparks; flagship crown; fleet trail, engine glow; Wing hearts
+     eye, maw, abyss and dusts scales, drones, shards for the hall editor;
+     rarity odds and times as above, the monster's theme 60% of the time,
+     copies to dust, 10 dust buy one, one look of each part worn),
+     `games/lms/deco.js` (the looks drawn over the game's: your mothership,
+     flagship and fleets wear them in the game), the hall editor's **OPEN**
+     tab (your treasures by monster; a tap analyses one at the heart: the
+     beam, the dot bar, the reveal; one at a time; leaving stops it and the
+     treasure stays), `games/lms/hangar-view.js` (what you wear drawn large,
+     tabs mothership, flagship, fleet, Wing; a tap wears or takes off, a
+     look you lack shows its dust price and two taps buy it). Tests:
+     `tests/test-lms-treasure.html`.
+     Choices while building: the Hangar opens from a treasure key on the
+     Wing page and in the hall editor, not from a disc round your frame (a
+     fifth disc there crowds the arc); `?hall` without a Wing gives three
+     treasures to try; until 4b the looks are kept on the phone
+     (`lms.looks`) and the loot is drawn on the phone.
+   - **4b (next, needs step 3)**: analysing only with your mothership at
+     your Wing's hall in the galaxy, the server draws the loot and keeps
+     the looks with the person (so other players see them), Wing members in
+     the hall see the beam, Wing chat names the find.
 5. **The event board in the Aerie** (**Phex** asked: "you think the wing
    system eould be a good place to have a central join the event view?"):
    one of the Aerie's build plates becomes a board of what's on now or soon

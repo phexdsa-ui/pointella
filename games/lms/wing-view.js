@@ -2,7 +2,7 @@
 // wings"; "Wings need tags and names selected by them". Opened from your frame's ring (the Wing disc) in the
 // galaxy online. A night page in the map's place, like the 🏗 page: icons and numbers, tabs and keys.
 //
-//   const wv = createWingView({ before, send, onHall })   send(m): { do, ... } to the server (net.wing); onHall(mine): the hall key (hall-view.js)
+//   const wv = createWingView({ before, send, onHall })   send(m): { do, ... } to the server (net.wing); onHall(mine): the hall key (hall-view.js); onHangar(): the Hangar key (hangar-view.js)
 //   wv.take(state)       the server's 'wing' message: { mine, list, applied }
 //   wv.open() / wv.close() / wv.isOpen / wv.place(box)
 //   wv.state             the last state taken
@@ -17,7 +17,7 @@ const ROLE_ICON = { founder: 'command', steward: 'shield', member: '' };
 const ROLE_WORD = { founder: 'Founder', steward: 'Steward', member: 'Member' };
 const days = (ms) => Math.ceil(ms / 86400000);
 
-export function createWingView({ before, send = () => {}, onHall = () => {}, doc = document }) {
+export function createWingView({ before, send = () => {}, onHall = () => {}, onHangar = () => {}, doc = document }) {
   const el = doc.createElement('div'); el.id = 'wings'; el.hidden = true;
   el.innerHTML = `<div class="wg-in pt-panel">
   <div class="wg-top"><span class="wg-crest"></span><b class="wg-name"></b><span class="wg-lv"></span><button class="pt-key wg-close" data-ic="close" title="Close" aria-label="Close"></button></div>
@@ -27,7 +27,7 @@ export function createWingView({ before, send = () => {}, onHall = () => {}, doc
     <button class="pt-tab" role="tab" data-tab="edit" data-ic="build" title="Found a Wing, or its name, tag and crest"></button>
   </nav>
   <div class="wg-pane wg-mine" hidden><div class="wg-sum"></div><div class="wg-rows wg-apps"></div><div class="wg-rows wg-members"></div>
-    <div class="wg-keys"><button class="pt-key main wg-hall" data-ic="hall" title="Your hall: build and dress it" aria-label="Your hall"></button><button class="pt-key danger wg-leave" data-ic="back" title="Leave the Wing. Tap twice" aria-label="Leave the Wing"></button></div></div>
+    <div class="wg-keys"><button class="pt-key wg-hangar" data-ic="treasure" title="Hangar: the looks out of your treasures" aria-label="Hangar"></button><button class="pt-key main wg-hall" data-ic="hall" title="Your hall: build and dress it" aria-label="Your hall"></button><button class="pt-key danger wg-leave" data-ic="back" title="Leave the Wing. Tap twice" aria-label="Leave the Wing"></button></div></div>
   <div class="wg-pane wg-team" hidden><div class="wg-rows wg-list"></div><p class="wg-none" hidden><i class="ti big" data-ic="wing"></i></p></div>
   <div class="wg-pane wg-edit" hidden>
     <div class="wg-names"><input class="wg-iname" maxlength="${WING.nameMax}" autocomplete="off" spellcheck="false" placeholder="Wing name" aria-label="Wing name">
@@ -117,6 +117,7 @@ export function createWingView({ before, send = () => {}, onHall = () => {}, doc
     send({ do: 'found', name: n.v, tag: t.v, crest: crestOk(draft.crest) });
   });
   $('.wg-hall').addEventListener('click', () => onHall(state.mine));
+  $('.wg-hangar').addEventListener('click', () => onHangar());
   $('.wg-leave').addEventListener('click', twice('leave', () => send({ do: 'leave' }), 'Tap again to leave your Wing'));
 
   // ---------- filling the page from the state ----------

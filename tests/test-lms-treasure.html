@@ -1,0 +1,128 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing treasures and the Hangar</title>
+<!--
+  Wings, step 4a (docs/lms/wings.md; games/lms/treasure.js, deco.js, hangar-view.js, the OPEN tab of hall-view.js):
+  the odds of each rarity, the monster's theme, copies to dust, buying with dust, what can be worn; then
+  ?hall with touches: a treasure analysed at the heart (bar, reveal, into your looks), leaving stops it and keeps
+  the treasure; a Wing heart out of a treasure shows up in the editor; ?hangar: wear and take off, buy with two
+  taps; your mothership in the game wears it.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  iframe { width: 412px; height: 780px; border: 0; display: block; position: fixed; top: 0; right: 0; z-index: 1; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 0 420px 0 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, until, tap, wait, safeCapture, keepStorage, seeded } from './test-touch.js';
+import { LOOT, LOOT_IDS, RARITY, RARITIES, SLOTS, DUST_PRICE, rollLoot, newCollection, takeLoot, buyLoot, wear, cleanCollection, wingLooks, decoOf } from '../games/lms/treasure.js';
+import { cleanRecipe, ownsPiece } from '../games/lms/hall.js';
+import { MONSTER_IDS } from '../games/lms/rules.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+for (const k of ['lms.looks', 'lms.hall']) localStorage.removeItem(k);
+
+let frame = null;
+try {
+  section('what a treasure holds');
+  check('looks for all four: mothership, flagship, fleet, Wing', SLOTS.every((s) => LOOT_IDS.some((id) => LOOT[id].slot === s)));
+  check('every rarity has looks, every monster has its own', RARITIES.every((r) => LOOT_IDS.some((id) => LOOT[id].rarity === r)) && MONSTER_IDS.every((m) => LOOT_IDS.some((id) => LOOT[id].theme === m)));
+  const rand = seeded(7), N = 20000, by = { common: 0, rare: 0, epic: 0, legend: 0 };
+  let own = 0;
+  for (let i = 0; i < N; i++) { const id = rollLoot(rand, 'wyrm'); by[LOOT[id].rarity]++; if (LOOT[id].theme === 'wyrm') own++; }
+  check('rarity odds near 60 / 28 / 10 / 2 %', RARITIES.every((r) => Math.abs(by[r] / N - RARITY[r].p) < 0.012), JSON.stringify(by));
+  check('a wyrm\'s treasure leans to wyrm looks', own / N > 0.35, `${own}`);
+  check('analysing time by rarity: 10 s, 30 s, 1 min, 3 min', RARITIES.map((r) => RARITY[r].s).join() === '10,30,60,180');
+  const c = newCollection();
+  check('the first copy is a look', takeLoot(c, 'halo-soft').dust === 0 && c.owned['halo-soft'] === 1);
+  check('another copy turns into dust', takeLoot(c, 'halo-soft').dust === 1 && c.dust === 1);
+  check('buying needs 10 dust', !buyLoot(c, 'trail-mint').ok);
+  c.dust = 12;
+  check('…with 12 a look you pick, 2 left', buyLoot(c, 'trail-mint').ok && c.owned['trail-mint'] === 1 && c.dust === 2);
+  check('only owned looks are worn, on their own slot', !wear(c, 'mothership', 'halo-gold').ok && !wear(c, 'fleet', 'halo-soft').ok && wear(c, 'mothership', 'halo-soft').ok);
+  takeLoot(c, 'halo-rose'); wear(c, 'mothership', 'halo-rose');
+  check('one of each part: a new halo replaces the old', c.worn.mothership.join() === 'halo-rose');
+  wear(c, 'mothership', 'halo-rose');
+  check('tapped again: off', c.worn.mothership.length === 0);
+  wear(c, 'mothership', 'halo-rose'); wear(c, 'fleet', 'trail-mint');
+  check('decoOf gives the colours to draw', JSON.stringify(decoOf(c)) === JSON.stringify({ mothership: { halo: 'rose' }, flagship: {}, fleet: { trail: 'mint' } }));
+  const bad = cleanCollection({ owned: { 'halo-soft': 2, nope: 4, 'crown-gold': -1 }, dust: 3.5, worn: { mothership: ['halo-gold', 'halo-soft'], flagship: 'crown-gold' } });
+  check('a stored collection is cleaned: unknown and unowned out', JSON.stringify(bad.owned) === '{"halo-soft":2}' && bad.dust === 0 && bad.worn.mothership.join() === 'halo-soft' && bad.worn.flagship === null);
+  takeLoot(c, 'heart-eye');
+  check('Wing looks open hall pieces: the eye heart only once owned', wingLooks(c).includes('heart-eye') && !ownsPiece('eye', []) && cleanRecipe({ heart: 'eye' }, { owned: [] }).heart === 'forge' && cleanRecipe({ heart: 'eye' }, { owned: wingLooks(c) }).heart === 'eye');
+
+  section('analysing at the hall\'s heart (?hall, quick bars)');
+  frame = document.createElement('iframe');
+  frame.src = '../games/lms.html?test&hall&analyse=0.03';
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.hallView?.isOpen, 15000);
+  let w = frame.contentWindow, d = frame.contentDocument, q = (s) => d.querySelector(s), qa = (s) => [...d.querySelectorAll(s)];
+  d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
+  safeCapture(w);
+  let H = w.__lms.hallView;
+  check('with treasures it opens on OPEN, one key per monster', H.tab === 'open' && qa('#hall .hl-tr').length === 3 && /3/.test(q('#hall [data-tab="open"] b').textContent));
+  await tap(q('#hall .hl-tr[data-key="kraken"]')); await wait(30);
+  check('a tap: the treasure turns in the beam', !!H.job && H.job.kind === 'kraken');
+  await tap(q('#hall .hl-tr[data-key="watcher"]')); await wait(30);
+  check('one at a time', H.job?.kind === 'kraken' && /One at a time/.test(q('#hall .hl-why').textContent));
+  const id1 = H.job.id;
+  check('the bar full: the look is yours, the treasure gone', await until(() => !H.job && w.__lms.looks.owned[id1] === 1 && !q('#hall .hl-tr[data-key="kraken"]'), 8000));
+  check('…its name and rarity shown', q('#hall .hl-why').textContent.includes(LOOT[id1].name));
+  await tap(q('#hall .hl-tr[data-key="wyrm"]')); await wait(30);
+  check('analysing the next', H.job?.kind === 'wyrm');
+  await tap(q('#hall .hl-close')); await wait(50);
+  check('leaving stops it: the treasure stays unopened', !H.job && !H.isOpen && Object.keys(w.__lms.looks.owned).length === 1);
+  w.__lms.looks.owned['heart-eye'] = 1;
+  w.__lms.hallOpen();
+  await until(() => H.isOpen, 1000);
+  check('opened again: the wyrm\'s treasure is still there (a preview gives three again)', !!q('#hall .hl-tr[data-key="wyrm"]'));
+  await tap(q('#hall [data-tab="heart"]')); await wait(50);
+  check('the eye heart out of a treasure is a heart key now', !!q('#hall .hl-opt[data-key="eye"]'));
+  H.close();
+  check('kept on the phone', JSON.parse(localStorage.getItem('lms.looks')).owned[id1] === 1);
+
+  section('the Hangar (?hangar) with touches');
+  frame.remove();
+  localStorage.setItem('lms.looks', JSON.stringify({ owned: { 'halo-gold': 1, 'crown-rose': 1, 'trail-amber': 1, 'glow-sky': 1 }, dust: 11, worn: {} }));
+  frame = document.createElement('iframe');
+  frame.src = '../games/lms.html?test&hangar';
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.hangarView?.isOpen, 15000);
+  w = frame.contentWindow; d = frame.contentDocument; q = (s) => d.querySelector(s); qa = (s) => [...d.querySelectorAll(s)];
+  safeCapture(w);
+  const G = w.__lms.hangarView;
+  check('?hangar opens it on the mothership tab, every mothership look shown', G.tab === 'mothership' && qa('#hangar .hg-look').length === LOOT_IDS.filter((id) => LOOT[id].slot === 'mothership').length);
+  check('dust 11 of 10 at the top', /11/.test(q('#hangar .hg-dust').textContent));
+  await tap(q('#hangar .hg-look[data-key="halo-gold"]')); await wait(30);
+  check('a tap wears the gold halo', G.col.worn.mothership.includes('halo-gold') && q('#hangar .hg-look[data-key="halo-gold"]').classList.contains('on'));
+  await tap(q('#hangar .hg-look[data-key="pattern-sky"]')); await wait(30);
+  check('a look you don\'t have: the first tap only asks', !G.col.owned['pattern-sky'] && /Tap again/.test(q('#hangar .hg-why').textContent));
+  await tap(q('#hangar .hg-look[data-key="pattern-sky"]')); await wait(30);
+  check('the second buys it with 10 dust', G.col.owned['pattern-sky'] === 1 && G.col.dust === 1);
+  await tap(q('#hangar .hg-look[data-key="pattern-sky"]')); await wait(30);
+  check('…and now a tap wears it beside the halo', G.col.worn.mothership.join() === 'halo-gold,pattern-sky');
+  await tap(q('#hangar [data-tab="flagship"]')); await wait(30);
+  await tap(q('#hangar .hg-look[data-key="crown-rose"]')); await wait(30);
+  await tap(q('#hangar [data-tab="fleet"]')); await wait(30);
+  await tap(q('#hangar .hg-look[data-key="trail-amber"]')); await tap(q('#hangar .hg-look[data-key="glow-sky"]')); await wait(30);
+  check('flagship crown and fleet trail and glow', G.col.worn.flagship === 'crown-rose' && G.col.worn.fleet.join() === 'trail-amber,glow-sky');
+  await tap(q('#hangar .hg-look[data-key="glow-sky"]')); await wait(30);
+  check('tapped again: off', G.col.worn.fleet.join() === 'trail-amber');
+  check('your mothership in the game wears it', JSON.stringify(w.__lms.view.decoOf(w.__lms.me ?? 0)?.mothership) === JSON.stringify({ halo: 'gold', pattern: 'sky' }));
+  check('kept on the phone', JSON.parse(localStorage.getItem('lms.looks')).worn.flagship === 'crown-rose');
+  await tap(q('#hangar .hg-close')); await wait(50);
+  check('back closes it', !G.isOpen && q('#hangar').hidden);
+  w.__lms.hallOpen(); await until(() => w.__lms.hallView.isOpen, 1000);
+  await tap(q('#hall .hl-hangar')); await wait(50);
+  check('the hall editor\'s treasure key opens the Hangar', G.isOpen && !w.__lms.hallView.isOpen);
+  G.close();
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+frame?.remove();
+restore();
+t.done();
+</script>
