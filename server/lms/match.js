@@ -43,7 +43,8 @@
 import { createGame, defaultPlayers, mapFor, rng, RULES, RULES_VERSION, TEAMS } from '../../games/lms/rules.js';
 import { createBots } from '../../games/lms/bots.js';
 import { TICK, CHECK_EVERY, COMMANDS, cleanArgs, sum, VERSION } from '../../games/lms/sync.js';
-import { wakeSystem } from '../../games/lms/travel.js';
+import { wakeSystem, carryOf } from '../../games/lms/travel.js';
+import { WAR, prizeBoost } from '../../games/lms/war.js';
 import { shutWhy } from '../../games/lms/walls.js';
 import { createGalaxy, MAX_AWAKE } from './galaxy.js';
 
@@ -71,8 +72,9 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
   const chill = mode === 'chill' || !!galaxy;
   if (galaxy) mode = 'chill';
   const players = defaultPlayers(size).map((p, i) => ({ ...p, bot: !chill, away: chill, name: `${TEAMS[p.team].name} ${i % size + 1}` }));
-  const g = createGame({ seed, players, teamSize: size, setup: !chill, mode, ...(galaxy && { galaxy: { gal: galaxy.gx.gal, here: galaxy.sys, explore: galaxy.gx.explore } }) });
+  const g = createGame({ seed, players, teamSize: size, setup: !chill, mode, ...(galaxy && { galaxy: { gal: galaxy.gx.gal, here: galaxy.sys, explore: galaxy.gx.explore, prizeHolder: galaxy.gx.prizeOf(galaxy.sys) } }) });
   if (galaxy?.rec && !from) wakeSystem(g, galaxy.rec);
+  if (galaxy && !from) g.mineBoost = galaxy.gx.prizeCounts().map(prizeBoost);   // the team's prizes anywhere in the galaxy (war.js)
   const bots = chill ? null : createBots(g, { rand: rng(seed ^ 0x5bd1e995) });
   const seats = new Map();      // token -> { pid, send, gone }
   const watchers = new Set();   // the 🏗 page's Watch (docs/lms/built.md): phones that only look, no seat, no commands
@@ -105,12 +107,13 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
   const free = (t) => g.players.find((p) => p.team === t && (chill ? p.away : p.bot && !p.defeated) && !m.held(p.id));
   function start(s) {
     flush();   // the others' copies and this state end at the same command
-    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save(), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore, found: galaxy.gx.foundOf(g.P(s.pid).team), opened: galaxy.gx.openOf(g.P(s.pid).team) }) }));
+    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save(), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore, found: galaxy.gx.foundOf(g.P(s.pid).team), opened: galaxy.gx.openOf(g.P(s.pid).team), ...galaxy.gx.warOf() }) }));
     seatNews(s.pid); roomNews();
   }
 
   const m = {
     id: from?.id ?? id(8), size, code, chill, g, seats, sys: galaxy?.sys ?? null,
+    warT: from ? g.T : -1,   // the war log (war.js) read up to here: a match taken over from a copy does not count it twice
     // everything another server needs to go on
     copy() { flush(); return { rules: RULES_VERSION, at: Date.now(), id: m.id, size, seed, code, mode, n, left, seats: [...seats].map(([token, s]) => [token, s.pid]), state: g.save(), ...(galaxy && { sys: galaxy.sys }) }; },
     // to the first phones connected
@@ -193,7 +196,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
       if (!s) return;
       seats.delete(token);
       const p = g.P(s.pid);
-      if (galaxy) galaxy.gx.out(token, p);   // their bank goes with them
+      if (galaxy) galaxy.gx.out(token, p, g.T);   // their bank goes with them
       if (chill) g.unseat(p.id); else { p.bot = true; p.name = botName[s.pid]; }
       seatNews(s.pid); roomNews();
     },
@@ -300,6 +303,37 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       for (const x of systems()) x.send(text);
     }
   }
+  // step 4b (war.js): a prize taken changes every team's mining everywhere; a beaten mothership in a battle zone or the
+  // core goes home and scores for the team that beat it
+  const homers = new Map();   // token -> send that person home
+  const warText = () => JSON.stringify({ t: 'war', ...gx.warOf() });
+  let warSaid = '', warIn = 60;
+  function wars(m) {
+    const w = m.g.war; if (!w) return;
+    for (const e of w.log) {
+      if (e.T <= m.warT) continue;
+      if (e.kind === 'prize' && gx.takePrize(m.sys, e.team)) {
+        const counts = gx.prizeCounts();
+        for (const x of systems()) x.g.prizes(counts);
+        const text = JSON.stringify({ t: 'prize', sys: m.sys, team: e.team });
+        for (const x of systems()) x.send(text);
+      }
+      if (e.kind === 'down') {
+        gx.score(e.by, WAR.scoreDown * (w.zone === 'core' ? WAR.coreX : 1));
+        const token = [...m.seats].find(([, s]) => s.pid === e.pid)?.[0];
+        if (token) homers.get(token)?.();
+      }
+    }
+    m.warT = Math.max(m.warT, ...w.log.map((e) => e.T));
+  }
+  function tellWar(dt) {
+    gx.warTick(dt);
+    warIn -= dt;
+    const text = warText();
+    if (text === warSaid || (warIn > 0 && text.replace(/"war":\[[^\]]*\]/, '') === warSaid.replace(/"war":\[[^\]]*\]/, ''))) return;
+    warSaid = text; warIn = 60;
+    for (const x of systems()) x.send(text);
+  }
   // the first of a team in a system finds it for the whole team: everyone in the galaxy hears it (a phone keeps its own team's)
   function discover(m, token) {
     const p = m.g.P(m.seats.get(token)?.pid);
@@ -355,7 +389,8 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       for (const m of matches) m.step(dt);
       copyIn -= dt;
       if (seal && copyIn <= 0) { copyIn = COPY_S; for (const m of matches) if (!m.g.over && m.people()) m.send(copyText(m), COPY_PHONES); sendGalaxy(false); }
-      for (const m of matches) if (m.sys !== null && !m.done) openings(m);
+      for (const m of matches) if (m.sys !== null && !m.done) { openings(m); wars(m); }
+      if (gx) tellWar(dt);
       for (const m of matches) if (m.done && m.sys !== null) gx.sleep(m);   // asleep: its record stays
       matches = matches.filter((m) => !m.done);
       if (gx) tellWhere();
@@ -379,6 +414,20 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         match = m; waiting.delete(send);
         if (m.sys !== null) discover(m, token);
         return true;
+      }
+      // beaten in a battle zone or the core (war.js): home to your island, whole again; your bank and the ships on
+      // their way home come along
+      function sendHome() {
+        const s = match?.seats.get(token);
+        if (!s || match.sys === null) return;
+        const p = match.g.P(s.pid), team = p.team, home = gx.gal.homes[team], name = p.name, carry = carryOf(p, match.g.T);
+        if (match.sys === home) return;
+        match.g.unseat(s.pid);
+        match.gone(token);
+        watching?.unwatch(send); watching = null;
+        gx.moved(token, home, carry);
+        say({ t: 'home', why: 'Your mothership was beaten: back home to your island' });
+        if (enter(wake(home), name, team, carry)) gx.seated(token); else look();
       }
       const outside = {
         quick: (m) => enter(quick(mapFor(Number.isFinite(m.size) ? m.size : undefined).teamSize), cleanName(m.name)),
@@ -454,6 +503,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         if (m.v !== VERSION) { say({ t: 'update' }); return; }
         token = typeof m.token === 'string' && /^[0-9a-f]{32}$/.test(m.token) ? m.token : id(16);
         say({ t: 'welcome', token });
+        if (gx) homers.set(token, sendHome);
         // this phone holds a newer copy of the galaxy than this server knows (it restarted): ask for it
         if (gx && unseal && m.gal === gx.seed && typeof m.galAt === 'number' && m.galAt > gx.at) { galWant = true; say({ t: 'want', galaxy: gx.seed }); }
         const mine = matches.find((x) => !x.g.over && x.seats.has(token));   // dropped out of one: straight back in
@@ -484,7 +534,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           const can = match ? inside : outside;
           if (Object.hasOwn(can, m.t)) can[m.t](m);
         },
-        close() { waiting.delete(send); askers.delete(asker); watching?.unwatch(send); watching = null; match?.drop(token, send); match = null; },
+        close() { if (homers.get(token) === sendHome) homers.delete(token); waiting.delete(send); askers.delete(asker); watching?.unwatch(send); watching = null; match?.drop(token, send); match = null; },
       };
     },
   };

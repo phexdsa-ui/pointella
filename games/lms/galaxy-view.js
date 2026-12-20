@@ -9,6 +9,7 @@
 //   online (step 2): gv.setTeam(t) your arm's home, gv.setHere(id) the system you are in ("You" is there, the
 //   lanes count from there), gv.setPeople([[id, n], ...]) where people are: a mint ring of dots and the number,
 //   gv.setOpened(set) the walls open for your team: drawn in mint (null: none shown as open)
+//   gv.setWar(w)      step 4b: { war, prizes } (net.war): prizes in their holder's colour, the war score on the board
 //   gv.setKnown(set) discovery: only the systems your team has found show what they are (null: all, offline)
 
 import { BRAND } from '../../ui/brand.js';
@@ -55,7 +56,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   Object.assign(board.querySelector('.gb-stats').style, { gridArea: 'stats', display: 'flex', flexWrap: 'wrap', gap: '8px 14px', alignItems: 'center' });
   Object.assign(board.querySelector('.gb-rows').style, { gridArea: 'rows', display: 'flex', flexDirection: 'column', gap: '8px' });
   for (const ev of ['pointerdown', 'pointerup', 'wheel']) board.addEventListener(ev, (e) => e.stopPropagation());
-  let home = gal.homes[team] ?? gal.homes[0], here = home, people = new Map(), known = null, opened = null;
+  let home = gal.homes[team] ?? gal.homes[0], here = home, people = new Map(), known = null, opened = null, war = null;
   const isKnown = (i) => !known || known.has(i);
   // one lane from a found system: seen from there, a dot without a name (choice)
   const sighted = (i) => isKnown(i) || gal.near[i].some((j) => known.has(j));
@@ -156,7 +157,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     }
     // the specials, told by a mark of dots; a battle zone's prize system by five amber dots going round (choice)
     layer = 2;
-    if (s.prize) { const ro = r * 3.2 + (closer ? 6 : 0) + 3; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU - t * 0.8; dot(x + Math.cos(a) * ro, y + Math.sin(a) * ro, 1.7, C['mood-amber'], 0.95); } }
+    if (s.prize) { const h = war?.prizes.get(s.id), pc = h >= 0 ? TEAMS[h].color : C['mood-amber'], ro = r * 3.2 + (closer ? 6 : 0) + 3; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU - t * 0.8; dot(x + Math.cos(a) * ro, y + Math.sin(a) * ro, 1.7, pc, 0.95); } }   // held: in the holder's colour (step 4b)
     if (s.special) { const sp = s.special, ro = r * 2.6 + (closer ? 6 : 0);
       if (sp === 'wormhole') for (let i = 0; i < (close ? 30 : 12); i++) { const a = i * 0.55 - t * 2, rr = ro * (0.3 + i / 30); dot(x + R * 0.55 + Math.cos(a) * rr * 0.6, y - R * 0.3 + Math.sin(a) * rr * 0.6, 0.8, C['mood-peri'], 1 - i / 32); }
       else if (sp === 'comets') for (let m = 0; m < (close ? 3 : 1); m++) { const a = t * 0.35 + m * 2.1 + d.spin, o = Math.max(ro, R * 0.7), px = x + Math.cos(a) * o, py = y + Math.sin(a) * o * 0.6; dot(px, py, 1.4, '#fff', 0.95);
@@ -258,7 +259,11 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     else put(stats, cell('send', String(gal.path(here, picked).length - 1), C['dot-soft'], lanesFromHome(picked)));
     if (picked === home && picked !== here) put(stats, cell('home', '', TEAMS[team].color, 'Your home'));
     if (s.arm >= 0 && s.arm !== team) put(stats, cell('gate', '', TEAMS[s.arm].color, `${TEAMS[s.arm].name}'s island: no jumping in, meet them in a battle zone`, 'nope'));
-    if (kn && s.prize) put(stats, cell('treasure', '', C['mood-amber'], 'A prize system: holding it will give your team a bonus (the battles come next)'));
+    // step 4b (war.js): where people fight, who holds a prize
+    if (s.zone === 'inner' || s.zone === 'core') put(stats, cell('attack', '', C['mood-coral'], s.zone === 'core' ? 'Battles between teams: ships lost here are gone for good' : 'Battles between teams: ships lost here come home in 10 minutes'));
+    if (kn && s.prize) { const h = war?.prizes.get(s.id) ?? -1;
+      put(stats, h >= 0 ? cell('treasure', '+10%', TEAMS[h].color, `Held by ${TEAMS[h].name}: +10% mining for them. A team alone here for 3 minutes takes it`)
+        : cell('treasure', '+10%', C['mood-amber'], 'Nobody holds it: a team alone here for 3 minutes takes it, +10% mining for that team')); }
     const pn = people.get(picked) ?? 0; if (pn) put(stats, cell('group', String(pn), C['mood-mint'], `${pn} ${pn === 1 ? 'player' : 'players'} here`));
     if (p) {   // what its zone and special do (zones.js): monsters, pirates, the deposits it adds
       const more = p.monN > 1 ? ` +${Math.round(p.monN * 100 - 100)}%` : '';
@@ -281,6 +286,10 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
       for (const [k, m] of Object.entries(n)) put(r, cell(`st-${k}`, m > 1 ? `×${m}` : '', C['mood-lilac'], `${STRUCT[k].name}: ${STRUCT[k].about}`));
       for (const res of ['crystal', 'antimatter']) if (cost[res]) put(r, cell(res, String(cost[res]), RES_COLOUR[res], `${cost[res]} ${res} to repair them all`));
     }
+    if (war) {   // the war score, every team (step 4b)
+      const r = line(); r.title = 'War score: 1 a prize held an hour, 5 a mothership beaten in a battle zone, 10 in the core';
+      for (const t of TEAMS) put(r, cell('attack', String(war.war[t.id] ?? 0), t.color, `${t.name}: war score ${war.war[t.id] ?? 0}`)).dataset.war = t.id;
+    }
     rows.hidden = !rows.children.length;
     return made;
   }
@@ -300,10 +309,10 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     wx.globalAlpha = 1;
   }
   // placed each frame: on its side at the right between the top and the skills, upright the bottom half
-  let boardFor = null, cells = [];
+  let boardFor = null, cells = [], warKey = 0;
   function drawBoard(t) {
     if (picked < 0 || !isOpen) { board.hidden = true; return; }
-    const s = gal.systems[picked], key = `${picked}|${here}|${home}|${known?.size}|${opened?.size}|${people.get(picked) ?? 0}`, wasHidden = board.hidden;
+    const s = gal.systems[picked], key = `${picked}|${here}|${home}|${known?.size}|${opened?.size}|${people.get(picked) ?? 0}|${warKey}`, wasHidden = board.hidden;
     if (boardFor !== key) { boardFor = key; cells = fillBoard(); drawWhere(); }
     board.hidden = false;
     if (wasHidden || cells.some((c) => !c.painted)) for (const c of cells) if (c.isConnected) { c.paint(); c.painted = true; }
@@ -383,6 +392,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     setHere(id) { if (gal.systems[id]) { here = id; route = null; } },
     setKnown(set) { known = set ?? null; },
     setOpened(set) { opened = set ?? null; },
+    setWar(w) { war = w ?? null; warKey++; },
     get opened() { return opened; },
     get known() { return known; },
     isKnown,

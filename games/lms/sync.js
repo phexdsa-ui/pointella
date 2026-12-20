@@ -13,12 +13,12 @@ import { TYPE_IDS, FLAG_IDS, RULES_VERSION } from './rules.js';
 import { STRUCT_IDS } from './build.js';
 
 // Page and server must speak the same: raise the second number when a message changes.
-export const VERSION = `${RULES_VERSION}.15`;
+export const VERSION = `${RULES_VERSION}.16`;
 
 export const TICK = 0.05;
 export const CHECK_EVERY = 40;
 // every command, the player's id first (begin and addSeat take none); begin, seat, unseat and addSeat are the server's alone
-export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'build', 'repair', 'defend', 'takeDown', 'jump', 'begin', 'seat', 'unseat', 'addSeat'];
+export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'build', 'repair', 'defend', 'takeDown', 'jump', 'begin', 'seat', 'unseat', 'addSeat', 'prizes'];   // prizes: the server's, like seat (cleanArgs refuses it from a phone)
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 

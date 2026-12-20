@@ -1374,6 +1374,14 @@ function openNet() {
     },
     onChat: (m) => { if (net) chat.message(m); },
     onWhere: (here) => galView?.setPeople(here),
+    // step 4b (war.js): prizes and the war score on the galaxy map; a prize changing hands in the Match chat
+    onWar: (w) => galView?.setWar(w),
+    onPrize(m) {
+      const s = galaxy?.systems[m.sys]; if (!s || !net) return;
+      const mine = m.team === g.P(ME)?.team;
+      chat.news(`${TEAMS[m.team].name} took the prize ${s.name}${mine ? ': +10% mining for your team' : ''}`, m.team);
+      if (mine) hint(`Prize taken: ${s.name}`, 3000);
+    },
     // the walls: your team opened one (walls.js), told in the Team chat
     onOpened(m) { if (!net) return; const w = { veil: 'the ion veil', warden: 'the Warden line', rift: 'the gravity rift' }[m.wall]; chat.news(m.by ? `${m.by} opened ${w} for your team` : `Your team opened ${w}`, m.team); hint(`${w[0].toUpperCase()}${w.slice(1)} is open for your team`, 3000); },
     // discovery: someone on your team found a system (you too): told in the Team chat, and on the map
@@ -1657,7 +1665,7 @@ if (q.has('galaxy')) {
   // online: you are where the server says (onStart), seen from your own arm
   galaxyIn = (n) => {
     if (n.gal.seed !== galaxy.seed) hint(`The server plays galaxy ${n.gal.seed}, this page shows ${galaxy.seed}`, 4000);
-    galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galView.setKnown(n.found); galView.setOpened(n.opened); galHere = n.sys;
+    galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galView.setKnown(n.found); galView.setOpened(n.opened); galView.setWar(n.war); galHere = n.sys;
     if (galView.isOpen) closeGal();
     const s = galaxy.systems[n.sys]; if (s) hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.zone === 'core' ? 'in the core' : (/^[aeiou]/.test(s.zone) ? 'an ' : 'a ') + s.zone + ' system'}`, 3000);
   };

@@ -133,8 +133,32 @@ steps 3 and 4 still hold:
   "can the galaxy be turned so your team is always in focus"). Upright with
   the side board open, the map's middle moves up so your island stays in
   sight above the board.
-- Not built yet (the battles, step 4b): fights between teams in battle
-  zones, holding prize systems, clashes, war score.
+- **Battles** (step 4b, `games/lms/war.js`; **Phex** picked "4b: battles in
+  the battle zones" after seeing these numbers):
+  - **Where**: people fight each other in the 4 battle zones and the core
+    (140 systems), with battle mode's fleet fights; the islands and the
+    wilds stay without fights between people.
+  - **Lost ships** (**Phex**, card: "Back home after 10 minutes"): ships
+    lost to another team in a battle zone come back to the reserve 10
+    minutes later, wherever their person is by then (a jump takes the time
+    left along); in the core they are gone for good (**Phex** earlier).
+  - **A beaten mothership** (by another team, in a battle zone or the
+    core) goes home to its island, whole again, with its bank and the ships
+    on their way home ("Your mothership was beaten: back home to your
+    island").
+  - **Prize systems** (2 a battle zone, 8 in all): a team alone there (its
+    motherships, no other team's) for **3 minutes** takes it; it stays
+    theirs until another team does the same; while two teams are there the
+    clock stops. Each prize held gives the team **+10% mining** in every
+    system (`g.mineBoost`, set by the server's logged `prizes` command for
+    every copy at once). Each team borders 2 battle zones: up to 4 prizes,
+    +40% (**choice**).
+  - **War score** per team: **+1 an hour** for each prize held, **+5** for
+    each enemy mothership beaten in a battle zone, **×2 in the core**
+    (**choice**). On the galaxy board for every team, prizes ringed in
+    their holder's colour; kept in the galaxy copies. It resets when the
+    vault wakes (step 4c, not built).
+  - Not built: scheduled clashes, what a battle zone's landing adds.
 
 - **Lanes** (**Phex**: lanes plus portals; **choice**: how they are laid):
   the shortest lanes that keep every system reachable, then each system's

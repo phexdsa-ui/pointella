@@ -12,7 +12,7 @@
 //   gx.explore                 the exploration phase: jumps go anywhere for nothing (Phex: "for now")
 //   gx.person(token)           { team, sys, carry }: where this person is, a new one at their arm's home
 //   gx.sleep(m)                a system's match is done: keep its record, and its people's banks
-//   gx.out(token, p)           someone left a system: their bank goes with them
+//   gx.out(token, p, T)        someone left a system (its clock T): their bank goes with them
 //   gx.copy(matches)           everything, for a phone to keep (sealed by the lobby)
 //   gx.take(copy, awake)       a phone's copy: the newer records win, awake systems keep theirs
 //   gx.at                      when the galaxy last changed (ms); 0: knows nothing yet
@@ -23,12 +23,15 @@
 //   gx.shut(team, from, to)    the walls a jump would go through that are shut for that team ([] while exploring)
 //   gx.builder(sys, sid, token)  who built a structure (the 🏗 page's Mine across systems, docs/lms/built.md)
 //   gx.builtOf(team, token, matches, sys)  the 🏗 page: the team's systems with something built, and system sys's structures
+//   gx.prizeOf(sys) / gx.prizeCounts() / gx.takePrize(sys, team)   step 4b (war.js): who holds the prize systems
+//   gx.score(team, pts) / gx.warTick(dt) / gx.warOf()               the war score: +1 an hour a prize, +5 a mothership beaten
 
 import { buildGalaxy } from '../../games/lms/galaxy.js';
 import { TEAMS } from '../../games/lms/rules.js';
 import { STRUCT } from '../../games/lms/build.js';
 import { carryOf, cleanCarry, systemRecord } from '../../games/lms/travel.js';
 import { crossing, border, WALL_IDS } from '../../games/lms/walls.js';
+import { WAR } from '../../games/lms/war.js';
 
 export const MAX_AWAKE = 24;     // systems awake at once (choice: each runs its whole world every tick)
 
@@ -38,6 +41,7 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
   const people = new Map();    // token -> { team, sys, carry }
   // discovery (step 2, choice: per team, Phex's scout plan "reveals systems for team"): team -> Map system -> who found it
   const found = TEAMS.map((t) => new Map([[gal.homes[t.id], null]]));
+  const prizes = new Map(), war = TEAMS.map(() => 0);   // sys -> the team that holds it; each team's war score (step 4b)
   // the walls each team has opened: team -> Map wall -> who opened it (Phex: openings count for newcomers)
   const opened = TEAMS.map(() => new Map());
   let at = 0;
@@ -62,6 +66,14 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
       return true;
     },
     openOf: (team) => [...(opened[team]?.keys() ?? [])],
+    // step 4b (war.js): who holds each prize system, and each team's war score
+    prizeOf: (sys) => prizes.get(sys) ?? -1,
+    prizeCounts: () => TEAMS.map((t) => [...prizes.values()].filter((v) => v === t.id).length),
+    takePrize(sys, team) { if (!gal.systems[sys]?.prize || prizes.get(sys) === team) return false; prizes.set(sys, team); at = Date.now(); return true; },
+    score(team, pts) { if (war[team] !== undefined && pts > 0) { war[team] += pts; at = Date.now(); } },
+    // each held prize: WAR.scoreHour an hour
+    warTick(dt) { for (const t of prizes.values()) war[t] += WAR.scoreHour * dt / 3600; },
+    warOf: () => ({ war: war.map((v) => Math.floor(v)), prizes: [...prizes] }),
     shut: (team, from, to) => (explore ? [] : [...border(gal, team, to), ...crossing(gal, from, to).filter((w) => !opened[team]?.has(w))]),
     get at() { return at; },
     // a newcomer joins the team with the fewest people in the galaxy (choice) and starts at its home
@@ -76,9 +88,9 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
     },
     moved(token, sys, carry) { const p = people.get(token); if (p) { p.sys = sys; p.carry = carry; at = Date.now(); } },
     seated(token) { const p = people.get(token); if (p) p.carry = null; },
-    out(token, pl) { const p = people.get(token); if (p && !pl.away) { p.carry = carryOf(pl); at = Date.now(); } },
+    out(token, pl, T = 0) { const p = people.get(token); if (p && !pl.away) { p.carry = carryOf(pl, T); at = Date.now(); } },
     sleep(m) {
-      for (const [token, s] of m.seats) gx.out(token, m.g.P(s.pid));
+      for (const [token, s] of m.seats) gx.out(token, m.g.P(s.pid), m.g.T);
       records.set(m.sys, { at: Date.now(), ...systemRecord(m.g) });
       at = Date.now();
     },
@@ -115,9 +127,9 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
       for (const m of matches) {
         if (m.sys == null || m.g.over) continue;
         rec.set(m.sys, { at: Date.now(), ...systemRecord(m.g) });
-        for (const [token, s] of m.seats) { const p = who.get(token), pl = m.g.P(s.pid); if (p && !pl.away) p.carry = carryOf(pl); }
+        for (const [token, s] of m.seats) { const p = who.get(token), pl = m.g.P(s.pid); if (p && !pl.away) p.carry = carryOf(pl, m.g.T); }
       }
-      return { galaxy: seed, layout: gal.layout, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]), opened: opened.map((o) => [...o]), builders: [...builders] };
+      return { galaxy: seed, layout: gal.layout, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]), opened: opened.map((o) => [...o]), builders: [...builders], prizes: [...prizes], war: [...war] };
     },
     // a phone's copy: only for this galaxy and its layout (a copy of the spiral arms is not taken); what is newer here stays (choice: also across rules versions,
     // a record is only structures, banks and deposits)
@@ -137,6 +149,8 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
       if (Array.isArray(c.found)) c.found.forEach((list, team) => { if (found[team] && Array.isArray(list)) for (const e of list) if (Array.isArray(e) && gal.systems[e[0]] && !found[team].has(e[0])) found[team].set(e[0], typeof e[1] === 'string' ? e[1].slice(0, 16) : null); });
       if (Array.isArray(c.opened)) c.opened.forEach((list, team) => { if (opened[team] && Array.isArray(list)) for (const e of list) if (Array.isArray(e) && WALL_IDS.includes(e[0]) && !opened[team].has(e[0])) opened[team].set(e[0], typeof e[1] === 'string' ? e[1].slice(0, 16) : null); });
       if (Array.isArray(c.builders)) for (const e of c.builders) if (Array.isArray(e) && typeof e[0] === 'string' && /^\d+:\d+$/.test(e[0]) && typeof e[1] === 'string' && /^[0-9a-f]{32}$/.test(e[1]) && !builders.has(e[0])) builders.set(e[0], e[1]);
+      if (Array.isArray(c.prizes)) for (const e of c.prizes) if (Array.isArray(e) && gal.systems[e[0]]?.prize && TEAMS.some((t) => t.id === e[1]) && !prizes.has(e[0])) prizes.set(e[0], e[1]);
+      if (Array.isArray(c.war) && c.war.length === 4) c.war.forEach((v, t) => { if (typeof v === 'number' && Number.isFinite(v) && v > war[t]) war[t] = Math.min(v, 1e7); });
       at = Math.max(at, c.at ?? 0);
       return true;
     },

@@ -30,6 +30,8 @@
 //   net.found           in the galaxy: a Set of the systems your team has found (discovery)
 //   onFound({ sys, by }) someone on your team found a new system (you too)
 //   net.opened          in the galaxy: a Set of the walls open for your team (walls.js); onOpened({ wall, by })
+//   net.war             in the galaxy (step 4b, war.js): { war: [score a team], prizes: Map(system -> team) }; onWar(net.war),
+//                       onPrize({ sys, team }) a prize system changed hands; a beaten mothership is sent home (onSay)
 //   net.built(sys)      the 🏗 page (docs/lms/built.md): asks for your team's systems with something built and sys's
 //                       structures; onBuilt({ systems, shown })
 //   net.watch(sys)      👁 Watch: a copy of another system's game that follows it, without moving; onWatch(w)
@@ -55,7 +57,7 @@ const RETRY_MS = 2000;
 const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, quiet = false }) {
+export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, quiet = false }) {
   let tries = 0, since = performance.now();
   const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
@@ -77,10 +79,11 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     if (held && held.match !== m.match) hold(null);
     if (m.found) net.found = new Set(m.found);
     if (m.opened) net.opened = new Set(m.opened);
+    if (m.war) net.war = { war: m.war, prizes: new Map(m.prizes ?? []) };
     if (match === m.match) { rep.load(m.n, m.state); if (moved) onStart(net); else onSay('Connected again'); return; }
     match = m.match; net.mode = m.mode ?? null;
     if (net.watched) { net.watched = null; onWatch(null); }
-    net.sys = m.sys ?? null; net.explore = !!m.explore; if (!m.found) net.found = null; if (!m.opened) net.opened = null;
+    net.sys = m.sys ?? null; net.explore = !!m.explore; if (!m.found) net.found = null; if (!m.opened) net.opened = null; if (!m.war) net.war = null;
     net.gal = m.sys === undefined ? null : gals.get(m.galaxy) ?? gals.set(m.galaxy, buildGalaxy(m.galaxy)).get(m.galaxy);
     const g = createGame({ seed: m.seed, teamSize: m.size, setup: true, mode: m.mode, ...(net.gal && { galaxy: { gal: net.gal, here: net.sys, explore: net.explore } }) });
     rep = createReplica(g, m.n);
@@ -117,6 +120,9 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     },
     wtick(m) { if (net.watched?.match === m.match) net.watched.rep.take(m); },
     opened(m) { if (!net.opened || net.g?.P(net.pid)?.team !== m.team || net.opened.has(m.wall)) return; net.opened.add(m.wall); onOpened(m); },
+    war(m) { if (!Array.isArray(m.war)) return; net.war = { war: m.war, prizes: new Map(m.prizes ?? []) }; onWar(net.war); },
+    prize(m) { if (!net.war) return; net.war.prizes.set(m.sys, m.team); onPrize(m); onWar(net.war); },
+    home(m) { onSay(m.why); },
     found(m) { if (!net.found || net.g?.P(net.pid)?.team !== m.team || net.found.has(m.sys)) return; net.found.add(m.sys); onFound(m); },
     lobby(m) { match = null; hold(null); net.sys = null; net.gal = null; onLobby(m.matches, m.chill ?? 0, m.galaxy ?? null); },
     room(m) { net.room = { code: m.code, host: m.host }; startsAt = m.left === null ? null : performance.now() + m.left * 1000; },
@@ -148,7 +154,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
   }
 
   const net = {
-    g: null, pid: -1, mode: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, sys: null, gal: null, explore: false, found: null, opened: null, watched: null,
+    g: null, pid: -1, mode: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, sys: null, gal: null, explore: false, found: null, opened: null, war: null, watched: null,
     get rep() { return rep; },
     ready: () => rep.n < rep.target,
     step: () => rep.step(),
