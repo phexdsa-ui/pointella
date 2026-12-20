@@ -135,7 +135,14 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
         else if (!free(team)) team = grow() ? g.P(g.addSeat(team).pid).team : undefined;
         if (team === undefined && chill && grow()) team = g.P(g.addSeat().pid).team;   // every seat taken: one more
         if (team === undefined) return false;
-        seats.set(token, (s = { pid: free(team).id }));
+        // a woken galaxy system: the seat that built your structures here, when it is free, so they stay yours
+        // (the 🏗 page's Mine and Take down go by the seat; galaxy.js builders keeps who built what)
+        const was = galaxy ? galaxy.gx.seatFor(galaxy.sys, token, g) : null;
+        // and not a seat whose structures someone else built, while another is free
+        const others = galaxy ? galaxy.gx.seatsOfOthers(galaxy.sys, token, g) : new Set();
+        const pick = was != null && g.P(was)?.team === team && g.P(was).away && !m.held(was) ? g.P(was)
+          : g.players.find((p) => p.team === team && p.away && !m.held(p.id) && !others.has(p.id)) ?? free(team);
+        seats.set(token, (s = { pid: pick.id }));
       }
       s.gone = 0;
       if (s.send && s.send !== send) s.send(JSON.stringify({ t: 'moved' }));

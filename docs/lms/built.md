@@ -282,9 +282,10 @@ page's big model turns live; the rows show still pictures drawn once
 - **Mine across systems**: the server keeps who built each structure (the
   build command's token, `gx.builders`, kept in the galaxy's copies), as a
   seat's number changes when a system sleeps and wakes again.
-  Known gap: in the system you are in, Mine still goes by the seat, so
-  after a system woke again your older structures there may show as the
-  team's (`docs/gaps.md`).
+  When a system wakes again, each person gets back the seat that built
+  their structures there (`gx.seatFor`), and no newcomer takes a seat whose
+  structures someone else built while another is free, so Mine and Take
+  down in the system you are in stay right.
 - Offline (your own chill world) the bar is not a key: there is only the
   one system.
 - `VERSION` second number 14 (a new message).
@@ -302,7 +303,8 @@ page's big model turns live; the rows show still pictures drawn once
   avatar: 👁, its name, a blinking online dot, ✕. Drag to look around, the
   wheel zooms.
 - You don't move: no seat there, your mothership and your own system go on
-  (its commands, chat and the minimap stay yours). ✕, 🏗 or 🌌 take you back;
+  (its commands and chat stay yours). The minimap shows the watched
+  system and the box of what you look at. ✕, 🏗 or 🌌 take you back;
   a jump ends it.
 - **Choices** while building, for Phex to confirm: only a system where your
   team has built something can be watched; a sleeping one wakes for it and
