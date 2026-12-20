@@ -334,6 +334,15 @@ is not quoted is a **choice**.
   its mothership to the newest anchor in its lane when its recharge is
   up, goes back first for a lost anchor of a high level (the fast retake),
   and once the enemy HQ is breached sends everything there.
+- **choice** (2026-12-20, the stall at the rift): a mothership in an
+  anchor's ring stops it being taken, and bots jumped theirs onto the front
+  anchors, two or three a ring, behind shields. Now a bot jumps to the most
+  forward anchor of its lane whose neighbours are all its team's, one
+  mothership a ring. And both teams holding in one ring never fought (the
+  ring is wider than the distance at which fleets meet), so a bot's fleet in a
+  contested ring now goes for the nearest enemy fleet in it. A team push
+  (gather next to an anchor, then all in) was tried and made it worse.
+  Open for Phex: a person's mothership parked on an anchor still holds it.
 
 ## Who owns what, at a glance
 
@@ -380,9 +389,13 @@ is not quoted is a **choice**.
    in the HQ section), so a lane without a bridge can still be taken from the
    enemy's side; the rift's section for the +50% is between the two mid
    columns, or any jump that crosses the rift; a teleport's way is the fleet's
-   path round the rocks. Not built yet: the mothership hit at both ends while
-   it travels (it stays at its start until it lands), and the half recharge
-   after a cancelled jump.
+   path round the rocks. Built later (2026-12-20): the mothership hit at both
+   ends while it travels (it stays at its start until it lands; a fleet at the
+   landing spot starts a fight there, `b.msEnd`, which becomes its own fight
+   when it lands; every hit on it, and its guns, count half at either end; beaten
+   on the way, the jump stops), and the half recharge (30 s) after a stopped
+   jump. A tap on either end stops it (the landing's counter, or the
+   mothership at its start).
 2. **Built** (the view; the HUD's front strip comes with step 3). View:
    `games/lms/rift-view.js`: the rift, the bridges, anchor rings with
    their filling dots, the HQ and its shield, the view flipped for the right
@@ -404,8 +417,8 @@ is not quoted is a **choice**.
    Rose, a bridge fight, a jump: [../mocks/lms/rift-breach-view.jpg](../mocks/lms/rift-breach-view.jpg).
 3. **Built.** Setup tab, links, bots (`bots.js`).
 
-   As built: a **Breach** chip after Battle and Chill (text like the other two,
-   no icon yet), sizes 5, 10 and 25 a team (10 first), a line with the drawn
+   As built: a **Breach** chip after Battle and Chill, with the `rift` dot icon
+   (also on the Online tab's Breach), sizes 5, 10 and 25 a team (10 first), a line with the drawn
    map (motherships, lanes, anchors, length, minutes) and a **New map** key
    (a new seed, the same picks); `?mode=rift` opens it. In the game: no 2x key,
    the top's team chips show the anchors each team holds, the round minimap
@@ -414,8 +427,10 @@ is not quoted is a **choice**.
    how it was won (took the HQ, more anchors at the end, held anchors
    longer). Bots as planned (below "Bots"), and with all their fleets at an
    enemy's anchor. **choice**: the chip's word "Breach". Bot
-   matches mostly end on the clock with the front at the rift (a long bot run
-   on Phex's PC can tune that).
+   matches used to end on the clock with the front at the rift; fixed
+   2026-12-20 (below "Bots"): over 8 matches of 10 a team, anchors taken from
+   the enemy went from 39 to 144, and past the rift from 12 to 53. They still
+   end on the clock, not at an HQ.
 4. Online (as built): the server's matches take a mode (`server/lms/match.js`:
    `mode: 'rift'`, two teams, the seats it costs are size × 2), quick matches
    and rooms of 5, 10 or 25 a team; a quick match only meets others of its

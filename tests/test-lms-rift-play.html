@@ -39,6 +39,7 @@ try {
   const fr = await open('&setup&seed=4'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
   const chip = $('modePicks').querySelector('[data-mode=rift]');
   check('a third chip: Breach', !!chip && chip.textContent === 'Breach');
+  check('…with the rift\'s dot icon', chip?.querySelector('.ti')?.dataset.ic === 'rift' && !!chip.querySelector('.ti canvas.di'), chip?.innerHTML.slice(0, 120));
   check('New map is hidden in Battle', getComputedStyle($('riftNew')).display === 'none');
   await tap(chip); await wait(100);
   check('a tap on Breach: a Rift Breach game in the Setup', L.g.mode === 'rift' && L.g.phase === 'setup' && chip.classList.contains('on'));
@@ -155,6 +156,14 @@ try {
     check('a hold on an anchor not yours: the preview says why', /only to your HQ/.test(L3.view.tpPreview?.why ?? ''), JSON.stringify(L3.view.tpPreview));
     fire3('pointerup', s3.x, s3.y); await wait(60);
     check('…and letting go starts nothing, with why in the hint', !me3.tpTo && /only to your HQ/.test($3('hintText').textContent));
+    // a tap on the start end of a jump stops it too (the mothership is half at each end), half the recharge
+    fresh(); look(A3.x, A3.y, 0.5); await wait(60);
+    s3 = L3.view.toScreen(A3.x, A3.y); L3.tapMap(s3.x, s3.y); await wait(50);
+    check('a jump on its way (teleport mode closed)', !!me3.tpTo && L3.mode !== 'teleport', L3.mode);
+    look(me3.x, me3.y, 0.5); await wait(60);
+    s3 = L3.view.toScreen(me3.x, me3.y); L3.tapMap(s3.x + 10, s3.y); await wait(50);
+    check('…a tap on its start end stops it', !me3.tpTo, $3('hintText').textContent);
+    check('…with half the recharge, shown in the hint', Math.abs(me3.tpReady - g3.T - g3.rift.RIFT.tpCd / 2) < 0.5 && /Teleport stopped/.test($3('hintText').textContent) && !!$3('hintText').querySelector('.ti'), $3('hintText').innerHTML.slice(0, 120));
     check('no errors on the page', !(w3.caught ?? []).length, JSON.stringify(w3.caught ?? []));
     f3.remove();
   }

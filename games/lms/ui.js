@@ -740,8 +740,11 @@ function tapMap(sx, sy) {
   if (mode === 'build') { openBuild(w); return; }
   if (mode === 'teleport') { teleportAt(w); return; }
   // a teleport on its way: a tap on it stops it (Phex: "an abort by tapping it")
-  const tp = g.P(ME).tpTo;
-  if (tp && Math.hypot(w.x - tp.x, w.y - tp.y) < Math.max(150, 40 / view.cam.z)) { g.cancelTeleport(ME); hint('Teleport stopped', 1600); return; }
+  // In Rift Breach also its start end: the mothership is half at each end while it travels
+  const tp = g.P(ME).tpTo, me = g.P(ME), reachTp = Math.max(150, 40 / view.cam.z);
+  if (tp && (Math.hypot(w.x - tp.x, w.y - tp.y) < reachTp || (g.rift && Math.hypot(w.x - me.x, w.y - me.y) < reachTp))) {
+    g.cancelTeleport(ME); hint(g.rift ? `Teleport stopped · :teleport: ${Math.ceil(me.tpReady - g.T)} s` : 'Teleport stopped', 1600); return;
+  }
   if (mode === 'breaker') {
     const t = nearest(g.players.filter((p) => g.hostile(p.id, ME)), w, Math.max(120, 30 / view.cam.z));
     const r = t ? g.breaker(ME, t.id) : { ok: false, why: 'tap an enemy mothership' };

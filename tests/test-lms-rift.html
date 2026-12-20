@@ -250,6 +250,80 @@ try {
     check('2x points is not in Rift Breach', !g.double(0).ok);
   }
 
+  section('on the way: both ends, stopping');
+  {
+    // a game where my mothership (team 0) jumps to its own outer anchor; my fleets are out of the way, holding
+    // at the HQ's back, so only the mothership is hit; one enemy fleet parked at the spot given
+    const setup = (seed = 3) => {
+      const g = rift(seed, 10), me = g.players[0], A = col(g, 0, 0)[0], foe = g.players.find((p) => p.team === 1);
+      Object.assign(S(g, A), { own: 0 }); me.tpReady = 0; me.shieldOn = false;
+      me.fleets.forEach((f, i) => park(g, f, g.rift.map.hq[0].x - 300, g.rift.map.hq[0].y + i * 30));
+      const spot = g.tpSpot(0, A.x, A.y);
+      return { g, me, A, foe, f: foe.fleets[0], spot };
+    };
+    {
+      const { g, me, spot } = setup();
+      const r = g.teleport(0, spot.x, spot.y);
+      check('a jump starts', r.ok, r.why);
+      run(g, 1);
+      check('stopping it: no jump, and in the rift half the recharge (30 s)', g.cancelTeleport(0).ok && !me.tpTo && near(me.tpReady - g.T, RIFT.tpCd / 2, 0.1), (me.tpReady - g.T).toFixed(1));
+      check('…so the next jump waits', !g.teleport(0, spot.x, spot.y).ok);
+      const b = createGame({ seed: 3 }), bp = b.players[0];
+      bp.tpReady = 0;
+      let ok = false;
+      for (let k = 0; k < 12 && !ok; k++) ok = b.teleport(0, bp.x + Math.cos(k) * 900, bp.y + Math.sin(k) * 900).ok;
+      b.cancelTeleport(0);
+      check('Battle: a stopped teleport costs no recharge, as before', ok && bp.tpReady <= b.T);
+    }
+    {
+      // the landing end: an enemy fleet there hits the mothership, half as hard as one at a mothership standing still
+      const a = setup(), b = setup();
+      a.g.teleport(0, a.spot.x, a.spot.y);
+      park(a.g, a.f, a.spot.x + 40, a.spot.y);
+      park(b.g, b.f, b.me.x + 40, b.me.y);
+      a.f.ships = b.f.ships = 20;
+      const h0 = a.me.hull;
+      run(a.g, 1); run(b.g, 1);
+      const land = a.g.battles.find((x) => x.msEnd === 0);
+      check('an enemy fleet at the landing end starts a fight there', !!land && near(land.x, a.spot.x) && a.f.battle === land.id);
+      const la = h0 - a.me.hull, lb = h0 - b.me.hull;
+      check('…the mothership is hit there', la > 0, la.toFixed(1));
+      check('…each hit counting half', lb > 0 && la / lb > 0.4 && la / lb < 0.6, `${la.toFixed(1)} vs ${lb.toFixed(1)} standing still`);
+      check('…its start is not in that fight (its fleets stay home)', !!land && !a.me.fleets.some((f) => f.battle === land.id));
+      // it lands: that fight is now its own
+      run(a.g, a.me.tpTo.at - a.g.T + 0.2);
+      check('it lands: the fight at the landing end is now its own', !a.me.tpTo && (a.g.battles.some((x) => x.ms === 0 && near(x.x, a.spot.x)) || a.f.battle == null) && !a.g.battles.some((x) => x.msEnd === 0));
+    }
+    {
+      // the start end: hit there at half too, and the save keeps a fight at the landing end
+      const a = setup(5), b = setup(5);
+      a.g.teleport(0, a.spot.x, a.spot.y);
+      park(a.g, a.f, a.me.x + 40, a.me.y); park(b.g, b.f, b.me.x + 40, b.me.y);
+      a.f.ships = b.f.ships = 20;
+      const h0 = a.me.hull;
+      run(a.g, 1); run(b.g, 1);
+      const la = h0 - a.me.hull, lb = h0 - b.me.hull;
+      check('an enemy fleet at the start end: hit there at half too', lb > 0 && la / lb > 0.4 && la / lb < 0.6, `${la.toFixed(1)} vs ${lb.toFixed(1)}`);
+      const c = setup(7);
+      c.g.teleport(0, c.spot.x, c.spot.y); park(c.g, c.f, c.spot.x + 40, c.spot.y);
+      run(c.g, 0.5);
+      const sv = c.g.save(), h = rift(7, 10);
+      h.load(sv);
+      check('save and load keep a fight at the landing end', h.battles.some((x) => x.msEnd === 0) && JSON.stringify(h.save()) === JSON.stringify(sv));
+      // beaten on the way: the jump stops
+      c.me.hull = 1;
+      run(c.g, 1);
+      check('beaten on its way: the jump stops', c.me.defeated && !c.me.tpTo && c.g.events.some((e) => e.type === 'teleportStop' && e.why === 'beaten'));
+      // stopped: the landing end's fight lets it go
+      const d = setup(9);
+      d.g.teleport(0, d.spot.x, d.spot.y); park(d.g, d.f, d.spot.x + 40, d.spot.y);
+      run(d.g, 0.5);
+      d.g.cancelTeleport(0);
+      run(d.g, 0.5);
+      check('stopped: the fight at the landing end lets it go', !d.g.battles.some((x) => x.msEnd === 0) && !d.me.tpTo);
+    }
+  }
+
   section('where a teleport goes (g.tpSpot)');
   {
     const g = rift(6), me = g.P(0), mate = g.players.find((p) => p.team === 0 && p.id !== 0), A = g.rift.map.anchors.find((a) => a.ci === 1);
@@ -343,13 +417,18 @@ try {
     const t0 = performance.now(), seen = {}, lanes = new Set();
     for (let i = 0; i < 4400 && !b.over; i++) {
       b.step(0.25); bb.step(0.25);
-      for (const e of b.events) { seen[e.type] = (seen[e.type] ?? 0) + 1; if (e.type === 'anchorTaken') for (const l of b.rift.map.anchors[e.aid].lanes) lanes.add(l); }
+      for (const e of b.events) { seen[e.type] = (seen[e.type] ?? 0) + 1; if (e.type === 'anchorTaken') { for (const l of b.rift.map.anchors[e.aid].lanes) lanes.add(l); if (e.from === 1 - e.team) { seen.fromFoe = (seen.fromFoe ?? 0) + 1; const ci = b.rift.map.anchors[e.aid].ci, mid = Math.max(...b.rift.map.anchors.map((a) => a.ci)) / 2; if (e.team === 0 ? ci > mid : ci < mid) seen.past = (seen.past ?? 0) + 1; } } }
       b.events.length = 0;
     }
     check('a 15 min match of 5 a team with bots runs through', b.over != null, `${Math.round(b.T)} s, ${Math.round(performance.now() - t0)} ms`);
     check('…the bots take anchors, in every lane', (seen.anchorTaken ?? 0) >= 8 && lanes.size === b.rift.map.lanes, `${seen.anchorTaken} in lanes ${[...lanes]}`);
     check('…both teams hold some at the end', b.rift.count(0) > 0 && b.rift.count(1) > 0);
     check('…they jump their motherships to the front', (seen.teleport ?? 0) >= 5, seen.teleport);
+    // they stalled at the rift (motherships parked on the front anchors stop them being taken; both teams
+    // holding in one ring never fought): now they take anchors from each other, also past the rift
+    const mid = (Math.max(...b.rift.map.anchors.map((a) => a.ci))) / 2;
+    check('…they take anchors from each other, not only empty ones', (seen.fromFoe ?? 0) >= 10, seen.fromFoe);
+    check('…also past the rift', (seen.past ?? 0) >= 2, seen.past);
     check('…never a 2x points try that the rules refuse silently', !b.players.some((p) => p.double));
     const battle = createGame({ seed: 3 });
     check('Battle is unchanged: four teams, a round map, no rift', battle.mode === 'battle' && !battle.rift && new Set(battle.players.map((p) => p.team)).size === 4 && battle.monsters.length > 0);

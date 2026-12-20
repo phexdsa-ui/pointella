@@ -1454,7 +1454,7 @@ try {
   // Phex: "i need some serious battle animations (missilies, energy bursts, ...). especially the monsters.
   // in chill mode the monsters also need aid from "family". classic boss fights"
   {
-    check('a rules change: RULES_VERSION is 31 (repair, defend and take down 21; Rift Breach 22; the galaxy battles 23; structure levels 24; the suppression network 25; mercs 26; the Aerie 27; mercs online and the Aerie station 28; the Wing hall places 29; the Aerie\'s teleporter and the Wing bank 30; treasures spent by the server 31)', RULES_VERSION === 31);
+    check('a rules change: RULES_VERSION is 32 (repair, defend and take down 21; Rift Breach 22; the galaxy battles 23; structure levels 24; the suppression network 25; mercs 26; the Aerie 27; mercs online and the Aerie station 28; the Wing hall places 29; the Aerie\'s teleporter and the Wing bank 30; treasures spent by the server 31; Rift Breach jumps hit at both ends, a stopped one half the recharge 32)', RULES_VERSION === 32);
     const boss = (mode = 'chill') => {
       const g = createGame({ seed: 5, mode, players: [0, 1].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS })) });
       g.rocks.length = 0;

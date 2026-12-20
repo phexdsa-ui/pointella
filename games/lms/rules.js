@@ -87,7 +87,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 31;
+export const RULES_VERSION = 32;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -865,6 +865,8 @@ export function createGame(opts = {}) {
     const p = P(pid);
     if (!p.tpTo) return no('not teleporting');
     const t = p.tpTo; p.tpTo = null;
+    if (rm) p.tpReady = Math.max(p.tpReady, g.T + RIFT.tpCd / 2);   // the rift: a stopped jump still costs half the recharge (choice)
+    leaveEnd(p, false);
     ev({ type: 'teleportStop', pid, x: t.x, y: t.y, team: p.team, why: 'aborted' });
     return yes();
   };
@@ -913,10 +915,20 @@ export function createGame(opts = {}) {
     for (const q of w ?? [{ x: bx, y: by }]) { n += Math.hypot(q.x - x, q.y - y); x = q.x; y = q.y; }
     return n;
   }
+  // The rift: a mothership on its way is half at each end (Phex: "the stations materialising, animated at
+  // start and origin at the same time"; choice: it can be hit at either end, each hit counting half). The
+  // fight at its landing end is a battle with b.msEnd = its id. When it lands that fight becomes its own
+  // (b.ms) and the one left at the start loses it; when the jump stops, the landing end's fight loses it.
+  function leaveEnd(p, landed) {
+    for (const b of g.battles) {
+      if (landed && b.ms === p.id) b.ms = null;
+      if (b.msEnd === p.id) { b.msEnd = null; if (landed && !g.battles.some((x) => x.ms === p.id)) b.ms = p.id; }
+    }
+  }
   function teleportNow(p) {
     const t = p.tpTo; p.tpTo = null;
     const why = tpWhy(p, t.x, t.y, true);
-    if (why) { ev({ type: 'teleportStop', pid: p.id, x: t.x, y: t.y, team: p.team, why }); return; }
+    if (why) { leaveEnd(p, false); ev({ type: 'teleportStop', pid: p.id, x: t.x, y: t.y, team: p.team, why }); return; }
     if (g.eco) {
       const cost = g.eco.tpCost(p, t.x, t.y, t.fids.length);
       if (p.energy < cost) { ev({ type: 'teleportStop', pid: p.id, x: t.x, y: t.y, team: p.team, why: 'not enough energy' }); return; }
@@ -924,6 +936,7 @@ export function createGame(opts = {}) {
     }
     const fx = p.x, fy = p.y;
     p.x = t.x; p.y = t.y;
+    leaveEnd(p, true);
     const came = [];
     for (const id of t.fids) {
       const f = F(id);
@@ -1044,7 +1057,7 @@ export function createGame(opts = {}) {
     for (const p of g.players) msGrid.add(p);
     // the teams in each battle
     const teamsIn = new Map();
-    for (const b of g.battles) { teamsIn.set(b.id, new Set(b.ms != null && !P(b.ms).defeated ? [P(b.ms).team] : [])); battleGrid.add(b); }
+    for (const b of g.battles) { const bm = b.ms ?? b.msEnd ?? null; teamsIn.set(b.id, new Set(bm != null && !P(bm).defeated ? [P(bm).team] : [])); battleGrid.add(b); }
     for (const f of g.fleets) if (f.battle && f.ships > 0) teamsIn.get(f.battle)?.add(P(f.owner).team);
     const joinT = (f, b) => { join(f, b); teamsIn.get(b.id)?.add(P(f.owner).team) ?? teamsIn.set(b.id, new Set([P(f.owner).team])); };
     const placeBattle = (b) => { battleGrid.add(b); teamsIn.set(b.id, new Set(b.ms != null ? [P(b.ms).team] : [])); return b; };
@@ -1069,6 +1082,15 @@ export function createGame(opts = {}) {
         joinT(f, b);
         return true;
       });
+      if (f.battle) continue;
+      // the rift: a hostile mothership's landing end (leaveEnd above)
+      if (rm) for (const p of g.players) {
+        if (!p.tpTo || !hostile(p.id, f.owner) || p.defeated || p.shieldOn || Math.hypot(f.x - p.tpTo.x, f.y - p.tpTo.y) >= RULES.msR) continue;
+        let b = g.battles.find((x) => x.msEnd === p.id);
+        if (!b) { b = placeBattle(newBattle(p.tpTo.x, p.tpTo.y)); b.msEnd = p.id; teamsIn.get(b.id).add(p.team); dropShield(P(f.owner), 'attacked'); }
+        joinT(f, b);
+        break;
+      }
       if (f.battle) continue;
       // a hostile fleet
       outGrid.each(f.x, f.y, RULES.engageR, (o) => {
@@ -1103,8 +1125,9 @@ export function createGame(opts = {}) {
   function fight(b, dt, list) {
     b.t += dt;
     const units = list.filter((f) => f.battle === b.id && f.ships > 0);
-    const ms = b.ms != null ? P(b.ms) : null;
+    const ms = b.ms != null ? P(b.ms) : b.msEnd != null ? P(b.msEnd) : null;
     const msAlive = ms && !ms.defeated;
+    const half = ms?.tpTo && rm ? 0.5 : 1;   // the rift: on its way, it is half at each end
     // who hits whom
     const hits = [];
     const pick = (owner, type) => {
@@ -1130,16 +1153,17 @@ export function createGame(opts = {}) {
     }
     if (msAlive) {
       const t = pick(ms.id, null);
-      if (t) hits.push({ from: ms, to: t, d: RULES.guns * RULES.dps * dt * testDmg(ms.id) });
+      if (t) hits.push({ from: ms, to: t, d: RULES.guns * RULES.dps * dt * testDmg(ms.id) * half });
     }
     for (const h of hits) {
       const owner = h.from.owner ?? h.from.id;
       if (h.to.fleets) {   // the mothership's hull
         const p = h.to;
         if (p.defeated) continue;
-        p.hull -= h.d;
+        p.hull -= h.d * half;
         if (p.hull <= 0 && !p.defeated) {
           p.hull = 0; p.defeated = true; p.lastStand = 'armed'; p.shieldOn = false;
+          if (p.tpTo) { const t = p.tpTo; p.tpTo = null; leaveEnd(p, false); ev({ type: 'teleportStop', pid: p.id, x: t.x, y: t.y, team: p.team, why: 'beaten' }); }
           P(owner).points += RULES.msKill;
           ev({ type: 'msDown', pid: p.id, by: owner, x: p.x, y: p.y, team: p.team, pts: RULES.msKill });
           if (P(owner).team !== p.team) g.war?.down(p, P(owner).team);
