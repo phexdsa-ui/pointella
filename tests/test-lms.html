@@ -715,7 +715,7 @@ try {
   // ======================= 2. the page =======================
   section('the page, with touches');
   const frame = document.createElement('iframe');
-  frame.src = '../games/lms.html?test';
+  frame.src = '../games/lms.html?test&gl=0';   // gl=0: its pixels are read from the 2D map (test-lms-gl checks the GPU dots)
   document.body.append(frame);
   await until(() => frame.contentWindow?.__lms && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 15000);
   const win = frame.contentWindow, doc = frame.contentDocument, L = win.__lms;
@@ -1524,7 +1524,7 @@ try {
   {
     // the page: a boss fight on screen
     const bf = document.createElement('iframe');
-    bf.src = '../games/lms.html?test&mode=chill';
+    bf.src = '../games/lms.html?test&mode=chill&gl=0';   // gl=0: pixels read from the 2D map
     bf.style.cssText = 'width:800px;height:600px';
     document.body.append(bf);
     await until(() => bf.contentWindow?.__lms?.g?.mode === 'chill', 15000);

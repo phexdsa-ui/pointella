@@ -50,6 +50,10 @@ tests in the same pull request. No tests, no merge.
   states: no overlaps, on screen, tap sizes). A new HUD part gets a line in
   `HUD_PARTS` in `games/lms/hud.js`. `tests/hud-shots.mjs` makes pictures of
   every state for a look by eye.
+- Last Man Standing's map draws its dots on the GPU (`#mapgl`, under `#map`;
+  [docs/lms/performance.md](docs/lms/performance.md)). A test that reads the
+  map's pixels loads `lms.html?...&gl=0`, so they are on the 2D canvas;
+  `tests/test-lms-gl.html` checks the GPU side.
 - The dice table's tests are five pages (`test-dice`, `-readers`, `-tower`,
   `-ring`, `-dots`); a new dice check goes in the page of its subject.
 
