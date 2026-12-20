@@ -261,6 +261,6 @@ it came from (`p.found[kind]`); they are carried on a jump.
 ## Open questions for Phex
 
 1. ~~How halls show on the map~~: answered by Phex's sketch (above).
-2. Is a Wing inside one team (my pick), or can it mix teams?
+2. ~~Mixed teams~~: **Phex**: "it somehow doesnt make sense having wings in other teams" — a Wing is inside one team.
 3. ~~Names~~: **Phex**: names and tags chosen by the Wing (above).
 4. ~~Where to open treasures~~: **Phex**: at the Wing's main structure, the mothership teleports there (above).
