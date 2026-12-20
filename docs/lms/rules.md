@@ -199,7 +199,14 @@ while building, open to change; Phex has not confirmed these).
   the frame fans dot-icon discs on an arc under it (take a photo, a picture from the phone, no
   picture once you have one, share the link) and the name pill turns into a field. Enter or a touch
   anywhere else keeps the name; a tap on the frame folds it. While it is open ⛶, ? and the camera discs
-  under the frame step aside (**choice**). Share uses the phone's share sheet, or copies the link (the
+  under the frame step aside (**choice**).
+  **Redesigned** (Phex: "the name bar looks dumb and by pressing it the other 2 disappear - like the menu
+  where you can quit. needs a redesign"): your name now lies inside the frame's foot on a dark fade, in the
+  middle, smaller for a long one and then on two lines (no … for any name the game keeps, 16 letters). A tap
+  on the frame turns it into a field in the same place, and your discs (photo, picture, no picture, share,
+  tester, Wing, mercs) stand in a column under the frame where the camera discs were, a second column when
+  the first reaches the chat line. ⛶ and ? stay, and ? folds your discs and opens the menu (**choices**:
+  the look, the column, the order). Share uses the phone's share sheet, or copies the link (the
   link is no longer printed; if copying fails the hint shows it). ? is the menu and the help in one, with the
   game's dot help icon: ☰ went (Phex: "same goes for the help button with the three dashes ... meanwhile the ? is
   doing the job but aint looking pointella"). Offline it opens on the guide, online on who is in (**choice**). The picture is a

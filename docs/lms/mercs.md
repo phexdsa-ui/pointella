@@ -180,8 +180,8 @@ zones and the core. These crews stay out of them.
    - Tests: `tests/test-lms-mercs.html` (renting, the five missions, no
      regrowth, the break, Send home, the clock, dismiss, battle zones, save
      and load, the page by taps).
-   - The frame's fan of discs: past three, the rest (tester, Wing, merc) go
-     on a second arc further out.
+   - Your frame's discs: since the name bar redesign they stand in a column
+     under the frame, a second column once the first reaches the chat line.
 2. **Online** (**built**): `rentMerc`, `callMerc`, `mercHome` and
    `dismissMerc` are rules commands like `send` (`sync.js` checks them,
    `VERSION` .20): the server logs them and every phone plays them. The
