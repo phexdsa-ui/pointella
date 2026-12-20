@@ -61,6 +61,28 @@ less see-through, so overlapping dots look as dense as before). Headless,
 4x slowed CPU: 238 → 302 frames in 6 s in chill, 127 → 162 in a 25-a-team
 battle. Checked by `test-lms-icons` ("drawing is cheap").
 
+## Dots in batches (2026-12-20)
+
+Motherships, planets and the sun drew every dot with its own fill and its own
+colour string. Now `looks.js` collects them between `dotsBegin()` and
+`dotsEnd(g)` and draws each colour as one path and one fill, the glints last.
+To let dots share a colour, the light is taken in 32 steps and the
+see-through in eighths (choice: before and after pictures look the same).
+A mothership draws back to front in three depth bands, one batch each.
+Fills a frame (headless, 412×915): 1,920 → 1,022 in a 25-a-team battle,
+813 → 291 in chill; at a 4x slowed CPU 4 to 6% more frames. Checked by
+`test-lms-batch`. With the dots on the GPU (below) this counts for the 2D
+way (`?gl=0`, no WebGL2) and still means fewer fills for the GPU's stand-in.
+
+## Covered views (2026-12-20)
+
+While the galaxy or the 🏗 page covers the screen, the map under it is not
+drawn: the loop in `ui.js` skips `view.frame`. The planet card's change split
+that chain once, so the hidden map was drawn again behind both, and the map
+skipped a frame four times a second while the card was open. At a 4x slowed
+CPU (headless, about a phone) the galaxy went from 67 to 80 frames in 6 s
+with the fix. Checked by `test-lms-planet` ("drawing the map under the card").
+
 ## Dots on the GPU (2026-12-20)
 
 Phex: "ok do a webgl2 dot renderer". The map was about 60% of a frame in a
