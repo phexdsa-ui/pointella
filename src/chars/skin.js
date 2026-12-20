@@ -140,9 +140,10 @@ export function layFace(scene, F, L, { step = 0.011 } = {}) {
   const rc = new THREE.Raycaster(), into = new THREE.Vector3(0, 0, -1), from = new THREE.Vector3();
   const nose = [...F.nose];
   if (nose[2] == null) { rc.set(from.set(nose[0], nose[1], 1e3), into); nose[2] = rc.intersectObject(scene, true)[0]?.point.z ?? 0; }
+  const face = faceMesh(scene, nose); // only the triangles round the face: a ray through a 1M-face sculpt is slow
   const lay = (u, v, col) => {
     rc.set(from.set(nose[0] + u, nose[1] + v, nose[2] + 5), into);
-    const hit = rc.intersectObject(scene, true)[0];
+    const hit = rc.intersectObject(face, false)[0];
     if (!hit || hit.point.z < nose[2] - 0.6) return;
     L.pos.push(hit.point.x, hit.point.y, hit.point.z + 0.012); L.dir.push(0, 0, 1); L.col.push(...col); L.kind.push(2, 0);
   };
@@ -152,4 +153,19 @@ export function layFace(scene, F, L, { step = 0.011 } = {}) {
   }
   for (const [u, v] of F.irises) for (let a = 0; a < 6.28; a += 0.5) for (const r of [0, 0.018, 0.032]) lay(u + Math.cos(a) * r, v + Math.sin(a) * r * 0.9, F.irisCol);
   return nose;
+}
+
+// The model's triangles within reach of the face (world space), as one mesh.
+function faceMesh(scene, nose, r = 0.8) {
+  const out = [], v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const P = o.geometry.attributes.position, idx = o.geometry.index?.array, count = idx ? idx.length : P.count;
+    for (let t = 0; t < count; t += 3) {
+      for (let k = 0; k < 3; k++) { v[k].fromBufferAttribute(P, idx ? idx[t + k] : t + k); if (o.isSkinnedMesh) o.applyBoneTransform(idx ? idx[t + k] : t + k, v[k]); v[k].applyMatrix4(o.matrixWorld); }
+      if (v.some((p) => Math.abs(p.x - nose[0]) < r && Math.abs(p.y - nose[1]) < r && p.z > nose[2] - 1.2)) for (const p of v) out.push(p.x, p.y, p.z);
+    }
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+  return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
 }
