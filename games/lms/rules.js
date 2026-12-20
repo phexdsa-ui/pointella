@@ -949,6 +949,12 @@ export function createGame(opts = {}) {
     return yes({ help: h });
   };
 
+  // ---------- testers (docs/lms/testers.md) ----------
+  // g.testDmg[pid]: a tester's damage modifier in a game of their own (Phex: "i would add a damage modifier"). Set
+  // only by the page's Tester tab, never by the server, not saved: a game with people in it never has it.
+  g.testDmg = {};
+  const testDmg = (pid) => g.testDmg[pid] ?? 1;
+
   // ---------- battles ----------
   function newBattle(x, y, ms = null) {
     const b = { id: nextId++, x, y, ms, t: 0, lastStand: new Set() };
@@ -1065,7 +1071,7 @@ export function createGame(opts = {}) {
       if (!t) continue;
       const fx = effectNow(u, g.T);
       const over = g.T < u.overUntil ? 1.5 : 1;
-      const d = u.ships * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt;
+      const d = u.ships * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * testDmg(u.owner);
       hits.push({ from: u, to: t, d: d * hitCounter(u, t.type, fx, g.T) });
       // Burster: a share splashes onto a second enemy fleet
       if (!t.fleets && hasFlag(u, 'burst', g.T)) {
@@ -1075,7 +1081,7 @@ export function createGame(opts = {}) {
     }
     if (msAlive) {
       const t = pick(ms.id, null);
-      if (t) hits.push({ from: ms, to: t, d: RULES.guns * RULES.dps * dt });
+      if (t) hits.push({ from: ms, to: t, d: RULES.guns * RULES.dps * dt * testDmg(ms.id) });
     }
     for (const h of hits) {
       const owner = h.from.owner ?? h.from.id;
@@ -1268,7 +1274,7 @@ export function createGame(opts = {}) {
         u.fx += dt;
         if (u.retreat > 0) continue;
         const fx = effectNow(u, g.T), over = g.T < u.overUntil ? 1.5 : 1;
-        hit += u.ships * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * (u.type === M.weak ? RULES.monsterWeak : 1);
+        hit += u.ships * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * (u.type === M.weak ? RULES.monsterWeak : 1) * testDmg(u.owner);
         m.by = u.owner;
       }
       if (m.kin.length) {

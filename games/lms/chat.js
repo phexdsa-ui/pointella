@@ -2,13 +2,16 @@
 // (Phex: "the chat window should be a one line (last message) visible and
 // expandable"); a tap opens the panel in its place. Two tabs: Team, what your team
 // writes (the server sends it to your team alone) and what happens to your team,
-// and Match: what every human in the match writes, nothing else (online only).
+// and Match: what every human in the match writes, nothing else (online only). A third, Wing, while you are in a
+// Wing (docs/lms/wings.md): your Wing's people, wherever they are in the galaxy. A person's Wing tag goes before
+// their name ([SKYT] Ann).
 //
 //   const chat = createChat({ box, bar, onSend, onLook });   box: the panel, bar: the line, onLook(x, y): a line's 🎯
 //   chat.game(g, me, online)      a new game, or another seat in it; another game empties both tabs
 //   chat.read()                   every frame, before the view empties g.events
-//   chat.message({ pid, name, text, tester })   chat.news(text, team)   online: something about a person;
-//                                 tester: the tester badge before the name (docs/lms/testers.md)
+//   chat.message({ pid, name, text, to, tag, team, me, tester })   chat.news(text, team)   online: something about a person;
+//                                 tester: the tester badge before the name (docs/lms/testers.md); tag: the Wing tag (docs/lms/wings.md)
+//   chat.wing(on)                 show or hide the Wing tab
 //   chat.toggle()
 //
 // The text field is at the bottom, the newest line right above it (Phex: "put
@@ -84,8 +87,9 @@ export function teamEvent(g, me, e) {
 }
 
 export function createChat({ box, bar, onSend, onLook }) {
-  const tabs = { team: box.querySelector('[data-chat="team"]'), match: box.querySelector('[data-chat="match"]') };
-  const lists = { team: box.querySelector('.lines.team'), match: box.querySelector('.lines.match') };
+  const TABS = ['team', 'match', 'wing'];
+  const tabs = Object.fromEntries(TABS.map((k) => [k, box.querySelector(`[data-chat="${k}"]`)]));
+  const lists = Object.fromEntries(TABS.map((k) => [k, box.querySelector(`.lines.${k}`)]));
   const form = box.querySelector('form'), input = box.querySelector('input');
   let g = null, me = 0, online = null, tab = 'team';
   let holdUntil = 0, barTab = null;   // barTab: the tab of the message on the line
@@ -127,13 +131,13 @@ export function createChat({ box, bar, onSend, onLook }) {
   }
   function show(id) {
     tab = id;
-    for (const k of ['team', 'match']) { tabs[k].classList.toggle('on', k === id); tabs[k].setAttribute('aria-selected', String(k === id)); lists[k].hidden = k !== id; }
-    input.placeholder = id === 'team' ? 'To your team' : 'To everyone in the match';
-    input.setAttribute('aria-label', id === 'team' ? 'Message to your team' : 'Message to everyone in the match');
+    for (const k of TABS) { tabs[k].classList.toggle('on', k === id); tabs[k].setAttribute('aria-selected', String(k === id)); lists[k].hidden = k !== id; }
+    input.placeholder = id === 'team' ? 'To your team' : id === 'wing' ? 'To your Wing' : 'To everyone in the match';
+    input.setAttribute('aria-label', id === 'team' ? 'Message to your team' : id === 'wing' ? 'Message to your Wing' : 'Message to everyone in the match');
     lists[id].scrollTop = lists[id].scrollHeight;
     if (id === 'team' && !box.hidden) bar.classList.remove('new');
   }
-  for (const k of ['team', 'match']) tabs[k].addEventListener('click', () => show(k));
+  for (const k of TABS) tabs[k].addEventListener('click', () => show(k));
   // up by what the keyboard covers
   // On a phone on its side the keyboard leaves a strip of the screen: there the chat fills that strip, over the
   // rest of the HUD, its text field at the strip's bottom (Phex: "using the chat window is still pretty instable",
@@ -165,7 +169,7 @@ export function createChat({ box, bar, onSend, onLook }) {
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = input.value.trim();
-    if (text && onSend(text, tab === 'team' ? 'team' : 'match')) { input.value = ''; if (box.classList.contains('draft')) api.toggle(false); }
+    if (text && onSend(text, tab)) { input.value = ''; if (box.classList.contains('draft')) api.toggle(false); }
   });
 
   // the open chat takes the chat line's place at the bottom: full width on an upright phone, the line's width on its
@@ -187,19 +191,20 @@ export function createChat({ box, bar, onSend, onLook }) {
     game(game, pid, net) {
       if (game !== g) { for (const l of Object.values(lists)) l.replaceChildren(); bar.textContent = 'Chat'; bar.classList.remove('new'); holdUntil = 0; barTab = null; }
       g = game; me = pid;
-      if (net !== online) { online = net; tabs.match.hidden = !net; show('team'); }   // offline nobody else is in the match
+      if (net !== online) { online = net; tabs.match.hidden = !net; if (!net) tabs.wing.hidden = true; show('team'); }   // offline nobody else is in the match
     },
     // Phex: Match is "just human chat": what happens goes in Team, and only what is about your team
     read() { for (const e of g.events) { const l = teamEvent(g, me, e) && eventLine(g, me, e); if (l) line('team', l[0], l[1], null, PLACED.has(e.type) ? e : null); } },
     news(text, team) { line('team', text, team); },
     // to: 'match' (Phex: "event chat is meant to be match chat. all humans in that match can talk there")
     // and its Match tab holds nothing else (Phex: "no events there. just human chat"); else your team's tab
-    message({ pid, name, text, to, tester = false }) {
-      const where = to === 'match' ? 'match' : 'team';
-      line(where, text, g.P(pid)?.team ?? g.P(me).team, pid === me ? 'You' : name, null, !!tester);
-      if (pid === me || (!box.hidden && tab === where)) return;
+    message({ pid, name, text, to, tag, team, me: mine, tester = false }) {
+      const where = to === 'match' ? 'match' : to === 'wing' ? 'wing' : 'team', you = to === 'wing' ? !!mine : pid === me;
+      line(where, text, team ?? g.P(pid)?.team ?? g.P(me).team, you ? 'You' : tag ? `[${tag}] ${name}` : name, null, !!tester);
+      if (you || (!box.hidden && tab === where)) return;
       bar.classList.add('new');
     },
+    wing(on) { if (tabs.wing.hidden === !on) return; tabs.wing.hidden = !on; if (!on && tab === 'wing') show('team'); },
     toggle(on = box.hidden) {
       // the open chat takes the chat line's place at the bottom: full width on an upright phone, the line's width on its
       // side, growing upwards (Phex: "didnt we say the chat belongs on the bottom? portrait make it full width")

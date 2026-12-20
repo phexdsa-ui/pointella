@@ -132,6 +132,7 @@ export const SHAPES = {
   people: I('Numbers', 'People here', '', [['dot', (d) => { person(d, 30, 56, .9); person(d, 70, 56, .9); }], ['mint', (d) => person(d, 50, 50, 1.1)]]),
   mine: I('Numbers', 'Mine', 'the Mine tab', [['team', (d) => person(d, 50, 52, 1.5)], ['ink', (d) => d.c(46, 26, 5)]]),
   team: I('Numbers', 'Team', 'the Team tab', [['dot', (d) => { person(d, 24, 58, .9); person(d, 76, 58, .9); }], ['team', (d) => person(d, 50, 50, 1.2)]]),
+  wing: I('Numbers', 'Wing', 'your Wing (docs/lms/wings.md): the Wing page, the Wing tab', [['sky', (d) => { for (const k of [-1, 1]) { d.p([[50 + k * 6, 56], [50 + k * 44, 22], [50 + k * 40, 36], [50 + k * 46, 40], [50 + k * 36, 52], [50 + k * 40, 58], [50 + k * 26, 66]]); } }], ['ink', (d) => d.c(50, 58, 9)]]),
   count: I('Numbers', 'Built', 'how many', [['sky', (d) => d.p([[10, 30], [50, 10], [90, 30], [50, 50]])], ['dot', (d) => d.p([[10, 30], [50, 50], [50, 92], [10, 72]])], ['steel', (d) => d.p([[90, 30], [50, 50], [50, 92], [90, 72]])]]),
   lanes: I('Numbers', 'Lanes', '', [['peri', (d) => d.l([[14, 80], [50, 24], [86, 66]], 5)], ['ink', (d) => { d.c(14, 80, 9); d.c(50, 24, 9); }], ['amber', (d) => d.c(86, 66, 9)]]),
   orbit: I('Numbers', 'Orbit', '', [['peri', (d) => d.e(50, 50, 42, 20, 0, 5)], ['amber', (d) => d.c(50, 50, 12)], ['sky', (d) => d.c(92, 50, 7)]]),

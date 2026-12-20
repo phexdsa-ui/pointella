@@ -1,0 +1,161 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing Wings</title>
+<!--
+  Wings, step 1 (docs/lms/wings.md; games/lms/wing-view.js, wings.js, crest.js, server/lms/wings.js): in the galaxy
+  online the Wing disc on your frame's ring opens the Wing page; found a Wing with a name, a tag and a crest you tap
+  together; a teammate (a second phone on the real server code) asks to join, you take them in, make them a
+  steward, send them out; the Wing tab in the chat both ways; tags over motherships and in the team chat; the name
+  filter; leave. games/lms.html?galaxy behind a made-up WebSocket, as test-lms-built-online.html.
+  The server's own checks: cd server && npm test (test/wings.test.js).
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  iframe { width: 412px; height: 780px; border: 0; display: block; position: fixed; top: 0; right: 0; z-index: 1; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 0 420px 0 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, until, tap, wait, safeCapture, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { VERSION } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+for (const k of ['lms.token.game.test', 'lms.galaxy.game.test']) localStorage.removeItem(k);
+sessionStorage.removeItem('lms.copy.game.test');
+
+const lobby = createLobby({ seed: () => 5, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s) });
+class FakeSocket {
+  constructor(url) {
+    this.url = url; this.readyState = 0;
+    setTimeout(() => {
+      this.readyState = 1;
+      this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 10));
+      this.onopen?.();
+    }, 10);
+  }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now();
+const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+
+let frame = null;
+try {
+  section('into the galaxy online');
+  frame = document.createElement('iframe');
+  frame.src = '../games/lms.html?test&galaxy&server=ws://game.test/lms';
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.galView, 15000);
+  const w = frame.contentWindow, d = frame.contentDocument, $ = (id) => d.getElementById(id), q = (s) => d.querySelector(s), qa = (s) => [...d.querySelectorAll(s)];
+  w.WebSocket = FakeSocket;
+  d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
+  safeCapture(w);
+  const L = w.__lms;
+  check('online in your home', await until(() => L.net?.sys != null && L.running, 20000), `sys ${L.net?.sys}`);
+  const gx = lobby.galaxy, token = w.localStorage.getItem('lms.token.game.test'), team = gx.person(token).team;
+  if (L.galView.isOpen) $('cam-galaxy').click();
+  await wait(200);
+  check('no Wing yet: no Wing tab in the chat', q('#chat [data-chat="wing"]').hidden);
+
+  // Bob: a second phone on Ann's team, in the same system
+  const bob = { got: [], token: null };
+  const bc = lobby.connect((text) => { const m = JSON.parse(text); bob.got.push(m); if (m.t === 'welcome') bob.token = m.token; });
+  bob.say = (m) => bc.message(JSON.stringify(m));
+  bob.last = (k) => bob.got.findLast((m) => m.t === k);
+  bob.say({ t: 'hello', v: VERSION });
+  gx.people.set(bob.token, { team, sys: gx.gal.homes[team], carry: null });
+  bob.say({ t: 'galaxy', name: 'Bob' });
+  const bobPid = () => lobby.matches.find((m) => m.seats.has(bob.token))?.seats.get(bob.token).pid;
+  check('Bob is in your system', await until(() => bobPid() != null && L.net.sys === lobby.matches.find((m) => m.seats.has(bob.token)).sys, 3000));
+
+  section('the Wing disc on your frame');
+  await tap($('cam-me')); await wait(200);
+  check('your frame\'s ring has the Wing disc', vis($('meWing')) && $('meWing').dataset.icon === 'wing');
+  await tap($('meWing'));
+  check('a tap: the Wing page, on your team\'s Wings (none yet)', await until(() => L.wingView.isOpen && vis($('wings')), 2000) && L.wingView.tab === 'team' && vis(q('#wings .wg-none')));
+  check('no Wing: no tab for yours', q('#wings [data-tab="mine"]').hidden);
+
+  section('found a Wing: name, tag, crest');
+  await tap(q('#wings [data-tab="edit"]')); await wait(100);
+  check('the found page: name, tag, the crest grid, colours', vis(q('#wings .wg-iname')) && vis(q('#wings .wg-itag')) && vis(q('#wings .wg-grid')) && qa('#wings .wg-swa .wg-dot').length === 9);
+  const type = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('input')); };
+  type(q('#wings .wg-iname'), 'nazis united'); type(q('#wings .wg-itag'), 'nzu');
+  check('the tag field turns to capitals', q('#wings .wg-itag').value === 'NZU');
+  await tap(q('#wings .wg-save')); await wait(100);
+  check('the filter: a bad name is turned down on the phone', /Pick another name/.test(q('#wings .wg-why').textContent), q('#wings .wg-why').textContent);
+  type(q('#wings .wg-iname'), 'Sky Talons'); type(q('#wings .wg-itag'), 'skyt');
+  const draft = () => L.wingView.state;   // (the draft's crest is read back from the server's answer)
+  const grid = q('#wings .wg-grid'), r = grid.getBoundingClientRect(), c = r.width * 0.105;
+  const before = JSON.stringify(q('#wings .wg-grid').toDataURL());
+  await tap(grid, { at: { x: r.left + r.width / 2 - c * 2, y: r.top + r.height / 2 - c * 2 } }); await wait(100);
+  check('a tap on the grid changes the crest', JSON.stringify(grid.toDataURL()) !== before);
+  const sw = qa('#wings .wg-swa .wg-dot').find((b) => b.title === 'rose');
+  await tap(sw); await wait(50);
+  check('a colour picked: its dot is on', qa('#wings .wg-swa .wg-dot').find((b) => b.title === 'rose').classList.contains('on'));
+  await tap(qa('#wings .wg-shapes .pt-key')[1]); await wait(50);
+  check('a frame picked: shield', qa('#wings .wg-shapes .pt-key')[1].classList.contains('main'));
+  await tap(q('#wings .wg-save'));
+  check('Found: the server has the Wing, the page shows yours', await until(() => L.wingView.state.mine?.tag === 'SKYT', 3000) && L.wingView.tab === 'mine' && /\[SKYT\] Sky Talons/.test(q('#wings .wg-name').textContent));
+  const wid = gx.wings.of(token);
+  check('…with the crest as tapped: rose, shield', draft().mine.crest.a === 'rose' && draft().mine.crest.shape === 'shield');
+  check('you are its founder, 1 member', draft().mine.role === 'founder' && draft().mine.n === 1 && qa('#wings .wg-members .wg-row').length === 1);
+  check('the chat has a Wing tab now', !q('#chat [data-chat="wing"]').hidden);
+
+  section('Bob asks to join, you take him in');
+  bob.say({ t: 'wing', do: 'apply', id: wid });
+  check('his ask shows at once, with ✓ and ✕', await until(() => qa('#wings .wg-apps .wg-row').length === 1, 2000) && /Bob/.test(q('#wings .wg-apps').textContent) && !!q('#wings .wg-apps [data-ic="ok"]'));
+  await tap(q('#wings .wg-apps [data-ic="ok"]'));
+  check('✓: Bob is in, 2 members', await until(() => qa('#wings .wg-members .wg-row').length === 2, 2000) && gx.wings.of(bob.token) === wid);
+  check('Bob hears it', await until(() => bob.last('wing')?.mine?.tag === 'SKYT', 2000));
+  check('Bob\'s tag over his mothership on your map', await until(() => L.view.tagOf(bobPid()) === 'SKYT', 2000));
+
+  section('the Wing chat, both ways');
+  bob.say({ t: 'say', text: 'hi wing', to: 'wing' });
+  check('Bob\'s line in your Wing tab, with his tag', await until(() => /\[SKYT\] Bob: hi wing/.test(q('#chat .lines.wing').textContent), 2000), q('#chat .lines.wing').textContent);
+  check('…not in the team tab', !/hi wing/.test(q('#chat .lines.team').textContent));
+  await tap($('chatBar')); await wait(100);
+  await tap(q('#chat [data-chat="wing"]')); await wait(50);
+  check('the Wing tab: "To your Wing"', q('#chat input').placeholder === 'To your Wing');
+  q('#chat input').value = 'welcome Bob';
+  q('#chat form').requestSubmit();
+  check('your line reaches Bob', await until(() => bob.got.some((m) => m.t === 'chat' && m.to === 'wing' && m.text === 'welcome Bob' && m.tag === 'SKYT'), 2000));
+  check('…and shows as yours', await until(() => /You: welcome Bob/.test(q('#chat .lines.wing').textContent), 2000));
+  bob.say({ t: 'say', text: 'team line', to: 'team' });
+  check('Bob\'s team line carries his tag', await until(() => /\[SKYT\] Bob: team line/.test(q('#chat .lines.team').textContent), 2000));
+  L.chat.toggle(false); await wait(50);
+
+  section('steward, out');
+  await tap(q('#wings .wg-members [data-ic="shield"]'));
+  check('the shield key: Bob is a steward', await until(() => draft().mine.members.find((x) => x.name === 'Bob')?.role === 'steward', 2000));
+  await tap(q('#wings .wg-members [data-ic="takedown"]'));
+  check('out takes two taps: the first only arms it', /Tap again/.test(q('#wings .wg-why').textContent) || gx.wings.of(bob.token) === wid);
+  await tap(q('#wings .wg-members [data-ic="takedown"]'));
+  check('the second: Bob is out', await until(() => gx.wings.of(bob.token) === null && qa('#wings .wg-members .wg-row').length === 1, 2000));
+  check('…and his tag is gone from your map', await until(() => !L.view.tagOf(bobPid()), 2000));
+
+  section('your team\'s Wings');
+  await tap(q('#wings [data-tab="team"]')); await wait(100);
+  check('yours in the list with crest, tag, people and level', qa('#wings .wg-list .wg-row').length === 1 && /\[SKYT\]/.test(q('#wings .wg-list').textContent) && !!q('#wings .wg-list canvas.crest'));
+  check('no ask key on your own', !q('#wings .wg-list [data-ic="send"]'));
+
+  section('leave');
+  await tap(q('#wings [data-tab="mine"]')); await wait(50);
+  await tap(q('#wings .wg-leave')); await wait(50);
+  check('leaving takes two taps', gx.wings.of(token) === wid);
+  await tap(q('#wings .wg-leave'));
+  check('the second: you left, the last one out: the Wing is gone', await until(() => gx.wings.of(token) === null && !L.wingView.state.mine, 2000) && gx.wings.view(token, team).list.length === 0);
+  check('the page goes to your team\'s Wings, the chat\'s Wing tab is gone', L.wingView.tab === 'team' && q('#chat [data-chat="wing"]').hidden);
+  await tap(q('#wings .wg-close')); await wait(100);
+  check('✕ closes the page', !L.wingView.isOpen && !vis($('wings')));
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+clearInterval(clock);
+frame?.remove();
+restore();
+t.done();
+</script>

@@ -8,7 +8,9 @@
 // game without a server). A tester gets the Tester tab in the menu:
 //   - Report a bug: a note plus what the page knows (version, build, server, mode, system, time, where you
 //     are, the last errors); online it goes to the server (GET /reports?code=...), and it is copied too
-//   - game speed x1 x2 x4 x8 and a full bank, in a game of your own (online the server keeps time)
+//   - game speed x1 x2 x4 x8, a full bank, a damage modifier x1 x2 x5 x10 for your fleets and mothership
+//     (Phex: "i would add a damage modifier or a call bot aid option") and Call bot aid (every bot on your
+//     team sends its free fleets to you), in a game of your own (online the server keeps the game)
 //   - the other version: the preview (main, dev server) from the released game, and back
 //   - an info line, and Take the badge off
 //
@@ -21,6 +23,7 @@
 export const TESTER_CODE = '1234';   // Phex: "We keep it simple for now 1234"
 export const TESTER_KEY = 'lms.tester';
 export const SPEEDS = [1, 2, 4, 8];
+export const DAMAGES = [1, 2, 5, 10];
 export const NOTE_MAX = 1000;
 export const REPORT_MAX = 3000;      // the server takes up to this much of one report
 export const FILL = { ore: 2000, ice: 1000, gas: 600, energy: 2000, crystal: 100, antimatter: 50 };
@@ -32,6 +35,19 @@ export function unlock(code) {
   if (c !== TESTER_CODE) return false;
   try { localStorage.setItem(TESTER_KEY, c); } catch { /* private mode: only for this page */ }
   return true;
+}
+// Call bot aid: every bot on your team sends its fleets that are free (not fighting, not retreating) to you:
+// into your mothership's fight, else to your mothership. The number of fleets sent; 0: no bot could.
+export function callBotAid(g, me) {
+  const p = g.P(me); if (!p || g.over || g.phase !== 'play') return 0;
+  const fight = g.battles.find((b) => b.ms === me), to = fight ? { kind: 'battle', id: fight.id } : { kind: 'ms', id: me };
+  let n = 0;
+  for (const b of g.players) {
+    if (!b.bot || b.team !== p.team || b.id === me || b.defeated || b.away) continue;
+    const free = b.fleets.filter((f) => f.ships > 0 && !f.battle && !(f.retreat > 0)).map((f) => f.id);
+    if (free.length && g.send(b.id, free, to).ok) n += free.length;
+  }
+  return n;
 }
 export function forget() { try { localStorage.removeItem(TESTER_KEY); } catch { /* private mode */ } }
 
@@ -69,6 +85,9 @@ export function createTesterTab({ $, hint, info, setSpeed, onChange = () => {}, 
     if (off && speed !== 1) { speed = 1; setSpeed(1); }
     for (const b of $('tsSpeed').children) { b.classList.toggle('on', Number(b.dataset.x) === speed); b.disabled = off; }
     $('tsFill').disabled = off || !info().g?.banks;
+    const g = info().g, dmg = g?.testDmg?.[info().me] ?? 1;
+    for (const b of $('tsDmg').children) { b.classList.toggle('on', Number(b.dataset.x) === dmg); b.disabled = off; }
+    $('tsAid').disabled = off || !g?.players.some((q) => q.bot && !q.away && q.team === g.P(info().me)?.team && q.id !== info().me);
     $('tsOwn').hidden = !off;
   }
   for (const x of SPEEDS) {
@@ -77,6 +96,22 @@ export function createTesterTab({ $, hint, info, setSpeed, onChange = () => {}, 
     b.addEventListener('click', () => { if (!offline()) return; speed = x; setSpeed(x); showSpeed(); hint(x === 1 ? 'Normal speed' : `The game runs ${x}x as fast`, 1800); });
     $('tsSpeed').append(b);
   }
+  // the damage modifier: what your fleets and your mothership's guns do, on fleets, motherships and monsters
+  for (const x of DAMAGES) {
+    const b = document.createElement('button');
+    b.className = 'pt-chip'; b.dataset.x = String(x); b.textContent = `×${x}`; b.title = x === 1 ? 'Your damage as the game has it' : `Your fleets do ${x} times the damage`;
+    b.addEventListener('click', () => {
+      const { g, me } = info(); if (!offline() || !g?.testDmg) return;
+      if (x === 1) delete g.testDmg[me]; else g.testDmg[me] = x;
+      showSpeed(); hint(x === 1 ? 'Normal damage' : `Your fleets do ${x}x the damage`, 1800);
+    });
+    $('tsDmg').append(b);
+  }
+  $('tsAid').addEventListener('click', () => {
+    const { g, me } = info(); if (!offline() || !g) return;
+    const n = callBotAid(g, me);
+    hint(n ? `Bot aid: ${n} fleet${n === 1 ? '' : 's'} on the way to you` : 'No bot on your team has a free fleet', 2400);
+  });
   // a full bank: your own and your team's (the economy, chill and the galaxy)
   $('tsFill').addEventListener('click', () => {
     const { g, me } = info(); if (!offline() || !g?.banks) return;
@@ -107,7 +142,7 @@ export function createTesterTab({ $, hint, info, setSpeed, onChange = () => {}, 
   const PREVIEW = 'https://phexdsa-ui.github.io/pointella/games/lms.html?dev';
   const RELEASED_PAGE = 'https://phexdsa-ui.github.io/pointella/lms/games/lms.html';
   $('tsOther').addEventListener('click', () => { const to = info().released ? PREVIEW : RELEASED_PAGE; try { loc.href = to; } catch { hint(to, 5000); } });
-  $('tsOff').addEventListener('click', () => { forget(); speed = 1; setSpeed(1); info().net?.tester?.(''); show(); onChange(false); hint('Tester badge off', 2000); });
+  $('tsOff').addEventListener('click', () => { forget(); speed = 1; setSpeed(1); const { g, me } = info(); if (g?.testDmg) delete g.testDmg[me]; info().net?.tester?.(''); show(); onChange(false); hint('Tester badge off', 2000); });
   function show() {
     const on = isTester(), t = tab();
     if (t) t.hidden = !on;

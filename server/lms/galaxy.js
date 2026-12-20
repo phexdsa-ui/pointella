@@ -26,6 +26,7 @@
 //   gx.builtOf(team, token, matches, sys)  the 🏗 page: the team's systems with something built, and system sys's structures
 //   gx.prizeOf(sys) / gx.prizeCounts() / gx.takePrize(sys, team)   step 4b (war.js): who holds the prize systems
 //   gx.score(team, pts) / gx.warTick(dt) / gx.warOf()               the war score: +1 an hour a prize, +5 a mothership beaten
+//   gx.wings                   the Wings (server/lms/wings.js, docs/lms/wings.md): kept in the copy too
 
 import { buildGalaxy } from '../../games/lms/galaxy.js';
 import { TEAMS } from '../../games/lms/rules.js';
@@ -33,6 +34,7 @@ import { STRUCT, kOf } from '../../games/lms/build.js';
 import { carryOf, cleanCarry, systemRecord } from '../../games/lms/travel.js';
 import { crossing, border, WALL_IDS } from '../../games/lms/walls.js';
 import { WAR } from '../../games/lms/war.js';
+import { createWings } from './wings.js';
 
 export const MAX_AWAKE = 24;     // systems awake at once (choice: each runs its whole world every tick)
 
@@ -49,9 +51,10 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
   // the 🏗 page (step 3): who built what ("sys:id" -> token; a seat's number changes when a system wakes again)
   // and when one of a team's structures last lost health ("sys:id" -> [hp, ms])
   const builders = new Map(), seen = new Map();
+  const wings = createWings();
   const HIT_MS = 10000;   // lost health in the last 10 s: under attack (choice)
   const gx = {
-    gal, seed, records, people, explore, found,
+    gal, seed, records, people, explore, found, wings,
     find(team, sys, by) {
       const f = found[team];
       if (!f || !gal.systems[sys] || f.has(sys)) return false;
@@ -149,7 +152,7 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
         rec.set(m.sys, { at: Date.now(), ...systemRecord(m.g) });
         for (const [token, s] of m.seats) { const p = who.get(token), pl = m.g.P(s.pid); if (p && !pl.away) p.carry = carryOf(pl, m.g.T); }
       }
-      return { galaxy: seed, layout: gal.layout, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]), opened: opened.map((o) => [...o]), builders: [...builders], prizes: [...prizes], war: [...war] };
+      return { galaxy: seed, layout: gal.layout, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]), opened: opened.map((o) => [...o]), builders: [...builders], prizes: [...prizes], war: [...war], wings: wings.copy() };
     },
     // a phone's copy: only for this galaxy and its layout (a copy of the spiral arms is not taken); what is newer here stays (choice: also across rules versions,
     // a record is only structures, banks and deposits)
@@ -171,6 +174,7 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
       if (Array.isArray(c.builders)) for (const e of c.builders) if (Array.isArray(e) && typeof e[0] === 'string' && /^\d+:\d+$/.test(e[0]) && typeof e[1] === 'string' && /^[0-9a-f]{32}$/.test(e[1]) && !builders.has(e[0])) builders.set(e[0], e[1]);
       if (Array.isArray(c.prizes)) for (const e of c.prizes) if (Array.isArray(e) && gal.systems[e[0]]?.prize && TEAMS.some((t) => t.id === e[1]) && !prizes.has(e[0])) prizes.set(e[0], e[1]);
       if (Array.isArray(c.war) && c.war.length === 4) c.war.forEach((v, t) => { if (typeof v === 'number' && Number.isFinite(v) && v > war[t]) war[t] = Math.min(v, 1e7); });
+      if (c.wings) wings.take(c.wings);
       at = Math.max(at, c.at ?? 0);
       return true;
     },

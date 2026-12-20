@@ -417,3 +417,51 @@ body[data-built] #side, body[data-built] #skills, body[data-built] #bring, body[
 @keyframes wv-live { 50% { opacity: .35; } }
 #watch .wv-close { width: 40px; height: 40px; padding: 0; border-radius: 12px; flex: none; }
 body[data-watch] #side, body[data-watch] #skills, body[data-watch] #bring, body[data-watch] #edge { visibility: hidden; }
+
+/* the Wing page (wing-view.js, docs/lms/wings.md): a night page in the map's place, like 🏗 */
+#wings { position: fixed; inset: 0; background: rgba(5, 8, 18, .96); }
+#wings[hidden], #wings [hidden] { display: none !important; }
+body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[data-wings] #edge { visibility: hidden; }
+#wings .wg-in { position: absolute; left: 72px; top: 120px; right: 8px; bottom: 60px; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 10px; border-radius: 18px; }
+#wings .wg-top { display: flex; align-items: center; gap: 10px; flex: none; }
+#wings .wg-top .crest, #wings .wg-top .ti { width: 34px; height: 34px; flex: none; }
+#wings .wg-name { flex: 1; min-width: 0; font: 400 16px/1.1 var(--font-display); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wings .wg-lv, #wings .k { font: 400 13px/1 var(--font-display); color: var(--ink-muted); white-space: nowrap; }
+#wings .wg-lv .k { margin-right: 3px; }
+#wings .wg-tabs { flex: none; }
+#wings .wg-pane { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; overflow: hidden auto; touch-action: pan-y; }
+#wings .wg-sum { display: flex; align-items: center; gap: 8px; font: 400 15px/1 var(--font-display); color: var(--ink); flex: none; padding: 0 4px; }
+#wings .wg-sum .ti { width: 22px; height: 22px; }
+#wings .wg-rows { display: flex; flex-direction: column; gap: 6px; }
+#wings .wg-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; min-height: 48px; box-sizing: border-box; border-radius: 14px; border: 1px solid var(--rim); background: var(--night-700); color: var(--ink); font: 500 14px/1.1 var(--font-text); }
+#wings .wg-row.me { border-color: var(--dot); }
+#wings .wg-row.app { border-color: var(--mood-amber); }
+#wings .wg-row .ti { width: 22px; height: 22px; flex: none; }
+#wings .wg-row .ri { width: 22px; flex: none; }
+#wings .wg-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wings .wg-row .tg { font: 400 13px/1 var(--font-display); color: var(--dot-soft); }
+#wings .wg-row .n { font: 400 14px/1 var(--font-display); }
+#wings .wg-row .crest { flex: none; }
+#wings .wg-row .pt-key { min-width: 44px; padding: 0 10px; }
+#wings .pt-key.on { box-shadow: 0 0 0 2px var(--bad) inset; }
+#wings .wg-keys { display: flex; gap: 8px; justify-content: flex-end; flex: none; margin-top: auto; }
+#wings .wg-none:not([hidden]) { flex: 1; display: grid; place-items: center; margin: 0; opacity: .5; }
+#wings .wg-none .ti { width: 64px; height: 64px; }
+#wings .wg-names { display: flex; gap: 8px; flex: none; }
+#wings .wg-names input { min-width: 0; height: 44px; box-sizing: border-box; border-radius: 12px; border: 1.5px solid var(--rim-strong); background: var(--night-800); color: var(--ink); padding: 0 12px; font: 500 16px/1 var(--font-text); }
+#wings .wg-iname { flex: 1; }
+#wings .wg-itag { width: 92px; font-family: var(--font-display) !important; text-transform: uppercase; letter-spacing: .08em; }
+#wings .wg-wait { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--mood-amber); font: 400 14px/1 var(--font-display); }
+#wings .wg-wait .ti { width: 20px; height: 20px; }
+#wings .wg-crestbox { display: flex; gap: 12px; align-items: center; flex: none; }
+#wings .wg-grid { cursor: pointer; flex: none; }
+#wings .wg-crestkeys { display: flex; flex-direction: column; gap: 8px; }
+#wings .wg-shapes { display: flex; gap: 6px; }
+#wings .wg-shapes .pt-key { padding: 0 8px; }
+#wings .wg-sym { font: 400 16px/1 var(--font-display); }
+#wings .wg-sw { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: none; }
+#wings .wg-swl { width: 18px; font: 400 13px/1 var(--font-display); color: var(--ink-muted); }
+#wings .wg-swa, #wings .wg-swb { display: flex; gap: 6px; flex-wrap: wrap; }
+#wings .wg-dot { width: 32px; height: 32px; border-radius: 50%; border: 2px solid transparent; background: var(--c); box-shadow: 0 0 8px var(--c); cursor: pointer; padding: 0; }
+#wings .wg-dot.on { border-color: var(--ink); }
+#wings .wg-why { margin: 0; min-height: 1.2em; color: var(--mood-amber); font: 500 14px/1.2 var(--font-text); }
