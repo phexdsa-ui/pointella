@@ -32,6 +32,9 @@
 // command that goes through, a person's or a bot's, is sent on with the number
 // of ticks played before it (games/lms/sync.js says why).
 //
+// Rift Breach (mode 'rift', rift.js, docs/lms/rift-breach.md): a quick match or a room like a battle,
+// two teams of 5, 10 or 25 (RIFT.sizes) instead of four. A quick match only meets others of its mode.
+//
 // The galaxy (galaxy.js, docs/lms/galaxy.md): each awake system is a chill match of its own (sys: its
 // id). A phone says galaxy and lands in the system it was last in, else its arm's home; jump (a logged
 // command) takes it along a lane into the next system's match, woken from its record if it slept.
@@ -42,6 +45,7 @@
 
 import { createGame, defaultPlayers, mapFor, rng, RULES, RULES_VERSION, TEAMS } from '../../games/lms/rules.js';
 import { createBots } from '../../games/lms/bots.js';
+import { RIFT, riftPlayers } from '../../games/lms/rift.js';
 import { TICK, CHECK_EVERY, COMMANDS, cleanArgs, sum, VERSION } from '../../games/lms/sync.js';
 import { wakeSystem, carryOf } from '../../games/lms/travel.js';
 import { WAR, prizeBoost } from '../../games/lms/war.js';
@@ -75,7 +79,9 @@ const id = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b)
 export function createMatch({ size, seed, code = null, mode = null, from = null, grow = () => true, galaxy = null, tester = () => false }) {
   const chill = mode === 'chill' || !!galaxy;
   if (galaxy) mode = 'chill';
-  const players = defaultPlayers(size).map((p, i) => ({ ...p, bot: !chill, away: chill, name: `${TEAMS[p.team].name} ${i % size + 1}` }));
+  const rift = mode === 'rift';
+  const teams = rift ? 2 : 4;
+  const players = (rift ? riftPlayers(size) : defaultPlayers(size)).map((p, i) => ({ ...p, bot: !chill, away: chill, name: `${TEAMS[p.team].name} ${i % size + 1}` }));
   const g = createGame({ seed, players, teamSize: size, setup: !chill, mode, ...(galaxy && { galaxy: { gal: galaxy.gx.gal, here: galaxy.sys, explore: galaxy.gx.explore, prizeHolder: galaxy.gx.prizeOf(galaxy.sys) } }) });
   if (galaxy?.rec && !from) wakeSystem(g, galaxy.rec);
   if (galaxy && !from) g.mineBoost = galaxy.gx.prizeCounts().map(prizeBoost);   // the team's prizes anywhere in the galaxy (war.js)
@@ -119,7 +125,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
   }
 
   const m = {
-    id: from?.id ?? id(8), size, code, chill, g, seats, sys: galaxy?.sys ?? null,
+    id: from?.id ?? id(8), size, code, chill, mode, g, seats, sys: galaxy?.sys ?? null,
     warT: from ? g.T : -1,   // the war log (war.js) read up to here: a match taken over from a copy does not count it twice
     // everything another server needs to go on
     copy() { flush(); return { rules: RULES_VERSION, at: Date.now(), id: m.id, size, seed, code, mode, n, left, seats: [...seats].map(([token, s]) => [token, s.pid]), state: g.save(), ...(galaxy && { sys: galaxy.sys }) }; },
@@ -128,7 +134,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
     get n() { return n; },
     get done() { return after >= EMPTY_S || empty >= EMPTY_S; },
     get open() { return !g.over && (TEAMS.some((t) => free(t.id)) || (chill && grow())); },
-    seatsUsed: () => (galaxy ? seats.size : chill ? g.players.length : size * 4),   // a galaxy system: MAX_AWAKE caps them instead
+    seatsUsed: () => (galaxy ? seats.size : chill ? g.players.length : size * teams),   // a galaxy system: MAX_AWAKE caps them instead
     held: (pid) => [...seats.values()].some((s) => s.pid === pid),
     // Watch: the game as it is now, then its ticks as 'wtick'; a watched system stays awake (choice)
     watch(send) { flush(); watchers.add(send); send(JSON.stringify({ t: 'watch', match: m.id, seed, size, mode, n, state: g.save(), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore }) })); },
@@ -255,6 +261,9 @@ export function cleanName(v) {
   return s.length >= 2 ? s : 'Player';
 }
 
+// a Rift Breach team size: one of RIFT.sizes, else 10 (choice)
+export const riftSizeOf = (n) => (RIFT.sizes.includes(Number(n)) ? Number(n) : 10);
+
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';   // no I and O: they read as 1 and 0
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => LETTERS[b % LETTERS.length]).join('');
 
@@ -271,10 +280,10 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   const waiting = new Set();   // phones looking at the list
   const used = () => matches.reduce((k, m) => k + (m.g.over ? 0 : m.seatsUsed()), 0);   // a finished one costs nothing; the chill world what it grew to
   const list = () => JSON.stringify({ t: 'lobby', chill: matches.find((m) => m.chill && m.sys === null)?.people() ?? 0, ...(gx && { galaxy: galaxyPeople() }), matches: matches.filter((m) => !m.code && !m.chill && m.open && m.people())
-    .map((m) => ({ id: m.id, size: m.size, people: m.people(), min: m.g.phase === 'setup' ? null : Math.floor(m.g.T / 60) })) });
+    .map((m) => ({ id: m.id, size: m.size, ...(m.mode === 'rift' && { mode: 'rift' }), people: m.people(), min: m.g.phase === 'setup' ? null : Math.floor(m.g.T / 60) })) });
   function make(size, code = null, mode = null) {
-    size = mapFor(Number.isFinite(size) ? size : undefined).teamSize;
-    if (used() + size * 4 > maxSeats) return null;
+    size = mode === 'rift' ? riftSizeOf(size) : mapFor(Number.isFinite(size) ? size : undefined).teamSize;
+    if (used() + size * (mode === 'rift' ? 2 : 4) > maxSeats) return null;
     const m = createMatch({ size, seed: seed(), code, mode, tester, grow: () => used() + 1 <= maxSeats });
     matches.push(m);
     return m;
@@ -372,9 +381,9 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   }
 
   // one still filling, else a running one, else a new one
-  function quick(size) {
-    const open = matches.filter((m) => !m.code && !m.chill && m.size === size && m.open);
-    return open.find((m) => m.g.phase === 'setup') ?? open[0] ?? make(size);
+  function quick(size, mode = null) {
+    const open = matches.filter((m) => !m.code && !m.chill && m.size === size && (m.mode === 'rift') === (mode === 'rift') && m.open);
+    return open.find((m) => m.g.phase === 'setup') ?? open[0] ?? make(size, null, mode);
   }
   const copyText = (m, bye) => JSON.stringify({ t: 'copy', match: m.id, data: seal(m.copy()), ...(bye && { bye }) });
   function offer(matchId, data) {
@@ -390,7 +399,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       offers.delete(key);
       const c = o.copy;
       if (c.sys !== undefined) { if (gx?.gal.systems[c.sys] && !awake(c.sys) && systems().length < MAX_AWAKE) matches.push(createMatch({ size: c.size, seed: c.seed, mode: c.mode, from: c, galaxy: { gx, sys: c.sys, rec: null }, tester, grow: () => used() + 1 <= maxSeats })); continue; }
-      if (used() + (c.mode === 'chill' ? c.state.players.length : c.size * 4) <= maxSeats) matches.push(createMatch({ size: c.size, seed: c.seed, code: c.code, mode: c.mode, from: c, tester, grow: () => used() + 1 <= maxSeats }));
+      if (used() + (c.mode === 'chill' ? c.state.players.length : c.size * (c.mode === 'rift' ? 2 : 4)) <= maxSeats) matches.push(createMatch({ size: c.size, seed: c.seed, code: c.code, mode: c.mode, from: c, tester, grow: () => used() + 1 <= maxSeats }));
     }
     for (const a of askers) {
       const m = matches.find((x) => x.id === a.id && !x.g.over && x.seats.has(a.token));
@@ -473,7 +482,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         if (enter(wake(home), name, team, carry)) gx.seated(token); else look();
       }
       const outside = {
-        quick: (m) => enter(quick(mapFor(Number.isFinite(m.size) ? m.size : undefined).teamSize), cleanName(m.name)),
+        quick: (m) => enter(m.mode === 'rift' ? quick(riftSizeOf(m.size), 'rift') : quick(mapFor(Number.isFinite(m.size) ? m.size : undefined).teamSize), cleanName(m.name)),
         chill: (m) => enter(matches.find((x) => x.chill && x.sys === null) ?? make(CHILL_SIZE, null, 'chill'), cleanName(m.name)),
         // the galaxy: where you were last, else your arm's home (Phex: "one arm per team")
         galaxy(m) {
@@ -481,7 +490,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           const p = gx.person(token);
           if (enter(wake(p.sys), cleanName(m.name), p.team, p.carry)) gx.seated(token);
         },
-        make(m) { let code; do code = newCode(); while (byCode(code)); enter(make(m.size, code), cleanName(m.name)); },
+        make(m) { let code; do code = newCode(); while (byCode(code)); enter(make(m.size, code, m.mode === 'rift' ? 'rift' : null), cleanName(m.name)); },
         join(m) {
           const to = typeof m.code === 'string' ? byCode(m.code.toUpperCase()) : matches.find((x) => x.id === m.id && !x.code && !x.chill && !x.g.over);
           if (to) enter(to, cleanName(m.name)); else say({ t: 'no', name: 'join', why: m.code ? 'no room with that code' : 'that match is over' });
@@ -537,9 +546,9 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         // after the end: a room meets again under its code, a quick match is the next one
         again() {
           if (!match.g.over) return;
-          const { code, size, seats } = match, name = match.g.P(seats.get(token)?.pid)?.name;
+          const { code, size, seats, mode } = match, name = match.g.P(seats.get(token)?.pid)?.name;
           match.leave(token);
-          if (!enter(code ? byCode(code) ?? make(size, code) : quick(size), name)) look();
+          if (!enter(code ? byCode(code) ?? make(size, code, mode) : quick(size, mode), name)) look();
         },
       };
       function hello(m) {

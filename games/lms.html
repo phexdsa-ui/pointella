@@ -127,7 +127,9 @@
   #netCode { text-transform: uppercase; text-align: center; padding: 0 6px; font: 400 16px/1 var(--font-display); }
   #netSizes { display: flex; flex-wrap: nowrap; gap: 5px; min-width: 0; }
   #netSizes .pt-chip { flex: 1 1 auto; min-width: 0; justify-content: center; height: 28px; padding: 0 8px; color: var(--ink-muted); font: 400 13px/1 var(--font-display); cursor: pointer; }
-  #netSizes .pt-chip.on { color: var(--ink); border-color: var(--dot); box-shadow: var(--glow-dot); }
+  #netSizes .pt-chip.on, #netModes .pt-chip.on { color: var(--ink); border-color: var(--dot); box-shadow: var(--glow-dot); }
+  #netModes { display: flex; flex-wrap: nowrap; gap: 5px; min-width: 0; }
+  #netModes .pt-chip { flex: 1 1 auto; min-width: 0; justify-content: center; height: 28px; padding: 0 8px; color: var(--ink-muted); font: 400 13px/1 var(--font-display); cursor: pointer; }
   #netQuick { width: 100%; }
   #netList { display: grid; gap: 6px; }
   #netList .pt-row { width: 100%; padding: 8px 12px; text-align: left; color: var(--ink); cursor: pointer; }
@@ -253,6 +255,7 @@
       <div id="lobby" class="cols">
         <div class="col">
           <label class="netRow">Your name <input id="netName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
+          <div class="netRow">Game <div id="netModes" role="radiogroup" aria-label="Game"><button class="pt-chip" role="radio" data-mode="battle" title="Four teams, a clock and points">Battle</button><button class="pt-chip" role="radio" data-mode="rift" title="Rift Breach: two teams, left against right, take the other HQ">Breach</button></div></div>
           <div class="netRow">Players a team <div id="netSizes"></div></div>
           <button class="pt-btn game" id="netQuick">Quick match</button>
           <button class="pt-btn" id="netChill" hidden title="Chill: no points, no fights between people, really hard monsters and their treasures. Drop in, leave any time">Chill world<span id="netChillN"></span></button>
