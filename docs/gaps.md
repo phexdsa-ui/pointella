@@ -35,8 +35,10 @@ in the pull request that closes it.
   [lms/rules.md](lms/rules.md), above all what each flagship does and the
   clock scaling.
 - Last Man Standing Rift Breach ([lms/rift-breach.md](lms/rift-breach.md)): being
-  built; the rules (step 1) and the view (step 2) are in, the front strip,
-  Setup tab and bots are not, so it can't be played yet. Waiting on Phex: the cut off penalty,
+  playable offline (`?mode=rift`, the Breach chip); not built: the front strip
+  HUD, online matches (`?rift=10`), the rift icon on the chip, a tap on the
+  start end of a jump to stop it. Bots mostly stall at the rift (a long bot
+  run on Phex's PC to tune). Waiting on Phex: the cut off penalty,
   the numbers, the HQ shield rule. Not built: a travelling mothership hit at
   both ends, the half recharge after a cancelled jump. Not tried on a phone.
 - Last Man Standing server after Render: Oracle Frankfurt refused all 187 tries
