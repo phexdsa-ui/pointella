@@ -645,6 +645,7 @@ export function createView(canvas, g, opts = {}) {
     drawMarks(dt);
     drawTarget();
     drawAim();
+    drawTpPreview();
     if (view.gl) gd.end();
   };
   view.target = null;
@@ -652,6 +653,32 @@ export function createView(canvas, g, opts = {}) {
   // tap"): a dotted ring closes in on the spot while the second tap can still come, and dots run from each
   // picked fleet to it. view.aim = { x, y, t0 (s, performance.now), life, color, fids }
   view.aim = null;
+  // a held teleport (ui.js teleportAt, Phex: "it needs a preview when hold"): view.tpPreview = { tx, ty (the
+  // finger), x, y (where it lands), moved, wait } or { tx, ty, why }. The ghost of your mothership where it
+  // lands in a ring of dots, dots from the finger when the spot was moved to a free one, the jump's seconds;
+  // refused: a coral ring with a cross of dots under the finger, and why.
+  view.tpPreview = null;
+  function drawTpPreview() {
+    const v = view.tpPreview, p = g.P(me); if (!v || !p) return;
+    const r = Math.max(12, 62 * P.z), font = `400 ${Math.max(11, Math.min(16, r * 0.4))}px Bungee, Fredoka, system-ui`;
+    ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    if (v.why) {
+      const [sx, sy] = S(v.tx, v.ty), col = C['mood-coral'];
+      dottedCircle(v.tx, v.ty, Math.max(70, 24 / P.z), col, { step: 10, size: 1.6, spin: T, a: 0.85 });
+      ctx.fillStyle = alpha(col, 0.9); ctx.beginPath();
+      for (let k = -3; k <= 3; k++) { dotPath(sx + k * 5, sy + k * 5, 2); dotPath(sx + k * 5, sy - k * 5, 2); }
+      ctx.fill();
+      ctx.fillStyle = C.ink; ctx.fillText(v.why, sx, sy - Math.max(30, 70 * P.z));
+      return;
+    }
+    const [sx, sy] = S(v.x, v.y);
+    if (v.moved) dottedLine(v.tx, v.ty, v.x, v.y, BLUE, { step: 12, size: 1.4, a: 0.6, off: (T * 2) % 1 });
+    dottedCircle(v.x, v.y, 120, BLUE, { step: 10, size: 1.8, spin: T * 2, a: 0.9 });
+    ctx.globalAlpha = 0.55;
+    drawMothership(ctx, sx, sy, r * 0.8, T, teamColor(p.team), { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull });
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = C.ink; ctx.fillText(v.wait != null ? `${Math.round(v.wait)} s` : '', sx, sy - r * 2);
+  }
   function drawAim() {
     const a = view.aim; if (!a) return;
     const u = (performance.now() / 1000 - a.t0) / a.life;

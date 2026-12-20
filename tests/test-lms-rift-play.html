@@ -102,6 +102,58 @@ try {
   check('no errors on the page', !(w.caught ?? []).length, JSON.stringify(w.caught ?? []));
   fr.remove();
 
+  section('teleport spots (Phex: "selecting a teleport spot is impossible")');
+  {
+    const f3 = await open('&mode=rift&seed=5'), w3 = f3.contentWindow, d3 = f3.contentDocument, L3 = w3.__lms, $3 = (id) => d3.getElementById(id);
+    await until(() => L3.g.mode === 'rift' && L3.g.T > 0.3, 8000);
+    L3.speed = 0;
+    const g3 = L3.g, me3 = g3.P(0), m3 = g3.rift.map, mate = g3.players.find((p) => p.team === 0 && p.id !== 0);
+    const A3 = m3.anchors.find((a) => a.ci === 1), B3 = m3.anchors.find((a) => a.ci === 2);
+    for (const a of [A3, B3]) g3.rift.st.anchors[a.id].own = 0;
+    const fresh = () => { if (me3.tpTo) g3.cancelTeleport(0); me3.tpReady = 0; L3.view.tpPreview = null; if (L3.mode !== 'teleport') $3('sk-teleport').click(); };
+    const look = (x, y, z) => { L3.view.cam.x = x; L3.view.cam.y = y; L3.view.cam.z = z; };
+    const ring = (a) => me3.tpTo && Math.hypot(me3.tpTo.x - a.x, me3.tpTo.y - a.y) < g3.rift.RIFT.ringR;
+    // (c) a tap right on an anchor's middle where a teammate already sits: arranged next to it, not refused
+    mate.x = A3.x; mate.y = A3.y;
+    fresh(); look(A3.x, A3.y, 0.5); await wait(60);
+    let s3 = L3.view.toScreen(A3.x, A3.y); L3.tapMap(s3.x, s3.y); await wait(50);
+    check('a tap on an anchor\'s middle with a mothership there: the jump starts next to it, in the ring', ring(A3) && Math.hypot(me3.tpTo.x - mate.x, me3.tpTo.y - mate.y) >= 260, $3('hintText').textContent);
+    // (a) a tap on the rocks in a held anchor's ring: the free spot nearest to it
+    let rocky = null;
+    for (let k = 0; k < 400 && !rocky; k++) { const t = k * 2.39996, r = 40 + (k % 20) * 13, x = B3.x + Math.cos(t) * r, y = B3.y + Math.sin(t) * r; if (g3.inRock(x, y, 120)) rocky = { x, y }; }
+    if (!rocky) { rocky = { x: B3.x + 60, y: B3.y }; g3.rocks.push({ x: rocky.x, y: rocky.y, r: 60 }); }
+    fresh(); look(B3.x, B3.y, 0.5); await wait(60);
+    s3 = L3.view.toScreen(rocky.x, rocky.y); L3.tapMap(s3.x, s3.y); await wait(50);
+    check('a tap on rocks in your anchor\'s ring: the jump starts at the nearest free spot, not "too close to rocks"', ring(B3) && !g3.inRock(me3.tpTo.x, me3.tpTo.y, 120) && Math.hypot(me3.tpTo.x - rocky.x, me3.tpTo.y - rocky.y) < 400 && !/rocks/.test($3('hintText').textContent), $3('hintText').textContent);
+    // (c) zoomed out: a tap near the anchor's dot is a tap on the anchor
+    fresh(); look(A3.x, A3.y, L3.view.minZ()); await wait(60);
+    s3 = L3.view.toScreen(A3.x, A3.y); L3.tapMap(s3.x + 22, s3.y - 12); await wait(50);
+    const off = L3.view.toWorld(s3.x + 22, s3.y - 12);
+    check('zoomed out: a tap beside an anchor\'s dot (outside its ring) lands in its ring', Math.hypot(off.x - A3.x, off.y - A3.y) > g3.rift.RIFT.ringR && ring(A3), `${Math.round(Math.hypot(off.x - A3.x, off.y - A3.y))} ${$3('hintText').textContent}`);
+    // (b) a hold shows where it lands, drag moves it, letting go jumps there
+    fresh(); look(B3.x, B3.y, 0.5); await wait(60);
+    const cv = $3('map'), P3 = w3.PointerEvent, fire3 = (type, x, y) => cv.dispatchEvent(new P3(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true }));
+    const cam0 = { x: L3.view.cam.x, y: L3.view.cam.y };
+    s3 = L3.view.toScreen(B3.x, B3.y);
+    fire3('pointerdown', s3.x, s3.y); await wait(450);
+    const pv = L3.view.tpPreview;
+    check('a hold in teleport mode: a preview of where it lands and the jump\'s seconds, no jump yet', !!pv && pv.x != null && pv.wait > 0 && !me3.tpTo, JSON.stringify(pv));
+    for (let i = 1; i <= 4; i++) { fire3('pointermove', s3.x + i * 10, s3.y + i * 6); await wait(30); }
+    const pv2 = L3.view.tpPreview, at2 = L3.view.toWorld(s3.x + 40, s3.y + 24);
+    check('…a drag moves the preview with the finger, the map stays', !!pv2 && Math.abs(pv2.tx - at2.x) < 1 && Math.abs(pv2.ty - at2.y) < 1 && L3.view.cam.x === cam0.x && L3.view.cam.y === cam0.y);
+    fire3('pointerup', s3.x + 40, s3.y + 24); await wait(60);
+    check('…letting go jumps to the spot shown', !!me3.tpTo && Math.abs(me3.tpTo.x - pv2.x) < 1 && Math.abs(me3.tpTo.y - pv2.y) < 1 && !L3.view.tpPreview, JSON.stringify(me3.tpTo));
+    // a hold where it can't go: why, under the finger; letting go does nothing
+    fresh(); const far = m3.anchors.find((a) => a.ci === 3); look(far.x, far.y, 0.5); await wait(60);
+    s3 = L3.view.toScreen(far.x, far.y);
+    fire3('pointerdown', s3.x, s3.y); await wait(450);
+    check('a hold on an anchor not yours: the preview says why', /only to your HQ/.test(L3.view.tpPreview?.why ?? ''), JSON.stringify(L3.view.tpPreview));
+    fire3('pointerup', s3.x, s3.y); await wait(60);
+    check('…and letting go starts nothing, with why in the hint', !me3.tpTo && /only to your HQ/.test($3('hintText').textContent));
+    check('no errors on the page', !(w3.caught ?? []).length, JSON.stringify(w3.caught ?? []));
+    f3.remove();
+  }
+
   section('the link');
   const f2 = await open('&setup&mode=rift&seed=9');
   await until(() => f2.contentWindow.__lms.g.mode === 'rift', 3000);

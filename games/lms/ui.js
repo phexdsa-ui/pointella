@@ -393,6 +393,7 @@ function updateRing(t = 0) {
 // ---------- skills ----------
 function setMode(m, text) {
   mode = mode === m ? null : m;
+  if (mode !== 'teleport') view.tpPreview = null;
   document.querySelectorAll('#skills .pt-disc').forEach((b) => b.classList.toggle('on', b.id === `sk-${mode}`));
   if (mode) hint(text, 0); else unhint();
 }
@@ -532,7 +533,7 @@ $('sk-teleport').addEventListener('click', () => {
   const p = g.P(ME);
   if (p.tpTo) { g.cancelTeleport(ME); hint('Teleport stopped', 1600); return; }   // tapping 🌀 while it charges stops it too
   if (g.T < p.tpReady) { hint(`Teleport ready in ${Math.ceil(p.tpReady - g.T)} s`); return; }
-  setMode('teleport', g.rift ? 'Tap an anchor your team holds, or your HQ section: the jump takes its time' : 'Tap the map: where your mothership goes. Your group comes along');
+  setMode('teleport', g.rift ? 'Tap an anchor your team holds, or your HQ section, or hold to see where it lands: the jump takes its time' : 'Tap the map: where your mothership goes. Your group comes along');
 });
 $('sk-shield').addEventListener('click', () => { const r = g.shield(ME); hint(r.ok ? `Shield up for ${RULES.shieldS} s: it drops when you start an attack` : `Shield: ${r.why}`, 3000); });
 // Phex: "shield breaker probably is best a click target and use on target (confirm on tap) ... the selection button is annoying":
@@ -682,6 +683,31 @@ function nearest(list, w, r) {
   for (const o of list) { const d = Math.hypot(o.x - w.x, o.y - w.y); if (d < bd) { bd = d; best = o; } }
   return best;
 }
+// ---------- where a teleport goes (Phex: "selecting a teleport spot is impossible. (a) it claims all the time
+// too close to rocks. (b) it needs a preview when hold. (c) it needs an autoarrange teleport when just pressing at
+// the center or when clicking from zoomed out view") ----------
+// A tap: the spot itself when free, else the free spot nearest to it in the same anchor ring or HQ section
+// (g.tpSpot); zoomed out, a tap near an anchor's dot is a tap on the anchor. A hold (TP_HOLD_MS) shows where
+// it would land before you let go: the ghost mothership, the jump's seconds, or why not; drag to move it.
+const TP_HOLD_MS = 280, TP_REACH_PX = 40;   // choices
+const tpReach = () => Math.max(0, TP_REACH_PX / view.cam.z - (g.rift ? RIFT.ringR : 0));
+function tpPreview(w) {
+  const r = g.tpSpot(ME, w.x, w.y, { reach: tpReach(), wait: true });
+  view.tpPreview = r.why ? { tx: w.x, ty: w.y, why: r.why } : { tx: w.x, ty: w.y, x: r.x, y: r.y, moved: r.moved, wait: r.wait };
+  return r;
+}
+function teleportAt(w) {
+  view.tpPreview = null;
+  const spot = g.tpSpot(ME, w.x, w.y, { reach: tpReach() });
+  if (spot.why) { hint(`Teleport: ${spot.why}`, 2600); return; }
+  // Phex: "A" (the group comes along) - "its an implicit recall. delaying the teleport"
+  const group = [...view.selected].filter((id) => g.F(id)?.state !== 'home');
+  const r = g.teleport(ME, spot.x, spot.y, group);
+  const wait = r.ok ? Math.round(r.at - g.T) : 0;   // Rift Breach: the jump's own time (rift.js tpTime)
+  hint(r.ok ? `Teleport in ${wait} s${group.length ? `, ${group.length} fleet${group.length > 1 ? 's' : ''} along` : ''}${r.cost ? `, ${r.cost} energy` : ''}. Tap it to stop` : `Teleport: ${r.why}`, r.ok ? Math.min(6, wait) * 1000 : 2600);
+  if (r.ok) setMode(null);
+}
+let tpHold = null;   // { timer, on }: a hold in teleport mode
 // What a tap at world point w means.
 export function targetAt(w) {
   const z = view.cam.z, px = (n) => Math.max(n, 26 / z);
@@ -712,15 +738,7 @@ const aimColour = (k) => BRAND.color[['ms', 'fleet', 'battle', 'monster', 'pirat
 function tapMap(sx, sy) {
   const w = view.toWorld(sx, sy);
   if (mode === 'build') { openBuild(w); return; }
-  if (mode === 'teleport') {
-    // Phex: "A" (the group comes along) - "its an implicit recall. delaying the teleport"
-    const group = [...view.selected].filter((id) => g.F(id)?.state !== 'home');
-    const r = g.teleport(ME, w.x, w.y, group);
-    const wait = r.ok ? Math.round(r.at - g.T) : 0;   // Rift Breach: the jump's own time (rift.js tpTime)
-    hint(r.ok ? `Teleport in ${wait} s${group.length ? `, ${group.length} fleet${group.length > 1 ? 's' : ''} along` : ''}${r.cost ? `, ${r.cost} energy` : ''}. Tap it to stop` : `Teleport: ${r.why}`, r.ok ? Math.min(6, wait) * 1000 : 2600);
-    if (r.ok) setMode(null);
-    return;
-  }
+  if (mode === 'teleport') { teleportAt(w); return; }
   // a teleport on its way: a tap on it stops it (Phex: "an abort by tapping it")
   const tp = g.P(ME).tpTo;
   if (tp && Math.hypot(w.x - tp.x, w.y - tp.y) < Math.max(150, 40 / view.cam.z)) { g.cancelTeleport(ME); hint('Teleport stopped', 1600); return; }
@@ -794,17 +812,22 @@ canvas.addEventListener('pointerdown', (e) => {
   try { canvas.setPointerCapture(e.pointerId); } catch { /* made-up touches */ }
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pts.size === 1) pan = { x: e.clientX, y: e.clientY, cx: view.cam.x, cy: view.cam.y, moved: false };
+  if (pts.size === 1 && mode === 'teleport' && !g.over) {
+    const at = { x: e.clientX, y: e.clientY };
+    tpHold = { on: false, timer: setTimeout(() => { if (!tpHold) return; tpHold.on = true; const p = pts.values().next().value ?? at; tpPreview(view.toWorld(p.x, p.y)); }, TP_HOLD_MS) };
+  } else if (tpHold) { clearTimeout(tpHold.timer); tpHold = null; view.tpPreview = null; }
   if (pts.size === 2) { if (!$('bring').hidden) foldBuild(); const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: view.cam.z }; pan = null; }
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!pts.has(e.pointerId)) return;
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (tpHold?.on) { tpPreview(view.toWorld(e.clientX, e.clientY)); return; }   // the held spot follows the finger
   if (pinch && pts.size >= 2) {
     const [a, b] = [...pts.values()];
     view.cam.z = Math.max(view.minZ(), Math.min(MAX_Z, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
   } else if (pan) {
     const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
-    if (Math.hypot(dx, dy) > 8) pan.moved = true;
+    if (Math.hypot(dx, dy) > 8) { pan.moved = true; if (tpHold) { clearTimeout(tpHold.timer); tpHold = null; } }
     if (pan.moved && !$('bring').hidden) foldBuild();
     if (pan.moved) { view.cam.x = pan.cx - (view.flip ?? 1) * dx / view.cam.z; view.cam.y = pan.cy - dy / view.cam.z; clampCam(); }
   }
@@ -812,6 +835,10 @@ canvas.addEventListener('pointermove', (e) => {
 const lift = (e) => {
   if (!pts.has(e.pointerId)) return;
   pts.delete(e.pointerId);
+  if (tpHold) {
+    const held = tpHold.on; clearTimeout(tpHold.timer); tpHold = null;
+    if (held) { view.tpPreview = null; if (e.type === 'pointerup' && !g.over && mode === 'teleport') teleportAt(view.toWorld(e.clientX, e.clientY)); if (!pts.size) { pan = null; pinch = null; } return; }
+  }
   if (pan && !pan.moved && e.type === 'pointerup' && !g.over && !swallowTap) tapMap(e.clientX, e.clientY);
   if (!pts.size) swallowTap = false;
   if (!pts.size) { pan = null; pinch = null; }

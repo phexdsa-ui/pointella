@@ -105,6 +105,7 @@ export const MONSTER_IDS = Object.freeze(Object.keys(MONSTERS));
 
 export const RULES = Object.freeze({
   mapR: 4800,          // the map's radius with teams of four (Phex: doubled); it grows with the teams (mapFor)
+  tpSpotR: 500,        // a refused teleport spot looks this far round for a free one (choice)
   teamSize: 4,         // motherships a team by default (Phex: doubled); the setup picks 2 to 100
   minTeam: 2, maxTeam: 100,
   fleets: 5,
@@ -866,6 +867,43 @@ export function createGame(opts = {}) {
     const t = p.tpTo; p.tpTo = null;
     ev({ type: 'teleportStop', pid, x: t.x, y: t.y, team: p.team, why: 'aborted' });
     return yes();
+  };
+  // Where a teleport tapped at (x, y) can go (Phex: "selecting a teleport spot is impossible ... it needs an
+  // autoarrange teleport when just pressing at the center or when clicking from zoomed out view"): the spot
+  // itself when it is free, else the free spot nearest to it in the same place to go to. In Rift Breach that
+  // place is the anchor ring your team holds the tap is in (or within reach of: a zoomed out tap), else
+  // your HQ section; elsewhere a ring of TP_SPOT_R round the tap. Reads only: not a command, no g.rand.
+  // { x, y, moved, wait } (wait: the jump's seconds, when asked), or { why }.
+  const TP_STEP = 60;
+  g.tpSpot = (pid, x, y, { reach = 0, wait = false } = {}) => {
+    const p = P(pid);
+    if (!p) return { why: 'no mothership' };
+    const done = (q, moved) => ({ x: q.x, y: q.y, moved, ...(wait && { wait: rm ? g.rift.tpTime(p, q.x, q.y, wayLen(p.x, p.y, q.x, q.y)) : RULES.teleportDelay }) });
+    const first = tpWhy(p, x, y);
+    if (!first) return done({ x, y }, false);
+    if (first === 'not while under attack') return { why: first };
+    let c = { x, y }, maxR = RULES.tpSpotR, byTap = true;
+    if (rm) {
+      const held = (a) => { const s = g.rift.anchor(a.id); return s.own === p.team && !s.contested; };
+      const a = g.rift.map.anchors.filter(held).map((q) => ({ q, d: Math.hypot(q.x - x, q.y - y) }))
+        .filter((o) => o.d < RIFT.ringR + reach).sort((u, v) => u.d - v.d)[0]?.q;
+      if (a) { byTap = Math.hypot(a.x - x, a.y - y) < RIFT.ringR; c = byTap ? { x, y } : { x: a.x, y: a.y }; maxR = RIFT.ringR * 2; }
+      else if (g.rift.inHq(p.team, x, y, -reach)) { const k = g.rift.clamp(x, y); c = k; maxR = RULES.tpSpotR * 1.6; }
+      else return { why: first };
+    }
+    if (!byTap && !tpWhy(p, c.x, c.y)) return done(c, true);   // a zoomed out tap: the anchor's middle when free
+    for (let d = TP_STEP; d <= maxR; d += TP_STEP) {
+      const n = Math.max(6, Math.round(2 * Math.PI * d / TP_STEP));
+      let best = null;
+      for (let i = 0; i < n; i++) {
+        const t = (i / n) * Math.PI * 2, q = { x: c.x + Math.cos(t) * d, y: c.y + Math.sin(t) * d };
+        if (tpWhy(p, q.x, q.y)) continue;
+        const k = Math.hypot(q.x - x, q.y - y);
+        if (!best || k < best.k) best = { ...q, k };
+      }
+      if (best) return done(best, true);
+    }
+    return { why: first === 'too close to rocks' || first === 'too close to another mothership' ? 'no free spot there' : first };
   };
   // the length of the way a fleet would fly from a to b (round the rocks)
   function wayLen(ax, ay, bx, by) {

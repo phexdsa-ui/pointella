@@ -187,6 +187,21 @@ is not quoted is a **choice**.
   section** or into the ring of **any anchor its team holds**, nowhere
   else. **60 s** to recharge after it lands (Battle 90 s: here it is the
   only way forward). No teleport to a contested anchor.
+- **Phex** (2026-12-20, on the live build): "selecting a teleport spot is
+  impossible. (a) it claims all the time too close to rocks. (b) it needs a
+  preview when hold. (c) it needs an autoarrange teleport when just pressing
+  at the center or when clicking from zoomed out view". As built
+  (`g.tpSpot` in `rules.js`, `teleportAt` in `ui.js`, `drawTpPreview` in
+  `view.js`): a tap goes to the spot itself when it is free, else to the
+  free spot **nearest to the tap in the same anchor ring** (or HQ section),
+  so rocks, a bonus ring or a teammate there no longer refuse it; a tap on
+  an anchor's middle is arranged beside whoever is there. Zoomed out, a tap
+  within **40 px** of a held anchor's dot is a tap on that anchor (its middle,
+  else the nearest free spot). A **hold** (0.28 s) shows the ghost
+  mothership where it would land with the jump's seconds, or a coral cross
+  and why not; a drag moves it, letting go jumps there. **choice**: 40 px,
+  0.28 s, the search reaches 500 (HQ 800) round the tap. The rules' checks
+  are the same (no `RULES_VERSION` change): only the page picks the spot.
 - **Phex**: "teleportations must take time as of the rift disturbances.
   they are visualised with a wormhole with countets and the stations
   materialising (animated at start and origin at the same time)".
