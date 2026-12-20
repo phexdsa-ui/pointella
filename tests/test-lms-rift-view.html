@@ -173,6 +173,7 @@ try {
     g2.cancelTeleport(0); frames(vf);
     const off = lit(cv.clientWidth / 2, cv.clientHeight / 2 - 200 * 0.3 * 1.5, 30);
     check('the other team sees the wormhole and counter at the landing', on > off, `${off} -> ${on}`);
+    me.tpReady = 0;   // a stopped jump costs half the recharge now
     const r2 = g2.teleport(0, B.x + 60, B.y);
     vf.cam.x = me.x; vf.cam.y = me.y; frames(vf);
     const startOn = lit(cv.clientWidth / 2, cv.clientHeight / 2 - 200 * 0.3 * 1.5, 30);
