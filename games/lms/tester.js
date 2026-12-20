@@ -19,6 +19,7 @@
 //   forget()              the badge off
 //   reportText({ note, ... })   the text of a report
 //   createTesterTab({ ... })    the Tester tab's wiring (ui.js)
+import { MERC, MERC_NAMES } from './mercs.js';
 
 export const TESTER_CODE = '1234';   // Phex: "We keep it simple for now 1234"
 export const TESTER_KEY = 'lms.tester';
@@ -38,6 +39,7 @@ export function unlock(code) {
 }
 // Call bot aid: every bot on your team sends its fleets that are free (not fighting, not retreating) to you:
 // into your mothership's fight, else to your mothership. The number of fleets sent; 0: no bot could.
+const RULES_FLEETS = 5;
 export function callBotAid(g, me) {
   const p = g.P(me); if (!p || g.over || g.phase !== 'play') return 0;
   const fight = g.battles.find((b) => b.ms === me), to = fight ? { kind: 'battle', id: fight.id } : { kind: 'ms', id: me };
@@ -47,6 +49,8 @@ export function callBotAid(g, me) {
     const free = b.fleets.filter((f) => f.ships > 0 && !f.battle && !(f.retreat > 0)).map((f) => f.id);
     if (free.length && g.send(b.id, free, to).ok) n += free.length;
   }
+  // chill: your ready merc crews come on an Aid mission (docs/lms/mercs.md)
+  for (const c of g.merc?.crews[me] ?? []) if (g.merc.state(c) === 'ready' && g.callMerc(me, c.id, 'aid').ok) n += RULES_FLEETS;
   return n;
 }
 export function forget() { try { localStorage.removeItem(TESTER_KEY); } catch { /* private mode */ } }
@@ -87,7 +91,8 @@ export function createTesterTab({ $, hint, info, setSpeed, onChange = () => {}, 
     $('tsFill').disabled = off || !info().g?.banks;
     const g = info().g, dmg = g?.testDmg?.[info().me] ?? 1;
     for (const b of $('tsDmg').children) { b.classList.toggle('on', Number(b.dataset.x) === dmg); b.disabled = off; }
-    $('tsAid').disabled = off || !g?.players.some((q) => q.bot && !q.away && q.team === g.P(info().me)?.team && q.id !== info().me);
+    $('tsAid').disabled = off || !(g?.players.some((q) => q.bot && !q.away && q.team === g.P(info().me)?.team && q.id !== info().me) || (g?.merc?.crews[info().me] ?? []).some((c) => g.merc.state(c) === 'ready'));
+    $('tsMerc').disabled = off || !g?.merc || (g.merc.crews[info().me] ?? []).length >= MERC.crews;
     $('tsOwn').hidden = !off;
   }
   for (const x of SPEEDS) {
@@ -111,6 +116,13 @@ export function createTesterTab({ $, hint, info, setSpeed, onChange = () => {}, 
     const { g, me } = info(); if (!offline() || !g) return;
     const n = callBotAid(g, me);
     hint(n ? `Bot aid: ${n} fleet${n === 1 ? '' : 's'} on the way to you` : 'No bot on your team has a free fleet', 2400);
+  });
+  // a test merc: a Veteran crew for an hour, free, without the Merc dock (docs/lms/mercs.md)
+  $('tsMerc').addEventListener('click', () => {
+    const { g, me } = info(); if (!offline() || !g?.merc) return;
+    const have = new Set((g.merc.crews[me] ?? []).map((c) => c.name)), name = MERC_NAMES.find((n) => !have.has(n));
+    const r = g.rentMerc(me, { test: true, name, rank: 'veteran', hours: 1 });
+    hint(r.ok ? `${name} is yours for an hour: your frame, the merc disc` : r.why, 2400); showSpeed();
   });
   // a full bank: your own and your team's (the economy, chill and the galaxy)
   $('tsFill').addEventListener('click', () => {

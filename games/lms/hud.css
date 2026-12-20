@@ -466,6 +466,31 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #wings .wg-dot.on { border-color: var(--ink); }
 #wings .wg-why { margin: 0; min-height: 1.2em; color: var(--mood-amber); font: 500 14px/1.2 var(--font-text); }
 
+/* the Mercs page (merc-view.js, docs/lms/mercs.md): like the Wing page, in the map's place */
+#mercs { position: fixed; inset: 0; background: rgba(5, 8, 18, .96); }
+#mercs[hidden], #mercs [hidden] { display: none !important; }
+#mercs .mc-in { position: absolute; left: 72px; top: 120px; right: 8px; bottom: 60px; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 10px; border-radius: 18px; }
+#mercs .mc-top { display: flex; align-items: center; gap: 10px; flex: none; }
+#mercs .mc-top .ti { width: 34px; height: 34px; flex: none; }
+#mercs .mc-name { flex: 1; min-width: 0; font: 400 16px/1.1 var(--font-display); color: var(--ink); }
+#mercs .mc-n { font: 400 14px/1 var(--font-display); color: var(--ink-muted); }
+#mercs .mc-rows { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; overflow: hidden auto; touch-action: pan-y; }
+#mercs .mc-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 6px 8px; min-height: 56px; box-sizing: border-box; border-radius: 14px; border: 1px solid var(--rim); background: var(--night-700); color: var(--ink); font: 500 14px/1.1 var(--font-text); }
+#mercs .mc-row.mission { border-color: var(--dot); }
+#mercs .mc-row .nm { flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mercs .mc-chev { display: flex; gap: 3px; flex: none; }
+#mercs .mc-chev i { width: 7px; height: 7px; border-radius: 50%; background: var(--mood-amber); box-shadow: 0 0 6px var(--mood-amber); display: block; }
+#mercs .mc-left, #mercs .mc-st { display: inline-flex; align-items: center; gap: 4px; font: 400 13px/1 var(--font-display); color: var(--ink-muted); white-space: nowrap; }
+#mercs .mc-st.wait { color: var(--mood-amber); }
+#mercs .mc-row .ti { width: 20px; height: 20px; flex: none; }
+#mercs .mc-keys { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+#mercs .mc-keys .pt-key { min-width: 44px; padding: 0 8px; }
+#mercs .mc-keys .pt-key.off { opacity: .45; }
+#mercs .pt-key.on { box-shadow: 0 0 0 2px var(--bad) inset; }
+#mercs .mc-none:not([hidden]) { flex: 1; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; margin: 0; color: var(--ink-muted); text-align: center; }
+#mercs .mc-none .ti { width: 64px; height: 64px; opacity: .6; }
+#mercs .mc-why { margin: 0; min-height: 1.2em; color: var(--mood-amber); font: 500 14px/1.2 var(--font-text); flex: none; }
+
 /* the planet card (planet-card.js, docs/lms/planets.md): a panel in the bottom left, right of the camera
    discs and over the chat line, clear of the fleets at the right (choice); it may lie over the HUD (OVER in hud.js) */
 #planet { position: fixed; left: 72px; bottom: 54px; width: min(320px, calc(100vw - 140px)); max-height: 46vh; overflow: auto; z-index: 6;

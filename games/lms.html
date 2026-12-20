@@ -157,7 +157,7 @@
     background: var(--night-800); color: var(--ink); font: 400 14px/1.3 var(--font-text); }
   .tsTwo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #tsSpeed, #tsDmg { display: flex; gap: 6px; flex-wrap: wrap; }
-  #tsSpeed .pt-chip[disabled], #tsDmg .pt-chip[disabled], #tsFill[disabled], #tsAid[disabled] { opacity: .5; }
+  #tsSpeed .pt-chip[disabled], #tsDmg .pt-chip[disabled], #tsFill[disabled], #tsAid[disabled], #tsMerc[disabled] { opacity: .5; }
   #tsOwn[hidden], #tsOther[hidden] { display: none; }
   [data-tab="tester"] .col > * + * { margin-top: 8px; }
 </style>
@@ -197,6 +197,7 @@
     <button class="pt-disc me lms-arc" id="meShare" title="Share the link"></button>
     <button class="pt-disc me lms-arc" id="meTester" title="Testers: type the tester code"></button>
     <button class="pt-disc me lms-arc" id="meWing" title="Your Wing: found one, join one, its people" hidden></button>
+    <button class="pt-disc me lms-arc" id="meMerc" title="Your mercs: call a crew for a mission" hidden></button>
   </div>
   <input type="file" id="meFileCam" accept="image/*" capture="user" hidden><input type="file" id="meFile" accept="image/*" hidden>
   <button class="pt-disc av lms-arc" id="cam-full" title="Fullscreen"></button>
@@ -315,7 +316,8 @@
         <div class="col">
           <div class="netRow">Game speed <div id="tsSpeed"></div></div>
           <div class="netRow">My damage <div id="tsDmg"></div></div>
-          <div class="tsTwo"><button class="pt-btn" id="tsFill" title="Your bank and your team's, full">Fill my bank</button><button class="pt-btn" id="tsAid" title="Every bot on your team sends its free fleets to you">Call bot aid</button></div>
+          <div class="tsTwo"><button class="pt-btn" id="tsFill" title="Your bank and your team's, full">Fill my bank</button><button class="pt-btn" id="tsAid" title="Every bot on your team sends its free fleets to you; in chill your ready mercs come on Aid">Call bot aid</button></div>
+          <div class="tsTwo"><button class="pt-btn" id="tsMerc" title="A free Veteran merc crew for an hour, without the Merc dock">Hire a test merc</button></div>
           <p class="small" id="tsOwn">Speed, damage, bank and bot aid: in a game of your own. Online the server keeps the game.</p>
           <button class="pt-btn" id="tsOther"></button>
           <p class="small" id="tsInfo"></p>

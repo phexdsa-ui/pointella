@@ -336,6 +336,20 @@ export function createView(canvas, g, opts = {}) {
       dottedCircle(p.x, p.y, 62 * (1.1 + 0.3 * Math.sin(T * 8)), col, { step: 9, size: 1.4, spin: T * 4, a: 0.3 + 0.5 * k });
     }
   }
+  const MERC_CHEV = { rookie: 1, veteran: 2, ace: 3 };
+  function mercMarks(p, crew, sx, sy, r) {
+    const rank = MERC_CHEV[crew.rank] ?? 1;
+    dottedCircle(p.x, p.y, 92, rank === 3 ? C['mood-amber'] : C['rim-strong'], { step: 9, size: 1.3, spin: T * 0.2, a: 0.75 });
+    ctx.fillStyle = C['mood-amber']; ctx.beginPath();
+    for (let k = 0; k < 6; k++) { const t = k / 6 * 6.283 + T * 0.2; dotPath(sx + Math.cos(t) * 92 * P.z, sy + Math.sin(t) * 92 * P.z, 2.2); }
+    for (let k = 0; k < rank; k++) dotPath(sx + (k - (rank - 1) / 2) * 9, sy - r * 1.75 - 6, 2.6);
+    ctx.fill();
+    const o = g.P(p.merc.owner), d = o && !o.away ? Math.hypot(o.x - p.x, o.y - p.y) : 0;
+    if (d > 600) {   // far from its renter: a tether of fading dots toward them
+      for (let k = 1; k <= 10; k++) { const f = k / 10, [tx, ty] = S(p.x + (o.x - p.x) / d * 320 * f, p.y + (o.y - p.y) / d * 320 * f);
+        ctx.fillStyle = alpha(C['dot-soft'], 0.8 * (1 - f)); ctx.beginPath(); dotPath(tx, ty, 2); ctx.fill(); }
+    }
+  }
   function drawMotherships() {
     for (const p of g.players) {
       if (p.away) continue;   // chill: an empty seat is not on the map
@@ -360,12 +374,16 @@ export function createView(canvas, g, opts = {}) {
       if (dead) {
         if (p.lastStand === 'armed' || p.lastStand === 'using') dottedCircle(p.x, p.y, 70, C['mood-amber'], { step: 10, size: 1.4, spin: T * 2, a: 0.5 + 0.4 * Math.sin(T * 6) });
       }
+      // a merc (mercs.js): the contract band (steel dots, amber ticks), its rank's chevrons, a tether to its renter
+      const crew = p.merc && p.merc.owner >= 0 ? g.merc?.crewOf(p.merc.owner, p.merc.crew) : null;
+      if (crew) mercMarks(p, crew, sx, sy, r);
       // name
       ctx.font = `500 ${Math.max(10, Math.min(14, r * 0.42))}px Fredoka, system-ui`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
       ctx.fillStyle = p.id === me ? C.ink : alpha(col, 0.9);
       const tag = p.id === me ? '' : view.tagOf?.(p.id);   // a Wing's tag before the name (docs/lms/wings.md)
-      ctx.fillText(p.id === me ? 'You' : tag ? `[${tag}] ${p.name}` : p.name, sx, sy + r * 1.6 + 2);
+      const owner = crew ? g.P(p.merc.owner) : null;
+      ctx.fillText(p.id === me ? 'You' : crew ? `${p.name} · ${owner.id === me ? 'your crew' : `${owner.name}'s crew`}` : tag ? `[${tag}] ${p.name}` : p.name, sx, sy + r * 1.6 + 2);
     }
   }
 
