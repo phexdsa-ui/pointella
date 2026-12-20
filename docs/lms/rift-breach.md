@@ -1,9 +1,10 @@
 # Last Man Standing: Rift Breach
 
-**Status: playable offline (Phex: "proceed", 2026-12-20).** The rules
+**Status: playable offline and online (Phex: "proceed", 2026-12-20; online: "yes").** The rules
 (`games/lms/rift.js`), the view (`rift-view.js`, `rift-art.js`), the bots and
-the Setup's **Breach** chip, the ownership colours and the front strip are
-in (below, "How it is built"); still to come: online matches. Link: `games/lms.html?mode=rift`. A third mode
+the Setup's **Breach** chip, the ownership colours, the front strip and
+online matches are in (below, "How it is built"). Links: `games/lms.html?mode=rift`
+(offline), `games/lms.html?rift=10` (an online quick match of 10 a team). A third mode
 beside Battle and Chill. Rules are marked **Phex** (Phex's words) or
 **choice** (made while planning, open: Phex has not confirmed them).
 
@@ -392,12 +393,21 @@ is not quoted is a **choice**.
    teleport hint and recharge use the jump's own time, the end screen says
    how it was won (took the HQ, more anchors at the end, held anchors
    longer). Bots as planned (below "Bots"), and with all their fleets at an
-   enemy's anchor. **choice**: the chip's word "Breach"; the share link of a
-   rift game is `?mode=rift` (offline) until online matches exist. Bot
+   enemy's anchor. **choice**: the chip's word "Breach". Bot
    matches mostly end on the clock with the front at the rift (a long bot run
    on Phex's PC can tune that).
-4. Online: a match kind for the server (`server/lms/`, `sync.js` second
-   number up), quick matches of 5, 10, 25.
+4. Online (as built): the server's matches take a mode (`server/lms/match.js`:
+   `mode: 'rift'`, two teams, the seats it costs are size × 2), quick matches
+   and rooms of 5, 10 or 25 a team; a quick match only meets others of its
+   mode, "again" after the end is a Breach again, a takeover keeps the mode.
+   The Online tab has **Game: Battle / Breach**, with Breach's sizes 5 10 25;
+   the open list says "Breach · 10 a team". `?rift=10` (or 5, 25) joins a
+   quick Breach as soon as the server answers, like `?match=25`; with no
+   server it opens the Setup on Breach at that size. 👤's share link in a
+   Breach is `?rift=<size>`. Messages: `quick` and `make` carry `mode: 'rift'`,
+   the lobby's list `mode` (`sync.js` VERSION second number 17). **choice**: a
+   size the server doesn't take is 10. Tests: `server/test/rift.test.js`,
+   `tests/test-lms-rift-online.html`.
 
 Tests (one page, `tests/test-lms-rift.html`): the map is mirrored; fleets in
 a ring take an anchor in 12 s and faster with more; an enemy in the ring

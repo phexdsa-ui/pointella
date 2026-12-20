@@ -13,7 +13,7 @@ import { TYPE_IDS, FLAG_IDS, RULES_VERSION } from './rules.js';
 import { STRUCT_IDS } from './build.js';
 
 // Page and server must speak the same: raise the second number when a message changes.
-export const VERSION = `${RULES_VERSION}.18`;   // .17: testers (hello tester, tester, report, reported; testers in start, tester in seat and chat); .18: Wings (wing, tags in start, tag in seat and chat, Wing chat)
+export const VERSION = `${RULES_VERSION}.19`;   // .19: Wings (wing, tags in start, tag in seat and chat, Wing chat); .18: Rift Breach online (mode in quick, make and the lobby list); .17: testers (hello tester, tester, report, reported; testers in start, tester in seat and chat)
 
 export const TICK = 0.05;
 export const CHECK_EVERY = 40;

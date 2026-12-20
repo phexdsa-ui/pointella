@@ -2,9 +2,10 @@
 // (server/lms/main.js) and a copy of the game that follows it (sync.js).
 //
 //   const net = createNet({ url, onLobby, onStart, onSay, onLost });
-//   onLobby(matches, chill)   in no match: the open ones [{ id, size, people, min }] (min: minutes played, null: filling);
+//   onLobby(matches, chill)   in no match: the open ones [{ id, size, mode, people, min }] (min: minutes played, null: filling;
+//                       mode: 'rift' for Rift Breach, else none);
 //                       chill: how many people are in the chill world
-//   net.quick(name, size)  net.make(name, size)  net.join(name, { id } or { code })
+//   net.quick(name, size, mode)  net.make(name, size, mode)  net.join(name, { id } or { code })   mode: 'rift' for Rift Breach
 //   onStart(net)        in a match, or at another seat of it: net.g is the game, net.pid your seat
 //   onChat({ to, pid, name, text })   a chat line (your own too); to: 'match', from anyone in it, or 'team'
 //   onSeat(p, was)      a person took or lost seat p; was: { name, bot } before
@@ -176,7 +177,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     },
     rate: () => 1 + Math.max(0, rep.target - rep.n - 3) * 0.1,
     left: () => (startsAt === null ? null : Math.max(0, (startsAt - performance.now()) / 1000)),
-    quick(name, size) { say({ t: 'quick', name, size }); },
+    quick(name, size, mode = null) { say({ t: 'quick', name, size, ...(mode === 'rift' && { mode }) }); },
     chill(name) { say({ t: 'chill', name }); },
     galaxy(name) { say({ t: 'galaxy', name }); },
     watch(sys) { say({ t: 'watch', sys }); },
@@ -184,7 +185,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     stepWatch() { const w = net.watched; if (!w) return; let k = 0; while (k++ < 40 && w.rep.step()); },
     wing(m = null) { say({ t: 'wing', ...(m ?? {}) }); },
     built(sys = null) { say({ t: 'built', ...(Number.isInteger(sys) && { sys }) }); },
-    make(name, size) { say({ t: 'make', name, size }); },
+    make(name, size, mode = null) { say({ t: 'make', name, size, ...(mode === 'rift' && { mode }) }); },
     join(name, which) { say({ t: 'join', name, ...which }); },
     rename(name) { say({ t: 'name', name }); },
     tester(code) { say({ t: 'tester', code: String(code ?? '') }); },
