@@ -11,7 +11,7 @@
 //   cardOf(g, k, me)                                           what the card shows (for tests)
 import { BRAND } from '../../ui/brand.js';
 import { MONSTERS, TEAMS } from './rules.js';
-import { STRUCT } from './build.js';
+import { STRUCT, PLANET_UP, upCost, levels } from './build.js';
 import { dotIcons, ti, res } from './icons.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
@@ -45,7 +45,13 @@ export function cardOf(g, k, me) {
   const team = g.P(me)?.team, bank = g.banks?.[team];
   const canNet = !!guard && !guard.alive && !net && !!g.bld;
   const short = canNet ? Object.entries(STRUCT.network.cost).filter(([r, n]) => (bank?.[r] ?? 0) < n).map(([r]) => r) : [];
-  return { k, name: o.name, kind: o.kind, look: o.look, guard, deps, home, net, held: net?.built ? net.team : null, mine: net?.team === team, canNet, short };
+  // the planet upgrades (step 3): on a planet your team holds, each built or not, its level, what the next costs
+  const ups = net?.built && net.team === team ? PLANET_UP.map((kind) => {
+    const s = (g.structs ?? []).find((q) => q.kind === kind && q.on === k);
+    const cost = !s ? STRUCT[kind].cost : s.built && !s.up ? upCost(kind, s.lv ?? 1) : null;
+    return { kind, id: s?.id ?? null, built: !!s?.built, lv: s?.lv ?? (s ? 1 : 0), up: s?.up ?? null, wait: !!s && (!s.built || !!s.up), top: !!s && (s.lv ?? 1) >= levels(kind), cost, short: cost ? Object.entries(cost).filter(([r, n]) => (bank?.[r] ?? 0) < n).map(([r]) => r) : [] };
+  }) : [];
+  return { k, name: o.name, kind: o.kind, look: o.look, guard, deps, home, net, held: net?.built ? net.team : null, mine: net?.team === team, canNet, short, ups };
 }
 
 export function drawSelected(ctx, g, k, S, z, t) {
@@ -65,6 +71,7 @@ export function createPlanetCard({ before, game, me, onAct = () => ({ ok: false 
     <div class="pc-guard"></div>
     <div class="pc-held"></div>
     <div class="pc-deps"></div>
+    <div class="pc-ups"></div>
     <div class="pc-keys"><button class="pt-key main pc-act" data-act="fight" data-ic="attack" title="Fight the guard: your fleets at home go" aria-label="Fight the guard"><span></span></button><button class="pt-key pc-act" data-act="mine" data-ic="dig" title="Mine here: your fleets at home go" aria-label="Mine"><span></span></button><button class="pt-key main pc-act" data-act="network" data-ic="build" title="Build a suppression network: the team bank pays; its convoy must land before the guard wakes" aria-label="Build network"><span></span></button></div>`;
   before.parentNode.insertBefore(el, before);
   dotIcons(el);
@@ -86,6 +93,9 @@ export function createPlanetCard({ before, game, me, onAct = () => ({ ok: false 
     const nt = c.net, tc = nt ? TEAMS[nt.team]?.color ?? C.dot : null;
     put($('.pc-held'), !nt ? '' : `<span class="pc-net${nt.dark ? ' dark' : ''}" title="${nt.built ? `Held by ${c.mine ? 'your team' : 'another team'}: its suppression network${nt.dark ? ' has no power' : ''}` : 'A suppression network on its way'}">${ti(c.mine ? 'team' : 'danger')}<i class="pc-team" style="--c:${tc}"></i>${nt.built ? `${ti('health')}<b>${Math.ceil(nt.hp)}/${nt.max}</b>${nt.dark ? ti('alert') : res('energy', `−${STRUCT.network.power}/s`)}` : ti('wait')}</span>`);
     $('.pc-held').hidden = !nt;
+    const UPI = { rig: 'dig', dock: 'logistics', grid: 'defend' };
+    put($('.pc-ups'), c.ups.map((u) => `<button class="pt-key pc-up${u.wait ? ' busy' : ''}" data-kind="${u.kind}" data-ic="${UPI[u.kind]}" ${u.wait || u.top || u.short.length ? 'disabled' : ''} title="${esc(STRUCT[u.kind].name)}: ${esc(STRUCT[u.kind].about)}${u.short.length ? ` (the team bank needs more ${u.short.join(', ')})` : ''}" aria-label="${esc(STRUCT[u.kind].name)}"><b>${u.lv ? `${u.lv}/3` : '+'}</b><span>${u.wait ? ti('wait') : u.cost ? Object.entries(u.cost).slice(0, 2).map(([r, n]) => res(r, n)).join('') : ti('ok')}</span></button>`).join(''));
+    $('.pc-ups').hidden = !c.ups.length;
     const [fight, mine, netk] = el.querySelectorAll('.pc-act');
     netk.hidden = !c.canNet;
     put(netk.querySelector('span'), Object.entries(STRUCT.network.cost).slice(0, 2).map(([r, n]) => res(r, n)).join(''));
@@ -106,5 +116,7 @@ export function createPlanetCard({ before, game, me, onAct = () => ({ ok: false 
   };
   $('.pc-close').addEventListener('click', () => { api.close(); onClose(); });
   for (const b of el.querySelectorAll('.pc-act')) b.addEventListener('click', () => { if (k >= 0) { onAct(b.dataset.act, k); fill(); } });
+  // a planet upgrade: build it, or its next level (step 3)
+  $('.pc-ups').addEventListener('click', (e) => { const b = e.target.closest('.pc-up'); if (!b || b.disabled || k < 0) return; onAct('up', k, b.dataset.kind); fill(); });
   return api;
 }

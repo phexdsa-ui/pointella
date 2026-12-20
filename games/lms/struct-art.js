@@ -169,6 +169,31 @@ M.network = () => { const b = B();
   b.part([0, -0.25, 0], 0.35).ring(0, -0.25, 0, 0.48, 'dot', 110, 0.9, 1.2);
   b.root().light(0).ring(0, -0.95, 0, 0.9, 'team', 120, 1.2);
   return b; };
+// the planet upgrades (planets.md, from the planet mock): a deep mining rig, an orbital dock, a defence grid
+M.rig = () => { const b = B();
+  b.prism(0, -0.95, -0.85, 0, 0.5, 6, 'hull', 0, 0.45, 0);
+  b.lattice(-0.15, 0, -0.85, 0.7, 0.18, 0.04, 'steel', 12);
+  b.light(1).pt(-0.15, 0.74, 0, 'amber', 2.4).light(0);
+  b.part([-0.15, -0.6, 0], 2.2); for (let i = 0; i < 160; i++) { const f = i / 160, a = f * TAU * 5; b.pt(-0.15 + Math.cos(a) * 0.09 * (1 - f * 0.6), -0.95 + f * 0.6, Math.sin(a) * 0.09 * (1 - f * 0.6), 'ore', 1); }
+  b.root().prism(0.5, -0.85, 0.05, 0.1, 0.16, 8, 'steel', 0, 0.16, 5).sphere(0.5, 0.1, 0.1, 0.16, 'sky', 90, 0.9, true);
+  b.light(2); for (let i = 0; i <= 30; i++) { const f = i / 30; b.pt(-0.02 + f * 0.36, -0.8 + f * 0.75, 0.05, i % 3 ? 'sky' : 'ink', 1.2); }
+  b.light(0).ring(0, -0.95, 0, 0.62, 'team', 90, 1.2);
+  return b; };
+M.dock = () => { const b = B();
+  b.prism(0, -0.95, -0.7, 0, 0.18, 6, 'hull', 0, 0.12, 2).seg([0, -0.7, 0], [0, 0.1, 0], 'steel', 0.02, 1.2);
+  b.part([0, 0.1, 0], 0.3).torus(0, 0.1, 0, 0.7, 0.06, 'steel', 150, 8, 0.7);
+  for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; b.seg([0, 0.1, 0], [Math.cos(a) * 0.66, 0.1, Math.sin(a) * 0.66], 'hull', 0.025, 0.8); }
+  b.light(1); for (let k = 0; k < 32; k++) { const a = k / 32 * TAU; b.pt(Math.cos(a) * 0.78, 0.12, Math.sin(a) * 0.78, k % 4 ? 'soft' : 'amber', 1.5); }
+  b.light(0); for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + 0.3; const x = Math.cos(a) * 0.9, z = Math.sin(a) * 0.9; b.box(x - 0.06, 0.06, z - 0.03, x + 0.06, 0.14, z + 0.03, 'sky', 1, 0); }
+  b.root().light(0).ring(0, -0.95, 0, 0.5, 'team', 80, 1.2);
+  return b; };
+M.grid = () => { const b = B();
+  b.prism(0, -0.95, -0.75, 0, 0.55, 6, 'hull', 0, 0.5, 1).prism(0, -0.75, -0.35, 0, 0.2, 6, 'steel', 0, 0.16, 3);
+  b.part([0, -0.25, 0], 0, 'y', { track: true }).sphere(0, -0.25, 0, 0.2, 'steel', 140, 0.9, true);
+  for (const z of [-0.07, 0.07]) b.seg([0.05, -0.2, z], [0.85, -0.1, z], 'steel', 0.015, 1.2).light(1).pt(0.88, -0.1, z, 'rose', 2).light(0);
+  b.root().light(2).ring(0, -0.6, 0, 0.42, 'dot', 70, 1, 0.3);
+  b.light(0).ring(0, -0.95, 0, 0.62, 'team', 90, 1.2);
+  return b; };
 // ---- finish a model: typed arrays ----
 const cache = {};
 // more dot models built the same way (rift-art.js): addModels({ key: () => a builder filled with points })

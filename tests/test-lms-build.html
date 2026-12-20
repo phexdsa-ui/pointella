@@ -63,7 +63,7 @@ try {
     const g = chillGame(5), p = g.P(0), bank = g.banks[p.team];
     const poor = build(g, p, 'solar');
     check('a site needs what it costs: refused with nothing in the bank', !poor.r.ok && /needs 60 ore/.test(poor.r.why), poor.r.why);
-    check(`thirteen kinds to build (${STRUCT_IDS.join(", ")}; the network from the planet card)`, STRUCT_IDS.length === 13 && STRUCT_IDS.every((k) => STRUCT[k].cost.ore > 0));
+    check(`sixteen kinds (${STRUCT_IDS.join(", ")}; the planet ones from the planet card)`, STRUCT_IDS.length === 16 && STRUCT_IDS.every((k) => STRUCT[k].cost.ore > 0));
     Object.assign(p, { ore: 100, ice: 20 });
     const { r, q } = build(g, p, 'solar');
     check('with enough, a solar array site goes down and you pay', r.ok && p.ore === 40 && p.ice === 10 && bank.ore === 0, r.why);

@@ -489,3 +489,10 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #planet .pc-net { display: inline-flex; align-items: center; gap: 6px; font: 400 13px/1 var(--font-display); }
 #planet .pc-net.dark { color: var(--ink-muted); }
 #planet .pc-team { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+#planet .pc-ups { display: flex; gap: 8px; }
+#planet .pc-ups[hidden] { display: none; }
+#planet .pc-up { flex: 1; height: 52px; min-width: 0; padding: 0 4px; flex-direction: column; gap: 3px; }
+#planet .pc-up b { font: 400 12px/1 var(--font-display); }
+#planet .pc-up span { display: inline-flex; gap: 3px; font: 400 11px/1 var(--font-display); color: var(--ink-muted); white-space: nowrap; }
+#planet .pc-up:disabled { opacity: .5; }
+#planet .pc-up.busy { border-color: var(--mood-lilac); }

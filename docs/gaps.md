@@ -16,6 +16,9 @@ in the pull request that closes it.
 - Last Man Standing suppression network ([lms/planets.md](lms/planets.md)): questions 1 to 3
   (holds the guard for good, others may mine, no belt guards) go with my picks until Phex
   answers; its numbers (cost, power, health, 30 s) to confirm; not tried on a phone or online.
+- Last Man Standing planet upgrades ([lms/planets.md](lms/planets.md)): numbers and choices
+  to confirm (they work only while held, count against command); the 3D models don't grow with
+  the level as in the mock yet; not tried on a phone or online.
 - Characters in dots ([characters.md](characters.md)): confirm the choices
   marked there (line lengths, bake density, the voice's pitch). Not yet seen
   on a phone (frame time with 220 000 dots, the voice, the microphone). The

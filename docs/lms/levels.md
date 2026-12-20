@@ -60,8 +60,10 @@ a higher one is thriftier (**choice**).
 - **The sideboard** says what the next level costs and what it adds, each
   number as old → new ("energy 1.5 → 2.25").
 - **The chat** (Team): who raises what to which level, and when it stands.
-- The 3D models don't change with the level yet (the planet structures of
-  [planets.md](planets.md) will).
+- The 3D models don't change with the level yet.
+- The planet upgrades of [planets.md](planets.md) (rig, dock, grid) have the
+  same three levels and costs, with their own gains; the suppression network
+  has one level.
 - Another system's structures on the 🏗 page (from the server) carry their
   level too; Upgrade, like Repair, works only in the system you are in.
 

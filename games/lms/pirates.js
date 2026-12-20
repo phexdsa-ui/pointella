@@ -96,6 +96,7 @@ export function createPirates(g, { R, rand, newId, ev, TYPES, RULES, play = null
         }
         for (const q of g.players) if (!q.away && Math.hypot(q.x - p.x, q.y - p.y) < PIRATE.msR) { hit += PIRATE.msDps * dt; if (!by) by = q; }   // a mothership guards what is near it
         for (const s of g.structs) if (s.kind === 'turret' && s.built && Math.hypot(s.x - p.x, s.y - p.y) < PIRATE.turretR * LEVEL.range[(s.lv ?? 1) - 1]) { hit += PIRATE.turretDps * gainOf(s) * dt; s.shotP = p.id; if (!by) by = g.P(s.owner); }
+        for (const s of g.structs) if (s.kind === 'grid' && s.built && g.bld.upOn('grid', s.on, s.team) === s && Math.hypot(s.x - p.x, s.y - p.y) < PIRATE.turretR * LEVEL.range[(s.lv ?? 1) - 1]) { hit += PIRATE.turretDps * gainOf(s) * dt; s.shotP = p.id; if (!by) by = g.P(s.owner); }   // a planet's defence grid (planets.md)
         for (const s of g.structs) if (s.kind === 'bastion' && s.built && Math.hypot(s.x - p.x, s.y - p.y) < PIRATE.bastionR) { hit += PIRATE.bastionDps * dt; s.shotP = p.id; if (!by) by = g.P(s.owner); }   // the core's ancient guns
         p.hp -= hit; p.hit = hit > 0;
         if (p.hp <= 0) { down(p, by); continue; }
@@ -116,7 +117,8 @@ export function createPirates(g, { R, rand, newId, ev, TYPES, RULES, play = null
         if (d > PIRATE.reach * 0.85) step(p, o.x, o.y, v);
         else { const ux = (p.x - o.x) / (d || 1), uy = (p.y - o.y) / (d || 1), w = p.id % 2 ? 0.5 : -0.5, rr = PIRATE.reach * (p.id % 2 ? 0.8 : 0.6); step(p, o.x + (ux - uy * w) * rr, o.y + (uy + ux * w) * rr, v * 0.4); }   // circle it as they shoot
         if (d < PIRATE.reach) {
-          o.hp = (o.hp ?? PIRATE.haulerHp) - PIRATE.dps * dt; p.firing = o.id;
+          const shield = o.kind === 'network' && (g.bld.upOn('grid', o.on, o.team)?.lv ?? 1) >= 2 ? 2 / 3 : 1;   // a level 2 defence grid: a third less (planets.md)
+          o.hp = (o.hp ?? PIRATE.haulerHp) - PIRATE.dps * shield * dt; p.firing = o.id;
           if (o.hp <= 0) { lose(o); p.prey = null; p.firing = null; }
         } else p.firing = null;
       }

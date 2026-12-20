@@ -682,7 +682,7 @@ export function targetAt(w) {
   if (mon) return { kind: 'monster', id: mon.id };
   const pir = nearest(g.pirates ?? [], w, px(80));
   if (pir) return { kind: 'pirate', id: pir.id };
-  const portal = nearest((g.structs ?? []).filter((s) => s.kind === 'portal' && s.built), w, px(80));
+  const portal = nearest((g.structs ?? []).filter((s) => s.built && (s.kind === 'portal' || (s.kind === 'dock' && (s.lv ?? 1) >= 3))), w, px(80));   // a level 3 orbital dock is a portal too
   if (portal) return { kind: 'portal', id: portal.id };
   const dep = nearest(g.deposits ?? [], w, px(90));
   if (dep) return { kind: 'deposit', id: dep.id };
@@ -984,7 +984,13 @@ const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => M
   onLook(x, y) { builtToggle(false); view.cam.x = x; view.cam.y = y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam(); } });
 // the planet card: Fight the guard and Mine send your fleets at home (rules commands, like a send)
 let planetT = 0;
-planetCard = createPlanetCard({ before: $('hud'), game: () => g, me: () => ME, onClose: () => { view.planet = -1; }, onAct(act, k) {
+planetCard = createPlanetCard({ before: $('hud'), game: () => g, me: () => ME, onClose: () => { view.planet = -1; }, onAct(act, k, kind) {
+  if (act === 'up') {   // a planet upgrade (planets.md): build it, or raise it a level; the team bank pays (Phex)
+    const s = g.structs.find((q) => q.kind === kind && q.on === k), q = g.sys.at(k), name = STRUCT[kind].name;
+    const r = s ? g.upgrade(ME, s.id) : g.build(ME, kind, q.x, q.y);
+    hint(r.ok ? `:build: ${name}${s ? `: level ${r.lv}` : ''}: a convoy is on its way` : `${name}: ${r.why}`, 2600);
+    return r;
+  }
   if (act === 'network') {   // the team bank pays (Phex); a convoy brings it, it must land before the guard wakes
     const q = g.sys.at(k), r = g.build(ME, 'network', q.x, q.y);
     hint(r.ok ? ':build: Suppression network: a convoy is on its way, it must land before the guard wakes' : `Suppression network: ${r.why}`, 3000);

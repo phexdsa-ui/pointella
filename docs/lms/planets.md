@@ -41,7 +41,7 @@ Built (`games/lms/planet-card.js`, hooked in `ui.js` `tapMap`; test
   **Mine** (the fullest deposit there). Both send every fleet at home
   (**choice**, like Defend on the 🏗 page).
 - The card may lie over the HUD, like the open chat (`OVER` in `hud.js`).
-- Not yet: the upgrades (next step).
+- With your team holding it, the card has a row of three upgrade keys (step 3).
 
 ## Suppression network (built: step 2, rules version 25)
 
@@ -68,7 +68,37 @@ key; tests `tests/test-lms-network.html`, `tests/test-lms-planet.html`):
   mark, its health and power (or a warning when dark). On the 🏗 page: its
   3D model (six lattice pylons, arcs between their tips, the caged core in
   three turning rings), health and the team energy it takes. It has no
-  levels (the planet upgrades will).
+  levels (the planet upgrades have).
+
+## Planet upgrades (built: step 3)
+
+Built (`rig`, `dock`, `grid` in `STRUCT`, `games/lms/build.js`; tests
+`tests/test-lms-planet-ups.html`, `tests/test-lms-planet.html`):
+
+- Only on a planet **your team holds** (its network stands), one of each. On
+  the planet card, a key each with its level (or + when not built) and what
+  the next costs; a tap builds it or raises it a level with a convoy, like
+  every structure ([levels.md](levels.md): 1.5× then 2.5× the cost). **The
+  team bank pays** (**Phex**). They sit round the planet, a quarter turn
+  apart from the network, riding it, and count against command (**choice**).
+- **They work only while your team holds the planet** (**choice**): a dark
+  network still holds it; a fallen one stops them until it stands again.
+
+| Upgrade | Level 1 | Level 2 | Level 3 | Level 1 cost |
+| --- | --- | --- | --- | --- |
+| Deep mining rig | its planet's deposits hold ×1.5 and fill again ×1.5 as fast | ×2 / ×2 | ×3 / ×2.5 | 120 ore, 40 ice |
+| Orbital dock | your team's fleets full at a deposit there unload at the dock and mine on | lost ships come back at the dock | a warp portal too (to your team's portals) | 120 ore, 40 ice, 20 gas |
+| Defence grid | shoots pirates near it (900, like a turret; more with levels) | the network takes a third less damage (as +50% health) | fights its planet's guard if it wakes | 100 ore, 30 gas, 60 energy |
+
+- The rig works for everyone who mines there (my pick on question 2: others
+  may mine a held planet).
+- Health 300 / 400 / 400, ×1.5 and ×2 with levels; the grid's damage and
+  range grow with levels like a turret's (**choices**).
+- 3D models on the 🏗 page (one each, not yet growing with the level, the
+  mock's level looks are for later): the rig a lattice derrick with a
+  turning drill, a silo and a belt; the dock a turning ring on spokes with
+  running lights and three ships; the grid twin barrels on a hex foot with a
+  radar ring.
 
 
 The draft as it was:
@@ -105,7 +135,7 @@ The draft as it was:
   the planet is wild again and the guard comes back at full health after
   30 s.
 
-## Planet upgrades (draft)
+## Planet upgrades (the draft as it was)
 
 Only on a planet your team holds. Each is built from the card like a
 structure (convoy, then it stands), three levels, each level about double

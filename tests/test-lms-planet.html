@@ -107,6 +107,18 @@ try {
   w.back = g.T + 600; L.speed = 8;
   await until(() => ns.built, 30000); L.speed = 0; await wait(400);
   check('it stands: the card says your team holds it, its health and power', ns.built && g.bld.held(k) === g.P(L.ME).team && /500\/500/.test(q('#planet .pc-held').textContent) && q('#planet .pc-held [data-ic="team"]'), q('#planet .pc-held').textContent);
+  section('planet upgrades (step 3)');
+  const ups = () => [...doc.querySelectorAll('#planet .pc-up')];
+  check('held by your team: three upgrade keys, each with its team bank cost', ups().length === 3 && ups().map((u) => u.dataset.kind).join() === 'rig,dock,grid' && ups().every((u) => vis(u) && !u.disabled && u.querySelector('[data-ic="ore"]')), ups().map((u) => u.textContent).join('|'));
+  const o2 = bank.ore;
+  await tap(ups()[0]); await wait(300);
+  const rig = g.structs.find((x) => x.kind === 'rig' && x.on === k);
+  check('a tap on Deep mining: a site by Frostling, the team bank pays, the key waits', !!rig && bank.ore === o2 - 120 && ups()[0].disabled && ups()[0].querySelector('[data-ic="wait"]'), ups()[0].textContent);
+  L.speed = 8; await until(() => rig.built, 30000); L.speed = 0; await until(() => /180/.test(ups()[0].textContent), 3000);
+  check('it stands: level 1/3, the key offers level 2 at its cost (180 ore)', /1\/3/.test(ups()[0].textContent) && /180/.test(ups()[0].textContent) && !ups()[0].disabled, ups()[0].textContent);
+  const r3 = card.getBoundingClientRect();
+  check('with the upgrades the card still fits on screen', r3.top >= 0 && r3.bottom <= win.innerHeight, `${r3.top} ${r3.bottom}`);
+  g.structs.splice(g.structs.indexOf(rig), 1);
   g.structs.splice(g.structs.indexOf(ns), 1);
   w.alive = true; w.hp = g.monHp(w.kind, w);
 

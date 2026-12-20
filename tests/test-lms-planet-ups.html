@@ -1,0 +1,139 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing planet upgrades test</title>
+<!--
+  The planet upgrades (games/lms/build.js rig, dock, grid; docs/lms/planets.md;
+  Phex: "i guess we need to make planets upgradeable", "Team bank pays"):
+    - only on a planet your team holds (its suppression network stands), one
+      of each, the team bank pays, three levels each (Upgrade, team bank)
+    - Deep mining rig: deposits there hold 1.5x / 2x / 3x and fill again
+      1.5x / 2x / 2.5x faster, for everyone; back to normal when not held
+    - Orbital dock: your team's fleets full at a deposit there unload at the
+      dock and mine on; level 2 they get their lost ships back there; level 3
+      it is a warp portal to your team's portals
+    - Defence grid: shoots pirates near its planet; level 2 the network takes
+      a third less damage; level 3 it fights the guard if it wakes
+    - they work only while your team holds the planet
+    - save and load, two copies agree
+  No phone needed: rules only.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks } from './test-touch.js';
+import { createGame, defaultPlayers } from '../games/lms/rules.js';
+import { STRUCT, levels, teamPays, upCost } from '../games/lms/build.js';
+import { sum } from '../games/lms/sync.js';
+import { statsOf } from '../games/lms/built-view.js';
+import { structModel } from '../games/lms/struct-art.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const run = (g, s) => { for (let i = 0; i < s * 10; i++) g.step(0.1); };
+const newGame = (seed = 5) => createGame({ seed, teamSize: 10, mode: 'chill', players: defaultPlayers(10).map((p, i) => ({ ...p, bot: false, away: i !== 0 })) });
+// a world where team of player 0 holds Frostling (its network stands)
+function world(seed = 5) {
+  const g = newGame(seed), a = g.P(0), bank = g.banks[a.team];
+  Object.assign(bank, { ore: 5000, ice: 5000, gas: 5000, energy: 4000 });
+  g.pirates.length = 0; g.pirateAt = 1e9;
+  g.structs.push({ id: 90000, kind: 'station', team: a.team, owner: 0, x: a.x + 400, y: a.y - 400, hp: 600, built: true, since: 0, lv: 3 });   // command for all of them
+  const k = g.sys.bodies.findIndex((o) => o.name === 'Frostling'), w = g.monsters.find((m) => m.on === k);
+  w.alive = false; w.hp = 0; w.back = g.T + 1e5;
+  const at = () => g.sys.at(k);
+  const land = (s, max = 400) => { for (let i = 0; i < max * 10 && (!s.built || s.up) && g.structs.includes(s); i++) g.step(0.1); return s.built && !s.up; };
+  const make = (kind) => { const r = g.build(0, kind, at().x, at().y); const s = g.structs.find((x) => x.id === r.id); if (s) land(s); return { r, s }; };
+  return { g, a, bank, k, w, at, land, make };
+}
+
+try {
+  section('the kinds');
+  check('three planet upgrades, the team bank pays, three levels each', ['rig', 'dock', 'grid'].every((k) => STRUCT[k].planet && STRUCT[k].held && teamPays(k) && levels(k) === 3));
+  check('each has its 3D model and its numbers on the 🏗 page', ['rig', 'dock', 'grid'].every((k) => structModel(k).n > 300) && /store:×1.5 dig:×1.5/.test(statsOf({ kind: 'rig', hp: 300, built: true }).map(([a, b]) => `${a}:${b}`).join(' ')));
+
+  section('where they go');
+  {
+    const { g, k, at, make } = world();
+    check('not on a planet your team does not hold', /only on a planet your team holds/.test(g.build(0, 'rig', at().x, at().y).why ?? ''));
+    const n = make('network');
+    check('(the network stands: the team holds Frostling)', n.r.ok && g.bld.held(k) === g.P(0).team, JSON.stringify(n.r));
+    const { bank } = { bank: g.banks[g.P(0).team] }, o0 = bank.ore, mine = g.P(0).ore;
+    const rig = make('rig');
+    check('held: the rig goes, the team bank pays', rig.r.ok && rig.s.built && bank.ore === o0 - 120 && g.P(0).ore === mine);
+    check('one of each a planet', /it has a deep mining rig/.test(g.build(0, 'rig', at().x, at().y).why ?? ''));
+    const d = make('dock'), gr = make('grid');
+    check('the dock and the grid too, each on its own side of the planet', d.s?.built && gr.s?.built && new Set([rig.s, d.s, gr.s, n.s].map((s) => Math.round(Math.atan2(s.dy, s.dx) * 10))).size === 4);
+    const o1 = bank.ore, u = g.upgrade(0, rig.s.id);
+    check('a level: Upgrade, from the team bank (1.5x its cost)', u.ok && bank.ore === o1 - upCost('rig', 1).ore && g.P(0).ore === mine);
+  }
+
+  section('Deep mining rig');
+  {
+    const { g, k, make } = world(), dep = g.deposits.find((x) => x.on === k), max0 = dep.max;
+    make('network');
+    const { s: rig } = make('rig'); run(g, 0.2);
+    check('level 1: its deposits hold 1.5x', dep.max === Math.round(max0 * 1.5), `${max0} -> ${dep.max}`);
+    dep.amt = 0; run(g, 10);
+    const base = { ore: 2, ice: 1.5, gas: 1, energy: 3 }[dep.kind];
+    check('…and fill again 1.5x as fast', Math.abs(dep.amt - base * 1.5 * 10) < 0.6, dep.amt.toFixed(2));
+    rig.lv = 3; run(g, 0.2);
+    check('level 3: 3x', dep.max === max0 * 3);
+    const net = g.structs.find((x) => x.kind === 'network'); g.structs.splice(g.structs.indexOf(net), 1); run(g, 0.2);
+    check('the planet no longer held: back to normal', dep.max === max0 && dep.amt <= max0);
+  }
+
+  section('Orbital dock');
+  {
+    const { g, a, k, make } = world(), dep = g.deposits.find((x) => x.on === k);
+    make('network'); const { s: dock } = make('dock');
+    const f = a.fleets[0]; f.state = 'mine'; f.dep = dep.id; f.cargoKind = dep.kind; f.cargo = 0; f.x = dep.x + 100; f.y = dep.y; f.order = null;
+    const have = a[dep.kind];
+    run(g, 40);
+    check('a fleet full at the planet unloads at the dock and mines on', f.state === 'mine' && a[dep.kind] > have, `${f.state} ${a[dep.kind] - have}`);
+    f.monLost = 3; const ships = f.ships; run(g, 40);
+    check('level 1: no lost ships back here', f.monLost === 3 && f.ships === ships);
+    dock.lv = 2; run(g, 40);
+    check('level 2: its lost ships come back at the dock', f.monLost === 0 && f.ships === ships + 3, `${f.monLost} ${f.ships}`);
+    const p1 = { id: 90001, kind: 'portal', team: a.team, owner: 0, x: a.x + 900, y: a.y + 900, hp: 300, built: true, since: 0 }; g.structs.push(p1);
+    const f2 = a.fleets[1]; f2.x = p1.x; f2.y = p1.y; a.energy = 100;
+    check('level 2: not a portal yet', g.bld.jump(f2, p1) === false);
+    dock.lv = 3; f2.x = p1.x; f2.y = p1.y;
+    check('level 3: a warp portal: a fleet at your portal comes out at the dock', g.bld.jump(f2, p1) && Math.hypot(f2.x - dock.x, f2.y - dock.y) < 300, `${Math.round(Math.hypot(f2.x - dock.x, f2.y - dock.y))}`);
+  }
+
+  section('Defence grid');
+  {
+    const { g, k, w, make } = world();
+    const { s: net } = make('network'); const { s: grid } = make('grid');
+    g.pirates.push({ id: 99990, x: grid.x + 300, y: grid.y, hx: 1, hy: 0, hp: 1e5, prey: null, flee: false, left: 999 });
+    const pr = g.pirates.at(-1); run(g, 1);
+    check('it shoots pirates near its planet', pr.hp < 1e5 && pr.hp > 1e5 - 20, String(1e5 - pr.hp));
+    g.pirates.length = 0;
+    const hit = (lv) => { grid.lv = lv; net.hp = 500; g.pirates.length = 0; g.pirates.push({ id: 99991, x: net.x + 50, y: net.y, hx: 1, hy: 0, hp: 1e9, prey: net.id, flee: false, left: 999 }); run(g, 2); return 500 - net.hp; };
+    const d1 = hit(1), d2 = hit(2);
+    check('level 2: the network takes a third less damage', d1 > 0 && Math.abs(d2 / d1 - 2 / 3) < 0.05, `${d1.toFixed(1)} ${d2.toFixed(1)}`);
+    g.pirates.length = 0;
+    w.alive = true; w.hp = g.monHp(w.kind, w); w.x = grid.x; w.y = grid.y;
+    grid.lv = 2;
+    check('level 2: it does not fight the guard', g.bld.turretHit(w, [{ owner: 3 }], 1) === 0);
+    grid.lv = 3;
+    check('level 3: it fights its planet\'s guard when it wakes (16 a second at level 3)', g.bld.turretHit(w, [{ owner: 3 }], 1) === 16);
+  }
+
+  section('saved, loaded, two copies');
+  {
+    const { g, k, make } = world(); make('network'); const { s } = make('rig'); g.upgrade(0, s.id); run(g, 2);
+    const h = newGame(); h.load(g.save());
+    const hs = h.structs.find((x) => x.id === s.id);
+    check('a saved planet upgrade keeps its planet and its level on the way', hs.on === k && hs.up === 2);
+    const w1 = world(), w2 = world();
+    for (const w of [w1, w2]) { w.make('network'); w.make('rig'); w.make('dock'); run(w.g, 30); }
+    check('two copies given the same commands agree', sum(w1.g) === sum(w2.g));
+  }
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+t.done();
+</script>

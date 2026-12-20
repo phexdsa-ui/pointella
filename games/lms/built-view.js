@@ -46,6 +46,8 @@ export function statsOf(s, g = null) {
   if (K.log) out.push(['logistics', `+${K.log}`, 'logistics']);
   if (K.gate || s.kind === 'gateway') out.push(['opens', s.kind === 'gateway' ? 'rift' : 'veil', s.kind === 'gateway' ? 'opens the gravity rift' : 'opens the ion veil']);
   if (K.make) out.push(['antimatter', `+${K.make}/s`, 'antimatter a second']);
+  if (K.depMax) { const i = Math.min(3, s.lv ?? 1) - 1; out.push(['store', `×${K.depMax[i]}`, 'deposits on its planet hold this much more'], ['dig', `×${K.depFill[i]}`, 'and fill again this much faster']); }
+  if (s.kind === 'dock') out.push(['logistics', 'dock', (s.lv ?? 1) >= 3 ? 'your fleets unload here, get lost ships back, and it is a warp portal' : (s.lv ?? 1) >= 2 ? 'your fleets unload here and get lost ships back' : 'your fleets unload here and mine on']);
   if (K.power) out.push(['energy', `−${K.power}/s`, s.dark ? 'team energy a second: none left, it is dark' : 'team energy a second']);
   if (K.fix && !s.built && s.fixAt && g) out.push(['time', hrs(Math.max(0, s.fixAt - g.T)), 'until repaired']);
   if (levels(s.kind) > 1) out.push(['upgrade', `${s.lv ?? 1}/${levels(s.kind)}`, s.up ? 'level, the next on its way' : 'level']);   // levels.md
