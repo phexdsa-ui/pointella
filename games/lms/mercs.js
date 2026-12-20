@@ -8,7 +8,7 @@
 // battle zones". No DOM: the server runs it too.
 //
 //   createMercs(g, { ev, yes, no, RULES, TYPES, R })   chill only: g.merc (and the commands below)
-//   g.rentMerc(pid, { name, rank, hours, look, test })  at the Merc dock (g.dock), from your own bank
+//   g.rentMerc(pid, { name, rank, hours, look, test })  at your team's Merc dock (g.dock: the team whose Aerie this is), from your own bank
 //   g.callMerc(pid, crewId, mission, target, types)     a mission: 'hunt' | 'guard' | 'escort' | 'raid' | 'aid'
 //   g.mercHome(pid, crewId)                             send it home (a break follows)
 //   g.dismissMerc(pid, crewId)                          let it go: half of the unused rent comes back
@@ -78,7 +78,7 @@ export function createMercs(g, { ev, yes, no, RULES, TYPES, R }) {
     const rank = o.rank ?? 'veteran', hours = o.hours ?? 1, cost = rentCost(rank, hours);
     if (!cost) return no('no such rent');
     if (mine(pid).length >= MERC.crews) return no(`${MERC.crews} crews at most`);
-    if (!o.test && !g.dock) return no('rent at the Merc dock in the Aerie');
+    if (!o.test && g.dock !== p.team) return no('rent at the Merc dock in your Aerie');
     const lv = MERC.ranks[rank].wing;
     if (!o.test && lv && (o.wingLevel ?? 0) < lv) return no(`an Ace needs your Wing at level ${lv}`);
     if (!o.test) {

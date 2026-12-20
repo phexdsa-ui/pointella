@@ -272,9 +272,11 @@ it came from (`p.found[kind]`); they are carried on a jump.
    - works fill the frame's slots in order (dragging them to a slot is not
      built), a tap on a placed one takes it away.
    Tests: `tests/test-lms-hall.html`.
-3. **Halls in the galaxy**: the 15 places, the Aerie and its teleporter,
+3. **Halls in the galaxy**: the 15 places, the Aerie's teleporter (the
+   Aerie system itself came with Mercs: `LAYOUT` 5, `gal.aeries[team]`,
+   [galaxy.md](galaxy.md) "The Aeries"),
    the own-hall system, weekly ranking, Watch, salutes, building from the
-   Wing bank (`LAYOUT` 5 in `galaxy.js`, `RULES_VERSION` up).
+   Wing bank (`LAYOUT` 6 in `galaxy.js`, `RULES_VERSION` up).
 4. **Treasures, analysed in the hall, and the Hangar** (needs a hall):
    `games/lms/treasure.js` (analysing, loot tables from `g.rand`, dust,
    only at your Wing's heart), the beam and reveal in `hall-view.js`,

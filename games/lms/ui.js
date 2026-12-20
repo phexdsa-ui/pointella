@@ -1874,13 +1874,13 @@ if (q.has('galaxy')) {
       if (shut.length) { hint(shutWhy(shut[0]), 4000); return; }
       const r = g.jump(ME, s.id); if (!r.ok) { hint(r.why, 3000); return; } closeGal(); hint(`Jumping to ${s.name}…`, 3000); return; }
     galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: s.id, explore: true } }); $('start').hidden = true; g.begin(); running = true; updateTop(); updateSkills();
-    hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.zone === 'core' ? 'in the core' : s.zone === 'inner' ? 'a battle zone' : s.zone === 'wild' ? `${TEAMS[s.arm]?.name ?? 'a team'}'s wilds` : `${TEAMS[s.arm]?.name ?? 'an'} island`}`); };
+    hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.aerie != null ? `${TEAMS[s.aerie]?.name ?? 'a team'}'s Aerie, the Merc dock` : s.zone === 'core' ? 'in the core' : s.zone === 'inner' ? 'a battle zone' : s.zone === 'wild' ? `${TEAMS[s.arm]?.name ?? 'a team'}'s wilds` : `${TEAMS[s.arm]?.name ?? 'an'} island`}`); };
   // online: you are where the server says (onStart), seen from your own arm
   galaxyIn = (n) => {
     if (n.gal.seed !== galaxy.seed) hint(`The server plays galaxy ${n.gal.seed}, this page shows ${galaxy.seed}`, 4000);
     galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galView.setKnown(n.found); galView.setOpened(n.opened); galView.setWar(n.war); galHere = n.sys;
     if (galView.isOpen) closeGal();
-    const s = galaxy.systems[n.sys]; if (s) hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.zone === 'core' ? 'in the core' : (/^[aeiou]/.test(s.zone) ? 'an ' : 'a ') + s.zone + ' system'}`, 3000);
+    const s = galaxy.systems[n.sys]; if (s) hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.aerie != null ? 'the Aerie, the Merc dock' : s.zone === 'core' ? 'in the core' : (/^[aeiou]/.test(s.zone) ? 'an ' : 'a ') + s.zone + ' system'}`, 3000);
   };
   // the connection, quietly (Phex: a pill "Can't reach the server" every 2 s "needs a better solution"): while it
   // waits a dotted amber ring turns round 🌌 and the galaxy map says how long; you play your home offline meanwhile

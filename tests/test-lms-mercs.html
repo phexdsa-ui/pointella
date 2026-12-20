@@ -26,6 +26,8 @@
 import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
 import { createGame, defaultPlayers, RULES, RULES_VERSION } from '../games/lms/rules.js';
 import { MERC, rentCost, rosterOf, MERC_NAMES } from '../games/lms/mercs.js';
+import { buildGalaxy } from '../games/lms/galaxy.js';
+import { playOf } from '../games/lms/zones.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -54,7 +56,7 @@ try {
     const g = chillGame(), me = g.P(0);
     check('only a chill world has mercs', !!g.merc && !createGame({ seed: 5, teamSize: 4 }).merc);
     check('away from the Merc dock: refused', /Merc dock/.test(g.rentMerc(0, {}).why ?? ''));
-    g.dock = true;   // the Aerie (a later step) sets it
+    g.dock = me.team;   // as in your own Aerie
     Object.assign(me, { ore: 10, energy: 10, gas: 0 });
     check('a poor bank: refused, says what is missing', /needs 240 ore/.test(g.rentMerc(0, { rank: 'veteran', hours: 1 }).why ?? ''));
     rich(me); const o0 = me.ore, e0 = me.energy, g0 = me.gas;
@@ -64,6 +66,16 @@ try {
     check('an Ace needs your Wing at level 3', /Wing at level 3/.test(g.rentMerc(0, { rank: 'ace' }).why ?? '') && g.rentMerc(0, { rank: 'ace', wingLevel: 3 }).ok);
     g.rentMerc(0, { rank: 'rookie' });
     check('a fourth crew: refused (Phex: "up to 3")', g.merc.crews[0].length === 3 && /3 crews at most/.test(g.rentMerc(0, { rank: 'rookie' }).why ?? ''));
+  }
+
+  section('the Aerie (galaxy layout 5): your team\'s Merc dock');
+  {
+    const gal = buildGalaxy(1), world = (id) => createGame({ seed: gal.systems[id].seed, players: seats(1), teamSize: SIZE, mode: 'chill', galaxy: { gal, here: id } });
+    const a0 = world(gal.aeries[0]), h0 = world(gal.homes[0]), a1 = world(gal.aeries[1]);
+    check('in your Aerie the dock is your team\'s; at home there is none', a0.dock === 0 && h0.dock === null && a1.dock === 1);
+    check('…calm: no monsters, no pirates', a0.monsters.length === 0 && a0.pir && !(playOf(gal.systems[gal.aeries[0]]).pirates));
+    rich(a0.P(0)); rich(h0.P(0)); rich(a1.P(0));
+    check('renting works in your own Aerie, not at home, not in another team\'s', a0.rentMerc(0, { rank: 'rookie' }).ok && /Merc dock/.test(h0.rentMerc(0, {}).why ?? '') && (a1.P(0).team === 1 || /Merc dock/.test(a1.rentMerc(0, {}).why ?? '')));
   }
 
   section('a grown seat answers commands (bug fix: its fleets were not known by id)');
@@ -171,7 +183,7 @@ try {
 
   section('dismiss, battle zones, the seats, save and load');
   {
-    const g = chillGame(), me = g.P(0); g.dock = true; rich(me);
+    const g = chillGame(), me = g.P(0); g.dock = me.team; rich(me);
     const c = g.rentMerc(0, { rank: 'veteran', hours: 1 }).crew;
     g.merc.crews[0][0].left = 1800;
     const o0 = me.ore, r = g.dismissMerc(0, c);

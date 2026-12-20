@@ -189,10 +189,14 @@ zones and the core. These crews stay out of them.
    from the person's bank as a logged rules command (`RULES_VERSION` up).
    Tests: `server/test/mercs.test.js`, `tests/test-lms-mercs-online.html`.
 3. **The Merc dock in the Aerie**: the dock as a 3D dot model on one of the
-   Aerie's plates, the hiring page (roster, price, Hire). Needs the Aerie
-   system in the galaxy: **Phex** chose that Mercs bring it (the Aerie, one
-   lane south of home, `LAYOUT` 5) with its dock; Wings step 3 adds the
-   teleporter and halls to it.
+   Aerie's plates, the hiring page (roster, price, Hire). **Phex** chose
+   that Mercs bring the Aerie; Wings step 3 adds the teleporter and halls
+   to it. **Built: the Aerie system** (`LAYOUT` 5, [galaxy.md](galaxy.md)
+   "The Aeries"): one a team, one lane south of home, calm, known from the
+   start; in your own Aerie `g.dock` is your team and `g.rentMerc` works
+   there only (`RULES_VERSION` 27). Tests: `tests/test-lms-galaxy.html`,
+   the Aerie section of `tests/test-lms-mercs.html`,
+   `server/test/galaxy.test.js`. Not built yet: the dock's model and page.
 
 ## Open questions for Phex
 

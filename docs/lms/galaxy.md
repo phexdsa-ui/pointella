@@ -92,6 +92,15 @@ steps 3 and 4 still hold:
   crystal instead of 2 and no prize systems (**choice**). The vault breaks
   them too (below). A quick way through: each end has a lane to the system
   nearest the middle (**choice**): the tip to the door is 4 lanes.
+- **The Aeries** (`LAYOUT` 5, [wings.md](wings.md) "the Aerie", built with
+  Mercs: **Phex** picked "Mercs bring the Aerie"): one a team, one lane
+  "south" of its home (beyond it, away from the middle, outside the island;
+  **choice**: 0.065 past home), named "The Aerie", a blue giant. Ids 440 to
+  443, so the 440 before keep their ids, names and seeds; 444 in all.
+  Known to its team from the start (with the home). Calm (**choice**): no
+  monsters, no pirates, no rare deposits. Another team's Aerie is behind
+  its border like the rest of its island. In your own Aerie the rules set
+  `g.dock` to your team: mercs are rented there ([mercs.md](mercs.md)).
 - **What the vault breaks** at threat 10 (**Phex**, card: "Core + all 4
   battle zones", plus the wilds): everything built in the core, the four
   battle zones and the four wilds, 180 systems. The islands are never

@@ -87,7 +87,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 26;
+export const RULES_VERSION = 27;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -432,6 +432,8 @@ export function createGame(opts = {}) {
   g.wardenWins = [];   // [{ T, teams }] each time a Warden went down
   // step 4b (war.js): people fight in the battle zones and the core; a prize system is taken by a team alone there;
   // g.mineBoost[team]: the mining a team's prizes give (the server sets it with g.prizes, for every copy at once)
+  // the Aerie (galaxy layout 5): the team whose Merc dock is here, else null (mercs.js rents only there)
+  g.dock = galSys?.aerie ?? null;
   g.war = chill && opts.galaxy ? createWar(g, { system: galSys, ev, holder: opts.galaxy.prizeHolder ?? -1 }) : null;
   g.mineBoost = [1, 1, 1, 1];
   if (g.gate === 'warden') {
