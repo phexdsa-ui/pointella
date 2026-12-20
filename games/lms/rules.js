@@ -516,6 +516,7 @@ export function createGame(opts = {}) {
     p.comeback = [];
     if (carry) { for (const k of ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter']) p[k] = carry[k] ?? 0; p.treasures = carry.treasures; p.found = { ...carry.found };
       p.comeback = (carry.comeback ?? []).map(([n, left]) => [n, g.T + left]); }   // ships lost in a battle zone: still on their way home
+    g.merc?.arrive(pid, carry?.mercs);   // your crews come with you (mercs.js)
     ev({ type: 'seatIn', pid, team: p.team, x: p.x, y: p.y });
     return yes({});
   };
@@ -543,6 +544,7 @@ export function createGame(opts = {}) {
   g.unseat = (pid) => {
     const p = P(pid);
     if (!chill || !p) return no('not a chill seat');
+    g.merc?.gone(pid);   // your crews' missions end here; they go with you in your carry
     p.away = true; p.tpTo = null;
     for (const f of p.fleets) {
       f.ships += f.monLost ?? 0; f.monLost = 0;
@@ -1460,6 +1462,8 @@ export function createGame(opts = {}) {
 
   // the galaxy (opts.galaxy = { gal, here, explore }, travel.js): this chill game is one of its systems, g.jump leaves it
   if (chill && opts.galaxy) installJump(g, opts.galaxy.gal, opts.galaxy.here, !!opts.galaxy.explore);
+  // mercs: the brain gets the rules' own commands, before the server or a phone wraps them (sync.js)
+  g.merc?.use({ send: g.send, addSeat: g.addSeat, unseat: g.unseat });
 
   return g;
 }

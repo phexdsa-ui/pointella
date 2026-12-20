@@ -151,6 +151,7 @@ export function createWings({ now = () => Date.now() } = {}) {
       return { mine: mine || null, list, applied };
     },
     of: (token) => of.get(token) ?? null,
+    levelOf(token) { const w = wings.get(of.get(token)); return w ? wingLevel(w.points) : 0; },   // mercs: an Ace needs Wing level 3
     tagOf(token) { const w = wings.get(of.get(token)); return !w ? '' : w.hidden ? '????' : w.tag; },
     members: (id) => [...(wings.get(id)?.members.keys() ?? [])],
     points(token, kind, n = 1) { const w = wings.get(of.get(token)), p = (WING_POINTS[kind] ?? 0) * n; if (w && p > 0) w.points += p; },

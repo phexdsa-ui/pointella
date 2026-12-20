@@ -182,12 +182,29 @@ zones and the core. These crews stay out of them.
      and load, the page by taps).
    - The frame's fan of discs: past three, the rest (tester, Wing, merc) go
      on a second arc further out.
-2. **Online**: the server runs the mission brain for merc seats in chill
-   (it already runs `createBots` for battle matches), the crews kept with
-   the person (`gx.people`: rank, time left, recovering until), lobby
-   message `merc` (hire, call, call off; `sync.js` second number up), paid
-   from the person's bank as a logged rules command (`RULES_VERSION` up).
-   Tests: `server/test/mercs.test.js`, `tests/test-lms-mercs-online.html`.
+2. **Online** (**built**): `rentMerc`, `callMerc`, `mercHome` and
+   `dismissMerc` are rules commands like `send` (`sync.js` checks them,
+   `VERSION` .20): the server logs them and every phone plays them. The
+   crews' brain needs no server bot: it is part of the rules and runs on
+   the server and every phone alike, so it uses the rules' own `send`,
+   `addSeat` and `unseat` (handed over in `rules.js` before the server or a
+   phone wraps them), never the logged ones.
+   - **What a phone may not say**: a free test crew (only the Tester tab,
+     offline), a captain's name not on the list, its own Wing level (the
+     server puts it in: `wings.levelOf`, an Ace needs level 3).
+   - **Your crews go with you** (**choice**: in the carry, `travel.js`
+     `carryOf(p, T, g)`): a jump, going offline, a sealed copy of the
+     galaxy. A crew on a mission warps out when you leave and its break
+     starts; the rent and the break keep what is left; in the next system
+     they get new ids (`g.seat` → `g.merc.arrive`, `g.unseat` →
+     `g.merc.gone`). A carry from the network is checked (`cleanCarry`: 3
+     at most, ranks and looks from the lists, 8 hours at most).
+   - Tests: `server/test/mercs.test.js` (renting only in your Aerie, what a
+     phone may not say, a mission on server and phone alike with nothing
+     sent twice, crews through a jump, offline and a copy, the carry
+     checked), `tests/test-lms-mercs-online.html` (the page with the real
+     server code: into your Aerie, rent, Escort from the Mercs page, Send
+     home, jump home with the crew).
 3. **The Merc dock in the Aerie**: the dock as a 3D dot model on one of the
    Aerie's plates, the hiring page (roster, price, Hire). **Phex** chose
    that Mercs bring the Aerie; Wings step 3 adds the teleporter and halls

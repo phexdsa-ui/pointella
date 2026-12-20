@@ -27,6 +27,7 @@ import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test
 import { createGame, defaultPlayers, RULES, RULES_VERSION } from '../games/lms/rules.js';
 import { MERC, rentCost, rosterOf, MERC_NAMES } from '../games/lms/mercs.js';
 import { buildGalaxy } from '../games/lms/galaxy.js';
+import { carryOf } from '../games/lms/travel.js';
 import { playOf } from '../games/lms/zones.js';
 
 const t = createChecks(document.getElementById('out'));
@@ -171,13 +172,16 @@ try {
     run(g, 10);
     check('it runs while you play (breaks and waiting too)', Math.abs(crew().left - (3600 - 10)) < 0.5, crew().left);
     g.callMerc(0, c, 'escort', { kind: 'me' });
+    const carry = carryOf(me, g.T, g), seat = crew().seat;
     g.unseat(0);   // you leave (offline, a jump)
     run(g, 1);
-    check('you leave: its mission ends', g.merc.state(crew()) !== 'mission' && outs(g).some((e) => e.why === 'you left'));
-    const l0 = crew().left; run(g, 20);
-    check('…and the clock stops while you are away', crew().left === l0);
-    g.seat(0, 'Back');
-    crew().left = 2; run(g, 3);
+    check('you leave: its mission ends, its seat is empty again', outs(g).some((e) => e.why === 'you left') && g.P(seat).away && g.P(seat).merc.owner === -1);
+    check('…your crews are in your carry, not left behind', !g.merc.crews[0] && carry.mercs?.length === 1 && carry.mercs[0].rest === MERC.breakS);
+    run(g, 20);
+    g.seat(0, 'Back', carry);
+    const back = g.merc.crews[0]?.[0];
+    check('…and back with you when you sit down again: the clock stopped while you were away, its break running', !!back && back.name === 'Kettle' && Math.abs(back.left - carry.mercs[0].left) < 0.01 && g.merc.state(back) === 'break');
+    back.left = 2; run(g, 3);
     check('the rent over: the crew is gone', !(g.merc.crews[0] ?? []).length && g.events.some((e) => e.type === 'mercGone' && e.why === 'rent'));
   }
 
