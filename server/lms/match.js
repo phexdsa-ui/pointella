@@ -99,7 +99,9 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
     if (watchers.size) { const text = JSON.stringify({ t: 'wtick', match: m.id, n, c: log, ...(check && { h: check }) }); for (const w of watchers) w(text); }
     log = []; check = null; sent = n;
   }
-  const seatNews = (pid) => { const p = g.P(pid); all({ t: 'seat', pid, name: p.name, bot: p.bot }); };
+  // a person's Wing tag (docs/lms/wings.md) goes with their seat and their chat lines; '' when none
+  const tagOf = (pid) => { if (!galaxy) return ''; for (const [token, s] of seats) if (s.pid === pid) return galaxy.gx.wings.tagOf(token); return ''; };
+  const seatNews = (pid) => { const p = g.P(pid), tag = tagOf(pid); all({ t: 'seat', pid, name: p.name, bot: p.bot, ...(tag && { tag }) }); };
 
   // the first person still connected
   const host = () => [...seats.values()].find((s) => s.send)?.pid ?? null;
@@ -107,7 +109,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
   const free = (t) => g.players.find((p) => p.team === t && (chill ? p.away : p.bot && !p.defeated) && !m.held(p.id));
   function start(s) {
     flush();   // the others' copies and this state end at the same command
-    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save(), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore, found: galaxy.gx.foundOf(g.P(s.pid).team), opened: galaxy.gx.openOf(g.P(s.pid).team), ...galaxy.gx.warOf() }) }));
+    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save(), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore, found: galaxy.gx.foundOf(g.P(s.pid).team), opened: galaxy.gx.openOf(g.P(s.pid).team), ...galaxy.gx.warOf(), tags: m.tags() }) }));
     seatNews(s.pid); roomNews();
   }
 
@@ -175,6 +177,10 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
       return r;
     },
     // jumped out (g.jump has emptied the seat): the token has no seat here any more
+    // their Wing or its tag changed: everyone here hears it
+    retag(token) { const s = seats.get(token); if (s) seatNews(s.pid); },
+    // the tags of the people here, for one phone that starts: [[pid, tag], ...]
+    tags: () => (galaxy ? [...seats].map(([token, s]) => [s.pid, galaxy.gx.wings.tagOf(token)]).filter((e) => e[1]) : []),
     gone(token) { const s = seats.get(token); if (!s) return; flush(); seats.delete(token); seatNews(s.pid); roomNews(); },
     // a chat line: to everyone in the match (to: 'match'), else to the people on the same team
     say(token, text, to) {
@@ -184,7 +190,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
       s.said = (s.said ?? []).filter((t) => now - t < CHAT_S * 1000);
       if (s.said.length >= MAX_CHAT) { s.send(JSON.stringify({ t: 'no', name: 'say', why: 'Slow down: too many messages' })); return; }
       s.said.push(now);
-      const p = g.P(s.pid), match = to === 'match', line = JSON.stringify({ t: 'chat', to: match ? 'match' : 'team', pid: p.id, name: p.name, text: clean });
+      const p = g.P(s.pid), match = to === 'match', tag = tagOf(p.id), line = JSON.stringify({ t: 'chat', to: match ? 'match' : 'team', pid: p.id, name: p.name, text: clean, ...(tag && { tag }) });
       for (const o of seats.values()) if (match || g.P(o.pid).team === p.team) o.send?.(line);
     },
     // a new name for your seat, any time (Phex: "setting the name after game start in a profile icon")
@@ -313,6 +319,26 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   // step 4b (war.js): a prize taken changes every team's mining everywhere; a beaten mothership in a battle zone or the
   // core goes home and scores for the team that beat it
   const homers = new Map();   // token -> send that person home
+  // the Wings (server/lms/wings.js, docs/lms/wings.md): a person's phone by token, to tell them their Wing changed
+  const socks = new Map();    // token -> say
+  const WING_CHAT = 5;        // Wing chat lines from one person in CHAT_S (as the match chat)
+  const wingSaid = new Map();
+  function tellWing(token) {
+    const say = socks.get(token), p = gx.people.get(token);
+    if (say && p) say({ t: 'wing', ...gx.wings.view(token, p.team) });
+    for (const x of matches) if (x.sys !== null && x.seats.has(token)) x.retag(token);
+  }
+  // a line to everyone in your Wing, wherever they are in the galaxy
+  function wingSay(token, name, team, text) {
+    const id = gx.wings.of(token), clean = cleanText(text), say = socks.get(token);
+    if (id === null) { say?.({ t: 'no', name: 'say', why: 'You are in no Wing' }); return; }
+    if (!clean) return;
+    const now = performance.now(), said = (wingSaid.get(token) ?? []).filter((t) => now - t < CHAT_S * 1000);
+    if (said.length >= WING_CHAT) { say?.({ t: 'no', name: 'say', why: 'Slow down: too many messages' }); return; }
+    said.push(now); wingSaid.set(token, said);
+    const line = { t: 'chat', to: 'wing', pid: -1, name, team, text: clean, tag: gx.wings.tagOf(token), me: false };
+    for (const t of gx.wings.members(id)) socks.get(t)?.({ ...line, me: t === token });
+  }
   const warText = () => JSON.stringify({ t: 'war', ...gx.warOf() });
   let warSaid = '', warIn = 60;
   function wars(m) {
@@ -345,6 +371,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   function discover(m, token) {
     const p = m.g.P(m.seats.get(token)?.pid);
     if (!p || !gx.find(p.team, m.sys, p.name)) return;
+    gx.wings.points(token, 'found');
     const text = JSON.stringify({ t: 'found', sys: m.sys, team: p.team, by: p.name });
     for (const x of systems()) x.send(text);
   }
@@ -455,7 +482,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         cmd(m) {
           if (m.name !== 'jump' || match.sys === null) {
             const r = match.command(token, m.name, m.args);
-            if (m.name === 'build' && r?.ok && match.sys !== null) gx.builder(match.sys, r.id, token);   // the 🏗 page's Mine across systems
+            if (m.name === 'build' && r?.ok && match.sys !== null) { gx.builder(match.sys, r.id, token); gx.wings.points(token, 'built'); }   // the 🏗 page's Mine across systems
             return;
           }
           // along a lane into the next system: its match, woken if it sleeps
@@ -492,7 +519,21 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           watching = w; w.watch(send);
         },
         unwatch() { watching?.unwatch(send); watching = null; },
-        say: (m) => match.say(token, m.text, m.to),
+        say(m) {
+          if (m.to !== 'wing') { match.say(token, m.text, m.to); return; }
+          const p = gx && match.sys !== null && match.g.P(match.seats.get(token)?.pid);
+          if (p) wingSay(token, p.name, p.team, m.text);
+        },
+        // the Wings: what you may see (the Wing page opens), or something done (found, apply, accept, ...)
+        wing(m) {
+          if (!gx || match.sys === null) { say({ t: 'no', name: 'wing', why: 'Wings live in the galaxy' }); return; }
+          const p = match.g.P(match.seats.get(token)?.pid); if (!p) return;
+          gx.wings.named(token, p.name);
+          if (m.do === undefined) { say({ t: 'wing', ...gx.wings.view(token, p.team) }); return; }
+          const r = gx.wings.act(token, p.team, p.name, m);
+          if (!r.ok) { say({ t: 'no', name: 'wing', why: r.why }); return; }
+          for (const t of new Set([token, ...r.touched])) tellWing(t);
+        },
         go: () => match.go(token),
         key: () => match.key(token),
         team: (m) => match.team(token, m.team),
@@ -511,6 +552,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         token = typeof m.token === 'string' && /^[0-9a-f]{32}$/.test(m.token) ? m.token : id(16);
         say({ t: 'welcome', token });
         if (gx) homers.set(token, sendHome);
+        socks.set(token, say);
         // this phone holds a newer copy of the galaxy than this server knows (it restarted): ask for it
         if (gx && unseal && m.gal === gx.seed && typeof m.galAt === 'number' && m.galAt > gx.at) { galWant = true; say({ t: 'want', galaxy: gx.seed }); }
         const mine = matches.find((x) => !x.g.over && x.seats.has(token));   // dropped out of one: straight back in
@@ -541,7 +583,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           const can = match ? inside : outside;
           if (Object.hasOwn(can, m.t)) can[m.t](m);
         },
-        close() { if (homers.get(token) === sendHome) homers.delete(token); waiting.delete(send); askers.delete(asker); watching?.unwatch(send); watching = null; match?.drop(token, send); match = null; },
+        close() { if (homers.get(token) === sendHome) homers.delete(token); if (socks.get(token) === say) socks.delete(token); waiting.delete(send); askers.delete(asker); watching?.unwatch(send); watching = null; match?.drop(token, send); match = null; },
       };
     },
   };
