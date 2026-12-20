@@ -35,7 +35,10 @@ mock's page and its 3D dot models are in the project files,
 | Orbits (frame size) | 1 / 2 / 3 / 4 by tier | **choice** |
 | Trophy places | 4 / 8 / 14 / 20 by tier | **choice** |
 | Wing level | 1 to 10, from Wing points (below) | **choice** |
-| Hall sites on the map per island | 4 (the top Wings of the team); every other hall in the Hall row behind one gate | **choice**, open question 1 |
+| Hall places on the map per team | 15: top 3 by the way in, 12 behind the island (**Phex**: the places; **choice**: 12) | 60 in the galaxy |
+| The Aerie | 1 per team, south of home | **Phex** |
+| Your own hall | 1 system per team, south of the Aerie, shows each player only their Wing's hall | **Phex** |
+| Systems in the galaxy | 440 + 60 places + 4 Aeries + 4 own-hall systems = 508 | |
 | Catalogue at start | 6 hearts, 5 frames, 10 works, 4 trophy kinds, 8 + 8 colours, 4 metals, 4 lights, 5 skies, crest 7×7 | **choice** |
 
 Different halls from the catalogue alone (without trophies or crests):
@@ -71,8 +74,8 @@ the trophy ring, which tells its own story.
 - **Optional** (**Phex**): a Wing with no hall has none. Founding a hall
   costs the Wing bank 2,000 ore, 600 ice, 400 gas, 1,000 energy and takes 6 h
   to build (the build light, dots appearing) (**choice**).
-- **Where** (**Phex**: "in the safe area"): on its team's island, home side,
-  where no other team can jump. Open question 1 is how they show on the map.
+- **Where** (**Phex**: "in the safe area"): by its team's island, where no
+  other team can jump. How many and where: below, "The map".
 - **Safe and quiet**: no monsters, no pirates, no mining. A hall is a scene,
   not a match: the server keeps only its recipe (below), so 400 halls cost
   next to nothing (**choice**).
@@ -84,6 +87,47 @@ the trophy ring, which tells its own story.
   the archive work adds Wing bank room, the yard lets members swap their
   mothership look there. No combat bonus at all, so big Wings don't run
   over everyone else.
+
+## The map
+
+**Phex** (2026-12-20, drawn on the galaxy map): "red the top 3. rest
+behind. number you calculate. blue a huge system intended for more in the
+future. it will have a teleporter to the clans home system. if they got no
+own, south of blue will be a dynamic one. you only see your own there if you
+got no other". Mock on the real galaxy (seed 1, your island at the bottom):
+[../mocks/lms/wings-map.jpg](../mocks/lms/wings-map.jpg) (page in the
+project files, `lms/wings/map.html`).
+
+![Wings on the map](../mocks/lms/wings-map.jpg)
+
+- **Top 3** (red, **Phex**): the week's three strongest Wings of the team get
+  the places by the way in: rank 1 at the far end of the wilds, by the door
+  to the core; ranks 2 and 3 either side of the island's tip gate (**choice**:
+  where exactly). The wilds' dangers don't reach into a hall (a hall is a
+  scene, not a match), and the vault never breaks a hall (**choice**).
+- **Behind the island** (cyan, **Phex**: "rest behind"): **12** places on an
+  arc round the island's back, 6 a side, each with one lane to the nearest
+  island system (**choice**: 12, about one every 0.08 along the arc, the
+  island's own spacing; with the top 3 that is 15 a team, 60 in all).
+- **Ranking** (**choice**): Wing points of the last 7 days, every Monday;
+  a Wing that drops out of the 15 keeps its hall, it only moves to the own
+  hall below (nothing is lost, the recipe moves with the Wing).
+- **The Aerie** (blue, **Phex**: "a huge system intended for more in the
+  future"): one per team, one lane south of home. A great ring station with a
+  spire; empty build plates for what comes later (**choice**: what; e.g.
+  Wing boards, the ranking, trading). Its ring holds **the teleporter**
+  (**Phex**): an arch for each of the 15 places and one for your own hall;
+  step in, pick a hall, you are there (**choice**: free, no energy, takes
+  3 s).
+- **Your own hall** (**Phex**: "south of blue will be a dynamic one. you
+  only see your own there if you got no other"): one system south of the
+  Aerie. It shows each player the hall of their own Wing, if that Wing has no
+  place in the 15; members meet there (it is one copy per Wing on the
+  server, **choice**). A Wing with a place sees its hall there too? No: for
+  them it stays empty or points on to their place (**choice**). A player
+  with no Wing sees an empty site and a "found a Wing" key.
+- Other teams see a team's 15 places (by Watch from the map), not its own
+  halls (**choice**).
 
 ### What it is made of (the customization)
 
@@ -174,18 +218,15 @@ it came from (`p.found[kind]`); they are carried on a jump.
    editor: tabs, option keys, swatches, ↻ ↶). Tests:
    `tests/test-lms-hall.html` (every recipe builds, same recipe same dots,
    tier limits, editing by taps).
-4. **Halls in the galaxy**: Hall sites and the Hall row on each island,
-   Watch, jump for members, salutes, building from the Wing bank.
+4. **Halls in the galaxy**: the 15 places, the Aerie and its teleporter,
+   the own-hall system, weekly ranking, Watch, salutes, building from the
+   Wing bank (`LAYOUT` 5 in `galaxy.js`, `RULES_VERSION` up).
 5. **Trophies** wired to what earns them (prize held needs step 4b battles,
    the vault needs 4c, Rift Breach needs its online step).
 
 ## Open questions for Phex
 
-1. **How halls show on the map**: (A) every hall is its own system dot on
-   the island (crowded when a team has many Wings), (B) all halls sit in one
-   **Hall row** behind a gate near home (tidy, but hidden), or (C) both:
-   the 4 strongest Wings of each team get a real system on the island, all
-   others are in the Hall row (**my pick**).
+1. ~~How halls show on the map~~: answered by Phex's sketch (above).
 2. Is a Wing inside one team (my pick), or can it mix teams?
 3. Name from word lists (my pick) or free text with a filter?
 4. Where to open treasures: the Hangar anywhere (my pick), or only in your

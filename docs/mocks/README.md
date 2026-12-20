@@ -116,6 +116,9 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   frame, works, paint, sky), one hall over four tiers, the hall editor on a
   landscape phone, trophies and crests, treasures opened and what falls out
   ([../lms/wings.md](../lms/wings.md)). Not built yet.
+  [wings-map.jpg](lms/wings-map.jpg): Phex's sketch on the real galaxy:
+  the top 3 places by the way in, 12 behind the island, the Aerie and its
+  teleporter, your own hall below it.
 - [battles.jpg](lms/battles.jpg): battle animations (missiles, energy
   lances, hex shields, siege), each monster's attack, chill boss fights with
   phases and family, and who each monster calls (Phex: "fine do it").
