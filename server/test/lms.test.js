@@ -6,11 +6,11 @@ import WebSocket from 'ws';
 import { createGame, rng, RULES } from '../../games/lms/rules.js';
 import { createBots } from '../../games/lms/bots.js';
 import { createReplica, cleanArgs, TICK, VERSION } from '../../games/lms/sync.js';
-import { createLobby, cleanName, cleanText, CHILL_DROP_S, CHILL_SIZE, MAX_CMDS, MAX_CHAT, SETUP_S, EMPTY_S } from '../lms/match.js';
+import { createLobby, cleanName, cleanText, CHILL_DROP_S, CHILL_SIZE, MAX_CMDS, MAX_CHAT, SETUP_S, EMPTY_S, REPORTS, REPORT_GAP_S } from '../lms/match.js';
 import { startServer } from '../lms/main.js';
 
 // a phone with no page: keeps a copy of the game as net.js does
-function phone(lobby, { name = 'Ann', size = 2, token = null, v = VERSION, ask = { t: 'quick' } } = {}) {
+function phone(lobby, { name = 'Ann', size = 2, token = null, v = VERSION, ask = { t: 'quick' }, tester } = {}) {
   const p = { got: [], rep: null, g: null, pid: -1, token };
   const c = lobby.connect((text) => {
     const m = JSON.parse(text);
@@ -26,7 +26,7 @@ function phone(lobby, { name = 'Ann', size = 2, token = null, v = VERSION, ask =
   p.close = () => c.close();
   p.last = (t) => p.got.findLast((m) => m.t === t);
   p.catchUp = () => { while (p.rep.step()); p.rep.pump(); };
-  p.say({ t: 'hello', v, token });
+  p.say({ t: 'hello', v, token, ...(tester !== undefined && { tester }) });
   if (ask && !p.rep) p.say({ name, size, ...ask });
   return p;
 }
@@ -380,6 +380,59 @@ test('names', () => {
   assert.equal(cleanName('x'.repeat(50)).length, 16);
 });
 
+// testers (docs/lms/testers.md; Phex: "a testers badge. That shall be connected to people with a code. ... 1234")
+test('testers: the code gives a phone the badge, everyone in the match sees it, in the chat too; a wrong one does not', () => {
+  const lobby = createLobby({ seed: () => 5 });
+  const ann = phone(lobby, { size: 4, ask: { t: 'make' }, tester: '1234' }), { code } = ann.last('room');
+  assert.deepEqual(ann.got.find((m) => m.t === 'tester'), { t: 'tester', ok: true }, 'the right code: yes');
+  assert.deepEqual(ann.last('start').testers, [ann.pid], 'the start says who wears the badge');
+  const bob = phone(lobby, { name: 'Bob', ask: { t: 'join', code }, tester: '9999' });
+  assert.deepEqual(bob.last('tester'), { t: 'tester', ok: false }, 'a wrong code: no');
+  assert.deepEqual(bob.last('start').testers, [ann.pid], 'a newcomer hears who the testers are');
+  assert.equal(bob.got.filter((m) => m.t === 'seat' && m.pid === bob.pid).at(-1).tester, undefined, 'no badge for a wrong code');
+  const eve = phone(lobby, { name: 'Eve', ask: { t: 'join', code } });
+  assert.equal(eve.last('tester'), undefined, 'no code: nothing said about it');
+  // the code later, in the match: the others hear it
+  bob.say({ t: 'tester', code: '1234' });
+  assert.deepEqual(bob.last('tester'), { t: 'tester', ok: true });
+  assert.equal(eve.last('seat').pid, bob.pid); assert.equal(eve.last('seat').tester, true, 'the badge goes with the seat\'s news');
+  bob.say({ t: 'team', team: lobby.matches[0].g.P(ann.pid).team }); ann.say({ t: 'go' });
+  ann.say({ t: 'say', text: 'hi', to: 'match' });
+  assert.equal(eve.last('chat').tester, true, 'a tester\'s chat line carries the badge');
+  eve.say({ t: 'say', text: 'yo', to: 'match' });
+  assert.equal(ann.last('chat').tester, undefined, 'nobody else\'s does');
+  // the badge off
+  bob.say({ t: 'tester', code: '' });
+  assert.equal(eve.last('seat').pid, bob.pid); assert.equal(eve.last('seat').tester, undefined, 'off: the others hear it');
+  // a new connection with the same token and the code again: the badge back
+  const ann2 = phone(lobby, { token: ann.token, ask: null, tester: '1234' });
+  assert.ok(ann2.last('start').testers.includes(ann.pid), 'back in: still a tester');
+  // another code on this server
+  const other = createLobby({ seed: () => 5, testerCode: 'abc' });
+  assert.equal(phone(other, { tester: '1234' }).last('tester').ok, false);
+  assert.equal(phone(other, { tester: 'abc' }).last('tester').ok, true);
+  assert.equal(phone(createLobby({ testerCode: '' }), { tester: '' }).last('tester'), undefined, 'no tester code: no testers');
+});
+
+test('testers: a bug report is kept and logged, only from testers, not too often, cleaned and cut', () => {
+  const lines = [], lobby = createLobby({ seed: () => 5, log: (l) => lines.push(l) });
+  const ann = phone(lobby, { tester: '1234' }), bob = phone(lobby, { name: 'Bob' });
+  bob.say({ t: 'report', text: 'not a tester' });
+  assert.equal(lobby.reports.length, 0, 'not a tester: nothing');
+  ann.say({ t: 'report', text: 'the ring\u0007 stuck\nafter a jump' + 'x'.repeat(5000) });
+  assert.equal(lobby.reports.length, 1);
+  const r = lobby.reports[0];
+  assert.equal(r.name, 'Ann'); assert.ok(r.match);
+  assert.ok(r.text.startsWith('the ring stuck\nafter a jump'), 'control characters out, line breaks kept');
+  assert.ok(r.text.length <= 3000, 'cut');
+  assert.deepEqual(ann.last('reported'), { t: 'reported', n: 1 });
+  assert.match(lines[0], /^\[report\] /, 'in the log');
+  ann.say({ t: 'report', text: 'again' });
+  assert.equal(lobby.reports.length, 1); assert.match(ann.last('no').why, new RegExp(`${REPORT_GAP_S} s`), 'one every so often');
+  assert.equal(lobby.reportsFor('1234')[0].text, r.text); assert.equal(lobby.reportsFor('nope'), null, 'listed only with the code');
+  assert.ok(REPORTS >= 100, 'a good number kept');
+});
+
 test('over a real WebSocket, with the page and /health beside it', async () => {
   const s = await startServer({ port: 0 });
   try {
@@ -398,6 +451,8 @@ test('over a real WebSocket, with the page and /health beside it', async () => {
     await ticks;
     assert.deepEqual(got.slice(0, 2).map((m) => m.t), ['welcome', 'lobby']);
     assert.deepEqual(await (await get('/health')).json(), { version: VERSION, matches: 1, people: 1, awake: 0 });
+    assert.equal((await get('/reports')).status, 403, 'the reports want the tester code');
+    assert.deepEqual(await (await get('/reports?code=1234')).json(), [], 'with it: the list');
     ws.close();
   } finally { await s.close(); }
 });
