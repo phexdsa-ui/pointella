@@ -1833,18 +1833,28 @@ function openProfile() {
   $('meRing').hidden = false; $('meName').hidden = false; $('avatar').classList.add('edit');
   placeMe();
 }
-function placeMe() {   // the shown discs spread evenly on the arc under and right of the frame
-  const shown = [...$('meRing').children].filter((b) => !b.hidden), A0 = -40, A1 = -100;   // below the name field
-  // three fit on the arc apart; more (tester, Wing, merc) go on a second arc further out, in its middle
-  const inner = shown.slice(0, 3), outer = shown.slice(3);
-  inner.forEach((b, i) => { b.style.removeProperty('--d'); b.style.setProperty('--a', `${inner.length < 2 ? (A0 + A1) / 2 : A0 + (A1 - A0) * i / (inner.length - 1)}deg`); });
-  outer.forEach((b, i) => { b.style.setProperty('--d', 'calc(var(--av) / 2 + 168px)'); b.style.setProperty('--a', `${(A0 + A1) / 2 + (i - (outer.length - 1) / 2) * 17}deg`); });
+function placeMe() {   // your discs in the camera discs' column under the frame: as many rows as fit above the chat line, then a second column
+  const ring = $('meRing'), av = $('avatar').getBoundingClientRect(), cams = $('cams').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
+  const top = Math.max(av.height + 30, Math.round(cams.top - av.top));   // where the camera discs start (hud.js), clear of ?
+  const floor = bar.height ? bar.top - 8 : innerHeight - 8, n = [...ring.children].filter((b) => !b.hidden).length;
+  const rows = Math.max(1, Math.min(n, Math.floor((floor - av.top - top + 8) / 52)));
+  ring.style.top = top + 'px'; ring.style.setProperty('--rows', rows);
+}
+// the name on the frame's foot: a long one gets smaller (down to 11 px), then two lines, so it is read whole where it can be
+function fitName() {
+  const el = $('avName'); el.style.fontSize = ''; el.classList.remove('two');
+  if (!el.clientWidth) return;
+  let s = parseFloat(getComputedStyle(el).fontSize);
+  const over = () => el.scrollWidth > el.clientWidth - 2;   // a pixel to spare: a name that just fits still got its … on screen
+  while (over() && s > 11) { s -= 0.5; el.style.fontSize = s + 'px'; }
+  if (over()) { el.style.fontSize = '11px'; el.classList.add('two'); }
 }
 function closeProfile(keep = true) {
   if (!meOpen()) return;
   if (codeMode()) { keep = false; nameMode(); }
   $('meRing').hidden = true; $('meName').hidden = true; $('avatar').classList.remove('edit'); $('meName').blur();
   if (keep) { const n = cleanName($('meName').value), was = g.P(ME)?.name; if (n && n !== was) saveName(); }
+  fitName();
 }
 $('cam-me').addEventListener('click', () => (meOpen() ? closeProfile() : openProfile()));
 document.addEventListener('pointerdown', (e) => { if (meOpen() && !$('avatar').contains(e.target)) closeProfile(); }, true);
@@ -1864,7 +1874,7 @@ function showAvatar() {
   $('avDots').hidden = !!pic; $('meNoPic').hidden = !pic; if (meOpen()) placeMe();
   const mine = typeof g === 'undefined' ? null : g?.P?.(ME), n = mine?.name && !/^(You|Player)$/.test(mine.name) ? mine.name : ($('netName').value || 'Player');
   if ($('avName').textContent !== n) $('avName').textContent = n;
-  hud.place();   // the frame level with the minimap, the camera discs under it (hud.js)
+  hud.place(); fitName();   // the frame level with the minimap, the camera discs under it (hud.js)
 }
 // a picture: cut to a square and made small, so it fits in localStorage
 function takePicture(file) {
@@ -1884,8 +1894,9 @@ $('mePick').addEventListener('click', () => $('meFile').click());
 for (const id of ['meFileCam', 'meFile']) $(id).addEventListener('change', (e) => { takePicture(e.target.files?.[0]); e.target.value = ''; });
 $('meNoPic').addEventListener('click', () => { try { localStorage.removeItem(PIC_KEY); } catch { /* private mode */ } showAvatar(); });
 // ?: the guide, in the menu over the running game
-$('cam-help').addEventListener('click', () => { if (!running) return; openMenu(); if (!net) showTab('guide'); });   // ? is the menu too (☰ went, Phex): online it opens on who is in, offline on the guide
+$('cam-help').addEventListener('click', () => { if (!running) return; closeProfile(); openMenu(); if (!net) showTab('guide'); });   // ? is the menu too (☰ went, Phex): online it opens on who is in, offline on the guide
 avDots(); avReady = true; showAvatar();
+document.fonts?.ready.then(fitName);   // measured again in the frame's own font
 addEventListener('resize', () => setTimeout(showAvatar, 50));
 function saveName() {
   const n = cleanName($('meName').value);

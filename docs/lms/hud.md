@@ -27,14 +27,16 @@ part with its own files and its own test.
 
 For eleven sizes (360×640, 390×844, 412×915, 412×780, 640×360, 844×390,
 915×412, 768×1024, 1024×768, 1280×720, 1920×1080) and five states (battle,
-chill, chill with the chat open, chill with a long name and big numbers, the
+chill, chill with the chat open, chill with your frame open, chill with a long name and big numbers, the
 galaxy), plus the chat and the keyboard: a tap elsewhere closes the open chat, and after the keyboard
 (the window short, then tall again, the HUD played stuck at the short height) the HUD is as tall as the
 window and the skills sit at the bottom again:
 
 - **No two parts overlap.** Parts are rounded boxes: a disc is round all the
   way, so discs on an arc may sit by a corner of the frame but not on it.
-  The allowed overlaps: the name pill lies across the frame's foot, and a tester's badge
+  Your name lies inside the frame's foot (not a part of its own; the page checks a 16 letter
+  name stays inside, on two lines at most). The allowed overlaps: the name field lies in the frame's
+  foot while your frame is open, and a tester's badge
   ([testers.md](testers.md)) sits on the frame's top left corner. The open chat and the
   planet card ([planets.md](planets.md)) may lie over the rest (`OVER` in `hud.js`), but
   stay on screen.
@@ -93,7 +95,7 @@ onto the minimap; now they get smaller and stay in their room (**choice**). The 
   as whole like 3x").
 - The hint pill drops under the counters when it would lie on them (`dropHint` in `ui.js`).
 - The ⚡ pills on flying fleets step aside while a fleet ring, the build ring, the open chat or your
-  avatar's fan is up (**choice**: they lay over them on Phex's phone).
+  frame is open (**choice**: they lay over them on Phex's phone).
 
 ## What only a phone shows
 
