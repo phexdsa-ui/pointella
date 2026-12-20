@@ -30,7 +30,7 @@
 
 import { buildGalaxy } from '../../games/lms/galaxy.js';
 import { TEAMS } from '../../games/lms/rules.js';
-import { STRUCT } from '../../games/lms/build.js';
+import { STRUCT, kOf } from '../../games/lms/build.js';
 import { carryOf, cleanCarry, systemRecord } from '../../games/lms/travel.js';
 import { crossing, border, WALL_IDS } from '../../games/lms/walls.js';
 import { WAR } from '../../games/lms/war.js';
@@ -134,9 +134,9 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
           let hitAt = was?.[1] ?? 0;
           if (m && was && s.hp < was[0] - 0.01) hitAt = now;
           if (m) seen.set(key, [s.hp, hitAt]);
-          const max = STRUCT[s.kind]?.hp ?? s.hp;
+          const max = STRUCT[s.kind] ? kOf(s).hp : s.hp;
           return { id: s.id, kind: s.kind, hp: Math.round(s.hp), built: !!s.built, x: Math.round(s.x), y: Math.round(s.y), ...(s.fixAt != null && { fixAt: s.fixAt }),
-            ...(s.since != null && { since: s.since }), ...(s.store != null && { store: Math.floor(s.store) }), mine: builders.get(key) === token, hurt: s.built && s.hp < max - 0.5, hit: now - hitAt < HIT_MS, ...(s.rep > 0 && { rep: 1 }) };
+            ...(s.since != null && { since: s.since }), ...(s.store != null && { store: Math.floor(s.store) }), ...(s.lv > 1 && { lv: s.lv }), ...(s.up && { up: s.up }), mine: builders.get(key) === token, hurt: s.built && s.hp < max - 0.5, hit: now - hitAt < HIT_MS, ...(s.rep > 0 && { rep: 1 }) };
         });
         const people = m ? m.g.players.filter((p) => p.team === team && !p.bot && !p.away).length : 0;
         out.push({ sys: id, n: one.length, mine: one.filter((s) => s.mine).length, hurt: one.filter((s) => s.hurt).length, hit: one.filter((s) => s.hit).length, awake: !!m, people });

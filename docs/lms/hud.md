@@ -34,7 +34,9 @@ window and the skills sit at the bottom again:
 - **No two parts overlap.** Parts are rounded boxes: a disc is round all the
   way, so discs on an arc may sit by a corner of the frame but not on it.
   The allowed overlaps: the name pill lies across the frame's foot, and a tester's badge
-  ([testers.md](testers.md)) sits on the frame's top left corner.
+  ([testers.md](testers.md)) sits on the frame's top left corner. The open chat and the
+  planet card ([planets.md](planets.md)) may lie over the rest (`OVER` in `hud.js`), but
+  stay on screen.
 - **Everything is on screen.**
 - **Every disc is big enough to tap**: 30 px at least.
 

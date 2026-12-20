@@ -465,3 +465,34 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #wings .wg-dot { width: 32px; height: 32px; border-radius: 50%; border: 2px solid transparent; background: var(--c); box-shadow: 0 0 8px var(--c); cursor: pointer; padding: 0; }
 #wings .wg-dot.on { border-color: var(--ink); }
 #wings .wg-why { margin: 0; min-height: 1.2em; color: var(--mood-amber); font: 500 14px/1.2 var(--font-text); }
+
+/* the planet card (planet-card.js, docs/lms/planets.md): a panel in the bottom left, right of the camera
+   discs and over the chat line, clear of the fleets at the right (choice); it may lie over the HUD (OVER in hud.js) */
+#planet { position: fixed; left: 72px; bottom: 54px; width: min(320px, calc(100vw - 140px)); max-height: 46vh; overflow: auto; z-index: 6;
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 18px; font: 400 14px/1.2 var(--font-text); color: var(--ink); }
+#planet[hidden] { display: none; }
+#planet .pc-top { display: flex; align-items: center; gap: 8px; }
+#planet .pc-orb { width: 18px; height: 18px; border-radius: 50%; flex: none; background: radial-gradient(circle at 35% 35%, #fff8, var(--c) 45%, color-mix(in srgb, var(--c) 40%, #000) 100%); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 60%, transparent); }
+#planet .pc-name { flex: 1; min-width: 0; font: 400 16px/1 var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#planet .pc-kind .ti, #planet .ti { width: 18px; height: 18px; vertical-align: -4px; }
+#planet .pc-close { width: 36px; height: 36px; padding: 0; border-radius: 12px; flex: none; }
+#planet .pc-guard, #planet .pc-deps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+#planet .pc-guard b { font-weight: 500; margin-left: 4px; }
+#planet .pc-hp { flex: 1; min-width: 60px; height: 6px; border-radius: 3px; background: radial-gradient(circle, var(--mood-rose) 40%, transparent 45%) 0 0 / 6px 6px repeat-x; -webkit-mask: linear-gradient(90deg, #000 calc(var(--f) * 100%), #0003 0); mask: linear-gradient(90deg, #000 calc(var(--f) * 100%), #0003 0); }
+#planet .pc-back b, #planet .pc-dep { font: 400 13px/1 var(--font-display); }
+#planet .pc-keys { display: flex; gap: 8px; }
+#planet .pc-keys .pt-key { flex: 1; height: 44px; gap: 6px; }
+#planet .pc-keys .pt-key[hidden] { display: none; }
+#planet .pc-keys .pt-key span { font: 400 13px/1 var(--font-display); color: var(--ink-muted); }
+#planet .pc-keys .pt-key:disabled { opacity: .45; }
+#planet .pc-held[hidden] { display: none; }
+#planet .pc-net { display: inline-flex; align-items: center; gap: 6px; font: 400 13px/1 var(--font-display); }
+#planet .pc-net.dark { color: var(--ink-muted); }
+#planet .pc-team { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+#planet .pc-ups { display: flex; gap: 8px; }
+#planet .pc-ups[hidden] { display: none; }
+#planet .pc-up { flex: 1; height: 52px; min-width: 0; padding: 0 4px; flex-direction: column; gap: 3px; }
+#planet .pc-up b { font: 400 12px/1 var(--font-display); }
+#planet .pc-up span { display: inline-flex; gap: 3px; font: 400 11px/1 var(--font-display); color: var(--ink-muted); white-space: nowrap; }
+#planet .pc-up:disabled { opacity: .5; }
+#planet .pc-up.busy { border-color: var(--mood-lilac); }

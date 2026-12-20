@@ -34,11 +34,12 @@ import { drawSystemMini } from './stars.js';
 import { createHud, hudAudit } from './hud.js';
 import { KIND_COLOUR, reachOf } from './build-view.js';
 import { ringDisc, addHalo, keepOn, drawHalo, FLEET_HALO, BUILD_HALO } from './ring.js';
-import { STRUCT, STRUCT_IDS } from './build.js';
+import { STRUCT, STRUCT_IDS, teamPays } from './build.js';
 import { buildGalaxy } from './galaxy.js';
 import { crossing, border, shutWhy } from './walls.js';
 import { createGalaxyView } from './galaxy-view.js';
 import { createBuiltView } from './built-view.js';
+import { createPlanetCard, bodyAt } from './planet-card.js';
 import { createWingView } from './wing-view.js';
 import { createWatchView } from './watch-view.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
@@ -72,6 +73,8 @@ let gameMode = q.get('mode') === 'chill' ? 'chill' : q.get('mode') === 'rift' ||
 let battleSize = teamSize;   // the Setup's size for battle; chill is one world size for all
 let riftTeam = RIFT.sizes.includes(Number(q.get('rift'))) ? Number(q.get('rift')) : RIFT.sizes.includes(Number(teamAsked)) ? Number(teamAsked) : 10;   // Rift Breach's size: 5, 10 or 25 a team (choice)
 // more: more for createGame (the galaxy: { galaxy: { gal, here } }, so a system plays its zone offline too)
+let planetCard = null;   // the planet card (planet-card.js), made with the HUD below
+function planetOpen(k) { if (!planetCard) return; if (k < 0) { planetCard.close(); view.planet = -1; return; } planetCard.open(k); view.planet = k; }
 function newGame(seed, setup = SETUP, size = teamSize, gm = gameMode, more = {}) {
   if (gm === 'chill') size = RULES.chillTeam;
   else if (gm === 'rift') { size = RIFT.sizes.includes(size) ? size : riftTeam; riftTeam = size; }
@@ -89,6 +92,7 @@ function showGame() {
   if (view) { const cam = view.cam; view = createView($('map'), g, { me: ME }); Object.assign(view.cam, cam); } else view = createView($('map'), g, { me: ME });
   view.tagOf = (pid) => net?.tags?.get(pid) ?? '';   // Wing tags over motherships (docs/lms/wings.md)
   view.field.wipe(1);
+  planetOpen(-1);
   chat.game(g, ME, !!net);
   closeBrk();
   focusHome();
@@ -386,7 +390,7 @@ function setMode(m, text) {
 const BRING_R = BUILD_HALO.r, ABORT_DOWN = 44,   // ✕ sits under the ring: room for it under the screen's edge too
    RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color['mood-sky'], gas: BRAND.color['mood-lilac'], energy: BRAND.color['mood-coral'], crystal: BRAND.color['mood-mint'], antimatter: BRAND.color['mood-rose'] ?? BRAND.color['mood-coral'] };
 let buildKind = null, buildAt = null;
-const payer = (kind) => (STRUCT[kind].one ? g.eco.bank(g.P(ME)) : g.P(ME));
+const payer = (kind) => (teamPays(kind) ? g.eco.bank(g.P(ME)) : g.P(ME));
 const canPay = (kind) => Object.entries(STRUCT[kind].cost).every(([r, n]) => (payer(kind)[r] ?? 0) >= n);
 // what a structure here would meet: go, short (red costs), nope (not allowed: the spot, the one station, no room
 // left) or wait (every convoy and drone is out); why says it in words for the hint
@@ -427,7 +431,7 @@ function openBuild(w) {
   box.replaceChildren();
   addHalo(box);
   // a kind that needs a gate system (the veil anchor) shows only there; an ancient one only where its ruin is
-  const kinds = STRUCT_IDS.filter((k) => (!STRUCT[k].gate || STRUCT[k].gate === g.gate) && (!STRUCT[k].ruin || g.ruins?.some((r) => r.kind === k)));
+  const kinds = STRUCT_IDS.filter((k) => !STRUCT[k].planet && (!STRUCT[k].gate || STRUCT[k].gate === g.gate) && (!STRUCT[k].ruin || g.ruins?.some((r) => r.kind === k)));   // planet structures: from the planet card
   kinds.forEach((k, i) => {
     const K = STRUCT[k], b = ringDisc(i, kinds.length);
     b.dataset.kind = k; b.title = `${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}`;
@@ -678,7 +682,7 @@ export function targetAt(w) {
   if (mon) return { kind: 'monster', id: mon.id };
   const pir = nearest(g.pirates ?? [], w, px(80));
   if (pir) return { kind: 'pirate', id: pir.id };
-  const portal = nearest((g.structs ?? []).filter((s) => s.kind === 'portal' && s.built), w, px(80));
+  const portal = nearest((g.structs ?? []).filter((s) => s.built && (s.kind === 'portal' || (s.kind === 'dock' && (s.lv ?? 1) >= 3))), w, px(80));   // a level 3 orbital dock is a portal too
   if (portal) return { kind: 'portal', id: portal.id };
   const dep = nearest(g.deposits ?? [], w, px(90));
   if (dep) return { kind: 'deposit', id: dep.id };
@@ -741,6 +745,10 @@ function tapMap(sx, sy) {
   closeRing();
   if (!view.selected.size) {
     if (onMine) { $('all').click(); return; }
+    // a planet or moon: select it, its card (planet-card.js; Phex: "i wish to be able to select the planet")
+    const k = g.sys ? bodyAt(g, w.x, w.y, Math.max(30, 20 / view.cam.z)) : -1;
+    if (k >= 0) { planetOpen(k === view.planet ? -1 : k); return; }   // a tap on the selected one again shuts it
+    if (planetCard?.isOpen) { planetOpen(-1); return; }   // a tap on empty map shuts the card
     hint('Select fleets in the sidebar first');
     return;
   }
@@ -965,7 +973,7 @@ const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => M
     const r = g[act](ME, s.id);
     if (!r?.ok) { hint(r?.why ?? 'not now', 2400); return r; }
     const sum = (o) => Object.entries(o ?? {}).map(([k, n]) => `${n} ${k}`).join(', ');
-    hint(act === 'repair' ? `:repair: Mending: ${sum(r.cost)}` : act === 'defend' ? `:defend: ${r.sent ?? ''} on their way` : `:takedown: Taken down: +${sum(r.back)}`, 2400);
+    hint(act === 'repair' ? `:repair: Mending: ${sum(r.cost)}` : act === 'defend' ? `:defend: ${r.sent ?? ''} on their way` : act === 'upgrade' ? `:upgrade: Level ${r.lv}: a convoy brings ${sum(r.cost)}` : `:takedown: Taken down: +${sum(r.back)}`, 2400);
     return r;
   },
   // online in the galaxy (step 3): the bar opens the sheet of your team's systems, from the server
@@ -974,6 +982,28 @@ const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => M
   // 👁 Watch (step 4): the server sends that system's game, net.js keeps a copy following it
   onWatch(sys, s) { if (!conn?.watch) return; watchWant = { sys, x: s?.x ?? 0, y: s?.y ?? 0 }; conn.watch(sys); },
   onLook(x, y) { builtToggle(false); view.cam.x = x; view.cam.y = y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam(); } });
+// the planet card: Fight the guard and Mine send your fleets at home (rules commands, like a send)
+let planetT = 0;
+planetCard = createPlanetCard({ before: $('hud'), game: () => g, me: () => ME, onClose: () => { view.planet = -1; }, onAct(act, k, kind) {
+  if (act === 'up') {   // a planet upgrade (planets.md): build it, or raise it a level; the team bank pays (Phex)
+    const s = g.structs.find((q) => q.kind === kind && q.on === k), q = g.sys.at(k), name = STRUCT[kind].name;
+    const r = s ? g.upgrade(ME, s.id) : g.build(ME, kind, q.x, q.y);
+    hint(r.ok ? `:build: ${name}${s ? `: level ${r.lv}` : ''}: a convoy is on its way` : `${name}: ${r.why}`, 2600);
+    return r;
+  }
+  if (act === 'network') {   // the team bank pays (Phex); a convoy brings it, it must land before the guard wakes
+    const q = g.sys.at(k), r = g.build(ME, 'network', q.x, q.y);
+    hint(r.ok ? ':build: Suppression network: a convoy is on its way, it must land before the guard wakes' : `Suppression network: ${r.why}`, 3000);
+    return r;
+  }
+  const ids = g.fleets.filter((f) => f.owner === ME && f.state === 'home' && f.ships > 0).map((f) => f.id);
+  const m = g.monsters.find((q) => q.on === k && q.alive), dep = (g.deposits ?? []).filter((d) => d.on === k && d.amt > 0).sort((a, b) => b.amt - a.amt)[0];
+  const t = act === 'fight' ? (m && { kind: 'monster', id: m.id }) : (dep && { kind: 'deposit', id: dep.id });
+  const r = !ids.length ? { ok: false, why: 'no fleet at home' } : !t ? { ok: false, why: act === 'fight' ? 'no guard to fight' : 'nothing to mine' } : g.send(ME, ids, t);
+  hint(r.ok ? `${r.sent} fleet${r.sent > 1 ? 's' : ''} ${WORD[t.kind]}` : r.why, 2400);
+  if (r.ok) updateSide();
+  return r;
+} });
 let galVisit = () => {};   // the galaxy's Visit / Jump, set where the galaxy map is made
 let watchWant = null;
 const watchView = createWatchView({ before: $('hud'), onClose: () => watchStop() });
@@ -1346,7 +1376,8 @@ function loop(now) {
   // while the galaxy covers the map, the game goes on but nothing of it is drawn: two full-screen canvases
   // drawn every frame were too much for the phone (Phex's recording of the galaxy); the minimap is hidden there
   if (galView?.isOpen) { g.events.length = 0; }
-  else if (builtView.isOpen) { g.events.length = 0; drawMini(now / 1000); builtView.tick(now / 1000); }   // 🏗 covers the map (built-view.js)
+  else if (builtView.isOpen) { g.events.length = 0; drawMini(now / 1000); builtView.tick(now / 1000); }
+  if (planetCard?.isOpen && (planetT -= dt) <= 0) { planetT = 0.25; planetCard.tick(); }   // 🏗 covers the map (built-view.js)
   else if (watchView.isOn) { g.events.length = 0; net?.stepWatch?.(); watchView.frame(dt); if (net?.watched) drawMini(now / 1000, net.watched.g, watchView.me, watchView.view); }   // 👁 another system over the map (watch-view.js)
   else {
     drawBetween(() => {
@@ -1846,7 +1877,7 @@ showTester();
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, watchView, wingView, wingToggle, get miniGame() { return miniGame; },
+  window.__lms = { gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, wingView, wingToggle, get miniGame() { return miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
