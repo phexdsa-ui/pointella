@@ -114,13 +114,15 @@ export const STILL = { jaw: 0, blink: 0, brow: 0, smile: 0, breath: 0, gaze: [0,
 // draw(camera, pose, time): camera { viewProjection, focal, position }.
 export function createRenderer(gl, dots, { light, size = 0.022, inset = 0.06 }) {
   const prog = program(gl, VS, FS), dprog = program(gl, DVS, DFS);
+  const moving = { aPos: [], aDir: [] }; // buffers of the dots' places and directions, for update()
   const vaos = [prog, dprog].map((pr) => {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     for (const [name, data, n] of [['aPos', dots.pos, 3], ['aDir', dots.dir, 3], ['aCol', dots.col, 3], ['aKind', dots.kind, 2], ['aRig', dots.rig, 4]]) {
       const loc = gl.getAttribLocation(pr, name);
       if (loc < 0) continue;
       const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, data, moving[name] ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+      moving[name]?.push(b);
       gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 0, 0);
     }
     return vao;
@@ -134,7 +136,12 @@ export function createRenderer(gl, dots, { light, size = 0.022, inset = 0.06 }) 
     gl.uniform1f(U(pr, 'uSmile'), pose.smile); gl.uniform1f(U(pr, 'uBreath'), pose.breath); gl.uniform1f(U(pr, 'uLidDrop'), pose.lidDrop);
     gl.uniform2fv(U(pr, 'uGaze'), pose.gaze); gl.uniformMatrix3fv(U(pr, 'uHeadR'), false, pose.headR); gl.uniform3fv(U(pr, 'uPivot'), pose.pivot);
   };
-  return function draw(camera, pose = STILL, time = 0) {
+  // Dots that move (a skeleton, src/chars/skin.js): new places and directions, same count.
+  draw.update = (pos, dir) => {
+    for (const [name, data] of [['aPos', pos], ['aDir', dir]]) for (const b of moving[name]) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); }
+  };
+  return draw;
+  function draw(camera, pose = STILL, time = 0) {
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS);

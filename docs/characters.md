@@ -129,6 +129,20 @@ The moving dots were tried with a viewer kept outside the repo (on Phex's
 PC: idle, look around, a swing, as clips); none of these models is baked
 into the app yet.
 
+### The rigged characters page
+
+`games/rigged.html` (a card on the start page, "Rigged characters"): the
+warrior and the green-haired man live in dots, Phex: "i assumed an engine
+sample showing the character". Pills for who and for the move (Idle, Look
+around, Swing), drag to turn, the wheel zooms. It builds the dots in the
+browser when it opens: the high poly's dots coloured from the four views,
+highlight lines from the clean mesh, the face lines, all tied to the rigged
+model; then every frame poses the skeleton, moves the dots on the CPU
+(`skinDots`) and hands them to the renderer (`draw.update`). Choices made
+while building: about 30 000 dots for him and 70 000 for the warrior
+(`?n=` changes the density), the warrior's gold made richer, hair as strands
+on the whole head outside the face.
+
 ### Resource tests
 
 Phex: "a seperate sub section for resources and with independent resource

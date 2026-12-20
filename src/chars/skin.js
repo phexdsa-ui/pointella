@@ -95,20 +95,61 @@ export function poseBones(rest, turns) {
 }
 
 // Where the posed skeleton puts the bound dots: writes world positions into
-// pos and directions into dir (Float32Arrays, 3 a dot).
-const M = new THREE.Matrix4(), T = new THREE.Matrix4(), v3 = new THREE.Vector3();
+// pos and directions into dir (Float32Arrays, 3 a dot). Each bone's whole
+// matrix (world x bind) is made once a frame, then blended per dot.
+const B = new THREE.Matrix4(), T = new THREE.Matrix4();
+let boneW = new Float32Array(0);
 export function skinDots(mesh, bound, pos, dir) {
   mesh.skeleton.update();
-  const bm = mesh.skeleton.boneMatrices, mw = mesh.matrixWorld, bind = mesh.bindMatrix, bindInv = mesh.bindMatrixInverse;
-  for (let d = 0; d < bound.count; d++) {
-    M.elements.fill(0);
+  const bm = mesh.skeleton.boneMatrices, nb = bm.length / 16;
+  if (boneW.length < bm.length) boneW = new Float32Array(bm.length);
+  for (let i = 0; i < nb; i++) { B.fromArray(bm, i * 16); T.copy(mesh.matrixWorld).multiply(mesh.bindMatrixInverse).multiply(B).multiply(mesh.bindMatrix); boneW.set(T.elements, i * 16); }
+  const { rest, restDir, index, weight } = bound, m = new Float32Array(12);
+  for (let d = 0, d3 = 0, d4 = 0; d < bound.count; d++, d3 += 3, d4 += 4) {
+    m.fill(0);
     for (let k = 0; k < 4; k++) {
-      const w = bound.weight[d * 4 + k]; if (!w) continue;
-      T.fromArray(bm, bound.index[d * 4 + k] * 16);
-      for (let e = 0; e < 16; e++) M.elements[e] += T.elements[e] * w;
+      const w = weight[d4 + k]; if (!w) continue;
+      const o = index[d4 + k] * 16;
+      m[0] += boneW[o] * w; m[1] += boneW[o + 1] * w; m[2] += boneW[o + 2] * w; m[3] += boneW[o + 4] * w; m[4] += boneW[o + 5] * w; m[5] += boneW[o + 6] * w;
+      m[6] += boneW[o + 8] * w; m[7] += boneW[o + 9] * w; m[8] += boneW[o + 10] * w; m[9] += boneW[o + 12] * w; m[10] += boneW[o + 13] * w; m[11] += boneW[o + 14] * w;
     }
-    M.premultiply(bindInv).multiply(bind).premultiply(mw);
-    v3.fromArray(bound.rest, d * 3).applyMatrix4(M); pos[d * 3] = v3.x; pos[d * 3 + 1] = v3.y; pos[d * 3 + 2] = v3.z;
-    v3.fromArray(bound.restDir, d * 3).transformDirection(M); dir[d * 3] = v3.x; dir[d * 3 + 1] = v3.y; dir[d * 3 + 2] = v3.z;
+    const x = rest[d3], y = rest[d3 + 1], z = rest[d3 + 2];
+    pos[d3] = m[0] * x + m[3] * y + m[6] * z + m[9]; pos[d3 + 1] = m[1] * x + m[4] * y + m[7] * z + m[10]; pos[d3 + 2] = m[2] * x + m[5] * y + m[8] * z + m[11];
+    const a = restDir[d3], b = restDir[d3 + 1], c = restDir[d3 + 2];
+    let u = m[0] * a + m[3] * b + m[6] * c, v = m[1] * a + m[4] * b + m[7] * c, w = m[2] * a + m[5] * b + m[8] * c;
+    const l = Math.hypot(u, v, w) || 1; dir[d3] = u / l; dir[d3 + 1] = v / l; dir[d3 + 2] = w / l;
   }
+}
+
+// Moves written as turns (see poseBones), t in seconds, for any model with
+// this skeleton (Tripo's biped rig: Hip, Spine02, Head, L_Upperarm, ...).
+const wave = (t, p, ph = 0) => Math.sin((t / p + ph) * Math.PI * 2);
+const bump = (t, a, b) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a))); return Math.sin(x * Math.PI); };
+export const MOVES = {
+  idle: (t) => ({ Spine01: [[1, 0, 0, 0.025 * wave(t, 4)]], Spine02: [[0, 0, 1, 0.02 * wave(t, 6)]], Head: [[0, 1, 0, 0.12 * wave(t, 7)], [1, 0, 0, 0.04 * wave(t, 4, 0.3)]], L_Upperarm: [[0, 0, 1, 0.05 * wave(t, 4, 0.5)]], R_Upperarm: [[0, 0, 1, -0.04 * wave(t, 4, 0.2)]] }),
+  look: (t) => ({ Head: [[0, 1, 0, 0.7 * wave(t, 4)]], NeckTwist01: [[0, 1, 0, 0.2 * wave(t, 4)]], Spine02: [[0, 1, 0, 0.25 * wave(t, 4)]] }),
+  swing: (t) => { const s = bump(t % 2, 0.2, 1.6); return { Spine02: [[0, 1, 0, -0.5 * s]], L_Upperarm: [[1, 0, 0, -1.3 * s], [0, 0, 1, 0.3 * s]], L_Forearm: [[1, 0, 0, -0.5 * s]], Head: [[0, 1, 0, -0.3 * s]] }; },
+};
+
+// The face's strong lines and irises (a face lines file: nose, lines, irises,
+// lineCol, irisCol) laid on the model straight in from the front, added to the
+// dot lists L as glowing dots (kind 2). A nose depth of null: where a ray from
+// the front meets the model.
+export function layFace(scene, F, L, { step = 0.011 } = {}) {
+  scene.updateMatrixWorld(true);
+  const rc = new THREE.Raycaster(), into = new THREE.Vector3(0, 0, -1), from = new THREE.Vector3();
+  const nose = [...F.nose];
+  if (nose[2] == null) { rc.set(from.set(nose[0], nose[1], 1e3), into); nose[2] = rc.intersectObject(scene, true)[0]?.point.z ?? 0; }
+  const lay = (u, v, col) => {
+    rc.set(from.set(nose[0] + u, nose[1] + v, nose[2] + 5), into);
+    const hit = rc.intersectObject(scene, true)[0];
+    if (!hit || hit.point.z < nose[2] - 0.6) return;
+    L.pos.push(hit.point.x, hit.point.y, hit.point.z + 0.012); L.dir.push(0, 0, 1); L.col.push(...col); L.kind.push(2, 0);
+  };
+  for (const ln of F.lines) for (let i = 0; i < ln.pts.length - 1; i++) {
+    const [a, b] = [ln.pts[i], ln.pts[i + 1]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+    for (let k = 0; k <= n; k++) lay(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, F.lineCol.map((c) => c * ln.w));
+  }
+  for (const [u, v] of F.irises) for (let a = 0; a < 6.28; a += 0.5) for (const r of [0, 0.018, 0.032]) lay(u + Math.cos(a) * r, v + Math.sin(a) * r * 0.9, F.irisCol);
+  return nose;
 }

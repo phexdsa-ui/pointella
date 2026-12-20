@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: rigged characters page test</title>
+<!--
+  The rigged characters page (games/rigged.html: src/chars/skin.js, the renderer's update for moving
+  dots) played with simulated touches in a phone-sized frame: the green-haired man loads and is drawn
+  frame after frame; Idle keeps him nearly still, Look around turns his head and leaves his feet;
+  Swing lifts his arm; a drag turns the camera; Warrior swaps him in. It needs the network: three.js
+  comes from jsdelivr. How smooth it runs is for a phone.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  /* the page under test stays on screen (offscreen frames stop drawing) */
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="rigged characters page"></iframe>
+<script type="module">
+import { createChecks, tap, drag, until, wait, frameErrors } from './test-touch.js';
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const frame = document.getElementById('stage');
+try {
+  section('the page');
+  frame.src = '../games/rigged.html?who=green-man&move=idle';
+  const w = () => frame.contentWindow, s = () => w().__rigged, d = () => frame.contentDocument;
+  check('the green-haired man loads', await until(() => s()?.who === 'green-man' && s().count > 5000, 60000), s()?.count);
+  const f0 = s().frames;
+  check('he is drawn frame after frame', await until(() => s().frames > f0 + 10, 10000));
+  check('the moves are pills at the bottom: Idle, Look around, Swing', [...d().querySelectorAll('#bar button')].map((b) => b.textContent).join('|') === 'Idle|Look around|Swing');
+  check('Idle is lit', d().querySelector('#bar [data-move="idle"]').classList.contains('primary'));
+
+  // where the dots are: the highest tenth (head) and the lowest tenth (feet), at two moments
+  const snap = () => Float32Array.from(s().dots.pos);
+  const ys = snap(), n = ys.length / 3, Y = []; for (let i = 0; i < n; i++) Y.push(ys[i * 3 + 1]);
+  const lo = Math.min(...Y), hi = Math.max(...Y), h = hi - lo;
+  const shift = (a, b, keep) => { let m = 0; for (let i = 0; i < n; i++) if (keep(a[i * 3 + 1])) m = Math.max(m, Math.hypot(b[i * 3] - a[i * 3], b[i * 3 + 1] - a[i * 3 + 1], b[i * 3 + 2] - a[i * 3 + 2])); return m; };
+  const headOf = (y) => y > hi - h * 0.08, feetOf = (y) => y < lo + h * 0.08;
+
+  section('moves, with touches');
+  let a = snap(); await wait(600); let b = snap();
+  check('Idle: he only sways a little', shift(a, b, () => true) < 0.3, shift(a, b, () => true).toFixed(3));
+  await tap(d().querySelector('#bar [data-move="look"]'));
+  check('tap Look around: it is lit', d().querySelector('#bar [data-move="look"]').classList.contains('primary') && s().move === 'look');
+  a = snap(); await wait(900); b = snap();
+  check('his head turns', shift(a, b, headOf) > 0.15, shift(a, b, headOf).toFixed(3));
+  check('his feet stay', shift(a, b, feetOf) < 0.02, shift(a, b, feetOf).toFixed(4));
+  await tap(d().querySelector('#bar [data-move="swing"]'));
+  a = snap(); await wait(900); b = snap();
+  check('tap Swing: an arm comes up, his feet stay', shift(a, b, () => true) > 0.5 && shift(a, b, feetOf) < 0.02, `${shift(a, b, () => true).toFixed(2)} ${shift(a, b, feetOf).toFixed(4)}`);
+
+  section('turn and swap');
+  const yaw0 = s().view.yaw, cv = d().getElementById('gl');
+  await drag(cv, { x: 120, y: 320 }, { x: 260, y: 320 });
+  check('a drag turns the camera round him', Math.abs(s().view.yaw - yaw0) > 0.5, (s().view.yaw - yaw0).toFixed(2));
+  await tap(d().querySelector('#cast [data-who="warrior"]'));
+  check('tap Warrior: he loads and is drawn', await until(() => s().who === 'warrior' && s().frames > 3, 90000), s().count);
+  check('Warrior is lit', d().querySelector('#cast [data-who="warrior"]').classList.contains('primary'));
+  const errors = frameErrors(frame); check('no errors in the page', errors.length === 0, errors.join(' | '));
+} catch (e) { check('the checks ran to the end', false, e.message); }
+t.done();
+</script>
