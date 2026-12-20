@@ -78,33 +78,46 @@ export function drawRift(g, game, v) {
   m.hq.forEach((h, i) => drawHq(g, game, h, R.st.hq[i], v, on, size));
 }
 
-// who owns what, at a glance (Phex: "it needs some serious coloring to show who owns it immediately"):
-// each HQ section glows in its team's colour, each held anchor lights the ground round it in its holder's
-// colour (dimmer when cut off), an anchor being taken glows in the taker's colour as it fills. Soft
-// gradients under everything, kept in the band; your own team brighter. Art colours (brand.md).
-export const TERRITORY = Object.freeze({ anchorR: 1500, hqA: 0.22, heldA: 0.42, cutA: 0.15, takeA: 0.3 });
+// who owns what, at a glance (Phex: "it needs some serious coloring to show who owns it immediately"),
+// kept to the sides (Phex: "the coloring on the battlefield has to stay at the sides. its too much"): a strip of
+// colour along the band's top and bottom edges, fading in towards the field. Each HQ section's stretch in its
+// team's colour (its back wall too); each held anchor colours the stretch of its column on the edge nearest
+// its lane (a middle lane: both edges, half as strong), dimmer when cut off; an anchor being taken fills its
+// stretch in the taker's colour. The field itself keeps its own ground. Art colours (brand.md).
+export const TERRITORY = Object.freeze({ edge: 420, minPx: 12, hqA: 0.5, heldA: 0.55, cutA: 0.2, takeA: 0.4, span: 0.42 });
 function drawTerritory(g, game, v) {
-  const R = game.rift, m = R.map, { S, z, W, H: Ht } = v, half = m.L / 2;
-  const [bx0, by0] = S(-half, -m.W / 2), [bx1, by1] = S(half, m.W / 2);
+  const R = game.rift, m = R.map, { S, z } = v, half = m.L / 2, W2 = m.W / 2;
+  const [bx0, by0] = S(-half, -W2), [bx1, by1] = S(half, W2);
+  const deep = Math.max(TERRITORY.minPx, TERRITORY.edge * z);   // how far the strip reaches in, on screen
   g.save();
   g.beginPath(); g.rect(Math.min(bx0, bx1), by0, Math.abs(bx1 - bx0), by1 - by0); g.clip();
   g.globalCompositeOperation = 'lighter';
-  // the HQ sections
+  // a stretch of an edge, x0..x1 in the world, side -1 the top, 1 the bottom
+  const strip = (x0, x1, side, col, al) => {
+    if (al <= 0.005) return;
+    const [sa] = S(x0, 0), [sb] = S(x1, 0), lo = Math.min(sa, sb), w = Math.abs(sb - sa);
+    if (lo > v.W || lo + w < 0) return;
+    const ey = side < 0 ? by0 : by1, iy = ey - side * deep, gr = g.createLinearGradient(0, ey, 0, iy);
+    gr.addColorStop(0, rgba(col, al)); gr.addColorStop(0.45, rgba(col, al * 0.45)); gr.addColorStop(1, rgba(col, 0));
+    g.fillStyle = gr; g.fillRect(lo, Math.min(ey, iy), w, deep);
+  };
+  // the HQ sections: both edges and the back wall
   for (const h of m.hq) {
-    const x0 = h.team === 0 ? -half : half - m.hqLen, [sx0] = S(x0, 0), [sx1] = S(x0 + m.hqLen, 0);
-    const [cx] = S(h.team === 0 ? -half : half, 0), [ex] = S(h.team === 0 ? -half + m.hqLen : half - m.hqLen, 0);
-    const gr = g.createLinearGradient(cx, 0, ex, 0);
-    gr.addColorStop(0, rgba(teamCol(h.team), TERRITORY.hqA * 1.4)); gr.addColorStop(1, rgba(teamCol(h.team), 0.02));
-    g.fillStyle = gr; g.fillRect(Math.min(sx0, sx1), by0, Math.abs(sx1 - sx0), by1 - by0);
+    const x0 = h.team === 0 ? -half : half - m.hqLen, col = teamCol(h.team);
+    for (const side of [-1, 1]) strip(x0, x0 + m.hqLen, side, col, TERRITORY.hqA);
+    const [wx] = S(h.team === 0 ? -half : half, 0), [ix] = S(h.team === 0 ? -half + TERRITORY.edge : half - TERRITORY.edge, 0);
+    const dir = Math.sign(ix - wx) || 1, gr = g.createLinearGradient(wx, 0, wx + dir * deep, 0);
+    gr.addColorStop(0, rgba(col, TERRITORY.hqA)); gr.addColorStop(1, rgba(col, 0));
+    g.fillStyle = gr; g.fillRect(Math.min(wx, wx + dir * deep), by0, deep, by1 - by0);
   }
-  // the anchors: held ones light their ground, one being taken glows as it fills
-  const rr = TERRITORY.anchorR * z;
+  // the anchors: the stretch of their column on the edge their lane is nearest
+  const gap = m.colX.length > 1 ? Math.abs(m.colX[1] - m.colX[0]) : m.L / 7, span = gap * TERRITORY.span;
   for (const a of m.anchors) {
-    const s = R.st.anchors[a.id], [sx, sy] = S(a.x, a.y);
-    if (sx < -rr || sy < -rr || sx > W + rr || sy > Ht + rr) continue;
-    const glow = (col, al, r) => { const gr = g.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, rgba(col, al)); gr.addColorStop(0.6, rgba(col, al * 0.6)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(sx - r, sy - r, 2 * r, 2 * r); };
-    if (s.own != null) glow(teamCol(s.own), R.cut(a.id) ? TERRITORY.cutA : TERRITORY.heldA, rr * (0.8 + 0.07 * R.level(a.id)));
-    if (s.by != null && s.prog > 0) glow(teamCol(s.by), TERRITORY.takeA * Math.min(1, s.prog / (s.own == null ? 1 : 2)), rr * 0.6);
+    const s = R.st.anchors[a.id], near = Math.abs(a.y) < m.W * 0.12 ? [-1, 1] : [Math.sign(a.y)], k = near.length > 1 ? 0.5 : 1;
+    for (const side of near) {
+      if (s.own != null) strip(a.x - span, a.x + span, side, teamCol(s.own), k * (R.cut(a.id) ? TERRITORY.cutA : TERRITORY.heldA * (0.85 + 0.05 * R.level(a.id))));
+      if (s.by != null && s.prog > 0) { const f = Math.min(1, s.prog / (s.own == null ? 1 : 2)); strip(a.x - span * f, a.x + span * f, side, teamCol(s.by), k * TERRITORY.takeA); }
+    }
   }
   g.restore();
 }
