@@ -123,6 +123,8 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   hiring on a landscape phone (roster, rank, contract, price), the three
   roles, a merc in a monster fight with its contract band and tether, the
   merc disc, ranks and limits ([../lms/mercs.md](../lms/mercs.md)). Not built.
+  First draft: Phex then asked for crews called for missions, not roles or
+  contracts; redrawn once the missions are settled.
 - [battles.jpg](lms/battles.jpg): battle animations (missiles, energy
   lances, hex shields, siege), each monster's attack, chill boss fights with
   phases and family, and who each monster calls (Phex: "fine do it").
