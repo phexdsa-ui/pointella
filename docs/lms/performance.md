@@ -49,6 +49,15 @@ screen, and only those are drawn: hidden ones and lines scrolled out of the
 list stay still. With 80 lines open a frame is back to 17 ms. Checked by
 `test-lms-online` ("a long chat").
 
+## Covered views (2026-12-20)
+
+While the galaxy or the 🏗 page covers the screen, the map under it is not
+drawn: the loop in `ui.js` skips `view.frame`. The planet card's change split
+that chain once, so the hidden map was drawn again behind both, and the map
+skipped a frame four times a second while the card was open. At a 4x slowed
+CPU (headless, about a phone) the galaxy went from 67 to 80 frames in 6 s
+with the fix. Checked by `test-lms-planet` ("drawing the map under the card").
+
 ## Dots on the GPU (2026-12-20)
 
 Phex: "ok do a webgl2 dot renderer". The map was about 60% of a frame in a
