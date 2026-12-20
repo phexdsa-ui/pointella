@@ -123,8 +123,9 @@ project files, `lms/wings/map.html`).
   only see your own there if you got no other"): one system south of the
   Aerie. It shows each player the hall of their own Wing, if that Wing has no
   place in the 15; members meet there (it is one copy per Wing on the
-  server, **choice**). A Wing with a place sees its hall there too? No: for
-  them it stays empty or points on to their place (**choice**). A player
+  server, **choice**). For a Wing with a place in the 15 it is empty
+  and its arch points on to that place (**Phex**: "only ... if you got no
+  other"). A player
   with no Wing sees an empty site and a "found a Wing" key.
 - Other teams see a team's 15 places (by Watch from the map), not its own
   halls (**choice**).
