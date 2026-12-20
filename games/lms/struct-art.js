@@ -6,6 +6,7 @@
 //   structModel(kind)                        the model of a kind of STRUCT (made once, kept)
 //   drawStruct(g, model, w, h, t, view)       draws it filling w x h; view below
 //   STRUCT_MODELS                            the kinds that have a model
+//   addModels({ key: () => builder }), dotBuilder   more models the same way (rift-art.js)
 //
 // Art: its own colours and light (brand.md: art keeps its own); the team ring takes view.team.
 
@@ -153,6 +154,9 @@ M.bastion = () => { const b = B();
   return b; };
 // ---- finish a model: typed arrays ----
 const cache = {};
+// more dot models built the same way (rift-art.js): addModels({ key: () => a builder filled with points })
+export const dotBuilder = B;
+export function addModels(makers) { for (const k in makers) if (!M[k]) M[k] = makers[k]; }
 export function structModel(kind) {
   if (cache[kind]) return cache[kind];
   const b = M[kind](), n = b.P.length / 7, P = b.P;
@@ -190,4 +194,4 @@ export function drawStruct(g, m, w, h, t, v = {}) {
   }
   g.restore();
 }
-export const STRUCT_MODELS = Object.freeze(Object.keys(M));
+export const STRUCT_MODELS = Object.freeze(Object.keys(M));   // the twelve structures (taken before addModels)

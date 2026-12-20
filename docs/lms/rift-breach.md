@@ -341,9 +341,25 @@ is not quoted is a **choice**.
    path round the rocks. Not built yet: the mothership hit at both ends while
    it travels (it stays at its start until it lands), and the half recharge
    after a cancelled jump.
-2. View: `games/lms/rift-view.js`: the rift, the bridges, anchor rings with
+2. **Built** (the view; the HUD's front strip comes with step 3). View:
+   `games/lms/rift-view.js`: the rift, the bridges, anchor rings with
    their filling dots, the HQ and its shield, the view flipped for the right
    team. HUD: the front strip and the gauges (`hud.js`, `HUD_PARTS`).
+
+   As built: `drawRift` (under the fleets: the band's edge in the look's
+   colour, the HQ section lines, the rift as a tear of flickering dots open at
+   the bridges, bridges as two rails of steel dots, anchors, HQs) and
+   `drawWormholes` (over the motherships); the 3D dot models are in
+   `games/lms/rift-art.js` (`riftModel`, drawn by `struct-art.js`'s
+   `drawStruct`): an anchor's model once its ring is over about 34 px on
+   screen, a lilac dot with its owner's colour in it further out. The view is
+   mirrored for Rose (`view.flip`, `toWorld` / `toScreen` and the camera drag
+   follow), so each team has its HQ on the left. **choice** while building: a
+   cut off anchor is drawn half faded with a broken ring and grey pips; a
+   contested one gets a pulsing amber ring; the HQ's shield is a sky ring that
+   breaks into rose dots; the edge and tear colours a look:
+   sand, ice, ember, crystal (`RIFT_LOOK`). Picture: the band for Mint and for
+   Rose, a bridge fight, a jump: [../mocks/lms/rift-breach-view.jpg](../mocks/lms/rift-breach-view.jpg).
 3. Setup tab, links, bots (`bots.js`).
 4. Online: a match kind for the server (`server/lms/`, `sync.js` second
    number up), quick matches of 5, 10, 25.

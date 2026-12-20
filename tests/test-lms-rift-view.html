@@ -1,0 +1,141 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing Rift Breach view test</title>
+<!--
+  Rift Breach, step 2: the view (games/lms/rift-view.js, rift-art.js, view.js). The band, the rift,
+  anchors and HQs drawn on the game's canvas; Rose sees the map mirrored, so each player has their HQ
+  on the left; the anchors' 3D dot models up close, plain dots far out; what a ring shows while it is
+  taken; the wormholes at both ends of a jump, for both teams. Checked by the canvas's pixels.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  canvas { width: 640px; height: 360px; display: block; position: fixed; top: 0; left: 0; z-index: 1; background: #000; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 368px 0 0; white-space: pre-wrap; }
+</style>
+<canvas id="cv"></canvas>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait } from './test-touch.js';
+import { createGame } from '../games/lms/rules.js';
+import { RIFT } from '../games/lms/rift.js';
+import { createView } from '../games/lms/view.js';
+import { RIFT_MODELS, riftModel } from '../games/lms/rift-art.js';
+import { RIFT_LOOK } from '../games/lms/rift-view.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const cv = document.getElementById('cv');
+await document.fonts?.load?.('400 20px Bungee').catch(() => {});
+const rift = (seed = 3) => createGame({ mode: 'rift', teamSize: 10, seed });
+// lit pixels in a box round a screen spot (canvas pixels are CSS px x dpr)
+function lit(x, y, r) {
+  const k = cv.width / cv.clientWidth, c = cv.getContext('2d');
+  const x0 = Math.max(0, Math.round((x - r) * k)), y0 = Math.max(0, Math.round((y - r) * k)), w = Math.min(cv.width - x0, Math.round(2 * r * k)), h = Math.min(cv.height - y0, Math.round(2 * r * k));
+  if (w <= 0 || h <= 0) return 0;
+  const d = c.getImageData(x0, y0, w, h).data;
+  let n = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 150) n++;
+  return n;
+}
+const frames = (v, n = 3) => { for (let i = 0; i < n; i++) v.frame(1 / 30); };
+
+try {
+  section('the models');
+  check('six models: four anchor levels, the HQ shielded and breached', RIFT_MODELS.length === 6);
+  const n = RIFT_MODELS.map((k) => riftModel(k).n);
+  check('each a cloud of dots, more with each level', n.every((x) => x > 1000) && n[0] < n[1] && n[1] < n[2] && n[2] < n[3], n.join(' '));
+  check('a look for every map look', ['sand', 'ice', 'ember', 'crystal'].every((k) => RIFT_LOOK[k]?.tear.length === 2));
+
+  section('the band, each team on the left');
+  const g = rift(), m = g.rift.map;
+  const mint = createView(cv, g, { me: 0 });
+  mint.fit(); frames(mint);
+  const rose = g.players.find((p) => p.team === 1).id;
+  check('Mint: not mirrored', mint.flip === 1);
+  check('…its HQ on the left of the screen', mint.toScreen(m.hq[0].x, 0).x < mint.toScreen(m.hq[1].x, 0).x);
+  check('fit shows the whole band', mint.toScreen(-m.L / 2, 0).x >= 0 && mint.toScreen(m.L / 2, 0).x <= cv.clientWidth && mint.toScreen(0, m.W / 2).y <= cv.clientHeight);
+  check('the band\'s edge is drawn, nothing outside it', lit(mint.toScreen(0, -m.W / 2).x, mint.toScreen(0, -m.W / 2).y, 6) > 0 && lit(cv.clientWidth / 2, 4, 3) === 0);
+  const vr = createView(cv, g, { me: rose });
+  vr.fit(); frames(vr);
+  check('Rose: mirrored', vr.flip === -1);
+  check('…its HQ on the left of the screen too', vr.toScreen(m.hq[1].x, 0).x < vr.toScreen(m.hq[0].x, 0).x);
+  const w = vr.toWorld(100, 80), back = vr.toScreen(w.x, w.y);
+  check('…screen to world and back', Math.abs(back.x - 100) < 1e-6 && Math.abs(back.y - 80) < 1e-6);
+  check('…the same spot on the other side of the rift', Math.abs(vr.toScreen(-2000, 300).x - mint.toScreen(2000, 300).x) < 1e-6);
+  const battle = createGame({ seed: 3 }), bv = createView(cv, battle, { me: 0 });
+  bv.fit(); frames(bv);
+  check('Battle\'s view stays as it was (round, not mirrored)', bv.flip === 1 && Math.abs(bv.toScreen(battle.R, 0).x - (cv.clientWidth / 2 + battle.R * bv.cam.z)) < 1e-6);
+
+  section('anchors and HQs');
+  const v = createView(cv, g, { me: 0 });
+  const A = m.anchors.find((a) => a.ci === 0);
+  // far out: a small dot; up close: the 3D dot model
+  v.cam.x = A.x; v.cam.y = A.y; v.cam.z = 20 / RIFT.ringR; frames(v);
+  const far = lit(cv.clientWidth / 2, cv.clientHeight / 2, 14);
+  v.cam.z = 150 / RIFT.ringR; frames(v);
+  const near = lit(cv.clientWidth / 2, cv.clientHeight / 2, 140);
+  check('an anchor far out is a dot, up close its model', far > 0 && near > far * 8, `${far} ${near}`);
+  const ringAt = (vv) => { const s = vv.toScreen(A.x + RIFT.ringR, A.y); return lit(s.x, s.y, 5); };
+  check('its ring is drawn', ringAt(v) > 0);
+  // being taken: filling dots over the ring (Mint's colour)
+  const before = lit(cv.clientWidth / 2, cv.clientHeight / 2 - RIFT.ringR * v.cam.z - 6, 8);
+  Object.assign(g.rift.st.anchors[A.id], { by: 0, prog: 0.5 });
+  frames(v);
+  const after = lit(cv.clientWidth / 2, cv.clientHeight / 2 - RIFT.ringR * v.cam.z - 6, 8);
+  check('being taken: an arc of filling dots over the ring', after > before, `${before} -> ${after}`);
+  Object.assign(g.rift.st.anchors[A.id], { by: null, prog: 0, own: 0, grow: RIFT.levels[2] + 1 });
+  frames(v);
+  const lv3 = lit(cv.clientWidth / 2, cv.clientHeight / 2, 140);
+  check('level 3 shows more (dome, turret, mending ring)', lv3 > near, `${near} -> ${lv3}`);
+  const hq = m.hq[0];
+  v.cam.x = hq.x; v.cam.y = hq.y; v.cam.z = 120 / RIFT.hqR; frames(v);
+  check('the HQ: its model and shield', lit(cv.clientWidth / 2, cv.clientHeight / 2, 120) > 500);
+  // the rift's tear and a bridge
+  const by = m.bridges.find((b) => b != null);
+  v.cam.x = 0; v.cam.y = by; v.cam.z = 0.25; frames(v);
+  const s0 = v.toScreen(0, by + 900 > m.W / 2 ? by - 900 : by + 900);
+  check('the rift is drawn as a tear of dots', lit(s0.x, s0.y, 50) > 0 || lit(s0.x, s0.y, 90) > 0);
+
+  section('wormholes');
+  {
+    const g2 = rift(5), m2 = g2.rift.map, me = g2.players[0], B = m2.anchors.find((a) => a.ci === 0);
+    g2.rift.st.anchors[B.id].own = 0;
+    g2.step(0.1); me.tpReady = 0;
+    const r = g2.teleport(0, B.x + 60, B.y);
+    check('a jump starts', r.ok, r.why);
+    const vf = createView(cv, g2, { me: g2.players.find((p) => p.team === 1).id });
+    vf.cam.x = B.x + 60; vf.cam.y = B.y; vf.cam.z = 0.3; g2.events.length = 0;
+    // with the anchor's own drawing as it is, the landing with a jump on minus the landing without
+    frames(vf);
+    const on = lit(cv.clientWidth / 2, cv.clientHeight / 2 - 200 * 0.3 * 1.5, 30);
+    g2.cancelTeleport(0); frames(vf);
+    const off = lit(cv.clientWidth / 2, cv.clientHeight / 2 - 200 * 0.3 * 1.5, 30);
+    check('the other team sees the wormhole and counter at the landing', on > off, `${off} -> ${on}`);
+    const r2 = g2.teleport(0, B.x + 60, B.y);
+    vf.cam.x = me.x; vf.cam.y = me.y; frames(vf);
+    const startOn = lit(cv.clientWidth / 2, cv.clientHeight / 2 - 200 * 0.3 * 1.5, 30);
+    g2.cancelTeleport(0); frames(vf);
+    const startOff = lit(cv.clientWidth / 2, cv.clientHeight / 2 - 200 * 0.3 * 1.5, 30);
+    check('…and at the start, at the same time', r2.ok && startOn > startOff, `${startOff} -> ${startOn}`);
+  }
+
+  section('events');
+  {
+    const g3 = rift(7), v3 = createView(cv, g3, { me: 0 }), a = g3.rift.map.anchors[0], h = g3.rift.map.hq[0];
+    v3.fit();
+    g3.events.push({ T: 0, type: 'anchorTaken', aid: a.id, team: 0, x: a.x, y: a.y }, { T: 0, type: 'riftShot', kind: 'turret', x: a.x, y: a.y, tx: a.x + 100, ty: a.y, team: 1 },
+      { T: 0, type: 'hqBreached', team: 0, x: h.x, y: h.y }, { T: 0, type: 'hqShielded', team: 0, x: h.x, y: h.y }, { T: 0, type: 'msBack', pid: 0, team: 0, x: h.x, y: h.y });
+    frames(v3);
+    check('the rift\'s events play on the ground without errors', g3.events.length === 0);
+    for (let i = 0; i < 200; i++) g3.step(0.25);
+    frames(v3, 10);
+    check('a minute of play draws without errors', !(window.caught ?? []).length, JSON.stringify(window.caught ?? []));
+  }
+} catch (e) {
+  check(`no exception (${e.message})`, false, e.stack);
+}
+await wait(10);
+t.done();
+</script>

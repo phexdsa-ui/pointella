@@ -109,6 +109,9 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   breach). [rift-breach-models.jpg](lms/rift-breach-models.jpg): the map's
   objects as 3D dot models like the structures: the anchor at levels 0 to 3,
   the HQ shielded and breached, a bridge, a teleport wormhole.
+  [rift-breach-view.jpg](lms/rift-breach-view.jpg): the built view (step 2),
+  from the game's own canvas after a bot run: the band for Mint, the same
+  for Rose (mirrored), a bridge fight close up, a jump with its wormholes.
 - [battles.jpg](lms/battles.jpg): battle animations (missiles, energy
   lances, hex shields, siege), each monster's attack, chill boss fights with
   phases and family, and who each monster calls (Phex: "fine do it").

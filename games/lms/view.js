@@ -22,6 +22,7 @@ import { BRAND } from '../../ui/brand.js';
 import { drawSystem } from './stars.js';
 import { drawDeposits, drawCargo } from './eco-view.js';
 import { drawStructs, drawHaulers, drawPirates, drawPlan } from './build-view.js';
+import { drawRift, drawWormholes } from './rift-view.js';
 import { drawMonster, drawMonsterFar, drawTreasure, MONSTER_COLOUR } from './monsters.js';
 import { BOSS, burst, drawMissiles, drawLance, drawHexShield, drawTracers, drawAttack, drawKin, drawCall } from './battle-fx.js';
 import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
@@ -39,13 +40,17 @@ export { formation };   // lives in looks.js now
 export function createView(canvas, g, opts = {}) {
   const me = opts.me ?? 0;
   const R = g.R ?? RULES.mapR;
-  const FIELD_SP = FIELD_SP0 * R / RULES.mapR;
+  // Rift Breach (rift-view.js): the band instead of the round map; Rose sees it mirrored, so every
+  // player has their own HQ on the left (choice in docs/lms/rift-breach.md)
+  const rift = g.rift?.map ?? null;
+  const FX = rift && g.P(me)?.team === 1 ? -1 : 1;
+  const FIELD_SP = rift ? 150 : FIELD_SP0 * R / RULES.mapR;
   // far out on a big map, everything is drawn as plain dots (LOD): hundreds of lit spheres would stall a phone
   const LOD = 6;
   const ctx = canvas.getContext('2d');
   const field = createPlayfield({ x0: -R, y0: -R, x1: R, y1: R, spacing: FIELD_SP, level: opts.level ?? 'calm' });
   const inside = [];
-  for (let i = 0; i < field.n; i++) if (Math.hypot(field.homeX[i], field.homeY[i]) < R - 20) inside.push(i);
+  for (let i = 0; i < field.n; i++) if (rift ? g.rift.inBand(field.homeX[i], field.homeY[i], 20) : Math.hypot(field.homeX[i], field.homeY[i]) < R - 20) inside.push(i);
   const last = new Map();   // fleet id -> last position (for the wake)
   const marks = [];         // short-lived rings and streams drawn over the field: { x, y, t, life, color, kind }
   let W = 0, H = 0, dpr = 1, T = 0;
@@ -55,10 +60,11 @@ export function createView(canvas, g, opts = {}) {
     get size() { return { W, H }; },
   };
   const P = view.cam;
-  view.toWorld = (sx, sy) => ({ x: (sx - W / 2) / P.z + P.x, y: (sy - H / 2) / P.z + P.y });
-  view.toScreen = (wx, wy) => ({ x: (wx - P.x) * P.z + W / 2, y: (wy - P.y) * P.z + H / 2 });
-  view.fit = () => { P.x = 0; P.y = 0; P.z = Math.min(W, H) / (2 * R + 200); };
-  view.minZ = () => Math.min(W, H) / (2 * R + 600);
+  view.flip = FX;   // -1: the rift seen mirrored (Rose), world x runs right to left on screen
+  view.toWorld = (sx, sy) => ({ x: FX * (sx - W / 2) / P.z + P.x, y: (sy - H / 2) / P.z + P.y });
+  view.toScreen = (wx, wy) => ({ x: FX * (wx - P.x) * P.z + W / 2, y: (wy - P.y) * P.z + H / 2 });
+  view.fit = () => { P.x = 0; P.y = 0; P.z = rift ? Math.min(W / (rift.L + 400), H / (rift.W + 400)) : Math.min(W, H) / (2 * R + 200); };
+  view.minZ = () => (rift ? Math.min(W / (rift.L + 1200), H / (rift.W + 1200)) : Math.min(W, H) / (2 * R + 600));
 
   function resize() {
     dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -91,7 +97,7 @@ export function createView(canvas, g, opts = {}) {
         case 'teleportStop': mark({ x: e.x, y: e.y, kind: 'ring', color: C['ink-muted'], r: 140, life: 0.6 }); break;
         case 'shield': field.impact(e.x, e.y, 0.6, C['mood-sky']); shieldFx.set(e.pid, { up: T, hits: [] }); break;
         case 'shieldDown': shieldFx.delete(e.pid); mark({ x: e.x, y: e.y, kind: 'dome', broken: e.why === 'broken', pid: e.pid, life: e.why === 'broken' ? 1.4 : 0.8 }); break;
-        case 'blocked': { const q = g.players.find((p) => p.shieldOn && Math.hypot(p.x - e.x, p.y - e.y) < RULES.msR + 140); if (q) { const fx = shieldFx.get(q.id) ?? { up: -9, hits: [] }; fx.hits = fx.hits.filter((h) => T - h.t < 1.4).concat({ a: Math.atan2(e.y - q.y, e.x - q.x), t: T }).slice(-6); shieldFx.set(q.id, fx); } break; }
+        case 'blocked': { const q = g.players.find((p) => p.shieldOn && Math.hypot(p.x - e.x, p.y - e.y) < RULES.msR + 140); if (q) { const fx = shieldFx.get(q.id) ?? { up: -9, hits: [] }; fx.hits = fx.hits.filter((h) => T - h.t < 1.4).concat({ a: Math.atan2(e.y - q.y, FX * (e.x - q.x)), t: T }).slice(-6); shieldFx.set(q.id, fx); } break; }
         case 'breaker': field.stream(e.fx, e.fy, e.x, e.y, C['mood-coral'], 1); field.impact(e.x, e.y, 0.9, C['mood-coral']); break;
         case 'msDown': field.crack(e.x, e.y, C.bad); break;
         case 'burn': field.impact(e.x, e.y, 0.8, C['mood-coral']); break;
@@ -110,6 +116,12 @@ export function createView(canvas, g, opts = {}) {
         case 'boost': mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 60, life: 0.4 }); break;
         case 'help': mark({ x: e.x, y: e.y, kind: 'help', color: col, life: 2.5 }); break;
         case 'order': mark({ x: e.x, y: e.y, kind: 'ring', color: BLUE, r: 70, life: 0.5 }); break;
+        // Rift Breach (rift.js)
+        case 'anchorTaken': field.burst(e.x, e.y, col); mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 420, life: 1.2 }); break;
+        case 'riftShot': field.stream(e.x, e.y, e.tx, e.ty, C['mood-amber'], 0.5); field.impact(e.tx, e.ty, 0.3, C['mood-amber']); break;
+        case 'hqBreached': field.crack(e.x, e.y, C['mood-rose']); mark({ x: e.x, y: e.y, kind: 'ring', color: C['mood-rose'], r: 700, life: 1.5 }); break;
+        case 'hqShielded': field.impact(e.x, e.y, 1, C['mood-sky']); break;
+        case 'msBack': field.swirl(e.x, e.y, col, 1); break;
         case 'over': { const p = g.players.find((q) => q.team === e.winner); if (p) field.burst(p.x, p.y, C['mood-amber']); break; }
         default: break;
       }
@@ -119,9 +131,9 @@ export function createView(canvas, g, opts = {}) {
 
   // ---------- drawing ----------
   const dotPath = (x, y, r) => { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 6.2832); };
-  const S = (x, y) => [(x - P.x) * P.z + W / 2, (y - P.y) * P.z + H / 2];
+  const S = (x, y) => [FX * (x - P.x) * P.z + W / 2, (y - P.y) * P.z + H / 2];
   const onScreen = (sx, sy, m = 40) => sx > -m && sy > -m && sx < W + m && sy < H + m;
-  const nearView = (x, y) => { const sx = (x - P.x) * P.z + W / 2, sy = (y - P.y) * P.z + H / 2; return W === 0 || onScreen(sx, sy, Math.max(300, 600 * P.z)); };
+  const nearView = (x, y) => { const sx = FX * (x - P.x) * P.z + W / 2, sy = (y - P.y) * P.z + H / 2; return W === 0 || onScreen(sx, sy, Math.max(300, 600 * P.z)); };
   const alpha = (hex, a) => { const v = parseInt(hex.slice(1), 16); return `rgba(${v >> 16 & 255},${v >> 8 & 255},${v & 255},${a})`; };
 
   function drawField() {
@@ -175,12 +187,13 @@ export function createView(canvas, g, opts = {}) {
   function drawMap() {
     // chill: the star system under everything (stars.js): orbits, belt dust, sun, planets, comet
     if (g.sys) drawSystem(ctx, g, { S, z: P.z, T: g.T, t: T, W, H });
-    dottedCircle(0, 0, R, C['rim-strong'], { step: 9, size: 1.6, spin: T * 0.01 });
+    if (rift) drawRift(ctx, g, { S, z: P.z, t: T, W, H });   // the band, the rift, anchors, HQs
+    else dottedCircle(0, 0, R, C['rim-strong'], { step: 9, size: 1.6, spin: T * 0.01 });
     // no-teleport rings round the bonuses
     for (const z of g.zones) dottedCircle(z.x, z.y, z.r, C['mood-amber'], { step: 12, size: 1.2, a: 0.45, spin: -T * 0.05 });
     // rocks: lumpy lit Sand boulders (looks.js)
     g.rocks.forEach((r, k) => {
-      if (r.sun) return;   // the sun's core: drawn as the sun
+      if (r.sun || r.edge || r.rift) return;   // the sun's core: drawn as the sun; the rift's edge and tear: by drawRift
       const q = r.belt ? g.sys.rideAt(r, g.T) : r;   // the belt turns smoothly here, in steps in the rules
       const [sx, sy] = S(q.x, q.y);
       if (!onScreen(sx, sy, r.r * P.z + 10)) return;
@@ -293,7 +306,7 @@ export function createView(canvas, g, opts = {}) {
       if (!t) continue;
       const [sx, sy] = S(t.x, t.y), r = Math.max(12, 62 * P.z);
       if (p.id !== me && !onScreen(sx, sy, r * 4)) continue;
-      const col = teamColor(p.team), k = Math.max(0, Math.min(1, 1 - (t.at - g.T) / RULES.teleportDelay));
+      const col = teamColor(p.team), k = Math.max(0, Math.min(1, 1 - (t.at - g.T) / (t.from != null ? Math.max(0.1, t.at - t.from) : RULES.teleportDelay)));
       if (62 * P.z < LOD && p.id !== me) { dottedCircle(t.x, t.y, 120 * (1.4 - k), col, { step: 12, size: 1.2, spin: T * 3, a: 0.4 + 0.5 * k }); continue; }
       // dots gathering in from all round
       for (let i = 0; i < 48; i++) {
@@ -400,7 +413,7 @@ export function createView(canvas, g, opts = {}) {
       const n = Math.min(f.ships, RULES.cap);
       const docked = f.state === 'home' && !f.battle;
       const sc = Math.max(P.z, 0.06) * (f.state === 'home' ? 0.45 : 1);
-      const cos = f.hx, sin = f.hy;
+      const cos = FX * f.hx, sin = f.hy;
       // far out on a big map: a docked fleet is part of its mothership's disc, a flying one a single dot
       if (62 * P.z < LOD && f.owner !== me) {
         if (docked) continue;
@@ -576,6 +589,7 @@ export function createView(canvas, g, opts = {}) {
     drawBattles();
     drawMotherships();
     drawTeleports();
+    if (rift) drawWormholes(ctx, g, { S, z: P.z, t: T, W, H });   // both ends of every jump, for everyone
     drawFleets();
     if (g.eco) drawCargo(ctx, g, { S, z: P.z, t: T, W, H });   // chill: mining beams and full holds
     if (g.bld) drawHaulers(ctx, g, { S, z: P.z, t: T, W, H });   // chill: convoys and drones
