@@ -1088,9 +1088,10 @@ const MC = BRAND.color;
 const mini = $('minimap'), mctx = mini.getContext('2d');
 let miniDrag = false;
 function miniSize() {
-  const css = mini.clientWidth || 112, dpr = Math.min(2, window.devicePixelRatio || 1);
-  if (mini.width !== Math.round(css * dpr)) { mini.width = mini.height = Math.round(css * dpr); }
-  return { css, k: mini.width / css };
+  // Rift Breach: the front strip is wide (hud.css), the round minimap square
+  const css = mini.clientWidth || 112, cssH = mini.clientHeight || css, dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (mini.width !== Math.round(css * dpr) || mini.height !== Math.round(cssH * dpr)) { mini.width = Math.round(css * dpr); mini.height = Math.round(cssH * dpr); }
+  return { css, cssH, k: mini.width / css };
 }
 // a spot on the minimap (css px from its corner) to a spot on the map
 function miniToWorld(mx, my) {
@@ -1120,10 +1121,11 @@ export function miniShape(c, x, y, r, shape, col) {
   }
   c.closePath(); c.fill();
 }
-// Rift Breach: the band in the minimap's box (css px: centre ox, oy, scale s), mirrored for Rose
+// Rift Breach: the front strip, the whole band in the wide box at the top right (docs/lms/rift-breach.md;
+// css px: centre ox, oy, scale s), mirrored for Rose; who holds what in their colours, as on the map
 function riftBox() {
-  const { css } = miniSize(), m = g.rift.map, s = Math.min((css - 10) / m.L, (css - 10) / m.W);
-  return { s, ox: css / 2, oy: css / 2, css };
+  const { css, cssH } = miniSize(), m = g.rift.map, s = Math.min((css - 14) / m.L, (cssH - 12) / m.W);
+  return { s, ox: css / 2, oy: cssH / 2, css };
 }
 function drawRiftMini(t) {
   const { k } = miniSize(), c = mctx, m = g.rift.map, b = riftBox(), F = view.flip ?? 1;
@@ -1132,6 +1134,17 @@ function drawRiftMini(t) {
   const dot = (x, y, rad, col, a = 1) => { c.globalAlpha = a; c.fillStyle = col; c.beginPath(); c.arc(x, y, rad * k, 0, 7); c.fill(); };
   c.globalAlpha = 0.9; c.fillStyle = MC['night-800']; c.fillRect((b.ox - m.L / 2 * b.s) * k, (b.oy - m.W / 2 * b.s) * k, m.L * b.s * k, m.W * b.s * k);
   for (let i = 0; i <= 40; i++) { const x = -m.L / 2 + i / 40 * m.L; dot(X(x), Y(-m.W / 2), 0.7, MC['rim-strong'], 0.8); dot(X(x), Y(m.W / 2), 0.7, MC['rim-strong'], 0.8); }
+  // who holds what: the HQ sections and each held anchor's ground in the holder's colour (rift-view.js TERRITORY)
+  c.save(); c.beginPath(); c.rect((b.ox - m.L / 2 * b.s) * k, (b.oy - m.W / 2 * b.s) * k, m.L * b.s * k, m.W * b.s * k); c.clip();
+  c.globalCompositeOperation = 'lighter';
+  for (const h of m.hq) { c.globalAlpha = 0.45; c.fillStyle = teamColor(h.team); const x0 = X(h.team === 0 ? -m.L / 2 : m.L / 2), x1 = X(h.team === 0 ? -m.L / 2 + m.hqLen : m.L / 2 - m.hqLen); c.fillRect(Math.min(x0, x1), Y(-m.W / 2), Math.abs(x1 - x0), m.W * b.s * k); }
+  for (const a of m.anchors) {
+    const s0 = g.rift.st.anchors[a.id]; if (s0.own == null) continue;
+    const r = 1500 * b.s * k, gr = c.createRadialGradient(X(a.x), Y(a.y), 0, X(a.x), Y(a.y), r), col = teamColor(s0.own);
+    gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    c.globalAlpha = g.rift.cut(a.id) ? 0.3 : 0.75; c.fillStyle = gr; c.fillRect(X(a.x) - r, Y(a.y) - r, 2 * r, 2 * r);
+  }
+  c.restore();
   for (let i = 0; i <= 12; i++) { const y = -m.W / 2 + i / 12 * m.W; dot(X(0), Y(y), 0.8, MC['mood-lilac'], 0.7); }
   // the HQs and the anchors in their holders' colours, bigger with their level
   for (const h of m.hq) miniShape(c, X(h.x), Y(h.y), 3 * k, 'hex', teamColor(h.team));

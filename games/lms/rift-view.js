@@ -36,6 +36,7 @@ export function drawRift(g, game, v) {
   const m = R.map, { S, z, t, W, H: Ht } = v, half = m.L / 2, look = RIFT_LOOK[m.look] ?? RIFT_LOOK.sand;
   const on = (x, y, pad = 40) => x > -pad && y > -pad && x < W + pad && y < Ht + pad;
   const size = Math.max(1, Math.min(2.4, 22 * z));
+  drawTerritory(g, game, v);
   // the band's edge: a line of dots in the look's colour
   g.fillStyle = rgba(look.edge, 0.55); g.beginPath();
   const step = Math.max(60, 9 / z);
@@ -77,6 +78,37 @@ export function drawRift(g, game, v) {
   m.hq.forEach((h, i) => drawHq(g, game, h, R.st.hq[i], v, on, size));
 }
 
+// who owns what, at a glance (Phex: "it needs some serious coloring to show who owns it immediately"):
+// each HQ section glows in its team's colour, each held anchor lights the ground round it in its holder's
+// colour (dimmer when cut off), an anchor being taken glows in the taker's colour as it fills. Soft
+// gradients under everything, kept in the band; your own team brighter. Art colours (brand.md).
+export const TERRITORY = Object.freeze({ anchorR: 1500, hqA: 0.22, heldA: 0.42, cutA: 0.15, takeA: 0.3 });
+function drawTerritory(g, game, v) {
+  const R = game.rift, m = R.map, { S, z, W, H: Ht } = v, half = m.L / 2;
+  const [bx0, by0] = S(-half, -m.W / 2), [bx1, by1] = S(half, m.W / 2);
+  g.save();
+  g.beginPath(); g.rect(Math.min(bx0, bx1), by0, Math.abs(bx1 - bx0), by1 - by0); g.clip();
+  g.globalCompositeOperation = 'lighter';
+  // the HQ sections
+  for (const h of m.hq) {
+    const x0 = h.team === 0 ? -half : half - m.hqLen, [sx0] = S(x0, 0), [sx1] = S(x0 + m.hqLen, 0);
+    const [cx] = S(h.team === 0 ? -half : half, 0), [ex] = S(h.team === 0 ? -half + m.hqLen : half - m.hqLen, 0);
+    const gr = g.createLinearGradient(cx, 0, ex, 0);
+    gr.addColorStop(0, rgba(teamCol(h.team), TERRITORY.hqA * 1.4)); gr.addColorStop(1, rgba(teamCol(h.team), 0.02));
+    g.fillStyle = gr; g.fillRect(Math.min(sx0, sx1), by0, Math.abs(sx1 - sx0), by1 - by0);
+  }
+  // the anchors: held ones light their ground, one being taken glows as it fills
+  const rr = TERRITORY.anchorR * z;
+  for (const a of m.anchors) {
+    const s = R.st.anchors[a.id], [sx, sy] = S(a.x, a.y);
+    if (sx < -rr || sy < -rr || sx > W + rr || sy > Ht + rr) continue;
+    const glow = (col, al, r) => { const gr = g.createRadialGradient(sx, sy, 0, sx, sy, r); gr.addColorStop(0, rgba(col, al)); gr.addColorStop(0.6, rgba(col, al * 0.6)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(sx - r, sy - r, 2 * r, 2 * r); };
+    if (s.own != null) glow(teamCol(s.own), R.cut(a.id) ? TERRITORY.cutA : TERRITORY.heldA, rr * (0.8 + 0.07 * R.level(a.id)));
+    if (s.by != null && s.prog > 0) glow(teamCol(s.by), TERRITORY.takeA * Math.min(1, s.prog / (s.own == null ? 1 : 2)), rr * 0.6);
+  }
+  g.restore();
+}
+
 // the dots of an arc round (sx, sy): from the top, clockwise, share f of the way
 function arc(g, sx, sy, r, f, col, sz, n = 0) {
   n = n || Math.max(16, Math.min(160, Math.round(TAU * r / 9)));
@@ -101,11 +133,14 @@ function drawAnchor(g, game, a, v, on, size) {
     g.fillStyle = rgba('#b388eb', 0.9); g.beginPath(); dotP(g, sx, sy, Math.max(2, r * 0.28)); g.fill();
     g.fillStyle = rgba(col, 0.9); g.beginPath(); dotP(g, sx, sy, Math.max(1.2, r * 0.12)); g.fill();
   }
-  // its ring: the owner's colour, broken when cut off
+  // its ring: the owner's colour, solid and double, broken when cut off; a free one thin and grey
   const n = Math.max(14, Math.min(120, Math.round(TAU * r / 10)));
-  g.fillStyle = rgba(col, cut ? 0.4 : own == null ? 0.5 : 0.85); g.beginPath();
-  for (let k = 0; k < n; k++) { if (cut && k % 3 === 1) continue; const q = k / n * TAU + t * 0.08; dotP(g, sx + Math.cos(q) * r, sy + Math.sin(q) * r, size); }
+  g.fillStyle = rgba(col, cut ? 0.45 : own == null ? 0.5 : 1); g.beginPath();
+  for (let k = 0; k < n; k++) { if (cut && k % 3 === 1) continue; const q = k / n * TAU + t * 0.08; dotP(g, sx + Math.cos(q) * r, sy + Math.sin(q) * r, own == null ? size : size * 1.6); }
+  if (own != null && !cut) for (let k = 0; k < n; k++) { const q = (k + 0.5) / n * TAU - t * 0.05; dotP(g, sx + Math.cos(q) * (r - 3 * size), sy + Math.sin(q) * (r - 3 * size), size); }
   g.fill();
+  // far out: a disc in the owner's colour, so a glance at the whole band shows the front
+  if (r <= 34 && own != null) { g.fillStyle = rgba(col, cut ? 0.5 : 1); g.beginPath(); dotP(g, sx, sy, Math.max(3, r * 0.55)); g.fill(); }
   // being taken: filling dots in the taker's colour (an enemy's anchor first empties: the share over 2)
   if (s.by != null && s.prog > 0) arc(g, sx, sy, r + 3 * size + 3, Math.min(1, s.prog / (own == null ? 1 : 2)), teamCol(s.by), size * 1.5);
   // contested: an amber ring that pulses

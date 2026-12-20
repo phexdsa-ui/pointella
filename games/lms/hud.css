@@ -271,6 +271,12 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
   border-radius: 50%; background: rgba(10, 14, 31, .82); border: 1px solid var(--rim); box-shadow: var(--lift); touch-action: none; cursor: pointer; }
 #minimap { width: var(--mm); height: var(--mm); }
 @media (max-width: 560px), (max-height: 420px) { #edgeR { --mm: 96px; } }
+/* Rift Breach: the minimap becomes the front strip, the whole band in a wide rounded box (docs/lms/rift-breach.md);
+   ⌂ ⚡ All in a row under its left end instead of on an arc (choice) */
+body[data-mode=rift] #minimap, body[data-mode=rift] #sideTop { width: calc(var(--mm) * 2.3); height: calc(var(--mm) * 0.74); border-radius: 18px; }
+body[data-mode=rift] #sideTop .pt-disc.lms-arc { top: calc(100% + 6px); }
+@media (orientation: portrait) { body[data-mode=rift] #minimap, body[data-mode=rift] #sideTop { width: calc(var(--mm) * 1.7); height: calc(var(--mm) * 0.56); } }
+body[data-mode=rift] #homeAll { left: 0; } body[data-mode=rift] #boostAll { left: 40px; } body[data-mode=rift] #all { left: 80px; }
 /* ⚡ on each flying fleet's track: its number and when it gets there */
 #tracks { position: fixed; inset: 0; pointer-events: none; }
 /* the ⚡ pills step aside while a ring, the build ring, the open chat or your fan is up: they lay over them on Phex's phone */

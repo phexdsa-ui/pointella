@@ -109,7 +109,7 @@ export function createGauges(box) {
         if (!two || o2.scale > two.scale + 0.02 || (Math.abs(o2.scale - two.scale) <= 0.02 && Math.abs(2 * k - shown.length) < Math.abs(2 * two.at - shown.length))) two = o2;
       }
     }
-    const best = one.scale >= 0.75 || one.scale >= two.scale ? one : two;
+    const best = !two || one.scale >= 0.75 || one.scale >= two.scale ? one : two;   // one counter alone (Rift Breach: ships only) has no two-line split
     box.classList.toggle('under', best.under);
     if (best.lines === 2) for (const el of shown.slice(best.at)) rows[1].append(el);
     inner.style.width = best.width + 2 + 'px';
