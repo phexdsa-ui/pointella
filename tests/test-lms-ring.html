@@ -132,10 +132,10 @@ try {
     });
     return bad;
   }
-  await tap(doc.querySelectorAll('#side .fl')[0], { win });
+  await tap(doc.querySelectorAll('#side .fl')[0], { win, hold: 700 });   // a long tap opens the ring
   await until(() => !$('fring').hidden, 2000); await wait(400);   // the pop-in is over
   const fr = $('fring'), inner = [...fr.querySelectorAll('.pt-disc:not(.outer)')];
-  check('a tap on a fleet disc opens its ring, a .lms-ring', fr.classList.contains('lms-ring') && inner.length === 7);
+  check('a long tap on a fleet disc opens its ring, a .lms-ring', fr.classList.contains('lms-ring') && inner.length === 7);
   let bad = onCircle(fr, inner, 66);
   check('its seven discs on a ring of 66 px round the fleet, 46 px each', !bad.length && inner.every((d) => near(d.getBoundingClientRect().width, 46)), bad.join(' '));
   const a0 = Math.atan2(Number(inner[0].style.getPropertyValue('--y')), Number(inner[0].style.getPropertyValue('--x')));

@@ -101,6 +101,16 @@ try {
   s = L.view.toScreen(spot.x, spot.y);
   L.tapMap(s.x, s.y); await wait(50);
   check('a tap on your anchor: the jump starts, its time in the hint', !!me.tpTo && /Teleport in (\d+) s/.test($('hintText').textContent) && Number(/Teleport in (\d+) s/.exec($('hintText').textContent)[1]) === Math.round(me.tpTo.at - g.T), $('hintText').textContent);
+  // quick action (Phex: "a quick action mode which is turned on in this match. so clicking somewhere results in
+  // immediate action"): with fleets picked, one tap on the map sends them, no aiming first
+  g.cancelTeleport(0); if (L.mode) $('sk-' + L.mode).click();
+  L.view.selected.clear(); L.view.selected.add(me.fleets[0].id); L.view.selected.add(me.fleets[1].id); L.refresh();
+  const go = { x: me.x + (me.x < 0 ? 900 : -900), y: me.y };
+  L.view.cam.x = go.x; L.view.cam.y = go.y; L.view.cam.z = 0.4; await wait(100);
+  s = L.view.toScreen(go.x, go.y);
+  await tap($('map'), { at: s }); await wait(50);
+  check('quick action: one tap on the map sends the picked fleets at once', me.fleets[0].order?.kind === 'point' && me.fleets[1].order?.kind === 'point' && me.fleets[2].state === 'home' && !L.view.aim, `${JSON.stringify(me.fleets[0].order)} ${L.mode}`);
+  check('…with a ring of dots where it goes', L.view.marks.some((k) => k.kind === 'ring' && Math.hypot(k.x - go.x, k.y - go.y) < 80));
   // the end: more anchors when the clock runs out, said on the end screen
   g.T = g.gameS - 0.1; L.speed = 1;
   await until(() => !$('end').hidden, 4000);
