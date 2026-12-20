@@ -373,11 +373,32 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   }
   const warText = () => JSON.stringify({ t: 'war', ...gx.warOf() });
   let warSaid = '', warIn = 60;
+  // step 6 (wings.md): trophies, earned by the Wings of the people on the side that did it (one each, choice):
+  // a prize taken (banner), a monster beaten in the core (wreck), a Rift Breach won (shard); the vault comes with it
+  function trophy(m, team, kind, what) {
+    const done = new Set();
+    for (const [token, s] of m.seats) {
+      const p = m.g.P(s.pid), id = gx.wings.of(token);
+      if (!p || p.bot || p.team !== team || id == null || done.has(id)) continue;
+      done.add(id); if (!gx.wings.earn(id, kind)) continue;
+      const line = { t: 'chat', to: 'wing', pid: -1, name: p.name, team, text: `${what}: a ${kind} for the Wing's hall`, tag: gx.wings.tagOf(token), news: true };
+      for (const t of gx.wings.members(id)) { socks.get(t)?.({ ...line, me: t === token }); tellWing(t); }   // the Wing page and the hall editor see it at once
+    }
+  }
+  function trophies(m) {
+    if (m.sys !== null && gx.gal.systems[m.sys]?.zone === 'core') for (const e of m.g.events) {
+      if (e.T <= (m.trT ?? -1)) continue;
+      if (e.type === 'monsterDown' && e.team != null) trophy(m, e.team, 'wreck', `beat a monster in the core`);
+    }
+    m.trT = m.g.T;
+    if (m.mode === 'rift' && m.g.over && !m.trophied) { m.trophied = true; if (m.g.over.winner != null) trophy(m, m.g.over.winner, 'shard', 'won a Rift Breach'); }
+  }
   function wars(m) {
     const w = m.g.war; if (!w) return;
     for (const e of w.log) {
       if (e.T <= m.warT) continue;
       if (e.kind === 'prize' && gx.takePrize(m.sys, e.team)) {
+        trophy(m, e.team, 'banner', `took the prize ${gx.gal.systems[m.sys].name}`);
         const counts = gx.prizeCounts();
         for (const x of systems()) x.g.prizes(counts);
         const text = JSON.stringify({ t: 'prize', sys: m.sys, team: e.team });
@@ -462,6 +483,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       copyIn -= dt;
       if (seal && copyIn <= 0) { copyIn = COPY_S; for (const m of matches) if (!m.g.over && m.people()) m.send(copyText(m), COPY_PHONES); sendGalaxy(false); }
       for (const m of matches) if (m.sys !== null && !m.done) { openings(m); wars(m); }
+      if (gx) for (const m of matches) if (!m.done && (m.sys !== null || m.mode === 'rift')) trophies(m);
       if (gx) tellWar(dt);
       for (const m of matches) if (m.done && m.sys !== null) gx.sleep(m);   // asleep: its record stays
       matches = matches.filter((m) => !m.done);

@@ -222,6 +222,18 @@ try {
   check('…no Aerie disc out of the Aerie', !vis($('cam-aerie')));
   L.g.jump(L.ME, aerie); await until(() => L.net.sys === aerie && L.running, 10000);
 
+  section('trophies earned (step 6)');
+  L.hallOpen(L.wingView.state.mine); await until(() => L.hallView.isOpen, 1000);
+  await tap(q('#hall [data-tab="trophy"]')); await wait(80);
+  check('no trophy earned: none in the trophy tab', !q('#hall .hl-opts [data-key="shard"]'));
+  L.hallView.close(); await wait(50);
+  gx.wings.earn(wid, 'shard'); L.wingToggle(true); await wait(100);
+  check('a shard earned: the Wing page knows it', await until(() => (L.wingView.state.mine?.earned ?? []).includes('shard'), 3000), JSON.stringify(L.wingView.state.mine?.earned));
+  L.wingToggle(false); L.hallOpen(L.wingView.state.mine); await until(() => L.hallView.isOpen, 1000);
+  await tap(q('#hall [data-tab="trophy"]')); await wait(80);
+  check('…and the hall editor offers it on the trophy ring', !!q('#hall .hl-opts [data-key="shard"]'), q('#hall .hl-opts')?.innerHTML.slice(0, 200));
+  L.hallView.close(); await wait(50);
+
   section('leave');
   await tap(q('#wings [data-tab="mine"]')); await wait(50);
   await tap(q('#wings .wg-hall')); await wait(100);
@@ -245,7 +257,7 @@ try {
   await tap($('cam-aerie')); await wait(150);
   await tap(q('#aerieBoard .wg-row.quick.rift .ae-join'));
   check('Rift Breach 5v5: out of the galaxy, into the match', await until(() => L.net.sys == null && L.net.mode === 'rift' && L.g?.mode === 'rift', 10000), `${L.net.mode} ${L.net.sys}`);
-  check('…the board and the disc are gone', !L.aerieView.isOpen && !vis($('cam-aerie')));
+  check('…the board and the disc are gone', await until(() => !L.aerieView.isOpen && !vis($('cam-aerie')), 2000));
 } catch (e) { check('ran without an error', false, e.stack || String(e)); }
 clearInterval(clock);
 frame?.remove();

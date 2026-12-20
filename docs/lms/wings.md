@@ -362,8 +362,15 @@ it came from (`p.found[kind]`); they are carried on a jump.
    points per event on the board (events give none yet), battle rounds and
    the vault (not built in the galaxy yet), a way back to the galaxy at the
    end other than the start screen.
-6. **Trophies** wired to what earns them (prize held needs step 4b battles,
-   the vault needs 4c, Rift Breach needs its online step).
+6. **Trophies** wired to what earns them: **built**. A **banner** when the
+   team takes a prize system (**choice**: on taking it, not after 24 h held,
+   so it can't be lost to a clock), a **wreck** when a monster goes down in
+   a core system, a **shard** when a Rift Breach is won. Each goes to every
+   Wing with a member in that system or match, once per Wing per event
+   (**choice**), and the Wing chat says so. Earned trophies are kept with
+   the Wing (the last 60) and only earned ones can stand on the ring (the
+   editor's trophy tab, and the server's check of a build). Not built: the
+   **vault** face (the vault waits on galaxy 4c).
 
 ## Open questions for Phex
 

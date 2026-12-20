@@ -344,3 +344,37 @@ test('the Aerie\'s event board: what is on, joining from your Aerie only, Wing m
   const pa = m.g.P(m.seats.get(ann.token).pid), pb = m.g.P(m.seats.get(bob.token)?.pid);
   assert.ok(pb && pb.team === pa.team, 'Bob lands on Ann\'s side');
 });
+
+// step 6 (docs/lms/wings.md): trophies earned by the Wings of the side that did it
+test('trophies: a Rift Breach won gives a shard, a core monster a wreck, the hall shows earned ones only', async () => {
+  const { packRecipe, cleanRecipe, unpackRecipe, PRESETS } = await import('../../games/lms/hall.js');
+  const w = createWings();
+  const a = T(1); assert.ok(w.act(a, 0, 'Ann', { do: 'found', name: 'Sky Talons', tag: 'SKYT' }).ok);
+  assert.equal(w.earn(w.of(a), 'nope'), false);
+  assert.ok(w.earn(w.of(a), 'shard'));
+  assert.deepEqual(w.view(a, 0).mine.earned, ['shard'], 'kept with the Wing, shown on its page');
+  const copy = JSON.parse(JSON.stringify(w.copy())), b = createWings(); b.take(copy);
+  assert.deepEqual(b.view(a, 0).mine.earned, ['shard'], 'and in the copy');
+  const r = cleanRecipe({ ...PRESETS[Object.keys(PRESETS)[0]], trophies: ['shard', 'banner'] }, { tier: 2, earned: w.view(a, 0).mine.earned });
+  assert.deepEqual(r.trophies, ['shard'], 'only earned ones go on the ring');
+  const c2 = JSON.parse(JSON.stringify(w.copy())); const cw = (c2.wings ?? c2.list ?? Object.values(c2).find(Array.isArray)).find((x) => x.id === w.of(a));
+  cw.hall = packRecipe({ ...r, trophies: ['shard'] }); const b2 = createWings(); b2.take(c2);
+  assert.deepEqual(unpackRecipe(b2.view(a, 0).mine.hall).trophies, ['shard'], 'a hall keeps its earned trophies through the copy');
+
+  // through the lobby: Ann in a Wing joins a Rift Breach from her Aerie and her side wins
+  const lobby = createLobby({ seed: () => 5 });
+  const run = (s) => { for (let i = 0; i < Math.round(s * 10); i++) lobby.step(0.1); };
+  const ann = phone(lobby, 'Ann'); run(0.5);
+  const gx = lobby.galaxy, team = gx.person(ann.token).team;
+  ann.say({ t: 'wing', do: 'found', name: 'Sky Talons', tag: 'SKYT' });
+  ann.say({ t: 'cmd', name: 'jump', args: [gx.gal.aeries[team]] }); run(0.5);
+  ann.say({ t: 'event', mode: 'rift', size: 5 });
+  const m = lobby.matches.find((x) => x.seats.has(ann.token)); assert.equal(m.mode, 'rift');
+  const pa = m.g.P(m.seats.get(ann.token).pid);
+  m.g.over = { why: 'test', winner: pa.team, rank: [] };
+  run(0.2);
+  assert.deepEqual(gx.wings.view(ann.token, team).mine.earned, ['shard'], 'won: a shard for her Wing');
+  assert.ok(ann.got.some((x) => x.t === 'chat' && x.to === 'wing' && /won a Rift Breach/.test(x.text)), 'the Wing hears of it');
+  run(0.2);
+  assert.equal(gx.wings.view(ann.token, team).mine.earned.length, 1, 'once');
+});
