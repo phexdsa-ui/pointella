@@ -1,9 +1,12 @@
-# Last Man Standing: Rift Breach (plan)
+# Last Man Standing: Rift Breach
 
-**Status: a plan for Phex to check. Nothing here is built yet.** A third mode
+**Status: being built (Phex: "proceed", 2026-12-20).** Step 1, the rules, is
+in (`games/lms/rift.js`, mode `'rift'` in `rules.js`, tested by
+`tests/test-lms-rift.html`); the view, the HUD's front strip, the Setup tab
+and the bots come next (below, "How it is built"). Until then the mode can't
+be picked in the game. A third mode
 beside Battle and Chill. Rules are marked **Phex** (Phex's words) or
-**choice** (made while planning, open: Phex has not confirmed them). Building
-waits for Phex's go.
+**choice** (made while planning, open: Phex has not confirmed them).
 
 Mock: [../mocks/lms/rift-breach.jpg](../mocks/lms/rift-breach.jpg) (the whole
 map (one draw: every match draws a new one, below), a landscape phone in play beside the rift, anchor and HQ states, the
@@ -317,15 +320,27 @@ is not quoted is a **choice**.
   up, goes back first for a lost anchor of a high level (the fast retake),
   and once the enemy HQ is breached sends everything there.
 
-## How it would be built (once Phex says go)
+## How it is built
 
-1. Rules: `games/lms/rift.js` (no DOM): the band and its lanes, ridges and
+1. **Built** (step 1). Rules: `games/lms/rift.js` (no DOM): the band and its lanes, ridges and
    rift (walls in the path grid), anchors and their rings, connecting and cut off, the
    capture tick, the HQ and its shield, the end. Hooks in `rules.js`:
    `mode: 'rift'` in `newGame`, two teams, the teleport check, the beaten
    mothership coming back, the end of the match. Randomness only from
    `g.rand`; anchors, HQs and the bank in `g.save` / `g.load`;
    `RULES_VERSION` up.
+   As built: `createGame({ mode: 'rift', teamSize, seed, rift: { lanes, noBridge, forks, look } })`
+   (the `rift` options only for tests and a later Setup); `g.rift` holds the map
+   (`g.rift.map`), the state (`g.rift.st`) and the checks (`canStart`, `cut`,
+   `level`, `live`, `tpWhy`, `tpTime`). Events: `anchorTaken`, `riftShot`,
+   `hqBreached`, `hqShielded`, `msBack`, `overtime`. **choice** while building:
+   the anchors of one outer column are each other's neighbours (the lanes meet
+   in the HQ section), so a lane without a bridge can still be taken from the
+   enemy's side; the rift's section for the +50% is between the two mid
+   columns, or any jump that crosses the rift; a teleport's way is the fleet's
+   path round the rocks. Not built yet: the mothership hit at both ends while
+   it travels (it stays at its start until it lands), and the half recharge
+   after a cancelled jump.
 2. View: `games/lms/rift-view.js`: the rift, the bridges, anchor rings with
    their filling dots, the HQ and its shield, the view flipped for the right
    team. HUD: the front strip and the gauges (`hud.js`, `HUD_PARTS`).
