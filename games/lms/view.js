@@ -362,7 +362,8 @@ export function createView(canvas, g, opts = {}) {
       ctx.font = `500 ${Math.max(10, Math.min(14, r * 0.42))}px Fredoka, system-ui`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'top';
       ctx.fillStyle = p.id === me ? C.ink : alpha(col, 0.9);
-      ctx.fillText(p.id === me ? 'You' : p.name, sx, sy + r * 1.6 + 2);
+      const tag = p.id === me ? '' : view.tagOf?.(p.id);   // a Wing's tag before the name (docs/lms/wings.md)
+      ctx.fillText(p.id === me ? 'You' : tag ? `[${tag}] ${p.name}` : p.name, sx, sy + r * 1.6 + 2);
     }
   }
 

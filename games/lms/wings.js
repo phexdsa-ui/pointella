@@ -22,7 +22,7 @@ export const WING = Object.freeze({
   applyMax: 20,       // waiting applications a Wing keeps
 });
 
-export const CREST_COLOURS = Object.freeze(['sky', 'mint', 'amber', 'coral', 'rose', 'lilac', 'peri', 'ink', 'gold']);
+export const CREST_COLOURS = Object.freeze(['sky', 'mint', 'amber', 'coral', 'rose', 'lilac', 'peri', 'ink', 'soft']);   // brand colours (ui/brand.js)
 export const CREST_SHAPES = Object.freeze(['disc', 'shield', 'hex']);
 
 // ---- the filter: slurs and insults, checked with look-alike letters folded ----

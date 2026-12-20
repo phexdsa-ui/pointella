@@ -184,6 +184,7 @@
     <button class="pt-disc me lms-arc" id="mePick" title="A picture from the phone"></button>
     <button class="pt-disc me lms-arc" id="meNoPic" title="No picture" hidden></button>
     <button class="pt-disc me lms-arc" id="meShare" title="Share the link"></button>
+    <button class="pt-disc me lms-arc" id="meWing" title="Your Wing: found one, join one, its people" hidden></button>
   </div>
   <input type="file" id="meFileCam" accept="image/*" capture="user" hidden><input type="file" id="meFile" accept="image/*" hidden>
   <button class="pt-disc av lms-arc" id="cam-full" title="Fullscreen"></button>
@@ -199,8 +200,8 @@
 <div id="asks"></div>
 <button id="chatBar" title="Open the chat" aria-live="polite">Chat</button>
 <div id="chat" hidden>
-  <div class="bar" role="tablist"><b class="title"><i class="ti" data-ic="chat"></i></b><span class="pt-tabs"><button class="pt-tab" role="tab" data-chat="team" data-ic="team"><span>Team</span></button><button class="pt-tab" role="tab" data-chat="match" data-ic="match"><span>Match</span></button></span><button class="pt-key" id="chatClose" title="Back to one line" aria-label="Back to one line" data-ic="more"></button></div>
-  <div class="lines team"></div><div class="lines match"></div>
+  <div class="bar" role="tablist"><b class="title"><i class="ti" data-ic="chat"></i></b><span class="pt-tabs"><button class="pt-tab" role="tab" data-chat="team" data-ic="team"><span>Team</span></button><button class="pt-tab" role="tab" data-chat="match" data-ic="match"><span>Match</span></button><button class="pt-tab" role="tab" data-chat="wing" data-ic="wing" hidden><span>Wing</span></button></span><button class="pt-key" id="chatClose" title="Back to one line" aria-label="Back to one line" data-ic="more"></button></div>
+  <div class="lines team"></div><div class="lines match"></div><div class="lines wing" hidden></div>
   <form><input maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="To your team" aria-label="Message to your team"><button class="pt-key main" title="Send" aria-label="Send" data-ic="say"></button></form>
 </div>
 </div>

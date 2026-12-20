@@ -156,6 +156,7 @@ nothing in the game uses the new drawings yet.
 | `people` | People here | dot, mint |  |  |
 | `mine` | Mine | team, ink | the Mine tab |  |
 | `team` | Team | dot, team | the Team tab |  |
+| `wing` | Wing | sky, ink | your Wing: the Wing page, the Wing tab |  |
 | `count` | Built | sky, dot, steel | how many |  |
 | `lanes` | Lanes | peri, ink, amber |  |  |
 | `orbit` | Orbit | peri, amber, sky |  |  |

@@ -67,9 +67,12 @@ the trophy ring, which tells its own story.
     folded: 0→o, 1→i, 3→e, 4→a, 5→s, @→a, $→s) is checked on the server
     before a name or tag is taken; a refused one says "Pick another".
   - **Report**: any player can report a Wing's name (⋯ on its card). Three
-    reports from different teams hide it as "Wing ####" until a steward
+    reports from different players outside the Wing (**choice** while
+    building: a Wing is in one team, so "different teams" became "not its
+    own members") hide it as "Wing N" with tag `[????]` until a steward
     picks a new one.
-  - **Changing**: once every 7 days; the old tag stays reserved for 7 days.
+  - **Changing**: once every 7 days (the first change after founding is
+    free, **choice**); the old tag stays reserved for 7 days.
   - Hall system names stay generated (**Phex** earlier: no player names on
     systems): a hall on the map is shown by its tag, `[EMBR] hall`, and the
     Wing name is on its card.
@@ -235,10 +238,18 @@ it came from (`p.found[kind]`); they are carried on a jump.
 
 ## How it is built (steps, after Phex's go)
 
-1. **Wings**: server `gx.wings` (found, join, roles, bank, points), messages
-   in `sync.js` (its second number goes up), crest drawing in
-   `games/lms/crest.js`, the Wing chat tab, badges. Tests:
-   `server/test/wings.test.js`, `tests/test-lms-wings.html`.
+1. **Wings** (**built**): shared rules `games/lms/wings.js` (name, tag and
+   filter, crest grid, points, level, tier), server `server/lms/wings.js`
+   (`gx.wings`: found, apply, accept, decline, leave, kick, steward, rename,
+   crest, report; kept in the galaxy copy), lobby message `wing` (`sync.js`
+   second number 17), Wing chat to members in any system, tags in chat and
+   over motherships (`[TAG] name`), crest drawing `games/lms/crest.js`, the
+   Wing page `games/lms/wing-view.js` (the wing disc in the 👤 ring: Mine,
+   Team, Edit tabs; icons and numbers). Points counted so far: system found
+   and structure built; the others start when what earns them exists.
+   **Not yet**: the Wing bank (moves to step 3: putting resources in is a
+   rules command, and it is only spent on the hall), the crest badge beside
+   names. Tests: `server/test/wings.test.js`, `tests/test-lms-wings.html`.
 2. **The hall model and editor**, offline first (`?hall`):
    `games/lms/hall-art.js` (`hallModel(recipe)`, hearts, frames, works,
    trophies, sky; from the mock's models), `games/lms/hall-view.js` (the
@@ -255,7 +266,14 @@ it came from (`p.found[kind]`); they are carried on a jump.
    with the player (`carry`, server people). Tests:
    `tests/test-lms-treasure.html` (odds, theme, dust, refused outside the
    hall, stops on leaving, tap to analyse).
-5. **Trophies** wired to what earns them (prize held needs step 4b battles,
+5. **The event board in the Aerie** (**Phex** asked: "you think the wing
+   system eould be a good place to have a central join the event view?"):
+   one of the Aerie's build plates becomes a board of what's on now or soon
+   (Rift Breach matches, battle rounds, later the vault). Join alone or with
+   your Wing as a group; Wing members land on the same side, and the board
+   shows the Wing points each event gives (**choice**: the Aerie, not one
+   Wing's hall, because every team member passes through it). Needs step 3.
+6. **Trophies** wired to what earns them (prize held needs step 4b battles,
    the vault needs 4c, Rift Breach needs its online step).
 
 ## Open questions for Phex
