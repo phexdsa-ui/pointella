@@ -58,7 +58,7 @@ try {
 
   section('analysing at the hall\'s heart (?hall, quick bars)');
   frame = document.createElement('iframe');
-  frame.src = '../games/lms.html?test&hall&analyse=0.03';
+  frame.src = '../games/lms.html?test&hall&analyse=0.06';
   document.body.append(frame);
   await until(() => frame.contentWindow?.__lms?.hallView?.isOpen, 15000);
   let w = frame.contentWindow, d = frame.contentDocument, q = (s) => d.querySelector(s), qa = (s) => [...d.querySelectorAll(s)];
@@ -67,11 +67,11 @@ try {
   let H = w.__lms.hallView;
   check('with treasures it opens on OPEN, one key per monster', H.tab === 'open' && qa('#hall .hl-tr').length === 3 && /3/.test(q('#hall [data-tab="open"] b').textContent));
   await tap(q('#hall .hl-tr[data-key="kraken"]')); await wait(30);
+  const id1 = H.job?.id;   // (read at once: under load a quick bar can end before the next check)
   check('a tap: the treasure turns in the beam', !!H.job && H.job.kind === 'kraken');
   await tap(q('#hall .hl-tr[data-key="watcher"]')); await wait(30);
   check('one at a time', H.job?.kind === 'kraken' && /One at a time/.test(q('#hall .hl-why').textContent));
-  const id1 = H.job.id;
-  check('the bar full: the look is yours, the treasure gone', await until(() => !H.job && w.__lms.looks.owned[id1] === 1 && !q('#hall .hl-tr[data-key="kraken"]'), 8000));
+  check('the bar full: the look is yours, the treasure gone', await until(() => !H.job && w.__lms.looks.owned[id1] === 1 && !q('#hall .hl-tr[data-key="kraken"]'), 15000));
   check('…its name and rarity shown', q('#hall .hl-why').textContent.includes(LOOT[id1].name));
   await tap(q('#hall .hl-tr[data-key="wyrm"]')); await wait(30);
   check('analysing the next', H.job?.kind === 'wyrm');

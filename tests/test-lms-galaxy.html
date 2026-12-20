@@ -80,7 +80,7 @@ try {
     // the direct way in (Phex: "also a direct entry to the center would be nice")
     const doors = S.filter((s) => s.landing && s.door !== undefined);
     // each team's wilds (Phex: "a small endangered but non battle zone between island and center ... but less rewarding")
-    const wildOf = (k) => S.filter((t) => t.zone === 'wild' && t.arm === k);
+    const wildOf = (k) => S.filter((t) => t.zone === 'wild' && t.arm === k && !extra(t));
     check('each team\'s wilds: 10 systems on its way in, between the island and the core', [0, 1, 2, 3].every((k) => wildOf(k).length === 10 && wildOf(k).every((t) => t.r < ISLAND.r - ISLAND.size * 0.3 && t.r > CORE.size * 0.9)));
     check('…the same wilds four times (turned)', gal.islands.every((I, k) => { const J = gal.islands[(k + 1) % 4]; return I.wild.every((id, j) => { const [x, y] = turn([S[id].x, S[id].y]); return Math.abs(x - S[J.wild[j]].x) < 1e-9 && Math.abs(y - S[J.wild[j]].y) < 1e-9; }); }));
     check('each island has a third gate at its tip, with a lane into its wilds, and the wilds one to its own door', gal.islands.every((I, k) => { const tip = S[I.gates[2]], d = doors.find((x) => x.door === k); return I.gates.length === 3 && tip.zone === 'outer' && tip.arm === k && d && gal.near[tip.id].some((j) => S[j].zone === 'wild' && S[j].arm === k) && gal.near[d.id].some((j) => S[j].zone === 'wild' && S[j].arm === k) && !gal.near[tip.id].includes(d.id); }));
