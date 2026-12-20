@@ -83,7 +83,7 @@ export function teamEvent(g, me, e) {
     case 'begin': case 'over': case 'monsterBack': return false;
     case 'msDown': return e.team === team || g.P(e.by)?.team === team;
     case 'monsterDown': return e.who ? true : e.team === team;
-    case 'seatIn': case 'seatOut': return g.mode === 'chill';
+    case 'seatIn': case 'seatOut': return g.mode === 'chill' && !g.P(e.pid)?.merc;   // a merc's seat comes and goes without a line
     default: return true;   // eventLine keeps only yours and your team's of the rest
   }
 }

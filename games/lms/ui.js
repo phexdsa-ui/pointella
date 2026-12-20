@@ -41,6 +41,7 @@ import { createGalaxyView } from './galaxy-view.js';
 import { createBuiltView } from './built-view.js';
 import { createPlanetCard, bodyAt } from './planet-card.js';
 import { createWingView } from './wing-view.js';
+import { createMercView } from './merc-view.js';
 import { createHallView } from './hall-view.js';
 import { packRecipe, unpackRecipe } from './hall.js';
 import { createHangarView } from './hangar-view.js';
@@ -138,7 +139,7 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
 const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-built': 'built', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meTester: 'tester', homeAll: 'home', boostAll: 'boost', all: 'all' };
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-built': 'built', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meTester: 'tester', meMerc: 'merc', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 dotIcon($('brk'), 'breaker');
 dotIcons(document);   // tabs, keys and icons in the menu's texts (data-ic)
@@ -1036,6 +1037,7 @@ function builtToggle(on = !builtView.isOpen) {
   if (on && galView?.isOpen) $('cam-galaxy')?.click();
   if (on && watchView.isOn) { watchStop(); on = false; }   // 🏗 while watching: back to your own system
   if (on && wingView.isOpen) wingView.close();
+  if (on && mercView.isOpen) mercView.close();
   if (on) { builtView.open(); builtPlace(); } else builtView.close();
   $('cam-built').classList.toggle('on', on); $('cam-built').setAttribute('aria-pressed', String(on));
 }
@@ -1074,8 +1076,45 @@ function wingPlace() {
   wingView.place({ left: Math.round(cams.right + 8), top: Math.round(top), right: 8, bottom: Math.round(bottom) });
 }
 addEventListener('resize', wingPlace);
+// mercs (docs/lms/mercs.md): your rented crews, a mission each; the page in the map's place, like the Wing page
+// what a mission goes for, from where you are (choice: no picking on the map yet: the nearest or your own)
+function mercTarget(mission) {
+  const G = g, p = G?.P(ME);
+  if (!G?.merc || !p) return { why: 'only in a chill world' };
+  if (G.war?.zone) return { why: 'mercs stay out of battle zones and the core' };
+  const mine = G.fleets.find((f) => f.owner === ME && f.state === 'monster' && G.M(f.mon)?.alive);
+  if (mission === 'hunt') {
+    if (mine) return { target: { kind: 'monster', id: mine.mon } };
+    const mo = G.monsters.filter((m) => m.alive).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    return mo ? { target: { kind: 'monster', id: mo.id } } : { why: 'no monster here now' };
+  }
+  if (mission === 'guard') {
+    const st = (G.structs ?? []).find((s) => s.kind === 'station' && s.team === p.team && s.built);
+    return { target: st ? { kind: 'struct', id: st.id } : { kind: 'point', x: p.x, y: p.y } };
+  }
+  if (mission === 'escort') return { target: { kind: 'me' } };
+  if (mission === 'raid') return G.pirates?.length ? { target: null } : { why: 'no raid here now' };
+  if (mission === 'aid') return mine || G.battles.some((b) => b.ms === ME) ? { target: null } : { why: 'you are in no fight' };
+  return { why: 'no such mission' };
+}
+const mercView = createMercView({ before: $('hud'), game: () => g, me: () => ME, targetFor: mercTarget, hint });
+function mercPlace() {
+  if (!mercView.isOpen) return;
+  const cams = $('cams').getBoundingClientRect(), av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
+  const top = Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom) + 10, bottom = bar.height ? innerHeight - bar.top + 8 : 12;
+  // clear of the fleets at the right and the skill discs at the bottom too (they stay usable while it is open)
+  const side = $('side').getBoundingClientRect(), sk = $('skills').getBoundingClientRect();
+  // and clear of the discs on the minimap's arc that reach down into its height
+  const arcLeft = Math.min(side.width ? side.left : innerWidth, ...[...document.querySelectorAll('#sideTop .pt-disc')].map((b) => b.getBoundingClientRect()).filter((r) => r.width && r.bottom > top).map((r) => r.left));
+  const right = innerWidth - arcLeft + 8, low = sk.height ? Math.max(bottom, innerHeight - sk.top + 8) : bottom;
+  mercView.place({ left: Math.round(cams.right + 8), top: Math.round(top), right: Math.round(right), bottom: Math.round(low) });
+}
+addEventListener('resize', mercPlace);
+function mercToggle(on = !mercView.isOpen) {
+  if (on) { if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (galView?.isOpen) $('cam-galaxy')?.click(); mercView.open(); mercPlace(); } else mercView.close();
+}
 function wingToggle(on = !wingView.isOpen) {
-  if (on) { if (builtView.isOpen) builtToggle(false); if (galView?.isOpen) $('cam-galaxy')?.click(); wingView.open(); wingPlace(); } else wingView.close();
+  if (on) { if (builtView.isOpen) builtToggle(false); if (mercView.isOpen) mercView.close(); if (galView?.isOpen) $('cam-galaxy')?.click(); wingView.open(); wingPlace(); } else wingView.close();
 }
 addEventListener('resize', () => requestAnimationFrame(builtPlace));
 $('cam-home').addEventListener('click', () => focusHome());   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
@@ -1574,7 +1613,7 @@ window.addEventListener('pagehide', () => conn?.close());
 // back to a game of your own behind the menu
 function leaveMatch() {
   closeMenu();
-  wingView.close();
+  wingView.close(); mercView.close();
   net = null; running = false; ended = false;
   newGame((Math.random() * 1e9) | 0, true, ownSize);
   showNet(); showTab('online');
@@ -1666,12 +1705,16 @@ function openProfile() {
   sh.title = g.mode === 'chill' ? 'Share the link: friends come straight into the chill world' : g.mode === 'rift' ? `Share the link: friends come straight into a Rift Breach match of ${g.teamSize} a team` : `Share the link: friends come straight into an online match of ${matchSize(teamSize)} a team`;
   sh.hidden = !SERVER && !TEST;   // a link into the chill world needs the server, but tests see it too
   $('meWing').hidden = !(net?.sys != null && typeof net?.wing === 'function');   // Wings live in the galaxy online
+  $('meMerc').hidden = !g?.merc;   // mercs: chill worlds
   $('meRing').hidden = false; $('meName').hidden = false; $('avatar').classList.add('edit');
   placeMe();
 }
 function placeMe() {   // the shown discs spread evenly on the arc under and right of the frame
   const shown = [...$('meRing').children].filter((b) => !b.hidden), A0 = -40, A1 = -100;   // below the name field
-  shown.forEach((b, i) => b.style.setProperty('--a', `${shown.length < 2 ? (A0 + A1) / 2 : A0 + (A1 - A0) * i / (shown.length - 1)}deg`));
+  // three fit on the arc apart; more (tester, Wing, merc) go on a second arc further out, in its middle
+  const inner = shown.slice(0, 3), outer = shown.slice(3);
+  inner.forEach((b, i) => { b.style.removeProperty('--d'); b.style.setProperty('--a', `${inner.length < 2 ? (A0 + A1) / 2 : A0 + (A1 - A0) * i / (inner.length - 1)}deg`); });
+  outer.forEach((b, i) => { b.style.setProperty('--d', 'calc(var(--av) / 2 + 168px)'); b.style.setProperty('--a', `${(A0 + A1) / 2 + (i - (outer.length - 1) / 2) * 17}deg`); });
 }
 function closeProfile(keep = true) {
   if (!meOpen()) return;
@@ -1712,6 +1755,7 @@ function takePicture(file) {
 }
 $('mePhoto').addEventListener('click', () => $('meFileCam').click());
 $('meWing').addEventListener('click', () => { closeProfile(); wingToggle(true); });
+$('meMerc').addEventListener('click', () => { closeProfile(); mercToggle(true); });
 $('mePick').addEventListener('click', () => $('meFile').click());
 for (const id of ['meFileCam', 'meFile']) $(id).addEventListener('change', (e) => { takePicture(e.target.files?.[0]); e.target.value = ''; });
 $('meNoPic').addEventListener('click', () => { try { localStorage.removeItem(PIC_KEY); } catch { /* private mode */ } showAvatar(); });
@@ -1832,7 +1876,7 @@ if (q.has('galaxy')) {
   const galToggle = (on) => { b.classList.toggle('on', on); dotIcon(b, on ? 'system' : 'galaxy');
     b.title = on ? 'Back to your system' : 'The galaxy: 440 systems, four islands'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(on)); };
   // the minimap hides on the galaxy map (Phex: "the minimap makes no sense in the galaxy view"); the side board takes its corner
-  const openGal = () => { if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (watchView.isOn) watchStop(); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); };
+  const openGal = () => { if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); if (watchView.isOn) watchStop(); galView.open(galHere >= 0 ? galHere : galView.home); document.body.dataset.galaxy = ''; $('minimap').style.visibility = 'hidden'; galButtons(); galToggle(true); };
   const closeGal = () => { galView.close(); delete document.body.dataset.galaxy; $('minimap').style.visibility = ''; galToggle(false); };
   b.addEventListener('click', () => (galView.isOpen ? closeGal() : openGal()));
   $('gk-home').addEventListener('click', () => galView.goHome());
@@ -1846,13 +1890,13 @@ if (q.has('galaxy')) {
       if (shut.length) { hint(shutWhy(shut[0]), 4000); return; }
       const r = g.jump(ME, s.id); if (!r.ok) { hint(r.why, 3000); return; } closeGal(); hint(`Jumping to ${s.name}…`, 3000); return; }
     galHere = s.id; closeGal(); newGame(s.seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: s.id, explore: true } }); $('start').hidden = true; g.begin(); running = true; updateTop(); updateSkills();
-    hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.zone === 'core' ? 'in the core' : s.zone === 'inner' ? 'a battle zone' : s.zone === 'wild' ? `${TEAMS[s.arm]?.name ?? 'a team'}'s wilds` : `${TEAMS[s.arm]?.name ?? 'an'} island`}`); };
+    hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.aerie != null ? `${TEAMS[s.aerie]?.name ?? 'a team'}'s Aerie, the Merc dock` : s.zone === 'core' ? 'in the core' : s.zone === 'inner' ? 'a battle zone' : s.zone === 'wild' ? `${TEAMS[s.arm]?.name ?? 'a team'}'s wilds` : `${TEAMS[s.arm]?.name ?? 'an'} island`}`); };
   // online: you are where the server says (onStart), seen from your own arm
   galaxyIn = (n) => {
     if (n.gal.seed !== galaxy.seed) hint(`The server plays galaxy ${n.gal.seed}, this page shows ${galaxy.seed}`, 4000);
     galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galView.setKnown(n.found); galView.setOpened(n.opened); galView.setWar(n.war); galHere = n.sys;
     if (galView.isOpen) closeGal();
-    const s = galaxy.systems[n.sys]; if (s) hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.zone === 'core' ? 'in the core' : (/^[aeiou]/.test(s.zone) ? 'an ' : 'a ') + s.zone + ' system'}`, 3000);
+    const s = galaxy.systems[n.sys]; if (s) hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.aerie != null ? 'the Aerie, the Merc dock' : s.zone === 'core' ? 'in the core' : (/^[aeiou]/.test(s.zone) ? 'an ' : 'a ') + s.zone + ' system'}`, 3000);
   };
   // the connection, quietly (Phex: a pill "Can't reach the server" every 2 s "needs a better solution"): while it
   // waits a dotted amber ring turns round 🌌 and the galaxy map says how long; you play your home offline meanwhile
@@ -1907,7 +1951,7 @@ showTester();
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, wingView, wingToggle, hallView, hallOpen, hangarView, get looks() { return looks; }, get miniGame() { return miniGame; },
+  window.__lms = { gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get looks() { return looks; }, get miniGame() { return miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

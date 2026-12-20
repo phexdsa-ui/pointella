@@ -43,6 +43,7 @@ import { ruinsOf } from './ancients.js';
 import { createWar, prizeBoost } from './war.js';
 import { planOf } from './system-plan.js';
 import { RIFT, riftMap, riftSize, riftPlayers, createRift } from './rift.js';
+import { createMercs } from './mercs.js';
 
 export const TYPES = Object.freeze({
   dart: Object.freeze({ id: 'dart', name: 'Darts', icon: '➶', speed: 150, atk: 1.0, hp: 3, value: 1, beats: 'lance',
@@ -86,7 +87,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 25;
+export const RULES_VERSION = 27;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -431,6 +432,8 @@ export function createGame(opts = {}) {
   g.wardenWins = [];   // [{ T, teams }] each time a Warden went down
   // step 4b (war.js): people fight in the battle zones and the core; a prize system is taken by a team alone there;
   // g.mineBoost[team]: the mining a team's prizes give (the server sets it with g.prizes, for every copy at once)
+  // the Aerie (galaxy layout 5): the team whose Merc dock is here, else null (mercs.js rents only there)
+  g.dock = galSys?.aerie ?? null;
   g.war = chill && opts.galaxy ? createWar(g, { system: galSys, ev, holder: opts.galaxy.prizeHolder ?? -1 }) : null;
   g.mineBoost = [1, 1, 1, 1];
   if (g.gate === 'warden') {
@@ -456,6 +459,8 @@ export function createGame(opts = {}) {
     g.eco = createEconomy(g, { sys, rand, newId: () => nextId++, ev, play });
     g.bld = createBuilder(g, { sys, R, newId: () => nextId++, ev, yes: (e) => yes(e), no: (w) => no(w) });
     g.pir = createPirates(g, { R, rand, newId: () => nextId++, ev, TYPES, RULES, play });
+    // mercs (mercs.js): crews rented at the Aerie and called for missions
+    g.merc = createMercs(g, { ev, yes: (e) => yes(e), no: (w) => no(w), RULES, TYPES, R });
     ride(0);
   }
 
@@ -503,7 +508,7 @@ export function createGame(opts = {}) {
   g.seat = (pid, name, carry) => {
     const p = P(pid);
     if (!chill || !p) return no('not a chill seat');
-    p.away = false; if (name) p.name = name;
+    p.away = false; p.merc = null; if (name) p.name = name;
     // whoever sat here before: their collection goes, and no ships have piled up while it was empty
     p.treasures = 0; p.found = {}; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
     p.hull = RULES.hull; p.defeated = false; p.lastStand = 'none';   // a seat left by a beaten mothership (war.js) is whole again
@@ -519,9 +524,10 @@ export function createGame(opts = {}) {
   // team: on that team (the galaxy keeps you on your arm's team), else the one with the fewest
   g.addSeat = (want) => {
     if (!chill) return no('only the chill world grows');
-    const n = TEAMS.map((t) => g.players.filter((p) => p.team === t.id).length), team = TEAMS.some((t) => t.id === want) ? want : n.indexOf(Math.min(...n)), i = g.players.length;
+    const n = TEAMS.map((t) => g.players.filter((p) => p.team === t.id && !p.merc).length), team = TEAMS.some((t) => t.id === want) ? want : n.indexOf(Math.min(...n)), i = g.players.length;
     const at = openSpot(900, R - 400, (x, y, k) => g.players.every((q) => Math.hypot(q.x - x, q.y - y) > (k < 400 ? RULES.spawnGap / 2 : RULES.spawnGap / 4)));
     const p = addPlayer({ team, away: true, name: `${TEAMS[team].name} ${n[team] + 1}` }, i, at);
+    for (const f of p.fleets) fleetById.set(f.id, f);   // a grown seat's fleets answer commands too
     p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
     g.eco?.reset(p);
     dockAll(p);
@@ -1306,7 +1312,7 @@ export function createGame(opts = {}) {
         const p = P(m.by);
         if (chill) {
           // no points: everyone who fought it gets its treasure for their collection
-          const who = [...new Set(units.map((u) => u.owner))];
+          const who = [...new Set(units.map((u) => g.merc ? g.merc.ownerOf(P(u.owner)) : u.owner))];   // a merc's share is its renter's
           for (const id of who) { const q = P(id); q.treasures++; q.found[m.kind] = (q.found[m.kind] ?? 0) + 1; }
           if (m.warden) g.wardenWins.push({ T: g.T, teams: [...new Set(who.map((id) => P(id).team))].sort() });
           ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: 0, who, x: m.x, y: m.y, ...(m.warden && { warden: true }) });
@@ -1361,6 +1367,7 @@ export function createGame(opts = {}) {
     g.eco?.tick(dt);
     g.bld?.tick(dt);
     g.pir?.tick(dt);
+    g.merc?.tick(dt);
     for (const f of g.fleets) move(f, dt);
     for (const f of g.fleets) {
       if (f.retreat <= 0) continue;
@@ -1425,6 +1432,7 @@ export function createGame(opts = {}) {
     wardenWins: g.wardenWins.map((w) => ({ T: w.T, teams: [...w.teams] })),
     ...(g.war && { war: g.war.save(), mineBoost: [...g.mineBoost] }),
     ...(rm && { rift: g.rift.save(), gameS: g.gameS }),
+    ...(g.merc && { mercs: g.merc.save() }),
   });
   g.load = (s) => {
     g.T = s.T; g.over = s.over; g.phase = s.phase; nextId = s.nextId; rand.load(s.rand);
@@ -1445,6 +1453,8 @@ export function createGame(opts = {}) {
     if (g.war) { g.war.load(s.war); g.mineBoost = s.mineBoost ? [...s.mineBoost] : [1, 1, 1, 1]; }
     s.players.forEach((p, i) => { g.players[i].comeback = p.comeback ? p.comeback.map((c) => [...c]) : g.players[i].comeback && []; });
     if (rm && s.rift) { g.rift.load(s.rift); g.gameS = s.gameS; }
+    if (g.merc) g.merc.load(s.mercs);
+    fleetById.clear(); for (const f of g.fleets) fleetById.set(f.id, f);   // a world that grew, ids from the save
     if (sys) { beltAt = -1; ride(g.T); beltMoved(false); }   // the system from the clock
   };
 

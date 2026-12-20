@@ -212,6 +212,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
       drawSystem(s, x, y, r, R, c, t); layer = 2;
       const hr = Math.max(8 + 2 * big, R * 0.98), pr = Math.max(13 + 2 * big, R * 1.08);
       if (s.home != null) { const tc = TEAMS[s.home].color; for (let i = 0, n = Math.round(12 + hr / 4); i < n; i++) { const a = i / n * TAU - t * 0.4; dot(x + Math.cos(a) * hr, y + Math.sin(a) * hr, s.id === home ? 1.8 : 1.2, tc, s.id === home ? 1 : 0.6); } }
+      // the Aerie (layout 5): a great ring station, two slow rings of the face's blue, wider than a home's (choice)
+      if (s.aerie != null) for (const [rr, sz, sp] of [[hr * 1.25, 1.5, 0.15], [hr * 0.8, 1.1, -0.25]]) for (let i = 0, n = Math.round(14 + rr / 3); i < n; i++) { const a = i / n * TAU + t * sp; dot(x + Math.cos(a) * rr, y + Math.sin(a) * rr, sz, i % 4 ? C.dot : TEAMS[s.aerie].color, s.aerie === team ? 1 : 0.5); }
       if (s.id === picked) for (let i = 0, n = Math.round(16 + pr / 4); i < n; i++) { const a = i / n * TAU + t * 0.6; dot(x + Math.cos(a) * pr, y + Math.sin(a) * pr, 1.6, C.dot, 1); } }
     flush();
     cx.globalAlpha = 1; cx.font = `400 ${12}px ${BRAND.font.text}`; cx.textAlign = 'center';
@@ -258,6 +260,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     if (picked === here) put(stats, cell(picked === home ? 'home' : 'me', '', C['mood-mint'], lanesFromHome(picked)));
     else put(stats, cell('send', String(gal.path(here, picked).length - 1), C['dot-soft'], lanesFromHome(picked)));
     if (picked === home && picked !== here) put(stats, cell('home', '', TEAMS[team].color, 'Your home'));
+    if (s.aerie === team) put(stats, cell('merc', '', C.dot, 'Your Aerie: rent mercs at its Merc dock'));
     if (s.arm >= 0 && s.arm !== team) put(stats, cell('gate', '', TEAMS[s.arm].color, `${TEAMS[s.arm].name}'s island: no jumping in, meet them in a battle zone`, 'nope'));
     // step 4b (war.js): where people fight, who holds a prize
     if (s.zone === 'inner' || s.zone === 'core') put(stats, cell('attack', '', C['mood-coral'], s.zone === 'core' ? 'Battles between teams: ships lost here are gone for good' : 'Battles between teams: ships lost here come home in 10 minutes'));
@@ -267,7 +270,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     const pn = people.get(picked) ?? 0; if (pn) put(stats, cell('group', String(pn), C['mood-mint'], `${pn} ${pn === 1 ? 'player' : 'players'} here`));
     if (p) {   // what its zone and special do (zones.js): monsters, pirates, the deposits it adds
       const more = p.monN > 1 ? ` +${Math.round(p.monN * 100 - 100)}%` : '';
-      put(stats, cell('monster', `×${p.monHp}${more}`, C['mood-coral'], `Monsters ${p.monHp}x as tough${more ? `, ${more.trim()} more of them` : ''}`));
+      put(stats, p.monN ? cell('monster', `×${p.monHp}${more}`, C['mood-coral'], `Monsters ${p.monHp}x as tough${more ? `, ${more.trim()} more of them` : ''}`)
+        : cell('monster', '', C['ink-muted'], 'Calm: no monsters', 'nope'));   // the Aerie
       put(stats, p.pirates ? cell('pirates', `×${p.pirates}${p.raidN ? ` +${p.raidN}` : ''}`, C['mood-rose'], `Pirates raid ${p.pirates}x as often${p.raidN ? `, ${p.raidN} more in each raid` : ''}`)
         : cell('pirates', '', C['ink-muted'], 'Safe: no pirates', 'nope'));
       for (const [k, n] of Object.entries(p.deposits)) put(stats, cell(k, `+${n}`, RES_COLOUR[k], `${n} more ${k} deposit${n > 1 ? 's' : ''}`));
@@ -355,7 +359,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   const lineY = () => Math.max(70, H * 0.2, ver ? verY() + 22 : 0);
   // one short line: star, zone, special (the layout is in the preview; the rest are pictures)
   const place = (s) => (s.arm >= 0 ? (s.zone === 'wild' ? `${TEAMS[s.arm].name} wilds` : `${TEAMS[s.arm].name} island`) : ZONE_NAME[s.zone]);
-  const about = (s) => !isKnown(s.id) ? `${place(s)} · not found yet` : s.heart ? 'The middle of the galaxy' : [STARS[s.star].name, place(s), s.special && SPECIALS[s.special].name, s.landing && 'Landing', s.prize && 'Prize'].filter(Boolean).join(' · ');
+  const about = (s) => !isKnown(s.id) ? `${place(s)} · not found yet` : s.heart ? 'The middle of the galaxy' : s.aerie != null ? `${TEAMS[s.aerie].name} Aerie · the Merc dock` : [STARS[s.star].name, place(s), s.special && SPECIALS[s.special].name, s.landing && 'Landing', s.prize && 'Prize'].filter(Boolean).join(' · ');
   const lanesFromHome = (i) => (i === here ? (i === home ? 'Your home' : 'You are here') : here === home ? `${gal.path(home, i).length - 1} lanes from home` : `${gal.path(here, i).length - 1} lanes from here`);
   function pick(i) { picked = i; route = null; onPick?.(i); }
   // input: drag to pan, pinch or wheel to zoom, tap to pick

@@ -22,14 +22,15 @@
 //   gal.islands[k]                  { ids, gates: [towards battle zone k, towards battle zone k - 1, the tip: the direct way in], wild }
 //                                   wild: the ids of the team's wilds (zone 'wild', arm k), between its tip and its door
 //   gal.shapes                      { island, front, core, wild }: the lumpy outlines (shapeAt), the map draws the borders along them
+//   gal.aeries[team]                each team's Aerie: one lane south of its home (beyond it, away from the middle), zone 'rim', aerie: team
 //
 // Positions are in galaxy units: the edge is 1. Only + x / and sqrt are used (and sin, cos
 // from system.js, made of + and x): the same bits on the server's Node and on a phone.
 
 import { sin, cos, TAU } from './system.js';
 
-export const LAYOUT = 4;   // 1: four spiral arms (PR 206), 2: four islands and a battle ring, 3: the same, scattered, with a direct way in,
-                           // 4: and each team's wilds on its way in
+export const LAYOUT = 5;   // 1: four spiral arms (PR 206), 2: four islands and a battle ring, 3: the same, scattered, with a direct way in,
+                           // 4: and each team's wilds on its way in, 5: and each team's Aerie behind its home (ids 0..439 as in 4)
 
 // The zones (choice, Phex: "yes" to the numbers, 2026-12-17; their places since the islands)
 export const ZONES = Object.freeze([
@@ -48,7 +49,11 @@ export const BARRIERS = Object.freeze([
   { id: 'rift', name: 'Gravity rift', between: ['inner', 'core'] },
 ]);
 export const ARMS = 4;   // teams: one island each
-export const SIZE = ZONES.reduce((n, z) => n + z.n, 0);   // 440
+// the Aerie (docs/lms/wings.md, Phex: "blue a huge system intended for more in the future"): one a team, "south" of
+// its home: one lane, beyond it, away from the middle (choice: out = how far past home). Mercs bring it in
+// (docs/lms/mercs.md, Phex's card "Mercs bring the Aerie"): its first build plate is the Merc dock.
+export const AERIE = Object.freeze({ out: 0.065, name: 'The Aerie', star: 'blue', layout: 'lonely' });
+export const SIZE = ZONES.reduce((n, z) => n + z.n, 0) + ARMS;   // 440 + 4 Aeries
 // where things lie (choice): island centres on the diagonals, battle zones between them, the core in the middle.
 // size: the farthest a system lies from the centre; the shapes (gal.shapes) are lumpy and thin out at the edge
 // (Phex: "the circles look dumb. a bit of a natural scattering")
@@ -284,10 +289,17 @@ export function buildGalaxy(seed = 1) {
     fronts.push(ids);
   }
   for (const s of systems) { s.name ??= nameOf(rand, used); s.seed = 1 + Math.floor(rand() * 2147483646); }
+  // the Aeries last (layout 5): the 440 before keep their ids, names and seeds from layout 4
+  const aeries = [];
+  for (let k = 0; k < ARMS; k++) {
+    const h = systems[homes[k]], [cx0, cy0] = islandAt(k), ux = h.x - cx0, uy = h.y - cy0, l = Math.sqrt(ux * ux + uy * uy);
+    const s = add({ x: h.x + ux / l * AERIE.out, y: h.y + uy / l * AERIE.out, zone: 'rim', arm: k, aerie: k, name: AERIE.name, star: AERIE.star, layout: AERIE.layout, special: null });
+    s.seed = 1 + Math.floor(rand() * 2147483646); lane(h.id, s.id); aeries.push(s.id);
+  }
   lanes.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
   const near = systems.map(() => []); for (const [i, j] of lanes) { near[i].push(j); near[j].push(i); }
   const path = (a, b) => { const from = new Map([[a, -1]]), q = [a];
     while (q.length) { const i = q.shift(); if (i === b) { const p = []; for (let k = b; k !== -1; k = from.get(k)) p.unshift(k); return p; } for (const j of near[i]) if (!from.has(j)) { from.set(j, i); q.push(j); } }
     return null; };
-  return { seed, layout: LAYOUT, systems, lanes, near, homes, path, islands, fronts, shapes };
+  return { seed, layout: LAYOUT, systems, lanes, near, homes, path, islands, fronts, shapes, aeries };
 }

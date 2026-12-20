@@ -57,6 +57,7 @@ export function createPirates(g, { R, rand, newId, ev, TYPES, RULES, play = null
   }
   function down(p, by) {
     g.pirates.splice(g.pirates.indexOf(p), 1);
+    if (by && g.merc?.isMerc(by)) by = g.P(by.merc.owner);   // a merc's loot is its renter's
     if (by) g.eco.earn(by, 'ore', PIRATE.loot);
     ev({ type: 'pirateDown', id: p.id, pid: by?.id ?? null, loot: by ? PIRATE.loot : 0, x: p.x, y: p.y });
   }

@@ -43,7 +43,7 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
   const records = new Map();   // system id -> { at, ...systemRecord }
   const people = new Map();    // token -> { team, sys, carry }
   // discovery (step 2, choice: per team, Phex's scout plan "reveals systems for team"): team -> Map system -> who found it
-  const found = TEAMS.map((t) => new Map([[gal.homes[t.id], null]]));
+  const found = TEAMS.map((t) => new Map([[gal.homes[t.id], null], ...(gal.aeries ? [[gal.aeries[t.id], null]] : [])]));   // home and its Aerie known from the start
   const prizes = new Map(), war = TEAMS.map(() => 0);   // sys -> the team that holds it; each team's war score (step 4b)
   // the walls each team has opened: team -> Map wall -> who opened it (Phex: openings count for newcomers)
   const opened = TEAMS.map(() => new Map());
