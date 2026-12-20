@@ -22,6 +22,7 @@
 //   gx.openOf(team)            the walls open for that team
 //   gx.shut(team, from, to)    the walls a jump would go through that are shut for that team ([] while exploring)
 //   gx.builder(sys, sid, token)  who built a structure (the 🏗 page's Mine across systems, docs/lms/built.md)
+//   gx.seatFor(sys, token, g)    the seat that built that person's structures there: theirs again when it wakes
 //   gx.builtOf(team, token, matches, sys)  the 🏗 page: the team's systems with something built, and system sys's structures
 
 import { buildGalaxy } from '../../games/lms/galaxy.js';
@@ -84,6 +85,25 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
     },
     record: (id) => records.get(id) ?? null,
     builders,
+    // the seats whose structures other people built in system sys
+    seatsOfOthers(sys, token, g) {
+      const out = new Set();
+      for (const [key, t] of builders) {
+        if (t === token || !key.startsWith(`${sys}:`)) continue;
+        const st = g.structs.find((x) => x.id === Number(key.slice(key.indexOf(':') + 1)));
+        if (st) out.add(st.owner);
+      }
+      return out;
+    },
+    // the seat that built this token's structures in system sys (g: that system's game), else null
+    seatFor(sys, token, g) {
+      for (const [key, t] of builders) {
+        if (t !== token || !key.startsWith(`${sys}:`)) continue;
+        const st = g.structs.find((x) => x.id === Number(key.slice(key.indexOf(':') + 1)));
+        if (st) return st.owner;
+      }
+      return null;
+    },
     builder(sys, sid, token) { if (Number.isInteger(sys) && Number.isInteger(sid) && typeof token === 'string') builders.set(`${sys}:${sid}`, token); },
     // every system with something of the team's: [{ sys, n, mine, hurt, hit, awake, people }], the ones that need you
     // first (under attack, then hurt), then by count; and for sys its structures
