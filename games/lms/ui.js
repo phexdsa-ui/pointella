@@ -42,6 +42,7 @@ import { createBuiltView } from './built-view.js';
 import { createPlanetCard, bodyAt } from './planet-card.js';
 import { createWingView } from './wing-view.js';
 import { createMercView } from './merc-view.js';
+import { rosterOf } from './mercs.js';
 import { createHallView } from './hall-view.js';
 import { packRecipe, unpackRecipe } from './hall.js';
 import { createHangarView } from './hangar-view.js';
@@ -735,6 +736,9 @@ function tapMap(sx, sy) {
     setMode(null);
     return;
   }
+  // the Aerie's station (aerie-art.js): a tap on its middle opens the Merc dock, even with fleets picked
+  // (choice: only the middle, so fleets can still be sent round it)
+  if (!mode && g.station && Math.hypot(w.x - g.station.x, w.y - g.station.y) < g.station.r * 0.4) { mercToggle(true, 'dock'); return; }
   // Phex: "the own mothership has always higher click priority than the own fleets"
   const meMs = g.P(ME), onMine = Math.hypot(w.x - meMs.x, w.y - meMs.y) < Math.max(90, 26 / view.cam.z);
   // own fleet out on the map: select it; a double tap speeds it up
@@ -751,6 +755,8 @@ function tapMap(sx, sy) {
   closeRing();
   if (!view.selected.size) {
     if (onMine) { $('all').click(); return; }
+    // the Aerie's station (aerie-art.js): its Merc dock, the Mercs page on its Dock tab
+    if (g.station && Math.hypot(w.x - g.station.x, w.y - g.station.y) < g.station.r * 1.2) { mercToggle(true, 'dock'); return; }
     // a planet or moon: select it, its card (planet-card.js; Phex: "i wish to be able to select the planet")
     const k = g.sys ? bodyAt(g, w.x, w.y, Math.max(30, 20 / view.cam.z)) : -1;
     if (k >= 0) { planetOpen(k === view.planet ? -1 : k); return; }   // a tap on the selected one again shuts it
@@ -1097,7 +1103,10 @@ function mercTarget(mission) {
   if (mission === 'aid') return mine || G.battles.some((b) => b.ms === ME) ? { target: null } : { why: 'you are in no fight' };
   return { why: 'no such mission' };
 }
-const mercView = createMercView({ before: $('hud'), game: () => g, me: () => ME, targetFor: mercTarget, hint });
+// the Merc dock's six captains of the day, the same for the whole team (choice: the galaxy's seed and the team pick them)
+const mercRoster = () => rosterOf((galaxy?.seed ?? 1) * 4 + (g?.P(ME)?.team ?? 0), Math.floor(Date.now() / 86400000));
+const mercView = createMercView({ before: $('hud'), game: () => g, me: () => ME, targetFor: mercTarget, hint, roster: mercRoster,
+  wingLevel: () => net?.wingState?.mine?.level ?? 0, colour: () => TEAMS[g?.P(ME)?.team ?? 0].color });
 function mercPlace() {
   if (!mercView.isOpen) return;
   const cams = $('cams').getBoundingClientRect(), av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
@@ -1110,8 +1119,8 @@ function mercPlace() {
   mercView.place({ left: Math.round(cams.right + 8), top: Math.round(top), right: Math.round(right), bottom: Math.round(low) });
 }
 addEventListener('resize', mercPlace);
-function mercToggle(on = !mercView.isOpen) {
-  if (on) { if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (galView?.isOpen) $('cam-galaxy')?.click(); mercView.open(); mercPlace(); } else mercView.close();
+function mercToggle(on = !mercView.isOpen, tab) {
+  if (on) { if (builtView.isOpen) builtToggle(false); if (wingView.isOpen) wingView.close(); if (galView?.isOpen) $('cam-galaxy')?.click(); mercView.open(tab); mercPlace(); } else mercView.close();
 }
 function wingToggle(on = !wingView.isOpen) {
   if (on) { if (builtView.isOpen) builtToggle(false); if (mercView.isOpen) mercView.close(); if (galView?.isOpen) $('cam-galaxy')?.click(); wingView.open(); wingPlace(); } else wingView.close();

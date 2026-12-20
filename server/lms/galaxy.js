@@ -12,7 +12,7 @@
 //   gx.explore                 the exploration phase: jumps go anywhere for nothing (Phex: "for now")
 //   gx.person(token)           { team, sys, carry }: where this person is, a new one at their arm's home
 //   gx.sleep(m)                a system's match is done: keep its record, and its people's banks
-//   gx.out(token, p, T)        someone left a system (its clock T): their bank goes with them
+//   gx.out(token, p, T, g)     someone left a system (its clock T, its game g): their bank and mercs go with them
 //   gx.copy(matches)           everything, for a phone to keep (sealed by the lobby)
 //   gx.take(copy, awake)       a phone's copy: the newer records win, awake systems keep theirs
 //   gx.at                      when the galaxy last changed (ms); 0: knows nothing yet
@@ -92,9 +92,9 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
     },
     moved(token, sys, carry) { const p = people.get(token); if (p) { p.sys = sys; p.carry = carry; at = Date.now(); } },
     seated(token) { const p = people.get(token); if (p) p.carry = null; },
-    out(token, pl, T = 0) { const p = people.get(token); if (p && !pl.away) { p.carry = carryOf(pl, T); at = Date.now(); } },
+    out(token, pl, T = 0, g = null) { const p = people.get(token); if (p && !pl.away) { p.carry = carryOf(pl, T, g); at = Date.now(); } },
     sleep(m) {
-      for (const [token, s] of m.seats) gx.out(token, m.g.P(s.pid), m.g.T);
+      for (const [token, s] of m.seats) gx.out(token, m.g.P(s.pid), m.g.T, m.g);
       records.set(m.sys, { at: Date.now(), ...systemRecord(m.g) });
       at = Date.now();
     },
@@ -150,7 +150,7 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
       for (const m of matches) {
         if (m.sys == null || m.g.over) continue;
         rec.set(m.sys, { at: Date.now(), ...systemRecord(m.g) });
-        for (const [token, s] of m.seats) { const p = who.get(token), pl = m.g.P(s.pid); if (p && !pl.away) p.carry = carryOf(pl, m.g.T); }
+        for (const [token, s] of m.seats) { const p = who.get(token), pl = m.g.P(s.pid); if (p && !pl.away) p.carry = carryOf(pl, m.g.T, m.g); }
       }
       return { galaxy: seed, layout: gal.layout, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]), opened: opened.map((o) => [...o]), builders: [...builders], prizes: [...prizes], war: [...war], wings: wings.copy() };
     },

@@ -489,6 +489,32 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #mercs .pt-key.on { box-shadow: 0 0 0 2px var(--bad) inset; }
 #mercs .mc-none:not([hidden]) { flex: 1; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; margin: 0; color: var(--ink-muted); text-align: center; }
 #mercs .mc-none .ti { width: 64px; height: 64px; opacity: .6; }
+/* the Merc dock tab (your Aerie): today's captains, rank, hours, price, Rent (mock docs/mocks/lms/mercs.jpg) */
+#mercs .mc-top .mc-tabs { flex: 1 1 auto; max-width: 260px; margin-left: auto; }
+#mercs .mc-top .mc-tabs[hidden] { display: none; }
+#mercs .mc-top .pt-tab canvas.di { width: 24px; height: 24px; }
+#mercs .mc-dock:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; align-items: start; flex: 1; min-height: 0; overflow: hidden auto; touch-action: pan-y; }
+#mercs .mc-cap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+#mercs .mc-card { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 2px 2px 5px; min-height: 44px; min-width: 0; border-radius: 12px; border: 1px solid var(--rim); background: var(--night-700); color: var(--ink); font: 600 11px/1.1 var(--font-text); cursor: pointer; }
+#mercs .mc-card span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mercs .mc-card canvas { width: 56px; height: 30px; }
+#mercs .mc-card.on { border: 1.5px solid var(--dot); box-shadow: var(--glow-dot); }
+#mercs .mc-card.had { opacity: .45; }
+#mercs .mc-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+#mercs .mc-opt { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; }
+#mercs .mc-opt .pt-tag { width: 50px; flex: none; font-size: 11px; }
+#mercs .mc-ranks, #mercs .mc-hours, #mercs .mc-price { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+#mercs .mc-opt .pt-chip { height: 30px; padding: 0 10px; color: var(--ink); font-size: 13px; gap: 3px; }
+#mercs .mc-opt .pt-chip.on { color: var(--dot-soft); }
+#mercs .mc-opt .ti { width: 16px; height: 16px; }
+#mercs .mc-opt .mc-note { width: 22px; height: 22px; opacity: .7; }
+#mercs .mc-price .tr { display: inline-flex; align-items: center; gap: 2px; font: 400 14px/1 var(--font-display); }
+#mercs .mc-buy { flex-wrap: nowrap; }
+#mercs .mc-buy .mc-price { flex: 0 1 auto; }
+#mercs .mc-rent { flex: 1 1 auto; min-width: 0; height: 36px; padding: 0 12px; justify-content: center; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#mercs .mc-rent:disabled { opacity: .45; box-shadow: none; }
+#mercs .mc-dock:not([hidden]) ~ .mc-why:empty { display: none; }
+@media (max-width: 560px) { #mercs .mc-dock:not([hidden]) { grid-template-columns: minmax(0, 1fr); } }
 #mercs .mc-why { margin: 0; min-height: 1.2em; color: var(--mood-amber); font: 500 14px/1.2 var(--font-text); flex: none; }
 
 /* the planet card (planet-card.js, docs/lms/planets.md): a panel in the bottom left, right of the camera

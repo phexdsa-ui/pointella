@@ -224,7 +224,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
       if (!s) return;
       seats.delete(token);
       const p = g.P(s.pid);
-      if (galaxy) galaxy.gx.out(token, p, g.T);   // their bank goes with them
+      if (galaxy) galaxy.gx.out(token, p, g.T, g);   // their bank and mercs go with them
       if (chill) g.unseat(p.id); else { p.bot = true; p.name = botName[s.pid]; }
       seatNews(s.pid); roomNews();
     },
@@ -499,7 +499,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       function sendHome() {
         const s = match?.seats.get(token);
         if (!s || match.sys === null) return;
-        const p = match.g.P(s.pid), team = p.team, home = gx.gal.homes[team], name = p.name, carry = carryOf(p, match.g.T);
+        const p = match.g.P(s.pid), team = p.team, home = gx.gal.homes[team], name = p.name, carry = carryOf(p, match.g.T, match.g);
         if (match.sys === home) return;
         match.g.unseat(s.pid);
         match.gone(token);
@@ -526,6 +526,8 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       const inside = {
         cmd(m) {
           if (m.name !== 'jump' || match.sys === null) {
+            // mercs: the Wing level is the server's to say (an Ace needs level 3), whatever the phone sent
+            if (m.name === 'rentMerc' && Array.isArray(m.args) && m.args[0] && typeof m.args[0] === 'object') m.args[0] = { ...m.args[0], wingLevel: gx?.wings.levelOf(token) ?? 0 };
             const r = match.command(token, m.name, m.args);
             if (m.name === 'build' && r?.ok && match.sys !== null) { gx.builder(match.sys, r.id, token); gx.wings.points(token, 'built'); }   // the 🏗 page's Mine across systems
             return;
