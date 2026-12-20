@@ -163,9 +163,9 @@ zones and the core. These crews stay out of them.
    Tests: `server/test/mercs.test.js`, `tests/test-lms-mercs-online.html`.
 3. **The Merc dock in the Aerie**: the dock as a 3D dot model on one of the
    Aerie's plates, the hiring page (roster, price, Hire). Needs the Aerie
-   system in the galaxy, which is Wings step 3 (`LAYOUT` 5). If Mercs go
-   first, this step brings the Aerie system with its dock and Wings step 3
-   adds the teleporter and halls to it (open question 4).
+   system in the galaxy: **Phex** chose that Mercs bring it (the Aerie, one
+   lane south of home, `LAYOUT` 5) with its dock; Wings step 3 adds the
+   teleporter and halls to it.
 
 ## Open questions for Phex
 
@@ -176,5 +176,5 @@ zones and the core. These crews stay out of them.
 4. ~~Price model~~: **Phex**: the hourly rent of the first draft, with
    breaks (above).
 5. ~~Battle zones and the core~~: **Phex**: mercs don't belong there.
-6. **Order**: build the Aerie system with the Merc dock now (my pick), or
-   wait for Wings step 3?
+6. ~~Order~~: **Phex** (card): Mercs bring the Aerie system with the Merc
+   dock; Wings step 3 adds the teleporter and halls to it.
