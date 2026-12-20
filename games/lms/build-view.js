@@ -15,7 +15,7 @@
 
 import { BRAND } from '../../ui/brand.js';
 import { TEAMS } from './rules.js';
-import { STRUCT, STRUCT_IDS } from './build.js';
+import { STRUCT, STRUCT_IDS, kOf } from './build.js';
 import { RES_COLOUR } from './eco-view.js';
 import { ti, res } from './icons.js';
 
@@ -37,7 +37,7 @@ export function drawStructs(g, game, v) {
     g.fillStyle = KIND_COLOUR[ru.kind]; g.globalAlpha = 0.35 + 0.15 * Math.sin(t * 1.5); g.beginPath(); dotP(g, x, y, Math.max(2, r * 0.22)); g.fill(); g.globalAlpha = 1;
   }
   for (const s of game.structs ?? []) {
-    const K = STRUCT[s.kind], [x, y] = S(s.x, s.y), r = Math.max(5, K.r * z);
+    const K = kOf(s), [x, y] = S(s.x, s.y), r = Math.max(5, K.r * z);
     if (x < -r - 40 || y < -r - 40 || x > W + r + 40 || y > H + r + 40) continue;
     const kc = KIND_COLOUR[s.kind], tc = teamCol(s.team);
     if (!s.built) {   // a site: a dotted outline, its dots chasing round while the convoy comes
@@ -66,7 +66,7 @@ export function drawStructs(g, game, v) {
     g.fillStyle = kc; g.beginPath(); dotP(g, x, y, Math.max(1.5, r * 0.2)); g.fill();
     if (s.kind === 'drill' && s.store > 0) {   // what it dug, as an arc of dots
       const m = 10;
-      for (let i = 0; i < m * Math.min(1, s.store / STRUCT.drill.store); i++) { const a = -Math.PI / 2 + i / m * Math.PI; g.fillStyle = RES_COLOUR.ore; g.beginPath(); dotP(g, x + Math.cos(a) * r * 1.3, y + Math.sin(a) * r * 1.3, Math.max(1, r * 0.06)); g.fill(); }
+      for (let i = 0; i < m * Math.min(1, s.store / K.store); i++) { const a = -Math.PI / 2 + i / m * Math.PI; g.fillStyle = RES_COLOUR.ore; g.beginPath(); dotP(g, x + Math.cos(a) * r * 1.3, y + Math.sin(a) * r * 1.3, Math.max(1, r * 0.06)); g.fill(); }
     }
     if ((s.kind === 'turret' || s.kind === 'bastion') && s.shot != null) {   // firing at a monster: a line of dots
       const m = game.M?.(s.shot);
@@ -84,6 +84,12 @@ export function drawStructs(g, game, v) {
     if (s.hp < K.hp) {   // hurt: an arc of dots for what is left
       const m = 12, left = Math.max(0, s.hp / K.hp);
       for (let i = 0; i < m; i++) { const a = Math.PI * 0.75 + i / (m - 1) * Math.PI * 1.5; g.fillStyle = i / (m - 1) <= left ? C['mood-mint'] : 'rgba(255,79,163,0.7)'; g.beginPath(); dotP(g, x + Math.cos(a) * r * 1.25, y + Math.sin(a) * r * 1.25, Math.max(1, r * 0.05)); g.fill(); }
+    }
+    const lv = s.lv ?? 1, nl = s.up ?? lv;
+    if (s.built && nl > 1) {   // its level: amber dots over it (levels.md), the one on its way blinking
+      const d = Math.max(1.5, r * 0.09), y0 = y - r * 1.45;
+      for (let i = 0; i < nl; i++) { g.globalAlpha = i < lv ? 1 : 0.3 + 0.5 * (0.5 + 0.5 * Math.sin(t * 6)); g.fillStyle = C['mood-amber']; g.beginPath(); dotP(g, x + (i - (nl - 1) / 2) * d * 3, y0, d); g.fill(); }
+      g.globalAlpha = 1;
     }
   }
 }

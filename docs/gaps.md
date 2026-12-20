@@ -6,6 +6,10 @@ in the pull request that closes it.
 
 ## Waiting on Phex
 
+- Last Man Standing structure levels ([lms/levels.md](lms/levels.md)): confirm the
+  numbers (level costs 1.5x and 2.5x, health and gains, range, portal jump) and that a
+  teammate may raise yours. Not yet tried on a phone (the ⬆ key among five keys, the
+  amber level dots on the map).
 - Characters in dots ([characters.md](characters.md)): confirm the choices
   marked there (line lengths, bake density, the voice's pitch). Not yet seen
   on a phone (frame time with 220 000 dots, the voice, the microphone). The

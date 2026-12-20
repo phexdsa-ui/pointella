@@ -961,7 +961,7 @@ const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => M
     const r = g[act](ME, s.id);
     if (!r?.ok) { hint(r?.why ?? 'not now', 2400); return r; }
     const sum = (o) => Object.entries(o ?? {}).map(([k, n]) => `${n} ${k}`).join(', ');
-    hint(act === 'repair' ? `:repair: Mending: ${sum(r.cost)}` : act === 'defend' ? `:defend: ${r.sent ?? ''} on their way` : `:takedown: Taken down: +${sum(r.back)}`, 2400);
+    hint(act === 'repair' ? `:repair: Mending: ${sum(r.cost)}` : act === 'defend' ? `:defend: ${r.sent ?? ''} on their way` : act === 'upgrade' ? `:upgrade: Level ${r.lv}: a convoy brings ${sum(r.cost)}` : `:takedown: Taken down: +${sum(r.back)}`, 2400);
     return r;
   },
   // online in the galaxy (step 3): the bar opens the sheet of your team's systems, from the server

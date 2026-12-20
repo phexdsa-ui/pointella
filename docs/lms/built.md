@@ -248,8 +248,8 @@ page's big model turns live; the rows show still pictures drawn once
     how many are home.
   - **Take down** (`g.takeDown`): only who built it (Phex), half its cost
     back to who paid, its convoy and drone go too; ancient ones stay.
-- **Upgrade** is not on the page yet: no structure has levels yet (the
-  planets draft has the first ones). It comes with them.
+- **Upgrade**: came with structure levels, see [levels.md](levels.md) (a
+  ⬆ key between Defend and Take down, rules version 24).
 - Structures now keep when they were built (`since`); the sideboard says
   how long ago.
 - **Choices** while building, for Phex to confirm: the repair numbers above

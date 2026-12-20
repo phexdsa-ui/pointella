@@ -43,8 +43,8 @@ it. Waiting next to it or flying past is safe. Tests: `tests/test-lms-lair.html`
 - **Buildable only while the planet's guard is beaten** (**Phex**). One per
   planet. It is a structure like the others (`build.js`): a site on the
   planet's orbit that rides it, brought by a convoy, counts against command.
-- Cost (**choice**): 200 ore, 80 ice, 40 gas, 150 energy, paid by the
-  builder (or the team bank: **open**).
+- Cost (**choice**): 200 ore, 80 ice, 40 gas, 150 energy, paid from the
+  **team bank** (**Phex**).
 - **Race** (**choice**): the convoy has to land before the guard comes back
   (180 s). If the guard returns first, the site is lost and half the cost
   comes back.
@@ -92,6 +92,15 @@ as dot machinery in its own colours, growing with its level (all **choices**):
 3. Should the **belt hives** guard their stretch of the belt as well, or do
    only planets and moons have guards?
 4. Does the team bank or the builder pay for the network and the upgrades?
+   **Phex** (2026-12-20, card): **the team bank pays** (also the network's
+   power). Normal structures stay paid by who builds them.
+
+Questions 1 to 3 were asked again on 2026-12-20 with picks (1: for good while
+powered; 2: yes; 3: no, only planets and moons); the building goes with the
+picks unless Phex says otherwise.
+
+Structure levels, which the upgrades' three levels follow, are built:
+[levels.md](levels.md).
 
 ## Building it (when Phex says go)
 

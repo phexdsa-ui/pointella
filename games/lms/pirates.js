@@ -14,6 +14,7 @@
 // Randomness only from g.rand, so every copy agrees.
 
 import { sin, cos } from './system.js';
+import { LEVEL, gainOf } from './build.js';
 
 // my numbers (choice), for Phex to confirm
 export const PIRATE = Object.freeze({
@@ -63,7 +64,7 @@ export function createPirates(g, { R, rand, newId, ev, TYPES, RULES, play = null
     if (o.kind === 'convoy' || o.kind === 'drone') {
       g.haulers.splice(g.haulers.indexOf(o), 1);
       if (o.kind === 'drone') { const d = g.bld.s(o.from); if (d) d.drone = null; }
-      if (o.kind === 'convoy') { const s = g.bld.s(o.to); if (s && !s.built) g.structs.splice(g.structs.indexOf(s), 1); }   // no convoy, no site
+      if (o.kind === 'convoy') { const s = g.bld.s(o.to); if (s && !s.built) g.structs.splice(g.structs.indexOf(s), 1); if (s && o.up) s.up = null; }   // no convoy, no site (or no next level)
       ev({ type: 'haulerLost', kind: o.kind, team: o.team, pid: o.owner, x: o.x, y: o.y });
     } else {
       g.structs.splice(g.structs.indexOf(o), 1);
@@ -94,7 +95,7 @@ export function createPirates(g, { R, rand, newId, ev, TYPES, RULES, play = null
           if (d < PIRATE.shootR) { const h = f.ships * TYPES[f.type].atk * RULES.dps * dt; hit += h; if (h > best) { best = h; by = g.P(f.owner); } }
         }
         for (const q of g.players) if (!q.away && Math.hypot(q.x - p.x, q.y - p.y) < PIRATE.msR) { hit += PIRATE.msDps * dt; if (!by) by = q; }   // a mothership guards what is near it
-        for (const s of g.structs) if (s.kind === 'turret' && s.built && Math.hypot(s.x - p.x, s.y - p.y) < PIRATE.turretR) { hit += PIRATE.turretDps * dt; s.shotP = p.id; if (!by) by = g.P(s.owner); }
+        for (const s of g.structs) if (s.kind === 'turret' && s.built && Math.hypot(s.x - p.x, s.y - p.y) < PIRATE.turretR * LEVEL.range[(s.lv ?? 1) - 1]) { hit += PIRATE.turretDps * gainOf(s) * dt; s.shotP = p.id; if (!by) by = g.P(s.owner); }
         for (const s of g.structs) if (s.kind === 'bastion' && s.built && Math.hypot(s.x - p.x, s.y - p.y) < PIRATE.bastionR) { hit += PIRATE.bastionDps * dt; s.shotP = p.id; if (!by) by = g.P(s.owner); }   // the core's ancient guns
         p.hp -= hit; p.hit = hit > 0;
         if (p.hp <= 0) { down(p, by); continue; }

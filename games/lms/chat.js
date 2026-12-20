@@ -62,6 +62,8 @@ export function eventLine(g, me, e) {
     case 'structLost': return e.team === team ? [`Pirates destroyed ${mine ? 'your' : `${g.P(e.pid).name}'s`} ${STRUCT[e.kind].name.toLowerCase()}`, e.team] : null;
     case 'built': return e.team === team ? [`${mine ? 'Your' : `${g.P(e.pid).name}'s`} ${STRUCT[e.kind].name.toLowerCase()} stands`, e.team] : null;
     case 'mending': return e.team === team ? [`:repair: ${who(e.pid)} ${mine ? 'are' : 'is'} mending the ${STRUCT[e.kind].name.toLowerCase()}: ${Object.entries(e.cost).map(([k, n]) => `${n} ${k}`).join(', ')}`, e.team] : null;
+    case 'upgrading': return e.team === team ? [`:upgrade: ${who(e.pid)} ${mine ? 'are' : 'is'} raising the ${STRUCT[e.kind].name.toLowerCase()} to level ${e.lv}: ${Object.entries(e.cost).map(([k, n]) => `${n} ${k}`).join(', ')}`, e.team] : null;
+    case 'upgraded': return e.team === team ? [`:upgrade: ${mine ? 'Your' : `${g.P(e.pid).name}'s`} ${STRUCT[e.kind].name.toLowerCase()} is level ${e.lv}`, e.team] : null;
     case 'takenDown': return e.team === team ? [`:takedown: ${who(e.pid)} took down ${mine ? 'your' : 'a'} ${STRUCT[e.kind].name.toLowerCase()}: ${Object.entries(e.back).map(([k, n]) => `+${n} ${k}`).join(', ')}`, e.team] : null;
     case 'over': return [`${TEAMS[e.winner].name} wins`, e.winner];
     default: return null;

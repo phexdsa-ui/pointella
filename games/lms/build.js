@@ -13,6 +13,9 @@
 //   b.turretHit(m, units, dt)  what the turrets near a monster add to a fight
 //   b.repair(pid, sid)         a hurt structure of your team mends over REPAIR.s; you pay up to half its cost, by the damage
 //   b.takeDown(pid, sid)       your own structure goes, half its cost back (to who paid it)
+//   b.upgrade(pid, sid)        the next level (LEVEL): you pay (the team bank for the station), a convoy brings it,
+//                              the structure keeps working meanwhile; s.lv its level (1 when missing), s.up the one on its way
+//   statOf(kind, lv) / kOf(s)  a kind's numbers at a level (STRUCT's at level 1)
 //   b.tick(dt)
 // Everything comes from the game clock and the commands, so every copy agrees.
 
@@ -44,6 +47,44 @@ export const REPAIR = Object.freeze({
   share: 0.5,      // all of the damage costs this share of the build cost
   back: 0.5,       // taking one down gives this share of its cost back
 });
+// structure levels (docs/lms/levels.md): my numbers (choice), for Phex to confirm. Ruins and the veil anchor have one level.
+export const LEVEL = Object.freeze({
+  max: 3,
+  cost: Object.freeze([1, 1.5, 2.5]),    // what reaching level n costs, times the build cost (level 1 is the build)
+  hp: Object.freeze([1, 1.5, 2]),        // health
+  gain: Object.freeze([1, 1.5, 2]),      // energy, damage, digging and its store, what a forge makes
+  range: Object.freeze([1, 1.15, 1.3]),  // fire range
+  jump: Object.freeze([1, 0.7, 0.5]),    // a portal's energy a jump
+  cmd: 2,                                // the station: command a level more
+  log: 1,                                // the station and the shipyard: logistics a level more
+});
+export const levels = (kind) => (STRUCT[kind] && !STRUCT[kind].ruin && !STRUCT[kind].gate ? LEVEL.max : 1);
+const LV = new Map();
+export function statOf(kind, lv = 1) {
+  const K = STRUCT[kind], i = Math.max(1, Math.min(levels(kind), lv | 0 || 1)) - 1;
+  if (!K || !i) return K;
+  const key = `${kind}:${i}`;
+  if (LV.has(key)) return LV.get(key);
+  const o = { ...K, hp: Math.round(K.hp * LEVEL.hp[i]) };
+  const r1 = (x) => Math.round(x * 100) / 100;
+  if (K.energy) o.energy = r1(K.energy * LEVEL.gain[i]);
+  if (K.dps) o.dps = r1(K.dps * LEVEL.gain[i]);
+  if (K.range) o.range = Math.round(K.range * LEVEL.range[i]);
+  if (K.rate) { o.rate = r1(K.rate * LEVEL.gain[i]); o.store = Math.round(K.store * LEVEL.gain[i]); }
+  if (K.jump) o.jump = Math.round(K.jump * LEVEL.jump[i]);
+  if (K.cmd) o.cmd = K.cmd + LEVEL.cmd * i;
+  if (K.log) o.log = K.log + LEVEL.log * i;
+  LV.set(key, Object.freeze(o));
+  return LV.get(key);
+}
+export const kOf = (s) => statOf(s.kind, s.lv ?? 1);
+export const gainOf = (s) => LEVEL.gain[Math.min(levels(s.kind), s.lv ?? 1) - 1];
+const times = (cost, f) => Object.fromEntries(Object.entries(cost).map(([k, n]) => [k, Math.round(n * f)]));
+// what the next level costs (null at the top)
+export const upCost = (kind, lv = 1) => (lv < levels(kind) ? times(STRUCT[kind].cost, LEVEL.cost[lv]) : null);
+// all that was paid for a structure at level lv: what repair and take down count
+export const paidOf = (kind, lv = 1) => times(STRUCT[kind].cost, LEVEL.cost.slice(0, Math.min(levels(kind), lv)).reduce((a, b) => a + b, 0));
+
 export const BUILD = Object.freeze({
   cmd: 3,          // structures a team may keep (sites count) before a station
   log: 2,          // convoys and drones flying at once before a station
@@ -56,7 +97,7 @@ export const BUILD = Object.freeze({
 export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
   g.structs = [];
   g.haulers = [];
-  const S = (s) => STRUCT[s.kind];
+  const S = kOf;
   const byId = (id) => g.structs.find((s) => s.id === id);
   const teamOf = (t, built = true) => g.structs.filter((s) => s.team === t && (!built || s.built));
   const stationOf = (t) => g.structs.find((s) => s.team === t && s.kind === 'station' && s.built);
@@ -128,8 +169,9 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       const i = twins.indexOf(s);
       if (i < 0 || twins.length < 2) { ev({ type: 'noJump', fid: f.id, pid: f.owner, why: 'no twin portal', x: f.x, y: f.y }); return false; }
       const to = twins[(i + 1) % twins.length], bank = g.P(f.owner);
-      if (bank.energy < STRUCT.portal.jump) { ev({ type: 'noJump', fid: f.id, pid: f.owner, why: 'not enough energy', x: f.x, y: f.y }); return false; }
-      bank.energy -= STRUCT.portal.jump;
+      const jumpE = S(s).jump;
+      if (bank.energy < jumpE) { ev({ type: 'noJump', fid: f.id, pid: f.owner, why: 'not enough energy', x: f.x, y: f.y }); return false; }
+      bank.energy -= jumpE;
       const fx = f.x, fy = f.y, a = f.idx * 1.26;
       f.x = to.x + cos(a) * (STRUCT.portal.r + 50); f.y = to.y + sin(a) * (STRUCT.portal.r + 50);
       ev({ type: 'jump', fid: f.id, pid: f.owner, fx, fy, x: f.x, y: f.y });
@@ -138,7 +180,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
     // what mending s costs now: its share of the build cost, by the damage taken (whole units, at least 1 of each)
     repairCost(s) {
       const K = S(s), miss = Math.max(0, K.hp - s.hp) / K.hp;
-      return Object.fromEntries(Object.entries(K.cost).map(([k, n]) => [k, Math.max(1, Math.ceil(n * REPAIR.share * miss))]));
+      return Object.fromEntries(Object.entries(paidOf(s.kind, s.lv)).map(([k, n]) => [k, Math.max(1, Math.ceil(n * REPAIR.share * miss))]));
     },
     repair(pid, sid) {
       const p = g.P(pid), s = byId(sid);
@@ -158,13 +200,32 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       if (!p || !s) return no('nothing there');
       if (s.owner !== pid) return no('only the one who built it');
       if (S(s).ruin) return no('an ancient one stays');
-      const back = Object.fromEntries(Object.entries(S(s).cost).map(([k, n]) => [k, Math.floor(n * REPAIR.back)]));
+      const back = Object.fromEntries(Object.entries(paidOf(s.kind, s.lv)).map(([k, n]) => [k, Math.floor(n * REPAIR.back)]));
       const bank = S(s).one ? g.banks[p.team] : p;
       for (const [k, n] of Object.entries(back)) bank[k] = (bank[k] ?? 0) + n;
       g.structs.splice(g.structs.indexOf(s), 1);
       for (const h of [...g.haulers]) if (h.to === s.id || h.from === s.id) g.haulers.splice(g.haulers.indexOf(h), 1);
       ev({ type: 'takenDown', sid: s.id, pid, team: s.team, kind: s.kind, x: s.x, y: s.y, back });
       return yes({ back });
+    },
+    upgrade(pid, sid) {
+      const p = g.P(pid), s = byId(sid);
+      if (!p || !s || s.team !== p.team) return no('not your team\'s');
+      if (levels(s.kind) < 2) return no('this one has no levels');
+      if (!s.built) return no('not built yet');
+      const lv = s.lv ?? 1;
+      if (s.up) return no('its next level is on its way');
+      if (lv >= levels(s.kind)) return no('top level');
+      const L = b.limits(p.team);
+      if (L.logUsed >= L.log) return no(`logistics full: ${L.logUsed} of ${L.log} convoys and drones flying`);
+      const cost = upCost(s.kind, lv), bank = STRUCT[s.kind].one ? g.banks[p.team] : p, whose = STRUCT[s.kind].one ? 'your team has' : 'you have';
+      for (const [k, n] of Object.entries(cost)) if ((bank[k] ?? 0) < n) return no(`needs ${fmt(cost)} (${whose} ${Math.floor(bank[k] ?? 0)} ${k})`);
+      for (const [k, n] of Object.entries(cost)) bank[k] -= n;
+      s.up = lv + 1;
+      const from = stationOf(p.team) ?? p;
+      g.haulers.push({ id: newId(), kind: 'convoy', team: p.team, owner: pid, x: from.x, y: from.y, to: s.id, load: { ...cost }, hp: 25, up: s.up });
+      ev({ type: 'upgrading', sid: s.id, pid, team: s.team, kind: s.kind, lv: s.up, cost, x: s.x, y: s.y });
+      return yes({ lv: s.up, cost });
     },
     turretHit(m, units, dt) {
       let hit = 0;
@@ -182,7 +243,10 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
         const dx = to.x - h.x, dy = to.y - h.y, d = Math.hypot(dx, dy), v = (h.kind === 'convoy' ? BUILD.convoy : BUILD.drone) * dt;
         if (d > v + 40) { h.x += dx / d * v; h.y += dy / d * v; h.hx = dx / d; h.hy = dy / d; continue; }
         g.haulers.splice(g.haulers.indexOf(h), 1);
-        if (h.kind === 'convoy' && S(to).fix) { to.fixAt = g.T + S(to).fix; ev({ type: 'repairing', sid: to.id, pid: h.owner, team: h.team, kind: to.kind, until: to.fixAt, x: to.x, y: to.y }); }
+        if (h.kind === 'convoy' && h.up) {   // the next level lands: the new health on top of what it has
+          const was = S(to).hp; to.lv = h.up; to.up = null; to.hp += S(to).hp - was;
+          ev({ type: 'upgraded', sid: to.id, pid: h.owner, team: h.team, kind: to.kind, lv: to.lv, x: to.x, y: to.y });
+        } else if (h.kind === 'convoy' && S(to).fix) { to.fixAt = g.T + S(to).fix; ev({ type: 'repairing', sid: to.id, pid: h.owner, team: h.team, kind: to.kind, until: to.fixAt, x: to.x, y: to.y }); }
         else if (h.kind === 'convoy') { to.built = true; ev({ type: 'built', sid: to.id, pid: h.owner, team: h.team, kind: to.kind, x: to.x, y: to.y }); }
         else {
           for (const [k, n] of Object.entries(h.load)) g.eco.earn(g.P(h.owner), k, n);

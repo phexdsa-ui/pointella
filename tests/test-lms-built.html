@@ -46,8 +46,10 @@ const box = (el) => el.getBoundingClientRect();
 try {
   section('numbers per kind');
   const st = (kind, more = {}) => statsOf({ kind, hp: 100, built: true, ...more }).map(([k, v]) => `${k}:${v}`).join(' ');
-  check('turret: health, range, damage', st('turret') === 'health:100/300 range:900 damage:8/s', st('turret'));
-  check('drill: reach, digs, its store', st('drill', { store: 12 }) === 'health:100/200 reach:400 dig:1/s store:12/40', st('drill', { store: 12 }));
+  check('turret: health, range, damage, its level', st('turret') === 'health:100/300 range:900 damage:8/s upgrade:1/3', st('turret'));
+  check('drill: reach, digs, its store, its level', st('drill', { store: 12 }) === 'health:100/200 reach:400 dig:1/s store:12/40 upgrade:1/3', st('drill', { store: 12 }));
+  check('a turret at level 3: its numbers grow', st('turret', { lv: 3 }) === 'health:100/600 range:1170 damage:16/s upgrade:3/3', st('turret', { lv: 3 }));
+  check('a ruin has no levels', !/upgrade/.test(st('forge')), st('forge'));
   check('station: command and logistics; reactor: energy and the gas it burns', /command:\+4 logistics:\+2/.test(st('station')) && /energy:\+3\/s gas:−0.5\/s/.test(st('reactor')), st('reactor'));
 
   section('a battle has no 🏗');
@@ -150,6 +152,28 @@ try {
   const ore1 = me.ore;
   await tap(key('takeDown')); await wait(300);
   check('twice: it goes, 40 ore back, the page back on the list', !g.structs.includes(t2) && me.ore - ore1 === 40 && L.builtView.one == null && vis(q('#built .bv-list')), `${me.ore - ore1}`);
+
+  section('the Upgrade key (structure levels)');
+  me.ore = 1000; me.ice = 1000;
+  const sol = add('solar', 600, -900, L.ME, 200);
+  L.builtView.show(sol.id); await wait(250);
+  check('Upgrade shows what the next level costs, in colour', vis(key('upgrade')) && !key('upgrade').disabled && key('upgrade').querySelector('[data-ic="ore"]') && /90/.test(key('upgrade').textContent), key('upgrade').textContent);
+  check('its level as a number among its numbers: 1/3', /1\/3/.test(q('#built .bv-stats').textContent), q('#built .bv-stats').textContent);
+  await tap(q('#built .bv-info')); await wait(200);
+  check('the sideboard says what level 2 costs and adds: energy 1.5 → 2.25', /level 2/.test(q('#built .bv-side').textContent) && /1\.5 → 2\.25/.test(q('#built .bv-side').textContent), q('#built .bv-side').textContent.slice(0, 300));
+  await tap(q('#built .bv-info')); await wait(150);
+  const ore2 = me.ore;
+  await tap(key('upgrade')); await wait(300);
+  check('a tap: it is paid, a convoy goes, the hint says so, the key busy and off', sol.up === 2 && me.ore === ore2 - 90 && g.haulers.some((h) => h.to === sol.id && h.up === 2) && /Level 2/.test($('hintText').textContent) && key('upgrade').disabled && key('upgrade').classList.contains('busy'), `${sol.up} ${ore2 - me.ore} ${$('hintText').textContent}`);
+  check('it keeps working meanwhile (built, level 1)', sol.built && (sol.lv ?? 1) === 1);
+  await until(() => sol.lv === 2, 20000);
+  await wait(300);
+  check('the convoy lands: level 2, more health, the page shows 2/3 and the next cost', sol.lv === 2 && !sol.up && sol.hp === 300 && /2\/3/.test(q('#built .bv-stats').textContent) && !key('upgrade').disabled && /150/.test(key('upgrade').textContent), `${sol.lv} ${sol.hp} ${key('upgrade').textContent}`);
+  const anc = add('anchor', -900, 900, L.ME, 800);
+  L.builtView.show(anc.id); await wait(250);
+  check('a veil anchor has no levels: no Upgrade key', !vis(key('upgrade')));
+  const kb = [...d.querySelectorAll('#built .bv-keys .pt-key')].filter(vis).map(box);
+  check('the five keys fit side by side upright (412 px)', kb.every((b) => b.right <= w.innerWidth && b.width >= 44) && kb.every((b, i) => i === 0 || b.left >= kb[i - 1].right - 0.5), kb.map((b) => Math.round(b.width)).join());
   await tap($('cam-built')); await wait(200);
   g.structs.splice(0, g.structs.length, ...g.structs.filter((s) => s.id < 9000));
   fr.remove();
