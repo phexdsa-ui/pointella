@@ -13,9 +13,7 @@ in the pull request that closes it.
 - Last Man Standing planet card ([lms/planets.md](lms/planets.md)): not yet tried on a phone
   (where it sits, the tap on a planet next to fleets); Fight and Mine sending every fleet at
   home is my choice, to confirm.
-- Last Man Standing suppression network ([lms/planets.md](lms/planets.md)): questions 1 to 3
-  (holds the guard for good, others may mine, no belt guards) go with my picks until Phex
-  answers; its numbers (cost, power, health, 30 s) to confirm; not tried on a phone or online.
+- Last Man Standing suppression network ([lms/planets.md](lms/planets.md)): its numbers (cost, power, health, 30 s) to confirm; not tried on a phone or online.
 - Last Man Standing planet upgrades ([lms/planets.md](lms/planets.md)): numbers and choices
   to confirm (they work only while held, count against command); the 3D models don't grow with
   the level as in the mock yet; not tried on a phone or online.
