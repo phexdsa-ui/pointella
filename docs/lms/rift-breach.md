@@ -339,13 +339,18 @@ is not quoted is a **choice**.
 
 - **Phex** (on the first playable build): "it needs some serious coloring to
   show who owns it immediately".
-- As built (`rift-view.js` `drawTerritory`, `TERRITORY`): each HQ section
-  glows in its team's colour, fading toward the middle; every held anchor
-  lights the ground round it (about 1,500 across, a little wider each level)
-  in its holder's colour, dimmer when cut off; an anchor being taken glows in
-  the taker's colour as it fills. A held anchor's ring is a double ring of
+- **Phex** (2026-12-20): "the coloring on the battlefield has to stay at the
+  sides. its too much". As built (`rift-view.js` `drawTerritory`,
+  `TERRITORY`): the colour is a strip along the band's top and bottom edges
+  (about 420 in, at least 12 px on screen), fading in towards the field; the
+  field itself keeps its own ground. Each HQ section's stretch of both edges
+  and its back wall in its team's colour; each held anchor colours its
+  column's stretch (0.42 of a column's gap either side) of the edge nearest
+  its lane (a lane in the middle: both edges, half as strong), a little
+  stronger each level, dimmer when cut off; an anchor being taken fills its
+  stretch from the middle out in the taker's colour. A held anchor's ring is a double ring of
   bigger dots in its colour, and far out a solid disc of it. The front strip
-  shows the same colours. **choice**: the glow's size and strength.
+  shows the same colours. **choice**: the strip's depth, stretch and strength.
 
 ## The front strip
 
