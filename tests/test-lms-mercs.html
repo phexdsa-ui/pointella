@@ -1,0 +1,319 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing mercs test</title>
+<!--
+  Mercs (games/lms/mercs.js, docs/lms/mercs.md; Phex: "price is own resources. i see up to 3 mercs ... you call
+  them for a mission, they leave after (or get destroyed) and are 10 minutes gone to recover", "i was fine with the
+  hourly rental model, just with breaks", "you can send them home at any time", "i dont think that they belong in
+  any battle zones"):
+    1. the rules: rent (only at the dock, from your own bank, up to 3, Ace by Wing level), the five missions (each
+       starts, does its job and ends), no ships grow back, the 10-minute break, send home, rent clock (runs while
+       you play, stops when you are away, runs out), dismiss (half back), not in battle zones, a merc's treasure is
+       its renter's, save and load; a grown seat's fleets answer commands (a bug the mercs found)
+    2. the page: the Tester tab's Hire a test merc, the merc disc round your frame, the Mercs page: call a crew by
+       its mission key, it comes, Send home, the break, Dismiss (tap twice)
+  On a phone and online (the server running crews, the Merc dock in the Aerie) it is for later steps.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 470px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 450px; height: 400px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createGame, defaultPlayers, RULES, RULES_VERSION } from '../games/lms/rules.js';
+import { MERC, rentCost, rosterOf, MERC_NAMES } from '../games/lms/mercs.js';
+import { buildGalaxy } from '../games/lms/galaxy.js';
+import { carryOf } from '../games/lms/travel.js';
+import { playOf } from '../games/lms/zones.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+const SIZE = 10;
+const seats = (n = 1) => defaultPlayers(SIZE).map((p, i) => ({ ...p, bot: false, away: i >= n }));
+const chillGame = (seed = 5, n = 1) => createGame({ seed, players: seats(n), teamSize: SIZE, mode: 'chill' });
+const run = (g, s) => { for (let k = 0; k < Math.round(s / 0.05); k++) g.step(0.05); };
+const runUntil = (g, f, s) => { for (let k = 0; k < Math.round(s / 0.05) && !f(); k++) g.step(0.05); return f(); };
+const rich = (p) => Object.assign(p, { ore: 5000, ice: 2000, gas: 2000, energy: 3000, crystal: 100 });
+const nearestMon = (g, p) => g.monsters.filter((m) => m.alive).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+const outs = (g) => g.events.filter((e) => e.type === 'mercOut');
+const fresh = (seed = 5) => { const g = chillGame(seed), me = g.P(0); const c = g.rentMerc(0, { test: true, name: 'Kettle' }).crew; return { g, me, c, crew: () => g.merc.crews[0].find((q) => q.id === c) }; };
+
+try {
+  // ======================= 1. the rules =======================
+  section('numbers and the roster');
+  check('RULES_VERSION raised for mercs', RULES_VERSION >= 26, RULES_VERSION);
+  check('3 h of a Veteran: 2.5 hours\' price (ore 600, energy 400, gas 100)', JSON.stringify(rentCost('veteran', 3)) === JSON.stringify({ ore: 600, energy: 400, gas: 100 }), JSON.stringify(rentCost('veteran', 3)));
+  check('no rent for 2 hours or an unknown rank', rentCost('veteran', 2) === null && rentCost('boss', 1) === null);
+  const ro = rosterOf(1, 100);
+  check('the roster: six captains, all different, the same for the same day', ro.length === 6 && new Set(ro.map((r) => r.name)).size === 6 && JSON.stringify(rosterOf(1, 100)) === JSON.stringify(ro) && JSON.stringify(rosterOf(1, 101)) !== JSON.stringify(ro));
+
+  section('renting: at the dock, your own bank, up to 3');
+  {
+    const g = chillGame(), me = g.P(0);
+    check('only a chill world has mercs', !!g.merc && !createGame({ seed: 5, teamSize: 4 }).merc);
+    check('away from the Merc dock: refused', /Merc dock/.test(g.rentMerc(0, {}).why ?? ''));
+    g.dock = me.team;   // as in your own Aerie
+    Object.assign(me, { ore: 10, energy: 10, gas: 0 });
+    check('a poor bank: refused, says what is missing', /needs 240 ore/.test(g.rentMerc(0, { rank: 'veteran', hours: 1 }).why ?? ''));
+    rich(me); const o0 = me.ore, e0 = me.energy, g0 = me.gas;
+    const r = g.rentMerc(0, { rank: 'veteran', hours: 3, name: 'Vesper' });
+    check('a Veteran for 3 h: paid from your own bank, exactly', r.ok && me.ore === o0 - 600 && me.energy === e0 - 400 && me.gas === g0 - 100, JSON.stringify(r));
+    check('…its rent is 3 hours of play time', g.merc.crews[0][0].left === 3 * 3600);
+    check('an Ace needs your Wing at level 3', /Wing at level 3/.test(g.rentMerc(0, { rank: 'ace' }).why ?? '') && g.rentMerc(0, { rank: 'ace', wingLevel: 3 }).ok);
+    g.rentMerc(0, { rank: 'rookie' });
+    check('a fourth crew: refused (Phex: "up to 3")', g.merc.crews[0].length === 3 && /3 crews at most/.test(g.rentMerc(0, { rank: 'rookie' }).why ?? ''));
+  }
+
+  section('the Aerie (galaxy layout 5): your team\'s Merc dock');
+  {
+    const gal = buildGalaxy(1), world = (id) => createGame({ seed: gal.systems[id].seed, players: seats(1), teamSize: SIZE, mode: 'chill', galaxy: { gal, here: id } });
+    const a0 = world(gal.aeries[0]), h0 = world(gal.homes[0]), a1 = world(gal.aeries[1]);
+    check('in your Aerie the dock is your team\'s; at home there is none', a0.dock === 0 && h0.dock === null && a1.dock === 1);
+    check('…calm: no monsters, no pirates', a0.monsters.length === 0 && a0.pir && !(playOf(gal.systems[gal.aeries[0]]).pirates));
+    rich(a0.P(0)); rich(h0.P(0)); rich(a1.P(0));
+    check('renting works in your own Aerie, not at home, not in another team\'s', a0.rentMerc(0, { rank: 'rookie' }).ok && /Merc dock/.test(h0.rentMerc(0, {}).why ?? '') && (a1.P(0).team === 1 || /Merc dock/.test(a1.rentMerc(0, {}).why ?? '')));
+  }
+
+  section('a grown seat answers commands (bug fix: its fleets were not known by id)');
+  {
+    const g = chillGame(5, SIZE * 4);   // every seat taken: the world grows
+    const r = g.addSeat(0); g.seat(r.pid, 'Late');
+    const p = g.P(r.pid), mo = nearestMon(g, p);
+    check('a person in a grown seat can send its fleets', g.send(p.id, [p.fleets[0].id], { kind: 'point', x: p.x + 300, y: p.y }).ok);
+  }
+
+  section('a mission: Hunt');
+  {
+    const { g, me, c, crew } = fresh(), mo = nearestMon(g, me);
+    check('a test merc: free, ready', !!c && crew().paid === 0 && g.merc.state(crew()) === 'ready');
+    const r = g.callMerc(0, c, 'hunt', { kind: 'monster', id: mo.id }, ['lance', 'lance', 'ward', 'ward', 'dart']);
+    const s = g.P(r.seat);
+    check('called: it takes a seat on your team, marked as your merc', r.ok && s.team === me.team && !s.away && s.merc.owner === 0 && s.name === 'Kettle', JSON.stringify(r));
+    check('…its fleets full, the types you picked; no reserve', s.fleets.map((f) => `${f.type}${f.ships}`).join(' ') === 'lance20 lance20 ward20 ward20 dart20' && s.reserve === 0);
+    check('…it warps in by the monster', Math.hypot(s.x - mo.x, s.y - mo.y) < 1000, Math.round(Math.hypot(s.x - mo.x, s.y - mo.y)));
+    check('…the crew is on its mission', g.merc.state(crew()) === 'mission' && crew().mission.kind === 'hunt');
+    check('a second call of the same crew: refused', /on a mission/.test(g.callMerc(0, c, 'escort', { kind: 'me' }).why ?? ''));
+    check('it goes for the monster', runUntil(g, () => s.fleets.some((f) => f.state === 'monster' && f.mon === mo.id), 60), s.fleets.map((f) => f.state).join(' '));
+    const t0 = me.treasures;
+    // chill monsters are made for groups: a lone crew wears it down only slowly, so here it is nearly done
+    check('the monster down: the mission is done, it leaves', runUntil(g, () => { if (mo.alive) mo.hp = Math.min(mo.hp, 5); return outs(g).some((e) => e.why === 'done'); }, 60) && s.away && s.merc.owner === -1);
+    check('…its share of the treasure is yours (Phex: no points in chill, the find is the renter\'s)', me.treasures > t0 && s.treasures === 0, `${t0} ${me.treasures}`);
+    check('…a 10-minute break follows', g.merc.state(crew()) === 'break' && Math.abs(crew().breakUntil - g.T - MERC.breakS) < 2);
+    check('…called in its break: refused, says when', /back in 9:5\d|back in 10:00/.test(g.callMerc(0, c, 'escort', { kind: 'me' }).why ?? ''), g.callMerc(0, c, 'escort', { kind: 'me' }).why);
+    run(g, MERC.breakS + 1);
+    check('after 10 minutes: ready again, and comes on the same free seat', g.merc.state(crew()) === 'ready' && g.callMerc(0, c, 'escort', { kind: 'me' }).seat === s.id);
+  }
+
+  section('no ship grows back (Phex: "no simple ship regeneration")');
+  {
+    const { g, me, c } = fresh();
+    const s = g.P(g.callMerc(0, c, 'escort', { kind: 'me' }).seat);
+    s.fleets[0].ships = 4;
+    run(g, RULES.replenishS + 20);
+    check('two minutes on: the same ships, no reserve came', s.fleets[0].ships === 4 && s.reserve === 0, `${s.fleets[0].ships} ${s.reserve}`);
+    for (const f of s.fleets) f.ships = 0;
+    check('no ship left: beaten, it leaves, a break follows', runUntil(g, () => outs(g).some((e) => e.why === 'beaten'), 3) && s.away && g.merc.state(g.merc.crews[0][0]) === 'break');
+  }
+
+  section('Escort and Guard: no time limit, send home any time');
+  {
+    const { g, me, c, crew } = fresh();
+    const s = g.P(g.callMerc(0, c, 'escort', { kind: 'me' }).seat);
+    run(g, 40);
+    check('Escort you: its fleets stay round you', s.fleets.filter((f) => Math.hypot(f.x - me.x, f.y - me.y) < 500).length >= 4, s.fleets.map((f) => Math.round(Math.hypot(f.x - me.x, f.y - me.y))).join(' '));
+    run(g, 400);
+    check('…still on it after 7 minutes (no time limit; Phex: "they do their job and cost time")', g.merc.state(crew()) === 'mission');
+    // a pirate comes close: it goes for it
+    g.pirates.push({ id: 99901, x: me.x + 500, y: me.y, hx: 1, hy: 0, hp: 1e6, prey: null, flee: false, left: 999 });
+    check('…a pirate near you: its fleets go for it', runUntil(g, () => s.fleets.some((f) => f.order?.kind === 'pirate' && f.order.id === 99901), 3));
+    g.pirates.length = 0;
+    const r = g.mercHome(0, c);
+    check('Send home: it leaves now, the break follows', r.ok && s.away && g.merc.state(crew()) === 'break' && outs(g).some((e) => e.why === 'home'));
+    check('…sent home twice: refused', !g.mercHome(0, c).ok);
+    run(g, MERC.breakS + 1);
+    const spot = { kind: 'point', x: me.x + 700, y: me.y - 200 };
+    const s2 = g.P(g.callMerc(0, c, 'guard', spot).seat);
+    run(g, 40);
+    check('Guard a spot: its fleets hold round it', s2.fleets.filter((f) => Math.hypot(f.x - spot.x, f.y - spot.y) < 400).length >= 4, s2.fleets.map((f) => Math.round(Math.hypot(f.x - spot.x, f.y - spot.y))).join(' '));
+    g.pirates.push({ id: 99902, x: spot.x + 600, y: spot.y, hx: 1, hy: 0, hp: 1e6, prey: null, flee: false, left: 999 });
+    check('…a pirate within 900: they go for it', runUntil(g, () => s2.fleets.some((f) => f.order?.kind === 'pirate' && f.order.id === 99902), 3));
+    g.pirates.length = 0;
+    run(g, 300);
+    check('…still guarding after 5 minutes', g.merc.state(crew()) === 'mission' && crew().mission.kind === 'guard');
+  }
+
+  section('Break the raid and Aid: they end when the job is over');
+  {
+    const { g, me, c, crew } = fresh();
+    check('Break the raid with no raid: refused', /no raid/.test(g.callMerc(0, c, 'raid').why ?? ''));
+    g.pirates.push({ id: 99903, x: me.x + 900, y: me.y + 300, hx: 1, hy: 0, hp: 1e6, prey: null, flee: false, left: 999 });
+    const s = g.P(g.callMerc(0, c, 'raid').seat);
+    check('a raid: every fleet goes for a pirate', runUntil(g, () => s.fleets.every((f) => f.order?.kind === 'pirate' || f.state !== 'home'), 3));
+    g.pirates.length = 0;
+    check('…the raid over: done, it leaves', runUntil(g, () => outs(g).some((e) => e.why === 'done'), 3) && s.away);
+    run(g, MERC.breakS + 1);
+    check('Aid while you fight nothing: refused', /no fight/.test(g.callMerc(0, c, 'aid').why ?? ''));
+    const mo = nearestMon(g, me);
+    g.send(0, me.fleets.map((f) => f.id), { kind: 'monster', id: mo.id });
+    check('you fight a monster', runUntil(g, () => me.fleets.some((f) => f.state === 'monster'), 90));
+    const s2 = g.P(g.callMerc(0, c, 'aid').seat);
+    check('Aid: its fleets go into your fight', runUntil(g, () => s2.fleets.some((f) => f.order?.kind === 'monster' && f.order.id === mo.id || f.mon === mo.id), 3));
+    check('…your fight over (the monster down): Aid ends a few seconds later', runUntil(g, () => { if (mo.alive) mo.hp = Math.min(mo.hp, 5); return g.merc.state(crew()) !== 'mission'; }, 40) && outs(g).at(-1).why === 'done', crew().mission && JSON.stringify(crew().mission));
+  }
+
+  section('the rent clock');
+  {
+    const { g, me, c, crew } = fresh();
+    run(g, 10);
+    check('it runs while you play (breaks and waiting too)', Math.abs(crew().left - (3600 - 10)) < 0.5, crew().left);
+    g.callMerc(0, c, 'escort', { kind: 'me' });
+    const carry = carryOf(me, g.T, g), seat = crew().seat;
+    g.unseat(0);   // you leave (offline, a jump)
+    run(g, 1);
+    check('you leave: its mission ends, its seat is empty again', outs(g).some((e) => e.why === 'you left') && g.P(seat).away && g.P(seat).merc.owner === -1);
+    check('…your crews are in your carry, not left behind', !g.merc.crews[0] && carry.mercs?.length === 1 && carry.mercs[0].rest === MERC.breakS);
+    run(g, 20);
+    g.seat(0, 'Back', carry);
+    const back = g.merc.crews[0]?.[0];
+    check('…and back with you when you sit down again: the clock stopped while you were away, its break running', !!back && back.name === 'Kettle' && Math.abs(back.left - carry.mercs[0].left) < 0.01 && g.merc.state(back) === 'break');
+    back.left = 2; run(g, 3);
+    check('the rent over: the crew is gone', !(g.merc.crews[0] ?? []).length && g.events.some((e) => e.type === 'mercGone' && e.why === 'rent'));
+  }
+
+  section('dismiss, battle zones, the seats, save and load');
+  {
+    const g = chillGame(), me = g.P(0); g.dock = me.team; rich(me);
+    const c = g.rentMerc(0, { rank: 'veteran', hours: 1 }).crew;
+    g.merc.crews[0][0].left = 1800;
+    const o0 = me.ore, r = g.dismissMerc(0, c);
+    check('dismiss with half an hour left: half of that half hour\'s rent back (ore 60)', r.ok && me.ore === o0 + 60 && !g.merc.crews[0].length, `${me.ore - o0}`);
+    const c2 = g.rentMerc(0, { test: true }).crew;
+    g.war = { zone: 'inner', step() {}, down() {}, lost() {} };
+    check('in a battle zone or the core: refused (Phex: "i dont think that they belong in any battle zones")', /battle zones/.test(g.callMerc(0, c2, 'escort', { kind: 'me' }).why ?? ''));
+    g.war = null;
+    const s = g.P(g.callMerc(0, c2, 'escort', { kind: 'me' }).seat);
+    run(g, 5);
+    const g2 = chillGame(); g2.load(JSON.parse(JSON.stringify(g.save())));
+    check('save and load: the crews, the merc seat, its mission', JSON.stringify(g2.merc.crews) === JSON.stringify(g.merc.crews) && g2.P(s.id).merc?.owner === 0 && !g2.P(s.id).away);
+    run(g2, 5);
+    check('…and the loaded world goes on with it', g2.merc.state(g2.merc.crews[0][0]) === 'mission');
+    g.mercHome(0, c2);
+    check('a person takes the free merc seat: it is theirs, no longer a merc\'s', g.seat(s.id, 'Bo').ok && s.merc === null && !s.away);
+    check('a merc never builds or mines: nothing of its seat on the map', !(g.structs ?? []).some((x) => x.owner === s.id) && s.fleets.every((f) => !f.cargo));
+  }
+
+  // ======================= 2. the page =======================
+  section('the page: Hire a test merc, the merc disc, the Mercs page');
+  {
+    localStorage.setItem('lms.tester', '1234');
+    const frame = document.createElement('iframe');
+    frame.src = '../games/lms.html?test&chill&seed=4';
+    document.body.append(frame);
+    const end = performance.now() + 15000;
+    while (!frame.contentWindow?.__lms && performance.now() < end) await wait(5);
+    safeCapture(frame.contentWindow);
+    const w = frame.contentWindow, d = frame.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    const shown = (el) => !!el && !el.hidden && !el.closest('[hidden]') && el.getBoundingClientRect().width > 0;
+    await until(() => L.g?.mode === 'chill' && L.g.T > 0.3, 6000);
+    L.openMenu(); L.showTab('tester'); await wait(30);
+    check('the Tester tab has Hire a test merc, ready', shown($('tsMerc')) && !$('tsMerc').disabled);
+    for (let k = 0; k < 3; k++) await tap($('tsMerc'));
+    const me = L.g.P(L.ME);
+    check('three taps: three crews, the button then off', (L.g.merc.crews[L.ME] ?? []).length === 3 && $('tsMerc').disabled, $('hintText').textContent);
+    check('Call bot aid is on in chill now (your ready crews)', !$('tsAid').disabled);
+    L.closeMenu(); await wait(30);
+    await tap($('cam-me'));
+    check('the merc disc round your frame, with its dot icon', shown($('meMerc')) && $('meMerc').dataset.icon === 'merc');
+    await wait(250);
+    { const ds = [...$('meRing').children].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect());
+      const apart = ds.every((a, i) => ds.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+      check('…five discs now: all on screen and apart (past three on a second arc)', ds.length >= 5 && apart && ds.every((r) => r.left >= 0 && r.top >= 0 && r.right <= w.innerWidth && r.bottom <= w.innerHeight), ds.map((r) => `${r.left | 0},${r.top | 0},${r.width | 0}`).join(' ') + ` ${apart}`); }
+    await tap($('meMerc')); await wait(60);
+    const page = $('mercs');
+    check('a tap opens the Mercs page: three crews, 3/3', shown(page) && page.querySelectorAll('.mc-row').length === 3 && page.querySelector('.mc-n').textContent === '3/3');
+    const row = () => page.querySelector('.mc-row');
+    check('a ready crew shows the five mission keys and Dismiss', row().querySelectorAll('.mc-m').length === 5 && !!row().querySelector('.mc-dismiss'));
+    const fr = page.querySelector('.mc-in').getBoundingClientRect();
+    check('the page is on screen', fr.left >= 0 && fr.top >= 0 && fr.right <= w.innerWidth + 1 && fr.bottom <= w.innerHeight + 1, JSON.stringify(fr));
+    await tap(row().querySelector('.mc-escort')); await wait(60);
+    const seat = L.g.players.find((p) => p.merc?.owner === L.ME);
+    check('Escort tapped: the crew comes (a seat on your team, near you)', !!seat && !seat.away && seat.team === me.team && Math.hypot(seat.x - me.x, seat.y - me.y) < 900);
+    check('…its row says so, with Send home', row().classList.contains('mission') && /Escort/.test(row().textContent) && !!row().querySelector('.mc-home'));
+    await tap(row().querySelector('.mc-home')); await wait(60);
+    check('Send home: it leaves, the row counts down its break', seat.away && row().classList.contains('break') && /back in (9|10):/.test(row().textContent), row().textContent);
+    const r2 = page.querySelectorAll('.mc-row')[1];
+    await tap(r2.querySelector('.mc-hunt')); await wait(60);
+    check('Hunt tapped on the second crew: it goes for the nearest monster', L.g.merc.crews[L.ME][1].mission?.kind === 'hunt');
+    await tap(page.querySelectorAll('.mc-row')[2].querySelector('.mc-dismiss')); await wait(30);
+    check('Dismiss once: it asks for a second tap, nothing goes yet', page.querySelectorAll('.mc-row').length === 3 && /Tap again/.test(page.querySelector('.mc-why').textContent));
+    await tap(page.querySelectorAll('.mc-row')[2].querySelector('.mc-dismiss')); await wait(30);
+    check('…the second tap lets it go: 2/3', page.querySelectorAll('.mc-row').length === 2 && page.querySelector('.mc-n').textContent === '2/3');
+    await tap(page.querySelector('.mc-close')); await wait(30);
+    check('close: the map is back', page.hidden);
+    await wait(300);
+    check('no errors on the page while it drew the crews', !(w.__pageErrors ?? []).length, (w.__pageErrors ?? []).join(' | '));
+    frame.remove();
+  }
+
+  section('the Merc dock in your Aerie (step 3): the station, the Dock tab, Rent');
+  {
+    const frame = document.createElement('iframe');
+    frame.src = '../games/lms.html?test&galaxy';
+    document.body.append(frame);
+    const end = performance.now() + 15000;
+    while (!frame.contentWindow?.__lms?.galView && performance.now() < end) await wait(5);
+    safeCapture(frame.contentWindow);
+    frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in the test'));
+    const w = frame.contentWindow, d = frame.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    const shown = (el) => !!el && !el.hidden && !el.closest('[hidden]') && el.getBoundingClientRect().width > 0;
+    await until(() => L.galView.isOpen && L.g, 6000);
+    const aerie = L.galaxy.aeries[0];
+    check('at home: no station, the Mercs page has no Dock tab', !L.g.station && (L.mercToggle(true), await wait(60), !shown(d.querySelector('#mercs .mc-tabs'))));
+    L.mercToggle(false);
+    if (!L.galView.isOpen) $('cam-galaxy').click();
+    L.galView.pick(aerie); await tap($('gk-visit'));
+    check('Jump there into your Aerie: its great ring station is there', await until(() => L.g.dock === 0 && !!L.g.station, 6000) && L.g.station.team === 0);
+    Object.assign(L.g.P(L.ME), { ore: 5000, ice: 2000, gas: 2000, energy: 3000, crystal: 100 });
+    const st = L.g.station; L.view.cam.x = st.x; L.view.cam.y = st.y; L.view.cam.z = 0.3; await wait(300);
+    const pt = L.view.toScreen(st.x, st.y), cv = $('map'), cr = cv.getBoundingClientRect();
+    await tap(cv, { at: { x: pt.x + cr.left, y: pt.y + cr.top } }); await wait(120);
+    const page = $('mercs');
+    check('a tap on the station opens the Mercs page on its Dock tab', shown(page) && L.mercView.tab === 'dock' && shown(page.querySelector('.mc-dock')));
+    const cards = page.querySelectorAll('.mc-card');
+    check('the day\'s six captains, each drawn, all different', cards.length === 6 && new Set([...cards].map((c) => c.textContent)).size === 6 && [...cards].every((c) => c.querySelector('canvas')));
+    check('the Ace says it needs Wing level 3 (no Wing offline)', /lv 3/.test(page.querySelector('.mc-ranks').textContent));
+    await tap([...page.querySelectorAll('.mc-ranks .pt-chip')].find((b) => /Ace/.test(b.textContent))); await wait(30);
+    check('…a tap on it only says why', /Wing at level 3/.test(page.querySelector('.mc-why').textContent));
+    await tap(cards[2]); await wait(30);
+    await tap([...page.querySelectorAll('.mc-hours .pt-chip')].find((b) => b.textContent.trim() === '3 h')); await wait(30);
+    const name = page.querySelectorAll('.mc-card')[2].textContent;
+    check('the price for a Veteran, 3 h, from your bank: 600 ore, 400 energy, 100 gas', /600/.test(page.querySelector('.mc-price').textContent) && /400/.test(page.querySelector('.mc-price').textContent) && /100/.test(page.querySelector('.mc-price').textContent));
+    check('the Rent key names the captain and the hours', page.querySelector('.mc-rent').textContent === `Rent ${name} · 3 h` && !page.querySelector('.mc-rent').disabled);
+    const ore = L.g.P(L.ME).ore;
+    await tap(page.querySelector('.mc-rent')); await wait(60);
+    const c = L.g.merc.crews[L.ME]?.[0];
+    check('Rent: the crew is yours, paid from your bank, the page on your crews', !!c && c.name === name && c.rank === 'veteran' && L.g.P(L.ME).ore === ore - 600 && L.mercView.tab === 'mine' && page.querySelectorAll('.mc-row').length === 1);
+    await tap(page.querySelector('.mc-tabs [data-tab="dock"]')); await wait(60);
+    check('back on the Dock: that captain is taken now', page.querySelectorAll('.mc-card')[2].classList.contains('had') && page.querySelector('.mc-rent').disabled);
+    page.querySelector('.mc-rent').scrollIntoView({ block: 'nearest' }); await wait(30);   // a narrow screen: the Dock scrolls (one column)
+    const fr = page.querySelector('.mc-in').getBoundingClientRect(), rb = page.querySelector('.mc-rent').getBoundingClientRect();
+    check('the Dock fits: the Rent key inside the page (scrolled to on a narrow screen), on screen', rb.bottom <= fr.bottom + 1 && rb.right <= fr.right + 1 && fr.bottom <= w.innerHeight + 1, JSON.stringify([rb.bottom, fr.bottom]));
+    Object.assign(L.g.P(L.ME), { ore: 10 });
+    await tap(page.querySelectorAll('.mc-card')[0]); await wait(60);
+    check('a poor bank: Rent is off and says what is missing', page.querySelector('.mc-rent').disabled && /Needs/.test(page.querySelector('.mc-rent').title));
+    await tap(page.querySelector('.mc-close'));
+    check('no errors on that page', !(w.__pageErrors ?? []).length, (w.__pageErrors ?? []).join(' | '));
+    frame.remove();
+  }
+} catch (e) {
+  check(`no exception (${e.message})`, false, e.stack);
+} finally {
+  restore();
+  t.done();
+}
+</script>

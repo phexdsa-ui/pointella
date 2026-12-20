@@ -185,6 +185,8 @@ export const SHAPES = {
   nopic: I('You', 'No picture', '', [['peri', (d) => person(d, 50, 54, 1.5)], ['coral', (d) => d.l([[14, 86], [86, 14]], 7)]], { was: 'grey' }),
   // testers (docs/lms/testers.md): the badge, and their bug report
   tester: I('You', 'Tester', 'the tester badge, the Tester tab', [['amber', (d) => { d.p([[30, 56], [20, 94], [38, 84], [46, 96], [48, 60]]); d.p([[70, 56], [80, 94], [62, 84], [54, 96], [52, 60]]); }], ['sky', (d) => d.star(50, 40, 38, 30, 10)], ['ink', (d) => d.l([[34, 40], [46, 52], [66, 28]], 8)]]),
+  merc: I('You', 'Mercs', 'your rented crews (docs/lms/mercs.md): the merc disc, the Mercs page', [['team', (d) => d.c(50, 50, 22)], ['steel', (d) => d.o(50, 50, 40, 6)], ['amber', (d) => { for (let k = 0; k < 6; k++) { const a = k / 6 * TAU - TAU / 4; d.c(50 + Math.cos(a) * 40, 50 + Math.sin(a) * 40, 7); } }]]),
+  'merc-dock': I('You', 'Merc dock', 'the dock in your Aerie (docs/lms/mercs.md): the Dock tab of the Mercs page', [['steel', (d) => { d.l([[10, 62], [90, 62]], 7); for (const x of [26, 50, 74]) d.l([[x, 62], [x, 40]], 4); }], ['sky', (d) => { for (const x of [26, 50, 74]) d.c(x, 32, 10); }], ['amber', (d) => { for (const x of [26, 50, 74]) d.c(x, 82, 5); }]]),
   bug: I('You', 'Report a bug', 'a tester\'s report', [['coral', (d) => { d.g.beginPath(); d.g.ellipse(50, 58, 24, 32, 0, 0, TAU); d.g.fill(); }], ['ink', (d) => { d.l([[12, 40], [30, 48]], 6); d.l([[88, 40], [70, 48]], 6); d.l([[10, 66], [28, 64]], 6); d.l([[90, 66], [72, 64]], 6); d.l([[16, 92], [32, 80]], 6); d.l([[84, 92], [68, 80]], 6); d.l([[50, 34], [50, 88]], 4); }], ['amber', (d) => { d.c(50, 22, 12); d.l([[42, 14], [34, 4]], 5); d.l([[58, 14], [66, 4]], 5); }]]),
 };
 

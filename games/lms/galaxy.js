@@ -22,14 +22,17 @@
 //   gal.islands[k]                  { ids, gates: [towards battle zone k, towards battle zone k - 1, the tip: the direct way in], wild }
 //                                   wild: the ids of the team's wilds (zone 'wild', arm k), between its tip and its door
 //   gal.shapes                      { island, front, core, wild }: the lumpy outlines (shapeAt), the map draws the borders along them
+//   gal.aeries[team]                each team's Aerie: one lane south of its home (beyond it, away from the middle), zone 'rim', aerie: team
+//   gal.halls[team]                 its 15 Wing hall places by rank (system ids; s.hall = rank 1..15), gal.owns[team] its own-hall system (s.own = team)
 //
 // Positions are in galaxy units: the edge is 1. Only + x / and sqrt are used (and sin, cos
 // from system.js, made of + and x): the same bits on the server's Node and on a phone.
 
 import { sin, cos, TAU } from './system.js';
 
-export const LAYOUT = 4;   // 1: four spiral arms (PR 206), 2: four islands and a battle ring, 3: the same, scattered, with a direct way in,
-                           // 4: and each team's wilds on its way in
+export const LAYOUT = 6;   // 1: four spiral arms (PR 206), 2: four islands and a battle ring, 3: the same, scattered, with a direct way in,
+                           // 4: and each team's wilds on its way in, 5: and each team's Aerie behind its home (ids 0..439 as in 4),
+                           // 6: and each team's 15 Wing hall places and its own-hall system (ids 0..443 as in 5)
 
 // The zones (choice, Phex: "yes" to the numbers, 2026-12-17; their places since the islands)
 export const ZONES = Object.freeze([
@@ -48,7 +51,16 @@ export const BARRIERS = Object.freeze([
   { id: 'rift', name: 'Gravity rift', between: ['inner', 'core'] },
 ]);
 export const ARMS = 4;   // teams: one island each
-export const SIZE = ZONES.reduce((n, z) => n + z.n, 0);   // 440
+// the Aerie (docs/lms/wings.md, Phex: "blue a huge system intended for more in the future"): one a team, "south" of
+// its home: one lane, beyond it, away from the middle (choice: out = how far past home). Mercs bring it in
+// (docs/lms/mercs.md, Phex's card "Mercs bring the Aerie"): its first build plate is the Merc dock.
+export const AERIE = Object.freeze({ out: 0.065, name: 'The Aerie', star: 'blue', layout: 'lonely' });
+// the Wings' halls (docs/lms/wings.md step 3, Phex's sketch: "red the top 3. rest behind. number you calculate ... south of
+// blue will be a dynamic one. you only see your own there if you got no other"): 15 places a team, the top 3 by the
+// way in (rank 1 at the wilds' end by the door, 2 and 3 either side of the tip gate), 12 on an arc round the island's
+// back (choice: 12, arc radius r from the island's middle), and below the Aerie one system where each sees their Wing's hall
+export const HALLS = Object.freeze({ places: 15, top: 3, back: 12, r: 0.3, own: 0.065, name: 'Wing halls' });
+export const SIZE = ZONES.reduce((n, z) => n + z.n, 0) + ARMS + ARMS * (HALLS.places + 1);   // 440 + 4 Aeries + 64 hall systems
 // where things lie (choice): island centres on the diagonals, battle zones between them, the core in the middle.
 // size: the farthest a system lies from the centre; the shapes (gal.shapes) are lumpy and thin out at the edge
 // (Phex: "the circles look dumb. a bit of a natural scattering")
@@ -284,10 +296,40 @@ export function buildGalaxy(seed = 1) {
     fronts.push(ids);
   }
   for (const s of systems) { s.name ??= nameOf(rand, used); s.seed = 1 + Math.floor(rand() * 2147483646); }
+  // the Aeries last (layout 5): the 440 before keep their ids, names and seeds from layout 4
+  const aeries = [];
+  for (let k = 0; k < ARMS; k++) {
+    const h = systems[homes[k]], [cx0, cy0] = islandAt(k), ux = h.x - cx0, uy = h.y - cy0, l = Math.sqrt(ux * ux + uy * uy);
+    const s = add({ x: h.x + ux / l * AERIE.out, y: h.y + uy / l * AERIE.out, zone: 'rim', arm: k, aerie: k, name: AERIE.name, star: AERIE.star, layout: AERIE.layout, special: null });
+    s.seed = 1 + Math.floor(rand() * 2147483646); lane(h.id, s.id); aeries.push(s.id);
+  }
+  // the Wing halls last of all (layout 6): every id before keeps its system
+  const halls = [], owns = [];
+  for (let k = 0; k < ARMS; k++) {
+    const [icx, icy] = islandAt(k), il = Math.sqrt(icx * icx + icy * icy), u = [icx / il, icy / il], v = [-u[1], u[0]];
+    const isl = islands[k], tip = systems[isl.gates[2]], wild = isl.wild.map((i) => systems[i]).sort((p, q) => p.r - q.r || p.id - q.id), end = wild[0];
+    const nearest = (x, y) => isl.ids.slice().sort((p, q) => ((systems[p].x - x) ** 2 + (systems[p].y - y) ** 2) - ((systems[q].x - x) ** 2 + (systems[q].y - y) ** 2) || p - q)[0];
+    // a place takes the zone of the system its lane goes to: no wall between them (walls.js gateOf), calm all the same
+    const place = (x, y, rank, to) => { const sy = add({ x, y, zone: systems[to].zone, arm: k, hall: rank, name: nameOf(rand, used), star: 'yellow', layout: 'lonely', special: null }); sy.seed = 1 + Math.floor(rand() * 2147483646); lane(to, sy.id); return sy.id; };
+    const ids = [
+      place(end.x - u[0] * 0.035, end.y - u[1] * 0.035, 1, end.id),
+      place(tip.x + v[0] * 0.085 - u[0] * 0.015, tip.y + v[1] * 0.085 - u[1] * 0.015, 2, tip.id),
+      place(tip.x - v[0] * 0.085 - u[0] * 0.015, tip.y - v[1] * 0.085 - u[1] * 0.015, 3, tip.id),
+    ];
+    for (const side of [-1, 1]) for (let i = 0; i < HALLS.back / 2; i++) {
+      const a = side * (0.42 + i * 0.27), ca = cos(a), sa = sin(a), x = icx + (u[0] * ca + v[0] * sa) * HALLS.r, y = icy + (u[1] * ca + v[1] * sa) * HALLS.r;
+      ids.push(place(x, y, ids.length + 1, nearest(x, y)));
+    }
+    halls.push(ids);
+    // your own hall: below the Aerie, one more step out
+    const ae = systems[aeries[k]], h = systems[homes[k]], dx = ae.x - h.x, dy = ae.y - h.y, dl = Math.sqrt(dx * dx + dy * dy);
+    const own = add({ x: ae.x + dx / dl * HALLS.own, y: ae.y + dy / dl * HALLS.own, zone: 'rim', arm: k, own: k, name: 'Your hall', star: 'yellow', layout: 'lonely', special: null });
+    own.seed = 1 + Math.floor(rand() * 2147483646); lane(ae.id, own.id); owns.push(own.id);
+  }
   lanes.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
   const near = systems.map(() => []); for (const [i, j] of lanes) { near[i].push(j); near[j].push(i); }
   const path = (a, b) => { const from = new Map([[a, -1]]), q = [a];
     while (q.length) { const i = q.shift(); if (i === b) { const p = []; for (let k = b; k !== -1; k = from.get(k)) p.unshift(k); return p; } for (const j of near[i]) if (!from.has(j)) { from.set(j, i); q.push(j); } }
     return null; };
-  return { seed, layout: LAYOUT, systems, lanes, near, homes, path, islands, fronts, shapes };
+  return { seed, layout: LAYOUT, systems, lanes, near, homes, path, islands, fronts, shapes, aeries, halls, owns };
 }

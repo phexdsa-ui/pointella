@@ -60,7 +60,8 @@ Anything you tap in the HUD is at least 30 px (the HUD test checks it).
 ### 2. Discs on an arc round a fixed round thing (`.lms-arc`)
 
 ⌂ ⚡ All round the minimap, ⛶ ? round the avatar frame, and the fan of
-picture and share discs under it (Phex: "no cards"). The holder is a box the
+picture and share discs under it (Phex: "no cards"); past three discs the
+fan's rest goes on a second arc further out (`placeMe` in `ui.js`). The holder is a box the
 size of the round thing; each disc gets `class="pt-disc lms-arc"` and three
 custom properties:
 

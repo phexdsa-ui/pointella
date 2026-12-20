@@ -7,20 +7,24 @@
 //   PRESETS                       six starting halls (choice: Forge, Garden, Choir, Horizon, Clockwork, Bastion)
 //   worksMax(tier), trophyMax(tier)   how many works and trophies stand on a hall of that tier
 //   locked(kind, level)           the Wing level a heart or work needs, 0 when free
-//   cleanRecipe(r, { tier, level, earned })   a recipe that is allowed: unknown parts back to the first,
-//                                 too many works or trophies cut, locked ones and unearned trophies out
+//   cleanRecipe(r, { tier, level, earned, owned })   a recipe that is allowed: unknown parts back to the first,
+//                                 too many works or trophies cut, locked ones, unearned trophies and treasure
+//                                 pieces not owned (owned: Wing look ids, treasure.js) out
 //   rollRecipe(seed)              a whole new hall from a number (↻)
 //   costOf(built, next)           what building next over built costs: { ore, s } (paint, sky, trophies free)
 //   packRecipe(r) / unpackRecipe(s)   a few dozen characters, the way the server keeps it
 
-export const HEARTS = ['forge', 'cage', 'binary', 'hole', 'crystal', 'clock'];
+export const HEARTS = ['forge', 'cage', 'binary', 'hole', 'crystal', 'clock', 'eye', 'maw', 'abyss'];
 export const FRAMES = ['rings', 'gyro', 'spiral', 'column', 'lattice'];
 export const WORKS = ['ringworld', 'swarm', 'yard', 'dish', 'spire', 'garden', 'statue', 'arch', 'archive', 'forge'];
 export const TROPHIES = ['banner', 'wreck', 'shard', 'vault'];
 export const PAINT = ['sky', 'mint', 'amber', 'coral', 'rose', 'lilac', 'peri', 'ink', 'gold'];
 export const METALS = ['steel', 'hull', 'gold', 'dark'];
 export const LIGHTS = ['steady', 'pulse', 'sweep', 'blink'];
-export const DUSTS = ['none', 'embers', 'snow', 'motes', 'sparks', 'comets'];
+export const DUSTS = ['none', 'embers', 'snow', 'motes', 'sparks', 'comets', 'scales', 'drones', 'shards'];
+// pieces only a treasure gives (treasure.js: Wing looks); the editor shows them once you own them
+export const TREASURE_PIECE = Object.freeze({ eye: 'heart-eye', maw: 'heart-maw', abyss: 'heart-abyss', scales: 'dust-scales', drones: 'dust-drones', shards: 'dust-shards' });
+export const ownsPiece = (kind, owned = []) => !TREASURE_PIECE[kind] || owned.includes(TREASURE_PIECE[kind]);
 export const NEBULAS = ['none', 'sky', 'mint', 'amber', 'coral', 'rose', 'lilac', 'peri'];
 
 // what each piece costs in ore and build seconds (choice while building; paid from the Wing bank in step 3)
@@ -46,12 +50,12 @@ export const PRESETS = Object.freeze({
 export const PRESET_IDS = Object.keys(PRESETS);
 
 const pick = (list, v) => (list.includes(v) ? v : list[0]);
-export function cleanRecipe(r = {}, { tier = 1, level = 1, earned = [] } = {}) {
-  let heart = pick(HEARTS, r.heart); if (locked(heart, level)) heart = HEARTS.find((h) => !locked(h, level));
+export function cleanRecipe(r = {}, { tier = 1, level = 1, earned = [], owned = [] } = {}) {
+  let heart = pick(HEARTS, r.heart); if (locked(heart, level) || !ownsPiece(heart, owned)) heart = HEARTS.find((h) => !locked(h, level));
   const works = (Array.isArray(r.works) ? r.works : []).filter((w) => WORKS.includes(w) && !locked(w, level)).slice(0, worksMax(tier));
   const left = [...earned], trophies = [];
   for (const t of Array.isArray(r.trophies) ? r.trophies : []) { const i = left.indexOf(t); if (i < 0 || trophies.length >= trophyMax(tier)) continue; left.splice(i, 1); trophies.push(t); }
-  return { heart, frame: pick(FRAMES, r.frame), works, trophies, a: pick(PAINT, r.a), b: pick(PAINT, r.b ?? 'mint'), metal: pick(METALS, r.metal), lights: pick(LIGHTS, r.lights), dust: pick(DUSTS, r.dust), nebula: pick(NEBULAS, r.nebula) };
+  return { heart, frame: pick(FRAMES, r.frame), works, trophies, a: pick(PAINT, r.a), b: pick(PAINT, r.b ?? 'mint'), metal: pick(METALS, r.metal), lights: pick(LIGHTS, r.lights), dust: ownsPiece(r.dust, owned) ? pick(DUSTS, r.dust) : 'none', nebula: pick(NEBULAS, r.nebula) };
 }
 
 // a small seeded random (not the rules' g.rand: this is only a look)
@@ -60,7 +64,8 @@ export function rollRecipe(seed, { tier = 4, level = 10, earned = [] } = {}) {
   const r = rng(seed * 2654435761), of = (l) => l[Math.floor(r() * l.length)];
   const a = of(PAINT); let b = of(PAINT); if (b === a) b = PAINT[(PAINT.indexOf(a) + 3) % PAINT.length];
   const works = []; for (let i = 0; i < 10; i++) works.push(of(WORKS));
-  return cleanRecipe({ heart: of(HEARTS), frame: of(FRAMES), works, trophies: [...earned], a, b, metal: of(METALS), lights: of(LIGHTS), dust: of(DUSTS.slice(1)), nebula: of(NEBULAS) }, { tier, level, earned });
+  const plain = (l) => l.filter((k) => !TREASURE_PIECE[k]);
+  return cleanRecipe({ heart: of(plain(HEARTS)), frame: of(FRAMES), works, trophies: [...earned], a, b, metal: of(METALS), lights: of(LIGHTS), dust: of(plain(DUSTS).slice(1)), nebula: of(NEBULAS) }, { tier, level, earned });
 }
 
 export function costOf(built, next) {
@@ -87,3 +92,8 @@ export function unpackRecipe(s) {
   r.trophies = [...t].map((c) => TROPHIES[AB.indexOf(c)]).filter(Boolean);
   return r;
 }
+
+// where a hall stands in its system (hall-site.js draws it there): beside the sun, between it and the one big planet
+// of a lonely system (choice); a mothership this near is at its heart, where treasures are analysed (step 3a, 4b)
+export const hallSpot = (g) => ({ x: g.sys.R * 0.3, y: -g.sys.R * 0.12, r: 420 * g.sys.k });
+export const nearHall = (g, x, y) => { const s = hallSpot(g); return Math.hypot(x - s.x, y - s.y) <= s.r * 1.6; };
