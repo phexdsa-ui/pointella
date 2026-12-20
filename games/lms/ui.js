@@ -34,7 +34,7 @@ import { drawSystemMini } from './stars.js';
 import { createHud, hudAudit } from './hud.js';
 import { KIND_COLOUR, reachOf } from './build-view.js';
 import { ringDisc, addHalo, keepOn, drawHalo, FLEET_HALO, BUILD_HALO } from './ring.js';
-import { STRUCT, STRUCT_IDS } from './build.js';
+import { STRUCT, STRUCT_IDS, teamPays } from './build.js';
 import { buildGalaxy } from './galaxy.js';
 import { crossing, border, shutWhy } from './walls.js';
 import { createGalaxyView } from './galaxy-view.js';
@@ -390,7 +390,7 @@ function setMode(m, text) {
 const BRING_R = BUILD_HALO.r, ABORT_DOWN = 44,   // ✕ sits under the ring: room for it under the screen's edge too
    RES_DOT = { ore: BRAND.color['mood-amber'], ice: BRAND.color['mood-sky'], gas: BRAND.color['mood-lilac'], energy: BRAND.color['mood-coral'], crystal: BRAND.color['mood-mint'], antimatter: BRAND.color['mood-rose'] ?? BRAND.color['mood-coral'] };
 let buildKind = null, buildAt = null;
-const payer = (kind) => (STRUCT[kind].one ? g.eco.bank(g.P(ME)) : g.P(ME));
+const payer = (kind) => (teamPays(kind) ? g.eco.bank(g.P(ME)) : g.P(ME));
 const canPay = (kind) => Object.entries(STRUCT[kind].cost).every(([r, n]) => (payer(kind)[r] ?? 0) >= n);
 // what a structure here would meet: go, short (red costs), nope (not allowed: the spot, the one station, no room
 // left) or wait (every convoy and drone is out); why says it in words for the hint
@@ -431,7 +431,7 @@ function openBuild(w) {
   box.replaceChildren();
   addHalo(box);
   // a kind that needs a gate system (the veil anchor) shows only there; an ancient one only where its ruin is
-  const kinds = STRUCT_IDS.filter((k) => (!STRUCT[k].gate || STRUCT[k].gate === g.gate) && (!STRUCT[k].ruin || g.ruins?.some((r) => r.kind === k)));
+  const kinds = STRUCT_IDS.filter((k) => !STRUCT[k].planet && (!STRUCT[k].gate || STRUCT[k].gate === g.gate) && (!STRUCT[k].ruin || g.ruins?.some((r) => r.kind === k)));   // planet structures: from the planet card
   kinds.forEach((k, i) => {
     const K = STRUCT[k], b = ringDisc(i, kinds.length);
     b.dataset.kind = k; b.title = `${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}`;
@@ -985,6 +985,11 @@ const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => M
 // the planet card: Fight the guard and Mine send your fleets at home (rules commands, like a send)
 let planetT = 0;
 planetCard = createPlanetCard({ before: $('hud'), game: () => g, me: () => ME, onClose: () => { view.planet = -1; }, onAct(act, k) {
+  if (act === 'network') {   // the team bank pays (Phex); a convoy brings it, it must land before the guard wakes
+    const q = g.sys.at(k), r = g.build(ME, 'network', q.x, q.y);
+    hint(r.ok ? ':build: Suppression network: a convoy is on its way, it must land before the guard wakes' : `Suppression network: ${r.why}`, 3000);
+    return r;
+  }
   const ids = g.fleets.filter((f) => f.owner === ME && f.state === 'home' && f.ships > 0).map((f) => f.id);
   const m = g.monsters.find((q) => q.on === k && q.alive), dep = (g.deposits ?? []).filter((d) => d.on === k && d.amt > 0).sort((a, b) => b.amt - a.amt)[0];
   const t = act === 'fight' ? (m && { kind: 'monster', id: m.id }) : (dep && { kind: 'deposit', id: dep.id });

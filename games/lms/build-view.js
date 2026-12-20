@@ -21,7 +21,7 @@ import { ti, res } from './icons.js';
 
 const C = BRAND.color;
 const TAU = Math.PI * 2;
-export const KIND_COLOUR = Object.freeze({ station: C['mood-sky'], solar: C['mood-amber'], reactor: C['mood-coral'], turret: C['mood-rose'] ?? C['mood-coral'], drill: C['mood-amber'], portal: C['mood-lilac'], shipyard: C['mood-mint'], anchor: C['mood-sky'], gateway: C['mood-lilac'], forge: C['mood-rose'] ?? C['mood-coral'], beacon: C['mood-amber'], bastion: C['mood-mint'] });
+export const KIND_COLOUR = Object.freeze({ station: C['mood-sky'], solar: C['mood-amber'], reactor: C['mood-coral'], turret: C['mood-rose'] ?? C['mood-coral'], drill: C['mood-amber'], portal: C['mood-lilac'], shipyard: C['mood-mint'], anchor: C['mood-sky'], gateway: C['mood-lilac'], forge: C['mood-rose'] ?? C['mood-coral'], beacon: C['mood-amber'], bastion: C['mood-mint'], network: C.dot });
 const dotP = (g, x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); };
 const teamCol = (t) => TEAMS[t]?.color ?? C.dot;
 
@@ -35,6 +35,16 @@ export function drawStructs(g, game, v) {
     for (let i = 0; i < 28; i++) { if (i % 7 === 3 || i % 11 === 5) continue; const a = i / 28 * TAU, rr = r * (1 + 0.08 * Math.sin(i * 2.3));
       g.fillStyle = 'rgba(159,176,212,0.5)'; g.beginPath(); dotP(g, x + Math.cos(a) * rr, y + Math.sin(a) * rr, Math.max(1, r * 0.06)); g.fill(); }
     g.fillStyle = KIND_COLOUR[ru.kind]; g.globalAlpha = 0.35 + 0.15 * Math.sin(t * 1.5); g.beginPath(); dotP(g, x, y, Math.max(2, r * 0.22)); g.fill(); g.globalAlpha = 1;
+  }
+  // a suppression network's cage (docs/lms/planets.md): a turning ring of blue dots round its planet, sparks along
+  // the link to the pylons; dark (no power): dim and still
+  for (const s of game.structs ?? []) {
+    if (s.kind !== 'network' || !s.built || s.on == null || !game.sys) continue;
+    const o = game.sys.bodies[s.on], q = game.sys.at(s.on), [px, py] = S(q.x, q.y), [x, y] = S(s.x, s.y), rr = Math.max(10, o.r * z * 1.25), n = 36, lit = !s.dark;
+    g.fillStyle = lit ? C.dot : C['ink-muted'];
+    for (let i = 0; i < n; i++) { const a = i / n * TAU + (lit ? t * 0.4 : 0); g.globalAlpha = lit ? 0.5 + 0.5 * Math.max(0, Math.sin(a * 3 - t * 4)) : 0.35; g.beginPath(); dotP(g, px + Math.cos(a) * rr, py + Math.sin(a) * rr, Math.max(1, rr * 0.025)); g.fill(); }
+    if (lit) for (let i = 0; i < 5; i++) { const k = (t * 1.5 + i / 5) % 1; g.globalAlpha = 0.8; g.beginPath(); dotP(g, x + (px - x) * k, y + (py - y) * k, Math.max(1, 3 * z)); g.fill(); }
+    g.globalAlpha = 1;
   }
   for (const s of game.structs ?? []) {
     const K = kOf(s), [x, y] = S(s.x, s.y), r = Math.max(5, K.r * z);
@@ -172,7 +182,7 @@ export function drawPlan(g, game, v, plan) {
 const costText = (c) => Object.entries(c).map(([k, n]) => res(k, n)).join(' ');
 // gate: the system's gate (g.gate): a kind that needs one shows only there
 export function buildPills(p, bank, gate = null, ruins = []) {
-  return STRUCT_IDS.filter((k) => (!STRUCT[k].gate || STRUCT[k].gate === gate) && (!STRUCT[k].ruin || ruins.some((r) => r.kind === k))).map((k) => {
+  return STRUCT_IDS.filter((k) => !STRUCT[k].planet && (!STRUCT[k].gate || STRUCT[k].gate === gate) && (!STRUCT[k].ruin || ruins.some((r) => r.kind === k))).map((k) => {
     const K = STRUCT[k], from = K.one ? bank : p, can = Object.entries(K.cost).every(([r, n]) => (from[r] ?? 0) >= n);
     return `<button class="pt-chip bk${can ? '' : ' short'}" data-kind="${k}" title="${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}">${ti(`st-${k}`)} ${K.name} <small>${costText(K.cost)}</small></button>`;
   }).join('');

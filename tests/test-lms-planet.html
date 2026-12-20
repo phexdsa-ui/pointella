@@ -92,6 +92,22 @@ try {
   check('…and the keys show no fleet at home left (off)', fight.disabled && /0/.test(fight.textContent), fight.textContent);
   w.alive = false; w.back = g.T + 150; await wait(500);
   check('a beaten wyrm: Fight goes, the card says when it is back (2:30)', !vis(fight) && /2:(2|3)\d/.test(card.textContent), card.textContent);
+  section('Build network (step 2)');
+  const netk = q('#planet .pc-act[data-act="network"]'), bank = g.banks[g.P(L.ME).team];
+  Object.assign(bank, { ore: 0, ice: 0, gas: 0, energy: 0 }); await wait(400);
+  check('the guard beaten: Build network shows the team bank cost, off while the bank is short', vis(netk) && netk.disabled && netk.querySelector('[data-ic="ore"]') && /200/.test(netk.textContent) && /needs more/.test(netk.title), `${netk.textContent} ${netk.title}`);
+  Object.assign(bank, { ore: 1000, ice: 1000, gas: 1000, energy: 1000 }); await wait(400);
+  const mine0 = g.P(L.ME).ore;
+  check('…on once the team bank has it', !netk.disabled);
+  await tap(netk); await wait(300);
+  const ns = g.structs.find((x) => x.kind === 'network' && x.on === k);
+  check('a tap: a site by Frostling, the team bank pays (not you), a hint says the convoy must beat the guard', !!ns && bank.ore === 800 && g.P(L.ME).ore === mine0 && /before the guard wakes/.test($('hintText').textContent), $('hintText').textContent);
+  await wait(300);
+  check('the card shows it on its way, Build network gone', !vis(netk) && vis(q('#planet .pc-held')) && q('#planet .pc-held [data-ic="wait"]'));
+  w.back = g.T + 600; L.speed = 8;
+  await until(() => ns.built, 30000); L.speed = 0; await wait(400);
+  check('it stands: the card says your team holds it, its health and power', ns.built && g.bld.held(k) === g.P(L.ME).team && /500\/500/.test(q('#planet .pc-held').textContent) && q('#planet .pc-held [data-ic="team"]'), q('#planet .pc-held').textContent);
+  g.structs.splice(g.structs.indexOf(ns), 1);
   w.alive = true; w.hp = g.monHp(w.kind, w);
 
   const moon = g.sys.bodies.findIndex((b) => b.kind === 'moon');

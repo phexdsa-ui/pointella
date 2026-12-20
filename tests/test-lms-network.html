@@ -1,0 +1,141 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing suppression network test</title>
+<!--
+  The suppression network (games/lms/build.js, docs/lms/planets.md; Phex: "when its
+  guards are dead a supression network should be buildable. obviously it shall cost
+  something", "Team bank pays"):
+    - buildable only on a planet or moon whose guard is beaten, one each, not
+      where no guard lives; the team bank pays, not the builder
+    - it rides its planet; a convoy brings it; if the guard wakes first the
+      site is lost and half the cost goes back to the team bank
+    - standing and powered (0.3 team energy a second) the guard stays down
+      and the team holds the planet; with no energy it goes dark and the
+      guard wakes 30 s later; destroyed, the guard wakes within 30 s
+    - no levels; repair and take down go through the team bank
+    - not on the build ring; save and load, two copies agree
+  No phone needed: rules only.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks } from './test-touch.js';
+import { createGame, defaultPlayers, RULES_VERSION } from '../games/lms/rules.js';
+import { STRUCT, NETWORK, levels, teamPays } from '../games/lms/build.js';
+import { sum } from '../games/lms/sync.js';
+import { buildPills } from '../games/lms/build-view.js';
+import { statsOf } from '../games/lms/built-view.js';
+import { structModel } from '../games/lms/struct-art.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const run = (g, s) => { for (let i = 0; i < s * 10; i++) g.step(0.1); };
+function world(seed = 5) {
+  const g = createGame({ seed, teamSize: 10, mode: 'chill', players: defaultPlayers(10).map((p, i) => ({ ...p, bot: false, away: i !== 0 })) });
+  const a = g.P(0), bank = g.banks[a.team];
+  Object.assign(bank, { ore: 1000, ice: 1000, gas: 1000, energy: 1000 });
+  Object.assign(a, { ore: 50, ice: 50, gas: 50, energy: 50 });
+  g.pirates.length = 0; g.pirateAt = 1e9;
+  const k = g.sys.bodies.findIndex((o) => o.name === 'Frostling'), w = g.monsters.find((m) => m.on === k);
+  const beat = () => { w.alive = false; w.hp = 0; w.back = g.T + 180; };
+  const at = () => g.sys.at(k);
+  const land = (s, max = 400) => { for (let i = 0; i < max * 10 && !s.built && g.structs.includes(s); i++) g.step(0.1); return s.built; };
+  return { g, a, bank, k, w, beat, at, land };
+}
+
+try {
+  section('the kind');
+  check('RULES_VERSION is 25 or later (the network)', RULES_VERSION >= 25, RULES_VERSION);
+  check('a planet structure: 500 health, 0.3 energy a second, the team bank pays, no levels', STRUCT.network.planet && STRUCT.network.hp === 500 && STRUCT.network.power === 0.3 && teamPays('network') && levels('network') === 1);
+  { const rich = { ore: 1e4, ice: 1e4, gas: 1e4, energy: 1e4 };
+    check('not on the build list (it is built from the planet card)', !/data-kind="network"/.test(buildPills(rich, rich)) && /data-kind="turret"/.test(buildPills(rich, rich))); }
+
+  check('on the 🏗 page: its health and the team energy it takes, no level; it has its 3D model', statsOf({ kind: 'network', hp: 500, built: true }).map(([k, v]) => `${k}:${v}`).join(' ') === 'health:500/500 energy:−0.3/s' && structModel('network').n > 500);
+  section('where it goes');
+  {
+    const { g, k, w, beat, at } = world();
+    check('not while the guard is up', /beat its guard/.test(g.build(0, 'network', at().x, at().y).why ?? ''));
+    const free = g.sys.bodies.findIndex((o, i) => o.kind === 'planet' && !g.monsters.some((m) => m.on === i)), q = g.sys.at(free);
+    check('not where no guard lives', /only where a guard/.test(g.build(0, 'network', q.x, q.y).why ?? ''));
+    check('not off a planet', /on a planet or moon/.test(g.build(0, 'network', 0, -g.R * 0.98 + 50).why ?? ''));
+  }
+  {
+    const { g, a, bank, k, beat, at } = world();
+    beat();
+    const o0 = bank.ore, mine0 = a.ore, r = g.build(0, 'network', at().x, at().y);
+    const s = g.structs.find((x) => x.id === r.id);
+    check('the guard beaten: it goes, the team bank pays, not you', r.ok && bank.ore === o0 - 200 && a.ore === mine0, JSON.stringify(r));
+    check('it sits by the planet and rides it', s.on === k && Math.abs(Math.hypot(s.x - at().x, s.y - at().y) - (g.sys.bodies[k].r + STRUCT.network.r + 40)) < 1);
+    const d0 = [s.x - at().x, s.y - at().y]; run(g, 20);
+    check('…20 s later still at the same spot on it', Math.abs(s.x - at().x - d0[0]) < 1e-6 && Math.abs(s.y - at().y - d0[1]) < 1e-6);
+    check('one a planet', /it has a suppression network/.test(g.build(0, 'network', at().x, at().y).why ?? ''));
+  }
+
+  section('the race');
+  {
+    const { g, bank, w, beat, at } = world();
+    beat(); w.back = g.T + 1;   // the guard wakes at once
+    const o0 = bank.ore, r = g.build(0, 'network', at().x, at().y);
+    run(g, 3);
+    check('the guard wakes before the convoy lands: the site is lost, half the cost back to the team bank', r.ok && !g.structs.some((s) => s.id === r.id) && !g.haulers.some((h) => h.to === r.id) && bank.ore === o0 - 200 + 100, `${bank.ore - o0}`);
+  }
+
+  section('holding the planet');
+  {
+    const { g, bank, k, w, beat, at, land } = world();
+    beat();
+    const r = g.build(0, 'network', at().x, at().y), s = g.structs.find((x) => x.id === r.id);
+    check('the convoy lands before the guard wakes: it stands', r.ok && land(s) && !w.alive, JSON.stringify(r));
+    check('your team holds the planet', g.bld.held(k) === g.P(0).team);
+    const other = world(), e0 = bank.energy, o0 = other.bank.energy; other.g.T = g.T; run(g, 10); run(other.g, 10);
+    check('it takes 0.3 team energy a second (against the same world without it)', Math.abs((o0 - other.bank.energy) - (e0 - bank.energy) + 3) < 0.2, `${(e0 - bank.energy).toFixed(2)} vs ${(o0 - other.bank.energy).toFixed(2)}`);
+    run(g, 300);
+    check('powered, the guard stays down past its 180 s', !w.alive && w.back - g.T <= NETWORK.wake + 0.2);
+    bank.energy = -100; run(g, 1);   // none left (below what a tenth of the trickle brings in 30 s)
+    check('no team energy: it goes dark', s.dark === true);
+    run(g, NETWORK.wake + 1);
+    check('…and the guard wakes 30 s later, at full health', w.alive && w.hp === g.monHp(w.kind, w));
+    check('a held planet stays held while it stands (dark or not)', g.bld.held(k) === g.P(0).team);
+  }
+  {
+    const { g, k, w, beat, at, land } = world();
+    beat();
+    const r = g.build(0, 'network', at().x, at().y), s = g.structs.find((x) => x.id === r.id);
+    check('(built)', r.ok && land(s), JSON.stringify(r));
+    g.structs.splice(g.structs.indexOf(s), 1);   // pirates took it
+    run(g, NETWORK.wake + 1);
+    check('destroyed: the planet is wild again, the guard back within 30 s', g.bld.held(k) === null && w.alive);
+  }
+
+  section('repair, take down, levels');
+  {
+    const { g, a, bank, w, beat, at, land } = world();
+    beat();
+    const r = g.build(0, 'network', at().x, at().y), s = g.structs.find((x) => x.id === r.id);
+    check('(built)', r.ok && land(s), JSON.stringify(r));
+    s.hp = 250; const o0 = bank.ore, m0 = a.ore;
+    check('repair: from the team bank', g.repair(0, s.id).ok && bank.ore < o0 && a.ore === m0);
+    check('no levels', /no levels/.test(g.upgrade(0, s.id).why ?? ''));
+    const o1 = bank.ore;
+    check('take down: half back to the team bank', g.takeDown(0, s.id).ok && bank.ore === o1 + 100);
+  }
+
+  section('saved, loaded, two copies');
+  {
+    const { g, beat, at, land } = world();
+    beat(); const id = g.build(0, 'network', at().x, at().y).id, s = g.structs.find((x) => x.id === id); land(s); run(g, 5);
+    const h = createGame({ seed: 5, teamSize: 10, mode: 'chill', players: defaultPlayers(10).map((p, i) => ({ ...p, bot: false, away: i !== 0 })) }); h.load(g.save());
+    const hs = h.structs.find((x) => x.id === s.id);
+    check('a saved network keeps riding its planet and holding it after loading', hs.on === s.on && h.bld.held(s.on) === s.team && (run(h, 5), run(g, 5), Math.abs(hs.x - s.x) < 1e-6));
+    const w1 = world(), w2 = world();
+    for (const w of [w1, w2]) { w.beat(); w.g.build(0, 'network', w.at().x, w.at().y); run(w.g, 60); }
+    check('two copies given the same commands agree', sum(w1.g) === sum(w2.g));
+  }
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+t.done();
+</script>

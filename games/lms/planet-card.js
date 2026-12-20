@@ -1,7 +1,8 @@
 // Last Man Standing: the planet card (docs/lms/planets.md; Phex: "in general i wish to be able to
 // select the planet"). A tap on a planet or moon with no fleet selected selects it: a turning ring of
 // dots round it on the map (drawSelected) and this card. Step 1: what it is, its guard, its deposits,
-// and two keys: Fight the guard, Mine (your fleets at home go). The network and the upgrades come next.
+// and two keys: Fight the guard, Mine (your fleets at home go). Step 2: who holds it, its suppression network
+// (health, power), and Build network once its guard is beaten (the team bank pays: Phex).
 //
 //   const pc = createPlanetCard({ before, game, me, onAct, onClose })   onAct(act, k) -> { ok, why, ... }; onClose: ✕
 //   pc.open(k) / pc.close() / pc.isOpen / pc.k / pc.tick()     tick: a few times a second while open
@@ -9,7 +10,8 @@
 //   drawSelected(ctx, g, k, S, z, t)                           the ring of dots round body k
 //   cardOf(g, k, me)                                           what the card shows (for tests)
 import { BRAND } from '../../ui/brand.js';
-import { MONSTERS } from './rules.js';
+import { MONSTERS, TEAMS } from './rules.js';
+import { STRUCT } from './build.js';
 import { dotIcons, ti, res } from './icons.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
@@ -38,7 +40,12 @@ export function cardOf(g, k, me) {
   const guard = m ? { kind: m.kind, name: MONSTERS[m.kind]?.name ?? m.kind, alive: m.alive, f: m.alive ? Math.max(0, m.hp / g.monHp(m.kind, m)) : 0, back: m.alive ? 0 : Math.max(0, m.back - g.T), id: m.id } : null;
   const deps = (g.deposits ?? []).filter((d) => d.on === k).map((d) => ({ id: d.id, kind: d.kind, amt: Math.floor(d.amt), max: d.max, rate: d.rate ?? 0 }));
   const home = g.fleets.filter((f) => f.owner === me && f.state === 'home' && f.ships > 0).length;
-  return { k, name: o.name, kind: o.kind, look: o.look, guard, deps, home };
+  const ns = (g.structs ?? []).find((s) => s.kind === 'network' && s.on === k);
+  const net = ns ? { id: ns.id, team: ns.team, built: !!ns.built, hp: ns.hp, max: STRUCT.network.hp, dark: !!ns.dark } : null;
+  const team = g.P(me)?.team, bank = g.banks?.[team];
+  const canNet = !!guard && !guard.alive && !net && !!g.bld;
+  const short = canNet ? Object.entries(STRUCT.network.cost).filter(([r, n]) => (bank?.[r] ?? 0) < n).map(([r]) => r) : [];
+  return { k, name: o.name, kind: o.kind, look: o.look, guard, deps, home, net, held: net?.built ? net.team : null, mine: net?.team === team, canNet, short };
 }
 
 export function drawSelected(ctx, g, k, S, z, t) {
@@ -56,8 +63,9 @@ export function createPlanetCard({ before, game, me, onAct = () => ({ ok: false 
   const el = doc.createElement('div'); el.id = 'planet'; el.className = 'pt-panel'; el.hidden = true;
   el.innerHTML = `<div class="pc-top"><i class="pc-orb"></i><b class="pc-name"></b><span class="pc-kind"></span><button class="pt-key pc-close" data-ic="close" title="Close" aria-label="Close"></button></div>
     <div class="pc-guard"></div>
+    <div class="pc-held"></div>
     <div class="pc-deps"></div>
-    <div class="pc-keys"><button class="pt-key main pc-act" data-act="fight" data-ic="attack" title="Fight the guard: your fleets at home go" aria-label="Fight the guard"><span></span></button><button class="pt-key pc-act" data-act="mine" data-ic="dig" title="Mine here: your fleets at home go" aria-label="Mine"><span></span></button></div>`;
+    <div class="pc-keys"><button class="pt-key main pc-act" data-act="fight" data-ic="attack" title="Fight the guard: your fleets at home go" aria-label="Fight the guard"><span></span></button><button class="pt-key pc-act" data-act="mine" data-ic="dig" title="Mine here: your fleets at home go" aria-label="Mine"><span></span></button><button class="pt-key main pc-act" data-act="network" data-ic="build" title="Build a suppression network: the team bank pays; its convoy must land before the guard wakes" aria-label="Build network"><span></span></button></div>`;
   before.parentNode.insertBefore(el, before);
   dotIcons(el);
   const $ = (s) => el.querySelector(s), g = () => game(), ME = () => me();
@@ -75,7 +83,13 @@ export function createPlanetCard({ before, game, me, onAct = () => ({ ok: false 
       : gd.alive ? `<span title="${esc(gd.name)} guards it">${ti('monster')}<b>${esc(gd.name)}</b></span><i class="pc-hp" style="--f:${Math.max(0.06, gd.f).toFixed(2)}" title="${Math.round(gd.f * 100)}% health"></i>`
         : `<span title="${esc(gd.name)} is beaten">${ti('monster')}<b>${esc(gd.name)}</b></span><span class="pc-back" title="Back in">${ti('time')}<b>${mmss(gd.back)}</b></span>`);
     put($('.pc-deps'), c.deps.length ? c.deps.map((d) => `<span class="pc-dep" title="${d.kind}: ${d.amt} of ${d.max}">${res(d.kind, `${d.amt}/${d.max}`)}</span>`).join('') : `<span class="pc-none" title="Nothing to mine">${ti('dig')}0</span>`);
-    const [fight, mine] = el.querySelectorAll('.pc-act');
+    const nt = c.net, tc = nt ? TEAMS[nt.team]?.color ?? C.dot : null;
+    put($('.pc-held'), !nt ? '' : `<span class="pc-net${nt.dark ? ' dark' : ''}" title="${nt.built ? `Held by ${c.mine ? 'your team' : 'another team'}: its suppression network${nt.dark ? ' has no power' : ''}` : 'A suppression network on its way'}">${ti(c.mine ? 'team' : 'danger')}<i class="pc-team" style="--c:${tc}"></i>${nt.built ? `${ti('health')}<b>${Math.ceil(nt.hp)}/${nt.max}</b>${nt.dark ? ti('alert') : res('energy', `−${STRUCT.network.power}/s`)}` : ti('wait')}</span>`);
+    $('.pc-held').hidden = !nt;
+    const [fight, mine, netk] = el.querySelectorAll('.pc-act');
+    netk.hidden = !c.canNet;
+    put(netk.querySelector('span'), Object.entries(STRUCT.network.cost).slice(0, 2).map(([r, n]) => res(r, n)).join(''));
+    netk.disabled = c.short.length > 0; netk.title = c.short.length ? `Build network: the team bank needs more ${c.short.join(', ')}` : 'Build a suppression network: the team bank pays; its convoy must land before the guard wakes';
     fight.hidden = !gd?.alive;
     put(fight.querySelector('span'), `${c.home}`); fight.disabled = !c.home;
     mine.hidden = !c.deps.some((d) => d.amt > 0);

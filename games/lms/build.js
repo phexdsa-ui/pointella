@@ -16,6 +16,10 @@
 //   b.upgrade(pid, sid)        the next level (LEVEL): you pay (the team bank for the station), a convoy brings it,
 //                              the structure keeps working meanwhile; s.lv its level (1 when missing), s.up the one on its way
 //   statOf(kind, lv) / kOf(s)  a kind's numbers at a level (STRUCT's at level 1)
+//   b.held(k)                  the team holding planet or moon k (its suppression network stands), or null
+//   b.guardOf(k)               the monster whose lair is body k
+// Planet structures (planet: true, docs/lms/planets.md) sit on a planet or moon (s.on, riding it at s.dx, s.dy);
+// the team bank pays them (bank: true, Phex: "Team bank pays").
 //   b.tick(dt)
 // Everything comes from the game clock and the commands, so every copy agrees.
 
@@ -38,6 +42,10 @@ export const STRUCT = Object.freeze({
   gateway: Object.freeze({ name: 'Ancient gate', cost: Object.freeze({ ore: 400, crystal: 60, antimatter: 30, energy: 300 }), hp: 2000, r: 110, ruin: true, fix: 6 * 3600, about: 'repaired, it opens the gravity rift for your team' }),
   forge: Object.freeze({ name: 'Ancient forge', cost: Object.freeze({ ore: 300, crystal: 40, antimatter: 20 }), hp: 1500, r: 95, ruin: true, fix: 2 * 3600, make: 0.05, about: 'repaired, it makes antimatter for your team' }),
   beacon: Object.freeze({ name: 'Ancient beacon', cost: Object.freeze({ ore: 200, crystal: 50, energy: 200 }), hp: 1200, r: 85, ruin: true, fix: 3600, about: 'repaired, it shows your team every system of the core' }),
+  // planets (docs/lms/planets.md; Phex: "when its guards are dead a supression network should be buildable. obviously
+  // it shall cost something"): only on a planet or moon whose guard is beaten; the team bank pays (Phex); while it has
+  // power the guard stays down and your team holds the planet. Numbers: my choices
+  network: Object.freeze({ name: 'Suppression network', cost: Object.freeze({ ore: 200, ice: 80, gas: 40, energy: 150 }), hp: 500, r: 70, planet: true, bank: true, power: 0.3, about: 'on a planet whose guard is beaten: while it has power the guard stays down and your team holds the planet' }),
   bastion: Object.freeze({ name: 'Ancient bastion', cost: Object.freeze({ ore: 500, ice: 200, crystal: 30 }), hp: 3000, r: 100, ruin: true, fix: 2 * 3600, range: 1400, dps: 20, about: 'repaired, its guns help your fleets against monsters and pirates near it' }),
 });
 export const STRUCT_IDS = Object.freeze(Object.keys(STRUCT));
@@ -58,7 +66,11 @@ export const LEVEL = Object.freeze({
   cmd: 2,                                // the station: command a level more
   log: 1,                                // the station and the shipyard: logistics a level more
 });
-export const levels = (kind) => (STRUCT[kind] && !STRUCT[kind].ruin && !STRUCT[kind].gate ? LEVEL.max : 1);
+export const levels = (kind) => (STRUCT[kind] && !STRUCT[kind].ruin && !STRUCT[kind].gate && !STRUCT[kind].planet ? LEVEL.max : 1);
+// who pays a kind: the team bank (the station, planet structures) or who builds it
+export const teamPays = (kind) => !!(STRUCT[kind]?.one || STRUCT[kind]?.bank);
+// the suppression network (choices): the guard wakes this long after the network goes dark or falls
+export const NETWORK = Object.freeze({ wake: 30 });
 const LV = new Map();
 export function statOf(kind, lv = 1) {
   const K = STRUCT[kind], i = Math.max(1, Math.min(levels(kind), lv | 0 || 1)) - 1;
@@ -103,9 +115,15 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
   const stationOf = (t) => g.structs.find((s) => s.team === t && s.kind === 'station' && s.built);
   const home = (h) => stationOf(h.team) ?? g.P(h.owner);
   const fmt = (c) => Object.entries(c).map(([k, n]) => `${n} ${k}`).join(', ');
+  const payer = (kind, p) => (teamPays(kind) ? g.banks[p.team] : p), whoseOf = (kind) => (teamPays(kind) ? 'your team has' : 'you have');
+  const guardOf = (k) => g.monsters.find((m) => m.on === k) ?? null;
+  // the planet or moon nearest a spot, within reach of its disc
+  const bodyNear = (x, y, slack) => { let best = -1, bd = Infinity; sys.bodies?.forEach((o, k) => { if (o.kind !== 'planet' && o.kind !== 'moon') return; const q = sys.at(k), d = Math.hypot(q.x - x, q.y - y) - o.r; if (d < slack && d < bd) { bd = d; best = k; } }); return best; };
 
   const b = {
     s: byId,
+    guardOf,
+    held(k) { return g.structs.find((s) => s.kind === 'network' && s.on === k && s.built)?.team ?? null; },
     limits(t) {
       const built = teamOf(t);
       return {
@@ -122,6 +140,15 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       if (K.one && g.structs.some((s) => s.team === p.team && s.kind === kind)) return { why: `your team has its ${K.name.toLowerCase()}` };
       if (K.gate && g.gate !== K.gate) return { why: `only in a gate system on the rim (one with a lane through the ion veil)` };
       if (K.gate && g.structs.some((s) => s.team === p.team && s.kind === kind)) return { why: `your team has a ${K.name.toLowerCase()} here` };
+      if (K.planet) {   // on a planet or moon whose guard is beaten (Phex), one each
+        const k = bodyNear(x, y, 400);
+        if (k < 0) return { why: 'on a planet or moon: tap one' };
+        const m = guardOf(k);
+        if (!m) return { why: 'only where a guard lives' };
+        if (m.alive) return { why: 'beat its guard first' };
+        if (g.structs.some((s) => s.kind === kind && s.on === k)) return { why: `it has a ${K.name.toLowerCase()}` };
+        return { on: k };
+      }
       if (K.ruin) {   // on its ruin: the nearest one of that kind, if no one is repairing it already
         const ru = (g.ruins ?? []).filter((r) => r.kind === kind).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
         if (!ru) return { why: `no ${K.name.toLowerCase()} ruin in this system` };
@@ -151,12 +178,18 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       const L = b.limits(p.team);
       if (L.cmdUsed >= L.cmd) return no(`command full: ${L.cmdUsed} of ${L.cmd} structures`);
       if (L.logUsed >= L.log) return no(`logistics full: ${L.logUsed} of ${L.log} convoys and drones flying`);
-      // the station is the team's: the team bank pays it; everything else you pay yourself (choice)
-      const bank = K.one ? g.banks[p.team] : p, whose = K.one ? 'your team has' : 'you have';
+      // the station is the team's: the team bank pays it, and the planet structures (Phex); everything else you pay yourself (choice)
+      const bank = payer(kind, p), whose = whoseOf(kind);
       for (const [k, n] of Object.entries(K.cost)) if (bank[k] < n) return no(`needs ${fmt(K.cost)} (${whose} ${Math.floor(bank[k])} ${k})`);
       for (const [k, n] of Object.entries(K.cost)) bank[k] -= n;
       if (at.ruin) { x = at.ruin.x; y = at.ruin.y; }
-      const s = { id: newId(), kind, team: p.team, owner: pid, x, y, hp: K.hp, built: false, since: g.T };
+      let ride = null;
+      if (at.on != null) {   // it rides its planet, on the side the tap was (by the sun when on its middle)
+        const q = sys.at(at.on), o = sys.bodies[at.on]; let dx = x - q.x, dy = y - q.y, d = Math.hypot(dx, dy);
+        if (d < 1) { dx = -q.x; dy = -q.y; d = Math.hypot(dx, dy) || 1; }
+        const off = o.r + K.r + 40; ride = { on: at.on, dx: dx / d * off, dy: dy / d * off }; x = q.x + ride.dx; y = q.y + ride.dy;
+      }
+      const s = { id: newId(), kind, team: p.team, owner: pid, x, y, hp: K.hp, built: false, since: g.T, ...ride };
       if (at.dep) { s.dep = at.dep.id; s.dx = x - at.dep.x; s.dy = y - at.dep.y; s.store = 0; s.drone = null; }
       g.structs.push(s);
       const from = stationOf(p.team) ?? p;
@@ -188,7 +221,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       if (!s.built) return no('not built yet');
       if (s.rep > 0) return no('already mending');
       if (s.hp >= S(s).hp - 0.5) return no('not hurt');
-      const cost = b.repairCost(s), bank = S(s).one ? g.banks[p.team] : p, whose = S(s).one ? 'your team has' : 'you have';
+      const cost = b.repairCost(s), bank = payer(s.kind, p), whose = whoseOf(s.kind);
       for (const [k, n] of Object.entries(cost)) if ((bank[k] ?? 0) < n) return no(`needs ${fmt(cost)} (${whose} ${Math.floor(bank[k] ?? 0)} ${k})`);
       for (const [k, n] of Object.entries(cost)) bank[k] -= n;
       s.rep = REPAIR.s; s.repHp = (S(s).hp - s.hp) / REPAIR.s;
@@ -201,7 +234,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       if (s.owner !== pid) return no('only the one who built it');
       if (S(s).ruin) return no('an ancient one stays');
       const back = Object.fromEntries(Object.entries(paidOf(s.kind, s.lv)).map(([k, n]) => [k, Math.floor(n * REPAIR.back)]));
-      const bank = S(s).one ? g.banks[p.team] : p;
+      const bank = payer(s.kind, p);
       for (const [k, n] of Object.entries(back)) bank[k] = (bank[k] ?? 0) + n;
       g.structs.splice(g.structs.indexOf(s), 1);
       for (const h of [...g.haulers]) if (h.to === s.id || h.from === s.id) g.haulers.splice(g.haulers.indexOf(h), 1);
@@ -218,7 +251,7 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
       if (lv >= levels(s.kind)) return no('top level');
       const L = b.limits(p.team);
       if (L.logUsed >= L.log) return no(`logistics full: ${L.logUsed} of ${L.log} convoys and drones flying`);
-      const cost = upCost(s.kind, lv), bank = STRUCT[s.kind].one ? g.banks[p.team] : p, whose = STRUCT[s.kind].one ? 'your team has' : 'you have';
+      const cost = upCost(s.kind, lv), bank = payer(s.kind, p), whose = whoseOf(s.kind);
       for (const [k, n] of Object.entries(cost)) if ((bank[k] ?? 0) < n) return no(`needs ${fmt(cost)} (${whose} ${Math.floor(bank[k] ?? 0)} ${k})`);
       for (const [k, n] of Object.entries(cost)) bank[k] -= n;
       s.up = lv + 1;
@@ -236,6 +269,16 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
     tick(dt) {
       // drills ride their deposits
       for (const s of g.structs) if (s.dep != null) { const d = g.eco.dep(s.dep); if (d) { s.x = d.x + s.dx; s.y = d.y + s.dy; } }
+      // planet structures ride their planet
+      for (const s of g.structs) if (s.on != null) { const q = sys.at(s.on); s.x = q.x + s.dx; s.y = q.y + s.dy; }
+      // the race (choice): a network's guard woke before its convoy landed: the site is lost, half the cost back
+      for (const s of [...g.structs]) if (!s.built && s.kind === 'network' && guardOf(s.on)?.alive) {
+        const back = Object.fromEntries(Object.entries(STRUCT.network.cost).map(([k, n]) => [k, Math.floor(n * REPAIR.back)])), bank = g.banks[s.team];
+        for (const [k, n] of Object.entries(back)) bank[k] = (bank[k] ?? 0) + n;
+        g.structs.splice(g.structs.indexOf(s), 1);
+        for (const h of [...g.haulers]) if (h.to === s.id) g.haulers.splice(g.haulers.indexOf(h), 1);
+        ev({ type: 'networkLost', sid: s.id, pid: s.owner, team: s.team, kind: s.kind, on: s.on, back, x: s.x, y: s.y });
+      }
       // convoys and drones fly straight: haulers thread their way through
       for (const h of [...g.haulers]) {
         const to = h.kind === 'convoy' ? byId(h.to) : home(h);
@@ -265,6 +308,12 @@ export function createBuilder(g, { sys, R, newId, ev, yes, no }) {
         const K = S(s), p = g.P(s.owner), earn = (k, n) => (K.one ? (g.banks[s.team][k] += n) : g.eco.earn(p, k, n));
         if (s.kind === 'solar') earn('energy', K.energy * dt);
         if (s.kind === 'forge') g.banks[s.team].antimatter += K.make * dt;   // the team's (choice)
+        if (s.kind === 'network') {   // power from the team bank; powered, the guard stays down (Phex: "for good" while it has power: my pick)
+          const bank = g.banks[s.team], need = K.power * dt, was = !!s.dark;
+          s.dark = bank.energy < need;
+          if (!s.dark) { bank.energy -= need; const m = guardOf(s.on); if (m && !m.alive) m.back = g.T + NETWORK.wake; }   // so it wakes NETWORK.wake after the power or the network goes
+          if (s.dark !== was) ev({ type: s.dark ? 'networkDark' : 'networkLit', sid: s.id, team: s.team, on: s.on, x: s.x, y: s.y });
+        }
         if (s.kind === 'reactor' && p.gas >= K.burn * dt && p.energy < ECO.energyMax) { p.gas -= K.burn * dt; earn('energy', K.energy * dt); }
         if (s.kind === 'drill') {
           const d = g.eco.dep(s.dep);

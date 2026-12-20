@@ -152,6 +152,23 @@ M.bastion = () => { const b = B();
   b.light(3).sphere(0, -0.7, 0, 0.78, 'mint', 1000, 0.6, true).light(0);
   for (const k of [0, 1]) { const a = k * Math.PI; const x = Math.cos(a) * 0.35, z = Math.sin(a) * 0.35; b.part([x, -0.45, z], 0.35 * (k ? 1 : -1)); b.prism(x, -0.7, -0.45, z, 0.16, 6, 'steel', 0, 0.12, 1); for (const o of [-0.05, 0.05]) for (let i = 0; i <= 40; i++) { const f = i / 40; b.pt(x + f * 0.55 * (k ? -1 : 1), -0.45 + f * 0.35, z + o, 'ink', 1); } }
   return b; };
+// the suppression network (docs/lms/planets.md, from the planet mock): six lattice pylons on hex feet round a caged
+// core, running arcs of dots between their crackling tips, three turning rings holding the guard
+M.network = () => { const b = B();
+  const tips = [];
+  for (let k = 0; k < 6; k++) {
+    const a = k / 6 * TAU, x = Math.cos(a) * 0.72, z = Math.sin(a) * 0.72;
+    b.root().light(0).prism(x, -0.95, -0.85, z, 0.11, 6, 'hull', 0, 0.09, 0);
+    b.lattice(x, z, -0.85, 0.35, 0.06, 0.02, 'steel', 9);
+    b.light(1).sphere(x, 0.4, z, 0.05, 'soft', 40, 1.3); tips.push([x, 0.4, z]);
+  }
+  b.light(3); for (let k = 0; k < 6; k++) { const p = tips[k], q = tips[(k + 1) % 6]; for (let i = 0; i <= 24; i++) { const f = i / 24; b.pt(p[0] + (q[0] - p[0]) * f, p[1] + Math.sin(f * Math.PI) * 0.12 + (H(k * 31 + i) - 0.5) * 0.03, p[2] + (q[2] - p[2]) * f, 'dot', 1.1); } }
+  b.root().light(3).sphere(0, -0.25, 0, 0.22, 'rose', 220, 1);
+  b.part([0, -0.25, 0], 0.7).ring(0, -0.25, 0, 0.36, 'dot', 90, 1, 0.5);
+  b.part([0, -0.25, 0], -0.5).ring(0, -0.25, 0, 0.42, 'soft', 100, 0.9, -0.6);
+  b.part([0, -0.25, 0], 0.35).ring(0, -0.25, 0, 0.48, 'dot', 110, 0.9, 1.2);
+  b.root().light(0).ring(0, -0.95, 0, 0.9, 'team', 120, 1.2);
+  return b; };
 // ---- finish a model: typed arrays ----
 const cache = {};
 // more dot models built the same way (rift-art.js): addModels({ key: () => a builder filled with points })

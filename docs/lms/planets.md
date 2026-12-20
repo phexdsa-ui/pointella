@@ -41,7 +41,35 @@ Built (`games/lms/planet-card.js`, hooked in `ui.js` `tapMap`; test
   **Mine** (the fullest deposit there). Both send every fleet at home
   (**choice**, like Defend on the 🏗 page).
 - The card may lie over the HUD, like the open chat (`OVER` in `hud.js`).
-- Not yet: who holds it, Build network, the upgrades (next steps).
+- Not yet: the upgrades (next step).
+
+## Suppression network (built: step 2, rules version 25)
+
+Built (`network` in `STRUCT`, `games/lms/build.js`; the card's **Build network**
+key; tests `tests/test-lms-network.html`, `tests/test-lms-planet.html`):
+
+- Only on a planet or moon **whose guard is beaten** (**Phex**), one each, and
+  only where a guard lives (**choice**: a planet with no lair has nothing to
+  suppress). Not on the build ring: the planet card's key builds it.
+- **The team bank pays** (**Phex**, card 2026-12-20): 200 ore, 80 ice, 40 gas,
+  150 energy (**choice**). Its power, 0.3 energy a second, also comes from
+  the team bank. Repair and take down go through the team bank too.
+- It sits on the side of the planet you tapped, riding it, brought by a
+  convoy, and counts against command.
+- **The race**: if the guard wakes before the convoy lands, the site is lost
+  and half the cost goes back to the team bank.
+- Standing and powered, **the guard stays down for good** (my pick on
+  question 1, waiting on Phex) and your team **holds** the planet
+  (`b.held(k)`). With no team energy it goes **dark** (the Team chat says
+  so) and the guard wakes 30 s later; destroyed, the guard is back within
+  30 s, at full health (`NETWORK.wake`).
+- On the map: a turning ring of blue dots round the planet and sparks along
+  the link to the pylons; dim and still while dark. On the card: your team's
+  mark, its health and power (or a warning when dark). On the 🏗 page: its
+  3D model (six lattice pylons, arcs between their tips, the caged core in
+  three turning rings), health and the team energy it takes. It has no
+  levels (the planet upgrades will).
+
 
 The draft as it was:
 
@@ -59,7 +87,7 @@ The draft as it was:
   - held by your team: the network's health and power, and the upgrades.
 - The sun, the comet and belt rocks are not selectable (**choice**).
 
-## Suppression network (draft)
+## Suppression network (the draft as it was)
 
 - **Buildable only while the planet's guard is beaten** (**Phex**). One per
   planet. It is a structure like the others (`build.js`): a site on the

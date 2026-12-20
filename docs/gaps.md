@@ -13,6 +13,9 @@ in the pull request that closes it.
 - Last Man Standing planet card ([lms/planets.md](lms/planets.md)): not yet tried on a phone
   (where it sits, the tap on a planet next to fleets); Fight and Mine sending every fleet at
   home is my choice, to confirm.
+- Last Man Standing suppression network ([lms/planets.md](lms/planets.md)): questions 1 to 3
+  (holds the guard for good, others may mine, no belt guards) go with my picks until Phex
+  answers; its numbers (cost, power, health, 30 s) to confirm; not tried on a phone or online.
 - Characters in dots ([characters.md](characters.md)): confirm the choices
   marked there (line lengths, bake density, the voice's pitch). Not yet seen
   on a phone (frame time with 220 000 dots, the voice, the microphone). The
