@@ -38,6 +38,7 @@ import { STRUCT, STRUCT_IDS, teamPays } from './build.js';
 import { buildGalaxy } from './galaxy.js';
 import { crossing, border, shutWhy } from './walls.js';
 import { createGalaxyView } from './galaxy-view.js';
+import { createFps, gpuName } from './fps.js';
 import { createBuiltView } from './built-view.js';
 import { createPlanetCard, bodyAt } from './planet-card.js';
 import { createWingView } from './wing-view.js';
@@ -1509,6 +1510,8 @@ function showEnd() {
   $('end').hidden = false;
 }
 let lastT = 0, sideT = 0, ended = false;
+// ?fps: a frame meter top left (fps.js), for a phone with no other way to see it
+const fps = q.has('fps') ? createFps(document, () => { const gd = $('mapgl').__glDots, gl = view?.gl; return `gpu ${gl ? 'on' : 'off'}${gl ? ` · ${gd.count.toLocaleString('en')} dots · ${gpuName($('mapgl').getContext('webgl2'))}` : ''}`; }) : null;
 // The rules run at a fixed 20 Hz (the step the tests use), not once per drawn
 // frame: at 100 a team, ticking at 60 Hz cost a phone most of its frame.
 // Between ticks the fleets are drawn where they would be (interpolated).
@@ -1537,6 +1540,7 @@ function loop(now) {
   if (net) followNet();
   if (running) {
     acc = Math.min(acc + dt * speed * (net ? net.rate() : 1), 1);
+    let t0 = fps ? performance.now() : 0;
     while (acc >= TICK && running) {
       if (net && !net.ready()) { acc = TICK; break; }   // the server's next tick is not here yet
       snapFleets();
@@ -1544,8 +1548,10 @@ function loop(now) {
       acc -= TICK;
       if (g.over) break;
     }
+    if (fps) { const t1 = performance.now(); fps.add('rules', t1 - t0); t0 = t1; }
     sideT -= dt;
     if (sideT <= 0) { sideT = 0.15; updateSide(); updateSkills(); updateTop(); updateAsks(); }
+    fps?.add('hud', performance.now() - t0);
     if (g.over && !ended) { ended = true; running = false; closeMenu(); showEnd(); }
   }
   chat.read();   // before view.frame, which empties the events
@@ -1557,9 +1563,13 @@ function loop(now) {
   else if (watchView.isOn) { g.events.length = 0; net?.stepWatch?.(); watchView.frame(dt); if (net?.watched) drawMini(now / 1000, net.watched.g, watchView.me, watchView.view); }   // 👁 another system over the map (watch-view.js)
   else {
     drawBetween(() => {
+      const t0 = fps ? performance.now() : 0;
       view.frame(dt);
+      const t1 = fps ? performance.now() : 0;
+      fps?.add('map', t1 - t0);
       updateTracks();
       drawMini(now / 1000);
+      fps?.add('mini', performance.now() - t1);
       updateRing(now / 1000);
       updateBuild(now / 1000);
       updateBrk();
@@ -1568,6 +1578,7 @@ function loop(now) {
     drawTiles(now / 1000);
   }
   if (!$('start').hidden && !document.querySelector('#start .tab[data-tab="guide"]').hidden) guide.frame(now / 1000);
+  fps?.frame(now);
   requestAnimationFrame(loop);
 }
 
