@@ -48,6 +48,7 @@ import { packRecipe, unpackRecipe, costOf } from './hall.js';
 import { createHangarView } from './hangar-view.js';
 import { newCollection, cleanCollection, takeLoot, rollLoot, wingLooks, decoOf } from './treasure.js';
 import { hallSite, nearHall } from './hall-site.js';
+import { createAerieView } from './aerie-view.js';
 import { createWatchView } from './watch-view.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
 import { RIFT } from './rift.js';
@@ -99,7 +100,8 @@ function showGame() {
   if (view) { const cam = view.cam; view = createView($('map'), g, { me: ME }); Object.assign(view.cam, cam); } else view = createView($('map'), g, { me: ME });
   view.tagOf = (pid) => net?.tags?.get(pid) ?? '';   // Wing tags over motherships (docs/lms/wings.md)
   view.decoOf = (pid) => (pid === ME ? myDeco : net?.decos?.get(pid) ?? null);   // treasure looks (treasure.js): yours, and others' online (step 4b)
-  view.hall = hallSite(net?.hall);   // a Wing hall place or the own-hall system: the hall standing there (docs/lms/wings.md step 3)
+  view.hall = hallSite(net?.hall);
+  setTimeout(aerieShow, 0);   // (after the page's set-up: showGame runs during it too)   // a Wing hall place or the own-hall system: the hall standing there (docs/lms/wings.md step 3)
   view.field.wipe(1);
   planetOpen(-1);
   chat.game(g, ME, !!net);
@@ -142,7 +144,7 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
 const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-built': 'built', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meTester: 'tester', meMerc: 'merc', homeAll: 'home', boostAll: 'boost', all: 'all' };
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-built': 'built', 'cam-aerie': 'station', meWing: 'wing', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meTester: 'tester', meMerc: 'merc', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 dotIcon($('brk'), 'breaker');
 dotIcons(document);   // tabs, keys and icons in the menu's texts (data-ic)
@@ -1086,6 +1088,20 @@ const looksSaved = () => { myDeco = decoOf(looks); try { localStorage.setItem(LO
 const online = () => net?.sys != null;
 const hangarView = createHangarView({ before: $('hud'), team: () => teamColor(g?.P(ME)?.team ?? 1), onChange: looksSaved,
   onWear: (slot, id) => { if (online()) conn?.treasure?.({ do: 'wear', slot, id }); }, onBuy: (id) => { if (online()) conn?.treasure?.({ do: 'buy', id }); } });
+// the Aerie's board (aerie-view.js, wings.md step 5): events to join, the teleporter to your Wing's hall; in your own Aerie
+const myHall = () => {   // where the teleporter goes: your Wing's place, else your own-hall system (it shows your hall there)
+  const m = wingView.state?.mine, team = g?.P(ME)?.team; if (!m?.hall || !galaxy || team == null) return null;
+  const at = (net?.halls ?? []).find(([, tag]) => tag === m.tag); return at ? at[0] : galaxy.owns?.[team] ?? null;
+};
+const aerieView = createAerieView({ before: $('hud'), send: (m) => conn?.board?.(m),
+  hallName: () => { const s = myHall(); return s == null ? '' : galaxy.systems[s].hall != null ? `[${wingView.state.mine.tag}] · place ${galaxy.systems[s].hall}` : `[${wingView.state.mine.tag}] · your hall`; },
+  onTeleport: () => { const s = myHall(); if (s == null) return; const r = g.jump(ME, s); if (!r.ok) { aerieView.say(r.why); return; } aerieView.close(); hint('Teleporting to your Wing\'s hall…', 3000); } });
+function aerieShow() { const b = $('cam-aerie'); b.hidden = !(net?.sys != null && g?.dock != null && g.dock === g.P(ME)?.team); if (b.hidden && aerieView.isOpen) aerieView.close(); }
+$('cam-aerie').addEventListener('click', () => { if (aerieView.isOpen) { aerieView.close(); return; } if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); aerieView.open(); aerieWhere(); });
+function aerieWhere() { const cams = $('cams').getBoundingClientRect(), av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
+  const top = Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom) + 10, bottom = bar.height ? innerHeight - bar.top + 8 : 12;
+  aerieView.place({ left: Math.round(cams.right + 8), top: Math.round(top), right: 8, bottom: Math.round(bottom) }); }
+addEventListener('resize', () => aerieView.isOpen && aerieWhere());
 let analysed = null;   // the server's answer to an analysis: resolves hall-view's promise
 function looksGot(m) {
   // the first start online: a server with no looks of yours takes the ones this phone kept (step 4a) once
@@ -1634,6 +1650,7 @@ function openNet() {
     onBuilt(m) { builtView.take(m); },
     onWing: (st) => wingGot(st),
     onLooks: (m) => looksGot(m),
+    onEvents: (m) => aerieView.take(m),
     onAnalysed(m) { const done = analysed; analysed = null; done?.(m.id ?? { why: m.why }); },
     onHall(n) { if (view) view.hall = hallSite(n.hall); galView?.setHalls(n.halls); },
     onWatch: (w) => watchGot(w),
@@ -1999,7 +2016,7 @@ showTester();
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get looks() { return looks; }, get miniGame() { return miniGame; },
+  window.__lms = { aerieView, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get looks() { return looks; }, get miniGame() { return miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

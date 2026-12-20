@@ -597,6 +597,31 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           for (const t of new Set([token, ...r.touched])) tellWing(t);
           if (r.hall) for (const x of systems()) { const s = gx.gal.systems[x.sys]; if (s && (s.hall != null || s.own != null) && s.arm === p.team) x.rehall(); }
         },
+        // the Aerie's event board (wings.md step 5; Phex: "a central join the event view"): what's on, from your Aerie
+        events() {
+          if (!gx || match.sys === null) return;
+          const mine = gx.wings.of(token), members = new Set(mine != null ? gx.wings.members(mine) : []);
+          const open = matches.filter((x) => !x.code && !x.chill && x.open && x.people() && !x.g.over).map((x) => ({ id: x.id, mode: x.mode === 'rift' ? 'rift' : 'battle', size: x.size, people: x.people(),
+            min: x.g.phase === 'setup' ? null : Math.floor(x.g.T / 60), wing: [...x.seats.keys()].filter((t) => members.has(t)).length }));
+          say({ t: 'events', open, sizes: { rift: [...RIFT.sizes], battle: [null] } });
+        },
+        // join one: out of the galaxy (your bank stays with you there), into the match; Wing members land on the side of
+        // the first of them in it (choice); with wing, the Wing hears of it in its chat
+        event(m) {
+          if (!gx || match.sys === null) return;
+          const p = match.g.P(match.seats.get(token)?.pid), s = gx.gal.systems[match.sys];
+          if (!p || s?.aerie !== p.team) { say({ t: 'no', name: 'event', why: 'The event board is in your Aerie' }); return; }
+          const mode = m.mode === 'rift' ? 'rift' : null, name = p.name;
+          let to = typeof m.id === 'string' ? matches.find((x) => x.id === m.id && !x.code && !x.chill && x.open && !x.g.over) ?? null : null;
+          if (!to) to = mode ? quick(riftSizeOf(m.size), 'rift') : quick(mapFor(Number.isFinite(m.size) ? m.size : undefined).teamSize);
+          const mine = gx.wings.of(token); let team = null;
+          if (mine != null && to) for (const t of gx.wings.members(mine)) { const st = to.seats.get(t); if (st && t !== token) { team = to.g.P(st.pid).team; break; } }
+          const what = `${to?.mode === 'rift' ? 'Rift Breach' : 'a battle'} ${to?.size}v${to?.size}`;
+          match.leave(token);
+          if (!enter(to, name, team) && !enter(to, name)) { look(); return; }
+          if (m.wing && mine != null) { const line = { t: 'chat', to: 'wing', pid: -1, name, team: p.team, text: `joins ${what} from the Aerie: come along`, tag: gx.wings.tagOf(token), news: true };
+            for (const t of gx.wings.members(mine)) socks.get(t)?.({ ...line, me: t === token }); }
+        },
         // treasures (wings.md step 4b): analysed at your own Wing's hall, your mothership at its heart; the server draws
         // what it holds and keeps the looks; others see what you wear
         treasure(m) {

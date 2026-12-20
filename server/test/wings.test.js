@@ -316,3 +316,31 @@ test('treasures on the server: analysed only at your hall\'s heart, taken when t
   const g2 = createGalaxy({ seed: 1 }); g2.take(copy);
   assert.equal(g2.looksOf(ann.token).owned[a.id] >= 1, true, 'a copy keeps the looks');
 });
+
+// step 5 (docs/lms/wings.md): the Aerie's event board
+test('the Aerie\'s event board: what is on, joining from your Aerie only, Wing members on one side', () => {
+  const lobby = createLobby({ seed: () => 5 });
+  const run = (s) => { for (let i = 0; i < Math.round(s * 10); i++) lobby.step(0.1); };
+  const ann = phone(lobby, 'Ann'), bob = phone(lobby, 'Bob'); run(0.5);
+  const gx = lobby.galaxy, team = gx.person(ann.token).team;
+  gx.people.get(bob.token).team = team; gx.people.get(bob.token).sys = gx.gal.homes[team]; bob.say({ t: 'leave' }); bob.say({ t: 'galaxy', name: 'Bob' }); run(0.5);
+  ann.say({ t: 'wing', do: 'found', name: 'Sky Talons', tag: 'SKYT' });
+  bob.say({ t: 'wing', do: 'apply', id: gx.wings.of(ann.token) }); ann.say({ t: 'wing', do: 'accept', who: bob.token });
+  ann.say({ t: 'event', mode: 'rift', size: 5 });
+  assert.equal(ann.last('no').why, 'The event board is in your Aerie', 'only from your Aerie');
+  for (const p of [ann, bob]) p.say({ t: 'cmd', name: 'jump', args: [gx.gal.aeries[team]] });
+  run(0.5);
+  ann.say({ t: 'events' });
+  const ev = ann.last('events');
+  assert.deepEqual(ev.sizes.rift, [5, 10, 25], 'the quick ones: Rift Breach 5, 10, 25 a side, a battle');
+  ann.say({ t: 'event', mode: 'rift', size: 5, wing: true });
+  const m = lobby.matches.find((x) => x.seats.has(ann.token));
+  assert.ok(m && m.mode === 'rift' && m.sys === null, 'Ann is in a Rift Breach match');
+  assert.ok(bob.got.some((x) => x.t === 'chat' && x.to === 'wing' && /joins Rift Breach 5v5/.test(x.text)), 'her Wing hears of it');
+  bob.say({ t: 'events' });
+  const open = bob.last('events').open.find((x) => x.id === m.id);
+  assert.ok(open && open.wing === 1 && open.mode === 'rift', 'Bob sees the match, one of his Wing in it');
+  bob.say({ t: 'event', id: m.id });
+  const pa = m.g.P(m.seats.get(ann.token).pid), pb = m.g.P(m.seats.get(bob.token)?.pid);
+  assert.ok(pb && pb.team === pa.team, 'Bob lands on Ann\'s side');
+});

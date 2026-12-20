@@ -209,6 +209,19 @@ try {
   for (const x of extra) gx.wings.act(token, team, 'You', { do: 'kick', who: x });
   L.wingToggle(true); await wait(100);
 
+  section('the Aerie: the teleporter to your hall, the event board (steps 3b, 5)');
+  L.wingToggle(false);
+  const aerie = gx.gal.aeries[team];
+  L.g.jump(L.ME, aerie);
+  check('in your Aerie: the Aerie disc shows', await until(() => L.net.sys === aerie && L.running && vis($('cam-aerie')), 10000), `sys ${L.net.sys}`);
+  await tap($('cam-aerie')); await wait(150);
+  check('a tap opens the board: the teleporter to your hall, and the events', L.aerieView.isOpen && vis(q('#aerieBoard')) && /\[SKYT\]/.test(q('#aerieBoard .ae-tele').textContent) && qa('#aerieBoard .ae-list .wg-row.quick').length === 4);
+  check('…the event list comes from the server', await until(() => !!L.aerieView.state.sizes?.rift, 2000));
+  await tap(q('#aerieBoard .ae-go'));
+  check('the teleporter: at your Wing\'s hall, for nothing', await until(() => L.net.sys === place && L.running, 10000) && !L.aerieView.isOpen, `sys ${L.net.sys}`);
+  check('…no Aerie disc out of the Aerie', !vis($('cam-aerie')));
+  L.g.jump(L.ME, aerie); await until(() => L.net.sys === aerie && L.running, 10000);
+
   section('leave');
   await tap(q('#wings [data-tab="mine"]')); await wait(50);
   await tap(q('#wings .wg-hall')); await wait(100);
@@ -226,6 +239,13 @@ try {
   check('the page goes to your team\'s Wings, the chat\'s Wing tab is gone', L.wingView.tab === 'team' && q('#chat [data-chat="wing"]').hidden);
   await tap(q('#wings .wg-close')); await wait(100);
   check('✕ closes the page', !L.wingView.isOpen && !vis($('wings')));
+
+  section('join an event from the Aerie (step 5)');
+  await until(() => vis($('cam-aerie')), 3000);
+  await tap($('cam-aerie')); await wait(150);
+  await tap(q('#aerieBoard .wg-row.quick.rift .ae-join'));
+  check('Rift Breach 5v5: out of the galaxy, into the match', await until(() => L.net.sys == null && L.net.mode === 'rift' && L.g?.mode === 'rift', 10000), `${L.net.mode} ${L.net.sys}`);
+  check('…the board and the disc are gone', !L.aerieView.isOpen && !vis($('cam-aerie')));
 } catch (e) { check('ran without an error', false, e.stack || String(e)); }
 clearInterval(clock);
 frame?.remove();

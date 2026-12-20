@@ -46,6 +46,7 @@
 //                       onWing({ mine, list, applied }); net.tags: Map(pid -> Wing tag) of the people in your match
 //   net.treasure(m)     step 4b, your looks on the server: m null asks for them; { do: adopt|analyse|take|stop|wear|buy, ... };
 //                       onLooks({ looks, got }) (also at a start: net.looks), onAnalysed({ kind, id }); net.decos: Map(pid -> deco)
+//   net.board(m)        step 5, the Aerie's event board: { t: 'events' } (onEvents({ open, sizes })) or { t: 'event', id | mode, size, wing }
 //   net.hall            the Wing hall in this system (docs/lms/wings.md step 3): { id, name, tag, crest, n, tier, level,
 //                       recipe, place } or null; net.halls: [[sys, tag, name]] your team's places; onHall(net) when either changes
 //
@@ -68,7 +69,7 @@ const RETRY_MS = 2000;
 const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, quiet = false }) {
+export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
   let tries = 0, since = performance.now();
   const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
@@ -137,6 +138,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     opened(m) { if (!net.opened || net.g?.P(net.pid)?.team !== m.team || net.opened.has(m.wall)) return; net.opened.add(m.wall); onOpened(m); },
     looks(m) { net.looks = m.looks ?? null; onLooks(m); },
     analyse(m) { onAnalysed(m); },
+    events(m) { onEvents(m); },
     hall(m) { net.hall = m.hall ?? null; net.halls = m.halls ?? null; onHall(net); },
     war(m) { if (!Array.isArray(m.war)) return; net.war = { war: m.war, prizes: new Map(m.prizes ?? []) }; onWar(net.war); },
     prize(m) { if (!net.war) return; net.war.prizes.set(m.sys, m.team); onPrize(m); onWar(net.war); },
@@ -194,6 +196,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     stepWatch() { const w = net.watched; if (!w) return; let k = 0; while (k++ < 40 && w.rep.step()); },
     wing(m = null) { say({ t: 'wing', ...(m ?? {}) }); },
     treasure(m = null) { say({ t: 'treasure', ...(m ?? {}) }); },
+    board(m) { if (m?.t === 'events' || m?.t === 'event') say(m); },
     built(sys = null) { say({ t: 'built', ...(Number.isInteger(sys) && { sys }) }); },
     make(name, size, mode = null) { say({ t: 'make', name, size, ...(mode === 'rift' && { mode }) }); },
     join(name, which) { say({ t: 'join', name, ...which }); },

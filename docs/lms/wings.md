@@ -349,6 +349,19 @@ it came from (`p.found[kind]`); they are carried on a jump.
    your Wing as a group; Wing members land on the same side, and the board
    shows the Wing points each event gives (**choice**: the Aerie, not one
    Wing's hall, because every team member passes through it). Needs step 3.
+   **Built**: in your own Aerie online a camera disc (the station icon)
+   opens the board (`games/lms/aerie-view.js`): on top the teleporter key
+   to your Wing's hall (its place, else your own-hall system), then the
+   events: the quick ones (Rift Breach 5, 10 and 25 a side, a battle) and
+   the open matches with how many are in, how many of your Wing and how
+   long it runs. ▶ joins alone; the Wing key joins and tells your Wing in
+   its chat ("joins Rift Breach 5v5 from the Aerie: come along"). Joining
+   leaves the galaxy for that match (`events` and `event` messages, only
+   from your Aerie); a Wing member who joins a match with one of their
+   Wing in it lands on that one's side (**choice**). Not built: the Wing
+   points per event on the board (events give none yet), battle rounds and
+   the vault (not built in the galaxy yet), a way back to the galaxy at the
+   end other than the start screen.
 6. **Trophies** wired to what earns them (prize held needs step 4b battles,
    the vault needs 4c, Rift Breach needs its online step).
 

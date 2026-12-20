@@ -629,3 +629,31 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
   #hangar .hg-view { flex: 1 1 42%; }
   #hangar .hg-side { flex: 1 1 58%; max-width: none; }
 }
+
+/* the Aerie's board (aerie-view.js, wings.md step 5): the Wing page's look */
+#aerieBoard { position: fixed; inset: 0; background: rgba(5, 8, 18, .96); }
+#aerieBoard[hidden], #aerieBoard [hidden] { display: none !important; }
+#aerieBoard .wg-in { position: absolute; left: 72px; top: 120px; right: 8px; bottom: 60px; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 10px; border-radius: 18px; }
+#aerieBoard .wg-top { display: flex; align-items: center; gap: 10px; flex: none; }
+#aerieBoard .wg-top .crest, #aerieBoard .wg-top .ti { width: 34px; height: 34px; flex: none; }
+#aerieBoard .wg-name { flex: 1; min-width: 0; font: 400 16px/1.1 var(--font-display); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#aerieBoard .wg-lv, #aerieBoard .k { font: 400 13px/1 var(--font-display); color: var(--ink-muted); white-space: nowrap; }
+#aerieBoard .wg-pane { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; overflow: hidden auto; touch-action: pan-y; }
+#aerieBoard .wg-sum { display: flex; align-items: center; gap: 8px; font: 400 15px/1 var(--font-display); color: var(--ink); flex: none; padding: 0 4px; }
+#aerieBoard .wg-sum .ti { width: 22px; height: 22px; }
+#aerieBoard .wg-rows { display: flex; flex-direction: column; gap: 6px; }
+#aerieBoard .wg-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; min-height: 48px; box-sizing: border-box; border-radius: 14px; border: 1px solid var(--rim); background: var(--night-700); color: var(--ink); font: 500 14px/1.1 var(--font-text); }
+#aerieBoard .wg-row.me { border-color: var(--dot); }
+#aerieBoard .wg-row.app { border-color: var(--mood-amber); }
+#aerieBoard .wg-row .ti { width: 22px; height: 22px; flex: none; }
+#aerieBoard .wg-row .ri { width: 22px; flex: none; }
+#aerieBoard .wg-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#aerieBoard .wg-row .tg { font: 400 13px/1 var(--font-display); color: var(--dot-soft); }
+#aerieBoard .wg-row .n { font: 400 14px/1 var(--font-display); }
+#aerieBoard .wg-row .crest { flex: none; }
+#aerieBoard .wg-row .pt-key { min-width: 44px; padding: 0 10px; }
+#aerieBoard .pt-key.on { box-shadow: 0 0 0 2px var(--bad) inset; }
+#aerieBoard .wg-names { display: flex; gap: 8px; flex: none; }
+#aerieBoard .wg-names input { min-width: 0; height: 44px; box-sizing: border-box; border-radius: 12px; border: 1.5px solid var(--rim-strong); background: var(--night-800); color: var(--ink); padding: 0 12px; font: 500 16px/1 var(--font-text); }
+#aerieBoard .wg-why { margin: 0; min-height: 1.2em; color: var(--mood-amber); font: 500 14px/1.2 var(--font-text); }
+#aerieBoard .wg-row.tele { border-color: var(--dot); }
