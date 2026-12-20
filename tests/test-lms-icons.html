@@ -90,6 +90,16 @@ try {
     for (const key of ['me', 'galaxy', 'bug', 'ore']) drawIcon(cg, key, 30, 30, 50, 1.3);
     delete cg.fill; delete cg.arc; delete cg.createRadialGradient;
     check('four icons with glows: their dots and glows in under a fifth as many fills (was one a dot), no gradients', n.arc > 300 && n.fill * 5 < n.arc && n.grad === 0, `${n.arc} dots, ${n.fill} fills, ${n.grad} gradients`);
+    // each tick only the dots the running light is on are drawn, over a kept picture (Phex: "yes" to cheaper icons)
+    const count = (part) => { let k = 0; const a0 = cg.arc; cg.arc = function (...a) { k++; return a0.apply(this, a); }; for (const key of ['me', 'galaxy', 'bug', 'ore', 'teleport']) drawIcon(cg, key, 30, 30, 50, 1.3, false, part); delete cg.arc; return k; };
+    const all = count('all'), run = count('run'), base = count('base');
+    check('a tick draws only the lit dots: under a quarter of the icon', run > 0 && run * 4 < all, `${run} of ${all}`);
+    check('…the rest is the base picture, the same dots without the light', base > all * 0.7 && base <= all, `${base} of ${all}`);
+    const diff = (key) => { cg.clearRect(0, 0, 60, 60); drawIcon(cg, key, 30, 30, 50, 1.3); const x = cg.getImageData(0, 0, 60, 60).data.slice();
+      cg.clearRect(0, 0, 60, 60); drawIcon(cg, key, 30, 30, 50, 1.3, false, 'base'); drawIcon(cg, key, 30, 30, 50, 1.3, false, 'run'); const y = cg.getImageData(0, 0, 60, 60).data;
+      let d = 0; for (let i = 0; i < x.length; i++) d += Math.abs(x[i] - y[i]); return d / x.length; };
+    const looks = ['me', 'galaxy', 'bug', 'ore', 'teleport'].map((k) => [k, diff(k)]);
+    check('…and base + light looks like the icon drawn whole', looks.every(([, d]) => d < 6), looks.map(([k, d]) => `${k} ${d.toFixed(1)}`).join(', '));
   }
 
   section('icons in text');
