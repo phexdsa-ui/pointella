@@ -18,17 +18,21 @@ asaignable to tasks. though their use time should be limited in form of
 having no simple ship regeneration. you call them for a mission, they leave
 after (or get destroyed) and are 10 minutes gone to recover".
 
-So the first draft (three fixed roles, a contract by the hour, a merc that
-follows you all the time) is replaced by **crews you call for missions**.
+Then: "you raised the price quite a bit... i was fine with the hourly
+rental model, just with breaks".
+
+So the first draft's three fixed roles and the merc that follows you all the
+time are gone; its **hourly rent** stays, and inside the rent a crew is
+**called for missions with breaks** between them.
 The mock still shows the first draft; it is redrawn once the uses are
 settled.
 
 ## The idea in one line
 
-A merc is a hired crew: a bot mothership with fleets that you **call for one
-mission**. It comes, does that task, and leaves when it is done or beaten;
-then it is **10 minutes gone** to recover (Phex). It never regrows ships on
-its own, so what it loses, you pay for. The chill galaxy stays a world of
+A merc is a crew you **rent by the hour**: a bot mothership with fleets that
+you **call for one mission** at a time. It comes, does that task, and leaves
+when it is done or beaten; then it is **10 minutes gone** to recover (Phex).
+It doesn't regrow ships during a mission. The chill galaxy stays a world of
 people: a merc only exists while it is on your mission.
 
 ## Where you hire them: the Merc dock
@@ -43,9 +47,8 @@ people: a merc only exists while it is on your mission.
   specialised"): any crew takes any mission.
 - Hiring works **only at the dock** (Phex: "belongs in the aerie"): a crew,
   once hired, is yours and can be called from anywhere in the chill galaxy.
-  Hiring one costs ore 300, energy 200 (**choice**), from your own bank
-  (Phex: "price is own resources"). Letting a crew go frees the slot (no
-  refund).
+  Rent is paid up front from your own bank (Phex: "price is own
+  resources"), see "Rent" below.
 
 ## Calling a crew: a mission
 
@@ -78,21 +81,28 @@ Missions (**choice**, the list Phex wants to talk about):
 - **You leave**: if you jump away or go offline, your crews end their
   missions and warp out (a sleeping system stays asleep).
 
-## Ships and price: no regeneration
+## Rent, ships and breaks
 
-Phex: "having no simple ship regeneration".
+Phex: "i was fine with the hourly rental model, just with breaks" and
+"having no simple ship regeneration".
 
-- A crew's ships are only what you give it. Lost ships are gone; ships that
-  come back stay with the crew for the next call (**choice**).
-- **Calling** costs only the ships the crew is missing to the load you pick,
-  from your own bank (**choice**): per ship ore 2 × its value, energy 1 ×
-  its value (Darts 1, Lances 2, Wards 3: a full load of 100 Lances from empty
-  costs ore 400, energy 200). So a crew that comes back whole is free to call
-  again; one that lost everything costs a full load.
-- Up to 5 fleets of 20 ships (a person's full fleets), **choice**.
-- **Experience** (**choice**): a crew grows with missions done: amber
-  chevron dots on its band at 5, 15 and 40 missions, each +10% hull; at the
-  third it gets a flagship you pick.
+| Rank | Strength | Rent an hour |
+|---|---|---|
+| **Rookie** | 5 fleets at 60% of a full fleet, hull 60% | ore 120, energy 80 |
+| **Veteran** | as strong as a person's mothership (5 fleets of 20) | ore 240, energy 160, gas 40 |
+| **Ace** | Veteran + hull 150% | ore 360, energy 240, gas 60, crystal 10 (your Wing at level 3) |
+
+- The first draft's prices (**choice**). Rent 1 h, 3 h or 8 h; 3 h costs 2.5
+  hours, 8 h costs 6. Nothing else is paid: no hire fee, no price per call.
+- **The clock** counts play time: it runs while you are online in the chill
+  galaxy, breaks included (**choice**: a break is part of what you rent, so
+  the breaks are what limits its use), and stops while you are offline.
+- **Ships**: a crew comes to each mission with full fleets of the types you
+  pick. During a mission lost ships are gone, nothing regrows (Phex); the
+  10-minute break fills it up again.
+- **Dismiss** a crew any time: half of the unused time comes back.
+- Rank chevrons (amber dots) on its band: 1 rookie, 2 veteran, 3 ace with a
+  gold band.
 
 ## Limits
 
@@ -127,16 +137,16 @@ Phex: "having no simple ship regeneration".
 ## How it would be built (after Phex's go)
 
 1. **Rules and brain, offline**: `games/lms/mercs.js` (`MERC` numbers,
-   missions, the ships' price, recovery), a mission brain in `bots.js`
+   missions, rent, ranks, the clock, breaks), a mission brain in `bots.js`
    (hunt, guard, escort, raid, aid; leave when done), the seat (`p.merc` =
    owner, no reserve, no replenish) in `rules.js` chill seats, the band,
    chevrons and tether in `looks.js` / `view.js`, the merc disc, the
    tester's Hire a test merc. Tests: `tests/test-lms-mercs.html` (each
-   mission by taps, ends and leaves, no new ships, 10-minute recovery, three
+   mission by taps, ends and leaves, no new ships in a mission, full again after the 10-minute break, the clock, three
    crews at once, never builds or mines or holds a prize).
 2. **Online**: the server runs the mission brain for merc seats in chill
    (it already runs `createBots` for battle matches), the crews kept with
-   the person (`gx.people`: ships, missions done, recovering until), lobby
+   the person (`gx.people`: rank, time left, recovering until), lobby
    message `merc` (hire, call, call off; `sync.js` second number up), paid
    from the person's bank as a logged rules command (`RULES_VERSION` up).
    Tests: `server/test/mercs.test.js`, `tests/test-lms-mercs-online.html`.
@@ -148,13 +158,13 @@ Phex: "having no simple ship regeneration".
 
 ## Open questions for Phex
 
-1. ~~Price~~: **Phex**: own resources.
+1. ~~Price~~: **Phex**: own resources, hourly rent.
 2. ~~How many~~: **Phex**: up to 3.
 3. **The missions**: Hunt, Guard, Escort, Break the raid, Aid (above): the
    right list? Anything to add (e.g. clear a lair's guards before you mine,
    take a prize in a battle zone)?
-4. **Ships**: you pay to refill what a crew lost, ships that come back stay
-   (my pick), or every call pays a full new load?
+4. ~~Price model~~: **Phex**: the hourly rent of the first draft, with
+   breaks (above).
 5. **Battle zones and the core**: crews only defend there (my pick), take
    missions like anywhere, or stay out?
 6. **Order**: build the Aerie system with the Merc dock now (my pick), or
