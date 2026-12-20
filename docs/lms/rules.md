@@ -168,11 +168,12 @@ while building, open to change; Phex has not confirmed these).
     (THE ELDER KRAKEN, THE HIVE MOTHER, ...); a call is a ring of dots and a
     shout ("KRAKENLINGS!").
 
-## Rift Breach (plan)
+## Rift Breach
 
 - **Phex**: a third mode, "left vs right linear battles", the goal the other
-  team's HQ, rift anchors taken by fleets, motherships teleport to them. Not
-  built yet: [rift-breach.md](rift-breach.md).
+  team's HQ, rift anchors taken by fleets, motherships teleport to them.
+  Its rules are built (`games/lms/rift.js`, `mode: 'rift'`, RULES_VERSION 22);
+  the view and Setup tab are not yet: [rift-breach.md](rift-breach.md).
 
 ## Controls and screens
 

@@ -41,6 +41,7 @@ import { playOf } from './zones.js';
 import { gateOf, WARDEN } from './walls.js';
 import { ruinsOf } from './ancients.js';
 import { planOf } from './system-plan.js';
+import { RIFT, riftMap, riftSize, riftPlayers, createRift } from './rift.js';
 
 export const TYPES = Object.freeze({
   dart: Object.freeze({ id: 'dart', name: 'Darts', icon: '➶', speed: 150, atk: 1.0, hp: 3, value: 1, beats: 'lance',
@@ -84,7 +85,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 21;
+export const RULES_VERSION = 22;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -240,12 +241,17 @@ export function defaultPlayers(teamSize = RULES.teamSize) {
 }
 
 export function createGame(opts = {}) {
-  const list = opts.players ?? defaultPlayers(mapFor(opts.teamSize).teamSize);
+  // mode 'rift' (rift.js, docs/lms/rift-breach.md): two teams on a long band, anchors, HQs
+  const riftOn = opts.mode === 'rift';
+  const list = opts.players ?? (riftOn ? riftPlayers(opts.teamSize ?? 10) : defaultPlayers(mapFor(opts.teamSize).teamSize));
   // the map's size follows the biggest team
   const biggest = Math.max(1, ...[0, 1, 2, 3].map((t) => list.filter((p) => p.team === t).length));
-  const map = mapFor(opts.teamSize ?? Math.max(RULES.teamSize, biggest));
-  const R = map.R, S = map.s, AREA = S * S;
+  const map = riftOn ? { teamSize: Math.max(2, opts.teamSize ?? biggest), s: 1 } : mapFor(opts.teamSize ?? Math.max(RULES.teamSize, biggest));
   const rand = rng(opts.seed ?? 7);
+  // the rift's band, drawn from the seed; R then only frames it (the path grid is 2R square)
+  const rm = riftOn ? riftMap(rand, map.teamSize, opts.rift ?? {}) : null;
+  const R = rm ? Math.ceil(Math.max(rm.L, rm.W) / 2 + 400) : map.R;
+  const S = rm ? Math.sqrt(rm.L * rm.W / (Math.PI * RULES.mapR * RULES.mapR)) : map.s, AREA = S * S;
   // mode 'chill': one open world, no clock, no points, no fights between people, empty seats
   // (away) instead of bots; people take and leave seats any time (g.seat / g.unseat)
   const chill = opts.mode === 'chill';
@@ -255,8 +261,9 @@ export function createGame(opts = {}) {
   const sys = chill ? buildSystem(R, rand, galSys ? planOf(galSys) : null, galSys?.name ?? '') : null;
   // the galaxy: the system's zone and special change its world (zones.js); null: the plain chill world
   const play = chill && opts.galaxy ? playOf(opts.galaxy.gal.systems[opts.galaxy.here]) : null;
+  const plain = !sys && !rm;   // Battle's round map
   const g = {
-    R, teamSize: map.teamSize, gameS: chill ? Infinity : map.gameS, mode: chill ? 'chill' : 'battle',
+    R, teamSize: map.teamSize, gameS: chill ? Infinity : rm ? riftSize(map.teamSize).gameS : map.gameS, mode: chill ? 'chill' : rm ? 'rift' : 'battle',
     T: 0, over: null, phase: opts.setup ? 'setup' : 'play', events: [], helps: [], rand,
     play, players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [], monsters: [], deposits: [], banks: [], structs: [], haulers: [], pirates: [], pirateAt: 0, sys, eco: null, bld: null, pir: null,
   };
@@ -292,7 +299,15 @@ export function createGame(opts = {}) {
     return true;
   };
   if (sys) ride(0);
-  for (let k = 0; k < (sys ? 0 : 8); k++) {   // four out between the teams, four nearer the middle
+  if (rm) {
+    // the rift's band: its edges, ridges, rift and islands are the rocks; a bonus pocket in a no-teleport ring each
+    for (const r of rm.rocks) g.rocks.push(r);
+    for (const q of rm.pockets) {
+      g.bonuses.push({ id: nextId++, x: q.x, y: q.y, kind: q.kind, team: false, active: true, back: 0 });
+      g.zones.push({ x: q.x, y: q.y, r: RULES.noTpR });
+    }
+  }
+  for (let k = 0; k < (plain ? 8 : 0); k++) {   // four out between the teams, four nearer the middle
     const a = k < 4 ? Math.PI / 4 + k * Math.PI / 2 : (k - 4) * Math.PI / 2, d = (k < 4 ? 2500 : 1400) * S;
     const x = Math.cos(a) * d, y = Math.sin(a) * d;
     g.bonuses.push({ id: nextId++, x, y, kind: kinds[k % 4], team: k >= 4, active: true, back: 0 });   // the inner four help the whole team
@@ -304,15 +319,15 @@ export function createGame(opts = {}) {
       g.rocks.push({ x: x + Math.cos(b) * 240, y: y + Math.sin(b) * 240, r: 72 + rand() * 14 });
     }
   }
-  if (!sys) g.bonuses.push({ id: nextId++, x: 0, y: 0, kind: 'ships', team: true, active: true, back: 0 });
-  if (!sys) g.zones.push({ x: 0, y: 0, r: RULES.noTpR });
-  for (let s = 0; s < (sys ? 0 : 6); s++) {
+  if (plain) g.bonuses.push({ id: nextId++, x: 0, y: 0, kind: 'ships', team: true, active: true, back: 0 });
+  if (plain) g.zones.push({ x: 0, y: 0, r: RULES.noTpR });
+  for (let s = 0; s < (plain ? 6 : 0); s++) {
     const b = s * Math.PI / 3 + 0.5;
     if (s === 1 || s === 4) continue;
     g.rocks.push({ x: Math.cos(b) * 250, y: Math.sin(b) * 250, r: 85 + rand() * 15 });
   }
   // a few loose rocks out in the open
-  for (let s = 0; s < (sys ? 0 : 12); s++) {
+  for (let s = 0; s < (plain ? 12 : 0); s++) {
     const b = s * Math.PI / 6 + rand() * 0.3, d = (2900 + rand() * 600) * S;
     g.rocks.push({ x: Math.cos(b) * d, y: Math.sin(b) * d, r: 60 + rand() * 40 });
   }
@@ -323,8 +338,12 @@ export function createGame(opts = {}) {
   function openSpot(rMin, rMax, ok = () => true) {
     let x = 0, y = 0;
     for (let k = 0; k < 600; k++) {
-      const a = rand() * Math.PI * 2, d = rMin + Math.sqrt(rand()) * (rMax - rMin);
-      x = Math.cos(a) * d; y = Math.sin(a) * d;
+      if (rm) {   // the rift: anywhere on the band between the HQ sections
+        x = (rand() - 0.5) * (rm.L - 2 * rm.hqLen); y = (rand() - 0.5) * (rm.W - 400);
+      } else {
+        const a = rand() * Math.PI * 2, d = rMin + Math.sqrt(rand()) * (rMax - rMin);
+        x = Math.cos(a) * d; y = Math.sin(a) * d;
+      }
       if (!zoneAt(x, y, 80) && !rockAt(x, y, 150) && !sys?.busy(x, y) && ok(x, y, k)) break;
     }
     return { x, y };
@@ -332,7 +351,7 @@ export function createGame(opts = {}) {
   g.openSpot = openSpot;
 
   // a bigger map: more bonuses in their rings (half of them team ones) and more loose rocks, for the same density
-  for (let k = 0, extra = sys ? 0 : Math.round(8 * (AREA - 1)); k < extra; k++) {
+  for (let k = 0, extra = plain ? Math.round(8 * (AREA - 1)) : 0; k < extra; k++) {
     const { x, y } = openSpot(900, R - 700, (px, py) => g.zones.every((z) => Math.hypot(z.x - px, z.y - py) > 1200));
     const a = rand() * Math.PI * 2;
     g.bonuses.push({ id: nextId++, x, y, kind: kinds[k % 4], team: k % 2 === 1, active: true, back: 0 });
@@ -344,13 +363,13 @@ export function createGame(opts = {}) {
       g.rocks.push({ x: x + Math.cos(b) * 240, y: y + Math.sin(b) * 240, r: 72 + rand() * 14 });
     }
   }
-  for (let k = 0, extra = sys ? 0 : Math.round(12 * (AREA - 1)); k < extra; k++) {
+  for (let k = 0, extra = plain ? Math.round(12 * (AREA - 1)) : 0; k < extra; k++) {
     const { x, y } = openSpot(1200, R - 300);
     g.rocks.push({ x, y, r: 60 + rand() * 40 });
   }
 
   // loose items: one-use skill charges and modifiers, out in the open
-  const LOOSE = chill ? ['fortify', 'fortify', 'mod'] : ['fortify', 'double', 'mod'];   // chill: no points, so no 2x
+  const LOOSE = chill || rm ? ['fortify', 'fortify', 'mod'] : ['fortify', 'double', 'mod'];   // chill: no points, the rift: no points race, so no 2x
   for (let k = 0, items = Math.max(6, Math.round(RULES.items * AREA)); k < items; k++) {
     const kind = LOOSE[k % 3];
     const at = openSpot(700, R - 300, (x, y) => g.bonuses.every((b) => Math.hypot(b.x - x, b.y - y) > 500));
@@ -362,6 +381,8 @@ export function createGame(opts = {}) {
   // "placement should be random and not together ... just not in the no
   // teleport areas").
   const spawns = [];
+  // the rift's rules (rift.js); its start spots are in each team's HQ section
+  g.rift = rm ? createRift(g, rm, { ev, TYPES, RULES, dockAll: (p) => dockAll(p) }) : null;
   function addPlayer(p, i, at) {
     const pl = {
       id: i, team: p.team, bot: !chill && !!p.bot, away: chill && !!p.away, name: p.name ?? `P${i + 1}`, treasures: 0, found: {},
@@ -387,7 +408,7 @@ export function createGame(opts = {}) {
     return pl;
   }
   list.forEach((p, i) => {
-    const at = openSpot(900, R - 400, (x, y, k) => spawns.every((s) => Math.hypot(s.x - x, s.y - y) > (k < 400 ? RULES.spawnGap : RULES.spawnGap / 2)));
+    const at = rm ? g.rift.spawn(p.team, i) : openSpot(900, R - 400, (x, y, k) => spawns.every((s) => Math.hypot(s.x - x, s.y - y) > (k < 400 ? RULES.spawnGap : RULES.spawnGap / 2)));
     spawns.push(at);
     addPlayer(p, i, at);
   });
@@ -397,7 +418,7 @@ export function createGame(opts = {}) {
   const monOff = Math.floor(rand() * MONSTER_IDS.length);
   const monHp = (kind, m) => MONSTERS[kind].hp * (chill ? RULES.chillHp : 1) * (play?.monHp ?? 1) * (m?.warden ? WARDEN.hp : 1);
   g.monHp = monHp;
-  for (let k = 0, n = Math.round(Math.max(3, Math.round(RULES.monsters * AREA)) * (chill ? RULES.chillMonsters : 1) * (play?.monN ?? 1)); k < n; k++) {
+  for (let k = 0, n = rm ? 0 : Math.round(Math.max(3, Math.round(RULES.monsters * AREA)) * (chill ? RULES.chillMonsters : 1) * (play?.monN ?? 1)); k < n; k++) {
     const at = openSpot(1300, R - 600, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1300)
       && g.bonuses.every((b) => Math.hypot(b.x - x, b.y - y) > 700) && g.monsters.every((m) => Math.hypot(m.x - x, m.y - y) > 1400));
     const kind = MONSTER_IDS[(k + monOff) % MONSTER_IDS.length];
@@ -516,9 +537,10 @@ export function createGame(opts = {}) {
   const CELL = 80, N = Math.ceil(2 * R / CELL), PAD = 34;
   const blocked = new Uint8Array(N * N);
   const cx = (i) => -R + (i + 0.5) * CELL;
+  const outside = rm ? (x, y) => g.rift.off(x, y) : (x, y) => Math.hypot(x, y) > R - 40;   // the rift: off the band
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = cx(i), y = cx(j);
-    blocked[j * N + i] = Math.hypot(x, y) > R - 40 || g.inRock(x, y, PAD) ? 1 : 0;
+    blocked[j * N + i] = outside(x, y) || g.inRock(x, y, PAD) ? 1 : 0;
   }
   // the star system's belt stepped: the rock grid and the path grid's belt cells again,
   // fleets a rock stepped onto pushed off it, paths that now cross a rock searched again
@@ -679,7 +701,8 @@ export function createGame(opts = {}) {
     const fleets = ids.map(F).filter((f) => f && f.owner === pid);
     if (!fleets.length) return no('no fleet');
     if (!target) return no('no target');
-    if (target.kind === 'point') {
+    if (target.kind === 'point' && rm) target = { kind: 'point', ...g.rift.clamp(target.x, target.y) };
+    else if (target.kind === 'point') {
       const r = Math.hypot(target.x, target.y);
       if (r > R - 60) target = { kind: 'point', x: target.x / r * (R - 60), y: target.y / r * (R - 60) };
     }
@@ -786,9 +809,10 @@ export function createGame(opts = {}) {
   // comes along ... its an implicit recall. delaying the teleport and all its
   // consequences ... an abort by tapping it"). Nothing happens until it jumps:
   // no recharge, no move. Fleets fighting (a battle or a monster) or retreating stay.
-  const tpWhy = (p, x, y) => {
+  // landing: the rift's jump still lands on an anchor lost on the way (the danger of a slow jump)
+  const tpWhy = (p, x, y, landing = false) => {
     if (g.msUnderAttack(p.id)) return 'not while under attack';
-    if (Math.hypot(x, y) > R - 200) return 'too close to the edge';
+    if (rm && !landing) { const w = g.rift.tpWhy(p, x, y); if (w) return w; } else if (Math.hypot(x, y) > R - 200) return 'too close to the edge';
     if (g.inZone(x, y)) return 'no teleport round a bonus';
     if (g.inRock(x, y, 120)) return 'too close to rocks';
     if (g.players.some((q) => q !== p && Math.hypot(q.x - x, q.y - y) < 260)) return 'too close to another mothership';
@@ -804,7 +828,9 @@ export function createGame(opts = {}) {
     // chill: no timer, it costs energy (Phex: "teleportation shouldnt be on a timer but needs energy")
     const cost = g.eco?.tpCost(p, x, y, fids.length) ?? 0;
     if (g.eco && p.energy < cost) return no(`needs ${cost} energy (you have ${Math.floor(p.energy)})`);
-    p.tpTo = { x, y, at: g.T + RULES.teleportDelay, fids: fids.filter((id) => F(id)?.owner === pid) };
+    // the rift: the jump takes its time, by the way along the lanes (rift.js tpTime; Phex: "teleportations must take time")
+    const wait = rm ? g.rift.tpTime(p, x, y, wayLen(p.x, p.y, x, y)) : RULES.teleportDelay;
+    p.tpTo = { x, y, at: g.T + wait, from: g.T, fids: fids.filter((id) => F(id)?.owner === pid) };
     ev({ type: 'teleportStart', pid, fx: p.x, fy: p.y, x, y, team: p.team });
     return yes({ at: p.tpTo.at, cost });
   };
@@ -815,9 +841,17 @@ export function createGame(opts = {}) {
     ev({ type: 'teleportStop', pid, x: t.x, y: t.y, team: p.team, why: 'aborted' });
     return yes();
   };
+  // the length of the way a fleet would fly from a to b (round the rocks)
+  function wayLen(ax, ay, bx, by) {
+    const keep = g.pathBudget; g.pathBudget = Infinity;
+    const w = g.findPath(ax, ay, bx, by); g.pathBudget = keep;
+    let n = 0, x = ax, y = ay;
+    for (const q of w ?? [{ x: bx, y: by }]) { n += Math.hypot(q.x - x, q.y - y); x = q.x; y = q.y; }
+    return n;
+  }
   function teleportNow(p) {
     const t = p.tpTo; p.tpTo = null;
-    const why = tpWhy(p, t.x, t.y);
+    const why = tpWhy(p, t.x, t.y, true);
     if (why) { ev({ type: 'teleportStop', pid: p.id, x: t.x, y: t.y, team: p.team, why }); return; }
     if (g.eco) {
       const cost = g.eco.tpCost(p, t.x, t.y, t.fids.length);
@@ -834,7 +868,7 @@ export function createGame(opts = {}) {
       came.push(f.id);
     }
     dockAll(p);
-    p.tpReady = g.eco ? 0 : g.T + RULES.teleportCd;
+    p.tpReady = g.eco ? 0 : g.T + (rm ? RIFT.tpCd : RULES.teleportCd);
     ev({ type: 'teleport', pid: p.id, fx, fy, x: t.x, y: t.y, team: p.team, fleets: came });
   }
 
@@ -878,6 +912,7 @@ export function createGame(opts = {}) {
   // 2x points for every fight you are in now, or else the next one
   g.double = (pid) => {
     if (chill) return no('not in chill mode');
+    if (rm) return no('no points race in Rift Breach');
     const p = P(pid);
     if (p.double) return no('already on');
     if (p.doubleN <= 0) return no('none left: pick up :double: on the map');
@@ -1321,6 +1356,7 @@ export function createGame(opts = {}) {
     for (const f of g.fleets) if (f.battle && f.ships > 0) { let a = inB.get(f.battle); if (!a) inB.set(f.battle, (a = [])); a.push(f); }
     for (const b of [...g.battles]) fight(b, dt, inB.get(b.id) ?? []);
     monsters(dt);
+    g.rift?.tick(dt);   // anchors, HQs, beaten motherships back, the clock
     // pickups by fleets that fly over a bonus
     bonusGrid.clear();
     for (const b of g.bonuses) if (b.active) bonusGrid.add(b);
@@ -1329,7 +1365,7 @@ export function createGame(opts = {}) {
       bonusGrid.each(f.x, f.y, RULES.pickupR, (b) => { if (b.active && Math.hypot(f.x - b.x, f.y - b.y) < RULES.pickupR) pickup(f, b); return false; });
     }
     // the end: one team still standing, or the clock (a chill world never ends)
-    if (!g.over && !chill) {
+    if (!g.over && !chill && !rm) {
       const alive = new Set(g.players.filter((p) => !p.defeated).map((p) => p.team));
       if (alive.size <= 1 || g.T >= g.gameS) {
         const rank = TEAMS.map((t) => ({ team: t.id, points: g.teamPoints(t.id), alive: alive.has(t.id) }))
@@ -1363,6 +1399,7 @@ export function createGame(opts = {}) {
     haulers: g.haulers.map((h) => ({ ...h, load: { ...h.load } })),
     pirates: g.pirates.map((p) => ({ ...p })), pirateAt: g.pirateAt,
     wardenWins: g.wardenWins.map((w) => ({ T: w.T, teams: [...w.teams] })),
+    ...(rm && { rift: g.rift.save(), gameS: g.gameS }),
   });
   g.load = (s) => {
     g.T = s.T; g.over = s.over; g.phase = s.phase; nextId = s.nextId; rand.load(s.rand);
@@ -1380,6 +1417,7 @@ export function createGame(opts = {}) {
     if (s.haulers) g.haulers = s.haulers.map((h) => ({ ...h, load: { ...h.load } }));
     if (s.pirates) { g.pirates = s.pirates.map((p) => ({ ...p })); g.pirateAt = s.pirateAt; }
     g.wardenWins = (s.wardenWins ?? []).map((w) => ({ T: w.T, teams: [...w.teams] }));
+    if (rm && s.rift) { g.rift.load(s.rift); g.gameS = s.gameS; }
     if (sys) { beltAt = -1; ride(g.T); beltMoved(false); }   // the system from the clock
   };
 

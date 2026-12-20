@@ -1,0 +1,330 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing Rift Breach rules test</title>
+<!--
+  Rift Breach, step 1: the rules (games/lms/rift.js, hooked into rules.js as mode 'rift';
+  docs/lms/rift-breach.md). The map of a match: a band of 3 or 4 lanes, mirrored, a new one each seed,
+  forks as one anchor shared by two lanes, the rift with a bridge a lane. Taking anchors with fleets,
+  what stops it, which anchors a team may start, cut off anchors, the levels and the fast retake,
+  teleports only to your own anchors or HQ and how long they take, the HQ's shield and its capture,
+  the clock, a beaten mothership back at its HQ, save and load. The view, the HUD and the Setup tab
+  come in the next steps, with their touches.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait } from './test-touch.js';
+import { createGame, RULES, RULES_VERSION } from '../games/lms/rules.js';
+import { RIFT, riftSize, levelOf, homeCol } from '../games/lms/rift.js';
+import { createBots } from '../games/lms/bots.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const near = (a, b, e = 1) => Math.abs(a - b) <= e;
+const rift = (seed = 3, n = 10, extra = {}) => createGame({ mode: 'rift', teamSize: n, seed, ...extra });
+const run = (g, s) => { for (let i = 0; i < Math.round(s / 0.05); i++) g.step(0.05); };
+// a fleet parked on a spot, holding there
+const park = (g, f, x, y) => Object.assign(f, { state: 'hold', order: null, path: null, x, y, battle: null, retreat: 0 });
+const ringPos = (a, k = 0) => ({ x: a.x + Math.cos(k) * 60, y: a.y + Math.sin(k) * 60 });
+const S = (g, a) => g.rift.st.anchors[a.id];
+// the anchors of one team's column, by its own count (0 its outer, 1 its mid, 2 the rift)
+const col = (g, team, k) => g.rift.map.anchors.filter((a) => a.ci === (team === 0 ? k : 4 - k));
+
+try {
+  section('the map');
+  check('RULES_VERSION is 22', RULES_VERSION === 22, RULES_VERSION);
+  const seen = new Set(), looks = new Set(), laneN = new Set();
+  let mirrored = true, forkOk = true, nbOk = true, hqFair = true, clear = true, why = '';
+  for (let seed = 1; seed <= 24; seed++) for (const n of RIFT.sizes) {
+    const g = rift(seed, n), m = g.rift.map;
+    seen.add(JSON.stringify(m.anchors.map((a) => [Math.round(a.x), Math.round(a.y)])));
+    looks.add(m.look); laneN.add(m.lanes);
+    for (const a of m.anchors) {
+      if (a.ci === 2) continue;
+      const b = m.anchors.find((q) => q.ci === 4 - a.ci && near(q.x, -a.x) && near(q.y, a.y));
+      if (!b || b.lanes.join() !== a.lanes.join() || !!b.fork !== !!a.fork) { mirrored = false; why = `seed ${seed} anchor ${a.id}`; }
+      if (g.inRock(a.x, a.y, 60)) { clear = false; why = `seed ${seed} anchor ${a.id} in a rock`; }
+    }
+    for (const r of m.rocks.filter((q) => q.ridge || q.island)) if (!m.rocks.some((q) => near(q.x, -r.x) && near(q.y, r.y) && near(q.r, r.r))) { mirrored = false; why = `seed ${seed} rock`; }
+    // forks: an anchor shared by two neighbouring lanes; its column has one anchor fewer
+    const forks = m.anchors.filter((a) => a.fork);
+    const half = forks.filter((a) => a.ci < 2).length;
+    if (half < 1 || half > 2 || forks.some((a) => a.lanes.length !== 2 || a.lanes[1] - a.lanes[0] !== 1)) forkOk = false;
+    for (const ci of [0, 1]) { const c = m.anchors.filter((a) => a.ci === ci), f = c.filter((a) => a.fork).length; if (c.length !== m.lanes - f) forkOk = false; }
+    // every anchor joins its home column through neighbours (both sides of the rift on its own side)
+    for (const team of [0, 1]) {
+      const seenA = new Set(m.anchors.filter((a) => a.ci === homeCol(team)).map((a) => a.id)), q = [...seenA];
+      while (q.length) for (const k of m.anchors[q.shift()].nb) if (!seenA.has(k)) { seenA.add(k); q.push(k); }
+      if (m.anchors.some((a) => !seenA.has(a.id) && !(a.ci === 2))) { nbOk = false; why = `seed ${seed} team ${team}`; }
+    }
+    if (!near(m.hq[0].x, -m.hq[1].x) || m.hq[0].y !== m.hq[1].y) hqFair = false;
+  }
+  check('3 and 4 lanes come up, never 2', [...laneN].sort().join() === '3,4', [...laneN].join());
+  check('a new map every seed (72 draws, all different)', seen.size === 72, seen.size);
+  check('the map is mirrored: anchors, forks, ridges and islands', mirrored, why);
+  check('forks: 1 or 2 a half, each one anchor of two neighbouring lanes; that column has one anchor fewer', forkOk);
+  check('every anchor joins its team\'s HQ column through neighbours', nbOk, why);
+  check('both HQs as far from the rift', hqFair);
+  check('no anchor in a rock', clear, why);
+  check('all four looks come up', looks.size === 4, [...looks].join());
+  {
+    const g = rift(3, 10), m = g.rift.map;
+    check('the band grows with the team size: 5 < 10 < 25', riftSize(5).L < riftSize(10).L && riftSize(10).L < riftSize(25).L, [5, 10, 25].map((n) => riftSize(n).L).join());
+    check('two teams of 10, the match clock 20 min', g.players.length === 20 && g.players.every((p) => p.team === 0 || p.team === 1) && g.gameS === 1200, `${g.players.length} ${g.gameS}`);
+    check('no monsters', g.monsters.length === 0);
+    check('every mothership starts in its HQ section', g.players.every((p) => g.rift.inHq(p.team, p.x, p.y)));
+    check('a bridge anchor on the rift for each lane with a bridge', m.anchors.filter((a) => a.ci === 2).length === m.bridges.filter((b) => b != null).length);
+    // a fleet's way from one HQ to the other goes over a bridge and stays on the band
+    const p = g.players[0], w = g.findPath(p.x, p.y, m.hq[1].x - 600, 0);
+    let x = p.x, y = p.y, on = true, len = 0;
+    for (const q of w) { if (!g.los(x, y, q.x, q.y)) on = false; len += Math.hypot(q.x - x, q.y - y); x = q.x; y = q.y; }
+    check('a way from HQ to HQ is found round the ridges and over a bridge', on && w.length > 1 && w.every((q) => g.rift.inBand(q.x, q.y)), `${w.length} points`);
+    const bridgeYs = m.bridges.filter((b) => b != null);
+    const crossY = (() => { let px = p.x, py = p.y; for (const q of w) { if ((px < 0) !== (q.x < 0)) return py + (q.y - py) * (0 - px) / (q.x - px); px = q.x; py = q.y; } return null; })();
+    check('…crossing the rift at a bridge', crossY != null && bridgeYs.some((b) => Math.abs(b - crossY) < 360), `${Math.round(crossY)} vs ${bridgeYs.map(Math.round)}`);
+    // a lane without a bridge, a set number of forks: options for tests and the Setup
+    const m2 = rift(5, 10, { rift: { lanes: 4, noBridge: 1, forks: 2 } }).rift.map;
+    check('options: 4 lanes, lane 2 without a bridge, two forks a half', m2.lanes === 4 && m2.bridges[1] === null && m2.anchors.filter((a) => a.ci === 2).length === 3 && m2.forks.length === 2);
+    const lone = m2.anchors.filter((a) => (a.ci === 1 || a.ci === 3) && a.lanes.join() === '1');
+    check('…the two sides of the bridgeless lane don\'t meet at the rift', lone.length > 0 && lone.every((a) => a.nb.every((k) => m2.anchors[k].ci !== 2)), lone.map((a) => a.nb.join('/')).join(' '));
+    check('a point order outside the band is pulled onto it', (() => { const r = g.send(0, [p.fleets[0].id], { kind: 'point', x: p.x, y: m.W * 3 }); return r.ok && g.rift.inBand(p.fleets[0].order?.x ?? 0, p.fleets[0].order?.y ?? 0); })(), JSON.stringify(p.fleets[0].order));
+  }
+
+  section('taking anchors');
+  {
+    const g = rift(3, 10), A = col(g, 0, 0)[0], me = g.players[0];
+    park(g, me.fleets[0], ...Object.values(ringPos(A)));
+    run(g, RIFT.takeS - 1);
+    check('one fleet in the ring: not yet after 11 s', S(g, A).own == null && S(g, A).by === 0, JSON.stringify(S(g, A)));
+    run(g, 1.5);
+    check('…taken after 12 s', S(g, A).own === 0);
+    check('…an event says so', g.events.some((e) => e.type === 'anchorTaken' && e.aid === A.id && e.team === 0));
+    const B = col(g, 0, 0)[1];
+    me.fleets.slice(1, 4).forEach((f, k) => park(g, f, ...Object.values(ringPos(B, k))));
+    run(g, 8.2);
+    check('three fleets: +25% each more, taken in 8 s', S(g, B).own === 0, JSON.stringify(S(g, B)));
+    const C = col(g, 0, 0)[2] ?? col(g, 0, 1).find((a) => a.nb.includes(B.id));
+    const foe = g.players.find((p) => p.team === 1);
+    park(g, me.fleets[4], ...Object.values(ringPos(C)));
+    run(g, 6);
+    const p1 = S(g, C).prog;
+    park(g, foe.fleets[0], ...Object.values(ringPos(C, 2)));
+    run(g, 3);
+    check('an enemy fleet comes into the ring: contested, it stops filling (and does not slide back)', S(g, C).contested && p1 > 0.3 && near(S(g, C).prog, p1, 1e-9) && S(g, C).own == null, `${p1} ${JSON.stringify(S(g, C))}`);
+    // not joined: the mid column without a held neighbour can't be started
+    const g2 = rift(3, 10), mid = col(g2, 0, 1)[0], p2 = g2.players[0];
+    park(g2, p2.fleets[0], ...Object.values(ringPos(mid)));
+    run(g2, 20);
+    check('an anchor not next to one of yours can\'t be started', S(g2, mid).own == null && S(g2, mid).by == null && !g2.rift.canStart(0, mid.id));
+    const nb = g2.rift.map.anchors[mid.nb.find((k) => g2.rift.map.anchors[k].ci === 0)];
+    park(g2, p2.fleets[1], ...Object.values(ringPos(nb)));
+    run(g2, 13);
+    run(g2, 13);
+    check('…once its neighbour is yours, it can (taken)', S(g2, nb).own === 0 && S(g2, mid).own === 0, `${S(g2, nb).own} ${S(g2, mid).own}`);
+    // an enemy anchor first empties, then fills: twice as long
+    const g3 = rift(3, 10), E = col(g3, 0, 0)[0];
+    Object.assign(S(g3, E), { own: 1 });
+    park(g3, g3.players[0].fleets[0], ...Object.values(ringPos(E)));
+    run(g3, 13);
+    check('an enemy\'s anchor: not yours after 12 s…', S(g3, E).own === 1);
+    run(g3, 12);
+    check('…yours after 24 s (it empties, then fills)', S(g3, E).own === 0);
+    // the ring slides back when left
+    const g4 = rift(3, 10), F = col(g4, 0, 0)[0], f4 = g4.players[0].fleets[0];
+    park(g4, f4, ...Object.values(ringPos(F)));
+    run(g4, 6);
+    const half = S(g4, F).prog;
+    park(g4, f4, F.x + 2000, F.y);
+    run(g4, 3);
+    check('a ring left alone slides back', S(g4, F).prog < half && S(g4, F).prog > 0, `${half} -> ${S(g4, F).prog}`);
+  }
+
+  section('levels, cut off, the fast retake');
+  {
+    const g = rift(3, 10), A = col(g, 0, 0)[0], mid = g.rift.map.anchors[A.nb.find((k) => g.rift.map.anchors[k].ci === 1)];
+    Object.assign(S(g, A), { own: 0 }); Object.assign(S(g, mid), { own: 0 });
+    run(g, 1);
+    check('levels at 90 s, 3 min, 5 min', levelOf(89) === 0 && levelOf(90) === 1 && levelOf(180) === 2 && levelOf(300) === 3);
+    run(g, 90);
+    check('held and joined: level 1 after 90 s', g.rift.level(A.id) === 1 && g.rift.level(mid.id) === 1, `${S(g, A).grow}`);
+    check('…its level makes it slower to take (x1.5)', g.rift.live(mid.id) === 1);
+    // the enemy takes the outer one: the mid one is cut off
+    Object.assign(S(g, A), { own: 1, grow: 0 });
+    run(g, 1);
+    check('the outer anchor lost: the mid one is cut off', g.rift.cut(mid.id) && !g.rift.joined(0).has(mid.id));
+    check('…it still counts for its team', g.rift.count(0) === 1, g.rift.count(0));
+    const grow = S(g, mid).grow;
+    run(g, 10);
+    check('…it does not grow', S(g, mid).grow === grow);
+    check('…its level does nothing (live level 0)', g.rift.level(mid.id) === 1 && g.rift.live(mid.id) === 0);
+    // a cut off anchor still lets you start its neighbours
+    const next = g.rift.map.anchors.find((a) => a.ci === 2 && a.nb.includes(mid.id)) ?? g.rift.map.anchors.find((a) => mid.nb.includes(a.id) && a.ci !== 0);
+    check('…and still lets you start an anchor next to it', !next || g.rift.canStart(0, next.id));
+    // teleport to it takes 50% longer
+    const me = g.players[0];
+    const tCut = g.rift.tpTime(me, mid.x, mid.y, 4000);
+    S(g, A).own = 0; run(g, 0.1);
+    const tJoin = g.rift.tpTime(me, mid.x, mid.y, 4000);
+    check('…a teleport to it takes 50% longer', near(tCut, tJoin * RIFT.tpCut, 0.01), `${tCut} vs ${tJoin}`);
+    // levels reset on a take; a retake within 60 s gets the old level less one
+    const g2 = rift(3, 10), B = col(g2, 0, 0)[0];
+    Object.assign(S(g2, B), { own: 0, grow: RIFT.levels[1] + 1 });
+    const foe = g2.players.find((p) => p.team === 1);
+    // the enemy may start it from the mid anchor next to it
+    const mid2 = g2.rift.map.anchors[B.nb.find((k) => g2.rift.map.anchors[k].ci === 1)];
+    Object.assign(S(g2, mid2), { own: 1 });
+    run(g2, 0.1);
+    check('a level 2 anchor', g2.rift.level(B.id) === 2);
+    foe.fleets.slice(0, 4).forEach((f, k) => park(g2, f, ...Object.values(ringPos(B, k))));
+    for (let i = 0; i < 600 && S(g2, B).own !== 1; i++) g2.step(0.1);
+    check('taken by the enemy: its level starts again', S(g2, B).own === 1 && g2.rift.level(B.id) === 0 && S(g2, B).lost?.lv === 2, JSON.stringify(S(g2, B)));
+    foe.fleets.forEach((f) => park(g2, f, f.x + 5000, 0));
+    g2.players[0].fleets.slice(0, 4).forEach((f, k) => park(g2, f, ...Object.values(ringPos(B, k))));
+    for (let i = 0; i < 600 && S(g2, B).own !== 0; i++) g2.step(0.1);
+    const ev = g2.events.filter((e) => e.type === 'anchorTaken' && e.aid === B.id).pop();
+    check('taken back within 60 s: level 1 (the old one less one)', S(g2, B).own === 0 && g2.rift.level(B.id) === 1 && ev.lv === 1, `${g2.rift.level(B.id)} after ${Math.round(g2.T)} s`);
+    // level 2: the turret shoots enemy fleets in its ring
+    const g3 = rift(3, 10), C = col(g3, 0, 0)[0], f3 = g3.players.find((p) => p.team === 1).fleets[0];
+    Object.assign(S(g3, C), { own: 0, grow: RIFT.levels[1] + 1 });
+    park(g3, f3, ...Object.values(ringPos(C)));
+    const n3 = f3.ships;
+    run(g3, 10);
+    check('level 2: its turret shoots enemy fleets in the ring', f3.ships < n3 && g3.events.some((e) => e.type === 'riftShot' && e.kind === 'turret'), `${n3} -> ${f3.ships}`);
+    // level 3: mends your fleets, ships to the team
+    const g4 = rift(3, 10), D = col(g4, 0, 0)[0], me4 = g4.players[0], f4 = me4.fleets[0];
+    Object.assign(S(g4, D), { own: 0, grow: RIFT.levels[2] + 1 });
+    f4.ships = 10; park(g4, f4, ...Object.values(ringPos(D)));
+    const res = g4.players.filter((p) => p.team === 0).reduce((s, p) => s + p.reserve, 0);
+    run(g4, 12.1);
+    const res2 = g4.players.filter((p) => p.team === 0).reduce((s, p) => s + p.reserve, 0);
+    check('level 3: your fleets in its ring mend a ship every 5 s', f4.ships === 12, f4.ships);
+    check('…and the team gets 10 ships a minute', res2 - res >= 1, `${res} -> ${res2}`);
+  }
+
+  section('teleport');
+  {
+    const g = rift(3, 10), me = g.players[0], m = g.rift.map, A = col(g, 0, 0)[0], mid = col(g, 0, 1)[0];
+    me.tpReady = 0;
+    check('not to an anchor your team does not hold', g.teleport(0, A.x, A.y).why === 'only to your HQ or an anchor your team holds');
+    check('not into the open', /only to your HQ/.test(g.teleport(0, (A.x + mid.x) / 2, A.y + 200).why ?? ''));
+    check('not off the band', !g.teleport(0, A.x, m.W).ok);
+    Object.assign(S(g, A), { own: 0 });
+    run(g, 0.1);
+    const r = g.teleport(0, A.x + 80, A.y);
+    const took = r.at - g.T;
+    check('to your own anchor: yes', r.ok, r.why);
+    check('…it takes 6 s + 1 s a 1,000 of the way, at most 20 s', took >= RIFT.tpBase + 1 && took <= RIFT.tpMax, took.toFixed(1));
+    check('…the event carries both ends', g.events.some((e) => e.type === 'teleportStart' && e.pid === 0 && near(e.x, A.x + 80) && near(e.fx, me.x)));
+    run(g, took - 0.5);
+    check('…still at home just before', g.rift.inHq(0, me.x, me.y));
+    run(g, 1);
+    check('…there after its time', near(me.x, A.x + 80) && near(me.y, A.y));
+    check('…then 60 s to recharge', near(me.tpReady - g.T, RIFT.tpCd, 1.1), me.tpReady - g.T);
+    // the anchor lost on the way: it still lands (the danger of a slow jump)
+    const mate = g.players[1];
+    mate.tpReady = 0;
+    // a free spot in the ring, away from me and the rocks
+    let spot = null;
+    for (let k = 0; k < 16 && !spot; k++) { const x = A.x + Math.cos(k / 16 * 6.283) * 250, y = A.y + Math.sin(k / 16 * 6.283) * 250; if (!g.inRock(x, y, 130) && Math.hypot(x - me.x, y - me.y) > 280) spot = { x, y }; }
+    const r2 = g.teleport(1, spot.x, spot.y);
+    check('a teammate jumps to the same anchor', r2.ok, r2.why);
+    S(g, A).own = 1;
+    run(g, r2.at - g.T + 0.2);
+    check('…the anchor is lost on the way: it still lands there', near(mate.x, spot.x) && near(mate.y, spot.y));
+    me.tpReady = 0;
+    const back = g.teleport(0, m.hq[0].x, m.hq[0].y + RIFT.hqR + 400);
+    check('back into your HQ section: yes', back.ok, back.why);
+    g.cancelTeleport(0);
+    check('not into the enemy\'s HQ section', !g.teleport(0, m.hq[1].x, m.hq[1].y + RIFT.hqR + 400).ok);
+    // through the rift's section: half as long again
+    const p = { x: m.colX[1] - 100, y: 0 };
+    const a = g.rift.tpTime(p, m.colX[0], 0, 3000), b = g.rift.tpTime(p, m.colX[3], 0, 3000);
+    check('a jump through the rift\'s section takes 50% longer', near(b, a * RIFT.tpRift, 0.01), `${a} ${b}`);
+    check('the time comes from the way along the lanes, not the straight line', g.rift.tpTime(p, m.colX[0], 0, 9000) > g.rift.tpTime(p, m.colX[0], 0, 3000));
+    check('at most 20 s (30 to a cut off anchor)', g.rift.tpTime(p, m.colX[0], 0, 1e6) === RIFT.tpMax);
+    check('2x points is not in Rift Breach', !g.double(0).ok);
+  }
+
+  section('the HQ and the end');
+  {
+    const g = rift(3, 10), m = g.rift.map, rose = g.players.filter((p) => p.team === 1);
+    const out0 = col(g, 0, 0);
+    check('Mint\'s HQ is shielded at the start', !g.rift.st.hq[0].breached);
+    Object.assign(S(g, out0[0]), { own: 1 });
+    run(g, 0.2);
+    check('Rose holds one of Mint\'s outer anchors: the shield breaks', g.rift.st.hq[0].breached && g.events.some((e) => e.type === 'hqBreached' && e.team === 0));
+    Object.assign(S(g, out0[0]), { own: 0 });
+    run(g, 0.2);
+    check('taken back: shielded again', !g.rift.st.hq[0].breached && g.events.some((e) => e.type === 'hqShielded' && e.team === 0));
+    // shielded: fleets in its ring do nothing
+    const h = m.hq[0];
+    rose.slice(0, 3).forEach((p) => p.fleets.forEach((f, k) => park(g, f, h.x + Math.cos(k) * 100, h.y + Math.sin(k) * 100)));
+    g.players.filter((p) => p.team === 0).forEach((p) => { p.x = h.x; p.y = h.y + 1500 + p.id * 10; p.fleets.forEach((f) => { f.x = p.x; f.y = p.y; }); });
+    run(g, 5);
+    check('shielded: enemy fleets in its ring do not take it', g.rift.st.hq[0].prog === 0);
+    Object.assign(S(g, out0[0]), { own: 1 });
+    let shots = 0;
+    for (let i = 0; i < 900 && !g.over; i++) { g.step(0.1); rose.slice(0, 3).forEach((p) => p.fleets.forEach((f, k) => { if (f.ships < 5) f.ships = 30; park(g, f, h.x + Math.cos(k) * 100, h.y + Math.sin(k) * 100); })); }
+    shots = g.events.filter((e) => e.type === 'riftShot' && e.kind === 'hq').length;
+    check('breached: its two turrets shoot', shots > 0, shots);
+    check('…and with no defender in its ring it falls: Rose wins', g.over?.why === 'hq' && g.over.winner === 1, JSON.stringify(g.over));
+    check('…in about a minute (15 fleets: twice as fast)', g.T < 40 && g.T > 25, g.T.toFixed(1));
+    // the clock: more anchors wins
+    const g2 = rift(4, 5);
+    Object.assign(S(g2, col(g2, 0, 0)[0]), { own: 0 });
+    g2.T = g2.gameS - 0.05;
+    run(g2, 0.2);
+    check('the clock ends it: more anchors wins', g2.over?.why === 'time' && g2.over.winner === 0, JSON.stringify(g2.over));
+    // a tie: two minutes more, anchors taken twice as fast; still a tie: the anchor-seconds
+    const g3 = rift(4, 5), base = g3.gameS;
+    Object.assign(S(g3, col(g3, 0, 0)[0]), { own: 0 });
+    run(g3, 5);
+    Object.assign(S(g3, col(g3, 1, 0)[0]), { own: 1 });
+    g3.T = g3.gameS - 0.05;
+    run(g3, 0.2);
+    check('a tie at the end: two more minutes', !g3.over && g3.rift.st.overtime && g3.gameS === base + RIFT.overtimeS && g3.events.some((e) => e.type === 'overtime'));
+    g3.T = g3.gameS - 0.05;
+    run(g3, 0.2);
+    check('…still a tie: the team that held more anchor-seconds', g3.over?.why === 'held' && g3.over.winner === 0, JSON.stringify(g3.over));
+    // a beaten mothership comes back at its HQ after 20 s with half its hull
+    const g4 = rift(3, 10), p = g4.players[3];
+    p.x = 0; p.y = 0; p.defeated = true; p.hull = 0;
+    run(g4, RIFT.backS - 1);
+    check('a beaten mothership: still down after 19 s', p.defeated);
+    run(g4, 1.2);
+    check('…back at its HQ after 20 s with half its hull', !p.defeated && g4.rift.inHq(p.team, p.x, p.y) && p.hull === RULES.hull / 2 && g4.events.some((e) => e.type === 'msBack' && e.pid === 3));
+    check('…the match goes on with all its team beaten for a moment', !g4.over);
+  }
+
+  section('save and load, bots, Battle unchanged');
+  {
+    const g = rift(7, 10), bots = createBots(g, { rand: () => 0.5 });
+    const A = col(g, 0, 0)[0];
+    park(g, g.players[0].fleets[0], ...Object.values(ringPos(A)));
+    for (let i = 0; i < 400; i++) { g.step(0.1); bots.step(0.1); }
+    const s = g.save();
+    const h = rift(7, 10);
+    h.load(s);
+    check('save and load keep anchors, HQs and the clock', JSON.stringify(h.save()) === JSON.stringify(s));
+    run(g, 10); run(h, 10);
+    check('…and both run on the same', JSON.stringify(h.save()) === JSON.stringify(g.save()));
+    check('the save is plain data', JSON.stringify(JSON.parse(JSON.stringify(s))) === JSON.stringify(s) && !!s.rift);
+    // a whole match with bots runs without errors
+    const b = rift(11, 5), bb = createBots(b, {});
+    const t0 = performance.now();
+    for (let i = 0; i < 4400 && !b.over; i++) { b.step(0.25); bb.step(0.25); }
+    check('a 15 min match of 5 a team with bots runs through', b.over != null, `${Math.round(b.T)} s, ${Math.round(performance.now() - t0)} ms`);
+    const battle = createGame({ seed: 3 });
+    check('Battle is unchanged: four teams, a round map, no rift', battle.mode === 'battle' && !battle.rift && new Set(battle.players.map((p) => p.team)).size === 4 && battle.monsters.length > 0);
+  }
+} catch (e) {
+  check(`no exception (${e.message})`, false, e.stack);
+}
+await wait(10);
+t.done();
+</script>
