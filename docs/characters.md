@@ -85,6 +85,38 @@ lifts the mouth line's corners; breathing lifts everything a little.
 | Heroine | "Sci-fi female armor" by razzaaqfarhan69, CC BY 4.0 | In the app. |
 | Hero | "Male Sitting Pose" by Imagigoo, CC BY 4.0 | In the app (arms lowered from the T-pose, his suit's own orange lights). Its material names another artist's "vanguard soldier"; Phex: "there are thausand vanguard soldiers..." and chose to add him with the credit (2026-12-18). If the original artist objects, he comes out. |
 
+| Warrior | Made with Tripo from Phex's picture (blond warrior, cape, cross, gun) | Models only, not baked yet: `warrior.glb` (clean low poly, about 10 000 quads, rigged, 78 bones), `warrior-low.glb` (the same without the rig), `warrior-high.glb` (high poly, about 1 million faces). |
+| Green-haired man | Made with Tripo from Phex's character sheet | Models only, not baked yet: `green-man.glb` (rigged, 78 bones), `green-man-base.glb` (no rig), about 100 000 faces; face lines in `views/green-man/face.json`. |
+
 Models Phex sent that were left out: a uniform girl (an anime schoolgirl
 look), an alien woman (Sketchfab Standard licence, not allowed in an open
 repo), "Astro duke" (a flat picture on a plane, not a 3D model).
+
+## Models made with Tripo
+
+Phex's own pictures turned into 3D with Tripo (Studio account, 2026-12-20).
+Phex asked for "nice reusable models" and a high-poly plus retopology
+workflow. What worked:
+
+1. **Four matching views first.** Tripo makes front, left, back and right
+   views from one front picture; they go in `src/chars/cast/views/<name>/`.
+   Hand-made or mirrored side views went wrong: the blue armour woman's head
+   came out facing backwards. In Tripo's views "left" faces screen-right.
+2. **Shape only, no texture.** Tripo's textures smeared hair over the face;
+   the dots take their colours from the four view pictures instead,
+   projected onto the shape by which way each spot faces.
+3. **High poly, then retopology** (the warrior): a detailed model (about
+   1 million faces) and Tripo's smart low poly (about 10 000 quads) from it.
+   The dots sit on the high poly; the highlight lines come from the low
+   poly (a sculpt has sharp creases everywhere, so its lines light up all
+   over); the rig goes on the low poly.
+4. **Rig** with Tripo's auto-rig (biped). No animation is needed: the dot
+   engine moves the face and breathing itself.
+5. **Face lines by hand**, as for the heroine: measured on a depth scan of
+   the head seen from the front (`views/green-man/face.json`: the nose tip
+   and the lines in face units).
+
+The dots were tried with a viewer kept outside the repo (on Phex's PC);
+none of these models is baked yet. Choice made while building: they are
+listed as Phex's reserved art in NOTICE.md, like the other character art,
+since they come from Phex's own pictures.
