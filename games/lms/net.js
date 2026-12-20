@@ -44,6 +44,8 @@
 //   net.stepWatch()     every frame while watching: plays its ticks
 //   net.wing(m)         the Wings (docs/lms/wings.md): m null asks for the Wing page, else { do, ... };
 //                       onWing({ mine, list, applied }); net.tags: Map(pid -> Wing tag) of the people in your match
+//   net.hall            the Wing hall in this system (docs/lms/wings.md step 3): { id, name, tag, crest, n, tier, level,
+//                       recipe, place } or null; net.halls: [[sys, tag, name]] your team's places; onHall(net) when either changes
 //
 // The galaxy is kept on the phones too (Phex: "keep the galaxy as copies on phones"): the server leaves
 // a sealed copy of it now and then, kept in localStorage; a server that knows less asks for it.
@@ -64,7 +66,7 @@ const RETRY_MS = 2000;
 const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, quiet = false }) {
+export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, quiet = false }) {
   let tries = 0, since = performance.now();
   const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
@@ -89,6 +91,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     if (m.opened) net.opened = new Set(m.opened);
     if (m.war) net.war = { war: m.war, prizes: new Map(m.prizes ?? []) };
     net.tags = new Map(m.tags ?? []);
+    net.hall = m.hall ?? null; net.halls = m.halls ?? null;
     if (match === m.match) { rep.load(m.n, m.state); if (moved) onStart(net); else onSay('Connected again'); return; }
     match = m.match; net.mode = m.mode ?? null;
     if (net.watched) { net.watched = null; onWatch(null); }
@@ -129,6 +132,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     },
     wtick(m) { if (net.watched?.match === m.match) net.watched.rep.take(m); },
     opened(m) { if (!net.opened || net.g?.P(net.pid)?.team !== m.team || net.opened.has(m.wall)) return; net.opened.add(m.wall); onOpened(m); },
+    hall(m) { net.hall = m.hall ?? null; net.halls = m.halls ?? null; onHall(net); },
     war(m) { if (!Array.isArray(m.war)) return; net.war = { war: m.war, prizes: new Map(m.prizes ?? []) }; onWar(net.war); },
     prize(m) { if (!net.war) return; net.war.prizes.set(m.sys, m.team); onPrize(m); onWar(net.war); },
     home(m) { onSay(m.why); },
@@ -166,7 +170,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
   }
 
   const net = {
-    g: null, pid: -1, mode: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, testers: new Set(), sys: null, gal: null, explore: false, found: null, opened: null, war: null, watched: null, tags: new Map(), wingState: null,
+    g: null, pid: -1, mode: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, testers: new Set(), sys: null, gal: null, explore: false, found: null, opened: null, war: null, watched: null, tags: new Map(), wingState: null, hall: null, halls: null,
     get rep() { return rep; },
     ready: () => rep.n < rep.target,
     step: () => rep.step(),

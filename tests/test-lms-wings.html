@@ -21,6 +21,8 @@
 import { createChecks, until, tap, wait, safeCapture, keepStorage } from './test-touch.js';
 import { createLobby } from '../server/lms/match.js';
 import { VERSION } from '../games/lms/sync.js';
+import { unpackRecipe } from '../games/lms/hall.js';
+import { hallSpot } from '../games/lms/hall-site.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -143,6 +145,37 @@ try {
   await tap(q('#wings [data-tab="team"]')); await wait(100);
   check('yours in the list with crest, tag, people and level', qa('#wings .wg-list .wg-row').length === 1 && /\[SKYT\]/.test(q('#wings .wg-list').textContent) && !!q('#wings .wg-list canvas.crest'));
   check('no ask key on your own', !q('#wings .wg-list [data-ic="send"]'));
+
+  section('the hall in the galaxy (step 3)');
+  const extra = [1, 2].map((k) => (0xabc0 + k).toString(16).padStart(32, '0'));
+  for (const x of extra) { gx.wings.act(x, team, 'Mem', { do: 'apply', id: wid }); gx.wings.act(token, team, 'You', { do: 'accept', who: x }); }
+  const keptBefore = localStorage.getItem('lms.hall');
+  await tap(q('#wings [data-tab="mine"]')); await wait(50);
+  await tap(q('#wings .wg-hall')); await wait(100);
+  await tap(q('#hall .hl-build')); await wait(50);
+  check('build, online: the server keeps the hall for your Wing', await until(() => !!gx.wings.hallOf(wid), 2000) && unpackRecipe(gx.wings.hallOf(wid).recipe).heart === L.hallView.recipe.heart);
+  check('…not on the phone', localStorage.getItem('lms.hall') === keptBefore);
+  check('…your Wing page knows its hall', await until(() => L.wingView.state.mine?.hall === gx.wings.hallOf(wid).recipe, 2000));
+  await tap(q('#hall .hl-close')); await wait(50);
+  const place = gx.gal.halls[team][0];
+  L.g.jump(L.ME, place);
+  check('a jump to place 1: the server names your hall there', await until(() => L.net.sys === place && L.running && L.net.hall?.tag === 'SKYT', 10000), `sys ${L.net.sys}`);
+  check('…it stands in the system, drawn on the map', L.view.hall?.hall.tag === 'SKYT' && L.view.hall.model.n > 300);
+  check('…the galaxy map lists the place as yours', L.net.halls?.some(([sys, tag]) => sys === place && tag === 'SKYT'));
+  check('…a calm system: no monsters', L.g.monsters.length === 0);
+  // analysing a treasure: only at your hall's heart (Phex: "motherships have to teleport there to analyse them")
+  const me = L.g.P(L.ME); me.found = { kraken: 1 }; me.treasures = 1;
+  L.hallOpen(L.wingView.state.mine); await until(() => L.hallView.isOpen, 1000);
+  check('the OPEN tab shows the treasure', L.hallView.tab === 'open' && !!q('#hall .hl-opts .hl-tr'));
+  const spot = hallSpot(L.g); me.x = spot.x + spot.r * 4; me.y = spot.y;
+  await tap(q('#hall .hl-opts .hl-tr')); await wait(50);
+  check('away from the heart: not analysed, it says where to go', !L.hallView.job && /heart/.test(q('#hall .hl-why').textContent), q('#hall .hl-why')?.textContent);
+  me.x = spot.x; me.y = spot.y;
+  await tap(q('#hall .hl-opts .hl-tr')); await wait(50);
+  check('at the heart: the analysis starts', !!L.hallView.job);
+  L.hallView.close(); await wait(50);
+  for (const x of extra) gx.wings.act(token, team, 'You', { do: 'kick', who: x });
+  L.wingToggle(true); await wait(100);
 
   section('leave');
   await tap(q('#wings [data-tab="mine"]')); await wait(50);

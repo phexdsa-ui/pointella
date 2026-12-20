@@ -272,11 +272,33 @@ it came from (`p.found[kind]`); they are carried on a jump.
    - works fill the frame's slots in order (dragging them to a slot is not
      built), a tap on a placed one takes it away.
    Tests: `tests/test-lms-hall.html`.
-3. **Halls in the galaxy**: the 15 places, the Aerie's teleporter (the
-   Aerie system itself came with Mercs: `LAYOUT` 5, `gal.aeries[team]`,
-   [galaxy.md](galaxy.md) "The Aeries"),
-   the own-hall system, weekly ranking, Watch, salutes, building from the
-   Wing bank (`LAYOUT` 6 in `galaxy.js`, `RULES_VERSION` up).
+3. **Halls in the galaxy**: 3a **built**, 3b next.
+   - **3a** (built): `LAYOUT` 6 in `galaxy.js` adds `HALLS` (15 places
+     and an own-hall system a team, 508 systems, ids 0 to 443 kept):
+     `gal.halls[team]` (place 1 to 15, `s.hall` the rank), `gal.owns[team]`
+     (`s.own`, one lane to the Aerie). Places 1 to 3 by the way in (1 at the
+     end of the wilds, 2 and 3 either side of the tip gate), 4 to 15 on an
+     arc behind the island, one lane each to the nearest island system.
+     All calm like the Aerie (`zones.js`, **choice**: halls are for showing,
+     not fighting), found from the start, another team's behind its border;
+     another team's own-hall system is never drawn. The server keeps each
+     Wing's hall (`wing` `do: 'hall'`, founder or a steward, a Wing of 3
+     or more, cleaned by `cleanRecipe` against its tier and level) and ranks
+     the places by Wing points, live (**choice** until the weekly ranking of
+     3b). A start in a hall system carries `hall` (the Wing there, or in the
+     own-hall system your own Wing's when it has no place: **Phex**: "you
+     only see your own there if you got no other") and `halls` (your team's
+     taken places, for the map); a build tells everyone in those systems at
+     once (`hall` message). `games/lms/hall-site.js` stands the hall beside
+     the sun (**choice**: 0.3 R out) and draws it; the map shows a square of
+     dots on each place (gold for the top 3, dim while empty) and its tag as
+     the name. Online, treasures are analysed only at your own Wing's hall
+     with your mothership at its heart (**Phex**: "motherships have to
+     teleport there"); building is free until the Wing bank (**choice**).
+     `RULES_VERSION` 28, `VERSION` .20.
+   - **3b** (next): the Aerie's teleporter (arches on the station ring of
+     Mercs' Aerie), the Wing bank that pays for building, the weekly ranking,
+     Watch and salutes.
 4. **Treasures, analysed in the hall, and the Hangar**:
    - **4a (built)**: `games/lms/treasure.js` (32 looks: mothership halo,
      pattern, sparks; flagship crown; fleet trail, engine glow; Wing hearts

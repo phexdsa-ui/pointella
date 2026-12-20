@@ -27,6 +27,10 @@
 //   gx.prizeOf(sys) / gx.prizeCounts() / gx.takePrize(sys, team)   step 4b (war.js): who holds the prize systems
 //   gx.score(team, pts) / gx.warTick(dt) / gx.warOf()               the war score: +1 an hour a prize, +5 a mothership beaten
 //   gx.wings                   the Wings (server/lms/wings.js, docs/lms/wings.md): kept in the copy too
+//   gx.hallFor(sys, token)     the Wing hall that stands in system sys for that person (docs/lms/wings.md step 3), else null:
+//                              a hall place shows the Wing ranked there; the own-hall system shows the person's own Wing's
+//                              hall when it has no place (Phex: "you only see your own there if you got no other")
+//   gx.hallsOf(team)           [[sys, tag, name], ...] the team's places that have a hall (the galaxy map)
 
 import { buildGalaxy } from '../../games/lms/galaxy.js';
 import { TEAMS } from '../../games/lms/rules.js';
@@ -43,7 +47,8 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
   const records = new Map();   // system id -> { at, ...systemRecord }
   const people = new Map();    // token -> { team, sys, carry }
   // discovery (step 2, choice: per team, Phex's scout plan "reveals systems for team"): team -> Map system -> who found it
-  const found = TEAMS.map((t) => new Map([[gal.homes[t.id], null], ...(gal.aeries ? [[gal.aeries[t.id], null]] : [])]));   // home and its Aerie known from the start
+  // home, its Aerie, the Wing hall places and the own-hall system (layout 6) known from the start
+  const found = TEAMS.map((t) => new Map([[gal.homes[t.id], null], ...(gal.aeries ? [[gal.aeries[t.id], null]] : []), ...(gal.halls?.[t.id] ?? []).map((i) => [i, null]), ...(gal.owns ? [[gal.owns[t.id], null]] : [])]));
   const prizes = new Map(), war = TEAMS.map(() => 0);   // sys -> the team that holds it; each team's war score (step 4b)
   // the walls each team has opened: team -> Map wall -> who opened it (Phex: openings count for newcomers)
   const opened = TEAMS.map(() => new Map());
@@ -62,6 +67,14 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
       return true;
     },
     foundOf: (team) => [...(found[team]?.keys() ?? [])],
+    hallFor(sys, token) {
+      const s = gal.systems[sys]; if (!s || (s.hall == null && s.own == null)) return null;
+      const places = wings.places(s.arm);
+      if (s.hall != null) { const w = places[s.hall - 1]; return w ? { ...w, place: s.hall } : null; }
+      const mine = wings.hallOf(wings.of(token));
+      return mine && mine.team === s.arm && !places.some((w) => w.id === mine.id) ? { ...mine, place: 0 } : null;
+    },
+    hallsOf: (team) => (gal.halls?.[team] ?? []).map((sys, i) => [sys, wings.places(team)[i]]).filter((e) => e[1]).map(([sys, w]) => [sys, w.tag, w.name]),
     opened,
     open(team, wall, by) {
       const o = opened[team];

@@ -46,6 +46,7 @@ import { createHallView } from './hall-view.js';
 import { packRecipe, unpackRecipe } from './hall.js';
 import { createHangarView } from './hangar-view.js';
 import { newCollection, cleanCollection, takeLoot, rollLoot, wingLooks, decoOf } from './treasure.js';
+import { hallSite, nearHall } from './hall-site.js';
 import { createWatchView } from './watch-view.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
 import { RIFT } from './rift.js';
@@ -97,6 +98,7 @@ function showGame() {
   if (view) { const cam = view.cam; view = createView($('map'), g, { me: ME }); Object.assign(view.cam, cam); } else view = createView($('map'), g, { me: ME });
   view.tagOf = (pid) => net?.tags?.get(pid) ?? '';   // Wing tags over motherships (docs/lms/wings.md)
   view.decoOf = (pid) => (pid === ME ? myDeco : null);   // your treasure looks (treasure.js); others' come with step 4b
+  view.hall = hallSite(net?.hall);   // a Wing hall place or the own-hall system: the hall standing there (docs/lms/wings.md step 3)
   view.field.wipe(1);
   planetOpen(-1);
   chat.game(g, ME, !!net);
@@ -1050,7 +1052,20 @@ const HALL_KEY = 'lms.hall';
 const hallKept = () => { try { const v = localStorage.getItem(HALL_KEY); return v ? unpackRecipe(v) : null; } catch { return null; } };
 const hallView = createHallView({ before: $('hud'), onHangar: () => { hallView.close(); hangarView.open(looks); },
   wing: () => { const m = wingView.state?.mine; return m ? { name: m.name, tag: m.tag, crest: m.crest, level: m.level, members: m.n, on: m.n } : null; },
-  onBuild(r) { try { localStorage.setItem(HALL_KEY, packRecipe(r)); } catch {} return { ok: true }; } });
+  // online the Wing's hall is kept by the server (step 3): it stands on its place, or in your own-hall system
+  onBuild(r) { if (net?.sys != null && wingView.state?.mine) { conn?.wing?.({ do: 'hall', recipe: packRecipe(r), owned: wingLooks(looks) }); return { ok: true }; }
+    try { localStorage.setItem(HALL_KEY, packRecipe(r)); } catch {} return { ok: true }; } });
+// online: treasures are analysed only at your own Wing's hall, your mothership at its heart (Phex: "motherships have to
+// teleport there to analyse them")
+function analyseWhy() {
+  if (net?.sys == null) return null;
+  const mine = wingView.state?.mine, p = g?.P(ME);
+  if (!mine) return 'Join a Wing: treasures open at its hall';
+  if (!mine.hall) return 'Your Wing has no hall yet';
+  if (net.hall?.id !== mine.id) return 'Go to your Wing\'s hall to analyse';
+  if (!p || !nearHall(g, p.x, p.y)) return 'Fly your mothership to the hall\'s heart';
+  return null;
+}
 // the looks out of treasures (treasure.js, docs/lms/wings.md step 4): kept on the phone until the server keeps them (4b)
 const LOOKS_KEY = 'lms.looks';
 let looks = (() => { try { return cleanCollection(JSON.parse(localStorage.getItem(LOOKS_KEY))); } catch { return newCollection(); } })();
@@ -1063,10 +1078,11 @@ function hallOpen(mine = null) {
   if (wingView.isOpen) wingView.close();
   const preview = !mine, tr = treasuresOf(preview);
   const analysing = { owned: wingLooks(looks), treasures: tr, speed: Number(q.get('analyse')) || 1,
-    onAnalyse: (kind) => rollLoot(Math.random, kind),   // online the server draws it (step 4b)
+    onAnalyse: (kind) => { const why = !preview && analyseWhy(); return why ? { why } : rollLoot(Math.random, kind); },   // online the server draws it (step 4b)
     onTake(kind, id) { if (!preview && g?.mode === 'chill') { const p = g.P(ME); if (p.found[kind] > 0) { p.found[kind]--; p.treasures = Math.max(0, p.treasures - 1); } } takeLoot(looks, id); looksSaved(); hallView.setOwned?.(wingLooks(looks)); } };
   // with a Wing: its tier and level; without (?hall): a preview of every tier with every trophy to try (choice)
-  hallView.open(mine ? { built: hallKept(), tier: Math.max(1, mine.tier || 1), level: mine.level, ...analysing } : { built: hallKept(), tier: 4, preview: true, earned: ['banner', 'banner', 'wreck', 'wreck', 'shard', 'vault'], ...analysing });
+  const builtNow = mine?.hall && net?.sys != null ? unpackRecipe(mine.hall) : hallKept();
+  hallView.open(mine ? { built: builtNow, tier: Math.max(1, mine.tier || 1), level: mine.level, ...analysing } : { built: hallKept(), tier: 4, preview: true, earned: ['banner', 'banner', 'wreck', 'wreck', 'shard', 'vault'], ...analysing });
 }
 function wingGot(st) { wingView.take(st); chat.wing(!!(net?.sys != null && st.mine)); }
 function wingPlace() {
@@ -1588,6 +1604,7 @@ function openNet() {
     // discovery: someone on your team found a system (you too): told in the Team chat, and on the map
     onBuilt(m) { builtView.take(m); },
     onWing: (st) => wingGot(st),
+    onHall(n) { if (view) view.hall = hallSite(n.hall); galView?.setHalls(n.halls); },
     onWatch: (w) => watchGot(w),
     onFound(m) {
       const s = galaxy?.systems[m.sys]; if (!s || !net) return;
@@ -1894,7 +1911,7 @@ if (q.has('galaxy')) {
   // online: you are where the server says (onStart), seen from your own arm
   galaxyIn = (n) => {
     if (n.gal.seed !== galaxy.seed) hint(`The server plays galaxy ${n.gal.seed}, this page shows ${galaxy.seed}`, 4000);
-    galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galView.setKnown(n.found); galView.setOpened(n.opened); galView.setWar(n.war); galHere = n.sys;
+    galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galView.setKnown(n.found); galView.setOpened(n.opened); galView.setWar(n.war); galView.setHalls(n.halls); galHere = n.sys;
     if (galView.isOpen) closeGal();
     const s = galaxy.systems[n.sys]; if (s) hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.aerie != null ? 'the Aerie, the Merc dock' : s.zone === 'core' ? 'in the core' : (/^[aeiou]/.test(s.zone) ? 'an ' : 'a ') + s.zone + ' system'}`, 3000);
   };

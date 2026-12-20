@@ -8,7 +8,7 @@
 //     wing() -> { name, tag, crest, level, members, on } | null   your Wing, for the top line and the limits
 //   hv.open({ recipe, built, tier, level, earned, preview, owned, treasures, onAnalyse, onTake, speed })
 //     preview: tier keys I to IV to try every size; owned: the Wing looks (treasure.js) whose pieces it offers;
-//     treasures { monster: n }: the OPEN tab, a tap analyses one at the heart: onAnalyse(kind) -> loot id
+//     treasures { monster: n }: the OPEN tab, a tap analyses one at the heart: onAnalyse(kind) -> loot id, or { why } when not here
 //     (drawn when it starts), onTake(kind, id) when the bar is full; closing stops it, the treasure stays
 //   hv.close() / hv.isOpen / hv.recipe / hv.tab / hv.show(tab) / hv.tick(t)
 //
@@ -181,7 +181,7 @@ export function createHallView({ before, onBuild = () => ({ ok: true }), wing = 
   function analyse(kind) {
     if (job) { say('One at a time'); return; }
     if (!(treasures[kind] > 0)) return;
-    const id = onAnalyse?.(kind); if (!id || !LOOT[id]) { say('Not here'); return; }
+    const got = onAnalyse?.(kind), id = typeof got === 'string' ? got : null; if (!id || !LOOT[id]) { say(got?.why ?? 'Not here'); return; }
     job = { kind, id, t0: performance.now(), ms: RARITY[LOOT[id].rarity].s * 1000 * speed }; reveal = null; say(''); fill();
   }
   function finish() {
