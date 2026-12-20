@@ -1,0 +1,112 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing mercs online test</title>
+<!--
+  Mercs online, step 2 (docs/lms/mercs.md): games/lms.html?galaxy with the real server code
+  (server/lms/match.js, galaxy.js) behind a made-up WebSocket. Into your Aerie, rent a crew, call it from
+  the Mercs page, send it home, jump home with it. The server's own checks: cd server && npm test
+  (test/mercs.test.js). Over a real network and on a phone: for a person.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  /* the game stays on screen (a frame off it gets no animation frames) */
+  iframe { width: 800px; height: 400px; border: 0; display: block; position: fixed; top: 0; left: 0; z-index: 1; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 408px 0 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { MERC } from '../games/lms/mercs.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+for (const k of ['lms.token.game.test', 'lms.galaxy.game.test']) localStorage.removeItem(k);
+sessionStorage.removeItem('lms.copy.game.test');
+
+const COPIES = { seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s) };
+const lobby = createLobby({ seed: () => 5, ...COPIES });
+class FakeSocket {
+  constructor(url) {
+    this.url = url; this.readyState = 0;
+    setTimeout(() => {
+      this.readyState = 1;
+      this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 10));
+      this.onopen?.();
+    }, 10);
+  }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now();
+const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+
+async function open() {
+  const frame = document.createElement('iframe');
+  frame.src = '../games/lms.html?test&galaxy&server=ws://game.test/lms';
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.galView, 15000);
+  frame.contentWindow.WebSocket = FakeSocket;
+  frame.contentDocument.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
+  safeCapture(frame.contentWindow);
+  return frame;
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+try {
+  const f = await open(), L = f.contentWindow.__lms, d = f.contentDocument, $ = (id) => d.getElementById(id);
+  section('into your Aerie');
+  check('online, in your home', await until(() => L.net?.sys !== null && L.net?.sys !== undefined && L.running, 15000));
+  const gal = L.net.gal, team = L.g.P(L.ME).team, aerie = gal.aeries[team], home = gal.homes[team];
+  check('your Aerie is known to your team from the start', L.galView.isKnown(aerie));
+  $('cam-galaxy').click(); L.galView.pick(aerie);
+  await tap($('gk-visit'));
+  check('Jump there: you are in your Aerie', await until(() => L.net.sys === aerie && L.running, 8000), `sys ${L.net.sys}`);
+  const at = () => lobby.matches.find((m) => m.sys === L.net.sys);
+  check('the page knows it: the dock is your team\'s', L.g.dock === team && at().g.dock === team);
+  // a full bank (the server's; the page takes the whole game again when its sum differs)
+  Object.assign(at().g.P(L.ME), { ore: 5000, ice: 2000, gas: 2000, energy: 3000, crystal: 100 });
+  check('…your bank, on the page too', await until(() => L.g.P(L.ME).ore > 4000, 8000), L.g.P(L.ME).ore);
+
+  section('rent and call, by command');
+  const r = L.g.rentMerc(L.ME, { rank: 'veteran', hours: 1, name: 'Vesper', look: 'bloom' });
+  check('a rent from the page goes to the server', r.ok, JSON.stringify(r));
+  check('the server has the crew, paid from your bank', await until(() => at().g.merc.crews[L.ME]?.length === 1, 5000) && at().g.P(L.ME).ore < 5000);
+  check('the page too (the command came back)', await until(() => L.g.merc.crews[L.ME]?.length === 1, 5000));
+  L.mercToggle(true);
+  await until(() => d.querySelector('#mercs .mc-row.ready'), 3000);
+  check('the Mercs page: Vesper, ready', /Vesper/.test(d.querySelector('#mercs .mc-row')?.textContent ?? ''));
+  await tap(d.querySelector('#mercs .mc-row .mc-escort'));
+  check('Escort tapped: the crew is on its mission on the server', await until(() => at().g.merc.crews[L.ME]?.[0]?.mission?.kind === 'escort', 5000));
+  const seat = () => at().g.merc.crews[L.ME]?.[0]?.seat ?? -1;
+  check('…in a seat of your team, on the page too', seat() >= 0 && await until(() => L.g.P(seat())?.merc?.owner === L.ME && !L.g.P(seat()).away, 5000));
+  await wait(3000);
+  const off = () => Math.max(...at().g.P(seat()).fleets.map((q, i) => Math.hypot(q.x - L.g.P(seat()).fleets[i].x, q.y - L.g.P(seat()).fleets[i].y)));
+  check('the brain runs on both: the page\'s crew flies as the server\'s does', off() < 150, `${off().toFixed(0)} apart`);
+  await until(() => d.querySelector('#mercs .mc-home'), 3000);
+  await tap(d.querySelector('#mercs .mc-home'));
+  check('Send home: a break on the server', await until(() => at().g.merc.state(at().g.merc.crews[L.ME][0]) === 'break', 5000));
+  check('…and on the page, which says when it is back', await until(() => /back in/.test(d.querySelector('#mercs .mc-st')?.textContent ?? ''), 5000));
+  L.mercToggle(false);
+
+  section('your crew goes with you');
+  const left = at().g.merc.crews[L.ME][0].left;
+  $('cam-galaxy').click(); L.galView.pick(home);
+  await tap($('gk-visit'));
+  check('home again', await until(() => L.net.sys === home && L.running, 8000));
+  const c = () => at().g.merc.crews[L.ME]?.[0];
+  check('your crew came along: the same name and rank, its rent nearly as it was', await until(() => !!c(), 5000) && c().name === 'Vesper' && c().rank === 'veteran' && Math.abs(c().left - left) < 30, JSON.stringify(c()));
+  check('…still on its break', at().g.merc.state(c()) === 'break' && c().breakUntil - at().g.T > MERC.breakS - 60);
+  check('…on the page too', await until(() => L.g.merc.crews[L.ME]?.[0]?.name === 'Vesper', 5000));
+  check('no errors in that page', !(f.contentWindow.caught ?? []).length, JSON.stringify(f.contentWindow.caught ?? []));
+  f.remove();
+} catch (e) {
+  check(`no exception (${e.message})`, false, e.stack);
+}
+clearInterval(clock);
+restore();
+t.done();
+</script>

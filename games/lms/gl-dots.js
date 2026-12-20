@@ -1,0 +1,165 @@
+// Last Man Standing: the map's dots on the GPU (WebGL2), docs/lms/performance.md "Dots on the GPU".
+// The drawing code stays as it is: it draws on a stand-in for its 2D context. A filled path made
+// only of whole circles in a plain colour (or a soft glow: a radial gradient from a colour to clear)
+// becomes dots in one list, drawn in the order they came, in one instanced draw on a WebGL2 canvas
+// under the map. Everything else (text, lines, pictures, other shapes) goes on to the real 2D
+// canvas, which is cleared see-through every frame and lies on top: so it shows over all dots.
+//
+//   const gd = glDots(glCanvas)        null when WebGL2 is not there (then draw on 2D as before)
+//   const c = gd.wrap(ctx2d)           the stand-in: give it to the drawing code instead of ctx2d
+//   gd.begin(W, H, dpr, clearColour)   at the start of a frame (CSS px, '#rrggbb')
+//   gd.end()                           draws the frame's dots
+//   gd.count                           dots drawn the last frame; gd.lost: the context went away
+
+const VS = `#version 300 es
+in vec2 corner;            // the quad, -1..1
+in vec4 dot;               // x, y (device px), radius (device px), soft (0: sharp, 1: glow)
+in vec4 colour;
+uniform vec2 size;
+out vec2 uv; out float rad; out float soft; out vec4 col;
+void main() {
+  float r = dot.z + 1.0;   // a pixel round it for the soft edge
+  vec2 p = dot.xy + corner * r;
+  gl_Position = vec4(p.x / size.x * 2.0 - 1.0, 1.0 - p.y / size.y * 2.0, 0.0, 1.0);
+  uv = corner * r; rad = dot.z; soft = dot.w; col = colour;
+}`;
+const FS = `#version 300 es
+precision mediump float;
+in vec2 uv; in float rad; in float soft; in vec4 col;
+out vec4 o;
+void main() {
+  float d = length(uv);
+  float a = clamp(rad - d + 0.5, 0.0, 1.0);
+  if (soft > 0.5) a *= max(0.0, 1.0 - d / rad);
+  if (a <= 0.0) discard;
+  o = vec4(col.rgb * col.a * a, col.a * a);   // premultiplied
+}`;
+
+const STRIDE = 20;   // 4 floats + 4 bytes a dot
+const TAU = Math.PI * 2;
+
+// '#rgb', '#rrggbb', 'rgb()', 'rgba()' -> [r, g, b, a] (0..255, a 0..1); anything else null (drawn on 2D)
+const COLOURS = new Map();
+export function parseColour(s) {
+  if (typeof s !== 'string') return null;
+  let c = COLOURS.get(s);
+  if (c !== undefined) return c;
+  c = null;
+  const t = s.trim();
+  let m;
+  if ((m = /^#([0-9a-f]{6})$/i.exec(t))) { const v = parseInt(m[1], 16); c = [v >> 16 & 255, v >> 8 & 255, v & 255, 1]; }
+  else if ((m = /^#([0-9a-f]{3})$/i.exec(t))) { const v = m[1]; c = [0, 1, 2].map((i) => parseInt(v[i] + v[i], 16)).concat(1); }
+  else if ((m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/i.exec(t))) c = [+m[1], +m[2], +m[3], m[4] == null ? 1 : +m[4]];
+  if (COLOURS.size > 4000) COLOURS.clear();
+  COLOURS.set(s, c);
+  return c;
+}
+
+export function glDots(canvas) {
+  if (canvas.__glDots) return canvas.__glDots;
+  const gl = canvas.getContext('webgl2', { antialias: false, premultipliedAlpha: true, alpha: false });
+  if (!gl) return null;
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const aCorner = gl.getAttribLocation(prog, 'corner'), aDot = gl.getAttribLocation(prog, 'dot'), aCol = gl.getAttribLocation(prog, 'colour');
+  gl.enableVertexAttribArray(aCorner); gl.vertexAttribPointer(aCorner, 2, gl.FLOAT, false, 0, 0);
+  const inst = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+  gl.enableVertexAttribArray(aDot); gl.vertexAttribPointer(aDot, 4, gl.FLOAT, false, STRIDE, 0); gl.vertexAttribDivisor(aDot, 1);
+  gl.enableVertexAttribArray(aCol); gl.vertexAttribPointer(aCol, 4, gl.UNSIGNED_BYTE, true, STRIDE, 16); gl.vertexAttribDivisor(aCol, 1);
+  const uSize = gl.getUniformLocation(prog, 'size');
+
+  let buf = new ArrayBuffer(STRIDE * 8192), F = new Float32Array(buf), U = new Uint8Array(buf), n = 0, cap = 8192, bufBytes = 0;
+  const grow = () => { const nb = new ArrayBuffer(buf.byteLength * 2); new Uint8Array(nb).set(U); buf = nb; F = new Float32Array(buf); U = new Uint8Array(buf); cap *= 2; };
+  const put = (x, y, r, soft, c, a) => {
+    if (n === cap) grow();
+    const f = n * 5, u = f * 4 + 16;
+    F[f] = x; F[f + 1] = y; F[f + 2] = r; F[f + 3] = soft;
+    U[u] = c[0]; U[u + 1] = c[1]; U[u + 2] = c[2]; U[u + 3] = Math.max(0, Math.min(255, Math.round(c[3] * a * 255)));
+    n++;
+  };
+
+  const gd = { count: 0, lost: false, canvas };
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gd.lost = true; });
+  let W = 0, H = 0;
+  gd.begin = (w, h, dpr, clear) => {
+    const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+    W = cw; H = ch; n = 0;
+    const c = parseColour(clear) ?? [0, 0, 0, 1];
+    gl.viewport(0, 0, cw, ch); gl.clearColor(c[0] / 255, c[1] / 255, c[2] / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  };
+  gd.end = () => {
+    gd.count = n;
+    if (!n || gd.lost) return;
+    gl.useProgram(prog); gl.bindVertexArray(vao);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniform2f(uSize, W, H);
+    gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+    if (buf.byteLength !== bufBytes) { gl.bufferData(gl.ARRAY_BUFFER, buf.byteLength, gl.DYNAMIC_DRAW); bufBytes = buf.byteLength; }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, U, 0, n * STRIDE);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+  };
+
+  // the stand-in for a 2D context: forwards everything, keeps the path, and on fill() sends whole
+  // circles in a plain colour (or a glow) to the dot list instead
+  gd.wrap = (real) => {
+    const w = {};
+    const proto = Object.getPrototypeOf(real);
+    for (const k of Object.getOwnPropertyNames(proto)) {
+      const d = Object.getOwnPropertyDescriptor(proto, k);
+      if (k === 'constructor') continue;
+      if (typeof d.value === 'function') w[k] = (...a) => real[k](...a);
+      else if (d.get) Object.defineProperty(w, k, { get: () => real[k], set: (v) => { real[k] = v; }, enumerable: true, configurable: true });
+    }
+    // State kept here too: reading or setting fillStyle on a 2D context parses a colour every time, which cost
+    // more than the dots saved. fillStyle reaches the real context only before something is drawn there.
+    let fs = real.fillStyle, fsReal = fs, ga = real.globalAlpha, plain = true, m = real.getTransform(), mDirty = false;
+    const stack = [];
+    const sync = () => { if (fs !== fsReal) { real.fillStyle = fs; fsReal = fs; } };
+    Object.defineProperty(w, 'fillStyle', { get: () => fs, set: (v) => { fs = v; } });
+    Object.defineProperty(w, 'globalAlpha', { get: () => ga, set: (v) => { if (v >= 0 && v <= 1) { ga = v; real.globalAlpha = v; } } });
+    const blendSet = (k) => Object.defineProperty(w, k, { get: () => real[k], set: (v) => { real[k] = v; plain = real.globalCompositeOperation === 'source-over' && !real.shadowBlur; } });
+    blendSet('globalCompositeOperation'); blendSet('shadowBlur');
+    w.save = () => { stack.push([fs, ga, plain]); real.save(); };
+    w.restore = () => { real.restore(); fsReal = real.fillStyle; const q = stack.pop(); if (q) [fs, ga, plain] = q; mDirty = true; };
+    for (const k of ['setTransform', 'resetTransform', 'transform', 'translate', 'rotate', 'scale']) w[k] = (...a) => { real[k](...a); mDirty = true; };
+    for (const k of ['fillText', 'fillRect']) w[k] = (...a) => { sync(); return real[k](...a); };
+    // the path, flat: circles as x, y, r (whole ones only); any other op makes it a 2D path, kept to be drawn there
+    let ops = [], circ = [], circles = true;
+    for (const k of ['lineTo', 'ellipse', 'rect', 'roundRect', 'closePath', 'quadraticCurveTo', 'bezierCurveTo', 'arcTo']) w[k] = (...a) => { ops.push(k, a); circles = false; };
+    w.moveTo = (x, y) => { ops.push('moveTo', [x, y]); };
+    w.arc = (x, y, r, a0, a1, ccw) => { ops.push('arc', [x, y, r, a0, a1, ccw]); if (Math.abs(a1 - a0) >= 6.28) circ.push(x, y, r); else circles = false; };
+    w.beginPath = () => { ops = []; circ = []; circles = true; };
+    const replay = () => { real.beginPath(); for (let i = 0; i < ops.length; i += 2) real[ops[i]](...ops[i + 1]); };
+    // a radial gradient that is a glow (one centre, from a colour to the same colour clear) is noted
+    w.createRadialGradient = (x0, y0, r0, x1, y1, r1) => {
+      const gr = real.createRadialGradient(x0, y0, r0, x1, y1, r1), stops = [];
+      const add = gr.addColorStop.bind(gr);
+      gr.addColorStop = (o, c) => { add(o, c); stops.push([o, c]); };
+      Object.defineProperty(gr, '__glow', { get: () => {
+        if (x0 !== x1 || y0 !== y1 || r0 !== 0 || stops.length !== 2 || stops[0][0] !== 0 || stops[1][0] !== 1) return null;
+        const a = parseColour(stops[0][1]), b = parseColour(stops[1][1]);
+        return a && b && b[3] === 0 ? { x: x0, y: y0, r: r1, c: a } : null;
+      } });
+      return gr;
+    };
+    const on2d = (a) => { sync(); replay(); return real.fill(...a); };
+    w.fill = (...a) => {
+      if (a.length || gd.lost || !circles || !circ.length || !plain) return on2d(a);
+      const glow = typeof fs === 'object' ? fs.__glow : null, c = glow ? glow.c : parseColour(fs);
+      if (!c || (glow && (circ.length !== 3 || circ[0] !== glow.x || circ[1] !== glow.y))) return on2d(a);
+      if (mDirty) { m = real.getTransform(); mDirty = false; }
+      const sc = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
+      for (let i = 0; i < circ.length; i += 3) { const x = circ[i], y = circ[i + 1]; put(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, circ[i + 2] * sc, glow ? 1 : 0, c, ga); }
+    };
+    for (const k of ['stroke', 'clip', 'isPointInPath', 'isPointInStroke']) w[k] = (...a) => { sync(); replay(); return real[k](...a); };
+    w.__real = real;
+    return w;
+  };
+  canvas.__glDots = gd;
+  return gd;
+}

@@ -63,7 +63,7 @@ body[data-galaxy] #skills > :not(.gk), body[data-galaxy] #side, body[data-galaxy
 /* in the galaxy ⌂ at the bottom takes you home: the mothership disc would say the same (Phex: "the your mothership button is redundant") */
 body[data-galaxy] #cam-home { display: none !important; }
 /* the game's map is not drawn while the galaxy is open: hide it, so nothing of it can show through on a phone */
-body[data-galaxy] #map, body[data-galaxy] #edge { visibility: hidden; }
+body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visibility: hidden; }
 #skills .gk:disabled { opacity: .4; }
 /* you (Phex: no card): a tap on your frame fans picture and share discs round it and the name pill turns into a field */
 #meRing { position: absolute; inset: 0; pointer-events: none; z-index: 7; }
@@ -466,6 +466,57 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #wings .wg-dot.on { border-color: var(--ink); }
 #wings .wg-why { margin: 0; min-height: 1.2em; color: var(--mood-amber); font: 500 14px/1.2 var(--font-text); }
 
+/* the Mercs page (merc-view.js, docs/lms/mercs.md): like the Wing page, in the map's place */
+#mercs { position: fixed; inset: 0; background: rgba(5, 8, 18, .96); }
+#mercs[hidden], #mercs [hidden] { display: none !important; }
+#mercs .mc-in { position: absolute; left: 72px; top: 120px; right: 8px; bottom: 60px; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 10px; border-radius: 18px; }
+#mercs .mc-top { display: flex; align-items: center; gap: 10px; flex: none; }
+#mercs .mc-top .ti { width: 34px; height: 34px; flex: none; }
+#mercs .mc-name { flex: 1; min-width: 0; font: 400 16px/1.1 var(--font-display); color: var(--ink); }
+#mercs .mc-n { font: 400 14px/1 var(--font-display); color: var(--ink-muted); }
+#mercs .mc-rows { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; overflow: hidden auto; touch-action: pan-y; }
+#mercs .mc-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 4px 8px; min-height: 52px; flex: none; box-sizing: border-box; border-radius: 14px; border: 1px solid var(--rim); background: var(--night-700); color: var(--ink); font: 500 14px/1.1 var(--font-text); }
+#mercs .mc-row.mission { border-color: var(--dot); }
+#mercs .mc-row .nm { flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mercs .mc-chev { display: flex; gap: 3px; flex: none; }
+#mercs .mc-chev i { width: 7px; height: 7px; border-radius: 50%; background: var(--mood-amber); box-shadow: 0 0 6px var(--mood-amber); display: block; }
+#mercs .mc-left, #mercs .mc-st { display: inline-flex; align-items: center; gap: 4px; font: 400 13px/1 var(--font-display); color: var(--ink-muted); white-space: nowrap; }
+#mercs .mc-st.wait { color: var(--mood-amber); }
+#mercs .mc-row .ti { width: 20px; height: 20px; flex: none; }
+#mercs .mc-keys { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+#mercs .mc-keys .pt-key { min-width: 44px; padding: 0 8px; }
+#mercs .mc-keys .pt-key.off { opacity: .45; }
+#mercs .pt-key.on { box-shadow: 0 0 0 2px var(--bad) inset; }
+#mercs .mc-none:not([hidden]) { flex: 1; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; margin: 0; color: var(--ink-muted); text-align: center; }
+#mercs .mc-none .ti { width: 64px; height: 64px; opacity: .6; }
+/* the Merc dock tab (your Aerie): today's captains, rank, hours, price, Rent (mock docs/mocks/lms/mercs.jpg) */
+#mercs .mc-top .mc-tabs { flex: 1 1 auto; max-width: 260px; margin-left: auto; }
+#mercs .mc-top .mc-tabs[hidden] { display: none; }
+#mercs .mc-top .pt-tab canvas.di { width: 24px; height: 24px; }
+#mercs .mc-dock:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; align-items: start; flex: 1; min-height: 0; overflow: hidden auto; touch-action: pan-y; }
+#mercs .mc-cap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+#mercs .mc-card { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 2px 2px 5px; min-height: 44px; min-width: 0; border-radius: 12px; border: 1px solid var(--rim); background: var(--night-700); color: var(--ink); font: 600 11px/1.1 var(--font-text); cursor: pointer; }
+#mercs .mc-card span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mercs .mc-card canvas { width: 56px; height: 30px; }
+#mercs .mc-card.on { border: 1.5px solid var(--dot); box-shadow: var(--glow-dot); }
+#mercs .mc-card.had { opacity: .45; }
+#mercs .mc-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+#mercs .mc-opt { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; }
+#mercs .mc-opt .pt-tag { width: 50px; flex: none; font-size: 11px; }
+#mercs .mc-ranks, #mercs .mc-hours, #mercs .mc-price { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+#mercs .mc-opt .pt-chip { height: 30px; padding: 0 10px; color: var(--ink); font-size: 13px; gap: 3px; }
+#mercs .mc-opt .pt-chip.on { color: var(--dot-soft); }
+#mercs .mc-opt .ti { width: 16px; height: 16px; }
+#mercs .mc-opt .mc-note { width: 22px; height: 22px; opacity: .7; }
+#mercs .mc-price .tr { display: inline-flex; align-items: center; gap: 2px; font: 400 14px/1 var(--font-display); }
+#mercs .mc-buy { flex-wrap: nowrap; }
+#mercs .mc-buy .mc-price { flex: 0 1 auto; }
+#mercs .mc-rent { flex: 1 1 auto; min-width: 0; height: 36px; padding: 0 12px; justify-content: center; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#mercs .mc-rent:disabled { opacity: .45; box-shadow: none; }
+#mercs .mc-dock:not([hidden]) ~ .mc-why:empty { display: none; }
+@media (max-width: 560px) { #mercs .mc-dock:not([hidden]) { grid-template-columns: minmax(0, 1fr); } }
+#mercs .mc-why { margin: 0; min-height: 1.2em; color: var(--mood-amber); font: 500 14px/1.2 var(--font-text); flex: none; }
+
 /* the planet card (planet-card.js, docs/lms/planets.md): a panel in the bottom left, right of the camera
    discs and over the chat line, clear of the fleets at the right (choice); it may lie over the HUD (OVER in hud.js) */
 #planet { position: fixed; left: 72px; bottom: 54px; width: min(320px, calc(100vw - 140px)); max-height: 46vh; overflow: auto; z-index: 6;
@@ -496,3 +547,113 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #planet .pc-up span { display: inline-flex; gap: 3px; font: 400 11px/1 var(--font-display); color: var(--ink-muted); white-space: nowrap; }
 #planet .pc-up:disabled { opacity: .5; }
 #planet .pc-up.busy { border-color: var(--mood-lilac); }
+
+/* ---------- the hall editor (hall-view.js, docs/lms/wings.md step 2): the hall left (upright: top), its parts right (upright: below) ---------- */
+#hall { position: fixed; inset: 0; z-index: 40; background: radial-gradient(circle at 30% 45%, #0e1734, #05070f 80%); display: flex; }
+#hall[hidden], #hall [hidden] { display: none !important; }
+#hall .hl-view { position: relative; flex: 1 1 55%; min-width: 0; }
+#hall .hl-art { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#hall .hl-top { position: absolute; left: 14px; top: 12px; right: 14px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+#hall .hl-top canvas, #hall .hl-top .ti { width: 30px; height: 30px; flex: none; }
+#hall .hl-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 16px/1.1 var(--font-display); color: var(--ink); }
+#hall .hl-tier { display: flex; align-items: center; gap: 6px; font: 400 15px/1 var(--font-display); color: var(--ink-muted); }
+#hall .hl-tier .ti { width: 20px; height: 20px; }
+#hall .hl-tier .k { color: var(--ink); margin-right: 6px; }
+#hall .hl-tiers { position: absolute; left: 14px; top: 52px; display: flex; gap: 6px; }
+#hall .hl-tiers .pt-key { min-width: 44px; padding: 0 8px; font: 400 14px/1 var(--font-display); }
+#hall .hl-keys { position: absolute; bottom: 14px; display: flex; gap: 8px; }
+#hall .hl-left { left: 14px; }
+#hall .hl-right { right: 14px; }
+#hall .hl-build { gap: 6px; padding: 0 14px; font: 400 14px/1 var(--font-display); }
+#hall .hl-build .ti, #hall .hl-cost .ti { width: 20px; height: 20px; vertical-align: middle; }
+#hall .hl-cost { display: inline-flex; align-items: center; gap: 4px; }
+#hall .hl-side { flex: 1 1 45%; min-width: 0; max-width: 560px; margin: 8px; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 18px; box-sizing: border-box; }
+#hall .hl-tabs { flex: none; overflow-x: auto; }
+#hall .hl-tabs .pt-tab { font: 400 10px/1 var(--font-display); letter-spacing: .02em; min-width: 0; padding: 0 3px; }
+#hall .hl-tabs .pt-tab b { padding: 2px 4px; }
+#hall .hl-pane { flex: 1; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; gap: 8px; touch-action: pan-y; }
+#hall .hl-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+#hall .hl-opt { position: relative; height: 76px; padding: 0; border-radius: 14px; border: 1.5px solid var(--rim); background: var(--night-800); cursor: pointer; overflow: hidden; }
+#hall .hl-opt > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#hall .hl-opt.on { border-color: var(--dot); box-shadow: 0 0 12px color-mix(in srgb, var(--dot) 55%, transparent); }
+#hall .hl-opt.locked { opacity: .5; }
+#hall .hl-opt .lab, #hall .hl-opt .cnt { position: absolute; bottom: 4px; font: 400 11px/1 var(--font-display); color: var(--ink); display: inline-flex; align-items: center; gap: 2px; }
+#hall .hl-opt .lab { left: 6px; } #hall .hl-opt .cnt { right: 6px; color: var(--dot-soft); }
+#hall .hl-opt .lab.lock { color: var(--mood-amber); }
+#hall .hl-opt .ti { width: 14px; height: 14px; }
+#hall .hl-placed { display: flex; flex-wrap: wrap; gap: 4px; flex: none; }
+#hall .hl-chip { position: relative; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1.5px solid var(--rim-strong); background: var(--night-800); cursor: pointer; overflow: hidden; }
+#hall .hl-chip > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#hall .hl-chip.empty { border-style: dotted; opacity: .5; cursor: default; }
+#hall .hl-sws { display: flex; flex-direction: column; gap: 8px; }
+#hall .hl-swrow { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+#hall .hl-swl { width: 26px; font: 400 14px/1 var(--font-display); color: var(--ink-muted); display: inline-flex; justify-content: center; }
+#hall .hl-swl .ti { width: 22px; height: 22px; }
+#hall .hl-sw { width: 30px; height: 30px; flex: none; border-radius: 50%; border: 2px solid transparent; background: var(--c); box-shadow: 0 0 10px var(--c); cursor: pointer; padding: 0; }
+#hall .hl-sw.on { border-color: var(--ink); }
+#hall .hl-sw.none { background: transparent; border: 2px dotted var(--ink-muted); box-shadow: none; }
+#hall .hl-sw.none.on { border-color: var(--ink); }
+#hall .hl-why { margin: 0; min-height: 16px; color: var(--mood-amber); font: 600 13px/1.2 var(--font-text); flex: none; }
+#hall .hl-none { grid-column: 1 / -1; display: grid; place-items: center; opacity: .5; margin: 12px 0; }
+#hall .hl-none .ti { width: 56px; height: 56px; }
+@media (max-aspect-ratio: 1/1) {
+  #hall { flex-direction: column; }
+  #hall .hl-view { flex: 1 1 46%; }
+  #hall .hl-side { flex: 1 1 54%; max-width: none; }
+}
+#hall .hl-tr .cnt { right: 6px; }
+
+/* ---------- the Hangar (hangar-view.js, docs/lms/wings.md step 4): what you wear left (upright: top), the looks right ---------- */
+#hangar { position: fixed; inset: 0; z-index: 40; background: radial-gradient(circle at 30% 45%, #0e1734, #05070f 80%); display: flex; }
+#hangar[hidden], #hangar [hidden] { display: none !important; }
+#hangar .hg-view { position: relative; flex: 1 1 50%; min-width: 0; }
+#hangar .hg-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+#hangar .hg-top { position: absolute; left: 14px; top: 12px; display: flex; align-items: center; gap: 6px; font: 400 18px/1 var(--font-display); color: var(--ink); }
+#hangar .hg-top .ti { width: 28px; height: 28px; }
+#hangar .hg-top .k { color: var(--ink-muted); font-size: 13px; }
+#hangar .hg-keys { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 8px; }
+#hangar .hg-side { flex: 1 1 50%; min-width: 0; max-width: 560px; margin: 8px; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 18px; box-sizing: border-box; }
+#hangar .hg-tabs { flex: none; }
+#hangar .hg-grid { flex: 1; min-height: 0; overflow: hidden auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 6px; align-content: start; touch-action: pan-y; }
+#hangar .hg-look { position: relative; height: 66px; padding: 0; border-radius: 14px; border: 1.5px solid var(--r); background: var(--night-800); cursor: pointer; overflow: hidden; }
+#hangar .hg-look > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#hangar .hg-look.no > canvas { opacity: .3; }
+#hangar .hg-look.on { box-shadow: 0 0 0 2px var(--dot) inset, 0 0 12px color-mix(in srgb, var(--dot) 55%, transparent); }
+#hangar .hg-look.armed { box-shadow: 0 0 0 2px var(--mood-amber) inset; }
+#hangar .hg-look .dotc { position: absolute; left: 6px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); }
+#hangar .hg-look .cnt { position: absolute; right: 6px; bottom: 4px; font: 400 11px/1 var(--font-display); color: var(--ink); display: inline-flex; align-items: center; gap: 2px; }
+#hangar .hg-look .cnt .ti { width: 13px; height: 13px; }
+#hangar .hg-why { margin: 0; min-height: 16px; color: var(--mood-amber); font: 600 13px/1.2 var(--font-text); flex: none; }
+@media (max-aspect-ratio: 1/1) {
+  #hangar { flex-direction: column; }
+  #hangar .hg-view { flex: 1 1 42%; }
+  #hangar .hg-side { flex: 1 1 58%; max-width: none; }
+}
+
+/* the Aerie's board (aerie-view.js, wings.md step 5): the Wing page's look */
+#aerieBoard { position: fixed; inset: 0; background: rgba(5, 8, 18, .96); }
+#aerieBoard[hidden], #aerieBoard [hidden] { display: none !important; }
+#aerieBoard .wg-in { position: absolute; left: 72px; top: 120px; right: 8px; bottom: 60px; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 10px; border-radius: 18px; }
+#aerieBoard .wg-top { display: flex; align-items: center; gap: 10px; flex: none; }
+#aerieBoard .wg-top .crest, #aerieBoard .wg-top .ti { width: 34px; height: 34px; flex: none; }
+#aerieBoard .wg-name { flex: 1; min-width: 0; font: 400 16px/1.1 var(--font-display); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#aerieBoard .wg-lv, #aerieBoard .k { font: 400 13px/1 var(--font-display); color: var(--ink-muted); white-space: nowrap; }
+#aerieBoard .wg-pane { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; overflow: hidden auto; touch-action: pan-y; }
+#aerieBoard .wg-sum { display: flex; align-items: center; gap: 8px; font: 400 15px/1 var(--font-display); color: var(--ink); flex: none; padding: 0 4px; }
+#aerieBoard .wg-sum .ti { width: 22px; height: 22px; }
+#aerieBoard .wg-rows { display: flex; flex-direction: column; gap: 6px; }
+#aerieBoard .wg-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; min-height: 48px; box-sizing: border-box; border-radius: 14px; border: 1px solid var(--rim); background: var(--night-700); color: var(--ink); font: 500 14px/1.1 var(--font-text); }
+#aerieBoard .wg-row.me { border-color: var(--dot); }
+#aerieBoard .wg-row.app { border-color: var(--mood-amber); }
+#aerieBoard .wg-row .ti { width: 22px; height: 22px; flex: none; }
+#aerieBoard .wg-row .ri { width: 22px; flex: none; }
+#aerieBoard .wg-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#aerieBoard .wg-row .tg { font: 400 13px/1 var(--font-display); color: var(--dot-soft); }
+#aerieBoard .wg-row .n { font: 400 14px/1 var(--font-display); }
+#aerieBoard .wg-row .crest { flex: none; }
+#aerieBoard .wg-row .pt-key { min-width: 44px; padding: 0 10px; }
+#aerieBoard .pt-key.on { box-shadow: 0 0 0 2px var(--bad) inset; }
+#aerieBoard .wg-names { display: flex; gap: 8px; flex: none; }
+#aerieBoard .wg-names input { min-width: 0; height: 44px; box-sizing: border-box; border-radius: 12px; border: 1.5px solid var(--rim-strong); background: var(--night-800); color: var(--ink); padding: 0 12px; font: 500 16px/1 var(--font-text); }
+#aerieBoard .wg-why { margin: 0; min-height: 1.2em; color: var(--mood-amber); font: 500 14px/1.2 var(--font-text); }
+#aerieBoard .wg-row.tele { border-color: var(--dot); }

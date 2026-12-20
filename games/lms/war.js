@@ -54,7 +54,7 @@ export function createWar(g, { system = null, ev = () => {}, holder = -1 } = {})
       }
       const pz = war.prize;
       if (!pz) return;
-      const here = new Set(g.players.filter((p) => !p.away && !p.defeated).map((p) => p.team));
+      const here = new Set(g.players.filter((p) => !p.away && !p.defeated && !(p.merc && p.merc.owner >= 0)).map((p) => p.team));
       if (here.size === 0 || (here.size === 1 && here.has(pz.holder))) { pz.by = -1; pz.t = 0; return; }
       if (here.size > 1) return;   // more than one team: the clock stops
       const t = [...here][0];

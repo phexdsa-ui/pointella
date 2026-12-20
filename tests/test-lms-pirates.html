@@ -156,7 +156,7 @@ try {
   // ======================= 2. the page =======================
   section('the page, with touches');
   const frame = document.createElement('iframe');
-  frame.src = '../games/lms.html?test&mode=chill&team=10';
+  frame.src = '../games/lms.html?test&mode=chill&team=10&gl=0';   // gl=0: its pixels are read from the 2D map (test-lms-gl checks the GPU dots)
   document.body.append(frame);
   await until(() => frame.contentWindow?.__lms?.g?.pir && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 15000);
   const win = frame.contentWindow, doc = frame.contentDocument, L = win.__lms, g = L.g, me = g.P(0);

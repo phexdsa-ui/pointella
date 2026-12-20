@@ -196,8 +196,9 @@ try {
   check('⛶ ?: on an arc round the avatar frame', avd.every((el) => el.classList.contains('lms-arc')) && !bad.length, bad.join(' '));
   await tap($('cam-me'), { win }); await wait(400);
   const fan = [...doc.querySelectorAll('#meRing .pt-disc')].filter((el) => !el.hidden);
-  bad = arcOk(fan, $('cam-me'), av / 2 + 114);
-  check('a tap on the frame fans its discs on a wider arc under it, 44 px', fan.length >= 2 && fan.every((el) => near(el.getBoundingClientRect().width, 44)) && !bad.length, bad.join(' '));
+  // three on the arc under it; from the fourth on (tester, Wing, merc) a second arc further out (ui.js placeMe)
+  bad = [...arcOk(fan.slice(0, 3), $('cam-me'), av / 2 + 114), ...arcOk(fan.slice(3), $('cam-me'), av / 2 + 168)];
+  check('a tap on the frame fans its discs on a wider arc under it (past three on a second arc), 44 px', fan.length >= 2 && fan.every((el) => near(el.getBoundingClientRect().width, 44)) && !bad.length, bad.join(' '));
   await tap($('cam-me'), { win }); await wait(100);
   check('…a tap on the frame again folds it', $('meRing').hidden);
   const audit = L.hudAudit(doc);

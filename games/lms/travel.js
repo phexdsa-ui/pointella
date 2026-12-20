@@ -5,7 +5,9 @@
 //                               g.jump(pid, to): your mothership and fleets leave along a lane;
 //                               explore: the exploration phase, to any system, for nothing
 //   jumpCost(gal, from, to, explore)  the energy a jump costs, null: no such lane
-//   carryOf(p, T)               what a person takes along: their own bank, their treasures, ships on their way home
+//                               g.giveWing(pid, n): n ore out of your bank into your Wing bank (the server keeps it)
+//   teleportOf(gal, from, to)   the Aerie's teleporter goes there: your Aerie to your Wing halls and back, free
+//   carryOf(p, T, g)            what a person takes along: their own bank, their treasures, ships on their way home, their mercs (g.merc)
 //   systemRecord(g)             a sleeping system's changes from its fresh state from its seed
 //   wakeSystem(g, rec)          a fresh game from the seed, back to how it was put to sleep
 //
@@ -17,14 +19,23 @@
 // "exploration phase". meaning players can teleport anywhere as they like for free"): explore lets a
 // jump go to any system and costs nothing. The server says which in every start message.
 
+import { MERC, RANK_IDS, MERC_LOOKS } from './mercs.js';
+
 export const JUMP = Object.freeze({
   base: 20,          // energy a jump costs at least (choice)
   perUnit: 600,      // and more by the lane's length: a lane is 0.02 to 0.19 galaxy units, so 33 to 134 (choice)
 });
 
+// the Aerie's teleporter (docs/lms/wings.md step 3b; Phex: "it will have a teleporter to the clans home system"):
+// from a team's Aerie to its Wing hall places and its own-hall system, and back, for nothing (choice: free, no lane)
+export const teleportOf = (gal, from, to) => {
+  const a = gal?.systems[from], b = gal?.systems[to], hall = (s) => s.hall != null || s.own != null;
+  return !!a && !!b && ((a.aerie != null && hall(b) && b.arm === a.aerie) || (b.aerie != null && hall(a) && a.arm === b.aerie));
+};
+
 export const jumpCost = (gal, from, to, explore = false) => {
   if (!gal?.systems[from] || !gal.systems[to] || from === to) return null;
-  if (explore) return 0;
+  if (explore || teleportOf(gal, from, to)) return 0;
   if (!gal.near[from].includes(to)) return null;
   const a = gal.systems[from], b = gal.systems[to];
   return Math.round(JUMP.base + JUMP.perUnit * Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)));
@@ -32,8 +43,9 @@ export const jumpCost = (gal, from, to, explore = false) => {
 
 const RES = ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter'];
 // T: the clock of the system they leave (ships lost in a battle zone take the time they still need along, war.js)
-export const carryOf = (p, T = 0) => ({ ...Object.fromEntries(RES.map((k) => [k, Math.floor(p[k] ?? 0)])), treasures: p.treasures ?? 0, found: { ...(p.found ?? {}) },
-  ...(p.comeback?.length && { comeback: p.comeback.map(([n, at]) => [n, Math.max(0, at - T)]) }) });
+export const carryOf = (p, T = 0, g = null) => ({ ...Object.fromEntries(RES.map((k) => [k, Math.floor(p[k] ?? 0)])), treasures: p.treasures ?? 0, found: { ...(p.found ?? {}) },
+  ...(p.comeback?.length && { comeback: p.comeback.map(([n, at]) => [n, Math.max(0, at - T)]) }),
+  ...(g?.merc?.crews[p.id]?.length && { mercs: g.merc.carry(p.id) }) });
 
 // A carry from the network or a copy, rebuilt: only numbers that can be
 export function cleanCarry(c) {
@@ -42,7 +54,11 @@ export function cleanCarry(c) {
   const found = {};
   if (c.found && typeof c.found === 'object') for (const [k, v] of Object.entries(c.found)) if (/^[\w-]{1,20}$/.test(k)) found[k] = n(v);
   const comeback = Array.isArray(c.comeback) ? c.comeback.filter((e) => Array.isArray(e) && n(e[0]) > 0).slice(0, 50).map((e) => [n(e[0]), Math.min(n(e[1]), 3600)]) : [];
-  return { ...Object.fromEntries(RES.map((k) => [k, n(c[k])])), treasures: n(c.treasures), found, ...(comeback.length && { comeback }) };
+  // mercs (mercs.js): up to 3 crews, each checked; rent left at most 8 hours, a break at most 10 minutes
+  const mercs = Array.isArray(c.mercs) ? c.mercs.filter((q) => q && typeof q === 'object' && RANK_IDS.includes(q.rank) && n(q.left) > 0).slice(0, MERC.crews).map((q) => ({
+    name: typeof q.name === 'string' && q.name.trim() ? q.name.trim().slice(0, 24) : 'Merc', rank: q.rank, look: MERC_LOOKS.includes(q.look) ? q.look : 'clockwork',
+    left: Math.min(n(q.left), 8 * 3600), paid: q.paid ? 1 : 0, rest: Math.min(n(q.rest), MERC.breakS) })) : [];
+  return { ...Object.fromEntries(RES.map((k) => [k, n(c[k])])), treasures: n(c.treasures), found, ...(comeback.length && { comeback }), ...(mercs.length && { mercs }) };
 }
 
 export function installJump(g, gal, here, explore = false) {
@@ -54,10 +70,29 @@ export function installJump(g, gal, here, explore = false) {
     if (cost === null) return { ok: false, why: to === here ? 'you are there' : 'no lane from here to there' };
     if ((p.energy ?? 0) < cost) return { ok: false, why: `the jump needs ${cost} energy (you have ${Math.floor(p.energy ?? 0)})` };
     p.energy -= cost;
-    const carry = carryOf(p, g.T);
+    const carry = carryOf(p, g.T, g);
     g.unseat(pid);
     g.events.push({ T: g.T, type: 'jump', pid, team: p.team, to, x: p.x, y: p.y });
     return { ok: true, to, cost, carry };
+  };
+  // a treasure analysed at a Wing hall (docs/lms/wings.md step 4b): the server's command when the bar is full, so every
+  // copy of the game loses it at the same tick (not a phone's: cleanArgs refuses it)
+  g.spendTreasure = (pid, kind) => {
+    const p = g.P(pid);
+    if (!p || p.away || !(p.found?.[kind] > 0)) return { ok: false, why: 'No such treasure' };
+    p.found[kind]--; p.treasures = Math.max(0, (p.treasures ?? 0) - 1);
+    return { ok: true };
+  };
+  // the Wing bank (docs/lms/wings.md step 3b): ore out of your own bank into your Wing's, which pays for the hall;
+  // the server checks you are in a Wing before it plays the command, and puts the ore in the Wing bank after
+  g.giveWing = (pid, n) => {
+    const p = g.P(pid); n = Math.floor(n);
+    if (g.mode !== 'chill' || !p || p.away) return { ok: false, why: 'not here' };
+    if (!(n > 0)) return { ok: false, why: '?' };
+    if ((p.ore ?? 0) < n) return { ok: false, why: `you have ${Math.floor(p.ore ?? 0)} ore` };
+    p.ore -= n;
+    g.events.push({ T: g.T, type: 'wingGive', pid, n });
+    return { ok: true, n };
   };
 }
 

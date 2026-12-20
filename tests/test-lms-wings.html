@@ -21,6 +21,8 @@
 import { createChecks, until, tap, wait, safeCapture, keepStorage } from './test-touch.js';
 import { createLobby } from '../server/lms/match.js';
 import { VERSION } from '../games/lms/sync.js';
+import { unpackRecipe } from '../games/lms/hall.js';
+import { hallSpot } from '../games/lms/hall-site.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -28,7 +30,8 @@ const restore = keepStorage();
 for (const k of ['lms.token.game.test', 'lms.galaxy.game.test']) localStorage.removeItem(k);
 sessionStorage.removeItem('lms.copy.game.test');
 
-const lobby = createLobby({ seed: () => 5, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s) });
+let wclock = Date.UTC(2026, 11, 21, 1);   // the Wings' clock: a hall's build takes hours (step 3b)
+const lobby = createLobby({ seed: () => 5, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s), now: () => wclock });
 class FakeSocket {
   constructor(url) {
     this.url = url; this.readyState = 0;
@@ -49,7 +52,7 @@ let frame = null;
 try {
   section('into the galaxy online');
   frame = document.createElement('iframe');
-  frame.src = '../games/lms.html?test&galaxy&server=ws://game.test/lms';
+  frame.src = '../games/lms.html?test&galaxy&analyse=0.01&server=ws://game.test/lms';   // analyse: quick bars (the server's clock is moved on)
   document.body.append(frame);
   await until(() => frame.contentWindow?.__lms?.galView, 15000);
   const w = frame.contentWindow, d = frame.contentDocument, $ = (id) => d.getElementById(id), q = (s) => d.querySelector(s), qa = (s) => [...d.querySelectorAll(s)];
@@ -144,7 +147,102 @@ try {
   check('yours in the list with crest, tag, people and level', qa('#wings .wg-list .wg-row').length === 1 && /\[SKYT\]/.test(q('#wings .wg-list').textContent) && !!q('#wings .wg-list canvas.crest'));
   check('no ask key on your own', !q('#wings .wg-list [data-ic="send"]'));
 
+  section('the hall in the galaxy (step 3)');
+  const extra = [1, 2].map((k) => (0xabc0 + k).toString(16).padStart(32, '0'));
+  for (const x of extra) { gx.wings.act(x, team, 'Mem', { do: 'apply', id: wid }); gx.wings.act(token, team, 'You', { do: 'accept', who: x }); }
+  const keptBefore = localStorage.getItem('lms.hall');
+  await tap(q('#wings [data-tab="mine"]')); await wait(50);
+  // the Wing bank (step 3b): + gives 100 ore of yours (a logged command: the same ore on the server and here)
+  const sm = lobby.matches.find((x) => x.seats.has(token)), sp = sm.g.P(sm.seats.get(token).pid);
+  sp.ore = 250; L.g.P(L.ME).ore = 250;
+  check('the Wing page shows the bank, empty, and a + key', /^0$/.test(q('#wings .wg-bank .n').textContent) && !!q('#wings .wg-give'));
+  await tap(q('#wings .wg-give'));
+  check('+: 100 ore of yours into the Wing bank', await until(() => L.wingView.state.mine?.bank === 100 && q('#wings .wg-bank .n').textContent === '100', 2000) && Math.floor(sp.ore) === 150);
+  await tap(q('#wings .wg-hall')); await wait(100);
+  await tap(q('#hall .hl-build')); await wait(50);
+  check('build with too little in the bank: it says so, nothing sent', /Wing bank has 100 ore/.test(q('#hall .hl-why').textContent) && !gx.wings.hallOf(wid) && !L.wingView.state.mine.building);
+  await tap(q('#hall .hl-close')); await wait(50);
+  gx.wings.give(token, 1e5); L.wingToggle(true); await wait(200);
+  await tap(q('#wings [data-tab="mine"]')); await wait(50);
+  await tap(q('#wings .wg-hall')); await wait(100);
+  await tap(q('#hall .hl-build')); await wait(50);
+  check('build, online: paid from the bank, building for hours', await until(() => !!L.wingView.state.mine?.building, 2000) && L.wingView.state.mine.bank < 1e5 + 100 && !gx.wings.hallOf(wid));
+  wclock += 12 * 3600e3; await wait(300);
+  check('…done: the server keeps the hall for your Wing', await until(() => !!gx.wings.hallOf(wid), 2000) && unpackRecipe(gx.wings.hallOf(wid).recipe).heart === L.hallView.recipe.heart);
+  check('…not on the phone', localStorage.getItem('lms.hall') === keptBefore);
+  L.wingView.close?.(); L.wingToggle(true); await wait(100);
+  check('…your Wing page knows its hall', await until(() => L.wingView.state.mine?.hall === gx.wings.hallOf(wid).recipe, 2000));
+  L.wingToggle(false);
+  await tap(q('#hall .hl-close')); await wait(50);
+  const place = gx.gal.halls[team][0];
+  L.g.jump(L.ME, place);
+  check('a jump to place 1: the server names your hall there', await until(() => L.net.sys === place && L.running && L.net.hall?.tag === 'SKYT', 10000), `sys ${L.net.sys}`);
+  check('…it stands in the system, drawn on the map', L.view.hall?.hall.tag === 'SKYT' && L.view.hall.model.n > 300);
+  check('…the galaxy map lists the place as yours', L.net.halls?.some(([sys, tag]) => sys === place && tag === 'SKYT'));
+  check('…a calm system: no monsters', L.g.monsters.length === 0);
+  // analysing a treasure: only at your hall's heart (Phex: "motherships have to teleport there to analyse them")
+  // (the same on the server's game and this phone's copy: the server checks where you are and what you hold)
+  const me = L.g.P(L.ME), sm2 = lobby.matches.find((x) => x.seats.has(token)), sme = sm2.g.P(sm2.seats.get(token).pid);
+  const both = (f) => { f(me); f(sme); };
+  both((p) => { p.found = { kraken: 1 }; p.treasures = 1; });
+  L.hallOpen(L.wingView.state.mine); await until(() => L.hallView.isOpen, 1000);
+  check('the OPEN tab shows the treasure', L.hallView.tab === 'open' && !!q('#hall .hl-opts .hl-tr'));
+  const spot = hallSpot(L.g); both((p) => { p.x = spot.x + spot.r * 4; p.y = spot.y; });
+  await tap(q('#hall .hl-opts .hl-tr')); await wait(50);
+  check('away from the heart: not analysed, it says where to go', !L.hallView.job && /heart/.test(q('#hall .hl-why').textContent), q('#hall .hl-why')?.textContent);
+  both((p) => { p.x = spot.x; p.y = spot.y; });
+  await tap(q('#hall .hl-opts .hl-tr'));
+  check('at the heart: the server draws what it holds, the analysis starts', await until(() => !!L.hallView.job, 2000) && !!gx.looksOf(token));
+  const jid = L.hallView.job.id;
+  wclock += 200 * 1000;   // the server's clock past its time (the bar here runs on its own)
+  check('the bar full: the server spends the treasure and keeps the look (step 4b)', await until(() => !L.hallView.job && gx.looksOf(token).owned[jid] >= 1, 5000) && sme.found.kraken === 0, `${jid}`);
+  check('…this phone has it too, and the Wing chat says so', await until(() => L.looks.owned[jid] >= 1, 2000) && /opened a treasure/.test(q('#chat .lines.wing').textContent));
+  L.hallView.close(); await wait(50);
+  // wearing it: the Hangar online sends the change, the server keeps it
+  gx.looksOf(token).owned['halo-soft'] = 1; L.net.treasure();   // one look surely to wear (the treasure may have held a hall piece)
+  await until(() => L.looks.owned['halo-soft'] === 1, 2000);
+  { const own = 'halo-soft';
+    if (own) { L.hangarView.open(L.looks); const sl = await import('../games/lms/treasure.js').then((t) => t.LOOT[own].slot); L.hangarView.show(sl); await wait(50);
+      await tap(q(`#hangar .hg-look[data-key="${own}"]`));
+      const w0 = () => gx.looksOf(token).worn[sl]; check('worn in the Hangar: the server keeps what you wear', await until(() => (Array.isArray(w0()) ? w0().includes(own) : w0() === own), 2000));
+      L.hangarView.close(); } else check('worn in the Hangar: (the treasure held a hall piece: nothing to wear)', true); }
+  for (const x of extra) gx.wings.act(token, team, 'You', { do: 'kick', who: x });
+  L.wingToggle(true); await wait(100);
+
+  section('the Aerie: the teleporter to your hall, the event board (steps 3b, 5)');
+  L.wingToggle(false);
+  const aerie = gx.gal.aeries[team];
+  L.g.jump(L.ME, aerie);
+  check('in your Aerie: the Aerie disc shows', await until(() => L.net.sys === aerie && L.running && vis($('cam-aerie')), 10000), `sys ${L.net.sys}`);
+  await tap($('cam-aerie')); await wait(150);
+  check('a tap opens the board: the teleporter to your hall, and the events', L.aerieView.isOpen && vis(q('#aerieBoard')) && /\[SKYT\]/.test(q('#aerieBoard .ae-tele').textContent) && qa('#aerieBoard .ae-list .wg-row.quick').length === 4);
+  check('…the event list comes from the server', await until(() => !!L.aerieView.state.sizes?.rift, 2000));
+  await tap(q('#aerieBoard .ae-go'));
+  check('the teleporter: at your Wing\'s hall, for nothing', await until(() => L.net.sys === place && L.running, 10000) && !L.aerieView.isOpen, `sys ${L.net.sys}`);
+  check('…no Aerie disc out of the Aerie', !vis($('cam-aerie')));
+  L.g.jump(L.ME, aerie); await until(() => L.net.sys === aerie && L.running, 10000);
+
+  section('trophies earned (step 6)');
+  L.hallOpen(L.wingView.state.mine); await until(() => L.hallView.isOpen, 1000);
+  await tap(q('#hall [data-tab="trophy"]')); await wait(80);
+  check('no trophy earned: none in the trophy tab', !q('#hall .hl-opts [data-key="shard"]'));
+  L.hallView.close(); await wait(50);
+  gx.wings.earn(wid, 'shard'); L.wingToggle(true); await wait(100);
+  check('a shard earned: the Wing page knows it', await until(() => (L.wingView.state.mine?.earned ?? []).includes('shard'), 3000), JSON.stringify(L.wingView.state.mine?.earned));
+  L.wingToggle(false); L.hallOpen(L.wingView.state.mine); await until(() => L.hallView.isOpen, 1000);
+  await tap(q('#hall [data-tab="trophy"]')); await wait(80);
+  check('…and the hall editor offers it on the trophy ring', !!q('#hall .hl-opts [data-key="shard"]'), q('#hall .hl-opts')?.innerHTML.slice(0, 200));
+  L.hallView.close(); await wait(50);
+
   section('leave');
+  await tap(q('#wings [data-tab="mine"]')); await wait(50);
+  await tap(q('#wings .wg-hall')); await wait(100);
+  check('the hall key opens the hall editor (step 2) for your Wing, no preview tiers', L.hallView.isOpen && !L.wingView.isOpen && q('#hall .hl-tiers').hidden && /\[SKYT\]/.test(q('#hall .hl-name').textContent));
+  await tap(q('#hall .hl-close')); await wait(50); L.wingToggle(true); await wait(100);
+  await tap(q('#wings [data-tab="mine"]')); await wait(50);
+  await tap(q('#wings .wg-hangar')); await wait(100);
+  check('…and the treasure key the Hangar', L.hangarView.isOpen && !L.wingView.isOpen);
+  L.hangarView.close(); L.wingToggle(true); await wait(100);
   await tap(q('#wings [data-tab="mine"]')); await wait(50);
   await tap(q('#wings .wg-leave')); await wait(50);
   check('leaving takes two taps', gx.wings.of(token) === wid);
@@ -153,6 +251,13 @@ try {
   check('the page goes to your team\'s Wings, the chat\'s Wing tab is gone', L.wingView.tab === 'team' && q('#chat [data-chat="wing"]').hidden);
   await tap(q('#wings .wg-close')); await wait(100);
   check('✕ closes the page', !L.wingView.isOpen && !vis($('wings')));
+
+  section('join an event from the Aerie (step 5)');
+  await until(() => vis($('cam-aerie')), 3000);
+  await tap($('cam-aerie')); await wait(150);
+  await tap(q('#aerieBoard .wg-row.quick.rift .ae-join'));
+  check('Rift Breach 5v5: out of the galaxy, into the match', await until(() => L.net.sys == null && L.net.mode === 'rift' && L.g?.mode === 'rift', 10000), `${L.net.mode} ${L.net.sys}`);
+  check('…the board and the disc are gone', await until(() => !L.aerieView.isOpen && !vis($('cam-aerie')), 2000));
 } catch (e) { check('ran without an error', false, e.stack || String(e)); }
 clearInterval(clock);
 frame?.remove();
