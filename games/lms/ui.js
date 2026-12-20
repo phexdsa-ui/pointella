@@ -1091,8 +1091,11 @@ export function miniShape(c, x, y, r, shape, col) {
   }
   c.closePath(); c.fill();
 }
-function drawMini(t) {
-  const { css, k } = miniSize(), c = mctx, r = css / 2 - 4, s = r / g.R, o = css / 2;
+// G, me, v: another game while watching (👁, watch-v.js): its system, its camera, no "you"
+let miniGame = null;   // for the tests: the game the minimap drew last
+function drawMini(t, G = g, me = ME, v = view) {
+  const watching = G !== g; miniGame = G;
+  const { css, k } = miniSize(), c = mctx, r = css / 2 - 4, s = r / G.R, o = css / 2;
   const X = (x) => (o + x * s) * k, Y = (y) => (o + y * s) * k;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, mini.width, mini.height);
@@ -1105,36 +1108,33 @@ function drawMini(t) {
   // solid colors and symbols for enemies": no rings, no far fights or monsters; your team as
   // round dots, every enemy mothership a solid shape of its team (bigger when near you).
   const ring = (x, y, rr, n, col, a, sz = 0.6) => { for (let i = 0; i < n; i++) { const q = i / n * 6.283; dot(x + Math.cos(q) * rr * k, y + Math.sin(q) * rr * k, sz, col, a); } };
-  const me0 = g.P(ME), NEAR = Math.max(3000, g.R * 0.25), near = (o) => Math.hypot(o.x - me0.x, o.y - me0.y) < NEAR;
-  const ours = (pid) => g.P(pid).team === me0.team;
+  const me0 = G.P(me), NEAR = Math.max(3000, G.R * 0.25), near = (o) => Math.hypot(o.x - me0.x, o.y - me0.y) < NEAR;
+  const ours = (pid) => G.P(pid).team === me0.team;
   // fights your team is in: a red pulse
-  for (const b of g.battles) {
-    if (!((b.ms != null && ours(b.ms)) || g.fleets.some((f) => f.battle === b.id && ours(f.owner)))) continue;
+  for (const b of G.battles) {
+    if (!((b.ms != null && ours(b.ms)) || G.fleets.some((f) => f.battle === b.id && ours(f.owner)))) continue;
     ring(X(b.x), Y(b.y), 2.6 + 0.6 * Math.sin(t * 6), 6, MC.bad, 0.9, 0.7);
   }
   // monsters near you: a little star in their colour
-  for (const m of g.monsters) if (m.alive && near(m)) miniShape(c, X(m.x), Y(m.y), 2.2 * k, 'star', MONSTER_COLOUR[m.kind]);
-  for (const p of g.pirates ?? []) miniShape(c, X(p.x), Y(p.y), 1.8 * k, 'diamond', BRAND.color['mood-rose']);   // pirates, wherever they are
+  for (const m of G.monsters) if (m.alive && near(m)) miniShape(c, X(m.x), Y(m.y), 2.2 * k, 'star', MONSTER_COLOUR[m.kind]);
+  for (const p of G.pirates ?? []) miniShape(c, X(p.x), Y(p.y), 1.8 * k, 'diamond', BRAND.color['mood-rose']);   // pirates, wherever they are
   // motherships: teammates round, enemies a solid shape of their team
-  const big = g.players.length > 60;
-  for (const p of g.players) {
-    if (p.id === ME || p.defeated || p.away) continue;
+  const big = G.players.length > 60;
+  for (const p of G.players) {
+    if ((p.id === me && !watching) || p.defeated || p.away) continue;
     const col = teamColor(p.team);
     if (ours(p.id)) dot(X(p.x), Y(p.y), big ? 1.3 : 1.8, col, 0.95);
     else miniShape(c, X(p.x), Y(p.y), (near(p) ? 2.6 : big ? 1.5 : 1.9) * k, ENEMY_SHAPE[p.team % ENEMY_SHAPE.length], col);
   }
   // your fleets out on the map
-  for (const f of g.fleets) if (f.owner === ME && f.state !== 'home' && f.ships > 0) dot(X(f.x), Y(f.y), 1.3, MC.dot, 0.9);
+  for (const f of G.fleets) if (f.owner === me && f.state !== 'home' && f.ships > 0) dot(X(f.x), Y(f.y), 1.3, MC.dot, 0.9);
   // the team's last ask
-  const team = g.P(ME).team, h = [...g.helps].reverse().find((x) => x.team === team);
+  const team = G.P(me).team, h = [...G.helps].reverse().find((x) => x.team === team);
   if (h) ring(X(h.x), Y(h.y), 4 + Math.sin(t * 4), 8, MC['mood-amber'], 0.9, 0.8);
   // you
-  const me = g.P(ME);
-  c.shadowColor = MC.dot; c.shadowBlur = 6 * k;
-  dot(X(me.x), Y(me.y), 3, MC.dot, 1);
-  c.shadowBlur = 0;
+  if (!watching) { const you = G.P(me); c.shadowColor = MC.dot; c.shadowBlur = 6 * k; dot(X(you.x), Y(you.y), 3, MC.dot, 1); c.shadowBlur = 0; }
   // the camera's view, a box of dots
-  const a = view.toWorld(0, 0), b = view.toWorld(view.size.W, view.size.H);
+  const a = v.toWorld(0, 0), b = v.toWorld(v.size.W, v.size.H);
   const x0 = Math.max(X(a.x), 0), y0 = Math.max(Y(a.y), 0), x1 = Math.min(X(b.x), mini.width), y1 = Math.min(Y(b.y), mini.height);
   if (x1 - x0 < mini.width * 0.95 || y1 - y0 < mini.height * 0.95) {
     const step = 4 * k;
@@ -1248,7 +1248,7 @@ function loop(now) {
   // drawn every frame were too much for the phone (Phex's recording of the galaxy); the minimap is hidden there
   if (galView?.isOpen) { g.events.length = 0; }
   else if (builtView.isOpen) { g.events.length = 0; drawMini(now / 1000); builtView.tick(now / 1000); }   // 🏗 covers the map (built-view.js)
-  else if (watchView.isOn) { g.events.length = 0; drawMini(now / 1000); net?.stepWatch?.(); watchView.frame(dt); }   // 👁 another system over the map (watch-view.js)
+  else if (watchView.isOn) { g.events.length = 0; net?.stepWatch?.(); watchView.frame(dt); if (net?.watched) drawMini(now / 1000, net.watched.g, watchView.me, watchView.view); }   // 👁 another system over the map (watch-view.js)
   else {
     drawBetween(() => {
       view.frame(dt);
@@ -1679,7 +1679,7 @@ if (q.has('galaxy')) {
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, watchView,
+  window.__lms = { gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, watchView, get miniGame() { return miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
