@@ -49,6 +49,19 @@ screen, and only those are drawn: hidden ones and lines scrolled out of the
 list stay still. With 80 lines open a frame is back to 17 ms. Checked by
 `test-lms-online` ("a long chat").
 
+## Dots in batches (2026-12-20)
+
+Motherships, planets and the sun drew every dot with its own fill and its own
+colour string. Now `looks.js` collects them between `dotsBegin()` and
+`dotsEnd(g)` and draws each colour as one path and one fill, the glints last.
+To let dots share a colour, the light is taken in 32 steps and the
+see-through in eighths (choice: before and after pictures look the same).
+A mothership draws back to front in three depth bands, one batch each.
+Fills a frame (headless, 412×915): 1,920 → 1,022 in a 25-a-team battle,
+813 → 291 in chill; at a 4x slowed CPU 4 to 6% more frames. Checked by
+`test-lms-batch`. With the dots on the GPU (below) this counts for the 2D
+way (`?gl=0`, no WebGL2) and still means fewer fills for the GPU's stand-in.
+
 ## Covered views (2026-12-20)
 
 While the galaxy or the 🏗 page covers the screen, the map under it is not

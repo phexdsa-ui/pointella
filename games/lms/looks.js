@@ -46,11 +46,34 @@ export const sphereFor = (R) => (R < 16 ? 60 : R < 42 ? 220 : 520);
 const light = (n) => Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]);   // L points up-left, toward the viewer
 // a lit dot: shaded by its normal n, a glint where the light catches it
 export function litDot(g, x, y, r, base, n, extra = 0) {
-  const d = light(n);
+  const d = BATCH ? Math.round(light(n) * 32) / 32 : light(n);   // batched: the light in 32 steps, so dots share a colour
   const c = mix(mix(NIGHT, base, 0.18 + 0.82 * Math.min(1, d + extra)), WHITE, Math.pow(d, 18) * 0.9);
-  g.fillStyle = rgba(c, 0.55 + 0.45 * (n[2] * 0.5 + 0.5));
+  const a = 0.55 + 0.45 * (n[2] * 0.5 + 0.5), glint = r > 1.6 && Math.pow(d, 22) > 0.25;
+  if (BATCH) {   // collected: see-through in eighths, so dots share a fill
+    bput(rgba(c, Math.round(a * 8) / 8), x, y, r);
+    if (glint) BATCH.glints.push(x - r * 0.25, y - r * 0.25, r * 0.45);
+    return;
+  }
+  g.fillStyle = rgba(c, a);
   g.beginPath(); dotP(g, x, y, r); g.fill();
-  if (r > 1.6 && Math.pow(d, 22) > 0.25) { g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); dotP(g, x - r * 0.25, y - r * 0.25, r * 0.45); g.fill(); }
+  if (glint) { g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); dotP(g, x - r * 0.25, y - r * 0.25, r * 0.45); g.fill(); }
+}
+// Batching (performance.md): between dotsBegin() and dotsEnd(g), litDot collects its dots by colour and
+// dotsEnd draws each colour as one path and one fill, the glints last, on top. A mothership's ~600 dots
+// took ~600 fills; batched they take a few dozen. Dots of one batch lose their order among each other,
+// so a caller that draws back to front ends a batch at each depth band.
+let BATCH = null;
+const BUCKETS = new Map();
+export const dotsPut = (style, x, y, r) => bput(style, x, y, r);   // one dot into the open batch (dotsBegin)
+const bput = (style, x, y, r) => { let l = BUCKETS.get(style); if (!l) BUCKETS.set(style, (l = [])); l.push(x, y, r); };
+export function dotsBegin() { BATCH = { glints: [] }; }
+export function dotsEnd(g) {
+  if (!BATCH) return;
+  const fill = (style, l) => { if (!l.length) return; g.fillStyle = style; g.beginPath(); for (let i = 0; i < l.length; i += 3) dotP(g, l[i], l[i + 1], l[i + 2]); g.fill(); l.length = 0; };
+  for (const [style, l] of BUCKETS) fill(style, l);
+  fill('rgba(255,255,255,.95)', BATCH.glints);
+  if (BUCKETS.size > 400) BUCKETS.clear();   // the colours change with the light: keep the map from growing
+  BATCH = null;
 }
 function glow(g, x, y, r, col, a) {
   if (!(r > 0)) return;
@@ -97,47 +120,54 @@ export function drawMothership(g, x, y, R, t, colour, o = {}) {
   items.sort((a, b) => a[0] - b[0]);
   if (look === 'clockwork' && !dead) {   // gear teeth tick round it
     const tick = Math.floor(t * 2) + Math.min(1, (t * 2 % 1) * 5), n = R < 16 ? 12 : 24;
+    dotsBegin();
     for (let i = 0; i < n; i++) {
       const a = i / n * TAU + tick * TAU / n;
-      for (let j = 0; j < 3; j++) { g.fillStyle = j === 2 ? C['mood-amber'] : C['mood-coral']; g.beginPath(); dotP(g, x + Math.cos(a) * R * (1.5 + j * 0.07), y + Math.sin(a) * R * (1.5 + j * 0.07), Math.max(0.8, R * 0.03)); g.fill(); }
+      for (let j = 0; j < 3; j++) bput(j === 2 ? C['mood-amber'] : C['mood-coral'], x + Math.cos(a) * R * (1.5 + j * 0.07), y + Math.sin(a) * R * (1.5 + j * 0.07), Math.max(0.8, R * 0.03));
     }
+    dotsEnd(g);
   }
   const core = R * 0.62, dr = Math.max(0.8, R * (pts.length > 300 ? 0.034 : pts.length > 100 ? 0.05 : 0.08));
+  // back to front in three depth bands, each band's dots batched by colour (dotsBegin)
+  let band = -1;
   for (const it of items) {
-    const p = it[2];
+    const p = it[2], b = it[0] < -0.33 ? 0 : it[0] < 0.33 ? 1 : 2;
+    if (b !== band) { dotsEnd(g); dotsBegin(); band = b; }
     if (it[1] === 0) litDot(g, x + p[0] * core, y + p[1] * core, dr * (0.75 + 0.25 * p[2]), it[3], p, it[4]);
     else litDot(g, x + p[0] * R, y + p[1] * R, Math.max(0.7, R * 0.026) * (0.8 + 0.2 * p[2]) * it[4], it[3], [Math.cos(it[5]) * 0.6, -0.5, p[2] * 0.6 + 0.4]);
   }
-  // the look's own air
+  dotsEnd(g);
+
+  // the look's own air, embers and hull: batched by colour (dotsBegin)
+  dotsBegin();
   if (!dead && look === 'bloom') {
     const ph = (t * 0.35) % 1, op = Math.sin(Math.min(1, ph * 1.6) * Math.PI / 2), fade = 1 - Math.max(0, ph - 0.7) * 3;
     for (let k = 0; k < 7; k++) {
       const a0 = k / 7 * TAU + t * 0.2;
       for (let j = 0; j < 9; j++) {
         const a = a0 + (j - 4) * 0.07 * op, d = R * (0.66 + op * 0.5 - Math.abs(j - 4) * 0.02);
-        g.fillStyle = rgba(hex(j % 3 === 0 ? C['mood-amber'] : C['mood-rose']), 0.9 * fade);
-        g.beginPath(); dotP(g, x + Math.cos(a) * d, y + Math.sin(a) * d, Math.max(0.8, R * 0.03)); g.fill();
+        bput(rgba(hex(j % 3 === 0 ? C['mood-amber'] : C['mood-rose']), 0.9 * fade), x + Math.cos(a) * d, y + Math.sin(a) * d, Math.max(0.8, R * 0.03));
       }
     }
   }
   if (!dead && look === 'poison') {
     for (let i = 0; i < (R < 16 ? 24 : 70); i++) {
       const u = (t * 0.08 + H(i)) % 1, a = H(i * 3) * TAU + t * 0.3 + u * 2, d = R * (0.7 + u * 1.3);
-      g.fillStyle = rgba(hex(i % 4 ? C['mood-mint'] : C['mood-lilac']), 0.5 * Math.sin(u * Math.PI));
-      g.beginPath(); dotP(g, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.7 + u * R * 0.3, Math.max(0.8, R * (0.03 + u * 0.05))); g.fill();
+      bput(rgba(hex(i % 4 ? C['mood-mint'] : C['mood-lilac']), Math.round(8 * Math.sin(u * Math.PI)) / 16), x + Math.cos(a) * d, y + Math.sin(a) * d * 0.7 + u * R * 0.3, Math.max(0.8, R * (0.03 + u * 0.05)));
     }
   }
   if (open > 0.02) {
-    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) { g.fillStyle = C.paper; g.beginPath(); dotP(g, x + R * (0.25 + i * 0.05), y + s * (open * i * 0.075 * R + R * 0.02), Math.max(0.7, R * 0.025)); g.fill(); }
+    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) { bput(C.paper, x + R * (0.25 + i * 0.05), y + s * (open * i * 0.075 * R + R * 0.02), Math.max(0.7, R * 0.025)); }
+    dotsEnd(g); dotsBegin();
     glow(g, x + R * 0.4, y, R * 1.2 * open, hex(C['mood-rose']), 0.4);
   }
   if (dead) {   // embers: a few while it smoulders, a fire once it burns
     const n = state === 'burn' ? 60 : 14;
     for (let i = 0; i < n; i++) {
       const u = (t * 0.4 + H(i)) % 1, ex = x + (H(i * 7) - 0.5) * R * 1.2 + Math.sin(t * 2 + i) * R * 0.1, ey = y + R * 0.3 - u * R * (state === 'burn' ? 2.2 : 1.2);
-      g.fillStyle = rgba(hex(u < 0.35 ? C['mood-amber'] : u < 0.7 ? C['mood-coral'] : C.bad), (1 - u) * (state === 'burn' ? 0.95 : 0.5));
-      g.beginPath(); dotP(g, ex, ey, Math.max(0.8, R * 0.04 * (1 - u * 0.7))); g.fill();
+      bput(rgba(hex(u < 0.35 ? C['mood-amber'] : u < 0.7 ? C['mood-coral'] : C.bad), Math.round((1 - u) * (state === 'burn' ? 0.95 : 0.5) * 16) / 16), ex, ey, Math.max(0.8, R * 0.04 * (1 - u * 0.7)));
     }
+    dotsEnd(g); dotsBegin();
     if (state === 'burn') glow(g, x, y + R * 0.1, R * 1.2, hex(C['mood-coral']), 0.18 + 0.08 * Math.sin(t * 5));
   }
   // the hull: an arc of dots underneath
@@ -145,10 +175,10 @@ export function drawMothership(g, x, y, R, t, colour, o = {}) {
     const n = R < 16 ? 20 : 40;
     for (let i = 0; i < n; i++) {
       const a = Math.PI * 0.62 + i / (n - 1) * Math.PI * 0.76;
-      g.fillStyle = i / (n - 1) < o.hull ? (o.hull < 0.3 ? C.bad : C['mood-mint']) : C.rim;
-      g.beginPath(); dotP(g, x + Math.cos(a) * R * 1.45, y + Math.sin(a) * R * 1.45, Math.max(0.8, R * 0.022)); g.fill();
+      bput(i / (n - 1) < o.hull ? (o.hull < 0.3 ? C.bad : C['mood-mint']) : C.rim, x + Math.cos(a) * R * 1.45, y + Math.sin(a) * R * 1.45, Math.max(0.8, R * 0.022));
     }
   }
+  dotsEnd(g);
   if (o.shield) drawShield(g, x, y, R, t, typeof o.shield === 'object' ? o.shield : {});
 }
 
