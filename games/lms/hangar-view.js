@@ -4,7 +4,8 @@
 // have shows dim with its dust price, two taps buy it. Opening treasures is only at your Wing's hall.
 //
 //   const hg = createHangarView({ before, team, onChange })
-//     team() -> [r, g, b] hex string of your team's colour; onChange(collection) after every change
+//     team() -> [r, g, b] hex string of your team's colour; onChange(collection) after every change;
+//     onWear(slot, id) / onBuy(id): the change itself (online the server keeps the looks: step 4b)
 //   hg.open(collection) / hg.close() / hg.isOpen / hg.tab / hg.show(tab) / hg.col
 import { LOOT, LOOT_IDS, RARITY, DUST_PRICE, wear, buyLoot, decoOf } from './treasure.js';
 import { drawMothership, drawFlagship } from './looks.js';
@@ -19,7 +20,7 @@ const TABS = ['mothership', 'flagship', 'fleet', 'wing'];
 const TAB_ICON = { mothership: 'me', flagship: 'shift', fleet: 'ships', wing: 'hall' };
 const css = (k) => `rgb(${(DECO_RGB[k] ?? [143, 186, 255]).join(',')})`;
 
-export function createHangarView({ before, team = () => C['mood-mint'], onChange = () => {}, doc = document }) {
+export function createHangarView({ before, team = () => C['mood-mint'], onChange = () => {}, onWear = () => {}, onBuy = () => {}, doc = document }) {
   const el = doc.createElement('div'); el.id = 'hangar'; el.hidden = true;
   el.innerHTML = `<div class="hg-view"><canvas class="hg-art"></canvas>
     <div class="hg-top"><i class="ti" data-ic="treasure"></i><b class="hg-dust"></b></div>
@@ -41,11 +42,11 @@ export function createHangarView({ before, team = () => C['mood-mint'], onChange
     if (!col.owned[id]) {
       if (col.dust < DUST_PRICE) { say(`${DUST_PRICE} dust buys a look you pick`); armed = null; return; }
       if (armed !== id) { armed = id; say('Tap again to buy it with dust'); fill(); return; }
-      armed = null; const r = buyLoot(col, id); say(r.ok ? '' : r.why); onChange(col); fill(); return;
+      armed = null; const r = buyLoot(col, id); say(r.ok ? '' : r.why); if (r.ok) onBuy(id); onChange(col); fill(); return;
     }
     armed = null;
     if (L.slot === 'wing') { say('In your hall\'s editor'); return; }
-    wear(col, L.slot, id); say(''); onChange(col); fill();
+    wear(col, L.slot, id); say(''); onWear(L.slot, id); onChange(col); fill();
   }
   function worn(id) { const w = col.worn[LOOT[id].slot]; return Array.isArray(w) ? w.includes(id) : w === id; }
   function fill() {

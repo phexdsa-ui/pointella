@@ -92,3 +92,8 @@ export function unpackRecipe(s) {
   r.trophies = [...t].map((c) => TROPHIES[AB.indexOf(c)]).filter(Boolean);
   return r;
 }
+
+// where a hall stands in its system (hall-site.js draws it there): beside the sun, between it and the one big planet
+// of a lonely system (choice); a mothership this near is at its heart, where treasures are analysed (step 3a, 4b)
+export const hallSpot = (g) => ({ x: g.sys.R * 0.3, y: -g.sys.R * 0.12, r: 420 * g.sys.k });
+export const nearHall = (g, x, y) => { const s = hallSpot(g); return Math.hypot(x - s.x, y - s.y) <= s.r * 1.6; };

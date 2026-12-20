@@ -261,3 +261,58 @@ test('the Wing bank through the lobby: a member gives ore, the rules take it fro
   ann.say({ t: 'cmd', name: 'giveWing', args: [100] }); run(0.3);
   assert.match(ann.last('no').why, /you have 20 ore/);
 });
+
+// step 4b (docs/lms/wings.md): the server draws what a treasure holds, keeps the looks, and others see them
+test('treasures on the server: analysed only at your hall\'s heart, taken when the time is up, looks seen by others', async () => {
+  const { packRecipe, PRESETS, cleanRecipe, hallSpot } = await import('../../games/lms/hall.js');
+  const { LOOT, RARITY } = await import('../../games/lms/treasure.js');
+  let clock = Date.UTC(2026, 11, 21, 1);
+  const lobby = createLobby({ seed: () => 5, now: () => clock });
+  const run = (s) => { for (let i = 0; i < Math.round(s * 10); i++) lobby.step(0.1); };
+  const ann = phone(lobby, 'Ann'), bob = phone(lobby, 'Bob'); run(0.5);
+  const gx = lobby.galaxy, team = gx.person(ann.token).team, place = gx.gal.halls[team][0];
+  // the phone's looks from before (4a) are taken once
+  ann.say({ t: 'treasure', do: 'adopt', looks: { owned: { 'halo-soft': 1 }, dust: 3, worn: { mothership: ['halo-soft'] } } });
+  assert.equal(ann.last('looks').looks.owned['halo-soft'], 1, 'adopted');
+  ann.say({ t: 'treasure', do: 'adopt', looks: { owned: { 'crown-gold': 1 }, dust: 99 } });
+  assert.ok(!ann.last('looks').looks.owned['crown-gold'], 'only once');
+  ann.say({ t: 'wing', do: 'found', name: 'Sky Talons', tag: 'SKYT' });
+  for (const x of [T(901), T(902)]) { gx.wings.act(x, team, 'M', { do: 'apply', id: gx.wings.of(ann.token) }); gx.wings.act(ann.token, team, 'Ann', { do: 'accept', who: x }); }
+  gx.wings.give(ann.token, 1e5);
+  ann.say({ t: 'wing', do: 'hall', recipe: packRecipe(cleanRecipe(PRESETS[Object.keys(PRESETS)[0]], { tier: 1 })) });
+  clock += 12 * 3600e3; run(0.2);
+  const m0 = () => lobby.matches.find((x) => x.seats.has(ann.token)), me = () => m0().g.P(m0().seats.get(ann.token).pid);
+  me().found = { kraken: 2 }; me().treasures = 2;
+  ann.say({ t: 'treasure', do: 'analyse', kind: 'kraken' });
+  assert.match(ann.last('no').why, /Wing's hall/, 'not at home');
+  ann.say({ t: 'cmd', name: 'jump', args: [place] }); run(0.5);
+  assert.equal(m0().sys, place);
+  me().found = { kraken: 2 }; me().treasures = 2;
+  const sp = hallSpot(m0().g); me().x = sp.x + sp.r * 5; me().y = sp.y;
+  ann.say({ t: 'treasure', do: 'analyse', kind: 'kraken' });
+  assert.match(ann.last('no').why, /heart/, 'away from the heart');
+  me().x = sp.x; me().y = sp.y;
+  ann.say({ t: 'treasure', do: 'analyse', kind: 'kraken' });
+  const a = ann.last('analyse'); assert.ok(a && LOOT[a.id], 'the server draws what it holds');
+  ann.say({ t: 'treasure', do: 'take' });
+  assert.equal(ann.last('no').why, 'Not yet', 'not before its time');
+  clock += RARITY[LOOT[a.id].rarity].s * 1000; ann.say({ t: 'treasure', do: 'take' }); run(0.3);
+  assert.equal(ann.last('looks').got, a.id, 'taken: the look is yours');
+  assert.equal(gx.looksOf(ann.token).owned[a.id] >= 1, true, 'kept by the server');
+  assert.equal(me().found.kraken, 1, 'the treasure is spent in the game (a logged command)');
+  assert.ok(ann.got.some((x) => x.t === 'chat' && x.to === 'wing' && /opened a treasure/.test(x.text)), 'the Wing hears of it');
+  ann.say({ t: 'treasure', do: 'take' });
+  assert.equal(ann.last('no').why, 'Not yet', 'once only');
+  // wearing: others in the system see it
+  bob.say({ t: 'cmd', name: 'jump', args: [place] }); run(0.5);
+  const slot = LOOT[a.id].slot === 'wing' ? 'mothership' : LOOT[a.id].slot, id = slot === LOOT[a.id].slot ? a.id : 'halo-soft';
+  ann.say({ t: 'treasure', do: 'wear', slot, id: id === a.id && slot === 'flagship' ? a.id : id });
+  run(0.2);
+  const annPid = m0().seats.get(ann.token).pid;
+  assert.ok(bob.got.some((x) => x.t === 'seat' && x.pid === annPid && x.deco), 'Bob sees what Ann wears');
+  ann.say({ t: 'treasure', do: 'buy', id: 'crown-gold' });
+  assert.match(ann.last('no').why, /dust/, 'a look for dust needs 10');
+  const copy = JSON.parse(JSON.stringify(gx.copy(lobby.matches)));
+  const g2 = createGalaxy({ seed: 1 }); g2.take(copy);
+  assert.equal(g2.looksOf(ann.token).owned[a.id] >= 1, true, 'a copy keeps the looks');
+});

@@ -98,7 +98,7 @@ function showGame() {
   for (const b of $('modePicks').children) { const on = b.dataset.mode === g.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
   if (view) { const cam = view.cam; view = createView($('map'), g, { me: ME }); Object.assign(view.cam, cam); } else view = createView($('map'), g, { me: ME });
   view.tagOf = (pid) => net?.tags?.get(pid) ?? '';   // Wing tags over motherships (docs/lms/wings.md)
-  view.decoOf = (pid) => (pid === ME ? myDeco : null);   // your treasure looks (treasure.js); others' come with step 4b
+  view.decoOf = (pid) => (pid === ME ? myDeco : net?.decos?.get(pid) ?? null);   // treasure looks (treasure.js): yours, and others' online (step 4b)
   view.hall = hallSite(net?.hall);   // a Wing hall place or the own-hall system: the hall standing there (docs/lms/wings.md step 3)
   view.field.wipe(1);
   planetOpen(-1);
@@ -1082,15 +1082,30 @@ const LOOKS_KEY = 'lms.looks';
 let looks = (() => { try { return cleanCollection(JSON.parse(localStorage.getItem(LOOKS_KEY))); } catch { return newCollection(); } })();
 let myDeco = decoOf(looks);
 const looksSaved = () => { myDeco = decoOf(looks); try { localStorage.setItem(LOOKS_KEY, JSON.stringify(looks)); } catch {} };
-const hangarView = createHangarView({ before: $('hud'), team: () => teamColor(g?.P(ME)?.team ?? 1), onChange: looksSaved });
+// online (step 4b) the server keeps them: a change goes to it, its answer (onLooks) is what counts; kept on the phone too
+const online = () => net?.sys != null;
+const hangarView = createHangarView({ before: $('hud'), team: () => teamColor(g?.P(ME)?.team ?? 1), onChange: looksSaved,
+  onWear: (slot, id) => { if (online()) conn?.treasure?.({ do: 'wear', slot, id }); }, onBuy: (id) => { if (online()) conn?.treasure?.({ do: 'buy', id }); } });
+let analysed = null;   // the server's answer to an analysis: resolves hall-view's promise
+function looksGot(m) {
+  // the first start online: a server with no looks of yours takes the ones this phone kept (step 4a) once
+  if (m.start && (!m.looks || (!Object.keys(m.looks.owned ?? {}).length && !m.looks.dust)) && (Object.keys(looks.owned).length || looks.dust)) { conn?.treasure?.({ do: 'adopt', looks }); return; }
+  if (!m.looks) return;
+  looks = cleanCollection(m.looks); looksSaved();
+  if (hangarView.isOpen) hangarView.open(looks);
+  hallView.setOwned?.(wingLooks(looks));
+}
 // your treasures by monster: in a chill game your own; the ?hall preview gets three to try (choice)
 const treasuresOf = (preview) => (preview ? { kraken: 1, watcher: 1, wyrm: 1 } : g?.mode === 'chill' ? { ...(g.P(ME)?.found ?? {}) } : {});
 function hallOpen(mine = null) {
   if (wingView.isOpen) wingView.close();
   const preview = !mine, tr = treasuresOf(preview);
   const analysing = { owned: wingLooks(looks), treasures: tr, speed: Number(q.get('analyse')) || 1,
-    onAnalyse: (kind) => { const why = !preview && analyseWhy(); return why ? { why } : rollLoot(Math.random, kind); },   // online the server draws it (step 4b)
-    onTake(kind, id) { if (!preview && g?.mode === 'chill') { const p = g.P(ME); if (p.found[kind] > 0) { p.found[kind]--; p.treasures = Math.max(0, p.treasures - 1); } } takeLoot(looks, id); looksSaved(); hallView.setOwned?.(wingLooks(looks)); } };
+    onAnalyse: (kind) => { const why = !preview && analyseWhy(); if (why) return { why };
+      if (!preview && online()) return new Promise((done) => { analysed = done; conn?.treasure?.({ do: 'analyse', kind }); });   // online the server draws it (step 4b)
+      return rollLoot(Math.random, kind); },
+    onTake(kind, id) { if (!preview && online()) { conn?.treasure?.({ do: 'take' }); return; }   // the server spends it and sends the looks
+      if (!preview && g?.mode === 'chill') { const p = g.P(ME); if (p.found[kind] > 0) { p.found[kind]--; p.treasures = Math.max(0, p.treasures - 1); } } takeLoot(looks, id); looksSaved(); hallView.setOwned?.(wingLooks(looks)); } };
   // with a Wing: its tier and level; without (?hall): a preview of every tier with every trophy to try (choice)
   const builtNow = mine?.hall && net?.sys != null ? unpackRecipe(mine.hall) : hallKept();
   hallView.open(mine ? { built: builtNow, tier: Math.max(1, mine.tier || 1), level: mine.level, ...analysing } : { built: hallKept(), tier: 4, preview: true, earned: ['banner', 'banner', 'wreck', 'wreck', 'shard', 'vault'], ...analysing });
@@ -1618,6 +1633,8 @@ function openNet() {
     // discovery: someone on your team found a system (you too): told in the Team chat, and on the map
     onBuilt(m) { builtView.take(m); },
     onWing: (st) => wingGot(st),
+    onLooks: (m) => looksGot(m),
+    onAnalysed(m) { const done = analysed; analysed = null; done?.(m.id ?? { why: m.why }); },
     onHall(n) { if (view) view.hall = hallSite(n.hall); galView?.setHalls(n.halls); },
     onWatch: (w) => watchGot(w),
     onFound(m) {

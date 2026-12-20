@@ -8,16 +8,14 @@
 //   nearHall(g, x, y)            true when a point (your mothership) is at the hall's heart: where treasures are analysed
 
 import { hallModel } from './hall-art.js';
-import { unpackRecipe } from './hall.js';
+import { unpackRecipe, hallSpot, nearHall } from './hall.js';
 import { drawStruct } from './struct-art.js';
 import { TEAMS } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
 
 const rgbOf = (hex) => { const v = parseInt(hex.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
 
-// beside the sun, between it and the one big planet of a lonely system (choice)
-export const hallSpot = (g) => ({ x: g.sys.R * 0.3, y: -g.sys.R * 0.12, r: 420 * g.sys.k });
-export const nearHall = (g, x, y) => { const s = hallSpot(g); return Math.hypot(x - s.x, y - s.y) <= s.r * 1.6; };
+export { hallSpot, nearHall };   // (in hall.js: the server checks them too)
 
 let last = null;
 export function hallSite(hall) {

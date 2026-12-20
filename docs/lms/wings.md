@@ -329,10 +329,19 @@ it came from (`p.found[kind]`); they are carried on a jump.
      fifth disc there crowds the arc); `?hall` without a Wing gives three
      treasures to try; until 4b the looks are kept on the phone
      (`lms.looks`) and the loot is drawn on the phone.
-   - **4b (next, needs step 3)**: analysing only with your mothership at
-     your Wing's hall in the galaxy, the server draws the loot and keeps
-     the looks with the person (so other players see them), Wing members in
-     the hall see the beam, Wing chat names the find.
+   - **4b (built)**: online, the `treasure` message: `analyse` only at
+     your own Wing's hall with your mothership at its heart (the server
+     checks both, `hall.js` `nearHall`), the server draws the loot and keeps
+     the job; `take` once its time is up (the server's clock), when the
+     server spends the treasure in the game (the logged command
+     `spendTreasure`, the server's alone) and keeps the look
+     (`gx.looksOf(token)`, in the galaxy copy too); Wing chat names every
+     find with its rarity (**choice**). `wear` and `buy` from the Hangar go
+     to the server too; what you wear goes to everyone in your system
+     (`deco` in the seat news, `decos` in a start), so others see your looks.
+     The looks a phone kept before (4a) are taken once, when the server has
+     none of yours (**choice**). `RULES_VERSION` 31, `VERSION` .23. Not
+     built: Wing members in the hall seeing the beam.
 5. **The event board in the Aerie** (**Phex** asked: "you think the wing
    system eould be a good place to have a central join the event view?"):
    one of the Aerie's build plates becomes a board of what's on now or soon

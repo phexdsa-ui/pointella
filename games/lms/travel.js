@@ -75,6 +75,14 @@ export function installJump(g, gal, here, explore = false) {
     g.events.push({ T: g.T, type: 'jump', pid, team: p.team, to, x: p.x, y: p.y });
     return { ok: true, to, cost, carry };
   };
+  // a treasure analysed at a Wing hall (docs/lms/wings.md step 4b): the server's command when the bar is full, so every
+  // copy of the game loses it at the same tick (not a phone's: cleanArgs refuses it)
+  g.spendTreasure = (pid, kind) => {
+    const p = g.P(pid);
+    if (!p || p.away || !(p.found?.[kind] > 0)) return { ok: false, why: 'No such treasure' };
+    p.found[kind]--; p.treasures = Math.max(0, (p.treasures ?? 0) - 1);
+    return { ok: true };
+  };
   // the Wing bank (docs/lms/wings.md step 3b): ore out of your own bank into your Wing's, which pays for the hall;
   // the server checks you are in a Wing before it plays the command, and puts the ore in the Wing bank after
   g.giveWing = (pid, n) => {

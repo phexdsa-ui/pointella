@@ -52,7 +52,7 @@ let frame = null;
 try {
   section('into the galaxy online');
   frame = document.createElement('iframe');
-  frame.src = '../games/lms.html?test&galaxy&server=ws://game.test/lms';
+  frame.src = '../games/lms.html?test&galaxy&analyse=0.01&server=ws://game.test/lms';   // analyse: quick bars (the server's clock is moved on)
   document.body.append(frame);
   await until(() => frame.contentWindow?.__lms?.galView, 15000);
   const w = frame.contentWindow, d = frame.contentDocument, $ = (id) => d.getElementById(id), q = (s) => d.querySelector(s), qa = (s) => [...d.querySelectorAll(s)];
@@ -181,16 +181,31 @@ try {
   check('…the galaxy map lists the place as yours', L.net.halls?.some(([sys, tag]) => sys === place && tag === 'SKYT'));
   check('…a calm system: no monsters', L.g.monsters.length === 0);
   // analysing a treasure: only at your hall's heart (Phex: "motherships have to teleport there to analyse them")
-  const me = L.g.P(L.ME); me.found = { kraken: 1 }; me.treasures = 1;
+  // (the same on the server's game and this phone's copy: the server checks where you are and what you hold)
+  const me = L.g.P(L.ME), sm2 = lobby.matches.find((x) => x.seats.has(token)), sme = sm2.g.P(sm2.seats.get(token).pid);
+  const both = (f) => { f(me); f(sme); };
+  both((p) => { p.found = { kraken: 1 }; p.treasures = 1; });
   L.hallOpen(L.wingView.state.mine); await until(() => L.hallView.isOpen, 1000);
   check('the OPEN tab shows the treasure', L.hallView.tab === 'open' && !!q('#hall .hl-opts .hl-tr'));
-  const spot = hallSpot(L.g); me.x = spot.x + spot.r * 4; me.y = spot.y;
+  const spot = hallSpot(L.g); both((p) => { p.x = spot.x + spot.r * 4; p.y = spot.y; });
   await tap(q('#hall .hl-opts .hl-tr')); await wait(50);
   check('away from the heart: not analysed, it says where to go', !L.hallView.job && /heart/.test(q('#hall .hl-why').textContent), q('#hall .hl-why')?.textContent);
-  me.x = spot.x; me.y = spot.y;
-  await tap(q('#hall .hl-opts .hl-tr')); await wait(50);
-  check('at the heart: the analysis starts', !!L.hallView.job);
+  both((p) => { p.x = spot.x; p.y = spot.y; });
+  await tap(q('#hall .hl-opts .hl-tr'));
+  check('at the heart: the server draws what it holds, the analysis starts', await until(() => !!L.hallView.job, 2000) && !!gx.looksOf(token));
+  const jid = L.hallView.job.id;
+  wclock += 200 * 1000;   // the server's clock past its time (the bar here runs on its own)
+  check('the bar full: the server spends the treasure and keeps the look (step 4b)', await until(() => !L.hallView.job && gx.looksOf(token).owned[jid] >= 1, 5000) && sme.found.kraken === 0, `${jid}`);
+  check('…this phone has it too, and the Wing chat says so', await until(() => L.looks.owned[jid] >= 1, 2000) && /opened a treasure/.test(q('#chat .lines.wing').textContent));
   L.hallView.close(); await wait(50);
+  // wearing it: the Hangar online sends the change, the server keeps it
+  gx.looksOf(token).owned['halo-soft'] = 1; L.net.treasure();   // one look surely to wear (the treasure may have held a hall piece)
+  await until(() => L.looks.owned['halo-soft'] === 1, 2000);
+  { const own = 'halo-soft';
+    if (own) { L.hangarView.open(L.looks); const sl = await import('../games/lms/treasure.js').then((t) => t.LOOT[own].slot); L.hangarView.show(sl); await wait(50);
+      await tap(q(`#hangar .hg-look[data-key="${own}"]`));
+      const w0 = () => gx.looksOf(token).worn[sl]; check('worn in the Hangar: the server keeps what you wear', await until(() => (Array.isArray(w0()) ? w0().includes(own) : w0() === own), 2000));
+      L.hangarView.close(); } else check('worn in the Hangar: (the treasure held a hall piece: nothing to wear)', true); }
   for (const x of extra) gx.wings.act(token, team, 'You', { do: 'kick', who: x });
   L.wingToggle(true); await wait(100);
 
