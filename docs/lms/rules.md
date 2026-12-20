@@ -173,7 +173,7 @@ while building, open to change; Phex has not confirmed these).
 - **Phex**: a third mode, "left vs right linear battles", the goal the other
   team's HQ, rift anchors taken by fleets, motherships teleport to them.
   Its rules are built (`games/lms/rift.js`, `mode: 'rift'`, RULES_VERSION 22);
-  its view too (`rift-view.js`); the Setup tab is not yet: [rift-breach.md](rift-breach.md).
+  its view (`rift-view.js`), bots and the Setup's Breach chip too (offline; online not yet): [rift-breach.md](rift-breach.md).
 
 ## Controls and screens
 

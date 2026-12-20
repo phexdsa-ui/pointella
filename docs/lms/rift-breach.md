@@ -1,10 +1,10 @@
 # Last Man Standing: Rift Breach
 
-**Status: being built (Phex: "proceed", 2026-12-20).** Step 1, the rules, is
-in (`games/lms/rift.js`, mode `'rift'` in `rules.js`, tested by
-`tests/test-lms-rift.html`); the view, the HUD's front strip, the Setup tab
-and the bots come next (below, "How it is built"). Until then the mode can't
-be picked in the game. A third mode
+**Status: playable offline (Phex: "proceed", 2026-12-20).** The rules
+(`games/lms/rift.js`), the view (`rift-view.js`, `rift-art.js`), the bots and
+the Setup's **Breach** chip are in (below, "How it is built"); still to come:
+the HUD's front strip (the round minimap shows the band for now) and online
+matches. Link: `games/lms.html?mode=rift`. A third mode
 beside Battle and Chill. Rules are marked **Phex** (Phex's words) or
 **choice** (made while planning, open: Phex has not confirmed them).
 
@@ -360,7 +360,21 @@ is not quoted is a **choice**.
    breaks into rose dots; the edge and tear colours a look:
    sand, ice, ember, crystal (`RIFT_LOOK`). Picture: the band for Mint and for
    Rose, a bridge fight, a jump: [../mocks/lms/rift-breach-view.jpg](../mocks/lms/rift-breach-view.jpg).
-3. Setup tab, links, bots (`bots.js`).
+3. **Built.** Setup tab, links, bots (`bots.js`).
+
+   As built: a **Breach** chip after Battle and Chill (text like the other two,
+   no icon yet), sizes 5, 10 and 25 a team (10 first), a line with the drawn
+   map (motherships, lanes, anchors, length, minutes) and a **New map** key
+   (a new seed, the same picks); `?mode=rift` opens it. In the game: no 2x key,
+   the top's team chips show the anchors each team holds, the round minimap
+   draws the band (mirrored for Rose) until the front strip comes, the
+   teleport hint and recharge use the jump's own time, the end screen says
+   how it was won (took the HQ, more anchors at the end, held anchors
+   longer). Bots as planned (below "Bots"), and with all their fleets at an
+   enemy's anchor. **choice**: the chip's word "Breach"; the share link of a
+   rift game is `?mode=rift` (offline) until online matches exist. Bot
+   matches mostly end on the clock with the front at the rift (a long bot run
+   on Phex's PC can tune that).
 4. Online: a match kind for the server (`server/lms/`, `sync.js` second
    number up), quick matches of 5, 10, 25.
 

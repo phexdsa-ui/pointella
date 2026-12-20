@@ -114,6 +114,7 @@ export function createBots(g, opts = {}) {
     // worn fleets out in the open go home to fill up
     for (const f of p.fleets) if (f.state === 'hold' && f.ships < RULES.cap * 0.5) g.send(p.id, [f.id], { kind: 'home' });
     let left = idle(p);
+    if (g.rift) { riftThink(p, m, left); return; }   // Rift Breach: the front, not the hunt
     if (!left.length) return;
     // a big push on a mothership now and then
     m.push -= 2;
@@ -153,6 +154,52 @@ export function createBots(g, opts = {}) {
     }
   }
 
+  // ---------- Rift Breach (rift.js; docs/lms/rift-breach.md › Bots) ----------
+  // every bot keeps to a lane; it takes the anchors it may start in its lane (nearest first), goes for one
+  // that cuts the enemy's line, answers an anchor of its team being taken, takes a lost high level one back
+  // quickly, jumps its mothership to its lane's front anchor, and once the enemy's HQ is breached sends all there
+  const RF = g.rift;
+  const ringOf = (a, k) => ({ x: a.x + Math.cos(k * 2.4) * RF.RIFT.ringR * 0.45, y: a.y + Math.sin(k * 2.4) * RF.RIFT.ringR * 0.45 });
+  const inRing = (f, a) => Math.hypot(f.x - a.x, f.y - a.y) < RF.RIFT.ringR - 30;
+  function riftThink(p, m, left) {
+    const A = RF.map.anchors, st = RF.st.anchors, t = p.team, foe = 1 - t, fwd = t === 0 ? 1 : -1;
+    if (m.lane == null) { const mates = g.players.filter((q) => q.team === t); m.lane = mates.indexOf(p) % RF.map.lanes; }
+    const mine = (a) => st[a.id].own === t;
+    // a fleet holding in the ring of an anchor that is not ours yet, or ours and contested, stays
+    left = left.filter((f) => !(f.state === 'hold' && A.some((a) => inRing(f, a) && (!mine(a) || st[a.id].contested))));
+    // the mothership: to its lane's front anchor when the recharge is up (and nothing fights at home)
+    if (!p.tpTo && g.T >= p.tpReady && !g.msUnderAttack(p.id) && !p.defeated) {
+      const front = A.filter((a) => mine(a) && !RF.cut(a.id) && !st[a.id].contested && a.lanes.includes(m.lane)).sort((a, b) => fwd * (b.x - a.x))[0];
+      if (front && Math.hypot(front.x - p.x, front.y - p.y) > 2500) {
+        for (let k = 0; k < 8; k++) { const q = { x: front.x + Math.cos(k * 0.8 + p.id) * 200, y: front.y + Math.sin(k * 0.8 + p.id) * 200 }; if (g.teleport(p.id, q.x, q.y, []).ok) break; }
+      }
+    }
+    if (!left.length) return;
+    const send = (n, x, y) => { const go = left.splice(0, n); if (go.length) g.send(p.id, go.map((f) => f.id), { kind: 'point', x, y }); };
+    // the enemy's HQ breached: everything there
+    const eh = RF.map.hq[foe];
+    if (RF.st.hq[foe].breached) { send(left.length, eh.x + (rand() - 0.5) * 300, eh.y + (rand() - 0.5) * 300); return; }
+    // ours being taken (not too far): two fleets go back
+    const lost = A.filter((a) => mine(a) && st[a.id].by === foe && Math.hypot(a.x - p.x, a.y - p.y) < 6000).sort((a, b) => d(a, p) - d(b, p))[0];
+    if (lost) { const q = ringOf(lost, p.id); send(2, q.x, q.y); }
+    // a lost anchor of level 2 or more, still in the fast retake's time
+    const back = A.find((a) => { const s = st[a.id]; return s.own === foe && s.lost?.team === t && s.lost.lv >= 2 && g.T - s.lost.T < RF.RIFT.retakeS && RF.canStart(t, a.id); });
+    if (back && left.length) { const q = ringOf(back, p.id); send(3, q.x, q.y); }
+    if (!left.length) return;
+    // the anchors it may start: in its lane first, one that cuts the enemy's line first, nearest first
+    const can = A.filter((a) => RF.canStart(t, a.id));
+    const cuts = (a) => st[a.id].own === foe && a.nb.filter((k) => st[k].own === foe).length >= 2;
+    const score = (a) => d(a, p) * (a.lanes.includes(m.lane) ? 1 : 2.2) * (cuts(a) ? 0.6 : 1) * (st[a.id].by === t ? 0.7 : 1);
+    const goal = can.sort((a, b) => score(a) - score(b))[0];
+    if (goal && rand() < 0.85 * Math.min(1.5, aggression + 0.3)) { const q = ringOf(goal, p.id); send(st[goal.id].own === foe ? left.length : Math.min(left.length, 3), q.x, q.y); }   // an enemy's: all it has
+    // the rest: help a friend's fight close by, or hold the lane's front
+    for (const f of left) {
+      const friend = g.battles.find((b) => { if (d(b, f) >= 2200) return false; const pw = inBattle.get(b.id); return !!pw && pw.has(t) && [...pw.keys()].some((x) => x !== t); });
+      if (friend) { g.send(p.id, [f.id], { kind: 'battle', id: friend.id }); continue; }
+      if (f.state === 'home' && rand() < 0.4) { const fr = A.filter((a) => mine(a) && a.lanes.includes(m.lane)).sort((a, b) => fwd * (b.x - a.x))[0]; if (fr) { const q = ringOf(fr, f.idx + p.id); g.send(p.id, [f.id], { kind: 'point', x: q.x, y: q.y }); } }
+    }
+  }
+
   return {
     step(dt) {
       for (const p of g.players) {
@@ -162,7 +209,7 @@ export function createBots(g, opts = {}) {
           mem.set(p.id, (m = { t: 0.5 + rand() * 2, tp: 1 + rand() * 4, seenHelp: 0, push: 20 + rand() * 30, helpFor: null }));
           if (g.T > 10) { m.tp = null; m.seenHelp = g.helps.at(-1)?.id ?? 0; }   // takes over a person's seat mid-game: stay there, skip old asks
         }
-        if (m.tp != null && g.T >= m.tp) { m.tp = null; teleportStart(p); }
+        if (m.tp != null && g.T >= m.tp) { m.tp = null; if (!g.rift) teleportStart(p); }   // the rift: everyone starts in their HQ section
         m.t -= dt;
         if (m.t > 0) continue;
         m.t = 1.6 + rand() * 0.8;

@@ -1,0 +1,111 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing Rift Breach play test</title>
+<!--
+  Rift Breach, step 3: playing it on the page (games/lms/ui.js, lms.html). With touches: the Setup's
+  Breach chip and its sizes (5, 10, 25 a team), the drawn map's line and New map, ?mode=rift; in the
+  game no 2x, the top shows the anchors each team holds, the minimap shows the band and a tap on it
+  moves the camera along it; a teleport only to a held anchor, with its own time; the end screen says
+  how it was won. The bots' side is in test-lms-rift.html.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 0 0 0; padding: 420px 8px 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 720px; height: 400px; border: 1px solid #345; display: block; position: fixed; top: 8px; left: 8px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+
+async function open(query) {
+  const frame = document.createElement('iframe');
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 20000;
+  while (!frame.contentWindow?.__lms?.g && performance.now() < end) await wait(10);
+  safeCapture(frame.contentWindow);
+  frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in the test'));
+  return frame;
+}
+
+try {
+  section('the Setup');
+  const fr = await open('&setup&seed=4'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+  const chip = $('modePicks').querySelector('[data-mode=rift]');
+  check('a third chip: Breach', !!chip && chip.textContent === 'Breach');
+  check('New map is hidden in Battle', getComputedStyle($('riftNew')).display === 'none');
+  await tap(chip); await wait(100);
+  check('a tap on Breach: a Rift Breach game in the Setup', L.g.mode === 'rift' && L.g.phase === 'setup' && chip.classList.contains('on'));
+  const sizes = [...$('teamPresets').children].map((b) => Number(b.dataset.n));
+  check('its sizes: 5, 10 and 25 a team, 10 picked', sizes.join() === '5,10,25' && $('teamPresets').querySelector('.on')?.dataset.n === '10', sizes.join());
+  check('two teams of 10', L.g.players.length === 20 && L.g.players.every((p) => p.team <= 1));
+  check('the line says the drawn map: motherships, lanes, anchors, minutes', /20 motherships · [34] lanes · \d+ anchors · \d+k long · 20 min/.test($('teamAbout').textContent), $('teamAbout').textContent);
+  await tap($('teamPresets').querySelector('[data-n="5"]')); await wait(100);
+  check('5 a team: 10 motherships, 15 minutes', L.g.mode === 'rift' && L.g.players.length === 10 && /10 motherships/.test($('teamAbout').textContent) && /15 min/.test($('teamAbout').textContent), $('teamAbout').textContent);
+  const map0 = JSON.stringify(L.g.rift.map.anchors.map((a) => [Math.round(a.x), Math.round(a.y)]));
+  check('New map shows in Breach', getComputedStyle($('riftNew')).display !== 'none');
+  await tap($('riftNew')); await wait(100);
+  check('New map draws another map, the same size', JSON.stringify(L.g.rift.map.anchors.map((a) => [Math.round(a.x), Math.round(a.y)])) !== map0 && L.g.players.length === 10);
+  await tap($('modePicks').querySelector('[data-mode=battle]')); await wait(100);
+  check('back to Battle: four teams, its five sizes', L.g.mode === 'battle' && [...$('teamPresets').children].length === 5 && new Set(L.g.players.map((p) => p.team)).size === 4);
+  await tap(chip); await wait(100);
+  check('Breach again keeps its size (5)', L.g.mode === 'rift' && L.g.players.length === 10);
+
+  section('playing');
+  await tap($('go')); await until(() => L.g.phase === 'play', 3000);
+  L.speed = 0;
+  const g = L.g, me = g.P(0), m = g.rift.map;
+  check('Start: the match runs, your mothership in your HQ section', g.phase === 'play' && g.rift.inHq(0, me.x, me.y));
+  check('no 2x skill', getComputedStyle($('sk-double')).display === 'none');
+  await wait(300);
+  const chips = [...$('teams').children];
+  check('the top shows two teams, each with the anchors it holds', chips.length === 2 && chips.every((c) => c.textContent === '0'), chips.map((c) => c.textContent).join());
+  g.rift.st.anchors[m.anchors[0].id].own = 0;
+  await wait(300);
+  check('…one taken: 1', $('teams').children[0].textContent === '1');
+  // the minimap: the band; a tap near its right end looks at the enemy's side
+  const mm = $('minimap').getBoundingClientRect();
+  const lit = (() => { const c = $('minimap'), x = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < x.length; i += 4) if (x[i + 3] > 0) n++; return n; })();
+  check('the minimap draws the band', lit > 100, lit);
+  await tap($('minimap'), { at: { x: mm.left + mm.width * 0.9, y: mm.top + mm.height / 2 } }); await wait(100);
+  check('a tap at its right end: the camera goes to the enemy\'s side', L.view.cam.x > m.L * 0.25, Math.round(L.view.cam.x));
+  // teleport: only to an anchor your team holds, with its own time
+  const A = m.anchors[0];
+  me.tpReady = 0;
+  L.view.cam.x = A.x; L.view.cam.y = A.y; L.view.cam.z = 0.15; await wait(100);
+  const free = m.anchors.find((a) => g.rift.st.anchors[a.id].own == null && a.ci === 1);
+  await tap($('sk-teleport')); await wait(50);
+  check('teleport: the hint says where it may go', /anchor your team holds/.test($('hintText').textContent), $('hintText').textContent);
+  let s = L.view.toScreen(free.x, free.y), fb = fr.getBoundingClientRect();
+  L.tapMap(s.x, s.y); await wait(50);
+  check('a tap on an anchor not yours: refused, with why', !me.tpTo && /only to your HQ or an anchor your team holds/.test($('hintText').textContent), $('hintText').textContent);
+  let spot = null;
+  for (let k = 0; k < 16 && !spot; k++) { const x = A.x + Math.cos(k / 16 * 6.283) * 200, y = A.y + Math.sin(k / 16 * 6.283) * 200; if (!g.inRock(x, y, 130)) spot = { x, y }; }
+  check('…and the teleport pick stays on for another tap', L.mode === 'teleport');
+  s = L.view.toScreen(spot.x, spot.y);
+  L.tapMap(s.x, s.y); await wait(50);
+  check('a tap on your anchor: the jump starts, its time in the hint', !!me.tpTo && /Teleport in (\d+) s/.test($('hintText').textContent) && Number(/Teleport in (\d+) s/.exec($('hintText').textContent)[1]) === Math.round(me.tpTo.at - g.T), $('hintText').textContent);
+  // the end: more anchors when the clock runs out, said on the end screen
+  g.T = g.gameS - 0.1; L.speed = 1;
+  await until(() => !$('end').hidden, 4000);
+  check('the end: YOU WIN, with the anchors and how', !$('end').hidden && $('endTitle').textContent === 'YOU WIN' && /1 anchors · more anchors at the end/.test($('rank').textContent), $('rank').textContent);
+  check('no errors on the page', !(w.caught ?? []).length, JSON.stringify(w.caught ?? []));
+  fr.remove();
+
+  section('the link');
+  const f2 = await open('&setup&mode=rift&seed=9');
+  await until(() => f2.contentWindow.__lms.g.mode === 'rift', 3000);
+  check('?mode=rift opens the Setup on Breach, 10 a team', f2.contentWindow.__lms.g.mode === 'rift' && f2.contentWindow.__lms.g.players.length === 20);
+  f2.remove();
+} catch (e) {
+  check(`no exception (${e.message})`, false, e.stack);
+}
+restore();
+t.done();
+</script>
