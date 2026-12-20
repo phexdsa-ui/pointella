@@ -213,6 +213,10 @@ try {
     L.closeMenu(); await wait(30);
     await tap($('cam-me'));
     check('the merc disc round your frame, with its dot icon', shown($('meMerc')) && $('meMerc').dataset.icon === 'merc');
+    await wait(250);
+    { const ds = [...$('meRing').children].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect());
+      const apart = ds.every((a, i) => ds.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+      check('…five discs now: all on screen and apart (past three on a second arc)', ds.length >= 5 && apart && ds.every((r) => r.left >= 0 && r.top >= 0 && r.right <= w.innerWidth && r.bottom <= w.innerHeight), ds.map((r) => `${r.left | 0},${r.top | 0},${r.width | 0}`).join(' ') + ` ${apart}`); }
     await tap($('meMerc')); await wait(60);
     const page = $('mercs');
     check('a tap opens the Mercs page: three crews, 3/3', shown(page) && page.querySelectorAll('.mc-row').length === 3 && page.querySelector('.mc-n').textContent === '3/3');

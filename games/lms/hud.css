@@ -475,7 +475,7 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #mercs .mc-name { flex: 1; min-width: 0; font: 400 16px/1.1 var(--font-display); color: var(--ink); }
 #mercs .mc-n { font: 400 14px/1 var(--font-display); color: var(--ink-muted); }
 #mercs .mc-rows { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; overflow: hidden auto; touch-action: pan-y; }
-#mercs .mc-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 6px 8px; min-height: 56px; box-sizing: border-box; border-radius: 14px; border: 1px solid var(--rim); background: var(--night-700); color: var(--ink); font: 500 14px/1.1 var(--font-text); }
+#mercs .mc-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 4px 8px; min-height: 52px; flex: none; box-sizing: border-box; border-radius: 14px; border: 1px solid var(--rim); background: var(--night-700); color: var(--ink); font: 500 14px/1.1 var(--font-text); }
 #mercs .mc-row.mission { border-color: var(--dot); }
 #mercs .mc-row .nm { flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #mercs .mc-chev { display: flex; gap: 3px; flex: none; }

@@ -1074,7 +1074,12 @@ function mercPlace() {
   if (!mercView.isOpen) return;
   const cams = $('cams').getBoundingClientRect(), av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
   const top = Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom) + 10, bottom = bar.height ? innerHeight - bar.top + 8 : 12;
-  mercView.place({ left: Math.round(cams.right + 8), top: Math.round(top), right: 8, bottom: Math.round(bottom) });
+  // clear of the fleets at the right and the skill discs at the bottom too (they stay usable while it is open)
+  const side = $('side').getBoundingClientRect(), sk = $('skills').getBoundingClientRect();
+  // and clear of the discs on the minimap's arc that reach down into its height
+  const arcLeft = Math.min(side.width ? side.left : innerWidth, ...[...document.querySelectorAll('#sideTop .pt-disc')].map((b) => b.getBoundingClientRect()).filter((r) => r.width && r.bottom > top).map((r) => r.left));
+  const right = innerWidth - arcLeft + 8, low = sk.height ? Math.max(bottom, innerHeight - sk.top + 8) : bottom;
+  mercView.place({ left: Math.round(cams.right + 8), top: Math.round(top), right: Math.round(right), bottom: Math.round(low) });
 }
 addEventListener('resize', mercPlace);
 function mercToggle(on = !mercView.isOpen) {
@@ -1678,7 +1683,10 @@ function openProfile() {
 }
 function placeMe() {   // the shown discs spread evenly on the arc under and right of the frame
   const shown = [...$('meRing').children].filter((b) => !b.hidden), A0 = -40, A1 = -100;   // below the name field
-  shown.forEach((b, i) => b.style.setProperty('--a', `${shown.length < 2 ? (A0 + A1) / 2 : A0 + (A1 - A0) * i / (shown.length - 1)}deg`));
+  // three fit on the arc apart; more (tester, Wing, merc) go on a second arc further out, in its middle
+  const inner = shown.slice(0, 3), outer = shown.slice(3);
+  inner.forEach((b, i) => { b.style.removeProperty('--d'); b.style.setProperty('--a', `${inner.length < 2 ? (A0 + A1) / 2 : A0 + (A1 - A0) * i / (inner.length - 1)}deg`); });
+  outer.forEach((b, i) => { b.style.setProperty('--d', 'calc(var(--av) / 2 + 168px)'); b.style.setProperty('--a', `${(A0 + A1) / 2 + (i - (outer.length - 1) / 2) * 17}deg`); });
 }
 function closeProfile(keep = true) {
   if (!meOpen()) return;
