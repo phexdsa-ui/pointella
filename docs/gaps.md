@@ -35,8 +35,10 @@ in the pull request that closes it.
   [lms/rules.md](lms/rules.md), above all what each flagship does and the
   clock scaling.
 - Last Man Standing Rift Breach ([lms/rift-breach.md](lms/rift-breach.md)): being
-  built; the rules (step 1) and the view (step 2) are in, the front strip,
-  Setup tab and bots are not, so it can't be played yet. Waiting on Phex: the cut off penalty,
+  playable offline (`?mode=rift`, the Breach chip); not built: the front strip
+  HUD, online matches (`?rift=10`), the rift icon on the chip, a tap on the
+  start end of a jump to stop it. Bots mostly stall at the rift (a long bot
+  run on Phex's PC to tune). Waiting on Phex: the cut off penalty,
   the numbers, the HQ shield rule. Not built: a travelling mothership hit at
   both ends, the half recharge after a cancelled jump. Not tried on a phone.
 - Last Man Standing server after Render: Oracle Frankfurt refused all 187 tries
@@ -142,5 +144,5 @@ in the pull request that closes it.
 - Last Man Standing galaxy core (step 4a): ancient structure costs, repair times (gate 6 h, not the plan's days) and effects are choices for Phex; no team battles, relic parts, fortresses, Heart, threat or vault yet; not tried on a phone.
 - Last Man Standing build ranges (turret, bastion, drill shown while placing) and the build ring's moving spot and ✕: not tried on a phone; the auto zoom out, the dimmer rings of your own others and a drag folding the ring with 🛠 still on are choices for Phex.
 - Icons ([icons.md](icons.md)): built in the game (116 coloured icons, in text and tabs) but not looked at on a phone yet; the map's own glyphs (bonus gems, orbs, flagship marks over fleets) still glyphs (choice).
-- Last Man Standing 🏗 built overview ([lms/built.md](lms/built.md)): step 1 built (the system you are in, offline and online; Phex: "yes" 2026-12-19), all four steps built (Repair, Defend, Take down; the sheet of your team's systems online; Watch), not on a phone or a real server yet. Upgrade waits for structures with levels. While watching, the minimap still shows your own system. In the system you are in, Mine goes by the seat, so after a system slept and woke your older structures there can show as the team's (the sheet of systems uses who built it).
+- Last Man Standing 🏗 built overview ([lms/built.md](lms/built.md)): all four steps built (Phex: "yes" 2026-12-19: Repair, Defend, Take down; the sheet of your team's systems online; Watch), not on a phone or a real server yet. Upgrade waits for structures with levels.
 - Last Man Standing galaxy system insides: star sizes, planet sizes and laps, where lairs and items go, and the thin main belt everywhere are choices for Phex; the twin suns and pulsar are drawn only (no own rules); not tried on a phone.

@@ -316,9 +316,17 @@ try {
     check('the save is plain data', JSON.stringify(JSON.parse(JSON.stringify(s))) === JSON.stringify(s) && !!s.rift);
     // a whole match with bots runs without errors
     const b = rift(11, 5), bb = createBots(b, {});
-    const t0 = performance.now();
-    for (let i = 0; i < 4400 && !b.over; i++) { b.step(0.25); bb.step(0.25); }
+    const t0 = performance.now(), seen = {}, lanes = new Set();
+    for (let i = 0; i < 4400 && !b.over; i++) {
+      b.step(0.25); bb.step(0.25);
+      for (const e of b.events) { seen[e.type] = (seen[e.type] ?? 0) + 1; if (e.type === 'anchorTaken') for (const l of b.rift.map.anchors[e.aid].lanes) lanes.add(l); }
+      b.events.length = 0;
+    }
     check('a 15 min match of 5 a team with bots runs through', b.over != null, `${Math.round(b.T)} s, ${Math.round(performance.now() - t0)} ms`);
+    check('…the bots take anchors, in every lane', (seen.anchorTaken ?? 0) >= 8 && lanes.size === b.rift.map.lanes, `${seen.anchorTaken} in lanes ${[...lanes]}`);
+    check('…both teams hold some at the end', b.rift.count(0) > 0 && b.rift.count(1) > 0);
+    check('…they jump their motherships to the front', (seen.teleport ?? 0) >= 5, seen.teleport);
+    check('…never a 2x points try that the rules refuse silently', !b.players.some((p) => p.double));
     const battle = createGame({ seed: 3 });
     check('Battle is unchanged: four teams, a round map, no rift', battle.mode === 'battle' && !battle.rift && new Set(battle.players.map((p) => p.team)).size === 4 && battle.monsters.length > 0);
   }

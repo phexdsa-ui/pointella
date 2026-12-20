@@ -41,6 +41,7 @@ import { createGalaxyView } from './galaxy-view.js';
 import { createBuiltView } from './built-view.js';
 import { createWatchView } from './watch-view.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
+import { RIFT } from './rift.js';
 
 const q = new URLSearchParams(location.search);
 // Phex 2026-12-19 (card): "Galaxy on for chill": the chill link (?chill) opens the galaxy, online with everyone
@@ -63,11 +64,15 @@ const teamAsked = q.get('team');
 let teamSize = Math.max(RULES.minTeam, Math.min(RULES.maxTeam, teamAsked === 'play' || (!TEST && !teamAsked) ? PLAY_TEAM : Number(teamAsked) || RULES.teamSize)), seedNow = 0;
 // Phex: "lets add a chill mode. just join and be there. no points. just people and (really hard)
 // monsters and treasures". Offline you are alone in it: every other seat is empty.
-let gameMode = q.get('mode') === 'chill' ? 'chill' : 'battle';
+// Rift Breach (rift.js; docs/lms/rift-breach.md): ?mode=rift opens its Setup tab
+let gameMode = q.get('mode') === 'chill' ? 'chill' : q.get('mode') === 'rift' ? 'rift' : 'battle';
 let battleSize = teamSize;   // the Setup's size for battle; chill is one world size for all
+let riftTeam = RIFT.sizes.includes(Number(teamAsked)) ? Number(teamAsked) : 10;   // Rift Breach's size: 5, 10 or 25 a team (choice)
 // more: more for createGame (the galaxy: { galaxy: { gal, here } }, so a system plays its zone offline too)
 function newGame(seed, setup = SETUP, size = teamSize, gm = gameMode, more = {}) {
-  if (gm === 'chill') size = RULES.chillTeam; else battleSize = size;
+  if (gm === 'chill') size = RULES.chillTeam;
+  else if (gm === 'rift') { size = RIFT.sizes.includes(size) ? size : riftTeam; riftTeam = size; }
+  else battleSize = size;
   seedNow = seed; teamSize = size; gameMode = gm; ME = 0;
   const players = gm === 'chill' ? defaultPlayers(size).map((p, i) => ({ ...p, bot: false, away: i !== 0 })) : undefined;
   g = createGame({ seed, setup, teamSize: size, mode: gm, players, ...more });
@@ -506,7 +511,7 @@ $('sk-teleport').addEventListener('click', () => {
   const p = g.P(ME);
   if (p.tpTo) { g.cancelTeleport(ME); hint('Teleport stopped', 1600); return; }   // tapping 🌀 while it charges stops it too
   if (g.T < p.tpReady) { hint(`Teleport ready in ${Math.ceil(p.tpReady - g.T)} s`); return; }
-  setMode('teleport', 'Tap the map: where your mothership goes. Your group comes along');
+  setMode('teleport', g.rift ? 'Tap an anchor your team holds, or your HQ section: the jump takes its time' : 'Tap the map: where your mothership goes. Your group comes along');
 });
 $('sk-shield').addEventListener('click', () => { const r = g.shield(ME); hint(r.ok ? `Shield up for ${RULES.shieldS} s: it drops when you start an attack` : `Shield: ${r.why}`, 3000); });
 // Phex: "shield breaker probably is best a click target and use on target (confirm on tap) ... the selection button is annoying":
@@ -548,7 +553,7 @@ function updateSkills() {
     b.querySelector('small').textContent = left > 0 ? Math.ceil(left) : '';
     b.style.background = left > 0 ? `conic-gradient(rgba(5,7,15,.7) ${left / total}turn, var(--night-600) 0)` : '';
   };
-  cd('sk-teleport', p.tpReady, RULES.teleportCd);
+  cd('sk-teleport', p.tpReady, g.rift ? RIFT.tpCd : RULES.teleportCd);
   cd('sk-breaker', p.breakerReady, RULES.breakerCd);
   if (p.shieldOn) { $('sk-shield').querySelector('small').textContent = Math.ceil(p.shieldUntil - g.T); $('sk-shield').style.background = ''; } else cd('sk-shield', p.shieldReady, RULES.shieldCd);
   $('sk-shield').classList.toggle('live', p.shieldOn);
@@ -576,7 +581,8 @@ function updateTop() {
   const mine = g.P(ME).team;
   const html = TEAMS.filter((t) => g.players.some((p) => p.team === t.id)).map((t) => {
     const out = g.players.filter((p) => p.team === t.id).every((p) => p.defeated);
-    return `<span class="pt-chip${t.id === mine ? ' me' : ''}${out ? ' out' : ''}" data-team="${t.id}"><span class="pt-mood" style="color:${t.color}"></span>${g.teamPoints(t.id)}</span>`;
+    // Rift Breach: the anchors each team holds, not points (choice)
+    return `<span class="pt-chip${t.id === mine ? ' me' : ''}${out && !g.rift ? ' out' : ''}" data-team="${t.id}"><span class="pt-mood" style="color:${t.color}"></span>${g.rift ? g.rift.count(t.id) : g.teamPoints(t.id)}</span>`;
   }).join(' ');
   if ($('teams').innerHTML !== html) $('teams').innerHTML = html;
   const p = g.P(ME);
@@ -689,7 +695,8 @@ function tapMap(sx, sy) {
     // Phex: "A" (the group comes along) - "its an implicit recall. delaying the teleport"
     const group = [...view.selected].filter((id) => g.F(id)?.state !== 'home');
     const r = g.teleport(ME, w.x, w.y, group);
-    hint(r.ok ? `Teleport in ${RULES.teleportDelay} s${group.length ? `, ${group.length} fleet${group.length > 1 ? 's' : ''} along` : ''}${r.cost ? `, ${r.cost} energy` : ''}. Tap it to stop` : `Teleport: ${r.why}`, r.ok ? RULES.teleportDelay * 1000 : 2600);
+    const wait = r.ok ? Math.round(r.at - g.T) : 0;   // Rift Breach: the jump's own time (rift.js tpTime)
+    hint(r.ok ? `Teleport in ${wait} s${group.length ? `, ${group.length} fleet${group.length > 1 ? 's' : ''} along` : ''}${r.cost ? `, ${r.cost} energy` : ''}. Tap it to stop` : `Teleport: ${r.why}`, r.ok ? Math.min(6, wait) * 1000 : 2600);
     if (r.ok) setMode(null);
     return;
   }
@@ -882,19 +889,40 @@ function drawTiles(t) {
 // ---------- how many a team (Phex: "player numbers per team choseable from 2 - 100 and the map size being adjusted accordingly") ----------
 function showTeamSize() {
   const m = mapFor(teamSize);
+  presets(gameMode === 'rift' ? RIFT.sizes : TEAM_PRESETS, gameMode === 'rift' ? 2 : 4);
   for (const b of $('teamPresets').children) { const on = Number(b.dataset.n) === teamSize; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
   if (gameMode === 'chill') { $('teamAbout').textContent = `One world for everybody, no player limit: seats are added as people come · map ${(m.R * 2 / 1000).toFixed(1)}k across · no clock, no points: really hard monsters and their treasures`; return; }
+  if (g.rift) {   // Rift Breach: two teams, this match's drawn map (↻ draws another)
+    const rm = g.rift.map;
+    $('teamAbout').textContent = `${teamSize * 2} motherships · ${rm.lanes} lanes · ${rm.anchors.length} anchors · ${(rm.L / 1000).toFixed(0)}k long · ${Math.round(g.gameS / 60)} min`;
+    return;
+  }
   $('teamAbout').textContent = `${teamSize * 4} motherships · map ${(m.R * 2 / 1000).toFixed(1)}k across${m.s !== 1 ? ` (×${(m.s).toFixed(1)})` : ''} · ${Math.round(m.gameS / 60)} min`;
 }
 // the player picks (Phex: "nice player number bracket blibs", then "get rid of the slider and the 2"): more dots, bigger games
 const TEAM_PRESETS = [4, 10, 25, 50, 100];
-TEAM_PRESETS.forEach((n, i) => {
-  const b = document.createElement('button');
-  b.className = 'pt-chip'; b.dataset.n = String(n); b.title = `${n} a team, ${n * 4} motherships`;
-  b.innerHTML = `<span class="blips">${'<i></i>'.repeat(2 * (i + 1))}</span>${n}`;
-  b.setAttribute('role', 'radio');
-  b.addEventListener('click', () => setTeamSize(n));
-  $('teamPresets').appendChild(b);
+// the size picks of the mode: Battle's five, Rift Breach's three (two teams)
+function presets(list, teams) {
+  const box = $('teamPresets');
+  if (box.dataset.list === list.join()) return;
+  box.dataset.list = list.join(); box.replaceChildren();
+  list.forEach((n, i) => {
+    const b = document.createElement('button');
+    b.className = 'pt-chip'; b.dataset.n = String(n); b.title = `${n} a team, ${n * teams} motherships`;
+    b.innerHTML = `<span class="blips">${'<i></i>'.repeat(2 * (i + 1))}</span>${n}`;
+    b.setAttribute('role', 'radio');
+    b.addEventListener('click', () => setTeamSize(n));
+    box.appendChild(b);
+  });
+}
+presets(TEAM_PRESETS, 4);
+// Rift Breach: another drawn map (a new seed), the same picks
+$('riftNew')?.addEventListener('click', () => {
+  const picks = g.P(ME).fleets.map((f) => [f.type, f.flag]);
+  newGame((Math.random() * 1e9) | 0, true, teamSize, 'rift');
+  g.P(ME).fleets.forEach((f, i) => { g.setType(ME, f.id, picks[i][0]); g.setFlag(ME, f.id, picks[i][1]); });
+  updateSetup(); updateTop(); updateSkills(); showTeamSize();
+  view.fit();
 });
 // Battle or Chill
 // Chill with a server: the galaxy (Phex's card, "Galaxy on for chill"); with none (offline, tests) a chill world of your own
@@ -909,7 +937,7 @@ function toGalaxy() {
 function setGameMode(gm) {
   if (gm === gameMode) return;
   const picks = g.P(ME).fleets.map((f) => [f.type, f.flag]);
-  newGame(seedNow, true, gm === 'chill' ? teamSize : battleSize, gm);
+  newGame(seedNow, true, gm === 'chill' ? teamSize : gm === 'rift' ? riftTeam : battleSize, gm);
   g.P(ME).fleets.forEach((f, i) => { g.setType(ME, f.id, picks[i][0]); g.setFlag(ME, f.id, picks[i][1]); });
   updateSetup(); updateTop(); updateSkills();
   showTeamSize();
@@ -1066,6 +1094,7 @@ function miniSize() {
 }
 // a spot on the minimap (css px from its corner) to a spot on the map
 function miniToWorld(mx, my) {
+  if (g.rift) { const b = riftBox(); return view.flip === -1 ? { x: -(mx - b.ox) / b.s, y: (my - b.oy) / b.s } : { x: (mx - b.ox) / b.s, y: (my - b.oy) / b.s }; }
   const { css } = miniSize(), r = css / 2 - 4, s = g.R / r;
   let x = (mx - css / 2) * s, y = (my - css / 2) * s;
   const d = Math.hypot(x, y);
@@ -1091,8 +1120,46 @@ export function miniShape(c, x, y, r, shape, col) {
   }
   c.closePath(); c.fill();
 }
-function drawMini(t) {
-  const { css, k } = miniSize(), c = mctx, r = css / 2 - 4, s = r / g.R, o = css / 2;
+// Rift Breach: the band in the minimap's box (css px: centre ox, oy, scale s), mirrored for Rose
+function riftBox() {
+  const { css } = miniSize(), m = g.rift.map, s = Math.min((css - 10) / m.L, (css - 10) / m.W);
+  return { s, ox: css / 2, oy: css / 2, css };
+}
+function drawRiftMini(t) {
+  const { k } = miniSize(), c = mctx, m = g.rift.map, b = riftBox(), F = view.flip ?? 1;
+  const X = (x) => (b.ox + F * x * b.s) * k, Y = (y) => (b.oy + y * b.s) * k;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, mini.width, mini.height);
+  const dot = (x, y, rad, col, a = 1) => { c.globalAlpha = a; c.fillStyle = col; c.beginPath(); c.arc(x, y, rad * k, 0, 7); c.fill(); };
+  c.globalAlpha = 0.9; c.fillStyle = MC['night-800']; c.fillRect((b.ox - m.L / 2 * b.s) * k, (b.oy - m.W / 2 * b.s) * k, m.L * b.s * k, m.W * b.s * k);
+  for (let i = 0; i <= 40; i++) { const x = -m.L / 2 + i / 40 * m.L; dot(X(x), Y(-m.W / 2), 0.7, MC['rim-strong'], 0.8); dot(X(x), Y(m.W / 2), 0.7, MC['rim-strong'], 0.8); }
+  for (let i = 0; i <= 12; i++) { const y = -m.W / 2 + i / 12 * m.W; dot(X(0), Y(y), 0.8, MC['mood-lilac'], 0.7); }
+  // the HQs and the anchors in their holders' colours, bigger with their level
+  for (const h of m.hq) miniShape(c, X(h.x), Y(h.y), 3 * k, 'hex', teamColor(h.team));
+  for (const a of m.anchors) {
+    const s = g.rift.st.anchors[a.id], col = s.own == null ? MC['ink-muted'] : teamColor(s.own);
+    dot(X(a.x), Y(a.y), 1.4 + g.rift.level(a.id) * 0.5, col, g.rift.cut(a.id) ? 0.5 : 1);
+    if (s.by != null) dot(X(a.x), Y(a.y), 3.2 + Math.sin(t * 6), teamColor(s.by), 0.35);
+  }
+  const me0 = g.P(ME);
+  for (const p of g.players) {
+    if (p.id === ME || p.defeated) continue;
+    if (p.team === me0.team) dot(X(p.x), Y(p.y), 1.1, teamColor(p.team), 0.9);
+    else miniShape(c, X(p.x), Y(p.y), 1.6 * k, 'tri', teamColor(p.team));
+  }
+  for (const f of g.fleets) if (f.owner === ME && f.state !== 'home' && f.ships > 0) dot(X(f.x), Y(f.y), 1, MC.dot, 0.9);
+  c.shadowColor = MC.dot; c.shadowBlur = 6 * k; dot(X(me0.x), Y(me0.y), 2.4, MC.dot, 1); c.shadowBlur = 0;
+  const a0 = view.toWorld(0, 0), a1 = view.toWorld(view.size.W, view.size.H);
+  const x0 = Math.max(Math.min(X(a0.x), X(a1.x)), 0), x1 = Math.min(Math.max(X(a0.x), X(a1.x)), mini.width), y0 = Math.max(Y(a0.y), 0), y1 = Math.min(Y(a1.y), mini.height);
+  for (let x = x0; x <= x1; x += 4 * k) { dot(x, y0, 0.6, MC.ink, 0.8); dot(x, y1, 0.6, MC.ink, 0.8); }
+  for (let y = y0; y <= y1; y += 4 * k) { dot(x0, y, 0.6, MC.ink, 0.8); dot(x1, y, 0.6, MC.ink, 0.8); }
+  c.globalAlpha = 1;
+}
+// G, me, v: another game while watching (👁, watch-v.js): its system, its camera, no "you"
+let miniGame = null;   // for the tests: the game the minimap drew last
+function drawMini(t, G = g, me = ME, v = view) {
+  const watching = G !== g; miniGame = G;
+  if (G.rift && !watching) { drawRiftMini(t); return; }   // Rift Breach: the band
+  const { css, k } = miniSize(), c = mctx, r = css / 2 - 4, s = r / G.R, o = css / 2;
   const X = (x) => (o + x * s) * k, Y = (y) => (o + y * s) * k;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, mini.width, mini.height);
@@ -1105,36 +1172,33 @@ function drawMini(t) {
   // solid colors and symbols for enemies": no rings, no far fights or monsters; your team as
   // round dots, every enemy mothership a solid shape of its team (bigger when near you).
   const ring = (x, y, rr, n, col, a, sz = 0.6) => { for (let i = 0; i < n; i++) { const q = i / n * 6.283; dot(x + Math.cos(q) * rr * k, y + Math.sin(q) * rr * k, sz, col, a); } };
-  const me0 = g.P(ME), NEAR = Math.max(3000, g.R * 0.25), near = (o) => Math.hypot(o.x - me0.x, o.y - me0.y) < NEAR;
-  const ours = (pid) => g.P(pid).team === me0.team;
+  const me0 = G.P(me), NEAR = Math.max(3000, G.R * 0.25), near = (o) => Math.hypot(o.x - me0.x, o.y - me0.y) < NEAR;
+  const ours = (pid) => G.P(pid).team === me0.team;
   // fights your team is in: a red pulse
-  for (const b of g.battles) {
-    if (!((b.ms != null && ours(b.ms)) || g.fleets.some((f) => f.battle === b.id && ours(f.owner)))) continue;
+  for (const b of G.battles) {
+    if (!((b.ms != null && ours(b.ms)) || G.fleets.some((f) => f.battle === b.id && ours(f.owner)))) continue;
     ring(X(b.x), Y(b.y), 2.6 + 0.6 * Math.sin(t * 6), 6, MC.bad, 0.9, 0.7);
   }
   // monsters near you: a little star in their colour
-  for (const m of g.monsters) if (m.alive && near(m)) miniShape(c, X(m.x), Y(m.y), 2.2 * k, 'star', MONSTER_COLOUR[m.kind]);
-  for (const p of g.pirates ?? []) miniShape(c, X(p.x), Y(p.y), 1.8 * k, 'diamond', BRAND.color['mood-rose']);   // pirates, wherever they are
+  for (const m of G.monsters) if (m.alive && near(m)) miniShape(c, X(m.x), Y(m.y), 2.2 * k, 'star', MONSTER_COLOUR[m.kind]);
+  for (const p of G.pirates ?? []) miniShape(c, X(p.x), Y(p.y), 1.8 * k, 'diamond', BRAND.color['mood-rose']);   // pirates, wherever they are
   // motherships: teammates round, enemies a solid shape of their team
-  const big = g.players.length > 60;
-  for (const p of g.players) {
-    if (p.id === ME || p.defeated || p.away) continue;
+  const big = G.players.length > 60;
+  for (const p of G.players) {
+    if ((p.id === me && !watching) || p.defeated || p.away) continue;
     const col = teamColor(p.team);
     if (ours(p.id)) dot(X(p.x), Y(p.y), big ? 1.3 : 1.8, col, 0.95);
     else miniShape(c, X(p.x), Y(p.y), (near(p) ? 2.6 : big ? 1.5 : 1.9) * k, ENEMY_SHAPE[p.team % ENEMY_SHAPE.length], col);
   }
   // your fleets out on the map
-  for (const f of g.fleets) if (f.owner === ME && f.state !== 'home' && f.ships > 0) dot(X(f.x), Y(f.y), 1.3, MC.dot, 0.9);
+  for (const f of G.fleets) if (f.owner === me && f.state !== 'home' && f.ships > 0) dot(X(f.x), Y(f.y), 1.3, MC.dot, 0.9);
   // the team's last ask
-  const team = g.P(ME).team, h = [...g.helps].reverse().find((x) => x.team === team);
+  const team = G.P(me).team, h = [...G.helps].reverse().find((x) => x.team === team);
   if (h) ring(X(h.x), Y(h.y), 4 + Math.sin(t * 4), 8, MC['mood-amber'], 0.9, 0.8);
   // you
-  const me = g.P(ME);
-  c.shadowColor = MC.dot; c.shadowBlur = 6 * k;
-  dot(X(me.x), Y(me.y), 3, MC.dot, 1);
-  c.shadowBlur = 0;
+  if (!watching) { const you = G.P(me); c.shadowColor = MC.dot; c.shadowBlur = 6 * k; dot(X(you.x), Y(you.y), 3, MC.dot, 1); c.shadowBlur = 0; }
   // the camera's view, a box of dots
-  const a = view.toWorld(0, 0), b = view.toWorld(view.size.W, view.size.H);
+  const a = v.toWorld(0, 0), b = v.toWorld(v.size.W, v.size.H);
   const x0 = Math.max(X(a.x), 0), y0 = Math.max(Y(a.y), 0), x1 = Math.min(X(b.x), mini.width), y1 = Math.min(Y(b.y), mini.height);
   if (x1 - x0 < mini.width * 0.95 || y1 - y0 < mini.height * 0.95) {
     const step = 4 * k;
@@ -1200,7 +1264,10 @@ function showEnd() {
   const mine = g.P(ME).team;
   $('againSay').textContent = '';
   $('endTitle').textContent = o.winner === mine ? 'YOU WIN' : 'GAME OVER';
-  $('rank').innerHTML = o.rank.map((r, i) => `<div class="pt-row"><span class="pt-mood" style="color:${TEAMS[r.team].color}"></span><div class="txt"><b>${i + 1}. ${TEAMS[r.team].name}${r.team === mine ? ' (you)' : ''}</b><span>${r.points} points${r.alive ? '' : ' · down'}</span></div></div>`).join('');
+  // Rift Breach: how it ended and the anchors each team held (choice)
+  const RIFT_WHY = { hq: 'took the HQ', time: 'more anchors at the end', held: 'held anchors longer' };
+  const line = (r) => (g.rift ? `${r.anchors} anchors${r.team === o.winner ? ` · ${RIFT_WHY[o.why] ?? ''}` : ''}` : `${r.points} points${r.alive ? '' : ' · down'}`);
+  $('rank').innerHTML = o.rank.map((r, i) => `<div class="pt-row"><span class="pt-mood" style="color:${TEAMS[r.team].color}"></span><div class="txt"><b>${i + 1}. ${TEAMS[r.team].name}${r.team === mine ? ' (you)' : ''}</b><span>${line(r)}</span></div></div>`).join('');
   $('end').hidden = false;
 }
 let lastT = 0, sideT = 0, ended = false;
@@ -1248,7 +1315,7 @@ function loop(now) {
   // drawn every frame were too much for the phone (Phex's recording of the galaxy); the minimap is hidden there
   if (galView?.isOpen) { g.events.length = 0; }
   else if (builtView.isOpen) { g.events.length = 0; drawMini(now / 1000); builtView.tick(now / 1000); }   // 🏗 covers the map (built-view.js)
-  else if (watchView.isOn) { g.events.length = 0; drawMini(now / 1000); net?.stepWatch?.(); watchView.frame(dt); }   // 👁 another system over the map (watch-view.js)
+  else if (watchView.isOn) { g.events.length = 0; net?.stepWatch?.(); watchView.frame(dt); if (net?.watched) drawMini(now / 1000, net.watched.g, watchView.me, watchView.view); }   // 👁 another system over the map (watch-view.js)
   else {
     drawBetween(() => {
       view.frame(dt);
@@ -1471,7 +1538,7 @@ export const shareLink = (chillOn = g.mode === 'chill') => {
   // in the app the page is a local copy nobody else can open: share the released page instead
   const u = new URL(/^https?:$/.test(location.protocol) && !/appassets/.test(location.host) ? location.href : PUBLIC_PAGE), keep = ['dev', 'server'];
   for (const k of [...u.searchParams.keys()]) if (!keep.includes(k)) u.searchParams.delete(k);
-  if (chillOn) u.searchParams.set('chill', ''); else u.searchParams.set('match', String(matchSize(teamSize)));
+  if (chillOn) u.searchParams.set('chill', ''); else if (g.mode === 'rift') u.searchParams.set('mode', 'rift'); else u.searchParams.set('match', String(matchSize(teamSize)));
   u.hash = '';
   return u.href.replace(/chill=(&|$)/, 'chill$1');
 };
@@ -1601,7 +1668,7 @@ $('again').addEventListener('click', () => {
 
 showNet();
 showTypes();
-newGame(TEST ? 7 : Number(q.get('seed')) || ((Math.random() * 1e9) | 0));
+newGame(TEST ? 7 : Number(q.get('seed')) || ((Math.random() * 1e9) | 0), SETUP, gameMode === 'rift' ? riftTeam : teamSize);
 // the shared link: online, into the chill world once the server answers; with no server, a chill world of your own
 if (autoChill) {
   if (SERVER) { $('netSay').textContent = 'Connecting to the chill world…'; setTimeout(() => showTab('online'), 400); }   // a moment for a test page to put its made-up socket in
@@ -1687,7 +1754,7 @@ if (q.has('galaxy')) {
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, watchView,
+  window.__lms = { gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, watchView, get miniGame() { return miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

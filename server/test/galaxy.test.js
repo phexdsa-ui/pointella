@@ -482,4 +482,36 @@ test('battles: a mothership beaten by another team goes home whole and scores 5 
   const home = lobby.matches.find((x) => x.sys === bob.sys);
   assert.equal(home.g.P(bob.pid).defeated, false, 'whole again');
   assert.equal(lobby.galaxy.warOf().war[a.team], 5, 'Ann\'s team: 5 war points');
+
+test('a woken system gives each person back the seat that built their structures (the 🏗 page\'s Mine, Take down)', () => {
+  const lobby = createLobby({ seed: () => 5 });
+  const ann = phone(lobby);
+  run(lobby, 1);
+  const m = lobby.matches[0], team = m.g.P(ann.pid).team, sys = ann.sys;
+  const bobToken = 'b'.repeat(32);
+  lobby.galaxy.people.set(bobToken, { team, sys, carry: null });
+  const bob = phone(lobby, { name: 'Bob', token: bobToken });
+  run(lobby, 1);
+  assert.equal(m.g.P(bob.pid).team, team, 'same team');
+  const a = ann.pid, b = bob.pid;
+  assert.ok(a < b, 'Ann has the first seat');
+  for (const [ph, kind] of [[ann, 'solar'], [bob, 'turret']]) { const p = m.g.P(ph.pid); p.ore = 900; p.ice = 300; ph.say({ t: 'cmd', name: 'build', args: [kind, ...spotFor(m.g, p, kind)] }); run(lobby, 1); }
+  run(lobby, 120);
+  const ownerOf = (g, kind) => g.structs.find((x) => x.kind === kind && x.team === team)?.owner;
+  assert.equal(ownerOf(m.g, 'turret'), b);
+  ann.close(); bob.close();
+  run(lobby, CHILL_DROP_S + EMPTY_S + 2);
+  assert.ok(!lobby.matches.some((x) => x.sys === sys), 'asleep');
+  // Bob comes back first: his own seat, not Ann's (the first free one)
+  const bob2 = phone(lobby, { name: 'Bob', token: bobToken });
+  run(lobby, 1);
+  const w = lobby.matches.find((x) => x.sys === sys);
+  assert.equal(bob2.pid, ownerOf(w.g, 'turret'), 'Bob\'s turret is his again');
+  const ann2 = phone(lobby, { token: ann.token });
+  run(lobby, 1);
+  assert.equal(ann2.pid, ownerOf(w.g, 'solar'), 'Ann\'s solar array is hers again');
+  const t = w.g.structs.find((x) => x.kind === 'turret');
+  bob2.say({ t: 'cmd', name: 'takeDown', args: [t.id] });
+  run(lobby, 0.3);
+  assert.ok(!w.g.structs.includes(t), 'so he may take it down');
 });

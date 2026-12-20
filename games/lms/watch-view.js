@@ -17,7 +17,7 @@ export function createWatchView({ before, onClose = () => {}, doc = document }) 
   dotIcons(el);
   const $ = (s) => el.querySelector(s), canvas = $('.wv-map');
   for (const ev of ['pointerdown', 'pointerup', 'wheel', 'click']) el.addEventListener(ev, (e) => e.stopPropagation());
-  let view = null, w = null, drag = null;
+  let view = null, w = null, drag = null, me = 0;
   $('.wv-close').addEventListener('click', () => onClose());
   canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture?.(e.pointerId); });
   canvas.addEventListener('pointermove', (e) => { if (!drag || !view) return; view.cam.x -= (e.clientX - drag.x) / view.cam.z; view.cam.y -= (e.clientY - drag.y) / view.cam.z; drag = { x: e.clientX, y: e.clientY }; });
@@ -28,11 +28,12 @@ export function createWatchView({ before, onClose = () => {}, doc = document }) 
     get isOn() { return !!w; },
     get view() { return view; },
     get watched() { return w; },
+    get me() { return me; },   // the seat it is drawn as (the minimap too)
     start(watched, { name = '', team = 0, x = 0, y = 0 } = {}) {
       w = watched; el.hidden = false; doc.body.dataset.watch = '';
       $('.wv-name').textContent = name;
       // drawn as one of your team's away seats there: your team's colours, no fleet of its own (choice)
-      const me = watched.g.players.find((p) => p.team === team)?.id ?? 0;
+      me = watched.g.players.find((p) => p.team === team)?.id ?? 0;
       view = createView(canvas, watched.g, { me });
       view.resize();
       view.cam.x = x; view.cam.y = y; view.cam.z = Math.min(view.size.W, view.size.H) / 900;
