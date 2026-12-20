@@ -142,6 +142,24 @@ try {
   check('a fleet selected: a tap on the planet aims, no card', !L.planetCard.isOpen && !!L.view.aim, String(!!L.view.aim));
   L.view.selected.clear();
 
+  section('drawing the map under the card, not under the 🏗 page');
+  {
+    // counts view.frame calls against drawn frames (the loop's chain was split once: the map froze a frame
+    // 4 times a second under the card, and was drawn under the full-screen 🏗 page)
+    const frames = (n) => new Promise((ok) => { let k = 0; const f = () => (++k < n ? win.requestAnimationFrame(f) : ok()); win.requestAnimationFrame(f); });
+    const drawsIn = async (n) => { const v = L.view, own = v.frame; let c = 0; v.frame = (dt) => { c++; own(dt); }; await frames(n); v.frame = own; return c; };
+    look(k); await wait(300); await tapBody(k);
+    const c = await drawsIn(61);
+    check('the card open: the map is drawn every frame (no frame skipped for the card\'s numbers)', L.planetCard.isOpen && c >= 59, `${c} of 60`);
+    L.planetOpen(-1);
+    L.builtToggle(true); await wait(300);
+    const b = await drawsIn(31);
+    check('the 🏗 page open: the map under it is not drawn', L.builtView.isOpen && b === 0, `${b} of 30`);
+    L.builtToggle(false); await wait(300);
+    const back = await drawsIn(31);
+    check('…and drawn again once it shuts', back >= 29, `${back} of 30`);
+  }
+
   section('on its side');
   frame.style.width = '900px'; frame.style.height = '420px';
   await until(() => win.innerWidth === 900, 2000); await wait(300);
