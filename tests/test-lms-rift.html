@@ -250,6 +250,30 @@ try {
     check('2x points is not in Rift Breach', !g.double(0).ok);
   }
 
+  section('where a teleport goes (g.tpSpot)');
+  {
+    const g = rift(6), me = g.P(0), mate = g.players.find((p) => p.team === 0 && p.id !== 0), A = g.rift.map.anchors.find((a) => a.ci === 1);
+    g.begin(); g.rift.st.anchors[A.id].own = 0;
+    let r = g.tpSpot(0, me.x + 400, me.y);
+    check('a free spot is itself', r.x === me.x + 400 && r.y === me.y && !r.moved);
+    mate.x = A.x; mate.y = A.y;
+    r = g.tpSpot(0, A.x, A.y, { wait: true });
+    check('an anchor\'s middle taken by a teammate: the nearest free spot in its ring, with the jump\'s seconds', r.moved && Math.hypot(r.x - A.x, r.y - A.y) < RIFT.ringR && Math.hypot(r.x - mate.x, r.y - mate.y) >= 260 && r.wait > 5 && g.teleport(0, r.x, r.y).ok, JSON.stringify(r));
+    g.cancelTeleport(0); me.tpReady = 0;
+    r = g.tpSpot(0, A.x + RIFT.ringR + 300, A.y);
+    check('outside the ring with no reach: refused with why', r.why === 'only to your HQ or an anchor your team holds');
+    r = g.tpSpot(0, A.x + RIFT.ringR + 300, A.y, { reach: 400 });
+    check('with reach (a zoomed out tap): the anchor\'s ring', !r.why && Math.hypot(r.x - A.x, r.y - A.y) < RIFT.ringR, JSON.stringify(r));
+    const B = g.rift.map.anchors.find((a) => a.ci === 3);
+    check('an anchor not yours stays refused, reach or not', g.tpSpot(0, B.x, B.y, { reach: 400 }).why === 'only to your HQ or an anchor your team holds');
+    for (const q of g.players.filter((p) => p.team === 0 && p.id !== 0)) { q.x = me.x + 300; q.y = me.y; }
+    r = g.tpSpot(0, me.x + 300, me.y);
+    check('in the HQ section on top of a crowd: a free spot near it', !r.why && r.moved && g.rift.inHq(0, r.x, r.y) && Math.hypot(r.x - me.x - 300, r.y - me.y) < 800, JSON.stringify(r));
+    const was = JSON.stringify(g.save());
+    g.tpSpot(0, A.x, A.y, { wait: true }); g.tpSpot(0, me.x + 300, me.y);
+    check('it only reads: no g.rand, the game the same after', JSON.stringify(g.save()) === was);
+  }
+
   section('the HQ and the end');
   {
     const g = rift(3, 10), m = g.rift.map, rose = g.players.filter((p) => p.team === 1);
