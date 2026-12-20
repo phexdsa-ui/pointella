@@ -109,8 +109,9 @@ One WebSocket per phone, JSON messages at first. The server is the only truth; t
 
 ## Lobby, matchmaking and teams
 
-A match always has 4 teams and a size picked from the same quick picks the setup tab already has (4, 10, 25 or 50 a team, in one row; Phex dropped 2 from the picks, and 100 a team is more motherships than the server takes). The lobby fills a match with people, then starts it on a timer and fills the rest with bots.
+A battle always has 4 teams and a size picked from the same quick picks the setup tab already has (4, 10, 25 or 50 a team, in one row; Phex dropped 2 from the picks, and 100 a team is more motherships than the server takes). The lobby fills a match with people, then starts it on a timer and fills the rest with bots.
 
+- **Rift Breach.** The Online tab's Game row picks Battle or Breach; a Breach has 2 teams of 5, 10 or 25 ([rift-breach.md](rift-breach.md), step 4).
 - **Online tab.** A new tab beside setup, play, help and guide: "Quick match", "Play with friends" (a 4-letter party code), and the list of open matches with their size and how many people are in.
 - **Queue.** The first person to queue for a size opens a match. It starts when every seat is a person, or 60 s after the first person joined, whichever comes first.
 - **Teams.** People are spread so every team has the same number of humans, give or take one. A party stays on one team. Bots take the rest of each team.

@@ -66,9 +66,10 @@ let teamSize = Math.max(RULES.minTeam, Math.min(RULES.maxTeam, teamAsked === 'pl
 // Phex: "lets add a chill mode. just join and be there. no points. just people and (really hard)
 // monsters and treasures". Offline you are alone in it: every other seat is empty.
 // Rift Breach (rift.js; docs/lms/rift-breach.md): ?mode=rift opens its Setup tab
-let gameMode = q.get('mode') === 'chill' ? 'chill' : q.get('mode') === 'rift' ? 'rift' : 'battle';
+// ?rift=10: a Rift Breach quick match online (below), offline the Setup on Breach at that size
+let gameMode = q.get('mode') === 'chill' ? 'chill' : q.get('mode') === 'rift' || (q.has('rift') && !q.has('chill') && !q.has('match')) ? 'rift' : 'battle';
 let battleSize = teamSize;   // the Setup's size for battle; chill is one world size for all
-let riftTeam = RIFT.sizes.includes(Number(teamAsked)) ? Number(teamAsked) : 10;   // Rift Breach's size: 5, 10 or 25 a team (choice)
+let riftTeam = RIFT.sizes.includes(Number(q.get('rift'))) ? Number(q.get('rift')) : RIFT.sizes.includes(Number(teamAsked)) ? Number(teamAsked) : 10;   // Rift Breach's size: 5, 10 or 25 a team (choice)
 // more: more for createGame (the galaxy: { galaxy: { gal, here } }, so a system plays its zone offline too)
 function newGame(seed, setup = SETUP, size = teamSize, gm = gameMode, more = {}) {
   if (gm === 'chill') size = RULES.chillTeam;
@@ -1450,7 +1451,7 @@ function openNet() {
       if (autoGalaxy && !net && typeof conn?.galaxy === 'function') { autoGalaxy = false; conn.galaxy(netName()); hint('Into the galaxy…', 3000); return; }
       if (autoChill && !net && typeof conn?.chill === 'function') { autoChill = false; conn.chill(netName()); $('netSay').textContent = 'Into the chill world…'; return; }
       // the shared match link (?match=25): straight into a quick match of that size
-      if (autoMatch && !net) { netSize = autoMatch; showSizes(); conn.quick(netName(), autoMatch); autoMatch = 0; $('netSay').textContent = `Finding a match of ${netSize} a team…`; return; }
+      if (autoMatch && !net) { netMode = autoMode; netSize = autoMatch; showSizes(); conn.quick(netName(), autoMatch, netMode); autoMatch = 0; $('netSay').textContent = `Finding ${netMode === 'rift' ? 'a Rift Breach match' : 'a match'} of ${netSize} a team…`; return; }
       $('netChillN').textContent = Number.isFinite(chill) ? `· ${chill} ${chill === 1 ? 'person' : 'people'} there` : '';
       if (net) { leaveMatch(); if (!left) netSay('That match is gone'); }
       else if (/^Connecting|^Can't reach/.test($('netSay').textContent)) $('netSay').textContent = '';
@@ -1511,7 +1512,7 @@ function showMatches(list) {
     const b = document.createElement('button');
     b.className = 'pt-row'; b.dataset.id = m.id;
     const txt = document.createElement('div'); txt.className = 'txt';
-    const name = document.createElement('b'); name.textContent = `${m.size} a team`;
+    const name = document.createElement('b'); name.textContent = m.mode === 'rift' ? `Breach · ${m.size} a team` : `${m.size} a team`;
     const about = document.createElement('span');
     about.textContent = `${m.people} ${m.people === 1 ? 'person' : 'people'} in · ${m.min === null ? 'starts soon' : `running for ${m.min} min`}`;
     txt.append(name, about); b.append(txt);
@@ -1520,18 +1521,29 @@ function showMatches(list) {
   }));
   $('netNone').hidden = list.length > 0;
 }
-// the same picks as the Setup's, in one row; not 100: more motherships than the server takes
-for (const n of TEAM_PRESETS.filter((n) => n < 100)) {
-  const b = document.createElement('button');
-  b.className = 'pt-chip'; b.dataset.n = String(n); b.textContent = n;
-  b.addEventListener('click', () => { netSize = n; showSizes(); });
-  $('netSizes').append(b);
+// Battle or Breach (Rift Breach: two teams of 5, 10 or 25), then the same sizes as the Setup's, in one row;
+// not 100: more motherships than the server takes
+let netMode = 'battle';
+for (const b of $('netModes').children) b.addEventListener('click', () => { netMode = b.dataset.mode; showSizes(); });
+function showSizes() {
+  for (const b of $('netModes').children) { const on = b.dataset.mode === netMode; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
+  const sizes = netMode === 'rift' ? RIFT.sizes : TEAM_PRESETS.filter((n) => n < 100);
+  if (!sizes.includes(netSize)) netSize = netMode === 'rift' ? riftTeam : sizes.includes(PLAY_TEAM) ? PLAY_TEAM : sizes[0];
+  if ($('netSizes').dataset.mode !== netMode) {
+    $('netSizes').dataset.mode = netMode;
+    $('netSizes').replaceChildren(...sizes.map((n) => {
+      const b = document.createElement('button');
+      b.className = 'pt-chip'; b.dataset.n = String(n); b.textContent = n;
+      b.addEventListener('click', () => { netSize = n; showSizes(); });
+      return b;
+    }));
+  }
+  for (const b of $('netSizes').children) b.classList.toggle('on', Number(b.dataset.n) === netSize);
 }
-function showSizes() { for (const b of $('netSizes').children) b.classList.toggle('on', Number(b.dataset.n) === netSize); }
 showSizes();
-$('netQuick').addEventListener('click', () => conn?.quick(netName(), netSize));
+$('netQuick').addEventListener('click', () => conn?.quick(netName(), netSize, netMode));
 $('netChill').addEventListener('click', () => (galaxy ? conn?.galaxy?.(netName()) : toGalaxy()));   // the chill world is the galaxy now
-$('netMake').addEventListener('click', () => conn?.make(netName(), netSize));
+$('netMake').addEventListener('click', () => conn?.make(netName(), netSize, netMode));
 const joinCode = () => { const code = $('netCode').value.trim(); if (code.length === 4) conn?.join(netName(), { code }); else netSay('A room code has 4 letters'); };
 $('netJoin').addEventListener('click', joinCode);
 $('netCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinCode(); });
@@ -1549,14 +1561,16 @@ let autoGalaxy = false;   // ?galaxy with a server (below)
 // the Setup at that size. A bare ?match, or a size the server doesn't take, is 25 (choice).
 const NET_SIZES = TEAM_PRESETS.filter((n) => n < 100);
 const matchSize = (n) => (NET_SIZES.includes(Number(n)) ? Number(n) : PLAY_TEAM);
-let autoMatch = !autoChill && q.has('match') ? matchSize(q.get('match')) : 0;
+// ?rift=10 (or 5, 25): a Rift Breach quick match of that size the same way; another size is 10 (choice)
+const autoMode = !autoChill && !q.has('match') && q.has('rift') ? 'rift' : 'battle';
+let autoMatch = autoChill ? 0 : q.has('match') ? matchSize(q.get('match')) : autoMode === 'rift' ? riftTeam : 0;
 const PUBLIC_PAGE = 'https://phexdsa-ui.github.io/pointella/lms/';   // the released game (docs/lms-render.md)
 // the 👤 card's link: into the chill world from chill, into a match of your size from a battle
 export const shareLink = (chillOn = g.mode === 'chill') => {
   // in the app the page is a local copy nobody else can open: share the released page instead
   const u = new URL(/^https?:$/.test(location.protocol) && !/appassets/.test(location.host) ? location.href : PUBLIC_PAGE), keep = ['dev', 'server'];
   for (const k of [...u.searchParams.keys()]) if (!keep.includes(k)) u.searchParams.delete(k);
-  if (chillOn) u.searchParams.set('chill', ''); else if (g.mode === 'rift') u.searchParams.set('mode', 'rift'); else u.searchParams.set('match', String(matchSize(teamSize)));
+  if (chillOn) u.searchParams.set('chill', ''); else if (g.mode === 'rift') u.searchParams.set('rift', String(RIFT.sizes.includes(g.teamSize) ? g.teamSize : 10)); else u.searchParams.set('match', String(matchSize(teamSize)));
   u.hash = '';
   return u.href.replace(/chill=(&|$)/, 'chill$1');
 };
@@ -1570,7 +1584,7 @@ function openProfile() {
   $('meName').value = g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.P(ME).name : $('netName').value;
   const sh = $('meShare');
   sh.dataset.link = shareLink();
-  sh.title = g.mode === 'chill' ? 'Share the link: friends come straight into the chill world' : `Share the link: friends come straight into an online match of ${matchSize(teamSize)} a team`;
+  sh.title = g.mode === 'chill' ? 'Share the link: friends come straight into the chill world' : g.mode === 'rift' ? `Share the link: friends come straight into a Rift Breach match of ${g.teamSize} a team` : `Share the link: friends come straight into an online match of ${matchSize(teamSize)} a team`;
   sh.hidden = !SERVER && !TEST;   // a link into the chill world needs the server, but tests see it too
   $('meRing').hidden = false; $('meName').hidden = false; $('avatar').classList.add('edit');
   placeMe();
@@ -1635,7 +1649,7 @@ $('meName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.prev
 $('meShare').addEventListener('click', async () => {
   const url = shareLink(); $('meShare').dataset.link = url;
   try {
-    if (navigator.share) { await navigator.share({ title: g.mode === 'chill' ? 'Last Man Standing: the chill world' : `Last Man Standing: ${matchSize(teamSize)} a team`, url }); return; }
+    if (navigator.share) { await navigator.share({ title: g.mode === 'chill' ? 'Last Man Standing: the chill world' : g.mode === 'rift' ? `Last Man Standing: Rift Breach, ${g.teamSize} a team` : `Last Man Standing: ${matchSize(teamSize)} a team`, url }); return; }
     await navigator.clipboard.writeText(url); hint('Link copied: send it to your friends', 2200);
   } catch { hint(`The link: ${url}`, 5000); }
 });
@@ -1696,8 +1710,8 @@ if (autoChill) {
   else { autoChill = false; newGame(TEST ? 7 : (Math.random() * 1e9) | 0, false, teamSize, 'chill'); $('start').hidden = true; g.begin(); running = true; }
 }
 if (autoMatch) {
-  if (SERVER) { $('netSay').textContent = `Connecting for a match of ${autoMatch} a team…`; setTimeout(() => showTab('online'), 400); }
-  else { newGame(TEST ? 7 : (Math.random() * 1e9) | 0, true, autoMatch, 'battle'); ownSize = autoMatch; autoMatch = 0; $('start').hidden = false; running = false; showTab('setup'); }
+  if (SERVER) { $('netSay').textContent = `Connecting for ${autoMode === 'rift' ? 'a Rift Breach match' : 'a match'} of ${autoMatch} a team…`; setTimeout(() => showTab('online'), 400); }
+  else { newGame(TEST ? 7 : (Math.random() * 1e9) | 0, true, autoMatch, autoMode); ownSize = autoMatch; autoMatch = 0; $('start').hidden = false; running = false; showTab('setup'); }
 }
 // The version on the start screen (Phex: "lets add a version number visible on the start screen. also for
 // prebuilds the build number"). The released game (under /lms/) shows the game's version and its build; main's

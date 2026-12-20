@@ -1,0 +1,155 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing Rift Breach online test</title>
+<!--
+  Rift Breach online (server/lms/match.js mode 'rift', games/lms/ui.js Online tab), with the real server
+  code behind a made-up WebSocket (Phex: "yes" to online Rift Breach matches):
+    1. no server: ?rift=5 opens the Setup on Breach at 5 a team; 👤's link in a Breach is ?rift=<size>
+    2. the Online tab: Game Battle / Breach, Breach's sizes 5 10 25; a Breach match somebody opens is in
+       the list as "Breach · N a team"; Quick match on Breach 25 makes two teams of 25 on the server
+    3. ?rift=10 joins a Breach quick match of 10 as soon as the server answers, a friend with the same
+       link lands in the same one, a battle quick match of 10 is another match
+    4. a Breach room: started by the host, the page's copy follows the server through the play
+  On a phone (the real server, more people) it is for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 470px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 450px; height: 400px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { VERSION } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+localStorage.removeItem('lms.token.game.test');
+
+const lobby = createLobby({ seed: () => 5, galaxy: 0 });
+class FakeSocket {
+  constructor(url) {
+    this.url = url; this.readyState = 0;
+    setTimeout(() => {
+      this.readyState = 1;
+      this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 10));
+      this.onopen?.();
+    }, 10);
+  }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now();
+const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+async function open(query) {
+  const frame = document.createElement('iframe');
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 15000;
+  while (!frame.contentWindow?.__lms && performance.now() < end) await wait(5);
+  frame.contentWindow.WebSocket = FakeSocket;
+  frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(frame.contentWindow);
+  return frame;
+}
+// somebody with no page
+const other = () => { const o = {}; const c = lobby.connect((text) => { const m = JSON.parse(text); if (m.t === 'start') { o.pid = m.pid; o.match = m.match; o.mode = m.mode; } }); o.say = (m) => c.message(JSON.stringify(m)); o.close = () => c.close(); o.say({ t: 'hello', v: VERSION }); return o; };
+const SRV = '&server=ws://game.test/lms';
+
+try {
+  section('no server: ?rift opens the Setup on Breach');
+  {
+    const fr = await open('&setup&rift=5&seed=3'), d = fr.contentDocument, L = fr.contentWindow.__lms, $ = (id) => d.getElementById(id);
+    await until(() => L.g.mode === 'rift', 5000);
+    check('?rift=5: the Setup on Breach, two teams of 5, not started', L.g.mode === 'rift' && L.g.players.length === 10 && L.g.phase === 'setup' && !$('start').hidden, `${L.g.mode} ${L.g.players.length} ${L.g.phase} ${$('start').hidden}`);
+    check('Breach is the chip lit', $('modePicks').querySelector('.on')?.dataset.mode === 'rift');
+    $('start').hidden = true;
+    await tap($('cam-me'));
+    const link = new URL($('meShare').dataset.link || 'x:', location.href);
+    await tap($('cam-me'));
+    check('👤\'s link in a Breach is ?rift=<size> (an online Breach of that size)', /[?&]rift=5(&|$)/.test(link.search) && !/mode=|match=/.test(link.search), link.href);
+    fr.remove();
+  }
+
+  section('the Online tab: Battle or Breach');
+  localStorage.setItem('lms.name', 'Ann');
+  const fr = await open('&setup' + SRV), d = fr.contentDocument, L = fr.contentWindow.__lms, $ = (id) => d.getElementById(id);
+  const shown = (id) => getComputedStyle($(id)).display !== 'none' && $(id).getClientRects().length > 0;
+  d.querySelector('#tabs [data-tab="online"]').click();
+  await until(() => $('netSay').textContent === '' && shown('netModes'), 5000);
+  const sizes = () => [...$('netSizes').children].map((b) => b.dataset.n).join(' ');
+  check('Game: Battle and Breach, Battle lit, its sizes 4 10 25 50', shown('netModes') && [...$('netModes').children].map((b) => b.textContent).join(' ') === 'Battle Breach'
+    && $('netModes').querySelector('.on')?.dataset.mode === 'battle' && sizes() === '4 10 25 50', `${shown('netModes')} ${$('netModes').textContent} ${$('netModes').querySelector('.on')?.dataset.mode} ${sizes()}`);
+  $('netModes').querySelector('[data-mode=rift]').click();
+  check('Breach: its sizes 5 10 25, one lit, in one row', sizes() === '5 10 25' && $('netSizes').querySelectorAll('.on').length === 1
+    && new Set([...$('netSizes').children].map((b) => Math.round(b.getBoundingClientRect().top))).size === 1);
+  const bob = other();
+  bob.say({ t: 'quick', name: 'Bob', size: 5, mode: 'rift' });
+  await until(() => $('netList').children.length === 1, 4000);
+  check('a Breach somebody opens is in the list as Breach · 5 a team', /Breach · 5 a team/.test($('netList').textContent), $('netList').textContent);
+  bob.close();
+  $('netSizes').querySelector('[data-n="25"]').click();
+  $('netQuick').click();
+  await until(() => L.net, 6000);
+  const srv = () => lobby.matches.find((m) => m.g.players.some((p) => p.name === 'Ann' && !p.bot) && !m.g.over);
+  check('Quick match on Breach 25: two teams of 25 on the server and on the page', srv()?.g.mode === 'rift' && srv().size === 25 && srv().g.players.length === 50 && L.g.mode === 'rift' && L.g.players.length === 50, `${srv()?.g.mode} ${srv()?.size}`);
+  check('the page shows the band: Breach on the body, the rift there', d.body.dataset.mode === 'rift' && !!L.g.rift);
+  $('roomLeave').click();
+  await until(() => !L.net, 4000);
+  fr.remove();
+
+  section('?rift=10: straight into a Breach of 10');
+  {
+    localStorage.setItem('lms.name', 'Cid');
+    localStorage.removeItem('lms.token.game.test');
+    const f1 = await open(`&rift=10${SRV}`), L1 = f1.contentWindow.__lms;
+    await until(() => L1.net, 8000);
+    const m = lobby.matches.find((x) => x.g.players.some((p) => p.name === 'Cid' && !p.bot));
+    check('?rift=10 joins a Breach quick match of 10 as soon as the server answers: no tap', L1.g.mode === 'rift' && m?.g.mode === 'rift' && m.size === 10 && L1.g.players.length === 20);
+    const bat = other();
+    bat.say({ t: 'quick', name: 'Bat', size: 10 });
+    await until(() => bat.match, 3000);
+    check('a battle quick match of 10 is another match', bat.match && bat.match !== m.id && bat.mode !== 'rift');
+    bat.close();
+    localStorage.setItem('lms.name', 'Dot');
+    localStorage.removeItem('lms.token.game.test');
+    const f2 = await open(`&rift=10${SRV}`), L2 = f2.contentWindow.__lms;
+    await until(() => L2.net, 8000);
+    check('a friend with the same link lands in the same Breach', m.g.players.some((p) => p.name === 'Dot' && !p.bot) && L2.g.P(L1.ME)?.name === 'Cid');
+    check('…on the other team, the first time', m.g.P(L2.ME).team !== m.g.P(L1.ME).team);
+    f2.remove(); f1.remove();
+  }
+
+  section('a Breach room, played');
+  {
+    localStorage.setItem('lms.name', 'Eve');
+    localStorage.removeItem('lms.token.game.test');
+    const f = await open('&setup' + SRV), dd = f.contentDocument, LL = f.contentWindow.__lms, $$ = (id) => dd.getElementById(id);
+    dd.querySelector('#tabs [data-tab="online"]').click();
+    await until(() => $$('netSay').textContent === '', 5000);
+    $$('netModes').querySelector('[data-mode=rift]').click();
+    $$('netSizes').querySelector('[data-n="5"]').click();
+    $$('netMake').click();
+    await until(() => LL.net, 5000);
+    const code = await until(() => /^[A-Z]{4}$/.test($$('roomName').textContent) && $$('roomName').textContent);
+    const m = lobby.matches.find((x) => x.code === code);
+    check('New room on Breach 5: a room of two teams of 5', !!code && m?.g.mode === 'rift' && m.g.players.length === 10);
+    await until(() => $$('go').textContent === 'Start now' && !$$('go').disabled, 4000);
+    $$('go').click();
+    await until(() => m.g.phase === 'play' && LL.g.T > 8, 20000);
+    const caught = await until(() => LL.net.g.T > 8 && Math.abs(LL.net.g.T - m.g.T) < 1, 6000);
+    check('Start plays it: the page\'s copy keeps up with the server', !!caught && LL.g.phase === 'play', `${LL.g.T} ${m.g.T}`);
+    check('…and is the same game: no wrong sum, the same anchors held', !LL.net.rep?.wrong && [0, 1].every((k) => LL.g.rift.count(k) === m.g.rift.count(k) || Math.abs(LL.g.T - m.g.T) > 0.2));
+    f.remove();
+  }
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+clearInterval(clock);
+restore();
+t.done();
+</script>
