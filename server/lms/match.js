@@ -51,6 +51,7 @@ import { wakeSystem, carryOf } from '../../games/lms/travel.js';
 import { WAR, prizeBoost } from '../../games/lms/war.js';
 import { shutWhy } from '../../games/lms/walls.js';
 import { createGalaxy, MAX_AWAKE } from './galaxy.js';
+import { TESTER_CODE, REPORT_MAX } from '../../games/lms/tester.js';
 
 export const SETUP_S = 45;      // to pick fleets and wait for others
 export const DROP_S = 5;        // a lost phone's seat goes to a bot after this
@@ -61,6 +62,8 @@ export const MAX_SEATS = 400;   // over all matches, bots too
 export const MAX_CMDS = 20;     // messages a second from one phone
 export const MAX_CHAT = 5;      // chat lines from one person in CHAT_S
 export const CHAT_S = 10;
+export const REPORTS = 200;     // testers' reports kept (docs/lms/testers.md)
+export const REPORT_GAP_S = 20; // one report a phone in this long
 
 export const COPY_S = 20;       // how old a copy can get: what a crash costs at most
 export const COPY_PHONES = 2;
@@ -72,7 +75,8 @@ export const COPY_MAX_S = 300;  // older copies are refused
 const id = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 // galaxy: { gx, sys, rec }: system sys of the galaxy, woken from its record rec (null: as its seed makes it)
-export function createMatch({ size, seed, code = null, mode = null, from = null, grow = () => true, galaxy = null }) {
+// tester(token): that phone showed the tester code (docs/lms/testers.md): its badge goes with its seat's news and chat lines
+export function createMatch({ size, seed, code = null, mode = null, from = null, grow = () => true, galaxy = null, tester = () => false }) {
   const chill = mode === 'chill' || !!galaxy;
   if (galaxy) mode = 'chill';
   const rift = mode === 'rift';
@@ -105,7 +109,10 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
     if (watchers.size) { const text = JSON.stringify({ t: 'wtick', match: m.id, n, c: log, ...(check && { h: check }) }); for (const w of watchers) w(text); }
     log = []; check = null; sent = n;
   }
-  const seatNews = (pid) => { const p = g.P(pid); all({ t: 'seat', pid, name: p.name, bot: p.bot }); };
+  const tokenOf = (pid) => [...seats].find(([, s]) => s.pid === pid)?.[0];
+  const testerAt = (pid) => { const t = tokenOf(pid); return !!t && !g.P(pid).bot && tester(t); };
+  const testers = () => [...seats].filter(([t, s]) => tester(t) && !g.P(s.pid).bot).map(([, s]) => s.pid);
+  const seatNews = (pid) => { const p = g.P(pid); all({ t: 'seat', pid, name: p.name, bot: p.bot, ...(testerAt(pid) && { tester: true }) }); };
 
   // the first person still connected
   const host = () => [...seats.values()].find((s) => s.send)?.pid ?? null;
@@ -113,7 +120,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
   const free = (t) => g.players.find((p) => p.team === t && (chill ? p.away : p.bot && !p.defeated) && !m.held(p.id));
   function start(s) {
     flush();   // the others' copies and this state end at the same command
-    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save(), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore, found: galaxy.gx.foundOf(g.P(s.pid).team), opened: galaxy.gx.openOf(g.P(s.pid).team), ...galaxy.gx.warOf() }) }));
+    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save(), testers: testers(), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore, found: galaxy.gx.foundOf(g.P(s.pid).team), opened: galaxy.gx.openOf(g.P(s.pid).team), ...galaxy.gx.warOf() }) }));
     seatNews(s.pid); roomNews();
   }
 
@@ -190,7 +197,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
       s.said = (s.said ?? []).filter((t) => now - t < CHAT_S * 1000);
       if (s.said.length >= MAX_CHAT) { s.send(JSON.stringify({ t: 'no', name: 'say', why: 'Slow down: too many messages' })); return; }
       s.said.push(now);
-      const p = g.P(s.pid), match = to === 'match', line = JSON.stringify({ t: 'chat', to: match ? 'match' : 'team', pid: p.id, name: p.name, text: clean });
+      const p = g.P(s.pid), match = to === 'match', line = JSON.stringify({ t: 'chat', to: match ? 'match' : 'team', pid: p.id, name: p.name, text: clean, ...(tester(token) && { tester: true }) });
       for (const o of seats.values()) if (match || g.P(o.pid).team === p.team) o.send?.(line);
     },
     // a new name for your seat, any time (Phex: "setting the name after game start in a profile icon")
@@ -200,6 +207,8 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
       g.P(s.pid).name = name;
       seatNews(s.pid); roomNews();
     },
+    // the tester badge went on or off for this phone: everyone in the match hears it
+    testerNews(token) { const s = seats.get(token); if (s) seatNews(s.pid); },
     go(token) { if (seats.has(token) && seats.get(token).pid === host()) g.begin(); },
     key(token) { flush(); seats.get(token)?.send?.(JSON.stringify({ t: 'key', n, state: g.save() })); },
     // send: the socket that closed; a newer one of the same phone stays
@@ -259,8 +268,12 @@ const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';   // no I and O: they read as 1 and 
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => LETTERS[b % LETTERS.length]).join('');
 
 // galaxy: the galaxy's seed (0: none); explore: the exploration phase, jumps to anywhere for nothing (Phex: on for now)
-export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null, galaxy = 1, explore = true } = {}) {
+// testerCode: the code that makes a phone a tester (docs/lms/testers.md); '' or null: no testers
+export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null, galaxy = 1, explore = true, testerCode = TESTER_CODE, log = () => {} } = {}) {
   let matches = [], listed = '', copyIn = COPY_S, where = '';
+  const testers = new Set();   // tokens of phones that showed the code since this server started (a phone shows it on every hello)
+  const tester = (token) => testers.has(token);
+  const reports = [];          // testers' bug reports, newest last, REPORTS at most (in memory: the log keeps them too)
   const gx = galaxy ? createGalaxy({ seed: galaxy, explore }) : null;
   const offers = new Map();    // match id -> { copy, wait }: the newest copy so far
   const askers = new Set();    // phones whose match isn't here (yet): { id, token, wait, enter, look }
@@ -271,7 +284,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   function make(size, code = null, mode = null) {
     size = mode === 'rift' ? riftSizeOf(size) : mapFor(Number.isFinite(size) ? size : undefined).teamSize;
     if (used() + size * (mode === 'rift' ? 2 : 4) > maxSeats) return null;
-    const m = createMatch({ size, seed: seed(), code, mode, grow: () => used() + 1 <= maxSeats });
+    const m = createMatch({ size, seed: seed(), code, mode, tester, grow: () => used() + 1 <= maxSeats });
     matches.push(m);
     return m;
   }
@@ -283,7 +296,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   function wake(id) {
     const m = awake(id);
     if (m || systems().length >= MAX_AWAKE) return m;
-    const w = createMatch({ size: CHILL_SIZE, seed: gx.gal.systems[id].seed, galaxy: { gx, sys: id, rec: gx.record(id) }, grow: () => used() + 1 <= maxSeats });
+    const w = createMatch({ size: CHILL_SIZE, seed: gx.gal.systems[id].seed, galaxy: { gx, sys: id, rec: gx.record(id) }, tester, grow: () => used() + 1 <= maxSeats });
     matches.push(w);
     return w;
   }
@@ -385,8 +398,8 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       if (o.wait > 0) continue;
       offers.delete(key);
       const c = o.copy;
-      if (c.sys !== undefined) { if (gx?.gal.systems[c.sys] && !awake(c.sys) && systems().length < MAX_AWAKE) matches.push(createMatch({ size: c.size, seed: c.seed, mode: c.mode, from: c, galaxy: { gx, sys: c.sys, rec: null }, grow: () => used() + 1 <= maxSeats })); continue; }
-      if (used() + (c.mode === 'chill' ? c.state.players.length : c.size * (c.mode === 'rift' ? 2 : 4)) <= maxSeats) matches.push(createMatch({ size: c.size, seed: c.seed, code: c.code, mode: c.mode, from: c, grow: () => used() + 1 <= maxSeats }));
+      if (c.sys !== undefined) { if (gx?.gal.systems[c.sys] && !awake(c.sys) && systems().length < MAX_AWAKE) matches.push(createMatch({ size: c.size, seed: c.seed, mode: c.mode, from: c, galaxy: { gx, sys: c.sys, rec: null }, tester, grow: () => used() + 1 <= maxSeats })); continue; }
+      if (used() + (c.mode === 'chill' ? c.state.players.length : c.size * (c.mode === 'rift' ? 2 : 4)) <= maxSeats) matches.push(createMatch({ size: c.size, seed: c.seed, code: c.code, mode: c.mode, from: c, tester, grow: () => used() + 1 <= maxSeats }));
     }
     for (const a of askers) {
       const m = matches.find((x) => x.id === a.id && !x.g.over && x.seats.has(a.token));
@@ -399,6 +412,9 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   return {
     get matches() { return matches; },
     get galaxy() { return gx; },
+    get reports() { return reports; },
+    // GET /reports?code=...: the testers' reports, newest first; null: wrong code
+    reportsFor: (code) => (testerCode && code === testerCode ? [...reports].reverse() : null),
     stats: () => ({ version: VERSION, matches: matches.length, people: matches.reduce((k, m) => k + m.people(), 0), ...(gx && { awake: systems().length }) }),
     step(dt) {
       takeOver(dt);
@@ -420,7 +436,27 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
     },
     connect(send) {
       let watching = null;   // the 🏗 page's Watch: the match this phone looks into
-      let token = null, match = null, asker = null, galWant = false, galNext = null, budget = MAX_CMDS, at = performance.now();
+      let token = null, match = null, asker = null, galWant = false, galNext = null, budget = MAX_CMDS, at = performance.now(), reported = -Infinity;
+      // the tester code (docs/lms/testers.md): right, the badge for this phone; '' takes it off; wrong, it says so
+      function testerCheck(code, quiet = false) {
+        if (typeof code !== 'string') return;
+        const was = testers.has(token), ok = !!testerCode && code === testerCode;
+        if (ok) testers.add(token); else testers.delete(token);
+        if (code || !quiet) say({ t: 'tester', ok });
+        if (was !== ok) match?.testerNews(token);
+      }
+      // a tester's bug report: kept, and in the server's log
+      function report(m) {
+        if (!testers.has(token) || typeof m.text !== 'string') return;
+        const now = performance.now();
+        if (now - reported < REPORT_GAP_S * 1000) { say({ t: 'no', name: 'report', why: `One report every ${REPORT_GAP_S} s: wait a moment` }); return; }
+        reported = now;
+        const p = match?.g.P(match.seats.get(token)?.pid);
+        const r = { at: new Date().toISOString(), name: p?.name ?? null, sys: match?.sys ?? null, match: match?.id ?? null, text: m.text.replace(/[^\P{C}\n\t]/gu, '').slice(0, REPORT_MAX) };
+        reports.push(r); if (reports.length > REPORTS) reports.shift();
+        log(`[report] ${JSON.stringify(r)}`);
+        say({ t: 'reported', n: reports.length });
+      }
       const say = (m) => send(JSON.stringify(m));
       const look = () => { match = null; waiting.add(send); send(list()); };
       // into match m; null: no room for a new one
@@ -519,6 +555,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         if (m.v !== VERSION) { say({ t: 'update' }); return; }
         token = typeof m.token === 'string' && /^[0-9a-f]{32}$/.test(m.token) ? m.token : id(16);
         say({ t: 'welcome', token });
+        testerCheck(m.tester, true);   // before the match: its start already carries the badge
         if (gx) homers.set(token, sendHome);
         // this phone holds a newer copy of the galaxy than this server knows (it restarted): ask for it
         if (gx && unseal && m.gal === gx.seed && typeof m.galAt === 'number' && m.galAt > gx.at) { galWant = true; say({ t: 'want', galaxy: gx.seed }); }
@@ -541,6 +578,8 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           try { m = JSON.parse(text); } catch { return; }
           if (!m || typeof m !== 'object') return;
           if (!token) { if (m.t === 'hello') hello(m); return; }
+          if (m.t === 'tester') { testerCheck(m.code); return; }
+          if (m.t === 'report') { report(m); return; }
           if (m.t === 'galcopy') {
             if (galWant && typeof m.data === 'string') { galWant = false; gx.take(unseal(m.data), (sys) => !!awake(sys)); if (galNext) outside.galaxy(galNext); galNext = null; }
             return;

@@ -223,6 +223,8 @@ nothing in the game uses the new drawings yet.
 | `photo` | Take a photo | sky, ink, dot | 📷 | 📷 emoji |
 | `pick` | A picture from the phone | lilac, mint, amber | 🖼 | 🖼 emoji |
 | `nopic` | No picture | peri, coral |  | grey |
+| `tester` | Tester | amber, sky, ink | the tester badge, the Tester tab |  |
+| `bug` | Report a bug | coral, ink, amber | a tester's report |  |
 
 ## Drafts for Rift Breach (not in the list yet)
 

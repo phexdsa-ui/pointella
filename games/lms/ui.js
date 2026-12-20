@@ -42,6 +42,7 @@ import { createBuiltView } from './built-view.js';
 import { createWatchView } from './watch-view.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
 import { RIFT } from './rift.js';
+import { isTester, unlock, forget, testerCode, createTesterTab } from './tester.js';
 
 const q = new URLSearchParams(location.search);
 // Phex 2026-12-19 (card): "Galaxy on for chill": the chill link (?chill) opens the galaxy, online with everyone
@@ -126,7 +127,7 @@ const unhint = () => { clearTimeout(hintTimer); $('hint').classList.remove('on')
 
 // ---------- the HUD's buttons wear dot icons (Phex picked look B, Constellation) ----------
 const HUD_ICONS = { 'sk-build': 'build', 'sk-teleport': 'teleport', 'sk-shield': 'shield', 'sk-breaker': 'breaker', 'sk-fortify': 'fortify', 'sk-double': 'double',
-  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-built': 'built', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', homeAll: 'home', boostAll: 'boost', all: 'all' };
+  'sk-help': 'help', 'sk-view': 'whole', 'cam-home': 'station', 'cam-target': 'target', 'cam-built': 'built', 'cam-full': 'full', 'cam-help': 'help', mePhoto: 'photo', mePick: 'pick', meNoPic: 'nopic', meShare: 'share', meTester: 'tester', homeAll: 'home', boostAll: 'boost', all: 'all' };
 for (const [id, key] of Object.entries(HUD_ICONS)) dotIcon($(id), key);
 dotIcon($('brk'), 'breaker');
 dotIcons(document);   // tabs, keys and icons in the menu's texts (data-ic)
@@ -135,7 +136,7 @@ dotIcons(document);   // tabs, keys and icons in the menu's texts (data-ic)
 const chat = createChat({ box: $('chat'), bar: $('chatBar'),
   onSend(text, to) {
     // offline (Phex missed the text line): it goes in your own tab; the bots don't read
-    if (!net) { chat.message({ pid: ME, name: g.P(ME).name, text, to }); return true; }
+    if (!net) { chat.message({ pid: ME, name: g.P(ME).name, text, to, tester: isTester() }); return true; }
     const ok = !!net.chat(text, to); if (!ok) hint('Not connected: not sent'); return ok;
   },
   onLook(x, y) { view.cam.x = x; view.cam.y = y; view.cam.z = Math.max(view.cam.z, Math.min(view.size.W, view.size.H) / 1100); clampCam(); } });
@@ -1383,6 +1384,7 @@ function showTab(id) {
   for (const t of document.querySelectorAll('#start .tab')) { const on = t.dataset.tab === id; t.classList.toggle('on', on); t.hidden = !on; }
   $('setupFoot').hidden = menuOpen || !(id === 'setup' || (id === 'online' && net));   // in a room Start is there too
   if (id === 'online') openNet();
+  if (id === 'tester') testerTab.show();
 }
 for (const b of document.querySelectorAll('#tabs [data-tab]')) b.addEventListener('click', () => showTab(b.dataset.tab));
 const guide = createGuide({ stage: $('guideStage'), name: $('guideName'), about: $('guideAbout'), count: $('guideCount'), chips: $('guideChips'), prev: $('guidePrev'), next: $('guideNext') });
@@ -1438,6 +1440,9 @@ function openNet() {
   // ?galaxy: quiet, the connection shows on 🌌 and on the galaxy map instead of a pill every few seconds
   // (Phex: "that needs a better solution")
   conn = createNet({ url: SERVER, onSay: netSay, quiet: !!galaxy, onStatus: (st) => galStatus(st),
+    // testers (docs/lms/testers.md): the code goes with every hello; a server that doesn't know it takes the badge off
+    tester: testerCode,
+    onTester(ok) { if (!ok && isTester()) { forget(); hint('This server does not know that tester code: badge off', 3000); } showTester(); },
     onLobby(matches, chill) {
       // the one chill world (Phex: "just join and be there"), when the server has it
       $('netChill').hidden = typeof conn?.chill !== 'function';
@@ -1476,7 +1481,7 @@ function openNet() {
     },
     onSeat(p, was) { if (net && g.phase === 'play' && p.id !== ME) chat.news(p.bot ? `${was.name} is gone, a bot plays on` : `${p.name} is in`, p.team); },
     onStart(n) {
-      closeMenu();
+      closeMenu(); testerTab?.show();   // online the server keeps time
       if (!net) ownSize = teamSize;
       net = n; g = n.g; bots = null; ME = n.pid; teamSize = g.teamSize;
       running = false; ended = false; acc = 0; roomKey = ''; left = false;
@@ -1590,6 +1595,7 @@ function placeMe() {   // the shown discs spread evenly on the arc under and rig
 }
 function closeProfile(keep = true) {
   if (!meOpen()) return;
+  if (codeMode()) { keep = false; nameMode(); }
   $('meRing').hidden = true; $('meName').hidden = true; $('avatar').classList.remove('edit'); $('meName').blur();
   if (keep) { const n = cleanName($('meName').value), was = g.P(ME)?.name; if (n && n !== was) saveName(); }
 }
@@ -1639,7 +1645,7 @@ function saveName() {
   if (net) net.rename(n); else g.P(ME).name = n;
   hint(`You are ${n} now`, 2000); showAvatar(); return true;
 }
-$('meName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (saveName()) closeProfile(false); } });
+$('meName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (codeMode() ? tryCode() : saveName()) closeProfile(false); } });
 $('meShare').addEventListener('click', async () => {
   const url = shareLink(); $('meShare').dataset.link = url;
   try {
@@ -1650,7 +1656,7 @@ $('meShare').addEventListener('click', async () => {
 // who is in, by team; a tap on a team moves you there
 function showRoom() {
   const { code, host } = net.room, chillOn = g.mode === 'chill', people = g.players.filter((p) => !p.bot && !p.away);
-  const key = JSON.stringify([g.phase, menuOpen, code, host, ME, people.map((p) => [p.id, p.name])]);
+  const key = JSON.stringify([g.phase, menuOpen, code, host, ME, people.map((p) => [p.id, p.name, net.testers?.has(p.id)])]);
   if (key === roomKey) return;
   roomKey = key;
   $('roomLeave').hidden = menuOpen;   // Leave game is under the menu then
@@ -1664,7 +1670,9 @@ function showRoom() {
     const head = document.createElement('b'); head.textContent = t.name;
     const free = teamSize - mine.length, rest = document.createElement('i');
     rest.textContent = chillOn ? `${free} free` : `${free} bot${free === 1 ? '' : 's'}`;
-    b.append(head, ...mine.map((p) => { const s = document.createElement('span'); s.textContent = `${p.name}${p.id === ME ? ' (you)' : ''}`; if (p.id === host) { s.insertAdjacentHTML('afterbegin', ti('host')); dotIcons(s); } return s; }), rest);
+    b.append(head, ...mine.map((p) => { const s = document.createElement('span'); s.textContent = `${p.name}${p.id === ME ? ' (you)' : ''}`; if (p.id === host) { s.insertAdjacentHTML('afterbegin', ti('host')); dotIcons(s); }
+      if (net.testers?.has(p.id)) { s.insertAdjacentHTML('afterbegin', ti('tester').replace('class="ti"', 'class="ti tester"')); dotIcons(s); }   // testers wear their badge
+      return s; }), rest);
     b.disabled = g.phase !== 'setup';
     b.addEventListener('click', () => net?.team(t.id));
     return b;
@@ -1778,6 +1786,41 @@ if (q.has('galaxy')) {
   // you start in your home system, playing: the start screen would cover 🌌 (Phex: "i cant hit the galaxy button")
   if (!$('start').hidden) { newGame(galaxy.systems[galHere].seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: galHere, explore: true } }); $('start').hidden = true; g.begin(); running = true; }
 }
+// ---------- testers (docs/lms/testers.md; Phex: "Before we release I need a testers badge. That shall be connected
+// to people with a code. We keep it simple for now 1234") ----------
+// The tester disc round your frame: without the badge the name field takes the code, with it the Tester tab opens.
+// The badge: on the frame's corner, before your name in the chat; online the others see it there and in who is in.
+const testerTab = createTesterTab({ $, hint,
+  info: () => ({ g, me: ME, net, server: SERVER, version: verText, released: RELEASED, seed: net ? null : seedNow, sysName: galaxy?.systems[net?.sys ?? galHere]?.name ?? '' }),
+  setSpeed: (v) => { speed = net ? 1 : v; }, onChange: () => showTester() });
+function showTester() {
+  const on = isTester();
+  $('avBadge').hidden = !on; $('meTester').classList.toggle('on', on);
+  $('meTester').title = on ? 'Tester: report a bug, game speed' : 'Testers: type the tester code';
+  testerTab.show();
+  if (!on && document.querySelector('#tabs [data-tab="tester"].on')) showTab(menuOpen ? (net ? 'online' : 'play') : 'setup');
+}
+function codeMode() { return $('meName').dataset.code === '1'; }
+function nameMode() { const f = $('meName'); delete f.dataset.code; f.placeholder = 'Your name'; f.setAttribute('aria-label', 'Your name'); f.removeAttribute('inputmode'); f.maxLength = 16; }
+function tryCode() {
+  const f = $('meName'), code = f.value.trim();
+  if (!unlock(code)) { hint('That is not the tester code', 2200); f.value = ''; return false; }
+  nameMode(); conn?.tester?.(code);   // online the server checks it too, and tells the others
+  showTester(); hint('Tester badge on: the Tester tab is in the menu', 3000);
+  return true;
+}
+function openTester() {
+  if (running) openMenu(); else $('start').hidden = false;
+  showTab('tester');
+}
+$('meTester').addEventListener('click', () => {
+  if (isTester()) { closeProfile(); openTester(); return; }
+  const f = $('meName');
+  if (codeMode()) { nameMode(); f.value = g.P(ME)?.name && !/^(You|Player)$/.test(g.P(ME).name) ? g.P(ME).name : $('netName').value; return; }
+  f.dataset.code = '1'; f.value = ''; f.placeholder = 'Tester code'; f.setAttribute('aria-label', 'Tester code'); f.setAttribute('inputmode', 'numeric'); f.maxLength = 12;
+  f.focus();
+});
+showTester();
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
@@ -1790,7 +1833,8 @@ if (TEST) {
     get running() { return running; },
     get net() { return net; },
     get conn() { return conn; },
-    chat, openMenu, closeMenu,
+    chat, openMenu, closeMenu, testerTab, showTester,
+    get speed() { return speed; },
     get menuOpen() { return menuOpen; },
     get ME() { return ME; },
     set running(v) { running = v; },

@@ -24,6 +24,10 @@
 //   net.go()  net.team(t)  net.again()  net.leave()   leave: back to the lobby
 //   net.rename(name)    a new name for your seat, in a match (the server tells everyone)
 //   net.close()         hang up; the seat stays yours for a while
+//   testers (docs/lms/testers.md): tester() gives the code this phone keeps, sent with every hello; onTester(ok) the
+//                       server's answer (false: the code is wrong there: the page takes the badge off);
+//                       net.tester(code) shows a new code ('' takes the badge off); net.testers: the seats wearing
+//                       the badge; net.report(text) a tester's bug report (false: not connected), onReported(n)
 //   net.galaxy(name)    into the chill galaxy (docs/lms/galaxy.md): the system you were last in, else your
 //                       arm's home; net.sys: the system you are in, net.gal: the galaxy (galaxy.js), null outside;
 //                       net.explore: jumps go anywhere for nothing; g.jump(pid, to) takes you to another system
@@ -58,7 +62,7 @@ const RETRY_MS = 2000;
 const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, quiet = false }) {
+export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, quiet = false }) {
   let tries = 0, since = performance.now();
   const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
@@ -78,6 +82,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     net.pid = m.pid;
     asked = false; bye = false;
     if (held && held.match !== m.match) hold(null);
+    net.testers = new Set(m.testers ?? []);
     if (m.found) net.found = new Set(m.found);
     if (m.opened) net.opened = new Set(m.opened);
     if (m.war) net.war = { war: m.war, prizes: new Map(m.prizes ?? []) };
@@ -129,7 +134,9 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     room(m) { net.room = { code: m.code, host: m.host }; startsAt = m.left === null ? null : performance.now() + m.left * 1000; },
     tick(m) { rep?.take(m); },
     key(m) { asked = false; rep?.load(m.n, m.state); },
-    seat(m) { const p = net.g?.P(m.pid); if (!p) return; const was = { name: p.name, bot: p.bot }; p.name = m.name; p.bot = m.bot; if (was.bot !== p.bot) onSeat(p, was); },
+    seat(m) { const p = net.g?.P(m.pid); if (!p) return; const was = { name: p.name, bot: p.bot }; p.name = m.name; p.bot = m.bot; if (m.tester) net.testers.add(m.pid); else net.testers.delete(m.pid); if (was.bot !== p.bot) onSeat(p, was); },
+    tester(m) { onTester(!!m.ok); },
+    reported(m) { onReported(m.n); },
     chat: onChat,
     no(m) { onSay(m.why); },
     update() { net.close(); onLost('The game has a new version: reload the page'); },
@@ -140,7 +147,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
   function open() {
     ws = new WebSocket(url);
     const gc = galHeld();
-    ws.onopen = () => { tries = 0; since = performance.now(); status('online'); say({ t: 'hello', v: VERSION, token: token(), ...((match ?? held?.match) && !net.g?.over && { had: match ?? held.match }), ...(gc && { gal: gc.galaxy, galAt: gc.at }) }); };
+    ws.onopen = () => { tries = 0; since = performance.now(); status('online'); say({ t: 'hello', v: VERSION, token: token(), ...(tester() && { tester: tester() }), ...((match ?? held?.match) && !net.g?.over && { had: match ?? held.match }), ...(gc && { gal: gc.galaxy, galAt: gc.at }) }); };
     ws.onmessage = (e) => { const m = JSON.parse(e.data); if (Object.hasOwn(on, m.t)) on[m.t](m); };
     ws.onclose = () => {
       if (closed) return;
@@ -155,7 +162,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
   }
 
   const net = {
-    g: null, pid: -1, mode: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, sys: null, gal: null, explore: false, found: null, opened: null, war: null, watched: null,
+    g: null, pid: -1, mode: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, testers: new Set(), sys: null, gal: null, explore: false, found: null, opened: null, war: null, watched: null,
     get rep() { return rep; },
     ready: () => rep.n < rep.target,
     step: () => rep.step(),
@@ -176,6 +183,8 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     make(name, size, mode = null) { say({ t: 'make', name, size, ...(mode === 'rift' && { mode }) }); },
     join(name, which) { say({ t: 'join', name, ...which }); },
     rename(name) { say({ t: 'name', name }); },
+    tester(code) { say({ t: 'tester', code: String(code ?? '') }); },
+    report(text) { const up = ws?.readyState === 1; say({ t: 'report', text }); return up; },
     chat(text, to = 'team') { const up = ws?.readyState === 1; say({ t: 'say', text, to }); return up; },
     team(team) { say({ t: 'team', team }); },
     again() { const up = ws?.readyState === 1; say({ t: 'again' }); return up; },   // false: not connected

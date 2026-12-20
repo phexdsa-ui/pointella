@@ -152,6 +152,13 @@
   /* the menu (? on the avatar) over a running game: you still see it behind */
   #start.over { background: rgba(5, 7, 15, .45); }
   #setupAbout { font-size: 12px !important; color: var(--ink-muted); min-height: 3.6em; }
+  /* testers (docs/lms/testers.md) */
+  #tsNote { width: 100%; box-sizing: border-box; resize: vertical; margin: 8px 0; padding: 8px 12px; border-radius: 16px; border: 1px solid var(--rim);
+    background: var(--night-800); color: var(--ink); font: 400 14px/1.3 var(--font-text); }
+  #tsSpeed { display: flex; gap: 6px; flex-wrap: wrap; }
+  #tsSpeed .pt-chip[disabled], #tsFill[disabled] { opacity: .5; }
+  #tsOwn[hidden], #tsOther[hidden] { display: none; }
+  [data-tab="tester"] .col > * + * { margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -180,12 +187,14 @@
 <div id="avatar">
   <button id="cam-me" title="You: your picture, your name, a link to share"><img id="avPic" alt=""><canvas id="avDots" aria-hidden="true"></canvas></button>
   <span id="avName" class="name">Player</span>
+  <i id="avBadge" class="ti" data-ic="tester" title="Tester" hidden></i>
   <input id="meName" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name" hidden>
   <div id="meRing" hidden>
     <button class="pt-disc me lms-arc" id="mePhoto" title="Take a photo for your frame"></button>
     <button class="pt-disc me lms-arc" id="mePick" title="A picture from the phone"></button>
     <button class="pt-disc me lms-arc" id="meNoPic" title="No picture" hidden></button>
     <button class="pt-disc me lms-arc" id="meShare" title="Share the link"></button>
+    <button class="pt-disc me lms-arc" id="meTester" title="Testers: type the tester code"></button>
   </div>
   <input type="file" id="meFileCam" accept="image/*" capture="user" hidden><input type="file" id="meFile" accept="image/*" hidden>
   <button class="pt-disc av lms-arc" id="cam-full" title="Fullscreen"></button>
@@ -221,6 +230,7 @@
         <button class="pt-tab" role="tab" data-tab="play" data-ic="play" aria-selected="false" title="How to play"><span>Play</span></button>
         <button class="pt-tab" role="tab" data-tab="help" data-ic="helpq" aria-selected="false" title="Help"><span>Help</span></button>
         <button class="pt-tab" role="tab" data-tab="guide" data-ic="guide" aria-selected="false" title="Guide"><span>Guide</span></button>
+        <button class="pt-tab" role="tab" data-tab="tester" data-ic="tester" aria-selected="false" title="Tester: report a bug, game speed" hidden><span>Tester</span></button>
       </nav>
     </div>
     <section class="tab on" data-tab="setup" role="tabpanel">
@@ -288,6 +298,25 @@
           <div id="guideNav"><button class="pt-disc" id="guidePrev" title="The one before" data-ic="back"></button><span id="guideCount"></span><button class="pt-disc" id="guideNext" title="The next one" data-ic="next"></button></div>
           <h2 id="guideName"></h2>
           <p id="guideAbout"></p>
+        </div>
+      </div>
+    </section>
+    <!-- testers (docs/lms/testers.md): only with the tester code -->
+    <section class="tab" data-tab="tester" role="tabpanel" hidden>
+      <div class="cols">
+        <div class="col">
+          <b><i class="ti" data-ic="bug"></i> Report a bug</b>
+          <textarea id="tsNote" maxlength="1000" rows="4" placeholder="What went wrong, and what you did just before" aria-label="What went wrong"></textarea>
+          <div class="netRow two"><button class="pt-btn game" id="tsSend">Send report</button><button class="pt-btn" id="tsCopy">Copy</button></div>
+          <p class="small" id="tsSay" role="status">The version, the server, the game, where you are and the last errors go with it.</p>
+        </div>
+        <div class="col">
+          <div class="netRow">Game speed <div id="tsSpeed"></div></div>
+          <button class="pt-btn" id="tsFill" title="Your bank and your team's, full">Fill my bank</button>
+          <p class="small" id="tsOwn">Speed and bank: in a game of your own. Online the server keeps time.</p>
+          <button class="pt-btn" id="tsOther"></button>
+          <p class="small" id="tsInfo"></p>
+          <button class="pt-chip" id="tsOff" title="This phone stops being a tester">Take my badge off</button>
         </div>
       </div>
     </section>
