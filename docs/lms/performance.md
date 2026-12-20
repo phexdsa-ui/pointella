@@ -49,6 +49,18 @@ screen, and only those are drawn: hidden ones and lines scrolled out of the
 list stay still. With 80 lines open a frame is back to 17 ms. Checked by
 `test-lms-online` ("a long chat").
 
+## The HUD's dot icons (2026-12-20)
+
+The icons on keys, tabs and in text (`icons.js`) took about 700 fills and 200
+gradients a frame in chill, more than the whole map's ground, and the moving
+ones were read back from a canvas (`getImageData`) 15 times a second forever.
+Now a moving icon has its loop length and its frames are read once; an icon's
+dots of one colour go in one fill, the light running round in eighths, each
+glow two see-through discs instead of a gradient (choice: the edges a little
+less see-through, so overlapping dots look as dense as before). Headless,
+4x slowed CPU: 238 → 302 frames in 6 s in chill, 127 → 162 in a 25-a-team
+battle. Checked by `test-lms-icons` ("drawing is cheap").
+
 ## Next, if the phone stutters
 
 1. WebGL2 instanced renderer for ground, fleets, motherships and effects;

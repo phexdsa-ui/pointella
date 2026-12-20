@@ -17,7 +17,8 @@
 //   ti('ore'), res('ore', 24)    the HTML for an icon in text; a resource as its
 //                                icon and number in its colour (Phex: "resources
 //                                got a color + icon. that should also match all texts")
-//   SHAPES                       the icons: key -> { name, group, use, col, parts, moves }
+//   SHAPES                       the icons: key -> { name, group, use, col, parts, moves, loop }
+//                                loop: a moving icon's length in s, after which it looks the same again
 //
 // One loop draws every icon on the page at 15 frames a second, and skips the
 // ones that are hidden. A disabled or .used button draws its icon dim.
@@ -46,18 +47,18 @@ const D = (g) => ({
   star(x, y, r1, r2, n = 5, turn = -Math.PI / 2) { this.p([...Array(n * 2)].map((_, i) => { const r = i % 2 ? r2 : r1, a = i * Math.PI / n + turn; return [x + Math.cos(a) * r, y + Math.sin(a) * r]; })); },
   arrow(x, y, a, s) { this.p([[x + Math.cos(a) * s, y + Math.sin(a) * s], [x + Math.cos(a + 2.4) * s, y + Math.sin(a + 2.4) * s], [x + Math.cos(a - 2.4) * s, y + Math.sin(a - 2.4) * s]]); },
 });
-const I = (group, name, use, parts, o = {}) => ({ group, name, use, parts, col: COL[parts[0][0]], moves: !!o.moves, was: o.was || '' });
+const I = (group, name, use, parts, o = {}) => ({ group, name, use, parts, col: COL[parts[0][0]], moves: !!o.moves, loop: o.loop ?? 0, was: o.was || '' });
 const person = (d, x, y, s) => { d.c(x, y - 14 * s, 10 * s); d.p([[x - 18 * s, y + 22 * s], [x - 14 * s, y + 2 * s], [x, y - 2 * s], [x + 14 * s, y + 2 * s], [x + 18 * s, y + 22 * s]]); };
 
 // ---------- the list (the same as docs/icons.md) ----------
 export const SHAPES = {
   // ---- the HUD and moving round ----
-  galaxy: I('Move round', 'Galaxy', '🌌 in a system', [['lilac', (d, t) => { for (let k = 0; k < 4; k++) { const pts = []; for (let i = 0; i <= 24; i++) { const u = i / 24, a = k * TAU / 4 + u * 2.6 + t * .4, r = 12 + u * 34; pts.push([50 + Math.cos(a) * r, 50 + Math.sin(a) * r]); } d.l(pts, 7); } }], ['amber', (d) => d.c(50, 50, 12)], ['ink', (d) => d.c(50, 50, 5)]], { moves: true }),
-  system: I('Move round', 'Star system', '🌌 on the galaxy map', [['peri', (d) => d.e(50, 50, 42, 16, -0.35, 6)], ['amber', (d) => d.c(50, 50, 16)], ['sky', (d, t) => d.c(50 + Math.cos(t) * 40, 50 + Math.sin(t) * 16 - Math.cos(t) * 14, 8)]], { moves: true }),
+  galaxy: I('Move round', 'Galaxy', '🌌 in a system', [['lilac', (d, t) => { for (let k = 0; k < 4; k++) { const pts = []; for (let i = 0; i <= 24; i++) { const u = i / 24, a = k * TAU / 4 + u * 2.6 + t * .4, r = 12 + u * 34; pts.push([50 + Math.cos(a) * r, 50 + Math.sin(a) * r]); } d.l(pts, 7); } }], ['amber', (d) => d.c(50, 50, 12)], ['ink', (d) => d.c(50, 50, 5)]], { moves: true, loop: TAU / 4 / 0.4 }),
+  system: I('Move round', 'Star system', '🌌 on the galaxy map', [['peri', (d) => d.e(50, 50, 42, 16, -0.35, 6)], ['amber', (d) => d.c(50, 50, 16)], ['sky', (d, t) => d.c(50 + Math.cos(t) * 40, 50 + Math.sin(t) * 16 - Math.cos(t) * 14, 8)]], { moves: true, loop: TAU }),
   built: I('Move round', 'Built', '🏗 the built page', [['steel', (d) => { d.l([[18, 88], [18, 16], [84, 16]], 7); d.l([[18, 30], [32, 16]], 5); d.l([[72, 16], [72, 40]], 4); }], ['amber', (d) => { d.r(58, 40, 28, 22); }], ['sky', (d) => { d.r(30, 64, 54, 24); }]], { was: '🏗 emoji' }),
   whole: I('Move round', 'Whole map', 'zoom out to all', [['soft', (d) => { d.l([[12, 32], [12, 12], [32, 12]], 7); d.l([[68, 12], [88, 12], [88, 32]], 7); d.l([[88, 68], [88, 88], [68, 88]], 7); d.l([[32, 88], [12, 88], [12, 68]], 7); }], ['amber', (d) => d.c(50, 50, 12)], ['peri', (d) => d.e(50, 50, 28, 12, 0, 5)]], { was: 'one pale colour' }),
   me: I('Move round', 'You', 'camera to your mothership', [['dot', (d) => d.c(50, 50, 26)], ['ink', (d) => d.c(42, 42, 8)], ['team', (d) => d.o(50, 50, 40, 6)]]),
-  station: I('Move round', 'My station', '🛰', [['dot', (d) => d.c(50, 50, 20)], ['steel', (d, t) => d.e(50, 50, 40, 14, -0.3 + Math.sin(t) * .05, 6)], ['mint', (d, t) => d.c(50 + Math.cos(t * 1.3) * 40, 50 + Math.sin(t * 1.3) * 14, 7)]], { moves: true, was: '🛰 emoji' }),
+  station: I('Move round', 'My station', '🛰', [['dot', (d) => d.c(50, 50, 20)], ['steel', (d, t) => d.e(50, 50, 40, 14, -0.3 + Math.sin(t) * .05, 6)], ['mint', (d, t) => d.c(50 + Math.cos(t * 1.3) * 40, 50 + Math.sin(t * 1.3) * 14, 7)]], { moves: true, loop: TAU * 10, was: '🛰 emoji' }),
   target: I('Move round', 'Go there', '🎯 a place in chat or a list', [['rose', (d) => { d.o(50, 50, 36, 7); d.o(50, 50, 18, 7); }], ['amber', (d) => d.c(50, 50, 7)], ['ink', (d) => { d.l([[50, 4], [50, 20]], 5); d.l([[50, 80], [50, 96]], 5); d.l([[4, 50], [20, 50]], 5); d.l([[80, 50], [96, 50]], 5); }]], { was: '🎯 emoji' }),
   full: I('Move round', 'Fullscreen', '⛶', [['sky', (d) => { d.l([[14, 36], [14, 14], [36, 14]], 8); d.l([[64, 86], [86, 86], [86, 64]], 8); }], ['soft', (d) => { d.l([[64, 14], [86, 14], [86, 36]], 8); d.l([[36, 86], [14, 86], [14, 64]], 8); }], ['ink', (d) => d.c(50, 50, 6)]], { was: 'one pale colour' }),
   all: I('Move round', 'All fleets', 'select every fleet', [['dot', (d) => { d.c(30, 34, 12); d.c(70, 34, 12); d.c(50, 70, 12); }], ['mint', (d) => d.o(50, 50, 42, 5)], ['ink', (d) => { d.c(30, 34, 4); d.c(70, 34, 4); d.c(50, 70, 4); }]]),
@@ -71,7 +72,7 @@ export const SHAPES = {
   search: I('Move round', 'Find', 'find a system', [['soft', (d) => d.o(42, 42, 26, 8)], ['amber', (d) => d.l([[62, 62], [86, 86]], 12)], ['ink', (d) => d.c(34, 34, 6)]]),
   share: I('Move round', 'Share the link', '🔗', [['mint', (d) => { d.o(30, 64, 16, 8); d.o(70, 36, 16, 8); }], ['sky', (d) => d.l([[38, 56], [62, 44]], 8)]], { was: '🔗 emoji' }),
   // ---- fleet commands ----
-  teleport: I('Fleets', 'Teleport', 'jump a fleet', [['sky', (d, t) => { for (let k = 0; k < 3; k++) d.a(50, 50, 16 + k * 12, t * 2 + k, t * 2 + k + 3.6, 6); }], ['ink', (d) => d.c(50, 50, 9)]], { moves: true }),
+  teleport: I('Fleets', 'Teleport', 'jump a fleet', [['sky', (d, t) => { for (let k = 0; k < 3; k++) d.a(50, 50, 16 + k * 12, t * 2 + k, t * 2 + k + 3.6, 6); }], ['ink', (d) => d.c(50, 50, 9)]], { moves: true, loop: TAU / 2 }),
   boost: I('Fleets', 'Speed up', '', [['amber', (d) => { d.p([[20, 20], [52, 50], [20, 80], [32, 50]]); d.p([[52, 20], [84, 50], [52, 80], [64, 50]]); }], ['coral', (d) => d.l([[6, 50], [22, 50]], 6)]]),
   retreat: I('Fleets', 'Retreat', '', [['lilac', (d) => { d.a(56, 54, 28, -Math.PI * .9, Math.PI * .5, 9); }], ['ink', (d) => d.arrow(26, 38, Math.PI * .55, 20)]]),
   send: I('Fleets', 'Send', '', [['dot', (d) => d.p([[12, 50], [88, 16], [66, 88], [52, 58]])], ['ink', (d) => d.p([[52, 58], [88, 16], [44, 52]])]]),
@@ -81,7 +82,7 @@ export const SHAPES = {
   breaker: I('Fleets', 'Shieldbreaker', '', [['sky', (d) => { d.p([[46, 8], [14, 22], [18, 60], [46, 92], [40, 60], [50, 44], [40, 28]]); }], ['coral', (d) => d.p([[56, 8], [86, 22], [82, 60], [56, 92], [62, 62], [52, 44], [62, 28]])], ['amber', (d) => d.c(51, 44, 6)]]),
   fortify: I('Fleets', 'Fortify', '', [['mint', (d) => { d.r(14, 40, 72, 48); d.r(14, 22, 14, 18); d.r(43, 22, 14, 18); d.r(72, 22, 14, 18); }], ['amber', (d) => d.r(42, 60, 16, 28)]]),
   double: I('Fleets', '2x points', '', [['amber', (d) => d.star(50, 50, 42, 18)], ['coral', (d) => d.star(50, 50, 20, 9)]]),
-  help: I('Fleets', 'Ask for help', '📣', [['rose', (d) => d.p([[12, 40], [56, 16], [56, 84], [12, 60]])], ['amber', (d, t) => { d.a(56, 50, 20 + Math.sin(t * 4) * 2, -0.7, 0.7, 6); d.a(56, 50, 34 + Math.sin(t * 4) * 2, -0.6, 0.6, 6); }]], { moves: true, was: '📣 emoji' }),
+  help: I('Fleets', 'Ask for help', '📣', [['rose', (d) => d.p([[12, 40], [56, 16], [56, 84], [12, 60]])], ['amber', (d, t) => { d.a(56, 50, 20 + Math.sin(t * 4) * 2, -0.7, 0.7, 6); d.a(56, 50, 34 + Math.sin(t * 4) * 2, -0.6, 0.6, 6); }]], { moves: true, loop: TAU / 4, was: '📣 emoji' }),
   attack: I('Fleets', 'Attack', '⚔', [['coral', (d) => { d.l([[16, 16], [80, 80]], 8); }], ['amber', (d) => d.l([[84, 16], [20, 80]], 8)], ['ink', (d) => { d.l([[64, 80], [80, 64]], 6); d.l([[20, 64], [36, 80]], 6); }]], { was: '⚔ emoji' }),
   // ---- acting on structures ----
   build: I('Structures', 'Build', '🛠', [['amber', (d) => { d.l([[20, 80], [56, 44]], 12); }], ['steel', (d) => d.a(66, 34, 20, 2.3, 7.5, 9)], ['ink', (d) => d.c(20, 80, 6)]], { was: '🛠 emoji' }),
@@ -95,10 +96,10 @@ export const SHAPES = {
   // ---- resources (the game's resource colours) ----
   ore: I('Resources', 'Ore', '', [['amber', (d) => d.p([[44, 10], [84, 30], [88, 70], [56, 90], [16, 76], [12, 36]])], ['coral', (d) => d.p([[44, 10], [50, 50], [12, 36]])], ['ink', (d) => d.c(60, 40, 6)]]),
   ice: I('Resources', 'Ice', '', [['sky', (d) => { for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; d.l([[50 - Math.cos(a) * 40, 50 - Math.sin(a) * 40], [50 + Math.cos(a) * 40, 50 + Math.sin(a) * 40]], 9); } }], ['ink', (d) => d.hex(50, 50, 12)]]),
-  gas: I('Resources', 'Gas', '', [['lilac', (d, t) => { d.c(36, 56, 24 + Math.sin(t * 2) * 2); d.c(62, 44, 22 - Math.sin(t * 2) * 2); }], ['peri', (d) => d.c(60, 70, 12)]], { moves: true }),
+  gas: I('Resources', 'Gas', '', [['lilac', (d, t) => { d.c(36, 56, 24 + Math.sin(t * 2) * 2); d.c(62, 44, 22 - Math.sin(t * 2) * 2); }], ['peri', (d) => d.c(60, 70, 12)]], { moves: true, loop: TAU / 2 }),
   energy: I('Resources', 'Energy', '⚡', [['coral', (d) => d.p([[58, 6], [22, 56], [46, 56], [38, 94], [80, 40], [54, 40]])], ['amber', (d) => d.p([[58, 6], [46, 40], [54, 40]])]], { was: '⚡ emoji' }),
   crystal: I('Resources', 'Crystal', '', [['mint', (d) => d.p([[50, 6], [78, 36], [50, 94], [22, 36]])], ['ink', (d) => d.p([[50, 6], [50, 94], [22, 36]])]]),
-  antimatter: I('Resources', 'Antimatter', '', [['rose', (d, t) => { d.e(50, 50, 40, 14, t, 6); d.e(50, 50, 40, 14, t + 2.1, 6); }], ['ink', (d) => d.c(50, 50, 12)]], { moves: true }),
+  antimatter: I('Resources', 'Antimatter', '', [['rose', (d, t) => { d.e(50, 50, 40, 14, t, 6); d.e(50, 50, 40, 14, t + 2.1, 6); }], ['ink', (d) => d.c(50, 50, 12)]], { moves: true, loop: TAU / 2 }),
   treasure: I('Resources', 'Treasures', '✦', [['amber', (d) => d.star(50, 50, 42, 14, 4)], ['ink', (d) => d.c(50, 50, 8)]], { was: '✦ glyph' }),
   ships: I('Resources', 'Ships in reserve', '', [['dot', (d) => { d.p([[20, 30], [44, 40], [20, 50]]); d.p([[44, 56], [68, 66], [44, 76]]); }], ['mint', (d) => d.p([[56, 18], [86, 32], [56, 46]])]], { was: 'one pale colour' }),
   // ---- fleet kinds ----
@@ -111,10 +112,10 @@ export const SHAPES = {
   'st-reactor': I('Structures', 'Gas reactor', '', [['steel', (d) => d.e(50, 54, 40, 16, 0, 9)], ['coral', (d) => d.c(50, 54, 12)], ['lilac', (d) => { d.c(14, 82, 8); d.c(86, 82, 8); }]]),
   'st-turret': I('Structures', 'Turret', '', [['steel', (d) => { d.p([[20, 88], [80, 88], [70, 64], [30, 64]]); d.r(36, 46, 28, 20); }], ['rose', (d) => { d.l([[56, 52], [88, 22]], 6); d.l([[62, 58], [94, 28]], 6); }], ['amber', (d) => d.c(92, 20, 5)]]),
   'st-drill': I('Structures', 'Drill', '', [['steel', (d) => { d.l([[26, 70], [50, 8], [74, 70]], 6); d.l([[34, 48], [66, 48]], 4); }], ['amber', (d) => d.p([[42, 70], [58, 70], [50, 96]])], ['coral', (d) => d.c(50, 8, 6)]]),
-  'st-portal': I('Structures', 'Warp portal', '', [['lilac', (d) => d.e(50, 50, 38, 42, 0, 10)], ['ink', (d, t) => d.a(50, 50, 18, t * 3, t * 3 + 4, 6)]], { moves: true }),
+  'st-portal': I('Structures', 'Warp portal', '', [['lilac', (d) => d.e(50, 50, 38, 42, 0, 10)], ['ink', (d, t) => d.a(50, 50, 18, t * 3, t * 3 + 4, 6)]], { moves: true, loop: TAU / 3 }),
   'st-shipyard': I('Structures', 'Shipyard', '', [['steel', (d) => { d.l([[10, 88], [10, 14], [90, 14], [90, 88]], 6); }], ['mint', (d) => d.p([[24, 58], [70, 46], [80, 58], [70, 70]])], ['amber', (d) => d.c(50, 30, 6)]]),
   'st-anchor': I('Structures', 'Veil anchor', '', [['steel', (d) => d.l([[34, 92], [50, 10], [66, 92]], 6)], ['sky', (d) => { d.e(50, 50, 30, 8, 0, 5); d.e(50, 72, 38, 9, 0, 5); }], ['ink', (d) => d.c(50, 10, 8)]]),
-  'st-gateway': I('Structures', 'Ancient gate', '', [['team', (d) => d.a(50, 50, 38, -Math.PI / 2, Math.PI * .75, 12)], ['steel', (d) => d.a(50, 50, 38, Math.PI * .75, Math.PI * 1.5, 12)], ['rose', (d, t) => d.a(50, 50, 16, t * 2, t * 2 + 4.5, 7)]], { moves: true }),
+  'st-gateway': I('Structures', 'Ancient gate', '', [['team', (d) => d.a(50, 50, 38, -Math.PI / 2, Math.PI * .75, 12)], ['steel', (d) => d.a(50, 50, 38, Math.PI * .75, Math.PI * 1.5, 12)], ['rose', (d, t) => d.a(50, 50, 16, t * 2, t * 2 + 4.5, 7)]], { moves: true, loop: TAU / 2 }),
   'st-forge': I('Structures', 'Ancient forge', '', [['steel', (d) => { d.r(10, 76, 80, 16); d.r(24, 62, 52, 14); }], ['rose', (d) => d.c(50, 34, 16)], ['ink', (d) => d.c(50, 34, 6)]]),
   'st-beacon': I('Structures', 'Ancient beacon', '', [['steel', (d) => d.p([[38, 94], [44, 30], [56, 30], [62, 94]])], ['amber', (d) => d.p([[50, 22], [96, 6], [96, 40]])], ['ink', (d) => d.c(50, 22, 8)]]),
   'st-bastion': I('Structures', 'Ancient bastion', '', [['steel', (d) => { d.r(8, 72, 84, 20); }], ['mint', (d) => d.a(50, 72, 32, Math.PI, TAU, 7)], ['ink', (d) => { d.l([[30, 64], [14, 30]], 6); d.l([[70, 64], [86, 30]], 6); }]]),
@@ -133,7 +134,7 @@ export const SHAPES = {
   mine: I('Numbers', 'Mine', 'the Mine tab', [['team', (d) => person(d, 50, 52, 1.5)], ['ink', (d) => d.c(46, 26, 5)]]),
   team: I('Numbers', 'Team', 'the Team tab', [['dot', (d) => { person(d, 24, 58, .9); person(d, 76, 58, .9); }], ['team', (d) => person(d, 50, 50, 1.2)]]),
   wing: I('Numbers', 'Wing', 'your Wing (docs/lms/wings.md): the Wing page, the Wing tab', [['sky', (d) => { for (const k of [-1, 1]) { d.p([[50 + k * 6, 56], [50 + k * 44, 22], [50 + k * 40, 36], [50 + k * 46, 40], [50 + k * 36, 52], [50 + k * 40, 58], [50 + k * 26, 66]]); } }], ['ink', (d) => d.c(50, 58, 9)]]),
-  hall: I('Numbers', 'Hall', 'your Wing\'s hall (docs/lms/wings.md): the hall key, the editor', [['steel', (d) => { d.e(50, 54, 44, 14, -0.25, 6); }], ['amber', (d) => d.c(50, 50, 15)], ['sky', (d, t) => d.c(50 + Math.cos(t) * 42, 54 + Math.sin(t) * 13 - Math.cos(t) * 10, 8)]], { moves: true }),
+  hall: I('Numbers', 'Hall', 'your Wing\'s hall (docs/lms/wings.md): the hall key, the editor', [['steel', (d) => { d.e(50, 54, 44, 14, -0.25, 6); }], ['amber', (d) => d.c(50, 50, 15)], ['sky', (d, t) => d.c(50 + Math.cos(t) * 42, 54 + Math.sin(t) * 13 - Math.cos(t) * 10, 8)]], { moves: true, loop: TAU }),
   undo: I('Numbers', 'Undo', '↶ the step before (the hall editor)', [['soft', (d) => d.a(54, 56, 28, 3.6, 7.6, 9)], ['dot', (d) => d.arrow(26, 40, 2.2, 18)]], { was: '↶ glyph' }),
   roll: I('Numbers', 'Roll', '↻ a whole new one drawn by chance (the hall editor)', [['steel', (d) => d.rr(18, 18, 64, 64, 14)], ['ink', (d) => { d.c(34, 34, 7); d.c(50, 50, 7); d.c(66, 66, 7); }]], { was: '↻ glyph' }),
   count: I('Numbers', 'Built', 'how many', [['sky', (d) => d.p([[10, 30], [50, 10], [90, 30], [50, 50]])], ['dot', (d) => d.p([[10, 30], [50, 50], [50, 92], [10, 72]])], ['steel', (d) => d.p([[90, 30], [50, 50], [50, 92], [90, 72]])]]),
@@ -146,13 +147,13 @@ export const SHAPES = {
   ok: I('States', 'Done', '✓', [['mint', (d) => d.l([[16, 52], [40, 76], [86, 26]], 12)], ['ink', (d) => d.c(40, 76, 6)]], { was: '✓ glyph' }),
   // ---- bonuses on the map and flagships ----
   heal: I('Bonuses', 'Repair bonus', '♥ hull +80', [['rose', (d) => { d.c(34, 38, 20); d.c(66, 38, 20); d.p([[15, 46], [85, 46], [50, 88]]); }], ['ink', (d) => d.c(32, 34, 6)]], { was: '♥ glyph' }),
-  recharge: I('Bonuses', 'Recharge', '↻ skills ready', [['sky', (d, t) => { const a = t * 1.5; d.a(50, 50, 32, a, a + 4.8, 10); d.arrow(50 + Math.cos(a + 4.8) * 32, 50 + Math.sin(a + 4.8) * 32, a + 4.8 + Math.PI / 2, 16); }], ['amber', (d) => d.c(50, 50, 10)]], { moves: true, was: '↻ glyph' }),
+  recharge: I('Bonuses', 'Recharge', '↻ skills ready', [['sky', (d, t) => { const a = t * 1.5; d.a(50, 50, 32, a, a + 4.8, 10); d.arrow(50 + Math.cos(a + 4.8) * 32, 50 + Math.sin(a + 4.8) * 32, a + 4.8 + Math.PI / 2, 16); }], ['amber', (d) => d.c(50, 50, 10)]], { moves: true, loop: TAU / 1.5, was: '↻ glyph' }),
   overcharge: I('Bonuses', 'Overcharge', '✦ hits 1.5x', [['coral', (d) => d.star(50, 50, 44, 12, 4)], ['amber', (d) => d.p([[56, 22], [36, 54], [50, 54], [42, 80], [66, 44], [52, 44]])]], { was: '✦ glyph (same as treasures)' }),
   modifier: I('Bonuses', 'Second modifier', '✧ a flagship for 90 s', [['lilac', (d) => d.star(42, 56, 34, 9, 4)], ['mint', (d) => d.star(76, 24, 16, 5, 4)]], { was: '✧ glyph' }),
   shift: I('Bonuses', 'Shifter', '⇄ flagship', [['sky', (d) => { d.l([[14, 36], [74, 36]], 9); d.arrow(80, 36, 0, 16); }], ['coral', (d) => { d.l([[86, 66], [26, 66]], 9); d.arrow(20, 66, Math.PI, 16); }]], { was: '⇄ glyph' }),
   pierce: I('Bonuses', 'Piercer', '➹ flagship', [['amber', (d) => { d.l([[14, 86], [70, 30]], 9); d.arrow(78, 22, -Math.PI / 4, 20); }], ['steel', (d) => { d.l([[14, 70], [26, 86]], 6); d.l([[24, 64], [36, 76]], 6); }], ['ink', (d) => d.c(78, 22, 5)]], { was: '➹ glyph' }),
   guard: I('Bonuses', 'Bulwark', '⬣ flagship', [['steel', (d) => d.hex(50, 50, 44, 0)], ['mint', (d) => d.hex(50, 50, 24, 0)], ['ink', (d) => d.c(50, 50, 7)]], { was: '⬣ glyph' }),
-  jam: I('Bonuses', 'Jammer', '≋ flagship', [['lilac', (d, t) => { for (let k = 0; k < 3; k++) d.l([...Array(13)].map((_, i) => [10 + i * 6.6, 28 + k * 22 + Math.sin(i * 1.1 + t * 4 + k) * 6]), 7); }], ['rose', (d) => d.c(84, 18, 8)]], { moves: true, was: '≋ glyph' }),
+  jam: I('Bonuses', 'Jammer', '≋ flagship', [['lilac', (d, t) => { for (let k = 0; k < 3; k++) d.l([...Array(13)].map((_, i) => [10 + i * 6.6, 28 + k * 22 + Math.sin(i * 1.1 + t * 4 + k) * 6]), 7); }], ['rose', (d) => d.c(84, 18, 8)]], { moves: true, loop: TAU / 4, was: '≋ glyph' }),
   burst: I('Bonuses', 'Burster', '✺ flagship', [['coral', (d) => d.star(50, 50, 46, 20, 10)], ['amber', (d) => d.c(50, 50, 18)], ['ink', (d) => d.c(50, 50, 7)]], { was: '✺ glyph' }),
   host: I('Bonuses', 'Host', '★ who made the match', [['amber', (d) => d.p([[12, 76], [16, 30], [34, 52], [50, 20], [66, 52], [84, 30], [88, 76]])], ['rose', (d) => { d.c(50, 62, 7); }], ['coral', (d) => d.r(12, 78, 76, 10)]], { was: '★ glyph' }),
   // ---- places and dangers (galaxy board, guide, chat lines) ----
@@ -163,13 +164,13 @@ export const SHAPES = {
   belt: I('Places', 'Belt', 'an asteroid belt', [['steel', (d) => { for (let i = 0; i < 14; i++) { const a = i * TAU / 14; d.c(50 + Math.cos(a) * 40, 50 + Math.sin(a) * 18, 5 + (i % 3) * 2); } }], ['amber', (d) => d.c(50, 50, 12)]]),
   nebula: I('Places', 'Nebula', 'a cloud in a system', [['lilac', (d) => { d.c(34, 56, 24); d.c(58, 44, 28); d.c(74, 62, 18); }], ['rose', (d) => { d.c(46, 60, 10); d.c(66, 48, 8); }]]),
   ruin: I('Places', 'Ruin', 'an ancient ruin', [['lilac', (d) => { d.r(14, 30, 16, 60); d.r(70, 46, 16, 44); d.l([[22, 30], [50, 14], [66, 24]], 9); }], ['amber', (d) => d.c(50, 66, 10)]]),
-  gate: I('Places', 'Veil gate', 'a wall to cross inward', [['sky', (d) => { d.a(50, 62, 34, Math.PI, 0, 12); d.r(10, 60, 12, 30); d.r(78, 60, 12, 30); }], ['ink', (d, t) => d.c(50, 62 - Math.abs(Math.sin(t * 2)) * 16, 7)]], { moves: true }),
+  gate: I('Places', 'Veil gate', 'a wall to cross inward', [['sky', (d) => { d.a(50, 62, 34, Math.PI, 0, 12); d.r(10, 60, 12, 30); d.r(78, 60, 12, 30); }], ['ink', (d, t) => d.c(50, 62 - Math.abs(Math.sin(t * 2)) * 16, 7)]], { moves: true, loop: TAU / 4 }),
   warden: I('Places', 'Warden gate', 'its watcher', [['amber', (d) => { d.a(50, 62, 34, Math.PI, 0, 12); d.r(10, 60, 12, 30); d.r(78, 60, 12, 30); }], ['rose', (d) => d.e(50, 56, 16, 9, 0, 6)], ['ink', (d) => d.c(50, 56, 5)]]),
-  rift: I('Places', 'Rift', 'the way into the core', [['rose', (d, t) => { for (let k = 0; k < 2; k++) { const pts = []; for (let i = 0; i <= 20; i++) { const u = i / 20, a = k * Math.PI + u * 4 - t * 2, r = 6 + u * 38; pts.push([50 + Math.cos(a) * r, 50 + Math.sin(a) * r * .7]); } d.l(pts, 7); } }], ['lilac', (d) => d.c(50, 50, 10)]], { moves: true }),
+  rift: I('Places', 'Rift', 'the way into the core', [['rose', (d, t) => { for (let k = 0; k < 2; k++) { const pts = []; for (let i = 0; i <= 20; i++) { const u = i / 20, a = k * Math.PI + u * 4 - t * 2, r = 6 + u * 38; pts.push([50 + Math.cos(a) * r, 50 + Math.sin(a) * r * .7]); } d.l(pts, 7); } }], ['lilac', (d) => d.c(50, 50, 10)]], { moves: true, loop: TAU / 4 }),
   zone: I('Places', 'Zone', 'rim, outer, inner, core', [['peri', (d) => d.o(50, 50, 42, 5)], ['lilac', (d) => d.o(50, 50, 28, 6)], ['rose', (d) => d.c(50, 50, 12)]]),
   unknown: I('Places', 'Not found yet', 'a system no one saw', [['steel', (d) => { for (let i = 0; i < 8; i++) { const a = i * TAU / 8; d.c(50 + Math.cos(a) * 36, 50 + Math.sin(a) * 36, 5); } }], ['ink', (d) => { d.a(50, 40, 12, Math.PI, 0.6, 8); d.l([[56, 48], [50, 58]], 8); d.c(50, 72, 6); }]], { was: 'grey dots' }),
-  online: I('Places', 'Online', 'the galaxy server', [['sky', (d) => { d.o(50, 50, 38, 7); d.e(50, 50, 16, 38, 0, 6); d.l([[12, 50], [88, 50]], 6); }], ['mint', (d, t) => d.c(80, 20, 8 + Math.sin(t * 3) * 2)]], { moves: true }),
-  offline: I('Places', 'Offline', 'waking the server', [['amber', (d, t) => { for (let i = 0; i < 10; i++) { const a = i * TAU / 10 + t; d.c(50 + Math.cos(a) * 38, 50 + Math.sin(a) * 38, 5); } }], ['bad', (d) => d.l([[30, 30], [70, 70]], 9)]], { moves: true, was: 'dotted ring only' }),
+  online: I('Places', 'Online', 'the galaxy server', [['sky', (d) => { d.o(50, 50, 38, 7); d.e(50, 50, 16, 38, 0, 6); d.l([[12, 50], [88, 50]], 6); }], ['mint', (d, t) => d.c(80, 20, 8 + Math.sin(t * 3) * 2)]], { moves: true, loop: TAU / 3 }),
+  offline: I('Places', 'Offline', 'waking the server', [['amber', (d, t) => { for (let i = 0; i < 10; i++) { const a = i * TAU / 10 + t; d.c(50 + Math.cos(a) * 38, 50 + Math.sin(a) * 38, 5); } }], ['bad', (d) => d.l([[30, 30], [70, 70]], 9)]], { moves: true, loop: TAU / 10, was: 'dotted ring only' }),
   // ---- menu tabs and chat ----
   setup: I('Menu tabs', 'Setup', 'the menu tab', [['steel', (d) => d.star(50, 50, 44, 34, 8, 0)], ['dot', (d) => d.c(50, 50, 22)], ['ink', (d) => d.c(50, 50, 9)]], { was: 'word only' }),
   play: I('Menu tabs', 'How to play', 'the menu tab', [['amber', (d) => { d.rr(8, 20, 40, 62, 6); d.rr(52, 20, 40, 62, 6); }], ['ink', (d) => { d.r(16, 34, 24, 5); d.r(16, 48, 20, 5); d.r(60, 34, 24, 5); d.r(60, 48, 18, 5); }], ['coral', (d) => d.p([[46, 14], [54, 14], [54, 88], [46, 88]])]], { was: 'word only' }),
@@ -200,9 +201,16 @@ function alpha(fn, t) {
   for (let i = 0; i < out.length; i++) out[i] = d[i * 4 + 3] / 255;
   return out;
 }
-// key -> [{ col, edge, inside }] per part; a moving icon is read again 15 times a second
+// key -> [{ col, edge, inside }] per part; a moving icon is read 15 times a second of its loop, once:
+// the frames repeat (without a loop it would be read again 15 times a second, forever)
+export const frameOf = (ic, t) => {
+  if (!ic.moves) return 0;
+  if (!ic.loop) return Math.round(t * 15) / 15;
+  const n = Math.max(1, Math.round(ic.loop * 15));
+  return ((Math.round(t * 15) % n + n) % n) * ic.loop / n;
+};
 function dotsOf(key, t) {
-  const ic = SHAPES[key], tk = ic.moves ? Math.round(t * 15) / 15 : 0, ck = key + '|' + tk;
+  const ic = SHAPES[key], tk = frameOf(ic, t), ck = key + '|' + tk;
   if (cache.has(ck)) return cache.get(ck);
   const masks = ic.parts.map(([, fn]) => alpha(fn, tk));
   const parts = masks.map((m, p) => {
@@ -216,24 +224,32 @@ function dotsOf(key, t) {
     for (let j = 2; j < MASK; j += CELL) for (let i = 2; i < MASK; i += CELL) if (on(i, j)) inside.push([i / MASK - 0.5, j / MASK - 0.5]);
     return { col: hex(COL[ic.parts[p][0]]), edge, inside };
   });
-  if (cache.size > 600) { for (const k of cache.keys()) if (!k.endsWith('|0')) cache.delete(k); }
+  if (cache.size > 3000) { for (const k of cache.keys()) if (!k.endsWith('|0')) cache.delete(k); }   // the loops' frames: about 1,600
   cache.set(ck, parts);
   return parts;
 }
 
-// draw one icon filling a w x w box at (x, y) = its middle; dim for a button that can't be used now
+// draw one icon filling a w x w box at (x, y) = its middle; dim for a button that can't be used now.
+// Dots of one colour go in one path and one fill (was a fill a dot and a gradient a glow: about 700 fills
+// and 200 gradients a frame for the HUD); the light running round is taken in eighths so dots share colours,
+// and each glow is two see-through discs under the dots.
+const glows = new Map(), dots = new Map();
+const put = (m, style, x, y, r) => { let l = m.get(style); if (!l) m.set(style, (l = [])); l.push(x, y, r); };
+const fillAll = (g, m) => { for (const [style, l] of m) { if (!l.length) continue; g.fillStyle = style; g.beginPath(); for (let i = 0; i < l.length; i += 3) { g.moveTo(l[i] + l[i + 2], l[i + 1]); g.arc(l[i], l[i + 1], l[i + 2], 0, TAU); } g.fill(); l.length = 0; } };
 export function drawIcon(g, key, x, y, w, t, dim = false) {
   if (!SHAPES[key]) return;
   const R = w / 1.5, glow = !dim && w > 20;
   for (const { col, edge, inside } of dotsOf(key, t)) {
-    for (const [u, v] of inside) { g.fillStyle = rgba(col, dim ? 0.08 : 0.3); g.beginPath(); g.arc(x + u * w, y + v * w, R * 0.035, 0, TAU); g.fill(); }
+    for (const [u, v] of inside) put(dots, rgba(col, dim ? 0.08 : 0.3), x + u * w, y + v * w, R * 0.035);
     for (const [u, v] of edge) {
-      const run = Math.pow(Math.max(0, Math.sin(Math.atan2(v, u) - t * 2.5)), 12);   // the light running round
-      const a = dim ? 0.3 : 0.72 + 0.28 * run, px = x + u * w, py = y + v * w;
-      if (glow) { const gr = g.createRadialGradient(px, py, 0, px, py, R * 0.14); gr.addColorStop(0, rgba(col, 0.35 * a)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.beginPath(); g.arc(px, py, R * 0.14, 0, TAU); g.fill(); }
-      g.fillStyle = rgba(mix(col, [255, 255, 255], run * 0.7), a); g.beginPath(); g.arc(px, py, R * (0.065 + 0.025 * run), 0, TAU); g.fill();
+      const run = Math.round(8 * Math.pow(Math.max(0, Math.sin(Math.atan2(v, u) - t * 2.5)), 12)) / 8;   // the light running round
+      const a = dim ? 0.3 : 0.86 + 0.14 * run, px = x + u * w, py = y + v * w;   // a bit less see-through than drawn one by one: overlapping dots in one path no longer add up
+      if (glow) { put(glows, rgba(col, 0.1 * a), px, py, R * 0.14); put(glows, rgba(col, 0.16 * a), px, py, R * 0.085); }
+      put(dots, rgba(mix(col, [255, 255, 255], run * 0.7), a), px, py, R * (0.065 + 0.025 * run));
     }
   }
+  fillAll(g, glows); fillAll(g, dots);
+  if (glows.size + dots.size > 500) { glows.clear(); dots.clear(); }
 }
 
 // ---------- icons in text ----------
@@ -318,4 +334,4 @@ function tick(ms) {
   }
   if (live.size) start();
 }
-export const __icons = { live, seen, dotsOf, COL };
+export const __icons = { live, seen, dotsOf, COL, cache };
