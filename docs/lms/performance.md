@@ -145,9 +145,28 @@ What it was, and what changed:
 - The rules and bots are cheap: 0.21 ms a tick at 10 a team, 0.45 ms at 25 (Battle 25: 0.64 ms), so
   nothing changed there.
 
-Left as it is: the HUD's dot icons still draw about 1,000 dots a frame in every mode (shared with
-Battle). Checked by `test-lms-rift-view` ("cheap at every zoom") and `test-lms-rift-play` (the front
+Checked by `test-lms-rift-view` ("cheap at every zoom") and `test-lms-rift-play` (the front
 strip's fills).
+
+## The HUD's icons, a kept picture (2026-12-20)
+
+Phex: "yes" to making the HUD's dot icons cheaper. Every icon on screen drew all its dots and glows 15
+times a second for the light running round its edge, and read its size from the layout each time
+(about 1,000 dots a frame on the icon canvases). Now each icon is a kept picture of everything but
+the light (`baseOf` in `icons.js`: per icon, size, dim, sign and shape frame, the newest 400 kept),
+and each tick draws that picture and over it only the edge dots the light is on now
+(`drawIcon(..., part)`: `'base'`, `'run'`). Sizes come from a ResizeObserver. Icon dots a frame:
+about 975 → 150. Frames in 5 s, headless 412×915, CPU slowed 4x, `?gl=0`:
+
+| | whole band | column | anchor | close up |
+| --- | --- | --- | --- | --- |
+| Rift Breach, 10 a team | 85 → 114 | 98 → 143 | 75 → 135 | 123 → 162 |
+| Battle, 25 a team | 29 → 32 | 43 → 52 | 59 → 83 | 87 → 117 |
+
+(Frames vary run to run by about 15%.) The glow under a lit dot is drawn twice now, a little brighter
+where the light is (choice: base and light together look like the whole icon, checked within 6 of 255
+on average). Battle's whole map far out is still slow (about 11,000 dots and its minimap's 300 fills
+a frame); that would be next. Checked by `test-lms-icons` ("drawing is cheap").
 
 ## Next, if the phone stutters
 

@@ -238,13 +238,16 @@ function dotsOf(key, t) {
 const glows = new Map(), dots = new Map();
 const put = (m, style, x, y, r) => { let l = m.get(style); if (!l) m.set(style, (l = [])); l.push(x, y, r); };
 const fillAll = (g, m) => { for (const [style, l] of m) { if (!l.length) continue; g.fillStyle = style; g.beginPath(); for (let i = 0; i < l.length; i += 3) { g.moveTo(l[i] + l[i + 2], l[i + 1]); g.arc(l[i], l[i + 1], l[i + 2], 0, TAU); } g.fill(); l.length = 0; } };
-export function drawIcon(g, key, x, y, w, t, dim = false) {
+// part: 'all' (the default), 'base' (everything with no light running: kept as a picture, below) or 'run'
+// (only the edge dots the light is on now, drawn over the base)
+export function drawIcon(g, key, x, y, w, t, dim = false, part = 'all') {
   if (!SHAPES[key]) return;
   const R = w / 1.5, glow = !dim && w > 20;
   for (const { col, edge, inside } of dotsOf(key, t)) {
-    for (const [u, v] of inside) put(dots, rgba(col, dim ? 0.08 : 0.3), x + u * w, y + v * w, R * 0.035);
+    if (part !== 'run') for (const [u, v] of inside) put(dots, rgba(col, dim ? 0.08 : 0.3), x + u * w, y + v * w, R * 0.035);
     for (const [u, v] of edge) {
-      const run = Math.round(8 * Math.pow(Math.max(0, Math.sin(Math.atan2(v, u) - t * 2.5)), 12)) / 8;   // the light running round
+      const run = part === 'base' ? 0 : Math.round(8 * Math.pow(Math.max(0, Math.sin(Math.atan2(v, u) - t * 2.5)), 12)) / 8;   // the light running round
+      if (part === 'run' && !run) continue;
       const a = dim ? 0.3 : 0.86 + 0.14 * run, px = x + u * w, py = y + v * w;   // a bit less see-through than drawn one by one: overlapping dots in one path no longer add up
       if (glow) { put(glows, rgba(col, 0.1 * a), px, py, R * 0.14); put(glows, rgba(col, 0.16 * a), px, py, R * 0.085); }
       put(dots, rgba(mix(col, [255, 255, 255], run * 0.7), a), px, py, R * (0.065 + 0.025 * run));
@@ -282,7 +285,7 @@ export function iconText(text) {
 const live = new Set(), seen = new Set();
 const watch = typeof IntersectionObserver === 'function' ? new IntersectionObserver((es) => {
   const t = now();
-  for (const e of es) { if (e.isIntersecting) { seen.add(e.target); draw(e.target, t); } else seen.delete(e.target); }
+  for (const e of es) { if (e.isIntersecting) { seen.add(e.target); draw(e.target, t, true); } else seen.delete(e.target); }
 }) : null;
 export function dotIcon(el, key) {
   if (!SHAPES[key]) throw new Error(`no dot icon "${key}"`);
@@ -295,9 +298,9 @@ export function dotIcon(el, key) {
   }
   el.dataset.icon = key; cv.dataset.icon = key;
   if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', el.title || SHAPES[key].name);
-  if (!live.has(cv)) { live.add(cv); if (watch) watch.observe(cv); else seen.add(cv); }
+  if (!live.has(cv)) { live.add(cv); if (watch) watch.observe(cv); else seen.add(cv); sizer?.observe(cv); }
   start();
-  draw(cv, now());
+  draw(cv, now(), true);
   return cv;
 }
 // a sign drawn over el's icon, or none: dotSign(el, 'nope' | 'wait' | null). Cheap when nothing changes.
@@ -310,18 +313,41 @@ export function dotSign(el, sign) {
   draw(cv, now());
 }
 const now = () => performance.now() / 1000;
-function draw(cv, t) {
-  const w = cv.clientWidth, h = cv.clientHeight;
+// Each tick an icon is its base picture (all its dots and glows without the running light, kept per key,
+// size, dim, sign and shape frame) and on it only the few edge dots the light is on now (Phex: "yes" to making
+// the HUD's icons cheap: they drew about 1,000 dots and read every icon's size 15 times a second).
+// The sizes come from a ResizeObserver, not a layout read a draw.
+const bases = new Map(), size = new WeakMap();
+const sizer = typeof ResizeObserver === 'function' ? new ResizeObserver((es) => { for (const e of es) size.set(e.target, { w: e.contentRect.width, h: e.contentRect.height }); }) : null;
+const BASES_MAX = 400;
+function baseOf(key, t, W, H, dpr, dim, sign) {
+  const ic = SHAPES[key], sc = sign && SHAPES[sign], k = `${key}|${frameOf(ic, t)}|${sign || ''}|${sc ? frameOf(sc, t) : 0}|${W}x${H}|${dpr}|${dim ? 1 : 0}`;
+  let c = bases.get(k);
+  if (c) { bases.delete(k); bases.set(k, c); return c; }   // kept newest last: the oldest go first
+  c = document.createElement('canvas'); c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawIcon(g, key, W / 2, H / 2, Math.min(W, H), t, dim, 'base');
+  if (sc) drawIcon(g, sign, W / 2, H / 2, Math.min(W, H) * 1.08, t, false, 'base');
+  bases.set(k, c);
+  if (bases.size > BASES_MAX) bases.delete(bases.keys().next().value);
+  return c;
+}
+function draw(cv, t, fresh = false) {
+  let sz = size.get(cv);
+  if (!sz || fresh) { sz = { w: cv.clientWidth, h: cv.clientHeight }; size.set(cv, sz); }
+  const { w, h } = sz;
   if (!w || !h) return false;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const g = cv.getContext('2d');
-  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
   const b = cv.parentElement, sign = cv.dataset.sign, dim = !!(b && (b.disabled || b.classList.contains('used'))) || sign === 'nope';
-  drawIcon(g, cv.dataset.icon, w / 2, h / 2, Math.min(w, h), t, dim);
+  g.drawImage(baseOf(cv.dataset.icon, t, w, h, dpr, dim, sign && SHAPES[sign] ? sign : ''), 0, 0);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawIcon(g, cv.dataset.icon, w / 2, h / 2, Math.min(w, h), t, dim, 'run');
   // a sign over the icon, in the same canvas (Phex: "the forbidden signs are flickering. guess icons need to be
   // rendered joined"): a second canvas shown and hidden on its own missed frames
-  if (sign && SHAPES[sign]) drawIcon(g, sign, w / 2, h / 2, Math.min(w, h) * 1.08, t);
+  if (sign && SHAPES[sign]) drawIcon(g, sign, w / 2, h / 2, Math.min(w, h) * 1.08, t, false, 'run');
   return true;
 }
 let raf = 0, last = 0;
@@ -331,9 +357,9 @@ function tick(ms) {
   if (ms - last >= 66) {          // 15 a second is plenty for a light going round
     last = ms;
     const t = ms / 1000;
-    for (const cv of live) if (!cv.isConnected) { live.delete(cv); seen.delete(cv); watch?.unobserve(cv); }
+    for (const cv of live) if (!cv.isConnected) { live.delete(cv); seen.delete(cv); watch?.unobserve(cv); sizer?.unobserve(cv); }
     if (!document.hidden) for (const cv of seen) draw(cv, t);
   }
   if (live.size) start();
 }
-export const __icons = { live, seen, dotsOf, COL, cache };
+export const __icons = { live, seen, dotsOf, COL, cache, bases };
