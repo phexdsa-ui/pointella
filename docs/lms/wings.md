@@ -242,7 +242,7 @@ it came from (`p.found[kind]`); they are carried on a jump.
    filter, crest grid, points, level, tier), server `server/lms/wings.js`
    (`gx.wings`: found, apply, accept, decline, leave, kick, steward, rename,
    crest, report; kept in the galaxy copy), lobby message `wing` (`sync.js`
-   second number 17), Wing chat to members in any system, tags in chat and
+   second number 19), Wing chat to members in any system, tags in chat and
    over motherships (`[TAG] name`), crest drawing `games/lms/crest.js`, the
    Wing page `games/lms/wing-view.js` (the wing disc in the 👤 ring: Mine,
    Team, Edit tabs; icons and numbers). Points counted so far: system found
