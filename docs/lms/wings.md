@@ -54,9 +54,25 @@ the trophy ring, which tells its own story.
   members (**choice**).
 - **Roles** (**choice**): founder, up to 3 **stewards** (edit the hall,
   spend the Wing bank, accept members), members.
-- **Name from two word lists**, e.g. "Ember" + "Talons" (**choice**, like
-  system names: Phex did not want player-written names on systems, and a
-  hall is a system). 120 × 120 words.
+- **Name and tag, chosen by the Wing** (**Phex**: "Wings need tags and
+  names selected by them"). The founder types both when founding; stewards
+  can change them. (**choice**, the rules:)
+  - **Name**: 3 to 24 characters, letters, digits, spaces, `-` and `'`;
+    one space between words; unique in the galaxy (case ignored).
+  - **Tag**: 2 to 4 characters, capital letters and digits only, shown in
+    brackets: `[EMBR]`. Unique in the galaxy. It stands before members' names
+    in chat, the 👤 card and over their motherships, and on the hall's
+    teleporter arch in the Aerie.
+  - **Filter**: a word list of slurs and insults (with look-alike letters
+    folded: 0→o, 1→i, 3→e, 4→a, 5→s, @→a, $→s) is checked on the server
+    before a name or tag is taken; a refused one says "Pick another".
+  - **Report**: any player can report a Wing's name (⋯ on its card). Three
+    reports from different teams hide it as "Wing ####" until a steward
+    picks a new one.
+  - **Changing**: once every 7 days; the old tag stays reserved for 7 days.
+  - Hall system names stay generated (**Phex** earlier: no player names on
+    systems): a hall on the map is shown by its tag, `[EMBR] hall`, and the
+    Wing name is on its card.
 - **Crest**: dots on a 7×7 grid, mirrored left-right (or both ways), two
   colours from the palette, a disc, shield or hex frame. It flies on the
   hall's banners, its heart plate, a small badge beside members' names and
@@ -229,6 +245,6 @@ it came from (`p.found[kind]`); they are carried on a jump.
 
 1. ~~How halls show on the map~~: answered by Phex's sketch (above).
 2. Is a Wing inside one team (my pick), or can it mix teams?
-3. Name from word lists (my pick) or free text with a filter?
+3. ~~Names~~: **Phex**: names and tags chosen by the Wing (above).
 4. Where to open treasures: the Hangar anywhere (my pick), or only in your
    Wing's hall (a reason to visit it)?
