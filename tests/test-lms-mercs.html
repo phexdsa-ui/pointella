@@ -259,6 +259,57 @@ try {
     check('no errors on the page while it drew the crews', !(w.__pageErrors ?? []).length, (w.__pageErrors ?? []).join(' | '));
     frame.remove();
   }
+
+  section('the Merc dock in your Aerie (step 3): the station, the Dock tab, Rent');
+  {
+    const frame = document.createElement('iframe');
+    frame.src = '../games/lms.html?test&galaxy';
+    document.body.append(frame);
+    const end = performance.now() + 15000;
+    while (!frame.contentWindow?.__lms?.galView && performance.now() < end) await wait(5);
+    safeCapture(frame.contentWindow);
+    frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in the test'));
+    const w = frame.contentWindow, d = frame.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    const shown = (el) => !!el && !el.hidden && !el.closest('[hidden]') && el.getBoundingClientRect().width > 0;
+    await until(() => L.galView.isOpen && L.g, 6000);
+    const aerie = L.galaxy.aeries[0];
+    check('at home: no station, the Mercs page has no Dock tab', !L.g.station && (L.mercToggle(true), await wait(60), !shown(d.querySelector('#mercs .mc-tabs'))));
+    L.mercToggle(false);
+    if (!L.galView.isOpen) $('cam-galaxy').click();
+    L.galView.pick(aerie); await tap($('gk-visit'));
+    check('Jump there into your Aerie: its great ring station is there', await until(() => L.g.dock === 0 && !!L.g.station, 6000) && L.g.station.team === 0);
+    Object.assign(L.g.P(L.ME), { ore: 5000, ice: 2000, gas: 2000, energy: 3000, crystal: 100 });
+    const st = L.g.station; L.view.cam.x = st.x; L.view.cam.y = st.y; L.view.cam.z = 0.3; await wait(300);
+    const pt = L.view.toScreen(st.x, st.y), cv = $('map'), cr = cv.getBoundingClientRect();
+    await tap(cv, { at: { x: pt.x + cr.left, y: pt.y + cr.top } }); await wait(120);
+    const page = $('mercs');
+    check('a tap on the station opens the Mercs page on its Dock tab', shown(page) && L.mercView.tab === 'dock' && shown(page.querySelector('.mc-dock')));
+    const cards = page.querySelectorAll('.mc-card');
+    check('the day\'s six captains, each drawn, all different', cards.length === 6 && new Set([...cards].map((c) => c.textContent)).size === 6 && [...cards].every((c) => c.querySelector('canvas')));
+    check('the Ace says it needs Wing level 3 (no Wing offline)', /lv 3/.test(page.querySelector('.mc-ranks').textContent));
+    await tap([...page.querySelectorAll('.mc-ranks .pt-chip')].find((b) => /Ace/.test(b.textContent))); await wait(30);
+    check('…a tap on it only says why', /Wing at level 3/.test(page.querySelector('.mc-why').textContent));
+    await tap(cards[2]); await wait(30);
+    await tap([...page.querySelectorAll('.mc-hours .pt-chip')].find((b) => b.textContent.trim() === '3 h')); await wait(30);
+    const name = page.querySelectorAll('.mc-card')[2].textContent;
+    check('the price for a Veteran, 3 h, from your bank: 600 ore, 400 energy, 100 gas', /600/.test(page.querySelector('.mc-price').textContent) && /400/.test(page.querySelector('.mc-price').textContent) && /100/.test(page.querySelector('.mc-price').textContent));
+    check('the Rent key names the captain and the hours', page.querySelector('.mc-rent').textContent === `Rent ${name} · 3 h` && !page.querySelector('.mc-rent').disabled);
+    const ore = L.g.P(L.ME).ore;
+    await tap(page.querySelector('.mc-rent')); await wait(60);
+    const c = L.g.merc.crews[L.ME]?.[0];
+    check('Rent: the crew is yours, paid from your bank, the page on your crews', !!c && c.name === name && c.rank === 'veteran' && L.g.P(L.ME).ore === ore - 600 && L.mercView.tab === 'mine' && page.querySelectorAll('.mc-row').length === 1);
+    await tap(page.querySelector('.mc-tabs [data-tab="dock"]')); await wait(60);
+    check('back on the Dock: that captain is taken now', page.querySelectorAll('.mc-card')[2].classList.contains('had') && page.querySelector('.mc-rent').disabled);
+    page.querySelector('.mc-rent').scrollIntoView({ block: 'nearest' }); await wait(30);   // a narrow screen: the Dock scrolls (one column)
+    const fr = page.querySelector('.mc-in').getBoundingClientRect(), rb = page.querySelector('.mc-rent').getBoundingClientRect();
+    check('the Dock fits: the Rent key inside the page (scrolled to on a narrow screen), on screen', rb.bottom <= fr.bottom + 1 && rb.right <= fr.right + 1 && fr.bottom <= w.innerHeight + 1, JSON.stringify([rb.bottom, fr.bottom]));
+    Object.assign(L.g.P(L.ME), { ore: 10 });
+    await tap(page.querySelectorAll('.mc-card')[0]); await wait(60);
+    check('a poor bank: Rent is off and says what is missing', page.querySelector('.mc-rent').disabled && /Needs/.test(page.querySelector('.mc-rent').title));
+    await tap(page.querySelector('.mc-close'));
+    check('no errors on that page', !(w.__pageErrors ?? []).length, (w.__pageErrors ?? []).join(' | '));
+    frame.remove();
+  }
 } catch (e) {
   check(`no exception (${e.message})`, false, e.stack);
 } finally {

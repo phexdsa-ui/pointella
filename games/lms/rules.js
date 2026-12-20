@@ -87,7 +87,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 27;
+export const RULES_VERSION = 28;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -446,6 +446,9 @@ export function createGame(opts = {}) {
     const at = openSpot(1500 + i * 600, R - 900, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1200) && g.monsters.every((m) => Math.hypot(m.x - x, m.y - y) > 700));
     return { kind, x: at.x, y: at.y };
   });
+  // the Aerie (galaxy layout 5): its great ring station with the Merc dock, out in the open (mercs.md, step 3);
+  // only something to look at and tap (choice: renting works anywhere in your own Aerie)
+  g.station = g.dock != null ? (() => { const at = openSpot(1600, R - 1500, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1400)); return { kind: 'aerie', team: g.dock, x: at.x, y: at.y, r: 520 }; })() : null;
   // the star system's lairs: the first monsters move in (a kraken on a moon, a wyrm at
   // the ice planet, hives in the belt's corridor) and ride along
   if (sys) {

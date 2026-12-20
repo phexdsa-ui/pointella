@@ -213,7 +213,34 @@ zones and the core. These crews stay out of them.
    start; in your own Aerie `g.dock` is your team and `g.rentMerc` works
    there only (`RULES_VERSION` 27). Tests: `tests/test-lms-galaxy.html`,
    the Aerie section of `tests/test-lms-mercs.html`,
-   `server/test/galaxy.test.js`. Not built yet: the dock's model and page.
+   `server/test/galaxy.test.js`.
+   **Built: the station and the Dock tab** (`RULES_VERSION` 28):
+   - In your Aerie the rules put its great ring station out in the open
+     (`g.station = { kind: 'aerie', team, x, y, r: 520 }`, from the seed).
+     `games/lms/aerie-art.js` draws it as a dot model like the structures:
+     a turning ring on spokes round a short spire with a blue core, five
+     dark empty build plates on the ring (for Wings and later), and the
+     Merc dock as a pier off the ring with six berths, a small mothership
+     at each; "MERC DOCK" under it in Bungee (**choice**: the looks).
+   - A tap on the station opens the Mercs page on its **Dock** tab (a tap
+     on its middle even with fleets picked, **choice**, so fleets can
+     still be sent round it). The Mercs page has two tabs in your Aerie:
+     Dock and Mine (3/3).
+   - The Dock: the day's six captains as cards (their mothership drawn in
+     your team's colour; one already yours is dimmed), Rank (Rookie,
+     Veteran, Ace with "lv 3": a tap without the Wing level says why),
+     Hours (1, 3, 8), the price in resource colours, and "Rent Kettle ·
+     3 h". Rent pays from your bank and shows your crews. A poor bank,
+     3 crews or a captain already yours turn Rent off and say why.
+     The roster: `rosterOf(galaxy seed × 4 + team, day)` on the phone
+     (**choice**: the server does not check that a name is on today's
+     roster, only that it is a captain's name).
+   - Landscape phone: captains left (3 × 2), options and Rent right;
+     narrow: one column that scrolls.
+   - Tests: the Dock section of `tests/test-lms-mercs.html` (no Dock at
+     home, the station in your Aerie, a tap on it opens the Dock, six
+     captains, the Ace locked, price and Rent by taps, the captain taken,
+     a poor bank).
 
 ## Open questions for Phex
 
