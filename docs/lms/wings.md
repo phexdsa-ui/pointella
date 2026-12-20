@@ -190,16 +190,30 @@ and builds.
   (gold, silver, steel).
 - **Trophy ring**: what the Wing has done, as objects.
 
-## Treasures: opened in the Hangar
+## Treasures: analysed in the Wing's hall
 
 **Phex**: treasures must be openable and give **Wing, mothership, flagship
 or fleet** looks. Today a treasure is a count (`p.treasures`) and the monster
 it came from (`p.found[kind]`); they are carried on a jump.
 
-- **Where** (**choice**): the **Hangar**, a new page (a ✦ disc) that shows
-  your mothership, your flagships and fleets. Open one there, anywhere,
-  any time. Tapping the gem: it shakes, cracks, the dots fly out in the
-  rarity's colour and form the look (mock, bottom row).
+- **Where** (**Phex**: "treasures open in the wings main structure.
+  motherships have to teleport there to analyse them"): only at **the
+  hall's heart**, the Wing's main structure, with your mothership there.
+  You get there by the Aerie's teleporter (or a lane, for the 15 places).
+  So a treasure is a reason to fly home to your Wing.
+- **Analysing** (**choice**): dock at the heart, tap a treasure: it is drawn
+  into the heart and turns in a beam while the bar fills, common 10 s, rare
+  30 s, epic 1 min, legend 3 min (the rarity shows only at the end); then it
+  cracks, the dots fly out in the rarity's colour and form the look (mock,
+  bottom row). One at a time per mothership; several members can analyse at
+  once. Leaving the hall stops it, the treasure stays unopened.
+- **Wing members watch**: everyone in the hall sees the beam and the
+  reveal, and Wing chat says "[SKYT] Mira analysed an epic frost hull".
+- **No Wing**: treasures are kept until you join one (the own-hall site
+  shows "found a Wing" instead).
+- **The Hangar** (**choice**): a page (a ✦ disc) that shows your
+  mothership, flagships and fleets and the looks you own, to put them on,
+  anywhere. Opening is only in the hall.
 - **What falls out** (**choice**): a look for one of four:
   - **Wing**: a hall heart, work, sky or crest frame; it goes to your Wing's
     catalogue (kept for you until you join one).
@@ -217,27 +231,30 @@ it came from (`p.found[kind]`); they are carried on a jump.
 - **Copies** turn into ✦ dust; 10 dust buys one look you pick (**choice**).
 - **Looks only**: your team's colour always stays the main colour of your
   mothership and ships, so the battle stays readable. No stats change.
-- Treasures already collected stay and can be opened when the Hangar comes.
+- Treasures already collected stay and can be analysed once Wing halls are in.
 
 ## How it is built (steps, after Phex's go)
 
-1. **Treasures and the Hangar**: `games/lms/treasure.js` (opening, loot
-   tables from `g.rand`, dust), `games/lms/hangar-view.js`, looks applied in
-   `looks.js`; the looks kept with the player (`carry`, server people).
-   Tests: `tests/test-lms-treasure.html` (odds, theme, dust, tap to open).
-2. **Wings**: server `gx.wings` (found, join, roles, bank, points), messages
+1. **Wings**: server `gx.wings` (found, join, roles, bank, points), messages
    in `sync.js` (its second number goes up), crest drawing in
    `games/lms/crest.js`, the Wing chat tab, badges. Tests:
    `server/test/wings.test.js`, `tests/test-lms-wings.html`.
-3. **The hall model and editor**, offline first (`?hall`):
+2. **The hall model and editor**, offline first (`?hall`):
    `games/lms/hall-art.js` (`hallModel(recipe)`, hearts, frames, works,
    trophies, sky; from the mock's models), `games/lms/hall-view.js` (the
    editor: tabs, option keys, swatches, ↻ ↶). Tests:
    `tests/test-lms-hall.html` (every recipe builds, same recipe same dots,
    tier limits, editing by taps).
-4. **Halls in the galaxy**: the 15 places, the Aerie and its teleporter,
+3. **Halls in the galaxy**: the 15 places, the Aerie and its teleporter,
    the own-hall system, weekly ranking, Watch, salutes, building from the
    Wing bank (`LAYOUT` 5 in `galaxy.js`, `RULES_VERSION` up).
+4. **Treasures, analysed in the hall, and the Hangar** (needs a hall):
+   `games/lms/treasure.js` (analysing, loot tables from `g.rand`, dust,
+   only at your Wing's heart), the beam and reveal in `hall-view.js`,
+   `games/lms/hangar-view.js`, looks applied in `looks.js`; the looks kept
+   with the player (`carry`, server people). Tests:
+   `tests/test-lms-treasure.html` (odds, theme, dust, refused outside the
+   hall, stops on leaving, tap to analyse).
 5. **Trophies** wired to what earns them (prize held needs step 4b battles,
    the vault needs 4c, Rift Breach needs its online step).
 
@@ -246,5 +263,4 @@ it came from (`p.found[kind]`); they are carried on a jump.
 1. ~~How halls show on the map~~: answered by Phex's sketch (above).
 2. Is a Wing inside one team (my pick), or can it mix teams?
 3. ~~Names~~: **Phex**: names and tags chosen by the Wing (above).
-4. Where to open treasures: the Hangar anywhere (my pick), or only in your
-   Wing's hall (a reason to visit it)?
+4. ~~Where to open treasures~~: **Phex**: at the Wing's main structure, the mothership teleports there (above).
