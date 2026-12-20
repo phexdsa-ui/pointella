@@ -179,9 +179,9 @@ export function createBots(g, opts = {}) {
     left = left.filter((f) => !(f.state === 'hold' && A.some((a) => inRing(f, a) && (!mine(a) || st[a.id].contested))));
     // the mothership: to its lane's front anchor when the recharge is up (and nothing fights at home)
     if (!p.tpTo && g.T >= p.tpReady && !g.msUnderAttack(p.id) && !p.defeated) {
-      // not onto the front itself (a mothership in an anchor's ring stops it being taken, so three of them
-      // parked on the front anchors stalled every bot match at the rift): the most forward held anchor of its
-      // lane whose neighbours are all held too, one mothership a ring (choice)
+      // not onto the front itself (three motherships parked on each front anchor stalled every bot match at the
+      // rift, back when a mothership in a ring held it; now only fleets do, and this still takes more anchors):
+      // the most forward held anchor of its lane whose neighbours are all held too, one mothership a ring (choice)
       const safe = (a) => a.nb.every((k) => st[k].own === t) && !g.players.some((o) => o !== p && o.team === t && !o.defeated && d(o, a) < RF.RIFT.ringR);
       const front = A.filter((a) => mine(a) && !RF.cut(a.id) && !st[a.id].contested && a.lanes.includes(m.lane) && safe(a)).sort((a, b) => fwd * (b.x - a.x))[0];
       if (front && Math.hypot(front.x - p.x, front.y - p.y) > 2500) {

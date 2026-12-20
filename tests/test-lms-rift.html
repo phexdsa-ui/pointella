@@ -134,6 +134,13 @@ try {
     check('an enemy\'s anchor: not yours after 12 s…', S(g3, E).own === 1);
     run(g3, 12);
     check('…yours after 24 s (it empties, then fills)', S(g3, E).own === 0);
+    // only fleets hold a ring (Phex: "it needs fleets to stay inside to be defended")
+    const g5 = rift(3, 10), H = col(g5, 0, 0)[0], sitter = g5.players.find((p) => p.team === 1);
+    Object.assign(S(g5, H), { own: 1 });
+    Object.assign(sitter, { x: H.x - 100, y: H.y, shieldOn: true });   // shielded, so no fight: it only sits there
+    park(g5, g5.players[0].fleets[0], ...Object.values(ringPos(H)));
+    run(g5, 25);
+    check('an enemy mothership in the ring with no fleets: it does not stop the taking', S(g5, H).own === 0 && !S(g5, H).contested, JSON.stringify(S(g5, H)));
     // the ring slides back when left
     const g4 = rift(3, 10), F = col(g4, 0, 0)[0], f4 = g4.players[0].fleets[0];
     park(g4, f4, ...Object.values(ringPos(F)));
@@ -367,10 +374,11 @@ try {
     check('shielded: enemy fleets in its ring do not take it', g.rift.st.hq[0].prog === 0);
     Object.assign(S(g, out0[0]), { own: 1 });
     let shots = 0;
-    for (let i = 0; i < 900 && !g.over; i++) { g.step(0.1); rose.slice(0, 3).forEach((p) => p.fleets.forEach((f, k) => { if (f.ships < 5) f.ships = 30; park(g, f, h.x + Math.cos(k) * 100, h.y + Math.sin(k) * 100); })); }
+    const keeper = g.players.find((p) => p.team === 0);   // a Mint mothership sits in its HQ's ring, shielded: it does not hold it
+    for (let i = 0; i < 900 && !g.over; i++) { Object.assign(keeper, { x: h.x + 150, y: h.y, shieldOn: true }); g.step(0.1); rose.slice(0, 3).forEach((p) => p.fleets.forEach((f, k) => { if (f.ships < 5) f.ships = 30; park(g, f, h.x + Math.cos(k) * 100, h.y + Math.sin(k) * 100); })); }
     shots = g.events.filter((e) => e.type === 'riftShot' && e.kind === 'hq').length;
     check('breached: its two turrets shoot', shots > 0, shots);
-    check('…and with no defender in its ring it falls: Rose wins', g.over?.why === 'hq' && g.over.winner === 1, JSON.stringify(g.over));
+    check('…and with no defending fleet in its ring it falls (a mothership there does not hold it): Rose wins', g.over?.why === 'hq' && g.over.winner === 1, JSON.stringify(g.over));
     check('…in about a minute (15 fleets: twice as fast)', g.T < 40 && g.T > 25, g.T.toFixed(1));
     // the clock: more anchors wins
     const g2 = rift(4, 5);
