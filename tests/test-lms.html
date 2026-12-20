@@ -19,8 +19,8 @@
        loose orbs give fortify / 2x charges (up to 3) and a second modifier;
        flagships: Shifter, Piercer, Bulwark, Jammer, Burster; the setup phase
     2. the page, played with simulated touches: sidebar select, All, a tap
-       on the map sends them, ⚡ and ⤺, a disc tap adds it, two taps take it out, a long tap
-       picks only it, 🌀
+       on the map sends them, ⚡ and ⤺, a disc tap picks or unpicks it, a double tap picks only it, a
+       long tap opens its ring (and with a ring open: home or retreat), 🌀
        teleport, ⛨ shield, ✸ shieldbreaker, 📣 help, an ally's ask with
        Send, a drag looks round without giving an order, ⚡ under All and a
        double tap on the map speeds up, blue rings round your own fleets,
@@ -764,12 +764,13 @@ try {
   // Phex: "clicking them on the right sides should put focus view on them", "pointella style ring menus"
   const ring = () => doc.getElementById('fring'), rbtn = (id) => ring().querySelector(`[data-id="${id}"]`);
   L.view.cam.x = 0; L.view.cam.y = 0;
-  await tap(disc(1), { win }); refresh();
-  check('a tap on a disc looks at that fleet', Math.hypot(L.view.cam.x - me.fleets[1].x, L.view.cam.y - me.fleets[1].y) < 2);
+  await wait(400);
+  await tap(disc(1), { win, hold: 700 }); refresh();
+  check('a long tap on a disc looks at that fleet (Phex: "long tap: focus view on fleet. show menu")', Math.hypot(L.view.cam.x - me.fleets[1].x, L.view.cam.y - me.fleets[1].y) < 2);
   check('…and opens its ring: group, send, home, retreat, speed, type, close', !ring().hidden && L.ringFid === me.fleets[1].id && [...ring().querySelectorAll('.pt-disc')].map((b) => b.dataset.id).join() === 'sel,send,home,ret,boost,type,close');
   check('…round the fleet on the map', (() => { const r = ring().getBoundingClientRect(), p = at(me.fleets[1].x, me.fleets[1].y); return Math.hypot(r.left - p.x, r.top - p.y) < 2; })());
   check('…its discs wear dot icons: group, send, home, retreat, speed, its own type, close', [...ring().querySelectorAll('.pt-disc')].map((b) => b.dataset.icon).join() === `${L.view.selected.has(me.fleets[1].id) ? 'group' : 'ungroup'},send,home,retreat,boost,${me.fleets[1].type},close` && [...ring().querySelectorAll('.pt-disc')].every((b) => b.querySelector('canvas.di')));
-  check('…it was in the group already, so it stays in it', L.view.selected.size === 3 && L.view.selected.has(me.fleets[1].id));
+  check('…and leaves the group as it was (it was in it)', L.view.selected.size === 3 && L.view.selected.has(me.fleets[1].id));
   check('…at home: no home, no retreat, no speed; the type', rbtn('home').disabled && rbtn('ret').disabled && rbtn('boost').disabled && !rbtn('type').disabled);
   // Phex: "the fleet type toggle is confusing - show the actual selection there and
   // when clicking do a pointella style outer ring"
@@ -810,10 +811,11 @@ try {
   L.running = true; L.speed = 4;
   await wait(300); refresh();
   check('the sidebar shows them flying: a blue dot on the rim', disc(0).dataset.state === 'move' && win.getComputedStyle(disc(0).querySelector('.st')).display !== 'none' && /flying/.test(disc(0).title));
-  await tap(disc(0), { win }); await wait(400);
+  await tap(disc(0), { win, hold: 700 }); await wait(400);
   await tap(rbtn('boost'), { win }); refresh();
   check('⚡ in its ring speeds fleet 1 up, and its disc glows amber', g.T < me.fleets[0].boostUntil && disc(0).classList.contains('fast'));
-  await tap(disc(2), { win }); await wait(400);
+  await tap(rbtn('close'), { win }); await wait(400);
+  await tap(disc(2), { win, hold: 700 }); await wait(400);
   await tap(rbtn('ret'), { win });
   check('⤺ in its ring starts fleet 3\'s retreat', me.fleets[2].retreat > 0);
   if (!ring().hidden) await tap(rbtn('close'), { win });
@@ -828,25 +830,52 @@ try {
   await tap(doc.getElementById('all'), { win }); refresh();
   check('All again selects none', L.view.selected.size === 0);
 
-  // Phex: "two short taps on the fleet icon remove it from formation (first selects,
-  // 2nd removes), a long tap selects only that fleet"
+  // Phex (2026-12-20): "single tap on fleet: select or unselect / double tap: select this fleet only / long tap:
+  // focus view on fleet. show menu / single or double tap while ring is open, close the ring and perform the
+  // action / long tap while ring is open sends the fleet home or retreats when in combat"
   const f2 = me.fleets[1], before = f2.type;
   L.view.selected.clear(); L.closeRing(); refresh();
-  await tap(disc(1), { win }); refresh();
-  check('a tap on a disc out of the group puts it in', L.view.selected.has(f2.id) && disc(1).classList.contains('sel'));
-  await wait(400); L.view.selected.add(me.fleets[0].id); L.view.selected.add(me.fleets[2].id); refresh();
-  await tap(disc(1), { win }); await wait(60); await tap(disc(1), { win }); refresh();
-  check('two short taps on a disc take it out of the group, the others stay', !L.view.selected.has(f2.id) && !disc(1).classList.contains('sel') && L.view.selected.size === 2);
   await wait(400);
+  await tap(disc(1), { win }); refresh();
+  check('a tap on a disc out of the group puts it in, no ring', L.view.selected.has(f2.id) && disc(1).classList.contains('sel') && ring().hidden);
+  await wait(400); L.view.selected.add(me.fleets[0].id); L.view.selected.add(me.fleets[2].id); refresh();
+  await tap(disc(1), { win }); refresh();
+  check('a tap on a disc in the group takes it out, the others stay', !L.view.selected.has(f2.id) && !disc(1).classList.contains('sel') && L.view.selected.size === 2);
+  await wait(400);
+  await tap(disc(3), { win }); await wait(60); await tap(disc(3), { win }); refresh();
+  check('a double tap on a disc selects only that fleet', L.view.selected.size === 1 && L.view.selected.has(me.fleets[3].id) && disc(3).classList.contains('sel') && !disc(0).classList.contains('sel'));
+  check('…and changes nothing else (its type stays, no ring)', f2.type === before && ring().hidden);
+  await wait(400);
+  await tap(disc(0), { win, hold: 700 });
+  check('a long tap opens fleet 1\'s ring', !ring().hidden && L.ringFid === me.fleets[0].id);
+  await tap(disc(2), { win }); refresh();
+  check('a tap on a disc while a ring is open: the ring closes and the tap acts (fleet 3 joins the group)', ring().hidden && L.view.selected.has(me.fleets[2].id) && L.view.selected.size === 2);
+  await wait(400);
+  await tap(disc(0), { win, hold: 700 }); await wait(400);
+  await tap(disc(4), { win }); await wait(60); await tap(disc(4), { win }); refresh();
+  check('…a double tap: the ring closes, only that fleet', ring().hidden && L.view.selected.size === 1 && L.view.selected.has(me.fleets[4].id));
+  // a long tap with a ring open: home, or out of a fight
+  const out = place(g, me.fleets[3], me.x * 0.7, me.y * 0.7);
+  out.state = 'hold';
+  await wait(400);
+  await tap(disc(0), { win, hold: 700 }); await wait(300);
   await tap(disc(3), { win, hold: 700 }); refresh();
-  check('a long tap on a disc selects only that fleet', L.view.selected.size === 1 && L.view.selected.has(me.fleets[3].id) && disc(3).classList.contains('sel') && !disc(0).classList.contains('sel'));
-  check('…and changes nothing else (its type stays)', f2.type === before && ring().hidden);
+  check('a long tap on a disc while a ring is open: that fleet comes home, the ring closes', out.order?.kind === 'home' && ring().hidden);
+  const foeF = place(g, g.P(4).fleets[1], out.x + 40, out.y);
+  place(g, out, out.x, out.y);
+  await until(() => out.battle, 3000);
+  await wait(400);
+  await tap(disc(0), { win, hold: 700 }); await wait(300);
+  await tap(disc(3), { win, hold: 700 }); refresh();
+  check('…in a fight it retreats instead', out.retreat > 0 && ring().hidden, `${out.battle} ${out.retreat}`);
+  foeF.state = 'home';
   L.view.selected.clear(); refresh();
 
   // an enemy fleet: attack it
   const foe = place(g, g.P(4).fleets[0], me.x * 0.6, me.y * 0.6);
   L.view.cam.x = foe.x; L.view.cam.y = foe.y;
-  await tap(disc(3), { win });
+  await wait(400);
+  await tap(disc(3), { win, hold: 700 });
   await tap(rbtn('send'), { win });
   check('🎯 in the ring: just that fleet is selected, the ring closes', L.view.selected.size === 1 && L.view.selected.has(me.fleets[3].id) && ring().hidden);
   L.view.cam.x = foe.x; L.view.cam.y = foe.y;
@@ -912,7 +941,7 @@ try {
     check('…and shows the seconds left', (() => { const n = parseInt(fb.querySelector('small').textContent, 10); return / s$/.test(fb.querySelector('small').textContent) && n <= RULES.fortifyS && n >= RULES.fortifyS - 3; })(), fb.querySelector('small').textContent);
     me.fortifyUntil = g.T + RULES.fortifyS / 3; L.refresh(); await wait(350);
     const h1 = gold.getBoundingClientRect().height;
-    check('…the gold drains as it runs out', Math.abs(h1 - H / 3) < 4 && fb.querySelector('small').textContent === `${Math.ceil(RULES.fortifyS / 3)} s`, `${h1.toFixed(0)}`);
+    check('…the gold drains as it runs out', Math.abs(h1 - H / 3) < 4 && fb.querySelector('small').textContent === `${Math.ceil(RULES.fortifyS / 3)} s`, `${h1.toFixed(0)} ${fb.querySelector('small').textContent}`);
     me.fortifyUntil = g.T; L.refresh(); await wait(350);
     check('…and is gone when it ends', gold.getBoundingClientRect().height < 1);
   }

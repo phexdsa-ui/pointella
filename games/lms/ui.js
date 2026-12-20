@@ -176,9 +176,11 @@ function buildSide() {
     side.append(row);
     const disc = row.querySelector('.fl');
     let held = null;
+    // Phex (2026-12-20): "single tap on fleet: select or unselect / double tap: select this fleet only / long tap:
+    // focus view on fleet. show menu / single or double tap while ring is open, close the ring and perform the
+    // action / long tap while ring is open sends the fleet home or retreats when in combat"
     disc.addEventListener('pointerdown', (e) => {
-      // Phex: "a long tap selects only that fleet"
-      held = setTimeout(() => { held = 'done'; selectOnly(f); }, 550);
+      held = setTimeout(() => { held = 'done'; if (ringFid !== null) { closeRing(); homeOrRetreat(f); } else { focusFleet(f); openRing(f); } }, DISC_HOLD_MS);
       swipe = { y: e.clientY, x: e.clientX, from: f, on: null, seen: new Set() };
     });
     let lastUp = 0;
@@ -189,13 +191,11 @@ function buildSide() {
       clearTimeout(held); held = null;
       if (swiped) return;
       const now = performance.now();
-      // Phex: "two short taps on the fleet icon remove it from formation
-      // (first selects, 2nd removes)"
-      if (now - lastUp < 350) { lastUp = 0; view.selected.delete(f.id); closeRing(); updateSide(); hint(`Fleet ${f.idx + 1} left the group`, 1400); return; }
+      closeRing();
+      if (now - lastUp < DISC_DOUBLE_MS) { lastUp = 0; selectOnly(f); return; }
       lastUp = now;
-      view.selected.add(f.id); updateSide();
-      // Phex: "clicking them on the right sides should put focus view on them" (+ its ring)
-      focusFleet(f); openRing(f);
+      toggle(f);
+      if (!view.selected.has(f.id)) hint(view.selected.size ? `Fleet ${f.idx + 1} left the group · ${view.selected.size} selected` : 'None selected', 1400);
     };
     disc.addEventListener('pointermove', (e) => {
       // a swipe along the sidebar selects a group: every disc the finger crosses
@@ -223,11 +223,19 @@ function buildSide() {
   }
   updateSide();
 }
-// only this fleet in the group (a long tap on its disc)
+const DISC_HOLD_MS = 550, DISC_DOUBLE_MS = 350;
+// only this fleet in the group (a double tap on its disc)
 function selectOnly(f) {
   view.selected.clear(); view.selected.add(f.id);
-  closeRing(); updateSide(); focusFleet(f);
+  closeRing(); updateSide();
   hint(`Only fleet ${f.idx + 1}`, 1400);
+}
+// a long tap on a disc while a ring is open: that fleet home, or out of its fight
+function homeOrRetreat(f) {
+  if (f.battle) { const r = g.retreat(ME, f.id); hint(r.ok ? `Fleet ${f.idx + 1} retreats: home in ${RULES.retreatS} s` : `Fleet ${f.idx + 1}: ${r.why}`); }
+  else if (f.state === 'home') hint(`Fleet ${f.idx + 1} is home`, 1400);
+  else { const r = g.send(ME, [f.id], { kind: 'home' }); hint(r.ok ? `Fleet ${f.idx + 1}: coming home` : `Fleet ${f.idx + 1}: ${r.why}`); }
+  updateSide();
 }
 // speed up these fleets, the ones that fly
 function boostFleets(list) {
@@ -585,7 +593,7 @@ function updateSkills() {
   // indicate how long it's active"
   const fortLeft = Math.min(RULES.fortifyS, Math.max(0, p.fortifyUntil - g.T));
   $('sk-fortify').style.setProperty('--fill', (fortLeft / RULES.fortifyS).toFixed(3));
-  $('sk-fortify').querySelector('small').textContent = fortLeft > 0 ? `${Math.min(RULES.fortifyS, Math.ceil(fortLeft))} s` : `${p.fortifyN}x`;
+  $('sk-fortify').querySelector('small').textContent = fortLeft > 0 ? `${Math.min(RULES.fortifyS, Math.ceil(fortLeft - 1e-6))} s` : `${p.fortifyN}x`;
   $('sk-double').classList.toggle('used', p.doubleN <= 0 && !p.double);
   $('sk-double').classList.toggle('live', !!p.double);
   $('sk-double').querySelector('small').textContent = `${p.doubleN}x`;
@@ -733,6 +741,7 @@ const lastOwnTap = { id: null, t: 0 };
 const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', monster: 'off to fight the monster', deposit: 'off to mine', portal: 'off through the portal', pirate: 'chasing the pirate', point: 'flying there' };
 
 const AIM_T = 0.7, AIM_PX = 48;   // the double tap's window and reach (choices)
+const quickAction = () => !!g.rift;   // one tap acts: on in Rift Breach (Phex), the double tap elsewhere
 let aimAt = null;
 const aimColour = (k) => BRAND.color[['ms', 'fleet', 'battle', 'monster', 'pirate'].includes(k) ? 'mood-coral' : k === 'deposit' ? 'mood-amber' : k === 'home' ? 'mood-mint' : 'dot'];
 function tapMap(sx, sy) {
@@ -793,7 +802,9 @@ function tapMap(sx, sy) {
   }
   // Phex: "sending fleets needs to become a quick double tap with visual pointella style feedback after the
   // first tap": the first tap aims (view.aim), a second on the same spot or target within AIM_T sends
-  const t = targetAt(w), nowS = now / 1000, same = aimAt && nowS - aimAt.t0 < AIM_T
+  // Rift Breach: quick action (Phex: "a quick action mode which is turned on in this match. so clicking
+  // somewhere results in immediate action"): one tap sends, no aiming first
+  const t = targetAt(w), nowS = now / 1000, same = quickAction() || aimAt && nowS - aimAt.t0 < AIM_T
     && (Math.hypot(sx - aimAt.sx, sy - aimAt.sy) < AIM_PX || (t.kind === aimAt.t.kind && t.id != null && t.id === aimAt.t.id));
   if (!same) {
     aimAt = { sx, sy, t0: nowS, t };
@@ -803,7 +814,7 @@ function tapMap(sx, sy) {
   aimAt = null; view.aim = null;
   const r = g.send(ME, [...view.selected], t);
   hint(r.ok ? `${r.sent} fleet${r.sent > 1 ? 's' : ''} ${WORD[t.kind]}` : r.why);
-  if (r.ok && t.kind === 'point') view.marks.push({ x: w.x, y: w.y, t: 0, life: 0.5, kind: 'ring', color: '#408cff', r: 60 });
+  if (r.ok && (t.kind === 'point' || quickAction())) view.marks.push({ x: w.x, y: w.y, t: 0, life: 0.5, kind: 'ring', color: aimColour(t.kind), r: 60 });   // quick action: the only feedback, so on every target
   updateSide();
 }
 

@@ -327,6 +327,14 @@ is not quoted is a **choice**.
   `rb-anchor` rift anchor (lilac ring, steel spike), `rb-hq` HQ (team hexagon,
   amber core), `rb-breach` breach (broken dome, rose crack). The mode tab uses `rift`.
 
+## Quick action
+
+- **Phex** (2026-12-20): "a quick action mode which is turned on in this
+  match. so clicking somewhere results in immediate action". In Rift Breach
+  one tap on the map sends the picked fleets (Battle and Chill keep the
+  aim-then-send double tap), with a ring of dots in the target's colour where
+  they go. **choice**: it is always on in Rift Breach, with no switch.
+
 ## Bots
 
 - **choice**: every bot keeps to a lane (spread evenly over the lanes).
