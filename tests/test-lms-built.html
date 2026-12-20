@@ -167,7 +167,7 @@ try {
   check('a tap: it is paid, a convoy goes, the hint says so, the key busy and off', sol.up === 2 && me.ore === ore2 - 90 && g.haulers.some((h) => h.to === sol.id && h.up === 2) && /Level 2/.test($('hintText').textContent) && key('upgrade').disabled && key('upgrade').classList.contains('busy'), `${sol.up} ${ore2 - me.ore} ${$('hintText').textContent}`);
   check('it keeps working meanwhile (built, level 1)', sol.built && (sol.lv ?? 1) === 1);
   await until(() => sol.lv === 2, 20000);
-  await wait(300);
+  await until(() => /150/.test(key('upgrade').textContent), 3000);   // the page refreshes its keys on its own beat
   check('the convoy lands: level 2, more health, the page shows 2/3 and the next cost', sol.lv === 2 && !sol.up && sol.hp === 300 && /2\/3/.test(q('#built .bv-stats').textContent) && !key('upgrade').disabled && /150/.test(key('upgrade').textContent), `${sol.lv} ${sol.hp} ${key('upgrade').textContent}`);
   const anc = add('anchor', -900, 900, L.ME, 800);
   L.builtView.show(anc.id); await wait(250);
