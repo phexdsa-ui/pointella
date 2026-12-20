@@ -149,14 +149,16 @@ is not quoted is a **choice**.
 
 - **Phex**: taken "simply" by getting there with fleets.
 - **choice**, taking one: an anchor has a ring (radius about 320). Fleets
-  of one team inside and no enemy fleet or mothership inside: the ring fills.
+  of one team inside and no enemy fleet inside: the ring fills.
   **12 s** with one fleet, each more fleet of the team +25%, up to twice as
   fast. An enemy's anchor first empties, then fills for you (so twice as
   long). Enemies in the ring: it stops (**contested**, ⚠ on it). Nobody in
   it: it slides back to its holder, 5% a second.
-- **choice**, your mothership standing in the ring counts as holding it: it
-  stops the enemy filling the ring, but does not fill it itself (only fleets
-  take anchors, as Phex said).
+- **Phex** (2026-12-20): "it needs fleets to stay inside to be defended".
+  Only fleets hold a ring: a mothership standing in it neither stops the
+  enemy filling it nor fills it. (It was a choice before that a mothership
+  held it; that let motherships parked on the front block the rift.)
+  **choice**: the same for the HQ's ring once it is breached.
 - **Phex** (on the plan): "any anchor counts. new anchors must connect to an
   anchor but later on that may not be HQ anymore. even cut ones can be used
   to connect new ones. but I would give some penalty so cutting is
@@ -342,7 +344,8 @@ is not quoted is a **choice**.
   ring is wider than the distance at which fleets meet), so a bot's fleet in a
   contested ring now goes for the nearest enemy fleet in it. A team push
   (gather next to an anchor, then all in) was tried and made it worse.
-  Open for Phex: a person's mothership parked on an anchor still holds it.
+  Phex then settled it: only fleets hold a ring (above). Keeping motherships
+  one anchor back still takes more anchors (155 against 91 over 8 matches).
 
 ## Who owns what, at a glance
 
