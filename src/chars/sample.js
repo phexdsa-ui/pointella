@@ -6,13 +6,14 @@
 // src/chars/cast/bake.html; the app loads the baked result (pack.js).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 let seed = 5;
 export const reseed = (s) => { seed = s; };
 const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
 export async function loadGlb(url) {
-  const g = await new GLTFLoader().loadAsync(url);
+  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url); // Tripo's models are meshopt-compressed
   return g.scene;
 }
 

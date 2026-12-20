@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella resources: Green-haired man</title>
+<!--
+  The Green-haired man's resources (src/chars/cast/models: green-man.glb (rigged) and green-man-base.glb (the shape); src/chars/cast/views/green-man)
+  checked with only the engine core that uses them (src/chars/sample.js, skin.js; tests/res-check.js):
+  the files load, the skeleton has the bones the moves use, the model stands upright and faces +z,
+  the four views fit it, the face lines sit on the nose, and dots tied to the skeleton move with it.
+  It needs the network: three.js comes from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { createChecks } from './test-touch.js';
+import { checkCharacter } from './res-check.js';
+const t = createChecks(document.getElementById('out'));
+try { await checkCharacter(t, { name: 'Green-haired man', dir: '../src/chars/cast/models', rigged: 'green-man.glb', shape: 'green-man-base.glb', views: '../src/chars/cast/views/green-man', face: '../src/chars/cast/views/green-man/face.json' }); } catch (e) { t.check('the checks ran to the end', false, e.message); }
+t.done();
+</script>
