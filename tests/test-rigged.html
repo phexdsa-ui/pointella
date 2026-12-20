@@ -8,7 +8,8 @@
   dots) played with simulated touches in a phone-sized frame, for every character in
   src/chars/cast/rigged.js: a tap on its pill loads it and draws it frame after frame; Idle sways it a
   little, Look around turns its head and leaves its feet, Swing lifts an arm; a drag turns the camera.
-  It needs the network: three.js comes from jsdelivr. How smooth it runs is for a phone.
+  It needs the network: three.js comes from jsdelivr. How smooth it runs is for a phone. Loading shows a row of
+  progress dots with its steps.
 -->
 <style>
   html, body { margin: 0; background: #000; color: #cde; }
@@ -37,8 +38,14 @@ try {
     const R = RIGGED[id];
     section(R.title);
     await tap(d().querySelector(`#bar [data-move="idle"]`));
+    const started = performance.now();
     if (s().who !== id) await tap(d().querySelector(`#cast [data-who="${id}"]`));
-    check(`tap ${R.title}: loads with many dots`, await until(() => s().who === id && s().count > 5000, 90000), s().count);
+    let lit = 0; // the progress row lights up while it loads
+    check(`tap ${R.title}: loads with many dots`, await until(() => { lit = Math.max(lit, d().querySelectorAll('#steps i.on').length); return s().who === id && s().count > 5000; }, 90000), s().count);
+    const secs = (performance.now() - started) / 1000;
+    check('it loads in under 10 s here (the face lines alone once took 13 s)', secs < 10, secs.toFixed(1));
+    check('the progress showed its steps, from the download to the skeleton', ['Downloading', 'Placing the dots', 'highlight lines', 'face', 'skeleton', 'Ready'].every((w) => s().steps.some((x) => x.includes(w))), s().steps.join(' / '));
+    check('the progress row filled and went away', s().progress === 1 && d().getElementById('load').hidden && (id === ids[0] || lit > 3), `${s().progress} ${lit}`);
     check(`${R.title}'s pill is lit`, d().querySelector(`#cast [data-who="${id}"]`).classList.contains('primary'));
     const f0 = s().frames;
     check('drawn frame after frame', await until(() => s().frames > f0 + 5, 20000));
