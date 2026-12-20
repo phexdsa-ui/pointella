@@ -10,6 +10,7 @@
 
 import { BRAND } from '../../ui/brand.js';
 import { cos, sin } from './system.js';
+import { dotsBegin, dotsEnd, dotsPut } from './looks.js';
 
 const C = BRAND.color;
 const TAU = Math.PI * 2;
@@ -43,17 +44,19 @@ function sphere(g, x, y, r, col, t, lx, ly, o = {}) {
   if (r < 3) { g.fillStyle = rgba(col, 0.95); g.beginPath(); dotP(g, x, y, Math.max(1.2, r)); g.fill(); return; }
   const sp = t * (o.spin ?? 0.25), cs = Math.cos(sp), sn = Math.sin(sp);
   const L = o.self ? null : [lx * 0.8, ly * 0.8, 0.45], small = r < 14;
+  dotsBegin();
   for (const p of ptsFor(r)) {
     const X = p[0] * cs + p[2] * sn, Z = -p[0] * sn + p[2] * cs, Y = p[1];
     if (Z < -0.15) continue;
-    let d = L ? Math.max(0, X * L[0] + Y * L[1] + Z * L[2]) : 0.55 + 0.45 * Z;
+    let d = Math.round((L ? Math.max(0, X * L[0] + Y * L[1] + Z * L[2]) : 0.55 + 0.45 * Z) * 32) / 32;   // the light in 32 steps: dots share a colour (batched)
     let c = mix(NIGHT, col, 0.12 + 0.88 * d);
-    if (o.band) { const b = Math.sin(Y * 9 + Math.sin(X * 3 + t * 0.3)) * 0.5 + 0.5; c = mix(c, o.band, b * 0.35 * d); }
-    if (o.flare) { const f = Math.pow(Math.max(0, Math.sin(X * 7 + t * 1.3) * Math.sin(Y * 5 - t * 0.9)), 4); c = mix(c, FLARE, f * 0.8); }
+    if (o.band) { const b = Math.sin(Y * 9 + Math.sin(X * 3 + t * 0.3)) * 0.5 + 0.5; c = mix(c, o.band, Math.round(b * 0.35 * d * 16) / 16); }
+    if (o.flare) { const f = Math.pow(Math.max(0, Math.sin(X * 7 + t * 1.3) * Math.sin(Y * 5 - t * 0.9)), 4); c = mix(c, FLARE, Math.round(f * 0.8 * 16) / 16); }
     c = mix(c, WHITE, Math.pow(d, 14) * 0.6);
-    g.fillStyle = rgba(c, 0.35 + 0.65 * (Z * 0.5 + 0.5));
-    g.beginPath(); dotP(g, x + X * r, y + Y * r, r * (small ? 0.11 : r < 60 ? 0.065 : 0.045) * (0.7 + 0.3 * Z)); g.fill();
+    // batched by colour (looks.js dotsBegin): see-through in eighths
+    dotsPut(rgba(c, Math.round((0.35 + 0.65 * (Z * 0.5 + 0.5)) * 8) / 8), x + X * r, y + Y * r, r * (small ? 0.11 : r < 60 ? 0.065 : 0.045) * (0.7 + 0.3 * Z));
   }
+  dotsEnd(g);
 }
 
 // a galaxy system's star by its kind (system-plan.js, the galaxy map's colours): core and flare colours

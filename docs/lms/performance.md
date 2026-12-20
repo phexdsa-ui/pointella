@@ -49,6 +49,70 @@ screen, and only those are drawn: hidden ones and lines scrolled out of the
 list stay still. With 80 lines open a frame is back to 17 ms. Checked by
 `test-lms-online` ("a long chat").
 
+## The HUD's dot icons (2026-12-20)
+
+The icons on keys, tabs and in text (`icons.js`) took about 700 fills and 200
+gradients a frame in chill, more than the whole map's ground, and the moving
+ones were read back from a canvas (`getImageData`) 15 times a second forever.
+Now a moving icon has its loop length and its frames are read once; an icon's
+dots of one colour go in one fill, the light running round in eighths, each
+glow two see-through discs instead of a gradient (choice: the edges a little
+less see-through, so overlapping dots look as dense as before). Headless,
+4x slowed CPU: 238 → 302 frames in 6 s in chill, 127 → 162 in a 25-a-team
+battle. Checked by `test-lms-icons` ("drawing is cheap").
+
+## Dots in batches (2026-12-20)
+
+Motherships, planets and the sun drew every dot with its own fill and its own
+colour string. Now `looks.js` collects them between `dotsBegin()` and
+`dotsEnd(g)` and draws each colour as one path and one fill, the glints last.
+To let dots share a colour, the light is taken in 32 steps and the
+see-through in eighths (choice: before and after pictures look the same).
+A mothership draws back to front in three depth bands, one batch each.
+Fills a frame (headless, 412×915): 1,920 → 1,022 in a 25-a-team battle,
+813 → 291 in chill; at a 4x slowed CPU 4 to 6% more frames. Checked by
+`test-lms-batch`. With the dots on the GPU (below) this counts for the 2D
+way (`?gl=0`, no WebGL2) and still means fewer fills for the GPU's stand-in.
+
+## Covered views (2026-12-20)
+
+While the galaxy or the 🏗 page covers the screen, the map under it is not
+drawn: the loop in `ui.js` skips `view.frame`. The planet card's change split
+that chain once, so the hidden map was drawn again behind both, and the map
+skipped a frame four times a second while the card was open. At a 4x slowed
+CPU (headless, about a phone) the galaxy went from 67 to 80 frames in 6 s
+with the fix. Checked by `test-lms-planet` ("drawing the map under the card").
+
+## Dots on the GPU (2026-12-20)
+
+Phex: "ok do a webgl2 dot renderer". The map was about 60% of a frame in a
+25-a-team battle (with nothing drawn on it the page ran 2.6x faster). Most of
+that is dots, so the map's dots now go to the GPU (`games/lms/gl-dots.js`):
+
+- The drawing code is unchanged. It draws on a stand-in for its 2D context
+  (`gd.wrap(ctx)`). A filled path made only of whole circles in a plain
+  colour, or a glow (a radial gradient from a colour to clear, round one
+  circle), becomes dots in one list, in the order they came. `gd.end()` draws
+  the list as one instanced WebGL2 draw on `#mapgl`, a canvas under `#map`.
+- Everything else (text, strokes, part circles, other shapes and gradients,
+  pictures) goes on to the 2D canvas, which is cleared see-through each
+  frame. So it shows over all dots (choice: the map's text, rings and rock
+  pictures were on top or under nothing anyway; screenshots match).
+- The stand-in keeps fillStyle, globalAlpha and the transform itself. Reading
+  or setting fillStyle on a real 2D context parses a colour each time, and
+  that cost more than the dots saved.
+- `?gl=0` draws everything on 2D as before. So does a phone without WebGL2,
+  and the map goes back to 2D if the GPU context is lost.
+- Only the main map uses it. The galaxy, the 🏗 page and Watch still draw on
+  2D.
+
+Measured on Phex's PC with its Intel GPU on (`--use-angle=gl`, CPU slowed
+4x). A 25-a-team battle went from 258 to 295 frames in 6 s, and its p95
+frame from 50 to 33 ms. Zoomed in it went from 294 to 323. Chill is at the
+60 fps cap either way. Without a GPU (plain headless, SwiftShader) it is
+slower, so the tests check what it draws, not its speed. Checked by
+`test-lms-gl`.
+
 ## Next, if the phone stutters
 
 1. WebGL2 instanced renderer for ground, fleets, motherships and effects;

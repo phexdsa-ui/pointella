@@ -715,7 +715,7 @@ try {
   // ======================= 2. the page =======================
   section('the page, with touches');
   const frame = document.createElement('iframe');
-  frame.src = '../games/lms.html?test';
+  frame.src = '../games/lms.html?test&gl=0';   // gl=0: its pixels are read from the 2D map (test-lms-gl checks the GPU dots)
   document.body.append(frame);
   await until(() => frame.contentWindow?.__lms && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 15000);
   const win = frame.contentWindow, doc = frame.contentDocument, L = win.__lms;
@@ -1197,7 +1197,7 @@ try {
     refresh();
     const ask = await until(() => doc.querySelector('#asks .ask'), 2000);
     check('an ally\'s ask shows', !!ask);
-    check('…as a small picture of the attacked mothership with a 🛡, no text', !!ask?.querySelector('.who canvas') && /🛡/.test(ask.querySelector('.who').textContent) && ask.dataset.pid === '1' && !/help|attacked|Send/.test(ask.textContent));
+    check('…as a small picture of the attacked mothership with the defend icon, no text', !!ask?.querySelector('.who canvas') && !!ask.querySelector('.who [data-ic="defend"] canvas.di') && ask.dataset.pid === '1' && !/help|attacked|Send/.test(ask.textContent));
     const cv = ask.querySelector('.who canvas'), px = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
     let lit = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 60) lit++;
     check('…the picture is drawn', lit > 20, `${lit} px`);
@@ -1265,7 +1265,7 @@ try {
     const foe = g.players.find((p) => g.hostile(p.id, 0) && !p.defeated);
     g.help(1, 'attack', foe.x + 30, foe.y - 30); refresh();
     const atk = doc.querySelector('#asks .ask');
-    check('an attack ask shows the enemy mothership there, with ⚔', atk?.dataset.pid === String(foe.id) && /⚔/.test(atk.textContent));
+    check('an attack ask shows the enemy mothership there, with the attack icon', atk?.dataset.pid === String(foe.id) && !!atk.querySelector('.who [data-ic="attack"] canvas.di'));
     g.help(1, 'attack', foe.x, foe.y); refresh();
     check('…once per mothership', doc.querySelectorAll('#asks .ask').length === 1);
     doc.getElementById('asks').replaceChildren(); L.view.target = null;
@@ -1417,7 +1417,7 @@ try {
     const cw = cf.contentWindow, cd = cf.contentDocument;
     safeCapture(cw);
     const picks = [...cd.querySelectorAll('#modePicks .pt-chip')];
-    check('Setup: Battle or Chill, Battle lit', picks.map((x) => x.textContent).join() === 'Battle,Chill' && picks[0].classList.contains('on'));
+    check('Setup: Battle, Chill or Breach, Battle lit', picks.map((x) => x.textContent).join() === 'Battle,Chill,Breach' && picks[0].classList.contains('on'));
     await tap(picks[1], { win: cw });
     const G = cw.__lms.g, shownC = (id) => cd.getElementById(id).getClientRects().length > 0;
     check('a tap on Chill: a chill world, you alone in it (every other seat empty)', G.mode === 'chill' && !G.P(0).away && G.players.filter((p) => p.away).length === G.players.length - 1 && picks[1].getAttribute('aria-checked') === 'true');
@@ -1454,7 +1454,7 @@ try {
   // Phex: "i need some serious battle animations (missilies, energy bursts, ...). especially the monsters.
   // in chill mode the monsters also need aid from "family". classic boss fights"
   {
-    check('a rules change: RULES_VERSION is 17 (galaxy systems built from their plan)', RULES_VERSION === 17);
+    check('a rules change: RULES_VERSION is 31 (repair, defend and take down 21; Rift Breach 22; the galaxy battles 23; structure levels 24; the suppression network 25; mercs 26; the Aerie 27; mercs online and the Aerie station 28; the Wing hall places 29; the Aerie\'s teleporter and the Wing bank 30; treasures spent by the server 31)', RULES_VERSION === 31);
     const boss = (mode = 'chill') => {
       const g = createGame({ seed: 5, mode, players: [0, 1].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS })) });
       g.rocks.length = 0;
@@ -1524,7 +1524,7 @@ try {
   {
     // the page: a boss fight on screen
     const bf = document.createElement('iframe');
-    bf.src = '../games/lms.html?test&mode=chill';
+    bf.src = '../games/lms.html?test&mode=chill&gl=0';   // gl=0: pixels read from the 2D map
     bf.style.cssText = 'width:800px;height:600px';
     document.body.append(bf);
     await until(() => bf.contentWindow?.__lms?.g?.mode === 'chill', 15000);
@@ -1576,8 +1576,8 @@ try {
         const row = (els, box) => { const rs = els.map((e) => e.getBoundingClientRect()), b = box.getBoundingClientRect(); return rs.every((r) => Math.abs(r.top - rs[0].top) < 1 && r.left >= b.left - 0.5 && r.right <= b.right + 0.5 && r.width > 20); };
         const chipText = presets.every((b) => b.scrollWidth <= b.clientWidth + 1);
         check(`at ${w}px: the player picks fit in one row, nothing cut`, row(presets, sd.getElementById('teamPresets')) && chipText);
-        const tabs = [...sd.querySelectorAll('#tabs .pt-chip')].filter((b) => !b.hidden);
-        check(`…and so do the tabs`, row(tabs, sd.getElementById('tabs')) && tabs.every((b) => b.scrollWidth <= b.clientWidth + 1), tabs.length + ' tabs');
+        const tabs = [...sd.querySelectorAll('#tabs .pt-tab')].filter((b) => !b.hidden);
+        check(`…and so do the tabs`, (() => { const rs = tabs.map((e) => e.getBoundingClientRect()), b = sd.getElementById('tabs').getBoundingClientRect(); return rs.every((r) => Math.abs(r.bottom - rs[0].bottom) < 1 && r.left >= b.left - 0.5 && r.right <= b.right + 0.5 && r.width >= 40); })() && tabs.every((b) => b.scrollWidth <= b.clientWidth + 1), tabs.map((b) => `${b.dataset.tab} ${b.scrollWidth}/${b.clientWidth}`).join(' '));
       }
       sf.style.width = keepW; sf.style.height = keepH; await wait(100);
     }
@@ -1610,7 +1610,7 @@ try {
     await tap(tabs[1], { win: sw });
     check('How to play: the rules and the ship types, the setup and Start hidden', !shown(sd.getElementById('go')) && shown(panel('play')) && !shown(panel('setup')) && /tap the map/.test(panel('play').textContent) && shown(sd.getElementById('types')) && tabs[1].classList.contains('on') && !tabs[0].classList.contains('on'));
     await tap(tabs[2], { win: sw });
-    check('Help: the controls, the asks, the minimap, bonuses and orbs', shown(panel('help')) && !shown(panel('play')) && ['⚡', '🛰', 'minimap', '🛡', 'Bonuses', 'Orbs'].every((w) => panel('help').textContent.includes(w)));
+    check('Help: the controls, the asks, the minimap, bonuses and orbs', shown(panel('help')) && !shown(panel('play')) && ['minimap', 'Bonuses', 'Orbs'].every((w) => panel('help').textContent.includes(w)) && ['boost', 'station', 'defend'].every((k) => panel('help').querySelector(`[data-ic="${k}"]`)));
     // Phex: "add some detailed help page presenting each object. same kind together to switch through with
     // some fancy pointella style animation (the last ones we used for the animated die)"
     {

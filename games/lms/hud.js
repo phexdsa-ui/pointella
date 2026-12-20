@@ -16,17 +16,19 @@ import { createGauges } from './gauges.js';
 export const HUD_PARTS = [
   ['top', '#clock, #teams > .pt-chip, #top > .pt-fresh'],   // .pt-fresh: Old files · reload (ui/fresh.js)
   ['counter', '#gauges .gg'],
-  ['avatar', '#cam-me'], ['name', '#avName'], ['avatar disc', '#cam-full, #cam-help'],
-  ['minimap', '#minimap'], ['minimap disc', '#sideTop .pt-disc'],
+  ['avatar', '#cam-me'], ['name', '#avName'], ['badge', '#avBadge'], ['avatar disc', '#cam-full, #cam-help'],   // badge: testers (docs/lms/testers.md)
+  ['minimap', '#minimap'], ['minimap disc', '#sideTop .pt-disc'],   // Rift Breach: #minimap is the front strip (wide)
   ['fleet', '#side .fl'],
   ['skill', '#skills .pt-disc'],
   ['camera disc', '#cams .pt-disc'],
   ['chat', '#chatBar'], ['open chat', '#chat'],
   ['ask', '#asks .ask'],
+  ['watch bar', '#watch .wv-bar'],
+  ['planet card', '#planet'],   // a tapped planet or moon (planet-card.js): may lie over the rest, like the open chat   // 👁 Watch (watch-view.js): another system live, its name and ✕
 ];
-const LAP = new Set(['avatar|name']);   // the name pill lies across the frame's foot
+const LAP = new Set(['avatar|name', 'avatar|badge']);   // the name pill lies across the frame's foot, the tester badge on its corner
 // the open chat may lie over the rest (Phex: "actually the open chat window can overlay things and be larger")
-const OVER = new Set(['open chat']);
+const OVER = new Set(['open chat', 'planet card']);
 const TAP = new Set(['avatar disc', 'minimap disc', 'fleet', 'skill', 'camera disc', 'avatar']);
 
 export function createHud(doc = document) {

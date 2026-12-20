@@ -50,6 +50,10 @@ tests in the same pull request. No tests, no merge.
   states: no overlaps, on screen, tap sizes). A new HUD part gets a line in
   `HUD_PARTS` in `games/lms/hud.js`. `tests/hud-shots.mjs` makes pictures of
   every state for a look by eye.
+- Last Man Standing's map draws its dots on the GPU (`#mapgl`, under `#map`;
+  [docs/lms/performance.md](docs/lms/performance.md)). A test that reads the
+  map's pixels loads `lms.html?...&gl=0`, so they are on the 2D canvas;
+  `tests/test-lms-gl.html` checks the GPU side.
 - The dice table's tests are five pages (`test-dice`, `-readers`, `-tower`,
   `-ring`, `-dots`); a new dice check goes in the page of its subject.
 
@@ -64,10 +68,12 @@ JS in `ui/brand.js`) instead of new colours. Read it before styling anything.
 When Phex says "Pointella style", that is brand.md plus the pieces each
 project built on it: the table "Where Pointella style lives, per project" in
 brand.md says where they are. A new project's pieces get a row there.
-How the controls are built and how to add one (the layers, the five shapes:
-disc, arc, ring round a spot, pill, panel; `games/lms/ring.js`, `.lms-arc`):
-[docs/ui-patterns.md](docs/ui-patterns.md). Build a new control from those
-before inventing another way.
+How the controls are built and how to add one (the layers, the shapes:
+disc, arc, ring round a spot, pill, panel, tab, key; `games/lms/ring.js`,
+`.lms-arc`): [docs/ui-patterns.md](docs/ui-patterns.md). Build a new control
+from those before inventing another way. In the game, icons come from the one
+list, [docs/icons.md](docs/icons.md), by key: coloured dot icons on controls,
+tabs and in text, no emoji; resources in any text show icon + colour.
 
 ## Conventions
 

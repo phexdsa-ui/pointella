@@ -18,7 +18,8 @@
     font-family: var(--font-text); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: none; }
   button { -webkit-tap-highlight-color: transparent; font-family: var(--font-text); }
   button:focus:not(:focus-visible) { outline: none; }
-  #map { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #map, #mapgl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #mapgl { pointer-events: none; }
 
   /* start and end */
   .screen { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(5, 7, 15, .78); z-index: 5; }
@@ -32,9 +33,11 @@
   #verMark { font-size: 12px; color: var(--ink-muted); }
   #verMark.preview { color: var(--mood-amber); }
   #start h1 { margin: 0; font-size: 26px; }
-  #tabs { display: flex; gap: 5px; justify-content: center; flex-wrap: nowrap; }
-  #tabs .pt-chip { flex: 0 1 auto; min-width: 0; height: 30px; padding: 0 clamp(7px, 2.6vw, 14px); font-size: clamp(11px, 3.3vw, 13px); white-space: nowrap; color: var(--ink-muted); cursor: pointer; }
-  #tabs .pt-chip.on { color: var(--ink); border-color: var(--dot); box-shadow: var(--glow-dot); }
+  /* menu tabs: an icon and a short word (Phex: "serious tab design", "icons in texts, tabs") */
+  #tabs { flex-wrap: nowrap; }
+  #tabs .pt-tab { padding: 0 clamp(5px, 2vw, 10px); font-size: clamp(10px, 3vw, 12px); }
+  #tabs .pt-tab.on { flex: 0 0 auto; }
+  @media (max-width: 440px) { #tabs .pt-tab:not(.on) span { display: none; } }
   /* Phex: "those scrollbars have to go": the tabs still scroll up and down by touch or wheel, but show no bar, and never sideways */
   #start .tab { overflow: hidden auto; margin-top: 8px; min-height: 0; flex: 1 1 auto; scrollbar-width: none; }
   #start .tab::-webkit-scrollbar, .screen .pt-panel::-webkit-scrollbar { display: none; }
@@ -102,11 +105,14 @@
   #modePicks .pt-chip { flex: 1 1 0; max-width: 140px; height: 32px; justify-content: center; color: var(--dot-soft); font: 400 14px/1 var(--font-display); cursor: pointer; }
   #modePicks .pt-chip.on { color: var(--dot); border-color: var(--dot); box-shadow: var(--glow-dot); }
   /* chill (Phex: "no points"): no score, no clock, no fight skills, no help asks */
-  body:not([data-mode=chill]) #found, body:not([data-mode=chill]) #gauges [data-res], body:not([data-mode=chill]) #sk-build, body:not([data-mode=chill]) #bring,
+  body:not([data-mode=chill]) #found, body:not([data-mode=chill]) #gauges [data-res], body:not([data-mode=chill]) #sk-build, body:not([data-mode=chill]) #cam-built, body:not([data-mode=chill]) #bring,
   [data-mode=chill] #clock, [data-mode=chill] #teams, [data-mode=chill] #sk-shield, [data-mode=chill] #sk-breaker,
   [data-mode=chill] #sk-double, [data-mode=chill] #sk-help, [data-mode=chill] #cam-target, [data-mode=chill] #asks { display: none !important; }
   /* Phex: "chill mode has no player limit. one mode for all": no size to pick */
   [data-mode=chill] #teamRow, [data-mode=chill] #teamPresets { display: none !important; }
+  /* Rift Breach: no 2x points; its own map key */
+  [data-mode=rift] #sk-double, body:not([data-mode=rift]) #riftNew { display: none !important; }
+  #riftNew { display: flex; margin: 0 auto 8px; height: 30px; font: 400 13px/1 var(--font-display); color: var(--dot-soft); cursor: pointer; }
   #teamPresets { display: flex; flex-wrap: nowrap; justify-content: center; gap: 5px; margin: 6px 0 0; }
   #teamPresets .pt-chip { flex: 1 1 auto; min-width: 0; max-width: 96px; height: 30px; padding: 0 6px; gap: 5px; justify-content: center; color: var(--dot-soft); font: 400 13px/1 var(--font-display); cursor: pointer; }
   #teamPresets .pt-chip.on { color: var(--dot); box-shadow: var(--glow-dot); }
@@ -122,7 +128,9 @@
   #netCode { text-transform: uppercase; text-align: center; padding: 0 6px; font: 400 16px/1 var(--font-display); }
   #netSizes { display: flex; flex-wrap: nowrap; gap: 5px; min-width: 0; }
   #netSizes .pt-chip { flex: 1 1 auto; min-width: 0; justify-content: center; height: 28px; padding: 0 8px; color: var(--ink-muted); font: 400 13px/1 var(--font-display); cursor: pointer; }
-  #netSizes .pt-chip.on { color: var(--ink); border-color: var(--dot); box-shadow: var(--glow-dot); }
+  #netSizes .pt-chip.on, #netModes .pt-chip.on { color: var(--ink); border-color: var(--dot); box-shadow: var(--glow-dot); }
+  #netModes { display: flex; flex-wrap: nowrap; gap: 5px; min-width: 0; }
+  #netModes .pt-chip { flex: 1 1 auto; min-width: 0; justify-content: center; height: 28px; padding: 0 8px; color: var(--ink-muted); font: 400 13px/1 var(--font-display); cursor: pointer; }
   #netQuick { width: 100%; }
   #netList { display: grid; gap: 6px; }
   #netList .pt-row { width: 100%; padding: 8px 12px; text-align: left; color: var(--ink); cursor: pointer; }
@@ -145,9 +153,18 @@
   /* the menu (? on the avatar) over a running game: you still see it behind */
   #start.over { background: rgba(5, 7, 15, .45); }
   #setupAbout { font-size: 12px !important; color: var(--ink-muted); min-height: 3.6em; }
+  /* testers (docs/lms/testers.md) */
+  #tsNote { width: 100%; box-sizing: border-box; resize: vertical; margin: 8px 0; padding: 8px 12px; border-radius: 16px; border: 1px solid var(--rim);
+    background: var(--night-800); color: var(--ink); font: 400 14px/1.3 var(--font-text); }
+  .tsTwo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #tsSpeed, #tsDmg { display: flex; gap: 6px; flex-wrap: wrap; }
+  #tsSpeed .pt-chip[disabled], #tsDmg .pt-chip[disabled], #tsFill[disabled], #tsAid[disabled], #tsMerc[disabled] { opacity: .5; }
+  #tsOwn[hidden], #tsOther[hidden] { display: none; }
+  [data-tab="tester"] .col > * + * { margin-top: 8px; }
 </style>
 </head>
 <body>
+<canvas id="mapgl"></canvas>
 <canvas id="map"></canvas>
 <canvas id="edge" hidden></canvas>
 <div id="hud">
@@ -156,46 +173,52 @@
 <div id="edgeR">
 <canvas id="minimap" title="The whole map: tap or drag to look there"></canvas>
 <div id="side">
-  <div id="sideTop"><button id="homeAll" class="pt-disc lms-arc" title="Home: the selected fleets (or all of them) fly home">⌂</button><button id="boostAll" class="pt-disc lms-arc" title="Speed up the selected fleets that fly (or all of them)">⚡</button><button id="all" class="pt-disc lms-arc" title="Select all fleets, or none">All</button></div>
+  <div id="sideTop"><button id="homeAll" class="pt-disc lms-arc" title="Home: the selected fleets (or all of them) fly home"></button><button id="boostAll" class="pt-disc lms-arc" title="Speed up the selected fleets that fly (or all of them)"></button><button id="all" class="pt-disc lms-arc" title="Select all fleets, or none">All</button></div>
 </div>
 </div>
 <div id="skills">
-  <button class="pt-disc" id="sk-build" title="Build: touch where it goes, pick a structure on the ring, press the middle. A convoy brings what it costs">🛠<small></small></button>
-  <button class="pt-disc" id="sk-teleport" title="Teleport: tap it, then the map. It charges 3 s (tap it to stop); your group comes along">🌀<small></small></button>
-  <button class="pt-disc" id="sk-shield" title="Shield: your mothership can't be attacked (ends when you attack)">⛨<small></small></button>
-  <button class="pt-disc" id="sk-breaker" title="Shieldbreaker: tap it, then an enemy mothership">✸<small></small></button>
-  <button class="pt-disc" id="sk-fortify" title="Fortify: your fleets take half the damage for 30 s. One charge; pick up more on the map"><i class="gold" aria-hidden="true"></i>⬢<small>1x</small></button>
+  <button class="pt-disc" id="sk-build" title="Build: touch where it goes, pick a structure on the ring, press the middle. A convoy brings what it costs"><small></small></button>
+  <button class="pt-disc" id="sk-teleport" title="Teleport: tap it, then the map. It charges 3 s (tap it to stop); your group comes along"><small></small></button>
+  <button class="pt-disc" id="sk-shield" title="Shield: your mothership can't be attacked (ends when you attack)"><small></small></button>
+  <button class="pt-disc" id="sk-breaker" title="Shieldbreaker: tap it, then an enemy mothership"><small></small></button>
+  <button class="pt-disc" id="sk-fortify" title="Fortify: your fleets take half the damage for 30 s. One charge; pick up more on the map"><i class="gold" aria-hidden="true"></i><small>1x</small></button>
   <button class="pt-disc" id="sk-double" title="2x points for your fights now, or the next one. One charge; pick up more on the map">×2<small>1x</small></button>
-  <button class="pt-disc" id="sk-help" title="Ask your team for help: tap it, then your mothership (defend) or a target (attack)">📣<small></small></button>
-  <button class="pt-disc" id="sk-view" title="See the whole map / back to your mothership">⌖<small></small></button>
+  <button class="pt-disc" id="sk-help" title="Ask your team for help: tap it, then your mothership (defend) or a target (attack)"><small></small></button>
+  <button class="pt-disc" id="sk-view" title="See the whole map / back to your mothership"><small></small></button>
 </div>
 <!-- you: your picture and name in the top left corner, ⛶ and ? on an arc round it (Phex: "the profile button becomes an avatar frame. picture to upload. name be shown") -->
 <div id="avatar">
   <button id="cam-me" title="You: your picture, your name, a link to share"><img id="avPic" alt=""><canvas id="avDots" aria-hidden="true"></canvas></button>
   <span id="avName" class="name">Player</span>
+  <i id="avBadge" class="ti" data-ic="tester" title="Tester" hidden></i>
   <input id="meName" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Your name" aria-label="Your name" hidden>
   <div id="meRing" hidden>
-    <button class="pt-disc me lms-arc" id="mePhoto" title="Take a photo for your frame">📷</button>
-    <button class="pt-disc me lms-arc" id="mePick" title="A picture from the phone">🖼</button>
-    <button class="pt-disc me lms-arc" id="meNoPic" title="No picture" hidden>✕</button>
-    <button class="pt-disc me lms-arc" id="meShare" title="Share the link">🔗</button>
+    <button class="pt-disc me lms-arc" id="mePhoto" title="Take a photo for your frame"></button>
+    <button class="pt-disc me lms-arc" id="mePick" title="A picture from the phone"></button>
+    <button class="pt-disc me lms-arc" id="meNoPic" title="No picture" hidden></button>
+    <button class="pt-disc me lms-arc" id="meShare" title="Share the link"></button>
+    <button class="pt-disc me lms-arc" id="meTester" title="Testers: type the tester code"></button>
+    <button class="pt-disc me lms-arc" id="meWing" title="Your Wing: found one, join one, its people" hidden></button>
+    <button class="pt-disc me lms-arc" id="meMerc" title="Your mercs: call a crew for a mission" hidden></button>
   </div>
   <input type="file" id="meFileCam" accept="image/*" capture="user" hidden><input type="file" id="meFile" accept="image/*" hidden>
-  <button class="pt-disc av lms-arc" id="cam-full" title="Fullscreen">⛶</button>
+  <button class="pt-disc av lms-arc" id="cam-full" title="Fullscreen"></button>
   <button class="pt-disc av lms-arc" id="cam-help" title="Menu and help: the guide, how to play, leave; the game goes on behind it">?</button>
 </div>
 <div id="cams">
-  <button class="pt-disc" id="cam-home" title="Your station: back to your mothership">🛰</button>
-  <button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team">🎯</button>
+  <button class="pt-disc" id="cam-home" title="Your station: back to your mothership"></button>
+  <button class="pt-disc" id="cam-target" title="The last attack or defense ask of your team"></button>
+  <button class="pt-disc" id="cam-built" title="What you built: your structures here, their numbers"></button>
+  <button class="pt-disc" id="cam-aerie" title="The Aerie: events to join, the teleporter to your Wing's hall" hidden></button>
 </div>
 <div id="bring" class="lms-ring" hidden></div>
 <div id="hint" class="pt-toast"><span class="pt-mood" style="color: var(--dot)"></span><span id="hintText"></span></div>
 <div id="asks"></div>
 <button id="chatBar" title="Open the chat" aria-live="polite">Chat</button>
 <div id="chat" hidden>
-  <div class="bar" role="tablist"><b class="title">Chat</b><button class="pt-chip" role="tab" data-chat="team">Team</button><button class="pt-chip" role="tab" data-chat="match">Match</button><button class="pt-chip" id="chatClose" title="Back to one line" aria-label="Back to one line">▾</button></div>
-  <div class="lines team"></div><div class="lines match"></div>
-  <form><input maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="To your team" aria-label="Message to your team"><button class="pt-chip">Send</button></form>
+  <div class="bar" role="tablist"><b class="title"><i class="ti" data-ic="chat"></i></b><span class="pt-tabs"><button class="pt-tab" role="tab" data-chat="team" data-ic="team"><span>Team</span></button><button class="pt-tab" role="tab" data-chat="match" data-ic="match"><span>Match</span></button><button class="pt-tab" role="tab" data-chat="wing" data-ic="wing" hidden><span>Wing</span></button></span><button class="pt-key" id="chatClose" title="Back to one line" aria-label="Back to one line" data-ic="more"></button></div>
+  <div class="lines team"></div><div class="lines match"></div><div class="lines wing" hidden></div>
+  <form><input maxlength="140" autocomplete="off" enterkeyhint="send" placeholder="To your team" aria-label="Message to your team"><button class="pt-key main" title="Send" aria-label="Send" data-ic="say"></button></form>
 </div>
 </div>
 <div id="tracks"></div>
@@ -207,21 +230,23 @@
   <div class="pt-panel">
     <div class="head">
       <h1 class="pt-grad">LAST MAN STANDING</h1><span class="pt-chip" id="devMark" hidden title="The newest version, for trying out. Not the one players get.">DEV</span><span id="verMark" title="The version of the game (a preview shows its build)"></span>
-      <nav id="tabs" role="tablist">
-        <button class="pt-chip on" role="tab" data-tab="setup" aria-selected="true">Setup</button>
-        <button class="pt-chip" role="tab" data-tab="online" aria-selected="false" hidden>Online</button>
-        <button class="pt-chip" role="tab" data-tab="play" aria-selected="false">How to play</button>
-        <button class="pt-chip" role="tab" data-tab="help" aria-selected="false">Help</button>
-        <button class="pt-chip" role="tab" data-tab="guide" aria-selected="false">Guide</button>
+      <nav id="tabs" class="pt-tabs" role="tablist">
+        <button class="pt-tab on" role="tab" data-tab="setup" data-ic="setup" aria-selected="true" title="Setup"><span>Setup</span></button>
+        <button class="pt-tab" role="tab" data-tab="online" data-ic="online" aria-selected="false" title="Online" hidden><span>Online</span></button>
+        <button class="pt-tab" role="tab" data-tab="play" data-ic="play" aria-selected="false" title="How to play"><span>Play</span></button>
+        <button class="pt-tab" role="tab" data-tab="help" data-ic="helpq" aria-selected="false" title="Help"><span>Help</span></button>
+        <button class="pt-tab" role="tab" data-tab="guide" data-ic="guide" aria-selected="false" title="Guide"><span>Guide</span></button>
+        <button class="pt-tab" role="tab" data-tab="tester" data-ic="tester" aria-selected="false" title="Tester: report a bug, game speed" hidden><span>Tester</span></button>
       </nav>
     </div>
     <section class="tab on" data-tab="setup" role="tabpanel">
       <div class="cols">
         <div class="col">
-          <div id="modePicks" role="radiogroup" aria-label="Game"><button class="pt-chip" role="radio" data-mode="battle" title="Four teams, a clock and points">Battle</button><button class="pt-chip" role="radio" data-mode="chill" title="Just be there: no points, really hard monsters and their treasures">Chill</button></div>
+          <div id="modePicks" role="radiogroup" aria-label="Game"><button class="pt-chip" role="radio" data-mode="battle" title="Four teams, a clock and points">Battle</button><button class="pt-chip" role="radio" data-mode="chill" title="Just be there: no points, really hard monsters and their treasures">Chill</button><button class="pt-chip" role="radio" data-mode="rift" title="Two teams, left against right: take the rift anchors, cross the rift, take the other HQ">Breach</button></div>
           <div id="teamRow"><b>Players a team</b></div>
           <div id="teamPresets" role="radiogroup" aria-label="Players a team"></div>
           <p id="teamAbout"></p>
+          <button class="pt-chip" id="riftNew" title="Draw another map">New map</button>
           <div id="setup"></div>
           <p class="small">Tap a type for the next one, a flagship to pick from all five: it is the fleet's weapon modifier.</p>
         </div>
@@ -235,6 +260,7 @@
       <div id="lobby" class="cols">
         <div class="col">
           <label class="netRow">Your name <input id="netName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
+          <div class="netRow">Game <div id="netModes" role="radiogroup" aria-label="Game"><button class="pt-chip" role="radio" data-mode="battle" title="Four teams, a clock and points">Battle</button><button class="pt-chip" role="radio" data-mode="rift" title="Rift Breach: two teams, left against right, take the other HQ">Breach</button></div></div>
           <div class="netRow">Players a team <div id="netSizes"></div></div>
           <button class="pt-btn game" id="netQuick">Quick match</button>
           <button class="pt-btn" id="netChill" hidden title="Chill: no points, no fights between people, really hard monsters and their treasures. Drop in, leave any time">Chill world<span id="netChillN"></span></button>
@@ -256,28 +282,49 @@
     </section>
     <section class="tab" data-tab="play" role="tabpanel" hidden>
       <p>You (<b style="color: var(--mood-mint)">Mint</b>) and your team against three other teams: pick how many a team, from 2 to 100. The map grows with them. Keep your mothership alive: the last team standing wins, or the most points when the clock runs out.</p>
-      <p><b>Tap a fleet</b> (its disc on the right, or the fleet on the map): the view goes there and its ring opens: 🎯 send just it, ⌂ home, ⤺ retreat, ⚡ speed up, ✓ add it to the group. A tap on a disc also puts that fleet in the group, <b>two quick taps</b> take it out, and a <b>long tap</b> picks only that fleet. <b>Swipe along the discs</b> on the right to pick a group (or All), then <b>tap the map twice, quickly</b> (the first tap aims: a ring of dots closes in on the spot): an enemy fleet or mothership to attack, a fight to join, a monster to fight, a bonus to fetch, your mothership to come home, anywhere to fly there. Drag to look round, pinch to zoom.</p>
+      <p><b>Tap a fleet</b> (its disc on the right, or the fleet on the map): the view goes there and its ring opens: <i class="ti" data-ic="send"></i> send just it, <i class="ti" data-ic="home"></i> home, <i class="ti" data-ic="retreat"></i> retreat, <i class="ti" data-ic="boost"></i> speed up, <i class="ti" data-ic="group"></i> add it to the group. A tap on a disc also puts that fleet in the group, <b>two quick taps</b> take it out, and a <b>long tap</b> picks only that fleet. <b>Swipe along the discs</b> on the right to pick a group (or All), then <b>tap the map twice, quickly</b> (the first tap aims: a ring of dots closes in on the spot): an enemy fleet or mothership to attack, a fight to join, a monster to fight, a bonus to fetch, your mothership to come home, anywhere to fly there. Drag to look round, pinch to zoom.</p>
       <div class="types" id="types"></div>
-      <p>A beaten fleet comes home with half its ships. <b>⤺</b> retreats: home in 3 s for 10% of the ships. Ships come home to fill up from the reserve; more arrive every 2 minutes.</p>
-      <p>Everyone starts somewhere random. Your mothership may <b>🌀 teleport</b> once now, then it recharges. A teleport charges for 3 s while the mothership forms at the new spot: tap it (or 🌀) to stop it. When it jumps, the fleets at home and the fleets in your group come along, unless they are fighting; take a fleet out of the group to leave it where it is.</p>
+      <p>A beaten fleet comes home with half its ships. <i class="ti" data-ic="retreat"></i><b>Retreat</b>: home in 3 s for 10% of the ships. Ships come home to fill up from the reserve; more arrive every 2 minutes.</p>
+      <p>Everyone starts somewhere random. Your mothership may <i class="ti" data-ic="teleport"></i><b>teleport</b> once now, then it recharges. A teleport charges for 3 s while the mothership forms at the new spot: tap it (or <i class="ti" data-ic="teleport"></i>) to stop it. When it jumps, the fleets at home and the fleets in your group come along, unless they are fighting; take a fleet out of the group to leave it where it is.</p>
     </section>
     <section class="tab" data-tab="help" role="tabpanel" hidden>
-      <p><b>⌂</b> under All brings the selected fleets (or all of them) home. <b>⚡</b> speeds a fleet up: tap the ⚡ on its track (it shows the fleet's number and when it gets there), the ⚡ in its ring, or double tap the fleet on the map.</p>
-      <p><b>⛶</b> on the left goes fullscreen (Start does too). <b>🛰</b> takes you back to your mothership, <b>🎯</b> to your team's last attack or defense ask. The <b>minimap</b> in the corner shows the whole map: tap or drag it to look there.</p>
-      <p>A teammate's ask shows the mothership at stake with <b>🛡</b> (defend) or <b>⚔</b> (attack). Its <b>🎯</b> looks there, marks him in amber and shows how far he is. Red dots flash round the screen while your own mothership is attacked; lava stays round it once it is destroyed.</p>
-      <p>Bonuses lie in amber rings where no one can teleport, behind rocks: ✚ ships, ♥ repair, ↻ recharge, ✦ overcharge. The ones with a ring of colours (TEAM) give it to your whole team.</p>
-      <p><b>Space monsters</b> guard amber treasures out in the open. Tap one to send your group at it. Beat it and your team gets the treasure's points (110 to 160). Ships it shoots down are not lost: they come back whole when the fleet gets home. A beaten monster returns after 3 minutes. Each one has a ship type that hits it 1.5x: see the Guide.</p>
-      <p><b>Chill</b> (pick it in Setup): just be there. No teams to beat, no clock, no points: nobody fights people. The monsters are four times as tough, hit two and a half times as hard, and there are twice as many. Beat one together and everyone who fought it gets its treasure for their collection (✦ at the top). Shield, shieldbreaker, ×2 and help asks are not needed there. Online, anyone can drop in and leave any time.</p>
-      <p>Orbs lie loose on the map: <b style="color: var(--mood-mint)">⬢</b> a fortify charge, <b style="color: var(--mood-amber)">×2</b> a double-points charge, a <b style="color: var(--mood-lilac)">lilac orb</b> with a flagship's sign gives the fleet that takes it that modifier too, for 90 s.</p>
+      <p><i class="ti" data-ic="home"></i> under <i class="ti" data-ic="all"></i> brings the selected fleets (or all of them) home. <i class="ti" data-ic="boost"></i> speeds a fleet up: tap the <i class="ti" data-ic="boost"></i> on its track (it shows the fleet's number and when it gets there), the <i class="ti" data-ic="boost"></i> in its ring, or double tap the fleet on the map.</p>
+      <p><i class="ti" data-ic="full"></i> on the left goes fullscreen (Start does too). <i class="ti" data-ic="station"></i> takes you back to your mothership, <i class="ti" data-ic="target"></i> to your team's last attack or defense ask. The <b>minimap</b> in the corner shows the whole map: tap or drag it to look there.</p>
+      <p>A teammate's ask shows the mothership at stake with <i class="ti" data-ic="defend"></i> (defend) or <i class="ti" data-ic="attack"></i> (attack). Its <i class="ti" data-ic="target"></i> looks there, marks him in amber and shows how far he is. Red dots flash round the screen while your own mothership is attacked; lava stays round it once it is destroyed.</p>
+      <p>Bonuses lie in amber rings where no one can teleport, behind rocks: <i class="ti" data-ic="ships"></i> ships, <i class="ti" data-ic="heal"></i> repair, <i class="ti" data-ic="recharge"></i> recharge, <i class="ti" data-ic="overcharge"></i> overcharge. The ones with a ring of colours (TEAM) give it to your whole team.</p>
+      <p><i class="ti" data-ic="monster"></i><b>Space monsters</b> guard <i class="ti" data-ic="treasure"></i> treasures out in the open. Tap one to send your group at it. Beat it and your team gets the treasure's points (110 to 160). Ships it shoots down are not lost: they come back whole when the fleet gets home. A beaten monster returns after 3 minutes. Each one has a ship type that hits it 1.5x: see the Guide.</p>
+      <p><b>Chill</b> (pick it in Setup): just be there. No teams to beat, no clock, no points: nobody fights people. The monsters are four times as tough, hit two and a half times as hard, and there are twice as many. Beat one together and everyone who fought it gets its treasure for their collection (<i class="ti" data-ic="treasure"></i> at the top). <i class="ti" data-ic="shield"></i> Shield, <i class="ti" data-ic="breaker"></i> shieldbreaker, <i class="ti" data-ic="double"></i> ×2 and <i class="ti" data-ic="help"></i> help asks are not needed there. Online, anyone can drop in and leave any time.</p>
+      <p>Orbs lie loose on the map: <i class="ti" data-ic="fortify"></i> a fortify charge, <i class="ti" data-ic="double"></i> a double-points charge, <i class="ti" data-ic="modifier"></i> a <b style="color: var(--mood-lilac)">lilac orb</b> with a flagship's sign gives the fleet that takes it that modifier too, for 90 s.</p>
     </section>
     <section class="tab" data-tab="guide" role="tabpanel" hidden>
       <div id="guideChips"></div>
       <div id="guideBox">
         <canvas id="guideStage" title="Swipe for the next one"></canvas>
         <div id="guideText">
-          <div id="guideNav"><button class="pt-disc" id="guidePrev" title="The one before">‹</button><span id="guideCount"></span><button class="pt-disc" id="guideNext" title="The next one">›</button></div>
+          <div id="guideNav"><button class="pt-disc" id="guidePrev" title="The one before" data-ic="back"></button><span id="guideCount"></span><button class="pt-disc" id="guideNext" title="The next one" data-ic="next"></button></div>
           <h2 id="guideName"></h2>
           <p id="guideAbout"></p>
+        </div>
+      </div>
+    </section>
+    <!-- testers (docs/lms/testers.md): only with the tester code -->
+    <section class="tab" data-tab="tester" role="tabpanel" hidden>
+      <div class="cols">
+        <div class="col">
+          <b><i class="ti" data-ic="bug"></i> Report a bug</b>
+          <textarea id="tsNote" maxlength="1000" rows="4" placeholder="What went wrong, and what you did just before" aria-label="What went wrong"></textarea>
+          <div class="netRow two"><button class="pt-btn game" id="tsSend">Send report</button><button class="pt-btn" id="tsCopy">Copy</button></div>
+          <p class="small" id="tsSay" role="status">The version, the server, the game, where you are and the last errors go with it.</p>
+        </div>
+        <div class="col">
+          <div class="netRow">Game speed <div id="tsSpeed"></div></div>
+          <div class="netRow">My damage <div id="tsDmg"></div></div>
+          <div class="tsTwo"><button class="pt-btn" id="tsFill" title="Your bank and your team's, full">Fill my bank</button><button class="pt-btn" id="tsAid" title="Every bot on your team sends its free fleets to you; in chill your ready mercs come on Aid">Call bot aid</button></div>
+          <div class="tsTwo"><button class="pt-btn" id="tsMerc" title="A free Veteran merc crew for an hour, without the Merc dock">Hire a test merc</button></div>
+          <p class="small" id="tsOwn">Speed, damage, bank and bot aid: in a game of your own. Online the server keeps the game.</p>
+          <button class="pt-btn" id="tsOther"></button>
+          <p class="small" id="tsInfo"></p>
+          <button class="pt-chip" id="tsOff" title="This phone stops being a tester">Take my badge off</button>
         </div>
       </div>
     </section>

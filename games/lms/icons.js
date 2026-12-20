@@ -1,16 +1,24 @@
-// Last Man Standing: the buttons' icons, made of dots (Phex: "can you design
-// some pointella style buttons in general? those simple icons dont fit";
-// Phex picked look B, "Constellation", from the mock canvas).
+// Last Man Standing: every icon of the game, made of dots, in one list
+// (docs/icons.md; Phex: "some icons are seriously colorless and simple. we need
+// a global list of all", "game only. but it needs also icons in texts, tabs, ...
+// to be consistant"). Look "Constellation", which Phex picked from the mock canvas.
 //
-// Every icon is a shape drawn into a small mask and read back as dots: bigger
-// dots along the shape's edge with a light running round them, and a soft
-// sprinkle inside so the shape reads at a glance. Dots instead of lines.
+// An icon is two to four parts, each in its own colour. A part is drawn into a
+// small mask and read back as dots: bigger dots along its edge with a light
+// running round them, a soft sprinkle inside. Later parts cut their dots out of
+// earlier ones, so an accent sits in its body.
 //
 //   dotIcon(button, 'teleport')  puts a <canvas class="di"> in the button (its
 //                                text glyph goes), sets data-icon; again with
 //                                another key just changes the icon, with the
 //                                same key does nothing (fine to call every frame)
-//   SHAPES                       the icons: key -> { name, col, draw, moves }
+//   dotIcons(root)               every <i class="ti" data-ic="ore"> under root
+//                                gets its icon: icons inside a line of text
+//   ti('ore'), res('ore', 24)    the HTML for an icon in text; a resource as its
+//                                icon and number in its colour (Phex: "resources
+//                                got a color + icon. that should also match all texts")
+//   SHAPES                       the icons: key -> { name, group, use, col, parts, moves, loop }
+//                                loop: a moving icon's length in s, after which it looks the same again
 //
 // One loop draws every icon on the page at 15 frames a second, and skips the
 // ones that are hidden. A disabled or .used button draws its icon dim.
@@ -18,190 +26,253 @@ import { BRAND } from '../../ui/brand.js';
 
 const TAU = Math.PI * 2;
 const B = BRAND.color;
-const C = { dot: B.dot, soft: B['dot-soft'], mute: B['ink-muted'], rose: B['mood-rose'], coral: B['mood-coral'], amber: B['mood-amber'],
-  mint: B['mood-mint'], sky: B['mood-sky'], peri: B['mood-peri'], lilac: B['mood-lilac'] };
+const COL = { dot: B.dot, soft: B['dot-soft'], ink: B.ink, rose: B['mood-rose'], coral: B['mood-coral'], amber: B['mood-amber'],
+  mint: B['mood-mint'], sky: B['mood-sky'], peri: B['mood-peri'], lilac: B['mood-lilac'], bad: B.bad, steel: B['ink-muted'], team: B['mood-mint'] };
 const hex = (h) => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
 const mix = (a, b, k) => a.map((x, i) => Math.round(x + (b[i] - x) * k));
 const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
-// ---------- the shapes, on a 100 x 100 box, white on clear; t in seconds for the ones that move ----------
-const poly = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
-const ring = (g, x, y, r, w) => { g.lineWidth = w; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); };
-const arrowHead = (g, x, y, a, s) => { poly(g, [[x + Math.cos(a) * s, y + Math.sin(a) * s], [x + Math.cos(a + 2.4) * s, y + Math.sin(a + 2.4) * s], [x + Math.cos(a - 2.4) * s, y + Math.sin(a - 2.4) * s]]); g.fill(); };
-const hexagon = (g, r, turn = -Math.PI / 2) => poly(g, [...Array(6)].map((_, i) => [50 + Math.cos(i * TAU / 6 + turn) * r, 50 + Math.sin(i * TAU / 6 + turn) * r]));
+// ---------- drawing helpers on a 100 x 100 box, white on clear ----------
+const D = (g) => ({
+  g,
+  c(x, y, r) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); },
+  o(x, y, r, w = 8) { g.lineWidth = w; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); },
+  a(x, y, r, a0, a1, w = 8) { g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.arc(x, y, r, a0, a1); g.stroke(); },
+  e(x, y, rx, ry, rot = 0, w = 7) { g.lineWidth = w; g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, TAU); g.stroke(); },
+  p(pts) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); },
+  l(pts, w = 8) { g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); },
+  r(x, y, w, h) { g.fillRect(x, y, w, h); },
+  rr(x, y, w, h, rad) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, rad); else g.rect(x, y, w, h); g.fill(); },
+  hex(x, y, r, turn = -Math.PI / 2) { this.p([...Array(6)].map((_, i) => [x + Math.cos(i * TAU / 6 + turn) * r, y + Math.sin(i * TAU / 6 + turn) * r])); },
+  star(x, y, r1, r2, n = 5, turn = -Math.PI / 2) { this.p([...Array(n * 2)].map((_, i) => { const r = i % 2 ? r2 : r1, a = i * Math.PI / n + turn; return [x + Math.cos(a) * r, y + Math.sin(a) * r]; })); },
+  arrow(x, y, a, s) { this.p([[x + Math.cos(a) * s, y + Math.sin(a) * s], [x + Math.cos(a + 2.4) * s, y + Math.sin(a + 2.4) * s], [x + Math.cos(a - 2.4) * s, y + Math.sin(a - 2.4) * s]]); },
+});
+const I = (group, name, use, parts, o = {}) => ({ group, name, use, parts, col: COL[parts[0][0]], moves: !!o.moves, loop: o.loop ?? 0, was: o.was || '' });
+const person = (d, x, y, s) => { d.c(x, y - 14 * s, 10 * s); d.p([[x - 18 * s, y + 22 * s], [x - 14 * s, y + 2 * s], [x, y - 2 * s], [x + 14 * s, y + 2 * s], [x + 18 * s, y + 22 * s]]); };
 
+// ---------- the list (the same as docs/icons.md) ----------
 export const SHAPES = {
-  galaxy: { name: 'Galaxy', col: C.lilac, moves: true, draw(g, t) {   // four spiral arms round a bright middle (the chill galaxy)
-    g.lineWidth = 8; g.lineCap = 'round';
-    for (let k = 0; k < 4; k++) { g.beginPath(); for (let i = 0; i <= 30; i++) { const u = i / 30, a = k * TAU / 4 + u * 2.6 + t * .4, r = 6 + u * 36; const x = 50 + Math.cos(a) * r, y = 50 + Math.sin(a) * r; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
-    g.beginPath(); g.arc(50, 50, 10, 0, TAU); g.fill(); } },
-  system: { name: 'Star system', col: C.amber, moves: true, draw(g, t) {   // a sun, a tilted orbit and its planet (back from the galaxy)
-    g.lineWidth = 6; g.beginPath(); g.ellipse(50, 50, 40, 16, -0.35, 0, TAU); g.stroke();
-    g.beginPath(); g.arc(50, 50, 15, 0, TAU); g.fill();
-    const a = t * 1.3, x = 50 + Math.cos(a) * 40 * Math.cos(-0.35) - Math.sin(a) * 16 * Math.sin(-0.35), y = 50 + Math.cos(a) * 40 * Math.sin(-0.35) + Math.sin(a) * 16 * Math.cos(-0.35);
-    g.beginPath(); g.arc(x, y, 8, 0, TAU); g.fill(); } },
-  teleport: { name: 'Teleport', col: C.sky, moves: true, draw(g, t) {   // a spiral that turns
-    g.lineWidth = 9; g.lineCap = 'round'; g.beginPath();
-    for (let i = 0; i <= 80; i++) { const k = i / 80, a = k * TAU * 2.1 - t * 2.2, r = 6 + k * 34; const x = 50 + Math.cos(a) * r, y = 50 + Math.sin(a) * r; i ? g.lineTo(x, y) : g.moveTo(x, y); }
-    g.stroke(); } },
-  build: { name: 'Build', col: C.amber, draw(g) {   // a hammer over a dot of a structure
-    g.save(); g.translate(50, 50); g.rotate(-0.7); g.fillRect(-6, -10, 12, 50); g.fillRect(-24, -30, 48, 20); g.restore();
-    g.beginPath(); g.arc(24, 78, 12, 0, TAU); g.fill(); } },
-  shield: { name: 'Shield', col: C.sky, draw(g) {
-    poly(g, [[50, 10], [84, 22], [80, 58], [50, 90], [20, 58], [16, 22]]); g.fill();
-    g.globalCompositeOperation = 'destination-out'; poly(g, [[50, 24], [71, 31], [68, 55], [50, 75], [32, 55], [29, 31]]); g.fill();
-    g.globalCompositeOperation = 'source-over'; g.fillRect(45, 34, 10, 30); g.fillRect(35, 44, 30, 10); } },
-  breaker: { name: 'Shieldbreaker', col: C.coral, moves: true, draw(g, t) {   // a shield bursting in two
-    const o = 3 + Math.max(0, Math.sin(t * 2)) * 6;
-    g.save(); g.translate(-o, 0); poly(g, [[50, 10], [44, 30], [54, 44], [42, 60], [50, 90], [20, 58], [16, 22]]); g.fill(); g.restore();
-    g.save(); g.translate(o, 0); poly(g, [[50, 10], [84, 22], [80, 58], [50, 90], [58, 62], [46, 44], [56, 30]]); g.fill(); g.restore(); } },
-  fortify: { name: 'Fortify', col: C.mint, draw(g) {
-    hexagon(g, 40); g.fill(); g.globalCompositeOperation = 'destination-out'; hexagon(g, 28); g.fill(); g.globalCompositeOperation = 'source-over'; hexagon(g, 16); g.fill(); } },
-  double: { name: '2x points', col: C.amber, draw(g) {
-    g.font = '900 74px Bungee, Arial Black, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('2', 64, 54);
-    g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(14, 36); g.lineTo(34, 58); g.moveTo(34, 36); g.lineTo(14, 58); g.stroke(); } },
-  help: { name: 'Ask for help', col: C.rose, moves: true, draw(g, t) {   // a horn sending out waves
-    poly(g, [[16, 40], [30, 40], [62, 20], [62, 80], [30, 60], [16, 60]]); g.fill(); g.fillRect(28, 60, 10, 18);
-    g.lineWidth = 6; g.lineCap = 'round';
-    for (let i = 0; i < 2; i++) { const r = 10 + ((t * 18 + i * 12) % 24); g.globalAlpha = 1 - (r - 10) / 24; g.beginPath(); g.arc(62, 50, r, -0.7, 0.7); g.stroke(); }
-    g.globalAlpha = 1; } },
-  whole: { name: 'Whole map', col: C.soft, draw(g) {
-    ring(g, 50, 50, 36, 7);
-    g.lineWidth = 5; g.beginPath(); g.ellipse(50, 50, 16, 36, 0, 0, TAU); g.stroke(); g.beginPath(); g.moveTo(14, 50); g.lineTo(86, 50); g.stroke(); } },
-  me: { name: 'You', col: C.dot, draw(g) {   // a head and shoulders
-    g.beginPath(); g.arc(50, 34, 18, 0, TAU); g.fill();
-    g.beginPath(); g.ellipse(50, 84, 32, 24, 0, Math.PI, TAU); g.fill(); } },
-  station: { name: 'My station', col: C.dot, moves: true, draw(g, t) {   // your mothership, its moon going round
-    g.beginPath(); g.arc(50, 50, 18, 0, TAU); g.fill();
-    g.lineWidth = 5; g.beginPath(); g.ellipse(50, 50, 38, 14, -0.4, 0, TAU); g.stroke();
-    const a = t * 1.6, x = 50 + Math.cos(a) * 38, y = 50 + Math.sin(a) * 14, c = Math.cos(-0.4), s = Math.sin(-0.4);
-    g.beginPath(); g.arc(50 + (x - 50) * c - (y - 50) * s, 50 + (x - 50) * s + (y - 50) * c, 7, 0, TAU); g.fill(); } },
-  target: { name: 'Last ask', col: C.amber, moves: true, draw(g, t) {
-    const p = 1 + Math.sin(t * 3) * 0.06; ring(g, 50, 50, 36 * p, 7); ring(g, 50, 50, 21 * p, 7);
-    g.beginPath(); g.arc(50, 50, 7, 0, TAU); g.fill(); } },
-  full: { name: 'Fullscreen', col: C.soft, moves: true, draw(g, t) {
-    const o = 4 + Math.sin(t * 2) * 3; g.lineWidth = 9; g.lineCap = 'round'; g.lineJoin = 'round';
-    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = 50 + sx * (30 + o), y = 50 + sy * (30 + o); g.beginPath(); g.moveTo(x - sx * 18, y); g.lineTo(x, y); g.lineTo(x, y - sy * 18); g.stroke(); } } },
-  all: { name: 'All fleets', col: C.dot, draw(g) {
-    for (let i = 0; i < 5; i++) { const a = i * TAU / 5 - Math.PI / 2; g.beginPath(); g.arc(50 + Math.cos(a) * 28, 50 + Math.sin(a) * 28, 11, 0, TAU); g.fill(); }
-    g.beginPath(); g.arc(50, 50, 7, 0, TAU); g.fill(); } },
-  boost: { name: 'Speed up', col: C.amber, draw(g) { poly(g, [[58, 8], [22, 56], [46, 56], [38, 92], [78, 40], [54, 40], [64, 8]]); g.fill(); } },
-  home: { name: 'Home', col: C.mint, draw(g) {
-    poly(g, [[50, 12], [88, 46], [76, 46], [76, 86], [24, 86], [24, 46], [12, 46]]); g.fill();
-    g.globalCompositeOperation = 'destination-out'; g.fillRect(42, 60, 16, 26); g.globalCompositeOperation = 'source-over'; } },
-  retreat: { name: 'Retreat', col: C.lilac, draw(g) {
-    g.lineWidth = 10; g.lineCap = 'round'; g.beginPath(); g.arc(52, 56, 28, Math.PI + 0.35, 0.35, false); g.stroke();
-    arrowHead(g, 24, 58, Math.PI / 2 + 0.1, 18); } },
-  send: { name: 'Send', col: C.dot, moves: true, draw(g, t) {   // an arrow flying up and right
-    const o = Math.sin(t * 3) * 4;
-    g.save(); g.translate(o, -o); poly(g, [[86, 14], [70, 70], [54, 54], [36, 86], [28, 78], [46, 46], [30, 30]]); g.fill(); g.restore(); } },
-  group: { name: 'In the group', col: C.dot, draw(g) {
-    g.lineWidth = 12; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(18, 52); g.lineTo(40, 74); g.lineTo(82, 28); g.stroke(); } },
-  ungroup: { name: 'Not in the group', col: C.mute, draw(g) { ring(g, 50, 50, 30, 9); } },
-  // the structures you build (the build ring, Phex picked C: "spawn ring, show preview, select on the ring")
-  'st-station': { name: 'Station', col: C.sky, draw(g) { ring(g, 50, 50, 34, 9); g.beginPath(); g.arc(50, 50, 12, 0, TAU); g.fill();
-    for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + TAU / 8; g.save(); g.translate(50, 50); g.rotate(a); g.fillRect(10, -4, 24, 8); g.restore(); } } },
-  'st-solar': { name: 'Solar array', col: C.amber, draw(g) { g.fillRect(8, 34, 32, 32); g.fillRect(60, 34, 32, 32); g.fillRect(38, 46, 24, 8); g.beginPath(); g.arc(50, 50, 10, 0, TAU); g.fill(); } },
-  'st-reactor': { name: 'Gas reactor', col: C.coral, moves: true, draw(g, t) { g.lineWidth = 7;
-    for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(50, 50, 40, 14, k * Math.PI / 3 + t * 0.4, 0, TAU); g.stroke(); }
-    g.beginPath(); g.arc(50, 50, 10, 0, TAU); g.fill(); } },
-  'st-turret': { name: 'Turret', col: C.rose, draw(g) { g.beginPath(); g.arc(50, 70, 26, Math.PI, 0); g.fill(); g.fillRect(20, 70, 60, 12);
-    g.save(); g.translate(50, 58); g.rotate(-Math.PI / 4); g.fillRect(-6, -48, 12, 44); g.restore(); } },
-  'st-drill': { name: 'Drill', col: C.amber, draw(g) { g.fillRect(22, 10, 56, 14); poly(g, [[30, 28], [70, 28], [50, 92]]); g.fill();
-    g.globalCompositeOperation = 'destination-out'; g.lineWidth = 5; g.beginPath(); g.moveTo(36, 44); g.lineTo(64, 38); g.moveTo(40, 62); g.lineTo(60, 56); g.stroke(); g.globalCompositeOperation = 'source-over'; } },
-  'st-portal': { name: 'Warp portal', col: C.lilac, moves: true, draw(g, t) { g.lineWidth = 10; g.beginPath(); g.ellipse(50, 50, 40, 26, 0, 0, TAU); g.stroke();
-    for (let k = 0; k < 3; k++) { const a = t * 1.6 + k * TAU / 3; g.beginPath(); g.arc(50 + Math.cos(a) * 18, 50 + Math.sin(a) * 10, 5, 0, TAU); g.fill(); } } },
-  'st-shipyard': { name: 'Shipyard', col: C.mint, draw(g) { g.fillRect(10, 24, 80, 10); g.fillRect(10, 66, 80, 10); g.fillRect(10, 24, 10, 52);
-    poly(g, [[34, 50], [80, 38], [72, 50], [80, 62]]); g.fill(); } },
-  // the veil anchor (galaxy walls): a mast with a pennant over a ring of three feet
-  'st-anchor': { name: 'Veil anchor', col: C.sky, draw(g) { g.fillRect(45, 12, 10, 66); poly(g, [[55, 14], [88, 26], [55, 38]]); g.fill();
-    ring(g, 50, 80, 30, 8); } },
-  // the core's ancient structures (ancients.js)
-  'st-gateway': { name: 'Ancient gate', col: C.lilac, draw(g) { ring(g, 50, 50, 36, 10); g.fillRect(28, 20, 10, 60); g.fillRect(62, 20, 10, 60); g.fillRect(20, 16, 60, 10); } },
-  'st-forge': { name: 'Ancient forge', col: C.rose ?? C.coral, draw(g) { poly(g, [[14, 56], [86, 56], [74, 74], [26, 74]]); g.fill(); g.fillRect(40, 74, 20, 14); poly(g, [[30, 52], [50, 18], [70, 52]]); g.fill(); } },
-  'st-beacon': { name: 'Ancient beacon', col: C.amber, draw(g) { g.fillRect(44, 40, 12, 50); poly(g, [[30, 90], [70, 90], [56, 76], [44, 76]]); g.fill(); g.beginPath(); g.arc(50, 28, 12, 0, TAU); g.fill(); ring(g, 50, 28, 26, 5); } },
-  'st-bastion': { name: 'Ancient bastion', col: C.mint, draw(g) { g.beginPath(); g.arc(50, 64, 34, Math.PI, 0); g.fill(); g.fillRect(16, 64, 68, 14); g.fillRect(46, 12, 8, 22); g.fillRect(24, 22, 8, 18); g.fillRect(68, 22, 8, 18); } },
-  // over a structure that can't be built: not allowed (here, or no room left), or wait (every convoy is out)
-  nope: { name: 'Not allowed', col: C.coral, draw(g) { ring(g, 50, 50, 36, 12); g.save(); g.translate(50, 50); g.rotate(-Math.PI / 4); g.fillRect(-40, -6, 80, 12); g.restore(); } },
-  wait: { name: 'Wait', col: C.amber, draw(g) { poly(g, [[22, 10], [78, 10], [50, 50]]); g.fill(); poly(g, [[50, 50], [78, 90], [22, 90]]); g.fill(); g.fillRect(16, 6, 68, 8); g.fillRect(16, 86, 68, 8); } },
-  photo: { name: 'Take a photo', col: C.sky, draw(g) { poly(g, [[12, 30], [34, 30], [40, 18], [60, 18], [66, 30], [88, 30], [88, 82], [12, 82]]); g.fill();
-    g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(50, 56, 19, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; g.beginPath(); g.arc(50, 56, 10, 0, TAU); g.fill(); } },
-  pick: { name: 'A picture from the phone', col: C.lilac, draw(g) { g.lineWidth = 8; g.strokeRect(12, 18, 76, 64);
-    poly(g, [[16, 78], [40, 48], [56, 66], [66, 56], [84, 78]]); g.fill(); g.beginPath(); g.arc(68, 36, 8, 0, TAU); g.fill(); } },
-  nopic: { name: 'No picture', col: C.mute, draw(g) { g.lineWidth = 8; g.strokeRect(12, 18, 76, 64);
-    g.save(); g.translate(50, 50); g.rotate(-Math.PI / 4); g.fillRect(-46, -5, 92, 10); g.restore(); } },
-  share: { name: 'Share the link', col: C.mint, draw(g) { for (const [x, y] of [[26, 50], [72, 24], [72, 76]]) { g.beginPath(); g.arc(x, y, 13, 0, TAU); g.fill(); }
-    for (let i = 1; i < 4; i++) for (const ty of [24, 76]) { const u = i / 4; g.beginPath(); g.arc(26 + (72 - 26) * u, 50 + (ty - 50) * u, 3.5, 0, TAU); g.fill(); } } },
-  menu: { name: 'Menu', col: C.soft, draw(g) { for (const y of [22, 46, 70]) g.fillRect(16, y, 68, 10); } },
-  close: { name: 'Close', col: C.mute, draw(g) {
-    g.lineWidth = 12; g.lineCap = 'round'; g.beginPath(); g.moveTo(26, 26); g.lineTo(74, 74); g.moveTo(74, 26); g.lineTo(26, 74); g.stroke(); } },
-  // the counters at the top (Phex picked B, gauge rings)
-  ships: { name: 'Ships in reserve', col: C.soft, draw(g) { poly(g, [[34, 14], [58, 62], [34, 50], [10, 62]]); g.fill(); poly(g, [[66, 38], [90, 86], [66, 74], [42, 86]]); g.fill(); } },
-  treasure: { name: 'Treasures', col: C.amber, draw(g) {
-    poly(g, [...Array(10)].map((_, i) => { const a = i * TAU / 10 - Math.PI / 2, r = i % 2 ? 18 : 44; return [50 + Math.cos(a) * r, 52 + Math.sin(a) * r]; })); g.fill(); } },
-  ore: { name: 'Ore', col: C.amber, draw(g) { poly(g, [[44, 10], [84, 30], [88, 70], [56, 90], [16, 76], [12, 36]]); g.fill();
-    g.globalCompositeOperation = 'destination-out'; g.lineWidth = 6; g.beginPath(); g.moveTo(44, 10); g.lineTo(50, 50); g.lineTo(88, 70); g.moveTo(50, 50); g.lineTo(16, 76); g.stroke(); g.globalCompositeOperation = 'source-over'; } },
-  ice: { name: 'Ice', col: C.sky, draw(g) { g.lineWidth = 10; g.lineCap = 'round'; g.beginPath();
-    for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; g.moveTo(50 - Math.cos(a) * 40, 50 - Math.sin(a) * 40); g.lineTo(50 + Math.cos(a) * 40, 50 + Math.sin(a) * 40); }
-    g.stroke(); g.beginPath(); g.arc(50, 50, 12, 0, TAU); g.fill(); } },
-  gas: { name: 'Gas', col: C.lilac, moves: true, draw(g, t) {
-    for (const [x, y, r, k] of [[34, 56, 22, 0], [58, 44, 24, 1], [66, 66, 18, 2], [44, 72, 16, 3]]) { g.beginPath(); g.arc(x + Math.sin(t * 0.8 + k) * 3, y + Math.cos(t * 0.7 + k) * 3, r, 0, TAU); g.fill(); } } },
-  energy: { name: 'Energy', col: C.coral, draw(g) { poly(g, [[60, 6], [22, 56], [48, 56], [38, 94], [80, 40], [54, 40]]); g.fill(); } },
-  crystal: { name: 'Crystal', col: C.mint, draw(g) { poly(g, [[50, 6], [80, 34], [50, 94], [20, 34]]); g.fill();
-    g.globalCompositeOperation = 'destination-out'; g.lineWidth = 5; g.beginPath(); g.moveTo(20, 34); g.lineTo(80, 34); g.moveTo(50, 6); g.lineTo(50, 94); g.stroke(); g.globalCompositeOperation = 'source-over'; } },
-  antimatter: { name: 'Antimatter', col: C.rose, moves: true, draw(g, t) { g.beginPath(); g.arc(50, 50, 12, 0, TAU); g.fill();
-    g.lineWidth = 6; for (let k = 0; k < 3; k++) { g.save(); g.translate(50, 50); g.rotate(k * Math.PI / 3 + t * 0.6); g.beginPath(); g.ellipse(0, 0, 40, 14, 0, 0, TAU); g.stroke(); g.restore(); } } },
-  dart: { name: 'Darts', col: C.mint, draw(g) { poly(g, [[50, 10], [82, 86], [50, 68], [18, 86]]); g.fill(); } },
-  lance: { name: 'Lances', col: C.coral, draw(g) { poly(g, [[50, 6], [64, 60], [50, 94], [36, 60]]); g.fill(); g.fillRect(26, 58, 48, 8); } },
-  ward: { name: 'Wards', col: C.lilac, draw(g) {
-    hexagon(g, 38, 0); g.fill();
-    g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(50, 50, 22, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over';
-    g.beginPath(); g.arc(50, 50, 10, 0, TAU); g.fill(); } },
+  // ---- the HUD and moving round ----
+  galaxy: I('Move round', 'Galaxy', '🌌 in a system', [['lilac', (d, t) => { for (let k = 0; k < 4; k++) { const pts = []; for (let i = 0; i <= 24; i++) { const u = i / 24, a = k * TAU / 4 + u * 2.6 + t * .4, r = 12 + u * 34; pts.push([50 + Math.cos(a) * r, 50 + Math.sin(a) * r]); } d.l(pts, 7); } }], ['amber', (d) => d.c(50, 50, 12)], ['ink', (d) => d.c(50, 50, 5)]], { moves: true, loop: TAU / 4 / 0.4 }),
+  system: I('Move round', 'Star system', '🌌 on the galaxy map', [['peri', (d) => d.e(50, 50, 42, 16, -0.35, 6)], ['amber', (d) => d.c(50, 50, 16)], ['sky', (d, t) => d.c(50 + Math.cos(t) * 40, 50 + Math.sin(t) * 16 - Math.cos(t) * 14, 8)]], { moves: true, loop: TAU }),
+  built: I('Move round', 'Built', '🏗 the built page', [['steel', (d) => { d.l([[18, 88], [18, 16], [84, 16]], 7); d.l([[18, 30], [32, 16]], 5); d.l([[72, 16], [72, 40]], 4); }], ['amber', (d) => { d.r(58, 40, 28, 22); }], ['sky', (d) => { d.r(30, 64, 54, 24); }]], { was: '🏗 emoji' }),
+  whole: I('Move round', 'Whole map', 'zoom out to all', [['soft', (d) => { d.l([[12, 32], [12, 12], [32, 12]], 7); d.l([[68, 12], [88, 12], [88, 32]], 7); d.l([[88, 68], [88, 88], [68, 88]], 7); d.l([[32, 88], [12, 88], [12, 68]], 7); }], ['amber', (d) => d.c(50, 50, 12)], ['peri', (d) => d.e(50, 50, 28, 12, 0, 5)]], { was: 'one pale colour' }),
+  me: I('Move round', 'You', 'camera to your mothership', [['dot', (d) => d.c(50, 50, 26)], ['ink', (d) => d.c(42, 42, 8)], ['team', (d) => d.o(50, 50, 40, 6)]]),
+  station: I('Move round', 'My station', '🛰', [['dot', (d) => d.c(50, 50, 20)], ['steel', (d, t) => d.e(50, 50, 40, 14, -0.3 + Math.sin(t) * .05, 6)], ['mint', (d, t) => d.c(50 + Math.cos(t * 1.3) * 40, 50 + Math.sin(t * 1.3) * 14, 7)]], { moves: true, loop: TAU * 10, was: '🛰 emoji' }),
+  target: I('Move round', 'Go there', '🎯 a place in chat or a list', [['rose', (d) => { d.o(50, 50, 36, 7); d.o(50, 50, 18, 7); }], ['amber', (d) => d.c(50, 50, 7)], ['ink', (d) => { d.l([[50, 4], [50, 20]], 5); d.l([[50, 80], [50, 96]], 5); d.l([[4, 50], [20, 50]], 5); d.l([[80, 50], [96, 50]], 5); }]], { was: '🎯 emoji' }),
+  full: I('Move round', 'Fullscreen', '⛶', [['sky', (d) => { d.l([[14, 36], [14, 14], [36, 14]], 8); d.l([[64, 86], [86, 86], [86, 64]], 8); }], ['soft', (d) => { d.l([[64, 14], [86, 14], [86, 36]], 8); d.l([[36, 86], [14, 86], [14, 64]], 8); }], ['ink', (d) => d.c(50, 50, 6)]], { was: 'one pale colour' }),
+  all: I('Move round', 'All fleets', 'select every fleet', [['dot', (d) => { d.c(30, 34, 12); d.c(70, 34, 12); d.c(50, 70, 12); }], ['mint', (d) => d.o(50, 50, 42, 5)], ['ink', (d) => { d.c(30, 34, 4); d.c(70, 34, 4); d.c(50, 70, 4); }]]),
+  home: I('Move round', 'Home', '⌂ your home', [['mint', (d) => { d.l([[10, 50], [50, 14], [90, 50]], 9); d.l([[22, 44], [22, 86], [78, 86], [78, 44]], 8); }], ['amber', (d) => d.r(42, 58, 16, 28)]], { was: '⌂ glyph' }),
+  menu: I('Move round', 'Menu', '☰', [['soft', (d) => { d.l([[18, 28], [82, 28]], 9); d.l([[18, 72], [82, 72]], 9); }], ['dot', (d) => d.l([[18, 50], [82, 50]], 9)], ['amber', (d) => d.c(82, 28, 8)]], { was: 'one pale colour' }),
+  close: I('Move round', 'Close', '✕', [['coral', (d) => { d.l([[24, 24], [76, 76]], 10); }], ['rose', (d) => d.l([[76, 24], [24, 76]], 10)], ['ink', (d) => d.c(50, 50, 7)]], { was: 'grey' }),
+  back: I('Move round', 'Back', '‹ and ‹ previous', [['soft', (d) => d.l([[62, 16], [30, 50], [62, 84]], 11)], ['dot', (d) => d.c(30, 50, 8)]]),
+  next: I('Move round', 'Next', '› open, next', [['soft', (d) => d.l([[38, 16], [70, 50], [38, 84]], 11)], ['dot', (d) => d.c(70, 50, 8)]]),
+  more: I('Move round', 'Open the list', '▾ other systems', [['soft', (d) => d.l([[16, 36], [50, 70], [84, 36]], 11)], ['dot', (d) => d.c(50, 70, 8)]]),
+  info: I('Move round', 'About it', 'ⓘ the sideboard', [['sky', (d) => d.o(50, 50, 38, 7)], ['ink', (d) => { d.r(44, 42, 12, 32); }], ['amber', (d) => d.c(50, 28, 7)]]),
+  search: I('Move round', 'Find', 'find a system', [['soft', (d) => d.o(42, 42, 26, 8)], ['amber', (d) => d.l([[62, 62], [86, 86]], 12)], ['ink', (d) => d.c(34, 34, 6)]]),
+  share: I('Move round', 'Share the link', '🔗', [['mint', (d) => { d.o(30, 64, 16, 8); d.o(70, 36, 16, 8); }], ['sky', (d) => d.l([[38, 56], [62, 44]], 8)]], { was: '🔗 emoji' }),
+  // ---- fleet commands ----
+  teleport: I('Fleets', 'Teleport', 'jump a fleet', [['sky', (d, t) => { for (let k = 0; k < 3; k++) d.a(50, 50, 16 + k * 12, t * 2 + k, t * 2 + k + 3.6, 6); }], ['ink', (d) => d.c(50, 50, 9)]], { moves: true, loop: TAU / 2 }),
+  boost: I('Fleets', 'Speed up', '', [['amber', (d) => { d.p([[20, 20], [52, 50], [20, 80], [32, 50]]); d.p([[52, 20], [84, 50], [52, 80], [64, 50]]); }], ['coral', (d) => d.l([[6, 50], [22, 50]], 6)]]),
+  retreat: I('Fleets', 'Retreat', '', [['lilac', (d) => { d.a(56, 54, 28, -Math.PI * .9, Math.PI * .5, 9); }], ['ink', (d) => d.arrow(26, 38, Math.PI * .55, 20)]]),
+  send: I('Fleets', 'Send', '', [['dot', (d) => d.p([[12, 50], [88, 16], [66, 88], [52, 58]])], ['ink', (d) => d.p([[52, 58], [88, 16], [44, 52]])]]),
+  group: I('Fleets', 'In the group', '', [['dot', (d) => { d.c(34, 50, 16); d.c(66, 50, 16); }], ['mint', (d) => d.e(50, 50, 44, 30, 0, 6)]]),
+  ungroup: I('Fleets', 'Not in the group', '', [['peri', (d) => { d.c(26, 50, 14); d.c(74, 50, 14); }], ['coral', (d) => d.l([[50, 14], [50, 86]], 6)]], { was: 'grey' }),
+  shield: I('Fleets', 'Shield', '', [['sky', (d) => d.p([[50, 8], [86, 22], [82, 60], [50, 92], [18, 60], [14, 22]])], ['ink', (d) => d.p([[50, 22], [72, 30], [70, 54], [50, 76]])]]),
+  breaker: I('Fleets', 'Shieldbreaker', '', [['sky', (d) => { d.p([[46, 8], [14, 22], [18, 60], [46, 92], [40, 60], [50, 44], [40, 28]]); }], ['coral', (d) => d.p([[56, 8], [86, 22], [82, 60], [56, 92], [62, 62], [52, 44], [62, 28]])], ['amber', (d) => d.c(51, 44, 6)]]),
+  fortify: I('Fleets', 'Fortify', '', [['mint', (d) => { d.r(14, 40, 72, 48); d.r(14, 22, 14, 18); d.r(43, 22, 14, 18); d.r(72, 22, 14, 18); }], ['amber', (d) => d.r(42, 60, 16, 28)]]),
+  double: I('Fleets', '2x points', '', [['amber', (d) => d.star(50, 50, 42, 18)], ['coral', (d) => d.star(50, 50, 20, 9)]]),
+  help: I('Fleets', 'Ask for help', '📣', [['rose', (d) => d.p([[12, 40], [56, 16], [56, 84], [12, 60]])], ['amber', (d, t) => { d.a(56, 50, 20 + Math.sin(t * 4) * 2, -0.7, 0.7, 6); d.a(56, 50, 34 + Math.sin(t * 4) * 2, -0.6, 0.6, 6); }]], { moves: true, loop: TAU / 4, was: '📣 emoji' }),
+  attack: I('Fleets', 'Attack', '⚔', [['coral', (d) => { d.l([[16, 16], [80, 80]], 8); }], ['amber', (d) => d.l([[84, 16], [20, 80]], 8)], ['ink', (d) => { d.l([[64, 80], [80, 64]], 6); d.l([[20, 64], [36, 80]], 6); }]], { was: '⚔ emoji' }),
+  // ---- acting on structures ----
+  build: I('Structures', 'Build', '🛠', [['amber', (d) => { d.l([[20, 80], [56, 44]], 12); }], ['steel', (d) => d.a(66, 34, 20, 2.3, 7.5, 9)], ['ink', (d) => d.c(20, 80, 6)]], { was: '🛠 emoji' }),
+  map: I('Structures', 'Show on map', 'camera on a structure', [['dot', (d) => { d.o(50, 50, 34, 7); }], ['ink', (d) => d.c(50, 50, 10)], ['sky', (d) => { d.l([[50, 4], [50, 22]], 6); d.l([[50, 78], [50, 96]], 6); d.l([[4, 50], [22, 50]], 6); d.l([[78, 50], [96, 50]], 6); }]]),
+  repair: I('Structures', 'Repair', '', [['steel', (d) => { d.l([[18, 82], [54, 46]], 11); d.a(64, 36, 18, 2.4, 7.4, 9); }], ['mint', (d) => { d.r(70, 70, 22, 6); d.r(78, 62, 6, 22); }]]),
+  defend: I('Structures', 'Defend', 'send idle fleets', [['dot', (d) => d.p([[50, 8], [86, 22], [82, 60], [50, 92], [18, 60], [14, 22]])], ['mint', (d) => { d.r(44, 28, 12, 44); d.r(30, 42, 40, 12); }]]),
+  upgrade: I('Structures', 'Upgrade', '', [['amber', (d) => { d.l([[18, 56], [50, 24], [82, 56]], 10); }], ['coral', (d) => d.l([[18, 84], [50, 52], [82, 84]], 10)], ['ink', (d) => d.c(50, 12, 6)]]),
+  takedown: I('Structures', 'Take down', '', [['bad', (d) => { d.p([[24, 30], [76, 30], [70, 90], [30, 90]]); }], ['steel', (d) => { d.r(14, 18, 72, 8); d.r(40, 8, 20, 10); }], ['amber', (d) => d.c(50, 60, 9)]]),
+  watch: I('Structures', 'Watch live', '👁 another system', [['sky', (d) => { d.g.beginPath(); d.g.moveTo(6, 50); d.g.quadraticCurveTo(50, 6, 94, 50); d.g.quadraticCurveTo(50, 94, 6, 50); d.g.fill(); }], ['dot', (d) => d.c(50, 50, 18)], ['ink', (d) => d.c(44, 44, 6)]]),
+  jump: I('Structures', 'Jump there', 'travel to a system', [['lilac', (d) => d.l([[14, 86], [70, 30]], 9)], ['amber', (d) => d.arrow(74, 26, -Math.PI / 4, 24)], ['sky', (d) => { d.c(20, 70, 5); d.c(30, 82, 4); }]]),
+  // ---- resources (the game's resource colours) ----
+  ore: I('Resources', 'Ore', '', [['amber', (d) => d.p([[44, 10], [84, 30], [88, 70], [56, 90], [16, 76], [12, 36]])], ['coral', (d) => d.p([[44, 10], [50, 50], [12, 36]])], ['ink', (d) => d.c(60, 40, 6)]]),
+  ice: I('Resources', 'Ice', '', [['sky', (d) => { for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; d.l([[50 - Math.cos(a) * 40, 50 - Math.sin(a) * 40], [50 + Math.cos(a) * 40, 50 + Math.sin(a) * 40]], 9); } }], ['ink', (d) => d.hex(50, 50, 12)]]),
+  gas: I('Resources', 'Gas', '', [['lilac', (d, t) => { d.c(36, 56, 24 + Math.sin(t * 2) * 2); d.c(62, 44, 22 - Math.sin(t * 2) * 2); }], ['peri', (d) => d.c(60, 70, 12)]], { moves: true, loop: TAU / 2 }),
+  energy: I('Resources', 'Energy', '⚡', [['coral', (d) => d.p([[58, 6], [22, 56], [46, 56], [38, 94], [80, 40], [54, 40]])], ['amber', (d) => d.p([[58, 6], [46, 40], [54, 40]])]], { was: '⚡ emoji' }),
+  crystal: I('Resources', 'Crystal', '', [['mint', (d) => d.p([[50, 6], [78, 36], [50, 94], [22, 36]])], ['ink', (d) => d.p([[50, 6], [50, 94], [22, 36]])]]),
+  antimatter: I('Resources', 'Antimatter', '', [['rose', (d, t) => { d.e(50, 50, 40, 14, t, 6); d.e(50, 50, 40, 14, t + 2.1, 6); }], ['ink', (d) => d.c(50, 50, 12)]], { moves: true, loop: TAU / 2 }),
+  treasure: I('Resources', 'Treasures', '✦', [['amber', (d) => d.star(50, 50, 42, 14, 4)], ['ink', (d) => d.c(50, 50, 8)]], { was: '✦ glyph' }),
+  ships: I('Resources', 'Ships in reserve', '', [['dot', (d) => { d.p([[20, 30], [44, 40], [20, 50]]); d.p([[44, 56], [68, 66], [44, 76]]); }], ['mint', (d) => d.p([[56, 18], [86, 32], [56, 46]])]], { was: 'one pale colour' }),
+  // ---- fleet kinds ----
+  dart: I('Fleets', 'Darts', '', [['mint', (d) => d.p([[12, 80], [88, 20], [40, 88]])], ['ink', (d) => d.c(76, 30, 6)]]),
+  lance: I('Fleets', 'Lances', '', [['coral', (d) => { d.l([[14, 86], [78, 22]], 10); }], ['amber', (d) => d.arrow(82, 18, -Math.PI / 4, 18)]]),
+  ward: I('Fleets', 'Wards', '', [['lilac', (d) => d.hex(50, 50, 38)], ['sky', (d) => d.hex(50, 50, 18)]]),
+  // ---- the structures (kind colours) ----
+  'st-station': I('Structures', 'Station', '', [['sky', (d) => d.hex(50, 50, 24)], ['steel', (d) => d.e(50, 50, 44, 14, -0.2, 6)], ['team', (d) => d.c(50, 10, 7)]]),
+  'st-solar': I('Structures', 'Solar array', '', [['sky', (d) => { d.r(6, 34, 34, 32); d.r(60, 34, 34, 32); }], ['amber', (d) => d.c(50, 50, 12)], ['steel', (d) => d.r(40, 48, 20, 4)]]),
+  'st-reactor': I('Structures', 'Gas reactor', '', [['steel', (d) => d.e(50, 54, 40, 16, 0, 9)], ['coral', (d) => d.c(50, 54, 12)], ['lilac', (d) => { d.c(14, 82, 8); d.c(86, 82, 8); }]]),
+  'st-turret': I('Structures', 'Turret', '', [['steel', (d) => { d.p([[20, 88], [80, 88], [70, 64], [30, 64]]); d.r(36, 46, 28, 20); }], ['rose', (d) => { d.l([[56, 52], [88, 22]], 6); d.l([[62, 58], [94, 28]], 6); }], ['amber', (d) => d.c(92, 20, 5)]]),
+  'st-drill': I('Structures', 'Drill', '', [['steel', (d) => { d.l([[26, 70], [50, 8], [74, 70]], 6); d.l([[34, 48], [66, 48]], 4); }], ['amber', (d) => d.p([[42, 70], [58, 70], [50, 96]])], ['coral', (d) => d.c(50, 8, 6)]]),
+  'st-portal': I('Structures', 'Warp portal', '', [['lilac', (d) => d.e(50, 50, 38, 42, 0, 10)], ['ink', (d, t) => d.a(50, 50, 18, t * 3, t * 3 + 4, 6)]], { moves: true, loop: TAU / 3 }),
+  'st-shipyard': I('Structures', 'Shipyard', '', [['steel', (d) => { d.l([[10, 88], [10, 14], [90, 14], [90, 88]], 6); }], ['mint', (d) => d.p([[24, 58], [70, 46], [80, 58], [70, 70]])], ['amber', (d) => d.c(50, 30, 6)]]),
+  'st-anchor': I('Structures', 'Veil anchor', '', [['steel', (d) => d.l([[34, 92], [50, 10], [66, 92]], 6)], ['sky', (d) => { d.e(50, 50, 30, 8, 0, 5); d.e(50, 72, 38, 9, 0, 5); }], ['ink', (d) => d.c(50, 10, 8)]]),
+  'st-gateway': I('Structures', 'Ancient gate', '', [['team', (d) => d.a(50, 50, 38, -Math.PI / 2, Math.PI * .75, 12)], ['steel', (d) => d.a(50, 50, 38, Math.PI * .75, Math.PI * 1.5, 12)], ['rose', (d, t) => d.a(50, 50, 16, t * 2, t * 2 + 4.5, 7)]], { moves: true, loop: TAU / 2 }),
+  'st-forge': I('Structures', 'Ancient forge', '', [['steel', (d) => { d.r(10, 76, 80, 16); d.r(24, 62, 52, 14); }], ['rose', (d) => d.c(50, 34, 16)], ['ink', (d) => d.c(50, 34, 6)]]),
+  'st-beacon': I('Structures', 'Ancient beacon', '', [['steel', (d) => d.p([[38, 94], [44, 30], [56, 30], [62, 94]])], ['amber', (d) => d.p([[50, 22], [96, 6], [96, 40]])], ['ink', (d) => d.c(50, 22, 8)]]),
+  'st-bastion': I('Structures', 'Ancient bastion', '', [['steel', (d) => { d.r(8, 72, 84, 20); }], ['mint', (d) => d.a(50, 72, 32, Math.PI, TAU, 7)], ['ink', (d) => { d.l([[30, 64], [14, 30]], 6); d.l([[70, 64], [86, 30]], 6); }]]),
+  // ---- numbers' icons ----
+  health: I('Numbers', 'Health', '', [['rose', (d) => d.p([[50, 88], [12, 50], [12, 28], [30, 14], [50, 28], [70, 14], [88, 28], [88, 50]])], ['ink', (d) => d.c(32, 32, 7)]]),
+  range: I('Numbers', 'Fire range', '', [['rose', (d) => { d.a(14, 86, 34, -Math.PI / 2, 0, 7); }], ['coral', (d) => d.a(14, 86, 62, -Math.PI / 2, 0, 7)], ['ink', (d) => d.c(14, 86, 9)]]),
+  damage: I('Numbers', 'Damage a second', '', [['coral', (d) => d.star(50, 50, 44, 18, 8)], ['amber', (d) => d.c(50, 50, 12)]]),
+  reach: I('Numbers', 'Mining reach', '', [['amber', (d) => d.o(50, 50, 38, 6)], ['steel', (d) => d.l([[50, 50], [88, 50]], 6)], ['ink', (d) => d.c(50, 50, 8)]]),
+  dig: I('Numbers', 'Digs a second', '', [['steel', (d) => d.l([[50, 28], [50, 92]], 8)], ['amber', (d) => d.a(50, 52, 40, -2.6, -0.55, 10)]]),
+  store: I('Numbers', 'Store', '', [['steel', (d) => { d.l([[16, 20], [16, 88], [84, 88], [84, 20]], 7); }], ['amber', (d) => d.r(24, 50, 52, 32)]]),
+  command: I('Numbers', 'Command', '', [['steel', (d) => d.l([[20, 94], [20, 8]], 7)], ['dot', (d) => d.p([[24, 10], [84, 10], [70, 30], [84, 50], [24, 50]])], ['amber', (d) => d.c(20, 8, 6)]]),
+  logistics: I('Numbers', 'Logistics', '', [['amber', (d) => d.p([[10, 30], [50, 10], [90, 30], [50, 50]])], ['coral', (d) => d.p([[10, 30], [50, 50], [50, 92], [10, 72]])], ['steel', (d) => d.p([[90, 30], [50, 50], [50, 92], [90, 72]])]]),
+  time: I('Numbers', 'Time', 'repair time, ago', [['soft', (d) => d.o(50, 50, 38, 7)], ['amber', (d) => { d.l([[50, 24], [50, 50], [68, 62]], 7); }], ['ink', (d) => d.c(50, 50, 6)]]),
+  opens: I('Numbers', 'Opens', 'a wall or the rift', [['lilac', (d) => d.o(50, 50, 38, 9)], ['sky', (d) => d.l([[50, 4], [50, 96]], 6)]]),
+  people: I('Numbers', 'People here', '', [['dot', (d) => { person(d, 30, 56, .9); person(d, 70, 56, .9); }], ['mint', (d) => person(d, 50, 50, 1.1)]]),
+  mine: I('Numbers', 'Mine', 'the Mine tab', [['team', (d) => person(d, 50, 52, 1.5)], ['ink', (d) => d.c(46, 26, 5)]]),
+  team: I('Numbers', 'Team', 'the Team tab', [['dot', (d) => { person(d, 24, 58, .9); person(d, 76, 58, .9); }], ['team', (d) => person(d, 50, 50, 1.2)]]),
+  wing: I('Numbers', 'Wing', 'your Wing (docs/lms/wings.md): the Wing page, the Wing tab', [['sky', (d) => { for (const k of [-1, 1]) { d.p([[50 + k * 6, 56], [50 + k * 44, 22], [50 + k * 40, 36], [50 + k * 46, 40], [50 + k * 36, 52], [50 + k * 40, 58], [50 + k * 26, 66]]); } }], ['ink', (d) => d.c(50, 58, 9)]]),
+  hall: I('Numbers', 'Hall', 'your Wing\'s hall (docs/lms/wings.md): the hall key, the editor', [['steel', (d) => { d.e(50, 54, 44, 14, -0.25, 6); }], ['amber', (d) => d.c(50, 50, 15)], ['sky', (d, t) => d.c(50 + Math.cos(t) * 42, 54 + Math.sin(t) * 13 - Math.cos(t) * 10, 8)]], { moves: true, loop: TAU }),
+  undo: I('Numbers', 'Undo', '↶ the step before (the hall editor)', [['soft', (d) => d.a(54, 56, 28, 3.6, 7.6, 9)], ['dot', (d) => d.arrow(26, 40, 2.2, 18)]], { was: '↶ glyph' }),
+  roll: I('Numbers', 'Roll', '↻ a whole new one drawn by chance (the hall editor)', [['steel', (d) => d.rr(18, 18, 64, 64, 14)], ['ink', (d) => { d.c(34, 34, 7); d.c(50, 50, 7); d.c(66, 66, 7); }]], { was: '↻ glyph' }),
+  count: I('Numbers', 'Built', 'how many', [['sky', (d) => d.p([[10, 30], [50, 10], [90, 30], [50, 50]])], ['dot', (d) => d.p([[10, 30], [50, 50], [50, 92], [10, 72]])], ['steel', (d) => d.p([[90, 30], [50, 50], [50, 92], [90, 72]])]]),
+  lanes: I('Numbers', 'Lanes', '', [['peri', (d) => d.l([[14, 80], [50, 24], [86, 66]], 5)], ['ink', (d) => { d.c(14, 80, 9); d.c(50, 24, 9); }], ['amber', (d) => d.c(86, 66, 9)]]),
+  orbit: I('Numbers', 'Orbit', '', [['peri', (d) => d.e(50, 50, 42, 20, 0, 5)], ['amber', (d) => d.c(50, 50, 12)], ['sky', (d) => d.c(92, 50, 7)]]),
+  // ---- states ----
+  alert: I('States', 'Under attack', '', [['rose', (d) => d.p([[50, 8], [94, 88], [6, 88]])], ['ink', (d) => { d.r(45, 36, 10, 26); d.c(50, 74, 6); }]]),
+  nope: I('States', 'Not allowed', '', [['coral', (d) => d.o(50, 50, 36, 11)], ['bad', (d) => d.l([[24, 76], [76, 24]], 11)]]),
+  wait: I('States', 'Wait', '⏳', [['amber', (d) => { d.p([[22, 10], [78, 10], [50, 50]]); }], ['coral', (d) => d.p([[50, 50], [78, 90], [22, 90]])], ['ink', (d) => { d.r(18, 6, 64, 6); d.r(18, 88, 64, 6); }]], { was: '⏳ emoji' }),
+  ok: I('States', 'Done', '✓', [['mint', (d) => d.l([[16, 52], [40, 76], [86, 26]], 12)], ['ink', (d) => d.c(40, 76, 6)]], { was: '✓ glyph' }),
+  // ---- bonuses on the map and flagships ----
+  heal: I('Bonuses', 'Repair bonus', '♥ hull +80', [['rose', (d) => { d.c(34, 38, 20); d.c(66, 38, 20); d.p([[15, 46], [85, 46], [50, 88]]); }], ['ink', (d) => d.c(32, 34, 6)]], { was: '♥ glyph' }),
+  recharge: I('Bonuses', 'Recharge', '↻ skills ready', [['sky', (d, t) => { const a = t * 1.5; d.a(50, 50, 32, a, a + 4.8, 10); d.arrow(50 + Math.cos(a + 4.8) * 32, 50 + Math.sin(a + 4.8) * 32, a + 4.8 + Math.PI / 2, 16); }], ['amber', (d) => d.c(50, 50, 10)]], { moves: true, loop: TAU / 1.5, was: '↻ glyph' }),
+  overcharge: I('Bonuses', 'Overcharge', '✦ hits 1.5x', [['coral', (d) => d.star(50, 50, 44, 12, 4)], ['amber', (d) => d.p([[56, 22], [36, 54], [50, 54], [42, 80], [66, 44], [52, 44]])]], { was: '✦ glyph (same as treasures)' }),
+  modifier: I('Bonuses', 'Second modifier', '✧ a flagship for 90 s', [['lilac', (d) => d.star(42, 56, 34, 9, 4)], ['mint', (d) => d.star(76, 24, 16, 5, 4)]], { was: '✧ glyph' }),
+  shift: I('Bonuses', 'Shifter', '⇄ flagship', [['sky', (d) => { d.l([[14, 36], [74, 36]], 9); d.arrow(80, 36, 0, 16); }], ['coral', (d) => { d.l([[86, 66], [26, 66]], 9); d.arrow(20, 66, Math.PI, 16); }]], { was: '⇄ glyph' }),
+  pierce: I('Bonuses', 'Piercer', '➹ flagship', [['amber', (d) => { d.l([[14, 86], [70, 30]], 9); d.arrow(78, 22, -Math.PI / 4, 20); }], ['steel', (d) => { d.l([[14, 70], [26, 86]], 6); d.l([[24, 64], [36, 76]], 6); }], ['ink', (d) => d.c(78, 22, 5)]], { was: '➹ glyph' }),
+  guard: I('Bonuses', 'Bulwark', '⬣ flagship', [['steel', (d) => d.hex(50, 50, 44, 0)], ['mint', (d) => d.hex(50, 50, 24, 0)], ['ink', (d) => d.c(50, 50, 7)]], { was: '⬣ glyph' }),
+  jam: I('Bonuses', 'Jammer', '≋ flagship', [['lilac', (d, t) => { for (let k = 0; k < 3; k++) d.l([...Array(13)].map((_, i) => [10 + i * 6.6, 28 + k * 22 + Math.sin(i * 1.1 + t * 4 + k) * 6]), 7); }], ['rose', (d) => d.c(84, 18, 8)]], { moves: true, loop: TAU / 4, was: '≋ glyph' }),
+  burst: I('Bonuses', 'Burster', '✺ flagship', [['coral', (d) => d.star(50, 50, 46, 20, 10)], ['amber', (d) => d.c(50, 50, 18)], ['ink', (d) => d.c(50, 50, 7)]], { was: '✺ glyph' }),
+  host: I('Bonuses', 'Host', '★ who made the match', [['amber', (d) => d.p([[12, 76], [16, 30], [34, 52], [50, 20], [66, 52], [84, 30], [88, 76]])], ['rose', (d) => { d.c(50, 62, 7); }], ['coral', (d) => d.r(12, 78, 76, 10)]], { was: '★ glyph' }),
+  // ---- places and dangers (galaxy board, guide, chat lines) ----
+  monster: I('Places', 'Monster', 'a lair guard, a boss', [['rose', (d) => { d.c(50, 50, 38); }], ['ink', (d) => { d.c(36, 42, 8); d.c(64, 42, 8); }], ['amber', (d) => d.p([[30, 62], [36, 74], [42, 62], [50, 74], [58, 62], [64, 74], [70, 62]])]]),
+  pirates: I('Places', 'Pirates', 'raids', [['coral', (d) => d.p([[10, 50], [70, 22], [90, 50], [70, 78]])], ['ink', (d) => { d.c(62, 50, 9); }], ['bad', (d) => d.l([[20, 30], [36, 50], [20, 70]], 6)]]),
+  danger: I('Places', 'Danger', 'how hard a zone is', [['amber', (d) => d.p([[50, 6], [70, 40], [62, 40], [82, 92], [18, 92], [38, 40], [30, 40]])], ['rose', (d) => d.p([[50, 46], [64, 92], [36, 92]])]]),
+  planet: I('Places', 'Planet', 'planets of a system', [['sky', (d) => d.c(50, 50, 28)], ['amber', (d) => d.e(50, 50, 46, 12, -0.4, 7)], ['ink', (d) => d.c(40, 40, 6)]]),
+  belt: I('Places', 'Belt', 'an asteroid belt', [['steel', (d) => { for (let i = 0; i < 14; i++) { const a = i * TAU / 14; d.c(50 + Math.cos(a) * 40, 50 + Math.sin(a) * 18, 5 + (i % 3) * 2); } }], ['amber', (d) => d.c(50, 50, 12)]]),
+  nebula: I('Places', 'Nebula', 'a cloud in a system', [['lilac', (d) => { d.c(34, 56, 24); d.c(58, 44, 28); d.c(74, 62, 18); }], ['rose', (d) => { d.c(46, 60, 10); d.c(66, 48, 8); }]]),
+  ruin: I('Places', 'Ruin', 'an ancient ruin', [['lilac', (d) => { d.r(14, 30, 16, 60); d.r(70, 46, 16, 44); d.l([[22, 30], [50, 14], [66, 24]], 9); }], ['amber', (d) => d.c(50, 66, 10)]]),
+  gate: I('Places', 'Veil gate', 'a wall to cross inward', [['sky', (d) => { d.a(50, 62, 34, Math.PI, 0, 12); d.r(10, 60, 12, 30); d.r(78, 60, 12, 30); }], ['ink', (d, t) => d.c(50, 62 - Math.abs(Math.sin(t * 2)) * 16, 7)]], { moves: true, loop: TAU / 4 }),
+  warden: I('Places', 'Warden gate', 'its watcher', [['amber', (d) => { d.a(50, 62, 34, Math.PI, 0, 12); d.r(10, 60, 12, 30); d.r(78, 60, 12, 30); }], ['rose', (d) => d.e(50, 56, 16, 9, 0, 6)], ['ink', (d) => d.c(50, 56, 5)]]),
+  rift: I('Places', 'Rift', 'the way into the core', [['rose', (d, t) => { for (let k = 0; k < 2; k++) { const pts = []; for (let i = 0; i <= 20; i++) { const u = i / 20, a = k * Math.PI + u * 4 - t * 2, r = 6 + u * 38; pts.push([50 + Math.cos(a) * r, 50 + Math.sin(a) * r * .7]); } d.l(pts, 7); } }], ['lilac', (d) => d.c(50, 50, 10)]], { moves: true, loop: TAU / 4 }),
+  zone: I('Places', 'Zone', 'rim, outer, inner, core', [['peri', (d) => d.o(50, 50, 42, 5)], ['lilac', (d) => d.o(50, 50, 28, 6)], ['rose', (d) => d.c(50, 50, 12)]]),
+  unknown: I('Places', 'Not found yet', 'a system no one saw', [['steel', (d) => { for (let i = 0; i < 8; i++) { const a = i * TAU / 8; d.c(50 + Math.cos(a) * 36, 50 + Math.sin(a) * 36, 5); } }], ['ink', (d) => { d.a(50, 40, 12, Math.PI, 0.6, 8); d.l([[56, 48], [50, 58]], 8); d.c(50, 72, 6); }]], { was: 'grey dots' }),
+  online: I('Places', 'Online', 'the galaxy server', [['sky', (d) => { d.o(50, 50, 38, 7); d.e(50, 50, 16, 38, 0, 6); d.l([[12, 50], [88, 50]], 6); }], ['mint', (d, t) => d.c(80, 20, 8 + Math.sin(t * 3) * 2)]], { moves: true, loop: TAU / 3 }),
+  offline: I('Places', 'Offline', 'waking the server', [['amber', (d, t) => { for (let i = 0; i < 10; i++) { const a = i * TAU / 10 + t; d.c(50 + Math.cos(a) * 38, 50 + Math.sin(a) * 38, 5); } }], ['bad', (d) => d.l([[30, 30], [70, 70]], 9)]], { moves: true, loop: TAU / 10, was: 'dotted ring only' }),
+  // ---- menu tabs and chat ----
+  setup: I('Menu tabs', 'Setup', 'the menu tab', [['steel', (d) => d.star(50, 50, 44, 34, 8, 0)], ['dot', (d) => d.c(50, 50, 22)], ['ink', (d) => d.c(50, 50, 9)]], { was: 'word only' }),
+  play: I('Menu tabs', 'How to play', 'the menu tab', [['amber', (d) => { d.rr(8, 20, 40, 62, 6); d.rr(52, 20, 40, 62, 6); }], ['ink', (d) => { d.r(16, 34, 24, 5); d.r(16, 48, 20, 5); d.r(60, 34, 24, 5); d.r(60, 48, 18, 5); }], ['coral', (d) => d.p([[46, 14], [54, 14], [54, 88], [46, 88]])]], { was: 'word only' }),
+  helpq: I('Menu tabs', 'Help', 'the menu tab, ?', [['dot', (d) => { d.c(50, 46, 40); d.p([[26, 74], [20, 94], [46, 82]]); }], ['ink', (d) => { d.a(50, 36, 14, Math.PI, 0.7, 9); d.l([[58, 46], [50, 56]], 9); d.c(50, 70, 6); }]], { was: '? glyph' }),
+  guide: I('Menu tabs', 'Guide', 'the menu tab', [['lilac', (d) => d.o(50, 50, 40, 8)], ['amber', (d) => d.p([[50, 14], [60, 50], [40, 50]])], ['rose', (d) => d.p([[50, 86], [60, 50], [40, 50]])], ['ink', (d) => d.c(50, 50, 6)]], { was: 'word only' }),
+  chat: I('Menu tabs', 'Chat', 'open the chat', [['dot', (d) => { d.rr(8, 14, 84, 56, 22); d.p([[24, 64], [18, 90], [46, 66]]); }], ['ink', (d) => { d.c(30, 42, 7); d.c(50, 42, 7); d.c(70, 42, 7); }]], { was: 'word only' }),
+  match: I('Menu tabs', 'Match chat', 'the Match tab: everyone', [['peri', (d) => { person(d, 22, 60, .75); person(d, 78, 60, .75); person(d, 50, 64, .75); }], ['amber', (d) => { d.rr(26, 6, 48, 28, 12); d.p([[40, 30], [36, 42], [52, 32]]); }]], { was: 'word only' }),
+  say: I('Menu tabs', 'Send a line', 'Send in the chat', [['dot', (d) => d.p([[8, 46], [92, 12], [62, 90], [48, 56]])], ['ink', (d) => d.p([[48, 56], [92, 12], [56, 60]])]], { was: 'word only' }),
+  unread: I('Menu tabs', 'New lines', 'a count on a tab', [['rose', (d) => d.c(50, 50, 34)], ['ink', (d) => d.c(50, 50, 10)]]),
+  // ---- your picture ----
+  photo: I('You', 'Take a photo', '📷', [['sky', (d) => d.rr(8, 28, 84, 58, 12)], ['ink', (d) => d.c(50, 57, 18)], ['dot', (d) => d.c(50, 57, 10)]], { was: '📷 emoji' }),
+  pick: I('You', 'A picture from the phone', '🖼', [['lilac', (d) => d.rr(10, 16, 80, 68, 10)], ['mint', (d) => d.p([[16, 78], [42, 46], [62, 66], [72, 56], [86, 78]])], ['amber', (d) => d.c(70, 34, 8)]], { was: '🖼 emoji' }),
+  nopic: I('You', 'No picture', '', [['peri', (d) => person(d, 50, 54, 1.5)], ['coral', (d) => d.l([[14, 86], [86, 14]], 7)]], { was: 'grey' }),
+  // testers (docs/lms/testers.md): the badge, and their bug report
+  tester: I('You', 'Tester', 'the tester badge, the Tester tab', [['amber', (d) => { d.p([[30, 56], [20, 94], [38, 84], [46, 96], [48, 60]]); d.p([[70, 56], [80, 94], [62, 84], [54, 96], [52, 60]]); }], ['sky', (d) => d.star(50, 40, 38, 30, 10)], ['ink', (d) => d.l([[34, 40], [46, 52], [66, 28]], 8)]]),
+  merc: I('You', 'Mercs', 'your rented crews (docs/lms/mercs.md): the merc disc, the Mercs page', [['team', (d) => d.c(50, 50, 22)], ['steel', (d) => d.o(50, 50, 40, 6)], ['amber', (d) => { for (let k = 0; k < 6; k++) { const a = k / 6 * TAU - TAU / 4; d.c(50 + Math.cos(a) * 40, 50 + Math.sin(a) * 40, 7); } }]]),
+  'merc-dock': I('You', 'Merc dock', 'the dock in your Aerie (docs/lms/mercs.md): the Dock tab of the Mercs page', [['steel', (d) => { d.l([[10, 62], [90, 62]], 7); for (const x of [26, 50, 74]) d.l([[x, 62], [x, 40]], 4); }], ['sky', (d) => { for (const x of [26, 50, 74]) d.c(x, 32, 10); }], ['amber', (d) => { for (const x of [26, 50, 74]) d.c(x, 82, 5); }]]),
+  bug: I('You', 'Report a bug', 'a tester\'s report', [['coral', (d) => { d.g.beginPath(); d.g.ellipse(50, 58, 24, 32, 0, 0, TAU); d.g.fill(); }], ['ink', (d) => { d.l([[12, 40], [30, 48]], 6); d.l([[88, 40], [70, 48]], 6); d.l([[10, 66], [28, 64]], 6); d.l([[90, 66], [72, 64]], 6); d.l([[16, 92], [32, 80]], 6); d.l([[84, 92], [68, 80]], 6); d.l([[50, 34], [50, 88]], 4); }], ['amber', (d) => { d.c(50, 22, 12); d.l([[42, 14], [34, 4]], 5); d.l([[58, 14], [66, 4]], 5); }]]),
 };
 
-// ---------- a shape read back as dots ----------
-const MASK = 64, CELL = 5;
+// ---------- a part read back as dots ----------
+const MASK = 64, CELL = 5, cache = new Map();
 let mk = null, mg = null;
-const still = new Map();   // key -> dots, for the shapes that don't move
-function dotsOf(key, t) {
-  const shape = SHAPES[key];
-  if (!shape.moves && still.has(key)) return still.get(key);
+function alpha(fn, t) {
   if (!mk) { mk = document.createElement('canvas'); mk.width = mk.height = MASK; mg = mk.getContext('2d', { willReadFrequently: true }); }
-  mg.setTransform(1, 0, 0, 1, 0, 0); mg.clearRect(0, 0, MASK, MASK);
-  mg.setTransform(MASK / 100, 0, 0, MASK / 100, 0, 0);
+  mg.setTransform(1, 0, 0, 1, 0, 0); mg.clearRect(0, 0, MASK, MASK); mg.setTransform(MASK / 100, 0, 0, MASK / 100, 0, 0);
   mg.fillStyle = mg.strokeStyle = '#fff'; mg.globalAlpha = 1; mg.globalCompositeOperation = 'source-over';
-  shape.draw(mg, t);
-  const d = mg.getImageData(0, 0, MASK, MASK).data, a = (i, j) => d[(j * MASK + i) * 4 + 3] / 255;
-  const edge = [], inside = [], taken = new Set();
-  for (let j = 1; j < MASK - 1; j++) for (let i = 1; i < MASK - 1; i++) {
-    if (a(i, j) < 0.5) continue;
-    if (a(i - 1, j) >= 0.5 && a(i + 1, j) >= 0.5 && a(i, j - 1) >= 0.5 && a(i, j + 1) >= 0.5) continue;
-    const k = `${Math.floor(i / CELL)},${Math.floor(j / CELL)}`;
-    if (taken.has(k)) continue;
-    taken.add(k); edge.push([i / MASK - 0.5, j / MASK - 0.5]);
-  }
-  for (let j = 2; j < MASK; j += CELL) for (let i = 2; i < MASK; i += CELL) if (a(i, j) >= 0.6) inside.push([i / MASK - 0.5, j / MASK - 0.5]);
-  const out = { edge, inside };
-  if (!shape.moves) still.set(key, out);
+  fn(D(mg), t);
+  const d = mg.getImageData(0, 0, MASK, MASK).data, out = new Float32Array(MASK * MASK);
+  for (let i = 0; i < out.length; i++) out[i] = d[i * 4 + 3] / 255;
   return out;
 }
-
-// draw one icon filling a w x w box at (x, y) = its middle; dim for a button that can't be used now
-export function drawIcon(g, key, x, y, w, t, dim = false) {
-  const shape = SHAPES[key];
-  if (!shape) return;
-  const col = hex(shape.col), { edge, inside } = dotsOf(key, t), R = w / 1.5;
-  for (const [u, v] of inside) { g.fillStyle = rgba(col, dim ? 0.08 : 0.22); g.beginPath(); g.arc(x + u * w, y + v * w, R * 0.03, 0, TAU); g.fill(); }
-  const glowR = R * 0.13;
-  for (const [u, v] of edge) {
-    const run = Math.pow(Math.max(0, Math.sin(Math.atan2(v, u) - t * 2.5)), 12);   // the light running round
-    const a = dim ? 0.3 : 0.68 + 0.32 * run, px = x + u * w, py = y + v * w;
-    if (!dim) {
-      const gr = g.createRadialGradient(px, py, 0, px, py, glowR); gr.addColorStop(0, rgba(col, 0.35 * a)); gr.addColorStop(1, rgba(col, 0));
-      g.fillStyle = gr; g.beginPath(); g.arc(px, py, glowR, 0, TAU); g.fill();
+// key -> [{ col, edge, inside }] per part; a moving icon is read 15 times a second of its loop, once:
+// the frames repeat (without a loop it would be read again 15 times a second, forever)
+export const frameOf = (ic, t) => {
+  if (!ic.moves) return 0;
+  if (!ic.loop) return Math.round(t * 15) / 15;
+  const n = Math.max(1, Math.round(ic.loop * 15));
+  return ((Math.round(t * 15) % n + n) % n) * ic.loop / n;
+};
+function dotsOf(key, t) {
+  const ic = SHAPES[key], tk = frameOf(ic, t), ck = key + '|' + tk;
+  if (cache.has(ck)) return cache.get(ck);
+  const masks = ic.parts.map(([, fn]) => alpha(fn, tk));
+  const parts = masks.map((m, p) => {
+    const on = (i, j) => { const k = j * MASK + i; if (m[k] < 0.5) return false; for (let q = p + 1; q < masks.length; q++) if (masks[q][k] >= 0.5) return false; return true; };
+    const edge = [], inside = [], taken = new Set();
+    for (let j = 1; j < MASK - 1; j++) for (let i = 1; i < MASK - 1; i++) {
+      if (!on(i, j)) continue;
+      if (on(i - 1, j) && on(i + 1, j) && on(i, j - 1) && on(i, j + 1)) continue;
+      const k = `${Math.floor(i / CELL)},${Math.floor(j / CELL)}`; if (taken.has(k)) continue; taken.add(k); edge.push([i / MASK - 0.5, j / MASK - 0.5]);
     }
-    g.fillStyle = rgba(mix(col, [255, 255, 255], run * 0.7), a); g.beginPath(); g.arc(px, py, R * (0.06 + 0.025 * run), 0, TAU); g.fill();
+    for (let j = 2; j < MASK; j += CELL) for (let i = 2; i < MASK; i += CELL) if (on(i, j)) inside.push([i / MASK - 0.5, j / MASK - 0.5]);
+    return { col: hex(COL[ic.parts[p][0]]), edge, inside };
+  });
+  if (cache.size > 3000) { for (const k of cache.keys()) if (!k.endsWith('|0')) cache.delete(k); }   // the loops' frames: about 1,600
+  cache.set(ck, parts);
+  return parts;
+}
+
+// draw one icon filling a w x w box at (x, y) = its middle; dim for a button that can't be used now.
+// Dots of one colour go in one path and one fill (was a fill a dot and a gradient a glow: about 700 fills
+// and 200 gradients a frame for the HUD); the light running round is taken in eighths so dots share colours,
+// and each glow is two see-through discs under the dots.
+const glows = new Map(), dots = new Map();
+const put = (m, style, x, y, r) => { let l = m.get(style); if (!l) m.set(style, (l = [])); l.push(x, y, r); };
+const fillAll = (g, m) => { for (const [style, l] of m) { if (!l.length) continue; g.fillStyle = style; g.beginPath(); for (let i = 0; i < l.length; i += 3) { g.moveTo(l[i] + l[i + 2], l[i + 1]); g.arc(l[i], l[i + 1], l[i + 2], 0, TAU); } g.fill(); l.length = 0; } };
+export function drawIcon(g, key, x, y, w, t, dim = false) {
+  if (!SHAPES[key]) return;
+  const R = w / 1.5, glow = !dim && w > 20;
+  for (const { col, edge, inside } of dotsOf(key, t)) {
+    for (const [u, v] of inside) put(dots, rgba(col, dim ? 0.08 : 0.3), x + u * w, y + v * w, R * 0.035);
+    for (const [u, v] of edge) {
+      const run = Math.round(8 * Math.pow(Math.max(0, Math.sin(Math.atan2(v, u) - t * 2.5)), 12)) / 8;   // the light running round
+      const a = dim ? 0.3 : 0.86 + 0.14 * run, px = x + u * w, py = y + v * w;   // a bit less see-through than drawn one by one: overlapping dots in one path no longer add up
+      if (glow) { put(glows, rgba(col, 0.1 * a), px, py, R * 0.14); put(glows, rgba(col, 0.16 * a), px, py, R * 0.085); }
+      put(dots, rgba(mix(col, [255, 255, 255], run * 0.7), a), px, py, R * (0.065 + 0.025 * run));
+    }
   }
+  fillAll(g, glows); fillAll(g, dots);
+  if (glows.size + dots.size > 500) { glows.clear(); dots.clear(); }
+}
+
+// ---------- icons in text ----------
+export const RES_KEYS = ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter'];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// an icon inside a line of text
+export const ti = (key) => `<i class="ti" data-ic="${key}" aria-label="${esc(SHAPES[key]?.name || key)}"></i>`;
+// a resource: its icon, the number and (in a description) the word, all in its colour
+export function res(key, n, word = false) {
+  const num = n == null ? '' : (typeof n === 'number' ? (Math.round(n * 10) / 10) : n);
+  return `<span class="tr" style="color:${SHAPES[key].col}">${ti(key)}${num}${word ? `${num === '' ? '' : ' '}${key}` : ''}</span>`;
+}
+// every element with data-ic under root gets its icon (an <i class="ti"> in text, a tab, a key)
+export function dotIcons(root) {
+  for (const el of root.querySelectorAll('[data-ic]')) if (SHAPES[el.dataset.ic]) dotIcon(el, el.dataset.ic);
+}
+// text with :key: marks turned into icons, and "24 ore" into a resource in its colour (the HTML is escaped first)
+export function iconText(text) {
+  return esc(text)
+    .replace(/:([a-z][a-z0-9-]*):/g, (m, k) => (SHAPES[k] ? ti(k) : m))
+    .replace(/(\+?-?\d+(?:\.\d+)?)\s+(ore|ice|gas|energy|crystal|antimatter)\b/g, (m, n, k) => res(k, n, true));
 }
 
 // ---------- icons on buttons ----------
@@ -265,4 +336,4 @@ function tick(ms) {
   }
   if (live.size) start();
 }
-export const __icons = { live, seen, dotsOf };
+export const __icons = { live, seen, dotsOf, COL, cache };

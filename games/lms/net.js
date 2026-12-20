@@ -2,9 +2,10 @@
 // (server/lms/main.js) and a copy of the game that follows it (sync.js).
 //
 //   const net = createNet({ url, onLobby, onStart, onSay, onLost });
-//   onLobby(matches, chill)   in no match: the open ones [{ id, size, people, min }] (min: minutes played, null: filling);
+//   onLobby(matches, chill)   in no match: the open ones [{ id, size, mode, people, min }] (min: minutes played, null: filling;
+//                       mode: 'rift' for Rift Breach, else none);
 //                       chill: how many people are in the chill world
-//   net.quick(name, size)  net.make(name, size)  net.join(name, { id } or { code })
+//   net.quick(name, size, mode)  net.make(name, size, mode)  net.join(name, { id } or { code })   mode: 'rift' for Rift Breach
 //   onStart(net)        in a match, or at another seat of it: net.g is the game, net.pid your seat
 //   onChat({ to, pid, name, text })   a chat line (your own too); to: 'match', from anyone in it, or 'team'
 //   onSeat(p, was)      a person took or lost seat p; was: { name, bot } before
@@ -23,6 +24,10 @@
 //   net.go()  net.team(t)  net.again()  net.leave()   leave: back to the lobby
 //   net.rename(name)    a new name for your seat, in a match (the server tells everyone)
 //   net.close()         hang up; the seat stays yours for a while
+//   testers (docs/lms/testers.md): tester() gives the code this phone keeps, sent with every hello; onTester(ok) the
+//                       server's answer (false: the code is wrong there: the page takes the badge off);
+//                       net.tester(code) shows a new code ('' takes the badge off); net.testers: the seats wearing
+//                       the badge; net.report(text) a tester's bug report (false: not connected), onReported(n)
 //   net.galaxy(name)    into the chill galaxy (docs/lms/galaxy.md): the system you were last in, else your
 //                       arm's home; net.sys: the system you are in, net.gal: the galaxy (galaxy.js), null outside;
 //                       net.explore: jumps go anywhere for nothing; g.jump(pid, to) takes you to another system
@@ -30,6 +35,20 @@
 //   net.found           in the galaxy: a Set of the systems your team has found (discovery)
 //   onFound({ sys, by }) someone on your team found a new system (you too)
 //   net.opened          in the galaxy: a Set of the walls open for your team (walls.js); onOpened({ wall, by })
+//   net.war             in the galaxy (step 4b, war.js): { war: [score a team], prizes: Map(system -> team) }; onWar(net.war),
+//                       onPrize({ sys, team }) a prize system changed hands; a beaten mothership is sent home (onSay)
+//   net.built(sys)      the 🏗 page (docs/lms/built.md): asks for your team's systems with something built and sys's
+//                       structures; onBuilt({ systems, shown })
+//   net.watch(sys)      👁 Watch: a copy of another system's game that follows it, without moving; onWatch(w)
+//   net.watched         { g, rep, sys } while watching, else null; net.unwatch() stops
+//   net.stepWatch()     every frame while watching: plays its ticks
+//   net.wing(m)         the Wings (docs/lms/wings.md): m null asks for the Wing page, else { do, ... };
+//                       onWing({ mine, list, applied }); net.tags: Map(pid -> Wing tag) of the people in your match
+//   net.treasure(m)     step 4b, your looks on the server: m null asks for them; { do: adopt|analyse|take|stop|wear|buy, ... };
+//                       onLooks({ looks, got }) (also at a start: net.looks), onAnalysed({ kind, id }); net.decos: Map(pid -> deco)
+//   net.board(m)        step 5, the Aerie's event board: { t: 'events' } (onEvents({ open, sizes })) or { t: 'event', id | mode, size, wing }
+//   net.hall            the Wing hall in this system (docs/lms/wings.md step 3): { id, name, tag, crest, n, tier, level,
+//                       recipe, place } or null; net.halls: [[sys, tag, name]] your team's places; onHall(net) when either changes
 //
 // The galaxy is kept on the phones too (Phex: "keep the galaxy as copies on phones"): the server leaves
 // a sealed copy of it now and then, kept in localStorage; a server that knows less asks for it.
@@ -50,7 +69,7 @@ const RETRY_MS = 2000;
 const RETRY_MAX_MS = 15000;   // retries back off up to this: a sleeping free server takes about a minute to wake
 const BYE_MS = 300;     // the server said it restarts: the next one is already there
 
-export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, quiet = false }) {
+export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {}, onSeat = () => {}, onSay = () => {}, onLost = () => {}, onWhere = () => {}, onStatus = () => {}, onFound = () => {}, onOpened = () => {}, onBuilt = () => {}, onWatch = () => {}, onWar = () => {}, onPrize = () => {}, tester = () => '', onTester = () => {}, onReported = () => {}, onWing = () => {}, onHall = () => {}, onLooks = () => {}, onAnalysed = () => {}, onEvents = () => {}, quiet = false }) {
   let tries = 0, since = performance.now();
   const status = (state) => { net.status = { state, tries, since }; onStatus(net.status); };
   const KEY = `lms.token.${new URL(url).host}`;
@@ -70,11 +89,17 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     net.pid = m.pid;
     asked = false; bye = false;
     if (held && held.match !== m.match) hold(null);
+    net.testers = new Set(m.testers ?? []);
     if (m.found) net.found = new Set(m.found);
     if (m.opened) net.opened = new Set(m.opened);
+    if (m.war) net.war = { war: m.war, prizes: new Map(m.prizes ?? []) };
+    net.tags = new Map(m.tags ?? []);
+    net.hall = m.hall ?? null; net.halls = m.halls ?? null;
+    net.decos = new Map(m.decos ?? []); if (m.looks !== undefined) { net.looks = m.looks; onLooks({ looks: m.looks, start: true }); }
     if (match === m.match) { rep.load(m.n, m.state); if (moved) onStart(net); else onSay('Connected again'); return; }
     match = m.match; net.mode = m.mode ?? null;
-    net.sys = m.sys ?? null; net.explore = !!m.explore; if (!m.found) net.found = null; if (!m.opened) net.opened = null;
+    if (net.watched) { net.watched = null; onWatch(null); }
+    net.sys = m.sys ?? null; net.explore = !!m.explore; if (!m.found) net.found = null; if (!m.opened) net.opened = null; if (!m.war) net.war = null;
     net.gal = m.sys === undefined ? null : gals.get(m.galaxy) ?? gals.set(m.galaxy, buildGalaxy(m.galaxy)).get(m.galaxy);
     const g = createGame({ seed: m.seed, teamSize: m.size, setup: true, mode: m.mode, ...(net.gal && { galaxy: { gal: net.gal, here: net.sys, explore: net.explore } }) });
     rep = createReplica(g, m.n);
@@ -101,15 +126,34 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     },
     galcopy(m) { try { localStorage.setItem(GAL, JSON.stringify({ galaxy: m.galaxy, at: m.at, data: m.data })); } catch { /* full or private mode */ } if (m.bye) bye = true; },
     where(m) { onWhere(m.here); },
+    built(m) { onBuilt(m); },
+    watch(m) {
+      const gal = gals.get(m.galaxy) ?? gals.set(m.galaxy, buildGalaxy(m.galaxy)).get(m.galaxy);
+      const g = createGame({ seed: m.seed, teamSize: m.size, setup: true, mode: m.mode, galaxy: { gal, here: m.sys, explore: !!m.explore } });
+      const r = createReplica(g, m.n); r.load(m.n, m.state);
+      net.watched = { g, rep: r, sys: m.sys, match: m.match };
+      onWatch(net.watched);
+    },
+    wtick(m) { if (net.watched?.match === m.match) net.watched.rep.take(m); },
     opened(m) { if (!net.opened || net.g?.P(net.pid)?.team !== m.team || net.opened.has(m.wall)) return; net.opened.add(m.wall); onOpened(m); },
+    looks(m) { net.looks = m.looks ?? null; onLooks(m); },
+    analyse(m) { onAnalysed(m); },
+    events(m) { onEvents(m); },
+    hall(m) { net.hall = m.hall ?? null; net.halls = m.halls ?? null; onHall(net); },
+    war(m) { if (!Array.isArray(m.war)) return; net.war = { war: m.war, prizes: new Map(m.prizes ?? []) }; onWar(net.war); },
+    prize(m) { if (!net.war) return; net.war.prizes.set(m.sys, m.team); onPrize(m); onWar(net.war); },
+    home(m) { onSay(m.why); },
+    wing(m) { net.wingState = { mine: m.mine ?? null, list: m.list ?? [], applied: m.applied ?? [] }; onWing(net.wingState); },
     found(m) { if (!net.found || net.g?.P(net.pid)?.team !== m.team || net.found.has(m.sys)) return; net.found.add(m.sys); onFound(m); },
     lobby(m) { match = null; hold(null); net.sys = null; net.gal = null; onLobby(m.matches, m.chill ?? 0, m.galaxy ?? null); },
     room(m) { net.room = { code: m.code, host: m.host }; startsAt = m.left === null ? null : performance.now() + m.left * 1000; },
     tick(m) { rep?.take(m); },
     key(m) { asked = false; rep?.load(m.n, m.state); },
-    seat(m) { const p = net.g?.P(m.pid); if (!p) return; const was = { name: p.name, bot: p.bot }; p.name = m.name; p.bot = m.bot; if (was.bot !== p.bot) onSeat(p, was); },
+    seat(m) { const p = net.g?.P(m.pid); if (!p) return; if (m.tag) net.tags.set(m.pid, m.tag); else net.tags.delete(m.pid); if (m.deco) net.decos.set(m.pid, m.deco); else net.decos.delete(m.pid); const was = { name: p.name, bot: p.bot }; p.name = m.name; p.bot = m.bot; if (m.tester) net.testers.add(m.pid); else net.testers.delete(m.pid); if (was.bot !== p.bot) onSeat(p, was); },
+    tester(m) { onTester(!!m.ok); },
+    reported(m) { onReported(m.n); },
     chat: onChat,
-    no(m) { onSay(m.why); },
+    no(m) { if (m.name === 'treasure') onAnalysed({ why: m.why }); onSay(m.why); },
     update() { net.close(); onLost('The game has a new version: reload the page'); },
     moved() { net.close(); onLost('You are playing in another window now'); },
     full() { onSay('The server is full: try a smaller team size, or again in a few minutes'); },
@@ -118,11 +162,12 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
   function open() {
     ws = new WebSocket(url);
     const gc = galHeld();
-    ws.onopen = () => { tries = 0; since = performance.now(); status('online'); say({ t: 'hello', v: VERSION, token: token(), ...((match ?? held?.match) && !net.g?.over && { had: match ?? held.match }), ...(gc && { gal: gc.galaxy, galAt: gc.at }) }); };
+    ws.onopen = () => { tries = 0; since = performance.now(); status('online'); say({ t: 'hello', v: VERSION, token: token(), ...(tester() && { tester: tester() }), ...((match ?? held?.match) && !net.g?.over && { had: match ?? held.match }), ...(gc && { gal: gc.galaxy, galAt: gc.at }) }); };
     ws.onmessage = (e) => { const m = JSON.parse(e.data); if (Object.hasOwn(on, m.t)) on[m.t](m); };
     ws.onclose = () => {
       if (closed) return;
       if (!tries) since = performance.now();   // offline from now
+      if (net.watched) { net.watched = null; onWatch(null); }   // a new connection watches nothing
       tries++;
       status('waiting');
       if (!quiet || bye) onSay(bye ? 'The server restarts: one moment' : rep ? 'Connection lost, trying again' : "Can't reach the server, trying again");
@@ -132,7 +177,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
   }
 
   const net = {
-    g: null, pid: -1, mode: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, sys: null, gal: null, explore: false, found: null, opened: null,
+    g: null, pid: -1, mode: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, testers: new Set(), sys: null, gal: null, explore: false, found: null, opened: null, war: null, watched: null, tags: new Map(), wingState: null, hall: null, halls: null, looks: null, decos: new Map(),
     get rep() { return rep; },
     ready: () => rep.n < rep.target,
     step: () => rep.step(),
@@ -143,12 +188,21 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     },
     rate: () => 1 + Math.max(0, rep.target - rep.n - 3) * 0.1,
     left: () => (startsAt === null ? null : Math.max(0, (startsAt - performance.now()) / 1000)),
-    quick(name, size) { say({ t: 'quick', name, size }); },
+    quick(name, size, mode = null) { say({ t: 'quick', name, size, ...(mode === 'rift' && { mode }) }); },
     chill(name) { say({ t: 'chill', name }); },
     galaxy(name) { say({ t: 'galaxy', name }); },
-    make(name, size) { say({ t: 'make', name, size }); },
+    watch(sys) { say({ t: 'watch', sys }); },
+    unwatch() { if (net.watched) { net.watched = null; say({ t: 'unwatch' }); onWatch(null); } },
+    stepWatch() { const w = net.watched; if (!w) return; let k = 0; while (k++ < 40 && w.rep.step()); },
+    wing(m = null) { say({ t: 'wing', ...(m ?? {}) }); },
+    treasure(m = null) { say({ t: 'treasure', ...(m ?? {}) }); },
+    board(m) { if (m?.t === 'events' || m?.t === 'event') say(m); },
+    built(sys = null) { say({ t: 'built', ...(Number.isInteger(sys) && { sys }) }); },
+    make(name, size, mode = null) { say({ t: 'make', name, size, ...(mode === 'rift' && { mode }) }); },
     join(name, which) { say({ t: 'join', name, ...which }); },
     rename(name) { say({ t: 'name', name }); },
+    tester(code) { say({ t: 'tester', code: String(code ?? '') }); },
+    report(text) { const up = ws?.readyState === 1; say({ t: 'report', text }); return up; },
     chat(text, to = 'team') { const up = ws?.readyState === 1; say({ t: 'say', text, to }); return up; },
     team(team) { say({ t: 'team', team }); },
     again() { const up = ws?.readyState === 1; say({ t: 'again' }); return up; },   // false: not connected

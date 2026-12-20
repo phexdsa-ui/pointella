@@ -7,7 +7,7 @@
 //                      then the repair takes its time)
 //
 // Phex: "the core needs ancient technology structures to repair", "ancient tech should effect the battle and
-// the loot". The plan's numbers: 4 gates on the rift (one per landing, each with a bastion), a ruin field with
+// the loot". The plan's numbers: a gate on the rift at each landing, each with a bastion (8 since the direct ways in: 4 doors, 4 battle zone landings), a ruin field with
 // 4 forges, 3 beacons and 6 bastions.
 
 export const ANCIENT_IDS = Object.freeze(['gateway', 'forge', 'beacon', 'bastion']);

@@ -6,6 +6,17 @@ in the pull request that closes it.
 
 ## Waiting on Phex
 
+- Last Man Standing structure levels ([lms/levels.md](lms/levels.md)): confirm the
+  numbers (level costs 1.5x and 2.5x, health and gains, range, portal jump) and that a
+  teammate may raise yours. Not yet tried on a phone (the ⬆ key among five keys, the
+  amber level dots on the map).
+- Last Man Standing planet card ([lms/planets.md](lms/planets.md)): not yet tried on a phone
+  (where it sits, the tap on a planet next to fleets); Fight and Mine sending every fleet at
+  home is my choice, to confirm.
+- Last Man Standing suppression network ([lms/planets.md](lms/planets.md)): its numbers (cost, power, health, 30 s) to confirm; not tried on a phone or online.
+- Last Man Standing planet upgrades ([lms/planets.md](lms/planets.md)): numbers and choices
+  to confirm (they work only while held, count against command); the 3D models don't grow with
+  the level as in the mock yet; not tried on a phone or online.
 - Characters in dots ([characters.md](characters.md)): confirm the choices
   marked there (line lengths, bake density, the voice's pitch). Not yet seen
   on a phone (frame time with 220 000 dots, the voice, the microphone). The
@@ -34,6 +45,13 @@ in the pull request that closes it.
 - Last Man Standing: confirm the filled-in rules marked **choice** in
   [lms/rules.md](lms/rules.md), above all what each flagship does and the
   clock scaling.
+- Last Man Standing Rift Breach ([lms/rift-breach.md](lms/rift-breach.md)): being
+  playable offline (`?mode=rift`, the Breach chip) and online (`?rift=10`, the Online tab's Breach;
+  not tried on the real server or a phone yet); not built: the rift icon on the chip, a tap on the
+  start end of a jump to stop it. Bots mostly stall at the rift (a long bot
+  run on Phex's PC to tune). Waiting on Phex: the cut off penalty,
+  the numbers, the HQ shield rule. Not built: a travelling mothership hit at
+  both ends, the half recharge after a cancelled jump. Not tried on a phone.
 - Last Man Standing server after Render: Oracle Frankfurt refused all 187 tries
   ("Out of host capacity"). Phex to pick: keep trying Oracle (timer on the PC), Oracle Pay
   As You Go, OVHcloud VPS-1 (paid, about €5 a month), or Render only
@@ -128,10 +146,20 @@ in the pull request that closes it.
   tried. Choices for Phex to confirm in [lms/galaxy.md](lms/galaxy.md#online-step-2)
   (newcomer team, clock stops while asleep, 24 awake systems, mint people rings,
   jump cost once exploring ends, discovery per team and its looks).
+- Last Man Standing Wings ([lms/wings.md](lms/wings.md)): steps 1 to 4 built (Wings, Wing page and chat; the hall model and editor; the 15 hall places and the own-hall system, halls kept by the server and drawn, the teleporter, the Wing bank, the weekly ranking; treasures opened at the hall, looks kept by the server and seen by others, the Hangar), not tried on a phone or the real server. The Aerie's event board (step 5) and trophies earned (step 6) too. Not built: Wing points per event on the board, a way back to the galaxy after an event other than the start screen, Watch a hall, salutes, crest badge beside names, dragging works to slots, Wing members seeing the beam of an analysis, the vault trophy (waits on galaxy 4c).
 - Last Man Standing planets ([lms/planets.md](lms/planets.md)): selecting planets, the suppression network and upgrades are a draft waiting on Phex (four open questions there). The lair guard is built but not tried on a phone.
 - Last Man Standing galaxy zones (step 3a): the zone numbers are choices for Phex; not tried on a phone.
 - Last Man Standing galaxy walls (step 3b): the Warden is a tougher watcher with no model of its own; no Team help ask at a shut crossing yet; anchor cost and Warden toughness are choices for Phex; not tried on a phone, and walls only stop anyone once the exploration phase ends.
+- Last Man Standing galaxy islands (four islands and a battle ring, LAYOUT 4: lumpy outlines, a direct way in at each island's tip through the team's wilds; the wilds' numbers are choices): sizes, places, outlines and island looks are choices; prize systems do nothing yet (battles, step 4b); not tried on a phone.
+- Last Man Standing galaxy battles (step 4b, war.js): the numbers (3 min to take a prize, +10% mining a prize, war score 1/h and 5 a mothership) are choices; not tried on a phone or with real people on the dev server; the war score does not reset yet (comes with the vault, 4c).
+- Last Man Standing galaxy side board in pictures (built-page style, minimap hidden on the galaxy map): not tried on a phone; the monster, pirates and gate icons are one-colour stand-ins until the icon list's drawings (docs/icons.md) are built.
 - Last Man Standing galaxy core (step 4a): ancient structure costs, repair times (gate 6 h, not the plan's days) and effects are choices for Phex; no team battles, relic parts, fortresses, Heart, threat or vault yet; not tried on a phone.
 - Last Man Standing build ranges (turret, bastion, drill shown while placing) and the build ring's moving spot and ✕: not tried on a phone; the auto zoom out, the dimmer rings of your own others and a drag folding the ring with 🛠 still on are choices for Phex.
-- Last Man Standing 🏗 built overview ([lms/built.md](lms/built.md)): a plan and mock (fourth version, Phex: "looks good"), not built yet; two small questions open there.
+- Icons ([icons.md](icons.md)): built in the game (116 coloured icons, in text and tabs) but not looked at on a phone yet; the map's own glyphs (bonus gems, orbs, flagship marks over fleets) still glyphs (choice).
+- Last Man Standing 🏗 built overview ([lms/built.md](lms/built.md)): all four steps built (Phex: "yes" 2026-12-19: Repair, Defend, Take down; the sheet of your team's systems online; Watch), not on a phone or a real server yet. Upgrade waits for structures with levels.
 - Last Man Standing galaxy system insides: star sizes, planet sizes and laps, where lairs and items go, and the thin main belt everywhere are choices for Phex; the twin suns and pulsar are drawn only (no own rules); not tried on a phone.
+- Last Man Standing testers ([lms/testers.md](lms/testers.md)): reports are kept in the server's memory only (Render's free server forgets them when it sleeps; its log keeps the `[report]` lines); where the badge shows and what the Tester tab offers are choices for Phex; not tried on a phone (the code field's keyboard, the share sheet).
+- Last Man Standing Mercs ([lms/mercs.md](lms/mercs.md)): plan only, all of Phex's answers are in (Mercs bring the Aerie); building waits on Phex's go.
+- Last Man Standing star colours: the galaxy map and the system inside disagree (a red dwarf coral on the map, rose inside; twin suns pale blue on the map, yellow and red inside; a black hole's glow rose on the map, lilac inside: `STAR_COLOUR` in galaxy-view.js, `STAR_COLS` and `drawSun` in stars.js). Which one wins is for Phex.
+- Last Man Standing Mercs ([lms/mercs.md](lms/mercs.md)): step 1 built offline (rules, brain, Mercs page, looks); not on a phone yet. The Aerie system is in the galaxy (layout 5), mercs work online (step 2, not tried on the real server), the Aerie station and its Dock tab (step 3). Not built: picking a mission's target on the map. The galaxy page's check "the game's map is not drawn under it" fails on main too (not from mercs).
+- Last Man Standing dots on the GPU ([lms/performance.md](lms/performance.md)): measured on the PC's Intel GPU only, not yet on a phone (Phex: compare `lms.html` with `lms.html?gl=0`); the galaxy, 🏗 page and Watch still draw on 2D.

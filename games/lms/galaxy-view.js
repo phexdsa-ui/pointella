@@ -9,16 +9,21 @@
 //   online (step 2): gv.setTeam(t) your arm's home, gv.setHere(id) the system you are in ("You" is there, the
 //   lanes count from there), gv.setPeople([[id, n], ...]) where people are: a mint ring of dots and the number,
 //   gv.setOpened(set) the walls open for your team: drawn in mint (null: none shown as open)
+//   gv.setWar(w)      step 4b: { war, prizes } (net.war): prizes in their holder's colour, the war score on the board
+//   gv.setHalls(list) the Wing halls on your island (docs/lms/wings.md step 3): [[sys, tag, name], ...]; a place shows its tag
 //   gv.setKnown(set) discovery: only the systems your team has found show what they are (null: all, offline)
 
 import { BRAND } from '../../ui/brand.js';
-import { BARRIERS, ZONES, STARS, LAYOUTS, SPECIALS, armAngle, ARMS } from './galaxy.js';
+import { ZONES, STARS, SPECIALS, ARMS, ISLAND, FRONT, CORE, WILD, FRONT_STRETCH, islandAt, islandAngle, frontAt, frontAngle, wildAt, shapeAt } from './galaxy.js';
 import { TEAMS } from './rules.js';
-import { dangerOf } from './zones.js';
+import { dangerOf, playOf } from './zones.js';
+import { RES_COLOUR } from './eco-view.js';
+import { dotIcon, dotSign } from './icons.js';
 import { gateOf, WALLS } from './walls.js';
 import { ruinsOf } from './ancients.js';
 import { planOf } from './system-plan.js';
 import { STRUCT } from './build.js';
+import { teleportOf } from './travel.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
 // the stars keep their own colours (game world, not UI)
@@ -34,31 +39,73 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   host.insertBefore(el, before);   // before the HUD, so the HUD stays on top
   const cv = el.querySelector('canvas'), main = cv.getContext('2d');
   let cx = main;   // where the dots go: the map, or for a moment the side board's preview
-  // the side board (Phex: "put details on a side board with a system preview"): the picked system's preview, drawn
-  // with the map's own dots, and what it is, at the right between the minimap and the skills; no words over the map
+  // the side board (Phex: "put details on a side board with a system preview"; then "that one should also follow the
+  // sideboard logic we just make for structures ... its lots of text and no serious info with visuals"): the picked
+  // system's preview drawn with the map's own dots, a little galaxy that shows where it lies, its name and what it is
+  // in one short line, then pictures and numbers: lanes, monsters, pirates, deposits, its wall's gate, its ruins.
+  // Words only in each picture's title. On its side it stands at the right, upright it is the bottom half (built.md).
   const board = document.createElement('div'); board.className = 'pt-panel gal-board'; board.hidden = true;
-  board.innerHTML = '<canvas class="gb-pre"></canvas><div class="gb-head"><b class="gb-name"></b><span class="gb-about"></span><span class="gb-lanes"></span></div><div class="gb-more"></div>';
-  Object.assign(board.style, { position: 'absolute', padding: '10px 12px', display: 'grid', gridTemplateColumns: '84px 1fr', gap: '4px 10px', alignContent: 'start', overflow: 'hidden', touchAction: 'none' });
+  board.innerHTML = '<canvas class="gb-pre"></canvas><canvas class="gb-where"></canvas><div class="gb-head"><b class="gb-name"></b><span class="gb-about"></span></div><div class="gb-stats"></div><div class="gb-rows"></div>';
+  Object.assign(board.style, { position: 'absolute', padding: '10px 12px', display: 'grid', gap: '8px 10px', alignContent: 'start', overflow: 'hidden auto', touchAction: 'pan-y' });
   el.append(board);
-  const pre = board.querySelector('.gb-pre'), px2 = pre.getContext('2d');
-  Object.assign(pre.style, { position: 'static', inset: 'auto', display: 'block', width: '84px', height: '84px', borderRadius: '50%', background: C['night-900'] });   // not the map's own canvas rule (#galaxy canvas fills the screen)
-  Object.assign(board.querySelector('.gb-head').style, { display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '2px', minWidth: 0 });
-  Object.assign(board.querySelector('.gb-name').style, { font: `400 15px/1.2 ${BRAND.font.display}`, color: C.ink, letterSpacing: '0.03em' });
-  for (const k of ['.gb-about', '.gb-lanes']) Object.assign(board.querySelector(k).style, { font: `400 12px/1.3 ${BRAND.font.text}`, color: C['ink-muted'] });
-  Object.assign(board.querySelector('.gb-more').style, { gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '3px', font: `400 12px/1.3 ${BRAND.font.text}` });
+  const pre = board.querySelector('.gb-pre'), px2 = pre.getContext('2d'), where = board.querySelector('.gb-where'), wx = where.getContext('2d');
+  for (const c of [pre, where]) Object.assign(c.style, { position: 'static', inset: 'auto', display: 'block', background: C['night-900'] });   // not the map's own canvas rule (#galaxy canvas fills the screen)
+  Object.assign(pre.style, { gridArea: 'pre', width: '100%', borderRadius: '16px' });
+  Object.assign(where.style, { gridArea: 'where', width: '44px', height: '44px', borderRadius: '50%', alignSelf: 'center' });
+  Object.assign(board.querySelector('.gb-head').style, { gridArea: 'head', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '2px', minWidth: 0 });
+  Object.assign(board.querySelector('.gb-name').style, { font: `400 16px/1.2 ${BRAND.font.display}`, color: C.ink, letterSpacing: '0.03em' });
+  Object.assign(board.querySelector('.gb-about').style, { font: `400 12px/1.3 ${BRAND.font.text}`, color: C['ink-muted'] });
+  Object.assign(board.querySelector('.gb-stats').style, { gridArea: 'stats', display: 'flex', flexWrap: 'wrap', gap: '8px 14px', alignItems: 'center' });
+  Object.assign(board.querySelector('.gb-rows').style, { gridArea: 'rows', display: 'flex', flexDirection: 'column', gap: '8px' });
   for (const ev of ['pointerdown', 'pointerup', 'wheel']) board.addEventListener(ev, (e) => e.stopPropagation());
-  let home = gal.homes[team] ?? gal.homes[0], here = home, people = new Map(), known = null, opened = null;
+  let home = gal.homes[team] ?? gal.homes[0], here = home, people = new Map(), known = null, opened = null, war = null, halls = new Map();
   const isKnown = (i) => !known || known.has(i);
   // one lane from a found system: seen from there, a dot without a name (choice)
   const sighted = (i) => isKnown(i) || gal.near[i].some((j) => known.has(j));
   const cam = { x: 0, y: 0, z: 1 };            // z: share of the shorter side the rim's radius fills / 0.46
   let W = 0, H = 0, dpr = 1, picked = -1, route = null, raf = 0, isOpen = false, ver = '', status = null;
-  // dust along the arms, made once (only looks)
-  const dust = []; { let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 2600; i++) { const k = i % ARMS, rr = 0.08 + r() * 0.95, a = armAngle(k, rr) + (r() - 0.5) * 0.5 / Math.max(rr, 0.25); dust.push([Math.cos(a) * rr, Math.sin(a) * rr, r()]); } }
+  // dust, made once (only looks): each island in its own way, in its team's colour (the islands mock: dust lanes,
+  // a nebula rift, a bar, an empty oval field; choice), a haze over each battle zone, a glow round the core
+  // the outlines the systems were scattered in (gal.shapes, Phex: "the circles look dumb"): a template point (u, v),
+  // + u towards the middle, put in its place; `edge(kind, k, m, n)`: n points round island / front / core k, m out
+  const shapes = gal.shapes, putAt = (cx0, cy0, a, u, v) => { const c = Math.cos(a + TAU / 2), sn = Math.sin(a + TAU / 2); return [cx0 + u * c - v * sn, cy0 + u * sn + v * c]; };
+  const edge = (kind, k, m, n) => { const out = [];
+    for (let i = 0; i < n; i++) { const th = i / n * TAU, c = Math.cos(th), sn = Math.sin(th);
+      if (kind === 'island') { const r = ISLAND.size * shapeAt(shapes.island, th) + m, [x0, y0] = islandAt(k); out.push(putAt(x0, y0, islandAngle(k), c * r, sn * r)); }
+      else if (kind === 'front') { const f = shapeAt(shapes.front, th), [x0, y0] = frontAt(k); out.push(putAt(x0, y0, frontAngle(k), c * (FRONT.size * FRONT_STRETCH.x * f + m), sn * (FRONT.size * FRONT_STRETCH.y * f + m))); }
+      else if (kind === 'wild') { const f = shapeAt(shapes.wild, th), [x0, y0] = wildAt(k); out.push(putAt(x0, y0, islandAngle(k), c * (WILD.len * f + m), sn * (WILD.wide * f + m))); }
+      else { const r = CORE.size * shapeAt(shapes.core, th) + m; out.push([c * r, sn * r]); } }
+    return out; };
+  // a point in the template inside the outline (share m of it)?
+  const inIsland = (u, v, m) => Math.hypot(u, v) <= m * ISLAND.size * shapeAt(shapes.island, Math.atan2(v, u));
+  const dust = []; { let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, g = () => (r() + r() + r() - 1.5) / 1.5;
+    for (let k = 0; k < ARMS; k++) {
+      const [cx0, cy0] = islandAt(k), a0 = islandAngle(k), col = TEAMS[k].color, R0 = ISLAND.size;
+      // u, v about the centre in the galaxy's frame; kept only inside the island's outline
+      const put = (u, v, w) => { const c = Math.cos(a0 + TAU / 2), sn = Math.sin(a0 + TAU / 2), tu = u * c + v * sn, tv = -u * sn + v * c; if (inIsland(tu, tv, 1.04)) dust.push([cx0 + u, cy0 + v, w, col]); };
+      for (let i = 0; i < 700; i++) {
+        if (k === 0) { const arm = i % 2, rr = 0.02 + r() * R0, a = arm * Math.PI + rr * 14 + g() * 0.35; put(Math.cos(a) * rr, Math.sin(a) * rr, r()); }
+        else if (k === 1) { const c = i % 5, ca = c / 5 * TAU + 0.7, cr = R0 * (0.25 + (c % 3) * 0.2), a = r() * TAU, d = Math.abs(g()) * 0.06; put(Math.cos(ca) * cr + Math.cos(a) * d, Math.sin(ca) * cr + Math.sin(a) * d, r()); }
+        else if (k === 2) { const u = g() * R0 * 0.95, v = g() * 0.03, b = a0 + 0.6; put(u * Math.cos(b) - v * Math.sin(b), u * Math.sin(b) + v * Math.cos(b), r()); }
+        else { const c = i % 3, ca = c / 3 * TAU + 0.4, a = r() * TAU, d = Math.sqrt(r()); put(Math.cos(ca) * R0 * 0.45 + Math.cos(a) * 0.065 * d, Math.sin(ca) * R0 * 0.45 + Math.sin(a) * 0.04 * d, r() * 0.8); }
+      }
+      for (let i = 0; i < 160; i++) { const [fx, fy] = frontAt(k), a = r() * TAU, d = Math.abs(g()) * shapeAt(shapes.front, a), [x, y] = putAt(fx, fy, frontAngle(k), Math.cos(a) * d * FRONT.size * FRONT_STRETCH.x, Math.sin(a) * d * FRONT.size * FRONT_STRETCH.y);
+        dust.push([x, y, r() * 0.7, i % 2 ? TEAMS[k].color : TEAMS[(k + 1) % ARMS].color]); }
+    }
+    // each team's wilds: a thin haze in its colour along the way in
+    for (let k = 0; k < ARMS; k++) for (let i = 0; i < 120; i++) { const [wx, wy] = wildAt(k), a = r() * TAU, d = Math.abs(g()) * shapeAt(shapes.wild, a), [x, y] = putAt(wx, wy, islandAngle(k), Math.cos(a) * d * WILD.len, Math.sin(a) * d * WILD.wide);
+      dust.push([x, y, r() * 0.6, TEAMS[k].color]); }
+    for (let i = 0; i < 500; i++) { const a = r() * TAU, d = Math.pow(r(), 1.6) * CORE.size * shapeAt(shapes.core, a); dust.push([Math.cos(a) * d, Math.sin(a) * d, r(), r() < 0.5 ? '#ffe2b0' : '#cfd8ff']); } }
   const scale = () => Math.min(W, H) * 0.46 * cam.z;
-  const at = (i) => { const s = gal.systems[i], k = scale(); return [W / 2 + (s.x - cam.x) * k, H / 2 + (s.y - cam.y) * k]; };
-  const toG = (x, y) => { const k = scale(); return [cam.x + (x - W / 2) / k, cam.y + (y - H / 2) / k]; };
+  // the map turns so your team's island is always at the bottom (Phex: "can the galaxy be turned so your team is always in
+  // focus"); the camera works in the turned frame, V turns a galaxy point into it
+  let sc = 1, ss = 0; const turn = () => { const a = TAU / 4 - islandAngle(team); sc = Math.cos(a); ss = Math.sin(a); };
+  const V = (x, y) => [x * sc - y * ss, x * ss + y * sc];
+  turn();
+  // the map's middle: upright with the board open (the bottom half) it moves up, so your island at the bottom stays in sight
+  const midY = () => (picked >= 0 && H > W * 1.1 ? H * 0.3 : H / 2);
+  const at = (i) => { const s = gal.systems[i], k = scale(), [x, y] = V(s.x, s.y); return [W / 2 + (x - cam.x) * k, midY() + (y - cam.y) * k]; };
+  const toG = (x, y) => { const k = scale(); return [cam.x + (x - W / 2) / k, cam.y + (y - midY()) / k]; };
   function size() { dpr = Math.min(2, devicePixelRatio || 1); W = el.clientWidth || innerWidth; H = el.clientHeight || innerHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
   // Dots are batched: each colour and see-through step is one path and one fill, a few dozen fills a frame instead of
@@ -110,8 +157,9 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
       if (s.star === 'pulsar') { const a = t * 2.2 + d.spin, len = closer ? R * 0.9 : close ? R * 0.7 : r * 6; for (const sg of [1, -1]) for (let i = 2; i < 16; i++) { const l = r + (len - r) * i / 15; dot(x + Math.cos(a) * l * sg, y + Math.sin(a) * l * sg, 0.9, C['mood-lilac'], 0.85 * (1 - i / 17)); } }
       if (s.star === 'red') dot(x, y, r * 0.6, C['mood-rose'], 0.25 + 0.2 * tw(1));
     }
-    // the specials, told by a mark of dots
+    // the specials, told by a mark of dots; a battle zone's prize system by five amber dots going round (choice)
     layer = 2;
+    if (s.prize) { const h = war?.prizes.get(s.id), pc = h >= 0 ? TEAMS[h].color : C['mood-amber'], ro = r * 3.2 + (closer ? 6 : 0) + 3; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU - t * 0.8; dot(x + Math.cos(a) * ro, y + Math.sin(a) * ro, 1.7, pc, 0.95); } }   // held: in the holder's colour (step 4b)
     if (s.special) { const sp = s.special, ro = r * 2.6 + (closer ? 6 : 0);
       if (sp === 'wormhole') for (let i = 0; i < (close ? 30 : 12); i++) { const a = i * 0.55 - t * 2, rr = ro * (0.3 + i / 30); dot(x + R * 0.55 + Math.cos(a) * rr * 0.6, y - R * 0.3 + Math.sin(a) * rr * 0.6, 0.8, C['mood-peri'], 1 - i / 32); }
       else if (sp === 'comets') for (let m = 0; m < (close ? 3 : 1); m++) { const a = t * 0.35 + m * 2.1 + d.spin, o = Math.max(ro, R * 0.7), px = x + Math.cos(a) * o, py = y + Math.sin(a) * o * 0.6; dot(px, py, 1.4, '#fff', 0.95);
@@ -127,14 +175,28 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   const halo = (x, y, rr, c, a) => { dot(x, y, rr, c, a * 0.12); dot(x, y, rr * 0.6, c, a * 0.22); dot(x, y, rr * 0.32, c, a * 0.4); };
   function render(now = performance.now()) {
     const t = now / 1000, k = scale(); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.globalAlpha = 1; cx.fillStyle = C['night-900']; cx.fillRect(0, 0, W, H);
-    const ox = W / 2 - cam.x * k, oy = H / 2 - cam.y * k;
-    for (const [x, y, s] of dust) dot(ox + x * k, oy + y * k, 0.8 + s * 0.6, s > 0.7 ? '#cfd8ff' : C['dot-soft'], 0.08 + 0.12 * s);
-    // the walls between the zones: rings of dots
-    // a wall your team opened: mint and calm (choice)
-    for (const b of BARRIERS) { const open = opened?.has(b.id), n = Math.round(90 + b.r * 260); for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 0.02 * (b.r < 0.3 ? -1 : 1); dot(ox + Math.cos(a) * b.r * k, oy + Math.sin(a) * b.r * k, 1.3, open ? C['mood-mint'] : WALL_COLOUR[b.id], open ? 0.3 : 0.25 + 0.3 * Math.sin(a * 7 + t) ** 2); } }
+    const ox = W / 2 - cam.x * k, oy = midY() - cam.y * k;
+    for (const [x0, y0, s, c] of dust) { const [x, y] = V(x0, y0); dot(ox + x * k, oy + y * k, 0.8 + s * 0.6, s > 0.8 ? '#cfd8ff' : c, 0.06 + 0.12 * s); }
+    // the walls, as dots; a wall your team opened: mint and calm (choice). Each island's border in its team's colour
+    // (no one else jumps in), the ion veil across it, the Warden line round its two gates, the gravity rift round the core
+    // a wall along an outline: dots that breathe, walking slowly round
+    const along = (pts, col, a0, spin) => { const n = pts.length, sh = ((t * spin * n) % n + n) % n;
+      for (let i = 0; i < n; i++) { const p = pts[Math.floor(i + sh) % n], [x0, y0] = V(p[0], p[1]); dot(ox + x0 * k, oy + y0 * k, 1.3, col, a0 * (0.55 + 0.45 * Math.sin(i / n * TAU * 7 + t) ** 2)); } };
+    const ringAt = (gx, gy, rr, col, a0, n, spin) => { const [x0, y0] = V(gx, gy); for (let i = 0; i < n; i++) { const a = i / n * TAU + t * spin; dot(ox + (x0 + Math.cos(a) * rr) * k, oy + (y0 + Math.sin(a) * rr) * k, 1.3, col, a0 * (0.55 + 0.45 * Math.sin(a * 7 + t) ** 2)); } };
+    const wallCol = (w) => (opened?.has(w) ? C['mood-mint'] : WALL_COLOUR[w]), wallA = (w) => (opened?.has(w) ? 0.35 : 0.6);
+    for (let q = 0; q < ARMS; q++) {
+      const [gx0, gy0] = islandAt(q), ia = islandAngle(q), up = ISLAND.size * shapeAt(shapes.island, TAU / 4) * 0.98, dn = ISLAND.size * shapeAt(shapes.island, -TAU / 4) * 0.98;
+      along(edge('island', q, 0.022, Math.round(120 + ISLAND.size * k / 6)), TEAMS[q].color, 0.5, q % 2 ? 0.002 : -0.002);
+      along(edge('wild', q, 0.018, Math.round(40 + WILD.len * k / 3)), TEAMS[q].color, 0.35, q % 2 ? 0.003 : -0.003);   // the team's wilds: its own, thinner
+      // the ion veil: across the island, from edge to edge, between its home side and its gate side
+      const n = Math.max(12, Math.round((up + dn) * k / 5));
+      for (let i = 0; i <= n; i++) { const v = -dn + i / n * (up + dn), [gx, gy] = putAt(gx0, gy0, ia, 0, v), [x, y] = V(gx, gy); dot(ox + x * k, oy + y * k, 1.3, wallCol('veil'), wallA('veil') * (0.6 + 0.4 * Math.sin(i + t * 2) ** 2)); }
+      for (const gid of gal.islands?.[q]?.gates ?? []) { const s0 = gal.systems[gid]; ringAt(s0.x, s0.y, 0.032, wallCol('warden'), wallA('warden'), 18, 0.3); }
+    }
+    along(edge('core', 0, 0.025, Math.round(90 + CORE.size * k / 3)), wallCol('rift'), wallA('rift'), -0.003);
     // lanes
     const onRoute = new Set(); if (route) for (let i = 1; i < route.length; i++) onRoute.add(Math.min(route[i - 1], route[i]) * 1000 + Math.max(route[i - 1], route[i]));
-    for (const [i, j] of gal.lanes) { const a = gal.systems[i], b = gal.systems[j], ax = ox + a.x * k, ay = oy + a.y * k, bx = ox + b.x * k, by = oy + b.y * k;
+    for (const [i, j] of gal.lanes) { const a = gal.systems[i], b = gal.systems[j], [au, av] = V(a.x, a.y), [bu, bv] = V(b.x, b.y), ax = ox + au * k, ay = oy + av * k, bx = ox + bu * k, by = oy + bv * k;
       if ((ax < -40 && bx < -40) || (ax > W + 40 && bx > W + 40) || (ay < -40 && by < -40) || (ay > H + 40 && by > H + 40)) continue;
       if (!isKnown(i) && !isKnown(j)) continue;   // undiscovered both ends: no lane yet
       const lit = onRoute.has(i * 1000 + j), n = Math.max(2, Math.round(Math.hypot(bx - ax, by - ay) / (lit ? 6 : 8)));
@@ -143,7 +205,8 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     const big = Math.max(1.4, Math.min(2.6, k / 200));   // bigger on phones: Phex could not make out the systems
     const R = Math.min(0.035 * k, 130);                    // a system's own room on screen, in px
     const starR = (s) => (s.heart ? 5 : s.star === 'blue' ? 2.6 : s.star === 'red' ? 1.8 : 2.2) * big * (R > 40 ? 1 + (R - 40) / 70 : 1);
-    for (const s of gal.systems) { const x = ox + s.x * k, y = oy + s.y * k, m = Math.max(20, R * 1.2); if (x < -m || x > W + m || y < -m || y > H + m) continue;
+    for (const s of gal.systems) { if (s.own != null && s.own !== team) continue;   // another team's own-hall system: never shown
+      const [u0, v0] = V(s.x, s.y), x = ox + u0 * k, y = oy + v0 * k, m = Math.max(20, R * 1.2); if (x < -m || x > W + m || y < -m || y > H + m) continue;
       const c = STAR_COLOUR[s.star], r = starR(s);
       // not found yet (discovery): a grey dot, brighter one lane from a found system; no star, no details, no name
       if (!isKnown(s.id)) { layer = 1; const near = sighted(s.id); dot(x, y, r * (near ? 0.85 : 0.65), near ? C['ink-muted'] : C['dot-soft'], near ? 0.85 : 0.45);
@@ -152,6 +215,11 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
       drawSystem(s, x, y, r, R, c, t); layer = 2;
       const hr = Math.max(8 + 2 * big, R * 0.98), pr = Math.max(13 + 2 * big, R * 1.08);
       if (s.home != null) { const tc = TEAMS[s.home].color; for (let i = 0, n = Math.round(12 + hr / 4); i < n; i++) { const a = i / n * TAU - t * 0.4; dot(x + Math.cos(a) * hr, y + Math.sin(a) * hr, s.id === home ? 1.8 : 1.2, tc, s.id === home ? 1 : 0.6); } }
+      // the Aerie (layout 5): a great ring station, two slow rings of the face's blue, wider than a home's (choice)
+      if (s.aerie != null) for (const [rr, sz, sp] of [[hr * 1.25, 1.5, 0.15], [hr * 0.8, 1.1, -0.25]]) for (let i = 0, n = Math.round(14 + rr / 3); i < n; i++) { const a = i / n * TAU + t * sp; dot(x + Math.cos(a) * rr, y + Math.sin(a) * rr, sz, i % 4 ? C.dot : TEAMS[s.aerie].color, s.aerie === team ? 1 : 0.5); }
+      // a Wing hall place (layout 6): a square of dots, gold for the top 3, the team's colour for the rest, dim while empty (choice)
+      if (s.hall != null || s.own != null) { const c = s.own != null || s.hall > 3 ? TEAMS[s.arm]?.color ?? C.dot : C['mood-amber'], full = s.own != null || halls.has(s.id), q = hr * 0.9;
+        for (let i = 0; i < 16; i++) { const e = i % 4 / 4, side = i >> 2, sx = [-1 + 2 * e, 1, 1 - 2 * e, -1][side], sy = [-1, -1 + 2 * e, 1, 1 - 2 * e][side]; dot(x + sx * q, y + sy * q, full ? 1.4 : 1, c, full ? 0.95 : 0.45); } }
       if (s.id === picked) for (let i = 0, n = Math.round(16 + pr / 4); i < n; i++) { const a = i / n * TAU + t * 0.6; dot(x + Math.cos(a) * pr, y + Math.sin(a) * pr, 1.6, C.dot, 1); } }
     flush();
     cx.globalAlpha = 1; cx.font = `400 ${12}px ${BRAND.font.text}`; cx.textAlign = 'center';
@@ -165,47 +233,123 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     const [hx, hy] = at(here); cx.fillStyle = TEAMS[team].color; cx.fillText(people.get(here) > 1 ? `You +${people.get(here) - 1}` : 'You', hx, hy - Math.max(16 + 2 * big, R + 8));
     if (picked >= 0) { const [px, py] = at(picked); cx.font = `400 12px ${BRAND.font.display}`; cx.fillStyle = C.ink; cx.fillText(nameOf(gal.systems[picked]), px, py + Math.max(26 + 2 * big, starR(gal.systems[picked]) * 2 + 20)); }   // its name only: the rest is on the side board
     drawBoard(t);
-    if (ver) {   // under the minimap, right-aligned, in two short lines: clear of the skills and the chat (Phex's phone)
-      const mm = document.getElementById('minimap')?.getBoundingClientRect(), parts = ver.split(' · '), x = mm?.width ? mm.right : W - 8, y = mm?.width ? mm.bottom + 16 : 20;
-      cx.font = `400 10px ${BRAND.font.text}`; cx.textAlign = 'right'; cx.fillStyle = C['mood-amber']; cx.globalAlpha = 0.7;
-      cx.fillText(parts.slice(0, 3).join(' · '), x, y); if (parts.length > 3) cx.fillText(parts.slice(3).join(' · '), x, y + 13);
-      cx.globalAlpha = 1; cx.textAlign = 'left'; }
+    if (ver) {   // centred under the counters (the minimap is hidden on the galaxy map, Phex: "the minimap makes no sense in the galaxy view")
+      cx.font = `400 10px ${BRAND.font.text}`; cx.textAlign = 'center'; cx.fillStyle = C['mood-amber']; cx.globalAlpha = 0.7;
+      cx.fillText(ver, W / 2, verY()); cx.globalAlpha = 1; cx.textAlign = 'left'; }
     if (known && !status?.()) {   // discovery: how much your team has found (choice: under the gauges, muted)
       cx.font = `400 12px ${BRAND.font.text}`; cx.textAlign = 'center'; cx.fillStyle = C['ink-muted']; cx.globalAlpha = 0.85;
-      cx.fillText(`Your team has found ${known.size} of ${gal.systems.length} systems`, W / 2, Math.max(70, H * 0.2)); cx.globalAlpha = 1; cx.textAlign = 'left'; }
-    if (status) { const text = status(); if (text) { cx.font = `400 13px ${BRAND.font.text}`; cx.textAlign = 'center'; const y = Math.max(70, H * 0.2), w = cx.measureText(text).width + 28;
+      cx.fillText(`Your team has found ${known.size} of ${gal.systems.length} systems`, W / 2, lineY()); cx.globalAlpha = 1; cx.textAlign = 'left'; }
+    if (status) { const text = status(); if (text) { cx.font = `400 13px ${BRAND.font.text}`; cx.textAlign = 'center'; const y = lineY(), w = cx.measureText(text).width + 28;
       cx.globalAlpha = 0.75; cx.fillStyle = C['night-800']; cx.beginPath(); cx.roundRect(W / 2 - w / 2, y - 18, w, 26, 13); cx.fill();   // a night pill under it: readable over the arms
       cx.fillStyle = C['mood-amber']; cx.globalAlpha = 0.95;
       cx.fillText(text, W / 2, y); cx.globalAlpha = 1; cx.textAlign = 'left'; } }
     if (k > 420) { cx.fillStyle = C['ink-muted']; cx.font = `400 10px ${BRAND.font.text}`; for (const s of gal.systems) { if (s.id === picked || !isKnown(s.id)) continue; const [x, y] = at(s.id); if (x > 0 && x < W && y > 0 && y < H) cx.fillText(s.name, x, y + starR(s) * 1.7 + 12); } }
   }
-  // the side board: placed each frame between the minimap (and the version under it) and the skills, at the right
-  let boardFor = null;
+  // one picture and its number, in a colour; its words are its title (read out, shown on a long press)
+  const cell = (icon, text, col, title, sign) => {
+    const c = document.createElement('span'); c.className = 'gb-stat'; c.title = title; c.setAttribute('aria-label', title); c.dataset.icon = icon;
+    Object.assign(c.style, { display: 'inline-flex', alignItems: 'center', gap: '4px', font: `400 15px/1 ${BRAND.font.display}`, color: col, whiteSpace: 'nowrap' });
+    const i = document.createElement('i'); i.title = title; Object.assign(i.style, { display: 'inline-block', width: '28px', height: '28px', flex: 'none' }); c.append(i);
+    if (text) { const b = document.createElement('b'); b.textContent = text; b.style.fontWeight = '400'; c.append(b); }
+    c.paint = () => { const cv = dotIcon(i, icon); Object.assign(cv.style, { position: 'static', inset: 'auto', width: '100%', height: '100%', display: 'block' }); if (sign) dotSign(i, sign); };
+    return c;
+  };
+  const opener = { veil: 'st-anchor', warden: 'monster', rift: 'st-gateway' };
+  function fillBoard() {
+    const s = gal.systems[picked], kn = isKnown(picked), p = kn ? playOf(s) : null;
+    board.querySelector('.gb-name').textContent = nameOf(s);
+    board.querySelector('.gb-about').textContent = about(s);
+    const stats = board.querySelector('.gb-stats'), rows = board.querySelector('.gb-rows'), made = [];
+    stats.replaceChildren(); rows.replaceChildren();
+    const put = (box, c) => { box.append(c); made.push(c); return c; };
+    // where you stand to it
+    if (picked === here) put(stats, cell(picked === home ? 'home' : 'me', '', C['mood-mint'], lanesFromHome(picked)));
+    else if (teleportOf(gal, here, picked)) put(stats, cell('teleport', '0', C.dot, 'The Aerie\'s teleporter: there at once, for nothing'));
+    else put(stats, cell('send', String(gal.path(here, picked).length - 1), C['dot-soft'], lanesFromHome(picked)));
+    if (picked === home && picked !== here) put(stats, cell('home', '', TEAMS[team].color, 'Your home'));
+    if (s.aerie === team) put(stats, cell('merc', '', C.dot, 'Your Aerie: rent mercs at its Merc dock'));
+    if (s.hall != null) { const h = halls.get(s.id); put(stats, cell('hall', `#${s.hall}`, s.hall <= 3 ? C['mood-amber'] : TEAMS[s.arm].color, h ? `Place ${s.hall}: [${h.tag}] ${h.name}` : `Place ${s.hall}: empty. The ${15} Wings with the most points have their halls on these places`)); }
+    if (s.own != null) put(stats, cell('hall', '', TEAMS[s.arm].color, 'Your Wing\'s hall stands here when it has no place in the top 15'));
+    if (s.arm >= 0 && s.arm !== team) put(stats, cell('gate', '', TEAMS[s.arm].color, `${TEAMS[s.arm].name}'s island: no jumping in, meet them in a battle zone`, 'nope'));
+    // step 4b (war.js): where people fight, who holds a prize
+    if (s.zone === 'inner' || s.zone === 'core') put(stats, cell('attack', '', C['mood-coral'], s.zone === 'core' ? 'Battles between teams: ships lost here are gone for good' : 'Battles between teams: ships lost here come home in 10 minutes'));
+    if (kn && s.prize) { const h = war?.prizes.get(s.id) ?? -1;
+      put(stats, h >= 0 ? cell('treasure', '+10%', TEAMS[h].color, `Held by ${TEAMS[h].name}: +10% mining for them. A team alone here for 3 minutes takes it`)
+        : cell('treasure', '+10%', C['mood-amber'], 'Nobody holds it: a team alone here for 3 minutes takes it, +10% mining for that team')); }
+    const pn = people.get(picked) ?? 0; if (pn) put(stats, cell('group', String(pn), C['mood-mint'], `${pn} ${pn === 1 ? 'player' : 'players'} here`));
+    if (p) {   // what its zone and special do (zones.js): monsters, pirates, the deposits it adds
+      const more = p.monN > 1 ? ` +${Math.round(p.monN * 100 - 100)}%` : '';
+      put(stats, p.monN ? cell('monster', `×${p.monHp}${more}`, C['mood-coral'], `Monsters ${p.monHp}x as tough${more ? `, ${more.trim()} more of them` : ''}`)
+        : cell('monster', '', C['ink-muted'], 'Calm: no monsters', 'nope'));   // the Aerie
+      put(stats, p.pirates ? cell('pirates', `×${p.pirates}${p.raidN ? ` +${p.raidN}` : ''}`, C['mood-rose'], `Pirates raid ${p.pirates}x as often${p.raidN ? `, ${p.raidN} more in each raid` : ''}`)
+        : cell('pirates', '', C['ink-muted'], 'Safe: no pirates', 'nope'));
+      for (const [k, n] of Object.entries(p.deposits)) put(stats, cell(k, `+${n}`, RES_COLOUR[k], `${n} more ${k} deposit${n > 1 ? 's' : ''}`));
+    }
+    const line = () => { const r = document.createElement('div'); r.className = 'gb-row'; Object.assign(r.style, { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 12px' }); rows.append(r); return r; };
+    const w = kn ? gateOf(gal, picked) : null;
+    if (w) {   // a gate of a wall: which wall, open for your team or what opens it
+      const r = line(); r.title = gateText(picked);
+      const wc = put(r, cell('gate', WALLS[w].name, WALL_COLOUR[w], gateText(picked))); wc.style.font = `500 14px/1 ${BRAND.font.text}`;
+      put(r, opened?.has(w) ? cell('send', '', C['mood-mint'], 'Open for your team') : cell(opener[w], '', C['mood-amber'], gateText(picked)));
+    }
+    const ru = kn ? ruinsOf(gal, picked) : [];
+    if (ru.length) {   // the core's ruins (ancients.js): each kind with how many, then what their repair costs in rare resources
+      const r = line(); r.title = ruinText(picked); const n = {}, cost = {};
+      for (const k of ru) { n[k] = (n[k] ?? 0) + 1; for (const [res, v] of Object.entries(STRUCT[k].cost)) cost[res] = (cost[res] ?? 0) + v; }
+      for (const [k, m] of Object.entries(n)) put(r, cell(`st-${k}`, m > 1 ? `×${m}` : '', C['mood-lilac'], `${STRUCT[k].name}: ${STRUCT[k].about}`));
+      for (const res of ['crystal', 'antimatter']) if (cost[res]) put(r, cell(res, String(cost[res]), RES_COLOUR[res], `${cost[res]} ${res} to repair them all`));
+    }
+    if (war) {   // the war score, every team (step 4b)
+      const r = line(); r.title = 'War score: 1 a prize held an hour, 5 a mothership beaten in a battle zone, 10 in the core';
+      for (const t of TEAMS) put(r, cell('attack', String(war.war[t.id] ?? 0), t.color, `${t.name}: war score ${war.war[t.id] ?? 0}`)).dataset.war = t.id;
+    }
+    rows.hidden = !rows.children.length;
+    return made;
+  }
+  // a little galaxy: the zones' rings, the picked system lit, you in mint
+  function drawWhere() {
+    const S = 44, d = Math.min(2, devicePixelRatio || 1); if (where.width !== S * d) { where.width = S * d; where.height = S * d; }
+    wx.setTransform(d, 0, 0, d, 0, 0); wx.clearRect(0, 0, S, S);
+    const s = gal.systems[picked], k = 20, ring = (r, col, a) => { const n = Math.max(6, Math.round(r * k * 1.2)); wx.fillStyle = col; wx.globalAlpha = a; for (let i = 0; i < n; i++) { const t = i / n * TAU; wx.beginPath(); wx.arc(S / 2 + Math.cos(t) * r * k, S / 2 + Math.sin(t) * r * k, 0.8, 0, TAU); wx.fill(); } };
+    const blob = (pts, col, a) => { wx.fillStyle = col; wx.globalAlpha = a; for (const [x, y] of pts) { const [u, v] = V(x, y); wx.beginPath(); wx.arc(S / 2 + u * k, S / 2 + v * k, 0.8, 0, TAU); wx.fill(); } };
+    for (let q = 0; q < ARMS; q++) { const mine = s.arm === q && (s.zone === 'rim' || s.zone === 'outer'); blob(edge('island', q, 0, 13), TEAMS[q].color, mine ? 1 : 0.35); }
+    for (let q = 0; q < ARMS; q++) { const mine = s.zone === 'inner' && s.front === q; blob(edge('front', q, 0, 8), C.ink, mine ? 0.9 : 0.25); }
+    for (let q = 0; q < ARMS; q++) { const mine = s.zone === 'wild' && s.arm === q; blob(edge('wild', q, 0, 5), TEAMS[q].color, mine ? 1 : 0.3); }
+    blob(edge('core', 0, 0, 9), C['mood-coral'], s.zone === 'core' ? 0.9 : 0.3);
+    const pin = (i, r, col) => { const q = gal.systems[i]; wx.globalAlpha = 1; wx.fillStyle = col; wx.beginPath(); wx.arc(S / 2 + V(q.x, q.y)[0] * k, S / 2 + V(q.x, q.y)[1] * k, r, 0, TAU); wx.fill(); };
+    if (here !== picked) pin(here, 1.6, C['mood-mint']);
+    pin(picked, 2.6, isKnown(picked) ? STAR_COLOUR[s.star] : C['ink-muted']);
+    wx.globalAlpha = 1;
+  }
+  // placed each frame: on its side at the right between the top and the skills, upright the bottom half
+  let boardFor = null, cells = [], warKey = 0;
   function drawBoard(t) {
     if (picked < 0 || !isOpen) { board.hidden = true; return; }
-    const s = gal.systems[picked], key = `${picked}|${here}|${home}|${known?.size}|${opened?.size}`;
-    if (boardFor !== key) {
-      boardFor = key; const kn = isKnown(picked);
-      board.querySelector('.gb-name').textContent = nameOf(s);
-      board.querySelector('.gb-about').textContent = about(s);
-      board.querySelector('.gb-lanes').textContent = lanesFromHome(picked);
-      const more = board.querySelector('.gb-more'); more.replaceChildren();
-      for (const [text, col] of [[kn ? dangerOf(s) : '', C['mood-amber']], [kn ? gateText(picked) : '', C['mood-sky']], [kn ? ruinText(picked) : '', C['mood-lilac']]]) {
-        if (!text) continue; const l = document.createElement('span'); l.textContent = text; l.style.color = col; more.append(l); }
-      more.hidden = !more.children.length;
-    }
+    const s = gal.systems[picked], key = `${picked}|${here}|${home}|${known?.size}|${opened?.size}|${people.get(picked) ?? 0}|${warKey}`, wasHidden = board.hidden;
+    if (boardFor !== key) { boardFor = key; cells = fillBoard(); drawWhere(); }
     board.hidden = false;
-    const mm = document.getElementById('minimap')?.getBoundingClientRect(), sk = document.getElementById('skills')?.getBoundingClientRect();
-    const right = mm?.width ? Math.max(8, W - mm.right) : 8, top = mm?.width ? mm.bottom + (ver ? 36 : 10) : 10, bottom = sk?.height ? sk.top - 10 : H - 10;
-    const w = Math.min(280, W - right - 8);
-    Object.assign(board.style, { right: `${right}px`, top: `${top}px`, width: `${w}px`, maxHeight: `${Math.max(96, bottom - top)}px` });
-    // the preview: the system up close, drawn with the map's own dots into its little canvas
-    const S = 84, d = Math.min(2, devicePixelRatio || 1);
-    if (pre.width !== S * d) { pre.width = S * d; pre.height = S * d; }
-    px2.setTransform(d, 0, 0, d, 0, 0); px2.globalAlpha = 1; px2.fillStyle = C['night-900']; px2.fillRect(0, 0, S, S);
+    if (wasHidden || cells.some((c) => !c.painted)) for (const c of cells) if (c.isConnected) { c.paint(); c.painted = true; }
+    const rect = (id) => { const r = document.getElementById(id)?.getBoundingClientRect(); return r?.width ? r : null; };
+    const mm = rect('minimap'), sk = rect('skills'), chat = rect('chatBar'), gz = counters(), up = H > W * 1.1;
+    let top, bottom;
+    if (up) {
+      top = Math.round(H / 2); bottom = Math.min(sk ? sk.top : H, chat && chat.top > top ? chat.top : H) - 8;
+      Object.assign(board.style, { left: '8px', right: '8px', width: 'auto', top: `${top}px`, maxHeight: `${Math.max(120, bottom - top)}px`, gridTemplateColumns: '120px 44px minmax(0, 1fr)',
+        gridTemplateAreas: '"pre where head" "pre stats stats" "pre rows rows"' });
+    } else {
+      const right = mm ? Math.max(8, W - mm.right) : 8, bw = Math.min(300, W - right - 8);
+      top = mm ? mm.top : 10; if (gz && gz.right > W - right - bw) top = Math.max(top, gz.bottom + 6);   // below the counters where they reach over
+      bottom = sk ? sk.top - 10 : H - 10;
+      Object.assign(board.style, { left: 'auto', right: `${right}px`, width: `${bw}px`, top: `${top}px`, maxHeight: `${Math.max(120, bottom - top)}px`,
+        gridTemplateColumns: '44px minmax(0, 1fr)', gridTemplateAreas: '"pre pre" "where head" "stats stats" "rows rows"' });
+    }
+    // the preview: the system up close, drawn with the map's own dots into its canvas
+    const PW = Math.max(60, Math.round(pre.clientWidth || 120)), PH = up ? 120 : Math.round(Math.max(64, Math.min(112, (bottom - top) - 230))), d = Math.min(2, devicePixelRatio || 1), k = Math.min(PW, PH) / 84;
+    if (pre.width !== PW * d || pre.height !== PH * d) { pre.width = PW * d; pre.height = PH * d; pre.style.height = `${PH}px`; }
+    px2.setTransform(d, 0, 0, d, 0, 0); px2.globalAlpha = 1; px2.fillStyle = C['night-900']; px2.fillRect(0, 0, PW, PH);
     cx = px2; layer = 0;
-    if (isKnown(picked)) drawSystem(s, S / 2, S / 2, s.heart ? 9 : 6, 60, STAR_COLOUR[s.star], t);
-    else { dot(S / 2, S / 2, 3, C['ink-muted'], 0.8); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + t * 0.3; dot(S / 2 + Math.cos(a) * 18, S / 2 + Math.sin(a) * 18, 1.2, C['dot-soft'], 0.5); } }   // not found yet: a grey dot in a ring
+    if (isKnown(picked)) drawSystem(s, PW / 2, PH / 2, (s.heart ? 9 : 6) * k, 60 * k, STAR_COLOUR[s.star], t);
+    else { dot(PW / 2, PH / 2, 3, C['ink-muted'], 0.8); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + t * 0.3; dot(PW / 2 + Math.cos(a) * 18 * k, PH / 2 + Math.sin(a) * 18 * k, 1.2, C['dot-soft'], 0.5); } }   // not found yet: a grey dot in a ring
     flush(); cx = main;
   }
   // one loop while open; a resize draws at once, so the cleared canvas never shows (it flickered on phones)
@@ -215,8 +359,16 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
   const gateText = (i) => { const w = gateOf(gal, i); if (!w) return ''; return opened?.has(w) ? `${WALLS[w].name} gate · open for your team` : `${WALLS[w].name} gate · ${w === 'veil' ? 'build a veil anchor here' : w === 'warden' ? 'beat its Warden' : 'repair its ancient gate'}`; };
   // the core's ruins (ancients.js), step 4a
   const ruinText = (i) => { const r = ruinsOf(gal, i); return r.length ? `Ruins: ${r.map((k) => STRUCT[k].name.toLowerCase()).join(', ')} · repair them with crystal and antimatter` : ''; };
-  const nameOf = (s) => (isKnown(s.id) ? s.name : 'Unknown system');
-  const about = (s) => !isKnown(s.id) ? `${ZONE_NAME[s.zone]} · not found yet: jump there to find it` : s.heart ? 'The middle of the galaxy' : [STARS[s.star].name, LAYOUTS[s.layout].name, ZONE_NAME[s.zone], s.special && SPECIALS[s.special].name, s.landing && 'landing'].filter(Boolean).join(' · ');
+  const nameOf = (s) => (!isKnown(s.id) ? 'Unknown system' : s.own != null ? 'Your hall' : s.hall != null ? (halls.has(s.id) ? `[${halls.get(s.id).tag}]` : `Hall place ${s.hall}`) : s.name);
+  // the version line under the counters, the found / status line under it
+  // the counters as drawn (their box is taller than the rings that show)
+  const counters = () => { let r = null; for (const e of document.querySelectorAll('#gauges [data-res]:not([hidden])')) { const q = e.getBoundingClientRect(); if (!q.width) continue;
+    r = r ? { left: Math.min(r.left, q.left), right: Math.max(r.right, q.right), bottom: Math.max(r.bottom, q.bottom) } : { left: q.left, right: q.right, bottom: q.bottom }; } return r; };
+  const verY = () => (counters()?.bottom ?? 40) + 14;
+  const lineY = () => Math.max(70, H * 0.2, ver ? verY() + 22 : 0);
+  // one short line: star, zone, special (the layout is in the preview; the rest are pictures)
+  const place = (s) => (s.arm >= 0 ? (s.zone === 'wild' ? `${TEAMS[s.arm].name} wilds` : `${TEAMS[s.arm].name} island`) : ZONE_NAME[s.zone]);
+  const about = (s) => !isKnown(s.id) ? `${place(s)} · not found yet` : s.heart ? 'The middle of the galaxy' : s.aerie != null ? `${TEAMS[s.aerie].name} Aerie · the Merc dock` : s.hall != null ? `Wing hall place ${s.hall}${halls.has(s.id) ? ` · ${halls.get(s.id).name}` : ' · empty'}` : s.own != null ? 'Your Wing\'s own hall' : [STARS[s.star].name, place(s), s.special && SPECIALS[s.special].name, s.landing && 'Landing', s.prize && 'Prize'].filter(Boolean).join(' · ');
   const lanesFromHome = (i) => (i === here ? (i === home ? 'Your home' : 'You are here') : here === home ? `${gal.path(home, i).length - 1} lanes from home` : `${gal.path(here, i).length - 1} lanes from here`);
   function pick(i) { picked = i; route = null; onPick?.(i); }
   // input: drag to pan, pinch or wheel to zoom, tap to pick
@@ -242,16 +394,20 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     get board() { return board; },
     planOf: (id) => detailOf(gal.systems[id]),   // what the map draws inside a system (system-plan.js)
     get caption() { if (picked < 0) return null; const s = gal.systems[picked]; return { gate: isKnown(s.id) ? gateText(s.id) : '', ruins: isKnown(s.id) ? ruinText(s.id) : '', danger: isKnown(s.id) ? dangerOf(s) : '', name: nameOf(s), about: about(s), lanes: lanesFromHome(picked) }; },
-    goHome() { const s = gal.systems[home]; fly(s.x, s.y, Math.max(cam.z, 6)); pick(home); },
+    goHome() { const s = gal.systems[home], [x, y] = V(s.x, s.y); fly(x, y, Math.max(cam.z, 6)); pick(home); },
     whole() { fly(0, 0, 1); },
+    look(id, z = cam.z) { const s = gal.systems[id], [x, y] = V(s.x, s.y); fly(x, y, z); },   // the camera on a system (the map is turned)
     showRoute() { if (picked >= 0 && picked !== here) route = gal.path(here, picked); return route; },
     // a line in amber at the top (the connection, ui.js), from a function called every frame; null: none
     status(fn) { status = fn; },
     get statusText() { return status?.() ?? null; },
-    setTeam(t) { team = t; home = gal.homes[t] ?? gal.homes[0]; },
+    setTeam(t) { team = t; home = gal.homes[t] ?? gal.homes[0]; turn(); },
     setHere(id) { if (gal.systems[id]) { here = id; route = null; } },
     setKnown(set) { known = set ?? null; },
     setOpened(set) { opened = set ?? null; },
+    setWar(w) { war = w ?? null; warKey++; },
+    setHalls(list) { warKey++; halls = new Map((list ?? []).filter((e) => Array.isArray(e) && gal.systems[e[0]]?.hall != null).map(([id, tag, name]) => [id, { tag: String(tag), name: String(name) }])); },
+    get halls() { return halls; },
     get opened() { return opened; },
     get known() { return known; },
     isKnown,

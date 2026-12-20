@@ -1,0 +1,205 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing testers test</title>
+<!--
+  Testers (docs/lms/testers.md; Phex: "Before we release I need a testers badge. That shall be connected to
+  people with a code. We keep it simple for now 1234"):
+    1. no server: the tester disc round your frame takes the code in the name field; a wrong one is refused,
+       1234 puts the badge on (the frame's corner, the Tester tab, your chat lines) and is kept; the name
+       stays yours; the HUD still has no overlaps
+    2. the Tester tab: game speed (the game runs faster), a full bank, a bug report copied with what the page
+       knows; Take my badge off; in a battle the damage modifier and Call bot aid
+    3. online (the real server code behind a made-up WebSocket): the code goes with the hello, the room shows
+       who wears the badge, a tester's chat line carries it, Send report reaches the server; speed and bank
+       are off online; a server that doesn't know the code takes the badge off
+  On a phone (the share sheet, the keyboard) it is for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 470px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 450px; height: 400px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { VERSION } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+localStorage.removeItem('lms.token.game.test');
+localStorage.removeItem('lms.tester');
+
+let lobby = createLobby({ seed: () => 5 });
+class FakeSocket {
+  constructor(url) {
+    this.url = url; this.readyState = 0;
+    setTimeout(() => {
+      this.readyState = 1;
+      this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 10));
+      this.onopen?.();
+    }, 10);
+  }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now();
+const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+async function open(query) {
+  const frame = document.createElement('iframe');
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 15000;
+  while (!frame.contentWindow?.__lms && performance.now() < end) await wait(5);
+  frame.contentWindow.WebSocket = FakeSocket;
+  safeCapture(frame.contentWindow);
+  return frame;
+}
+const enter = (w, el, text) => { el.value = text; el.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); };
+const shown = (el) => !!el && !el.hidden && !el.closest('[hidden]') && el.getBoundingClientRect().width > 0;
+
+try {
+  section('no server: the code puts the badge on');
+  {
+    localStorage.setItem('lms.name', 'Ann');
+    const fr = await open('&chill&seed=4'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    await until(() => L.g.mode === 'chill' && L.g.T > 0.3, 5000);
+    const tab = () => d.querySelector('#tabs [data-tab="tester"]');
+    check('no badge, no Tester tab without the code', $('avBadge').hidden && tab().hidden);
+    await tap($('cam-me'));
+    check('the tester disc is round your frame, with its dot icon', shown($('meTester')) && $('meTester').dataset.icon === 'tester');
+    await tap($('meTester'));
+    check('a tap: the name field asks for the tester code', $('meName').dataset.code === '1' && $('meName').placeholder === 'Tester code' && $('meName').value === '');
+    enter(w, $('meName'), '0000'); await wait(50);
+    check('a wrong code is refused: no badge, the field stays', /not the tester code/.test($('hintText').textContent) && $('avBadge').hidden && !$('meRing').hidden && localStorage.getItem('lms.tester') === null);
+    enter(w, $('meName'), ' 1234 '); await wait(80);
+    check('1234: the badge on the frame\'s corner, the discs fold', shown($('avBadge')) && $('avBadge').dataset.icon === 'tester' && $('meRing').hidden, $('hintText').textContent);
+    check('…kept on this phone', localStorage.getItem('lms.tester') === '1234');
+    check('…your name stays yours (the code is not a name)', L.g.P(L.ME).name !== '1234' && localStorage.getItem('lms.name') === 'Ann', L.g.P(L.ME).name);
+    check('…the Tester tab is in the menu', !tab().hidden && tab().dataset.icon === 'tester');
+    // the HUD with the badge: no overlaps, all on screen
+    const audit = L.hudAudit(d);
+    check('the badge keeps the HUD apart (no overlaps, on screen)', !audit.overlap.length && !audit.off.length, JSON.stringify(audit.overlap.concat(audit.off)));
+    const fb = $('avBadge').getBoundingClientRect(), fm = $('cam-me').getBoundingClientRect();
+    check('…on the frame\'s top left corner', Math.abs(fb.left + fb.width / 2 - fm.left) < 12 && Math.abs(fb.top + fb.height / 2 - fm.top) < 12);
+    // your chat lines carry it too
+    L.chat.toggle(true); await wait(30);
+    const input = d.querySelector('#chat form input'); input.value = 'hello';
+    d.querySelector('#chat form').requestSubmit(); await wait(80);
+    check('your chat line wears the badge before your name', !!d.querySelector('#chat .lines.team .ti.tester'));
+    L.chat.toggle(false);
+
+    section('the Tester tab');
+    await tap($('cam-me'));
+    check('with the badge the tester disc says so', /Tester: report/.test($('meTester').title));
+    await tap($('meTester')); await wait(50);
+    check('a tap opens the menu on the Tester tab, the game behind it', !$('start').hidden && L.menuOpen && tab().classList.contains('on') && shown(d.querySelector('section[data-tab="tester"]')));
+    const chips = [...$('tsSpeed').children];
+    check('speed chips ×1 ×2 ×4 ×8, ×1 on', chips.map((b) => b.textContent).join(' ') === '×1 ×2 ×4 ×8' && chips[0].classList.contains('on') && chips.every((b) => !b.disabled));
+    check('the info line says the version', $('tsInfo').textContent.length > 3, $('tsInfo').textContent);
+    await tap(chips[3]);
+    check('×8: the game\'s speed', L.speed === 8 && chips[3].classList.contains('on'));
+    await tap($('menuBack'));
+    const t0 = L.g.T, w0 = performance.now(); await wait(1000);
+    const rate = (L.g.T - t0) / ((performance.now() - w0) / 1000);
+    check('…the game runs much faster (well over 2x)', rate > 2.5, rate.toFixed(2));
+    L.openMenu(); L.showTab('tester');
+    await tap($('tsFill'));
+    const p = L.g.P(L.ME), bank = L.g.banks[p.team];
+    check('Fill my bank: yours and your team\'s', p.ore >= 2000 && p.energy >= 2000 && bank.ore >= 2000, `${p.ore} ${p.energy} ${bank.ore}`);
+    // a report: no server here, so it is copied
+    let copied = null;
+    Object.defineProperty(w.navigator, 'share', { value: undefined, configurable: true });
+    Object.defineProperty(w.navigator, 'clipboard', { value: { writeText: async (s) => { copied = s; } }, configurable: true });
+    w.__pageErrors.push('TypeError: made up for the report');
+    $('tsNote').value = 'The ring stays open after a jump';
+    await tap($('tsSend'));
+    await until(() => copied, 1000);
+    check('Send report with no server: the report is copied, with the note', /^Note: The ring stays open after a jump$/m.test(copied ?? ''), copied);
+    check('…and what the page knows: version, game, you, the last errors', /^Version: /m.test(copied) && /^Game: chill · /m.test(copied) && / · seed \d+/.test(copied) && /^You: Ann · team \d/m.test(copied) && /made up for the report/.test(copied), copied);
+    await until(() => /copied/.test($('tsSay').textContent), 1000);
+    check('…it says so, and the note is emptied', /copied/.test($('tsSay').textContent) && $('tsNote').value === '');
+    w.__pageErrors.pop();
+    await tap($('tsOff')); await wait(50);
+    check('Take my badge off: no badge, no tab, the menu on another tab, normal speed', $('avBadge').hidden && tab().hidden && !tab().classList.contains('on') && localStorage.getItem('lms.tester') === null && L.speed === 1);
+    L.closeMenu();
+    fr.remove();
+  }
+
+  section('a battle of your own: the damage modifier and bot aid (Phex: "i would add a damage modifier or a call bot aid option")');
+  {
+    localStorage.setItem('lms.tester', '1234');
+    const fr = await open('&seed=4&team=4'), d = fr.contentDocument, L = fr.contentWindow.__lms, $ = (id) => d.getElementById(id);
+    await until(() => L.running && L.g.phase === 'play' && L.g.T > 0.3, 5000);
+    L.openMenu(); L.showTab('tester'); await wait(30);
+    const dm = [...$('tsDmg').children];
+    check('damage chips ×1 ×2 ×5 ×10, ×1 on; Call bot aid ready (bots on your team)', dm.map((b) => b.textContent).join(' ') === '×1 ×2 ×5 ×10' && dm[0].classList.contains('on') && !$('tsAid').disabled);
+    await tap(dm[3]);
+    check('×10: your damage in this game', L.g.testDmg[L.ME] === 10 && dm[3].classList.contains('on') && /10x the damage/.test($('hintText').textContent));
+    const mates = L.g.players.filter((p) => p.bot && p.team === L.g.P(L.ME).team && p.id !== L.ME);
+    await tap($('tsAid'));
+    check('Call bot aid: your team\'s bots send their fleets to you, and it says how many', /^Bot aid: \d+ fleets? on the way/.test($('hintText').textContent) && mates.length > 0 && mates.every((p) => p.fleets.some((f) => f.order && (f.order.id === L.ME || f.order.kind === 'battle'))), $('hintText').textContent);
+    await tap(dm[0]);
+    check('×1: damage back to normal', !(L.ME in L.g.testDmg));
+    await tap(dm[2]); await tap($('tsOff'));
+    check('Take my badge off ends the damage modifier too', !(L.ME in L.g.testDmg));
+    L.closeMenu();
+    fr.remove();
+  }
+
+  section('online: the server checks the code, the others see the badge');
+  {
+    localStorage.setItem('lms.tester', '1234');
+    localStorage.setItem('lms.name', 'Bea');
+    localStorage.removeItem('lms.token.game.test');
+    const fr = await open('&match=4&server=ws://game.test/lms'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    await until(() => L.net && !$('room').hidden, 8000);
+    const m = lobby.matches.find((x) => x.g.players.some((p) => p.name === 'Bea' && !p.bot));
+    check('in a match, with the badge', !!m && !$('avBadge').hidden);
+    check('the server knows this phone is a tester (the code came with the hello)', L.net.testers.has(L.ME));
+    // someone else, a tester too, comes in
+    const cid = { got: [] };
+    const c = lobby.connect((text) => { const x = JSON.parse(text); cid.got.push(x); if (x.t === 'start') cid.pid = x.pid; });
+    c.message(JSON.stringify({ t: 'hello', v: VERSION, tester: '1234' })); c.message(JSON.stringify({ t: 'quick', name: 'Cid', size: 4 }));
+    await until(() => L.net.testers.has(cid.pid), 3000);
+    check('another tester comes in: the page hears it', L.net.testers.has(cid.pid) && cid.got.find((x) => x.t === 'start')?.testers.includes(L.ME));
+    await until(() => d.querySelectorAll('#roomTeams .ti.tester').length >= 2, 2000);
+    check('who is in: both names wear the badge', d.querySelectorAll('#roomTeams .ti.tester').length === 2, d.querySelectorAll('#roomTeams .ti.tester').length);
+    c.message(JSON.stringify({ t: 'say', text: 'found one', to: 'match' }));
+    await until(() => d.querySelector('#chat .lines.match .ti.tester'), 2000);
+    check('Cid\'s chat line wears the badge', !!d.querySelector('#chat .lines.match .ti.tester') && /found one/.test(d.querySelector('#chat .lines.match').textContent));
+    // the Tester tab online
+    L.showTab('tester'); await wait(30);
+    check('online: speed, damage, bank and bot aid are off (the server keeps the game)', [...$('tsSpeed').children, ...$('tsDmg').children, $('tsAid')].every((b) => b.disabled) && $('tsFill').disabled && !$('tsOwn').hidden);
+    $('tsNote').value = 'Online: the clock jumped';
+    await tap($('tsSend'));
+    await until(() => lobby.reports.length, 2000);
+    const r = lobby.reports.at(-1);
+    check('Send report reaches the server, with the note and what the page knows', /Online: the clock jumped/.test(r?.text ?? '') && /^Server: ws:\/\/game\.test\/lms/m.test(r.text) && r.name === 'Bea', r?.text);
+    check('…and says so', /Sent/.test($('tsSay').textContent));
+    c.close();
+    fr.remove();
+  }
+
+  section('online: a server that doesn\'t know the code takes the badge off');
+  {
+    lobby = createLobby({ seed: () => 5, testerCode: 'zzzz' });
+    localStorage.setItem('lms.tester', '1234');
+    localStorage.removeItem('lms.token.game.test');
+    const fr = await open('&match=4&server=ws://game.test/lms'), d = fr.contentDocument, L = fr.contentWindow.__lms, $ = (id) => d.getElementById(id);
+    await until(() => L.net && localStorage.getItem('lms.tester') === null, 8000);
+    await wait(50);
+    check('the badge is off, the phone forgot the code', localStorage.getItem('lms.tester') === null && $('avBadge').hidden && d.querySelector('#tabs [data-tab="tester"]').hidden);
+    check('…and nobody sees a badge on this seat', !L.net.testers.has(L.ME));
+    fr.remove();
+  }
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+clearInterval(clock);
+restore();
+t.done();
+</script>

@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing dot batches test</title>
+<!--
+  Dots drawn in batches (games/lms/looks.js dotsBegin / dotsPut / dotsEnd,
+  docs/lms/performance.md): a mothership, a planet and the sun draw their dots
+  by colour: far fewer fills than one a dot.
+    - a mothership close up: all its dots still drawn, in under half as many
+      fills (it took one a dot before)
+    - a lit ringed planet and the sun: the same
+    - litDot outside a batch draws at once; dotsEnd with no batch draws nothing
+    - a batch draws the glints last, on top
+    - the batched picture matches one drawn dot by dot (counted lit pixels)
+  How it looks on a phone: for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks } from './test-touch.js';
+import { drawMothership, litDot, dotsBegin, dotsEnd, dotsPut } from '../games/lms/looks.js';
+import { drawPlanet, drawSun } from '../games/lms/stars.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+// a canvas whose fills and arcs are counted
+const counted = (w = 400, h = 400) => {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'), n = { fill: 0, arc: 0 };
+  const fill = g.fill.bind(g), arc = g.arc.bind(g);
+  g.fill = (...a) => { n.fill++; return fill(...a); }; g.arc = (...a) => { n.arc++; return arc(...a); };
+  return { cv, g, n };
+};
+// lit pixels (any colour over a quarter bright)
+const lit = (cv) => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 190) k++; return k; };
+
+try {
+  section('fills');
+  {
+    const { g, n } = counted();
+    drawMothership(g, 200, 200, 60, 1.3, '#5ef0a0', { look: 'bloom', hull: 0.8 });
+    check('a mothership close up: all its dots (over 600 arcs), in under half as many fills (it took one a dot)', n.arc > 600 && n.fill * 2 < n.arc, `${n.arc} arcs, ${n.fill} fills`);
+  }
+  for (const look of ['mimic', 'clockwork', 'poison']) {
+    const { g, n } = counted();
+    drawMothership(g, 200, 200, 60, 2.1, '#ff4fa3', { look, hull: 0.5 });
+    check(`…the ${look} look too`, n.arc > 600 && n.fill * 2 < n.arc, `${n.arc} arcs, ${n.fill} fills`);
+  }
+  {
+    const { g, n } = counted();
+    drawMothership(g, 200, 200, 60, 2, '#ffd166', { state: 'burn' });
+    check('…a burning one too', n.arc > 400 && n.fill * 2 < n.arc, `${n.arc} arcs, ${n.fill} fills`);
+  }
+  {
+    const { g, n } = counted();
+    drawPlanet(g, 200, 200, 80, 1, 'mint', -1, 0, { ringed: true });
+    check('a big ringed planet: its dots in under half as many fills', n.arc > 300 && n.fill * 2 < n.arc, `${n.arc} arcs, ${n.fill} fills`);
+  }
+  {
+    const { g, n } = counted();
+    drawSun(g, 200, 200, 60, 1);
+    check('the sun: under half as many fills as dots', n.arc > 300 && n.fill * 2 < n.arc, `${n.arc} arcs, ${n.fill} fills`);
+  }
+
+  section('batches');
+  {
+    const { g, n } = counted();
+    litDot(g, 50, 50, 4, [94, 240, 160], [0, 0, 1]);
+    check('litDot outside a batch draws at once', n.fill >= 1);
+    const f0 = n.fill; dotsEnd(g);
+    check('dotsEnd with no batch open draws nothing', n.fill === f0);
+    dotsBegin(); litDot(g, 80, 80, 4, [94, 240, 160], [0, 0, 1]); litDot(g, 100, 80, 4, [94, 240, 160], [0, 0, 1]);
+    check('inside a batch litDot only collects', n.fill === f0);
+    dotsEnd(g);
+    check('dotsEnd: two dots of one colour in one fill (and the glints in one more)', n.fill - f0 <= 2 && n.fill > f0, String(n.fill - f0));
+    const { cv: c2, g: g2 } = counted(40, 40);
+    dotsBegin(); dotsPut('rgb(255,255,255)', 20, 20, 10); litDot(g2, 20, 20, 8, [255, 0, 0], [-0.55, -0.6, 0.58]); dotsEnd(g2);
+    const px = g2.getImageData(18, 18, 1, 1).data;
+    check('a glint is drawn last, on top of the dots', px[0] > 240 && px[1] > 240 && px[2] > 240, [...px].join());
+  }
+
+  section('the same picture');
+  {
+    // the reference: every dot drawn on its own (litDot outside a batch), the same sphere and light
+    const pts = []; for (let i = 0; i < 220; i++) { const y = 1 - (i + 0.5) / 220 * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996; pts.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
+    const one = counted(), all = counted();
+    for (const p of pts) if (p[2] > 0) litDot(one.g, 200 + p[0] * 120, 200 + p[1] * 120, 4, [94, 240, 160], p);
+    dotsBegin(); for (const p of pts) if (p[2] > 0) litDot(all.g, 200 + p[0] * 120, 200 + p[1] * 120, 4, [94, 240, 160], p); dotsEnd(all.g);
+    const a = lit(one.cv), b = lit(all.cv);
+    check('a lit sphere batched lights the same pixels as dot by dot (within 3%)', a > 1000 && Math.abs(a - b) / a < 0.03, `${a} vs ${b}`);
+    check('…in under half the fills', all.n.fill * 2 < one.n.fill, `${all.n.fill} vs ${one.n.fill}`);
+  }
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+t.done();
+</script>

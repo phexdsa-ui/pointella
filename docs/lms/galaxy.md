@@ -1,7 +1,7 @@
 # Last Man Standing: the chill galaxy
 
 Step 3 of the chill roadmap: the chill world grows from one star system into
-a galaxy of 400 systems. The full plan, with everything Phex decided, is the
+a galaxy of 440 systems (400 until the wilds). The full plan, with everything Phex decided, is the
 Claude Doc "Chill galaxy plan". This page says what is built and repeats the
 rules the code follows.
 
@@ -54,31 +54,134 @@ Steps 1 to 3b went out to players with the release of 2026-12-19 (the release pu
 request from `main` to `live`, PR 247). `?galaxy` on the published page still plays on
 main's dev server. Next: step 4, the core.
 
-## The layout (step 1)
+## The layout: four islands and a battle ring
 
-| Zone | Systems | Distance from the middle (rim = 1) |
-| --- | --- | --- |
-| Core | 40 | 0 to 0.17 |
-| Inner arms | 100 | 0.22 to 0.45 |
-| Outer arms | 140 | 0.49 to 0.71 |
-| Rim | 120 | 0.75 to 1 |
+**Phex** (2026-12-19, on a picture of four team galaxies round a middle): "my
+problem is, it doesnt make sense when the teams cant fight. bit more
+seperation and later on clear battle zones inbetween like our online battle
+map". Phex picked **"B: Four islands, a battle ring"** on a card and gave the
+mock a 👍 ([mock](https://claude.ai/artifact/1pLQMCYNEtd5Z2HD1mqMpV)). This
+replaces the four spiral arms of step 1 (`LAYOUT` 2 in `galaxy.js`; a sealed
+copy of the arms is not taken). The zones keep their ids, so the rules of
+steps 3 and 4 still hold:
 
-- **Phex**: 400 systems, four spiral arms, one arm per team. **choice**: the
-  arms wind about one and a half turns (`armAngle`); outside the core each
-  zone puts a quarter of its systems on each arm, scattered across it.
-- **choice**: the core is the Heart in the middle (a black hole), a
-  **landing** where each arm meets the core, and 35 systems of ruin field.
-- **choice**: each team's **home** is the rim system nearest its own arm's
-  tip (never a special one).
-- **choice**: the walls between zones are drawn as rings: the **ion veil**
-  (rim and outer arms, 0.73), the **Warden line** (outer and inner, 0.47),
-  the **gravity rift** (inner arms and core, 0.195). What they stop comes in
-  step 3.
+| Zone id | Name | Systems | Where |
+| --- | --- | --- | --- |
+| `rim` | Home side | 120 (30 an island) | the half of each island away from the middle; safe, no pirates |
+| `outer` | Gate side | 140 (35 an island) | the half of each island towards the middle |
+| `inner` | Battle zone | 100 (25 a zone) | four zones, each between two neighbouring islands |
+| `wild` | Wilds | 40 (10 a team) | each team's own danger zone on its direct way in, between its island's tip and its door |
+| `core` | Core | 40 | the middle: the Heart, eight landings (4 doors, 4 from the battle zones), the ruin field |
+
+- **Islands** (**choice**: their sizes and places): one per team, centred on
+  the diagonals at 0.66 from the middle, 0.26 across. Every island is **the
+  same island, only turned** (places, stars, layouts, specials, lanes), so
+  every team is as far from everything: home to the Heart is 16 lanes
+  through a battle zone, 18 through its own wilds, to a battle zone 10
+  (galaxy 1). Each team's **home** is at its
+  island's far end.
+- **Per team** (Phex asked "how many systems per team?"): own island 65 (30
+  home side, 35 gate side), its own wilds 10, its two battle zones 50 (25
+  each, each shared with that neighbour), the core 40 (shared by all four).
+  440 in all (**Phex** picked "Added, 440 in all" for the wilds).
+- **The wilds** (**Phex**: "a small endangered but non battle zone between
+  island and center so people can get the same as in the battle zones. but
+  less rewarding"; `LAYOUT` 4): 10 systems a team on its direct way in, past
+  the Warden at the tip and before the door. Only its own team gets in (the
+  border, like the island). Monsters and pirates as in a battle zone, but 1
+  crystal instead of 2 and no prize systems (**choice**). The vault breaks
+  them too (below). A quick way through: each end has a lane to the system
+  nearest the middle (**choice**): the tip to the door is 4 lanes.
+- **The Aeries** (`LAYOUT` 5, [wings.md](wings.md) "the Aerie", built with
+  Mercs: **Phex** picked "Mercs bring the Aerie"): one a team, one lane
+  "south" of its home (beyond it, away from the middle, outside the island;
+  **choice**: 0.065 past home), named "The Aerie", a blue giant. Ids 440 to
+  443, so the 440 before keep their ids, names and seeds; 444 in all.
+  Known to its team from the start (with the home). Calm (**choice**): no
+  monsters, no pirates, no rare deposits. Another team's Aerie is behind
+  its border like the rest of its island. In your own Aerie the rules set
+  `g.dock` to your team: mercs are rented there ([mercs.md](mercs.md)).
+- **The Wing hall places** (`LAYOUT` 6, [wings.md](wings.md) step 3a, from
+  **Phex**'s sketch: "red the top 3. rest behind ... south of blue will be
+  a dynamic one"): 15 places a team (`gal.halls[team]`, `s.hall` = 1 to 15)
+  and an own-hall system a team (`gal.owns[team]`, `s.own`, one lane to the
+  Aerie): 508 systems, ids 444 on, so the 444 before keep theirs. Calm, found
+  from the start, yellow suns with one big planet (**choice**).
+- **What the vault breaks** at threat 10 (**Phex**, card: "Core + all 4
+  battle zones", plus the wilds): everything built in the core, the four
+  battle zones and the four wilds, 180 systems. The islands are never
+  touched. Not built yet (step 4c).
+- **Natural scattering** (**Phex**: "the circles look dumb. a bit of a
+  natural scattering", `LAYOUT` 3): islands, battle zones and the core are
+  scattered in lumpy outlines (`gal.shapes`, `shapeAt`; a few waves round
+  the centre, **choice**), thicker in the middle and thinning out at the
+  edge (distance x rand^0.625, **choice**). A battle zone is drawn out along
+  the line between its two islands. The map draws each border along its
+  outline, no circles. Every island keeps the same outline (fair).
+- **The direct way in** (**Phex**: "also a direct entry to the center would
+  be nice"): each island has a **third gate at its tip**, towards the middle,
+  with a lane into **its wilds** and on to **its own door**, a landing in the core. It is a
+  Warden gate, and the door a rift landing with an ancient gate and a
+  bastion like the others: the way still crosses the Warden line and the
+  rift. The core is built as **one quarter turned four times** (a door, a
+  battle zone's landing, 7 ruin systems) so every door and landing is as
+  far from the Heart; three more ruin systems sit on lanes between two
+  systems equally far from the Heart, so no way gets shorter (**choice**).
+- **The walls on an island**: the **ion veil** runs across its middle
+  (home side to gate side); its **two gates** (gate side, one towards each
+  neighbouring battle zone) are where the **Warden line** is crossed.
+- **Battle zones**: four, at 0.56 from the middle between the islands, the
+  same zone four times. Each joins the two islands beside it (one lane from
+  each island's gate) and has a **landing** in the core over the **gravity
+  rift**. Each has **two prize systems** (amber dots going round; **choice**:
+  two, and what holding one gives comes with the battles). They play as the
+  old inner arms (pirates 2x, monsters 1.5x, crystal).
+- **Safe islands** (Phex's pick, the mock: "No enemy can jump onto your
+  island"): no jump into another team's island, ever, once the exploration
+  phase ends (`border()` in `walls.js`; the jump is refused with "That is
+  another team's island: meet them in a battle zone"). Leaving is free.
+  While exploring nothing is stopped.
+- **Looks** (**choice**, from the mock): each island's dust in its team's
+  colour and its own way (Mint dust lanes, Rose nebula clumps, Amber a bar,
+  Lilac oval fields), its border dots along its outline in the team's colour, the veil across it, the Warden line as rings round its three gates, the rift dots along the core's outline.
+- **The map turns** so **your team's island is at the bottom** (**Phex**:
+  "can the galaxy be turned so your team is always in focus"). Upright with
+  the side board open, the map's middle moves up so your island stays in
+  sight above the board.
+- **Battles** (step 4b, `games/lms/war.js`; **Phex** picked "4b: battles in
+  the battle zones" after seeing these numbers):
+  - **Where**: people fight each other in the 4 battle zones and the core
+    (140 systems), with battle mode's fleet fights; the islands and the
+    wilds stay without fights between people.
+  - **Lost ships** (**Phex**, card: "Back home after 10 minutes"): ships
+    lost to another team in a battle zone come back to the reserve 10
+    minutes later, wherever their person is by then (a jump takes the time
+    left along); in the core they are gone for good (**Phex** earlier).
+  - **A beaten mothership** (by another team, in a battle zone or the
+    core) goes home to its island, whole again, with its bank and the ships
+    on their way home ("Your mothership was beaten: back home to your
+    island").
+  - **Prize systems** (2 a battle zone, 8 in all): a team alone there (its
+    motherships, no other team's) for **3 minutes** takes it; it stays
+    theirs until another team does the same; while two teams are there the
+    clock stops. Each prize held gives the team **+10% mining** in every
+    system (`g.mineBoost`, set by the server's logged `prizes` command for
+    every copy at once). Each team borders 2 battle zones: up to 4 prizes,
+    +40% (**choice**).
+  - **War score** per team: **+1 an hour** for each prize held, **+5** for
+    each enemy mothership beaten in a battle zone, **×2 in the core**
+    (**choice**). On the galaxy board for every team, prizes ringed in
+    their holder's colour; kept in the galaxy copies. It resets when the
+    vault wakes (step 4c, not built).
+  - Not built: scheduled clashes, what a battle zone's landing adds.
+
 - **Lanes** (**Phex**: lanes plus portals; **choice**: how they are laid):
   the shortest lanes that keep every system reachable, then each system's
   nearest neighbours, 2 to 5 lanes a system. Lanes cross the rift only at
   the landings, two from each. `gal.path(a, b)` gives the fewest lanes
-  between two systems (home to the Heart is about 50).
+  between two systems. Since the islands: inside an island and a battle zone
+  as before, an island's two gates to its battle zones, each battle zone two
+  lanes to its landing; no lane between two islands.
 - **Names** (**Phex**: no player names): made up from syllables, all
   different, from the seed.
 - **Variety** (**Phex**: "some variety"; **choice**: the tables and weights
@@ -109,27 +212,49 @@ main's dev server. Next: step 4, the core.
   batched: each colour and see-through step (0.1) is one path and one fill,
   in three layers (under, bodies, on top), a few hundred fills a frame
   instead of thousands, and no garbage per frame. While the galaxy is open
-  the game goes on but only its minimap is drawn, and its map is hidden. A
+  the game goes on but none of it is drawn, and its map is hidden. A
   resize (a phone's address bar) redraws at once: a blank frame after each
   resize also flickered. The other
   homes are ringed in their teams' colours, specials have a ring of amber
   dots.
 - **The game's own HUD stays** (Phex: "we want a consistant HUD just switch
   buttons"): the galaxy takes the map's place under it. The top bar,
-  minimap, the buttons on the left (🌌 with them) and the chat stay; only
+  the buttons on the left (🌌 with them) and the chat stay; only
   the skills switch to four galaxy buttons: home, the whole galaxy, Route
   (the lanes from home to the picked system) and Jump there (plays it).
   The fleets on the right hide while the galaxy is open (**choice**: they
   steer the system you are in). There is **no card** (Phex: "the card
   telling me my home system is utterly ugly and useless"). Later Phex
   (2026-12-19): "put details on a side board with a system preview": only
-  the picked system's name stays on the map; a side board at the right,
-  between the minimap (and the version under it) and the skills, shows a
-  round preview of the system drawn with the map's own dots, its name,
-  star, layout, zone, lanes from home, and its dangers, gate and ruins in
-  their colours. It is part of the galaxy view, not the HUD (**choice**:
-  280 px wide, brand panel). 🌌 or a tap on the minimap goes back to the
-  game.
+  the picked system's name stays on the map; the rest is on a side board.
+- **The side board follows the built page's sideboard** (Phex: "that one
+  should also follow the sideboard logic we just make for structures.
+  first of all the minimap makes no sense in the galaxy view. second its
+  lots of text and no serious info with visuals"; [built.md](built.md)):
+  - The **minimap hides** while the galaxy is open; the board takes its
+    corner. The version line moves under the counters, centred.
+  - On top a **preview** of the system across the board, drawn with the
+    map's own dots. Beside the name a **little galaxy** (the four zones'
+    rings, the system's ring lit, the system in its star's colour, you in
+    mint) instead of words on where it lies. Under the name **one short
+    line**: star, zone, special, landing.
+  - Then **pictures and numbers** (dot icons, words only in each one's
+    title): lanes from home (or ⌂ / you when it is here), people there,
+    monsters (`×2 +25%`: as tough, how many more), pirates (`×2 +1`: how
+    often, how many more a raid; on the rim the pirate crossed out), the
+    deposits the zone adds as coloured resource icons (`+2`). A row for a
+    gate: the wall's picture and name, and what opens it (the veil
+    anchor, the Warden, the ancient gate) or an arrow when it is open for
+    your team. A row for ruins: each ancient structure with how many, and
+    the crystal and antimatter all their repairs cost.
+  - **On its side** at the right, from the top (under the counters where
+    they reach over) to the skills, 300 px wide. **Upright it is the bottom
+    half**, across the screen: the preview on the left, the rest beside
+    it (the built page's rule).
+  - New dot icons for it, under their keys from [../icons.md](../icons.md):
+    `monster`, `pirates`, `gate` (**choice**: drawn in one colour for now,
+    until the icon list's drawings come in). It is part of the galaxy view, not the HUD. 🌌 goes back to
+    the game.
 - 🛰 hides while the galaxy is open: ⌂ at the bottom takes you home (Phex: "the your mothership button is
   redundant or?").
 - 🌌 **toggles and says which way** (Phex: "the galaxy button has to toggle.
@@ -208,9 +333,9 @@ plan, name)` in `system.js`). Rules 17.
   galaxy on the live server; main's preview page (the site outside `/lms/`)
   on the dev server, with main's code (`galaxyServer`, **choice**). The
   server's old one-world chill match is still there but nothing leads to it.
-- **Where you land**: the system you were last in, else your arm's home. A
+- **Where you land**: the system you were last in, else your island's home. A
   newcomer joins the team with the fewest people in the galaxy (**choice**)
-  and keeps it in every system (one arm per team, **Phex**).
+  and keeps it in every system (one arm per team, **Phex**; since the islands layout: one island per team).
 - **A system is a chill match** (`match.js`, `sys` its id): the star system
   from its seed, no bots, seats come and go, the same 10-a-team map as the
   chill world. The chill world itself stays as it was.
@@ -230,7 +355,7 @@ plan, name)` in `system.js`). Rules 17.
 - **Awake at once**: at most 24 systems (`MAX_AWAKE`, **choice**: each runs
   its whole world every tick); a jump into a 25th is refused ("The galaxy is
   busy"), and you stay where you are.
-- **The galaxy view online**: seen from your arm (your home ringed), "You"
+- **The galaxy view online**: turned so your island is at the bottom (your home ringed), "You"
   at the system you are in, lanes counted from there, and a **mint ring of
   dots with a number** round every system with people in it (**choice**:
   mint). Jump there is off for the system you are in.
@@ -283,8 +408,8 @@ Code: `games/lms/zones.js` (`playOf(system)`, `dangerOf`), hooks in `rules.js`
 | Zone | Monsters | Pirate raids | Rare deposits |
 | --- | --- | --- | --- |
 | Rim | as chill | none | none |
-| Outer arms | as chill | as chill | none |
-| Inner arms | 1.5x tough and hard-hitting | 2x as often | 2 crystal |
+| Gate side (outer) | as chill | as chill | none |
+| Battle zone (inner) | 1.5x tough and hard-hitting | 2x as often | 2 crystal |
 | Core | 2x, and a quarter more of them | 2x, one pirate more each | 2 crystal, 2 antimatter |
 
 - **Specials** (**choice**): pirate haven: raids twice as often again, one
@@ -312,7 +437,7 @@ Code: `games/lms/zones.js` (`playOf(system)`, `dangerOf`), hooks in `rules.js`
 serious barriers", and latecomers must get in: "people who come later may
 need help from those who are inside already".
 
-- Three walls, outermost first: the **ion veil** (rim to outer arms), the
+- Three walls, outermost first: the **ion veil** (rim to gate side), the
   **Warden line** (outer to inner) and the **gravity rift** (inner to core).
   A wall stops only the way **in**; out is always free. It opens **per
   team**, and once open it stays open for every teammate, newcomers too.
@@ -322,10 +447,12 @@ need help from those who are inside already".
   `EXPLORE=0` a jump through a wall your team hasn't opened is refused with
   "The ion veil is shut for your team: build a veil anchor in a gate system
   on the rim".
-- **Gate systems** (`gateOf`): a rim system with a lane to the outer arms is
-  a veil gate, an outer system with a lane to the inner arms a Warden gate,
-  the four landings are the rift's. Galaxy 1 has 3 veil gates, 5 Warden
-  gates; every home reaches a veil gate along the rim.
+- **Gate systems** (`gateOf`): a rim system with a lane to the gate side is
+  a veil gate, an outer system with a lane to a battle zone a Warden gate,
+  the eight landings are the rift's. With the islands every island has
+  its veil gates (5 in galaxy 1) and 3 Warden gates (its two gates toward the
+  battle zones and its tip, the direct way in), the same on all four; every home reaches a veil gate along
+  the rim.
 - **The veil anchor**: a new structure, only in a veil gate, one per team
   and system; 300 ore, 120 ice, 60 gas, 200 energy (**choice**), hp 800,
   brought by a convoy like the rest. Built, it opens the ion veil for its

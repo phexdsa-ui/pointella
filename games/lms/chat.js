@@ -2,12 +2,16 @@
 // (Phex: "the chat window should be a one line (last message) visible and
 // expandable"); a tap opens the panel in its place. Two tabs: Team, what your team
 // writes (the server sends it to your team alone) and what happens to your team,
-// and Match: what every human in the match writes, nothing else (online only).
+// and Match: what every human in the match writes, nothing else (online only). A third, Wing, while you are in a
+// Wing (docs/lms/wings.md): your Wing's people, wherever they are in the galaxy. A person's Wing tag goes before
+// their name ([SKYT] Ann).
 //
 //   const chat = createChat({ box, bar, onSend, onLook });   box: the panel, bar: the line, onLook(x, y): a line's 🎯
 //   chat.game(g, me, online)      a new game, or another seat in it; another game empties both tabs
 //   chat.read()                   every frame, before the view empties g.events
-//   chat.message({ pid, name, text })   chat.news(text, team)   online: something about a person
+//   chat.message({ pid, name, text, to, tag, team, me, tester })   chat.news(text, team)   online: something about a person;
+//                                 tester: the tester badge before the name (docs/lms/testers.md); tag: the Wing tag (docs/lms/wings.md)
+//   chat.wing(on)                 show or hide the Wing tab
 //   chat.toggle()
 //
 // The text field is at the bottom, the newest line right above it (Phex: "put
@@ -16,12 +20,12 @@
 // ever go in as text.
 
 import { TEAMS, BONUS_KINDS, MONSTERS, RULES } from './rules.js';
-import { dotIcon } from './icons.js';
+import { dotIcon, dotIcons, iconText } from './icons.js';
 import { STRUCT } from './build.js';
 
 // events that happen somewhere: their line gets a 🎯 that looks there (Phex: "icons for coordinates
 // to click in each line (having a location)")
-const PLACED = new Set(['msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole', 'pirates', 'pirateDown', 'monsterFight', 'haulerLost', 'structLost', 'built']);
+const PLACED = new Set(['msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole', 'pirates', 'pirateDown', 'monsterFight', 'haulerLost', 'structLost', 'built', 'mending', 'takenDown']);
 
 const KEEP = 80;        // lines a tab keeps
 const HOLD_MS = 8000;   // a teammate's message stays on the line this long before an event takes it
@@ -61,6 +65,12 @@ export function eventLine(g, me, e) {
     case 'haulerLost': return e.team === team ? [`Pirates destroyed ${mine ? 'your' : `${g.P(e.pid).name}'s`} ${e.kind === 'convoy' ? 'convoy and its load' : 'drone and its load'}`, e.team] : null;
     case 'structLost': return e.team === team ? [`Pirates destroyed ${mine ? 'your' : `${g.P(e.pid).name}'s`} ${STRUCT[e.kind].name.toLowerCase()}`, e.team] : null;
     case 'built': return e.team === team ? [`${mine ? 'Your' : `${g.P(e.pid).name}'s`} ${STRUCT[e.kind].name.toLowerCase()} stands`, e.team] : null;
+    case 'mending': return e.team === team ? [`:repair: ${who(e.pid)} ${mine ? 'are' : 'is'} mending the ${STRUCT[e.kind].name.toLowerCase()}: ${Object.entries(e.cost).map(([k, n]) => `${n} ${k}`).join(', ')}`, e.team] : null;
+    case 'networkLost': return e.team === team ? [`:monster: The guard woke first: ${who(e.pid)} lost the suppression network site, half back to the team bank`, e.team] : null;
+    case 'networkDark': return e.team === team ? [`:energy: A suppression network went dark: no team energy left, its guard wakes in 30 s`, e.team] : null;
+    case 'upgrading': return e.team === team ? [`:upgrade: ${who(e.pid)} ${mine ? 'are' : 'is'} raising the ${STRUCT[e.kind].name.toLowerCase()} to level ${e.lv}: ${Object.entries(e.cost).map(([k, n]) => `${n} ${k}`).join(', ')}`, e.team] : null;
+    case 'upgraded': return e.team === team ? [`:upgrade: ${mine ? 'Your' : `${g.P(e.pid).name}'s`} ${STRUCT[e.kind].name.toLowerCase()} is level ${e.lv}`, e.team] : null;
+    case 'takenDown': return e.team === team ? [`:takedown: ${who(e.pid)} took down ${mine ? 'your' : 'a'} ${STRUCT[e.kind].name.toLowerCase()}: ${Object.entries(e.back).map(([k, n]) => `+${n} ${k}`).join(', ')}`, e.team] : null;
     case 'over': return [`${TEAMS[e.winner].name} wins`, e.winner];
     default: return null;
   }
@@ -73,14 +83,15 @@ export function teamEvent(g, me, e) {
     case 'begin': case 'over': case 'monsterBack': return false;
     case 'msDown': return e.team === team || g.P(e.by)?.team === team;
     case 'monsterDown': return e.who ? true : e.team === team;
-    case 'seatIn': case 'seatOut': return g.mode === 'chill';
+    case 'seatIn': case 'seatOut': return g.mode === 'chill' && !g.P(e.pid)?.merc;   // a merc's seat comes and goes without a line
     default: return true;   // eventLine keeps only yours and your team's of the rest
   }
 }
 
 export function createChat({ box, bar, onSend, onLook }) {
-  const tabs = { team: box.querySelector('[data-chat="team"]'), match: box.querySelector('[data-chat="match"]') };
-  const lists = { team: box.querySelector('.lines.team'), match: box.querySelector('.lines.match') };
+  const TABS = ['team', 'match', 'wing'];
+  const tabs = Object.fromEntries(TABS.map((k) => [k, box.querySelector(`[data-chat="${k}"]`)]));
+  const lists = Object.fromEntries(TABS.map((k) => [k, box.querySelector(`.lines.${k}`)]));
   const form = box.querySelector('form'), input = box.querySelector('input');
   let g = null, me = 0, online = null, tab = 'team';
   let holdUntil = 0, barTab = null;   // barTab: the tab of the message on the line
@@ -96,15 +107,17 @@ export function createChat({ box, bar, onSend, onLook }) {
     r.append(...[...row.children].slice(1).filter((n) => !n.classList.contains('loc')).map((n) => n.cloneNode(true)));
     const prev = bar.querySelector('.bl:last-child');
     bar.replaceChildren(...(prev ? [prev, r] : [r]));
+    dotIcons(r);
   }
-  function line(where, text, team, name, at0) {   // name: a person said it
+  function line(where, text, team, name, at0, tester = false) {   // name: a person said it; tester: wears the badge
     const row = document.createElement('div');
     const at = document.createElement('i'), dot = document.createElement('span'), body = document.createElement('span');
     const s = Math.floor(g.T);
     at.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     dot.className = 'pt-mood'; dot.style.color = TEAMS[team]?.color ?? 'var(--ink-muted)';
-    if (name) { const b = document.createElement('b'); b.textContent = `${name}: `; body.append(b); }
-    body.append(text);
+    if (name) { const b = document.createElement('b'); if (tester) { const i = document.createElement('i'); i.className = 'ti tester'; i.dataset.ic = 'tester'; i.title = 'Tester'; b.append(i); dotIcons(b); } b.append(`${name}: `); body.append(b); }
+    if (name) body.append(text);   // what people type stays as typed
+    else { body.insertAdjacentHTML('beforeend', iconText(text)); dotIcons(body); }   // the game's own lines: icons, resources in colour
     row.append(at, dot, body);
     if (at0 && Number.isFinite(at0.x) && Number.isFinite(at0.y)) {
       const look = document.createElement('button');
@@ -120,13 +133,13 @@ export function createChat({ box, bar, onSend, onLook }) {
   }
   function show(id) {
     tab = id;
-    for (const k of ['team', 'match']) { tabs[k].classList.toggle('on', k === id); tabs[k].setAttribute('aria-selected', String(k === id)); lists[k].hidden = k !== id; }
-    input.placeholder = id === 'team' ? 'To your team' : 'To everyone in the match';
-    input.setAttribute('aria-label', id === 'team' ? 'Message to your team' : 'Message to everyone in the match');
+    for (const k of TABS) { tabs[k].classList.toggle('on', k === id); tabs[k].setAttribute('aria-selected', String(k === id)); lists[k].hidden = k !== id; }
+    input.placeholder = id === 'team' ? 'To your team' : id === 'wing' ? 'To your Wing' : 'To everyone in the match';
+    input.setAttribute('aria-label', id === 'team' ? 'Message to your team' : id === 'wing' ? 'Message to your Wing' : 'Message to everyone in the match');
     lists[id].scrollTop = lists[id].scrollHeight;
     if (id === 'team' && !box.hidden) bar.classList.remove('new');
   }
-  for (const k of ['team', 'match']) tabs[k].addEventListener('click', () => show(k));
+  for (const k of TABS) tabs[k].addEventListener('click', () => show(k));
   // up by what the keyboard covers
   // On a phone on its side the keyboard leaves a strip of the screen: there the chat fills that strip, over the
   // rest of the HUD, its text field at the strip's bottom (Phex: "using the chat window is still pretty instable",
@@ -158,7 +171,7 @@ export function createChat({ box, bar, onSend, onLook }) {
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = input.value.trim();
-    if (text && onSend(text, tab === 'team' ? 'team' : 'match')) { input.value = ''; if (box.classList.contains('draft')) api.toggle(false); }
+    if (text && onSend(text, tab)) { input.value = ''; if (box.classList.contains('draft')) api.toggle(false); }
   });
 
   // the open chat takes the chat line's place at the bottom: full width on an upright phone, the line's width on its
@@ -180,19 +193,20 @@ export function createChat({ box, bar, onSend, onLook }) {
     game(game, pid, net) {
       if (game !== g) { for (const l of Object.values(lists)) l.replaceChildren(); bar.textContent = 'Chat'; bar.classList.remove('new'); holdUntil = 0; barTab = null; }
       g = game; me = pid;
-      if (net !== online) { online = net; tabs.match.hidden = !net; show('team'); }   // offline nobody else is in the match
+      if (net !== online) { online = net; tabs.match.hidden = !net; if (!net) tabs.wing.hidden = true; show('team'); }   // offline nobody else is in the match
     },
     // Phex: Match is "just human chat": what happens goes in Team, and only what is about your team
     read() { for (const e of g.events) { const l = teamEvent(g, me, e) && eventLine(g, me, e); if (l) line('team', l[0], l[1], null, PLACED.has(e.type) ? e : null); } },
     news(text, team) { line('team', text, team); },
     // to: 'match' (Phex: "event chat is meant to be match chat. all humans in that match can talk there")
     // and its Match tab holds nothing else (Phex: "no events there. just human chat"); else your team's tab
-    message({ pid, name, text, to }) {
-      const where = to === 'match' ? 'match' : 'team';
-      line(where, text, g.P(pid)?.team ?? g.P(me).team, pid === me ? 'You' : name);
-      if (pid === me || (!box.hidden && tab === where)) return;
+    message({ pid, name, text, to, tag, team, me: mine, tester = false }) {
+      const where = to === 'match' ? 'match' : to === 'wing' ? 'wing' : 'team', you = to === 'wing' ? !!mine : pid === me;
+      line(where, text, team ?? g.P(pid)?.team ?? g.P(me).team, you ? 'You' : tag ? `[${tag}] ${name}` : name, null, !!tester);
+      if (you || (!box.hidden && tab === where)) return;
       bar.classList.add('new');
     },
+    wing(on) { if (tabs.wing.hidden === !on) return; tabs.wing.hidden = !on; if (!on && tab === 'wing') show('team'); },
     toggle(on = box.hidden) {
       // the open chat takes the chat line's place at the bottom: full width on an upright phone, the line's width on its
       // side, growing upwards (Phex: "didnt we say the chat belongs on the bottom? portrait make it full width")

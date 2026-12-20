@@ -14,6 +14,7 @@
 // Randomness only from g.rand, so every copy agrees.
 
 import { sin, cos } from './system.js';
+import { LEVEL, gainOf } from './build.js';
 
 // my numbers (choice), for Phex to confirm
 export const PIRATE = Object.freeze({
@@ -56,6 +57,7 @@ export function createPirates(g, { R, rand, newId, ev, TYPES, RULES, play = null
   }
   function down(p, by) {
     g.pirates.splice(g.pirates.indexOf(p), 1);
+    if (by && g.merc?.isMerc(by)) by = g.P(by.merc.owner);   // a merc's loot is its renter's
     if (by) g.eco.earn(by, 'ore', PIRATE.loot);
     ev({ type: 'pirateDown', id: p.id, pid: by?.id ?? null, loot: by ? PIRATE.loot : 0, x: p.x, y: p.y });
   }
@@ -63,7 +65,7 @@ export function createPirates(g, { R, rand, newId, ev, TYPES, RULES, play = null
     if (o.kind === 'convoy' || o.kind === 'drone') {
       g.haulers.splice(g.haulers.indexOf(o), 1);
       if (o.kind === 'drone') { const d = g.bld.s(o.from); if (d) d.drone = null; }
-      if (o.kind === 'convoy') { const s = g.bld.s(o.to); if (s && !s.built) g.structs.splice(g.structs.indexOf(s), 1); }   // no convoy, no site
+      if (o.kind === 'convoy') { const s = g.bld.s(o.to); if (s && !s.built) g.structs.splice(g.structs.indexOf(s), 1); if (s && o.up) s.up = null; }   // no convoy, no site (or no next level)
       ev({ type: 'haulerLost', kind: o.kind, team: o.team, pid: o.owner, x: o.x, y: o.y });
     } else {
       g.structs.splice(g.structs.indexOf(o), 1);
@@ -94,7 +96,8 @@ export function createPirates(g, { R, rand, newId, ev, TYPES, RULES, play = null
           if (d < PIRATE.shootR) { const h = f.ships * TYPES[f.type].atk * RULES.dps * dt; hit += h; if (h > best) { best = h; by = g.P(f.owner); } }
         }
         for (const q of g.players) if (!q.away && Math.hypot(q.x - p.x, q.y - p.y) < PIRATE.msR) { hit += PIRATE.msDps * dt; if (!by) by = q; }   // a mothership guards what is near it
-        for (const s of g.structs) if (s.kind === 'turret' && s.built && Math.hypot(s.x - p.x, s.y - p.y) < PIRATE.turretR) { hit += PIRATE.turretDps * dt; s.shotP = p.id; if (!by) by = g.P(s.owner); }
+        for (const s of g.structs) if (s.kind === 'turret' && s.built && Math.hypot(s.x - p.x, s.y - p.y) < PIRATE.turretR * LEVEL.range[(s.lv ?? 1) - 1]) { hit += PIRATE.turretDps * gainOf(s) * dt; s.shotP = p.id; if (!by) by = g.P(s.owner); }
+        for (const s of g.structs) if (s.kind === 'grid' && s.built && g.bld.upOn('grid', s.on, s.team) === s && Math.hypot(s.x - p.x, s.y - p.y) < PIRATE.turretR * LEVEL.range[(s.lv ?? 1) - 1]) { hit += PIRATE.turretDps * gainOf(s) * dt; s.shotP = p.id; if (!by) by = g.P(s.owner); }   // a planet's defence grid (planets.md)
         for (const s of g.structs) if (s.kind === 'bastion' && s.built && Math.hypot(s.x - p.x, s.y - p.y) < PIRATE.bastionR) { hit += PIRATE.bastionDps * dt; s.shotP = p.id; if (!by) by = g.P(s.owner); }   // the core's ancient guns
         p.hp -= hit; p.hit = hit > 0;
         if (p.hp <= 0) { down(p, by); continue; }
@@ -115,7 +118,8 @@ export function createPirates(g, { R, rand, newId, ev, TYPES, RULES, play = null
         if (d > PIRATE.reach * 0.85) step(p, o.x, o.y, v);
         else { const ux = (p.x - o.x) / (d || 1), uy = (p.y - o.y) / (d || 1), w = p.id % 2 ? 0.5 : -0.5, rr = PIRATE.reach * (p.id % 2 ? 0.8 : 0.6); step(p, o.x + (ux - uy * w) * rr, o.y + (uy + ux * w) * rr, v * 0.4); }   // circle it as they shoot
         if (d < PIRATE.reach) {
-          o.hp = (o.hp ?? PIRATE.haulerHp) - PIRATE.dps * dt; p.firing = o.id;
+          const shield = o.kind === 'network' && (g.bld.upOn('grid', o.on, o.team)?.lv ?? 1) >= 2 ? 2 / 3 : 1;   // a level 2 defence grid: a third less (planets.md)
+          o.hp = (o.hp ?? PIRATE.haulerHp) - PIRATE.dps * shield * dt; p.firing = o.id;
           if (o.hp <= 0) { lose(o); p.prey = null; p.firing = null; }
         } else p.firing = null;
       }

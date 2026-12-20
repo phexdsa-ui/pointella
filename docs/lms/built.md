@@ -1,9 +1,9 @@
-# Last Man Standing: the 🏗 page, what your team built (draft)
+# Last Man Standing: the 🏗 page, what your team built
 
 **Status: a plan for Phex to check. Nothing here is built yet.** Rules are
 marked **Phex** (Phex's words) or **choice** (made while drafting).
 
-Mock (fourth version): [Built across the galaxy](https://claude.ai/artifact/CYpT1i6tupE4ZR6qi83yRU)
+Mock (fifth version): [Built across the galaxy](https://claude.ai/artifact/CYpT1i6tupE4ZR6qi83yRU)
 (picture: [../mocks/lms/built-overview.jpg](../mocks/lms/built-overview.jpg)).
 The 3D dot models are in the mock's `models.js`.
 
@@ -42,9 +42,21 @@ live in its **sideboard**. So (the icons are **choices**):
   arcs, damage burst, energy bolt, command flag, logistics box, reach
   circle, pick, store, drop, clock, gate, eye, people, lanes, alert, info).
   Names of systems stay (they are what you pick by).
-- **The sideboard** (ⓘ on a structure): its name, what it does, where it
-  stands, who built it and when, each stat with its word, and what each
-  action costs or does. **On its side** it stays open on the right, beside
+- **The sideboard** (ⓘ on a structure): its name, one short line on what it
+  does, each stat with its word, and what each action costs or does.
+- **Where it stands is a picture, not a sentence** (**Phex**: "keep the where
+  we are info in a nice visual, dont add such bloated texts"): a small map of
+  the system (its sun or suns, the orbits, the structure's orbit lit in
+  blue, the planet and moon it sits by, the structure blinking in your
+  team's ring, raiders as rose dots) and beside it icon lines: star and
+  system name (⌂ for home), orbit number, who built it (you or a teammate)
+  with how long ago, raiders on it.
+- **Resources are coloured icons** (**Phex**: "iconize and colorize texts
+  like ore. can be dual (icon + text) if its in a textual detail
+  description"): ore an amber rock, energy a coral bolt, gas a lilac drop,
+  antimatter a rose drop (the game's resource colours, `RES_COLOUR`). On keys
+  and rows: the icon and the number in that colour. In the sideboard: icon,
+  number and word, all in that colour ("24 ore"). **On its side** it stays open on the right, beside
   the model. **Upright it is the bottom half** (**Phex**): the model moves to
   the top half, the words fill the bottom, the keys stay at the foot; drag
   it down or tap ⓘ to shut it.
@@ -126,9 +138,10 @@ page uses no pills (all **choices** in the mock, for Phex to see):
   "+40 ore"). The main action is filled in the face's blue and glows; Take
   down has a red rim. 62 px high in the action row, 42 px with the icon
   beside the word elsewhere.
-- This goes against brand.md's "everything you tap is round" for this page;
-  if Phex wants it for the whole game, brand.md and ui-patterns.md get a
-  tab and a key shape (**open**).
+- **Phex**: "and yes in brand". Tabs and keys are now brand-wide shapes:
+  [brand.md](../brand.md) (principle 2, Components) and
+  [ui-patterns.md](../ui-patterns.md) (shapes 6 and 7). Their icons come
+  from the one list, [icons.md](../icons.md).
 
 ## Watch live
 
@@ -192,10 +205,116 @@ page's big model turns live; the rows show still pictures drawn once
   your team's; watch-only seats refuse commands.
 - 🏗 is a HUD part: a line in `HUD_PARTS` and `tests/test-lms-hud.html`.
 
-## Still open for Phex
+## Answered
 
-1. May you take down a teammate's structure? (The draft: only your own.)
-2. Tabs and keys for this page only, or for the whole game (brand.md)?
+- Take down: **Phex**: "own structure can be taken down yes". Only the one
+  who built it sees the Take down key; on a teammate's structure it is not
+  shown.
+- Tabs and keys: **Phex**: "yes in brand" (above).
+
+## Built: step 1 (Phex: "yes", 2026-12-19)
+
+- `games/lms/struct-art.js`: the twelve models of the mock (`structModel`,
+  `drawStruct`); the team ring takes your team's colour.
+- `games/lms/built-view.js`: the page for **the system you are in** (offline
+  and online alike, from `g.structs`), opened by **🏗** (`#cam-built`, a
+  camera disc, only in a chill world: it takes the place of the battle's
+  🎯). The system bar (its name, ⌂ in your home system, people of your team
+  in it), Mine / Team tabs with counts, built here and energy a second, the
+  small map (tap a mark), a row a kind (still model, ×count, two numbers,
+  a health bar each, ›). A structure's page: the model turning (drag to
+  turn), ‹ n/m ›, its numbers (`statsOf`), ⓘ the sideboard, and **Show on
+  map** (the page shuts, the camera on it).
+- **Choices** while building, for Phex to confirm: while the page is open
+  the fleets, skills and the map's drawing pause on screen (the game goes on,
+  as under the galaxy map; the minimap stays); the small map shows the
+  whole system; the rows' pictures are drawn once, the page's own model
+  turns; "being hit" is a structure losing health, seen on this phone (a
+  rose glow for 3 s); when it was built is not shown yet (the game keeps no
+  time for it: step 2 adds it with the rules).
+- Test: `tests/test-lms-built.html`.
+
+## Built: step 2, the actions
+
+- Three new rules commands (`COMMANDS` in `sync.js`, so online they go to
+  the server like a build; `RULES_VERSION` 21):
+  - **Repair** (`g.repair`, `build.js`): a hurt structure of your team
+    mends over 20 s; it costs up to half its build cost, by the damage
+    (`REPAIR` in `build.js`: half the cost for a structure at 0 health, a
+    quarter at half). A teammate may mend yours; a station is paid from the
+    team bank, the rest by who taps. One repair at a time. The health bar is
+    lilac while it mends.
+  - **Defend** (`g.defend`): your fleets at home fly to it. The key shows
+    how many are home.
+  - **Take down** (`g.takeDown`): only who built it (Phex), half its cost
+    back to who paid, its convoy and drone go too; ancient ones stay.
+- **Upgrade**: came with structure levels, see [levels.md](levels.md) (a
+  ⬆ key between Defend and Take down, rules version 24).
+- Structures now keep when they were built (`since`); the sideboard says
+  how long ago.
+- **Choices** while building, for Phex to confirm: the repair numbers above
+  (20 s, half the cost at most), Take down needs **two taps** (the first
+  turns the key red and the hint asks again, for 4 s), Defend sends every
+  fleet at home, the chat says who mended or took down what.
+- Tests: `tests/test-lms-built-actions.html` (the rules),
+  `tests/test-lms-built.html` (the keys with touches).
+
+## Built: step 3, your team's other systems
+
+- Online in the galaxy the bar (star, name, ⌂, people) is a key with ⋯: it
+  opens the **sheet of your team's systems** with something built. Tabs
+  with counts: All, Needs you (under attack or hurt), Where you built; a
+  search by name. Each row: a dot in its zone's colour, the name, ◉ where you
+  are, ⌂ your home, then icons and numbers: under attack (rose), hurt,
+  people of your team there, built there, yours.
+- A tap on one shows it like the system you are in (rows, small map with
+  its orbits, Mine / Team, a structure's page with its turning model and
+  sideboard), with **Jump** and **back to where you are** under the tabs.
+  There only Jump: Repair, Defend and Take down are commands of the system
+  you are in (**choice**).
+- The server: a new message `built` (`server/lms/galaxy.js builtOf`, asked
+  by `net.built(sys)`): the team's systems from awake matches and sleeping
+  records, the ones that need you first, and the picked one's structures
+  (never another team's). Asked when 🏗 opens and every 5 s while the
+  sheet or another system is shown (**choice**). Under attack: a structure
+  that lost health in the last 10 s (**choice**), seen by the server when
+  it is asked (no message of its own pushed yet).
+- **Mine across systems**: the server keeps who built each structure (the
+  build command's token, `gx.builders`, kept in the galaxy's copies), as a
+  seat's number changes when a system sleeps and wakes again.
+  When a system wakes again, each person gets back the seat that built
+  their structures there (`gx.seatFor`), and no newcomer takes a seat whose
+  structures someone else built while another is free, so Mine and Take
+  down in the system you are in stay right.
+- Offline (your own chill world) the bar is not a key: there is only the
+  one system.
+- `VERSION` second number 14 (a new message).
+- Tests: `tests/test-lms-built-online.html` (the page with the real server
+  code behind a made-up WebSocket), `server/test/galaxy.test.js`.
+
+## Built: step 4, Watch
+
+- **👁 Watch** is the main key under another system's tabs and on its
+  structures' pages (Jump beside it). A tap: the server sends that system's
+  game (`watch`, then its ticks as `wtick`; `server/lms/match.js`
+  `m.watch`), `net.js` keeps a copy following it (`net.watched`,
+  `net.stepWatch`), and `games/lms/watch-view.js` draws it over the map with
+  the map's own drawing, the camera on the structure. A bar under the
+  avatar: 👁, its name, a blinking online dot, ✕. Drag to look around, the
+  wheel zooms.
+- You don't move: no seat there, your mothership and your own system go on
+  (its commands and chat stay yours). The minimap shows the watched
+  system and the box of what you look at. ✕, 🏗 or 🌌 take you back;
+  a jump ends it.
+- **Choices** while building, for Phex to confirm: only a system where your
+  team has built something can be watched; a sleeping one wakes for it and
+  stays awake while watched (it counts toward the 24 awake); it is drawn as
+  one of your team's seats there (your team's colours); no pill: a bar
+  with ✕ (Phex: no pills); no tap on its fleets or structures yet.
+- `VERSION` second number 15 (new messages).
+- Tests: `tests/test-lms-built-online.html` (Watch section),
+  `server/test/galaxy.test.js` (the server's side, the copy stays the same
+  game).
 
 ## Building it (when Phex says go)
 

@@ -15,13 +15,13 @@
 
 import { BRAND } from '../../ui/brand.js';
 import { TEAMS } from './rules.js';
-import { STRUCT, STRUCT_IDS } from './build.js';
+import { STRUCT, STRUCT_IDS, kOf } from './build.js';
 import { RES_COLOUR } from './eco-view.js';
+import { ti, res } from './icons.js';
 
 const C = BRAND.color;
 const TAU = Math.PI * 2;
-export const KIND_COLOUR = Object.freeze({ station: C['mood-sky'], solar: C['mood-amber'], reactor: C['mood-coral'], turret: C['mood-rose'] ?? C['mood-coral'], drill: C['mood-amber'], portal: C['mood-lilac'], shipyard: C['mood-mint'], anchor: C['mood-sky'], gateway: C['mood-lilac'], forge: C['mood-rose'] ?? C['mood-coral'], beacon: C['mood-amber'], bastion: C['mood-mint'] });
-export const KIND_MARK = Object.freeze({ station: '◉', solar: '☀', reactor: '⚛', turret: '✦', drill: '⛏', portal: '◎', shipyard: '⚓', anchor: '⚑', gateway: '⛩', forge: '⚒', beacon: '✺', bastion: '⛨' });
+export const KIND_COLOUR = Object.freeze({ station: C['mood-sky'], solar: C['mood-amber'], reactor: C['mood-coral'], turret: C['mood-rose'] ?? C['mood-coral'], drill: C['mood-amber'], portal: C['mood-lilac'], shipyard: C['mood-mint'], anchor: C['mood-sky'], gateway: C['mood-lilac'], forge: C['mood-rose'] ?? C['mood-coral'], beacon: C['mood-amber'], bastion: C['mood-mint'], network: C.dot, rig: C['mood-amber'], dock: C['mood-sky'], grid: C['mood-rose'] ?? C['mood-coral'] });
 const dotP = (g, x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); };
 const teamCol = (t) => TEAMS[t]?.color ?? C.dot;
 
@@ -36,8 +36,18 @@ export function drawStructs(g, game, v) {
       g.fillStyle = 'rgba(159,176,212,0.5)'; g.beginPath(); dotP(g, x + Math.cos(a) * rr, y + Math.sin(a) * rr, Math.max(1, r * 0.06)); g.fill(); }
     g.fillStyle = KIND_COLOUR[ru.kind]; g.globalAlpha = 0.35 + 0.15 * Math.sin(t * 1.5); g.beginPath(); dotP(g, x, y, Math.max(2, r * 0.22)); g.fill(); g.globalAlpha = 1;
   }
+  // a suppression network's cage (docs/lms/planets.md): a turning ring of blue dots round its planet, sparks along
+  // the link to the pylons; dark (no power): dim and still
   for (const s of game.structs ?? []) {
-    const K = STRUCT[s.kind], [x, y] = S(s.x, s.y), r = Math.max(5, K.r * z);
+    if (s.kind !== 'network' || !s.built || s.on == null || !game.sys) continue;
+    const o = game.sys.bodies[s.on], q = game.sys.at(s.on), [px, py] = S(q.x, q.y), [x, y] = S(s.x, s.y), rr = Math.max(10, o.r * z * 1.25), n = 36, lit = !s.dark;
+    g.fillStyle = lit ? C.dot : C['ink-muted'];
+    for (let i = 0; i < n; i++) { const a = i / n * TAU + (lit ? t * 0.4 : 0); g.globalAlpha = lit ? 0.5 + 0.5 * Math.max(0, Math.sin(a * 3 - t * 4)) : 0.35; g.beginPath(); dotP(g, px + Math.cos(a) * rr, py + Math.sin(a) * rr, Math.max(1, rr * 0.025)); g.fill(); }
+    if (lit) for (let i = 0; i < 5; i++) { const k = (t * 1.5 + i / 5) % 1; g.globalAlpha = 0.8; g.beginPath(); dotP(g, x + (px - x) * k, y + (py - y) * k, Math.max(1, 3 * z)); g.fill(); }
+    g.globalAlpha = 1;
+  }
+  for (const s of game.structs ?? []) {
+    const K = kOf(s), [x, y] = S(s.x, s.y), r = Math.max(5, K.r * z);
     if (x < -r - 40 || y < -r - 40 || x > W + r + 40 || y > H + r + 40) continue;
     const kc = KIND_COLOUR[s.kind], tc = teamCol(s.team);
     if (!s.built) {   // a site: a dotted outline, its dots chasing round while the convoy comes
@@ -66,7 +76,7 @@ export function drawStructs(g, game, v) {
     g.fillStyle = kc; g.beginPath(); dotP(g, x, y, Math.max(1.5, r * 0.2)); g.fill();
     if (s.kind === 'drill' && s.store > 0) {   // what it dug, as an arc of dots
       const m = 10;
-      for (let i = 0; i < m * Math.min(1, s.store / STRUCT.drill.store); i++) { const a = -Math.PI / 2 + i / m * Math.PI; g.fillStyle = RES_COLOUR.ore; g.beginPath(); dotP(g, x + Math.cos(a) * r * 1.3, y + Math.sin(a) * r * 1.3, Math.max(1, r * 0.06)); g.fill(); }
+      for (let i = 0; i < m * Math.min(1, s.store / K.store); i++) { const a = -Math.PI / 2 + i / m * Math.PI; g.fillStyle = RES_COLOUR.ore; g.beginPath(); dotP(g, x + Math.cos(a) * r * 1.3, y + Math.sin(a) * r * 1.3, Math.max(1, r * 0.06)); g.fill(); }
     }
     if ((s.kind === 'turret' || s.kind === 'bastion') && s.shot != null) {   // firing at a monster: a line of dots
       const m = game.M?.(s.shot);
@@ -84,6 +94,12 @@ export function drawStructs(g, game, v) {
     if (s.hp < K.hp) {   // hurt: an arc of dots for what is left
       const m = 12, left = Math.max(0, s.hp / K.hp);
       for (let i = 0; i < m; i++) { const a = Math.PI * 0.75 + i / (m - 1) * Math.PI * 1.5; g.fillStyle = i / (m - 1) <= left ? C['mood-mint'] : 'rgba(255,79,163,0.7)'; g.beginPath(); dotP(g, x + Math.cos(a) * r * 1.25, y + Math.sin(a) * r * 1.25, Math.max(1, r * 0.05)); g.fill(); }
+    }
+    const lv = s.lv ?? 1, nl = s.up ?? lv;
+    if (s.built && nl > 1) {   // its level: amber dots over it (levels.md), the one on its way blinking
+      const d = Math.max(1.5, r * 0.09), y0 = y - r * 1.45;
+      for (let i = 0; i < nl; i++) { g.globalAlpha = i < lv ? 1 : 0.3 + 0.5 * (0.5 + 0.5 * Math.sin(t * 6)); g.fillStyle = C['mood-amber']; g.beginPath(); dotP(g, x + (i - (nl - 1) / 2) * d * 3, y0, d); g.fill(); }
+      g.globalAlpha = 1;
     }
   }
 }
@@ -163,11 +179,11 @@ export function drawPlan(g, game, v, plan) {
   return true;
 }
 
-const costText = (c) => Object.entries(c).map(([k, n]) => `<i style="color:${RES_COLOUR[k]}">●</i>${n}`).join(' ');
+const costText = (c) => Object.entries(c).map(([k, n]) => res(k, n)).join(' ');
 // gate: the system's gate (g.gate): a kind that needs one shows only there
 export function buildPills(p, bank, gate = null, ruins = []) {
-  return STRUCT_IDS.filter((k) => (!STRUCT[k].gate || STRUCT[k].gate === gate) && (!STRUCT[k].ruin || ruins.some((r) => r.kind === k))).map((k) => {
+  return STRUCT_IDS.filter((k) => !STRUCT[k].planet && (!STRUCT[k].gate || STRUCT[k].gate === gate) && (!STRUCT[k].ruin || ruins.some((r) => r.kind === k))).map((k) => {
     const K = STRUCT[k], from = K.one ? bank : p, can = Object.entries(K.cost).every(([r, n]) => (from[r] ?? 0) >= n);
-    return `<button class="pt-chip bk${can ? '' : ' short'}" data-kind="${k}" title="${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}"><b style="color:${KIND_COLOUR[k]}">${KIND_MARK[k]}</b> ${K.name} <small>${costText(K.cost)}</small></button>`;
+    return `<button class="pt-chip bk${can ? '' : ' short'}" data-kind="${k}" title="${K.name}: ${K.about}${K.one ? ' (the team bank pays)' : ''}">${ti(`st-${k}`)} ${K.name} <small>${costText(K.cost)}</small></button>`;
   }).join('');
 }

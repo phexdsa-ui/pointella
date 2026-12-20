@@ -1,0 +1,122 @@
+// Last Man Standing: the planet card (docs/lms/planets.md; Phex: "in general i wish to be able to
+// select the planet"). A tap on a planet or moon with no fleet selected selects it: a turning ring of
+// dots round it on the map (drawSelected) and this card. Step 1: what it is, its guard, its deposits,
+// and two keys: Fight the guard, Mine (your fleets at home go). Step 2: who holds it, its suppression network
+// (health, power), and Build network once its guard is beaten (the team bank pays: Phex).
+//
+//   const pc = createPlanetCard({ before, game, me, onAct, onClose })   onAct(act, k) -> { ok, why, ... }; onClose: ✕
+//   pc.open(k) / pc.close() / pc.isOpen / pc.k / pc.tick()     tick: a few times a second while open
+//   bodyAt(g, x, y, slack)                                     the planet or moon at a map spot (or -1)
+//   drawSelected(ctx, g, k, S, z, t)                           the ring of dots round body k
+//   cardOf(g, k, me)                                           what the card shows (for tests)
+import { BRAND } from '../../ui/brand.js';
+import { MONSTERS, TEAMS } from './rules.js';
+import { STRUCT, PLANET_UP, upCost, levels } from './build.js';
+import { dotIcons, ti, res } from './icons.js';
+
+const C = BRAND.color, TAU = Math.PI * 2;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+// the body colours of the map (looks), for the card's orb
+const LOOK = { coral: C['mood-coral'], mint: C['mood-mint'], sky: C['mood-sky'], amber: C['mood-amber'], lilac: C['mood-lilac'], rose: C['mood-rose'], ink: C['ink-muted'] };
+
+// the planet or moon under a spot: the nearest whose disc (plus slack) holds it; the sun, the comet
+// and belt rocks are not selectable (choice)
+export function bodyAt(g, x, y, slack = 0) {
+  const sys = g.sys; if (!sys) return -1;
+  let best = -1, bd = Infinity;
+  sys.bodies.forEach((o, k) => {
+    if (o.kind !== 'planet' && o.kind !== 'moon') return;
+    const p = sys.at(k), d = Math.hypot(p.x - x, p.y - y);
+    if (d < o.r + slack && d - o.r < bd) { bd = d - o.r; best = k; }
+  });
+  return best;
+}
+
+// what the card shows: name, kind, its guard, its deposits, what you can do
+export function cardOf(g, k, me) {
+  const o = g.sys?.bodies[k]; if (!o) return null;
+  const m = g.monsters.find((q) => q.on === k);
+  const guard = m ? { kind: m.kind, name: MONSTERS[m.kind]?.name ?? m.kind, alive: m.alive, f: m.alive ? Math.max(0, m.hp / g.monHp(m.kind, m)) : 0, back: m.alive ? 0 : Math.max(0, m.back - g.T), id: m.id } : null;
+  const deps = (g.deposits ?? []).filter((d) => d.on === k).map((d) => ({ id: d.id, kind: d.kind, amt: Math.floor(d.amt), max: d.max, rate: d.rate ?? 0 }));
+  const home = g.fleets.filter((f) => f.owner === me && f.state === 'home' && f.ships > 0).length;
+  const ns = (g.structs ?? []).find((s) => s.kind === 'network' && s.on === k);
+  const net = ns ? { id: ns.id, team: ns.team, built: !!ns.built, hp: ns.hp, max: STRUCT.network.hp, dark: !!ns.dark } : null;
+  const team = g.P(me)?.team, bank = g.banks?.[team];
+  const canNet = !!guard && !guard.alive && !net && !!g.bld;
+  const short = canNet ? Object.entries(STRUCT.network.cost).filter(([r, n]) => (bank?.[r] ?? 0) < n).map(([r]) => r) : [];
+  // the planet upgrades (step 3): on a planet your team holds, each built or not, its level, what the next costs
+  const ups = net?.built && net.team === team ? PLANET_UP.map((kind) => {
+    const s = (g.structs ?? []).find((q) => q.kind === kind && q.on === k);
+    const cost = !s ? STRUCT[kind].cost : s.built && !s.up ? upCost(kind, s.lv ?? 1) : null;
+    return { kind, id: s?.id ?? null, built: !!s?.built, lv: s?.lv ?? (s ? 1 : 0), up: s?.up ?? null, wait: !!s && (!s.built || !!s.up), top: !!s && (s.lv ?? 1) >= levels(kind), cost, short: cost ? Object.entries(cost).filter(([r, n]) => (bank?.[r] ?? 0) < n).map(([r]) => r) : [] };
+  }) : [];
+  return { k, name: o.name, kind: o.kind, look: o.look, guard, deps, home, net, held: net?.built ? net.team : null, mine: net?.team === team, canNet, short, ups };
+}
+
+export function drawSelected(ctx, g, k, S, z, t) {
+  const o = g.sys?.bodies[k]; if (!o) return;
+  const p = g.sys.at(k), [x, y] = S(p.x, p.y), r = Math.max(14, o.r * z) + 12, n = 28;
+  ctx.save(); ctx.fillStyle = C.dot; ctx.shadowColor = C.dot; ctx.shadowBlur = 8;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * TAU + t * 0.6, big = i % 7 === 0;
+    ctx.globalAlpha = big ? 1 : 0.55; ctx.beginPath(); ctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, big ? 3 : 1.8, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function createPlanetCard({ before, game, me, onAct = () => ({ ok: false }), onClose = () => {}, doc = document }) {
+  const el = doc.createElement('div'); el.id = 'planet'; el.className = 'pt-panel'; el.hidden = true;
+  el.innerHTML = `<div class="pc-top"><i class="pc-orb"></i><b class="pc-name"></b><span class="pc-kind"></span><button class="pt-key pc-close" data-ic="close" title="Close" aria-label="Close"></button></div>
+    <div class="pc-guard"></div>
+    <div class="pc-held"></div>
+    <div class="pc-deps"></div>
+    <div class="pc-ups"></div>
+    <div class="pc-keys"><button class="pt-key main pc-act" data-act="fight" data-ic="attack" title="Fight the guard: your fleets at home go" aria-label="Fight the guard"><span></span></button><button class="pt-key pc-act" data-act="mine" data-ic="dig" title="Mine here: your fleets at home go" aria-label="Mine"><span></span></button><button class="pt-key main pc-act" data-act="network" data-ic="build" title="Build a suppression network: the team bank pays; its convoy must land before the guard wakes" aria-label="Build network"><span></span></button></div>`;
+  before.parentNode.insertBefore(el, before);
+  dotIcons(el);
+  const $ = (s) => el.querySelector(s), g = () => game(), ME = () => me();
+  const put = (n, html) => { if (n.dataset.html !== html) { n.dataset.html = html; n.innerHTML = html; dotIcons(n); } };
+  let k = -1;
+
+  function fill() {
+    const c = cardOf(g(), k, ME()); if (!c) { api.close(); return; }
+    $('.pc-orb').style.setProperty('--c', LOOK[c.look] ?? C.dot);
+    $('.pc-name').textContent = c.name;
+    put($('.pc-kind'), ti('planet'));
+    $('.pc-kind').title = c.kind === 'moon' ? 'Moon' : 'Planet';
+    const gd = c.guard;
+    put($('.pc-guard'), !gd ? `<span class="pc-free" title="No guard">${ti('monster')}${ti('ok')}</span>`
+      : gd.alive ? `<span title="${esc(gd.name)} guards it">${ti('monster')}<b>${esc(gd.name)}</b></span><i class="pc-hp" style="--f:${Math.max(0.06, gd.f).toFixed(2)}" title="${Math.round(gd.f * 100)}% health"></i>`
+        : `<span title="${esc(gd.name)} is beaten">${ti('monster')}<b>${esc(gd.name)}</b></span><span class="pc-back" title="Back in">${ti('time')}<b>${mmss(gd.back)}</b></span>`);
+    put($('.pc-deps'), c.deps.length ? c.deps.map((d) => `<span class="pc-dep" title="${d.kind}: ${d.amt} of ${d.max}">${res(d.kind, `${d.amt}/${d.max}`)}</span>`).join('') : `<span class="pc-none" title="Nothing to mine">${ti('dig')}0</span>`);
+    const nt = c.net, tc = nt ? TEAMS[nt.team]?.color ?? C.dot : null;
+    put($('.pc-held'), !nt ? '' : `<span class="pc-net${nt.dark ? ' dark' : ''}" title="${nt.built ? `Held by ${c.mine ? 'your team' : 'another team'}: its suppression network${nt.dark ? ' has no power' : ''}` : 'A suppression network on its way'}">${ti(c.mine ? 'team' : 'danger')}<i class="pc-team" style="--c:${tc}"></i>${nt.built ? `${ti('health')}<b>${Math.ceil(nt.hp)}/${nt.max}</b>${nt.dark ? ti('alert') : res('energy', `−${STRUCT.network.power}/s`)}` : ti('wait')}</span>`);
+    $('.pc-held').hidden = !nt;
+    const UPI = { rig: 'dig', dock: 'logistics', grid: 'defend' };
+    put($('.pc-ups'), c.ups.map((u) => `<button class="pt-key pc-up${u.wait ? ' busy' : ''}" data-kind="${u.kind}" data-ic="${UPI[u.kind]}" ${u.wait || u.top || u.short.length ? 'disabled' : ''} title="${esc(STRUCT[u.kind].name)}: ${esc(STRUCT[u.kind].about)}${u.short.length ? ` (the team bank needs more ${u.short.join(', ')})` : ''}" aria-label="${esc(STRUCT[u.kind].name)}"><b>${u.lv ? `${u.lv}/3` : '+'}</b><span>${u.wait ? ti('wait') : u.cost ? Object.entries(u.cost).slice(0, 2).map(([r, n]) => res(r, n)).join('') : ti('ok')}</span></button>`).join(''));
+    $('.pc-ups').hidden = !c.ups.length;
+    const [fight, mine, netk] = el.querySelectorAll('.pc-act');
+    netk.hidden = !c.canNet;
+    put(netk.querySelector('span'), Object.entries(STRUCT.network.cost).slice(0, 2).map(([r, n]) => res(r, n)).join(''));
+    netk.disabled = c.short.length > 0; netk.title = c.short.length ? `Build network: the team bank needs more ${c.short.join(', ')}` : 'Build a suppression network: the team bank pays; its convoy must land before the guard wakes';
+    fight.hidden = !gd?.alive;
+    put(fight.querySelector('span'), `${c.home}`); fight.disabled = !c.home;
+    mine.hidden = !c.deps.some((d) => d.amt > 0);
+    put(mine.querySelector('span'), `${c.home}`); mine.disabled = !c.home;
+  }
+
+  const api = {
+    get isOpen() { return !el.hidden; },
+    get k() { return k; },
+    open(n) { k = n; el.hidden = false; doc.body.dataset.planet = ''; fill(); },
+    close() { k = -1; el.hidden = true; delete doc.body.dataset.planet; },
+    tick() { if (!el.hidden) fill(); },
+    el,
+  };
+  $('.pc-close').addEventListener('click', () => { api.close(); onClose(); });
+  for (const b of el.querySelectorAll('.pc-act')) b.addEventListener('click', () => { if (k >= 0) { onAct(b.dataset.act, k); fill(); } });
+  // a planet upgrade: build it, or its next level (step 3)
+  $('.pc-ups').addEventListener('click', (e) => { const b = e.target.closest('.pc-up'); if (!b || b.disabled || k < 0) return; onAct('up', k, b.dataset.kind); fill(); });
+  return api;
+}

@@ -16,8 +16,15 @@ export const ZONE_PLAY = Object.freeze({
   rim: Object.freeze({ monHp: 1, monDps: 1, monN: 1, pirates: 0, raidN: 0, deposits: {} }),
   outer: Object.freeze({ monHp: 1, monDps: 1, monN: 1, pirates: 1, raidN: 0, deposits: {} }),
   inner: Object.freeze({ monHp: 1.5, monDps: 1.5, monN: 1, pirates: 2, raidN: 0, deposits: { crystal: 2 } }),
+  // each team's wilds: the same dangers as a battle zone, less to gain (Phex: "but less rewarding"; choice: 1 crystal, no prizes)
+  wild: Object.freeze({ monHp: 1.5, monDps: 1.5, monN: 1, pirates: 2, raidN: 0, deposits: { crystal: 1 } }),
   core: Object.freeze({ monHp: 2, monDps: 2, monN: 1.25, pirates: 2, raidN: 1, deposits: { crystal: 2, antimatter: 2 } }),
 });
+
+// a team's Aerie (galaxy.js, layout 5): a calm place behind home for the stations to come; no monsters, no pirates,
+// no rare deposits (choice: nothing to fight there, the Merc dock is why you go). The Wing hall places and the own-hall
+// system (layout 6, docs/lms/wings.md step 3) play the same: halls are for showing, not for fighting (choice)
+export const AERIE_PLAY = Object.freeze({ monHp: 1, monDps: 1, monN: 0, pirates: 0, raidN: 0, deposits: {} });
 
 // the specials (about 1 in 10 systems) in play (choice: what each does)
 export const SPECIAL_PLAY = Object.freeze({
@@ -33,6 +40,9 @@ export const SPECIAL_PLAY = Object.freeze({
 export function dangerOf(s) {
   const p = playOf(s); if (!p) return '';
   const out = [];
+  if (s.aerie != null) return 'calm: no monsters, no pirates · the Merc dock';
+  if (s.hall != null) return `calm: no monsters, no pirates · Wing hall place ${s.hall}`;
+  if (s.own != null) return 'calm: no monsters, no pirates · your Wing\'s own hall';
   if (!p.pirates) out.push('safe: no pirates');
   if (p.monHp > 1) out.push(`monsters ${p.monHp}x`);
   if (p.monN > 1) out.push(`${Math.round(p.monN * 100 - 100)}% more monsters`);
@@ -44,7 +54,7 @@ export function dangerOf(s) {
 
 export function playOf(s) {
   if (!s) return null;
-  const z = ZONE_PLAY[s.zone] ?? ZONE_PLAY.outer, sp = s.special ? SPECIAL_PLAY[s.special] : null;
+  const z = s.aerie != null || s.hall != null || s.own != null ? AERIE_PLAY : ZONE_PLAY[s.zone] ?? ZONE_PLAY.outer, sp = s.special ? SPECIAL_PLAY[s.special] : null;
   const play = { zone: s.zone, special: s.special ?? null, monHp: z.monHp, monDps: z.monDps, monN: z.monN, pirates: z.pirates, raidN: z.raidN, deposits: { ...z.deposits } };
   if (sp) {
     if (sp.monN) play.monN *= sp.monN;

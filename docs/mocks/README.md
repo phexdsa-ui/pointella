@@ -12,6 +12,10 @@ scaled down JPEGs of the originals.
   brand on the floater ring and a game's start card.
 - [start-page-restyled.jpg](brand/start-page-restyled.jpg): the start page
   in the brand.
+- [icon-list.jpg](brand/icon-list.jpg): the one icon list (draft, 116
+  coloured dot icons of the game, the redrawn ones marked, icons in text and
+  tabs) behind
+  [../icons.md](../icons.md).
 
 ## Rings
 
@@ -89,13 +93,37 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   [galaxy-guards-swarm.jpg](lms/galaxy-guards-swarm.jpg): the vault's guards
   and swarms (Phex: "yes all"). As built (step 1):
   [galaxy-live.jpg](lms/galaxy-live.jpg) ([../lms/galaxy.md](../lms/galaxy.md)).
-- [built-overview.jpg](lms/built-overview.jpg): draft of the 🏗 page (fourth
-  mock): icons and numbers only, a sideboard for words (bottom half upright), Mine / Team tabs, keys with dot icons, 3D dot models of all twelve
+- [built-overview.jpg](lms/built-overview.jpg): draft of the 🏗 page (fifth
+  mock): icons and numbers only, coloured resource icons, a where-map, a sideboard for words (bottom half upright), Mine / Team tabs, keys with dot icons, 3D dot models of all twelve
   structures, actions, Watch and Jump
   ([../lms/built.md](../lms/built.md)); live mock:
   [Built across the galaxy](https://claude.ai/artifact/CYpT1i6tupE4ZR6qi83yRU).
 - [profile.jpg](lms/profile.jpg): 👤's card in the chill world, your name
   and the link to share ([../lms/rules.md](../lms/rules.md#chill-mode)). ([../lms/economy.md](../lms/economy.md)).
+- [rift-breach.jpg](lms/rift-breach.jpg): plan of the Rift Breach mode: the
+  mirrored map with lanes, anchors and the rift, a phone in play with the
+  front strip, anchor and HQ states, builds, the Setup tab
+  ([../lms/rift-breach.md](../lms/rift-breach.md)). Not built yet.
+  [rift-breach-maps.jpg](lms/rift-breach-maps.jpg): four drawn maps (forks as a shared anchor between two lanes), the HQ
+  section, a fork and the rift close up, three battles (bridge, teleport,
+  breach). [rift-breach-models.jpg](lms/rift-breach-models.jpg): the map's
+  objects as 3D dot models like the structures: the anchor at levels 0 to 3,
+  the HQ shielded and breached, a bridge, a teleport wormhole.
+  [rift-breach-view.jpg](lms/rift-breach-view.jpg): the built view (step 2),
+  from the game's own canvas after a bot run: the band for Mint, the same
+  for Rose (mirrored), a bridge fight close up, a jump with its wormholes.
+- [wings.jpg](lms/wings.jpg): plan of Wings: five different halls (heart,
+  frame, works, paint, sky), one hall over four tiers, the hall editor on a
+  landscape phone, trophies and crests, treasures opened and what falls out
+  ([../lms/wings.md](../lms/wings.md)). Not built yet.
+  [wings-map.jpg](lms/wings-map.jpg): Phex's sketch on the real galaxy:
+  the top 3 places by the way in, 12 behind the island, the Aerie and its
+  teleporter, your own hall below it.
+- [mercs.jpg](lms/mercs.jpg): plan of Mercs: the Merc dock on the Aerie,
+  renting a crew on a landscape phone (roster, rank, hours, price), the five
+  missions, a crew on a hunt with its contract band and tether, the merc disc
+  with three crews, ranks, rent and limits
+  ([../lms/mercs.md](../lms/mercs.md)). Not built.
 - [battles.jpg](lms/battles.jpg): battle animations (missiles, energy
   lances, hex shields, siege), each monster's attack, chill boss fights with
   phases and family, and who each monster calls (Phex: "fine do it").

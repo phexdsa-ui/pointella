@@ -40,7 +40,10 @@ import { installJump } from './travel.js';
 import { playOf } from './zones.js';
 import { gateOf, WARDEN } from './walls.js';
 import { ruinsOf } from './ancients.js';
+import { createWar, prizeBoost } from './war.js';
 import { planOf } from './system-plan.js';
+import { RIFT, riftMap, riftSize, riftPlayers, createRift } from './rift.js';
+import { createMercs } from './mercs.js';
 
 export const TYPES = Object.freeze({
   dart: Object.freeze({ id: 'dart', name: 'Darts', icon: '➶', speed: 150, atk: 1.0, hp: 3, value: 1, beats: 'lance',
@@ -84,7 +87,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 17;
+export const RULES_VERSION = 31;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -240,12 +243,17 @@ export function defaultPlayers(teamSize = RULES.teamSize) {
 }
 
 export function createGame(opts = {}) {
-  const list = opts.players ?? defaultPlayers(mapFor(opts.teamSize).teamSize);
+  // mode 'rift' (rift.js, docs/lms/rift-breach.md): two teams on a long band, anchors, HQs
+  const riftOn = opts.mode === 'rift';
+  const list = opts.players ?? (riftOn ? riftPlayers(opts.teamSize ?? 10) : defaultPlayers(mapFor(opts.teamSize).teamSize));
   // the map's size follows the biggest team
   const biggest = Math.max(1, ...[0, 1, 2, 3].map((t) => list.filter((p) => p.team === t).length));
-  const map = mapFor(opts.teamSize ?? Math.max(RULES.teamSize, biggest));
-  const R = map.R, S = map.s, AREA = S * S;
+  const map = riftOn ? { teamSize: Math.max(2, opts.teamSize ?? biggest), s: 1 } : mapFor(opts.teamSize ?? Math.max(RULES.teamSize, biggest));
   const rand = rng(opts.seed ?? 7);
+  // the rift's band, drawn from the seed; R then only frames it (the path grid is 2R square)
+  const rm = riftOn ? riftMap(rand, map.teamSize, opts.rift ?? {}) : null;
+  const R = rm ? Math.ceil(Math.max(rm.L, rm.W) / 2 + 400) : map.R;
+  const S = rm ? Math.sqrt(rm.L * rm.W / (Math.PI * RULES.mapR * RULES.mapR)) : map.s, AREA = S * S;
   // mode 'chill': one open world, no clock, no points, no fights between people, empty seats
   // (away) instead of bots; people take and leave seats any time (g.seat / g.unseat)
   const chill = opts.mode === 'chill';
@@ -255,8 +263,9 @@ export function createGame(opts = {}) {
   const sys = chill ? buildSystem(R, rand, galSys ? planOf(galSys) : null, galSys?.name ?? '') : null;
   // the galaxy: the system's zone and special change its world (zones.js); null: the plain chill world
   const play = chill && opts.galaxy ? playOf(opts.galaxy.gal.systems[opts.galaxy.here]) : null;
+  const plain = !sys && !rm;   // Battle's round map
   const g = {
-    R, teamSize: map.teamSize, gameS: chill ? Infinity : map.gameS, mode: chill ? 'chill' : 'battle',
+    R, teamSize: map.teamSize, gameS: chill ? Infinity : rm ? riftSize(map.teamSize).gameS : map.gameS, mode: chill ? 'chill' : rm ? 'rift' : 'battle',
     T: 0, over: null, phase: opts.setup ? 'setup' : 'play', events: [], helps: [], rand,
     play, players: [], fleets: [], battles: [], bonuses: [], rocks: [], zones: [], monsters: [], deposits: [], banks: [], structs: [], haulers: [], pirates: [], pirateAt: 0, sys, eco: null, bld: null, pir: null,
   };
@@ -292,7 +301,15 @@ export function createGame(opts = {}) {
     return true;
   };
   if (sys) ride(0);
-  for (let k = 0; k < (sys ? 0 : 8); k++) {   // four out between the teams, four nearer the middle
+  if (rm) {
+    // the rift's band: its edges, ridges, rift and islands are the rocks; a bonus pocket in a no-teleport ring each
+    for (const r of rm.rocks) g.rocks.push(r);
+    for (const q of rm.pockets) {
+      g.bonuses.push({ id: nextId++, x: q.x, y: q.y, kind: q.kind, team: false, active: true, back: 0 });
+      g.zones.push({ x: q.x, y: q.y, r: RULES.noTpR });
+    }
+  }
+  for (let k = 0; k < (plain ? 8 : 0); k++) {   // four out between the teams, four nearer the middle
     const a = k < 4 ? Math.PI / 4 + k * Math.PI / 2 : (k - 4) * Math.PI / 2, d = (k < 4 ? 2500 : 1400) * S;
     const x = Math.cos(a) * d, y = Math.sin(a) * d;
     g.bonuses.push({ id: nextId++, x, y, kind: kinds[k % 4], team: k >= 4, active: true, back: 0 });   // the inner four help the whole team
@@ -304,15 +321,15 @@ export function createGame(opts = {}) {
       g.rocks.push({ x: x + Math.cos(b) * 240, y: y + Math.sin(b) * 240, r: 72 + rand() * 14 });
     }
   }
-  if (!sys) g.bonuses.push({ id: nextId++, x: 0, y: 0, kind: 'ships', team: true, active: true, back: 0 });
-  if (!sys) g.zones.push({ x: 0, y: 0, r: RULES.noTpR });
-  for (let s = 0; s < (sys ? 0 : 6); s++) {
+  if (plain) g.bonuses.push({ id: nextId++, x: 0, y: 0, kind: 'ships', team: true, active: true, back: 0 });
+  if (plain) g.zones.push({ x: 0, y: 0, r: RULES.noTpR });
+  for (let s = 0; s < (plain ? 6 : 0); s++) {
     const b = s * Math.PI / 3 + 0.5;
     if (s === 1 || s === 4) continue;
     g.rocks.push({ x: Math.cos(b) * 250, y: Math.sin(b) * 250, r: 85 + rand() * 15 });
   }
   // a few loose rocks out in the open
-  for (let s = 0; s < (sys ? 0 : 12); s++) {
+  for (let s = 0; s < (plain ? 12 : 0); s++) {
     const b = s * Math.PI / 6 + rand() * 0.3, d = (2900 + rand() * 600) * S;
     g.rocks.push({ x: Math.cos(b) * d, y: Math.sin(b) * d, r: 60 + rand() * 40 });
   }
@@ -323,8 +340,12 @@ export function createGame(opts = {}) {
   function openSpot(rMin, rMax, ok = () => true) {
     let x = 0, y = 0;
     for (let k = 0; k < 600; k++) {
-      const a = rand() * Math.PI * 2, d = rMin + Math.sqrt(rand()) * (rMax - rMin);
-      x = Math.cos(a) * d; y = Math.sin(a) * d;
+      if (rm) {   // the rift: anywhere on the band between the HQ sections
+        x = (rand() - 0.5) * (rm.L - 2 * rm.hqLen); y = (rand() - 0.5) * (rm.W - 400);
+      } else {
+        const a = rand() * Math.PI * 2, d = rMin + Math.sqrt(rand()) * (rMax - rMin);
+        x = Math.cos(a) * d; y = Math.sin(a) * d;
+      }
       if (!zoneAt(x, y, 80) && !rockAt(x, y, 150) && !sys?.busy(x, y) && ok(x, y, k)) break;
     }
     return { x, y };
@@ -332,7 +353,7 @@ export function createGame(opts = {}) {
   g.openSpot = openSpot;
 
   // a bigger map: more bonuses in their rings (half of them team ones) and more loose rocks, for the same density
-  for (let k = 0, extra = sys ? 0 : Math.round(8 * (AREA - 1)); k < extra; k++) {
+  for (let k = 0, extra = plain ? Math.round(8 * (AREA - 1)) : 0; k < extra; k++) {
     const { x, y } = openSpot(900, R - 700, (px, py) => g.zones.every((z) => Math.hypot(z.x - px, z.y - py) > 1200));
     const a = rand() * Math.PI * 2;
     g.bonuses.push({ id: nextId++, x, y, kind: kinds[k % 4], team: k % 2 === 1, active: true, back: 0 });
@@ -344,13 +365,13 @@ export function createGame(opts = {}) {
       g.rocks.push({ x: x + Math.cos(b) * 240, y: y + Math.sin(b) * 240, r: 72 + rand() * 14 });
     }
   }
-  for (let k = 0, extra = sys ? 0 : Math.round(12 * (AREA - 1)); k < extra; k++) {
+  for (let k = 0, extra = plain ? Math.round(12 * (AREA - 1)) : 0; k < extra; k++) {
     const { x, y } = openSpot(1200, R - 300);
     g.rocks.push({ x, y, r: 60 + rand() * 40 });
   }
 
   // loose items: one-use skill charges and modifiers, out in the open
-  const LOOSE = chill ? ['fortify', 'fortify', 'mod'] : ['fortify', 'double', 'mod'];   // chill: no points, so no 2x
+  const LOOSE = chill || rm ? ['fortify', 'fortify', 'mod'] : ['fortify', 'double', 'mod'];   // chill: no points, the rift: no points race, so no 2x
   for (let k = 0, items = Math.max(6, Math.round(RULES.items * AREA)); k < items; k++) {
     const kind = LOOSE[k % 3];
     const at = openSpot(700, R - 300, (x, y) => g.bonuses.every((b) => Math.hypot(b.x - x, b.y - y) > 500));
@@ -362,6 +383,8 @@ export function createGame(opts = {}) {
   // "placement should be random and not together ... just not in the no
   // teleport areas").
   const spawns = [];
+  // the rift's rules (rift.js); its start spots are in each team's HQ section
+  g.rift = rm ? createRift(g, rm, { ev, TYPES, RULES, dockAll: (p) => dockAll(p) }) : null;
   function addPlayer(p, i, at) {
     const pl = {
       id: i, team: p.team, bot: !chill && !!p.bot, away: chill && !!p.away, name: p.name ?? `P${i + 1}`, treasures: 0, found: {},
@@ -387,7 +410,7 @@ export function createGame(opts = {}) {
     return pl;
   }
   list.forEach((p, i) => {
-    const at = openSpot(900, R - 400, (x, y, k) => spawns.every((s) => Math.hypot(s.x - x, s.y - y) > (k < 400 ? RULES.spawnGap : RULES.spawnGap / 2)));
+    const at = rm ? g.rift.spawn(p.team, i) : openSpot(900, R - 400, (x, y, k) => spawns.every((s) => Math.hypot(s.x - x, s.y - y) > (k < 400 ? RULES.spawnGap : RULES.spawnGap / 2)));
     spawns.push(at);
     addPlayer(p, i, at);
   });
@@ -397,7 +420,7 @@ export function createGame(opts = {}) {
   const monOff = Math.floor(rand() * MONSTER_IDS.length);
   const monHp = (kind, m) => MONSTERS[kind].hp * (chill ? RULES.chillHp : 1) * (play?.monHp ?? 1) * (m?.warden ? WARDEN.hp : 1);
   g.monHp = monHp;
-  for (let k = 0, n = Math.round(Math.max(3, Math.round(RULES.monsters * AREA)) * (chill ? RULES.chillMonsters : 1) * (play?.monN ?? 1)); k < n; k++) {
+  for (let k = 0, n = rm ? 0 : Math.round(Math.max(3, Math.round(RULES.monsters * AREA)) * (chill ? RULES.chillMonsters : 1) * (play?.monN ?? 1)); k < n; k++) {
     const at = openSpot(1300, R - 600, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1300)
       && g.bonuses.every((b) => Math.hypot(b.x - x, b.y - y) > 700) && g.monsters.every((m) => Math.hypot(m.x - x, m.y - y) > 1400));
     const kind = MONSTER_IDS[(k + monOff) % MONSTER_IDS.length];
@@ -407,6 +430,12 @@ export function createGame(opts = {}) {
   // beating it opens the Warden line for every team that fought it (the server keeps that)
   g.gate = chill && opts.galaxy ? gateOf(opts.galaxy.gal, opts.galaxy.here) : null;
   g.wardenWins = [];   // [{ T, teams }] each time a Warden went down
+  // step 4b (war.js): people fight in the battle zones and the core; a prize system is taken by a team alone there;
+  // g.mineBoost[team]: the mining a team's prizes give (the server sets it with g.prizes, for every copy at once)
+  // the Aerie (galaxy layout 5): the team whose Merc dock is here, else null (mercs.js rents only there)
+  g.dock = galSys?.aerie ?? null;
+  g.war = chill && opts.galaxy ? createWar(g, { system: galSys, ev, holder: opts.galaxy.prizeHolder ?? -1 }) : null;
+  g.mineBoost = [1, 1, 1, 1];
   if (g.gate === 'warden') {
     const at = openSpot(1300, R - 600, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1600) && g.monsters.every((m) => Math.hypot(m.x - x, m.y - y) > 1000));
     const m = { id: nextId++, kind: 'watcher', x: at.x, y: at.y, alive: true, back: 0, by: null, phase: 0, rage: false, kin: [], warden: true };
@@ -417,6 +446,9 @@ export function createGame(opts = {}) {
     const at = openSpot(1500 + i * 600, R - 900, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1200) && g.monsters.every((m) => Math.hypot(m.x - x, m.y - y) > 700));
     return { kind, x: at.x, y: at.y };
   });
+  // the Aerie (galaxy layout 5): its great ring station with the Merc dock, out in the open (mercs.md, step 3);
+  // only something to look at and tap (choice: renting works anywhere in your own Aerie)
+  g.station = g.dock != null ? (() => { const at = openSpot(1600, R - 1500, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1400)); return { kind: 'aerie', team: g.dock, x: at.x, y: at.y, r: 520 }; })() : null;
   // the star system's lairs: the first monsters move in (a kraken on a moon, a wyrm at
   // the ice planet, hives in the belt's corridor) and ride along
   if (sys) {
@@ -430,6 +462,8 @@ export function createGame(opts = {}) {
     g.eco = createEconomy(g, { sys, rand, newId: () => nextId++, ev, play });
     g.bld = createBuilder(g, { sys, R, newId: () => nextId++, ev, yes: (e) => yes(e), no: (w) => no(w) });
     g.pir = createPirates(g, { R, rand, newId: () => nextId++, ev, TYPES, RULES, play });
+    // mercs (mercs.js): crews rented at the Aerie and called for missions
+    g.merc = createMercs(g, { ev, yes: (e) => yes(e), no: (w) => no(w), RULES, TYPES, R });
     ride(0);
   }
 
@@ -454,7 +488,7 @@ export function createGame(opts = {}) {
     if (battleList !== g.battles || battleLen !== g.battles.length) { battleById.clear(); for (const b of g.battles) battleById.set(b.id, b); battleList = g.battles; battleLen = g.battles.length; }
     return battleById.get(id);
   };
-  const hostile = (a, b) => !chill && P(a).team !== P(b).team;   // chill: nobody fights people
+  const hostile = (a, b) => (!chill || !!g.war?.zone) && P(a).team !== P(b).team;   // chill: nobody fights people, but in a galaxy's battle zones and core
   g.P = P; g.F = F; g.B = B; g.hostile = hostile;
   g.inZone = (x, y) => g.zones.some((z) => Math.hypot(x - z.x, y - z.y) < z.r);
   g.inRock = (x, y, pad = 0) => rocksNow() || rockGrid.each(x, y, MAXROCK + pad, (r) => Math.hypot(x - r.x, y - r.y) < r.r + pad);
@@ -477,11 +511,15 @@ export function createGame(opts = {}) {
   g.seat = (pid, name, carry) => {
     const p = P(pid);
     if (!chill || !p) return no('not a chill seat');
-    p.away = false; if (name) p.name = name;
+    p.away = false; p.merc = null; if (name) p.name = name;
     // whoever sat here before: their collection goes, and no ships have piled up while it was empty
     p.treasures = 0; p.found = {}; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
+    p.hull = RULES.hull; p.defeated = false; p.lastStand = 'none';   // a seat left by a beaten mothership (war.js) is whole again
     g.eco?.reset(p);   // a fresh bank
-    if (carry) { for (const k of ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter']) p[k] = carry[k] ?? 0; p.treasures = carry.treasures; p.found = { ...carry.found }; }
+    p.comeback = [];
+    if (carry) { for (const k of ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter']) p[k] = carry[k] ?? 0; p.treasures = carry.treasures; p.found = { ...carry.found };
+      p.comeback = (carry.comeback ?? []).map(([n, left]) => [n, g.T + left]); }   // ships lost in a battle zone: still on their way home
+    g.merc?.arrive(pid, carry?.mercs);   // your crews come with you (mercs.js)
     ev({ type: 'seatIn', pid, team: p.team, x: p.x, y: p.y });
     return yes({});
   };
@@ -490,18 +528,26 @@ export function createGame(opts = {}) {
   // team: on that team (the galaxy keeps you on your arm's team), else the one with the fewest
   g.addSeat = (want) => {
     if (!chill) return no('only the chill world grows');
-    const n = TEAMS.map((t) => g.players.filter((p) => p.team === t.id).length), team = TEAMS.some((t) => t.id === want) ? want : n.indexOf(Math.min(...n)), i = g.players.length;
+    const n = TEAMS.map((t) => g.players.filter((p) => p.team === t.id && !p.merc).length), team = TEAMS.some((t) => t.id === want) ? want : n.indexOf(Math.min(...n)), i = g.players.length;
     const at = openSpot(900, R - 400, (x, y, k) => g.players.every((q) => Math.hypot(q.x - x, q.y - y) > (k < 400 ? RULES.spawnGap / 2 : RULES.spawnGap / 4)));
     const p = addPlayer({ team, away: true, name: `${TEAMS[team].name} ${n[team] + 1}` }, i, at);
+    for (const f of p.fleets) fleetById.set(f.id, f);   // a grown seat's fleets answer commands too
     p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
     g.eco?.reset(p);
     dockAll(p);
     ev({ type: 'seatAdded', pid: i, team, x: p.x, y: p.y });
     return yes({ pid: i });
   };
+  // the server, when a prize changes hands anywhere in the galaxy: how many each team holds (not a phone's command)
+  g.prizes = (counts) => {
+    if (!g.war || !Array.isArray(counts) || counts.length !== 4) return no('not in a galaxy');
+    g.mineBoost = counts.map((n) => prizeBoost(n));
+    return yes({});
+  };
   g.unseat = (pid) => {
     const p = P(pid);
     if (!chill || !p) return no('not a chill seat');
+    g.merc?.gone(pid);   // your crews' missions end here; they go with you in your carry
     p.away = true; p.tpTo = null;
     for (const f of p.fleets) {
       f.ships += f.monLost ?? 0; f.monLost = 0;
@@ -516,9 +562,10 @@ export function createGame(opts = {}) {
   const CELL = 80, N = Math.ceil(2 * R / CELL), PAD = 34;
   const blocked = new Uint8Array(N * N);
   const cx = (i) => -R + (i + 0.5) * CELL;
+  const outside = rm ? (x, y) => g.rift.off(x, y) : (x, y) => Math.hypot(x, y) > R - 40;   // the rift: off the band
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = cx(i), y = cx(j);
-    blocked[j * N + i] = Math.hypot(x, y) > R - 40 || g.inRock(x, y, PAD) ? 1 : 0;
+    blocked[j * N + i] = outside(x, y) || g.inRock(x, y, PAD) ? 1 : 0;
   }
   // the star system's belt stepped: the rock grid and the path grid's belt cells again,
   // fleets a rock stepped onto pushed off it, paths that now cross a rock searched again
@@ -679,7 +726,8 @@ export function createGame(opts = {}) {
     const fleets = ids.map(F).filter((f) => f && f.owner === pid);
     if (!fleets.length) return no('no fleet');
     if (!target) return no('no target');
-    if (target.kind === 'point') {
+    if (target.kind === 'point' && rm) target = { kind: 'point', ...g.rift.clamp(target.x, target.y) };
+    else if (target.kind === 'point') {
       const r = Math.hypot(target.x, target.y);
       if (r > R - 60) target = { kind: 'point', x: target.x / r * (R - 60), y: target.y / r * (R - 60) };
     }
@@ -711,6 +759,19 @@ export function createGame(opts = {}) {
 
   // chill: a build site (build.js); the team's bank pays, a convoy carries it there
   g.build = (pid, kind, x, y) => (g.bld ? g.bld.build(pid, kind, x, y) : no('only in a chill world'));
+  // the 🏗 page's actions (built.md): mend a structure of your team, take your own down, and Defend:
+  // your fleets at home fly to it
+  g.repair = (pid, sid) => (g.bld ? g.bld.repair(pid, sid) : no('only in a chill world'));
+  g.takeDown = (pid, sid) => (g.bld ? g.bld.takeDown(pid, sid) : no('only in a chill world'));
+  g.upgrade = (pid, sid) => (g.bld ? g.bld.upgrade(pid, sid) : no('only in a chill world'));   // structure levels (levels.md)
+  g.defend = (pid, sid) => {
+    const p = P(pid), s = (g.structs ?? []).find((q) => q.id === sid);
+    if (!p || !s || s.team !== p.team) return no('not your team\'s');
+    const ids = g.fleets.filter((f) => f.owner === pid && f.state === 'home' && f.ships > 0).map((f) => f.id);
+    if (!ids.length) return no('no fleet at home');
+    const r = g.send(pid, ids, { kind: 'point', x: s.x, y: s.y });
+    return r.ok ? yes({ sent: r.sent }) : r;
+  };
 
   // how fast a fleet flies now, and when it gets where it is going (null when it is not flying)
   g.speedOf = (f) => TYPES[f.type].speed * (hasFlag(f, 'guard', g.T) ? RULES.guardSpeed : 1);
@@ -774,9 +835,10 @@ export function createGame(opts = {}) {
   // comes along ... its an implicit recall. delaying the teleport and all its
   // consequences ... an abort by tapping it"). Nothing happens until it jumps:
   // no recharge, no move. Fleets fighting (a battle or a monster) or retreating stay.
-  const tpWhy = (p, x, y) => {
+  // landing: the rift's jump still lands on an anchor lost on the way (the danger of a slow jump)
+  const tpWhy = (p, x, y, landing = false) => {
     if (g.msUnderAttack(p.id)) return 'not while under attack';
-    if (Math.hypot(x, y) > R - 200) return 'too close to the edge';
+    if (rm && !landing) { const w = g.rift.tpWhy(p, x, y); if (w) return w; } else if (Math.hypot(x, y) > R - 200) return 'too close to the edge';
     if (g.inZone(x, y)) return 'no teleport round a bonus';
     if (g.inRock(x, y, 120)) return 'too close to rocks';
     if (g.players.some((q) => q !== p && Math.hypot(q.x - x, q.y - y) < 260)) return 'too close to another mothership';
@@ -792,7 +854,9 @@ export function createGame(opts = {}) {
     // chill: no timer, it costs energy (Phex: "teleportation shouldnt be on a timer but needs energy")
     const cost = g.eco?.tpCost(p, x, y, fids.length) ?? 0;
     if (g.eco && p.energy < cost) return no(`needs ${cost} energy (you have ${Math.floor(p.energy)})`);
-    p.tpTo = { x, y, at: g.T + RULES.teleportDelay, fids: fids.filter((id) => F(id)?.owner === pid) };
+    // the rift: the jump takes its time, by the way along the lanes (rift.js tpTime; Phex: "teleportations must take time")
+    const wait = rm ? g.rift.tpTime(p, x, y, wayLen(p.x, p.y, x, y)) : RULES.teleportDelay;
+    p.tpTo = { x, y, at: g.T + wait, from: g.T, fids: fids.filter((id) => F(id)?.owner === pid) };
     ev({ type: 'teleportStart', pid, fx: p.x, fy: p.y, x, y, team: p.team });
     return yes({ at: p.tpTo.at, cost });
   };
@@ -803,9 +867,17 @@ export function createGame(opts = {}) {
     ev({ type: 'teleportStop', pid, x: t.x, y: t.y, team: p.team, why: 'aborted' });
     return yes();
   };
+  // the length of the way a fleet would fly from a to b (round the rocks)
+  function wayLen(ax, ay, bx, by) {
+    const keep = g.pathBudget; g.pathBudget = Infinity;
+    const w = g.findPath(ax, ay, bx, by); g.pathBudget = keep;
+    let n = 0, x = ax, y = ay;
+    for (const q of w ?? [{ x: bx, y: by }]) { n += Math.hypot(q.x - x, q.y - y); x = q.x; y = q.y; }
+    return n;
+  }
   function teleportNow(p) {
     const t = p.tpTo; p.tpTo = null;
-    const why = tpWhy(p, t.x, t.y);
+    const why = tpWhy(p, t.x, t.y, true);
     if (why) { ev({ type: 'teleportStop', pid: p.id, x: t.x, y: t.y, team: p.team, why }); return; }
     if (g.eco) {
       const cost = g.eco.tpCost(p, t.x, t.y, t.fids.length);
@@ -822,7 +894,7 @@ export function createGame(opts = {}) {
       came.push(f.id);
     }
     dockAll(p);
-    p.tpReady = g.eco ? 0 : g.T + RULES.teleportCd;
+    p.tpReady = g.eco ? 0 : g.T + (rm ? RIFT.tpCd : RULES.teleportCd);
     ev({ type: 'teleport', pid: p.id, fx, fy, x: t.x, y: t.y, team: p.team, fleets: came });
   }
 
@@ -857,7 +929,7 @@ export function createGame(opts = {}) {
   g.fortify = (pid) => {
     const p = P(pid);
     if (g.T < p.fortifyUntil) return no('already on');
-    if (p.fortifyN <= 0) return no('none left: pick up ⬢ on the map');
+    if (p.fortifyN <= 0) return no('none left: pick up :fortify: on the map');
     p.fortifyN--; p.fortifyUntil = g.T + RULES.fortifyS;
     ev({ type: 'fortify', pid, x: p.x, y: p.y, team: p.team });
     return yes();
@@ -866,9 +938,10 @@ export function createGame(opts = {}) {
   // 2x points for every fight you are in now, or else the next one
   g.double = (pid) => {
     if (chill) return no('not in chill mode');
+    if (rm) return no('no points race in Rift Breach');
     const p = P(pid);
     if (p.double) return no('already on');
-    if (p.doubleN <= 0) return no('none left: pick up ×2 on the map');
+    if (p.doubleN <= 0) return no('none left: pick up :double: on the map');
     p.doubleN--;
     const now = new Set(p.fleets.filter((f) => f.battle).map((f) => f.battle));
     for (const b of g.battles) if (b.ms === pid) now.add(b.id);
@@ -886,6 +959,12 @@ export function createGame(opts = {}) {
     ev({ type: 'help', ...h });
     return yes({ help: h });
   };
+
+  // ---------- testers (docs/lms/testers.md) ----------
+  // g.testDmg[pid]: a tester's damage modifier in a game of their own (Phex: "i would add a damage modifier"). Set
+  // only by the page's Tester tab, never by the server, not saved: a game with people in it never has it.
+  g.testDmg = {};
+  const testDmg = (pid) => g.testDmg[pid] ?? 1;
 
   // ---------- battles ----------
   function newBattle(x, y, ms = null) {
@@ -1003,7 +1082,7 @@ export function createGame(opts = {}) {
       if (!t) continue;
       const fx = effectNow(u, g.T);
       const over = g.T < u.overUntil ? 1.5 : 1;
-      const d = u.ships * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt;
+      const d = u.ships * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * testDmg(u.owner);
       hits.push({ from: u, to: t, d: d * hitCounter(u, t.type, fx, g.T) });
       // Burster: a share splashes onto a second enemy fleet
       if (!t.fleets && hasFlag(u, 'burst', g.T)) {
@@ -1013,7 +1092,7 @@ export function createGame(opts = {}) {
     }
     if (msAlive) {
       const t = pick(ms.id, null);
-      if (t) hits.push({ from: ms, to: t, d: RULES.guns * RULES.dps * dt });
+      if (t) hits.push({ from: ms, to: t, d: RULES.guns * RULES.dps * dt * testDmg(ms.id) });
     }
     for (const h of hits) {
       const owner = h.from.owner ?? h.from.id;
@@ -1025,6 +1104,7 @@ export function createGame(opts = {}) {
           p.hull = 0; p.defeated = true; p.lastStand = 'armed'; p.shieldOn = false;
           P(owner).points += RULES.msKill;
           ev({ type: 'msDown', pid: p.id, by: owner, x: p.x, y: p.y, team: p.team, pts: RULES.msKill });
+          if (P(owner).team !== p.team) g.war?.down(p, P(owner).team);
         }
         continue;
       }
@@ -1036,6 +1116,7 @@ export function createGame(opts = {}) {
       let killed = 0;
       while (t.dmg >= hp && t.ships > 0) { t.dmg -= hp; t.ships--; killed++; }
       if (killed) award(owner, killed, TYPES[t.type].value, b, t.x, t.y);
+      if (killed && P(owner).team !== tp.team) g.war?.lost(tp, killed);
     }
     // beaten fleets go home with what is left
     for (const u of units) {
@@ -1204,7 +1285,7 @@ export function createGame(opts = {}) {
         u.fx += dt;
         if (u.retreat > 0) continue;
         const fx = effectNow(u, g.T), over = g.T < u.overUntil ? 1.5 : 1;
-        hit += u.ships * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * (u.type === M.weak ? RULES.monsterWeak : 1);
+        hit += u.ships * TYPES[u.type].atk * fx.atk * over * RULES.dps * dt * (u.type === M.weak ? RULES.monsterWeak : 1) * testDmg(u.owner);
         m.by = u.owner;
       }
       if (m.kin.length) {
@@ -1236,7 +1317,7 @@ export function createGame(opts = {}) {
         const p = P(m.by);
         if (chill) {
           // no points: everyone who fought it gets its treasure for their collection
-          const who = [...new Set(units.map((u) => u.owner))];
+          const who = [...new Set(units.map((u) => g.merc ? g.merc.ownerOf(P(u.owner)) : u.owner))];   // a merc's share is its renter's
           for (const id of who) { const q = P(id); q.treasures++; q.found[m.kind] = (q.found[m.kind] ?? 0) + 1; }
           if (m.warden) g.wardenWins.push({ T: g.T, teams: [...new Set(who.map((id) => P(id).team))].sort() });
           ev({ type: 'monsterDown', mid: m.id, kind: m.kind, pid: p.id, team: p.team, pts: 0, who, x: m.x, y: m.y, ...(m.warden && { warden: true }) });
@@ -1266,6 +1347,7 @@ export function createGame(opts = {}) {
     g.T += dt;
     g.pathBudget = RULES.pathBudget;
     if (sys && ride(g.T)) beltMoved(true);
+    g.war?.step(dt);
     for (const p of g.players) {
       if (p.tpTo && g.T >= p.tpTo.at) teleportNow(p);
       if (p.shieldOn && g.T >= p.shieldUntil) dropShield(p, 'time');
@@ -1290,6 +1372,7 @@ export function createGame(opts = {}) {
     g.eco?.tick(dt);
     g.bld?.tick(dt);
     g.pir?.tick(dt);
+    g.merc?.tick(dt);
     for (const f of g.fleets) move(f, dt);
     for (const f of g.fleets) {
       if (f.retreat <= 0) continue;
@@ -1309,6 +1392,7 @@ export function createGame(opts = {}) {
     for (const f of g.fleets) if (f.battle && f.ships > 0) { let a = inB.get(f.battle); if (!a) inB.set(f.battle, (a = [])); a.push(f); }
     for (const b of [...g.battles]) fight(b, dt, inB.get(b.id) ?? []);
     monsters(dt);
+    g.rift?.tick(dt);   // anchors, HQs, beaten motherships back, the clock
     // pickups by fleets that fly over a bonus
     bonusGrid.clear();
     for (const b of g.bonuses) if (b.active) bonusGrid.add(b);
@@ -1317,7 +1401,7 @@ export function createGame(opts = {}) {
       bonusGrid.each(f.x, f.y, RULES.pickupR, (b) => { if (b.active && Math.hypot(f.x - b.x, f.y - b.y) < RULES.pickupR) pickup(f, b); return false; });
     }
     // the end: one team still standing, or the clock (a chill world never ends)
-    if (!g.over && !chill) {
+    if (!g.over && !chill && !rm) {
       const alive = new Set(g.players.filter((p) => !p.defeated).map((p) => p.team));
       if (alive.size <= 1 || g.T >= g.gameS) {
         const rank = TEAMS.map((t) => ({ team: t.id, points: g.teamPoints(t.id), alive: alive.has(t.id) }))
@@ -1340,7 +1424,7 @@ export function createGame(opts = {}) {
   const copyFleet = (f) => ({ ...f, order: f.order && { ...f.order, ...(f.order.then && { then: { ...f.order.then } }) }, path: f.path && f.path.map((w) => ({ x: w.x, y: w.y })) });
   g.save = () => ({
     T: g.T, over: g.over, phase: g.phase, nextId, rand: rand.save(), helps: g.helps.map((h) => ({ ...h })),
-    players: g.players.map(({ fleets, double, tpTo, ...p }) => ({ ...p, tpTo: tpTo && { ...tpTo, fids: [...tpTo.fids] }, double: double && { battles: [...double.battles], next: double.next } })),
+    players: g.players.map(({ fleets, double, tpTo, comeback, ...p }) => ({ ...p, ...(comeback && { comeback: comeback.map((c) => [...c]) }), tpTo: tpTo && { ...tpTo, fids: [...tpTo.fids] }, double: double && { battles: [...double.battles], next: double.next } })),
     fleets: g.fleets.map(copyFleet),
     battles: g.battles.map((b) => ({ ...b, lastStand: [...b.lastStand] })),
     bonuses: g.bonuses.map((b) => ({ ...b })),
@@ -1351,6 +1435,9 @@ export function createGame(opts = {}) {
     haulers: g.haulers.map((h) => ({ ...h, load: { ...h.load } })),
     pirates: g.pirates.map((p) => ({ ...p })), pirateAt: g.pirateAt,
     wardenWins: g.wardenWins.map((w) => ({ T: w.T, teams: [...w.teams] })),
+    ...(g.war && { war: g.war.save(), mineBoost: [...g.mineBoost] }),
+    ...(rm && { rift: g.rift.save(), gameS: g.gameS }),
+    ...(g.merc && { mercs: g.merc.save() }),
   });
   g.load = (s) => {
     g.T = s.T; g.over = s.over; g.phase = s.phase; nextId = s.nextId; rand.load(s.rand);
@@ -1368,11 +1455,18 @@ export function createGame(opts = {}) {
     if (s.haulers) g.haulers = s.haulers.map((h) => ({ ...h, load: { ...h.load } }));
     if (s.pirates) { g.pirates = s.pirates.map((p) => ({ ...p })); g.pirateAt = s.pirateAt; }
     g.wardenWins = (s.wardenWins ?? []).map((w) => ({ T: w.T, teams: [...w.teams] }));
+    if (g.war) { g.war.load(s.war); g.mineBoost = s.mineBoost ? [...s.mineBoost] : [1, 1, 1, 1]; }
+    s.players.forEach((p, i) => { g.players[i].comeback = p.comeback ? p.comeback.map((c) => [...c]) : g.players[i].comeback && []; });
+    if (rm && s.rift) { g.rift.load(s.rift); g.gameS = s.gameS; }
+    if (g.merc) g.merc.load(s.mercs);
+    fleetById.clear(); for (const f of g.fleets) fleetById.set(f.id, f);   // a world that grew, ids from the save
     if (sys) { beltAt = -1; ride(g.T); beltMoved(false); }   // the system from the clock
   };
 
   // the galaxy (opts.galaxy = { gal, here, explore }, travel.js): this chill game is one of its systems, g.jump leaves it
   if (chill && opts.galaxy) installJump(g, opts.galaxy.gal, opts.galaxy.here, !!opts.galaxy.explore);
+  // mercs: the brain gets the rules' own commands, before the server or a phone wraps them (sync.js)
+  g.merc?.use({ send: g.send, addSeat: g.addSeat, unseat: g.unseat });
 
   return g;
 }

@@ -7,7 +7,7 @@
   The HUD as one part (Phex: "is the HUD a clear seperate testable part?"):
   games/lms/hud.css, games/lms/hud.js. The game at eleven sizes (small and big
   phones upright and on their side, tablets, desktops), in every state:
-  battle, chill, chill with the chat open, chill with a long name and big
+  battle, Rift Breach (the front strip), chill, chill with the chat open, chill with a long name and big
   numbers, the galaxy. Each time hudAudit checks every pair of HUD parts:
     - no two overlap (only the name pill lies across the avatar frame)
     - all on screen
@@ -56,11 +56,19 @@ try {
   section('a battle');
   { const fr = await open(''), L = fr.contentWindow.__lms; await until(() => L.g.T > 0.5, 8000); await sweep(fr, 'battle'); fr.remove(); }
 
+  section('Rift Breach: the minimap is the front strip');
+  { const fr = await open('&mode=rift&seed=4'), d = fr.contentDocument, L = fr.contentWindow.__lms; await until(() => L.g.mode === 'rift' && L.g.T > 0.5, 8000);
+    await sweep(fr, 'rift', async () => { await wait(50); });
+    const mm = d.getElementById('minimap').getBoundingClientRect();
+    check('the strip is wide: over twice as wide as tall', mm.width > mm.height * 2, `${mm.width}x${mm.height}`);
+    fr.remove(); }
+
   section('chill');
   { const fr = await open('&chill&seed=4'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms;
     await until(() => L.g.mode === 'chill' && L.g.T > 0.5, 8000);
     await sweep(fr, 'chill');
     { // the check itself: a skill pushed onto the minimap is caught and named
+      if (L.galView?.isOpen) { d.getElementById('cam-galaxy').click(); await wait(150); }   // chill opens the galaxy, where the minimap hides: back to the system
       const sk = [...d.querySelectorAll('#skills .pt-disc')].find((b) => b.offsetParent), mm = d.getElementById('minimap').getBoundingClientRect(), r = sk.getBoundingClientRect();
       sk.style.transition = "none"; sk.style.transform = `translate(${mm.left - r.left + 10}px, ${mm.top - r.top + 10}px)`; await wait(100);
       const a = L.hudAudit(d); sk.style.transform = sk.style.transition = '';

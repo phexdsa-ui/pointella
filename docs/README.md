@@ -9,10 +9,11 @@ request keeps these true and extends them: what to update is listed in
 | Doc | What it covers |
 | --- | --- |
 | [brand.md](brand.md) | Palette, type, shapes, the `.pt-*` components, voice. For all UI. |
+| [icons.md](icons.md) | The game's one icon list: every icon by key (controls, tabs, text), its colours and use; rules (coloured parts, no emoji, resources as icon + colour in all texts). |
 | [start-page.md](start-page.md) | The start page: what sits where, the tagline, Run and its states. |
 | [faces.md](faces.md) | The built-in faces (Neutral, Male, Female, Rugged, Fierce, Elder, Mine): what each is, the look held on top. |
 | [characters.md](characters.md) | Characters in dots: the 3D heroine, her strong lines, how she blinks, talks and takes moods, how a character is baked. |
-| [ui-patterns.md](ui-patterns.md) | How the controls are built (tokens, markup, CSS, `create...()` modules, tests) and the five shapes to pick from (disc, arc, ring round a spot, pill, panel); how to add a HUD part. Read before adding a control. |
+| [ui-patterns.md](ui-patterns.md) | How the controls are built (tokens, markup, CSS, `create...()` modules, tests) and the shapes to pick from (disc, arc, ring round a spot, pill, panel, tab, key); how to add a HUD part. Read before adding a control. |
 | [rings.md](rings.md) | The ring menus: floater ring, singer ring, center rings (tap / hold the middle), dice rings. |
 | [playfield.md](playfield.md) | The dot-field ground under the dice table and the mini-games. |
 | [dice-table.md](dice-table.md) | The 3D dice table: what it is for, rules Phex set, looks, the tower head. |
@@ -20,9 +21,14 @@ request keeps these true and extends them: what to update is listed in
 | [lms/rules.md](lms/rules.md) | Last Man Standing: Phex's rules and the choices made to fill the gaps. |
 | [lms/star-system.md](lms/star-system.md) | Last Man Standing: the chill world's star system (sun, orbits, turning belt) and Phex's roadmap to a galaxy. |
 | [lms/economy.md](lms/economy.md) | Last Man Standing: the chill world's economy: resources, player and team banks, energy teleport, build sites, convoys, structures, command and logistics, pirates. |
-| [lms/planets.md](lms/planets.md) | Last Man Standing: lair guards (built), and the draft for selecting planets, the suppression network and planet upgrades. |
+| [lms/levels.md](lms/levels.md) | Last Man Standing: structure levels 1 to 3, the ⬆ Upgrade key, what each level costs and adds. Built. |
+| [lms/planets.md](lms/planets.md) | Last Man Standing: lair guards (built), the planet card (built: tap a planet), the suppression network and the planet upgrades (built). |
 | [lms/galaxy.md](lms/galaxy.md) | Last Man Standing: the chill galaxy (400 systems, four spiral arms, zones, lanes, barriers, the core and the vault); built: the view (`?galaxy`), online systems, discovery, zones in play and the walls and the core's ancient structures (steps 1 to 4a). |
-| [lms/built.md](lms/built.md) | Last Man Standing: draft of the 🏗 page: what you or your team built, one system at a time with a picker for the others, 3D dot models, numbers, actions, Watch and Jump. Not built yet. |
+| [lms/built.md](lms/built.md) | Last Man Standing: draft of the 🏗 page: what you or your team built, one system at a time with a picker for the others, 3D dot models, numbers, actions, Watch and Jump. Built (all four steps): the system you are in, Repair, Defend, Take down, the sheet of your team's systems online, Watch. |
+| [lms/rift-breach.md](lms/rift-breach.md) | Last Man Standing: Rift Breach, a third mode (playable offline, online next): two teams left against right on a long mirrored map, rift anchors to take, motherships teleport to them, the goal is the other HQ. |
+| [lms/wings.md](lms/wings.md) | Last Man Standing: draft of Wings (player groups in a team), their optional showcase hall systems on the safe island with deep customization, and treasures analysed at the hall for Wing, mothership, flagship and fleet looks. Built: Wings, names and tags, the Wing page and Wing chat (step 1); the hall model and its editor, `?hall` (step 2); treasures opened at the hall, looks and the Hangar, `?hangar` (step 4a). |
+| [lms/mercs.md](lms/mercs.md) | Last Man Standing: draft of Mercs: up to 3 bot crews hired at the Aerie's Merc dock and called for one mission at a time in the chill galaxy (hourly rent, missions with 10-minute breaks, no ship regrowth in a mission, looks). Built: rules, the crews' brain, the Mercs page, the looks, the Aerie in the galaxy, online. |
+| [lms/testers.md](lms/testers.md) | Last Man Standing: testers: the code (1234) that gives the badge, where the badge shows, the Tester tab (bug reports to the server, game speed, a full bank, the preview). |
 | [lms/hud.md](lms/hud.md) | Last Man Standing: the HUD as one part (`hud.css`, `hud.js`), the layout check over every size and state, the pictures script. |
 | [lms/performance.md](lms/performance.md) | Running 400 motherships smoothly: what was measured, what was fixed, what comes next. |
 | [lms/online-server.md](lms/online-server.md) | The multiplayer server plan: architecture, protocol, hosting, milestones. |

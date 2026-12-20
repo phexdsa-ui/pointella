@@ -21,6 +21,7 @@ import { buildGalaxy } from '../games/lms/galaxy.js';
 import { playOf, dangerOf, ZONE_PLAY } from '../games/lms/zones.js';
 import { sum } from '../games/lms/sync.js';
 import { carryOf } from '../games/lms/travel.js';
+import { gateOf } from '../games/lms/walls.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -38,7 +39,8 @@ const run = (g, s) => { for (let i = 0; i < Math.round(s / 0.05); i++) g.step(0.
 
 try {
   section('the zones (zones.js)');
-  const rim = gal.systems[gal.homes[0]], outer = find((s) => s.zone === 'outer' && !s.special), inner = find((s) => s.zone === 'inner' && !s.special);
+  const rim = gal.systems[gal.homes[0]], outer = find((s) => s.zone === 'outer' && !s.special && !gateOf(gal, s.id)), inner = find((s) => s.zone === 'inner' && !s.special && !gateOf(gal, s.id));
+  // not a gate system: a Warden gate has its Warden (test-lms-walls.html); with the islands an island's first outer systems are its gates
   const core = find((s) => s.zone === 'core' && !s.special && !s.landing && !s.heart);
   check('RULES_VERSION is 14 or later (zones in play)', RULES_VERSION >= 14);
   check('no galaxy: the plain chill world, as before', noGal(outer).play === null && count(noGal(outer), 'crystal') === 0);
@@ -59,6 +61,11 @@ try {
   const haven = sp('haven');
   check('a pirate haven: raids twice as often as its zone, one pirate more', playOf(haven).pirates === ZONE_PLAY[haven.zone].pirates * 2 && playOf(haven).raidN === ZONE_PLAY[haven.zone].raidN + 1);
   check('the map line: the rim is safe, the inner arms say monsters, pirates and crystal', dangerOf(rim) === 'safe: no pirates' && /monsters 1.5x/.test(dangerOf(inner)) && /pirates 2x/.test(dangerOf(inner)) && /crystal/.test(dangerOf(inner)) && /antimatter/.test(dangerOf(core)));
+
+  // each team's wilds (Phex: "the same as in the battle zones. but less rewarding")
+  const wild = find((s) => s.zone === 'wild' && !s.special), w = world(wild), pw = plainOf(wild);
+  check('the wilds: monsters and pirates as in a battle zone, but 1 crystal, not 2', playOf(wild).monHp === playOf(inner).monHp && playOf(wild).pirates === playOf(inner).pirates && count(w, 'crystal') === 1 && Math.abs(w.monsters[0].hp / pw.monsters[0].hp - 1.5) < 1e-9);
+  check('…and the map line says so', /monsters 1.5x/.test(dangerOf(wild)) && /pirates 2x/.test(dangerOf(wild)) && /crystal/.test(dangerOf(wild)));
 
   section('pirates by zone');
   // something to raid: a solar array, built at once

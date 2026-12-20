@@ -1,0 +1,159 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing built page online</title>
+<!--
+  The 🏗 page, step 3 (docs/lms/built.md): in the galaxy online, the bar opens the sheet of your team's
+  systems with something built (the server's 'built' message, server/lms/galaxy.js builtOf), a tap shows
+  one of them with Jump. games/lms.html?galaxy with the real server code behind a made-up WebSocket, as in
+  test-lms-galaxy-online.html. The server's own checks: cd server && npm test (test/galaxy.test.js).
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  iframe { width: 412px; height: 780px; border: 0; display: block; position: fixed; top: 0; right: 0; z-index: 1; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 0 420px 0 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, until, tap, wait, safeCapture, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+for (const k of ['lms.token.game.test', 'lms.galaxy.game.test']) localStorage.removeItem(k);
+sessionStorage.removeItem('lms.copy.game.test');
+
+const COPIES = { seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s) };
+const lobby = createLobby({ seed: () => 5, ...COPIES });
+class FakeSocket {
+  constructor(url) {
+    this.url = url; this.readyState = 0;
+    setTimeout(() => {
+      this.readyState = 1;
+      this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 10));
+      this.onopen?.();
+    }, 10);
+  }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now();
+const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+
+let frame = null;
+try {
+  section('online in the galaxy');
+  frame = document.createElement('iframe');
+  frame.src = '../games/lms.html?test&galaxy&server=ws://game.test/lms';
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.galView, 15000);
+  const w = frame.contentWindow, d = frame.contentDocument, $ = (id) => d.getElementById(id), q = (s) => d.querySelector(s);
+  w.WebSocket = FakeSocket;
+  d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused'));
+  safeCapture(w);
+  const L = w.__lms;
+  check('online in your home', await until(() => L.net?.sys != null && L.running, 20000), `sys ${L.net?.sys}`);
+  const gx = lobby.galaxy, gal = gx.gal, here = L.net.sys, token = w.localStorage.getItem('lms.token.game.test');
+  const m = lobby.matches.find((x) => x.sys === here), team = m.g.P(m.seats.get(token).pid).team, pid = m.seats.get(token).pid;
+  // here: a solar array of yours; far: a sleeping system with a turret of yours (hurt) and a teammate's drill
+  const p = m.g.P(pid);
+  const sol = { id: 8001, kind: 'solar', team, owner: pid, x: p.x + 400, y: p.y, hp: 200, built: true, since: 0 };
+  m.g.structs.push(sol); gx.builder(here, 8001, token);
+  const farSys = gal.near[here][0], farName = gal.systems[farSys].name;
+  gx.records.set(farSys, { at: Date.now(), T: 5000, nextId: 9000, structs: [
+    { id: 8101, kind: 'turret', team, owner: 0, x: 1200, y: -300, hp: 120, built: true, since: 1000 },
+    { id: 8102, kind: 'drill', team, owner: 1, x: -900, y: 600, hp: 200, built: true, store: 12, since: 2000 },
+    { id: 8103, kind: 'portal', team: (team + 1) % 4, owner: 2, x: 0, y: 900, hp: 300, built: true },
+  ], haulers: [], banks: null, deposits: [] });
+  gx.builder(farSys, 8101, token);
+  await wait(300);
+
+  section('the bar opens the sheet of your team\'s systems');
+  await tap($('cam-built')); await wait(400);
+  check('🏗 opens on the system you are in, the bar a key with ⋯', L.builtView.isOpen && L.builtView.at === null && !q('#built .bv-bar').disabled && vis(q('#built .bv-more')));
+  await tap(q('#built .bv-bar')); 
+  check('a tap: the sheet, two systems from the server', await until(() => L.builtView.sheet && d.querySelectorAll('#built .bv-sys').length === 2, 4000), String(d.querySelectorAll('#built .bv-sys').length));
+  const tabs = [...d.querySelectorAll('#built .bv-stabs .pt-tab')].map((b) => b.textContent);
+  check('tabs with counts: all 2, needs you 1 (the hurt turret), where you built 2', tabs.join('/') === '2/1/2', tabs.join('/'));
+  const rows = () => [...d.querySelectorAll('#built .bv-sys')];
+  check('the one that needs you first', Number(rows()[0].dataset.sys) === farSys && rows()[0].querySelector('[data-ic="repair"]'), rows().map((r) => r.dataset.sys).join());
+  check('the system you are in marked, your home with ⌂', !!q(`#built .bv-sys[data-sys="${here}"] [data-ic="me"]`) && !!q(`#built .bv-sys[data-sys="${here}"] [data-ic="home"]`));
+  check('another team\'s never counted: far has 2', /2/.test(q(`#built .bv-sys[data-sys="${farSys}"] [title="Built there"]`).textContent));
+  await tap(d.querySelectorAll('#built .bv-stabs .pt-tab')[1]); await wait(100);
+  check('Needs you: only the far one', rows().length === 1 && Number(rows()[0].dataset.sys) === farSys);
+  await tap(d.querySelectorAll('#built .bv-stabs .pt-tab')[0]); await wait(100);
+  const inp = q('#built .bv-search input');
+  inp.value = farName.slice(0, 3).toLowerCase(); inp.dispatchEvent(new w.Event('input')); await wait(100);
+  check('the search finds it by name', rows().some((r) => Number(r.dataset.sys) === farSys) && rows().length <= 2);
+  inp.value = 'zzzz'; inp.dispatchEvent(new w.Event('input')); await wait(100);
+  check('…and nothing for a name not there', rows().length === 0);
+  inp.value = ''; inp.dispatchEvent(new w.Event('input')); await wait(100);
+
+  section('another system');
+  await tap(q(`#built .bv-sys[data-sys="${farSys}"]`));
+  check('a tap shows it: its name, its rows from the server', await until(() => L.builtView.at === farSys && d.querySelectorAll('#built .bv-row').length > 0, 4000) && q('#built .bv-name').textContent === farName);
+  check('Mine: the turret you built there', [...d.querySelectorAll('#built .bv-row')].map((r) => r.dataset.kind).join() === 'turret' && q('#built .bv-tabs .pt-tab').textContent === '1');
+  await tap(d.querySelectorAll('#built .bv-tabs .pt-tab')[1]); await wait(200);
+  check('Team: the teammate\'s drill too, never another team\'s portal', [...d.querySelectorAll('#built .bv-row')].map((r) => r.dataset.kind).join() === 'turret,drill');
+  check('Jump and back-to-here keys under the tabs', vis(q('#built .bv-far .bv-jump')) && vis(q('#built .bv-here')));
+  await tap(q('#built .bv-row[data-kind="turret"]')); await wait(400);
+  check('a structure there: its page, its numbers', L.builtView.one === 8101 && /120\/300/.test(q('#built .bv-stats').textContent));
+  check('only Jump there: no Show on map, Repair, Defend or Take down', vis(q('#built .bv-keys .bv-jump')) && !vis(q('#built .bv-look')) && ![...d.querySelectorAll('#built .bv-act')].some(vis));
+  await tap(q('#built .bv-info')); await wait(200);
+  check('the sideboard: yours, built a while ago, how to act on it', /You/.test(q('#built .bv-side').textContent) && /Jump there/.test(q('#built .bv-side').textContent) && /built .* ago/.test(q('#built .bv-side').textContent) && !/Repair|Defend|Show on map/.test(q('#built .bv-side').textContent));
+  await tap(q('#built .bv-info')); await wait(100);
+  await tap(q('#built .bv-back')); await wait(200);
+  await tap(q('#built .bv-here')); await wait(300);
+  check('back to the system you are in: your solar array', L.builtView.at === null && [...d.querySelectorAll('#built .bv-row')].some((r) => r.dataset.kind === 'solar'));
+
+  section('under attack');
+  await tap(q('#built .bv-bar')); await until(() => rows().length === 2, 3000);
+  sol.hp -= 30;
+  check('a structure losing health here: the sheet shows it under attack within 6 s', await until(() => !!q(`#built .bv-sys[data-sys="${here}"] .bv-alert`), 7000));
+  await tap(q(`#built .bv-sys[data-sys="${farSys}"]`)); await until(() => L.builtView.at === farSys, 3000);
+
+  section('👁 Watch: that system live, without moving');
+  check('Watch is the main key there', vis(q('#built .bv-far .bv-watch')) && q('#built .bv-far .bv-watch').classList.contains('main'));
+  await tap(q('#built .bv-far .bv-watch'));
+  check('a tap: the page shuts, its system live over the map', await until(() => L.watchView?.isOn, 6000) && !L.builtView.isOpen && vis($('watch')));
+  const wm = lobby.matches.find((x) => x.sys === farSys);
+  check('the server woke it for a watcher, no seat for you there', !!wm && wm.watched === 1 && !wm.seats.has(token));
+  check('you did not move: still in your home', L.net.sys === here && L.net.watched?.sys === farSys);
+  check('the bar: its name, ✕', q('#watch .wv-name').textContent === farName && vis(q('#watch .wv-close')));
+  const n0 = L.net.watched.rep.n;
+  check('it plays: its copy follows the server', await until(() => L.net.watched && L.net.watched.rep.n > n0 + 10, 5000) && !L.net.watched.rep.wrong, `${n0} -> ${L.net.watched?.rep.n}`);
+  check('the camera on your turret there', Math.hypot(L.watchView.view.cam.x - 1200, L.watchView.view.cam.y + 300) < 1);
+  const cv = q('#watch .wv-map'), lit = () => { const c = d.createElement('canvas'); c.width = 60; c.height = 60; const x = c.getContext('2d'); x.drawImage(cv, 0, 0, 60, 60); const px = x.getImageData(0, 0, 60, 60).data; let k = 0; for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 60) k++; return k; };
+  check('it is drawn', await until(() => lit() > 30, 3000), String(lit()));
+  const a = L.hudAudit(d);
+  check('the HUD over it: no overlaps, all on screen', !a.overlap.length && !a.off.length, [...a.overlap, ...a.off].join(' | '));
+  const wPlan = JSON.stringify(L.net.watched.g.sys?.bodies?.map((b) => b.orb) ?? []), hPlan = JSON.stringify(L.g.sys?.bodies?.map((b) => b.orb) ?? []);
+  await wait(300);
+  check('the minimap shows the watched system (its planets), not yours', wPlan !== hPlan && L.miniGame === L.net.watched.g);
+  const gT = L.g.T; await wait(600);
+  check('your own system goes on meanwhile', L.g.T > gT);
+  await tap(q('#watch .wv-close')); await wait(300);
+  check('✕: back to your system, the server stops sending it', !L.watchView.isOn && !vis($('watch')) && !L.net.watched && wm.watched === 0);
+  await wait(300);
+  check('…and the minimap is yours again', L.miniGame === L.g);
+  await tap($('cam-built')); await wait(300);
+  await tap(q('#built .bv-bar')); await until(() => rows().length === 2, 3000);
+  await tap(q(`#built .bv-sys[data-sys="${farSys}"]`)); await until(() => L.builtView.at === farSys, 3000);
+  await tap(q('#built .bv-far .bv-watch')); await until(() => L.watchView.isOn, 6000);
+  await tap($('cam-built')); await wait(300);
+  check('🏗 while watching: back to your system too', !L.watchView.isOn && !L.builtView.isOpen && wm.watched === 0);
+  await tap($('cam-built')); await wait(300);
+  await tap(q('#built .bv-bar')); await until(() => rows().length === 2, 3000);
+  await tap(q(`#built .bv-sys[data-sys="${farSys}"]`)); await until(() => L.builtView.at === farSys, 3000);
+  section('Jump');
+  await tap(q('#built .bv-far .bv-jump'));
+  check('Jump: the page shuts, you land in that system', await until(() => L.net.sys === farSys, 8000) && !L.builtView.isOpen, `sys ${L.net.sys}`);
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+clearInterval(clock);
+frame?.remove();
+restore();
+t.done();
+</script>

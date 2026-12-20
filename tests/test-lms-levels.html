@@ -1,0 +1,147 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing structure levels test</title>
+<!--
+  Structure levels (games/lms/build.js LEVEL, statOf, upgrade; docs/lms/levels.md):
+    - every built structure but ruins and the veil anchor has levels 1 to 3
+    - Upgrade: your team's, built, not at the top, one at a time; who taps
+      pays (the team bank for the station), a convoy brings it, logistics count
+    - while it is on its way the structure keeps working at its old level;
+      landed, it is the next level with the new health on top of its own
+    - each level adds health and its kind's numbers: energy, damage and range,
+      digging and store, a portal's cheaper jump, the station's command
+    - a convoy lost to pirates: no level, the structure stays as it was
+    - repair and take down count all that was paid
+    - the network's check, save and load, two copies agree
+  No phone needed: rules only.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks } from './test-touch.js';
+import { createGame, RULES_VERSION } from '../games/lms/rules.js';
+import { STRUCT, LEVEL, REPAIR, statOf, kOf, levels, upCost, paidOf } from '../games/lms/build.js';
+import { COMMANDS, cleanArgs, sum } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const run = (g, s) => { for (let i = 0; i < s * 10; i++) g.step(0.1); };
+function world() {
+  const g = createGame({ seed: 11, teamSize: 10, mode: 'chill' });
+  g.seat(0, 'Ann'); g.seat(1, 'Bob');
+  const a = g.P(0), b = g.P(1); b.team = a.team;
+  for (const p of [a, b]) Object.assign(p, { ore: 2000, ice: 2000, gas: 2000, energy: 1000 });
+  g.pirates.length = 0; g.pirateAt = 1e9;   // no raids while we wait for convoys
+  let id = 70000;
+  const add = (kind, owner, dx, dy = 300, hp) => { const s = { id: id++, kind, team: g.P(owner).team, owner, x: a.x + dx, y: a.y + dy, hp: hp ?? STRUCT[kind].hp, built: true, since: 0 }; g.structs.push(s); return s; };
+  return { g, a, b, add };
+}
+const land = (g, s, lv, max = 300) => { for (let i = 0; i < max * 10 && (s.lv ?? 1) < lv; i++) g.step(0.1); return (s.lv ?? 1) === lv; };
+
+try {
+  section('the numbers');
+  check('RULES_VERSION is 24 or later (structure levels)', RULES_VERSION >= 24, RULES_VERSION);
+  check('three levels for the built kinds, one for ruins and the veil anchor', ['station', 'solar', 'reactor', 'turret', 'drill', 'portal', 'shipyard'].every((k) => levels(k) === 3) && ['anchor', 'gateway', 'forge', 'beacon', 'bastion'].every((k) => levels(k) === 1));
+  check('level 1 is the kind as it was', statOf('turret', 1) === STRUCT.turret && statOf('turret') === STRUCT.turret);
+  const T3 = statOf('turret', 3);
+  check('a turret at 3: health ×2, damage ×2, range ×1.3', T3.hp === 600 && T3.dps === 16 && T3.range === 1170, JSON.stringify([T3.hp, T3.dps, T3.range]));
+  check('a solar at 2: energy ×1.5; a drill at 3: digs and stores ×2', statOf('solar', 2).energy === 2.25 && statOf('drill', 3).rate === 2 && statOf('drill', 3).store === 80);
+  check('a portal\'s jump gets cheaper (10, 7, 5); the station: command +2 and logistics +1 a level', [1, 2, 3].map((l) => statOf('portal', l).jump).join() === '10,7,5' && statOf('station', 3).cmd === 8 && statOf('station', 3).log === 4 && statOf('shipyard', 2).log === 3);
+  check('a level costs 1.5×, then 2.5× the build cost; none past the top', upCost('turret', 1).ore === 120 && upCost('turret', 2).ore === 200 && upCost('turret', 3) === null && upCost('forge', 1) === null);
+  check('all that was paid: level 3 is 5× the build cost', paidOf('turret', 3).ore === 400 && paidOf('turret', 1).ore === 80);
+  check('levels past the top or missing count as the nearest', statOf('turret', 9) === T3 && kOf({ kind: 'turret' }) === STRUCT.turret);
+
+  section('Upgrade');
+  {
+    const { g, a, b, add } = world(), s = add('solar', 0, 500);
+    const ore0 = a.ore;
+    check('upgrade is a command; the network passes a structure id only', COMMANDS.includes('upgrade') && cleanArgs(g, 'upgrade', [5])?.join() === '5' && cleanArgs(g, 'upgrade', ['x']) === null);
+    const r = g.upgrade(0, s.id);
+    check('a tap: you pay level 2, a convoy goes', r.ok && r.lv === 2 && a.ore === ore0 - 90 && g.haulers.some((h) => h.kind === 'convoy' && h.to === s.id && h.up === 2), JSON.stringify(r));
+    check('one at a time', /on its way/.test(g.upgrade(0, s.id).why ?? ''));
+    const e0 = a.energy; run(g, 1);
+    check('meanwhile it works at level 1', (s.lv ?? 1) === 1 && s.built && a.energy > e0);
+    check('the convoy lands: level 2, its health 300', land(g, s, 2) && s.hp === 300 && !s.up);
+    s.hp = 200;
+    check('a teammate may raise yours (Bob pays level 3)', g.upgrade(1, s.id).ok && b.ore === 2000 - 150);
+    check('landed hurt: the new health goes on top of what it had (200 + 100)', land(g, s, 3) && s.hp === 300, String(s.hp));
+    check('top level: no more', /top level/.test(g.upgrade(0, s.id).why ?? ''));
+    const foe = g.players.find((p) => p.team !== a.team), f = add('solar', foe.id, 1500);
+    check('not another team\'s', /not your team/.test(g.upgrade(0, f.id).why ?? ''));
+    const site = add('turret', 0, -600); site.built = false;
+    check('not a site still on its way', /not built/.test(g.upgrade(0, site.id).why ?? ''));
+    const an = add('anchor', 0, 900);
+    check('not a veil anchor, not a ruin', /no levels/.test(g.upgrade(0, an.id).why ?? '') && /no levels/.test(g.upgrade(0, add('forge', 0, -900).id).why ?? ''));
+    const t2 = add('turret', 0, 1200, 300); a.ore = 10;
+    check('not without the ore: it says what it needs', /needs/.test(g.upgrade(0, t2.id).why ?? ''));
+  }
+  {
+    const { g, a, add } = world(), st = add('station', 0, 600), bank = g.banks[a.team];
+    Object.assign(bank, { ore: 1000, ice: 1000 }); const o = bank.ore, mine = a.ore;
+    check('the station\'s level is paid from the team bank', g.upgrade(0, st.id).ok && bank.ore === o - 225 && a.ore === mine);
+    const L0 = g.bld.limits(a.team).cmd;
+    land(g, st, 2);
+    check('a station at level 2 gives 2 more command', g.bld.limits(a.team).cmd === L0 + 2, `${L0} -> ${g.bld.limits(a.team).cmd}`);
+    const used = g.bld.limits(a.team); for (let i = 0; i < used.log - used.logUsed; i++) g.haulers.push({ id: 80000 + i, kind: 'convoy', team: a.team, owner: 0, x: a.x, y: a.y, to: st.id, load: {}, hp: 25 });
+    check('logistics count: none free, no upgrade', /logistics full/.test(g.upgrade(0, add('solar', 0, -400).id).why ?? ''));
+  }
+
+  section('what a level does in play');
+  {
+    const { g, a, add } = world(), s1 = add('solar', 0, 500), s2 = add('solar', 0, -500);
+    a.energy = 0; run(g, 10); const e1 = a.energy;
+    s2.lv = 3; a.energy = 0; run(g, 10); const e2 = a.energy;   // one solar from 1.5 to 3 a second, a tenth of it to the team
+    check('a level 3 solar makes twice the energy', Math.abs(e2 - e1 - 1.5 * 10 * 0.9) < 0.3, `${e1.toFixed(2)} -> ${e2.toFixed(2)}`);
+    const d = add('drill', 0, 0); const dep = g.deposits.find((q) => q.kind === 'ore' && q.amt > 100);
+    d.dep = dep.id; d.dx = 0; d.dy = 0; d.store = 0; d.drone = 999999; d.lv = 3;   // a drone out: it only fills
+    run(g, 10);
+    check('a level 3 drill digs 2 a second', Math.abs(d.store - 20) < 0.5, d.store.toFixed(2));
+    const m = g.monsters[0]; const tu = add('turret', 0, 0); tu.x = m.x + 1100; tu.y = m.y; const u = [{ owner: 0 }];
+    check('a level 1 turret can\'t reach 1100, level 3 can (range 1170) with twice the damage', g.bld.turretHit(m, u, 1) === 0 && (tu.lv = 3, g.bld.turretHit(m, u, 1) === 16));
+    const p1 = add('portal', 0, 2000), p2 = add('portal', 0, -2000); p1.lv = 3;
+    const f = g.fleets.find((q) => q.owner === 0); f.x = p1.x; f.y = p1.y; a.energy = 100;
+    check('a jump from a level 3 portal costs 5 energy', g.bld.jump(f, p1) && a.energy === 95, String(a.energy));
+  }
+
+  section('repair and take down count what was paid');
+  {
+    const { g, a, add } = world(), s = add('turret', 0, 500); s.lv = 3; s.hp = 300;   // half of 600
+    const r = g.repair(0, s.id);
+    check('repair at level 3, half hurt: a quarter of all that was paid (100 ore)', r.ok && r.cost.ore === Math.ceil(400 * REPAIR.share * 0.5), JSON.stringify(r.cost));
+    run(g, REPAIR.s + 1);
+    check('…and mends to its level\'s health, 600', s.hp === 600);
+    const o = a.ore, k = g.takeDown(0, s.id);
+    check('take down: half of all that was paid back (200 ore)', k.ok && a.ore - o === 200, String(a.ore - o));
+  }
+
+  section('lost on the way');
+  {
+    const { g, a, add } = world(), s = add('turret', 0, 900);
+    g.upgrade(0, s.id);
+    const h = g.haulers.find((q) => q.to === s.id);
+    g.pirates.push({ id: 99999, x: h.x, y: h.y, hx: 1, hy: 0, hp: 1e6, prey: h.id, flee: false, left: 999 });
+    for (let i = 0; i < 600 && g.haulers.includes(h); i++) g.step(0.1);
+    check('pirates take the convoy: the structure stays at level 1, standing, and may be raised again', !g.haulers.includes(h) && g.structs.includes(s) && s.built && (s.lv ?? 1) === 1 && !s.up && (g.pirates.length = 0, g.upgrade(0, s.id).ok));
+  }
+
+  section('saved, loaded, two copies');
+  {
+    const { g, add } = world(), s = add('turret', 0, 900);
+    g.upgrade(0, s.id); run(g, 1);
+    const h = createGame({ seed: 11, teamSize: 10, mode: 'chill' }); h.load(g.save());
+    const hs = h.structs.find((q) => q.id === s.id);
+    check('a game saved with a level on its way lands it after loading', hs.up === 2 && land(h, hs, 2) && hs.hp === 450);
+    const w1 = world(), w2 = world();
+    for (const w of [w1, w2]) { const x = w.add('turret', 0, 900); w.g.upgrade(0, x.id); run(w.g, 30); }
+    check('two copies given the same commands agree', sum(w1.g) === sum(w2.g));
+    const a1 = world(), a2 = world(); const x1 = a1.add('turret', 0, 900), x2 = a2.add('turret', 0, 900); x1.lv = 2;
+    check('the level is in the copies\' sum', sum(a1.g) !== sum(a2.g));
+  }
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+t.done();
+</script>

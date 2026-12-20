@@ -3,6 +3,7 @@
 //
 //   crossing(gal, from, to)   the walls a jump from `from` to `to` goes through inward, outermost first
 //   gateOf(gal, id)           'veil' | 'warden' | 'rift' | null: the wall this system is a gate of
+//   border(gal, team, to)     ['border'] when `to` is in another team's island (the islands layout), else []
 //   WALLS[id]                 how each one opens
 //
 // Phex: "barriers between zones. serious barriers", and they must let latecomers in: "people who
@@ -13,13 +14,15 @@
 
 import { BARRIERS } from './galaxy.js';
 
-const DEPTH = { rim: 0, outer: 1, inner: 2, core: 3 };
+const DEPTH = { rim: 0, outer: 1, inner: 2, wild: 2, core: 3 };   // the wilds: past the Warden at the tip, like a battle zone
 
 // choice: the numbers and the words
 export const WALLS = Object.freeze({
   veil: Object.freeze({ name: 'Ion veil', how: 'build a veil anchor in a gate system on the rim' }),
-  warden: Object.freeze({ name: 'Warden line', how: 'beat the Warden in a gate system of the outer arms: it opens for every team that fought it' }),
+  warden: Object.freeze({ name: 'Warden line', how: 'beat the Warden in a gate system on the gate side: it opens for every team that fought it' }),
   rift: Object.freeze({ name: 'Gravity rift', how: 'repair the ancient gate at a landing' }),
+  // not a wall that opens: another team's island is closed to you (Phex: "safe home", the islands mock)
+  border: Object.freeze({ name: 'Team border', how: 'that is another team\'s island: meet them in a battle zone' }),
 });
 export const WALL_IDS = Object.freeze(BARRIERS.map((b) => b.id));   // outermost first: veil, warden, rift
 export const WARDEN = Object.freeze({ hp: 6, backS: 3 * 24 * 3600 });   // a Warden: 6x its kind's health; back after 3 days (the plan)
@@ -33,12 +36,22 @@ export function crossing(gal, from, to) {
   return WALL_IDS.slice(a, b);
 }
 
+// another team's island: no way in, ever (choice: also not to a teammate's guest; out of it is free)
+export function border(gal, team, to) {
+  const s = gal.systems[to];
+  return s && s.arm >= 0 && s.arm !== team && (s.zone === 'rim' || s.zone === 'outer' || s.zone === 'wild') ? ['border'] : [];   // the wilds are the team's own too
+}
+
+// what a refused jump says
+export const shutWhy = (w) => (w === 'border' ? 'That is another team\'s island: meet them in a battle zone' : `The ${WALLS[w].name.toLowerCase()} is shut for your team: ${WALLS[w].how}`);
+
 // a gate: a system right at a wall, on its outer side, with a lane through it (a landing for the rift)
 export function gateOf(gal, id) {
   const s = gal.systems[id];
   if (!s) return null;
   if (s.landing) return 'rift';
-  const next = { rim: 'outer', outer: 'inner' }[s.zone];
-  if (!next || !gal.near[id].some((j) => gal.systems[j].zone === next)) return null;
-  return s.zone === 'rim' ? 'veil' : 'warden';
+  // a lane deeper in: the rim's to the gate side, the gate side's to a battle zone or the wilds (the tip)
+  const d = depth(s);
+  if (d > 1 || !gal.near[id].some((j) => depth(gal.systems[j]) > d)) return null;
+  return d === 0 ? 'veil' : 'warden';
 }

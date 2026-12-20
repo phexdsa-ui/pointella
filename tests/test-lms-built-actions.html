@@ -1,0 +1,108 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing built page actions test</title>
+<!--
+  The 🏗 page's actions as rules commands (games/lms/build.js repair, takeDown;
+  rules.js g.defend; docs/lms/built.md; Phex: "all actions", "repair and
+  takedown are fine", "own structure can be taken down yes"):
+    - Repair: a hurt structure of your team mends over 20 s, you pay by the
+      damage, up to half its cost; not when unhurt, not another team's
+    - Take down: only the one who built it, half its cost back, its convoy gone;
+      the ancient ones stay
+    - Defend: your fleets at home fly to it
+    - the commands pass the network's check (sync.js), a game saved while
+      mending mends on after loading, and both copies of a game agree
+  No phone needed: rules only.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks } from './test-touch.js';
+import { createGame, RULES_VERSION } from '../games/lms/rules.js';
+import { STRUCT, REPAIR } from '../games/lms/build.js';
+import { COMMANDS, cleanArgs, sum } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const run = (g, s) => { for (let i = 0; i < s * 10; i++) g.step(0.1); };
+function world() {
+  const g = createGame({ seed: 11, teamSize: 10, mode: 'chill' });
+  g.seat(0, 'Ann'); g.seat(1, 'Bob');
+  const a = g.P(0), b = g.P(1); b.team = a.team;   // two of one team
+  for (const p of [a, b]) Object.assign(p, { ore: 1000, ice: 1000, gas: 1000, energy: 1000 });
+  let id = 70000;
+  const add = (kind, owner, dx, hp) => { const s = { id: id++, kind, team: g.P(owner).team, owner, x: a.x + dx, y: a.y + 300, hp: hp ?? STRUCT[kind].hp, built: true, since: 0 }; g.structs.push(s); return s; };
+  return { g, a, b, add };
+}
+
+try {
+  section('the commands');
+  check('RULES_VERSION is 21 or later (the actions)', RULES_VERSION >= 21);
+  check('repair, defend and takeDown are commands', ['repair', 'defend', 'takeDown'].every((c) => COMMANDS.includes(c)));
+  { const { g } = world();
+    check('the network passes a structure id, nothing else', cleanArgs(g, 'repair', [5])?.join() === '5' && cleanArgs(g, 'takeDown', ['x']) === null && cleanArgs(g, 'defend', [1.5]) === null); }
+
+  section('repair');
+  {
+    const { g, a, b, add } = world(), t1 = add('turret', 0, 400, 150);   // half its health
+    const ore0 = a.ore, ice0 = a.ice;
+    const r = g.repair(0, t1.id);
+    check('half the damage costs a quarter of the build cost', r.ok && r.cost.ore === Math.ceil(STRUCT.turret.cost.ore * REPAIR.share * 0.5) && a.ore === ore0 - r.cost.ore && a.ice === ice0 - r.cost.ice, JSON.stringify(r));
+    check('…once at a time', /already/.test(g.repair(0, t1.id).why ?? ''));
+    run(g, REPAIR.s / 2);
+    check('it mends over 20 s: half way after 10 s', Math.abs(t1.hp - 225) < 8, String(t1.hp));
+    run(g, REPAIR.s / 2 + 1);
+    check('…and is whole after 20 s', t1.hp === STRUCT.turret.hp && !(t1.rep > 0));
+    check('not when it is whole', /not hurt/.test(g.repair(0, t1.id).why ?? ''));
+    const t2 = add('solar', 1, -600, 50);
+    check('a teammate may mend yours (Bob\'s solar, mended by Ann)', g.repair(0, t2.id).ok);
+    const foe = g.players.find((p) => p.team !== a.team); const t3 = add('solar', foe.id, 900, 50);
+    check('not another team\'s', /not your team/.test(g.repair(0, t3.id).why ?? ''));
+    a.ore = 0; t2.hp = 50; t2.rep = 0;
+    check('not without the ore: it says what it needs', /needs/.test(g.repair(0, t2.id).why ?? ''));
+    const st = add('station', 0, 800, 300), bank = g.banks[a.team]; Object.assign(bank, { ore: 500, ice: 500 }); const bo = bank.ore;
+    check('the station is mended from the team bank', g.repair(0, st.id).ok && bank.ore < bo);
+  }
+
+  section('take down');
+  {
+    const { g, a, b, add } = world(), d = add('drill', 0, 300), s2 = add('solar', 1, -300);
+    const ore0 = a.ore;
+    check('not someone else\'s, even a teammate\'s', /only the one who built it/.test(g.takeDown(0, s2.id).why ?? ''));
+    const r = g.takeDown(0, d.id);
+    check('your own: gone, half its cost back', r.ok && !g.structs.includes(d) && a.ore === ore0 + Math.floor(STRUCT.drill.cost.ore * REPAIR.back), `${a.ore - ore0}`);
+    const site = { id: 79999, kind: 'turret', team: a.team, owner: 0, x: a.x, y: a.y + 900, hp: 300, built: false, since: 0 }; g.structs.push(site);
+    g.haulers.push({ id: 79998, kind: 'convoy', team: a.team, owner: 0, x: a.x, y: a.y, to: site.id, load: { ...STRUCT.turret.cost }, hp: 25 });
+    check('a site too: its convoy goes with it', g.takeDown(0, site.id).ok && !g.haulers.some((h) => h.to === site.id));
+    const ruin = add('forge', 0, 1200);
+    check('an ancient one stays', /ancient/.test(g.takeDown(0, ruin.id).why ?? ''));
+  }
+
+  section('defend');
+  {
+    const { g, a, add } = world(), s = add('turret', 0, 1500);
+    const home = g.fleets.filter((f) => f.owner === 0 && f.state === 'home' && f.ships > 0).length;
+    const r = g.defend(0, s.id);
+    check('your fleets at home fly to it', r.ok && r.sent === home && g.fleets.filter((f) => f.owner === 0 && f.state === 'move').length === home, `${r.sent} of ${home}`);
+    check('none left at home: it says so', /no fleet at home/.test(g.defend(0, s.id).why ?? ''));
+  }
+
+  section('saved, loaded, two copies');
+  {
+    const { g, add } = world(), s = add('turret', 0, 400, 100);
+    g.repair(0, s.id); run(g, 5);
+    const h = createGame({ seed: 11, teamSize: 10, mode: 'chill' }); h.load(g.save());
+    const hs = h.structs.find((q) => q.id === s.id);
+    check('a game saved while mending mends on after loading', hs.rep > 0 && (run(h, 20), hs.hp === STRUCT.turret.hp));
+    const w1 = world(), w2 = world();
+    for (const w of [w1, w2]) { const x = w.add('turret', 0, 400, 100); w.g.repair(0, x.id); w.g.takeDown(0, w.add('solar', 0, -400).id); run(w.g, 25); }
+    check('two copies given the same commands agree', sum(w1.g) === sum(w2.g));
+  }
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+t.done();
+</script>

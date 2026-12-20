@@ -40,7 +40,8 @@ try {
   check('a turret: fire range 900, as pirates.js and the monster fight use', reachOf('turret').r === STRUCT.turret.range && reachOf('turret').r === PIRATE.turretR && reachOf('turret').word === 'fire range');
   check('a bastion: fire range 1400, as pirates.js uses', reachOf('bastion').r === STRUCT.bastion.range && reachOf('bastion').r === PIRATE.bastionR);
   check('a drill: mining reach 400 (how far its deposit may be)', reachOf('drill').r === STRUCT.drill.near && reachOf('drill').word === 'mining reach');
-  const none = STRUCT_IDS.filter((k) => !['turret', 'bastion', 'drill'].includes(k));
+  check('a defence grid: fire range 900 against pirates, as pirates.js uses', reachOf('grid').r === STRUCT.grid.range && reachOf('grid').r === PIRATE.turretR);
+  const none = STRUCT_IDS.filter((k) => !['turret', 'bastion', 'drill', 'grid'].includes(k));
   check(`no range for the rest (${none.join(', ')})`, none.every((k) => reachOf(k) === null) && reachOf('castle') === null);
 
   section('drawPlan');

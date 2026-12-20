@@ -30,7 +30,8 @@ went that way; the rings did in this pull request).
 ## The shapes
 
 Phex's brand says everything you tap is a disc or a pill, and dots instead of
-lines. In the code that comes out as five shapes. Pick one of these before
+lines. In the code that comes out as five shapes, plus tabs and keys (6 and 7)
+since Phex's "serious tab design" (2026-12-19). Pick one of these before
 making a new one.
 
 ### 1. A disc (`.pt-disc`)
@@ -59,7 +60,8 @@ Anything you tap in the HUD is at least 30 px (the HUD test checks it).
 ### 2. Discs on an arc round a fixed round thing (`.lms-arc`)
 
 ⌂ ⚡ All round the minimap, ⛶ ? round the avatar frame, and the fan of
-picture and share discs under it (Phex: "no cards"). The holder is a box the
+picture and share discs under it (Phex: "no cards"); past three discs the
+fan's rest goes on a second arc further out (`placeMe` in `ui.js`). The holder is a box the
 size of the round thing; each disc gets `class="pt-disc lms-arc"` and three
 custom properties:
 
@@ -124,6 +126,18 @@ happened or what to do next, so the controls themselves stay without words.
 Only for things you read: the open chat, the menu. Phex has said no cards over
 the scene (the avatar card became the fan, the build bar became the ring), so
 reach for a ring or an arc first.
+
+### 6. Tabs (`.pt-tabs` + `.pt-tab`, `ui/brand.css`)
+
+For picking between views of one panel: Mine / Team, filters, a picker of
+kinds. Never pills for this. Shape and states in [brand.md](brand.md)
+(Components); first use: the game's menu and chat tabs (`games/lms.html`), the mock in [lms/built.md](lms/built.md). The icon goes in with `data-ic` and `dotIcons(root)`; keep the word in a `<span>` (a bare text node is taken by the icon).
+
+### 7. Keys (`.pt-key`, `ui/brand.css`)
+
+For actions on one thing (repair, defend, upgrade, take down, watch, jump):
+a solid key with a coloured icon from [icons.md](icons.md) and a number for
+its cost or effect. One main key per row; a destroying key has a red rim.
 
 ## Placing a new HUD part
 

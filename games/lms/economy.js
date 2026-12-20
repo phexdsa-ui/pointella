@@ -108,8 +108,11 @@ export function createEconomy(g, { sys, rand, newId, ev, play = null }) {
       f.x += (tx - f.x) * Math.min(1, dt * 2); f.y += (ty - f.y) * Math.min(1, dt * 2);
       const hx = d.x - f.x, hy = d.y - f.y, l = Math.hypot(hx, hy) || 1;
       f.hx = hx / l; f.hy = hy / l;
-      const take = Math.min(f.ships * ECO.rate * dt, d.amt, Math.max(0, room(f)));
+      const boost = g.mineBoost?.[g.P(f.owner)?.team] ?? 1;   // the team's prizes in the galaxy (war.js)
+      const take = Math.min(f.ships * ECO.rate * boost * dt, d.amt, Math.max(0, room(f)));
       d.amt -= take; f.cargo += take;
+      // full at a planet with your team's orbital dock: it takes the cargo and the fleet mines on (planets.md)
+      if (room(f) <= 1e-6 && d.amt > 1e-6 && g.bld?.dockUnload(f, d)) return;
       // full, or the deposit ran dry: home with it
       if (room(f) <= 1e-6 || d.amt <= 1e-6) {
         ev({ type: 'loaded', fid: f.id, pid: f.owner, kind: f.cargoKind, n: Math.floor(f.cargo), x: f.x, y: f.y });
