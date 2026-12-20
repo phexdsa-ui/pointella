@@ -24,8 +24,8 @@ rental model, just with breaks".
 So the first draft's three fixed roles and the merc that follows you all the
 time are gone; its **hourly rent** stays, and inside the rent a crew is
 **called for missions with breaks** between them.
-The mock still shows the first draft; it is redrawn once the uses are
-settled.
+The mock shows this plan (the first draft's mock is in the project files,
+`lms/mercs/mock-first-draft.html`).
 
 ## The idea in one line
 
@@ -132,6 +132,12 @@ Phex: "i was fine with the hourly rental model, just with breaks" and
 - **The merc disc** (draft icon `merc`): your three crews as three discs
   (ready, on a mission with its clock, or recovering with the 10-minute
   ring), then mission, target and ships, then **Call**.
+
+## Later: battle aid mercs
+
+**Phex**: "maybe later we can add battle aid mercs. but thats a different
+tier of guys". Not planned yet: a separate, higher tier of mercs for battle
+zones and the core. These crews stay out of them.
 
 ## Tester tools
 
