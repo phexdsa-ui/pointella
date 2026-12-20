@@ -57,13 +57,15 @@ From the merc disc, pick a crew, a **mission** and its target, and the
 suggests a mix, **choice**). The crew teleports in by you (or by the target,
 for a guard) and starts.
 
-Missions (**choice**, the list Phex wants to talk about):
+Missions (**Phex**: "the mission lists are fine, except of the time which
+makes no sense. they do their job and cost time. you can send them home at
+any time"):
 
 | Mission | Target | What it does | Ends when |
 |---|---|---|---|
 | **Hunt** | a monster or a lair | attacks it, with you or alone | it is dead |
-| **Guard** | a spot, a structure, a build site | stays and fights whatever comes within 900 | 5 minutes are up |
-| **Escort** | you, or a hauler or convoy of yours | flies with it and fights what attacks it | it arrives, or 5 minutes |
+| **Guard** | a spot, a structure, a build site | stays and fights whatever comes within 900 | you send it home |
+| **Escort** | you, or a hauler or convoy of yours | flies with it and fights what attacks it | it arrives, or you send it home |
 | **Break the raid** | a pirate raid in your system | goes for the raiders before they reach your things | the raid is over |
 | **Aid** | your mothership's current fight | every fleet into that fight at once | the fight ends |
 
@@ -71,7 +73,8 @@ Missions (**choice**, the list Phex wants to talk about):
   hauls, repairs ruins, opens gates, finds systems, holds a prize or counts
   for the war score (**choice**). What it kills drops loot for you.
 - **Leaving** (Phex: "they leave after"): when the mission ends, the crew
-  warps out to the dock. You can call it off early from the disc.
+  warps out to the dock. You can **send it home** any time from the disc
+  (Phex). No mission has a time limit: the rented hours are its cost.
 - **Beaten** (Phex: "or get destroyed"): its mothership is beaten or its last
   ship is gone; it limps back to the dock.
 - **Recovery** (Phex: "10 minutes gone to recover"): after any mission, done
@@ -107,8 +110,10 @@ Phex: "i was fine with the hourly rental model, just with breaks" and
 ## Limits
 
 - **Up to 3 crews** a person (Phex).
-- **Only in the chill galaxy**: home, the island, the wilds, battle zones and
-  the core (battle zones: open question below). Not in Battle or Rift Breach
+- **Only in the chill galaxy, outside the battle zones and the core**
+  (**Phex**: "no i dont think that they belong in any battle zones"): home,
+  the island and the wilds. A crew can't be called there, and one on an
+  escort warps home when you cross into a battle zone or the core. Not in Battle or Rift Breach
   matches (they have their own bots) and not in events from the Aerie's
   event board.
 - **Only where you are**: a crew takes a seat on your team in your system for
@@ -160,12 +165,10 @@ Phex: "i was fine with the hourly rental model, just with breaks" and
 
 1. ~~Price~~: **Phex**: own resources, hourly rent.
 2. ~~How many~~: **Phex**: up to 3.
-3. **The missions**: Hunt, Guard, Escort, Break the raid, Aid (above): the
-   right list? Anything to add (e.g. clear a lair's guards before you mine,
-   take a prize in a battle zone)?
+3. ~~The missions~~: **Phex**: the list is fine, no time limits, send home
+   any time.
 4. ~~Price model~~: **Phex**: the hourly rent of the first draft, with
    breaks (above).
-5. **Battle zones and the core**: crews only defend there (my pick), take
-   missions like anywhere, or stay out?
+5. ~~Battle zones and the core~~: **Phex**: mercs don't belong there.
 6. **Order**: build the Aerie system with the Merc dock now (my pick), or
    wait for Wings step 3?
