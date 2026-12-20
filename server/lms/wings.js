@@ -12,10 +12,20 @@
 //   wings.points(token, kind, n)       a member earned the Wing points (WING_POINTS)
 //   wings.named(token, pname)          a member's name changed
 //   wings.copy() / wings.take(c)       kept with the galaxy's copy on phones
+//   wings.places(team)                 step 3: the team's Wings with a hall, most points first, HALLS.places of them (place 1, 2, ...)
+//   wings.earn(id, kind)               step 6: a trophy earned (banner, wreck, shard, vault) for the hall's ring
+//   wings.give(token, n)               step 3b: n ore into the member's Wing bank (after the rules took it: g.giveWing)
+//   wings.due()                        builds done now (they take costOf's time): the teams whose places changed
+//   (the places are ranked each Monday 00:00 UTC by the week's Wing points; halls built since fill empty places)
+//   wings.hallOf(id)                   a Wing's hall as the game draws it: { id, team, name, tag, crest, n, tier, level, recipe }
+//     do: hall { recipe, owned }       step 3: the founder or a steward builds the hall (a packed recipe, hall.js); owned: the
+//                                      treasure pieces the builder holds (kept on the phone until step 4b, so taken on trust)
 //
 // Roles: the founder, up to WING.stewards stewards (accept, decline, kick members, rename, crest), members.
 // A Wing is inside one team (Phex: "it somehow doesnt make sense having wings in other teams").
 
+import { HALLS } from '../../games/lms/galaxy.js';
+import { cleanRecipe, packRecipe, unpackRecipe, costOf, TREASURE_PIECE, TROPHIES } from '../../games/lms/hall.js';
 import { WING, wingName, wingTag, nameKey, crestOk, crestFrom, wingLevel, hallTier, WING_POINTS } from '../../games/lms/wings.js';
 
 const TOKEN = /^[0-9a-f]{32}$/;
@@ -25,6 +35,17 @@ export function createWings({ now = () => Date.now() } = {}) {
   const of = new Map();       // token -> wing id
   const held = new Map();     // tag -> until (ms): a tag given up stays reserved a while
   let next = 1;
+  // step 3b, the weekly ranking (Phex's plan: "re-ranked every Monday by the week's Wing points"): the places of each
+  // team as ranked at the start of the week; a hall built since fills an empty place at once (choice)
+  const WEEK = 7 * 86400000, weekOf = (t) => Math.floor((t - 4 * 86400000) / WEEK);   // 1970-01-01 was a Thursday: weeks from Monday 00:00 UTC
+  let ranked = null; const ranks = new Map();   // team -> Wing ids, last week's best first
+  function rerank() {
+    const wk = weekOf(now()); if (wk === ranked) return;
+    ranks.clear();
+    for (const w of [...wings.values()].sort((a, b) => (b.week ?? 0) - (a.week ?? 0) || b.points - a.points || a.id - b.id)) if (w.hall) { if (!ranks.has(w.team)) ranks.set(w.team, []); ranks.get(w.team).push(w.id); }
+    for (const w of wings.values()) w.week = 0;
+    ranked = wk;
+  }
 
   const role = (w, token) => (w.founder === token ? 'founder' : w.stewards.has(token) ? 'steward' : w.members.has(token) ? 'member' : null);
   const leads = (w, token) => role(w, token) === 'founder' || role(w, token) === 'steward';
@@ -40,7 +61,7 @@ export function createWings({ now = () => Date.now() } = {}) {
     return null;
   };
   const shown = (w) => !w.hidden;
-  const summary = (w) => ({ id: w.id, name: shown(w) ? w.name : `Wing ${w.id}`, tag: shown(w) ? w.tag : '????', crest: w.crest, n: w.members.size, level: wingLevel(w.points), tier: hallTier(wingLevel(w.points), w.members.size), points: w.points });
+  const summary = (w) => ({ earned: w.earned ?? [], hall: w.hall ?? null, bank: w.bank ?? 0, week: w.week ?? 0, building: w.build ? { recipe: w.build.recipe, at: w.build.at } : null, id: w.id, name: shown(w) ? w.name : `Wing ${w.id}`, tag: shown(w) ? w.tag : '????', crest: w.crest, n: w.members.size, level: wingLevel(w.points), tier: hallTier(wingLevel(w.points), w.members.size), points: w.points });
   function drop(w, token) {
     w.members.delete(token); w.stewards.delete(token); of.delete(token);
     if (!w.members.size) { held.set(w.tag, now() + WING.renameMs); wings.delete(w.id); return; }
@@ -127,6 +148,23 @@ export function createWings({ now = () => Date.now() } = {}) {
           mine.crest = c;
           return { ok: true, touched: [...mine.members.keys()] };
         }
+        // the hall (step 3): any change is built at once (choice until the Wing bank, step 3b, pays for it)
+        case 'hall': {
+          if (!mine || !leads(mine, token)) return no('Only the founder and stewards');
+          if (typeof m.recipe !== 'string' || m.recipe.length > 40) return no('?');
+          if (!hallTier(wingLevel(mine.points), mine.members.size)) return no(`A hall needs ${WING.minMembers} members`);
+          const lv = wingLevel(mine.points), owned = (Array.isArray(m.owned) ? m.owned : []).filter((k) => Object.values(TREASURE_PIECE).includes(k));
+          const want = cleanRecipe(unpackRecipe(m.recipe), { tier: hallTier(lv, mine.members.size), level: lv, earned: mine.earned ?? [], owned });
+          // step 3b: the Wing bank pays (hall.js costOf: only what is new), the works take their time to build
+          if (mine.build) return no('The hall is being built: wait for it');
+          const cost = costOf(mine.hall ? unpackRecipe(mine.hall) : null, want);
+          if ((mine.bank ?? 0) < cost.ore) return no(`The Wing bank has ${mine.bank ?? 0} ore: this needs ${cost.ore}`);
+          mine.bank = (mine.bank ?? 0) - cost.ore;
+          if (cost.s > 0) { mine.build = { recipe: packRecipe(want), at: now() + cost.s * 1000 }; return { ok: true, touched: [...mine.members.keys()] }; }
+          mine.hall = packRecipe(want); mine.build = null;
+          mine.hallAt = now();
+          return { ok: true, touched: [...mine.members.keys()], hall: mine.id };
+        }
         // a name someone finds wrong: WING.reports different people from outside the Wing hide it until a new one
         case 'report': {
           const w = wings.get(m.id);
@@ -151,13 +189,26 @@ export function createWings({ now = () => Date.now() } = {}) {
       return { mine: mine || null, list, applied };
     },
     of: (token) => of.get(token) ?? null,
+    places(team) {
+      rerank();
+      const ok = (w) => w && w.team === team && w.hall && !w.hidden, first = (ranks.get(team) ?? []).map((id) => wings.get(id)).filter(ok);
+      const rest = [...wings.values()].filter((w) => ok(w) && !first.includes(w)).sort((a, b) => b.points - a.points || a.id - b.id);
+      return [...first, ...rest].slice(0, HALLS.places).map((w) => api.hallOf(w.id));
+    },
+    // a trophy earned (step 6): kept with the Wing for its hall's trophy ring (hall.js cleanRecipe: earned ones only)
+    earn(id, kind) { const w = wings.get(id); if (!w || !TROPHIES.includes(kind)) return false; w.earned = [...(w.earned ?? []), kind].slice(-60); return true; },
+    // the Wing bank (step 3b): ore a member gave (a logged command took it from their bank, rules: g.giveWing)
+    give(token, n) { const w = wings.get(of.get(token)); if (!w || !(n > 0)) return null; w.bank = Math.min(1e9, (w.bank ?? 0) + Math.floor(n)); return [...w.members.keys()]; },
+    // halls whose build is done now: their teams (the places there are seen again)
+    due() { const teams = new Set(); for (const w of wings.values()) if (w.build && w.build.at <= now()) { w.hall = w.build.recipe; w.hallAt = now(); w.build = null; teams.add(w.team); } return [...teams]; },
+    hallOf(id) { const w = wings.get(id); if (!w?.hall) return null; const s = summary(w); return { id: w.id, team: w.team, name: s.name, tag: s.tag, crest: w.crest, n: s.n, tier: s.tier, level: s.level, recipe: w.hall }; },
     levelOf(token) { const w = wings.get(of.get(token)); return w ? wingLevel(w.points) : 0; },   // mercs: an Ace needs Wing level 3
     tagOf(token) { const w = wings.get(of.get(token)); return !w ? '' : w.hidden ? '????' : w.tag; },
     members: (id) => [...(wings.get(id)?.members.keys() ?? [])],
-    points(token, kind, n = 1) { const w = wings.get(of.get(token)), p = (WING_POINTS[kind] ?? 0) * n; if (w && p > 0) w.points += p; },
+    points(token, kind, n = 1) { const w = wings.get(of.get(token)), p = (WING_POINTS[kind] ?? 0) * n; if (w && p > 0) { rerank(); w.points += p; w.week = (w.week ?? 0) + p; } },
     named(token, pname) { const w = wings.get(of.get(token)); if (w && typeof pname === 'string') w.members.get(token).name = pname.slice(0, 16); },
     get size() { return wings.size; },
-    copy: () => ({ next, held: [...held], wings: [...wings.values()].map((w) => ({ ...w, stewards: [...w.stewards], members: [...w.members], apps: [...w.apps], reports: [...w.reports] })) }),
+    copy: () => ({ next, ranked, ranks: [...ranks], held: [...held], wings: [...wings.values()].map((w) => ({ ...w, stewards: [...w.stewards], members: [...w.members], apps: [...w.apps], reports: [...w.reports] })) }),
     // a phone's copy: Wings this server does not know yet (by id), their members if not in another Wing already
     take(c) {
       if (!c || !Array.isArray(c.wings)) return false;
@@ -168,11 +219,14 @@ export function createWings({ now = () => Date.now() } = {}) {
         const members = new Map((Array.isArray(x.members) ? x.members : []).filter((e) => Array.isArray(e) && TOKEN.test(e[0]) && !of.has(e[0]) && e[1] && typeof e[1].name === 'string')
           .slice(0, WING.maxMembers).map(([tk, v]) => [tk, { name: v.name.slice(0, 16), at: Number(v.at) || 0 }]));
         if (!members.has(x.founder)) continue;
+        const earned = (Array.isArray(x.earned) ? x.earned : []).filter((k) => TROPHIES.includes(k)).slice(-60), keep = { tier: 4, level: 99, earned, owned: Object.values(TREASURE_PIECE) };
         const w = { id: x.id, team: x.team, name: n.v, tag: t.v, crest, founder: x.founder, stewards: new Set((x.stewards ?? []).filter((s) => members.has(s)).slice(0, WING.stewards)), members,
-          apps: new Map(), points: Math.max(0, Math.min(1e7, Number(x.points) || 0)), at: Number(x.at) || 0, renamed: Number(x.renamed) || 0, reports: new Set(), hidden: !!x.hidden, was: null };
+          apps: new Map(), hall: typeof x.hall === 'string' && x.hall.length <= 40 ? packRecipe(cleanRecipe(unpackRecipe(x.hall), keep)) : null, hallAt: Number(x.hallAt) || 0, earned, bank: Math.max(0, Math.min(1e9, Math.floor(Number(x.bank) || 0))), week: Math.max(0, Number(x.week) || 0),
+          build: x.build && typeof x.build.recipe === 'string' && x.build.recipe.length <= 40 && Number.isFinite(x.build.at) ? { recipe: packRecipe(cleanRecipe(unpackRecipe(x.build.recipe), keep)), at: x.build.at } : null, points: Math.max(0, Math.min(1e7, Number(x.points) || 0)), at: Number(x.at) || 0, renamed: Number(x.renamed) || 0, reports: new Set(), hidden: !!x.hidden, was: null };
         wings.set(w.id, w); for (const tk of members.keys()) of.set(tk, w.id);
       }
       if (Number.isInteger(c.next)) next = Math.max(next, c.next);
+      if (Number.isInteger(c.ranked) && Array.isArray(c.ranks) && ranked === null) { ranked = c.ranked; for (const e of c.ranks) if (Array.isArray(e) && Number.isInteger(e[0]) && Array.isArray(e[1])) ranks.set(e[0], e[1].filter(Number.isInteger)); }
       for (const w of wings.values()) next = Math.max(next, w.id + 1);
       if (Array.isArray(c.held)) for (const e of c.held) if (Array.isArray(e) && typeof e[0] === 'string' && Number.isFinite(e[1])) held.set(e[0], Math.max(held.get(e[0]) ?? 0, e[1]));
       return true;

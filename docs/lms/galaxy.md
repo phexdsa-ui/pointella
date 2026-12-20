@@ -101,6 +101,12 @@ steps 3 and 4 still hold:
   monsters, no pirates, no rare deposits. Another team's Aerie is behind
   its border like the rest of its island. In your own Aerie the rules set
   `g.dock` to your team: mercs are rented there ([mercs.md](mercs.md)).
+- **The Wing hall places** (`LAYOUT` 6, [wings.md](wings.md) step 3a, from
+  **Phex**'s sketch: "red the top 3. rest behind ... south of blue will be
+  a dynamic one"): 15 places a team (`gal.halls[team]`, `s.hall` = 1 to 15)
+  and an own-hall system a team (`gal.owns[team]`, `s.own`, one lane to the
+  Aerie): 508 systems, ids 444 on, so the 444 before keep theirs. Calm, found
+  from the start, yellow suns with one big planet (**choice**).
 - **What the vault breaks** at threat 10 (**Phex**, card: "Core + all 4
   battle zones", plus the wilds): everything built in the core, the four
   battle zones and the four wilds, 180 systems. The islands are never

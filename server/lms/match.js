@@ -51,6 +51,8 @@ import { wakeSystem, carryOf } from '../../games/lms/travel.js';
 import { WAR, prizeBoost } from '../../games/lms/war.js';
 import { shutWhy } from '../../games/lms/walls.js';
 import { createGalaxy, MAX_AWAKE } from './galaxy.js';
+import { rollLoot, takeLoot, buyLoot, wear, cleanCollection, LOOT, RARITY } from '../../games/lms/treasure.js';
+import { nearHall } from '../../games/lms/hall.js';
 import { TESTER_CODE, REPORT_MAX } from '../../games/lms/tester.js';
 
 export const SETUP_S = 45;      // to pick fleets and wait for others
@@ -114,15 +116,19 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
   const testers = () => [...seats].filter(([t, s]) => tester(t) && !g.P(s.pid).bot).map(([, s]) => s.pid);
   // a person's Wing tag (docs/lms/wings.md) goes with their seat and their chat lines; '' when none
   const tagOf = (pid) => { if (!galaxy) return ''; const t = tokenOf(pid); return t ? galaxy.gx.wings.tagOf(t) : ''; };
-  const seatNews = (pid) => { const p = g.P(pid), tag = tagOf(pid); all({ t: 'seat', pid, name: p.name, bot: p.bot, ...(testerAt(pid) && { tester: true }), ...(tag && { tag }) }); };
+  // the looks a person wears (treasure.js, wings.md step 4b): everyone in the system sees them
+  const decoAt = (pid) => { if (!galaxy) return null; const t = tokenOf(pid); return t ? galaxy.gx.decoOf(t) : null; };
+  const seatNews = (pid) => { const p = g.P(pid), tag = tagOf(pid), deco = decoAt(pid); all({ t: 'seat', pid, name: p.name, bot: p.bot, ...(testerAt(pid) && { tester: true }), ...(tag && { tag }), ...(deco && { deco }) }); };
 
   // the first person still connected
   const host = () => [...seats.values()].find((s) => s.send)?.pid ?? null;
   const roomNews = () => all({ t: 'room', code, host: host(), left });
   const free = (t) => g.players.find((p) => p.team === t && (chill ? p.away : p.bot && !p.defeated) && !m.held(p.id));
+  // the Wing hall in this system for one seat (docs/lms/wings.md step 3): only in a hall place or the own-hall system
+  const hallMsg = (token, team) => (galaxy ? { hall: galaxy.gx.hallFor(galaxy.sys, token), halls: galaxy.gx.hallsOf(team) } : {});
   function start(s) {
     flush();   // the others' copies and this state end at the same command
-    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save(), testers: testers(), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore, found: galaxy.gx.foundOf(g.P(s.pid).team), opened: galaxy.gx.openOf(g.P(s.pid).team), ...galaxy.gx.warOf(), tags: m.tags() }) }));
+    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save(), testers: testers(), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore, found: galaxy.gx.foundOf(g.P(s.pid).team), opened: galaxy.gx.openOf(g.P(s.pid).team), ...galaxy.gx.warOf(), tags: m.tags(), decos: m.decos(), looks: galaxy.gx.looks.get(tokenOf(s.pid)) ?? null, ...hallMsg(tokenOf(s.pid), g.P(s.pid).team) }) }));
     seatNews(s.pid); roomNews();
   }
 
@@ -192,7 +198,10 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
     // jumped out (g.jump has emptied the seat): the token has no seat here any more
     // their Wing or its tag changed: everyone here hears it
     retag(token) { const s = seats.get(token); if (s) seatNews(s.pid); },
+    // a hall was built or a place changed: everyone here sees it again
+    rehall() { for (const [token, s] of seats) if (s.send && g.P(s.pid)) s.send(JSON.stringify({ t: 'hall', ...hallMsg(token, g.P(s.pid).team) })); },
     // the tags of the people here, for one phone that starts: [[pid, tag], ...]
+    decos: () => (galaxy ? [...seats].map(([token, s]) => [s.pid, galaxy.gx.decoOf(token)]).filter((e) => e[1]) : []),
     tags: () => (galaxy ? [...seats].map(([token, s]) => [s.pid, galaxy.gx.wings.tagOf(token)]).filter((e) => e[1]) : []),
     gone(token) { const s = seats.get(token); if (!s) return; flush(); seats.delete(token); seatNews(s.pid); roomNews(); },
     // a chat line: to everyone in the match (to: 'match'), else to the people on the same team
@@ -275,12 +284,12 @@ const newCode = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => 
 
 // galaxy: the galaxy's seed (0: none); explore: the exploration phase, jumps to anywhere for nothing (Phex: on for now)
 // testerCode: the code that makes a phone a tester (docs/lms/testers.md); '' or null: no testers
-export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null, galaxy = 1, explore = true, testerCode = TESTER_CODE, log = () => {} } = {}) {
+export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null, galaxy = 1, explore = true, testerCode = TESTER_CODE, log = () => {}, now = () => Date.now() } = {}) {
   let matches = [], listed = '', copyIn = COPY_S, where = '';
   const testers = new Set();   // tokens of phones that showed the code since this server started (a phone shows it on every hello)
   const tester = (token) => testers.has(token);
   const reports = [];          // testers' bug reports, newest last, REPORTS at most (in memory: the log keeps them too)
-  const gx = galaxy ? createGalaxy({ seed: galaxy, explore }) : null;
+  const gx = galaxy ? createGalaxy({ seed: galaxy, explore, now }) : null;
   const offers = new Map();    // match id -> { copy, wait }: the newest copy so far
   const askers = new Set();    // phones whose match isn't here (yet): { id, token, wait, enter, look }
   const waiting = new Set();   // phones looking at the list
@@ -345,6 +354,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   const socks = new Map();    // token -> say
   const WING_CHAT = 5;        // Wing chat lines from one person in CHAT_S (as the match chat)
   const wingSaid = new Map();
+  const analysing = new Map();   // token -> { kind, id, sys, at, ms }: a treasure being analysed (wings.md step 4b)
   function tellWing(token) {
     const say = socks.get(token), p = gx.people.get(token);
     if (say && p) say({ t: 'wing', ...gx.wings.view(token, p.team) });
@@ -363,11 +373,32 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   }
   const warText = () => JSON.stringify({ t: 'war', ...gx.warOf() });
   let warSaid = '', warIn = 60;
+  // step 6 (wings.md): trophies, earned by the Wings of the people on the side that did it (one each, choice):
+  // a prize taken (banner), a monster beaten in the core (wreck), a Rift Breach won (shard); the vault comes with it
+  function trophy(m, team, kind, what) {
+    const done = new Set();
+    for (const [token, s] of m.seats) {
+      const p = m.g.P(s.pid), id = gx.wings.of(token);
+      if (!p || p.bot || p.team !== team || id == null || done.has(id)) continue;
+      done.add(id); if (!gx.wings.earn(id, kind)) continue;
+      const line = { t: 'chat', to: 'wing', pid: -1, name: p.name, team, text: `${what}: a ${kind} for the Wing's hall`, tag: gx.wings.tagOf(token), news: true };
+      for (const t of gx.wings.members(id)) { socks.get(t)?.({ ...line, me: t === token }); tellWing(t); }   // the Wing page and the hall editor see it at once
+    }
+  }
+  function trophies(m) {
+    if (m.sys !== null && gx.gal.systems[m.sys]?.zone === 'core') for (const e of m.g.events) {
+      if (e.T <= (m.trT ?? -1)) continue;
+      if (e.type === 'monsterDown' && e.team != null) trophy(m, e.team, 'wreck', `beat a monster in the core`);
+    }
+    m.trT = m.g.T;
+    if (m.mode === 'rift' && m.g.over && !m.trophied) { m.trophied = true; if (m.g.over.winner != null) trophy(m, m.g.over.winner, 'shard', 'won a Rift Breach'); }
+  }
   function wars(m) {
     const w = m.g.war; if (!w) return;
     for (const e of w.log) {
       if (e.T <= m.warT) continue;
       if (e.kind === 'prize' && gx.takePrize(m.sys, e.team)) {
+        trophy(m, e.team, 'banner', `took the prize ${gx.gal.systems[m.sys].name}`);
         const counts = gx.prizeCounts();
         for (const x of systems()) x.g.prizes(counts);
         const text = JSON.stringify({ t: 'prize', sys: m.sys, team: e.team });
@@ -383,6 +414,9 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   }
   function tellWar(dt) {
     gx.warTick(dt);
+    // hall builds done (wings.md step 3b): the places of those teams are seen again
+    const done = gx.wings.due();
+    if (done.length) for (const x of systems()) { const s = gx.gal.systems[x.sys]; if (s && (s.hall != null || s.own != null) && done.includes(s.arm)) x.rehall(); }
     warIn -= dt;
     const text = warText();
     if (text === warSaid || (warIn > 0 && text.replace(/"war":\[[^\]]*\]/, '') === warSaid.replace(/"war":\[[^\]]*\]/, ''))) return;
@@ -449,6 +483,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       copyIn -= dt;
       if (seal && copyIn <= 0) { copyIn = COPY_S; for (const m of matches) if (!m.g.over && m.people()) m.send(copyText(m), COPY_PHONES); sendGalaxy(false); }
       for (const m of matches) if (m.sys !== null && !m.done) { openings(m); wars(m); }
+      if (gx) for (const m of matches) if (!m.done && (m.sys !== null || m.mode === 'rift')) trophies(m);
       if (gx) tellWar(dt);
       for (const m of matches) if (m.done && m.sys !== null) gx.sleep(m);   // asleep: its record stays
       matches = matches.filter((m) => !m.done);
@@ -528,7 +563,9 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           if (m.name !== 'jump' || match.sys === null) {
             // mercs: the Wing level is the server's to say (an Ace needs level 3), whatever the phone sent
             if (m.name === 'rentMerc' && Array.isArray(m.args) && m.args[0] && typeof m.args[0] === 'object') m.args[0] = { ...m.args[0], wingLevel: gx?.wings.levelOf(token) ?? 0 };
+            if (m.name === 'giveWing' && !gx?.wings.of(token)) { say({ t: 'no', name: 'giveWing', why: 'You are in no Wing' }); return; }
             const r = match.command(token, m.name, m.args);
+            if (m.name === 'giveWing' && r?.ok) for (const t of gx.wings.give(token, r.n) ?? []) tellWing(t);   // the Wing bank (wings.md step 3b)
             if (m.name === 'build' && r?.ok && match.sys !== null) { gx.builder(match.sys, r.id, token); gx.wings.points(token, 'built'); }   // the 🏗 page's Mine across systems
             return;
           }
@@ -580,6 +617,70 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           const r = gx.wings.act(token, p.team, p.name, m);
           if (!r.ok) { say({ t: 'no', name: 'wing', why: r.why }); return; }
           for (const t of new Set([token, ...r.touched])) tellWing(t);
+          if (r.hall) for (const x of systems()) { const s = gx.gal.systems[x.sys]; if (s && (s.hall != null || s.own != null) && s.arm === p.team) x.rehall(); }
+        },
+        // the Aerie's event board (wings.md step 5; Phex: "a central join the event view"): what's on, from your Aerie
+        events() {
+          if (!gx || match.sys === null) return;
+          const mine = gx.wings.of(token), members = new Set(mine != null ? gx.wings.members(mine) : []);
+          const open = matches.filter((x) => !x.code && !x.chill && x.open && x.people() && !x.g.over).map((x) => ({ id: x.id, mode: x.mode === 'rift' ? 'rift' : 'battle', size: x.size, people: x.people(),
+            min: x.g.phase === 'setup' ? null : Math.floor(x.g.T / 60), wing: [...x.seats.keys()].filter((t) => members.has(t)).length }));
+          say({ t: 'events', open, sizes: { rift: [...RIFT.sizes], battle: [null] } });
+        },
+        // join one: out of the galaxy (your bank stays with you there), into the match; Wing members land on the side of
+        // the first of them in it (choice); with wing, the Wing hears of it in its chat
+        event(m) {
+          if (!gx || match.sys === null) return;
+          const p = match.g.P(match.seats.get(token)?.pid), s = gx.gal.systems[match.sys];
+          if (!p || s?.aerie !== p.team) { say({ t: 'no', name: 'event', why: 'The event board is in your Aerie' }); return; }
+          const mode = m.mode === 'rift' ? 'rift' : null, name = p.name;
+          let to = typeof m.id === 'string' ? matches.find((x) => x.id === m.id && !x.code && !x.chill && x.open && !x.g.over) ?? null : null;
+          if (!to) to = mode ? quick(riftSizeOf(m.size), 'rift') : quick(mapFor(Number.isFinite(m.size) ? m.size : undefined).teamSize);
+          const mine = gx.wings.of(token); let team = null;
+          if (mine != null && to) for (const t of gx.wings.members(mine)) { const st = to.seats.get(t); if (st && t !== token) { team = to.g.P(st.pid).team; break; } }
+          const what = `${to?.mode === 'rift' ? 'Rift Breach' : 'a battle'} ${to?.size}v${to?.size}`;
+          match.leave(token);
+          if (!enter(to, name, team) && !enter(to, name)) { look(); return; }
+          if (m.wing && mine != null) { const line = { t: 'chat', to: 'wing', pid: -1, name, team: p.team, text: `joins ${what} from the Aerie: come along`, tag: gx.wings.tagOf(token), news: true };
+            for (const t of gx.wings.members(mine)) socks.get(t)?.({ ...line, me: t === token }); }
+        },
+        // treasures (wings.md step 4b): analysed at your own Wing's hall, your mothership at its heart; the server draws
+        // what it holds and keeps the looks; others see what you wear
+        treasure(m) {
+          if (!gx || match.sys === null) { say({ t: 'no', name: 'treasure', why: 'Treasures open in the galaxy' }); return; }
+          const pid = match.seats.get(token)?.pid, p = match.g.P(pid); if (!p) return;
+          const had = gx.looks.has(token), col = gx.looksOf(token), no = (why) => say({ t: 'no', name: 'treasure', why });
+          const tell = (more = {}) => say({ t: 'looks', looks: col, ...more });
+          const seen = () => { for (const x of matches) if (x.sys !== null && x.seats.has(token)) x.retag(token); };
+          switch (m.do) {
+            case undefined: tell(); return;
+            // the looks a phone kept before the server did (step 4a): taken once, when the server has none (choice)
+            case 'adopt': if (!had) { const c = cleanCollection(m.looks); Object.assign(col, c); seen(); } tell(); return;
+            case 'analyse': {
+              const h = gx.hallFor(match.sys, token);
+              if (!h || h.id !== gx.wings.of(token)) { no('Go to your Wing\'s hall to analyse'); return; }
+              if (!nearHall(match.g, p.x, p.y)) { no('Fly your mothership to the hall\'s heart'); return; }
+              if (typeof m.kind !== 'string' || !(p.found?.[m.kind] > 0)) { no('No such treasure'); return; }
+              const id = rollLoot(Math.random, m.kind);
+              analysing.set(token, { kind: m.kind, id, sys: match.sys, at: gx.now(), ms: RARITY[LOOT[id].rarity].s * 1000 });
+              say({ t: 'analyse', kind: m.kind, id }); return;
+            }
+            case 'take': {
+              const j = analysing.get(token);
+              if (!j || j.sys !== match.sys || gx.now() - j.at < j.ms * 0.9) { no('Not yet'); return; }
+              if (!nearHall(match.g, p.x, p.y)) { analysing.delete(token); no('You left the heart: it stopped'); return; }
+              const r = match.g.spendTreasure(pid, j.kind); if (!r?.ok) { analysing.delete(token); no(r?.why ?? 'No such treasure'); return; }
+              analysing.delete(token); takeLoot(col, j.id); tell({ got: j.id });
+              // the Wing hears of it (choice: every find, its rarity)
+              const id = gx.wings.of(token), L = LOOT[j.id];
+              if (id != null) { const line = { t: 'chat', to: 'wing', pid: -1, name: p.name, team: p.team, text: `opened a treasure: ${L.name} · ${L.rarity}`, tag: gx.wings.tagOf(token), news: true }; for (const t of gx.wings.members(id)) socks.get(t)?.({ ...line, me: t === token }); }
+              return;
+            }
+            case 'stop': analysing.delete(token); return;
+            case 'wear': { const r = wear(col, m.slot, m.id ?? null); if (!r.ok) { no(r.why); return; } tell(); seen(); return; }
+            case 'buy': { const r = buyLoot(col, m.id); if (!r.ok) { no(r.why); return; } tell(); return; }
+            default: no('?');
+          }
         },
         go: () => match.go(token),
         key: () => match.key(token),

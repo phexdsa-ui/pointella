@@ -107,7 +107,7 @@ try {
   L.galView.pick(bob.sys);
   check('Jump there is ready for Bob\'s system (no lane from here needed while exploring)', !$('gk-visit').disabled && !gal.near[home].includes(bob.sys));
   section('discovery');
-  check('your team has found only its home and its Aerie: the map says so', L.galView.known?.size === 2 && L.galView.known.has(home) && L.galView.known.has(gal.aeries[team]) && L.galView.isKnown(home));
+  check('your team has found only its home, its Aerie and its Wing hall systems: the map says so', L.galView.known?.size === 18 && L.galView.known.has(home) && L.galView.known.has(gal.aeries[team]) && gal.halls[team].every((i) => L.galView.known.has(i)) && L.galView.known.has(gal.owns[team]) && L.galView.isKnown(home));
   check('Bob\'s system is not found yet: no name, only its zone', L.galView.caption.name === 'Unknown system' && /not found yet/.test(L.galView.caption.about), JSON.stringify(L.galView.caption));
   const cap = (fr) => { const c = fr.contentDocument.querySelector('#galaxy canvas'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data; };
   check('the map draws it (as a grey dot)', cap(f).some((v, i) => i % 4 === 3 && v > 0));
@@ -118,9 +118,9 @@ try {
   check('the server: two people in that system now, Bob sees you', there.people() === 2 && there.g.P(L.ME).away === false && bob.got.some((m) => m.t === 'tick' && m.c.some((c) => c[1] === 'seat' && c[2] === L.ME)));
   check('free while exploring: your energy came along whole', Math.abs(L.g.P(L.ME).energy - energy) < 5, `${energy} -> ${L.g.P(L.ME).energy}`);
   check('the galaxy closed and says where you are', !L.galView.isOpen && L.galView.here === bob.sys && L.galHere === bob.sys);
-  check('you found it: your team knows it now, with its name', await until(() => L.net.found?.has(bob.sys) && L.galView.isKnown(bob.sys)) && L.galView.known.size === 3);
+  check('you found it: your team knows it now, with its name', await until(() => L.net.found?.has(bob.sys) && L.galView.isKnown(bob.sys)) && L.galView.known.size === 19);
   check('the Team chat says so', await until(() => d.querySelector('.lines.team')?.textContent.includes(`You found ${gal.systems[bob.sys].name}`)), d.querySelector('.lines.team')?.textContent.slice(-200));
-  check('the server keeps it for your team, not for Bob\'s', lobby.galaxy.foundOf(team).includes(bob.sys) && lobby.galaxy.foundOf(lobby.matches.find((m) => m.sys === bob.sys).g.P(bob.pid).team).length === 2);
+  check('the server keeps it for your team, not for Bob\'s', lobby.galaxy.foundOf(team).includes(bob.sys) && lobby.galaxy.foundOf(lobby.matches.find((m) => m.sys === bob.sys).g.P(bob.pid).team).length === 18);
   check('your home empties and is counted no more', await until(() => L.galView.people.get(bob.sys) === 2 && !L.galView.people.has(home)), JSON.stringify([...L.galView.people]));
   $('cam-galaxy').click(); L.galView.pick(bob.sys);
   check('Jump there is off for the system you are in', $('gk-visit').disabled);

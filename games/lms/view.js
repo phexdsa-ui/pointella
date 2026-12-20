@@ -28,6 +28,7 @@ import { drawAerie } from './aerie-art.js';
 import { drawMonster, drawMonsterFar, drawTreasure, MONSTER_COLOUR } from './monsters.js';
 import { BOSS, burst, drawMissiles, drawLance, drawHexShield, drawTracers, drawAttack, drawKin, drawCall } from './battle-fx.js';
 import { drawMsDeco, drawCrown, drawTrail, drawGlow } from './deco.js';
+import { drawHallSite } from './hall-site.js';
 import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
 
 const C = BRAND.color;
@@ -213,6 +214,7 @@ export function createView(canvas, g, opts = {}) {
     });
     if (g.eco) drawDeposits(ctx, g, { S, z: P.z, t: T, W, H });   // chill: what fleets mine (eco-view.js)
     if (g.bld) drawStructs(ctx, g, { S, z: P.z, t: T, W, H });   // chill: sites and structures (build-view.js)
+    if (view.hall && g.sys) drawHallSite(ctx, g, view.hall, { S, z: P.z, t: T });   // a Wing hall place: the hall standing there (hall-site.js)
     if (g.bld && view.plan) view.planDrawn = drawPlan(ctx, g, { S, z: P.z, t: T, W, H }, view.plan);   // placing: its range
     // bonuses: a gem of turning dots
     for (const b of g.bonuses) {

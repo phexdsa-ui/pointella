@@ -8,7 +8,8 @@
 //     wing() -> { name, tag, crest, level, members, on } | null   your Wing, for the top line and the limits
 //   hv.open({ recipe, built, tier, level, earned, preview, owned, treasures, onAnalyse, onTake, speed })
 //     preview: tier keys I to IV to try every size; owned: the Wing looks (treasure.js) whose pieces it offers;
-//     treasures { monster: n }: the OPEN tab, a tap analyses one at the heart: onAnalyse(kind) -> loot id
+//     treasures { monster: n }: the OPEN tab, a tap analyses one at the heart: onAnalyse(kind) -> loot id, or { why } when not here,
+//     or a promise of one (online: the server draws it)
 //     (drawn when it starts), onTake(kind, id) when the bar is full; closing stops it, the treasure stays
 //   hv.close() / hv.isOpen / hv.recipe / hv.tab / hv.show(tab) / hv.tick(t)
 //
@@ -56,7 +57,7 @@ export function createHallView({ before, onBuild = () => ({ ok: true }), wing = 
 
   let open = false, tab = 'preset', recipe = null, built = null, tier = 1, level = 1, earned = [], preview = false, undo = [], seed = 1, model = null, why = '';
   let yaw = 0.6, pitch = 0.42, drag = null, spin = 0;
-  let owned = [], treasures = {}, onAnalyse = null, onTake = () => {}, speed = 1, job = null, reveal = null;
+  let owned = [], treasures = {}, onAnalyse = null, onTake = () => {}, speed = 1, job = null, reveal = null, waiting = false;
   const limits = () => ({ tier, level, earned, owned });
   const say = (s) => { why = s; $('.hl-why').textContent = s; };
 
@@ -181,7 +182,14 @@ export function createHallView({ before, onBuild = () => ({ ok: true }), wing = 
   function analyse(kind) {
     if (job) { say('One at a time'); return; }
     if (!(treasures[kind] > 0)) return;
-    const id = onAnalyse?.(kind); if (!id || !LOOT[id]) { say('Not here'); return; }
+    if (waiting) return;
+    const got = onAnalyse?.(kind);
+    // online the server draws it (step 4b): an answer that comes later
+    if (got && typeof got.then === 'function') { waiting = true; say('…'); got.then((r) => { waiting = false; if (open) start(kind, r); }); return; }
+    start(kind, got);
+  }
+  function start(kind, got) {
+    const id = typeof got === 'string' ? got : null; if (!id || !LOOT[id]) { say(got?.why ?? 'Not here'); return; }
     job = { kind, id, t0: performance.now(), ms: RARITY[LOOT[id].rarity].s * 1000 * speed }; reveal = null; say(''); fill();
   }
   function finish() {
@@ -231,7 +239,7 @@ export function createHallView({ before, onBuild = () => ({ ok: true }), wing = 
       seed = (Date.now() % 100000) + 1; tab = onAnalyse && Object.values(treasures).some((n) => n > 0) ? 'open' : built ? 'heart' : 'preset'; say(''); fill();
       if (!raf) raf = requestAnimationFrame(loop);
     },
-    close() { open = false; job = null; reveal = null; el.hidden = true; delete document.body.dataset.hall; },   // leaving stops an analysis: the treasure stays
+    close() { open = false; job = null; reveal = null; waiting = false; el.hidden = true; delete document.body.dataset.hall; },   // leaving stops an analysis: the treasure stays
     get isOpen() { return open; }, get recipe() { return recipe; }, get built() { return built; }, get tab() { return tab; }, get tier() { return tier; }, get why() { return why; },
     get model() { return model; }, get job() { return job; }, get treasures() { return treasures; },
     setOwned(o) { owned = [...o]; if (open) fill(); },
