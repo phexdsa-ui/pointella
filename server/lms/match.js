@@ -279,12 +279,12 @@ const newCode = () => [...crypto.getRandomValues(new Uint8Array(4))].map((b) => 
 
 // galaxy: the galaxy's seed (0: none); explore: the exploration phase, jumps to anywhere for nothing (Phex: on for now)
 // testerCode: the code that makes a phone a tester (docs/lms/testers.md); '' or null: no testers
-export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null, galaxy = 1, explore = true, testerCode = TESTER_CODE, log = () => {} } = {}) {
+export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Array(1))[0], maxSeats = MAX_SEATS, seal = null, unseal = null, galaxy = 1, explore = true, testerCode = TESTER_CODE, log = () => {}, now = () => Date.now() } = {}) {
   let matches = [], listed = '', copyIn = COPY_S, where = '';
   const testers = new Set();   // tokens of phones that showed the code since this server started (a phone shows it on every hello)
   const tester = (token) => testers.has(token);
   const reports = [];          // testers' bug reports, newest last, REPORTS at most (in memory: the log keeps them too)
-  const gx = galaxy ? createGalaxy({ seed: galaxy, explore }) : null;
+  const gx = galaxy ? createGalaxy({ seed: galaxy, explore, now }) : null;
   const offers = new Map();    // match id -> { copy, wait }: the newest copy so far
   const askers = new Set();    // phones whose match isn't here (yet): { id, token, wait, enter, look }
   const waiting = new Set();   // phones looking at the list
@@ -387,6 +387,9 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   }
   function tellWar(dt) {
     gx.warTick(dt);
+    // hall builds done (wings.md step 3b): the places of those teams are seen again
+    const done = gx.wings.due();
+    if (done.length) for (const x of systems()) { const s = gx.gal.systems[x.sys]; if (s && (s.hall != null || s.own != null) && done.includes(s.arm)) x.rehall(); }
     warIn -= dt;
     const text = warText();
     if (text === warSaid || (warIn > 0 && text.replace(/"war":\[[^\]]*\]/, '') === warSaid.replace(/"war":\[[^\]]*\]/, ''))) return;
@@ -532,7 +535,9 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
           if (m.name !== 'jump' || match.sys === null) {
             // mercs: the Wing level is the server's to say (an Ace needs level 3), whatever the phone sent
             if (m.name === 'rentMerc' && Array.isArray(m.args) && m.args[0] && typeof m.args[0] === 'object') m.args[0] = { ...m.args[0], wingLevel: gx?.wings.levelOf(token) ?? 0 };
+            if (m.name === 'giveWing' && !gx?.wings.of(token)) { say({ t: 'no', name: 'giveWing', why: 'You are in no Wing' }); return; }
             const r = match.command(token, m.name, m.args);
+            if (m.name === 'giveWing' && r?.ok) for (const t of gx.wings.give(token, r.n) ?? []) tellWing(t);   // the Wing bank (wings.md step 3b)
             if (m.name === 'build' && r?.ok && match.sys !== null) { gx.builder(match.sys, r.id, token); gx.wings.points(token, 'built'); }   // the 🏗 page's Mine across systems
             return;
           }

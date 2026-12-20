@@ -23,6 +23,7 @@ import { gateOf, WALLS } from './walls.js';
 import { ruinsOf } from './ancients.js';
 import { planOf } from './system-plan.js';
 import { STRUCT } from './build.js';
+import { teleportOf } from './travel.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
 // the stars keep their own colours (game world, not UI)
@@ -263,6 +264,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     const put = (box, c) => { box.append(c); made.push(c); return c; };
     // where you stand to it
     if (picked === here) put(stats, cell(picked === home ? 'home' : 'me', '', C['mood-mint'], lanesFromHome(picked)));
+    else if (teleportOf(gal, here, picked)) put(stats, cell('teleport', '0', C.dot, 'The Aerie\'s teleporter: there at once, for nothing'));
     else put(stats, cell('send', String(gal.path(here, picked).length - 1), C['dot-soft'], lanesFromHome(picked)));
     if (picked === home && picked !== here) put(stats, cell('home', '', TEAMS[team].color, 'Your home'));
     if (s.aerie === team) put(stats, cell('merc', '', C.dot, 'Your Aerie: rent mercs at its Merc dock'));
@@ -404,7 +406,7 @@ export function createGalaxyView(host, gal, { team: team0 = 0, before = null, on
     setKnown(set) { known = set ?? null; },
     setOpened(set) { opened = set ?? null; },
     setWar(w) { war = w ?? null; warKey++; },
-    setHalls(list) { halls = new Map((list ?? []).filter((e) => Array.isArray(e) && gal.systems[e[0]]?.hall != null).map(([id, tag, name]) => [id, { tag: String(tag), name: String(name) }])); },
+    setHalls(list) { warKey++; halls = new Map((list ?? []).filter((e) => Array.isArray(e) && gal.systems[e[0]]?.hall != null).map(([id, tag, name]) => [id, { tag: String(tag), name: String(name) }])); },
     get halls() { return halls; },
     get opened() { return opened; },
     get known() { return known; },

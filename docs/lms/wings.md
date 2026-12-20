@@ -296,9 +296,20 @@ it came from (`p.found[kind]`); they are carried on a jump.
      with your mothership at its heart (**Phex**: "motherships have to
      teleport there"); building is free until the Wing bank (**choice**).
      `RULES_VERSION` 29, `VERSION` .21.
-   - **3b** (next): the Aerie's teleporter (arches on the station ring of
-     Mercs' Aerie), the Wing bank that pays for building, the weekly ranking,
-     Watch and salutes.
+   - **3b** (built): the Aerie's **teleporter**: an arch on the station's
+     ring opposite the Merc dock (`aerie-art.js`); a jump from your Aerie to
+     your team's hall places and own-hall system, and back, is free and needs
+     no lane (`travel.js` `teleportOf`, **choice**: free; the walls still
+     count, so a place past a shut wall stays shut). The galaxy board shows
+     it as a teleport cell with 0. The **Wing bank**: + on the Wing page
+     gives 100 ore of yours (the logged command `giveWing`; the server takes
+     it only from a member of a Wing); a hall build pays `costOf` (only what
+     is new) out of it and takes its time (a first hall: hours), shown on the
+     Wing page; paint and sky are free and at once; one build at a time. The
+     **weekly ranking**: the places are ranked every Monday 00:00 UTC by the
+     week's Wing points (Phex's plan); a hall built during the week fills an
+     empty place at once (**choice**). `RULES_VERSION` 30, `VERSION` .22.
+   - Left for later: Watch a hall from the map, salutes.
 4. **Treasures, analysed in the hall, and the Hangar**:
    - **4a (built)**: `games/lms/treasure.js` (32 looks: mothership halo,
      pattern, sparks; flagship crown; fleet trail, engine glow; Wing hearts

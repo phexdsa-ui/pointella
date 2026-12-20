@@ -30,7 +30,8 @@ const restore = keepStorage();
 for (const k of ['lms.token.game.test', 'lms.galaxy.game.test']) localStorage.removeItem(k);
 sessionStorage.removeItem('lms.copy.game.test');
 
-const lobby = createLobby({ seed: () => 5, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s) });
+let wclock = Date.UTC(2026, 11, 21, 1);   // the Wings' clock: a hall's build takes hours (step 3b)
+const lobby = createLobby({ seed: () => 5, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s), now: () => wclock });
 class FakeSocket {
   constructor(url) {
     this.url = url; this.readyState = 0;
@@ -151,11 +152,27 @@ try {
   for (const x of extra) { gx.wings.act(x, team, 'Mem', { do: 'apply', id: wid }); gx.wings.act(token, team, 'You', { do: 'accept', who: x }); }
   const keptBefore = localStorage.getItem('lms.hall');
   await tap(q('#wings [data-tab="mine"]')); await wait(50);
+  // the Wing bank (step 3b): + gives 100 ore of yours (a logged command: the same ore on the server and here)
+  const sm = lobby.matches.find((x) => x.seats.has(token)), sp = sm.g.P(sm.seats.get(token).pid);
+  sp.ore = 250; L.g.P(L.ME).ore = 250;
+  check('the Wing page shows the bank, empty, and a + key', /^0$/.test(q('#wings .wg-bank .n').textContent) && !!q('#wings .wg-give'));
+  await tap(q('#wings .wg-give'));
+  check('+: 100 ore of yours into the Wing bank', await until(() => L.wingView.state.mine?.bank === 100 && q('#wings .wg-bank .n').textContent === '100', 2000) && Math.floor(sp.ore) === 150);
   await tap(q('#wings .wg-hall')); await wait(100);
   await tap(q('#hall .hl-build')); await wait(50);
-  check('build, online: the server keeps the hall for your Wing', await until(() => !!gx.wings.hallOf(wid), 2000) && unpackRecipe(gx.wings.hallOf(wid).recipe).heart === L.hallView.recipe.heart);
+  check('build with too little in the bank: it says so, nothing sent', /Wing bank has 100 ore/.test(q('#hall .hl-why').textContent) && !gx.wings.hallOf(wid) && !L.wingView.state.mine.building);
+  await tap(q('#hall .hl-close')); await wait(50);
+  gx.wings.give(token, 1e5); L.wingToggle(true); await wait(200);
+  await tap(q('#wings [data-tab="mine"]')); await wait(50);
+  await tap(q('#wings .wg-hall')); await wait(100);
+  await tap(q('#hall .hl-build')); await wait(50);
+  check('build, online: paid from the bank, building for hours', await until(() => !!L.wingView.state.mine?.building, 2000) && L.wingView.state.mine.bank < 1e5 + 100 && !gx.wings.hallOf(wid));
+  wclock += 12 * 3600e3; await wait(300);
+  check('…done: the server keeps the hall for your Wing', await until(() => !!gx.wings.hallOf(wid), 2000) && unpackRecipe(gx.wings.hallOf(wid).recipe).heart === L.hallView.recipe.heart);
   check('…not on the phone', localStorage.getItem('lms.hall') === keptBefore);
+  L.wingView.close?.(); L.wingToggle(true); await wait(100);
   check('…your Wing page knows its hall', await until(() => L.wingView.state.mine?.hall === gx.wings.hallOf(wid).recipe, 2000));
+  L.wingToggle(false);
   await tap(q('#hall .hl-close')); await wait(50);
   const place = gx.gal.halls[team][0];
   L.g.jump(L.ME, place);

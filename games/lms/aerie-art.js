@@ -2,7 +2,8 @@
 // structures (struct-art.js): a wide turning ring on spokes round a tall spire, the Merc dock as a long pier
 // off the ring with six berths, a captain's mothership moored at each (Phex: "blue a huge system intended for
 // more in the future", "called mercs. belongs in the aerie"; mock docs/mocks/lms/mercs.jpg, "The Merc dock").
-// Tapped, it opens the Mercs page on its Dock tab (ui.js).
+// Tapped, it opens the Mercs page on its Dock tab (ui.js). Opposite the dock stands the teleporter's arch (wings.md
+// step 3b): from here to your Wing halls and back for nothing (travel.js teleportOf).
 //
 //   drawAerie(g, game, { S, z, t, W, H })   draws game.station (rules.js: in your Aerie) on the map's canvas
 //   AERIE_MODEL                             the model's key ('aerie')
@@ -28,6 +29,10 @@ function aerie() {
   b.light(1); for (let k = 0; k < 36; k++) { const a = k / 36 * TAU; b.pt(-0.18 + Math.cos(a) * 0.67, -0.03, Math.sin(a) * 0.67, k % 3 ? 'sky' : 'team', 1.5); } b.light(0);
   // the empty build plates for what comes later (wings.md): small dark pads on the ring
   for (let k = 0; k < 5; k++) { const a = TAU * (0.35 + k * 0.12); b.poly(-0.18 + Math.cos(a) * 0.62, -0.06, Math.sin(a) * 0.62, 0.07, 6, 'dark', 0, 0.7); }
+  // the teleporter (wings.md step 3b): a tall arch on the ring opposite the dock, a ring of the team's lights in it
+  // (Phex: "it will have a teleporter to the clans home system")
+  b.light(3); for (let k = 0; k <= 24; k++) { const a = k / 24 * Math.PI; b.pt(-0.8, -0.05 + Math.sin(a) * 0.2, Math.cos(a) * 0.14, k % 3 ? 'steel' : 'sky', 1.4); }
+  for (let k = 0; k < 18; k++) { const a = k / 18 * TAU; b.pt(-0.8, 0.05 + Math.sin(a) * 0.08, Math.cos(a) * 0.08, 'team', 1.1); } b.light(0);
   b.root();
   // the Merc dock: a long pier off the ring towards +x, six berths, a merc mothership at each
   b.seg([0.44, -0.05, 0], [1, -0.05, 0], 'steel', 0.014, 1.1).seg([0.44, -0.08, 0], [1, -0.08, 0], 'hull', 0.02, 0.7);

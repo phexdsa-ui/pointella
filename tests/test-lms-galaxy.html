@@ -147,6 +147,17 @@ try {
     const gv = L.galView, gal = L.galaxy, home = gal.homes[0];
     check('the galaxy view opens at once, in the map\'s place', !!G && !G.hidden && gv.isOpen && getComputedStyle(G).position === 'fixed');
     check('no card: the old system card is gone (Phex: "utterly ugly and useless"); only the map and the side board Phex asked for later', !G.querySelector('.gCard, .gTop, .gClose, .gHome') && G.children.length === 2 && !!G.querySelector('.gal-board'));
+    // the Wing halls on the map (wings.md step 3): a place's board, the teleporter from your Aerie (step 3b)
+    { const here0 = gv.here, team = 0, ae = gal.aeries[team], p1 = gal.halls[team][0];
+      gv.setTeam(team); gv.setHere(ae); gv.pick(p1); await wait(80);
+      const st = (ic) => G.querySelector(`.gb-stat[data-icon="${ic}"]`);
+      check('a hall place\'s board: its place number, empty', /#1/.test(st('hall')?.textContent ?? '') && /empty/.test(st('hall').title));
+      check('…from your Aerie: the teleporter, 0 to pay', st('teleport')?.textContent === '0' && !st('send'));
+      gv.setHalls([[p1, 'SKYT', 'Sky Talons']]); gv.pick(-1); gv.pick(p1); await wait(80);
+      check('…a Wing\'s hall there: its tag and name', /\[SKYT\] Sky Talons/.test(st('hall').title));
+      gv.setHere(gal.homes[team]); gv.pick(-1); gv.pick(p1); await wait(80);
+      check('…from home: lanes to go, no teleporter', !st('teleport') && !!st('send'));
+      gv.setHalls([]); gv.setHere(here0); gv.pick(home); await wait(80); }
     const onTop = (el) => { const r = el.getBoundingClientRect(), t = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return el.contains(t); };
     check('the game\'s HUD stays on top of it: top bar, 🌌 and the other buttons (Phex: "we want a consistant HUD just switch buttons")', getComputedStyle(G).zIndex === 'auto' && !!(G.compareDocumentPosition($('hud')) & 4) && $('top').getBoundingClientRect().width > 0 && onTop($('cam-galaxy')) && onTop($('cam-help')) && onTop($('chatBar')));
     check('…but not the minimap (Phex: "the minimap makes no sense in the galaxy view")', getComputedStyle($('minimap')).visibility === 'hidden' && !onTop($('minimap')));

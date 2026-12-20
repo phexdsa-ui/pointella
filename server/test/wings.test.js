@@ -146,7 +146,9 @@ test('through the lobby: the Wing page, tags on seats and chat, Wing chat across
 test('halls in the galaxy: built, ranked on the places, your own when you have no place, through the lobby', async () => {
   const { packRecipe, PRESETS, cleanRecipe, unpackRecipe } = await import('../../games/lms/hall.js');
   const { HALLS } = await import('../../games/lms/galaxy.js');
-  const gx = createGalaxy({ seed: 1 }), w = gx.wings, gal = gx.gal;
+  let clock = Date.UTC(2026, 11, 21, 1);
+  const gx = createGalaxy({ seed: 1, now: () => clock }), w = gx.wings, gal = gx.gal;
+  const done = () => { clock += 24 * 3600e3 * 0 + 12 * 3600e3; return w.due(); };   // half a day: every first build is done
   assert.equal(gal.systems.length, 508, '440 + 4 Aeries + 4 x (15 places + 1 own)');
   assert.deepEqual(gal.halls.map((l) => l.length), [15, 15, 15, 15]);
   assert.deepEqual(gal.halls[0].map((i) => gal.systems[i].hall), Array.from({ length: 15 }, (_, i) => i + 1), 'places 1 to 15');
@@ -159,7 +161,8 @@ test('halls in the galaxy: built, ranked on the places, your own when you have n
   const member = T(300); w.act(member, 0, 'Mem', { do: 'apply', id: w.of(founders[0]) }); w.act(founders[0], 0, 'P0', { do: 'accept', who: member });
   assert.equal(w.act(member, 0, 'Mem', { do: 'hall', recipe }).why, 'Only the founder and stewards');
   assert.equal(gx.hallFor(gal.halls[0][0], member), null, 'no hall built yet: the places are empty');
-  for (const t of founders) assert.ok(w.act(t, 0, 'x', { do: 'hall', recipe }).ok);
+  for (const t of founders) { w.give(t, 1e5); assert.ok(w.act(t, 0, 'x', { do: 'hall', recipe }).ok); }
+  done();
   const top = gx.hallFor(gal.halls[0][0], member);
   assert.equal(top.tag, `K${HALLS.places + 1}`, 'place 1: the Wing with the most points');
   assert.equal(top.recipe, recipe);
@@ -170,15 +173,18 @@ test('halls in the galaxy: built, ranked on the places, your own when you have n
   assert.equal(gx.hallFor(gal.homes[0], founders[0]), null, 'a plain system: no hall');
   // a bad recipe is cleaned, not taken as it is
   assert.ok(w.act(founders[0], 0, 'x', { do: 'hall', recipe: 'zzzzzzzz.zzzzzzzzzzzzzz.aaaa' }).ok);
+  done();
+  assert.notEqual(w.hallOf(w.of(founders[0])).recipe, recipe, 'the new one stands');
   const bad = unpackRecipe(w.hallOf(w.of(founders[0])).recipe);
   assert.ok(bad.works.length <= 2 && bad.trophies.length === 0, 'works limited by the tier, no trophies not earned');
   assert.equal(w.act(founders[0], 0, 'x', { do: 'hall', recipe: 5 }).why, '?');
   // kept in the copy
-  const b = createGalaxy({ seed: 1 }); b.take(JSON.parse(JSON.stringify(gx.copy([]))));
+  const b = createGalaxy({ seed: 1, now: () => clock }); b.take(JSON.parse(JSON.stringify(gx.copy([]))));
   assert.equal(b.hallFor(b.gal.halls[0][0], member).tag, top.tag, 'a copy keeps the halls');
 
   // through the lobby: a start in the place carries its hall, building tells those there
-  const lobby = createLobby({ seed: () => 5 });
+  let lclock = Date.UTC(2026, 11, 21, 1);
+  const lobby = createLobby({ seed: () => 5, now: () => lclock });
   const run = (s) => { for (let i = 0; i < Math.round(s * 10); i++) lobby.step(0.1); };
   const ann = phone(lobby, 'Ann'); run(0.5);
   const team = lobby.galaxy.person(ann.token).team, place = lobby.galaxy.gal.halls[team][0];
@@ -187,10 +193,71 @@ test('halls in the galaxy: built, ranked on the places, your own when you have n
   ann.say({ t: 'cmd', name: 'jump', args: [place] }); run(0.5);
   assert.equal(ann.last('start').sys, place);
   assert.equal(ann.last('start').hall, null, 'an empty place');
+  lobby.galaxy.wings.give(ann.token, 1e5);
   ann.say({ t: 'wing', do: 'hall', recipe });
+  assert.ok(ann.last('wing').mine.building, 'building: it takes its time (step 3b)');
+  lclock += 12 * 3600e3; run(0.2);
   assert.equal(ann.last('hall').hall.tag, 'SKYT', 'built: everyone in the place sees it at once');
   assert.deepEqual(ann.last('hall').halls, [[place, 'SKYT', 'Sky Talons']], 'and the map hears of it');
   ann.say({ t: 'cmd', name: 'jump', args: [lobby.galaxy.gal.homes[team]] }); run(0.5);
   ann.say({ t: 'cmd', name: 'jump', args: [place] }); run(0.5);
   assert.equal(ann.last('start').hall.recipe, recipe, 'a start in the place carries the hall');
+});
+
+// step 3b (docs/lms/wings.md): the Wing bank pays for the hall, works take their time, the weekly ranking, the teleporter
+test('the Wing bank, builds that take time, the weekly ranking, the Aerie teleporter', async () => {
+  const { packRecipe, PRESETS, cleanRecipe, costOf } = await import('../../games/lms/hall.js');
+  const { jumpCost, teleportOf } = await import('../../games/lms/travel.js');
+  const MON = Date.UTC(2026, 11, 21);   // a Monday
+  let now = MON + 3600e3;
+  const gx = createGalaxy({ seed: 1 }), gal = gx.gal;
+  const w = createWings({ now: () => now });
+  const team = (n, k) => { const f = T(1000 + k * 10); assert.ok(w.act(f, 0, 'F', { do: 'found', name: n, tag: n.slice(0, 3).toUpperCase() }).ok); for (const x of [1, 2]) { w.act(T(1000 + k * 10 + x), 0, 'M', { do: 'apply', id: w.of(f) }); w.act(f, 0, 'F', { do: 'accept', who: T(1000 + k * 10 + x) }); } return f; };
+  const a = team('Alpha Wing', 1), b = team('Bravo Wing', 2);
+  const want = cleanRecipe(PRESETS[Object.keys(PRESETS)[0]], { tier: 1, level: 1 }), recipe = packRecipe(want), cost = costOf(null, want);
+  assert.ok(cost.ore > 0 && cost.s > 0, 'a first hall costs ore and time');
+  assert.match(w.act(a, 0, 'F', { do: 'hall', recipe }).why, /Wing bank has 0 ore/, 'the bank pays: empty, no hall');
+  w.give(T(1011), cost.ore);
+  assert.equal(w.view(a, 0).mine.bank, cost.ore, 'a member gave ore: the Wing bank has it');
+  const r = w.act(a, 0, 'F', { do: 'hall', recipe });
+  assert.ok(r.ok && !r.hall, 'built: paid, and building');
+  assert.equal(w.view(a, 0).mine.bank, 0);
+  assert.ok(w.view(a, 0).mine.building?.at > now, 'the Wing page shows the build and when it ends');
+  assert.equal(w.hallOf(w.of(a)), null, 'no hall while it is building');
+  assert.deepEqual(w.due(), [], 'not done yet');
+  now += cost.s * 1000;
+  assert.deepEqual(w.due(), [0], 'done: its team\'s places change');
+  assert.equal(w.hallOf(w.of(a)).recipe, recipe);
+  assert.equal(w.act(a, 0, 'F', { do: 'hall', recipe: packRecipe({ ...want, a: 'rose' }) }).ok, true, 'paint is free and at once');
+  // Bravo: more points this week, but the places stay as ranked until Monday
+  w.give(T(1021), 1e6); w.act(b, 0, 'F', { do: 'hall', recipe }); now += cost.s * 1000; w.due();
+  w.points(a, 'built', 5); w.points(b, 'built', 50);
+  assert.deepEqual(w.places(0).map((x) => x.tag), ['ALP', 'BRA'], 'this week: Alpha came first (a hall built since fills the next place)');
+  now = MON + 7 * 86400e3 + 60e3;
+  assert.deepEqual(w.places(0).map((x) => x.tag), ['BRA', 'ALP'], 'Monday: ranked by last week\'s points');
+  assert.equal(w.view(b, 0).mine.week, 0, 'the week\'s points start again');
+  const c = createWings({ now: () => now }); c.take(JSON.parse(JSON.stringify(w.copy())));
+  assert.deepEqual(c.places(0).map((x) => x.tag), ['BRA', 'ALP'], 'a copy keeps the ranking');
+  assert.equal(c.view(a, 0).mine.bank, w.view(a, 0).mine.bank, '…and the bank');
+  // the teleporter: your Aerie to your halls and back, free; not another team's, not between halls
+  const ae = gal.aeries[0], p1 = gal.halls[0][0], own = gal.owns[0];
+  assert.ok(teleportOf(gal, ae, p1) && teleportOf(gal, p1, ae) && teleportOf(gal, ae, own), 'Aerie to a place, back, to the own-hall system');
+  assert.equal(jumpCost(gal, ae, gal.halls[0][14], false), 0, 'free, even far and with no lane, out of exploring');
+  assert.ok(!teleportOf(gal, ae, gal.halls[1][0]) && !teleportOf(gal, p1, gal.halls[0][1]) && !teleportOf(gal, gal.homes[0], p1), 'not another team\'s, not hall to hall, not from home');
+});
+
+test('the Wing bank through the lobby: a member gives ore, the rules take it from their bank', () => {
+  const lobby = createLobby({ seed: () => 5 });
+  const run = (s) => { for (let i = 0; i < Math.round(s * 10); i++) lobby.step(0.1); };
+  const ann = phone(lobby, 'Ann'); run(0.5);
+  ann.say({ t: 'cmd', name: 'giveWing', args: [50] });
+  assert.equal(ann.last('no')?.why, 'You are in no Wing');
+  ann.say({ t: 'wing', do: 'found', name: 'Sky Talons', tag: 'SKYT' });
+  const m = lobby.matches.find((x) => x.seats.has(ann.token)), p = m.g.P(m.seats.get(ann.token).pid);
+  p.ore = 120;
+  ann.say({ t: 'cmd', name: 'giveWing', args: [100] }); run(0.3);
+  assert.equal(Math.floor(p.ore), 20, 'the ore left your bank');
+  assert.equal(ann.last('wing').mine.bank, 100, 'and is in the Wing bank, the Wing page says so');
+  ann.say({ t: 'cmd', name: 'giveWing', args: [100] }); run(0.3);
+  assert.match(ann.last('no').why, /you have 20 ore/);
 });

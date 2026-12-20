@@ -14,12 +14,12 @@ import { STRUCT_IDS } from './build.js';
 import { MERC, MISSIONS, RANK_IDS, MERC_NAMES, MERC_LOOKS } from './mercs.js';
 
 // Page and server must speak the same: raise the second number when a message changes.
-export const VERSION = `${RULES_VERSION}.21`;   // .21: Wing halls (hall in start, hall, wing do hall); .20: mercs (rentMerc, callMerc, mercHome, dismissMerc commands; mercs in a carry); .19: Wings (wing, tags in start, tag in seat and chat, Wing chat); .18: Rift Breach online (mode in quick, make and the lobby list); .17: testers (hello tester, tester, report, reported; testers in start, tester in seat and chat)
+export const VERSION = `${RULES_VERSION}.22`;   // .22: the Wing bank (giveWing, bank, week and building in the Wing page); .21: Wing halls (hall in start, hall, wing do hall); .20: mercs (rentMerc, callMerc, mercHome, dismissMerc commands; mercs in a carry); .19: Wings (wing, tags in start, tag in seat and chat, Wing chat); .18: Rift Breach online (mode in quick, make and the lobby list); .17: testers (hello tester, tester, report, reported; testers in start, tester in seat and chat)
 
 export const TICK = 0.05;
 export const CHECK_EVERY = 40;
 // every command, the player's id first (begin and addSeat take none); begin, seat, unseat and addSeat are the server's alone
-export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'build', 'repair', 'defend', 'takeDown', 'upgrade', 'jump', 'begin', 'seat', 'unseat', 'addSeat', 'prizes', 'rentMerc', 'callMerc', 'mercHome', 'dismissMerc'];   // prizes: the server's, like seat (cleanArgs refuses it from a phone)
+export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'build', 'repair', 'defend', 'takeDown', 'upgrade', 'jump', 'begin', 'seat', 'unseat', 'addSeat', 'prizes', 'rentMerc', 'callMerc', 'mercHome', 'dismissMerc', 'giveWing'];   // prizes: the server's, like seat (cleanArgs refuses it from a phone)
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -73,6 +73,7 @@ export function cleanArgs(g, name, a) {
       return types === undefined ? null : [a[0], a[1], to, types];
     }
     case 'mercHome': case 'dismissMerc': return Number.isInteger(a[0]) ? [a[0]] : null;
+    case 'giveWing': return typeof g.giveWing === 'function' && Number.isInteger(a[0]) && a[0] > 0 && a[0] <= 1e6 ? [a[0]] : null;   // the Wing bank (wings.md step 3b)
     default: return null;
   }
 }

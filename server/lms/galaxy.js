@@ -42,7 +42,7 @@ import { createWings } from './wings.js';
 
 export const MAX_AWAKE = 24;     // systems awake at once (choice: each runs its whole world every tick)
 
-export function createGalaxy({ seed = 1, explore = true } = {}) {
+export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() } = {}) {   // now: the Wings' clock (tests)
   const gal = buildGalaxy(seed);
   const records = new Map();   // system id -> { at, ...systemRecord }
   const people = new Map();    // token -> { team, sys, carry }
@@ -56,7 +56,7 @@ export function createGalaxy({ seed = 1, explore = true } = {}) {
   // the 🏗 page (step 3): who built what ("sys:id" -> token; a seat's number changes when a system wakes again)
   // and when one of a team's structures last lost health ("sys:id" -> [hp, ms])
   const builders = new Map(), seen = new Map();
-  const wings = createWings();
+  const wings = createWings({ now });
   const HIT_MS = 10000;   // lost health in the last 10 s: under attack (choice)
   const gx = {
     gal, seed, records, people, explore, found, wings,
