@@ -1,0 +1,192 @@
+# Last Man Standing: Wings and their halls
+
+**Status: a plan for Phex to check. Nothing here is built yet.** Rules are
+marked **Phex** (Phex's words) or **choice** (made while planning, open).
+
+Mock: [../mocks/lms/wings.jpg](../mocks/lms/wings.jpg) (five different
+halls, one hall growing over four tiers, the hall editor on a landscape
+phone, trophies and crests, treasures being opened and what falls out). The
+mock's page and its 3D dot models are in the project files,
+`lms/wings/mock.html` + `models.js` (built on the 🏗 mock's models).
+
+![Wings mock](../mocks/lms/wings.jpg)
+
+## What Phex asked for
+
+- **Phex** (2026-12-20): "i want a clan concept. calling them wings.
+  thatfor we have to introduce optional artifical systems in the safe area
+  which are constructed show models of the clans power and achievements."
+- **Phex**: "i want variance. customization".
+- **Phex**, on treasures (today they are only collected and carried on a
+  jump, nothing spends them): "treasures need definately be openable
+  somewhere and they either be wing or mothership or flagship or fleet
+  visual upgrades".
+
+## Numbers first
+
+| What | Number | |
+| --- | --- | --- |
+| Members of a Wing | 3 to 30 | **choice** |
+| Wings a player is in | 1 | **choice** |
+| Teams a Wing is in | 1 (its founder's) | **choice**: halls stand on a team's island |
+| Halls a Wing has | 0 or 1 (optional, **Phex**) | |
+| Hall tiers | 4: Outpost (founded, 3 members), Hall (Wing level 3), Citadel (6), Wonder (9) | **choice** |
+| Works on a hall | 2 / 4 / 7 / 10 by tier | **choice** |
+| Orbits (frame size) | 1 / 2 / 3 / 4 by tier | **choice** |
+| Trophy places | 4 / 8 / 14 / 20 by tier | **choice** |
+| Wing level | 1 to 10, from Wing points (below) | **choice** |
+| Hall sites on the map per island | 4 (the top Wings of the team); every other hall in the Hall row behind one gate | **choice**, open question 1 |
+| Catalogue at start | 6 hearts, 5 frames, 10 works, 4 trophy kinds, 8 + 8 colours, 4 metals, 4 lights, 5 skies, crest 7×7 | **choice** |
+
+Different halls from the catalogue alone (without trophies or crests):
+6 × 5 × (works picked from 10, in any slot) × 8 × 8 × 4 × 4 × 5, well over
+a million at Citadel tier; plus the crest (2^~20 patterns × 3 shapes) and
+the trophy ring, which tells its own story.
+
+## Wings
+
+- **A Wing** is a group of players inside one team (**choice**: the team's
+  island is where its hall stands, and two Wings of one team fight on the
+  same side). Founded by one player for free; it becomes a real Wing at 3
+  members (**choice**).
+- **Roles** (**choice**): founder, up to 3 **stewards** (edit the hall,
+  spend the Wing bank, accept members), members.
+- **Name from two word lists**, e.g. "Ember" + "Talons" (**choice**, like
+  system names: Phex did not want player-written names on systems, and a
+  hall is a system). 120 × 120 words.
+- **Crest**: dots on a 7×7 grid, mirrored left-right (or both ways), two
+  colours from the palette, a disc, shield or hex frame. It flies on the
+  hall's banners, its heart plate, a small badge beside members' names and
+  on their motherships (**choice**).
+- **Wing chat**: a third chat tab beside Team and Match (**choice**).
+- **Wing bank**: members put resources in; stewards spend them on the hall
+  (**choice**).
+- **Wing points** (**choice**): prize held a day +10, enemy mothership
+  beaten +2, core guard +25, vault beaten +100, Rift Breach win +20,
+  system found +1, structure built +1. Points make the Wing level (lv 2 at
+  50, then ×1.8 a level, lv 10 at about 5,500).
+
+## The hall: an artificial system
+
+- **Optional** (**Phex**): a Wing with no hall has none. Founding a hall
+  costs the Wing bank 2,000 ore, 600 ice, 400 gas, 1,000 energy and takes 6 h
+  to build (the build light, dots appearing) (**choice**).
+- **Where** (**Phex**: "in the safe area"): on its team's island, home side,
+  where no other team can jump. Open question 1 is how they show on the map.
+- **Safe and quiet**: no monsters, no pirates, no mining. A hall is a scene,
+  not a match: the server keeps only its recipe (below), so 400 halls cost
+  next to nothing (**choice**).
+- **Seen by everyone** (**choice**): any player can 👁 Watch any hall from
+  the galaxy map (also other teams': watching is not a jump). Own team's
+  players can jump in. A visitor can leave a ✦ salute (one a day a hall);
+  the hall counts visits and salutes.
+- **Perks, not power** (**choice**): members jump to their hall for free,
+  the archive work adds Wing bank room, the yard lets members swap their
+  mothership look there. No combat bonus at all, so big Wings don't run
+  over everyone else.
+
+### What it is made of (the customization)
+
+Each hall is a **recipe**: a few dozen bytes the server stores and the
+phones turn into a 3D dot model (`hallModel(recipe)`), so it looks the same
+everywhere.
+
+1. **Heart** (the star in the middle): forge star, caged star, binary on a
+   bar, black hole with its disc, crystal, clockwork orrery. Treasures add
+   more (a watcher's eye heart, ...).
+2. **Frame** (how the orbits stand): flat rings, gyroscope (crossed tilted
+   rings), spiral arms, a column (a spine with stacked rings), a lattice
+   cube. The frame decides where the works sit.
+3. **Works** (the megastructures on the frame's slots): ring world, Dyson
+   swarm, shipyard arch, observatory dish, spire, garden moon, statue (a
+   mothership in the Wing's look), arch gate, archive cube, forge moon. Each
+   costs resources and build time; a few unlock by Wing level (swarm lv 7).
+4. **Paint**: colour A and colour B (8 each, brand palette + gold), metal
+   (steel, hull, gold, dark), lights (steady, pulse, sweep, blink). The
+   team's colour stays on the heart plate and the member lights, so a hall
+   always shows whose side it is on (**choice**).
+5. **Sky**: dust (embers, snow, motes, sparks, comets) and a nebula tint.
+6. **Trophies** (earned, never bought): on a gold ring round the hall: a
+   banner moon (a prize system held 24 h), a wreck (a core guard beaten), a
+   lilac shard (a Rift Breach won), a vault face (the vault beaten). The
+   stewards pick which ones stand there when there are more than places.
+7. **Arrangement**: works go to slots by hand (drag in the editor) or in
+   order.
+
+**Presets** (**choice**): six starting halls (Forge, Garden, Choir,
+Horizon, Clockwork, Bastion), then change any part. **↻ roll** draws a whole
+new hall from the crest's seed (a dice-table touch), **↶** undoes. Paint,
+sky and arrangement are free to change; a new heart, frame or work costs
+and builds.
+
+### Power you can see
+
+- **Size**: the tier (Outpost to Wonder) sets the orbits and work slots.
+- **Member lights**: one dot round the heart per member, lit for each who
+  played today.
+- **Glow**: the heart's glow follows the Wing's war score this week.
+- **Season band**: a ring round it all for a season's top three Wings
+  (gold, silver, steel).
+- **Trophy ring**: what the Wing has done, as objects.
+
+## Treasures: opened in the Hangar
+
+**Phex**: treasures must be openable and give **Wing, mothership, flagship
+or fleet** looks. Today a treasure is a count (`p.treasures`) and the monster
+it came from (`p.found[kind]`); they are carried on a jump.
+
+- **Where** (**choice**): the **Hangar**, a new page (a ✦ disc) that shows
+  your mothership, your flagships and fleets. Open one there, anywhere,
+  any time. Tapping the gem: it shakes, cracks, the dots fly out in the
+  rarity's colour and form the look (mock, bottom row).
+- **What falls out** (**choice**): a look for one of four:
+  - **Wing**: a hall heart, work, sky or crest frame; it goes to your Wing's
+    catalogue (kept for you until you join one).
+  - **Mothership**: a hull look (the looks in `looks.js`: frost, ember, and
+    more), a dot pattern, a halo.
+  - **Flagship**: a crown or hull for one flagship kind.
+  - **Fleet**: a trail (dots behind the ships), an engine glow.
+- **Rarity** by colour (**choice**): common (muted) 60%, rare (sky) 28%,
+  epic (lilac) 10%, legend (amber) 2%.
+- **The monster sets the theme** (**choice**): a kraken's treasure leans to
+  lilac tentacle works, a maw's to coral jaw hulls, a wyrm's to mint scale
+  trails, a hive's to amber drone swarms, a spider's to crystal leg spires, a
+  watcher's to rose eye hearts. So hunting a monster is how you aim for a
+  look.
+- **Copies** turn into ✦ dust; 10 dust buys one look you pick (**choice**).
+- **Looks only**: your team's colour always stays the main colour of your
+  mothership and ships, so the battle stays readable. No stats change.
+- Treasures already collected stay and can be opened when the Hangar comes.
+
+## How it is built (steps, after Phex's go)
+
+1. **Treasures and the Hangar**: `games/lms/treasure.js` (opening, loot
+   tables from `g.rand`, dust), `games/lms/hangar-view.js`, looks applied in
+   `looks.js`; the looks kept with the player (`carry`, server people).
+   Tests: `tests/test-lms-treasure.html` (odds, theme, dust, tap to open).
+2. **Wings**: server `gx.wings` (found, join, roles, bank, points), messages
+   in `sync.js` (its second number goes up), crest drawing in
+   `games/lms/crest.js`, the Wing chat tab, badges. Tests:
+   `server/test/wings.test.js`, `tests/test-lms-wings.html`.
+3. **The hall model and editor**, offline first (`?hall`):
+   `games/lms/hall-art.js` (`hallModel(recipe)`, hearts, frames, works,
+   trophies, sky; from the mock's models), `games/lms/hall-view.js` (the
+   editor: tabs, option keys, swatches, ↻ ↶). Tests:
+   `tests/test-lms-hall.html` (every recipe builds, same recipe same dots,
+   tier limits, editing by taps).
+4. **Halls in the galaxy**: Hall sites and the Hall row on each island,
+   Watch, jump for members, salutes, building from the Wing bank.
+5. **Trophies** wired to what earns them (prize held needs step 4b battles,
+   the vault needs 4c, Rift Breach needs its online step).
+
+## Open questions for Phex
+
+1. **How halls show on the map**: (A) every hall is its own system dot on
+   the island (crowded when a team has many Wings), (B) all halls sit in one
+   **Hall row** behind a gate near home (tidy, but hidden), or (C) both:
+   the 4 strongest Wings of each team get a real system on the island, all
+   others are in the Hall row (**my pick**).
+2. Is a Wing inside one team (my pick), or can it mix teams?
+3. Name from word lists (my pick) or free text with a filter?
+4. Where to open treasures: the Hangar anywhere (my pick), or only in your
+   Wing's hall (a reason to visit it)?

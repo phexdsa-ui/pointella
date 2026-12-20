@@ -112,6 +112,10 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   [rift-breach-view.jpg](lms/rift-breach-view.jpg): the built view (step 2),
   from the game's own canvas after a bot run: the band for Mint, the same
   for Rose (mirrored), a bridge fight close up, a jump with its wormholes.
+- [wings.jpg](lms/wings.jpg): plan of Wings: five different halls (heart,
+  frame, works, paint, sky), one hall over four tiers, the hall editor on a
+  landscape phone, trophies and crests, treasures opened and what falls out
+  ([../lms/wings.md](../lms/wings.md)). Not built yet.
 - [battles.jpg](lms/battles.jpg): battle animations (missiles, energy
   lances, hex shields, siege), each monster's attack, chill boss fights with
   phases and family, and who each monster calls (Phex: "fine do it").
