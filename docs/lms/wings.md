@@ -252,12 +252,26 @@ it came from (`p.found[kind]`); they are carried on a jump.
    **Not yet**: the Wing bank (moves to step 3: putting resources in is a
    rules command, and it is only spent on the hall), the crest badge beside
    names. Tests: `server/test/wings.test.js`, `tests/test-lms-wings.html`.
-2. **The hall model and editor**, offline first (`?hall`):
-   `games/lms/hall-art.js` (`hallModel(recipe)`, hearts, frames, works,
-   trophies, sky; from the mock's models), `games/lms/hall-view.js` (the
-   editor: tabs, option keys, swatches, ↻ ↶). Tests:
-   `tests/test-lms-hall.html` (every recipe builds, same recipe same dots,
-   tier limits, editing by taps).
+2. **The hall model and editor** (**built**): `games/lms/hall.js` (the
+   recipe with no DOM, so the server can check it in step 3: choices,
+   presets, `cleanRecipe` with tier limits, locks and earned trophies,
+   `rollRecipe`, `costOf`, `packRecipe` in about 20 characters),
+   `games/lms/hall-art.js` (`hallModel(recipe, { tier, members, on })` in
+   dots, from the mock's models; the heart's plate and member lights in the
+   team colour), `games/lms/hall-view.js` (the editor: the hall turning,
+   drag to turn; tabs START, HEART, FRAME, WORKS, TROPHY, PAINT, SKY with
+   3D option keys, swatches, the lights' keys showing how they light;
+   keys back, ↶, ↻ and build with its cost). Opened by `?hall` and by the
+   hall key on the Wing page. Choices while building, for Phex to confirm:
+   - trophies stand 1, 2, 4, 6 by tier; black hole heart needs Wing lv 5,
+     clockwork lv 3, swarm lv 7; costs in ore: heart 1,500, frame 1,000,
+     works 200 to 900, time the longest part (heart 4 h, work 1 h each);
+   - `?hall` without a Wing is a preview: tier keys I to IV, every trophy
+     to try, building free; until step 3 a built hall is kept on the phone
+     (`lms.hall`), also for a Wing;
+   - works fill the frame's slots in order (dragging them to a slot is not
+     built), a tap on a placed one takes it away.
+   Tests: `tests/test-lms-hall.html`.
 3. **Halls in the galaxy**: the 15 places, the Aerie and its teleporter,
    the own-hall system, weekly ranking, Watch, salutes, building from the
    Wing bank (`LAYOUT` 5 in `galaxy.js`, `RULES_VERSION` up).

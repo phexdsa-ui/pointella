@@ -7,6 +7,7 @@
 //   drawStruct(g, model, w, h, t, view)       draws it filling w x h; view below
 //   STRUCT_MODELS                            the kinds that have a model
 //   addModels({ key: () => builder }), dotBuilder   more models the same way (rift-art.js)
+//   finishModel(builder)                     a builder's points as a model, not kept (hall-art.js)
 //
 // Art: its own colours and light (brand.md: art keeps its own); the team ring takes view.team.
 
@@ -17,7 +18,9 @@ const PAL = {
   dot: [64, 140, 255], soft: [143, 186, 255], sky: [79, 209, 255], amber: [255, 209, 102],
   coral: [255, 123, 84], rose: [255, 79, 163], mint: [94, 240, 160], lilac: [179, 136, 235],
   peri: [123, 140, 255], grey: [110, 118, 140], ore: [255, 190, 90], team: [94, 240, 160],
+  gold: [255, 222, 140], white: [255, 255, 255],   // the Wings' halls (hall-art.js)
 };
+export const ART_PAL = PAL;   // the art's colours as [r, g, b] (hall-view.js swatches)
 const NAMES = Object.keys(PAL);
 const CI = Object.fromEntries(NAMES.map((n, i) => [n, i]));
 // sprites: a soft dot per colour, drawn once
@@ -201,10 +204,14 @@ export const dotBuilder = B;
 export function addModels(makers) { for (const k in makers) if (!M[k]) M[k] = makers[k]; }
 export function structModel(kind) {
   if (cache[kind]) return cache[kind];
-  const b = M[kind](), n = b.P.length / 7, P = b.P;
+  return (cache[kind] = finishModel(M[kind]()));
+}
+// a builder's points as a model (typed arrays), not kept: the halls are made from recipes (hall-art.js)
+export function finishModel(b) {
+  const n = b.P.length / 7, P = b.P;
   const m = { n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), c: new Uint8Array(n), s: new Float32Array(n), p: new Uint8Array(n), l: new Uint8Array(n), h: new Float32Array(n), parts: b.parts };
   for (let i = 0; i < n; i++) { m.x[i] = P[i * 7]; m.y[i] = P[i * 7 + 1]; m.z[i] = P[i * 7 + 2]; m.c[i] = P[i * 7 + 3]; m.s[i] = P[i * 7 + 4]; m.p[i] = P[i * 7 + 5]; m.l[i] = P[i * 7 + 6]; m.h[i] = H(i * 1.7); }
-  return (cache[kind] = m);
+  return m;
 }
 // view: { yaw, pitch, zoom, dy, fix (0..1 repaired), step (draw every n-th point), dot (dot size), team ([r, g, b]) }
 export function drawStruct(g, m, w, h, t, v = {}) {

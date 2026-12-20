@@ -157,6 +157,9 @@ nothing in the game uses the new drawings yet.
 | `mine` | Mine | team, ink | the Mine tab |  |
 | `team` | Team | dot, team | the Team tab |  |
 | `wing` | Wing | sky, ink | your Wing: the Wing page, the Wing tab |  |
+| `hall` | Hall | steel, amber, sky | your Wing's hall: the hall key, the editor |  |
+| `undo` | Undo | soft, dot | ↶ the step before (hall editor) | ↶ glyph |
+| `roll` | Roll | steel, ink | ↻ a new one by chance (hall editor) | ↻ glyph |
 | `count` | Built | sky, dot, steel | how many |  |
 | `lanes` | Lanes | peri, ink, amber |  |  |
 | `orbit` | Orbit | peri, amber, sky |  |  |

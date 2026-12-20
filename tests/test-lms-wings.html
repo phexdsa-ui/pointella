@@ -146,6 +146,10 @@ try {
 
   section('leave');
   await tap(q('#wings [data-tab="mine"]')); await wait(50);
+  await tap(q('#wings .wg-hall')); await wait(100);
+  check('the hall key opens the hall editor (step 2) for your Wing, no preview tiers', L.hallView.isOpen && !L.wingView.isOpen && q('#hall .hl-tiers').hidden && /\[SKYT\]/.test(q('#hall .hl-name').textContent));
+  await tap(q('#hall .hl-close')); await wait(50); L.wingToggle(true); await wait(100);
+  await tap(q('#wings [data-tab="mine"]')); await wait(50);
   await tap(q('#wings .wg-leave')); await wait(50);
   check('leaving takes two taps', gx.wings.of(token) === wid);
   await tap(q('#wings .wg-leave'));

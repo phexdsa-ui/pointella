@@ -521,3 +521,56 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #planet .pc-up span { display: inline-flex; gap: 3px; font: 400 11px/1 var(--font-display); color: var(--ink-muted); white-space: nowrap; }
 #planet .pc-up:disabled { opacity: .5; }
 #planet .pc-up.busy { border-color: var(--mood-lilac); }
+
+/* ---------- the hall editor (hall-view.js, docs/lms/wings.md step 2): the hall left (upright: top), its parts right (upright: below) ---------- */
+#hall { position: fixed; inset: 0; z-index: 40; background: radial-gradient(circle at 30% 45%, #0e1734, #05070f 80%); display: flex; }
+#hall[hidden], #hall [hidden] { display: none !important; }
+#hall .hl-view { position: relative; flex: 1 1 55%; min-width: 0; }
+#hall .hl-art { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#hall .hl-top { position: absolute; left: 14px; top: 12px; right: 14px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+#hall .hl-top canvas, #hall .hl-top .ti { width: 30px; height: 30px; flex: none; }
+#hall .hl-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 16px/1.1 var(--font-display); color: var(--ink); }
+#hall .hl-tier { display: flex; align-items: center; gap: 6px; font: 400 15px/1 var(--font-display); color: var(--ink-muted); }
+#hall .hl-tier .ti { width: 20px; height: 20px; }
+#hall .hl-tier .k { color: var(--ink); margin-right: 6px; }
+#hall .hl-tiers { position: absolute; left: 14px; top: 52px; display: flex; gap: 6px; }
+#hall .hl-tiers .pt-key { min-width: 44px; padding: 0 8px; font: 400 14px/1 var(--font-display); }
+#hall .hl-keys { position: absolute; bottom: 14px; display: flex; gap: 8px; }
+#hall .hl-left { left: 14px; }
+#hall .hl-right { right: 14px; }
+#hall .hl-build { gap: 6px; padding: 0 14px; font: 400 14px/1 var(--font-display); }
+#hall .hl-build .ti, #hall .hl-cost .ti { width: 20px; height: 20px; vertical-align: middle; }
+#hall .hl-cost { display: inline-flex; align-items: center; gap: 4px; }
+#hall .hl-side { flex: 1 1 45%; min-width: 0; max-width: 560px; margin: 8px; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 18px; box-sizing: border-box; }
+#hall .hl-tabs { flex: none; overflow-x: auto; }
+#hall .hl-tabs .pt-tab { font: 400 11px/1 var(--font-display); letter-spacing: .04em; min-width: 52px; padding: 0 4px; }
+#hall .hl-pane { flex: 1; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; gap: 8px; touch-action: pan-y; }
+#hall .hl-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+#hall .hl-opt { position: relative; height: 76px; padding: 0; border-radius: 14px; border: 1.5px solid var(--rim); background: var(--night-800); cursor: pointer; overflow: hidden; }
+#hall .hl-opt > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#hall .hl-opt.on { border-color: var(--dot); box-shadow: 0 0 12px color-mix(in srgb, var(--dot) 55%, transparent); }
+#hall .hl-opt.locked { opacity: .5; }
+#hall .hl-opt .lab, #hall .hl-opt .cnt { position: absolute; bottom: 4px; font: 400 11px/1 var(--font-display); color: var(--ink); display: inline-flex; align-items: center; gap: 2px; }
+#hall .hl-opt .lab { left: 6px; } #hall .hl-opt .cnt { right: 6px; color: var(--dot-soft); }
+#hall .hl-opt .lab.lock { color: var(--mood-amber); }
+#hall .hl-opt .ti { width: 14px; height: 14px; }
+#hall .hl-placed { display: flex; flex-wrap: wrap; gap: 4px; flex: none; }
+#hall .hl-chip { position: relative; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1.5px solid var(--rim-strong); background: var(--night-800); cursor: pointer; overflow: hidden; }
+#hall .hl-chip > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#hall .hl-chip.empty { border-style: dotted; opacity: .5; cursor: default; }
+#hall .hl-sws { display: flex; flex-direction: column; gap: 8px; }
+#hall .hl-swrow { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+#hall .hl-swl { width: 26px; font: 400 14px/1 var(--font-display); color: var(--ink-muted); display: inline-flex; justify-content: center; }
+#hall .hl-swl .ti { width: 22px; height: 22px; }
+#hall .hl-sw { width: 30px; height: 30px; flex: none; border-radius: 50%; border: 2px solid transparent; background: var(--c); box-shadow: 0 0 10px var(--c); cursor: pointer; padding: 0; }
+#hall .hl-sw.on { border-color: var(--ink); }
+#hall .hl-sw.none { background: transparent; border: 2px dotted var(--ink-muted); box-shadow: none; }
+#hall .hl-sw.none.on { border-color: var(--ink); }
+#hall .hl-why { margin: 0; min-height: 16px; color: var(--mood-amber); font: 600 13px/1.2 var(--font-text); flex: none; }
+#hall .hl-none { grid-column: 1 / -1; display: grid; place-items: center; opacity: .5; margin: 12px 0; }
+#hall .hl-none .ti { width: 56px; height: 56px; }
+@media (max-aspect-ratio: 1/1) {
+  #hall { flex-direction: column; }
+  #hall .hl-view { flex: 1 1 46%; }
+  #hall .hl-side { flex: 1 1 54%; max-width: none; }
+}
