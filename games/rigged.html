@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rigged characters · Pointella</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<style>
+/* Rigged characters in dots: a whole model on a skeleton, moved by the engine (src/chars/skin.js). */
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text, Fredoka, system-ui, sans-serif); }
+#sky { position: fixed; inset: 0; background: radial-gradient(120% 80% at 50% 30%, rgba(var(--tint-a, 120,60,200), .22), transparent 60%), radial-gradient(90% 60% at 50% 110%, rgba(var(--tint-b, 230,100,40), .2), transparent 70%), #04050b; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#bar { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 10px; z-index: 2; }
+#cast { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: center; gap: 8px; z-index: 2; }
+#credit { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: 0; right: 0; margin: 0; text-align: center; font-size: 13px; opacity: .6; z-index: 2; }
+#msg { position: fixed; top: 45%; left: 0; right: 0; text-align: center; opacity: .75; z-index: 2; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<canvas id="gl"></canvas>
+<div id="msg">Loading…</div>
+<div id="cast"></div>
+<p id="credit">Made from Phex's pictures with Tripo · drag to turn</p>
+<div id="bar"></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// The rigged characters page: every character in src/chars/cast/rigged.js.
+// ?who=<id>&move=idle|look|swing;
+// tests read window.__rigged (who, move, count, frames, view, dots).
+import * as THREE from 'three';
+import { loadGlb, dotsOf, edgeLines } from '../src/chars/sample.js';
+import { loadViews, viewColour, bindToSkin, restOf, poseBones, skinDots, layFace, MOVES } from '../src/chars/skin.js';
+import { createRenderer, STILL } from '../src/chars/render.js';
+import { createView } from '../src/chars/character.js';
+import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
+
+const NAMES = { idle: 'Idle', look: 'Look around', swing: 'Swing' };
+const S = 10; // world units: the model x10, front turned to +z
+const LIGHT = { key: [-0.2, 0.5, 0.85], rim: [0.75, 0.25, -0.6], keyCol: [1, 0.95, 0.88], rimCol: [0.45, 0.6, 1.2] };
+const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
+const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
+const state = window.__rigged = { who: null, move: q.get('move') in MOVES ? q.get('move') : 'idle', count: 0, frames: 0, view: null };
+
+const place = (scene) => { const g = new THREE.Group(); g.add(scene); scene.rotation.y = -Math.PI / 2; g.scale.setScalar(S); g.updateMatrixWorld(true); return g; };
+const fit = (g, onto) => { // same box as onto (exports differ in origin and scale)
+  const a = new THREE.Box3().setFromObject(g), b = new THREE.Box3().setFromObject(onto), k = b.getSize(new THREE.Vector3()).y / a.getSize(new THREE.Vector3()).y;
+  g.scale.multiplyScalar(k); g.position.add(b.getCenter(new THREE.Vector3()).sub(a.getCenter(new THREE.Vector3()).multiplyScalar(k))); g.updateMatrixWorld(true);
+};
+const norm = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
+const hairDir = (n) => norm([n[0] * n[1], -1 + n[1] * n[1], n[2] * n[1]]);
+const gold = ([r, g, b]) => r > g && g > b && g > 0.6 * r && r - b > 0.22;
+
+async function build(who) {
+  const R = RIGGED[who], f = filesOf(who), [shape, rigged, lines, views, F] = await Promise.all([
+    loadGlb(f.shape), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, loadViews(f.views), fetch(f.face).then((r) => r.json())]);
+  const G = place(shape), RG = place(rigged); fit(RG, G);
+  const LG = lines ? place(lines) : G; if (lines) fit(LG, G);
+  const box = new THREE.Box3().setFromObject(G), top = box.max.y, h = top - box.min.y, head = (y) => top - y < h * 0.13;
+  const nose = [...F.nose];
+  if (nose[2] == null) { const rc = new THREE.Raycaster(); rc.set(new THREE.Vector3(nose[0], nose[1], 1e3), new THREE.Vector3(0, 0, -1)); nose[2] = rc.intersectObject(G, true)[0]?.point.z ?? 0; }
+  const e = F.skin, skin = (p, n) => n[2] > -0.1 && p[2] > nose[2] - e.depth && ((p[0] - nose[0] - e.cx) / e.rx) ** 2 + ((p[1] - nose[1] - e.cy) / e.ry) ** 2 < 1;
+  const L = dotsOf(G, { density: +(q.get('n') || 180), boost: (p) => (head(p.y) ? 4 : 1), paint: (p, n) => {
+    if (skin(p, n)) return { c: e.c, flat: true };
+    const c = viewColour(views, box, p, n);
+    if (head(p[1])) return { c: c.map((x) => Math.min(1, x * 1.4)), kind: 1, dir: hairDir(n) };
+    if (gold(c)) { const m = (c[0] + c[1] + c[2]) / 3; return { c: c.map((x) => Math.min(1, (m + (x - m) * 1.5) * 1.6)) }; }
+    return { c: c.map((x) => Math.min(1, x * 1.3)) };
+  } });
+  const E = edgeLines(LG, { angle: R.angle, minLen: R.minLen, smooth: 6, spacing: 0.04, line: (p) => (head(p[1]) ? null : { c: [0.42, 0.75, 1], strong: true }) });
+  for (const k of ['pos', 'dir', 'col', 'kind']) for (const x of E[k]) L[k].push(x);
+  layFace(G, { ...F, nose }, L);
+  let mesh = null; rigged.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
+  const bound = bindToSkin(mesh, L.pos, L.dir), count = bound.count;
+  const dots = { count, pos: new Float32Array(L.pos), dir: new Float32Array(L.dir), col: new Float32Array(L.col), kind: new Float32Array(L.kind), rig: new Float32Array(count * 4) };
+  return { R, mesh, bound, dots, rest: restOf(mesh.skeleton.bones), mid: (box.min.y + box.max.y) / 2, h, draw: createRenderer(gl, dots, { light: LIGHT, size: 0.05 }) };
+}
+
+let cur = null, t0 = performance.now();
+async function show(who) {
+  $('msg').textContent = 'Loading…'; $('msg').hidden = false;
+  cur = null; state.who = null;
+  const c = await build(who);
+  c.view = createView({ nose: [0, c.mid, 0], yaw: 0.35, camera: { target: [0, 0.4, 0], pitch: 0.08, dist: c.h * 2.2 } });
+  cur = c; Object.assign(state, { who, count: c.dots.count, view: c.view, dots: c.dots });
+  document.documentElement.style.setProperty('--tint-a', c.R.tint[0]); document.documentElement.style.setProperty('--tint-b', c.R.tint[1]);
+  for (const b of $('cast').children) b.classList.toggle('primary', b.dataset.who === who);
+  $('msg').hidden = true;
+}
+function setMove(m) { state.move = m; t0 = performance.now(); for (const b of $('bar').children) b.classList.toggle('primary', b.dataset.move === m); }
+
+for (const [who, R] of Object.entries(RIGGED)) { const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.who = who; b.textContent = R.title; b.onclick = () => show(who); $('cast').append(b); }
+for (const m of Object.keys(MOVES)) { const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.move = m; b.textContent = NAMES[m]; b.onclick = () => setMove(m); $('bar').append(b); }
+
+function size() { const dpr = Math.min(devicePixelRatio || 1, 2); canvas.width = Math.round(innerWidth * dpr); canvas.height = Math.round(innerHeight * dpr); }
+addEventListener('resize', size); size();
+let drag = null; // drag turns him, the wheel zooms
+canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) cannot be captured */ } });
+canvas.addEventListener('pointermove', (e) => { if (!drag || !cur) return; cur.view.yaw -= (e.clientX - drag.x) * 0.01; cur.view.pitch = Math.max(-0.4, Math.min(0.6, cur.view.pitch + (e.clientY - drag.y) * 0.005)); drag = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('pointerup', () => { drag = null; });
+canvas.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 0.6, Math.min(cur.h * 4, cur.view.dist * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
+
+(function frame() {
+  requestAnimationFrame(frame);
+  if (!cur) return;
+  const t = (performance.now() - t0) / 1000, d = cur.dots;
+  poseBones(cur.rest, MOVES[state.move](t));
+  skinDots(cur.mesh, cur.bound, d.pos, d.dir);
+  cur.draw.update(d.pos, d.dir);
+  cur.view.update(canvas.width, canvas.height);
+  cur.draw(cur.view, STILL, t);
+  state.frames++;
+})();
+setMove(state.move);
+show(q.get('who') in RIGGED ? q.get('who') : Object.keys(RIGGED).at(-1));
+</script>
+</body>
+</html>

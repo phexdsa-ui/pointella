@@ -12,7 +12,7 @@ request keeps these true and extends them: what to update is listed in
 | [icons.md](icons.md) | The game's one icon list: every icon by key (controls, tabs, text), its colours and use; rules (coloured parts, no emoji, resources as icon + colour in all texts). |
 | [start-page.md](start-page.md) | The start page: what sits where, the tagline, Run and its states. |
 | [faces.md](faces.md) | The built-in faces (Neutral, Male, Female, Rugged, Fierce, Elder, Mine): what each is, the look held on top. |
-| [characters.md](characters.md) | Characters in dots: the 3D heroine, her strong lines, how she blinks, talks and takes moods, how a character is baked. |
+| [characters.md](characters.md) | Characters in dots: the 3D heroine, her strong lines, how she blinks, talks and takes moods, how a character is baked; models made with Tripo, the rigged characters page and the resource tests. |
 | [ui-patterns.md](ui-patterns.md) | How the controls are built (tokens, markup, CSS, `create...()` modules, tests) and the shapes to pick from (disc, arc, ring round a spot, pill, panel, tab, key); how to add a HUD part. Read before adding a control. |
 | [rings.md](rings.md) | The ring menus: floater ring, singer ring, center rings (tap / hold the middle), dice rings. |
 | [playfield.md](playfield.md) | The dot-field ground under the dice table and the mini-games. |

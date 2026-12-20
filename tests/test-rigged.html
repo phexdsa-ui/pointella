@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: rigged characters page test</title>
+<!--
+  The rigged characters page (games/rigged.html: src/chars/skin.js, the renderer's update for moving
+  dots) played with simulated touches in a phone-sized frame, for every character in
+  src/chars/cast/rigged.js: a tap on its pill loads it and draws it frame after frame; Idle sways it a
+  little, Look around turns its head and leaves its feet, Swing lifts an arm; a drag turns the camera.
+  It needs the network: three.js comes from jsdelivr. How smooth it runs is for a phone.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  /* the page under test stays on screen (offscreen frames stop drawing) */
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="rigged characters page"></iframe>
+<script type="module">
+import { createChecks, tap, drag, until, wait, frameErrors } from './test-touch.js';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const frame = document.getElementById('stage'), ids = Object.keys(RIGGED);
+const w = () => frame.contentWindow, s = () => w().__rigged, d = () => frame.contentDocument;
+const snap = () => Float32Array.from(s().dots.pos);
+try {
+  section('the page');
+  frame.src = `../games/rigged.html?who=${ids[0]}&move=idle`;
+  check(`${RIGGED[ids[0]].title} loads first`, await until(() => s()?.who === ids[0], 90000));
+  check('a pill for every character in the list', [...d().querySelectorAll('#cast button')].map((b) => b.dataset.who).join('|') === ids.join('|'));
+  check('the moves are pills at the bottom: Idle, Look around, Swing', [...d().querySelectorAll('#bar button')].map((b) => b.textContent).join('|') === 'Idle|Look around|Swing');
+
+  for (const id of ids) {
+    const R = RIGGED[id];
+    section(R.title);
+    await tap(d().querySelector(`#bar [data-move="idle"]`));
+    if (s().who !== id) await tap(d().querySelector(`#cast [data-who="${id}"]`));
+    check(`tap ${R.title}: loads with many dots`, await until(() => s().who === id && s().count > 5000, 90000), s().count);
+    check(`${R.title}'s pill is lit`, d().querySelector(`#cast [data-who="${id}"]`).classList.contains('primary'));
+    const f0 = s().frames;
+    check('drawn frame after frame', await until(() => s().frames > f0 + 5, 20000));
+    const rest = snap(), n = rest.length / 3, Y = []; for (let i = 0; i < n; i++) Y.push(rest[i * 3 + 1]);
+    const lo = Math.min(...Y), hi = Math.max(...Y), h = hi - lo;
+    // how far the dots went: the most (something moves) or the middle one (most stay; a held gun
+    // or a cape's hem may reach down to the feet and swing along)
+    const moves = (a, b, keep) => { const m = []; for (let i = 0; i < n; i++) if (keep(a[i * 3 + 1])) m.push(Math.hypot(b[i * 3] - a[i * 3], b[i * 3 + 1] - a[i * 3 + 1], b[i * 3 + 2] - a[i * 3 + 2])); return m.sort((x, y) => x - y); };
+    const most = (a, b, keep) => moves(a, b, keep).at(-1), middle = (a, b, keep) => { const m = moves(a, b, keep); return m[m.length >> 1]; };
+    const head = (y) => y > hi - h * 0.08, feet = (y) => y < lo + h * 0.08, all = () => true;
+    let a = snap(); await wait(600); let b = snap();
+    check('Idle: it only sways a little', middle(a, b, all) < 0.05, middle(a, b, all).toFixed(3));
+    await tap(d().querySelector('#bar [data-move="look"]'));
+    check('tap Look around: it is lit', d().querySelector('#bar [data-move="look"]').classList.contains('primary') && s().move === 'look');
+    a = snap(); await wait(900); b = snap();
+    check('its head turns', most(a, b, head) > 0.15, most(a, b, head).toFixed(3));
+    check('its feet stay', middle(a, b, feet) < 0.02, middle(a, b, feet).toFixed(4));
+    await tap(d().querySelector('#bar [data-move="swing"]'));
+    a = snap(); await wait(900); b = snap();
+    check('tap Swing: an arm comes up, the feet stay', most(a, b, all) > 0.5 && middle(a, b, feet) < 0.02, `${most(a, b, all).toFixed(2)} ${middle(a, b, feet).toFixed(4)}`);
+    const yaw0 = s().view.yaw;
+    await drag(d().getElementById('gl'), { x: 120, y: 320 }, { x: 260, y: 320 });
+    check('a drag turns the camera round it', Math.abs(s().view.yaw - yaw0) > 0.5, (s().view.yaw - yaw0).toFixed(2));
+  }
+  const errors = frameErrors(frame);
+  check('no errors in the page', errors.length === 0, errors.join(' | '));
+} catch (e) { check('the checks ran to the end', false, e.message); }
+t.done();
+</script>

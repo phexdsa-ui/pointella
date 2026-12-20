@@ -1,22 +1,24 @@
 // Checks for one character resource (src/chars/cast/models, views): its files
 // load and hold what the engine core needs (src/chars/sample.js, skin.js).
-// Used by the tests/test-res-*.html pages, one page a character, so a change
-// to a resource or to the core shows on its own row in the Resources group.
+// Used by tests/test-res-chars.html for every character in the list.
 import * as THREE from 'three';
 import { loadGlb, dotsOf } from '../src/chars/sample.js';
 import { loadViews, viewColour, bindToSkin, restOf, poseBones, skinDots } from '../src/chars/skin.js';
+import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
 
 const S = 10; // the engine's world units: the model x10, front turned to +z
 const place = (scene) => { const g = new THREE.Group(); g.add(scene); scene.rotation.y = -Math.PI / 2; g.scale.setScalar(S); g.updateMatrixWorld(true); return g; };
 const BONES = ['Hip', 'Spine02', 'Head', 'L_Upperarm', 'R_Upperarm', 'L_Hand', 'R_Hand', 'L_Thigh', 'R_Thigh', 'L_Foot', 'R_Foot'];
 
-// res: { name, dir (folder of the model files), rigged, shape (the model the face
-// lines and views were measured on), low (optional, the clean mesh shape must match),
-// views (folder of front/left/back/right.jpg), face (optional, face lines json) }
-export async function checkCharacter(t, res) {
+// One character of src/chars/cast/rigged.js by its id: its files (filesOf) are
+// the rigged model, the shape (the model the face lines and views were measured
+// on), the clean mesh for lines (optional), the four views and the face lines.
+export async function checkCharacter(t, id) {
+  const f = filesOf(id), base = (p) => p.split('/').pop();
+  const res = { name: RIGGED[id].title, rigged: base(f.rigged), shape: base(f.shape), low: f.lines && base(f.lines), views: f.views, face: f.face, path: { [base(f.rigged)]: f.rigged, [base(f.shape)]: f.shape, ...(f.lines ? { [base(f.lines)]: f.lines } : {}) } };
   const { check, section } = t;
   section(`${res.name}: files`);
-  const load = async (f) => { try { return await loadGlb(`${res.dir}/${f}`); } catch (e) { return null; } };
+  const load = async (name) => { try { return await loadGlb(res.path[name]); } catch (e) { return null; } };
   const rigged = await load(res.rigged), shape = res.shape === res.rigged ? rigged : await load(res.shape);
   check(`${res.rigged} loads`, !!rigged);
   check(`${res.shape} loads`, !!shape);
