@@ -180,6 +180,9 @@ export const SHAPES = {
   photo: I('You', 'Take a photo', '📷', [['sky', (d) => d.rr(8, 28, 84, 58, 12)], ['ink', (d) => d.c(50, 57, 18)], ['dot', (d) => d.c(50, 57, 10)]], { was: '📷 emoji' }),
   pick: I('You', 'A picture from the phone', '🖼', [['lilac', (d) => d.rr(10, 16, 80, 68, 10)], ['mint', (d) => d.p([[16, 78], [42, 46], [62, 66], [72, 56], [86, 78]])], ['amber', (d) => d.c(70, 34, 8)]], { was: '🖼 emoji' }),
   nopic: I('You', 'No picture', '', [['peri', (d) => person(d, 50, 54, 1.5)], ['coral', (d) => d.l([[14, 86], [86, 14]], 7)]], { was: 'grey' }),
+  // testers (docs/lms/testers.md): the badge, and their bug report
+  tester: I('You', 'Tester', 'the tester badge, the Tester tab', [['amber', (d) => { d.p([[30, 56], [20, 94], [38, 84], [46, 96], [48, 60]]); d.p([[70, 56], [80, 94], [62, 84], [54, 96], [52, 60]]); }], ['sky', (d) => d.star(50, 40, 38, 30, 10)], ['ink', (d) => d.l([[34, 40], [46, 52], [66, 28]], 8)]]),
+  bug: I('You', 'Report a bug', 'a tester\'s report', [['coral', (d) => { d.g.beginPath(); d.g.ellipse(50, 58, 24, 32, 0, 0, TAU); d.g.fill(); }], ['ink', (d) => { d.l([[12, 40], [30, 48]], 6); d.l([[88, 40], [70, 48]], 6); d.l([[10, 66], [28, 64]], 6); d.l([[90, 66], [72, 64]], 6); d.l([[16, 92], [32, 80]], 6); d.l([[84, 92], [68, 80]], 6); d.l([[50, 34], [50, 88]], 4); }], ['amber', (d) => { d.c(50, 22, 12); d.l([[42, 14], [34, 4]], 5); d.l([[58, 14], [66, 4]], 5); }]]),
 };
 
 // ---------- a part read back as dots ----------
