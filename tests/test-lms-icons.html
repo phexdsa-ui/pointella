@@ -86,8 +86,8 @@ try {
   L.showTab('play'); await wait(300);
   const menuLeft = texts($('start')).filter((s) => GLYPH.test(s));
   check('the menu (Setup, How to play, Help, Guide) shows no emoji or glyphs', !menuLeft.length, menuLeft.join(' | ').slice(0, 200));
-  const tabs = [...d.querySelectorAll('#tabs [data-tab]')];
-  check('the menu tabs are tabs with an icon each', tabs.length === 5 && tabs.every((b) => b.classList.contains('pt-tab') && b.querySelector('canvas.di')) && $('tabs').classList.contains('pt-tabs'));
+  const tabs = [...d.querySelectorAll('#tabs [data-tab]')];   // six with the Tester tab (hidden without the code)
+  check('the menu tabs are tabs with an icon each', tabs.length === 6 && tabs.every((b) => b.classList.contains('pt-tab') && b.querySelector('canvas.di')) && $('tabs').classList.contains('pt-tabs'));
   const inText = [...d.querySelectorAll('#start section [data-ic]')];
   check('How to play and Help carry their icons in the text', inText.length >= 20 && inText.every((i) => i.querySelector('canvas.di')), String(inText.length));
   await tap(d.querySelector('#tabs [data-tab="help"]'));

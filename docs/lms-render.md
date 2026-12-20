@@ -45,6 +45,8 @@ sealed copy of the whole galaxy (sleeping systems' records, where everybody
 is), and a server that knows less asks the first phone that has a newer one.
 `GALAXY_SEED` (default 1, 0: none) and `EXPLORE` (`0`: jumps only along lanes,
 for energy; the default is Phex's exploration phase) are optional env vars.
+`TESTER_CODE` (default 1234) is the testers' code ([lms/testers.md](lms/testers.md));
+their bug reports are at `/reports?code=<the code>` on each server, newest first.
 
 A match can't go on when:
 
