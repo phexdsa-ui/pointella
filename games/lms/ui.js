@@ -41,6 +41,8 @@ import { createGalaxyView } from './galaxy-view.js';
 import { createBuiltView } from './built-view.js';
 import { createPlanetCard, bodyAt } from './planet-card.js';
 import { createWingView } from './wing-view.js';
+import { createHallView } from './hall-view.js';
+import { packRecipe, unpackRecipe } from './hall.js';
 import { createWatchView } from './watch-view.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
 import { RIFT } from './rift.js';
@@ -1037,7 +1039,18 @@ function builtToggle(on = !builtView.isOpen) {
 $('cam-built').addEventListener('click', () => builtToggle());
 // your Wing (wing-view.js, docs/lms/wings.md; Phex: "i want a clan concept. calling them wings"): from the Wing disc
 // on your frame's ring, in the galaxy online
-const wingView = createWingView({ before: $('hud'), send: (m) => conn?.wing?.(m) });
+const wingView = createWingView({ before: $('hud'), send: (m) => conn?.wing?.(m), onHall: (mine) => hallOpen(mine) });
+// the hall editor (docs/lms/wings.md step 2): until halls stand in the galaxy (step 3) a built hall is kept on the phone
+const HALL_KEY = 'lms.hall';
+const hallKept = () => { try { const v = localStorage.getItem(HALL_KEY); return v ? unpackRecipe(v) : null; } catch { return null; } };
+const hallView = createHallView({ before: $('hud'),
+  wing: () => { const m = wingView.state?.mine; return m ? { name: m.name, tag: m.tag, crest: m.crest, level: m.level, members: m.n, on: m.n } : null; },
+  onBuild(r) { try { localStorage.setItem(HALL_KEY, packRecipe(r)); } catch {} return { ok: true }; } });
+function hallOpen(mine = null) {
+  if (wingView.isOpen) wingView.close();
+  // with a Wing: its tier and level; without (?hall): a preview of every tier with every trophy to try (choice)
+  hallView.open(mine ? { built: hallKept(), tier: Math.max(1, mine.tier || 1), level: mine.level } : { built: hallKept(), tier: 4, preview: true, earned: ['banner', 'banner', 'wreck', 'wreck', 'shard', 'vault'] });
+}
 function wingGot(st) { wingView.take(st); chat.wing(!!(net?.sys != null && st.mine)); }
 function wingPlace() {
   if (!wingView.isOpen) return;
@@ -1785,6 +1798,7 @@ import(`../../version.js?t=${Date.now()}`).then(({ VERSION }) => showVersion(VER
 checkFresh().then((f) => { freshButton(f, $('verMark'), { where: 'after' }); freshButton(f, $('top')); }).catch(() => {});
 // ---------- the chill galaxy, step 1 (Phex: "yes plan the galaxy. lets say ... 400 systems with spiral arms?") ----------
 // Behind ?galaxy for now: the galaxy view over the game, and Visit starts that system offline (docs/lms/galaxy.md).
+if (q.has('hall')) hallOpen();
 if (q.has('galaxy')) {
   galaxy = buildGalaxy(Number(q.get('galaxy')) || 1);
   // the galaxy takes the map's place under the game's own HUD; only the skills switch
@@ -1877,7 +1891,7 @@ showTester();
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, wingView, wingToggle, get miniGame() { return miniGame; },
+  window.__lms = { gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, wingView, wingToggle, hallView, hallOpen, get miniGame() { return miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

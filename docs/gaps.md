@@ -148,7 +148,7 @@ in the pull request that closes it.
   tried. Choices for Phex to confirm in [lms/galaxy.md](lms/galaxy.md#online-step-2)
   (newcomer team, clock stops while asleep, 24 awake systems, mint people rings,
   jump cost once exploring ends, discovery per team and its looks).
-- Last Man Standing Wings ([lms/wings.md](lms/wings.md)): step 1 built (Wings, names and tags, Wing page, Wing chat), not tried on a phone or the real server. Not built: Wing bank (step 3), crest badge beside names, halls, the Aerie and its event board, treasures, trophies.
+- Last Man Standing Wings ([lms/wings.md](lms/wings.md)): steps 1 and 2 built (Wings, names and tags, Wing page, Wing chat; the hall model and editor), not tried on a phone or the real server. Not built: Wing bank (step 3), crest badge beside names, dragging works to slots, halls in the galaxy (a built hall is only kept on the phone), the Aerie's teleporter and event board, treasures, trophies earned.
 - Last Man Standing planets ([lms/planets.md](lms/planets.md)): selecting planets, the suppression network and upgrades are a draft waiting on Phex (four open questions there). The lair guard is built but not tried on a phone.
 - Last Man Standing galaxy zones (step 3a): the zone numbers are choices for Phex; not tried on a phone.
 - Last Man Standing galaxy walls (step 3b): the Warden is a tougher watcher with no model of its own; no Team help ask at a shut crossing yet; anchor cost and Warden toughness are choices for Phex; not tried on a phone, and walls only stop anyone once the exploration phase ends.
