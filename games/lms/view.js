@@ -65,6 +65,11 @@ export function createView(canvas, g, opts = {}) {
   // closer than FIELD_THIN px on screen; dots that are lit or moved are always drawn
   const FIELD_THIN = 3.2, grid = new Uint8Array(field.n);
   for (const i of inside) grid[i] = ((Math.round((field.homeX[i] - box.x0) / FIELD_SP) & 3) | ((Math.round((field.homeY[i] - box.y0) / FIELD_SP) & 3) << 2));
+  // far out the ground's ripples are not worth their cost (LOD): with its dots under GROUND_FX_PX apart on screen,
+  // battles, kills and wakes leave the ground still. Zoomed out on a 25-a-team map every ripple kept all ~8,800
+  // ground dots springing, 40% of a frame at phone speed (docs/lms/performance.md)
+  const GROUND_FX_PX = 8, NO_FX = { impact() {}, stream() {}, swirl() {}, crack() {}, burst() {}, wake() {}, trail() {} };
+  const groundFx = () => FIELD_SP * P.z >= GROUND_FX_PX;
   const last = new Map();   // fleet id -> last position (for the wake)
   const marks = [];         // short-lived rings and streams drawn over the field: { x, y, t, life, color, kind }
   let W = 0, H = 0, dpr = 1, T = 0;
@@ -95,48 +100,49 @@ export function createView(canvas, g, opts = {}) {
 
   // what happened -> the field and the marks
   function events() {
+    const fl = groundFx() ? field : NO_FX;   // far out the ground stays still (below)
     for (const e of g.events) {
       // the ground and the marks are for what you can see: on a big map,
       // battles far off screen would keep every ground dot busy (LOD)
       if (e.type !== 'over' && e.x != null && !nearView(e.x, e.y) && !(e.fx != null && nearView(e.fx, e.fy))) continue;
       const col = e.team != null ? teamColor(e.team) : BLUE;
       switch (e.type) {
-        case 'battle': field.impact(e.x, e.y, 0.7, '#eaf0ff'); mark({ x: e.x, y: e.y, kind: 'ring', color: '#eaf0ff', r: 160, life: 0.8 }); break;
-        case 'kill': field.impact(e.x, e.y, Math.min(0.5, 0.15 + e.ships * 0.06), col); mark({ x: e.x, y: e.y, kind: 'pop', color: col, n: e.ships, life: 0.6, mult: e.mult, pts: e.pts }); break;
-        case 'beaten': field.stream(e.fx, e.fy, e.x, e.y, col, 0.9); mark({ x: e.fx, y: e.fy, kind: 'ring', color: C.bad, r: 90, life: 0.7 }); break;
+        case 'battle': fl.impact(e.x, e.y, 0.7, '#eaf0ff'); mark({ x: e.x, y: e.y, kind: 'ring', color: '#eaf0ff', r: 160, life: 0.8 }); break;
+        case 'kill': fl.impact(e.x, e.y, Math.min(0.5, 0.15 + e.ships * 0.06), col); mark({ x: e.x, y: e.y, kind: 'pop', color: col, n: e.ships, life: 0.6, mult: e.mult, pts: e.pts }); break;
+        case 'beaten': fl.stream(e.fx, e.fy, e.x, e.y, col, 0.9); mark({ x: e.fx, y: e.fy, kind: 'ring', color: C.bad, r: 90, life: 0.7 }); break;
         case 'retreatStart': mark({ x: e.x, y: e.y, kind: 'gather', color: col, life: RULES.retreatS, fid: e.fid }); break;
-        case 'retreat': field.stream(e.fx, e.fy, e.x, e.y, col, 0.8); field.impact(e.x, e.y, 0.4, col); break;
-        case 'teleport': field.swirl(e.fx, e.fy, col, 1.2); field.impact(e.x, e.y, 1, col); mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 260, life: 1 }); break;
-        case 'teleportStart': field.swirl(e.x, e.y, col, 0.6); break;
+        case 'retreat': fl.stream(e.fx, e.fy, e.x, e.y, col, 0.8); fl.impact(e.x, e.y, 0.4, col); break;
+        case 'teleport': fl.swirl(e.fx, e.fy, col, 1.2); fl.impact(e.x, e.y, 1, col); mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 260, life: 1 }); break;
+        case 'teleportStart': fl.swirl(e.x, e.y, col, 0.6); break;
         case 'teleportStop': mark({ x: e.x, y: e.y, kind: 'ring', color: C['ink-muted'], r: 140, life: 0.6 }); break;
-        case 'shield': field.impact(e.x, e.y, 0.6, C['mood-sky']); shieldFx.set(e.pid, { up: T, hits: [] }); break;
+        case 'shield': fl.impact(e.x, e.y, 0.6, C['mood-sky']); shieldFx.set(e.pid, { up: T, hits: [] }); break;
         case 'shieldDown': shieldFx.delete(e.pid); mark({ x: e.x, y: e.y, kind: 'dome', broken: e.why === 'broken', pid: e.pid, life: e.why === 'broken' ? 1.4 : 0.8 }); break;
         case 'blocked': { const q = g.players.find((p) => p.shieldOn && Math.hypot(p.x - e.x, p.y - e.y) < RULES.msR + 140); if (q) { const fx = shieldFx.get(q.id) ?? { up: -9, hits: [] }; fx.hits = fx.hits.filter((h) => T - h.t < 1.4).concat({ a: Math.atan2(e.y - q.y, FX * (e.x - q.x)), t: T }).slice(-6); shieldFx.set(q.id, fx); } break; }
-        case 'breaker': field.stream(e.fx, e.fy, e.x, e.y, C['mood-coral'], 1); field.impact(e.x, e.y, 0.9, C['mood-coral']); break;
-        case 'msDown': field.crack(e.x, e.y, C.bad); break;
-        case 'burn': field.impact(e.x, e.y, 0.8, C['mood-coral']); break;
-        case 'double': if (g.P(e.pid).team === g.P(me).team) field.burst(e.x, e.y, C['mood-amber']); else field.impact(e.x, e.y, 0.8, C['mood-amber']); break;
-        case 'fortify': field.impact(e.x, e.y, 0.8, C['mood-mint']); break;
-        case 'pickup': field.swirl(e.x, e.y, col, 1); mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 140, life: 0.8 }); break;
-        case 'bonusBack': field.impact(e.x, e.y, 0.5, C['mood-amber']); break;
+        case 'breaker': fl.stream(e.fx, e.fy, e.x, e.y, C['mood-coral'], 1); fl.impact(e.x, e.y, 0.9, C['mood-coral']); break;
+        case 'msDown': fl.crack(e.x, e.y, C.bad); break;
+        case 'burn': fl.impact(e.x, e.y, 0.8, C['mood-coral']); break;
+        case 'double': if (g.P(e.pid).team === g.P(me).team) fl.burst(e.x, e.y, C['mood-amber']); else fl.impact(e.x, e.y, 0.8, C['mood-amber']); break;
+        case 'fortify': fl.impact(e.x, e.y, 0.8, C['mood-mint']); break;
+        case 'pickup': fl.swirl(e.x, e.y, col, 1); mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 140, life: 0.8 }); break;
+        case 'bonusBack': fl.impact(e.x, e.y, 0.5, C['mood-amber']); break;
         case 'monsterFight': mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 80, life: 0.5 }); break;
-        case 'monsterDown': field.burst(e.x, e.y, C['mood-amber']); mark({ x: e.x, y: e.y, kind: 'loot', color: C['mood-amber'], pts: e.pts, life: 1.8 }); break;
-        case 'monsterBack': field.impact(e.x, e.y, 0.9, MONSTER_COLOUR[e.kind] ?? C.bad); break;
-        case 'family': field.impact(e.x, e.y, 1, MONSTER_COLOUR[e.kind] ?? C.bad); mark({ x: e.x, y: e.y, kind: 'call', color: MONSTER_COLOUR[e.kind] ?? C.bad, words: BOSS[e.kind]?.call, life: 1.6 }); break;
+        case 'monsterDown': fl.burst(e.x, e.y, C['mood-amber']); mark({ x: e.x, y: e.y, kind: 'loot', color: C['mood-amber'], pts: e.pts, life: 1.8 }); break;
+        case 'monsterBack': fl.impact(e.x, e.y, 0.9, MONSTER_COLOUR[e.kind] ?? C.bad); break;
+        case 'family': fl.impact(e.x, e.y, 1, MONSTER_COLOUR[e.kind] ?? C.bad); mark({ x: e.x, y: e.y, kind: 'call', color: MONSTER_COLOUR[e.kind] ?? C.bad, words: BOSS[e.kind]?.call, life: 1.6 }); break;
         case 'kinDown': mark({ x: e.x, y: e.y, kind: 'burst', color: MONSTER_COLOUR[e.kind] ?? C.bad, life: 0.7 }); break;
-        case 'rage': field.crack(e.x, e.y, C.bad); mark({ x: e.x, y: e.y, kind: 'ring', color: C.bad, r: 320, life: 1 }); break;
+        case 'rage': fl.crack(e.x, e.y, C.bad); mark({ x: e.x, y: e.y, kind: 'ring', color: C.bad, r: 320, life: 1 }); break;
         case 'familyGone': mark({ x: e.x, y: e.y, kind: 'ring', color: MONSTER_COLOUR[e.kind] ?? C.bad, r: RULES.kinR * 1.4, life: 0.9 }); break;
         case 'whole': if (g.P(e.pid).team === g.P(me).team) mark({ x: e.x, y: e.y, kind: 'whole', color: C['mood-mint'], n: e.n, life: 1.6 }); break;
         case 'boost': mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 60, life: 0.4 }); break;
         case 'help': mark({ x: e.x, y: e.y, kind: 'help', color: col, life: 2.5 }); break;
         case 'order': mark({ x: e.x, y: e.y, kind: 'ring', color: BLUE, r: 70, life: 0.5 }); break;
         // Rift Breach (rift.js)
-        case 'anchorTaken': field.burst(e.x, e.y, col); mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 420, life: 1.2 }); break;
-        case 'riftShot': field.stream(e.x, e.y, e.tx, e.ty, C['mood-amber'], 0.5); field.impact(e.tx, e.ty, 0.3, C['mood-amber']); break;
-        case 'hqBreached': field.crack(e.x, e.y, C['mood-rose']); mark({ x: e.x, y: e.y, kind: 'ring', color: C['mood-rose'], r: 700, life: 1.5 }); break;
-        case 'hqShielded': field.impact(e.x, e.y, 1, C['mood-sky']); break;
-        case 'msBack': field.swirl(e.x, e.y, col, 1); break;
-        case 'over': { const p = g.players.find((q) => q.team === e.winner); if (p) field.burst(p.x, p.y, C['mood-amber']); break; }
+        case 'anchorTaken': fl.burst(e.x, e.y, col); mark({ x: e.x, y: e.y, kind: 'ring', color: col, r: 420, life: 1.2 }); break;
+        case 'riftShot': fl.stream(e.x, e.y, e.tx, e.ty, C['mood-amber'], 0.5); fl.impact(e.tx, e.ty, 0.3, C['mood-amber']); break;
+        case 'hqBreached': fl.crack(e.x, e.y, C['mood-rose']); mark({ x: e.x, y: e.y, kind: 'ring', color: C['mood-rose'], r: 700, life: 1.5 }); break;
+        case 'hqShielded': fl.impact(e.x, e.y, 1, C['mood-sky']); break;
+        case 'msBack': fl.swirl(e.x, e.y, col, 1); break;
+        case 'over': { const p = g.players.find((q) => q.team === e.winner); if (p) fl.burst(p.x, p.y, C['mood-amber']); break; }
         default: break;
       }
     }
@@ -637,7 +643,7 @@ export function createView(canvas, g, opts = {}) {
     for (const f of g.fleets) {
       const l = last.get(f.id);
       // only fleets on screen part the ground: at 100 a team over a thousand fly at once
-      if (l && f.state === 'move' && dt > 0 && onScreen(...S(f.x, f.y), 60)) {
+      if (l && f.state === 'move' && dt > 0 && groundFx() && onScreen(...S(f.x, f.y), 60)) {
         const vx = (f.x - l.x) / dt, vy = (f.y - l.y) / dt;
         if (vx * vx + vy * vy > 100) {
           field.wake(f.x, f.y, vx, vy, 40);
