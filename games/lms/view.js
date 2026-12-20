@@ -19,6 +19,7 @@
 import { createPlayfield } from '../playfield.js';
 import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, MONSTERS, effectAt, effectNow, hasFlag } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
+import { glDots } from './gl-dots.js';
 import { drawSystem } from './stars.js';
 import { drawSelected } from './planet-card.js';
 import { drawDeposits, drawCargo } from './eco-view.js';
@@ -51,7 +52,9 @@ export function createView(canvas, g, opts = {}) {
   const FIELD_SP = rift ? 150 : FIELD_SP0 * R / RULES.mapR;
   // far out on a big map, everything is drawn as plain dots (LOD): hundreds of lit spheres would stall a phone
   const LOD = 6;
-  const ctx = canvas.getContext('2d');
+  // opts.gl: a canvas under this one; its dots then go to the GPU (gl-dots.js), the rest stays on this 2D canvas
+  const ctx2d = canvas.getContext('2d'), gd = opts.gl ? glDots(opts.gl) : null;
+  const ctx = gd ? gd.wrap(ctx2d) : ctx2d;
   const field = createPlayfield({ x0: -R, y0: -R, x1: R, y1: R, spacing: FIELD_SP, level: opts.level ?? 'calm' });
   const inside = [];
   for (let i = 0; i < field.n; i++) if (rift ? g.rift.inBand(field.homeX[i], field.homeY[i], 20) : Math.hypot(field.homeX[i], field.homeY[i]) < R - 20) inside.push(i);
@@ -626,8 +629,9 @@ export function createView(canvas, g, opts = {}) {
     }
     field.step(Math.min(dt, 0.05));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = C['night-900'];
-    ctx.fillRect(0, 0, W, H);
+    if (gd && !gd.lost) { ctx.clearRect(0, 0, W, H); gd.begin(W, H, dpr, C['night-900']); }   // the night is the GPU canvas's, under this one
+    else { ctx.fillStyle = C['night-900']; ctx.fillRect(0, 0, W, H); }
+    view.gl = !!gd && !gd.lost;
     drawField();
     drawMap();
     drawBattles();
@@ -641,6 +645,7 @@ export function createView(canvas, g, opts = {}) {
     drawMarks(dt);
     drawTarget();
     drawAim();
+    if (view.gl) gd.end();
   };
   view.target = null;
   // the first tap of a send (Phex: "a quick double tap with visual pointella style feedback after the first

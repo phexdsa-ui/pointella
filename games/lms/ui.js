@@ -97,7 +97,9 @@ function newGame(seed, setup = SETUP, size = teamSize, gm = gameMode, more = {})
 function showGame() {
   document.body.dataset.mode = g.mode;   // chill hides the score, the clock and the fight skills (lms.html)
   for (const b of $('modePicks').children) { const on = b.dataset.mode === g.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
-  if (view) { const cam = view.cam; view = createView($('map'), g, { me: ME }); Object.assign(view.cam, cam); } else view = createView($('map'), g, { me: ME });
+  // the map's dots on the GPU (gl-dots.js, docs/lms/performance.md); ?gl=0 draws them all on 2D as before
+  const vo = { me: ME, gl: q.get('gl') === '0' ? null : $('mapgl') };
+  if (view) { const cam = view.cam; view = createView($('map'), g, vo); Object.assign(view.cam, cam); } else view = createView($('map'), g, vo);
   view.tagOf = (pid) => net?.tags?.get(pid) ?? '';   // Wing tags over motherships (docs/lms/wings.md)
   view.decoOf = (pid) => (pid === ME ? myDeco : net?.decos?.get(pid) ?? null);   // treasure looks (treasure.js): yours, and others' online (step 4b)
   view.hall = hallSite(net?.hall);

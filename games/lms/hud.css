@@ -63,7 +63,7 @@ body[data-galaxy] #skills > :not(.gk), body[data-galaxy] #side, body[data-galaxy
 /* in the galaxy ⌂ at the bottom takes you home: the mothership disc would say the same (Phex: "the your mothership button is redundant") */
 body[data-galaxy] #cam-home { display: none !important; }
 /* the game's map is not drawn while the galaxy is open: hide it, so nothing of it can show through on a phone */
-body[data-galaxy] #map, body[data-galaxy] #edge { visibility: hidden; }
+body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visibility: hidden; }
 #skills .gk:disabled { opacity: .4; }
 /* you (Phex: no card): a tap on your frame fans picture and share discs round it and the name pill turns into a field */
 #meRing { position: absolute; inset: 0; pointer-events: none; z-index: 7; }

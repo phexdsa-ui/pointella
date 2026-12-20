@@ -1,0 +1,104 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing dots on the GPU test</title>
+<!--
+  The map's dots on the GPU (games/lms/gl-dots.js, docs/lms/performance.md
+  "Dots on the GPU"): the drawing code draws on a stand-in for its 2D context;
+  whole circles in a plain colour (or a glow) go to one WebGL2 draw under the
+  map, everything else on to the 2D canvas on top.
+    - colours read: #rgb, #rrggbb, rgb(), rgba(); others go to 2D
+    - circles become GPU dots (none on 2D); a part circle, a mixed path, a
+      stroke, text and a gradient that is no glow go to 2D
+    - a glow (radial gradient from a colour to clear) is a soft dot
+    - the transform, see-through (globalAlpha) and save / restore hold
+    - the GPU picture: a dot in its colour where it was drawn, the night round it
+    - the page: lms.html draws its map with it (thousands of dots a frame on
+      the GPU, the 2D canvas see-through), ?gl=0 draws all on 2D, the galaxy
+      hides it, a tap on a planet still opens its card
+  How fast it is on a phone: for Phex to see (headless has no real GPU).
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture } from './test-touch.js';
+import { glDots, parseColour } from '../games/lms/gl-dots.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+try {
+  section('colours');
+  check('#rrggbb, #rgb', same(parseColour('#408cff'), [64, 140, 255, 1]) && same(parseColour('#fff'), [255, 255, 255, 1]));
+  check('rgb() and rgba(), with spaces as a 2D context writes them', same(parseColour('rgb(1,2,3)'), [1, 2, 3, 1]) && same(parseColour('rgba(10, 20, 30, 0.5)'), [10, 20, 30, 0.5]));
+  check('a name or hsl() is not read (it is drawn on 2D)', parseColour('red') === null && parseColour('hsl(0,50%,50%)') === null);
+
+  section('what goes where');
+  const glc = document.createElement('canvas'), c2 = document.createElement('canvas');
+  for (const c of [glc, c2]) { c.width = 200; c.height = 100; }
+  const gd = glDots(glc);
+  check('WebGL2 is there (headless too)', !!gd);
+  const real = c2.getContext('2d'), ctx = gd.wrap(real);
+  const ink = () => { const d = real.getImageData(0, 0, 200, 100).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; };
+  const frame = (fn) => { real.setTransform(1, 0, 0, 1, 0, 0); real.clearRect(0, 0, 200, 100); ctx.setTransform(1, 0, 0, 1, 0, 0); gd.begin(200, 100, 1, '#05070f'); fn(); gd.end(); return gd.count; };
+  let n = frame(() => { ctx.fillStyle = '#ff0000'; ctx.beginPath(); for (let i = 0; i < 5; i++) { ctx.moveTo(20 + i * 30 + 6, 50); ctx.arc(20 + i * 30, 50, 6, 0, Math.PI * 2); } ctx.fill(); });
+  check('five whole circles in one fill: five GPU dots, nothing on 2D', n === 5 && ink() === 0, `${n} dots, ${ink()} px on 2D`);
+  // the GPU picture, read before it is shown
+  const gl = glc.getContext('webgl2'), px = (x, y) => { const p = new Uint8Array(4); gl.readPixels(x, 99 - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); return [...p]; };
+  const at = px(50, 50), night = px(35, 20);
+  check('…red where the dot is, the night round it', at[0] > 240 && at[1] < 20 && night[0] < 12 && night[2] < 20, `${at} / ${night}`);
+  n = frame(() => { ctx.fillStyle = '#00ff00'; ctx.beginPath(); ctx.arc(50, 50, 10, 0, Math.PI); ctx.fill(); });
+  check('half a circle goes to 2D', n === 0 && ink() > 50, `${n} dots, ${ink()} px`);
+  n = frame(() => { ctx.fillStyle = '#00ff00'; ctx.beginPath(); ctx.arc(50, 50, 10, 0, Math.PI * 2); ctx.rect(100, 40, 20, 20); ctx.fill(); });
+  check('a circle and a square in one path: all on 2D', n === 0 && ink() > 600, `${n} dots, ${ink()} px`);
+  n = frame(() => { ctx.strokeStyle = '#00ff00'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(50, 50, 20, 0, Math.PI * 2); ctx.stroke(); });
+  check('a stroked circle (a ring) goes to 2D', n === 0 && ink() > 100, `${n} dots, ${ink()} px`);
+  n = frame(() => { ctx.fillStyle = '#ffffff'; ctx.font = '20px sans-serif'; ctx.fillText('Hi', 20, 60); ctx.fillStyle = '#ff0000'; ctx.beginPath(); ctx.arc(150, 50, 6, 0, 7); ctx.fill(); });
+  check('text goes to 2D in its colour, the dot after it to the GPU', n === 1 && ink() > 20 && (() => { const d = real.getImageData(0, 0, 80, 100).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) return d[i] > 200 && d[i + 1] > 200; return false; })(), `${n} dots, ${ink()} px`);
+  n = frame(() => { const gr = ctx.createRadialGradient(100, 50, 0, 100, 50, 30); gr.addColorStop(0, 'rgba(255,209,102,0.5)'); gr.addColorStop(1, 'rgba(255,209,102,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(100, 50, 30, 0, Math.PI * 2); ctx.fill(); });
+  const mid = px(100, 50), edge = px(126, 50);
+  check('a glow is a soft dot on the GPU: bright in the middle, faint at its edge', n === 1 && ink() === 0 && mid[0] > 100 && edge[0] < mid[0] - 60, `${n} dots, ${mid} / ${edge}`);
+  n = frame(() => { const gr = ctx.createRadialGradient(100, 50, 0, 100, 50, 30); gr.addColorStop(0, '#ff0000'); gr.addColorStop(1, '#0000ff'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(100, 50, 30, 0, Math.PI * 2); ctx.fill(); });
+  check('a gradient that is no glow goes to 2D', n === 0 && ink() > 1000, `${n} dots, ${ink()} px`);
+  n = frame(() => { ctx.fillStyle = '#0000ff'; ctx.save(); ctx.translate(100, 0); ctx.scale(2, 2); ctx.globalAlpha = 0.5; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(20, 25, 5, 0, 7); ctx.fill(); ctx.restore(); ctx.beginPath(); ctx.arc(20, 20, 4, 0, 7); ctx.fill(); });
+  const moved = px(140, 50), half = moved[0], back = px(20, 20);
+  check('the transform moves and scales a dot, globalAlpha makes it see-through', n === 2 && px(140, 59)[0] > 50 && half > 110 && half < 150, `${n} dots, ${moved}`);
+  check('restore puts fillStyle and see-through back (the dot after it: blue as before, solid)', back[0] < 12 && back[2] > 240 && ctx.globalAlpha === 1 && ctx.fillStyle === '#0000ff', `${back} ${ctx.fillStyle}`);
+
+  section('the page');
+  const fr = document.createElement('iframe'); fr.style.width = '412px'; fr.style.height = '780px';
+  fr.src = '../games/lms.html?test&mode=chill';
+  document.body.append(fr);
+  await until(() => fr.contentWindow?.__lms?.view && fr.contentWindow.__lms.g?.eco, 15000);
+  const win = fr.contentWindow, doc = fr.contentDocument, L = win.__lms;
+  win.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(win);
+  await wait(600);
+  const mg = doc.getElementById('mapgl');
+  check('the map draws on the GPU: thousands of dots a frame', L.view.gl && mg.__glDots.count > 1000, `${L.view.gl} ${mg.__glDots?.count}`);
+  check('…the GPU canvas lies under the map and takes no touches', mg.nextElementSibling === doc.getElementById('map') && win.getComputedStyle(mg).pointerEvents === 'none');
+  const m2 = doc.getElementById('map'), corner = m2.getContext('2d').getImageData(0, 0, 4, 4).data;
+  check('…the 2D map is see-through where only the night is (the GPU canvas shows)', corner[3] === 0, [...corner].join());
+  // a tap on a planet with no fleet selected opens its card (planet-card.js): taps reach the map through the GPU canvas
+  L.view.selected.clear(); L.speed = 0;
+  const k = L.g.sys.bodies.findIndex((o) => o.name === 'Frostling'), p = L.g.sys.at(k);
+  L.view.cam.x = p.x; L.view.cam.y = p.y; L.view.cam.z = 0.3; await wait(300);
+  const s = L.view.toScreen(p.x, p.y);
+  await tap(m2, { at: { x: s.x, y: s.y } }); await wait(400);
+  check('a tap on a planet still reaches the map: its card opens', L.planetCard?.isOpen && L.planetCard.k === k);
+  L.planetOpen(-1);
+  L.speed = 1;
+  fr.src = '../games/lms.html?test&mode=chill&gl=0';
+  await until(() => fr.contentWindow?.__lms?.view && fr.contentWindow.__lms.g?.eco, 15000); await wait(400);
+  const v0 = fr.contentWindow.__lms.view, c0 = fr.contentDocument.getElementById('map').getContext('2d').getImageData(0, 0, 4, 4).data;
+  check('?gl=0: all on 2D, as before (the night drawn there)', v0.gl === false && c0[3] === 255, `${v0.gl} ${[...c0]}`);
+  fr.remove();
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+t.done();
+</script>
