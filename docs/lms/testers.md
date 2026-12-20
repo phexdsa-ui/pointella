@@ -45,14 +45,25 @@ the menu.
     same way), newest first. One report a phone every 20 s; testers only.
   - With no server it opens the phone's share sheet, or copies the report,
     to send to Phex by hand. **Copy** does that online too.
-- **Game speed** ×1 ×2 ×4 ×8 and **Fill my bank** (yours and your team's:
+- **Game speed** ×1 ×2 ×4 ×8, **My damage**, **Call bot aid** (below) and **Fill my bank** (yours and your team's:
   ore 2000, ice 1000, gas 600, energy 2000, crystal 100, antimatter 50): only
   in a game of your own. Online the server keeps time and the banks, so they
   are off there (**choice**: no cheats in matches with other people).
 - **The other version**: from the released game, *Play the preview (newest)*:
   main's page on the dev server; from the preview, *Play the released game*.
   Not in the app, whose pages stay its own.
-- An info line (version and server) and **Take my badge off**.
+- **My damage** ×1 ×2 ×5 ×10 (Phex: "i would add a damage modifier or a call
+  bot aid option"): what your fleets do to fleets, motherships and monsters,
+  and your mothership's guns. It is `g.testDmg[pid]` in the rules, set only by
+  this tab, never saved and never set by the server, so a match with people
+  never has it. It holds for this game (**choice**: a new game starts at ×1).
+  Not structures' or turrets' damage (**choice**).
+- **Call bot aid**: every bot on your team sends all its free fleets (not
+  fighting, not retreating) into your mothership's fight, else to your
+  mothership. Where there are no bots (chill, the galaxy) it is off.
+- Speed, damage, bank and bot aid are all for a game of your own only.
+- An info line (version and server) and **Take my badge off** (it ends the
+  damage modifier too).
 
 These are the choices made for "what a tester needs to be able to do"; Phex
 can add to the list.

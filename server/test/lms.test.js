@@ -8,6 +8,7 @@ import { createBots } from '../../games/lms/bots.js';
 import { createReplica, cleanArgs, TICK, VERSION } from '../../games/lms/sync.js';
 import { createLobby, cleanName, cleanText, CHILL_DROP_S, CHILL_SIZE, MAX_CMDS, MAX_CHAT, SETUP_S, EMPTY_S, REPORTS, REPORT_GAP_S } from '../lms/match.js';
 import { startServer } from '../lms/main.js';
+import { callBotAid } from '../../games/lms/tester.js';
 
 // a phone with no page: keeps a copy of the game as net.js does
 function phone(lobby, { name = 'Ann', size = 2, token = null, v = VERSION, ask = { t: 'quick' }, tester } = {}) {
@@ -431,6 +432,32 @@ test('testers: a bug report is kept and logged, only from testers, not too often
   assert.equal(lobby.reports.length, 1); assert.match(ann.last('no').why, new RegExp(`${REPORT_GAP_S} s`), 'one every so often');
   assert.equal(lobby.reportsFor('1234')[0].text, r.text); assert.equal(lobby.reportsFor('nope'), null, 'listed only with the code');
   assert.ok(REPORTS >= 100, 'a good number kept');
+});
+
+test('testers: the damage modifier multiplies your damage, is never saved; bot aid sends your team\'s bots to you', () => {
+  // the same monster fight in two games, one with your damage x10 (Phex: "a damage modifier")
+  const fight = (x) => {
+    const g = createGame({ seed: 3, teamSize: 2 });
+    if (x !== 1) g.testDmg[0] = x;
+    const p = g.P(0), mon = g.monsters.filter((m) => m.alive).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0], hp = mon.hp;
+    assert.ok(g.send(0, p.fleets.map((f) => f.id), { kind: 'monster', id: mon.id }).ok);
+    let t = 0; while (t < 120 && !p.fleets.some((f) => f.state === 'monster')) { g.step(TICK); t += TICK; }
+    for (let i = 0; i < 30; i++) g.step(TICK);
+    return { lost: hp - mon.hp, g };
+  };
+  const one = fight(1), ten = fight(10);
+  assert.ok(one.lost > 0, 'the fleets hit the monster');
+  assert.ok(ten.lost > one.lost * 5, `x10 hits far harder (${one.lost.toFixed(1)} -> ${ten.lost.toFixed(1)})`);
+  assert.ok(!JSON.stringify(ten.g.save()).includes('testDmg'), 'not in the saved game: a match never carries it');
+  // bot aid: every bot on your team sends its free fleets to you, the others don't
+  const g = createGame({ seed: 5, teamSize: 3 });
+  g.players.forEach((p) => { p.bot = p.id !== 0; });
+  const mates = g.players.filter((p) => p.team === g.P(0).team && p.id !== 0);
+  const n = callBotAid(g, 0);
+  assert.equal(n, mates.reduce((k, p) => k + p.fleets.filter((f) => f.ships > 0).length, 0), 'all their free fleets');
+  for (const p of mates) assert.ok(p.fleets.every((f) => f.order?.kind === 'ms' && f.order.id === 0), 'on their way to you');
+  assert.ok(g.players.filter((p) => p.team !== g.P(0).team).every((p) => p.fleets.every((f) => f.order?.id !== 0)), 'other teams stay');
+  assert.equal(callBotAid(createGame({ seed: 5, teamSize: 2, mode: 'chill' }), 0), 0, 'no bots: nothing');
 });
 
 test('over a real WebSocket, with the page and /health beside it', async () => {
