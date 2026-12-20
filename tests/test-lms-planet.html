@@ -1,0 +1,129 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing planet card test</title>
+<!--
+  The planet card, step 1 (games/lms/planet-card.js, docs/lms/planets.md; Phex: "in
+  general i wish to be able to select the planet"):
+    - bodyAt finds the planet or moon at a spot; the sun, the comet and empty
+      map are not selectable
+    - cardOf: name, kind, its guard (health, or back in m:ss when beaten), its
+      deposits, fleets at home
+    - the page (lms.html?test&mode=chill), with touches: with no fleet
+      selected a tap on Frostling selects it (a ring of dots on the map) and
+      opens its card: the wyrm with its health, the ice; Fight sends the
+      fleets at home to the wyrm; a beaten wyrm shows when it is back, Fight
+      goes; a tap on the moon switches; a tap on empty map shuts it, so does
+      ✕; with a fleet selected a tap still aims as before
+    - the card stays on screen upright and on its side, its keys big enough
+  On a phone: how it feels is for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createGame, defaultPlayers } from '../games/lms/rules.js';
+import { bodyAt, cardOf } from '../games/lms/planet-card.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+const chillGame = (seed = 5) => createGame({ seed, teamSize: 10, mode: 'chill', players: defaultPlayers(10).map((p, i) => ({ ...p, bot: false, away: i !== 0 })) });
+const frost = (g) => g.sys.bodies.findIndex((o) => o.name === 'Frostling');
+
+try {
+  section('the rules side');
+  {
+    const g = chillGame(), k = frost(g), p = g.sys.at(k), o = g.sys.bodies[k];
+    check('a spot on Frostling finds Frostling', bodyAt(g, p.x + o.r * 0.5, p.y) === k);
+    check('a little beyond its edge too, with slack', bodyAt(g, p.x + o.r + 20, p.y, 40) === k && bodyAt(g, p.x + o.r + 20, p.y) === -1);
+    check('the sun is not selectable', bodyAt(g, 0, 0) === -1);
+    const cm = g.sys.at(g.sys.comet);
+    check('the comet is not selectable', bodyAt(g, cm.x, cm.y) === -1);
+    const c = cardOf(g, k, 0);
+    check('the card: name, a planet, the star wyrm guards it at full health', c.name === 'Frostling' && c.kind === 'planet' && c.guard?.kind === 'wyrm' && c.guard.alive && Math.abs(c.guard.f - 1) < 1e-6, JSON.stringify(c.guard));
+    check('…its ice with amount and most', c.deps.some((d) => d.kind === 'ice' && d.amt > 0 && d.max >= d.amt), JSON.stringify(c.deps));
+    check('…and your fleets at home', c.home === 5, String(c.home));
+    const w = g.monsters.find((m) => m.on === k); w.alive = false; w.back = g.T + 100;
+    const c2 = cardOf(g, k, 0);
+    check('a beaten guard: not alive, back in 100 s', !c2.guard.alive && Math.round(c2.guard.back) === 100);
+    const free = g.sys.bodies.findIndex((o, i) => o.kind === 'planet' && !g.monsters.some((m) => m.on === i));
+    check('a planet with no lair has no guard', free >= 0 && cardOf(g, free, 0).guard === null);
+  }
+
+  section('the page, with touches');
+  const frame = document.createElement('iframe');
+  frame.style.width = '412px'; frame.style.height = '780px';
+  frame.src = '../games/lms.html?test&mode=chill&team=10';
+  document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.g?.eco && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 15000);
+  const win = frame.contentWindow, doc = frame.contentDocument, L = win.__lms, g = L.g, $ = (id) => doc.getElementById(id), q = (s) => doc.querySelector(s);
+  win.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
+  safeCapture(win);
+  const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+  L.speed = 0;
+  const k = frost(g), o = g.sys.bodies[k];
+  const look = (i) => { const p = g.sys.at(i); L.view.cam.x = p.x; L.view.cam.y = p.y; L.view.cam.z = 0.3; };
+  const tapBody = async (i, dx = 0) => { const p = g.sys.at(i), s = L.view.toScreen(p.x + dx, p.y); await tap($('map'), { at: { x: s.x, y: s.y } }); await wait(350); };
+  L.view.selected.clear(); L.refresh?.();
+  look(k); await wait(300);
+  await tapBody(k);
+  const card = $('planet');
+  check('no fleet selected: a tap on Frostling selects it and opens its card', L.planetCard.isOpen && L.planetCard.k === k && L.view.planet === k && vis(card) && /Frostling/.test(card.textContent), card.textContent.slice(0, 60));
+  check('the card: the wyrm by name, its health as dots, the ice in colour', /Star wyrm/.test(card.textContent) && vis(q('#planet .pc-hp')) && q('#planet .pc-dep [data-ic="ice"]'));
+  const fight = q('#planet .pc-act[data-act="fight"]'), mine = q('#planet .pc-act[data-act="mine"]');
+  check('Fight and Mine, each showing the 5 fleets at home', vis(fight) && vis(mine) && /5/.test(fight.textContent) && /5/.test(mine.textContent), `${fight.textContent}|${mine.textContent}`);
+  const r = card.getBoundingClientRect();
+  check('upright it stays on screen, right of the camera discs', r.left >= $('cams').getBoundingClientRect().right - 1 && r.right <= win.innerWidth && r.bottom <= win.innerHeight && r.top >= 0, `${r.left} ${r.right} ${r.top} ${r.bottom}`);
+  check('its keys are big enough to tap', [fight, mine, q('#planet .pc-close')].every((b) => { const x = b.getBoundingClientRect(); return x.width >= 36 && x.height >= 36; }));
+  const a = L.hudAudit(doc);
+  check('the HUD with the card: all on screen', !a.off.length, a.off.join(' | '));
+
+  const w = g.monsters.find((m) => m.on === k);
+  await tap(fight); await wait(300);
+  const going = g.fleets.filter((f) => f.owner === L.ME && f.order?.kind === 'monster' && f.order.id === w.id).length;
+  check('Fight: the fleets at home go for the wyrm, a hint says so', going === 5 && /off to fight/.test($('hintText').textContent), `${going} ${$('hintText').textContent}`);
+  await wait(400);
+  check('…and the keys show no fleet at home left (off)', fight.disabled && /0/.test(fight.textContent), fight.textContent);
+  w.alive = false; w.back = g.T + 150; await wait(500);
+  check('a beaten wyrm: Fight goes, the card says when it is back (2:30)', !vis(fight) && /2:(2|3)\d/.test(card.textContent), card.textContent);
+  w.alive = true; w.hp = g.monHp(w.kind, w);
+
+  const moon = g.sys.bodies.findIndex((b) => b.kind === 'moon');
+  look(moon); await wait(300); await tapBody(moon);
+  check('a tap on a moon switches the card to it', L.planetCard.k === moon && /moon/i.test(card.textContent), card.textContent.slice(0, 40));
+  await tapBody(moon);
+  check('a tap on the selected one again shuts the card', !L.planetCard.isOpen && L.view.planet === -1);
+  await tapBody(moon);
+  const p = g.sys.at(moon), far = L.view.toScreen(p.x + 1500, p.y + 1500);
+  await tap($('map'), { at: { x: far.x, y: far.y } }); await wait(300);
+  check('a tap on empty map shuts it', !L.planetCard.isOpen && !vis(card));
+  await tapBody(moon);
+  await tap(q('#planet .pc-close')); await wait(300);
+  check('✕ shuts it', !L.planetCard.isOpen && L.view.planet === -1);
+
+  // with a fleet selected a tap aims as before (the double tap sends), no card
+  for (const f of g.fleets) if (f.owner === L.ME) { f.state = 'home'; f.order = null; f.path = null; }
+  const f = g.P(L.ME).fleets[0]; f.x += 0; L.view.selected.clear(); L.view.selected.add(f.id); L.refresh?.();
+  look(k); await wait(300); await tapBody(k);
+  check('a fleet selected: a tap on the planet aims, no card', !L.planetCard.isOpen && !!L.view.aim, String(!!L.view.aim));
+  L.view.selected.clear();
+
+  section('on its side');
+  frame.style.width = '900px'; frame.style.height = '420px';
+  await until(() => win.innerWidth === 900, 2000); await wait(300);
+  look(k); await wait(300); await tapBody(k);
+  const r2 = card.getBoundingClientRect();
+  check('on its side the card stays on screen', L.planetCard.isOpen && r2.left >= 0 && r2.right <= win.innerWidth && r2.bottom <= win.innerHeight && r2.top >= 0, `${r2.left} ${r2.right} ${r2.top} ${r2.bottom}`);
+  L.planetOpen(-1);
+  L.speed = 1;
+  frame.remove();
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+restore();
+t.done();
+</script>

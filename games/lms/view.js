@@ -20,6 +20,7 @@ import { createPlayfield } from '../playfield.js';
 import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, MONSTERS, effectAt, effectNow, hasFlag } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
 import { drawSystem } from './stars.js';
+import { drawSelected } from './planet-card.js';
 import { drawDeposits, drawCargo } from './eco-view.js';
 import { drawStructs, drawHaulers, drawPirates, drawPlan } from './build-view.js';
 import { drawRift, drawWormholes } from './rift-view.js';
@@ -55,7 +56,7 @@ export function createView(canvas, g, opts = {}) {
   const marks = [];         // short-lived rings and streams drawn over the field: { x, y, t, life, color, kind }
   let W = 0, H = 0, dpr = 1, T = 0;
   const view = {
-    cam: { x: 0, y: 0, z: 0.2 }, selected: new Set(), field, marks, hover: null,
+    cam: { x: 0, y: 0, z: 0.2 }, selected: new Set(), field, marks, hover: null, planet: -1,   // planet: the selected body (planet-card.js)
     plan: null,   // the build ring's pick: { kind, x, y, team, bad, dep }, its range drawn round the spot (drawPlan)
     get size() { return { W, H }; },
   };
@@ -187,6 +188,7 @@ export function createView(canvas, g, opts = {}) {
   function drawMap() {
     // chill: the star system under everything (stars.js): orbits, belt dust, sun, planets, comet
     if (g.sys) drawSystem(ctx, g, { S, z: P.z, T: g.T, t: T, W, H });
+    if (g.sys && view.planet >= 0) drawSelected(ctx, g, view.planet, S, P.z, T);
     if (rift) drawRift(ctx, g, { S, z: P.z, t: T, W, H });   // the band, the rift, anchors, HQs
     else dottedCircle(0, 0, R, C['rim-strong'], { step: 9, size: 1.6, spin: T * 0.01 });
     // no-teleport rings round the bonuses

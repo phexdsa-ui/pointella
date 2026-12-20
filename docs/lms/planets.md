@@ -22,7 +22,28 @@ A fleet that starts mining a deposit on the body a live monster sits on (the
 wyrm at Frostling, the kraken on Big Peri's moon) is pulled into a fight with
 it. Waiting next to it or flying past is safe. Tests: `tests/test-lms-lair.html`.
 
-## Selecting a planet (draft)
+## Selecting a planet (built: step 1, the card)
+
+Built (`games/lms/planet-card.js`, hooked in `ui.js` `tapMap`; test
+`tests/test-lms-planet.html`):
+
+- With **no fleet selected**, a tap on a planet or moon selects it: a turning
+  ring of the face's blue dots round it, and **the planet card**. A tap on
+  another switches, a tap on the same one, on empty map, or ✕ shuts it. With
+  a fleet selected a tap aims and sends as before. The sun, the comet and the
+  belt are not selectable.
+- The card (a panel in the bottom left, right of the camera discs, over the
+  chat line; the same place upright and on its side, **choice**): the body's
+  colour, its name, the planet icon; its guard by name with its health as a
+  row of rose dots, or the clock and when it is back (m:ss) once beaten; its
+  deposits as coloured icons with amount / most; and two keys with the number
+  of your fleets at home: **Fight** (the guard, only while it is up) and
+  **Mine** (the fullest deposit there). Both send every fleet at home
+  (**choice**, like Defend on the 🏗 page).
+- The card may lie over the HUD, like the open chat (`OVER` in `hud.js`).
+- Not yet: who holds it, Build network, the upgrades (next steps).
+
+The draft as it was:
 
 - A tap on a planet or moon **with no fleet selected** selects it: a turning
   ring of dots round the body, and the **planet card** (a bottom sheet on an

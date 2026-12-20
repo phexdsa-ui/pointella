@@ -1,0 +1,96 @@
+// Last Man Standing: the planet card (docs/lms/planets.md; Phex: "in general i wish to be able to
+// select the planet"). A tap on a planet or moon with no fleet selected selects it: a turning ring of
+// dots round it on the map (drawSelected) and this card. Step 1: what it is, its guard, its deposits,
+// and two keys: Fight the guard, Mine (your fleets at home go). The network and the upgrades come next.
+//
+//   const pc = createPlanetCard({ before, game, me, onAct, onClose })   onAct(act, k) -> { ok, why, ... }; onClose: ✕
+//   pc.open(k) / pc.close() / pc.isOpen / pc.k / pc.tick()     tick: a few times a second while open
+//   bodyAt(g, x, y, slack)                                     the planet or moon at a map spot (or -1)
+//   drawSelected(ctx, g, k, S, z, t)                           the ring of dots round body k
+//   cardOf(g, k, me)                                           what the card shows (for tests)
+import { BRAND } from '../../ui/brand.js';
+import { MONSTERS } from './rules.js';
+import { dotIcons, ti, res } from './icons.js';
+
+const C = BRAND.color, TAU = Math.PI * 2;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+// the body colours of the map (looks), for the card's orb
+const LOOK = { coral: C['mood-coral'], mint: C['mood-mint'], sky: C['mood-sky'], amber: C['mood-amber'], lilac: C['mood-lilac'], rose: C['mood-rose'], ink: C['ink-muted'] };
+
+// the planet or moon under a spot: the nearest whose disc (plus slack) holds it; the sun, the comet
+// and belt rocks are not selectable (choice)
+export function bodyAt(g, x, y, slack = 0) {
+  const sys = g.sys; if (!sys) return -1;
+  let best = -1, bd = Infinity;
+  sys.bodies.forEach((o, k) => {
+    if (o.kind !== 'planet' && o.kind !== 'moon') return;
+    const p = sys.at(k), d = Math.hypot(p.x - x, p.y - y);
+    if (d < o.r + slack && d - o.r < bd) { bd = d - o.r; best = k; }
+  });
+  return best;
+}
+
+// what the card shows: name, kind, its guard, its deposits, what you can do
+export function cardOf(g, k, me) {
+  const o = g.sys?.bodies[k]; if (!o) return null;
+  const m = g.monsters.find((q) => q.on === k);
+  const guard = m ? { kind: m.kind, name: MONSTERS[m.kind]?.name ?? m.kind, alive: m.alive, f: m.alive ? Math.max(0, m.hp / g.monHp(m.kind, m)) : 0, back: m.alive ? 0 : Math.max(0, m.back - g.T), id: m.id } : null;
+  const deps = (g.deposits ?? []).filter((d) => d.on === k).map((d) => ({ id: d.id, kind: d.kind, amt: Math.floor(d.amt), max: d.max, rate: d.rate ?? 0 }));
+  const home = g.fleets.filter((f) => f.owner === me && f.state === 'home' && f.ships > 0).length;
+  return { k, name: o.name, kind: o.kind, look: o.look, guard, deps, home };
+}
+
+export function drawSelected(ctx, g, k, S, z, t) {
+  const o = g.sys?.bodies[k]; if (!o) return;
+  const p = g.sys.at(k), [x, y] = S(p.x, p.y), r = Math.max(14, o.r * z) + 12, n = 28;
+  ctx.save(); ctx.fillStyle = C.dot; ctx.shadowColor = C.dot; ctx.shadowBlur = 8;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * TAU + t * 0.6, big = i % 7 === 0;
+    ctx.globalAlpha = big ? 1 : 0.55; ctx.beginPath(); ctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, big ? 3 : 1.8, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function createPlanetCard({ before, game, me, onAct = () => ({ ok: false }), onClose = () => {}, doc = document }) {
+  const el = doc.createElement('div'); el.id = 'planet'; el.className = 'pt-panel'; el.hidden = true;
+  el.innerHTML = `<div class="pc-top"><i class="pc-orb"></i><b class="pc-name"></b><span class="pc-kind"></span><button class="pt-key pc-close" data-ic="close" title="Close" aria-label="Close"></button></div>
+    <div class="pc-guard"></div>
+    <div class="pc-deps"></div>
+    <div class="pc-keys"><button class="pt-key main pc-act" data-act="fight" data-ic="attack" title="Fight the guard: your fleets at home go" aria-label="Fight the guard"><span></span></button><button class="pt-key pc-act" data-act="mine" data-ic="dig" title="Mine here: your fleets at home go" aria-label="Mine"><span></span></button></div>`;
+  before.parentNode.insertBefore(el, before);
+  dotIcons(el);
+  const $ = (s) => el.querySelector(s), g = () => game(), ME = () => me();
+  const put = (n, html) => { if (n.dataset.html !== html) { n.dataset.html = html; n.innerHTML = html; dotIcons(n); } };
+  let k = -1;
+
+  function fill() {
+    const c = cardOf(g(), k, ME()); if (!c) { api.close(); return; }
+    $('.pc-orb').style.setProperty('--c', LOOK[c.look] ?? C.dot);
+    $('.pc-name').textContent = c.name;
+    put($('.pc-kind'), ti('planet'));
+    $('.pc-kind').title = c.kind === 'moon' ? 'Moon' : 'Planet';
+    const gd = c.guard;
+    put($('.pc-guard'), !gd ? `<span class="pc-free" title="No guard">${ti('monster')}${ti('ok')}</span>`
+      : gd.alive ? `<span title="${esc(gd.name)} guards it">${ti('monster')}<b>${esc(gd.name)}</b></span><i class="pc-hp" style="--f:${Math.max(0.06, gd.f).toFixed(2)}" title="${Math.round(gd.f * 100)}% health"></i>`
+        : `<span title="${esc(gd.name)} is beaten">${ti('monster')}<b>${esc(gd.name)}</b></span><span class="pc-back" title="Back in">${ti('time')}<b>${mmss(gd.back)}</b></span>`);
+    put($('.pc-deps'), c.deps.length ? c.deps.map((d) => `<span class="pc-dep" title="${d.kind}: ${d.amt} of ${d.max}">${res(d.kind, `${d.amt}/${d.max}`)}</span>`).join('') : `<span class="pc-none" title="Nothing to mine">${ti('dig')}0</span>`);
+    const [fight, mine] = el.querySelectorAll('.pc-act');
+    fight.hidden = !gd?.alive;
+    put(fight.querySelector('span'), `${c.home}`); fight.disabled = !c.home;
+    mine.hidden = !c.deps.some((d) => d.amt > 0);
+    put(mine.querySelector('span'), `${c.home}`); mine.disabled = !c.home;
+  }
+
+  const api = {
+    get isOpen() { return !el.hidden; },
+    get k() { return k; },
+    open(n) { k = n; el.hidden = false; doc.body.dataset.planet = ''; fill(); },
+    close() { k = -1; el.hidden = true; delete doc.body.dataset.planet; },
+    tick() { if (!el.hidden) fill(); },
+    el,
+  };
+  $('.pc-close').addEventListener('click', () => { api.close(); onClose(); });
+  for (const b of el.querySelectorAll('.pc-act')) b.addEventListener('click', () => { if (k >= 0) { onAct(b.dataset.act, k); fill(); } });
+  return api;
+}
