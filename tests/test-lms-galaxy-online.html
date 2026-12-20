@@ -20,6 +20,8 @@ import { createChecks, until, tap, safeCapture, keepStorage } from './test-touch
 import { createLobby } from '../server/lms/match.js';
 import { VERSION } from '../games/lms/sync.js';
 import { jumpCost } from '../games/lms/travel.js';
+import { TEAMS } from '../games/lms/rules.js';
+const hexRgb = (h) => `rgb(${[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',')})`;
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -123,6 +125,24 @@ try {
   $('cam-galaxy').click(); L.galView.pick(bob.sys);
   check('Jump there is off for the system you are in', $('gk-visit').disabled);
   $('cam-galaxy').click();
+
+  section('battles (step 4b, war.js): a prize taken');
+  {
+    const prize = gal.systems.find((x) => x.prize && x.front === team);
+    L.g.jump(L.ME, prize.id);
+    check('into a prize system of a battle zone', await until(() => L.net.sys === prize.id && L.running, 8000), `sys ${L.net.sys}`);
+    const pm = lobby.matches.find((m) => m.sys === prize.id);
+    check('people fight there: another team is hostile', pm.g.hostile(L.ME, pm.g.players.find((p) => p.team !== team).id));
+    pm.g.war.prize.by = team; pm.g.war.prize.t = 179.5;   // alone there for nearly 3 minutes
+    check('alone there 3 minutes: your team holds it, the phone knows', await until(() => L.net.war?.prizes.get(prize.id) === team, 8000), JSON.stringify([...(L.net.war?.prizes ?? [])]));
+    check('…and mines 10% more everywhere (a logged command)', await until(() => Math.abs(L.g.mineBoost[team] - 1.1) < 1e-9, 4000), String(L.g.mineBoost));
+    check('the chat says who took it', await until(() => [...d.querySelectorAll('.lines')].some((e) => e.textContent.includes(`took the prize ${prize.name}`))));
+    $('cam-galaxy').click(); L.galView.pick(prize.id); await new Promise((r) => setTimeout(r, 300));
+    const cellOf = (k) => [...d.querySelectorAll('#galaxy .gb-stat')].find((c) => c.dataset.icon === k);
+    check('the board: a battle zone (people fight), the prize in your team\'s colour', !!cellOf('attack') && cellOf('treasure')?.style.color.replace(/\s/g, '') === hexRgb(TEAMS[team].color), cellOf('treasure')?.style.color);
+    check('the board: the war score of every team', d.querySelectorAll('#galaxy [data-war]').length === 4);
+    $('cam-galaxy').click();
+  }
 
   section('the galaxy as a sealed copy on the phone');
   const sys = L.net.sys, me = L.ME, old = lobby;

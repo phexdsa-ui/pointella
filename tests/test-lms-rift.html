@@ -37,7 +37,7 @@ const col = (g, team, k) => g.rift.map.anchors.filter((a) => a.ci === (team === 
 
 try {
   section('the map');
-  check('RULES_VERSION is 22', RULES_VERSION === 22, RULES_VERSION);
+  check('RULES_VERSION is 22 or later (Rift Breach; 23 the galaxy battles)', RULES_VERSION >= 22, RULES_VERSION);
   const seen = new Set(), looks = new Set(), laneN = new Set();
   let mirrored = true, forkOk = true, nbOk = true, hqFair = true, clear = true, why = '';
   for (let seed = 1; seed <= 24; seed++) for (const n of RIFT.sizes) {

@@ -40,6 +40,7 @@ import { installJump } from './travel.js';
 import { playOf } from './zones.js';
 import { gateOf, WARDEN } from './walls.js';
 import { ruinsOf } from './ancients.js';
+import { createWar, prizeBoost } from './war.js';
 import { planOf } from './system-plan.js';
 import { RIFT, riftMap, riftSize, riftPlayers, createRift } from './rift.js';
 
@@ -85,7 +86,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 22;
+export const RULES_VERSION = 23;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -428,6 +429,10 @@ export function createGame(opts = {}) {
   // beating it opens the Warden line for every team that fought it (the server keeps that)
   g.gate = chill && opts.galaxy ? gateOf(opts.galaxy.gal, opts.galaxy.here) : null;
   g.wardenWins = [];   // [{ T, teams }] each time a Warden went down
+  // step 4b (war.js): people fight in the battle zones and the core; a prize system is taken by a team alone there;
+  // g.mineBoost[team]: the mining a team's prizes give (the server sets it with g.prizes, for every copy at once)
+  g.war = chill && opts.galaxy ? createWar(g, { system: galSys, ev, holder: opts.galaxy.prizeHolder ?? -1 }) : null;
+  g.mineBoost = [1, 1, 1, 1];
   if (g.gate === 'warden') {
     const at = openSpot(1300, R - 600, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1600) && g.monsters.every((m) => Math.hypot(m.x - x, m.y - y) > 1000));
     const m = { id: nextId++, kind: 'watcher', x: at.x, y: at.y, alive: true, back: 0, by: null, phase: 0, rage: false, kin: [], warden: true };
@@ -475,7 +480,7 @@ export function createGame(opts = {}) {
     if (battleList !== g.battles || battleLen !== g.battles.length) { battleById.clear(); for (const b of g.battles) battleById.set(b.id, b); battleList = g.battles; battleLen = g.battles.length; }
     return battleById.get(id);
   };
-  const hostile = (a, b) => !chill && P(a).team !== P(b).team;   // chill: nobody fights people
+  const hostile = (a, b) => (!chill || !!g.war?.zone) && P(a).team !== P(b).team;   // chill: nobody fights people, but in a galaxy's battle zones and core
   g.P = P; g.F = F; g.B = B; g.hostile = hostile;
   g.inZone = (x, y) => g.zones.some((z) => Math.hypot(x - z.x, y - z.y) < z.r);
   g.inRock = (x, y, pad = 0) => rocksNow() || rockGrid.each(x, y, MAXROCK + pad, (r) => Math.hypot(x - r.x, y - r.y) < r.r + pad);
@@ -501,8 +506,11 @@ export function createGame(opts = {}) {
     p.away = false; if (name) p.name = name;
     // whoever sat here before: their collection goes, and no ships have piled up while it was empty
     p.treasures = 0; p.found = {}; p.reserve = RULES.reserve; p.nextShips = g.T + RULES.replenishS;
+    p.hull = RULES.hull; p.defeated = false; p.lastStand = 'none';   // a seat left by a beaten mothership (war.js) is whole again
     g.eco?.reset(p);   // a fresh bank
-    if (carry) { for (const k of ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter']) p[k] = carry[k] ?? 0; p.treasures = carry.treasures; p.found = { ...carry.found }; }
+    p.comeback = [];
+    if (carry) { for (const k of ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter']) p[k] = carry[k] ?? 0; p.treasures = carry.treasures; p.found = { ...carry.found };
+      p.comeback = (carry.comeback ?? []).map(([n, left]) => [n, g.T + left]); }   // ships lost in a battle zone: still on their way home
     ev({ type: 'seatIn', pid, team: p.team, x: p.x, y: p.y });
     return yes({});
   };
@@ -519,6 +527,12 @@ export function createGame(opts = {}) {
     dockAll(p);
     ev({ type: 'seatAdded', pid: i, team, x: p.x, y: p.y });
     return yes({ pid: i });
+  };
+  // the server, when a prize changes hands anywhere in the galaxy: how many each team holds (not a phone's command)
+  g.prizes = (counts) => {
+    if (!g.war || !Array.isArray(counts) || counts.length !== 4) return no('not in a galaxy');
+    g.mineBoost = counts.map((n) => prizeBoost(n));
+    return yes({});
   };
   g.unseat = (pid) => {
     const p = P(pid);
@@ -1072,6 +1086,7 @@ export function createGame(opts = {}) {
           p.hull = 0; p.defeated = true; p.lastStand = 'armed'; p.shieldOn = false;
           P(owner).points += RULES.msKill;
           ev({ type: 'msDown', pid: p.id, by: owner, x: p.x, y: p.y, team: p.team, pts: RULES.msKill });
+          if (P(owner).team !== p.team) g.war?.down(p, P(owner).team);
         }
         continue;
       }
@@ -1083,6 +1098,7 @@ export function createGame(opts = {}) {
       let killed = 0;
       while (t.dmg >= hp && t.ships > 0) { t.dmg -= hp; t.ships--; killed++; }
       if (killed) award(owner, killed, TYPES[t.type].value, b, t.x, t.y);
+      if (killed && P(owner).team !== tp.team) g.war?.lost(tp, killed);
     }
     // beaten fleets go home with what is left
     for (const u of units) {
@@ -1313,6 +1329,7 @@ export function createGame(opts = {}) {
     g.T += dt;
     g.pathBudget = RULES.pathBudget;
     if (sys && ride(g.T)) beltMoved(true);
+    g.war?.step(dt);
     for (const p of g.players) {
       if (p.tpTo && g.T >= p.tpTo.at) teleportNow(p);
       if (p.shieldOn && g.T >= p.shieldUntil) dropShield(p, 'time');
@@ -1388,7 +1405,7 @@ export function createGame(opts = {}) {
   const copyFleet = (f) => ({ ...f, order: f.order && { ...f.order, ...(f.order.then && { then: { ...f.order.then } }) }, path: f.path && f.path.map((w) => ({ x: w.x, y: w.y })) });
   g.save = () => ({
     T: g.T, over: g.over, phase: g.phase, nextId, rand: rand.save(), helps: g.helps.map((h) => ({ ...h })),
-    players: g.players.map(({ fleets, double, tpTo, ...p }) => ({ ...p, tpTo: tpTo && { ...tpTo, fids: [...tpTo.fids] }, double: double && { battles: [...double.battles], next: double.next } })),
+    players: g.players.map(({ fleets, double, tpTo, comeback, ...p }) => ({ ...p, ...(comeback && { comeback: comeback.map((c) => [...c]) }), tpTo: tpTo && { ...tpTo, fids: [...tpTo.fids] }, double: double && { battles: [...double.battles], next: double.next } })),
     fleets: g.fleets.map(copyFleet),
     battles: g.battles.map((b) => ({ ...b, lastStand: [...b.lastStand] })),
     bonuses: g.bonuses.map((b) => ({ ...b })),
@@ -1399,6 +1416,7 @@ export function createGame(opts = {}) {
     haulers: g.haulers.map((h) => ({ ...h, load: { ...h.load } })),
     pirates: g.pirates.map((p) => ({ ...p })), pirateAt: g.pirateAt,
     wardenWins: g.wardenWins.map((w) => ({ T: w.T, teams: [...w.teams] })),
+    ...(g.war && { war: g.war.save(), mineBoost: [...g.mineBoost] }),
     ...(rm && { rift: g.rift.save(), gameS: g.gameS }),
   });
   g.load = (s) => {
@@ -1417,6 +1435,8 @@ export function createGame(opts = {}) {
     if (s.haulers) g.haulers = s.haulers.map((h) => ({ ...h, load: { ...h.load } }));
     if (s.pirates) { g.pirates = s.pirates.map((p) => ({ ...p })); g.pirateAt = s.pirateAt; }
     g.wardenWins = (s.wardenWins ?? []).map((w) => ({ T: w.T, teams: [...w.teams] }));
+    if (g.war) { g.war.load(s.war); g.mineBoost = s.mineBoost ? [...s.mineBoost] : [1, 1, 1, 1]; }
+    s.players.forEach((p, i) => { g.players[i].comeback = p.comeback ? p.comeback.map((c) => [...c]) : g.players[i].comeback && []; });
     if (rm && s.rift) { g.rift.load(s.rift); g.gameS = s.gameS; }
     if (sys) { beltAt = -1; ride(g.T); beltMoved(false); }   // the system from the clock
   };

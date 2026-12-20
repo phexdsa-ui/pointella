@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createGame } from '../../games/lms/rules.js';
 import { buildGalaxy } from '../../games/lms/galaxy.js';
 import { createReplica, cleanArgs, VERSION } from '../../games/lms/sync.js';
-import { jumpCost, systemRecord, wakeSystem } from '../../games/lms/travel.js';
+import { jumpCost, systemRecord, wakeSystem, carryOf } from '../../games/lms/travel.js';
 import { createLobby, EMPTY_S, CHILL_SIZE, CHILL_DROP_S } from '../lms/match.js';
 import { MAX_AWAKE } from '../lms/galaxy.js';
 import { createSeal } from '../lms/seal.js';
@@ -407,6 +407,81 @@ test('👁 Watch: look into a system of your team without moving, its ticks foll
   run(lobby, EMPTY_S + 3);
   assert.ok(!lobby.matches.some((x) => x.sys === far), 'not watched: it sleeps again');
   assert.ok(lobby.matches.some((x) => x.sys === home), 'your own system went on');
+});
+
+// ---------- step 4b: battles in the battle zones (games/lms/war.js) ----------
+test('battles: people fight in battle zones and the core, not on islands or in the wilds', () => {
+  const world = (s) => { const g = createGame({ seed: s.seed, teamSize: CHILL_SIZE, mode: 'chill', galaxy: { gal, here: s.id } }); g.seat(0, 'Ann'); g.seat(CHILL_SIZE, 'Bob'); return g; };
+  const by = (z) => gal.systems.find((s) => s.zone === z && !s.landing);
+  for (const z of ['inner', 'core']) assert.equal(world(by(z)).hostile(0, CHILL_SIZE), true, `${z}: Ann and Bob fight`);
+  for (const z of ['rim', 'outer', 'wild']) assert.equal(world(by(z)).hostile(0, CHILL_SIZE), false, `${z}: no fights between people`);
+  assert.equal(world(by('inner')).hostile(0, 1), false, 'never your own team');
+});
+
+test('battles: ships lost to another team come home after 10 minutes in a battle zone, never in the core; they travel along', () => {
+  const s = gal.systems.find((x) => x.zone === 'inner'), g = createGame({ seed: s.seed, teamSize: CHILL_SIZE, mode: 'chill', galaxy: { gal, here: s.id } });
+  g.seat(0, 'Ann'); const p = g.P(0), r0 = p.reserve;
+  g.war.lost(p, 7);
+  for (let i = 0; i < 599 * 20; i++) g.step(0.05);
+  assert.equal(p.reserve >= r0 && p.comeback.length, 1, 'still on their way');
+  const T = g.T, carry = carryOf(p, T);
+  assert.ok(carry.comeback[0][1] > 0 && carry.comeback[0][1] <= 1.1, 'a jump takes the time left along');
+  const h = createGame({ seed: gal.systems[gal.homes[0]].seed, teamSize: CHILL_SIZE, mode: 'chill', galaxy: { gal, here: gal.homes[0] } });
+  h.seat(0, 'Ann', carry); const q = h.P(0), q0 = q.reserve;
+  for (let i = 0; i < 40; i++) h.step(0.05);
+  assert.equal(q.reserve - q0 >= 7, true, 'home: the 7 ships are back in the reserve');
+  const c = gal.systems.find((x) => x.zone === 'core' && !x.heart), k = createGame({ seed: c.seed, teamSize: CHILL_SIZE, mode: 'chill', galaxy: { gal, here: c.id } });
+  k.seat(0, 'Ann'); k.war.lost(k.P(0), 7);
+  assert.equal(k.P(0).comeback.length, 0, 'the core: gone for good');
+});
+
+test('battles: a prize system is taken by a team alone there for 3 minutes; every team\'s mining follows; kept in the copies', () => {
+  const seal = createSeal('k');
+  const lobby = createLobby({ seed: () => 5, ...seal });
+  const ann = phone(lobby, { name: 'Ann' }), bob = phone(lobby, { name: 'Bob' });
+  run(lobby, 1);
+  const team = ann.g.P(ann.pid).team, prize = gal.systems.find((x) => x.prize && x.front === team);
+  ann.say({ t: 'cmd', name: 'jump', args: [prize.id] });
+  run(lobby, 1);
+  assert.equal(ann.sys, prize.id);
+  const m = lobby.matches.find((x) => x.sys === prize.id);
+  assert.equal(m.g.war.prize.holder, -1, 'nobody holds it yet');
+  run(lobby, 170);
+  assert.equal(lobby.galaxy.prizeOf(prize.id), -1, 'not before 3 minutes');
+  run(lobby, 15);
+  assert.equal(lobby.galaxy.prizeOf(prize.id), team, 'Ann\'s team holds it');
+  assert.deepEqual(ann.last('prize'), { t: 'prize', sys: prize.id, team });
+  assert.deepEqual(bob.last('prize'), { t: 'prize', sys: prize.id, team }, 'everyone in the galaxy hears it');
+  for (const x of lobby.matches) assert.ok(Math.abs(x.g.mineBoost[team] - 1.1) < 1e-9, 'every awake system: +10% mining for that team');
+  ann.catchUp(); assert.ok(Math.abs(ann.g.mineBoost[team] - 1.1) < 1e-9, 'a logged command: the phones too');
+  assert.deepEqual(ann.last('war').prizes, [[prize.id, team]], 'the war message: who holds what');
+  lobby.galaxy.warTick(3600);
+  assert.equal(lobby.galaxy.warOf().war[team], 1, 'a prize held an hour: 1 war point');
+  // contested: the clock stops while another team is there
+  const fresh = createLobby({ seed: () => 5, ...seal }), c = lobby.galaxy.copy(lobby.matches);
+  assert.ok(fresh.galaxy.take(c));
+  assert.equal(fresh.galaxy.prizeOf(prize.id), team, 'the copy keeps the prize');
+  assert.equal(fresh.galaxy.warOf().war[team], 1, '…and the war score');
+});
+
+test('battles: a mothership beaten by another team goes home whole and scores 5 for the winners', () => {
+  const lobby = createLobby({ seed: () => 5 });
+  const ann = phone(lobby, { name: 'Ann' }), bob = phone(lobby, { name: 'Bob' });
+  run(lobby, 1);
+  const zone = gal.systems.find((x) => x.zone === 'inner' && !x.prize && !x.landing);
+  for (const p of [ann, bob]) p.say({ t: 'cmd', name: 'jump', args: [zone.id] });
+  run(lobby, 1);
+  const m = lobby.matches.find((x) => x.sys === zone.id), a = m.g.P(ann.pid), b = m.g.P(bob.pid);
+  assert.equal(m.people(), 2);
+  b.hull = 1; b.reserve = 0; b.x = a.x + 600; b.y = a.y; for (const f of b.fleets) Object.assign(f, { ships: 0, x: b.x, y: b.y });   // close by, one shot left, nothing to defend it
+  ann.say({ t: 'cmd', name: 'send', args: [a.fleets.map((f) => f.id), { kind: 'ms', id: b.id }] });
+  for (let i = 0; i < 600 && bob.sys === zone.id; i++) run(lobby, 0.1);
+  const bt = b.team;
+  assert.equal(bob.sys, gal.homes[bt], 'Bob is back home');
+  assert.match(bob.last('home').why, /beaten/);
+  const home = lobby.matches.find((x) => x.sys === bob.sys);
+  assert.equal(home.g.P(bob.pid).defeated, false, 'whole again');
+  assert.equal(lobby.galaxy.warOf().war[a.team], 5, 'Ann\'s team: 5 war points');
 });
 
 test('a woken system gives each person back the seat that built their structures (the 🏗 page\'s Mine, Take down)', () => {

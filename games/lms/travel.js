@@ -5,7 +5,7 @@
 //                               g.jump(pid, to): your mothership and fleets leave along a lane;
 //                               explore: the exploration phase, to any system, for nothing
 //   jumpCost(gal, from, to, explore)  the energy a jump costs, null: no such lane
-//   carryOf(p)                  what a person takes along: their own bank and their treasures
+//   carryOf(p, T)               what a person takes along: their own bank, their treasures, ships on their way home
 //   systemRecord(g)             a sleeping system's changes from its fresh state from its seed
 //   wakeSystem(g, rec)          a fresh game from the seed, back to how it was put to sleep
 //
@@ -31,7 +31,9 @@ export const jumpCost = (gal, from, to, explore = false) => {
 };
 
 const RES = ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter'];
-export const carryOf = (p) => ({ ...Object.fromEntries(RES.map((k) => [k, Math.floor(p[k] ?? 0)])), treasures: p.treasures ?? 0, found: { ...(p.found ?? {}) } });
+// T: the clock of the system they leave (ships lost in a battle zone take the time they still need along, war.js)
+export const carryOf = (p, T = 0) => ({ ...Object.fromEntries(RES.map((k) => [k, Math.floor(p[k] ?? 0)])), treasures: p.treasures ?? 0, found: { ...(p.found ?? {}) },
+  ...(p.comeback?.length && { comeback: p.comeback.map(([n, at]) => [n, Math.max(0, at - T)]) }) });
 
 // A carry from the network or a copy, rebuilt: only numbers that can be
 export function cleanCarry(c) {
@@ -39,7 +41,8 @@ export function cleanCarry(c) {
   const n = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
   const found = {};
   if (c.found && typeof c.found === 'object') for (const [k, v] of Object.entries(c.found)) if (/^[\w-]{1,20}$/.test(k)) found[k] = n(v);
-  return { ...Object.fromEntries(RES.map((k) => [k, n(c[k])])), treasures: n(c.treasures), found };
+  const comeback = Array.isArray(c.comeback) ? c.comeback.filter((e) => Array.isArray(e) && n(e[0]) > 0).slice(0, 50).map((e) => [n(e[0]), Math.min(n(e[1]), 3600)]) : [];
+  return { ...Object.fromEntries(RES.map((k) => [k, n(c[k])])), treasures: n(c.treasures), found, ...(comeback.length && { comeback }) };
 }
 
 export function installJump(g, gal, here, explore = false) {
@@ -51,7 +54,7 @@ export function installJump(g, gal, here, explore = false) {
     if (cost === null) return { ok: false, why: to === here ? 'you are there' : 'no lane from here to there' };
     if ((p.energy ?? 0) < cost) return { ok: false, why: `the jump needs ${cost} energy (you have ${Math.floor(p.energy ?? 0)})` };
     p.energy -= cost;
-    const carry = carryOf(p);
+    const carry = carryOf(p, g.T);
     g.unseat(pid);
     g.events.push({ T: g.T, type: 'jump', pid, team: p.team, to, x: p.x, y: p.y });
     return { ok: true, to, cost, carry };
