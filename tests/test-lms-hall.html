@@ -64,7 +64,9 @@ try {
   safeCapture(w);
   const H = w.__lms.hallView;
   check('?hall opens the editor over the game', H.isOpen && !q('#hall').hidden);
-  check('it starts on the presets, six of them', H.tab === 'preset' && qa('#hall .hl-opt').length === 6);
+  check('with treasures to open it starts on OPEN (test-lms-treasure.html)', H.tab === 'open');
+  await tap(q('#hall [data-tab="preset"]')); await wait(50);
+  check('the presets: six of them', H.tab === 'preset' && qa('#hall .hl-opt').length === 6);
   check('the hall is drawn in dots', await until(() => H.model?.n > 500, 3000));
   check('a preview: tier keys I to IV', qa('#hall .hl-tiers .pt-key').length === 4 && !q('#hall .hl-tiers').hidden);
   check('…it opens at tier IV, the whole hall', H.tier === 4);
@@ -134,7 +136,7 @@ try {
   check('back closes it', !H.isOpen && q('#hall').hidden);
   w.__lms.hallOpen();
   await until(() => H.isOpen, 1000);
-  check('opened again: the built hall, on the heart tab', packRecipe(H.recipe) === before && H.tab === 'heart');
+  check('opened again: the built hall (on OPEN: treasures wait)', packRecipe(H.recipe) === before && H.tab === 'open');
   H.close();
 } catch (e) { check('ran without an error', false, e.stack || String(e)); }
 frame?.remove();
