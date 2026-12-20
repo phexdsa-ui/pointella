@@ -482,6 +482,7 @@ test('battles: a mothership beaten by another team goes home whole and scores 5 
   const home = lobby.matches.find((x) => x.sys === bob.sys);
   assert.equal(home.g.P(bob.pid).defeated, false, 'whole again');
   assert.equal(lobby.galaxy.warOf().war[a.team], 5, 'Ann\'s team: 5 war points');
+});
 
 test('a woken system gives each person back the seat that built their structures (the 🏗 page\'s Mine, Take down)', () => {
   const lobby = createLobby({ seed: () => 5 });
