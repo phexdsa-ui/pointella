@@ -54,6 +54,11 @@ tests in the same pull request. No tests, no merge.
   [docs/lms/performance.md](docs/lms/performance.md)). A test that reads the
   map's pixels loads `lms.html?...&gl=0`, so they are on the 2D canvas;
   `tests/test-lms-gl.html` checks the GPU side.
+- Character resources (models, view pictures, face lines in
+  `src/chars/cast/models` and `views`) each get a page in the Resources group
+  (`tests/test-res-<name>.html`, checks in `tests/res-check.js`) that loads
+  only that resource and the engine core using it; a change to a resource or
+  to `src/chars/sample.js` or `skin.js` runs them.
 - The dice table's tests are five pages (`test-dice`, `-readers`, `-tower`,
   `-ring`, `-dots`); a new dice check goes in the page of its subject.
 

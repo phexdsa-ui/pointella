@@ -116,7 +116,29 @@ workflow. What worked:
    the head seen from the front (`views/green-man/face.json`: the nose tip
    and the lines in face units).
 
-The dots were tried with a viewer kept outside the repo (on Phex's PC);
-none of these models is baked yet. Choice made while building: they are
+The engine core for these lives in `src/chars/skin.js`: colours from the
+four views (`loadViews`, `viewColour`), each dot tied to the nearest vertex
+of the rigged model and its bones (`bindToSkin`), moves as turns about world
+axes on named bones (`poseBones`), and the dots where the posed skeleton puts
+them (`skinDots`). `loadGlb` in `sample.js` reads Tripo's meshopt-compressed
+files. A face lines file (`views/<name>/face.json`) holds the nose tip in
+world units (a `null` depth means: where a ray from the front meets the
+model), the lines and the irises in face units from the nose.
+
+The moving dots were tried with a viewer kept outside the repo (on Phex's
+PC: idle, look around, a swing, as clips); none of these models is baked
+into the app yet.
+
+### Resource tests
+
+Phex: "a seperate sub section for resources and with independent resource
+tests ... just the core of the engine there when we modify something". Each
+character has its own page in the start page's Resources group
+(`tests/test-res-<name>.html`, the checks in `tests/res-check.js`): its files
+load, the skeleton has the bones the moves use, it stands upright about 10
+units tall and faces +z, the four views fit it, the face lines sit on its
+nose, and dots tied to the skeleton stay home at rest, follow a turned head
+and hips and come back. A page loads only that character and the core it
+uses (`sample.js`, `skin.js`). Choice made while building: they are
 listed as Phex's reserved art in NOTICE.md, like the other character art,
 since they come from Phex's own pictures.
