@@ -146,13 +146,14 @@ on the whole head outside the face.
 ### Resource tests
 
 Phex: "a seperate sub section for resources and with independent resource
-tests ... just the core of the engine there when we modify something". Each
-character has its own page in the start page's Resources group
-(`tests/test-res-<name>.html`, the checks in `tests/res-check.js`): its files
-load, the skeleton has the bones the moves use, it stands upright about 10
-units tall and faces +z, the four views fit it, the face lines sit on its
-nose, and dots tied to the skeleton stay home at rest, follow a turned head
-and hips and come back. A page loads only that character and the core it
-uses (`sample.js`, `skin.js`). Choice made while building: they are
-listed as Phex's reserved art in NOTICE.md, like the other character art,
-since they come from Phex's own pictures.
+tests ... just the core of the engine there when we modify something", then
+"make it an all characters test there. step by step we add more". All
+rigged characters are one list, `src/chars/cast/rigged.js`; adding one is
+its files plus an entry there. The start page's Resources group checks every
+entry: "All characters" (`tests/test-res-chars.html`, checks in
+`tests/res-check.js`, files and engine core only: they load, the skeleton has
+the bones the moves use, it stands upright about 10 units tall and faces +z,
+the four views fit it, the face lines sit on its nose, dots tied to the
+skeleton stay home at rest, follow a turned head and hips and come back) and
+"Rigged characters page" (`tests/test-rigged.html`: each character's pill,
+Idle, Look around, Swing and a drag, with touches).

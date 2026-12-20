@@ -26,20 +26,16 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: non
 <div id="bar"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-// The rigged characters page. ?who=warrior|green-man&move=idle|look|swing;
+// The rigged characters page: every character in src/chars/cast/rigged.js.
+// ?who=<id>&move=idle|look|swing;
 // tests read window.__rigged (who, move, count, frames, view, dots).
 import * as THREE from 'three';
 import { loadGlb, dotsOf, edgeLines } from '../src/chars/sample.js';
 import { loadViews, viewColour, bindToSkin, restOf, poseBones, skinDots, layFace, MOVES } from '../src/chars/skin.js';
 import { createRenderer, STILL } from '../src/chars/render.js';
 import { createView } from '../src/chars/character.js';
+import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
 
-const M = '../src/chars/cast/models', V = '../src/chars/cast/views';
-// lines: the clean mesh the highlight lines come from (a sculpt has creases everywhere)
-const RIGGED = {
-  warrior: { title: 'Warrior', shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'] },
-  'green-man': { title: 'Green-haired man', shape: 'green-man-base.glb', rigged: 'green-man.glb', lines: null, angle: 0.45, minLen: 0.6, tint: ['40,200,140', '60,120,230'] },
-};
 const NAMES = { idle: 'Idle', look: 'Look around', swing: 'Swing' };
 const S = 10; // world units: the model x10, front turned to +z
 const LIGHT = { key: [-0.2, 0.5, 0.85], rim: [0.75, 0.25, -0.6], keyCol: [1, 0.95, 0.88], rimCol: [0.45, 0.6, 1.2] };
@@ -57,9 +53,8 @@ const hairDir = (n) => norm([n[0] * n[1], -1 + n[1] * n[1], n[2] * n[1]]);
 const gold = ([r, g, b]) => r > g && g > b && g > 0.6 * r && r - b > 0.22;
 
 async function build(who) {
-  const R = RIGGED[who], [shape, rigged, lines, views, F] = await Promise.all([
-    loadGlb(`${M}/${R.shape}`), loadGlb(`${M}/${R.rigged}`), R.lines ? loadGlb(`${M}/${R.lines}`) : null,
-    loadViews(`${V}/${who}`), fetch(`${V}/${who}/face.json`).then((r) => r.json())]);
+  const R = RIGGED[who], f = filesOf(who), [shape, rigged, lines, views, F] = await Promise.all([
+    loadGlb(f.shape), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, loadViews(f.views), fetch(f.face).then((r) => r.json())]);
   const G = place(shape), RG = place(rigged); fit(RG, G);
   const LG = lines ? place(lines) : G; if (lines) fit(LG, G);
   const box = new THREE.Box3().setFromObject(G), top = box.max.y, h = top - box.min.y, head = (y) => top - y < h * 0.13;
@@ -118,7 +113,7 @@ canvas.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.
   state.frames++;
 })();
 setMove(state.move);
-show(q.get('who') in RIGGED ? q.get('who') : 'warrior');
+show(q.get('who') in RIGGED ? q.get('who') : Object.keys(RIGGED).at(-1));
 </script>
 </body>
 </html>

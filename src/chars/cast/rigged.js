@@ -1,0 +1,19 @@
+// All rigged characters, one entry each (docs/characters.md, "Models made with
+// Tripo"). Adding a character: its files in models/ and views/<id>/ (front,
+// left, back, right .jpg and face.json), then an entry here; the rigged
+// characters page and the Resources tests pick it up.
+//   shape   the model the dots sit on (the high poly)
+//   rigged  the same model with its skeleton
+//   lines   the clean mesh the highlight lines come from (null: the shape);
+//           angle, minLen: how sharp and long an edge must be to get a line
+//   tint    the page's two sky colours
+export const RIGGED = {
+  'green-man': { title: 'Green-haired man', shape: 'green-man-base.glb', rigged: 'green-man.glb', lines: null, angle: 0.45, minLen: 0.6, tint: ['40,200,140', '60,120,230'] },
+  warrior: { title: 'Warrior', shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'] },
+};
+
+// Where a character's files are, from a page at depth `base` ('../' from games/ or tests/).
+export const filesOf = (id, base = '../') => {
+  const R = RIGGED[id], m = `${base}src/chars/cast/models`, v = `${base}src/chars/cast/views/${id}`;
+  return { shape: `${m}/${R.shape}`, rigged: `${m}/${R.rigged}`, lines: R.lines && `${m}/${R.lines}`, views: v, face: `${v}/face.json` };
+};

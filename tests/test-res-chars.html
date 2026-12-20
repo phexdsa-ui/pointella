@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella resources: all characters</title>
+<!--
+  Every character in src/chars/cast/rigged.js, one after the other, checked with only the engine core
+  that uses them (src/chars/sample.js, skin.js; the checks in tests/res-check.js): its files load, the
+  skeleton has the bones the moves use, it stands upright and faces +z, the four views fit it, the face
+  lines sit on its nose, and dots tied to the skeleton move with it. A new character in the list is
+  checked here with no change to this page. It needs the network: three.js comes from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { createChecks } from './test-touch.js';
+import { checkCharacter } from './res-check.js';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+const t = createChecks(document.getElementById('out'));
+t.check(`the list has characters (${Object.keys(RIGGED).join(', ')})`, Object.keys(RIGGED).length > 0);
+for (const id of Object.keys(RIGGED)) {
+  try { await checkCharacter(t, id); } catch (e) { t.check(`${id}: the checks ran to the end`, false, e.message); }
+}
+t.done();
+</script>
