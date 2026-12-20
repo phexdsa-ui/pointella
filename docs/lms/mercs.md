@@ -145,27 +145,102 @@ zones and the core. These crews stay out of them.
   gets **Hire a test merc** (no price, no recovery wait), so the
   merc's brain can be tried alone. **Call bot aid** counts your crews too (as an Aid mission).
 
-## How it would be built (after Phex's go)
+## How it is built (Phex: "go", 2026-12-20)
 
-1. **Rules and brain, offline**: `games/lms/mercs.js` (`MERC` numbers,
-   missions, rent, ranks, the clock, breaks), a mission brain in `bots.js`
-   (hunt, guard, escort, raid, aid; leave when done), the seat (`p.merc` =
-   owner, no reserve, no replenish) in `rules.js` chill seats, the band,
-   chevrons and tether in `looks.js` / `view.js`, the merc disc, the
-   tester's Hire a test merc. Tests: `tests/test-lms-mercs.html` (each
-   mission by taps, ends and leaves, no new ships in a mission, full again after the 10-minute break, the clock, three
-   crews at once, never builds or mines or holds a prize).
-2. **Online**: the server runs the mission brain for merc seats in chill
-   (it already runs `createBots` for battle matches), the crews kept with
-   the person (`gx.people`: rank, time left, recovering until), lobby
-   message `merc` (hire, call, call off; `sync.js` second number up), paid
-   from the person's bank as a logged rules command (`RULES_VERSION` up).
-   Tests: `server/test/mercs.test.js`, `tests/test-lms-mercs-online.html`.
+1. **Rules and brain, offline** (**built**): `games/lms/mercs.js`
+   (`MERC` numbers, missions, rent, ranks, the clock, breaks, the roster of
+   the day `rosterOf`, and the crews' brain). The brain is part of the
+   rules (**choice**): it gives orders with `g.send` like a person, once a
+   second, so every copy of the game agrees without extra messages and the
+   server needs no bot for it. Commands `g.rentMerc`, `g.callMerc`,
+   `g.mercHome`, `g.dismissMerc`; a merc's seat is `p.merc = { owner, crew }`
+   (no reserve, nothing regrows), a free merc seat `{ owner: -1 }` waits as
+   an empty seat and goes back to people when one needs it. A merc's
+   treasure and pirate loot go to its renter; it never counts for holding a
+   prize. Saved in `g.save` / `g.load`; `RULES_VERSION` 26. Drawn in
+   `view.js`: the contract band (steel dots, six amber ticks; amber for an
+   Ace), the rank chevrons over it, "Kettle · your crew" under it, a tether
+   of fading dots toward its renter past 600. The Mercs page
+   (`games/lms/merc-view.js`), opened by the merc disc round your frame:
+   each crew with its chevrons, rank, rent left, what it does now; a ready
+   crew's five mission keys, Send home, Dismiss (tap twice). The tester's
+   **Hire a test merc** (a free Veteran for an hour) and Call bot aid
+   (your ready crews come on Aid).
+   - **Targets for now** (**choice**, no picking on the map yet): Hunt the
+     monster your fleets fight, else the nearest; Guard your team's
+     station, else where your mothership is; Escort you; Break the raid and
+     Aid need a raid or a fight of yours. A key that can't go now is dimmed
+     and says why.
+   - **Each mission's ships** (**choice**): Hunt mostly Lances, Guard mostly
+     Wards, Escort Darts and Wards, Raid Darts, Aid a mix.
+   - Chill monsters are made for groups: a lone crew rarely beats one alone
+     (it gets beaten and takes its break). With you it helps.
+   - Fixed on the way (a bug fix): a seat added when a chill world grows
+     could not send its fleets (their ids were unknown to the rules).
+   - Tests: `tests/test-lms-mercs.html` (renting, the five missions, no
+     regrowth, the break, Send home, the clock, dismiss, battle zones, save
+     and load, the page by taps).
+   - The frame's fan of discs: past three, the rest (tester, Wing, merc) go
+     on a second arc further out.
+2. **Online** (**built**): `rentMerc`, `callMerc`, `mercHome` and
+   `dismissMerc` are rules commands like `send` (`sync.js` checks them,
+   `VERSION` .20): the server logs them and every phone plays them. The
+   crews' brain needs no server bot: it is part of the rules and runs on
+   the server and every phone alike, so it uses the rules' own `send`,
+   `addSeat` and `unseat` (handed over in `rules.js` before the server or a
+   phone wraps them), never the logged ones.
+   - **What a phone may not say**: a free test crew (only the Tester tab,
+     offline), a captain's name not on the list, its own Wing level (the
+     server puts it in: `wings.levelOf`, an Ace needs level 3).
+   - **Your crews go with you** (**choice**: in the carry, `travel.js`
+     `carryOf(p, T, g)`): a jump, going offline, a sealed copy of the
+     galaxy. A crew on a mission warps out when you leave and its break
+     starts; the rent and the break keep what is left; in the next system
+     they get new ids (`g.seat` → `g.merc.arrive`, `g.unseat` →
+     `g.merc.gone`). A carry from the network is checked (`cleanCarry`: 3
+     at most, ranks and looks from the lists, 8 hours at most).
+   - Tests: `server/test/mercs.test.js` (renting only in your Aerie, what a
+     phone may not say, a mission on server and phone alike with nothing
+     sent twice, crews through a jump, offline and a copy, the carry
+     checked), `tests/test-lms-mercs-online.html` (the page with the real
+     server code: into your Aerie, rent, Escort from the Mercs page, Send
+     home, jump home with the crew).
 3. **The Merc dock in the Aerie**: the dock as a 3D dot model on one of the
-   Aerie's plates, the hiring page (roster, price, Hire). Needs the Aerie
-   system in the galaxy: **Phex** chose that Mercs bring it (the Aerie, one
-   lane south of home, `LAYOUT` 5) with its dock; Wings step 3 adds the
-   teleporter and halls to it.
+   Aerie's plates, the hiring page (roster, price, Hire). **Phex** chose
+   that Mercs bring the Aerie; Wings step 3 adds the teleporter and halls
+   to it. **Built: the Aerie system** (`LAYOUT` 5, [galaxy.md](galaxy.md)
+   "The Aeries"): one a team, one lane south of home, calm, known from the
+   start; in your own Aerie `g.dock` is your team and `g.rentMerc` works
+   there only (`RULES_VERSION` 27). Tests: `tests/test-lms-galaxy.html`,
+   the Aerie section of `tests/test-lms-mercs.html`,
+   `server/test/galaxy.test.js`.
+   **Built: the station and the Dock tab** (`RULES_VERSION` 28):
+   - In your Aerie the rules put its great ring station out in the open
+     (`g.station = { kind: 'aerie', team, x, y, r: 520 }`, from the seed).
+     `games/lms/aerie-art.js` draws it as a dot model like the structures:
+     a turning ring on spokes round a short spire with a blue core, five
+     dark empty build plates on the ring (for Wings and later), and the
+     Merc dock as a pier off the ring with six berths, a small mothership
+     at each; "MERC DOCK" under it in Bungee (**choice**: the looks).
+   - A tap on the station opens the Mercs page on its **Dock** tab (a tap
+     on its middle even with fleets picked, **choice**, so fleets can
+     still be sent round it). The Mercs page has two tabs in your Aerie:
+     Dock and Mine (3/3).
+   - The Dock: the day's six captains as cards (their mothership drawn in
+     your team's colour; one already yours is dimmed), Rank (Rookie,
+     Veteran, Ace with "lv 3": a tap without the Wing level says why),
+     Hours (1, 3, 8), the price in resource colours, and "Rent Kettle ·
+     3 h". Rent pays from your bank and shows your crews. A poor bank,
+     3 crews or a captain already yours turn Rent off and say why.
+     The roster: `rosterOf(galaxy seed × 4 + team, day)` on the phone
+     (**choice**: the server does not check that a name is on today's
+     roster, only that it is a captain's name).
+   - Landscape phone: captains left (3 × 2), options and Rent right;
+     narrow: one column that scrolls.
+   - Tests: the Dock section of `tests/test-lms-mercs.html` (no Dock at
+     home, the station in your Aerie, a tap on it opens the Dock, six
+     captains, the Ace locked, price and Rent by taps, the captain taken,
+     a poor bank).
 
 ## Open questions for Phex
 

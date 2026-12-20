@@ -272,16 +272,76 @@ it came from (`p.found[kind]`); they are carried on a jump.
    - works fill the frame's slots in order (dragging them to a slot is not
      built), a tap on a placed one takes it away.
    Tests: `tests/test-lms-hall.html`.
-3. **Halls in the galaxy**: the 15 places, the Aerie and its teleporter,
-   the own-hall system, weekly ranking, Watch, salutes, building from the
-   Wing bank (`LAYOUT` 5 in `galaxy.js`, `RULES_VERSION` up).
-4. **Treasures, analysed in the hall, and the Hangar** (needs a hall):
-   `games/lms/treasure.js` (analysing, loot tables from `g.rand`, dust,
-   only at your Wing's heart), the beam and reveal in `hall-view.js`,
-   `games/lms/hangar-view.js`, looks applied in `looks.js`; the looks kept
-   with the player (`carry`, server people). Tests:
-   `tests/test-lms-treasure.html` (odds, theme, dust, refused outside the
-   hall, stops on leaving, tap to analyse).
+3. **Halls in the galaxy**: 3a **built**, 3b next.
+   - **3a** (built): `LAYOUT` 6 in `galaxy.js` adds `HALLS` (15 places
+     and an own-hall system a team, 508 systems, ids 0 to 443 kept):
+     `gal.halls[team]` (place 1 to 15, `s.hall` the rank), `gal.owns[team]`
+     (`s.own`, one lane to the Aerie). Places 1 to 3 by the way in (1 at the
+     end of the wilds, 2 and 3 either side of the tip gate), 4 to 15 on an
+     arc behind the island, one lane each to the nearest island system.
+     All calm like the Aerie (`zones.js`, **choice**: halls are for showing,
+     not fighting), found from the start, another team's behind its border;
+     another team's own-hall system is never drawn. The server keeps each
+     Wing's hall (`wing` `do: 'hall'`, founder or a steward, a Wing of 3
+     or more, cleaned by `cleanRecipe` against its tier and level) and ranks
+     the places by Wing points, live (**choice** until the weekly ranking of
+     3b). A start in a hall system carries `hall` (the Wing there, or in the
+     own-hall system your own Wing's when it has no place: **Phex**: "you
+     only see your own there if you got no other") and `halls` (your team's
+     taken places, for the map); a build tells everyone in those systems at
+     once (`hall` message). `games/lms/hall-site.js` stands the hall beside
+     the sun (**choice**: 0.3 R out) and draws it; the map shows a square of
+     dots on each place (gold for the top 3, dim while empty) and its tag as
+     the name. Online, treasures are analysed only at your own Wing's hall
+     with your mothership at its heart (**Phex**: "motherships have to
+     teleport there"); building is free until the Wing bank (**choice**).
+     `RULES_VERSION` 29, `VERSION` .21.
+   - **3b** (built): the Aerie's **teleporter**: an arch on the station's
+     ring opposite the Merc dock (`aerie-art.js`); a jump from your Aerie to
+     your team's hall places and own-hall system, and back, is free and needs
+     no lane (`travel.js` `teleportOf`, **choice**: free; the walls still
+     count, so a place past a shut wall stays shut). The galaxy board shows
+     it as a teleport cell with 0. The **Wing bank**: + on the Wing page
+     gives 100 ore of yours (the logged command `giveWing`; the server takes
+     it only from a member of a Wing); a hall build pays `costOf` (only what
+     is new) out of it and takes its time (a first hall: hours), shown on the
+     Wing page; paint and sky are free and at once; one build at a time. The
+     **weekly ranking**: the places are ranked every Monday 00:00 UTC by the
+     week's Wing points (Phex's plan); a hall built during the week fills an
+     empty place at once (**choice**). `RULES_VERSION` 30, `VERSION` .22.
+   - Left for later: Watch a hall from the map, salutes.
+4. **Treasures, analysed in the hall, and the Hangar**:
+   - **4a (built)**: `games/lms/treasure.js` (32 looks: mothership halo,
+     pattern, sparks; flagship crown; fleet trail, engine glow; Wing hearts
+     eye, maw, abyss and dusts scales, drones, shards for the hall editor;
+     rarity odds and times as above, the monster's theme 60% of the time,
+     copies to dust, 10 dust buy one, one look of each part worn),
+     `games/lms/deco.js` (the looks drawn over the game's: your mothership,
+     flagship and fleets wear them in the game), the hall editor's **OPEN**
+     tab (your treasures by monster; a tap analyses one at the heart: the
+     beam, the dot bar, the reveal; one at a time; leaving stops it and the
+     treasure stays), `games/lms/hangar-view.js` (what you wear drawn large,
+     tabs mothership, flagship, fleet, Wing; a tap wears or takes off, a
+     look you lack shows its dust price and two taps buy it). Tests:
+     `tests/test-lms-treasure.html`.
+     Choices while building: the Hangar opens from a treasure key on the
+     Wing page and in the hall editor, not from a disc round your frame (a
+     fifth disc there crowds the arc); `?hall` without a Wing gives three
+     treasures to try; until 4b the looks are kept on the phone
+     (`lms.looks`) and the loot is drawn on the phone.
+   - **4b (built)**: online, the `treasure` message: `analyse` only at
+     your own Wing's hall with your mothership at its heart (the server
+     checks both, `hall.js` `nearHall`), the server draws the loot and keeps
+     the job; `take` once its time is up (the server's clock), when the
+     server spends the treasure in the game (the logged command
+     `spendTreasure`, the server's alone) and keeps the look
+     (`gx.looksOf(token)`, in the galaxy copy too); Wing chat names every
+     find with its rarity (**choice**). `wear` and `buy` from the Hangar go
+     to the server too; what you wear goes to everyone in your system
+     (`deco` in the seat news, `decos` in a start), so others see your looks.
+     The looks a phone kept before (4a) are taken once, when the server has
+     none of yours (**choice**). `RULES_VERSION` 31, `VERSION` .23. Not
+     built: Wing members in the hall seeing the beam.
 5. **The event board in the Aerie** (**Phex** asked: "you think the wing
    system eould be a good place to have a central join the event view?"):
    one of the Aerie's build plates becomes a board of what's on now or soon
@@ -289,8 +349,28 @@ it came from (`p.found[kind]`); they are carried on a jump.
    your Wing as a group; Wing members land on the same side, and the board
    shows the Wing points each event gives (**choice**: the Aerie, not one
    Wing's hall, because every team member passes through it). Needs step 3.
-6. **Trophies** wired to what earns them (prize held needs step 4b battles,
-   the vault needs 4c, Rift Breach needs its online step).
+   **Built**: in your own Aerie online a camera disc (the station icon)
+   opens the board (`games/lms/aerie-view.js`): on top the teleporter key
+   to your Wing's hall (its place, else your own-hall system), then the
+   events: the quick ones (Rift Breach 5, 10 and 25 a side, a battle) and
+   the open matches with how many are in, how many of your Wing and how
+   long it runs. ▶ joins alone; the Wing key joins and tells your Wing in
+   its chat ("joins Rift Breach 5v5 from the Aerie: come along"). Joining
+   leaves the galaxy for that match (`events` and `event` messages, only
+   from your Aerie); a Wing member who joins a match with one of their
+   Wing in it lands on that one's side (**choice**). Not built: the Wing
+   points per event on the board (events give none yet), battle rounds and
+   the vault (not built in the galaxy yet), a way back to the galaxy at the
+   end other than the start screen.
+6. **Trophies** wired to what earns them: **built**. A **banner** when the
+   team takes a prize system (**choice**: on taking it, not after 24 h held,
+   so it can't be lost to a clock), a **wreck** when a monster goes down in
+   a core system, a **shard** when a Rift Breach is won. Each goes to every
+   Wing with a member in that system or match, once per Wing per event
+   (**choice**), and the Wing chat says so. Earned trophies are kept with
+   the Wing (the last 60) and only earned ones can stand on the ring (the
+   editor's trophy tab, and the server's check of a build). Not built: the
+   **vault** face (the vault waits on galaxy 4c).
 
 ## Open questions for Phex
 

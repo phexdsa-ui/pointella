@@ -13,9 +13,7 @@ in the pull request that closes it.
 - Last Man Standing planet card ([lms/planets.md](lms/planets.md)): not yet tried on a phone
   (where it sits, the tap on a planet next to fleets); Fight and Mine sending every fleet at
   home is my choice, to confirm.
-- Last Man Standing suppression network ([lms/planets.md](lms/planets.md)): questions 1 to 3
-  (holds the guard for good, others may mine, no belt guards) go with my picks until Phex
-  answers; its numbers (cost, power, health, 30 s) to confirm; not tried on a phone or online.
+- Last Man Standing suppression network ([lms/planets.md](lms/planets.md)): its numbers (cost, power, health, 30 s) to confirm; not tried on a phone or online.
 - Last Man Standing planet upgrades ([lms/planets.md](lms/planets.md)): numbers and choices
   to confirm (they work only while held, count against command); the 3D models don't grow with
   the level as in the mock yet; not tried on a phone or online.
@@ -148,7 +146,7 @@ in the pull request that closes it.
   tried. Choices for Phex to confirm in [lms/galaxy.md](lms/galaxy.md#online-step-2)
   (newcomer team, clock stops while asleep, 24 awake systems, mint people rings,
   jump cost once exploring ends, discovery per team and its looks).
-- Last Man Standing Wings ([lms/wings.md](lms/wings.md)): steps 1 and 2 built (Wings, names and tags, Wing page, Wing chat; the hall model and editor), not tried on a phone or the real server. Not built: Wing bank (step 3), crest badge beside names, dragging works to slots, halls in the galaxy (a built hall is only kept on the phone), the Aerie's teleporter and event board, treasures, trophies earned.
+- Last Man Standing Wings ([lms/wings.md](lms/wings.md)): steps 1 to 4 built (Wings, Wing page and chat; the hall model and editor; the 15 hall places and the own-hall system, halls kept by the server and drawn, the teleporter, the Wing bank, the weekly ranking; treasures opened at the hall, looks kept by the server and seen by others, the Hangar), not tried on a phone or the real server. The Aerie's event board (step 5) and trophies earned (step 6) too. Not built: Wing points per event on the board, a way back to the galaxy after an event other than the start screen, Watch a hall, salutes, crest badge beside names, dragging works to slots, Wing members seeing the beam of an analysis, the vault trophy (waits on galaxy 4c).
 - Last Man Standing planets ([lms/planets.md](lms/planets.md)): selecting planets, the suppression network and upgrades are a draft waiting on Phex (four open questions there). The lair guard is built but not tried on a phone.
 - Last Man Standing galaxy zones (step 3a): the zone numbers are choices for Phex; not tried on a phone.
 - Last Man Standing galaxy walls (step 3b): the Warden is a tougher watcher with no model of its own; no Team help ask at a shut crossing yet; anchor cost and Warden toughness are choices for Phex; not tried on a phone, and walls only stop anyone once the exploration phase ends.
@@ -161,4 +159,5 @@ in the pull request that closes it.
 - Last Man Standing 🏗 built overview ([lms/built.md](lms/built.md)): all four steps built (Phex: "yes" 2026-12-19: Repair, Defend, Take down; the sheet of your team's systems online; Watch), not on a phone or a real server yet. Upgrade waits for structures with levels.
 - Last Man Standing galaxy system insides: star sizes, planet sizes and laps, where lairs and items go, and the thin main belt everywhere are choices for Phex; the twin suns and pulsar are drawn only (no own rules); not tried on a phone.
 - Last Man Standing testers ([lms/testers.md](lms/testers.md)): reports are kept in the server's memory only (Render's free server forgets them when it sleeps; its log keeps the `[report]` lines); where the badge shows and what the Tester tab offers are choices for Phex; not tried on a phone (the code field's keyboard, the share sheet).
-- Last Man Standing Mercs ([lms/mercs.md](lms/mercs.md)): plan only, all of Phex's answers are in (Mercs bring the Aerie); building waits on Phex's go.
+- Last Man Standing Mercs ([lms/mercs.md](lms/mercs.md)): step 1 built offline (rules, brain, Mercs page, looks); not on a phone yet. The Aerie system is in the galaxy (layout 5), mercs work online (step 2, not tried on the real server), the Aerie station and its Dock tab (step 3). Not built: picking a mission's target on the map. The galaxy page's check "the game's map is not drawn under it" fails on main too (not from mercs).
+- Last Man Standing dots on the GPU ([lms/performance.md](lms/performance.md)): measured on the PC's Intel GPU only, not yet on a phone (Phex: compare `lms.html` with `lms.html?gl=0`); the galaxy, 🏗 page and Watch still draw on 2D.

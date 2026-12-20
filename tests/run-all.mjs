@@ -1,6 +1,7 @@
 // Run every page in tests.js headless and judge it like the start page's Run all.
 //
 //   PW_MODULES=<folder>/node_modules node tests/run-all.mjs [pages at once] [part of a file name]
+//   SHOW_OUT=1 also prints each page's whole #out (every check line).
 //
 // PW_MODULES: a node_modules with playwright, three@0.170.0 and cannon-es@0.20.0,
 // installed outside the repo, e.g.
@@ -86,6 +87,7 @@ async function run(browser, t) {
   const verdict = last?.box || bad.length ? 'FAIL' : good.length ? 'pass' : finished ? 'look' : 'timeout';
   const fails = last?.box ? [last.box.split('\n').slice(1).join(' ')] : bad;
   const end = lines.at(-1) || '(no #out)';
+  if (process.env.SHOW_OUT) console.log(last?.out ?? '');   // SHOW_OUT=1: every check line of the page
   return { file: t.file, verdict, s: (Date.now() - start) / 1000, fails, last: end };
 }
 

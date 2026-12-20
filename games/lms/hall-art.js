@@ -15,6 +15,7 @@ import { dotBuilder as B, finishModel } from './struct-art.js';
 import { cleanRecipe, worksMax, trophyMax } from './hall.js';
 
 const TAU = Math.PI * 2;
+const OWN_ALL = ['heart-eye', 'heart-maw', 'heart-abyss', 'dust-scales', 'dust-drones', 'dust-shards'];   // a model shows what it is given
 const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const LIT = { steady: 0, pulse: 3, sweep: 2, blink: 1 };
 
@@ -37,6 +38,14 @@ export const HEART = {
       b.ring(0, 0, 0, rr, k ? c.metal : c.a, 0, 1, 0, AX[k]);
       for (let i = 0; i < 18; i++) { const a = i / 18 * TAU, cs = Math.cos(a), sn = Math.sin(a), o = rr * 1.1; const p = AX[k] === 'y' ? [cs * o, 0, sn * o] : AX[k] === 'x' ? [0, cs * o, sn * o] : [cs * o, sn * o, 0]; b.pt(p[0], p[1], p[2], c.b, 1.2); } }
     b.root().light(3).sphere(0, 0, 0, r * 0.35, 'gold', 140, 1.3).light(0); },
+  // treasure hearts (treasure.js Wing looks): the watcher's eye, the maw's jaws, the kraken's abyss
+  eye(b, c) { const r = c.r; b.sphere(0, 0, 0, r, 'white', 500, 0.9); b.light(3).sphere(r * 0.55, 0, 0, r * 0.45, 'rose', 160, 1.2).sphere(r * 0.85, 0, 0, r * 0.2, 'dark', 60, 1).light(0);
+    b.part([0, 0, 0], 0.3); for (let k = 0; k < 9; k++) { const a = k / 9 * TAU; b.seg([Math.cos(a) * r * 1.1, Math.sin(a) * r * 0.4, Math.sin(a) * r * 1.1], [Math.cos(a) * r * 1.6, Math.sin(a) * r * 0.6, Math.sin(a) * r * 1.6], c.b, 0.02, 0.9); } b.root(); },
+  maw(b, c) { const r = c.r; b.part([0, 0, 0], 0.35); for (let k = 0; k < 2; k++) { const s = k ? 1 : -1; for (let i = 0; i < 220; i++) { const a = H(i + k * 300) * TAU, e = H(i + 7 + k * 300) * 1.4; b.pt(Math.cos(a) * Math.sin(e) * r, s * (0.15 * r + Math.cos(e) * r * 0.7), Math.sin(a) * Math.sin(e) * r, 'coral', 1); }
+      for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; b.seg([Math.cos(a) * r * 0.9, s * 0.12 * r, Math.sin(a) * r * 0.9], [Math.cos(a) * r * 0.75, -s * 0.15 * r, Math.sin(a) * r * 0.75], 'white', 0.02, 0.9); } }
+    b.light(3).sphere(0, 0, 0, r * 0.25, c.a, 60, 1.4).light(0).root(); },
+  abyss(b, c) { const r = c.r; b.sphere(0, 0, 0, r * 0.6, 'dark', 260, 0.6); b.light(3).ring(0, 0, 0, r * 0.62, 'lilac', 0, 1.2).light(0);
+    for (let k = 0; k < 8; k++) { b.part([0, 0, 0], 0.2 + k * 0.03); const a0 = k / 8 * TAU; for (let i = 0; i < 40; i++) { const u = i / 40, a = a0 + u * 2.2, d = r * (0.6 + u * 1.3); b.pt(Math.cos(a) * d, Math.sin(u * 7 + k) * r * 0.2, Math.sin(a) * d, i % 4 ? 'lilac' : c.b, 1.1 - u * 0.6); } } b.root(); },
 };
 
 // ---------- frames: the scaffold, and the slots where works sit ----------
@@ -89,6 +98,8 @@ export const TROPHY = {
 const DUST = {
   embers: { c: 'coral', c2: 'amber', l: 1, s: 0.7 }, snow: { c: 'ink', c2: 'soft', l: 0, s: 0.5 },
   motes: { c: 'A', c2: 'B', l: 3, s: 0.55 }, sparks: { c: 'amber', c2: 'white', l: 1, s: 0.9 }, comets: { c: 'sky', c2: 'white', l: 0, s: 0.6, tail: true },
+  // treasure dusts (treasure.js Wing looks)
+  scales: { c: 'mint', c2: 'sky', l: 2, s: 0.8 }, drones: { c: 'amber', c2: 'coral', l: 1, s: 0.75 }, shards: { c: 'sky', c2: 'white', l: 3, s: 0.85 },
 };
 export function dust(b, kind, c, R = 1.2) {
   const d = DUST[kind]; if (!d) return;
@@ -109,7 +120,7 @@ const workK = (tier) => 0.07 + tier * 0.01;
 
 export function hallBuilder(recipe, { tier = 1, members = 8, on = members } = {}) {
   tier = Math.max(1, Math.min(4, tier | 0));
-  const r = cleanRecipe(recipe, { tier, level: 99, earned: recipe.trophies ?? [] }), b = B();
+  const r = cleanRecipe(recipe, { tier, level: 99, earned: recipe.trophies ?? [], owned: OWN_ALL }), b = B();
   const c = { r: heartR(tier), a: r.a, b: r.b, metal: r.metal, lit: LIT[r.lights] };
   nebula(b, r.nebula, 0.5 + tier * 0.17 + 0.5);
   HEART[r.heart](b, c);

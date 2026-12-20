@@ -19,6 +19,7 @@
 import { createChecks, until, tap, drag, wait, safeCapture, keepStorage } from './test-touch.js';
 import { HEARTS, FRAMES, WORKS, TROPHIES, PAINT, PRESETS, PRESET_IDS, worksMax, trophyMax, locked, cleanRecipe, rollRecipe, costOf, packRecipe, unpackRecipe } from '../games/lms/hall.js';
 import { hallModel, pieceModel } from '../games/lms/hall-art.js';
+import { hallSite, hallSpot, nearHall, drawHallSite } from '../games/lms/hall-site.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -54,6 +55,23 @@ try {
   check('a new work pays only for itself', costOf(r1, { ...r1, works: [...r1.works.slice(0, 9), 'spire'] }).ore <= 200);
   check('every option key has its piece', [...HEARTS.map((k) => pieceModel('heart', k)), ...FRAMES.map((k) => pieceModel('frame', k)), ...WORKS.map((k) => pieceModel('work', k)), ...TROPHIES.map((k) => pieceModel('trophy', k))].every((m) => m.n > 10));
 
+  section('the hall standing in its system (step 3, hall-site.js)');
+  {
+    const g = { sys: { R: 3000, k: 1 } }, hall = { id: 1, team: 0, name: 'Sky Talons', tag: 'SKYT', n: 5, tier: 2, recipe: packRecipe(cleanRecipe(PRESETS.forge, { tier: 2, level: 3 })) };
+    const site = hallSite(hall);
+    check('a hall from the server becomes its model, made once', site.model.n > 300 && hallSite({ ...hall }).model === site.model && hallSite(null) === null);
+    const sp = hallSpot(g);
+    check('it stands beside the sun, inside the system', Math.hypot(sp.x, sp.y) > 300 && Math.hypot(sp.x, sp.y) < g.sys.R * 0.5);
+    check('your mothership at its heart is near; far out is not', nearHall(g, sp.x, sp.y) && !nearHall(g, sp.x + sp.r * 3, sp.y));
+    const cv = document.createElement('canvas'); cv.width = 400; cv.height = 400; const cx = cv.getContext('2d');
+    const lit = () => cx.getImageData(0, 0, 400, 400).data.reduce((n, v, i) => n + (i % 4 === 3 && v > 0 ? 1 : 0), 0);
+    drawHallSite(cx, g, site, { S: (x, y) => [200 + (x - sp.x) * 0.25, 200 + (y - sp.y) * 0.25], z: 0.25, t: 1 });
+    const near = lit();
+    cx.clearRect(0, 0, 400, 400);
+    drawHallSite(cx, g, site, { S: (x, y) => [200 + (x - sp.x) * 0.01, 200 + (y - sp.y) * 0.01], z: 0.01, t: 1 });
+    check('drawn as dots up close, a small dot and its tag far out', near > 2000 && lit() > 0 && lit() < near, `${near} / ${lit()}`);
+  }
+
   section('the editor (?hall) with touches');
   frame = document.createElement('iframe');
   frame.src = '../games/lms.html?test&hall';
@@ -64,7 +82,9 @@ try {
   safeCapture(w);
   const H = w.__lms.hallView;
   check('?hall opens the editor over the game', H.isOpen && !q('#hall').hidden);
-  check('it starts on the presets, six of them', H.tab === 'preset' && qa('#hall .hl-opt').length === 6);
+  check('with treasures to open it starts on OPEN (test-lms-treasure.html)', H.tab === 'open');
+  await tap(q('#hall [data-tab="preset"]')); await wait(50);
+  check('the presets: six of them', H.tab === 'preset' && qa('#hall .hl-opt').length === 6);
   check('the hall is drawn in dots', await until(() => H.model?.n > 500, 3000));
   check('a preview: tier keys I to IV', qa('#hall .hl-tiers .pt-key').length === 4 && !q('#hall .hl-tiers').hidden);
   check('…it opens at tier IV, the whole hall', H.tier === 4);
@@ -120,7 +140,7 @@ try {
 
   check('the build key shows what it costs', /\d/.test(q('#hall .hl-cost').textContent) || !!q('#hall .hl-cost [data-ic="ore"]'));
   await tap(q('#hall .hl-build')); await wait(50);
-  check('build: kept on the phone (until halls stand in the galaxy)', localStorage.getItem('lms.hall') === before);
+  check('build, offline: kept on the phone (online the server keeps it)', localStorage.getItem('lms.hall') === before);
   check('…and the key turns to done, nothing left to build', q('#hall .hl-build').disabled && !!q('#hall .hl-cost [data-ic="ok"]'));
 
   const yaw0 = H.model && performance.now(); const art = q('#hall .hl-art'), r = art.getBoundingClientRect();
@@ -134,7 +154,7 @@ try {
   check('back closes it', !H.isOpen && q('#hall').hidden);
   w.__lms.hallOpen();
   await until(() => H.isOpen, 1000);
-  check('opened again: the built hall, on the heart tab', packRecipe(H.recipe) === before && H.tab === 'heart');
+  check('opened again: the built hall (on OPEN: treasures wait)', packRecipe(H.recipe) === before && H.tab === 'open');
   H.close();
 } catch (e) { check('ran without an error', false, e.stack || String(e)); }
 frame?.remove();

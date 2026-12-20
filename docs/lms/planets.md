@@ -58,8 +58,8 @@ key; tests `tests/test-lms-network.html`, `tests/test-lms-planet.html`):
   convoy, and counts against command.
 - **The race**: if the guard wakes before the convoy lands, the site is lost
   and half the cost goes back to the team bank.
-- Standing and powered, **the guard stays down for good** (my pick on
-  question 1, waiting on Phex) and your team **holds** the planet
+- Standing and powered, **the guard stays down for good** (**Phex**, 2026-12-20:
+  "ok" to question 1) and your team **holds** the planet
   (`b.held(k)`). With no team energy it goes **dark** (the Team chat says
   so) and the guard wakes 30 s later; destroyed, the guard is back within
   30 s, at full health (`NETWORK.wake`).
@@ -90,8 +90,8 @@ Built (`rig`, `dock`, `grid` in `STRUCT`, `games/lms/build.js`; tests
 | Orbital dock | your team's fleets full at a deposit there unload at the dock and mine on | lost ships come back at the dock | a warp portal too (to your team's portals) | 120 ore, 40 ice, 20 gas |
 | Defence grid | shoots pirates near it (900, like a turret; more with levels) | the network takes a third less damage (as +50% health) | fights its planet's guard if it wakes | 100 ore, 30 gas, 60 energy |
 
-- The rig works for everyone who mines there (my pick on question 2: others
-  may mine a held planet).
+- The rig works for everyone who mines there (**Phex**, 2026-12-20: "ok" to
+  question 2, others may mine a held planet).
 - Health 300 / 400 / 400, ×1.5 and ×2 with levels; the grid's damage and
   range grow with levels like a turret's (**choices**).
 - 3D models on the 🏗 page (one each, not yet growing with the level, the
@@ -174,9 +174,10 @@ as dot machinery in its own colours, growing with its level (all **choices**):
    **Phex** (2026-12-20, card): **the team bank pays** (also the network's
    power). Normal structures stay paid by who builds them.
 
-Questions 1 to 3 were asked again on 2026-12-20 with picks (1: for good while
-powered; 2: yes; 3: no, only planets and moons); the building goes with the
-picks unless Phex says otherwise.
+Questions 1 to 3: **Phex** (2026-12-20) said "ok" to the picks: 1. the
+network holds the guard down for good while it has power; 2. other teams
+may still mine a held planet; 3. the belt hives guard nothing, only planets
+and moons have guards.
 
 Structure levels, which the upgrades' three levels follow, are built:
 [levels.md](levels.md).

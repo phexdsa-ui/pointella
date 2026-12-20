@@ -715,7 +715,7 @@ try {
   // ======================= 2. the page =======================
   section('the page, with touches');
   const frame = document.createElement('iframe');
-  frame.src = '../games/lms.html?test';
+  frame.src = '../games/lms.html?test&gl=0';   // gl=0: its pixels are read from the 2D map (test-lms-gl checks the GPU dots)
   document.body.append(frame);
   await until(() => frame.contentWindow?.__lms && frame.contentDocument.querySelectorAll('#side .fl').length === 5, 15000);
   const win = frame.contentWindow, doc = frame.contentDocument, L = win.__lms;
@@ -1454,7 +1454,7 @@ try {
   // Phex: "i need some serious battle animations (missilies, energy bursts, ...). especially the monsters.
   // in chill mode the monsters also need aid from "family". classic boss fights"
   {
-    check('a rules change: RULES_VERSION is 25 (repair, defend and take down 21; Rift Breach 22; the galaxy battles 23; structure levels 24; the suppression network 25)', RULES_VERSION === 25);
+    check('a rules change: RULES_VERSION is 31 (repair, defend and take down 21; Rift Breach 22; the galaxy battles 23; structure levels 24; the suppression network 25; mercs 26; the Aerie 27; mercs online and the Aerie station 28; the Wing hall places 29; the Aerie\'s teleporter and the Wing bank 30; treasures spent by the server 31)', RULES_VERSION === 31);
     const boss = (mode = 'chill') => {
       const g = createGame({ seed: 5, mode, players: [0, 1].map((team, i) => ({ team, name: `P${i}`, flags: NOFLAGS })) });
       g.rocks.length = 0;
@@ -1524,7 +1524,7 @@ try {
   {
     // the page: a boss fight on screen
     const bf = document.createElement('iframe');
-    bf.src = '../games/lms.html?test&mode=chill';
+    bf.src = '../games/lms.html?test&mode=chill&gl=0';   // gl=0: pixels read from the 2D map
     bf.style.cssText = 'width:800px;height:600px';
     document.body.append(bf);
     await until(() => bf.contentWindow?.__lms?.g?.mode === 'chill', 15000);

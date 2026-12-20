@@ -233,6 +233,8 @@ nothing in the game uses the new drawings yet.
 | `pick` | A picture from the phone | lilac, mint, amber | 🖼 | 🖼 emoji |
 | `nopic` | No picture | peri, coral |  | grey |
 | `tester` | Tester | amber, sky, ink | the tester badge, the Tester tab |  |
+| `merc` | Mercs | team, steel, amber | your rented crews: the merc disc, the Mercs page |  |
+| `merc-dock` | Merc dock | steel, sky, amber | the dock in your Aerie: the Dock tab of the Mercs page |  |
 | `bug` | Report a bug | coral, ink, amber | a tester's report |  |
 
 ## Drafts for Rift Breach (not in the list yet)
@@ -245,14 +247,6 @@ the mode is built; until then they stay a plain list, because
 - `rb-anchor`, Rift anchor (lilac, steel, ink): an anchor, anchors held.
 - `rb-hq`, HQ (team, steel, amber): a team's HQ.
 - `rb-breach`, Breach (steel, rose, amber): an HQ with its shield broken.
-
-## Drafts for Mercs (not in the list yet)
-
-For the planned mercs ([lms/mercs.md](lms/mercs.md)), drawn only in their
-mock; a plain list until built, like the Rift Breach drafts.
-
-- `merc`, Merc (team, steel, amber): the merc disc, a hired mothership.
-- `merc-dock`, Merc dock (steel, sky, amber): the dock in the Aerie.
 
 ## In the code (built 2026-12-19, Phex: "yes")
 
