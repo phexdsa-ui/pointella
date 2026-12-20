@@ -769,7 +769,7 @@ canvas.addEventListener('pointermove', (e) => {
     const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
     if (Math.hypot(dx, dy) > 8) pan.moved = true;
     if (pan.moved && !$('bring').hidden) foldBuild();
-    if (pan.moved) { view.cam.x = pan.cx - dx / view.cam.z; view.cam.y = pan.cy - dy / view.cam.z; clampCam(); }
+    if (pan.moved) { view.cam.x = pan.cx - (view.flip ?? 1) * dx / view.cam.z; view.cam.y = pan.cy - dy / view.cam.z; clampCam(); }
   }
 });
 const lift = (e) => {
@@ -790,6 +790,8 @@ canvas.addEventListener('wheel', (e) => {
   clampCam();
 }, { passive: false });
 function clampCam() {
+  // Rift Breach: on the band (rift.js)
+  if (g.rift) { const m = g.rift.map; view.cam.x = Math.max(-m.L / 2, Math.min(m.L / 2, view.cam.x)); view.cam.y = Math.max(-m.W / 2, Math.min(m.W / 2, view.cam.y)); return; }
   const r = Math.hypot(view.cam.x, view.cam.y), max = g.R;
   if (r > max) { view.cam.x *= max / r; view.cam.y *= max / r; }
 }
