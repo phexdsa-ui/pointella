@@ -10,7 +10,7 @@
        1234 puts the badge on (the frame's corner, the Tester tab, your chat lines) and is kept; the name
        stays yours; the HUD still has no overlaps
     2. the Tester tab: game speed (the game runs faster), a full bank, a bug report copied with what the page
-       knows; Take my badge off
+       knows; Take my badge off; in a battle the damage modifier and Call bot aid
     3. online (the real server code behind a made-up WebSocket): the code goes with the hello, the room shows
        who wears the badge, a tester's chat line carries it, Send report reaches the server; speed and bank
        are off online; a server that doesn't know the code takes the badge off
@@ -129,6 +129,27 @@ try {
     fr.remove();
   }
 
+  section('a battle of your own: the damage modifier and bot aid (Phex: "i would add a damage modifier or a call bot aid option")');
+  {
+    localStorage.setItem('lms.tester', '1234');
+    const fr = await open('&seed=4&team=4'), d = fr.contentDocument, L = fr.contentWindow.__lms, $ = (id) => d.getElementById(id);
+    await until(() => L.running && L.g.phase === 'play' && L.g.T > 0.3, 5000);
+    L.openMenu(); L.showTab('tester'); await wait(30);
+    const dm = [...$('tsDmg').children];
+    check('damage chips ×1 ×2 ×5 ×10, ×1 on; Call bot aid ready (bots on your team)', dm.map((b) => b.textContent).join(' ') === '×1 ×2 ×5 ×10' && dm[0].classList.contains('on') && !$('tsAid').disabled);
+    await tap(dm[3]);
+    check('×10: your damage in this game', L.g.testDmg[L.ME] === 10 && dm[3].classList.contains('on') && /10x the damage/.test($('hintText').textContent));
+    const mates = L.g.players.filter((p) => p.bot && p.team === L.g.P(L.ME).team && p.id !== L.ME);
+    await tap($('tsAid'));
+    check('Call bot aid: your team\'s bots send their fleets to you, and it says how many', /^Bot aid: \d+ fleets? on the way/.test($('hintText').textContent) && mates.length > 0 && mates.every((p) => p.fleets.some((f) => f.order && (f.order.id === L.ME || f.order.kind === 'battle'))), $('hintText').textContent);
+    await tap(dm[0]);
+    check('×1: damage back to normal', !(L.ME in L.g.testDmg));
+    await tap(dm[2]); await tap($('tsOff'));
+    check('Take my badge off ends the damage modifier too', !(L.ME in L.g.testDmg));
+    L.closeMenu();
+    fr.remove();
+  }
+
   section('online: the server checks the code, the others see the badge');
   {
     localStorage.setItem('lms.tester', '1234');
@@ -152,7 +173,7 @@ try {
     check('Cid\'s chat line wears the badge', !!d.querySelector('#chat .lines.match .ti.tester') && /found one/.test(d.querySelector('#chat .lines.match').textContent));
     // the Tester tab online
     L.showTab('tester'); await wait(30);
-    check('online: speed and bank are off (the server keeps time)', [...$('tsSpeed').children].every((b) => b.disabled) && $('tsFill').disabled && !$('tsOwn').hidden);
+    check('online: speed, damage, bank and bot aid are off (the server keeps the game)', [...$('tsSpeed').children, ...$('tsDmg').children, $('tsAid')].every((b) => b.disabled) && $('tsFill').disabled && !$('tsOwn').hidden);
     $('tsNote').value = 'Online: the clock jumped';
     await tap($('tsSend'));
     await until(() => lobby.reports.length, 2000);
