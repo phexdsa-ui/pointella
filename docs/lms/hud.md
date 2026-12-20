@@ -26,7 +26,7 @@ part with its own files and its own test.
 ## The rules the test holds
 
 For eleven sizes (360×640, 390×844, 412×915, 412×780, 640×360, 844×390,
-915×412, 768×1024, 1024×768, 1280×720, 1920×1080) and five states (battle,
+915×412, 768×1024, 1024×768, 1280×720, 1920×1080) and six states (battle,
 chill, chill with the chat open, chill with your frame open, chill with a long name and big numbers, the
 galaxy), plus the chat and the keyboard: a tap elsewhere closes the open chat, and after the keyboard
 (the window short, then tall again, the HUD played stuck at the short height) the HUD is as tall as the
