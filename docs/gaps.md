@@ -35,7 +35,8 @@ in the pull request that closes it.
   [lms/rules.md](lms/rules.md), above all what each flagship does and the
   clock scaling.
 - Last Man Standing Rift Breach ([lms/rift-breach.md](lms/rift-breach.md)): being
-  playable offline (`?mode=rift`, the Breach chip); not built: online matches (`?rift=10`), the rift icon on the chip, a tap on the
+  playable offline (`?mode=rift`, the Breach chip) and online (`?rift=10`, the Online tab's Breach;
+  not tried on the real server or a phone yet); not built: the rift icon on the chip, a tap on the
   start end of a jump to stop it. Bots mostly stall at the rift (a long bot
   run on Phex's PC to tune). Waiting on Phex: the cut off penalty,
   the numbers, the HQ shield rule. Not built: a travelling mothership hit at
