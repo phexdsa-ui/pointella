@@ -26,6 +26,11 @@ draft in Phex's claude.ai artifacts. Picture:
 - **Same meaning, same colour.** Resources keep the game's resource colours
   (ore amber, ice sky, gas lilac, energy coral, crystal mint, antimatter rose).
   Danger is rose / bad red, repair and help mint, the team its team colour.
+- **A moving icon has a loop.** `{ moves: true, loop: <s> }`: the time after
+  which its drawing repeats (an arc turning at `t * 2` repeats after `TAU / 2`).
+  Its frames are read once a loop and kept; without a loop it was read again
+  15 times a second for as long as it showed. `test-lms-icons` fails a moving
+  icon with no loop.
 - **No emoji or glyphs, in controls or in text.** The guide, the help, chat
   lines, the hint, the galaxy board and the sideboard use the same icons,
   drawn inline at about 1.3 times the text's height, sitting on its line.
