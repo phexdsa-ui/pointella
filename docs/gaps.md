@@ -47,11 +47,9 @@ in the pull request that closes it.
   clock scaling.
 - Last Man Standing Rift Breach ([lms/rift-breach.md](lms/rift-breach.md)): being
   playable offline (`?mode=rift`, the Breach chip) and online (`?rift=10`, the Online tab's Breach;
-  not tried on the real server or a phone yet); not built: the rift icon on the chip, a tap on the
-  start end of a jump to stop it. Bots mostly stall at the rift (a long bot
-  run on Phex's PC to tune). Waiting on Phex: the cut off penalty,
-  the numbers, the HQ shield rule. Not built: a travelling mothership hit at
-  both ends, the half recharge after a cancelled jump. Not tried on a phone.
+  not tried on the real server or a phone yet). Bot matches end on the clock, never at an HQ, and
+  Rose won 6 of 8 bot matches in one run (a long bot run on Phex's PC to tune). Waiting on Phex:
+  the cut off penalty, the numbers, the HQ shield rule. Not tried on a phone.
 - Last Man Standing server after Render: Oracle Frankfurt refused all 187 tries
   ("Out of host capacity"). Phex to pick: keep trying Oracle (timer on the PC), Oracle Pay
   As You Go, OVHcloud VPS-1 (paid, about €5 a month), or Render only
@@ -163,3 +161,4 @@ in the pull request that closes it.
 - Last Man Standing star colours: the galaxy map and the system inside disagree (a red dwarf coral on the map, rose inside; twin suns pale blue on the map, yellow and red inside; a black hole's glow rose on the map, lilac inside: `STAR_COLOUR` in galaxy-view.js, `STAR_COLS` and `drawSun` in stars.js). Which one wins is for Phex.
 - Last Man Standing Mercs ([lms/mercs.md](lms/mercs.md)): step 1 built offline (rules, brain, Mercs page, looks); not on a phone yet. The Aerie system is in the galaxy (layout 5), mercs work online (step 2, not tried on the real server), the Aerie station and its Dock tab (step 3). Not built: picking a mission's target on the map. The galaxy page's check "the game's map is not drawn under it" fails on main too (not from mercs).
 - Last Man Standing dots on the GPU ([lms/performance.md](lms/performance.md)): measured on the PC's Intel GPU only, not yet on a phone (Phex: compare `lms.html` with `lms.html?gl=0`); the galaxy, 🏗 page and Watch still draw on 2D.
+- Characters from Tripo ([characters.md](characters.md)): the rigged characters page (games/rigged.html) is not tried on a phone yet (it builds the dots when it opens, the warrior took 15 s headless, and moves them on the CPU each frame); the models are not baked and not in the APK (it copies only .js and .html), so the page works on the site only; the warrior's rig is not tried in a pose (his cape, cross and gun may bend badly); the green-haired man's skin reads dim in the dots.

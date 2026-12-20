@@ -222,9 +222,12 @@ while building, open to change; Phex has not confirmed these).
   its text field just above the keyboard (Phex: "the open chat window can overlay things and be larger").
   The open chat is also taller on its side now (up to 60% of the height, 360 px).
 - 🛰 flies the camera to your mothership with no "Your mothership" pop-up (Phex: "useless").
-- Fleet discs (Phex): a tap adds the fleet to the group and focuses it, a
-  second quick tap takes it out, and a long tap selects only that fleet. Your
-  own mothership wins a tap over your own fleets.
+- Fleet discs (Phex, 2026-12-20): "default: all selected / single tap on fleet: select or unselect /
+  double tap: select this fleet only / long tap: focus view on fleet. show menu / single or double tap
+  while ring is open, close the ring and perform the action / long tap while ring is open sends the
+  fleet home or retreats when in combat". A swipe along the discs still picks a group. **choice**: the
+  long tap with a ring open acts on the disc pressed (not the ring's fleet); 550 ms is a long tap, 350 ms
+  the double tap's window. Your own mothership wins a tap over your own fleets.
 - **Sending is a quick double tap** (Phex: "sending fleets needs to become a quick double tap with
   visual pointella style feedback after the first tap"). With fleets picked, the first tap on the map
   only aims: a ring of dots closes in on the spot (coral on an enemy, a monster or a pirate, amber on a

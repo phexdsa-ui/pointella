@@ -165,11 +165,25 @@ export function createBots(g, opts = {}) {
     const A = RF.map.anchors, st = RF.st.anchors, t = p.team, foe = 1 - t, fwd = t === 0 ? 1 : -1;
     if (m.lane == null) { const mates = g.players.filter((q) => q.team === t); m.lane = mates.indexOf(p) % RF.map.lanes; }
     const mine = (a) => st[a.id].own === t;
+    // both teams holding in one ring sit there for ever unless they are close enough to fight (engageR is
+    // far smaller than the ring): a fleet of ours in a contested ring goes for the nearest enemy fleet in it
+    for (const f of left) {
+      if (f.state !== 'hold') continue;
+      const a = A.find((x) => st[x.id].contested && inRing(f, x));
+      if (!a) continue;
+      const foes = near(a.x, a.y, RF.RIFT.ringR, (o) => g.P(o.owner).team === foe && o.state !== 'home' && !o.battle);
+      const o = foes.sort((x, y) => d(x, f) - d(y, f))[0];
+      if (o) g.send(p.id, [f.id], { kind: 'fleet', id: o.id });
+    }
     // a fleet holding in the ring of an anchor that is not ours yet, or ours and contested, stays
     left = left.filter((f) => !(f.state === 'hold' && A.some((a) => inRing(f, a) && (!mine(a) || st[a.id].contested))));
     // the mothership: to its lane's front anchor when the recharge is up (and nothing fights at home)
     if (!p.tpTo && g.T >= p.tpReady && !g.msUnderAttack(p.id) && !p.defeated) {
-      const front = A.filter((a) => mine(a) && !RF.cut(a.id) && !st[a.id].contested && a.lanes.includes(m.lane)).sort((a, b) => fwd * (b.x - a.x))[0];
+      // not onto the front itself (three motherships parked on each front anchor stalled every bot match at the
+      // rift, back when a mothership in a ring held it; now only fleets do, and this still takes more anchors):
+      // the most forward held anchor of its lane whose neighbours are all held too, one mothership a ring (choice)
+      const safe = (a) => a.nb.every((k) => st[k].own === t) && !g.players.some((o) => o !== p && o.team === t && !o.defeated && d(o, a) < RF.RIFT.ringR);
+      const front = A.filter((a) => mine(a) && !RF.cut(a.id) && !st[a.id].contested && a.lanes.includes(m.lane) && safe(a)).sort((a, b) => fwd * (b.x - a.x))[0];
       if (front && Math.hypot(front.x - p.x, front.y - p.y) > 2500) {
         for (let k = 0; k < 8; k++) { const q = { x: front.x + Math.cos(k * 0.8 + p.id) * 200, y: front.y + Math.sin(k * 0.8 + p.id) * 200 }; if (g.teleport(p.id, q.x, q.y, []).ok) break; }
       }

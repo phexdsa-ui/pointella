@@ -5,6 +5,7 @@
 //
 //   structModel(kind)                        the model of a kind of STRUCT (made once, kept)
 //   drawStruct(g, model, w, h, t, view)       draws it filling w x h; view below
+//   drawStructPic(g, model, key, x, y, w, t, view, alpha)   the same, kept as a picture (map copies)
 //   STRUCT_MODELS                            the kinds that have a model
 //   addModels({ key: () => builder }), dotBuilder   more models the same way (rift-art.js)
 //   finishModel(builder)                     a builder's points as a model, not kept (hall-art.js)
@@ -241,6 +242,32 @@ export function drawStruct(g, m, w, h, t, v = {}) {
     g.globalAlpha = Math.min(1, a * 0.9);
     g.drawImage(sprite(ci, v.team), sx - r, sy - r, r * 2, r * 2);
   }
+  g.restore();
+}
+// The same model drawn often on the map (Rift Breach's anchors and HQs, Phex: "check it for optimisation in
+// different zoom stages"): drawStruct puts one picture per dot, about 2,000 an anchor. Here the model is drawn
+// into a picture of its own at most PIC_FPS (10) times a second, at a size in steps of PIC_STEP, and each copy on the
+// map is one drawImage. Copies with the same key (model, colour, view) share it, so same-level anchors turn
+// together (choice). key: a string for model + view; (x, y, w): where on g; alpha: the copy's see-through.
+const PIC_FPS = 10, PIC_STEP = 1.15, PIC_MAX = 768, pics = new Map();
+export function drawStructPic(g, m, key, x, y, w, t, v = {}, alpha = 1) {
+  const dpr = Math.min(2, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1);
+  const size = Math.min(PIC_MAX, Math.round(PIC_STEP ** Math.ceil(Math.log(Math.max(8, w * dpr)) / Math.log(PIC_STEP))));
+  const k = `${key}|${size}`, tq = Math.floor(t * PIC_FPS) / PIC_FPS;
+  let p = pics.get(k);
+  if (!p) {
+    if (pics.size > 48) for (const [q, o] of pics) if (o.used < performance.now() - 4000) pics.delete(q);
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    pics.set(k, (p = { c, t: NaN, used: 0 }));
+  }
+  p.used = performance.now();
+  if (p.t !== tq) {
+    const x2 = p.c.getContext('2d'); x2.setTransform(1, 0, 0, 1, 0, 0); x2.clearRect(0, 0, size, size);
+    drawStruct(x2, m, size, size, tq, { ...v, dot: (v.dot ?? 1) * size / w, step: v.step ?? 1 });
+    p.t = tq;
+  }
+  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = alpha;
+  g.drawImage(p.c, x, y, w, w);
   g.restore();
 }
 export const STRUCT_MODELS = Object.freeze(Object.keys(M));   // the twelve structures (taken before addModels)

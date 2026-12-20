@@ -88,6 +88,15 @@ export const FEATURED = [
   },
   {
     kind: 'page',
+    tag: 'Characters',
+    title: 'Rigged characters',
+    about: 'A warrior and a green-haired man as whole 3D models of dots on a skeleton: idle, look around, swing, and drag to turn them.',
+    file: 'games/rigged.html',
+    card: 'thumbs/rigged.jpg',
+    go: 'Watch them move',
+  },
+  {
+    kind: 'page',
     tag: 'Mini games',
     title: 'Mini games',
     about: 'Catch, Memory, Sculpt, Copy me, Sing-off, Pool and Herd Guard, each with its own page and leaderboard.',
@@ -109,6 +118,7 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-20', text: 'Rigged characters: a warrior and a green-haired man as whole 3D models of dots on a skeleton that move (idle, look around, swing).', page: 'games/rigged.html' },
   { date: '2026-12-18', text: 'Last Man Standing: a clip of what comes next, the chill galaxy with its core, the vault titan, its guards and swarms. It is on the start page.' },
   { date: '2026-12-18', text: 'Characters in dots talk slower, and the mouth glides from shape to shape.', page: 'games/characters.html' },
   { date: '2026-12-18', text: 'Characters in dots: the hero joins the heroine, in armour with his suit\'s own lights.', page: 'games/characters.html?cast=hero' },

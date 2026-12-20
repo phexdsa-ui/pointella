@@ -85,6 +85,75 @@ lifts the mouth line's corners; breathing lifts everything a little.
 | Heroine | "Sci-fi female armor" by razzaaqfarhan69, CC BY 4.0 | In the app. |
 | Hero | "Male Sitting Pose" by Imagigoo, CC BY 4.0 | In the app (arms lowered from the T-pose, his suit's own orange lights). Its material names another artist's "vanguard soldier"; Phex: "there are thausand vanguard soldiers..." and chose to add him with the credit (2026-12-18). If the original artist objects, he comes out. |
 
+| Warrior | Made with Tripo from Phex's picture (blond warrior, cape, cross, gun) | Models only, not baked yet: `warrior.glb` (clean low poly, about 10 000 quads, rigged, 78 bones), `warrior-low.glb` (the same without the rig), `warrior-high.glb` (high poly, about 1 million faces). |
+| Green-haired man | Made with Tripo from Phex's character sheet | Models only, not baked yet: `green-man.glb` (rigged, 78 bones), `green-man-base.glb` (no rig), about 100 000 faces; face lines in `views/green-man/face.json`. |
+
 Models Phex sent that were left out: a uniform girl (an anime schoolgirl
 look), an alien woman (Sketchfab Standard licence, not allowed in an open
 repo), "Astro duke" (a flat picture on a plane, not a 3D model).
+
+## Models made with Tripo
+
+Phex's own pictures turned into 3D with Tripo (Studio account, 2026-12-20).
+Phex asked for "nice reusable models" and a high-poly plus retopology
+workflow. What worked:
+
+1. **Four matching views first.** Tripo makes front, left, back and right
+   views from one front picture; they go in `src/chars/cast/views/<name>/`.
+   Hand-made or mirrored side views went wrong: the blue armour woman's head
+   came out facing backwards. In Tripo's views "left" faces screen-right.
+2. **Shape only, no texture.** Tripo's textures smeared hair over the face;
+   the dots take their colours from the four view pictures instead,
+   projected onto the shape by which way each spot faces.
+3. **High poly, then retopology** (the warrior): a detailed model (about
+   1 million faces) and Tripo's smart low poly (about 10 000 quads) from it.
+   The dots sit on the high poly; the highlight lines come from the low
+   poly (a sculpt has sharp creases everywhere, so its lines light up all
+   over); the rig goes on the low poly.
+4. **Rig** with Tripo's auto-rig (biped). No animation is needed: the dot
+   engine moves the face and breathing itself.
+5. **Face lines by hand**, as for the heroine: measured on a depth scan of
+   the head seen from the front (`views/green-man/face.json`: the nose tip
+   and the lines in face units).
+
+The engine core for these lives in `src/chars/skin.js`: colours from the
+four views (`loadViews`, `viewColour`), each dot tied to the nearest vertex
+of the rigged model and its bones (`bindToSkin`), moves as turns about world
+axes on named bones (`poseBones`), and the dots where the posed skeleton puts
+them (`skinDots`). `loadGlb` in `sample.js` reads Tripo's meshopt-compressed
+files. A face lines file (`views/<name>/face.json`) holds the nose tip in
+world units (a `null` depth means: where a ray from the front meets the
+model), the lines and the irises in face units from the nose.
+
+The moving dots were tried with a viewer kept outside the repo (on Phex's
+PC: idle, look around, a swing, as clips); none of these models is baked
+into the app yet.
+
+### The rigged characters page
+
+`games/rigged.html` (a card on the start page, "Rigged characters"): the
+warrior and the green-haired man live in dots, Phex: "i assumed an engine
+sample showing the character". Pills for who and for the move (Idle, Look
+around, Swing), drag to turn, the wheel zooms. It builds the dots in the
+browser when it opens: the high poly's dots coloured from the four views,
+highlight lines from the clean mesh, the face lines, all tied to the rigged
+model; then every frame poses the skeleton, moves the dots on the CPU
+(`skinDots`) and hands them to the renderer (`draw.update`). Choices made
+while building: about 30 000 dots for him and 70 000 for the warrior
+(`?n=` changes the density), the warrior's gold made richer, hair as strands
+on the whole head outside the face.
+
+### Resource tests
+
+Phex: "a seperate sub section for resources and with independent resource
+tests ... just the core of the engine there when we modify something", then
+"make it an all characters test there. step by step we add more". All
+rigged characters are one list, `src/chars/cast/rigged.js`; adding one is
+its files plus an entry there. The start page's Resources group checks every
+entry: "All characters" (`tests/test-res-chars.html`, checks in
+`tests/res-check.js`, files and engine core only: they load, the skeleton has
+the bones the moves use, it stands upright about 10 units tall and faces +z,
+the four views fit it, the face lines sit on its nose, dots tied to the
+skeleton stay home at rest, follow a turned head and hips and come back) and
+"Rigged characters page" (`tests/test-rigged.html`: each character's pill,
+Idle, Look around, Swing and a drag, with touches).

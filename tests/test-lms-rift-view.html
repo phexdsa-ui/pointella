@@ -85,10 +85,16 @@ try {
   frames(v);
   const after = lit(cv.clientWidth / 2, cv.clientHeight / 2 - RIFT.ringR * v.cam.z - 6, 8);
   check('being taken: an arc of filling dots over the ring', after > before, `${before} -> ${after}`);
+  // held by Mint, in its HQ's column (held by Rose it would be cut off, and drawn half see-through)
   Object.assign(g.rift.st.anchors[A.id], { by: null, prog: 0, own: 0, grow: RIFT.levels[2] + 1 });
+  g.rift.load(g.rift.save());   // who is joined to whose HQ, again
   frames(v);
   const lv3 = lit(cv.clientWidth / 2, cv.clientHeight / 2, 140);
   check('level 3 shows more (dome, turret, mending ring)', lv3 > near, `${near} -> ${lv3}`);
+  g.rift.st.anchors[A.id].own = 1; g.rift.load(g.rift.save()); frames(v);
+  const cutLit = lit(cv.clientWidth / 2, cv.clientHeight / 2, 140);
+  check('…held but cut off (Rose, far from its HQ): drawn half see-through', g.rift.cut(A.id) && cutLit < lv3 * 0.8, `${lv3} -> ${cutLit}`);
+  g.rift.st.anchors[A.id].own = 0; g.rift.load(g.rift.save());
   const hq = m.hq[0];
   v.cam.x = hq.x; v.cam.y = hq.y; v.cam.z = 120 / RIFT.hqR; frames(v);
   check('the HQ: its model and shield', lit(cv.clientWidth / 2, cv.clientHeight / 2, 120) > 500);
@@ -98,23 +104,58 @@ try {
   const s0 = v.toScreen(0, by + 900 > m.W / 2 ? by - 900 : by + 900);
   check('the rift is drawn as a tear of dots', lit(s0.x, s0.y, 50) > 0 || lit(s0.x, s0.y, 90) > 0);
 
-  section('who owns what, at a glance (Phex: "serious coloring to show who owns it immediately")');
+  section('who owns what, at a glance, at the sides (Phex: "serious coloring to show who owns it immediately"; "has to stay at the sides. its too much")');
   {
     const g5 = rift(3), m5 = g5.rift.map, v5 = createView(cv, g5, { me: 0 });
-    const a = m5.anchors.find((q) => q.ci === 1), b = m5.anchors.find((q) => q.ci === 3);
-    // the mean colour of a box of ground beside an anchor (off its ring and model)
-    const tint = (vv, q) => { const sp = vv.toScreen(q.x, q.y - 650), k = cv.width / cv.clientWidth, d = cv.getContext('2d').getImageData(Math.round((sp.x - 8) * k), Math.round((sp.y - 8) * k), Math.round(16 * k), Math.round(16 * k)).data; let r = 0, gg = 0, bb = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; bb += d[i + 2]; } const n = d.length / 4; return [r / n, gg / n, bb / n]; };
-    const look = (q) => { v5.cam.x = q.x; v5.cam.y = q.y; v5.cam.z = 0.12; frames(v5, 2); return tint(v5, q); };
+    const side = (q) => (Math.abs(q.y) < m5.W * 0.12 ? 0 : Math.sign(q.y));
+    const a = m5.anchors.find((q) => q.ci === 1 && side(q) !== 0), b = m5.anchors.find((q) => q.ci === 3 && side(q) !== 0);
+    // the mean colour of a 16 px box round a world point
+    const tint = (vv, x, y) => { const sp = vv.toScreen(x, y), k = cv.width / cv.clientWidth, d = cv.getContext('2d').getImageData(Math.round((sp.x - 8) * k), Math.round((sp.y - 8) * k), Math.round(16 * k), Math.round(16 * k)).data; let r = 0, gg = 0, bb = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; bb += d[i + 2]; } const n = d.length / 4; return [r / n, gg / n, bb / n]; };
+    const edgeY = (q, s) => s * (m5.W / 2 - 200);   // just inside the edge's rocks
+    // the anchor's column, seen whole: its ground beside it (off ring and model), its near edge, its far edge
+    const look = (q) => { v5.cam.x = q.x; v5.cam.y = 0; v5.cam.z = Math.min(0.08, cv.clientHeight / (m5.W * 1.1)); frames(v5, 2);
+      return { ground: tint(v5, q.x, q.y - Math.sign(q.y) * 650), near: tint(v5, q.x, edgeY(q, side(q))), far: tint(v5, q.x, edgeY(q, -side(q))) }; };
     const free = look(a);
     g5.rift.st.anchors[a.id].own = 0; g5.rift.st.anchors[b.id].own = 1;
     const mintT = look(a), roseT = look(b);
-    check('a free anchor\'s ground is dark', free[0] + free[1] + free[2] < 90, free.map(Math.round).join());
-    check('held by Mint: its ground glows mint (green over red)', mintT[1] > free[1] + 15 && mintT[1] > mintT[0] + 15, mintT.map(Math.round).join());
-    check('held by Rose: its ground glows rose (red over green)', roseT[0] > free[0] + 15 && roseT[0] > roseT[1] + 10, roseT.map(Math.round).join());
+    const sum = (c) => c[0] + c[1] + c[2];
+    check('a free anchor\'s column: no colour at its edge', sum(free.near) < 90, free.near.map(Math.round).join());
+    check('held by Mint: the edge by its lane is mint (green over red)', mintT.near[1] > free.near[1] + 15 && mintT.near[1] > mintT.near[0] + 10, `${mintT.near.map(Math.round)} free ${free.near.map(Math.round)} y ${Math.round(a.y)} W ${m5.W} ci ${a.ci} span ${m5.colX}`);
+    check('held by Rose: the edge by its lane is rose (red over green)', roseT.near[0] > free.near[0] + 15 && roseT.near[0] > roseT.near[1] + 10, roseT.near.map(Math.round).join());
+    check('…the battlefield itself keeps its own ground: beside a held anchor no team colour', Math.abs(sum(mintT.ground) - sum(free.ground)) < 25 && Math.abs(sum(roseT.ground) - sum(free.ground)) < 25, `${free.ground.map(Math.round)} ${mintT.ground.map(Math.round)} ${roseT.ground.map(Math.round)}`);
+    check('…and the far edge is not coloured by it', sum(mintT.far) < sum(mintT.near) - 20, `${mintT.far.map(Math.round)} ${mintT.near.map(Math.round)}`);
     v5.fit(); frames(v5, 2);
-    const hq0 = v5.toScreen(m5.hq[0].x - m5.hqLen * 0.3, -m5.W * 0.3), hq1 = v5.toScreen(m5.hq[1].x + m5.hqLen * 0.3, -m5.W * 0.3);
-    const px = (p0) => { const k = cv.width / cv.clientWidth, d = cv.getContext('2d').getImageData(Math.round(p0.x * k), Math.round(p0.y * k), 1, 1).data; return [d[0], d[1], d[2]]; };
-    check('each HQ section in its team\'s colour', px(hq0)[1] > px(hq0)[0] && px(hq1)[0] > px(hq1)[1], `${px(hq0)} ${px(hq1)}`);
+    const hqE = (h, s) => tint(v5, h.x + (h.team === 0 ? 1 : -1) * m5.hqLen * 0.3, s * (m5.W / 2 - 200)), hqM = (h) => tint(v5, h.x + (h.team === 0 ? 1 : -1) * m5.hqLen * 0.3, m5.W * 0.25);
+    const e0 = hqE(m5.hq[0], -1), e1 = hqE(m5.hq[1], 1);
+    check('each HQ section\'s edges in its team\'s colour', e0[1] > e0[0] + 10 && e1[0] > e1[1] + 10, `${e0.map(Math.round)} ${e1.map(Math.round)}`);
+    check('…its middle not flooded', sum(hqM(m5.hq[0])) < sum(e0) - 20, `${hqM(m5.hq[0]).map(Math.round)} ${e0.map(Math.round)}`);
+  }
+
+  section('cheap at every zoom (Phex: "check it still for optimisation in different zoom stages")');
+  {
+    const g6 = rift(4), m6 = g6.rift.map, v6 = createView(cv, g6, { me: 0 });
+    const R6 = Math.ceil(Math.max(m6.L, m6.W) / 2 + 400);
+    check('the ground only over the band, not the square round it', v6.field.n < (2 * R6 / 150) ** 2 * 0.5, `${v6.field.n} dots`);
+    // count what a frame draws
+    const P2 = CanvasRenderingContext2D.prototype, keep = { arc: P2.arc, drawImage: P2.drawImage, fill: P2.fill };
+    let n = { arc: 0, off: 0, fill: 0, on: 0 };
+    P2.arc = function (...a) { if (this.canvas === cv) n.arc++; return keep.arc.apply(this, a); };
+    P2.fill = function (...a) { if (this.canvas === cv) n.fill++; return keep.fill.apply(this, a); };
+    P2.drawImage = function (...a) { if (this.canvas !== cv) n.off++; else n.on++; return keep.drawImage.apply(this, a); };
+    try {
+      const A6 = m6.anchors.find((q) => q.ci === 1);
+      g6.rift.st.anchors[A6.id].own = 0;
+      v6.cam.x = A6.x; v6.cam.y = A6.y; v6.cam.z = 0.8; frames(v6, 1);
+      n = { arc: 0, off: 0, fill: 0, on: 0 }; v6.frame(0);
+      check('an anchor close up: its 3D model is a kept picture, not 2,000 dots drawn again each frame', n.on < 200 && n.off < 50, `${n.on} pictures on the map, ${n.off} off it`);
+      { const L0 = lit(cv.clientWidth / 2, cv.clientHeight / 2, 160, 200); check('…and still drawn (the model is there)', L0 > 300, `${L0}`); }
+      // far out (the whole band on a phone): z 0.012
+      v6.cam.x = 0; v6.cam.y = 0; v6.cam.z = 0.012; frames(v6, 1);
+      n = { arc: 0, off: 0, fill: 0, on: 0 }; v6.frame(0);
+      const ridges = g6.rocks.filter((r) => !r.edge && !r.rift).length;
+      check('the whole band far out: the ground thinned (fewer dots than its resting field)', n.arc < (m6.L / 150) * (m6.W / 150) * 0.6 + ridges + 600, `${n.arc} dots for a band of ${Math.round((m6.L / 150) * (m6.W / 150))} ground dots and ${ridges} rocks`);
+      check('far out the ridges\' rocks are one fill, not one each', n.fill < ridges, `${n.fill} fills, ${ridges} rocks`);
+    } finally { Object.assign(P2, keep); }
   }
 
   section('wormholes');
@@ -132,6 +173,7 @@ try {
     g2.cancelTeleport(0); frames(vf);
     const off = lit(cv.clientWidth / 2, cv.clientHeight / 2 - 200 * 0.3 * 1.5, 30);
     check('the other team sees the wormhole and counter at the landing', on > off, `${off} -> ${on}`);
+    me.tpReady = 0;   // a stopped jump costs half the recharge now
     const r2 = g2.teleport(0, B.x + 60, B.y);
     vf.cam.x = me.x; vf.cam.y = me.y; frames(vf);
     const startOn = lit(cv.clientWidth / 2, cv.clientHeight / 2 - 200 * 0.3 * 1.5, 30);

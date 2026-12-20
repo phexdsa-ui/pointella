@@ -149,14 +149,16 @@ is not quoted is a **choice**.
 
 - **Phex**: taken "simply" by getting there with fleets.
 - **choice**, taking one: an anchor has a ring (radius about 320). Fleets
-  of one team inside and no enemy fleet or mothership inside: the ring fills.
+  of one team inside and no enemy fleet inside: the ring fills.
   **12 s** with one fleet, each more fleet of the team +25%, up to twice as
   fast. An enemy's anchor first empties, then fills for you (so twice as
   long). Enemies in the ring: it stops (**contested**, ⚠ on it). Nobody in
   it: it slides back to its holder, 5% a second.
-- **choice**, your mothership standing in the ring counts as holding it: it
-  stops the enemy filling the ring, but does not fill it itself (only fleets
-  take anchors, as Phex said).
+- **Phex** (2026-12-20): "it needs fleets to stay inside to be defended".
+  Only fleets hold a ring: a mothership standing in it neither stops the
+  enemy filling it nor fills it. (It was a choice before that a mothership
+  held it; that let motherships parked on the front block the rift.)
+  **choice**: the same for the HQ's ring once it is breached.
 - **Phex** (on the plan): "any anchor counts. new anchors must connect to an
   anchor but later on that may not be HQ anymore. even cut ones can be used
   to connect new ones. but I would give some penalty so cutting is
@@ -187,6 +189,21 @@ is not quoted is a **choice**.
   section** or into the ring of **any anchor its team holds**, nowhere
   else. **60 s** to recharge after it lands (Battle 90 s: here it is the
   only way forward). No teleport to a contested anchor.
+- **Phex** (2026-12-20, on the live build): "selecting a teleport spot is
+  impossible. (a) it claims all the time too close to rocks. (b) it needs a
+  preview when hold. (c) it needs an autoarrange teleport when just pressing
+  at the center or when clicking from zoomed out view". As built
+  (`g.tpSpot` in `rules.js`, `teleportAt` in `ui.js`, `drawTpPreview` in
+  `view.js`): a tap goes to the spot itself when it is free, else to the
+  free spot **nearest to the tap in the same anchor ring** (or HQ section),
+  so rocks, a bonus ring or a teammate there no longer refuse it; a tap on
+  an anchor's middle is arranged beside whoever is there. Zoomed out, a tap
+  within **40 px** of a held anchor's dot is a tap on that anchor (its middle,
+  else the nearest free spot). A **hold** (0.28 s) shows the ghost
+  mothership where it would land with the jump's seconds, or a coral cross
+  and why not; a drag moves it, letting go jumps there. **choice**: 40 px,
+  0.28 s, the search reaches 500 (HQ 800) round the tap. The rules' checks
+  are the same (no `RULES_VERSION` change): only the page picks the spot.
 - **Phex**: "teleportations must take time as of the rift disturbances.
   they are visualised with a wormhole with countets and the stations
   materialising (animated at start and origin at the same time)".
@@ -310,6 +327,14 @@ is not quoted is a **choice**.
   `rb-anchor` rift anchor (lilac ring, steel spike), `rb-hq` HQ (team hexagon,
   amber core), `rb-breach` breach (broken dome, rose crack). The mode tab uses `rift`.
 
+## Quick action
+
+- **Phex** (2026-12-20): "a quick action mode which is turned on in this
+  match. so clicking somewhere results in immediate action". In Rift Breach
+  one tap on the map sends the picked fleets (Battle and Chill keep the
+  aim-then-send double tap), with a ring of dots in the target's colour where
+  they go. **choice**: it is always on in Rift Breach, with no switch.
+
 ## Bots
 
 - **choice**: every bot keeps to a lane (spread evenly over the lanes).
@@ -319,18 +344,33 @@ is not quoted is a **choice**.
   its mothership to the newest anchor in its lane when its recharge is
   up, goes back first for a lost anchor of a high level (the fast retake),
   and once the enemy HQ is breached sends everything there.
+- **choice** (2026-12-20, the stall at the rift): a mothership in an
+  anchor's ring stops it being taken, and bots jumped theirs onto the front
+  anchors, two or three a ring, behind shields. Now a bot jumps to the most
+  forward anchor of its lane whose neighbours are all its team's, one
+  mothership a ring. And both teams holding in one ring never fought (the
+  ring is wider than the distance at which fleets meet), so a bot's fleet in a
+  contested ring now goes for the nearest enemy fleet in it. A team push
+  (gather next to an anchor, then all in) was tried and made it worse.
+  Phex then settled it: only fleets hold a ring (above). Keeping motherships
+  one anchor back still takes more anchors (155 against 91 over 8 matches).
 
 ## Who owns what, at a glance
 
 - **Phex** (on the first playable build): "it needs some serious coloring to
   show who owns it immediately".
-- As built (`rift-view.js` `drawTerritory`, `TERRITORY`): each HQ section
-  glows in its team's colour, fading toward the middle; every held anchor
-  lights the ground round it (about 1,500 across, a little wider each level)
-  in its holder's colour, dimmer when cut off; an anchor being taken glows in
-  the taker's colour as it fills. A held anchor's ring is a double ring of
+- **Phex** (2026-12-20): "the coloring on the battlefield has to stay at the
+  sides. its too much". As built (`rift-view.js` `drawTerritory`,
+  `TERRITORY`): the colour is a strip along the band's top and bottom edges
+  (about 420 in, at least 12 px on screen), fading in towards the field; the
+  field itself keeps its own ground. Each HQ section's stretch of both edges
+  and its back wall in its team's colour; each held anchor colours its
+  column's stretch (0.42 of a column's gap either side) of the edge nearest
+  its lane (a lane in the middle: both edges, half as strong), a little
+  stronger each level, dimmer when cut off; an anchor being taken fills its
+  stretch from the middle out in the taker's colour. A held anchor's ring is a double ring of
   bigger dots in its colour, and far out a solid disc of it. The front strip
-  shows the same colours. **choice**: the glow's size and strength.
+  shows the same colours. **choice**: the strip's depth, stretch and strength.
 
 ## The front strip
 
@@ -360,9 +400,13 @@ is not quoted is a **choice**.
    in the HQ section), so a lane without a bridge can still be taken from the
    enemy's side; the rift's section for the +50% is between the two mid
    columns, or any jump that crosses the rift; a teleport's way is the fleet's
-   path round the rocks. Not built yet: the mothership hit at both ends while
-   it travels (it stays at its start until it lands), and the half recharge
-   after a cancelled jump.
+   path round the rocks. Built later (2026-12-20): the mothership hit at both
+   ends while it travels (it stays at its start until it lands; a fleet at the
+   landing spot starts a fight there, `b.msEnd`, which becomes its own fight
+   when it lands; every hit on it, and its guns, count half at either end; beaten
+   on the way, the jump stops), and the half recharge (30 s) after a stopped
+   jump. A tap on either end stops it (the landing's counter, or the
+   mothership at its start).
 2. **Built** (the view; the HUD's front strip comes with step 3). View:
    `games/lms/rift-view.js`: the rift, the bridges, anchor rings with
    their filling dots, the HQ and its shield, the view flipped for the right
@@ -384,8 +428,8 @@ is not quoted is a **choice**.
    Rose, a bridge fight, a jump: [../mocks/lms/rift-breach-view.jpg](../mocks/lms/rift-breach-view.jpg).
 3. **Built.** Setup tab, links, bots (`bots.js`).
 
-   As built: a **Breach** chip after Battle and Chill (text like the other two,
-   no icon yet), sizes 5, 10 and 25 a team (10 first), a line with the drawn
+   As built: a **Breach** chip after Battle and Chill, with the `rift` dot icon
+   (also on the Online tab's Breach), sizes 5, 10 and 25 a team (10 first), a line with the drawn
    map (motherships, lanes, anchors, length, minutes) and a **New map** key
    (a new seed, the same picks); `?mode=rift` opens it. In the game: no 2x key,
    the top's team chips show the anchors each team holds, the round minimap
@@ -394,8 +438,10 @@ is not quoted is a **choice**.
    how it was won (took the HQ, more anchors at the end, held anchors
    longer). Bots as planned (below "Bots"), and with all their fleets at an
    enemy's anchor. **choice**: the chip's word "Breach". Bot
-   matches mostly end on the clock with the front at the rift (a long bot run
-   on Phex's PC can tune that).
+   matches used to end on the clock with the front at the rift; fixed
+   2026-12-20 (below "Bots"): over 8 matches of 10 a team, anchors taken from
+   the enemy went from 39 to 144, and past the rift from 12 to 53. They still
+   end on the clock, not at an HQ.
 4. Online (as built): the server's matches take a mode (`server/lms/match.js`:
    `mode: 'rift'`, two teams, the seats it costs are size × 2), quick matches
    and rooms of 5, 10 or 25 a team; a quick match only meets others of its

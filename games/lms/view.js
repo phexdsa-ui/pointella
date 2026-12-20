@@ -55,9 +55,16 @@ export function createView(canvas, g, opts = {}) {
   // opts.gl: a canvas under this one; its dots then go to the GPU (gl-dots.js), the rest stays on this 2D canvas
   const ctx2d = canvas.getContext('2d'), gd = opts.gl ? glDots(opts.gl) : null;
   const ctx = gd ? gd.wrap(ctx2d) : ctx2d;
-  const field = createPlayfield({ x0: -R, y0: -R, x1: R, y1: R, spacing: FIELD_SP, level: opts.level ?? 'calm' });
+  // Rift Breach: the ground only over the band, not the square round it (two thirds of it was off the map and
+  // stepped every frame anyway)
+  const box = rift ? { x0: -rift.L / 2, y0: -rift.W / 2, x1: rift.L / 2, y1: rift.W / 2 } : { x0: -R, y0: -R, x1: R, y1: R };
+  const field = createPlayfield({ ...box, spacing: FIELD_SP, level: opts.level ?? 'calm' });
   const inside = [];
   for (let i = 0; i < field.n; i++) if (rift ? g.rift.inBand(field.homeX[i], field.homeY[i], 20) : Math.hypot(field.homeX[i], field.homeY[i]) < R - 20) inside.push(i);
+  // far out the ground's resting dots are thinned (LOD): every 2nd (or 4th) row and column, when they would sit
+  // closer than FIELD_THIN px on screen; dots that are lit or moved are always drawn
+  const FIELD_THIN = 3.2, grid = new Uint8Array(field.n);
+  for (const i of inside) grid[i] = ((Math.round((field.homeX[i] - box.x0) / FIELD_SP) & 3) | ((Math.round((field.homeY[i] - box.y0) / FIELD_SP) & 3) << 2));
   const last = new Map();   // fleet id -> last position (for the wake)
   const marks = [];         // short-lived rings and streams drawn over the field: { x, y, t, life, color, kind }
   let W = 0, H = 0, dpr = 1, T = 0;
@@ -145,7 +152,8 @@ export function createView(canvas, g, opts = {}) {
 
   function drawField() {
     const { px, py, al, lit, lr, lg, lb } = field.out;
-    const r = Math.max(0.7, Math.min(2.2, FIELD_SP * P.z * 0.035));
+    const gap = FIELD_SP * P.z, thin = gap * 2 < FIELD_THIN ? 15 : gap < FIELD_THIN ? 5 : 0;   // a mask of the grid's low bits: 0 all, 5 every 2nd, 15 every 4th
+    const r = Math.max(0.7, Math.min(2.2, FIELD_SP * P.z * 0.035)) * (thin === 15 ? 1.6 : thin ? 1.3 : 1);
     ctx.fillStyle = 'rgba(42,61,107,0.55)';
     ctx.beginPath();
     const hot = new Map();
@@ -159,6 +167,7 @@ export function createView(canvas, g, opts = {}) {
         let l = hot.get(key); if (!l) hot.set(key, (l = [])); l.push(sx, sy);
         continue;
       }
+      if (thin && (grid[i] & thin)) continue;
       dotPath(sx, sy, r);
     }
     ctx.fill();
@@ -207,14 +216,17 @@ export function createView(canvas, g, opts = {}) {
     // no-teleport rings round the bonuses
     for (const z of g.zones) dottedCircle(z.x, z.y, z.r, C['mood-amber'], { step: 12, size: 1.2, a: 0.45, spin: -T * 0.05 });
     // rocks: lumpy lit Sand boulders (looks.js)
+    // far out a rock is one plain dot: all of them in one path and one fill (Rift Breach's ridges are hundreds)
+    const farRocks = [];
     g.rocks.forEach((r, k) => {
       if (r.sun || r.edge || r.rift) return;   // the sun's core: drawn as the sun; the rift's edge and tear: by drawRift
       const q = r.belt ? g.sys.rideAt(r, g.T) : r;   // the belt turns smoothly here, in steps in the rules
       const [sx, sy] = S(q.x, q.y);
       if (!onScreen(sx, sy, r.r * P.z + 10)) return;
-      if (r.r * P.z < LOD) { ctx.fillStyle = 'rgba(214,180,120,0.55)'; ctx.beginPath(); dotPath(sx, sy, Math.max(1.2, r.r * P.z)); ctx.fill(); return; }
+      if (r.r * P.z < LOD) { farRocks.push(sx, sy, Math.max(1.2, r.r * P.z)); return; }
       drawRock(ctx, sx, sy, r.r * P.z, T, r.look ?? k + 1);
     });
+    if (farRocks.length) { ctx.fillStyle = 'rgba(214,180,120,0.55)'; ctx.beginPath(); for (let i = 0; i < farRocks.length; i += 3) dotPath(farRocks[i], farRocks[i + 1], farRocks[i + 2]); ctx.fill(); }
     if (g.eco) drawDeposits(ctx, g, { S, z: P.z, t: T, W, H });   // chill: what fleets mine (eco-view.js)
     if (g.bld) drawStructs(ctx, g, { S, z: P.z, t: T, W, H });   // chill: sites and structures (build-view.js)
     if (view.hall && g.sys) drawHallSite(ctx, g, view.hall, { S, z: P.z, t: T });   // a Wing hall place: the hall standing there (hall-site.js)
@@ -325,16 +337,23 @@ export function createView(canvas, g, opts = {}) {
       const col = teamColor(p.team), k = Math.max(0, Math.min(1, 1 - (t.at - g.T) / (t.from != null ? Math.max(0.1, t.at - t.from) : RULES.teleportDelay)));
       if (62 * P.z < LOD && p.id !== me) { dottedCircle(t.x, t.y, 120 * (1.4 - k), col, { step: 12, size: 1.2, spin: T * 3, a: 0.4 + 0.5 * k }); continue; }
       // dots gathering in from all round
+      // (one colour: one path and one fill)
+      ctx.fillStyle = alpha(col, 0.25 + 0.6 * k); ctx.beginPath();
       for (let i = 0; i < 48; i++) {
         const a = i * 2.39996 + T * 1.5, d = r * (1.2 + 3.2 * (1 - ((k + (i % 6) / 6) % 1)));
-        ctx.fillStyle = alpha(col, 0.25 + 0.6 * k); ctx.beginPath(); dotPath(sx + Math.cos(a) * d, sy + Math.sin(a) * d, Math.max(1, r * 0.05)); ctx.fill();
+        dotPath(sx + Math.cos(a) * d, sy + Math.sin(a) * d, Math.max(1, r * 0.05));
       }
-      // the countdown: a ring of dots that fills
+      ctx.fill();
+      // the countdown: a ring of dots that fills (the filled ones, then the rest)
       const n = 36;
-      for (let i = 0; i < n; i++) {
-        const a = -Math.PI / 2 + i / n * Math.PI * 2, on = i / n < k;
-        ctx.fillStyle = on ? alpha(p.id === me ? BLUE : col, 0.95) : alpha(C['ink-muted'], 0.3);
-        ctx.beginPath(); dotPath(sx + Math.cos(a) * r * 2.2, sy + Math.sin(a) * r * 2.2, Math.max(1.2, r * 0.06)); ctx.fill();
+      for (const on of [true, false]) {
+        ctx.fillStyle = on ? alpha(p.id === me ? BLUE : col, 0.95) : alpha(C['ink-muted'], 0.3); ctx.beginPath();
+        for (let i = 0; i < n; i++) {
+          if ((i / n < k) !== on) continue;
+          const a = -Math.PI / 2 + i / n * Math.PI * 2;
+          dotPath(sx + Math.cos(a) * r * 2.2, sy + Math.sin(a) * r * 2.2, Math.max(1.2, r * 0.06));
+        }
+        ctx.fill();
       }
       // the ghost of the mothership, more solid as it charges
       ctx.globalAlpha = 0.15 + 0.6 * k;
@@ -645,6 +664,7 @@ export function createView(canvas, g, opts = {}) {
     drawMarks(dt);
     drawTarget();
     drawAim();
+    drawTpPreview();
     if (view.gl) gd.end();
   };
   view.target = null;
@@ -652,6 +672,32 @@ export function createView(canvas, g, opts = {}) {
   // tap"): a dotted ring closes in on the spot while the second tap can still come, and dots run from each
   // picked fleet to it. view.aim = { x, y, t0 (s, performance.now), life, color, fids }
   view.aim = null;
+  // a held teleport (ui.js teleportAt, Phex: "it needs a preview when hold"): view.tpPreview = { tx, ty (the
+  // finger), x, y (where it lands), moved, wait } or { tx, ty, why }. The ghost of your mothership where it
+  // lands in a ring of dots, dots from the finger when the spot was moved to a free one, the jump's seconds;
+  // refused: a coral ring with a cross of dots under the finger, and why.
+  view.tpPreview = null;
+  function drawTpPreview() {
+    const v = view.tpPreview, p = g.P(me); if (!v || !p) return;
+    const r = Math.max(12, 62 * P.z), font = `400 ${Math.max(11, Math.min(16, r * 0.4))}px Bungee, Fredoka, system-ui`;
+    ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    if (v.why) {
+      const [sx, sy] = S(v.tx, v.ty), col = C['mood-coral'];
+      dottedCircle(v.tx, v.ty, Math.max(70, 24 / P.z), col, { step: 10, size: 1.6, spin: T, a: 0.85 });
+      ctx.fillStyle = alpha(col, 0.9); ctx.beginPath();
+      for (let k = -3; k <= 3; k++) { dotPath(sx + k * 5, sy + k * 5, 2); dotPath(sx + k * 5, sy - k * 5, 2); }
+      ctx.fill();
+      ctx.fillStyle = C.ink; ctx.fillText(v.why, sx, sy - Math.max(30, 70 * P.z));
+      return;
+    }
+    const [sx, sy] = S(v.x, v.y);
+    if (v.moved) dottedLine(v.tx, v.ty, v.x, v.y, BLUE, { step: 12, size: 1.4, a: 0.6, off: (T * 2) % 1 });
+    dottedCircle(v.x, v.y, 120, BLUE, { step: 10, size: 1.8, spin: T * 2, a: 0.9 });
+    ctx.globalAlpha = 0.55;
+    drawMothership(ctx, sx, sy, r * 0.8, T, teamColor(p.team), { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull });
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = C.ink; ctx.fillText(v.wait != null ? `${Math.round(v.wait)} s` : '', sx, sy - r * 2);
+  }
   function drawAim() {
     const a = view.aim; if (!a) return;
     const u = (performance.now() / 1000 - a.t0) / a.life;

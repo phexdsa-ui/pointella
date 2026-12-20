@@ -176,9 +176,11 @@ function buildSide() {
     side.append(row);
     const disc = row.querySelector('.fl');
     let held = null;
+    // Phex (2026-12-20): "single tap on fleet: select or unselect / double tap: select this fleet only / long tap:
+    // focus view on fleet. show menu / single or double tap while ring is open, close the ring and perform the
+    // action / long tap while ring is open sends the fleet home or retreats when in combat"
     disc.addEventListener('pointerdown', (e) => {
-      // Phex: "a long tap selects only that fleet"
-      held = setTimeout(() => { held = 'done'; selectOnly(f); }, 550);
+      held = setTimeout(() => { held = 'done'; if (ringFid !== null) { closeRing(); homeOrRetreat(f); } else { focusFleet(f); openRing(f); } }, DISC_HOLD_MS);
       swipe = { y: e.clientY, x: e.clientX, from: f, on: null, seen: new Set() };
     });
     let lastUp = 0;
@@ -189,13 +191,11 @@ function buildSide() {
       clearTimeout(held); held = null;
       if (swiped) return;
       const now = performance.now();
-      // Phex: "two short taps on the fleet icon remove it from formation
-      // (first selects, 2nd removes)"
-      if (now - lastUp < 350) { lastUp = 0; view.selected.delete(f.id); closeRing(); updateSide(); hint(`Fleet ${f.idx + 1} left the group`, 1400); return; }
+      closeRing();
+      if (now - lastUp < DISC_DOUBLE_MS) { lastUp = 0; selectOnly(f); return; }
       lastUp = now;
-      view.selected.add(f.id); updateSide();
-      // Phex: "clicking them on the right sides should put focus view on them" (+ its ring)
-      focusFleet(f); openRing(f);
+      toggle(f);
+      if (!view.selected.has(f.id)) hint(view.selected.size ? `Fleet ${f.idx + 1} left the group · ${view.selected.size} selected` : 'None selected', 1400);
     };
     disc.addEventListener('pointermove', (e) => {
       // a swipe along the sidebar selects a group: every disc the finger crosses
@@ -223,11 +223,19 @@ function buildSide() {
   }
   updateSide();
 }
-// only this fleet in the group (a long tap on its disc)
+const DISC_HOLD_MS = 550, DISC_DOUBLE_MS = 350;
+// only this fleet in the group (a double tap on its disc)
 function selectOnly(f) {
   view.selected.clear(); view.selected.add(f.id);
-  closeRing(); updateSide(); focusFleet(f);
+  closeRing(); updateSide();
   hint(`Only fleet ${f.idx + 1}`, 1400);
+}
+// a long tap on a disc while a ring is open: that fleet home, or out of its fight
+function homeOrRetreat(f) {
+  if (f.battle) { const r = g.retreat(ME, f.id); hint(r.ok ? `Fleet ${f.idx + 1} retreats: home in ${RULES.retreatS} s` : `Fleet ${f.idx + 1}: ${r.why}`); }
+  else if (f.state === 'home') hint(`Fleet ${f.idx + 1} is home`, 1400);
+  else { const r = g.send(ME, [f.id], { kind: 'home' }); hint(r.ok ? `Fleet ${f.idx + 1}: coming home` : `Fleet ${f.idx + 1}: ${r.why}`); }
+  updateSide();
 }
 // speed up these fleets, the ones that fly
 function boostFleets(list) {
@@ -393,6 +401,7 @@ function updateRing(t = 0) {
 // ---------- skills ----------
 function setMode(m, text) {
   mode = mode === m ? null : m;
+  if (mode !== 'teleport') view.tpPreview = null;
   document.querySelectorAll('#skills .pt-disc').forEach((b) => b.classList.toggle('on', b.id === `sk-${mode}`));
   if (mode) hint(text, 0); else unhint();
 }
@@ -532,7 +541,7 @@ $('sk-teleport').addEventListener('click', () => {
   const p = g.P(ME);
   if (p.tpTo) { g.cancelTeleport(ME); hint('Teleport stopped', 1600); return; }   // tapping 🌀 while it charges stops it too
   if (g.T < p.tpReady) { hint(`Teleport ready in ${Math.ceil(p.tpReady - g.T)} s`); return; }
-  setMode('teleport', g.rift ? 'Tap an anchor your team holds, or your HQ section: the jump takes its time' : 'Tap the map: where your mothership goes. Your group comes along');
+  setMode('teleport', g.rift ? 'Tap an anchor your team holds, or your HQ section, or hold to see where it lands: the jump takes its time' : 'Tap the map: where your mothership goes. Your group comes along');
 });
 $('sk-shield').addEventListener('click', () => { const r = g.shield(ME); hint(r.ok ? `Shield up for ${RULES.shieldS} s: it drops when you start an attack` : `Shield: ${r.why}`, 3000); });
 // Phex: "shield breaker probably is best a click target and use on target (confirm on tap) ... the selection button is annoying":
@@ -584,7 +593,7 @@ function updateSkills() {
   // indicate how long it's active"
   const fortLeft = Math.min(RULES.fortifyS, Math.max(0, p.fortifyUntil - g.T));
   $('sk-fortify').style.setProperty('--fill', (fortLeft / RULES.fortifyS).toFixed(3));
-  $('sk-fortify').querySelector('small').textContent = fortLeft > 0 ? `${Math.min(RULES.fortifyS, Math.ceil(fortLeft))} s` : `${p.fortifyN}x`;
+  $('sk-fortify').querySelector('small').textContent = fortLeft > 0 ? `${Math.min(RULES.fortifyS, Math.ceil(fortLeft - 1e-6))} s` : `${p.fortifyN}x`;
   $('sk-double').classList.toggle('used', p.doubleN <= 0 && !p.double);
   $('sk-double').classList.toggle('live', !!p.double);
   $('sk-double').querySelector('small').textContent = `${p.doubleN}x`;
@@ -682,6 +691,31 @@ function nearest(list, w, r) {
   for (const o of list) { const d = Math.hypot(o.x - w.x, o.y - w.y); if (d < bd) { bd = d; best = o; } }
   return best;
 }
+// ---------- where a teleport goes (Phex: "selecting a teleport spot is impossible. (a) it claims all the time
+// too close to rocks. (b) it needs a preview when hold. (c) it needs an autoarrange teleport when just pressing at
+// the center or when clicking from zoomed out view") ----------
+// A tap: the spot itself when free, else the free spot nearest to it in the same anchor ring or HQ section
+// (g.tpSpot); zoomed out, a tap near an anchor's dot is a tap on the anchor. A hold (TP_HOLD_MS) shows where
+// it would land before you let go: the ghost mothership, the jump's seconds, or why not; drag to move it.
+const TP_HOLD_MS = 280, TP_REACH_PX = 40;   // choices
+const tpReach = () => Math.max(0, TP_REACH_PX / view.cam.z - (g.rift ? RIFT.ringR : 0));
+function tpPreview(w) {
+  const r = g.tpSpot(ME, w.x, w.y, { reach: tpReach(), wait: true });
+  view.tpPreview = r.why ? { tx: w.x, ty: w.y, why: r.why } : { tx: w.x, ty: w.y, x: r.x, y: r.y, moved: r.moved, wait: r.wait };
+  return r;
+}
+function teleportAt(w) {
+  view.tpPreview = null;
+  const spot = g.tpSpot(ME, w.x, w.y, { reach: tpReach() });
+  if (spot.why) { hint(`Teleport: ${spot.why}`, 2600); return; }
+  // Phex: "A" (the group comes along) - "its an implicit recall. delaying the teleport"
+  const group = [...view.selected].filter((id) => g.F(id)?.state !== 'home');
+  const r = g.teleport(ME, spot.x, spot.y, group);
+  const wait = r.ok ? Math.round(r.at - g.T) : 0;   // Rift Breach: the jump's own time (rift.js tpTime)
+  hint(r.ok ? `Teleport in ${wait} s${group.length ? `, ${group.length} fleet${group.length > 1 ? 's' : ''} along` : ''}${r.cost ? `, ${r.cost} energy` : ''}. Tap it to stop` : `Teleport: ${r.why}`, r.ok ? Math.min(6, wait) * 1000 : 2600);
+  if (r.ok) setMode(null);
+}
+let tpHold = null;   // { timer, on }: a hold in teleport mode
 // What a tap at world point w means.
 export function targetAt(w) {
   const z = view.cam.z, px = (n) => Math.max(n, 26 / z);
@@ -707,23 +741,19 @@ const lastOwnTap = { id: null, t: 0 };
 const WORD = { home: 'coming home', ms: 'attacking the mothership', fleet: 'attacking the fleet', battle: 'joining the fight', bonus: 'fetching the bonus', monster: 'off to fight the monster', deposit: 'off to mine', portal: 'off through the portal', pirate: 'chasing the pirate', point: 'flying there' };
 
 const AIM_T = 0.7, AIM_PX = 48;   // the double tap's window and reach (choices)
+const quickAction = () => !!g.rift;   // one tap acts: on in Rift Breach (Phex), the double tap elsewhere
 let aimAt = null;
 const aimColour = (k) => BRAND.color[['ms', 'fleet', 'battle', 'monster', 'pirate'].includes(k) ? 'mood-coral' : k === 'deposit' ? 'mood-amber' : k === 'home' ? 'mood-mint' : 'dot'];
 function tapMap(sx, sy) {
   const w = view.toWorld(sx, sy);
   if (mode === 'build') { openBuild(w); return; }
-  if (mode === 'teleport') {
-    // Phex: "A" (the group comes along) - "its an implicit recall. delaying the teleport"
-    const group = [...view.selected].filter((id) => g.F(id)?.state !== 'home');
-    const r = g.teleport(ME, w.x, w.y, group);
-    const wait = r.ok ? Math.round(r.at - g.T) : 0;   // Rift Breach: the jump's own time (rift.js tpTime)
-    hint(r.ok ? `Teleport in ${wait} s${group.length ? `, ${group.length} fleet${group.length > 1 ? 's' : ''} along` : ''}${r.cost ? `, ${r.cost} energy` : ''}. Tap it to stop` : `Teleport: ${r.why}`, r.ok ? Math.min(6, wait) * 1000 : 2600);
-    if (r.ok) setMode(null);
-    return;
-  }
+  if (mode === 'teleport') { teleportAt(w); return; }
   // a teleport on its way: a tap on it stops it (Phex: "an abort by tapping it")
-  const tp = g.P(ME).tpTo;
-  if (tp && Math.hypot(w.x - tp.x, w.y - tp.y) < Math.max(150, 40 / view.cam.z)) { g.cancelTeleport(ME); hint('Teleport stopped', 1600); return; }
+  // In Rift Breach also its start end: the mothership is half at each end while it travels
+  const tp = g.P(ME).tpTo, me = g.P(ME), reachTp = Math.max(150, 40 / view.cam.z);
+  if (tp && (Math.hypot(w.x - tp.x, w.y - tp.y) < reachTp || (g.rift && Math.hypot(w.x - me.x, w.y - me.y) < reachTp))) {
+    g.cancelTeleport(ME); hint(g.rift ? `Teleport stopped · :teleport: ${Math.ceil(me.tpReady - g.T)} s` : 'Teleport stopped', 1600); return;
+  }
   if (mode === 'breaker') {
     const t = nearest(g.players.filter((p) => g.hostile(p.id, ME)), w, Math.max(120, 30 / view.cam.z));
     const r = t ? g.breaker(ME, t.id) : { ok: false, why: 'tap an enemy mothership' };
@@ -772,7 +802,9 @@ function tapMap(sx, sy) {
   }
   // Phex: "sending fleets needs to become a quick double tap with visual pointella style feedback after the
   // first tap": the first tap aims (view.aim), a second on the same spot or target within AIM_T sends
-  const t = targetAt(w), nowS = now / 1000, same = aimAt && nowS - aimAt.t0 < AIM_T
+  // Rift Breach: quick action (Phex: "a quick action mode which is turned on in this match. so clicking
+  // somewhere results in immediate action"): one tap sends, no aiming first
+  const t = targetAt(w), nowS = now / 1000, same = quickAction() || aimAt && nowS - aimAt.t0 < AIM_T
     && (Math.hypot(sx - aimAt.sx, sy - aimAt.sy) < AIM_PX || (t.kind === aimAt.t.kind && t.id != null && t.id === aimAt.t.id));
   if (!same) {
     aimAt = { sx, sy, t0: nowS, t };
@@ -782,7 +814,7 @@ function tapMap(sx, sy) {
   aimAt = null; view.aim = null;
   const r = g.send(ME, [...view.selected], t);
   hint(r.ok ? `${r.sent} fleet${r.sent > 1 ? 's' : ''} ${WORD[t.kind]}` : r.why);
-  if (r.ok && t.kind === 'point') view.marks.push({ x: w.x, y: w.y, t: 0, life: 0.5, kind: 'ring', color: '#408cff', r: 60 });
+  if (r.ok && (t.kind === 'point' || quickAction())) view.marks.push({ x: w.x, y: w.y, t: 0, life: 0.5, kind: 'ring', color: aimColour(t.kind), r: 60 });   // quick action: the only feedback, so on every target
   updateSide();
 }
 
@@ -794,17 +826,22 @@ canvas.addEventListener('pointerdown', (e) => {
   try { canvas.setPointerCapture(e.pointerId); } catch { /* made-up touches */ }
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pts.size === 1) pan = { x: e.clientX, y: e.clientY, cx: view.cam.x, cy: view.cam.y, moved: false };
+  if (pts.size === 1 && mode === 'teleport' && !g.over) {
+    const at = { x: e.clientX, y: e.clientY };
+    tpHold = { on: false, timer: setTimeout(() => { if (!tpHold) return; tpHold.on = true; const p = pts.values().next().value ?? at; tpPreview(view.toWorld(p.x, p.y)); }, TP_HOLD_MS) };
+  } else if (tpHold) { clearTimeout(tpHold.timer); tpHold = null; view.tpPreview = null; }
   if (pts.size === 2) { if (!$('bring').hidden) foldBuild(); const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: view.cam.z }; pan = null; }
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!pts.has(e.pointerId)) return;
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (tpHold?.on) { tpPreview(view.toWorld(e.clientX, e.clientY)); return; }   // the held spot follows the finger
   if (pinch && pts.size >= 2) {
     const [a, b] = [...pts.values()];
     view.cam.z = Math.max(view.minZ(), Math.min(MAX_Z, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
   } else if (pan) {
     const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
-    if (Math.hypot(dx, dy) > 8) pan.moved = true;
+    if (Math.hypot(dx, dy) > 8) { pan.moved = true; if (tpHold) { clearTimeout(tpHold.timer); tpHold = null; } }
     if (pan.moved && !$('bring').hidden) foldBuild();
     if (pan.moved) { view.cam.x = pan.cx - (view.flip ?? 1) * dx / view.cam.z; view.cam.y = pan.cy - dy / view.cam.z; clampCam(); }
   }
@@ -812,6 +849,10 @@ canvas.addEventListener('pointermove', (e) => {
 const lift = (e) => {
   if (!pts.has(e.pointerId)) return;
   pts.delete(e.pointerId);
+  if (tpHold) {
+    const held = tpHold.on; clearTimeout(tpHold.timer); tpHold = null;
+    if (held) { view.tpPreview = null; if (e.type === 'pointerup' && !g.over && mode === 'teleport') teleportAt(view.toWorld(e.clientX, e.clientY)); if (!pts.size) { pan = null; pinch = null; } return; }
+  }
   if (pan && !pan.moved && e.type === 'pointerup' && !g.over && !swallowTap) tapMap(e.clientX, e.clientY);
   if (!pts.size) swallowTap = false;
   if (!pts.size) { pan = null; pinch = null; }
@@ -1310,7 +1351,10 @@ function drawRiftMini(t) {
   const { k } = miniSize(), c = mctx, m = g.rift.map, b = riftBox(), F = view.flip ?? 1;
   const X = (x) => (b.ox + F * x * b.s) * k, Y = (y) => (b.oy + y * b.s) * k;
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, mini.width, mini.height);
-  const dot = (x, y, rad, col, a = 1) => { c.globalAlpha = a; c.fillStyle = col; c.beginPath(); c.arc(x, y, rad * k, 0, 7); c.fill(); };
+  // the dots go in batches, one path and one fill a colour (it drew 230 fills a frame one by one), after the ground
+  const batch = new Map();
+  const dot = (x, y, rad, col, a = 1) => { const key = `${col}|${a}`; let l = batch.get(key); if (!l) batch.set(key, (l = [])); l.push(x, y, rad * k); };
+  const flush = () => { for (const [key, l] of batch) { const i = key.lastIndexOf('|'); c.globalAlpha = Number(key.slice(i + 1)); c.fillStyle = key.slice(0, i); c.beginPath(); for (let j = 0; j < l.length; j += 3) { c.moveTo(l[j] + l[j + 2], l[j + 1]); c.arc(l[j], l[j + 1], l[j + 2], 0, 7); } c.fill(); } batch.clear(); };
   c.globalAlpha = 0.9; c.fillStyle = MC['night-800']; c.fillRect((b.ox - m.L / 2 * b.s) * k, (b.oy - m.W / 2 * b.s) * k, m.L * b.s * k, m.W * b.s * k);
   for (let i = 0; i <= 40; i++) { const x = -m.L / 2 + i / 40 * m.L; dot(X(x), Y(-m.W / 2), 0.7, MC['rim-strong'], 0.8); dot(X(x), Y(m.W / 2), 0.7, MC['rim-strong'], 0.8); }
   // who holds what: the HQ sections and each held anchor's ground in the holder's colour (rift-view.js TERRITORY)
@@ -1339,11 +1383,13 @@ function drawRiftMini(t) {
     else miniShape(c, X(p.x), Y(p.y), 1.6 * k, 'tri', teamColor(p.team));
   }
   for (const f of g.fleets) if (f.owner === ME && f.state !== 'home' && f.ships > 0) dot(X(f.x), Y(f.y), 1, MC.dot, 0.9);
-  c.shadowColor = MC.dot; c.shadowBlur = 6 * k; dot(X(me0.x), Y(me0.y), 2.4, MC.dot, 1); c.shadowBlur = 0;
+  flush();
+  c.shadowColor = MC.dot; c.shadowBlur = 6 * k; dot(X(me0.x), Y(me0.y), 2.4, MC.dot, 1); flush(); c.shadowBlur = 0;
   const a0 = view.toWorld(0, 0), a1 = view.toWorld(view.size.W, view.size.H);
   const x0 = Math.max(Math.min(X(a0.x), X(a1.x)), 0), x1 = Math.min(Math.max(X(a0.x), X(a1.x)), mini.width), y0 = Math.max(Y(a0.y), 0), y1 = Math.min(Y(a1.y), mini.height);
   for (let x = x0; x <= x1; x += 4 * k) { dot(x, y0, 0.6, MC.ink, 0.8); dot(x, y1, 0.6, MC.ink, 0.8); }
   for (let y = y0; y <= y1; y += 4 * k) { dot(x0, y, 0.6, MC.ink, 0.8); dot(x1, y, 0.6, MC.ink, 0.8); }
+  flush();
   c.globalAlpha = 1;
 }
 // G, me, v: another game while watching (👁, watch-v.js): its system, its camera, no "you"

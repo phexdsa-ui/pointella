@@ -229,8 +229,10 @@ export function createRift(g, m, ctx) {
   function anchors(dt) {
     connect();
     for (const a of A) {
-      const s = S(a.id), { fl, ms } = near(a.x, a.y, RIFT.ringR);
-      const has = [fl[0].length > 0 || ms[0], fl[1].length > 0 || ms[1]];
+      // only fleets hold a ring (Phex: "it needs fleets to stay inside to be defended"): a mothership in it
+      // neither stops the enemy filling it nor fills it
+      const s = S(a.id), { fl } = near(a.x, a.y, RIFT.ringR);
+      const has = [fl[0].length > 0, fl[1].length > 0];
       s.contested = has[0] && has[1];
       // its level grows while held and joined up
       if (s.own != null && !cut(a.id)) s.grow += dt;
@@ -275,9 +277,9 @@ export function createRift(g, m, ctx) {
       s.breached = A.some((a) => a.ci === homeCol(t) && S(a.id).own === foe);
       if (s.breached !== was) ev({ type: s.breached ? 'hqBreached' : 'hqShielded', team: t, x: h.x, y: h.y });
       if (!s.breached) { s.prog = 0; return; }
-      const { fl, ms } = near(h.x, h.y, RIFT.hqR);
+      const { fl } = near(h.x, h.y, RIFT.hqR);   // the HQ too: only fleets defend it (choice, as the anchors)
       shoot(s, h.x, h.y, fl[foe], RIFT.hqTurretDps * 2, dt, 'hq');
-      if (fl[foe].length && !fl[t].length && !ms[t]) {
+      if (fl[foe].length && !fl[t].length) {
         const k = Math.min(RIFT.fastest, 1 + RIFT.perFleet * (fl[foe].length - 1));
         s.prog += k / (RIFT.hqTakeS / (st.overtime ? 2 : 1)) * dt;
         if (s.prog >= 1 && !g.over) end('hq', foe);
