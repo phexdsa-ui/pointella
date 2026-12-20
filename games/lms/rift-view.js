@@ -13,7 +13,8 @@
 import { BRAND } from '../../ui/brand.js';
 import { TEAMS } from './rules.js';
 import { RIFT, riftXAt } from './rift.js';
-import { riftModel, drawStruct } from './rift-art.js';
+import { riftModel } from './rift-art.js';
+import { drawStructPic } from './struct-art.js';
 
 const C = BRAND.color;
 const TAU = Math.PI * 2;
@@ -139,9 +140,7 @@ function drawAnchor(g, game, a, v, on, size) {
   // the model up close, a glowing crystal far out
   if (r > 34) {
     const w = r * 1.9;
-    g.save(); g.translate(sx - w / 2, sy - w / 2 - r * 0.15); if (cut) g.globalAlpha = 0.5;
-    drawStruct(g, riftModel(`rb-anchor-${lv}`), w, w, t + a.id, { pitch: 0.5, zoom: 0.95, step: r > 110 ? 1 : r > 60 ? 2 : 3, team: rgbOf(col), dot: Math.max(0.8, w / 300) });
-    g.restore();
+    drawStructPic(g, riftModel(`rb-anchor-${lv}`), `rb-anchor-${lv}|${col}`, sx - w / 2, sy - w / 2 - r * 0.15, w, t, { pitch: 0.5, zoom: 0.95, step: r > 110 ? 1 : r > 60 ? 2 : 3, team: rgbOf(col), dot: Math.max(0.8, w / 300) }, cut ? 0.5 : 1);
   } else {
     g.fillStyle = rgba('#b388eb', 0.9); g.beginPath(); dotP(g, sx, sy, Math.max(2, r * 0.28)); g.fill();
     g.fillStyle = rgba(col, 0.9); g.beginPath(); dotP(g, sx, sy, Math.max(1.2, r * 0.12)); g.fill();
@@ -169,10 +168,8 @@ function drawHq(g, game, h, s, v, on, size) {
   const { S, z, t } = v, [sx, sy] = S(h.x, h.y), r = RIFT.hqR * z, col = teamCol(h.team);
   if (!on(sx, sy, r + 60)) return;
   if (r > 30) {
-    const w = r * 2.1;
-    g.save(); g.translate(sx - w / 2, sy - w / 2 - r * 0.1);
-    drawStruct(g, riftModel(s.breached ? 'rb-hq-breached' : 'rb-hq'), w, w, t * 0.6, { pitch: 0.45, zoom: 0.9, step: r > 100 ? 1 : r > 60 ? 2 : 4, team: rgbOf(col), dot: Math.max(0.8, w / 320) });
-    g.restore();
+    const w = r * 2.1, kind = s.breached ? 'rb-hq-breached' : 'rb-hq';
+    drawStructPic(g, riftModel(kind), `${kind}|${col}`, sx - w / 2, sy - w / 2 - r * 0.1, w, t * 0.6, { pitch: 0.45, zoom: 0.9, step: r > 100 ? 1 : r > 60 ? 2 : 4, team: rgbOf(col), dot: Math.max(0.8, w / 320) });
   } else {
     g.fillStyle = col; g.beginPath(); dotP(g, sx, sy, Math.max(3, r * 0.35)); g.fill();
   }

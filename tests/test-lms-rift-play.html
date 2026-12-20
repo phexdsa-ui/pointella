@@ -73,6 +73,11 @@ try {
   const mm = $('minimap').getBoundingClientRect();
   const lit = (() => { const c = $('minimap'), x = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < x.length; i += 4) if (x[i + 3] > 0) n++; return n; })();
   check('the minimap is the front strip: the band, wide', lit > 100 && mm.width > mm.height * 2, `${lit} ${mm.width}x${mm.height}`);
+  { // its dots in one fill a colour (it took 230 fills a frame one by one)
+    const P2 = w.CanvasRenderingContext2D.prototype, f0 = P2.fill; let k = 0;
+    P2.fill = function (...a) { if (this.canvas === $('minimap')) k++; return f0.apply(this, a); };
+    await wait(400); const n0 = k; P2.fill = f0;
+    check('…drawn cheaply: a few fills a frame, not one a dot', n0 > 0 && n0 < 60 * 25, `${n0} fills in 0.4 s`); }
   { const c = $('minimap'), row = c.getContext('2d').getImageData(0, Math.round(c.height * 0.3), c.width, 1).data, on = [];
     for (let i = 0; i < c.width; i++) if (row[i * 4 + 3] > 200) on.push(i);
     const at = (i) => row.slice(i * 4, i * 4 + 4), l = at(on[0] + 3), r = at(on[on.length - 1] - 3);
