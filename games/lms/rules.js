@@ -87,7 +87,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 28;
+export const RULES_VERSION = 29;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -446,6 +446,9 @@ export function createGame(opts = {}) {
     const at = openSpot(1500 + i * 600, R - 900, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1200) && g.monsters.every((m) => Math.hypot(m.x - x, m.y - y) > 700));
     return { kind, x: at.x, y: at.y };
   });
+  // the Aerie (galaxy layout 5): its great ring station with the Merc dock, out in the open (mercs.md, step 3);
+  // only something to look at and tap (choice: renting works anywhere in your own Aerie)
+  g.station = g.dock != null ? (() => { const at = openSpot(1600, R - 1500, (x, y) => g.players.every((p) => Math.hypot(p.x - x, p.y - y) > 1400)); return { kind: 'aerie', team: g.dock, x: at.x, y: at.y, r: 520 }; })() : null;
   // the star system's lairs: the first monsters move in (a kraken on a moon, a wyrm at
   // the ice planet, hives in the belt's corridor) and ride along
   if (sys) {
@@ -516,6 +519,7 @@ export function createGame(opts = {}) {
     p.comeback = [];
     if (carry) { for (const k of ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter']) p[k] = carry[k] ?? 0; p.treasures = carry.treasures; p.found = { ...carry.found };
       p.comeback = (carry.comeback ?? []).map(([n, left]) => [n, g.T + left]); }   // ships lost in a battle zone: still on their way home
+    g.merc?.arrive(pid, carry?.mercs);   // your crews come with you (mercs.js)
     ev({ type: 'seatIn', pid, team: p.team, x: p.x, y: p.y });
     return yes({});
   };
@@ -543,6 +547,7 @@ export function createGame(opts = {}) {
   g.unseat = (pid) => {
     const p = P(pid);
     if (!chill || !p) return no('not a chill seat');
+    g.merc?.gone(pid);   // your crews' missions end here; they go with you in your carry
     p.away = true; p.tpTo = null;
     for (const f of p.fleets) {
       f.ships += f.monLost ?? 0; f.monLost = 0;
@@ -1460,6 +1465,8 @@ export function createGame(opts = {}) {
 
   // the galaxy (opts.galaxy = { gal, here, explore }, travel.js): this chill game is one of its systems, g.jump leaves it
   if (chill && opts.galaxy) installJump(g, opts.galaxy.gal, opts.galaxy.here, !!opts.galaxy.explore);
+  // mercs: the brain gets the rules' own commands, before the server or a phone wraps them (sync.js)
+  g.merc?.use({ send: g.send, addSeat: g.addSeat, unseat: g.unseat });
 
   return g;
 }

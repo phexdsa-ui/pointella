@@ -169,6 +169,7 @@ export function createWings({ now = () => Date.now() } = {}) {
     of: (token) => of.get(token) ?? null,
     places: (team) => [...wings.values()].filter((w) => w.team === team && w.hall && !w.hidden).sort((a, b) => b.points - a.points || a.id - b.id).slice(0, HALLS.places).map((w) => api.hallOf(w.id)),
     hallOf(id) { const w = wings.get(id); if (!w?.hall) return null; const s = summary(w); return { id: w.id, team: w.team, name: s.name, tag: s.tag, crest: w.crest, n: s.n, tier: s.tier, level: s.level, recipe: w.hall }; },
+    levelOf(token) { const w = wings.get(of.get(token)); return w ? wingLevel(w.points) : 0; },   // mercs: an Ace needs Wing level 3
     tagOf(token) { const w = wings.get(of.get(token)); return !w ? '' : w.hidden ? '????' : w.tag; },
     members: (id) => [...(wings.get(id)?.members.keys() ?? [])],
     points(token, kind, n = 1) { const w = wings.get(of.get(token)), p = (WING_POINTS[kind] ?? 0) * n; if (w && p > 0) w.points += p; },

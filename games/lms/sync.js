@@ -11,14 +11,15 @@
 
 import { TYPE_IDS, FLAG_IDS, RULES_VERSION } from './rules.js';
 import { STRUCT_IDS } from './build.js';
+import { MERC, MISSIONS, RANK_IDS, MERC_NAMES, MERC_LOOKS } from './mercs.js';
 
 // Page and server must speak the same: raise the second number when a message changes.
-export const VERSION = `${RULES_VERSION}.20`;   // .20: Wing halls (hall in start, hall, wing do hall); .19: Wings (wing, tags in start, tag in seat and chat, Wing chat); .18: Rift Breach online (mode in quick, make and the lobby list); .17: testers (hello tester, tester, report, reported; testers in start, tester in seat and chat)
+export const VERSION = `${RULES_VERSION}.21`;   // .21: Wing halls (hall in start, hall, wing do hall); .20: mercs (rentMerc, callMerc, mercHome, dismissMerc commands; mercs in a carry); .19: Wings (wing, tags in start, tag in seat and chat, Wing chat); .18: Rift Breach online (mode in quick, make and the lobby list); .17: testers (hello tester, tester, report, reported; testers in start, tester in seat and chat)
 
 export const TICK = 0.05;
 export const CHECK_EVERY = 40;
 // every command, the player's id first (begin and addSeat take none); begin, seat, unseat and addSeat are the server's alone
-export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'build', 'repair', 'defend', 'takeDown', 'upgrade', 'jump', 'begin', 'seat', 'unseat', 'addSeat', 'prizes'];   // prizes: the server's, like seat (cleanArgs refuses it from a phone)
+export const COMMANDS = ['send', 'boost', 'retreat', 'setType', 'setFlag', 'teleport', 'cancelTeleport', 'shield', 'breaker', 'fortify', 'double', 'help', 'build', 'repair', 'defend', 'takeDown', 'upgrade', 'jump', 'begin', 'seat', 'unseat', 'addSeat', 'prizes', 'rentMerc', 'callMerc', 'mercHome', 'dismissMerc'];   // prizes: the server's, like seat (cleanArgs refuses it from a phone)
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -52,6 +53,26 @@ export function cleanArgs(g, name, a) {
     case 'build': return STRUCT_IDS.includes(a[0]) && num(a[1]) && num(a[2]) ? [a[0], a[1], a[2]] : null;
     case 'repair': case 'defend': case 'takeDown': case 'upgrade': return Number.isInteger(a[0]) ? [a[0]] : null;
     case 'shield': case 'fortify': case 'double': case 'cancelTeleport': return [];
+    // mercs (mercs.js): a test crew never comes from a phone; wingLevel is put in by the server (match.js), never the phone's
+    case 'rentMerc': {
+      const o = a[0];
+      if (!o || typeof o !== 'object' || !RANK_IDS.includes(o.rank) || !Object.hasOwn(MERC.hours, o.hours)) return null;
+      return [{ rank: o.rank, hours: +o.hours, name: MERC_NAMES.includes(o.name) ? o.name : MERC_NAMES[0], look: MERC_LOOKS.includes(o.look) ? o.look : MERC_LOOKS[0], wingLevel: Number.isInteger(o.wingLevel) ? Math.max(0, Math.min(10, o.wingLevel)) : 0 }];
+    }
+    case 'callMerc': {
+      if (!Number.isInteger(a[0]) || !MISSIONS.includes(a[1])) return null;
+      const t = a[2];
+      let to = null;
+      if (t != null) {
+        if (t.kind === 'me') to = { kind: 'me' };
+        else if (t.kind === 'hauler' || t.kind === 'struct') to = Number.isInteger(t.id) ? { kind: t.kind, id: t.id } : null;
+        else to = cleanTarget(g, t);
+        if (!to) return null;
+      }
+      const types = a[3] == null ? null : Array.isArray(a[3]) && a[3].length <= 5 && a[3].every((k) => TYPE_IDS.includes(k)) ? [...a[3]] : undefined;
+      return types === undefined ? null : [a[0], a[1], to, types];
+    }
+    case 'mercHome': case 'dismissMerc': return Number.isInteger(a[0]) ? [a[0]] : null;
     default: return null;
   }
 }

@@ -295,7 +295,7 @@ it came from (`p.found[kind]`); they are carried on a jump.
      the name. Online, treasures are analysed only at your own Wing's hall
      with your mothership at its heart (**Phex**: "motherships have to
      teleport there"); building is free until the Wing bank (**choice**).
-     `RULES_VERSION` 28, `VERSION` .20.
+     `RULES_VERSION` 29, `VERSION` .21.
    - **3b** (next): the Aerie's teleporter (arches on the station ring of
      Mercs' Aerie), the Wing bank that pays for building, the weekly ranking,
      Watch and salutes.

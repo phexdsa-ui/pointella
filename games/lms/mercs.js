@@ -14,8 +14,9 @@
 //   g.dismissMerc(pid, crewId)                          let it go: half of the unused rent comes back
 //   g.merc.crews[pid]: [{ id, name, rank, look, left, breakUntil, seat, mission, test }]
 //   a merc's seat: p.merc = { owner, crew } on a mission, { owner: -1 } when free (an empty seat)
+//   g.merc.carry(pid) / arrive(pid, list) / gone(pid)   your crews travel with you (travel.js carryOf, g.seat, g.unseat)
 //
-// The crew's brain is part of the rules (it uses g.send like a person), so every
+// The crew's brain is part of the rules (it sends fleets like a person, with the rules' own send), so every
 // copy of the game agrees on what it does without extra messages.
 
 export const MERC = Object.freeze({
@@ -61,6 +62,10 @@ export const fmtLeft = (s) => { s = Math.max(0, Math.ceil(s)); const h = Math.fl
 
 export function createMercs(g, { ev, yes, no, RULES, TYPES, R }) {
   const m = { crews: {}, nextCrew: 1 };
+  // the rules' own send, addSeat and unseat (rules.js hands them over before anyone wraps them): the server logs
+  // the wrapped ones and a phone sends them on, but the brain runs on every copy, so it must not do either
+  const raw = {};
+  m.use = (fns) => Object.assign(raw, fns);
   const P = (id) => g.players[id];
   const mine = (pid) => (m.crews[pid] ??= []);
   const crewOf = (pid, cid) => (m.crews[pid] ?? []).find((c) => c.id === cid) ?? null;
@@ -142,7 +147,7 @@ export function createMercs(g, { ev, yes, no, RULES, TYPES, R }) {
   function seatFor(team) {
     const free = g.players.find((q) => q.away && q.merc && q.merc.owner < 0 && q.team === team);
     if (free) return free;
-    const r = g.addSeat(team);
+    const r = raw.addSeat(team);
     return r.ok ? P(r.pid) : null;
   }
   g.callMerc = (pid, cid, mission, target = null, types = null) => {
@@ -191,7 +196,7 @@ export function createMercs(g, { ev, yes, no, RULES, TYPES, R }) {
   function release(pid, c, why, rest = true) {
     const s = P(c.seat);
     if (s) {
-      g.unseat(s.id);
+      raw.unseat(s.id);
       s.merc = { owner: -1 };
       s.name = 'Merc berth';
     }
@@ -203,7 +208,7 @@ export function createMercs(g, { ev, yes, no, RULES, TYPES, R }) {
   // ---------- the brain: what a crew does on its mission (only commands a person has) ----------
   const free = (f) => f.ships > 0 && !f.battle && !(f.retreat > 0) && f.state !== 'monster' && f.state !== 'battle';
   const going = (f, kind, id) => f.order && f.order.kind === kind && f.order.id === id;
-  function sendTo(s, fleets, target) { const ids = fleets.map((f) => f.id); if (ids.length) g.send(s.id, ids, target); }
+  function sendTo(s, fleets, target) { const ids = fleets.map((f) => f.id); if (ids.length) raw.send(s.id, ids, target); }
   // threats near a place: pirates, monsters your team fights there
   function threatNear(x, y, r, team) {
     let best = null, bd = r;
@@ -221,7 +226,7 @@ export function createMercs(g, { ev, yes, no, RULES, TYPES, R }) {
     s.fleets.forEach((f, i) => {
       if (!free(f)) return;
       const a = i / s.fleets.length * Math.PI * 2, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
-      if (Math.hypot(f.x - px, f.y - py) > 160 && !(f.order?.kind === 'point' && Math.hypot(f.order.x - px, f.order.y - py) < 120)) g.send(s.id, [f.id], { kind: 'point', x: px, y: py });
+      if (Math.hypot(f.x - px, f.y - py) > 160 && !(f.order?.kind === 'point' && Math.hypot(f.order.x - px, f.order.y - py) < 120)) raw.send(s.id, [f.id], { kind: 'point', x: px, y: py });
     });
   }
   function attack(s, t) {
@@ -258,7 +263,7 @@ export function createMercs(g, { ev, yes, no, RULES, TYPES, R }) {
         if (!free(f)) continue;
         let best = null, bd = Infinity;
         for (const q of g.pirates) { const dd = d(f, q); if (dd < bd) { bd = dd; best = q; } }
-        if (best && !going(f, 'pirate', best.id)) g.send(s.id, [f.id], { kind: 'pirate', id: best.id });
+        if (best && !going(f, 'pirate', best.id)) raw.send(s.id, [f.id], { kind: 'pirate', id: best.id });
       }
       return null;
     }
@@ -298,6 +303,18 @@ export function createMercs(g, { ev, yes, no, RULES, TYPES, R }) {
       }
     }
   };
+
+  // ---------- travelling: your crews go with you (travel.js carryOf, g.seat) ----------
+  // what goes in your carry: a crew on a mission warps out, so its break starts (rest: seconds of break left)
+  m.carry = (pid) => (m.crews[pid] ?? []).map((c) => ({ name: c.name, rank: c.rank, look: c.look, left: Math.ceil(c.left), paid: c.paid,
+    rest: c.mission ? MERC.breakS : Math.max(0, Math.ceil(c.breakUntil - g.T)) }));
+  // you sit down here (g.seat): your crews from the carry, new ids in this system; no carry, no crews
+  m.arrive = (pid, list) => {
+    delete m.crews[pid];
+    for (const q of (Array.isArray(list) ? list : []).slice(0, MERC.crews)) mine(pid).push({ id: m.nextCrew++, name: q.name, rank: q.rank, look: q.look, left: q.left, paid: q.paid, breakUntil: q.rest ? g.T + q.rest : 0, seat: -1, mission: null, test: false });
+  };
+  // you leave this system (g.unseat): missions end here, the crews are in your carry now
+  m.gone = (pid) => { for (const c of [...(m.crews[pid] ?? [])]) if (c.mission) release(pid, c, 'you left', true); delete m.crews[pid]; };
 
   m.save = () => ({ nextCrew: m.nextCrew, crews: Object.fromEntries(Object.entries(m.crews).map(([k, l]) => [k, l.map((c) => ({ ...c, mission: c.mission && { ...c.mission, target: c.mission.target && { ...c.mission.target } } }))])) });
   m.load = (s) => {

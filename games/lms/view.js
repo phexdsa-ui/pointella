@@ -24,6 +24,7 @@ import { drawSelected } from './planet-card.js';
 import { drawDeposits, drawCargo } from './eco-view.js';
 import { drawStructs, drawHaulers, drawPirates, drawPlan } from './build-view.js';
 import { drawRift, drawWormholes } from './rift-view.js';
+import { drawAerie } from './aerie-art.js';
 import { drawMonster, drawMonsterFar, drawTreasure, MONSTER_COLOUR } from './monsters.js';
 import { BOSS, burst, drawMissiles, drawLance, drawHexShield, drawTracers, drawAttack, drawKin, drawCall } from './battle-fx.js';
 import { drawMsDeco, drawCrown, drawTrail, drawGlow } from './deco.js';
@@ -193,6 +194,13 @@ export function createView(canvas, g, opts = {}) {
     if (g.sys && view.planet >= 0) drawSelected(ctx, g, view.planet, S, P.z, T);
     if (rift) drawRift(ctx, g, { S, z: P.z, t: T, W, H });   // the band, the rift, anchors, HQs
     else dottedCircle(0, 0, R, C['rim-strong'], { step: 9, size: 1.6, spin: T * 0.01 });
+    // the Aerie's great ring station and its Merc dock (aerie-art.js): in your team's Aerie only
+    if (g.station) {
+      drawAerie(ctx, g, { S, z: P.z, t: T, W, H });
+      const [ax, ay] = S(g.station.x, g.station.y), ar = g.station.r * P.z;
+      ctx.font = `400 ${Math.max(10, Math.min(16, ar * 0.12))}px Bungee, Fredoka, system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = C['mood-sky'];
+      ctx.fillText('MERC DOCK', ax + ar * 0.55, ay + ar * 0.45);
+    }
     // no-teleport rings round the bonuses
     for (const z of g.zones) dottedCircle(z.x, z.y, z.r, C['mood-amber'], { step: 12, size: 1.2, a: 0.45, spin: -T * 0.05 });
     // rocks: lumpy lit Sand boulders (looks.js)
