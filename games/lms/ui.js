@@ -1337,7 +1337,10 @@ function drawRiftMini(t) {
   const { k } = miniSize(), c = mctx, m = g.rift.map, b = riftBox(), F = view.flip ?? 1;
   const X = (x) => (b.ox + F * x * b.s) * k, Y = (y) => (b.oy + y * b.s) * k;
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, mini.width, mini.height);
-  const dot = (x, y, rad, col, a = 1) => { c.globalAlpha = a; c.fillStyle = col; c.beginPath(); c.arc(x, y, rad * k, 0, 7); c.fill(); };
+  // the dots go in batches, one path and one fill a colour (it drew 230 fills a frame one by one), after the ground
+  const batch = new Map();
+  const dot = (x, y, rad, col, a = 1) => { const key = `${col}|${a}`; let l = batch.get(key); if (!l) batch.set(key, (l = [])); l.push(x, y, rad * k); };
+  const flush = () => { for (const [key, l] of batch) { const i = key.lastIndexOf('|'); c.globalAlpha = Number(key.slice(i + 1)); c.fillStyle = key.slice(0, i); c.beginPath(); for (let j = 0; j < l.length; j += 3) { c.moveTo(l[j] + l[j + 2], l[j + 1]); c.arc(l[j], l[j + 1], l[j + 2], 0, 7); } c.fill(); } batch.clear(); };
   c.globalAlpha = 0.9; c.fillStyle = MC['night-800']; c.fillRect((b.ox - m.L / 2 * b.s) * k, (b.oy - m.W / 2 * b.s) * k, m.L * b.s * k, m.W * b.s * k);
   for (let i = 0; i <= 40; i++) { const x = -m.L / 2 + i / 40 * m.L; dot(X(x), Y(-m.W / 2), 0.7, MC['rim-strong'], 0.8); dot(X(x), Y(m.W / 2), 0.7, MC['rim-strong'], 0.8); }
   // who holds what: the HQ sections and each held anchor's ground in the holder's colour (rift-view.js TERRITORY)
@@ -1366,11 +1369,13 @@ function drawRiftMini(t) {
     else miniShape(c, X(p.x), Y(p.y), 1.6 * k, 'tri', teamColor(p.team));
   }
   for (const f of g.fleets) if (f.owner === ME && f.state !== 'home' && f.ships > 0) dot(X(f.x), Y(f.y), 1, MC.dot, 0.9);
-  c.shadowColor = MC.dot; c.shadowBlur = 6 * k; dot(X(me0.x), Y(me0.y), 2.4, MC.dot, 1); c.shadowBlur = 0;
+  flush();
+  c.shadowColor = MC.dot; c.shadowBlur = 6 * k; dot(X(me0.x), Y(me0.y), 2.4, MC.dot, 1); flush(); c.shadowBlur = 0;
   const a0 = view.toWorld(0, 0), a1 = view.toWorld(view.size.W, view.size.H);
   const x0 = Math.max(Math.min(X(a0.x), X(a1.x)), 0), x1 = Math.min(Math.max(X(a0.x), X(a1.x)), mini.width), y0 = Math.max(Y(a0.y), 0), y1 = Math.min(Y(a1.y), mini.height);
   for (let x = x0; x <= x1; x += 4 * k) { dot(x, y0, 0.6, MC.ink, 0.8); dot(x, y1, 0.6, MC.ink, 0.8); }
   for (let y = y0; y <= y1; y += 4 * k) { dot(x0, y, 0.6, MC.ink, 0.8); dot(x1, y, 0.6, MC.ink, 0.8); }
+  flush();
   c.globalAlpha = 1;
 }
 // G, me, v: another game while watching (👁, watch-v.js): its system, its camera, no "you"

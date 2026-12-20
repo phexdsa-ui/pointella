@@ -85,10 +85,16 @@ try {
   frames(v);
   const after = lit(cv.clientWidth / 2, cv.clientHeight / 2 - RIFT.ringR * v.cam.z - 6, 8);
   check('being taken: an arc of filling dots over the ring', after > before, `${before} -> ${after}`);
+  // held by Mint, in its HQ's column (held by Rose it would be cut off, and drawn half see-through)
   Object.assign(g.rift.st.anchors[A.id], { by: null, prog: 0, own: 0, grow: RIFT.levels[2] + 1 });
+  g.rift.load(g.rift.save());   // who is joined to whose HQ, again
   frames(v);
   const lv3 = lit(cv.clientWidth / 2, cv.clientHeight / 2, 140);
   check('level 3 shows more (dome, turret, mending ring)', lv3 > near, `${near} -> ${lv3}`);
+  g.rift.st.anchors[A.id].own = 1; g.rift.load(g.rift.save()); frames(v);
+  const cutLit = lit(cv.clientWidth / 2, cv.clientHeight / 2, 140);
+  check('…held but cut off (Rose, far from its HQ): drawn half see-through', g.rift.cut(A.id) && cutLit < lv3 * 0.8, `${lv3} -> ${cutLit}`);
+  g.rift.st.anchors[A.id].own = 0; g.rift.load(g.rift.save());
   const hq = m.hq[0];
   v.cam.x = hq.x; v.cam.y = hq.y; v.cam.z = 120 / RIFT.hqR; frames(v);
   check('the HQ: its model and shield', lit(cv.clientWidth / 2, cv.clientHeight / 2, 120) > 500);
@@ -123,6 +129,33 @@ try {
     const e0 = hqE(m5.hq[0], -1), e1 = hqE(m5.hq[1], 1);
     check('each HQ section\'s edges in its team\'s colour', e0[1] > e0[0] + 10 && e1[0] > e1[1] + 10, `${e0.map(Math.round)} ${e1.map(Math.round)}`);
     check('…its middle not flooded', sum(hqM(m5.hq[0])) < sum(e0) - 20, `${hqM(m5.hq[0]).map(Math.round)} ${e0.map(Math.round)}`);
+  }
+
+  section('cheap at every zoom (Phex: "check it still for optimisation in different zoom stages")');
+  {
+    const g6 = rift(4), m6 = g6.rift.map, v6 = createView(cv, g6, { me: 0 });
+    const R6 = Math.ceil(Math.max(m6.L, m6.W) / 2 + 400);
+    check('the ground only over the band, not the square round it', v6.field.n < (2 * R6 / 150) ** 2 * 0.5, `${v6.field.n} dots`);
+    // count what a frame draws
+    const P2 = CanvasRenderingContext2D.prototype, keep = { arc: P2.arc, drawImage: P2.drawImage, fill: P2.fill };
+    let n = { arc: 0, off: 0, fill: 0, on: 0 };
+    P2.arc = function (...a) { if (this.canvas === cv) n.arc++; return keep.arc.apply(this, a); };
+    P2.fill = function (...a) { if (this.canvas === cv) n.fill++; return keep.fill.apply(this, a); };
+    P2.drawImage = function (...a) { if (this.canvas !== cv) n.off++; else n.on++; return keep.drawImage.apply(this, a); };
+    try {
+      const A6 = m6.anchors.find((q) => q.ci === 1);
+      g6.rift.st.anchors[A6.id].own = 0;
+      v6.cam.x = A6.x; v6.cam.y = A6.y; v6.cam.z = 0.8; frames(v6, 1);
+      n = { arc: 0, off: 0, fill: 0, on: 0 }; v6.frame(0);
+      check('an anchor close up: its 3D model is a kept picture, not 2,000 dots drawn again each frame', n.on < 200 && n.off < 50, `${n.on} pictures on the map, ${n.off} off it`);
+      { const L0 = lit(cv.clientWidth / 2, cv.clientHeight / 2, 160, 200); check('…and still drawn (the model is there)', L0 > 300, `${L0}`); }
+      // far out (the whole band on a phone): z 0.012
+      v6.cam.x = 0; v6.cam.y = 0; v6.cam.z = 0.012; frames(v6, 1);
+      n = { arc: 0, off: 0, fill: 0, on: 0 }; v6.frame(0);
+      const ridges = g6.rocks.filter((r) => !r.edge && !r.rift).length;
+      check('the whole band far out: the ground thinned (fewer dots than its resting field)', n.arc < (m6.L / 150) * (m6.W / 150) * 0.6 + ridges + 600, `${n.arc} dots for a band of ${Math.round((m6.L / 150) * (m6.W / 150))} ground dots and ${ridges} rocks`);
+      check('far out the ridges\' rocks are one fill, not one each', n.fill < ridges, `${n.fill} fills, ${ridges} rocks`);
+    } finally { Object.assign(P2, keep); }
   }
 
   section('wormholes');

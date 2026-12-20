@@ -113,6 +113,42 @@ frame from 50 to 33 ms. Zoomed in it went from 294 to 323. Chill is at the
 slower, so the tests check what it draws, not its speed. Checked by
 `test-lms-gl`.
 
+## Rift Breach at every zoom (2026-12-20)
+
+Phex: "can you check it still for optimisation in different zoom stages and code?". Measured headless at
+412×915, CPU slowed 4x, `?gl=0`, 10 a team after a minute of play. "Draw" is `view.frame` alone, the
+median of 30 (the browser still has to paint what it draws, so whole frames are longer):
+
+| Zoom | Draw before | Draw after | Whole frame before | after |
+| --- | --- | --- | --- | --- |
+| The whole band (fit) | 18.3 ms | 12.5 ms (25 a team: 8.4) | 79 ms | 65 ms |
+| A column (z 0.08) | 10.5 ms | 6.1 ms | 43 ms | 36 ms |
+| An anchor (z 0.25) | 21.6 ms | 12.9 ms | 104 ms | 45 ms |
+| Close up on an anchor (z 0.8) | 74.8 ms | 14.8 ms | 34 to 78 ms | 37 ms |
+
+What it was, and what changed:
+
+- **The 3D anchor and HQ models** drew every dot as its own picture every frame (about 2,000 an
+  anchor). Now `drawStructPic` (`struct-art.js`) keeps each model as a picture, drawn again at most
+  10 times a second at sizes in steps of 15%, and every copy on the map is one `drawImage`. Anchors of
+  the same level and colour share it, so they turn together (choice). On the way a bug went: a cut off
+  anchor's model was meant to be half see-through but was drawn at full light (each dot set its own
+  see-through); now it is.
+- **The ground** was a playfield over the square round the band, two thirds of it off the map and
+  stepped every frame. Now it covers the band only (20,000 → 6,200 dots).
+- **Far out** the ground's resting dots are thinned when they would sit closer than 3.2 px: every 2nd,
+  then every 4th row and column, a little bigger (lit or moved ones always show). Battle's map gets
+  this too.
+- **Far rocks** (the ridges are hundreds), a teleport's gathering dots and its countdown ring, and the
+  **front strip**'s dots are one path and one fill a colour, not one each (the strip: 230 → 20 fills a
+  frame).
+- The rules and bots are cheap: 0.21 ms a tick at 10 a team, 0.45 ms at 25 (Battle 25: 0.64 ms), so
+  nothing changed there.
+
+Left as it is: the HUD's dot icons still draw about 1,000 dots a frame in every mode (shared with
+Battle). Checked by `test-lms-rift-view` ("cheap at every zoom") and `test-lms-rift-play` (the front
+strip's fills).
+
 ## Next, if the phone stutters
 
 1. WebGL2 instanced renderer for ground, fleets, motherships and effects;
