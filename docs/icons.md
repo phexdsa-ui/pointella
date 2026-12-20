@@ -238,6 +238,14 @@ the mode is built; until then they stay a plain list, because
 - `rb-hq`, HQ (team, steel, amber): a team's HQ.
 - `rb-breach`, Breach (steel, rose, amber): an HQ with its shield broken.
 
+## Drafts for Mercs (not in the list yet)
+
+For the planned mercs ([lms/mercs.md](lms/mercs.md)), drawn only in their
+mock; a plain list until built, like the Rift Breach drafts.
+
+- `merc`, Merc (team, steel, amber): the merc disc, a hired mothership.
+- `merc-dock`, Merc dock (steel, sky, amber): the dock in the Aerie.
+
 ## In the code (built 2026-12-19, Phex: "yes")
 
 - `games/lms/icons.js` holds the list (`SHAPES`, the same keys as above) and

@@ -1,0 +1,180 @@
+# Mercs: hired wingmate bots in the chill galaxy (plan)
+
+**Phex** (2026-12-20), asked whether chill should have bots: "that sounds
+like a task of its own. called mercs. belongs in the aerie". This is the
+plan; nothing is built. Everything not quoted from Phex is a **choice** made
+while planning, for Phex to confirm or change.
+
+Mock: [../mocks/lms/mercs.jpg](../mocks/lms/mercs.jpg) (page in the project
+files, `lms/mercs/mock.html`).
+
+![Mercs](../mocks/lms/mercs.jpg)
+
+## Phex's answers (2026-12-20)
+
+**Phex**: "price is own resources. i see up to 3 mercs. but we got to talk
+about their uses. i kinda think they shouldnt be pre specialised but simply
+asaignable to tasks. though their use time should be limited in form of
+having no simple ship regeneration. you call them for a mission, they leave
+after (or get destroyed) and are 10 minutes gone to recover".
+
+Then: "you raised the price quite a bit... i was fine with the hourly
+rental model, just with breaks".
+
+So the first draft's three fixed roles and the merc that follows you all the
+time are gone; its **hourly rent** stays, and inside the rent a crew is
+**called for missions with breaks** between them.
+The mock shows this plan (the first draft's mock is in the project files,
+`lms/mercs/mock-first-draft.html`).
+
+## The idea in one line
+
+A merc is a crew you **rent by the hour**: a bot mothership with fleets that
+you **call for one mission** at a time. It comes, does that task, and leaves
+when it is done or beaten; then it is **10 minutes gone** to recover (Phex).
+It doesn't regrow ships during a mission. The chill galaxy stays a world of
+people: a merc only exists while it is on your mission.
+
+## Where you hire them: the Merc dock
+
+- One of the Aerie's empty build plates ([wings.md](wings.md), "the Aerie")
+  becomes the **Merc dock** (**choice**): a long pier off the great ring with
+  six berths, a merc mothership moored at each.
+- **Up to 3 crews** a person (Phex: "i see up to 3 mercs").
+- **The roster**: six captains a day, drawn from the day's seed, the same for
+  the whole team (**choice**). Each has a name from a word list ("Old Brass",
+  "Vesper", "Kettle", ...) and a look. **No roles** (Phex: "shouldnt be pre
+  specialised"): any crew takes any mission.
+- Hiring works **only at the dock** (Phex: "belongs in the aerie"): a crew,
+  once hired, is yours and can be called from anywhere in the chill galaxy.
+  Rent is paid up front from your own bank (Phex: "price is own
+  resources"), see "Rent" below.
+
+## Calling a crew: a mission
+
+From the merc disc, pick a crew, a **mission** and its target, and the
+**ships** it brings (the five fleets' types, as in the setup; each mission
+suggests a mix, **choice**). The crew teleports in by you (or by the target,
+for a guard) and starts.
+
+Missions (**Phex**: "the mission lists are fine, except of the time which
+makes no sense. they do their job and cost time. you can send them home at
+any time"):
+
+| Mission | Target | What it does | Ends when |
+|---|---|---|---|
+| **Hunt** | a monster or a lair | attacks it, with you or alone | it is dead |
+| **Guard** | a spot, a structure, a build site | stays and fights whatever comes within 900 | you send it home |
+| **Escort** | you, or a hauler or convoy of yours | flies with it and fights what attacks it | it arrives, or you send it home |
+| **Break the raid** | a pirate raid in your system | goes for the raiders before they reach your things | the raid is over |
+| **Aid** | your mothership's current fight | every fleet into that fight at once | the fight ends |
+
+- A crew on a mission fights only by that mission: it never builds, mines,
+  hauls, repairs ruins, opens gates, finds systems, holds a prize or counts
+  for the war score (**choice**). What it kills drops loot for you.
+- **Leaving** (Phex: "they leave after"): when the mission ends, the crew
+  warps out to the dock. You can **send it home** any time from the disc
+  (Phex). No mission has a time limit: the rented hours are its cost.
+- **Beaten** (Phex: "or get destroyed"): its mothership is beaten or its last
+  ship is gone; it limps back to the dock.
+- **Recovery** (Phex: "10 minutes gone to recover"): after any mission, done
+  or beaten, the crew is gone 10 minutes before it can be called again.
+- **Several at once**: your three crews can be on three missions at the same
+  time, each with its own clock.
+- **You leave**: if you jump away or go offline, your crews end their
+  missions and warp out (a sleeping system stays asleep).
+
+## Rent, ships and breaks
+
+Phex: "i was fine with the hourly rental model, just with breaks" and
+"having no simple ship regeneration".
+
+| Rank | Strength | Rent an hour |
+|---|---|---|
+| **Rookie** | 5 fleets at 60% of a full fleet, hull 60% | ore 120, energy 80 |
+| **Veteran** | as strong as a person's mothership (5 fleets of 20) | ore 240, energy 160, gas 40 |
+| **Ace** | Veteran + hull 150% | ore 360, energy 240, gas 60, crystal 10 (your Wing at level 3) |
+
+- The first draft's prices (**choice**). Rent 1 h, 3 h or 8 h; 3 h costs 2.5
+  hours, 8 h costs 6. Nothing else is paid: no hire fee, no price per call.
+- **The clock** counts play time: it runs while you are online in the chill
+  galaxy, breaks included (**choice**: a break is part of what you rent, so
+  the breaks are what limits its use), and stops while you are offline.
+- **Ships**: a crew comes to each mission with full fleets of the types you
+  pick. During a mission lost ships are gone, nothing regrows (Phex); the
+  10-minute break fills it up again.
+- **Dismiss** a crew any time: half of the unused time comes back.
+- Rank chevrons (amber dots) on its band: 1 rookie, 2 veteran, 3 ace with a
+  gold band.
+
+## Limits
+
+- **Up to 3 crews** a person (Phex).
+- **Only in the chill galaxy, outside the battle zones and the core**
+  (**Phex**: "no i dont think that they belong in any battle zones"): home,
+  the island and the wilds. A crew can't be called there, and one on an
+  escort warps home when you cross into a battle zone or the core. Not in Battle or Rift Breach
+  matches (they have their own bots) and not in events from the Aerie's
+  event board.
+- **Only where you are**: a crew takes a seat on your team in your system for
+  its mission and leaves it after. A merc's seat never blocks a person (the
+  chill world adds a seat when all are taken, `g.addSeat`) and does not count
+  when a newcomer is put on the team with the fewest people.
+
+## How it looks
+
+- Other players see a crew as a mothership in your team's colour (Phex's
+  Wings rule: the team colour stays the main colour) with a **contract
+  band** round it (steel dots with amber ticks), its chevrons, and a label
+  "Old Brass · Phex's crew". When it is further than 600 from you, a dotted
+  tether of fading dots points toward you.
+- On the target: the mission's icon and its clock, in your team's colour.
+- **The merc disc** (draft icon `merc`): your three crews as three discs
+  (ready, on a mission with its clock, or recovering with the 10-minute
+  ring), then mission, target and ships, then **Call**.
+
+## Later: battle aid mercs
+
+**Phex**: "maybe later we can add battle aid mercs. but thats a different
+tier of guys". Not planned yet: a separate, higher tier of mercs for battle
+zones and the core. These crews stay out of them.
+
+## Tester tools
+
+- In a chill world of your own (offline) there is no Aerie: the Tester tab
+  gets **Hire a test merc** (no price, no recovery wait), so the
+  merc's brain can be tried alone. **Call bot aid** counts your crews too (as an Aid mission).
+
+## How it would be built (after Phex's go)
+
+1. **Rules and brain, offline**: `games/lms/mercs.js` (`MERC` numbers,
+   missions, rent, ranks, the clock, breaks), a mission brain in `bots.js`
+   (hunt, guard, escort, raid, aid; leave when done), the seat (`p.merc` =
+   owner, no reserve, no replenish) in `rules.js` chill seats, the band,
+   chevrons and tether in `looks.js` / `view.js`, the merc disc, the
+   tester's Hire a test merc. Tests: `tests/test-lms-mercs.html` (each
+   mission by taps, ends and leaves, no new ships in a mission, full again after the 10-minute break, the clock, three
+   crews at once, never builds or mines or holds a prize).
+2. **Online**: the server runs the mission brain for merc seats in chill
+   (it already runs `createBots` for battle matches), the crews kept with
+   the person (`gx.people`: rank, time left, recovering until), lobby
+   message `merc` (hire, call, call off; `sync.js` second number up), paid
+   from the person's bank as a logged rules command (`RULES_VERSION` up).
+   Tests: `server/test/mercs.test.js`, `tests/test-lms-mercs-online.html`.
+3. **The Merc dock in the Aerie**: the dock as a 3D dot model on one of the
+   Aerie's plates, the hiring page (roster, price, Hire). Needs the Aerie
+   system in the galaxy: **Phex** chose that Mercs bring it (the Aerie, one
+   lane south of home, `LAYOUT` 5) with its dock; Wings step 3 adds the
+   teleporter and halls to it.
+
+## Open questions for Phex
+
+1. ~~Price~~: **Phex**: own resources, hourly rent.
+2. ~~How many~~: **Phex**: up to 3.
+3. ~~The missions~~: **Phex**: the list is fine, no time limits, send home
+   any time.
+4. ~~Price model~~: **Phex**: the hourly rent of the first draft, with
+   breaks (above).
+5. ~~Battle zones and the core~~: **Phex**: mercs don't belong there.
+6. ~~Order~~: **Phex** (card): Mercs bring the Aerie system with the Merc
+   dock; Wings step 3 adds the teleporter and halls to it.

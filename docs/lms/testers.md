@@ -60,7 +60,8 @@ the menu.
   Not structures' or turrets' damage (**choice**).
 - **Call bot aid**: every bot on your team sends all its free fleets (not
   fighting, not retreating) into your mothership's fight, else to your
-  mothership. Where there are no bots (chill, the galaxy) it is off.
+  mothership. Where there are no bots (chill, the galaxy) it is off; with
+  mercs ([mercs.md](mercs.md), planned) it will call your crews there.
 - Speed, damage, bank and bot aid are all for a game of your own only.
 - An info line (version and server) and **Take my badge off** (it ends the
   damage modifier too).

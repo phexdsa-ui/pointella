@@ -134,7 +134,9 @@ project files, `lms/wings/map.html`).
 - **The Aerie** (blue, **Phex**: "a huge system intended for more in the
   future"): one per team, one lane south of home. A great ring station with a
   spire; empty build plates for what comes later (**choice**: what; e.g.
-  Wing boards, the ranking, trading). Its ring holds **the teleporter**
+  Wing boards, the ranking, trading). The first plate is planned as the **Merc dock**, where
+  mercs are hired ([mercs.md](mercs.md), Phex: "called mercs. belongs in
+  the aerie"). Its ring holds **the teleporter**
   (**Phex**): an arch for each of the 15 places and one for your own hall;
   step in, pick a hall, you are there (**choice**: free, no energy, takes
   3 s).

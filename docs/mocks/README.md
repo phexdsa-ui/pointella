@@ -119,6 +119,11 @@ Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md
   [wings-map.jpg](lms/wings-map.jpg): Phex's sketch on the real galaxy:
   the top 3 places by the way in, 12 behind the island, the Aerie and its
   teleporter, your own hall below it.
+- [mercs.jpg](lms/mercs.jpg): plan of Mercs: the Merc dock on the Aerie,
+  renting a crew on a landscape phone (roster, rank, hours, price), the five
+  missions, a crew on a hunt with its contract band and tether, the merc disc
+  with three crews, ranks, rent and limits
+  ([../lms/mercs.md](../lms/mercs.md)). Not built.
 - [battles.jpg](lms/battles.jpg): battle animations (missiles, energy
   lances, hex shields, siege), each monster's attack, chill boss fights with
   phases and family, and who each monster calls (Phex: "fine do it").
