@@ -22,7 +22,8 @@
 <iframe id="stage" title="story scene"></iframe>
 <script type="module">
 import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
-import { makeScene, TALK } from '../src/story/scene.js';
+import { makeScene, TALK, TALK_BOSS } from '../src/story/scene.js';
+import { MONSTERS, MONSTER_IDS } from '../games/lms/rules.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
 import { SHIPS } from '../src/ships/ships.js';
 const t = createChecks(document.getElementById('out'));
@@ -46,9 +47,18 @@ try {
   const fixed = makeScene({ seed: 3, cast, ships, left: cast[0], right: cast[1], count: 2 });
   check('a person or the number of ships can be fixed', fixed.left === cast[0] && fixed.right === cast[1] && fixed.ships.length === 2);
 
+  section('the generator: a boss scene');
+  const bosses = MONSTER_IDS.map((id) => ({ id, name: MONSTERS[id].name }));
+  const bs = Array.from({ length: 30 }, (_, i) => makeScene({ seed: i + 1, cast, ships, mode: 'boss', bosses }));
+  check('a boss from the game\'s monsters', bs.every((x) => x.mode === 'boss' && MONSTER_IDS.includes(x.boss.id) && x.boss.name === MONSTERS[x.boss.id].name) && new Set(bs.map((x) => x.boss.id)).size > 2);
+  check('3 or 4 ships round it, spread over the circle', bs.every((x) => x.ships.length >= 3 && x.ships.length <= 4 && x.ships.every((f, i) => f.at >= i / x.ships.length && f.at <= (i + 0.5) / x.ships.length)));
+  check('they talk about it by name', bs.every((x) => x.lines.length === TALK_BOSS.length && x.lines.some((l) => l.text.includes(x.boss.name)) && !x.lines.some((l) => /\{(boss|n)\}/.test(l.text))));
+  check('a boss can be fixed', makeScene({ seed: 2, cast, ships, mode: 'boss', bosses, boss: 'watcher' }).boss.id === 'watcher');
+  check('a scene without a mode is still ships flying past', makeScene({ seed: 7, cast, ships }).mode === 'flyby' && !makeScene({ seed: 7, cast, ships }).boss && JSON.stringify(makeScene({ seed: 7, cast, ships }).ships) === JSON.stringify(a.ships));
+
   section('the page');
   const started = performance.now();
-  frame.src = `../games/scene.html?seed=5&left=${cast[0]}&right=${cast[1]}&ships=4`;
+  frame.src = `../games/scene.html?seed=5&left=${cast[0]}&right=${cast[1]}&ships=4&speed=3`;
   check('the scene loads', await until(() => s()?.ready || s()?.error, 150000), s()?.error);
   check('in under 30 s here', (performance.now() - started) / 1000 < 30, ((performance.now() - started) / 1000).toFixed(1));
   check('the progress showed its steps and went away', ['Downloading', 'Ready'].every((w) => s().steps.some((x) => x.includes(w))) && d().getElementById('load').hidden);
@@ -121,6 +131,26 @@ try {
   check('a hint to turn the phone', getComputedStyle(d().getElementById('turn')).display !== 'none' && d().getElementById('turn').getBoundingClientRect().top >= up.bottom);
   const f0 = s().frames; check('still drawn', await until(() => s().frames > f0 + 3, 10000));
   frame.style.width = '640px'; frame.style.height = '360px'; await wait(400);
+
+  section('a boss fight');
+  const bz = () => s().boss;
+  check('Boss fight is off in a scene of ships flying past', !d().getElementById('boss').classList.contains('primary') && !bz() && d().getElementById('bossbar').hidden);
+  await tap(d().getElementById('boss'));
+  check('tap Boss fight: a boss scene', s().mode === 'boss' && d().getElementById('boss').classList.contains('primary') && s().scene.mode === 'boss');
+  check('it loads and plays', await until(() => s().ready && bz()?.frames > 3, 150000), s().error);
+  const BS = s().scene;
+  check('the boss bar names the monster', !d().getElementById('bossbar').hidden && d().querySelector('#bossbar .who').textContent === MONSTERS[BS.boss.id].name.toUpperCase());
+  check('its health in 20 dots, all lit', d().querySelectorAll('#bossbar .bar i').length === 20 && bz().hp > 0.9);
+  check('a battle for every ship', bz().battles.length === BS.ships.length && BS.ships.length >= 3);
+  const ring = () => s().flights.map((f) => f.x.toFixed(2)).join(' ');
+  const r0 = ring(); await wait(600);
+  check('the ships circle the boss', ring() !== r0);
+  check('they fight it: it is hit', await until(() => bz().hits > 2, 40000), bz().hits);
+  check('it fights back: ships are hit', await until(() => bz().struck > 0, 40000), bz().struck);
+  check('its health goes down, and its bar with it', await until(() => bz().hp < 0.9, 40000) && d().querySelectorAll('#bossbar .bar i.on').length < 20, `${bz().hp.toFixed(2)} ${d().querySelectorAll('#bossbar .bar i.on').length}`);
+  check('the boss is in the sky between the top bar and the frames', (() => { const v = s().bossAt; return v && v.y > 0.15 && v.y < s().skyBottom && v.x > 0.1 && v.x < 0.9; })(), JSON.stringify(s().bossAt));
+  await tap(d().getElementById('boss'));
+  check('tap Boss fight again: ships flying past, no boss', s().mode === 'flyby' && await until(() => s().ready && s().scene.mode === 'flyby', 150000) && !bz() && d().getElementById('bossbar').hidden);
 
   section('a new scene');
   await tap(d().getElementById('new'));

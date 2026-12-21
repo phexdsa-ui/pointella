@@ -42,6 +42,31 @@ like the chat interface".
   the sky finishes the line or gives the next one. After the last line the
   log empties and it starts again.
 
+## A boss fight
+
+Phex: "make a scene with an ingame boss model and the ships together", once
+the ships' battle effects (docs/ships.md, "Battle") were done. The Boss fight
+pill (or `?mode=boss&boss=<monster>`) plays a scene where one of Last Man
+Standing's space monsters (`games/lms/monsters.js`: kraken, void maw, star
+wyrm, hive queen, crystal spider, watcher) hangs in the middle of the sky,
+drawn as in the game on a canvas in the 3D scene, its eyes and arms going
+for the nearest ship. 3 or 4 ships circle it, nose on it, each in a battle
+with it from `src/ships/battle.js` (`createBattle`, its weapon by its fleet
+type); the boss answers each with its own attack (darts for the kraken, hive
+and spider, a lance for the maw, wyrm and watcher: a **choice**). The ships'
+effects are in the first team's colour (Mint), the boss's in its monster
+colour. Its bar sits under the top pills: its name in Bungee and 20 dots lit
+by health. It takes six ships' worth of hits (`BOSS_TOUGH`, a **choice**),
+never comes apart inside a battle; at zero it fades out and comes back whole
+4.5 s later. A ship that is beaten comes apart and back as on the ships page.
+The talk is its own six turns (`TALK_BOSS`), naming the boss. `?speed=<k>`
+runs the battles faster (the test uses 3).
+
+Choices made while building, for Phex to confirm: the boss as the game's 2D
+drawing on a canvas (not a 3D model; there is none in the game yet), its size
+(30 units wide at 70 deep), the ships at 0.7 of their size round it, the
+numbers above.
+
 ## The generator
 
 `src/story/scene.js`, data only: `makeScene({ seed, cast, ships, left,
@@ -73,10 +98,12 @@ frames, lines and frames tinted by speaker, no dots, no indent), both people dra
 with a jaw, the line typed into the log with the speaker lit and talking, the
 ships flying above the frames, tap to finish and to go on, the log scrolling
 and scrolled back, Auto off and on, upright (the stage stays wide, the hint
-to turn), New scene.
+to turn), the boss fight (the monster named on its bar, a battle per ship,
+the ships circling, hits both ways, its health and bar going down, it sits
+in the sky; off again), New scene.
 
 ## Next (not built)
 
 A scene list for the story itself (who, where, which ships, what is said),
-lip shapes from the words, moods, backgrounds other than space, ships doing
-more than flying past (an attack, a jump).
+lip shapes from the words, moods, backgrounds other than space, a 3D boss
+(the vault of the core boss mock-ups), a jump.
