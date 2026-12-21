@@ -80,6 +80,10 @@ lifts the mouth line's corners; breathing lifts everything a little.
 
 ## The cast
 
+Phex named them (2026-12-21), the names the pages show: Ivan (warrior), Nova (mechanic), Jade
+(green-haired man), Marek (navy captain), Rook (raider), Spike (punk man), Nyx (punk woman),
+Vesper (femme fatale). The folders keep their old ids.
+
 | Name | Model | State |
 | --- | --- | --- |
 | Heroine | "Sci-fi female armor" by razzaaqfarhan69, CC BY 4.0 | In the app. |
