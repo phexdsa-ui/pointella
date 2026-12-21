@@ -14,7 +14,8 @@
 //   and looping, a tap opens it with sound controls (wide: true: a landscape clip,
 //   the whole row). kind 'image' shows a picture whole (image: the full one, a
 //   tap opens it; card: a smaller copy). tag: the small word over the title.
-//   file may carry ?game=<id> (a dice table preset).
+//   file may carry ?game=<id> (a dice table preset). tour: the page's Play all,
+//   as a key on its tile (resources).
 // NEWS: recent changes, newest first. Add new entries at the TOP. The first
 //   NEWS_SHOWN are cards with a picture, the rest a list behind "Older news".
 //   date: 'YYYY-MM-DD', text: one line, title: a few words (for a card), pic: its
@@ -30,12 +31,12 @@ export const FEATURED = [
   {
     section: 'resources', kind: 'page', title: 'Characters',
     about: 'The cast as whole 3D models on a skeleton, textured or in dots: idle, look around, swing, talk.',
-    file: 'games/rigged.html', card: 'thumbs/cast.jpg',
+    file: 'games/rigged.html', card: 'thumbs/cast.jpg', tour: 'games/rigged.html?tour=1',
   },
   {
     section: 'resources', kind: 'page', title: 'Ships',
     about: 'Three fleets, Terran, alien and dice, in team colours. Turn them, or let two fight.',
-    file: 'games/ships.html', card: 'thumbs/fleets.jpg',
+    file: 'games/ships.html', card: 'thumbs/fleets.jpg', tour: 'games/ships.html?tour=1',
   },
   {
     section: 'resources', kind: 'page', title: 'Faces that talk',
