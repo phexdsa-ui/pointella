@@ -10,6 +10,8 @@
 //                                                        ships' canvas goes on top of it)
 //   o3.preload(items)         start loading, in order: [['head', who] | ['ship', id]]; again with the same list does nothing
 //   o3.attach(host, after)   where the ships' canvas goes (the opening calls it)
+//   o3.progress               { k: 0..1 (by weight: a head 5, a ship 3, the library 1), done: everything asked is ready
+//                             or failed, now: what loads now ('Marek', 'Cruiser'), n, of } for the start card's bar
 //   o3.head(who)              'ready' | 'loading' | 'failed' | null (not asked)
 //   o3.paintHead(g, who, w, h, dpr, dt, talk)  draws who's head into the 2D context g (w x h CSS px); false when
 //                             not ready. talk: { talking, text, at, level, mouth } (src/chars/talk.js update)
@@ -20,6 +22,7 @@
 //   o3.state                  for tests: { libs, heads: {who: state}, ships: {id: state}, renders, shipRenders, lastShips, ms }
 
 import { RIGGED } from '../../src/chars/cast/rigged.js';
+import { SHIPS } from '../../src/ships/ships.js';
 
 export const SHIPS_3D = Object.freeze({ pirates: ['alien-destroyer', 'alien-dart'], fleet: 'dart', convoy: 'cruiser' });   // choice
 export const HEAD_VIEW = Object.freeze({ yaw: 0.22, pitch: 0.06, fov: 30, height: 0.2, below: 0.025 });   // the head's frame: a fifth of the body, a little turned (choice)
@@ -27,7 +30,7 @@ export const HEAD_VIEW = Object.freeze({ yaw: 0.22, pitch: 0.06, fov: 30, height
 export function createOpening3d({ host = document.body, after = null, base = '../' } = {}) {
   let L = null, libP = null, failed = false;
   const heads = new Map(), ships = new Map(), state = { libs: 'no', heads: {}, ships: {}, renders: 0, shipRenders: 0 };
-  let queue = [], busy = false, asked = '', gen = 0;   // gen: dispose() drops what was loading then
+  let queue = [], busy = false, asked = '', gen = 0, total = 0, doneW = 0, partW = 0, now = '', n = 0, of = 0;   // gen: dispose() drops what was loading then
   let hr = null, sr = null, sCanvas = null, sScene = null, sCam = null, teamMat = new Map(), shipMat = null, shown = new Map(), drewShips = false;
 
   function libs() {
@@ -47,7 +50,7 @@ export function createOpening3d({ host = document.body, after = null, base = '..
   }
   async function loadHead(who) {
     const T = L.THREE, scene = new T.Scene(); lights(T, scene);
-    const my = gen, c = await L.buildTextured(scene, who, { jaw: true });
+    const my = gen, c = await L.buildTextured(scene, who, { jaw: true, step: async (k) => { if (my === gen) partW = W.head * k; } });
     if (my !== gen) { c.dispose?.(); return; }
     const h = { who, scene, c, cam: new T.PerspectiveCamera(HEAD_VIEW.fov, 1, 0.1, 400), talkers: new Map(), clock: Math.random() * 9 };
     heads.set(who, h);
@@ -55,21 +58,24 @@ export function createOpening3d({ host = document.body, after = null, base = '..
   async function loadShipOf(id) {
     const T = L.THREE;
     const my = gen; shipMat ??= L.dotsMaterial(3.4);
-    const S = await L.loadShip(id, shipMat, { len: 10 }); if (my === gen) ships.set(id, S);
+    const S = await L.loadShip(id, shipMat, { len: 10, step: async (k) => { if (my === gen) partW = W.ship * k; } }); if (my === gen) ships.set(id, S);
   }
+  const W = { lib: 1, head: 5, ship: 3 };   // how much of the bar each takes (a head is a bigger download and more work)
+  const nameOf = (kind, id) => (kind === 'head' ? RIGGED[id]?.title : SHIPS[id]?.title) ?? id;
   async function pump() {
     if (busy) return; busy = true;
     try {
-      await libs();
+      now = 'three.js'; await libs(); doneW += W.lib;
       while (queue.length) {
         const [kind, id] = queue.shift(), st = kind === 'head' ? state.heads : state.ships, my = gen;
         st[id] = 'loading';
-        const t0 = performance.now();
+        const t0 = performance.now(); now = nameOf(kind, id); partW = 0;
         try { if (kind === 'head') await loadHead(id); else await loadShipOf(id); if (my === gen) { st[id] = 'ready'; (state.ms ??= {})[id] = Math.round(performance.now() - t0); } } catch (e) { if (my === gen) { st[id] = 'failed'; state.error = String(e?.message ?? e); } }
-        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));   // a breath between two: the scene draws a frame or two
+        if (my === gen) { doneW += W[kind]; partW = 0; n++; }
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));   // a breath between two: the card's bar moves on
       }
-    } catch { for (const [kind, id] of queue) (kind === 'head' ? state.heads : state.ships)[id] = 'failed'; queue = []; }
-    busy = false;
+    } catch { for (const [kind, id] of queue) (kind === 'head' ? state.heads : state.ships)[id] = 'failed'; queue = []; doneW = total; }
+    busy = false; now = '';
   }
 
   function headRenderer(w, h) {
@@ -112,6 +118,10 @@ export function createOpening3d({ host = document.body, after = null, base = '..
   const o3 = {
     get state() { return state; },
     get canvas() { return sCanvas; },
+    get progress() {
+      const done = !busy && !queue.length && (failed || state.libs === 'ready' || !total);
+      return { k: done ? 1 : total ? Math.min(0.99, (doneW + partW) / total) : 0, done, now, n, of };
+    },
     attach(h, a) { host = h; after = a; },   // the opening's layer and stage canvas, when made after this
     preload(items = []) {
       const key = items.map((x) => x.join(':')).join();
@@ -119,6 +129,7 @@ export function createOpening3d({ host = document.body, after = null, base = '..
       if (!hasGl()) { failed = true; state.libs = 'failed'; state.error = 'no WebGL2'; for (const [k, id] of items) (k === 'head' ? state.heads : state.ships)[id] = 'failed'; return; }
       for (const [k, id] of items) if (k === 'head' && !RIGGED[id]?.texture) state.heads[id] = 'none';   // no textured model (yet): its dots
       const want = items.filter(([k, id]) => (k !== 'head' || RIGGED[id]?.texture) && !(k === 'head' ? heads : ships).has(id));
+      total = (L ? 0 : W.lib) + want.reduce((a, [k]) => a + W[k], 0); doneW = 0; partW = 0; n = 0; of = want.length;
       for (const [k, id] of want) (k === 'head' ? state.heads : state.ships)[id] ??= 'waiting';
       queue = want; pump();
     },
@@ -166,7 +177,7 @@ export function createOpening3d({ host = document.body, after = null, base = '..
     },
     clear() { if (sCanvas && drewShips) { sr.clear(); drewShips = false; } if (sCanvas) sCanvas.hidden = true; },
     dispose() {
-      gen++;
+      gen++; total = 0; doneW = 0; partW = 0; n = 0; of = 0; now = '';
       for (const H of heads.values()) H.c.dispose?.();
       heads.clear(); ships.clear(); shown.clear(); teamMat.clear(); shipMat = null; asked = ''; queue = [];
       for (const k of Object.keys(state.heads)) delete state.heads[k];

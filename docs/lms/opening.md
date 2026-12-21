@@ -66,12 +66,15 @@ Without the galaxy (a chill world with no server) only the beats in your system 
   the story scene), framed on the head, a little turned. The new ships fly in place of the 2D ones: the convoy
   is a cruiser, the pirates an alien destroyer and an alien dart, your fleet seven darts in your team's colour
   (`SHIPS_3D`; choices), seen from straight above on their own canvas over the map (`.op-3d`), slightly banked.
-  three.js and the models load only when the scene plays: from its start (behind the Tap to begin card when
-  it shows), one after another in the order the beats need them (`loadOrder`: a beat's ships, then its
-  speakers). Each is drawn in 3D once it is ready and in 2D before; a phone without WebGL2, a model that fails
-  and Jade (no textured model yet) keep the dots and the 2D ships; a slow phone drops it all. The scene's end
+  three.js and the models load only when the scene plays, and all of them before it begins (Phex: "can we do
+  a full asset loading bar so it aint laging after starting?"): the start card shows a bar of dots lit as they
+  load, with what loads now; one after another in the order the beats need them (`loadOrder`: a beat's ships,
+  then its speakers). A tap meanwhile (full screen, sound) begins it once loaded; from Start or Replay it
+  begins by itself then. After `OPENING.loadMax` (90 s, choice) it begins with what is ready. Before that a model is drawn in 2D; a phone without WebGL2, a model that fails
+  and Jade keep the dots (no textured model; Phex: "Teleporter ran out of energy when materializing him. He is
+  in a permanent state of failsafe recovery") and the 2D ships; a slow phone drops it all. The scene's end
   frees the models (graphics memory back to the game); Replay loads them again. About 2 s of work per head on
-  a fast computer, so a phone stutters a moment while one is made (choice: accepted, not measured on a phone).
+  a fast computer, all of it done on the start card, so the scene does not stutter for it.
   The app carries the code, the seven speakers' models and the four ships, about 49 MB, and three.js with its
   glTF loader (`android/tools/fetch-vendor.sh`). `?cast3d=0` leaves the 3D out; a test page loads it only with
   `?cast3d=1`.
@@ -91,7 +94,8 @@ screen and begins); every chat line has its voice and the app carries the files;
 the map gives no order, the staged parts not in the rules, Skip brings everything back, seen once); Replay
 in Chill only, none in a battle; the chill link's every beat in order on the right map; the slow-phone cut.
 
-`tests/test-lms-opening-3d.html` (heavy: downloads about 45 MB of models): the load order; loading behind the
-card; the captain's head in 3D in his chat frame and moving, Jade in dots; the convoy, the pirates and the
+`tests/test-lms-opening-3d.html` (heavy: downloads about 45 MB of models): the load order; the start card's
+bar of dots filling, a tap meanwhile waiting for it, the scene beginning once all is loaded, Replay doing the
+same without a tap; the captain's head in 3D in his chat frame and moving, Jade in dots; the convoy, the pirates and the
 fleet in 3D, none over the galaxy; Skip frees it all; no 3D on a test page without `?cast3d=1`; the dot
 portraits' mouths below the nose; the app carries the code, the models, the ships and three.js.

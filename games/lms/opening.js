@@ -12,8 +12,9 @@
 //   const op = createOpening({ host, before, view: () => view, game: () => g, me: () => ME, galaxy, onEnd, store, slowFps, voice, gesture })
 //     voice: the characters' voices (src/chars/voice.js createVoice) or null: each chat line is said in its speaker's
 //            voice, the portrait's mouth opens with its loudness
-//     three: the live 3D (opening-3d.js createOpening3d) or null: from the start (behind the "Tap to begin" card when
-//            it shows) the cast's models and the new ships load in the order the scene needs them (a slow phone drops them); each one drawn in 3D as soon as it
+//     three: the live 3D (opening-3d.js createOpening3d) or null: the cast's models and the new ships load first, on the
+//            start card with a bar of dots (Phex: "a full asset loading bar so it aint laging after starting"), and the
+//            scene begins once they are ready (at most OPENING.loadMax s; a slow phone drops them later); each one drawn in 3D as soon as it
 //            is ready, in 2D before (Phex picked "Live 3D in the game")
 //     gesture(): called on the tap that begins it (full screen and sound need a tap; Phex: "has to enter full screen
 //            mode first")
@@ -22,7 +23,8 @@
 //   op.shouldPlay()     not seen yet on this device (localStorage lms.opening)
 //   op.start({ wait })  play from the first beat (Replay too); wait: first a "Tap to begin" card (no tap came
 //                       before it, as on the chill link): the tap calls gesture() and the scene begins
-//   op.begin()          that tap; op.waiting while the card shows; op.skip() ends it now
+//   op.begin()          that tap (while the live 3D loads: it begins once loaded); op.waiting while the card shows,
+//                       op.loading while its bar fills; op.skip() ends it now
 //   op.frame(dt)        each frame, before the map is drawn: moves the camera, draws the staged parts
 //   op.isOn  op.beat (the beat's id)  op.t (seconds into the beat)  op.holds (offline: rules hold still)
 //   BEATS, beatsFor(hasGalaxy), OPENING
@@ -41,6 +43,7 @@ const C = BRAND.color, TAU = Math.PI * 2;
 export const OPENING = Object.freeze({
   key: 'lms.opening',   // localStorage: '1' once seen (or skipped)
   slowFps: 30,          // a phone under this in the first 2 s jumps to the hand over (choice)
+  loadMax: 90,          // seconds the start card waits for the live 3D at most; then it begins with what is ready (choice)
   fade: 0.6,            // the words' fade in and out, seconds
 });
 
@@ -57,6 +60,7 @@ export const BEATS = Object.freeze([
   { id: 'further', len: 6, where: 'galaxy', words: ['Further in, it gets hard'] },
   { id: 'hand', len: 5, where: 'system', words: ['Your turn'] },
 ].map((b) => Object.freeze(OPENING_CHAT[b.id] ? { ...b, chat: OPENING_CHAT[b.id] } : b)));
+const LOAD_DOTS = 24;   // the start card's loading bar: a row of dots lit as the models load (dots instead of lines)
 export const CHAT_SHOWN = 2;   // lines in the chat at once, the newest at the bottom (choice)
 export const TALK_S = 2.2;     // how long a speaker's mouth moves after the line comes
 export const beatsFor = (hasGalaxy) => BEATS.filter((b) => hasGalaxy || b.where !== 'galaxy');
@@ -81,7 +85,9 @@ export function createOpening({ host = document.body, before = null, view, game,
   const el = document.createElement('div'); el.id = 'opening'; el.hidden = true;
   el.innerHTML = '<canvas class="op-stage"></canvas><div class="op-words"><b></b><span></span></div>' +
     '<div class="op-chat"></div>' +
-    '<div class="op-begin"><small>a Pointella game</small><b>Last Man Standing</b><span>Chill</span><button id="opBegin" class="pt-btn primary" type="button">Tap to begin</button></div>' +
+    '<div class="op-begin"><small>a Pointella game</small><b>Last Man Standing</b><span>Chill</span>' +
+    '<div class="op-load" hidden><div class="op-bar">' + '<i></i>'.repeat(LOAD_DOTS) + '</div><em></em></div>' +
+    '<button id="opBegin" class="pt-btn primary" type="button">Tap to begin</button></div>' +
     '<button id="opSkip" class="pt-btn" type="button">Skip</button>';
   host.insertBefore(el, before);
   const cv = el.querySelector('.op-stage'), ctx = cv.getContext('2d');
@@ -120,8 +126,22 @@ export function createOpening({ host = document.body, before = null, view, game,
   el.querySelector('#opSkip').addEventListener('click', (e) => { e.stopPropagation(); op.skip(); });
   // while the card shows, a tap anywhere but Skip begins (full screen, sound); later a tap only wakes the sound
   el.addEventListener('click', (e) => { if (e.target.id === 'opSkip') return; if (waiting) op.begin(); else voice?.unlock(); });
-  const beginEl = el.querySelector('.op-begin');
-  let waiting = false;
+  const beginEl = el.querySelector('.op-begin'), loadEl = el.querySelector('.op-load'), barDots = [...el.querySelectorAll('.op-bar i')], goBtn = el.querySelector('#opBegin');
+  let waiting = false, loading = false, armed = false, loadAt = 0;
+  // the live 3D's loading on the start card (Phex: "can we do a full asset loading bar so it aint laging after starting?"):
+  // the scene begins once every model is ready; a tap meanwhile (full screen, sound) begins it then
+  function showLoad() {
+    const p = three?.progress ?? { k: 1, done: true };
+    if (loading && (p.done || (performance.now() - loadAt) / 1000 >= OPENING.loadMax)) loading = false;
+    loadEl.hidden = !loading && !(p.k > 0 && p.k < 1);
+    const lit = Math.round((loading ? p.k : 1) * LOAD_DOTS); barDots.forEach((d, n) => d.classList.toggle('on', n < lit));
+    loadEl.querySelector('em').textContent = loading ? `Loading the cast and ships${p.now ? ` · ${p.now}` : ''}${p.of ? ` · ${Math.min(p.n + 1, p.of)} of ${p.of}` : ''}` : 'Ready';
+    goBtn.textContent = loading && armed ? 'Starting when loaded' : 'Tap to begin';
+    goBtn.classList.toggle('primary', !(loading && armed));
+    el.dataset.loading = loading ? '1' : '';
+    if (!loading && armed && waiting) go();
+  }
+  function go() { waiting = false; beginEl.hidden = true; delete el.dataset.loading; }
 
   let slow = false, beats = [], i = -1, t = 0, on = false, from = null, to = null, stage = null, galOpen = false, firstT = 0, firstN = 0, slowChecked = false, W = 0, H = 0, dpr = 1;
 
@@ -226,7 +246,7 @@ export function createOpening({ host = document.body, before = null, view, game,
   }
   function finish() {
     if (!on) return;
-    on = false; waiting = false; el.hidden = true; delete document.body.dataset.opening; voice?.stop(); three?.dispose();   // the models' memory back to the game
+    on = false; waiting = false; loading = false; armed = false; el.hidden = true; delete document.body.dataset.opening; voice?.stop(); three?.dispose();   // the models' memory back to the game
     if (galOpen) { galaxy.close(); galOpen = false; }
     try { store?.setItem(OPENING.key, '1'); } catch { /* private mode */ }
     const v = view(), s = stage;
@@ -246,21 +266,29 @@ export function createOpening({ host = document.body, before = null, view, game,
     get waiting() { return on && waiting; },
     get voice() { return voice; },
     get three() { return three; },
-    begin() { if (!on || !waiting) return; waiting = false; beginEl.hidden = true; try { gesture(); } catch { /* */ } voice?.unlock(); },
+    get loading() { return on && loading; },
+    begin() {
+      if (!on || !waiting) return;
+      if (!armed) { armed = true; try { gesture(); } catch { /* */ } voice?.unlock(); }
+      if (loading) showLoad(); else go();
+    },
     start({ wait = false } = {}) {
       if (!game()?.P?.(me())) return false;
       beats = beatsFor(!!galaxy?.gv); stage = makeStage();
       on = true; el.hidden = false; document.body.dataset.opening = ''; size();
       lines = []; chatEl.replaceChildren(); T = 0;
-      waiting = !!wait; beginEl.hidden = !waiting; if (!waiting) voice?.unlock();
+      three?.preload(loadOrder(beats));   // the live 3D: all of it before the scene begins, in the order the beats need it
+      loading = !!three && !three.progress.done; loadAt = performance.now(); armed = !wait;   // from a tap (Start, Replay): it begins by itself once loaded
+      waiting = !!wait || loading; beginEl.hidden = !waiting; if (!wait) voice?.unlock();
+      if (waiting) showLoad();
       firstT = 0; firstN = 0; slowChecked = !slowFps; slow = false;
-      three?.preload(loadOrder(beats));   // the live 3D: from the start (behind the card, when it shows), in the order the beats need it
       enter(0); return true;
     },
     skip() { finish(); },
     // dt in seconds. Returns true while the scene plays.
     frame(dt) {
       if (!on) return false;
+      if (waiting) showLoad();
       if (waiting) { wordsEl.style.opacity = '0'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); three?.clear(); return true; }   // the card: nothing moves until the tap
       if (!slowChecked) { firstT += dt; firstN++; if (firstT >= 2) { slowChecked = true; if (firstN / firstT < slowFps && i < beats.length - 1) { slow = true; three?.dispose(); enter(beats.length - 1); } } }
       t += dt;
