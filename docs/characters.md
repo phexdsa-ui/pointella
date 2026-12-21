@@ -240,7 +240,7 @@ for moving parts?", the faces move with the dot face engine's own face rig
   a little; it blends in over half a second.
 - A small nod (`talkTurns`, 0.03 rad).
 
-The talking frame has **Textured** (the textured model, where there is one), **Highlights** (in Textured: its glowing highlight dots on or off; Phex: "just the highlight ones", never the full dot field over the texture; they sit on the body's sharp edges, none on the head),
+The talking frame has **Textured** (the textured model, where there is one), **Highlights** (in Textured: its glowing highlight dots on or off; Phex: "just the highlight ones", never the full dot field over the texture; they sit on the body's sharp edges, none on the head; the textured look is drawn through a real camera, as in the scene, since the dots size themselves by their depth from it: through the bare view matrix they swelled into a white wash behind the model),
 **Close** (the face up close), the mood pills (tap a lit one again for each
 line's own mood) and the line being said under the frame. **Moving parts**
 shows the jaw in coral, the shapes in amber, the head in sky. `?mood=`,

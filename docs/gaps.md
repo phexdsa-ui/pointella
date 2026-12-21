@@ -9,8 +9,8 @@ in the pull request that closes it.
 - Promo played live ([promo.md](promo.md)): confirm the shots, lengths, captions and cards;
   not yet tried on a phone (all shots were checked headless on a software GPU, slowly). The
   frame-exact mp4 render and music are the next steps. The short cut's talking close-ups show
-  the talking frame as it is: the mouth fix is in PR 350, and the frame's white ground behind
-  the textured model is still to look at.
+  the talking frame as it is (mouth fix PR 350, the white ground behind the textured model
+  fixed in the PR after it).
 - Last Man Standing structure levels ([lms/levels.md](lms/levels.md)): confirm the
   numbers (level costs 1.5x and 2.5x, health and gains, range, portal jump) and that a
   teammate may raise yours. Not yet tried on a phone (the ⬆ key among five keys, the

@@ -152,10 +152,16 @@ try {
       const a = s().shot({}), b = s().shot({ jawOpen: 0.5 }); s().release();
       check('textured: the open mouth shows its dark inside (the bug: the lips stayed shut, the chin stretched)', count(b, darkRed) > count(a, darkRed) + 15, `${count(a, darkRed)} -> ${count(b, darkRed)} px`);
       // the gap between the lips is dark through, not the lips' texture stretched across it (Phex's close-up: a torn red slit)
-      const gap = (count(b, inside) - count(a, inside)) / Math.max(1, changed(a, b)?.n ?? 1);
-      check('textured: the gap between the lips is dark, not the lips stretched across it (the bug: a torn red slit)', gap > 0.115, `${(gap * 100).toFixed(0)}% of the changed pixels dark`);
+      // within the mouth: between the corners, from the seam down a little (the textured model's own marks)
+      const F = R.texFace, P = (dx, dy) => s().project(dx + F.cx, dy, 0), L = P(-F.corner * 0.6, F.seam), Rr = P(F.corner * 0.6, F.seam), D = P(0, F.seam - 0.04);
+      const x0 = Math.round(Math.min(L[0], Rr[0])), x1 = Math.round(Math.max(L[0], Rr[0])), y0 = Math.round(Math.min(L[1], Rr[1])), y1 = Math.round(D[1]);
+      let all = 0, dk = 0; for (let y = Math.max(0, y0); y <= Math.min(b.h - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(b.w - 1, x1); x++) { const i = (y * b.w + x) * 4; all++; if (inside(b.data[i], b.data[i + 1], b.data[i + 2])) dk++; }
+      const gap = dk / Math.max(1, all);
+      check('textured: the gap between the lips is dark, not the lips stretched across it (the bug: a torn red slit)', gap > 0.3, `${(gap * 100).toFixed(0)}% of the mouth dark (${all} px)`);
       check('textured: the Highlights pill shows, lit (the highlight dots on, only those: no dot field)', !button('#hl').hidden && button('#hl').classList.contains('primary'));
       const on = s().shot({}); s().release();
+      const white = count(on, (r, g, b) => r > 215 && g > 215 && b > 215) / (on.w * on.h);
+      check('textured: the frame\'s night ground stays dark round the model (the bug: the highlights swelled into a white wash)', white < 0.03, `${(white * 100).toFixed(1)}% white`);
       await tap(button('#hl'));
       const off = s().shot({}); s().release();
       check('tap Highlights: the dots go, the texture stays', !s().highlights && !button('#hl').classList.contains('primary') && (changed(on, off)?.n ?? 0) > 20, `${changed(on, off)?.n ?? 0} px changed`);

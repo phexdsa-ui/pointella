@@ -100,6 +100,9 @@ const lights = (w) => { w.add(new THREE.HemisphereLight(0xdfe8ff, 0x302030, 1.4)
 const world = lights(new THREE.Scene()), texWorld = lights(new THREE.Scene());
 // the camera is the dots' view as it is: its view x projection as the projection, no camera move (lights stay in world space)
 const cam = new THREE.Camera(); cam.matrixAutoUpdate = false; cam.matrixWorldAutoUpdate = false;
+// the textured look: a real camera placed as the dots' view, as the scene does (the highlight dots size themselves by
+// their depth from it; through the bare matrix above they swelled into a white wash)
+const camT = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
 const uParts = { value: 0 };
 
 let c = null; // the character on show: buildRigged's result + view, model (plain, rigged), tex (textured, when asked)
@@ -259,8 +262,9 @@ function draw(now) {
     three.setPixelRatio(1); three.setSize(w, h, false);
     c.tex.view.update(w, h); c.tex.update(); c.tex.face.set(params);
     c.tex.highlights.material.uniforms.uScale.value = c.tex.view.focal;
-    cam.projectionMatrix.fromArray(c.tex.view.viewProjection); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-    three.render(texWorld, cam);
+    const v = c.tex.view, T = v.target; camT.position.fromArray(v.position); camT.lookAt(T[0], T[1], T[2]);
+    camT.fov = 2 * Math.atan(1 / (v.focal * 2 / h)) * 180 / Math.PI; camT.aspect = w / h; camT.updateProjectionMatrix();
+    three.render(texWorld, camT);
   }
 }
 (function frame(now) { requestAnimationFrame(frame); if (!state.hold) draw(now); })(performance.now());
