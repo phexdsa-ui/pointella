@@ -153,6 +153,34 @@ while building: about 30 000 dots for him, 26 000 for the mechanic and 70 000 fo
 (`?n=` changes the density), the warrior's gold made richer, hair as strands
 on the whole head outside the face.
 
+### The talking frame
+
+`games/talk.html` (news on the start page, no card): one of the story
+scene's frames on its own, the same 3:4 shape, tint and camera as the left
+frame. Phex: "lets do the frame as seperate page and test. with the non dot
+effect model to see. they move things at talking which shouldnt be moved".
+Pills for who, then **Dots** (as in the scene), **Model** (the rigged model
+itself, plain lit, no dots), **Moving parts** (what the jaw moves in coral,
+what the head carries in sky, the rest dim; a key under the frame) and
+**Talk** (talks as in the scene, the frame glows). Drag to turn round it.
+`?who=&view=model&parts=1&talk=1`.
+
+What moves while talking is `src/chars/talk.js`, shared with the scene: the
+jaw (`talkJaw`, opening and shutting about 2.4 times a second) and a small
+nod (`talkTurns`, 0.03 rad); the rest keeps its idle sway. The jaw's dots are
+`jawWeights` in `src/chars/cast/build-rigged.js`: from just under the mouth
+line (the face lines file's two lowest lines give the mouth and the lower lip:
+`jawOf`) down to the bottom of the chin (0.44 under the nose), in front of
+the neck (no further back than 0.4 behind the nose), fading out to the sides.
+The plain model gets the same weights on its points (`meshWeights`) and the
+same drop in its shader. The bug it fixed: the box began under the lower lip
+and went down to 0.75 under the nose, so the lips stayed shut and the neck,
+the collar and the top of the chest moved instead. Choices made while
+building: the jaw opens to half the renderer's drop (0.06, about a fifth of the
+mouth's width; `TALK.open`), the nod 0.03 rad (was 0.04), the jaw drops
+straight down (a continuous model stretches at the jaw's edge: the plain view
+shows it, the dots open a gap at the lips).
+
 ### Resource tests
 
 Phex: "a seperate sub section for resources and with independent resource

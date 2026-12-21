@@ -73,7 +73,7 @@ try {
   check('the chat log between them, a bit less high than the frames, at their bottom', lg.left >= fl.right - 1 && lg.right <= fr.left + 1 && lg.width > 250 && lg.height < fl.height * 0.9 && lg.height > fl.height * 0.6 && Math.abs(lg.bottom - fl.bottom) < 2, `${fl.right} ${lg.left} ${lg.right} ${fr.left} ${lg.height} ${fl.height}`);
   check('no speech bubble', !d().getElementById('say'));
   check('both people drawn frame after frame', await until(() => s().people.left.frames > 5 && s().people.right.frames > 5, 30000));
-  check('in many dots, with a jaw that can move', ['left', 'right'].every((k) => s().people[k].count > 5000 && s().people[k].jawDots > 50), ['left', 'right'].map((k) => `${s().people[k].count}/${s().people[k].jawDots}`).join(' '));
+  check('in many dots, with a jaw that can move', ['left', 'right'].every((k) => s().people[k].count > 5000 && s().people[k].jawDots > 15), ['left', 'right'].map((k) => `${s().people[k].count}/${s().people[k].jawDots}`).join(' '));
 
   section('the talk');
   await until(() => s().typing, 10000);
