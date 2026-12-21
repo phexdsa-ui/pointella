@@ -216,10 +216,15 @@ export function finishModel(b) {
 }
 // view: { yaw, pitch, zoom, dy, fix (0..1 repaired), step (draw every n-th point), dot (dot size), team ([r, g, b]) }
 export function drawStruct(g, m, w, h, t, v = {}) {
+  g.save(); g.globalCompositeOperation = 'lighter';
+  eachDot(m, w, h, t, v, (sx, sy, r, ci, a) => { g.globalAlpha = a; g.drawImage(sprite(ci, v.team), sx - r, sy - r, r * 2, r * 2); });
+  g.restore();
+}
+// every dot of the model as it is seen now: put(sx, sy, radius, colour index, alpha); the soft sprite's look is the caller's
+function eachDot(m, w, h, t, v, put) {
   const yaw = v.yaw ?? t * 0.35, pitch = v.pitch ?? 0.32, S = Math.min(w, h) * 0.4 * (v.zoom ?? 1), cx = w / 2, cy = h / 2 + (v.dy ?? 0) * h;
   const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), step = v.step ?? 1, ds = v.dot ?? Math.max(0.9, Math.min(w, h) / 260);
   const pr = m.parts.map((p) => { let a = p.spin * t; if (p.track) a = Math.sin(t * 0.7) * 0.9; return { ...p, ca: Math.cos(a), sa: Math.sin(a), sl: p.slide ? Math.sin(t * 0.5) * 0.55 : 0 }; });
-  g.save(); g.globalCompositeOperation = 'lighter';
   const fix = v.fix ?? 1;
   for (let i = 0; i < m.n; i += step) {
     let x = m.x[i], y = m.y[i], z = m.z[i]; const P = pr[m.p[i]], L = m.l[i];
@@ -238,11 +243,8 @@ export function drawStruct(g, m, w, h, t, v = {}) {
     else if (L === 2) a *= 0.45 + 0.9 * Math.max(0, 1 - Math.abs(((t * 0.4) % 2) - 0.5 - (x + 1) / 2) * 3);
     else if (L === 3) a *= 0.7 + 0.3 * Math.sin(t * 3 + m.h[i] * 6);
     let ci = m.c[i]; if (v.fix != null && ci === CI.team && m.h[i] > fix) ci = CI.grey;
-    const r = m.s[i] * ds * k * 1.6;
-    g.globalAlpha = Math.min(1, a * 0.9);
-    g.drawImage(sprite(ci, v.team), sx - r, sy - r, r * 2, r * 2);
+    put(sx, sy, m.s[i] * ds * k * 1.6, ci, Math.min(1, a * 0.9));
   }
-  g.restore();
 }
 // The same model drawn often on the map (Rift Breach's anchors and HQs, Phex: "check it for optimisation in
 // different zoom stages"): drawStruct puts one picture per dot, about 2,000 an anchor. Here the model is drawn
@@ -251,6 +253,13 @@ export function drawStruct(g, m, w, h, t, v = {}) {
 // together (choice). key: a string for model + view; (x, y, w): where on g; alpha: the copy's see-through.
 const PIC_FPS = 10, PIC_STEP = 1.15, PIC_MAX = 768, pics = new Map();
 export function drawStructPic(g, m, key, x, y, w, t, v = {}, alpha = 1) {
+  // on the map's GPU dots (gl-dots.js): every dot straight to the GPU, added like the sprites, no picture.
+  // The pictures took 200 ms a frame on Phex's phone in Rift Breach (each repainted with ~2,000 drawImage)
+  if (g.glGlow && g.glOn()) {
+    const team = v.team;
+    eachDot(m, w, w, t, { ...v, dot: v.dot ?? 1 }, (sx, sy, r, ci, a) => g.glGlow(x + sx, y + sy, r, ci === CI.team && team ? team : PAL[NAMES[ci]], a * alpha));
+    return;
+  }
   const dpr = Math.min(2, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1);
   const size = Math.min(PIC_MAX, Math.round(PIC_STEP ** Math.ceil(Math.log(Math.max(8, w * dpr)) / Math.log(PIC_STEP))));
   const k = `${key}|${size}`, tq = Math.floor(t * PIC_FPS) / PIC_FPS;

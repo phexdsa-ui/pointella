@@ -10,10 +10,11 @@
 //   gd.begin(W, H, dpr, clearColour)   at the start of a frame (CSS px, '#rrggbb')
 //   gd.end()                           draws the frame's dots
 //   gd.count                           dots drawn the last frame; gd.lost: the context went away
+//   c.glGlow(x, y, r, [r, g, b], a)    a soft dot added on (like 'lighter'), for models drawn dot by dot (struct-art.js)
 
 const VS = `#version 300 es
 in vec2 corner;            // the quad, -1..1
-in vec4 dot;               // x, y (device px), radius (device px), soft (0: sharp, 1: glow)
+in vec4 dot;               // x, y (device px), radius (device px), soft (0: sharp, 1: glow, 2: a glow added on)
 in vec4 colour;
 uniform vec2 size;
 out vec2 uv; out float rad; out float soft; out vec4 col;
@@ -30,6 +31,15 @@ out vec4 o;
 void main() {
   float d = length(uv);
   float a = clamp(rad - d + 0.5, 0.0, 1.0);
+  if (soft > 1.5) {   // a glow added on (struct-art.js's sprite): white heart, its colour, fading out; alpha 0 adds
+    float u = d / rad;
+    vec3 c = mix(vec3(1.0), col.rgb, clamp(u / 0.18, 0.0, 1.0));
+    float g = u < 0.18 ? 1.0 : u < 0.45 ? mix(1.0, 0.35, (u - 0.18) / 0.27) : mix(0.35, 0.0, (u - 0.45) / 0.55);
+    g *= col.a * clamp(rad - d + 0.5, 0.0, 1.0);
+    if (g <= 0.0) discard;
+    o = vec4(c * g, 0.0);
+    return;
+  }
   if (soft > 0.5) a *= max(0.0, 1.0 - d / rad);
   if (a <= 0.0) discard;
   o = vec4(col.rgb * col.a * a, col.a * a);   // premultiplied
@@ -130,6 +140,7 @@ export function glDots(canvas) {
     for (const k of ['fillText', 'fillRect']) w[k] = (...a) => { sync(); return real[k](...a); };
     // the path, flat: circles as x, y, r (whole ones only); any other op makes it a 2D path, kept to be drawn there
     let ops = [], circ = [], circles = true;
+    const glowC = [0, 0, 0, 1];
     for (const k of ['lineTo', 'ellipse', 'rect', 'roundRect', 'closePath', 'quadraticCurveTo', 'bezierCurveTo', 'arcTo']) w[k] = (...a) => { ops.push(k, a); circles = false; };
     w.moveTo = (x, y) => { ops.push('moveTo', [x, y]); };
     w.arc = (x, y, r, a0, a1, ccw) => { ops.push('arc', [x, y, r, a0, a1, ccw]); if (Math.abs(a1 - a0) >= 6.28) circ.push(x, y, r); else circles = false; };
@@ -155,6 +166,15 @@ export function glDots(canvas) {
       if (mDirty) { m = real.getTransform(); mDirty = false; }
       const sc = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
       for (let i = 0; i < circ.length; i += 3) { const x = circ[i], y = circ[i + 1]; put(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, circ[i + 2] * sc, glow ? 1 : 0, c, ga); }
+    };
+    // a soft dot added on (like 'lighter'), in CSS px under the current transform: struct-art.js's models
+    w.glOn = () => !gd.lost;
+    let gs = 1, gm = null;   // the transform's scale, worked out once per transform
+    w.glGlow = (x, y, r, rgb, a) => {
+      if (mDirty) { m = real.getTransform(); mDirty = false; }
+      if (gm !== m) { gm = m; gs = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); }
+      glowC[0] = rgb[0]; glowC[1] = rgb[1]; glowC[2] = rgb[2];
+      put(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, r * gs, 2, glowC, a * ga);
     };
     for (const k of ['stroke', 'clip', 'isPointInPath', 'isPointInStroke']) w[k] = (...a) => { sync(); replay(); return real[k](...a); };
     w.__real = real;

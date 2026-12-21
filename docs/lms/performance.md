@@ -198,6 +198,22 @@ meter top left (`games/lms/fps.js`), twice a second:
 
 A screenshot of it on a phone says where the time goes there.
 
+## Rift Breach's models on the GPU (2026-12-21)
+
+Phex's frame meter on the phone (Adreno 650), Rift Breach close in: 4 to 5
+fps, `map 204` to `212` ms a frame, everything else about 1 ms. On the PC
+(landscape, CPU slowed 4x) most of it was `drawImage` in `struct-art.js`:
+each anchor and HQ picture was painted again 10 times a second, with one
+`drawImage` of a soft sprite for each of its ~2,000 dots, 'lighter' on top.
+
+Now, on the GPU dots, `drawStructPic` sends every dot of the model straight
+to the GPU (`glGlow` in `gl-dots.js`: a soft dot with a white heart, added on
+like 'lighter': premultiplied colour with alpha 0). There is no picture, and
+the model turns every frame instead of 10 times a second (choice). On plain
+2D (`?gl=0`) it stays a kept picture. At a 6x slowed CPU, close in on an
+anchor: 112 → 259 frames in 6 s (p95 117 → 33 ms). Screenshots match.
+Checked by `test-lms-gl` ("models on the GPU").
+
 ## Next, if the phone stutters
 
 1. WebGL2 instanced renderer for ground, fleets, motherships and effects;
