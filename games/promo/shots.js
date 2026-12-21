@@ -147,9 +147,13 @@ export const SHORT = [
 
 // The parade (?cut=parade), Phex: "plan a short scene where all pass through in the scene
 // recorder and make a video clip of 20mb max": every ship and every character, built from the
-// lists, so a new one joins with no change here. Each shot is the story scene's fly-by: one set
-// of ships flies past in a row (by their set, else four at a time) while two characters talk in
-// the frames below. Choices made while building: 5 s a shot, the pairs in list order.
+// lists, so a new one joins with no change here.
+// - Ships: one shot a set (by their `set`, else four at a time), the story scene's fly-by with
+//   ?parade=<ships>: they fly past in a row while two characters talk in the frames below, the
+//   next pair each fleet (textured first; only faces that are measured talk).
+// - Characters: one short shot each on the rigged characters page, looking round, not talking:
+//   a draftFace character's face is not measured yet (its jaw would pull chin and throat).
+// Choices made while building: 5 s a fleet, 2.5 s a character, list order.
 const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
 export function paradeShots(ships = SHIPS, cast = RIGGED) {
   const sets = [];
@@ -158,17 +162,23 @@ export function paradeShots(ships = SHIPS, cast = RIGGED) {
     if (last && (name ? last.name === name : !last.name && last.ids.length < 4)) last.ids.push(id);
     else sets.push({ name, ids: [id] });
   }
-  const who = Object.keys(cast), pairs = [];
-  for (let i = 0; i < who.length; i += 2) pairs.push([who[i], who[i + 1] ?? who[0]]);
-  const n = Math.max(sets.length, pairs.length), out = [];
-  for (let k = 0; k < n; k++) {
-    const S = sets[k % sets.length], [a, b] = pairs[k % pairs.length];
-    const title = (id) => cast[id].title;
+  const ids = Object.keys(cast), talks = ids.filter((id) => !cast[id].draftFace);
+  const order = [...talks.filter((id) => cast[id].texture), ...talks.filter((id) => !cast[id].texture)];
+  const pairs = [];
+  for (let i = 0; i < order.length; i += 2) pairs.push([order[i], order[i + 1] ?? order[0]]);
+  if (!pairs.length) pairs.push([ids[0], ids[1] ?? ids[0]]);
+  const out = sets.map((S, k) => { const [a, b] = pairs[k % pairs.length]; return {
+    id: `fleet-${k + 1}`, len: 5, url: `scene.html?seed=${k + 1}&left=${a}&right=${b}&parade=${S.ids.join(',')}&fs=0`,
+    ready: (w) => !!w.__scene?.ready, failed: (w) => w.__scene?.error,
+    hide: '#top, #full, #turn',
+    captions: [[0.3, S.name ? `The ${cap(S.name)} fleet` : S.ids.map((id) => ships[id].title.replace(/ \(.*\)$/, '')).join(' · ')]],
+  }; });
+  for (const id of ids) {
     out.push({
-      id: `parade-${k + 1}`, len: 5, url: `scene.html?seed=${k + 1}&left=${a}&right=${b}&parade=${S.ids.join(',')}&fs=0`,
-      ready: (w) => !!w.__scene?.ready, failed: (w) => w.__scene?.error,
-      hide: '#top, #full, #turn',
-      captions: [[0.3, S.name ? `The ${cap(S.name)} fleet` : S.ids.map((id) => ships[id].title.replace(/ \(.*\)$/, '')).join(' · ')], [2.6, `${title(a)} and ${title(b)}`]],
+      id: `hero-${id}`, len: 2.5, url: `rigged.html?who=${id}&move=look`,
+      ready: (w) => w.__rigged?.who === id && w.__rigged.frames > 0, failed: (w) => w.__rigged?.error,
+      hide: '#cast, #bar, #credit',
+      captions: [[0.2, cast[id].title]],
     });
   }
   return out;

@@ -132,11 +132,15 @@ try {
   section('the parade (?cut=parade)');
   {
     const ships = { a: { title: 'A (x)', set: 'terran' }, b: { title: 'B', set: 'terran' }, c: { title: 'C', set: 'alien' }, d: { title: 'D' }, e: { title: 'E' } };
-    const cast = { p: { title: 'P' }, q: { title: 'Q' }, r: { title: 'R' } };
-    const P2 = paradeShots(ships, cast);
-    check('ships go by their set, the rest four at a time; one shot a set or a pair', P2.length === 3 && P2.map((s) => new URL(s.url, location.href).searchParams.get('parade')).join('|') === 'a,b|c|d,e');
-    check('characters in pairs in list order, the odd one out with the first', P2.map((s) => { const u = new URL(s.url, location.href).searchParams; return u.get('left') + u.get('right'); }).join() === 'pq,rp,pq');
-    check('captions name the set and the pair', P2[0].captions[0][1] === 'The Terran fleet' && P2[2].captions[0][1] === 'D · E' && P2[0].captions[1][1] === 'P and Q');
+    const cast = { p: { title: 'P', draftFace: true }, q: { title: 'Q' }, r: { title: 'R', texture: 'r.glb' }, s: { title: 'S', draftFace: true } };
+    const P2 = paradeShots(ships, cast), fleets = P2.filter((x) => x.id.startsWith('fleet')), heroes = P2.filter((x) => x.id.startsWith('hero'));
+    const qs = (x) => new URL(x.url, location.href).searchParams;
+    check('a fleet shot a set, by their set, the rest four at a time', fleets.map((x) => qs(x).get('parade')).join('|') === 'a,b|c|d,e');
+    check('the fleets fly past while the measured faces talk, the textured one first; never a draft face', fleets.every((x) => qs(x).get('left') === 'r' && qs(x).get('right') === 'q'));
+    const P3 = paradeShots(ships, { p: { title: 'P' }, q: { title: 'Q' }, r: { title: 'R', texture: 'r.glb' }, s: { title: 'S' } }).filter((x) => x.id.startsWith('fleet'));
+    check('once more faces are measured, the next pair talks at each fleet', P3.map((x) => qs(x).get('left') + qs(x).get('right')).join() === 'rp,qs,rp');
+    check('then every character on its own, looking round, in list order', heroes.map((x) => qs(x).get('who')).join() === 'p,q,r,s' && heroes.every((x) => x.url.startsWith('rigged.html') && qs(x).get('move') === 'look'));
+    check('captions name the fleet or the ships, and each character', fleets[0].captions[0][1] === 'The Terran fleet' && fleets[2].captions[0][1] === 'D · E' && heroes[0].captions[0][1] === 'P');
     check('the real parade: a title, every ship and character, the end', PARADE[0].card && PARADE.at(-1).card && PARADE.length >= 3);
     const S = makeScene({ seed: 1, cast: ['p', 'q'], ships: ['a', 'b', 'c'], parade: ['c', 'a', 'b'] });
     check('the scene with ?parade: exactly those ships, in that order, all the same way', S.ships.map((f) => f.ship).join() === 'c,a,b' && S.ships.every((f) => f.dir === 1) && S.mode === 'flyby');

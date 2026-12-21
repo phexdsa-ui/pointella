@@ -47,13 +47,20 @@ for the warrior and joy for the mechanic, 4.5 s each, and the story at 2.2x for 
 
 Phex: "when all are done plan a short scene where all pass through in the scene
 recorder and make a video clip of 20mb max". `?cut=parade` (`PARADE` in
-shots.js) is built from the lists, so a new ship or character joins by itself:
-`paradeShots()` groups the ships of `src/ships/ships.js` by their `set` (else four
-at a time) and the characters of `src/chars/cast/rigged.js` in pairs (the odd one
-out with the first). Each shot is the story scene's fly-by with
-`?parade=<ship>,<ship>`: those ships fly past in a row, one behind the other, low
-to high, while the pair talks in the frames below. Captions name the set, then
-the pair. Choices made while building: 5 s a shot, pairs in list order.
+shots.js) is built from the lists, so a new ship or character joins by itself
+(`paradeShots()`):
+
+- One shot a fleet: the ships of `src/ships/ships.js` by their `set` (Terran,
+  alien, dice; else four at a time) fly past in a row in the story scene's
+  fly-by (`?parade=<ship>,<ship>`), one behind the other, low to high, while two
+  characters talk in the frames below: the next pair each fleet, textured ones
+  first, and only characters whose face is measured (no `draftFace`).
+- Then every character of `src/chars/cast/rigged.js` on its own on the rigged
+  characters page, looking round, with its name.
+
+Choices made while building: 5 s a fleet, 2.5 s a character, list order, about
+40 s in all. The five new characters' faces are a first guess (`draftFace`), so
+for now only the warrior and the mechanic talk; Phex: "faces next".
 
 ## Recording
 
