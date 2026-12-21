@@ -155,6 +155,7 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-21', text: 'Characters: Play all shows every character in turn, looking around, with its name.', page: 'games/rigged.html?tour=1' },
   { date: '2026-12-21', text: 'The promo picture on the start page is now the large 9:16 one: twelve new ships in three sets, a boss fight and the whole cast by name, Bärchen included.', page: 'games/promo.html' },
   { date: '2026-12-21', text: 'Five new characters made with the face rules (captain, raider, two punks, femme fatale) and twelve new ships in three looks: Terran, alien and dice.', page: 'games/rigged.html?who=captain' },
   { date: '2026-12-21', text: 'A promo picture of today\'s new assets on the start page: the story scene, the three ships in team colours, a ship battle and the heroes, all real frames from the pages.', page: 'games/promo.html' },
