@@ -104,3 +104,11 @@ and how small the counters get on an upright phone (two lines at about 0.7)
 are for Phex to see ([gaps.md](../gaps.md)).
 
 The chill opening scene ([opening.md](opening.md)) hides the whole HUD while it plays (`body[data-opening]`); its Skip is the one part on screen then (`opening skip` in `HUD_PARTS`), checked by `tests/test-lms-opening.html`.
+
+## Pages from your frame: full screen, with a title
+
+Phex: "such menus please full screen", "same icon + text title". The Wing page, the Mercs page and the
+Aerie board open full screen over the HUD (`FULL` in `ui.js`, `z-index: 20`), each with its ✕ and a title:
+the icon of the disc that opens it and its name ("Wings" or your Wing's tag and name, "Mercs", "The
+Aerie"). The 🏗 page and the Watch bar still sit in the map's place (**choice**: they show the map).
+Tests: `test-lms-wings.html`, `test-lms-mercs.html`.
