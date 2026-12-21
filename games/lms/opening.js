@@ -9,11 +9,17 @@
 // is sent to a server and nothing is left in the world after (choice; Phex may want the station as a start gift).
 // Offline the rules hold still while it plays (ui.js asks `holds`); online the world goes on.
 //
-//   const op = createOpening({ host, before, view: () => view, game: () => g, me: () => ME, galaxy, onEnd, store, slowFps })
+//   const op = createOpening({ host, before, view: () => view, game: () => g, me: () => ME, galaxy, onEnd, store, slowFps, voice, gesture })
+//     voice: the characters' voices (src/chars/voice.js createVoice) or null: each chat line is said in its speaker's
+//            voice, the portrait's mouth opens with its loudness
+//     gesture(): called on the tap that begins it (full screen and sound need a tap; Phex: "has to enter full screen
+//            mode first")
 //     galaxy: null (a chill world without the galaxy: the galaxy beats are left out) or
 //             { gv, open(), close(), home, name(id) }   gv: the galaxy view (galaxy-view.js)
 //   op.shouldPlay()     not seen yet on this device (localStorage lms.opening)
-//   op.start()          play from the first beat (Replay too); op.skip() ends it now
+//   op.start({ wait })  play from the first beat (Replay too); wait: first a "Tap to begin" card (no tap came
+//                       before it, as on the chill link): the tap calls gesture() and the scene begins
+//   op.begin()          that tap; op.waiting while the card shows; op.skip() ends it now
 //   op.frame(dt)        each frame, before the map is drawn: moves the camera, draws the staged parts
 //   op.isOn  op.beat (the beat's id)  op.t (seconds into the beat)  op.holds (offline: rules hold still)
 //   BEATS, beatsFor(hasGalaxy), OPENING
@@ -25,6 +31,7 @@ import { drawDeposit } from './eco-view.js';
 import { drawShip } from './looks.js';
 import { burst } from './battle-fx.js';
 import { drawPortrait, CAST, PW, PH } from './cast-dots.js';
+import { OPENING_CHAT } from './opening-lines.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
 export const OPENING = Object.freeze({
@@ -34,18 +41,18 @@ export const OPENING = Object.freeze({
 });
 
 // The beats (choices: lengths, words, who says what; Phex may change any of them). where: 'galaxy' beats play on
-// the galaxy map, 'system' on the map of the home system. chat: [seconds into the beat, who (cast-dots.js), line]:
+// the galaxy map, 'system' on the map of the home system. chat (opening-lines.js): [seconds into the beat, who, line]:
 // the cast talks in a chat at the top (Phex: "showing off our characters. some chat. and like when pirates emerge").
 export const BEATS = Object.freeze([
   { id: 'galaxy', len: 7, where: 'galaxy', words: ['400 star systems', 'One of them is yours'] },
   { id: 'home', len: 4, where: 'galaxy', words: ['{home}'] },
-  { id: 'arrival', len: 6, where: 'system', chat: [[0.3, 'captain', 'Home system. Fuel\'s low, Commander.'], [3, 'mechanic', 'Bring me ore and I\'ll build you a station.']] },
-  { id: 'gather', len: 5, where: 'system', words: ['Gather'], chat: [[0.6, 'green-man', 'Drones are out. The belt is rich.']] },
-  { id: 'build', len: 5, where: 'system', words: ['Build'], chat: [[3.4, 'mechanic', 'Station\'s up. Told you.']] },
-  { id: 'danger', len: 8, where: 'system', words: ['Pirates hunt the weak'], chat: [[0.9, 'raider', 'Contacts at the edge! Pirates!'], [2.7, 'femme-fatale', 'They\'re after our station.'], [4.4, 'warrior', 'Not today. Darts, go!']] },
-  { id: 'further', len: 6, where: 'galaxy', words: ['Further in, it gets hard'], chat: [[0.5, 'punk-man', 'Further in, the monsters get big.'], [2.8, 'punk-woman', 'So do the treasures.']] },
-  { id: 'hand', len: 5, where: 'system', words: ['Your turn'], chat: [[0.4, 'captain', 'The galaxy is yours, Commander.']] },
-].map((b) => Object.freeze(b)));
+  { id: 'arrival', len: 6, where: 'system' },
+  { id: 'gather', len: 5, where: 'system', words: ['Gather'] },
+  { id: 'build', len: 5, where: 'system', words: ['Build'] },
+  { id: 'danger', len: 8, where: 'system', words: ['Pirates hunt the weak'] },
+  { id: 'further', len: 6, where: 'galaxy', words: ['Further in, it gets hard'] },
+  { id: 'hand', len: 5, where: 'system', words: ['Your turn'] },
+].map((b) => Object.freeze(OPENING_CHAT[b.id] ? { ...b, chat: OPENING_CHAT[b.id] } : b)));
 export const CHAT_SHOWN = 2;   // lines in the chat at once, the newest at the bottom (choice)
 export const TALK_S = 2.2;     // how long a speaker's mouth moves after the line comes
 export const beatsFor = (hasGalaxy) => BEATS.filter((b) => hasGalaxy || b.where !== 'galaxy');
@@ -54,12 +61,13 @@ const ease = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
 const lerp = (a, b, k) => a + (b - a) * k;
 const camTo = (cam, a, b, k) => { cam.x = lerp(a.x, b.x, k); cam.y = lerp(a.y, b.y, k); cam.z = Math.exp(lerp(Math.log(a.z), Math.log(b.z), k)); };
 
-export function createOpening({ host = document.body, before = null, view, game, me, galaxy = null, onEnd = () => {}, store = globalThis.localStorage, slowFps = OPENING.slowFps } = {}) {
+export function createOpening({ host = document.body, before = null, view, game, me, galaxy = null, onEnd = () => {}, store = globalThis.localStorage, slowFps = OPENING.slowFps, voice = null, gesture = () => {} } = {}) {
   // the layer: over the map and the galaxy, under the hall and the menus; it takes every touch so a tap on the
   // map gives no order while the scene plays. Only Skip answers.
   const el = document.createElement('div'); el.id = 'opening'; el.hidden = true;
   el.innerHTML = '<canvas class="op-stage"></canvas><div class="op-words"><b></b><span></span></div>' +
     '<div class="op-chat"></div>' +
+    '<div class="op-begin"><small>a Pointella game</small><b>Last Man Standing</b><span>Chill</span><button id="opBegin" class="pt-btn primary" type="button">Tap to begin</button></div>' +
     '<button id="opSkip" class="pt-btn" type="button">Skip</button>';
   host.insertBefore(el, before);
   const cv = el.querySelector('.op-stage'), ctx = cv.getContext('2d');
@@ -75,15 +83,20 @@ export function createOpening({ host = document.body, before = null, view, game,
     row.querySelector('b').textContent = CAST[who]?.name ?? who; row.querySelector('b').style.color = CAST[who]?.tint ?? C.dot;
     row.querySelector('span').textContent = text;
     chatEl.append(row);
-    const line = { who, text, at: T, row, cx: c.getContext('2d') };
+    const line = { who, text, at: T, row, cx: c.getContext('2d'), said: null };
     lines.push(line);
+    voice?.play(who, text).then((l) => { if (l && on && lines.includes(line)) line.said = l; else l?.stop(); }).catch(() => {});
     while (lines.length > CHAT_SHOWN) lines.shift().row.remove();
     paint(line, 0);
   }
-  function paint(line, talk) { const g = line.cx; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, FW, FH); drawPortrait(g, line.who, 0, 0, FW, T, talk); }
+  function paint(line, talk, level = null) { const g = line.cx; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, FW, FH); drawPortrait(g, line.who, 0, 0, FW, T, talk, level); }
   let T = 0;   // seconds since the scene started (the chat's clock)
   for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click', 'wheel', 'touchstart']) el.addEventListener(ev, (e) => { if (e.target.id !== 'opSkip') { e.stopPropagation(); if (ev === 'wheel') e.preventDefault(); } }, { passive: false });
   el.querySelector('#opSkip').addEventListener('click', (e) => { e.stopPropagation(); op.skip(); });
+  // while the card shows, a tap anywhere but Skip begins (full screen, sound); later a tap only wakes the sound
+  el.addEventListener('click', (e) => { if (e.target.id === 'opSkip') return; if (waiting) op.begin(); else voice?.unlock(); });
+  const beginEl = el.querySelector('.op-begin');
+  let waiting = false;
 
   let beats = [], i = -1, t = 0, on = false, from = null, to = null, stage = null, galOpen = false, firstT = 0, firstN = 0, slowChecked = false, W = 0, H = 0, dpr = 1;
 
@@ -189,7 +202,7 @@ export function createOpening({ host = document.body, before = null, view, game,
   }
   function finish() {
     if (!on) return;
-    on = false; el.hidden = true; delete document.body.dataset.opening;
+    on = false; waiting = false; el.hidden = true; delete document.body.dataset.opening; voice?.stop();
     if (galOpen) { galaxy.close(); galOpen = false; }
     try { store?.setItem(OPENING.key, '1'); } catch { /* private mode */ }
     const v = view(), s = stage;
@@ -206,11 +219,15 @@ export function createOpening({ host = document.body, before = null, view, game,
     get holds() { return on; },
     staged: (id, k) => staged(id, k),
     shouldPlay() { try { return store?.getItem(OPENING.key) !== '1'; } catch { return true; } },
-    start() {
+    get waiting() { return on && waiting; },
+    get voice() { return voice; },
+    begin() { if (!on || !waiting) return; waiting = false; beginEl.hidden = true; try { gesture(); } catch { /* */ } voice?.unlock(); },
+    start({ wait = false } = {}) {
       if (!game()?.P?.(me())) return false;
       beats = beatsFor(!!galaxy?.gv); stage = makeStage();
       on = true; el.hidden = false; document.body.dataset.opening = ''; size();
       lines = []; chatEl.replaceChildren(); T = 0;
+      waiting = !!wait; beginEl.hidden = !waiting; if (!waiting) voice?.unlock();
       firstT = 0; firstN = 0; slowChecked = !slowFps;
       enter(0); return true;
     },
@@ -218,6 +235,7 @@ export function createOpening({ host = document.body, before = null, view, game,
     // dt in seconds. Returns true while the scene plays.
     frame(dt) {
       if (!on) return false;
+      if (waiting) { wordsEl.style.opacity = '0'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); return true; }   // the card: nothing moves until the tap
       if (!slowChecked) { firstT += dt; firstN++; if (firstT >= 2) { slowChecked = true; if (firstN / firstT < slowFps && i < beats.length - 1) enter(beats.length - 1); } }
       t += dt;
       let b = beats[i];
@@ -232,7 +250,10 @@ export function createOpening({ host = document.body, before = null, view, game,
       // the chat: this beat's lines at their times; the newest speaker's mouth moves for a moment
       T += dt;
       while (b.chat && said < b.chat.length && t >= b.chat[said][0]) { const [, who, text] = b.chat[said++]; say(who, text); }
-      for (const ln of lines) { const age = T - ln.at; if (age < TALK_S + 0.2) paint(ln, ln === lines[lines.length - 1] && age < TALK_S ? 1 : 0); }
+      for (const ln of lines) {
+        if (ln.said) { const done = ln.said.done(); paint(ln, done ? 0 : 1, done ? 0 : ln.said.level()); if (done) ln.said = null; ln.at = -99; continue; }   // its voice: the mouth by its loudness
+        const age = T - ln.at; if (age < TALK_S + 0.2) paint(ln, ln === lines[lines.length - 1] && age < TALK_S ? 1 : 0);
+      }
       // the stage
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
       if (b.where === 'system') {

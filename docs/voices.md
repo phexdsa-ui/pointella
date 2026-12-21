@@ -11,7 +11,8 @@ Kokoro rendered ahead of time, one voice a character, small files the lip sync f
 - **The lines** are every line a character can say: the story scene's talk (`TALK`, `TALK_BOSS`,
   `TALK_CORE`, `TALK_STORY` in `src/story/scene.js`, with each ship count `{n}` it can get, 3 to 6
   flying past and 3 or 4 round a boss, and each monster's name `{boss}`) and the talking frame's
-  (`TALK_LINES` in `src/chars/talk.js`). `src/chars/voices/lines.js` lists them.
+  (`TALK_LINES` in `src/chars/talk.js`) and the chill opening scene's chat (`games/lms/opening-lines.js`).
+  `src/chars/voices/lines.js` lists them.
 - **The files**: `src/chars/voices/<character>/<key>.ogg`, mono Ogg Opus at 20 kbit/s (about 8 KB
   a line), the silence at both ends cut to a little. The key is a hash of the line's words
   (`lineKey`, FNV-1a), so the page finds a line's file from its words alone.
@@ -54,6 +55,9 @@ when he joins `rigged.js` as `polar-bear`.
   growing dots, dim when muted) mutes and unmutes; `?voice=0` starts muted. A tap while a line is said finishes it and stops the voice.
 - **Talking frame** (`games/talk.html`): the character says each line in its voice; a **Voice**
   pill; `?voice=0`.
+- **Last Man Standing's chill opening scene** ([lms/opening.md](lms/opening.md)): each chat line in its
+  speaker's voice, the portrait's mouth by its loudness; sound starts with the Tap to begin card (or Start);
+  `?voice=0`. The app carries only those lines' files.
 - **Promo**: plays silent (the held clock, `src/promo/clock.js`, turns voices off; the talk shots
   ask `?voice=0`), since its pictures are stepped, not played.
 

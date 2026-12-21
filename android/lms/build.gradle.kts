@@ -14,6 +14,13 @@ val copyWeb by tasks.registering(Sync::class) {
                 "src/promo/clock.js") // the promo player's clock (docs/promo.md): does nothing without ?clock
         // the update bubble, shared with the dice apps and Pointella's floater
         include("games/dice-update.js", "src/app/update-notice.js", "src/app/update-scan.js", "ui/update-bubble.css", "ui/fresh.js")
+        // the chill opening scene's voices (docs/lms/opening.md, docs/voices.md): the player and only the speakers' own
+        // lines (games/lms/opening-lines.js; file names by lineKey); tests/test-lms-opening.html checks this list
+        include("src/chars/voice.js", "src/chars/voices/index.js",
+                "src/chars/voices/captain/ea4da251.ogg", "src/chars/voices/mechanic/b55adb4c.ogg", "src/chars/voices/green-man/6264827a.ogg",
+                "src/chars/voices/mechanic/52dfffd0.ogg", "src/chars/voices/raider/2d12dd63.ogg", "src/chars/voices/femme-fatale/96ccccb1.ogg",
+                "src/chars/voices/warrior/5a12ad9a.ogg", "src/chars/voices/punk-man/d6e8ce76.ogg", "src/chars/voices/punk-woman/fde415f9.ogg",
+                "src/chars/voices/captain/31fdaf2c.ogg")
     }
     into(webDir.map { it.dir("web") })
 }
