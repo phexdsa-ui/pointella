@@ -11,6 +11,7 @@ A hangar mechanic in a blue and charcoal work suit.
 | `mechanic-high.glb` | high poly, about 1 million faces, no texture |
 | `mechanic-low.glb` | smart low poly, about 10 000 quads |
 | `mechanic.glb` | the low poly rigged, 78 bones |
+| `mechanic-tex.glb` | the high poly textured by Phex on the Tripo website (2026-12-21), shrunk for the site: 4K JPEG texture, about 340 000 triangles, compressed (4.2 MB; the website's file was 51 MB) |
 
 ## Steps
 

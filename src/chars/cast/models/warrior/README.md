@@ -10,6 +10,7 @@ high poly and retopology workflow (docs/characters.md, "Models made with Tripo")
 | `warrior-high.glb` | high poly, about 1 million faces, no texture: the dots sit on it |
 | `warrior-low.glb` | Tripo's smart low poly, about 10 000 quads: the highlight lines come from it |
 | `warrior.glb` | the low poly rigged, 78 bones |
+| `warrior-tex.glb` | the high poly textured by Phex on the Tripo website (2026-12-21), shrunk for the site: 4K JPEG texture, about 340 000 triangles, compressed (5.5 MB; the website's file was 85 MB) |
 
 ## Steps (Tripo connector, 2026-12-20)
 

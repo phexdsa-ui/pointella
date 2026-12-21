@@ -168,6 +168,28 @@ while building: about 30 000 dots for him, 26 000 for the mechanic and 70 000 fo
 (`?n=` changes the density), the warrior's gold made richer, hair as strands
 on the whole head outside the face.
 
+### Textured
+
+Phex textured the warrior's and the mechanic's high poly on the Tripo website
+and asked: "both texturized and our highlights. but no dot-face pixelation on
+the rest". A character whose entry in `rigged.js` names a `texture` is drawn
+on the rigged characters page as its textured model, as it is, with only the
+glowing highlight dots along its edges on top (`src/chars/cast/build-textured.js`,
+three.js on its own canvas); the Textured pill switches to the dots and back,
+`?look=dots` opens in dots.
+
+- The textured model is tied to the rigged model's skeleton vertex by vertex
+  (each vertex takes the bones of the nearest rigged vertex) and drawn as a
+  skinned mesh, so it moves on the graphics chip; the highlights move on the
+  CPU as before.
+- The website's export lies turned another way than the connector's: the
+  builder tries the four quarter turns and keeps the one that lies nearest
+  the rigged model.
+- Choices made while building: Phex's files (85 MB and 51 MB) go in shrunk:
+  the texture 4K as JPEG, the mesh simplified to about 340 000 triangles and
+  compressed (`<name>-tex.glb`, 5.5 and 4.2 MB). No face lines in the textured
+  look (the texture has the face), the highlights only below the head.
+
 ### Resource tests
 
 Phex: "a seperate sub section for resources and with independent resource
