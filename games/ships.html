@@ -39,8 +39,8 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: non
 // The ships page: every ship in src/ships/ships.js. ?ship=<id>; tests read
 // window.__ships (ship, lines, textured, frames, yaw, steps, error).
 import * as THREE from 'three';
-import { loadGlb, edgeLines } from '../src/chars/sample.js';
-import { SHIPS, shipFiles } from '../src/ships/ships.js';
+import { SHIPS } from '../src/ships/ships.js';
+import { dotsMaterial, loadShip } from '../src/ships/load-ship.js';
 
 const LEN = 10; // a ship is scaled to this length (world units)
 const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
@@ -52,16 +52,7 @@ scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1020, 1.1));
 const key = new THREE.DirectionalLight(0xfff2e0, 2.2); key.position.set(-4, 6, 8); scene.add(key);
 const rim = new THREE.DirectionalLight(0x6f9bff, 1.6); rim.position.set(6, 2, -8); scene.add(rim);
 
-// The highlights: soft round dots that glow (added up), a slow light running along them.
-const DOTS = new THREE.ShaderMaterial({
-  uniforms: { uTime: { value: 0 }, uSize: { value: 3.4 }, uScale: { value: 400 } },
-  vertexShader: `uniform float uTime, uSize, uScale; attribute vec3 aCol; varying vec3 vCol;
-    void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
-      float run = 0.75 + 0.25 * sin(uTime * 2.0 - (position.x + position.z) * 0.8);
-      vCol = aCol * run; gl_PointSize = max(2.0, uSize * uScale * 0.05 / -mv.z); }`,
-  fragmentShader: `varying vec3 vCol; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; gl_FragColor = vec4(vCol * exp(-d * 3.0), 1.0); }`,
-  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-});
+const DOTS = dotsMaterial(); // the highlights: glowing dots, a slow light running along them
 
 const N = 12;
 for (let i = 0; i < N; i++) $('steps').append(document.createElement('i'));
@@ -74,30 +65,17 @@ async function step(at, text) {
 
 let cur = null;
 async function show(id) {
-  const S = SHIPS[id], f = shipFiles(id);
+  const S = SHIPS[id];
   $('load').hidden = false; $('msg').classList.remove('bad');
   Object.assign(state, { ship: null, steps: [], error: null });
   if (cur) { scene.remove(cur.group); cur = null; }
   try {
-    await step(0.1, `Downloading the ${S.title}…`);
-    const [model, lines] = await Promise.all([loadGlb(f.model), loadGlb(f.lines)]);
-    await step(0.6, 'Drawing the highlights…');
-    const group = new THREE.Group(); group.add(model); model.rotation.y = -Math.PI / 2; // Tripo's front (the nose) to +z
-    const b0 = new THREE.Box3().setFromObject(group), s = LEN / Math.max(...b0.getSize(new THREE.Vector3()).toArray());
-    group.scale.setScalar(s); group.position.copy(b0.getCenter(new THREE.Vector3()).multiplyScalar(-s)); group.updateMatrixWorld(true);
-    const lg = new THREE.Group(); lg.add(lines); lines.rotation.y = -Math.PI / 2; lg.updateMatrixWorld(true);
-    { const a = new THREE.Box3().setFromObject(lg), b = new THREE.Box3().setFromObject(group), k = b.getSize(new THREE.Vector3()).y / a.getSize(new THREE.Vector3()).y;
-      lg.scale.setScalar(k); lg.position.copy(b.getCenter(new THREE.Vector3()).sub(a.getCenter(new THREE.Vector3()).multiplyScalar(k))); lg.updateMatrixWorld(true); }
-    const E = edgeLines(lg, { angle: S.angle, minLen: S.minLen, smooth: 4, spacing: 0.035, line: () => [0.55, 0.85, 1.4] });
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(E.pos, 3)); geo.setAttribute('aCol', new THREE.Float32BufferAttribute(E.col, 3));
-    const dots = new THREE.Points(geo, DOTS);
-    const root = new THREE.Group(); root.add(group, dots); scene.add(root);
-    let textured = false; model.traverse((o) => { if (o.isMesh && o.material?.map) textured = true; });
-    cur = { group: root, dots, size: new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3()) };
-    dots.visible = state.highlights;
+    const sh = await loadShip(id, DOTS, { step, len: LEN });
+    scene.add(sh.root);
+    cur = { group: sh.root, dots: sh.dots, size: sh.size };
+    sh.dots.visible = state.highlights;
     await step(1, 'Ready');
-    Object.assign(state, { ship: id, lines: E.pos.length / 3, textured });
+    Object.assign(state, { ship: id, lines: sh.lines, textured: sh.textured });
     for (const btn of $('fleet').children) btn.classList.toggle('primary', btn.dataset.ship === id);
     $('fleet').querySelector('.primary')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); // the row scrolls sideways when the fleet is wider than the screen
     $('load').hidden = true;

@@ -139,7 +139,10 @@ around, Swing), drag to turn, the wheel zooms. It builds the dots in the
 browser when it opens: the high poly's dots coloured from the four views,
 highlight lines from the clean mesh, the face lines, all tied to the rigged
 model; then every frame poses the skeleton, moves the dots on the CPU
-(`skinDots`) and hands them to the renderer (`draw.update`). While it builds, a row of 12 dots fills
+(`skinDots`) and hands them to the renderer (`draw.update`). The building is
+`src/chars/cast/build-rigged.js` (`buildRigged`), shared with the story scene
+([story-scene.md](story-scene.md)), which also gives the chin and lower lip a
+jaw weight (`jaw: true`). While it builds, a row of 12 dots fills
 with the step it is on (download, dots, highlight lines, face, skeleton);
 Phex: "i think that loading needs a progressbar. not sure if it ever
 finishes". A load that fails says so in coral, with the reason. The face

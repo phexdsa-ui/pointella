@@ -97,6 +97,15 @@ export const FEATURED = [
   },
   {
     kind: 'page',
+    tag: 'Story',
+    title: 'Story scene',
+    about: 'A first draft for the story mode, wide screen: two people in frames at the bottom talk in a chat log between them, ships fly past behind. Tap for the next line.',
+    file: 'games/scene.html',
+    card: 'thumbs/scene.jpg',
+    go: 'Watch the scene',
+  },
+  {
+    kind: 'page',
     tag: 'Ships',
     title: 'Ships',
     about: 'Ships from Phex\'s pictures as textured 3D models, with Pointella\'s glowing dot highlights on top. Drag to turn them.',
@@ -127,6 +136,7 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-21', text: 'Story scene: a first draft of the story mode\'s scenes, two people talking in frames with ships flying behind.', page: 'games/scene.html' },
   { date: '2026-12-21', text: 'Ships: the cruiser (Ward) joins the fleet.', page: 'games/ships.html?ship=cruiser' },
   { date: '2026-12-21', text: 'Ships: the destroyer (Lances) joins the frigate.', page: 'games/ships.html?ship=destroyer' },
   { date: '2026-12-21', text: 'Ships: a frigate as a textured 3D model with glowing dot highlights on top.', page: 'games/ships.html' },

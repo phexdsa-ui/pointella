@@ -1,0 +1,133 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: story scene test</title>
+<!--
+  The story scene draft: the generator (src/story/scene.js) on its own, then the page
+  (games/scene.html) played with simulated touches in a phone-sized frame on its side: a 16:9 stage, a
+  person in the bottom left frame and one in the bottom right, drawn frame after frame, the words typed
+  into a chat log between them that scrolls, with the one talking lit and moving the jaw, ships flying
+  across the sky above the frames; a tap finishes a line and the next tap gives the next one, from the
+  other side; Auto off holds, on goes on; upright, the stage stays wide with a hint to turn the phone;
+  New scene makes and plays another one. It needs the network: three.js comes from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; margin-top: 380px; font: 11px monospace; white-space: pre-wrap; }
+  /* the page under test stays on screen (offscreen frames stop drawing) */
+  #stage { position: fixed; top: 8px; left: 8px; width: 640px; height: 360px; border: 1px solid #345; background: #000; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="story scene"></iframe>
+<script type="module">
+import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
+import { makeScene, TALK } from '../src/story/scene.js';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+import { SHIPS } from '../src/ships/ships.js';
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const frame = document.getElementById('stage');
+const s = () => frame.contentWindow.__scene, d = () => frame.contentDocument;
+const cast = Object.keys(RIGGED), ships = Object.keys(SHIPS);
+try {
+  section('the generator');
+  const a = makeScene({ seed: 7, cast, ships }), b = makeScene({ seed: 7, cast, ships }), c = makeScene({ seed: 8, cast, ships });
+  check('the same seed makes the same scene', JSON.stringify(a) === JSON.stringify(b));
+  check('another seed makes another', JSON.stringify(a) !== JSON.stringify(c));
+  const many = Array.from({ length: 40 }, (_, i) => makeScene({ seed: i + 1, cast, ships }));
+  check('two different people, both from the cast', many.every((x) => x.left !== x.right && cast.includes(x.left) && cast.includes(x.right)));
+  check('3 to 6 ships, each from the ships list', many.every((x) => x.ships.length >= 3 && x.ships.length <= 6 && x.ships.every((f) => ships.includes(f.ship))));
+  check('flights going both ways, numbers from 0 to 1', many.some((x) => x.ships.some((f) => f.dir > 0)) && many.some((x) => x.ships.some((f) => f.dir < 0))
+    && many.every((x) => x.ships.every((f) => [f.depth, f.height, f.speed, f.at].every((v) => v >= 0 && v <= 1) && Math.abs(f.bank) <= 1)));
+  check('one line for each turn of the talk, taking turns side by side', many.every((x) => x.lines.length === TALK.length && x.lines.every((l, i) => i === 0 || l.side !== x.lines[i - 1].side)));
+  check('both sides open sometimes', many.some((x) => x.lines[0].side === 'left') && many.some((x) => x.lines[0].side === 'right'));
+  check('the number of ships said is the number flying', many.every((x) => !x.lines.some((l) => l.text.includes('{n}'))) && many.filter((x) => /\d/.test(x.lines[0].text)).every((x) => x.lines[0].text.includes(String(x.ships.length))));
+  const fixed = makeScene({ seed: 3, cast, ships, left: cast[0], right: cast[1], count: 2 });
+  check('a person or the number of ships can be fixed', fixed.left === cast[0] && fixed.right === cast[1] && fixed.ships.length === 2);
+
+  section('the page');
+  const started = performance.now();
+  frame.src = `../games/scene.html?seed=5&left=${cast[0]}&right=${cast[1]}&ships=4`;
+  check('the scene loads', await until(() => s()?.ready || s()?.error, 150000), s()?.error);
+  check('in under 30 s here', (performance.now() - started) / 1000 < 30, ((performance.now() - started) / 1000).toFixed(1));
+  check('the progress showed its steps and went away', ['Downloading', 'Ready'].every((w) => s().steps.some((x) => x.includes(w))) && d().getElementById('load').hidden);
+  const S = s().scene;
+  check('the people asked for, left and right', S.left === cast[0] && S.right === cast[1]);
+  check('their names under their frames', d().querySelector('#left .name').textContent === RIGGED[cast[0]].title && d().querySelector('#right .name').textContent === RIGGED[cast[1]].title);
+  const st = d().getElementById('stage').getBoundingClientRect();
+  check('wide screen: a 16:9 stage that fills the phone on its side', Math.abs(st.width / st.height - 16 / 9) < 0.02 && st.width > 600, `${st.width}x${st.height}`);
+  check('no hint to turn the phone', getComputedStyle(d().getElementById('turn')).display === 'none');
+  const fl = d().getElementById('left').getBoundingClientRect(), fr = d().getElementById('right').getBoundingClientRect(), lg = d().getElementById('log').getBoundingClientRect();
+  check('one frame in the bottom left, one in the bottom right', fl.left - st.left < 20 && st.right - fr.right < 20 && st.bottom - fl.bottom < 20 && st.bottom - fr.bottom < 20, `${fl.left} ${fr.right} ${fl.bottom}`);
+  check('the chat log between them, a bit less high than the frames, at their bottom', lg.left >= fl.right - 1 && lg.right <= fr.left + 1 && lg.width > 250 && lg.height < fl.height * 0.9 && lg.height > fl.height * 0.6 && Math.abs(lg.bottom - fl.bottom) < 2, `${fl.right} ${lg.left} ${lg.right} ${fr.left} ${lg.height} ${fl.height}`);
+  check('no speech bubble', !d().getElementById('say'));
+  check('both people drawn frame after frame', await until(() => s().people.left.frames > 5 && s().people.right.frames > 5, 30000));
+  check('in many dots, with a jaw that can move', ['left', 'right'].every((k) => s().people[k].count > 5000 && s().people[k].jawDots > 50), ['left', 'right'].map((k) => `${s().people[k].count}/${s().people[k].jawDots}`).join(' '));
+
+  section('the talk');
+  await until(() => s().typing, 10000);
+  const i0 = s().line, side0 = S.lines[i0].side, other = side0 === 'left' ? 'right' : 'left';
+  check('a line comes letter by letter', await until(() => s().shown > 0 && s().shown < S.lines[i0].text.length, 10000), `${s().line} ${s().shown}`);
+  check(`the one talking (${side0}) is lit`, d().getElementById(side0).classList.contains('talking') && !d().getElementById(other).classList.contains('talking'));
+  const newest = () => d().querySelector('#log > div:last-child');
+  check('a line in the log for each line said so far', d().querySelectorAll('#log > div').length === i0 + 1, d().querySelectorAll('#log > div').length);
+  check('the newest line names them, in their side\'s colour', newest().querySelector('b').textContent === RIGGED[S[side0]].title && newest().classList.contains(`side-${side0}`));
+  await until(() => !s().typing || s().people[side0].jawMax > 0.3, 15000);
+  check('their jaw moves while the words come', s().people[side0].jawMax > 0.3, s().people[side0].jawMax.toFixed(2));
+  check('the other one keeps still', s().people[other].jawMax === 0);
+  section('the ships');
+  check('4 ships, as asked', s().flights.length === 4);
+  const x0 = s().flights.map((f) => f.x); await wait(800);
+  check('they fly', s().flights.every((f, i) => Math.abs(f.x - x0[i]) > 0.5), s().flights.map((f, i) => (f.x - x0[i]).toFixed(1)).join(' '));
+  check('some are on screen', await until(() => s().flights.some((f) => f.seen), 20000));
+  check('all in the sky above the frames', s().flights.every((f) => f.sy > 0.05 && f.sy < s().skyBottom), s().flights.map((f) => f.sy.toFixed(2)).join(' ') + ' < ' + s().skyBottom.toFixed(2));
+
+  section('taps');
+  await tap(d().getElementById('auto'));
+  check('tap Auto: it goes off', !s().auto && !d().getElementById('auto').classList.contains('primary'));
+  if (!s().typing) { await tap(d().getElementById('log')); await until(() => s().typing, 3000); }
+  await tap(d().getElementById('log'));
+  const L = S.lines[s().line];
+  check('a tap: the whole line at once', await until(() => !s().typing, 2000) && newest().querySelector('.text').textContent === L.text, newest().querySelector('.text').textContent);
+  check('the typing dot goes', !newest().querySelector('.typing'));
+  const n = S.lines.length, at = s().line, at1 = (at + 1) % n; await wait(2500);
+  check('Auto off: it waits', s().line === at);
+  await tap(d().getElementById('log'));
+  check('the next tap: the next line, from the other side', s().line === at1 && d().getElementById(S.lines[at1].side).classList.contains('talking') && (at1 === 0 || S.lines[at1].side !== S.lines[at].side));
+  for (let k = 0; k < 4 && s().line < n - 1; k++) { await tap(d().getElementById('log')); await wait(100); await tap(d().getElementById('log')); await wait(100); }
+  const log = d().getElementById('log');
+  check('the log scrolls when the lines fill it', log.scrollHeight > log.clientHeight + 10 && getComputedStyle(log).overflowY === 'auto', `${log.scrollHeight} ${log.clientHeight}`);
+  check('and shows the newest line', log.scrollTop + log.clientHeight >= log.scrollHeight - 30, `${log.scrollTop} ${log.clientHeight} ${log.scrollHeight}`);
+  const lines = [...d().querySelectorAll('#log > div')], bg = (el) => getComputedStyle(el).backgroundColor;
+  check('no dots in the log', !d().querySelector('#log .pt-mood'));
+  check('each line\'s background in its speaker\'s colour', lines.every((el) => bg(el) !== 'rgba(0, 0, 0, 0)') && new Set(lines.map((el) => bg(el).replace(/[\d.]+\)$/, ''))).size === 2, lines.map(bg).join(' | '));
+  check('the frames in their speaker\'s colour too', getComputedStyle(d().getElementById('left')).backgroundImage !== getComputedStyle(d().getElementById('right')).backgroundImage);
+  const wrapped = lines.find((el) => el.querySelector('.text').getClientRects().length > 1);
+  check('a wrapped line goes on under the name, no indent', wrapped && Math.abs(wrapped.querySelector('.text').getClientRects()[1].left - wrapped.querySelector('b').getBoundingClientRect().left) < 2, wrapped ? '' : 'no wrapped line');
+  check('older lines dimmer than the newest', d().querySelectorAll('#log > div.new').length === 1 && newest().classList.contains('new'));
+  log.scrollTop = 0; await wait(100);
+  check('it can be scrolled back to the first line', log.scrollTop === 0 && log.querySelector('div').getBoundingClientRect().top >= log.getBoundingClientRect().top - 1);
+  const before = s().line; await until(() => !s().typing, 5000);
+  await tap(d().getElementById('auto'));
+  check('tap Auto again: it goes on by itself', s().auto && await until(() => s().line !== before, 15000), s().line);
+
+  section('upright');
+  frame.style.width = '360px'; frame.style.height = '640px'; await wait(400);
+  const up = d().getElementById('stage').getBoundingClientRect();
+  check('the stage stays wide, the width of the phone', Math.abs(up.width / up.height - 16 / 9) < 0.02 && Math.abs(up.width - 360) < 2, `${up.width}x${up.height}`);
+  check('a hint to turn the phone', getComputedStyle(d().getElementById('turn')).display !== 'none' && d().getElementById('turn').getBoundingClientRect().top >= up.bottom);
+  const f0 = s().frames; check('still drawn', await until(() => s().frames > f0 + 3, 10000));
+  frame.style.width = '640px'; frame.style.height = '360px'; await wait(400);
+
+  section('a new scene');
+  await tap(d().getElementById('new'));
+  check('tap New scene: another one', s().scene.seed !== S.seed && !s().ready);
+  check('it loads and plays', await until(() => s().ready && s().line === 0, 150000), s().error);
+  check('both people drawn', await until(() => ['left', 'right'].every((k) => s().people[k].who === s().scene[k] && s().people[k].frames > 3), 30000));
+  check('its ships fly', s().flights.length === s().scene.ships.length);
+  const errors = frameErrors(frame);
+  check('no errors in the page', errors.length === 0, errors.join(' | '));
+} catch (e) { check('the checks ran to the end', false, e.message); }
+t.done();
+</script>
