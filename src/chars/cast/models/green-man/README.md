@@ -1,6 +1,9 @@
 # Green-haired man
 
-The shirtless engineer with green hair, harness and glowing veins.
+The shirtless engineer with green hair, harness and glowing veins. Jade.
+
+His story (Phex, on why he has no textured model and stays in dots in the Last Man Standing opening): "Teleporter
+ran out of energy when materializing him. He is in a permanent state of failsafe recovery."
 
 | File | What |
 | --- | --- |

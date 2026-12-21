@@ -189,3 +189,13 @@ in the sky; off again), New scene.
 A scene list for the story itself (who, where, which ships, what is said),
 lip shapes from the words, moods, backgrounds other than space, a 3D boss
 (the vault of the core boss mock-ups), a jump.
+
+### Lines waiting for a scene
+
+Story bits Phex gave for a later scene (Phex: "put his lines in the queue. no need to add him to the
+intro. maybe some other scene"). Not voiced yet: when a scene uses one, add it to that scene's lines and
+render its voices ([voices.md](voices.md)).
+
+- **Jade** (green-man), why he is only dots (Phex): "Teleporter ran out of energy when materializing him.
+  He is in a permanent state of failsafe recovery." A line for him to say, a draft (choice): "Teleporter
+  glitch. Still in failsafe."
