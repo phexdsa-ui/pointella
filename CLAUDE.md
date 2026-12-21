@@ -101,6 +101,9 @@ tabs and in text, no emoji; resources in any text show icon + colour.
   `RestartAfterUpdateTest` fails when an app has no restart.
 - Pages load `test-errors.js` as a plain script first, so errors show on a
   phone without a console.
+- A page that plays in the promo (`games/promo/shots.js`) loads
+  `src/promo/clock.js` right after `test-errors.js`, before its code: the
+  player holds its clock until the cut ([docs/promo.md](docs/promo.md)).
 
 ## Last Man Standing: live and main
 

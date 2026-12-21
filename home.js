@@ -97,6 +97,15 @@ export const FEATURED = [
   },
   {
     kind: 'page',
+    tag: 'Promo',
+    title: 'Promo, played live',
+    about: 'A trailer for Last Man Standing played live from the real pages: the story scene, ship battles, a hero, a boss fight and 400 motherships, with captions. Tap for pause and again.',
+    file: 'games/promo.html',
+    card: 'thumbs/promo.jpg',
+    go: 'Watch the promo',
+  },
+  {
+    kind: 'page',
     tag: 'Story',
     title: 'Story scene',
     about: 'A first draft for the story mode, wide screen: two people in frames at the bottom talk in a chat log between them, ships fly past behind, fight one of the game\'s monsters, or two team fleets turn on the vault, also as a story where they run. Tap for the next line.',
@@ -136,6 +145,7 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-21', text: 'Promo player: a Last Man Standing trailer played live from the real pages, each shot loaded behind the last with its clock stopped and started at the cut.', page: 'games/promo.html' },
   { date: '2026-12-21', text: 'Faces that talk: the textured faces open their mouths clean and dark now, and the talking frame has a Highlights pill for the textured look.', page: 'games/talk.html?view=textured' },
   { date: '2026-12-21', text: 'Faces that talk: the characters\' mouths now move with the face engine\'s own rig (a jaw that turns, lips that part, mouth shapes for each sound) and show a mood while they talk, also in the story scene.', page: 'games/talk.html' },
   { date: '2026-12-21', text: 'Rigged characters: the warrior and the mechanic textured, with only the glowing highlights on top; they still move.', page: 'games/rigged.html?who=warrior' },

@@ -1,0 +1,143 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: promo player test</title>
+<!--
+  The promo player (games/promo.html, docs/promo.md): the real pages played live, one after another.
+  Checks: the page clock (src/promo/clock.js) stops and goes on; the player with made-up shots (a card,
+  a broken page skipped, a page that loads late held behind the card and started at the cut, its controls
+  hidden, its captions, one that takes too long skipped, the end); the real page with the title, the
+  warrior and the end card: the cut, the caption, tapping pause and play, again from the start; and the
+  shot list itself (every page there, each loading the clock first). It needs the network: three.js
+  comes from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 520px); }
+  /* the pages under test stay on screen (offscreen frames stop drawing) */
+  #page { position: fixed; top: 8px; right: 8px; width: 480px; height: 270px; border: 1px solid #345; }
+  #clockf { position: fixed; top: 290px; right: 8px; width: 160px; height: 90px; border: 1px solid #345; }
+  #mini { position: fixed; top: 290px; right: 180px; width: 308px; height: 174px; border: 1px solid #345; overflow: hidden; }
+  #mini iframe.shot { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; z-index: 0; }
+  #mini iframe.shot.live { opacity: 1; z-index: 2; }
+  #mini #mcard, #mini #mcap { position: absolute; z-index: 3; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="page" title="promo player"></iframe>
+<iframe id="clockf" title="page with the clock"></iframe>
+<div id="mini"><div id="mstage"></div><div id="mcard"><b class="kicker"></b><b class="title"></b><b class="sub"></b></div><div id="mcap"></div><div id="mdots"></div></div>
+<script type="module">
+import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
+import { createPlayer } from '../games/promo/player.js';
+import { SHOTS } from '../games/promo/shots.js';
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const $ = (id) => document.getElementById(id);
+
+try {
+  // ---- the clock
+  section('the page clock (src/promo/clock.js)');
+  const cf = $('clockf'), cw = () => cf.contentWindow;
+  cf.src = 'promo-clock-frame.html?clock=hold';
+  check('a page with ?clock=hold loads with its clock held', await until(() => cw()?.__clock?.mode === 'hold' && cw().stamps?.length > 2, 10000));
+  let n0 = cw().stamps.length, a = cw().performance.now();
+  await wait(400);
+  check('held: frames still come, but performance.now() stands still', cw().stamps.length > n0 && cw().performance.now() === a, `${cw().stamps.length - n0} frames, ${(cw().performance.now() - a).toFixed(1)} ms`);
+  check('held: every frame gets the same time', new Set(cw().stamps.slice(-5)).size === 1 && cw().stamps.at(-1) === a);
+  cw().__clock.go();
+  await wait(300);
+  const ran = cw().performance.now() - a;
+  check('go(): time runs on from where it stood, at real speed', ran > 200 && ran < 1500, `${ran.toFixed(0)} ms in 300`);
+  check('go(): frames get the running time', cw().stamps.at(-1) > a);
+  cw().__clock.hold(); const h = cw().performance.now(); cw().__clock.step(0.5);
+  check('step(0.5) moves a held clock on exactly 500 ms', cw().__clock.mode === 'hold' && cw().performance.now() - h === 500);
+  cf.src = 'promo-clock-frame.html';
+  await until(() => cw()?.location.search === '' && cw().document.readyState === 'complete' && cw().stamps?.length > 2, 10000);
+  check('without ?clock the page keeps its own clock (no __clock)', !cw().__clock && cw().performance.now.toString().includes('native'));
+
+  // ---- the player, with made-up shots
+  section('the player, made-up shots');
+  const F = 'promo-clock-frame.html';
+  let ended = 0, setupMode = null, ticks = 0;
+  const shots = [
+    { id: 'a', len: 0.6, card: { kicker: 'k', title: 'A', sub: 's' } },
+    { id: 'broken', url: F + '?b', ready: () => false, failed: () => 'broken on purpose' },
+    { id: 'late', url: F + '?late', len: 0.9, ready: (w) => w.__go === true, hide: '#hideme', captions: [[0, 'one'], [0.4, 'two']],
+      async setup(w) { setupMode = w.__clock.mode; }, tick() { ticks++; } },
+    { id: 'never', url: F + '?never', ready: () => false },
+    { id: 'z', len: 0.4, card: { title: 'Z' } },
+  ];
+  const P = createPlayer({ stage: $('mstage'), card: $('mcard'), caption: $('mcap'), dots: $('mdots'), shots, timeout: 2500, onEnd: () => ended++ });
+  P.start(0);
+  check('one dot for every shot', $('mdots').children.length === shots.length);
+  check('it opens on the card: its title shown, the first dot lit', await until(() => P.state.id === 'a', 2000) && $('mcard').classList.contains('on') && $('mcard').querySelector('.title').textContent === 'A' && $('mdots').children[0].classList.contains('on'));
+  check('a page that cannot load is skipped, with why', await until(() => P.state.skipped.some((s) => s.id === 'broken' && s.why === 'broken on purpose'), 8000), JSON.stringify(P.state.skipped));
+  const late = () => $('mstage').querySelector('iframe[src*="late"]')?.contentWindow;
+  check('the next page loads behind the card, its clock held', await until(() => late()?.__clock?.mode === 'hold', 8000));
+  check('not ready when the card is over: the card plays on, waiting', await until(() => P.state.t > 0.9, 3000) && P.state.id === 'a' && P.state.waiting);
+  const heldAt = late().performance.now(); await wait(200);
+  check('while it waits, its time stands still', late().performance.now() === heldAt);
+  late().__go = true;
+  check('ready: the cut comes, to that page', await until(() => P.state.id === 'late', 3000) && P.state.cuts.join() === 'a,late', P.state.cuts.join());
+  check('its setup ran before the cut, the clock still held', setupMode === 'hold', setupMode);
+  check('at the cut its clock runs, from the start of the shot', late().__clock.mode === 'run' && late().performance.now() - heldAt < 400);
+  check('it is on top, the card gone', $('mstage').querySelector('iframe[src*="late"]').classList.contains('live') && !$('mcard').classList.contains('on'));
+  check('its own controls are hidden', late().getComputedStyle(late().document.getElementById('hideme')).display === 'none');
+  check('the first caption', await until(() => $('mcap').textContent === 'one' && $('mcap').classList.contains('on'), 1000));
+  check('the second caption at its time', await until(() => $('mcap').textContent === 'two', 2000));
+  check('tick runs every frame of the shot', ticks > 3, String(ticks));
+  check('one that takes too long is skipped', await until(() => P.state.skipped.some((s) => s.id === 'never' && s.why === 'took too long'), 6000), JSON.stringify(P.state.skipped));
+  check('then the last card, and the end', await until(() => P.state.ended, 6000) && P.state.cuts.join() === 'a,late,z' && ended === 1, P.state.cuts.join());
+  check('pages that played are taken away', await until(() => !$('mstage').querySelector('iframe'), 2000));
+  P.stop();
+
+  // ---- the real page
+  section('the promo page: title, warrior, end');
+  const page = $('page'), pw = () => page.contentWindow, pd = () => page.contentDocument, st = () => pw().__promo?.state;
+  page.src = '../games/promo.html?only=title,hero,end';
+  check('it opens on the title card', await until(() => st()?.id === 'title' && pd().getElementById('card').classList.contains('on'), 15000) && pd().querySelector('#card .title').textContent === 'Last Man Standing');
+  pw().document.documentElement.requestFullscreen = () => Promise.reject(new Error('not in the test')); // headless would grant it
+  check('three dots for three shots', pd().querySelectorAll('#dots i').length === 3);
+  check('the controls are away until a tap', pd().getElementById('ctl').classList.contains('away'));
+  await tap(pd().getElementById('stage'));
+  check('a tap shows them', !pd().getElementById('ctl').classList.contains('away'));
+  const hero = () => pd().querySelector('iframe.shot')?.contentWindow;
+  check('the warrior loads behind the title, held', await until(() => hero()?.__rigged && hero().__clock?.mode === 'hold', 30000));
+  check('the cut to the warrior', await until(() => st().id === 'hero', 120000), JSON.stringify(st()?.skipped));
+  check('the warrior plays, his clock running', hero().__clock.mode === 'run' && hero().__rigged.who === 'warrior' && hero().__rigged.move === 'swing');
+  check('the page\'s pills are hidden', hero().getComputedStyle(hero().document.getElementById('cast')).display === 'none' && hero().getComputedStyle(hero().document.getElementById('bar')).display === 'none');
+  check('its caption', await until(() => pd().getElementById('cap').classList.contains('on') && pd().getElementById('cap').textContent === 'Heroes on a real skeleton', 3000));
+  check('the second dot lit', pd().querySelectorAll('#dots i')[1].classList.contains('on'));
+  await tap(pd().getElementById('stage'));
+  await tap(pd().getElementById('play'));
+  const t1 = st().t, c1 = hero().performance.now();
+  await wait(400);
+  check('tap pause: the shot stops, its clock held', !st().playing && st().t === t1 && hero().performance.now() === c1 && hero().__clock.mode === 'hold');
+  check('the button now says Play', pd().getElementById('play').getAttribute('aria-label') === 'Play');
+  await tap(pd().getElementById('play'));
+  await wait(400);
+  check('tap play: it goes on', st().playing && st().t > t1 && hero().__clock.mode === 'run');
+  check('the end card', await until(() => st().id === 'end', 30000) && pd().querySelector('#card .sub').textContent.includes('pointella/lms'));
+  check('at the end the controls stay, Play to go again', await until(() => st().ended, 15000) && !pd().getElementById('ctl').classList.contains('away') && pd().getElementById('play').getAttribute('aria-label') === 'Play');
+  await tap(pd().getElementById('again'));
+  check('tap again: from the start', await until(() => st().id === 'title' && !st().ended, 5000));
+  const errors = frameErrors(page);
+  check('no errors in the page', errors.length === 0, errors.join(' | '));
+  page.src = 'about:blank';
+
+  // ---- the list
+  section('the shot list (games/promo/shots.js)');
+  check('ids are all different', new Set(SHOTS.map((s) => s.id)).size === SHOTS.length);
+  check('it starts and ends on a card', !!SHOTS[0].card && !!SHOTS.at(-1).card);
+  for (const s of SHOTS) {
+    const caps = s.captions ?? [];
+    if (!(s.len > 0 && caps.every((c, i) => c[0] < s.len && (!i || c[0] > caps[i - 1][0])))) check(`${s.id}: a length, captions in order inside it`, false);
+    if (!s.url) continue;
+    const file = s.url.split('?')[0], r = await fetch(`../games/${file}`), html = r.ok ? await r.text() : '';
+    const ci = html.indexOf('src/promo/clock.js'), mi = html.indexOf('type="module"');
+    check(`${s.id}: games/${file} is there and loads the clock before its code`, r.ok && ci > 0 && (mi < 0 || ci < mi) && typeof s.ready === 'function');
+  }
+} catch (e) { check('the checks ran to the end', false, e.message); }
+t.done();
+</script>
