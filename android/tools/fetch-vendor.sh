@@ -1,5 +1,5 @@
 #!/bin/sh
-# The libraries games/dice.html imports from jsdelivr (its importmap), put in
+# The libraries games/dice.html and games/lms.html import from jsdelivr (their importmaps), put in
 # android/vendor/npm/<package>@<version>/ with jsdelivr's own paths, so the
 # apps serve them from the APK (WebAssets.vendorAsset) and the dice table
 # works offline. Same versions as the importmap in games/dice.html.
@@ -19,6 +19,11 @@ cp vendor/tmp/three/package/build/three.module.js "$t/build/"
 # three.module.js may import its core from a file next to it (newer builds)
 for f in three.core.js; do [ -f "vendor/tmp/three/package/build/$f" ] && cp "vendor/tmp/three/package/build/$f" "$t/build/"; done
 for d in geometries math environments objects; do cp -r "vendor/tmp/three/package/examples/jsm/$d" "$t/examples/jsm/"; done
+# the glTF loader for Last Man Standing's opening (games/lms/opening-3d.js: the cast's and the ships' models)
+mkdir -p "$t/examples/jsm/loaders" "$t/examples/jsm/utils" "$t/examples/jsm/libs"
+cp vendor/tmp/three/package/examples/jsm/loaders/GLTFLoader.js "$t/examples/jsm/loaders/"
+cp vendor/tmp/three/package/examples/jsm/utils/BufferGeometryUtils.js "$t/examples/jsm/utils/"
+cp vendor/tmp/three/package/examples/jsm/libs/meshopt_decoder.module.js "$t/examples/jsm/libs/"
 c="$out/cannon-es@0.20.0/dist"
 mkdir -p "$c"
 cp vendor/tmp/cannon/package/dist/cannon-es.js "$c/"
