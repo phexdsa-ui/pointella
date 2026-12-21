@@ -93,9 +93,14 @@ once, moved on the CPU. `?speed=<k>` runs a battle faster (the test uses 4),
 
 ## Shared loading
 
-`src/ships/load-ship.js` (`loadShip`, `dotsMaterial`) loads a ship with its
-highlights for any page: the ships page and the story scene
-([story-scene.md](story-scene.md)), where one ship is cloned for each flight.
+`src/ships/load-ship.js` (`loadShip`, `dotsMaterial`, `teamPaint`, `teamShip`)
+loads a ship with its highlights for any page, and paints a copy of it in a
+team colour: the ships page and the story scene ([story-scene.md](story-scene.md)),
+where one ship is cloned for each flight. The loader turns every model so its
+nose (the pointed end) points along +z: Phex, "i think the ships need to be
+turned to face the boss". The models' own "front" was their tail (the back
+view shows the engines), so before this every ship flew tail first; the
+ships test checks that each model is narrower at the front than at the back.
 
 ## Tests
 

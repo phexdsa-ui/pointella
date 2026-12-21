@@ -71,6 +71,7 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
   <span class="pt-tag">STORY · DRAFT</span>
   <button id="new" class="pt-btn">New scene</button>
   <button id="boss" class="pt-btn" aria-pressed="false">Boss fight</button>
+  <button id="core" class="pt-btn" aria-pressed="false">Core boss</button>
   <button id="auto" class="pt-btn primary" aria-pressed="true">Auto</button>
 </div>
 <div id="bossbar" hidden><div class="who"></div><div class="bar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
@@ -97,14 +98,16 @@ import { buildRigged } from '../src/chars/cast/build-rigged.js';
 import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
 import { STILL } from '../src/chars/render.js';
 import { createView } from '../src/chars/character.js';
-import { dotsMaterial, loadShip } from '../src/ships/load-ship.js';
+import { dotsMaterial, loadShip, teamShip } from '../src/ships/load-ship.js';
+import { SHIP_TEAMS } from '../src/ships/ships.js';
+import { createVault } from '../src/story/vault.js';
 import { createBattle } from '../src/ships/battle.js';
 import { MONSTERS, MONSTER_IDS } from './lms/rules.js';
 import { drawMonster, MONSTER_COLOUR } from './lms/monsters.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
 const TYPE = 38; // letters a second
-const state = window.__scene = { jawByLine: [], skyBottom: 0.55, scene: null, ready: false, error: null, steps: [], line: -1, shown: 0, typing: false, auto: true, frames: 0, flights: [], people: {}, mode: q.get('mode') === 'boss' ? 'boss' : 'flyby', boss: null };
+const state = window.__scene = { jawByLine: [], skyBottom: 0.55, scene: null, ready: false, error: null, steps: [], line: -1, shown: 0, typing: false, auto: true, frames: 0, flights: [], people: {}, mode: ['boss', 'core'].includes(q.get('mode')) ? q.get('mode') : 'flyby', boss: null, core: null };
 
 // ---- loading, as a row of dots
 const N = 12;
@@ -161,10 +164,10 @@ const BOSS_DOTS = (() => { const a = []; for (let i = 0; i < 1500; i++) { const 
 const TEAM_COLOR = new THREE.Color('#5ef0a0'); // the ships' effects: the first team's colour (Mint), as written (sRGB)
 let battles = []; // one a ship: [ship, boss]
 const boss = { hp: 1, down: 0, hits: 0, shots: 0 };
-function bossPlace() { // where the boss hangs: its x, y on the stage (0 to 1) at depth BOSS_Z
-  const B = state.scene.boss, h = Math.tan(FOV * Math.PI / 360) * BOSS_Z;
+function bossPlace(Z = BOSS_Z) { // where the boss hangs: its x, y on the stage (0 to 1) at depth Z
+  const B = state.scene.boss, h = Math.tan(FOV * Math.PI / 360) * Z;
   const top = 0.36 + (B.y - 0.5) * 0.1; // its body in the middle of the sky, its arms reaching down behind the frames
-  return new THREE.Vector3((B.x * 2 - 1) * h * camera.aspect * 0.7, (1 - 2 * top) * h, -BOSS_Z);
+  return new THREE.Vector3((B.x * 2 - 1) * h * camera.aspect * 0.7, (1 - 2 * top) * h, -Z);
 }
 function placeOrbit(fl, t) { // a ship circling the boss, its nose on it
   const { f } = fl, c = bossRoot.position, a = (f.at + f.dir * t * (0.03 + f.speed * 0.04)) * Math.PI * 2, R = 13 + f.radius * 6;
@@ -184,7 +187,7 @@ function drawBoss(t) {
   g.globalAlpha = fade; drawMonster(g, k, m, m, BOSS_R, t, tx, ty); g.globalAlpha = 1;
   bossTex.needsUpdate = true;
 }
-function stopBattles() { for (const b of battles) b.battle.dispose(); battles = []; bossRoot.visible = false; state.boss = null; $('bossbar').hidden = true; }
+function stopBattles() { for (const b of battles) b.battle.dispose(); battles = []; bossRoot.visible = false; bossPlane.visible = true; if (vault) vault.root.visible = false; state.boss = null; state.core = null; $('bossbar').hidden = true; }
 function startBattles() {
   const S = state.scene; stopBattles();
   bossRoot.position.copy(bossPlace()); bossRoot.visible = true; Object.assign(boss, { hp: 1, down: 0, hits: 0, shots: 0 });
@@ -207,15 +210,80 @@ function updateBattles(dt, t) {
     b.battle.update(dt);
     // the boss's own health: what each battle took off it, over BOSS_TOUGH ships' worth; it never comes apart in a battle
     const lost = 1 - b.side.hp; b.side.hp = 1; b.side.down = 0;
-    if (boss.down <= 0) boss.hp = Math.max(0, boss.hp - lost / BOSS_TOUGH);
+    if (boss.down <= 0) boss.hp = Math.max(0, boss.hp - lost / (state.scene.mode === 'core' ? CORE.tough : BOSS_TOUGH));
   }
   if (boss.hp <= 0 && boss.down <= 0) { boss.down = 4.5; state.boss.falls++; } // it falls, fades out and comes back whole
-  drawBoss(t);
+  if (state.scene.mode === 'boss') drawBoss(t);
   const B = state.boss; B.hp = boss.hp; B.frames++;
-  { const v = bossRoot.position.clone().project(camera); state.bossAt = { x: (v.x + 1) / 2, y: (1 - v.y) / 2 }; } // on the stage, 0 to 1 (tests)
+  { const v = bossRoot.position.clone().project(camera); state.bossAt = { x: (v.x + 1) / 2, y: (1 - v.y) / 2 }; state.bossX = bossRoot.position.x; } // on the stage, 0 to 1 (tests)
   B.hits = battles.reduce((n, b) => n + b.battle.hits[1], 0); B.shots = battles.reduce((n, b) => n + b.battle.shots[1], 0);
   B.struck = battles.reduce((n, b) => n + b.battle.hits[0], 0);
   [...$('bossbar').querySelectorAll('.bar i')].forEach((d, k) => { d.classList.toggle('on', k < Math.ceil(boss.hp * 20)); });
+}
+
+// ---- a core scene: two teams come in from both sides, the vault wakes, they turn on it
+// (Phex: "two teams approaching in the scene and then turning on the boss", "1 ward, 2 lances,
+// 5 darts (frigates) per side"). The ships wear their team's colours (src/ships/load-ship.js
+// teamShip) and fight with the battle effects in them.
+const FLEET = ['ward', 'lance', 'lance', 'darts', 'darts', 'darts', 'darts', 'darts'].map((w) => Object.keys(SHIPS).find((id) => SHIPS[id].weapon === w) ?? Object.keys(SHIPS)[0]);
+const CORE = { z: 72, R: 11, k: 0.62, approach: 6, turn: 2.4, tough: 16 }; // vault depth and size, ship scale, seconds to come in and to turn, its toughness in ships' worth
+const TEAM_DOTS = dotsMaterial(4, { team: { value: new THREE.Color() } }); // the base of the team highlights (uTime, uScale shared)
+let vault = null;
+const look = new THREE.Object3D();
+const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+function slotOf(fl) { // its place in its side's formation, round the vault: ward nearest, lances beside it, darts out wide; in front of it, so turning on it is a real turn
+  const side = fl.f.team ? 1 : -1, s = fl.f.slot, c = bossRoot.position;
+  const P = s === 0 ? [15, 0, 16] : s < 3 ? [20, s === 1 ? 6 : -6, 11] : [26 + (s % 2) * 3, (s - 5) * 4.2, 6 - (s % 3) * 3];
+  return new THREE.Vector3(c.x + side * P[0], c.y + P[1], c.z + P[2]);
+}
+function placeCore(fl, t) {
+  const side = fl.f.team ? 1 : -1, home = slotOf(fl), w = fl.f.wobble * 9;
+  // in front of the vault and lower, the two fleets fly in at each other from beyond the edges; then they
+  // turn and climb to their places round it
+  const come = ease(t / CORE.approach), off = (1 - come) * 70, turn = ease((t - CORE.approach) / CORE.turn);
+  const ax = home.x + side * off, ay = home.y - 5, az = home.z + 30;
+  fl.pivot.position.set(ax + (home.x - ax) * turn, ay + (home.y - ay) * turn + Math.sin(t * 0.8 + w) * 0.8, az + (home.z - az) * turn + Math.cos(t * 0.6 + w) * 0.8);
+  look.position.copy(fl.pivot.position); look.lookAt(fl.pivot.position.x - side * 10, fl.pivot.position.y, fl.pivot.position.z); const qa = look.quaternion.clone(); // facing the other fleet
+  look.lookAt(bossRoot.position); const qb = look.quaternion.clone(); // facing the vault
+  fl.pivot.quaternion.slerpQuaternions(qa, qb, turn);
+  fl.heading = new THREE.Vector3(0, 0, 1).applyQuaternion(fl.pivot.quaternion).toArray(); // where its nose points (tests)
+  fl.facing = new THREE.Vector3(0, 0, 1).applyQuaternion(fl.pivot.quaternion).dot(bossRoot.position.clone().sub(fl.pivot.position).normalize()); // 1: nose on the vault (tests)
+  fl.x = fl.pivot.position.x; fl.seen = Math.abs(fl.x) < halfW(-fl.pivot.position.z); fl.sy = (1 - fl.pivot.position.clone().project(camera).y) / 2;
+}
+function startCore() {
+  const S = state.scene; stopBattles();
+  bossRoot.position.copy(bossPlace(CORE.z)); bossRoot.visible = true; bossPlane.visible = false;
+  if (!vault) { vault = createVault({ radius: CORE.R }); bossRoot.add(vault.root); }
+  vault.root.visible = true; Object.assign(boss, { hp: 1, down: 0 });
+  const T = S.teams.map((id) => SHIP_TEAMS.find((t) => t.id === id) ?? SHIP_TEAMS[0]);
+  state.core = { teams: S.teams, phase: 'approach', open: 0, battles: 0, falls: 0, flares: 0 };
+  $('bossbar').querySelector('.who').textContent = 'THE VAULT'; $('bossbar').querySelector('.who').style.color = '#ffd166'; $('bossbar').hidden = false;
+  state.boss = { id: 'vault', name: 'The vault', hp: 1, hits: 0, shots: 0, struck: 0, falls: 0, frames: 0, battles, colours: T.map((t) => t.color) };
+}
+function coreBattles() { // the vault wakes: a battle between each ship and it
+  const T = state.scene.teams.map((id) => SHIP_TEAMS.find((t) => t.id === id) ?? SHIP_TEAMS[0]);
+  for (const [i, fl] of flights.entries()) {
+    fl.pivot.updateMatrixWorld(true);
+    const side = { root: bossRoot, kind: i % 2 ? 'lance' : 'darts', color: new THREE.Color('#ffd166'), len: CORE.R, dots: vault.dots };
+    const battle = createBattle(space, [{ root: fl.pivot, kind: SHIPS[fl.f.ship].weapon ?? 'darts', color: new THREE.Color(T[fl.f.team].color), len: LEN * CORE.k, dots: Float32Array.from(loaded[fl.f.ship].dots.geometry.attributes.position.array, (v) => v * CORE.k) }, side]);
+    battles.push({ battle, side, fl, seen: 0 });
+  }
+  state.boss.battles = battles; state.core.battles = battles.length;
+}
+function updateCore(dt, t) {
+  const C = state.core, awake = t > CORE.approach;
+  if (awake && !battles.length) { C.phase = 'turn'; coreBattles(); }
+  if (t > CORE.approach + CORE.turn) C.phase = 'fight';
+  C.open = boss.down > 0 ? 0 : ease((t - CORE.approach + 0.6) / 2);
+  let flare = -1;
+  if (battles.length) {
+    updateBattles(dt, t);
+    for (const b of battles) if (b.battle.hits[1] > b.seen) { b.seen = b.battle.hits[1]; flare = Math.floor(Math.random() * 20); C.flares++; }
+  } else drawFrame();
+  vault.update(t, { open: C.open, flare });
+  vault.setScale(DOTS.uniforms.uScale.value, camera.position.distanceTo(bossRoot.position));
+  vault.root.scale.setScalar(boss.down > 0 ? Math.max(0.05, (boss.down - 3) / 2) : 1); // falling: it shrinks to its core, then comes back
+  function drawFrame() { state.boss.frames++; }
 }
 
 // ---- the two people, each in its own frame with its own WebGL2 canvas
@@ -254,15 +322,15 @@ $('left').addEventListener('click', next); $('right').addEventListener('click', 
 $('space').addEventListener('click', next);
 $('auto').onclick = () => { state.auto = !state.auto; $('auto').classList.toggle('primary', state.auto); $('auto').setAttribute('aria-pressed', state.auto); if (state.auto && !state.typing) nextAt = performance.now() + 1500; };
 $('new').onclick = () => play({ seed: 1 + Math.floor(Math.random() * 1e6) });
-const setMode = (m) => { state.mode = m; $('boss').classList.toggle('primary', m === 'boss'); $('boss').setAttribute('aria-pressed', m === 'boss'); };
-$('boss').onclick = () => { setMode(state.mode === 'boss' ? 'flyby' : 'boss'); play({ seed: 1 + Math.floor(Math.random() * 1e6) }); };
+const setMode = (m) => { state.mode = m; for (const k of ['boss', 'core']) { $(k).classList.toggle('primary', m === k); $(k).setAttribute('aria-pressed', m === k); } };
+for (const k of ['boss', 'core']) $(k).onclick = () => { setMode(state.mode === k ? 'flyby' : k); play({ seed: 1 + Math.floor(Math.random() * 1e6) }); };
 setMode(state.mode);
 
 // ---- a scene: load what it needs (kept when already there), then play it
 let playing = 0;
 async function play(opts) {
   const my = ++playing;
-  const S = makeScene({ cast: Object.keys(RIGGED), ships: Object.keys(SHIPS), mode: state.mode, bosses: MONSTER_IDS.map((id) => ({ id, name: MONSTERS[id].name })), ...opts });
+  const S = makeScene({ cast: Object.keys(RIGGED), ships: Object.keys(SHIPS), mode: state.mode, bosses: MONSTER_IDS.map((id) => ({ id, name: MONSTERS[id].name })), teams: SHIP_TEAMS.map((t) => t.id), fleet: FLEET, ...opts });
   Object.assign(state, { scene: S, ready: false, error: null, steps: [], line: -1, typing: false, jawByLine: [] });
   $('load').hidden = false; $('msg').classList.remove('bad'); $('log').replaceChildren(); lineEl = null;
   for (const s of ['left', 'right']) { $(s).classList.remove('talking'); $(s).querySelector('.name').textContent = RIGGED[S[s]].title; }
@@ -273,10 +341,16 @@ async function play(opts) {
     stopBattles();
     for (const fl of flights) space.remove(fl.pivot);
     flights = S.ships.map((f) => {
-      const body = loaded[f.ship].root.clone(), pivot = new THREE.Group();
-      pivot.add(body); if (S.mode === 'boss') body.scale.setScalar(SHIP_K); else pivot.rotation.y = f.dir * (Math.PI / 2 - 0.32); // across the screen, the nose a little towards us
+      const pivot = new THREE.Group();
+      let body;
+      if (S.mode === 'core') { // in its team's colours
+        const T = SHIP_TEAMS.find((t) => t.id === S.teams[f.team]) ?? SHIP_TEAMS[0];
+        body = teamShip(loaded[f.ship], { value: new THREE.Color(T.color).convertSRGBToLinear() }, TEAM_DOTS).root; body.scale.setScalar(CORE.k);
+        body.userData.team = T.id;
+      } else body = loaded[f.ship].root.clone();
+      pivot.add(body); if (S.mode === 'boss') body.scale.setScalar(SHIP_K); else if (S.mode === 'core') { /* placed by placeCore */ } else pivot.rotation.y = f.dir * (Math.PI / 2 - 0.32); // across the screen, the nose a little towards us
       space.add(pivot);
-      return { f, pivot, body, x: 0, seen: false };
+      return { f, pivot, body, x: 0, seen: false, team: body.userData.team ?? null, teamRGB: body.children[1]?.material?.uniforms?.uTeam?.value?.toArray() ?? null };
     });
     state.flights = flights;
     const sides = ['left', 'right'];
@@ -295,6 +369,7 @@ async function play(opts) {
     if (my !== playing) return;
     $('load').hidden = true; state.ready = true; playT0 = performance.now();
     if (S.mode === 'boss') startBattles();
+    if (S.mode === 'core') startCore();
     showLine(0);
   } catch (e) {
     state.error = String(e?.message ?? e);
@@ -307,7 +382,7 @@ function size() {
   const dpr = Math.min(devicePixelRatio || 1, 2);
   const st = $('stage').getBoundingClientRect(), w = Math.max(1, st.width), h = Math.max(1, st.height);
   renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.updateProjectionMatrix(); DOTS.uniforms.uScale.value = h * dpr;
+  camera.aspect = w / h; camera.updateProjectionMatrix(); DOTS.uniforms.uScale.value = TEAM_DOTS.uniforms.uScale.value = h * dpr;
   skyBottom = state.skyBottom = ($('left').getBoundingClientRect().top - st.top) / h;
 }
 addEventListener('resize', size); new ResizeObserver(size).observe($('stage')); size();
@@ -315,9 +390,10 @@ const mouth = (t) => Math.max(0, Math.sin(t * 15) * 0.5 + 0.5) * (0.55 + 0.45 * 
 (function frame(now) {
   requestAnimationFrame(frame);
   const t = (now - playT0) / 1000, dt = Math.min(0.1, (now - (frame.last ?? now)) / 1000) * (+q.get('speed') || 1); frame.last = now;
-  if (state.scene?.mode === 'boss') { if (battles.length) { for (const fl of flights) placeOrbit(fl, t); updateBattles(dt, t); } }
+  if (state.scene?.mode === 'core') { if (state.core) { for (const fl of flights) placeCore(fl, t); updateCore(dt, t); } }
+  else if (state.scene?.mode === 'boss') { if (battles.length) { for (const fl of flights) placeOrbit(fl, t); updateBattles(dt, t); } }
   else for (const fl of flights) placeFlight(fl, t);
-  DOTS.uniforms.uTime.value = now / 1000;
+  DOTS.uniforms.uTime.value = TEAM_DOTS.uniforms.uTime.value = now / 1000;
   renderer.render(space, camera);
   if (!state.ready) return;
   state.frames++;
