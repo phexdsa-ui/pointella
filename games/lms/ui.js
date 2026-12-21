@@ -1564,9 +1564,10 @@ function loop(now) {
   else {
     drawBetween(() => {
       const t0 = fps ? performance.now() : 0;
+      if (fps) view.parts = new Map();
       view.frame(dt);
       const t1 = fps ? performance.now() : 0;
-      fps?.add('map', t1 - t0);
+      if (fps) { fps.add('map', t1 - t0); fps.map(view.parts, t1 - t0); }
       updateTracks();
       drawMini(now / 1000);
       fps?.add('mini', performance.now() - t1);
