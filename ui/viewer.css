@@ -1,0 +1,63 @@
+/* The viewer pages (games/ships.html, rigged.html, talk.html, characters.html): one thing to look at,
+   and its controls. docs/ui-patterns.md, "A viewer page". Phex: "restructure the test views with the
+   new game style for tabs and use icons for the more modern ones. overlaps like those are a nogo".
+   Three boxes that share the screen, never on top of each other: .vw-top (what to look at),
+   .vw-stage (the picture, takes what is left) and .vw-dock (what to do with it). A row that wraps makes
+   its box taller and the stage smaller. On a phone on its side the controls sit in a column at the right. */
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text); }
+.vw { display: flex; flex-direction: column; height: 100vh; height: 100dvh; position: relative; }
+.vw [hidden] { display: none !important; }
+.vw-top { flex: none; position: relative; z-index: 2; display: flex; flex-direction: column; gap: 8px; padding: max(8px, env(safe-area-inset-top)) 10px 6px; }
+.vw-stage { flex: 1 1 0; min-height: 0; min-width: 0; position: relative; z-index: 1; overflow: hidden; }
+.vw-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+.vw-dock { flex: none; position: relative; z-index: 2; display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; width: 100%; max-width: 660px; margin: 0 auto;
+  padding: 10px 10px max(10px, env(safe-area-inset-bottom)); background: linear-gradient(var(--night-800), var(--night-900)); border: 1px solid var(--rim); border-bottom: 0; border-radius: 18px 18px 0 0; }
+.vw-top > .pt-tabs { width: 100%; max-width: 660px; margin: 0 auto; }
+.vw .pt-tab { padding: 0 6px; min-width: 0; }
+
+/* where a tab has little room, its icon over its word (as .pt-tabs.stack in brand.css) */
+@media (max-width: 480px), (orientation: landscape) and (max-height: 560px) {
+  .vw .pt-tab { flex-direction: column; gap: 3px; height: 46px; padding: 0 2px; font: 500 12px/1 var(--font-text); letter-spacing: 0; }
+  .vw .pt-tab.on { height: 50px; }
+}
+
+/* words over the picture: one column at its top, so they never cover each other */
+.vw-over { position: absolute; top: 6px; left: 0; right: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 16px; text-align: center; pointer-events: none; }
+.vw-credit { margin: 0; text-align: center; font-size: 12px; line-height: 1.3; color: var(--ink-muted); }
+.vw-credit a { color: var(--dot-soft); }
+
+/* what to look at: a row of keys that scrolls sideways, fading at the edge where there is more */
+.vw-pick { display: flex; justify-content: safe center; gap: 6px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding: 2px 0 6px; }
+.vw-pick::-webkit-scrollbar { display: none; }
+.vw-pick.more-right { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
+.vw-pick.more-left { -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(270deg, #000 calc(100% - 44px), transparent); }
+.vw-pick.more-left.more-right { -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, transparent, #000 44px calc(100% - 44px), transparent); }
+.vw-pick .pt-key { flex: none; height: 40px; white-space: nowrap; }
+
+/* what to do with it: keys in even columns, the icon over its word */
+.vw-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 6px; }
+.vw-keys .pt-key { flex-direction: column; gap: 4px; height: 54px; min-width: 0; padding: 0 3px 3px; font-size: 12px; white-space: nowrap; }
+.vw-keys .pt-key canvas.di { width: 24px; height: 24px; }
+/* choices of one kind (a team colour, a mood): lower, a dot over or beside the word */
+.vw-dots { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 6px; }
+.vw-dots .pt-key { height: 38px; min-width: 0; padding: 0 2px 2px; gap: 6px; white-space: nowrap; }
+.vw-dots .pt-key i { width: 10px; height: 10px; border-radius: 50%; flex: none; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.vw-dots.stack .pt-key { flex-direction: column; gap: 5px; height: 42px; font-size: 11px; }
+
+/* loading: a row of dots, lit ones glow in the face's blue */
+.vw-load { position: absolute; top: 38%; left: 0; right: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; }
+.vw-steps { display: flex; gap: 8px; }
+.vw-steps i { width: 10px; height: 10px; border-radius: 50%; background: var(--night-600); transition: background .2s, box-shadow .2s; }
+.vw-steps i.on { background: var(--dot); box-shadow: var(--glow-dot); }
+.vw-msg { text-align: center; opacity: .8; padding: 0 16px; }
+.vw-msg.bad { color: var(--mood-coral); opacity: 1; }
+
+/* a phone on its side: the picture on the left, the controls in a column that scrolls when it must */
+@media (orientation: landscape) and (max-height: 560px) {
+  .vw { display: grid; grid-template-columns: minmax(0, 1fr) clamp(270px, 38vw, 340px); grid-template-rows: auto minmax(0, 1fr); }
+  .vw-stage { grid-column: 1; grid-row: 1 / 3; }
+  .vw-top { grid-column: 2; grid-row: 1; min-width: 0; }
+  .vw-dock { grid-column: 2; grid-row: 2; min-width: 0; max-width: none; overflow-y: auto; border-right: 0; border-radius: 18px 0 0 0; }
+  .vw-pick { justify-content: flex-start; }
+  .vw-dots.stack { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

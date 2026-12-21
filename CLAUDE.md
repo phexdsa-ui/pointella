@@ -50,6 +50,10 @@ tests in the same pull request. No tests, no merge.
   states: no overlaps, on screen, tap sizes). A new HUD part gets a line in
   `HUD_PARTS` in `games/lms/hud.js`. `tests/hud-shots.mjs` makes pictures of
   every state for a look by eye.
+- Viewer pages (ships, characters, talking frame) and the start page: controls
+  never overlap (Phex: "overlaps like those are a nogo"). They use the layout in
+  `ui/viewer.css` ([docs/ui-patterns.md](docs/ui-patterns.md), "A viewer page");
+  a change to one runs `tests/test-viewers.html`, a new one gets a line there.
 - Last Man Standing's map draws its dots on the GPU (`#mapgl`, under `#map`;
   [docs/lms/performance.md](docs/lms/performance.md)). A test that reads the
   map's pixels loads `lms.html?...&gl=0`, so they are on the 2D canvas;

@@ -114,11 +114,11 @@ try {
   check('only the first: a second touch does not ask again', fsCalls.length === 1);
   let fakeOn = true; Object.defineProperty(d(), 'fullscreenElement', { configurable: true, get: () => (fakeOn ? d().documentElement : null) });
   d().dispatchEvent(new Event('fullscreenchange'));
-  check('in full screen the button is lit', d().getElementById('full').classList.contains('primary') && d().getElementById('full').getAttribute('aria-pressed') === 'true');
+  check('in full screen the button is lit', d().getElementById('full').classList.contains('on') && d().getElementById('full').getAttribute('aria-pressed') === 'true');
   await tap(d().getElementById('full'));
   check('tap it: out of full screen', fsExits.length === 1);
   fakeOn = false; d().dispatchEvent(new Event('fullscreenchange'));
-  check('out: the button dark again', !d().getElementById('full').classList.contains('primary'));
+  check('out: the button dark again', !d().getElementById('full').classList.contains('on'));
   await tap(d().getElementById('full'));
   check('tap it again: back in', fsCalls.length === 2);
   delete d().fullscreenElement;
@@ -144,7 +144,7 @@ try {
 
   section('taps');
   await tap(d().getElementById('auto'));
-  check('tap Auto: it goes off', !s().auto && !d().getElementById('auto').classList.contains('primary'));
+  check('tap Auto: it goes off', !s().auto && !d().getElementById('auto').classList.contains('on'));
   if (!s().typing) { await tap(d().getElementById('log')); await until(() => s().typing, 3000); }
   await tap(d().getElementById('log'));
   const L = S.lines[s().line];
@@ -182,9 +182,9 @@ try {
 
   section('a boss fight');
   const bz = () => s().boss;
-  check('Boss fight is off in a scene of ships flying past', !d().getElementById('boss').classList.contains('primary') && !bz() && d().getElementById('bossbar').hidden);
+  check('Boss fight is off in a scene of ships flying past', !d().getElementById('boss').classList.contains('on') && !bz() && d().getElementById('bossbar').hidden);
   await tap(d().getElementById('boss'));
-  check('tap Boss fight: a boss scene', s().mode === 'boss' && d().getElementById('boss').classList.contains('primary') && s().scene.mode === 'boss');
+  check('tap Boss fight: a boss scene', s().mode === 'boss' && d().getElementById('boss').classList.contains('on') && s().scene.mode === 'boss');
   check('it loads and plays', await until(() => s().ready && bz()?.frames > 3, 150000), s().error);
   const BS = s().scene;
   check('the boss bar names the monster', !d().getElementById('bossbar').hidden && d().querySelector('#bossbar .who').textContent === MONSTERS[BS.boss.id].name.toUpperCase());
@@ -202,7 +202,7 @@ try {
 
   section('the core boss');
   await tap(d().getElementById('core'));
-  check('tap Core boss: a core scene', s().mode === 'core' && d().getElementById('core').classList.contains('primary') && !d().getElementById('boss').classList.contains('primary'));
+  check('tap Core boss: a core scene', s().mode === 'core' && d().getElementById('core').classList.contains('on') && !d().getElementById('boss').classList.contains('on'));
   check('it loads and plays', await until(() => s().ready && s().core && bz()?.name === 'The vault', 200000), s().error);
   const CS = s().scene, fls = () => s().flights;
   check('16 ships, two teams in their own colours', fls().length === 16 && new Set(fls().map((f) => f.team)).size === 2 && new Set(fls().map((f) => f.teamRGB.map((v) => v.toFixed(2)).join())).size === 2, fls().map((f) => f.team).join(' '));
@@ -225,7 +225,7 @@ try {
 
   section('a story');
   await tap(d().getElementById('story'));
-  check('tap Story: a story scene', s().mode === 'story' && d().getElementById('story').classList.contains('primary') && !d().getElementById('core').classList.contains('primary'));
+  check('tap Story: a story scene', s().mode === 'story' && d().getElementById('story').classList.contains('on') && !d().getElementById('core').classList.contains('on'));
   check('it loads and plays', await until(() => s().ready && s().story && s().scene.mode === 'story', 200000), s().error);
   const St = () => s().story, SB = s().scene.story.beats, SL = s().scene.lines;
   check('16 ships in two team colours', fls().length === 16 && new Set(fls().map((f) => f.team)).size === 2);

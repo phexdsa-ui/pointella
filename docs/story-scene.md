@@ -54,7 +54,7 @@ like the chat interface".
   page do it only on a touch, so it cannot be at load), turned to landscape
   where the phone lets a page lock it. A disc at the end of the top bar, four
   corner dots, goes in and out, lit while in. `?fs=0` starts without it.
-- **Top**: New scene (another seed) and Auto (the next line comes by itself
+- **Top** (keys with icons; on a narrow stage the icon alone): New scene (another seed) and Auto (the next line comes by itself
   1.8 s after a line is done; on by default). A tap on the log, a frame or
   the sky finishes the line or gives the next one. After the last line the
   log empties and it starts again.

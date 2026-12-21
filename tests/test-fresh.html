@@ -114,7 +114,7 @@ async function open(file, mine, out) {
 section('the start page, from an old build');
 let frame = await open('index.html', 7, 8);
 let doc = frame.contentDocument;
-const pill = await until(() => doc.querySelector('#nav .pt-fresh'), 8000) || null;
+const pill = await until(() => doc.querySelector('#head .pt-fresh'), 8000) || null;
 check('"Old files · reload" shows beside the version under the name', !!pill && pill.textContent === 'Old files · reload'
   && pill.previousElementSibling?.classList.contains('brand'), pill?.outerHTML);
 check('... a glowing pill with an amber dot, in Fredoka', !!pill && /Fredoka/.test(frame.contentWindow.getComputedStyle(pill).fontFamily)

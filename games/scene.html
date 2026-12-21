@@ -20,14 +20,14 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 #space { position: absolute; inset: 0; width: 100%; height: 100%; }
 #turn { display: none; }
 @media (orientation: portrait) { #turn { display: inline-flex; } } /* an upright phone: the scene is a strip, a hint to turn it */
-#top { position: absolute; top: 3cqh; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 10px; z-index: 3; }
-#top .pt-tag { margin-right: 4px; }
-#top #full, #top #voice { flex: none; width: clamp(30px, 10cqh, 44px); padding: 0; display: grid; place-items: center; }
-#voice i { width: 18px; height: 12px; background-image: radial-gradient(circle, currentColor 1.6px, transparent 2.1px), radial-gradient(circle, currentColor 2.3px, transparent 2.8px), radial-gradient(circle, currentColor 3px, transparent 3.5px); background-size: 6px 12px; background-repeat: no-repeat; background-position: 0 50%, 50% 50%, 100% 50%; } /* three growing dots: a voice */
-#voice:not(.primary) i { opacity: .45; }
-#full i { width: 16px; height: 16px; background-image: radial-gradient(circle, currentColor 2px, transparent 2.6px), radial-gradient(circle, currentColor 2px, transparent 2.6px), radial-gradient(circle, currentColor 2px, transparent 2.6px), radial-gradient(circle, currentColor 2px, transparent 2.6px); background-size: 6px 6px; background-repeat: no-repeat; background-position: 0 0, 100% 0, 0 100%, 100% 100%; } /* four corner dots: full screen */
-#top .pt-btn { height: clamp(30px, 10cqh, 44px); padding: 0 clamp(8px, 2.2cqw, 22px); font-size: clamp(12px, 4cqh, 16px); white-space: nowrap; }
-#top .pt-tag { white-space: nowrap; font-size: clamp(10px, 3.2cqh, 13px); }
+#top { position: absolute; top: 3cqh; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; z-index: 3; }
+#top .pt-tag { margin-right: 4px; white-space: nowrap; font-size: clamp(10px, 3.2cqh, 13px); }
+#top .pt-key { flex: none; min-width: 36px; height: clamp(32px, 10cqh, 44px); padding: 0 clamp(6px, 1.4cqw, 14px); font-size: clamp(12px, 3.6cqh, 15px); white-space: nowrap; background: linear-gradient(180deg, var(--night-600), var(--night-800)); }
+#top .pt-key.on { background: linear-gradient(180deg, color-mix(in srgb, var(--dot) 46%, var(--night-600)), color-mix(in srgb, var(--dot) 26%, var(--night-700))); }
+#top .pt-key canvas.di { width: clamp(18px, 5.4cqh, 24px); height: clamp(18px, 5.4cqh, 24px); }
+/* a narrow stage (an upright phone, a small one on its side): the icons alone, so the row always fits (it was cut at both ends) */
+@container (max-width: 760px) { #top .pt-key span { display: none; } }
+@container (max-width: 420px) { #top .pt-tag { display: none; } }
 /* the boss's bar, as in the ships page's battle: its name in Bungee, a row of dots lit by health */
 #bossbar { position: absolute; top: calc(3cqh + clamp(30px, 10cqh, 44px) + 1.5cqh); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 3; pointer-events: none; }
 #bossbar[hidden] { display: none; }
@@ -76,13 +76,13 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 <canvas id="space"></canvas>
 <div id="top">
   <span class="pt-tag">STORY · DRAFT</span>
-  <button id="new" class="pt-btn">New scene</button>
-  <button id="boss" class="pt-btn" aria-pressed="false">Boss fight</button>
-  <button id="core" class="pt-btn" aria-pressed="false">Core boss</button>
-  <button id="story" class="pt-btn" aria-pressed="false">Story</button>
-  <button id="voice" class="pt-btn primary" aria-pressed="true" aria-label="Voice" title="Voice"><i></i></button>
-  <button id="auto" class="pt-btn primary" aria-pressed="true">Auto</button>
-  <button id="full" class="pt-btn" aria-pressed="false" aria-label="Full screen" title="Full screen"><i></i></button>
+  <button id="new" class="pt-key" data-ic="roll" aria-label="New scene" title="New scene"><span>New scene</span></button>
+  <button id="boss" class="pt-key" data-ic="monster" aria-pressed="false" aria-label="Boss fight" title="Boss fight"><span>Boss fight</span></button>
+  <button id="core" class="pt-key" data-ic="st-forge" aria-pressed="false" aria-label="Core boss" title="Core boss"><span>Core boss</span></button>
+  <button id="story" class="pt-key" data-ic="guide" aria-pressed="false" aria-label="Story" title="Story"><span>Story</span></button>
+  <button id="voice" class="pt-key on" data-ic="sound" aria-pressed="true" aria-label="Voice" title="Voice"></button>
+  <button id="auto" class="pt-key on" data-ic="tour" aria-pressed="true" aria-label="Auto" title="Auto"><span>Auto</span></button>
+  <button id="full" class="pt-key" data-ic="full" aria-pressed="false" aria-label="Full screen" title="Full screen"></button>
 </div>
 <div id="bossbar" hidden><div class="who"></div><div class="bar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 <div id="load"><div id="steps"></div><div id="msg">Loading…</div></div>
@@ -101,6 +101,7 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 // A boss scene: one of Last Man Standing's monsters (games/lms/monsters.js, drawn as in the game on a
 // canvas that hangs in the sky) with the ships circling it and fighting it (src/ships/battle.js).
 import * as THREE from 'three';
+import { dressKeys } from '../ui/viewer.js';
 import { makeScene } from '../src/story/scene.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
 import { SHIPS } from '../src/ships/ships.js';
@@ -359,7 +360,8 @@ const frames = { left: frameOf('left'), right: frameOf('right') };
 // ?voice=0 starts muted; the promo's held clock (src/promo/clock.js) plays without sound.
 const voice = state.voice = createVoice({ on: q.get('voice') !== '0' && !window.__clock });
 state.saying = null; // the line being said aloud now (voice.js), or null
-const showVoice = () => { $('voice').classList.toggle('primary', voice.on); $('voice').setAttribute('aria-pressed', voice.on); $('voice').title = $('voice').ariaLabel = voice.on ? 'Voice on' : 'Voice off'; };
+dressKeys(document);
+const showVoice = () => { $('voice').classList.toggle('on', voice.on); $('voice').setAttribute('aria-pressed', voice.on); $('voice').title = $('voice').ariaLabel = voice.on ? 'Voice on' : 'Voice off'; };
 showVoice();
 $('voice').onclick = (e) => { e.stopPropagation(); voice.on = !voice.on; if (!voice.on) { voice.stop(); state.saying = null; } else voice.unlock(); showVoice(); };
 addEventListener('pointerdown', () => voice.unlock(), true);
@@ -402,7 +404,7 @@ function next() { // a tap: finish the line, or the next one
 $('log').addEventListener('click', next);
 $('left').addEventListener('click', next); $('right').addEventListener('click', next);
 $('space').addEventListener('click', next);
-$('auto').onclick = () => { state.auto = !state.auto; $('auto').classList.toggle('primary', state.auto); $('auto').setAttribute('aria-pressed', state.auto); if (state.auto && !state.typing) nextAt = performance.now() + 1500; };
+$('auto').onclick = () => { state.auto = !state.auto; $('auto').classList.toggle('on', state.auto); $('auto').setAttribute('aria-pressed', state.auto); if (state.auto && !state.typing) nextAt = performance.now() + 1500; };
 $('new').onclick = () => play({ seed: 1 + Math.floor(Math.random() * 1e6) });
 // ---- full screen (Phex: "add a fullscreen button (default launch) to the scenes"): the first touch
 // on the page goes full screen (a browser only allows it on a touch), turned to landscape where the
@@ -413,12 +415,12 @@ function enterFull() {
   const p = document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
   p?.then?.(() => screen.orientation?.lock?.('landscape')?.catch?.(() => {}), () => {});
 }
-const showFull = () => { const on = !!document.fullscreenElement; $('full').classList.toggle('primary', on); $('full').setAttribute('aria-pressed', on); $('full').title = $('full').ariaLabel = on ? 'Leave full screen' : 'Full screen'; };
+const showFull = () => { const on = !!document.fullscreenElement; $('full').classList.toggle('on', on); $('full').setAttribute('aria-pressed', on); $('full').title = $('full').ariaLabel = on ? 'Leave full screen' : 'Full screen'; };
 $('full').onclick = (e) => { e.stopPropagation(); FS.tried = true; if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {}); else enterFull(); };
 addEventListener('pointerdown', (e) => { if (FS.auto && !FS.tried && !document.fullscreenElement && !$('full').contains(e.target)) { FS.tried = true; enterFull(); } }, true);
 document.addEventListener('fullscreenchange', showFull);
 
-const setMode = (m) => { state.mode = m; for (const k of ['boss', 'core', 'story']) { $(k).classList.toggle('primary', m === k); $(k).setAttribute('aria-pressed', m === k); } };
+const setMode = (m) => { state.mode = m; for (const k of ['boss', 'core', 'story']) { $(k).classList.toggle('on', m === k); $(k).setAttribute('aria-pressed', m === k); } };
 for (const k of ['boss', 'core', 'story']) $(k).onclick = () => { setMode(state.mode === k ? 'flyby' : k); play({ seed: 1 + Math.floor(Math.random() * 1e6) }); };
 setMode(state.mode);
 

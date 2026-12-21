@@ -47,12 +47,12 @@ if (lists && home) {
   frame.src = '../index.html';
   const doc = () => frame.contentDocument;
   const filled = await until(() => doc()?.querySelectorAll('#lists li').length
-    && doc().querySelectorAll('#news li').length && doc().querySelector('#featured').children.length, 15000);
-  check('News, featured cards and the tests list are filled', filled);
+    && doc().querySelectorAll('#newsCards .card').length && doc().querySelectorAll('.feature').length && doc().querySelectorAll('#resourceCards .card').length, 15000);
+  check('News, resources, games and the tests list are filled', filled);
   if (filled) {
     const d = doc();
     check(`the newest news comes first`,
-      d.querySelector('#news li')?.textContent.includes(home.NEWS[0].text.slice(0, 30)));
+      d.querySelector('#newsCards .card')?.textContent.includes(home.NEWS[0].text.slice(0, 30)));
     const linked = new Set([...d.querySelectorAll('#lists a[data-open]')].map((a) => a.dataset.open));
     const unlisted = TESTS.filter((p) => !linked.has(p.file)).map((p) => p.file);
     check('every test page has a row in the Tests list', !unlisted.length, unlisted.join(', '));
@@ -63,12 +63,14 @@ if (lists && home) {
     check(`the first ${NEWEST} carry a "new" tag`, tagged.length === Math.min(NEWEST, TESTS.length)
       && TESTS.slice(0, NEWEST).every((p) => tagged.includes(p.file)), tagged.join(', '));
     const withCards = TESTS.filter((p) => p.card && !home.FEATURED.some((f) => f.file === p.file));
-    check('Visuals has a card for every page with a picture', d.querySelectorAll('#cards a.card').length === withCards.length);
+    check('the face has a card for every page with a picture', d.querySelectorAll('#cards a.card').length === withCards.length);
     check('the start page shows no error', !frameErrors(frame).length, frameErrors(frame).join(' | '));
 
     // Tap a row's title: the page opens inside the start page.
     const a = d.querySelector('#lists a[data-open="tests/test-runner.html"]');
     if (a) {
+      const tab = d.querySelector(`#testTabs [data-tab="${a.closest('.group-panel').dataset.tab}"]`);
+      if (!tab.classList.contains('on')) await tap(tab);
       a.scrollIntoView();
       await tap(a);
       const opened = await until(() => d.getElementById('page')?.dataset.file === 'tests/test-runner.html', 5000);
