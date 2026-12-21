@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Story scene · Pointella</title>
 <script src="../test-errors.js"></script>
+<script src="../src/promo/clock.js"></script>
 <link rel="stylesheet" href="../ui/brand.css">
 <style>
 /* A story mode scene, first draft (docs/story-scene.md): wide screen (16:9), a person framed at the bottom
@@ -21,7 +22,17 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 @media (orientation: portrait) { #turn { display: inline-flex; } } /* an upright phone: the scene is a strip, a hint to turn it */
 #top { position: absolute; top: 3cqh; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 10px; z-index: 3; }
 #top .pt-tag { margin-right: 4px; }
-#top .pt-btn { height: clamp(30px, 10cqh, 44px); padding: 0 clamp(12px, 3cqw, 24px); font-size: clamp(12px, 4cqh, 16px); }
+#top #full { width: clamp(30px, 10cqh, 44px); padding: 0; display: grid; place-items: center; }
+#full i { width: 16px; height: 16px; background-image: radial-gradient(circle, currentColor 2px, transparent 2.6px), radial-gradient(circle, currentColor 2px, transparent 2.6px), radial-gradient(circle, currentColor 2px, transparent 2.6px), radial-gradient(circle, currentColor 2px, transparent 2.6px); background-size: 6px 6px; background-repeat: no-repeat; background-position: 0 0, 100% 0, 0 100%, 100% 100%; } /* four corner dots: full screen */
+#top .pt-btn { height: clamp(30px, 10cqh, 44px); padding: 0 clamp(8px, 2.2cqw, 22px); font-size: clamp(12px, 4cqh, 16px); white-space: nowrap; }
+#top .pt-tag { white-space: nowrap; font-size: clamp(10px, 3.2cqh, 13px); }
+/* the boss's bar, as in the ships page's battle: its name in Bungee, a row of dots lit by health */
+#bossbar { position: absolute; top: calc(3cqh + clamp(30px, 10cqh, 44px) + 1.5cqh); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 3; pointer-events: none; }
+#bossbar[hidden] { display: none; }
+#bossbar .who { font: 400 clamp(10px, 3.4cqh, 14px)/1 var(--font-display); letter-spacing: 1px; }
+#bossbar .bar { display: flex; gap: 2px; }
+#bossbar .bar i { width: clamp(4px, 1.4cqh, 7px); height: clamp(4px, 1.4cqh, 7px); border-radius: 50%; background: var(--night-600); }
+#bossbar .bar i.on { background: currentColor; box-shadow: 0 0 6px currentColor; }
 #load { position: absolute; top: 30%; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; z-index: 3; pointer-events: none; }
 #load[hidden] { display: none; }
 #steps { display: flex; gap: 8px; }
@@ -36,6 +47,7 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 .frame { position: relative; height: 100%; box-sizing: border-box; border-radius: clamp(10px, 5cqh, 24px); overflow: hidden;
   border: 1.5px solid var(--rim-strong); background: radial-gradient(90% 70% at 50% 35%, var(--night-600), var(--night-800) 70%); box-shadow: var(--lift); transition: border-color .25s, box-shadow .25s; }
 .frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.frame canvas[hidden] { display: none; }
 .frame .name { position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); white-space: nowrap; max-width: 86%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; padding: 2px 8px; border-radius: var(--radius-round);
   background: rgba(5,7,15,.8); border: 1px solid var(--rim); font: 500 clamp(9px, 3.2cqh, 13px)/1.2 var(--font-text); color: var(--ink-muted); }
 .frame.talking .name { color: var(--ink); }
@@ -63,13 +75,18 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 <div id="top">
   <span class="pt-tag">STORY · DRAFT</span>
   <button id="new" class="pt-btn">New scene</button>
+  <button id="boss" class="pt-btn" aria-pressed="false">Boss fight</button>
+  <button id="core" class="pt-btn" aria-pressed="false">Core boss</button>
+  <button id="story" class="pt-btn" aria-pressed="false">Story</button>
   <button id="auto" class="pt-btn primary" aria-pressed="true">Auto</button>
+  <button id="full" class="pt-btn" aria-pressed="false" aria-label="Full screen" title="Full screen"><i></i></button>
 </div>
+<div id="bossbar" hidden><div class="who"></div><div class="bar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 <div id="load"><div id="steps"></div><div id="msg">Loading…</div></div>
 <div id="talk">
-  <div class="frame side-left" id="left"><canvas></canvas><span class="name"></span></div>
+  <div class="frame side-left" id="left"><canvas></canvas><canvas class="tex" hidden></canvas><span class="name"></span></div>
   <div id="log" aria-live="polite"></div>
-  <div class="frame side-right" id="right"><canvas></canvas><span class="name"></span></div>
+  <div class="frame side-right" id="right"><canvas></canvas><canvas class="tex" hidden></canvas><span class="name"></span></div>
 </div>
 </div>
 <div id="turn" class="pt-toast"><span class="pt-mood" style="color: var(--mood-sky)"></span>Turn the phone for the wide scene</div>
@@ -77,20 +94,29 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 <script type="module">
 // The story scene draft: a scene from src/story/scene.js drawn with the rigged characters
 // (src/chars/cast/build-rigged.js) in the two frames and the ships (src/ships/load-ship.js) behind.
-// ?seed=<n>&left=<id>&right=<id>&ships=<n>&n=<dot density>; tests read window.__scene.
+// ?seed=<n>&left=<id>&right=<id>&ships=<n>&parade=<ship>,<ship>&n=<dot density>&mode=boss&boss=<monster>&speed=<k>; tests read window.__scene.
+// A boss scene: one of Last Man Standing's monsters (games/lms/monsters.js, drawn as in the game on a
+// canvas that hangs in the sky) with the ships circling it and fighting it (src/ships/battle.js).
 import * as THREE from 'three';
 import { makeScene } from '../src/story/scene.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
 import { SHIPS } from '../src/ships/ships.js';
 import { buildRigged } from '../src/chars/cast/build-rigged.js';
+import { buildTextured } from '../src/chars/cast/build-textured.js';
 import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
 import { STILL } from '../src/chars/render.js';
 import { createView } from '../src/chars/character.js';
-import { dotsMaterial, loadShip } from '../src/ships/load-ship.js';
+import { createTalker, talkTurns, moodOf } from '../src/chars/talk.js';
+import { dotsMaterial, loadShip, teamShip } from '../src/ships/load-ship.js';
+import { SHIP_TEAMS } from '../src/ships/ships.js';
+import { createVault } from '../src/story/vault.js';
+import { createBattle } from '../src/ships/battle.js';
+import { MONSTERS, MONSTER_IDS } from './lms/rules.js';
+import { drawMonster, MONSTER_COLOUR } from './lms/monsters.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
 const TYPE = 38; // letters a second
-const state = window.__scene = { jawByLine: [], skyBottom: 0.55, scene: null, ready: false, error: null, steps: [], line: -1, shown: 0, typing: false, auto: true, frames: 0, flights: [], people: {} };
+const state = window.__scene = { jawByLine: [], skyBottom: 0.55, scene: null, ready: false, error: null, steps: [], line: -1, shown: 0, typing: false, auto: true, frames: 0, flights: [], people: {}, mode: ['boss', 'core', 'story'].includes(q.get('mode')) ? q.get('mode') : 'flyby', boss: null, core: null, story: null };
 
 // ---- loading, as a row of dots
 const N = 12;
@@ -135,11 +161,192 @@ function placeFlight(fl, t) {
   fl.sy = (1 - fl.pivot.position.clone().project(camera).y) / 2; // where it is on screen, 0 = top (tests)
 }
 
-// ---- the two people, each in its own frame with its own WebGL2 canvas
+// ---- a boss scene: the monster on a canvas in the sky, the ships circling it, a battle between each ship and it
+const BOSS_W = 30, BOSS_Z = 70, BOSS_PX = 512, BOSS_R = 92, SHIP_K = 0.7; // its picture: world units wide, how far, canvas px, body radius in px
+const BOSS_TOUGH = 6; // a boss takes six ships' worth of hits (a choice)
+const BOSS_WEAPON = { kraken: 'darts', maw: 'lance', wyrm: 'lance', hive: 'darts', spider: 'darts', watcher: 'lance' }; // its attack in the battle effects
+const bossCanvas = document.createElement('canvas'); bossCanvas.width = bossCanvas.height = BOSS_PX;
+const bossTex = new THREE.CanvasTexture(bossCanvas); bossTex.colorSpace = THREE.SRGBColorSpace;
+const bossRoot = new THREE.Group(), bossPlane = new THREE.Mesh(new THREE.PlaneGeometry(BOSS_W, BOSS_W), new THREE.MeshBasicMaterial({ map: bossTex, transparent: true, depthWrite: false }));
+bossRoot.add(bossPlane); bossRoot.visible = false; space.add(bossRoot);
+const BOSS_DOTS = (() => { const a = []; for (let i = 0; i < 1500; i++) { const y = 1 - (i + 0.5) / 750, r = Math.sqrt(Math.max(0, 1 - y * y)), t = i * 2.39996; a.push(Math.cos(t) * r * 8, y * 8, Math.sin(t) * r * 8); } return new Float32Array(a); })();
+const TEAM_COLOR = new THREE.Color('#5ef0a0'); // the ships' effects: the first team's colour (Mint), as written (sRGB)
+let battles = []; // one a ship: [ship, boss]
+const boss = { hp: 1, down: 0, hits: 0, shots: 0 };
+function bossPlace(Z = BOSS_Z) { // where the boss hangs: its x, y on the stage (0 to 1) at depth Z
+  const B = state.scene.boss, h = Math.tan(FOV * Math.PI / 360) * Z;
+  const top = 0.36 + (B.y - 0.5) * 0.1; // its body in the middle of the sky, its arms reaching down behind the frames
+  return new THREE.Vector3((B.x * 2 - 1) * h * camera.aspect * 0.7, (1 - 2 * top) * h, -Z);
+}
+function placeOrbit(fl, t) { // a ship circling the boss, its nose on it
+  const { f } = fl, c = bossRoot.position, a = (f.at + f.dir * t * (0.03 + f.speed * 0.04)) * Math.PI * 2, R = 13 + f.radius * 6;
+  fl.pivot.position.set(c.x + Math.cos(a) * R, c.y + (f.height - 0.5) * 8 + Math.sin(a * 2) * 1.2, c.z + Math.sin(a) * R * 0.8);
+  fl.pivot.lookAt(c);
+  fl.x = fl.pivot.position.x; fl.seen = true;
+  fl.sy = (1 - fl.pivot.position.clone().project(camera).y) / 2;
+}
+function drawBoss(t) {
+  const g = bossCanvas.getContext('2d'), k = state.scene.boss.id;
+  g.clearRect(0, 0, BOSS_PX, BOSS_PX);
+  // its eyes and arms go for the nearest ship, in the canvas's pixels
+  const near = flights.filter((fl) => fl.pivot.visible).sort((a, b) => a.pivot.position.distanceTo(bossRoot.position) - b.pivot.position.distanceTo(bossRoot.position))[0];
+  const px = BOSS_PX / BOSS_W, m = BOSS_PX / 2;
+  const tx = near ? m + (near.pivot.position.x - bossRoot.position.x) * px : m, ty = near ? m - (near.pivot.position.y - bossRoot.position.y) * px : m + BOSS_R * 4;
+  const fade = boss.down > 0 ? Math.max(0, (boss.down - 3) / 1.5) : 1; // falling: it fades, then comes back whole
+  g.globalAlpha = fade; drawMonster(g, k, m, m, BOSS_R, t, tx, ty); g.globalAlpha = 1;
+  bossTex.needsUpdate = true;
+}
+function stopBattles() { for (const b of battles) b.battle.dispose(); battles = []; bossRoot.visible = false; bossPlane.visible = true; if (vault) vault.root.visible = false; state.boss = null; state.core = null; state.story = null; $('bossbar').hidden = true; }
+function startBattles() {
+  const S = state.scene; stopBattles();
+  bossRoot.position.copy(bossPlace()); bossRoot.visible = true; Object.assign(boss, { hp: 1, down: 0, hits: 0, shots: 0 });
+  const bossColor = new THREE.Color(MONSTER_COLOUR[S.boss.id] ?? '#ff7b54');
+  for (const fl of flights) {
+    placeOrbit(fl, 0); fl.pivot.updateMatrixWorld(true);
+    const side = { root: bossRoot, kind: BOSS_WEAPON[S.boss.id] ?? 'lance', color: bossColor, len: 10, dots: BOSS_DOTS };
+    const battle = createBattle(space, [{ root: fl.pivot, kind: SHIPS[fl.f.ship].weapon ?? 'darts', color: TEAM_COLOR, len: LEN * SHIP_K, dots: Float32Array.from(loaded[fl.f.ship].dots.geometry.attributes.position.array, (v) => v * SHIP_K) }, side]); // its dots in the pivot's space (the body is scaled)
+    battles.push({ battle, side, fl });
+  }
+  $('bossbar').querySelector('.who').textContent = S.boss.name.toUpperCase(); $('bossbar').querySelector('.who').style.color = bossColor.getStyle();
+  $('bossbar').hidden = false;
+  state.boss = { id: S.boss.id, name: S.boss.name, hp: 1, hits: 0, shots: 0, falls: 0, frames: 0, battles };
+}
+function updateBattles(dt, t) {
+  const near = camera.position.distanceTo(bossRoot.position);
+  if (boss.down > 0) { boss.down -= dt; if (boss.down <= 0) { boss.hp = 1; bossRoot.visible = true; } }
+  for (const b of battles) {
+    b.battle.setScale(DOTS.uniforms.uScale.value, near);
+    b.battle.update(dt);
+    // the boss's own health: what each battle took off it, over BOSS_TOUGH ships' worth; it never comes apart in a battle
+    const lost = 1 - b.side.hp; b.side.hp = 1; b.side.down = 0;
+    if (boss.down <= 0) boss.hp = Math.max(state.scene.mode === 'story' ? 0.3 : 0, boss.hp - lost / (state.scene.mode === 'boss' ? BOSS_TOUGH : CORE.tough)); // in the story it wins: it never falls
+  }
+  if (boss.hp <= 0 && boss.down <= 0) { boss.down = 4.5; state.boss.falls++; } // it falls, fades out and comes back whole
+  if (state.scene.mode === 'boss') drawBoss(t);
+  const B = state.boss; B.hp = boss.hp; B.frames++;
+  { const v = bossRoot.position.clone().project(camera); state.bossAt = { x: (v.x + 1) / 2, y: (1 - v.y) / 2 }; state.bossX = bossRoot.position.x; } // on the stage, 0 to 1 (tests)
+  B.hits = battles.reduce((n, b) => n + b.battle.hits[1], 0); B.shots = battles.reduce((n, b) => n + b.battle.shots[1], 0);
+  B.struck = battles.reduce((n, b) => n + b.battle.hits[0], 0);
+  [...$('bossbar').querySelectorAll('.bar i')].forEach((d, k) => { d.classList.toggle('on', k < Math.ceil(boss.hp * 20)); });
+}
+
+// ---- a core scene: two teams come in from both sides, the vault wakes, they turn on it
+// (Phex: "two teams approaching in the scene and then turning on the boss", "1 ward, 2 lances,
+// 5 darts (frigates) per side"). The ships wear their team's colours (src/ships/load-ship.js
+// teamShip) and fight with the battle effects in them.
+const FLEET = ['ward', 'lance', 'lance', 'darts', 'darts', 'darts', 'darts', 'darts'].map((w) => Object.keys(SHIPS).find((id) => SHIPS[id].weapon === w) ?? Object.keys(SHIPS)[0]);
+const CORE = { z: 72, R: 11, k: 0.62, approach: 6, turn: 2.4, tough: 16 }; // vault depth and size, ship scale, seconds to come in and to turn, its toughness in ships' worth
+const TEAM_DOTS = dotsMaterial(4, { team: { value: new THREE.Color() } }); // the base of the team highlights (uTime, uScale shared)
+let vault = null;
+const look = new THREE.Object3D();
+const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+function slotOf(fl) { // its place in its side's formation, round the vault: ward nearest, lances beside it, darts out wide; in front of it, so turning on it is a real turn
+  const side = fl.f.team ? 1 : -1, s = fl.f.slot, c = bossRoot.position;
+  const P = s === 0 ? [15, 0, 16] : s < 3 ? [20, s === 1 ? 6 : -6, 11] : [26 + (s % 2) * 3, (s - 5) * 4.2, 6 - (s % 3) * 3];
+  return new THREE.Vector3(c.x + side * P[0], c.y + P[1], c.z + P[2]);
+}
+const CORE_TIMES = { approach: CORE.approach, turnAt: CORE.approach, turn: CORE.turn, fleeAt: Infinity, flee: 1 };
+const storyTimes = (B) => ({ approach: B.standoff, turnAt: B.turn, turn: B.fight - B.turn, fleeAt: B.flee, flee: B.gone - B.flee });
+function placeCore(fl, t, P = CORE_TIMES) {
+  const side = fl.f.team ? 1 : -1, home = slotOf(fl), w = fl.f.wobble * 9;
+  // in front of the vault and lower, the two fleets fly in at each other from beyond the edges; then they
+  // turn and climb to their places round it
+  const come = ease(t / P.approach), off = (1 - come) * 70, turn = ease((t - P.turnAt) / P.turn);
+  const c = bossRoot.position, ax = c.x + (home.x - c.x) * 0.6 + side * off, ay = home.y - 5, az = home.z + 18; // face to face across the middle, in sight
+  fl.pivot.position.set(ax + (home.x - ax) * turn, ay + (home.y - ay) * turn + Math.sin(t * 0.8 + w) * 0.8, az + (home.z - az) * turn + Math.cos(t * 0.6 + w) * 0.8);
+  look.position.copy(fl.pivot.position); look.lookAt(fl.pivot.position.x - side * 10, fl.pivot.position.y, fl.pivot.position.z); const qa = look.quaternion.clone(); // facing the other fleet
+  look.lookAt(bossRoot.position); const qb = look.quaternion.clone(); // facing the vault
+  fl.pivot.quaternion.slerpQuaternions(qa, qb, turn);
+  const run = Math.max(0, Math.min(1, (t - P.fleeAt) / P.flee));
+  if (run > 0) { // running away: it turns its tail on the vault and flies out past its own edge, faster and faster
+    const away = new THREE.Vector3(side, 0.25, -0.35).normalize();
+    fl.pivot.position.addScaledVector(away, run * run * 150);
+    look.position.copy(fl.pivot.position); look.lookAt(fl.pivot.position.clone().add(away));
+    fl.pivot.quaternion.slerp(look.quaternion, ease(run * 4));
+  }
+  fl.heading = new THREE.Vector3(0, 0, 1).applyQuaternion(fl.pivot.quaternion).toArray(); // where its nose points (tests)
+  fl.facing = new THREE.Vector3(0, 0, 1).applyQuaternion(fl.pivot.quaternion).dot(bossRoot.position.clone().sub(fl.pivot.position).normalize()); // 1: nose on the vault (tests)
+  fl.x = fl.pivot.position.x; fl.seen = Math.abs(fl.x) < halfW(-fl.pivot.position.z); fl.sy = (1 - fl.pivot.position.clone().project(camera).y) / 2;
+}
+function startCore() {
+  const S = state.scene; stopBattles();
+  bossRoot.position.copy(bossPlace(CORE.z)); bossRoot.visible = true; bossPlane.visible = false;
+  if (!vault) { vault = createVault({ radius: CORE.R }); bossRoot.add(vault.root); }
+  const story = S.mode === 'story';
+  vault.root.visible = !story; vault.root.scale.setScalar(1); Object.assign(boss, { hp: 1, down: 0 }); // a story's vault appears later
+  const T = S.teams.map((id) => SHIP_TEAMS.find((t) => t.id === id) ?? SHIP_TEAMS[0]);
+  state.core = { teams: S.teams, phase: 'approach', open: 0, battles: 0, falls: 0, flares: 0 };
+  $('bossbar').querySelector('.who').textContent = 'THE VAULT'; $('bossbar').querySelector('.who').style.color = '#ffd166'; $('bossbar').hidden = story;
+  if (story) state.story = { t: 0, phase: 'arrive', beats: S.story.beats, blasts: S.story.blasts.map((b) => ({ ...b, armed: false, done: false })), blasted: 0, fled: false, ended: false };
+  state.boss = { id: 'vault', name: 'The vault', hp: 1, hits: 0, shots: 0, struck: 0, falls: 0, frames: 0, battles, colours: T.map((t) => t.color) };
+}
+function coreBattles() { // the vault wakes: a battle between each ship and it
+  const T = state.scene.teams.map((id) => SHIP_TEAMS.find((t) => t.id === id) ?? SHIP_TEAMS[0]);
+  for (const [i, fl] of flights.entries()) {
+    fl.pivot.updateMatrixWorld(true);
+    const side = { root: bossRoot, kind: i % 2 ? 'lance' : 'darts', color: new THREE.Color('#ffd166'), len: CORE.R, dots: vault.dots, omni: true }; // it fires all round
+    const ship = { root: fl.pivot, kind: SHIPS[fl.f.ship].weapon ?? 'darts', color: new THREE.Color(T[fl.f.team].color), len: LEN * CORE.k, dots: Float32Array.from(loaded[fl.f.ship].dots.geometry.attributes.position.array, (v) => v * CORE.k) };
+    const battle = createBattle(space, [ship, side]);
+    battles.push({ battle, side, ship, fl, i, seen: 0 });
+  }
+  state.boss.battles = battles; state.core.battles = battles.length; state.core.started = true;
+}
+function updateCore(dt, t) {
+  const C = state.core, St = state.story, B = St?.beats, awake = t > (St ? B.turn : CORE.approach);
+  if (awake && !C.started) { C.phase = 'turn'; coreBattles(); }
+  if (t > (St ? B.fight : CORE.approach + CORE.turn)) C.phase = 'fight';
+  C.open = boss.down > 0 ? 0 : ease((t - (St ? B.appear + 0.5 : CORE.approach - 0.6)) / 2);
+  if (St) storyBeats(t);
+  let flare = -1;
+  if (battles.length) {
+    if (St) for (const b of battles) { const blast = St.blasts.find((x) => x.flight === b.i); if (!blast?.armed) b.ship.hp = Math.max(b.ship.hp, 0.4); } // in the story only the doomed ones go down
+    updateBattles(dt, t);
+    if (St) for (const b of battles) { // a doomed ship that came apart stays gone
+      const blast = St.blasts.find((x) => x.flight === b.i);
+      if (blast?.armed && !blast.done && b.ship.down > 0) { blast.done = true; b.ship.down = 1e9; b.fl.blasted = true; St.blasted++; }
+    }
+    for (const b of battles) if (b.battle.hits[1] > b.seen) { b.seen = b.battle.hits[1]; flare = Math.floor(Math.random() * 20); C.flares++; }
+  } else drawFrame();
+  vault.update(t, { open: C.open, flare });
+  vault.setScale(DOTS.uniforms.uScale.value, camera.position.distanceTo(bossRoot.position));
+  vault.root.scale.setScalar(St ? Math.max(0.001, ease((t - B.appear) / 2)) : boss.down > 0 ? Math.max(0.05, (boss.down - 3) / 2) : 1); // falling: it shrinks to its core, then comes back; in a story it grows out of nothing
+  function drawFrame() { state.boss.frames++; }
+}
+
+// ---- a story (Phex: "first coming in, facing each other, boss appearing. turning on the boss.
+// fighting it. running away", "a bit of a talking inbetween", "some ships getting blasted"): the
+// core scene's fleets and vault on a clock, src/story/scene.js STORY_BEATS; the talk comes at its moments
+function storyBeats(t) {
+  const St = state.story, B = St.beats;
+  St.phase = t < B.standoff ? 'arrive' : t < B.appear ? 'standoff' : t < B.turn ? 'appear' : t < B.fight ? 'turn' : t < B.flee ? 'fight' : t < B.gone ? 'flee' : 'gone';
+  state.core.phase = St.phase === 'flee' || St.phase === 'gone' ? St.phase : state.core.phase;
+  if (t > B.appear && !vault.root.visible) { vault.root.visible = true; $('bossbar').hidden = false; }
+  for (const b of St.blasts) if (!b.armed && t >= b.at && battles.length) { // its last hit: the vault fires at it now
+    b.armed = true; const e = battles.find((x) => x.i === b.flight);
+    if (e) { e.ship.hp = Math.min(e.ship.hp, 0.001); e.side.timer = Math.min(e.side.timer, 0.15); }
+  }
+  if (t >= B.flee && !St.fled) { St.fled = true; for (const b of battles) b.battle.cease(0); } // they stop firing at once and run
+  if (t >= B.gone && battles.length) { for (const b of battles) b.battle.dispose(); battles.length = 0; } // out of sight: their battles end
+  if (t >= B.end && !St.ended) { St.ended = true; if (state.auto) setTimeout(() => play(lastOpts), 0); } // and again
+}
+
+// ---- the two people, each in its own frame with its own WebGL2 canvas. A character with a
+// texture (Phex: "can we use the two with texture in the scene?") is drawn as it is, with only the
+// highlight dots on top (src/chars/cast/build-textured.js, as on the characters page), on a second
+// canvas with three.js; its chin and lower lip drop as the dots' do. ?look=dots draws everyone in dots.
+const LOOK = q.get('look') === 'dots' ? 'dots' : 'textured';
+const TEXTURED = Object.keys(RIGGED).filter((id) => RIGGED[id].texture);
+const CAST = LOOK === 'textured' && TEXTURED.length >= 2 ? TEXTURED : Object.keys(RIGGED); // the scene picks its two from these
 const people = { left: null, right: null };
+const talkers = {}; // a talker a side (src/chars/talk.js): its face's parameters, eased from frame to frame
 function frameOf(side) {
-  const el = $(side), canvas = el.querySelector('canvas');
-  return { el, canvas, gl: canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false }) };
+  const el = $(side), canvas = el.querySelector('canvas'), tex = el.querySelector('canvas.tex');
+  const renderer = new THREE.WebGLRenderer({ canvas: tex, antialias: true, alpha: true }); renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 400);
+  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a1c26, 1.3));
+  const k = new THREE.DirectionalLight(0xfff2e0, 2.4); k.position.set(-3, 6, 8); scene.add(k);
+  const r = new THREE.DirectionalLight(0x7fa2ff, 1.5); r.position.set(6, 3, -8); scene.add(r);
+  return { el, canvas, tex, gl: canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false }), three: { renderer, scene, cam } };
 }
 const frames = { left: frameOf('left'), right: frameOf('right') };
 
@@ -164,6 +371,7 @@ function showLine(i) {
 function next() { // a tap: finish the line, or the next one
   if (!state.ready) return;
   if (state.typing) { state.shown = state.scene.lines[state.line].text.length; return; }
+  if (state.scene.mode === 'story') return; // a story's lines come at their moments
   showLine(state.line + 1);
 }
 $('log').addEventListener('click', next);
@@ -171,12 +379,29 @@ $('left').addEventListener('click', next); $('right').addEventListener('click', 
 $('space').addEventListener('click', next);
 $('auto').onclick = () => { state.auto = !state.auto; $('auto').classList.toggle('primary', state.auto); $('auto').setAttribute('aria-pressed', state.auto); if (state.auto && !state.typing) nextAt = performance.now() + 1500; };
 $('new').onclick = () => play({ seed: 1 + Math.floor(Math.random() * 1e6) });
+// ---- full screen (Phex: "add a fullscreen button (default launch) to the scenes"): the first touch
+// on the page goes full screen (a browser only allows it on a touch), turned to landscape where the
+// phone lets a page lock it; the button goes in and out. ?fs=0 starts without it.
+const FS = state.fs = { auto: q.get('fs') !== '0', tried: false, asked: 0 };
+function enterFull() {
+  FS.asked++;
+  const p = document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
+  p?.then?.(() => screen.orientation?.lock?.('landscape')?.catch?.(() => {}), () => {});
+}
+const showFull = () => { const on = !!document.fullscreenElement; $('full').classList.toggle('primary', on); $('full').setAttribute('aria-pressed', on); $('full').title = $('full').ariaLabel = on ? 'Leave full screen' : 'Full screen'; };
+$('full').onclick = (e) => { e.stopPropagation(); FS.tried = true; if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {}); else enterFull(); };
+addEventListener('pointerdown', (e) => { if (FS.auto && !FS.tried && !document.fullscreenElement && !$('full').contains(e.target)) { FS.tried = true; enterFull(); } }, true);
+document.addEventListener('fullscreenchange', showFull);
+
+const setMode = (m) => { state.mode = m; for (const k of ['boss', 'core', 'story']) { $(k).classList.toggle('primary', m === k); $(k).setAttribute('aria-pressed', m === k); } };
+for (const k of ['boss', 'core', 'story']) $(k).onclick = () => { setMode(state.mode === k ? 'flyby' : k); play({ seed: 1 + Math.floor(Math.random() * 1e6) }); };
+setMode(state.mode);
 
 // ---- a scene: load what it needs (kept when already there), then play it
-let playing = 0;
+let playing = 0, lastOpts = {};
 async function play(opts) {
-  const my = ++playing;
-  const S = makeScene({ cast: Object.keys(RIGGED), ships: Object.keys(SHIPS), ...opts });
+  const my = ++playing; lastOpts = opts;
+  const S = makeScene({ cast: CAST, ships: Object.keys(SHIPS), mode: state.mode, bosses: MONSTER_IDS.map((id) => ({ id, name: MONSTERS[id].name })), teams: SHIP_TEAMS.map((t) => t.id), fleet: FLEET, ...opts });
   Object.assign(state, { scene: S, ready: false, error: null, steps: [], line: -1, typing: false, jawByLine: [] });
   $('load').hidden = false; $('msg').classList.remove('bad'); $('log').replaceChildren(); lineEl = null;
   for (const s of ['left', 'right']) { $(s).classList.remove('talking'); $(s).querySelector('.name').textContent = RIGGED[S[s]].title; }
@@ -184,30 +409,41 @@ async function play(opts) {
     const need = [...new Set(S.ships.map((f) => f.ship))].filter((id) => !loaded[id]);
     for (const id of need) loaded[id] = await loadShip(id, DOTS, { step: part(0, 0.2), len: LEN });
     if (my !== playing) return;
+    stopBattles();
     for (const fl of flights) space.remove(fl.pivot);
     flights = S.ships.map((f) => {
-      const body = loaded[f.ship].root.clone(), pivot = new THREE.Group();
-      pivot.add(body); pivot.rotation.y = f.dir * (Math.PI / 2 - 0.32); // across the screen, the nose a little towards us
+      const pivot = new THREE.Group();
+      let body;
+      if (S.mode === 'core' || S.mode === 'story') { // in its team's colours
+        const T = SHIP_TEAMS.find((t) => t.id === S.teams[f.team]) ?? SHIP_TEAMS[0];
+        body = teamShip(loaded[f.ship], { value: new THREE.Color(T.color).convertSRGBToLinear() }, TEAM_DOTS).root; body.scale.setScalar(CORE.k);
+        body.userData.team = T.id;
+      } else body = loaded[f.ship].root.clone();
+      pivot.add(body); if (S.mode === 'boss') body.scale.setScalar(SHIP_K); else if (S.mode === 'core' || S.mode === 'story') { /* placed by placeCore */ } else pivot.rotation.y = f.dir * (Math.PI / 2 - 0.32); // across the screen, the nose a little towards us
       space.add(pivot);
-      return { f, pivot, body, x: 0, seen: false };
+      return { f, pivot, body, x: 0, seen: false, team: body.userData.team ?? null, teamRGB: body.children[1]?.material?.uniforms?.uTeam?.value?.toArray() ?? null };
     });
     state.flights = flights;
     const sides = ['left', 'right'];
     for (const [k, side] of sides.entries()) {
       const who = S[side];
       if (people[side]?.who === who) { state.people[side].frames = 0; continue; }
-      people[side] = null;
-      const c = await buildRigged(frames[side].gl, who, { step: part(0.2 + 0.4 * k, 0.6 + 0.4 * k), density: +(q.get('n') || 140), jaw: true });
-      if (my !== playing) return;
-      c.who = who;
-      c.view = createView({ nose: c.nose, yaw: side === 'left' ? -0.55 : 0.55, camera: { target: [0, -0.25, -0.2], pitch: 0.04, dist: 4.6 } });
+      people[side]?.dispose?.(); people[side] = null;
+      const F = frames[side], textured = LOOK === 'textured' && !!RIGGED[who].texture, stepK = part(0.2 + 0.4 * k, 0.6 + 0.4 * k);
+      const c = textured ? await buildTextured(F.three.scene, who, { step: stepK, jaw: true }) : await buildRigged(F.gl, who, { step: stepK, density: +(q.get('n') || 140), jaw: true });
+      if (my !== playing) { c.dispose?.(); return; }
+      c.who = who; F.canvas.hidden = textured; F.tex.hidden = !textured;
+      const fk = c.frame ?? 1; // a textured character's frame is its own size (build-textured.js)
+      c.view = createView({ nose: c.nose, yaw: side === 'left' ? -0.55 : 0.55, camera: { target: [0, -0.25 * fk, -0.2 * fk], pitch: 0.04, dist: 4.6 * fk } });
       people[side] = c;
-      state.people[side] = { who, count: c.dots.count, frames: 0, jaw: 0, jawDots: c.dots.rig.filter((x, i) => i % 4 === 0 && x > 0).length, view: c.view };
+      state.people[side] = { nose: c.nose, uJaw: c.face?.uniforms?.uJawA ?? null, who, textured, count: textured ? c.count : c.dots.count, frames: 0, jaw: 0, jawDots: textured ? c.jawVerts : c.face.jaw.filter((x) => x > 0).length, view: c.view };
     }
     await step(1, 'Ready');
     if (my !== playing) return;
     $('load').hidden = true; state.ready = true; playT0 = performance.now();
-    showLine(0);
+    if (S.mode === 'boss') startBattles();
+    if (S.mode === 'core' || S.mode === 'story') startCore();
+    if (S.mode !== 'story') showLine(0);
   } catch (e) {
     state.error = String(e?.message ?? e);
     $('msg').textContent = `Could not load the scene: ${state.error}. Tap New scene to try again.`; $('msg').classList.add('bad');
@@ -219,50 +455,68 @@ function size() {
   const dpr = Math.min(devicePixelRatio || 1, 2);
   const st = $('stage').getBoundingClientRect(), w = Math.max(1, st.width), h = Math.max(1, st.height);
   renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.updateProjectionMatrix(); DOTS.uniforms.uScale.value = h * dpr;
+  camera.aspect = w / h; camera.updateProjectionMatrix(); DOTS.uniforms.uScale.value = TEAM_DOTS.uniforms.uScale.value = h * dpr;
   skyBottom = state.skyBottom = ($('left').getBoundingClientRect().top - st.top) / h;
 }
 addEventListener('resize', size); new ResizeObserver(size).observe($('stage')); size();
-const mouth = (t) => Math.max(0, Math.sin(t * 15) * 0.5 + 0.5) * (0.55 + 0.45 * Math.sin(t * 3.7)) ; // open and close while the words come
 (function frame(now) {
   requestAnimationFrame(frame);
-  const t = (now - playT0) / 1000;
-  for (const fl of flights) placeFlight(fl, t);
-  DOTS.uniforms.uTime.value = now / 1000;
+  const t = (now - playT0) / 1000, dt = Math.min(0.1, (now - (frame.last ?? now)) / 1000) * (+q.get('speed') || 1); frame.last = now;
+  if (state.scene?.mode === 'story') { if (state.story) { const St = state.story; St.t += dt; const P = storyTimes(St.beats); for (const fl of flights) placeCore(fl, St.t, P); updateCore(dt, St.t); } }
+  else if (state.scene?.mode === 'core') { if (state.core) { for (const fl of flights) placeCore(fl, t); updateCore(dt, t); } }
+  else if (state.scene?.mode === 'boss') { if (battles.length) { for (const fl of flights) placeOrbit(fl, t); updateBattles(dt, t); } }
+  else for (const fl of flights) placeFlight(fl, t);
+  DOTS.uniforms.uTime.value = TEAM_DOTS.uniforms.uTime.value = now / 1000;
   renderer.render(space, camera);
   if (!state.ready) return;
   state.frames++;
   // the words come letter by letter
-  const L = state.scene.lines[state.line];
+  const L = state.scene.lines[state.line] ?? { side: null, text: '' };
+  if (state.scene.mode === 'story') { const nx = state.scene.lines[state.line + 1]; if (!state.typing && nx && state.story && state.story.t >= nx.at) showLine(state.line + 1); }
   if (state.typing) {
     state.shown = Math.max(state.shown, Math.min(L.text.length, Math.floor((now - typedAt) / 1000 * TYPE)));
     const text = lineEl.querySelector('.text'), log = $('log'), follow = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
     text.textContent = L.text.slice(0, state.shown);
     if (state.shown >= L.text.length) { state.typing = false; text.classList.remove('typing'); nextAt = now + 1800; }
     if (follow) log.scrollTop = log.scrollHeight;
-  } else if (state.auto && now > nextAt) showLine(state.line + 1);
+  } else if (state.auto && now > nextAt && state.scene.mode !== 'story') showLine(state.line + 1);
   // the people: an idle sway, the one talking nods a little and moves the jaw
   const dpr = Math.min(devicePixelRatio || 1, 2);
   for (const side of ['left', 'right']) {
     const c = people[side], F = frames[side]; if (!c) continue;
-    const talking = side === L.side && state.typing;
+    const line = state.scene.lines[state.line], talking = side === line?.side && state.typing; // the line now (it may have changed this frame)
+    // the face: the engine's face rig with the talk's parameters, the sounds of the letter typed now and the line's
+    // mood, the one listening showing a little of it (src/chars/talk.js, face-rig.js; games/talk.html shows them)
+    const params = (talkers[side] ??= createTalker()).update(dt, { talking, text: line?.text ?? '', at: state.shown, mood: line ? line.mood ?? moodOf(line.text) : 'neutral', listening: !talking && state.typing });
     const turns = MOVES.idle(t + (side === 'left' ? 0 : 2.3));
-    if (talking) turns.Head = [...turns.Head, [1, 0, 0, 0.04 * Math.sin(t * 5)]];
+    if (talking) talkTurns(turns, t, params);
     poseBones(c.rest, turns);
-    skinDots(c.mesh, c.bound, c.dots.pos, c.dots.dir);
-    c.draw.update(c.dots.pos, c.dots.dir);
-    const w = Math.round(F.canvas.clientWidth * dpr), h = Math.round(F.canvas.clientHeight * dpr);
-    if (F.canvas.width !== w || F.canvas.height !== h) { F.canvas.width = w; F.canvas.height = h; }
-    c.view.update(w, h);
-    const jaw = talking ? mouth(t) : 0;
-    c.draw(c.view, { ...STILL, jaw }, t);
+    const jaw = params.jawOpen;
+    const box = F.el.getBoundingClientRect(), w = Math.round(box.width * dpr), h = Math.round(box.height * dpr);
+    if (c.model) { // textured: the skinned model moves on the graphics chip, the highlights on the CPU (as games/rigged.html)
+      c.update(); c.view.update(w, h);
+      const { renderer, scene, cam } = F.three, v = c.view, T = v.target;
+      if (F.tex.width !== w || F.tex.height !== h) renderer.setSize(w, h, false);
+      cam.position.fromArray(v.position); cam.lookAt(T[0], T[1], T[2]);
+      cam.fov = 2 * Math.atan(1 / (v.focal * 2 / h)) * 180 / Math.PI; cam.aspect = w / h; cam.updateProjectionMatrix(); // the dots' lens
+      c.highlights.material.uniforms.uScale.value = v.focal; c.face.set(params);
+      renderer.render(scene, cam);
+    } else {
+      skinDots(c.mesh, c.bound, c.dots.pos, c.dots.dir);
+      c.face.apply(c.dots.pos, params);
+      c.draw.update(c.dots.pos, c.dots.dir);
+      if (F.canvas.width !== w || F.canvas.height !== h) { F.canvas.width = w; F.canvas.height = h; }
+      c.view.update(w, h);
+      c.draw(c.view, STILL, t);
+    }
     const P = state.people[side]; P.frames++; P.jaw = jaw; P.jawMax = Math.max(P.jawMax ?? 0, jaw);
     const J = state.jawByLine[state.line] ??= { left: 0, right: 0 }; J[side] = Math.max(J[side], jaw); // per line, for tests
   }
 })(performance.now());
 
 const num = (k) => (q.has(k) ? +q.get(k) : undefined);
-play({ seed: num('seed') ?? 1, left: q.get('left') in RIGGED ? q.get('left') : undefined, right: q.get('right') in RIGGED ? q.get('right') : undefined, count: num('ships') });
+const parade = q.get('parade')?.split(',').filter((id) => id in SHIPS) ?? null; // ?parade=<ship>,<ship>: these fly past in a row (promo)
+play({ seed: num('seed') ?? 1, parade: parade?.length ? parade : null, boss: q.get('boss') in MONSTERS ? q.get('boss') : undefined, left: q.get('left') in RIGGED ? q.get('left') : undefined, right: q.get('right') in RIGGED ? q.get('right') : undefined, count: num('ships') });
 </script>
 </body>
 </html>

@@ -16,9 +16,17 @@ like the chat interface".
   sized from its height. On an upright phone it stays a wide strip across the
   screen with a pill under it: "Turn the phone for the wide scene".
 - **Bottom left and bottom right**: a frame each (3 wide by 4 high, 40% of
-  the stage's height), with a rigged character in dots from
+  the stage's height), with a rigged character from
   `src/chars/cast/rigged.js`, head and shoulders, turned a little towards the
-  middle. Their name sits in a small pill at the bottom of the frame.
+  middle. Their name sits in a small pill at the bottom of the frame. Phex:
+  "can we use the two with texture in the scene?": the scene takes its two
+  from the textured characters (the warrior and the mechanic), drawn as on
+  the characters page, textured with only the highlight dots on top
+  (`buildTextured`, [characters.md](characters.md), "Textured"), on a second
+  canvas in the frame with three.js. Talking, their chin and lower lip drop
+  as the dots' do (the same weights and drop, on the graphics chip).
+  `?look=dots` draws everyone in dots (all three characters), and a character
+  with no texture is always in dots.
 - **Between them**: a chat log, a bit less high than the frames (80%) and
   level with their bottom, built like the game's chat panel
   (`games/lms/hud.css` `#chat`): a night panel, a line per thing said, the
@@ -30,17 +38,112 @@ like the chat interface".
   in the same colours. The words come letter by letter with a blinking dot;
   the log follows the newest line and can be scrolled back (it stays where it
   was scrolled to). The one talking gets a glow in their colour round their
-  frame, nods a little and moves the jaw; the other keeps still (an idle sway
-  only).
+  frame, nods a little and talks: the mouth takes the shape of each letter,
+  and the face shows the line's mood (guessed from its words, or given by
+  the line as `mood`); the one listening shows a little of it and keeps the
+  mouth shut ([characters.md](characters.md), "The talking frame (faces that talk)").
 - **Behind**: ships from `src/ships/ships.js` (now the frigate, the destroyer
   and the cruiser, textured with their glowing dot highlights; a new ship in
   the list joins the scenes by itself) flying across the sky between the top
   bar and the frames, both ways, at different depths, heights and speeds,
   banking a little; far stars.
+- **Full screen**: Phex, "add a fullscreen button (default launch) to the
+  scenes". The first touch on the page goes full screen (a browser lets a
+  page do it only on a touch, so it cannot be at load), turned to landscape
+  where the phone lets a page lock it. A disc at the end of the top bar, four
+  corner dots, goes in and out, lit while in. `?fs=0` starts without it.
 - **Top**: New scene (another seed) and Auto (the next line comes by itself
   1.8 s after a line is done; on by default). A tap on the log, a frame or
   the sky finishes the line or gives the next one. After the last line the
   log empties and it starts again.
+
+## A boss fight
+
+Phex: "make a scene with an ingame boss model and the ships together", once
+the ships' battle effects (docs/ships.md, "Battle") were done. The Boss fight
+pill (or `?mode=boss&boss=<monster>`) plays a scene where one of Last Man
+Standing's space monsters (`games/lms/monsters.js`: kraken, void maw, star
+wyrm, hive queen, crystal spider, watcher) hangs in the middle of the sky,
+drawn as in the game on a canvas in the 3D scene, its eyes and arms going
+for the nearest ship. 3 or 4 ships circle it, nose on it, each in a battle
+with it from `src/ships/battle.js` (`createBattle`, its weapon by its fleet
+type); the boss answers each with its own attack (darts for the kraken, hive
+and spider, a lance for the maw, wyrm and watcher: a **choice**). The ships'
+effects are in the first team's colour (Mint), the boss's in its monster
+colour. Its bar sits under the top pills: its name in Bungee and 20 dots lit
+by health. It takes six ships' worth of hits (`BOSS_TOUGH`, a **choice**),
+never comes apart inside a battle; at zero it fades out and comes back whole
+4.5 s later. A ship that is beaten comes apart and back as on the ships page.
+The talk is its own six turns (`TALK_BOSS`), naming the boss. `?speed=<k>`
+runs the battles faster (the test uses 3).
+
+Choices made while building, for Phex to confirm: the boss as the game's 2D
+drawing on a canvas (not a 3D model; there is none in the game yet), its size
+(30 units wide at 70 deep), the ships at 0.7 of their size round it, the
+numbers above.
+
+## A core boss: two fleets turn on the vault
+
+Phex: "now another one with some core boss", "utilize the latest battle
+effects and team color changes. i want two teams approaching in the scene and
+then turning on the boss", "use several ships per side ... i would say 1 ward,
+2 lances, 5 darts (frigates) per side". The Core boss pill (or `?mode=core`)
+plays it:
+
+- **Two fleets**: two different teams (from `SHIP_TEAMS`), each 1 cruiser
+  (ward), 2 destroyers (lances) and 5 frigates (darts), 16 ships. Each ship
+  wears its team colour on its lights (`teamShip` from
+  `src/ships/load-ship.js`, as on the ships page).
+- **Coming in** (6 s): in front of the vault and lower, the left team flies in
+  from the left edge, the right team from the right, noses on each other.
+- **The vault wakes**: the core boss (`src/story/vault.js`, `createVault`) is
+  a D20 of 20 dot plates round a white core, a gold D12 and a rose D8 turning
+  inside, two dashed orbit rings. Its plates swing open as the fleets arrive.
+- **They turn on it** (2.4 s): every ship climbs to its place round the vault
+  (ward nearest, lances beside it, frigates out wide, each team on its own
+  side) and turns its nose on it.
+- **The fight**: a battle a ship (`createBattle`) with the ship's own weapon,
+  in its team colour; the vault answers in gold, lances and darts in turn. A
+  hit flashes one of its plates. It takes 16 ships' worth of hits
+  (`CORE.tough`), then fades and comes back whole.
+- The talk is its own six turns (`TALK_CORE`), naming the vault.
+
+Choices made while building, for Phex to confirm: the vault as the core boss
+(dice shapes, as the dice table's), its size and place, the formation, the
+ships at 0.62 of their size, the timings and toughness above.
+
+## A story: the fleets, the vault, and a retreat
+
+Phex: "first coming in, facing each other, boss appearing. turning on the
+boss. fighting it. running away", "a bit of a talking inbetween", "some ships
+getting blasted". The Story pill (or `?mode=story`) plays the core scene's
+fleets and vault on a clock, `STORY_BEATS` in `src/story/scene.js`
+(seconds): coming in, noses on each other (0), facing off, holding (6), the
+vault appears, growing out of nothing with its bar, its plates opening (10),
+they turn on it (13), the fight (15.4), they run, tails on it, each fleet
+out past its own edge, faster and faster (35), gone, the battles over (42),
+and after 46 s it plays again (when Auto is on).
+
+- **The talk comes at its moments**: twelve lines (`TALK_STORY`, each with
+  its `at`), the two sides in turn, some in every part. A tap finishes the
+  line being typed; the next waits for its moment.
+- **Ships blasted**: Phex, "blast a few more ships": six, picked from the
+  seed (`story.blasts`), two frigates and a destroyer a side, between 18 and
+  31 s, never a ward. The one who then says "we lost one" is on the side that
+  just lost it (the left frame speaks for the fleet from the left). The vault fires at the doomed ship at
+  once; it comes apart (the battle's burst) and stays gone. The others never
+  go down; the vault never falls (its health stops at 0.3).
+- **Shots in bursts** (Phex: "the battle effects, especially the shots need to
+  be in bursts and cant last when the ships turn away"): see
+  [ships.md](ships.md), "Battle". Running, every ship stops firing at once
+  (`cease`): no lance left on, no new shots; the vault keeps firing after
+  them (it fires all round, `omni`).
+- `?speed=<k>` runs the whole clock faster (the test uses 3).
+- `?parade=<ship>,<ship>` (promo, [promo.md](promo.md)): in the fly-by, exactly those
+  ships in a row, one behind the other, low to high, all the same way.
+
+Choices made while building, for Phex to confirm: the words, the timings,
+which ships are blasted and when, the vault winning, the replay.
 
 ## The generator
 
@@ -54,8 +157,10 @@ of them.
 
 Shared with the other pages: the character is built by
 `src/chars/cast/build-rigged.js` (also the rigged characters page), with
-`jaw: true` giving the chin and lower lip a jaw weight for the renderer's
-`pose.jaw`; a ship by `src/ships/load-ship.js` (also the ships page), loaded
+`jaw: true` putting the engine's face rig on it (`src/chars/face-rig.js`:
+jaw, mouth and brow shapes); what moves while talking (sounds, moods, a small
+nod) is `src/chars/talk.js`, shown on its own on the talking frame page
+(`games/talk.html`, [characters.md](characters.md), "The talking frame (faces that talk)"); a ship by `src/ships/load-ship.js` (also the ships page), loaded
 once and cloned for every flight.
 
 Choices made while building, for Phex to confirm: 3 to 6 ships; the talk's
@@ -73,10 +178,12 @@ frames, lines and frames tinted by speaker, no dots, no indent), both people dra
 with a jaw, the line typed into the log with the speaker lit and talking, the
 ships flying above the frames, tap to finish and to go on, the log scrolling
 and scrolled back, Auto off and on, upright (the stage stays wide, the hint
-to turn), New scene.
+to turn), the boss fight (the monster named on its bar, a battle per ship,
+the ships circling, hits both ways, its health and bar going down, it sits
+in the sky; off again), New scene.
 
 ## Next (not built)
 
 A scene list for the story itself (who, where, which ships, what is said),
-lip shapes from the words, moods, backgrounds other than space, ships doing
-more than flying past (an attack, a jump).
+lip shapes from the words, moods, backgrounds other than space, a 3D boss
+(the vault of the core boss mock-ups), a jump.

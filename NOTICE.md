@@ -24,9 +24,11 @@ These are **not** covered by the MIT licence. All rights reserved by Phex:
 | The app icons and their generators | `android/app/src/main/res/mipmap-*/ic_launcher*.png`, `mipmap-anydpi-v26/ic_launcher.xml`, `android/app/src/main/res/drawable/ic_face.xml`, `android/tools/icon.py`, `android/tools/launcher-icon/` |
 | The dice apps' icons (Pointella Dice, Pointella Tower) and their generators | `android/dice/src/*/res/mipmap-*/ic_launcher*.png`, `android/tools/dice-icon.py`, `android/tools/tower-icon/`, `media/icons/` |
 | The start page thumbnails | `thumbs/` |
-| The ships made from Phex's pictures (frigate, destroyer, cruiser): their models and view pictures | `src/ships/models/`, `src/ships/views/` |
-| The characters made from Phex's pictures (warrior, green-haired man, mechanic): their models, view pictures and face lines | `src/chars/cast/models/warrior*.glb`, `src/chars/cast/models/green-man*.glb`, `src/chars/cast/models/mechanic*.glb`, `src/chars/cast/views/` |
+| The ships made from Phex's pictures (frigate, destroyer, cruiser; the Terran, alien and dice sets of 2026-12-21): their models and view pictures | `src/ships/models/<name>/` (models, views, source pictures) |
+| The characters made from Phex's pictures (warrior, green-haired man, mechanic, captain, raider, punk man, punk woman, femme fatale): their models, views, face lines and source pictures | `src/chars/cast/models/<name>/` |
+| The captain's portrait in dots, sampled from the captain's front view, in the chill opening scene | `games/lms/captain-dots.js` |
 | The design mock-ups (pictures and mock-up pages) | `docs/mocks/` |
+| The promo pictures | `media/promo/` |
 | The look of the Herd Guard characters and meadow: the dotted cows, lumberjacks, trees, stumps and fence, and the start screen's scene (the drawings, not the code that draws them) | `drawCow`, `drawJack`, `drawAxe`, `drawTree`, `drawStump`, `drawDotFace`, the fence and the start scene in `packs/herd/herd-guard.js` |
 | Images, screenshots, recordings and clips of the face published by Phex, including the artwork of the site phexdsa-ui.github.io | wherever Phex publishes them |
 

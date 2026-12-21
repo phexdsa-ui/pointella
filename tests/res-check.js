@@ -1,4 +1,4 @@
-// Checks for one character resource (src/chars/cast/models, views): its files
+// Checks for one character resource (its folder src/chars/cast/models/<id>/): its files
 // load and hold what the engine core needs (src/chars/sample.js, skin.js).
 // Used by tests/test-res-chars.html for every character in the list.
 import * as THREE from 'three';
@@ -15,7 +15,7 @@ const BONES = ['Hip', 'Spine02', 'Head', 'L_Upperarm', 'R_Upperarm', 'L_Hand', '
 // on), the clean mesh for lines (optional), the four views and the face lines.
 export async function checkCharacter(t, id) {
   const f = filesOf(id), base = (p) => p.split('/').pop();
-  const res = { name: RIGGED[id].title, rigged: base(f.rigged), shape: base(f.shape), low: f.lines && base(f.lines), views: f.views, face: f.face, path: { [base(f.rigged)]: f.rigged, [base(f.shape)]: f.shape, ...(f.lines ? { [base(f.lines)]: f.lines } : {}) } };
+  const res = { name: RIGGED[id].title, muzzle: !!RIGGED[id].muzzle, rigged: base(f.rigged), shape: base(f.shape), low: f.lines && base(f.lines), views: f.views, face: f.face, path: { [base(f.rigged)]: f.rigged, [base(f.shape)]: f.shape, ...(f.lines ? { [base(f.lines)]: f.lines } : {}) } };
   const { check, section } = t;
   section(`${res.name}: files`);
   const load = async (name) => { try { return await loadGlb(res.path[name]); } catch (e) { return null; } };
@@ -41,7 +41,7 @@ export async function checkCharacter(t, id) {
     const low = await load(res.low);
     check(`${res.low} loads`, !!low);
     if (low) { const ls = new THREE.Box3().setFromObject(place(low)).getSize(new THREE.Vector3());
-      check('the clean low poly has the high poly\'s size (within 2% each way)', ['x', 'y', 'z'].every((a) => Math.abs(ls[a] / size[a] - 1) < 0.02), ls.toArray().map((x) => x.toFixed(2)).join(' ')); }
+      check('the clean low poly has the high poly\'s size (within 3% each way: thin hanging parts come out a little thicker)', ['x', 'y', 'z'].every((a) => Math.abs(ls[a] / size[a] - 1) < 0.03), ls.toArray().map((x) => x.toFixed(2)).join(' ') + ' of ' + size.toArray().map((x) => x.toFixed(2)).join(' ')); }
   }
 
   section(`${res.name}: views`);
@@ -66,10 +66,11 @@ export async function checkCharacter(t, id) {
         const z = F.nose[2] ?? hit.point.z;
         check('the nose is on the front of the head (the model faces +z)', z > (box.min.z + box.max.z) / 2, z.toFixed(2));
         check('the nose is high up (top fifth)', F.nose[1] > box.max.y - size.y * 0.2, F.nose[1].toFixed(2));
-        if (views) { const c = viewColour(views, box, [F.nose[0], F.nose[1], hit.point.z], [0, 0, 1]); check('the front view shows skin at the nose (warm)', c[0] > c[2] + 0.05, c.map((x) => x.toFixed(2)).join(' ')); }
+        if (views) { const c = viewColour(views, box, [F.nose[0], F.nose[1], hit.point.z], [0, 0, 1]); if (res.muzzle) check('the front view shows the dark nose of a muzzle there', c[0] + c[1] + c[2] < 0.6, c.map((x) => x.toFixed(2)).join(' ')); else check('the front view shows skin at the nose (warm)', c[0] > c[2] + 0.05, c.map((x) => x.toFixed(2)).join(' ')); }
       }
       const pts = F.lines.flatMap((l) => l.pts).concat(F.irises);
-      check(`${F.lines.length} lines and ${F.irises.length} irises, all within half a unit of the nose`, F.lines.length >= 8 && F.irises.length === 2 && pts.every(([u, v]) => Math.abs(u) < 0.5 && Math.abs(v) < 0.5));
+      { const r = res.muzzle ? 0.7 : 0.5; // a muzzle's face is bigger round its nose
+        check(`${F.lines.length} lines and ${F.irises.length} irises, all within ${r} of the nose`, F.lines.length >= 8 && F.irises.length === 2 && pts.every(([u, v]) => Math.abs(u) < r && Math.abs(v) < r)); }
     }
   }
 

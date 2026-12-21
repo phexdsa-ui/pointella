@@ -10,6 +10,7 @@
      touches and the sidebar: games/lms/ui.js. ?test: no start screen, a
      fixed seed, window.__lms for tests/test-lms.html. -->
 <script src="../test-errors.js"></script>
+<script src="../src/promo/clock.js"></script>
 <link rel="stylesheet" href="../ui/brand.css">
 <link rel="stylesheet" href="../ui/update-bubble.css">
 <link rel="stylesheet" href="lms/hud.css">
@@ -312,6 +313,7 @@
           <p id="guideAbout"></p>
         </div>
       </div>
+      <p id="opReplayRow"><button id="opReplay" class="pt-btn" type="button" hidden>Replay the opening</button></p>
     </section>
     <!-- testers (docs/lms/testers.md): only with the tester code -->
     <section class="tab" data-tab="tester" role="tabpanel" hidden>

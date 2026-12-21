@@ -16,7 +16,15 @@ pages and the Visuals cards (entries with a `card`). Looks follow
   "Pointella is a face made of dots. It follows your face, sings along with
   music and floats over the other apps on your Android phone." (choice made
   while building, from a design review Phex passed on; Phex can reword it.)
-- **Featured**: the demo video, the floater APK, then the games: Last Man
+- **Featured**: first the promo picture of the new assets ("New today",
+  `media/promo/new-assets.jpg`, 2160x2700, with a 1080x1350 copy shown in the
+  card): a card of kind `image` shows a picture whole at its own shape, two
+  rows tall, and a tap ("See it big") opens the full-size file. Phex asked to
+  publish it on the front page (2026-12-21); putting it first is a choice made
+  while building. It is made from real frames of the pages (the story scene,
+  the ships page and its battle, the rigged characters page; the mechanic
+  live there), rendered headless with their clocks stepped, laid out in the
+  brand. Then the demo video, the floater APK, then the games: Last Man
   Standing, its plans clip, Pointella Dice, Pointella Tower, Characters in
   dots, Mini games, then Sing along. The plans clip ("In the works",
   `media/demo/lms-plans.mp4`, Phex's clip of the heroes and the chill galaxy

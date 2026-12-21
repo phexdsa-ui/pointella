@@ -4,7 +4,9 @@
 //   opens a page inside the start page, fullscreen, kind 'video' plays a
 //   video in the card (muted, looping; a tap opens it with sound controls;
 //   tag is its small word, default 'Demo video'; wide: true for a landscape
-//   clip, which takes the whole row).
+//   clip, which takes the whole row). kind 'image' shows a picture whole in
+//   the card (image: the full picture, a tap opens it; card: a smaller copy
+//   shown in the card; tag, default 'Picture').
 //   file may carry ?game=<id> (a dice table preset). A 'page' card may have tag (the small word over the title), go (its
 //   button, default 'Open') and apks: Android apps of the game, each
 //   { label, release, asset }, shown as pills under the card.
@@ -18,6 +20,14 @@
 export const REPO = 'https://github.com/phexdsa-ui/pointella';
 
 export const FEATURED = [
+  {
+    kind: 'image',
+    tag: 'New today',
+    title: 'Last Man Standing: the new ships and heroes',
+    about: 'The story scene, the frigate, destroyer and cruiser in team colours, a ship battle, the textured warrior and mechanic and the green-haired man. Every picture is a real frame from the game\'s pages.',
+    image: 'media/promo/new-assets.jpg',
+    card: 'media/promo/new-assets-card.jpg',
+  },
   {
     kind: 'video',
     title: 'See it on a phone',
@@ -90,16 +100,25 @@ export const FEATURED = [
     kind: 'page',
     tag: 'Characters',
     title: 'Rigged characters',
-    about: 'A warrior, a mechanic and a green-haired man as whole 3D models of dots on a skeleton: idle, look around, swing, and drag to turn them.',
+    about: 'A warrior, a mechanic and a green-haired man on a skeleton: textured with glowing highlights, or all in dots. Idle, look around, swing, and drag to turn them.',
     file: 'games/rigged.html',
     card: 'thumbs/rigged.jpg',
     go: 'Watch them move',
   },
   {
     kind: 'page',
+    tag: 'Promo',
+    title: 'Promo, played live',
+    about: 'A trailer for Last Man Standing played live from the real pages: the story scene, ship battles, a hero, a boss fight and 400 motherships, with captions. Tap for pause and again.',
+    file: 'games/promo.html',
+    card: 'thumbs/promo.jpg',
+    go: 'Watch the promo',
+  },
+  {
+    kind: 'page',
     tag: 'Story',
     title: 'Story scene',
-    about: 'A first draft for the story mode, wide screen: two people in frames at the bottom talk in a chat log between them, ships fly past behind. Tap for the next line.',
+    about: 'A first draft for the story mode, wide screen: two people in frames at the bottom talk in a chat log between them, ships fly past behind, fight one of the game\'s monsters, or two team fleets turn on the vault, also as a story where they run. Tap for the next line.',
     file: 'games/scene.html',
     card: 'thumbs/scene.jpg',
     go: 'Watch the scene',
@@ -136,9 +155,20 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-21', text: 'Five new characters made with the face rules (captain, raider, two punks, femme fatale) and twelve new ships in three looks: Terran, alien and dice.', page: 'games/rigged.html?who=captain' },
+  { date: '2026-12-21', text: 'A promo picture of today\'s new assets on the start page: the story scene, the three ships in team colours, a ship battle and the heroes, all real frames from the pages.', page: 'games/promo.html' },
+  { date: '2026-12-21', text: 'Promo player: a Last Man Standing trailer played live from the real pages, each shot loaded behind the last with its clock stopped and started at the cut.', page: 'games/promo.html' },
+  { date: '2026-12-21', text: 'Faces that talk: the textured faces open their mouths clean and dark now, and the talking frame has a Highlights pill for the textured look.', page: 'games/talk.html?view=textured' },
+  { date: '2026-12-21', text: 'Faces that talk: the characters\' mouths now move with the face engine\'s own rig (a jaw that turns, lips that part, mouth shapes for each sound) and show a mood while they talk, also in the story scene.', page: 'games/talk.html' },
+  { date: '2026-12-21', text: 'Rigged characters: the warrior and the mechanic textured, with only the glowing highlights on top; they still move.', page: 'games/rigged.html?who=warrior' },
+  { date: '2026-12-21', text: 'Talking frame: a story scene frame on its own, as dots or as the plain model, to see what moves while a character talks. The jaw now opens the lower lip and leaves the neck and collar still.', page: 'games/talk.html' },
   { date: '2026-12-21', text: 'Ship battles in the core boss style: crisp dot lines, a D20 shield whose plates swing out, orbit rings, a white core when a ship goes.', page: 'games/ships.html' },
   { date: '2026-12-21', text: 'Ships battle: missiles, lances and shields, all in glowing dots, boss-fight style. Tap Battle.', page: 'games/ships.html' },
   { date: '2026-12-21', text: 'Ships wear team colours: Mint, Rose, Amber or Lilac on their lights and highlights.', page: 'games/ships.html' },
+  { date: '2026-12-21', text: 'Story scene: the textured warrior and mechanic talk in the frames, the first touch goes full screen, shots come in bursts and stop when a ship turns away, six ships blasted in the story.', page: 'games/scene.html?mode=story' },
+  { date: '2026-12-21', text: 'Story scene: Story, two fleets face off, the vault appears, they turn on it, three ships are blasted, and they run, with the talk at each moment.', page: 'games/scene.html?mode=story' },
+  { date: '2026-12-21', text: 'Story scene: Core boss, two team fleets fly in at each other, then turn on the vault together. Ships now fly nose first.', page: 'games/scene.html?mode=core' },
+  { date: '2026-12-21', text: 'Story scene: Boss fight, the ships circle one of the game\'s monsters and fight it with the new battle effects.', page: 'games/scene.html?mode=boss' },
   { date: '2026-12-21', text: 'Story scene: a first draft of the story mode\'s scenes, two people talking in frames with ships flying behind.', page: 'games/scene.html' },
   { date: '2026-12-21', text: 'Ships: the cruiser (Ward) joins the fleet.', page: 'games/ships.html?ship=cruiser' },
   { date: '2026-12-21', text: 'Ships: the destroyer (Lances) joins the frigate.', page: 'games/ships.html?ship=destroyer' },

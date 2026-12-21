@@ -10,14 +10,14 @@ starters. can we render them with texture and then add our dot style on top
 
 1. **Views from the sheet.** Phex's six-view reference sheet already has the
    views Tripo needs: front (nose on), back, and both sides, cut out onto
-   white (`src/ships/views/<id>/`). Tripo is made for things that stand
+   white (`src/ships/models/<id>/views/`; the ship's folder also holds its README with the workflow and `source/` with Phex's pictures). Tripo is made for things that stand
    upright, so the ship goes in as if it stood with its length towards the
    camera: front = nose on, back = tail on, left = the side view with the nose
    to the right (Tripo's "left" faces screen-right), right = the other side.
    All four views are cut at one common scale, so the ship's length and span
    keep their proportions (the frigate's views were each fitted on their own).
 2. **Textured model** with Tripo (HD v3.5, detailed shape, about 300 000
-   faces, 2K texture): `src/ships/models/<id>.glb`, drawn as it is.
+   faces, 2K texture): `src/ships/models/<id>/<id>.glb`, drawn as it is.
 3. **Clean low poly** (Tripo's smart low poly, about 10 000 quads):
    `<id>-low.glb`. The highlights come from its sharp edges (a detailed model
    has creases everywhere), as glowing dots added up, with a slow light
@@ -63,13 +63,23 @@ colour, nose to nose, and they fight in a loop (`src/ships/battle.js`):
   - frigate, **Darts**: six dot arrowheads (a white spine, two team-coloured
     barbs) curving in on dashed trails;
   - destroyer, **Lances**: three rings drawing in round the nose (one dashed
-    gold, turning both ways) while a white point grows, then a white core
+    gold, turning both ways) while a white point grows, then in three short
+    pulses a white core
     line, four parallel lines turning round it, a two-strand helix and gold
     dashes running down to the target;
   - cruiser, **Wards**: a D20 shell of dot edges round itself with a gold D12
     turning inside (the vault); where it is hit its plates swing out and
     flare white, and it takes half of each hit (the game's "shield up, half
     the damage"); quick bolts on dashed trails.
+- **Bursts, only ahead** (Phex: "the battle effects, especially the shots
+  need to be in bursts and cant last when the ships turn away"): darts fly
+  in two salvos of three, a lance fires three short pulses (each a hit, the
+  power split between them) after its rings draw in, a ward three quick
+  bolts. A ship fires only at what is ahead of its nose (within 60°); a lance
+  breaks off at once when its ship turns away. `cease(si)` stops a side's
+  fire at once (the story's retreat). A boss side (`omni`) fires all round,
+  from its side facing the target. A pulse that a long frame steps over still
+  lands (a slow phone).
 - **Hits**: three orbit rings growing out (white, the shooter's colour, and
   one dashed in gold), a white point, a few sparks.
 - **The end**: the ship comes apart in three shells of its own highlight dots
@@ -87,15 +97,40 @@ once, moved on the CPU. `?speed=<k>` runs a battle faster (the test uses 4),
 
 | Ship | Made from | Files |
 | --- | --- | --- |
-| Destroyer (Lances) | Phex's four pictures: front, back and two sides with the nose to the left (one mirrored for the other side); all four cut at one scale, as drawn | `destroyer.glb` (textured, about 300 000 faces), `destroyer-low.glb`, `views/destroyer/` |
-| Cruiser (Ward) | Phex's five pictures: front, two sides with the nose to the left (one mirrored); no back view among them, so Tripo guessed the tail; a top view and a three-quarter view not used. Their shaded backgrounds were taken off with rembg | `cruiser.glb` (textured, about 300 000 faces), `cruiser-low.glb`, `views/cruiser/` |
-| Frigate | Phex's sheet "curvilinear / gravitational frigate", variant C | `frigate.glb` (textured, about 300 000 faces), `frigate-low.glb`, `views/frigate/` |
+| Destroyer (Lances) | Phex's four pictures: front, back and two sides with the nose to the left (one mirrored for the other side); all four cut at one scale, as drawn | `models/destroyer/`: `destroyer.glb` (textured, about 300 000 faces), `destroyer-low.glb`, `views/` |
+| Cruiser (Ward) | Phex's five pictures: front, two sides with the nose to the left (one mirrored); no back view among them, so Tripo guessed the tail; a top view and a three-quarter view not used. Their shaded backgrounds were taken off with rembg | `models/cruiser/`: `cruiser.glb` (textured, about 300 000 faces), `cruiser-low.glb`, `views/` |
+| Frigate | Phex's sheet "curvilinear / gravitational frigate", variant C | `models/frigate/`: `frigate.glb` (textured, about 300 000 faces), `frigate-low.glb`, `views/` |
+
+The second wave (2026-12-21), each from one three-quarter picture Phex made on
+the Tripo website with the dot-ring insignia: `<id>.glb` (textured, about
+300 000 faces, 2K texture; Tripo guessed the sides it could not see) and
+`<id>-low.glb` in `models/<id>/`, the picture in `source/`, no views. Three
+looks, four ships each:
+
+| Set | Mothership | Cruiser | Destroyer | Dart |
+| --- | --- | --- | --- | --- |
+| Terran (graphite, teal) | Mothership (`mothership`: a ring station, spire, glowing core) | Heavy cruiser (`heavy-cruiser`) | Slim destroyer (`slim-destroyer`: one engine, the lance between twin prongs) | Dart (`dart`) |
+| Alien (plum chitin, violet) | Hive seed (`alien-mothership`) | Alien cruiser (`alien-cruiser`) | Alien destroyer (`alien-destroyer`) | Alien dart (`alien-dart`, a manta) |
+| Dice (ivory, gold, amber) | Dice mothership (`dice-mothership`: a D20 core in rings of dice) | Dice cruiser (`dice-cruiser`) | Dice destroyer (`dice-destroyer`) | Dice dart (`dice-dart`: a D4 with two cube engines) |
+
+Choices made while building, for Phex to confirm: the weapons (motherships and
+cruisers ward, destroyers lance, darts darts), the names.
 
 ## Shared loading
 
-`src/ships/load-ship.js` (`loadShip`, `dotsMaterial`) loads a ship with its
-highlights for any page: the ships page and the story scene
-([story-scene.md](story-scene.md)), where one ship is cloned for each flight.
+`src/ships/load-ship.js` (`loadShip`, `dotsMaterial`, `teamPaint`, `teamShip`)
+loads a ship with its highlights for any page, and paints a copy of it in a
+team colour: the ships page and the story scene ([story-scene.md](story-scene.md)),
+where one ship is cloned for each flight. The loader turns every model so its
+nose (the pointed end) points along +z: Phex, "i think the ships need to be
+turned to face the boss". The models' own "front" was their tail (the back
+view shows the engines), so before this every ship flew tail first; the
+ships test checks that each model is narrower at the front than at the back.
+Ships made from one three-quarter picture lie another way: an entry's `turn`
+(radians about up) says how far its model turns, and `front` says what the
+ships test checks there: `narrow` (a pointed nose), `wide` (a jaw or prongs
+ahead of a thin tail: it checks the front is the wider end) or `round` (a
+mothership, the dice destroyer: about as wide at both ends).
 
 ## Tests
 

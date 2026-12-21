@@ -56,7 +56,10 @@ tests in the same pull request. No tests, no merge.
   `tests/test-lms-gl.html` checks the GPU side.
 - Rigged characters are one list, `src/chars/cast/rigged.js` (Phex: "make it
   an all characters test there. step by step we add more"): a new one is its
-  files in `src/chars/cast/models` and `views/<id>/` plus an entry there. The
+  folder `src/chars/cast/models/<id>/` (README.md with its workflow, `source/` with
+  the original pictures and prompt; a new character's picture starts from
+  `src/chars/cast/models/new-character-prompt.txt`: A-pose, neutral face, lips
+  slightly parted, `views/`, its models) plus an entry there. The
   Resources group checks every entry with no page change: `tests/test-res-chars.html`
   (files and engine core only, checks in `tests/res-check.js`) and
   `tests/test-rigged.html` (the page, with touches). A change to a character or
@@ -100,6 +103,9 @@ tabs and in text, no emoji; resources in any text show icon + colour.
   `RestartAfterUpdateTest` fails when an app has no restart.
 - Pages load `test-errors.js` as a plain script first, so errors show on a
   phone without a console.
+- A page that plays in the promo (`games/promo/shots.js`) loads
+  `src/promo/clock.js` right after `test-errors.js`, before its code: the
+  player holds its clock until the cut ([docs/promo.md](docs/promo.md)).
 
 ## Last Man Standing: live and main
 

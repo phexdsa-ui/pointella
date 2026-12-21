@@ -78,6 +78,18 @@ check('the demo video still says "Demo video"', videos.some((f) => f !== plans &
 const vidFiles = await Promise.all(videos.flatMap((f) => [f.href, f.querySelector('video').poster])
   .map((u) => fetch(u, { method: 'HEAD' }).then((r) => r.ok).catch(() => false)));
 check('every video and its poster is there', vidFiles.length === videos.length * 2 && vidFiles.every(Boolean));
+const promoPic = features.find((f) => f.classList.contains('image'));
+check('the promo picture of the new assets is the first card, marked "New today"', !!promoPic && features[0] === promoPic
+  && promoPic.querySelector('.kind').textContent === 'New today', promoPic?.querySelector('.kind').textContent);
+const promoImg = promoPic?.querySelector('img');
+if (promoImg) promoImg.loading = 'eager';
+await until(() => promoImg?.complete && promoImg.naturalWidth > 0, 8000);
+check('... it shows the picture whole, at its own 4:5 shape', !!promoImg && promoImg.naturalWidth > 0
+  && Math.abs(promoImg.getBoundingClientRect().height / promoImg.getBoundingClientRect().width - 1.25) < 0.02,
+  `${promoImg?.getBoundingClientRect().width} x ${promoImg?.getBoundingClientRect().height}`);
+check('... a tap opens the full-size picture in its own tab', promoPic?.getAttribute('href') === 'media/promo/new-assets.jpg' && promoPic.target === '_blank'
+  && promoPic.querySelector('.btn').textContent === 'See it big');
+check('... and the full-size picture is there', await fetch(promoPic?.href, { method: 'HEAD' }).then((r) => r.ok).catch(() => false));
 const pics = features.map((f) => f.querySelector('.pic')).filter(Boolean);
 const urls = pics.map((p) => win.getComputedStyle(p).backgroundImage.match(/url\("?([^")]+)/)?.[1]).filter(Boolean);
 const okPics = await Promise.all(urls.map((u) => fetch(u, { method: 'HEAD' }).then((r) => r.ok).catch(() => false)));

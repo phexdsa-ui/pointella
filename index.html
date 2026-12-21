@@ -86,6 +86,9 @@
   /* A landscape clip (wide: true) takes the whole row, at its own shape. */
   .feature.video.wide { grid-row: auto; grid-column: 1 / -1; }
   .feature.video.wide video { height: auto; aspect-ratio: 16 / 9; flex: none; }
+  /* A picture (kind 'image'): shown whole, at its own shape, two rows tall. */
+  .feature.image { grid-row: span 2; }
+  .feature.image img { display: block; width: 100%; height: auto; background: var(--night-900); }
   .feature-wrap { display: flex; flex-direction: column; gap: 6px; }
   .feature-wrap > .feature { flex: 1; }
   .feature-wrap .apps { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -342,6 +345,17 @@ for (const f of FEATURED) {
     const v = a.querySelector('video');
     v.src = f.video;
     v.poster = f.poster ?? '';
+  } else if (f.kind === 'image') {
+    // The whole picture in the card; a tap opens the full-size file.
+    a.className = 'feature image';
+    a.href = f.image;
+    a.target = '_blank';
+    a.innerHTML = `<img alt=""><div class="body"><span class="kind"></span>
+      <b></b><span class="about"></span><span class="go"><span class="btn">See it big</span></span></div>`;
+    a.querySelector('.kind').textContent = f.tag ?? 'Picture';
+    const img = a.querySelector('img');
+    img.src = f.card ?? f.image;
+    img.alt = f.title;
   } else if (f.kind === 'apk') {
     a.href = `${REPO}/releases/download/${f.releases[0]}/${f.asset}`;
     a.innerHTML = `<div class="apk-pic"><span>📱</span></div><div class="body"><span class="kind">Android app</span>

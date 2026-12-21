@@ -18,15 +18,34 @@
 </style>
 <pre id="out">running…</pre>
 <iframe id="stage" title="ships page"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import { createChecks, tap, drag, until, wait, frameErrors } from './test-touch.js';
 import { SHIPS, SHIP_TEAMS } from '../src/ships/ships.js';
 import { TEAMS } from '../games/lms/rules.js';
+import { dotsMaterial, loadShip } from '../src/ships/load-ship.js';
+import { createBattle, WEAPONS } from '../src/ships/battle.js';
+import * as THREE from 'three';
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
 const frame = document.getElementById('stage'), ids = Object.keys(SHIPS);
 const s = () => frame.contentWindow.__ships, d = () => frame.contentDocument;
 try {
+  section('the nose leads');
+  // the shared loader turns every ship nose to +z: the pointed end (the reference sheets' front,
+  // nose on; the engines glow at the back). It once turned them tail first.
+  for (const id of Object.keys(SHIPS)) {
+    const sh = await loadShip(id, dotsMaterial()); sh.root.updateMatrixWorld(true);
+    const pts = []; sh.model.traverse((o) => { if (!o.isMesh) return; const P = o.geometry.attributes.position, v = new (sh.root.position.constructor)(); for (let i = 0; i < P.count; i += 7) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); pts.push([v.x, v.z]); } });
+    const z0 = Math.min(...pts.map((p) => p[1])), z1 = Math.max(...pts.map((p) => p[1])), L = z1 - z0;
+    const width = (keep) => { const xs = pts.filter((p) => keep(p[1])).map((p) => p[0]); return Math.max(...xs) - Math.min(...xs); };
+    const front = width((z) => z > z1 - L * 0.15), back = width((z) => z < z0 + L * 0.15);
+    const kind = SHIPS[id].front ?? 'narrow', got = `front ${front.toFixed(2)}, back ${back.toFixed(2)}`;
+    if (kind === 'narrow') check(`${SHIPS[id].title}: the narrow, pointed end is at the front (+z), the wide end at the back`, front < back, got);
+    else if (kind === 'wide') check(`${SHIPS[id].title}: the wide head (jaw, prongs) is at the front (+z), the thin tail at the back`, front > back, got);
+    else check(`${SHIPS[id].title}: about as wide at both ends (within 10%): no pointed nose to check`, Math.abs(front / back - 1) < 0.1, got);
+  }
+
   section('the page');
   frame.src = `../games/ships.html?ship=${ids[0]}`;
   check(`the ${SHIPS[ids[0]].title} loads first`, await until(() => s()?.ship === ids[0], 90000), s()?.error);
@@ -44,7 +63,8 @@ try {
     check('and glowing dot highlights along its edges', s().lines > 300, s().lines);
     check('the progress showed its steps and went away', ['Downloading', 'highlights', 'Ready'].every((w) => s().steps.some((x) => x.includes(w))) && d().getElementById('load').hidden);
     const f0 = s().frames; check('drawn frame after frame', await until(() => s().frames > f0 + 5, 20000));
-    let y0 = s().yaw; await wait(500); check('it turns by itself', s().yaw - y0 > 0.05, (s().yaw - y0).toFixed(3));
+    let y0 = s().yaw; const f1 = s().frames; await until(() => s().frames > f1 + 10, 20000); // ten frames, however slow the machine (each frame is at most 0.1 s of turning)
+    check('it turns by itself', s().yaw - y0 > 0.01, (s().yaw - y0).toFixed(3));
     await tap(d().getElementById('spin'));
     y0 = s().yaw; await wait(500); check('tap Turn: it holds still', Math.abs(s().yaw - y0) < 1e-6 && !d().getElementById('spin').classList.contains('primary'));
     await drag(d().getElementById('gl'), { x: 100, y: 320 }, { x: 260, y: 320 });
@@ -60,6 +80,33 @@ try {
     const before = s().teamRGB.join();
     await tap(d().querySelector(`#teams [data-team="${T.id}"]`));
     check(`tap ${T.name}: it is lit and the glow and highlights take its colour`, s().team === T.id && d().querySelector(`#teams [data-team="${T.id}"]`).classList.contains('primary') && s().teamRGB.join() !== before);
+  }
+  section('shots in bursts, only ahead (Phex: "the shots need to be in bursts and cant last when the ships turn away")');
+  { // two ships 30 apart, noses on each other, the clock stepped by hand
+    const duel = (kindA, { omni = false } = {}) => {
+      const sc = new THREE.Scene(), a = new THREE.Object3D(), b = new THREE.Object3D();
+      a.position.set(-15, 0, 0); b.position.set(15, 0, 0); a.lookAt(b.position); b.lookAt(a.position); sc.add(a, b);
+      const dots = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+      const A = { root: a, kind: kindA, color: new THREE.Color('#5ef0a0'), len: 10, dots, omni }, B = { root: b, kind: 'darts', color: new THREE.Color('#ff4fa3'), len: 10, dots };
+      const bt = createBattle(sc, [A, B]); B.timer = Infinity; B.hp = 1e9; // the other one stays quiet and whole
+      const hits = []; let T = 0;
+      const run = (secs) => { for (let i = 0; i < secs * 60; i++) { const h = bt.hits[1]; bt.update(1 / 60); T += 1 / 60; for (let k = h; k < bt.hits[1]; k++) hits.push(T); } };
+      return { bt, A, B, a, b, hits, run };
+    };
+    const groups = (ts, gap) => ts.reduce((g, x, i) => g + (i && x - ts[i - 1] > gap ? 1 : 0), ts.length ? 1 : 0);
+    { const D = duel('lance'); D.A.timer = 0; D.run(2.5);
+      check('a lance: three short pulses, each a hit', D.bt.shots[0] === 1 && D.hits.length === WEAPONS.lance.pulses && groups(D.hits, 0.2) === 3, D.hits.map((x) => x.toFixed(2)).join(' ')); D.bt.dispose(); }
+    { const D = duel('darts'); D.A.timer = 0; D.run(2.4);
+      check('darts: two salvos of three', D.bt.shots[0] === 1 && D.hits.length === 6 && groups(D.hits, 0.25) === 2, D.hits.map((x) => x.toFixed(2)).join(' ')); D.bt.dispose(); }
+    { const D = duel('darts'); D.a.lookAt(-40, 0, 0); D.A.timer = 0; D.run(6);
+      check('turned away: it holds its fire', D.bt.shots[0] === 0, D.bt.shots[0]); D.bt.dispose(); }
+    { const D = duel('darts', { omni: true }); D.a.lookAt(-40, 0, 0); D.A.timer = 0; D.run(2.4);
+      check('a boss (omni) fires all round', D.bt.shots[0] === 1 && D.hits.length === 6); D.bt.dispose(); }
+    { const D = duel('lance'); D.A.timer = 0; D.run(0.9);
+      const on = D.bt.beams.length; D.a.lookAt(-40, 0, 0); D.run(0.1);
+      check('a lance turned away breaks off at once', on === 1 && D.bt.beams.length === 0 && D.hits.length < 3, `${on} ${D.bt.beams.length} ${D.hits.length}`); D.bt.dispose(); }
+    { const D = duel('lance'); D.A.timer = 0; D.run(0.9); D.bt.cease(0); const s0 = D.bt.shots[0], h0 = D.hits.length; D.run(8);
+      check('cease: its lance off and no more shots', D.bt.beams.length === 0 && D.bt.shots[0] === s0 && D.hits.length === h0, `${D.bt.shots[0]} ${D.hits.length}`); D.bt.dispose(); }
   }
   section('battle');
   frame.src = `../games/ships.html?ship=${ids[0]}&speed=4`;

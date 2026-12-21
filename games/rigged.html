@@ -5,12 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rigged characters · Pointella</title>
 <script src="../test-errors.js"></script>
+<script src="../src/promo/clock.js"></script>
 <link rel="stylesheet" href="../ui/brand.css">
 <style>
 /* Rigged characters in dots: a whole model on a skeleton, moved by the engine (src/chars/skin.js). */
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text, Fredoka, system-ui, sans-serif); }
+#look[hidden] { display: none; } /* .pt-btn sets a display, which beats the hidden attribute */
 #sky { position: fixed; inset: 0; background: radial-gradient(120% 80% at 50% 30%, rgba(var(--tint-a, 120,60,200), .22), transparent 60%), radial-gradient(90% 60% at 50% 110%, rgba(var(--tint-b, 230,100,40), .2), transparent 70%), #04050b; }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+canvas[hidden] { display: none; }
 #bar { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 10px; z-index: 2; }
 #cast { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: safe center; gap: 8px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; z-index: 2; }
 #cast button { white-space: nowrap; flex: none; } /* one row of pills; more characters scroll sideways */
@@ -28,6 +31,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: non
 <body>
 <div id="sky"></div>
 <canvas id="gl"></canvas>
+<canvas id="tex" hidden></canvas>
 <div id="load"><div id="steps"></div><div id="msg">Loading…</div></div>
 <div id="cast"></div>
 <p id="credit">Made from Phex's pictures with Tripo · drag to turn</p>
@@ -36,17 +40,20 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: non
 <script type="module">
 // The rigged characters page: every character in src/chars/cast/rigged.js.
 // ?who=<id>&move=idle|look|swing;
-// tests read window.__rigged (who, move, count, frames, view, dots, steps, progress, error).
+// ?look=dots draws a textured character in dots too.
+// tests read window.__rigged (who, move, count, frames, view, dots, steps, progress, error, look, textured).
 import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
 import { STILL } from '../src/chars/render.js';
 import { createView } from '../src/chars/character.js';
 import { buildRigged } from '../src/chars/cast/build-rigged.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
+import * as THREE from 'three';
+import { buildTextured } from '../src/chars/cast/build-textured.js';
 
 const NAMES = { idle: 'Idle', look: 'Look around', swing: 'Swing' };
 const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
 const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
-const state = window.__rigged = { who: null, steps: [], progress: 0, error: null, move: q.get('move') in MOVES ? q.get('move') : 'idle', count: 0, frames: 0, view: null };
+const state = window.__rigged = { look: q.get('look') === 'dots' ? 'dots' : 'textured', textured: false, who: null, steps: [], progress: 0, error: null, move: q.get('move') in MOVES ? q.get('move') : 'idle', count: 0, frames: 0, view: null };
 
 // Loading in steps, each shown in the row of dots (the work between them holds the page).
 const DOTS = 12;
@@ -58,12 +65,22 @@ async function step(at, text) {
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); // let it paint before the next step
 }
 
-const build = (who) => buildRigged(gl, who, { step, density: +(q.get('n') || 180) });
+// A character with a texture is drawn as it is with three.js on its own canvas: the textured
+// model moved by its skeleton on the graphics chip, only the highlight dots on top (Phex: "both
+// texturized and our highlights. but no dot-face pixelation on the rest"); Dots switches back.
+const texCanvas = $('tex');
+const three = new THREE.WebGLRenderer({ canvas: texCanvas, antialias: true, alpha: true }); three.outputColorSpace = THREE.SRGBColorSpace;
+const scene3 = new THREE.Scene(), cam3 = new THREE.PerspectiveCamera(30, 1, 0.1, 400);
+scene3.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a1c26, 1.3));
+const key3 = new THREE.DirectionalLight(0xfff2e0, 2.4); key3.position.set(-3, 6, 8); scene3.add(key3);
+const rim3 = new THREE.DirectionalLight(0x7fa2ff, 1.5); rim3.position.set(6, 3, -8); scene3.add(rim3);
+const textured = (who) => RIGGED[who].texture && state.look === 'textured';
+const build = (who) => (textured(who) ? buildTextured(scene3, who, { step }) : buildRigged(gl, who, { step, density: +(q.get('n') || 180) }));
 
 let cur = null, t0 = performance.now();
 async function show(who) {
   $('load').hidden = false; $('msg').classList.remove('bad');
-  cur = null; Object.assign(state, { who: null, steps: [], progress: 0, error: null });
+  cur?.dispose?.(); cur = null; Object.assign(state, { who: null, steps: [], progress: 0, error: null });
   let c;
   try { c = await build(who); } catch (e) {
     state.error = String(e?.message ?? e);
@@ -72,29 +89,43 @@ async function show(who) {
   }
   await step(1, 'Ready');
   c.view = createView({ nose: [0, c.mid, 0], yaw: 0.35, camera: { target: [0, 0.4, 0], pitch: 0.08, dist: c.h * 2.2 } });
-  cur = c; Object.assign(state, { who, count: c.dots.count, view: c.view, dots: c.dots });
+  cur = c; Object.assign(state, { who, count: c.dots?.count ?? c.count, view: c.view, dots: c.dots ?? { pos: c.highlights.geometry.attributes.position.array }, textured: !!c.model });
+  canvas.hidden = !!c.model; texCanvas.hidden = !c.model;
+  $('look').hidden = !c.R.texture; $('look').classList.toggle('primary', state.look === 'textured');
   document.documentElement.style.setProperty('--tint-a', c.R.tint[0]); document.documentElement.style.setProperty('--tint-b', c.R.tint[1]);
   for (const b of $('cast').children) b.classList.toggle('primary', b.dataset.who === who);
   $('load').hidden = true;
 }
-function setMove(m) { state.move = m; t0 = performance.now(); for (const b of $('bar').children) b.classList.toggle('primary', b.dataset.move === m); }
+function setMove(m) { state.move = m; t0 = performance.now(); for (const b of $('bar').querySelectorAll('[data-move]')) b.classList.toggle('primary', b.dataset.move === m); }
 
 for (const [who, R] of Object.entries(RIGGED)) { const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.who = who; b.textContent = R.title; b.onclick = () => show(who); $('cast').append(b); }
+{ const b = document.createElement('button'); b.id = 'look'; b.className = 'pt-btn'; b.textContent = 'Textured'; b.hidden = true;
+  b.onclick = () => { state.look = state.look === 'textured' ? 'dots' : 'textured'; show(state.who ?? Object.keys(RIGGED).at(-1)); }; $('bar').append(b); }
 for (const m of Object.keys(MOVES)) { const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.move = m; b.textContent = NAMES[m]; b.onclick = () => setMove(m); $('bar').append(b); }
 
-function size() { const dpr = Math.min(devicePixelRatio || 1, 2); canvas.width = Math.round(innerWidth * dpr); canvas.height = Math.round(innerHeight * dpr); }
+function size() { const dpr = Math.min(devicePixelRatio || 1, 2); canvas.width = Math.round(innerWidth * dpr); canvas.height = Math.round(innerHeight * dpr); three.setPixelRatio(dpr); three.setSize(innerWidth, innerHeight, false); }
 addEventListener('resize', size); size();
 let drag = null; // drag turns him, the wheel zooms
-canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) cannot be captured */ } });
-canvas.addEventListener('pointermove', (e) => { if (!drag || !cur) return; cur.view.yaw -= (e.clientX - drag.x) * 0.01; cur.view.pitch = Math.max(-0.4, Math.min(0.6, cur.view.pitch + (e.clientY - drag.y) * 0.005)); drag = { x: e.clientX, y: e.clientY }; });
-canvas.addEventListener('pointerup', () => { drag = null; });
-canvas.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 0.6, Math.min(cur.h * 4, cur.view.dist * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
+for (const cv of [canvas, texCanvas]) {
+cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) cannot be captured */ } });
+cv.addEventListener('pointermove', (e) => { if (!drag || !cur) return; cur.view.yaw -= (e.clientX - drag.x) * 0.01; cur.view.pitch = Math.max(-0.4, Math.min(0.6, cur.view.pitch + (e.clientY - drag.y) * 0.005)); drag = { x: e.clientX, y: e.clientY }; });
+cv.addEventListener('pointerup', () => { drag = null; });
+cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 0.6, Math.min(cur.h * 4, cur.view.dist * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
+}
 
 (function frame() {
   requestAnimationFrame(frame);
   if (!cur) return;
   const t = (performance.now() - t0) / 1000, d = cur.dots;
   poseBones(cur.rest, MOVES[state.move](t));
+  if (cur.model) { // textured: the skinned model moves on the GPU, the highlights on the CPU
+    cur.update();
+    cur.view.update(canvas.width, canvas.height);
+    const v = cur.view, T = v.target; cam3.position.fromArray(v.position); cam3.lookAt(T[0], T[1], T[2]);
+    cam3.fov = 2 * Math.atan(1 / (v.focal * 2 / canvas.height)) * 180 / Math.PI; cam3.aspect = canvas.width / canvas.height; cam3.updateProjectionMatrix(); // the same lens as the dots' view
+    cur.highlights.material.uniforms.uScale.value = v.focal; // dot size in world units, as the dots renderer
+    three.render(scene3, cam3); state.frames++; return;
+  }
   skinDots(cur.mesh, cur.bound, d.pos, d.dir);
   cur.draw.update(d.pos, d.dir);
   cur.view.update(canvas.width, canvas.height);

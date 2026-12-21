@@ -7,7 +7,8 @@
   The rigged characters page (games/rigged.html: src/chars/skin.js, the renderer's update for moving
   dots) played with simulated touches in a phone-sized frame, for every character in
   src/chars/cast/rigged.js: a tap on its pill loads it and draws it frame after frame; Idle sways it a
-  little, Look around turns its head and leaves its feet, Swing lifts an arm; a drag turns the camera.
+  little, Look around turns its head and leaves its feet, Swing lifts an arm; a drag turns the camera. Characters with a texture (Phex textured them on the Tripo website) then
+  load textured, with only the highlight dots on top; Swing moves them; Textured switches to dots.
   It needs the network: three.js comes from jsdelivr. How smooth it runs is for a phone. Loading shows a row of
   progress dots with its steps.
 -->
@@ -29,10 +30,10 @@ const w = () => frame.contentWindow, s = () => w().__rigged, d = () => frame.con
 const snap = () => Float32Array.from(s().dots.pos);
 try {
   section('the page');
-  frame.src = `../games/rigged.html?who=${ids[0]}&move=idle`;
+  frame.src = `../games/rigged.html?who=${ids[0]}&move=idle&look=dots`; // every character in dots first; the textured ones after
   check(`${RIGGED[ids[0]].title} loads first`, await until(() => s()?.who === ids[0], 90000));
   check('a pill for every character in the list', [...d().querySelectorAll('#cast button')].map((b) => b.dataset.who).join('|') === ids.join('|'));
-  check('the moves are pills at the bottom: Idle, Look around, Swing', [...d().querySelectorAll('#bar button')].map((b) => b.textContent).join('|') === 'Idle|Look around|Swing');
+  check('the moves are pills at the bottom: Idle, Look around, Swing', [...d().querySelectorAll('#bar [data-move]')].map((b) => b.textContent).join('|') === 'Idle|Look around|Swing');
 
   for (const id of ids) {
     const R = RIGGED[id];
@@ -47,6 +48,7 @@ try {
     check('the progress showed its steps, from the download to the skeleton', ['Downloading', 'Placing the dots', 'highlight lines', 'face', 'skeleton', 'Ready'].every((w) => s().steps.some((x) => x.includes(w))), s().steps.join(' / '));
     check('the progress row filled and went away', s().progress === 1 && d().getElementById('load').hidden && (id === ids[0] || lit > 3), `${s().progress} ${lit}`);
     check(`${R.title}'s pill is lit`, d().querySelector(`#cast [data-who="${id}"]`).classList.contains('primary'));
+    { const lk = d().getElementById('look'); check(R.texture ? 'the Textured pill is there (it has a texture)' : 'no Textured pill: it has no texture (hidden for real, not only marked)', R.texture ? getComputedStyle(lk).display !== 'none' : getComputedStyle(lk).display === 'none'); }
     const f0 = s().frames;
     check('drawn frame after frame', await until(() => s().frames > f0 + 5, 20000));
     const rest = snap(), n = rest.length / 3, Y = []; for (let i = 0; i < n; i++) Y.push(rest[i * 3 + 1]);
@@ -69,6 +71,24 @@ try {
     const yaw0 = s().view.yaw;
     await drag(d().getElementById('gl'), { x: 120, y: 320 }, { x: 260, y: 320 });
     check('a drag turns the camera round it', Math.abs(s().view.yaw - yaw0) > 0.5, (s().view.yaw - yaw0).toFixed(2));
+  }
+  for (const id of ids.filter((x) => RIGGED[x].texture)) {
+    const R = RIGGED[id];
+    section(`${R.title}, textured`);
+    frame.src = `../games/rigged.html?who=${id}&move=idle`;
+    check(`${R.title} loads textured`, await until(() => s()?.who === id, 90000) && s().textured, s()?.error);
+    check('drawn as it is: the textured canvas shows, the dot one hides', !d().getElementById('tex').hidden && d().getElementById('gl').hidden);
+    check('with highlight dots on top, and no dot surface', s().count > 500 && s().count === s().dots.pos.length / 3, s().count);
+    const look = d().getElementById('look');
+    check('the Textured pill shows and is lit', !look.hidden && look.classList.contains('primary'));
+    const f0 = s().frames; check('drawn frame after frame', await until(() => s().frames > f0 + 5, 20000));
+    const snap = () => Float32Array.from(s().dots.pos);
+    await tap(d().querySelector('#bar [data-move="swing"]'));
+    let a = snap(); await wait(900); let b = snap(), m = 0;
+    for (let i = 0; i < a.length; i += 3) m = Math.max(m, Math.hypot(b[i] - a[i], b[i + 1] - a[i + 1], b[i + 2] - a[i + 2]));
+    check('tap Swing: the highlights move with the skeleton', m > 0.5, m.toFixed(2));
+    await tap(look);
+    check('tap Textured: back to dots', await until(() => s().who === id && !s().textured, 90000) && !d().getElementById('gl').hidden && !look.classList.contains('primary'));
   }
   const errors = frameErrors(frame);
   check('no errors in the page', errors.length === 0, errors.join(' | '));

@@ -80,14 +80,20 @@ lifts the mouth line's corners; breathing lifts everything a little.
 
 ## The cast
 
+Phex named them (2026-12-21), the names the pages show: Ivan (warrior), Nova (mechanic), Jade
+(green-haired man), Marek (navy captain), Rook (raider), Spike (punk man), Nyx (punk woman),
+Vesper (femme fatale), and Bärchen, the polar bear man (`polar-bear`). The folders keep their old ids.
+
 | Name | Model | State |
 | --- | --- | --- |
 | Heroine | "Sci-fi female armor" by razzaaqfarhan69, CC BY 4.0 | In the app. |
 | Hero | "Male Sitting Pose" by Imagigoo, CC BY 4.0 | In the app (arms lowered from the T-pose, his suit's own orange lights). Its material names another artist's "vanguard soldier"; Phex: "there are thausand vanguard soldiers..." and chose to add him with the credit (2026-12-18). If the original artist objects, he comes out. |
 
-| Warrior | Made with Tripo from Phex's picture (blond warrior, cape, cross, gun) | Models only, not baked yet: `warrior.glb` (clean low poly, about 10 000 quads, rigged, 78 bones), `warrior-low.glb` (the same without the rig), `warrior-high.glb` (high poly, about 1 million faces). |
-| Mechanic | Made with Tripo from Phex's picture (a hangar mechanic, stood up in an A-pose with Tripo's image generation, then the warrior's recipe) | Models: `mechanic.glb` (clean low poly, rigged), `mechanic-low.glb`, `mechanic-high.glb` (about 1 million faces); views and face lines in `views/mechanic/`. On the rigged characters page. |
-| Green-haired man | Made with Tripo from Phex's character sheet | Models only, not baked yet: `green-man.glb` (rigged, 78 bones), `green-man-base.glb` (no rig), about 100 000 faces; face lines in `views/green-man/face.json`. |
+| Bärchen | Made with Tripo from Phex's picture (a polar bear man with a third mechanical arm folded over his shoulder) | In `models/polar-bear/`, like the five above, textured. `muzzle: true` in `rigged.js` (the resource checks expect a dark nose and allow face lines out to 0.7); not in the talking frame yet (`draftFace`): the face rig does not fit a muzzle yet. |
+| Warrior | Made with Tripo from Phex's picture (blond warrior, cape, cross, gun) | Models only, not baked yet: in `models/warrior/`: `warrior.glb` (clean low poly, about 10 000 quads, rigged, 78 bones), `warrior-low.glb` (the same without the rig), `warrior-high.glb` (high poly, about 1 million faces). |
+| Mechanic | Made with Tripo from Phex's picture (a hangar mechanic, stood up in an A-pose with Tripo's image generation, then the warrior's recipe) | Models: `mechanic.glb` (clean low poly, rigged), `mechanic-low.glb`, `mechanic-high.glb` (about 1 million faces); views and face lines in `models/mechanic/views/`. On the rigged characters page. |
+| Captain, Raider, Punk man, Punk woman, Femme fatale | Made with Tripo from Phex's pictures with the face rules (step 0 below: A-pose, neutral face, lips slightly parted, a dot-ring badge of our own) | In `models/<id>/` (`captain`, `raider`, `punk-man`, `punk-woman`, `femme-fatale`): `<id>-high.glb` (about 1 million faces), `<id>-low.glb`, `<id>.glb` (rigged), `<id>-tex.glb` (Tripo's texture from the four views at 4K, shrunk like the mechanic's); views and face lines in `views/`. On the rigged characters page and the talking frame, textured. Face lines measured on a front render of each head with a grid in world units round the nose (nose = the nostrils' height, as on the mechanic); `marks` in `face.json` and `texFace` in `rigged.js` carry the chin and, where needed, `chinFade` 0 (the jaw ends at the chin) and `jawWidth` (the raider: her loose strands beside the face stay still). |
+| Green-haired man | Made with Tripo from Phex's character sheet | Models only, not baked yet: in `models/green-man/`: `green-man.glb` (rigged, 78 bones), `green-man-high.glb` (no rig), about 100 000 faces; face lines in `views/face.json`. |
 
 Models Phex sent that were left out: a uniform girl (an anime schoolgirl
 look), an alien woman (Sketchfab Standard licence, not allowed in an open
@@ -95,17 +101,66 @@ repo), "Astro duke" (a flat picture on a plane, not a 3D model).
 
 ## Models made with Tripo
 
+Phex: "maybe we should make a workflow folder for each model in the repo?".
+Every model made with Tripo has one folder, `src/chars/cast/models/<name>/`
+(ships: `src/ships/models/<name>/`):
+
+| In the folder | What |
+| --- | --- |
+| `README.md` | its workflow: steps, Tripo settings, credits, dates, what went wrong |
+| `source/` | Phex's original pictures or sheet, and the prompt if there was one (new characters start from `models/new-character-prompt.txt`) |
+| `views/` | front, left, back, right (and `face.json` for a character) |
+| `<name>-high.glb`, `<name>-low.glb`, `<name>.glb` | high poly, clean low poly, rigged |
+
+Choice made while building: very large files go in shrunk for the site (a
+texture at most 4K as JPEG, geometry compressed); the green-haired man's model
+is `green-man-high.glb` (it was `green-man-base.glb`).
+
 Phex's own pictures turned into 3D with Tripo (Studio account, 2026-12-20).
 Phex asked for "nice reusable models" and a high-poly plus retopology
 workflow. What worked:
 
+0. **The picture: A-pose, a neutral face, lips slightly parted, the face clear.** Phex:
+   "curious for easier animations. should i render future models with mouth
+   open?", then "yes extend the workflow please". A new character's picture
+   (made on the Tripo website with the character's first picture as the
+   reference) shows the whole body in an A-pose, the face neutral and relaxed
+   (no smile or frown: the moods come from the engine), the lips just parted
+   with a gap of a few millimetres, the teeth together and the jaw relaxed.
+   Tripo then builds the upper and lower lip as separate edges with a little
+   dark between them, so the talking jaw opens them without tearing and they
+   still look shut at rest. Not wide open: hard to close, the lips stretch and
+   the face looks surprised. Phex then asked "anything else which should be
+   normalised in the face for better useability?" and said yes to these:
+   - eyes open, looking straight ahead, lids relaxed, irises clearly
+     visible (so the engine can blink and look round);
+   - brows relaxed and level (the moods raise or frown them);
+   - the head straight and level, facing the camera;
+   - even, flat light on the face, no strong shadows or highlights baked in
+     (our light and highlight dots go on top);
+   - hair clear of the face: nothing over the eyes, mouth or ears (the jaw
+     and lids would drag it along);
+   - nothing in front of the mouth or chin (no mask, scarf, collar or hand);
+   - a clear neck and jaw line, the collar a little below the chin, so the
+     jaw opens without pulling the gear.
+
+   The prompt to start from is
+   `src/chars/cast/models/new-character-prompt.txt`; the one used goes in the
+   character's `source/prompt.txt`. The warrior, the mechanic and the
+   green-haired man were made with closed lips, before this step.
 1. **Four matching views first.** Tripo makes front, left, back and right
-   views from one front picture; they go in `src/chars/cast/views/<name>/`.
+   views from one front picture; they go in `src/chars/cast/models/<name>/views/`.
    Hand-made or mirrored side views went wrong: the blue armour woman's head
    came out facing backwards. In Tripo's views "left" faces screen-right.
-2. **Shape only, no texture.** Tripo's textures smeared hair over the face;
-   the dots take their colours from the four view pictures instead,
-   projected onto the shape by which way each spot faces.
+2. **Shape first, texture after.** The model is made without a texture
+   (Tripo's textures made with the model smeared hair over the face); the
+   dots take their colours from the four view pictures, projected onto the
+   shape by which way each spot faces. Then the high poly gets its texture
+   in a step of its own: Tripo's texture step from the four views, 4K,
+   lighting taken off (about 20 to 40 credits), shrunk for the site (4K
+   JPEG, simplified, compressed) to `<name>-tex.glb`, with `texFace` in
+   `rigged.js`. Phex asked for it on 2026-12-21 ("why have the characters no
+   textures?"); every character since has one.
 3. **High poly, then retopology** (the warrior): a detailed model (about
    1 million faces) and Tripo's smart low poly (about 10 000 quads) from it.
    The dots sit on the high poly; the highlight lines come from the low
@@ -152,6 +207,99 @@ builds in about 3 s headless on Phex's PC). Choices made
 while building: about 30 000 dots for him, 26 000 for the mechanic and 70 000 for the warrior; dark suits get a small lift so they still read as dots; the character pills stay one row and scroll sideways
 (`?n=` changes the density), the warrior's gold made richer, hair as strands
 on the whole head outside the face.
+
+### Textured
+
+Phex textured the warrior's and the mechanic's high poly on the Tripo website
+and asked: "both texturized and our highlights. but no dot-face pixelation on
+the rest". A character whose entry in `rigged.js` names a `texture` is drawn
+on the rigged characters page as its textured model, as it is, with only the
+glowing highlight dots along its edges on top (`src/chars/cast/build-textured.js`,
+three.js on its own canvas); the Textured pill switches to the dots and back,
+`?look=dots` opens in dots.
+
+- The textured model is tied to the rigged model's skeleton vertex by vertex
+  (each vertex takes the bones of the nearest rigged vertex) and drawn as a
+  skinned mesh, so it moves on the graphics chip; the highlights move on the
+  CPU as before.
+- In the story scene's frames too, talking (`buildTextured(…, { jaw: true })`:
+  the chin and lower lip drop with `uJaw`, the same weights and drop as the
+  dots'). The face's nose (`face.json`) is in the high model's frame, centred
+  on its box; the builder carries it over onto the textured model's box as
+  fitted (the export has another origin) and returns `frame`, the size of
+  that frame against the dots' (a camera set for the dots scales by it).
+- The website's export lies turned another way than the connector's: the
+  builder tries the four quarter turns and keeps the one that lies nearest
+  the rigged model.
+- Choices made while building: Phex's files (85 MB and 51 MB) go in shrunk:
+  the texture 4K as JPEG, the mesh simplified to about 340 000 triangles and
+  compressed (`<name>-tex.glb`, 5.5 and 4.2 MB). No face lines in the textured
+  look (the texture has the face), the highlights only below the head.
+
+### The talking frame (faces that talk)
+
+`games/talk.html` (news on the start page, no card): one of the story
+scene's frames on its own, the same 3:4 shape, tint and camera as the left
+frame. Phex: "lets do the frame as seperate page and test. with the non dot
+effect model to see. they move things at talking which shouldnt be moved".
+Pills for who, then **Dots** (as in the scene), **Model** (the rigged model
+itself, plain lit, no dots), **Moving parts** (what the jaw moves in coral,
+what the head carries in sky, the rest dim; a key under the frame) and
+**Talk** (talks as in the scene, the frame glows). Drag to turn round it.
+`?who=&view=model&parts=1&talk=1`.
+
+Since Phex's "mouths look still very odd" and "shouldnt we use our own engine
+for moving parts?", the faces move with the dot face engine's own face rig
+(`src/chars/face-rig.js`), not a box of jaw weights:
+
+- **The jaw** is the engine's (`src/face/rig/jaw.js`): a hinge that turns the
+  jaw (`FACE.jawAngle` 0.3 rad at full open), the lips parting at the mouth's
+  seam, fading out at the corners, the cheeks and under the chin, nothing of
+  the neck. The inside of the open mouth is dark (`FACE.dark`).
+- **The mouth and brow shapes** are the engine's deformers
+  (`src/face/rig/deformers/mouth.js`, `brows.js`): smile up/down, wide, round,
+  lip press, upper lip raise, brows raised, inner brows up, furrow.
+- **Where the face is**: the engine's map (u to the side, v from chin -1 to
+  crown 1) is laid on the character through its marks: the mouth seam, the
+  corners, the chin, the eyes, the brows (`faceOf`, read from the face lines
+  file; the textured models give theirs as `texFace` in `rigged.js`, measured
+  from front pictures by eye).
+- **Dots**: `rigDots` moves the skinned dots (after `skinDots`). **Models**
+  (plain and textured): `rigMesh` puts the shapes into the mesh as morph
+  targets and turns the jaw in its shader.
+
+`src/chars/talk.js` (`createTalker`), shared with the scene, drives them:
+
+- **The sounds**: each letter as it is typed gives the mouth a shape (open
+  vowels, round o/u/w, closed m/b/p, f/v on the lip, wide s/e/i), blended by
+  a spring (small steps, so a slow frame cannot fly it open: a check for that).
+- **The emotions** (Phex: "give them emotions during the talk"): each line
+  has a mood, the engine's expressions (`src/plugins/presets.js`: neutral,
+  joy, sadness, anger, surprise, fear), given by the line or guessed from
+  its words (`moodOf`). The one talking shows it strongly, the one listening
+  a little; it blends in over half a second.
+- A small nod (`talkTurns`, 0.03 rad).
+
+The talking frame has **Textured** (the textured model, where there is one), **Highlights** (in Textured: its glowing highlight dots on or off; Phex: "just the highlight ones", never the full dot field over the texture; they sit on the body's sharp edges, none on the head; the textured look is drawn through a real camera, as in the scene, since the dots size themselves by their depth from it: through the bare view matrix they swelled into a white wash behind the model),
+**Close** (the face up close), the mood pills (tap a lit one again for each
+line's own mood) and the line being said under the frame. **Moving parts**
+shows the jaw in coral, the shapes in amber, the head in sky. `?mood=`,
+`?close=1`, `?view=textured`.
+
+Where the lips part on a mesh, every triangle with one corner above the
+mouth's seam and one below is the gap, and all of it is drawn dark
+(`FACE.dark`). Before, only the middle of those triangles went dark, so the
+lips' texture stretched across the opening: a torn red slit on Phex's
+close-up of the mechanic.
+
+The first bug (PR 341): the box of jaw weights moved the neck, the collar
+and the chest, and the lips stayed shut. The second: the textured models'
+lips never opened and the chin stretched into streaks.
+
+Choices made while building, for Phex to confirm: the jaw's turn (0.3 rad),
+the shapes' strength (`FACE.gain` 1.6), the sounds table, the mood words, the
+moods' strengths (`TALK.moodTalk` 0.85, `moodListen` 0.45), the textured
+models' marks.
 
 ### Resource tests
 

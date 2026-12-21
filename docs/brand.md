@@ -191,6 +191,7 @@ below and reuse it; how the controls are put together is in
 | Projects site (other repo, `phexdsa-ui.github.io`) | The projects overview page, on the brand | that repo |
 | Icons (Last Man Standing) | The game's one icon list: key, colours, use, in text and tabs too | [icons.md](icons.md), `games/lms/icons.js` |
 | Tabs and keys | Cut-corner tabs with a lit dot edge, keys with icon and number (first on the 🏗 page) | [lms/built.md](lms/built.md), mock in [mocks/lms/built-overview.jpg](mocks/lms/built-overview.jpg) |
+| Promo | Title and end cards (Bungee title in the games gradient on the dot field), the caption pill with a blue dot, shot dots | `games/promo.html`, [promo.md](promo.md) |
 | Mock-ups | The boards Phex picked from, per subject | [mocks/README.md](mocks/README.md) |
 
 A new project with its own Pointella-style pieces gets a row here in the same

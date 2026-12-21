@@ -5,19 +5,25 @@
 //   dotsMaterial()            the highlights' material: soft round glowing dots,
 //                             added up, a slow light running along them
 //                             (uniforms uTime, uSize, uScale = drawing height in px)
+//   dotsMaterial(size, { team })  with team ({ value: THREE.Color }, linear): the highlights
+//                             take the team colour
 //   loadShip(id, material, { step, len })
 //     returns { root, model, dots, textured, lines, size }
+//   teamPaint(material, team) a model's glowing parts (bright and bluish in its texture) in the
+//                             team colour; the rest of the hull keeps the ship's own colour
+//   teamShip(ship, team, highlights)  one more of a loaded ship in a team's colours (its own
+//                             materials, so ships of two teams can differ): { root, dots }
 import * as THREE from 'three';
 import { loadGlb, edgeLines } from '../chars/sample.js';
 import { SHIPS, shipFiles } from './ships.js';
 
-export function dotsMaterial(size = 3.4) {
+export function dotsMaterial(size = 3.4, { team = null } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uSize: { value: size }, uScale: { value: 400 } },
-    vertexShader: `uniform float uTime, uSize, uScale; attribute vec3 aCol; varying vec3 vCol;
+    uniforms: { uTime: { value: 0 }, uSize: { value: size }, uScale: { value: 400 }, ...(team ? { uTeam: team } : {}) },
+    vertexShader: `uniform float uTime, uSize, uScale;${team ? ' uniform vec3 uTeam;' : ''} attribute vec3 aCol; varying vec3 vCol;
       void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
         float run = 0.75 + 0.25 * sin(uTime * 2.0 - (position.x + position.z) * 0.8);
-        vCol = aCol * run; gl_PointSize = max(2.0, uSize * uScale * 0.05 / -mv.z); }`,
+        vCol = ${team ? 'mix(aCol, uTeam * 1.5 + 0.15, 0.85)' : 'aCol'} * run; gl_PointSize = max(2.0, uSize * uScale * 0.05 / -mv.z); }`,
     fragmentShader: `varying vec3 vCol; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; vec3 c = vCol * exp(-d * 3.0); gl_FragColor = vec4(c, clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0)); }`, // alpha by brightness: faint dots must not darken what is behind the canvas
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   });
@@ -28,10 +34,10 @@ export async function loadShip(id, material, { step = async () => {}, len = 10 }
   await step(0.1, `Downloading the ${S.title}…`);
   const [model, lines] = await Promise.all([loadGlb(f.model), loadGlb(f.lines)]);
   await step(0.6, 'Drawing the highlights…');
-  const group = new THREE.Group(); group.add(model); model.rotation.y = -Math.PI / 2; // Tripo's front (the nose) to +z
+  const group = new THREE.Group(); group.add(model); model.rotation.y = S.turn ?? Math.PI / 2; // the nose (the pointed end; Tripo's "front" was the tail) to +z
   const b0 = new THREE.Box3().setFromObject(group), s = len / Math.max(...b0.getSize(new THREE.Vector3()).toArray());
   group.scale.setScalar(s); group.position.copy(b0.getCenter(new THREE.Vector3()).multiplyScalar(-s)); group.updateMatrixWorld(true);
-  const lg = new THREE.Group(); lg.add(lines); lines.rotation.y = -Math.PI / 2; lg.updateMatrixWorld(true);
+  const lg = new THREE.Group(); lg.add(lines); lines.rotation.y = S.turn ?? Math.PI / 2; lg.updateMatrixWorld(true);
   { const a = new THREE.Box3().setFromObject(lg), b = new THREE.Box3().setFromObject(group), k = b.getSize(new THREE.Vector3()).y / a.getSize(new THREE.Vector3()).y;
     lg.scale.setScalar(k); lg.position.copy(b.getCenter(new THREE.Vector3()).sub(a.getCenter(new THREE.Vector3()).multiplyScalar(k))); lg.updateMatrixWorld(true); }
   const E = edgeLines(lg, { angle: S.angle, minLen: S.minLen, smooth: 4, spacing: 0.035, line: () => [0.55, 0.85, 1.4] });
@@ -41,4 +47,29 @@ export async function loadShip(id, material, { step = async () => {}, len = 10 }
   const root = new THREE.Group(); root.add(group, dots);
   let textured = false; model.traverse((o) => { if (o.isMesh && o.material?.map) textured = true; });
   return { root, model: group, dots, textured, lines: E.pos.length / 3, size: new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3()) };
+}
+
+export function teamPaint(material, team) {
+  material.onBeforeCompile = (sh) => {
+    sh.uniforms.uTeam = team;
+    sh.fragmentShader = 'uniform vec3 uTeam;\nfloat teamGlow = 0.0;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 c = diffuseColor.rgb; float lum = dot(c, vec3(0.3, 0.59, 0.11));
+          teamGlow = smoothstep(0.42, 0.7, lum) * smoothstep(0.02, 0.1, c.b - c.r); // only the bright glowing parts, not the teal hull
+          diffuseColor.rgb = mix(c, uTeam * (0.4 + lum), teamGlow); }`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uTeam * teamGlow * 1.3;');
+  };
+  material.needsUpdate = true;
+}
+
+// ship: { model, dots } as loadShip gives them; highlights: a team dotsMaterial whose uniforms are shared
+export function teamShip(ship, team, highlights) {
+  const group = ship.model.clone(true);
+  group.traverse((o) => { if (o.isMesh && o.material?.map) { o.material = o.material.clone(); teamPaint(o.material, team); } });
+  const g = ship.dots.geometry, geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', g.attributes.position); geo.setAttribute('aCol', g.attributes.aCol);
+  const mat = highlights.clone(); mat.uniforms = { ...highlights.uniforms, uTeam: team };
+  const dots = new THREE.Points(geo, mat);
+  const root = new THREE.Group(); root.add(group, dots);
+  return { root, dots };
 }

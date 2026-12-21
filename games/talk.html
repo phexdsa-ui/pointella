@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Talking frame · Pointella</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<style>
+/* The talking frame (docs/characters.md, "Faces that talk"): one of the story scene's frames on its own, to see what
+   moves while a character talks. Phex: "lets do the frame as seperate page and test. with the non dot effect model to
+   see", then "shouldnt we use our own engine for moving parts?" and "give them emotions during the talk".
+   Dots: as in the scene; Model: the rigged model itself, plain; Textured: the textured model, as in the scene;
+   Highlights (Textured only): its glowing highlight dots on or off (Phex: "just the highlight ones", never the full dots);
+   Moving parts: the jaw coral, the mouth and brow shapes amber, the head sky; Close: the face up close. */
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text, Fredoka, system-ui, sans-serif); }
+body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0 8px; }
+.row .pt-btn { height: 34px; padding: 0 12px; font-size: 14px; }
+.row .pt-btn[hidden] { display: none; }
+/* the frame: the scene's left frame (same 3:4 shape, tint, camera) */
+.frame { --side: 79 209 255; position: relative; height: min(56vh, 110vw); aspect-ratio: 3 / 4; box-sizing: border-box; border-radius: 24px; overflow: hidden; touch-action: none; flex: none;
+  border: 1.5px solid rgb(var(--side) / .45); background: radial-gradient(90% 70% at 50% 35%, rgb(var(--side) / .22), rgb(var(--side) / .06) 70%), var(--night-800); box-shadow: var(--lift); transition: border-color .25s, box-shadow .25s; }
+.frame.talking { border-color: rgb(var(--side)); box-shadow: 0 0 18px rgb(var(--side) / .5), var(--lift); }
+.frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.frame canvas[hidden] { display: none; }
+.frame .name { position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); white-space: nowrap; padding: 2px 10px; border-radius: 999px; background: rgba(5,7,15,.8); border: 1px solid rgb(var(--side)); font-size: 13px; }
+#line { min-height: 1.3em; max-width: min(92vw, 420px); text-align: center; font-size: 14px; color: var(--ink-muted); }
+#line b { color: rgb(79 209 255); font-weight: 600; }
+#key { display: flex; gap: 12px; font-size: 12px; color: var(--ink-muted); }
+#key[hidden] { display: none; }
+#key span { display: inline-flex; align-items: center; gap: 5px; }
+#load { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; pointer-events: none; }
+#load[hidden] { display: none; }
+#steps { display: flex; gap: 6px; }
+#steps i { width: 8px; height: 8px; border-radius: 50%; background: var(--night-600); transition: background .2s, box-shadow .2s; }
+#steps i.on { background: var(--dot); box-shadow: var(--glow-dot); }
+#msg { text-align: center; opacity: .8; padding: 0 16px; font-size: 13px; }
+#msg.bad { color: var(--mood-coral); opacity: 1; }
+</style>
+</head>
+<body>
+<div class="row" id="cast"></div>
+<div class="frame" id="frame">
+  <canvas id="dots"></canvas><canvas id="model" hidden></canvas>
+  <span class="name" id="name"></span>
+  <div id="load"><div id="steps"></div><div id="msg">Loading…</div></div>
+</div>
+<div id="line"></div>
+<div id="key" hidden><span><i class="pt-mood" style="color: var(--mood-coral)"></i>jaw</span><span><i class="pt-mood" style="color: var(--mood-amber)"></i>mouth and brows</span><span><i class="pt-mood" style="color: var(--mood-sky)"></i>head</span></div>
+<div class="row" id="moods"></div>
+<div class="row" id="bar">
+  <button class="pt-btn" data-view="dots">Dots</button>
+  <button class="pt-btn" data-view="model">Model</button>
+  <button class="pt-btn" data-view="textured">Textured</button>
+  <button class="pt-btn primary" id="hl" aria-pressed="true" hidden>Highlights</button>
+  <button class="pt-btn" id="close" aria-pressed="false">Close</button>
+  <button class="pt-btn" id="parts" aria-pressed="false">Moving parts</button>
+  <button class="pt-btn" id="talk" aria-pressed="false">Talk</button>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// The talking frame: a rigged character (src/chars/cast/rigged.js) in the story scene's frame, its face moved by the
+// engine's face rig (src/chars/face-rig.js) with the talk's parameters (src/chars/talk.js), as in the scene.
+// ?who=<id>&view=dots|model|textured&parts=1&talk=1&close=1&mood=<preset>&n=<density>; drag to turn; tests read window.__talk.
+import * as THREE from 'three';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+import { buildRigged, meshWeights } from '../src/chars/cast/build-rigged.js';
+import { buildTextured } from '../src/chars/cast/build-textured.js';
+import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
+import { STILL, createRenderer } from '../src/chars/render.js';
+import { createView } from '../src/chars/character.js';
+import { rigMesh, SHAPES } from '../src/chars/face-rig.js';
+import { createTalker, talkTurns, moodOf, KEYS } from '../src/chars/talk.js';
+import { PRESETS } from '../src/plugins/presets.js';
+
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
+const YAW = -0.55, CAM = { target: [0, -0.25, -0.2], pitch: 0.04, dist: 4.6 }, CLOSE = { target: [0, -0.05, 0], pitch: 0.04, dist: 1.9 }; // the scene's left frame; the face
+const CORAL = [1, 0.48, 0.33], AMBER = [1, 0.82, 0.4], SKY = [0.31, 0.82, 1], DIM = [0.2, 0.24, 0.34]; // mood coral, amber, sky; night
+const MOODS = ['neutral', 'joy', 'sadness', 'anger', 'surprise', 'fear'];
+// lines to say, each with the mood its words give (talk.js moodOf)
+const LINES = ['Unknown ships, coming in fast. I have never seen these before.', 'Ha, we got them! Beautiful shooting.', 'Too many of them. Fall back, run!', 'Enough. They will pay for this.', 'We lost the cruiser. Sorry, it was too late.', 'Hold the line and wait for my mark.'];
+const TYPE = 38; // letters a second, as the scene
+const state = window.__talk = { who: null, ready: false, error: null, view: ['model', 'textured'].includes(q.get('view')) ? q.get('view') : 'dots', parts: q.get('parts') === '1', talking: q.get('talk') === '1', close: q.get('close') === '1',
+  mood: MOODS.includes(q.get('mood')) ? q.get('mood') : null, line: 0, at: 0, params: null, jaw: 0, frames: 0, hold: null, textured: null, highlights: q.get('hl') !== '0' };
+
+const N = 10;
+for (let i = 0; i < N; i++) $('steps').append(document.createElement('i'));
+async function step(at, text) {
+  [...$('steps').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * N)));
+  $('msg').textContent = text;
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+}
+
+// ---- the ways to draw: the dots (the scene's renderer), the plain model and the textured one (three.js)
+const gl = $('dots').getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
+const three = new THREE.WebGLRenderer({ canvas: $('model'), antialias: true, alpha: true });
+three.outputColorSpace = THREE.SRGBColorSpace;
+const lights = (w) => { w.add(new THREE.HemisphereLight(0xdfe8ff, 0x302030, 1.4)); const sun = new THREE.DirectionalLight(0xfff2e0, 2.2); sun.position.set(-2, 5, 8.5); w.add(sun); return w; };
+const world = lights(new THREE.Scene()), texWorld = lights(new THREE.Scene());
+// the camera is the dots' view as it is: its view x projection as the projection, no camera move (lights stay in world space)
+const cam = new THREE.Camera(); cam.matrixAutoUpdate = false; cam.matrixWorldAutoUpdate = false;
+// the textured look: a real camera placed as the dots' view, as the scene does (the highlight dots size themselves by
+// their depth from it; through the bare matrix above they swelled into a white wash)
+const camT = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
+const uParts = { value: 0 };
+
+let c = null; // the character on show: buildRigged's result + view, model (plain, rigged), tex (textured, when asked)
+let t0 = performance.now(), last = performance.now();
+const talker = createTalker();
+
+function plainModel(c) { // the rigged mesh, plain lit, with the face rig; Moving parts tints it
+  const W = meshWeights(c.mesh), g = c.mesh.geometry;
+  const old = Array.isArray(c.mesh.material) ? c.mesh.material[0] : c.mesh.material;
+  const m = new THREE.MeshLambertMaterial({ map: old?.map ?? null, color: old?.map ? 0xffffff : (old?.color ?? 0xc8b8a8) });
+  m.onBeforeCompile = (sh) => { // the tint (the face rig's own patch runs first: its attributes are there)
+    sh.uniforms.uParts = uParts;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aHead, aShape; varying float vJaw, vHead, vShape;')
+      .replace('#include <skinning_vertex>', 'vJaw = aJaw; vHead = aHead; vShape = aShape;\n#include <skinning_vertex>');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uParts; varying float vJaw, vHead, vShape;')
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+if (uParts > 0.5) { vec3 base = vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.5, 0.2))) * vec3(${DIM.join(',')}) * 2.5;
+  vec3 col = mix(base, vec3(${SKY.join(',')}) * (0.35 + 0.5 * gl_FragColor.g), clamp(vHead, 0.0, 1.0) * 0.8);
+  col = mix(col, vec3(${AMBER.join(',')}), clamp(vShape, 0.0, 1.0)); gl_FragColor.rgb = mix(col, vec3(${CORAL.join(',')}), clamp(vJaw, 0.0, 1.0)); }`);
+  };
+  c.mesh.material = m; c.mesh.frustumCulled = false;
+  const face = rigMesh(c.mesh, c.nose, c.marks, W.pos, m);
+  g.setAttribute('aHead', new THREE.BufferAttribute(W.head, 1)); g.setAttribute('aShape', new THREE.BufferAttribute(shapeSize(face, 0.01), 1));
+  let root = c.mesh; while (root.parent) root = root.parent;
+  return { root, W, face };
+}
+// how much each point moves with the mouth and brow shapes (0..1; `full`: the offset that counts as 1)
+function shapeSize(R, full) { const s = new Float32Array(R.n); for (const k of SHAPES) { const o = R.shapes[k]; for (let i = 0; i < R.n; i++) s[i] = Math.max(s[i], Math.min(1, Math.hypot(o[i * 3], o[i * 3 + 1], o[i * 3 + 2]) / full)); } return s; }
+
+function partsDots(c) { // the dots again, coloured by what moves them: coral the jaw, amber the shapes, sky the head bone, the rest dim
+  const { dots, bound, mesh, face } = c, bones = mesh.skeleton.bones;
+  const onHead = bones.map((b) => { for (let o = b; o; o = o.parent) if (o.name === 'Head') return true; return false; });
+  const col = new Float32Array(dots.count * 3), head = new Float32Array(dots.count), shape = shapeSize(face, 0.01);
+  for (let i = 0; i < dots.count; i++) {
+    for (let k = 0; k < 4; k++) if (onHead[bound.index[i * 4 + k]]) head[i] += bound.weight[i * 4 + k];
+    const j = face.jaw[i], s = shape[i] * (1 - j), h = Math.min(1, head[i]) * Math.max(0, 1 - j - s);
+    for (let a = 0; a < 3; a++) col[i * 3 + a] = DIM[a] * Math.max(0, 1 - j - h - s) + SKY[a] * h + AMBER[a] * s + CORAL[a] * j;
+  }
+  return { draw: createRenderer(gl, { ...dots, col }, { light: { key: [0, 0.3, 1], rim: [0, 0, -1], keyCol: [1, 1, 1], rimCol: [0.2, 0.2, 0.2] }, size: 0.05 }), head };
+}
+
+async function show(who) {
+  $('load').hidden = false; $('msg').classList.remove('bad');
+  if (c?.model) world.remove(c.model.root);
+  if (c?.tex) c.tex.dispose();
+  c = null; Object.assign(state, { who: null, ready: false, error: null, textured: null });
+  for (const b of $('cast').children) b.classList.toggle('primary', b.dataset.who === who);
+  $('name').textContent = RIGGED[who].title;
+  $('bar').querySelector('[data-view="textured"]').hidden = !RIGGED[who].texture;
+  if (state.view === 'textured' && !RIGGED[who].texture) setView('dots');
+  try {
+    const got = await buildRigged(gl, who, { step, density: +(q.get('n') || 140), jaw: true });
+    await step(0.95, 'The plain model…');
+    got.model = plainModel(got); world.add(got.model.root);
+    got.parts = partsDots(got);
+    c = got; c.who = who;
+    if (state.view === 'textured') await loadTextured();
+  } catch (e) {
+    state.error = String(e?.message ?? e);
+    $('msg').textContent = `Could not load ${RIGGED[who].title}: ${state.error}. Tap a name to try again.`; $('msg').classList.add('bad');
+    return;
+  }
+  const restPos = Float32Array.from(c.dots.pos); // the dots where they were built, before any pose
+  Object.assign(state, { who, ready: true, count: c.dots.count, nose: c.nose, marks: c.marks, restPos, dots: c.dots, face: c.face, mesh: c.model.W, meshFace: c.model.face, partsHead: c.parts.head,
+    jawDots: [...c.face.jaw].filter((x) => x > 0).length, jawVerts: [...c.model.face.jaw].filter((x) => x > 0).length });
+  setClose(state.close);
+  $('load').hidden = true; t0 = performance.now();
+}
+async function loadTextured() { // the textured model, as the scene draws it (build-textured.js), the first time it is asked for
+  if (!c || c.tex || !RIGGED[c.who].texture) return;
+  $('load').hidden = false;
+  const who = c.who, tex = await buildTextured(texWorld, who, { step, jaw: true });
+  if (c?.who !== who) { tex.dispose(); return; }
+  c.tex = tex; setClose(state.close); setHighlights(state.highlights);
+  state.textured = { who, jawVerts: tex.jawVerts, nose: tex.nose, frame: tex.frame, face: tex.face };
+  $('load').hidden = true;
+}
+
+function setView(v) {
+  state.view = v; $('dots').hidden = v !== 'dots'; $('model').hidden = v === 'dots';
+  for (const b of $('bar').querySelectorAll('[data-view]')) { b.classList.toggle('primary', b.dataset.view === v); b.setAttribute('aria-pressed', b.dataset.view === v); }
+  $('hl').hidden = v !== 'textured';
+  if (v === 'textured') loadTextured().catch((e) => { state.error = String(e?.message ?? e); });
+}
+function setHighlights(on) { // the textured look's glowing highlight dots over the texture, or the texture alone (never the full dot field)
+  state.highlights = on; $('hl').classList.toggle('primary', on); $('hl').setAttribute('aria-pressed', on);
+  if (c?.tex) c.tex.highlights.visible = on;
+}
+function setParts(on) { state.parts = on; uParts.value = on ? 1 : 0; $('parts').classList.toggle('primary', on); $('parts').setAttribute('aria-pressed', on); $('key').hidden = !on; }
+function setTalk(on) { state.talking = on; t0 = performance.now(); state.at = 0; $('talk').classList.toggle('primary', on); $('talk').setAttribute('aria-pressed', on); $('frame').classList.toggle('talking', on); }
+function setClose(on) { // the scene's framing, or the face up close
+  state.close = on; $('close').classList.toggle('primary', on); $('close').setAttribute('aria-pressed', on);
+  const V = on ? CLOSE : CAM;
+  if (c) { c.view = createView({ nose: c.nose, yaw: c.view?.yaw ?? YAW, camera: V }); state.view3 = c.view; }
+  if (c?.tex) { const k = c.tex.frame; c.tex.view = createView({ nose: c.tex.nose, yaw: c.view.yaw, camera: { target: V.target.map((x) => x * k), pitch: V.pitch, dist: V.dist * k } }); }
+}
+function setMood(m) { state.mood = m; for (const b of $('moods').children) b.classList.toggle('primary', b.dataset.mood === m); }
+for (const b of $('bar').querySelectorAll('[data-view]')) b.onclick = () => setView(b.dataset.view);
+$('parts').onclick = () => setParts(!state.parts);
+$('hl').onclick = () => setHighlights(!state.highlights);
+$('talk').onclick = () => setTalk(!state.talking);
+$('close').onclick = () => setClose(!state.close);
+for (const m of MOODS) { // a mood held through every line; tapped again, each line's own mood
+  const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.mood = m; b.textContent = PRESETS[m].label;
+  b.onclick = () => setMood(state.mood === m ? null : m); $('moods').append(b);
+}
+for (const id of Object.keys(RIGGED).filter((x) => !RIGGED[x].draftFace)) { // a draft face does not talk yet
+  const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.who = id; b.textContent = RIGGED[id].title;
+  b.onclick = () => show(id); $('cast').append(b);
+}
+{ // drag to turn round the character
+  let from = null;
+  $('frame').addEventListener('pointerdown', (e) => { from = { x: e.clientX, yaw: c?.view.yaw ?? YAW }; try { $('frame').setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } });
+  $('frame').addEventListener('pointermove', (e) => { if (from && c) { c.view.yaw = from.yaw - (e.clientX - from.x) / 150; if (c.tex?.view) c.tex.view.yaw = c.view.yaw; } });
+  $('frame').addEventListener('pointerup', () => { from = null; });
+}
+
+// ---- the talk: a line typed at the scene's pace, its sounds and mood (talk.js), a pause, the next line
+function talkStep(now, dt) {
+  if (!state.talking) { $('line').textContent = ''; return talker.update(dt, { talking: false, mood: state.mood ?? 'neutral' }); }
+  const text = LINES[state.line % LINES.length], secs = (now - t0) / 1000;
+  state.at = Math.min(text.length, secs * TYPE);
+  if (secs > text.length / TYPE + 1.2) { state.line++; t0 = now; state.at = 0; }
+  const saying = state.at < text.length, mood = state.mood ?? moodOf(text);
+  state.lineMood = mood;
+  $('line').innerHTML = ''; const b = document.createElement('b'); b.textContent = PRESETS[mood].label + ' · '; $('line').append(b, text.slice(0, Math.floor(state.at)));
+  return talker.update(dt, { talking: saying, text, at: state.at, mood });
+}
+
+// ---- drawing: idle sway; the face from the talk's parameters; state.hold = { t, params } holds all still (tests)
+function draw(now) {
+  if (!c) return;
+  const H = state.hold, dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const t = H ? H.t : (now - t0) / 1000;
+  const params = H ? { ...Object.fromEntries(KEYS.map((k) => [k, 0])), ...H.params } : talkStep(now, dt);
+  state.params = params; state.jaw = params.jawOpen; state.frames++;
+  const turns = MOVES.idle(t);
+  if (state.talking && !H) talkTurns(turns, t, params);
+  poseBones(c.rest, turns);
+  if (c.tex) poseBones(c.tex.rest, turns);
+  const dpr = Math.min(devicePixelRatio || 1, 2), el = state.view === 'dots' ? $('dots') : $('model');
+  const w = Math.max(1, Math.round(el.clientWidth * dpr)), h = Math.max(1, Math.round(el.clientHeight * dpr));
+  c.view.update(w, h);
+  if (state.view === 'dots') {
+    if (gl.canvas.width !== w || gl.canvas.height !== h) { gl.canvas.width = w; gl.canvas.height = h; }
+    skinDots(c.mesh, c.bound, c.dots.pos, c.dots.dir);
+    c.face.apply(c.dots.pos, params);
+    const d = state.parts ? c.parts.draw : c.draw;
+    d.update(c.dots.pos, c.dots.dir);
+    d(c.view, STILL, t);
+  } else if (state.view === 'model' || !c.tex) {
+    three.setPixelRatio(1); three.setSize(w, h, false);
+    cam.projectionMatrix.fromArray(c.view.viewProjection); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    c.model.face.set(params);
+    three.render(world, cam);
+  } else {
+    three.setPixelRatio(1); three.setSize(w, h, false);
+    c.tex.view.update(w, h); c.tex.update(); c.tex.face.set(params);
+    c.tex.highlights.material.uniforms.uScale.value = c.tex.view.focal;
+    const v = c.tex.view, T = v.target; camT.position.fromArray(v.position); camT.lookAt(T[0], T[1], T[2]);
+    camT.fov = 2 * Math.atan(1 / (v.focal * 2 / h)) * 180 / Math.PI; camT.aspect = w / h; camT.updateProjectionMatrix();
+    three.render(texWorld, camT);
+  }
+}
+(function frame(now) { requestAnimationFrame(frame); if (!state.hold) draw(now); })(performance.now());
+
+// tests: a still picture of the frame as it is now, with the face's parameters and the sway at time t (RGBA, the canvas's pixels)
+state.shot = (params = {}, t = 0) => {
+  state.hold = { params, t }; draw(performance.now());
+  const src = state.view === 'dots' ? $('dots') : $('model'), cv = document.createElement('canvas');
+  cv.width = src.width; cv.height = src.height; const g = cv.getContext('2d'); g.drawImage(src, 0, 0);
+  return { w: cv.width, h: cv.height, data: g.getImageData(0, 0, cv.width, cv.height).data, url: cv.toDataURL('image/png') };
+};
+state.release = () => { state.hold = null; };
+// tests: where a point at (dx, dy, dz) from the nose is on the canvas, in its pixels (the textured model's own nose and view in Textured)
+state.project = (dx, dy, dz) => {
+  const tx = state.view === 'textured' && c.tex, M = (tx ? c.tex.view : c.view).viewProjection, n0 = tx ? c.tex.nose : c.nose, p = [n0[0] + dx, n0[1] + dy, n0[2] + dz, 1], o = [0, 0, 0, 0];
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) o[i] += M[k * 4 + i] * p[k];
+  const src = state.view === 'dots' ? $('dots') : $('model');
+  return [(o[0] / o[3] * 0.5 + 0.5) * src.width, (0.5 - o[1] / o[3] * 0.5) * src.height];
+};
+state.setView = setView; state.loadTextured = loadTextured;
+
+setView(state.view === 'textured' ? 'dots' : state.view); setParts(state.parts); setTalk(state.talking); setMood(state.mood);
+const first = q.get('who') in RIGGED && !RIGGED[q.get('who')].draftFace ? q.get('who') : Object.keys(RIGGED).find((x) => !RIGGED[x].draftFace), wantTex = q.get('view') === 'textured';
+show(first).then(() => { if (wantTex && RIGGED[first].texture) setView('textured'); });
+</script>
+</body>
+</html>
