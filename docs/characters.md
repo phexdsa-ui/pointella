@@ -315,6 +315,8 @@ where its lips meet (`seamLine` in the marks), so the mouth opens with clean lip
 between them is dark (`FACE.dark`) with the upper teeth painted under the upper lip (`FACE.teeth`). Before,
 the triangles across the line were only coloured dark, which left a ragged edge (and before that the
 lips' texture stretched across the opening: a torn red slit on Phex's close-up of the mechanic).
+Past the mouth's corners both sides of the cut move as one (Phex: "they all got those problems at the side of the mouth":
+a dark slit ran out of each corner).
 
 **The lids** (`lids`, `LIDS`): the models' eyes are painted on one skin, with no lid to lower. To shut
 an eye the skin over it is drawn down to the lower lid and the eye pressed flat behind the line; wide,
