@@ -95,6 +95,10 @@ try {
   check('loads', await until(() => s()?.who === ids[0] && s().frames > 3, 90000), s()?.error);
   const tour = d().getElementById('tour'), nameEl = d().getElementById('name');
   check('a Play all pill at the bottom', !!tour && getComputedStyle(tour).display !== 'none' && tour.textContent === 'Play all');
+  const snd = d().getElementById('sound');
+  check('a Sound pill, off here (?voice=0)', !!snd && !snd.classList.contains('primary') && s().sound === false);
+  await tap(snd); check('tap Sound: on', snd.classList.contains('primary') && s().sound === true);
+  await tap(snd); check('tap Sound again: off', !snd.classList.contains('primary') && s().sound === false);
   await tap(tour);
   check('tap Play all: the pill is lit and the move is Look around', tour.classList.contains('primary') && s().tour && s().move === 'look' && d().querySelector('#bar [data-move="look"]').classList.contains('primary'));
   check('the name shows big over the character', !nameEl.hidden && nameEl.textContent === RIGGED[ids[0]].title, nameEl.textContent);
@@ -118,6 +122,13 @@ try {
   { const bear = ids.find((x) => RIGGED[x].draftFace);
     if (bear) { await tap(d().querySelector(`#cast [data-who="${bear}"]`)); await until(() => s().who === bear && !s().loading, 90000); await tap(tour);
       check(`${RIGGED[bear].title} stays silent in Play all (his face does not talk yet)`, await until(() => s().tour && s().who === bear, 3000) && !s().line && d().getElementById('say').hidden); await tap(tour); } }
+  section('a tour opened by a link: sound on, waiting for a tap');
+  frame.src = `../games/rigged.html?who=${ids[0]}&look=dots&tour=1&tourSecs=30`;
+  check('loads with Play all on', await until(() => s()?.who === ids[0] && s().tour && !s().loading, 90000), s()?.error);
+  const tapS = d().getElementById('tapsound');
+  check('Sound is on from the start, and "Tap for sound" shows', s().sound === true && d().getElementById('sound').classList.contains('primary') && !tapS.hidden);
+  await tap(d().getElementById('say').hidden ? d().getElementById('name') : d().body);
+  check('a tap anywhere: the hint goes, the tour goes on', tapS.hidden && s().tour);
   const errors = frameErrors(frame);
   check('no errors in the page', errors.length === 0, errors.join(' | '));
 } catch (e) { check('the checks ran to the end', false, e.message); }

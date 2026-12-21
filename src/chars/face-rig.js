@@ -35,7 +35,8 @@ const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
 // A character's marks, under its nose (x10 model units): seam (the lips meet, middle), corner (half
 // the mouth's width), chin (its bottom), eye (the irises' height), brow, cx (the mouth's middle off the
 // nose sideways); a face lines file may add jawWidth (how far out the jaw reaches) and chinFade (how far
-// under the chin it fades out, 0.04). From the face lines file (face.json: the mouth line is the second lowest line, the
+// under the chin it fades out, 0.04) and depth (how far behind the nose tip the face goes, 0.32; a
+// muzzle's mouth sits far behind its nose). From the face lines file (face.json: the mouth line is the second lowest line, the
 // irises the eyes, the highest two lines the brows), each one replaced by `given`.
 export function faceOf(F, given = {}) {
   const tops = (F?.lines ?? []).map((l) => ({ l, top: Math.max(...l.pts.map((p) => p[1])) }));
@@ -77,7 +78,7 @@ export function faceRig(pos, nose, face, { kind = null } = {}) {
     const dx = pos[i * 3] - nose[0] - face.cx, dy = pos[i * 3 + 1] - nose[1], dz = pos[i * 3 + 2] - nose[2];
     side[i] = dy >= face.seam ? 1 : -1;
     // the face's front only: not the neck, the collar, the ears or the hair behind
-    const front = 1 - sm(0.32 + 1.1 * dx * dx, 0.42 + 1.1 * dx * dx, -dz);
+    const deep = face.depth ?? 0.32, front = 1 - sm(deep + 1.1 * dx * dx, deep + 0.1 + 1.1 * dx * dx, -dz); // depth: how far behind the nose the face goes (a muzzle: further)
     if (front <= 0 || dy < face.chin - (face.chinFade ?? 0.04) || dy > face.brow + 0.35 * size || Math.abs(dx) > 0.6 * size) continue;
     dot.u = dx * su; dot.v = H.v(dy);
     // the face lines' dots: the lip seam's line stays with the upper lip, the brows' lines are brows

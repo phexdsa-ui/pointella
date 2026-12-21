@@ -226,6 +226,7 @@
  ],
  "marks": {
   "chin": -0.44,
-  "chinFade": 0
+  "chinFade": 0,
+  "depth": 0.75
  }
 }

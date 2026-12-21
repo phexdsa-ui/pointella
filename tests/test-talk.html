@@ -81,6 +81,7 @@ try {
     check(`tap ${R.title}: loads, its pill lit, its name in the frame`, await until(() => s().ready && s().who === id, 120000) && button(`#cast [data-who="${id}"]`).classList.contains('primary') && d().getElementById('name').textContent === R.title, s().error ?? '');
     check(R.texture ? 'it has a Textured view' : 'no Textured view (no textured model)', button('[data-view="textured"]').hidden === !R.texture);
     const S = s(), nose = S.nose, M = S.marks, F = await (await fetch(filesOf(id).face)).json();
+    const K = Math.max(1, M.corner / 0.15), DEEP = (M.depth ?? 0.32) + 0.13; // a muzzle (Bärchen): a bigger face, its mouth far behind its nose
 
     // where the jaw is, on the dots where they were built and on the plain model's points
     const P = S.restPos, J = S.face.jaw, kind = S.dots.kind, n = S.count;
@@ -88,11 +89,11 @@ try {
     const jawAt = []; for (let i = 0; i < n; i++) if (J[i] > 0.02) jawAt.push(at(i));
     check('a jaw: dots of the lower lip and the chin turn with it', jawAt.length > 15 && S.jawVerts > 10, `${jawAt.length} dots, ${S.jawVerts} points of the model`);
     const low = Math.min(...jawAt.map((p) => p[1])), deep = Math.min(...jawAt.filter((p) => Math.abs(p[0]) < 0.12).map((p) => p[2]));
-    check('nothing of the neck, the collar or the chest: none under the chin, none in the middle as far back as the neck', low > M.chin - 0.05 && deep > -0.45, `lowest ${low.toFixed(2)} (chin ${M.chin}), deepest in the middle ${deep.toFixed(2)}`);
+    check('nothing of the neck, the collar or the chest: none under the chin, none in the middle as far back as the neck', low > M.chin - 0.05 && deep > -DEEP, `lowest ${low.toFixed(2)} (chin ${M.chin}), deepest in the middle ${deep.toFixed(2)}`);
     const MW = S.mesh, MJ = S.meshFace.jaw; let mLow = 0, mDeep = 0;
     for (let i = 0; i < MJ.length; i++) if (MJ[i] > 0.02) { const p = at(i, MW.pos); mLow = Math.min(mLow, p[1]); if (Math.abs(p[0]) < 0.12) mDeep = Math.min(mDeep, p[2]); }
-    check('the same for the plain model', mLow > M.chin - 0.05 && mDeep > -0.45, `lowest ${mLow.toFixed(2)}, deepest ${mDeep.toFixed(2)}`);
-    const above = jawAt.filter((p) => p[1] > M.seam + 0.14 && Math.abs(p[0]) < 0.3).length;
+    check('the same for the plain model', mLow > M.chin - 0.05 && mDeep > -DEEP, `lowest ${mLow.toFixed(2)}, deepest ${mDeep.toFixed(2)}`);
+    const above = jawAt.filter((p) => p[1] > M.seam + 0.14 * K && Math.abs(p[0]) < 0.3 * K).length;
     check('nothing of the nose, the eyes or the brows', above === 0, above);
     // the face lines: the lower lip's line turns with the jaw, the line where the lips meet stays with the upper lip
     const lines = (y0, y1, x) => { const r = []; for (let i = 0; i < n; i++) if (kind[i * 2] === 2) { const p = at(i); if (p[1] > y0 && p[1] < y1 && Math.abs(p[0]) < x && p[2] > -0.4) r.push(J[i]); } return r; };
@@ -106,7 +107,7 @@ try {
       if (s().view !== v) await tap(button(`[data-view="${v}"]`));
       check(`tap ${v === 'dots' ? 'Dots' : 'Model'}: that view is drawn`, s().view === v && !d().getElementById(v).hidden && d().getElementById(v === 'dots' ? 'model' : 'dots').hidden);
       await wait(100);
-      const yNose = s().project(0, 0, 0)[1], yNeck = s().project(0, M.chin - 0.15, -0.2)[1], yBrowTop = s().project(0, M.brow + 0.45, 0)[1], yEye = s().project(0, M.eye, 0)[1];
+      const yNose = s().project(0, 0, 0)[1], yNeck = s().project(0, M.chin - 0.15 * K, -0.2 * K)[1], yBrowTop = s().project(0, M.brow + 0.45, 0)[1], yEye = s().project(0, M.eye, 0)[1];
       let r = await only({}, { jawOpen: 0.5 }, yNose, yNeck);
       check(`${v}: the jaw opening changes only the face between the nose and under the chin (the bug: the neck and the collar moved)`, r.ok, r.text);
       r = await only({}, { smile: 0.9 }, (yEye + yNose) / 2, yNeck);
