@@ -17,7 +17,7 @@ import { loadGlb, edgeLines } from '../sample.js';
 import { bindToSkin, restOf, skinDots } from '../skin.js';
 import { RIGGED, filesOf } from './rigged.js';
 import { meshWeights } from './build-rigged.js';
-import { faceOf, rigMesh, splitFace } from '../face-rig.js';
+import { faceOf, rigMesh, smoothShade, splitFace } from '../face-rig.js';
 
 const S = 10; // world units: the model x10, front turned to +z (as build-rigged.js)
 const grow = (x, k) => (Array.isArray(x) ? x.map((v) => grow(v, k)) : x * k); // marks in another size
@@ -113,6 +113,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   if (jaw) { // the face rig: its marks measured on this model (texFace), else the face lines' in this frame's size
     const marks = R.texFace ? faceOf(F, R.texFace) : Object.fromEntries(Object.entries(faceOf(F)).map(([key, x]) => [key, grow(x, k)]));
     faceMesh = splitFace(model, meshWeights(model).pos, nose, marks, src.material.clone());
+    smoothShade(faceMesh.mesh, faceMesh.pos, nose, marks);
     face = rigMesh(faceMesh.mesh, nose, marks, faceMesh.pos, faceMesh.mesh.material);
     jawVerts = face.jaw.filter((x) => x > 0).length;
   }

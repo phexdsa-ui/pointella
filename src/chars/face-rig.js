@@ -14,12 +14,13 @@
 //   rigDots(dots, nose, face)   dots (moved on the CPU): .apply(pos, params) after skinDots
 //   rigMesh(mesh, nose, face)   a skinned model (moved on the graphics chip): .set(params)
 //   splitFace(model, ...)       only the face's triangles as their own mesh (the shapes cost memory a point: not for the body)
+//   smoothShade(mesh, pos, ...) the face's directions smoothed, so the light draws no cuts between its triangles
 //   cutSeam(geometry, pos, ...) the mesh cut along the line where the lips meet, so the mouth opens with clean lips
 // The eyes (lids that close, widen and squint, the irises that look round) are the rig's own shapes: a face
 // painted on one skin has no eyelids to lower, so the skin above the eye is drawn down over it (`eyes` in the marks).
 // params: { jawOpen, smile, mouthWide, mouthRound, lipPress, upperLipRaise, browRaise, browInnerUp, browFurrow,
 //           eyeClose, eyeWide, eyeSquint (0..1), gazeX, gazeY (-1..1) }
-import { BufferAttribute } from 'three';
+import { BufferAttribute, ShaderChunk } from 'three';
 import { buildJaw, JAW as ENGINE_JAW } from '../face/rig/jaw.js';
 import { buildMouth } from '../face/rig/deformers/mouth.js';
 import { buildBrows } from '../face/rig/deformers/brows.js';
@@ -35,6 +36,11 @@ export const FACE = {
   gain: 1.6,      // the shapes stronger than on the dot face, so a mood reads in a small frame (a choice)
   browGain: 0.75, // the brows' own: more smears a painted brow up the forehead
 };
+// the lips' edges at the cut, softened in the shader (Phex: "a runtime effect on those to smoothen them"): the paint near it blurred (how far, in a
+// mouth 0.3 wide, and how many mip levels), and the edge itself shaded into the mouth's dark once it opens (choices)
+export const SOFT = { from: 0.006, to: 0.022, blur: 2.5, edge: 0.007, dark: 0.85, open: 0.02 };
+// how far the face's shading is smoothed round the mouth and elsewhere (a mouth 0.3 wide), and how alike two directions must be (choices)
+export const SHADE = { mouth: 0.045, face: 0.03, like: 0.2 };
 export const SHAPES = ['smileUp', 'smileDown', 'mouthWide', 'mouthRound', 'lipPress', 'upperLipRaise', 'browRaise', 'browInnerUp', 'browFurrow', 'eyeClose', 'eyeWide', 'eyeSquint', 'gazeX', 'gazeY'];
 // the lids and the irises, as shares of the eye's opening (its height) or half its width (gazeX); choices made while building
 export const LIDS = { meet: 0.12, flat: 0.03, wideUp: 0.24, wideLow: 0.06, squintUp: 0.16, squintLow: 0.3, gazeX: 0.3, gazeY: 0.22, lash: 0.3, above: 1.15, below: 0.9 };
@@ -155,7 +161,7 @@ export function faceRig(pos, nose, face, { kind = null, sides = null } = {}) { /
     // between the corners the jaw's side is the character's own lips' (the engine's seam bends its own way)
     const f0 = dot.feature; if (Math.abs(dot.u) < cu) dot.feature = side[i] > 0 ? FEATURE_ID.upperLipEdge : FEATURE_ID.lowerLipEdge;
     jaw[i] = jawRig.weight(dot) * front * sm(face.chin - (face.chinFade ?? 0.04), face.chin - (face.chinFade ?? 0.04) + 0.04, dy) * (1 - sm(face.jawWidth ?? 0.45 * size, (face.jawWidth ?? 0.45 * size) + 0.15 * size, Math.abs(dx))); // jawWidth: a face with hair hanging beside it keeps the jaw narrower
-    dot.feature = f0;
+    if (Math.abs(off) > 0.12 * size || dot.curve) dot.feature = f0; // near the lips the shapes keep that side too (else "oo" tore notches in the upper lip's edge)
     if (Math.abs(dot.u) < cu) inside[i] = (1 - (dot.u / cu) ** 2) * (1 - sm(0.04 * size, 0.09 * size, Math.abs(off))) * front;
     const dvdy = H.dvdy(dy);
     if (lids(face, dx + face.cx, dy)) {
@@ -213,6 +219,39 @@ export function splitFace(model, pos, nose, face, material) {
   return { mesh, pos: p };
 }
 
+// The face's shading smoothed: the models' coarse triangles have rough directions of their own (their paint has none of it),
+// which the light draws as cuts and patches. Every direction becomes the mean of those round it that look a similar way:
+// widest round the mouth, narrow at the nose and the eyes, none at the face's border.
+export function smoothShade(mesh, pos, nose, face) {
+  const g = mesh.geometry, E = mesh.matrixWorld.clone().invert().elements, local = (x, y, z) => [E[0] * x + E[4] * y + E[8] * z, E[1] * x + E[5] * y + E[9] * z, E[2] * x + E[6] * y + E[10] * z]; // world -> the model's own axes
+  const N = g.attributes.normal, n = pos.length / 3, size = face.corner / 0.15, cell = SHADE.mouth * size, grid = new Map(), out = new Float32Array(n * 3);
+  const k3 = (x, y, z) => x * 73856093 ^ y * 19349663 ^ z * 83492791, of = (v) => Math.floor(v / cell);
+  for (let i = 0; i < n; i++) { const k = k3(of(pos[i * 3]), of(pos[i * 3 + 1]), of(pos[i * 3 + 2])); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); }
+  // each point's direction from the triangles round it (the file's own ones are wrong in places), by their size
+  const D = new Float32Array(n * 3), area = new Float32Array(n), I = g.index.array, first = new Map(), at = new Int32Array(n), e = (a, b, c) => pos[b * 3 + c] - pos[a * 3 + c];
+  for (let i = 0; i < n; i++) { const key = [0, 1, 2].map((c) => Math.round(pos[i * 3 + c] * 5000)).join(); if (!first.has(key)) first.set(key, i); at[i] = first.get(key); }
+  for (let t = 0; t < I.length; t += 3) {
+    const [a, b, c] = [I[t], I[t + 1], I[t + 2]], u = [e(a, b, 0), e(a, b, 1), e(a, b, 2)], v = [e(a, c, 0), e(a, c, 1), e(a, c, 2)], q = local(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]), s = Math.hypot(...q);
+    for (const i of [at[a], at[b], at[c]]) { area[i] += s; for (let k = 0; k < 3; k++) D[i * 3 + k] += q[k]; }
+  }
+  for (let i = 0; i < n; i++) { const j = at[i]; if (j !== i) { area[i] = area[j]; for (let k = 0; k < 3; k++) D[i * 3 + k] = D[j * 3 + k]; } }
+  for (let i = 0; i < n; i++) { const l = Math.hypot(D[i * 3], D[i * 3 + 1], D[i * 3 + 2]); for (let k = 0; k < 3; k++) D[i * 3 + k] = l ? D[i * 3 + k] / l : [N.getX(i), N.getY(i), N.getZ(i)][k]; }
+  for (let i = 0; i < n; i++) {
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], dx = x - nose[0] - face.cx, dy = y - nose[1], gx = D[i * 3], gy = D[i * 3 + 1], gz = D[i * 3 + 2], nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i);
+    const within = (1 - sm(0.42 * size, 0.56 * size, Math.abs(dx))) * (1 - sm(face.brow + 0.1 * size, face.brow + 0.35 * size, dy)) * sm(face.chin - 0.08, face.chin, dy) * (1 - sm((face.depth ?? 0.32) + 0.15, (face.depth ?? 0.32) + 0.45, nose[2] - z));
+    const low = 1 - sm(face.seam * 0.55, face.seam * 0.15, dy), R = (SHADE.face + (SHADE.mouth - SHADE.face) * low) * size;
+    let sx = 0, sy = 0, sz = 0;
+    if (within > 0) for (let a = of(x - R); a <= of(x + R); a++) for (let b = of(y - R); b <= of(y + R); b++) for (let c = of(z - R); c <= of(z + R); c++) for (const j of grid.get(k3(a, b, c)) ?? []) {
+      const d = ((pos[j * 3] - x) ** 2 + (pos[j * 3 + 1] - y) ** 2 + (pos[j * 3 + 2] - z) ** 2) / (R * R); if (d >= 1) continue;
+      const mx = D[j * 3], my = D[j * 3 + 1], mz = D[j * 3 + 2], like = mx * gx + my * gy + mz * gz; if (like < SHADE.like) continue;
+      const w = (1 - d) ** 2 * (area[j] + 1e-9); sx += mx * w; sy += my * w; sz += mz * w;
+    }
+    const l = Math.hypot(sx, sy, sz), q = l ? within / l : 0, ox = nx * (1 - within) + sx * q, oy = ny * (1 - within) + sy * q, oz = nz * (1 - within) + sz * q, m = Math.hypot(ox, oy, oz) || 1;
+    out[i * 3] = ox / m; out[i * 3 + 1] = oy / m; out[i * 3 + 2] = oz / m;
+  }
+  g.setAttribute('normal', new BufferAttribute(out, 3));
+}
+
 // Cut a mesh along the lips' line, as wide as the mouth and a little more (past its corners both sides move as one): a triangle across it becomes its part over the line,
 // its part under it, and a strip between the two that has no height until the lips part (the mouth's inside, `gap` 1).
 // Changes the geometry; returns { pos, sides (faceRig), gap } for its new points.
@@ -228,9 +267,15 @@ export function cutSeam(g, pos, nose, face) {
   };
   for (let t = 0; t < idx.length; t += 3) {
     let T = [idx[t], idx[t + 1], idx[t + 2]]; const up = T.map((i) => f(i) >= 0), n = up.filter(Boolean).length;
-    if (n === 0 || n === 3 || !T.every(inMouth)) { out.push(...T); continue; }
+    if (n === 0 || n === 3) { out.push(...T); continue; }
     const lone = up.indexOf(n === 1); T = [T[lone], T[(lone + 1) % 3], T[(lone + 2) % 3]]; // the corner alone on its side, first
-    const a = cut(T[0], T[1]), b = cut(T[0], T[2]), s = n === 1 ? 0 : 1, o = 1 - s; // s: the lone corner's side of the cut
+    const s = n === 1 ? 0 : 1, o = 1 - s, [in0, in1, in2] = T.map(inMouth); // s: the lone corner's side of the cut
+    if (!in0 || (!in1 && !in2)) { out.push(...T); continue; }
+    if (!in1 || !in2) { // the cut ends in this triangle: it takes the cut's last point, else a hairline tears open beside it (the neighbour has that point, it has not)
+      if (in1) { const a = cut(T[0], T[1]); out.push(T[0], a + s, T[2], a + o, T[1], T[2]); } else { const b = cut(T[0], T[2]); out.push(T[0], T[1], b + s, b + o, T[1], T[2]); }
+      continue;
+    }
+    const a = cut(T[0], T[1]), b = cut(T[0], T[2]);
     out.push(T[0], a + s, b + s, a + o, T[1], T[2], a + o, T[2], b + o);
     out.push(a + 2, b + 2, b + 3, a + 2, b + 3, a + 3, a + 2, b + 3, b + 2, a + 2, a + 3, b + 3); // the gap, seen from both sides
   }
@@ -258,33 +303,46 @@ export function rigMesh(mesh, nose, face, pos, material = mesh.material) {
   g.morphAttributes.position = SHAPES.map((k) => { const o = R.shapes[k], L = new Float32Array(n * 3); for (let i = 0; i < n; i++) L.set(local(o[i * 3], o[i * 3 + 1], o[i * 3 + 2]), i * 3); return new BufferAttribute(L, 3); });
   g.morphTargetsRelative = true;
   g.setAttribute('aJaw', new BufferAttribute(R.jaw, 1)); g.setAttribute('aSide', new BufferAttribute(R.side, 1)); g.setAttribute('aInside', new BufferAttribute(R.inside, 1)); g.setAttribute('aGap', new BufferAttribute(C.gap, 1));
+  // where each point lies on the mouth: sideways (1: a corner) and off the lips' line (its height, in a mouth 0.3 wide; 0 on the cut)
+  const lip = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const x = C.pos[i * 3] - nose[0]; lip[i * 2] = (x - face.cx) / face.corner; lip[i * 2 + 1] = C.sides[i] ? 0 : (C.pos[i * 3 + 1] - nose[1] - seamAt(face, x)) / size; }
+  g.setAttribute('aLip', new BufferAttribute(lip, 2));
   mesh.updateMorphTargets();
   // the hinge in the model's own units: a point and the axis (world x)
   const P = [nose[0], R.hinge[0], R.hinge[1]], hp = [e[0] * P[0] + e[4] * P[1] + e[8] * P[2] + e[12], e[1] * P[0] + e[5] * P[1] + e[9] * P[2] + e[13], e[2] * P[0] + e[6] * P[1] + e[10] * P[2] + e[14]];
   const ax = local(1, 0, 0), al = Math.hypot(...ax);
-  const U = { uJawA: { value: 0 }, uOpen: { value: 0 } };
+  const U = { uJawA: { value: 0 }, uOpen: { value: 0 }, uSoft: { value: 1 } };
   const f = (v) => v.map((x) => x.toFixed(6)).join(', ');
   const before = material.onBeforeCompile;
   material.onBeforeCompile = (sh, r) => {
     before?.call(material, sh, r);
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aJaw, aSide, aInside, aGap; uniform float uJawA, uOpen; varying float vDrop, vInside, vGap;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aJaw, aSide, aInside, aGap; attribute vec2 aLip; uniform float uJawA, uOpen; varying float vDrop, vInside, vGap; varying vec2 vLip;')
       .replace('#include <skinning_vertex>', `{ // the jaw: turned about its hinge (face-rig.js), before the skin
   float a = uJawA * aJaw; vec3 k = vec3(${f(ax.map((x) => x / al))}), q = transformed - vec3(${f(hp)});
   transformed = vec3(${f(hp)}) + q * cos(a) + cross(k, q) * sin(a) + k * dot(k, q) * (1.0 - cos(a));
-  vDrop = aSide < 0.0 ? uOpen * aInside : 0.0; vInside = aInside; vGap = aGap; }
-#include <skinning_vertex>`);
-    // the strip between the lips (cutSeam) is the mouth's inside: dark, the upper teeth under the upper lip, in its shade
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDrop, vInside, vGap;')
+  vDrop = aSide < 0.0 ? uOpen * aInside : 0.0; vInside = aInside; vGap = aGap; vLip = aLip; }
+#include <skinning_vertex>`)
+      .replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z += aGap * 0.0004 * gl_Position.w; // the strip lies behind the lips, so its triangles never show through them');
+    // the paint is read inside each triangle only (centroid): a smoothed edge pixel reads past it else, and the border of a piece of the paint shows as a hairline
+    for (const [k, part] of [['vertexShader', 'uv_pars_vertex'], ['fragmentShader', 'uv_pars_fragment']]) sh[k] = sh[k].replace(`#include <${part}>`, ShaderChunk[part].replace('varying vec2 vMapUv', 'centroid varying vec2 vMapUv'));
+    // the strip between the lips (cutSeam) is the mouth's inside: dark, the upper teeth under the upper lip, in its shade; the lips' edges run softly into it (SOFT)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uOpen, uSoft; varying float vDrop, vInside, vGap; varying vec2 vLip;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP // a shut mouth keeps most of its painted line
+float lipNear = uSoft * mix(0.35, 1.0, smoothstep(0.0, ${f([SOFT.open * size])}, uOpen)) * (1.0 - smoothstep(1.0, 1.15, abs(vLip.x))) * (1.0 - smoothstep(${f([SOFT.from])}, ${f([SOFT.to])}, abs(vLip.y)));
+if (vGap < 0.5 && lipNear > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * texture2D(map, vMapUv, ${f([SOFT.blur])}).rgb, lipNear);
+#endif`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
 if (vGap > 0.5) { float down = vDrop; // how far under the upper lip
   float tooth = (1.0 - smoothstep(${f([FACE.teethH * size * 0.8])}, ${f([FACE.teethH * size])}, down)) * smoothstep(0.12, 0.45, vInside);
-  gl_FragColor.rgb = mix(vec3(${f(FACE.dark)}), vec3(${f(FACE.teeth)}) * (0.35 + 0.65 * smoothstep(0.0, ${f([FACE.teethH * size * 0.6])}, down)) * (0.45 + 0.55 * vInside), tooth); }`);
+  gl_FragColor.rgb = mix(vec3(${f(FACE.dark)}), vec3(${f(FACE.teeth)}) * (0.35 + 0.65 * smoothstep(0.0, ${f([FACE.teethH * size * 0.6])}, down)) * (0.45 + 0.55 * vInside), tooth); }
+else { float edge = uSoft * smoothstep(0.0, ${f([SOFT.open * size])}, uOpen) * (1.0 - smoothstep(0.9, 1.05, abs(vLip.x))) * (1.0 - smoothstep(0.0, ${f([SOFT.edge])}, abs(vLip.y)));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(${f(FACE.dark)}), edge * ${f([SOFT.dark])}); }`);
   };
   material.customProgramCacheKey = () => `face-rig-${mesh.uuid}`;
   material.needsUpdate = true;
   return {
-    ...R, marks: face, pos: C.pos, gap: C.gap, uniforms: U,
+    ...R, mesh, marks: face, pos: C.pos, gap: C.gap, uniforms: U,
     set(params = {}) {
       const w = weightsOf(params); for (let k = 0; k < w.length; k++) mesh.morphTargetInfluences[k] = w[k];
       U.uJawA.value = (params.jawOpen ?? 0) * FACE.jawAngle;
