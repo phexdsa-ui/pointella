@@ -114,7 +114,7 @@ Phex's own pictures turned into 3D with Tripo (Studio account, 2026-12-20).
 Phex asked for "nice reusable models" and a high-poly plus retopology
 workflow. What worked:
 
-0. **The picture: A-pose, a neutral face, lips slightly parted.** Phex:
+0. **The picture: A-pose, a neutral face, lips slightly parted, the face clear.** Phex:
    "curious for easier animations. should i render future models with mouth
    open?", then "yes extend the workflow please". A new character's picture
    (made on the Tripo website with the character's first picture as the
@@ -124,7 +124,21 @@ workflow. What worked:
    Tripo then builds the upper and lower lip as separate edges with a little
    dark between them, so the talking jaw opens them without tearing and they
    still look shut at rest. Not wide open: hard to close, the lips stretch and
-   the face looks surprised. The prompt to start from is
+   the face looks surprised. Phex then asked "anything else which should be
+   normalised in the face for better useability?" and said yes to these:
+   - eyes open, looking straight ahead, lids relaxed, irises clearly
+     visible (so the engine can blink and look round);
+   - brows relaxed and level (the moods raise or frown them);
+   - the head straight and level, facing the camera;
+   - even, flat light on the face, no strong shadows or highlights baked in
+     (our light and highlight dots go on top);
+   - hair clear of the face: nothing over the eyes, mouth or ears (the jaw
+     and lids would drag it along);
+   - nothing in front of the mouth or chin (no mask, scarf, collar or hand);
+   - a clear neck and jaw line, the collar a little below the chin, so the
+     jaw opens without pulling the gear.
+
+   The prompt to start from is
    `src/chars/cast/models/new-character-prompt.txt`; the one used goes in the
    character's `source/prompt.txt`. The warrior, the mechanic and the
    green-haired man were made with closed lips, before this step.
