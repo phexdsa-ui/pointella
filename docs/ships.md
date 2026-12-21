@@ -33,6 +33,16 @@ ship scaled to fit the narrower side of the screen, a key light, a blue rim
 light and a soft sky light; the highlights in the face's blue, only the edges
 (the model's own glowing rings stay in its texture).
 
+**Play all** (Phex: "now a ships tour"): a pill at the bottom, or `?tour=1`.
+Each ship in the list's order flies in from the side, stands for 8 seconds
+(`?tourSecs=`; the times are choices made while building) turning and firing
+its weapon ahead (Phex: "moving them out and the next in. with effects playing
+while they stand?": a battle against a mark far off its nose that never fires
+back and is never drawn), and flies out the other side; then the next, round
+and round, the next one loading while this one stands. Its name is big in
+Bungee with its fleet under it (Terran, Alien, Dice: the entry's `set`). It turns Turn on and Battle off; tapping Play all
+again, Turn, Highlights, Battle or a name stops it.
+
 ## Team colours
 
 Phex: "colors of the team shall be on the ships yes. maybe a ships own color +
