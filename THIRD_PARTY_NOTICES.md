@@ -17,6 +17,15 @@ Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
 Copyright for MediaPipe: Google LLC. Demucs: Meta Platforms, Inc.
 MIT License: https://opensource.org/license/mit
 
+## Voices
+
+The characters' voices (`src/chars/voices/`, docs/voices.md) are spoken by a speech model
+ahead of time; the files are its output. Nothing of the model is in the repo or the app.
+
+| What | Version | From | License |
+| --- | --- | --- | --- |
+| Kokoro-82M, by hexgrad (model and voices) | v1.0 | huggingface.co/hexgrad/Kokoro-82M (ONNX: github.com/thewh1teagle/kokoro-onnx) | Apache-2.0 |
+
 ## 3D models
 
 The characters (`src/chars/`, docs/characters.md) are made from these
