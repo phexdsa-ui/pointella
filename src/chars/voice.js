@@ -30,6 +30,7 @@ export const VOICES = {
   'punk-man': { name: 'Spike', desc: 'Male, about 22, a punk. Raspy tenor, fast and cheeky, London street accent.' },
   'punk-woman': { name: 'Nyx', desc: 'Female, about 22, a punk. Sharp, bright, edgy voice, quick and sarcastic, American accent.' },
   'femme-fatale': { name: 'Vesper', desc: 'Female, about 35, a femme fatale. Low, sultry, smooth contralto, slow and velvety, with a slight French accent.' },
+  delinda: { name: 'Delinda', desc: 'Female, about 30, Delinda Sheridan, a starship officer. Warm, clear mezzo-soprano, calm, poised and composed, gently confident, soft neutral accent.' },
   'polar-bear': { name: 'Bärchen', desc: 'Male, a huge polar-bear man. Extremely deep, booming bass voice, growly and rumbling like a bear, slow and warm, with a slight German accent.' },
 };
 

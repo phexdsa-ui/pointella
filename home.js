@@ -154,6 +154,7 @@ export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-21', text: 'A new character: Delinda Sheridan, textured, with a face that talks.', page: 'games/rigged.html?who=delinda' },
   { date: '2026-12-21', title: 'A tidier Pointella', pic: 'thumbs/tidier.jpg', text: 'Resources first, news as cards, and game tabs with icons. In the ships and characters pages no button lies on another any more.', page: 'games/ships.html?ship=alien-dart' },
   { date: '2026-12-21', title: 'An opening for the chill galaxy', pic: 'thumbs/opening.jpg', text: 'The first time you go chill, the cast shows you the galaxy, your home system and the pirates, in live 3D.', page: 'games/lms.html?chill' },
   { date: '2026-12-21', title: 'The cast has voices', pic: 'thumbs/talk.jpg', text: 'Every line is spoken in the character\'s own voice and mood, with smoother faces and mouth shapes for each sound.', page: 'games/talk.html?view=textured&talk=1' },
