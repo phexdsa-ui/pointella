@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Story scene · Pointella</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<style>
+/* A story mode scene, first draft (docs/story-scene.md): wide screen (16:9), a person framed at the bottom
+   left and one at the bottom right, what they say in a chat log between them that scrolls, ships flying
+   past behind. Phex: "make it wide screen (landscape) and the inbetween needs to be scrollable text.
+   bubbles aint suited for this. more like the chat interface". */
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text, Fredoka, system-ui, sans-serif); }
+body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+/* the stage: 16:9, as big as the screen allows; everything of the scene is inside it */
+#stage { position: relative; width: min(100vw, 100vh * 16 / 9); aspect-ratio: 16 / 9; overflow: hidden; container-type: size; flex: none;
+  background: radial-gradient(120% 70% at 30% 20%, rgba(60,110,230,.22), transparent 60%), radial-gradient(80% 60% at 85% 75%, rgba(160,80,220,.16), transparent 70%), #04050b; }
+#space { position: absolute; inset: 0; width: 100%; height: 100%; }
+#turn { display: none; }
+@media (orientation: portrait) { #turn { display: inline-flex; } } /* an upright phone: the scene is a strip, a hint to turn it */
+#top { position: absolute; top: 3cqh; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 10px; z-index: 3; }
+#top .pt-tag { margin-right: 4px; }
+#top .pt-btn { height: clamp(30px, 10cqh, 44px); padding: 0 clamp(12px, 3cqw, 24px); font-size: clamp(12px, 4cqh, 16px); }
+#load { position: absolute; top: 30%; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; z-index: 3; pointer-events: none; }
+#load[hidden] { display: none; }
+#steps { display: flex; gap: 8px; }
+#steps i { width: 10px; height: 10px; border-radius: 50%; background: var(--night-600); transition: background .2s, box-shadow .2s; }
+#steps i.on { background: var(--dot); box-shadow: var(--glow-dot); }
+#msg { text-align: center; opacity: .8; padding: 0 16px; }
+#msg.bad { color: var(--mood-coral); opacity: 1; }
+
+/* the bottom strip: frame, chat log, frame */
+#talk { --fh: 40cqh; position: absolute; left: 2cqh; right: 2cqh; bottom: 3cqh; height: var(--fh);
+  display: grid; grid-template-columns: calc(var(--fh) * 3 / 4) 1fr calc(var(--fh) * 3 / 4); gap: 2cqh; z-index: 2; }
+.frame { position: relative; height: 100%; box-sizing: border-box; border-radius: clamp(10px, 5cqh, 24px); overflow: hidden;
+  border: 1.5px solid var(--rim-strong); background: radial-gradient(90% 70% at 50% 35%, var(--night-600), var(--night-800) 70%); box-shadow: var(--lift); transition: border-color .25s, box-shadow .25s; }
+.frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.frame .name { position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); white-space: nowrap; max-width: 86%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; padding: 2px 8px; border-radius: var(--radius-round);
+  background: rgba(5,7,15,.8); border: 1px solid var(--rim); font: 500 clamp(9px, 3.2cqh, 13px)/1.2 var(--font-text); color: var(--ink-muted); }
+.frame.talking .name { color: var(--ink); }
+/* the chat log: the game's chat panel (games/lms/hud.css #chat), lines with the speaker's dot and name, the newest at the
+   bottom; it scrolls, and follows the newest line unless scrolled up */
+/* Phex: "no dots. just colorize the backgound in the speakers color. same do with their frame. text shall not have
+   an intendation. and the text box a bit less high than the character frames" */
+#log { min-width: 0; height: 80%; align-self: end; box-sizing: border-box; overflow-y: auto; touch-action: pan-y; padding: 1.2cqh; border-radius: clamp(10px, 5cqh, 18px);
+  background: rgba(10, 14, 31, .92); border: 1px solid var(--rim); box-shadow: var(--lift); display: flex; flex-direction: column; gap: .8cqh; scrollbar-width: thin; scrollbar-color: var(--rim) transparent; }
+#log > div { padding: .8cqh 1.6cqh; border-radius: clamp(6px, 3cqh, 12px); background: rgb(var(--side) / .16); font-size: clamp(11px, 4.2cqh, 18px); line-height: 1.3; overflow-wrap: anywhere; opacity: .62; }
+#log > div:first-child { margin-top: auto; } /* few lines sit at the bottom, by the newest */
+#log > div.new { opacity: 1; background: rgb(var(--side) / .26); }
+#log b { font-weight: 600; margin-right: .4em; color: rgb(var(--side)); }
+.side-left { --side: 79 209 255; } .side-right { --side: 255 209 102; } /* the speakers' colours: mood sky, mood amber */
+.frame.side-left, .frame.side-right { background: radial-gradient(90% 70% at 50% 35%, rgb(var(--side) / .22), rgb(var(--side) / .06) 70%), var(--night-800); border-color: rgb(var(--side) / .45); }
+.frame.talking { border-color: rgb(var(--side)); box-shadow: 0 0 18px rgb(var(--side) / .5), var(--lift); }
+.frame.talking .name { border-color: rgb(var(--side)); }
+#log .typing::after { content: ''; display: inline-block; width: .4em; height: .4em; margin-left: 3px; border-radius: 50%; background: rgb(var(--side)); animation: blink 0.9s infinite; }
+@keyframes blink { 50% { opacity: .2; } }
+</style>
+</head>
+<body>
+<div id="stage">
+<canvas id="space"></canvas>
+<div id="top">
+  <span class="pt-tag">STORY · DRAFT</span>
+  <button id="new" class="pt-btn">New scene</button>
+  <button id="auto" class="pt-btn primary" aria-pressed="true">Auto</button>
+</div>
+<div id="load"><div id="steps"></div><div id="msg">Loading…</div></div>
+<div id="talk">
+  <div class="frame side-left" id="left"><canvas></canvas><span class="name"></span></div>
+  <div id="log" aria-live="polite"></div>
+  <div class="frame side-right" id="right"><canvas></canvas><span class="name"></span></div>
+</div>
+</div>
+<div id="turn" class="pt-toast"><span class="pt-mood" style="color: var(--mood-sky)"></span>Turn the phone for the wide scene</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// The story scene draft: a scene from src/story/scene.js drawn with the rigged characters
+// (src/chars/cast/build-rigged.js) in the two frames and the ships (src/ships/load-ship.js) behind.
+// ?seed=<n>&left=<id>&right=<id>&ships=<n>&n=<dot density>; tests read window.__scene.
+import * as THREE from 'three';
+import { makeScene } from '../src/story/scene.js';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+import { SHIPS } from '../src/ships/ships.js';
+import { buildRigged } from '../src/chars/cast/build-rigged.js';
+import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
+import { STILL } from '../src/chars/render.js';
+import { createView } from '../src/chars/character.js';
+import { dotsMaterial, loadShip } from '../src/ships/load-ship.js';
+
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
+const TYPE = 38; // letters a second
+const state = window.__scene = { jawByLine: [], skyBottom: 0.55, scene: null, ready: false, error: null, steps: [], line: -1, shown: 0, typing: false, auto: true, frames: 0, flights: [], people: {} };
+
+// ---- loading, as a row of dots
+const N = 12;
+for (let i = 0; i < N; i++) $('steps').append(document.createElement('i'));
+async function step(at, text) {
+  state.steps.push(text);
+  [...$('steps').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * N)));
+  $('msg').textContent = text;
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+}
+const part = (a, b) => (at, text) => step(a + (b - a) * at, text); // one loading job's share of the row
+
+// ---- the ships behind: three.js on the whole screen, the camera looking down -z
+const LEN = 10, FOV = 40;
+const renderer = new THREE.WebGLRenderer({ canvas: $('space'), antialias: true, alpha: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const space = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 600);
+space.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1020, 1.1));
+const key = new THREE.DirectionalLight(0xfff2e0, 2.2); key.position.set(-4, 6, 8); space.add(key);
+const rim = new THREE.DirectionalLight(0x6f9bff, 1.6); rim.position.set(6, 2, -8); space.add(rim);
+const DOTS = dotsMaterial(4);
+{ // far stars
+  const p = [], r = Math.random; for (let i = 0; i < 1500; i++) p.push((r() - 0.5) * 900, (r() - 0.5) * 600, -300 - r() * 200);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  space.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0x9fb8ff, size: 1.3, sizeAttenuation: false, transparent: true, opacity: 0.7 })));
+}
+const loaded = {}; // ship id -> loadShip result, kept between scenes
+let flights = []; // { f, pivot, body, x }
+
+let skyBottom = 0.55; // where the frames start, as a part of the stage's height (size() measures it)
+const depthOf = (f) => 24 + f.depth * 56;
+const halfW = (z) => z * Math.tan(FOV * Math.PI / 360) * camera.aspect;
+function placeFlight(fl, t) {
+  const { f } = fl, z = depthOf(f), X = halfW(z) + LEN, way = 2 * X, v = 5 + f.speed * 9;
+  const along = ((f.at * way + v * t) % way + way) % way;
+  fl.x = f.dir * (along - X);
+  const top = 0.18 + f.height * (skyBottom - 0.26); // a band of the sky between the top bar and the frames (0 = the top of the stage)
+  const y = (1 - 2 * top) * z * Math.tan(FOV * Math.PI / 360);
+  fl.pivot.position.set(fl.x, y, -z);
+  fl.body.rotation.z = -f.dir * (0.18 * f.bank + 0.05 * Math.sin(t * 0.7 + f.at * 9));
+  fl.seen = Math.abs(fl.x) < halfW(z) + LEN / 2;
+  fl.sy = (1 - fl.pivot.position.clone().project(camera).y) / 2; // where it is on screen, 0 = top (tests)
+}
+
+// ---- the two people, each in its own frame with its own WebGL2 canvas
+const people = { left: null, right: null };
+function frameOf(side) {
+  const el = $(side), canvas = el.querySelector('canvas');
+  return { el, canvas, gl: canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false }) };
+}
+const frames = { left: frameOf('left'), right: frameOf('right') };
+
+// ---- the talk
+let typedAt = 0, nextAt = Infinity, playT0 = performance.now();
+let lineEl = null; // the newest line in the log
+function showLine(i) {
+  const S = state.scene; if (!S) return;
+  if (i >= S.lines.length) { i = 0; $('log').replaceChildren(); } // from the top again, with an empty log
+  state.line = i; state.shown = 0; state.typing = true; typedAt = performance.now(); nextAt = Infinity;
+  const L = S.lines[i], log = $('log');
+  const follow = log.scrollTop + log.clientHeight >= log.scrollHeight - 8; // at the bottom: stay there
+  lineEl?.classList.remove('new');
+  lineEl = document.createElement('div'); lineEl.className = `new side-${L.side}`;
+  const who = document.createElement('b'); who.textContent = RIGGED[S[L.side]].title;
+  const text = document.createElement('span'); text.className = 'text typing';
+  lineEl.append(who, text); log.append(lineEl);
+  if (follow) log.scrollTop = log.scrollHeight;
+  for (const s of ['left', 'right']) $(s).classList.toggle('talking', s === L.side);
+  for (const s of ['left', 'right']) if (state.people[s]) state.people[s].jawMax = 0;
+}
+function next() { // a tap: finish the line, or the next one
+  if (!state.ready) return;
+  if (state.typing) { state.shown = state.scene.lines[state.line].text.length; return; }
+  showLine(state.line + 1);
+}
+$('log').addEventListener('click', next);
+$('left').addEventListener('click', next); $('right').addEventListener('click', next);
+$('space').addEventListener('click', next);
+$('auto').onclick = () => { state.auto = !state.auto; $('auto').classList.toggle('primary', state.auto); $('auto').setAttribute('aria-pressed', state.auto); if (state.auto && !state.typing) nextAt = performance.now() + 1500; };
+$('new').onclick = () => play({ seed: 1 + Math.floor(Math.random() * 1e6) });
+
+// ---- a scene: load what it needs (kept when already there), then play it
+let playing = 0;
+async function play(opts) {
+  const my = ++playing;
+  const S = makeScene({ cast: Object.keys(RIGGED), ships: Object.keys(SHIPS), ...opts });
+  Object.assign(state, { scene: S, ready: false, error: null, steps: [], line: -1, typing: false, jawByLine: [] });
+  $('load').hidden = false; $('msg').classList.remove('bad'); $('log').replaceChildren(); lineEl = null;
+  for (const s of ['left', 'right']) { $(s).classList.remove('talking'); $(s).querySelector('.name').textContent = RIGGED[S[s]].title; }
+  try {
+    const need = [...new Set(S.ships.map((f) => f.ship))].filter((id) => !loaded[id]);
+    for (const id of need) loaded[id] = await loadShip(id, DOTS, { step: part(0, 0.2), len: LEN });
+    if (my !== playing) return;
+    for (const fl of flights) space.remove(fl.pivot);
+    flights = S.ships.map((f) => {
+      const body = loaded[f.ship].root.clone(), pivot = new THREE.Group();
+      pivot.add(body); pivot.rotation.y = f.dir * (Math.PI / 2 - 0.32); // across the screen, the nose a little towards us
+      space.add(pivot);
+      return { f, pivot, body, x: 0, seen: false };
+    });
+    state.flights = flights;
+    const sides = ['left', 'right'];
+    for (const [k, side] of sides.entries()) {
+      const who = S[side];
+      if (people[side]?.who === who) { state.people[side].frames = 0; continue; }
+      people[side] = null;
+      const c = await buildRigged(frames[side].gl, who, { step: part(0.2 + 0.4 * k, 0.6 + 0.4 * k), density: +(q.get('n') || 140), jaw: true });
+      if (my !== playing) return;
+      c.who = who;
+      c.view = createView({ nose: c.nose, yaw: side === 'left' ? -0.55 : 0.55, camera: { target: [0, -0.25, -0.2], pitch: 0.04, dist: 4.6 } });
+      people[side] = c;
+      state.people[side] = { who, count: c.dots.count, frames: 0, jaw: 0, jawDots: c.dots.rig.filter((x, i) => i % 4 === 0 && x > 0).length, view: c.view };
+    }
+    await step(1, 'Ready');
+    if (my !== playing) return;
+    $('load').hidden = true; state.ready = true; playT0 = performance.now();
+    showLine(0);
+  } catch (e) {
+    state.error = String(e?.message ?? e);
+    $('msg').textContent = `Could not load the scene: ${state.error}. Tap New scene to try again.`; $('msg').classList.add('bad');
+  }
+}
+
+// ---- drawing
+function size() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const st = $('stage').getBoundingClientRect(), w = Math.max(1, st.width), h = Math.max(1, st.height);
+  renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix(); DOTS.uniforms.uScale.value = h * dpr;
+  skyBottom = state.skyBottom = ($('left').getBoundingClientRect().top - st.top) / h;
+}
+addEventListener('resize', size); new ResizeObserver(size).observe($('stage')); size();
+const mouth = (t) => Math.max(0, Math.sin(t * 15) * 0.5 + 0.5) * (0.55 + 0.45 * Math.sin(t * 3.7)) ; // open and close while the words come
+(function frame(now) {
+  requestAnimationFrame(frame);
+  const t = (now - playT0) / 1000;
+  for (const fl of flights) placeFlight(fl, t);
+  DOTS.uniforms.uTime.value = now / 1000;
+  renderer.render(space, camera);
+  if (!state.ready) return;
+  state.frames++;
+  // the words come letter by letter
+  const L = state.scene.lines[state.line];
+  if (state.typing) {
+    state.shown = Math.max(state.shown, Math.min(L.text.length, Math.floor((now - typedAt) / 1000 * TYPE)));
+    const text = lineEl.querySelector('.text'), log = $('log'), follow = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
+    text.textContent = L.text.slice(0, state.shown);
+    if (state.shown >= L.text.length) { state.typing = false; text.classList.remove('typing'); nextAt = now + 1800; }
+    if (follow) log.scrollTop = log.scrollHeight;
+  } else if (state.auto && now > nextAt) showLine(state.line + 1);
+  // the people: an idle sway, the one talking nods a little and moves the jaw
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  for (const side of ['left', 'right']) {
+    const c = people[side], F = frames[side]; if (!c) continue;
+    const talking = side === L.side && state.typing;
+    const turns = MOVES.idle(t + (side === 'left' ? 0 : 2.3));
+    if (talking) turns.Head = [...turns.Head, [1, 0, 0, 0.04 * Math.sin(t * 5)]];
+    poseBones(c.rest, turns);
+    skinDots(c.mesh, c.bound, c.dots.pos, c.dots.dir);
+    c.draw.update(c.dots.pos, c.dots.dir);
+    const w = Math.round(F.canvas.clientWidth * dpr), h = Math.round(F.canvas.clientHeight * dpr);
+    if (F.canvas.width !== w || F.canvas.height !== h) { F.canvas.width = w; F.canvas.height = h; }
+    c.view.update(w, h);
+    const jaw = talking ? mouth(t) : 0;
+    c.draw(c.view, { ...STILL, jaw }, t);
+    const P = state.people[side]; P.frames++; P.jaw = jaw; P.jawMax = Math.max(P.jawMax ?? 0, jaw);
+    const J = state.jawByLine[state.line] ??= { left: 0, right: 0 }; J[side] = Math.max(J[side], jaw); // per line, for tests
+  }
+})(performance.now());
+
+const num = (k) => (q.has(k) ? +q.get(k) : undefined);
+play({ seed: num('seed') ?? 1, left: q.get('left') in RIGGED ? q.get('left') : undefined, right: q.get('right') in RIGGED ? q.get('right') : undefined, count: num('ships') });
+</script>
+</body>
+</html>

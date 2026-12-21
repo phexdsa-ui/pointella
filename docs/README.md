@@ -13,6 +13,8 @@ request keeps these true and extends them: what to update is listed in
 | [start-page.md](start-page.md) | The start page: what sits where, the tagline, Run and its states. |
 | [faces.md](faces.md) | The built-in faces (Neutral, Male, Female, Rugged, Fierce, Elder, Mine): what each is, the look held on top. |
 | [characters.md](characters.md) | Characters in dots: the 3D heroine, her strong lines, how she blinks, talks and takes moods, how a character is baked; models made with Tripo, the rigged characters page and the resource tests. |
+| [story-scene.md](story-scene.md) | Story mode: draft of the scene generator (two framed people bottom left and right, their talk between them, ships flying behind). |
+| [ships.md](ships.md) | Ships: textured models from Phex's pictures with glowing dot highlights on top; how a ship is made from a view sheet. |
 | [ui-patterns.md](ui-patterns.md) | How the controls are built (tokens, markup, CSS, `create...()` modules, tests) and the shapes to pick from (disc, arc, ring round a spot, pill, panel, tab, key); how to add a HUD part. Read before adding a control. |
 | [rings.md](rings.md) | The ring menus: floater ring, singer ring, center rings (tap / hold the middle), dice rings. |
 | [playfield.md](playfield.md) | The dot-field ground under the dice table and the mini-games. |
@@ -33,6 +35,7 @@ request keeps these true and extends them: what to update is listed in
 | [lms/performance.md](lms/performance.md) | Running 400 motherships smoothly: what was measured, what was fixed, what comes next. |
 | [lms/online-server.md](lms/online-server.md) | The multiplayer server plan: architecture, protocol, hosting, milestones. |
 | [lms-render.md](lms-render.md) | Last Man Standing: live and newest, how to release, the Render server. |
+| [lms-vps.md](lms-vps.md) | Last Man Standing: the players' game server on OVH: setup, deploys on every release, what it measured. |
 | [fresh-files.md](fresh-files.md) | The site always loads one build's files: the deploy stamps every code URL with the build, the start screens say Old files · reload. |
 | [app-updates.md](app-updates.md) | How every APK checks for, shows and installs its update, and restarts after it. |
 | [mocks/README.md](mocks/README.md) | The mock-ups Phex picked from, by subject. |

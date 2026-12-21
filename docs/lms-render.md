@@ -7,7 +7,7 @@ nothing for them.
 
 | | From | Where |
 | --- | --- | --- |
-| Server | `live` | `pointella-lms` on Render (`render.yaml`) |
+| Server | `live` | the OVH server ([lms-vps.md](lms-vps.md)); `pointella-lms` on Render as the fallback (`render.yaml`) |
 | Game page | `live` | `https://phexdsa-ui.github.io/pointella/lms/`; the old link, `games/lms.html`, sends players there |
 | App | `live` | release `lms` (`pointella-lms.apk`) |
 | Dev server | `main` | `pointella-lms-dev` on Render, with its own page: `https://pointella-lms-dev.onrender.com/`, marked DEV |

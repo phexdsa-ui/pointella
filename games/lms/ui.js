@@ -1648,7 +1648,7 @@ fsDoc.addEventListener('fullscreenchange', showFull);
 showFull();
 
 // ---------- online (net.js, server/lms) ----------
-const SERVER_URL = 'wss://pointella-lms.onrender.com/lms';   // Render's free plan: asleep after 15 minutes with nobody on, then about a minute to wake
+const SERVER_URL = 'wss://158-69-0-205.sslip.io/lms';   // the OVH server (docs/lms-vps.md); Render's pointella-lms is the fallback
 const DEV_URL = 'wss://pointella-lms-dev.onrender.com/lms';
 // the galaxy's server: main's preview page (on the site, not the released /lms/) plays on the dev server with main's
 // code; the released game and the app on the live server, which runs the same code as they do (choice)
