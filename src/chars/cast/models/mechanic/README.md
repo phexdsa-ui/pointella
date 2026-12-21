@@ -24,3 +24,7 @@ A hangar mechanic in a blue and charcoal work suit.
 3. Face lines measured on a front render of the high poly's head.
 
 About 95 to 105 credits (2026-12-21).
+
+Her lips are closed in the picture, so the talking jaw tears them a little.
+New characters are made with the lips slightly parted
+(`../new-character-prompt.txt`, docs/characters.md, step 0).
