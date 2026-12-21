@@ -84,8 +84,8 @@ check('the promo picture of the new assets is the first card, marked "New today"
 const promoImg = promoPic?.querySelector('img');
 if (promoImg) promoImg.loading = 'eager';
 await until(() => promoImg?.complete && promoImg.naturalWidth > 0, 8000);
-check('... it shows the picture whole, at its own 4:5 shape', !!promoImg && promoImg.naturalWidth > 0
-  && Math.abs(promoImg.getBoundingClientRect().height / promoImg.getBoundingClientRect().width - 1.25) < 0.02,
+check('... it shows the picture whole, at its own 9:16 shape', !!promoImg && promoImg.naturalWidth > 0
+  && Math.abs(promoImg.getBoundingClientRect().height / promoImg.getBoundingClientRect().width - 16 / 9) < 0.02,
   `${promoImg?.getBoundingClientRect().width} x ${promoImg?.getBoundingClientRect().height}`);
 check('... a tap opens the full-size picture in its own tab', promoPic?.getAttribute('href') === 'media/promo/new-assets.jpg' && promoPic.target === '_blank'
   && promoPic.querySelector('.btn').textContent === 'See it big');
