@@ -20,6 +20,8 @@
     - far out a battle leaves the ground still (its ripples cost a big map 40%
       of a frame), close in it ripples it
     - ?fps shows a frame meter (fps.js): fps, ms a part, the GPU dots
+    - a Rift Breach anchor (struct-art.js) goes dot by dot to the GPU, glowing,
+      no picture; on plain 2D it stays a kept picture
   How fast it is on a phone: for Phex to see (headless has no real GPU).
 -->
 <style>
@@ -31,6 +33,8 @@
 <script type="module">
 import { createChecks, wait, until, tap, safeCapture } from './test-touch.js';
 import { glDots, parseColour } from '../games/lms/gl-dots.js';
+import { drawStructPic } from '../games/lms/struct-art.js';
+import { riftModel } from '../games/lms/rift-art.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -73,6 +77,20 @@ try {
   const moved = px(140, 50), half = moved[0], back = px(20, 20);
   check('the transform moves and scales a dot, globalAlpha makes it see-through', n === 2 && px(140, 59)[0] > 50 && half > 110 && half < 150, `${n} dots, ${moved}`);
   check('restore puts fillStyle and see-through back (the dot after it: blue as before, solid)', back[0] < 12 && back[2] > 240 && ctx.globalAlpha === 1 && ctx.fillStyle === '#0000ff', `${back} ${ctx.fillStyle}`);
+
+  section('models (struct-art.js) on the GPU');
+  {
+    const real2 = c2.getContext('2d'); let pics = 0; const di = real2.drawImage.bind(real2); real2.drawImage = (...a) => { pics++; return di(...a); };
+    const m = riftModel('rb-anchor-2');
+    n = frame(() => drawStructPic(ctx, m, 'test-anchor', 50, 0, 100, 1.5, { pitch: 0.5, step: 2 }));
+    check('an anchor drawn on the stand-in: every 2nd of its dots on the GPU, no picture on 2D', n > m.n / 2 * 0.8 && pics === 0 && ink() === 0, `${n} dots of ${m.n}, ${pics} pictures`);
+    const lit = px(100, 50);
+    check('…glowing where it stands (added on, so the night shows through between its dots)', lit[0] + lit[1] + lit[2] > 60, String(lit));
+    const plain = document.createElement('canvas'); plain.width = plain.height = 100; const pg = plain.getContext('2d'); let pics2 = 0; const di2 = pg.drawImage.bind(pg); pg.drawImage = (...a) => { pics2++; return di2(...a); };
+    drawStructPic(pg, m, 'test-anchor', 0, 0, 100, 1.5, { pitch: 0.5, step: 2 });
+    check('on a plain 2D canvas it is still one kept picture (drawImage)', pics2 === 1, String(pics2));
+    delete real2.drawImage;
+  }
 
   section('the page');
   const fr = document.createElement('iframe'); fr.style.width = '412px'; fr.style.height = '780px';
