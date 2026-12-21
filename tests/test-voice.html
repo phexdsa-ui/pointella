@@ -5,7 +5,8 @@
 <title>Pointella: voices test</title>
 <!--
   The characters' real voices (docs/voices.md; src/chars/voice.js, src/chars/voices/): every line they can say
-  (src/chars/voices/lines.js) spoken once by Kokoro in each character's own voice and kept as a small file.
+  (src/chars/voices/lines.js) spoken once by Qwen3-TTS in each character's own voice and the line's mood (one acted take a
+  mood, Phex: "3") and kept as a small file.
   Phex: "real voices. are there free ones?". Checks: the line keys, the loudness and how much is said; every rigged
   character has a voice of its own, every line a file for each, and the files are there and are speech; the talker
   opens the jaw with the voice's loudness and rests in its pauses; then the story scene (games/scene.html) and the
@@ -27,7 +28,8 @@ import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
 import { VOICES, FPS, QUIET, lineKey, hasVoice, voiceUrl, envelopeOf, spokenOf } from '../src/chars/voice.js';
 import { VOICED } from '../src/chars/voices/index.js';
 import { spokenLines } from '../src/chars/voices/lines.js';
-import { createTalker, TALK_LINES } from '../src/chars/talk.js';
+import { createTalker, TALK_LINES, moodOf } from '../src/chars/talk.js';
+const MOODS = ['neutral', 'joy', 'sadness', 'anger', 'surprise', 'fear'];
 import { RIGGED } from '../src/chars/cast/rigged.js';
 import { MONSTERS, MONSTER_IDS } from '../games/lms/rules.js';
 const t = createChecks(document.getElementById('out'));
@@ -66,12 +68,20 @@ try {
   check('the pause adds nothing (the words wait in it), the speech adds as it goes', Math.abs(sa(1.05) - sa(1.35)) < 0.01 && Math.abs(sa(1.05) - 0.5 / 1.1) < 0.05, `${sa(1.05).toFixed(2)} ${sa(1.35).toFixed(2)}`);
 
   section('a voice for everyone, a file for every line');
+  const lines = spokenLines({ bosses: MONSTER_IDS.map((id) => MONSTERS[id].name) });
   const ids = Object.keys(RIGGED);
   check('every rigged character has a voice (src/chars/voice.js VOICES)', ids.every((id) => VOICES[id]), ids.filter((id) => !VOICES[id]).join(', '));
-  const kinds = Object.values(VOICES).map((v) => v.voice);
-  check('each one its own (no two share a voice)', new Set(kinds).size === kinds.length, kinds.join(' '));
-  check('Bärchen\'s voice ready before he comes', VOICES['polar-bear']?.name === 'Bärchen');
-  const lines = spokenLines({ bosses: MONSTER_IDS.map((id) => MONSTERS[id].name) });
+  const kinds = Object.values(VOICES).map((v) => v.desc);
+  check('each one its own (no two described alike)', new Set(kinds).size === kinds.length && kinds.every((d) => d.length > 40));
+  check('Bärchen deep and growly (Phex: "got no deep bearish voice")', /deep/i.test(VOICES['polar-bear'].desc) && /growl/i.test(VOICES['polar-bear'].desc));
+  { // one acted take a mood a character, kept so new lines sound the same
+    const bad = [];
+    await Promise.all(Object.keys(VOICES).flatMap((id) => MOODS.map(async (m) => { const r = await fetch(`../src/chars/voices/${id}/takes/${m}.ogg`, { method: 'HEAD' }).catch(() => null); if (!r?.ok) bad.push(`${id}/${m}`); })));
+    check(`a take for each of the ${MOODS.length} moods, for every character`, !bad.length, bad.join(' '));
+  }
+  check('the lines\' moods given by hand, numbers and boss names too', moodOf('Make us.') === 'anger' && moodOf('5 ships against that? Bold.') === 'joy' && moodOf('The Kraken is awake. All ships, form up on me.') === 'anger' && moodOf('We lost a frigate!') === 'sadness' && moodOf('There they are. Hold the line.') === 'neutral');
+  check('every mood has lines (the voices act)', MOODS.every((m) => lines.some((x) => moodOf(x) === m)), MOODS.map((m) => `${m} ${lines.filter((x) => moodOf(x) === m).length}`).join(', '));
+  check('Bärchen\'s voice ready', VOICES['polar-bear']?.name === 'Bärchen');
   check('the lines: every scene\'s talk with its ship counts and bosses, the talking frame\'s', lines.length > 100 && TALK_LINES.every((x) => lines.includes(x)) && lines.some((x) => x.includes(MONSTERS[MONSTER_IDS[0]].name)) && !lines.some((x) => /[{}]/.test(x)), lines.length);
   for (const id of Object.keys(VOICES)) {
     const miss = lines.filter((x) => !hasVoice(id, x)), extra = (VOICED[id] ?? '').split(' ').filter((k) => k && !lines.some((x) => lineKey(x) === k));
