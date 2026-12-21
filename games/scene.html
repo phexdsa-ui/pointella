@@ -99,6 +99,7 @@ import { buildRigged } from '../src/chars/cast/build-rigged.js';
 import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
 import { STILL } from '../src/chars/render.js';
 import { createView } from '../src/chars/character.js';
+import { talkJaw, talkTurns } from '../src/chars/talk.js';
 import { dotsMaterial, loadShip, teamShip } from '../src/ships/load-ship.js';
 import { SHIP_TEAMS } from '../src/ships/ships.js';
 import { createVault } from '../src/story/vault.js';
@@ -423,7 +424,6 @@ function size() {
   skyBottom = state.skyBottom = ($('left').getBoundingClientRect().top - st.top) / h;
 }
 addEventListener('resize', size); new ResizeObserver(size).observe($('stage')); size();
-const mouth = (t) => Math.max(0, Math.sin(t * 15) * 0.5 + 0.5) * (0.55 + 0.45 * Math.sin(t * 3.7)) ; // open and close while the words come
 (function frame(now) {
   requestAnimationFrame(frame);
   const t = (now - playT0) / 1000, dt = Math.min(0.1, (now - (frame.last ?? now)) / 1000) * (+q.get('speed') || 1); frame.last = now;
@@ -451,14 +451,14 @@ const mouth = (t) => Math.max(0, Math.sin(t * 15) * 0.5 + 0.5) * (0.55 + 0.45 * 
     const c = people[side], F = frames[side]; if (!c) continue;
     const talking = side === L.side && state.typing;
     const turns = MOVES.idle(t + (side === 'left' ? 0 : 2.3));
-    if (talking) turns.Head = [...turns.Head, [1, 0, 0, 0.04 * Math.sin(t * 5)]];
+    if (talking) talkTurns(turns, t); // what moves while talking: src/chars/talk.js (the talking frame page, games/talk.html, shows it)
     poseBones(c.rest, turns);
     skinDots(c.mesh, c.bound, c.dots.pos, c.dots.dir);
     c.draw.update(c.dots.pos, c.dots.dir);
     const w = Math.round(F.canvas.clientWidth * dpr), h = Math.round(F.canvas.clientHeight * dpr);
     if (F.canvas.width !== w || F.canvas.height !== h) { F.canvas.width = w; F.canvas.height = h; }
     c.view.update(w, h);
-    const jaw = talking ? mouth(t) : 0;
+    const jaw = talking ? talkJaw(t) : 0;
     c.draw(c.view, { ...STILL, jaw }, t);
     const P = state.people[side]; P.frames++; P.jaw = jaw; P.jawMax = Math.max(P.jawMax ?? 0, jaw);
     const J = state.jawByLine[state.line] ??= { left: 0, right: 0 }; J[side] = Math.max(J[side], jaw); // per line, for tests

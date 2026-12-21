@@ -136,6 +136,7 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-21', text: 'Talking frame: a story scene frame on its own, as dots or as the plain model, to see what moves while a character talks. The jaw now opens the lower lip and leaves the neck and collar still.', page: 'games/talk.html' },
   { date: '2026-12-21', text: 'Ship battles in the core boss style: crisp dot lines, a D20 shield whose plates swing out, orbit rings, a white core when a ship goes.', page: 'games/ships.html' },
   { date: '2026-12-21', text: 'Ships battle: missiles, lances and shields, all in glowing dots, boss-fight style. Tap Battle.', page: 'games/ships.html' },
   { date: '2026-12-21', text: 'Ships wear team colours: Mint, Rose, Amber or Lilac on their lights and highlights.', page: 'games/ships.html' },

@@ -1,0 +1,118 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: talking frame test</title>
+<!--
+  The talking frame (games/talk.html): one of the story scene's frames on its own, the character talking as in the
+  scene (src/chars/talk.js), drawn as dots or as the plain model, for every character in src/chars/cast/rigged.js.
+  Phex: "they move things at talking which shouldnt be moved". Checks: the jaw weights (cast/build-rigged.js
+  jawWeights) take the lower lip and the chin and nothing of the neck, the collar or the upper face; with the jaw
+  open, the pixels that change, in the plain model and in the dots, lie between the nose and the chin; tapping
+  Model, Moving parts and Talk; a drag turns the camera. It needs the network: three.js comes from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  /* the page under test stays on screen (offscreen frames stop drawing) */
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="talking frame"></iframe>
+<script type="module">
+import { createChecks, tap, drag, until, wait, frameErrors } from './test-touch.js';
+import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
+import { TALK } from '../src/chars/talk.js';
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const frame = document.getElementById('stage'), ids = Object.keys(RIGGED);
+const w = () => frame.contentWindow, s = () => w().__talk, d = () => frame.contentDocument;
+const button = (sel) => d().querySelector(sel);
+
+// the box round the pixels that differ between two shots of the same size
+function changed(a, b) {
+  let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+  for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) {
+    const i = (y * a.w + x) * 4;
+    if (Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) > 30) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  }
+  return x1 < 0 ? null : { x0, y0, x1, y1 };
+}
+const count = (a, test) => { let n = 0; for (let i = 0; i < a.data.length; i += 4) if (test(a.data[i], a.data[i + 1], a.data[i + 2])) n++; return n; };
+const coral = (r, g, b) => r > 180 && g > 70 && g < 170 && b < 130;
+const sky = (r, g, b) => b > 150 && g > 110 && r < 140;
+
+try {
+  section('the page');
+  frame.src = `../games/talk.html?who=${ids[0]}`;
+  check(`${RIGGED[ids[0]].title} loads first`, await until(() => s()?.ready && s().who === ids[0], 120000), s()?.error ?? '');
+  check('a pill for every character in the list', [...d().querySelectorAll('#cast button')].map((b) => b.dataset.who).join('|') === ids.join('|'));
+  check('the views and switches are pills at the bottom: Dots, Model, Moving parts, Talk', [...d().querySelectorAll('#bar button')].map((b) => b.textContent).join('|') === 'Dots|Model|Moving parts|Talk');
+  check('it opens on the dots, still, as in the scene', s().view === 'dots' && !s().talking && !s().parts && button('[data-view="dots"]').classList.contains('primary'));
+  const fr = d().getElementById('frame').getBoundingClientRect();
+  check('the frame is the scene\'s: 3:4, on screen', Math.abs(fr.width / fr.height - 0.75) < 0.02 && fr.top >= 0 && fr.bottom <= d().documentElement.clientHeight, `${fr.width.toFixed(0)}x${fr.height.toFixed(0)}`);
+
+  for (const id of ids) {
+    const R = RIGGED[id];
+    section(R.title);
+    if (s().who !== id) { await tap(button(`#cast [data-who="${id}"]`)); await until(() => !s().ready, 2000); }
+    check(`tap ${R.title}: loads, its pill lit, its name in the frame`, await until(() => s().ready && s().who === id, 120000) && button(`#cast [data-who="${id}"]`).classList.contains('primary') && d().getElementById('name').textContent === R.title, s().error ?? '');
+    const S = s(), nose = S.nose, F = await (await fetch(filesOf(id).face)).json();
+
+    // the jaw's weights, where the dots and the model's points were built
+    const P = S.restPos, rig = S.dots.rig, kind = S.dots.kind, n = S.count;
+    const jawAt = []; for (let i = 0; i < n; i++) if (rig[i * 4] > 0) jawAt.push([P[i * 3] - nose[0], P[i * 3 + 1] - nose[1], P[i * 3 + 2] - nose[2]]);
+    check('a jaw: dots of the lower lip and the chin follow it', jawAt.length > 15 && S.jawVerts > 10, `${jawAt.length} dots, ${S.jawVerts} points of the model`);
+    const lowest = Math.min(...jawAt.map((p) => p[1])), deepest = Math.min(...jawAt.map((p) => p[2])), highest = Math.max(...jawAt.map((p) => p[1]));
+    check('nothing of the neck, the collar or the chest: none lower than the chin or as far back as the neck (the bug: down to 0.75 under the nose)', lowest > -0.46 && deepest > -0.42, `lowest ${lowest.toFixed(2)}, deepest ${deepest.toFixed(2)}`);
+    const M = S.mesh; let mLow = 0, mDeep = 0;
+    for (let i = 0; i < M.jaw.length; i++) if (M.jaw[i] > 0) { mLow = Math.min(mLow, M.pos[i * 3 + 1] - nose[1]); mDeep = Math.min(mDeep, M.pos[i * 3 + 2] - nose[2]); }
+    check('the same for the plain model', mLow > -0.46 && mDeep > -0.42, `lowest ${mLow.toFixed(2)}, deepest ${mDeep.toFixed(2)}`);
+        // the face's lines: the lower lip (the thin line under the mouth) all follows, the mouth line itself stays
+    const lipY = Math.min(...F.lines.map((l) => Math.max(...l.pts.map((p) => p[1])))), mouthLine = [...F.lines].filter((l) => Math.max(...l.pts.map((p) => p[1])) < -0.08).sort((a, b) => Math.max(...b.pts.map((p) => p[1])) - Math.max(...a.pts.map((p) => p[1])))[0] /* of the face's lines under the nose, the one above the lower lip's */, mouthY = Math.max(...mouthLine.pts.map((p) => p[1]));
+    const faceDots = (y0, y1) => { const r = []; for (let i = 0; i < n; i++) if (kind[i * 2] === 2) { const dy = P[i * 3 + 1] - nose[1]; if (dy > y0 && dy < y1 && Math.abs(P[i * 3] - nose[0]) < 0.15 && P[i * 3 + 2] - nose[2] > -0.4) r.push(rig[i * 4]); } return r; };
+    check('nothing at the mouth line or above it (the nose, the upper lip, the eyes)', highest < Math.min(...mouthLine.pts.map((p) => p[1])), `${highest.toFixed(3)}, the mouth line at ${mouthY.toFixed(3)}`);
+    const lip = faceDots(lipY - 0.03, lipY + 0.015), mouthDots = faceDots(mouthY - 0.006, mouthY + 0.03);
+    const lipMean = lip.reduce((a, b) => a + b, 0) / (lip.length || 1);
+    check('the lower lip\'s line follows the jaw (the bug: it stayed shut)', lip.length > 3 && lipMean > 0.85, `${lip.length} dots, ${lipMean.toFixed(2)}`);
+    check('the mouth line stays (it is the upper lip)', mouthDots.length > 3 && Math.max(...mouthDots) < 0.35, `${mouthDots.length} dots, most ${Math.max(...mouthDots).toFixed(2)}`);
+
+    // what changes on screen when the jaw opens: dots, then the plain model
+    for (const v of ['dots', 'model']) {
+      if (s().view !== v) await tap(button(`[data-view="${v}"]`));
+      check(`tap ${v === 'dots' ? 'Dots' : 'Model'}: that view is drawn, the other hidden`, s().view === v && !d().getElementById(v).hidden && d().getElementById(v === 'dots' ? 'model' : 'dots').hidden);
+      await wait(100);
+      const a = s().shot(0), b = s().shot(TALK.open), box = changed(a, b);
+      const yNose = s().project(0, 0, 0)[1], yNeck = s().project(0, -0.5 - 0.05, -0.2)[1], ySeen = s().project(0, -0.2, 0)[1];
+      check(`${v}: the jaw opening changes the picture round the mouth`, box && box.y1 - box.y0 > 4 && box.y0 < ySeen && box.y1 > ySeen, box ? `${box.y0}-${box.y1}, the lip at ${ySeen.toFixed(0)}` : 'nothing changed');
+      check(`${v}: and only between the nose and the chin (the bug: the neck and the collar moved)`, box && box.y0 > yNose - 4 && box.y1 < yNeck, box ? `${box.y0}-${box.y1} of ${a.h}, nose ${yNose.toFixed(0)}, under the chin ${yNeck.toFixed(0)}` : '');
+      s().release();
+    }
+
+    await tap(button('#parts'));
+    check('tap Moving parts: lit, with the key under the frame', s().parts && button('#parts').classList.contains('primary') && !d().getElementById('key').hidden);
+    let shot = s().shot(0); const cm = count(shot, coral), sm = count(shot, sky);
+    check('the model: the jaw in coral, the head in sky, the head the bigger', cm > 30 && sm > cm, `${cm} coral, ${sm} sky`);
+    await tap(button('[data-view="dots"]')); shot = s().shot(0);
+    check('the dots: coral at the mouth too', count(shot, coral) > 10, count(shot, coral));
+    s().release();
+    await tap(button('#parts'));
+    check('tap Moving parts again: off, no key', !s().parts && d().getElementById('key').hidden);
+
+    await tap(button('#talk'));
+    let most = 0;
+    check('tap Talk: lit, the frame glows, the jaw opens and shuts', s().talking && d().getElementById('frame').classList.contains('talking') && await until(() => (most = Math.max(most, s().jaw)) > TALK.open * 0.5, 4000), most.toFixed(2));
+    let over = 0; const until2 = performance.now() + 800; while (performance.now() < until2) { over = Math.max(over, s().jaw); await wait(16); }
+    check('never more than the talk\'s widest', over <= TALK.open + 1e-6, over.toFixed(3));
+    await tap(button('#talk'));
+    await wait(100);
+    check('tap Talk again: still, the jaw shut', !s().talking && s().jaw === 0 && !d().getElementById('frame').classList.contains('talking'));
+    const yaw0 = s().view3.yaw;
+    await drag(d().getElementById('frame'), { x: fr.left + 60, y: fr.top + 150 }, { x: fr.left + 200, y: fr.top + 150 });
+    check('a drag turns the camera round it', Math.abs(s().view3.yaw - yaw0) > 0.5, (s().view3.yaw - yaw0).toFixed(2));
+  }
+  const errors = frameErrors(frame);
+  check('no errors in the page', errors.length === 0, errors.join(' | '));
+} catch (e) { check('the checks ran to the end', false, e.message); }
+t.done();
+</script>

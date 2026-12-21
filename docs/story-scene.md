@@ -136,7 +136,9 @@ of them.
 Shared with the other pages: the character is built by
 `src/chars/cast/build-rigged.js` (also the rigged characters page), with
 `jaw: true` giving the chin and lower lip a jaw weight for the renderer's
-`pose.jaw`; a ship by `src/ships/load-ship.js` (also the ships page), loaded
+`pose.jaw`; what moves while talking (the jaw and a small nod) is
+`src/chars/talk.js`, shown on its own on the talking frame page
+(`games/talk.html`, [characters.md](characters.md), "The talking frame"); a ship by `src/ships/load-ship.js` (also the ships page), loaded
 once and cloned for every flight.
 
 Choices made while building, for Phex to confirm: 3 to 6 ships; the talk's
