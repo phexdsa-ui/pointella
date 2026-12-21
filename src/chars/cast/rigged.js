@@ -12,9 +12,16 @@
 //           brows, the mouth's middle off the nose: face-rig.js faceOf; measured on a front picture with
 //           a grid, games/talk.html; the face lines are for the dots' model and miss it by a little)
 //   tint    the page's two sky colours
+//   draftFace its face lines are a first guess (another face's lines at its nose): it is not in the
+//           talking frame (games/talk.html) until they are measured on it
 export const RIGGED = {
   'green-man': { title: 'Green-haired man', shape: 'green-man-high.glb', rigged: 'green-man.glb', lines: null, angle: 0.45, minLen: 0.6, tint: ['40,200,140', '60,120,230'] },
   mechanic: { title: 'Mechanic', texture: 'mechanic-tex.glb', texFace: { seam: -0.105, corner: 0.15, chin: -0.3, eye: 0.24, brow: 0.31, cx: 0 }, shape: 'mechanic-high.glb', rigged: 'mechanic.glb', lines: 'mechanic-low.glb', angle: 1.0, minLen: 2, tint: ['60,110,230', '160,80,220'] },
+  captain: { title: 'Captain', draftFace: true, shape: 'captain-high.glb', rigged: 'captain.glb', lines: 'captain-low.glb', angle: 1.0, minLen: 2, tint: ['40,140,150', '60,90,200'] },
+  raider: { title: 'Raider', draftFace: true, shape: 'raider-high.glb', rigged: 'raider.glb', lines: 'raider-low.glb', angle: 1.0, minLen: 2, tint: ['40,190,190', '90,110,220'] },
+  'punk-man': { title: 'Punk man', draftFace: true, shape: 'punk-man-high.glb', rigged: 'punk-man.glb', lines: 'punk-man-low.glb', angle: 1.0, minLen: 2, tint: ['50,100,230', '40,190,170'] },
+  'punk-woman': { title: 'Punk woman', draftFace: true, shape: 'punk-woman-high.glb', rigged: 'punk-woman.glb', lines: 'punk-woman-low.glb', angle: 1.0, minLen: 2, tint: ['220,50,170', '90,60,200'] },
+  'femme-fatale': { title: 'Femme fatale', draftFace: true, shape: 'femme-fatale-high.glb', rigged: 'femme-fatale.glb', lines: 'femme-fatale-low.glb', angle: 1.0, minLen: 2, tint: ['190,40,60', '200,150,60'] },
   warrior: { title: 'Warrior', texture: 'warrior-tex.glb', texFace: { seam: -0.07, corner: 0.14, chin: -0.27, eye: 0.24, brow: 0.3, cx: 0.05 }, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'] },
 };
 

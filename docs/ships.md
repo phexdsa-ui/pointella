@@ -101,6 +101,21 @@ once, moved on the CPU. `?speed=<k>` runs a battle faster (the test uses 4),
 | Cruiser (Ward) | Phex's five pictures: front, two sides with the nose to the left (one mirrored); no back view among them, so Tripo guessed the tail; a top view and a three-quarter view not used. Their shaded backgrounds were taken off with rembg | `models/cruiser/`: `cruiser.glb` (textured, about 300 000 faces), `cruiser-low.glb`, `views/` |
 | Frigate | Phex's sheet "curvilinear / gravitational frigate", variant C | `models/frigate/`: `frigate.glb` (textured, about 300 000 faces), `frigate-low.glb`, `views/` |
 
+The second wave (2026-12-21), each from one three-quarter picture Phex made on
+the Tripo website with the dot-ring insignia: `<id>.glb` (textured, about
+300 000 faces, 2K texture; Tripo guessed the sides it could not see) and
+`<id>-low.glb` in `models/<id>/`, the picture in `source/`, no views. Three
+looks, four ships each:
+
+| Set | Mothership | Cruiser | Destroyer | Dart |
+| --- | --- | --- | --- | --- |
+| Terran (graphite, teal) | Mothership (`mothership`: a ring station, spire, glowing core) | Heavy cruiser (`heavy-cruiser`) | Slim destroyer (`slim-destroyer`: one engine, the lance between twin prongs) | Dart (`dart`) |
+| Alien (plum chitin, violet) | Hive seed (`alien-mothership`) | Alien cruiser (`alien-cruiser`) | Alien destroyer (`alien-destroyer`) | Alien dart (`alien-dart`, a manta) |
+| Dice (ivory, gold, amber) | Dice mothership (`dice-mothership`: a D20 core in rings of dice) | Dice cruiser (`dice-cruiser`) | Dice destroyer (`dice-destroyer`) | Dice dart (`dice-dart`: a D4 with two cube engines) |
+
+Choices made while building, for Phex to confirm: the weapons (motherships and
+cruisers ward, destroyers lance, darts darts), the names.
+
 ## Shared loading
 
 `src/ships/load-ship.js` (`loadShip`, `dotsMaterial`, `teamPaint`, `teamShip`)
@@ -111,6 +126,11 @@ nose (the pointed end) points along +z: Phex, "i think the ships need to be
 turned to face the boss". The models' own "front" was their tail (the back
 view shows the engines), so before this every ship flew tail first; the
 ships test checks that each model is narrower at the front than at the back.
+Ships made from one three-quarter picture lie another way: an entry's `turn`
+(radians about up) says how far its model turns, and `front` says what the
+ships test checks there: `narrow` (a pointed nose), `wide` (a jaw or prongs
+ahead of a thin tail: it checks the front is the wider end) or `round` (a
+mothership, the dice destroyer: about as wide at both ends).
 
 ## Tests
 

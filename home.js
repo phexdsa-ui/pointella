@@ -155,6 +155,7 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-21', text: 'Five new characters made with the face rules (captain, raider, two punks, femme fatale) and twelve new ships in three looks: Terran, alien and dice.', page: 'games/rigged.html?who=captain' },
   { date: '2026-12-21', text: 'A promo picture of today\'s new assets on the start page: the story scene, the three ships in team colours, a ship battle and the heroes, all real frames from the pages.', page: 'games/promo.html' },
   { date: '2026-12-21', text: 'Promo player: a Last Man Standing trailer played live from the real pages, each shot loaded behind the last with its clock stopped and started at the cut.', page: 'games/promo.html' },
   { date: '2026-12-21', text: 'Faces that talk: the textured faces open their mouths clean and dark now, and the talking frame has a Highlights pill for the textured look.', page: 'games/talk.html?view=textured' },

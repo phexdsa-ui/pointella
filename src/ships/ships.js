@@ -6,10 +6,27 @@
 //   angle, minLen: how sharp and long an edge must be to get a line
 //   weapon  its weapon in a battle (src/ships/battle.js WEAPONS): Last Man Standing's
 //           fleet type it stands for (darts, lance, ward)
+//   turn    how far the model turns about up so its nose points to +z (default pi/2: Tripo's
+//           "front" was the tail); a ship made from one three-quarter picture lies another way
+//   front   what its front looks like, for the ships test: 'narrow' (default, a pointed nose), 'wide'
+//           (a jaw or prongs ahead of a thin tail) or 'round' (about as wide at both ends: a mothership,
+//           the dice destroyer with its D8 nose and D12 engine)
 export const SHIPS = {
   frigate: { title: 'Frigate', weapon: 'darts', model: 'frigate.glb', lines: 'frigate-low.glb', angle: 0.7, minLen: 1.2 },
   destroyer: { title: 'Destroyer (Lances)', weapon: 'lance', model: 'destroyer.glb', lines: 'destroyer-low.glb', angle: 0.7, minLen: 1.2 },
   cruiser: { title: 'Cruiser (Ward)', weapon: 'ward', model: 'cruiser.glb', lines: 'cruiser-low.glb', angle: 0.7, minLen: 1.2 },
+  mothership: { title: 'Mothership', weapon: 'ward', model: 'mothership.glb', lines: 'mothership-low.glb', angle: 0.7, minLen: 1.2, front: 'round', turn: 0 },
+  'heavy-cruiser': { title: 'Heavy cruiser', weapon: 'ward', model: 'heavy-cruiser.glb', lines: 'heavy-cruiser-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'slim-destroyer': { title: 'Slim destroyer', weapon: 'lance', model: 'slim-destroyer.glb', lines: 'slim-destroyer-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: -Math.PI / 2 },
+  dart: { title: 'Dart', weapon: 'darts', model: 'dart.glb', lines: 'dart-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'alien-mothership': { title: 'Hive seed', weapon: 'ward', model: 'alien-mothership.glb', lines: 'alien-mothership-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'alien-cruiser': { title: 'Alien cruiser', weapon: 'ward', model: 'alien-cruiser.glb', lines: 'alien-cruiser-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'alien-destroyer': { title: 'Alien destroyer', weapon: 'lance', model: 'alien-destroyer.glb', lines: 'alien-destroyer-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: 0 },
+  'alien-dart': { title: 'Alien dart', weapon: 'darts', model: 'alien-dart.glb', lines: 'alien-dart-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: 0 },
+  'dice-mothership': { title: 'Dice mothership', weapon: 'ward', model: 'dice-mothership.glb', lines: 'dice-mothership-low.glb', angle: 0.7, minLen: 1.2, front: 'round', turn: 0 },
+  'dice-cruiser': { title: 'Dice cruiser', weapon: 'ward', model: 'dice-cruiser.glb', lines: 'dice-cruiser-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'dice-destroyer': { title: 'Dice destroyer', weapon: 'lance', model: 'dice-destroyer.glb', lines: 'dice-destroyer-low.glb', angle: 0.7, minLen: 1.2, front: 'round', turn: 0 },
+  'dice-dart': { title: 'Dice dart', weapon: 'darts', model: 'dice-dart.glb', lines: 'dice-dart-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
 };
 
 // Where a ship's files are, from a page one folder deep (games/, tests/).

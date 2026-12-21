@@ -209,7 +209,7 @@ for (const m of MOODS) { // a mood held through every line; tapped again, each l
   const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.mood = m; b.textContent = PRESETS[m].label;
   b.onclick = () => setMood(state.mood === m ? null : m); $('moods').append(b);
 }
-for (const id of Object.keys(RIGGED)) {
+for (const id of Object.keys(RIGGED).filter((x) => !RIGGED[x].draftFace)) { // a draft face does not talk yet
   const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.who = id; b.textContent = RIGGED[id].title;
   b.onclick = () => show(id); $('cast').append(b);
 }
@@ -287,7 +287,7 @@ state.project = (dx, dy, dz) => {
 state.setView = setView; state.loadTextured = loadTextured;
 
 setView(state.view === 'textured' ? 'dots' : state.view); setParts(state.parts); setTalk(state.talking); setMood(state.mood);
-const first = q.get('who') in RIGGED ? q.get('who') : Object.keys(RIGGED)[0], wantTex = q.get('view') === 'textured';
+const first = q.get('who') in RIGGED && !RIGGED[q.get('who')].draftFace ? q.get('who') : Object.keys(RIGGED).find((x) => !RIGGED[x].draftFace), wantTex = q.get('view') === 'textured';
 show(first).then(() => { if (wantTex && RIGGED[first].texture) setView('textured'); });
 </script>
 </body>
