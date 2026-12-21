@@ -149,8 +149,9 @@ export function rigMesh(mesh, nose, face, pos, material = mesh.material) {
   vSide = aSide; vInside = aInside; }
 #include <skinning_vertex>`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uOpen; varying float vSide, vInside;')
+// every triangle that spans the seam (one corner above, one below) is the gap: all of it dark, not the lips' texture stretched across
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(${f(FACE.dark)}), clamp(vInside * 1.5, 0.0, 1.0) * smoothstep(0.97, 0.6, abs(vSide)) * clamp(uOpen * 6.0, 0.0, 1.0));`);
+gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(${f(FACE.dark)}), clamp(vInside * 2.5, 0.0, 1.0) * (1.0 - step(0.995, abs(vSide))) * clamp(uOpen * 6.0, 0.0, 1.0));`);
   };
   material.customProgramCacheKey = () => `face-rig-${mesh.uuid}`;
   material.needsUpdate = true;
