@@ -125,8 +125,8 @@ export function createWingView({ before, send = () => {}, onHall = () => {}, onH
   function fill() {
     const m = state.mine;
     // the top: your Wing's crest, tag and name, level; with none: the Wing icon
-    const top = $('.wg-crest'); top.replaceChildren(m ? crestCanvas(m.crest, 34) : icon('wing')); dotIcons(top);
-    $('.wg-name').textContent = m ? `[${m.tag}] ${m.name}` : '';
+    const top = $('.wg-crest'); top.replaceChildren(icon('wing')); dotIcons(top);   // the Wing disc's own icon (Phex: "same icon + text title")
+    $('.wg-name').textContent = m ? `Wing · [${m.tag}] ${m.name}` : 'Wings';   // a title on every page (Phex: "if i see a title per opened menu")
     $('.wg-lv').innerHTML = m ? `<span class="k">LV</span>${m.level}` : '';
     el.querySelector('[data-tab="mine"]').hidden = !m;
     el.querySelector('[data-tab="mine"] b').textContent = m ? `${m.n}` : '';

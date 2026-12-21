@@ -253,3 +253,11 @@ zones and the core. These crews stay out of them.
 5. ~~Battle zones and the core~~: **Phex**: mercs don't belong there.
 6. ~~Order~~: **Phex** (card): Mercs bring the Aerie system with the Merc
    dock; Wings step 3 adds the teleporter and halls to it.
+
+## The hot link to the dock
+
+Phex: "mercs menu should get a hot link to the place". Away from your Merc dock the Mercs page has a
+**Dock** key in its top row (the `merc-dock` dot icon): in your own Aerie the camera flies to the station
+and the page turns to its Dock tab; anywhere else you jump to your Aerie (the galaxy's Visit / Jump, as
+from the galaxy map) and, once there, the same. At the dock the key goes (the Dock tab is the place).
+Tests: the Aerie section of `tests/test-lms-mercs.html`.

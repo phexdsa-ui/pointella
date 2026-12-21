@@ -295,3 +295,12 @@ Lit dot spheres for motherships in the living dice looks (Bloom, Clockwork,
 Poison, Mimic; Frost shield, Ember beaten), constellation fleets with lit
 hulls, sand rocks, black hole bonuses. See
 [../mocks/README.md](../mocks/README.md#last-man-standing).
+
+## Your frame's discs in the app
+
+Phex: "most buttons at the profile picture ring are wrong linked", in the app. In a browser every disc did
+what it says; in the app the photo and picture discs did nothing and share only copied the link, because
+the app's WebView had no file picker or share sheet. Now (`android/shell` `DiceActivity`): a file field
+opens Android's picker (`onShowFileChooser`), the photo disc calls `Android.takePhoto()` (the camera app's
+small picture comes back to `window.__lmsPhoto`), the share disc `Android.share(title, url)` (the share
+sheet). Tested with a fake `window.Android` in `tests/test-lms-chill-link.html`; not tried on a phone.

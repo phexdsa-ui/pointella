@@ -8,6 +8,8 @@
 //   const mv = createMercView({ before, game, me, targetFor, hint, roster, wingLevel, colour })
 //     targetFor(mission) -> { target } | { why }: what a mission goes for, from where you are (ui.js)
 //     roster() -> [{ name, look }] x 6: today's captains (mercs.js rosterOf); wingLevel(): yours (an Ace needs 3)
+//     goDock(): the hot link to the Merc dock (Phex: "mercs menu should get a hot link to the place"): your Aerie,
+//       its station in view and this page on its Dock tab; null hides the link
 //   mv.open(tab) ('mine' | 'dock') / mv.close() / mv.isOpen / mv.tab / mv.place(box) / mv.refresh()
 import { MERC, MISSIONS, MISSION_NAMES, RANK_IDS, rentCost, fmtLeft } from './mercs.js';
 import { dotIcons, res } from './icons.js';
@@ -15,7 +17,7 @@ import { drawMothership } from './looks.js';
 
 export const MISSION_ICON = Object.freeze({ hunt: 'target', guard: 'defend', escort: 'send', raid: 'alert', aid: 'help' });
 
-export function createMercView({ before, game, me, targetFor, hint = () => {}, roster = () => [], wingLevel = () => 0, colour = () => '#5b8cff', doc = document }) {
+export function createMercView({ before, game, me, targetFor, hint = () => {}, roster = () => [], wingLevel = () => 0, colour = () => '#5b8cff', goDock = null, doc = document }) {
   const el = doc.createElement('div'); el.id = 'mercs'; el.hidden = true;
   el.innerHTML = `<div class="mc-in pt-panel">
   <div class="mc-top"><i class="ti" data-ic="merc"></i><b class="mc-name">Mercs</b>
@@ -23,7 +25,7 @@ export function createMercView({ before, game, me, targetFor, hint = () => {}, r
       <button class="pt-tab" role="tab" data-tab="dock" data-ic="merc-dock" title="The Merc dock: rent a crew"></button>
       <button class="pt-tab" role="tab" data-tab="mine" data-ic="merc" title="Your crews"><b></b></button>
     </nav>
-    <span class="mc-n"></span><button class="pt-key mc-close" data-ic="close" title="Close" aria-label="Close"></button></div>
+    <span class="mc-n"></span><button class="pt-key mc-go" data-ic="merc-dock" title="Go to the Merc dock in your Aerie" hidden>Dock</button><button class="pt-key mc-close" data-ic="close" title="Close" aria-label="Close"></button></div>
   <div class="mc-rows"></div>
   <div class="mc-dock" hidden>
     <div class="mc-cap"></div>
@@ -45,6 +47,7 @@ export function createMercView({ before, game, me, targetFor, hint = () => {}, r
   let armed = null;   // the crew whose Dismiss was tapped once
   let tab = 'mine', pick = { cap: 0, rank: 'veteran', hours: 1 };
   $('.mc-close').addEventListener('click', () => api.close());
+  $('.mc-go').addEventListener('click', () => goDock?.());
   const atDock = () => { const G = g(); return !!G?.merc && G.dock != null && G.dock === G.P(pid())?.team; };
   const show = (t) => {
     tab = t === 'dock' && atDock() ? 'dock' : 'mine';
@@ -112,6 +115,7 @@ export function createMercView({ before, game, me, targetFor, hint = () => {}, r
     $('.mc-n').textContent = `${list.length}/${MERC.crews}`;
     $('.mc-n').hidden = dock;
     $('.mc-tabs').hidden = !dock;
+    $('.mc-go').hidden = dock || !goDock;   // at the dock its tab is the place; elsewhere the hot link takes you there
     $('.mc-tabs [data-tab="mine"] b').textContent = `${list.length}/${MERC.crews}`;
     for (const b of el.querySelectorAll('.mc-tabs .pt-tab')) { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
     $('.mc-dock').hidden = tab !== 'dock';

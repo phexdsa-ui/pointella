@@ -1147,9 +1147,10 @@ const aerieView = createAerieView({ before: $('hud'), send: (m) => conn?.board?.
   onTeleport: () => { const s = myHall(); if (s == null) return; const r = g.jump(ME, s); if (!r.ok) { aerieView.say(r.why); return; } aerieView.close(); hint('Teleporting to your Wing\'s hall…', 3000); } });
 function aerieShow() { const b = $('cam-aerie'); b.hidden = !(net?.sys != null && g?.dock != null && g.dock === g.P(ME)?.team); if (b.hidden && aerieView.isOpen) aerieView.close(); }
 $('cam-aerie').addEventListener('click', () => { if (aerieView.isOpen) { aerieView.close(); return; } if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); aerieView.open(); aerieWhere(); });
-function aerieWhere() { const cams = $('cams').getBoundingClientRect(), av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
-  const top = Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom) + 10, bottom = bar.height ? innerHeight - bar.top + 8 : 12;
-  aerieView.place({ left: Math.round(cams.right + 8), top: Math.round(top), right: 8, bottom: Math.round(bottom) }); }
+// the pages from your frame and the Aerie's board open full screen, over the HUD (Phex: "such menus please full
+// screen"); each has its title and its ✕ at the top
+const FULL = { left: 8, top: 8, right: 8, bottom: 8 };
+function aerieWhere() { aerieView.place(FULL); }
 addEventListener('resize', () => aerieView.isOpen && aerieWhere());
 let analysed = null;   // the server's answer to an analysis: resolves hall-view's promise
 function looksGot(m) {
@@ -1178,9 +1179,7 @@ function hallOpen(mine = null) {
 function wingGot(st) { wingView.take(st); chat.wing(!!(net?.sys != null && st.mine)); }
 function wingPlace() {
   if (!wingView.isOpen) return;
-  const cams = $('cams').getBoundingClientRect(), av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
-  const top = Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom) + 10, bottom = bar.height ? innerHeight - bar.top + 8 : 12;
-  wingView.place({ left: Math.round(cams.right + 8), top: Math.round(top), right: 8, bottom: Math.round(bottom) });
+  wingView.place(FULL);
 }
 addEventListener('resize', wingPlace);
 // mercs (docs/lms/mercs.md): your rented crews, a mission each; the page in the map's place, like the Wing page
@@ -1207,17 +1206,26 @@ function mercTarget(mission) {
 // the Merc dock's six captains of the day, the same for the whole team (choice: the galaxy's seed and the team pick them)
 const mercRoster = () => rosterOf((galaxy?.seed ?? 1) * 4 + (g?.P(ME)?.team ?? 0), Math.floor(Date.now() / 86400000));
 const mercView = createMercView({ before: $('hud'), game: () => g, me: () => ME, targetFor: mercTarget, hint, roster: mercRoster,
-  wingLevel: () => net?.wingState?.mine?.level ?? 0, colour: () => TEAMS[g?.P(ME)?.team ?? 0].color });
+  wingLevel: () => net?.wingState?.mine?.level ?? 0, colour: () => TEAMS[g?.P(ME)?.team ?? 0].color, goDock: () => goDock() });
+// the Mercs page's hot link (Phex: "mercs menu should get a hot link to the place"): in your Aerie the camera flies
+// to its station and the page turns to the Dock tab; elsewhere you jump to your Aerie (the galaxy's Visit / Jump)
+// and, once there, the same
+let dockNext = false;
+function dockHere() {
+  if (!g?.station || g.dock == null || g.dock !== g.P(ME)?.team) return false;
+  dockNext = false; view.resize(); view.cam.x = g.station.x; view.cam.y = g.station.y; view.cam.z = Math.min(view.size.W, view.size.H) / 1400;
+  mercToggle(true, 'dock'); return true;
+}
+function goDock() {
+  if (dockHere()) return;
+  const team = g?.P(ME)?.team, s = galaxy?.systems.find((x) => x.aerie === team);
+  if (!s) { hint('Your Aerie is in the galaxy: the Merc dock is one lane south of your home', 3000); return; }
+  mercView.close(); dockNext = true; galVisit(s);
+  setTimeout(() => { if (dockNext && !dockHere()) setTimeout(() => { if (dockNext) dockHere(); }, 1500); }, 300);   // online the server moves you a moment later (galaxyIn)
+}
 function mercPlace() {
   if (!mercView.isOpen) return;
-  const cams = $('cams').getBoundingClientRect(), av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
-  const top = Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom) + 10, bottom = bar.height ? innerHeight - bar.top + 8 : 12;
-  // clear of the fleets at the right and the skill discs at the bottom too (they stay usable while it is open)
-  const side = $('side').getBoundingClientRect(), sk = $('skills').getBoundingClientRect();
-  // and clear of the discs on the minimap's arc that reach down into its height
-  const arcLeft = Math.min(side.width ? side.left : innerWidth, ...[...document.querySelectorAll('#sideTop .pt-disc')].map((b) => b.getBoundingClientRect()).filter((r) => r.width && r.bottom > top).map((r) => r.left));
-  const right = innerWidth - arcLeft + 8, low = sk.height ? Math.max(bottom, innerHeight - sk.top + 8) : bottom;
-  mercView.place({ left: Math.round(cams.right + 8), top: Math.round(top), right: Math.round(right), bottom: Math.round(low) });
+  mercView.place(FULL);
 }
 addEventListener('resize', mercPlace);
 function mercToggle(on = !mercView.isOpen, tab) {
@@ -1895,7 +1903,10 @@ function takePicture(file) {
   im.onerror = () => { URL.revokeObjectURL(url); hint('That file is not a picture', 2200); };
   im.src = url;
 }
-$('mePhoto').addEventListener('click', () => $('meFileCam').click());
+// in the app a file field with a camera opens only the picker, so the photo goes through Android.takePhoto: the
+// camera app's picture comes back here as a data URL (Phex: the frame's discs did nothing in the app)
+$('mePhoto').addEventListener('click', () => { if (window.Android?.takePhoto) window.Android.takePhoto(); else $('meFileCam').click(); });
+window.__lmsPhoto = (url) => { fetch(url).then((r) => r.blob()).then((b) => takePicture(b)).catch(() => hint('That file is not a picture', 2200)); };
 $('meWing').addEventListener('click', () => { closeProfile(); wingToggle(true); });
 $('meMerc').addEventListener('click', () => { closeProfile(); mercToggle(true); });
 $('mePick').addEventListener('click', () => $('meFile').click());
@@ -1917,7 +1928,9 @@ $('meName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.prev
 $('meShare').addEventListener('click', async () => {
   const url = shareLink(); $('meShare').dataset.link = url;
   try {
-    if (navigator.share) { await navigator.share({ title: g.mode === 'chill' ? 'Last Man Standing: the chill world' : g.mode === 'rift' ? `Last Man Standing: Rift Breach, ${g.teamSize} a team` : `Last Man Standing: ${matchSize(teamSize)} a team`, url }); return; }
+    const title = g.mode === 'chill' ? 'Last Man Standing: the chill world' : g.mode === 'rift' ? `Last Man Standing: Rift Breach, ${g.teamSize} a team` : `Last Man Standing: ${matchSize(teamSize)} a team`;
+    if (window.Android?.share) { window.Android.share(title, url); return; }   // the app: Android's share sheet (a WebView has no navigator.share)
+    if (navigator.share) { await navigator.share({ title, url }); return; }
     await navigator.clipboard.writeText(url); hint('Link copied: send it to your friends', 2200);
   } catch { hint(`The link: ${url}`, 5000); }
 });
@@ -2066,6 +2079,7 @@ if (q.has('galaxy')) {
     if (n.gal.seed !== galaxy.seed) hint(`The server plays galaxy ${n.gal.seed}, this page shows ${galaxy.seed}`, 4000);
     galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galView.setKnown(n.found); galView.setOpened(n.opened); galView.setWar(n.war); galView.setHalls(n.halls); galHere = n.sys;
     if (galView.isOpen && !opening?.isOn) closeGal();   // the opening scene closes it itself
+    if (dockNext) setTimeout(dockHere, 200);   // the Mercs page's hot link: arrived in your Aerie
     const s = galaxy.systems[n.sys]; if (s) hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.aerie != null ? 'the Aerie, the Merc dock' : s.zone === 'core' ? 'in the core' : (/^[aeiou]/.test(s.zone) ? 'an ' : 'a ') + s.zone + ' system'}`, 3000);
   };
   // the connection, quietly (Phex: a pill "Can't reach the server" every 2 s "needs a better solution"): while it
