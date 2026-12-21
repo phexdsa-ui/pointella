@@ -1,8 +1,8 @@
 // The characters' real voices (docs/voices.md): every line they can say, spoken once by a free,
-// open speech model (Kokoro, Apache-2.0; src/chars/voices/render.mjs) in each character's own
-// voice and kept as a small audio file. The talk follows it: the line types as the voice says it
+// open speech model (Qwen3-TTS, Apache-2.0; src/chars/voices/render.mjs) in each character's own
+// voice and the line's mood, and kept as a small audio file. The talk follows it: the line types as the voice says it
 // and the mouth opens with its loudness (src/chars/talk.js, the `level` it takes).
-//   VOICES                      a character's voice: the model's voice, its speed (a choice, for Phex)
+//   VOICES                      a character's voice, described in words (a choice, for Phex)
 //   lineKey(text)               the file name of a line (a hash of its words)
 //   hasVoice(id, text)          is there a file for it (src/chars/voices/index.js, written by render.mjs)
 //   voiceUrl(id, text, base)    where it is, from a page at depth `base`
@@ -13,19 +13,20 @@
 //     .on, .stop(), .unlock() (call it on a touch: a browser only lets sound start from one)
 import { VOICED } from './voices/index.js';
 
-// One voice a character (Kokoro's voice names: a/b = American/British, f/m). The picks are a
-// choice made while building, for Phex to listen to and change: a deep, slow voice for the warrior,
-// a British one for the navy captain, a low, slow one for the femme fatale.
+// One voice a character: how it sounds, in words, for Qwen3-TTS's voice design (src/chars/voices/qwen.py).
+// Each character gets one acted take per mood from it, and every line is said in the voice of its mood's take
+// (Phex: "3", one take per mood). The words are a choice made while building, for Phex to change; Bärchen's
+// is deep and growly (Phex: "got no deep bearish voice").
 export const VOICES = {
-  warrior: { name: 'Ivan', voice: 'am_fenrir', speed: 0.92, lang: 'en-us' },
-  mechanic: { name: 'Nova', voice: 'af_heart', speed: 1.05, lang: 'en-us' },
-  'green-man': { name: 'Jade', voice: 'am_michael', speed: 1.0, lang: 'en-us' },
-  captain: { name: 'Marek', voice: 'bf_emma', speed: 0.97, lang: 'en-gb' },
-  raider: { name: 'Rook', voice: 'af_kore', speed: 1.0, lang: 'en-us' },
-  'punk-man': { name: 'Spike', voice: 'am_puck', speed: 1.08, lang: 'en-us' },
-  'punk-woman': { name: 'Nyx', voice: 'af_aoede', speed: 1.08, lang: 'en-us' },
-  'femme-fatale': { name: 'Vesper', voice: 'af_bella', speed: 0.9, lang: 'en-us' },
-  'polar-bear': { name: 'Bärchen', voice: 'bm_george', speed: 0.88, lang: 'en-gb' },
+  warrior: { name: 'Ivan', desc: 'Male, about 45, a battle-hardened warrior. Very deep, low-pitched bass voice, rough and gravelly, with a slight Eastern European accent.' },
+  mechanic: { name: 'Nova', desc: 'Female, about 25, a starship mechanic. Bright, quick, warm mezzo voice, a little husky, casual American accent.' },
+  'green-man': { name: 'Jade', desc: 'Male, about 28, a laid-back pilot. Smooth, easy baritone, relaxed and a little cocky, American accent.' },
+  captain: { name: 'Marek', desc: 'Female, about 35, a British navy captain. Low-to-mid alto voice, firm, clear and crisp received-pronunciation accent.' },
+  raider: { name: 'Rook', desc: 'Female, about 30, a space raider. Low, smoky alto, tough and dry, with a light Scottish accent.' },
+  'punk-man': { name: 'Spike', desc: 'Male, about 22, a punk. Raspy tenor, fast and cheeky, London street accent.' },
+  'punk-woman': { name: 'Nyx', desc: 'Female, about 22, a punk. Sharp, bright, edgy voice, quick and sarcastic, American accent.' },
+  'femme-fatale': { name: 'Vesper', desc: 'Female, about 35, a femme fatale. Low, sultry, smooth contralto, slow and velvety, with a slight French accent.' },
+  'polar-bear': { name: 'Bärchen', desc: 'Male, a huge polar-bear man. Extremely deep, booming bass voice, growly and rumbling like a bear, slow and warm, with a slight German accent.' },
 };
 
 export const FPS = 50; // loudness steps a second

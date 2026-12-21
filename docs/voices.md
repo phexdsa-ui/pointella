@@ -1,23 +1,40 @@
 # Voices
 
 The characters talk with real voices (Phex: "real voices. are there free ones?", then "yes" to
-Kokoro rendered ahead of time, one voice a character, small files the lip sync follows).
+voices rendered ahead of time, one voice a character, small files the lip sync follows). The first
+set (Kokoro, PR 364) was "sufficiant for starters but they got no emotion"; of the emotional ones
+Phex picked Qwen3-TTS ("2nd is beautiful"), and of three ways to keep each character one person,
+one acted take a mood ("3"). The comparisons: `/mnt/project-files/voices/emotion-compare.mp3`,
+`qwen-steady-compare.mp3` (project files).
 
 ## How it works
 
-- **Kokoro** ([Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), Apache-2.0, voices
-  included) speaks every line once, ahead of time, in each character's own voice. Nothing runs on
-  the phone but playing a small file: no speech model in the page, no service, no cost.
+- **Qwen3-TTS** ([Qwen/Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS), Apache-2.0; the
+  1.7B VoiceDesign and Base models, safetensors from the official Hugging Face pages, no remote
+  code) speaks every line once, ahead of time. Nothing runs on the phone but playing a small file.
+- **A voice in words**: each character is described (`VOICES[id].desc` in `src/chars/voice.js`:
+  age, voice, accent). Bärchen's is extra deep and growly (Phex: "got no deep bearish voice").
+- **One acted take a mood** (`src/chars/voices/<id>/takes/<mood>.ogg`, kept in the repo): the
+  voice design model says a mood sentence (`TAKES` in `qwen.py`) as the description and the mood
+  ask (fury through clenched teeth, panic, laughter, grief, amazement, calm). The calm take is the
+  character's voice; of three tries of each other mood, the one whose speaker embedding is closest
+  to it is kept, so angry Ivan and calm Ivan are still Ivan.
+- **Every line in its mood's voice**: the clone model says each line from its mood's take (the
+  take's voice and manner), twelve lines at once. A line's mood is `moodOf(text)` in
+  `src/chars/talk.js`: given by hand for every line the cast says now (`LINE_MOODS` in
+  `src/chars/voices/moods.js`, a choice made
+  while building; `{n}` and `{boss}` stand for any number and name), else guessed from its words.
+  The face shows the same mood, so voice and face agree.
 - **The lines** are every line a character can say: the story scene's talk (`TALK`, `TALK_BOSS`,
-  `TALK_CORE`, `TALK_STORY` in `src/story/scene.js`, with each ship count `{n}` it can get, 3 to 6
-  flying past and 3 or 4 round a boss, and each monster's name `{boss}`) and the talking frame's
-  (`TALK_LINES` in `src/chars/talk.js`) and the chill opening scene's chat (`games/lms/opening-lines.js`).
+  `TALK_CORE`, `TALK_STORY` in `src/story/scene.js`, with each ship count `{n}`, 3 to 6 flying
+  past and 3 or 4 round a boss, and each monster's name `{boss}`), the talking frame's
+  (`TALK_LINES` in `src/chars/talk.js`) and the chill opening's chat (`games/lms/opening-lines.js`).
   `src/chars/voices/lines.js` lists them.
 - **The files**: `src/chars/voices/<character>/<key>.ogg`, mono Ogg Opus at 20 kbit/s (about 8 KB
   a line), the silence at both ends cut to a little. The key is a hash of the line's words
   (`lineKey`, FNV-1a), so the page finds a line's file from its words alone.
   `src/chars/voices/index.js` (written by the renderer, never by hand) says which lines each
-  character has a file for. About 120 lines × 9 characters, about 9 MB; the APK carries them too
+  character has a file for. About 130 lines × 9 characters, about 9 MB; the APK carries them too
   (it copies `src/**`).
 - **Playing** (`src/chars/voice.js`, `createVoice`): a line's file is fetched and decoded when it
   is said (kept for the next time), played through Web Audio. Its loudness (`envelopeOf`, 50
@@ -27,27 +44,17 @@ Kokoro rendered ahead of time, one voice a character, small files the lip sync f
   them (how much is said × the line's length), the mouth takes the shape of the letter on show,
   the jaw opens with the loudness (a letter's jaw × (0.45 + 0.8 × loudness)), and in a pause
   (loudness under 0.08) the mouth rests. Without a voice file (a new line not rendered yet, a
-  character without a voice, sound off) the line types at its own pace with the letters alone,
-  as before.
+  character without a voice, sound off) the line types at its own pace with the letters alone.
 - **Sound starts on the first touch** (a browser only lets sound start from one): until then the
   lines type without it. The scene's first touch also goes full screen.
 
 ## The voices (a choice made while building, for Phex to listen to)
 
-| Character | Name | Kokoro voice | Speed |
-| --- | --- | --- | --- |
-| warrior | Ivan | `am_fenrir` (deep) | 0.92 |
-| mechanic | Nova | `af_heart` | 1.05 |
-| green-man | Jade | `am_michael` | 1.0 |
-| captain | Marek | `bf_emma` (British, the navy captain) | 0.97 |
-| raider | Rook | `af_kore` | 1.0 |
-| punk-man | Spike | `am_puck` | 1.08 |
-| punk-woman | Nyx | `af_aoede` | 1.08 |
-| femme-fatale | Vesper | `af_bella` (low, slow) | 0.9 |
-| polar-bear | Bärchen | `bm_george` (deep, British, slow) | 0.88 |
-
-`VOICES` in `src/chars/voice.js`. Bärchen's voice is there before his model: his lines are ready
-when he joins `rigged.js` as `polar-bear`.
+`VOICES` in `src/chars/voice.js`: Ivan (warrior, very deep gravelly bass, Eastern European), Nova
+(mechanic, bright husky mezzo), Jade (green-haired man, easy baritone), Marek (navy captain,
+firm British alto), Rook (raider, smoky alto, Scottish), Spike (punk man, raspy tenor, London),
+Nyx (punk woman, sharp and sarcastic), Vesper (femme fatale, sultry contralto, French), Bärchen
+(polar-bear, booming growly bass, German).
 
 ## Pages
 
@@ -63,22 +70,22 @@ when he joins `rigged.js` as `polar-bear`.
 
 ## Making the files again
 
-After a new or changed line, or a changed voice:
+After a new or changed line, a changed mood or description:
 
 ```
-python -m venv v && v/bin/pip install kokoro-onnx soundfile        # once, outside the repo
-# the two model files, once: kokoro-v1.0.onnx and voices-v1.0.bin from
-# github.com/thewh1teagle/kokoro-onnx/releases (model-files-v1.0)
-node src/chars/voices/render.mjs --model <their folder> --python v/bin/python [--only <character>] [--again]
+python -m venv v && v/bin/pip install torch qwen-tts soundfile        # once, outside the repo
+HF_HUB_DISABLE_XET=1 node src/chars/voices/render.mjs --python v/bin/python [--only <character>] [--again] [--new-takes]
 ```
 
-It speaks only the lines with no file yet (`--again`: all of a character's, after a voice change),
-drops the files of lines no longer said and writes `index.js`. ffmpeg with libopus encodes. On a
-cloud machine with 4 cores the whole cast took about an hour; a new line takes seconds.
-`tests/test-voice.html` fails while a line has no file.
+It speaks only the lines with no file yet, from the kept takes (`--again`: all lines again;
+`--new-takes`: new takes too, after a description change), drops the files of lines no longer
+said and writes `index.js`. The models (about 9 GB) download from Hugging Face on the first run;
+16 GB of memory holds one at a time, so the takes' tries come first, then the lines. ffmpeg with
+libopus encodes. On a cloud machine with 4 cores: about 25 s a take's try, 1 h for the takes of
+the whole cast and about 3 h for its lines; a new line takes seconds. `tests/test-voice.html`
+fails while a line or a take has no file.
 
 ## Licences
 
-Kokoro-82M: Apache-2.0 (the model and its voices). kokoro-onnx (the runner): MIT. espeak-ng
-(turns words into sounds while rendering, GPL-3.0) runs only on the machine that renders; nothing
-of it is in the repo or the app. The voice files are our own output (THIRD_PARTY_NOTICES.md).
+Qwen3-TTS (the code, `qwen-tts` on PyPI, and the models): Apache-2.0. Nothing of it is in the
+repo or the app; the voice files and takes are its output (THIRD_PARTY_NOTICES.md).

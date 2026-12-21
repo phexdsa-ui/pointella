@@ -10,9 +10,10 @@
 //       it and the mouth rests in its pauses; left out, the letters alone move it (no sound)
 //       mood: an expression preset's name (src/plugins/presets.js); it blends in and stays
 //       through the line (Phex: "give them emotions during the talk")
-//   moodOf(text)                          a mood for a line from its words (a guess, a choice)
+//   moodOf(text)                          a line's mood: given by hand (voices/moods.js), else a guess from its words
 //   talkTurns(turns, t, params)           the speaker's nod (skin.js poseBones turns)
 import { PRESETS } from '../plugins/presets.js';
+import { LINE_MOODS } from './voices/moods.js';
 
 export const TALK = {
   spring: 26,     // how fast the mouth reaches a sound's shape (higher: snappier)
@@ -46,7 +47,9 @@ const MOODS = [
   ['sadness', /\b(lost|gone|sorry|didn't make it|too late|alone)\b/i],
   ['surprise', /\b(what|look|wait|whoa|is that|unknown|never seen)\b/i],
 ];
+const HAND = Object.entries(LINE_MOODS).map(([t, mood]) => [new RegExp(`^${t.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace('{n}', '\\d+').replace('{boss}', '.+')}$`), mood]); // the hand-given moods (src/chars/voices/moods.js)
 export function moodOf(text = '') {
+  for (const [re, name] of HAND) if (re.test(text.trim())) return name;
   for (const [name, re] of MOODS) if (re.test(text)) return name;
   if (/!/.test(text)) return 'surprise';
   return 'neutral';
