@@ -213,6 +213,15 @@ in look around mode?"): a pill at the bottom, or `?tour=1`. Each character in
 the list's order looks around for 9 seconds after it has loaded (`?tourSecs=`;
 the time is a choice made while building), its name big in Bungee over it,
 then the next, round and round. Tapping Play all again, a move or a name stops it.
+Each one says a line while it stands (Phex: "we can add voice acting (cycling
+through lines) to the look around play through with lip sync?"): the talking
+frame's lines in turn, one each, in its own voice (src/chars/voice.js), the
+words under its name, the mouth opening with the voice's loudness
+(src/chars/talk.js; the same face rig as the talking frame), a small nod. It
+stays until the line is said (at least the 9 seconds). Without a voice file
+or with `?voice=0` the mouth follows the words as they type. Bärchen stays
+silent (his face does not talk yet). A browser lets sound start only after a
+touch: opened with `?tour=1`, the first line is silent until the page is tapped.
 
 ### Textured
 
