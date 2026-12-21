@@ -210,7 +210,8 @@ export function createView(canvas, g, opts = {}) {
     // chill: the star system under everything (stars.js): orbits, belt dust, sun, planets, comet
     if (g.sys) drawSystem(ctx, g, { S, z: P.z, T: g.T, t: T, W, H });
     if (g.sys && view.planet >= 0) drawSelected(ctx, g, view.planet, S, P.z, T);
-    if (rift) drawRift(ctx, g, { S, z: P.z, t: T, W, H });   // the band, the rift, anchors, HQs
+    lap?.('system');
+    if (rift) { drawRift(ctx, g, { S, z: P.z, t: T, W, H }); lap?.('rift'); }   // the band, the rift, anchors, HQs
     else dottedCircle(0, 0, R, C['rim-strong'], { step: 9, size: 1.6, spin: T * 0.01 });
     // the Aerie's great ring station and its Merc dock (aerie-art.js): in your team's Aerie only
     if (g.station) {
@@ -233,6 +234,7 @@ export function createView(canvas, g, opts = {}) {
       drawRock(ctx, sx, sy, r.r * P.z, T, r.look ?? k + 1);
     });
     if (farRocks.length) { ctx.fillStyle = 'rgba(214,180,120,0.55)'; ctx.beginPath(); for (let i = 0; i < farRocks.length; i += 3) dotPath(farRocks[i], farRocks[i + 1], farRocks[i + 2]); ctx.fill(); }
+    lap?.('rocks');
     if (g.eco) drawDeposits(ctx, g, { S, z: P.z, t: T, W, H });   // chill: what fleets mine (eco-view.js)
     if (g.bld) drawStructs(ctx, g, { S, z: P.z, t: T, W, H });   // chill: sites and structures (build-view.js)
     if (view.hall && g.sys) drawHallSite(ctx, g, view.hall, { S, z: P.z, t: T });   // a Wing hall place: the hall standing there (hall-site.js)
@@ -267,6 +269,7 @@ export function createView(canvas, g, opts = {}) {
       }
     }
     drawMonsters();
+    lap?.('items');
   }
 
   // space monsters (monsters.js): curled round their treasure; their eyes, arms and
@@ -637,6 +640,7 @@ export function createView(canvas, g, opts = {}) {
   }
 
   view.frame = (dt) => {
+    startLap();
     T += dt;
     if (canvas.clientWidth !== W || canvas.clientHeight !== H) resize();
     events();
@@ -657,22 +661,30 @@ export function createView(canvas, g, opts = {}) {
     if (gd && !gd.lost) { ctx.clearRect(0, 0, W, H); gd.begin(W, H, dpr, C['night-900']); }   // the night is the GPU canvas's, under this one
     else { ctx.fillStyle = C['night-900']; ctx.fillRect(0, 0, W, H); }
     view.gl = !!gd && !gd.lost;
-    drawField();
+    lap?.('ground');
+    drawField(); lap?.('field');
     drawMap();
-    drawBattles();
-    drawMotherships();
+    drawBattles(); lap?.('battles');
+    drawMotherships(); lap?.('ms');
     drawTeleports();
     if (rift) drawWormholes(ctx, g, { S, z: P.z, t: T, W, H });   // both ends of every jump, for everyone
-    drawFleets();
+    lap?.('jumps');
+    drawFleets(); lap?.('fleets');
     if (g.eco) drawCargo(ctx, g, { S, z: P.z, t: T, W, H });   // chill: mining beams and full holds
     if (g.bld) drawHaulers(ctx, g, { S, z: P.z, t: T, W, H });   // chill: convoys and drones
     if (g.pir) drawPirates(ctx, g, { S, z: P.z, t: T, W, H });   // chill: pirates
-    drawMarks(dt);
+    lap?.('chill');
+    drawMarks(dt); lap?.('marks');
     drawTarget();
     drawAim();
     drawTpPreview();
     if (view.gl) gd.end();
+    lap?.('gpu');
   };
+  // view.parts: a Map the frame adds its parts' ms to (?fps, fps.js), or null: no timing
+  view.parts = null;
+  let lap = null, lapT = 0;
+  const startLap = () => { const m = view.parts; if (!m) { lap = null; return; } lapT = performance.now(); lap = (k) => { const t = performance.now(); m.set(k, (m.get(k) ?? 0) + t - lapT); lapT = t; }; };
   view.target = null;
   // the first tap of a send (Phex: "a quick double tap with visual pointella style feedback after the first
   // tap"): a dotted ring closes in on the spot while the second tap can still come, and dots run from each
