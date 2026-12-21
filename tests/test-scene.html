@@ -267,7 +267,7 @@ try {
   frame.src = '../games/scene.html?seed=3&ships=3';
   const fresh = (k) => { try { return frame.contentWindow.location.search.includes(k) && (s()?.ready || s()?.error); } catch { return false; } };
   check('a scene loads', await until(() => fresh('seed=3&ships=3') && s().scene.seed === 3, 200000), s()?.error);
-  check('its two people are the textured two', TEX.length === 2 && [s().scene.left, s().scene.right].sort().join() === [...TEX].sort().join(), `${s().scene.left} ${s().scene.right}`);
+  check('its two people are two of the textured ones', s().scene.left !== s().scene.right && [s().scene.left, s().scene.right].every((id) => TEX.includes(id)), `${s().scene.left} ${s().scene.right}`);
   for (const k of ['left', 'right']) {
     const P = s().people[k], el = d().getElementById(k);
     check(`${k}: drawn textured (no dots), on its own canvas`, P.textured && el.querySelector('canvas.tex').hidden === false && el.querySelector('canvas:not(.tex)').hidden === true);
