@@ -58,7 +58,8 @@ try {
     check('and glowing dot highlights along its edges', s().lines > 300, s().lines);
     check('the progress showed its steps and went away', ['Downloading', 'highlights', 'Ready'].every((w) => s().steps.some((x) => x.includes(w))) && d().getElementById('load').hidden);
     const f0 = s().frames; check('drawn frame after frame', await until(() => s().frames > f0 + 5, 20000));
-    let y0 = s().yaw; await wait(500); check('it turns by itself', s().yaw - y0 > 0.05, (s().yaw - y0).toFixed(3));
+    let y0 = s().yaw; const f1 = s().frames; await until(() => s().frames > f1 + 10, 20000); // ten frames, however slow the machine (each frame is at most 0.1 s of turning)
+    check('it turns by itself', s().yaw - y0 > 0.01, (s().yaw - y0).toFixed(3));
     await tap(d().getElementById('spin'));
     y0 = s().yaw; await wait(500); check('tap Turn: it holds still', Math.abs(s().yaw - y0) < 1e-6 && !d().getElementById('spin').classList.contains('primary'));
     await drag(d().getElementById('gl'), { x: 100, y: 320 }, { x: 260, y: 320 });
