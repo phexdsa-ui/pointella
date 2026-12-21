@@ -196,7 +196,7 @@ three.js on its own canvas); the Textured pill switches to the dots and back,
   compressed (`<name>-tex.glb`, 5.5 and 4.2 MB). No face lines in the textured
   look (the texture has the face), the highlights only below the head.
 
-### The talking frame
+### The talking frame (faces that talk)
 
 `games/talk.html` (news on the start page, no card): one of the story
 scene's frames on its own, the same 3:4 shape, tint and camera as the left
@@ -208,21 +208,52 @@ what the head carries in sky, the rest dim; a key under the frame) and
 **Talk** (talks as in the scene, the frame glows). Drag to turn round it.
 `?who=&view=model&parts=1&talk=1`.
 
-What moves while talking is `src/chars/talk.js`, shared with the scene: the
-jaw (`talkJaw`, opening and shutting about 2.4 times a second) and a small
-nod (`talkTurns`, 0.03 rad); the rest keeps its idle sway. The jaw's dots are
-`jawWeights` in `src/chars/cast/build-rigged.js`: from just under the mouth
-line (the face lines file's two lowest lines give the mouth and the lower lip:
-`jawOf`) down to the bottom of the chin (0.44 under the nose), in front of
-the neck (no further back than 0.4 behind the nose), fading out to the sides.
-The plain model gets the same weights on its points (`meshWeights`) and the
-same drop in its shader. The bug it fixed: the box began under the lower lip
-and went down to 0.75 under the nose, so the lips stayed shut and the neck,
-the collar and the top of the chest moved instead. Choices made while
-building: the jaw opens to half the renderer's drop (0.06, about a fifth of the
-mouth's width; `TALK.open`), the nod 0.03 rad (was 0.04), the jaw drops
-straight down (a continuous model stretches at the jaw's edge: the plain view
-shows it, the dots open a gap at the lips).
+Since Phex's "mouths look still very odd" and "shouldnt we use our own engine
+for moving parts?", the faces move with the dot face engine's own face rig
+(`src/chars/face-rig.js`), not a box of jaw weights:
+
+- **The jaw** is the engine's (`src/face/rig/jaw.js`): a hinge that turns the
+  jaw (`FACE.jawAngle` 0.3 rad at full open), the lips parting at the mouth's
+  seam, fading out at the corners, the cheeks and under the chin, nothing of
+  the neck. The inside of the open mouth is dark (`FACE.dark`).
+- **The mouth and brow shapes** are the engine's deformers
+  (`src/face/rig/deformers/mouth.js`, `brows.js`): smile up/down, wide, round,
+  lip press, upper lip raise, brows raised, inner brows up, furrow.
+- **Where the face is**: the engine's map (u to the side, v from chin -1 to
+  crown 1) is laid on the character through its marks: the mouth seam, the
+  corners, the chin, the eyes, the brows (`faceOf`, read from the face lines
+  file; the textured models give theirs as `texFace` in `rigged.js`, measured
+  from front pictures by eye).
+- **Dots**: `rigDots` moves the skinned dots (after `skinDots`). **Models**
+  (plain and textured): `rigMesh` puts the shapes into the mesh as morph
+  targets and turns the jaw in its shader.
+
+`src/chars/talk.js` (`createTalker`), shared with the scene, drives them:
+
+- **The sounds**: each letter as it is typed gives the mouth a shape (open
+  vowels, round o/u/w, closed m/b/p, f/v on the lip, wide s/e/i), blended by
+  a spring (small steps, so a slow frame cannot fly it open: a check for that).
+- **The emotions** (Phex: "give them emotions during the talk"): each line
+  has a mood, the engine's expressions (`src/plugins/presets.js`: neutral,
+  joy, sadness, anger, surprise, fear), given by the line or guessed from
+  its words (`moodOf`). The one talking shows it strongly, the one listening
+  a little; it blends in over half a second.
+- A small nod (`talkTurns`, 0.03 rad).
+
+The talking frame has **Textured** (the textured model, where there is one),
+**Close** (the face up close), the mood pills (tap a lit one again for each
+line's own mood) and the line being said under the frame. **Moving parts**
+shows the jaw in coral, the shapes in amber, the head in sky. `?mood=`,
+`?close=1`, `?view=textured`.
+
+The first bug (PR 341): the box of jaw weights moved the neck, the collar
+and the chest, and the lips stayed shut. The second: the textured models'
+lips never opened and the chin stretched into streaks.
+
+Choices made while building, for Phex to confirm: the jaw's turn (0.3 rad),
+the shapes' strength (`FACE.gain` 1.6), the sounds table, the mood words, the
+moods' strengths (`TALK.moodTalk` 0.85, `moodListen` 0.45), the textured
+models' marks.
 
 ### Resource tests
 

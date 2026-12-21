@@ -7,18 +7,17 @@
 //   drawn as a three.js SkinnedMesh, so the graphics chip moves it; the highlight
 //   dots along the clean mesh's sharp edges are moved on the CPU (skinDots).
 //   buildTextured(scene, who, { step, jaw })
-//     jaw   true: the chin and lower lip drop with uJaw.value, as the dots' jaw (the same
-//           weights and drop: build-rigged.js meshWeights, render.js), for talking (the story scene)
+//     jaw   true: the face moves: the engine's face rig on the model (src/chars/face-rig.js rigMesh,
+//           the marks from rigged.js texFace), c.face.set(params) (the story scene, the talking frame)
 //   frame: the size of this frame against build-rigged.js's (the dots'), for a camera set for those
-//   returns { R, mesh, rest, mid, h, nose, frame, model, highlights, bound, count, update(), uJaw, jawVerts }
+//   returns { R, mesh, rest, mid, h, nose, frame, model, highlights, bound, count, update(), face, jawVerts }
 //     update(): after poseBones, moves the highlights
 import * as THREE from 'three';
 import { loadGlb, edgeLines } from '../sample.js';
 import { bindToSkin, restOf, skinDots } from '../skin.js';
 import { RIGGED, filesOf } from './rigged.js';
-import { jawOf, meshWeights } from './build-rigged.js';
-
-const DROP = 0.12; // the dots' jaw drop at uJaw 1 (render.js)
+import { meshWeights } from './build-rigged.js';
+import { faceOf, rigMesh } from '../face-rig.js';
 
 const S = 10; // world units: the model x10, front turned to +z (as build-rigged.js)
 const place = (scene) => { const g = new THREE.Group(); g.add(scene); scene.rotation.y = -Math.PI / 2; g.scale.setScalar(S); g.updateMatrixWorld(true); return g; };
@@ -109,19 +108,12 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   mesh.parent.add(model); model.bind(mesh.skeleton, mesh.bindMatrix); model.frustumCulled = false;
   mesh.visible = false; // the rigged model only lends its skeleton
   scene.add(RG);
-  const uJaw = { value: 0 }; let jawVerts = 0;
-  if (jaw) { // the chin and lower lip drop, in world space after the skin (as games/talk.html's plain model)
-    const J = jawOf(F), W = meshWeights(model, nose, Object.fromEntries(Object.entries(J).map(([key, x]) => [key, x * k]))); // the jaw's box, in this frame's size
-    jawVerts = W.jaw.filter((x) => x > 0).length;
-    geo.setAttribute('aJaw', new THREE.BufferAttribute(W.jaw, 1));
-    const m = src.material.clone();
-    m.onBeforeCompile = (sh) => {
-      sh.uniforms.uJaw = uJaw;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aJaw; uniform float uJaw;')
-        .replace('#include <project_vertex>', `vec4 jw = modelMatrix * vec4(transformed, 1.0); jw.y -= uJaw * ${(DROP * fitM.elements[0]).toFixed(4)} * aJaw;
-vec4 mvPosition = viewMatrix * jw; gl_Position = projectionMatrix * mvPosition;`);
-    };
-    model.material = m;
+  let face = null, jawVerts = 0;
+  if (jaw) { // the face rig: its marks measured on this model (texFace), else the face lines' in this frame's size
+    const marks = R.texFace ? faceOf(F, R.texFace) : Object.fromEntries(Object.entries(faceOf(F)).map(([key, x]) => [key, x * k]));
+    model.material = src.material.clone();
+    face = rigMesh(model, nose, marks, meshWeights(model).pos, model.material);
+    jawVerts = face.jaw.filter((x) => x > 0).length;
   }
 
   await step(0.8, 'Drawing the highlight lines…');
@@ -132,7 +124,7 @@ vec4 mvPosition = viewMatrix * jw; gl_Position = projectionMatrix * mvPosition;`
   hg.setAttribute('position', new THREE.BufferAttribute(hpos, 3).setUsage(THREE.DynamicDrawUsage)); hg.setAttribute('aCol', new THREE.Float32BufferAttribute(E.col, 3));
   const highlights = new THREE.Points(hg, material); highlights.frustumCulled = false; scene.add(highlights);
   return {
-    R, mesh, rest: restOf(mesh.skeleton.bones), mid: (box.min.y + box.max.y) / 2, h, nose, frame: fitM.elements[0], model, highlights, bound, count, textured: !!src.material?.map, uJaw, jawVerts,
+    R, mesh, rest: restOf(mesh.skeleton.bones), mid: (box.min.y + box.max.y) / 2, h, nose, frame: fitM.elements[0], model, highlights, bound, count, textured: !!src.material?.map, face, jawVerts,
     update() { skinDots(mesh, bound, hpos, hdir); hg.attributes.position.needsUpdate = true; },
     dispose() { scene.remove(RG); scene.remove(highlights); geo.dispose(); hg.dispose(); },
   };
