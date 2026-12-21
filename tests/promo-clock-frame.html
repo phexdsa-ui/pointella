@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Pointella: a page with the promo clock (for tests/test-promo.html)</title>
+<script src="../src/promo/clock.js"></script>
+<style>html, body { margin: 0; height: 100%; background: #0a0e1f; color: #cde; font: 14px sans-serif; }</style>
+<p id="hideme">a control the promo hides</p>
+<script>
+// every requestAnimationFrame time this page got, newest last
+window.stamps = [];
+(function f(ts) { window.stamps.push(ts); if (window.stamps.length > 300) window.stamps.shift(); requestAnimationFrame(f); })(performance.now());
+</script>
