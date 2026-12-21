@@ -152,9 +152,15 @@ workflow. What worked:
    views from one front picture; they go in `src/chars/cast/models/<name>/views/`.
    Hand-made or mirrored side views went wrong: the blue armour woman's head
    came out facing backwards. In Tripo's views "left" faces screen-right.
-2. **Shape only, no texture.** Tripo's textures smeared hair over the face;
-   the dots take their colours from the four view pictures instead,
-   projected onto the shape by which way each spot faces.
+2. **Shape first, texture after.** The model is made without a texture
+   (Tripo's textures made with the model smeared hair over the face); the
+   dots take their colours from the four view pictures, projected onto the
+   shape by which way each spot faces. Then the high poly gets its texture
+   in a step of its own: Tripo's texture step from the four views, 4K,
+   lighting taken off (about 20 to 40 credits), shrunk for the site (4K
+   JPEG, simplified, compressed) to `<name>-tex.glb`, with `texFace` in
+   `rigged.js`. Phex asked for it on 2026-12-21 ("why have the characters no
+   textures?"); every character since has one.
 3. **High poly, then retopology** (the warrior): a detailed model (about
    1 million faces) and Tripo's smart low poly (about 10 000 quads) from it.
    The dots sit on the high poly; the highlight lines come from the low
