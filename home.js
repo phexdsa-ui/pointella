@@ -4,7 +4,9 @@
 //   opens a page inside the start page, fullscreen, kind 'video' plays a
 //   video in the card (muted, looping; a tap opens it with sound controls;
 //   tag is its small word, default 'Demo video'; wide: true for a landscape
-//   clip, which takes the whole row).
+//   clip, which takes the whole row). kind 'image' shows a picture whole in
+//   the card (image: the full picture, a tap opens it; card: a smaller copy
+//   shown in the card; tag, default 'Picture').
 //   file may carry ?game=<id> (a dice table preset). A 'page' card may have tag (the small word over the title), go (its
 //   button, default 'Open') and apks: Android apps of the game, each
 //   { label, release, asset }, shown as pills under the card.
@@ -18,6 +20,14 @@
 export const REPO = 'https://github.com/phexdsa-ui/pointella';
 
 export const FEATURED = [
+  {
+    kind: 'image',
+    tag: 'New today',
+    title: 'Last Man Standing: the new ships and heroes',
+    about: 'The story scene, the frigate, destroyer and cruiser in team colours, a ship battle, the textured warrior and mechanic and the green-haired man. Every picture is a real frame from the game\'s pages.',
+    image: 'media/promo/new-assets.jpg',
+    card: 'media/promo/new-assets-card.jpg',
+  },
   {
     kind: 'video',
     title: 'See it on a phone',
@@ -145,6 +155,7 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-21', text: 'A promo picture of today\'s new assets on the start page: the story scene, the three ships in team colours, a ship battle and the heroes, all real frames from the pages.', page: 'games/promo.html' },
   { date: '2026-12-21', text: 'Promo player: a Last Man Standing trailer played live from the real pages, each shot loaded behind the last with its clock stopped and started at the cut.', page: 'games/promo.html' },
   { date: '2026-12-21', text: 'Faces that talk: the textured faces open their mouths clean and dark now, and the talking frame has a Highlights pill for the textured look.', page: 'games/talk.html?view=textured' },
   { date: '2026-12-21', text: 'Faces that talk: the characters\' mouths now move with the face engine\'s own rig (a jaw that turns, lips that part, mouth shapes for each sound) and show a mood while they talk, also in the story scene.', page: 'games/talk.html' },
