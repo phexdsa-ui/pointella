@@ -1975,7 +1975,7 @@ let opening = null, galOpenFn = null, galCloseFn = null;
 function openingOf() {
   opening ??= createOpening({ before: $('hud'), view: () => view, game: () => g, me: () => ME, slowFps: TEST ? 0 : undefined,
     galaxy: galView ? { gv: galView, open: () => galOpenFn?.(), close: () => galCloseFn?.(), get home() { return galHere >= 0 ? galHere : galView.home; }, name: (id) => galaxy?.systems[id]?.name ?? '' } : null,
-    onEnd: () => { updateTop(); updateSkills(); hint('Tap the belt to mine', 4000); } });
+    onEnd: () => { updateTop(); updateSkills(); } });   // no ask after it (Phex: "tap the belt in the end makes no sense at all")
   return opening;
 }
 function maybeOpening() {
