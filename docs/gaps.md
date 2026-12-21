@@ -120,8 +120,9 @@ in the pull request that closes it.
 - Rugged and Fierce faces: confirm the choices in [faces.md](faces.md#rugged-and-fierce)
   (names, icons, how far each goes, the look held on top); not yet seen on a phone.
 - `test-playfield-games`: the pool swirl check is flaky.
-- GitHub Pages deploy: now and then fails with "No artifacts named github-pages"; a fresh
-  run of the Pages workflow (`workflow_dispatch` of `pages.yml`) fixes it.
+- GitHub Pages deploy: now and then failed with "No artifacts named github-pages": the deploy looked for the
+  upload before GitHub listed it. It waits 20 s since 2026-12-21; if it still happens, a fresh run of the
+  Pages workflow (`workflow_dispatch` of `pages.yml`) fixes it.
 - Failing on main 2026-12-18 with `tests/run-all.mjs` (headless Chromium), also
   when run alone: `test-dice` "any number of dice may go aside" and "rolling
   the rest keeps the aside dice"; `test-dice-readers` "Dice draft: tapped dice
