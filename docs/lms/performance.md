@@ -196,6 +196,16 @@ meter top left (`games/lms/fps.js`), twice a second:
 - `gpu on · 9,200 dots · <GPU>`: the map's GPU dots and the GPU's name
   (`gpu off` with `?gl=0` or no WebGL2).
 
+- `map: rift 3.1 · ms 2.0 · rocks 1.2`: the map's five biggest parts, ms a
+  frame on average (`view.parts`, timed only with `?fps`): `ground` (events,
+  wakes, the ground's springs), `field`, `system`, `rift` (Rift Breach's band,
+  anchors, HQs), `rocks`, `items` (deposits, structures, bonuses, monsters),
+  `battles`, `ms` (motherships), `jumps`, `fleets`, `chill` (cargo, convoys,
+  pirates), `marks`, `gpu` (the GPU draw).
+- `slowest 228 ms: rift 210 · ...`: the slowest frame of the half second and
+  its parts, so a spike that the average hides shows its cause (Phex: "there
+  is some hidden expensive draw": the same view took 13 ms and 228 ms).
+
 A screenshot of it on a phone says where the time goes there.
 
 ## Rift Breach's models on the GPU (2026-12-21)
