@@ -37,6 +37,8 @@ try {
     if (s().ship !== id) await tap(d().querySelector(`#fleet [data-ship="${id}"]`));
     check(`tap ${S.title}: it loads`, await until(() => s().ship === id, 90000), s().error);
     check('in under 15 s here', (performance.now() - started) / 1000 < 15, ((performance.now() - started) / 1000).toFixed(1));
+    const pill = d().querySelector(`#fleet [data-ship="${id}"]`).getBoundingClientRect();
+    check('its pill is in view', pill.left >= 0 && pill.right <= frame.clientWidth + 1, `${pill.left.toFixed(0)}..${pill.right.toFixed(0)}`);
     check('with its texture', s().textured);
     check('and glowing dot highlights along its edges', s().lines > 300, s().lines);
     check('the progress showed its steps and went away', ['Downloading', 'highlights', 'Ready'].every((w) => s().steps.some((x) => x.includes(w))) && d().getElementById('load').hidden);

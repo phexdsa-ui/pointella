@@ -99,6 +99,7 @@ async function show(id) {
     await step(1, 'Ready');
     Object.assign(state, { ship: id, lines: E.pos.length / 3, textured });
     for (const btn of $('fleet').children) btn.classList.toggle('primary', btn.dataset.ship === id);
+    $('fleet').querySelector('.primary')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); // the row scrolls sideways when the fleet is wider than the screen
     $('load').hidden = true;
   } catch (e) {
     state.error = String(e?.message ?? e);
