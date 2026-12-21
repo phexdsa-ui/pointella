@@ -80,14 +80,19 @@ lifts the mouth line's corners; breathing lifts everything a little.
 
 ## The cast
 
+Phex named them (2026-12-21), the names the pages show: Ivan (warrior), Nova (mechanic), Jade
+(green-haired man), Marek (navy captain), Rook (raider), Spike (punk man), Nyx (punk woman),
+Vesper (femme fatale), and Bärchen, the polar bear man (`polar-bear`). The folders keep their old ids.
+
 | Name | Model | State |
 | --- | --- | --- |
 | Heroine | "Sci-fi female armor" by razzaaqfarhan69, CC BY 4.0 | In the app. |
 | Hero | "Male Sitting Pose" by Imagigoo, CC BY 4.0 | In the app (arms lowered from the T-pose, his suit's own orange lights). Its material names another artist's "vanguard soldier"; Phex: "there are thausand vanguard soldiers..." and chose to add him with the credit (2026-12-18). If the original artist objects, he comes out. |
 
+| Bärchen | Made with Tripo from Phex's picture (a polar bear man with a third mechanical arm folded over his shoulder) | In `models/polar-bear/`, like the five above, textured. `muzzle: true` in `rigged.js` (the resource checks expect a dark nose and allow face lines out to 0.7); not in the talking frame yet (`draftFace`): the face rig does not fit a muzzle yet. |
 | Warrior | Made with Tripo from Phex's picture (blond warrior, cape, cross, gun) | Models only, not baked yet: in `models/warrior/`: `warrior.glb` (clean low poly, about 10 000 quads, rigged, 78 bones), `warrior-low.glb` (the same without the rig), `warrior-high.glb` (high poly, about 1 million faces). |
 | Mechanic | Made with Tripo from Phex's picture (a hangar mechanic, stood up in an A-pose with Tripo's image generation, then the warrior's recipe) | Models: `mechanic.glb` (clean low poly, rigged), `mechanic-low.glb`, `mechanic-high.glb` (about 1 million faces); views and face lines in `models/mechanic/views/`. On the rigged characters page. |
-| Captain, Raider, Punk man, Punk woman, Femme fatale | Made with Tripo from Phex's pictures with the face rules (step 0 below: A-pose, neutral face, lips slightly parted, a dot-ring badge of our own) | In `models/<id>/` (`captain`, `raider`, `punk-man`, `punk-woman`, `femme-fatale`): `<id>-high.glb` (about 1 million faces), `<id>-low.glb`, `<id>.glb` (rigged); views and face lines in `views/`. On the rigged characters page, in dots (no texture yet). Their face lines are the mechanic's with each face's nose height and skin colour: a choice made while building. Marked `draftFace` in `rigged.js`, so they stay out of the talking frame until their lines are measured on them (with the mechanic's lines the jaw moved the raider's chin and throat and the punk man's beard below the chin). |
+| Captain, Raider, Punk man, Punk woman, Femme fatale | Made with Tripo from Phex's pictures with the face rules (step 0 below: A-pose, neutral face, lips slightly parted, a dot-ring badge of our own) | In `models/<id>/` (`captain`, `raider`, `punk-man`, `punk-woman`, `femme-fatale`): `<id>-high.glb` (about 1 million faces), `<id>-low.glb`, `<id>.glb` (rigged), `<id>-tex.glb` (Tripo's texture from the four views at 4K, shrunk like the mechanic's); views and face lines in `views/`. On the rigged characters page and the talking frame, textured. Face lines measured on a front render of each head with a grid in world units round the nose (nose = the nostrils' height, as on the mechanic); `marks` in `face.json` and `texFace` in `rigged.js` carry the chin and, where needed, `chinFade` 0 (the jaw ends at the chin) and `jawWidth` (the raider: her loose strands beside the face stay still). |
 | Green-haired man | Made with Tripo from Phex's character sheet | Models only, not baked yet: in `models/green-man/`: `green-man.glb` (rigged, 78 bones), `green-man-high.glb` (no rig), about 100 000 faces; face lines in `views/face.json`. |
 
 Models Phex sent that were left out: a uniform girl (an anime schoolgirl
@@ -147,9 +152,15 @@ workflow. What worked:
    views from one front picture; they go in `src/chars/cast/models/<name>/views/`.
    Hand-made or mirrored side views went wrong: the blue armour woman's head
    came out facing backwards. In Tripo's views "left" faces screen-right.
-2. **Shape only, no texture.** Tripo's textures smeared hair over the face;
-   the dots take their colours from the four view pictures instead,
-   projected onto the shape by which way each spot faces.
+2. **Shape first, texture after.** The model is made without a texture
+   (Tripo's textures made with the model smeared hair over the face); the
+   dots take their colours from the four view pictures, projected onto the
+   shape by which way each spot faces. Then the high poly gets its texture
+   in a step of its own: Tripo's texture step from the four views, 4K,
+   lighting taken off (about 20 to 40 credits), shrunk for the site (4K
+   JPEG, simplified, compressed) to `<name>-tex.glb`, with `texFace` in
+   `rigged.js`. Phex asked for it on 2026-12-21 ("why have the characters no
+   textures?"); every character since has one.
 3. **High poly, then retopology** (the warrior): a detailed model (about
    1 million faces) and Tripo's smart low poly (about 10 000 quads) from it.
    The dots sit on the high poly; the highlight lines come from the low
