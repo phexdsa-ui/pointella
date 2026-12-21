@@ -224,6 +224,21 @@ the model turns every frame instead of 10 times a second (choice). On plain
 anchor: 112 → 259 frames in 6 s (p95 117 → 33 ms). Screenshots match.
 Checked by `test-lms-gl` ("models on the GPU").
 
+## Rocks on the GPU (2026-12-21)
+
+Phex: "seriously the rocks are heavy". The meter on the phone said so:
+`rocks 120` to `130` ms a frame in Rift Breach's ridges, every frame, not a
+spike. Each rock was a kept picture (`stamp`, one `OffscreenCanvas` per rock
+and size), drawn with `drawImage`. That is cheap on the PC (rocks about 1 ms)
+but on the phone about 100 pictures made on another canvas cost 120 ms.
+
+On the GPU dots a rock's ~400 lit dots now go straight to the GPU
+(`rockDots` in `looks.js`, `glDot` in `gl-dots.js`). They are worked out once
+per rock: rocks don't turn. On the PC that is slower than the pictures (rocks
+6.6 ms at a 6x slowed CPU, about 80 rocks on screen), so the phone's meter
+decides. Fewer dots on small rocks looked blotchy, so every dot is kept.
+`?gl=0` keeps the pictures. Checked by `test-lms-gl` ("rocks on the GPU").
+
 ## Next, if the phone stutters
 
 1. WebGL2 instanced renderer for ground, fleets, motherships and effects;

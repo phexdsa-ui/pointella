@@ -23,6 +23,7 @@
       map's parts and the slowest frame's parts
     - a Rift Breach anchor (struct-art.js) goes dot by dot to the GPU, glowing,
       no picture; on plain 2D it stays a kept picture
+    - so does a rock (looks.js): its lit dots to the GPU, worked out once
   How fast it is on a phone: for Phex to see (headless has no real GPU).
 -->
 <style>
@@ -35,6 +36,7 @@
 import { createChecks, wait, until, tap, safeCapture } from './test-touch.js';
 import { glDots, parseColour } from '../games/lms/gl-dots.js';
 import { drawStructPic } from '../games/lms/struct-art.js';
+import { drawRock } from '../games/lms/looks.js';
 import { riftModel } from '../games/lms/rift-art.js';
 
 const t = createChecks(document.getElementById('out'));
@@ -90,6 +92,21 @@ try {
     const plain = document.createElement('canvas'); plain.width = plain.height = 100; const pg = plain.getContext('2d'); let pics2 = 0; const di2 = pg.drawImage.bind(pg); pg.drawImage = (...a) => { pics2++; return di2(...a); };
     drawStructPic(pg, m, 'test-anchor', 0, 0, 100, 1.5, { pitch: 0.5, step: 2 });
     check('on a plain 2D canvas it is still one kept picture (drawImage)', pics2 === 1, String(pics2));
+    delete real2.drawImage;
+  }
+
+  section('rocks (looks.js) on the GPU');
+  {
+    const real2 = c2.getContext('2d'); let pics = 0; const di = real2.drawImage.bind(real2); real2.drawImage = (...a) => { pics++; return di(...a); };
+    n = frame(() => drawRock(ctx, 100, 50, 30, 0, 7));
+    check('a rock drawn on the stand-in: its lit dots on the GPU (hundreds), no picture on 2D', n > 200 && pics === 0 && ink() === 0, `${n} dots, ${pics} pictures, ${ink()} px`);
+    const mid = px(100, 50);
+    check('…sand-coloured where it lies', mid[0] > 90 && mid[0] > mid[2] + 30, String(mid));
+    const n1 = n; n = frame(() => drawRock(ctx, 100, 50, 30, 0, 7));
+    check('…the same dots the next frame (worked out once per rock)', n === n1, `${n} vs ${n1}`);
+    const plain = document.createElement('canvas'); plain.width = plain.height = 100; const pg = plain.getContext('2d'); let pics2 = 0; const di2 = pg.drawImage.bind(pg); pg.drawImage = (...a) => { pics2++; return di2(...a); };
+    drawRock(pg, 50, 50, 30, 0, 7);
+    check('on a plain 2D canvas a rock is still a kept picture (drawImage)', pics2 === 1, String(pics2));
     delete real2.drawImage;
   }
 
