@@ -7,12 +7,14 @@
 //     ships  ids to pick the flying ships from (src/ships/ships.js)
 //     left, right, count   fix a person or the number of ships
 //     mode   'flyby' (ships flying past), 'boss' (the ships fight one of the game's monsters)
-//            or 'core' (ships of all four teams fight the vault, the galaxy core's boss)
+//            'core' (two team fleets turn on the vault, the galaxy core's boss) or 'story'
+//            (the same fleets, as a story: they come in, face off, the vault appears, they
+//            turn on it, some are blasted, they run; the talk timed to it, lines with at)
 //     bosses [{ id, name }] to pick the boss from (Last Man Standing's monsters); boss fixes one
 //     teams  team ids to pick a core scene's two from; fleet: the ship ids of one side
 //            (Phex: "1 ward, 2 lances, 5 darts (frigates) per side")
-//   returns { seed, mode, left, right, ships: [flight], lines: [{ side, text }] } and, in a
-//   boss scene, boss: { id, name, x, y }
+//   returns { seed, mode, left, right, ships: [flight], lines: [{ side, text, at (a story) }] } and, in a
+//   boss scene, boss: { id, name, x, y }; in a story, story: { beats, blasts: [{ flight, at }] }
 //   a flight: { ship, dir (+1 to the right, -1 to the left), depth, height,
 //               speed, at, bank }, all but dir from 0 to 1; the page turns
 //               them into places on its screen. In a boss scene a ship circles
@@ -61,6 +63,26 @@ export const TALK_CORE = [
   ['Bring it down.', 'Everyone fires at once!', 'For the galaxy.'],
 ];
 
+// A story's beats (seconds from its start; the page plays them) and its talk, each line at
+// its moment (Phex: "first coming in, facing each other, boss appearing. turning on the boss.
+// fighting it. running away", "a bit of a talking inbetween", "some ships getting blasted").
+export const STORY_BEATS = Object.freeze({ standoff: 6, appear: 10, turn: 13, fight: 15.4, flee: 35, gone: 42, end: 46 });
+export const STORY_BLASTS = [20, 25, 30]; // when the vault gets one more ship
+export const TALK_STORY = [
+  [1, ['There they are. Hold the line.', 'Their whole fleet, coming straight at us.', 'Eight ships on the other side. Steady.']],
+  [4, ['We see you. Turn back, this sector is ours.', 'Not one step closer.', 'Weapons ready. Nobody fires first.']],
+  [7.5, ['Ours? Since when?', 'Make us.', 'You fire, we fire. Your choice.']],
+  [10.5, ['Wait. What is that, between us?', 'Something is waking up in the middle.', 'The vault. It is opening!']],
+  [12, ['It is aiming at both of us.', 'That is no friend of yours either.', 'It does not care whose colours we wear.']],
+  [13.5, ['Truce, for now. Turn on it!', 'All ships, about face. Target the vault!', 'Together, then. Fire!']],
+  [17, ['Darts on the plates, lances on the core.', 'Their lances are hitting it too. Good.', 'Keep the ward up front.']],
+  [22, ['We lost a frigate!', 'A frigate down! Close the gap.', 'One of ours is gone.']],
+  [27, ['We lost one too.', 'A frigate of ours, gone too.', 'It is picking us off one by one.']],
+  [32, ['A destroyer is gone. It is too strong.', 'It took a lance!', 'We cannot hold this.']],
+  [35.2, ['Fall back! Everyone out!', 'Retreat, all ships, now!', 'Break off! Run!']],
+  [39, ['Next time we bring more.', 'Until next time, rival.', 'It will still be here. So will we.']],
+];
+
 const pick = (r, list) => list[Math.floor(r() * list.length) % list.length];
 
 export function makeScene({ seed = 1, cast, ships, left, right, count, mode = 'flyby', bosses = [], boss: bossId, teams = [], fleet = [] } = {}) {
@@ -69,7 +91,7 @@ export function makeScene({ seed = 1, cast, ships, left, right, count, mode = 'f
   const L = left ?? pick(r, people);
   const others = people.filter((id) => id !== L);
   const R = right ?? (others.length ? pick(r, others) : L);
-  const core = mode === 'core', boss = mode === 'boss' || core;
+  const story = mode === 'story', core = mode === 'core' || story, boss = mode === 'boss' || core;
   const n = count ?? (core ? fleet.length * 2 : boss ? 3 + Math.floor(r() * 2) : 3 + Math.floor(r() * 4)); // 3 to 6 flying past, 3 or 4 round a monster, one a team round the vault
   const flights = [];
   for (let i = 0; i < n; i++) {
@@ -97,6 +119,15 @@ export function makeScene({ seed = 1, cast, ships, left, right, count, mode = 'f
   }
   const B = core ? { id: 'vault', name: 'The vault' } : boss ? (bosses.find((x) => x.id === bossId) ?? pick(r, bosses)) : null;
   const first = r() < 0.5 ? 'left' : 'right', second = first === 'left' ? 'right' : 'left';
+  if (story) { // the lines at their moments; who is blasted: a frigate of each side (the one who then says so), then a destroyer
+    // (the left frame speaks for the fleet from the left, team 0)
+    const lines = TALK_STORY.map(([at, turn], i) => ({ side: i % 2 ? second : first, text: pick(r, turn), at }));
+    const teamOf = (i) => (lines[i].side === 'left' ? 0 : 1);
+    const of = (team, slots) => { const slot = slots[Math.floor(r() * slots.length)]; return flights.findIndex((f) => f.team === team && f.slot === slot); };
+    const blasts = [{ flight: of(teamOf(7), [3, 4, 5, 6, 7]), at: STORY_BLASTS[0] }, { flight: of(teamOf(8), [3, 4, 5, 6, 7]), at: STORY_BLASTS[1] }, { flight: of(teamOf(9), [1, 2]), at: STORY_BLASTS[2] }];
+    const a = pick(r, teams), b = pick(r, teams.filter((t) => t !== a));
+    return { seed, mode: 'story', left: L, right: R, ships: flights, lines, teams: [a, b ?? a], boss: { id: 'vault', name: 'The vault', x: 0.5, y: 0.4 + r() * 0.2 }, story: { beats: STORY_BEATS, blasts } };
+  }
   const lines = (core ? TALK_CORE : boss ? TALK_BOSS : TALK).map((turn, i) => ({ side: i % 2 ? second : first, text: pick(r, turn).replace('{n}', String(n)).replace('{boss}', B?.name ?? '') }));
   const out = { seed, mode: core ? 'core' : boss ? 'boss' : 'flyby', left: L, right: R, ships: flights, lines };
   if (B) out.boss = { id: B.id, name: B.name, x: core ? 0.5 : 0.3 + r() * 0.4, y: 0.4 + r() * 0.2 };

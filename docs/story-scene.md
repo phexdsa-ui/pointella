@@ -95,10 +95,33 @@ plays it:
 
 Choices made while building, for Phex to confirm: the vault as the core boss
 (dice shapes, as the dice table's), its size and place, the formation, the
-ships at 0.62 of their size, the timings and toughness above. Next, a scene
-that moves like a story (Phex: "first coming in, facing each other, boss
-appearing. turning on the boss. fighting it. running away", "a bit of a
-talking inbetween", "some ships getting blasted").
+ships at 0.62 of their size, the timings and toughness above.
+
+## A story: the fleets, the vault, and a retreat
+
+Phex: "first coming in, facing each other, boss appearing. turning on the
+boss. fighting it. running away", "a bit of a talking inbetween", "some ships
+getting blasted". The Story pill (or `?mode=story`) plays the core scene's
+fleets and vault on a clock, `STORY_BEATS` in `src/story/scene.js`
+(seconds): coming in, noses on each other (0), facing off, holding (6), the
+vault appears, growing out of nothing with its bar, its plates opening (10),
+they turn on it (13), the fight (15.4), they run, tails on it, each fleet
+out past its own edge, faster and faster (35), gone, the battles over (42),
+and after 46 s it plays again (when Auto is on).
+
+- **The talk comes at its moments**: twelve lines (`TALK_STORY`, each with
+  its `at`), the two sides in turn, some in every part. A tap finishes the
+  line being typed; the next waits for its moment.
+- **Ships blasted**: three, picked from the seed (`story.blasts`): at 20 s a
+  frigate of one side, at 25 s one of the other, at 30 s a destroyer. The one
+  who then says "we lost one" is on the side that lost it (the left frame
+  speaks for the fleet from the left). The vault fires at the doomed ship at
+  once; it comes apart (the battle's burst) and stays gone. The others never
+  go down; the vault never falls (its health stops at 0.3).
+- `?speed=<k>` runs the whole clock faster (the test uses 3).
+
+Choices made while building, for Phex to confirm: the words, the timings,
+which ships are blasted and when, the vault winning, the replay.
 
 ## The generator
 

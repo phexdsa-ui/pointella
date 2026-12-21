@@ -22,7 +22,7 @@
 <iframe id="stage" title="story scene"></iframe>
 <script type="module">
 import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
-import { makeScene, TALK, TALK_BOSS, TALK_CORE } from '../src/story/scene.js';
+import { makeScene, TALK, TALK_BOSS, TALK_CORE, TALK_STORY, STORY_BEATS } from '../src/story/scene.js';
 import { SHIPS as SHIP_LIST, SHIP_TEAMS } from '../src/ships/ships.js';
 import { MONSTERS, MONSTER_IDS } from '../games/lms/rules.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
@@ -65,6 +65,20 @@ try {
   const per = (x, team, w) => x.ships.filter((f) => f.team === team && SHIP_LIST[f.ship].weapon === w).length;
   check('each side: 1 ward, 2 lances, 5 darts (Phex)', cs.every((x) => x.ships.length === 16 && [0, 1].every((tm) => per(x, tm, 'ward') === 1 && per(x, tm, 'lance') === 2 && per(x, tm, 'darts') === 5)));
   check('their talk: the two fleets, then the vault', cs.every((x) => x.lines.length === TALK_CORE.length));
+
+  section('the generator: a story');
+  const ss = Array.from({ length: 20 }, (_, i) => makeScene({ seed: i + 1, cast, ships, mode: 'story', teams: SHIP_TEAMS.map((x) => x.id), fleet }));
+  check('the same two fleets and the vault', ss.every((x) => x.mode === 'story' && x.boss.id === 'vault' && x.ships.length === 16 && x.teams[0] !== x.teams[1]));
+  const B = STORY_BEATS;
+  check('the beats in order: come in, face off, the vault appears, turn, fight, run, gone', B.standoff < B.appear && B.appear < B.turn && B.turn < B.fight && B.fight < B.flee && B.flee < B.gone && B.gone < B.end);
+  check('the talk at its moments, in order, some in every part (Phex: "a bit of a talking inbetween")', ss.every((x) => x.lines.length === TALK_STORY.length && x.lines.every((l, i) => !i || l.at > x.lines[i - 1].at))
+    && [[0, B.standoff], [B.standoff, B.appear], [B.appear, B.turn], [B.turn, B.flee], [B.flee, B.end]].every(([a, b]) => ss[0].lines.some((l) => l.at >= a && l.at < b)));
+  check('the sides take turns', ss.every((x) => x.lines.every((l, i) => !i || l.side !== x.lines[i - 1].side)));
+  check('three ships blasted in the fight (Phex: "some ships getting blasted"): a frigate of each side, then a destroyer, never a ward', ss.every((x) => x.story.blasts.length === 3 && new Set(x.story.blasts.map((b) => b.flight)).size === 3
+    && x.story.blasts.every((b) => b.flight >= 0 && b.at > B.fight && b.at < B.flee) && SHIP_LIST[x.ships[x.story.blasts[0].flight].ship].weapon === 'darts' && SHIP_LIST[x.ships[x.story.blasts[2].flight].ship].weapon === 'lance'
+    && x.ships[x.story.blasts[0].flight].team !== x.ships[x.story.blasts[1].flight].team));
+  check('the one who says "we lost" is on the side that lost it', ss.every((x) => [0, 1].every((k) => x.ships[x.story.blasts[k].flight].team === (x.lines[7 + k].side === 'left' ? 0 : 1))));
+  check('a story is the same from the same seed', JSON.stringify(makeScene({ seed: 4, cast, ships, mode: 'story', teams: SHIP_TEAMS.map((x) => x.id), fleet })) === JSON.stringify(ss[3]));
 
   section('the page');
   const started = performance.now();
@@ -184,6 +198,35 @@ try {
   check('left team on the left, right team on the right', fls().filter((f) => f.f.team === 0).every((f) => f.x < s().bossX) && fls().filter((f) => f.f.team === 1).every((f) => f.x > s().bossX));
   await tap(d().getElementById('core'));
   check('tap Core boss again: ships flying past', s().mode === 'flyby' && await until(() => s().ready && s().scene.mode === 'flyby', 150000) && !bz() && !s().core);
+
+  section('a story');
+  await tap(d().getElementById('story'));
+  check('tap Story: a story scene', s().mode === 'story' && d().getElementById('story').classList.contains('primary') && !d().getElementById('core').classList.contains('primary'));
+  check('it loads and plays', await until(() => s().ready && s().story && s().scene.mode === 'story', 200000), s().error);
+  const St = () => s().story, SB = s().scene.story.beats, SL = s().scene.lines;
+  check('16 ships in two team colours', fls().length === 16 && new Set(fls().map((f) => f.team)).size === 2);
+  check('no vault yet, no bar', St().t < SB.appear && d().getElementById('bossbar').hidden);
+  check('they come in, noses on each other', await until(() => St().phase === 'arrive' || St().phase === 'standoff', 5000) && fls().every((f) => f.heading[0] * (f.f.team ? -1 : 1) > 0.99), fls().map((f) => f.heading[0].toFixed(2)).join(' '));
+  check('they all come into sight', await until(() => St().t > SB.standoff - 0.5, 60000) && fls().every((f) => f.seen), fls().map((f) => f.seen).join(' '));
+  check('the first lines come while they come in', s().line >= 0 && SL[0].at < SB.standoff);
+  { const at = s().line; await wait(400); if (!s().typing) { await tap(d().getElementById('log')); check('a tap does not hurry the talk: the lines wait for their moments', s().line === at || SL[s().line].at <= St().t + 0.01, `${at} ${s().line}`); } else check('a tap does not hurry the talk (was typing)', true); }
+  check('facing off: they hold, no battle yet', await until(() => St().phase === 'standoff', 30000) && bz().battles.length === 0);
+  check('the vault appears, growing out of nothing, its bar with it', await until(() => St().phase === 'appear', 30000) && await until(() => !d().getElementById('bossbar').hidden && s().core.open > 0.5, 20000));
+  check('they turn on it: every nose on the vault', await until(() => St().phase === 'fight' && fls().every((f) => f.facing > 0.95), 40000), fls().map((f) => f.facing.toFixed(2)).join(' '));
+  check('the talk kept up: the lines up to the turn are said', SL.filter((l) => l.at < SB.turn).length <= s().line + 1, `${s().line}`);
+  check('a battle a ship', bz().battles.length === 16);
+  check('three ships blasted, the doomed ones, and they stay gone', await until(() => St().blasted === 3, 90000) && fls().filter((f) => f.blasted).length === 3
+    && s().scene.story.blasts.every((b) => fls()[b.flight].blasted && !fls()[b.flight].pivot.visible), `${St().blasted}`);
+  check('the others fight on', fls().filter((f) => !f.blasted).every((f) => f.pivot.visible) && bz().hits > 3);
+  check('the vault wins: it never falls', bz().falls === 0 && bz().hp >= 0.3, `${bz().falls} ${bz().hp}`);
+  const X0 = fls().map((f) => f.x);
+  check('they run: tails on the vault, out past their own edge', await until(() => St().phase === 'flee', 60000) && await until(() => fls().every((f) => f.facing < 0), 15000)
+    && fls().every((f, i) => f.blasted || (f.f.team ? f.x > X0[i] : f.x < X0[i])), fls().map((f) => f.facing.toFixed(2)).join(' '));
+  check('gone: out of sight, the battles over', await until(() => St().phase === 'gone', 40000) && await until(() => fls().every((f) => f.blasted || !f.seen), 10000) && bz().battles.length === 0, fls().map((f) => f.seen).join(' '));
+  check('every line said, in its moment', await until(() => s().line === SL.length - 1, 20000), `${s().line}`);
+  check('then it plays again', await until(() => St() && St().t < 3 && s().line < 2, 60000));
+  await tap(d().getElementById('story'));
+  check('tap Story again: ships flying past', s().mode === 'flyby' && await until(() => s().ready && s().scene.mode === 'flyby', 150000) && !bz() && !s().story);
 
   section('a new scene');
   await tap(d().getElementById('new'));
