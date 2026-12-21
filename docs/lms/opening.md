@@ -57,9 +57,27 @@ Without the galaxy (a chill world with no server) only the beats in your system 
   The lines live in `games/lms/opening-lines.js`, which the voice renderer reads too. The app carries the
   player and only these lines' files (the list in `android/lms/build.gradle.kts`, checked by the test page).
   `?voice=0` and the promo's held clock play it silent.
-- **The cast** are portraits of dots made from each character's front view (`games/lms/cast-dots.js`,
+- **The cast** (until their 3D head is ready, see Live 3D) are portraits of dots made from each character's front view (`games/lms/cast-dots.js`,
   colours kept in the file, so the app needs no picture; Bärchen is not in it yet). The mouth's dots part
   while a line is new.
+- **Live 3D** (Phex asked "so we get chill mode opening scene with the new models?" and picked "Live 3D in
+  the game" over pre-rendered clips): `games/lms/opening-3d.js`. The cast's textured models talk in the chat's
+  frames, with the face rig and the voice's mouth shapes and loudness (`build-textured.js`, `talk.js`, as in
+  the story scene), framed on the head, a little turned. The new ships fly in place of the 2D ones: the convoy
+  is a cruiser, the pirates an alien destroyer and an alien dart, your fleet seven darts in your team's colour
+  (`SHIPS_3D`; choices), seen from straight above on their own canvas over the map (`.op-3d`), slightly banked.
+  three.js and the models load only when the scene plays: from its start (behind the Tap to begin card when
+  it shows), one after another in the order the beats need them (`loadOrder`: a beat's ships, then its
+  speakers). Each is drawn in 3D once it is ready and in 2D before; a phone without WebGL2, a model that fails
+  and Jade (no textured model yet) keep the dots and the 2D ships; a slow phone drops it all. The scene's end
+  frees the models (graphics memory back to the game); Replay loads them again. About 2 s of work per head on
+  a fast computer, so a phone stutters a moment while one is made (choice: accepted, not measured on a phone).
+  The app carries the code, the seven speakers' models and the four ships, about 49 MB, and three.js with its
+  glTF loader (`android/tools/fetch-vendor.sh`). `?cast3d=0` leaves the 3D out; a test page loads it only with
+  `?cast3d=1`.
+- **The dot portraits' mouths** sit where each face's lips are (`MOUTHS` in `cast-dots.js`, read off the
+  portraits blown up on a grid; Phex: "the 2D dot portraits mouthes are completely off" when one box served
+  all).
 - **The camera** eases from where it is to each beat's spot (on the galaxy map in its turned frame).
 
 Choices made while building, for Phex to confirm: the words, who says what, the speakers' colours, the
@@ -72,3 +90,8 @@ sound yet.
 screen and begins); every chat line has its voice and the app carries the files; offline Chill and Start (plays at once, full screen, HUD hidden, only Skip, rules hold, a tap on
 the map gives no order, the staged parts not in the rules, Skip brings everything back, seen once); Replay
 in Chill only, none in a battle; the chill link's every beat in order on the right map; the slow-phone cut.
+
+`tests/test-lms-opening-3d.html` (heavy: downloads about 45 MB of models): the load order; loading behind the
+card; the captain's head in 3D in his chat frame and moving, Jade in dots; the convoy, the pirates and the
+fleet in 3D, none over the galaxy; Skip frees it all; no 3D on a test page without `?cast3d=1`; the dot
+portraits' mouths below the nose; the app carries the code, the models, the ships and three.js.

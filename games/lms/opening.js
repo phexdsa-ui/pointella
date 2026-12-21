@@ -12,6 +12,9 @@
 //   const op = createOpening({ host, before, view: () => view, game: () => g, me: () => ME, galaxy, onEnd, store, slowFps, voice, gesture })
 //     voice: the characters' voices (src/chars/voice.js createVoice) or null: each chat line is said in its speaker's
 //            voice, the portrait's mouth opens with its loudness
+//     three: the live 3D (opening-3d.js createOpening3d) or null: from the start (behind the "Tap to begin" card when
+//            it shows) the cast's models and the new ships load in the order the scene needs them (a slow phone drops them); each one drawn in 3D as soon as it
+//            is ready, in 2D before (Phex picked "Live 3D in the game")
 //     gesture(): called on the tap that begins it (full screen and sound need a tap; Phex: "has to enter full screen
 //            mode first")
 //     galaxy: null (a chill world without the galaxy: the galaxy beats are left out) or
@@ -32,6 +35,7 @@ import { drawShip } from './looks.js';
 import { burst } from './battle-fx.js';
 import { drawPortrait, CAST, PW, PH } from './cast-dots.js';
 import { OPENING_CHAT } from './opening-lines.js';
+import { SHIPS_3D } from './opening-3d.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
 export const OPENING = Object.freeze({
@@ -56,12 +60,22 @@ export const BEATS = Object.freeze([
 export const CHAT_SHOWN = 2;   // lines in the chat at once, the newest at the bottom (choice)
 export const TALK_S = 2.2;     // how long a speaker's mouth moves after the line comes
 export const beatsFor = (hasGalaxy) => BEATS.filter((b) => hasGalaxy || b.where !== 'galaxy');
+// what the live 3D loads, in the order the beats need it: a beat's ships, then its speakers
+export function loadOrder(beats) {
+  const out = [], seen = new Set(), add = (k, id) => { if (!seen.has(k + id)) { seen.add(k + id); out.push([k, id]); } };
+  for (const b of beats) {
+    if (b.id === 'build') add('ship', SHIPS_3D.convoy);
+    if (b.id === 'danger') { for (const id of SHIPS_3D.pirates) add('ship', id); add('ship', SHIPS_3D.fleet); }
+    for (const [, who] of b.chat ?? []) add('head', who);
+  }
+  return out;
+}
 
 const ease = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
 const lerp = (a, b, k) => a + (b - a) * k;
 const camTo = (cam, a, b, k) => { cam.x = lerp(a.x, b.x, k); cam.y = lerp(a.y, b.y, k); cam.z = Math.exp(lerp(Math.log(a.z), Math.log(b.z), k)); };
 
-export function createOpening({ host = document.body, before = null, view, game, me, galaxy = null, onEnd = () => {}, store = globalThis.localStorage, slowFps = OPENING.slowFps, voice = null, gesture = () => {} } = {}) {
+export function createOpening({ host = document.body, before = null, view, game, me, galaxy = null, onEnd = () => {}, store = globalThis.localStorage, slowFps = OPENING.slowFps, voice = null, three = null, gesture = () => {} } = {}) {
   // the layer: over the map and the galaxy, under the hall and the menus; it takes every touch so a tap on the
   // map gives no order while the scene plays. Only Skip answers.
   const el = document.createElement('div'); el.id = 'opening'; el.hidden = true;
@@ -71,6 +85,7 @@ export function createOpening({ host = document.body, before = null, view, game,
     '<button id="opSkip" class="pt-btn" type="button">Skip</button>';
   host.insertBefore(el, before);
   const cv = el.querySelector('.op-stage'), ctx = cv.getContext('2d');
+  three?.attach(el, cv);
   const wordsEl = el.querySelector('.op-words'), chatEl = el.querySelector('.op-chat');
   // the chat: one row a line, a portrait, the name in the speaker's colour, the line
   let lines = [];   // [{ who, text, at, row, cx }] the ones on screen, oldest first
@@ -83,13 +98,23 @@ export function createOpening({ host = document.body, before = null, view, game,
     row.querySelector('b').textContent = CAST[who]?.name ?? who; row.querySelector('b').style.color = CAST[who]?.tint ?? C.dot;
     row.querySelector('span').textContent = text;
     chatEl.append(row);
-    const line = { who, text, at: T, row, cx: c.getContext('2d'), said: null };
+    const line = { who, text, at: T, row, cx: c.getContext('2d'), said: null, n: ++lineN };
     lines.push(line);
     voice?.play(who, text).then((l) => { if (l && on && lines.includes(line)) line.said = l; else l?.stop(); }).catch(() => {});
     while (lines.length > CHAT_SHOWN) lines.shift().row.remove();
     paint(line, 0);
   }
-  function paint(line, talk, level = null) { const g = line.cx; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, FW, FH); drawPortrait(g, line.who, 0, 0, FW, T, talk, level); }
+  // a portrait: the model's head when the live 3D has it (it talks with the face rig), else the dots
+  function paint(line, talk, level = null, dt = 0) {
+    const g = line.cx; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, FW, FH);
+    if (three?.head(line.who) === 'ready') {
+      const sd = line.said, at = sd ? sd.said() * line.text.length : (T - line.at) * 15;
+      try { if (three.paintHead(g, line.who, FW, FH, dpr, dt, { talking: talk > 0, text: line.text, at, level: sd ? level : null, mouth: sd?.mouth?.() ?? null }, line.n)) { line.row.dataset.look = '3d'; return; } } catch { /* the dots then */ }
+    }
+    line.row.dataset.look = 'dots';
+    drawPortrait(g, line.who, 0, 0, FW, T, talk, level);
+  }
+  let lineN = 0;
   let T = 0;   // seconds since the scene started (the chat's clock)
   for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click', 'wheel', 'touchstart']) el.addEventListener(ev, (e) => { if (e.target.id !== 'opSkip') { e.stopPropagation(); if (ev === 'wheel') e.preventDefault(); } }, { passive: false });
   el.querySelector('#opSkip').addEventListener('click', (e) => { e.stopPropagation(); op.skip(); });
@@ -98,7 +123,7 @@ export function createOpening({ host = document.body, before = null, view, game,
   const beginEl = el.querySelector('.op-begin');
   let waiting = false;
 
-  let beats = [], i = -1, t = 0, on = false, from = null, to = null, stage = null, galOpen = false, firstT = 0, firstN = 0, slowChecked = false, W = 0, H = 0, dpr = 1;
+  let slow = false, beats = [], i = -1, t = 0, on = false, from = null, to = null, stage = null, galOpen = false, firstT = 0, firstN = 0, slowChecked = false, W = 0, H = 0, dpr = 1;
 
   function size() {
     dpr = Math.min(2, globalThis.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
@@ -148,15 +173,14 @@ export function createOpening({ host = document.body, before = null, view, game,
     }
     return out;
   }
-  // the fleet that chases them, drawn as ships in your colour
-  function drawFleet(S, z, k) {
-    const s = stage, go = ease(Math.max(0, (k - 0.52) / 0.3)), col = TEAMS[s.team]?.color ?? C.dot;
-    if (go <= 0) return;
+  // the fleet that chases them, ships in your colour: [{ key, x, y, hd }] on screen
+  function fleetOf(S, k) {
+    const s = stage, go = ease(Math.max(0, (k - 0.52) / 0.3));
+    if (go <= 0) return [];
     const to = { x: lerp(s.site.x, s.pir.x, 0.22), y: lerp(s.site.y, s.pir.y, 0.22) }, x0 = lerp(s.ms.x, to.x, go), y0 = lerp(s.ms.y, to.y, go), hd = Math.atan2(to.y - s.ms.y, to.x - s.ms.x);
-    for (let n = 0; n < 7; n++) {
-      const r = n === 0 ? 0 : 40 + (n % 3) * 26, a = n * 2.4, [x, y] = S(x0 + Math.cos(a) * r, y0 + Math.sin(a) * r);
-      drawShip(ctx, x, y, Math.max(3, 22 * z), col, hd, 'dart');
-    }
+    const out = [];
+    for (let n = 0; n < 7; n++) { const r = n === 0 ? 0 : 40 + (n % 3) * 26, a = n * 2.4, [x, y] = S(x0 + Math.cos(a) * r, y0 + Math.sin(a) * r); out.push({ key: 'fleet' + n, x, y, hd }); }
+    return out;
   }
 
   // the camera's end for a beat on the map of the system
@@ -202,7 +226,7 @@ export function createOpening({ host = document.body, before = null, view, game,
   }
   function finish() {
     if (!on) return;
-    on = false; waiting = false; el.hidden = true; delete document.body.dataset.opening; voice?.stop();
+    on = false; waiting = false; el.hidden = true; delete document.body.dataset.opening; voice?.stop(); three?.dispose();   // the models' memory back to the game
     if (galOpen) { galaxy.close(); galOpen = false; }
     try { store?.setItem(OPENING.key, '1'); } catch { /* private mode */ }
     const v = view(), s = stage;
@@ -221,6 +245,7 @@ export function createOpening({ host = document.body, before = null, view, game,
     shouldPlay() { try { return store?.getItem(OPENING.key) !== '1'; } catch { return true; } },
     get waiting() { return on && waiting; },
     get voice() { return voice; },
+    get three() { return three; },
     begin() { if (!on || !waiting) return; waiting = false; beginEl.hidden = true; try { gesture(); } catch { /* */ } voice?.unlock(); },
     start({ wait = false } = {}) {
       if (!game()?.P?.(me())) return false;
@@ -228,15 +253,16 @@ export function createOpening({ host = document.body, before = null, view, game,
       on = true; el.hidden = false; document.body.dataset.opening = ''; size();
       lines = []; chatEl.replaceChildren(); T = 0;
       waiting = !!wait; beginEl.hidden = !waiting; if (!waiting) voice?.unlock();
-      firstT = 0; firstN = 0; slowChecked = !slowFps;
+      firstT = 0; firstN = 0; slowChecked = !slowFps; slow = false;
+      three?.preload(loadOrder(beats));   // the live 3D: from the start (behind the card, when it shows), in the order the beats need it
       enter(0); return true;
     },
     skip() { finish(); },
     // dt in seconds. Returns true while the scene plays.
     frame(dt) {
       if (!on) return false;
-      if (waiting) { wordsEl.style.opacity = '0'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); return true; }   // the card: nothing moves until the tap
-      if (!slowChecked) { firstT += dt; firstN++; if (firstT >= 2) { slowChecked = true; if (firstN / firstT < slowFps && i < beats.length - 1) enter(beats.length - 1); } }
+      if (waiting) { wordsEl.style.opacity = '0'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); three?.clear(); return true; }   // the card: nothing moves until the tap
+      if (!slowChecked) { firstT += dt; firstN++; if (firstT >= 2) { slowChecked = true; if (firstN / firstT < slowFps && i < beats.length - 1) { slow = true; three?.dispose(); enter(beats.length - 1); } } }
       t += dt;
       let b = beats[i];
       if (t >= b.len) { enter(i + 1); if (!on) return false; b = beats[i]; }
@@ -251,11 +277,13 @@ export function createOpening({ host = document.body, before = null, view, game,
       T += dt;
       while (b.chat && said < b.chat.length && t >= b.chat[said][0]) { const [, who, text] = b.chat[said++]; say(who, text); }
       for (const ln of lines) {
-        if (ln.said) { const done = ln.said.done(); paint(ln, done ? 0 : 1, done ? 0 : ln.said.level()); if (done) ln.said = null; ln.at = -99; continue; }   // its voice: the mouth by its loudness
-        const age = T - ln.at; if (age < TALK_S + 0.2) paint(ln, ln === lines[lines.length - 1] && age < TALK_S ? 1 : 0);
+        const live = three?.head(ln.who) === 'ready';   // a 3D head moves all the time (blinks, breath); dots only while talking
+        if (ln.said) { const done = ln.said.done(); paint(ln, done ? 0 : 1, done ? 0 : ln.said.level(), dt); if (done) { ln.said = null; ln.at = -99; } continue; }   // its voice: the mouth by its loudness
+        const age = T - ln.at; if (live || age < TALK_S + 0.2) paint(ln, ln === lines[lines.length - 1] && age < TALK_S && ln.at > -99 ? 1 : 0, null, dt);
       }
       // the stage
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+      if (b.where !== 'system') three?.clear();
       if (b.where === 'system') {
         const v = view(), z = v.cam.z, S = (x, y) => { const q = v.toScreen(x, y); return [q.x, q.y]; };
         const T = performance.now() / 1000, vv = { S, z, t: T, W, H };
@@ -264,13 +292,22 @@ export function createOpening({ host = document.body, before = null, view, game,
         if (b.id === 'arrival') { const [x, y] = S(stage.ms.x, stage.ms.y); burst(ctx, x, y, Math.min(1, t / 1.6), C['mood-sky'], 260 * z + 30, 40, 3); }
         if (!stage.dep.real && ['gather', 'build', 'danger'].includes(b.id)) { const [x, y] = S(stage.dep.x, stage.dep.y); drawDeposit(ctx, x, y, Math.max(3, 46 * z), stage.dep.kind, T, 1, 7); }
         const st = staged(b.id, k);
+        // the new ships in live 3D where they are ready (opening-3d.js); what it did not draw stays in 2D below
+        const team = TEAMS[stage.team]?.color ?? C.dot, fleet = b.id === 'danger' ? fleetOf(S, k) : [], want = [];
+        for (const hl of st.haulers) if (hl.kind === 'convoy') { const [x, y] = S(hl.x, hl.y); want.push({ key: 'convoy', ship: SHIPS_3D.convoy, team, x, y, hd: Math.atan2(hl.hy, hl.hx), len: Math.max(40, 150 * z), alpha: fadeOut }); }
+        st.pirates.forEach((p, n) => { const [x, y] = S(p.x, p.y); want.push({ key: 'pir' + n, ship: SHIPS_3D.pirates[n % SHIPS_3D.pirates.length], team: null, x, y, hd: Math.atan2(p.hy, p.hx), len: Math.max(34, (n ? 110 : 150) * z), alpha: Math.min(1, b.id === 'danger' ? k / 0.12 : 1) }); });
+        for (const f of fleet) want.push({ ...f, ship: SHIPS_3D.fleet, team, len: Math.max(22, 70 * z) });
+        let drawn = new Set(); const pirAll = st.pirates;
+        if (three && want.length) { try { drawn = three.ships(want, W, H, dpr); } catch { drawn = new Set(); } } else three?.clear();
+        st.haulers = st.haulers.filter((hl) => !(hl.kind === 'convoy' && drawn.has('convoy')));
+        st.pirates = st.pirates.filter((p, n) => !drawn.has('pir' + n));
         drawStructs(ctx, st, vv);
         if (b.id === 'build' && k > 0.62) { const [x, y] = S(stage.site.x, stage.site.y); burst(ctx, x, y, Math.min(1, (k - 0.62) * b.len / 1.2), C['mood-sky'], 140 * z + 20, 30, 5); }
         drawHaulers(ctx, st, vv);
         if (b.id === 'danger') {
-          if (k < 0.15) for (const p of st.pirates) { const [x, y] = S(p.x, p.y); burst(ctx, x, y, k / 0.15, C['mood-rose'], 90 * z + 14, 24, p.id); }   // they warp in at the edge
+          if (k < 0.15) for (const p of pirAll) { const [x, y] = S(p.x, p.y); burst(ctx, x, y, k / 0.15, C['mood-rose'], 90 * z + 14, 24, p.id); }   // they warp in at the edge
           drawPirates(ctx, st, vv);
-          drawFleet(S, z, k);
+          for (const f of fleet) if (!drawn.has(f.key)) drawShip(ctx, f.x, f.y, Math.max(3, 22 * z), team, f.hd, 'dart');
         }
         ctx.globalAlpha = 1;
       }

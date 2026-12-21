@@ -1,0 +1,157 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing chill opening scene: live 3D test</title>
+<!--
+  The chill opening's live 3D (games/lms/opening-3d.js, docs/lms/opening.md "Live 3D"; Phex picked "Live 3D in the
+  game"), with simulated touches:
+    1. the order things load in (the beats' needs: a beat's ships, then its speakers), a speaker without a textured
+       model keeps its dots
+    2. the chill link with ?cast3d=1: the tap on "Tap to begin", the models loading behind; the captain's head drawn
+       in 3D in the chat's frame (and moving: a frame differs from the next), Jade (no textured model) in dots; the
+       convoy a 3D cruiser in the build, the pirates alien ships and your fleet darts in the danger; no ships over
+       the galaxy; Skip frees it all (heads, ships, the ships' canvas)
+    3. a test page without ?cast3d=1 and the player's ?cast3d=0: no 3D
+    4. the dot portraits' mouths: in each face's own mouth (Phex: "the 2D dot portraits mouthes are completely off")
+    5. the app carries the code, the speakers' models and the ships (android/lms/build.gradle.kts)
+  Heavy: it downloads the seven textured cast models and four ships (about 45 MB) and draws them in software here.
+  How they look, and the phone's speed while they load, are for Phex to see on a phone.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 470px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 450px; height: 400px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { BEATS, OPENING, loadOrder } from '../games/lms/opening.js';
+import { SHIPS_3D } from '../games/lms/opening-3d.js';
+import { CAST, CAST_IDS, mouthOf, drawPortrait, PW, PH } from '../games/lms/cast-dots.js';
+import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
+import { shipFiles } from '../src/ships/ships.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+localStorage.removeItem(OPENING.key);
+
+async function open(query) {
+  const frame = document.createElement('iframe');
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 15000;
+  while (!frame.contentWindow?.__lms && performance.now() < end) await wait(5);
+  safeCapture(frame.contentWindow);
+  frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in tests'));
+  return frame;
+}
+const to = (op, id) => { for (let k = 0; k < 400 && op.isOn && op.beat !== id; k++) op.frame(0.25); };
+const lit = (cv) => { const g = cv.getContext('2d'), p = g.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < p.length; i += 4) if (p[i] > 20) n++; return n / (cv.width * cv.height); };
+const sum = (cv) => { const p = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let s = 0; for (let i = 0; i < p.length; i += 7) s += p[i]; return s; };
+const shown = (el) => !!el && !el.hidden && getComputedStyle(el).display !== 'none';
+const speakers = [...new Set(BEATS.flatMap((b) => (b.chat ?? []).map((c) => c[1])))];
+
+try {
+  section('what loads, in what order');
+  {
+    const order = loadOrder(BEATS), at = (k, id) => order.findIndex(([a, b]) => a === k && b === id);
+    check('the first speaker first (the captain, in the arrival)', order[0]?.join() === 'head,captain', order.slice(0, 3).map((x) => x.join(':')).join(' '));
+    check('every speaker once, every ship of the scene once', speakers.every((w) => order.filter(([k, id]) => k === 'head' && id === w).length === 1) &&
+      [SHIPS_3D.convoy, SHIPS_3D.fleet, ...SHIPS_3D.pirates].every((s) => order.filter(([k, id]) => k === 'ship' && id === s).length === 1));
+    check('the convoy before the battle\'s ships, those before the pirates\' speakers', at('ship', SHIPS_3D.convoy) < at('ship', SHIPS_3D.pirates[0]) && at('ship', SHIPS_3D.fleet) < at('head', 'raider'));
+    check('the ships it flies exist', [SHIPS_3D.convoy, SHIPS_3D.fleet, ...SHIPS_3D.pirates].every((s) => !!shipFiles(s)));
+  }
+
+  section('the chill link in live 3D');
+  {
+    const fr = await open('&galaxy&opening&gl=0&cast3d=1&voice=0'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms;
+    const op = await until(() => L.opening?.isOn && L.opening, 8000), o3 = op?.three;
+    check('the live 3D is there', !!o3);
+    check('it starts loading behind the "Tap to begin" card', op.waiting && o3.state.libs !== 'no' && ['waiting', 'loading', 'ready'].includes(o3.head('captain')), `${o3.state.libs} ${o3.head('captain')}`);
+    check('Jade has no textured model: his dots', o3.head('green-man') === 'none');
+    await tap(d.getElementById('opBegin'));
+    check('the tap begins it', !op.waiting);
+    await until(() => o3.head('captain') === 'ready' || o3.head('captain') === 'failed', 90000);
+    check('the captain\'s model loads', o3.head('captain') === 'ready', `${o3.head('captain')} ${o3.state.error ?? ''}`);
+    to(op, 'arrival'); op.frame(0.5); op.frame(0.05);
+    const row = d.querySelector('.op-ln[data-who="captain"]'), cv = row?.querySelector('canvas');
+    check('his chat line shows his head in 3D', row?.dataset.look === '3d' && lit(cv) > 0.3, `look ${row?.dataset.look}, ${(lit(cv) * 100).toFixed(0)}% drawn`);
+    const s0 = sum(cv); op.frame(0.2); op.frame(0.2);
+    check('…and it moves (it talks, blinks, breathes)', sum(cv) !== s0);
+    check('the ships\' canvas: nothing over the map before a ship flies', !o3.canvas || !shown(o3.canvas) || !(o3.state.lastShips ?? []).length);
+    await until(() => o3.ship(SHIPS_3D.convoy) !== 'waiting' && o3.ship(SHIPS_3D.convoy) !== 'loading', 60000);
+    to(op, 'gather'); op.frame(0.8);
+    const jade = d.querySelector('.op-ln[data-who="green-man"]');
+    check('Jade talks in dots', jade?.dataset.look === 'dots');
+    to(op, 'build'); op.frame(0.6);
+    check('build: the convoy is a cruiser in 3D', (o3.state.lastShips ?? []).includes('convoy') && shown(o3.canvas), JSON.stringify(o3.state.lastShips));
+    check('…drawn above the map', !!o3.canvas && d.getElementById('opening').contains(o3.canvas) && lit2(o3.canvas) > 0);
+    await until(() => [...SHIPS_3D.pirates, SHIPS_3D.fleet].every((s) => !['waiting', 'loading'].includes(o3.ship(s))), 90000);
+    check('the battle\'s ships load', [...SHIPS_3D.pirates, SHIPS_3D.fleet].every((s) => o3.ship(s) === 'ready'), JSON.stringify(o3.state.ships));
+    to(op, 'danger'); op.frame(1);
+    check('danger: the pirates are alien ships in 3D', ['pir0', 'pir1'].every((k) => o3.state.lastShips.includes(k)), JSON.stringify(o3.state.lastShips));
+    while (op.beat === 'danger' && op.t < 6) op.frame(0.25);
+    check('…your fleet comes out: darts in 3D', o3.state.lastShips.filter((k) => k.startsWith('fleet')).length === 7, JSON.stringify(o3.state.lastShips));
+    to(op, 'further'); op.frame(0.1);
+    check('no ships over the galaxy map', !shown(o3.canvas));
+    await tap(d.getElementById('opSkip'));
+    check('Skip frees it all: heads, ships, their canvas', !op.isOn && !o3.canvas && !Object.keys(o3.state.heads).length && !Object.keys(o3.state.ships).length && !d.querySelector('#opening canvas.op-3d'));
+    fr.remove();
+  }
+
+  section('no 3D where it is not asked for');
+  {
+    localStorage.removeItem(OPENING.key);
+    const fr = await open('&galaxy&opening&gl=0');
+    const op = await until(() => fr.contentWindow.__lms.opening?.isOn && fr.contentWindow.__lms.opening, 8000);
+    check('a test page without ?cast3d=1: the dots only', !!op && !op.three);
+    op?.skip(); fr.remove();
+  }
+
+  section('the dot portraits\' mouths');
+  {
+    check('a mouth for every speaker, in the lower face', CAST_IDS.every((id) => { const m = mouthOf(id); return m && m.y0 >= 24 && m.y1 <= 30 && m.x0 >= 10 && m.x1 <= 20; }));
+    // talking moves only the mouth's dots: the rows that change sit where the lips are, not at the nose
+    const cv = document.createElement('canvas'); cv.width = PW * 4; cv.height = PH * 4; const g = cv.getContext('2d', { willReadFrequently: true });
+    const bad = [];
+    for (const id of CAST_IDS) {
+      g.clearRect(0, 0, cv.width, cv.height); drawPortrait(g, id, 0, 0, cv.width, 0, 0); const a = g.getImageData(0, 0, cv.width, cv.height).data;
+      g.clearRect(0, 0, cv.width, cv.height); drawPortrait(g, id, 0, 0, cv.width, 0, 1, 1); const b = g.getImageData(0, 0, cv.width, cv.height).data;
+      let top = Infinity; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) > 30) top = Math.min(top, Math.floor(i / 4 / cv.width));
+      if (!(top / cv.height > 0.63)) bad.push(`${id} ${(top / cv.height).toFixed(2)}`);
+    }
+    check('talking opens the mouth, below the nose (Phex: "the 2D dot portraits mouthes are completely off")', !bad.length, bad.join(', '));
+  }
+
+  section('in the app');
+  {
+    const gradle = await (await fetch('../android/lms/build.gradle.kts')).text();
+    const globs = [...gradle.matchAll(/"([^"]+\.(?:js|glb|json|css|html|ttf|ogg))"/g)].map((m) => new RegExp('^' + m[1].replace(/[.]/g, '\\.').replace(/\*\*\//g, '(.*/)?').replace(/\*/g, '[^/]*') + '$'));
+    const has = (f) => globs.some((r) => r.test(f));
+    const textured = speakers.filter((w) => RIGGED[w]?.texture), files = textured.flatMap((w) => { const f = filesOf(w, ''); return [f.texture, f.rigged, f.lines, f.face]; });
+    const missF = files.filter((f) => !has(f));
+    check('the speakers\' textured models, skeletons, lines and faces', !missF.length, missF.join(' '));
+    const ships = [SHIPS_3D.convoy, SHIPS_3D.fleet, ...SHIPS_3D.pirates].flatMap((s) => { const f = shipFiles(s, ''); return [f.model, f.lines]; }), missS = ships.filter((f) => !has(f));
+    check('the four ships', !missS.length, missS.join(' '));
+    // the code: everything games/lms/opening-3d.js imports, followed through
+    const seen = new Set(), queue = ['games/lms/opening-3d.js'], norm = (p) => { const o = []; for (const s of p.split('/')) s === '..' ? o.pop() : s !== '.' && o.push(s); return o.join('/'); };
+    while (queue.length) {
+      const f = queue.shift(); if (seen.has(f)) continue; seen.add(f);
+      const src = (await (await fetch('../' + f)).text()).replace(/\/\*[\s\S]*?\*\/|(^|[^:'"\\])\/\/.*$/gm, '$1');
+      for (const m of src.matchAll(/(?:^|[\s;}])(?:import|export)\s*(?:[^'";=()]*?\sfrom\s*)?['"](\.[^'"]+)['"]|\bimport\(\s*['"](\.[^'"]+)['"]\s*\)/g)) queue.push(norm(f.replace(/[^/]+$/, '') + (m[1] ?? m[2])));
+    }
+    const missC = [...seen].filter((f) => !has(f));
+    check(`its code (${seen.size} files)`, seen.size > 20 && !missC.length, missC.join(' '));
+    check('three.js from the APK (the vendor folder)', /from\(rootProject\.file\("vendor"\)\)/.test(gradle));
+    const fetchV = await (await fetch('../android/tools/fetch-vendor.sh')).text();
+    check('…with the glTF loader and what it needs', ['loaders/GLTFLoader.js', 'utils/BufferGeometryUtils.js', 'libs/meshopt_decoder.module.js'].every((f) => fetchV.includes(f)));
+  }
+} catch (e) {
+  check('no error', false, e?.stack ?? String(e));
+}
+function lit2(cv) { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); return lit(c); }
+restore();
+t.done();
+</script>
