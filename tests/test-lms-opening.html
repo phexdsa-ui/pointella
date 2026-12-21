@@ -177,7 +177,7 @@ try {
     const all = openingLines();
     check(`every chat line has its speaker\'s voice (${all.length} lines)`, all.every(([who, text]) => hasVoice(who, text)), all.filter(([w, t]) => !hasVoice(w, t)).map((l) => l.join(': ')).join(' | '));
     const gradle = await (await fetch('../android/lms/build.gradle.kts')).text();
-    check('the app carries the player and every one of those files', ['src/chars/voice.js', 'src/chars/voices/index.js'].every((f) => gradle.includes(`"${f}"`)) && all.every(([w, t]) => gradle.includes(`"${voiceUrl(w, t, '')}"`)));
+    check('the app carries the player and every one of those files', ['src/chars/voice.js', 'src/chars/visemes.js', 'src/chars/voices/index.js'].every((f) => gradle.includes(`"${f}"`)) && all.every(([w, t]) => gradle.includes(`"${voiceUrl(w, t, '')}"`)));
     const sizes = await Promise.all(all.map(async ([w, t]) => (await fetch(voiceUrl(w, t, '../'))).ok));
     check('…and they are there', sizes.every(Boolean));
   }

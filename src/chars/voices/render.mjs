@@ -6,6 +6,7 @@
 //     [--only <character>] [--again]  (--again: speak them all once more, after a voice change)
 // Setup (outside the repo): python -m venv v && v/bin/pip install kokoro-onnx soundfile; the two
 // model files from github.com/thewh1teagle/kokoro-onnx/releases (model-files-v1.0). ffmpeg with libopus.
+// Then run visemes.mjs: the mouth shapes of the new recordings.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

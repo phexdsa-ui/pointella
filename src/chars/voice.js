@@ -9,9 +9,13 @@
 //   envelopeOf(samples, rate)   its loudness, FPS steps a second, 0 to 1
 //   spokenOf(env)               how much of the line is said at each step (pauses add nothing), 0 to 1
 //   createVoice({ base })       the player a page keeps: play(id, text) -> a playing line or null
-//     .play(id, text) -> Promise<{ dur, now() (seconds in), level(), said() (0..1), done(), stop() } | null>
+//     .play(id, text) -> Promise<{ dur, now() (seconds in), level(), said() (0..1), mouth(), done(), stop() } | null>
+//       mouth(): the mouth's shape for the sound said now (visemes.js mouthAt), from voices/<id>/mouth.json; null when
+//       there is none, or it was made from another recording (then the loudness moves the mouth, as before)
+//       createVoice({ shapes: false }): never asks for them (a page whose faces only open and shut)
 //     .on, .stop(), .unlock() (call it on a touch: a browser only lets sound start from one)
 import { VOICED } from './voices/index.js';
+import { readShapes, mouthAt, fileKey } from './visemes.js';
 
 // One voice a character (Kokoro's voice names: a/b = American/British, f/m). The picks are a
 // choice made while building, for Phex to listen to and change: a deep, slow voice for the warrior,
@@ -29,6 +33,7 @@ export const VOICES = {
 };
 
 export const FPS = 50; // loudness steps a second
+export const LEAD = 0.045; // seconds the mouth is ahead of the sound: it shapes a sound before it is heard, and the face eases into it
 export const QUIET = 0.08; // below this the mouth rests (a pause between words)
 
 // FNV-1a, 32 bits, as 8 hex digits: the same in the renderer (node) and the page
@@ -62,12 +67,19 @@ export function spokenOf(env) {
 }
 const at = (arr, t, fps) => arr[Math.max(0, Math.min(arr.length - 1, Math.floor(t * fps)))] ?? 0;
 
-export function createVoice({ base = '../', on = true } = {}) {
+export function createVoice({ base = '../', on = true, shapes = true } = {}) {
   let ctx = null, now = null;
-  const cache = new Map(); // url -> Promise<{ buffer, env, spoken }>
-  const load = (url) => {
+  const cache = new Map(); // url -> Promise<{ buffer, env, spoken, track }>
+  const mouths = new Map(); // character -> Promise<its mouth.json, or {}>
+  const mouthsOf = (id) => {
+    if (!mouths.has(id)) mouths.set(id, fetch(`${base}src/chars/voices/${id}/mouth.json`).then((r) => (r.ok ? r.json() : {})).catch(() => { mouths.delete(id); return {}; }));
+    return mouths.get(id);
+  };
+  const trackOf = async (id, key, made) => { const m = shapes ? (await mouthsOf(id))[key] : null; return m && m[0] === made ? readShapes(m[1]) : null; };
+  const load = (id, text) => {
+    const url = voiceUrl(id, text, base);
     if (!cache.has(url)) cache.set(url, fetch(url).then((r) => { if (!r.ok) throw new Error(`${r.status} ${url}`); return r.arrayBuffer(); })
-      .then((b) => ctx.decodeAudioData(b)).then((buffer) => { const env = envelopeOf(buffer.getChannelData(0), buffer.sampleRate); return { buffer, env, spoken: spokenOf(env) }; })
+      .then((b) => { const track = trackOf(id, lineKey(text), fileKey(b)); return Promise.all([ctx.decodeAudioData(b), track]); }).then(([buffer, track]) => { const env = envelopeOf(buffer.getChannelData(0), buffer.sampleRate); return { buffer, env, spoken: spokenOf(env), track }; })
       .catch((e) => { cache.delete(url); throw e; }));
     return cache.get(url);
   };
@@ -84,7 +96,7 @@ export function createVoice({ base = '../', on = true } = {}) {
       if (!V.on || !hasVoice(id, text) || !ctx) return null;
       if (ctx.state !== 'running') await ctx.resume?.().catch(() => {});
       if (ctx.state !== 'running') return null; // no touch yet: the line types without sound
-      let clip; try { clip = await load(voiceUrl(id, text, base)); } catch (e) { console.warn('voice', e.message); return null; }
+      let clip; try { clip = await load(id, text); } catch (e) { console.warn('voice', e.message); return null; }
       if (!V.on) return null;
       const src = ctx.createBufferSource(); src.buffer = clip.buffer; src.connect(ctx.destination);
       const t0 = ctx.currentTime + 0.02, dur = clip.buffer.duration;
@@ -95,6 +107,7 @@ export function createVoice({ base = '../', on = true } = {}) {
         now: () => Math.max(0, ctx.currentTime - t0),
         level: () => (ended ? 0 : at(clip.env, line.now(), FPS)),
         said: () => (ended || line.now() >= dur ? 1 : at(clip.spoken, line.now(), FPS)),
+        mouth: () => (clip.track ? mouthAt(clip.track, ended ? Infinity : ctx.currentTime - t0 + LEAD) : null),
         done: () => ended || line.now() >= dur,
         stop: () => { if (!ended) { ended = true; try { src.stop(); } catch { /* not started */ } } },
       };
