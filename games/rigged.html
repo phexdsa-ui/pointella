@@ -12,7 +12,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 #sky { position: fixed; inset: 0; background: radial-gradient(120% 80% at 50% 30%, rgba(var(--tint-a, 120,60,200), .22), transparent 60%), radial-gradient(90% 60% at 50% 110%, rgba(var(--tint-b, 230,100,40), .2), transparent 70%), #04050b; }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
 #bar { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 10px; z-index: 2; }
-#cast { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: center; gap: 8px; z-index: 2; }
+#cast { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: safe center; gap: 8px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; z-index: 2; }
+#cast button { white-space: nowrap; flex: none; } /* one row of pills; more characters scroll sideways */
 #credit { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: 0; right: 0; margin: 0; text-align: center; font-size: 13px; opacity: .6; z-index: 2; }
 #load { position: fixed; top: 42%; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; z-index: 2; pointer-events: none; }
 #load[hidden] { display: none; }
@@ -87,7 +88,7 @@ async function build(who) {
     const c = viewColour(views, box, p, n);
     if (head(p[1])) return { c: c.map((x) => Math.min(1, x * 1.4)), kind: 1, dir: hairDir(n) };
     if (gold(c)) { const m = (c[0] + c[1] + c[2]) / 3; return { c: c.map((x) => Math.min(1, (m + (x - m) * 1.5) * 1.6)) }; }
-    return { c: c.map((x) => Math.min(1, x * 1.3)) };
+    return { c: c.map((x) => Math.min(1, x * 1.3 + 0.06)) }; // a lift so dark suits still read as dots
   } });
   await step(0.65, 'Drawing the highlight lines…');
   const E = edgeLines(LG, { angle: R.angle, minLen: R.minLen, smooth: 6, spacing: 0.04, line: (p) => (head(p[1]) ? null : { c: [0.42, 0.75, 1], strong: true }) });

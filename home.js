@@ -90,7 +90,7 @@ export const FEATURED = [
     kind: 'page',
     tag: 'Characters',
     title: 'Rigged characters',
-    about: 'A warrior and a green-haired man as whole 3D models of dots on a skeleton: idle, look around, swing, and drag to turn them.',
+    about: 'A warrior, a mechanic and a green-haired man as whole 3D models of dots on a skeleton: idle, look around, swing, and drag to turn them.',
     file: 'games/rigged.html',
     card: 'thumbs/rigged.jpg',
     go: 'Watch them move',
@@ -118,6 +118,7 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-21', text: 'Rigged characters: the mechanic joins the warrior and the green-haired man.', page: 'games/rigged.html?who=mechanic' },
   { date: '2026-12-20', text: 'Rigged characters: a warrior and a green-haired man as whole 3D models of dots on a skeleton that move (idle, look around, swing).', page: 'games/rigged.html' },
   { date: '2026-12-18', text: 'Last Man Standing: a clip of what comes next, the chill galaxy with its core, the vault titan, its guards and swarms. It is on the start page.' },
   { date: '2026-12-18', text: 'Characters in dots talk slower, and the mouth glides from shape to shape.', page: 'games/characters.html' },

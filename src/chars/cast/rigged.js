@@ -9,6 +9,7 @@
 //   tint    the page's two sky colours
 export const RIGGED = {
   'green-man': { title: 'Green-haired man', shape: 'green-man-base.glb', rigged: 'green-man.glb', lines: null, angle: 0.45, minLen: 0.6, tint: ['40,200,140', '60,120,230'] },
+  mechanic: { title: 'Mechanic', shape: 'mechanic-high.glb', rigged: 'mechanic.glb', lines: 'mechanic-low.glb', angle: 1.0, minLen: 2, tint: ['60,110,230', '160,80,220'] },
   warrior: { title: 'Warrior', shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'] },
 };
 
