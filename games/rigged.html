@@ -24,6 +24,8 @@ canvas[hidden] { display: none; }
 #steps { display: flex; gap: 8px; }
 #steps i { width: 10px; height: 10px; border-radius: 50%; background: var(--night-600); transition: background .2s, box-shadow .2s; }
 #steps i.on { background: var(--dot); box-shadow: var(--glow-dot); }
+#name { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 78px); left: 0; right: 0; margin: 0; text-align: center; font: 400 30px/1 var(--font-display); color: var(--dot-soft); text-shadow: var(--glow-dot); z-index: 2; pointer-events: none; }
+#name[hidden], #tour[hidden] { display: none; }
 #msg { text-align: center; opacity: .8; padding: 0 16px; }
 #msg.bad { color: var(--mood-coral); opacity: 1; }
 </style>
@@ -35,12 +37,14 @@ canvas[hidden] { display: none; }
 <div id="load"><div id="steps"></div><div id="msg">Loading…</div></div>
 <div id="cast"></div>
 <p id="credit">Made from Phex's pictures with Tripo · drag to turn</p>
+<p id="name" hidden></p>
 <div id="bar"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 // The rigged characters page: every character in src/chars/cast/rigged.js.
 // ?who=<id>&move=idle|look|swing;
 // ?look=dots draws a textured character in dots too.
+// ?tour=1 plays them all, one after the other, looking around (Play all); ?tourSecs=<s> how long each stays.
 // tests read window.__rigged (who, move, count, frames, view, dots, steps, progress, error, look, textured).
 import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
 import { STILL } from '../src/chars/render.js';
@@ -53,7 +57,8 @@ import { buildTextured } from '../src/chars/cast/build-textured.js';
 const NAMES = { idle: 'Idle', look: 'Look around', swing: 'Swing' };
 const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
 const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
-const state = window.__rigged = { look: q.get('look') === 'dots' ? 'dots' : 'textured', textured: false, who: null, steps: [], progress: 0, error: null, move: q.get('move') in MOVES ? q.get('move') : 'idle', count: 0, frames: 0, view: null };
+const state = window.__rigged = { look: q.get('look') === 'dots' ? 'dots' : 'textured', textured: false, who: null, steps: [], progress: 0, error: null, move: q.get('move') in MOVES ? q.get('move') : 'idle', count: 0, frames: 0, view: null, tour: false, tourShown: 0, loading: false, shownAt: 0 };
+const TOUR_SECS = +(q.get('tourSecs') || 9); // how long each character looks around in Play all (a choice)
 
 // Loading in steps, each shown in the row of dots (the work between them holds the page).
 const DOTS = 12;
@@ -79,13 +84,13 @@ const build = (who) => (textured(who) ? buildTextured(scene3, who, { step }) : b
 
 let cur = null, t0 = performance.now();
 async function show(who) {
-  $('load').hidden = false; $('msg').classList.remove('bad');
+  state.loading = true; $('load').hidden = false; $('msg').classList.remove('bad');
   cur?.dispose?.(); cur = null; Object.assign(state, { who: null, steps: [], progress: 0, error: null });
   let c;
   try { c = await build(who); } catch (e) {
     state.error = String(e?.message ?? e);
     $('msg').textContent = `Could not load ${RIGGED[who].title}: ${state.error}. Tap a name to try again.`; $('msg').classList.add('bad');
-    return;
+    state.loading = false; return;
   }
   await step(1, 'Ready');
   c.view = createView({ nose: [0, c.mid, 0], yaw: 0.35, camera: { target: [0, 0.4, 0], pitch: 0.08, dist: c.h * 2.2 } });
@@ -94,13 +99,21 @@ async function show(who) {
   $('look').hidden = !c.R.texture; $('look').classList.toggle('primary', state.look === 'textured');
   document.documentElement.style.setProperty('--tint-a', c.R.tint[0]); document.documentElement.style.setProperty('--tint-b', c.R.tint[1]);
   for (const b of $('cast').children) b.classList.toggle('primary', b.dataset.who === who);
-  $('load').hidden = true;
+  $('name').textContent = c.R.title; $('name').hidden = !state.tour;
+  $('load').hidden = true; state.loading = false; state.shownAt = performance.now(); t0 = performance.now();
 }
-function setMove(m) { state.move = m; t0 = performance.now(); for (const b of $('bar').querySelectorAll('[data-move]')) b.classList.toggle('primary', b.dataset.move === m); }
+// Play all: each character in turn, looking around, then the next; any other tap stops it.
+function setTour(on) {
+  state.tour = on; $('tour').classList.toggle('primary', on); $('name').hidden = !on || !state.who;
+  if (on) { setMove('look', true); const ids = Object.keys(RIGGED); if (!state.who && !state.loading) show(ids[0]); else state.shownAt = performance.now(); }
+}
+function nextInTour() { const ids = Object.keys(RIGGED); state.tourShown++; show(ids[(ids.indexOf(state.who) + 1) % ids.length]); }
+function setMove(m, keepTour = false) { if (!keepTour && state.tour) setTour(false); state.move = m; t0 = performance.now(); for (const b of $('bar').querySelectorAll('[data-move]')) b.classList.toggle('primary', b.dataset.move === m); }
 
-for (const [who, R] of Object.entries(RIGGED)) { const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.who = who; b.textContent = R.title; b.onclick = () => show(who); $('cast').append(b); }
+for (const [who, R] of Object.entries(RIGGED)) { const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.who = who; b.textContent = R.title; b.onclick = () => { if (state.tour) setTour(false); show(who); }; $('cast').append(b); }
 { const b = document.createElement('button'); b.id = 'look'; b.className = 'pt-btn'; b.textContent = 'Textured'; b.hidden = true;
   b.onclick = () => { state.look = state.look === 'textured' ? 'dots' : 'textured'; show(state.who ?? Object.keys(RIGGED).at(-1)); }; $('bar').append(b); }
+{ const b = document.createElement('button'); b.id = 'tour'; b.className = 'pt-btn'; b.textContent = 'Play all'; b.onclick = () => setTour(!state.tour); $('bar').append(b); }
 for (const m of Object.keys(MOVES)) { const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.move = m; b.textContent = NAMES[m]; b.onclick = () => setMove(m); $('bar').append(b); }
 
 function size() { const dpr = Math.min(devicePixelRatio || 1, 2); canvas.width = Math.round(innerWidth * dpr); canvas.height = Math.round(innerHeight * dpr); three.setPixelRatio(dpr); three.setSize(innerWidth, innerHeight, false); }
@@ -115,6 +128,7 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
 
 (function frame() {
   requestAnimationFrame(frame);
+  if (state.tour && cur && !state.loading && performance.now() - state.shownAt > TOUR_SECS * 1000) nextInTour();
   if (!cur) return;
   const t = (performance.now() - t0) / 1000, d = cur.dots;
   poseBones(cur.rest, MOVES[state.move](t));
@@ -134,6 +148,7 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
 })();
 setMove(state.move);
 show(q.get('who') in RIGGED ? q.get('who') : Object.keys(RIGGED).at(-1));
+if (q.get('tour') === '1') setTour(true);
 </script>
 </body>
 </html>

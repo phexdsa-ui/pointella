@@ -24,7 +24,7 @@ export const FEATURED = [
     kind: 'image',
     tag: 'New today',
     title: 'Last Man Standing: the new ships and heroes',
-    about: 'The story scene, the frigate, destroyer and cruiser in team colours, a ship battle, the textured warrior and mechanic and the green-haired man. Every picture is a real frame from the game\'s pages.',
+    about: 'The story scene, the twelve new ships in the Terran, alien and dice sets, a ship battle, a boss fight and the cast: Ivan, Nova, Jade, Marek, Rook, Spike, Nyx, Vesper and Bärchen. Every picture is a real frame from the game\'s pages.',
     image: 'media/promo/new-assets.jpg',
     card: 'media/promo/new-assets-card.jpg',
   },
@@ -155,6 +155,8 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-21', text: 'Characters: Play all shows every character in turn, looking around, with its name.', page: 'games/rigged.html?tour=1' },
+  { date: '2026-12-21', text: 'The promo picture on the start page is now the large 9:16 one: twelve new ships in three sets, a boss fight and the whole cast by name, Bärchen included.', page: 'games/promo.html' },
   { date: '2026-12-21', text: 'Five new characters made with the face rules (captain, raider, two punks, femme fatale) and twelve new ships in three looks: Terran, alien and dice.', page: 'games/rigged.html?who=captain' },
   { date: '2026-12-21', text: 'A promo picture of today\'s new assets on the start page: the story scene, the three ships in team colours, a ship battle and the heroes, all real frames from the pages.', page: 'games/promo.html' },
   { date: '2026-12-21', text: 'Promo player: a Last Man Standing trailer played live from the real pages, each shot loaded behind the last with its clock stopped and started at the cut.', page: 'games/promo.html' },
