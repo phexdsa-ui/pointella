@@ -13,6 +13,7 @@
 //   tick(w, t) every frame while it plays (t: seconds into the shot): camera moves
 //   hide      CSS selectors of the page's own controls, hidden in the promo
 //   captions  [[seconds, text], ...] in the caption pill
+//   clock     false for a page without src/promo/clock.js: it runs from when it loads (fine for loops)
 //   capY      where the caption pill sits from the top (CSS), when the page has its own bar there
 //
 // Choices made while building (Phex to confirm): the order, the lengths, the words, the
@@ -123,3 +124,23 @@ export const SHOTS = [
   },
   { id: 'end', len: 4.5, card: { kicker: 'Play it free in your browser', title: 'Last Man Standing', sub: 'phexdsa-ui.github.io/pointella/lms' } },
 ];
+
+// The short cut (?cut=short, about 30 s), Phex: "texturized and with dot effects enhanced ships +
+// talking models in a short sequence": the ships close with their glowing dot highlights, the
+// two textured characters talking close up, then the story scene where both come together.
+const talking = (who, mood) => ({
+  id: `talk-${who}`, len: 4.5, url: `talk.html?who=${who}&view=textured&talk=1&mood=${mood}`, clock: false,
+  ready: (w) => !!w.__talk?.ready && w.__talk.who === who && w.__talk.frames > 0, failed: (w) => w.__talk?.error,
+  hide: '#cast, #bar, #moods, #key',
+});
+export const SHORT = [
+  { id: 'title', len: 2.2, card: { kicker: 'a Pointella game', title: 'Last Man Standing', sub: '' } },
+  { ...SHOTS.find((s) => s.id === 'ships'), len: 6, captions: [[0.3, 'Textured ships, lit in dots']] },
+  { ...talking('warrior', 'anger'), captions: [[0.3, 'Heroes that talk']] },
+  { ...talking('mechanic', 'joy'), captions: [] },
+  { ...SHOTS.find((s) => s.id === 'story'), id: 'story', len: 10, url: 'scene.html?mode=story&seed=3&speed=2.2&fs=0', captions: [[0.3, 'Together against the vault']] },
+  { id: 'end', len: 3.5, card: { kicker: 'Play it free in your browser', title: 'Last Man Standing', sub: 'phexdsa-ui.github.io/pointella/lms' } },
+];
+
+// The cuts promo.html plays (?cut=<name>; the full one by default).
+export const CUTS = { full: SHOTS, short: SHORT };

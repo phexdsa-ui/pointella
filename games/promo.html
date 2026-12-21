@@ -57,17 +57,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
   <button id="again" class="pt-disc sm" aria-label="From the start" title="From the start"><i></i></button>
 </div>
 <script type="module">
-// ?shot=<id>: start there. ?only=<id>,<id>: just those shots. ?loop: play again at the end.
+// ?cut=short: the short cut (shots.js CUTS). ?shot=<id>: start there. ?only=<id>,<id>: just those shots. ?loop: play again at the end.
 // ?fs=0: no full screen on the first tap. window.__promo: the player (tests).
-import { SHOTS } from './promo/shots.js';
+import { CUTS } from './promo/shots.js';
 import { createPlayer } from './promo/player.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
 const only = q.get('only')?.split(',').filter(Boolean);
-const shots = only ? SHOTS.filter((s) => only.includes(s.id)) : SHOTS;
+const CUT = CUTS[q.get('cut')] ?? CUTS.full;
+const shots = only ? CUT.filter((s) => only.includes(s.id)) : CUT;
 const player = window.__promo = createPlayer({
   stage: $('stage'), card: $('card'), caption: $('cap'), dots: $('dots'), shots, loop: q.has('loop'),
-  onEnd: () => { showCtl(true); },
+  onEnd: () => { setPlay(); showCtl(true); },
 });
 
 let away = 0;

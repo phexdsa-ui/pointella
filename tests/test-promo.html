@@ -30,7 +30,7 @@
 <script type="module">
 import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
 import { createPlayer } from '../games/promo/player.js';
-import { SHOTS } from '../games/promo/shots.js';
+import { SHOTS, SHORT, CUTS } from '../games/promo/shots.js';
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
 const $ = (id) => document.getElementById(id);
@@ -114,30 +114,41 @@ try {
   const t1 = st().t, c1 = hero().performance.now();
   await wait(400);
   check('tap pause: the shot stops, its clock held', !st().playing && st().t === t1 && hero().performance.now() === c1 && hero().__clock.mode === 'hold');
-  check('the button now says Play', pd().getElementById('play').getAttribute('aria-label') === 'Play');
+  check('the button now says Play', pd().getElementById('play').getAttribute('aria-label') === 'Play', JSON.stringify({ ...st(), ctl: pd().getElementById('ctl').className, play: pd().getElementById('play').getAttribute('aria-label') }));
   await tap(pd().getElementById('play'));
   await wait(400);
   check('tap play: it goes on', st().playing && st().t > t1 && hero().__clock.mode === 'run');
   check('the end card', await until(() => st().id === 'end', 30000) && pd().querySelector('#card .sub').textContent.includes('pointella/lms'));
-  check('at the end the controls stay, Play to go again', await until(() => st().ended, 15000) && !pd().getElementById('ctl').classList.contains('away') && pd().getElementById('play').getAttribute('aria-label') === 'Play');
+  check('at the end the controls stay, Play to go again', await until(() => st().ended, 15000) && !pd().getElementById('ctl').classList.contains('away') && pd().getElementById('play').getAttribute('aria-label') === 'Play', JSON.stringify({ ...st(), ctl: pd().getElementById('ctl').className, play: pd().getElementById('play').getAttribute('aria-label') }));
   await tap(pd().getElementById('again'));
   check('tap again: from the start', await until(() => st().id === 'title' && !st().ended, 5000));
   const errors = frameErrors(page);
   check('no errors in the page', errors.length === 0, errors.join(' | '));
   page.src = 'about:blank';
 
-  // ---- the list
-  section('the shot list (games/promo/shots.js)');
-  check('ids are all different', new Set(SHOTS.map((s) => s.id)).size === SHOTS.length);
-  check('it starts and ends on a card', !!SHOTS[0].card && !!SHOTS.at(-1).card);
-  for (const s of SHOTS) {
-    const caps = s.captions ?? [];
-    if (!(s.len > 0 && caps.every((c, i) => c[0] < s.len && (!i || c[0] > caps[i - 1][0])))) check(`${s.id}: a length, captions in order inside it`, false);
-    if (!s.url) continue;
-    const file = s.url.split('?')[0], r = await fetch(`../games/${file}`), html = r.ok ? await r.text() : '';
-    const ci = html.indexOf('src/promo/clock.js'), mi = html.indexOf('type="module"');
-    check(`${s.id}: games/${file} is there and loads the clock before its code`, r.ok && ci > 0 && (mi < 0 || ci < mi) && typeof s.ready === 'function');
+  // ---- the short cut on the page
+  section('the short cut (?cut=short)');
+  page.src = '../games/promo.html?cut=short&only=title,end';
+  check('?cut=short plays the short list: its title card, two dots for the two shots asked', await until(() => pw()?.location.search.includes('cut=short') && st()?.id === 'title', 15000) && pd().querySelectorAll('#dots i').length === 2 && pw().__promo.shots.map((s) => s.id).join() === 'title,end' && pw().__promo.shots.length === 2 && pd().querySelector('#card .sub').textContent === SHORT[0].card.sub);
+  check('it ends on its end card', await until(() => st().id === 'end', 15000) && pd().querySelector('#card .sub').textContent.includes('pointella/lms'));
+  page.src = 'about:blank';
+
+  // ---- the lists
+  for (const [name, list] of Object.entries(CUTS)) {
+    section(`the ${name} cut (games/promo/shots.js)`);
+    check('ids are all different', new Set(list.map((s) => s.id)).size === list.length);
+    check('it starts and ends on a card', !!list[0].card && !!list.at(-1).card);
+    for (const s of list) {
+      const caps = s.captions ?? [];
+      if (!(s.len > 0 && caps.every((c, i) => c[0] < s.len && (!i || c[0] > caps[i - 1][0])))) check(`${s.id}: a length, captions in order inside it`, false);
+      if (!s.url) continue;
+      const file = s.url.split('?')[0], r = await fetch(`../games/${file}`), html = r.ok ? await r.text() : '';
+      const ci = html.indexOf('src/promo/clock.js'), mi = html.indexOf('type="module"');
+      if (s.clock === false) check(`${s.id}: games/${file} is there (it runs without the clock)`, r.ok && typeof s.ready === 'function');
+      else check(`${s.id}: games/${file} is there and loads the clock before its code`, r.ok && ci > 0 && (mi < 0 || ci < mi) && typeof s.ready === 'function');
+    }
   }
+  check('the full cut is the default list', CUTS.full === SHOTS);
 } catch (e) { check('the checks ran to the end', false, e.message); }
 t.done();
 </script>
