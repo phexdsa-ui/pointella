@@ -6,8 +6,11 @@
 //     cast   ids to pick the two people from (src/chars/cast/rigged.js)
 //     ships  ids to pick the flying ships from (src/ships/ships.js)
 //     left, right, count   fix a person or the number of ships
-//     mode   'flyby' (ships flying past) or 'boss' (the ships fight a boss)
+//     mode   'flyby' (ships flying past), 'boss' (the ships fight one of the game's monsters)
+//            or 'core' (ships of all four teams fight the vault, the galaxy core's boss)
 //     bosses [{ id, name }] to pick the boss from (Last Man Standing's monsters); boss fixes one
+//     teams  team ids to pick a core scene's two from; fleet: the ship ids of one side
+//            (Phex: "1 ward, 2 lances, 5 darts (frigates) per side")
 //   returns { seed, mode, left, right, ships: [flight], lines: [{ side, text }] } and, in a
 //   boss scene, boss: { id, name, x, y }
 //   a flight: { ship, dir (+1 to the right, -1 to the left), depth, height,
@@ -48,19 +51,34 @@ export const TALK_BOSS = [
   ['For the crew!', 'Make every shot count.', 'This is what we came for.'],
 ];
 
+// A core scene's talk: two fleets come in from both sides, the vault wakes, they turn on it together.
+export const TALK_CORE = [
+  ['Their fleet is coming in from the other side.', 'Two fleets, one core. This will get ugly.', 'There they are, right across from us.'],
+  ['Hold fire. Something is moving in the core.', 'Wait. The vault is waking.', 'Look at the core. The plates are opening.'],
+  ['Forget them. Turn on the vault!', 'Truce! Every ship, on the vault!', 'They are turning on it too. So do we.'],
+  ['It fires from the gaps between the plates. Stay out of the lines.', 'Hit the white core when the plates swing out.', 'If it stays awake, it breaks the core and the next sector.'],
+  ['Their lances are hitting it too. Good.', 'Keep the ward up front, between us and the plates.', 'Darts on the plates, lances on the core.'],
+  ['Bring it down.', 'Everyone fires at once!', 'For the galaxy.'],
+];
+
 const pick = (r, list) => list[Math.floor(r() * list.length) % list.length];
 
-export function makeScene({ seed = 1, cast, ships, left, right, count, mode = 'flyby', bosses = [], boss: bossId } = {}) {
+export function makeScene({ seed = 1, cast, ships, left, right, count, mode = 'flyby', bosses = [], boss: bossId, teams = [], fleet = [] } = {}) {
   const r = rng(seed);
   const people = [...cast];
   const L = left ?? pick(r, people);
   const others = people.filter((id) => id !== L);
   const R = right ?? (others.length ? pick(r, others) : L);
-  const boss = mode === 'boss';
-  const n = count ?? (boss ? 3 + Math.floor(r() * 2) : 3 + Math.floor(r() * 4)); // 3 to 6 flying past, 3 or 4 round a boss
+  const core = mode === 'core', boss = mode === 'boss' || core;
+  const n = count ?? (core ? fleet.length * 2 : boss ? 3 + Math.floor(r() * 2) : 3 + Math.floor(r() * 4)); // 3 to 6 flying past, 3 or 4 round a monster, one a team round the vault
   const flights = [];
   for (let i = 0; i < n; i++) {
-    flights.push(boss ? {
+    flights.push(core ? {
+      ship: fleet[i % fleet.length],
+      team: i < fleet.length ? 0 : 1, // the first half comes in from the left, the second from the right
+      slot: i % fleet.length, // its place in its side's formation
+      wobble: r(),
+    } : boss ? {
       ship: pick(r, ships),
       at: (i + r() * 0.5) / n, // spread round the boss
       radius: r(),
@@ -77,10 +95,11 @@ export function makeScene({ seed = 1, cast, ships, left, right, count, mode = 'f
       bank: r() * 2 - 1,
     });
   }
-  const B = boss ? (bosses.find((x) => x.id === bossId) ?? pick(r, bosses)) : null;
+  const B = core ? { id: 'vault', name: 'The vault' } : boss ? (bosses.find((x) => x.id === bossId) ?? pick(r, bosses)) : null;
   const first = r() < 0.5 ? 'left' : 'right', second = first === 'left' ? 'right' : 'left';
-  const lines = (boss ? TALK_BOSS : TALK).map((turn, i) => ({ side: i % 2 ? second : first, text: pick(r, turn).replace('{n}', String(n)).replace('{boss}', B?.name ?? '') }));
-  const out = { seed, mode: boss ? 'boss' : 'flyby', left: L, right: R, ships: flights, lines };
-  if (B) out.boss = { id: B.id, name: B.name, x: 0.3 + r() * 0.4, y: 0.4 + r() * 0.2 };
+  const lines = (core ? TALK_CORE : boss ? TALK_BOSS : TALK).map((turn, i) => ({ side: i % 2 ? second : first, text: pick(r, turn).replace('{n}', String(n)).replace('{boss}', B?.name ?? '') }));
+  const out = { seed, mode: core ? 'core' : boss ? 'boss' : 'flyby', left: L, right: R, ships: flights, lines };
+  if (B) out.boss = { id: B.id, name: B.name, x: core ? 0.5 : 0.3 + r() * 0.4, y: 0.4 + r() * 0.2 };
+  if (core) { const a = pick(r, teams), b = pick(r, teams.filter((t) => t !== a)); out.teams = [a, b ?? a]; }
   return out;
 }
