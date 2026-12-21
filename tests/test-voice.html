@@ -122,7 +122,7 @@ try {
   const s = () => frame.contentWindow.__scene, pill = () => d().getElementById('voice');
   frame.contentWindow.Element.prototype.requestFullscreen = function () { return Promise.reject(new Error('no fullscreen in a test')); };
   const vr = pill()?.getBoundingClientRect(), tr = d().getElementById('top').getBoundingClientRect();
-  check('a Voice disc in the top bar, lit (voices on), big enough to tap', pill() && s().voice.on && pill().classList.contains('on') && pill().getAttribute('aria-pressed') === 'true' && vr.width >= 30 && Math.abs(vr.width - vr.height) < 2 && vr.top >= tr.top - 1 && vr.bottom <= tr.bottom + 1, vr && `${vr.width}x${vr.height}`);
+  check('a Voice key in the top bar, lit (voices on), big enough to tap', pill() && s().voice.on && pill().classList.contains('on') && pill().getAttribute('aria-pressed') === 'true' && vr.width >= 30 && Math.abs(vr.width - vr.height) < 2 && vr.top >= tr.top - 1 && vr.bottom <= tr.bottom + 1, vr && `${vr.width}x${vr.height}`);
   const S = s().scene;
   check('the scene\'s lines have their speakers\' voices (the page finds the renderer\'s files)', S.lines.every((L) => s().voice.has(S[L.side], L.text)), S.lines.filter((L) => !s().voice.has(S[L.side], L.text)).map((L) => L.text).join(' / '));
   await tap(d().getElementById('auto'));

@@ -23,6 +23,7 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 #top { position: absolute; top: 3cqh; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; z-index: 3; }
 #top .pt-tag { margin-right: 4px; white-space: nowrap; font-size: clamp(10px, 3.2cqh, 13px); }
 #top .pt-key { flex: none; min-width: 36px; height: clamp(32px, 10cqh, 44px); padding: 0 clamp(6px, 1.4cqw, 14px); font-size: clamp(12px, 3.6cqh, 15px); white-space: nowrap; background: linear-gradient(180deg, var(--night-600), var(--night-800)); }
+#top #voice, #top #full { aspect-ratio: 1; min-width: 0; padding: 0; }
 #top .pt-key.on { background: linear-gradient(180deg, color-mix(in srgb, var(--dot) 46%, var(--night-600)), color-mix(in srgb, var(--dot) 26%, var(--night-700))); }
 #top .pt-key canvas.di { width: clamp(18px, 5.4cqh, 24px); height: clamp(18px, 5.4cqh, 24px); }
 /* a narrow stage (an upright phone, a small one on its side): the icons alone, so the row always fits (it was cut at both ends) */
