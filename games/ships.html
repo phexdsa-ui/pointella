@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ships · Pointella</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<style>
+/* Ships: a textured model drawn as it is, with only Pointella's glowing dot highlights on top. */
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text, Fredoka, system-ui, sans-serif); }
+#sky { position: fixed; inset: 0; background: radial-gradient(120% 80% at 50% 35%, rgba(60,110,230,.2), transparent 60%), radial-gradient(90% 60% at 50% 110%, rgba(40,200,170,.14), transparent 70%), #04050b; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#fleet { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: safe center; gap: 8px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; z-index: 2; }
+#fleet button { white-space: nowrap; flex: none; }
+#credit { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: 0; right: 0; margin: 0; text-align: center; font-size: 13px; opacity: .6; z-index: 2; }
+#bar { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 8px; z-index: 2; }
+#load { position: fixed; top: 42%; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; z-index: 2; pointer-events: none; }
+#load[hidden] { display: none; }
+#steps { display: flex; gap: 8px; }
+#steps i { width: 10px; height: 10px; border-radius: 50%; background: var(--night-600); transition: background .2s, box-shadow .2s; }
+#steps i.on { background: var(--dot); box-shadow: var(--glow-dot); }
+#msg { text-align: center; opacity: .8; padding: 0 16px; }
+#msg.bad { color: var(--mood-coral); opacity: 1; }
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<canvas id="gl"></canvas>
+<div id="load"><div id="steps"></div><div id="msg">Loading…</div></div>
+<div id="fleet"></div>
+<p id="credit">Made from Phex's pictures with Tripo · drag to turn</p>
+<div id="bar">
+  <button id="lights" class="pt-btn primary" aria-pressed="true">Highlights</button>
+  <button id="spin" class="pt-btn primary" aria-pressed="true">Turn</button>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// The ships page: every ship in src/ships/ships.js. ?ship=<id>; tests read
+// window.__ships (ship, lines, textured, frames, yaw, steps, error).
+import * as THREE from 'three';
+import { loadGlb, edgeLines } from '../src/chars/sample.js';
+import { SHIPS, shipFiles } from '../src/ships/ships.js';
+
+const LEN = 10; // a ship is scaled to this length (world units)
+const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
+const state = window.__ships = { ship: null, lines: 0, textured: false, frames: 0, yaw: 0.6, steps: [], error: null, spin: true, highlights: true };
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 0.1, 400);
+scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1020, 1.1));
+const key = new THREE.DirectionalLight(0xfff2e0, 2.2); key.position.set(-4, 6, 8); scene.add(key);
+const rim = new THREE.DirectionalLight(0x6f9bff, 1.6); rim.position.set(6, 2, -8); scene.add(rim);
+
+// The highlights: soft round dots that glow (added up), a slow light running along them.
+const DOTS = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uSize: { value: 3.4 }, uScale: { value: 400 } },
+  vertexShader: `uniform float uTime, uSize, uScale; attribute vec3 aCol; varying vec3 vCol;
+    void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+      float run = 0.75 + 0.25 * sin(uTime * 2.0 - (position.x + position.z) * 0.8);
+      vCol = aCol * run; gl_PointSize = max(2.0, uSize * uScale * 0.05 / -mv.z); }`,
+  fragmentShader: `varying vec3 vCol; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; gl_FragColor = vec4(vCol * exp(-d * 3.0), 1.0); }`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+});
+
+const N = 12;
+for (let i = 0; i < N; i++) $('steps').append(document.createElement('i'));
+async function step(at, text) {
+  state.steps.push(text);
+  [...$('steps').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * N)));
+  $('msg').textContent = text;
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+}
+
+let cur = null;
+async function show(id) {
+  const S = SHIPS[id], f = shipFiles(id);
+  $('load').hidden = false; $('msg').classList.remove('bad');
+  Object.assign(state, { ship: null, steps: [], error: null });
+  if (cur) { scene.remove(cur.group); cur = null; }
+  try {
+    await step(0.1, `Downloading the ${S.title}…`);
+    const [model, lines] = await Promise.all([loadGlb(f.model), loadGlb(f.lines)]);
+    await step(0.6, 'Drawing the highlights…');
+    const group = new THREE.Group(); group.add(model); model.rotation.y = -Math.PI / 2; // Tripo's front (the nose) to +z
+    const b0 = new THREE.Box3().setFromObject(group), s = LEN / Math.max(...b0.getSize(new THREE.Vector3()).toArray());
+    group.scale.setScalar(s); group.position.copy(b0.getCenter(new THREE.Vector3()).multiplyScalar(-s)); group.updateMatrixWorld(true);
+    const lg = new THREE.Group(); lg.add(lines); lines.rotation.y = -Math.PI / 2; lg.updateMatrixWorld(true);
+    { const a = new THREE.Box3().setFromObject(lg), b = new THREE.Box3().setFromObject(group), k = b.getSize(new THREE.Vector3()).y / a.getSize(new THREE.Vector3()).y;
+      lg.scale.setScalar(k); lg.position.copy(b.getCenter(new THREE.Vector3()).sub(a.getCenter(new THREE.Vector3()).multiplyScalar(k))); lg.updateMatrixWorld(true); }
+    const E = edgeLines(lg, { angle: S.angle, minLen: S.minLen, smooth: 4, spacing: 0.035, line: () => [0.55, 0.85, 1.4] });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(E.pos, 3)); geo.setAttribute('aCol', new THREE.Float32BufferAttribute(E.col, 3));
+    const dots = new THREE.Points(geo, DOTS);
+    const root = new THREE.Group(); root.add(group, dots); scene.add(root);
+    let textured = false; model.traverse((o) => { if (o.isMesh && o.material?.map) textured = true; });
+    cur = { group: root, dots, size: new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3()) };
+    dots.visible = state.highlights;
+    await step(1, 'Ready');
+    Object.assign(state, { ship: id, lines: E.pos.length / 3, textured });
+    for (const btn of $('fleet').children) btn.classList.toggle('primary', btn.dataset.ship === id);
+    $('load').hidden = true;
+  } catch (e) {
+    state.error = String(e?.message ?? e);
+    $('msg').textContent = `Could not load the ${S.title}: ${state.error}. Tap its name to try again.`; $('msg').classList.add('bad');
+  }
+}
+
+for (const [id, S] of Object.entries(SHIPS)) { const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.ship = id; b.textContent = S.title; b.onclick = () => show(id); $('fleet').append(b); }
+const toggle = (btn, k, after) => { btn.onclick = () => { state[k] = !state[k]; btn.classList.toggle('primary', state[k]); btn.setAttribute('aria-pressed', state[k]); after?.(); }; };
+toggle($('lights'), 'highlights', () => { if (cur) cur.dots.visible = state.highlights; });
+toggle($('spin'), 'spin');
+
+let drag = null, pitch = 0.35, dist = 1, last = performance.now();
+canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) */ } });
+canvas.addEventListener('pointermove', (e) => { if (!drag) return; state.yaw -= (e.clientX - drag.x) * 0.01; pitch = Math.max(-1.2, Math.min(1.2, pitch + (e.clientY - drag.y) * 0.006)); drag = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('pointerup', () => { drag = null; });
+canvas.addEventListener('wheel', (e) => { dist = Math.max(0.4, Math.min(3, dist * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
+
+function size() { const dpr = Math.min(devicePixelRatio || 1, 2); renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); DOTS.uniforms.uScale.value = innerHeight * dpr; }
+addEventListener('resize', size); size();
+(function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (state.spin && !drag) state.yaw += dt * 0.3;
+  const fit = Math.min(Math.tan(16 * Math.PI / 180), Math.tan(16 * Math.PI / 180) * camera.aspect); // the narrower of the two view angles
+  const r = (LEN / 2) / fit * 1.15 * dist;
+  camera.position.set(Math.sin(state.yaw) * Math.cos(pitch) * r, Math.sin(pitch) * r, Math.cos(state.yaw) * Math.cos(pitch) * r); camera.lookAt(0, 0, 0);
+  DOTS.uniforms.uTime.value = now / 1000;
+  renderer.render(scene, camera);
+  if (cur) state.frames++;
+})(performance.now());
+show(q.get('ship') in SHIPS ? q.get('ship') : Object.keys(SHIPS)[0]);
+</script>
+</body>
+</html>

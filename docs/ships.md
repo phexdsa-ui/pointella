@@ -1,0 +1,45 @@
+# Ships
+
+The ships page (`games/ships.html`, a card on the start page) shows ships made
+from Phex's pictures as textured 3D models, drawn as they are, with only
+Pointella's glowing dot highlights on top. Phex: "a ships model page for
+starters. can we render them with texture and then add our dot style on top
+(just the highlights)".
+
+## How a ship is made
+
+1. **Views from the sheet.** Phex's six-view reference sheet already has the
+   views Tripo needs: front (nose on), back, and both sides, cut out onto
+   white (`src/ships/views/<id>/`). Tripo is made for things that stand
+   upright, so the ship goes in as if it stood with its length towards the
+   camera: front = nose on, back = tail on, left = the side view with the nose
+   to the right (Tripo's "left" faces screen-right), right = the other side.
+2. **Textured model** with Tripo (HD v3.5, detailed shape, about 300 000
+   faces, 2K texture): `src/ships/models/<id>.glb`, drawn as it is.
+3. **Clean low poly** (Tripo's smart low poly, about 10 000 quads):
+   `<id>-low.glb`. The highlights come from its sharp edges (a detailed model
+   has creases everywhere), as glowing dots added up, with a slow light
+   running along them.
+4. **One entry** in `src/ships/ships.js`; the page and its test pick it up.
+
+## The page
+
+Pills for the ships, Highlights and Turn at the bottom, drag to turn, the
+wheel zooms; it turns slowly by itself. Loading shows the row of progress
+dots, as on the rigged characters page. Choices made while building: the
+ship scaled to fit the narrower side of the screen, a key light, a blue rim
+light and a soft sky light; the highlights in the face's blue, only the edges
+(the model's own glowing rings stay in its texture).
+
+## The fleet
+
+| Ship | Made from | Files |
+| --- | --- | --- |
+| Frigate | Phex's sheet "curvilinear / gravitational frigate", variant C | `frigate.glb` (textured, about 300 000 faces), `frigate-low.glb`, `views/frigate/` |
+
+## Tests
+
+`tests/test-ships.html` (Resources group), with simulated touches, for every
+ship in the list: it loads with its texture and its highlights, is drawn
+frame after frame, turns by itself, Turn stops and starts that, a drag turns
+it, Highlights hides and shows the dots.
