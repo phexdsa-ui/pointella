@@ -90,7 +90,7 @@ export const FEATURED = [
     kind: 'page',
     tag: 'Characters',
     title: 'Rigged characters',
-    about: 'A warrior, a mechanic and a green-haired man as whole 3D models of dots on a skeleton: idle, look around, swing, and drag to turn them.',
+    about: 'A warrior, a mechanic and a green-haired man on a skeleton: textured with glowing highlights, or all in dots. Idle, look around, swing, and drag to turn them.',
     file: 'games/rigged.html',
     card: 'thumbs/rigged.jpg',
     go: 'Watch them move',

@@ -13,6 +13,8 @@ A hangar mechanic in a blue and charcoal work suit.
 | `mechanic.glb` | the low poly rigged, 78 bones |
 | `mechanic-tex.glb` | the high poly textured by Phex on the Tripo website (2026-12-21), shrunk for the site: 4K JPEG texture, about 340 000 triangles, compressed (4.2 MB; the website's file was 51 MB) |
 
+| `media/` | renders for publishing: `turntable.mp4` (1080, 8 s) and front, three-quarter, side, back stills (1024 here; 2048 PNGs were sent to Phex), the textured model with the glowing highlights |
+
 ## Steps
 
 1. Tripo can't change a pose from a picture, and the first one had no legs: Phex
