@@ -208,6 +208,12 @@ while building: about 30 000 dots for him, 26 000 for the mechanic and 70 000 fo
 (`?n=` changes the density), the warrior's gold made richer, hair as strands
 on the whole head outside the face.
 
+**Play all** (Phex: "can we make a characer playthrough. one after the other
+in look around mode?"): a pill at the bottom, or `?tour=1`. Each character in
+the list's order looks around for 9 seconds after it has loaded (`?tourSecs=`;
+the time is a choice made while building), its name big in Bungee over it,
+then the next, round and round. Tapping Play all again, a move or a name stops it.
+
 ### Textured
 
 Phex textured the warrior's and the mechanic's high poly on the Tripo website
