@@ -220,8 +220,11 @@ words under its name, the mouth opening with the voice's loudness
 (src/chars/talk.js; the same face rig as the talking frame), a small nod. It
 stays until the line is said (at least the 9 seconds). Without a voice file
 or with `?voice=0` the mouth follows the words as they type. Bärchen stays
-silent (his face does not talk yet). A browser lets sound start only after a
-touch: opened with `?tour=1`, the first line is silent until the page is tapped.
+silent (his face does not talk yet). Sound is on from the start (Phex: "audio
+should be by default active. and add a button to turn it off"): a Sound pill
+turns it off and on (`?voice=0` starts it off). A browser lets sound begin only
+after a touch, so a tour opened by a link shows "Tap for sound"; the first tap
+anywhere says the current line again, aloud.
 
 ### Textured
 

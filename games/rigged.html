@@ -26,7 +26,8 @@ canvas[hidden] { display: none; }
 #steps i.on { background: var(--dot); box-shadow: var(--glow-dot); }
 #name { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 78px); left: 0; right: 0; margin: 0; text-align: center; font: 400 30px/1 var(--font-display); color: var(--dot-soft); text-shadow: var(--glow-dot); z-index: 2; pointer-events: none; }
 #say { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 116px); left: 0; right: 0; margin: 0 auto; max-width: 30em; padding: 0 16px; text-align: center; font-size: 16px; line-height: 1.35; opacity: .9; z-index: 2; pointer-events: none; }
-#name[hidden], #tour[hidden], #say[hidden] { display: none; }
+#tapsound { position: fixed; top: 46%; left: 50%; transform: translateX(-50%); z-index: 3; }
+#name[hidden], #tour[hidden], #say[hidden], #tapsound[hidden] { display: none; }
 #msg { text-align: center; opacity: .8; padding: 0 16px; }
 #msg.bad { color: var(--mood-coral); opacity: 1; }
 </style>
@@ -40,13 +41,14 @@ canvas[hidden] { display: none; }
 <p id="credit">Made from Phex's pictures with Tripo · drag to turn</p>
 <p id="name" hidden></p>
 <p id="say" hidden></p>
+<button id="tapsound" class="pt-btn primary" hidden>Tap for sound</button>
 <div id="bar"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 // The rigged characters page: every character in src/chars/cast/rigged.js.
 // ?who=<id>&move=idle|look|swing;
 // ?look=dots draws a textured character in dots too.
-// ?voice=0 keeps the tour silent (its lines still move the mouth).
+// ?voice=0 starts with Sound off (the lines still move the mouth); Sound turns it on and off.
 // ?tour=1 plays them all, one after the other, looking around (Play all); ?tourSecs=<s> how long each stays.
 // tests read window.__rigged (who, move, count, frames, view, dots, steps, progress, error, look, textured).
 import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
@@ -68,7 +70,14 @@ const TOUR_SECS = +(q.get('tourSecs') || 9); // how long each character looks ar
 // mouth with the voice's loudness (src/chars/talk.js); the lines go round the list, one each.
 const talker = createTalker(), TYPE = 16; // letters a second when there is no voice file (a choice)
 const voice = createVoice({ on: q.get('voice') !== '0' });
-addEventListener('pointerdown', () => voice.unlock(), true);
+// Sound is on from the start; a browser lets it begin only after a touch, so a tour opened by a link
+// shows "Tap for sound" and the first tap says the current line again, aloud. The Sound pill turns it off.
+let heard = false;
+addEventListener('pointerdown', (e) => {
+  voice.unlock(); if (heard) return; heard = true; $('tapsound').hidden = true;
+  if (e.target?.id === 'sound' || e.target?.id === 'tour') return; // those taps do their own thing
+  if (state.tour && state.line && voice.on && !state.saying) { state.lineN--; sayLine(state.who); } // the line again, now aloud
+}, true);
 Object.assign(state, { lineN: 0, line: null, at: 0, saying: null, jaw: 0, hold: TOUR_SECS, lineStart: 0 });
 function sayLine(who) { // the next line, said aloud when there is a file for it
   voice.stop(); state.saying = null; state.at = 0; state.hold = TOUR_SECS;
@@ -140,6 +149,9 @@ for (const [who, R] of Object.entries(RIGGED)) { const b = document.createElemen
 { const b = document.createElement('button'); b.id = 'look'; b.className = 'pt-btn'; b.textContent = 'Textured'; b.hidden = true;
   b.onclick = () => { state.look = state.look === 'textured' ? 'dots' : 'textured'; show(state.who ?? Object.keys(RIGGED).at(-1)); }; $('bar').append(b); }
 { const b = document.createElement('button'); b.id = 'tour'; b.className = 'pt-btn'; b.textContent = 'Play all'; b.onclick = () => setTour(!state.tour); $('bar').append(b); }
+{ const b = document.createElement('button'); b.id = 'sound'; b.className = 'pt-btn'; b.textContent = 'Sound';
+  const showSound = () => { b.classList.toggle('primary', voice.on); b.setAttribute('aria-pressed', voice.on); state.sound = voice.on; };
+  b.onclick = () => { voice.on = !voice.on; if (voice.on) voice.unlock(); else { voice.stop(); state.saying = null; } showSound(); }; showSound(); $('bar').append(b); }
 for (const m of Object.keys(MOVES)) { const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.move = m; b.textContent = NAMES[m]; b.onclick = () => setMove(m); $('bar').append(b); }
 
 function size() { const dpr = Math.min(devicePixelRatio || 1, 2); canvas.width = Math.round(innerWidth * dpr); canvas.height = Math.round(innerHeight * dpr); three.setPixelRatio(dpr); three.setSize(innerWidth, innerHeight, false); }
@@ -187,7 +199,7 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
 })();
 setMove(state.move);
 show(q.get('who') in RIGGED ? q.get('who') : Object.keys(RIGGED).at(-1));
-if (q.get('tour') === '1') setTour(true);
+if (q.get('tour') === '1') { setTour(true); if (voice.on) $('tapsound').hidden = false; }
 </script>
 </body>
 </html>
