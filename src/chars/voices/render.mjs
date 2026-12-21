@@ -1,11 +1,14 @@
 // Gives the characters their voices (docs/voices.md): speaks every line (lines.js) in every
-// character's voice (VOICES in ../voice.js) with Kokoro, a free, open speech model (Apache-2.0),
-// and keeps each as a small Ogg Opus file in voices/<character>/<key>.ogg, then writes index.js
-// (which lines have a file). Lines already there are kept; files of lines no longer said go.
-//   node src/chars/voices/render.mjs --model <dir with kokoro-v1.0.onnx, voices-v1.0.bin> --python <python>
-//     [--only <character>] [--again]  (--again: speak them all once more, after a voice change)
-// Setup (outside the repo): python -m venv v && v/bin/pip install kokoro-onnx soundfile; the two
-// model files from github.com/thewh1teagle/kokoro-onnx/releases (model-files-v1.0). ffmpeg with libopus.
+// character's voice (VOICES in ../voice.js) and the line's mood (moodOf in ../talk.js) with Qwen3-TTS,
+// a free, open speech model (Apache-2.0), through qwen.py: one acted take a mood a character
+// (voices/<character>/takes/<mood>.ogg, kept: new lines are said from the same takes), then each line
+// as a small Ogg Opus file in voices/<character>/<key>.ogg. Writes index.js (which lines have a
+// file). Lines already there are kept; files of lines no longer said go.
+//   node src/chars/voices/render.mjs --python <python> [--only <character>] [--again] [--new-takes]
+//     [--set tour|rest]  only the talking frame's and Play all's lines (TALK_LINES), or only the others
+//     --again: speak the lines once more (after a description or take change); --new-takes: design the takes again too
+// Setup (outside the repo): python -m venv v && v/bin/pip install torch qwen-tts soundfile; ffmpeg with libopus.
+// The models (about 9 GB) come from huggingface.co (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign and -Base).
 // Then run visemes.mjs: the mouth shapes of the new recordings.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -13,41 +16,31 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { VOICES, lineKey } from '../voice.js';
+import { moodOf, TALK_LINES } from '../talk.js';
 import { spokenLines } from './lines.js';
 import { MONSTERS, MONSTER_IDS } from '../../../games/lms/rules.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
-const model = arg('--model'), python = arg('--python', 'python3'), only = arg('--only'), again = process.argv.includes('--again');
-if (!model) { console.error('--model <dir> missing'); process.exit(1); }
+const python = arg('--python', 'python3'), only = arg('--only'), set = arg('--set'), again = process.argv.includes('--again'), newTakes = process.argv.includes('--new-takes');
 
 const lines = spokenLines({ bosses: MONSTER_IDS.map((id) => MONSTERS[id].name) });
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'voices-'));
-const job = [];
+const want = new Set(lines.map(lineKey));
+const inSet = (text) => !set || (set === 'tour') === TALK_LINES.includes(text); // the lines this run speaks
+const characters = [];
 for (const [id, V] of Object.entries(VOICES)) {
   if (only && id !== only) continue;
-  const dir = path.join(here, id); fs.mkdirSync(dir, { recursive: true });
-  const want = new Set(lines.map(lineKey));
-  for (const f of fs.readdirSync(dir)) if (f.endsWith('.ogg') && !want.has(f.slice(0, -4))) fs.rmSync(path.join(dir, f));
-  for (const text of lines) {
-    const key = lineKey(text);
-    if (!again && fs.existsSync(path.join(dir, `${key}.ogg`))) continue;
-    job.push({ voice: V.voice, speed: V.speed, lang: V.lang, text, file: `${id}__${key}` });
-  }
+  const dir = path.join(here, id), takes = path.join(dir, 'takes');
+  fs.mkdirSync(dir, { recursive: true });
+  if (newTakes) fs.rmSync(takes, { recursive: true, force: true });
+  for (const f of fs.readdirSync(dir)) if (f.endsWith('.ogg') && (!want.has(f.slice(0, -4)) || ((again || newTakes) && lines.some((t) => lineKey(t) === f.slice(0, -4) && inSet(t))))) fs.rmSync(path.join(dir, f));
+  const todo = lines.filter((text) => inSet(text) && !fs.existsSync(path.join(dir, `${lineKey(text)}.ogg`))).map((text) => ({ text, mood: moodOf(text), file: lineKey(text) }));
+  characters.push({ id, desc: V.desc, takes, out: dir, lines: todo });
 }
-console.log(`${lines.length} lines, ${job.length} to speak`);
-if (job.length) {
-  fs.writeFileSync(path.join(tmp, 'job.json'), JSON.stringify(job));
-  execFileSync(python, ['-I', path.join(here, 'kokoro.py'), path.resolve(model), path.join(tmp, 'job.json'), tmp], { stdio: 'inherit' });
-  for (const it of job) {
-    const [id, key] = it.file.split('__');
-    // mono Opus, 20 kbit/s, the silence at both ends cut down to a little
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', path.join(tmp, `${it.file}.wav`),
-      '-af', 'silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,adelay=40,apad=pad_dur=0.12',
-      '-ac', '1', '-c:a', 'libopus', '-b:a', '20k', '-application', 'voip', path.join(here, id, `${key}.ogg`)]);
-  }
-}
-fs.rmSync(tmp, { recursive: true, force: true });
+console.log(`${lines.length} lines, ${characters.reduce((n, c) => n + c.lines.length, 0)} to speak`);
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'voices-'));
+fs.writeFileSync(path.join(tmp, 'job.json'), JSON.stringify({ characters }));
+try { execFileSync(python, ['-I', path.join(here, 'qwen.py'), path.join(tmp, 'job.json')], { stdio: 'inherit' }); } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 
 // index.js: the lines each character has a file for
 const index = {};

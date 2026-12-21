@@ -24,6 +24,7 @@ ahead of time; the files are its output. Nothing of the model is in the repo or 
 
 | What | Version | From | License |
 | --- | --- | --- | --- |
+| Qwen3-TTS, by the Qwen team, Alibaba Cloud (`qwen-tts`; Qwen3-TTS-12Hz-1.7B-VoiceDesign and -Base) | 0.1.1 | pypi.org, huggingface.co/Qwen | Apache-2.0 |
 | Kokoro-82M, by hexgrad (model and voices) | v1.0 | huggingface.co/hexgrad/Kokoro-82M (ONNX: github.com/thewh1teagle/kokoro-onnx) | Apache-2.0 |
 | wav2vec2-lv-60-espeak-cv-ft, by Facebook AI (used while baking only: finds the sounds in the voice files, none of it is shipped) | ae45363 | huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft | Apache-2.0 |
 
