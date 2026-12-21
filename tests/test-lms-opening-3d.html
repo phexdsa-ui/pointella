@@ -71,24 +71,30 @@ try {
     check('the live 3D is there', !!o3);
     check('it starts loading behind the "Tap to begin" card', op.waiting && o3.state.libs !== 'no' && ['waiting', 'loading', 'ready'].includes(o3.head('captain')), `${o3.state.libs} ${o3.head('captain')}`);
     check('Jade has no textured model: his dots', o3.head('green-man') === 'none');
+    const bar = d.querySelector('.op-load'), dots = () => d.querySelectorAll('.op-bar i.on').length;
+    await until(() => o3.progress.k > 0, 30000);
+    check('the start card shows a loading bar of dots (Phex: "a full asset loading bar so it aint laging after starting")', op.loading && shown(bar) && d.querySelectorAll('.op-bar i').length >= 12 && /Loading/.test(bar.textContent), bar.textContent);
+    const lit0 = dots();
     await tap(d.getElementById('opBegin'));
-    check('the tap begins it', !op.waiting);
-    await until(() => o3.head('captain') === 'ready' || o3.head('captain') === 'failed', 90000);
-    check('the captain\'s model loads', o3.head('captain') === 'ready', `${o3.head('captain')} ${o3.state.error ?? ''}`);
+    check('a tap while it loads waits for it: the scene has not begun', op.waiting && op.t === 0 && !d.querySelector('.op-ln') && /when loaded/i.test(d.getElementById('opBegin').textContent), d.getElementById('opBegin').textContent);
+    await until(() => dots() > lit0, 60000);
+    check('…the bar fills as the models load', dots() > lit0, `${lit0} -> ${dots()}`);
+    await until(() => !op.waiting, 180000);
+    const settled = (st) => Object.values(st).every((x) => ['ready', 'none', 'failed'].includes(x));
+    check('it begins by itself once everything is loaded', !op.waiting && settled(o3.state.heads) && settled(o3.state.ships) && o3.progress.done, JSON.stringify(o3.state.heads) + JSON.stringify(o3.state.ships));
+    check('the captain\'s model loaded', o3.head('captain') === 'ready', `${o3.head('captain')} ${o3.state.error ?? ''}`);
     to(op, 'arrival'); op.frame(0.5); op.frame(0.05);
     const row = d.querySelector('.op-ln[data-who="captain"]'), cv = row?.querySelector('canvas');
     check('his chat line shows his head in 3D', row?.dataset.look === '3d' && lit(cv) > 0.3, `look ${row?.dataset.look}, ${(lit(cv) * 100).toFixed(0)}% drawn`);
     const s0 = sum(cv); op.frame(0.2); op.frame(0.2);
     check('…and it moves (it talks, blinks, breathes)', sum(cv) !== s0);
     check('the ships\' canvas: nothing over the map before a ship flies', !o3.canvas || !shown(o3.canvas) || !(o3.state.lastShips ?? []).length);
-    await until(() => o3.ship(SHIPS_3D.convoy) !== 'waiting' && o3.ship(SHIPS_3D.convoy) !== 'loading', 60000);
     to(op, 'gather'); op.frame(0.8);
     const jade = d.querySelector('.op-ln[data-who="green-man"]');
     check('Jade talks in dots', jade?.dataset.look === 'dots');
     to(op, 'build'); op.frame(0.6);
     check('build: the convoy is a cruiser in 3D', (o3.state.lastShips ?? []).includes('convoy') && shown(o3.canvas), JSON.stringify(o3.state.lastShips));
     check('…drawn above the map', !!o3.canvas && d.getElementById('opening').contains(o3.canvas) && lit2(o3.canvas) > 0);
-    await until(() => [...SHIPS_3D.pirates, SHIPS_3D.fleet].every((s) => !['waiting', 'loading'].includes(o3.ship(s))), 90000);
     check('the battle\'s ships load', [...SHIPS_3D.pirates, SHIPS_3D.fleet].every((s) => o3.ship(s) === 'ready'), JSON.stringify(o3.state.ships));
     to(op, 'danger'); op.frame(1);
     check('danger: the pirates are alien ships in 3D', ['pir0', 'pir1'].every((k) => o3.state.lastShips.includes(k)), JSON.stringify(o3.state.lastShips));
@@ -98,6 +104,11 @@ try {
     check('no ships over the galaxy map', !shown(o3.canvas));
     await tap(d.getElementById('opSkip'));
     check('Skip frees it all: heads, ships, their canvas', !op.isOn && !o3.canvas && !Object.keys(o3.state.heads).length && !Object.keys(o3.state.ships).length && !d.querySelector('#opening canvas.op-3d'));
+    op.start();   // as Replay does, after its tap
+    check('Replay: the bar again, no tap needed', op.waiting && op.loading && shown(bar) && /when loaded/i.test(d.getElementById('opBegin').textContent));
+    await until(() => !op.waiting, 180000);
+    check('…it begins by itself once loaded', op.isOn && !op.waiting && o3.head('captain') === 'ready');
+    op.skip();
     fr.remove();
   }
 
