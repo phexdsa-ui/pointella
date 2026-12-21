@@ -4,10 +4,12 @@
 //   model   the textured model drawn as it is
 //   lines   the clean mesh the glowing dot highlights come from
 //   angle, minLen: how sharp and long an edge must be to get a line
+//   weapon  its weapon in a battle (src/ships/battle.js WEAPONS): Last Man Standing's
+//           fleet type it stands for (darts, lance, ward)
 export const SHIPS = {
-  frigate: { title: 'Frigate', model: 'frigate.glb', lines: 'frigate-low.glb', angle: 0.7, minLen: 1.2 },
-  destroyer: { title: 'Destroyer (Lances)', model: 'destroyer.glb', lines: 'destroyer-low.glb', angle: 0.7, minLen: 1.2 },
-  cruiser: { title: 'Cruiser (Ward)', model: 'cruiser.glb', lines: 'cruiser-low.glb', angle: 0.7, minLen: 1.2 },
+  frigate: { title: 'Frigate', weapon: 'darts', model: 'frigate.glb', lines: 'frigate-low.glb', angle: 0.7, minLen: 1.2 },
+  destroyer: { title: 'Destroyer (Lances)', weapon: 'lance', model: 'destroyer.glb', lines: 'destroyer-low.glb', angle: 0.7, minLen: 1.2 },
+  cruiser: { title: 'Cruiser (Ward)', weapon: 'ward', model: 'cruiser.glb', lines: 'cruiser-low.glb', angle: 0.7, minLen: 1.2 },
 };
 
 // Where a ship's files are, from a page one folder deep (games/, tests/).
