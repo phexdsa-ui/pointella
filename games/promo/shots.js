@@ -20,6 +20,9 @@
 // seeds, the ships and characters picked, the title "Last Man Standing" with "a Pointella
 // game" and the end card's link.
 
+import { SHIPS } from '../../src/ships/ships.js';
+import { RIGGED } from '../../src/chars/cast/rigged.js';
+
 // Work in slices so the shot on screen keeps moving (the pages share one thread with the player).
 // fn(i) returns true to stop early.
 export async function sliced(n, fn, ms = 6) {
@@ -142,5 +145,39 @@ export const SHORT = [
   { id: 'end', len: 3.5, card: { kicker: 'Play it free in your browser', title: 'Last Man Standing', sub: 'phexdsa-ui.github.io/pointella/lms' } },
 ];
 
+// The parade (?cut=parade), Phex: "plan a short scene where all pass through in the scene
+// recorder and make a video clip of 20mb max": every ship and every character, built from the
+// lists, so a new one joins with no change here. Each shot is the story scene's fly-by: one set
+// of ships flies past in a row (by their set, else four at a time) while two characters talk in
+// the frames below. Choices made while building: 5 s a shot, the pairs in list order.
+const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+export function paradeShots(ships = SHIPS, cast = RIGGED) {
+  const sets = [];
+  for (const [id, S] of Object.entries(ships)) {
+    const name = S.set ?? null, last = sets.at(-1);
+    if (last && (name ? last.name === name : !last.name && last.ids.length < 4)) last.ids.push(id);
+    else sets.push({ name, ids: [id] });
+  }
+  const who = Object.keys(cast), pairs = [];
+  for (let i = 0; i < who.length; i += 2) pairs.push([who[i], who[i + 1] ?? who[0]]);
+  const n = Math.max(sets.length, pairs.length), out = [];
+  for (let k = 0; k < n; k++) {
+    const S = sets[k % sets.length], [a, b] = pairs[k % pairs.length];
+    const title = (id) => cast[id].title;
+    out.push({
+      id: `parade-${k + 1}`, len: 5, url: `scene.html?seed=${k + 1}&left=${a}&right=${b}&parade=${S.ids.join(',')}&fs=0`,
+      ready: (w) => !!w.__scene?.ready, failed: (w) => w.__scene?.error,
+      hide: '#top, #full, #turn',
+      captions: [[0.3, S.name ? `The ${cap(S.name)} fleet` : S.ids.map((id) => ships[id].title.replace(/ \(.*\)$/, '')).join(' · ')], [2.6, `${title(a)} and ${title(b)}`]],
+    });
+  }
+  return out;
+}
+export const PARADE = [
+  { id: 'title', len: 2.2, card: { kicker: 'a Pointella game', title: 'Last Man Standing', sub: 'Every ship, every hero' } },
+  ...paradeShots(),
+  { id: 'end', len: 3, card: { kicker: 'Play it free in your browser', title: 'Last Man Standing', sub: 'phexdsa-ui.github.io/pointella/lms' } },
+];
+
 // The cuts promo.html plays (?cut=<name>; the full one by default).
-export const CUTS = { full: SHOTS, short: SHORT };
+export const CUTS = { full: SHOTS, short: SHORT, parade: PARADE };

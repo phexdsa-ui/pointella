@@ -43,12 +43,39 @@ The talking frame doesn't load the clock (`clock: false` on its shots): its talk
 loops, so it doesn't matter where it starts. Choices made while building: anger
 for the warrior and joy for the mechanic, 4.5 s each, and the story at 2.2x for 10 s.
 
+## The parade
+
+Phex: "when all are done plan a short scene where all pass through in the scene
+recorder and make a video clip of 20mb max". `?cut=parade` (`PARADE` in
+shots.js) is built from the lists, so a new ship or character joins by itself:
+`paradeShots()` groups the ships of `src/ships/ships.js` by their `set` (else four
+at a time) and the characters of `src/chars/cast/rigged.js` in pairs (the odd one
+out with the first). Each shot is the story scene's fly-by with
+`?parade=<ship>,<ship>`: those ships fly past in a row, one behind the other, low
+to high, while the pair talks in the frames below. Captions name the set, then
+the pair. Choices made while building: 5 s a shot, pairs in list order.
+
+## Recording
+
+`games/promo/record.mjs` turns a cut into an mp4:
+
+    PW_MODULES=<folder>/node_modules node games/promo/record.mjs parade parade.mp4 --fps 30 --size 1280x720 --mb 20
+
+It opens `games/promo.html?record`, where nothing plays by itself: each
+`player.step(1/fps)` moves the film on exactly one frame (the page on screen by
+its held clock, the cross-fade and the caption by the film's time) and the
+script takes one picture. A shot still loading only makes the recording wait.
+So the clip is smooth however slow the machine; headless draws WebGL on the CPU,
+about 2.5 s a frame here for the scene (heavy, so it goes to Phex's PC). Then
+ffmpeg encodes in two passes at the bitrate that fills `--mb` (at most 6 Mbit/s).
+The frames stay beside the mp4 for a look.
+
 ## Using it
 
 - Tap: the controls come up (a row of dots, one a shot, the one playing lit;
   pause / play; again from the start), and go after 3 s. The first tap also asks
   for full screen (`?fs=0` not).
-- `?cut=short` plays the short cut. `?shot=<id>` starts at that shot, `?only=<id>,<id>` plays just those, `?loop`
+- `?cut=short` / `?cut=parade` play those cuts. `?shot=<id>` starts at that shot, `?only=<id>,<id>` plays just those, `?loop`
   plays again at the end.
 - Upright or on its side: every page fits itself to the window (the story scene
   stays 16:9 inside it).
@@ -67,9 +94,6 @@ for the warrior and joy for the mechanic, 4.5 s each, and the story at 2.2x for 
 
 ## Next
 
-- Frame-exact render to mp4 (step 3 of the plan): step every page's clock 1/60 s
-  at a time, take each frame from the canvas, ffmpeg on Phex's PC. 60 fps at
-  1080p however slow the machine.
 - Music under it, cuts on the beat.
 
 Test: `tests/test-promo.html` (the clock, the player with made-up shots, the

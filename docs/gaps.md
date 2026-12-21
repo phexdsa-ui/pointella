@@ -8,7 +8,7 @@ in the pull request that closes it.
 
 - Promo played live ([promo.md](promo.md)): confirm the shots, lengths, captions and cards;
   not yet tried on a phone (all shots were checked headless on a software GPU, slowly). The
-  frame-exact mp4 render and music are the next steps. The short cut's talking close-ups show
+  parade clip waits for the new ships and characters; music is next. The short cut's talking close-ups show
   the talking frame as it is (mouth fix PR 350, the white ground behind the textured model
   fixed in the PR after it).
 - Last Man Standing structure levels ([lms/levels.md](lms/levels.md)): confirm the

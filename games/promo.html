@@ -43,6 +43,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 #wait.on { opacity: .8; }
 #wait i { width: 7px; height: 7px; border-radius: 50%; background: var(--dot); animation: blink 1.2s infinite; }
 #wait i:nth-child(2) { animation-delay: .2s; } #wait i:nth-child(3) { animation-delay: .4s; }
+/* recording: no controls, no wall-clock fades (the player fades by the film's time) */
+body.rec #ctl, body.rec #wait { display: none; }
+body.rec #stage iframe.shot, body.rec #card, body.rec #cap { transition: none; }
 @keyframes blink { 50% { opacity: .2; } }
 </style>
 </head>
@@ -58,17 +61,19 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 </div>
 <script type="module">
 // ?cut=short: the short cut (shots.js CUTS). ?shot=<id>: start there. ?only=<id>,<id>: just those shots. ?loop: play again at the end.
-// ?fs=0: no full screen on the first tap. window.__promo: the player (tests).
+// ?fs=0: no full screen on the first tap. ?record: nothing plays by itself; games/promo/record.mjs
+// steps it frame by frame (player.step) and takes the pictures. window.__promo: the player (tests).
 import { CUTS } from './promo/shots.js';
 import { createPlayer } from './promo/player.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
 const only = q.get('only')?.split(',').filter(Boolean);
-const CUT = CUTS[q.get('cut')] ?? CUTS.full;
+const CUT = CUTS[q.get('cut')] ?? CUTS.full, REC = q.has('record');
+if (REC) document.body.classList.add('rec');
 const shots = only ? CUT.filter((s) => only.includes(s.id)) : CUT;
 const player = window.__promo = createPlayer({
   stage: $('stage'), card: $('card'), caption: $('cap'), dots: $('dots'), shots, loop: q.has('loop'),
-  onEnd: () => { setPlay(); showCtl(true); },
+  onEnd: () => { setPlay(); if (!REC) showCtl(true); }, record: REC,
 });
 
 let away = 0;
@@ -83,7 +88,7 @@ $('play').onclick = (e) => {
   setPlay(); showCtl(!player.state.playing);
 };
 $('again').onclick = (e) => { e.stopPropagation(); player.restart(); setPlay(); showCtl(); };
-let fsTried = q.get('fs') === '0';
+let fsTried = q.get('fs') === '0' || REC;
 addEventListener('pointerdown', (e) => {
   if (e.target.closest('#ctl')) return;
   if (!fsTried) { fsTried = true; document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {}); }

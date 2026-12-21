@@ -139,6 +139,8 @@ and after 46 s it plays again (when Auto is on).
   (`cease`): no lance left on, no new shots; the vault keeps firing after
   them (it fires all round, `omni`).
 - `?speed=<k>` runs the whole clock faster (the test uses 3).
+- `?parade=<ship>,<ship>` (promo, [promo.md](promo.md)): in the fly-by, exactly those
+  ships in a row, one behind the other, low to high, all the same way.
 
 Choices made while building, for Phex to confirm: the words, the timings,
 which ships are blasted and when, the vault winning, the replay.

@@ -85,14 +85,14 @@ export const TALK_STORY = [
 
 const pick = (r, list) => list[Math.floor(r() * list.length) % list.length];
 
-export function makeScene({ seed = 1, cast, ships, left, right, count, mode = 'flyby', bosses = [], boss: bossId, teams = [], fleet = [] } = {}) {
+export function makeScene({ seed = 1, cast, ships, left, right, count, mode = 'flyby', bosses = [], boss: bossId, teams = [], fleet = [], parade = null } = {}) {
   const r = rng(seed);
   const people = [...cast];
   const L = left ?? pick(r, people);
   const others = people.filter((id) => id !== L);
   const R = right ?? (others.length ? pick(r, others) : L);
   const story = mode === 'story', core = mode === 'core' || story, boss = mode === 'boss' || core;
-  const n = count ?? (core ? fleet.length * 2 : boss ? 3 + Math.floor(r() * 2) : 3 + Math.floor(r() * 4)); // 3 to 6 flying past, 3 or 4 round a monster, one a team round the vault
+  const n = parade?.length || (count ?? (core ? fleet.length * 2 : boss ? 3 + Math.floor(r() * 2) : 3 + Math.floor(r() * 4))); // 3 to 6 flying past, 3 or 4 round a monster, one a team round the vault
   const flights = [];
   for (let i = 0; i < n; i++) {
     flights.push(core ? {
@@ -107,6 +107,14 @@ export function makeScene({ seed = 1, cast, ships, left, right, count, mode = 'f
       height: r(),
       speed: r(),
       dir: r() < 0.5 ? 1 : -1,
+    } : parade ? { // a parade (promo): these ships in this order, one after the other the same way, low to high
+      ship: parade[i],
+      dir: 1,
+      depth: 0.08 + 0.12 * (i % 2),
+      height: n > 1 ? 0.12 + 0.76 * (i / (n - 1)) : 0.5,
+      speed: 0.45,
+      at: 0.1 - i * 0.07, // the first just coming in, each a little behind the one before
+      bank: (i % 2 ? 0.4 : -0.4),
     } : {
       ship: pick(r, ships),
       dir: r() < 0.5 ? 1 : -1,
