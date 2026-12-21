@@ -90,7 +90,7 @@ export const FEATURED = [
     kind: 'page',
     tag: 'Characters',
     title: 'Rigged characters',
-    about: 'A warrior, a mechanic and a green-haired man as whole 3D models of dots on a skeleton: idle, look around, swing, and drag to turn them.',
+    about: 'A warrior, a mechanic and a green-haired man on a skeleton: textured with glowing highlights, or all in dots. Idle, look around, swing, and drag to turn them.',
     file: 'games/rigged.html',
     card: 'thumbs/rigged.jpg',
     go: 'Watch them move',
@@ -136,6 +136,7 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-21', text: 'Rigged characters: the warrior and the mechanic textured, with only the glowing highlights on top; they still move.', page: 'games/rigged.html?who=warrior' },
   { date: '2026-12-21', text: 'Talking frame: a story scene frame on its own, as dots or as the plain model, to see what moves while a character talks. The jaw now opens the lower lip and leaves the neck and collar still.', page: 'games/talk.html' },
   { date: '2026-12-21', text: 'Ship battles in the core boss style: crisp dot lines, a D20 shield whose plates swing out, orbit rings, a white core when a ship goes.', page: 'games/ships.html' },
   { date: '2026-12-21', text: 'Ships battle: missiles, lances and shields, all in glowing dots, boss-fight style. Tap Battle.', page: 'games/ships.html' },
