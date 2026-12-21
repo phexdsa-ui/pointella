@@ -1,9 +1,10 @@
 // Every line a character can say (docs/voices.md), for the voice renderer (render.mjs) and the
 // tests: the story scene's talk (src/story/scene.js) with each {n} and {boss} it can get, and the
-// talking frame's lines (src/chars/talk.js). A new line in either list is spoken the next time
+// talking frame's lines (src/chars/talk.js) and the chill opening scene's chat (games/lms/opening-lines.js). A new line in either list is spoken the next time
 // render.mjs runs; until then it types without sound, as before.
 import { TALK, TALK_BOSS, TALK_CORE, TALK_STORY } from '../../story/scene.js';
 import { TALK_LINES } from '../talk.js';
+import { openingLines } from '../../../games/lms/opening-lines.js';
 
 export const COUNTS = { flyby: [3, 4, 5, 6], boss: [3, 4] }; // {n}: 3 to 6 flying past, 3 or 4 round a boss (a promo parade plays silent)
 
@@ -17,5 +18,6 @@ export function spokenLines({ bosses = [] } = {}) {
   for (const turn of TALK_CORE) for (const t of turn) add(t);
   for (const [, turn] of TALK_STORY) for (const t of turn) add(t);
   for (const t of TALK_LINES) add(t);
+  for (const [, t] of openingLines()) add(t);
   return [...out];
 }

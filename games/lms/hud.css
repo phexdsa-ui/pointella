@@ -685,5 +685,11 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #opening .op-ln b { display: block; font: 400 13px/1.2 var(--font-display); letter-spacing: .04em; }
 #opening .op-ln span { font: 500 15px/1.3 var(--font-text); color: var(--ink); }
 @keyframes op-in { from { opacity: 0; transform: translateY(8px); } }
+#opening .op-begin { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: radial-gradient(circle at 50% 45%, rgba(5, 7, 15, .55), rgba(5, 7, 15, .9)); text-align: center; }
+#opening .op-begin[hidden] { display: none; }
+#opening .op-begin small { font: 500 14px/1.2 var(--font-text); color: var(--ink-muted); }
+#opening .op-begin b { font: 400 clamp(26px, 7vw, 52px)/1.05 var(--font-display); color: var(--ink); letter-spacing: .04em; text-shadow: 0 0 18px rgba(64, 140, 255, .55); }
+#opening .op-begin span { font: 400 clamp(16px, 4vw, 24px)/1.2 var(--font-display); color: var(--mood-mint); letter-spacing: .12em; margin-bottom: 18px; }
 #opSkip { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
 body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }

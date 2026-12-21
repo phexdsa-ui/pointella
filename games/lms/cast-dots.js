@@ -4,7 +4,8 @@
 // need no picture files. The white ground is left out; the mouth's dots part a little while one talks.
 //
 //   drawPortrait(ctx, id, x, y, w, t, talk)   the portrait w wide (its height is w * 36 / 30), x, y its top left;
-//                                             talk 0..1: how much the mouth moves
+//                                             talk 0..1: how much the mouth moves; level: the voice's loudness
+//                                             (0..1) moves it instead of a made-up beat
 //   CAST[id]                                   { name, tint }   (names: Phex 2026-12-21)
 //   CAST_IDS
 
@@ -46,10 +47,10 @@ function decode(id) {
   return out;
 }
 
-export function drawPortrait(ctx, id, x, y, w, t, talk = 0) {
+export function drawPortrait(ctx, id, x, y, w, t, talk = 0, level = null) {
   if (!RGB[id]) return;
   if (!dots.has(id)) dots.set(id, decode(id));
-  const c = w / PW, open = talk * Math.max(0, Math.sin(t * 13) * 0.6 + Math.sin(t * 7.3) * 0.4) * c * 0.9;
+  const c = w / PW, open = talk * (level != null ? Math.min(1, level * 1.2) : Math.max(0, Math.sin(t * 13) * 0.6 + Math.sin(t * 7.3) * 0.4)) * c * 0.9;   // level: a voice's loudness (src/chars/voice.js)
   for (const [dx, dy, r, g, b, m] of dots.get(id)) {
     const lum = (r * 0.3 + g * 0.59 + b * 0.11) / 255;
     ctx.fillStyle = `rgb(${r},${g},${b})`;

@@ -57,6 +57,7 @@ import { checkFresh, freshButton } from '../../ui/fresh.js';
 import { RIFT } from './rift.js';
 import { isTester, unlock, forget, testerCode, createTesterTab } from './tester.js';
 import { createOpening } from './opening.js';
+import { createVoice } from '../../src/chars/voice.js';
 
 const q = new URLSearchParams(location.search);
 // Phex 2026-12-19 (card): "Galaxy on for chill": the chill link (?chill) opens the galaxy, online with everyone
@@ -1958,7 +1959,7 @@ function followNet() {
 
 $('go').addEventListener('click', () => {
   if (net) { enterFull(); net.go(); return; }
-  enterFull(); $('start').hidden = true; g.begin(); running = true; hint('Tip: teleport once now, then send fleets with the sidebar', 4000); maybeOpening(); });
+  enterFull(); $('start').hidden = true; g.begin(); running = true; hint('Tip: teleport once now, then send fleets with the sidebar', 4000); maybeOpening(true); });
 $('again').addEventListener('click', () => {
   enterFull();
   if (net) { $('againSay').textContent = net.again() ? 'Finding the next match…' : 'Not connected to the server, trying again…'; return; }
@@ -1973,17 +1974,23 @@ $('again').addEventListener('click', () => {
 // chill link) it starts on the galaxy map, without it (offline Chill) only the beats in your system play.
 let opening = null, galOpenFn = null, galCloseFn = null;
 function openingOf() {
-  opening ??= createOpening({ before: $('hud'), view: () => view, game: () => g, me: () => ME, slowFps: TEST ? 0 : undefined,
+  if (opening) return opening;
+  // the cast's real voices (docs/voices.md); ?voice=0 or the promo's held clock: silent
+  const voice = createVoice({ base: '../', on: q.get('voice') !== '0' && !window.__clock });
+  opening = createOpening({ before: $('hud'), view: () => view, game: () => g, me: () => ME, slowFps: TEST ? 0 : undefined, voice,
+    gesture: () => enterFull(),   // Phex: "has to enter full screen mode first": the tap that begins it goes full screen
     galaxy: galView ? { gv: galView, open: () => galOpenFn?.(), close: () => galCloseFn?.(), get home() { return galHere >= 0 ? galHere : galView.home; }, name: (id) => galaxy?.systems[id]?.name ?? '' } : null,
     onEnd: () => { updateTop(); updateSkills(); } });   // no ask after it (Phex: "tap the belt in the end makes no sense at all")
   return opening;
 }
-function maybeOpening() {
+// fromTap: it starts from a tap (Start, Replay), which went full screen already; else (the chill link) it waits
+// behind a "Tap to begin" card, whose tap goes full screen and wakes the sound
+function maybeOpening(fromTap = false) {
   if (g?.mode !== 'chill' || (TEST && !q.has('opening'))) return;
   const op = openingOf();
-  if (q.get('opening') === 'again' || op.shouldPlay()) op.start();
+  if (q.get('opening') === 'again' || op.shouldPlay()) op.start({ wait: !fromTap });
 }
-$('opReplay').addEventListener('click', () => { if (!running || g.mode !== 'chill') return; closeMenu(); openingOf().start(); });
+$('opReplay').addEventListener('click', () => { if (!running || g.mode !== 'chill') return; closeMenu(); enterFull(); openingOf().start(); });
 showNet();
 showTypes();
 newGame(TEST ? 7 : Number(q.get('seed')) || ((Math.random() * 1e9) | 0), SETUP, gameMode === 'rift' ? riftTeam : teamSize);
