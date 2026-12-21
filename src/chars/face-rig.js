@@ -9,7 +9,7 @@
 // corners. The same parameters as the dot face (src/face/params.js), so the
 // expression presets (src/plugins/presets.js) work on the characters as they are.
 //
-//   faceOf(F, given)            a character's marks: from its face lines file, or given
+//   faceOf(F, given)            a character's marks: from its face lines file (and its own `marks`, such as a measured chin), or given
 //   faceRig(pos, nose, face)    per point: jaw weight, lip side, mouth inside, shape offsets
 //   rigDots(dots, nose, face)   dots (moved on the CPU): .apply(pos, params) after skinDots
 //   rigMesh(mesh, nose, face)   a skinned model (moved on the graphics chip): .set(params)
@@ -34,7 +34,8 @@ const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
 
 // A character's marks, under its nose (x10 model units): seam (the lips meet, middle), corner (half
 // the mouth's width), chin (its bottom), eye (the irises' height), brow, cx (the mouth's middle off the
-// nose sideways). From the face lines file (face.json: the mouth line is the second lowest line, the
+// nose sideways); a face lines file may add jawWidth (how far out the jaw reaches) and chinFade (how far
+// under the chin it fades out, 0.04). From the face lines file (face.json: the mouth line is the second lowest line, the
 // irises the eyes, the highest two lines the brows), each one replaced by `given`.
 export function faceOf(F, given = {}) {
   const tops = (F?.lines ?? []).map((l) => ({ l, top: Math.max(...l.pts.map((p) => p[1])) }));
@@ -49,7 +50,7 @@ export function faceOf(F, given = {}) {
     brow: high.length ? high.reduce((s, x) => s + x.top, 0) / high.length : 0.32,
     cx: 0,
   };
-  return { ...out, ...given };
+  return { ...out, ...(F?.marks ?? {}), ...given }; // a face lines file may set marks itself (its chin, measured)
 }
 
 // Height under the nose -> the face map's v, through the marks; and how many v a unit of height is there.
@@ -77,7 +78,7 @@ export function faceRig(pos, nose, face, { kind = null } = {}) {
     side[i] = dy >= face.seam ? 1 : -1;
     // the face's front only: not the neck, the collar, the ears or the hair behind
     const front = 1 - sm(0.32 + 1.1 * dx * dx, 0.42 + 1.1 * dx * dx, -dz);
-    if (front <= 0 || dy < face.chin - 0.04 || dy > face.brow + 0.35 * size || Math.abs(dx) > 0.6 * size) continue;
+    if (front <= 0 || dy < face.chin - (face.chinFade ?? 0.04) || dy > face.brow + 0.35 * size || Math.abs(dx) > 0.6 * size) continue;
     dot.u = dx * su; dot.v = H.v(dy);
     // the face lines' dots: the lip seam's line stays with the upper lip, the brows' lines are brows
     dot.feature = FEATURE_ID.skin; dot.curve = false;
@@ -85,7 +86,7 @@ export function faceRig(pos, nose, face, { kind = null } = {}) {
       if (Math.abs(dy - face.seam) < 0.012 * size) { dot.feature = FEATURE_ID.upperLipSeam; side[i] = 1; dot.curve = true; }
       else if (dy > face.eye + 0.03 * size) { dot.feature = FEATURE_ID.browR; dot.curve = true; }
     }
-    jaw[i] = jawRig.weight(dot) * front * sm(face.chin - 0.04, face.chin, dy) * (1 - sm(0.45 * size, 0.6 * size, Math.abs(dx)));
+    jaw[i] = jawRig.weight(dot) * front * sm(face.chin - (face.chinFade ?? 0.04), face.chin - (face.chinFade ?? 0.04) + 0.04, dy) * (1 - sm(face.jawWidth ?? 0.45 * size, (face.jawWidth ?? 0.45 * size) + 0.15 * size, Math.abs(dx))); // jawWidth: a face with hair hanging beside it keeps the jaw narrower
     if (Math.abs(dot.u) < cu) inside[i] = (1 - (dot.u / cu) ** 2) * (1 - sm(0.04 * size, 0.09 * size, Math.abs(dy - face.seam))) * front;
     const dvdy = H.dvdy(dy);
     for (const k of SHAPES) {
