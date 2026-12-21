@@ -57,6 +57,7 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
   <button class="pt-btn" id="close" aria-pressed="false">Close</button>
   <button class="pt-btn" id="parts" aria-pressed="false">Moving parts</button>
   <button class="pt-btn" id="talk" aria-pressed="false">Talk</button>
+  <button class="pt-btn primary" id="voice" aria-pressed="true">Voice</button>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
@@ -71,7 +72,8 @@ import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
 import { STILL, createRenderer } from '../src/chars/render.js';
 import { createView } from '../src/chars/character.js';
 import { rigMesh, SHAPES } from '../src/chars/face-rig.js';
-import { createTalker, talkTurns, moodOf, KEYS } from '../src/chars/talk.js';
+import { createTalker, talkTurns, moodOf, KEYS, TALK_LINES } from '../src/chars/talk.js';
+import { createVoice } from '../src/chars/voice.js';
 import { PRESETS } from '../src/plugins/presets.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
@@ -79,7 +81,7 @@ const YAW = -0.55, CAM = { target: [0, -0.25, -0.2], pitch: 0.04, dist: 4.6 }, C
 const CORAL = [1, 0.48, 0.33], AMBER = [1, 0.82, 0.4], SKY = [0.31, 0.82, 1], DIM = [0.2, 0.24, 0.34]; // mood coral, amber, sky; night
 const MOODS = ['neutral', 'joy', 'sadness', 'anger', 'surprise', 'fear'];
 // lines to say, each with the mood its words give (talk.js moodOf)
-const LINES = ['Unknown ships, coming in fast. I have never seen these before.', 'Ha, we got them! Beautiful shooting.', 'Too many of them. Fall back, run!', 'Enough. They will pay for this.', 'We lost the cruiser. Sorry, it was too late.', 'Hold the line and wait for my mark.'];
+const LINES = TALK_LINES;
 const TYPE = 38; // letters a second, as the scene
 const state = window.__talk = { who: null, ready: false, error: null, view: ['model', 'textured'].includes(q.get('view')) ? q.get('view') : 'dots', parts: q.get('parts') === '1', talking: q.get('talk') === '1', close: q.get('close') === '1',
   mood: MOODS.includes(q.get('mood')) ? q.get('mood') : null, line: 0, at: 0, params: null, jaw: 0, frames: 0, hold: null, textured: null, highlights: q.get('hl') !== '0' };
@@ -108,6 +110,14 @@ const uParts = { value: 0 };
 let c = null; // the character on show: buildRigged's result + view, model (plain, rigged), tex (textured, when asked)
 let t0 = performance.now(), last = performance.now();
 const talker = createTalker();
+// the character's own voice (docs/voices.md): sound from the first touch on; ?voice=0 starts muted
+const voice = state.voice = createVoice({ on: q.get('voice') !== '0' && !window.__clock });
+state.saying = null; state.saidLine = -1; state.waitVoice = 0;
+const hush = () => { voice.stop(); state.saying = null; state.saidLine = -1; };
+const showVoice = () => { $('voice').classList.toggle('primary', voice.on); $('voice').setAttribute('aria-pressed', voice.on); };
+showVoice();
+$('voice').onclick = () => { voice.on = !voice.on; if (voice.on) voice.unlock(); else hush(); showVoice(); };
+addEventListener('pointerdown', () => voice.unlock(), true);
 
 function plainModel(c) { // the rigged mesh, plain lit, with the face rig; Moving parts tints it
   const W = meshWeights(c.mesh), g = c.mesh.geometry;
@@ -145,7 +155,7 @@ function partsDots(c) { // the dots again, coloured by what moves them: coral th
 }
 
 async function show(who) {
-  $('load').hidden = false; $('msg').classList.remove('bad');
+  hush(); $('load').hidden = false; $('msg').classList.remove('bad');
   if (c?.model) world.remove(c.model.root);
   if (c?.tex) c.tex.dispose();
   c = null; Object.assign(state, { who: null, ready: false, error: null, textured: null });
@@ -192,7 +202,7 @@ function setHighlights(on) { // the textured look's glowing highlight dots over 
   if (c?.tex) c.tex.highlights.visible = on;
 }
 function setParts(on) { state.parts = on; uParts.value = on ? 1 : 0; $('parts').classList.toggle('primary', on); $('parts').setAttribute('aria-pressed', on); $('key').hidden = !on; }
-function setTalk(on) { state.talking = on; t0 = performance.now(); state.at = 0; $('talk').classList.toggle('primary', on); $('talk').setAttribute('aria-pressed', on); $('frame').classList.toggle('talking', on); }
+function setTalk(on) { hush(); state.talking = on; t0 = performance.now(); state.at = 0; $('talk').classList.toggle('primary', on); $('talk').setAttribute('aria-pressed', on); $('frame').classList.toggle('talking', on); }
 function setClose(on) { // the scene's framing, or the face up close
   state.close = on; $('close').classList.toggle('primary', on); $('close').setAttribute('aria-pressed', on);
   const V = on ? CLOSE : CAM;
@@ -223,13 +233,22 @@ for (const id of Object.keys(RIGGED).filter((x) => !RIGGED[x].draftFace)) { // a
 // ---- the talk: a line typed at the scene's pace, its sounds and mood (talk.js), a pause, the next line
 function talkStep(now, dt) {
   if (!state.talking) { $('line').textContent = ''; return talker.update(dt, { talking: false, mood: state.mood ?? 'neutral' }); }
-  const text = LINES[state.line % LINES.length], secs = (now - t0) / 1000;
-  state.at = Math.min(text.length, secs * TYPE);
-  if (secs > text.length / TYPE + 1.2) { state.line++; t0 = now; state.at = 0; }
+  const text = LINES[state.line % LINES.length], line = state.line;
+  if (state.saidLine !== line) { // a new line: said aloud when the character has it (the typing waits for it a moment)
+    state.saidLine = line; state.saying = null; voice.stop();
+    if (voice.on && voice.has(state.who, text)) {
+      state.waitVoice = now + 400;
+      voice.play(state.who, text).then((v) => { if (state.saidLine === line && state.talking) { state.saying = v; if (v) t0 = performance.now(); } else v?.stop(); state.waitVoice = 0; });
+    } else state.waitVoice = 0;
+  }
+  if (!state.saying && now < state.waitVoice) t0 = now; // the voice is loading
+  const V = state.saying, secs = (now - t0) / 1000;
+  state.at = V ? (V.done() ? text.length : Math.min(text.length - 1, V.said() * text.length)) : Math.min(text.length, secs * TYPE);
+  if (secs > (V ? V.dur : text.length / TYPE) + 1.2) { state.line++; t0 = now; state.at = 0; state.saying = null; }
   const saying = state.at < text.length, mood = state.mood ?? moodOf(text);
   state.lineMood = mood;
   $('line').innerHTML = ''; const b = document.createElement('b'); b.textContent = PRESETS[mood].label + ' · '; $('line').append(b, text.slice(0, Math.floor(state.at)));
-  return talker.update(dt, { talking: saying, text, at: state.at, mood });
+  return talker.update(dt, { talking: saying, text, at: state.at, mood, level: saying && V ? V.level() : null });
 }
 
 // ---- drawing: idle sway; the face from the talk's parameters; state.hold = { t, params } holds all still (tests)

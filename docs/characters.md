@@ -284,6 +284,7 @@ for moving parts?", the faces move with the dot face engine's own face rig
   joy, sadness, anger, surprise, fear), given by the line or guessed from
   its words (`moodOf`). The one talking shows it strongly, the one listening
   a little; it blends in over half a second.
+- **The voice** ([voices.md](voices.md)): with a real voice (`level`, its loudness) the words type as it says them, the jaw opens with the loudness and the mouth rests in its pauses; without one, the letters alone move it.
 - A small nod (`talkTurns`, 0.03 rad).
 
 The talking frame has **Textured** (the textured model, where there is one), **Highlights** (in Textured: its glowing highlight dots on or off; Phex: "just the highlight ones", never the full dot field over the texture; they sit on the body's sharp edges, none on the head; the textured look is drawn through a real camera, as in the scene, since the dots size themselves by their depth from it: through the bare view matrix they swelled into a white wash behind the model),

@@ -3,9 +3,11 @@
 // (src/chars/face-rig.js). Shared by the story scene (games/scene.html) and the talking frame
 // (games/talk.html), so both move the same parts the same way.
 //   createTalker()                        one a character
-//     .update(dt, { talking, text, at, mood, listening })  -> params (jawOpen, smile, mouthWide, ...)
+//     .update(dt, { talking, text, at, mood, listening, level })  -> params (jawOpen, smile, mouthWide, ...)
 //       text, at: the line and how far it is said (the letter now); the mouth takes the shape of
 //       that letter's sound (vowels open the jaw, e/i widen, o/u round, m/b/p press the lips)
+//       level: with a real voice (src/chars/voice.js), its loudness now, 0 to 1: the jaw opens with
+//       it and the mouth rests in its pauses; left out, the letters alone move it (no sound)
 //       mood: an expression preset's name (src/plugins/presets.js); it blends in and stays
 //       through the line (Phex: "give them emotions during the talk")
 //   moodOf(text)                          a mood for a line from its words (a guess, a choice)
@@ -18,7 +20,11 @@ export const TALK = {
   moodTalk: 0.85, // a mood's strength while talking
   moodListen: 0.45, // the one listening shows a little of the line's mood
   nod: 0.03,      // the nod, radians
+  quiet: 0.08,    // with a voice: below this loudness the mouth rests (voice.js QUIET)
+  voiceJaw: [0.45, 0.8], // with a voice: a letter's jaw times (a + b * loudness)
 };
+// the talking frame's lines (games/talk.html), each with the mood its words give
+export const TALK_LINES = ['Unknown ships, coming in fast. I have never seen these before.', 'Ha, we got them! Beautiful shooting.', 'Too many of them. Fall back, run!', 'Enough. They will pay for this.', 'We lost the cruiser. Sorry, it was too late.', 'Hold the line and wait for my mark.'];
 export const KEYS = ['jawOpen', 'smile', 'mouthWide', 'mouthRound', 'lipPress', 'upperLipRaise', 'browRaise', 'browInnerUp', 'browFurrow'];
 
 // A letter's mouth: [jawOpen, mouthWide, mouthRound, lipPress, upperLipRaise]
@@ -52,18 +58,20 @@ export function createTalker() {
   let clock = 0;
   return {
     params: now,
-    update(dt, { talking = false, text = '', at = 0, mood: name = 'neutral', listening = false } = {}) {
+    update(dt, { talking = false, text = '', at = 0, mood: name = 'neutral', listening = false, level = null } = {}) {
       dt = Math.min(Math.max(dt, 0), 0.25); clock += dt;
       // the mood: the preset's brows and mouth, blended in
       const P = PRESETS[name]?.params ?? {}, k = talking ? TALK.moodTalk : listening ? TALK.moodListen : 0.3;
       for (const key of KEYS) mood[key] += (((P[key] ?? 0) * k) - mood[key]) * Math.min(1, dt / TALK.moodIn * 3);
       // the mouth: the sound of the letter being said (the one typed now; the spring blends the fast ones)
-      const s = talking ? soundOf(text[Math.min(text.length - 1, Math.floor(at))]) : REST;
+      let s = talking ? soundOf(text[Math.min(text.length - 1, Math.floor(at))]) : REST;
+      const paused = talking && level != null && level < TALK.quiet; // a pause in the voice: the mouth rests
+      if (talking && level != null) s = level < TALK.quiet ? REST : [s[0] * (TALK.voiceJaw[0] + TALK.voiceJaw[1] * Math.min(1, level)), s[1], s[2], s[3], s[4]]; // the voice's loudness
       const goal = { jawOpen: s[0], mouthWide: s[1], mouthRound: s[2], lipPress: s[3], upperLipRaise: s[4] };
       // small steps: one big step of a stiff spring (a slow frame) would fly off
       const n = Math.min(60, Math.ceil(dt / (1 / 240))), h = dt / n;
       for (let i = 0; i < n; i++) for (const key of KEYS) {
-        const g = (goal[key] ?? 0) + mood[key] * (key === 'jawOpen' ? (talking ? 0.4 : 0) : 1) + (key === 'browRaise' && talking ? now.jawOpen * 0.2 : 0);
+        const g = (goal[key] ?? 0) + mood[key] * (key === 'jawOpen' ? (talking && !paused ? 0.4 : 0) : 1) + (key === 'browRaise' && talking ? now.jawOpen * 0.2 : 0);
         vel[key] += ((g - now[key]) * TALK.spring * TALK.spring - vel[key] * 2 * TALK.spring * 0.8) * h;
         now[key] += vel[key] * h;
       }

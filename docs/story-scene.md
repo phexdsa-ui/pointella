@@ -42,6 +42,8 @@ like the chat interface".
   and the face shows the line's mood (guessed from its words, or given by
   the line as `mood`); the one listening shows a little of it and keeps the
   mouth shut ([characters.md](characters.md), "The talking frame (faces that talk)").
+  Each line is said aloud in the speaker's own voice, the words typed as it
+  is said; the **Voice** disc (three growing dots) mutes it, `?voice=0` starts muted ([voices.md](voices.md)).
 - **Behind**: ships from `src/ships/ships.js` (now the frigate, the destroyer
   and the cruiser, textured with their glowing dot highlights; a new ship in
   the list joins the scenes by itself) flying across the sky between the top
