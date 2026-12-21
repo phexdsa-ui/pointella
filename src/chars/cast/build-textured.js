@@ -6,13 +6,19 @@
 //   (each vertex takes the bones of the nearest rigged vertex, bindToSkin) and
 //   drawn as a three.js SkinnedMesh, so the graphics chip moves it; the highlight
 //   dots along the clean mesh's sharp edges are moved on the CPU (skinDots).
-//   buildTextured(scene, who, { step })
-//   returns { R, mesh, rest, mid, h, nose, model, highlights, bound, count, update() }
+//   buildTextured(scene, who, { step, jaw })
+//     jaw   true: the chin and lower lip drop with uJaw.value, as the dots' jaw (the same
+//           weights and drop: build-rigged.js meshWeights, render.js), for talking (the story scene)
+//   frame: the size of this frame against build-rigged.js's (the dots'), for a camera set for those
+//   returns { R, mesh, rest, mid, h, nose, frame, model, highlights, bound, count, update(), uJaw, jawVerts }
 //     update(): after poseBones, moves the highlights
 import * as THREE from 'three';
 import { loadGlb, edgeLines } from '../sample.js';
 import { bindToSkin, restOf, skinDots } from '../skin.js';
 import { RIGGED, filesOf } from './rigged.js';
+import { jawOf, meshWeights } from './build-rigged.js';
+
+const DROP = 0.12; // the dots' jaw drop at uJaw 1 (render.js)
 
 const S = 10; // world units: the model x10, front turned to +z (as build-rigged.js)
 const place = (scene) => { const g = new THREE.Group(); g.add(scene); scene.rotation.y = -Math.PI / 2; g.scale.setScalar(S); g.updateMatrixWorld(true); return g; };
@@ -57,7 +63,7 @@ export function highlightMaterial() {
   });
 }
 
-export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial() } = {}) {
+export async function buildTextured(scene, who, { step = async () => {}, material = highlightMaterial(), jaw = false } = {}) {
   const R = RIGGED[who], f = filesOf(who);
   await step(0.05, `Downloading ${R.title}…`);
   let got = 0; const files = [loadGlb(f.texture), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, fetch(f.face).then((r) => r.json())];
@@ -67,9 +73,20 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   // turned another way) gets the quarter turn that lays it best onto the rigged one
   const RG = place(rigged); let mesh = null; rigged.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
   const G = place(tex); turnOnto(G, tex, RG, mesh);
+  // the face's nose (face.json) is in the high model's frame, where build-rigged.js works: the high
+  // model x10, centred on its box (as the generator exports it). The textured model is the high one
+  // textured (exported with another origin): carry the nose over from that box onto the textured
+  // model's box as fitted here, and find its depth on the textured face
+  const after = G.matrixWorld.clone(), s0 = G.scale.clone(), p0 = G.position.clone();
+  G.scale.setScalar(S); G.position.set(0, 0, 0); G.updateMatrixWorld(true);
+  const fitM = after.clone().multiply(G.matrixWorld.clone().invert());
+  G.scale.copy(s0); G.position.copy(p0); G.updateMatrixWorld(true);
   const LG = lines ? place(lines) : RG; if (lines) fit(LG, RG);
   const box = new THREE.Box3().setFromObject(RG), top = box.max.y, h = top - box.min.y, head = (y) => top - y < h * 0.13;
   let src = null; tex.traverse((o) => { if (o.isMesh && !src) src = o; });
+  const k = fitM.elements[0], C = new THREE.Box3().setFromObject(G).getCenter(new THREE.Vector3());
+  const nose = [C.x + F.nose[0] * k, C.y + F.nose[1] * k, F.nose[2] != null ? C.z + F.nose[2] * k : null];
+  if (nose[2] == null) { const rc = new THREE.Raycaster(); rc.set(new THREE.Vector3(nose[0], nose[1], 1e3), new THREE.Vector3(0, 0, -1)); nose[2] = rc.intersectObject(G, true)[0]?.point.z ?? 0; }
 
   await step(0.55, 'Tying the model to the skeleton…');
   // the textured model's vertices in world space, tied to the nearest rigged vertex
@@ -92,6 +109,20 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   mesh.parent.add(model); model.bind(mesh.skeleton, mesh.bindMatrix); model.frustumCulled = false;
   mesh.visible = false; // the rigged model only lends its skeleton
   scene.add(RG);
+  const uJaw = { value: 0 }; let jawVerts = 0;
+  if (jaw) { // the chin and lower lip drop, in world space after the skin (as games/talk.html's plain model)
+    const J = jawOf(F), W = meshWeights(model, nose, Object.fromEntries(Object.entries(J).map(([key, x]) => [key, x * k]))); // the jaw's box, in this frame's size
+    jawVerts = W.jaw.filter((x) => x > 0).length;
+    geo.setAttribute('aJaw', new THREE.BufferAttribute(W.jaw, 1));
+    const m = src.material.clone();
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uJaw = uJaw;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aJaw; uniform float uJaw;')
+        .replace('#include <project_vertex>', `vec4 jw = modelMatrix * vec4(transformed, 1.0); jw.y -= uJaw * ${(DROP * fitM.elements[0]).toFixed(4)} * aJaw;
+vec4 mvPosition = viewMatrix * jw; gl_Position = projectionMatrix * mvPosition;`);
+    };
+    model.material = m;
+  }
 
   await step(0.8, 'Drawing the highlight lines…');
   const E = edgeLines(LG, { angle: R.angle, minLen: R.minLen, smooth: 6, spacing: 0.04, line: (p) => (head(p[1]) ? null : [0.42, 0.75, 1]) });
@@ -101,7 +132,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   hg.setAttribute('position', new THREE.BufferAttribute(hpos, 3).setUsage(THREE.DynamicDrawUsage)); hg.setAttribute('aCol', new THREE.Float32BufferAttribute(E.col, 3));
   const highlights = new THREE.Points(hg, material); highlights.frustumCulled = false; scene.add(highlights);
   return {
-    R, mesh, rest: restOf(mesh.skeleton.bones), mid: (box.min.y + box.max.y) / 2, h, nose: F.nose, model, highlights, bound, count, textured: !!src.material?.map,
+    R, mesh, rest: restOf(mesh.skeleton.bones), mid: (box.min.y + box.max.y) / 2, h, nose, frame: fitM.elements[0], model, highlights, bound, count, textured: !!src.material?.map, uJaw, jawVerts,
     update() { skinDots(mesh, bound, hpos, hdir); hg.attributes.position.needsUpdate = true; },
     dispose() { scene.remove(RG); scene.remove(highlights); geo.dispose(); hg.dispose(); },
   };

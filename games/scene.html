@@ -21,7 +21,10 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 @media (orientation: portrait) { #turn { display: inline-flex; } } /* an upright phone: the scene is a strip, a hint to turn it */
 #top { position: absolute; top: 3cqh; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 10px; z-index: 3; }
 #top .pt-tag { margin-right: 4px; }
-#top .pt-btn { height: clamp(30px, 10cqh, 44px); padding: 0 clamp(12px, 3cqw, 24px); font-size: clamp(12px, 4cqh, 16px); }
+#top #full { width: clamp(30px, 10cqh, 44px); padding: 0; display: grid; place-items: center; }
+#full i { width: 16px; height: 16px; background-image: radial-gradient(circle, currentColor 2px, transparent 2.6px), radial-gradient(circle, currentColor 2px, transparent 2.6px), radial-gradient(circle, currentColor 2px, transparent 2.6px), radial-gradient(circle, currentColor 2px, transparent 2.6px); background-size: 6px 6px; background-repeat: no-repeat; background-position: 0 0, 100% 0, 0 100%, 100% 100%; } /* four corner dots: full screen */
+#top .pt-btn { height: clamp(30px, 10cqh, 44px); padding: 0 clamp(8px, 2.2cqw, 22px); font-size: clamp(12px, 4cqh, 16px); white-space: nowrap; }
+#top .pt-tag { white-space: nowrap; font-size: clamp(10px, 3.2cqh, 13px); }
 /* the boss's bar, as in the ships page's battle: its name in Bungee, a row of dots lit by health */
 #bossbar { position: absolute; top: calc(3cqh + clamp(30px, 10cqh, 44px) + 1.5cqh); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 3; pointer-events: none; }
 #bossbar[hidden] { display: none; }
@@ -43,6 +46,7 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 .frame { position: relative; height: 100%; box-sizing: border-box; border-radius: clamp(10px, 5cqh, 24px); overflow: hidden;
   border: 1.5px solid var(--rim-strong); background: radial-gradient(90% 70% at 50% 35%, var(--night-600), var(--night-800) 70%); box-shadow: var(--lift); transition: border-color .25s, box-shadow .25s; }
 .frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.frame canvas[hidden] { display: none; }
 .frame .name { position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); white-space: nowrap; max-width: 86%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; padding: 2px 8px; border-radius: var(--radius-round);
   background: rgba(5,7,15,.8); border: 1px solid var(--rim); font: 500 clamp(9px, 3.2cqh, 13px)/1.2 var(--font-text); color: var(--ink-muted); }
 .frame.talking .name { color: var(--ink); }
@@ -74,13 +78,14 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
   <button id="core" class="pt-btn" aria-pressed="false">Core boss</button>
   <button id="story" class="pt-btn" aria-pressed="false">Story</button>
   <button id="auto" class="pt-btn primary" aria-pressed="true">Auto</button>
+  <button id="full" class="pt-btn" aria-pressed="false" aria-label="Full screen" title="Full screen"><i></i></button>
 </div>
 <div id="bossbar" hidden><div class="who"></div><div class="bar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 <div id="load"><div id="steps"></div><div id="msg">Loading…</div></div>
 <div id="talk">
-  <div class="frame side-left" id="left"><canvas></canvas><span class="name"></span></div>
+  <div class="frame side-left" id="left"><canvas></canvas><canvas class="tex" hidden></canvas><span class="name"></span></div>
   <div id="log" aria-live="polite"></div>
-  <div class="frame side-right" id="right"><canvas></canvas><span class="name"></span></div>
+  <div class="frame side-right" id="right"><canvas></canvas><canvas class="tex" hidden></canvas><span class="name"></span></div>
 </div>
 </div>
 <div id="turn" class="pt-toast"><span class="pt-mood" style="color: var(--mood-sky)"></span>Turn the phone for the wide scene</div>
@@ -96,6 +101,7 @@ import { makeScene } from '../src/story/scene.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
 import { SHIPS } from '../src/ships/ships.js';
 import { buildRigged } from '../src/chars/cast/build-rigged.js';
+import { buildTextured } from '../src/chars/cast/build-textured.js';
 import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
 import { STILL } from '../src/chars/render.js';
 import { createView } from '../src/chars/character.js';
@@ -277,7 +283,7 @@ function coreBattles() { // the vault wakes: a battle between each ship and it
   const T = state.scene.teams.map((id) => SHIP_TEAMS.find((t) => t.id === id) ?? SHIP_TEAMS[0]);
   for (const [i, fl] of flights.entries()) {
     fl.pivot.updateMatrixWorld(true);
-    const side = { root: bossRoot, kind: i % 2 ? 'lance' : 'darts', color: new THREE.Color('#ffd166'), len: CORE.R, dots: vault.dots };
+    const side = { root: bossRoot, kind: i % 2 ? 'lance' : 'darts', color: new THREE.Color('#ffd166'), len: CORE.R, dots: vault.dots, omni: true }; // it fires all round
     const ship = { root: fl.pivot, kind: SHIPS[fl.f.ship].weapon ?? 'darts', color: new THREE.Color(T[fl.f.team].color), len: LEN * CORE.k, dots: Float32Array.from(loaded[fl.f.ship].dots.geometry.attributes.position.array, (v) => v * CORE.k) };
     const battle = createBattle(space, [ship, side]);
     battles.push({ battle, side, ship, fl, i, seen: 0 });
@@ -318,16 +324,27 @@ function storyBeats(t) {
     b.armed = true; const e = battles.find((x) => x.i === b.flight);
     if (e) { e.ship.hp = Math.min(e.ship.hp, 0.001); e.side.timer = Math.min(e.side.timer, 0.15); }
   }
-  if (t >= B.flee && !St.fled) { St.fled = true; for (const b of battles) b.ship.timer = 1e9; } // they stop firing and run
+  if (t >= B.flee && !St.fled) { St.fled = true; for (const b of battles) b.battle.cease(0); } // they stop firing at once and run
   if (t >= B.gone && battles.length) { for (const b of battles) b.battle.dispose(); battles.length = 0; } // out of sight: their battles end
   if (t >= B.end && !St.ended) { St.ended = true; if (state.auto) setTimeout(() => play(lastOpts), 0); } // and again
 }
 
-// ---- the two people, each in its own frame with its own WebGL2 canvas
+// ---- the two people, each in its own frame with its own WebGL2 canvas. A character with a
+// texture (Phex: "can we use the two with texture in the scene?") is drawn as it is, with only the
+// highlight dots on top (src/chars/cast/build-textured.js, as on the characters page), on a second
+// canvas with three.js; its chin and lower lip drop as the dots' do. ?look=dots draws everyone in dots.
+const LOOK = q.get('look') === 'dots' ? 'dots' : 'textured';
+const TEXTURED = Object.keys(RIGGED).filter((id) => RIGGED[id].texture);
+const CAST = LOOK === 'textured' && TEXTURED.length >= 2 ? TEXTURED : Object.keys(RIGGED); // the scene picks its two from these
 const people = { left: null, right: null };
 function frameOf(side) {
-  const el = $(side), canvas = el.querySelector('canvas');
-  return { el, canvas, gl: canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false }) };
+  const el = $(side), canvas = el.querySelector('canvas'), tex = el.querySelector('canvas.tex');
+  const renderer = new THREE.WebGLRenderer({ canvas: tex, antialias: true, alpha: true }); renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 400);
+  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a1c26, 1.3));
+  const k = new THREE.DirectionalLight(0xfff2e0, 2.4); k.position.set(-3, 6, 8); scene.add(k);
+  const r = new THREE.DirectionalLight(0x7fa2ff, 1.5); r.position.set(6, 3, -8); scene.add(r);
+  return { el, canvas, tex, gl: canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false }), three: { renderer, scene, cam } };
 }
 const frames = { left: frameOf('left'), right: frameOf('right') };
 
@@ -360,6 +377,20 @@ $('left').addEventListener('click', next); $('right').addEventListener('click', 
 $('space').addEventListener('click', next);
 $('auto').onclick = () => { state.auto = !state.auto; $('auto').classList.toggle('primary', state.auto); $('auto').setAttribute('aria-pressed', state.auto); if (state.auto && !state.typing) nextAt = performance.now() + 1500; };
 $('new').onclick = () => play({ seed: 1 + Math.floor(Math.random() * 1e6) });
+// ---- full screen (Phex: "add a fullscreen button (default launch) to the scenes"): the first touch
+// on the page goes full screen (a browser only allows it on a touch), turned to landscape where the
+// phone lets a page lock it; the button goes in and out. ?fs=0 starts without it.
+const FS = state.fs = { auto: q.get('fs') !== '0', tried: false, asked: 0 };
+function enterFull() {
+  FS.asked++;
+  const p = document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
+  p?.then?.(() => screen.orientation?.lock?.('landscape')?.catch?.(() => {}), () => {});
+}
+const showFull = () => { const on = !!document.fullscreenElement; $('full').classList.toggle('primary', on); $('full').setAttribute('aria-pressed', on); $('full').title = $('full').ariaLabel = on ? 'Leave full screen' : 'Full screen'; };
+$('full').onclick = (e) => { e.stopPropagation(); FS.tried = true; if (document.fullscreenElement) document.exitFullscreen?.()?.catch?.(() => {}); else enterFull(); };
+addEventListener('pointerdown', (e) => { if (FS.auto && !FS.tried && !document.fullscreenElement && !$('full').contains(e.target)) { FS.tried = true; enterFull(); } }, true);
+document.addEventListener('fullscreenchange', showFull);
+
 const setMode = (m) => { state.mode = m; for (const k of ['boss', 'core', 'story']) { $(k).classList.toggle('primary', m === k); $(k).setAttribute('aria-pressed', m === k); } };
 for (const k of ['boss', 'core', 'story']) $(k).onclick = () => { setMode(state.mode === k ? 'flyby' : k); play({ seed: 1 + Math.floor(Math.random() * 1e6) }); };
 setMode(state.mode);
@@ -368,7 +399,7 @@ setMode(state.mode);
 let playing = 0, lastOpts = {};
 async function play(opts) {
   const my = ++playing; lastOpts = opts;
-  const S = makeScene({ cast: Object.keys(RIGGED), ships: Object.keys(SHIPS), mode: state.mode, bosses: MONSTER_IDS.map((id) => ({ id, name: MONSTERS[id].name })), teams: SHIP_TEAMS.map((t) => t.id), fleet: FLEET, ...opts });
+  const S = makeScene({ cast: CAST, ships: Object.keys(SHIPS), mode: state.mode, bosses: MONSTER_IDS.map((id) => ({ id, name: MONSTERS[id].name })), teams: SHIP_TEAMS.map((t) => t.id), fleet: FLEET, ...opts });
   Object.assign(state, { scene: S, ready: false, error: null, steps: [], line: -1, typing: false, jawByLine: [] });
   $('load').hidden = false; $('msg').classList.remove('bad'); $('log').replaceChildren(); lineEl = null;
   for (const s of ['left', 'right']) { $(s).classList.remove('talking'); $(s).querySelector('.name').textContent = RIGGED[S[s]].title; }
@@ -395,13 +426,15 @@ async function play(opts) {
     for (const [k, side] of sides.entries()) {
       const who = S[side];
       if (people[side]?.who === who) { state.people[side].frames = 0; continue; }
-      people[side] = null;
-      const c = await buildRigged(frames[side].gl, who, { step: part(0.2 + 0.4 * k, 0.6 + 0.4 * k), density: +(q.get('n') || 140), jaw: true });
-      if (my !== playing) return;
-      c.who = who;
-      c.view = createView({ nose: c.nose, yaw: side === 'left' ? -0.55 : 0.55, camera: { target: [0, -0.25, -0.2], pitch: 0.04, dist: 4.6 } });
+      people[side]?.dispose?.(); people[side] = null;
+      const F = frames[side], textured = LOOK === 'textured' && !!RIGGED[who].texture, stepK = part(0.2 + 0.4 * k, 0.6 + 0.4 * k);
+      const c = textured ? await buildTextured(F.three.scene, who, { step: stepK, jaw: true }) : await buildRigged(F.gl, who, { step: stepK, density: +(q.get('n') || 140), jaw: true });
+      if (my !== playing) { c.dispose?.(); return; }
+      c.who = who; F.canvas.hidden = textured; F.tex.hidden = !textured;
+      const fk = c.frame ?? 1; // a textured character's frame is its own size (build-textured.js)
+      c.view = createView({ nose: c.nose, yaw: side === 'left' ? -0.55 : 0.55, camera: { target: [0, -0.25 * fk, -0.2 * fk], pitch: 0.04, dist: 4.6 * fk } });
       people[side] = c;
-      state.people[side] = { who, count: c.dots.count, frames: 0, jaw: 0, jawDots: c.dots.rig.filter((x, i) => i % 4 === 0 && x > 0).length, view: c.view };
+      state.people[side] = { nose: c.nose, uJaw: c.uJaw ?? null, who, textured, count: textured ? c.count : c.dots.count, frames: 0, jaw: 0, jawDots: textured ? c.jawVerts : c.dots.rig.filter((x, i) => i % 4 === 0 && x > 0).length, view: c.view };
     }
     await step(1, 'Ready');
     if (my !== playing) return;
@@ -449,17 +482,27 @@ addEventListener('resize', size); new ResizeObserver(size).observe($('stage')); 
   const dpr = Math.min(devicePixelRatio || 1, 2);
   for (const side of ['left', 'right']) {
     const c = people[side], F = frames[side]; if (!c) continue;
-    const talking = side === L.side && state.typing;
+    const talking = side === state.scene.lines[state.line]?.side && state.typing; // the line now (it may have changed this frame)
     const turns = MOVES.idle(t + (side === 'left' ? 0 : 2.3));
     if (talking) talkTurns(turns, t); // what moves while talking: src/chars/talk.js (the talking frame page, games/talk.html, shows it)
     poseBones(c.rest, turns);
-    skinDots(c.mesh, c.bound, c.dots.pos, c.dots.dir);
-    c.draw.update(c.dots.pos, c.dots.dir);
-    const w = Math.round(F.canvas.clientWidth * dpr), h = Math.round(F.canvas.clientHeight * dpr);
-    if (F.canvas.width !== w || F.canvas.height !== h) { F.canvas.width = w; F.canvas.height = h; }
-    c.view.update(w, h);
     const jaw = talking ? talkJaw(t) : 0;
-    c.draw(c.view, { ...STILL, jaw }, t);
+    const box = F.el.getBoundingClientRect(), w = Math.round(box.width * dpr), h = Math.round(box.height * dpr);
+    if (c.model) { // textured: the skinned model moves on the graphics chip, the highlights on the CPU (as games/rigged.html)
+      c.update(); c.view.update(w, h);
+      const { renderer, scene, cam } = F.three, v = c.view, T = v.target;
+      if (F.tex.width !== w || F.tex.height !== h) renderer.setSize(w, h, false);
+      cam.position.fromArray(v.position); cam.lookAt(T[0], T[1], T[2]);
+      cam.fov = 2 * Math.atan(1 / (v.focal * 2 / h)) * 180 / Math.PI; cam.aspect = w / h; cam.updateProjectionMatrix(); // the dots' lens
+      c.highlights.material.uniforms.uScale.value = v.focal; c.uJaw.value = jaw;
+      renderer.render(scene, cam);
+    } else {
+      skinDots(c.mesh, c.bound, c.dots.pos, c.dots.dir);
+      c.draw.update(c.dots.pos, c.dots.dir);
+      if (F.canvas.width !== w || F.canvas.height !== h) { F.canvas.width = w; F.canvas.height = h; }
+      c.view.update(w, h);
+      c.draw(c.view, { ...STILL, jaw }, t);
+    }
     const P = state.people[side]; P.frames++; P.jaw = jaw; P.jawMax = Math.max(P.jawMax ?? 0, jaw);
     const J = state.jawByLine[state.line] ??= { left: 0, right: 0 }; J[side] = Math.max(J[side], jaw); // per line, for tests
   }

@@ -8,15 +8,20 @@
 // quick bolts). A hit throws orbit rings, one dashed in gold; at the end the ship comes apart
 // in shells round a white core, and comes back a while later.
 //
-//   createBattle(scene, sides) -> { update(dt), hp, kills, shots, hits, alive, setScale, dispose }
-//   sides: [{ root, kind: 'darts'|'lance'|'ward', color: THREE.Color, len, dots: Float32Array }]
+//   createBattle(scene, sides) -> { update(dt), hp, kills, shots, hits, alive, setScale, cease(si), dispose }
+//   sides: [{ root, kind: 'darts'|'lance'|'ward', color: THREE.Color, len, dots: Float32Array, omni }]
 //          two ships, root placed and turned to face the other (its nose is its local +z),
-//          dots: its highlight dots in root space (the burst uses them).
+//          dots: its highlight dots in root space (the burst uses them); omni: it fires all
+//          round (a boss), not only ahead.
+//   Shots come in bursts (Phex: "the shots need to be in bursts and cant last when the ships
+//   turn away"): darts in two salvos, a lance in three short pulses, a ward in three bolts.
+//   A ship only fires at what is ahead of its nose, and a lance breaks off when it turns away;
+//   cease(si) stops a side's fire at once (running away).
 import * as THREE from 'three';
 
 export const WEAPONS = Object.freeze({
   darts: { name: 'Darts', every: 2.8, power: 0.07 },
-  lance: { name: 'Lances', every: 4.2, power: 0.2 },
+  lance: { name: 'Lances', every: 4.2, power: 0.2, pulses: 3, pulse: 0.14, pause: 0.12 }, // power over all its pulses
   ward: { name: 'Wards', every: 3.2, power: 0.05, shield: 0.5 }, // a ward's shield takes half of each hit
 });
 
@@ -94,6 +99,8 @@ export function createBattle(scene, sides) {
   const nose = (s) => at(s, 0, 0, s.len * 0.5);
   const centre = (s) => at(s, 0, 0, 0);
   const forward = (s) => V().set(0, 0, 1).transformDirection(s.root.matrixWorld);
+  const muzzle = (s, t) => (s.omni ? centre(s).add(centre(t).sub(centre(s)).normalize().multiplyScalar(s.len * 0.5)) : nose(s)); // a boss fires from its side facing the target
+  const aims = (s, t) => s.omni || forward(s).dot(centre(t).sub(nose(s)).normalize()) > 0.5; // the target is ahead of its nose
 
   // ---- a ward's shield: a D20 of dot edges round it, a D12 turning inside, one Points in its root ----
   for (const s of sides) {
@@ -156,14 +163,15 @@ export function createBattle(scene, sides) {
   function fire(si) {
     const s = sides[si], t = sides[1 - si]; out.shots[si]++;
     if (s.kind === 'darts') { // six dot arrowheads off both sides, curving in on dashed trails
+      const dur = 1.1 + Math.random() * 0.2; // one salvo flies together
       for (let k = 0; k < 6; k++) {
         const from = at(s, (k % 2 ? 1 : -1) * s.len * 0.25, rnd(0.4), s.len * (0.1 - k * 0.04)), to = centre(t).add(dir3().multiplyScalar(t.len * 0.25));
         const ctrl = from.clone().lerp(to, 0.4).add(dir3().multiplyScalar(s.len * 1.2)).addScaledVector(V().set(0, 1, 0), s.len * 0.4 * (k % 3 - 1));
-        out.missiles.push({ from, ctrl, to, t: -k * 0.08, dur: 1.1 + Math.random() * 0.3, ti: 1 - si, power: WEAPONS.darts.power, col: s.color, last: null });
+        out.missiles.push({ from, ctrl, to, t: -(k % 3) * 0.06 - (k < 3 ? 0 : 0.45), dur: dur + (k % 3) * 0.02, ti: 1 - si, si, power: WEAPONS.darts.power, col: s.color, last: null }); // two salvos of three
       }
-    } else if (s.kind === 'lance') out.beams.push({ si, t: 0, charge: 1.0, fire: 0.8, landed: false });
+    } else if (s.kind === 'lance') out.beams.push({ si, t: 0, charge: 0.7, landed: 0 });
     else { // ward: three quick bolts
-      for (let k = 0; k < 3; k++) { const from = nose(s); out.missiles.push({ from, ctrl: from.clone().lerp(centre(t), 0.5), to: centre(t).add(dir3().multiplyScalar(t.len * 0.2)), t: -k * 0.18, dur: 0.45, ti: 1 - si, power: WEAPONS.ward.power, col: s.color, bolt: true, last: null }); }
+      for (let k = 0; k < 3; k++) { const from = muzzle(s, t); out.missiles.push({ from, ctrl: from.clone().lerp(centre(t), 0.5), to: centre(t).add(dir3().multiplyScalar(t.len * 0.2)), t: -k * 0.18, dur: 0.45, ti: 1 - si, si, power: WEAPONS.ward.power, col: s.color, bolt: true, last: null }); }
     }
   }
 
@@ -181,7 +189,8 @@ export function createBattle(scene, sides) {
         for (const x of [-1, 1]) spawn(at(s, x * s.len * 0.07, 0, -s.len * 0.47), back, s.color, 0.6, 1.5, 0);
         spawn(at(s, 0, 0, -s.len * 0.47), back, WHITE, 0.25, 1.2, 0);
       }
-      s.timer -= dt; if (s.timer <= 0 && sides[1 - si].down <= 0) { fire(si); s.timer = WEAPONS[s.kind].every * (0.85 + Math.random() * 0.3); }
+      s.timer -= dt;
+      if (s.timer <= 0 && sides[1 - si].down <= 0) { if (aims(s, sides[1 - si])) { fire(si); s.timer = WEAPONS[s.kind].every * (0.85 + Math.random() * 0.3); } else s.timer = 0.3; } // nothing ahead: look again soon
       if (s.shield) { // the D20: faint, its plates swung out and bright where hit, settling back; the D12 turns
         const { rest, p, c, glow, kind } = s.shield, a = T * 0.6, ca = Math.cos(a), sa = Math.sin(a);
         for (let i = 0; i < glow.length; i++) {
@@ -209,21 +218,25 @@ export function createBattle(scene, sides) {
     out.missiles = out.missiles.filter((m) => !m.done);
     // lances: rings drawing in round the nose, then parallel dot lines round a turning helix, gold dashes running down it
     for (const b of out.beams) {
-      const s = sides[b.si], t = sides[1 - b.si], n = nose(s), fw = forward(s); b.t += dt;
-      if (s.down > 0) { b.done = true; continue; }
+      const s = sides[b.si], t = sides[1 - b.si], n = muzzle(s, t), fw = s.omni ? centre(t).sub(n).normalize() : forward(s); b.t += dt;
+      if (s.down > 0 || t.down > 0 || !aims(s, t)) { b.done = true; continue; } // it turned away: the lance breaks off
+      const W = WEAPONS.lance, every = W.pulse + W.pause, k = Math.floor((b.t - b.charge) / every), on = b.t >= b.charge && (b.t - b.charge) - k * every < W.pulse;
       if (b.t < b.charge) {
         const k = b.t / b.charge;
         for (let r = 0; r < 3; r++) ring(n, fw, s.len * (0.5 - 0.12 * r) * (1 - k) + 0.15, 40, r === 1 ? GOLD : s.color, 1.4, now(), 0, r === 1 ? 8 : 0, T * (r % 2 ? 3 : -3));
         for (let i = 0; i < 4; i++) spawn(n, dir3().multiplyScalar(0.2), WHITE, now(), 3 + 9 * k, 0); // the core point grows
-      } else if (b.t < b.charge + b.fire) {
+      } else if (k < W.pulses && (on || b.landed <= k)) { // a short pulse (drawn at least one frame, even when a long frame steps over it)
         const to = centre(t), d = V().subVectors(to, n), L = d.length(), dn = d.clone().normalize();
         const u = V().crossVectors(dn, V().set(0, 1, 0)).normalize(), w = V().crossVectors(dn, u), R = s.len * 0.05, tw = T * 9;
         line(n, to, 0.14, WHITE, 1.6); // the core line
         for (let k = 0; k < 4; k++) { const a = tw * 0.3 + k * Math.PI / 2, o = u.clone().multiplyScalar(Math.cos(a) * R * 1.6).addScaledVector(w, Math.sin(a) * R * 1.6); line(n.clone().add(o), to.clone().add(o), 0.2, s.color, 1.3); }
         for (let i = 0, N = Math.floor(L / 0.12); i <= N; i++) { const f = i / N, a = f * L * 1.4 - tw; for (const ph of [0, Math.PI]) spawn(V().copy(n).addScaledVector(d, f).addScaledVector(u, Math.cos(a + ph) * R).addScaledVector(w, Math.sin(a + ph) * R), ZERO, ph ? s.color : WHITE, now(), 1.3); } // the helix
         line(n, to, 0.18, GOLD, 2, now(), [0.6, 2.2], (b.t - b.charge) * 40); // gold dashes running to the target
-        if (!b.landed && b.t > b.charge + 0.15) { b.landed = true; land(1 - b.si, to.clone().addScaledVector(dn, -t.len * 0.3), WEAPONS.lance.power); }
-      } else b.done = true;
+        if (b.landed <= k) { const due = k + 1 - b.landed; b.landed = k + 1; land(1 - b.si, to.clone().addScaledVector(dn, -t.len * 0.3), W.power * due / W.pulses); }
+      } else if (k >= W.pulses) { // done; what a long frame stepped over still lands
+        if (b.landed < W.pulses) { const to = centre(t); land(1 - b.si, to.addScaledVector(V().subVectors(to, n).normalize(), -t.len * 0.3), W.power * (W.pulses - b.landed) / W.pulses); }
+        b.done = true;
+      }
     }
     out.beams = out.beams.filter((b) => !b.done);
     // move and fade every dot (one drawn for this frame only keeps its brightness)
@@ -243,6 +256,11 @@ export function createBattle(scene, sides) {
 
   return Object.assign(out, {
     update,
+    cease(si) { // stop this side's fire at once: no new shots, its lance off, darts not yet out stay in
+      sides[si].timer = Infinity;
+      out.beams = out.beams.filter((b) => b.si !== si);
+      out.missiles = out.missiles.filter((m) => m.si !== si || m.t >= 0);
+    },
     setScale(v, near) { mat.uniforms.uScale.value = v; if (near) mat.uniforms.uNear.value = near; },
     dispose() { scene.remove(cloud); geo.dispose(); mat.dispose(); for (const s of sides) if (s.shield) { s.root.remove(s.shield.shell); s.shield.shell.geometry.dispose(); } },
   });
