@@ -85,9 +85,9 @@ lifts the mouth line's corners; breathing lifts everything a little.
 | Heroine | "Sci-fi female armor" by razzaaqfarhan69, CC BY 4.0 | In the app. |
 | Hero | "Male Sitting Pose" by Imagigoo, CC BY 4.0 | In the app (arms lowered from the T-pose, his suit's own orange lights). Its material names another artist's "vanguard soldier"; Phex: "there are thausand vanguard soldiers..." and chose to add him with the credit (2026-12-18). If the original artist objects, he comes out. |
 
-| Warrior | Made with Tripo from Phex's picture (blond warrior, cape, cross, gun) | Models only, not baked yet: `warrior.glb` (clean low poly, about 10 000 quads, rigged, 78 bones), `warrior-low.glb` (the same without the rig), `warrior-high.glb` (high poly, about 1 million faces). |
-| Mechanic | Made with Tripo from Phex's picture (a hangar mechanic, stood up in an A-pose with Tripo's image generation, then the warrior's recipe) | Models: `mechanic.glb` (clean low poly, rigged), `mechanic-low.glb`, `mechanic-high.glb` (about 1 million faces); views and face lines in `views/mechanic/`. On the rigged characters page. |
-| Green-haired man | Made with Tripo from Phex's character sheet | Models only, not baked yet: `green-man.glb` (rigged, 78 bones), `green-man-base.glb` (no rig), about 100 000 faces; face lines in `views/green-man/face.json`. |
+| Warrior | Made with Tripo from Phex's picture (blond warrior, cape, cross, gun) | Models only, not baked yet: in `models/warrior/`: `warrior.glb` (clean low poly, about 10 000 quads, rigged, 78 bones), `warrior-low.glb` (the same without the rig), `warrior-high.glb` (high poly, about 1 million faces). |
+| Mechanic | Made with Tripo from Phex's picture (a hangar mechanic, stood up in an A-pose with Tripo's image generation, then the warrior's recipe) | Models: `mechanic.glb` (clean low poly, rigged), `mechanic-low.glb`, `mechanic-high.glb` (about 1 million faces); views and face lines in `models/mechanic/views/`. On the rigged characters page. |
+| Green-haired man | Made with Tripo from Phex's character sheet | Models only, not baked yet: in `models/green-man/`: `green-man.glb` (rigged, 78 bones), `green-man-high.glb` (no rig), about 100 000 faces; face lines in `views/face.json`. |
 
 Models Phex sent that were left out: a uniform girl (an anime schoolgirl
 look), an alien woman (Sketchfab Standard licence, not allowed in an open
@@ -95,12 +95,27 @@ repo), "Astro duke" (a flat picture on a plane, not a 3D model).
 
 ## Models made with Tripo
 
+Phex: "maybe we should make a workflow folder for each model in the repo?".
+Every model made with Tripo has one folder, `src/chars/cast/models/<name>/`
+(ships: `src/ships/models/<name>/`):
+
+| In the folder | What |
+| --- | --- |
+| `README.md` | its workflow: steps, Tripo settings, credits, dates, what went wrong |
+| `source/` | Phex's original pictures or sheet, and the prompt if there was one |
+| `views/` | front, left, back, right (and `face.json` for a character) |
+| `<name>-high.glb`, `<name>-low.glb`, `<name>.glb` | high poly, clean low poly, rigged |
+
+Choice made while building: very large files go in shrunk for the site (a
+texture at most 4K as JPEG, geometry compressed); the green-haired man's model
+is `green-man-high.glb` (it was `green-man-base.glb`).
+
 Phex's own pictures turned into 3D with Tripo (Studio account, 2026-12-20).
 Phex asked for "nice reusable models" and a high-poly plus retopology
 workflow. What worked:
 
 1. **Four matching views first.** Tripo makes front, left, back and right
-   views from one front picture; they go in `src/chars/cast/views/<name>/`.
+   views from one front picture; they go in `src/chars/cast/models/<name>/views/`.
    Hand-made or mirrored side views went wrong: the blue armour woman's head
    came out facing backwards. In Tripo's views "left" faces screen-right.
 2. **Shape only, no texture.** Tripo's textures smeared hair over the face;

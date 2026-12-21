@@ -1,6 +1,6 @@
 // All rigged characters, one entry each (docs/characters.md, "Models made with
-// Tripo"). Adding a character: its files in models/ and views/<id>/ (front,
-// left, back, right .jpg and face.json), then an entry here; the rigged
+// Tripo"). Adding a character: its folder models/<id>/ (README.md, source/,
+// views/ with front, left, back, right .jpg and face.json, its models), then an entry here; the rigged
 // characters page and the Resources tests pick it up.
 //   shape   the model the dots sit on (the high poly)
 //   rigged  the same model with its skeleton
@@ -8,13 +8,13 @@
 //           angle, minLen: how sharp and long an edge must be to get a line
 //   tint    the page's two sky colours
 export const RIGGED = {
-  'green-man': { title: 'Green-haired man', shape: 'green-man-base.glb', rigged: 'green-man.glb', lines: null, angle: 0.45, minLen: 0.6, tint: ['40,200,140', '60,120,230'] },
+  'green-man': { title: 'Green-haired man', shape: 'green-man-high.glb', rigged: 'green-man.glb', lines: null, angle: 0.45, minLen: 0.6, tint: ['40,200,140', '60,120,230'] },
   mechanic: { title: 'Mechanic', shape: 'mechanic-high.glb', rigged: 'mechanic.glb', lines: 'mechanic-low.glb', angle: 1.0, minLen: 2, tint: ['60,110,230', '160,80,220'] },
   warrior: { title: 'Warrior', shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'] },
 };
 
 // Where a character's files are, from a page at depth `base` ('../' from games/ or tests/).
 export const filesOf = (id, base = '../') => {
-  const R = RIGGED[id], m = `${base}src/chars/cast/models`, v = `${base}src/chars/cast/views/${id}`;
+  const R = RIGGED[id], m = `${base}src/chars/cast/models/${id}`, v = `${m}/views`; // one folder a character: README, source/, views/, its models
   return { shape: `${m}/${R.shape}`, rigged: `${m}/${R.rigged}`, lines: R.lines && `${m}/${R.lines}`, views: v, face: `${v}/face.json` };
 };

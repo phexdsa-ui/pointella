@@ -1,4 +1,4 @@
-// Checks for one character resource (src/chars/cast/models, views): its files
+// Checks for one character resource (its folder src/chars/cast/models/<id>/): its files
 // load and hold what the engine core needs (src/chars/sample.js, skin.js).
 // Used by tests/test-res-chars.html for every character in the list.
 import * as THREE from 'three';

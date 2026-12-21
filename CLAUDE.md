@@ -56,7 +56,8 @@ tests in the same pull request. No tests, no merge.
   `tests/test-lms-gl.html` checks the GPU side.
 - Rigged characters are one list, `src/chars/cast/rigged.js` (Phex: "make it
   an all characters test there. step by step we add more"): a new one is its
-  files in `src/chars/cast/models` and `views/<id>/` plus an entry there. The
+  folder `src/chars/cast/models/<id>/` (README.md with its workflow, `source/` with
+  the original pictures and prompt, `views/`, its models) plus an entry there. The
   Resources group checks every entry with no page change: `tests/test-res-chars.html`
   (files and engine core only, checks in `tests/res-check.js`) and
   `tests/test-rigged.html` (the page, with touches). A change to a character or

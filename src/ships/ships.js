@@ -1,6 +1,6 @@
 // All ships of the ships page, one entry each (docs/ships.md). Adding a ship:
-// its models in models/ and its views in views/<id>/ (front, left, right
-// and, where there is one, back .jpg), then an entry here; the ships page and its test pick it up.
+// its folder models/<id>/ (README.md, source/, views/ with front, left, right
+// and, where there is one, back .jpg, its models), then an entry here; the ships page and its test pick it up.
 //   model   the textured model drawn as it is
 //   lines   the clean mesh the glowing dot highlights come from
 //   angle, minLen: how sharp and long an edge must be to get a line
@@ -14,8 +14,8 @@ export const SHIPS = {
 
 // Where a ship's files are, from a page one folder deep (games/, tests/).
 export const shipFiles = (id, base = '../') => {
-  const S = SHIPS[id], m = `${base}src/ships/models`;
-  return { model: `${m}/${S.model}`, lines: `${m}/${S.lines}`, views: `${base}src/ships/views/${id}` };
+  const S = SHIPS[id], m = `${base}src/ships/models/${id}`; // one folder a ship: README, source/, views/, its models
+  return { model: `${m}/${S.model}`, lines: `${m}/${S.lines}`, views: `${m}/views` };
 };
 
 // The team colours a ship wears on its glowing parts and highlights (its hull
