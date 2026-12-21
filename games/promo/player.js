@@ -39,7 +39,7 @@ export function createPlayer({ stage, card, caption, dots, shots, timeout = 6000
           if (my !== gen) return done('stopped');
           let w = null; try { w = el.contentWindow; } catch { /* not yet */ }
           let bad = null, ok = false;
-          try { bad = w && shot.failed?.(w); ok = !!w && !!w.__clock && shot.ready(w); } catch { /* still loading */ }
+          try { bad = w && shot.failed?.(w); ok = !!w && (shot.clock === false || !!w.__clock) && shot.ready(w); } catch { /* still loading */ }
           if (bad) return done(String(bad));
           if (ok) return done(null);
           if (performance.now() - t0 > timeout) return done('took too long');

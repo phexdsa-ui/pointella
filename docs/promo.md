@@ -30,12 +30,25 @@ is a mock-up or a recording, so the trailer always shows the current build.
 - Setup work runs in slices (`sliced` in shots.js), because the pages share one
   thread with the player: a long run there would freeze the shot on screen.
 
+## The short cut
+
+Phex: "is it possible with that to texturized and with dot effects enhanced ships
++ talking models in a short sequence?" `?cut=short` (`SHORT` in shots.js, about
+30 s): a short title, a ship battle up close (textured, with the glowing dot
+highlights and the battle's dot effects), the warrior and then the mechanic
+talking in the talking frame (`games/talk.html`, textured, with a mood), the story
+scene where both talk while the fleets fight, and the end card.
+
+The talking frame doesn't load the clock (`clock: false` on its shots): its talk
+loops, so it doesn't matter where it starts. Choices made while building: anger
+for the warrior and joy for the mechanic, 4.5 s each, and the story at 2.2x for 10 s.
+
 ## Using it
 
 - Tap: the controls come up (a row of dots, one a shot, the one playing lit;
   pause / play; again from the start), and go after 3 s. The first tap also asks
   for full screen (`?fs=0` not).
-- `?shot=<id>` starts at that shot, `?only=<id>,<id>` plays just those, `?loop`
+- `?cut=short` plays the short cut. `?shot=<id>` starts at that shot, `?only=<id>,<id>` plays just those, `?loop`
   plays again at the end.
 - Upright or on its side: every page fits itself to the window (the story scene
   stays 16:9 inside it).
