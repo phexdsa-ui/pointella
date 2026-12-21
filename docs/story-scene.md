@@ -17,8 +17,9 @@ flying on screen."
   point of the bubble towards the one talking. The words come letter by
   letter; the one talking gets the face's blue glow round their frame, nods a
   little and moves the jaw; the other keeps still (an idle sway only).
-- **Behind**: ships from `src/ships/ships.js` (now the frigate, textured with
-  its glowing dot highlights) flying across the sky above the frames, both
+- **Behind**: ships from `src/ships/ships.js` (now the frigate, the destroyer
+  and the cruiser, textured with their glowing dot highlights; a new ship in
+  the list joins the scenes by itself) flying across the sky above the frames, both
   ways, at different depths, heights and speeds, banking a little; far stars.
 - **Top**: New scene (another seed) and Auto (the next line comes by itself
   1.8 s after a line is done; on by default). A tap on the bubble, a frame or

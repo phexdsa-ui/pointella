@@ -25,8 +25,8 @@ export function rng(seed) {
 // What they say, in turns: the first speaker opens, the other answers, and so
 // on. Each turn picks one line of its list. {n} is the number of ships.
 export const TALK = [
-  ['{n} ships just dropped out of the lane. Not ours.', 'Look up. That is {n} ships, and they came in quiet.', 'The scanner shows {n} hulls. Frigates, by the shape of them.'],
-  ['Then we have company. Any colours on them?', 'Quiet is never good. Who sent them?', 'Frigates this far out? Somebody is in a hurry.'],
+  ['{n} ships just dropped out of the lane. Not ours.', 'Look up. That is {n} ships, and they came in quiet.', 'The scanner shows {n} hulls. Warships, by the shape of them.'],
+  ['Then we have company. Any colours on them?', 'Quiet is never good. Who sent them?', 'Warships this far out? Somebody is in a hurry.'],
   ['No colours. Their rings are lit, though, so they are ready for a fight.', 'Nobody I know. They are holding a tight line.', 'They are not answering calls. Engines hot, rings lit.'],
   ['Keep the station dark. Let them pass first.', 'We wait. If they turn towards us, we run.', 'Get the crew to the hangar. Quietly.'],
   ['And if they do not pass?', 'Running is the one thing we are good at.', 'Quietly. Right. With this crew.'],

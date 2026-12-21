@@ -14,6 +14,8 @@ starters. can we render them with texture and then add our dot style on top
    upright, so the ship goes in as if it stood with its length towards the
    camera: front = nose on, back = tail on, left = the side view with the nose
    to the right (Tripo's "left" faces screen-right), right = the other side.
+   All four views are cut at one common scale, so the ship's length and span
+   keep their proportions (the frigate's views were each fitted on their own).
 2. **Textured model** with Tripo (HD v3.5, detailed shape, about 300 000
    faces, 2K texture): `src/ships/models/<id>.glb`, drawn as it is.
 3. **Clean low poly** (Tripo's smart low poly, about 10 000 quads):
@@ -24,7 +26,7 @@ starters. can we render them with texture and then add our dot style on top
 
 ## The page
 
-Pills for the ships, Highlights and Turn at the bottom, drag to turn, the
+Pills for the ships (one row, it scrolls sideways when the fleet is wider than the screen, and the chosen one is scrolled into view), Highlights and Turn at the bottom, drag to turn, the
 wheel zooms; it turns slowly by itself. Loading shows the row of progress
 dots, as on the rigged characters page. Choices made while building: the
 ship scaled to fit the narrower side of the screen, a key light, a blue rim
@@ -35,6 +37,8 @@ light and a soft sky light; the highlights in the face's blue, only the edges
 
 | Ship | Made from | Files |
 | --- | --- | --- |
+| Destroyer (Lances) | Phex's four pictures: front, back and two sides with the nose to the left (one mirrored for the other side); all four cut at one scale, as drawn | `destroyer.glb` (textured, about 300 000 faces), `destroyer-low.glb`, `views/destroyer/` |
+| Cruiser (Ward) | Phex's five pictures: front, two sides with the nose to the left (one mirrored); no back view among them, so Tripo guessed the tail; a top view and a three-quarter view not used. Their shaded backgrounds were taken off with rembg | `cruiser.glb` (textured, about 300 000 faces), `cruiser-low.glb`, `views/cruiser/` |
 | Frigate | Phex's sheet "curvilinear / gravitational frigate", variant C | `frigate.glb` (textured, about 300 000 faces), `frigate-low.glb`, `views/frigate/` |
 
 ## Shared loading
