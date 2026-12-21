@@ -33,6 +33,23 @@ ship scaled to fit the narrower side of the screen, a key light, a blue rim
 light and a soft sky light; the highlights in the face's blue, only the edges
 (the model's own glowing rings stay in its texture).
 
+## Team colours
+
+Phex: "colors of the team shall be on the ships yes. maybe a ships own color +
+a team color part". A ship keeps its own hull colour; its glowing parts (the
+bright, bluish spots of its texture: rings, engines, lights) and the dot
+highlights take the team colour. The teams are Last Man Standing's (Mint,
+Rose, Amber, Lilac, `SHIP_TEAMS` in `src/ships/ships.js`, kept equal to
+`games/lms/rules.js` by the test), as pills with their mood dot above
+Highlights and Turn; `?team=<id>` picks one. Choice made while building: the
+glow is found in the shader by brightness and a blue lean, so any ship whose
+lights are drawn bright and cool takes the team colour with no extra file.
+
+Next (planned with Phex, not built): engine trails, weapons by Last Man
+Standing's fleet types (frigate: Darts' missiles, destroyer: Lances' beam,
+cruiser: Ward's hex shield; the 2D versions are in `games/lms/battle-fx.js`),
+hits and bursting into dots, and a Battle button.
+
 ## The fleet
 
 | Ship | Made from | Files |

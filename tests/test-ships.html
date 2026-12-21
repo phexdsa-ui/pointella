@@ -7,7 +7,7 @@
   The ships page (games/ships.html, the list in src/ships/ships.js) played with simulated touches in a
   phone-sized frame, for every ship in the list: a tap on its pill loads it with its texture and its
   glowing dot highlights, and it is drawn frame after frame; it turns by itself, Turn stops and starts
-  that, a drag turns it, Highlights hides and shows the dots. It needs the network: three.js comes from
+  that, a drag turns it, Highlights hides and shows the dots; the team pills (Last Man Standing's teams) colour the glowing parts and the highlights. It needs the network: three.js comes from
   jsdelivr. How it looks is for a phone.
 -->
 <style>
@@ -20,7 +20,8 @@
 <iframe id="stage" title="ships page"></iframe>
 <script type="module">
 import { createChecks, tap, drag, until, wait, frameErrors } from './test-touch.js';
-import { SHIPS } from '../src/ships/ships.js';
+import { SHIPS, SHIP_TEAMS } from '../src/ships/ships.js';
+import { TEAMS } from '../games/lms/rules.js';
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
 const frame = document.getElementById('stage'), ids = Object.keys(SHIPS);
@@ -51,6 +52,14 @@ try {
     await tap(d().getElementById('spin')); check('tap Turn again: it turns again', s().spin && d().getElementById('spin').classList.contains('primary'));
     await tap(d().getElementById('lights')); check('tap Highlights: the dots go', !s().highlights && !d().getElementById('lights').classList.contains('primary'));
     await tap(d().getElementById('lights')); check('tap Highlights again: they are back', s().highlights);
+  }
+  section('team colours');
+  check('the teams are Last Man Standing\'s, with the same colours', SHIP_TEAMS.map((t) => `${t.name}${t.color}`).join() === TEAMS.map((t) => `${t.name}${t.color}`).join());
+  check('a pill for every team, the first lit', [...d().querySelectorAll('#teams button')].map((b) => b.dataset.team).join('|') === SHIP_TEAMS.map((t) => t.id).join('|') && d().querySelector(`#teams [data-team="${SHIP_TEAMS[0].id}"]`).classList.contains('primary'));
+  for (const T of SHIP_TEAMS.slice(1)) {
+    const before = s().teamRGB.join();
+    await tap(d().querySelector(`#teams [data-team="${T.id}"]`));
+    check(`tap ${T.name}: it is lit and the glow and highlights take its colour`, s().team === T.id && d().querySelector(`#teams [data-team="${T.id}"]`).classList.contains('primary') && s().teamRGB.join() !== before);
   }
   const errors = frameErrors(frame);
   check('no errors in the page', errors.length === 0, errors.join(' | '));

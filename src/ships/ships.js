@@ -15,3 +15,13 @@ export const shipFiles = (id, base = '../') => {
   const S = SHIPS[id], m = `${base}src/ships/models`;
   return { model: `${m}/${S.model}`, lines: `${m}/${S.lines}`, views: `${base}src/ships/views/${id}` };
 };
+
+// The team colours a ship wears on its glowing parts and highlights (its hull
+// keeps its own colour); the same as Last Man Standing's teams (games/lms/rules.js
+// TEAMS, kept equal by tests/test-ships.html).
+export const SHIP_TEAMS = [
+  { id: 'mint', name: 'Mint', color: '#5ef0a0' },
+  { id: 'rose', name: 'Rose', color: '#ff4fa3' },
+  { id: 'amber', name: 'Amber', color: '#ffd166' },
+  { id: 'lilac', name: 'Lilac', color: '#b388eb' },
+];

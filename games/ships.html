@@ -14,6 +14,9 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: non
 #fleet { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: safe center; gap: 8px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; z-index: 2; }
 #fleet button { white-space: nowrap; flex: none; }
 #credit { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: 0; right: 0; margin: 0; text-align: center; font-size: 13px; opacity: .6; z-index: 2; }
+#teams { position: fixed; left: 0; right: 0; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 58px); display: flex; justify-content: center; gap: 6px; z-index: 2; }
+#teams button { padding-left: 10px; padding-right: 12px; }
+#teams i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
 #bar { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 8px; z-index: 2; }
 #load { position: fixed; top: 42%; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; z-index: 2; pointer-events: none; }
 #load[hidden] { display: none; }
@@ -30,6 +33,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: non
 <div id="load"><div id="steps"></div><div id="msg">Loading…</div></div>
 <div id="fleet"></div>
 <p id="credit">Made from Phex's pictures with Tripo · drag to turn</p>
+<div id="teams"></div>
 <div id="bar">
   <button id="lights" class="pt-btn primary" aria-pressed="true">Highlights</button>
   <button id="spin" class="pt-btn primary" aria-pressed="true">Turn</button>
@@ -37,14 +41,14 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: non
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 // The ships page: every ship in src/ships/ships.js. ?ship=<id>; tests read
-// window.__ships (ship, lines, textured, frames, yaw, steps, error).
+// window.__ships (ship, team, teamRGB, lines, textured, frames, yaw, steps, error).
 import * as THREE from 'three';
 import { loadGlb, edgeLines } from '../src/chars/sample.js';
-import { SHIPS, shipFiles } from '../src/ships/ships.js';
+import { SHIPS, shipFiles, SHIP_TEAMS } from '../src/ships/ships.js';
 
 const LEN = 10; // a ship is scaled to this length (world units)
 const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
-const state = window.__ships = { ship: null, lines: 0, textured: false, frames: 0, yaw: 0.6, steps: [], error: null, spin: true, highlights: true };
+const state = window.__ships = { team: SHIP_TEAMS.some((t) => t.id === q.get('team')) ? q.get('team') : SHIP_TEAMS[0].id, teamRGB: null, ship: null, lines: 0, textured: false, frames: 0, yaw: 0.6, steps: [], error: null, spin: true, highlights: true };
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 0.1, 400);
@@ -52,13 +56,29 @@ scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1020, 1.1));
 const key = new THREE.DirectionalLight(0xfff2e0, 2.2); key.position.set(-4, 6, 8); scene.add(key);
 const rim = new THREE.DirectionalLight(0x6f9bff, 1.6); rim.position.set(6, 2, -8); scene.add(rim);
 
+// The team colour: on the model's glowing parts (bright and bluish in its texture) and on the
+// highlights; the rest of the hull keeps the ship's own colour.
+const TEAM = { value: new THREE.Color() };
+function teamPaint(material) {
+  material.onBeforeCompile = (sh) => {
+    sh.uniforms.uTeam = TEAM;
+    sh.fragmentShader = 'uniform vec3 uTeam;\nfloat teamGlow = 0.0;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 c = diffuseColor.rgb; float lum = dot(c, vec3(0.3, 0.59, 0.11));
+          teamGlow = smoothstep(0.42, 0.7, lum) * smoothstep(0.02, 0.1, c.b - c.r); // only the bright glowing parts, not the teal hull
+          diffuseColor.rgb = mix(c, uTeam * (0.4 + lum), teamGlow); }`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uTeam * teamGlow * 1.3;');
+  };
+  material.needsUpdate = true;
+}
+
 // The highlights: soft round dots that glow (added up), a slow light running along them.
 const DOTS = new THREE.ShaderMaterial({
-  uniforms: { uTime: { value: 0 }, uSize: { value: 3.4 }, uScale: { value: 400 } },
-  vertexShader: `uniform float uTime, uSize, uScale; attribute vec3 aCol; varying vec3 vCol;
+  uniforms: { uTime: { value: 0 }, uSize: { value: 3.4 }, uScale: { value: 400 }, uTeam: TEAM },
+  vertexShader: `uniform float uTime, uSize, uScale; uniform vec3 uTeam; attribute vec3 aCol; varying vec3 vCol;
     void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
       float run = 0.75 + 0.25 * sin(uTime * 2.0 - (position.x + position.z) * 0.8);
-      vCol = aCol * run; gl_PointSize = max(2.0, uSize * uScale * 0.05 / -mv.z); }`,
+      vCol = mix(aCol, uTeam * 1.5 + 0.15, 0.85) * run; gl_PointSize = max(2.0, uSize * uScale * 0.05 / -mv.z); }`,
   fragmentShader: `varying vec3 vCol; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; gl_FragColor = vec4(vCol * exp(-d * 3.0), 1.0); }`,
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
 });
@@ -93,7 +113,7 @@ async function show(id) {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(E.pos, 3)); geo.setAttribute('aCol', new THREE.Float32BufferAttribute(E.col, 3));
     const dots = new THREE.Points(geo, DOTS);
     const root = new THREE.Group(); root.add(group, dots); scene.add(root);
-    let textured = false; model.traverse((o) => { if (o.isMesh && o.material?.map) textured = true; });
+    let textured = false; model.traverse((o) => { if (o.isMesh && o.material?.map) { textured = true; teamPaint(o.material); } });
     cur = { group: root, dots, size: new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3()) };
     dots.visible = state.highlights;
     await step(1, 'Ready');
@@ -108,6 +128,16 @@ async function show(id) {
 }
 
 for (const [id, S] of Object.entries(SHIPS)) { const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.ship = id; b.textContent = S.title; b.onclick = () => show(id); $('fleet').append(b); }
+function setTeam(id) {
+  const T = SHIP_TEAMS.find((t) => t.id === id);
+  state.team = id; TEAM.value.set(T.color).convertSRGBToLinear(); state.teamRGB = TEAM.value.toArray();
+  for (const b of $('teams').children) b.classList.toggle('primary', b.dataset.team === id);
+}
+for (const T of SHIP_TEAMS) {
+  const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.team = T.id;
+  b.innerHTML = `<i style="background:${T.color};box-shadow:0 0 8px ${T.color}"></i>${T.name}`; b.onclick = () => setTeam(T.id); $('teams').append(b);
+}
+setTeam(state.team);
 const toggle = (btn, k, after) => { btn.onclick = () => { state[k] = !state[k]; btn.classList.toggle('primary', state[k]); btn.setAttribute('aria-pressed', state[k]); after?.(); }; };
 toggle($('lights'), 'highlights', () => { if (cur) cur.dots.visible = state.highlights; });
 toggle($('spin'), 'spin');

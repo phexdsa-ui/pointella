@@ -127,6 +127,7 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-21', text: 'Ships wear team colours: Mint, Rose, Amber or Lilac on their lights and highlights.', page: 'games/ships.html' },
   { date: '2026-12-21', text: 'Ships: the cruiser (Ward) joins the fleet.', page: 'games/ships.html?ship=cruiser' },
   { date: '2026-12-21', text: 'Ships: the destroyer (Lances) joins the frigate.', page: 'games/ships.html?ship=destroyer' },
   { date: '2026-12-21', text: 'Ships: a frigate as a textured 3D model with glowing dot highlights on top.', page: 'games/ships.html' },
