@@ -135,7 +135,11 @@ try {
   check('then stands in the middle firing its weapon ahead', await until(() => s().tourPhase === 'stand' && s().tourOffset === 0 && s().fire?.shots > 0, 20000), JSON.stringify(s().fire));
   check('and flies out the other way', await until(() => s().tourPhase === 'out' && s().tourOffset > 1 && !s().fire, 20000), `${s().tourPhase} ${s().tourOffset}`);
   check('its name and look show big over it', !nameEl.hidden && nameEl.textContent.startsWith(SHIPS[ids[0]].title) && nameEl.textContent.length > SHIPS[ids[0]].title.length, nameEl.textContent);
+  const team0 = s().team;
   check('after its turn the next one comes by itself', await until(() => s().ship === ids[1] && !s().loading, 90000), s().ship);
+  check('... in the next team\'s colour', s().team !== team0 && SHIP_TEAMS.findIndex((x) => x.id === s().team) === (SHIP_TEAMS.findIndex((x) => x.id === team0) + 1) % SHIP_TEAMS.length, `${team0} -> ${s().team}`);
+  await until(() => s().tourPhase === 'stand', 20000);
+  check('it never showed in the middle before flying in (the bug: one frame there, a flicker)', !s().flash, s().flash + ' ' + s().flashAt);
   check('... with its name', nameEl.textContent.startsWith(SHIPS[ids[1]].title));
   await tap(tourBtn);
   const stay = s().ship; await wait(3000);

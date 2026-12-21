@@ -40,7 +40,9 @@ its weapon ahead (Phex: "moving them out and the next in. with effects playing
 while they stand?": a battle against a mark far off its nose that never fires
 back and is never drawn), and flies out the other side; then the next, round
 and round, the next one loading while this one stands. Its name is big in
-Bungee with its fleet under it (Terran, Alien, Dice: the entry's `set`). It turns Turn on and Battle off; tapping Play all
+Bungee with its fleet under it (Terran, Alien, Dice: the entry's `set`). Each ship comes in the next
+team's colour (Phex: "go through colors too"). A new ship shows only once it is
+placed off to the side (it once flashed in the middle for a frame). It turns Turn on and Battle off; tapping Play all
 again, Turn, Highlights, Battle or a name stops it.
 
 ## Team colours
