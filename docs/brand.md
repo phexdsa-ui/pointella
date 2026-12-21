@@ -141,8 +141,8 @@ games, apps or brands: write "this game" or "the helper app" instead.
 | Setup row | `.pt-row` | An emoji, a title, one line of `ink-muted`, and a switch or a status on the right. |
 | Divider | `.pt-dotline` | A row of dots. |
 | Tag | `.pt-tag` (`.pt-grad` in games) | Small Bungee caps. |
-| Tab | `.pt-tabs` + `.pt-tab` (`.on`) | Side by side over a `--rim-strong` rule, top corners cut (9 px), an icon and a count in a small box. The open tab is taller, lighter (night-600 into night-700), joins the panel under it, and a row of glowing blue dots runs along its top edge. |
-| Key | `.pt-key` (`.main`, `.danger`) | 14 px corners (12 px when 40 px square), lit top edge, darker bottom lip, `--rim-strong` rim, a coloured icon and a number (its cost or effect). The main key is filled in the face's blue and glows; a key that destroys has a red rim. 62 px high in an action row, 42 px elsewhere. |
+| Tab | `.pt-tabs` + `.pt-tab` (`.on`) | Side by side over a `--rim-strong` rule, top corners cut (9 px), an icon and a count in a small box. The open tab is taller, lighter (night-600 into night-700), joins the panel under it, and a row of glowing blue dots runs along its top edge. `.stack`: the icon over the word, where there is little width. |
+| Key | `.pt-key` (`.main`, `.danger`) | 14 px corners (12 px when 40 px square), lit top edge, darker bottom lip, `--rim-strong` rim, a coloured icon and a number (its cost or effect). The main key is filled in the face's blue and glows; a switch that is on (`.on`) is lit in blue with a blue rim; a key that destroys has a red rim. 62 px high in an action row, 42 px elsewhere. |
 | Icon | `dotIcon`, `ti`, `res`, `iconText` (`games/lms/icons.js`) | In the game only from [icons.md](icons.md), by key: two to four coloured parts drawn in dots, on controls, tabs and inline in text. Resources in any text: icon + number in the resource colour. No emoji or glyphs. |
 
 The whole set is shown live in the design system page "Pointella brand
@@ -181,14 +181,15 @@ below and reuse it; how the controls are put together is in
 | Singer over apps | The same ring and halo, small face, song card | `ui/float-ring.js` |
 | Rings steered from the middle | Modes inside, choices outside, tap / hold the middle, the hint pill | `ui/center-rings.js` |
 | Speech and update bubbles | The paper bubble with a tail, "new build" bubble | `ui/speech-bubble.js`, `ui/update-bubble.css`, `games/dice-update.js` |
-| Start page | Menu, featured, news, Run states | `index.html`, `home.js`, [start-page.md](start-page.md) |
+| Viewer pages (ships, characters, talking frame) | Top, stage and dock that never overlap, keys and tabs with icons | `ui/viewer.css`, `ui/viewer.js`, [ui-patterns.md](ui-patterns.md) |
+| Start page | Tabs with icons, tiles, news grid, test tabs, Run states | `index.html`, `home.js`, [start-page.md](start-page.md) |
 | Mini-games | The shared game bar, stats that pop, the full-screen card, the leaderboard, the games gradient | `games/kit.js`, [mini-games.md](mini-games.md) (Pool keeps its own) |
 | Dot ground | A field of dots that reacts to what happens on it | `games/playfield.js`, [playfield.md](playfield.md) |
 | Dice table | Workshop and add/remove rings, dot themes, the tower head | `games/dice.html` (`#ringIn`, `#ringOut`), [dice-table.md](dice-table.md) |
 | Last Man Standing | Dot icons ("Constellation", `dotIcon`), rings round a spot on the map, discs on an arc, gauge rings for counters, avatar frame and fan, chat as one line | `games/lms/icons.js`, `ring.js`, `gauges.js`, `chat.js`, `hud.css`, [lms/hud.md](lms/hud.md), [ui-patterns.md](ui-patterns.md) |
 | IG event helper | A page on the brand | `ig/event.html` |
 | Android app | Colours, type, discs, toasts, the Setup screen | `Brand.java`, `BrandToast.java`, `Toasts` (above) |
-| Projects site (other repo, `phexdsa-ui.github.io`) | The projects overview page, on the brand | that repo |
+| Projects site (other repo, `phexdsa-ui.github.io`) | The projects overview page: the start page's tabs and tiles, its Resources and News read from `home.js` | that repo |
 | Icons (Last Man Standing) | The game's one icon list: key, colours, use, in text and tabs too | [icons.md](icons.md), `games/lms/icons.js` |
 | Tabs and keys | Cut-corner tabs with a lit dot edge, keys with icon and number (first on the 🏗 page) | [lms/built.md](lms/built.md), mock in [mocks/lms/built-overview.jpg](mocks/lms/built-overview.jpg) |
 | Promo | Title and end cards (Bungee title in the games gradient on the dot field), the caption pill with a blue dot, shot dots | `games/promo.html`, [promo.md](promo.md) |

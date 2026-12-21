@@ -146,6 +146,9 @@
 .pt-tab.on b { background: var(--dot); }
 .pt-tab canvas.di { width: 20px; height: 20px; flex: none; }
 .pt-tab[hidden] { display: none; }
+/* many tabs on a narrow screen: the icon over its word, in Fredoka, so every tab keeps its word */
+.pt-tabs.stack .pt-tab { flex-direction: column; gap: 3px; height: 48px; min-width: 0; padding: 0 2px; font: 500 11px/1 var(--font-text); letter-spacing: 0; }
+.pt-tabs.stack .pt-tab.on, .pt-tabs.stack .pt-tab[aria-selected="true"] { height: 52px; }
 
 /* Keys: actions on one thing, a coloured icon and a number (Phex: "high quality buttons") */
 .pt-key { min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px;
@@ -154,6 +157,10 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 -3px 0 rgba(0, 0, 0, .4), 0 4px 10px rgba(0, 0, 0, .45); }
 .pt-key.main { border-color: var(--dot-soft); background: linear-gradient(180deg, var(--dot-soft), var(--dot) 60%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -3px 0 rgba(0, 0, 0, .25), var(--glow-dot); }
 .pt-key.danger { border-color: var(--bad); }
+/* a key that is switched on: lit blue rim and glow, its coloured icon stays readable */
+.pt-key.on { border-color: var(--dot-soft); background: linear-gradient(180deg, color-mix(in srgb, var(--dot) 46%, var(--night-600)), color-mix(in srgb, var(--dot) 26%, var(--night-700)) 60%, var(--night-700)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), inset 0 -3px 0 rgba(0, 0, 0, .3), var(--glow-dot); }
+.pt-key[hidden] { display: none; }
+.pt-key:focus-visible, .pt-tab:focus-visible { outline: 2px dotted var(--dot); outline-offset: 2px; }
 .pt-key canvas.di { width: 22px; height: 22px; flex: none; }
 
 /* an icon inside a line of text, and a resource in its colour (games/lms/icons.js ti, res) */

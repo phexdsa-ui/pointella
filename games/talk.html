@@ -6,6 +6,7 @@
 <title>Talking frame · Pointella</title>
 <script src="../test-errors.js"></script>
 <link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="../ui/viewer.css">
 <style>
 /* The talking frame (docs/characters.md, "Faces that talk"): one of the story scene's frames on its own, to see what
    moves while a character talks. Phex: "lets do the frame as seperate page and test. with the non dot effect model to
@@ -13,51 +14,53 @@
    Dots: as in the scene; Model: the rigged model itself, plain; Textured: the textured model, as in the scene;
    Highlights (Textured only): its glowing highlight dots on or off (Phex: "just the highlight ones", never the full dots);
    Moving parts: the jaw coral, the mouth and brow shapes amber, the head sky; Close: the face up close. */
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text, Fredoka, system-ui, sans-serif); }
-body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
-.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0 8px; }
-.row .pt-btn { height: 34px; padding: 0 12px; font-size: 14px; }
-.row .pt-btn[hidden] { display: none; }
+/* the frame and the line under it share the stage; the frame is as big as it leaves room for */
+#stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 4px 10px 8px; }
+#room { flex: 1 1 0; min-height: 0; width: 100%; display: grid; place-items: center; container-type: size; }
 /* the frame: the scene's left frame (same 3:4 shape, tint, camera) */
-.frame { --side: 79 209 255; position: relative; height: min(56vh, 110vw); aspect-ratio: 3 / 4; box-sizing: border-box; border-radius: 24px; overflow: hidden; touch-action: none; flex: none;
+.frame { --side: 79 209 255; position: relative; height: min(100cqh, 133cqw, 560px); aspect-ratio: 3 / 4; box-sizing: border-box; border-radius: 24px; overflow: hidden; touch-action: none; flex: none;
   border: 1.5px solid rgb(var(--side) / .45); background: radial-gradient(90% 70% at 50% 35%, rgb(var(--side) / .22), rgb(var(--side) / .06) 70%), var(--night-800); box-shadow: var(--lift); transition: border-color .25s, box-shadow .25s; }
 .frame.talking { border-color: rgb(var(--side)); box-shadow: 0 0 18px rgb(var(--side) / .5), var(--lift); }
 .frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .frame canvas[hidden] { display: none; }
 .frame .name { position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); white-space: nowrap; padding: 2px 10px; border-radius: 999px; background: rgba(5,7,15,.8); border: 1px solid rgb(var(--side)); font-size: 13px; }
-#line { min-height: 1.3em; max-width: min(92vw, 420px); text-align: center; font-size: 14px; color: var(--ink-muted); }
+#line { flex: none; min-height: 2.6em; line-height: 1.3; max-width: min(92vw, 420px); text-align: center; font-size: 14px; color: var(--ink-muted); }
 #line b { color: rgb(79 209 255); font-weight: 600; }
 #key { display: flex; gap: 12px; font-size: 12px; color: var(--ink-muted); }
-#key[hidden] { display: none; }
 #key span { display: inline-flex; align-items: center; gap: 5px; }
-#load { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; pointer-events: none; }
-#load[hidden] { display: none; }
-#steps { display: flex; gap: 6px; }
-#steps i { width: 8px; height: 8px; border-radius: 50%; background: var(--night-600); transition: background .2s, box-shadow .2s; }
-#steps i.on { background: var(--dot); box-shadow: var(--glow-dot); }
-#msg { text-align: center; opacity: .8; padding: 0 16px; font-size: 13px; }
-#msg.bad { color: var(--mood-coral); opacity: 1; }
+#load { inset: 0; justify-content: center; }
+#load .vw-msg { font-size: 13px; }
 </style>
 </head>
 <body>
-<div class="row" id="cast"></div>
-<div class="frame" id="frame">
-  <canvas id="dots"></canvas><canvas id="model" hidden></canvas>
-  <span class="name" id="name"></span>
-  <div id="load"><div id="steps"></div><div id="msg">Loading…</div></div>
-</div>
-<div id="line"></div>
-<div id="key" hidden><span><i class="pt-mood" style="color: var(--mood-coral)"></i>jaw</span><span><i class="pt-mood" style="color: var(--mood-amber)"></i>mouth and brows</span><span><i class="pt-mood" style="color: var(--mood-sky)"></i>head</span></div>
-<div class="row" id="moods"></div>
-<div class="row" id="bar">
-  <button class="pt-btn" data-view="dots">Dots</button>
-  <button class="pt-btn" data-view="model">Model</button>
-  <button class="pt-btn" data-view="textured">Textured</button>
-  <button class="pt-btn primary" id="hl" aria-pressed="true" hidden>Highlights</button>
-  <button class="pt-btn" id="close" aria-pressed="false">Close</button>
-  <button class="pt-btn" id="parts" aria-pressed="false">Moving parts</button>
-  <button class="pt-btn" id="talk" aria-pressed="false">Talk</button>
-  <button class="pt-btn primary" id="voice" aria-pressed="true">Voice</button>
+<div class="vw">
+  <div class="vw-top"><div id="cast" class="vw-pick"></div></div>
+  <div class="vw-stage" id="stage">
+    <div id="room">
+      <div class="frame" id="frame">
+        <canvas id="dots"></canvas><canvas id="model" hidden></canvas>
+        <span class="name" id="name"></span>
+        <div id="load" class="vw-load"><div id="steps" class="vw-steps"></div><div id="msg" class="vw-msg">Loading…</div></div>
+      </div>
+    </div>
+    <div id="key" hidden><span><i class="pt-mood" style="color: var(--mood-coral)"></i>jaw</span><span><i class="pt-mood" style="color: var(--mood-amber)"></i>mouth and brows</span><span><i class="pt-mood" style="color: var(--mood-sky)"></i>head</span></div>
+    <div id="line"></div>
+  </div>
+  <div class="vw-dock" id="bar">
+    <div id="views" class="pt-tabs" role="tablist" aria-label="Drawn as">
+      <button class="pt-tab" role="tab" data-view="dots" data-ic="asdots"><span>Dots</span></button>
+      <button class="pt-tab" role="tab" data-view="model" data-ic="mesh"><span>Model</span></button>
+      <button class="pt-tab" role="tab" data-view="textured" data-ic="textured"><span>Textured</span></button>
+    </div>
+    <div id="moods" class="vw-dots stack" style="--n: 6"></div>
+    <div id="keys" class="vw-keys">
+      <button class="pt-key on" id="hl" data-ic="glow" aria-pressed="true" hidden><span>Highlights</span></button>
+      <button class="pt-key" id="close" data-ic="closeup" aria-pressed="false"><span>Close</span></button>
+      <button class="pt-key" id="parts" data-ic="parts" aria-pressed="false"><span>Parts</span></button>
+      <button class="pt-key" id="talk" data-ic="chat" aria-pressed="false"><span>Talk</span></button>
+      <button class="pt-key on" id="voice" data-ic="sound" aria-pressed="true"><span>Voice</span></button>
+    </div>
+  </div>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
@@ -75,11 +78,13 @@ import { rigMesh, SHAPES } from '../src/chars/face-rig.js';
 import { createTalker, talkTurns, moodOf, KEYS, TALK_LINES } from '../src/chars/talk.js';
 import { createVoice } from '../src/chars/voice.js';
 import { PRESETS } from '../src/plugins/presets.js';
+import { viewKey, dressKeys, lit, pickRow } from '../ui/viewer.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
 const YAW = -0.55, CAM = { target: [0, -0.25, -0.2], pitch: 0.04, dist: 4.6 }, CLOSE = { target: [0, -0.05, 0], pitch: 0.04, dist: 1.9 }; // the scene's left frame; the face
 const CORAL = [1, 0.48, 0.33], AMBER = [1, 0.82, 0.4], SKY = [0.31, 0.82, 1], DIM = [0.2, 0.24, 0.34]; // mood coral, amber, sky; night
 const MOODS = ['neutral', 'joy', 'sadness', 'anger', 'surprise', 'fear'];
+const MOOD_COLOUR = { neutral: 'sky', joy: 'mint', sadness: 'peri', anger: 'coral', surprise: 'amber', fear: 'lilac' }; // their dots (a choice)
 // lines to say, each with the mood its words give (talk.js moodOf)
 const LINES = TALK_LINES;
 const TYPE = 38; // letters a second, as the scene
@@ -114,7 +119,7 @@ const talker = state.talker = createTalker();
 const voice = state.voice = createVoice({ on: q.get('voice') !== '0' && !window.__clock });
 state.saying = null; state.saidLine = -1; state.waitVoice = 0;
 const hush = () => { voice.stop(); state.saying = null; state.saidLine = -1; };
-const showVoice = () => { $('voice').classList.toggle('primary', voice.on); $('voice').setAttribute('aria-pressed', voice.on); };
+const showVoice = () => { lit($('voice'), voice.on); };
 showVoice();
 $('voice').onclick = () => { voice.on = !voice.on; if (voice.on) voice.unlock(); else hush(); showVoice(); };
 addEventListener('pointerdown', () => voice.unlock(), true);
@@ -154,23 +159,30 @@ function partsDots(c) { // the dots again, coloured by what moves them: coral th
   return { draw: createRenderer(gl, { ...dots, col }, { light: { key: [0, 0.3, 1], rim: [0, 0, -1], keyCol: [1, 1, 1], rimCol: [0.2, 0.2, 0.2] }, size: 0.05 }), head };
 }
 
+let asked = 0; // the newest character asked for: a slower one before it never shows
 async function show(who) {
+  const mine = ++asked;
   hush(); $('load').hidden = false; $('msg').classList.remove('bad');
   if (c?.model) world.remove(c.model.root);
   if (c?.tex) c.tex.dispose();
   c = null; Object.assign(state, { who: null, ready: false, error: null, textured: null });
-  for (const b of $('cast').children) b.classList.toggle('primary', b.dataset.who === who);
+  for (const b of $('cast').children) lit(b, b.dataset.who === who);
+  toKey($('cast').querySelector('.on'));
   $('name').textContent = RIGGED[who].title;
   $('bar').querySelector('[data-view="textured"]').hidden = !RIGGED[who].texture;
   if (state.view === 'textured' && !RIGGED[who].texture) setView('dots');
   try {
     const got = await buildRigged(gl, who, { step, density: +(q.get('n') || 140), jaw: true });
+    if (mine !== asked) return;
     await step(0.95, 'The plain model…');
+    if (mine !== asked) return;
     got.model = plainModel(got); world.add(got.model.root);
     got.parts = partsDots(got);
     c = got; c.who = who;
     if (state.view === 'textured') await loadTextured();
+    if (mine !== asked) return;
   } catch (e) {
+    if (mine !== asked) return;
     state.error = String(e?.message ?? e);
     $('msg').textContent = `Could not load ${RIGGED[who].title}: ${state.error}. Tap a name to try again.`; $('msg').classList.add('bad');
     return;
@@ -193,36 +205,37 @@ async function loadTextured() { // the textured model, as the scene draws it (bu
 
 function setView(v) {
   state.view = v; $('dots').hidden = v !== 'dots'; $('model').hidden = v === 'dots';
-  for (const b of $('bar').querySelectorAll('[data-view]')) { b.classList.toggle('primary', b.dataset.view === v); b.setAttribute('aria-pressed', b.dataset.view === v); }
+  for (const b of $('bar').querySelectorAll('[data-view]')) lit(b, b.dataset.view === v);
   $('hl').hidden = v !== 'textured';
   if (v === 'textured') loadTextured().catch((e) => { state.error = String(e?.message ?? e); });
 }
 function setHighlights(on) { // the textured look's glowing highlight dots over the texture, or the texture alone (never the full dot field)
-  state.highlights = on; $('hl').classList.toggle('primary', on); $('hl').setAttribute('aria-pressed', on);
+  state.highlights = on; lit($('hl'), on);
   if (c?.tex) c.tex.highlights.visible = on;
 }
-function setParts(on) { state.parts = on; uParts.value = on ? 1 : 0; $('parts').classList.toggle('primary', on); $('parts').setAttribute('aria-pressed', on); $('key').hidden = !on; }
-function setTalk(on) { hush(); state.talking = on; t0 = performance.now(); state.at = 0; $('talk').classList.toggle('primary', on); $('talk').setAttribute('aria-pressed', on); $('frame').classList.toggle('talking', on); }
+function setParts(on) { state.parts = on; uParts.value = on ? 1 : 0; lit($('parts'), on); $('key').hidden = !on; }
+function setTalk(on) { hush(); state.talking = on; t0 = performance.now(); state.at = 0; lit($('talk'), on); $('frame').classList.toggle('talking', on); }
 function setClose(on) { // the scene's framing, or the face up close
-  state.close = on; $('close').classList.toggle('primary', on); $('close').setAttribute('aria-pressed', on);
+  state.close = on; lit($('close'), on);
   const V = on ? CLOSE : CAM;
   if (c) { c.view = createView({ nose: c.nose, yaw: c.view?.yaw ?? YAW, camera: V }); state.view3 = c.view; }
   if (c?.tex) { const k = c.tex.frame; c.tex.view = createView({ nose: c.tex.nose, yaw: c.view.yaw, camera: { target: V.target.map((x) => x * k), pitch: V.pitch, dist: V.dist * k } }); }
 }
-function setMood(m) { state.mood = m; for (const b of $('moods').children) b.classList.toggle('primary', b.dataset.mood === m); }
+function setMood(m) { state.mood = m; for (const b of $('moods').children) lit(b, b.dataset.mood === m); }
 for (const b of $('bar').querySelectorAll('[data-view]')) b.onclick = () => setView(b.dataset.view);
 $('parts').onclick = () => setParts(!state.parts);
 $('hl').onclick = () => setHighlights(!state.highlights);
 $('talk').onclick = () => setTalk(!state.talking);
 $('close').onclick = () => setClose(!state.close);
 for (const m of MOODS) { // a mood held through every line; tapped again, each line's own mood
-  const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.mood = m; b.textContent = PRESETS[m].label;
-  b.onclick = () => setMood(state.mood === m ? null : m); $('moods').append(b);
+  const b = viewKey(PRESETS[m].label, null, { data: { mood: m }, onclick: () => setMood(state.mood === m ? null : m) }), i = document.createElement('i');
+  i.style.color = `var(--mood-${MOOD_COLOUR[m]})`; b.prepend(i); $('moods').append(b);
 }
 for (const id of Object.keys(RIGGED).filter((x) => !RIGGED[x].draftFace)) { // a draft face does not talk yet
-  const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.who = id; b.textContent = RIGGED[id].title;
-  b.onclick = () => show(id); $('cast').append(b);
+  $('cast').append(viewKey(RIGGED[id].title, null, { data: { who: id }, onclick: () => show(id) }));
 }
+const toKey = pickRow($('cast'));
+dressKeys(document);
 { // drag to turn round the character
   let from = null;
   $('frame').addEventListener('pointerdown', (e) => { from = { x: e.clientX, yaw: c?.view.yaw ?? YAW }; try { $('frame').setPointerCapture(e.pointerId); } catch { /* a made-up touch */ } });

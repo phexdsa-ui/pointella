@@ -1,61 +1,60 @@
 # The start page
 
 `index.html` is what a visitor sees first at the Pages site. It is data
-driven: `home.js` holds the featured cards and News, `tests.js` the test
-pages and the Visuals cards (entries with a `card`). Looks follow
-[brand.md](brand.md).
+driven: `home.js` holds the cards and News, `tests.js` the test pages and
+the face's cards (entries with a `card`). Looks follow [brand.md](brand.md).
+
+Phex (2026-12-21): "i think the order on pointella is confusing wrong.
+probably got to start with a resources section and some news grid. And maybe
+restructure the test views with the new game style for tabs and use icons for
+the more modern ones. overlaps like those are a nogo". Before that the page
+was one long list of featured cards, then News, Visuals and Tests.
 
 ## From top to bottom
 
-- **Menu**: Pointella with the build line under it, then Start, News,
-  Visuals, Tests. A start page from an old cached copy shows **Old files ·
-  reload** beside the name ([fresh-files.md](fresh-files.md)). Hidden while a page is open fullscreen inside the start
-  page; the slim tab on the left edge (›) brings it back, ✕ closes the page,
-  ↗ opens it on its own.
-- **One line on what Pointella is** (`#tagline`), above the featured cards:
-  "Pointella is a face made of dots. It follows your face, sings along with
-  music and floats over the other apps on your Android phone." (choice made
-  while building, from a design review Phex passed on; Phex can reword it.)
-- **Featured**: first the promo picture of the new assets ("New today",
-  `media/promo/new-assets.jpg`, 2160x3840 (9:16, Phex 2026-12-21: the extended
-  version with all new ships and the cast by name), with a 1080x1920 copy shown in the
-  card): a card of kind `image` shows a picture whole at its own shape, two
-  rows tall, and a tap ("See it big") opens the full-size file. Phex asked to
-  publish it on the front page (2026-12-21); putting it first is a choice made
-  while building. It is made from real frames of the pages (the story scene,
-  the ships page and its battle, the rigged characters page; the mechanic
-  live there), rendered headless with their clocks stepped, laid out in the
-  brand. Then the demo video, the floater APK, then the games: Last Man
-  Standing, its plans clip, Pointella Dice, Pointella Tower, Characters in
-  dots, Mini games, then Sing along. The plans clip ("In the works",
-  `media/demo/lms-plans.mp4`, Phex's clip of the heroes and the chill galaxy
-  mock-ups, scaled to 960x540) is a video card with `wide: true`: landscape,
-  so it takes the whole row at 16:9 instead of two rows of a column. A video
-  card's small word is its `tag` (default "Demo video"). (Placement right
-  after Last Man Standing, and the Characters card with a thumb cut from the
-  clip, are choices made while building, 2026-12-18.) A
-  game card says what it is (its `tag`, e.g. "Fleet game"), its button is
-  Play, and its Android app sits under it as a pill (`apks` in `home.js`).
-  (Choice made while building, from Phex's "do it" on the second design
-  review.) Dice and Tower are two fixed entries, each with its own app:
-  Dice opens Crosses & pips (`games/dice.html?game=s1`), Tower the tower
-  preset (`?game=tw1`), never the last game played. Phex: "i want the one
-  to launch the dice game and the other to launch a tower preset". A page
-  opened with `?game=` takes its name from the card with that exact file.
-  A card with `icon` (Tower) shows that app's icon on its picture, bottom
-  left, as on the phone's home screen (Phex: "can we use that for the
-  pages?"; placement a choice made while building).
-- **News**: newest first, the first `NEWS_SHOWN` shown, the rest behind
-  "Older news". Add a line to `home.js` when shipping something visible.
-- **Visuals**: cards with a square thumb from `thumbs/`.
-- **Tests**: the intro, Run all and its summary stay in sight; the rows are
-  folded under "Show the N test pages" (a `<details>`). Whoever opened it
-  gets it open next time (`pointella-tests-open` in localStorage), and Run
-  all opens it to follow the running page. Each page has one row, in its
-  group (Games first: the mini-games, dice and Last Man Standing); the
-  newest three carry a "new" tag. A row's about shows two lines; a tap on it
-  shows the rest. Notes for people adding pages (where entries go) stay in
-  `tests.js` and `CLAUDE.md`, not on the page.
+- **Head**: Pointella with the build line under it, and one line on what
+  Pointella is (`#tagline`; Phex can reword it). A start page from an old
+  cached copy shows **Old files · reload** beside the name
+  ([fresh-files.md](fresh-files.md)).
+- **The tabs** (`#nav`, the game's `.pt-tab`, each with its icon) stay at the
+  top while the page scrolls: Resources, News, Games, Watch, Face, Tests. The
+  section in view is lit. On a narrow screen the icon stands over the word.
+  They are hidden while a page is open fullscreen inside the start page; the
+  slim tab on the left edge (›) brings them back, ✕ closes the page, ↗ opens
+  it on its own.
+- **Resources**: what the games are made from, as a grid of tiles (Characters,
+  Ships, Faces that talk, Story scene, Characters in dots, the promo played
+  live).
+- **News**: a grid of cards with a picture, newest first and biggest. The
+  first `NEWS_SHOWN` are cards, the rest a list behind "Older news". Add an
+  entry to `home.js` when shipping something visible: `title` (a few words),
+  `text`, and `pic` when its page has no card of its own.
+- **Games**: Last Man Standing over the whole row, Dice, Tower, the
+  mini-games. A game's button is Play, its Android app a key beside it
+  (`apks`). Dice and Tower are two fixed entries, each with its own app: Dice
+  opens Crosses & pips (`games/dice.html?game=s1`), Tower the tower preset
+  (`?game=tw1`), never the last game played. Phex: "i want the one to launch
+  the dice game and the other to launch a tower preset". A page opened with
+  `?game=` takes its name from the card with that exact file. A card with
+  `icon` (Tower) shows that app's icon on its picture, as on the phone's home
+  screen (Phex: "can we use that for the pages?").
+- **Watch**: the promo picture (kind `image`, shown whole, 9:16; a tap opens
+  the full-size file; made from real frames of the pages), the plans clip and
+  the demo clip (kind `video`; `wide: true` = landscape, the whole row).
+- **Face**: the floating app, Sing along, then the face's cards from
+  `tests.js`.
+- **Tests**: Run all and its summary, then a row of tabs (`TABS` in
+  `tests.js`: one subject each) and that subject's rows, so the list is never
+  the whole hundred at once. **Run these N** runs the open tab only; Run all
+  opens the tab of the page it is running. The last tab opened is kept
+  (`pointella-tests-tab` in localStorage). The newest three rows carry a "new"
+  tag; an about shows two lines, a tap shows the rest.
+
+The names and the order after News, the subjects of the test tabs, and the
+pictures of the tiles (cut from the promo picture and the pages) are choices
+made while building. The projects site (phexdsa-ui.github.io) has the same
+tabs and reads its Resources and News from this site's `home.js`, so an entry
+here shows in both.
 
 ## Run and its states
 
@@ -68,7 +67,8 @@ the page's last summary line and the time it ran. The result is an
 have names too. Run all runs every page in turn and ends with a report.
 
 Checked by `tests/test-start.html` (and `test-lists`, `test-brand`,
-`test-runner` for the lists, the look and the judging).
+`test-runner` for the lists, the look and the judging). `test-viewers`
+measures the page at six screen sizes: no control on another, none cut off.
 
 ## From the design review (2026-12-17)
 
@@ -78,8 +78,8 @@ the symbols. Left out because they were wrong (the review saw no pictures
 and no script output): News is filled from `home.js`, and the Visuals
 cards already have thumbnails.
 
-A second review (2026-12-17, looked at in a browser) led to: the folded
-test list, one row per page, the Games group, the game cards with their
+A second review (2026-12-17, looked at in a browser) led to: a folded
+test list (now the tabs), one row per page, the Games group, the game cards with their
 apps, and News up to date. Kept on purpose: the build line under the name
 (Phex asked for it in PR 58) and Sing along's `tests/` address (moving the
 file touches the app's include list).

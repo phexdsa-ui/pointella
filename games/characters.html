@@ -6,37 +6,39 @@
 <title>Characters · Pointella</title>
 <script src="../test-errors.js"></script>
 <link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="../ui/viewer.css">
 <style>
 /* Characters in dots: a baked cast (src/chars) that blinks, looks round, talks and takes moods. */
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text, Fredoka, system-ui, sans-serif); }
 #sky { position: fixed; inset: 0; background: radial-gradient(120% 80% at 50% 30%, rgba(var(--tint-a, 120,60,200), .22), transparent 60%), radial-gradient(90% 60% at 50% 110%, rgba(var(--tint-b, 230,100,40), .2), transparent 70%), #04050b; }
-canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
-#bar { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 10px; z-index: 2; }
-#cast { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: center; gap: 8px; z-index: 2; }
-#credit { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: 0; right: 0; margin: 0; text-align: center; font-size: 13px; opacity: .6; z-index: 2; }
-#credit a { color: #9fc0ff; }
-#line { position: fixed; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 64px); transform: translateX(-50%); z-index: 2; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+#line { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 2; opacity: 0; transition: opacity .3s; pointer-events: none; width: max-content; max-width: calc(100% - 60px); }
 #line.on { opacity: 1; }
-#msg { position: fixed; top: 45%; left: 0; right: 0; text-align: center; opacity: .75; z-index: 2; pointer-events: none; }
-#mood .pt-mood { color: var(--mood-sky, #4fd1ff); }
 </style>
 </head>
 <body>
 <div id="sky"></div>
-<canvas id="gl"></canvas>
-<div id="msg">Loading…</div>
-<div id="cast"></div>
-<p id="credit"></p>
-<div id="line" class="pt-bubble"></div>
-<div id="bar">
-  <button id="talk" class="pt-btn primary">Talk</button>
-  <button id="mood" class="pt-btn"><span class="pt-mood"></span> <span id="moodName">Calm</span></button>
-  <button id="voice" class="pt-btn" aria-pressed="false">Your voice</button>
+<div class="vw">
+  <div class="vw-top">
+    <div id="cast" class="pt-tabs" role="tablist" aria-label="Character"></div>
+    <p id="credit" class="vw-credit"></p>
+  </div>
+  <div class="vw-stage" id="stage">
+    <canvas id="gl"></canvas>
+    <div class="vw-load"><div id="msg" class="vw-msg">Loading…</div></div>
+    <div id="line" class="pt-bubble"></div>
+  </div>
+  <div class="vw-dock">
+    <div id="bar" class="vw-keys">
+      <button id="talk" class="pt-key" data-ic="chat"><span>Talk</span></button>
+      <button id="mood" class="pt-key" data-ic="mood" title="Mood"><span id="moodName">Calm</span></button>
+      <button id="voice" class="pt-key" data-ic="mic" aria-pressed="false"><span>Your voice</span></button>
+    </div>
+  </div>
 </div>
 <script type="module">
 // The characters page. ?cast=heroine picks one; tests drive it through
 // window.__chars (the character, see src/chars/character.js).
 import { createCharacter } from '../src/chars/character.js';
+import { viewKey, dressKeys, lit, onStage } from '../ui/viewer.js';
 const CAST = ['heroine', 'hero'];
 const MOODS = [['neutral', 'Calm', 'sky'], ['joy', 'Joy', 'mint'], ['anger', 'Angry', 'coral'], ['surprise', 'Surprised', 'amber'], ['sadness', 'Sad', 'peri']];
 const $ = (id) => document.getElementById(id);
@@ -44,12 +46,10 @@ const canvas = $('gl');
 const q = new URLSearchParams(location.search);
 let c = null, moodAt = 0, lineTimer = 0;
 
-function size() {
+onStage($('stage'), (w, h) => {
   const dpr = Math.min(devicePixelRatio || 1, 2);
-  canvas.width = Math.round(innerWidth * dpr); canvas.height = Math.round(innerHeight * dpr);
-}
-addEventListener('resize', size);
-size();
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+});
 
 async function show(name) {
   $('msg').textContent = 'Loading…'; $('msg').hidden = false;
@@ -63,7 +63,7 @@ async function show(name) {
   const cr = $('credit'); cr.textContent = '';
   const a = document.createElement('a'); a.href = cast.credit.url; a.target = '_blank'; a.rel = 'noopener';
   a.textContent = `"${cast.credit.title}" by ${cast.credit.by}`; cr.append('Model: ', a, `, ${cast.credit.licence}`);
-  for (const b of $('cast').children) b.classList.toggle('primary', b.dataset.cast === name);
+  for (const b of $('cast').children) lit(b, b.dataset.cast === name);
   c.core.events.on('life:talk', ({ on, text }) => {
     clearTimeout(lineTimer);
     if (on) { $('line').textContent = text; $('line').classList.add('on'); } else lineTimer = setTimeout(() => $('line').classList.remove('on'), 600);
@@ -76,20 +76,17 @@ function setMood() {
   const [id, label, colour] = MOODS[moodAt];
   c?.mood(id, 0.9);
   $('moodName').textContent = label;
-  document.querySelector('#mood .pt-mood').style.color = `var(--mood-${colour})`;
+  $('moodName').style.color = `var(--mood-${colour})`;
+  $('mood').setAttribute('aria-label', `Mood: ${label}`);
 }
 
-for (const name of CAST) {
-  const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.cast = name;
-  b.textContent = name[0].toUpperCase() + name.slice(1);
-  b.onclick = () => show(name);
-  $('cast').append(b);
-}
+for (const name of CAST) $('cast').append(viewKey(name[0].toUpperCase() + name.slice(1), name === 'hero' ? 'defend' : 'wing', { tab: true, data: { cast: name }, onclick: () => show(name) }));
+dressKeys(document);
 $('talk').onclick = () => c?.say();
 $('mood').onclick = () => { moodAt = (moodAt + 1) % MOODS.length; setMood(); };
 $('voice').onclick = () => {
   const on = $('voice').getAttribute('aria-pressed') !== 'true';
-  $('voice').setAttribute('aria-pressed', String(on)); $('voice').classList.toggle('primary', on);
+  lit($('voice'), on);
   c?.core.events.emit('lipsync:mic', { on });
 };
 

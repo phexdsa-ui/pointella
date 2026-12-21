@@ -167,26 +167,25 @@ if (home) {
   check('it links ui/brand.css', !!home.querySelector('link[href^="ui/brand.css"]'));
   check('its ground is night-900', hs(home.body).backgroundColor === rgb(c['night-900']));
   check('its text is Fredoka in ink', hs(home.body).fontFamily.includes('Fredoka') && hs(home.body).color === rgb(c.ink));
-  check('the name in the menu is Bungee', hs(home.querySelector('#nav .brand')).fontFamily.includes('Bungee'));
+  check('the name on top is Bungee', hs(home.querySelector('#head .brand span')).fontFamily.includes('Bungee'));
   check('section heads are Bungee tags in dot-soft', [...home.querySelectorAll('main h2')].every((h) => hs(h).fontFamily.includes('Bungee') && hs(h).color === rgb(c['dot-soft'])));
   const run = home.getElementById('runAll');
-  check('Run all is the one primary pill: dot blue', hs(run).backgroundColor === rgb(c.dot) && home.querySelectorAll('button.primary').length === 1);
+  check('Run all is a main key: lit in the dot blue', hs(run).backgroundImage.includes(rgb(c.dot)) && home.querySelectorAll('button.main').length === 1, hs(run).backgroundImage);
   const buttons = [...home.querySelectorAll('main button')].filter((b) => b.offsetParent);
-  check('every button is a pill at least 34 px high', buttons.length > 0 && buttons.every((b) => b.getBoundingClientRect().height >= 34
-    && parseFloat(hs(b).borderTopLeftRadius) >= b.getBoundingClientRect().height / 2 - 1), `${buttons.length} buttons`);
+  check('every button is a tab or a key at least 40 px high', buttons.length > 0 && buttons.every((b) => b.matches('.pt-tab, .pt-key') && b.getBoundingClientRect().height >= 40), `${buttons.length} buttons`);
   check('test rows are night-700 cards, not ruled lines', [...home.querySelectorAll('#lists li')].every((li) => hs(li).backgroundColor === rgb(c['night-700']) && hs(li).borderBottomStyle === 'none'));
   check('the news timeline is a column of dots', hs(home.getElementById('news')).backgroundImage.includes('radial-gradient') && hs(home.getElementById('news')).borderLeftStyle === 'none');
   const feature = home.querySelector('.feature');
   if (feature) check('featured cards have the big radius', parseFloat(hs(feature).borderTopLeftRadius) === BRAND.radius.lg);
   const card = home.querySelector('.card');
-  if (card) check('visual cards have the medium radius', parseFloat(hs(card).borderTopLeftRadius) === BRAND.radius.md);
-  // What the person does: taps News in the menu; the tab it lands on lights up as a pill.
-  const tab = home.querySelector('#nav a.tab[data-section="news-section"]');
+  if (card) check('tiles and news cards have the medium radius', parseFloat(hs(card).borderTopLeftRadius) === BRAND.radius.md);
+  // What the person does: taps News; the tab it lands on lights up.
+  const tab = home.querySelector('#tabs a[data-section="news-section"]');
   frame.scrollIntoView(); // on screen: an off-screen frame gets no IntersectionObserver updates
   await tap(tab, { win: w });
-  const lit = await until(() => home.querySelector('#nav a.tab.here[data-section="news-section"]'), 3000);
-  check('the tapped News tab lights up as a night-600 pill', !!lit && hs(lit).backgroundColor === rgb(c['night-600'])
-    && parseFloat(hs(lit).borderTopLeftRadius) >= lit.getBoundingClientRect().height / 2 - 1);
+  const lit = await until(() => home.querySelector('#tabs a.on[data-section="news-section"]'), 3000);
+  check('the tapped News tab lights up, taller, with its row of dots', !!lit && hs(lit, '::before').backgroundImage.includes('radial-gradient')
+    && lit.getBoundingClientRect().height > home.querySelector('#tabs a:not(.on)').getBoundingClientRect().height);
 }
 
 section('the floater');

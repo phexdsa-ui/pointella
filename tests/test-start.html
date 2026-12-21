@@ -5,9 +5,11 @@
 <title>Pointella start page checks</title>
 <!--
   The start page (index.html, docs/start-page.md) as a visitor sees it: a
-  line at the top says what Pointella is; News is filled from home.js; the
-  Visuals cards have their pictures; no note for authors (tests.js) shows;
-  the menu's ✕ ↗ › have names a screen reader says. Then a tap on a Run:
+  line at the top says what Pointella is; Resources come first, then News as
+  cards with pictures, Games, Watch, the face and Tests, each with an icon
+  tab; every card has its picture; no note for authors (tests.js) shows;
+  the menu's ✕ ↗ › have names a screen reader says. The tests sit under
+  subject tabs. Then a tap on a Run:
   its button says "Running…" and waits, the row shows "running", then
   "passed" with the time. The results are put back as they were.
 -->
@@ -20,12 +22,12 @@
 <script type="module">
 import { createChecks, tap, until, wait, keepStorage } from './test-touch.js';
 import { NEWS, NEWS_SHOWN, FEATURED } from '../home.js';
-import { TESTS, GROUPS } from '../tests.js';
+import { TESTS, GROUPS, TABS } from '../tests.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
 const restore = keepStorage();
-localStorage.removeItem('pointella-tests-open'); // a first visit: the list folded
+localStorage.removeItem('pointella-tests-tab'); // a first visit: no subject open
 const frame = document.createElement('iframe');
 frame.src = '../index.html';
 document.body.prepend(frame); // on screen: off-screen frames get no rAF
@@ -39,73 +41,90 @@ const shown = (el) => !!el && el.getClientRects().length > 0 && win.getComputedS
 section('what Pointella is');
 const tagline = doc.getElementById('tagline');
 check('a line at the top says what Pointella is', shown(tagline) && /Pointella is a face made of dots/.test(tagline.textContent));
-const feat = doc.getElementById('featured');
-check('it comes before the featured cards', !!tagline && !!feat
-  && (tagline.compareDocumentPosition(feat) & Node.DOCUMENT_POSITION_FOLLOWING) > 0);
+const sections = [...doc.querySelectorAll('main > section')];
+check('then Resources, News, Games, Watch, the face, Tests, in that order (Phex: "start with a resources section and some news grid")',
+  sections.map((x) => x.id).join() === 'resources,news-section,games,watch,visuals,tests', sections.map((x) => x.id).join());
+check('it comes before them', !!tagline && (tagline.compareDocumentPosition(sections[0]) & Node.DOCUMENT_POSITION_FOLLOWING) > 0);
 check('it is in Fredoka, with the name in Bungee',
   /Fredoka/.test(win.getComputedStyle(tagline).fontFamily) && /Bungee/.test(win.getComputedStyle(tagline.querySelector('b')).fontFamily));
 
-section('the games come first');
-const features = [...doc.querySelectorAll('#featured .feature')];
-const titles = features.map((f) => f.querySelector('b').textContent);
-check('Last Man Standing, Pointella Dice, Pointella Tower and Mini games are featured', ['Last Man Standing', 'Pointella Dice', 'Pointella Tower', 'Mini games'].every((x) => titles.includes(x)), titles.join(', '));
-const lms = features.find((f) => f.querySelector('b').textContent === 'Last Man Standing');
-check('Last Man Standing opens its game, with a Play button', lms?.dataset.open === 'games/lms.html' && lms.querySelector('.btn').textContent === 'Play');
-const appsOf = (f) => [...(f?.closest('.feature-wrap')?.querySelectorAll('.apps a') ?? [])].map((a) => a.getAttribute('href'));
-check('its Android app is a pill under the card', appsOf(lms).length === 1 && /releases\/download\/lms\/pointella-lms\.apk$/.test(appsOf(lms)[0]), appsOf(lms).join(' '));
-const dice = features.find((f) => f.querySelector('b').textContent === 'Pointella Dice');
-const tower = features.find((f) => f.querySelector('b').textContent === 'Pointella Tower');
-check('Pointella Dice always opens Crosses & pips (?game=s1), never the last game played', dice?.dataset.open === 'games/dice.html?game=s1');
+section('the tabs');
+const tabs = [...doc.querySelectorAll('#tabs .pt-tab')];
+check('one for each section, with its word and a drawn icon', tabs.map((x) => x.dataset.section).join() === sections.map((x) => x.id).join()
+  && tabs.every((x) => shown(x.querySelector('span')) && x.querySelector('canvas.di')), tabs.map((x) => x.textContent.trim()).join());
+await tap(tabs[2], { win });
+check('a tap on Games goes there and lights it', await until(() => tabs[2].classList.contains('on') && Math.abs(doc.getElementById('games').getBoundingClientRect().top) < 120, 4000),
+  `${doc.getElementById('games').getBoundingClientRect().top}`);
+check('the bar of tabs stays on top', Math.abs(doc.getElementById('nav').getBoundingClientRect().top) < 1);
+
+const there = (u) => fetch(u, { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
+const picturesLoad = async (cards) => {
+  for (const c of cards) c.querySelector('img').loading = 'eager';
+  await until(() => cards.every((c) => c.querySelector('img').complete), 8000);
+  return cards.filter((c) => !c.querySelector('img').naturalWidth).map((c) => c.querySelector('b').textContent).join(', ');
+};
+const nameOf = (c) => c.querySelector('b').textContent;
+
+section('resources');
+const res = [...doc.querySelectorAll('#resourceCards a.card')];
+check('Characters and Ships lead, then the talking faces, the scene, the dots and the promo', res.map((c) => c.dataset.open).join()
+  === 'games/rigged.html,games/ships.html,games/talk.html?view=textured,games/scene.html,games/characters.html,games/promo.html', res.map((c) => c.dataset.open).join());
+{ const none = await picturesLoad(res); check('each with its picture', !none, none); }
+
+section('news');
+const newsCards = [...doc.querySelectorAll('#newsCards .card')], older = [...doc.querySelectorAll('#news li')];
+check(`the newest ${NEWS_SHOWN} are cards, the rest wait behind "Older news"`, newsCards.length === NEWS_SHOWN && older.length === NEWS.length - NEWS_SHOWN && !older.some(shown), `${newsCards.length} ${older.length}`);
+check('the newest first, with its date', newsCards[0].textContent.includes(NEWS[0].title ?? NEWS[0].text) && !!newsCards[0].querySelector('time')?.dateTime);
+{ const bare = newsCards.filter((c) => !c.querySelector('img')).map(nameOf); check('every one has a picture', !bare.length, bare.join()); }
+{ const none = await picturesLoad(newsCards.filter((c) => c.querySelector('img'))); check('... that loads', !none, none); }
+const more = doc.getElementById('moreNews');
+await tap(more, { win });
+check('a tap on Older news shows the rest', older.every(shown) && /Hide/.test(more.textContent), more.textContent);
+await tap(more, { win });
+check('another tap folds it', !older.some(shown) && more.textContent.includes(`(${older.length})`), more.textContent);
+
+section('games');
+const features = [...doc.querySelectorAll('.feature')];
+const find = (n) => features.find((f) => nameOf(f) === n);
+const inGames = [...doc.querySelectorAll('#gameCards .feature')].map(nameOf).join();
+check('Last Man Standing, Dice, Tower, Mini games', inGames === 'Last Man Standing,Pointella Dice,Pointella Tower,Mini games', inGames);
+const opens = (f) => f?.querySelector('.open').dataset.open, main = (f) => f?.querySelector('.go .main');
+const appsOf = (f) => [...(f?.querySelectorAll('.go a:not(.main)') ?? [])].map((a) => a.getAttribute('href'));
+const lms = find('Last Man Standing'), dice = find('Pointella Dice'), tower = find('Pointella Tower');
+check('Last Man Standing opens its game, with a Play key', opens(lms) === 'games/lms.html' && main(lms).textContent === 'Play' && main(lms).dataset.open === 'games/lms.html');
+check('its Android app is a key beside it', appsOf(lms).length === 1 && /releases\/download\/lms\/pointella-lms\.apk$/.test(appsOf(lms)[0]), appsOf(lms).join(' '));
+check('Pointella Dice always opens Crosses & pips (?game=s1), never the last game played', opens(dice) === 'games/dice.html?game=s1' && main(dice).dataset.open === opens(dice));
 check('... with the Dice app only', appsOf(dice).length === 1 && appsOf(dice)[0].endsWith('/dice/pointella-dice.apk'), appsOf(dice).join(' '));
-check('Pointella Tower opens the tower table (?game=tw1)', tower?.dataset.open === 'games/dice.html?game=tw1');
+check('Pointella Tower opens the tower table (?game=tw1)', opens(tower) === 'games/dice.html?game=tw1' && main(tower).dataset.open === opens(tower));
 check('... with the Tower app only', appsOf(tower).length === 1 && appsOf(tower)[0].endsWith('/dice-tower/pointella-tower.apk'), appsOf(tower).join(' '));
-const towerIco = tower?.querySelector('.pic .app-ico');
+const towerIco = tower?.querySelector('.app-ico');
 await until(() => towerIco?.complete, 5000);
-check('the Tower card shows the Pointella Tower app icon on its picture', !!towerIco && shown(towerIco) && towerIco.naturalWidth > 0 && towerIco.getAttribute('src') === 'media/icons/pointella-tower.png', towerIco?.getAttribute('src'));
+check('the Tower card shows its app icon beside its name', !!towerIco && shown(towerIco) && towerIco.naturalWidth > 0 && towerIco.getAttribute('src') === 'media/icons/pointella-tower.png', towerIco?.getAttribute('src'));
 check('... and the other cards none', features.filter((f) => f !== tower).every((f) => !f.querySelector('.app-ico')));
-check('the cards name what they are, not "Project"', features.every((f) => f.querySelector('.kind').textContent.trim() && !/^Project$/.test(f.querySelector('.kind').textContent.trim())));
-const chars = features.find((f) => f.querySelector('b').textContent === 'Characters in dots');
-check('Characters in dots is featured and opens the characters page', chars?.dataset.open === 'games/characters.html' && chars.querySelector('.btn').textContent === 'Meet them');
-const videos = features.filter((f) => f.classList.contains('video'));
-const plans = videos.find((f) => f.querySelector('b').textContent === 'Last Man Standing: what comes next');
-check('the plans clip is a video card marked "In the works", right after Last Man Standing',
-  !!plans && plans.querySelector('.kind').textContent === 'In the works' && features[features.indexOf(lms) + 1] === plans,
-  plans?.querySelector('.kind').textContent);
-check('... landscape, it takes the whole row', plans?.classList.contains('wide') && Math.abs(plans.getBoundingClientRect().width - feat.getBoundingClientRect().width) < 2,
-  `${plans?.getBoundingClientRect().width} of ${feat.getBoundingClientRect().width}`);
-check('... it plays the clip muted in the card, a tap opens the file', plans?.querySelector('video')?.muted && plans.getAttribute('href') === 'media/demo/lms-plans.mp4');
-check('the demo video still says "Demo video"', videos.some((f) => f !== plans && f.querySelector('.kind').textContent === 'Demo video'));
-const vidFiles = await Promise.all(videos.flatMap((f) => [f.href, f.querySelector('video').poster])
-  .map((u) => fetch(u, { method: 'HEAD' }).then((r) => r.ok).catch(() => false)));
-check('every video and its poster is there', vidFiles.length === videos.length * 2 && vidFiles.every(Boolean));
-const promoPic = features.find((f) => f.classList.contains('image'));
-check('the promo picture of the new assets is the first card, marked "New today"', !!promoPic && features[0] === promoPic
-  && promoPic.querySelector('.kind').textContent === 'New today', promoPic?.querySelector('.kind').textContent);
-const promoImg = promoPic?.querySelector('img');
-if (promoImg) promoImg.loading = 'eager';
-await until(() => promoImg?.complete && promoImg.naturalWidth > 0, 8000);
-check('... it shows the picture whole, at its own 9:16 shape', !!promoImg && promoImg.naturalWidth > 0
-  && Math.abs(promoImg.getBoundingClientRect().height / promoImg.getBoundingClientRect().width - 16 / 9) < 0.02,
-  `${promoImg?.getBoundingClientRect().width} x ${promoImg?.getBoundingClientRect().height}`);
-check('... a tap opens the full-size picture in its own tab', promoPic?.getAttribute('href') === 'media/promo/new-assets.jpg' && promoPic.target === '_blank'
-  && promoPic.querySelector('.btn').textContent === 'See it big');
-check('... and the full-size picture is there', await fetch(promoPic?.href, { method: 'HEAD' }).then((r) => r.ok).catch(() => false));
+check('the cards say what they are', features.every((f) => f.querySelector('.kind').textContent.trim()));
 const pics = features.map((f) => f.querySelector('.pic')).filter(Boolean);
 const urls = pics.map((p) => win.getComputedStyle(p).backgroundImage.match(/url\("?([^")]+)/)?.[1]).filter(Boolean);
-const okPics = await Promise.all(urls.map((u) => fetch(u, { method: 'HEAD' }).then((r) => r.ok).catch(() => false)));
-check('every featured picture is there', urls.length === pics.length && okPics.every(Boolean), urls.filter((u, i) => !okPics[i]).join(', '));
+const okPics = await Promise.all(urls.map(there));
+check('every picture is there', urls.length === pics.length && okPics.every(Boolean), urls.filter((u, i) => !okPics[i]).join(', '));
 
-section('news and visuals have content');
-const news = [...doc.querySelectorAll('#news li')];
-check('News lists every entry from home.js', news.length === NEWS.length, `${news.length} of ${NEWS.length}`);
-check(`the first ${NEWS_SHOWN} are shown, the rest behind "Older news"`,
-  news.filter(shown).length === Math.min(NEWS_SHOWN, NEWS.length) && (NEWS.length <= NEWS_SHOWN || !!doc.getElementById('moreNews')));
+section('watch');
+const promo = doc.querySelector('#watchCards .feature.image'), videos = [...doc.querySelectorAll('#watchCards .feature.video')];
+const promoImg = promo?.querySelector('img');
+if (promoImg) promoImg.loading = 'eager';
+await until(() => promoImg?.complete && promoImg.naturalWidth > 0, 8000);
+{ const r = promoImg?.getBoundingClientRect(); check('the promo picture, whole at its own 9:16 shape', promoImg?.naturalWidth > 0 && Math.abs(r.height / r.width - 16 / 9) < 0.02, `${r?.width} x ${r?.height}`); }
+check('... a tap opens the full-size picture in its own tab', promo?.querySelector('.open').getAttribute('href') === 'media/promo/new-assets.jpg' && promo.querySelector('.open').target === '_blank' && main(promo).textContent === 'See it big' && await there(main(promo).href));
+const plans = videos.find((f) => nameOf(f) === 'Last Man Standing: what comes next');
+check('the demo video and the plans clip, which says "In the works"', videos.length === 2 && plans?.querySelector('.kind').textContent === 'In the works' && videos[0].querySelector('.kind').textContent === 'Demo video');
+check('they play muted in the card, a tap opens the file', videos.every((f) => f.querySelector('video').muted && /\.mp4$/.test(f.querySelector('.open').getAttribute('href'))));
+{ const ok = await Promise.all(videos.flatMap((f) => [f.querySelector('.open').href, f.querySelector('video').poster]).map(there)); check('every clip and its poster is there', ok.length === 4 && ok.every(Boolean)); }
+
+section('the face');
+const apk = find('Floating face for Android');
+check('the floating app to download, and the singer', /pointella\.apk$/.test(apk?.querySelector('.go a').getAttribute('href')) && opens(find('Sing along')) === 'tests/test-sing.html');
 const cards = [...doc.querySelectorAll('#cards .card')];
-check('Visuals has cards', cards.length > 0, `${cards.length}`);
-for (const c of cards) c.querySelector('img').loading = 'eager';
-const loaded = await until(() => cards.every((c) => c.querySelector('img').complete && c.querySelector('img').naturalWidth > 0), 8000);
-check('every Visuals card shows its picture', loaded,
-  cards.filter((c) => !c.querySelector('img').naturalWidth).map((c) => c.querySelector('b').textContent).join(', '));
+check('then the pages to play with the face', cards.length > 0, `${cards.length}`);
+{ const none = await picturesLoad(cards); check('each with its picture', !none, none); }
 
 section('no notes for authors');
 // The section intros, not a test's own about line (one is about tests.js).
@@ -113,23 +132,23 @@ const intros = [...doc.querySelectorAll('main > section > p')].map((p) => p.inne
 check('no section intro tells visitors to edit tests.js', intros.length > 0 && !/tests\.js|go at the top/.test(intros), intros);
 check('Tests says what Run does', /Run checks it out of sight/.test(doc.querySelector('#tests .sub').textContent));
 
-section('the tests are folded away');
-const fold = doc.getElementById('allTests');
-const rows = [...doc.querySelectorAll('#lists li')];
-check('on a first visit the test list is folded', fold && !fold.open && !rows.some(shown));
-check(`the fold says how many pages it holds`, new RegExp(`Show the ${TESTS.length} test pages`).test(fold.querySelector('summary').textContent), fold.querySelector('summary').textContent);
+section('the tests under subject tabs');
+const rows = [...doc.querySelectorAll('#lists li')], subjects = [...doc.querySelectorAll('#testTabs .pt-tab')];
+check('a tab for every subject, with an icon', subjects.map((b) => b.dataset.tab).join() === TABS.map((x) => x.id).join() && subjects.every((b) => b.querySelector('canvas.di')), subjects.map((b) => b.textContent).join());
+check('on a first visit no list is open', !rows.some(shown));
 check('Run all stays in sight', shown(doc.getElementById('runAll')));
-await tap(fold.querySelector('summary'), { win });
-await until(() => fold.open && /^Hide/.test(fold.querySelector('summary').textContent.trim()), 1000);
-check('a tap on it opens the list', fold.open && rows.some(shown));
-check('and it says Hide', /^Hide the \d+ test pages$/.test(fold.querySelector('summary').textContent.trim()));
-check('it is remembered for next time', localStorage.getItem('pointella-tests-open') === '1');
-const files = rows.map((r) => r.querySelector('a').dataset.open);
-check('every page is listed once', files.length === TESTS.length && new Set(files).size === files.length, `${files.length} rows`);
-const gameRows = [...doc.querySelectorAll('#lists h3')].find((h) => h.textContent === 'Games')?.nextElementSibling?.nextElementSibling;
-check('a Games group holds Last Man Standing and the dice', GROUPS[0].id === 'games' && !!gameRows
-  && ['tests/test-lms.html', 'tests/test-dice.html'].every((f) => gameRows.querySelector(`a[data-open="${f}"]`)));
-const long = rows.map((r) => r.querySelector('.about')).find((el) => el.textContent.length > 600);
+check('every page is listed once', rows.length === TESTS.length && new Set(rows.map((r) => r.querySelector('a').dataset.open)).size === rows.length, `${rows.length} rows`);
+const inTab = (id) => TESTS.filter((x) => GROUPS.find((g) => g.id === x.group).tab === id).map((x) => x.file).sort().join();
+for (const b of subjects) {
+  await tap(b, { win });
+  const got = rows.filter(shown).map((r) => r.querySelector('a').dataset.open).sort().join();
+  check(`tap ${b.textContent}: it is lit and only its pages show`, b.classList.contains('on') && subjects.filter((x) => x.classList.contains('on')).length === 1 && got === inTab(b.dataset.tab), `${got.split(',').length} of ${inTab(b.dataset.tab).split(',').length}`);
+}
+check('the open one is remembered for next time', localStorage.getItem('pointella-tests-tab') === TABS.at(-1).id);
+await tap(subjects.at(-1), { win });
+check('a tap on the open tab folds it', !rows.some(shown));
+await tap(subjects[0], { win });
+const long = rows.filter(shown).map((r) => r.querySelector('.about')).find((el) => el.textContent.length > 600);
 check('a long about shows two lines', !!long && long.getBoundingClientRect().height < 50, long && `${Math.round(long.getBoundingClientRect().height)} px`);
 await tap(long, { win });
 check('a tap on it shows the rest', long.getBoundingClientRect().height > 100, `${Math.round(long.getBoundingClientRect().height)} px`);
@@ -137,7 +156,7 @@ check('a tap on it shows the rest', long.getBoundingClientRect().height > 100, `
 section('names for the small symbols');
 for (const id of ['pageClose', 'pageAlone', 'handle']) {
   const el = doc.getElementById(id);
-  check(`${el?.textContent.trim()} (#${id}) has a name: "${el?.getAttribute('aria-label')}"`, !!el?.getAttribute('aria-label'));
+  check(`#${id} has a name: "${el?.getAttribute('aria-label')}"`, !!el?.getAttribute('aria-label'));
 }
 const runs = [...doc.querySelectorAll('#lists li button')];
 check('every Run button names its page', runs.length > 0 && runs.every((b) => /^Run .+/.test(b.getAttribute('aria-label') ?? '')),
@@ -148,6 +167,7 @@ const file = 'tests/test-runner.html';
 const title = TESTS.find((x) => x.file === file).title;
 const li = [...doc.querySelectorAll('#lists li')].find((r) => r.querySelector('a').dataset.open === file);
 const button = li.querySelector('button');
+await tap(subjects.find((b) => b.dataset.tab === 'core'), { win });
 li.scrollIntoView({ block: 'center' });
 check(`the row's button is "Run ${title}"`, button.getAttribute('aria-label') === `Run ${title}`);
 await tap(button, { win });
@@ -162,13 +182,13 @@ check('the row says "passed", in mint', state?.textContent === 'passed' && li.qu
 check('with the time it ran', /\d{1,2}:\d{2}/.test(li.querySelector('.result').textContent), li.querySelector('.result').textContent);
 check('the result is read out when it changes', li.querySelector('.result').getAttribute('aria-live') === 'polite');
 
-section('a tap on a featured card');
+section('a tap on a game card');
 // The dice table itself is not under test here and is heavy in a frame in a frame
 // (it took a headless browser down): load a blank page in its place for this tap.
 const srcProp = Object.getOwnPropertyDescriptor(win.HTMLIFrameElement.prototype, 'src');
 Object.defineProperty(win.HTMLIFrameElement.prototype, 'src', { configurable: true, get: srcProp.get,
   set(v) { srcProp.set.call(this, String(v).includes('dice.html') ? 'about:blank' : v); } });
-await tap(tower, { win });
+await tap(tower.querySelector('.open'), { win });
 const towerFrame = await until(() => doc.getElementById('page')?.dataset.file === 'games/dice.html?game=tw1' && doc.getElementById('page'), 3000);
 check('a tap on Tower opens that table inside the start page, named Pointella Tower', !!towerFrame && doc.getElementById('pageTitle').textContent === 'Pointella Tower',
   doc.getElementById('pageTitle').textContent);

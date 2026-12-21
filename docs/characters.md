@@ -35,8 +35,8 @@ dots, that blink, look round, talk and take moods. Page:
   hair's lock edges as soft gold lines. Short scraps of edge are dropped
   (choice: under 2 world units on the heroine), and her sculpted armour's
   zigzag edges are smoothed.
-- The page keeps the brand UI: night ground, pills, the face's blue on the
-  primary button, a mood dot on the Mood pill, the speech bubble for what
+- The page keeps the brand UI: night ground, tabs and keys with icons ([ui-patterns.md](ui-patterns.md), "A viewer page"), the face's blue on the
+  key that is on, the speech bubble for what
   she says.
 
 ## How it moves
@@ -189,8 +189,8 @@ into the app yet.
 
 `games/rigged.html` (a card on the start page, "Rigged characters"): the
 warrior and the green-haired man live in dots, Phex: "i assumed an engine
-sample showing the character". Pills for who and for the move (Idle, Look
-around, Swing), drag to turn, the wheel zooms. It builds the dots in the
+sample showing the character". A row of keys for who, tabs for the move (Idle, Look
+around, Swing), keys for the look, the tour and the sound, laid out as the viewer page of [ui-patterns.md](ui-patterns.md); drag to turn, the wheel zooms. It builds the dots in the
 browser when it opens: the high poly's dots coloured from the four views,
 highlight lines from the clean mesh, the face lines, all tied to the rigged
 model; then every frame poses the skeleton, moves the dots on the CPU
@@ -204,12 +204,12 @@ finishes". A load that fails says so in coral, with the reason. The face
 lines are laid by rays against only the triangles round the face (the
 warrior's 1M-face sculpt took 13 s for them before; the whole warrior now
 builds in about 3 s headless on Phex's PC). Choices made
-while building: about 30 000 dots for him, 26 000 for the mechanic and 70 000 for the warrior; dark suits get a small lift so they still read as dots; the character pills stay one row and scroll sideways
+while building: about 30 000 dots for him, 26 000 for the mechanic and 70 000 for the warrior; dark suits get a small lift so they still read as dots; the character keys stay one row and scroll sideways
 (`?n=` changes the density), the warrior's gold made richer, hair as strands
 on the whole head outside the face.
 
 **Play all** (Phex: "can we make a characer playthrough. one after the other
-in look around mode?"): a pill at the bottom, or `?tour=1`. Each character in
+in look around mode?"): a key at the bottom, or `?tour=1`. Each character in
 the list's order looks around for 9 seconds after it has loaded (`?tourSecs=`;
 the time is a choice made while building), its name big in Bungee over it,
 then the next, round and round. Tapping Play all again, a move or a name stops it.
@@ -220,7 +220,7 @@ words under its name, the mouth opening with the voice's loudness
 (src/chars/talk.js; the same face rig as the talking frame), a small nod. It
 stays until the line is said (at least the 9 seconds). Without a voice file
 or with `?voice=0` the mouth follows the words as they type. Sound is on from the start (Phex: "audio
-should be by default active. and add a button to turn it off"): a Sound pill
+should be by default active. and add a button to turn it off"): a Sound key
 turns it off and on (`?voice=0` starts it off). A browser lets sound begin only
 after a touch, so a tour opened by a link shows "Tap for sound"; the first tap
 anywhere says the current line again, aloud.
@@ -306,7 +306,7 @@ for moving parts?", the faces move with the dot face engine's own face rig
 
 The talking frame has **Textured** (the textured model, where there is one), **Highlights** (in Textured: its glowing highlight dots on or off; Phex: "just the highlight ones", never the full dot field over the texture; they sit on the body's sharp edges, none on the head; the textured look is drawn through a real camera, as in the scene, since the dots size themselves by their depth from it: through the bare view matrix they swelled into a white wash behind the model),
 **Close** (the face up close), the mood pills (tap a lit one again for each
-line's own mood) and the line being said under the frame. **Moving parts**
+line's own mood) and the line being said under the frame. **Parts**
 shows the jaw in coral, the shapes in amber, the head in sky. `?mood=`,
 `?close=1`, `?view=textured`.
 

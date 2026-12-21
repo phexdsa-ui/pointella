@@ -64,13 +64,13 @@ export const SHOTS = [
       w.document.getElementById('fight').click();
       for (let i = 0; i < 200 && !w.__ships.battle; i++) await new Promise((r) => setTimeout(r, 50));
     },
-    hide: '#bar, #fleet, #teams, #credit, #hp',
+    hide: '.vw-top, .vw-dock, #bar, #fleet, #hp',
     captions: [[0.3, 'Ship against ship, in bursts']],
   },
   {
     id: 'hero', len: 6, url: 'rigged.html?who=warrior&move=swing',
     ready: (w) => !!w.__rigged?.who && w.__rigged.frames > 0, failed: (w) => w.__rigged?.error,
-    hide: '#cast, #bar, #credit',
+    hide: '.vw-top, .vw-dock, #cast, #bar',
     captions: [[0.3, 'Heroes on a real skeleton']],
   },
   {
@@ -134,7 +134,7 @@ export const SHOTS = [
 const talking = (who, mood) => ({
   id: `talk-${who}`, len: 4.5, url: `talk.html?who=${who}&view=textured&talk=1&mood=${mood}&voice=0`, clock: false,
   ready: (w) => !!w.__talk?.ready && w.__talk.who === who && w.__talk.frames > 0, failed: (w) => w.__talk?.error,
-  hide: '#cast, #bar, #moods, #key',
+  hide: '.vw-top, .vw-dock, #key',
 });
 export const SHORT = [
   { id: 'title', len: 2.2, card: { kicker: 'a Pointella game', title: 'Last Man Standing', sub: '' } },
@@ -177,7 +177,7 @@ export function paradeShots(ships = SHIPS, cast = RIGGED) {
     out.push({
       id: `hero-${id}`, len: 2.5, url: `rigged.html?who=${id}&move=look`,
       ready: (w) => w.__rigged?.who === id && w.__rigged.frames > 0, failed: (w) => w.__rigged?.error,
-      hide: '#cast, #bar, #credit',
+      hide: '.vw-top, .vw-dock, #cast, #bar',
       captions: [[0.2, cast[id].title]],
     });
   }

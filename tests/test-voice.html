@@ -122,7 +122,7 @@ try {
   const s = () => frame.contentWindow.__scene, pill = () => d().getElementById('voice');
   frame.contentWindow.Element.prototype.requestFullscreen = function () { return Promise.reject(new Error('no fullscreen in a test')); };
   const vr = pill()?.getBoundingClientRect(), tr = d().getElementById('top').getBoundingClientRect();
-  check('a Voice disc in the top bar, lit (voices on), big enough to tap', pill() && s().voice.on && pill().classList.contains('primary') && pill().getAttribute('aria-pressed') === 'true' && vr.width >= 30 && Math.abs(vr.width - vr.height) < 2 && vr.top >= tr.top - 1 && vr.bottom <= tr.bottom + 1, vr && `${vr.width}x${vr.height}`);
+  check('a Voice key in the top bar, lit (voices on), big enough to tap', pill() && s().voice.on && pill().classList.contains('on') && pill().getAttribute('aria-pressed') === 'true' && vr.width >= 30 && Math.abs(vr.width - vr.height) < 2 && vr.top >= tr.top - 1 && vr.bottom <= tr.bottom + 1, vr && `${vr.width}x${vr.height}`);
   const S = s().scene;
   check('the scene\'s lines have their speakers\' voices (the page finds the renderer\'s files)', S.lines.every((L) => s().voice.has(S[L.side], L.text)), S.lines.filter((L) => !s().voice.has(S[L.side], L.text)).map((L) => L.text).join(' / '));
   await tap(d().getElementById('auto'));
@@ -156,14 +156,14 @@ try {
   await tap(log);
   check('a tap while it speaks: the line finishes at once and the voice stops', await until(() => !s().typing, 1000) && F.stops === stops + 1 && !s().saying, `stops ${stops} -> ${F.stops}`);
   await tap(pill());
-  check('tap Voice: muted, the pill dark', !s().voice.on && !pill().classList.contains('primary') && pill().getAttribute('aria-pressed') === 'false');
+  check('tap Voice: muted, the pill dark', !s().voice.on && !pill().classList.contains('on') && pill().getAttribute('aria-pressed') === 'false');
   const n = F.calls.length;
   await tap(log);
   await wait(300);
   check('muted: the next line types at its own pace, no voice', F.calls.length === n && !s().saying && s().shown > 0, `${s().shown} letters`);
   await until(() => !s().typing, 8000);
   await tap(pill());
-  check('tap Voice again: on, lit', s().voice.on && pill().classList.contains('primary'));
+  check('tap Voice again: on, lit', s().voice.on && pill().classList.contains('on'));
   await tap(log);
   check('the next line speaks again', await until(() => F.calls.length === n + 1, 3000));
   F.line.end = true; await until(() => !s().typing, 2000);
@@ -172,7 +172,7 @@ try {
 
   frame.src = '../games/scene.html?seed=5&left=warrior&right=mechanic&ships=3&look=dots&fs=0&voice=0';
   await until(() => frame.contentWindow.location.search.includes('voice=0') && (frame.contentWindow.__scene?.ready || frame.contentWindow.__scene?.error), 150000);
-  check('?voice=0: starts muted, the pill dark', !s().voice.on && !pill().classList.contains('primary'));
+  check('?voice=0: starts muted, the pill dark', !s().voice.on && !pill().classList.contains('on'));
 
   section('the talking frame, with touches');
   frame.src = '../games/talk.html?who=warrior&view=dots';
@@ -189,7 +189,7 @@ try {
   G.line.end = true;
   check('the voice ends, a pause, then the next line in his voice', await until(() => G.calls.length === 2, 4000) && G.calls[1].text === TALK_LINES[1]);
   await tap(d().getElementById('voice'));
-  check('tap Voice: muted, the voice stopped, the pill dark', !k().voice.on && G.line.stopped && !d().getElementById('voice').classList.contains('primary'));
+  check('tap Voice: muted, the voice stopped, the pill dark', !k().voice.on && G.line.stopped && !d().getElementById('voice').classList.contains('on'));
   await tap(d().getElementById('talk'));
   check('tap Talk off: quiet', !k().talking && !k().saying);
   errors = frameErrors(frame);
