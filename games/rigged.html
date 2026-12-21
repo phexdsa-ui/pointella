@@ -10,6 +10,7 @@
 <style>
 /* Rigged characters in dots: a whole model on a skeleton, moved by the engine (src/chars/skin.js). */
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text, Fredoka, system-ui, sans-serif); }
+#look[hidden] { display: none; } /* .pt-btn sets a display, which beats the hidden attribute */
 #sky { position: fixed; inset: 0; background: radial-gradient(120% 80% at 50% 30%, rgba(var(--tint-a, 120,60,200), .22), transparent 60%), radial-gradient(90% 60% at 50% 110%, rgba(var(--tint-b, 230,100,40), .2), transparent 70%), #04050b; }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
 canvas[hidden] { display: none; }

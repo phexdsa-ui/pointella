@@ -34,10 +34,10 @@ export async function loadShip(id, material, { step = async () => {}, len = 10 }
   await step(0.1, `Downloading the ${S.title}…`);
   const [model, lines] = await Promise.all([loadGlb(f.model), loadGlb(f.lines)]);
   await step(0.6, 'Drawing the highlights…');
-  const group = new THREE.Group(); group.add(model); model.rotation.y = Math.PI / 2; // the nose (the pointed end; Tripo's "front" was the tail) to +z
+  const group = new THREE.Group(); group.add(model); model.rotation.y = S.turn ?? Math.PI / 2; // the nose (the pointed end; Tripo's "front" was the tail) to +z
   const b0 = new THREE.Box3().setFromObject(group), s = len / Math.max(...b0.getSize(new THREE.Vector3()).toArray());
   group.scale.setScalar(s); group.position.copy(b0.getCenter(new THREE.Vector3()).multiplyScalar(-s)); group.updateMatrixWorld(true);
-  const lg = new THREE.Group(); lg.add(lines); lines.rotation.y = Math.PI / 2; lg.updateMatrixWorld(true);
+  const lg = new THREE.Group(); lg.add(lines); lines.rotation.y = S.turn ?? Math.PI / 2; lg.updateMatrixWorld(true);
   { const a = new THREE.Box3().setFromObject(lg), b = new THREE.Box3().setFromObject(group), k = b.getSize(new THREE.Vector3()).y / a.getSize(new THREE.Vector3()).y;
     lg.scale.setScalar(k); lg.position.copy(b.getCenter(new THREE.Vector3()).sub(a.getCenter(new THREE.Vector3()).multiplyScalar(k))); lg.updateMatrixWorld(true); }
   const E = edgeLines(lg, { angle: S.angle, minLen: S.minLen, smooth: 4, spacing: 0.035, line: () => [0.55, 0.85, 1.4] });

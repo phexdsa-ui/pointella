@@ -48,6 +48,7 @@ try {
     check('the progress showed its steps, from the download to the skeleton', ['Downloading', 'Placing the dots', 'highlight lines', 'face', 'skeleton', 'Ready'].every((w) => s().steps.some((x) => x.includes(w))), s().steps.join(' / '));
     check('the progress row filled and went away', s().progress === 1 && d().getElementById('load').hidden && (id === ids[0] || lit > 3), `${s().progress} ${lit}`);
     check(`${R.title}'s pill is lit`, d().querySelector(`#cast [data-who="${id}"]`).classList.contains('primary'));
+    { const lk = d().getElementById('look'); check(R.texture ? 'the Textured pill is there (it has a texture)' : 'no Textured pill: it has no texture (hidden for real, not only marked)', R.texture ? getComputedStyle(lk).display !== 'none' : getComputedStyle(lk).display === 'none'); }
     const f0 = s().frames;
     check('drawn frame after frame', await until(() => s().frames > f0 + 5, 20000));
     const rest = snap(), n = rest.length / 3, Y = []; for (let i = 0; i < n; i++) Y.push(rest[i * 3 + 1]);

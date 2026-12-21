@@ -40,7 +40,10 @@ try {
     const z0 = Math.min(...pts.map((p) => p[1])), z1 = Math.max(...pts.map((p) => p[1])), L = z1 - z0;
     const width = (keep) => { const xs = pts.filter((p) => keep(p[1])).map((p) => p[0]); return Math.max(...xs) - Math.min(...xs); };
     const front = width((z) => z > z1 - L * 0.15), back = width((z) => z < z0 + L * 0.15);
-    check(`${SHIPS[id].title}: the narrow, pointed end is at the front (+z), the wide end at the back`, front < back, `front ${front.toFixed(2)}, back ${back.toFixed(2)}`);
+    const kind = SHIPS[id].front ?? 'narrow', got = `front ${front.toFixed(2)}, back ${back.toFixed(2)}`;
+    if (kind === 'narrow') check(`${SHIPS[id].title}: the narrow, pointed end is at the front (+z), the wide end at the back`, front < back, got);
+    else if (kind === 'wide') check(`${SHIPS[id].title}: the wide head (jaw, prongs) is at the front (+z), the thin tail at the back`, front > back, got);
+    else check(`${SHIPS[id].title}: about as wide at both ends (within 10%): no pointed nose to check`, Math.abs(front / back - 1) < 0.1, got);
   }
 
   section('the page');

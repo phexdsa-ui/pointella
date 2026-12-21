@@ -28,7 +28,7 @@ import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
 import { createTalker } from '../src/chars/talk.js';
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
-const frame = document.getElementById('stage'), ids = Object.keys(RIGGED);
+const frame = document.getElementById('stage'), ids = Object.keys(RIGGED).filter((x) => !RIGGED[x].draftFace), drafts = Object.keys(RIGGED).filter((x) => RIGGED[x].draftFace);
 const w = () => frame.contentWindow, s = () => w().__talk, d = () => frame.contentDocument;
 const button = (sel) => d().querySelector(sel);
 
@@ -61,7 +61,8 @@ try {
   section('the page');
   frame.src = `../games/talk.html?who=${ids[0]}`;
   check(`${RIGGED[ids[0]].title} loads first`, await until(() => s()?.ready && s().who === ids[0], 120000), s()?.error ?? '');
-  check('a pill for every character in the list', [...d().querySelectorAll('#cast button')].map((b) => b.dataset.who).join('|') === ids.join('|'));
+  check('a pill for every character in the list whose face is measured', [...d().querySelectorAll('#cast button')].map((b) => b.dataset.who).join('|') === ids.join('|'));
+  check('no pill for the draft faces (their face lines are a first guess): ' + drafts.join(', '), drafts.every((x) => !d().querySelector(`#cast [data-who="${x}"]`)));
   check('the views and switches: Dots, Model, Textured, Highlights, Close, Moving parts, Talk', [...d().querySelectorAll('#bar button')].map((b) => b.textContent).join('|') === 'Dots|Model|Textured|Highlights|Close|Moving parts|Talk');
   check('a pill for each mood, the engine\'s expressions', [...d().querySelectorAll('#moods button')].map((b) => b.dataset.mood).join('|') === 'neutral|joy|sadness|anger|surprise|fear');
   check('it opens on the dots, still, as in the scene, each line\'s own mood', s().view === 'dots' && !s().talking && !s().parts && s().mood === null && button('[data-view="dots"]').classList.contains('primary'));
