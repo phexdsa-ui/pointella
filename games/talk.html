@@ -109,7 +109,7 @@ const uParts = { value: 0 };
 
 let c = null; // the character on show: buildRigged's result + view, model (plain, rigged), tex (textured, when asked)
 let t0 = performance.now(), last = performance.now();
-const talker = createTalker();
+const talker = state.talker = createTalker();
 // the character's own voice (docs/voices.md): sound from the first touch on; ?voice=0 starts muted
 const voice = state.voice = createVoice({ on: q.get('voice') !== '0' && !window.__clock });
 state.saying = null; state.saidLine = -1; state.waitVoice = 0;
@@ -120,7 +120,7 @@ $('voice').onclick = () => { voice.on = !voice.on; if (voice.on) voice.unlock();
 addEventListener('pointerdown', () => voice.unlock(), true);
 
 function plainModel(c) { // the rigged mesh, plain lit, with the face rig; Moving parts tints it
-  const W = meshWeights(c.mesh), g = c.mesh.geometry;
+  const g = c.mesh.geometry;
   const old = Array.isArray(c.mesh.material) ? c.mesh.material[0] : c.mesh.material;
   const m = new THREE.MeshLambertMaterial({ map: old?.map ?? null, color: old?.map ? 0xffffff : (old?.color ?? 0xc8b8a8) });
   m.onBeforeCompile = (sh) => { // the tint (the face rig's own patch runs first: its attributes are there)
@@ -134,7 +134,7 @@ if (uParts > 0.5) { vec3 base = vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.5, 0.2)))
   col = mix(col, vec3(${AMBER.join(',')}), clamp(vShape, 0.0, 1.0)); gl_FragColor.rgb = mix(col, vec3(${CORAL.join(',')}), clamp(vJaw, 0.0, 1.0)); }`);
   };
   c.mesh.material = m; c.mesh.frustumCulled = false;
-  const face = rigMesh(c.mesh, c.nose, c.marks, W.pos, m);
+  const face = rigMesh(c.mesh, c.nose, c.marks, meshWeights(c.mesh).pos, m), W = meshWeights(c.mesh); // read again: the rig cut the mesh at the lips
   g.setAttribute('aHead', new THREE.BufferAttribute(W.head, 1)); g.setAttribute('aShape', new THREE.BufferAttribute(shapeSize(face, 0.01), 1));
   let root = c.mesh; while (root.parent) root = root.parent;
   return { root, W, face };
@@ -248,7 +248,7 @@ function talkStep(now, dt) {
   const saying = state.at < text.length, mood = state.mood ?? moodOf(text);
   state.lineMood = mood;
   $('line').innerHTML = ''; const b = document.createElement('b'); b.textContent = PRESETS[mood].label + ' · '; $('line').append(b, text.slice(0, Math.floor(state.at)));
-  return talker.update(dt, { talking: saying, text, at: state.at, mood, level: saying && V ? V.level() : null });
+  return talker.update(dt, { talking: saying, text, at: state.at, mood, level: saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
 }
 
 // ---- drawing: idle sway; the face from the talk's parameters; state.hold = { t, params } holds all still (tests)
@@ -259,7 +259,7 @@ function draw(now) {
   const params = H ? { ...Object.fromEntries(KEYS.map((k) => [k, 0])), ...H.params } : talkStep(now, dt);
   state.params = params; state.jaw = params.jawOpen; state.frames++;
   const turns = MOVES.idle(t);
-  if (state.talking && !H) talkTurns(turns, t, params);
+  if (!H) talkTurns(turns, t, params, state.talking);
   poseBones(c.rest, turns);
   if (c.tex) poseBones(c.tex.rest, turns);
   const dpr = Math.min(devicePixelRatio || 1, 2), el = state.view === 'dots' ? $('dots') : $('model');
@@ -304,6 +304,7 @@ state.project = (dx, dy, dz) => {
   return [(o[0] / o[3] * 0.5 + 0.5) * src.width, (0.5 - o[1] / o[3] * 0.5) * src.height];
 };
 state.setView = setView; state.loadTextured = loadTextured;
+Object.defineProperty(state, 'texView', { get: () => c?.tex?.view ?? null }); // tests: the textured look's own camera
 
 setView(state.view === 'textured' ? 'dots' : state.view); setParts(state.parts); setTalk(state.talking); setMood(state.mood);
 const first = q.get('who') in RIGGED && !RIGGED[q.get('who')].draftFace ? q.get('who') : Object.keys(RIGGED).find((x) => !RIGGED[x].draftFace), wantTex = q.get('view') === 'textured';

@@ -1976,7 +1976,7 @@ let opening = null, galOpenFn = null, galCloseFn = null;
 function openingOf() {
   if (opening) return opening;
   // the cast's real voices (docs/voices.md); ?voice=0 or the promo's held clock: silent
-  const voice = createVoice({ base: '../', on: q.get('voice') !== '0' && !window.__clock });
+  const voice = createVoice({ base: '../', shapes: false, on: q.get('voice') !== '0' && !window.__clock });
   opening = createOpening({ before: $('hud'), view: () => view, game: () => g, me: () => ME, slowFps: TEST ? 0 : undefined, voice,
     gesture: () => enterFull(),   // Phex: "has to enter full screen mode first": the tap that begins it goes full screen
     galaxy: galView ? { gv: galView, open: () => galOpenFn?.(), close: () => galCloseFn?.(), get home() { return galHere >= 0 ? galHere : galView.home; }, name: (id) => galaxy?.systems[id]?.name ?? '' } : null,

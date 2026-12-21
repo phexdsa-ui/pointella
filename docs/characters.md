@@ -287,16 +287,22 @@ for moving parts?", the faces move with the dot face engine's own face rig
 
 `src/chars/talk.js` (`createTalker`), shared with the scene, drives them:
 
-- **The sounds**: each letter as it is typed gives the mouth a shape (open
+- **The sounds**: with a recorded voice, the shape of each sound at the moment it is said
+  ([voices.md](voices.md#mouth-shapes)); else each letter as it is typed gives the mouth a shape (open
   vowels, round o/u/w, closed m/b/p, f/v on the lip, wide s/e/i), blended by
   a spring (small steps, so a slow frame cannot fly it open: a check for that).
 - **The emotions** (Phex: "give them emotions during the talk"): each line
   has a mood, the engine's expressions (`src/plugins/presets.js`: neutral,
   joy, sadness, anger, surprise, fear), given by the line or guessed from
   its words (`moodOf`). The one talking shows it strongly, the one listening
-  a little; it blends in over half a second.
+  a little; it blends in over half a second. Pressed lips (anger) press only
+  in the pauses, so an angry voice still opens its mouth, and m, b, p shut the lips in every mood.
+- **The eyes and the head** (`LIFE`): the lids widen (surprise, fear), narrow (anger, joy) or hang
+  (sadness); everyone blinks and looks aside now and then, talking or not, as often as the mood has it (fear blinks a lot and its look
+  darts, anger stares); the head is held by the mood (a sad one hangs, a surprised one lifts) and
+  stirs. A stressed word lifts the brows (anger: draws them together) and nods the head.
 - **The voice** ([voices.md](voices.md)): with a real voice (`level`, its loudness) the words type as it says them, the jaw opens with the loudness and the mouth rests in its pauses; without one, the letters alone move it.
-- A small nod (`talkTurns`, 0.03 rad).
+- The head's turns and a small nod: `talkTurns`.
 
 The talking frame has **Textured** (the textured model, where there is one), **Highlights** (in Textured: its glowing highlight dots on or off; Phex: "just the highlight ones", never the full dot field over the texture; they sit on the body's sharp edges, none on the head; the textured look is drawn through a real camera, as in the scene, since the dots size themselves by their depth from it: through the bare view matrix they swelled into a white wash behind the model),
 **Close** (the face up close), the mood pills (tap a lit one again for each
@@ -304,18 +310,27 @@ line's own mood) and the line being said under the frame. **Moving parts**
 shows the jaw in coral, the shapes in amber, the head in sky. `?mood=`,
 `?close=1`, `?view=textured`.
 
-Where the lips part on a mesh, every triangle with one corner above the
-mouth's seam and one below is the gap, and all of it is drawn dark
-(`FACE.dark`). Before, only the middle of those triangles went dark, so the
-lips' texture stretched across the opening: a torn red slit on Phex's
-close-up of the mechanic.
+**The lips and the mouth's inside** (`cutSeam`): when it loads, a model's mesh is cut along the line
+where its lips meet (`seamLine` in the marks), so the mouth opens with clean lips. The strip
+between them is dark (`FACE.dark`) with the upper teeth painted under the upper lip (`FACE.teeth`). Before,
+the triangles across the line were only coloured dark, which left a ragged edge (and before that the
+lips' texture stretched across the opening: a torn red slit on Phex's close-up of the mechanic).
+
+**The lids** (`lids`, `LIDS`): the models' eyes are painted on one skin, with no lid to lower. To shut
+an eye the skin over it is drawn down to the lower lid and the eye pressed flat behind the line; wide,
+narrow and the look to the side bend the same patch. Each eye's corners and lids are marks (`eyes`),
+from the face lines for the dots and measured for the textured models.
+
+**Memory**: the shapes are kept for every point of a mesh, so a textured model's face is a mesh of its
+own (`splitFace`), a small part of the body's points, on the same skeleton.
 
 The first bug (PR 341): the box of jaw weights moved the neck, the collar
 and the chest, and the lips stayed shut. The second: the textured models'
 lips never opened and the chin stretched into streaks.
 
 Choices made while building, for Phex to confirm: the jaw's turn (0.3 rad),
-the shapes' strength (`FACE.gain` 1.6), the sounds table, the mood words, the
+the shapes' strength (`FACE.gain` 1.6, the brows' `browGain` 0.75), the sounds tables (`VISEMES`, `SOUND`), the teeth,
+how the eyes and the head live in each mood (`LIFE`), the mood words, the
 moods' strengths (`TALK.moodTalk` 0.85, `moodListen` 0.45), the textured
 models' marks.
 

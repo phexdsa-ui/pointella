@@ -67,7 +67,7 @@ const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, 
 const state = window.__rigged = { look: q.get('look') === 'dots' ? 'dots' : 'textured', textured: false, who: null, steps: [], progress: 0, error: null, move: q.get('move') in MOVES ? q.get('move') : 'idle', count: 0, frames: 0, view: null, tour: false, tourShown: 0, loading: false, shownAt: 0 };
 const TOUR_SECS = +(q.get('tourSecs') || 9); // how long each character looks around in Play all (a choice)
 // In Play all each character says a line in its own voice (src/chars/voice.js, docs/voices.md), the
-// mouth with the voice's loudness (src/chars/talk.js); the lines go round the list, one each.
+// mouth in the shapes of its sounds, the face in the line's mood (src/chars/talk.js); the lines go round the list, one each.
 const talker = createTalker(), TYPE = 16; // letters a second when there is no voice file (a choice)
 const voice = createVoice({ on: q.get('voice') !== '0' });
 // Sound is on from the start; a browser lets it begin only after a touch, so a tour opened by a link
@@ -176,11 +176,12 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
     if (text) state.at = V ? (V.done() ? text.length : Math.min(text.length - 1, V.said() * text.length)) : Math.min(text.length, secs * TYPE);
     const saying = !!text && state.at < text.length;
     if (text) $('say').textContent = text.slice(0, Math.floor(state.at));
-    params = talker.update(dt, { talking: saying, text: text ?? '', at: state.at, mood: text ? moodOf(text) : 'neutral', level: saying && V ? V.level() : null });
+    params = talker.update(dt, { talking: saying, text: text ?? '', at: state.at, mood: text ? moodOf(text) : 'neutral', level: saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
+    state.params = params;
     state.jaw = params.jawOpen;
   }
   const turns = MOVES[state.move](t);
-  if (params && state.line) talkTurns(turns, t, params);
+  if (params) talkTurns(turns, t, params, !!state.line);
   poseBones(cur.rest, turns);
   if (cur.model) { // textured: the skinned model moves on the GPU, the highlights on the CPU
     cur.update(); if (params) cur.face.set(params);
