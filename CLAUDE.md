@@ -101,6 +101,10 @@ tabs and in text, no emoji; resources in any text show icon + colour.
   quiet check, update bubble, update in the app, and it opens again by itself
   after the install. A new APK builds on `android/shell` and `SelfUpdate`;
   `RestartAfterUpdateTest` fails when an app has no restart.
+- A new or changed line a character says (the scene's talk, `TALK_LINES`, the opening's chat): give
+  it a mood in `LINE_MOODS` (`src/chars/voices/moods.js`) and run `node src/chars/voices/render.mjs` so it
+  has its voices ([docs/voices.md](docs/voices.md));
+  `tests/test-voice.html` fails until it does.
 - Pages load `test-errors.js` as a plain script first, so errors show on a
   phone without a console.
 - A page that plays in the promo (`games/promo/shots.js`) loads

@@ -22,7 +22,9 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 @media (orientation: portrait) { #turn { display: inline-flex; } } /* an upright phone: the scene is a strip, a hint to turn it */
 #top { position: absolute; top: 3cqh; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 10px; z-index: 3; }
 #top .pt-tag { margin-right: 4px; }
-#top #full { width: clamp(30px, 10cqh, 44px); padding: 0; display: grid; place-items: center; }
+#top #full, #top #voice { flex: none; width: clamp(30px, 10cqh, 44px); padding: 0; display: grid; place-items: center; }
+#voice i { width: 18px; height: 12px; background-image: radial-gradient(circle, currentColor 1.6px, transparent 2.1px), radial-gradient(circle, currentColor 2.3px, transparent 2.8px), radial-gradient(circle, currentColor 3px, transparent 3.5px); background-size: 6px 12px; background-repeat: no-repeat; background-position: 0 50%, 50% 50%, 100% 50%; } /* three growing dots: a voice */
+#voice:not(.primary) i { opacity: .45; }
 #full i { width: 16px; height: 16px; background-image: radial-gradient(circle, currentColor 2px, transparent 2.6px), radial-gradient(circle, currentColor 2px, transparent 2.6px), radial-gradient(circle, currentColor 2px, transparent 2.6px), radial-gradient(circle, currentColor 2px, transparent 2.6px); background-size: 6px 6px; background-repeat: no-repeat; background-position: 0 0, 100% 0, 0 100%, 100% 100%; } /* four corner dots: full screen */
 #top .pt-btn { height: clamp(30px, 10cqh, 44px); padding: 0 clamp(8px, 2.2cqw, 22px); font-size: clamp(12px, 4cqh, 16px); white-space: nowrap; }
 #top .pt-tag { white-space: nowrap; font-size: clamp(10px, 3.2cqh, 13px); }
@@ -78,6 +80,7 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
   <button id="boss" class="pt-btn" aria-pressed="false">Boss fight</button>
   <button id="core" class="pt-btn" aria-pressed="false">Core boss</button>
   <button id="story" class="pt-btn" aria-pressed="false">Story</button>
+  <button id="voice" class="pt-btn primary" aria-pressed="true" aria-label="Voice" title="Voice"><i></i></button>
   <button id="auto" class="pt-btn primary" aria-pressed="true">Auto</button>
   <button id="full" class="pt-btn" aria-pressed="false" aria-label="Full screen" title="Full screen"><i></i></button>
 </div>
@@ -107,6 +110,7 @@ import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
 import { STILL } from '../src/chars/render.js';
 import { createView } from '../src/chars/character.js';
 import { createTalker, talkTurns, moodOf } from '../src/chars/talk.js';
+import { createVoice } from '../src/chars/voice.js';
 import { dotsMaterial, loadShip, teamShip } from '../src/ships/load-ship.js';
 import { SHIP_TEAMS } from '../src/ships/ships.js';
 import { createVault } from '../src/story/vault.js';
@@ -350,6 +354,26 @@ function frameOf(side) {
 }
 const frames = { left: frameOf('left'), right: frameOf('right') };
 
+// ---- the voices (docs/voices.md): each line said in its speaker's own voice, the words typed as it
+// says them; sound starts on the first touch (a browser's rule), until then the lines type without it.
+// ?voice=0 starts muted; the promo's held clock (src/promo/clock.js) plays without sound.
+const voice = state.voice = createVoice({ on: q.get('voice') !== '0' && !window.__clock });
+state.saying = null; // the line being said aloud now (voice.js), or null
+const showVoice = () => { $('voice').classList.toggle('primary', voice.on); $('voice').setAttribute('aria-pressed', voice.on); $('voice').title = $('voice').ariaLabel = voice.on ? 'Voice on' : 'Voice off'; };
+showVoice();
+$('voice').onclick = (e) => { e.stopPropagation(); voice.on = !voice.on; if (!voice.on) { voice.stop(); state.saying = null; } else voice.unlock(); showVoice(); };
+addEventListener('pointerdown', () => voice.unlock(), true);
+function say(L) { // the line aloud, if its speaker has it; the typing waits for it a moment (VOICE_WAIT)
+  state.saying = null; voice.stop();
+  if (!voice.on || !voice.has(state.scene[L.side], L.text)) { state.waitVoice = 0; return; }
+  state.waitVoice = performance.now() + VOICE_WAIT;
+  voice.play(state.scene[L.side], L.text).then((v) => {
+    if (state.scene?.lines[state.line] === L && state.typing) { state.saying = v; typedAt = performance.now() - state.shown / TYPE * 1000; } else v?.stop();
+    state.waitVoice = 0;
+  });
+}
+const VOICE_WAIT = 400; // ms the words wait for the voice to load before typing without it
+
 // ---- the talk
 let typedAt = 0, nextAt = Infinity, playT0 = performance.now();
 let lineEl = null; // the newest line in the log
@@ -367,10 +391,11 @@ function showLine(i) {
   if (follow) log.scrollTop = log.scrollHeight;
   for (const s of ['left', 'right']) $(s).classList.toggle('talking', s === L.side);
   for (const s of ['left', 'right']) if (state.people[s]) state.people[s].jawMax = 0;
+  say(L);
 }
 function next() { // a tap: finish the line, or the next one
   if (!state.ready) return;
-  if (state.typing) { state.shown = state.scene.lines[state.line].text.length; return; }
+  if (state.typing) { state.shown = state.scene.lines[state.line].text.length; voice.stop(); state.saying = null; return; }
   if (state.scene.mode === 'story') return; // a story's lines come at their moments
   showLine(state.line + 1);
 }
@@ -400,7 +425,7 @@ setMode(state.mode);
 // ---- a scene: load what it needs (kept when already there), then play it
 let playing = 0, lastOpts = {};
 async function play(opts) {
-  const my = ++playing; lastOpts = opts;
+  const my = ++playing; lastOpts = opts; voice.stop(); state.saying = null;
   const S = makeScene({ cast: CAST, ships: Object.keys(SHIPS), mode: state.mode, bosses: MONSTER_IDS.map((id) => ({ id, name: MONSTERS[id].name })), teams: SHIP_TEAMS.map((t) => t.id), fleet: FLEET, ...opts });
   Object.assign(state, { scene: S, ready: false, error: null, steps: [], line: -1, typing: false, jawByLine: [] });
   $('load').hidden = false; $('msg').classList.remove('bad'); $('log').replaceChildren(); lineEl = null;
@@ -474,10 +499,13 @@ addEventListener('resize', size); new ResizeObserver(size).observe($('stage')); 
   const L = state.scene.lines[state.line] ?? { side: null, text: '' };
   if (state.scene.mode === 'story') { const nx = state.scene.lines[state.line + 1]; if (!state.typing && nx && state.story && state.story.t >= nx.at) showLine(state.line + 1); }
   if (state.typing) {
-    state.shown = Math.max(state.shown, Math.min(L.text.length, Math.floor((now - typedAt) / 1000 * TYPE)));
+    const V = state.saying;
+    if (V) state.shown = Math.max(state.shown, V.done() ? L.text.length : Math.min(L.text.length - 1, Math.floor(V.said() * L.text.length))); // as the voice says it
+    else if (now < state.waitVoice) typedAt = now; // the voice is loading
+    else state.shown = Math.max(state.shown, Math.min(L.text.length, Math.floor((now - typedAt) / 1000 * TYPE)));
     const text = lineEl.querySelector('.text'), log = $('log'), follow = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
     text.textContent = L.text.slice(0, state.shown);
-    if (state.shown >= L.text.length) { state.typing = false; text.classList.remove('typing'); nextAt = now + 1800; }
+    if (state.shown >= L.text.length) { state.typing = false; state.saying = null; text.classList.remove('typing'); nextAt = now + 1800; }
     if (follow) log.scrollTop = log.scrollHeight;
   } else if (state.auto && now > nextAt && state.scene.mode !== 'story') showLine(state.line + 1);
   // the people: an idle sway, the one talking nods a little and moves the jaw
@@ -485,13 +513,13 @@ addEventListener('resize', size); new ResizeObserver(size).observe($('stage')); 
   for (const side of ['left', 'right']) {
     const c = people[side], F = frames[side]; if (!c) continue;
     const line = state.scene.lines[state.line], talking = side === line?.side && state.typing; // the line now (it may have changed this frame)
-    // the face: the engine's face rig with the talk's parameters, the sounds of the letter typed now and the line's
+    // the face: the engine's face rig with the talk's parameters, the shapes of the sounds the voice says (or of the letter typed now) and the line's
     // mood, the one listening showing a little of it (src/chars/talk.js, face-rig.js; games/talk.html shows them)
-    const params = (talkers[side] ??= createTalker()).update(dt, { talking, text: line?.text ?? '', at: state.shown, mood: line ? line.mood ?? moodOf(line.text) : 'neutral', listening: !talking && state.typing });
+    const params = (talkers[side] ??= createTalker({ seed: side === 'left' ? 1 : 2 })).update(dt, { talking, text: line?.text ?? '', at: state.shown, mood: line ? line.mood ?? moodOf(line.text) : 'neutral', listening: !talking && state.typing, level: talking && state.saying ? state.saying.level() : null, mouth: talking && state.saying ? state.saying.mouth?.() : null });
     const turns = MOVES.idle(t + (side === 'left' ? 0 : 2.3));
-    if (talking) talkTurns(turns, t, params);
+    talkTurns(turns, t, params, talking);
     poseBones(c.rest, turns);
-    const jaw = params.jawOpen;
+    const jaw = params.jawOpen; (state.jawNow ??= {})[side] = jaw;
     const box = F.el.getBoundingClientRect(), w = Math.round(box.width * dpr), h = Math.round(box.height * dpr);
     if (c.model) { // textured: the skinned model moves on the graphics chip, the highlights on the CPU (as games/rigged.html)
       c.update(); c.view.update(w, h);

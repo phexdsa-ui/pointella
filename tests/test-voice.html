@@ -1,0 +1,200 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: voices test</title>
+<!--
+  The characters' real voices (docs/voices.md; src/chars/voice.js, src/chars/voices/): every line they can say
+  (src/chars/voices/lines.js) spoken once by Qwen3-TTS in each character's own voice and the line's mood (one acted take a
+  mood, Phex: "3") and kept as a small file.
+  Phex: "real voices. are there free ones?". Checks: the line keys, the loudness and how much is said; every rigged
+  character has a voice of its own, every line a file for each, and the files are there and are speech; the talker
+  opens the jaw with the voice's loudness and rests in its pauses; then the story scene (games/scene.html) and the
+  talking frame (games/talk.html) with simulated touches and a stand-in player (a made-up touch may not start sound
+  in a browser): each line is said by its speaker, the words type as the voice says them, the mouth follows its
+  loudness, a tap finishes the line and stops the voice, the Voice disc mutes and unmutes, ?voice=0 starts muted.
+  Needs three.js from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; margin-top: 380px; font: 11px monospace; white-space: pre-wrap; }
+  /* the page under test stays on screen (offscreen frames stop drawing) */
+  #stage { position: fixed; top: 8px; left: 8px; width: 640px; height: 360px; border: 1px solid #345; background: #000; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="page under test"></iframe>
+<script type="module">
+import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
+import { VOICES, FPS, QUIET, lineKey, hasVoice, voiceUrl, envelopeOf, spokenOf } from '../src/chars/voice.js';
+import { VOICED } from '../src/chars/voices/index.js';
+import { spokenLines } from '../src/chars/voices/lines.js';
+import { createTalker, TALK_LINES, moodOf } from '../src/chars/talk.js';
+const MOODS = ['neutral', 'joy', 'sadness', 'anger', 'surprise', 'fear'];
+import { RIGGED } from '../src/chars/cast/rigged.js';
+import { MONSTERS, MONSTER_IDS } from '../games/lms/rules.js';
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const frame = document.getElementById('stage');
+const d = () => frame.contentDocument;
+
+// how much of a line is said when its first open vowel after the middle is on show
+const vowel = (text) => { let i = Math.floor(text.length / 2); while (i < text.length - 1 && !/[aeo]/i.test(text[i])) i++; return (i + 0.5) / text.length; };
+// a stand-in for the voice player: the test sets its time, loudness and how much is said
+function fake(V) {
+  const F = { calls: [], stops: 0, line: null };
+  V.has = () => true;
+  V.play = async (id, text) => {
+    V.stop(); if (!V.on) return null;
+    F.calls.push({ id, text });
+    const L = F.line = { id, text, dur: 2, t: 0, lvl: 0.6, part: 0, end: false, stopped: false,
+      now: () => L.t, level: () => L.lvl, said: () => L.part, done: () => L.end, stop: () => { if (!L.stopped) { L.stopped = true; F.stops++; } } };
+    return L;
+  };
+  V.stop = () => { F.line?.stop(); };
+  return F;
+}
+
+try {
+  section('keys, loudness, how much is said');
+  check('a line\'s key: FNV-1a of its words, as the renderer names its file', lineKey('Hold the line.') === '1fe23677' && lineKey('  Hold the line. ') === '1fe23677' && lineKey('Hold the line!') !== '1fe23677', lineKey('Hold the line.'));
+  check('its file: src/chars/voices/<character>/<key>.ogg', voiceUrl('captain', 'Hold the line.') === '../src/chars/voices/captain/1fe23677.ogg');
+  const rate = 24000, sig = new Float32Array(rate * 2); // 0.5 s quiet, 0.5 s tone, 0.4 s quiet, 0.6 s tone
+  for (let i = 0; i < sig.length; i++) { const s = i / rate; if ((s >= 0.5 && s < 1) || s >= 1.4) sig[i] = 0.5 * Math.sin(2 * Math.PI * 180 * s); }
+  const env = envelopeOf(sig, rate), at = (s) => env[Math.floor(s * FPS)];
+  check(`the loudness: ${FPS} steps a second`, env.length === 2 * FPS, env.length);
+  check('quiet where it is quiet, loud (up to 1) where it speaks', at(0.2) < QUIET && at(1.2) < QUIET && at(0.75) > 0.9 && at(1.7) > 0.9 && Math.max(...env) <= 1, `${at(0.2).toFixed(2)} ${at(0.75).toFixed(2)} ${at(1.2).toFixed(2)}`);
+  const sp = spokenOf(env), sa = (s) => sp[Math.floor(s * FPS)];
+  check('how much is said: 0 before, 1 at the end, never back', sa(0.3) === 0 && sp[sp.length - 1] === 1 && sp.every((v, i) => !i || v >= sp[i - 1]));
+  check('the pause adds nothing (the words wait in it), the speech adds as it goes', Math.abs(sa(1.05) - sa(1.35)) < 0.01 && Math.abs(sa(1.05) - 0.5 / 1.1) < 0.05, `${sa(1.05).toFixed(2)} ${sa(1.35).toFixed(2)}`);
+
+  section('a voice for everyone, a file for every line');
+  const lines = spokenLines({ bosses: MONSTER_IDS.map((id) => MONSTERS[id].name) });
+  const ids = Object.keys(RIGGED);
+  check('every rigged character has a voice (src/chars/voice.js VOICES)', ids.every((id) => VOICES[id]), ids.filter((id) => !VOICES[id]).join(', '));
+  const kinds = Object.values(VOICES).map((v) => v.desc);
+  check('each one its own (no two described alike)', new Set(kinds).size === kinds.length && kinds.every((d) => d.length > 40));
+  check('Bärchen deep and growly (Phex: "got no deep bearish voice")', /deep/i.test(VOICES['polar-bear'].desc) && /growl/i.test(VOICES['polar-bear'].desc));
+  { // one acted take a mood a character, kept so new lines sound the same
+    const bad = [];
+    await Promise.all(Object.keys(VOICES).flatMap((id) => MOODS.map(async (m) => { const r = await fetch(`../src/chars/voices/${id}/takes/${m}.ogg`, { method: 'HEAD' }).catch(() => null); if (!r?.ok) bad.push(`${id}/${m}`); })));
+    check(`a take for each of the ${MOODS.length} moods, for every character`, !bad.length, bad.join(' '));
+  }
+  check('the lines\' moods given by hand, numbers and boss names too', moodOf('Make us.') === 'anger' && moodOf('5 ships against that? Bold.') === 'joy' && moodOf('The Kraken is awake. All ships, form up on me.') === 'anger' && moodOf('We lost a frigate!') === 'sadness' && moodOf('There they are. Hold the line.') === 'neutral');
+  check('every mood has lines (the voices act)', MOODS.every((m) => lines.some((x) => moodOf(x) === m)), MOODS.map((m) => `${m} ${lines.filter((x) => moodOf(x) === m).length}`).join(', '));
+  check('Bärchen\'s voice ready', VOICES['polar-bear']?.name === 'Bärchen');
+  check('the lines: every scene\'s talk with its ship counts and bosses, the talking frame\'s', lines.length > 100 && TALK_LINES.every((x) => lines.includes(x)) && lines.some((x) => x.includes(MONSTERS[MONSTER_IDS[0]].name)) && !lines.some((x) => /[{}]/.test(x)), lines.length);
+  for (const id of Object.keys(VOICES)) {
+    const miss = lines.filter((x) => !hasVoice(id, x)), extra = (VOICED[id] ?? '').split(' ').filter((k) => k && !lines.some((x) => lineKey(x) === k));
+    check(`${VOICES[id].name} (${id}): a file for each of the ${lines.length} lines, none left over`, !miss.length && !extra.length, `${miss.length} missing (${miss.slice(0, 2).join(' / ')}), ${extra.length} left over`);
+  }
+  { // the files are there (all of them, a few at once)
+    const urls = Object.keys(VOICES).flatMap((id) => lines.map((x) => voiceUrl(id, x)));
+    const bad = []; let i = 0;
+    await Promise.all(Array.from({ length: 12 }, async () => { while (i < urls.length) { const u = urls[i++]; const r = await fetch(u, { method: 'HEAD' }).catch(() => null); if (!r?.ok) bad.push(u); } }));
+    check(`all ${urls.length} files are there`, !bad.length, bad.slice(0, 3).join(' '));
+  }
+  { // they are speech: one short and one long line a character, decoded
+    const ctx = new OfflineAudioContext(1, 24000, 24000);
+    const short = 'Make us.', long = 'No colours. Their rings are lit, though, so they are ready for a fight.';
+    for (const id of Object.keys(VOICES)) {
+      try {
+        const get = async (x) => ctx.decodeAudioData(await (await fetch(voiceUrl(id, x))).arrayBuffer());
+        const a = await get(short), b = await get(long), e = envelopeOf(b.getChannelData(0), b.sampleRate), sp2 = spokenOf(e);
+        const lps = long.length / b.duration, edge = Math.max(e[0], e[e.length - 1]);
+        check(`${VOICES[id].name}: speech, at a talking pace, quiet at both ends, with pauses`, a.duration > 0.3 && a.duration < b.duration && lps > 8 && lps < 30 && edge < QUIET && e.some((v) => v < QUIET) && sp2[Math.floor(e.length / 2)] > 0.2,
+          `"${short}" ${a.duration.toFixed(2)} s, long ${b.duration.toFixed(2)} s (${lps.toFixed(1)} letters/s), ends ${edge.toFixed(2)}`);
+      } catch (err) { check(`${VOICES[id].name}: its files decode`, false, err.message); }
+    }
+  }
+
+  section('the mouth follows the voice');
+  {
+    const jaw = (level, n = 30) => { const tk = createTalker(); let p; for (let i = 0; i < n; i++) p = tk.update(1 / 60, { talking: true, text: 'aaaa', at: 1, level }); return p.jawOpen; };
+    const loud = jaw(1), soft = jaw(0.3), pause = jaw(0), none = jaw(null);
+    check('a loud "a" opens the jaw wider than a soft one', loud > soft + 0.15 && soft > 0.1, `${loud.toFixed(2)} vs ${soft.toFixed(2)}`);
+    check('in a pause the mouth rests, though a letter is on show', pause < 0.05, pause.toFixed(3));
+    check('without a voice, the letters alone move it (as before)', none > 0.4, none.toFixed(2));
+  }
+
+  section('the story scene, with touches');
+  frame.src = '../games/scene.html?seed=5&left=warrior&right=mechanic&ships=3&look=dots&fs=0';
+  check('the scene loads', await until(() => frame.contentWindow.__scene?.ready || frame.contentWindow.__scene?.error, 150000), frame.contentWindow.__scene?.error);
+  const s = () => frame.contentWindow.__scene, pill = () => d().getElementById('voice');
+  frame.contentWindow.Element.prototype.requestFullscreen = function () { return Promise.reject(new Error('no fullscreen in a test')); };
+  const vr = pill()?.getBoundingClientRect(), tr = d().getElementById('top').getBoundingClientRect();
+  check('a Voice disc in the top bar, lit (voices on), big enough to tap', pill() && s().voice.on && pill().classList.contains('primary') && pill().getAttribute('aria-pressed') === 'true' && vr.width >= 30 && Math.abs(vr.width - vr.height) < 2 && vr.top >= tr.top - 1 && vr.bottom <= tr.bottom + 1, vr && `${vr.width}x${vr.height}`);
+  const S = s().scene;
+  check('the scene\'s lines have their speakers\' voices (the page finds the renderer\'s files)', S.lines.every((L) => s().voice.has(S[L.side], L.text)), S.lines.filter((L) => !s().voice.has(S[L.side], L.text)).map((L) => L.text).join(' / '));
+  await tap(d().getElementById('auto'));
+  check('Auto off', !s().auto);
+  const F = fake(s().voice);
+  const log = d().getElementById('log');
+  if (s().typing) await tap(log); // finish the line on show
+  await until(() => !s().typing, 5000);
+  const before = s().line;
+  await tap(log);
+  check('tap: the next line, said aloud by its speaker', await until(() => F.calls.length === 1 && s().saying === F.line, 3000) && s().line === before + 1 && F.calls[0].id === S[S.lines[s().line].side] && F.calls[0].text === S.lines[s().line].text, JSON.stringify(F.calls[0] ?? {}));
+  const text = S.lines[s().line].text;
+  await wait(400);
+  check('the words wait for the voice (nothing said yet, nothing typed)', s().typing && s().shown === 0, s().shown);
+  F.line.part = 0.5; await wait(150);
+  check('half said: half typed', Math.abs(s().shown - Math.floor(text.length / 2)) <= 1, `${s().shown} of ${text.length}`);
+  F.line.part = vowel(text); F.line.lvl = 1; await wait(250);
+  const side = S.lines[s().line].side;
+  const jawLoud = s().jawNow?.[side];
+  F.line.lvl = 0; await wait(250);
+  const jawQuiet = s().jawNow?.[side];
+  check('the mouth follows its loudness: open when loud, resting in a pause', jawLoud > 0.15 && jawQuiet < 0.05, `${jawLoud?.toFixed(2)} -> ${jawQuiet?.toFixed(2)}`);
+  F.line.part = 0.99; await wait(150);
+  check('the line is not done while the voice still speaks', s().typing && s().shown < text.length, `${s().shown} of ${text.length}`);
+  F.line.end = true;
+  check('the voice ends: the whole line is there', await until(() => !s().typing, 2000) && d().querySelector('#log .new .text').textContent === text && !s().saying);
+  await tap(log);
+  await until(() => F.calls.length === 2 && s().saying, 3000);
+  F.line.part = 0.2; await wait(100);
+  const stops = F.stops;
+  await tap(log);
+  check('a tap while it speaks: the line finishes at once and the voice stops', await until(() => !s().typing, 1000) && F.stops === stops + 1 && !s().saying, `stops ${stops} -> ${F.stops}`);
+  await tap(pill());
+  check('tap Voice: muted, the pill dark', !s().voice.on && !pill().classList.contains('primary') && pill().getAttribute('aria-pressed') === 'false');
+  const n = F.calls.length;
+  await tap(log);
+  await wait(300);
+  check('muted: the next line types at its own pace, no voice', F.calls.length === n && !s().saying && s().shown > 0, `${s().shown} letters`);
+  await until(() => !s().typing, 8000);
+  await tap(pill());
+  check('tap Voice again: on, lit', s().voice.on && pill().classList.contains('primary'));
+  await tap(log);
+  check('the next line speaks again', await until(() => F.calls.length === n + 1, 3000));
+  F.line.end = true; await until(() => !s().typing, 2000);
+  let errors = frameErrors(frame);
+  check('no errors in the scene', errors.length === 0, errors.join(' | '));
+
+  frame.src = '../games/scene.html?seed=5&left=warrior&right=mechanic&ships=3&look=dots&fs=0&voice=0';
+  await until(() => frame.contentWindow.location.search.includes('voice=0') && (frame.contentWindow.__scene?.ready || frame.contentWindow.__scene?.error), 150000);
+  check('?voice=0: starts muted, the pill dark', !s().voice.on && !pill().classList.contains('primary'));
+
+  section('the talking frame, with touches');
+  frame.src = '../games/talk.html?who=warrior&view=dots';
+  const k = () => frame.contentWindow.__talk;
+  check('the warrior loads', await until(() => k()?.ready && k().who === 'warrior', 120000), k()?.error ?? '');
+  const G = fake(k().voice);
+  await tap(d().getElementById('talk'));
+  check('tap Talk: the first line said in his voice', await until(() => G.calls.length === 1 && k().saying === G.line, 3000) && G.calls[0].id === 'warrior' && G.calls[0].text === TALK_LINES[0], JSON.stringify(G.calls[0] ?? {}));
+  G.line.part = 0.5; await wait(150);
+  check('half said: half typed', Math.abs(k().at - TALK_LINES[0].length / 2) <= 1, `${k().at.toFixed(1)} of ${TALK_LINES[0].length}`);
+  G.line.part = vowel(TALK_LINES[0]); G.line.lvl = 1; await wait(250); const a1 = k().jaw;
+  G.line.lvl = 0; await wait(250); const a0 = k().jaw;
+  check('the mouth follows its loudness', a1 > 0.15 && a0 < 0.05, `${a1.toFixed(2)} -> ${a0.toFixed(2)}`);
+  G.line.end = true;
+  check('the voice ends, a pause, then the next line in his voice', await until(() => G.calls.length === 2, 4000) && G.calls[1].text === TALK_LINES[1]);
+  await tap(d().getElementById('voice'));
+  check('tap Voice: muted, the voice stopped, the pill dark', !k().voice.on && G.line.stopped && !d().getElementById('voice').classList.contains('primary'));
+  await tap(d().getElementById('talk'));
+  check('tap Talk off: quiet', !k().talking && !k().saying);
+  errors = frameErrors(frame);
+  check('no errors in the talking frame', errors.length === 0, errors.join(' | '));
+} catch (e) { check('the checks ran to the end', false, e.message); }
+frame.src = 'about:blank';
+t.done();
+</script>

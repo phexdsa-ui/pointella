@@ -24,6 +24,10 @@ canvas[hidden] { display: none; }
 #steps { display: flex; gap: 8px; }
 #steps i { width: 10px; height: 10px; border-radius: 50%; background: var(--night-600); transition: background .2s, box-shadow .2s; }
 #steps i.on { background: var(--dot); box-shadow: var(--glow-dot); }
+#name { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 78px); left: 0; right: 0; margin: 0; text-align: center; font: 400 30px/1 var(--font-display); color: var(--dot-soft); text-shadow: var(--glow-dot); z-index: 2; pointer-events: none; }
+#say { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 116px); left: 0; right: 0; margin: 0 auto; max-width: 30em; padding: 0 16px; text-align: center; font-size: 16px; line-height: 1.35; opacity: .9; z-index: 2; pointer-events: none; }
+#tapsound { position: fixed; top: 46%; left: 50%; transform: translateX(-50%); z-index: 3; }
+#name[hidden], #tour[hidden], #say[hidden], #tapsound[hidden] { display: none; }
 #msg { text-align: center; opacity: .8; padding: 0 16px; }
 #msg.bad { color: var(--mood-coral); opacity: 1; }
 </style>
@@ -35,12 +39,17 @@ canvas[hidden] { display: none; }
 <div id="load"><div id="steps"></div><div id="msg">Loading…</div></div>
 <div id="cast"></div>
 <p id="credit">Made from Phex's pictures with Tripo · drag to turn</p>
+<p id="name" hidden></p>
+<p id="say" hidden></p>
+<button id="tapsound" class="pt-btn primary" hidden>Tap for sound</button>
 <div id="bar"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 // The rigged characters page: every character in src/chars/cast/rigged.js.
 // ?who=<id>&move=idle|look|swing;
 // ?look=dots draws a textured character in dots too.
+// ?voice=0 starts with Sound off (the lines still move the mouth); Sound turns it on and off.
+// ?tour=1 plays them all, one after the other, looking around (Play all); ?tourSecs=<s> how long each stays.
 // tests read window.__rigged (who, move, count, frames, view, dots, steps, progress, error, look, textured).
 import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
 import { STILL } from '../src/chars/render.js';
@@ -49,11 +58,39 @@ import { buildRigged } from '../src/chars/cast/build-rigged.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
 import * as THREE from 'three';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
+import { createTalker, talkTurns, moodOf, TALK_LINES } from '../src/chars/talk.js';
+import { createVoice } from '../src/chars/voice.js';
 
 const NAMES = { idle: 'Idle', look: 'Look around', swing: 'Swing' };
 const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
 const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
-const state = window.__rigged = { look: q.get('look') === 'dots' ? 'dots' : 'textured', textured: false, who: null, steps: [], progress: 0, error: null, move: q.get('move') in MOVES ? q.get('move') : 'idle', count: 0, frames: 0, view: null };
+const state = window.__rigged = { look: q.get('look') === 'dots' ? 'dots' : 'textured', textured: false, who: null, steps: [], progress: 0, error: null, move: q.get('move') in MOVES ? q.get('move') : 'idle', count: 0, frames: 0, view: null, tour: false, tourShown: 0, loading: false, shownAt: 0 };
+const TOUR_SECS = +(q.get('tourSecs') || 9); // how long each character looks around in Play all (a choice)
+// In Play all each character says a line in its own voice (src/chars/voice.js, docs/voices.md), the
+// mouth in the shapes of its sounds, the face in the line's mood (src/chars/talk.js); the lines go round the list, one each.
+const talker = createTalker(), TYPE = 16; // letters a second when there is no voice file (a choice)
+const voice = createVoice({ on: q.get('voice') !== '0' });
+// Sound is on from the start; a browser lets it begin only after a touch, so a tour opened by a link
+// shows "Tap for sound" and the first tap says the current line again, aloud. The Sound pill turns it off.
+let heard = false;
+addEventListener('pointerdown', (e) => {
+  voice.unlock(); if (heard) return; heard = true; $('tapsound').hidden = true;
+  if (e.target?.id === 'sound' || e.target?.id === 'tour') return; // those taps do their own thing
+  if (state.tour && state.line && voice.on && !state.saying) { state.lineN--; sayLine(state.who); } // the line again, now aloud
+}, true);
+Object.assign(state, { lineN: 0, line: null, at: 0, saying: null, jaw: 0, hold: TOUR_SECS, lineStart: 0 });
+function sayLine(who) { // the next line, said aloud when there is a file for it
+  voice.stop(); state.saying = null; state.at = 0; state.hold = TOUR_SECS;
+  if (!talks(who)) { state.line = null; $('say').hidden = true; return; }
+  const text = TALK_LINES[state.lineN++ % TALK_LINES.length], n = state.lineN;
+  state.line = text; state.lineStart = performance.now(); $('say').textContent = ''; $('say').hidden = false;
+  if (voice.on && voice.has(who, text)) voice.play(who, text).then((v) => {
+    if (state.lineN !== n || !state.tour || state.who !== who) { v?.stop(); return; }
+    state.saying = v; if (v) { state.lineStart = performance.now(); state.hold = Math.max(TOUR_SECS, v.dur + 1.5); }
+  });
+  else state.hold = Math.max(TOUR_SECS, text.length / TYPE + 1.5);
+}
+function hush() { voice.stop(); state.saying = null; state.line = null; $('say').hidden = true; }
 
 // Loading in steps, each shown in the row of dots (the work between them holds the page).
 const DOTS = 12;
@@ -75,17 +112,18 @@ scene3.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a1c26, 1.3));
 const key3 = new THREE.DirectionalLight(0xfff2e0, 2.4); key3.position.set(-3, 6, 8); scene3.add(key3);
 const rim3 = new THREE.DirectionalLight(0x7fa2ff, 1.5); rim3.position.set(6, 3, -8); scene3.add(rim3);
 const textured = (who) => RIGGED[who].texture && state.look === 'textured';
-const build = (who) => (textured(who) ? buildTextured(scene3, who, { step }) : buildRigged(gl, who, { step, density: +(q.get('n') || 180) }));
+const talks = (who) => !RIGGED[who].draftFace; // Bärchen's muzzle does not talk yet
+const build = (who) => (textured(who) ? buildTextured(scene3, who, { step, jaw: talks(who) }) : buildRigged(gl, who, { step, density: +(q.get('n') || 180), jaw: talks(who) }));
 
 let cur = null, t0 = performance.now();
 async function show(who) {
-  $('load').hidden = false; $('msg').classList.remove('bad');
+  state.loading = true; $('load').hidden = false; $('msg').classList.remove('bad');
   cur?.dispose?.(); cur = null; Object.assign(state, { who: null, steps: [], progress: 0, error: null });
   let c;
   try { c = await build(who); } catch (e) {
     state.error = String(e?.message ?? e);
     $('msg').textContent = `Could not load ${RIGGED[who].title}: ${state.error}. Tap a name to try again.`; $('msg').classList.add('bad');
-    return;
+    state.loading = false; return;
   }
   await step(1, 'Ready');
   c.view = createView({ nose: [0, c.mid, 0], yaw: 0.35, camera: { target: [0, 0.4, 0], pitch: 0.08, dist: c.h * 2.2 } });
@@ -94,13 +132,26 @@ async function show(who) {
   $('look').hidden = !c.R.texture; $('look').classList.toggle('primary', state.look === 'textured');
   document.documentElement.style.setProperty('--tint-a', c.R.tint[0]); document.documentElement.style.setProperty('--tint-b', c.R.tint[1]);
   for (const b of $('cast').children) b.classList.toggle('primary', b.dataset.who === who);
-  $('load').hidden = true;
+  $('name').textContent = c.R.title; $('name').hidden = !state.tour;
+  $('load').hidden = true; state.loading = false; state.shownAt = performance.now(); t0 = performance.now();
+  if (state.tour) sayLine(who); else hush();
 }
-function setMove(m) { state.move = m; t0 = performance.now(); for (const b of $('bar').querySelectorAll('[data-move]')) b.classList.toggle('primary', b.dataset.move === m); }
+// Play all: each character in turn, looking around, then the next; any other tap stops it.
+function setTour(on) {
+  state.tour = on; $('tour').classList.toggle('primary', on); $('name').hidden = !on || !state.who;
+  if (on) { setMove('look', true); const ids = Object.keys(RIGGED); if (!state.who && !state.loading) show(ids[0]); else { state.shownAt = performance.now(); if (state.who && !state.loading) sayLine(state.who); } }
+  else hush();
+}
+function nextInTour() { const ids = Object.keys(RIGGED); state.tourShown++; show(ids[(ids.indexOf(state.who) + 1) % ids.length]); }
+function setMove(m, keepTour = false) { if (!keepTour && state.tour) setTour(false); state.move = m; t0 = performance.now(); for (const b of $('bar').querySelectorAll('[data-move]')) b.classList.toggle('primary', b.dataset.move === m); }
 
-for (const [who, R] of Object.entries(RIGGED)) { const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.who = who; b.textContent = R.title; b.onclick = () => show(who); $('cast').append(b); }
+for (const [who, R] of Object.entries(RIGGED)) { const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.who = who; b.textContent = R.title; b.onclick = () => { if (state.tour) setTour(false); show(who); }; $('cast').append(b); }
 { const b = document.createElement('button'); b.id = 'look'; b.className = 'pt-btn'; b.textContent = 'Textured'; b.hidden = true;
   b.onclick = () => { state.look = state.look === 'textured' ? 'dots' : 'textured'; show(state.who ?? Object.keys(RIGGED).at(-1)); }; $('bar').append(b); }
+{ const b = document.createElement('button'); b.id = 'tour'; b.className = 'pt-btn'; b.textContent = 'Play all'; b.onclick = () => setTour(!state.tour); $('bar').append(b); }
+{ const b = document.createElement('button'); b.id = 'sound'; b.className = 'pt-btn'; b.textContent = 'Sound';
+  const showSound = () => { b.classList.toggle('primary', voice.on); b.setAttribute('aria-pressed', voice.on); state.sound = voice.on; };
+  b.onclick = () => { voice.on = !voice.on; if (voice.on) voice.unlock(); else { voice.stop(); state.saying = null; } showSound(); }; showSound(); $('bar').append(b); }
 for (const m of Object.keys(MOVES)) { const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.move = m; b.textContent = NAMES[m]; b.onclick = () => setMove(m); $('bar').append(b); }
 
 function size() { const dpr = Math.min(devicePixelRatio || 1, 2); canvas.width = Math.round(innerWidth * dpr); canvas.height = Math.round(innerHeight * dpr); three.setPixelRatio(dpr); three.setSize(innerWidth, innerHeight, false); }
@@ -115,11 +166,25 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
 
 (function frame() {
   requestAnimationFrame(frame);
+  if (state.tour && cur && !state.loading && performance.now() - state.shownAt > state.hold * 1000) nextInTour();
   if (!cur) return;
   const t = (performance.now() - t0) / 1000, d = cur.dots;
-  poseBones(cur.rest, MOVES[state.move](t));
+  const now = performance.now(), dt = Math.min(0.1, (now - (state.lastT ?? now)) / 1000); state.lastT = now;
+  let params = null;
+  if (cur.face) { // the mouth: the line's voice (its loudness) or, without one, the letters as they type
+    const text = state.line, V = state.saying, secs = (now - state.lineStart) / 1000;
+    if (text) state.at = V ? (V.done() ? text.length : Math.min(text.length - 1, V.said() * text.length)) : Math.min(text.length, secs * TYPE);
+    const saying = !!text && state.at < text.length;
+    if (text) $('say').textContent = text.slice(0, Math.floor(state.at));
+    params = talker.update(dt, { talking: saying, text: text ?? '', at: state.at, mood: text ? moodOf(text) : 'neutral', level: saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
+    state.params = params;
+    state.jaw = params.jawOpen;
+  }
+  const turns = MOVES[state.move](t);
+  if (params) talkTurns(turns, t, params, !!state.line);
+  poseBones(cur.rest, turns);
   if (cur.model) { // textured: the skinned model moves on the GPU, the highlights on the CPU
-    cur.update();
+    cur.update(); if (params) cur.face.set(params);
     cur.view.update(canvas.width, canvas.height);
     const v = cur.view, T = v.target; cam3.position.fromArray(v.position); cam3.lookAt(T[0], T[1], T[2]);
     cam3.fov = 2 * Math.atan(1 / (v.focal * 2 / canvas.height)) * 180 / Math.PI; cam3.aspect = canvas.width / canvas.height; cam3.updateProjectionMatrix(); // the same lens as the dots' view
@@ -127,6 +192,7 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
     three.render(scene3, cam3); state.frames++; return;
   }
   skinDots(cur.mesh, cur.bound, d.pos, d.dir);
+  if (params) cur.face.apply(d.pos, params);
   cur.draw.update(d.pos, d.dir);
   cur.view.update(canvas.width, canvas.height);
   cur.draw(cur.view, STILL, t);
@@ -134,6 +200,7 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
 })();
 setMove(state.move);
 show(q.get('who') in RIGGED ? q.get('who') : Object.keys(RIGGED).at(-1));
+if (q.get('tour') === '1') { setTour(true); if (voice.on) $('tapsound').hidden = false; }
 </script>
 </body>
 </html>

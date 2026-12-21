@@ -1,0 +1,168 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: mouth shapes and moods test</title>
+<!--
+  The characters' faces while they talk (docs/voices.md "Mouth shapes", docs/characters.md "Faces that talk"):
+  the mouth takes the shape of each sound at the time the recording says it (src/chars/visemes.js,
+  voices/<id>/mouth.json), and the brows, eyes, blinks and head follow the line's mood (src/chars/talk.js).
+  Checks: every recorded line has shapes made from the recording that is there now, as long as it is, loud on open
+  vowels and quiet on m/b/p; the talker shuts the lips for m/b/p in every mood; each mood's eyes and head; on every
+  character with a texture the eyes close and nothing else moves, and the lips part cleanly; the talking frame
+  with a tap on Talk and a real recording. Needs three.js from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 700px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="talking frame"></iframe>
+<script type="module">
+import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+import { VOICED } from '../src/chars/voices/index.js';
+import { voiceUrl, lineKey, envelopeOf, createVoice, FPS } from '../src/chars/voice.js';
+import { VISEMES, STEP, readShapes, mouthAt, fileKey } from '../src/chars/visemes.js';
+import { createTalker, talkTurns, LIFE, TALK_LINES } from '../src/chars/talk.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+const frame = document.getElementById('stage'), s = () => frame.contentWindow.__talk, d = () => frame.contentDocument;
+const sum = (a) => a.reduce((x, y) => x + y, 0), realFetch = window.fetch;
+
+try {
+  section('the shapes file');
+  const T = readShapes('M4A5U5_3');
+  check('letters and lengths become a track', T.length === 4 && T[1].v === 'A' && Math.abs(T[1].at - 4 * STEP) < 1e-9 && Math.abs(T[3].end - 17 * STEP) < 1e-9);
+  check('the same sound twice in a row is one', readShapes('A5A5').length === 1);
+  check('a broken text, an unknown sound or none: no track', readShapes('A') === null && readShapes('Q5') === null && readShapes(undefined) === null);
+  check('m is held whole, lips shut to its edges', mouthAt(T, 0.001).s === VISEMES.M && mouthAt(T, 4 * STEP - 0.001).s === VISEMES.M);
+  const a = mouthAt(T, 6.5 * STEP).s, b = mouthAt(T, 9 * STEP - 0.001).s, c = mouthAt(T, 9 * STEP + 0.001).s;
+  check('a vowel glides into the next one without a jump', b[2] > 0.1 && Math.abs(b[2] - c[2]) < 0.05 && a[2] < b[2], `round ${a[2].toFixed(2)} ${b[2].toFixed(2)} ${c[2].toFixed(2)}`);
+  check('a pause and the end rest', mouthAt(T, 15.9 * STEP).rest && mouthAt(T, 99).rest && mouthAt(T, -1).rest);
+
+  section('every recorded line');
+  const ctx = new OfflineAudioContext(1, 1, 48000), loud = {};
+  for (const [id, list] of Object.entries(VOICED)) {
+    const keys = String(list).split(' ').filter(Boolean), M = await fetch(`../src/chars/voices/${id}/mouth.json`).then((r) => (r.ok ? r.json() : {}));
+    const missing = keys.filter((k) => !readShapes(M[k]?.[1]));
+    check(`${id}: all ${keys.length} lines have mouth shapes (else run voices/visemes.mjs)`, missing.length === 0, missing.slice(0, 4).join(' '));
+    // a sample of the files themselves (all of them is 9 MB): the talking frame's lines and every 12th other
+    const some = [...new Set([...TALK_LINES.map(lineKey).filter((k) => keys.includes(k)), ...keys.filter((_, i) => i % 12 === 0)])], stale = [], off = [];
+    for (const k of some) {
+      const bytes = await (await fetch(`../src/chars/voices/${id}/${k}.ogg`)).arrayBuffer();
+      if (M[k]?.[0] !== fileKey(bytes)) { stale.push(k); continue; }
+      const buf = await ctx.decodeAudioData(bytes), env = envelopeOf(buf.getChannelData(0), buf.sampleRate), track = readShapes(M[k][1]);
+      if (Math.abs(track.at(-1).end - buf.duration) > 0.1) off.push(k);
+      for (const p of track) for (let x = p.at; x < p.end - 1e-6; x += STEP) (loud[p.v] ??= []).push(env[Math.min(env.length - 1, Math.round(x * FPS))]);
+    }
+    check(`${id}: made from the recordings that are there now, and as long (${some.length} looked at)`, !stale.length && !off.length, `other recording: ${stale.join(' ')} length off: ${off.join(' ')}`);
+  }
+  const mean = (v) => sum(loud[v]) / loud[v].length;
+  check('they fit the sound: open vowels loud, m/b/p and s quiet, pauses silent', mean('A') > 0.45 && mean('M') < mean('A') * 0.65 && mean('S') < mean('A') * 0.65 && mean('_') < 0.1, Object.keys(loud).map((v) => `${v} ${mean(v).toFixed(2)}`).join('  '));
+
+  section('the talker');
+  const say = (v, mood = 'neutral', n = 20) => { const k = createTalker(); let p; for (let i = 0; i < n; i++) p = { ...k.update(1 / 60, { talking: true, text: 'aaaa', at: 1, level: 0.8, mood, mouth: { s: VISEMES[v], rest: v === '_' } }) }; return p; };
+  check('"ah" opens, "oo" rounds, "ee" widens: the sound, not the letter on show', say('A').jawOpen > 0.5 && say('U').mouthRound > 0.45 && say('U').jawOpen < 0.3 && say('I').mouthWide > 0.4 && say('I').mouthRound < 0.05);
+  const shut = Object.keys(LIFE).map((m) => [m, say('M', m).jawOpen]);
+  check('m, b, p shut the lips in every mood', shut.every(([, j]) => j < 0.05), shut.map(([m, j]) => `${m} ${j.toFixed(2)}`).join(' '));
+  check('an angry voice still opens its mouth: the mood presses the lips only in the pauses', say('A', 'anger').lipPress < 0.3 && say('_', 'anger', 60).lipPress > 0.5);
+  { const k = createTalker(); let p; for (let i = 0; i < 12; i++) p = k.update(1 / 60, { talking: true, level: 0.8, mouth: { s: VISEMES.A } }); const open = p.jawOpen; for (let i = 0; i < 5; i++) p = k.update(1 / 60, { talking: true, level: 0.3, mouth: { s: VISEMES.M } }); check('quick enough for speech: open to shut within 5 frames', open > 0.4 && p.jawOpen < 0.12, `${open.toFixed(2)} -> ${p.jawOpen.toFixed(2)}`); }
+  const live = (mood, secs = 60) => { const k = createTalker({ seed: 3 }), R = { blinks: 0, wide: 0, squint: 0, pitch: 0, looks: 0 }; let was = 0, g = 0; const N = secs * 60; for (let i = 0; i < N; i++) { const p = k.update(1 / 60, { talking: true, text: 'a', at: 0, mood }); if (p.eyeClose > 0.8 && was <= 0.8) R.blinks++; was = p.eyeClose; R.wide += p.eyeWide / N; R.squint += p.eyeSquint / N; R.pitch += p.headPitch / N; R.looks += Math.abs(p.gazeX - g); g = p.gazeX; } return R; };
+  const E = Object.fromEntries(Object.keys(LIFE).map((m) => [m, live(m)]));
+  check('every mood blinks: fear the most, anger the least (it stares)', Object.values(E).every((e) => e.blinks >= 5) && E.fear.blinks > E.neutral.blinks * 1.4 && E.anger.blinks < E.neutral.blinks, Object.entries(E).map(([m, e]) => `${m} ${e.blinks}`).join(' ') + ' a minute');
+  check('surprise and fear widen the eyes, anger and joy narrow them', E.surprise.wide > 0.4 && E.fear.wide > 0.3 && E.anger.squint > 0.3 && E.joy.squint > 0.15 && E.neutral.wide < 0.02);
+  check('a sad head hangs, a surprised one lifts; a fearful look darts about', E.sadness.pitch > 0.05 && E.surprise.pitch < -0.03 && E.fear.looks > E.neutral.looks * 1.5, `${E.sadness.pitch.toFixed(3)} ${E.surprise.pitch.toFixed(3)}`);
+  { const k = createTalker(); let p, base = 0; for (let i = 0; i < 90; i++) p = k.update(1 / 60, { talking: true, level: 0.3, mouth: { s: VISEMES.T } }); base = p.browRaise; for (let i = 0; i < 9; i++) p = k.update(1 / 60, { talking: true, level: 1, mouth: { s: VISEMES.T } }); check('a stressed word lifts the brows', p.browRaise > base + 0.08, `${base.toFixed(2)} -> ${p.browRaise.toFixed(2)}`); }
+  const turns = talkTurns({}, 0, { jawOpen: 0, headPitch: 0.1, headYaw: 0.2, headRoll: 0.3 }, false).Head;
+  check('the head turns by the mood when it listens too, without the nod', turns[0][3] === 0.1 && turns[1][3] === 0.2 && turns[2][3] === 0.3);
+
+  section('the player');
+  document.dispatchEvent(new Event('pointerdown'));
+  const who = 'warrior', text = TALK_LINES[0], play = async () => { const v = createVoice(); v.unlock(); const l = await v.play(who, text); return { v, l }; };
+  let { v, l } = await play();
+  if (!l) check('no sound here without a touch: the player is checked in the talking frame below', true);
+  else {
+    const seen = new Set(); await until(() => { const m = l.mouth(); if (m) seen.add(m.v); return seen.size > 5; }, 6000);
+    check('a line said: its mouth goes through its sounds', seen.size > 5, [...seen].join(''));
+    v.stop(); check('stopped: the mouth rests', l.mouth().rest);
+    window.fetch = async (u, ...o) => (String(u).endsWith('mouth.json') ? new Response(JSON.stringify({ [lineKey(text)]: ['00000000', 'A9'] })) : realFetch(u, ...o));
+    ({ v, l } = await play()); check('shapes from another recording are not used (the loudness moves the mouth)', !!l && l.mouth() === null); v.stop();
+    window.fetch = async (u, ...o) => (String(u).endsWith('mouth.json') ? new Response('', { status: 404 }) : realFetch(u, ...o));
+    ({ v, l } = await play()); check('no shapes file: the line still plays', !!l && l.mouth() === null); v.stop();
+    window.fetch = realFetch;
+  }
+
+  const TURN = 13.2; // degrees; the models' own directions: 13.5 to 20.7
+  // on the faces
+  const box = (A, B) => { let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, n = 0; for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) { const i = (y * A.w + x) * 4; if (Math.abs(A.data[i] - B.data[i]) + Math.abs(A.data[i + 1] - B.data[i + 1]) + Math.abs(A.data[i + 2] - B.data[i + 2]) > 30) { n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } } return { x0, y0, x1, y1, n }; };
+  for (const id of Object.keys(RIGGED).filter((x) => !RIGGED[x].draftFace)) {
+    const R = RIGGED[id], view = R.texture ? 'textured' : 'dots'; section(`${R.title}, ${view}`);
+    frame.src = `../games/talk.html?who=${id}&view=${view}&close=1&hl=0&n=100`;
+    if (!check('loads', await until(() => frame.contentWindow.location.search.includes(`who=${id}&`) && s()?.who === id && s().ready && (view === 'dots' || s().textured?.who === id), 120000), s()?.error ?? '')) { /* the checks below say the rest */ }
+    await wait(100);
+    const V = view === 'dots' ? s().view3 : s().texView; V.yaw = 0; if (R.muzzle) V.dist *= 1.9; // a bigger face: all of it in the frame
+    const face = view === 'dots' ? s().face : s().textured.face, M = view === 'dots' ? s().marks : R.texFace, e = s().marks.eyes && (M.eyes ?? s().marks.eyes);
+    check('its eyes are marked', !!e);
+    const eye = M.eye, y = (v) => s().project(0, v, -0.15)[1];
+    const at = s().shot({}), closed = s().shot({ eyeClose: 1 }), D = box(at, closed);
+    const E2 = (view === 'dots' ? s().marks : face.marks).eyes, nose0 = view === 'dots' ? s().nose : s().textured.nose, at0 = view === 'dots' ? s().restPos : face.pos, sh = face.shapes.eyeClose;
+    const top = Math.max(...E2.map((q) => q[4] + (q[4] - q[5]) * 1.3)), bottom = Math.min(...E2.map((q) => Math.min(q[1], q[3], q[5]) - (q[4] - q[5]))); let moved = 0, out = 0;
+    for (let i = 0; i < face.n; i++) if (Math.abs(sh[i * 3 + 1]) > 1e-4) { moved++; const h = at0[i * 3 + 1] - nose0[1]; if (h > top + 0.03 || h < bottom - 0.03) out++; }
+    check('the eyes close: the lids and the skin round them move, no other part', moved > 10 && out === 0 && D.n > 25 && D.y1 < y(eye * 0.4), `${moved} points, ${out} elsewhere; ${D.n} px down to ${D.y1}, half way to the nose ${y(eye * 0.4).toFixed(0)}`);
+    const look = box(at, s().shot({ gazeX: 1 }));
+    check('the look goes to the side', look.n > 4 && look.y1 < y(0.05), `${look.n} px`);
+    if (view === 'textured') {
+      const P = face.pos, nose = s().textured.nose, cuts = []; for (let i = 0; i < face.n; i++) if (face.gap[i]) cuts.push(i);
+      const up = cuts.filter((i) => face.side[i] > 0 && Math.abs(P[i * 3] - nose[0] - face.marks.cx) < face.marks.corner * 0.5), low = cuts.filter((i) => face.side[i] < 0 && Math.abs(P[i * 3] - nose[0] - face.marks.cx) < face.marks.corner * 0.5);
+      check('the mesh is cut along the lips: the upper side stays, the lower one goes with the jaw', up.length > 5 && low.length === up.length && Math.max(...up.map((i) => face.jaw[i])) < 0.3 && Math.min(...low.map((i) => face.jaw[i])) > 0.7, `${up.length} points, upper ${Math.max(...up.map((i) => face.jaw[i])).toFixed(2)}, lower ${Math.min(...low.map((i) => face.jaw[i])).toFixed(2)}`);
+      // past the corners both sides of the cut move as one (Phex: "problems at the side of the mouth": a dark slit ran out of each corner)
+      let past = 0, apart = 0; for (let j = 0; j + 1 < cuts.length; j += 2) { const [a, b] = [cuts[j], cuts[j + 1]]; if (Math.abs(P[a * 3] - nose[0] - face.marks.cx) < face.marks.corner) continue; past++; apart = Math.max(apart, Math.abs(face.jaw[a] - face.jaw[b]), ...Object.values(face.shapes).flatMap((o) => [0, 1, 2].map((c) => Math.abs(o[a * 3 + c] - o[b * 3 + c])))); }
+      check('no slit runs out of the corners: past them the cut stays shut', past > 0 && apart < 1e-6, `${past} pairs, ${apart.toExponential(1)} apart`);
+      // the lips' edges (Phex: "a runtime effect on those to smoothen them"): no notches in them, and the shader's softening round the mouth only
+      const open = { jawOpen: 0.5 }, soft = s().shot(open); face.uniforms.uSoft.value = 0; const hard = s().shot(open); face.uniforms.uSoft.value = 1;
+      const eff = box(soft, hard);
+      check('the lips\' edges are softened, and nothing over the nose', eff.n > 10 && eff.y0 > y(0), `${eff.n} px from ${eff.y0} to ${eff.y1}, nose ${y(0).toFixed(0)}`);
+      // the whole face (Phex: "it's not only the edges - probably all cuts"): no hairline opens in it, and the light draws no cuts
+      const g = face.mesh?.geometry ?? null;
+      if (check('the face is a mesh of its own', !!g)) {
+        const I = g.index.array, N = g.attributes.normal, first = new Map(), at2 = new Int32Array(face.n), edges = new Map(), cu = face.marks.corner;
+        for (let i = 0; i < face.n; i++) { const k = [0, 1, 2].map((c) => Math.round(P[i * 3 + c] * 5000)).join(); if (!first.has(k)) first.set(k, i); at2[i] = first.get(k); }
+        for (let t = 0; t < I.length; t += 3) for (let c = 0; c < 3; c++) { const a = at2[I[t + c]], b = at2[I[t + (c + 1) % 3]]; if (a !== b) { const k = Math.min(a, b) * face.n + Math.max(a, b); edges.set(k, (edges.get(k) ?? 0) + 1); } }
+        // where the cut ends, beside the mouth: an edge with one triangle only is a tear
+        const beside = (i) => { const x = Math.abs(P[i * 3] - nose[0] - face.marks.cx); return x > cu && x < cu * 1.6 && Math.abs(P[i * 3 + 1] - nose[1] - face.marks.seam) < cu * 0.6 && nose[2] - P[i * 3 + 2] < (face.marks.depth ?? 0.32) * 0.95; };
+        const torn = [...edges].filter(([k, n]) => n === 1 && beside(Math.floor(k / face.n)) && beside(k % face.n)).length;
+        if (!R.muzzle) check('no hairline beside the mouth: the skin is whole where the cut ends', torn === 0, `${torn} open edges`);
+        // "oo": what lies over the upper lip's edge stays over it, what lies under the lower one's under it (else notches tear into the edge)
+        const oo = face.shapes.mouthRound, isCut = new Set(cuts); let flips = 0, pairs = 0;
+        for (let t = 0; t < I.length; t += 3) for (let c = 0; c < 3; c++) { const a = I[t + c], b = I[t + (c + 1) % 3]; for (const [e, o] of [[a, b], [b, a]]) {
+          if (face.gap[e] || face.gap[o] || !g.attributes.aLip || g.attributes.aLip.getY(e) !== 0 || g.attributes.aLip.getY(o) === 0 || Math.abs(g.attributes.aLip.getX(e)) > 0.9 || Math.abs(g.attributes.aLip.getX(o)) > 0.9) continue;
+          pairs++; const s2 = face.side[e]; if ((P[o * 3 + 1] + oo[o * 3 + 1] - P[e * 3 + 1] - oo[e * 3 + 1]) * s2 < Math.min(0, (P[o * 3 + 1] - P[e * 3 + 1]) * s2) - 0.002) flips++; } }
+        check('"oo" tears no notches into the lips\' edges', pairs > 10 && flips === 0, `${flips} of ${pairs}`);
+        // the light: how much the directions turn between neighbours round the mouth, against the triangles' own size
+        let sum = 0, cnt = 0; for (const [k] of edges) { const a = Math.floor(k / face.n), b = k % face.n; if ([a, b].some((i) => Math.abs(P[i * 3] - nose[0] - face.marks.cx) > cu || Math.abs(P[i * 3 + 1] - nose[1] - face.marks.seam) > cu * 0.5 || nose[2] - P[i * 3 + 2] > (face.marks.depth ?? 0.32))) continue; const L = Math.hypot(...[0, 1, 2].map((c) => P[a * 3 + c] - P[b * 3 + c])) / cu; if (L > 0.3) continue; sum += Math.acos(Math.min(1, N.getX(a) * N.getX(b) + N.getY(a) * N.getY(b) + N.getZ(a) * N.getZ(b))); cnt++; }
+        const turn = sum / cnt * 180 / Math.PI;
+        check('the shading round the mouth is smooth', cnt > 20 && turn < TURN, `${turn.toFixed(1)} degrees between neighbours, ${cnt} edges`);
+      }
+      const pressed = box(at, s().shot({ mouthRound: 0.5, jawOpen: 0.18 }));
+      check('"oo" changes the mouth and nothing over the nose', pressed.n > 30 && pressed.y0 > y(0.12), `${pressed.n} px from ${pressed.y0}, nose ${y(0).toFixed(0)}`);
+    }
+    s().release();
+    if (id !== 'mechanic') continue;
+    section('Talk, with a tap and a real recording');
+    await tap(d().getElementById('talk'));
+    check('the line is said', await until(() => s().saying, 8000));
+    const seen = { round: 0, wide: 0, press: 0, blink: 0, furthest: 0 }, V2 = s().saying, got = new Set();
+    await until(() => { const p = s().params, m = V2?.mouth?.(); if (m) got.add(m.v); seen.round = Math.max(seen.round, p.mouthRound); seen.wide = Math.max(seen.wide, p.mouthWide); seen.press = Math.max(seen.press, p.lipPress); return !V2 || V2.done(); }, 12000);
+    // (m, b, p last a few hundredths: a slow frame can step over them, so they are checked on the talker above)
+    check('its mouth goes through round and wide shapes, from the recording', got.size > 5 && seen.round > 0.25 && seen.wide > 0.25, `${[...got].join('')} round ${seen.round.toFixed(2)} wide ${seen.wide.toFixed(2)} pressed ${seen.press.toFixed(2)}`);
+    // counted, not caught in the act: a blink is shorter than a slow frame (its shape is checked on the talker above)
+    let n0 = s().talker.blinks; check('it blinks', n0 > 0 || await until(() => s().talker.blinks > n0, 20000));
+    await tap(d().getElementById('talk'));
+    check('tap Talk off: the mouth shuts, the eyes still live', await until(() => s().jaw === 0, 3000) && (n0 = s().talker.blinks, await until(() => s().talker.blinks > n0, 20000)));
+  }
+  const errors = frameErrors(frame); check('no errors in the page', errors.length === 0, errors.join(' | '));
+} catch (e) { check('the checks ran to the end', false, e.stack ?? e.message); }
+window.fetch = realFetch; frame.src = 'about:blank';
+t.done();
+</script>

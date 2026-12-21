@@ -24,5 +24,5 @@ shoulder bones of the biped rig.
 6. Face lines measured on a front render of the head with a grid round the nose (the
    nostrils' height): his eyes sit 0.52 above it, the mouth 0.22 under it, the chin 0.44.
 
-About 130 credits. He does not talk yet (`draftFace`): the face rig was made for human faces
-(brows within half a unit of the nose, a short jaw); a muzzle needs its own reach.
+About 130 credits. His face rig reaches the muzzle: `depth` 0.75 in `marks` (how far behind the
+nose tip the face goes), so his jaw opens the muzzle's mouth.

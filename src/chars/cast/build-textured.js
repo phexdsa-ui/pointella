@@ -17,9 +17,10 @@ import { loadGlb, edgeLines } from '../sample.js';
 import { bindToSkin, restOf, skinDots } from '../skin.js';
 import { RIGGED, filesOf } from './rigged.js';
 import { meshWeights } from './build-rigged.js';
-import { faceOf, rigMesh } from '../face-rig.js';
+import { faceOf, rigMesh, smoothShade, splitFace } from '../face-rig.js';
 
 const S = 10; // world units: the model x10, front turned to +z (as build-rigged.js)
+const grow = (x, k) => (Array.isArray(x) ? x.map((v) => grow(v, k)) : x * k); // marks in another size
 const place = (scene) => { const g = new THREE.Group(); g.add(scene); scene.rotation.y = -Math.PI / 2; g.scale.setScalar(S); g.updateMatrixWorld(true); return g; };
 const fit = (g, onto) => {
   const a = new THREE.Box3().setFromObject(g), b = new THREE.Box3().setFromObject(onto), k = b.getSize(new THREE.Vector3()).y / a.getSize(new THREE.Vector3()).y;
@@ -108,11 +109,12 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   mesh.parent.add(model); model.bind(mesh.skeleton, mesh.bindMatrix); model.frustumCulled = false;
   mesh.visible = false; // the rigged model only lends its skeleton
   scene.add(RG);
-  let face = null, jawVerts = 0;
+  let face = null, faceMesh = null, jawVerts = 0;
   if (jaw) { // the face rig: its marks measured on this model (texFace), else the face lines' in this frame's size
-    const marks = R.texFace ? faceOf(F, R.texFace) : Object.fromEntries(Object.entries(faceOf(F)).map(([key, x]) => [key, x * k]));
-    model.material = src.material.clone();
-    face = rigMesh(model, nose, marks, meshWeights(model).pos, model.material);
+    const marks = R.texFace ? faceOf(F, R.texFace) : Object.fromEntries(Object.entries(faceOf(F)).map(([key, x]) => [key, grow(x, k)]));
+    faceMesh = splitFace(model, meshWeights(model).pos, nose, marks, src.material.clone());
+    smoothShade(faceMesh.mesh, faceMesh.pos, nose, marks);
+    face = rigMesh(faceMesh.mesh, nose, marks, faceMesh.pos, faceMesh.mesh.material);
     jawVerts = face.jaw.filter((x) => x > 0).length;
   }
 
@@ -126,6 +128,6 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   return {
     R, mesh, rest: restOf(mesh.skeleton.bones), mid: (box.min.y + box.max.y) / 2, h, nose, frame: fitM.elements[0], model, highlights, bound, count, textured: !!src.material?.map, face, jawVerts,
     update() { skinDots(mesh, bound, hpos, hdir); hg.attributes.position.needsUpdate = true; },
-    dispose() { scene.remove(RG); scene.remove(highlights); geo.dispose(); hg.dispose(); },
+    dispose() { scene.remove(RG); scene.remove(highlights); geo.dispose(); faceMesh?.mesh.geometry.dispose(); hg.dispose(); },
   };
 }
