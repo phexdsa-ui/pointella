@@ -57,7 +57,7 @@ for (;;) {
   const ok = await page.evaluate((dt) => window.__promo.step(dt), 1 / FPS);
   if (!ok) break;
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // the pages draw the new time
-  writeFileSync(join(FRAMES, `f${String(++n).padStart(5, '0')}.jpg`), await page.screenshot({ type: 'jpeg', quality: 92 }));
+  writeFileSync(join(FRAMES, `f${String(++n).padStart(5, '0')}.jpg`), await page.screenshot({ type: 'jpeg', quality: 92, timeout: 600000 })); // a fleet's first frame can take over 30 s on the CPU
   const id = await page.evaluate(() => window.__promo.state.id);
   if (id !== lastId) { console.log(`  ${((Date.now() - t0) / 1000).toFixed(0)} s: ${id}`); lastId = id; }
 }
