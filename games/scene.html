@@ -94,7 +94,7 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 <script type="module">
 // The story scene draft: a scene from src/story/scene.js drawn with the rigged characters
 // (src/chars/cast/build-rigged.js) in the two frames and the ships (src/ships/load-ship.js) behind.
-// ?seed=<n>&left=<id>&right=<id>&ships=<n>&n=<dot density>&mode=boss&boss=<monster>&speed=<k>; tests read window.__scene.
+// ?seed=<n>&left=<id>&right=<id>&ships=<n>&parade=<ship>,<ship>&n=<dot density>&mode=boss&boss=<monster>&speed=<k>; tests read window.__scene.
 // A boss scene: one of Last Man Standing's monsters (games/lms/monsters.js, drawn as in the game on a
 // canvas that hangs in the sky) with the ships circling it and fighting it (src/ships/battle.js).
 import * as THREE from 'three';
@@ -515,7 +515,8 @@ addEventListener('resize', size); new ResizeObserver(size).observe($('stage')); 
 })(performance.now());
 
 const num = (k) => (q.has(k) ? +q.get(k) : undefined);
-play({ seed: num('seed') ?? 1, boss: q.get('boss') in MONSTERS ? q.get('boss') : undefined, left: q.get('left') in RIGGED ? q.get('left') : undefined, right: q.get('right') in RIGGED ? q.get('right') : undefined, count: num('ships') });
+const parade = q.get('parade')?.split(',').filter((id) => id in SHIPS) ?? null; // ?parade=<ship>,<ship>: these fly past in a row (promo)
+play({ seed: num('seed') ?? 1, parade: parade?.length ? parade : null, boss: q.get('boss') in MONSTERS ? q.get('boss') : undefined, left: q.get('left') in RIGGED ? q.get('left') : undefined, right: q.get('right') in RIGGED ? q.get('right') : undefined, count: num('ships') });
 </script>
 </body>
 </html>

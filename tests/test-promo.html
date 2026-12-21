@@ -30,7 +30,8 @@
 <script type="module">
 import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
 import { createPlayer } from '../games/promo/player.js';
-import { SHOTS, SHORT, CUTS } from '../games/promo/shots.js';
+import { SHOTS, SHORT, CUTS, paradeShots, PARADE } from '../games/promo/shots.js';
+import { makeScene } from '../src/story/scene.js';
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
 const $ = (id) => document.getElementById(id);
@@ -91,6 +92,56 @@ try {
   check('then the last card, and the end', await until(() => P.state.ended, 6000) && P.state.cuts.join() === 'a,late,z' && ended === 1, P.state.cuts.join());
   check('pages that played are taken away', await until(() => !$('mstage').querySelector('iframe'), 2000));
   P.stop();
+
+  // ---- recording: stepped frame by frame
+  section('recording (record: true, player.step)');
+  {
+    const shots2 = [
+      { id: 'c', len: 0.5, card: { title: 'C' } },
+      { id: 'p', url: F + '?rec', len: 0.8, ready: () => true, captions: [[0.2, 'cap']] },
+      { id: 'e', len: 0.3, card: { title: 'E' } },
+    ];
+    const R = createPlayer({ stage: $('mstage'), card: $('mcard'), caption: $('mcap'), dots: null, shots: shots2, record: true });
+    R.start(0);
+    await wait(300);
+    const t0 = R.state.t;
+    check('nothing plays by itself', R.state.t === t0 && R.state.frames === 0);
+    const dt = 1 / 30, seen = [];
+    let pageAt = null, pageClock = [], capOn = null, fadeAt = [], modes = [];
+    for (let k = 0; k < 200; k++) {
+      if (!(await R.step(dt))) break;
+      seen.push(R.state.id);
+      if (R.state.id === 'p') {
+        const w = R.win; pageAt ??= k; pageClock.push(w.performance.now()); modes.push(w.__clock.mode);
+        fadeAt.push(+R.frameEl.style.opacity);
+        if (R.state.t >= 0.2 && capOn === null) capOn = $('mcap').style.opacity;
+      }
+    }
+    const count = (id) => seen.filter((x) => x === id).length;
+    check('each shot gets its length in pictures (the first one\'s first, at 0 s, is not taken), waiting adds none', count('c') === 14 && count('p') === 24 && count('e') === 9, `${count('c')}, ${count('p')}, ${count('e')}`);
+    const d = pageClock.slice(1).map((v, i) => v - pageClock[i]);
+    check('the page\'s clock moves exactly one step a picture', d.length > 5 && d.every((x) => Math.abs(x - 1000 / 30) < 1e-6), d.slice(0, 4).map((x) => x.toFixed(2)).join(' '));
+    check('its clock stays held between steps (never runs by itself)', modes.length > 5 && modes.every((m) => m === 'hold'), [...new Set(modes)].join());
+    check('the cross-fade follows the film\'s time: 0.6 s from 0 to 1', fadeAt[0] === 0 && fadeAt.at(-1) === 1 && fadeAt.findIndex((x) => x >= 1) === 18, fadeAt.slice(0, 3).join());
+    check('the caption fades in by the film\'s time too', capOn !== null && +capOn < 1, String(capOn));
+    check('step() says false at the end', R.state.ended && !(await R.step(dt)));
+    R.stop();
+  }
+
+  // ---- the parade
+  section('the parade (?cut=parade)');
+  {
+    const ships = { a: { title: 'A (x)', set: 'terran' }, b: { title: 'B', set: 'terran' }, c: { title: 'C', set: 'alien' }, d: { title: 'D' }, e: { title: 'E' } };
+    const cast = { p: { title: 'P' }, q: { title: 'Q' }, r: { title: 'R' } };
+    const P2 = paradeShots(ships, cast);
+    check('ships go by their set, the rest four at a time; one shot a set or a pair', P2.length === 3 && P2.map((s) => new URL(s.url, location.href).searchParams.get('parade')).join('|') === 'a,b|c|d,e');
+    check('characters in pairs in list order, the odd one out with the first', P2.map((s) => { const u = new URL(s.url, location.href).searchParams; return u.get('left') + u.get('right'); }).join() === 'pq,rp,pq');
+    check('captions name the set and the pair', P2[0].captions[0][1] === 'The Terran fleet' && P2[2].captions[0][1] === 'D · E' && P2[0].captions[1][1] === 'P and Q');
+    check('the real parade: a title, every ship and character, the end', PARADE[0].card && PARADE.at(-1).card && PARADE.length >= 3);
+    const S = makeScene({ seed: 1, cast: ['p', 'q'], ships: ['a', 'b', 'c'], parade: ['c', 'a', 'b'] });
+    check('the scene with ?parade: exactly those ships, in that order, all the same way', S.ships.map((f) => f.ship).join() === 'c,a,b' && S.ships.every((f) => f.dir === 1) && S.mode === 'flyby');
+    check('one behind the other, low to high', S.ships.every((f, i) => !i || (f.at < S.ships[i - 1].at && f.height > S.ships[i - 1].height)));
+  }
 
   // ---- the real page
   section('the promo page: title, warrior, end');
