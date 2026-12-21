@@ -99,7 +99,7 @@ export const FEATURED = [
     kind: 'page',
     tag: 'Story',
     title: 'Story scene',
-    about: 'A first draft for the story mode: two people in frames at the bottom talk, ships fly past behind them. Tap for the next line.',
+    about: 'A first draft for the story mode, wide screen: two people in frames at the bottom talk in a chat log between them, ships fly past behind. Tap for the next line.',
     file: 'games/scene.html',
     card: 'thumbs/scene.jpg',
     go: 'Watch the scene',

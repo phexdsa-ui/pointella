@@ -5,17 +5,18 @@
 <title>Pointella: story scene test</title>
 <!--
   The story scene draft: the generator (src/story/scene.js) on its own, then the page
-  (games/scene.html) played with simulated touches in a phone-sized frame: a person in the bottom left
-  frame and one in the bottom right, drawn frame after frame, the words typed in the bubble between them
-  with the one talking lit and moving the jaw, ships flying across the sky above the frames; a tap
-  finishes a line and the next tap gives the next one, from the other side; Auto off holds, on goes on;
+  (games/scene.html) played with simulated touches in a phone-sized frame on its side: a 16:9 stage, a
+  person in the bottom left frame and one in the bottom right, drawn frame after frame, the words typed
+  into a chat log between them that scrolls, with the one talking lit and moving the jaw, ships flying
+  across the sky above the frames; a tap finishes a line and the next tap gives the next one, from the
+  other side; Auto off holds, on goes on; upright, the stage stays wide with a hint to turn the phone;
   New scene makes and plays another one. It needs the network: three.js comes from jsdelivr.
 -->
 <style>
   html, body { margin: 0; background: #000; color: #cde; }
-  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #out { margin: 8px; margin-top: 380px; font: 11px monospace; white-space: pre-wrap; }
   /* the page under test stays on screen (offscreen frames stop drawing) */
-  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+  #stage { position: fixed; top: 8px; left: 8px; width: 640px; height: 360px; border: 1px solid #345; background: #000; }
 </style>
 <pre id="out">running…</pre>
 <iframe id="stage" title="story scene"></iframe>
@@ -54,9 +55,13 @@ try {
   const S = s().scene;
   check('the people asked for, left and right', S.left === cast[0] && S.right === cast[1]);
   check('their names under their frames', d().querySelector('#left .name').textContent === RIGGED[cast[0]].title && d().querySelector('#right .name').textContent === RIGGED[cast[1]].title);
-  const fl = d().getElementById('left').getBoundingClientRect(), fr = d().getElementById('right').getBoundingClientRect(), say = d().getElementById('say').getBoundingClientRect(), W = frame.clientWidth, H = frame.clientHeight;
-  check('one frame in the bottom left, one in the bottom right', fl.left < 20 && fr.right > W - 20 && fl.bottom > H - 30 && fr.bottom > H - 30, `${fl.left} ${fr.right} ${fl.bottom}`);
-  check('the bubble between them', say.left >= fl.right && say.right <= fr.left && say.width > 100, `${say.left} ${say.right}`);
+  const st = d().getElementById('stage').getBoundingClientRect();
+  check('wide screen: a 16:9 stage that fills the phone on its side', Math.abs(st.width / st.height - 16 / 9) < 0.02 && st.width > 600, `${st.width}x${st.height}`);
+  check('no hint to turn the phone', getComputedStyle(d().getElementById('turn')).display === 'none');
+  const fl = d().getElementById('left').getBoundingClientRect(), fr = d().getElementById('right').getBoundingClientRect(), lg = d().getElementById('log').getBoundingClientRect();
+  check('one frame in the bottom left, one in the bottom right', fl.left - st.left < 20 && st.right - fr.right < 20 && st.bottom - fl.bottom < 20 && st.bottom - fr.bottom < 20, `${fl.left} ${fr.right} ${fl.bottom}`);
+  check('the chat log between them, as tall as the frames', lg.left >= fl.right - 1 && lg.right <= fr.left + 1 && lg.width > 250 && Math.abs(lg.height - fl.height) < 2, `${fl.right} ${lg.left} ${lg.right} ${fr.left} ${lg.height} ${fl.height}`);
+  check('no speech bubble', !d().getElementById('say'));
   check('both people drawn frame after frame', await until(() => s().people.left.frames > 5 && s().people.right.frames > 5, 30000));
   check('in many dots, with a jaw that can move', ['left', 'right'].every((k) => s().people[k].count > 5000 && s().people[k].jawDots > 50), ['left', 'right'].map((k) => `${s().people[k].count}/${s().people[k].jawDots}`).join(' '));
 
@@ -64,11 +69,13 @@ try {
   await until(() => s().typing, 10000);
   const i0 = s().line, side0 = S.lines[i0].side, other = side0 === 'left' ? 'right' : 'left';
   check('a line comes letter by letter', await until(() => s().shown > 0 && s().shown < S.lines[i0].text.length, 10000), `${s().line} ${s().shown}`);
-  check(`the one talking (${side0}) is lit, the bubble points to them`, d().getElementById(side0).classList.contains('talking') && !d().getElementById(other).classList.contains('talking') && d().getElementById('say').classList.contains(`from-${side0}`));
-  check('the bubble names them', d().querySelector('#say .who').textContent === RIGGED[S[side0]].title.toUpperCase());
-  let jaw = 0; await until(() => { jaw = Math.max(jaw, s().people[side0].jaw); return jaw > 0.3; }, 5000);
-  check('their jaw moves while the words come', jaw > 0.3, jaw.toFixed(2));
-  check('the other one keeps still', s().people[other].jaw === 0);
+  check(`the one talking (${side0}) is lit`, d().getElementById(side0).classList.contains('talking') && !d().getElementById(other).classList.contains('talking'));
+  const newest = () => d().querySelector('#log > div:last-child');
+  check('a line in the log for each line said so far', d().querySelectorAll('#log > div').length === i0 + 1, d().querySelectorAll('#log > div').length);
+  check('the newest line names them, in their side\'s colour', newest().querySelector('b').textContent === RIGGED[S[side0]].title && newest().classList.contains(`side-${side0}`));
+  await until(() => !s().typing || s().people[side0].jawMax > 0.3, 15000);
+  check('their jaw moves while the words come', s().people[side0].jawMax > 0.3, s().people[side0].jawMax.toFixed(2));
+  check('the other one keeps still', s().people[other].jawMax === 0);
   section('the ships');
   check('4 ships, as asked', s().flights.length === 4);
   const x0 = s().flights.map((f) => f.x); await wait(800);
@@ -79,17 +86,33 @@ try {
   section('taps');
   await tap(d().getElementById('auto'));
   check('tap Auto: it goes off', !s().auto && !d().getElementById('auto').classList.contains('primary'));
-  if (!s().typing) { await tap(d().getElementById('say')); await until(() => s().typing, 3000); }
-  await tap(d().getElementById('say'));
+  if (!s().typing) { await tap(d().getElementById('log')); await until(() => s().typing, 3000); }
+  await tap(d().getElementById('log'));
   const L = S.lines[s().line];
-  check('a tap: the whole line at once', await until(() => !s().typing, 2000) && d().querySelector('#say .text').textContent === L.text, d().querySelector('#say .text').textContent);
-  check('with three dots for more', d().getElementById('more').classList.contains('on'));
+  check('a tap: the whole line at once', await until(() => !s().typing, 2000) && newest().querySelector('.text').textContent === L.text, newest().querySelector('.text').textContent);
+  check('the typing dot goes', !newest().querySelector('.typing'));
   const n = S.lines.length, at = s().line, at1 = (at + 1) % n; await wait(2500);
   check('Auto off: it waits', s().line === at);
-  await tap(d().getElementById('say'));
+  await tap(d().getElementById('log'));
   check('the next tap: the next line, from the other side', s().line === at1 && d().getElementById(S.lines[at1].side).classList.contains('talking') && (at1 === 0 || S.lines[at1].side !== S.lines[at].side));
+  for (let k = 0; k < 4 && s().line < n - 1; k++) { await tap(d().getElementById('log')); await wait(100); await tap(d().getElementById('log')); await wait(100); }
+  const log = d().getElementById('log');
+  check('the log scrolls when the lines fill it', log.scrollHeight > log.clientHeight + 10 && getComputedStyle(log).overflowY === 'auto', `${log.scrollHeight} ${log.clientHeight}`);
+  check('and shows the newest line', log.scrollTop + log.clientHeight >= log.scrollHeight - 30, `${log.scrollTop} ${log.clientHeight} ${log.scrollHeight}`);
+  check('older lines dimmer than the newest', d().querySelectorAll('#log > div.new').length === 1 && newest().classList.contains('new'));
+  log.scrollTop = 0; await wait(100);
+  check('it can be scrolled back to the first line', log.scrollTop === 0 && log.querySelector('div').getBoundingClientRect().top >= log.getBoundingClientRect().top - 1);
+  const before = s().line; await until(() => !s().typing, 5000);
   await tap(d().getElementById('auto'));
-  check('tap Auto again: it goes on by itself', s().auto && await until(() => s().line === (at + 2) % n, 15000), s().line);
+  check('tap Auto again: it goes on by itself', s().auto && await until(() => s().line !== before, 15000), s().line);
+
+  section('upright');
+  frame.style.width = '360px'; frame.style.height = '640px'; await wait(400);
+  const up = d().getElementById('stage').getBoundingClientRect();
+  check('the stage stays wide, the width of the phone', Math.abs(up.width / up.height - 16 / 9) < 0.02 && Math.abs(up.width - 360) < 2, `${up.width}x${up.height}`);
+  check('a hint to turn the phone', getComputedStyle(d().getElementById('turn')).display !== 'none' && d().getElementById('turn').getBoundingClientRect().top >= up.bottom);
+  const f0 = s().frames; check('still drawn', await until(() => s().frames > f0 + 3, 10000));
+  frame.style.width = '640px'; frame.style.height = '360px'; await wait(400);
 
   section('a new scene');
   await tap(d().getElementById('new'));
