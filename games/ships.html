@@ -210,6 +210,7 @@ addEventListener('resize', size); size();
   camera.position.set(Math.sin(state.yaw) * Math.cos(pitch) * r, Math.sin(pitch) * r, Math.cos(state.yaw) * Math.cos(pitch) * r); camera.lookAt(0, 0, 0);
   DOTS.uniforms.uTime.value = now / 1000;
   if (battle) {
+    battle.setScale(DOTS.uniforms.uScale.value, r); // dots nearer than the middle of the fight glow brighter
     battle.update(dt * (+q.get('speed') || 1));
     $('hp').querySelectorAll('.bar').forEach((bar, i) => [...bar.children].forEach((d, k) => { d.style.background = k < Math.ceil(battle.hp[i] * 20) ? [TEAM, FOE][i].value.getStyle() : ''; }));
   }

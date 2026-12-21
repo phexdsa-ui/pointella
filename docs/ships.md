@@ -47,34 +47,41 @@ lights are drawn bright and cool takes the team colour with no extra file.
 
 ## Battle
 
-Phex: "battle effects as boss quality style". The Battle button brings in the
-next ship of the list in the next team's colour, nose to nose, and they fight
-in a loop (`src/ships/battle.js`), drawn like the boss fights of Last Man
-Standing (`games/lms/battle-fx.js`, the mock
-[../mocks/lms/battles.jpg](mocks/lms/battles.jpg)): every effect is glowing
-dots, added up.
+Phex: "battle effects as boss quality style", then "look into the core boss
+quality. i think you took the monsters?": the first version followed the
+monster battles (soft clouds, sparks); this one follows the **core boss**
+mock-ups ([the vault and the titans](mocks/lms/galaxy-titans.jpg)): crisp,
+evenly spaced glowing dots that draw geometry, nearer dots brighter, dashed
+orbit rings, gold and white accents, parts that turn.
 
-- **Engines**: two streams of dots off the back, in the team colour.
+The Battle button brings in the next ship of the list in the next team's
+colour, nose to nose, and they fight in a loop (`src/ships/battle.js`):
+
+- **Engines**: two dashed streams (a dot every 1/40 s) and a white one.
 - **Weapons** by the fleet type each ship stands for (`weapon` in
-  `src/ships/ships.js`, the same rock-paper-scissors as the game):
-  - frigate, **Darts**: six homing missiles off both sides, curving in, with
-    smoke, a bright head and its glow;
-  - destroyer, **Lances**: dots drawn into the nose while a glow grows there,
-    then a thick wavy stream with a white core;
-  - cruiser, **Wards**: a shell of dots round itself that flares where it is
-    hit and takes half of each hit (the game's "shield up, half the damage"),
-    and quick bright bolts.
-- **Hits**: a flash, sparks in white heat and the shooter's colour, a shock
-  ring.
-- **The end**: the ship bursts into dots (its own highlight dots flung out,
-  with a big flash), and comes back whole a few seconds later.
+  `src/ships/ships.js`, the game's rock-paper-scissors):
+  - frigate, **Darts**: six dot arrowheads (a white spine, two team-coloured
+    barbs) curving in on dashed trails;
+  - destroyer, **Lances**: three rings drawing in round the nose (one dashed
+    gold, turning both ways) while a white point grows, then a white core
+    line, four parallel lines turning round it, a two-strand helix and gold
+    dashes running down to the target;
+  - cruiser, **Wards**: a D20 shell of dot edges round itself with a gold D12
+    turning inside (the vault); where it is hit its plates swing out and
+    flare white, and it takes half of each hit (the game's "shield up, half
+    the damage"); quick bolts on dashed trails.
+- **Hits**: three orbit rings growing out (white, the shooter's colour, and
+  one dashed in gold), a white point, a few sparks.
+- **The end**: the ship comes apart in three shells of its own highlight dots
+  round a growing white core sphere, with orbit rings; it comes back whole a
+  few seconds later.
 - **Boss bars**: the two names in Bungee in their team colours, each with a
-  row of dots lit by health, as in the mock.
+  row of dots lit by health.
 
 Choices made while building: the rates and powers in `WEAPONS` (a fight lasts
-about half a minute), the dot sizes, up to 16 000 effect dots at once, moved
-on the CPU. `?speed=<k>` runs a battle faster (the test uses 4), `?fixed`
-steps 1/60 s a frame for pictures from a slow machine.
+about half a minute), the dot sizes and spacing, up to 24 000 effect dots at
+once, moved on the CPU. `?speed=<k>` runs a battle faster (the test uses 4),
+`?fixed` steps 1/60 s a frame for pictures from a slow machine.
 
 ## The fleet
 
