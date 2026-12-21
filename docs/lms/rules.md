@@ -261,6 +261,13 @@ while building, open to change; Phex has not confirmed these).
 - Start screen is tabs: Setup (fleet tiles + preview + flagship picker),
   Play, Help, Guide (every object, grouped, switching with the dot morph
   the animated dice use).
+  - The menu keeps its place (Phex: "the menu place stays consistant ... the
+    jumping around when switching", "portait and landscape got to adjust",
+    "can be technically full width"): the panel is the screen less an 8 px
+    edge, the same on every tab, a longer tab scrolls inside it. Upright it is
+    one column up to 600 px wide, on its side two columns up to 1100 px
+    (the caps are a choice). The tab row keeps one width and the open tab one
+    width (8em), so only which tab is open changes. `tests/test-lms-menu.html`.
 - Buttons are drawn as dots, the "Constellation" look Phex picked.
 
 ![Setup](../mocks/lms/setup.jpg)

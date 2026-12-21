@@ -26,7 +26,11 @@
   .screen[hidden] { display: none; }
   .screen .pt-panel { width: min(92vw, 420px); max-height: 88vh; overflow: auto; text-align: center; }
   /* the start menu: tabs (Setup first, How to play, Help); in landscape the setup sits in two columns */
-  #start .pt-panel { width: min(94vw, 460px); max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; padding-top: 12px; }
+  /* Phex: "the menu place stays consistent": one size for every tab (not as tall as the tab's text), so the
+     panel, the title and the tab row never move when you switch; a longer tab scrolls inside. Phex: "portait
+     and landscape got to adjust", "can be technically full width": the screen less an 8px edge each way,
+     upright and on its side (dvh: the part the browser's bars leave; a tablet upright stops at 600px, a wide screen at 1100px: choice) */
+  #start .pt-panel { width: min(100vw - 16px, 600px); height: calc(100vh - 16px); height: calc(100dvh - 16px); max-height: none; display: flex; flex-direction: column; overflow: hidden; padding-top: 12px; }
   #start .head { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; }
   #devMark { height: 22px; padding: 0 10px; font: 400 12px/1 var(--font-display); color: var(--mood-amber); border-color: var(--mood-amber); }
   #devMark[hidden] { display: none; }
@@ -34,9 +38,11 @@
   #verMark.preview { color: var(--mood-amber); }
   #start h1 { margin: 0; font-size: 26px; }
   /* menu tabs: an icon and a short word (Phex: "serious tab design", "icons in texts, tabs") */
-  #tabs { flex-wrap: nowrap; }
-  #tabs .pt-tab { padding: 0 clamp(5px, 2vw, 10px); font-size: clamp(10px, 3vw, 12px); }
-  #tabs .pt-tab.on { flex: 0 0 auto; }
+  /* the row keeps one width, the open tab one width too: only the dots on top move */
+  #tabs { flex-wrap: nowrap; width: min(100%, 400px); flex: none; }
+  #tabs .pt-tab { padding: 0 clamp(5px, 2vw, 10px); font-size: clamp(10px, 3vw, 12px); min-width: 0; }
+  #tabs .pt-tab.on { flex: 0 0 8em; }
+  #tabs .pt-tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (max-width: 440px) { #tabs .pt-tab:not(.on) span { display: none; } }
   /* Phex: "those scrollbars have to go": the tabs still scroll up and down by touch or wheel, but show no bar, and never sideways */
   #start .tab { overflow: hidden auto; margin-top: 8px; min-height: 0; flex: 1 1 auto; scrollbar-width: none; }
@@ -67,7 +73,7 @@
     #guideStage { height: min(240px, 52vh); }
   }
   @media (orientation: landscape) and (min-width: 600px) {
-    #start .pt-panel { width: min(96vw, 860px); max-height: 94vh; }
+    #start .pt-panel { width: min(100vw - 16px, 1100px); }
     #start .head { flex-direction: row; justify-content: space-between; }
     #start .cols { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
     #start .cols .col:last-child { position: sticky; top: 0; }

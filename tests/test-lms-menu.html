@@ -1,0 +1,90 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing menu test</title>
+<!--
+  The start menu keeps its place (Phex: "can we make those so the menu place stays consistant. they are
+  beautiful now but the jumping around when switching", "can be technically full width", "portait and landscape got to adjust"):
+    at phone sizes upright and on its side, and a tablet, a tap on every tab leaves the panel, the title
+    and the tab row where they were (same box to the pixel), the panel stays on screen, the open tab keeps
+    one width; the panel is the screen less a small edge (upright up to 600px wide, on its side up to
+    1100px); the same over a running game (? opens the menu on the guide).
+  How it looks on Phex's phone (the browser's bars) is for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 820px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; left: 0; z-index: 1; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture } from './test-touch.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+
+const SIZES = [
+  { name: 'phone upright', w: 390, h: 800 },
+  { name: 'small phone upright', w: 360, h: 640 },
+  { name: 'phone on its side', w: 800, h: 380 },
+  { name: 'tablet', w: 1000, h: 700 },
+];
+
+async function open(query, w, h) {
+  const frame = document.createElement('iframe');
+  frame.style.width = `${w}px`; frame.style.height = `${h}px`;
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 15000;
+  while (!frame.contentWindow?.__lms && performance.now() < end) await wait(5);
+  safeCapture(frame.contentWindow);
+  frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in the test'));
+  await wait(200);
+  return frame;
+}
+const box = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((v) => Math.round(v)); };
+const same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 1);
+
+// taps every tab that is there and says whether panel, title and tab row stayed put
+async function walk(d, label, w, h) {
+  const panel = d.querySelector('#start .pt-panel'), title = d.querySelector('#start h1'), row = d.getElementById('tabs');
+  const tabs = [...d.querySelectorAll('#tabs [data-tab]')].filter((b) => !b.hidden);
+  const seen = [];
+  for (const b of [...tabs, tabs[0]]) {
+    await tap(b); await wait(120);
+    seen.push({ id: b.dataset.tab, panel: box(panel), title: box(title), row: box(row), on: box(b) });
+  }
+  const first = seen[0];
+  const moved = seen.filter((s) => !same(s.panel, first.panel)).map((s) => `${s.id} ${s.panel}`);
+  check(`${label}: the panel keeps its box on every tab (${seen.map((s) => s.id).join(', ')})`, !moved.length, `first ${first.panel}; ${moved.join('; ')}`);
+  check(`${label}: the title and the tab row stay put`, seen.every((s) => same(s.title, first.title) && same(s.row, first.row)), seen.map((s) => `${s.id} ${s.title}/${s.row}`).join('; '));
+  check(`${label}: the open tab is the same width on every tab`, seen.every((s) => Math.abs(s.on[2] - first.on[2]) <= 1), seen.map((s) => `${s.id} ${s.on[2]}`).join(', '));
+  const [x, y, pw, ph] = first.panel;
+  check(`${label}: the panel is on screen`, x >= 0 && y >= 0 && x + pw <= w + 1 && y + ph <= h + 1, `${first.panel} in ${w}x${h}`);
+  check(`${label}: the panel fills the screen less its edge (Phex: "full width")`, ph >= h - 20 && pw >= Math.min(w - 20, w > h ? 1100 : 600) - 1, `${pw}x${ph} of ${w}x${h}`);
+}
+
+try {
+  for (const s of SIZES) {
+    section(`start menu, ${s.name} (${s.w}x${s.h})`);
+    const fr = await open('&setup', s.w, s.h), d = fr.contentDocument;
+    await until(() => !d.getElementById('start').hidden, 5000);
+    await walk(d, s.name, s.w, s.h);
+    fr.remove();
+  }
+  section('the menu over a running game');
+  {
+    const fr = await open('', 390, 800), d = fr.contentDocument;
+    await until(() => fr.contentWindow.__lms.g.T > 0.2, 5000);
+    await tap(d.getElementById('cam-help'));
+    await until(() => !d.getElementById('start').hidden, 3000);
+    check('? opens the menu', !d.getElementById('start').hidden);
+    await walk(d, 'over the game', 390, 800);
+    fr.remove();
+  }
+} catch (e) {
+  check(`no error: ${e.message}`, false, e.stack);
+}
+t.done();
+</script>
