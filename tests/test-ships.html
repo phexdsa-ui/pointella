@@ -131,12 +131,15 @@ try {
   await tap(d().getElementById('spin'));
   await tap(tourBtn);
   check('tap Play all: the pill is lit and the ship turns again', tourBtn.classList.contains('primary') && s().tour && s().spin);
+  check('it flies in from the side', await until(() => s().tourPhase === 'in' && Math.abs(s().tourOffset) > 1, 20000) || s().tourPhase === 'stand', `${s().tourPhase} ${s().tourOffset}`);
+  check('then stands in the middle firing its weapon ahead', await until(() => s().tourPhase === 'stand' && s().tourOffset === 0 && s().fire?.shots > 0, 20000), JSON.stringify(s().fire));
+  check('and flies out the other way', await until(() => s().tourPhase === 'out' && s().tourOffset > 1 && !s().fire, 20000), `${s().tourPhase} ${s().tourOffset}`);
   check('its name and look show big over it', !nameEl.hidden && nameEl.textContent.startsWith(SHIPS[ids[0]].title) && nameEl.textContent.length > SHIPS[ids[0]].title.length, nameEl.textContent);
   check('after its turn the next one comes by itself', await until(() => s().ship === ids[1] && !s().loading, 90000), s().ship);
   check('... with its name', nameEl.textContent.startsWith(SHIPS[ids[1]].title));
   await tap(tourBtn);
   const stay = s().ship; await wait(3000);
-  check('tap Play all again: it stops, the name goes, the ship stays', !s().tour && nameEl.hidden && s().ship === stay);
+  check('tap Play all again: it stops, the name goes, the ship stays in the middle, no more fire', !s().tour && nameEl.hidden && s().ship === stay && !s().fire && !s().tourPhase);
   await tap(tourBtn); await tap(d().getElementById('fight'));
   check('Battle stops it', !s().tour);
   await tap(d().getElementById('fight'));

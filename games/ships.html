@@ -24,7 +24,8 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: non
 /* the boss bar of the battle mock: a row of dots, lit by health */
 #hp .bar { display: flex; gap: 3px; justify-content: center; }
 #hp .bar i { width: 6px; height: 6px; border-radius: 50%; background: var(--night-600); }
-#bar { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 8px; z-index: 2; }
+#bar { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 8px; z-index: 2; }
+#bar button { white-space: nowrap; }
 #name { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 78px); left: 0; right: 0; margin: 0; text-align: center; font: 400 30px/1.1 var(--font-display); color: var(--dot-soft); text-shadow: var(--glow-dot); z-index: 2; pointer-events: none; }
 #name small { display: block; font: 500 15px/1.4 var(--font-text, Fredoka, sans-serif); letter-spacing: .06em; opacity: .75; text-shadow: none; }
 #name[hidden] { display: none; }
@@ -181,6 +182,7 @@ for (const id of ['lights', 'fight']) $(id).addEventListener('click', () => setT
 function setTour(on) {
   if (state.tour === on) return;
   state.tour = on; $('tour').classList.toggle('primary', on); $('tour').setAttribute('aria-pressed', on); $('name').hidden = !on || !state.ship;
+  if (!on) { stopFire(); if (cur) cur.root.position.set(0, 0, 0); state.tourPhase = null; }
   if (on) {
     if (state.fighting) { state.fighting = false; $('fight').classList.remove('primary'); $('fight').setAttribute('aria-pressed', false); stopBattle(); }
     if (!state.spin) { state.spin = true; $('spin').classList.add('primary'); $('spin').setAttribute('aria-pressed', true); }
@@ -188,6 +190,31 @@ function setTour(on) {
   }
 }
 $('tour').onclick = () => setTour(!state.tour);
+// In the tour a ship flies in from the side, stands turning while it fires its weapon ahead (at a
+// mark far off its nose, never drawn), and flies out the other side; then the next one.
+const TOUR_IN = 1.2, TOUR_OUT = 1.0, SWEEP = LEN * 3;
+let fire = null, mark = null;
+function startFire() {
+  if (fire || !cur) return;
+  mark = new THREE.Group(); mark.position.set(0, 0, LEN * 20); mark.rotation.y = Math.PI; scene.add(mark);
+  fire = createBattle(scene, [
+    { root: cur.root, kind: SHIPS[state.ship].weapon, color: new THREE.Color(SHIP_TEAMS.find((t) => t.id === state.team).color), len: LEN, dots: ASSETS.get(state.ship).pos },
+    { root: mark, kind: 'darts', color: new THREE.Color(1, 1, 1), len: LEN, dots: new Float32Array(3) },
+  ]);
+  fire.cease(1); // the mark never fires back
+}
+function stopFire() { if (fire) { fire.dispose(); fire = null; } if (mark) { scene.remove(mark); mark = null; } state.fire = null; }
+const ease = (x) => x * x * (3 - 2 * x);
+function tourStep(now) {
+  const el = (now - state.shownAt) / 1000, ids = Object.keys(SHIPS), next = ids[(ids.indexOf(state.ship) + 1) % ids.length];
+  let off = 0;
+  if (el < TOUR_IN) { off = -(1 - ease(el / TOUR_IN)) * SWEEP; state.tourPhase = 'in'; }
+  else if (el < TOUR_IN + TOUR_SECS) { if (!fire) { startFire(); assetOf(next).catch(() => {}); } state.tourPhase = 'stand'; } // the next one loads meanwhile
+  else if (el < TOUR_IN + TOUR_SECS + TOUR_OUT) { stopFire(); off = ease((el - TOUR_IN - TOUR_SECS) / TOUR_OUT) * SWEEP; state.tourPhase = 'out'; }
+  else { stopFire(); state.tourShown++; show(next); return; }
+  cur.root.position.set(Math.cos(state.yaw) * off, 0, -Math.sin(state.yaw) * off); // along the screen, whichever way the camera looks
+  state.tourOffset = off;
+}
 
 let drag = null, pitch = 0.35, dist = 1, last = performance.now();
 canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) */ } });
@@ -199,7 +226,7 @@ function size() { const dpr = Math.min(devicePixelRatio || 1, 2); renderer.setPi
 addEventListener('resize', size); size();
 (function frame(now) {
   requestAnimationFrame(frame);
-  if (state.tour && !state.loading && performance.now() - state.shownAt > TOUR_SECS * 1000) { const ids = Object.keys(SHIPS); state.tourShown++; show(ids[(ids.indexOf(state.ship) + 1) % ids.length]); }
+  if (state.tour && cur && !state.loading) tourStep(now);
   const dt = q.has('fixed') ? 1 / 60 : Math.min(0.1, (now - last) / 1000); last = now; // ?fixed: every frame 1/60 s (pictures from a slow machine)
   if (state.spin && !drag) state.yaw += dt * 0.3;
   const fit = Math.min(Math.tan(16 * Math.PI / 180), Math.tan(16 * Math.PI / 180) * camera.aspect); // the narrower of the two view angles
@@ -211,6 +238,7 @@ addEventListener('resize', size); size();
     battle.update(dt * (+q.get('speed') || 1));
     $('hp').querySelectorAll('.bar').forEach((bar, i) => [...bar.children].forEach((d, k) => { d.style.background = k < Math.ceil(battle.hp[i] * 20) ? [TEAM, FOE][i].value.getStyle() : ''; }));
   }
+  if (fire) { fire.setScale(DOTS.uniforms.uScale.value, r); fire.update(dt); state.fire = { shots: fire.shots[0], alive: fire.alive }; }
   renderer.render(scene, camera);
   if (cur) state.frames++;
 })(performance.now());
