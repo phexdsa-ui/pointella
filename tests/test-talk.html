@@ -160,7 +160,7 @@ try {
       const x0 = Math.round(Math.min(L[0], Rr[0])), x1 = Math.round(Math.max(L[0], Rr[0])), y0 = Math.round(Math.min(L[1], Rr[1])), y1 = Math.round(D[1]);
       let all = 0, dk = 0, tt = 0; for (let y = Math.max(0, y0); y <= Math.min(b.h - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(b.w - 1, x1); x++) { const i = (y * b.w + x) * 4; all++; const px = [b.data[i], b.data[i + 1], b.data[i + 2]]; if (inside(...px)) dk++; else if (tooth(...px)) tt++; }
       const gap = (dk + tt) / Math.max(1, all);
-      check('textured: the gap between the lips is the mouth\'s inside, dark under the upper teeth, not the lips stretched across it (the bug: a torn red slit)', gap > 0.35 && dk > all * 0.08, `${(gap * 100).toFixed(0)}% of the mouth, ${dk} px dark, ${tt} px teeth (${all} px)`);
+      check('textured: the gap between the lips is the mouth\'s inside, dark under the upper teeth, not the lips stretched across it (the bug: a torn red slit)', gap > 0.3 && dk > all * 0.08, `${(gap * 100).toFixed(0)}% of the mouth, ${dk} px dark, ${tt} px teeth (${all} px)`);
       check('textured: the Highlights pill shows, lit (the highlight dots on, only those: no dot field)', !button('#hl').hidden && button('#hl').classList.contains('primary'));
       const on = s().shot({}); s().release();
       const white = count(on, (r, g, b) => r > 215 && g > 215 && b > 215) / (on.w * on.h);

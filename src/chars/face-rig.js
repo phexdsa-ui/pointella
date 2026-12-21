@@ -141,9 +141,11 @@ export function faceRig(pos, nose, face, { kind = null, sides = null } = {}) { /
     // the face's front only: not the neck, the collar, the ears or the hair behind
     const deep = face.depth ?? 0.32, front = 1 - sm(deep + 1.1 * dx * dx, deep + 0.1 + 1.1 * dx * dx, -dz); // depth: how far behind the nose the face goes (a muzzle: further)
     if (front <= 0 || dy < face.chin - (face.chinFade ?? 0.04) || dy > face.brow + 0.35 * size || Math.abs(dx) > 0.6 * size) continue;
-    dot.u = dx * su; // the lips' line laid straight for the engine's shapes (its bend fades out away from the mouth), a point on the cut a hair to its side
+    dot.u = dx * su; // the lips' line laid straight for the engine's shapes (its bend fades out away from the mouth), a point on the cut a hair to its side: less towards
+    // the corners, none past them, so both sides of the cut move as one there (the bug: a dark slit running out of each corner)
+    const hair = 0.003 * size * Math.max(0, 1 - (dot.u / cu) ** 2);
     const flat = dy - (line - face.seam) * (1 - sm(0.05 * size, 0.2 * size, Math.abs(off)));
-    dot.v = H.v(sides?.[i] ? face.seam + sides[i] * 0.003 * size : flat);
+    dot.v = H.v(sides?.[i] ? face.seam + sides[i] * hair : flat);
     // the face lines' dots: the lip seam's line stays with the upper lip, the brows' lines are brows
     dot.feature = FEATURE_ID.skin; dot.curve = false;
     if (kind && kind[i * 2] === 2) {
@@ -266,16 +268,16 @@ export function rigMesh(mesh, nose, face, pos, material = mesh.material) {
   material.onBeforeCompile = (sh, r) => {
     before?.call(material, sh, r);
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aJaw, aSide, aInside, aGap; uniform float uJawA; varying float vSide, vInside, vGap;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aJaw, aSide, aInside, aGap; uniform float uJawA, uOpen; varying float vDrop, vInside, vGap;')
       .replace('#include <skinning_vertex>', `{ // the jaw: turned about its hinge (face-rig.js), before the skin
   float a = uJawA * aJaw; vec3 k = vec3(${f(ax.map((x) => x / al))}), q = transformed - vec3(${f(hp)});
   transformed = vec3(${f(hp)}) + q * cos(a) + cross(k, q) * sin(a) + k * dot(k, q) * (1.0 - cos(a));
-  vSide = aSide; vInside = aInside; vGap = aGap; }
+  vDrop = aSide < 0.0 ? uOpen * aInside : 0.0; vInside = aInside; vGap = aGap; }
 #include <skinning_vertex>`);
     // the strip between the lips (cutSeam) is the mouth's inside: dark, the upper teeth under the upper lip, in its shade
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uOpen; varying float vSide, vInside, vGap;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDrop, vInside, vGap;')
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-if (vGap > 0.5) { float down = (1.0 - vSide) * 0.5 * uOpen * vInside; // how far under the upper lip
+if (vGap > 0.5) { float down = vDrop; // how far under the upper lip
   float tooth = (1.0 - smoothstep(${f([FACE.teethH * size * 0.8])}, ${f([FACE.teethH * size])}, down)) * smoothstep(0.12, 0.45, vInside);
   gl_FragColor.rgb = mix(vec3(${f(FACE.dark)}), vec3(${f(FACE.teeth)}) * (0.35 + 0.65 * smoothstep(0.0, ${f([FACE.teethH * size * 0.6])}, down)) * (0.45 + 0.55 * vInside), tooth); }`);
   };
