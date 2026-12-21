@@ -102,3 +102,5 @@ onto the minimap; now they get smaller and stay in their room (**choice**). The 
 The browser's bars coming and going, the camera hole, a font that loads late
 and how small the counters get on an upright phone (two lines at about 0.7)
 are for Phex to see ([gaps.md](../gaps.md)).
+
+The chill opening scene ([opening.md](opening.md)) hides the whole HUD while it plays (`body[data-opening]`); its Skip is the one part on screen then (`opening skip` in `HUD_PARTS`), checked by `tests/test-lms-opening.html`.

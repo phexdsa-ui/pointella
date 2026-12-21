@@ -17,6 +17,8 @@
 // ?seed=N picks the map's seed.
 // ?galaxy: the chill galaxy, step 1 (docs/lms/galaxy.md): opens the galaxy view, 🌌 brings it back; Visit plays
 // that system as a chill world of your own. Behind this link only until it goes online.
+// ?opening: on a test page, the chill opening scene plays as it would for a player (?test leaves it out); ?opening=again: also when
+// it was seen before (docs/lms/opening.md).
 // Online play uses SERVER_URL; ?online: the server this page came from; ?dev: the dev server, with main's newest version; ?server=wss://...: another one (?test: none unless asked).
 
 import { createGame, defaultPlayers, mapFor, TYPES, TYPE_IDS, TEAMS, RULES, FLAGS, FLAG_IDS } from './rules.js';
@@ -54,6 +56,7 @@ import { createWatchView } from './watch-view.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
 import { RIFT } from './rift.js';
 import { isTester, unlock, forget, testerCode, createTesterTab } from './tester.js';
+import { createOpening } from './opening.js';
 
 const q = new URLSearchParams(location.search);
 // Phex 2026-12-19 (card): "Galaxy on for chill": the chill link (?chill) opens the galaxy, online with everyone
@@ -1538,7 +1541,7 @@ function loop(now) {
   const dt = Math.min(0.1, (now - (lastT || now)) / 1000);
   lastT = now;
   if (net) followNet();
-  if (running) {
+  if (running && !(opening?.holds && !net)) {   // offline the rules hold still while the opening scene plays
     acc = Math.min(acc + dt * speed * (net ? net.rate() : 1), 1);
     let t0 = fps ? performance.now() : 0;
     while (acc >= TICK && running) {
@@ -1555,6 +1558,7 @@ function loop(now) {
     if (g.over && !ended) { ended = true; running = false; closeMenu(); showEnd(); }
   }
   chat.read();   // before view.frame, which empties the events
+  opening?.frame(dt);   // the chill opening scene: its camera before the map is drawn, its staged parts over it
   // while the galaxy covers the map, the game goes on but nothing of it is drawn: two full-screen canvases
   // drawn every frame were too much for the phone (Phex's recording of the galaxy); the minimap is hidden there
   if (planetCard?.isOpen && (planetT -= dt) <= 0) { planetT = 0.25; planetCard.tick(); }   // the planet card's numbers, 4 times a second (the map goes on under it)
@@ -1595,6 +1599,7 @@ function openMenu() {
   tab('setup').hidden = true; tab('online').hidden = !net;
   $('menuFoot').hidden = false; $('start').classList.add('over');
   showTab(net ? 'online' : 'play');
+  $('opReplay').hidden = g.mode !== 'chill';
   $('start').hidden = false;
 }
 function closeMenu() {
@@ -1953,7 +1958,7 @@ function followNet() {
 
 $('go').addEventListener('click', () => {
   if (net) { enterFull(); net.go(); return; }
-  enterFull(); $('start').hidden = true; g.begin(); running = true; hint('Tip: teleport once now, then send fleets with the sidebar', 4000); });
+  enterFull(); $('start').hidden = true; g.begin(); running = true; hint('Tip: teleport once now, then send fleets with the sidebar', 4000); maybeOpening(); });
 $('again').addEventListener('click', () => {
   enterFull();
   if (net) { $('againSay').textContent = net.again() ? 'Finding the next match…' : 'Not connected to the server, trying again…'; return; }
@@ -1962,13 +1967,30 @@ $('again').addEventListener('click', () => {
   if (SETUP) { showTab('setup'); $('start').hidden = false; running = false; } else running = true;
 });
 
+// ---------- the chill opening scene (opening.js, docs/lms/opening.md; Phex: "not a trailer only but an ingame
+// opening scene") ----------
+// The first time you pick Chill on this device; the guide's Replay plays it again. With the galaxy (?galaxy, the
+// chill link) it starts on the galaxy map, without it (offline Chill) only the beats in your system play.
+let opening = null, galOpenFn = null, galCloseFn = null;
+function openingOf() {
+  opening ??= createOpening({ before: $('hud'), view: () => view, game: () => g, me: () => ME, slowFps: TEST ? 0 : undefined,
+    galaxy: galView ? { gv: galView, open: () => galOpenFn?.(), close: () => galCloseFn?.(), get home() { return galHere >= 0 ? galHere : galView.home; }, name: (id) => galaxy?.systems[id]?.name ?? '' } : null,
+    onEnd: () => { updateTop(); updateSkills(); hint('Tap the belt to mine', 4000); } });
+  return opening;
+}
+function maybeOpening() {
+  if (g?.mode !== 'chill' || (TEST && !q.has('opening'))) return;
+  const op = openingOf();
+  if (q.get('opening') === 'again' || op.shouldPlay()) op.start();
+}
+$('opReplay').addEventListener('click', () => { if (!running || g.mode !== 'chill') return; closeMenu(); openingOf().start(); });
 showNet();
 showTypes();
 newGame(TEST ? 7 : Number(q.get('seed')) || ((Math.random() * 1e9) | 0), SETUP, gameMode === 'rift' ? riftTeam : teamSize);
 // the shared link: online, into the chill world once the server answers; with no server, a chill world of your own
 if (autoChill) {
   if (SERVER) { $('netSay').textContent = 'Connecting to the chill world…'; setTimeout(() => showTab('online'), 400); }   // a moment for a test page to put its made-up socket in
-  else { autoChill = false; newGame(TEST ? 7 : (Math.random() * 1e9) | 0, false, teamSize, 'chill'); $('start').hidden = true; g.begin(); running = true; }
+  else { autoChill = false; newGame(TEST ? 7 : (Math.random() * 1e9) | 0, false, teamSize, 'chill'); $('start').hidden = true; g.begin(); running = true; maybeOpening(); }
 }
 if (autoMatch) {
   if (SERVER) { $('netSay').textContent = `Connecting for ${autoMode === 'rift' ? 'a Rift Breach match' : 'a match'} of ${autoMatch} a team…`; setTimeout(() => showTab('online'), 400); }
@@ -2031,7 +2053,7 @@ if (q.has('galaxy')) {
   galaxyIn = (n) => {
     if (n.gal.seed !== galaxy.seed) hint(`The server plays galaxy ${n.gal.seed}, this page shows ${galaxy.seed}`, 4000);
     galView.setTeam(g.P(ME).team); galView.setHere(n.sys); galView.setKnown(n.found); galView.setOpened(n.opened); galView.setWar(n.war); galView.setHalls(n.halls); galHere = n.sys;
-    if (galView.isOpen) closeGal();
+    if (galView.isOpen && !opening?.isOn) closeGal();   // the opening scene closes it itself
     const s = galaxy.systems[n.sys]; if (s) hint(`${s.name}: ${s.heart ? 'the middle of the galaxy' : s.aerie != null ? 'the Aerie, the Merc dock' : s.zone === 'core' ? 'in the core' : (/^[aeiou]/.test(s.zone) ? 'an ' : 'a ') + s.zone + ' system'}`, 3000);
   };
   // the connection, quietly (Phex: a pill "Can't reach the server" every 2 s "needs a better solution"): while it
@@ -2048,6 +2070,8 @@ if (q.has('galaxy')) {
   if (SERVER) { autoGalaxy = true; setTimeout(openNet, 400); }   // a moment for a test page to put its made-up socket in
   // you start in your home system, playing: the start screen would cover 🌌 (Phex: "i cant hit the galaxy button")
   if (!$('start').hidden) { newGame(galaxy.systems[galHere].seed, false, teamSize, 'chill', { galaxy: { gal: galaxy, here: galHere, explore: true } }); $('start').hidden = true; g.begin(); running = true; }
+  galOpenFn = () => { openGal(); galView.pick(-1); }; galCloseFn = closeGal;
+  maybeOpening();
 }
 // ---------- testers (docs/lms/testers.md; Phex: "Before we release I need a testers badge. That shall be connected
 // to people with a code. We keep it simple for now 1234") ----------
@@ -2110,6 +2134,7 @@ if (TEST) {
     get galView() { return galView; },
     get galHere() { return galHere; },
     versionLine, showVersion,
+    get opening() { return opening; }, openingOf, maybeOpening,
   };
 }
 requestAnimationFrame(loop);

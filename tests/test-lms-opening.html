@@ -1,0 +1,160 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing chill opening scene test</title>
+<!--
+  The chill opening scene (games/lms/opening.js, docs/lms/opening.md; Phex: "not a trailer only but an ingame
+  opening scene"), with simulated touches:
+    1. offline Chill: pick Chill, Start: the scene plays (only the beats in your system: no galaxy here), the HUD
+       is hidden, Skip is the only part on screen and big enough to tap, the rules hold still, a tap on the map
+       gives no order; Skip ends it: the HUD is back, the camera on your mothership, the first ask, the rules go
+       on; nothing staged is left in the world; seen, so a new chill world does not play it again
+    2. the guide's Replay (only in Chill) plays it again; not in a battle, and a battle's Start plays nothing
+    3. the chill link (?galaxy): every beat in order, the galaxy beats on the galaxy map, the home beat with
+       your home's name, the captain talking in the arrival, the staged convoy, station and pirates, then the
+       hand over back in your system
+    4. a slow phone (under 30 frames a second in the first 2 s) jumps to the hand over
+  Fonts, the look and the phone's speed are for Phex to see on a phone.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0 470px 0 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 450px; height: 400px; border: 1px solid #345; display: block; position: fixed; top: 8px; right: 8px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { createOpening, BEATS, OPENING } from '../games/lms/opening.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+localStorage.removeItem(OPENING.key);
+
+async function open(query) {
+  const frame = document.createElement('iframe');
+  frame.src = `../games/lms.html?test${query}`;
+  document.body.append(frame);
+  const end = performance.now() + 15000;
+  while (!frame.contentWindow?.__lms && performance.now() < end) await wait(5);
+  safeCapture(frame.contentWindow);
+  frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in tests'));
+  return frame;
+}
+const shown = (el) => !!el && !el.hidden && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0;
+
+try {
+  section('offline Chill: Start plays the scene');
+  {
+    const fr = await open('&setup&opening&gl=0'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    await until(() => L.g && !$('start').hidden, 5000);
+    await tap(d.querySelector('#modePicks [data-mode="chill"]'));
+    check('Chill picked', L.g.mode === 'chill');
+    await tap($('go'));
+    const op = await until(() => L.opening?.isOn && L.opening);
+    check('Start in Chill: the opening scene plays', !!op?.isOn);
+    check('without the galaxy only the beats in your system', op && op.beats.join() === BEATS.filter((b) => b.where === 'system').map((b) => b.id).join(), op?.beats.join());
+    check('it starts with the arrival, the captain talking', op?.beat === 'arrival' && shown(d.querySelector('.op-say')) && /Marek/.test(d.querySelector('.op-who').textContent) && d.querySelector('.op-line').textContent.length > 10);
+    check('the HUD is hidden while it plays', getComputedStyle($('hud')).visibility === 'hidden');
+    const parts = L.hudAudit ? (await import('../games/lms/hud.js')).hudParts(d) : [];
+    check('Skip is the only HUD part on screen', parts.length === 1 && parts[0].name === 'opening skip', parts.map((p) => p.name).join());
+    const audit = L.hudAudit(d, { tap: 40 });
+    check('Skip on screen and big enough to tap', !audit.off.length && !audit.small.length, JSON.stringify(audit));
+    const T0 = L.g.T; await wait(600);
+    check('offline the rules hold still meanwhile', L.g.T === T0, `${T0} -> ${L.g.T}`);
+    const cam0 = { ...L.view.cam }; await wait(400);
+    check('the camera moves by itself', Math.abs(L.view.cam.z - cam0.z) + Math.abs(L.view.cam.x - cam0.x) > 1e-6);
+    // a tap on the map gives no order
+    const p = L.g.P(L.ME), before = JSON.stringify(p.fleets.map((f) => [f.state, f.tx, f.ty])), selBefore = L.mode;
+    const hit = d.elementFromPoint(w.innerWidth / 2, w.innerHeight / 2);
+    check('a finger on the map lands on the scene, not the map', !!hit?.closest('#opening'), hit?.id || hit?.className);
+    await tap(hit);
+    check('a tap there gives no order', JSON.stringify(p.fleets.map((f) => [f.state, f.tx, f.ty])) === before && L.mode === selBefore && op.isOn);
+    const structs = L.g.structs.length, haulers = L.g.haulers.length, pirates = L.g.pirates.length;
+    op.frame(5); op.frame(4);   // on to the build
+    await until(() => op.beat === 'build');
+    check('the build beat: a convoy flies to a dotted site', op.staged('build', 0.3).haulers.some((h) => h.kind === 'convoy') && op.staged('build', 0.3).structs.some((s) => s.kind === 'station' && !s.built));
+    check('…and the station stands', op.staged('build', 0.9).structs.some((s) => s.kind === 'station' && s.built) && !op.staged('build', 0.9).haulers.some((h) => h.kind === 'convoy'));
+    check('the staged parts are not in the rules', L.g.structs.length === structs && L.g.haulers.length === haulers && L.g.pirates.length === pirates);
+    await tap($('opSkip'));
+    await until(() => !op.isOn);
+    check('Skip ends it', !op.isOn && $('opening').hidden);
+    check('the HUD is back', getComputedStyle($('hud')).visibility !== 'hidden' && shown($('minimap')));
+    const me = L.g.P(L.ME);
+    check('the camera on your mothership', Math.abs(L.view.cam.x - me.x) < 1 && Math.abs(L.view.cam.y - me.y) < 1);
+    check('the first ask shows', /belt/.test($('hintText').textContent), $('hintText').textContent);
+    const T1 = L.g.T; await until(() => L.g.T > T1 + 0.2, 3000);
+    check('the rules go on', L.g.T > T1);
+    check('nothing staged is left in the world', L.g.structs.length === structs && L.g.haulers.length === haulers);
+    check('seen: kept on this device', localStorage.getItem(OPENING.key) === '1');
+    L.maybeOpening();
+    check('a new chill world does not play it again', !op.isOn);
+
+    section('the guide\'s Replay');
+    L.openMenu(); L.showTab('guide');
+    check('Replay is in the guide in Chill', shown($('opReplay')));
+    await tap($('opReplay'));
+    check('Replay closes the menu and plays it again', !L.menuOpen && op.isOn && op.beat === 'arrival');
+    await tap($('opSkip'));
+    check('…and Skip ends it again', !op.isOn);
+    L.newGame(3, true, 4, 'battle');
+    L.running = true; L.openMenu(); L.showTab('guide');
+    check('no Replay in a battle', !shown($('opReplay')));
+    L.closeMenu();
+    localStorage.removeItem(OPENING.key);
+    L.maybeOpening();
+    check('a battle plays no opening scene', !op.isOn);
+    fr.remove();
+  }
+
+  section('the chill link: the galaxy beats');
+  {
+    localStorage.removeItem(OPENING.key);
+    const fr = await open('&galaxy&opening&gl=0'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
+    const op = await until(() => L.opening?.isOn && L.opening, 8000);
+    check('the chill link plays it at once', !!op?.isOn);
+    check('every beat, in order', op && op.beats.join() === BEATS.map((b) => b.id).join(), op?.beats.join());
+    check('the first beat on the galaxy map', op?.beat === 'galaxy' && L.galView.isOpen && /400/.test(d.querySelector('.op-words b').textContent));
+    check('the galaxy\'s side board is hidden', !shown(d.querySelector('.gal-board')));
+    op.frame(BEATS[0].len);
+    const home = L.galaxy.systems[L.galHere >= 0 ? L.galHere : L.galView.home].name;
+    check('home: your home system\'s name', op.beat === 'home' && d.querySelector('.op-words b').textContent === home, d.querySelector('.op-words b').textContent);
+    const z0 = L.galView.cam.z; op.frame(2);
+    check('the galaxy camera dives in', L.galView.cam.z > z0);
+    op.frame(2.01);
+    check('arrival: back on the map of your system', op.beat === 'arrival' && !L.galView.isOpen && shown(d.querySelector('.op-say')));
+    for (let k = 0; k < 3; k++) op.frame(5);   // arrival, gather, build
+    await until(() => op.beat === 'danger' || op.beat === 'further');
+    const dz = op.staged('danger', 0.3), dr = op.staged('danger', 0.9);
+    check('danger: pirates come for the station, then run', dz.pirates.length === 2 && dz.pirates.every((p) => !p.flee) && dr.pirates.every((p) => p.flee));
+    while (op.beat !== 'further' && op.isOn) op.frame(1);
+    check('further in: the galaxy map again', op.beat === 'further' && L.galView.isOpen);
+    op.frame(5.01);
+    check('the hand over: in your system, the captain\'s last line', op.beat === 'hand' && !L.galView.isOpen && /mine/.test(d.querySelector('.op-line').textContent));
+    op.frame(5.01);
+    check('then it ends by itself, the HUD back', !op.isOn && getComputedStyle($('hud')).visibility !== 'hidden');
+    fr.remove();
+  }
+
+  section('a slow phone');
+  {
+    const host = document.createElement('div'); document.body.append(host);
+    const g = { P: () => ({ x: 0, y: 0, team: 0 }), deposits: [] };
+    const cam = { x: 0, y: 0, z: 1 }, view = { cam, size: { W: 400, H: 300 }, minZ: () => 0.05, toScreen: (x, y) => ({ x, y }) };
+    const op = createOpening({ host, view: () => view, game: () => g, me: () => 0, store: null, slowFps: 30 });
+    op.start();
+    for (let k = 0; k < 21; k++) op.frame(0.1);   // 10 frames a second
+    check('under 30 fps in the first 2 s: on to the hand over', op.beat === 'hand', op.beat);
+    const fast = createOpening({ host, view: () => view, game: () => g, me: () => 0, store: null, slowFps: 30 });
+    fast.start();
+    for (let k = 0; k < 130; k++) fast.frame(1 / 60);
+    check('a fast one plays on', fast.beat === 'arrival', fast.beat);
+    op.skip(); fast.skip(); host.remove();
+  }
+} catch (e) {
+  check(`no error (${e.message})`, false);
+}
+restore();
+t.done();
+</script>
