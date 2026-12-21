@@ -6,6 +6,9 @@ in the pull request that closes it.
 
 ## Waiting on Phex
 
+- Promo played live ([promo.md](promo.md)): confirm the shots, lengths, captions and cards;
+  not yet tried on a phone (all shots were checked headless on a software GPU, slowly). The
+  frame-exact mp4 render and music are the next steps.
 - Last Man Standing structure levels ([lms/levels.md](lms/levels.md)): confirm the
   numbers (level costs 1.5x and 2.5x, health and gains, range, portal jump) and that a
   teammate may raise yours. Not yet tried on a phone (the ⬆ key among five keys, the
