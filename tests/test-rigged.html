@@ -91,22 +91,33 @@ try {
     check('tap Textured: back to dots', await until(() => s().who === id && !s().textured, 90000) && !d().getElementById('gl').hidden && !look.classList.contains('primary'));
   }
   section('Play all: one after the other, looking around');
-  frame.src = `../games/rigged.html?who=${ids[0]}&move=idle&look=dots&tourSecs=2`;
+  frame.src = `../games/rigged.html?who=${ids[0]}&move=idle&look=dots&tourSecs=2&voice=0`;
   check('loads', await until(() => s()?.who === ids[0] && s().frames > 3, 90000), s()?.error);
   const tour = d().getElementById('tour'), nameEl = d().getElementById('name');
   check('a Play all pill at the bottom', !!tour && getComputedStyle(tour).display !== 'none' && tour.textContent === 'Play all');
   await tap(tour);
   check('tap Play all: the pill is lit and the move is Look around', tour.classList.contains('primary') && s().tour && s().move === 'look' && d().querySelector('#bar [data-move="look"]').classList.contains('primary'));
   check('the name shows big over the character', !nameEl.hidden && nameEl.textContent === RIGGED[ids[0]].title, nameEl.textContent);
+  const sayEl = d().getElementById('say');
+  if (!RIGGED[ids[0]].draftFace) {
+    check('it says a line: the words come under its name', await until(() => !sayEl.hidden && sayEl.textContent.length > 5, 10000), sayEl.textContent);
+    let most = 0; await until(() => { most = Math.max(most, s().jaw); return most > 0.15; }, 8000);
+    check('its mouth moves with the words', most > 0.15, most.toFixed(2));
+    check('it stays until the line is said', s().hold >= s().line.length / 16, `${s().hold} s`);
+  }
   check('after its turn the next one comes by itself', await until(() => s().who === ids[1] && !s().loading, 120000), s().who);
   check('... with its name, still looking around', nameEl.textContent === RIGGED[ids[1]].title && s().move === 'look');
+  check('... and the next line', !RIGGED[ids[1]].draftFace ? await until(() => s().line && s().lineN === 2, 5000) : true, s().line);
   await tap(tour);
   const stay = s().who; await wait(3500);
-  check('tap Play all again: it stops, the name goes, the character stays', !s().tour && !tour.classList.contains('primary') && nameEl.hidden && s().who === stay && !s().loading);
+  check('tap Play all again: it stops, the name and the words go, the character stays', !s().tour && !tour.classList.contains('primary') && nameEl.hidden && sayEl.hidden && !s().line && s().who === stay && !s().loading);
   await tap(tour); await tap(d().querySelector('#bar [data-move="swing"]'));
   check('a move tap stops it too', !s().tour && s().move === 'swing');
   await tap(tour); await tap(d().querySelector(`#cast [data-who="${ids[2]}"]`));
   check('a name tap stops it and shows that one', !s().tour && await until(() => s().who === ids[2], 90000));
+  { const bear = ids.find((x) => RIGGED[x].draftFace);
+    if (bear) { await tap(d().querySelector(`#cast [data-who="${bear}"]`)); await until(() => s().who === bear && !s().loading, 90000); await tap(tour);
+      check(`${RIGGED[bear].title} stays silent in Play all (his face does not talk yet)`, await until(() => s().tour && s().who === bear, 3000) && !s().line && d().getElementById('say').hidden); await tap(tour); } }
   const errors = frameErrors(frame);
   check('no errors in the page', errors.length === 0, errors.join(' | '));
 } catch (e) { check('the checks ran to the end', false, e.message); }
