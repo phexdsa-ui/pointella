@@ -322,7 +322,8 @@ export function rigMesh(mesh, nose, face, pos, material = mesh.material) {
   transformed = vec3(${f(hp)}) + q * cos(a) + cross(k, q) * sin(a) + k * dot(k, q) * (1.0 - cos(a));
   vDrop = aSide < 0.0 ? uOpen * aInside : 0.0; vInside = aInside; vGap = aGap; vLip = aLip; }
 #include <skinning_vertex>`)
-      .replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z += aGap * 0.0004 * gl_Position.w; // the strip lies behind the lips, so its triangles never show through them');
+      .replace('#include <project_vertex>', `#include <project_vertex>
+if (aGap > 0.5) { vec4 back = projectionMatrix * vec4(mvPosition.xy, mvPosition.z - ${f([0.003 * size])}, 1.0); gl_Position.z = back.z / back.w * gl_Position.w; } // the strip lies a hair behind the lips, so its triangles never show through them`);
     // the paint is read inside each triangle only (centroid): a smoothed edge pixel reads past it else, and the border of a piece of the paint shows as a hairline
     for (const [k, part] of [['vertexShader', 'uv_pars_vertex'], ['fragmentShader', 'uv_pars_fragment']]) sh[k] = sh[k].replace(`#include <${part}>`, ShaderChunk[part].replace('varying vec2 vMapUv', 'centroid varying vec2 vMapUv'));
     // the strip between the lips (cutSeam) is the mouth's inside: dark, the upper teeth under the upper lip, in its shade; the lips' edges run softly into it (SOFT)

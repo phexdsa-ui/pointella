@@ -155,12 +155,13 @@ try {
       const a = s().shot({}), b = s().shot({ jawOpen: 0.5 }); s().release();
       check('textured: the open mouth shows its dark inside (the bug: the lips stayed shut, the chin stretched)', count(b, darkRed) > count(a, darkRed) + 15, `${count(a, darkRed)} -> ${count(b, darkRed)} px`);
       // the gap between the lips is dark through, not the lips' texture stretched across it (Phex's close-up: a torn red slit)
-      // within the mouth: between the corners, from the seam down a little (the textured model's own marks)
-      const F = s().textured.face.marks, P = (dx, dy) => s().project(dx + F.cx, dy, 0), L = P(-F.corner * 0.6, F.seam), Rr = P(F.corner * 0.6, F.seam), D = P(0, F.seam - 0.04);
+      // within the mouth: between the corners, from under the upper lip down to over the lower one (the textured model's own marks)
+      const T = s().textured, F = T.face.marks, lipZ = (dx) => { let best = 1, z = 0; for (let i = 0; i < T.face.n; i++) if (T.face.gap[i]) { const d = Math.abs(T.face.pos[i * 3] - T.nose[0] - F.cx - dx); if (d < best) { best = d; z = T.face.pos[i * 3 + 2] - T.nose[2]; } } return z; }; // the lips lie behind the nose tip: the view is turned, so their depth counts
+      const P = (dx, dy) => s().project(dx + F.cx, dy, lipZ(dx)), k = F.corner / 0.15, L = P(-F.corner * 0.35, F.seam - 0.02 * k), Rr = P(F.corner * 0.35, F.seam - 0.02 * k), D = P(0, F.seam - 0.08 * k);
       const x0 = Math.round(Math.min(L[0], Rr[0])), x1 = Math.round(Math.max(L[0], Rr[0])), y0 = Math.round(Math.min(L[1], Rr[1])), y1 = Math.round(D[1]);
       let all = 0, dk = 0, tt = 0; for (let y = Math.max(0, y0); y <= Math.min(b.h - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(b.w - 1, x1); x++) { const i = (y * b.w + x) * 4; all++; const px = [b.data[i], b.data[i + 1], b.data[i + 2]]; if (inside(...px)) dk++; else if (tooth(...px)) tt++; }
       const gap = (dk + tt) / Math.max(1, all);
-      check('textured: the gap between the lips is the mouth\'s inside, dark under the upper teeth, not the lips stretched across it (the bug: a torn red slit)', gap > 0.3 && dk > all * 0.08, `${(gap * 100).toFixed(0)}% of the mouth, ${dk} px dark, ${tt} px teeth (${all} px)`);
+      check('textured: the gap between the lips is the mouth\'s inside, dark under the upper teeth, not the lips stretched across it (the bug: a torn red slit)', gap > 0.7 && dk > all * 0.3, `${(gap * 100).toFixed(0)}% of the mouth, ${dk} px dark, ${tt} px teeth (${all} px)`);
       check('textured: the Highlights pill shows, lit (the highlight dots on, only those: no dot field)', !button('#hl').hidden && button('#hl').classList.contains('primary'));
       const on = s().shot({}); s().release();
       const white = count(on, (r, g, b) => r > 215 && g > 215 && b > 215) / (on.w * on.h);
