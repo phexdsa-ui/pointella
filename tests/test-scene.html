@@ -22,7 +22,8 @@
 <iframe id="stage" title="story scene"></iframe>
 <script type="module">
 import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
-import { makeScene, TALK, TALK_BOSS } from '../src/story/scene.js';
+import { makeScene, TALK, TALK_BOSS, TALK_CORE } from '../src/story/scene.js';
+import { SHIPS as SHIP_LIST, SHIP_TEAMS } from '../src/ships/ships.js';
 import { MONSTERS, MONSTER_IDS } from '../games/lms/rules.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
 import { SHIPS } from '../src/ships/ships.js';
@@ -55,6 +56,15 @@ try {
   check('they talk about it by name', bs.every((x) => x.lines.length === TALK_BOSS.length && x.lines.some((l) => l.text.includes(x.boss.name)) && !x.lines.some((l) => /\{(boss|n)\}/.test(l.text))));
   check('a boss can be fixed', makeScene({ seed: 2, cast, ships, mode: 'boss', bosses, boss: 'watcher' }).boss.id === 'watcher');
   check('a scene without a mode is still ships flying past', makeScene({ seed: 7, cast, ships }).mode === 'flyby' && !makeScene({ seed: 7, cast, ships }).boss && JSON.stringify(makeScene({ seed: 7, cast, ships }).ships) === JSON.stringify(a.ships));
+
+  section('the generator: the core boss');
+  const fleet = ['ward', 'lance', 'lance', 'darts', 'darts', 'darts', 'darts', 'darts'].map((w) => ships.find((id) => SHIP_LIST[id].weapon === w));
+  const cs = Array.from({ length: 20 }, (_, i) => makeScene({ seed: i + 1, cast, ships, mode: 'core', teams: SHIP_TEAMS.map((x) => x.id), fleet }));
+  check('the vault is the boss', cs.every((x) => x.mode === 'core' && x.boss.id === 'vault'));
+  check('two different teams', cs.every((x) => x.teams.length === 2 && x.teams[0] !== x.teams[1] && x.teams.every((id) => SHIP_TEAMS.some((t) => t.id === id))));
+  const per = (x, team, w) => x.ships.filter((f) => f.team === team && SHIP_LIST[f.ship].weapon === w).length;
+  check('each side: 1 ward, 2 lances, 5 darts (Phex)', cs.every((x) => x.ships.length === 16 && [0, 1].every((tm) => per(x, tm, 'ward') === 1 && per(x, tm, 'lance') === 2 && per(x, tm, 'darts') === 5)));
+  check('their talk: the two fleets, then the vault', cs.every((x) => x.lines.length === TALK_CORE.length));
 
   section('the page');
   const started = performance.now();
@@ -151,6 +161,29 @@ try {
   check('the boss is in the sky between the top bar and the frames', (() => { const v = s().bossAt; return v && v.y > 0.15 && v.y < s().skyBottom && v.x > 0.1 && v.x < 0.9; })(), JSON.stringify(s().bossAt));
   await tap(d().getElementById('boss'));
   check('tap Boss fight again: ships flying past, no boss', s().mode === 'flyby' && await until(() => s().ready && s().scene.mode === 'flyby', 150000) && !bz() && d().getElementById('bossbar').hidden);
+
+  section('the core boss');
+  await tap(d().getElementById('core'));
+  check('tap Core boss: a core scene', s().mode === 'core' && d().getElementById('core').classList.contains('primary') && !d().getElementById('boss').classList.contains('primary'));
+  check('it loads and plays', await until(() => s().ready && s().core && bz()?.name === 'The vault', 200000), s().error);
+  const CS = s().scene, fls = () => s().flights;
+  check('16 ships, two teams in their own colours', fls().length === 16 && new Set(fls().map((f) => f.team)).size === 2 && new Set(fls().map((f) => f.teamRGB.map((v) => v.toFixed(2)).join())).size === 2, fls().map((f) => f.team).join(' '));
+  check('the bar names the vault', d().querySelector('#bossbar .who').textContent === 'THE VAULT');
+  if (s().core.phase === 'approach') {
+    const L0 = fls().filter((f) => f.f.team === 0).map((f) => f.x), R0 = fls().filter((f) => f.f.team === 1).map((f) => f.x); await wait(500);
+    check('they come in: one team from the left, one from the right', s().core.phase !== 'approach' || (fls().filter((f) => f.f.team === 0).every((f, i) => f.x > L0[i]) && fls().filter((f) => f.f.team === 1).every((f, i) => f.x < R0[i])));
+    check('noses on the other fleet: straight across, left team to the right, right team to the left', s().core.phase !== 'approach' || fls().every((f) => f.heading[0] * (f.f.team ? -1 : 1) > 0.99), fls().map((f) => f.heading[0].toFixed(2)).join(' '));
+  } else check('they come in from both sides (already in here)', true);
+  check('the vault wakes: its plates open', await until(() => s().core.open > 0.8, 40000), s().core.open);
+  check('they turn on it: every nose on the vault', await until(() => s().core.phase === 'fight' && fls().every((f) => f.facing > 0.95), 40000), fls().map((f) => f.facing.toFixed(2)).join(' '));
+  { const hx = fls().map((f) => Math.abs(f.heading[0])), front = fls().filter((f) => f.f.slot < 3).map((f) => Math.abs(f.heading[0]));
+    check('a real turn, not straight across any more: ward and lances clearly, the fleet on average', front.length === 6 && front.every((x) => x < 0.9) && hx.reduce((a, b) => a + b) / hx.length < 0.93, fls().map((f) => f.heading[0].toFixed(2)).join(' ')); }
+  check('a battle for every ship', s().core.battles === 16 && bz().battles.length === 16);
+  check('they hit it, its plates flare', await until(() => bz().hits > 3 && s().core.flares > 3, 60000), `${bz().hits} ${s().core.flares}`);
+  check('it hits back', await until(() => bz().struck > 0, 60000), bz().struck);
+  check('left team on the left, right team on the right', fls().filter((f) => f.f.team === 0).every((f) => f.x < s().bossX) && fls().filter((f) => f.f.team === 1).every((f) => f.x > s().bossX));
+  await tap(d().getElementById('core'));
+  check('tap Core boss again: ships flying past', s().mode === 'flyby' && await until(() => s().ready && s().scene.mode === 'flyby', 150000) && !bz() && !s().core);
 
   section('a new scene');
   await tap(d().getElementById('new'));

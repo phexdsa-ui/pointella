@@ -67,6 +67,39 @@ drawing on a canvas (not a 3D model; there is none in the game yet), its size
 (30 units wide at 70 deep), the ships at 0.7 of their size round it, the
 numbers above.
 
+## A core boss: two fleets turn on the vault
+
+Phex: "now another one with some core boss", "utilize the latest battle
+effects and team color changes. i want two teams approaching in the scene and
+then turning on the boss", "use several ships per side ... i would say 1 ward,
+2 lances, 5 darts (frigates) per side". The Core boss pill (or `?mode=core`)
+plays it:
+
+- **Two fleets**: two different teams (from `SHIP_TEAMS`), each 1 cruiser
+  (ward), 2 destroyers (lances) and 5 frigates (darts), 16 ships. Each ship
+  wears its team colour on its lights (`teamShip` from
+  `src/ships/load-ship.js`, as on the ships page).
+- **Coming in** (6 s): in front of the vault and lower, the left team flies in
+  from the left edge, the right team from the right, noses on each other.
+- **The vault wakes**: the core boss (`src/story/vault.js`, `createVault`) is
+  a D20 of 20 dot plates round a white core, a gold D12 and a rose D8 turning
+  inside, two dashed orbit rings. Its plates swing open as the fleets arrive.
+- **They turn on it** (2.4 s): every ship climbs to its place round the vault
+  (ward nearest, lances beside it, frigates out wide, each team on its own
+  side) and turns its nose on it.
+- **The fight**: a battle a ship (`createBattle`) with the ship's own weapon,
+  in its team colour; the vault answers in gold, lances and darts in turn. A
+  hit flashes one of its plates. It takes 16 ships' worth of hits
+  (`CORE.tough`), then fades and comes back whole.
+- The talk is its own six turns (`TALK_CORE`), naming the vault.
+
+Choices made while building, for Phex to confirm: the vault as the core boss
+(dice shapes, as the dice table's), its size and place, the formation, the
+ships at 0.62 of their size, the timings and toughness above. Next, a scene
+that moves like a story (Phex: "first coming in, facing each other, boss
+appearing. turning on the boss. fighting it. running away", "a bit of a
+talking inbetween", "some ships getting blasted").
+
 ## The generator
 
 `src/story/scene.js`, data only: `makeScene({ seed, cast, ships, left,
