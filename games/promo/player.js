@@ -8,7 +8,8 @@
 //   player.start(i), pause(), resume(), restart(), state (for tests and the page)
 //   record: true plays nothing by itself: each await player.step(dt) moves the film on exactly dt
 //   seconds (the page on screen by its held clock, the fades and captions by hand) for a recorder
-//   to take one picture a step (games/promo/record.mjs). step() returns false at the end.
+//   to take one picture a step (games/promo/record.mjs). step() returns false at the end. A shot
+//   may load ten times as long (10 min): taking pictures slows the loading down.
 //   state: { i, id, t, playing, ended, cuts: [ids], skipped: [{ id, why }], waiting }
 
 const FADE = 600; // ms, the cross-fade at a cut
@@ -45,7 +46,7 @@ export function createPlayer({ stage, card, caption, dots, shots, timeout = 6000
           try { bad = w && shot.failed?.(w); ok = !!w && (shot.clock === false || !!w.__clock) && shot.ready(w); } catch { /* still loading */ }
           if (bad) return done(String(bad));
           if (ok) return done(null);
-          if (performance.now() - t0 > timeout) return done('took too long');
+          if (performance.now() - t0 > (record ? timeout * 10 : timeout)) return done('took too long'); // recording shares the thread with the pictures: loading is slower
           setTimeout(poll, 100);
         })();
       });

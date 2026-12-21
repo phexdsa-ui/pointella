@@ -126,6 +126,19 @@ try {
     check('the caption fades in by the film\'s time too', capOn !== null && +capOn < 1, String(capOn));
     check('step() says false at the end', R.state.ended && !(await R.step(dt)));
     R.stop();
+    {
+      const slowShots = [{ id: 'c', len: 0.1, card: { title: 'C' } }, { id: 'slow', url: F + '?slow', len: 0.1, ready: (w) => w.__go === true }];
+      const S2 = createPlayer({ stage: $('mstage'), card: $('mcard'), caption: $('mcap'), dots: null, shots: slowShots, record: true, timeout: 300 });
+      S2.start(0); await wait(200);
+      const stepping = (async () => { for (let k = 0; k < 20; k++) if (!(await S2.step(dt))) return; })();
+      await wait(1200);
+      check('recording: a shot that loads past the live limit is waited for, not skipped (the alien fleet was)', !S2.state.skipped.length && S2.state.id === 'c', JSON.stringify(S2.state.skipped));
+      const sw = () => $('mstage').querySelector('iframe[src*="slow"]')?.contentWindow;
+      if (sw()) sw().__go = true;
+      await stepping;
+      check('then it plays', S2.state.cuts.includes('slow'));
+      S2.stop();
+    }
   }
 
   // ---- the parade
