@@ -146,6 +146,7 @@ export const NEWS_SHOWN = 6;
 export const NEWS = [
   // ---- newest first: add new entries here ----
   { date: '2026-12-21', text: 'Promo player: a Last Man Standing trailer played live from the real pages, each shot loaded behind the last with its clock stopped and started at the cut.', page: 'games/promo.html' },
+  { date: '2026-12-21', text: 'Faces that talk: the characters\' mouths now move with the face engine\'s own rig (a jaw that turns, lips that part, mouth shapes for each sound) and show a mood while they talk, also in the story scene.', page: 'games/talk.html' },
   { date: '2026-12-21', text: 'Rigged characters: the warrior and the mechanic textured, with only the glowing highlights on top; they still move.', page: 'games/rigged.html?who=warrior' },
   { date: '2026-12-21', text: 'Talking frame: a story scene frame on its own, as dots or as the plain model, to see what moves while a character talks. The jaw now opens the lower lip and leaves the neck and collar still.', page: 'games/talk.html' },
   { date: '2026-12-21', text: 'Ship battles in the core boss style: crisp dot lines, a D20 shield whose plates swing out, orbit rings, a white core when a ship goes.', page: 'games/ships.html' },

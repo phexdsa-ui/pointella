@@ -106,7 +106,7 @@ import { buildTextured } from '../src/chars/cast/build-textured.js';
 import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
 import { STILL } from '../src/chars/render.js';
 import { createView } from '../src/chars/character.js';
-import { talkJaw, talkTurns } from '../src/chars/talk.js';
+import { createTalker, talkTurns, moodOf } from '../src/chars/talk.js';
 import { dotsMaterial, loadShip, teamShip } from '../src/ships/load-ship.js';
 import { SHIP_TEAMS } from '../src/ships/ships.js';
 import { createVault } from '../src/story/vault.js';
@@ -338,6 +338,7 @@ const LOOK = q.get('look') === 'dots' ? 'dots' : 'textured';
 const TEXTURED = Object.keys(RIGGED).filter((id) => RIGGED[id].texture);
 const CAST = LOOK === 'textured' && TEXTURED.length >= 2 ? TEXTURED : Object.keys(RIGGED); // the scene picks its two from these
 const people = { left: null, right: null };
+const talkers = {}; // a talker a side (src/chars/talk.js): its face's parameters, eased from frame to frame
 function frameOf(side) {
   const el = $(side), canvas = el.querySelector('canvas'), tex = el.querySelector('canvas.tex');
   const renderer = new THREE.WebGLRenderer({ canvas: tex, antialias: true, alpha: true }); renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -435,7 +436,7 @@ async function play(opts) {
       const fk = c.frame ?? 1; // a textured character's frame is its own size (build-textured.js)
       c.view = createView({ nose: c.nose, yaw: side === 'left' ? -0.55 : 0.55, camera: { target: [0, -0.25 * fk, -0.2 * fk], pitch: 0.04, dist: 4.6 * fk } });
       people[side] = c;
-      state.people[side] = { nose: c.nose, uJaw: c.uJaw ?? null, who, textured, count: textured ? c.count : c.dots.count, frames: 0, jaw: 0, jawDots: textured ? c.jawVerts : c.dots.rig.filter((x, i) => i % 4 === 0 && x > 0).length, view: c.view };
+      state.people[side] = { nose: c.nose, uJaw: c.face?.uniforms?.uJawA ?? null, who, textured, count: textured ? c.count : c.dots.count, frames: 0, jaw: 0, jawDots: textured ? c.jawVerts : c.face.jaw.filter((x) => x > 0).length, view: c.view };
     }
     await step(1, 'Ready');
     if (my !== playing) return;
@@ -483,11 +484,14 @@ addEventListener('resize', size); new ResizeObserver(size).observe($('stage')); 
   const dpr = Math.min(devicePixelRatio || 1, 2);
   for (const side of ['left', 'right']) {
     const c = people[side], F = frames[side]; if (!c) continue;
-    const talking = side === state.scene.lines[state.line]?.side && state.typing; // the line now (it may have changed this frame)
+    const line = state.scene.lines[state.line], talking = side === line?.side && state.typing; // the line now (it may have changed this frame)
+    // the face: the engine's face rig with the talk's parameters, the sounds of the letter typed now and the line's
+    // mood, the one listening showing a little of it (src/chars/talk.js, face-rig.js; games/talk.html shows them)
+    const params = (talkers[side] ??= createTalker()).update(dt, { talking, text: line?.text ?? '', at: state.shown, mood: line ? line.mood ?? moodOf(line.text) : 'neutral', listening: !talking && state.typing });
     const turns = MOVES.idle(t + (side === 'left' ? 0 : 2.3));
-    if (talking) talkTurns(turns, t); // what moves while talking: src/chars/talk.js (the talking frame page, games/talk.html, shows it)
+    if (talking) talkTurns(turns, t, params);
     poseBones(c.rest, turns);
-    const jaw = talking ? talkJaw(t) : 0;
+    const jaw = params.jawOpen;
     const box = F.el.getBoundingClientRect(), w = Math.round(box.width * dpr), h = Math.round(box.height * dpr);
     if (c.model) { // textured: the skinned model moves on the graphics chip, the highlights on the CPU (as games/rigged.html)
       c.update(); c.view.update(w, h);
@@ -495,14 +499,15 @@ addEventListener('resize', size); new ResizeObserver(size).observe($('stage')); 
       if (F.tex.width !== w || F.tex.height !== h) renderer.setSize(w, h, false);
       cam.position.fromArray(v.position); cam.lookAt(T[0], T[1], T[2]);
       cam.fov = 2 * Math.atan(1 / (v.focal * 2 / h)) * 180 / Math.PI; cam.aspect = w / h; cam.updateProjectionMatrix(); // the dots' lens
-      c.highlights.material.uniforms.uScale.value = v.focal; c.uJaw.value = jaw;
+      c.highlights.material.uniforms.uScale.value = v.focal; c.face.set(params);
       renderer.render(scene, cam);
     } else {
       skinDots(c.mesh, c.bound, c.dots.pos, c.dots.dir);
+      c.face.apply(c.dots.pos, params);
       c.draw.update(c.dots.pos, c.dots.dir);
       if (F.canvas.width !== w || F.canvas.height !== h) { F.canvas.width = w; F.canvas.height = h; }
       c.view.update(w, h);
-      c.draw(c.view, { ...STILL, jaw }, t);
+      c.draw(c.view, STILL, t);
     }
     const P = state.people[side]; P.frames++; P.jaw = jaw; P.jawMax = Math.max(P.jawMax ?? 0, jaw);
     const J = state.jawByLine[state.line] ??= { left: 0, right: 0 }; J[side] = Math.max(J[side], jaw); // per line, for tests

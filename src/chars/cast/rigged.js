@@ -8,11 +8,14 @@
 //           angle, minLen: how sharp and long an edge must be to get a line
 //   texture the textured model (Phex textured the high poly on the Tripo website):
 //           drawn as it is with only the highlight dots on top (build-textured.js)
+//   texFace where the textured model's face is, under its nose (its mouth's seam, corners, chin, eyes,
+//           brows, the mouth's middle off the nose: face-rig.js faceOf; measured on a front picture with
+//           a grid, games/talk.html; the face lines are for the dots' model and miss it by a little)
 //   tint    the page's two sky colours
 export const RIGGED = {
   'green-man': { title: 'Green-haired man', shape: 'green-man-high.glb', rigged: 'green-man.glb', lines: null, angle: 0.45, minLen: 0.6, tint: ['40,200,140', '60,120,230'] },
-  mechanic: { title: 'Mechanic', texture: 'mechanic-tex.glb', shape: 'mechanic-high.glb', rigged: 'mechanic.glb', lines: 'mechanic-low.glb', angle: 1.0, minLen: 2, tint: ['60,110,230', '160,80,220'] },
-  warrior: { title: 'Warrior', texture: 'warrior-tex.glb', shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'] },
+  mechanic: { title: 'Mechanic', texture: 'mechanic-tex.glb', texFace: { seam: -0.105, corner: 0.15, chin: -0.3, eye: 0.24, brow: 0.31, cx: 0 }, shape: 'mechanic-high.glb', rigged: 'mechanic.glb', lines: 'mechanic-low.glb', angle: 1.0, minLen: 2, tint: ['60,110,230', '160,80,220'] },
+  warrior: { title: 'Warrior', texture: 'warrior-tex.glb', texFace: { seam: -0.07, corner: 0.14, chin: -0.27, eye: 0.24, brow: 0.3, cx: 0.05 }, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'] },
 };
 
 // Where a character's files are, from a page at depth `base` ('../' from games/ or tests/).
