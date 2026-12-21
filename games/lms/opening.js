@@ -1,7 +1,7 @@
 // Last Man Standing: the chill opening scene (docs/lms/opening.md; Phex: "not a trailer only but an ingame
 // opening scene"). The first time a player picks Chill it plays inside the game, in their own galaxy and their
-// own home system, about 40 s: the galaxy, home, the arrival with the captain talking, gather, build, a pirate
-// raid, a look further in, then the HUD comes back and it is their turn. Skip (bottom right) ends it at any
+// own home system, about 46 s: the galaxy, home, the arrival, gather, build, pirates warping in, a look further in,
+// then the HUD comes back and it is their turn. The cast talks in a chat at the top (portraits of dots, cast-dots.js). Skip (bottom right) ends it at any
 // moment; a tap anywhere else does nothing. The guide's Replay plays it again.
 //
 // The scene only looks: the drones, the convoy, the build site, the pirates and the fleet that chases them are
@@ -24,7 +24,7 @@ import { drawStructs, drawHaulers, drawPirates } from './build-view.js';
 import { drawDeposit } from './eco-view.js';
 import { drawShip } from './looks.js';
 import { burst } from './battle-fx.js';
-import { drawCaptain, CAPTAIN } from './captain-dots.js';
+import { drawPortrait, CAST, PW, PH } from './cast-dots.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
 export const OPENING = Object.freeze({
@@ -33,18 +33,21 @@ export const OPENING = Object.freeze({
   fade: 0.6,            // the words' fade in and out, seconds
 });
 
-// The beats (choices: lengths, words, the captain's lines; Phex may change any of them). where: 'galaxy' beats
-// play on the galaxy map, 'system' on the map of the home system.
+// The beats (choices: lengths, words, who says what; Phex may change any of them). where: 'galaxy' beats play on
+// the galaxy map, 'system' on the map of the home system. chat: [seconds into the beat, who (cast-dots.js), line]:
+// the cast talks in a chat at the top (Phex: "showing off our characters. some chat. and like when pirates emerge").
 export const BEATS = Object.freeze([
   { id: 'galaxy', len: 7, where: 'galaxy', words: ['400 star systems', 'One of them is yours'] },
   { id: 'home', len: 4, where: 'galaxy', words: ['{home}'] },
-  { id: 'arrival', len: 5, where: 'system', say: 'Fuel\'s low, Commander. The belt out there has ore.' },
-  { id: 'gather', len: 4, where: 'system', words: ['Gather'] },
-  { id: 'build', len: 5, where: 'system', words: ['Build'] },
-  { id: 'danger', len: 5, where: 'system', words: ['Pirates hunt the weak'] },
-  { id: 'further', len: 5, where: 'galaxy', words: ['Further in, it gets hard'] },
-  { id: 'hand', len: 5, where: 'system', words: ['Your turn'], say: 'Tap the belt to mine. I\'ll keep watch.' },
+  { id: 'arrival', len: 6, where: 'system', chat: [[0.3, 'captain', 'Home system. Fuel\'s low, Commander.'], [3, 'mechanic', 'Bring me ore and I\'ll build you a station.']] },
+  { id: 'gather', len: 5, where: 'system', words: ['Gather'], chat: [[0.6, 'green-man', 'Drones are out. The belt is rich.']] },
+  { id: 'build', len: 5, where: 'system', words: ['Build'], chat: [[3.4, 'mechanic', 'Station\'s up. Told you.']] },
+  { id: 'danger', len: 8, where: 'system', words: ['Pirates hunt the weak'], chat: [[0.9, 'raider', 'Contacts at the edge! Pirates!'], [2.7, 'femme-fatale', 'They\'re after our station.'], [4.4, 'warrior', 'Not today. Darts, go!']] },
+  { id: 'further', len: 6, where: 'galaxy', words: ['Further in, it gets hard'], chat: [[0.5, 'punk-man', 'Further in, the monsters get big.'], [2.8, 'punk-woman', 'So do the treasures.']] },
+  { id: 'hand', len: 5, where: 'system', words: ['Your turn'], chat: [[0.4, 'captain', 'The galaxy is yours, Commander.']] },
 ].map((b) => Object.freeze(b)));
+export const CHAT_SHOWN = 2;   // lines in the chat at once, the newest at the bottom (choice)
+export const TALK_S = 2.2;     // how long a speaker's mouth moves after the line comes
 export const beatsFor = (hasGalaxy) => BEATS.filter((b) => hasGalaxy || b.where !== 'galaxy');
 
 const ease = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
@@ -56,12 +59,29 @@ export function createOpening({ host = document.body, before = null, view, game,
   // map gives no order while the scene plays. Only Skip answers.
   const el = document.createElement('div'); el.id = 'opening'; el.hidden = true;
   el.innerHTML = '<canvas class="op-stage"></canvas><div class="op-words"><b></b><span></span></div>' +
-    '<div class="op-say pt-panel"><canvas class="op-face"></canvas><div><b class="op-who"></b><span class="op-line"></span></div></div>' +
+    '<div class="op-chat"></div>' +
     '<button id="opSkip" class="pt-btn" type="button">Skip</button>';
   host.insertBefore(el, before);
   const cv = el.querySelector('.op-stage'), ctx = cv.getContext('2d');
-  const wordsEl = el.querySelector('.op-words'), sayEl = el.querySelector('.op-say'), face = el.querySelector('.op-face'), fctx = face.getContext('2d');
-  el.querySelector('.op-who').textContent = CAPTAIN.name;
+  const wordsEl = el.querySelector('.op-words'), chatEl = el.querySelector('.op-chat');
+  // the chat: one row a line, a portrait, the name in the speaker's colour, the line
+  let lines = [];   // [{ who, text, at, row, cx }] the ones on screen, oldest first
+  let said = 0;     // the lines of this beat already in the chat
+  const FW = 56, FH = Math.round(FW * PH / PW);
+  function say(who, text) {
+    const row = document.createElement('div'); row.className = 'op-ln pt-panel'; row.dataset.who = who;
+    row.innerHTML = '<canvas></canvas><div><b></b><span></span></div>';
+    const c = row.querySelector('canvas'); c.width = Math.round(FW * dpr); c.height = Math.round(FH * dpr);
+    row.querySelector('b').textContent = CAST[who]?.name ?? who; row.querySelector('b').style.color = CAST[who]?.tint ?? C.dot;
+    row.querySelector('span').textContent = text;
+    chatEl.append(row);
+    const line = { who, text, at: T, row, cx: c.getContext('2d') };
+    lines.push(line);
+    while (lines.length > CHAT_SHOWN) lines.shift().row.remove();
+    paint(line, 0);
+  }
+  function paint(line, talk) { const g = line.cx; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, FW, FH); drawPortrait(g, line.who, 0, 0, FW, T, talk); }
+  let T = 0;   // seconds since the scene started (the chat's clock)
   for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click', 'wheel', 'touchstart']) el.addEventListener(ev, (e) => { if (e.target.id !== 'opSkip') { e.stopPropagation(); if (ev === 'wheel') e.preventDefault(); } }, { passive: false });
   el.querySelector('#opSkip').addEventListener('click', (e) => { e.stopPropagation(); op.skip(); });
 
@@ -70,7 +90,6 @@ export function createOpening({ host = document.body, before = null, view, game,
   function size() {
     dpr = Math.min(2, globalThis.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    face.width = Math.round(64 * dpr); face.height = Math.round(77 * dpr);
   }
   addEventListener('resize', () => { if (on) size(); });
 
@@ -105,7 +124,7 @@ export function createOpening({ host = document.body, before = null, view, game,
     }
     if (id === 'danger' || id === 'hand') out.structs.push({ id: -1, kind: 'station', team, x: s.site.x, y: s.site.y, hp: id === 'danger' ? 600 - 140 * Math.min(1, k * 2) : 460, built: true });
     if (id === 'danger') {   // two pirates come for the station; your fleet comes out and they run
-      const come = ease(Math.min(1, k / 0.45)), run = ease(Math.max(0, (k - 0.55) / 0.45));
+      const come = ease(Math.min(1, k / 0.45)), run = ease(Math.max(0, (k - 0.62) / 0.38));
       for (let n = 0; n < 2; n++) {
         const side = { x: -Math.sin(s.ang) * 160 * (n ? 1 : -1), y: Math.cos(s.ang) * 160 * (n ? 1 : -1) };
         const near = { x: s.site.x + (s.pir.x - s.site.x) * 0.18 + side.x, y: s.site.y + (s.pir.y - s.site.y) * 0.18 + side.y };
@@ -118,7 +137,7 @@ export function createOpening({ host = document.body, before = null, view, game,
   }
   // the fleet that chases them, drawn as ships in your colour
   function drawFleet(S, z, k) {
-    const s = stage, go = ease(Math.max(0, (k - 0.35) / 0.45)), col = TEAMS[s.team]?.color ?? C.dot;
+    const s = stage, go = ease(Math.max(0, (k - 0.52) / 0.3)), col = TEAMS[s.team]?.color ?? C.dot;
     if (go <= 0) return;
     const to = { x: lerp(s.site.x, s.pir.x, 0.22), y: lerp(s.site.y, s.pir.y, 0.22) }, x0 = lerp(s.ms.x, to.x, go), y0 = lerp(s.ms.y, to.y, go), hd = Math.atan2(to.y - s.ms.y, to.x - s.ms.x);
     for (let n = 0; n < 7; n++) {
@@ -165,8 +184,7 @@ export function createOpening({ host = document.body, before = null, view, game,
     wordsEl.querySelector('b').textContent = w[0] ?? '';
     wordsEl.querySelector('span').textContent = w[1] ?? '';
     wordsEl.dataset.has = w.length ? '1' : '';
-    el.querySelector('.op-line').textContent = b.say ?? '';
-    sayEl.hidden = !b.say;
+    said = 0;
     el.dataset.beat = b.id;
   }
   function finish() {
@@ -192,6 +210,7 @@ export function createOpening({ host = document.body, before = null, view, game,
       if (!game()?.P?.(me())) return false;
       beats = beatsFor(!!galaxy?.gv); stage = makeStage();
       on = true; el.hidden = false; document.body.dataset.opening = ''; size();
+      lines = []; chatEl.replaceChildren(); T = 0;
       firstT = 0; firstN = 0; slowChecked = !slowFps;
       enter(0); return true;
     },
@@ -210,7 +229,10 @@ export function createOpening({ host = document.body, before = null, view, game,
       const a = Math.min(1, t / OPENING.fade, (b.len - t) / OPENING.fade);
       wordsEl.style.opacity = String(Math.max(0, a));
       wordsEl.querySelector('span').style.opacity = String(Math.max(0, Math.min(1, (t - 1.4) / OPENING.fade)));
-      sayEl.style.opacity = String(Math.max(0, a));
+      // the chat: this beat's lines at their times; the newest speaker's mouth moves for a moment
+      T += dt;
+      while (b.chat && said < b.chat.length && t >= b.chat[said][0]) { const [, who, text] = b.chat[said++]; say(who, text); }
+      for (const ln of lines) { const age = T - ln.at; if (age < TALK_S + 0.2) paint(ln, ln === lines[lines.length - 1] && age < TALK_S ? 1 : 0); }
       // the stage
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
       if (b.where === 'system') {
@@ -225,13 +247,13 @@ export function createOpening({ host = document.body, before = null, view, game,
         if (b.id === 'build' && k > 0.62) { const [x, y] = S(stage.site.x, stage.site.y); burst(ctx, x, y, Math.min(1, (k - 0.62) * b.len / 1.2), C['mood-sky'], 140 * z + 20, 30, 5); }
         drawHaulers(ctx, st, vv);
         if (b.id === 'danger') {
+          if (k < 0.15) for (const p of st.pirates) { const [x, y] = S(p.x, p.y); burst(ctx, x, y, k / 0.15, C['mood-rose'], 90 * z + 14, 24, p.id); }   // they warp in at the edge
           drawPirates(ctx, st, vv);
           drawFleet(S, z, k);
         }
         ctx.globalAlpha = 1;
       }
       // the captain
-      if (b.say) { fctx.setTransform(dpr, 0, 0, dpr, 0, 0); fctx.clearRect(0, 0, 64, 77); drawCaptain(fctx, 0, 0, 64, performance.now() / 1000, t > 0.4 && t < b.len - 0.6 ? 1 : 0); }
       return true;
     },
   };

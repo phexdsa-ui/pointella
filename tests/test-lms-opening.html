@@ -25,7 +25,8 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
-import { createOpening, BEATS, OPENING } from '../games/lms/opening.js';
+import { createOpening, BEATS, OPENING, CHAT_SHOWN } from '../games/lms/opening.js';
+import { CAST } from '../games/lms/cast-dots.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -42,6 +43,7 @@ async function open(query) {
   frame.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in tests'));
   return frame;
 }
+const to = (op, id) => { for (let k = 0; k < 400 && op.isOn && op.beat !== id; k++) op.frame(0.25); };   // on to beat id, a quarter second a step
 const shown = (el) => !!el && !el.hidden && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0;
 
 try {
@@ -55,7 +57,13 @@ try {
     const op = await until(() => L.opening?.isOn && L.opening);
     check('Start in Chill: the opening scene plays', !!op?.isOn);
     check('without the galaxy only the beats in your system', op && op.beats.join() === BEATS.filter((b) => b.where === 'system').map((b) => b.id).join(), op?.beats.join());
-    check('it starts with the arrival, the captain talking', op?.beat === 'arrival' && shown(d.querySelector('.op-say')) && /Marek/.test(d.querySelector('.op-who').textContent) && d.querySelector('.op-line').textContent.length > 10);
+    check('it starts with the arrival', op?.beat === 'arrival');
+    await until(() => d.querySelector('.op-ln'), 2000);
+    const ln0 = d.querySelector('.op-ln');
+    check('the captain talks first in the chat: a portrait of dots, the name in colour, the line', !!ln0 && ln0.dataset.who === 'captain' && ln0.querySelector('b').textContent === 'Marek' && ln0.querySelector('span').textContent.length > 10 && shown(ln0.querySelector('canvas')));
+    const px = ln0?.querySelector('canvas'), pd = px?.getContext('2d').getImageData(0, 0, px.width, px.height).data ?? [];
+    let lit = 0; for (let k = 3; k < pd.length; k += 4) if (pd[k] > 0) lit++;
+    check('…and the portrait is drawn', lit > px.width * px.height * 0.3, `${lit} of ${px?.width * px?.height}`);
     check('the HUD is hidden while it plays', getComputedStyle($('hud')).visibility === 'hidden');
     const parts = L.hudAudit ? (await import('../games/lms/hud.js')).hudParts(d) : [];
     check('Skip is the only HUD part on screen', parts.length === 1 && parts[0].name === 'opening skip', parts.map((p) => p.name).join());
@@ -72,8 +80,7 @@ try {
     await tap(hit);
     check('a tap there gives no order', JSON.stringify(p.fleets.map((f) => [f.state, f.tx, f.ty])) === before && L.mode === selBefore && op.isOn);
     const structs = L.g.structs.length, haulers = L.g.haulers.length, pirates = L.g.pirates.length;
-    op.frame(5); op.frame(4);   // on to the build
-    await until(() => op.beat === 'build');
+    to(op, 'build');
     check('the build beat: a convoy flies to a dotted site', op.staged('build', 0.3).haulers.some((h) => h.kind === 'convoy') && op.staged('build', 0.3).structs.some((s) => s.kind === 'station' && !s.built));
     check('…and the station stands', op.staged('build', 0.9).structs.some((s) => s.kind === 'station' && s.built) && !op.staged('build', 0.9).haulers.some((h) => h.kind === 'convoy'));
     check('the staged parts are not in the rules', L.g.structs.length === structs && L.g.haulers.length === haulers && L.g.pirates.length === pirates);
@@ -83,7 +90,7 @@ try {
     check('the HUD is back', getComputedStyle($('hud')).visibility !== 'hidden' && shown($('minimap')));
     const me = L.g.P(L.ME);
     check('the camera on your mothership', Math.abs(L.view.cam.x - me.x) < 1 && Math.abs(L.view.cam.y - me.y) < 1);
-    check('the first ask shows', /belt/.test($('hintText').textContent), $('hintText').textContent);
+    check('no ask about the belt after it (Phex: "makes no sense at all")', !/belt/i.test($('hintText').textContent), $('hintText').textContent);
     const T1 = L.g.T; await until(() => L.g.T > T1 + 0.2, 3000);
     check('the rules go on', L.g.T > T1);
     check('nothing staged is left in the world', L.g.structs.length === structs && L.g.haulers.length === haulers);
@@ -123,18 +130,31 @@ try {
     const z0 = L.galView.cam.z; op.frame(2);
     check('the galaxy camera dives in', L.galView.cam.z > z0);
     op.frame(2.01);
-    check('arrival: back on the map of your system', op.beat === 'arrival' && !L.galView.isOpen && shown(d.querySelector('.op-say')));
-    for (let k = 0; k < 3; k++) op.frame(5);   // arrival, gather, build
-    await until(() => op.beat === 'danger' || op.beat === 'further');
+    check('arrival: back on the map of your system', op.beat === 'arrival' && !L.galView.isOpen);
+    to(op, 'danger');
     const dz = op.staged('danger', 0.3), dr = op.staged('danger', 0.9);
     check('danger: pirates come for the station, then run', dz.pirates.length === 2 && dz.pirates.every((p) => !p.flee) && dr.pirates.every((p) => p.flee));
+    const st = op.stage, dist = (p) => Math.hypot(p.x - st.site.x, p.y - st.site.y), d0 = op.staged('danger', 0.02), d4 = op.staged('danger', 0.45);
+    check('…they emerge at the edge, far off, and close in', d0.pirates.every((p) => dist(p) > 1000) && d4.pirates.every((p) => dist(p) < 500));
+    while (op.beat === 'danger' && op.t < 4.5) op.frame(0.25);
+    const who = [...d.querySelectorAll('.op-ln')].map((r) => r.dataset.who);
+    check(`the pirates in the chat: raider, then femme fatale, then warrior (at most ${CHAT_SHOWN} on screen)`, who.length === CHAT_SHOWN && who.join() === 'femme-fatale,warrior', who.join());
     while (op.beat !== 'further' && op.isOn) op.frame(1);
     check('further in: the galaxy map again', op.beat === 'further' && L.galView.isOpen);
-    op.frame(5.01);
-    check('the hand over: in your system, the captain\'s last line', op.beat === 'hand' && !L.galView.isOpen && /mine/.test(d.querySelector('.op-line').textContent));
-    op.frame(5.01);
+    to(op, 'hand');
+    op.frame(0.5);
+    const last = [...d.querySelectorAll('.op-ln')].pop();
+    check('the hand over: in your system, the captain\'s last line', op.beat === 'hand' && !L.galView.isOpen && last?.dataset.who === 'captain' && /yours/.test(last.textContent), last?.textContent);
+    op.frame(4.6);
     check('then it ends by itself, the HUD back', !op.isOn && getComputedStyle($('hud')).visibility !== 'hidden');
     fr.remove();
+  }
+
+  section('the cast');
+  {
+    const speakers = new Set(BEATS.flatMap((b) => (b.chat ?? []).map((c) => c[1])));
+    check(`every speaker has a portrait and a name (${speakers.size} talk)`, [...speakers].every((id) => CAST[id]?.name) && speakers.size >= 7);
+    check('the lines come in order within each beat, inside it', BEATS.every((b) => (b.chat ?? []).every((c, k, a) => c[0] < b.len && (k === 0 || a[k - 1][0] < c[0]))));
   }
 
   section('a slow phone');
