@@ -132,7 +132,7 @@ export const SHOTS = [
 // talking models in a short sequence": the ships close with their glowing dot highlights, the
 // two textured characters talking close up, then the story scene where both come together.
 const talking = (who, mood) => ({
-  id: `talk-${who}`, len: 4.5, url: `talk.html?who=${who}&view=textured&talk=1&mood=${mood}`, clock: false,
+  id: `talk-${who}`, len: 4.5, url: `talk.html?who=${who}&view=textured&talk=1&mood=${mood}&voice=0`, clock: false,
   ready: (w) => !!w.__talk?.ready && w.__talk.who === who && w.__talk.frames > 0, failed: (w) => w.__talk?.error,
   hide: '#cast, #bar, #moods, #key',
 });

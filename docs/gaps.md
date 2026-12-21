@@ -173,3 +173,4 @@ in the pull request that closes it.
 - Textured characters ([characters.md](characters.md), "Textured"): not tried on a phone yet (a 340 000-triangle skinned model with a 4K texture each).
 - Five new characters (captain, raider, punk man, punk woman, femme fatale; [characters.md](characters.md), "The cast"): face lines are a first guess (`draftFace`), not in the talking frame yet; measure each face, then drop the flag. No textures yet.
 - Twelve new ships ([ships.md](ships.md), "The fleet"): names and weapons are choices for Phex; not tried on a phone (the ships page now has fifteen).
+- Voices ([voices.md](voices.md)): the voice a character and its speed are choices for Phex (listen in the talking frame or the scene); not tried on a phone (sound starts on the first touch; a WebView may need one too); Kokoro's English reads a few words oddly (to check by ear); about 9 MB of voice files, in the APK too.
