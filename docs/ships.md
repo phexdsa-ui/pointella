@@ -37,6 +37,12 @@ light and a soft sky light; the highlights in the face's blue, only the edges
 | --- | --- | --- |
 | Frigate | Phex's sheet "curvilinear / gravitational frigate", variant C | `frigate.glb` (textured, about 300 000 faces), `frigate-low.glb`, `views/frigate/` |
 
+## Shared loading
+
+`src/ships/load-ship.js` (`loadShip`, `dotsMaterial`) loads a ship with its
+highlights for any page: the ships page and the story scene
+([story-scene.md](story-scene.md)), where one ship is cloned for each flight.
+
 ## Tests
 
 `tests/test-ships.html` (Resources group), with simulated touches, for every

@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Story scene · Pointella</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<style>
+/* A story mode scene, first draft (docs/story-scene.md): a person framed at the bottom left and one at
+   the bottom right, what they say in a speech bubble between them, ships flying past behind. */
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text, Fredoka, system-ui, sans-serif); }
+#sky { position: fixed; inset: 0; background: radial-gradient(120% 70% at 30% 20%, rgba(60,110,230,.22), transparent 60%), radial-gradient(80% 60% at 85% 75%, rgba(160,80,220,.16), transparent 70%), #04050b; }
+#space { position: fixed; inset: 0; width: 100%; height: 100%; }
+#top { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 10px; z-index: 3; }
+#top .pt-tag { margin-right: 4px; }
+#load { position: fixed; top: 34%; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; z-index: 3; pointer-events: none; }
+#load[hidden] { display: none; }
+#steps { display: flex; gap: 8px; }
+#steps i { width: 10px; height: 10px; border-radius: 50%; background: var(--night-600); transition: background .2s, box-shadow .2s; }
+#steps i.on { background: var(--dot); box-shadow: var(--glow-dot); }
+#msg { text-align: center; opacity: .8; padding: 0 16px; }
+#msg.bad { color: var(--mood-coral); opacity: 1; }
+
+/* the bottom: frame, speech, frame */
+#talk { --fw: min(clamp(92px, 27vw, 220px), 34vh); position: fixed; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: var(--fw) 1fr var(--fw); gap: 10px; align-items: end; z-index: 2; }
+.frame { position: relative; width: var(--fw); height: calc(var(--fw) * 4 / 3); border-radius: var(--radius-lg); overflow: hidden;
+  border: 1.5px solid var(--rim-strong); background: radial-gradient(90% 70% at 50% 35%, var(--night-600), var(--night-800) 70%); box-shadow: var(--lift); transition: border-color .25s, box-shadow .25s; }
+.frame.talking { border-color: var(--dot); box-shadow: var(--glow-dot), var(--lift); }
+.frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.frame .name { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); white-space: nowrap; padding: 3px 10px; border-radius: var(--radius-round);
+  background: rgba(5,7,15,.8); border: 1px solid var(--rim); font: 500 12px/1.2 var(--font-text); color: var(--ink-muted); }
+.frame.talking .name { color: var(--ink); border-color: var(--dot); }
+/* the speech: the paper bubble, its point towards the one talking */
+#say { position: relative; align-self: end; margin-bottom: calc(var(--fw) * 0.45); min-height: 3.2em; padding: 10px 14px; border-radius: 18px; background: var(--paper); color: var(--paper-ink);
+  box-shadow: var(--bubble); font: 400 clamp(13px, 2.4vw, 18px)/1.35 var(--font-text); cursor: pointer; user-select: none; }
+#say[hidden] { display: none; }
+#say .who { display: block; margin-bottom: 2px; font: 400 11px/1.2 var(--font-display); letter-spacing: 1px; color: var(--dot); }
+#say::before { content: ''; position: absolute; bottom: 14px; width: 0; height: 0; border-style: solid; }
+#say.from-left::before { left: -10px; border-width: 8px 11px 8px 0; border-color: transparent var(--paper) transparent transparent; }
+#say.from-right::before { right: -10px; border-width: 8px 0 8px 11px; border-color: transparent transparent transparent var(--paper); }
+/* three dots: tap for the next line */
+#more { display: flex; gap: 4px; justify-content: flex-end; height: 8px; margin-top: 4px; opacity: 0; transition: opacity .2s; }
+#more.on { opacity: 1; }
+#more i { width: 6px; height: 6px; border-radius: 50%; background: var(--dot); animation: blink 1.2s infinite; }
+#more i:nth-child(2) { animation-delay: .2s; } #more i:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 50% { opacity: .25; } }
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<canvas id="space"></canvas>
+<div id="top">
+  <span class="pt-tag">STORY · DRAFT</span>
+  <button id="new" class="pt-btn">New scene</button>
+  <button id="auto" class="pt-btn primary" aria-pressed="true">Auto</button>
+</div>
+<div id="load"><div id="steps"></div><div id="msg">Loading…</div></div>
+<div id="talk">
+  <div class="frame" id="left"><canvas></canvas><span class="name"></span></div>
+  <div id="say" class="from-left" hidden><span class="who"></span><span class="text"></span><div id="more"><i></i><i></i><i></i></div></div>
+  <div class="frame" id="right"><canvas></canvas><span class="name"></span></div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// The story scene draft: a scene from src/story/scene.js drawn with the rigged characters
+// (src/chars/cast/build-rigged.js) in the two frames and the ships (src/ships/load-ship.js) behind.
+// ?seed=<n>&left=<id>&right=<id>&ships=<n>&n=<dot density>; tests read window.__scene.
+import * as THREE from 'three';
+import { makeScene } from '../src/story/scene.js';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+import { SHIPS } from '../src/ships/ships.js';
+import { buildRigged } from '../src/chars/cast/build-rigged.js';
+import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
+import { STILL } from '../src/chars/render.js';
+import { createView } from '../src/chars/character.js';
+import { dotsMaterial, loadShip } from '../src/ships/load-ship.js';
+
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
+const TYPE = 38; // letters a second
+const state = window.__scene = { skyBottom: 0.7, scene: null, ready: false, error: null, steps: [], line: -1, shown: 0, typing: false, auto: true, frames: 0, flights: [], people: {} };
+
+// ---- loading, as a row of dots
+const N = 12;
+for (let i = 0; i < N; i++) $('steps').append(document.createElement('i'));
+async function step(at, text) {
+  state.steps.push(text);
+  [...$('steps').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * N)));
+  $('msg').textContent = text;
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+}
+const part = (a, b) => (at, text) => step(a + (b - a) * at, text); // one loading job's share of the row
+
+// ---- the ships behind: three.js on the whole screen, the camera looking down -z
+const LEN = 10, FOV = 40;
+const renderer = new THREE.WebGLRenderer({ canvas: $('space'), antialias: true, alpha: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const space = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 600);
+space.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1020, 1.1));
+const key = new THREE.DirectionalLight(0xfff2e0, 2.2); key.position.set(-4, 6, 8); space.add(key);
+const rim = new THREE.DirectionalLight(0x6f9bff, 1.6); rim.position.set(6, 2, -8); space.add(rim);
+const DOTS = dotsMaterial(4);
+{ // far stars
+  const p = [], r = Math.random; for (let i = 0; i < 1500; i++) p.push((r() - 0.5) * 900, (r() - 0.5) * 600, -300 - r() * 200);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  space.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0x9fb8ff, size: 1.3, sizeAttenuation: false, transparent: true, opacity: 0.7 })));
+}
+const loaded = {}; // ship id -> loadShip result, kept between scenes
+let flights = []; // { f, pivot, body, x }
+
+let skyBottom = 0.7; // where the frames start, as a part of the screen's height (size() measures it)
+const depthOf = (f) => 24 + f.depth * 56;
+const halfW = (z) => z * Math.tan(FOV * Math.PI / 360) * camera.aspect;
+function placeFlight(fl, t) {
+  const { f } = fl, z = depthOf(f), X = halfW(z) + LEN, way = 2 * X, v = 5 + f.speed * 9;
+  const along = ((f.at * way + v * t) % way + way) % way;
+  fl.x = f.dir * (along - X);
+  const top = 0.12 + f.height * (skyBottom - 0.2); // a band of the sky above the frames (0 = the top of the screen)
+  const y = (1 - 2 * top) * z * Math.tan(FOV * Math.PI / 360);
+  fl.pivot.position.set(fl.x, y, -z);
+  fl.body.rotation.z = -f.dir * (0.18 * f.bank + 0.05 * Math.sin(t * 0.7 + f.at * 9));
+  fl.seen = Math.abs(fl.x) < halfW(z) + LEN / 2;
+  fl.sy = (1 - fl.pivot.position.clone().project(camera).y) / 2; // where it is on screen, 0 = top (tests)
+}
+
+// ---- the two people, each in its own frame with its own WebGL2 canvas
+const people = { left: null, right: null };
+function frameOf(side) {
+  const el = $(side), canvas = el.querySelector('canvas');
+  return { el, canvas, gl: canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false }) };
+}
+const frames = { left: frameOf('left'), right: frameOf('right') };
+
+// ---- the talk
+let typedAt = 0, nextAt = Infinity, playT0 = performance.now();
+function showLine(i) {
+  const S = state.scene; if (!S) return;
+  if (i >= S.lines.length) i = 0; // from the top again
+  state.line = i; state.shown = 0; state.typing = true; typedAt = performance.now(); nextAt = Infinity;
+  const L = S.lines[i];
+  $('say').hidden = false; $('say').className = `from-${L.side}`;
+  $('say').querySelector('.who').textContent = RIGGED[S[L.side]].title.toUpperCase();
+  $('say').querySelector('.text').textContent = '';
+  $('more').classList.remove('on');
+  for (const s of ['left', 'right']) $(s).classList.toggle('talking', s === L.side);
+}
+function next() { // a tap: finish the line, or the next one
+  if (!state.ready) return;
+  if (state.typing) { state.shown = state.scene.lines[state.line].text.length; return; }
+  showLine(state.line + 1);
+}
+$('say').addEventListener('click', next);
+$('left').addEventListener('click', next); $('right').addEventListener('click', next);
+$('space').addEventListener('click', next);
+$('auto').onclick = () => { state.auto = !state.auto; $('auto').classList.toggle('primary', state.auto); $('auto').setAttribute('aria-pressed', state.auto); if (state.auto && !state.typing) nextAt = performance.now() + 1500; };
+$('new').onclick = () => play({ seed: 1 + Math.floor(Math.random() * 1e6) });
+
+// ---- a scene: load what it needs (kept when already there), then play it
+let playing = 0;
+async function play(opts) {
+  const my = ++playing;
+  const S = makeScene({ cast: Object.keys(RIGGED), ships: Object.keys(SHIPS), ...opts });
+  Object.assign(state, { scene: S, ready: false, error: null, steps: [], line: -1, typing: false });
+  $('load').hidden = false; $('msg').classList.remove('bad'); $('say').hidden = true;
+  for (const s of ['left', 'right']) { $(s).classList.remove('talking'); $(s).querySelector('.name').textContent = RIGGED[S[s]].title; }
+  try {
+    const need = [...new Set(S.ships.map((f) => f.ship))].filter((id) => !loaded[id]);
+    for (const id of need) loaded[id] = await loadShip(id, DOTS, { step: part(0, 0.2), len: LEN });
+    if (my !== playing) return;
+    for (const fl of flights) space.remove(fl.pivot);
+    flights = S.ships.map((f) => {
+      const body = loaded[f.ship].root.clone(), pivot = new THREE.Group();
+      pivot.add(body); pivot.rotation.y = f.dir * (Math.PI / 2 - 0.32); // across the screen, the nose a little towards us
+      space.add(pivot);
+      return { f, pivot, body, x: 0, seen: false };
+    });
+    state.flights = flights;
+    const sides = ['left', 'right'];
+    for (const [k, side] of sides.entries()) {
+      const who = S[side];
+      if (people[side]?.who === who) { state.people[side].frames = 0; continue; }
+      people[side] = null;
+      const c = await buildRigged(frames[side].gl, who, { step: part(0.2 + 0.4 * k, 0.6 + 0.4 * k), density: +(q.get('n') || 140), jaw: true });
+      if (my !== playing) return;
+      c.who = who;
+      c.view = createView({ nose: c.nose, yaw: side === 'left' ? -0.55 : 0.55, camera: { target: [0, -0.25, -0.2], pitch: 0.04, dist: 4.6 } });
+      people[side] = c;
+      state.people[side] = { who, count: c.dots.count, frames: 0, jaw: 0, jawDots: c.dots.rig.filter((x, i) => i % 4 === 0 && x > 0).length, view: c.view };
+    }
+    await step(1, 'Ready');
+    if (my !== playing) return;
+    $('load').hidden = true; state.ready = true; playT0 = performance.now();
+    showLine(0);
+  } catch (e) {
+    state.error = String(e?.message ?? e);
+    $('msg').textContent = `Could not load the scene: ${state.error}. Tap New scene to try again.`; $('msg').classList.add('bad');
+  }
+}
+
+// ---- drawing
+function size() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); DOTS.uniforms.uScale.value = innerHeight * dpr;
+  skyBottom = state.skyBottom = $('left').getBoundingClientRect().top / innerHeight;
+}
+addEventListener('resize', size); size();
+const mouth = (t) => Math.max(0, Math.sin(t * 15) * 0.5 + 0.5) * (0.55 + 0.45 * Math.sin(t * 3.7)) ; // open and close while the words come
+(function frame(now) {
+  requestAnimationFrame(frame);
+  const t = (now - playT0) / 1000;
+  for (const fl of flights) placeFlight(fl, t);
+  DOTS.uniforms.uTime.value = now / 1000;
+  renderer.render(space, camera);
+  if (!state.ready) return;
+  state.frames++;
+  // the words come letter by letter
+  const L = state.scene.lines[state.line];
+  if (state.typing) {
+    state.shown = Math.max(state.shown, Math.min(L.text.length, Math.floor((now - typedAt) / 1000 * TYPE)));
+    $('say').querySelector('.text').textContent = L.text.slice(0, state.shown);
+    if (state.shown >= L.text.length) { state.typing = false; $('more').classList.add('on'); nextAt = now + 1800; }
+  } else if (state.auto && now > nextAt) showLine(state.line + 1);
+  // the people: an idle sway, the one talking nods a little and moves the jaw
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  for (const side of ['left', 'right']) {
+    const c = people[side], F = frames[side]; if (!c) continue;
+    const talking = side === L.side && state.typing;
+    const turns = MOVES.idle(t + (side === 'left' ? 0 : 2.3));
+    if (talking) turns.Head = [...turns.Head, [1, 0, 0, 0.04 * Math.sin(t * 5)]];
+    poseBones(c.rest, turns);
+    skinDots(c.mesh, c.bound, c.dots.pos, c.dots.dir);
+    c.draw.update(c.dots.pos, c.dots.dir);
+    const w = Math.round(F.canvas.clientWidth * dpr), h = Math.round(F.canvas.clientHeight * dpr);
+    if (F.canvas.width !== w || F.canvas.height !== h) { F.canvas.width = w; F.canvas.height = h; }
+    c.view.update(w, h);
+    const jaw = talking ? mouth(t) : 0;
+    c.draw(c.view, { ...STILL, jaw }, t);
+    state.people[side].frames++; state.people[side].jaw = jaw;
+  }
+})(performance.now());
+
+const num = (k) => (q.has(k) ? +q.get(k) : undefined);
+play({ seed: num('seed') ?? 1, left: q.get('left') in RIGGED ? q.get('left') : undefined, right: q.get('right') in RIGGED ? q.get('right') : undefined, count: num('ships') });
+</script>
+</body>
+</html>

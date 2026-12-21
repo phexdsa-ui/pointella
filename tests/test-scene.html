@@ -1,0 +1,104 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: story scene test</title>
+<!--
+  The story scene draft: the generator (src/story/scene.js) on its own, then the page
+  (games/scene.html) played with simulated touches in a phone-sized frame: a person in the bottom left
+  frame and one in the bottom right, drawn frame after frame, the words typed in the bubble between them
+  with the one talking lit and moving the jaw, ships flying across the sky above the frames; a tap
+  finishes a line and the next tap gives the next one, from the other side; Auto off holds, on goes on;
+  New scene makes and plays another one. It needs the network: three.js comes from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  /* the page under test stays on screen (offscreen frames stop drawing) */
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="story scene"></iframe>
+<script type="module">
+import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
+import { makeScene, TALK } from '../src/story/scene.js';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+import { SHIPS } from '../src/ships/ships.js';
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const frame = document.getElementById('stage');
+const s = () => frame.contentWindow.__scene, d = () => frame.contentDocument;
+const cast = Object.keys(RIGGED), ships = Object.keys(SHIPS);
+try {
+  section('the generator');
+  const a = makeScene({ seed: 7, cast, ships }), b = makeScene({ seed: 7, cast, ships }), c = makeScene({ seed: 8, cast, ships });
+  check('the same seed makes the same scene', JSON.stringify(a) === JSON.stringify(b));
+  check('another seed makes another', JSON.stringify(a) !== JSON.stringify(c));
+  const many = Array.from({ length: 40 }, (_, i) => makeScene({ seed: i + 1, cast, ships }));
+  check('two different people, both from the cast', many.every((x) => x.left !== x.right && cast.includes(x.left) && cast.includes(x.right)));
+  check('3 to 6 ships, each from the ships list', many.every((x) => x.ships.length >= 3 && x.ships.length <= 6 && x.ships.every((f) => ships.includes(f.ship))));
+  check('flights going both ways, numbers from 0 to 1', many.some((x) => x.ships.some((f) => f.dir > 0)) && many.some((x) => x.ships.some((f) => f.dir < 0))
+    && many.every((x) => x.ships.every((f) => [f.depth, f.height, f.speed, f.at].every((v) => v >= 0 && v <= 1) && Math.abs(f.bank) <= 1)));
+  check('one line for each turn of the talk, taking turns side by side', many.every((x) => x.lines.length === TALK.length && x.lines.every((l, i) => i === 0 || l.side !== x.lines[i - 1].side)));
+  check('both sides open sometimes', many.some((x) => x.lines[0].side === 'left') && many.some((x) => x.lines[0].side === 'right'));
+  check('the number of ships said is the number flying', many.every((x) => !x.lines.some((l) => l.text.includes('{n}'))) && many.filter((x) => /\d/.test(x.lines[0].text)).every((x) => x.lines[0].text.includes(String(x.ships.length))));
+  const fixed = makeScene({ seed: 3, cast, ships, left: cast[0], right: cast[1], count: 2 });
+  check('a person or the number of ships can be fixed', fixed.left === cast[0] && fixed.right === cast[1] && fixed.ships.length === 2);
+
+  section('the page');
+  const started = performance.now();
+  frame.src = `../games/scene.html?seed=5&left=${cast[0]}&right=${cast[1]}&ships=4`;
+  check('the scene loads', await until(() => s()?.ready || s()?.error, 150000), s()?.error);
+  check('in under 30 s here', (performance.now() - started) / 1000 < 30, ((performance.now() - started) / 1000).toFixed(1));
+  check('the progress showed its steps and went away', ['Downloading', 'Ready'].every((w) => s().steps.some((x) => x.includes(w))) && d().getElementById('load').hidden);
+  const S = s().scene;
+  check('the people asked for, left and right', S.left === cast[0] && S.right === cast[1]);
+  check('their names under their frames', d().querySelector('#left .name').textContent === RIGGED[cast[0]].title && d().querySelector('#right .name').textContent === RIGGED[cast[1]].title);
+  const fl = d().getElementById('left').getBoundingClientRect(), fr = d().getElementById('right').getBoundingClientRect(), say = d().getElementById('say').getBoundingClientRect(), W = frame.clientWidth, H = frame.clientHeight;
+  check('one frame in the bottom left, one in the bottom right', fl.left < 20 && fr.right > W - 20 && fl.bottom > H - 30 && fr.bottom > H - 30, `${fl.left} ${fr.right} ${fl.bottom}`);
+  check('the bubble between them', say.left >= fl.right && say.right <= fr.left && say.width > 100, `${say.left} ${say.right}`);
+  check('both people drawn frame after frame', await until(() => s().people.left.frames > 5 && s().people.right.frames > 5, 30000));
+  check('in many dots, with a jaw that can move', ['left', 'right'].every((k) => s().people[k].count > 5000 && s().people[k].jawDots > 50), ['left', 'right'].map((k) => `${s().people[k].count}/${s().people[k].jawDots}`).join(' '));
+
+  section('the talk');
+  await until(() => s().typing, 10000);
+  const i0 = s().line, side0 = S.lines[i0].side, other = side0 === 'left' ? 'right' : 'left';
+  check('a line comes letter by letter', await until(() => s().shown > 0 && s().shown < S.lines[i0].text.length, 10000), `${s().line} ${s().shown}`);
+  check(`the one talking (${side0}) is lit, the bubble points to them`, d().getElementById(side0).classList.contains('talking') && !d().getElementById(other).classList.contains('talking') && d().getElementById('say').classList.contains(`from-${side0}`));
+  check('the bubble names them', d().querySelector('#say .who').textContent === RIGGED[S[side0]].title.toUpperCase());
+  let jaw = 0; await until(() => { jaw = Math.max(jaw, s().people[side0].jaw); return jaw > 0.3; }, 5000);
+  check('their jaw moves while the words come', jaw > 0.3, jaw.toFixed(2));
+  check('the other one keeps still', s().people[other].jaw === 0);
+  section('the ships');
+  check('4 ships, as asked', s().flights.length === 4);
+  const x0 = s().flights.map((f) => f.x); await wait(800);
+  check('they fly', s().flights.every((f, i) => Math.abs(f.x - x0[i]) > 0.5), s().flights.map((f, i) => (f.x - x0[i]).toFixed(1)).join(' '));
+  check('some are on screen', await until(() => s().flights.some((f) => f.seen), 20000));
+  check('all in the sky above the frames', s().flights.every((f) => f.sy > 0.05 && f.sy < s().skyBottom), s().flights.map((f) => f.sy.toFixed(2)).join(' ') + ' < ' + s().skyBottom.toFixed(2));
+
+  section('taps');
+  await tap(d().getElementById('auto'));
+  check('tap Auto: it goes off', !s().auto && !d().getElementById('auto').classList.contains('primary'));
+  if (!s().typing) { await tap(d().getElementById('say')); await until(() => s().typing, 3000); }
+  await tap(d().getElementById('say'));
+  const L = S.lines[s().line];
+  check('a tap: the whole line at once', await until(() => !s().typing, 2000) && d().querySelector('#say .text').textContent === L.text, d().querySelector('#say .text').textContent);
+  check('with three dots for more', d().getElementById('more').classList.contains('on'));
+  const n = S.lines.length, at = s().line, at1 = (at + 1) % n; await wait(2500);
+  check('Auto off: it waits', s().line === at);
+  await tap(d().getElementById('say'));
+  check('the next tap: the next line, from the other side', s().line === at1 && d().getElementById(S.lines[at1].side).classList.contains('talking') && (at1 === 0 || S.lines[at1].side !== S.lines[at].side));
+  await tap(d().getElementById('auto'));
+  check('tap Auto again: it goes on by itself', s().auto && await until(() => s().line === (at + 2) % n, 15000), s().line);
+
+  section('a new scene');
+  await tap(d().getElementById('new'));
+  check('tap New scene: another one', s().scene.seed !== S.seed && !s().ready);
+  check('it loads and plays', await until(() => s().ready && s().line === 0, 150000), s().error);
+  check('both people drawn', await until(() => ['left', 'right'].every((k) => s().people[k].who === s().scene[k] && s().people[k].frames > 3), 30000));
+  check('its ships fly', s().flights.length === s().scene.ships.length);
+  const errors = frameErrors(frame);
+  check('no errors in the page', errors.length === 0, errors.join(' | '));
+} catch (e) { check('the checks ran to the end', false, e.message); }
+t.done();
+</script>
