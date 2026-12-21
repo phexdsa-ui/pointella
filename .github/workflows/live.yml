@@ -1,4 +1,5 @@
-# A push to live is a release of Last Man Standing. Render deploys it by itself
+# A push to live is a release of Last Man Standing. The OVH server gets it here
+# (server/vps-deploy.sh, docs/lms-vps.md), Render deploys it by itself
 # (render.yaml), the app is built by android-overlay.yml. The site is published
 # from main only (GitHub's rule for github-pages), so ask for that run here.
 name: Live
@@ -9,8 +10,33 @@ on:
 
 permissions:
   actions: write
+  contents: read
 
 jobs:
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out (SHA-256 repo)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}"
+          git fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+
+      # LMS_SSH_KEY: the key that may log in as lms on the OVH server (docs/lms-vps.md).
+      # The host key below is the server's own, so nobody can stand in for it.
+      - name: Put the release on the OVH server
+        env:
+          KEY: ${{ secrets.LMS_SSH_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "no LMS_SSH_KEY secret: the OVH server keeps its version"; exit 0; fi
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/lms && chmod 600 ~/.ssh/lms
+          echo '158.69.0.205 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID2w4RX+B11EmAtLkc5AGWrwB4vOJ2Zg+U/La6navxlH' > ~/.ssh/known_hosts
+          LMS_KEY=~/.ssh/lms server/vps-deploy.sh HEAD
+
   site:
     runs-on: ubuntu-latest
     steps:
