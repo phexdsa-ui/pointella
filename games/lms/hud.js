@@ -26,6 +26,7 @@ export const HUD_PARTS = [
   ['chat', '#chatBar'], ['open chat', '#chat'],
   ['ask', '#asks .ask'],
   ['watch bar', '#watch .wv-bar'],
+  ['opening skip', '#opSkip'],   // the chill opening scene's Skip (opening.js): the only part on screen while it plays
   ['planet card', '#planet'],   // a tapped planet or moon (planet-card.js): may lie over the rest, like the open chat   // 👁 Watch (watch-view.js): another system live, its name and ✕
 ];
 const LAP = new Set(['avatar|name field', 'avatar|badge']);   // the name's field in the frame's foot, the tester badge on its corner
