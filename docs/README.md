@@ -35,6 +35,7 @@ request keeps these true and extends them: what to update is listed in
 | [lms/performance.md](lms/performance.md) | Running 400 motherships smoothly: what was measured, what was fixed, what comes next. |
 | [lms/online-server.md](lms/online-server.md) | The multiplayer server plan: architecture, protocol, hosting, milestones. |
 | [lms-render.md](lms-render.md) | Last Man Standing: live and newest, how to release, the Render server. |
+| [lms-vps.md](lms-vps.md) | Last Man Standing: the players' game server on OVH: setup, deploys on every release, what it measured. |
 | [fresh-files.md](fresh-files.md) | The site always loads one build's files: the deploy stamps every code URL with the build, the start screens say Old files · reload. |
 | [app-updates.md](app-updates.md) | How every APK checks for, shows and installs its update, and restarts after it. |
 | [mocks/README.md](mocks/README.md) | The mock-ups Phex picked from, by subject. |
