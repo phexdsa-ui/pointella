@@ -11,6 +11,7 @@
    moves while a character talks. Phex: "lets do the frame as seperate page and test. with the non dot effect model to
    see", then "shouldnt we use our own engine for moving parts?" and "give them emotions during the talk".
    Dots: as in the scene; Model: the rigged model itself, plain; Textured: the textured model, as in the scene;
+   Highlights (Textured only): its glowing highlight dots on or off (Phex: "just the highlight ones", never the full dots);
    Moving parts: the jaw coral, the mouth and brow shapes amber, the head sky; Close: the face up close. */
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text, Fredoka, system-ui, sans-serif); }
 body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
@@ -52,6 +53,7 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
   <button class="pt-btn" data-view="dots">Dots</button>
   <button class="pt-btn" data-view="model">Model</button>
   <button class="pt-btn" data-view="textured">Textured</button>
+  <button class="pt-btn primary" id="hl" aria-pressed="true" hidden>Highlights</button>
   <button class="pt-btn" id="close" aria-pressed="false">Close</button>
   <button class="pt-btn" id="parts" aria-pressed="false">Moving parts</button>
   <button class="pt-btn" id="talk" aria-pressed="false">Talk</button>
@@ -80,7 +82,7 @@ const MOODS = ['neutral', 'joy', 'sadness', 'anger', 'surprise', 'fear'];
 const LINES = ['Unknown ships, coming in fast. I have never seen these before.', 'Ha, we got them! Beautiful shooting.', 'Too many of them. Fall back, run!', 'Enough. They will pay for this.', 'We lost the cruiser. Sorry, it was too late.', 'Hold the line and wait for my mark.'];
 const TYPE = 38; // letters a second, as the scene
 const state = window.__talk = { who: null, ready: false, error: null, view: ['model', 'textured'].includes(q.get('view')) ? q.get('view') : 'dots', parts: q.get('parts') === '1', talking: q.get('talk') === '1', close: q.get('close') === '1',
-  mood: MOODS.includes(q.get('mood')) ? q.get('mood') : null, line: 0, at: 0, params: null, jaw: 0, frames: 0, hold: null, textured: null };
+  mood: MOODS.includes(q.get('mood')) ? q.get('mood') : null, line: 0, at: 0, params: null, jaw: 0, frames: 0, hold: null, textured: null, highlights: q.get('hl') !== '0' };
 
 const N = 10;
 for (let i = 0; i < N; i++) $('steps').append(document.createElement('i'));
@@ -171,7 +173,7 @@ async function loadTextured() { // the textured model, as the scene draws it (bu
   $('load').hidden = false;
   const who = c.who, tex = await buildTextured(texWorld, who, { step, jaw: true });
   if (c?.who !== who) { tex.dispose(); return; }
-  c.tex = tex; setClose(state.close);
+  c.tex = tex; setClose(state.close); setHighlights(state.highlights);
   state.textured = { who, jawVerts: tex.jawVerts, nose: tex.nose, frame: tex.frame, face: tex.face };
   $('load').hidden = true;
 }
@@ -179,7 +181,12 @@ async function loadTextured() { // the textured model, as the scene draws it (bu
 function setView(v) {
   state.view = v; $('dots').hidden = v !== 'dots'; $('model').hidden = v === 'dots';
   for (const b of $('bar').querySelectorAll('[data-view]')) { b.classList.toggle('primary', b.dataset.view === v); b.setAttribute('aria-pressed', b.dataset.view === v); }
+  $('hl').hidden = v !== 'textured';
   if (v === 'textured') loadTextured().catch((e) => { state.error = String(e?.message ?? e); });
+}
+function setHighlights(on) { // the textured look's glowing highlight dots over the texture, or the texture alone (never the full dot field)
+  state.highlights = on; $('hl').classList.toggle('primary', on); $('hl').setAttribute('aria-pressed', on);
+  if (c?.tex) c.tex.highlights.visible = on;
 }
 function setParts(on) { state.parts = on; uParts.value = on ? 1 : 0; $('parts').classList.toggle('primary', on); $('parts').setAttribute('aria-pressed', on); $('key').hidden = !on; }
 function setTalk(on) { state.talking = on; t0 = performance.now(); state.at = 0; $('talk').classList.toggle('primary', on); $('talk').setAttribute('aria-pressed', on); $('frame').classList.toggle('talking', on); }
@@ -192,6 +199,7 @@ function setClose(on) { // the scene's framing, or the face up close
 function setMood(m) { state.mood = m; for (const b of $('moods').children) b.classList.toggle('primary', b.dataset.mood === m); }
 for (const b of $('bar').querySelectorAll('[data-view]')) b.onclick = () => setView(b.dataset.view);
 $('parts').onclick = () => setParts(!state.parts);
+$('hl').onclick = () => setHighlights(!state.highlights);
 $('talk').onclick = () => setTalk(!state.talking);
 $('close').onclick = () => setClose(!state.close);
 for (const m of MOODS) { // a mood held through every line; tapped again, each line's own mood

@@ -44,6 +44,7 @@ function changed(a, b) {
 const count = (a, test) => { let n = 0; for (let i = 0; i < a.data.length; i += 4) if (test(a.data[i], a.data[i + 1], a.data[i + 2])) n++; return n; };
 const coral = (r, g, b) => r > 180 && g > 70 && g < 170 && b < 130;
 const amber = (r, g, b) => r > 200 && g > 170 && b < 150;
+const inside = (r, g, b) => r < 40 && g < 20 && b < 25; // FACE.dark itself, not the lips' red
 const darkRed = (r, g, b) => r < 130 && g < 75 && b < 85 && r > g + 15; // the mouth's inside (face-rig.js FACE.dark)
 // the picture changes between params a and b only between two heights (canvas pixels), and somewhere at all
 async function only(a, b, top, bottom) { const A = s().shot(a), B = s().shot(b), box = changed(A, B); s().release(); return { box, ok: !!box && box.n > 8 && box.y0 > top - 4 && box.y1 < bottom, text: box ? `${box.y0}-${box.y1} (${box.n} px), allowed ${top.toFixed(0)}-${bottom.toFixed(0)}` : 'nothing changed' }; }
@@ -61,7 +62,7 @@ try {
   frame.src = `../games/talk.html?who=${ids[0]}`;
   check(`${RIGGED[ids[0]].title} loads first`, await until(() => s()?.ready && s().who === ids[0], 120000), s()?.error ?? '');
   check('a pill for every character in the list', [...d().querySelectorAll('#cast button')].map((b) => b.dataset.who).join('|') === ids.join('|'));
-  check('the views and switches: Dots, Model, Textured, Close, Moving parts, Talk', [...d().querySelectorAll('#bar button')].map((b) => b.textContent).join('|') === 'Dots|Model|Textured|Close|Moving parts|Talk');
+  check('the views and switches: Dots, Model, Textured, Highlights, Close, Moving parts, Talk', [...d().querySelectorAll('#bar button')].map((b) => b.textContent).join('|') === 'Dots|Model|Textured|Highlights|Close|Moving parts|Talk');
   check('a pill for each mood, the engine\'s expressions', [...d().querySelectorAll('#moods button')].map((b) => b.dataset.mood).join('|') === 'neutral|joy|sadness|anger|surprise|fear');
   check('it opens on the dots, still, as in the scene, each line\'s own mood', s().view === 'dots' && !s().talking && !s().parts && s().mood === null && button('[data-view="dots"]').classList.contains('primary'));
   const fr = d().getElementById('frame').getBoundingClientRect();
@@ -150,7 +151,18 @@ try {
       check('textured: the jaw opening changes only the face between the nose and under the chin', r.ok, r.text);
       const a = s().shot({}), b = s().shot({ jawOpen: 0.5 }); s().release();
       check('textured: the open mouth shows its dark inside (the bug: the lips stayed shut, the chin stretched)', count(b, darkRed) > count(a, darkRed) + 15, `${count(a, darkRed)} -> ${count(b, darkRed)} px`);
+      // the gap between the lips is dark through, not the lips' texture stretched across it (Phex's close-up: a torn red slit)
+      const gap = (count(b, inside) - count(a, inside)) / Math.max(1, changed(a, b)?.n ?? 1);
+      check('textured: the gap between the lips is dark, not the lips stretched across it (the bug: a torn red slit)', gap > 0.115, `${(gap * 100).toFixed(0)}% of the changed pixels dark`);
+      check('textured: the Highlights pill shows, lit (the highlight dots on, only those: no dot field)', !button('#hl').hidden && button('#hl').classList.contains('primary'));
+      const on = s().shot({}); s().release();
+      await tap(button('#hl'));
+      const off = s().shot({}); s().release();
+      check('tap Highlights: the dots go, the texture stays', !s().highlights && !button('#hl').classList.contains('primary') && (changed(on, off)?.n ?? 0) > 20, `${changed(on, off)?.n ?? 0} px changed`);
+      await tap(button('#hl'));
+      check('tap it again: the dots back', s().highlights && button('#hl').classList.contains('primary'));
       await tap(button('[data-view="dots"]'));
+      check('back on Dots: no Highlights pill', button('#hl').hidden);
     }
     const yaw0 = s().view3.yaw;
     await drag(d().getElementById('frame'), { x: fr.left + 60, y: fr.top + 150 }, { x: fr.left + 200, y: fr.top + 150 });

@@ -240,11 +240,17 @@ for moving parts?", the faces move with the dot face engine's own face rig
   a little; it blends in over half a second.
 - A small nod (`talkTurns`, 0.03 rad).
 
-The talking frame has **Textured** (the textured model, where there is one),
+The talking frame has **Textured** (the textured model, where there is one), **Highlights** (in Textured: its glowing highlight dots on or off; Phex: "just the highlight ones", never the full dot field over the texture; they sit on the body's sharp edges, none on the head),
 **Close** (the face up close), the mood pills (tap a lit one again for each
 line's own mood) and the line being said under the frame. **Moving parts**
 shows the jaw in coral, the shapes in amber, the head in sky. `?mood=`,
 `?close=1`, `?view=textured`.
+
+Where the lips part on a mesh, every triangle with one corner above the
+mouth's seam and one below is the gap, and all of it is drawn dark
+(`FACE.dark`). Before, only the middle of those triangles went dark, so the
+lips' texture stretched across the opening: a torn red slit on Phex's
+close-up of the mechanic.
 
 The first bug (PR 341): the box of jaw weights moved the neck, the collar
 and the chest, and the lips stayed shut. The second: the textured models'
