@@ -21,6 +21,24 @@ val copyWeb by tasks.registering(Sync::class) {
                 "src/chars/voices/mechanic/52dfffd0.ogg", "src/chars/voices/raider/2d12dd63.ogg", "src/chars/voices/femme-fatale/96ccccb1.ogg",
                 "src/chars/voices/warrior/5a12ad9a.ogg", "src/chars/voices/punk-man/d6e8ce76.ogg", "src/chars/voices/punk-woman/fde415f9.ogg",
                 "src/chars/voices/captain/31fdaf2c.ogg")
+        // the opening's live 3D (games/lms/opening-3d.js, docs/lms/opening.md): its code, the speakers' textured models
+        // and the four new ships it flies (SHIPS_3D); tests/test-lms-opening.html checks this list
+        include("src/chars/cast/build-textured.js", "src/chars/cast/build-rigged.js", "src/chars/cast/rigged.js", "src/chars/face-rig.js",
+                "src/chars/render.js", "src/chars/sample.js", "src/chars/skin.js", "src/chars/talk.js", "src/chars/voices/moods.js",
+                "src/face/regions.js", "src/face/regions/*.js", "src/face/rig/jaw.js", "src/face/rig/deformers/*.js", "src/plugins/presets.js",
+                "src/ships/load-ship.js", "src/ships/ships.js",
+                "src/chars/cast/models/captain/captain-tex.glb", "src/chars/cast/models/captain/captain.glb", "src/chars/cast/models/captain/captain-low.glb", "src/chars/cast/models/captain/views/face.json",
+                "src/chars/cast/models/mechanic/mechanic-tex.glb", "src/chars/cast/models/mechanic/mechanic.glb", "src/chars/cast/models/mechanic/mechanic-low.glb", "src/chars/cast/models/mechanic/views/face.json",
+                "src/chars/cast/models/raider/raider-tex.glb", "src/chars/cast/models/raider/raider.glb", "src/chars/cast/models/raider/raider-low.glb", "src/chars/cast/models/raider/views/face.json",
+                "src/chars/cast/models/femme-fatale/femme-fatale-tex.glb", "src/chars/cast/models/femme-fatale/femme-fatale.glb", "src/chars/cast/models/femme-fatale/femme-fatale-low.glb", "src/chars/cast/models/femme-fatale/views/face.json",
+                "src/chars/cast/models/warrior/warrior-tex.glb", "src/chars/cast/models/warrior/warrior.glb", "src/chars/cast/models/warrior/warrior-low.glb", "src/chars/cast/models/warrior/views/face.json",
+                "src/chars/cast/models/punk-man/punk-man-tex.glb", "src/chars/cast/models/punk-man/punk-man.glb", "src/chars/cast/models/punk-man/punk-man-low.glb", "src/chars/cast/models/punk-man/views/face.json",
+                "src/chars/cast/models/punk-woman/punk-woman-tex.glb", "src/chars/cast/models/punk-woman/punk-woman.glb", "src/chars/cast/models/punk-woman/punk-woman-low.glb", "src/chars/cast/models/punk-woman/views/face.json",
+                "src/ships/models/cruiser/cruiser.glb", "src/ships/models/cruiser/cruiser-low.glb", "src/ships/models/alien-destroyer/alien-destroyer.glb", "src/ships/models/alien-destroyer/alien-destroyer-low.glb", "src/ships/models/alien-dart/alien-dart.glb", "src/ships/models/alien-dart/alien-dart-low.glb", "src/ships/models/dart/dart.glb", "src/ships/models/dart/dart-low.glb")
+    }
+    // three.js (the opening's live 3D), served offline in place of jsdelivr (WebAssets.vendorAsset); fetched by tools/fetch-vendor.sh
+    from(rootProject.file("vendor")) {
+        into("vendor")
     }
     into(webDir.map { it.dir("web") })
 }

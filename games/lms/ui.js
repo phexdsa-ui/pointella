@@ -57,6 +57,7 @@ import { checkFresh, freshButton } from '../../ui/fresh.js';
 import { RIFT } from './rift.js';
 import { isTester, unlock, forget, testerCode, createTesterTab } from './tester.js';
 import { createOpening } from './opening.js';
+import { createOpening3d } from './opening-3d.js';
 import { createVoice } from '../../src/chars/voice.js';
 
 const q = new URLSearchParams(location.search);
@@ -1977,7 +1978,11 @@ function openingOf() {
   if (opening) return opening;
   // the cast's real voices (docs/voices.md); ?voice=0 or the promo's held clock: silent
   const voice = createVoice({ base: '../', shapes: false, on: q.get('voice') !== '0' && !window.__clock });
+  // the cast's models and the new ships in live 3D (opening-3d.js; Phex picked "Live 3D in the game"); ?cast3d=0 leaves
+  // them out, a test page loads them only with ?cast3d=1
+  const live3d = TEST ? q.get('cast3d') === '1' : q.get('cast3d') !== '0';
   opening = createOpening({ before: $('hud'), view: () => view, game: () => g, me: () => ME, slowFps: TEST ? 0 : undefined, voice,
+    three: live3d ? createOpening3d({ host: null, base: '../' }) : null,
     gesture: () => enterFull(),   // Phex: "has to enter full screen mode first": the tap that begins it goes full screen
     galaxy: galView ? { gv: galView, open: () => galOpenFn?.(), close: () => galCloseFn?.(), get home() { return galHere >= 0 ? galHere : galView.home; }, name: (id) => galaxy?.systems[id]?.name ?? '' } : null,
     onEnd: () => { updateTop(); updateSkills(); } });   // no ask after it (Phex: "tap the belt in the end makes no sense at all")

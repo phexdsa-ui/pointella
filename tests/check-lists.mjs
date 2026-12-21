@@ -112,6 +112,7 @@ export function diceApkMissing({ read, start = 'games/dice.html', gradle, vendor
   const globs = [...gradle.matchAll(/include\(([^)]*)\)/g)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
   const hit = (f) => globs.some((g) => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '.*').replace(/(?<!\.)\*/g, '[^/]*') + '$').test(f));
   const dirs = (vendor.match(/for d in ([^;]+);/) || [, ''])[1].trim().split(/\s+/);
+  for (const m of vendor.matchAll(/cp [^\n]*examples\/jsm\/(\w+)\/[\w.-]+\.js /g)) dirs.push(m[1]);   // single addon files copied by name (the glTF loader)
   return [...[...want].filter((f) => !hit(f)).map((f) => `${f} is not in ${gradlePath}`),
     ...[...addons].filter((d) => !dirs.includes(d)).map((d) => `three/addons/${d}/ is not kept by android/tools/fetch-vendor.sh`)];
 }
@@ -170,7 +171,7 @@ export function flavourIconProblems({ gradle, bytes }) {
   const rd = (f) => { try { return readFileSync(join(ROOT, f), 'utf8'); } catch { return null; } };
   const miss = diceApkMissing({ read: rd, gradle: rd('android/dice/build.gradle.kts') || '', vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('the dice apps carry every file games/dice.html imports (and the three.js addons it uses)', !miss.length, miss.join('\n'));
-  const lms = diceApkMissing({ read: rd, start: 'games/lms.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true });
+  const lms = diceApkMissing({ read: rd, start: 'games/lms.html', gradle: rd('android/lms/build.gradle.kts') || '', gradlePath: 'android/lms/build.gradle.kts', tags: true, vendor: rd('android/tools/fetch-vendor.sh') || '' });
   check('the Last Man Standing app carries every file games/lms.html loads (scripts, imports, styles, fonts)', !lms.length, lms.join('\n'));
   const bin = (f) => { try { return readFileSync(join(ROOT, f)); } catch { return null; } };
   const icons = flavourIconProblems({ gradle: rd('android/dice/build.gradle.kts') || '', bytes: bin });

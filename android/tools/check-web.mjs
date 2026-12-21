@@ -22,7 +22,7 @@ const local = (spec) => !/^[a-z][a-z0-9+.-]*:|^\/\//i.test(spec) && !spec.starts
 function importsOf(code) {
   const out = [];
   for (const m of code.replace(COMMENT, '$1').matchAll(IMPORT)) out.push(m[1] ?? m[2]);
-  return out.filter(local);
+  return out.filter((spec) => local(spec) && /^\.\.?\//.test(spec));   // a bare name ('three') comes from the page's importmap, not the app's files
 }
 
 export function checkWeb(root, pages = APP_PAGES) {

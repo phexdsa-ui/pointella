@@ -10,7 +10,14 @@
 //   CAST_IDS
 
 export const PW = 30, PH = 36;
-const MOUTH = Object.freeze({ x0: 12, x1: 18, y0: 21, y1: 23 });   // where the mouth sits in every crop (they are cropped alike)
+// where each mouth sits in its crop, its lips from the top row to the bottom (read off the portraits blown up on a grid;
+// Phex: "the 2D dot portraits mouthes are completely off" when one box served all)
+const MOUTHS = Object.freeze({
+  'captain': { x0: 11, x1: 17, y0: 24, y1: 26 }, 'mechanic': { x0: 14, x1: 19, y0: 27, y1: 29 }, 'warrior': { x0: 14, x1: 19, y0: 25, y1: 27 },
+  'green-man': { x0: 12, x1: 19, y0: 26, y1: 28 }, 'raider': { x0: 12, x1: 17, y0: 25, y1: 27 }, 'punk-man': { x0: 12, x1: 19, y0: 27, y1: 29 },
+  'punk-woman': { x0: 12, x1: 17, y0: 27, y1: 29 }, 'femme-fatale': { x0: 12, x1: 18, y0: 27, y1: 29 },
+});
+export const mouthOf = (id) => MOUTHS[id] ?? null;
 // tint: the colour a speaker's name and line wear (the characters' own colours, art not UI; choice)
 const TINT = { captain: '#4fd1ff', mechanic: '#7b8cff', warrior: '#ffd166', 'green-man': '#5ef0a0', raider: '#4fd1ff', 'punk-man': '#7b8cff', 'punk-woman': '#ff4fa3', 'femme-fatale': '#ff7b54' };
 export const CAST = Object.freeze({
@@ -41,7 +48,7 @@ function decode(id) {
   for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
     const i = (y * PW + x) * 3, r = s.charCodeAt(i), g = s.charCodeAt(i + 1), b = s.charCodeAt(i + 2);
     if (Math.min(r, g, b) > 222 && Math.max(r, g, b) - Math.min(r, g, b) < 18) continue;   // the white ground
-    const m = MOUTH, mouth = x >= m.x0 && x <= m.x1 && y >= m.y0 && y <= m.y1 ? (y >= (m.y0 + m.y1) / 2 ? 1 : -1) : 0;
+    const m = MOUTHS[id], mouth = x >= m.x0 && x <= m.x1 && y >= m.y0 && y <= m.y1 ? (y >= (m.y0 + m.y1) / 2 ? 1 : -1) : 0;
     out.push([x, y, r, g, b, mouth]);
   }
   return out;
