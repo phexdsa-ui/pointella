@@ -27,6 +27,7 @@ These are **not** covered by the MIT licence. All rights reserved by Phex:
 | The ships made from Phex's pictures (frigate, destroyer, cruiser): their models and view pictures | `src/ships/models/<name>/` (models, views, source pictures) |
 | The characters made from Phex's pictures (warrior, green-haired man, mechanic): their models, views, face lines and source pictures | `src/chars/cast/models/warrior/`, `src/chars/cast/models/green-man/`, `src/chars/cast/models/mechanic/` |
 | The design mock-ups (pictures and mock-up pages) | `docs/mocks/` |
+| The promo pictures | `media/promo/` |
 | The look of the Herd Guard characters and meadow: the dotted cows, lumberjacks, trees, stumps and fence, and the start screen's scene (the drawings, not the code that draws them) | `drawCow`, `drawJack`, `drawAxe`, `drawTree`, `drawStump`, `drawDotFace`, the fence and the start scene in `packs/herd/herd-guard.js` |
 | Images, screenshots, recordings and clips of the face published by Phex, including the artwork of the site phexdsa-ui.github.io | wherever Phex publishes them |
 

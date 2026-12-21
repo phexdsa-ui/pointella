@@ -79,8 +79,8 @@ export function listProblems({ GROUPS, NEWEST, TESTS }, home, exists = () => tru
       if (n?.page && !exists(n.page)) bad.push(`NEWS[${i}]: page ${n.page} missing`);
     });
     (home.FEATURED || []).forEach((f, i) => {
-      if (!['apk', 'page', 'video'].includes(f?.kind)) bad.push(`FEATURED[${i}]: unknown kind`);
-      for (const k of ['file', 'card', 'video', 'poster', 'icon']) {
+      if (!['apk', 'page', 'video', 'image'].includes(f?.kind)) bad.push(`FEATURED[${i}]: unknown kind`);
+      for (const k of ['file', 'card', 'video', 'poster', 'icon', 'image']) {
         if (f?.[k] && !exists(f[k])) bad.push(`FEATURED[${i}]: ${k} ${f[k]} missing`);
       }
     });
