@@ -182,6 +182,12 @@ three.js on its own canvas); the Textured pill switches to the dots and back,
   (each vertex takes the bones of the nearest rigged vertex) and drawn as a
   skinned mesh, so it moves on the graphics chip; the highlights move on the
   CPU as before.
+- In the story scene's frames too, talking (`buildTextured(…, { jaw: true })`:
+  the chin and lower lip drop with `uJaw`, the same weights and drop as the
+  dots'). The face's nose (`face.json`) is in the high model's frame, centred
+  on its box; the builder carries it over onto the textured model's box as
+  fitted (the export has another origin) and returns `frame`, the size of
+  that frame against the dots' (a camera set for the dots scales by it).
 - The website's export lies turned another way than the connector's: the
   builder tries the four quarter turns and keeps the one that lies nearest
   the rigged model.

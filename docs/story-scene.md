@@ -16,9 +16,17 @@ like the chat interface".
   sized from its height. On an upright phone it stays a wide strip across the
   screen with a pill under it: "Turn the phone for the wide scene".
 - **Bottom left and bottom right**: a frame each (3 wide by 4 high, 40% of
-  the stage's height), with a rigged character in dots from
+  the stage's height), with a rigged character from
   `src/chars/cast/rigged.js`, head and shoulders, turned a little towards the
-  middle. Their name sits in a small pill at the bottom of the frame.
+  middle. Their name sits in a small pill at the bottom of the frame. Phex:
+  "can we use the two with texture in the scene?": the scene takes its two
+  from the textured characters (the warrior and the mechanic), drawn as on
+  the characters page, textured with only the highlight dots on top
+  (`buildTextured`, [characters.md](characters.md), "Textured"), on a second
+  canvas in the frame with three.js. Talking, their chin and lower lip drop
+  as the dots' do (the same weights and drop, on the graphics chip).
+  `?look=dots` draws everyone in dots (all three characters), and a character
+  with no texture is always in dots.
 - **Between them**: a chat log, a bit less high than the frames (80%) and
   level with their bottom, built like the game's chat panel
   (`games/lms/hud.css` `#chat`): a night panel, a line per thing said, the
@@ -37,6 +45,11 @@ like the chat interface".
   the list joins the scenes by itself) flying across the sky between the top
   bar and the frames, both ways, at different depths, heights and speeds,
   banking a little; far stars.
+- **Full screen**: Phex, "add a fullscreen button (default launch) to the
+  scenes". The first touch on the page goes full screen (a browser lets a
+  page do it only on a touch, so it cannot be at load), turned to landscape
+  where the phone lets a page lock it. A disc at the end of the top bar, four
+  corner dots, goes in and out, lit while in. `?fs=0` starts without it.
 - **Top**: New scene (another seed) and Auto (the next line comes by itself
   1.8 s after a line is done; on by default). A tap on the log, a frame or
   the sky finishes the line or gives the next one. After the last line the
@@ -112,12 +125,17 @@ and after 46 s it plays again (when Auto is on).
 - **The talk comes at its moments**: twelve lines (`TALK_STORY`, each with
   its `at`), the two sides in turn, some in every part. A tap finishes the
   line being typed; the next waits for its moment.
-- **Ships blasted**: three, picked from the seed (`story.blasts`): at 20 s a
-  frigate of one side, at 25 s one of the other, at 30 s a destroyer. The one
-  who then says "we lost one" is on the side that lost it (the left frame
-  speaks for the fleet from the left). The vault fires at the doomed ship at
+- **Ships blasted**: Phex, "blast a few more ships": six, picked from the
+  seed (`story.blasts`), two frigates and a destroyer a side, between 18 and
+  31 s, never a ward. The one who then says "we lost one" is on the side that
+  just lost it (the left frame speaks for the fleet from the left). The vault fires at the doomed ship at
   once; it comes apart (the battle's burst) and stays gone. The others never
   go down; the vault never falls (its health stops at 0.3).
+- **Shots in bursts** (Phex: "the battle effects, especially the shots need to
+  be in bursts and cant last when the ships turn away"): see
+  [ships.md](ships.md), "Battle". Running, every ship stops firing at once
+  (`cease`): no lance left on, no new shots; the vault keeps firing after
+  them (it fires all round, `omni`).
 - `?speed=<k>` runs the whole clock faster (the test uses 3).
 
 Choices made while building, for Phex to confirm: the words, the timings,

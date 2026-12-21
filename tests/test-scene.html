@@ -74,16 +74,21 @@ try {
   check('the talk at its moments, in order, some in every part (Phex: "a bit of a talking inbetween")', ss.every((x) => x.lines.length === TALK_STORY.length && x.lines.every((l, i) => !i || l.at > x.lines[i - 1].at))
     && [[0, B.standoff], [B.standoff, B.appear], [B.appear, B.turn], [B.turn, B.flee], [B.flee, B.end]].every(([a, b]) => ss[0].lines.some((l) => l.at >= a && l.at < b)));
   check('the sides take turns', ss.every((x) => x.lines.every((l, i) => !i || l.side !== x.lines[i - 1].side)));
-  check('three ships blasted in the fight (Phex: "some ships getting blasted"): a frigate of each side, then a destroyer, never a ward', ss.every((x) => x.story.blasts.length === 3 && new Set(x.story.blasts.map((b) => b.flight)).size === 3
-    && x.story.blasts.every((b) => b.flight >= 0 && b.at > B.fight && b.at < B.flee) && SHIP_LIST[x.ships[x.story.blasts[0].flight].ship].weapon === 'darts' && SHIP_LIST[x.ships[x.story.blasts[2].flight].ship].weapon === 'lance'
-    && x.ships[x.story.blasts[0].flight].team !== x.ships[x.story.blasts[1].flight].team));
-  check('the one who says "we lost" is on the side that lost it', ss.every((x) => [0, 1].every((k) => x.ships[x.story.blasts[k].flight].team === (x.lines[7 + k].side === 'left' ? 0 : 1))));
+  const kinds = (x, team) => x.story.blasts.map((b) => x.ships[b.flight]).filter((f) => f.team === team).map((f) => SHIP_LIST[f.ship].weapon).sort().join();
+  check('six ships blasted in the fight (Phex: "some ships getting blasted", "blast a few more ships"): two frigates and a destroyer a side, never a ward', ss.every((x) => x.story.blasts.length === 6 && new Set(x.story.blasts.map((b) => b.flight)).size === 6
+    && x.story.blasts.every((b, k) => b.flight >= 0 && b.at > B.fight && b.at < B.flee && (!k || b.at > x.story.blasts[k - 1].at)) && [0, 1].every((tm) => kinds(x, tm) === 'darts,darts,lance')), kinds(ss[0], 0) + ' / ' + kinds(ss[0], 1));
+  const lostBy = (x, k) => x.ships[x.story.blasts[k].flight].team, sideTeam = (x, i) => (x.lines[i].side === 'left' ? 0 : 1);
+  check('the one who says "we lost" is on the side that just lost it', ss.every((x) => lostBy(x, 0) === sideTeam(x, 7) && x.story.blasts[0].at < x.lines[7].at
+    && [1, 2].every((k) => lostBy(x, k) === sideTeam(x, 8) && x.story.blasts[k].at < x.lines[8].at) && lostBy(x, 5) === sideTeam(x, 9) && x.story.blasts[5].at < x.lines[9].at));
   check('a story is the same from the same seed', JSON.stringify(makeScene({ seed: 4, cast, ships, mode: 'story', teams: SHIP_TEAMS.map((x) => x.id), fleet })) === JSON.stringify(ss[3]));
 
   section('the page');
   const started = performance.now();
-  frame.src = `../games/scene.html?seed=5&left=${cast[0]}&right=${cast[1]}&ships=4&speed=3`;
+  frame.src = `../games/scene.html?seed=5&left=${cast[0]}&right=${cast[1]}&ships=4&speed=3&look=dots`; // all in dots here; the textured two at the end
   check('the scene loads', await until(() => s()?.ready || s()?.error, 150000), s()?.error);
+  const fsCalls = [], fsExits = []; // no real full screen in a test: it would cover the runner (CLAUDE.md)
+  frame.contentWindow.Element.prototype.requestFullscreen = function () { fsCalls.push(this.tagName); return Promise.reject(new Error('no fullscreen in a test')); };
+  d().exitFullscreen = () => { fsExits.push(1); return Promise.resolve(); };
   check('in under 30 s here', (performance.now() - started) / 1000 < 30, ((performance.now() - started) / 1000).toFixed(1));
   check('the progress showed its steps and went away', ['Downloading', 'Ready'].every((w) => s().steps.some((x) => x.includes(w))) && d().getElementById('load').hidden);
   const S = s().scene;
@@ -98,6 +103,25 @@ try {
   check('no speech bubble', !d().getElementById('say'));
   check('both people drawn frame after frame', await until(() => s().people.left.frames > 5 && s().people.right.frames > 5, 30000));
   check('in many dots, with a jaw that can move', ['left', 'right'].every((k) => s().people[k].count > 5000 && s().people[k].jawDots > 15), ['left', 'right'].map((k) => `${s().people[k].count}/${s().people[k].jawDots}`).join(' '));
+
+  section('full screen');
+  { const b = d().getElementById('full'), r = b.getBoundingClientRect(), top = d().getElementById('top').getBoundingClientRect();
+    check('a full screen button in the top bar, a disc big enough to tap', r.width >= 30 && Math.abs(r.width - r.height) < 2 && r.top >= top.top - 1 && r.bottom <= top.bottom + 1, `${r.width}x${r.height}`); }
+  check('nothing asked before a touch', fsCalls.length === 0 && !s().fs.tried);
+  await tap(d().querySelector('#top .pt-tag'));
+  check('the first touch goes full screen (on by default; a browser only allows it on a touch)', fsCalls.length === 1 && fsCalls[0] === 'HTML', fsCalls.join());
+  await tap(d().querySelector('#top .pt-tag'));
+  check('only the first: a second touch does not ask again', fsCalls.length === 1);
+  let fakeOn = true; Object.defineProperty(d(), 'fullscreenElement', { configurable: true, get: () => (fakeOn ? d().documentElement : null) });
+  d().dispatchEvent(new Event('fullscreenchange'));
+  check('in full screen the button is lit', d().getElementById('full').classList.contains('primary') && d().getElementById('full').getAttribute('aria-pressed') === 'true');
+  await tap(d().getElementById('full'));
+  check('tap it: out of full screen', fsExits.length === 1);
+  fakeOn = false; d().dispatchEvent(new Event('fullscreenchange'));
+  check('out: the button dark again', !d().getElementById('full').classList.contains('primary'));
+  await tap(d().getElementById('full'));
+  check('tap it again: back in', fsCalls.length === 2);
+  delete d().fullscreenElement;
 
   section('the talk');
   await until(() => s().typing, 10000);
@@ -215,11 +239,12 @@ try {
   check('they turn on it: every nose on the vault', await until(() => St().phase === 'fight' && fls().every((f) => f.facing > 0.95), 40000), fls().map((f) => f.facing.toFixed(2)).join(' '));
   check('the talk kept up: the lines up to the turn are said', SL.filter((l) => l.at < SB.turn).length <= s().line + 1, `${s().line}`);
   check('a battle a ship', bz().battles.length === 16);
-  check('three ships blasted, the doomed ones, and they stay gone', await until(() => St().blasted === 3, 90000) && fls().filter((f) => f.blasted).length === 3
+  check('six ships blasted, the doomed ones, and they stay gone', await until(() => St().blasted === 6, 120000) && fls().filter((f) => f.blasted).length === 6
     && s().scene.story.blasts.every((b) => fls()[b.flight].blasted && !fls()[b.flight].pivot.visible), `${St().blasted}`);
   check('the others fight on', fls().filter((f) => !f.blasted).every((f) => f.pivot.visible) && bz().hits > 3);
   check('the vault wins: it never falls', bz().falls === 0 && bz().hp >= 0.3, `${bz().falls} ${bz().hp}`);
   const X0 = fls().map((f) => f.x);
+  check('running, they stop firing at once: no lance left on, no new shots', await until(() => St().phase === 'flee', 60000) && await (async () => { await wait(100); const n = bz().battles.map((b) => b.battle.shots[0]); await wait(1500); return bz().battles.every((b, i) => !b.battle.beams.some((x) => x.si === 0) && b.battle.shots[0] === n[i]); })());
   check('they run: tails on the vault, out past their own edge', await until(() => St().phase === 'flee', 60000) && await until(() => fls().every((f) => f.facing < 0), 15000)
     && fls().every((f, i) => f.blasted || (f.f.team ? f.x > X0[i] : f.x < X0[i])), fls().map((f) => f.facing.toFixed(2)).join(' '));
   check('gone: out of sight, the battles over', await until(() => St().phase === 'gone', 40000) && await until(() => fls().every((f) => f.blasted || !f.seen), 10000) && bz().battles.length === 0, fls().map((f) => f.seen).join(' '));
@@ -236,6 +261,27 @@ try {
   check('its ships fly', s().flights.length === s().scene.ships.length);
   const errors = frameErrors(frame);
   check('no errors in the page', errors.length === 0, errors.join(' | '));
+
+  section('the textured characters (Phex: "can we use the two with texture in the scene?")');
+  const TEX = cast.filter((id) => RIGGED[id].texture);
+  frame.src = '../games/scene.html?seed=3&ships=3';
+  const fresh = (k) => { try { return frame.contentWindow.location.search.includes(k) && (s()?.ready || s()?.error); } catch { return false; } };
+  check('a scene loads', await until(() => fresh('seed=3&ships=3') && s().scene.seed === 3, 200000), s()?.error);
+  check('its two people are the textured two', TEX.length === 2 && [s().scene.left, s().scene.right].sort().join() === [...TEX].sort().join(), `${s().scene.left} ${s().scene.right}`);
+  for (const k of ['left', 'right']) {
+    const P = s().people[k], el = d().getElementById(k);
+    check(`${k}: drawn textured (no dots), on its own canvas`, P.textured && el.querySelector('canvas.tex').hidden === false && el.querySelector('canvas:not(.tex)').hidden === true);
+    check(`${k}: with its highlight dots and a jaw that can move`, P.count > 300 && P.jawDots > 15, `${P.count} ${P.jawDots}`);
+    check(`${k}: the camera on the face: the nose in the frame's upper half`, (() => { const v = P.view, n = P.nose; const f = v.focal ?? 1; return n[1] > 0 && Array.isArray(v.target) && Math.abs(v.target[1] - n[1]) < 0.5; })(), JSON.stringify(P.nose));
+  }
+  check('both drawn frame after frame', await until(() => ['left', 'right'].every((k) => s().people[k].frames > 5), 30000));
+  const talker = () => s().scene.lines[s().line]?.side;
+  check('the one talking moves the jaw (the textured model\'s chin and lower lip)', await until(() => s().typing && s().people[talker()].jaw > 0.05 && s().people[talker()].uJaw.value > 0.05, 20000), `${talker()} ${s().people[talker()]?.jaw}`);
+  check('the one listening keeps it shut', await until(() => s().typing && s().people[talker() === 'left' ? 'right' : 'left'].uJaw.value === 0, 10000));
+  frame.src = `../games/scene.html?seed=3&ships=3&look=dots&left=${TEX[0]}&right=${TEX[1]}`;
+  check('?look=dots: the same two in dots', await until(() => fresh('look=dots'), 200000) && ['left', 'right'].every((k) => !s().people[k].textured && s().people[k].count > 5000 && d().getElementById(k).querySelector('canvas.tex').hidden));
+  const errors2 = frameErrors(frame);
+  check('no errors in the page', errors2.length === 0, errors2.join(' | '));
 } catch (e) { check('the checks ran to the end', false, e.message); }
 t.done();
 </script>

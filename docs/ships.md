@@ -63,13 +63,23 @@ colour, nose to nose, and they fight in a loop (`src/ships/battle.js`):
   - frigate, **Darts**: six dot arrowheads (a white spine, two team-coloured
     barbs) curving in on dashed trails;
   - destroyer, **Lances**: three rings drawing in round the nose (one dashed
-    gold, turning both ways) while a white point grows, then a white core
+    gold, turning both ways) while a white point grows, then in three short
+    pulses a white core
     line, four parallel lines turning round it, a two-strand helix and gold
     dashes running down to the target;
   - cruiser, **Wards**: a D20 shell of dot edges round itself with a gold D12
     turning inside (the vault); where it is hit its plates swing out and
     flare white, and it takes half of each hit (the game's "shield up, half
     the damage"); quick bolts on dashed trails.
+- **Bursts, only ahead** (Phex: "the battle effects, especially the shots
+  need to be in bursts and cant last when the ships turn away"): darts fly
+  in two salvos of three, a lance fires three short pulses (each a hit, the
+  power split between them) after its rings draw in, a ward three quick
+  bolts. A ship fires only at what is ahead of its nose (within 60°); a lance
+  breaks off at once when its ship turns away. `cease(si)` stops a side's
+  fire at once (the story's retreat). A boss side (`omni`) fires all round,
+  from its side facing the target. A pulse that a long frame steps over still
+  lands (a slow phone).
 - **Hits**: three orbit rings growing out (white, the shooter's colour, and
   one dashed in gold), a white point, a few sparks.
 - **The end**: the ship comes apart in three shells of its own highlight dots
