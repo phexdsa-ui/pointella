@@ -14,6 +14,15 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: non
 #fleet { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: safe center; gap: 8px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; z-index: 2; }
 #fleet button { white-space: nowrap; flex: none; }
 #credit { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: 0; right: 0; margin: 0; text-align: center; font-size: 13px; opacity: .6; z-index: 2; }
+#teams { position: fixed; left: 0; right: 0; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 58px); display: flex; justify-content: center; gap: 6px; z-index: 2; }
+#teams button { padding-left: 10px; padding-right: 12px; }
+#teams i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+#hp { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 80px); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 2; pointer-events: none; }
+#hp[hidden] { display: none; }
+#hp .who { font-family: var(--font-display, Bungee, sans-serif); font-size: 12px; letter-spacing: .08em; text-align: center; }
+/* the boss bar of the battle mock: a row of dots, lit by health */
+#hp .bar { display: flex; gap: 3px; justify-content: center; }
+#hp .bar i { width: 6px; height: 6px; border-radius: 50%; background: var(--night-600); }
 #bar { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 8px; z-index: 2; }
 #load { position: fixed; top: 42%; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; z-index: 2; pointer-events: none; }
 #load[hidden] { display: none; }
@@ -30,21 +39,26 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: non
 <div id="load"><div id="steps"></div><div id="msg">Loading…</div></div>
 <div id="fleet"></div>
 <p id="credit">Made from Phex's pictures with Tripo · drag to turn</p>
+<div id="hp" hidden></div>
+<div id="teams"></div>
 <div id="bar">
   <button id="lights" class="pt-btn primary" aria-pressed="true">Highlights</button>
   <button id="spin" class="pt-btn primary" aria-pressed="true">Turn</button>
+  <button id="fight" class="pt-btn" aria-pressed="false">Battle</button>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 // The ships page: every ship in src/ships/ships.js. ?ship=<id>; tests read
-// window.__ships (ship, lines, textured, frames, yaw, steps, error).
+// window.__ships (ship, team, teamRGB, lines, textured, frames, yaw, steps, error, battle).
+// ?speed=<k> runs the battle k times as fast (tests); ?fixed steps 1/60 s a frame.
 import * as THREE from 'three';
-import { SHIPS } from '../src/ships/ships.js';
-import { dotsMaterial, loadShip } from '../src/ships/load-ship.js';
+import { SHIPS, SHIP_TEAMS } from '../src/ships/ships.js';
+import { loadShip } from '../src/ships/load-ship.js';
+import { createBattle } from '../src/ships/battle.js';
 
 const LEN = 10; // a ship is scaled to this length (world units)
 const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
-const state = window.__ships = { ship: null, lines: 0, textured: false, frames: 0, yaw: 0.6, steps: [], error: null, spin: true, highlights: true };
+const state = window.__ships = { team: SHIP_TEAMS.some((t) => t.id === q.get('team')) ? q.get('team') : SHIP_TEAMS[0].id, teamRGB: null, ship: null, lines: 0, textured: false, frames: 0, yaw: 0.6, steps: [], error: null, spin: true, highlights: true, battle: null };
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 0.1, 400);
@@ -52,7 +66,32 @@ scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1020, 1.1));
 const key = new THREE.DirectionalLight(0xfff2e0, 2.2); key.position.set(-4, 6, 8); scene.add(key);
 const rim = new THREE.DirectionalLight(0x6f9bff, 1.6); rim.position.set(6, 2, -8); scene.add(rim);
 
-const DOTS = dotsMaterial(); // the highlights: glowing dots, a slow light running along them
+// The team colour: on the model's glowing parts (bright and bluish in its texture) and on the
+// highlights; the rest of the hull keeps the ship's own colour.
+const TEAM = { value: new THREE.Color() };
+function teamPaint(material, team = TEAM) {
+  material.onBeforeCompile = (sh) => {
+    sh.uniforms.uTeam = team;
+    sh.fragmentShader = 'uniform vec3 uTeam;\nfloat teamGlow = 0.0;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 c = diffuseColor.rgb; float lum = dot(c, vec3(0.3, 0.59, 0.11));
+          teamGlow = smoothstep(0.42, 0.7, lum) * smoothstep(0.02, 0.1, c.b - c.r); // only the bright glowing parts, not the teal hull
+          diffuseColor.rgb = mix(c, uTeam * (0.4 + lum), teamGlow); }`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uTeam * teamGlow * 1.3;');
+  };
+  material.needsUpdate = true;
+}
+
+// The highlights: soft round dots that glow (added up), a slow light running along them.
+const DOTS = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uSize: { value: 3.4 }, uScale: { value: 400 }, uTeam: TEAM },
+  vertexShader: `uniform float uTime, uSize, uScale; uniform vec3 uTeam; attribute vec3 aCol; varying vec3 vCol;
+    void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+      float run = 0.75 + 0.25 * sin(uTime * 2.0 - (position.x + position.z) * 0.8);
+      vCol = mix(aCol, uTeam * 1.5 + 0.15, 0.85) * run; gl_PointSize = max(2.0, uSize * uScale * 0.05 / -mv.z); }`,
+  fragmentShader: `varying vec3 vCol; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; vec3 c = vCol * exp(-d * 3.0); gl_FragColor = vec4(c, clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0)); }`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+});
 
 const N = 12;
 for (let i = 0; i < N; i++) $('steps').append(document.createElement('i'));
@@ -63,31 +102,95 @@ async function step(at, text) {
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 }
 
-let cur = null;
+// A ship's files, loaded once: the model placed (nose to +z, LEN long, centred) and its highlight dots.
+const ASSETS = new Map();
+async function assetOf(id) {
+  if (ASSETS.has(id)) return ASSETS.get(id);
+  const sh = await loadShip(id, DOTS, { step, len: LEN }); // the shared loader (src/ships/load-ship.js), its parts kept to make ships from
+  const a = { group: sh.model, pos: sh.dots.geometry.attributes.position.array, col: sh.dots.geometry.attributes.aCol.array, textured: sh.textured };
+  ASSETS.set(id, a); return a;
+}
+// One ship in the scene, in a team colour (its own uniform, so two ships can differ).
+function makeShip(a, team) {
+  const group = a.group.clone(true);
+  group.traverse((o) => { if (o.isMesh && o.material?.map) { o.material = o.material.clone(); teamPaint(o.material, team); } });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(a.pos, 3)); geo.setAttribute('aCol', new THREE.BufferAttribute(a.col, 3));
+  const mat = DOTS.clone(); mat.uniforms = { ...DOTS.uniforms, uTeam: team };
+  const dots = new THREE.Points(geo, mat); dots.visible = state.highlights;
+  const root = new THREE.Group(); root.add(group, dots); scene.add(root);
+  return { root, dots, team };
+}
+
+let cur = null, foe = null, battle = null;
 async function show(id) {
   const S = SHIPS[id];
   $('load').hidden = false; $('msg').classList.remove('bad');
   Object.assign(state, { ship: null, steps: [], error: null });
-  if (cur) { scene.remove(cur.group); cur = null; }
+  stopBattle();
+  if (cur) { scene.remove(cur.root); cur = null; }
   try {
-    const sh = await loadShip(id, DOTS, { step, len: LEN });
-    scene.add(sh.root);
-    cur = { group: sh.root, dots: sh.dots, size: sh.size };
-    sh.dots.visible = state.highlights;
+    const a = await assetOf(id);
+    cur = makeShip(a, TEAM);
     await step(1, 'Ready');
-    Object.assign(state, { ship: id, lines: sh.lines, textured: sh.textured });
+    Object.assign(state, { ship: id, lines: a.pos.length / 3, textured: a.textured });
     for (const btn of $('fleet').children) btn.classList.toggle('primary', btn.dataset.ship === id);
     $('fleet').querySelector('.primary')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); // the row scrolls sideways when the fleet is wider than the screen
     $('load').hidden = true;
+    if (state.fighting) startBattle();
   } catch (e) {
     state.error = String(e?.message ?? e);
     $('msg').textContent = `Could not load the ${S.title}: ${state.error}. Tap its name to try again.`; $('msg').classList.add('bad');
   }
 }
 
+// Battle: the ship shown against the next one in the list, in the next team's colour, nose to nose.
+const FOE = { value: new THREE.Color() }, GAP = LEN * 1.15;
+async function startBattle() {
+  if (!cur) return;
+  const ids = Object.keys(SHIPS), fid = ids[(ids.indexOf(state.ship) + 1) % ids.length];
+  const T = SHIP_TEAMS[(SHIP_TEAMS.findIndex((t) => t.id === state.team) + 1) % SHIP_TEAMS.length];
+  FOE.value.set(T.color).convertSRGBToLinear();
+  const a = await assetOf(fid);
+  if (!state.fighting || battle) return;
+  foe = makeShip(a, FOE);
+  cur.root.position.set(-GAP, 0, 0); cur.root.rotation.y = Math.PI / 2; // nose (+z) to +x
+  foe.root.position.set(GAP, 0, 0); foe.root.rotation.y = -Math.PI / 2;
+  const kind = (id) => SHIPS[id].weapon;
+  battle = createBattle(scene, [
+    // effect dots take the team colour as written (sRGB): their shader writes it straight to the screen
+    { root: cur.root, kind: kind(state.ship), color: new THREE.Color(SHIP_TEAMS.find((t) => t.id === state.team).color), len: LEN, dots: ASSETS.get(state.ship).pos },
+    { root: foe.root, kind: kind(fid), color: new THREE.Color(T.color), len: LEN, dots: a.pos },
+  ]);
+  battle.setScale(DOTS.uniforms.uScale.value);
+  const name = (id, t) => `${SHIPS[id].title.toUpperCase()} · ${t.name.toUpperCase()}`;
+  $('hp').innerHTML = [[state.ship, SHIP_TEAMS.find((t) => t.id === state.team)], [fid, T]].map(([id, t]) =>
+    `<div class="who" style="color:${t.color}">${name(id, t)}</div><div class="bar">${'<i></i>'.repeat(20)}</div>`).join('');
+  $('hp').hidden = false;
+  state.battle = { foe: fid, foeTeam: T.id, weapons: [kind(state.ship), kind(fid)], data: battle };
+}
+function stopBattle() {
+  if (battle) { battle.dispose(); battle = null; }
+  if (foe) { scene.remove(foe.root); foe = null; }
+  if (cur) { cur.root.position.set(0, 0, 0); cur.root.rotation.y = 0; }
+  $('hp').hidden = true; state.battle = null;
+}
+
 for (const [id, S] of Object.entries(SHIPS)) { const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.ship = id; b.textContent = S.title; b.onclick = () => show(id); $('fleet').append(b); }
+function setTeam(id) {
+  const T = SHIP_TEAMS.find((t) => t.id === id);
+  state.team = id; TEAM.value.set(T.color).convertSRGBToLinear(); state.teamRGB = TEAM.value.toArray();
+  for (const b of $('teams').children) b.classList.toggle('primary', b.dataset.team === id);
+}
+for (const T of SHIP_TEAMS) {
+  const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.team = T.id;
+  b.innerHTML = `<i style="background:${T.color};box-shadow:0 0 8px ${T.color}"></i>${T.name}`; b.onclick = () => setTeam(T.id); $('teams').append(b);
+}
+setTeam(state.team);
 const toggle = (btn, k, after) => { btn.onclick = () => { state[k] = !state[k]; btn.classList.toggle('primary', state[k]); btn.setAttribute('aria-pressed', state[k]); after?.(); }; };
-toggle($('lights'), 'highlights', () => { if (cur) cur.dots.visible = state.highlights; });
+toggle($('lights'), 'highlights', () => { for (const x of [cur, foe]) if (x) x.dots.visible = state.highlights; });
+state.fighting = false;
+toggle($('fight'), 'fighting', () => (state.fighting ? startBattle() : stopBattle()));
 toggle($('spin'), 'spin');
 
 let drag = null, pitch = 0.35, dist = 1, last = performance.now();
@@ -96,16 +199,20 @@ canvas.addEventListener('pointermove', (e) => { if (!drag) return; state.yaw -= 
 canvas.addEventListener('pointerup', () => { drag = null; });
 canvas.addEventListener('wheel', (e) => { dist = Math.max(0.4, Math.min(3, dist * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
 
-function size() { const dpr = Math.min(devicePixelRatio || 1, 2); renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); DOTS.uniforms.uScale.value = innerHeight * dpr; }
+function size() { const dpr = Math.min(devicePixelRatio || 1, 2); renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); DOTS.uniforms.uScale.value = innerHeight * dpr; battle?.setScale(innerHeight * dpr); }
 addEventListener('resize', size); size();
 (function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const dt = q.has('fixed') ? 1 / 60 : Math.min(0.1, (now - last) / 1000); last = now; // ?fixed: every frame 1/60 s (pictures from a slow machine)
   if (state.spin && !drag) state.yaw += dt * 0.3;
   const fit = Math.min(Math.tan(16 * Math.PI / 180), Math.tan(16 * Math.PI / 180) * camera.aspect); // the narrower of the two view angles
-  const r = (LEN / 2) / fit * 1.15 * dist;
+  const r = ((battle ? GAP * 2 + LEN : LEN) / 2) / fit * 1.15 * dist; // a battle shows both ships
   camera.position.set(Math.sin(state.yaw) * Math.cos(pitch) * r, Math.sin(pitch) * r, Math.cos(state.yaw) * Math.cos(pitch) * r); camera.lookAt(0, 0, 0);
   DOTS.uniforms.uTime.value = now / 1000;
+  if (battle) {
+    battle.update(dt * (+q.get('speed') || 1));
+    $('hp').querySelectorAll('.bar').forEach((bar, i) => [...bar.children].forEach((d, k) => { d.style.background = k < Math.ceil(battle.hp[i] * 20) ? [TEAM, FOE][i].value.getStyle() : ''; }));
+  }
   renderer.render(scene, camera);
   if (cur) state.frames++;
 })(performance.now());

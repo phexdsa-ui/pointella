@@ -33,6 +33,49 @@ ship scaled to fit the narrower side of the screen, a key light, a blue rim
 light and a soft sky light; the highlights in the face's blue, only the edges
 (the model's own glowing rings stay in its texture).
 
+## Team colours
+
+Phex: "colors of the team shall be on the ships yes. maybe a ships own color +
+a team color part". A ship keeps its own hull colour; its glowing parts (the
+bright, bluish spots of its texture: rings, engines, lights) and the dot
+highlights take the team colour. The teams are Last Man Standing's (Mint,
+Rose, Amber, Lilac, `SHIP_TEAMS` in `src/ships/ships.js`, kept equal to
+`games/lms/rules.js` by the test), as pills with their mood dot above
+Highlights and Turn; `?team=<id>` picks one. Choice made while building: the
+glow is found in the shader by brightness and a blue lean, so any ship whose
+lights are drawn bright and cool takes the team colour with no extra file.
+
+## Battle
+
+Phex: "battle effects as boss quality style". The Battle button brings in the
+next ship of the list in the next team's colour, nose to nose, and they fight
+in a loop (`src/ships/battle.js`), drawn like the boss fights of Last Man
+Standing (`games/lms/battle-fx.js`, the mock
+[../mocks/lms/battles.jpg](mocks/lms/battles.jpg)): every effect is glowing
+dots, added up.
+
+- **Engines**: two streams of dots off the back, in the team colour.
+- **Weapons** by the fleet type each ship stands for (`weapon` in
+  `src/ships/ships.js`, the same rock-paper-scissors as the game):
+  - frigate, **Darts**: six homing missiles off both sides, curving in, with
+    smoke, a bright head and its glow;
+  - destroyer, **Lances**: dots drawn into the nose while a glow grows there,
+    then a thick wavy stream with a white core;
+  - cruiser, **Wards**: a shell of dots round itself that flares where it is
+    hit and takes half of each hit (the game's "shield up, half the damage"),
+    and quick bright bolts.
+- **Hits**: a flash, sparks in white heat and the shooter's colour, a shock
+  ring.
+- **The end**: the ship bursts into dots (its own highlight dots flung out,
+  with a big flash), and comes back whole a few seconds later.
+- **Boss bars**: the two names in Bungee in their team colours, each with a
+  row of dots lit by health, as in the mock.
+
+Choices made while building: the rates and powers in `WEAPONS` (a fight lasts
+about half a minute), the dot sizes, up to 16 000 effect dots at once, moved
+on the CPU. `?speed=<k>` runs a battle faster (the test uses 4), `?fixed`
+steps 1/60 s a frame for pictures from a slow machine.
+
 ## The fleet
 
 | Ship | Made from | Files |

@@ -18,7 +18,7 @@ export function dotsMaterial(size = 3.4) {
       void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
         float run = 0.75 + 0.25 * sin(uTime * 2.0 - (position.x + position.z) * 0.8);
         vCol = aCol * run; gl_PointSize = max(2.0, uSize * uScale * 0.05 / -mv.z); }`,
-    fragmentShader: `varying vec3 vCol; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; gl_FragColor = vec4(vCol * exp(-d * 3.0), 1.0); }`,
+    fragmentShader: `varying vec3 vCol; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; vec3 c = vCol * exp(-d * 3.0); gl_FragColor = vec4(c, clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0)); }`, // alpha by brightness: faint dots must not darken what is behind the canvas
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   });
 }
