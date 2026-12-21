@@ -71,7 +71,7 @@ for now only the warrior and the mechanic talk; Phex: "faces next".
 It opens `games/promo.html?record`, where nothing plays by itself: each
 `player.step(1/fps)` moves the film on exactly one frame (the page on screen by
 its held clock, the cross-fade and the caption by the film's time) and the
-script takes one picture. A shot still loading only makes the recording wait.
+script takes one picture. A shot still loading only makes the recording wait (up to 10 min: taking pictures shares the thread and slows loading; the first parade render on Phex's PC lost the alien fleet to the live 60 s limit).
 So the clip is smooth however slow the machine; headless draws WebGL on the CPU,
 about 2.5 s a frame here for the scene (heavy, so it goes to Phex's PC). Then
 ffmpeg encodes in two passes at the bitrate that fills `--mb` (at most 6 Mbit/s).
