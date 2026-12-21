@@ -90,7 +90,7 @@ import { dotsMaterial, loadShip } from '../src/ships/load-ship.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
 const TYPE = 38; // letters a second
-const state = window.__scene = { skyBottom: 0.55, scene: null, ready: false, error: null, steps: [], line: -1, shown: 0, typing: false, auto: true, frames: 0, flights: [], people: {} };
+const state = window.__scene = { jawByLine: [], skyBottom: 0.55, scene: null, ready: false, error: null, steps: [], line: -1, shown: 0, typing: false, auto: true, frames: 0, flights: [], people: {} };
 
 // ---- loading, as a row of dots
 const N = 12;
@@ -177,7 +177,7 @@ let playing = 0;
 async function play(opts) {
   const my = ++playing;
   const S = makeScene({ cast: Object.keys(RIGGED), ships: Object.keys(SHIPS), ...opts });
-  Object.assign(state, { scene: S, ready: false, error: null, steps: [], line: -1, typing: false });
+  Object.assign(state, { scene: S, ready: false, error: null, steps: [], line: -1, typing: false, jawByLine: [] });
   $('load').hidden = false; $('msg').classList.remove('bad'); $('log').replaceChildren(); lineEl = null;
   for (const s of ['left', 'right']) { $(s).classList.remove('talking'); $(s).querySelector('.name').textContent = RIGGED[S[s]].title; }
   try {
@@ -257,6 +257,7 @@ const mouth = (t) => Math.max(0, Math.sin(t * 15) * 0.5 + 0.5) * (0.55 + 0.45 * 
     const jaw = talking ? mouth(t) : 0;
     c.draw(c.view, { ...STILL, jaw }, t);
     const P = state.people[side]; P.frames++; P.jaw = jaw; P.jawMax = Math.max(P.jawMax ?? 0, jaw);
+    const J = state.jawByLine[state.line] ??= { left: 0, right: 0 }; J[side] = Math.max(J[side], jaw); // per line, for tests
   }
 })(performance.now());
 

@@ -73,9 +73,10 @@ try {
   const newest = () => d().querySelector('#log > div:last-child');
   check('a line in the log for each line said so far', d().querySelectorAll('#log > div').length === i0 + 1, d().querySelectorAll('#log > div').length);
   check('the newest line names them, in their side\'s colour', newest().querySelector('b').textContent === RIGGED[S[side0]].title && newest().classList.contains(`side-${side0}`));
-  await until(() => !s().typing || s().people[side0].jawMax > 0.3, 15000);
-  check('their jaw moves while the words come', s().people[side0].jawMax > 0.3, s().people[side0].jawMax.toFixed(2));
-  check('the other one keeps still', s().people[other].jawMax === 0);
+  await until(() => s().line !== i0 || !s().typing, 15000); // that line said (a slow machine may already be on the next)
+  const J = s().jawByLine[i0];
+  check('their jaw moves while the words come', J[side0] > 0.3, J[side0].toFixed(2));
+  check('the other one keeps still', J[other] === 0, J[other].toFixed(2));
   section('the ships');
   check('4 ships, as asked', s().flights.length === 4);
   const x0 = s().flights.map((f) => f.x); await wait(800);
@@ -102,7 +103,8 @@ try {
   const lines = [...d().querySelectorAll('#log > div')], bg = (el) => getComputedStyle(el).backgroundColor;
   check('no dots in the log', !d().querySelector('#log .pt-mood'));
   check('each line\'s background in its speaker\'s colour', lines.every((el) => bg(el) !== 'rgba(0, 0, 0, 0)') && new Set(lines.map((el) => bg(el).replace(/[\d.]+\)$/, ''))).size === 2, lines.map(bg).join(' | '));
-  check('the frames in their speaker\'s colour too', getComputedStyle(d().getElementById('left')).backgroundImage !== getComputedStyle(d().getElementById('right')).backgroundImage);
+  const tint = (id) => getComputedStyle(d().getElementById(id)).getPropertyValue('--side').trim();
+  check('the frames in their speaker\'s colour too', tint('left') && tint('right') && tint('left') !== tint('right') && ['left', 'right'].every((id) => getComputedStyle(d().getElementById(id)).backgroundImage.includes('gradient')), `${tint('left')} | ${tint('right')}`);
   const wrapped = lines.find((el) => el.querySelector('.text').getClientRects().length > 1);
   check('a wrapped line goes on under the name, no indent', wrapped && Math.abs(wrapped.querySelector('.text').getClientRects()[1].left - wrapped.querySelector('b').getBoundingClientRect().left) < 2, wrapped ? '' : 'no wrapped line');
   check('older lines dimmer than the newest', d().querySelectorAll('#log > div.new').length === 1 && newest().classList.contains('new'));
