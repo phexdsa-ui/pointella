@@ -1,7 +1,7 @@
 # Delinda
 
-Delinda Sheridan, a starship officer in a navy and teal suit with gold trim (a friend of
-Phex's character, sent by Phex). Made with the face rules (docs/characters.md, step 0).
+Delinda Sheridan, a princess and psionic: the rebellious daughter of the leader of an elite
+human faction (Phex). A navy and teal suit with gold trim; a friend's character, sent by Phex. Made with the face rules (docs/characters.md, step 0).
 
 | File | What |
 | --- | --- |
