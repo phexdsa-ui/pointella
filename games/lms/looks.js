@@ -338,16 +338,39 @@ export function drawRock(g, x, y, R, t, seed = 1) {
     rocks.set(seed, pts);
   }
   if (R < 6) { g.fillStyle = 'rgba(232,184,90,.6)'; g.beginPath(); dotP(g, x, y, R); g.fill(); return; }
-  stamp(g, `rock${seed}`, x, y, R, 1.3, (cg, cx0, cy0, Rq) => rockBody(cg, cx0, cy0, Rq, pts, seed));
+  if (g.glDot && g.glOn()) rockDots(g, x, y, R, pts, seed);
+  else stamp(g, `rock${seed}`, x, y, R, 1.3, (cg, cx0, cy0, Rq) => rockBody(cg, cx0, cy0, Rq, pts, seed));
   if (R > 20) for (let i = 0; i < 10; i++) { const u = (t * 0.3 + H(i + seed)) % 1; g.fillStyle = rgba(hex(C['mood-amber']), (1 - u) * 0.5); g.beginPath(); dotP(g, x + (H(i * 3 + seed) - 0.5) * R * 1.6, y + R * 0.6 + u * R * 0.4, Math.max(0.6, R * 0.02)); g.fill(); }
 }
 
-// a rock's still body: its lit dots, back to front
-function rockBody(g, x, y, R, pts, seed) {
+// On the map's GPU dots (gl-dots.js) a rock's dots go straight there, worked out once per rock: the pictures
+// (stamp) cost Phex's phone 120 ms a frame in Rift Breach's ridges (?fps: "rocks 120"), drawImage of ~100 pictures
+// made on another canvas. Every dot, as in the picture (fewer dots on small rocks looked blotchy).
+const rockLit = new Map();   // seed -> [dx, dy, [r, g, b, a], glint] per dot, back to front, dx and dy in units of R
+function rockDots(g, x, y, R, pts, seed) {
+  let d = rockLit.get(seed);
+  if (!d) {
+    d = [];
+    rockBody(null, 0, 0, 1, pts, seed, (dx, dy, n, c) => {
+      const L0 = light(n), k = mix(mix(NIGHT, c, 0.18 + 0.82 * Math.min(1, L0)), WHITE, Math.pow(L0, 18) * 0.9);
+      d.push([dx, dy, [k[0] | 0, k[1] | 0, k[2] | 0, 0.55 + 0.45 * (n[2] * 0.5 + 0.5)], Math.pow(L0, 22) > 0.25]);
+    });
+    rockLit.set(seed, d);
+  }
+  const r = Math.max(0.8, R * 0.042);
+  for (const q of d) {
+    const px = x + q[0] * R, py = y + q[1] * R;
+    g.glDot(px, py, r, q[2]);
+    if (q[3] && r > 1.6) g.glDot(px - r * 0.25, py - r * 0.25, r * 0.45, GLINT);
+  }
+}
+const GLINT = [255, 255, 255, 0.95];
+// a rock's still body: its lit dots, back to front (each: (dx, dy, normal, colour) to each, when given)
+function rockBody(g, x, y, R, pts, seed, each) {
   const a = seed * 1.7, ca = Math.cos(a), sa = Math.sin(a), cx = Math.cos(-0.4), sx = Math.sin(-0.4);
   const out = pts.map((q) => { let p = [q[0] * ca + q[2] * sa, q[1], -q[0] * sa + q[2] * ca]; p = [p[0], p[1] * cx - p[2] * sx, p[1] * sx + p[2] * cx]; return [p, q[3]]; });
   out.sort((m, n) => m[0][2] - n[0][2]);
-  for (const [p, c] of out) { const l = Math.hypot(...p) || 1; if (p[2] < -0.3) continue; litDot(g, x + p[0] * R, y + p[1] * R, Math.max(0.8, R * 0.042), c, [p[0] / l, p[1] / l, p[2] / l]); }
+  for (const [p, c] of out) { const l = Math.hypot(...p) || 1; if (p[2] < -0.3) continue; const n = [p[0] / l, p[1] / l, p[2] / l]; if (each) each(p[0], p[1], n, c); else litDot(g, x + p[0] * R, y + p[1] * R, Math.max(0.8, R * 0.042), c, n); }
 }
 
 // a bonus: a Black hole, dots spiralling into a dark gem with the prize in its eye

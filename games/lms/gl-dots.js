@@ -11,6 +11,7 @@
 //   gd.end()                           draws the frame's dots
 //   gd.count                           dots drawn the last frame; gd.lost: the context went away
 //   c.glGlow(x, y, r, [r, g, b], a)    a soft dot added on (like 'lighter'), for models drawn dot by dot (struct-art.js)
+//   c.glDot(x, y, r, [r, g, b, a])     a plain dot, for models drawn dot by dot (looks.js rocks); c.glOn(): the GPU is there
 
 const VS = `#version 300 es
 in vec2 corner;            // the quad, -1..1
@@ -168,8 +169,14 @@ export function glDots(canvas) {
       for (let i = 0; i < circ.length; i += 3) { const x = circ[i], y = circ[i + 1]; put(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, circ[i + 2] * sc, glow ? 1 : 0, c, ga); }
     };
     // a soft dot added on (like 'lighter'), in CSS px under the current transform: struct-art.js's models
-    w.glOn = () => !gd.lost;
     let gs = 1, gm = null;   // the transform's scale, worked out once per transform
+    w.glOn = () => !gd.lost;
+    // a plain dot, colour [r, g, b, a] (0..255, a 0..1), in CSS px under the current transform: models drawn dot by dot (looks.js rocks)
+    w.glDot = (x, y, r, c) => {
+      if (mDirty) { m = real.getTransform(); mDirty = false; }
+      if (gm !== m) { gm = m; gs = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); }
+      put(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f, r * gs, 0, c, ga);
+    };
     w.glGlow = (x, y, r, rgb, a) => {
       if (mDirty) { m = real.getTransform(); mDirty = false; }
       if (gm !== m) { gm = m; gs = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); }
