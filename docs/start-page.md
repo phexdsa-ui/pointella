@@ -17,7 +17,8 @@ pages and the Visuals cards (entries with a `card`). Looks follow
   music and floats over the other apps on your Android phone." (choice made
   while building, from a design review Phex passed on; Phex can reword it.)
 - **Featured**: first the promo picture of the new assets ("New today",
-  `media/promo/new-assets.jpg`, 2160x2700, with a 1080x1350 copy shown in the
+  `media/promo/new-assets.jpg`, 2160x3840 (9:16, Phex 2026-12-21: the extended
+  version with all new ships and the cast by name), with a 1080x1920 copy shown in the
   card): a card of kind `image` shows a picture whole at its own shape, two
   rows tall, and a tap ("See it big") opens the full-size file. Phex asked to
   publish it on the front page (2026-12-21); putting it first is a choice made
