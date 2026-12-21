@@ -12,7 +12,7 @@ tested by `tests/test-lms-tester.html` and `server/test/lms.test.js`.
 - **The code is 1234** (Phex). On the server it is the `TESTER_CODE`
   environment variable, 1234 when it is not set; in a game without a server
   the page checks `TESTER_CODE` in `tester.js`.
-- **Typing it**: a tap on your frame fans the discs round it; the new
+- **Typing it**: a tap on your frame lines your discs up under it; the new
   **tester disc** (`tester` icon) turns the name field into a code field.
   Enter checks it. A wrong code is refused with a pill; the right one puts the
   badge on and the discs fold. The code is not a name: your name stays.

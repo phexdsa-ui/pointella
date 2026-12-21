@@ -168,6 +168,36 @@ where the light is (choice: base and light together look like the whole icon, ch
 on average). Battle's whole map far out is still slow (about 11,000 dots and its minimap's 300 fills
 a frame); that would be next. Checked by `test-lms-icons` ("drawing is cheap").
 
+## The ground far out (2026-12-20)
+
+Phex on the phone, 25 a team zoomed out: "both lag hard", with and without
+`?gl=0`. The profile (PC, CPU slowed 4x) said why: 40% of the time went to
+the ground's springs (`playfield.step`). Far out every battle and kill is on
+screen, each sends a ripple, and while any ripple runs every one of the
+~8,800 ground dots is stepped against every ripple. Now, with the ground's
+dots under 8 px apart on screen (`GROUND_FX_PX` in `view.js`), battles,
+kills, streams, cracks and wakes leave the ground still (choice: at that
+size a ripple is a shimmer of 1 px dots). Zoomed all the way out at 25 a team
+it went from 135 to 341 frames in 6 s on the GPU dots, and from 112 to 240 on
+`?gl=0`. Checked by `test-lms-gl` ("far out a battle leaves the ground
+still").
+
+## The frame meter (?fps)
+
+Add `?fps` to the game's address (`games/lms.html?mode=rift&fps`) for a small
+meter top left (`games/lms/fps.js`), twice a second:
+
+- `58 fps · 17 ms (95% 24)`: frames a second, the time between frames
+  (median, and the slowest 5% are slower than the number in brackets).
+- `rules · hud · map · mini`: ms a frame for the rules and bots, the HUD's
+  numbers, the map (`view.frame`, the GPU draw included) and the minimap.
+  When these add up to much less than the frame time, the rest is the
+  browser's own work: painting, the HUD's icons and the page.
+- `gpu on · 9,200 dots · <GPU>`: the map's GPU dots and the GPU's name
+  (`gpu off` with `?gl=0` or no WebGL2).
+
+A screenshot of it on a phone says where the time goes there.
+
 ## Next, if the phone stutters
 
 1. WebGL2 instanced renderer for ground, fleets, motherships and effects;

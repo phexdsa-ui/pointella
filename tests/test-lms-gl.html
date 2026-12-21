@@ -17,6 +17,9 @@
     - the page: lms.html draws its map with it (thousands of dots a frame on
       the GPU, the 2D canvas see-through), ?gl=0 draws all on 2D, the galaxy
       hides it, a tap on a planet still opens its card
+    - far out a battle leaves the ground still (its ripples cost a big map 40%
+      of a frame), close in it ripples it
+    - ?fps shows a frame meter (fps.js): fps, ms a part, the GPU dots
   How fast it is on a phone: for Phex to see (headless has no real GPU).
 -->
 <style>
@@ -93,7 +96,20 @@ try {
   await tap(m2, { at: { x: s.x, y: s.y } }); await wait(400);
   check('a tap on a planet still reaches the map: its card opens', L.planetCard?.isOpen && L.planetCard.k === k);
   L.planetOpen(-1);
+  // far out the ground stays still (view.js GROUND_FX_PX): ripples there cost 40% of a frame on a big map
+  const litMax = () => { let m = 0; const lit = L.view.field.out.lit; for (let i = 0; i < lit.length; i++) m = Math.max(m, lit[i]); return m; };
+  L.view.cam.z = L.view.minZ(); await wait(2000);
+  L.g.events.push({ type: 'battle', x: L.view.cam.x, y: L.view.cam.y }); await wait(300);
+  check('zoomed all the way out, a battle leaves the ground still (no ripple)', litMax() < 0.05, String(litMax()));
+  L.view.cam.z = 0.3; await wait(300);
+  L.g.events.push({ type: 'battle', x: L.view.cam.x, y: L.view.cam.y }); await wait(300);
+  check('…close in, it ripples the ground as before', litMax() > 0.1, String(litMax()));
   L.speed = 1;
+  fr.src = '../games/lms.html?test&mode=chill&fps';
+  await until(() => /fps/.test(fr.contentDocument?.getElementById('fps')?.textContent ?? ''), 15000);
+  const meter = fr.contentDocument.getElementById('fps');
+  check('?fps: a frame meter top left: fps, ms a frame for rules, map and minimap, the GPU dots', /^\d+ fps · \d+ ms \(95% \d+\)\n.*rules [\d.]+.*map [\d.]+.*mini [\d.]+\ngpu on · [\d,]+ dots/.test(meter.textContent), meter.textContent);
+  check('…it lets touches through', fr.contentWindow.getComputedStyle(meter).pointerEvents === 'none');
   fr.src = '../games/lms.html?test&mode=chill&gl=0';
   await until(() => fr.contentWindow?.__lms?.view && fr.contentWindow.__lms.g?.eco, 15000); await wait(400);
   const v0 = fr.contentWindow.__lms.view, c0 = fr.contentDocument.getElementById('map').getContext('2d').getImageData(0, 0, 4, 4).data;

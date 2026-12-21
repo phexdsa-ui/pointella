@@ -199,7 +199,14 @@ while building, open to change; Phex has not confirmed these).
   the frame fans dot-icon discs on an arc under it (take a photo, a picture from the phone, no
   picture once you have one, share the link) and the name pill turns into a field. Enter or a touch
   anywhere else keeps the name; a tap on the frame folds it. While it is open ⛶, ? and the camera discs
-  under the frame step aside (**choice**). Share uses the phone's share sheet, or copies the link (the
+  under the frame step aside (**choice**).
+  **Redesigned** (Phex: "the name bar looks dumb and by pressing it the other 2 disappear - like the menu
+  where you can quit. needs a redesign"): your name now lies inside the frame's foot on a dark fade, in the
+  middle, smaller for a long one and then on two lines (no … for any name the game keeps, 16 letters). A tap
+  on the frame turns it into a field in the same place, and your discs (photo, picture, no picture, share,
+  tester, Wing, mercs) stand in a column under the frame where the camera discs were, a second column when
+  the first reaches the chat line. ⛶ and ? stay, and ? folds your discs and opens the menu (**choices**:
+  the look, the column, the order). Share uses the phone's share sheet, or copies the link (the
   link is no longer printed; if copying fails the hint shows it). ? is the menu and the help in one, with the
   game's dot help icon: ☰ went (Phex: "same goes for the help button with the three dashes ... meanwhile the ? is
   doing the job but aint looking pointella"). Offline it opens on the guide, online on who is in (**choice**). The picture is a
@@ -254,6 +261,13 @@ while building, open to change; Phex has not confirmed these).
 - Start screen is tabs: Setup (fleet tiles + preview + flagship picker),
   Play, Help, Guide (every object, grouped, switching with the dot morph
   the animated dice use).
+  - The menu keeps its place (Phex: "the menu place stays consistant ... the
+    jumping around when switching", "portait and landscape got to adjust",
+    "can be technically full width"): the panel is the screen less an 8 px
+    edge, the same on every tab, a longer tab scrolls inside it. Upright it is
+    one column up to 600 px wide, on its side two columns up to 1100 px
+    (the caps are a choice). The tab row keeps one width and the open tab one
+    width (8em), so only which tab is open changes. `tests/test-lms-menu.html`.
 - Buttons are drawn as dots, the "Constellation" look Phex picked.
 
 ![Setup](../mocks/lms/setup.jpg)

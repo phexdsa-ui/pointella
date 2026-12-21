@@ -138,7 +138,13 @@ around, Swing), drag to turn, the wheel zooms. It builds the dots in the
 browser when it opens: the high poly's dots coloured from the four views,
 highlight lines from the clean mesh, the face lines, all tied to the rigged
 model; then every frame poses the skeleton, moves the dots on the CPU
-(`skinDots`) and hands them to the renderer (`draw.update`). Choices made
+(`skinDots`) and hands them to the renderer (`draw.update`). While it builds, a row of 12 dots fills
+with the step it is on (download, dots, highlight lines, face, skeleton);
+Phex: "i think that loading needs a progressbar. not sure if it ever
+finishes". A load that fails says so in coral, with the reason. The face
+lines are laid by rays against only the triangles round the face (the
+warrior's 1M-face sculpt took 13 s for them before; the whole warrior now
+builds in about 3 s headless on Phex's PC). Choices made
 while building: about 30 000 dots for him and 70 000 for the warrior
 (`?n=` changes the density), the warrior's gold made richer, hair as strands
 on the whole head outside the face.

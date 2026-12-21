@@ -65,16 +65,20 @@ body[data-galaxy] #cam-home { display: none !important; }
 /* the game's map is not drawn while the galaxy is open: hide it, so nothing of it can show through on a phone */
 body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visibility: hidden; }
 #skills .gk:disabled { opacity: .4; }
-/* you (Phex: no card): a tap on your frame fans picture and share discs round it and the name pill turns into a field */
-#meRing { position: absolute; inset: 0; pointer-events: none; z-index: 7; }
+/* you (Phex: no card; "the name bar looks dumb and by pressing it the other 2 disappear"): a tap on your frame
+   turns the name on its foot into a field in the same place, and your discs (picture, share, tester, Wing, mercs)
+   line up in the camera discs' column under it, which steps aside. ⛶ and ? stay where they are. */
+#meRing { position: absolute; left: 0; top: calc(100% + 30px); display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 6), 44px);
+  grid-auto-columns: 44px; gap: 8px; pointer-events: none; z-index: 7; }
 #meRing[hidden] { display: none; }
-#meRing .pt-disc.me { --s: 44px; pointer-events: auto; background: rgba(18, 24, 48, .9); display: grid; place-items: center;
-  --d: calc(var(--av) / 2 + 114px); animation: lms-me-in .18s ease-out both; }
+#meRing .pt-disc.me { width: 44px; height: 44px; pointer-events: auto; background: rgba(10, 14, 31, .88); display: grid; place-items: center;
+  animation: lms-me-in .18s ease-out both; }
 #meRing .pt-disc.me[hidden] { display: none; }
 #meRing .pt-disc.me canvas.di { width: 28px; height: 28px; }
-@keyframes lms-me-in { from { opacity: 0; transform: scale(.4); } }
-#meName { position: absolute; left: 0; top: calc(100% - 13px); z-index: 7; width: min(230px, 62vw); height: 30px; box-sizing: border-box; padding: 0 12px; border-radius: 999px;
-  background: rgba(10, 14, 31, .96); border: 2px solid var(--dot); box-shadow: var(--glow-dot); color: var(--ink); font: 400 13px var(--font-display); letter-spacing: .3px; outline: none; }
+@keyframes lms-me-in { from { opacity: 0; transform: translateY(-10px) scale(.6); } }
+#meName { position: absolute; left: 5px; right: 5px; bottom: 5px; z-index: 7; width: auto; min-width: 0; height: 30px; box-sizing: border-box; padding: 0 8px; border-radius: 999px;
+  background: rgba(10, 14, 31, .96); border: 1.5px solid var(--dot); box-shadow: var(--glow-dot); color: var(--ink); font: 500 11px var(--font-text); text-align: center; outline: none; }
+#meName::placeholder { color: var(--ink-muted); }
 #meName[hidden], #avatar.edit #avName { display: none; }
 #avatar.edit #cam-me { border-color: var(--mood-mint); }
 #top .pt-chip.me { border-color: var(--dot); box-shadow: var(--glow-dot); }
@@ -123,7 +127,7 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
 #side .fl[data-state=retreat] .st { background: var(--mood-lilac); }
 #side .fl[data-state=home] .st { display: none; }
 #sideTop { position: absolute; top: 0; right: 0; width: var(--mm); height: var(--mm); pointer-events: none !important; }
-/* discs on an arc round a fixed round thing (⌂ ⚡ All round the minimap, ⛶ ? round the avatar frame, the fan under it;
+/* discs on an arc round a fixed round thing (⌂ ⚡ All round the minimap, ⛶ ? round the avatar frame;
    docs/ui-patterns.md): --a the angle (0 at the right, 90deg up), --d the distance from its middle, --s the disc's size */
 .pt-disc.lms-arc { position: absolute; width: var(--s); height: var(--s);
   left: calc(50% + cos(var(--a)) * var(--d) - var(--s) / 2); top: calc(50% - sin(var(--a)) * var(--d) - var(--s) / 2); }
@@ -206,8 +210,12 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #avBadge { position: absolute; left: -7px; top: -7px; width: 28px; height: 28px; border-radius: 50%; background: rgba(10, 14, 31, .92); pointer-events: none; }
 #avBadge[hidden] { display: none; }
 #chat .ti.tester, #roomTeams .ti.tester { width: 1.1em; height: 1.1em; vertical-align: -0.2em; margin-right: 2px; }
-#avName { position: absolute; left: 0; bottom: -11px; max-width: calc(var(--av) - 26px); box-sizing: border-box; height: 22px; padding: 0 9px; display: block; line-height: 19px; border-radius: 999px;   /* clear of ? (Phex's phone: a long name ran under it) */
-  background: rgba(10, 14, 31, .92); border: 1.5px solid var(--dot); font: 400 11px/1 var(--font-display); letter-spacing: .3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; pointer-events: none; }
+/* your name on the frame's foot, inside it (Phex: the pill across the foot "looks dumb"): a dark fade over the
+   picture, the name in the middle; a long one gets smaller, then two lines (fitName in ui.js), cut with … only past that */
+#avName { position: absolute; left: 2.5px; right: 2.5px; bottom: 2.5px; min-height: 30px; box-sizing: border-box; padding: 8px 7px 4px; display: block; border-radius: 0 0 27.5px 27.5px;
+  background: linear-gradient(rgba(10, 14, 31, 0), rgba(10, 14, 31, .9) 40%); color: var(--ink); font: 600 12px/18px var(--font-text); text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
+#avName.two { white-space: normal; overflow-wrap: anywhere; line-height: 13px; padding-top: 10px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 #avatar .pt-disc.av { --s: 34px; font-size: 15px; background: rgba(18, 24, 48, .78); display: grid; place-items: center;
   --d: calc(var(--av) / 2 + 30px); }   /* clear of the frame's rounded corner (the HUD test measures it) */
 #avatar .pt-disc.av canvas.di { width: 22px; height: 22px; }
@@ -309,8 +317,8 @@ body:has(#bring:not([hidden])) #tracks, body:has(#chat:not([hidden])) #tracks, b
 #asks .far { font: 400 12px/1 var(--font-display); color: var(--mood-amber); padding-right: 6px; }
 #asks .far:empty { display: none; }
 
-/* while you edit yourself, the frame's own discs and the camera discs under it step aside for the fan (choice) */
-#avatar.edit #cam-full, #avatar.edit #cam-help, body:has(#avatar.edit) #cams { visibility: hidden; }
+/* while you edit yourself, the camera discs step aside for your discs in their column; ⛶ and ? stay (Phex) */
+body:has(#avatar.edit) #cams { visibility: hidden; }
 
 /* icons in the menu's texts (icons.js ti): a fleet type's row, the guide's name */
 .ti.big { width: 30px; height: 30px; vertical-align: middle; }

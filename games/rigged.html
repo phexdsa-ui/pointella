@@ -14,13 +14,20 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: non
 #bar { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 10px; z-index: 2; }
 #cast { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: center; gap: 8px; z-index: 2; }
 #credit { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: 0; right: 0; margin: 0; text-align: center; font-size: 13px; opacity: .6; z-index: 2; }
-#msg { position: fixed; top: 45%; left: 0; right: 0; text-align: center; opacity: .75; z-index: 2; pointer-events: none; }
+#load { position: fixed; top: 42%; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; z-index: 2; pointer-events: none; }
+#load[hidden] { display: none; }
+/* progress as a row of dots: lit ones glow in the face's blue */
+#steps { display: flex; gap: 8px; }
+#steps i { width: 10px; height: 10px; border-radius: 50%; background: var(--night-600); transition: background .2s, box-shadow .2s; }
+#steps i.on { background: var(--dot); box-shadow: var(--glow-dot); }
+#msg { text-align: center; opacity: .8; padding: 0 16px; }
+#msg.bad { color: var(--mood-coral); opacity: 1; }
 </style>
 </head>
 <body>
 <div id="sky"></div>
 <canvas id="gl"></canvas>
-<div id="msg">Loading…</div>
+<div id="load"><div id="steps"></div><div id="msg">Loading…</div></div>
 <div id="cast"></div>
 <p id="credit">Made from Phex's pictures with Tripo · drag to turn</p>
 <div id="bar"></div>
@@ -28,7 +35,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: non
 <script type="module">
 // The rigged characters page: every character in src/chars/cast/rigged.js.
 // ?who=<id>&move=idle|look|swing;
-// tests read window.__rigged (who, move, count, frames, view, dots).
+// tests read window.__rigged (who, move, count, frames, view, dots, steps, progress, error).
 import * as THREE from 'three';
 import { loadGlb, dotsOf, edgeLines } from '../src/chars/sample.js';
 import { loadViews, viewColour, bindToSkin, restOf, poseBones, skinDots, layFace, MOVES } from '../src/chars/skin.js';
@@ -41,7 +48,7 @@ const S = 10; // world units: the model x10, front turned to +z
 const LIGHT = { key: [-0.2, 0.5, 0.85], rim: [0.75, 0.25, -0.6], keyCol: [1, 0.95, 0.88], rimCol: [0.45, 0.6, 1.2] };
 const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
 const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
-const state = window.__rigged = { who: null, move: q.get('move') in MOVES ? q.get('move') : 'idle', count: 0, frames: 0, view: null };
+const state = window.__rigged = { who: null, steps: [], progress: 0, error: null, move: q.get('move') in MOVES ? q.get('move') : 'idle', count: 0, frames: 0, view: null };
 
 const place = (scene) => { const g = new THREE.Group(); g.add(scene); scene.rotation.y = -Math.PI / 2; g.scale.setScalar(S); g.updateMatrixWorld(true); return g; };
 const fit = (g, onto) => { // same box as onto (exports differ in origin and scale)
@@ -52,9 +59,23 @@ const norm = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l
 const hairDir = (n) => norm([n[0] * n[1], -1 + n[1] * n[1], n[2] * n[1]]);
 const gold = ([r, g, b]) => r > g && g > b && g > 0.6 * r && r - b > 0.22;
 
+// Loading in steps, each shown in the row of dots (the work between them holds the page).
+const DOTS = 12;
+for (let i = 0; i < DOTS; i++) $('steps').append(document.createElement('i'));
+async function step(at, text) {
+  state.steps.push(text); state.progress = at;
+  [...$('steps').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * DOTS)));
+  $('msg').textContent = text;
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); // let it paint before the next step
+}
+
 async function build(who) {
-  const R = RIGGED[who], f = filesOf(who), [shape, rigged, lines, views, F] = await Promise.all([
-    loadGlb(f.shape), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, loadViews(f.views), fetch(f.face).then((r) => r.json())]);
+  const R = RIGGED[who], f = filesOf(who);
+  await step(0.05, `Downloading ${R.title}…`);
+  let got = 0; const files = [loadGlb(f.shape), loadGlb(f.rigged), f.lines ? loadGlb(f.lines) : null, loadViews(f.views), fetch(f.face).then((r) => r.json())];
+  for (const p of files) Promise.resolve(p).then(() => { got++; step(0.05 + 0.4 * got / files.length, `Downloading ${R.title}… ${got} of ${files.length} files`); }, () => {});
+  const [shape, rigged, lines, views, F] = await Promise.all(files);
+  await step(0.5, 'Placing the dots…');
   const G = place(shape), RG = place(rigged); fit(RG, G);
   const LG = lines ? place(lines) : G; if (lines) fit(LG, G);
   const box = new THREE.Box3().setFromObject(G), top = box.max.y, h = top - box.min.y, head = (y) => top - y < h * 0.13;
@@ -68,9 +89,12 @@ async function build(who) {
     if (gold(c)) { const m = (c[0] + c[1] + c[2]) / 3; return { c: c.map((x) => Math.min(1, (m + (x - m) * 1.5) * 1.6)) }; }
     return { c: c.map((x) => Math.min(1, x * 1.3)) };
   } });
+  await step(0.65, 'Drawing the highlight lines…');
   const E = edgeLines(LG, { angle: R.angle, minLen: R.minLen, smooth: 6, spacing: 0.04, line: (p) => (head(p[1]) ? null : { c: [0.42, 0.75, 1], strong: true }) });
   for (const k of ['pos', 'dir', 'col', 'kind']) for (const x of E[k]) L[k].push(x);
+  await step(0.75, 'Drawing the face…');
   layFace(G, { ...F, nose }, L);
+  await step(0.85, 'Tying the dots to the skeleton…');
   let mesh = null; rigged.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
   const bound = bindToSkin(mesh, L.pos, L.dir), count = bound.count;
   const dots = { count, pos: new Float32Array(L.pos), dir: new Float32Array(L.dir), col: new Float32Array(L.col), kind: new Float32Array(L.kind), rig: new Float32Array(count * 4) };
@@ -79,14 +103,20 @@ async function build(who) {
 
 let cur = null, t0 = performance.now();
 async function show(who) {
-  $('msg').textContent = 'Loading…'; $('msg').hidden = false;
-  cur = null; state.who = null;
-  const c = await build(who);
+  $('load').hidden = false; $('msg').classList.remove('bad');
+  cur = null; Object.assign(state, { who: null, steps: [], progress: 0, error: null });
+  let c;
+  try { c = await build(who); } catch (e) {
+    state.error = String(e?.message ?? e);
+    $('msg').textContent = `Could not load ${RIGGED[who].title}: ${state.error}. Tap a name to try again.`; $('msg').classList.add('bad');
+    return;
+  }
+  await step(1, 'Ready');
   c.view = createView({ nose: [0, c.mid, 0], yaw: 0.35, camera: { target: [0, 0.4, 0], pitch: 0.08, dist: c.h * 2.2 } });
   cur = c; Object.assign(state, { who, count: c.dots.count, view: c.view, dots: c.dots });
   document.documentElement.style.setProperty('--tint-a', c.R.tint[0]); document.documentElement.style.setProperty('--tint-b', c.R.tint[1]);
   for (const b of $('cast').children) b.classList.toggle('primary', b.dataset.who === who);
-  $('msg').hidden = true;
+  $('load').hidden = true;
 }
 function setMove(m) { state.move = m; t0 = performance.now(); for (const b of $('bar').children) b.classList.toggle('primary', b.dataset.move === m); }
 
