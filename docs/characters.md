@@ -86,6 +86,7 @@ lifts the mouth line's corners; breathing lifts everything a little.
 | Hero | "Male Sitting Pose" by Imagigoo, CC BY 4.0 | In the app (arms lowered from the T-pose, his suit's own orange lights). Its material names another artist's "vanguard soldier"; Phex: "there are thausand vanguard soldiers..." and chose to add him with the credit (2026-12-18). If the original artist objects, he comes out. |
 
 | Warrior | Made with Tripo from Phex's picture (blond warrior, cape, cross, gun) | Models only, not baked yet: `warrior.glb` (clean low poly, about 10 000 quads, rigged, 78 bones), `warrior-low.glb` (the same without the rig), `warrior-high.glb` (high poly, about 1 million faces). |
+| Mechanic | Made with Tripo from Phex's picture (a hangar mechanic, stood up in an A-pose with Tripo's image generation, then the warrior's recipe) | Models: `mechanic.glb` (clean low poly, rigged), `mechanic-low.glb`, `mechanic-high.glb` (about 1 million faces); views and face lines in `views/mechanic/`. On the rigged characters page. |
 | Green-haired man | Made with Tripo from Phex's character sheet | Models only, not baked yet: `green-man.glb` (rigged, 78 bones), `green-man-base.glb` (no rig), about 100 000 faces; face lines in `views/green-man/face.json`. |
 
 Models Phex sent that were left out: a uniform girl (an anime schoolgirl
@@ -145,7 +146,7 @@ finishes". A load that fails says so in coral, with the reason. The face
 lines are laid by rays against only the triangles round the face (the
 warrior's 1M-face sculpt took 13 s for them before; the whole warrior now
 builds in about 3 s headless on Phex's PC). Choices made
-while building: about 30 000 dots for him and 70 000 for the warrior
+while building: about 30 000 dots for him, 26 000 for the mechanic and 70 000 for the warrior; dark suits get a small lift so they still read as dots; the character pills stay one row and scroll sideways
 (`?n=` changes the density), the warrior's gold made richer, hair as strands
 on the whole head outside the face.
 
