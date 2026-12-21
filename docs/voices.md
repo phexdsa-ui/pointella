@@ -39,14 +39,44 @@ one acted take a mood ("3"). The comparisons: `/mnt/project-files/voices/emotion
 - **Playing** (`src/chars/voice.js`, `createVoice`): a line's file is fetched and decoded when it
   is said (kept for the next time), played through Web Audio. Its loudness (`envelopeOf`, 50
   steps a second) and how much of it is said at each moment (`spokenOf`: pauses add nothing) come
-  from the decoded sound itself, so nothing about timing is stored.
-- **The lip sync follows it** (`src/chars/talk.js`, `level`): the words type as the voice says
-  them (how much is said × the line's length), the mouth takes the shape of the letter on show,
-  the jaw opens with the loudness (a letter's jaw × (0.45 + 0.8 × loudness)), and in a pause
+  from the decoded sound itself, so nothing about their timing is stored.
+- **The lip sync follows it** (`src/chars/talk.js`): the words type as the voice says
+  them (how much is said × the line's length); the mouth takes the shape of the sound the
+  recording says at that moment (`mouth`, see Mouth shapes below), the jaw a little wider on loud
+  ones. Where a recording has no shapes yet, the older way holds (`level`): the letter on show gives the
+  shape, the jaw opens with the loudness (a letter's jaw × (0.45 + 0.8 × loudness)), and in a pause
   (loudness under 0.08) the mouth rests. Without a voice file (a new line not rendered yet, a
   character without a voice, sound off) the line types at its own pace with the letters alone.
 - **Sound starts on the first touch** (a browser only lets sound start from one): until then the
   lines type without it. The scene's first touch also goes full screen.
+
+## Mouth shapes
+
+Phex, asked whether the faces should be rigged better: "yes", to a mouth shape for each sound, timed
+from the recordings, and faces that follow each line's mood.
+
+- **Made ahead of time**, like the voices: `src/chars/voices/visemes.mjs` (with `visemes.py`) turns a
+  line's words into their sounds (espeak-ng), finds when each one is said in its recording (a speech
+  model that hears sounds, [wav2vec2-lv-60-espeak-cv-ft](https://huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft),
+  Apache-2.0, held to the known sounds) and writes `src/chars/voices/<character>/mouth.json`:
+  `"<line key>": ["<key of the recording>", "<shapes>"]`. About 14 KB a character; nothing runs on the phone.
+- **The shapes** (`VISEMES` in `src/chars/visemes.js`), a letter and how many steps of 0.02 s it lasts
+  (base 36): `A` ah, `E` eh, `I` ee, `O` oh, `U` oo and w, `M` lips shut (m, b, p), `F` f and v, `S` s and z,
+  `C` sh, ch and j, `T` t, d, n, l and th, `K` k, g and h, `R` r, `_` a pause. `M4A5` is "ma".
+- **Playing**: `line.mouth()` in `src/chars/voice.js` is the shape now, 0.045 s ahead of the sound (`LEAD`:
+  a mouth shapes a sound before it is heard). Shapes glide into each other; m, b, p, f and v are held whole.
+- **A new recording** of a line does not match its shapes any more (the first part of the entry is a hash of the
+  file), so the loudness moves the mouth until `visemes.mjs` has run again. `tests/test-lips.html` fails until then.
+- The Last Man Standing opening keeps the loudness mouth (`createVoice({ shapes: false })`): its small flat
+  portraits only open and shut.
+
+After `render.mjs`, run it (only new and changed recordings are done; about 1.5 min a character from nothing on 4 cores):
+
+```
+v/bin/pip install torch transformers phonemizer espeakng-loader numpy     # once, outside the repo
+# once: config.json, vocab.json and pytorch_model.bin from huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft
+node src/chars/voices/visemes.mjs --model <their folder> --python v/bin/python [--only <character>] [--again]
+```
 
 ## The voices (a choice made while building, for Phex to listen to)
 
@@ -89,3 +119,7 @@ fails while a line or a take has no file.
 
 Qwen3-TTS (the code, `qwen-tts` on PyPI, and the models): Apache-2.0. Nothing of it is in the
 repo or the app; the voice files and takes are its output (THIRD_PARTY_NOTICES.md).
+Until the full re-recording lands, the lines other than the talking frame's keep their first
+recordings by Kokoro-82M (Apache-2.0, the model and its voices; kokoro-onnx, MIT, ran it).
+visemes.mjs's model (wav2vec2-lv-60-espeak-cv-ft, Apache-2.0) and espeak-ng (GPL-3.0) run only
+on the machine that bakes; nothing of them is in the repo or the app.

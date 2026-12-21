@@ -9,6 +9,7 @@
 //     --again: speak the lines once more (after a description or take change); --new-takes: design the takes again too
 // Setup (outside the repo): python -m venv v && v/bin/pip install torch qwen-tts soundfile; ffmpeg with libopus.
 // The models (about 9 GB) come from huggingface.co (Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign and -Base).
+// Then run visemes.mjs: the mouth shapes of the new recordings.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

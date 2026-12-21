@@ -13,7 +13,13 @@
 //   faceRig(pos, nose, face)    per point: jaw weight, lip side, mouth inside, shape offsets
 //   rigDots(dots, nose, face)   dots (moved on the CPU): .apply(pos, params) after skinDots
 //   rigMesh(mesh, nose, face)   a skinned model (moved on the graphics chip): .set(params)
-// params: { jawOpen, smile, mouthWide, mouthRound, lipPress, upperLipRaise, browRaise, browInnerUp, browFurrow }
+//   splitFace(model, ...)       only the face's triangles as their own mesh (the shapes cost memory a point: not for the body)
+//   cutSeam(geometry, pos, ...) the mesh cut along the line where the lips meet, so the mouth opens with clean lips
+// The eyes (lids that close, widen and squint, the irises that look round) are the rig's own shapes: a face
+// painted on one skin has no eyelids to lower, so the skin above the eye is drawn down over it (`eyes` in the marks).
+// params: { jawOpen, smile, mouthWide, mouthRound, lipPress, upperLipRaise, browRaise, browInnerUp, browFurrow,
+//           eyeClose, eyeWide, eyeSquint (0..1), gazeX, gazeY (-1..1) }
+import { BufferAttribute } from 'three';
 import { buildJaw, JAW as ENGINE_JAW } from '../face/rig/jaw.js';
 import { buildMouth } from '../face/rig/deformers/mouth.js';
 import { buildBrows } from '../face/rig/deformers/brows.js';
@@ -24,18 +30,27 @@ export const FACE = {
   chin: -0.4,     // the chin's bottom under the nose when the face lines do not say (x10 models)
   hingeBack: 0.8, // the jaw's hinge this far behind the nose, for a mouth 0.3 wide
   dark: [0.09, 0.02, 0.03], // the inside of the mouth where the lips part (meshes)
+  teeth: [0.5, 0.45, 0.4], // the upper teeth in it, and how far they show under the upper lip (a mouth 0.3 wide)
+  teethH: 0.021,
   gain: 1.6,      // the shapes stronger than on the dot face, so a mood reads in a small frame (a choice)
+  browGain: 0.75, // the brows' own: more smears a painted brow up the forehead
 };
-export const SHAPES = ['smileUp', 'smileDown', 'mouthWide', 'mouthRound', 'lipPress', 'upperLipRaise', 'browRaise', 'browInnerUp', 'browFurrow'];
+export const SHAPES = ['smileUp', 'smileDown', 'mouthWide', 'mouthRound', 'lipPress', 'upperLipRaise', 'browRaise', 'browInnerUp', 'browFurrow', 'eyeClose', 'eyeWide', 'eyeSquint', 'gazeX', 'gazeY'];
+// the lids and the irises, as shares of the eye's opening (its height) or half its width (gazeX); choices made while building
+export const LIDS = { meet: 0.12, flat: 0.03, wideUp: 0.24, wideLow: 0.06, squintUp: 0.16, squintLow: 0.3, gazeX: 0.3, gazeY: 0.22, lash: 0.3, above: 1.15, below: 0.9 };
 // a parameter set's weight for each shape (smile is one parameter, two shapes)
-export const weightsOf = (p) => [Math.max(0, p.smile ?? 0), Math.max(0, -(p.smile ?? 0)), p.mouthWide ?? 0, p.mouthRound ?? 0, Math.max(0, (p.lipPress ?? 0) * (1 - Math.min(1, (p.jawOpen ?? 0) / 0.4))), p.upperLipRaise ?? 0, p.browRaise ?? 0, p.browInnerUp ?? 0, p.browFurrow ?? 0].map((w) => w * FACE.gain);
+export const weightsOf = (p) => [Math.max(0, p.smile ?? 0), Math.max(0, -(p.smile ?? 0)), p.mouthWide ?? 0, p.mouthRound ?? 0, Math.max(0, (p.lipPress ?? 0) * (1 - Math.min(1, (p.jawOpen ?? 0) / 0.4))), p.upperLipRaise ?? 0, p.browRaise ?? 0, p.browInnerUp ?? 0, p.browFurrow ?? 0].map((w, i) => w * (i < 6 ? FACE.gain : FACE.browGain))
+  .concat(Math.max(0, Math.min(1, p.eyeClose ?? 0)), p.eyeWide ?? 0, (p.eyeSquint ?? 0) * (1 - Math.min(1, p.eyeClose ?? 0)), p.gazeX ?? 0, p.gazeY ?? 0);
 
 const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // A character's marks, under its nose (x10 model units): seam (the lips meet, middle), corner (half
 // the mouth's width), chin (its bottom), eye (the irises' height), brow, cx (the mouth's middle off the
 // nose sideways); a face lines file may add jawWidth (how far out the jaw reaches) and chinFade (how far
-// under the chin it fades out, 0.04). From the face lines file (face.json: the mouth line is the second lowest line, the
+// under the chin it fades out, 0.04) and depth (how far behind the nose tip the face goes, 0.32; a
+// muzzle's mouth sits far behind its nose), seamLine (the line where the lips meet, [[x, y], ...] from one corner
+// to the other: gives seam, corner and cx) and eyes ([inner x, y, outer x, y, the upper lid's height in the middle,
+// the lower lid's], one an eye, or one for both, mirrored). From the face lines file (face.json: the mouth line is the second lowest line, the
 // irises the eyes, the highest two lines the brows), each one replaced by `given`.
 export function faceOf(F, given = {}) {
   const tops = (F?.lines ?? []).map((l) => ({ l, top: Math.max(...l.pts.map((p) => p[1])) }));
@@ -50,7 +65,53 @@ export function faceOf(F, given = {}) {
     brow: high.length ? high.reduce((s, x) => s + x.top, 0) / high.length : 0.32,
     cx: 0,
   };
-  return { ...out, ...(F?.marks ?? {}), ...given }; // a face lines file may set marks itself (its chin, measured)
+  Object.assign(out, eyesOf(F) ?? {}, F?.marks ?? {}, given);
+  if (out.seamLine) { const L = out.seamLine, a = L[0][0], b = L[L.length - 1][0]; out.cx = (a + b) / 2; out.corner = (b - a) / 2; out.seam = seamAt(out, 0); }
+  return out; // a face lines file may set marks itself (its chin, measured)
+}
+
+// The eyes from the face lines: the lid lines are the two nearest over and under each iris
+function eyesOf(F) {
+  const eyes = (F?.irises ?? []).map(([x, y]) => {
+    const near = F.lines.map((l) => { const xs = l.pts.map((p) => p[0]), a = Math.min(...xs), b = Math.max(...xs), m = l.pts.reduce((p, q) => (Math.abs(q[0] - x) < Math.abs(p[0] - x) ? q : p)); return { l, a, b, y: m[1] }; }).filter((n) => n.a < x - 0.02 && n.b > x + 0.02 && n.b - n.a < 0.4);
+    const up = near.filter((n) => n.y > y).sort((p, q) => p.y - q.y)[0], low = near.filter((n) => n.y <= y).sort((p, q) => q.y - p.y)[0];
+    if (!up || !low) return null;
+    const ends = [...up.l.pts].sort((p, q) => Math.abs(p[0]) - Math.abs(q[0])), i = ends[0], o = ends[ends.length - 1];
+    return [i[0], (i[1] + low.y) / 2, o[0], (o[1] + low.y) / 2, up.y, low.y];
+  });
+  return eyes.length && eyes.every(Boolean) ? { eyes } : null;
+}
+// the lips' line at a place sideways of the nose
+export function seamAt(face, x) {
+  const L = face.seamLine; if (!L) return face.seam;
+  if (x <= L[0][0]) return L[0][1];
+  for (let i = 1; i < L.length; i++) if (x <= L[i][0]) { const k = (x - L[i - 1][0]) / (L[i][0] - L[i - 1][0]); return L[i - 1][1] + (L[i][1] - L[i - 1][1]) * k; }
+  return L[L.length - 1][1];
+}
+
+// What the eye shapes do to a point at (x, y) from the nose: writes [close, wide, squint] (up or down), gazeX (sideways), gazeY
+const lid = new Float32Array(5);
+function lids(face, x, y) {
+  lid.fill(0);
+  const E = LIDS, all = face.eyes; if (!all) return false;
+  for (let n = 0; n < 2; n++) {
+    const e = all[n] ?? (all.length === 1 ? all[0].map((v, i) => (i === 0 || i === 2 ? -v : v)) : null); if (!e) continue;
+    const [ix, iy, ox, oy, up, low] = e, q = ((x - ix) / (ox - ix)) * 2 - 1;
+    if (Math.abs(q) >= 1.12) continue;
+    const a = Math.max(0, 1 - q * q), mid = (iy + oy) / 2, base = iy + (oy - iy) * (q + 1) / 2, open = up - low;
+    const U = base + Math.max(0, up - mid) * a, L = base + Math.min(0, low - mid) * a, H = U - L, meet = L + H * E.meet, edge = 1 - sm(0.95, 1.12, Math.abs(q));
+    const upTo = (t) => { // the upper lid moves by t; the skin over it (its lashes whole) follows, less and less
+      const d = (y - U) / open; return d < 0 ? 0 : t * (1 - sm(E.lash, E.above, d));
+    }, lowTo = (t) => { const d = (L - y) / open; return d < 0 ? 0 : t * (1 - sm(0, E.below, d)); };
+    const within = y <= U && y >= L, k = H > 1e-6 ? (y - L) / H : 0;
+    const put = (i, tu, tl) => { lid[i] = (within ? tl + (tu - tl) * k : y > U ? upTo(tu) : lowTo(tl)) * edge; };
+    put(0, meet - U, meet - L); if (within) lid[0] = (meet + (y - meet) * E.flat - y) * edge;
+    put(1, E.wideUp * open * a, -E.wideLow * open * a);
+    put(2, -E.squintUp * open * a, E.squintLow * open * a);
+    if (within) { const w = a * (1 - (2 * k - 1) ** 4); lid[3] = E.gazeX * Math.abs(ox - ix) / 2 * w; lid[4] = E.gazeY * open * w; }
+    return true;
+  }
+  return false;
 }
 
 // Height under the nose -> the face map's v, through the marks; and how many v a unit of height is there.
@@ -67,7 +128,7 @@ function heights(face) {
 //   inside[i]  0..1, between the mouth's corners near the seam
 //   shapes     { name: Float32Array(3 a point) }, the world offset at the shape's full strength
 //   hinge      [y, z] of the jaw's hinge (its axis runs along x)
-export function faceRig(pos, nose, face, { kind = null } = {}) {
+export function faceRig(pos, nose, face, { kind = null, sides = null } = {}) { // sides: 1 / -1 for a point on the cut itself (cutSeam), the upper lip's or the lower's
   const n = pos.length / 3, H = heights(face), su = LAYOUT.mouth.corner[0] / face.corner, size = face.corner / 0.15;
   const jawRig = buildJaw(), mouth = buildMouth(), brows = buildBrows(), fns = { ...mouth, ...brows };
   const jaw = new Float32Array(n), side = new Float32Array(n), inside = new Float32Array(n), shapes = Object.fromEntries(SHAPES.map((k) => [k, new Float32Array(n * 3)]));
@@ -75,21 +136,32 @@ export function faceRig(pos, nose, face, { kind = null } = {}) {
   const cu = LAYOUT.mouth.corner[0];
   for (let i = 0; i < n; i++) {
     const dx = pos[i * 3] - nose[0] - face.cx, dy = pos[i * 3 + 1] - nose[1], dz = pos[i * 3 + 2] - nose[2];
-    side[i] = dy >= face.seam ? 1 : -1;
+    const line = seamAt(face, dx + face.cx), off = dy - line;
+    side[i] = sides?.[i] || (off >= 0 ? 1 : -1);
     // the face's front only: not the neck, the collar, the ears or the hair behind
-    const front = 1 - sm(0.32 + 1.1 * dx * dx, 0.42 + 1.1 * dx * dx, -dz);
+    const deep = face.depth ?? 0.32, front = 1 - sm(deep + 1.1 * dx * dx, deep + 0.1 + 1.1 * dx * dx, -dz); // depth: how far behind the nose the face goes (a muzzle: further)
     if (front <= 0 || dy < face.chin - (face.chinFade ?? 0.04) || dy > face.brow + 0.35 * size || Math.abs(dx) > 0.6 * size) continue;
-    dot.u = dx * su; dot.v = H.v(dy);
+    dot.u = dx * su; // the lips' line laid straight for the engine's shapes (its bend fades out away from the mouth), a point on the cut a hair to its side
+    const flat = dy - (line - face.seam) * (1 - sm(0.05 * size, 0.2 * size, Math.abs(off)));
+    dot.v = H.v(sides?.[i] ? face.seam + sides[i] * 0.003 * size : flat);
     // the face lines' dots: the lip seam's line stays with the upper lip, the brows' lines are brows
     dot.feature = FEATURE_ID.skin; dot.curve = false;
     if (kind && kind[i * 2] === 2) {
-      if (Math.abs(dy - face.seam) < 0.012 * size) { dot.feature = FEATURE_ID.upperLipSeam; side[i] = 1; dot.curve = true; }
+      if (Math.abs(off) < 0.012 * size) { dot.feature = FEATURE_ID.upperLipSeam; side[i] = 1; dot.curve = true; }
       else if (dy > face.eye + 0.03 * size) { dot.feature = FEATURE_ID.browR; dot.curve = true; }
     }
+    // between the corners the jaw's side is the character's own lips' (the engine's seam bends its own way)
+    const f0 = dot.feature; if (Math.abs(dot.u) < cu) dot.feature = side[i] > 0 ? FEATURE_ID.upperLipEdge : FEATURE_ID.lowerLipEdge;
     jaw[i] = jawRig.weight(dot) * front * sm(face.chin - (face.chinFade ?? 0.04), face.chin - (face.chinFade ?? 0.04) + 0.04, dy) * (1 - sm(face.jawWidth ?? 0.45 * size, (face.jawWidth ?? 0.45 * size) + 0.15 * size, Math.abs(dx))); // jawWidth: a face with hair hanging beside it keeps the jaw narrower
-    if (Math.abs(dot.u) < cu) inside[i] = (1 - (dot.u / cu) ** 2) * (1 - sm(0.04 * size, 0.09 * size, Math.abs(dy - face.seam))) * front;
+    dot.feature = f0;
+    if (Math.abs(dot.u) < cu) inside[i] = (1 - (dot.u / cu) ** 2) * (1 - sm(0.04 * size, 0.09 * size, Math.abs(off))) * front;
     const dvdy = H.dvdy(dy);
+    if (lids(face, dx + face.cx, dy)) {
+      shapes.eyeClose[i * 3 + 1] = lid[0] * front; shapes.eyeWide[i * 3 + 1] = lid[1] * front; shapes.eyeSquint[i * 3 + 1] = lid[2] * front;
+      shapes.gazeX[i * 3] = lid[3] * front; shapes.gazeY[i * 3 + 1] = lid[4] * front;
+    }
     for (const k of SHAPES) {
+      if (!fns[k] || k.startsWith('eye') || k.startsWith('gaze')) continue;
       shift.du = shift.dv = shift.dh = 0; fns[k](dot, shift);
       if (!shift.du && !shift.dv && !shift.dh) continue;
       const o = shapes[k];
@@ -122,17 +194,68 @@ export function rigDots(dots, nose, face) {
   };
 }
 
+// The face's triangles of a skinned model as a mesh of their own on the same skeleton, taken out of the model: the
+// shapes are kept for every point of a mesh, and the face is a small part of it.
+export function splitFace(model, pos, nose, face, material) {
+  const g = model.geometry, idx = g.index.array, size = face.corner / 0.15, keep = [], take = [];
+  const near = (i) => Math.abs(pos[i * 3] - nose[0] - face.cx) < 0.62 * size && pos[i * 3 + 1] - nose[1] > face.chin - 0.1 && pos[i * 3 + 1] - nose[1] < face.brow + 0.4 * size && nose[2] - pos[i * 3 + 2] < (face.depth ?? 0.32) + 0.6;
+  for (let t = 0; t < idx.length; t += 3) (near(idx[t]) || near(idx[t + 1]) || near(idx[t + 2]) ? take : keep).push(idx[t], idx[t + 1], idx[t + 2]);
+  const map = new Map(), from = [], own = take.map((i) => { let k = map.get(i); if (k == null) { map.set(i, k = from.length); from.push(i); } return k; });
+  const G = new g.constructor();
+  for (const [name, A] of Object.entries(g.attributes)) { const n = A.itemSize, arr = new A.array.constructor(from.length * n); from.forEach((i, k) => { for (let c = 0; c < n; c++) arr[k * n + c] = A.array[i * n + c]; }); G.setAttribute(name, new BufferAttribute(arr, n, A.normalized)); }
+  const p = new Float32Array(from.length * 3); from.forEach((i, k) => { for (let c = 0; c < 3; c++) p[k * 3 + c] = pos[i * 3 + c]; });
+  G.setIndex(own); g.setIndex(keep);
+  const mesh = new model.constructor(G, material);
+  mesh.position.copy(model.position); mesh.quaternion.copy(model.quaternion); mesh.scale.copy(model.scale); mesh.frustumCulled = false;
+  model.parent.add(mesh); mesh.bind(model.skeleton, model.bindMatrix); mesh.updateMatrixWorld(true);
+  return { mesh, pos: p };
+}
+
+// Cut a mesh along the lips' line, as wide as the mouth and a little more (past its corners both sides move as one): a triangle across it becomes its part over the line,
+// its part under it, and a strip between the two that has no height until the lips part (the mouth's inside, `gap` 1).
+// Changes the geometry; returns { pos, sides (faceRig), gap } for its new points.
+export function cutSeam(g, pos, nose, face) {
+  const idx = g.index ? g.index.array : Uint32Array.from({ length: pos.length / 3 }, (_, i) => i), n0 = pos.length / 3, deep = face.depth ?? 0.32;
+  const f = (i) => pos[i * 3 + 1] - nose[1] - seamAt(face, pos[i * 3] - nose[0]);
+  const inMouth = (i) => Math.abs(pos[i * 3] - nose[0] - face.cx) < face.corner * 1.25 && nose[2] - pos[i * 3 + 2] < deep;
+  const add = [], out = [], cuts = new Map(); // add: a new point [i, j, k (its place from i to j), side, gap]
+  const cut = (i, j) => { // the points on an edge: upper lip, lower lip, the gap's upper and lower
+    const key = i < j ? i * n0 + j : j * n0 + i; let c = cuts.get(key); if (c != null) return c;
+    const [a, b] = i < j ? [i, j] : [j, i], k = f(a) / (f(a) - f(b)); c = n0 + add.length; cuts.set(key, c);
+    add.push([a, b, k, 1, 0], [a, b, k, -1, 0], [a, b, k, 1, 1], [a, b, k, -1, 1]); return c;
+  };
+  for (let t = 0; t < idx.length; t += 3) {
+    let T = [idx[t], idx[t + 1], idx[t + 2]]; const up = T.map((i) => f(i) >= 0), n = up.filter(Boolean).length;
+    if (n === 0 || n === 3 || !T.every(inMouth)) { out.push(...T); continue; }
+    const lone = up.indexOf(n === 1); T = [T[lone], T[(lone + 1) % 3], T[(lone + 2) % 3]]; // the corner alone on its side, first
+    const a = cut(T[0], T[1]), b = cut(T[0], T[2]), s = n === 1 ? 0 : 1, o = 1 - s; // s: the lone corner's side of the cut
+    out.push(T[0], a + s, b + s, a + o, T[1], T[2], a + o, T[2], b + o);
+    out.push(a + 2, b + 2, b + 3, a + 2, b + 3, a + 3, a + 2, b + 3, b + 2, a + 2, a + 3, b + 3); // the gap, seen from both sides
+  }
+  const n = n0 + add.length, P = new Float32Array(n * 3), sides = new Int8Array(n), gap = new Float32Array(n); P.set(pos);
+  add.forEach(([a, b, k, s, inside], i) => { for (let c = 0; c < 3; c++) P[(n0 + i) * 3 + c] = pos[a * 3 + c] + (pos[b * 3 + c] - pos[a * 3 + c]) * k; sides[n0 + i] = s; gap[n0 + i] = inside; });
+  for (const [name, A] of Object.entries(g.attributes)) {
+    const m = A.itemSize, arr = new A.array.constructor(n * m), skin = name.startsWith('skin');
+    for (let i = 0; i < n0; i++) for (let c = 0; c < m; c++) arr[i * m + c] = A.isInterleavedBufferAttribute ? A.data.array[i * A.data.stride + A.offset + c] : A.array[i * m + c];
+    add.forEach(([a, b, k], i) => { for (let c = 0; c < m; c++) { const x = arr[a * m + c], y = arr[b * m + c]; arr[(n0 + i) * m + c] = skin ? (k < 0.5 ? x : y) : x + (y - x) * k; } }); // the bones of the nearer end
+    g.setAttribute(name, new BufferAttribute(arr, m, A.normalized)); // a file's own may share one array between them (interleaved)
+  }
+  g.setIndex(out);
+  return { pos: P, sides, gap };
+}
+
 // A skinned model: the shapes as morph targets, the jaw turned in its shader before the skin (so it
 // goes with the head), the mouth's inside dark where the lips part. Its places at rest are its world
 // places (pos, from build-rigged.js meshWeights or the same way).
 export function rigMesh(mesh, nose, face, pos, material = mesh.material) {
-  const R = faceRig(pos, nose, face), g = mesh.geometry, n = R.n;
+  const g = mesh.geometry, C = cutSeam(g, pos, nose, face); // the mesh gets new points: read its places from the result (pos)
+  const R = faceRig(C.pos, nose, face, { sides: C.sides }), n = R.n, size = face.corner / 0.15;
+  for (let i = 0; i < n; i++) if (C.sides[i]) R.inside[i] = Math.max(0, 1 - ((C.pos[i * 3] - nose[0] - face.cx) / face.corner) ** 2);
   const inv = mesh.matrixWorld.clone().invert(), e = inv.elements; // world -> the model's own units
   const local = (x, y, z) => [e[0] * x + e[4] * y + e[8] * z, e[1] * x + e[5] * y + e[9] * z, e[2] * x + e[6] * y + e[10] * z];
-  g.morphAttributes.position = SHAPES.map((k) => { const o = R.shapes[k], L = new Float32Array(n * 3); for (let i = 0; i < n; i++) L.set(local(o[i * 3], o[i * 3 + 1], o[i * 3 + 2]), i * 3); return new mesh.geometry.attributes.position.constructor(L, 3); });
+  g.morphAttributes.position = SHAPES.map((k) => { const o = R.shapes[k], L = new Float32Array(n * 3); for (let i = 0; i < n; i++) L.set(local(o[i * 3], o[i * 3 + 1], o[i * 3 + 2]), i * 3); return new BufferAttribute(L, 3); });
   g.morphTargetsRelative = true;
-  const Attr = g.attributes.position.constructor;
-  g.setAttribute('aJaw', new Attr(R.jaw, 1)); g.setAttribute('aSide', new Attr(R.side, 1)); g.setAttribute('aInside', new Attr(R.inside, 1));
+  g.setAttribute('aJaw', new BufferAttribute(R.jaw, 1)); g.setAttribute('aSide', new BufferAttribute(R.side, 1)); g.setAttribute('aInside', new BufferAttribute(R.inside, 1)); g.setAttribute('aGap', new BufferAttribute(C.gap, 1));
   mesh.updateMorphTargets();
   // the hinge in the model's own units: a point and the axis (world x)
   const P = [nose[0], R.hinge[0], R.hinge[1]], hp = [e[0] * P[0] + e[4] * P[1] + e[8] * P[2] + e[12], e[1] * P[0] + e[5] * P[1] + e[9] * P[2] + e[13], e[2] * P[0] + e[6] * P[1] + e[10] * P[2] + e[14]];
@@ -143,25 +266,27 @@ export function rigMesh(mesh, nose, face, pos, material = mesh.material) {
   material.onBeforeCompile = (sh, r) => {
     before?.call(material, sh, r);
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aJaw, aSide, aInside; uniform float uJawA; varying float vSide, vInside;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aJaw, aSide, aInside, aGap; uniform float uJawA; varying float vSide, vInside, vGap;')
       .replace('#include <skinning_vertex>', `{ // the jaw: turned about its hinge (face-rig.js), before the skin
   float a = uJawA * aJaw; vec3 k = vec3(${f(ax.map((x) => x / al))}), q = transformed - vec3(${f(hp)});
   transformed = vec3(${f(hp)}) + q * cos(a) + cross(k, q) * sin(a) + k * dot(k, q) * (1.0 - cos(a));
-  vSide = aSide; vInside = aInside; }
+  vSide = aSide; vInside = aInside; vGap = aGap; }
 #include <skinning_vertex>`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uOpen; varying float vSide, vInside;')
-// every triangle that spans the seam (one corner above, one below) is the gap: all of it dark, not the lips' texture stretched across
+    // the strip between the lips (cutSeam) is the mouth's inside: dark, the upper teeth under the upper lip, in its shade
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uOpen; varying float vSide, vInside, vGap;')
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(${f(FACE.dark)}), clamp(vInside * 2.5, 0.0, 1.0) * (1.0 - step(0.995, abs(vSide))) * clamp(uOpen * 6.0, 0.0, 1.0));`);
+if (vGap > 0.5) { float down = (1.0 - vSide) * 0.5 * uOpen * vInside; // how far under the upper lip
+  float tooth = (1.0 - smoothstep(${f([FACE.teethH * size * 0.8])}, ${f([FACE.teethH * size])}, down)) * smoothstep(0.12, 0.45, vInside);
+  gl_FragColor.rgb = mix(vec3(${f(FACE.dark)}), vec3(${f(FACE.teeth)}) * (0.35 + 0.65 * smoothstep(0.0, ${f([FACE.teethH * size * 0.6])}, down)) * (0.45 + 0.55 * vInside), tooth); }`);
   };
   material.customProgramCacheKey = () => `face-rig-${mesh.uuid}`;
   material.needsUpdate = true;
   return {
-    ...R, uniforms: U,
+    ...R, marks: face, pos: C.pos, gap: C.gap, uniforms: U,
     set(params = {}) {
       const w = weightsOf(params); for (let k = 0; k < w.length; k++) mesh.morphTargetInfluences[k] = w[k];
       U.uJawA.value = (params.jawOpen ?? 0) * FACE.jawAngle;
-      U.uOpen.value = (params.jawOpen ?? 0) + (params.mouthRound ?? 0) * 0.15;
+      U.uOpen.value = U.uJawA.value * FACE.hingeBack * size + (params.upperLipRaise ?? 0) * 0.03 * size; // the gap's height in the middle
     },
   };
 }
