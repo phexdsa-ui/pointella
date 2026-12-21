@@ -19,14 +19,19 @@ like the chat interface".
   the stage's height), with a rigged character in dots from
   `src/chars/cast/rigged.js`, head and shoulders, turned a little towards the
   middle. Their name sits in a small pill at the bottom of the frame.
-- **Between them**: a chat log as tall as the frames, built like the game's
-  chat panel (`games/lms/hud.css` `#chat`): a night panel, a line per thing
-  said with the speaker's dot and name in their side's colour (left sky, right
-  amber; a choice), then the words, the newest at the bottom and brighter. The
-  words come letter by letter with a blinking dot; the log follows the newest
-  line and can be scrolled back (it stays where it was scrolled to). The one
-  talking gets the face's blue glow round their frame, nods a little and moves
-  the jaw; the other keeps still (an idle sway only).
+- **Between them**: a chat log, a bit less high than the frames (80%) and
+  level with their bottom, built like the game's chat panel
+  (`games/lms/hud.css` `#chat`): a night panel, a line per thing said, the
+  newest at the bottom and brighter. Phex: "no dots. just colorize the
+  backgound in the speakers color. same do with their frame. text shall not
+  have an intendation". Each line's background is tinted in the speaker's
+  colour (left sky, right amber: a choice), their name in that colour, then
+  the words, which wrap under the name with no indent. The frames are tinted
+  in the same colours. The words come letter by letter with a blinking dot;
+  the log follows the newest line and can be scrolled back (it stays where it
+  was scrolled to). The one talking gets a glow in their colour round their
+  frame, nods a little and moves the jaw; the other keeps still (an idle sway
+  only).
 - **Behind**: ships from `src/ships/ships.js` (now the frigate, the destroyer
   and the cruiser, textured with their glowing dot highlights; a new ship in
   the list joins the scenes by itself) flying across the sky between the top
@@ -63,7 +68,8 @@ move (no lip shapes yet).
 `tests/test-scene.html` (Games group): the generator on its own (same seed,
 two different people, ship counts and numbers, turns taking sides, fixed
 people and count), then the page with simulated touches: the frames bottom
-left and right of a 16:9 stage with the chat log between, both people drawn
+left and right of a 16:9 stage with the chat log between (lower than the
+frames, lines and frames tinted by speaker, no dots, no indent), both people drawn
 with a jaw, the line typed into the log with the speaker lit and talking, the
 ships flying above the frames, tap to finish and to go on, the log scrolling
 and scrolled back, Auto off and on, upright (the stage stays wide, the hint

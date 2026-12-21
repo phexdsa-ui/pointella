@@ -60,7 +60,7 @@ try {
   check('no hint to turn the phone', getComputedStyle(d().getElementById('turn')).display === 'none');
   const fl = d().getElementById('left').getBoundingClientRect(), fr = d().getElementById('right').getBoundingClientRect(), lg = d().getElementById('log').getBoundingClientRect();
   check('one frame in the bottom left, one in the bottom right', fl.left - st.left < 20 && st.right - fr.right < 20 && st.bottom - fl.bottom < 20 && st.bottom - fr.bottom < 20, `${fl.left} ${fr.right} ${fl.bottom}`);
-  check('the chat log between them, as tall as the frames', lg.left >= fl.right - 1 && lg.right <= fr.left + 1 && lg.width > 250 && Math.abs(lg.height - fl.height) < 2, `${fl.right} ${lg.left} ${lg.right} ${fr.left} ${lg.height} ${fl.height}`);
+  check('the chat log between them, a bit less high than the frames, at their bottom', lg.left >= fl.right - 1 && lg.right <= fr.left + 1 && lg.width > 250 && lg.height < fl.height * 0.9 && lg.height > fl.height * 0.6 && Math.abs(lg.bottom - fl.bottom) < 2, `${fl.right} ${lg.left} ${lg.right} ${fr.left} ${lg.height} ${fl.height}`);
   check('no speech bubble', !d().getElementById('say'));
   check('both people drawn frame after frame', await until(() => s().people.left.frames > 5 && s().people.right.frames > 5, 30000));
   check('in many dots, with a jaw that can move', ['left', 'right'].every((k) => s().people[k].count > 5000 && s().people[k].jawDots > 50), ['left', 'right'].map((k) => `${s().people[k].count}/${s().people[k].jawDots}`).join(' '));
@@ -99,6 +99,12 @@ try {
   const log = d().getElementById('log');
   check('the log scrolls when the lines fill it', log.scrollHeight > log.clientHeight + 10 && getComputedStyle(log).overflowY === 'auto', `${log.scrollHeight} ${log.clientHeight}`);
   check('and shows the newest line', log.scrollTop + log.clientHeight >= log.scrollHeight - 30, `${log.scrollTop} ${log.clientHeight} ${log.scrollHeight}`);
+  const lines = [...d().querySelectorAll('#log > div')], bg = (el) => getComputedStyle(el).backgroundColor;
+  check('no dots in the log', !d().querySelector('#log .pt-mood'));
+  check('each line\'s background in its speaker\'s colour', lines.every((el) => bg(el) !== 'rgba(0, 0, 0, 0)') && new Set(lines.map((el) => bg(el).replace(/[\d.]+\)$/, ''))).size === 2, lines.map(bg).join(' | '));
+  check('the frames in their speaker\'s colour too', getComputedStyle(d().getElementById('left')).backgroundImage !== getComputedStyle(d().getElementById('right')).backgroundImage);
+  const wrapped = lines.find((el) => el.querySelector('.text').getClientRects().length > 1);
+  check('a wrapped line goes on under the name, no indent', wrapped && Math.abs(wrapped.querySelector('.text').getClientRects()[1].left - wrapped.querySelector('b').getBoundingClientRect().left) < 2, wrapped ? '' : 'no wrapped line');
   check('older lines dimmer than the newest', d().querySelectorAll('#log > div.new').length === 1 && newest().classList.contains('new'));
   log.scrollTop = 0; await wait(100);
   check('it can be scrolled back to the first line', log.scrollTop === 0 && log.querySelector('div').getBoundingClientRect().top >= log.getBoundingClientRect().top - 1);
