@@ -89,7 +89,7 @@ Vesper (femme fatale), and Bärchen, the polar bear man (`polar-bear`). The fold
 | Heroine | "Sci-fi female armor" by razzaaqfarhan69, CC BY 4.0 | In the app. |
 | Hero | "Male Sitting Pose" by Imagigoo, CC BY 4.0 | In the app (arms lowered from the T-pose, his suit's own orange lights). Its material names another artist's "vanguard soldier"; Phex: "there are thausand vanguard soldiers..." and chose to add him with the credit (2026-12-18). If the original artist objects, he comes out. |
 
-| Bärchen | Made with Tripo from Phex's picture (a polar bear man with a third mechanical arm folded over his shoulder) | In `models/polar-bear/`, like the five above, textured. `muzzle: true` in `rigged.js` (the resource checks expect a dark nose and allow face lines out to 0.7); not in the talking frame yet (`draftFace`): the face rig does not fit a muzzle yet. |
+| Bärchen | Made with Tripo from Phex's picture (a polar bear man with a third mechanical arm folded over his shoulder) | In `models/polar-bear/`, like the five above, textured. `muzzle: true` in `rigged.js` (the resource checks expect a dark nose and allow face lines out to 0.7); his face rig reaches the muzzle with `depth` 0.75 in his marks (how far behind the nose tip the face goes; 0.32 for the others): he talks in the talking frame and the tour (Phex: "and why is the bear silent? 😅 got no deep bearish voice"). |
 | Warrior | Made with Tripo from Phex's picture (blond warrior, cape, cross, gun) | Models only, not baked yet: in `models/warrior/`: `warrior.glb` (clean low poly, about 10 000 quads, rigged, 78 bones), `warrior-low.glb` (the same without the rig), `warrior-high.glb` (high poly, about 1 million faces). |
 | Mechanic | Made with Tripo from Phex's picture (a hangar mechanic, stood up in an A-pose with Tripo's image generation, then the warrior's recipe) | Models: `mechanic.glb` (clean low poly, rigged), `mechanic-low.glb`, `mechanic-high.glb` (about 1 million faces); views and face lines in `models/mechanic/views/`. On the rigged characters page. |
 | Captain, Raider, Punk man, Punk woman, Femme fatale | Made with Tripo from Phex's pictures with the face rules (step 0 below: A-pose, neutral face, lips slightly parted, a dot-ring badge of our own) | In `models/<id>/` (`captain`, `raider`, `punk-man`, `punk-woman`, `femme-fatale`): `<id>-high.glb` (about 1 million faces), `<id>-low.glb`, `<id>.glb` (rigged), `<id>-tex.glb` (Tripo's texture from the four views at 4K, shrunk like the mechanic's); views and face lines in `views/`. On the rigged characters page and the talking frame, textured. Face lines measured on a front render of each head with a grid in world units round the nose (nose = the nostrils' height, as on the mechanic); `marks` in `face.json` and `texFace` in `rigged.js` carry the chin and, where needed, `chinFade` 0 (the jaw ends at the chin) and `jawWidth` (the raider: her loose strands beside the face stay still). |
@@ -219,8 +219,7 @@ frame's lines in turn, one each, in its own voice (src/chars/voice.js), the
 words under its name, the mouth opening with the voice's loudness
 (src/chars/talk.js; the same face rig as the talking frame), a small nod. It
 stays until the line is said (at least the 9 seconds). Without a voice file
-or with `?voice=0` the mouth follows the words as they type. Bärchen stays
-silent (his face does not talk yet). Sound is on from the start (Phex: "audio
+or with `?voice=0` the mouth follows the words as they type. Sound is on from the start (Phex: "audio
 should be by default active. and add a button to turn it off"): a Sound pill
 turns it off and on (`?voice=0` starts it off). A browser lets sound begin only
 after a touch, so a tour opened by a link shows "Tap for sound"; the first tap
