@@ -52,8 +52,8 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: non
 // window.__ships (ship, team, teamRGB, lines, textured, frames, yaw, steps, error, battle).
 // ?speed=<k> runs the battle k times as fast (tests); ?fixed steps 1/60 s a frame.
 import * as THREE from 'three';
-import { loadGlb, edgeLines } from '../src/chars/sample.js';
-import { SHIPS, shipFiles, SHIP_TEAMS } from '../src/ships/ships.js';
+import { SHIPS, SHIP_TEAMS } from '../src/ships/ships.js';
+import { loadShip } from '../src/ships/load-ship.js';
 import { createBattle } from '../src/ships/battle.js';
 
 const LEN = 10; // a ship is scaled to this length (world units)
@@ -106,18 +106,8 @@ async function step(at, text) {
 const ASSETS = new Map();
 async function assetOf(id) {
   if (ASSETS.has(id)) return ASSETS.get(id);
-  const S = SHIPS[id], f = shipFiles(id);
-  const [model, lines] = await Promise.all([loadGlb(f.model), loadGlb(f.lines)]);
-  await step(0.6, 'Drawing the highlights…');
-  const group = new THREE.Group(); group.add(model); model.rotation.y = -Math.PI / 2; // Tripo's front (the nose) to +z
-  const b0 = new THREE.Box3().setFromObject(group), s = LEN / Math.max(...b0.getSize(new THREE.Vector3()).toArray());
-  group.scale.setScalar(s); group.position.copy(b0.getCenter(new THREE.Vector3()).multiplyScalar(-s)); group.updateMatrixWorld(true);
-  const lg = new THREE.Group(); lg.add(lines); lines.rotation.y = -Math.PI / 2; lg.updateMatrixWorld(true);
-  { const a = new THREE.Box3().setFromObject(lg), b = new THREE.Box3().setFromObject(group), k = b.getSize(new THREE.Vector3()).y / a.getSize(new THREE.Vector3()).y;
-    lg.scale.setScalar(k); lg.position.copy(b.getCenter(new THREE.Vector3()).sub(a.getCenter(new THREE.Vector3()).multiplyScalar(k))); lg.updateMatrixWorld(true); }
-  const E = edgeLines(lg, { angle: S.angle, minLen: S.minLen, smooth: 4, spacing: 0.035, line: () => [0.55, 0.85, 1.4] });
-  let textured = false; model.traverse((o) => { if (o.isMesh && o.material?.map) textured = true; });
-  const a = { group, pos: new Float32Array(E.pos), col: new Float32Array(E.col), textured };
+  const sh = await loadShip(id, DOTS, { step, len: LEN }); // the shared loader (src/ships/load-ship.js), its parts kept to make ships from
+  const a = { group: sh.model, pos: sh.dots.geometry.attributes.position.array, col: sh.dots.geometry.attributes.aCol.array, textured: sh.textured };
   ASSETS.set(id, a); return a;
 }
 // One ship in the scene, in a team colour (its own uniform, so two ships can differ).
@@ -140,7 +130,6 @@ async function show(id) {
   stopBattle();
   if (cur) { scene.remove(cur.root); cur = null; }
   try {
-    await step(0.1, `Downloading the ${S.title}…`);
     const a = await assetOf(id);
     cur = makeShip(a, TEAM);
     await step(1, 'Ready');

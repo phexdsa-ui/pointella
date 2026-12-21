@@ -84,6 +84,12 @@ steps 1/60 s a frame for pictures from a slow machine.
 | Cruiser (Ward) | Phex's five pictures: front, two sides with the nose to the left (one mirrored); no back view among them, so Tripo guessed the tail; a top view and a three-quarter view not used. Their shaded backgrounds were taken off with rembg | `cruiser.glb` (textured, about 300 000 faces), `cruiser-low.glb`, `views/cruiser/` |
 | Frigate | Phex's sheet "curvilinear / gravitational frigate", variant C | `frigate.glb` (textured, about 300 000 faces), `frigate-low.glb`, `views/frigate/` |
 
+## Shared loading
+
+`src/ships/load-ship.js` (`loadShip`, `dotsMaterial`) loads a ship with its
+highlights for any page: the ships page and the story scene
+([story-scene.md](story-scene.md)), where one ship is cloned for each flight.
+
 ## Tests
 
 `tests/test-ships.html` (Resources group), with simulated touches, for every
