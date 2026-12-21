@@ -74,7 +74,7 @@ its held clock, the cross-fade and the caption by the film's time) and the
 script takes one picture. A shot still loading only makes the recording wait (up to 10 min: taking pictures shares the thread and slows loading; the first parade render on Phex's PC lost the alien fleet to the live 60 s limit).
 So the clip is smooth however slow the machine; headless draws WebGL on the CPU,
 about 2.5 s a frame here for the scene (heavy, so it goes to Phex's PC). Then
-ffmpeg encodes in two passes at the bitrate that fills `--mb` (at most 6 Mbit/s).
+ffmpeg encodes in two passes at the bitrate that fills `--mb` (at most 6 Mbit/s). A picture may take up to 10 min (a fleet's first frame took longer than Playwright's default 30 s on Phex's PC). The parade took 67 min there: 1280 frames, 42.7 s, 17.3 MB.
 The frames stay beside the mp4 for a look.
 
 ## Using it
