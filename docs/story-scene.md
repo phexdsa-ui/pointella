@@ -38,8 +38,10 @@ like the chat interface".
   in the same colours. The words come letter by letter with a blinking dot;
   the log follows the newest line and can be scrolled back (it stays where it
   was scrolled to). The one talking gets a glow in their colour round their
-  frame, nods a little and moves the jaw; the other keeps still (an idle sway
-  only).
+  frame, nods a little and talks: the mouth takes the shape of each letter,
+  and the face shows the line's mood (guessed from its words, or given by
+  the line as `mood`); the one listening shows a little of it and keeps the
+  mouth shut ([characters.md](characters.md), "The talking frame (faces that talk)").
 - **Behind**: ships from `src/ships/ships.js` (now the frigate, the destroyer
   and the cruiser, textured with their glowing dot highlights; a new ship in
   the list joins the scenes by itself) flying across the sky between the top
@@ -153,10 +155,10 @@ of them.
 
 Shared with the other pages: the character is built by
 `src/chars/cast/build-rigged.js` (also the rigged characters page), with
-`jaw: true` giving the chin and lower lip a jaw weight for the renderer's
-`pose.jaw`; what moves while talking (the jaw and a small nod) is
-`src/chars/talk.js`, shown on its own on the talking frame page
-(`games/talk.html`, [characters.md](characters.md), "The talking frame"); a ship by `src/ships/load-ship.js` (also the ships page), loaded
+`jaw: true` putting the engine's face rig on it (`src/chars/face-rig.js`:
+jaw, mouth and brow shapes); what moves while talking (sounds, moods, a small
+nod) is `src/chars/talk.js`, shown on its own on the talking frame page
+(`games/talk.html`, [characters.md](characters.md), "The talking frame (faces that talk)"); a ship by `src/ships/load-ship.js` (also the ships page), loaded
 once and cloned for every flight.
 
 Choices made while building, for Phex to confirm: 3 to 6 ships; the talk's

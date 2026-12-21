@@ -6,13 +6,14 @@
 //   buildRigged(gl, who, { step, density, jaw })
 //     step(at, text)  progress, 0..1 (awaited between the heavy parts)
 //     density         dots per unit of area (the page's ?n=, 180 by default)
-//     jaw             true: the dots of the chin and lower lip follow pose.jaw
-//   returns { R, mesh, bound, dots, rest, mid, h, nose, jaw (its JAW box), draw }
+//     jaw             true: the face moves: the engine's face rig on the dots (src/chars/face-rig.js), c.face.apply(pos, params) after skinDots
+//   returns { R, mesh, bound, dots, rest, mid, h, nose, marks (faceOf), face (rigDots, with jaw), draw }
 import * as THREE from 'three';
 import { loadGlb, dotsOf, edgeLines } from '../sample.js';
 import { loadViews, viewColour, bindToSkin, restOf, layFace } from '../skin.js';
 import { createRenderer } from '../render.js';
 import { RIGGED, filesOf } from './rigged.js';
+import { faceOf, rigDots } from '../face-rig.js';
 
 const S = 10; // world units: the model x10, front turned to +z
 export const LIGHT = { key: [-0.2, 0.5, 0.85], rim: [0.75, 0.25, -0.6], keyCol: [1, 0.95, 0.88], rimCol: [0.45, 0.6, 1.2] };
@@ -26,47 +27,16 @@ const norm = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l
 const hairDir = (n) => norm([n[0] * n[1], -1 + n[1] * n[1], n[2] * n[1]]);
 const gold = ([r, g, b]) => r > g && g > b && g > 0.6 * r && r - b > 0.22;
 
-// How much each dot follows the jaw (the renderer's rig .x): the lower lip and
-// the chin, from just under the mouth line down to the bottom of the chin, in
-// front of the neck, fading out to the sides. Measured on the cast (nose at 0,
-// model x10): the mouth line at -0.14, the lower lip at -0.2, the chin's front
-// ends at -0.35 to -0.40 about 0.2-0.27 behind the nose; the neck, the collar
-// and the chest are lower or further back (0.45 behind the nose and more) and
-// keep still; the lips' heights come from the face's lines (jawOf). (Until the talking frame page, games/talk.html, the box began at
-// -0.24 and went down to -0.75: the lip stayed shut and the neck and collar
-// moved.)
-export const JAW = { lip: -0.15, full: -0.2, chin: -0.44, back: -0.4, soft: 0.08, wide: 0.24, fade: 0.1 };
-// The jaw's top from a face lines file (face.json): it starts just under the
-// mouth line and is whole from the lower lip's line down (the two lowest lines
-// of the face); the rest as in JAW.
-export function jawOf(F) {
-  const low = (F?.lines ?? []).map((l) => ({ top: Math.max(...l.pts.map((p) => p[1])), bottom: Math.min(...l.pts.map((p) => p[1])) })).filter((l) => l.top < -0.08).sort((a, b) => a.top - b.top);
-  if (low.length < 2) return JAW;
-  const [lip, mouth] = low;
-  return { ...JAW, lip: mouth.bottom - 0.005, full: Math.max(lip.top, mouth.bottom - 0.02) };
-}
-export function jawWeights(pos, nose, rig, J = JAW, stride = 4) {
-  for (let i = 0; i < pos.length / 3; i++) {
-    const dx = pos[i * 3] - nose[0], dy = pos[i * 3 + 1] - nose[1], dz = pos[i * 3 + 2] - nose[2];
-    if (dy > J.lip || dy < J.chin || dz < J.back || Math.abs(dx) > J.wide + J.fade) continue;
-    const side = 1 - Math.max(0, Math.abs(dx) - J.wide) / J.fade, low = Math.min(1, (J.lip - dy) / (J.lip - J.full)), deep = Math.min(1, (dz - J.back) / J.soft);
-    rig[i * stride] = Math.max(0, side) * low * deep;
-  }
-  return rig;
-}
-
-// The same weights for the rigged model itself (the plain model, no dots, on
-// the talking frame page): jaw a vertex, and how much of it the head bone (and
-// what hangs on it: eyes, face) carries, both from the model at rest.
-export function meshWeights(mesh, nose, J = JAW) {
+// The places at rest of a rigged model's points (world), and how much of each the head bone (and
+// what hangs on it: eyes, face) carries: for the face rig on the plain model and the moving parts.
+export function meshWeights(mesh) {
   const P = mesh.geometry.attributes.position, n = P.count, pos = new Float32Array(n * 3), v = new THREE.Vector3();
   mesh.updateWorldMatrix(true, false);
   for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld); pos.set([v.x, v.y, v.z], i * 3); }
-  const jaw = jawWeights(pos, nose, new Float32Array(n), J, 1);
   const bones = mesh.skeleton.bones, onHead = bones.map((b) => { for (let o = b; o; o = o.parent) if (o.name === 'Head') return true; return false; });
   const SI = mesh.geometry.attributes.skinIndex, SW = mesh.geometry.attributes.skinWeight, head = new Float32Array(n);
   for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) if (onHead[SI.getComponent(i, k)]) head[i] += SW.getComponent(i, k);
-  return { pos, jaw, head };
+  return { pos, head };
 }
 
 export async function buildRigged(gl, who, { step = async () => {}, density = 180, jaw = false } = {}) {
@@ -98,7 +68,6 @@ export async function buildRigged(gl, who, { step = async () => {}, density = 18
   let mesh = null; rigged.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
   const bound = bindToSkin(mesh, L.pos, L.dir), count = bound.count;
   const dots = { count, pos: new Float32Array(L.pos), dir: new Float32Array(L.dir), col: new Float32Array(L.col), kind: new Float32Array(L.kind), rig: new Float32Array(count * 4) };
-  const J = jawOf(F);
-  if (jaw) jawWeights(dots.pos, nose, dots.rig, J);
-  return { R, mesh, bound, dots, rest: restOf(mesh.skeleton.bones), mid: (box.min.y + box.max.y) / 2, h, nose, jaw: J, draw: createRenderer(gl, dots, { light: LIGHT, size: 0.05 }) };
+  const marks = faceOf(F), face = jaw ? rigDots(dots, nose, marks) : null;
+  return { R, mesh, bound, dots, rest: restOf(mesh.skeleton.bones), mid: (box.min.y + box.max.y) / 2, h, nose, marks, face, draw: createRenderer(gl, dots, { light: LIGHT, size: 0.05 }) };
 }
