@@ -102,7 +102,7 @@ Every model made with Tripo has one folder, `src/chars/cast/models/<name>/`
 | In the folder | What |
 | --- | --- |
 | `README.md` | its workflow: steps, Tripo settings, credits, dates, what went wrong |
-| `source/` | Phex's original pictures or sheet, and the prompt if there was one |
+| `source/` | Phex's original pictures or sheet, and the prompt if there was one (new characters start from `models/new-character-prompt.txt`) |
 | `views/` | front, left, back, right (and `face.json` for a character) |
 | `<name>-high.glb`, `<name>-low.glb`, `<name>.glb` | high poly, clean low poly, rigged |
 
@@ -114,6 +114,20 @@ Phex's own pictures turned into 3D with Tripo (Studio account, 2026-12-20).
 Phex asked for "nice reusable models" and a high-poly plus retopology
 workflow. What worked:
 
+0. **The picture: A-pose, a neutral face, lips slightly parted.** Phex:
+   "curious for easier animations. should i render future models with mouth
+   open?", then "yes extend the workflow please". A new character's picture
+   (made on the Tripo website with the character's first picture as the
+   reference) shows the whole body in an A-pose, the face neutral and relaxed
+   (no smile or frown: the moods come from the engine), the lips just parted
+   with a gap of a few millimetres, the teeth together and the jaw relaxed.
+   Tripo then builds the upper and lower lip as separate edges with a little
+   dark between them, so the talking jaw opens them without tearing and they
+   still look shut at rest. Not wide open: hard to close, the lips stretch and
+   the face looks surprised. The prompt to start from is
+   `src/chars/cast/models/new-character-prompt.txt`; the one used goes in the
+   character's `source/prompt.txt`. The warrior, the mechanic and the
+   green-haired man were made with closed lips, before this step.
 1. **Four matching views first.** Tripo makes front, left, back and right
    views from one front picture; they go in `src/chars/cast/models/<name>/views/`.
    Hand-made or mirrored side views went wrong: the blue armour woman's head

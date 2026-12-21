@@ -1,0 +1,5 @@
+Prompt template for a new character's picture (image generation on the Tripo
+website, the character's first picture as the reference). Fill in <...>, keep
+the rest. See docs/characters.md, "Models made with Tripo", step 0.
+
+Full-body character reference of the same <man / woman / person> as in the reference image, standing straight in an A-pose: arms held down and slightly out from the body at about 45 degrees, palms facing the thighs, fingers relaxed, feet shoulder-width apart, facing the camera directly. Neutral, relaxed face: no smile, no frown, eyes open looking straight ahead, lips slightly parted with a small gap of a few millimetres, teeth together, jaw relaxed. Keep the look exactly: <hair, skin, face details, clothes from head to boots, armour, glowing parts>. Show the whole body including legs and feet. Nothing in the hands, no props, no scene. Plain white background, even soft studio lighting, no cast shadows, sharp focus, 3D character turnaround style.
