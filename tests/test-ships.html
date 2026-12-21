@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: ships page test</title>
+<!--
+  The ships page (games/ships.html, the list in src/ships/ships.js) played with simulated touches in a
+  phone-sized frame, for every ship in the list: a tap on its pill loads it with its texture and its
+  glowing dot highlights, and it is drawn frame after frame; it turns by itself, Turn stops and starts
+  that, a drag turns it, Highlights hides and shows the dots. It needs the network: three.js comes from
+  jsdelivr. How it looks is for a phone.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  /* the page under test stays on screen (offscreen frames stop drawing) */
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="ships page"></iframe>
+<script type="module">
+import { createChecks, tap, drag, until, wait, frameErrors } from './test-touch.js';
+import { SHIPS } from '../src/ships/ships.js';
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const frame = document.getElementById('stage'), ids = Object.keys(SHIPS);
+const s = () => frame.contentWindow.__ships, d = () => frame.contentDocument;
+try {
+  section('the page');
+  frame.src = `../games/ships.html?ship=${ids[0]}`;
+  check(`the ${SHIPS[ids[0]].title} loads first`, await until(() => s()?.ship === ids[0], 90000), s()?.error);
+  check('a pill for every ship in the list', [...d().querySelectorAll('#fleet button')].map((b) => b.dataset.ship).join('|') === ids.join('|'));
+  for (const id of ids) {
+    const S = SHIPS[id];
+    section(S.title);
+    const started = performance.now();
+    if (s().ship !== id) await tap(d().querySelector(`#fleet [data-ship="${id}"]`));
+    check(`tap ${S.title}: it loads`, await until(() => s().ship === id, 90000), s().error);
+    check('in under 15 s here', (performance.now() - started) / 1000 < 15, ((performance.now() - started) / 1000).toFixed(1));
+    check('with its texture', s().textured);
+    check('and glowing dot highlights along its edges', s().lines > 300, s().lines);
+    check('the progress showed its steps and went away', ['Downloading', 'highlights', 'Ready'].every((w) => s().steps.some((x) => x.includes(w))) && d().getElementById('load').hidden);
+    const f0 = s().frames; check('drawn frame after frame', await until(() => s().frames > f0 + 5, 20000));
+    let y0 = s().yaw; await wait(500); check('it turns by itself', s().yaw - y0 > 0.05, (s().yaw - y0).toFixed(3));
+    await tap(d().getElementById('spin'));
+    y0 = s().yaw; await wait(500); check('tap Turn: it holds still', Math.abs(s().yaw - y0) < 1e-6 && !d().getElementById('spin').classList.contains('primary'));
+    await drag(d().getElementById('gl'), { x: 100, y: 320 }, { x: 260, y: 320 });
+    check('a drag turns it', Math.abs(s().yaw - y0) > 0.5, (s().yaw - y0).toFixed(2));
+    await tap(d().getElementById('spin')); check('tap Turn again: it turns again', s().spin && d().getElementById('spin').classList.contains('primary'));
+    await tap(d().getElementById('lights')); check('tap Highlights: the dots go', !s().highlights && !d().getElementById('lights').classList.contains('primary'));
+    await tap(d().getElementById('lights')); check('tap Highlights again: they are back', s().highlights);
+  }
+  const errors = frameErrors(frame);
+  check('no errors in the page', errors.length === 0, errors.join(' | '));
+} catch (e) { check('the checks ran to the end', false, e.message); }
+t.done();
+</script>

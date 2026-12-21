@@ -97,6 +97,15 @@ export const FEATURED = [
   },
   {
     kind: 'page',
+    tag: 'Ships',
+    title: 'Ships',
+    about: 'Ships from Phex\'s pictures as textured 3D models, with Pointella\'s glowing dot highlights on top. Drag to turn them.',
+    file: 'games/ships.html',
+    card: 'thumbs/ships.jpg',
+    go: 'Look at them',
+  },
+  {
+    kind: 'page',
     tag: 'Mini games',
     title: 'Mini games',
     about: 'Catch, Memory, Sculpt, Copy me, Sing-off, Pool and Herd Guard, each with its own page and leaderboard.',
@@ -118,6 +127,7 @@ export const NEWS_SHOWN = 6;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-21', text: 'Ships: a frigate as a textured 3D model with glowing dot highlights on top.', page: 'games/ships.html' },
   { date: '2026-12-21', text: 'Rigged characters: the mechanic joins the warrior and the green-haired man.', page: 'games/rigged.html?who=mechanic' },
   { date: '2026-12-20', text: 'Rigged characters: a warrior and a green-haired man as whole 3D models of dots on a skeleton that move (idle, look around, swing).', page: 'games/rigged.html' },
   { date: '2026-12-18', text: 'Last Man Standing: a clip of what comes next, the chill galaxy with its core, the vault titan, its guards and swarms. It is on the start page.' },
