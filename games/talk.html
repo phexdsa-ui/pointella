@@ -109,7 +109,7 @@ const uParts = { value: 0 };
 
 let c = null; // the character on show: buildRigged's result + view, model (plain, rigged), tex (textured, when asked)
 let t0 = performance.now(), last = performance.now();
-const talker = createTalker();
+const talker = state.talker = createTalker();
 // the character's own voice (docs/voices.md): sound from the first touch on; ?voice=0 starts muted
 const voice = state.voice = createVoice({ on: q.get('voice') !== '0' && !window.__clock });
 state.saying = null; state.saidLine = -1; state.waitVoice = 0;

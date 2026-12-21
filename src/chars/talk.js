@@ -77,7 +77,7 @@ export function createTalker({ seed = 1 } = {}) {
   const mood = Object.fromEntries(KEYS.map((k) => [k, 0])), own = ['eyeClose', 'gazeX', 'gazeY']; // own: moved by blinks and looks, not the spring
   let clock = 0, r = (seed * 2654435761) >>> 0, mean = 0, loud = 0;
   const rnd = () => { r = (Math.imul(r, 1664525) + 1013904223) >>> 0; return r / 4294967296; }, within = ([a, b]) => a + (b - a) * rnd();
-  let blinkAt = -9, shut = 0.17, nextBlink = 0.6 + rnd() * 2.5, nextLook = rnd() * 2, look = [0, 0], held = [0, 0, 0];
+  let blinks = 0, blinkAt = -9, shut = 0.17, nextBlink = 0.6 + rnd() * 2.5, nextLook = rnd() * 2, look = [0, 0], held = [0, 0, 0];
   return {
     params: now,
     update(dt, { talking = false, text = '', at = 0, mood: name = 'neutral', listening = false, level = null, mouth = null } = {}) {
@@ -108,7 +108,7 @@ export function createTalker({ seed = 1 } = {}) {
       for (const key of KEYS) if (key !== 'jawOpen' && key !== 'smile' && !own.includes(key)) now[key] = Math.max(0, Math.min(1, now[key]));
       now.smile = Math.max(-1, Math.min(1, now.smile));
       // the eyes: a blink (down fast, up slower), the look jumping to a new spot now and then
-      if (clock >= nextBlink) { blinkAt = clock; shut = L.shut; nextBlink = clock + shut + (rnd() < 0.12 ? 0.12 : within(L.blink)); }
+      if (clock >= nextBlink) { blinks++; blinkAt = clock; shut = L.shut; nextBlink = clock + shut + (rnd() < 0.12 ? 0.12 : within(L.blink)); }
       const b = (clock - blinkAt) / shut, lids = b >= 1 ? 0 : b < 0.4 ? b / 0.4 : 1 - ((b - 0.4) / 0.6) ** 2;
       now.eyeClose = Math.max(Math.min(0.6, mood.eyeClose), lids);
       if (clock >= nextLook) { look = rnd() < (talking ? 0.55 : 0.4) ? [0, 0] : [(rnd() * 2 - 1) * L.far, (rnd() * 2 - 1) * L.far * 0.5]; nextLook = clock + within(L.look); } // back to the other's face again and again
@@ -122,6 +122,7 @@ export function createTalker({ seed = 1 } = {}) {
       return now;
     },
     get clock() { return clock; },
+    get blinks() { return blinks; }, // so far
   };
 }
 
