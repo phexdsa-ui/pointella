@@ -317,6 +317,15 @@ the triangles across the line were only coloured dark, which left a ragged edge 
 lips' texture stretched across the opening: a torn red slit on Phex's close-up of the mechanic).
 Past the mouth's corners both sides of the cut move as one (Phex: "they all got those problems at the side of the mouth":
 a dark slit ran out of each corner).
+The lips' edges are smoothed while it runs (Phex: "shall we put a runtime effect on those to smoothen them?"; `SOFT`
+in `face-rig.js`, the amounts are choices): the shader blurs the paint close to the cut, shades the edge softly into
+the mouth's dark once it opens, and keeps the strip behind the lips. It touches only the mouth, not the whole picture.
+`uniforms.uSoft` 0 switches the blur and the shade off.
+The whole face's light is smoothed when it loads (`smoothShade`, `SHADE`; Phex: "it's not only the edges - probably all
+cuts"): the models' paint is clean, but their coarse triangles have rough directions, which the light drew as cuts and
+patches. Each direction becomes the mean of those round it, wider at the mouth than at the nose and the eyes (the widths
+are choices: wider still washed out a shut mouth). Where the lips' cut ends, the next triangle takes the cut's last point,
+so no hairline opens beside the mouth, and the paint is read inside each triangle only (`centroid`).
 
 **The lids** (`lids`, `LIDS`): the models' eyes are painted on one skin, with no lid to lower. To shut
 an eye the skin over it is drawn down to the lower lid and the eye pressed flat behind the line; wide,
