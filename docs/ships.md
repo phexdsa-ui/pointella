@@ -198,6 +198,8 @@ still draw their own dot hulls.
 
 ### Made with Sogni
 
+The tools and the steps for a new one: [model-kit.md](model-kit.md). How the first ones were made:
+
 1. **One picture**, three-quarter from above, nose to the lower left, no flames
    (they would become part of the model), the engines closed in front: Z-Image
    Turbo, put right with Qwen Image Edit 2511.

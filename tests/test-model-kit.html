@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Model kit test</title>
+<!-- The model kit's maths (tools/model-kit/geometry.mjs, docs/model-kit.md): models made of points, tilted as a
+     generator leaves them, stand straight again with the nose to +z. The files and pictures it makes are looked at by eye. -->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks } from './test-touch.js';
+import { cross, dot, endsOf, frameOf, nozzleFloor, place, unit } from '../tools/model-kit/geometry.mjs';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+// points on the surface of boxes [x, y, z, w, h, d]
+function boxes(list, n) {
+  const P = []; for (const [x, y, z, w, h, d] of list) for (let i = 0; i < n; i++) {
+    const p = [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], k = Math.floor(rnd() * 3); p[k] = rnd() < 0.5 ? -0.5 : 0.5; P.push(x + p[0] * w, y + p[1] * h, z + p[2] * d); }
+  return P;
+}
+const turn = (axis, a) => (v) => { const u = unit(axis), c = Math.cos(a), k = cross(u, v), d = dot(u, v) * (1 - c); return [0, 1, 2].map((i) => v[i] * c + k[i] * Math.sin(a) + u[i] * d); };
+// as the picture's camera saw it: nose to the lower left, from above, moved off the middle
+const seen = (v) => turn([1, 0, 0], 0.35)(turn([0, 1, 0], -0.7)(v)).map((x, i) => x + [0.05, -0.02, 0.1][i]);
+const each = (P, f) => { const out = []; for (let i = 0; i < P.length; i += 3) out.push(...f([P[i], P[i + 1], P[i + 2]])); return Float64Array.from(out); };
+const way = (v) => { const o = seen([0, 0, 0]); return seen(v).map((x, i) => x - o[i]); };
+const straight = (F, v) => dot(place({ ...F, c: [0, 0, 0] }, way(v)), v); // 1: that direction came back to where it was
+try {
+  section('a ship');
+  // a hull, a narrower nose, two wings, a fin on top, two engines
+  const ship = [[0, 0, -0.05, 0.16, 0.1, 0.6], [0, 0, 0.38, 0.05, 0.05, 0.26], [0.2, 0, -0.1, 0.24, 0.02, 0.18], [-0.2, 0, -0.1, 0.24, 0.02, 0.18], [0, 0.12, -0.25, 0.02, 0.14, 0.14], [0.1, 0.02, -0.4, 0.08, 0.08, 0.14], [-0.1, 0.02, -0.4, 0.08, 0.08, 0.14]];
+  { const P = each(boxes(ship, 1600), seen), F = frameOf(P, [], 'ship'), a = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((v) => straight(F, v));
+    check('across, up and the nose are found (within 3 degrees)', a.every((x) => x > 0.9986), a.map((x) => x.toFixed(4)).join(' '));
+    check('left and right match', F.error < 0.02, F.error.toFixed(4));
+    const Q = each(P, (v) => place(F, v)), E = endsOf(Q); check('its narrow end is the front: the entry says front: narrow', E.says === 'narrow', JSON.stringify(E));
+    const w = [...Array(Q.length / 3).keys()].reduce((m, i) => m + Q[i * 3], 0) / (Q.length / 3); check('its middle line is at x = 0', Math.abs(w) < 0.01, w.toFixed(4)); }
+  section('a hull as good as flat');
+  { // thin and high, like a fish: the best mirror can lie flat
+    const P = each(boxes([[0, 0, 0, 0.03, 0.03, 0.9], [0.09, 0, -0.3, 0.16, 0.02, 0.08], [-0.09, 0, -0.3, 0.16, 0.02, 0.08], [0, 0, 0.42, 0.02, 0.02, 0.16]], 2000), seen), F = frameOf(P, [], 'ship');
+    check('its wings lie level all the same', Math.abs(straight(F, [1, 0, 0])) > 0.99 && straight(F, [0, 1, 0]) > 0.99, `${straight(F, [1, 0, 0]).toFixed(3)} ${straight(F, [0, 1, 0]).toFixed(3)} ${F.notes}`); }
+  section('something that stands');
+  { const parts = [[0, -0.3, 0, 0.6, 0.06, 0.6], [0, 0, 0, 0.3, 0.5, 0.2], [0.08, 0.1, 0.3, 0.05, 0.05, 0.4], [-0.08, 0.1, 0.3, 0.05, 0.05, 0.4]], P = each(boxes(parts, 1800), seen);
+    const faces = parts.flatMap(([, , , w, h, d]) => [[1, 0, 0, h * d], [-1, 0, 0, h * d], [0, 1, 0, w * d], [0, -1, 0, w * d], [0, 0, 1, w * h], [0, 0, -1, w * h]]).map(([x, y, z, a]) => [...way([x, y, z]), a]);
+    const F = frameOf(P, faces, 'front'); check('up is up, the camera\'s pitch undone (20 degrees)', straight(F, [0, 1, 0]) > 0.998 && Math.abs(F.pitch - 20) < 1.5, `${straight(F, [0, 1, 0]).toFixed(4)} pitch ${F.pitch}`);
+    check('its barrels point to the front', straight(F, [0, 0, 1]) > 0.998, straight(F, [0, 0, 1]).toFixed(4));
+    const R = frameOf(P, faces, 'round'); check('round: only the pitch is undone', straight(R, [0, 1, 0]) > 0.998); }
+  section('an engine');
+  { const P = []; for (let i = 0; i < 4000; i++) { const a = rnd() * 7, r = Math.sqrt(rnd()) * 0.05; P.push(0.1 + Math.cos(a) * r, 0.02 + Math.sin(a) * r, r > 0.03 ? -0.45 : -0.4); }
+    check('the glow goes on the nozzle\'s floor, not on its rim', Math.abs(nozzleFloor(P, 0.1, 0.02, 0.03) + 0.402) < 0.001, nozzleFloor(P, 0.1, 0.02, 0.03));
+    check('beside the model there is none', nozzleFloor(P, 0.4, 0.4, 0.03) === null); }
+} catch (e) { check('the checks ran to the end', false, e.message); }
+t.done();
+</script>

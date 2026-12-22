@@ -36,6 +36,10 @@ tests in the same pull request. No tests, no merge.
   `tests/run-all.mjs` does all of that for every page in `tests.js`:
   `PW_MODULES=<folder>/node_modules node tests/run-all.mjs [pages at once] [name]`
   (setup at its top; the npm install stays outside the repo).
+- GitHub runs the pages a pull request touches, and every page each night on
+  main ([docs/testing.md](docs/testing.md)): wait for its **Browser tests**
+  check before merging. The whole suite before a release: run that workflow by
+  hand instead of on a computer.
 - Heavy jobs (the whole suite, Last Man Standing load tests and long bot runs,
   video renders, APK builds) run on Phex's PC: many CPU cores, no real GPU.
   GPU work does not go there.
@@ -100,6 +104,11 @@ tabs and in text, no emoji; resources in any text show icon + colour.
 - Pull requests: Phex's standing word is "just merge them when they are
   done". A finished pull request whose tests pass may be merged without a
   review; if the tools refuse the merge, ask Phex to say merge.
+- `tests.js`, `home.js`, `docs/gaps.md` and `docs/README.md` merge by keeping
+  both sides (`.gitattributes`): `git merge origin/main` on your branch, then
+  `node tests/check-lists.mjs`, which names a line that ended up in twice
+  (both sides changed it, or one took it out: keep the newer) and an open gap
+  that landed under Solved.
 - App WebViews must never navigate away from appassets: links out go through
   `WebAssets.openOutside`. (WebSockets are not navigation.)
 - Big files (models, music) are not in the APKs: `android/tools/res-bundles.mjs`

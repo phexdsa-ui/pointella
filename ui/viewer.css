@@ -15,9 +15,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 .vw-top > .pt-tabs { width: 100%; max-width: 660px; margin: 0 auto; }
 .vw .pt-tab { padding: 0 6px; min-width: 0; }
 
-/* where a tab has little room, its icon over its word (as .pt-tabs.stack in brand.css) */
+/* where a tab has little room, its icon over its word (as .pt-tabs.stack in brand.css), a long word gets the wider tab */
 @media (max-width: 480px), (orientation: landscape) and (max-height: 560px) {
-  .vw .pt-tab { flex-direction: column; gap: 3px; height: 46px; padding: 0 2px; font: 500 12px/1 var(--font-text); letter-spacing: 0; }
+  .vw .pt-tab { flex: 1 1 auto; min-width: 36px; flex-direction: column; gap: 3px; height: 46px; padding: 0 2px; font: 500 12px/1 var(--font-text); letter-spacing: 0; }
   .vw .pt-tab.on { height: 50px; }
 }
 

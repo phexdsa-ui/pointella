@@ -73,8 +73,6 @@ against the code, and what was closed is noted under [Solved](#solved).
   97 checks pass headless and on Phex's PC; not yet rerun on the phone (expect 97, all passed).
 - The rebuilt start page and viewer pages ([start-page.md](start-page.md), [ui-patterns.md](ui-patterns.md), "A viewer
   page"): measured headless at six sizes, not yet looked at on a phone.
-- `test-fresh`: 2 of 45 checks fail headless, also before the start page's rebuild: in Last Man Standing the Old files ·
-  reload pill overlaps another part of the top bar.
 - Fresh files ([fresh-files.md](fresh-files.md)): the stamped site and the
   Old files · reload pill checked headless only; to see on the phone after
   the first stamped build. Dice and Tower have no pill (no version line), a
@@ -114,24 +112,19 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Known failing or flaky checks
 
-- `test-dice-ring`: "Save: the new die joins the table, and the ring comes
-  back" fails under load; rerun alone.
-- `test-catch-flick`: "after a drag the face glides to a stop" fails on main
-  headless.
 - Rugged and Fierce faces: confirm the choices in [faces.md](faces.md#rugged-and-fierce)
   (names, icons, how far each goes, the look held on top); not yet seen on a phone.
 - `test-playfield-games`: the pool swirl check is flaky.
 - GitHub Pages deploy: now and then failed with "No artifacts named github-pages": the deploy looked for the
   upload before GitHub listed it. It waits 20 s since 2026-12-21; if it still happens, a fresh run of the
   Pages workflow (`workflow_dispatch` of `pages.yml`) fixes it.
-- Failing on main 2026-12-18 with `tests/run-all.mjs` (headless Chromium), also
-  when run alone: `test-dice` "any number of dice may go aside" and "rolling
-  the rest keeps the aside dice"; `test-dice-readers` "Dice draft: tapped dice
-  are claimed for player 1" and the player 2 claim after it; `test-live-voice`
-  "then the live split voice"; `test-split-app` "in step with it". The two
-  voice ones may be headless audio; none checked on a phone yet.
-- `test-dice-ring` runs past its 200 s limit headless, also alone (last check
-  seen: "starting as the shape picked last on the ring").
+- Dice can come to rest under the buttons on the right of the table on an upright phone, where a finger can't reach
+  them (4 of 9 throws measured headless); `test-dice` throws again when that happens. The table itself still does it.
+- `test-voice`: the lines after a tap failed once on GitHub and passed alone (2026-12-22).
+- `test-dice-ring` takes up to its whole 10 minutes on GitHub, and "as big as it goes: no two dice inside each other"
+  failed there once and passed alone (2026-12-22): it could be split in two pages, too.
+- `test-ships` takes over 8 minutes for its forty ships on GitHub, and Play all's checks failed there once and passed
+  alone (2026-12-22): it could be split in two pages.
 - `tests/run-all.mjs` with 4 pages at once: timing checks in `test-lms`,
   `test-playfield`, `test-dice-dots`, `test-ring-close`, `test-packs` and
   `test-dice-app` failed and passed alone. Trust a failure only after a rerun alone.
@@ -172,7 +165,6 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing 🏗 built overview ([lms/built.md](lms/built.md)): all four steps built (Phex: "yes" 2026-12-19: Repair, Defend, Take down; the sheet of your team's systems online; Watch), not on a phone or a real server yet.
 - Last Man Standing galaxy system insides: star sizes, planet sizes and laps, where lairs and items go, and the thin main belt everywhere are choices for Phex; the twin suns and pulsar are drawn only (no own rules); not tried on a phone.
 - Last Man Standing testers ([lms/testers.md](lms/testers.md)): reports are kept in the server's memory only (a restart, so every release, forgets them; its log keeps the `[report]` lines); where the badge shows and what the Tester tab offers are choices for Phex; not tried on a phone (the code field's keyboard, the share sheet).
-- Last Man Standing Mercs ([lms/mercs.md](lms/mercs.md)): plan only, all of Phex's answers are in (Mercs bring the Aerie); building waits on Phex's go.
 - Last Man Standing star colours: the galaxy map and the system inside disagree (a red dwarf coral on the map, rose inside; twin suns pale blue on the map, yellow and red inside; a black hole's glow rose on the map, lilac inside: `STAR_COLOUR` in galaxy-view.js, `STAR_COLS` and `drawSun` in stars.js). Which one wins is for Phex.
 - Last Man Standing Mercs ([lms/mercs.md](lms/mercs.md)): step 1 built offline (rules, brain, Mercs page, looks); not on a phone yet. The Aerie system is in the galaxy (layout 5), mercs work online (step 2, not tried on the real server), the Aerie station and its Dock tab (step 3). Not built: picking a mission's target on the map. The galaxy page's check "the game's map is not drawn under it" fails on main too (not from mercs).
 - Last Man Standing dots on the GPU ([lms/performance.md](lms/performance.md)): measured on the PC's Intel GPU, and on the phone in Rift Breach only (94 frames a second); Chill and Battle not yet (Phex: compare `lms.html` with `lms.html?gl=0`); the galaxy, 🏗 page and Watch still draw on 2D.
@@ -189,14 +181,20 @@ against the code, and what was closed is noted under [Solved](#solved).
 - The flagships ([ships.md](ships.md), "The fleet"; Terran, alien, dice and Gravity looks, made with Sogni) and the Gravity mothership and dart: their tab and weapons are choices for Phex; not tried on a phone; the game's setup and map still draw their own dot hulls.
 - Voices ([voices.md](voices.md)): each character's description and every line's mood (`LINE_MOODS`, src/chars/voices/moods.js) are choices for Phex (listen in the talking frame or the scene); a mood's take may still drift a little from the calm voice; not tried on a phone (sound starts on the first touch; a WebView may need one too); about 13 MB of voice files, in the APK too.
 - Last Man Standing chill opening scene ([lms/opening.md](lms/opening.md)): not tried on a phone or with the real galaxy server (the scene is local looks, so it should play the same online; the staged spots are taken when it starts, so a move to the online copy of your system meanwhile can put them off your mothership). Words, beat lengths, who says what in the chat and taking the staged station away at the end are choices for Phex. Bärchen has no portrait yet. The live 3D (cast heads, ships) is not tried on a phone: how long the start card's bar takes on a phone (about 45 MB and 2 s of work a head on a fast computer), the graphics memory with seven textured heads, how they look small in the chat frame and how the ships read from above are for Phex to judge; Jade has no textured model, so he stays in dots; the 3D pirates do not show the 2D ones' fire. The app is about 49 MB bigger. The voices and the Tap to begin card are not tried on a phone (sound in the app's WebView, full screen in a browser). No sound effects yet.
-- `tests/test-lms-galaxy.html`: "the released game and the app: the live server" still expects the Render address; it fails on main too since the players' server moved to OVH (PR 337).
 - Last Man Standing app: the frame's photo (camera app, its small picture), picture (Android's picker) and share (share sheet) discs are not tried on a phone ([lms/rules.md](lms/rules.md), "Your frame's discs in the app"); which disc Phex saw open the wrong thing is still to confirm with the new page titles.
 - Docs whose opening lines are behind the code: [lms/mercs.md](lms/mercs.md) and [lms/wings.md](lms/wings.md) ("nothing is built"), [lms/planets.md](lms/planets.md) (draft, open questions that are answered), [lms/online-server.md](lms/online-server.md) and [lms-render.md](lms-render.md), "Hosting" (Render as the host, the next one open: it is OVH since PR 337), [lms/testers.md](lms/testers.md) (the reports' address is Render's). For whoever works on that part next.
+- Model kit ([model-kit.md](model-kit.md)): `sogni.mjs` (asking Sogni for pictures and models) has not run against the service since it moved into the repo; the automatic brightness is a choice.
+- The Phone check page ([testing.md](testing.md#the-phone-check)): itself not tried on a phone (full height of the opened page, Copy, the frame count); which nineteen things it asks is a choice.
 
 ## Solved
 
-Newest first, from 2026-12-22 on: what it was, and what closed it.
+Newest first, from 2026-12-22 on: what it was, and what closed it. Every line starts with its date
+(`tests/check-lists.mjs`): one without is still open and belongs above.
 
+- 2026-12-22: browser tests run on GitHub, the touched pages for every pull request and all of them at night; `test-lms-galaxy`, `test-fresh`, `test-dice`, `test-live-voice`, `test-dice-ring`, `test-lms-wings`, `test-catch-flick` and `test-split-app` pass there (PR 399).
+- 2026-12-22: after Save in the dice workshop the ring stayed away when the throw took longer than about 9 seconds (PR 399).
+- 2026-12-22: "Gravity" was cut off in its tab on the ships page with the phone on its side (PR 399).
+- 2026-12-22: the start page's build line shows the build, so GitHub Pages is set right.
 - 2026-12-22: the Gravity faction has its name from Phex ("gravity is fine") and the rest of its fleet: mothership, dart and five flagships (PR 404).
 - 2026-12-22: the released game on the web had no fonts, and would have had no music after the next release (PR 401).
 - 2026-12-22: the opening's portraits follow the voice's mouth shapes in live 3D (PR 377), and Chill's music plays under the scene (PR 391).
@@ -204,5 +202,4 @@ Newest first, from 2026-12-22 on: what it was, and what closed it.
 - 2026-12-21: the players' server has a home: OVH, in place of Render (PR 337).
 - 2026-12-20: planet card, suppression network and planet upgrades are built, their four questions answered by Phex; battles in the galaxy (step 4b, PR 288).
 - 2026-12-19: the galaxy's side board shows the icon list's coloured icons.
-- The start page's build line shows the build, so GitHub Pages is set right (seen 2026-12-22).
-- The projects site has its `NOTICE.md` (its PR 4, 2026-12-08).
+- 2026-12-08: the projects site has its `NOTICE.md` (its PR 4).

@@ -72,6 +72,12 @@ async function tapDie(i) {
   await tap(table, { win: win(), at: { x, y } });
   await wait(200);
 }
+// A die that came to rest right under the table's buttons: no finger reaches it.
+function hidden(d) {
+  const v = d.mesh.position.clone().project(D().camera), r = $('table').getBoundingClientRect(), rl = $('rail').getBoundingClientRect();
+  const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height;
+  return rl.height > 0 && x > rl.left + 10 && y > rl.top - 4 && y < rl.bottom + 4;
+}
 // Hold a finger on a die: its ring opens round it (take it away, one more, other colours).
 async function holdDie(i) {
   const d = D().dice[i], v = d.mesh.position.clone().project(D().camera), r = $('table').getBoundingClientRect();
@@ -271,7 +277,8 @@ try {
   await press(doc().querySelector('[data-play=f1]'));
   check('Ann and Bo, round 1', /Ann/.test($('players').textContent) && /Bo/.test($('players').textContent) && /Round 1/.test($('players').textContent), $('players').textContent);
   await press($('roll')); await settled();
-  for (let i = 0; i < 6; i++) { if (i === 5) break; await tapDie(i); }
+  for (let k = 0; k < 8 && D().dice.slice(0, 5).some(hidden); k++) { await press($('roll')); await settled(); }   // five dice a finger can reach
+  for (let i = 0; i < 5; i++) await tapDie(i);
   check('any number of dice may go aside', D().dice.filter((d) => d.aside).length === 5, JSON.stringify({ aside: D().dice.filter((d) => d.aside).length, n: D().dice.length, ring: !!doc().getElementById('dicering'), pop: !!$('table').querySelector('.prepop'), rolling: D().state().rolling, lean: D().state().leaning }));
   check('... Roll the rest and Roll all', $('roll').textContent === 'Roll the rest' && !$('all').hidden && $('all').textContent === 'Roll all');
   const total = D().dice.reduce((a, d) => a + Number(/\d+/.exec(D().valueOf(d))[0]), 0);
