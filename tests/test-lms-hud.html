@@ -217,6 +217,31 @@ try {
         L.chat.toggle(false); await wait(100);
       }
     }
+    section('the chat with the keyboard in the app: there the page itself gets shorter (Phex: "the line to enter is hidden beneath the keyboard", "had to scroll manually")');
+    { const chat = d.getElementById('chat'), input = chat.querySelector('input'), box = (e) => e.getBoundingClientRect(), lines = chat.querySelector('.lines.team');
+      const sees = () => { const l = box(lines), n = box(lines.lastElementChild), c = box(chat), f = box(input), out = [];   // what a person must see while typing
+        if (n.bottom > l.bottom + 1 || n.top < l.top - 1) out.push(`the newest line is out of sight (${n.top | 0}-${n.bottom | 0} in ${l.top | 0}-${l.bottom | 0})`);
+        if (l.bottom > f.top + 1) out.push('the lines run under the text field');
+        if (f.bottom > c.bottom - 4 || f.bottom > w.innerHeight - 4) out.push(`the text field is cut off (${f.bottom | 0}, chat ${c.bottom | 0}, page ${w.innerHeight})`);
+        if (c.top < 0) out.push('the chat runs off the top'); return out; };
+      for (const [name, W, H, kw, kh] of [['upright', 400, 860, 400, 477], ['on its side', 860, 400, 808, 178]]) {
+        await size(fr, W, H);
+        L.chat.toggle(true); L.chat.show('team');
+        for (const x of ['one', 'two', 'three', 'four', 'five', 'six']) L.chat.news(x, 0);
+        await wait(100); input.focus();
+        await size(fr, kw, kh);
+        check(`${name}, keyboard up: the newest line, the text field whole and above the keyboard`, d.activeElement === input && !sees().length, sees().join('; '));
+        L.chat.news('seven', 0); await wait(100);
+        check(`${name}: a new line comes into view`, lines.lastElementChild.textContent.includes('seven') && !sees().length, sees().join('; '));
+        lines.scrollTop = 0; await wait(150);
+        await size(fr, kw, kh - 6);
+        check(`${name}: scrolled up to read, it stays there`, lines.scrollTop < 5 && lines.scrollHeight > lines.clientHeight + 30, `${lines.scrollTop} of ${lines.scrollHeight}`);
+        lines.scrollTop = lines.scrollHeight; await wait(150);
+        input.blur(); await size(fr, W, H); await wait(700);
+        const a = L.hudAudit(d);
+        check(`${name}, keyboard gone: the chat back in its place, still at the newest line`, !chat.classList.contains('typing') && !sees().length && !a.overlap.length && !a.off.length, [...sees(), say(a)].join('; '));
+        L.chat.toggle(false); await wait(100);
+      } }
     section('chill, a long name and big numbers');
     const p = L.g.P(L.ME), keep = { name: p.name, ore: p.ore, ice: p.ice, gas: p.gas, energy: p.energy, reserve: p.reserve };
     p.name = 'Phex aka Demonstrator of Dots';
