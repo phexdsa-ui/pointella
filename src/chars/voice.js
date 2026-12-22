@@ -31,6 +31,7 @@ export const VOICES = {
   'punk-woman': { name: 'Nyx', desc: 'Female, about 22, a punk. Sharp, bright, edgy voice, quick and sarcastic, American accent.' },
   'femme-fatale': { name: 'Vesper', desc: 'Female, about 35, a femme fatale. Low, sultry, smooth contralto, slow and velvety, with a slight French accent.' },
   'polar-bear': { name: 'Bärchen', desc: 'Male, a huge polar-bear man. Extremely deep, booming bass voice, growly and rumbling like a bear, slow and warm, with a slight German accent.' },
+  delinda: { name: 'Delinda', desc: 'Female, about 25, Delinda Sheridan, a rebellious princess with psionic powers, daughter of the leader of an elite human faction. Clear, refined mezzo-soprano, poised and self-assured with a defiant edge, a quiet intensity, soft neutral accent.' },
 };
 
 export const FPS = 50; // loudness steps a second
