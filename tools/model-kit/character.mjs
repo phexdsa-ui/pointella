@@ -24,6 +24,13 @@ export const MODELS = {
     { name: 'krea', id: 'krea2_turbo_fp8_scaled', down: true, steps: 8, guidance: 1, about: 'Krea 2 Turbo' },
     { name: 'qwen', id: 'qwen_image_2512_fp8_lightning', steps: 4, guidance: 1, about: 'Qwen Image Lightning' },
     { name: 'flux', id: 'flux3_image_klein_sd_int8_convrot', steps: 16, guidance: 1, about: 'FLUX 3 Klein' }] };
+/** The quality settings as named sets, one name for the whole way from picture to model (`--pipeline`, here and in sogni.mjs).
+ *  Another purpose is another entry. `picture`: which picture models it starts with; `model`: Pixal3D's settings, at most
+ *  700 000 triangles and 4096 / 2048 / 1024 (colour, normals, shadows in the folds). */
+export const PIPELINES = {
+  default: { about: 'our usual settings, for the game: quick, about 20 MB', picture: { picture: 'qwen', words: 'zimage' }, model: { shapeResolution: 1536, meshTargetFaces: 300000, textureSize: 2048, normalMapSize: 1024, ambientOcclusionSize: 512 } },
+  high: { about: 'everything at its best, for renders and close-ups: slower, about 60 MB', picture: { picture: 'qwen-best', words: 'zimage-best' }, model: { shapeResolution: 1536, meshTargetFaces: 700000, textureSize: 4096, normalMapSize: 2048, ambientOcclusionSize: 1024 } } };
+const pipelines = () => Object.entries(PIPELINES).map(([k, p]) => `${k.padEnd(9)} ${p.about}`);
 /** A model by its name or its number in the list; nothing typed is the usual one, undefined when there is none like it. */
 export const findModel = (list, s) => (s ? list.find((m, i) => m.name === s.toLowerCase() || String(i + 1) === s) : list[0]);
 const listed = (list) => list.map((m, i) => `  ${i + 1}  ${m.name.padEnd(12)} ${m.about}`).join('\n');
@@ -48,6 +55,8 @@ export const HELP = `Make your own character model with Sogni.
 
 Options:
   --change "blue jacket"  what should be different from the picture
+  --pipeline <name>       the quality, all settings in one name:
+${pipelines().map((l) => `                            ${l}`).join('\n')}
   --model <name>          which model makes the pictures
   --models                list those models and stop
   --head                  only the head: a better face for close-ups
@@ -63,11 +72,11 @@ It uses your Sogni subscription only, never Spark.
 
 /** What was typed, sorted out. `error` says what is wrong with it. */
 export function readArgs(argv) {
-  const o = { input: '', change: '', out: '', head: false, asIs: false, slow: false, model: '', models: false, help: false, error: '' }, words = [];
+  const o = { input: '', change: '', out: '', head: false, asIs: false, slow: false, model: '', pipeline: 'default', models: false, help: false, error: '' }, words = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--head') o.head = true; else if (a === '--as-is') o.asIs = true; else if (a === '--slow') o.slow = true; else if (a === '--models') o.models = true; else if (a === '--help' || a === '-h') o.help = true;
-    else if (a === '--change' || a === '--out' || a === '--model') { if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) o.error = `${a} needs something after it`; else o[a.slice(2)] = argv[++i]; }
+    else if (a === '--change' || a === '--out' || a === '--model' || a === '--pipeline') { if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) o.error = `${a} needs something after it`; else o[a.slice(2)] = argv[++i]; }
     else if (a.startsWith('--')) o.error = `I don't know ${a}`; else words.push(a);
   }
   o.input = words.join(' ').trim(); return o;
@@ -82,8 +91,8 @@ export function askPictures({ picture, words = '', change = '', head = false, ne
   if (!picture) return { ...common, positivePrompt: `${words.trim().replace(/\.$/, '')}, one single person, ${pose}${LOOK.test(`${words} ${change}`) ? '' : PHOTO}${but}` };
   return { ...common, contextImages: [picture], positivePrompt: `The same person as in picture 1, with exactly the same face, hair, build, clothes, gear and colours and in the same style as picture 1, ${pose}${but}` };
 }
-/** The question to Sogni for the model: everything at Pixal3D's most (700 000 triangles, 4096 colours). */
-export const askModel = (picture) => ({ modelId: 'pixal3d_int8_i23d', startingImage: picture, positivePrompt: '', numberOfMedia: 1, shapeResolution: 1536, meshTargetFaces: 700000, textureSize: 4096, normalMapSize: 2048, ambientOcclusionSize: 1024 });
+/** The question to Sogni for the model, with the settings of a pipeline. */
+export const askModel = (picture, pipeline = 'default') => ({ modelId: 'pixal3d_int8_i23d', startingImage: picture, positivePrompt: '', numberOfMedia: 1, ...PIPELINES[pipeline].model });
 
 /** The answer to "which one?": { pick }, { again, change }, { models }, { stop }, or {} when it says nothing. */
 export function readChoice(text, count) {
@@ -159,6 +168,7 @@ async function main() {
     try { spawn(c, a, { stdio: 'ignore', detached: true }).on('error', () => {}).unref(); } catch { /* the path is printed */ }
   };
 
+  if (!Object.hasOwn(PIPELINES, o.pipeline)) stop(`There is no pipeline "${o.pipeline}". These are there:\n  ${pipelines().join('\n  ')}`);
   if (process.argv.length < 3) say(HELP);
   if (!o.input) o.input = (await ask('Path of a picture, or describe the character: ')).replace(/^(['"])(.*)\1$/, '$2');
   if (!o.input) stop('Without a picture or a description there is nothing to make.');
@@ -166,7 +176,7 @@ async function main() {
   if (fromPicture && !fs.existsSync(o.input)) stop(`There is no picture at ${o.input}`);
   if (!fromPicture && fs.existsSync(o.input)) stop('The picture has to be a .png, .jpg or .webp file.');
   if (o.asIs && !fromPicture) stop('--as-is needs a picture.');
-  const list = fromPicture ? MODELS.picture : MODELS.words; let model = findModel(list, o.model);
+  const list = fromPicture ? MODELS.picture : MODELS.words; let model = findModel(list, o.model || PIPELINES[o.pipeline].picture[fromPicture ? 'picture' : 'words']);
   if (!model) stop(`There is no picture model "${o.model}" for this. These fit:\n${listed(list)}`);
   const source = fromPicture ? fs.readFileSync(o.input) : null;
   const name = (fromPicture ? path.parse(o.input).name : o.input).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'character';
@@ -183,6 +193,7 @@ async function main() {
 
   const stamp = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 19).replace('T', '-').replaceAll(':', '');
   const dir = path.resolve(o.out || path.join(os.homedir(), 'sogni-characters', `${name}-${stamp}`)); fs.mkdirSync(dir, { recursive: true });
+  say(`Pipeline ${o.pipeline}: ${PIPELINES[o.pipeline].about}`);
   let net = o.slow ? 'relaxed' : 'fast', client = null;
   const leave = () => { try { client?.dispose(); } catch { /* it was gone already */ } client = null; };
   const once = async (label, question, want) => {
@@ -236,7 +247,7 @@ async function main() {
         if (c.again) { if (c.change) change = [change, c.change].filter(Boolean).join('; '); break; }
       }
     }
-    const [glb] = await make('Making the 3D model (1 to 10 minutes)', () => askModel(chosen));
+    const [glb] = await make('Making the 3D model (1 to 10 minutes)', () => askModel(chosen, o.pipeline));
     const file = path.join(dir, `${name}${o.head ? '-head' : ''}.glb`), page = path.join(dir, 'look.html');
     fs.writeFileSync(file, glb); const c = checkModel(glb); if (!c.ok) stop(`Sogni sent a model that is broken: ${c.why}.`);
     fs.writeFileSync(page, viewPage(name, glb.toString('base64'))); show(page);

@@ -33,6 +33,20 @@ that the model is whole (a body, its colours) and opens it in the browser. You g
 - `--change "…"`: what should differ from the picture. `--head`: only the head, with a far better face than on a whole
   body. `--as-is`: the picture is ready, straight to 3D. `--slow`, `--out <folder>`, `--help`: all of them,
   also shown before the first question when nothing is typed (Phex: "print it at no command option before asking questions").
+- `--pipeline <name>`: the quality, one name for all settings (Phex: "make quality parameters a set for different purposes with
+  a single pipeline name"). The sets are `PIPELINES` in `character.mjs`; another purpose is another entry there. `sogni.mjs`
+  takes the same names for ships and buildings.
+
+  | | `default` (when nothing is said) | `high` |
+  | --- | --- | --- |
+  | For | the game | renders, close-ups |
+  | Picture model | `qwen` / `zimage` | `qwen-best` / `zimage-best` (a choice) |
+  | Triangles | 300 000 | 700 000 |
+  | Colour / normal / shadow texture | 2048 / 1024 / 512 | 4096 / 2048 / 1024 |
+  | File | about 20 MB | about 60 MB |
+
+  On a whole body `high` gives natural skin where `default` turned it red (same picture, 2026-12-22); the eyes stay unclear on
+  both, only `--head` makes them right. A `--model` typed beside it wins.
 - `--model <name>`: which of Sogni's picture models, `--models` lists them (Phex: "can i select the model?"); `m` at the
   question changes it on the way. Only ones that both networks have and that are not Spark-only at Sogni. From a picture: `qwen` (usual),
   `qwen-best`, `krea`, `flux`; from words: `zimage` (usual), `zimage-best`, `krea`, `qwen`, `flux`. The 3D step has no
@@ -58,7 +72,7 @@ Choices made while building: two pictures a round, a stop to look before the 3D 
    flames, no text, no people (`sogni.mjs picture` adds that). Say how the engines look from the front ("closed armoured
    caps"), else they get glowing discs that face forward. A sister of a ship we have: `sogni.mjs edit` from its
    `source/picture.jpg`. Look at it before going on: a model is only as good as its picture.
-2. **The model.** `sogni.mjs model picture.png raw.glb`, 1 to 4 minutes. One picture works better than four views.
+2. **The model.** `sogni.mjs model picture.png raw.glb`, 1 to 4 minutes (`--pipeline high` for a render). One picture works better than four views.
 3. **Finish.** `finish.mjs --modules … raw.glb src/ships/models/<id>/<id> --kind ship --picture picture.png`.
    Kind: `ship`; `front` for a thing that stands and has a left and a right (turret, gate); `round` for one that has
    none (station). Read what it says: `notes` name what it was unsure of, `ends.says` is the entry's `front`.
