@@ -161,6 +161,7 @@ export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 export const NEWS = [
   // ---- newest first: add new entries here ----
   { date: '2026-12-22', text: 'Ships: a new tab, Rim, with a cargo hauler, a mining ship and a pirate raider.', page: 'games/ships.html?ship=hauler' },
+  { date: '2026-12-22', text: 'Music: a cosy loop for Chill, a tense one for Rift Breach, a heavy one for monster fights and punk rock for Spike against Bärchen. The note beside Start switches it off.', page: 'games/lms.html' },
   { date: '2026-12-22', title: 'Spike against Bärchen', pic: 'thumbs/fight.jpg', text: 'The characters share moves now: walk, punch, kick, block, get hit, fall. See them on the Characters page, or watch two of them fight.', page: 'games/fight.html' },
   { date: '2026-12-21', text: 'A new character: Delinda Sheridan, textured, with a face that talks.', page: 'games/rigged.html?who=delinda' },
   { date: '2026-12-21', title: 'A tidier Pointella', pic: 'thumbs/tidier.jpg', text: 'Resources first, news as cards, and game tabs with icons. In the ships and characters pages no button lies on another any more.', page: 'games/ships.html?ship=alien-dart' },

@@ -292,7 +292,7 @@ for about half a minute, then it can play again. It is staged, not played: the t
   (`?a=punk-man&b=polar-bear`). Each blow is measured on the two bodies: the attacker steps in by
   just what the fist or the boot needs to land, further when a tall one hits a short one.
 - Faces follow (moods, pain at a hit), lines are ones that have a voice already, health is a row
-  of 12 dots each. Slow plays it at about a third, Highlights and Sound switch those, a tap on Again
+  of 12 dots each. Slow plays it at about a third, Highlights, Sound and Music ([music.md](music.md)) switch those, a tap on Again
   starts over. `?slow=1`, `?voice=0`, `?t=<seconds>&hold=1` (a still).
 - Choices made while building, for Phex to confirm: Spike against Bärchen as the pair (Phex:
   "maybe use someone else than Ivan"), the left one is floored, gets up and wins with a kick; how

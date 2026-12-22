@@ -84,8 +84,8 @@ Without the galaxy (a chill world with no server) only the beats in your system 
 - **The camera** eases from where it is to each beat's spot (on the galaxy map in its turned frame).
 
 Choices made while building, for Phex to confirm: the words, who says what, the speakers' colours, the
-beat lengths, the staged station going away at the end (no start gift), the slow-phone cut at 30 fps, no
-sound yet.
+beat lengths, the staged station going away at the end (no start gift), the slow-phone cut at 30 fps. The
+Chill music plays under it, quieter for the voices ([../music.md](../music.md)).
 
 ## Tests
 

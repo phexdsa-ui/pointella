@@ -47,6 +47,15 @@ same terms.
   (citizen-dj.labs.loc.gov/items/loc-fma/fma-178774/). Copied from the
   SoundSafari/CC0-1.0-Music collection on GitHub.
 
+## music/chill.mp3, boss.mp3, rift.mp3, fight.mp3
+
+- **What:** the background loops ([docs/music.md](../docs/music.md)), made for this project on
+  2026-12-22 with the open model ACE-Step 1.5 XL turbo (its code and weights are MIT), run on Sogni AI
+  on a paid plan, then cut into loops here.
+- **Terms:** the model's makers and Sogni's FAQ both allow normal commercial use of what it makes. No
+  recording by anyone else is in them. Machine-made music may have no copyright of its own in some
+  countries; Phex claims none here beyond what the law gives.
+
 ## Adding media
 
 Add each new file to `media/samples.js` and give it a section here with its
