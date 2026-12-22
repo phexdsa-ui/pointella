@@ -203,6 +203,7 @@ export const SHAPES = {
   turn: I('Pages', 'Turn', 'it turns by itself', [['steel', (d) => d.r(44, 22, 12, 44)], ['sky', (d) => d.a(50, 58, 36, -0.5, Math.PI + 0.2, 8)], ['amber', (d) => d.arrow(82, 38, -1.9, 16)]]),
   tour: I('Pages', 'Play all', 'one after the other', [['dot', (d) => d.p([[10, 16], [54, 50], [10, 84]])], ['amber', (d) => d.p([[52, 16], [92, 50], [52, 84]])]]),
   sound: I('Pages', 'Sound', 'voices on or off', [['soft', (d) => d.p([[8, 36], [26, 36], [48, 14], [48, 86], [26, 64], [8, 64]])], ['mint', (d) => d.a(48, 50, 20, -0.9, 0.9, 7)], ['sky', (d) => d.a(48, 50, 38, -0.9, 0.9, 7)]]),
+  music: I('Pages', 'Music', 'music on or off', [['sky', (d) => { d.l([[34, 74], [34, 20]], 8); d.l([[80, 64], [80, 12]], 8); }], ['dot', (d) => d.l([[34, 22], [80, 14]], 13)], ['rose', (d) => { d.c(24, 76, 14); d.c(70, 66, 14); }]]),
   mic: I('Pages', 'Your voice', 'the microphone', [['rose', (d) => d.rr(36, 8, 28, 50, 14)], ['steel', (d) => { d.a(50, 46, 28, 0.1, Math.PI - 0.1, 7); d.l([[50, 74], [50, 90]], 7); d.l([[32, 91], [68, 91]], 7); }]]),
   textured: I('Pages', 'Textured', 'the model with its texture', [['coral', (d) => d.c(50, 50, 40)], ['amber', (d) => d.e(42, 40, 20, 14, -0.6, 8)], ['ink', (d) => d.c(36, 32, 6)]]),
   asdots: I('Pages', 'Dots', 'drawn in dots', [['dot', (d) => { for (const x of [18, 50, 82]) for (const y of [18, 50, 82]) if ((x + y) % 64 === 36) d.c(x, y, 10); }], ['sky', (d) => { for (const x of [18, 50, 82]) for (const y of [18, 50, 82]) if ((x + y) % 64 !== 36) d.c(x, y, 9); }]]),
