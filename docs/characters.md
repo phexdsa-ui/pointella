@@ -349,6 +349,9 @@ for moving parts?", the faces move with the dot face engine's own face rig
   its words (`moodOf`). The one talking shows it strongly, the one listening
   a little; it blends in over half a second. Pressed lips (anger) press only
   in the pauses, so an angry voice still opens its mouth, and m, b, p shut the lips in every mood.
+  Phex: "talking and emotion at once is a bit ... strange". So while a sound is said the sounds lead the mouth: a mood
+  keeps its brows, eyes and head whole, but only 40% of its smile and 25% of its other lip shapes (`TALK.moodMouth`);
+  in a pause its mouth comes back over about 0.3 s, too slow to flap in the gap between two words. The shares are choices.
 - **The eyes and the head** (`LIFE`): the lids widen (surprise, fear), narrow (anger, joy) or hang
   (sadness); everyone blinks and looks aside now and then, talking or not, as often as the mood has it (fear blinks a lot and its look
   darts, anger stares); the head is held by the mood (a sad one hangs, a surprised one lifts) and
@@ -417,8 +420,10 @@ tool first, tried on Nova and Bärchen. `games/face.html` (a card on the start p
 - What it cannot do: mend the model. A smeared texture or a badly shaped lid stays.
 - Not in it: Jade (dots only), the noses (`face.json`), adding points to the lips' line.
 - Choices made while building, for Phex to confirm: Nova's points measured again (each eye its own, the lips' corners on
-  the painted line: her lids now shut over nearly all of the whites, no slit beside the open mouth), a smaller smile in joy (0.75), fear at 0.85;
+  the painted line: her lids now shut over nearly all of the whites, no slit beside the open mouth), a smaller smile in joy (0.75);
   Bärchen's brows higher (0.74), his lips shaping at 0.6 ("oo" pulled his cheeks in).
+- Nova's fear is Phex's own, set in the tool (Phex: "the fear expression is in general a bit harsh. think the applied one fits better"):
+  strength 0.42, smile -1, jaw 0.86, eyes wide 1, lips pressed 1.
 - Tests: `tests/test-face-tool.html`.
 
 ### Resource tests

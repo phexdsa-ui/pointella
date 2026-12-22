@@ -9,6 +9,6 @@ export default {
   },
   moods: {
     joy: {smile: 0.75},
-    fear: {strength: 0.85},
+    fear: {strength: 0.42, smile: -1, jawOpen: 0.86, eyeWide: 1, lipPress: 1},
   },
 };
