@@ -226,6 +226,10 @@ turns it off and on (`?voice=0` starts it off). A browser lets sound begin only
 after a touch, so a tour opened by a link shows "Tap for sound"; the first tap
 anywhere says the current line again, aloud.
 
+**A tapped name** (Phex: "when i click others they aint talking"): that character comes and says one line, the
+next in the list, then the words go. Tapped again, it says the next one. A character that opens with the page is
+quiet until it is tapped, and Sound off keeps it to the words and the mouth (choices).
+
 ### Textured
 
 Phex textured the warrior's and the mechanic's high poly on the Tripo website
