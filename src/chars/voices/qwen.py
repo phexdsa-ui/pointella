@@ -12,7 +12,7 @@ import numpy as np, soundfile as sf, torch
 from qwen_tts import Qwen3TTSModel
 
 torch.set_num_threads(os.cpu_count() or 4)
-BATCH = 12
+BATCH = 3  # 6 and 12 ran out of 16 GB with a take as the prompt
 TAKES = {  # mood: (what the take says, how)
     'neutral': ("I have flown these lanes for years. I have seen good days and bad ones, and I am still here. Keep your eyes open and stay close.", "Calm, warm and natural, with some life in it."),
     'anger': ("I told you to hold the line, and you ran. Do that again and you are done.", "Cold, barely held-back fury, through clenched teeth."),
@@ -71,3 +71,4 @@ for c in chars:
             for l, w in zip(part, ws):
                 ogg(w, sr, os.path.join(c['out'], l['file'] + '.ogg'), ENCODE); n += 1
             print(f"{n}/{total} {c['id']} {mood}", flush=True)
+            gc.collect()

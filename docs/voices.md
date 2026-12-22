@@ -20,7 +20,7 @@ one acted take a mood ("3"). The comparisons: `/mnt/project-files/voices/emotion
   character's voice; of three tries of each other mood, the one whose speaker embedding is closest
   to it is kept, so angry Ivan and calm Ivan are still Ivan.
 - **Every line in its mood's voice**: the clone model says each line from its mood's take (the
-  take's voice and manner), twelve lines at once. A line's mood is `moodOf(text)` in
+  take's voice and manner), three lines at once (more ran out of 16 GB of memory). A line's mood is `moodOf(text)` in
   `src/chars/talk.js`: given by hand for every line the cast says now (`LINE_MOODS` in
   `src/chars/voices/moods.js`, a choice made
   while building; `{n}` and `{boss}` stand for any number and name), else guessed from its words.
@@ -84,7 +84,9 @@ node src/chars/voices/visemes.mjs --model <their folder> --python v/bin/python [
 (mechanic, bright husky mezzo), Jade (green-haired man, easy baritone), Marek (navy captain,
 firm British alto), Rook (raider, smoky alto, Scottish), Spike (punk man, raspy tenor, London),
 Nyx (punk woman, sharp and sarcastic), Vesper (femme fatale, sultry contralto, French), Bärchen
-(polar-bear, booming growly bass, German).
+(polar-bear, booming growly bass, German), Delinda (rebellious psionic princess, refined mezzo with a
+defiant edge, written from Phex's story: "she is a princess and psionic. rebelic daughter of the leader of an
+elite human faction").
 
 ## Pages
 
@@ -112,14 +114,13 @@ It speaks only the lines with no file yet, from the kept takes (`--again`: all l
 said and writes `index.js`. The models (about 9 GB) download from Hugging Face on the first run;
 16 GB of memory holds one at a time, so the takes' tries come first, then the lines. ffmpeg with
 libopus encodes. On a cloud machine with 4 cores: about 25 s a take's try, 1 h for the takes of
-the whole cast and about 3 h for its lines; a new line takes seconds. `tests/test-voice.html`
+the whole cast and about 3.5 h for its lines (about 5 lines a minute); a new line takes seconds. `tests/test-voice.html`
 fails while a line or a take has no file.
 
 ## Licences
 
 Qwen3-TTS (the code, `qwen-tts` on PyPI, and the models): Apache-2.0. Nothing of it is in the
 repo or the app; the voice files and takes are its output (THIRD_PARTY_NOTICES.md).
-Until the full re-recording lands, the lines other than the talking frame's keep their first
-recordings by Kokoro-82M (Apache-2.0, the model and its voices; kokoro-onnx, MIT, ran it).
+The first recordings (PR 364) were by Kokoro-82M (Apache-2.0); none of them are left.
 visemes.mjs's model (wav2vec2-lv-60-espeak-cv-ft, Apache-2.0) and espeak-ng (GPL-3.0) run only
 on the machine that bakes; nothing of them is in the repo or the app.
