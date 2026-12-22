@@ -24,7 +24,8 @@ export const MODELS = {
     { name: 'zimage-best', id: 'z_image_bf16', steps: 25, guidance: 4, about: 'Z-Image, all its steps: slower, finer' },
     { name: 'krea', id: 'krea2_turbo_fp8_scaled', down: true, steps: 8, guidance: 1, about: 'Krea 2 Turbo' },
     { name: 'qwen', id: 'qwen_image_2512_fp8_lightning', steps: 4, guidance: 1, about: 'Qwen Image Lightning' },
-    { name: 'flux', id: 'flux3_image_klein_sd_int8_convrot', steps: 16, guidance: 1, about: 'FLUX 3 Klein' }] };
+    { name: 'flux', id: 'flux3_image_klein_sd_int8_convrot', steps: 16, guidance: 1, about: 'FLUX 3 Klein' },
+    { name: 'db-krea', id: 'dark_beast_krea2_fp8', steps: 16, guidance: 1, about: 'Dark Beast KREA 2' }] };
 /** A model by its name or its number in the list; nothing typed is the usual one, undefined when there is none like it. */
 export const findModel = (list, s) => (s ? list.find((m, i) => m.name === s.toLowerCase() || String(i + 1) === s) : list[0]);
 const listed = (list) => list.map((m, i) => `  ${i + 1}  ${m.name.padEnd(12)} ${m.about}`).join('\n');

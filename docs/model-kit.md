@@ -35,7 +35,7 @@ that the model is whole (a body, its colours) and opens it in the browser. You g
   also shown before the first question when nothing is typed (Phex: "print it at no command option before asking questions").
 - `--model <name>`: which of Sogni's picture models, `--models` lists them (Phex: "can i select the model?"); `m` at the
   question changes it on the way. Only ones that both networks have and that are not Spark-only at Sogni. From a picture: `qwen` (usual),
-  `qwen-best`, `krea`, `flux`, `db-krea` (Dark Beast KREA 2, added by Phex); from words: `zimage` (usual), `zimage-best`, `krea`, `qwen`, `flux`. The 3D step has no
+  `qwen-best`, `krea`, `flux`, `db-krea` (Dark Beast KREA 2, added by Phex); from words: `zimage` (usual), `zimage-best`, `krea`, `qwen`, `flux`, `db-krea`. The 3D step has no
   choice: only Pixal3D makes a model from one picture there. Which one is best for characters is not compared yet.
 - Always on the subscription, never Spark. When the fast network refuses (its share for the day is used up), it goes on
   with the slow one by itself.
