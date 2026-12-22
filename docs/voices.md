@@ -67,10 +67,14 @@ from the recordings, and faces that follow each line's mood.
   a mouth shapes a sound before it is heard). Shapes glide into each other; m, b, p, f and v are held whole.
 - **A new recording** of a line does not match its shapes any more (the first part of the entry is a hash of the
   file), so the loudness moves the mouth until `visemes.mjs` has run again. `tests/test-lips.html` fails until then.
+- **Mandatory** (Phex: "creating a shapes file is mandatory in our pipeline"): `render.mjs` runs `visemes.mjs`
+  itself at the end, and `tests/check-lists.mjs` (the GitHub check on every push and pull request, about half a
+  second for all files) fails on any voice file without its shapes, or with shapes from an older recording.
 - The Last Man Standing opening keeps the loudness mouth (`createVoice({ shapes: false })`): its small flat
   portraits only open and shut.
 
-After `render.mjs`, run it (only new and changed recordings are done; about 1.5 min a character from nothing on 4 cores):
+`render.mjs` runs it (only new and changed recordings are done; about 1.5 min a character from nothing on 4 cores).
+Alone, after recordings changed some other way:
 
 ```
 v/bin/pip install torch transformers phonemizer espeakng-loader numpy     # once, outside the repo
@@ -105,13 +109,14 @@ elite human faction").
 After a new or changed line, a changed mood or description:
 
 ```
-python -m venv v && v/bin/pip install torch qwen-tts soundfile        # once, outside the repo
-HF_HUB_DISABLE_XET=1 node src/chars/voices/render.mjs --python v/bin/python [--only <character>] [--again] [--new-takes]
+python -m venv v && v/bin/pip install torch qwen-tts soundfile transformers phonemizer espeakng-loader numpy   # once, outside the repo
+# once: the wav2vec2 model folder, as in "Mouth shapes"
+HF_HUB_DISABLE_XET=1 node src/chars/voices/render.mjs --python v/bin/python --model <wav2vec2 folder> [--only <character>] [--again] [--new-takes]
 ```
 
 It speaks only the lines with no file yet, from the kept takes (`--again`: all lines again;
 `--new-takes`: new takes too, after a description change), drops the files of lines no longer
-said and writes `index.js`. The models (about 9 GB) download from Hugging Face on the first run;
+said and writes `index.js`, then makes the new recordings' mouth shapes (`visemes.mjs`). The models (about 9 GB) download from Hugging Face on the first run;
 16 GB of memory holds one at a time, so the takes' tries come first, then the lines. ffmpeg with
 libopus encodes. On a cloud machine with 4 cores: about 25 s a take's try, 1 h for the takes of
 the whole cast and about 3.5 h for its lines (about 5 lines a minute); a new line takes seconds. `tests/test-voice.html`
