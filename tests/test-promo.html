@@ -145,6 +145,8 @@ try {
   section('the parade (?cut=parade)');
   {
     const ships = { a: { title: 'A (x)', set: 'terran' }, b: { title: 'B', set: 'terran' }, c: { title: 'C', set: 'alien' }, d: { title: 'D' }, e: { title: 'E' } };
+    const looks = paradeShots({ a: { title: 'A', set: 'flagship', look: 'terran' }, b: { title: 'B', set: 'flagship', look: 'alien' }, c: { title: 'C', set: 'flagship', look: 'alien' } }, { p: { title: 'P' }, q: { title: 'Q' } }).filter((x) => x.id.startsWith('fleet'));
+    check('the flagships pass one look at a time', looks.map((x) => new URL(x.url, location.href).searchParams.get('parade')).join('|') === 'a|b,c' && looks[1].captions[0][1] === 'The Alien flagship fleet', looks.map((x) => x.captions[0][1]).join());
     const cast = { p: { title: 'P', draftFace: true }, q: { title: 'Q' }, r: { title: 'R', texture: 'r.glb' }, s: { title: 'S', draftFace: true } };
     const P2 = paradeShots(ships, cast), fleets = P2.filter((x) => x.id.startsWith('fleet')), heroes = P2.filter((x) => x.id.startsWith('hero'));
     const qs = (x) => new URL(x.url, location.href).searchParams;

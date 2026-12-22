@@ -50,8 +50,8 @@ recorder and make a video clip of 20mb max". `?cut=parade` (`PARADE` in
 shots.js) is built from the lists, so a new ship or character joins by itself
 (`paradeShots()`):
 
-- One shot a fleet: the ships of `src/ships/ships.js` by their `set` (Terran,
-  alien, dice, Rim, flagships; else four at a time) fly past in a row in the story scene's
+- One shot a fleet: the ships of `src/ships/ships.js` by their `set` (Gravity, Terran,
+  alien, dice, Rim, the flagships one `look` at a time; else four at a time) fly past in a row in the story scene's
   fly-by (`?parade=<ship>,<ship>`), one behind the other, low to high, while two
   characters talk in the frames below: the next pair each fleet, textured ones
   first, and only characters whose face is measured (no `draftFace`).
