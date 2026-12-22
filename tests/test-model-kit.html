@@ -12,6 +12,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks } from './test-touch.js';
+import { askModel, askPictures, explain, isPicture, readArgs, readChoice, viewPage } from '../tools/model-kit/character.mjs';
 import { cross, dot, endsOf, frameOf, nozzleFloor, place, unit } from '../tools/model-kit/geometry.mjs';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t;
@@ -47,6 +48,21 @@ try {
     const F = frameOf(P, faces, 'front'); check('up is up, the camera\'s pitch undone (20 degrees)', straight(F, [0, 1, 0]) > 0.998 && Math.abs(F.pitch - 20) < 1.5, `${straight(F, [0, 1, 0]).toFixed(4)} pitch ${F.pitch}`);
     check('its barrels point to the front', straight(F, [0, 0, 1]) > 0.998, straight(F, [0, 0, 1]).toFixed(4));
     const R = frameOf(P, faces, 'round'); check('round: only the pitch is undone', straight(R, [0, 1, 0]) > 0.998); }
+  section('a character of your own (character.mjs)');
+  { const a = readArgs(['me.JPG', '--change', 'blue jacket', '--head', '--slow']); check('a picture with its options is read', a.input === 'me.JPG' && isPicture(a.input) && a.change === 'blue jacket' && a.head && a.slow && !a.asIs && !a.error, JSON.stringify(a));
+    const b = readArgs(['an', 'old', 'captain']); check('words without quotes are one description', b.input === 'an old captain' && !isPicture(b.input));
+    check('an unknown option and a missing value are said', /--hed/.test(readArgs(['--hed']).error) && /--change/.test(readArgs(['--change', '--head']).error));
+    const pic = new Uint8Array(3), q = askPictures({ picture: pic, change: 'blue jacket.' }); check('a picture is the reference, in the A-pose, tall, two takes', q.contextImages[0] === pic && /A-pose/.test(q.positivePrompt) && q.height > q.width && q.numberOfMedia === 2);
+    check('the change is asked for once, with one full stop', q.positivePrompt.endsWith('Change only this: blue jacket.'), q.positivePrompt.slice(-50));
+    check('the slow network has its own picture model', askPictures({ picture: pic, net: 'relaxed' }).modelId !== q.modelId);
+    const w = askPictures({ words: 'an old captain' }); check('words need no picture', !w.contextImages && w.positivePrompt.startsWith('an old captain, one single person'));
+    const h = askPictures({ picture: pic, head: true }); check('a head is a square close-up without the body\'s pose', h.width === h.height && !/A-pose/.test(h.positivePrompt));
+    check('a head gets the bigger texture', askModel(pic, true).textureSize > askModel(pic).textureSize);
+    check('no question carries its own way to pay', [q, w, h, askModel(pic)].every((x) => !('billingMode' in x) && !('tokenType' in x)));
+    check('2 picks the second, 3 of 2 and nothing ask again', readChoice(' 2 ', 2).pick === 1 && !Object.keys(readChoice('3', 2)).length && !Object.keys(readChoice('', 2)).length);
+    check('r makes new ones, words change them, q stops', readChoice('r', 2).again && readChoice('longer hair', 2).change === 'longer hair' && readChoice('q', 2).stop);
+    check('a refused key is not tried again on the slow network', !explain({ code: 4021, message: 'Api key not registered' }).slow && !explain({ code: 4028 }).slow && explain({ message: 'daily limit' }).slow);
+    check('a name with a tag in it stays text on the model\'s page', !viewPage('<b>x', 'AAAA').includes('<b>') && viewPage('x', 'AAAA').includes('base64,AAAA')); }
   section('an engine');
   { const P = []; for (let i = 0; i < 4000; i++) { const a = rnd() * 7, r = Math.sqrt(rnd()) * 0.05; P.push(0.1 + Math.cos(a) * r, 0.02 + Math.sin(a) * r, r > 0.03 ? -0.45 : -0.4); }
     check('the glow goes on the nozzle\'s floor, not on its rim', Math.abs(nozzleFloor(P, 0.1, 0.02, 0.03) + 0.402) < 0.001, nozzleFloor(P, 0.1, 0.02, 0.03));
