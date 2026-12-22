@@ -1,15 +1,6 @@
 // Your own character model from Sogni, in one go (docs/model-kit.md, "A character of your own"):
 //
-//   node character.mjs photo.jpg                        a picture becomes the character
-//   node character.mjs "an old sea captain, red coat"   words become the character
-//   node character.mjs                                  it asks
-//
-//   --change "blue jacket instead of the red one"       what should differ from the picture
-//   --head                                              only the head: a much better face for close-ups
-//   --as-is                                             the picture is ready (A-pose, plain ground): straight to 3D
-//   --model <name>                                      which picture model of Sogni's: --models lists them
-//   --slow                                              Sogni's slow network, when the day's fast share is used up
-//   --out <folder>                                      where the files go (else sogni-characters/ in your home folder)
+//   node character.mjs --help      says how to use it (HELP below)
 //
 // It makes two pictures, you pick one, and it becomes a 3D model (.glb, no skeleton) with a page to turn it around in.
 // Needs Node 22 or newer. This one file is enough: the first run fetches Sogni's own library into ~/.sogni-character.
@@ -39,18 +30,40 @@ const listed = (list) => list.map((m, i) => `  ${i + 1}  ${m.name.padEnd(12)} ${
 
 const FACE = 'Head straight and level. Neutral, relaxed face, eyes open looking straight ahead with clearly visible irises, lips slightly parted. Hair clear of the eyes and mouth, nothing in front of the mouth or chin.';
 const GROUND = 'Plain light grey background, soft even studio light, no cast shadows, no props, no text, sharp focus.';
-const BODY = `standing in an A-pose, facing the camera directly: arms straight and held out from the body at about 45 degrees, palms facing the thighs, fingers relaxed and apart, feet shoulder-width apart. ${FACE} The whole body in frame from the hair to the soles, with margin all round. ${GROUND}`;
+const BODY = `standing in an A-pose, facing the camera directly: both arms hang down, straight and relaxed, a little away from the sides, so that there is a gap between arms and body; the hands are at the height of the hips, well below the waist, palms facing the thighs, fingers relaxed and apart; the arms are not raised and do not reach forward; feet shoulder-width apart. ${FACE} The whole body in frame from the hair to the soles, with margin all round. ${GROUND}`;
 const HEAD = `close-up of the head and neck only, seen exactly from the front, the whole head with all of its hair in frame, with margin all round. ${FACE} ${GROUND}`;
 
 // "3D character" made cartoon figures: words get a photo look, unless they name a look themselves; a picture keeps its own
 const LOOK = /cartoon|anime|comic|pixar|toon|chibi|styli[sz]ed|low.?poly|clay|painted|drawn|drawing|\bstyle\b|realis/i, PHOTO = ' Photorealistic studio photograph of a real person, natural skin, realistic proportions.';
 
+/** What --help says, and what comes before the first question when nothing was typed. */
+export const HELP = `Make your own character model with Sogni.
+
+  node character.mjs photo.jpg                       from a picture (.png, .jpg, .webp)
+  node character.mjs "an old sea captain, red coat"  from a description
+  node character.mjs                                 it asks
+
+Options:
+  --change "blue jacket"  what should be different from the picture
+  --model <name>          which model makes the pictures
+  --models                list those models and stop
+  --head                  only the head: a better face for close-ups
+  --as-is                 the picture is ready (A-pose, plain ground): straight to 3D
+  --slow                  straight to Sogni's slow network, when the day's fast share is used up
+  --out <folder>          where the files go (else sogni-characters in your home folder)
+  --help                  this text
+
+When it asks which picture: its number, r = new ones, m = another model, q = stop, or type what to change.
+Look at the arms before you pick: they should hang down, a little away from the body.
+It uses your Sogni subscription only, never Spark.
+`;
+
 /** What was typed, sorted out. `error` says what is wrong with it. */
 export function readArgs(argv) {
-  const o = { input: '', change: '', out: '', head: false, asIs: false, slow: false, model: '', models: false, error: '' }, words = [];
+  const o = { input: '', change: '', out: '', head: false, asIs: false, slow: false, model: '', models: false, help: false, error: '' }, words = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--head') o.head = true; else if (a === '--as-is') o.asIs = true; else if (a === '--slow') o.slow = true; else if (a === '--models') o.models = true;
+    if (a === '--head') o.head = true; else if (a === '--as-is') o.asIs = true; else if (a === '--slow') o.slow = true; else if (a === '--models') o.models = true; else if (a === '--help' || a === '-h') o.help = true;
     else if (a === '--change' || a === '--out' || a === '--model') { if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) o.error = `${a} needs something after it`; else o[a.slice(2)] = argv[++i]; }
     else if (a.startsWith('--')) o.error = `I don't know ${a}`; else words.push(a);
   }
@@ -126,7 +139,8 @@ async function main() {
   const [fs, os, path, { createInterface }, { spawn, spawnSync }, { createRequire }, { pathToFileURL }] = await Promise.all(['fs', 'os', 'path', 'readline', 'child_process', 'module', 'url'].map((m) => import(`node:${m}`)));
   const say = (s = '') => console.log(s), stop = (s) => { throw Object.assign(new Error(s), { plain: true }); };
   if (+process.versions.node.split('.')[0] < 22) stop(`This needs Node 22 or newer, here is ${process.versions.node}: https://nodejs.org`);
-  const o = readArgs(process.argv.slice(2)); if (o.error) stop(`${o.error}. How to use it is at the top of this file.`);
+  const o = readArgs(process.argv.slice(2)); if (o.help) { say(HELP); return; }
+  if (o.error) stop(`${o.error}. All options: --help`);
 
   if (o.models) { say(`From a picture:\n${listed(MODELS.picture)}\n\nFrom words:\n${listed(MODELS.words)}\n\nUse one with --model <name>. The 3D step is always Pixal3D.`); return; }
 
@@ -142,6 +156,7 @@ async function main() {
     try { spawn(c, a, { stdio: 'ignore', detached: true }).on('error', () => {}).unref(); } catch { /* the path is printed */ }
   };
 
+  if (process.argv.length < 3) say(HELP);
   if (!o.input) o.input = (await ask('Path of a picture, or describe the character: ')).replace(/^(['"])(.*)\1$/, '$2');
   if (!o.input) stop('Without a picture or a description there is nothing to make.');
   const fromPicture = isPicture(o.input);
@@ -204,6 +219,7 @@ async function main() {
       const pics = await make(`Making two pictures (${model.name})`, (n) => askPictures({ picture: source, words: o.input, change, head: o.head, net: n, model: model.name }), 2);
       const files = pics.map((b, i) => { const f = path.join(dir, `picture-${round}-${i + 1}.png`); fs.writeFileSync(f, b); return f; });
       files.forEach((f, i) => { say(`  ${i + 1}: ${f}`); show(f); });
+      if (pics.length < 2) say('  The second one is late and was left out: r makes new ones.');
       leave(); // you may look for a long time: don't hold a connection meanwhile
       for (;;) {
         const c = readChoice(await ask(`Which one becomes the model? ${files.map((_, i) => i + 1).join(' or ')}, r = two new ones, m = another picture model, q = stop, or type what to change: `), files.length);
