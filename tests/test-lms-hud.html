@@ -122,7 +122,9 @@ try {
   section('your frame open (Phex: "the name bar looks dumb and by pressing it the other 2 disappear")');
     { const $ = (id) => d.getElementById(id), vis = (el) => !el.hidden && getComputedStyle(el).visibility !== 'hidden' && el.getBoundingClientRect().width > 0;
       if (L.galView?.isOpen) { $('cam-galaxy').click(); await wait(150); }
-      const meOpen = async () => { if ($('meRing').hidden) { await tap($('cam-me')); await wait(250); } };
+      // the discs pop in (from 60% of their size): measured on a slow computer in the middle of that, they were "too small"
+      const popped = () => until(() => $('meRing').getAnimations({ subtree: true }).every((a) => a.playState === 'finished'), 3000);
+      const meOpen = async () => { if ($('meRing').hidden) { await tap($('cam-me')); await wait(250); } await popped(); };
       await meOpen();
       await sweep(fr, 'your frame open', meOpen);
       for (const [W, H] of [[844, 390], [390, 844], [640, 360]]) {
