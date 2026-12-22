@@ -120,6 +120,8 @@ against the code, and what was closed is noted under [Solved](#solved).
   Pages workflow (`workflow_dispatch` of `pages.yml`) fixes it.
 - Dice can come to rest under the buttons on the right of the table on an upright phone, where a finger can't reach
   them (4 of 9 throws measured headless); `test-dice` throws again when that happens. The table itself still does it.
+- Dice table: while a die leans (Roll reads "Reroll 1"), New turn looks ready but a tap on it does nothing. Grey it
+  out, or let it roll everything? (found 2026-12-22)
 - `test-voice`: the lines after a tap failed once on GitHub and passed alone (2026-12-22).
 - `test-dice-ring` takes up to its whole 10 minutes on GitHub, and "as big as it goes: no two dice inside each other"
   failed there once and passed alone (2026-12-22): it could be split in two pages, too.
@@ -131,8 +133,9 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Smaller leftovers
 
-- Big files downloaded once ([resources.md](resources.md)): not yet tried on a phone (the first download,
-  staying after an update, the voice filter in Listen, Me). Then the follow-up Phex asked for ("good.
+- Big files downloaded once ([resources.md](resources.md)): the opening's download works on Phex's phone
+  (2026-12-22). Not yet tried there: replaying it in flight mode, staying after an update, the voice filter in
+  Listen, Me. Then the follow-up Phex asked for ("good.
   follow up plan"): pages and scripts through the same downloader, all or nothing, with a way back and signed.
 - Packs' catalog (Settings › Packs) is not signed; comes with that follow-up.
 - The release `res` keeps every version of every big file; GitHub's limit is 1000 files (a warning from 900).
@@ -191,6 +194,10 @@ against the code, and what was closed is noted under [Solved](#solved).
 Newest first, from 2026-12-22 on: what it was, and what closed it. Every line starts with its date
 (`tests/check-lists.mjs`): one without is still open and belongs above.
 
+- 2026-12-22: `test-dice-app` pressed New turn for ever when a die was left leaning, so "Five dice still glows on a combo" failed in the full run; it rerolls the leaning die first now, as a player would.
+- 2026-12-22: the big files (models, music, voice filter, face tracking) are downloaded once, not packed in every app and fetched again with every update (PR 405).
+- 2026-12-22: `tests.js`, `home.js`, this list and the docs index merge by keeping both sides (PR 406).
+- 2026-12-22: Herd Guard as a pack was tried on Phex's phone and works.
 - 2026-12-22: browser tests run on GitHub, the touched pages for every pull request and all of them at night; `test-lms-galaxy`, `test-fresh`, `test-dice`, `test-live-voice`, `test-dice-ring`, `test-lms-wings`, `test-catch-flick` and `test-split-app` pass there (PR 399).
 - 2026-12-22: after Save in the dice workshop the ring stayed away when the throw took longer than about 9 seconds (PR 399).
 - 2026-12-22: "Gravity" was cut off in its tab on the ships page with the phone on its side (PR 399).
