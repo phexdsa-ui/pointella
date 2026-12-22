@@ -26,7 +26,7 @@ starters. can we render them with texture and then add our dot style on top
 
 ## The page
 
-Tabs for the fleet (Terran, Alien, Dice, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
+Tabs for the fleet (Gravity, Terran, Alien, Dice, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
 Play all. The layout is the viewer page of [ui-patterns.md](ui-patterns.md): nothing can lie on anything else (Phex: "overlaps like those are a nogo"). Drag to turn, the
 wheel zooms; it turns slowly by itself. Loading shows the row of progress
 dots, as on the rigged characters page. Choices made while building: the
@@ -41,7 +41,7 @@ its weapon ahead (Phex: "moving them out and the next in. with effects playing
 while they stand?": a battle against a mark far off its nose that never fires
 back and is never drawn), and flies out the other side; then the next, round
 and round, the next one loading while this one stands. Its name is big in
-Bungee with its fleet under it (Terran, Alien, Dice, Rim, Terran flagship: the entry's `set`). Each ship comes in the next
+Bungee with its fleet under it (Gravity, Terran, Alien, Dice, Rim: the entry's `set`; a flagship's faction: its `look`). Each ship comes in the next
 team's colour (Phex: "go through colors too"). A new ship shows only once it is
 placed off to the side (it once flashed in the middle for a frame). It turns Turn on and Battle off; tapping Play all
 again, Turn, Highlights, Battle or a name stops it.
@@ -108,6 +108,12 @@ once, moved on the CPU. `?speed=<k>` runs a battle faster (the test uses 4),
 
 ## The fleet
 
+Phex's first three ships are a faction of their own, **Gravity** (`set: 'gravity'`):
+dark green curved blades with light blue rings. Phex: "the initial models i made are
+all assigned to terran? they got a different look and should be 4th faction". The name
+comes from Phex's own sheet ("curvilinear / gravitational frigate"), a choice for
+Phex to confirm. They have no mothership, dart or flagships yet.
+
 | Ship | Made from | Files |
 | --- | --- | --- |
 | Destroyer (Lances) | Phex's four pictures: front, back and two sides with the nose to the left (one mirrored for the other side); all four cut at one scale, as drawn | `models/destroyer/`: `destroyer.glb` (textured, about 300 000 faces), `destroyer-low.glb`, `views/` |
@@ -143,8 +149,8 @@ Choices made while building, for Phex to confirm: the set's name and its tab, th
 names, the weapons (hauler ward, mining ship lance, raider darts).
 
 The flagships (2026-12-22): the five that lead a fleet in Last Man Standing
-(`FLAGS` in `games/lms/rules.js`; an entry's `flag` says which), Terran look,
-made with Sogni. Phex: "and flagships we need too or?". Their shapes follow the
+(`FLAGS` in `games/lms/rules.js`; an entry's `flag` says which, its `look` whose), made
+with Sogni, in three looks. Phex: "and flagships we need too or?". Their shapes follow the
 game's own flagship hulls ([mocks/lms/flagships.jpg](mocks/lms/flagships.jpg)).
 
 | Flagship | Look | Files |
@@ -158,7 +164,20 @@ game's own flagship hulls ([mocks/lms/flagships.jpg](mocks/lms/flagships.jpg)).
 Choices made while building, for Phex to confirm: a tab of their own ("Flags": the whole word does not fit a phone on its side), and the weapon
 each fires in Battle (Shifter and Burster darts, Piercer lance, Bulwark and Jammer
 ward): in the game a flagship changes how its fleet fights and has no weapon of its own.
-Alien and dice versions wait until Phex has seen these. The game's setup and map
+
+The alien and dice ones (Phex: "do them") were made from the picture of a ship of the
+same faction, redrawn with Qwen Image Edit, so the materials match; two dice ones
+(Jammer, Burster) came out better from words alone.
+
+| Flagship | Alien (`alien-<id>`) | Dice (`dice-<id>`) |
+| --- | --- | --- |
+| Shifter (`shift`) | pearl below, plum above, a violet seam | ivory above, violet stone below, an amber seam |
+| Piercer (`pierce`) | a swordfish with a bone lance | a steel spike on a spine of cubes |
+| Bulwark (`guard`) | a dome of six-sided shell plates | rows of ivory shield plates round a D12 and its spine |
+| Jammer (`jam`) | a manta with a bowl on its back | a gold dish and mast on an ivory hull |
+| Burster (`burst`) | an amber core under thorns | a D12 core full of light, gold spikes |
+
+In the parade each look flies past on its own. The game's setup and map
 still draw their own dot hulls.
 
 ### Made with Sogni

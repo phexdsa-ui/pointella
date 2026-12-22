@@ -26,7 +26,7 @@ These are **not** covered by the MIT licence. All rights reserved by Phex:
 | The start page thumbnails | `thumbs/` |
 | The ships made from Phex's pictures (frigate, destroyer, cruiser; the Terran, alien and dice sets of 2026-12-21): their models and view pictures | `src/ships/models/<name>/` (models, views, source pictures) |
 | The Rim ships made for Pointella with Sogni (hauler, mining ship, pirate raider): their models and source pictures | `src/ships/models/hauler/`, `src/ships/models/miner/`, `src/ships/models/raider/` |
-| The flagships made for Pointella with Sogni (Shifter, Piercer, Bulwark, Jammer, Burster): their models and source pictures | `src/ships/models/flag-*/` |
+| The flagships made for Pointella with Sogni (Shifter, Piercer, Bulwark, Jammer, Burster in Terran, alien and dice looks): their models and source pictures | `src/ships/models/flag-*/`, and `alien-` and `dice-` with `shift`, `pierce`, `guard`, `jam`, `burst` |
 | The buildings made for Pointella with Sogni (station, turret, warp portal, drill, wrecked ship): their models and source pictures | `src/builds/models/` |
 | The characters made from Phex's pictures (warrior, green-haired man, mechanic, captain, raider, punk man, punk woman, femme fatale): their models, views, face lines and source pictures | `src/chars/cast/models/<name>/` |
 | The characters' gear: its models and source pictures | `src/chars/gear/models/` |
