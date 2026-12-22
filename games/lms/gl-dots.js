@@ -11,7 +11,11 @@
 //   gd.end()                           draws the frame's dots
 //   gd.count                           dots drawn the last frame; gd.lost: the context went away
 //   c.glGlow(x, y, r, [r, g, b], a)    a soft dot added on (like 'lighter'), for models drawn dot by dot (struct-art.js)
+//   gd.setShips(painter)               the 3D ships (ship-art.js shipPainter): from then on c.glShip draws them
+//   c.glShip(ship, x, y, half)         one, half its length, in its place among the dots; gd.pics: how many the last
+//                                      frame; c.glShips(): they are there
 //   c.glDot(x, y, r, [r, g, b, a])     a plain dot, for models drawn dot by dot (looks.js rocks); c.glOn(): the GPU is there
+import { ROOM } from './ship-art.js';
 
 const VS = `#version 300 es
 in vec2 corner;            // the quad, -1..1
@@ -45,6 +49,26 @@ void main() {
   if (a <= 0.0) discard;
   o = vec4(col.rgb * col.a * a, col.a * a);   // premultiplied
 }`;
+
+// The 3D ships: each frame ship-art.js draws them all on one sheet, then each square of it is laid in its ship's place.
+const PIC_VS = `#version 300 es
+in vec2 corner;
+in vec4 place;             // x, y, half its square (device px), see-through
+in vec4 cell;              // its square on the sheet
+uniform vec2 size;
+out vec2 uv; out float a;
+void main() {
+  vec2 p = place.xy + corner * place.z;
+  gl_Position = vec4(p.x / size.x * 2.0 - 1.0, 1.0 - p.y / size.y * 2.0, 0.0, 1.0);
+  uv = mix(cell.xy, cell.zw, corner * 0.5 + 0.5); a = place.w;
+}`;
+const PIC_FS = `#version 300 es
+precision highp float;
+in vec2 uv; in float a;
+uniform sampler2D sheet;
+out vec4 o;
+void main() { o = texture(sheet, uv) * a; }`;
+const PIC = 8;       // floats a ship: x, y, half, see-through, its square
 
 const STRIDE = 20;   // 4 floats + 4 bytes a dot
 const TAU = Math.PI * 2;
@@ -82,6 +106,7 @@ export function glDots(canvas) {
   gl.enableVertexAttribArray(aDot); gl.vertexAttribPointer(aDot, 4, gl.FLOAT, false, STRIDE, 0); gl.vertexAttribDivisor(aDot, 1);
   gl.enableVertexAttribArray(aCol); gl.vertexAttribPointer(aCol, 4, gl.UNSIGNED_BYTE, true, STRIDE, 16); gl.vertexAttribDivisor(aCol, 1);
   const uSize = gl.getUniformLocation(prog, 'size');
+  let pic = null, pics = [], cuts = [];   // the ships' painter and program once setShips was called; this frame's ships; [dots before it, ships before it]
 
   let buf = new ArrayBuffer(STRIDE * 8192), F = new Float32Array(buf), U = new Uint8Array(buf), n = 0, cap = 8192, bufBytes = 0;
   const grow = () => { const nb = new ArrayBuffer(buf.byteLength * 2); new Uint8Array(nb).set(U); buf = nb; F = new Float32Array(buf); U = new Uint8Array(buf); cap *= 2; };
@@ -93,26 +118,61 @@ export function glDots(canvas) {
     n++;
   };
 
-  const gd = { count: 0, lost: false, canvas };
+  const gd = { gl, count: 0, pics: 0, lost: false, canvas };
+  gd.setShips = (painter) => {
+    if (pic || gd.lost) return;
+    const p = gl.createProgram();
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, PIC_VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, PIC_FS)); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const va = gl.createVertexArray(), buffer = gl.createBuffer();
+    gl.bindVertexArray(va);
+    const at = (name) => gl.getAttribLocation(p, name), ac = at('corner');
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(ac); gl.vertexAttribPointer(ac, 2, gl.FLOAT, false, 0, 0);
+    const per = [[at('place'), 4, 0], [at('cell'), 4, 16]];
+    for (const [a] of per) { gl.enableVertexAttribArray(a); gl.vertexAttribDivisor(a, 1); }
+    pic = { p, va, buffer, per, painter, size: gl.getUniformLocation(p, 'size') };
+    gl.bindVertexArray(vao);
+  };
+  const drawDots = (from, to) => {
+    if (to <= from) return;
+    gl.useProgram(prog); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+    gl.vertexAttribPointer(aDot, 4, gl.FLOAT, false, STRIDE, from * STRIDE); gl.vertexAttribPointer(aCol, 4, gl.UNSIGNED_BYTE, true, STRIDE, from * STRIDE + 16);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from);
+  };
+  const drawPics = (from, to) => {
+    gl.useProgram(pic.p); gl.bindVertexArray(pic.va); gl.bindBuffer(gl.ARRAY_BUFFER, pic.buffer);
+    for (const [a, len, off] of pic.per) gl.vertexAttribPointer(a, len, gl.FLOAT, false, PIC * 4, from * PIC * 4 + off);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from);
+  };
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gd.lost = true; });
   let W = 0, H = 0;
   gd.begin = (w, h, dpr, clear) => {
     const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
-    W = cw; H = ch; n = 0;
+    W = cw; H = ch; n = 0; pics = []; cuts = [];
     const c = parseColour(clear) ?? [0, 0, 0, 1];
     gl.viewport(0, 0, cw, ch); gl.clearColor(c[0] / 255, c[1] / 255, c[2] / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT);
   };
   gd.end = () => {
-    gd.count = n;
-    if (!n || gd.lost) return;
+    gd.count = n; gd.pics = pics.length;
+    if ((!n && !pics.length) || gd.lost) return;
+    let sheet = null;
+    if (pics.length) { sheet = pic.painter.sheet(pics); gl.viewport(0, 0, W, H); }
     gl.useProgram(prog); gl.bindVertexArray(vao);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform2f(uSize, W, H);
     gl.bindBuffer(gl.ARRAY_BUFFER, inst);
     if (buf.byteLength !== bufBytes) { gl.bufferData(gl.ARRAY_BUFFER, buf.byteLength, gl.DYNAMIC_DRAW); bufBytes = buf.byteLength; }
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, U, 0, n * STRIDE);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+    if (n) gl.bufferSubData(gl.ARRAY_BUFFER, 0, U, 0, n * STRIDE);
+    if (!pics.length) { drawDots(0, n); return; }
+    // the ships in their place: the dots before one, then it (and those right after it), then the dots after
+    gl.bindBuffer(gl.ARRAY_BUFFER, pic.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pics.flatMap((s) => [s.x, s.y, s.half * ROOM, s.a, ...s.cell])), gl.DYNAMIC_DRAW);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sheet);
+    gl.useProgram(pic.p); gl.uniform2f(pic.size, W, H);
+    let dots = 0;
+    cuts.forEach(([d, from], i) => { drawDots(dots, d); drawPics(from, cuts[i + 1]?.[1] ?? pics.length); dots = d; });
+    drawDots(dots, n);
   };
 
   // the stand-in for a 2D context: forwards everything, keeps the path, and on fill() sends whole
@@ -171,7 +231,13 @@ export function glDots(canvas) {
     // a soft dot added on (like 'lighter'), in CSS px under the current transform: struct-art.js's models
     let gs = 1, gm = null;   // the transform's scale, worked out once per transform
     w.glOn = () => !gd.lost;
-    // a plain dot, colour [r, g, b, a] (0..255, a 0..1), in CSS px under the current transform: models drawn dot by dot (looks.js rocks)
+    w.glShips = () => !!pic && !gd.lost;
+    w.glShip = (ship, x, y, half) => {
+      if (mDirty) { m = real.getTransform(); mDirty = false; }
+      if (gm !== m) { gm = m; gs = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); }
+      if (cuts.at(-1)?.[0] !== n) cuts.push([n, pics.length]);
+      pics.push({ ...ship, x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f, half: half * gs, a: ga });
+    };
     w.glDot = (x, y, r, c) => {
       if (mDirty) { m = real.getTransform(); mDirty = false; }
       if (gm !== m) { gm = m; gs = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)); }

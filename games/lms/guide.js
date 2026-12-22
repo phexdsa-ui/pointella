@@ -20,6 +20,7 @@
 import { TYPES, TYPE_IDS, FLAGS, FLAG_IDS, BONUS_KINDS, RULES, MONSTERS, MONSTER_IDS } from './rules.js';
 import { drawMonster, drawTreasure } from './monsters.js';
 import { drawMothership, drawShipHD, drawFlagship, drawRock, drawBonus, drawItem, drawPopcorn, formation, TEAM_LOOKS, LOOK_NAMES, FLAG_COLOUR } from './looks.js';
+import { FACTIONS, loadShipArt, shipArt } from './ship-art.js';
 import { BRAND } from '../../ui/brand.js';
 import { dotIcons, iconText } from './icons.js';
 // the icon keys of the bonuses and orbs (docs/icons.md)
@@ -49,7 +50,9 @@ export const GUIDE = Object.freeze([
   { id: 'ms', name: 'Motherships', items: [
     { id: 'you', name: 'Your mothership', about: 'Keep it alive: when every mothership of a team is down, the team is out. It teleports once at the start, then recharges. Your own wears the face\'s blue glow.',
       draw: (g, w, h, t) => { g.fillStyle = 'rgba(64,140,255,0.16)'; g.beginPath(); g.arc(w / 2, h / 2, S(w, h) * 0.38, 0, 7); g.fill(); drawMothership(g, w / 2, h / 2, S(w, h) * 0.2, t, TEAM_COL[0], { look: 'bloom', hull: 1 }); } },
-    ...TEAM_LOOKS.map((look, k) => ({ id: `team-${k}`, name: `${TEAM_NAME[k]}: ${LOOK_NAMES[look]}`, about: `Team ${TEAM_NAME[k]}'s motherships, in the ${LOOK_NAMES[look]} look of the dice. The arc of dots under it is its hull: it goes red when low.`,
+    ...TEAM_LOOKS.map((look, k) => ({ id: `team-${k}`,
+      get name() { return `${TEAM_NAME[k]}: ${shipArt.ready ? FACTIONS[k].name : LOOK_NAMES[look]}`; },   // dots until the pictures are there
+      get about() { return `Team ${TEAM_NAME[k]}'s motherships, ${shipArt.ready ? `from the ${FACTIONS[k].name} fleet` : `in the ${LOOK_NAMES[look]} look of the dice`}. The arc of dots beside it is its hull: it goes red when low.`; },
       draw: (g, w, h, t) => drawMothership(g, w / 2, h / 2, S(w, h) * 0.2, t, TEAM_COL[k], { look, hull: k === 3 ? 0.25 : 0.8 - k * 0.15 }) })),
     { id: 'frost', name: 'Frost shield', about: 'The shield :shield:: no one can attack it while it is up. It drops when you attack; you can still defend and join fights.',
       draw: (g, w, h, t) => drawMothership(g, w / 2, h / 2, S(w, h) * 0.2, t, TEAM_COL[0], { look: 'bloom', hull: 1, shield: true }) },
@@ -129,6 +132,7 @@ export function createGuide({ stage, name, about, count, chips, prev, next, win 
     count.textContent = `${ii + 1} / ${grp.items.length}`;
     for (const c of chips.querySelectorAll('[data-group]')) c.classList.toggle('on', c.dataset.group === grp.id);
   }
+  loadShipArt().then((ok) => { if (ok) words(); });   // the team ships' names change with their looks
   chips.replaceChildren(...GUIDE.map((grp) => {
     const b = doc.createElement('button');
     b.className = 'pt-chip'; b.dataset.group = grp.id; b.textContent = grp.name;

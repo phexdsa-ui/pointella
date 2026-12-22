@@ -20,6 +20,7 @@ import { createPlayfield } from '../playfield.js';
 import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, MONSTERS, effectAt, effectNow, hasFlag } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
 import { glDots } from './gl-dots.js';
+import { loadShipArt, shipPainter } from './ship-art.js';
 import { drawSystem } from './stars.js';
 import { drawSelected } from './planet-card.js';
 import { drawDeposits, drawCargo } from './eco-view.js';
@@ -55,6 +56,29 @@ export function createView(canvas, g, opts = {}) {
   // opts.gl: a canvas under this one; its dots then go to the GPU (gl-dots.js), the rest stays on this 2D canvas
   const ctx2d = canvas.getContext('2d'), gd = opts.gl ? glDots(opts.gl) : null;
   const ctx = gd ? gd.wrap(ctx2d) : ctx2d;
+  // the motherships in 3D; dots until their models are there, and if this phone can't draw them
+  const ships3D = (ok) => { if (ok && gd && !gd.lost) try { gd.setShips(shipPainter(gd.gl)); } catch (e) { console.warn('ships:', e?.message ?? e); } };
+  loadShipArt().then(ships3D);
+  // where a mothership points: it turns towards the fleet it sent last and leans into the turn (Phex's clip of ships
+  // that turn; only the look, no rule)
+  const helms = new Map(), HELM = { rate: 1.6, ease: 2.2, lean: 0.35, watch: 2.5 };
+  function helmOf(p) {
+    let q = helms.get(p.id);
+    if (!q) { const a = -0.6 + (p.id % 7) * 0.35; helms.set(p.id, q = { a, to: a, v: 0, T, out: new Map(p.fleets.map((f) => [f.id, f.state === 'home' ? 0 : -9])) }); }
+    const dt = Math.min(0.1, Math.max(0, T - q.T)); q.T = T;
+    for (const f of p.fleets) {
+      if (f.state === 'home') { q.out.set(f.id, 0); continue; }
+      const at = q.out.get(f.id); if (at === 0) q.out.set(f.id, T);
+      if (at !== 0 && T - at > HELM.watch) continue;
+      // just sent: where it is to go, or (after something that moves) where it flies
+      if (Number.isFinite(f.order?.x)) q.to = Math.atan2(f.order.y - p.y, FX * (f.order.x - p.x)); else if (Math.hypot(f.hx, f.hy) > 0.1) q.to = Math.atan2(f.hy, FX * f.hx);
+    }
+    const d = Math.atan2(Math.sin(q.to - q.a), Math.cos(q.to - q.a)), want = Math.max(-HELM.rate, Math.min(HELM.rate, d * HELM.ease));
+    q.v += (want - q.v) * Math.min(1, dt * 4); q.a += q.v * dt;
+    const h = { heading: q.a + Math.sin(T * 0.4 + p.id) * 0.05, bank: q.v * HELM.lean };
+    view.shipSeen?.(p, h);   // the test listens
+    return h;
+  }
   // Rift Breach: the ground only over the band, not the square round it (two thirds of it was off the map and
   // stepped every frame anyway)
   const box = rift ? { x0: -rift.L / 2, y0: -rift.W / 2, x1: rift.L / 2, y1: rift.W / 2 } : { x0: -R, y0: -R, x1: R, y1: R };
@@ -366,7 +390,7 @@ export function createView(canvas, g, opts = {}) {
       }
       // the ghost of the mothership, more solid as it charges
       ctx.globalAlpha = 0.15 + 0.6 * k;
-      drawMothership(ctx, sx, sy, r * (0.6 + 0.4 * k), T, col, { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull });
+      drawMothership(ctx, sx, sy, r * (0.6 + 0.4 * k), T, col, { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull, ...helmOf(p) });
       ctx.globalAlpha = 1;
       if (p.id === me) {
         for (const id of t.fids) { const f = g.F(id); if (f && f.state !== 'home') dottedLine(f.x, f.y, t.x, t.y, BLUE, { step: 18, size: 1.3, a: 0.45, off: (T * 2) % 1 }); }
@@ -408,7 +432,7 @@ export function createView(canvas, g, opts = {}) {
       // glow: only your own carries the face's blue
       if (p.id === me) { ctx.fillStyle = 'rgba(64,140,255,0.16)'; ctx.beginPath(); dotPath(sx, sy, r * 2.1); ctx.fill(); }
       // a lit sphere of dots with two orbit rings, in its team's die look (looks.js)
-      drawMothership(ctx, sx, sy, r, T, col, { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull,
+      drawMothership(ctx, sx, sy, r, T, col, { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull, ...helmOf(p),
         state: !dead ? 'ok' : p.lastStand === 'spent' ? 'burn' : 'armed', shield: p.shieldOn && domeOf(p) });
       // looks out of treasures (treasure.js, deco.js; docs/lms/wings.md step 4): a halo, a pattern, sparks
       const deco = view.decoOf?.(p.id);
@@ -712,7 +736,7 @@ export function createView(canvas, g, opts = {}) {
     if (v.moved) dottedLine(v.tx, v.ty, v.x, v.y, BLUE, { step: 12, size: 1.4, a: 0.6, off: (T * 2) % 1 });
     dottedCircle(v.x, v.y, 120, BLUE, { step: 10, size: 1.8, spin: T * 2, a: 0.9 });
     ctx.globalAlpha = 0.55;
-    drawMothership(ctx, sx, sy, r * 0.8, T, teamColor(p.team), { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull });
+    drawMothership(ctx, sx, sy, r * 0.8, T, teamColor(p.team), { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull, ...helmOf(p) });
     ctx.globalAlpha = 1;
     ctx.fillStyle = C.ink; ctx.fillText(v.wait != null ? `${Math.round(v.wait)} s` : '', sx, sy - r * 2);
   }

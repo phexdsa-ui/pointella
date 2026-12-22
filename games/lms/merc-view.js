@@ -14,6 +14,7 @@
 import { MERC, MISSIONS, MISSION_NAMES, RANK_IDS, rentCost, fmtLeft } from './mercs.js';
 import { dotIcons, res } from './icons.js';
 import { drawMothership } from './looks.js';
+import { shipArt } from './ship-art.js';
 
 export const MISSION_ICON = Object.freeze({ hunt: 'target', guard: 'defend', escort: 'send', raid: 'alert', aid: 'help' });
 
@@ -62,7 +63,7 @@ export function createMercView({ before, game, me, targetFor, hint = () => {}, r
   function drawDock() {
     const G = g(), list = roster(), mine = new Set((G.merc.crews[pid()] ?? []).map((c) => c.name)), lv = wingLevel();
     if (pick.cap >= list.length) pick.cap = 0;
-    const key = JSON.stringify([list.map((c) => c.name), [...mine], pick.cap]);
+    const key = JSON.stringify([list.map((c) => c.name), [...mine], pick.cap, shipArt.ready]);
     if (key !== capsKey) {
       capsKey = key;
       $('.mc-cap').replaceChildren(...list.map((c, i) => {
