@@ -17,8 +17,8 @@ What each needs installed (outside the repo) and every option stands at its top.
 
 ## A character of your own
 
-Phex (2026-12-22): "can i have a simple to use script to generate a sogni character model myself?" One file, which also
-works copied out of the repo; it needs only Node 22 or newer.
+Phex (2026-12-22): "can i have a simple to use script to generate a sogni character model myself?" It also
+works copied out of the repo (`character.mjs`, with `join.mjs` beside it for the sharp head); it needs only Node 22 or newer.
 
 ```
 node tools/model-kit/character.mjs photo.jpg
@@ -40,20 +40,22 @@ that the model is whole (a body, its colours) and opens it in the browser. You g
   | | `default` (when nothing is said) | `high` |
   | --- | --- | --- |
   | For | the game | renders, close-ups |
-  | Picture model | `qwen` / `zimage` | `qwen-best` / `zimage-best` (a choice) |
+  | Picture model | `qwen` / `zimage` | `qwen-best` / `zimage` (a choice: `zimage-best` spread the arms too wide and left smears round the figure) |
   | Triangles | 300 000 | 700 000 |
   | Colour / normal / shadow texture | 2048 / 1024 / 512 | 4096 / 2048 / 1024 |
-  | File | about 20 MB | about 60 MB |
+  | Head | the body's own | made a second time, large, and set on |
+  | File | about 20 MB | about 125 MB |
 
   On a whole body `high` gives natural skin where `default` turned it red (same picture, 2026-12-22); the eyes stay unclear on
-  both, only `--head` makes them right. A `--model` typed beside it wins.
+  both, only a head of its own makes them right. A `--model` typed beside it wins.
 - `--model <name>`: which of Sogni's picture models, `--models` lists them (Phex: "can i select the model?"); `m` at the
   question changes it on the way. Only ones that both networks have and that are not Spark-only at Sogni. From a picture: `qwen` (usual),
   `qwen-best`, `krea`, `flux`, `db-krea` (Dark Beast KREA 2, added by Phex); from words: `zimage` (usual), `zimage-best`, `krea`, `qwen`, `flux`, `db-krea`. The 3D step has no
   choice: only Pixal3D makes a model from one picture there. Which one is best for characters is not compared yet.
 - Always on the subscription, never Spark. When the fast network refuses (its share for the day is used up), it goes on
   with the slow one by itself.
-- Sogni's content filter is off for every job (`disableNSFWFilter`, Phex's choice).
+- Sogni's content filter is off (`disableNSFWFilter`, Phex's choice), but on for all jobs of a run that makes a sharp head
+  (`--pipeline high`), and a `db-krea` body gets no sharp head (a choice made while building).
 - Jobs on the slow network sometimes hang while a new one takes a minute or two (seen 2026-12-22). So each picture is a job
   of its own, a silent job gets another beside it after 4 minutes (2 on the fast network), and with one picture in, the
   other has a minute and a half more. After 25 minutes with nothing it gives up.
@@ -64,6 +66,24 @@ that the model is whole (a body, its colours) and opens it in the browser. You g
 - What to expect: no skeleton, so it stands but does not move or talk; the back is made up from the front; chrome tends
   to turn white; small emblems smear. A character for the game's cast still goes the way in
   [characters.md](characters.md).
+
+### A sharp head on the body
+
+Phex (2026-12-22), on the blurry eyes: "you said you want to do highres head on top". `--pipeline high` does it: after you pick the
+picture it cuts the head out of it (`cropHead`), makes two close-ups with the collar from that, you pick one (`s` skips the
+head), and body and head become two models. `join.mjs` makes them one, in plain Node, in about ten seconds:
+
+1. **Lay the head on.** Size, nod and place at which it lies closest over the head the body has (`fit`).
+2. **Cut both** along a line round the neck (`neck`). In each direction it runs where the figure is narrowest between head and
+   shoulders, so under chin and beard and over the collar, and where the two are alike in place and colour.
+3. **Bend the head's edge** onto the body, so there is no step.
+
+Tried on the captain (a matching head: hardly a seam to see, clear eyes; a patch of another skin colour stays under the beard)
+and on the older surf pair, whose heads were made with other clothes: the man fits, the woman gets a strip of the other
+collar and her long braids are cut. So the head's picture has to show the same clothes, and long hair that hangs below the shoulders stays a weak spot.
+
+Heads further apart than `FITS` are not joined: you get the body with its own head and the sharp one beside it. By hand:
+`node tools/model-kit/join.mjs body.glb head.glb out.glb`, also with files from earlier runs.
 
 Choices made while building: two pictures a round, a stop to look before the 3D step, the folder.
 

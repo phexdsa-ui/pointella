@@ -3,7 +3,7 @@
 //   node character.mjs --help      says how to use it (HELP below)
 //
 // It makes two pictures, you pick one, and it becomes a 3D model (.glb, no skeleton) with a page to turn it around in.
-// Needs Node 22 or newer. This one file is enough: the first run fetches Sogni's own library into ~/.sogni-character.
+// Needs Node 22 or newer. This file and join.mjs beside it are enough: the first run fetches Sogni's own library into ~/.sogni-character.
 // The key comes from SOGNI_API_KEY, else it asks and does not save it. Everything runs on the subscription, so no
 // Spark is spent: when the subscription does not cover a job, the job fails.
 const LIB = '@sogni-ai/sogni-client', LIB_VERSION = '5.112.0', VIEWER = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js';
@@ -28,10 +28,11 @@ export const MODELS = {
     { name: 'db-krea', id: 'dark_beast_krea2_fp8', steps: 16, guidance: 1, about: 'Dark Beast KREA 2' }] };
 /** The quality settings as named sets, one name for the whole way from picture to model (`--pipeline`, here and in sogni.mjs).
  *  Another purpose is another entry. `picture`: which picture models it starts with; `model`: Pixal3D's settings, at most
- *  700 000 triangles and 4096 / 2048 / 1024 (colour, normals, shadows in the folds). */
+ *  700 000 triangles and 4096 / 2048 / 1024 (colour, normals, shadows in the folds);
+ *  `head`: the head is made a second time, large, and set on the body (join.mjs). */
 export const PIPELINES = {
   default: { about: 'our usual settings, for the game: quick, about 20 MB', picture: { picture: 'qwen', words: 'zimage' }, model: { shapeResolution: 1536, meshTargetFaces: 300000, textureSize: 2048, normalMapSize: 1024, ambientOcclusionSize: 512 } },
-  high: { about: 'everything at its best, for renders and close-ups: slower, about 60 MB', picture: { picture: 'qwen-best', words: 'zimage-best' }, model: { shapeResolution: 1536, meshTargetFaces: 700000, textureSize: 4096, normalMapSize: 2048, ambientOcclusionSize: 1024 } } };
+  high: { about: 'everything at its best and a sharp head, for renders and close-ups: slower, about 125 MB', head: true, picture: { picture: 'qwen-best', words: 'zimage' }, model: { shapeResolution: 1536, meshTargetFaces: 700000, textureSize: 4096, normalMapSize: 2048, ambientOcclusionSize: 1024 } } };
 const pipelines = () => Object.entries(PIPELINES).map(([k, p]) => `${k.padEnd(9)} ${p.about}`);
 /** A model by its name or its number in the list; nothing typed is the usual one, undefined when there is none like it. */
 export const findModel = (list, s) => (s ? list.find((m, i) => m.name === s.toLowerCase() || String(i + 1) === s) : list[0]);
@@ -43,6 +44,8 @@ const ARMS = 'arms straight and held out from the body at about 45 degrees, palm
 // Krea from words raises the arms to the camera with that; this in turn makes Z-Image put the hands on the hips (2026-12-22)
 const ARMS_DOWN = 'both arms hang down, straight and relaxed, held a little away from the sides, with a clear gap between arms and body; the hands hang beside the thighs and touch nothing, palms facing the thighs, fingers relaxed and apart; the arms are not raised, not bent and do not reach forward;';
 const BODY = (arms) => `standing in an A-pose, facing the camera directly: ${arms} feet shoulder-width apart. ${FACE} The whole body in frame from the hair to the soles, with margin all round. ${GROUND}`;
+// with its collar the head has something to be joined at
+const BUST = `close-up of the head, the neck and the tops of both shoulders with the whole collar, seen exactly from the front, the whole head with all of its hair in frame, with margin above it. ${FACE} ${GROUND}`;
 const HEAD = `close-up of the head and neck only, seen exactly from the front, the whole head with all of its hair in frame, with margin all round. ${FACE} ${GROUND}`;
 
 // "3D character" made cartoon figures: words get a photo look, unless they name a look themselves; a picture keeps its own
@@ -86,15 +89,20 @@ export function readArgs(argv) {
 export const isPicture = (s) => /\.(png|jpe?g|webp)$/i.test(s);
 
 /** The question to Sogni for the pictures. `picture`: the bytes, or null for a character from words. */
-export function askPictures({ picture, words = '', change = '', head = false, net = 'fast', model = '' }) {
+export function askPictures({ picture, words = '', change = '', head = false, bust = false, net = 'fast', model = '' }) {
   const m = findModel(picture ? MODELS.picture : MODELS.words, model);
-  const size = head ? { width: 1024, height: 1024 } : { width: 1024, height: 1536 }, pose = head ? HEAD : BODY(m.down ? ARMS_DOWN : ARMS);
+  const size = head || bust ? { width: 1024, height: 1024 } : { width: 1024, height: 1536 }, pose = bust ? BUST : head ? HEAD : BODY(m.down ? ARMS_DOWN : ARMS);
   const but = change ? ` Change only this: ${change.trim().replace(/\.$/, '')}.` : '', common = { ...size, sizePreset: 'custom', numberOfMedia: 1, modelId: (net === 'relaxed' && m.slow) || m.id, steps: m.steps, guidance: m.guidance };
   if (!picture) return { ...common, positivePrompt: `${words.trim().replace(/\.$/, '')}, one single person, ${pose}${LOOK.test(`${words} ${change}`) ? '' : PHOTO}${but}` };
   return { ...common, contextImages: [picture], positivePrompt: `The same person as in picture 1, with exactly the same face, hair, build, clothes, gear and colours and in the same style as picture 1, ${pose}${but}` };
 }
 /** The question to Sogni for the model, with the settings of a pipeline. */
 export const askModel = (picture, pipeline = 'default') => ({ modelId: 'pixal3d_int8_i23d', startingImage: picture, positivePrompt: '', numberOfMedia: 1, ...PIPELINES[pipeline].model });
+
+/** Does this run set a sharp head on the body? Not on a body made with db-krea. */
+export const sharpHead = (pipeline, model) => !!PIPELINES[pipeline].head && model !== 'db-krea';
+/** A run with a sharp head keeps Sogni's content filter on for all its jobs: a likeness this close is not for unfiltered pictures. */
+export const filtered = (question, pipeline, model) => (sharpHead(pipeline, model) ? { ...question, disableNSFWFilter: false } : question);
 
 /** The answer to "which one?": { pick }, { again, change }, { models }, { stop }, or {} when it says nothing. */
 export function readChoice(text, count) {
@@ -150,7 +158,7 @@ export const viewPage = (name, glb64) => `<!doctype html><meta charset="utf-8"><
 `;
 
 async function main() {
-  const [fs, os, path, { createInterface }, { spawn, spawnSync }, { createRequire }, { pathToFileURL }] = await Promise.all(['fs', 'os', 'path', 'readline', 'child_process', 'module', 'url'].map((m) => import(`node:${m}`)));
+  const [fs, os, path, { createInterface }, { spawn, spawnSync }, { createRequire }, { pathToFileURL }, zlib] = await Promise.all(['fs', 'os', 'path', 'readline', 'child_process', 'module', 'url', 'zlib'].map((m) => import(`node:${m}`)));
   const say = (s = '') => console.log(s), stop = (s) => { throw Object.assign(new Error(s), { plain: true }); };
   if (+process.versions.node.split('.')[0] < 22) stop(`This needs Node 22 or newer, here is ${process.versions.node}: https://nodejs.org`);
   const o = readArgs(process.argv.slice(2)); if (o.help) { say(HELP); return; }
@@ -178,7 +186,7 @@ async function main() {
   if (fromPicture && !fs.existsSync(o.input)) stop(`There is no picture at ${o.input}`);
   if (!fromPicture && fs.existsSync(o.input)) stop('The picture has to be a .png, .jpg or .webp file.');
   if (o.asIs && !fromPicture) stop('--as-is needs a picture.');
-  const list = fromPicture ? MODELS.picture : MODELS.words; let model = findModel(list, o.model || PIPELINES[o.pipeline].picture[fromPicture ? 'picture' : 'words']);
+  const list = fromPicture ? MODELS.picture : MODELS.words; const picks = PIPELINES[o.pipeline].picture; let model = findModel(list, o.model || picks[fromPicture ? 'picture' : 'words']);
   if (!model) stop(`There is no picture model "${o.model}" for this. These fit:\n${listed(list)}`);
   const source = fromPicture ? fs.readFileSync(o.input) : null;
   const name = (fromPicture ? path.parse(o.input).name : o.input).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'character';
@@ -230,28 +238,56 @@ async function main() {
   };
 
   let chosen = o.asIs ? source : null, change = o.change;
-  try {
-    for (let round = 1; !chosen; round++) {
-      const pics = await make(`Making two pictures (${model.name})`, (n) => askPictures({ picture: source, words: o.input, change, head: o.head, net: n, model: model.name }), 2);
-      const files = pics.map((b, i) => { const f = path.join(dir, `picture-${round}-${i + 1}.png`); fs.writeFileSync(f, b); return f; });
+  // two pictures, a question, and again until one is taken: its bytes, or null for stop, 'skip' for no head
+  const choose = async ({ picture, bust = false, tag = 'picture' }) => {
+    let but = bust ? '' : change, m = bust ? findModel(MODELS.picture, picks.picture) : model; const from = bust ? MODELS.picture.filter((x) => sharpHead(o.pipeline, x.name)) : list;
+    for (let round = 1; ; round++) {
+      const pics = await make(`Making two pictures${bust ? ' of the head' : ''} (${m.name})`, (n) => filtered(askPictures({ picture, words: o.input, change: but, head: o.head, bust, net: n, model: m.name }), o.pipeline, m.name), 2);
+      const files = pics.map((b, i) => { const f = path.join(dir, `${tag}-${round}-${i + 1}.png`); fs.writeFileSync(f, b); return f; });
       files.forEach((f, i) => { say(`  ${i + 1}: ${f}`); show(f); });
       if (pics.length < 2) say('  The second one is late and was left out: r makes new ones.');
       leave(); // you may look for a long time: don't hold a connection meanwhile
       for (;;) {
-        const c = readChoice(await ask(`Which one becomes the model? ${files.map((_, i) => i + 1).join(' or ')}, r = two new ones, m = another picture model, q = stop, or type what to change: `), files.length);
-        if (c.stop) { say(`The pictures stay in ${dir}`); return; }
-        if (c.pick !== undefined) { chosen = pics[c.pick]; break; }
+        const a = await ask(`Which one becomes the ${bust ? 'head' : 'model'}? ${files.map((_, i) => i + 1).join(' or ')}, r = two new ones, m = another picture model, ${bust ? 's = skip the sharp head, ' : ''}q = stop, or type what to change: `);
+        if (bust && /^(s|skip)$/i.test(a)) return 'skip';
+        const c = readChoice(a, files.length);
+        if (c.stop) { say(`The pictures stay in ${dir}`); return null; }
+        if (c.pick !== undefined) { if (!bust) model = m; return pics[c.pick]; }
         if (c.models) {
-          const m = findModel(list, await ask(`${listed(list)}\nWhich one? (Enter keeps ${model.name}) `) || model.name);
-          if (!m) say('That is not in the list.'); else if (m === model) say(`Still ${model.name}.`); else { model = m; break; }
+          const n = findModel(from, await ask(`${listed(from)}\nWhich one? (Enter keeps ${m.name}) `) || m.name);
+          if (!n) say('That is not in the list.'); else if (n === m) say(`Still ${m.name}.`); else { m = n; break; }
           continue;
         }
-        if (c.again) { if (c.change) change = [change, c.change].filter(Boolean).join('; '); break; }
+        if (c.again) { if (c.change) but = [but, c.change].filter(Boolean).join('; '); break; }
       }
     }
-    const [glb] = await make('Making the 3D model (1 to 10 minutes)', () => askModel(chosen, o.pipeline));
+  };
+  try {
+    chosen ??= await choose({ picture: source }); if (!chosen) return;
+    let face = null, kit = null;
+    if (PIPELINES[o.pipeline].head && !o.head && !sharpHead(o.pipeline, model.name)) say(`No sharp head with ${model.name}: the body keeps its own.`);
+    else if (PIPELINES[o.pipeline].head && !o.head) {
+      kit = await import('./join.mjs').catch(() => null);
+      if (!kit) say('join.mjs is not beside this file, so the body gets no sharp head.');
+      else {
+        let near = chosen; try { near = kit.cropHead(chosen, zlib); } catch { /* another kind of picture: Sogni gets the whole one */ }
+        say('Now the head, large, from the picture you chose. Take the one that looks most like it and shows the collar.');
+        face = await choose({ picture: Buffer.from(near), bust: true, tag: 'head' }); if (!face) return; if (face === 'skip') face = null;
+      }
+    }
+    const model3d = async (label, picture, file) => {
+      const [glb] = await make(`${label} (1 to 10 minutes)`, () => filtered(askModel(picture, o.pipeline), o.pipeline, model.name)); fs.writeFileSync(file, glb);
+      const c = checkModel(glb); if (!c.ok) stop(`Sogni sent a model that is broken: ${c.why}.`); return glb;
+    };
     const file = path.join(dir, `${name}${o.head ? '-head' : ''}.glb`), page = path.join(dir, 'look.html');
-    fs.writeFileSync(file, glb); const c = checkModel(glb); if (!c.ok) stop(`Sogni sent a model that is broken: ${c.why}.`);
+    let glb = await model3d('Making the 3D model', chosen, face ? path.join(dir, `${name}-body.glb`) : file);
+    if (face) {
+      let why = ''; const part = path.join(dir, `${name}-head.glb`);
+      try { const h = await model3d('Making the 3D head', face, part); say('Setting the head on the body…'); const r = kit.join(glb, h, zlib); if (r.off > kit.FITS) why = 'the two heads are too different'; else glb = Buffer.from(r.glb); } catch (e) { why = e.message; }
+      if (why) say(`The sharp head could not be set on (${why}). You get the body with its own head${fs.existsSync(part) ? ', and the sharp one beside it' : ''}.`);
+      fs.writeFileSync(file, glb);
+    }
+    const c = checkModel(glb);
     fs.writeFileSync(page, viewPage(name, glb.toString('base64'))); show(page);
     say(`\nDone. The model is whole (${c.triangles.toLocaleString('en')} triangles, ${c.pictures} pictures on it) and opens in your browser.\n  model: ${file}\n  look:  ${page}`);
   } catch (e) {
