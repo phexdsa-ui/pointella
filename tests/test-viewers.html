@@ -92,13 +92,13 @@ try {
   section('ships');
   check('it loads', await open('games/ships.html', () => W().__ships?.ship));
   await sizes('ships', boxesApart);
-  for (const set of ['alien', 'dice']) {
+  for (const [set, n] of [['alien', 4], ['dice', 4], ['rim', 3]]) {
     await tap(d().querySelector(`#sets [data-set="${set}"]`));
     const keys = [...d().querySelectorAll('#fleet .pt-key')].filter((b) => !b.hidden);
-    check(`tap ${set}: its tab is lit, only its ships are there, the first one loads`, d().querySelector(`#sets [data-set="${set}"]`).classList.contains('on') && keys.length === 4
+    check(`tap ${set}: its tab is lit, only its ships are there, the first one loads`, d().querySelector(`#sets [data-set="${set}"]`).classList.contains('on') && keys.length === n
       && keys[0].classList.contains('on') && await until(() => W().__ships.ship === keys[0].dataset.ship, 90000), `${keys.length} ${W().__ships.ship}`);
   }
-  await sizes('the dice fleet', boxesApart);
+  await sizes('the rim fleet', boxesApart);
   { // two quick taps: the last one wins, and only one ship is in the scene
     const [a, b] = ['terran', 'alien'].map((x) => d().querySelector(`#sets [data-set="${x}"]`));
     a.click(); b.click();

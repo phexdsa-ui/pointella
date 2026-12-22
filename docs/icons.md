@@ -261,6 +261,7 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `turn` | Turn | steel, sky, amber | it turns by itself |  |
 | `tour` | Play all | dot, amber | one after the other |  |
 | `sound` | Sound | soft, mint, sky | voices on or off |  |
+| `music` | Music | sky, dot, rose | music on or off |  |
 | `mic` | Your voice | rose, steel | the microphone |  |
 | `textured` | Textured | coral, amber, ink | the model with its texture |  |
 | `asdots` | Dots | dot, sky | drawn in dots |  |

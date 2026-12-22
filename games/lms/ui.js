@@ -59,6 +59,7 @@ import { isTester, unlock, forget, testerCode, createTesterTab } from './tester.
 import { createOpening } from './opening.js';
 import { createOpening3d } from './opening-3d.js';
 import { createVoice } from '../../src/chars/voice.js';
+import { createMusic, musicButton } from '../../src/audio/music.js';
 
 const q = new URLSearchParams(location.search);
 // Phex 2026-12-19 (card): "Galaxy on for chill": the chill link (?chill) opens the galaxy, online with everyone
@@ -1568,6 +1569,7 @@ function loop(now) {
     if (g.over && !ended) { ended = true; running = false; closeMenu(); showEnd(); }
   }
   chat.read();   // before view.frame, which empties the events
+  music.play(trackNow(now / 1000), { duck: !!opening?.isOn });
   opening?.frame(dt);   // the chill opening scene: its camera before the map is drawn, its staged parts over it
   // while the galaxy covers the map, the game goes on but nothing of it is drawn: two full-screen canvases
   // drawn every frame were too much for the phone (Phex's recording of the galaxy); the minimap is hidden there
@@ -1596,6 +1598,23 @@ function loop(now) {
   fps?.frame(now);
   requestAnimationFrame(loop);
 }
+
+// ---------- music (docs/music.md; Phex: "chill2 rift 1", "boss 2, fight 1") ----------
+// Chill and Rift Breach have a loop each, a monster fight of yours in Chill the boss loop; Battle has none yet. The
+// switch is in the menu's foot. A test page is silent without ?music; ?music=0 and the promo's held clock are too.
+const music = createMusic({ base: '../', allowed: (TEST ? q.has('music') : true) && q.get('music') !== '0' && !window.__clock });
+const BOSS_STAYS = 8;   // seconds the boss loop goes on after the last of your fleets left the fight (choice: no flicker)
+let bossAt = -Infinity;
+function trackNow(s) {
+  if (!running) return null;
+  if (g.mode === 'rift') return 'rift';
+  if (g.mode !== 'chill') { bossAt = -Infinity; return null; }
+  if (g.P(ME)?.fleets.some((f) => f.state === 'monster' && f.ships > 0 && g.M(f.mon)?.alive)) bossAt = s;
+  return s - bossAt < BOSS_STAYS ? 'boss' : 'chill';
+}
+for (const id of ['music', 'musicMenu']) musicButton($(id), music);
+addEventListener('pointerdown', () => music.unlock(), true);
+addEventListener('click', () => music.unlock(), true);   // some browsers let sound start only from the end of a touch
 
 // the menu (? on the avatar) over a running game, which goes on behind it (Phex: "a back to
 // menu button? (the game continues)"). Setup is over by then; online, the
@@ -2137,7 +2156,7 @@ showTester();
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { aerieView, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get looks() { return looks; }, get miniGame() { return miniGame; },
+  window.__lms = { music, aerieView, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get looks() { return looks; }, get miniGame() { return miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },
