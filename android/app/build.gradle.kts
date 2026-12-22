@@ -19,6 +19,10 @@ val copyWeb by tasks.registering(Sync::class) {
         // packs/list.js, so the floater did not load: Phex 2026-12-13; the
         // workflow's "Check the app's pages" step now catches a missing file.)
         exclude("**/.gitkeep", "android/**", "docs/**", ".github/**", "node_modules/**", "packs/*/**/*")
+        // The 3D models (characters, ships, buildings, gear: over 200 MB) are for the site's pages and Last Man
+        // Standing's own app; no page this app opens loads one. tests/check-lists.mjs holds both to that: a page
+        // of the app that needs a model takes its folder out of here.
+        exclude("src/**/models/**")
     }
     from(rootProject.file("mediapipe/package")) {
         include("vision_bundle.mjs", "wasm/vision_wasm_internal.*")

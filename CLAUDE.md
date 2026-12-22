@@ -136,7 +136,7 @@ raises `RULES_VERSION` (a changed message: the second number in `sync.js`).
   folder: `src/` (face engine), `ui/` (shared controls), `games/`, `packs/`,
   `ig/`, `tests/`.
 - The APK build copies every `**/*.js` and `**/*.html`, so a new folder
-  needs no build change. Moving a file the app uses: also update the include
+  needs no build change; the 3D models (`src/**/models/`) stay out of the Pointella app. Moving a file the app uses: also update the include
   list in `android/app/build.gradle.kts` and the paths trigger in
   `.github/workflows/android-overlay.yml`. A new import in `games/dice.html`
   must be added to the dice apps' include list (`android/dice/`);
@@ -178,4 +178,7 @@ true, in the same pull request:
 - **Something left open** (not tried on a phone, waiting on Phex, a flaky
   check, a known bug): add it to `docs/gaps.md`; remove the line in the
   pull request that closes it.
+- **Release notes** ([docs/release-notes.md](docs/release-notes.md)) and the Solved
+  part of `docs/gaps.md` are written in one go before a release (Phex's
+  documentation agent); other pull requests leave them alone.
 - Say in the pull request which docs changed, or why none needed to.
