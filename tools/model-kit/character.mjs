@@ -7,6 +7,7 @@
 //   --change "blue jacket instead of the red one"       what should differ from the picture
 //   --head                                              only the head: a much better face for close-ups
 //   --as-is                                             the picture is ready (A-pose, plain ground): straight to 3D
+//   --model <name>                                      which picture model of Sogni's: --models lists them
 //   --slow                                              Sogni's slow network, when the day's fast share is used up
 //   --out <folder>                                      where the files go (else sogni-characters/ in your home folder)
 //
@@ -15,7 +16,24 @@
 // The key comes from SOGNI_API_KEY, else it asks and does not save it. Everything runs on the subscription, so no
 // Spark is spent: when the subscription does not cover a job, the job fails.
 const LIB = '@sogni-ai/sogni-client', LIB_VERSION = '5.112.0', VIEWER = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js';
-const NETS = { fast: { edit: 'qwen_image_edit_2511_fp8_lightning', wait: 10 }, relaxed: { edit: 'qwen_image_edit_2511_lightning_8bit', wait: 25 } }; // minutes before a job counts as stuck
+const WAIT = { fast: 10, relaxed: 25 }; // minutes before a job counts as stuck
+/** Sogni's picture models that fit, the first is the usual one: only ones that both networks have and that need no paid
+ *  Spark. `slow`: its own id on the slow network. The 3D step has no choice: Sogni makes models from one picture with Pixal3D only. */
+export const MODELS = {
+  picture: [
+    { name: 'qwen', id: 'qwen_image_edit_2511_fp8_lightning', slow: 'qwen_image_edit_2511_lightning_8bit', steps: 4, guidance: 1, about: 'Qwen Image Edit Lightning, quick (the usual one)' },
+    { name: 'qwen-best', id: 'qwen_image_edit_2511_fp8', steps: 20, guidance: 4, about: 'Qwen Image Edit, all its steps: slower, finer' },
+    { name: 'krea', id: 'krea2_identity_edit_v2', steps: 8, guidance: 1, about: 'Krea 2 Identity Edit: made to keep a person while the pose changes' },
+    { name: 'flux', id: 'flux3_image_klein_sd_int8_convrot', steps: 16, guidance: 1, about: 'FLUX 3 Klein' }],
+  words: [
+    { name: 'zimage', id: 'z_image_turbo_bf16', steps: 8, guidance: 1, about: 'Z-Image Turbo, quick (the usual one)' },
+    { name: 'zimage-best', id: 'z_image_bf16', steps: 25, guidance: 4, about: 'Z-Image, all its steps: slower, finer' },
+    { name: 'krea', id: 'krea2_turbo_fp8_scaled', steps: 8, guidance: 1, about: 'Krea 2 Turbo' },
+    { name: 'qwen', id: 'qwen_image_2512_fp8_lightning', steps: 4, guidance: 1, about: 'Qwen Image Lightning' },
+    { name: 'flux', id: 'flux3_image_klein_sd_int8_convrot', steps: 16, guidance: 1, about: 'FLUX 3 Klein' }] };
+/** A model by its name or its number in the list; nothing typed is the usual one, undefined when there is none like it. */
+export const findModel = (list, s) => (s ? list.find((m, i) => m.name === s.toLowerCase() || String(i + 1) === s) : list[0]);
+const listed = (list) => list.map((m, i) => `  ${i + 1}  ${m.name.padEnd(12)} ${m.about}`).join('\n');
 
 const FACE = 'Head straight and level. Neutral, relaxed face, eyes open looking straight ahead with clearly visible irises, lips slightly parted. Hair clear of the eyes and mouth, nothing in front of the mouth or chin.';
 const GROUND = 'Plain light grey background, soft even studio light, no cast shadows, no props, no text, sharp focus.';
@@ -27,11 +45,11 @@ const LOOK = /cartoon|anime|comic|pixar|toon|chibi|styli[sz]ed|low.?poly|clay|pa
 
 /** What was typed, sorted out. `error` says what is wrong with it. */
 export function readArgs(argv) {
-  const o = { input: '', change: '', out: '', head: false, asIs: false, slow: false, error: '' }, words = [];
+  const o = { input: '', change: '', out: '', head: false, asIs: false, slow: false, model: '', models: false, error: '' }, words = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--head') o.head = true; else if (a === '--as-is') o.asIs = true; else if (a === '--slow') o.slow = true;
-    else if (a === '--change' || a === '--out') { if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) o.error = `${a} needs something after it`; else o[a.slice(2)] = argv[++i]; }
+    if (a === '--head') o.head = true; else if (a === '--as-is') o.asIs = true; else if (a === '--slow') o.slow = true; else if (a === '--models') o.models = true;
+    else if (a === '--change' || a === '--out' || a === '--model') { if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) o.error = `${a} needs something after it`; else o[a.slice(2)] = argv[++i]; }
     else if (a.startsWith('--')) o.error = `I don't know ${a}`; else words.push(a);
   }
   o.input = words.join(' ').trim(); return o;
@@ -39,19 +57,20 @@ export function readArgs(argv) {
 export const isPicture = (s) => /\.(png|jpe?g|webp)$/i.test(s);
 
 /** The question to Sogni for the pictures. `picture`: the bytes, or null for a character from words. */
-export function askPictures({ picture, words = '', change = '', head = false, net = 'fast' }) {
+export function askPictures({ picture, words = '', change = '', head = false, net = 'fast', model = '' }) {
+  const m = findModel(picture ? MODELS.picture : MODELS.words, model);
   const size = head ? { width: 1024, height: 1024 } : { width: 1024, height: 1536 }, pose = head ? HEAD : BODY;
-  const but = change ? ` Change only this: ${change.trim().replace(/\.$/, '')}.` : '', common = { ...size, sizePreset: 'custom', guidance: 1, numberOfMedia: 2 };
-  if (!picture) return { ...common, modelId: 'z_image_turbo_bf16', steps: 8, positivePrompt: `${words.trim().replace(/\.$/, '')}, one single person, ${pose}${LOOK.test(`${words} ${change}`) ? '' : PHOTO}${but}` };
-  return { ...common, modelId: NETS[net].edit, steps: 4, contextImages: [picture], positivePrompt: `The same person as in picture 1, with exactly the same face, hair, build, clothes, gear and colours and in the same style as picture 1, ${pose}${but}` };
+  const but = change ? ` Change only this: ${change.trim().replace(/\.$/, '')}.` : '', common = { ...size, sizePreset: 'custom', numberOfMedia: 2, modelId: (net === 'relaxed' && m.slow) || m.id, steps: m.steps, guidance: m.guidance };
+  if (!picture) return { ...common, positivePrompt: `${words.trim().replace(/\.$/, '')}, one single person, ${pose}${LOOK.test(`${words} ${change}`) ? '' : PHOTO}${but}` };
+  return { ...common, contextImages: [picture], positivePrompt: `The same person as in picture 1, with exactly the same face, hair, build, clothes, gear and colours and in the same style as picture 1, ${pose}${but}` };
 }
 /** The question to Sogni for the model. A head gets the largest texture: its face is what it is for. */
 export const askModel = (picture, head = false) => ({ modelId: 'pixal3d_int8_i23d', startingImage: picture, positivePrompt: '', numberOfMedia: 1, shapeResolution: 1536, meshTargetFaces: 300000, textureSize: head ? 4096 : 2048, normalMapSize: 1024, ambientOcclusionSize: 512 });
 
-/** The answer to "which one?": { pick }, { again, change }, { stop }, or {} when it says nothing. */
+/** The answer to "which one?": { pick }, { again, change }, { models }, { stop }, or {} when it says nothing. */
 export function readChoice(text, count) {
   const s = text.trim(), n = Number(s);
-  if (!s) return {}; if (/^(q|quit|stop)$/i.test(s)) return { stop: true }; if (/^(r|again)$/i.test(s)) return { again: true, change: '' };
+  if (!s) return {}; if (/^(q|quit|stop)$/i.test(s)) return { stop: true }; if (/^(m|model)$/i.test(s)) return { models: true }; if (/^(r|again)$/i.test(s)) return { again: true, change: '' };
   if (/^\d+$/.test(s)) return n >= 1 && n <= count ? { pick: n - 1 } : {};
   return { again: true, change: s };
 }
@@ -66,6 +85,16 @@ export function explain(e) {
   if (/fair.?use/i.test(m)) return { text: 'today\'s share of the fast network is used up.', slow: true }; // Sogni's own words offer to pay with Spark here
   return { text: m, slow: true };
 }
+/** Is it a whole .glb with a body and its colours in it? { ok, why, triangles, pictures } */
+export function checkModel(bytes) {
+  const no = (why) => ({ ok: false, why, triangles: 0, pictures: 0 }), v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.byteLength < 20 || v.getUint32(0, true) !== 0x46546c67) return no('it is not a .glb file');
+  if (v.getUint32(8, true) !== bytes.byteLength) return no('a part of it is missing');
+  let g; try { g = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + v.getUint32(12, true)))); } catch { return no('its contents cannot be read'); }
+  const triangles = (g.meshes ?? []).flatMap((m) => m.primitives).reduce((n, p) => n + (g.accessors?.[p.indices ?? p.attributes.POSITION]?.count ?? 0) / 3, 0), pictures = g.images?.length ?? 0;
+  if (!triangles) return no('there is no body in it'); if (!pictures) return no('it has no colours');
+  return { ok: true, why: '', triangles: Math.round(triangles), pictures };
+}
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 /** A page with the model inside it: opens with a double click, turns with a drag. */
 export const viewPage = (name, glb64) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(name)}</title>
@@ -79,6 +108,8 @@ async function main() {
   const say = (s = '') => console.log(s), stop = (s) => { throw Object.assign(new Error(s), { plain: true }); };
   if (+process.versions.node.split('.')[0] < 22) stop(`This needs Node 22 or newer, here is ${process.versions.node}: https://nodejs.org`);
   const o = readArgs(process.argv.slice(2)); if (o.error) stop(`${o.error}. How to use it is at the top of this file.`);
+
+  if (o.models) { say(`From a picture:\n${listed(MODELS.picture)}\n\nFrom words:\n${listed(MODELS.words)}\n\nUse one with --model <name>. The 3D step is always Pixal3D.`); return; }
 
   // one reader for all questions; `hidden` shows nothing of what is typed
   const ask = (q, hidden = false) => new Promise((done, fail) => {
@@ -98,6 +129,8 @@ async function main() {
   if (fromPicture && !fs.existsSync(o.input)) stop(`There is no picture at ${o.input}`);
   if (!fromPicture && fs.existsSync(o.input)) stop('The picture has to be a .png, .jpg or .webp file.');
   if (o.asIs && !fromPicture) stop('--as-is needs a picture.');
+  const list = fromPicture ? MODELS.picture : MODELS.words; let model = findModel(list, o.model);
+  if (!model) stop(`There is no picture model "${o.model}" for this. These fit:\n${listed(list)}`);
   const source = fromPicture ? fs.readFileSync(o.input) : null;
   const name = (fromPicture ? path.parse(o.input).name : o.input).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'character';
   const key = process.env.SOGNI_API_KEY || await ask('Your Sogni API key (it stays hidden and is not saved): ', true);
@@ -123,7 +156,7 @@ async function main() {
     const tick = setInterval(() => process.stdout.isTTY && process.stdout.write(`\r${label}… ${secs()} s `), 1000); let late, good = false;
     if (!process.stdout.isTTY) say(`${label}…`);
     try {
-      const tooLong = new Promise((_, no) => { late = setTimeout(() => { project.cancel().catch(() => {}); no(new Error(`no answer after ${NETS[net].wait} minutes, the job was stuck`)); }, NETS[net].wait * 6e4); });
+      const tooLong = new Promise((_, no) => { late = setTimeout(() => { project.cancel().catch(() => {}); no(new Error(`no answer after ${WAIT[net]} minutes, the job was stuck`)); }, WAIT[net] * 6e4); });
       const urls = (await Promise.race([project.waitForCompletion(), tooLong, dropped])).filter(Boolean);
       if (!urls.length) throw new Error('nothing came back (Sogni\'s content filter may have held it back)');
       const files = await Promise.all(urls.map(async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`the download failed (${r.status})`); return Buffer.from(await r.arrayBuffer()); })); good = true; return files;
@@ -140,21 +173,27 @@ async function main() {
   let chosen = o.asIs ? source : null, change = o.change;
   try {
     for (let round = 1; !chosen; round++) {
-      const pics = await make('Making two pictures', (n) => askPictures({ picture: source, words: o.input, change, head: o.head, net: n }));
+      const pics = await make(`Making two pictures (${model.name})`, (n) => askPictures({ picture: source, words: o.input, change, head: o.head, net: n, model: model.name }));
       const files = pics.map((b, i) => { const f = path.join(dir, `picture-${round}-${i + 1}.png`); fs.writeFileSync(f, b); return f; });
       files.forEach((f, i) => { say(`  ${i + 1}: ${f}`); show(f); });
       leave(); // you may look for a long time: don't hold a connection meanwhile
       for (;;) {
-        const c = readChoice(await ask(`Which one becomes the model? ${files.map((_, i) => i + 1).join(' or ')}, r = two new ones, q = stop, or type what to change: `), files.length);
+        const c = readChoice(await ask(`Which one becomes the model? ${files.map((_, i) => i + 1).join(' or ')}, r = two new ones, m = another picture model, q = stop, or type what to change: `), files.length);
         if (c.stop) { say(`The pictures stay in ${dir}`); return; }
         if (c.pick !== undefined) { chosen = pics[c.pick]; break; }
+        if (c.models) {
+          const m = findModel(list, await ask(`${listed(list)}\nWhich one? (Enter keeps ${model.name}) `) || model.name);
+          if (!m) say('That is not in the list.'); else if (m === model) say(`Still ${model.name}.`); else { model = m; break; }
+          continue;
+        }
         if (c.again) { if (c.change) change = [change, c.change].filter(Boolean).join('; '); break; }
       }
     }
     const [glb] = await make('Making the 3D model (1 to 10 minutes)', () => askModel(chosen, o.head));
-    const model = path.join(dir, `${name}${o.head ? '-head' : ''}.glb`), page = path.join(dir, 'look.html');
-    fs.writeFileSync(model, glb); fs.writeFileSync(page, viewPage(name, glb.toString('base64'))); show(page);
-    say(`\nDone.\n  model: ${model}\n  look:  ${page}`);
+    const file = path.join(dir, `${name}${o.head ? '-head' : ''}.glb`), page = path.join(dir, 'look.html');
+    fs.writeFileSync(file, glb); const c = checkModel(glb); if (!c.ok) stop(`Sogni sent a model that is broken: ${c.why}.`);
+    fs.writeFileSync(page, viewPage(name, glb.toString('base64'))); show(page);
+    say(`\nDone. The model is whole (${c.triangles.toLocaleString('en')} triangles, ${c.pictures} pictures on it) and opens in your browser.\n  model: ${file}\n  look:  ${page}`);
   } catch (e) {
     if (e.plain && chosen) { const f = path.join(dir, 'chosen.png'); fs.writeFileSync(f, chosen); e.message += `\nThe picture is kept. To try only the model again:\n  node character.mjs --as-is${o.head ? ' --head' : ''} "${f}"`; }
     throw e;

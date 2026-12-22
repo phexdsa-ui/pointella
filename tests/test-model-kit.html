@@ -12,7 +12,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks } from './test-touch.js';
-import { askModel, askPictures, explain, isPicture, readArgs, readChoice, viewPage } from '../tools/model-kit/character.mjs';
+import { askModel, askPictures, checkModel, explain, findModel, isPicture, MODELS, readArgs, readChoice, viewPage } from '../tools/model-kit/character.mjs';
 import { cross, dot, endsOf, frameOf, nozzleFloor, place, unit } from '../tools/model-kit/geometry.mjs';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t;
@@ -64,6 +64,14 @@ try {
     check('a refused key is not tried again on the slow network', !explain({ code: 4021, message: 'Api key not registered' }).slow && !explain({ code: 4028 }).slow && explain({ message: 'daily limit' }).slow);
     { const f = explain({ message: "You've used up your plan's daily fair-use capacity. Keep Fast rendering with Premium Spark." }); check('the fast share used up: plain words, no offer to pay, on to the slow network', f.slow && /used up/.test(f.text) && !/spark/i.test(f.text), f.text); }
     check('words give a real person, not a cartoon, unless they ask for one', /Photoreal/.test(w.positivePrompt) && !/3D/.test(w.positivePrompt) && !/Photoreal/.test(askPictures({ words: 'a cartoon captain' }).positivePrompt) && /same style as picture 1/.test(q.positivePrompt) && !/Photoreal/.test(q.positivePrompt));
+    { const all = ['picture', 'words'].flatMap((k) => MODELS[k].map((m) => [m, askPictures({ picture: k === 'picture' ? pic : null, words: 'x', model: m.name })]));
+      check('every picture model can be asked for by its name, with its own steps', all.every(([m, a]) => a.modelId === m.id && a.steps === m.steps && a.guidance === m.guidance) && MODELS.picture.every((m) => findModel(MODELS.picture, m.name) === m));
+      check('or by its number; nothing typed is the usual one, a wrong one is refused', findModel(MODELS.words, '3') === MODELS.words[2] && findModel(MODELS.words, '') === MODELS.words[0] && !findModel(MODELS.words, 'nope') && !findModel(MODELS.words, '9'));
+      check('--model, --models and m are read', readArgs(['a.png', '--model', 'krea']).model === 'krea' && readArgs(['--models']).models && readChoice('m', 2).models && !readChoice('m', 2).again); }
+    { const glb = (g) => { const j = new TextEncoder().encode(JSON.stringify(g)), b = new Uint8Array(20 + j.length), v = new DataView(b.buffer); v.setUint32(0, 0x46546c67, true); v.setUint32(8, b.length, true); v.setUint32(12, j.length, true); b.set(j, 20); return b; };
+      const good = { meshes: [{ primitives: [{ indices: 0, attributes: {} }] }], accessors: [{ count: 30 }], images: [{}] }, c = checkModel(glb(good));
+      check('a whole model is said to be whole', c.ok && c.triangles === 10 && c.pictures === 1, JSON.stringify(c));
+      check('a cut off, a foreign, an empty and a colourless file are not', [glb(good).subarray(0, 60), new Uint8Array(50), glb({}), glb({ ...good, images: [] })].every((b) => !checkModel(b).ok && checkModel(b).why)); }
     check('a name with a tag in it stays text on the model\'s page', !viewPage('<b>x', 'AAAA').includes('<b>') && viewPage('x', 'AAAA').includes('base64,AAAA')); }
   section('an engine');
   { const P = []; for (let i = 0; i < 4000; i++) { const a = rnd() * 7, r = Math.sqrt(rnd()) * 0.05; P.push(0.1 + Math.cos(a) * r, 0.02 + Math.sin(a) * r, r > 0.03 ? -0.45 : -0.4); }

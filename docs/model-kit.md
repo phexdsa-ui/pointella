@@ -26,11 +26,16 @@ node tools/model-kit/character.mjs "an old sea captain with a grey beard, long r
 ```
 
 It asks for the Sogni key (hidden, not saved; or `SOGNI_API_KEY`), makes two A-pose pictures and opens them. `1` or `2`
-makes the model from that one, `r` makes two new ones, any other words are what to change, `q` stops. Then come the
+makes the model from that one, `r` makes two new ones, `m` changes the picture model, any other words are what to change, `q` stops. Then it checks
+that the model is whole (a body, its colours) and opens it in the browser. You get the
 `.glb` and `look.html`, a page to turn it around in (it needs the internet for its viewer), in `~/sogni-characters/`.
 
 - `--change "…"`: what should differ from the picture. `--head`: only the head, with a far better face than on a whole
   body. `--as-is`: the picture is ready, straight to 3D. `--slow`, `--out <folder>`: at the file's top.
+- `--model <name>`: which of Sogni's picture models, `--models` lists them (Phex: "can i select the model?"); `m` at the
+  question changes it on the way. Only ones that both networks have and that are not Spark-only at Sogni. From a picture: `qwen` (usual),
+  `qwen-best`, `krea`, `flux`; from words: `zimage` (usual), `zimage-best`, `krea`, `qwen`, `flux`. The 3D step has no
+  choice: only Pixal3D makes a model from one picture there. Which one is best for characters is not compared yet.
 - Always on the subscription, never Spark. When the fast network refuses (its share for the day is used up), it goes on
   with the slow one by itself.
 - Words give a realistic person; name a look ("cartoon", "anime style") for another. A picture keeps its own style.
