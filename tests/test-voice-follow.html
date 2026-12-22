@@ -41,7 +41,9 @@ const rate = SPLIT.rate;
 
 // The app's split, faked: the "network" hears everything as voice, at once.
 function fakeApp({ slow = false } = {}) {
+  let busy = false;
   const app = {
+    busy(on) { busy = on; }, // takes no more for now, as the real one does while a few pieces wait
     starts: 0, closes: 0, jobs: [], job: null,
     splitStart() {
       app.job = { pushed: [], length: 0, done: false, id: ++app.starts };
@@ -58,7 +60,7 @@ function fakeApp({ slow = false } = {}) {
     splitEnd() { app.job.done = true; app.job.length = app.job.pushed.length; },
     splitState() {
       const j = app.job;
-      return JSON.stringify(j ? { queued: 0, pushed: j.pushed.length, length: j.length, done: j.done, error: '' }
+      return JSON.stringify(j ? { queued: busy ? 9 : 0, pushed: j.pushed.length, length: j.length, done: j.done, error: '' }
         : { queued: 0, pushed: 0, length: 0, done: false, error: 'no split' });
     },
     splitRead(from, n) {
@@ -110,8 +112,10 @@ try {
 
   section('a seek far away starts again there');
   const startsBefore = app.starts;
+  app.busy(true); // or a look between the jump and its 'seeked' sends all of it up to the new spot, and nothing starts again
   song.currentTime = Math.min(40, song.duration - 10);
   await until(() => app.starts > startsBefore, 3000);
+  app.busy(false);
   check('a new split in the app', app.starts === startsBefore + 1, `${app.starts}`);
   const spot = Math.floor(song.currentTime * rate);
   check('... from just before the new spot (a quarter second, for lip sync\'s window)', f.ready().from <= spot - 2048 && f.ready().from >= spot - rate / 2, JSON.stringify({ ...f.ready(), spot }));
