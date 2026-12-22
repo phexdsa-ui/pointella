@@ -1,0 +1,116 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: Face tool test</title>
+<!--
+  The Face tool (games/face.html, docs/characters.md "The Face tool") and the settings file it writes for a character
+  (src/chars/cast/models/<id>/face.js, src/chars/face-tune.js). Checks: every character's file holds together and comes
+  back the same through the tool; a mood's strength, its own parts, the jaw and the lips reach the talking face; the
+  page with simulated touches: a drag on a lip corner, a lid and the chin, Mirror, the shapes to try, sliders, Undo,
+  Reset, Talk, Copy and Save, changes kept on the device. Needs three.js from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 720px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="Face tool"></iframe>
+<script type="module">
+import { createChecks, tap, drag, until, wait, frameErrors, keepStorage } from './test-touch.js';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+import { moodParams, tidyTune, tuneText, marksProblems, MOODS } from '../src/chars/face-tune.js';
+import { createTalker } from '../src/chars/talk.js';
+import { PRESETS } from '../src/plugins/presets.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+const frame = document.getElementById('stage'), s = () => frame.contentWindow.__face, d = () => frame.contentDocument, $ = (id) => d().getElementById(id);
+const near = (a, b, e = 0.004) => Math.abs(a - b) <= e, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const load = async (text) => { const u = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); try { return (await import(u)).default; } finally { URL.revokeObjectURL(u); } };
+
+try {
+  section('the settings files');
+  for (const [id, R] of Object.entries(RIGGED)) if (R.texture) {
+    const M = R.tune?.marks, back = R.tune && await load(tuneText(R.title, R.tune));
+    check(`${R.title}: a face file, its points fit together, written again it is the same`, !!M && R.texFace === M && marksProblems({ seamLine: [[-1, M.seam], [1, M.seam]], ...M }).length === 0 && same(back, tidyTune(R.tune)), JSON.stringify(back));
+  }
+  const good = { seamLine: [[-0.1, -0.1], [0.1, -0.1]], chin: -0.3, eye: 0.27, brow: 0.38, eyes: [[0.1, 0.25, 0.28, 0.28, 0.3, 0.24]] };
+  check('points that cannot be a face are named', !marksProblems(good).length && marksProblems({ ...good, chin: 0 }).length && marksProblems({ ...good, brow: 0.2 }).length && marksProblems({ ...good, seamLine: [[0.1, -0.1], [-0.1, -0.1]] }).length && marksProblems({ ...good, eyes: [[0.1, 0.25, 0.28, 0.28, 0.24, 0.3]] }).length);
+  check('what is as for everyone stays out of the file', same(tidyTune({ marks: good, moods: { joy: { strength: 1, smile: PRESETS.joy.params.smile }, fear: { strength: 0.8 } }, talk: { jaw: 1, lips: 0.6 } }), { marks: good, moods: { fear: { strength: 0.8 } }, talk: { lips: 0.6 } }));
+
+  section('the talking face follows them');
+  const talk = (o, n = 90) => { const k = createTalker(); let p; for (let i = 0; i < n; i++) p = { ...k.update(1 / 60, { talking: true, text: 'aaaa', at: 1, ...o }) }; return p; };
+  check('no settings: the preset itself', MOODS.every((m) => moodParams(m) === (PRESETS[m].params)));
+  const j = talk({ mood: 'joy' }).smile, half = talk({ mood: 'joy', tune: { moods: { joy: { strength: 0.5 } } } }).smile, own = talk({ mood: 'joy', tune: { moods: { joy: { smile: 0.2 } } } }).smile;
+  check('a mood at half strength, and with a smile of its own', near(half, j / 2, 0.02) && near(own, j * 0.2 / 0.9, 0.02), `${j.toFixed(2)} ${half.toFixed(2)} ${own.toFixed(2)}`);
+  check('another mood is left alone', near(talk({ mood: 'sadness', tune: { moods: { joy: { strength: 0 } } } }).smile, talk({ mood: 'sadness' }).smile, 1e-6));
+  const jaw = talk({}).jawOpen, small = talk({ tune: { talk: { jaw: 0.5 } } }).jawOpen, oo = talk({ text: 'uuuu' }).mouthRound, less = talk({ text: 'uuuu', tune: { talk: { lips: 0.5 } } }).mouthRound;
+  check('the jaw and the lips in talk', near(small, jaw / 2, 0.03) && near(less, oo / 2, 0.03), `jaw ${jaw.toFixed(2)} ${small.toFixed(2)}, round ${oo.toFixed(2)} ${less.toFixed(2)}`);
+  check('a mood shown without a word is as strong as in talk', near(talk({ talking: false, show: true, mood: 'joy' }).smile, j, 0.02));
+
+  section('the page');
+  localStorage.removeItem('pointella.faceTool.mechanic');
+  const open = async (query) => { frame.src = 'about:blank'; await wait(50); frame.src = `../games/face.html?voice=0&${query}`; return until(() => s()?.ready || s()?.error, 120000); };
+  await open('who=mechanic&tab=mouth');
+  check('it loads', s()?.ready, s()?.error);
+  check('a key for every textured character', [...$('cast').children].map((b) => b.dataset.who).join() === Object.keys(RIGGED).filter((x) => RIGGED[x].texture).join());
+  check('nothing changed yet: Undo and Reset rest', $('undo').disabled && $('reset').disabled);
+  const file = JSON.parse(JSON.stringify(s().tune)), tab = async (x) => { await tap(d().querySelector(`[data-tab="${x}"]`)); await wait(120); };
+  const at = (id) => s().points().find((p) => p.id === id), pull = async (id, dx, dy, off = 0) => { const p = at(id), from = { x: p.x + off, y: p.y + off }; await drag($('marks'), from, { x: from.x + dx, y: from.y + dy }); await wait(80); };
+
+  { const p = at('lip0'), k = s().perPx, n = s().rigged, count = s().rig.jaw.length;
+    await pull('lip0', -12, 10, 14); // the finger beside it, not on it
+    const q = s().tune.marks.seamLine[0];
+    check('a drag beside a lip corner moves it by the finger\'s way, not to the finger', near(q[0], p.mx - 12 * k) && near(q[1], p.my - 10 * k), `${p.mx},${p.my} -> ${q}`);
+    check('the face is rigged again with it', s().rigged === n + 1 && near(s().rig.marks.seamLine[0][0], q[0], 1e-6));
+    await tap($('undo')); await wait(80);
+    check('Undo: back, and the face has the same points as before (nothing left over)', same(s().tune, file) && s().rig.jaw.length === count && $('undo').disabled, `${count} -> ${s().rig.jaw.length}`); }
+  { const n = s().rigged, r = $('marks').getBoundingClientRect(); await drag($('marks'), { x: r.left + 6, y: r.bottom - 6 }, { x: r.left + 60, y: r.bottom - 40 }); check('a drag far from every point moves nothing', same(s().tune, file) && s().rigged === n); }
+  { await pull('lip1', 300, 0); const L = s().tune.marks.seamLine; check('a point cannot pass its neighbour', L.every((p, i) => !i || p[0] > L[i - 1][0]), JSON.stringify(L)); await tap($('undo')); await wait(80); }
+  const px = (cv) => cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, look = async () => { await wait(150); return s().params; };
+  { await tap(d().querySelector('[data-try="open"]')); const p = await look(); check('tap Open: the mouth is held open, its key lit', p.jawOpen > 0.5 && d().querySelector('[data-try="open"]').classList.contains('on'));
+    const a = px(s().shot({})), b = px(s().shot({ jawOpen: 0.6 })); let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 25) n++; check('and it shows', n > 300, `${n} px`);
+    await tap(d().querySelector('[data-try="open"]')); check('tap again: at rest', !(await look()).jawOpen); }
+
+  await tab('eyes');
+  const mirrored = () => s().tune.marks.eyes.length === 1;
+  if (!mirrored()) await tap($('mirror')); await wait(80);
+  check('Mirror: one eye for both', mirrored() && $('mirror').classList.contains('on') && s().points().length === 8);
+  { const p = at('upper1'), k = s().perPx; await pull('upper1', 0, -8); check('the other eye\'s lid moves both', near(s().tune.marks.eyes[0][4], p.my + 8 * k) && near(at('upper0').my, at('upper1').my, 1e-6)); }
+  await tap($('mirror')); await wait(80);
+  { const other = at('upper0').my; await pull('upper1', 0, 6); check('Mirror off: each its own', !mirrored() && at('upper0').my === other && at('upper1').my < other); }
+  await tab('face');
+  { const p = at('chin'), k = s().perPx; await pull('chin', 0, 9); check('the chin', near(s().tune.marks.chin, p.my - 9 * k, 0.005)); }
+  { const M = s().tune.marks, p = at('brow'), e = at('eye'), n = s().rigged; await pull('brow', 0, e.y - p.y + 20); check('the brows under the eyes: said in words, the face stays as it was', $('tip').classList.contains('bad') && s().rigged === n && M.brow < M.eye, $('tip').textContent); await tap($('undo')); await wait(80); check('Undo: fine again', !$('tip').classList.contains('bad') && s().rigged === n + 1); }
+
+  section('moods');
+  await tab('moods'); await tap(d().querySelector('[data-mood="sadness"]')); await tap(d().querySelector('[data-mood="joy"]'));
+  const slide = (part, v) => { const i = d().querySelector(`[data-part="${part}"]`); i.value = v; i.dispatchEvent(new Event('input')); i.dispatchEvent(new Event('change')); };
+  slide('smile', 0.9); slide('strength', 1); await until(() => s().params.smile > 0.7, 4000);
+  check('Joy smiles', s().params.smile > 0.7, s().params.smile);
+  slide('strength', 0.3); check('Strength down: it hardly smiles', await until(() => s().params.smile < 0.35, 4000), s().params.smile);
+  check('only what was looked at or set is in the file', same(Object.keys(tidyTune(s().tune).moods).sort(), [...new Set([...Object.keys(file.moods), 'joy'])].sort()) && tidyTune(s().tune).moods.joy.strength === 0.3);
+  await tap($('talk')); check('tap Talk: it says a line, the words over the picture, the mouth moves', await until(() => $('say').textContent.length > 5 && s().params.jawOpen > 0.1, 6000));
+  await tap($('talk')); check('tap Talk off: quiet', !s().talking && $('say').textContent === '');
+
+  section('kept and given away');
+  const text = s().fileText(); let copied = null, saved = null;
+  Object.defineProperty(frame.contentWindow.navigator, 'clipboard', { configurable: true, value: { writeText: async (x) => { copied = x; } } });
+  await tap($('copy')); await wait(50); check('Copy: the file\'s text', copied === text && /copied/.test($('tip').textContent));
+  frame.contentWindow.HTMLAnchorElement.prototype.click = function () { saved = { name: this.download, url: this.href }; };
+  await tap($('save')); check('Save: a file with the character\'s name, the same text', saved?.name === 'mechanic-face.js' && await (await fetch(saved.url)).text() === text);
+  const got = await load(text); check('the file is what is on the page', same(got, tidyTune(s().tune)) && got.moods.joy.strength === 0.3);
+  await open('who=mechanic&tab=moods');
+  check('opened again: the changes are still there, and it says so', same(tidyTune(s().tune), got) && /last time/.test($('tip').textContent), $('tip').textContent);
+  await tap($('reset')); await wait(100);
+  check('Reset: the saved face, nothing kept on the device', same(tidyTune(s().tune), tidyTune(file)) && !localStorage.getItem('pointella.faceTool.mechanic') && $('reset').disabled);
+  await tap($('undo')); await wait(100); check('Undo takes even that back', same(tidyTune(s().tune), got)); await tap($('reset'));
+
+  section('another character');
+  await tab('mouth'); await tap(d().querySelector('[data-who="delinda"]'));
+  check('Delinda, whose file has no lips\' line: she gets points on it', await until(() => s().who === 'delinda' && s().ready, 120000) && s().points().length === 5 && $('reset').disabled);
+  const errors = frameErrors(frame); check('no errors in the page', errors.length === 0, errors.join(' | '));
+} catch (e) { check('the checks ran to the end', false, e.stack ?? e.message); }
+frame.src = 'about:blank'; await wait(50); restore();
+t.done();
+</script>

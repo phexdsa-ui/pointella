@@ -50,7 +50,7 @@ tests in the same pull request. No tests, no merge.
   states: no overlaps, on screen, tap sizes). A new HUD part gets a line in
   `HUD_PARTS` in `games/lms/hud.js`. `tests/hud-shots.mjs` makes pictures of
   every state for a look by eye.
-- Viewer pages (ships, characters, talking frame) and the start page: controls
+- Viewer pages (ships, characters, talking frame, Face tool) and the start page: controls
   never overlap (Phex: "overlaps like those are a nogo"). They use the layout in
   `ui/viewer.css` ([docs/ui-patterns.md](docs/ui-patterns.md), "A viewer page");
   a change to one runs `tests/test-viewers.html`, a new one gets a line there.
@@ -63,7 +63,8 @@ tests in the same pull request. No tests, no merge.
   folder `src/chars/cast/models/<id>/` (README.md with its workflow, `source/` with
   the original pictures and prompt; a new character's picture starts from
   `src/chars/cast/models/new-character-prompt.txt`: A-pose, neutral face, lips
-  slightly parted, `views/`, its models) plus an entry there. The
+  slightly parted, `views/`, its models, `face.js`: its face's points and moods, set in the Face tool
+  `games/face.html` and never typed in blind, looked at with `tests/face-shots.mjs`) plus an entry there. The
   Resources group checks every entry with no page change: `tests/test-res-chars.html`
   (files and engine core only, checks in `tests/res-check.js`) and
   `tests/test-rigged.html` (the page, with touches). A change to a character or
