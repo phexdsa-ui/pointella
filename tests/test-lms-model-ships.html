@@ -4,7 +4,7 @@
 <script src="../test-errors.js"></script>
 <title>Last Man Standing model ships test</title>
 <!--
-  The motherships in 3D (docs/lms/model-ships.md; games/lms/ship-art.js, gl-dots.js glShip, looks.js):
+  The motherships and flagships in 3D (docs/lms/model-ships.md; games/lms/ship-art.js, gl-dots.js glShip, looks.js):
     - each team its faction (Phex's pick), its light model there: three meshes, fewer triangles each
     - on the GPU: drawn, in its place among the dots, see-through and moved as the context says; seen from a slant
       (a turned ship shows another side), lit from the upper left whichever way it is turned, grey when beaten;
@@ -23,9 +23,9 @@
 <script type="module">
 import { createChecks, wait, until, tap, safeCapture } from './test-touch.js';
 import { glDots } from '../games/lms/gl-dots.js';
-import { FACTIONS, loadShipArt, lodFor, readShip, shipArt, shipOf, shipPainter, shipPicture } from '../games/lms/ship-art.js';
-import { drawMothership } from '../games/lms/looks.js';
-import { TEAMS } from '../games/lms/rules.js';
+import { FACTIONS, flagshipOf, loadShipArt, lodFor, readShip, shipArt, shipOf, shipPainter, shipPicture } from '../games/lms/ship-art.js';
+import { drawFlagship, drawMothership } from '../games/lms/looks.js';
+import { FLAG_IDS, TEAMS } from '../games/lms/rules.js';
 
 const t = createChecks(document.getElementById('out'));
 const { check, section } = t;
@@ -33,8 +33,11 @@ try {
   section('the models');
   check('Mint Gravity, Rose Terran, Amber Dice, Lilac Alien', TEAMS.map((x, i) => `${x.name} ${FACTIONS[i].name}`).join() === 'Mint Gravity,Rose Terran,Amber Dice,Lilac Alien', TEAMS.map((x) => x.name).join());
   check('a team colour finds its ship, another colour none', TEAMS.every((x, i) => shipOf(x.color) === i) && shipOf('#123456') === -1);
-  check('they load', await loadShipArt() === true && shipArt.ready && shipArt.ships.length === 4);
-  check('each three meshes, fewer triangles each, light enough for a phone', shipArt.ships.every(({ lods: [a, b, c] }) => a.n > b.n * 2 && b.n > c.n * 2 && c.n > 900 && a.n <= 120000), shipArt.ships.map((s) => s.lods.map((l) => l.n / 3).join('/')).join(' '));
+  check('they load', await loadShipArt() === true && shipArt.ready && [0, 1, 2, 3].every((k) => shipArt.ships[k]));
+  await shipArt.all;
+  const flags = TEAMS.flatMap((x) => FLAG_IDS.map((f) => flagshipOf(x.color, f)));
+  check('…then twenty flagships, each its own model', flags.every((n) => n >= 4) && new Set(flags).size === 20 && shipArt.ships.length === 24 && flagshipOf('#123456', 'jam') === -1, flags.join());
+  check('each three meshes, fewer triangles each, light enough for a phone', shipArt.ships.every(({ lods: [a, b, c] }) => a.n > b.n * 2 && b.n > c.n * 2 && c.n > 900 && a.n <= 120000) && shipArt.ships.slice(4).every((s) => s.lods[0].n <= 24000), shipArt.ships.map((s) => s.lods.map((l) => l.n / 3).join('/')).join(' '));
   check('every triangle on corners that are there', shipArt.ships.every((s) => s.index.every((i) => i < s.corners)));
   check('big on screen the full mesh, small the light one', lodFor(200) === 0 && lodFor(50) === 1 && lodFor(12) === 2);
   let threw = false; try { readShip(new ArrayBuffer(40)); } catch { threw = true; }
@@ -86,10 +89,14 @@ try {
   const flat = (k) => { const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d', { willReadFrequently: true }); x.fillRect(0, 0, S, S); x.drawImage(shipPicture(ship(k), 200), 0, 0, S, S); const d = x.getImageData(0, 0, S, S).data; let s = 0, up = 0; for (let i = 0; i < d.length; i += 4) { const v = d[i] + d[i + 1] + d[i + 2]; s += v; if (i < d.length / 2) up += v; } return [s, up / s]; };
   const same2 = [0, 1, 2, 3].map((k) => { frame(() => ctx.glShip(ship(k), 100, 100, 80)); const [s, up] = flat(k); return [sum() / s, sum(0, 0, S, 100) / sum() - up]; });
   check('the same ship as on the GPU, the same way up', same2.every(([a, b]) => Math.abs(a - 1) < 0.12 && Math.abs(b) < 0.03), same2.map((v) => v.map((x) => x.toFixed(3)).join('/')).join(' '));
-  check('small ones are kept by heading', shipPicture(ship(0, 1), 60) === shipPicture(ship(0, 1.01), 60) && shipPicture(ship(0, 1), 60) !== shipPicture(ship(0, 2), 60));
+  check('small ones are kept by heading', shipPicture(ship(0, 0.98), 60) === shipPicture(ship(0, 0.99), 60) && shipPicture(ship(0, 1), 60) !== shipPicture(ship(0, 2), 60));
   const plain = document.createElement('canvas'); plain.width = plain.height = S; const pg = plain.getContext('2d'); let pics = 0; const di = pg.drawImage.bind(pg); pg.drawImage = (...a) => { pics++; return di(...a); };
   for (const x of TEAMS) for (const state of ['ok', 'armed', 'burn']) drawMothership(pg, 100, 100, 40, 1, x.color, { hull: 0.5, state, shield: state === 'ok' });
   check('drawMothership uses the picture, every team and state', pics === 12, String(pics));
+  pics = 0; for (const x of TEAMS) for (const f of FLAG_IDS) drawFlagship(pg, 100, 100, 20, x.color, 0.4, f, 1.3);
+  check('drawFlagship too, every team and flag', pics === 20, String(pics));
+  pics = 0; drawFlagship(pg, 100, 100, 2, TEAMS[0].color, 0, 'shift', 1);
+  check('…a tiny one is a bright dot, as at home', pics === 0);
   pics = 0; drawMothership(pg, 100, 100, 40, 1, '#123456', { look: 'bloom' });
   check('…a colour of no team keeps the dots', pics === 0);
 
@@ -105,6 +112,11 @@ try {
     g.send(ME, [f.id], { kind: 'point', x: me.x, y: me.y + up * 900 }); await until(() => Math.abs(Math.sin(seen.at(-1)) - up) < 0.1, 6000); view.shipSeen = real2;
     const off = (a) => Math.abs(Math.atan2(Math.sin(a - up * Math.PI / 2), Math.cos(a - up * Math.PI / 2)));
     check('sending a fleet turns the mothership towards it', off(seen.at(-1)) < 0.5 && off(seen.at(-1)) < off(from), `${from?.toFixed(2)} → ${seen.at(-1)?.toFixed(2)}`);
+    const gm = o.d.getElementById('mapgl').__glDots; view.cam.z = 0.4; view.cam.x = f.x; view.cam.y = f.y; await wait(400);
+    const others = [...g.players].filter((p) => Math.hypot(p.x - view.cam.x, p.y - view.cam.y) < 1500).length;
+    check('the sent fleet flies with its 3D flagship at normal zoom', gm.pics > 0 && gm.pics >= Math.min(2, others), `${gm.pics}, ${others} motherships near`);
+    const was = f.flag; f.flag = null; await wait(200); const less = gm.pics; f.flag = was; await wait(200);
+    check('…it is that fleet\'s own', gm.pics === less + 1, `${less} → ${gm.pics}`);
   }
   o = await open('&ships=0'); await wait(1000);
   check('?ships=0: dots as before', o.d.getElementById('mapgl').__glDots.pics === 0 && o.d.getElementById('mapgl').__glDots.count > 300);

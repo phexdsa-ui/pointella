@@ -58,7 +58,7 @@ Choices made while building: two pictures a round, a stop to look before the 3D 
 4. **Look.** `look.mjs out.jpg src/ships/models/<id>/<id>.glb`. Wrong way round: `--flip`. Too dark or too bright:
    `--gain`. White steel in the team colour: `--white`. A loose part or a made-up back: `--cut`. Dark engines: read
    their middles off the back view, `--engines "x,y;x,y" --r <radius>`.
-5. **Light, for the game** (a mothership so far). `game.mjs src/ships/game 1024 <id>`: its light version for Last
+5. **Light, for the game** (a mothership or a flagship). `game.mjs src/ships/game 1024 <id>`, a flagship with 512: its light version for Last
    Man Standing's map ([lms/model-ships.md](lms/model-ships.md)). Redo it whenever that ship's model changes.
 6. **In.** Delete `<id>.kit.json`. A `README.md` in the folder (its steps and the settings used), an entry with `turn: 0` in
    `src/ships/ships.js` or `src/builds/builds.js`, the doc ([ships.md](ships.md), [builds.md](builds.md)), `NOTICE.md`,
