@@ -101,6 +101,11 @@ that is dots, so the map's dots now go to the GPU (`games/lms/gl-dots.js`):
 - The stand-in keeps fillStyle, globalAlpha and the transform itself. Reading
   or setting fillStyle on a real 2D context parses a colour each time, and
   that cost more than the dots saved.
+- The 3D motherships ([model-ships.md](model-ships.md)) are drawn here too: all of a
+  frame's ships on one smooth-edged sheet first, then each laid in its place among the
+  dots. The list is cut there, so each one on screen adds a few draws. With sixteen
+  motherships in view (headless, CPU slowed 4x) a map frame takes 13 to 15 ms of CPU
+  instead of 65 to 74 with the dot spheres; a phone's graphics side is not measured.
 - `?gl=0` draws everything on 2D as before. So does a phone without WebGL2,
   and the map goes back to 2D if the GPU context is lost.
 - Only the main map uses it. The galaxy, the 🏗 page and Watch still draw on

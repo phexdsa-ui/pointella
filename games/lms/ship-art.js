@@ -1,0 +1,181 @@
+// Last Man Standing: the ships in real 3D (docs/lms/model-ships.md; Phex: "can we plan to switch ingame ships to
+// models?", one faction a team, then "Go straight to 3D"). Light versions of the ship models (src/ships/game/, made by
+// tools/model-kit/game.mjs), drawn with plain WebGL2: seen from a slant while the map stays flat, lit from the upper
+// left, their glowing parts in the team colour. Three meshes a ship, the fewest triangles for the smallest.
+//
+//   loadShipArt()          starts loading (once); true when the ships are ready, false when they stay dots
+//   shipArt.ready          false until then, with ?ships=0, and when a file did not load: looks.js draws the dot ships
+//   shipOf(colour)         a team colour -> its mothership's number (TEAMS' order), -1 for any other colour
+//   FACTIONS               the faction of each team, by team id
+//   shipPainter(gl)        draws ships with that WebGL2 context: { sheet(list), draw(...) }, below
+//   shipPicture(ship, px)  one ship as a square canvas px wide, for 2D canvases (null without WebGL2); use it at once,
+//                          the next call may draw over it
+// A ship to draw: { k, heading, bank, rgb: [r, g, b], dead }; heading 0 flies right, bank rolls it about its nose.
+import { TEAMS } from './rules.js';
+
+export const FACTIONS = Object.freeze([
+  { id: 'gravity', name: 'Gravity', ms: 'gravity-mothership' },   // Mint
+  { id: 'terran', name: 'Terran', ms: 'mothership' },             // Rose
+  { id: 'dice', name: 'Dice', ms: 'dice-mothership' },            // Amber
+  { id: 'alien', name: 'Alien', ms: 'alien-mothership' },         // Lilac
+]);
+export const TILT = 0.72;      // how far from straight above, in radians (choice)
+export const ROOM = 1.25;      // a ship's square is this much wider than the ship: what leans towards you looks bigger
+export const lodFor = (half) => (half > 80 ? 0 : half > 26 ? 1 : 2);   // by half its length in device px
+export const shipArt = { ready: false, ships: [] };
+
+const COLOURS = TEAMS.map((t) => t.color.toLowerCase());
+export const shipOf = (colour) => (typeof colour === 'string' ? COLOURS.indexOf(colour.toLowerCase()) : -1);
+
+// a mesh file (its layout: tools/model-kit/game.mjs)
+export function readShip(buffer) {
+  const h = new Uint32Array(buffer, 0, 5);
+  if (h[0] !== 0x31504853) throw new Error('not a ship mesh');
+  const corners = h[1], at = 20 + corners * 16, lods = []; let from = 0;
+  for (const n of [h[2], h[3], h[4]]) { lods.push({ from, n }); from += n; }
+  return { corners, mesh: new Uint8Array(buffer, 20, corners * 16), index: new Uint16Array(buffer, at, from), lods };
+}
+const asked = () => { try { return new URLSearchParams(location.search).get('ships') !== '0'; } catch { return false; } };
+let loading = null;
+export function loadShipArt() {
+  return (loading ??= !asked() ? Promise.resolve(false) : (async () => {
+    const file = (n) => new URL(`../../src/ships/game/${n}`, import.meta.url).href;
+    shipArt.ships = await Promise.all(FACTIONS.map(async (f) => {
+      const picture = new Image(); picture.src = file(`${f.ms}.webp`);
+      const [r] = await Promise.all([fetch(file(`${f.ms}.bin`)), picture.decode()]);
+      if (!r.ok) throw new Error(`${r.status} ${f.ms}.bin`);
+      return { ...readShip(await r.arrayBuffer()), picture };
+    }));
+    return (shipArt.ready = true);
+  })().catch((e) => { console.warn('ships:', e?.message ?? e); return false; }));
+}
+
+const VS = `#version 300 es
+in vec4 pos;               // nose +x, up +y, right-hand side +z; w: an engine's glow
+in vec2 uv;
+in vec3 normal;
+uniform vec4 turn;         // cos, sin of the heading; cos, sin of the bank
+uniform vec2 tilt;         // cos, sin
+uniform vec4 place;        // middle and half its length, in shares of the target; w: 1 or -1, which way is down
+out vec2 vUv; out vec3 vN; out vec3 vP; out float vGlow;
+vec3 seen(vec3 p) {        // to right, down, towards you
+  p = vec3(p.x, p.y * turn.z - p.z * turn.w, p.y * turn.w + p.z * turn.z);
+  vec2 g = vec2(p.x * turn.x - p.z * turn.y, p.x * turn.y + p.z * turn.x);
+  return vec3(g.x, g.y * tilt.x - p.y * tilt.y, g.y * tilt.y + p.y * tilt.x);
+}
+uniform float aspect;
+void main() {
+  vec3 p = seen(pos.xyz); float near = 1.0 / (1.0 - p.z * 0.16);
+  vec2 q = place.xy + p.xy * near * place.z * vec2(1.0, aspect);
+  gl_Position = vec4(q.x * 2.0 - 1.0, (q.y * 2.0 - 1.0) * place.w, -p.z * 0.6, 1.0);
+  vUv = uv; vN = seen(normal); vP = pos.xyz; vGlow = pos.w > 0.0 ? 1.0 : 0.0;
+}`;
+const FS = `#version 300 es
+precision highp float;
+in vec2 vUv; in vec3 vN; in vec3 vP; in float vGlow;
+uniform sampler2D colours;
+uniform vec4 team;         // its colour; a: beaten
+out vec4 o;
+const vec3 L = normalize(vec3(-0.55, -0.6, 0.58)), H = normalize(L + vec3(0.0, 0.0, 1.0));
+void main() {
+  vec3 c = texture(colours, vUv).rgb, n = normalize(vN);
+  if (n.z < 0.0) n = -n;   // the inside, seen through a gap
+  float d = max(0.0, dot(n, L)), lum = dot(c, vec3(0.3, 0.59, 0.11)), k = 0.34 + 0.95 * d, sp = pow(max(0.0, dot(n, H)), 28.0) * 0.22, side = 1.0 - max(0.0, n.z);
+  float glow = max(vGlow, smoothstep(0.42, 0.7, lum) * smoothstep(0.07, 0.19, c.b - c.r));
+  vec3 r = mix(c * k + sp + side * side * 0.3 * team.rgb, team.rgb * 1.25, glow);
+  if (team.a > 0.5) {
+    float crack = abs(sin(vP.x * 23.0 + sin(vP.z * 15.0) * 3.0) * sin(vP.z * 20.0 + vP.y * 9.0));
+    r = crack < 0.05 ? vec3(1.0, 0.52, 0.28) : vec3((lum * k + sp) * 0.45);
+  }
+  o = vec4(min(r, 1.0), 1.0);
+}`;
+
+export function shipPainter(gl) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p));
+  const U = Object.fromEntries(['turn', 'tilt', 'place', 'aspect', 'team'].map((n) => [n, gl.getUniformLocation(p, n)])), A = (n) => gl.getAttribLocation(p, n);
+  const own = shipArt.ships.map((s) => {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, s.mesh, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, s.index, gl.STATIC_DRAW);
+    for (const [n, size, type, off] of [['pos', 4, gl.SHORT, 0], ['uv', 2, gl.UNSIGNED_SHORT, 8], ['normal', 3, gl.BYTE, 12]]) { gl.enableVertexAttribArray(A(n)); gl.vertexAttribPointer(A(n), size, type, true, 16, off); }
+    gl.bindVertexArray(null);
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, s.picture); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    return { vao, tex };
+  });
+  // many ships: x, y, half in px of a W x H target, whose first row is at the top (flip: for a canvas's own picture)
+  function draw(list, W, H, flip = false) {
+    gl.useProgram(p); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.activeTexture(gl.TEXTURE0);
+    gl.uniform2f(U.tilt, Math.cos(TILT), Math.sin(TILT)); gl.uniform1f(U.aspect, W / H);
+    for (const s of list) {
+      const h = s.heading ?? 0, b = s.bank ?? 0, l = shipArt.ships[s.k].lods[lodFor(s.half)];
+      gl.bindVertexArray(own[s.k].vao); gl.bindTexture(gl.TEXTURE_2D, own[s.k].tex);
+      gl.uniform4f(U.turn, Math.cos(h), Math.sin(h), Math.cos(b), Math.sin(b)); gl.uniform4f(U.place, s.x / W, s.y / H, s.half / W, flip ? -1 : 1);
+      gl.uniform4f(U.team, s.rgb[0] / 255, s.rgb[1] / 255, s.rgb[2] / 255, s.dead ? 1 : 0);
+      gl.drawElements(gl.TRIANGLES, l.n, gl.UNSIGNED_SHORT, l.from * 2);
+    }
+    gl.bindVertexArray(null); gl.disable(gl.DEPTH_TEST);
+  }
+  // all ships of a frame on one sheet, smooth-edged, each in a square of its own: the map then lays each in its place
+  // among its dots (gl-dots.js), see-through where it should be. Sets s.cell = [u0, v0, u1, v1]; returns the texture.
+  const MAX = 2048; let S = null;
+  function sheet(list) {
+    let scale = 1, size;
+    const pack = () => {   // rows, tallest first
+      let x = 0, y = 0, row = 0, w = 0;
+      for (const s of [...list].sort((a, b) => b.half - a.half)) {
+        const c = Math.min(MAX, Math.ceil(s.half * scale * ROOM * 2) + 2);
+        if (x + c > MAX) { x = 0; y += row; row = 0; }
+        s.at = [x, y, c]; x += c; row = Math.max(row, c); w = Math.max(w, x);
+      }
+      return [w, y + row];
+    };
+    while ((size = pack())[1] > MAX) scale *= 0.8;
+    if (!S || S.w < size[0] || S.h < size[1]) {
+      const up = (v, was) => Math.max(was ?? 0, Math.min(MAX, Math.ceil(v / 256) * 256)), w = up(size[0], S?.w), h = up(size[1], S?.h);
+      if (S) { gl.deleteFramebuffer(S.many); gl.deleteFramebuffer(S.one); gl.deleteRenderbuffer(S.colour); gl.deleteRenderbuffer(S.depth); gl.deleteTexture(S.tex); }
+      const n = Math.min(4, gl.getParameter(gl.MAX_SAMPLES)), rb = (f) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, f, w, h); return r; };
+      S = { w, h, colour: rb(gl.RGBA8), depth: rb(gl.DEPTH_COMPONENT16), many: gl.createFramebuffer(), one: gl.createFramebuffer(), tex: gl.createTexture() };
+      gl.bindFramebuffer(gl.FRAMEBUFFER, S.many); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, S.colour); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, S.depth);
+      gl.bindTexture(gl.TEXTURE_2D, S.tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, S.one); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, S.tex, 0);
+    }
+    const { w, h } = S;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, S.many); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    draw(list.map((s) => { const [x, y, c] = s.at; s.cell = [(x + 1) / w, (y + 1) / h, (x + c - 1) / w, (y + c - 1) / h]; return { ...s, x: x + c / 2, y: y + c / 2, half: (c - 2) / 2 / ROOM }; }), w, h);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, S.many); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, S.one); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return S.tex;
+  }
+  return { draw, sheet };
+}
+
+// for 2D canvases (menus, the guide, Watch, ?gl=0): small ones are kept, by heading in 64 steps
+let desk = null; const kept = new Map(), TURN = Math.PI * 2;
+export function shipPicture(ship, px) {
+  if (desk === null) {
+    desk = false;
+    try { const c = document.createElement('canvas'), gl = c.getContext('webgl2', { antialias: true, alpha: true, preserveDrawingBuffer: true }); if (gl) desk = { c, gl, painter: shipPainter(gl) }; } catch (e) { console.warn('ships:', e?.message ?? e); }
+  }
+  if (!desk || desk.gl.isContextLost()) return null;
+  const small = px <= 160; px = Math.min(1024, small ? Math.ceil(px / 16) * 16 : Math.ceil(px));
+  let { heading = 0 } = ship, key = '';
+  if (small) {
+    const step = ((Math.round(heading / TURN * 64) % 64) + 64) % 64; heading = step / 64 * TURN; key = `${ship.k} ${px} ${step} ${ship.dead ? 1 : 0}`;
+    const had = kept.get(key); if (had) return had;
+  }
+  const { c, gl, painter } = desk;
+  if (c.width !== px) c.width = c.height = px;
+  gl.viewport(0, 0, px, px); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  painter.draw([{ ...ship, bank: small ? 0 : ship.bank, heading, x: px / 2, y: px / 2, half: px / 2 / ROOM }], px, px, true);
+  if (!small) return c;
+  const copy = document.createElement('canvas'); copy.width = copy.height = px; copy.getContext('2d').drawImage(c, 0, 0);
+  if (kept.size > 300) kept.clear();
+  kept.set(key, copy);
+  return copy;
+}

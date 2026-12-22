@@ -349,6 +349,7 @@ final class WebAssets {
         if (p.endsWith(".png")) return "image/png";
         if (p.endsWith(".ttf")) return "font/ttf";
         if (p.endsWith(".jpg")) return "image/jpeg";
+        if (p.endsWith(".webp")) return "image/webp";
         if (p.endsWith(".svg")) return "image/svg+xml";
         return "application/octet-stream";
     }

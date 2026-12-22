@@ -62,6 +62,13 @@ setting the short height itself; whether it is gone on the phone is open ([gaps]
 After PR 223 the phone still showed the discs cut off, so `relayout()` now also takes the HUD out of the
 page and back in one go (not while its text field has the focus), which makes the browser paint all of it.
 
+In a browser the keyboard lies over the page (`visualViewport` gets shorter); **in the app the page itself
+gets shorter**, to about 180 px on its side. The chat takes a page under 300 px high on its side
+(`STRIP` in `chat.js`) as the keyboard being up and fills that strip too; upright it keeps at least 180 px,
+so its text field is never cut off (Phex, in the app: "the line to enter is hidden beneath the keyboard").
+Its list stays at the newest line when the keyboard makes it shorter (Phex: "had to scroll manually"),
+unless you scrolled up yourself. The test makes the page shorter for this, both ways.
+
 The test also plays the keyboard on its side twice (a fake `visualViewport` 170 px tall): the text field
 must sit above it with the whole chat in the strip, and after the keyboard the chat must be back at the
 bottom left with nothing overlapping.
@@ -96,6 +103,16 @@ onto the minimap; now they get smaller and stay in their room (**choice**). The 
 - The hint pill drops under the counters when it would lie on them (`dropHint` in `ui.js`).
 - The ⚡ pills on flying fleets step aside while a fleet ring, the build ring, the open chat or your
   frame is open (**choice**: they lay over them on Phex's phone).
+
+## The camera hole
+
+The map and the grounds of the full screen pages go to the very edge of the screen, under the camera hole;
+buttons and text stay clear of its strip, on whichever side it is (**choice**, after Phex's "thats not
+fullscreen yet" with a black strip there in the app). `--in-l`, `--in-r`, `--in-t`, `--in-b` in `hud.css`
+are the strips: the browser's `env(safe-area-inset-*)`, or what the app says (`Cutout.java` in
+`android/shell` sets `--cut-*`; it no longer pads the page for the hole, only for bars and the keyboard).
+In JS `insets()` in `hud.js` gives the same in px. A new part at an edge uses these, and `hudAudit` lists
+parts in the strip as `hole`. `tests/test-lms-hud.html` plays a hole left, right and on top.
 
 ## What only a phone shows
 
