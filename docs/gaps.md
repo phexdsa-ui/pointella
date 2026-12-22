@@ -121,6 +121,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Dice can come to rest under the buttons on the right of the table on an upright phone, where a finger can't reach
   them (4 of 9 throws measured headless); `test-dice` throws again when that happens. The table itself still does it.
 - `test-voice`: the lines after a tap failed once on GitHub and passed alone (2026-12-22).
+- `test-dice-ring` takes up to its whole 10 minutes on GitHub, and "as big as it goes: no two dice inside each other"
+  failed there once and passed alone (2026-12-22): it could be split in two pages, too.
 - `test-ships` takes over 8 minutes for its forty ships on GitHub, and Play all's checks failed there once and passed
   alone (2026-12-22): it could be split in two pages.
 - `tests/run-all.mjs` with 4 pages at once: timing checks in `test-lms`,
@@ -195,5 +197,4 @@ Newest first, from 2026-12-22 on: what it was, and what closed it. Every line st
 - 2026-12-21: the players' server has a home: OVH, in place of Render (PR 337).
 - 2026-12-20: planet card, suppression network and planet upgrades are built, their four questions answered by Phex; battles in the galaxy (step 4b, PR 288).
 - 2026-12-19: the galaxy's side board shows the icon list's coloured icons.
-- 2026-12-22: the start page's build line shows the build, so GitHub Pages is set right.
 - 2026-12-08: the projects site has its `NOTICE.md` (its PR 4).
