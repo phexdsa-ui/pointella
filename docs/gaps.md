@@ -194,6 +194,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 Newest first, from 2026-12-22 on: what it was, and what closed it. Every line starts with its date
 (`tests/check-lists.mjs`): one without is still open and belongs above.
 
+- 2026-12-22: the Chill opening stalled at first lines and first ship flights, and its switches were hard cuts (PR 411; measured headless, the phone try is still open above).
+- 2026-12-22: the Buildings page left its list a strip of about 130 px on a phone on its side (PR 408).
 - 2026-12-22: `test-dice-app` pressed New turn for ever when a die was left leaning, so "Five dice still glows on a combo" failed in the full run; it rerolls the leaning die first now, as a player would.
 - 2026-12-22: the big files (models, music, voice filter, face tracking) are downloaded once, not packed in every app and fetched again with every update (PR 405).
 - 2026-12-22: `tests.js`, `home.js`, this list and the docs index merge by keeping both sides (PR 406).

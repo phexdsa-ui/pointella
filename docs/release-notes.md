@@ -20,6 +20,14 @@ matches go on and nobody has to reload.
   smile is smaller (PR 396). While someone talks, the words lead the mouth and
   the mood stays in the brows, eyes and head (PR 400). Fear looks softer on
   everyone (PRs 400, 403).
+- **A smoother Chill opening.** The characters and ships are made ready while it
+  loads, so it no longer stops at someone's first line or a ship's first
+  flight, and it changes places through a short moment of dark (PR 411).
+- **Your buildings fill the screen.** The Buildings page lies over the whole
+  game, with its title and a ✕; on a phone held sideways its list was a narrow
+  strip before (PR 408).
+- **All fleets with a double tap.** Double tap a fleet you have already selected
+  to select them all, and again to go back to that one (PR 409).
 - **The right letters on the web.** The web page shows the game's own fonts
   again. This one needed no release: it is there already (PR 401).
 - **A small app that downloads the big things once.** The app is about 1.6 MB,
