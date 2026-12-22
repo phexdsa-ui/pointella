@@ -105,8 +105,10 @@ building*). Beside the APK in the same release:
 
 An APK that is as new as the set, or has another Android part, wins over it.
 
-**A preview APK** also looks in its own branch's preview release, so a second
-push to a branch can be tried on the phone as a set.
+**A preview APK** takes the updates of its own branch's preview release first, as
+long as that has something newer than the phone; else the regular ones. So a
+second push to a branch can be tried on the phone as a set, also when main has
+built since (on 2026-12-22 main's whole app replaced a preview that way).
 
 ## The key
 

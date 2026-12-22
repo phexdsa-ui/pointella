@@ -299,20 +299,26 @@ final class WebSet {
     }
 
     /**
-     * Looks for the newest build: the app's usual release, and for a preview
-     * APK also its own preview release, so a branch can be followed on a phone.
+     * The release to update from: the app's usual one. A preview APK takes its
+     * own branch's preview first while that has something newer than the phone,
+     * also when main's is newer still: main's whole app once replaced a preview
+     * on Phex's phone before it was tried.
      */
+    static Newest pick(String usual, long usualHas, String own, long ownHas, long have) {
+        return own != null && ownHas > have ? new Newest(own, ownHas) : new Newest(usual, usualHas);
+    }
+
+    /** Looks for the newest build (see pick). Off the main thread. */
     static Newest newest(Context c, String usual) throws IOException {
-        long v = ReleaseCheck.latest(usual);
         active(c);
         String own = info == null ? "" : info.optString("tag");
         if (own.startsWith("preview-")) {
             try {
-                long p = ReleaseCheck.latest(own);
-                if (p > v) return new Newest(own, p);
-            } catch (IOException e) { /* the preview is gone: its branch is merged */ }
+                Newest n = pick(usual, -1, own, ReleaseCheck.latest(own), known(c, ReleaseCheck.versionCode(c)));
+                if (n.tag.equals(own)) return n;
+            } catch (IOException | android.content.pm.PackageManager.NameNotFoundException e) { /* the preview is gone: its branch is merged */ }
         }
-        return new Newest(usual, v);
+        return new Newest(usual, ReleaseCheck.latest(usual));
     }
 
     /**

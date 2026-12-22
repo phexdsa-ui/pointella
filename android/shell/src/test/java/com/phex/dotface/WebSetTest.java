@@ -93,6 +93,12 @@ public class WebSetTest {
                 WebSet.why(new WebSet.Set(list(20).toString()), apk().put("stay", new JSONObject().put("song.mp3", "s0")), 10));
     }
 
+    @Test public void aPreviewTakesItsOwnBuildsFirst() {
+        assertEquals("main is newer still", "preview-x", WebSet.pick("app", 926, "preview-x", 924, 914).tag);
+        assertEquals("nothing newer of its own: main's", 926, WebSet.pick("app", 926, "preview-x", 924, 924).version);
+        assertEquals("a regular app", "app", WebSet.pick("app", 926, null, -1, 924).tag);
+    }
+
     @Test public void noFileLeavesTheSetsFolder() throws Exception {
         for (String bad : new String[] { "../a.js", "/a.js", "x/../../a.js", ".list", "a\\b.js" }) {
             try { new WebSet.Set(list(20, bad, "1").toString()); fail(bad); } catch (org.json.JSONException e) { /* right */ }
