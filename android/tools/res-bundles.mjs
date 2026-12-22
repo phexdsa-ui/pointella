@@ -9,7 +9,7 @@
 //           the rest of the bundle along in the background
 //   files   which files, from the app's web folder: * inside a folder, ** any folders
 //
-// Scripts and pages stay in the APK (docs/resources.md, "Next: pages and scripts").
+// Scripts and pages come another way (docs/resources.md, "Pages and scripts").
 export const BUNDLES = {
   app: [
     { id: 'voice-filter', title: 'the voice filter', files: ['models/vocals.onnx'] },
@@ -19,6 +19,7 @@ export const BUNDLES = {
   lms: [
     { id: 'characters', title: '', files: ['src/chars/cast/models/*/*.glb'] },
     { id: 'ships', title: '', files: ['src/ships/models/*/*.glb'] },
+    { id: 'map-ships', title: '', files: ['src/ships/game/*'] }, // dots until they are here
     { id: 'music', title: '', files: ['media/music/*.mp3'] },
   ],
 };

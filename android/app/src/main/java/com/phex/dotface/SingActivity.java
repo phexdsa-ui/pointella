@@ -126,6 +126,7 @@ public class SingActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "AndroidSing");
         setContentView(web);
         fullScreen();
+        WebSet.pages.add(again);
         web.loadUrl(getIntent().getBooleanExtra(EXTRA_LIBRARY, false) ? PAGE + "&library" : PAGE);
     }
 
@@ -259,9 +260,11 @@ public class SingActivity extends Activity {
         if (web != null) web.onResume();
     }
 
+    private final Runnable again = this::recreate; // another set of pages (WebSet)
     private boolean switching; // Over apps: the service shows the singer next, not the floater
 
     @Override protected void onDestroy() {
+        WebSet.pages.remove(again);
         SongSplitJob.close(); // a split the page started goes with it
         if (web != null) {
             web.destroy();

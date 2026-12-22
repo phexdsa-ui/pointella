@@ -4,20 +4,25 @@ Phex (2026-12-22): "can we plan to switch ingame ships to models?" Then, on
 cards: one faction a team, and "Go straight to 3D" after a clip of a game
 whose ships are seen from a slant and show other sides as they turn.
 
-| Team | Faction | Mothership's model |
-| --- | --- | --- |
-| Mint | Gravity | `gravity-mothership` |
-| Rose | Terran | `mothership` |
-| Amber | Dice | `dice-mothership` |
-| Lilac | Alien | `alien-mothership` |
+| Team | Faction | Mothership's model | Flagships' models |
+| --- | --- | --- | --- |
+| Mint | Gravity | `gravity-mothership` | `gravity-<flag>` |
+| Rose | Terran | `mothership` | `flag-<flag>` |
+| Amber | Dice | `dice-mothership` | `dice-<flag>` |
+| Lilac | Alien | `alien-mothership` | `alien-<flag>` |
+
+`<flag>`: shift, pierce, guard, jam, burst.
 
 ## How it works
 
 - **Light models.** A whole model is about 295,000 triangles and 3 to 4 MB.
   `tools/model-kit/game.mjs` makes `src/ships/game/<id>.bin` (three meshes of
   16,000 to 38,000, about 5,000 and 1,200 triangles over the same corners) and
-  `<id>.webp` (its texture, 1024 px): 0.4 to 1.2 MB a mothership, in the app
-  too. Redo them when a model changes.
+  `<id>.webp` (its texture, 1024 px): 0.4 to 1.2 MB a mothership. A flagship,
+  never large on screen, gets about 6,000, 2,400 and 600 triangles and a
+  512 px texture: about 0.2 MB, all twenty about 4.5 MB. They load after the
+  motherships. The app downloads them once ([resources.md](../resources.md)).
+  Redo them when a model changes.
 - **Drawing.** `games/lms/ship-art.js` draws them with plain WebGL2, no 3D
   library. The mesh goes by the size on screen. All of a frame's ships go on
   one sheet with smooth edges; `games/lms/gl-dots.js` (`glShip`) then lays each
@@ -40,10 +45,20 @@ whose ships are seen from a slant and show other sides as they turn.
 - Beaten: grey with glowing cracks, a broken ring, embers; burning: a fire.
 - In the menus it turns slowly to show itself.
 
+Flagships:
+
+- About 30 px long at normal zoom, twice what the fleet's place gave the dot
+  hull, and further behind their Darts and Lances to keep clear of them.
+- The bow follows the fleet's heading smoothly. A glow in the team colour lies
+  under it; a little brighter than the big ships, to be read when small.
+- Its modifier's dots (ring, beam, hex plates, waves, shards) play over it once
+  you zoom in. At home a flagship stays a bright dot.
+
 ## Steps
 
-1. Motherships. Built; Phex checks them on the phone before the next step.
-2. Flagships, drawn bigger so they show at normal zoom.
+1. Motherships. Built; Phex on the phone: "looks fine".
+2. Flagships, drawn bigger so they show at normal zoom, also in the setup, the
+   guide and the Hangar. Built.
 3. Darts, Lances and Wards, on the map, in the setup and the guide. Dots until
    you zoom in.
 4. Convoys and pirates in Chill.

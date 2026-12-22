@@ -95,19 +95,21 @@ final class SelfUpdate {
         new Thread(() -> {
             long latest = 0;
             try {
-                long mine = ReleaseCheck.versionCode(ctx);
-                latest = ReleaseCheck.latest(tag);
+                long apkHas = ReleaseCheck.versionCode(ctx), mine = WebSet.known(ctx, apkHas);
+                WebSet.Newest newest = WebSet.newest(ctx, tag);
+                latest = newest.version;
                 if (latest <= mine) {
-                    tell(p, step("uptodate", ReleaseCheck.build(mine), -1, null));
+                    tell(p, step("uptodate", ReleaseCheck.build(WebSet.build(ctx, apkHas)), -1, null));
                     return;
                 }
+                if (WebSet.update(ctx, newest.tag, p)) return; // only pages changed: no install
                 if (Build.VERSION.SDK_INT >= 26 && !ctx.getPackageManager().canRequestPackageInstalls()) {
                     tell(p, step("ask", ReleaseCheck.build(latest), -1, allowText(name)));
                     ctx.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                             Uri.parse("package:" + ctx.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                     return;
                 }
-                install(ctx, ReleaseCheck.downloadUrl(tag, apk), apk, ReleaseCheck.build(latest), p, Done.class,
+                install(ctx, ReleaseCheck.downloadUrl(newest.tag, apk), apk, ReleaseCheck.build(latest), p, Done.class,
                         () -> restartAfterUpdate(ctx, true));
             } catch (Exception e) {
                 Log.w(TAG, "update", e);

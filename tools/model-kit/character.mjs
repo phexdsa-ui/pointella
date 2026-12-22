@@ -1,35 +1,28 @@
 // Your own character model from Sogni, in one go (docs/model-kit.md, "A character of your own"):
 //
-//   node character.mjs photo.jpg                        a picture becomes the character
-//   node character.mjs "an old sea captain, red coat"   words become the character
-//   node character.mjs                                  it asks
-//
-//   --change "blue jacket instead of the red one"       what should differ from the picture
-//   --head                                              only the head: a much better face for close-ups
-//   --as-is                                             the picture is ready (A-pose, plain ground): straight to 3D
-//   --model <name>                                      which picture model of Sogni's: --models lists them
-//   --slow                                              Sogni's slow network, when the day's fast share is used up
-//   --out <folder>                                      where the files go (else sogni-characters/ in your home folder)
+//   node character.mjs --help      says how to use it (HELP below)
 //
 // It makes two pictures, you pick one, and it becomes a 3D model (.glb, no skeleton) with a page to turn it around in.
 // Needs Node 22 or newer. This one file is enough: the first run fetches Sogni's own library into ~/.sogni-character.
 // The key comes from SOGNI_API_KEY, else it asks and does not save it. Everything runs on the subscription, so no
 // Spark is spent: when the subscription does not cover a job, the job fails.
 const LIB = '@sogni-ai/sogni-client', LIB_VERSION = '5.112.0', VIEWER = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js';
-const WAIT = { fast: 10, relaxed: 25 }; // minutes before a job counts as stuck
+// minutes: `again` until another job is started beside one that does not answer (single jobs hang on the slow network
+// while a new one is there in a minute or two), `limit` until it gives up
+const WAIT = { fast: { again: 2, limit: 10 }, relaxed: { again: 4, limit: 25 } }, MODEL_AGAIN = 7, GRACE = 1.5;
 /** Sogni's picture models that fit, the first is the usual one: only ones that both networks have and that need no paid
  *  Spark. `slow`: its own id on the slow network. The 3D step has no choice: Sogni makes models from one picture with Pixal3D only. */
 export const MODELS = {
   picture: [
-    { name: 'db-krea', id: 'dark_beast_krea2_fp8', steps: 16, guidance: 1, about: 'Dark Beast KREA 2' },
     { name: 'qwen', id: 'qwen_image_edit_2511_fp8_lightning', slow: 'qwen_image_edit_2511_lightning_8bit', steps: 4, guidance: 1, about: 'Qwen Image Edit Lightning, quick (the usual one)' },
     { name: 'qwen-best', id: 'qwen_image_edit_2511_fp8', steps: 20, guidance: 4, about: 'Qwen Image Edit, all its steps: slower, finer' },
     { name: 'krea', id: 'krea2_identity_edit_v2', steps: 8, guidance: 1, about: 'Krea 2 Identity Edit: made to keep a person while the pose changes' },
-    { name: 'flux', id: 'flux3_image_klein_sd_int8_convrot', steps: 16, guidance: 1, about: 'FLUX 3 Klein' }],
+    { name: 'flux', id: 'flux3_image_klein_sd_int8_convrot', steps: 16, guidance: 1, about: 'FLUX 3 Klein' },
+    { name: 'db-krea', id: 'dark_beast_krea2_fp8', steps: 16, guidance: 1, about: 'Dark Beast KREA 2' }],
   words: [
     { name: 'zimage', id: 'z_image_turbo_bf16', steps: 8, guidance: 1, about: 'Z-Image Turbo, quick (the usual one)' },
     { name: 'zimage-best', id: 'z_image_bf16', steps: 25, guidance: 4, about: 'Z-Image, all its steps: slower, finer' },
-    { name: 'krea', id: 'krea2_turbo_fp8_scaled', steps: 8, guidance: 1, about: 'Krea 2 Turbo' },
+    { name: 'krea', id: 'krea2_turbo_fp8_scaled', down: true, steps: 8, guidance: 1, about: 'Krea 2 Turbo' },
     { name: 'qwen', id: 'qwen_image_2512_fp8_lightning', steps: 4, guidance: 1, about: 'Qwen Image Lightning' },
     { name: 'flux', id: 'flux3_image_klein_sd_int8_convrot', steps: 16, guidance: 1, about: 'FLUX 3 Klein' }] };
 /** A model by its name or its number in the list; nothing typed is the usual one, undefined when there is none like it. */
@@ -38,18 +31,43 @@ const listed = (list) => list.map((m, i) => `  ${i + 1}  ${m.name.padEnd(12)} ${
 
 const FACE = 'Head straight and level. Neutral, relaxed face, eyes open looking straight ahead with clearly visible irises, lips slightly parted. Hair clear of the eyes and mouth, nothing in front of the mouth or chin.';
 const GROUND = 'Plain light grey background, soft even studio light, no cast shadows, no props, no text, sharp focus.';
-const BODY = `standing in an A-pose, facing the camera directly: arms straight and held out from the body at about 45 degrees, palms facing the thighs, fingers relaxed and apart, feet shoulder-width apart. ${FACE} The whole body in frame from the hair to the soles, with margin all round. ${GROUND}`;
+const ARMS = 'arms straight and held out from the body at about 45 degrees, palms facing the thighs, fingers relaxed and apart,';
+// Krea from words raises the arms to the camera with that; this in turn makes Z-Image put the hands on the hips (2026-12-22)
+const ARMS_DOWN = 'both arms hang down, straight and relaxed, held a little away from the sides, with a clear gap between arms and body; the hands hang beside the thighs and touch nothing, palms facing the thighs, fingers relaxed and apart; the arms are not raised, not bent and do not reach forward;';
+const BODY = (arms) => `standing in an A-pose, facing the camera directly: ${arms} feet shoulder-width apart. ${FACE} The whole body in frame from the hair to the soles, with margin all round. ${GROUND}`;
 const HEAD = `close-up of the head and neck only, seen exactly from the front, the whole head with all of its hair in frame, with margin all round. ${FACE} ${GROUND}`;
 
 // "3D character" made cartoon figures: words get a photo look, unless they name a look themselves; a picture keeps its own
 const LOOK = /cartoon|anime|comic|pixar|toon|chibi|styli[sz]ed|low.?poly|clay|painted|drawn|drawing|\bstyle\b|realis/i, PHOTO = ' Photorealistic studio photograph of a real person, natural skin, realistic proportions.';
 
+/** What --help says, and what comes before the first question when nothing was typed. */
+export const HELP = `Make your own character model with Sogni.
+
+  node character.mjs photo.jpg                       from a picture (.png, .jpg, .webp)
+  node character.mjs "an old sea captain, red coat"  from a description
+  node character.mjs                                 it asks
+
+Options:
+  --change "blue jacket"  what should be different from the picture
+  --model <name>          which model makes the pictures
+  --models                list those models and stop
+  --head                  only the head: a better face for close-ups
+  --as-is                 the picture is ready (A-pose, plain ground): straight to 3D
+  --slow                  straight to Sogni's slow network, when the day's fast share is used up
+  --out <folder>          where the files go (else sogni-characters in your home folder)
+  --help                  this text
+
+When it asks which picture: its number, r = new ones, m = another model, q = stop, or type what to change.
+Look at the arms before you pick: they should hang down, a little away from the body.
+It uses your Sogni subscription only, never Spark.
+`;
+
 /** What was typed, sorted out. `error` says what is wrong with it. */
 export function readArgs(argv) {
-  const o = { input: '', change: '', out: '', head: false, asIs: false, slow: false, model: '', models: false, error: '' }, words = [];
+  const o = { input: '', change: '', out: '', head: false, asIs: false, slow: false, model: '', models: false, help: false, error: '' }, words = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--head') o.head = true; else if (a === '--as-is') o.asIs = true; else if (a === '--slow') o.slow = true; else if (a === '--models') o.models = true;
+    if (a === '--head') o.head = true; else if (a === '--as-is') o.asIs = true; else if (a === '--slow') o.slow = true; else if (a === '--models') o.models = true; else if (a === '--help' || a === '-h') o.help = true;
     else if (a === '--change' || a === '--out' || a === '--model') { if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) o.error = `${a} needs something after it`; else o[a.slice(2)] = argv[++i]; }
     else if (a.startsWith('--')) o.error = `I don't know ${a}`; else words.push(a);
   }
@@ -60,12 +78,12 @@ export const isPicture = (s) => /\.(png|jpe?g|webp)$/i.test(s);
 /** The question to Sogni for the pictures. `picture`: the bytes, or null for a character from words. */
 export function askPictures({ picture, words = '', change = '', head = false, net = 'fast', model = '' }) {
   const m = findModel(picture ? MODELS.picture : MODELS.words, model);
-  const size = head ? { width: 1024, height: 1024 } : { width: 1024, height: 1536 }, pose = head ? HEAD : BODY;
-  const but = change ? ` Change only this: ${change.trim().replace(/\.$/, '')}.` : '', common = { ...size, sizePreset: 'custom', numberOfMedia: 2, modelId: (net === 'relaxed' && m.slow) || m.id, steps: m.steps, guidance: m.guidance };
+  const size = head ? { width: 1024, height: 1024 } : { width: 1024, height: 1536 }, pose = head ? HEAD : BODY(m.down ? ARMS_DOWN : ARMS);
+  const but = change ? ` Change only this: ${change.trim().replace(/\.$/, '')}.` : '', common = { ...size, sizePreset: 'custom', numberOfMedia: 1, modelId: (net === 'relaxed' && m.slow) || m.id, steps: m.steps, guidance: m.guidance };
   if (!picture) return { ...common, positivePrompt: `${words.trim().replace(/\.$/, '')}, one single person, ${pose}${LOOK.test(`${words} ${change}`) ? '' : PHOTO}${but}` };
   return { ...common, contextImages: [picture], positivePrompt: `The same person as in picture 1, with exactly the same face, hair, build, clothes, gear and colours and in the same style as picture 1, ${pose}${but}` };
 }
-/** The question to Sogni for the model. A head gets the largest texture: its face is what it is for. */
+/** The question to Sogni for the model: everything at Pixal3D's most (700 000 triangles, 4096 colours). */
 export const askModel = (picture) => ({ modelId: 'pixal3d_int8_i23d', startingImage: picture, positivePrompt: '', numberOfMedia: 1, shapeResolution: 1536, meshTargetFaces: 700000, textureSize: 4096, normalMapSize: 2048, ambientOcclusionSize: 1024 });
 
 /** The answer to "which one?": { pick }, { again, change }, { models }, { stop }, or {} when it says nothing. */
@@ -96,6 +114,23 @@ export function checkModel(bytes) {
   if (!triangles) return no('there is no body in it'); if (!pictures) return no('it has no colours');
   return { ok: true, why: '', triangles: Math.round(triangles), pictures };
 }
+/** Several jobs for the same thing, some of which may hang: `start()` gives { done: a promise, cancel }. Takes the first `want`
+ *  answers. A new job goes beside the silent ones each `again` ms, at most `extra` of them. With one answer in, the rest
+ *  gets `grace` ms more. Fails when every job failed, or when nothing came in `limit` ms. */
+export function gather({ start, want, again, extra = 2, grace, limit, got = () => {} }) {
+  return new Promise((done, fail) => {
+    const files = [], jobs = new Set(), timers = []; let over = false, spare = extra, first = null;
+    const end = (error) => { if (over) return; over = true; timers.forEach(clearTimeout); clearInterval(beat); for (const j of jobs) j.cancel(); if (files.length) done(files); else fail(error); };
+    const add = () => {
+      const j = start(); jobs.add(j);
+      j.done.then((f) => { jobs.delete(j); if (over) return; files.push(f); got(files.length); if (files.length >= want) end(); else if (!jobs.size) end(); else if (files.length === 1) timers.push(setTimeout(end, grace)); },
+        (e) => { jobs.delete(j); first ??= e; if (!over && !jobs.size) end(first); });
+    };
+    const beat = setInterval(() => { if (spare > 0) { spare--; add(); } }, again);
+    timers.push(setTimeout(() => end(new Error(`no answer after ${Math.round(limit / 6e4)} minutes, the job was stuck`)), limit));
+    for (let i = 0; i < want; i++) add();
+  });
+}
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 /** A page with the model inside it: opens with a double click, turns with a drag. */
 export const viewPage = (name, glb64) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(name)}</title>
@@ -108,7 +143,8 @@ async function main() {
   const [fs, os, path, { createInterface }, { spawn, spawnSync }, { createRequire }, { pathToFileURL }] = await Promise.all(['fs', 'os', 'path', 'readline', 'child_process', 'module', 'url'].map((m) => import(`node:${m}`)));
   const say = (s = '') => console.log(s), stop = (s) => { throw Object.assign(new Error(s), { plain: true }); };
   if (+process.versions.node.split('.')[0] < 22) stop(`This needs Node 22 or newer, here is ${process.versions.node}: https://nodejs.org`);
-  const o = readArgs(process.argv.slice(2)); if (o.error) stop(`${o.error}. How to use it is at the top of this file.`);
+  const o = readArgs(process.argv.slice(2)); if (o.help) { say(HELP); return; }
+  if (o.error) stop(`${o.error}. All options: --help`);
 
   if (o.models) { say(`From a picture:\n${listed(MODELS.picture)}\n\nFrom words:\n${listed(MODELS.words)}\n\nUse one with --model <name>. The 3D step is always Pixal3D.`); return; }
 
@@ -124,6 +160,7 @@ async function main() {
     try { spawn(c, a, { stdio: 'ignore', detached: true }).on('error', () => {}).unref(); } catch { /* the path is printed */ }
   };
 
+  if (process.argv.length < 3) say(HELP);
   if (!o.input) o.input = (await ask('Path of a picture, or describe the character: ')).replace(/^(['"])(.*)\1$/, '$2');
   if (!o.input) stop('Without a picture or a description there is nothing to make.');
   const fromPicture = isPicture(o.input);
@@ -149,34 +186,44 @@ async function main() {
   const dir = path.resolve(o.out || path.join(os.homedir(), 'sogni-characters', `${name}-${stamp}`)); fs.mkdirSync(dir, { recursive: true });
   let net = o.slow ? 'relaxed' : 'fast', client = null;
   const leave = () => { try { client?.dispose(); } catch { /* it was gone already */ } client = null; };
-  const once = async (label, question) => {
+  const once = async (label, question, want) => {
     client ??= await SogniClient.createInstance({ appId: `character-${Date.now()}`, network: net, apiKey: key, logLevel: 'error' });
-    const dropped = new Promise((_, no) => client.apiClient.on('disconnected', (d) => d?.code >= 4000 && no(Object.assign(new Error(d.reason), { code: d.code })))); dropped.catch(() => {}); // a refused key, one connection too many; the library mends other drops itself
-    await Promise.race([client.projects.waitForModels(30000), dropped]);
-    const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000), project = await client.projects.create({ type: 'image', tokenType: 'spark', disableNSFWFilter: true, billingMode: 'subscription', ...question(net) });
-    const tick = setInterval(() => process.stdout.isTTY && process.stdout.write(`\r${label}… ${secs()} s `), 1000); let late, good = false;
-    if (!process.stdout.isTTY) say(`${label}…`);
+    const c = client, dropped = new Promise((_, no) => c.apiClient.on('disconnected', (d) => d?.code >= 4000 && no(Object.assign(new Error(d.reason), { code: d.code })))); dropped.catch(() => {}); // a refused key, one connection too many; the library mends other drops itself
+    await Promise.race([c.projects.waitForModels(30000), dropped]);
+    const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000), tty = process.stdout.isTTY; let good = false, here = 0;
+    const tick = setInterval(() => tty && process.stdout.write(`\r${label}… ${secs()} s${want > 1 && here ? `, ${here} is here` : ''} `), 1000);
+    if (!tty) say(`${label}…`);
+    const start = () => {
+      let project, gone = false;
+      const run = async () => {
+        project = await c.projects.create({ type: 'image', tokenType: 'spark', disableNSFWFilter: true, billingMode: 'subscription', ...question(net) });
+        if (gone) { project.cancel().catch(() => {}); throw new Error('not needed any more'); }
+        const [url] = (await Promise.race([project.waitForCompletion(), dropped])).filter(Boolean);
+        if (!url) throw new Error('nothing came back (Sogni\'s content filter may have held it back)');
+        const r = await fetch(url); if (!r.ok) throw new Error(`the download failed (${r.status})`); return Buffer.from(await r.arrayBuffer());
+      };
+      return { done: run(), cancel: () => { gone = true; project?.cancel().catch(() => {}); } };
+    };
     try {
-      const tooLong = new Promise((_, no) => { late = setTimeout(() => { project.cancel().catch(() => {}); no(new Error(`no answer after ${WAIT[net]} minutes, the job was stuck`)); }, WAIT[net] * 6e4); });
-      const urls = (await Promise.race([project.waitForCompletion(), tooLong, dropped])).filter(Boolean);
-      if (!urls.length) throw new Error('nothing came back (Sogni\'s content filter may have held it back)');
-      const files = await Promise.all(urls.map(async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`the download failed (${r.status})`); return Buffer.from(await r.arrayBuffer()); })); good = true; return files;
-    } finally { clearInterval(tick); clearTimeout(late); if (process.stdout.isTTY) process.stdout.write('\r\x1b[K'); say(`${label}: ${good ? 'done' : 'failed'} after ${secs()} s`); }
+      const w = WAIT[net], files = await gather({ start, want, again: (want > 1 ? w.again : MODEL_AGAIN) * 6e4, extra: want > 1 ? 2 : 1, grace: GRACE * 6e4, limit: w.limit * 6e4, got: (n) => { here = n; } });
+      good = true; return files;
+    } finally { clearInterval(tick); if (tty) process.stdout.write('\r\x1b[K'); say(`${label}: ${good ? 'done' : 'failed'} after ${secs()} s`); }
   };
-  const make = async (label, question) => {
-    try { return await once(label, question); } catch (e) {
+  const make = async (label, question, want = 1) => {
+    try { return await once(label, question, want); } catch (e) {
       const why = explain(e); leave(); if (net === 'relaxed' || !why.slow) stop(`That did not work: ${why.text}`);
       say(`The fast network did not do it: ${why.text}\nTrying the slow one, still on the subscription. Each step can take 5 to 10 minutes there, longer when there is a queue.`); net = 'relaxed';
-      try { return await once(label, question); } catch (e2) { stop(`That did not work either: ${explain(e2).text}`); }
+      try { return await once(label, question, want); } catch (e2) { stop(`That did not work either: ${explain(e2).text}`); }
     }
   };
 
   let chosen = o.asIs ? source : null, change = o.change;
   try {
     for (let round = 1; !chosen; round++) {
-      const pics = await make(`Making two pictures (${model.name})`, (n) => askPictures({ picture: source, words: o.input, change, head: o.head, net: n, model: model.name }));
+      const pics = await make(`Making two pictures (${model.name})`, (n) => askPictures({ picture: source, words: o.input, change, head: o.head, net: n, model: model.name }), 2);
       const files = pics.map((b, i) => { const f = path.join(dir, `picture-${round}-${i + 1}.png`); fs.writeFileSync(f, b); return f; });
       files.forEach((f, i) => { say(`  ${i + 1}: ${f}`); show(f); });
+      if (pics.length < 2) say('  The second one is late and was left out: r makes new ones.');
       leave(); // you may look for a long time: don't hold a connection meanwhile
       for (;;) {
         const c = readChoice(await ask(`Which one becomes the model? ${files.map((_, i) => i + 1).join(' or ')}, r = two new ones, m = another picture model, q = stop, or type what to change: `), files.length);

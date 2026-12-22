@@ -59,6 +59,7 @@ public class DiceActivity extends Activity {
     private String update; // the page's message once a newer build is found
     private String step; // the update's last step (SelfUpdate.step), or null
     private final SelfUpdate.Progress progress = this::onStep;
+    private final Runnable again = this::recreate; // another set of pages (WebSet)
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -129,7 +130,10 @@ public class DiceActivity extends Activity {
         });
         setContentView(root);
         immersive();
+        web.clearCache(true); // another set of pages may have come in (WebSet): nothing of the old one
         web.loadUrl(WebAssets.ROOT + getString(R.string.dice_page));
+        WebSet.watch(this, web);
+        WebSet.pages.add(again);
         SelfUpdate.listener = progress; // Android's answer (cancelled, failed) comes later
         SelfUpdate.clearNote(this); // opened after an update: its note has done its job
         checkUpdate();
@@ -210,7 +214,7 @@ public class DiceActivity extends Activity {
         if (tag.isEmpty()) return;
         new Thread(() -> {
             try {
-                long latest = ReleaseCheck.latest(tag), mine = ReleaseCheck.versionCode(this);
+                long latest = WebSet.newest(this, tag).version, mine = WebSet.known(this, ReleaseCheck.versionCode(this));
                 if (!ReleaseCheck.newer(latest, mine)) return;
                 main.post(() -> { update = ReleaseCheck.message(latest, mine, appName()); tellUpdate(); });
             } catch (Exception e) {
@@ -250,6 +254,8 @@ public class DiceActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (SelfUpdate.listener == progress) SelfUpdate.listener = null;
+        WebSet.pages.remove(again);
+        WebSet.unwatch(web);
         if (web != null) web.destroy();
         super.onDestroy();
     }

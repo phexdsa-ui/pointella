@@ -1544,4 +1544,5 @@ if (standalone) {
   if (listed) document.title = `${listed.title} · Pointella`;
   setTimeout(() => dotface.gameStart(standalone), 600); // the face settles first
 }
+window.__started = true; // the app: these pages run (WebSet.java goes back to its own ones without this)
 </script>
