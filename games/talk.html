@@ -254,14 +254,14 @@ function talkStep(now, dt) {
       voice.play(state.who, text).then((v) => { if (state.saidLine !== line || !state.talking || performance.now() > until) { v?.stop(); return; } state.saying = v; t0 = performance.now(); state.waitVoice = 0; });
     } else state.waitVoice = 0;
   }
-  if (!state.saying && now < state.waitVoice) t0 = now; // the voice is loading
+  const waits = !state.saying && now < state.waitVoice; if (waits) t0 = now; // the voice is loading: the mouth rests, as in a pause
   const V = state.saying, secs = (now - t0) / 1000;
   state.at = V ? (V.done() ? text.length : Math.min(text.length - 1, V.said() * text.length)) : Math.min(text.length, secs * TYPE);
   if (secs > (V ? V.dur : text.length / TYPE) + 1.2) { state.line++; t0 = now; state.at = 0; state.saying = null; }
   const saying = state.at < text.length, mood = state.mood ?? moodOf(text);
   state.lineMood = mood;
   $('line').innerHTML = ''; const b = document.createElement('b'); b.textContent = PRESETS[mood].label + ' · '; $('line').append(b, text.slice(0, Math.floor(state.at)));
-  return talker.update(dt, { talking: saying, tune: RIGGED[state.who].tune, text, at: state.at, mood, level: saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
+  return talker.update(dt, { talking: saying, tune: RIGGED[state.who].tune, text, at: state.at, mood, level: waits ? 0 : saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
 }
 
 // ---- drawing: idle sway; the face from the talk's parameters; state.hold = { t, params } holds all still (tests)

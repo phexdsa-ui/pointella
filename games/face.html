@@ -295,7 +295,7 @@ function moodStep(now, dt) {
   state.at = V ? (V.done() ? text.length : Math.min(text.length - 1, V.said() * text.length)) : Math.min(text.length, secs * TYPE);
   if (secs > (V ? V.dur : text.length / TYPE) + 1) { state.line++; nextLine(now); }
   const saying = state.at < text.length; $('say').textContent = text.slice(0, Math.floor(state.at));
-  return talker.update(dt, { ...say, talking: saying, text, at: state.at, level: saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
+  return talker.update(dt, { ...say, talking: saying, text, at: state.at, level: !V && now < lineAt ? 0 : saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
 }
 
 // ---- drawing

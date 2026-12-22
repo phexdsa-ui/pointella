@@ -242,13 +242,13 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
   const now = performance.now(), dt = Math.min(0.1, (now - (state.lastT ?? now)) / 1000); state.lastT = now;
   let params = null;
   if (cur.face) { // the mouth: the line's voice (its loudness) or, without one, the letters as they type
-    if (state.line && !state.saying && now < state.waitVoice) state.lineStart = now; // the voice is loading
+    const waits = !!state.line && !state.saying && now < state.waitVoice; if (waits) state.lineStart = now; // the voice is loading: the mouth rests, as in a pause
     const text = state.line, V = state.saying, secs = (now - state.lineStart) / 1000;
     if (text) state.at = V ? (V.done() ? text.length : Math.min(text.length - 1, V.said() * text.length)) : Math.min(text.length, secs * TYPE);
     const saying = !!text && state.at < text.length;
     if (text) $('say').textContent = text.slice(0, Math.floor(state.at));
     if (text && !saying && !state.tour) { state.saidAt ||= now; if (now - state.saidAt > 1500) hush(); } // one line, then the words go
-    params = talker.update(dt, { talking: saying, tune: cur.R.tune, text: text ?? '', at: state.at, mood: text ? moodOf(text) : 'neutral', level: saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
+    params = talker.update(dt, { talking: saying, tune: cur.R.tune, text: text ?? '', at: state.at, mood: text ? moodOf(text) : 'neutral', level: waits ? 0 : saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
     state.params = params;
     state.jaw = params.jawOpen;
   }

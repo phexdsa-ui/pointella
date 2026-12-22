@@ -37,15 +37,16 @@ function slow(V, ms) {
   return F;
 }
 // how many letters are shown, looked at every 20 ms from a tap on: did they start before the voice, did they ever go back
-async function watch(F, letters, go, ms) {
-  F.came = 0; const seen = { early: 0, back: 0, most: 0 }; let was = 0, first = true;
-  const look = () => { const n = Math.floor(letters() || 0); if (first) { was = n; if (n) return; first = false; } if (!F.came) seen.early = Math.max(seen.early, n); if (n < was) seen.back++; was = n; seen.most = Math.max(seen.most, n); };
+async function watch(F, letters, go, ms, jaw = () => 0) {
+  F.came = 0; const seen = { early: 0, back: 0, most: 0, jaw: 0 }, from = performance.now(); let was = 0, first = true;
+  const look = () => { const n = Math.floor(letters() || 0); if (first) { was = n; if (n) return; first = false; } if (!F.came && !n && performance.now() - from > 700) seen.jaw = Math.max(seen.jaw, jaw() || 0); if (!F.came) seen.early = Math.max(seen.early, n); if (n < was) seen.back++; was = n; seen.most = Math.max(seen.most, n); };
   const h = setInterval(look, 20); await go(); await wait(ms); clearInterval(h); return seen;
 }
-const say = (s) => `before the voice ${s.early}, went back ${s.back} times, most ${s.most}`;
-async function both(name, F, letters, go, again) {
-  F.ms = 1500; let s = await watch(F, letters, go, 3200);
+const say = (s) => `before the voice ${s.early}, went back ${s.back} times, most ${s.most}, jaw ${s.jaw.toFixed(2)}`;
+async function both(name, F, letters, jaw, go, again) {
+  F.ms = 1500; let s = await watch(F, letters, go, 3200, jaw);
   check(`${name}: nothing is typed until the voice is there, then the words start once`, s.early === 0 && s.back === 0 && s.most > 5, say(s));
+  check(`${name}: the mouth rests meanwhile`, s.jaw < 0.06, say(s));
   F.ms = VOICE_WAIT + 1000; s = await watch(F, letters, again, VOICE_WAIT + 1700);
   check(`${name}: a voice that takes too long is dropped, the words do not start again`, s.early > 3 && s.back === 0 && F.dropped > 0, `${say(s)}, dropped ${F.dropped}`);
 }
@@ -55,7 +56,7 @@ try {
   const r = () => W().__rigged, key = () => d().querySelector('#cast [data-who="mechanic"]');
   check('it loads', await until(() => r()?.who === 'mechanic' && !r().loading, 120000), r()?.error);
   let F = slow(r().voice, 0);
-  await both('a tapped name', F, () => r().at, () => tap(key()), () => tap(key()));
+  await both('a tapped name', F, () => r().at, () => r().jaw, () => tap(key()), () => tap(key()));
   frame.src = '../games/rigged.html?tour=1&look=dots&who=mechanic&tourSecs=60';
   check('Play all by a link loads', await until(() => r()?.who && r().tour && !r().loading, 120000), r()?.error);
   F = slow(r().voice, 300); await wait(1200);
@@ -68,14 +69,14 @@ try {
   const k = () => W().__talk;
   check('it loads', await until(() => k()?.ready, 120000), k()?.error);
   F = slow(k().voice, 0); const talk = () => tap(d().getElementById('talk'));
-  await both('Talk', F, () => (k().talking ? k().at : 0), talk, async () => { await talk(); await wait(200); await talk(); });
+  await both('Talk', F, () => (k().talking ? k().at : 0), () => k().jaw, talk, async () => { await talk(); await wait(200); await talk(); });
 
   section('the Face tool');
   frame.src = '../games/face.html?who=mechanic&tab=moods';
   const f = () => W().__face;
   check('it loads', await until(() => f()?.ready, 120000), f()?.error);
   F = slow(f().voice, 0);
-  await both('Talk', F, () => (f().talking ? f().at : 0), talk, async () => { await talk(); await wait(200); await talk(); });
+  await both('Talk', F, () => (f().talking ? f().at : 0), () => f().params.jawOpen, talk, async () => { await talk(); await wait(200); await talk(); });
 
   section('the story scene');
   frame.src = '../games/scene.html?seed=5&left=warrior&right=mechanic&ships=3&look=dots&fs=0';
@@ -84,7 +85,7 @@ try {
   W().Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test'));
   F = slow(c().voice, 0); const log = d().getElementById('log');
   if (c().auto) await tap(d().getElementById('auto')); await until(() => !c().typing, 20000);
-  await both('the next line', F, () => c().shown, () => tap(log), async () => { await until(() => !c().typing, 8000); await tap(log); });
+  await both('the next line', F, () => c().shown, () => Math.max(c().jawNow.left ?? 0, c().jawNow.right ?? 0), () => tap(log), async () => { await until(() => !c().typing, 8000); await tap(log); });
   const errors = frameErrors(frame); check('no errors in the page', errors.length === 0, errors.join(' | '));
 } catch (e) { check('the checks ran to the end', false, e.stack ?? e.message); }
 frame.src = 'about:blank'; await wait(50); restore();
