@@ -7,12 +7,37 @@ direction was found and typed by hand.
 | Tool | What |
 | --- | --- |
 | `tools/model-kit/sogni.mjs` | asks Sogni for a picture, a changed picture, or a model from a picture |
+| `tools/model-kit/character.mjs` | a character model for yourself, in one go: picture or words in, 3D model out (below) |
 | `tools/model-kit/finish.mjs` | the raw model stands up, nose to +z, only its colour, compressed, and the light copy for the highlights: about 3 s |
 | `tools/model-kit/look.mjs` | one picture with every side of it, the back with a grid |
 | `tools/model-kit/geometry.mjs` | the maths; test: `tests/test-model-kit.html` |
 | `src/chars/gear/bake-piece.mjs` | the same step for a gear piece, which hangs on a body ([gear.md](gear.md)) |
 
 What each needs installed (outside the repo) and every option stands at its top.
+
+## A character of your own
+
+Phex (2026-12-22): "can i have a simple to use script to generate a sogni character model myself?" One file, which also
+works copied out of the repo; it needs only Node 22 or newer.
+
+```
+node tools/model-kit/character.mjs photo.jpg
+node tools/model-kit/character.mjs "an old sea captain with a grey beard, long red coat"
+```
+
+It asks for the Sogni key (hidden, not saved; or `SOGNI_API_KEY`), makes two A-pose pictures and opens them. `1` or `2`
+makes the model from that one, `r` makes two new ones, any other words are what to change, `q` stops. Then come the
+`.glb` and `look.html`, a page to turn it around in (it needs the internet for its viewer), in `~/sogni-characters/`.
+
+- `--change "…"`: what should differ from the picture. `--head`: only the head, with a far better face than on a whole
+  body. `--as-is`: the picture is ready, straight to 3D. `--slow`, `--out <folder>`: at the file's top.
+- Always on the subscription, never Spark. When the fast network refuses (its share for the day is used up), it goes on
+  with the slow one by itself.
+- What to expect: no skeleton, so it stands but does not move or talk; the back is made up from the front; chrome tends
+  to turn white; small emblems smear. A character for the game's cast still goes the way in
+  [characters.md](characters.md).
+
+Choices made while building: two pictures a round, a stop to look before the 3D step, the folder.
 
 ## The steps
 
