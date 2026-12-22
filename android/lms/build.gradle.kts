@@ -49,7 +49,9 @@ val copyWeb by tasks.registering(Sync::class) {
     val resOut = layout.buildDirectory.dir("res-out")
     // The pages and scripts as one set, for an update without a new APK (tools/web-set.mjs): build/web-out.
     val webOut = layout.buildDirectory.dir("web-out")
-    val build = 10000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+    // a try-out build (docs/resources.md, "Trying it on a phone"): the set is one build newer than its own APK
+    val ahead = (System.getenv("POINTELLA_AHEAD") ?: "0").toInt()
+    val build = 10000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt() + (if (ahead > 0) ahead + 1 else 0)
     val release = System.getenv("POINTELLA_RELEASE") ?: "lms"
     inputs.files(File(tools, "res-bundles.mjs"), File(tools, "split-res.mjs"), File(tools, "web-set.mjs"))
     inputs.files(fileTree(projectDir) { exclude("build/**") }, fileTree(rootProject.file("shell")) { exclude("build/**") })
@@ -80,7 +82,7 @@ android {
         minSdk = 26
         targetSdk = 35
         // Same numbering as Pointella (android/app), so all the apps say the same build.
-        versionCode = 10000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionCode = 10000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt() + (System.getenv("POINTELLA_AHEAD") ?: "0").toInt()
         versionName = "0.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
         manifestPlaceholders["appLabel"] = "Last Man Standing"
     }

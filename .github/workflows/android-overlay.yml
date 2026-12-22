@@ -26,6 +26,11 @@ on:
       - 'packs/**'
       - '.github/workflows/android-overlay.yml'
   workflow_dispatch:
+    inputs:
+      try_update:
+        description: 'On a branch: a preview with a small update already waiting for it (docs/resources.md)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -91,6 +96,10 @@ jobs:
         run: |
           SLUG=$(echo "${GITHUB_REF_NAME#claude/}" | tr -c 'A-Za-z0-9._\n-' '-')
           echo "POINTELLA_RELEASE=preview-${SLUG}" >> "$GITHUB_ENV"
+          # its number is ahead of main's, so it installs whatever main builds meanwhile; its set is one more
+          if [ "$TRY" = "true" ]; then echo "POINTELLA_AHEAD=20" >> "$GITHUB_ENV"; fi
+        env:
+          TRY: ${{ inputs.try_update }}
 
       - name: Unit tests (plain Java logic, no phone)
         run: gradle -p android testDebugUnitTest --no-daemon
@@ -146,6 +155,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VC=$((10000 + GITHUB_RUN_NUMBER))
+          if [ "${POINTELLA_AHEAD:-0}" -gt 0 ]; then VC=$((VC + POINTELLA_AHEAD + 1)); fi # the set's
           WEB_APP=""; WEB_LMS=""
           if [ -f android/app/build/web-out/web-app.json.sig ]; then WEB_APP=$(ls android/app/build/web-out/web-app.*); fi
           if [ -f android/lms/build/web-out/web-lms.json.sig ]; then WEB_LMS=$(ls android/lms/build/web-out/web-lms.*); fi

@@ -110,6 +110,12 @@ long as that has something newer than the phone; else the regular ones. So a
 second push to a branch can be tried on the phone as a set, also when main has
 built since (on 2026-12-22 main's whole app replaced a preview that way).
 
+**Trying it on a phone**: run the Android APK workflow by hand on the branch with
+`try_update`. Its APK is numbered 20 builds ahead of main's, so it installs
+whatever main builds meanwhile, and the same release already holds its set, one
+build newer. So one install and one tap show the whole way. The phone takes
+regular builds again once main has passed that number.
+
 ## The key
 
 `WEB_SIGN_KEY` (GitHub › Settings › Secrets and variables › Actions) is an EC
