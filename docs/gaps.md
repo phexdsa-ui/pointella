@@ -193,7 +193,6 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 Newest first, from 2026-12-22 on: what it was, and what closed it.
 
-- 2026-12-22: Fear was too harsh on eight of the textured characters; they have the softer one Phex set for Nova (PR 403).
 - 2026-12-22: the released game on the web had no fonts, and would have had no music after the next release (PR 401).
 - 2026-12-22: the opening's portraits follow the voice's mouth shapes in live 3D (PR 377), and Chill's music plays under the scene (PR 391).
 - 2026-12-22: the Pointella app had grown from 267 to 359 MB with 3D models that no page in it opens; they are left out now, and a check keeps them out.
