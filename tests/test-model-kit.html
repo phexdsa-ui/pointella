@@ -13,7 +13,20 @@
 <script type="module">
 import { createChecks } from './test-touch.js';
 import { askModel, askPictures, checkModel, explain, findModel, gather, HELP, isPicture, MODELS, PIPELINES, readArgs, readChoice, viewPage } from '../tools/model-kit/character.mjs';
+import { cropHead, headIn, join, readGlb, readPng, writeGlb } from '../tools/model-kit/join.mjs';
 import { cross, dot, endsOf, frameOf, nozzleFloor, place, unit } from '../tools/model-kit/geometry.mjs';
+
+// Node's zlib as far as the kit needs it, with nothing packed (blocks of up to 65535 bytes as they are)
+const zlib = {
+  deflateSync(a) { const o = [120, 1]; for (let i = 0; i < a.length; i += 65535) { const p = a.subarray(i, i + 65535), n = p.length; o.push(i + n >= a.length ? 1 : 0, n & 255, n >> 8, ~n & 255, (~n >> 8) & 255); for (const x of p) o.push(x); } return Uint8Array.from([...[o].flat(), 0, 0, 0, 0]); },
+  inflateSync(a) { const o = []; for (let i = 2, last = 0; !last;) { last = a[i]; const n = a[i + 1] | (a[i + 2] << 8); for (let j = 0; j < n; j++) o.push(a[i + 5 + j]); i += 5 + n; } return Uint8Array.from(o); },
+  crc32(a) { let c = -1; for (const x of a) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0); } return ~c >>> 0; } };
+// a figure of round slices, 2 high: feet at -1, shoulders from .62 down, neck, head with a nose; `from` leaves out what is below
+const wide = (y) => (y > 0.7 ? 0.13 * Math.sqrt(Math.max(0, 1 - ((y - 0.84) / 0.16) ** 2)) + 0.001 : y > 0.62 ? 0.07 : 0.3 - Math.max(0, y - 0.5) * 0.8);
+function figure(from, fine, change = (v) => v) {
+  const P = [], I = [], round = 72; for (let k = 0; k <= fine; k++) for (let a = 0; a < round; a++) { const y = 1 - (1 - from) * k / fine, w = wide(y), u = a / round * Math.PI * 2, nose = y > 0.8 && y < 0.86 && a === round / 4 ? 1.35 : 1; P.push(...change([Math.cos(u) * w, y, Math.sin(u) * w * 0.8 * nose])); if (k) { const b = (a + 1) % round, p = (k - 1) * round, q = k * round; I.push(p + a, q + a, p + b, p + b, q + a, q + b); } }
+  return writeGlb([[{ g: { materials: [{}] } }, { at: { POSITION: Float32Array.from(P) }, index: Uint32Array.from(I) }]]);
+}
 
 const t = createChecks(document.getElementById('out')), { check, section } = t;
 let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -62,6 +75,21 @@ try {
     { const d = askModel(pic), h = askModel(pic, 'high'); check('pipeline default: the settings of our ships', d.meshTargetFaces === 300000 && d.textureSize === 2048 && d.normalMapSize === 1024 && readArgs(['a.png']).pipeline === 'default');
       check('pipeline high: the most Sogni makes', h.meshTargetFaces === 700000 && h.textureSize === 4096 && h.normalMapSize === 2048 && h.ambientOcclusionSize === 1024 && readArgs(['a.png', '--pipeline', 'high']).pipeline === 'high');
       check('every pipeline sets the same things, names picture models there are, and is in --help', Object.entries(PIPELINES).every(([k, x]) => Object.keys(x.model).join() === Object.keys(PIPELINES.default.model).join() && findModel(MODELS.picture, x.picture.picture) && findModel(MODELS.words, x.picture.words) && HELP.includes(`${k} `) && HELP.includes(x.about))); }
+    { const b = askPictures({ picture: pic, bust: true }); check('the head for a body: a square close-up with the collar, to be joined at', b.width === b.height && /whole collar/.test(b.positivePrompt) && !/A-pose/.test(b.positivePrompt)); check('only pipeline high makes a sharp head', PIPELINES.high.head && !PIPELINES.default.head); }
+    { // a light ground, a figure 100 wide with its head at 30..70
+      const w = 120, h = 200, rgb = new Uint8Array(w * h * 3).fill(200), box = (x0, y0, x1, y1, c) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) rgb.set(c, (y * w + x) * 3); }; box(50, 20, 74, 50, [180, 90, 60]); box(56, 50, 68, 56, [180, 90, 60]); box(32, 56, 92, 190, [160, 20, 20]);
+      const c = headIn({ w, h, k: 3, data: rgb }), { writePng } = await import('../tools/model-kit/join.mjs'), back = readPng(writePng(w, h, rgb, zlib), zlib); check('a .png is read as it was written', back.w === w && back.h === h && back.data.every((x, i) => x === rgb[i]));
+      check('the head is found in the picture, with the shoulders\' start', c.x < 50 && c.x + c.side > 74 && c.y < 20 && c.y + c.side > 56 && c.side < 90, JSON.stringify(c));
+      const big = readPng(cropHead(writePng(w, h, rgb, zlib), zlib, 64), zlib); check('and cut out as a square of its own', big.w === 64 && big.data[(32 * 64 + 32) * 3] === 180 && big.data[0] === 200);
+      let no = ''; try { headIn({ w, h, k: 3, data: new Uint8Array(w * h * 3).fill(9) }); } catch (e) { no = e.message; } check('an empty picture has no head', /no figure/.test(no)); }
+    { // the same head three times as large, nodding and moved
+      const size = 3.2, nod = 0.12, away = ([x, y, z]) => { const c = Math.cos(nod), n = Math.sin(nod), Y = (y - 0.8) * size, Z = z * size; return [x * size + 0.3, c * Y - n * Z, n * Y + c * Z - 0.2]; };
+      const body = figure(-1, 260), r = join(body, figure(0.42, 400, away), zlib), g = JSON.parse(new TextDecoder().decode(r.glb.subarray(20, 20 + new DataView(r.glb.buffer).getUint32(12, true))));
+      check('a head of another size, turned and moved, comes to lie on the body\'s own', r.off < 0.004 && Math.abs(r.place[0] * size - 1) < 0.03 && Math.abs(r.place[4] + nod) < 0.04, `${r.off.toFixed(4)} ${r.place.map((x) => x.toFixed(3))}`);
+      const [b, h] = g.meshes.map((m) => g.accessors[m.primitives[0].attributes.POSITION]); check('the body keeps its feet and loses its head, the head keeps its crown', b.min[1] < -0.99 && b.max[1] < 0.8 && h.max[1] > 0.98 && h.max[1] < 1.02 && h.min[1] > 0.3, `${b.max[1].toFixed(2)} ${h.min[1].toFixed(2)}`);
+      check('they meet: the cut is below the chin, nothing is missing between', r.cut.front <= r.cut.back && r.cut.front < 0.7 && h.min[1] < b.max[1] + 0.02);
+      check('and it is one whole file with both materials', new DataView(r.glb.buffer).getUint32(8, true) === r.glb.length && g.materials.map((m) => m.name).join() === 'body,head' && g.accessors.length === 4);
+      let no = ''; try { readGlb(r.glb); } catch (e) { no = e.message; } check('a file that is two meshes already is refused', /one plain mesh/.test(no)); }
     check('no question carries its own way to pay', [q, w, h, askModel(pic)].every((x) => !('billingMode' in x) && !('tokenType' in x)));
     check('2 picks the second, 3 of 2 and nothing ask again', readChoice(' 2 ', 2).pick === 1 && !Object.keys(readChoice('3', 2)).length && !Object.keys(readChoice('', 2)).length);
     check('r makes new ones, words change them, q stops', readChoice('r', 2).again && readChoice('longer hair', 2).change === 'longer hair' && readChoice('q', 2).stop);
