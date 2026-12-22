@@ -146,7 +146,7 @@ is lit while it is on (`.pt-key.on`, with `aria-pressed`).
 
 ### 8. A viewer page (`ui/viewer.css`, `ui/viewer.js`)
 
-For a page that shows one thing with controls round it: ships, characters,
+For a page that shows one thing with controls round it: ships, buildings, characters,
 the talking frame. Phex sent a picture of the ships page with the colour pills
 lying under the row of buttons: "overlaps like those are a nogo". The rows were
 placed by hand from the bottom edge, so one that wrapped ran into the next.

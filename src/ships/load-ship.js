@@ -9,10 +9,13 @@
 //                             take the team colour
 //   loadShip(id, material, { step, len })
 //     returns { root, model, dots, textured, lines, size }
+//   loadModel(entry, { model, lines }, material, { step, len })   the same for a model of another
+//                             list (the buildings, src/builds/builds.js); entry: title, turn, angle, minLen
 //   teamPaint(material, team) a model's glowing parts (bright and bluish in its texture) in the
 //                             team colour; the rest of the hull keeps the ship's own colour
 //   teamShip(ship, team, highlights)  one more of a loaded ship in a team's colours (its own
-//                             materials, so ships of two teams can differ): { root, dots }
+//                             materials, so ships of two teams can differ): { root, dots };
+//                             { paint: false }: only the highlights take it (the warp portal's swirl keeps its colours)
 import * as THREE from 'three';
 import { loadGlb, edgeLines } from '../chars/sample.js';
 import { SHIPS, shipFiles } from './ships.js';
@@ -29,8 +32,9 @@ export function dotsMaterial(size = 3.4, { team = null } = {}) {
   });
 }
 
-export async function loadShip(id, material, { step = async () => {}, len = 10 } = {}) {
-  const S = SHIPS[id], f = shipFiles(id);
+export const loadShip = (id, material, opts) => loadModel(SHIPS[id], shipFiles(id), material, opts);
+
+export async function loadModel(S, f, material, { step = async () => {}, len = 10 } = {}) {
   await step(0.1, `Downloading the ${S.title}…`);
   const [model, lines] = await Promise.all([loadGlb(f.model), loadGlb(f.lines)]);
   await step(0.6, 'Drawing the highlights…');
@@ -63,9 +67,9 @@ export function teamPaint(material, team) {
 }
 
 // ship: { model, dots } as loadShip gives them; highlights: a team dotsMaterial whose uniforms are shared
-export function teamShip(ship, team, highlights) {
+export function teamShip(ship, team, highlights, { paint = true } = {}) {
   const group = ship.model.clone(true);
-  group.traverse((o) => { if (o.isMesh && o.material?.map) { o.material = o.material.clone(); teamPaint(o.material, team); } });
+  if (paint) group.traverse((o) => { if (o.isMesh && o.material?.map) { o.material = o.material.clone(); teamPaint(o.material, team); } });
   const g = ship.dots.geometry, geo = new THREE.BufferGeometry();
   geo.setAttribute('position', g.attributes.position); geo.setAttribute('aCol', g.attributes.aCol);
   const mat = highlights.clone(); mat.uniforms = { ...highlights.uniforms, uTeam: team };

@@ -39,6 +39,11 @@ export const FEATURED = [
     file: 'games/ships.html', card: 'thumbs/fleets.jpg', tour: 'games/ships.html?tour=1',
   },
   {
+    section: 'resources', kind: 'page', title: 'Buildings',
+    about: 'A station, a turret, a warp portal, a drill and a wrecked ship, up close and in team colours.',
+    file: 'games/builds.html', card: 'thumbs/builds.jpg', tour: 'games/builds.html?tour=1',
+  },
+  {
     section: 'resources', kind: 'page', title: 'Faces that talk',
     about: 'A character up close, talking in its own voice and mood.',
     file: 'games/talk.html?view=textured', card: 'thumbs/talk.jpg',
@@ -160,6 +165,7 @@ export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-22', title: 'Buildings up close', pic: 'thumbs/builds.jpg', text: 'A new page with the station, turret, warp portal, drill and a wrecked ship as 3D models with glowing dots.', page: 'games/builds.html' },
   { date: '2026-12-22', text: 'Ships: a new tab, Rim, with a cargo hauler, a mining ship and a pirate raider.', page: 'games/ships.html?ship=hauler' },
   { date: '2026-12-22', text: 'Music: a cosy loop for Chill, a tense one for Rift Breach, a heavy one for monster fights and punk rock for Spike against Bärchen. The note beside Start switches it off.', page: 'games/lms.html' },
   { date: '2026-12-22', title: 'Spike against Bärchen', pic: 'thumbs/fight.jpg', text: 'The characters share moves now: walk, punch, kick, block, get hit, fall. See them on the Characters page, or watch two of them fight.', page: 'games/fight.html' },

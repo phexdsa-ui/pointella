@@ -158,7 +158,7 @@ names, the weapons (hauler ward, mining ship lance, raider darts).
 
 ## Shared loading
 
-`src/ships/load-ship.js` (`loadShip`, `dotsMaterial`, `teamPaint`, `teamShip`)
+`src/ships/load-ship.js` (`loadShip`, `loadModel` for things that are not ships ([builds.md](builds.md)), `dotsMaterial`, `teamPaint`, `teamShip`)
 loads a ship with its highlights for any page, and paints a copy of it in a
 team colour: the ships page and the story scene ([story-scene.md](story-scene.md)),
 where one ship is cloned for each flight. The loader turns every model so its

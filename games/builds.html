@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Buildings · Pointella</title>
+<script src="../test-errors.js"></script>
+<script src="../src/promo/clock.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="../ui/viewer.css">
+<style>
+/* Buildings: textured models drawn as they are, with Pointella's glowing dot highlights on top, as on the ships page. */
+#sky { position: fixed; inset: 0; background: radial-gradient(120% 80% at 50% 35%, rgba(60,110,230,.2), transparent 60%), radial-gradient(90% 60% at 50% 110%, rgba(40,200,170,.14), transparent 70%), #04050b; }
+#name { margin: 0; font: 400 clamp(20px, 7vmin, 30px)/1.1 var(--font-display); color: var(--dot-soft); text-shadow: var(--glow-dot); }
+#name small { display: block; font: 500 15px/1.4 var(--font-text, Fredoka, sans-serif); letter-spacing: .02em; opacity: .75; text-shadow: none; }
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<div class="vw">
+  <div class="vw-top">
+    <div id="builds" class="vw-pick"></div>
+    <p class="vw-credit">Made with Sogni · drag to turn</p>
+  </div>
+  <div class="vw-stage" id="stage">
+    <canvas id="gl"></canvas>
+    <div class="vw-over"><p id="name" hidden></p></div>
+    <div id="load" class="vw-load"><div id="steps" class="vw-steps"></div><div id="msg" class="vw-msg">Loading…</div></div>
+  </div>
+  <div class="vw-dock">
+    <div id="teams" class="vw-dots"></div>
+    <div id="bar" class="vw-keys">
+      <button id="lights" class="pt-key on" data-ic="glow" aria-pressed="true"><span>Highlights</span></button>
+      <button id="spin" class="pt-key on" data-ic="turn" aria-pressed="true"><span>Turn</span></button>
+      <button id="tour" class="pt-key" data-ic="tour" aria-pressed="false"><span>Play all</span></button>
+    </div>
+  </div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// The buildings page: every building in src/builds/builds.js. ?build=<id>, ?team=<id>; ?tour=1 shows them
+// all, one after the other (Play all), ?tourSecs=<s> how long each stays. Tests read window.__builds
+// (build, team, teamRGB, lines, textured, frames, yaw, tour, error).
+import * as THREE from 'three';
+import { BUILDS, buildFiles } from '../src/builds/builds.js';
+import { SHIP_TEAMS } from '../src/ships/ships.js';
+import { dotsMaterial, loadModel, teamShip } from '../src/ships/load-ship.js';
+import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
+
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), canvas = $('gl');
+const LEN = 10, IDS = Object.keys(BUILDS), TOUR_SECS = +(q.get('tourSecs') || 8);
+const state = window.__builds = { build: null, wanted: null, loading: false, team: SHIP_TEAMS.some((t) => t.id === q.get('team')) ? q.get('team') : SHIP_TEAMS[0].id, teamRGB: null, lines: 0, textured: false, frames: 0, yaw: 0.6, spin: true, highlights: true, tour: false, error: null };
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+// the ships page's light
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 0.1, 400);
+scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1020, 1.1));
+const key = new THREE.DirectionalLight(0xfff2e0, 2.2); key.position.set(-4, 6, 8); scene.add(key);
+const rim = new THREE.DirectionalLight(0x6f9bff, 1.6); rim.position.set(6, 2, -8); scene.add(rim);
+const TEAM = { value: new THREE.Color() }, DOTS = dotsMaterial(3.4, { team: TEAM });
+
+const N = 12;
+for (let i = 0; i < N; i++) $('steps').append(document.createElement('i'));
+async function step(at, text) {
+  [...$('steps').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * N)));
+  $('msg').textContent = text;
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+}
+const ASSETS = new Map(); // loaded once each; one that failed can be asked for again
+const assetOf = (id, on) => { if (!ASSETS.has(id)) ASSETS.set(id, loadModel(BUILDS[id], buildFiles(id), DOTS, { step: on, len: LEN }).catch((e) => { ASSETS.delete(id); throw e; })); return ASSETS.get(id); };
+
+let cur = null, asked = 0; // the newest one asked for: a slower one before it never shows
+async function show(id) {
+  const S = BUILDS[id], mine = ++asked;
+  Object.assign(state, { wanted: id, build: null, loading: true, error: null });
+  for (const b of $('builds').children) lit(b, b.dataset.build === id);
+  toKey($('builds').querySelector('.on'));
+  $('load').hidden = false; $('msg').classList.remove('bad');
+  if (cur) { scene.remove(cur.root); cur = null; }
+  try {
+    const a = await assetOf(id, (at, text) => (mine === asked ? step(at, text) : undefined));
+    if (mine !== asked) return;
+    cur = teamShip(a, TEAM, DOTS, { paint: S.paint !== false }); cur.dots.visible = state.highlights; scene.add(cur.root);
+    $('name').innerHTML = `${S.title}<small>${S.about}</small>`; $('name').hidden = !state.tour;
+    $('load').hidden = true;
+    Object.assign(state, { build: id, lines: a.lines, textured: a.textured, loading: false, shownAt: performance.now() });
+  } catch (e) {
+    if (mine !== asked) return;
+    state.error = String(e?.message ?? e); state.loading = false;
+    $('msg').textContent = `Could not load the ${S.title}: ${state.error}. Tap its name to try again.`; $('msg').classList.add('bad');
+  }
+}
+for (const [id, S] of Object.entries(BUILDS)) $('builds').append(viewKey(S.title, S.icon, { data: { build: id }, onclick: () => { setTour(false); show(id); } }));
+const toKey = pickRow($('builds'));
+function setTeam(id) {
+  state.team = id; TEAM.value.set(SHIP_TEAMS.find((t) => t.id === id).color).convertSRGBToLinear(); state.teamRGB = TEAM.value.toArray();
+  for (const b of $('teams').children) lit(b, b.dataset.team === id);
+}
+for (const T of SHIP_TEAMS) {
+  const b = viewKey(T.name, null, { data: { team: T.id }, onclick: () => setTeam(T.id) }), i = document.createElement('i');
+  i.style.color = T.color; b.prepend(i); $('teams').append(b);
+}
+setTeam(state.team);
+dressKeys(document);
+$('lights').onclick = () => { state.highlights = !state.highlights; lit($('lights'), state.highlights); if (cur) cur.dots.visible = state.highlights; };
+$('spin').onclick = () => { setTour(false); state.spin = !state.spin; lit($('spin'), state.spin); };
+// Play all: each building in turn, its name and what it does over it, each in the next team's colour.
+function setTour(on) {
+  if (state.tour === on) return;
+  state.tour = on; lit($('tour'), on); $('name').hidden = !on || !state.build; state.shownAt = performance.now();
+  if (on && !state.spin) { state.spin = true; lit($('spin'), true); }
+}
+$('tour').onclick = () => setTour(!state.tour);
+function tourStep(now) {
+  const next = IDS[(IDS.indexOf(state.build) + 1) % IDS.length];
+  if (now - state.shownAt < TOUR_SECS * 1000) { assetOf(next).catch(() => {}); return; } // the next one loads meanwhile
+  setTeam(SHIP_TEAMS[(SHIP_TEAMS.findIndex((t) => t.id === state.team) + 1) % SHIP_TEAMS.length].id); show(next);
+}
+
+let drag = null, pitch = 0.3, dist = 1, last = performance.now();
+canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) */ } });
+canvas.addEventListener('pointermove', (e) => { if (!drag) return; state.yaw -= (e.clientX - drag.x) * 0.01; pitch = Math.max(-1.2, Math.min(1.2, pitch + (e.clientY - drag.y) * 0.006)); drag = { x: e.clientX, y: e.clientY }; });
+for (const up of ['pointerup', 'pointercancel']) canvas.addEventListener(up, () => { drag = null; });
+canvas.addEventListener('wheel', (e) => { dist = Math.max(0.4, Math.min(3, dist * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
+onStage($('stage'), (w, h) => {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  DOTS.uniforms.uScale.value = h * dpr;
+});
+(function frame(now) {
+  requestAnimationFrame(frame);
+  if (state.tour && cur && !state.loading) tourStep(now);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (state.spin && !drag) state.yaw += dt * 0.3;
+  const fit = Math.tan(16 * Math.PI / 180) * Math.min(1, camera.aspect); // the narrower of the two view angles
+  const r = LEN / 2 / fit * 1.3 * dist; // buildings are tall as well as wide: a little further off than a ship
+  camera.position.set(Math.sin(state.yaw) * Math.cos(pitch) * r, Math.sin(pitch) * r, Math.cos(state.yaw) * Math.cos(pitch) * r); camera.lookAt(0, 0, 0);
+  DOTS.uniforms.uTime.value = now / 1000;
+  renderer.render(scene, camera);
+  if (cur) state.frames++;
+})(performance.now());
+show(q.get('build') in BUILDS ? q.get('build') : IDS[0]);
+if (q.get('tour') === '1') setTour(true);
+</script>
+</body>
+</html>
