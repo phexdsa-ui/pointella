@@ -21,7 +21,7 @@
 // Units are the canvas's (CSS px). No state beyond caches of points.
 
 import { BRAND } from '../../ui/brand.js';
-import { ROOM, TILT, shipArt, shipOf, shipPicture } from './ship-art.js';
+import { ROOM, TILT, flagshipOf, shipArt, shipOf, shipPicture } from './ship-art.js';
 
 const C = BRAND.color;
 const TAU = Math.PI * 2;
@@ -127,16 +127,18 @@ function drawModelShip(g, x, y, R, t, colour, k, o) {
   };
   glow(g, x, y, R * 2.1, dead ? hex(C['mood-coral']) : base, dead ? 0.12 : 0.2);
   ring(false);
-  if (g.glShips?.()) g.glShip(ship, x, y, half);
-  else {
-    const w = half * ROOM, c = shipPicture(ship, w * 2 * Math.min(2, globalThis.devicePixelRatio || 1));
-    if (c) { g.imageSmoothingEnabled = true; g.drawImage(c, x - w, y - w, w * 2, w * 2); }
-  }
+  putShip(g, ship, x, y, half);
   ring(true);
   if (dead) { dotsBegin(); embers(g, x, y, R, t, o.state); dotsEnd(g); }
   if (o.shield) drawShield(g, x, y, R, t, typeof o.shield === 'object' ? o.shield : {});
 }
 const RING = 1.72;
+// a 3D ship, half its length `half`: among the GPU's dots, or as a picture on a plain 2D canvas
+function putShip(g, ship, x, y, half) {
+  if (g.glShips?.()) { g.glShip(ship, x, y, half); return; }
+  const w = half * ROOM, c = shipPicture(ship, w * 2 * Math.min(2, globalThis.devicePixelRatio || 1));
+  if (c) { g.imageSmoothingEnabled = true; g.drawImage(c, x - w, y - w, w * 2, w * 2); }
+}
 // In 3D from its model once that is there (ship-art.js, docs/lms/model-ships.md), in its team's faction; until
 // then, with ?ships=0 and in any other colour the lit sphere of dots in the team's die look.
 export function drawMothership(g, x, y, R, t, colour, o = {}) {
@@ -505,28 +507,34 @@ export function drawShipHD(g, x, y, s, colour, dir, kind, t, i = 0) {
 }
 
 // a flagship and its modifier, alive. s: its size in px. s < 4: a bright dot
-export function drawFlagship(g, x, y, s, colour, dir, flag, t) {
+export function drawFlagship(g, x, y, s, colour, dir, flag, t, o = {}) {
   const base = typeof colour === 'string' ? hex(colour) : colour, acc = hex(FLAG_COLOUR[flag] ?? C.ink), c = Math.cos(dir), sn = Math.sin(dir), W = [255, 255, 255];
-  if (s < 4) { g.fillStyle = rgba(mix(base, W, 0.45)); g.beginPath(); dotP(g, x, y, Math.max(1.6, s * 0.55)); g.fill(); return; }
-  glow(g, x, y, s * 2.4, acc, 0.18);
+  const k3 = flagshipOf(colour, flag);
+  if (k3 >= 0 && (o.map || s >= 4)) {   // from its 3D model (ship-art.js), half its length twice s; its modifier's dots over it
+    glow(g, x, y, s * 2.6, base, 0.3);
+    putShip(g, { k: k3, heading: dir, bank: o.bank ?? 0, rgb: base }, x, y, s * 2);
+    if (o.bare) return;
+  } else if (s < 4) { g.fillStyle = rgba(mix(base, W, 0.45)); g.beginPath(); dotP(g, x, y, Math.max(1.6, s * 0.55)); g.fill(); return; }
+  else glow(g, x, y, s * 2.4, acc, 0.18);
+  const hull = k3 >= 0 ? () => {} : drawHull;   // the dot hull only while there is no model
   const dot = (px, py, r, col, a = 1) => { g.fillStyle = rgba(col, a); g.beginPath(); dotP(g, px, py, r); g.fill(); };
   if (flag === 'shift') {          // two halves trade colours; a ring of arrow dots turns one way, then back
     const k = 0.5 + 0.5 * Math.sin(t * 1.6), flip = Math.sin(t * 0.8) > 0 ? 1 : -1;
-    drawHull(g, x, y, s, base, dir, 'shift', (p) => (p[1] > 0 ? mix(base, acc, k) : mix(acc, base, k)));
+    hull(g, x, y, s, base, dir, 'shift', (p) => (p[1] > 0 ? mix(base, acc, k) : mix(acc, base, k)));
     for (let i = 0; i < 24; i++) {
       const a = i / 24 * TAU + flip * t * 1.4, big = i % 6 === 0;
       dot(x + Math.cos(a) * s * 1.7, y + Math.sin(a) * s * 1.7, s * (big ? 0.1 : 0.05), acc, big ? 1 : 0.55);
       if (big) for (let j = 1; j < 3; j++) { const b = a - flip * j * 0.09; dot(x + Math.cos(b) * s * 1.7, y + Math.sin(b) * s * 1.7, s * 0.06 * (1 - j / 3), acc); }
     }
   } else if (flag === 'pierce') {  // a needle; a beam of dots runs ahead and punches through a shield arc
-    drawHull(g, x, y, s, base, dir, 'pierce', (p) => (p[0] > 1.7 ? W : base));
+    hull(g, x, y, s, base, dir, 'pierce', (p) => (p[0] > 1.7 ? W : base));
     const u = (t * 0.9) % 1;
     for (let i = 0; i < 26; i++) { const d = 2.3 + i * 0.22, a = Math.max(0, 1 - Math.abs(i / 26 - u) * 4); if (a > 0) dot(x + c * d * s, y + sn * d * s, s * 0.08 * (0.6 + a), mix(acc, W, 0.5), a); }
     const ax = x + c * s * 6, ay = y + sn * s * 6, sky = hex(C['mood-sky']);
     for (let i = 0; i < 22; i++) { const a = dir + Math.PI + (i / 21 - 0.5) * 1.6; if (Math.abs(i / 21 - 0.5) < 0.12 && u > 0.55) continue; dot(ax + Math.cos(a) * s * 1.2, ay + Math.sin(a) * s * 1.2, s * 0.06, sky, 0.7); }
     if (u > 0.55) for (let i = 0; i < 8; i++) { const a = dir + (H(i) - 0.5) * 1.4, d = (u - 0.55) * s * 6 * (0.5 + H(i * 3)); dot(ax - c * s * 1.2 + Math.cos(a) * d, ay - sn * s * 1.2 + Math.sin(a) * d, s * 0.05, sky, 1 - (u - 0.55) * 2); }
   } else if (flag === 'guard') {   // a dome under hex plates of dots; a hit lights a plate and slides off
-    drawHull(g, x, y, s, base, dir, 'guard');
+    hull(g, x, y, s, base, dir, 'guard');
     const hit = (t * 0.7) % 1, side = Math.floor(t * 0.7) % 6;
     for (let k = 0; k < 6; k++) {
       const a0 = k / 6 * TAU + Math.PI / 6, a1 = (k + 1) / 6 * TAU + Math.PI / 6, lit = k === side ? Math.max(0, 1 - hit * 2.5) : 0;
@@ -534,14 +542,14 @@ export function drawFlagship(g, x, y, s, colour, dir, flag, t) {
       if (lit > 0) { const m = (a0 + a1) / 2; for (let j = 0; j < 6; j++) { const d = 1.8 + hit * 3 + j * 0.2, b = m + (j - 2.5) * 0.12; dot(x + Math.cos(b) * s * d, y + Math.sin(b) * s * d, s * 0.04, W, lit); } }
     }
   } else if (flag === 'jam') {     // a dish with a mast; waves of dots ripple out ahead
-    drawHull(g, x, y, s, base, dir, 'jam');
+    hull(g, x, y, s, base, dir, 'jam');
     for (let w = 0; w < 3; w++) {
       const u = (t * 0.6 + w / 3) % 1, R = s * (1.2 + u * 3.4);
       for (let i = 0; i < 60; i++) { const a = dir + (i / 59 - 0.5) * 1.5, rr = R + Math.sin(i * 0.9 + t * 8) * s * 0.12; dot(x + Math.cos(a) * rr, y + Math.sin(a) * rr, s * 0.05, acc, (1 - u) * 0.8); }
     }
   } else {                         // burst: a core that swells, then throws shards out in two splashes
     const p = (t % 2) / 2, swell = p < 0.6 ? p / 0.6 : 1 - (p - 0.6) / 0.4;
-    drawHull(g, x, y, s * (0.9 + 0.15 * swell), base, dir, 'burst', (q) => mix(base, acc, Math.max(0, q[4]) * swell));
+    hull(g, x, y, s * (0.9 + 0.15 * swell), base, dir, 'burst', (q) => mix(base, acc, Math.max(0, q[4]) * swell));
     for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + t * 0.5; for (let j = 0; j < 3; j++) litDot(g, x + Math.cos(a) * s * (1 + j * 0.22), y + Math.sin(a) * s * (1 + j * 0.22), s * (0.09 - j * 0.02), acc, [Math.cos(a) * 0.6, Math.sin(a) * 0.6, 0.5]); }
     if (p > 0.6) { const u = (p - 0.6) / 0.4; for (const side of [-0.5, 0.5]) for (let i = 0; i < 9; i++) { const a = dir + side + (H(i + side * 9) - 0.5) * 0.4, d = s * (1.4 + u * 4.5 * (0.6 + 0.4 * H(i))); dot(x + Math.cos(a) * d, y + Math.sin(a) * d, s * 0.07 * (1 - u * 0.5), mix(acc, W, 0.3), 1 - u); } }
   }

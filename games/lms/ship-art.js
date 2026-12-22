@@ -5,27 +5,33 @@
 //
 //   loadShipArt()          starts loading (once); true when the ships are ready, false when they stay dots
 //   shipArt.ready          false until then, with ?ships=0, and when a file did not load: looks.js draws the dot ships
+//   shipArt.all            settles when the flagships are there too (they load after the motherships)
 //   shipOf(colour)         a team colour -> its mothership's number (TEAMS' order), -1 for any other colour
+//   flagshipOf(colour, flag)   its flagship's number; -1 for another colour and until that model is loaded
 //   FACTIONS               the faction of each team, by team id
 //   shipPainter(gl)        draws ships with that WebGL2 context: { sheet(list), draw(...) }, below
 //   shipPicture(ship, px)  one ship as a square canvas px wide, for 2D canvases (null without WebGL2); use it at once,
 //                          the next call may draw over it
 // A ship to draw: { k, heading, bank, rgb: [r, g, b], dead }; heading 0 flies right, bank rolls it about its nose.
-import { TEAMS } from './rules.js';
+import { FLAG_IDS, TEAMS } from './rules.js';
 
 export const FACTIONS = Object.freeze([
-  { id: 'gravity', name: 'Gravity', ms: 'gravity-mothership' },   // Mint
-  { id: 'terran', name: 'Terran', ms: 'mothership' },             // Rose
-  { id: 'dice', name: 'Dice', ms: 'dice-mothership' },            // Amber
-  { id: 'alien', name: 'Alien', ms: 'alien-mothership' },         // Lilac
+  { id: 'gravity', name: 'Gravity', ms: 'gravity-mothership', flags: 'gravity' },   // Mint
+  { id: 'terran', name: 'Terran', ms: 'mothership', flags: 'flag' },             // Rose
+  { id: 'dice', name: 'Dice', ms: 'dice-mothership', flags: 'dice' },            // Amber
+  { id: 'alien', name: 'Alien', ms: 'alien-mothership', flags: 'alien' },         // Lilac
 ]);
 export const TILT = 0.72;      // how far from straight above, in radians (choice)
 export const ROOM = 1.25;      // a ship's square is this much wider than the ship: what leans towards you looks bigger
 export const lodFor = (half) => (half > 80 ? 0 : half > 26 ? 1 : 2);   // by half its length in device px
-export const shipArt = { ready: false, ships: [] };
+export const shipArt = { ready: false, ships: [], all: null };   // ships: the motherships, then each team's flagships (FLAG_IDS' order)
 
 const COLOURS = TEAMS.map((t) => t.color.toLowerCase());
 export const shipOf = (colour) => (typeof colour === 'string' ? COLOURS.indexOf(colour.toLowerCase()) : -1);
+export function flagshipOf(colour, flag) {
+  const k = shipOf(colour), i = FLAG_IDS.indexOf(flag), n = FACTIONS.length + k * FLAG_IDS.length + i;
+  return k >= 0 && i >= 0 && shipArt.ships[n] ? n : -1;
+}
 
 // a mesh file (its layout: tools/model-kit/game.mjs)
 export function readShip(buffer) {
@@ -40,12 +46,16 @@ let loading = null;
 export function loadShipArt() {
   return (loading ??= !asked() ? Promise.resolve(false) : (async () => {
     const file = (n) => new URL(`../../src/ships/game/${n}`, import.meta.url).href;
-    shipArt.ships = await Promise.all(FACTIONS.map(async (f) => {
-      const picture = new Image(); picture.src = file(`${f.ms}.webp`);
-      const [r] = await Promise.all([fetch(file(`${f.ms}.bin`)), picture.decode()]);
-      if (!r.ok) throw new Error(`${r.status} ${f.ms}.bin`);
+    const load = async (id) => {
+      const picture = new Image(); picture.src = file(`${id}.webp`);
+      const [r] = await Promise.all([fetch(file(`${id}.bin`)), picture.decode()]);
+      if (!r.ok) throw new Error(`${r.status} ${id}.bin`);
       return { ...readShip(await r.arrayBuffer()), picture };
-    }));
+    };
+    shipArt.ships = await Promise.all(FACTIONS.map((f) => load(f.ms)));
+    // the flagships one by one as they come; one that does not load stays dots
+    shipArt.all = Promise.all(FACTIONS.flatMap((f) => FLAG_IDS.map((id) => `${f.flags}-${id}`)).map((id, i) =>
+      load(id).then((s) => { shipArt.ships[FACTIONS.length + i] = s; }, (e) => console.warn('ships:', e?.message ?? e))));
     return (shipArt.ready = true);
   })().catch((e) => { console.warn('ships:', e?.message ?? e); return false; }));
 }
@@ -74,6 +84,7 @@ const FS = `#version 300 es
 precision highp float;
 in vec2 vUv; in vec3 vN; in vec3 vP; in float vGlow;
 uniform sampler2D colours;
+uniform float gain;        // small ships a little brighter, to be read
 uniform vec4 team;         // its colour; a: beaten
 out vec4 o;
 const vec3 L = normalize(vec3(-0.55, -0.6, 0.58)), H = normalize(L + vec3(0.0, 0.0, 1.0));
@@ -83,6 +94,7 @@ void main() {
   float d = max(0.0, dot(n, L)), lum = dot(c, vec3(0.3, 0.59, 0.11)), k = 0.34 + 0.95 * d, sp = pow(max(0.0, dot(n, H)), 28.0) * 0.22, side = 1.0 - max(0.0, n.z);
   float glow = max(vGlow, smoothstep(0.42, 0.7, lum) * smoothstep(0.07, 0.19, c.b - c.r));
   vec3 r = mix(c * k + sp + side * side * 0.3 * team.rgb, team.rgb * 1.25, glow);
+  r *= gain;
   if (team.a > 0.5) {
     float crack = abs(sin(vP.x * 23.0 + sin(vP.z * 15.0) * 3.0) * sin(vP.z * 20.0 + vP.y * 9.0));
     r = crack < 0.05 ? vec3(1.0, 0.52, 0.28) : vec3((lum * k + sp) * 0.45);
@@ -95,8 +107,9 @@ export function shipPainter(gl) {
   for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); }
   gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p));
-  const U = Object.fromEntries(['turn', 'tilt', 'place', 'aspect', 'team'].map((n) => [n, gl.getUniformLocation(p, n)])), A = (n) => gl.getAttribLocation(p, n);
-  const own = shipArt.ships.map((s) => {
+  const U = Object.fromEntries(['turn', 'tilt', 'place', 'aspect', 'team', 'gain'].map((n) => [n, gl.getUniformLocation(p, n)])), A = (n) => gl.getAttribLocation(p, n);
+  const own = [], up = (k) => (own[k] ??= upload(shipArt.ships[k]));   // on the graphics card the first time it is drawn
+  function upload(s) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, s.mesh, gl.STATIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, s.index, gl.STATIC_DRAW);
@@ -106,15 +119,16 @@ export function shipPainter(gl) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, s.picture); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     return { vao, tex };
-  });
+  }
   // many ships: x, y, half in px of a W x H target, whose first row is at the top (flip: for a canvas's own picture)
   function draw(list, W, H, flip = false) {
     gl.useProgram(p); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.activeTexture(gl.TEXTURE0);
     gl.uniform2f(U.tilt, Math.cos(TILT), Math.sin(TILT)); gl.uniform1f(U.aspect, W / H);
     for (const s of list) {
-      const h = s.heading ?? 0, b = s.bank ?? 0, l = shipArt.ships[s.k].lods[lodFor(s.half)];
-      gl.bindVertexArray(own[s.k].vao); gl.bindTexture(gl.TEXTURE_2D, own[s.k].tex);
+      const h = s.heading ?? 0, b = s.bank ?? 0, l = shipArt.ships[s.k].lods[lodFor(s.half)], o = up(s.k);
+      gl.bindVertexArray(o.vao); gl.bindTexture(gl.TEXTURE_2D, o.tex);
       gl.uniform4f(U.turn, Math.cos(h), Math.sin(h), Math.cos(b), Math.sin(b)); gl.uniform4f(U.place, s.x / W, s.y / H, s.half / W, flip ? -1 : 1);
+      gl.uniform1f(U.gain, s.k < FACTIONS.length ? 1 : 1.35);
       gl.uniform4f(U.team, s.rgb[0] / 255, s.rgb[1] / 255, s.rgb[2] / 255, s.dead ? 1 : 0);
       gl.drawElements(gl.TRIANGLES, l.n, gl.UNSIGNED_SHORT, l.from * 2);
     }
@@ -155,7 +169,7 @@ export function shipPainter(gl) {
   return { draw, sheet };
 }
 
-// for 2D canvases (menus, the guide, Watch, ?gl=0): small ones are kept, by heading in 64 steps
+// for 2D canvases (menus, the guide, Watch, ?gl=0): small ones are kept, by heading in 128 steps
 let desk = null; const kept = new Map(), TURN = Math.PI * 2;
 export function shipPicture(ship, px) {
   if (desk === null) {
@@ -163,10 +177,10 @@ export function shipPicture(ship, px) {
     try { const c = document.createElement('canvas'), gl = c.getContext('webgl2', { antialias: true, alpha: true, preserveDrawingBuffer: true }); if (gl) desk = { c, gl, painter: shipPainter(gl) }; } catch (e) { console.warn('ships:', e?.message ?? e); }
   }
   if (!desk || desk.gl.isContextLost()) return null;
-  const small = px <= 160; px = Math.min(1024, small ? Math.ceil(px / 16) * 16 : Math.ceil(px));
+  const small = px <= 96; px = Math.min(1024, small ? Math.ceil(px / 16) * 16 : Math.ceil(px));
   let { heading = 0 } = ship, key = '';
   if (small) {
-    const step = ((Math.round(heading / TURN * 64) % 64) + 64) % 64; heading = step / 64 * TURN; key = `${ship.k} ${px} ${step} ${ship.dead ? 1 : 0}`;
+    const step = ((Math.round(heading / TURN * 128) % 128) + 128) % 128; heading = step / 128 * TURN; key = `${ship.k} ${px} ${step} ${ship.dead ? 1 : 0}`;
     const had = kept.get(key); if (had) return had;
   }
   const { c, gl, painter } = desk;

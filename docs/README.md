@@ -40,7 +40,7 @@ request keeps these true and extends them: what to update is listed in
 | [lms/testers.md](lms/testers.md) | Last Man Standing: testers: the code (1234) that gives the badge, where the badge shows, the Tester tab (bug reports to the server, game speed, a full bank, the preview). |
 | [lms/opening.md](lms/opening.md) | Last Man Standing: the chill opening scene: the first time someone picks Chill, about 46 s in their own galaxy and home system (galaxy, home, gather, build, pirates warping in, further in, your turn) with the cast talking in a chat (their textured models' heads and the new ships in live 3D), Skip, Replay in the guide. Built offline; online not tried on the real server. |
 | [lms/hud.md](lms/hud.md) | Last Man Standing: the HUD as one part (`hud.css`, `hud.js`), the layout check over every size and state, the pictures script. |
-| [lms/model-ships.md](lms/model-ships.md) | Last Man Standing: the ships on the map in real 3D from light versions of their models (one faction a team), slanted over the flat map, turning. Built: the motherships; next flagships, small ships, convoys and pirates. |
+| [lms/model-ships.md](lms/model-ships.md) | Last Man Standing: the ships on the map in real 3D from light versions of their models (one faction a team), slanted over the flat map, turning. Built: motherships and flagships; next small ships, convoys and pirates. |
 | [lms/performance.md](lms/performance.md) | Running 400 motherships smoothly: what was measured, what was fixed, what comes next. |
 | [lms/online-server.md](lms/online-server.md) | The multiplayer server plan: architecture, protocol, hosting, milestones. |
 | [lms-render.md](lms-render.md) | Last Man Standing: live and newest, how to release, the Render server. |

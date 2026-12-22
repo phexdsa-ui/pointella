@@ -20,7 +20,7 @@ import { createPlayfield } from '../playfield.js';
 import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, MONSTERS, effectAt, effectNow, hasFlag } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
 import { glDots } from './gl-dots.js';
-import { loadShipArt, shipPainter } from './ship-art.js';
+import { flagshipOf, loadShipArt, shipPainter } from './ship-art.js';
 import { drawSystem } from './stars.js';
 import { drawSelected } from './planet-card.js';
 import { drawDeposits, drawCargo } from './eco-view.js';
@@ -62,6 +62,19 @@ export function createView(canvas, g, opts = {}) {
   // where a mothership points: it turns towards the fleet it sent last and leans into the turn (Phex's clip of ships
   // that turn; only the look, no rule)
   const helms = new Map(), HELM = { rate: 1.6, ease: 2.2, lean: 0.35, watch: 2.5 };
+  const steer = (q, dt, rate, ease) => {   // towards q.to, the short way round, easing in and out
+    const d = Math.atan2(Math.sin(q.to - q.a), Math.cos(q.to - q.a)), want = Math.max(-rate, Math.min(rate, d * ease));
+    q.v += (want - q.v) * Math.min(1, dt * 4 * Math.max(1, rate / HELM.rate)); q.a += q.v * dt;
+  };
+  // a flagship's bow follows its fleet's heading as smoothly
+  const bows = new Map();
+  function bowOf(f, head) {
+    let q = bows.get(f.id);
+    if (!q || T - q.T > 1) bows.set(f.id, q = { a: head, v: 0, T });
+    const dt = Math.min(0.1, Math.max(0, T - q.T)); q.T = T; q.to = head;
+    steer(q, dt, 5, 7);
+    return q;
+  }
   function helmOf(p) {
     let q = helms.get(p.id);
     if (!q) { const a = -0.6 + (p.id % 7) * 0.35; helms.set(p.id, q = { a, to: a, v: 0, T, out: new Map(p.fleets.map((f) => [f.id, f.state === 'home' ? 0 : -9])) }); }
@@ -73,8 +86,7 @@ export function createView(canvas, g, opts = {}) {
       // just sent: where it is to go, or (after something that moves) where it flies
       if (Number.isFinite(f.order?.x)) q.to = Math.atan2(f.order.y - p.y, FX * (f.order.x - p.x)); else if (Math.hypot(f.hx, f.hy) > 0.1) q.to = Math.atan2(f.hy, FX * f.hx);
     }
-    const d = Math.atan2(Math.sin(q.to - q.a), Math.cos(q.to - q.a)), want = Math.max(-HELM.rate, Math.min(HELM.rate, d * HELM.ease));
-    q.v += (want - q.v) * Math.min(1, dt * 4); q.a += q.v * dt;
+    steer(q, dt, HELM.rate, HELM.ease);
     const h = { heading: q.a + Math.sin(T * 0.4 + p.id) * 0.05, bank: q.v * HELM.lean };
     view.shipSeen?.(p, h);   // the test listens
     return h;
@@ -549,10 +561,15 @@ export function createView(canvas, g, opts = {}) {
       ctx.fill();
       // the flagship: the fleet's modifier, behind Darts and Lances, in the middle of Wards (looks.js)
       if (f.flag && (!docked || P.z > 0.25)) {
-        const [fl, fy] = FLAG_AT[f.type];
-        drawFlagship(ctx, sx + (fl * cos - fy * sin) * sc * 1.4, sy + (fl * sin + fy * cos) * sc * 1.4, docked ? Math.min(ss, 3.9) : ss, col, head, f.flag, T);   // docked: a bright dot
+        const model = !docked && flagshipOf(col, f.flag) >= 0;
+        // in 3D it is drawn bigger than its fleet's ships, so it shows at normal zoom, and keeps clear of them
+        const fs = model ? Math.max(ss * 1.5, Math.min(7.5, P.z * 25)) : docked ? Math.min(ss, 3.9) : ss;   // docked: a bright dot
+        let [fl, fy] = FLAG_AT[f.type];
+        if (model && fl) fl = Math.min(fl, (f.type === 'dart' ? -20 : -14) - fs * 1.8 / (sc * 1.4));
+        const bow = model ? bowOf(f, head) : null, fx0 = sx + (fl * cos - fy * sin) * sc * 1.4, fy0 = sy + (fl * sin + fy * cos) * sc * 1.4;
+        drawFlagship(ctx, fx0, fy0, fs, col, bow ? bow.a : head, f.flag, T, { map: model, bank: bow ? bow.v * 0.25 : 0, bare: ss < 4 });
         const crown = !docked && ss >= 4 ? view.decoOf?.(f.owner)?.flagship?.crown : null;
-        if (crown) drawCrown(ctx, sx + (fl * cos - fy * sin) * sc * 1.4, sy + (fl * sin + fy * cos) * sc * 1.4, ss, head, T, crown);
+        if (crown) drawCrown(ctx, fx0, fy0, fs, bow ? bow.a : head, T, crown);
       }
       if (docked) continue;   // at home: just the little constellation
       // its modifiers' icons when close enough to read: the flagship's, and a picked-up one

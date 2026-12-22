@@ -105,7 +105,10 @@ that is dots, so the map's dots now go to the GPU (`games/lms/gl-dots.js`):
   frame's ships on one smooth-edged sheet first, then each laid in its place among the
   dots. The list is cut there, so each one on screen adds a few draws. With sixteen
   motherships in view (headless, CPU slowed 4x) a map frame takes 13 to 15 ms of CPU
-  instead of 65 to 74 with the dot spheres; a phone's graphics side is not measured.
+  instead of 65 to 74 with the dot spheres; a phone's graphics side is not measured. With their eighty
+  flagships out too (16 motherships, 80 fleets close together) it takes 18 ms at normal
+  zoom instead of 42, 56 instead of 176 at 0.85 and 203 instead of 238 close in, where
+  the fleets' own dot ships are most of it.
 - `?gl=0` draws everything on 2D as before. So does a phone without WebGL2,
   and the map goes back to 2D if the GPU context is lost.
 - Only the main map uses it. The galaxy, the 🏗 page and Watch still draw on
