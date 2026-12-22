@@ -113,6 +113,7 @@ public class DiceActivity extends Activity {
         SelfUpdate.listener = progress; // Android's answer (cancelled, failed) comes later
         SelfUpdate.clearNote(this); // opened after an update: its note has done its job
         checkUpdate();
+        ResFiles.tidy(this); // the big files kept out of the APK: old ones go, changed ones come
     }
 
     private static final int ASK_NOTES = 41, ASK_FILE = 42, ASK_PHOTO = 43;

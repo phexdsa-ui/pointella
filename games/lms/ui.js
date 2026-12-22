@@ -6,7 +6,7 @@
 // Sidebar: tap a fleet's disc to look at it and open its ring (✓ group, 🎯
 // send, ⌂ home, ⤺ retreat, ⚡, type); swipe along the discs to select a
 // group, All selects every fleet that can fly, ⌂ under it brings them home;
-// ⚡ boost, ⤺ retreat by each disc; a tap on a disc adds it to the group, two quick taps take it out, a long tap picks only it. Speeding up: ⚡ by a fleet, the ⚡ under All (every
+// ⚡ boost, ⤺ retreat by each disc; a tap on a disc picks or unpicks it, a double tap picks only it, or every fleet when it was picked already, a long tap opens its ring. Speeding up: ⚡ by a fleet, the ⚡ under All (every
 // selected fleet that flies, or all of them), or a double tap on a fleet (its
 // disc or the fleet on the map).
 // Setup (the start screen): each fleet's ship type and flagship, picked with
@@ -59,6 +59,7 @@ import { isTester, unlock, forget, testerCode, createTesterTab } from './tester.
 import { createOpening } from './opening.js';
 import { createOpening3d } from './opening-3d.js';
 import { createVoice } from '../../src/chars/voice.js';
+import { createMusic, musicButton } from '../../src/audio/music.js';
 
 const q = new URLSearchParams(location.search);
 // Phex 2026-12-19 (card): "Galaxy on for chill": the chill link (?chill) opens the galaxy, online with everyone
@@ -185,11 +186,12 @@ function buildSide() {
     // Phex (2026-12-20): "single tap on fleet: select or unselect / double tap: select this fleet only / long tap:
     // focus view on fleet. show menu / single or double tap while ring is open, close the ring and perform the
     // action / long tap while ring is open sends the fleet home or retreats when in combat"
+    // Phex (2026-12-22): "double tap on an already selected fleet (side bar) should toggle to select all"
     disc.addEventListener('pointerdown', (e) => {
       held = setTimeout(() => { held = 'done'; if (ringFid !== null) { closeRing(); homeOrRetreat(f); } else { focusFleet(f); openRing(f); } }, DISC_HOLD_MS);
       swipe = { y: e.clientY, x: e.clientX, from: f, on: null, seen: new Set() };
     });
-    let lastUp = 0;
+    let lastUp = 0, toAll = false;   // toAll: what a double tap does, settled before its first tap changes the group
     const up = () => {
       const swiped = swipe?.on !== null && swipe?.on !== undefined;
       swipe = null;
@@ -198,8 +200,9 @@ function buildSide() {
       if (swiped) return;
       const now = performance.now();
       closeRing();
-      if (now - lastUp < DISC_DOUBLE_MS) { lastUp = 0; selectOnly(f); return; }
+      if (now - lastUp < DISC_DOUBLE_MS) { lastUp = 0; if (toAll) { selectAll(); hint(`All ${view.selected.size} selected: tap the map`, 1600); } else selectOnly(f); return; }
       lastUp = now;
+      toAll = view.selected.has(f.id) && !allSelected();
       toggle(f);
       if (!view.selected.has(f.id)) hint(view.selected.size ? `Fleet ${f.idx + 1} left the group · ${view.selected.size} selected` : 'None selected', 1400);
     };
@@ -287,8 +290,12 @@ function updateSide() {
     disc.querySelector('.st').title = word;
     disc.title = `Fleet ${f.idx + 1}: ${f.ships} ${TYPES[f.type].name}, ${word}`;
   }
+  $('all').classList.toggle('on', allSelected());
+}
+// every fleet with ships is in the group
+function allSelected() {
   const mine = g.P(ME).fleets;
-  $('all').classList.toggle('on', mine.length > 0 && mine.filter((f) => f.ships > 0).every((f) => view.selected.has(f.id)));
+  return mine.length > 0 && mine.filter((f) => f.ships > 0).every((f) => view.selected.has(f.id));
 }
 // Phex: "all fleets should be preselected": a new game starts with every fleet in the group
 function selectAll() {
@@ -1031,7 +1038,7 @@ function setTeamSize(n) {
 
 // ---------- the camera: your station, the last ask ----------
 // 🏗: what you and your team built here (built-view.js; Phex: "plan an overview of built things in galaxy")
-const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => ME, isHome: () => galaxy != null && galView != null && galHere >= 0 && galHere === galView.home,
+const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => ME, onClose: () => builtToggle(false), isHome: () => galaxy != null && galView != null && galHere >= 0 && galHere === galView.home,
   sysName: () => (galaxy && galHere >= 0 ? galaxy.systems[galHere]?.name : ''),
   onAct(act, s) {   // the page's keys are rules commands (online they go to the server)
     if (act === 'arm') { hint(':takedown: Tap again to take it down', 3000); return null; }
@@ -1086,18 +1093,12 @@ function watchPlace() {   // the bar under the avatar and the minimap, right of 
   watchView.place({ left: Math.round(cams.right + 8), top: Math.round(Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom, $('cam-help').getBoundingClientRect().bottom) + 10), right: 8 });
 }
 addEventListener('resize', watchPlace);
-function builtPlace() {   // the page fills the room between the HUD's parts
-  if (!builtView.isOpen) return;
-  const cams = $('cams').getBoundingClientRect(), av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect(), bar = $('chatBar').getBoundingClientRect();
-  const top = Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom) + 10, bottom = bar.height ? innerHeight - bar.top + 8 : 12;
-  builtView.place({ left: Math.round(cams.right + 8), top: Math.round(top), right: 8, bottom: Math.round(bottom) });
-}
 function builtToggle(on = !builtView.isOpen) {
   if (on && galView?.isOpen) $('cam-galaxy')?.click();
   if (on && watchView.isOn) { watchStop(); on = false; }   // 🏗 while watching: back to your own system
   if (on && wingView.isOpen) wingView.close();
   if (on && mercView.isOpen) mercView.close();
-  if (on) { builtView.open(); builtPlace(); } else builtView.close();
+  if (on) builtView.open(); else builtView.close();
   $('cam-built').classList.toggle('on', on); $('cam-built').setAttribute('aria-pressed', String(on));
 }
 $('cam-built').addEventListener('click', () => builtToggle());
@@ -1234,7 +1235,6 @@ function mercToggle(on = !mercView.isOpen, tab) {
 function wingToggle(on = !wingView.isOpen) {
   if (on) { if (builtView.isOpen) builtToggle(false); if (mercView.isOpen) mercView.close(); if (galView?.isOpen) $('cam-galaxy')?.click(); wingView.open(); wingPlace(); } else wingView.close();
 }
-addEventListener('resize', () => requestAnimationFrame(builtPlace));
 $('cam-home').addEventListener('click', () => focusHome());   // no "Your mothership" pop-up: the camera flying there says it (Phex: "useless")
 // 🎯: the team's newest ask; tapped again soon, the one before it, and so on
 // (one per mothership, the last minute's), so it does not land on the same one every time
@@ -1568,12 +1568,13 @@ function loop(now) {
     if (g.over && !ended) { ended = true; running = false; closeMenu(); showEnd(); }
   }
   chat.read();   // before view.frame, which empties the events
+  music.play(trackNow(now / 1000), { duck: !!opening?.isOn });
   opening?.frame(dt);   // the chill opening scene: its camera before the map is drawn, its staged parts over it
   // while the galaxy covers the map, the game goes on but nothing of it is drawn: two full-screen canvases
   // drawn every frame were too much for the phone (Phex's recording of the galaxy); the minimap is hidden there
   if (planetCard?.isOpen && (planetT -= dt) <= 0) { planetT = 0.25; planetCard.tick(); }   // the planet card's numbers, 4 times a second (the map goes on under it)
   if (galView?.isOpen) { g.events.length = 0; }
-  else if (builtView.isOpen) { g.events.length = 0; drawMini(now / 1000); builtView.tick(now / 1000); }   // 🏗 covers the map (built-view.js)
+  else if (builtView.isOpen) { g.events.length = 0; builtView.tick(now / 1000); }   // 🏗 covers the screen (built-view.js)
   else if (watchView.isOn) { g.events.length = 0; net?.stepWatch?.(); watchView.frame(dt); if (net?.watched) drawMini(now / 1000, net.watched.g, watchView.me, watchView.view); }   // 👁 another system over the map (watch-view.js)
   else {
     drawBetween(() => {
@@ -1596,6 +1597,23 @@ function loop(now) {
   fps?.frame(now);
   requestAnimationFrame(loop);
 }
+
+// ---------- music (docs/music.md; Phex: "chill2 rift 1", "boss 2, fight 1") ----------
+// Chill and Rift Breach have a loop each, a monster fight of yours in Chill the boss loop; Battle has none yet. The
+// switch is in the menu's foot. A test page is silent without ?music; ?music=0 and the promo's held clock are too.
+const music = createMusic({ base: '../', allowed: (TEST ? q.has('music') : true) && q.get('music') !== '0' && !window.__clock });
+const BOSS_STAYS = 8;   // seconds the boss loop goes on after the last of your fleets left the fight (choice: no flicker)
+let bossAt = -Infinity;
+function trackNow(s) {
+  if (!running) return null;
+  if (g.mode === 'rift') return 'rift';
+  if (g.mode !== 'chill') { bossAt = -Infinity; return null; }
+  if (g.P(ME)?.fleets.some((f) => f.state === 'monster' && f.ships > 0 && g.M(f.mon)?.alive)) bossAt = s;
+  return s - bossAt < BOSS_STAYS ? 'boss' : 'chill';
+}
+for (const id of ['music', 'musicMenu']) musicButton($(id), music);
+addEventListener('pointerdown', () => music.unlock(), true);
+addEventListener('click', () => music.unlock(), true);   // some browsers let sound start only from the end of a touch
 
 // the menu (? on the avatar) over a running game, which goes on behind it (Phex: "a back to
 // menu button? (the game continues)"). Setup is over by then; online, the
@@ -2137,7 +2155,7 @@ showTester();
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { aerieView, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get looks() { return looks; }, get miniGame() { return miniGame; },
+  window.__lms = { music, aerieView, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get looks() { return looks; }, get miniGame() { return miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

@@ -5,14 +5,16 @@
 #
 #   server/live-site.sh <live ref> <site folder>
 #
-#   <site>/lms/              the game as it is on the live branch
+#   <site>/lms/              the game as it is on the live branch, with its fonts and music
 #   <site>/games/lms.html    main's page: players are sent on to /lms/. Tests
 #                            (framed, or ?test), ?dev, ?server, ?online and
 #                            ?galaxy (a preview of main's galaxy, Phex) stay.
 set -euo pipefail
 ref=$1 site=$2
 mkdir "$site/lms"
-git archive "$ref" games ui src test-errors.js version.js | tar -x -C "$site/lms"
+# its letters and music too, as far as that release has them
+mapfile -t media < <(git ls-tree -d --name-only "$ref" media/fonts media/music)
+git archive "$ref" games ui src "${media[@]}" test-errors.js version.js | tar -x -C "$site/lms"
 cat > "$site/lms/index.html" <<'HTML'
 <!doctype html>
 <meta charset="utf-8">

@@ -10,9 +10,16 @@
 // "N checks, K FAILED"); exits 1 on a failure.
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { selfTest as affectedTest } from './affected.mjs';
+import { fileKey } from '../src/chars/visemes.js';
+import { APP_PAGES, checkWeb } from '../android/tools/check-web.mjs';
+import { BUNDLES } from '../android/tools/res-bundles.mjs';
+import { globRe, splitRes } from '../android/tools/split-res.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 let count = 0;
@@ -89,6 +96,18 @@ export function listProblems({ GROUPS, NEWEST, TESTS }, home, exists = () => tru
 }
 
 
+// The shared lists merge by keeping both sides (.gitattributes, merge=union). A line both sides changed, or one side
+// took out, then stays in its old form too: the twins. [] when none.
+export function twins({ gaps = '', readme = '', news = [] }) {
+  const bad = [], twice = (what, keys) => { const seen = new Set(); for (const k of keys) { if (seen.has(k)) bad.push(`${what}: twice "${k}"`); seen.add(k); } };
+  twice('docs/gaps.md', gaps.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2, 62)));
+  // a merge can put a new open line at the end of the file, below Solved, where nobody looks
+  for (const l of (gaps.split('\n## Solved\n')[1] ?? '').split('\n')) if (/^- (?!\d{4}-\d\d-\d\d: )/.test(l)) bad.push(`docs/gaps.md: an open line under Solved "${l.slice(2, 62)}"`);
+  twice('docs/README.md', [...readme.matchAll(/^\| \[([^\]]+)\]/gm)].map((m) => m[1]));
+  twice('home.js NEWS', news.map((n) => `${n.date} ${n.text}`.slice(0, 80)));
+  return bad;
+}
+
 // The dice apps (android/dice) copy only the files listed in their build.gradle.kts and the three.js addon folders
 // that android/tools/fetch-vendor.sh keeps. What games/dice.html imports and they leave out is a 404 in the app
 // (2026-12-15: games/head-shapes.js). Returns what is missing: [] when nothing.
@@ -115,6 +134,24 @@ export function diceApkMissing({ read, start = 'games/dice.html', gradle, vendor
   for (const m of vendor.matchAll(/cp [^\n]*examples\/jsm\/(\w+)\/[\w.-]+\.js /g)) dirs.push(m[1]);   // single addon files copied by name (the glTF loader)
   return [...[...want].filter((f) => !hit(f)).map((f) => `${f} is not in ${gradlePath}`),
     ...[...addons].filter((d) => !dirs.includes(d)).map((d) => `three/addons/${d}/ is not kept by android/tools/fetch-vendor.sh`)];
+}
+
+// Every voice file needs its mouth shapes (Phex: "creating a shapes file is mandatory in our pipeline"): each
+// src/chars/voices/<character>/<key>.ogg has an entry in that folder's mouth.json, made from this very recording
+// (its fileKey) and not empty. Without one the mouth only opens and shuts with the loudness. voices is
+// { character: { key: bytes } }, mouths { character: mouth.json's object or null }. Returns what is wrong: [] when nothing.
+export function shapesMissing(voices, mouths) {
+  const out = [];
+  for (const [id, files] of Object.entries(voices)) {
+    const M = mouths[id];
+    for (const [key, bytes] of Object.entries(files)) {
+      const m = M?.[key];
+      if (!m) out.push(`${id}/${key}.ogg has no mouth shapes`);
+      else if (m[0] !== fileKey(bytes)) out.push(`${id}/${key}.ogg has shapes from another recording`);
+      else if (!m[1]) out.push(`${id}/${key}.ogg has empty mouth shapes`);
+    }
+  }
+  return out;
 }
 
 // ---- the repo ----
@@ -145,6 +182,26 @@ try { home = await import(pathToFileURL(join(ROOT, 'home.js'))); check('home.js 
 if (tests) {
   const problems = listProblems(tests, home, (p) => existsSync(join(ROOT, p.split(/[?#]/)[0])));
   check(`the start page's lists are well formed (${tests.TESTS?.length} tests, ${home?.NEWS?.length} news)`, !problems.length, problems.join('\n'));
+}
+
+{
+  const rd = (f) => readFileSync(join(ROOT, f), 'utf8');
+  const two = twins({ gaps: rd('docs/gaps.md'), readme: rd('docs/README.md'), news: home?.NEWS });
+  check('after a merge that kept both sides: no line in twice (gaps, docs list, news), none open under Solved', !two.length, two.join('\n'));
+}
+
+// The phone check (tests/phone-checks.js): its pages are there, and each check still has its gap in docs/gaps.md
+// (a gap that is closed takes its check with it).
+export function phoneProblems({ checks, gaps, exists }) {
+  return checks.flatMap((c) => [
+    ...(c.page && !exists(c.page.split(/[?#]/)[0]) ? [`${c.id}: ${c.page} is missing`] : []),
+    ...(!gaps.split('\n## Solved\n')[0].split('\n').some((l) => l.startsWith(`- ${c.gap}`)) ? [`${c.id}: no line in docs/gaps.md begins "${c.gap}"`] : []),
+  ]);
+}
+{
+  const { CHECKS } = await import(pathToFileURL(join(ROOT, 'tests/phone-checks.js')));
+  const bad = phoneProblems({ checks: CHECKS, gaps: readFileSync(join(ROOT, 'docs/gaps.md'), 'utf8'), exists: (p) => existsSync(join(ROOT, p)) });
+  check(`the phone check's ${CHECKS.length} checks have their page and their gap`, !bad.length, bad.join('\n'));
 }
 
 // Every dice app after the first (android/dice productFlavors) is its own app on the phone, so it needs its own
@@ -178,9 +235,63 @@ export function flavourIconProblems({ gradle, bytes }) {
   check('every dice app after the first has its own launcher icon (Pointella Tower)', !icons.length, icons.join('\n'));
 }
 
+// ---- the Pointella app leaves the 3D models out, and none of its pages needs one ----
+// (they made the app 359 MB, and nothing in it opened them: 2026-12-22)
+{
+  const files = (dir) => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${dir}/${e.name}`) : [`${dir}/${e.name}`]));
+  const read = (f) => readFileSync(join(ROOT, f), 'utf8');
+  const left = [...read('android/app/build.gradle.kts').matchAll(/^\s*exclude\(([^)]*)\)/gm)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
+  const out = (f) => left.some((g) => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\//g, '\0').replace(/\*\*/g, '.*').replace(/(?<!\.)\*/g, '[^/]*').replace(/\0/g, '(?:.*/)?') + '$').test(f));
+  const inApp = files('src').filter((f) => f.endsWith('.glb') && !out(f));
+  check('the Pointella app carries no 3D model (android/app/build.gradle.kts)', !inApp.length, inApp.join('\n'));
+  const java = ['android/app/src/main', 'android/shell/src/main'].flatMap(files).filter((f) => /\.(java|xml)$/.test(f)).map(read).join('\n');
+  const opened = [...java.matchAll(/(?:ROOT \+ "|name="dice_page"[^>]*>|assets\/web\/)([\w/-]+\.html)/g)].map((m) => m[1]);
+  const unknown = [...new Set(opened)].filter((p) => !APP_PAGES.includes(p));
+  check(`every page the app opens is one its files are checked for (${new Set(opened).size})`, opened.length >= 5 && !unknown.length, unknown.join('\n'));
+  const need = checkWeb(ROOT, APP_PAGES).files.filter((f) => out(f) || /\.glb\b/.test(read(f)));
+  check('no page the app opens loads a 3D model', !need.length, need.join('\n'));
+}
+
+// ---- the apps' big files are taken out of the APK, each into a bundle (docs/resources.md) ----
+{
+  const res = Object.values(BUNDLES.lms).flatMap((b) => b.files.map(globRe));
+  const listed = [...readFileSync(join(ROOT, 'android/lms/build.gradle.kts'), 'utf8').matchAll(/"([^"*]+\.(?:glb|mp3))"/g)].map((m) => m[1]);
+  const inApk = listed.filter((f) => !res.some((r) => r.test(f)));
+  check(`the Last Man Standing app downloads its models and music once (${listed.length} files)`, listed.length > 20 && !inApk.length, inApk.join('\n'));
+  const web = mkdtempSync(join(tmpdir(), 'res-')), put = (f, s) => { mkdirSync(dirname(join(web, f)), { recursive: true }); writeFileSync(join(web, f), s); };
+  try {
+    put('web/m/a/x.glb', 'X'); put('web/m/b/x.glb', 'X'); put('web/m/b/y.glb', 'YY'); put('web/page.js', '1');
+    const l = splitRes([{ id: 'models', title: 'T', files: ['m/*/*.glb'] }, { id: 'none', files: ['none/**'] }], join(web, 'web'), join(web, 'out'));
+    const x = createHash('sha256').update('X').digest('hex');
+    check('the build moves big files out under their hash and lists them', l.files['m/a/x.glb'].sha === x && l.files['m/b/y.glb'].size === 2 && l.files['m/b/x.glb'].bundle === 'models' && !l.bundles.none &&
+      !existsSync(join(web, 'web/m/a/x.glb')) && existsSync(join(web, 'web/page.js')) && readdirSync(join(web, 'out')).length === 2 && readFileSync(join(web, 'out', x), 'utf8') === 'X' &&
+      JSON.parse(readFileSync(join(web, 'web/res-list.json'), 'utf8')).files['m/b/x.glb'].sha === x);
+    let refused = false; try { splitRes([{ id: 'code', files: ['*.js'] }], join(web, 'web'), join(web, 'out')); } catch { refused = existsSync(join(web, 'web/page.js')); }
+    check('... and refuses scripts and pages', refused);
+  } finally { rmSync(web, { recursive: true, force: true }); }
+}
+
+// ---- every voice file has its mouth shapes ----
+{
+  const V = join(ROOT, 'src/chars/voices'), voices = {}, mouths = {};
+  let n = 0;
+  for (const id of readdirSync(V, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)) {
+    const oggs = readdirSync(join(V, id)).filter((f) => f.endsWith('.ogg'));
+    if (!oggs.length) continue;
+    voices[id] = Object.fromEntries(oggs.map((f) => [f.slice(0, -4), readFileSync(join(V, id, f))]));
+    n += oggs.length;
+    const mj = join(V, id, 'mouth.json');
+    mouths[id] = existsSync(mj) ? JSON.parse(readFileSync(mj, 'utf8')) : null;
+  }
+  const bad = shapesMissing(voices, mouths);
+  check(`all ${n} voice files have their mouth shapes (else run src/chars/voices/visemes.mjs, docs/voices.md)`, bad.length === 0,
+    bad.slice(0, 12).join('\n') + (bad.length > 12 ? `\n... and ${bad.length - 12} more` : ''));
+}
+
 // ---- the checks catch what broke the start page (2026-12-14) ----
 
 if (process.argv.includes('--self-test')) {
+  for (const [name, ok] of affectedTest()) check(`self-test: ${name}`, ok);
   const broken = "export const TESTS = [\n  { file: 'a.html', title: 'A', group: 'core', about: 'the table's right side' },\n];\n";
   check('self-test: an unescaped quote in a list is caught', /line 2/.test(parseError(broken)));
   check('self-test: the escaped quote parses', parseError(broken.replace("table's", "table\\'s")) === '');
@@ -195,11 +306,19 @@ if (process.argv.includes('--self-test')) {
   const lmsPage = { 'games/lms.html': '<script src="../test-errors.js"></script><link rel="stylesheet" href="../ui/brand.css"><script type="module" src="lms/ui.js"></script>', 'ui/brand.css': "src: url('../media/fonts/F.ttf')", 'games/lms/ui.js': "import { x } from './rules.js';" };
   check('self-test: a file the Last Man Standing app leaves out is caught (script, style, font, import)', diceApkMissing({ read: (f) => lmsPage[f] ?? '', start: 'games/lms.html', gradle: 'include("games/lms.html", "games/lms/ui.js")', gradlePath: 'L', tags: true }).sort().join() === 'games/lms/rules.js is not in L,media/fonts/F.ttf is not in L,test-errors.js is not in L,ui/brand.css is not in L');
   check('self-test: ... and none when listed', diceApkMissing({ read: (f) => page[f] ?? '', gradle: 'include("games/*.js", "games/dice.html")', vendor: 'for d in geometries objects; do' }).length === 0);
+  check('self-test: a gap, a doc and a news line in twice are caught', twins({ gaps: '- A b\n- A b\n- C', readme: '| [x.md](x.md) | a |\n| [x.md](x.md) | b |', news: [{ date: 'd', text: 't' }, { date: 'd', text: 't' }] }).length === 3);
+  check('self-test: an open line under Solved is caught', twins({ gaps: '- A\n\n## Solved\n\n- 2026-12-22: b\n- C' }).length === 1);
+  check('self-test: ... and different ones are not', !twins({ gaps: '- A\n- B', readme: '| [x.md](x.md) |\n| [y.md](y.md) |', news: [{ date: 'd', text: 't' }] }).length);
+  check('self-test: a phone check with no page and no gap is caught', phoneProblems({ checks: [{ id: 'a', page: 'x.html?q', gap: 'A' }], gaps: '- B', exists: () => false }).length === 2);
   const g2 = 'create("crosses") {} create("tower") {}';
   const A = Buffer.from('a'), B = Buffer.from('b');
   check('self-test: a dice app with the first app\'s icon, or none, is caught (Pointella Tower, 2026-12-17)',
     flavourIconProblems({ gradle: g2, bytes: (f) => (f.includes('/main/') ? A : f.includes('xxxhdpi') ? null : A) }).length === 10);
   check('self-test: ... and none when it has its own', flavourIconProblems({ gradle: g2, bytes: (f) => (f.includes('/main/') ? A : B) }).length === 0);
+  const ogg = Buffer.from('OggS voice'), other = Buffer.from('OggS other take');
+  check('self-test: a voice file with no shapes, or shapes from another recording, is caught', shapesMissing({ ivan: { a: ogg, b: ogg, c: ogg }, nova: { d: ogg } }, { ivan: { a: [fileKey(other), 'A5'], b: [fileKey(ogg), ''] }, nova: null }).join() ===
+    'ivan/a.ogg has shapes from another recording,ivan/b.ogg has empty mouth shapes,ivan/c.ogg has no mouth shapes,nova/d.ogg has no mouth shapes');
+  check('self-test: ... and none when each has its own', shapesMissing({ ivan: { a: ogg } }, { ivan: { a: [fileKey(ogg), 'A5_2'] } }).length === 0);
   check('self-test: empty news is caught', listProblems({ GROUPS: G, NEWEST: 1, TESTS: [{ file: 'a', title: 'A', group: 'core', about: 'x' }] }, { FEATURED: [], NEWS: [] }).length === 2);
 }
 

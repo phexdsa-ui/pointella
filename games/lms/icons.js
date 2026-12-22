@@ -203,6 +203,7 @@ export const SHAPES = {
   turn: I('Pages', 'Turn', 'it turns by itself', [['steel', (d) => d.r(44, 22, 12, 44)], ['sky', (d) => d.a(50, 58, 36, -0.5, Math.PI + 0.2, 8)], ['amber', (d) => d.arrow(82, 38, -1.9, 16)]]),
   tour: I('Pages', 'Play all', 'one after the other', [['dot', (d) => d.p([[10, 16], [54, 50], [10, 84]])], ['amber', (d) => d.p([[52, 16], [92, 50], [52, 84]])]]),
   sound: I('Pages', 'Sound', 'voices on or off', [['soft', (d) => d.p([[8, 36], [26, 36], [48, 14], [48, 86], [26, 64], [8, 64]])], ['mint', (d) => d.a(48, 50, 20, -0.9, 0.9, 7)], ['sky', (d) => d.a(48, 50, 38, -0.9, 0.9, 7)]]),
+  music: I('Pages', 'Music', 'music on or off', [['sky', (d) => { d.l([[34, 74], [34, 20]], 8); d.l([[80, 64], [80, 12]], 8); }], ['dot', (d) => d.l([[34, 22], [80, 14]], 13)], ['rose', (d) => { d.c(24, 76, 14); d.c(70, 66, 14); }]]),
   mic: I('Pages', 'Your voice', 'the microphone', [['rose', (d) => d.rr(36, 8, 28, 50, 14)], ['steel', (d) => { d.a(50, 46, 28, 0.1, Math.PI - 0.1, 7); d.l([[50, 74], [50, 90]], 7); d.l([[32, 91], [68, 91]], 7); }]]),
   textured: I('Pages', 'Textured', 'the model with its texture', [['coral', (d) => d.c(50, 50, 40)], ['amber', (d) => d.e(42, 40, 20, 14, -0.6, 8)], ['ink', (d) => d.c(36, 32, 6)]]),
   asdots: I('Pages', 'Dots', 'drawn in dots', [['dot', (d) => { for (const x of [18, 50, 82]) for (const y of [18, 50, 82]) if ((x + y) % 64 === 36) d.c(x, y, 10); }], ['sky', (d) => { for (const x of [18, 50, 82]) for (const y of [18, 50, 82]) if ((x + y) % 64 !== 36) d.c(x, y, 9); }]]),
@@ -218,6 +219,14 @@ export const SHAPES = {
   block: I('Pages', 'Block', 'a block', [['dot', (d) => { d.l([[34, 92], [30, 56], [42, 20]], 13); d.l([[68, 92], [70, 56], [58, 20]], 13); }], ['sky', (d) => { d.c(42, 18, 10); d.c(58, 18, 10); }]]),
   gethit: I('Pages', 'Get hit', 'taking a blow', [['sky', (d) => d.c(40, 48, 26)], ['coral', (d) => d.star(76, 34, 22, 9, 6)]]),
   fall: I('Pages', 'Fall', 'falling down', [['dot', (d) => { d.rr(32, 66, 52, 16, 7); }], ['sky', (d) => d.c(18, 72, 11)], ['amber', (d) => { d.a(50, 62, 40, -2.4, -0.9, 7); d.arrow(26, 34, 2.4, 12); }]]),
+  outfit: I('Pages', 'Outfit', 'gear and colours', [['dot', (d) => d.p([[30, 14], [70, 14], [94, 34], [82, 52], [72, 44], [72, 88], [28, 88], [28, 44], [18, 52], [6, 34]])], ['amber', (d) => d.l([[40, 14], [50, 26], [60, 14]], 7)], ['rose', (d) => d.c(60, 48, 7)]]),
+  visor: I('Pages', 'Dot visor', 'gear for the eyes', [['steel', (d) => d.p([[4, 32], [96, 32], [92, 62], [66, 70], [50, 60], [34, 70], [8, 62]])], ['sky', (d) => { for (const x of [22, 36, 50, 64, 78]) d.c(x, 47, 5); }]]),
+  jetpack: I('Pages', 'Jetpack', 'gear for the back', [['steel', (d) => { d.rr(16, 10, 26, 54, 12); d.rr(58, 10, 26, 54, 12); }], ['sky', (d) => d.l([[42, 36], [58, 36]], 9)], ['amber', (d) => { d.p([[19, 68], [39, 68], [29, 94]]); d.p([[61, 68], [81, 68], [71, 94]]); }]]),
+  amp: I('Pages', 'Loudmouth', 'Spike\'s amp', [['steel', (d) => d.rr(12, 10, 76, 80, 8)], ['dot', (d) => d.l([[24, 24], [76, 24]], 8)], ['ink', (d) => { d.o(33, 60, 13, 6); d.o(67, 60, 13, 6); }]]),
+  mouth: I('Pages', 'Mouth', 'the mouth (the Face tool)', [['rose', (d) => d.e(50, 52, 42, 26, 0)], ['ink', (d) => d.r(26, 38, 48, 10)], ['coral', (d) => d.e(50, 64, 18, 8, 0)]]),
+  reset: I('Pages', 'Reset', 'back to how it was', [['peri', (d) => d.a(50, 52, 32, -1.1, 3.9, 9)], ['amber', (d) => d.arrow(64, 20, 0.5, 18)], ['ink', (d) => d.c(50, 52, 8)]]),
+  save: I('Pages', 'Save', 'a file to keep', [['steel', (d) => d.l([[14, 62], [14, 88], [86, 88], [86, 62]], 9)], ['mint', (d) => { d.l([[50, 10], [50, 50]], 11); d.p([[28, 42], [72, 42], [50, 70]]); }]]),
+  copy: I('Pages', 'Copy', 'its text, to paste', [['steel', (d) => d.rr(12, 10, 52, 62, 8)], ['sky', (d) => d.rr(34, 28, 54, 64, 8)], ['ink', (d) => { d.l([[46, 48], [76, 48]], 6); d.l([[46, 62], [76, 62]], 6); d.l([[46, 76], [64, 76]], 6); }]]),
   mood: I('Pages', 'Mood', 'the mood', [['amber', (d) => d.o(50, 50, 40, 7)], ['ink', (d) => { d.c(36, 42, 6); d.c(64, 42, 6); }], ['rose', (d) => d.a(50, 54, 18, 0.3, Math.PI - 0.3, 7)]]),
 };
 

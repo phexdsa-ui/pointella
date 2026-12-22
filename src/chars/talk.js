@@ -10,6 +10,8 @@
 //       it and the mouth rests in its pauses; left out, the letters alone move it (no sound)
 //       mouth: the shape of the sound the voice says now ({ s, rest }, voice.js line.mouth(), made from the
 //       recording: visemes.js); it takes the letters' place. Left out or null: the letters and the loudness
+//       tune: the character's own settings (RIGGED[id].tune, face-tune.js): how strong each mood, the jaw and the lips are on it
+//       show: a mood held at its talking strength without a word said (the Face tool)
 //       mood: an expression preset's name (src/plugins/presets.js); it blends in and stays
 //       through the line (Phex: "give them emotions during the talk")
 //     createTalker({ seed }): the eyes live on their own, talking or not: blinks and small looks to the side,
@@ -17,7 +19,7 @@
 //   moodOf(text)                          a line's mood: given by hand (voices/moods.js), else a guess from its words
 //   talkTurns(turns, t, params, talking)  the head: the mood's tilt and the stir, and the speaker's nod with the
 //                                         weight of the voice (skin.js poseBones turns)
-import { PRESETS } from '../plugins/presets.js';
+import { moodParams } from './face-tune.js';
 import { LINE_MOODS } from './voices/moods.js';
 
 export const TALK = {
@@ -29,7 +31,11 @@ export const TALK = {
   quiet: 0.08,    // with a voice: below this loudness the mouth rests (voice.js QUIET)
   lips: 48,       // with the voice's own shapes: a quicker mouth, the sounds are short
   shapeJaw: [0.75, 0.4], // and a sound's jaw times (a + b * loudness)
-  moodPress: 0.25, // while a mouth speaks, a mood's pressed lips (anger) press only this much
+  // while a mouth speaks, the sounds lead it: this much of a mood's own mouth stays, the brows, eyes and head keep the mood whole
+  // (Phex: "talking and emotion at once is a bit ... strange"); the whole mood comes back in a pause
+  moodMouth: { smile: 0.4, mouthWide: 0.25, mouthRound: 0.25, upperLipRaise: 0.25, lipPress: 0.25, jawOpen: 0.15 },
+  moodJaw: 0.4,   // a mood's jaw when it is shown without a word (in a pause of the voice the jaw rests)
+  lead: [0.06, 0.3], // seconds the sounds take to get the mouth, and to give it back (so the gap between two words does not flap)
   stress: 0.35,   // the brows go with a loud word: this much of how far it stands over the line's loudness
   voiceJaw: [0.45, 0.8], // with a voice: a letter's jaw times (a + b * loudness)
 };
@@ -78,28 +84,28 @@ export function moodOf(text = '') {
 export function createTalker({ seed = 1 } = {}) {
   const now = Object.fromEntries([...KEYS, ...HEAD].map((k) => [k, 0])), vel = Object.fromEntries(KEYS.map((k) => [k, 0]));
   const mood = Object.fromEntries(KEYS.map((k) => [k, 0])), own = ['eyeClose', 'gazeX', 'gazeY']; // own: moved by blinks and looks, not the spring
-  let clock = 0, r = (seed * 2654435761) >>> 0, mean = 0, loud = 0;
+  let clock = 0, r = (seed * 2654435761) >>> 0, mean = 0, loud = 0, lead = 0;
   const rnd = () => { r = (Math.imul(r, 1664525) + 1013904223) >>> 0; return r / 4294967296; }, within = ([a, b]) => a + (b - a) * rnd();
   let blinks = 0, blinkAt = -9, shut = 0.17, nextBlink = 0.6 + rnd() * 2.5, nextLook = rnd() * 2, look = [0, 0], held = [0, 0, 0];
   return {
     params: now,
-    update(dt, { talking = false, text = '', at = 0, mood: name = 'neutral', listening = false, level = null, mouth = null } = {}) {
+    update(dt, { talking = false, text = '', at = 0, mood: name = 'neutral', listening = false, level = null, mouth = null, tune = null, show = false } = {}) {
       dt = Math.min(Math.max(dt, 0), 0.25); clock += dt;
       // the mood: the preset's brows, eyes and mouth, blended in
-      const P = PRESETS[name]?.params ?? {}, L = LIFE[name] ?? LIFE.neutral, k = talking ? TALK.moodTalk : listening ? TALK.moodListen : 0.3, soft = Math.min(1, dt / TALK.moodIn * 3);
+      const P = moodParams(name, tune), L = LIFE[name] ?? LIFE.neutral, k = talking || show ? TALK.moodTalk : listening ? TALK.moodListen : 0.3, soft = Math.min(1, dt / TALK.moodIn * 3);
       for (const key of KEYS) mood[key] += (((P[key] ?? 0) * k) - mood[key]) * soft;
       // the mouth: the voice's own shape now, or the sound of the letter being said (the spring blends the fast ones)
       let s = !talking ? REST : mouth ? mouth.s : soundOf(text[Math.min(text.length - 1, Math.floor(at))]);
       const quiet = level != null && level < TALK.quiet, paused = talking && (mouth ? mouth.rest : quiet); // a pause in the voice: the mouth rests
       if (talking && mouth) s = [s[0] * (level == null ? 1 : TALK.shapeJaw[0] + TALK.shapeJaw[1] * Math.min(1, level)), ...s.slice(1)];
       else if (talking && level != null) s = quiet ? REST : [s[0] * (TALK.voiceJaw[0] + TALK.voiceJaw[1] * Math.min(1, level)), s[1], s[2], s[3], s[4]]; // the voice's loudness
-      const goal = { jawOpen: s[0], mouthWide: s[1], mouthRound: s[2], lipPress: s[3], upperLipRaise: s[4] };
+      const { jaw: jawK = 1, lips: lipK = 1 } = tune?.talk ?? {}, goal = { jawOpen: s[0] * jawK, mouthWide: s[1] * lipK, mouthRound: s[2] * lipK, lipPress: s[3], upperLipRaise: s[4] };
       // a stressed word: louder than the line so far
       const v = talking && level != null ? Math.min(1, level) : 0; mean += (v - mean) * Math.min(1, dt / 0.8); loud += (Math.max(0, v - mean) - loud) * Math.min(1, dt / 0.09);
-      const stress = loud * TALK.stress, press = talking && !paused ? TALK.moodPress : 1;
+      const stress = loud * TALK.stress, speaks = talking && !paused ? 1 : 0; lead += (speaks - lead) * Math.min(1, dt / TALK.lead[speaks ? 0 : 1]);
       // small steps: one big step of a stiff spring (a slow frame) would fly off
       const n = Math.min(60, Math.ceil(dt / (1 / 240))), h = dt / n, spring = mouth ? TALK.lips : TALK.spring;
-      const share = (key) => (key === 'jawOpen' ? (talking && !paused ? (mouth ? (s[3] > 0.5 ? 0 : 0.15) : 0.4) : 0) : key === 'lipPress' ? press : 1); // lips shut for m, b, p: shut in every mood
+      const share = (key) => (key === 'jawOpen' ? (s[3] > 0.5 ? 0 : talking ? TALK.moodMouth.jawOpen * lead : show ? TALK.moodJaw : 0) : (1 - lead) + (TALK.moodMouth[key] ?? 1) * lead); // lips shut for m, b, p: shut in every mood
       for (let i = 0; i < n; i++) for (const key of KEYS) {
         if (own.includes(key)) continue;
         const S = key in goal ? spring : TALK.spring;

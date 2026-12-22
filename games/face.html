@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Face tool · Pointella</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="../ui/viewer.css">
+<style>
+/* The Face tool (docs/characters.md, "The Face tool"): a character's face up close. Eyes, Mouth and Face: the points the
+   face moves by, dragged where they belong; Moods: how strong each feeling is on this face, and it talks. Saved as the
+   character's own small file (src/chars/cast/models/<id>/face.js). */
+#marks { cursor: crosshair; }
+#say { min-height: 1.3em; font-size: 14px; text-shadow: 0 1px 4px #000; }
+#say b { color: var(--dot-soft); font-weight: 600; }
+#tip { position: absolute; left: 0; right: 0; bottom: 6px; z-index: 2; padding: 0 14px; text-align: center; font-size: 12px; line-height: 1.3; color: var(--ink-muted); text-shadow: 0 1px 4px #000; pointer-events: none; }
+#tip.bad { color: var(--mood-coral); }
+#panel { display: flex; flex-direction: column; gap: 8px; }
+#tries .pt-key { height: 38px; flex-direction: row; padding: 0 3px; }
+#tries canvas.di { width: 20px; height: 20px; }
+@media (orientation: portrait) and (max-height: 720px) { #keys .pt-key { height: 44px; gap: 2px; } #keys canvas.di { width: 20px; height: 20px; } }
+@media not all and (orientation: landscape) and (max-height: 560px) { #sliders { max-height: max(58px, 62dvh - 296px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--night-600) transparent; } } /* a short screen: the picture keeps its share, the sliders scroll */
+</style>
+</head>
+<body>
+<div class="vw">
+  <div class="vw-top"><div id="cast" class="vw-pick"></div></div>
+  <div class="vw-stage" id="stage">
+    <canvas id="view"></canvas><canvas id="marks"></canvas>
+    <div class="vw-over"><div id="say" aria-live="polite"></div></div>
+    <div id="load" class="vw-load"><div id="steps" class="vw-steps"></div><div id="msg" class="vw-msg">Loading…</div></div>
+    <div id="tip"></div>
+  </div>
+  <div class="vw-dock">
+    <div id="tabs" class="pt-tabs" role="tablist" aria-label="What to set">
+      <button class="pt-tab" role="tab" data-tab="eyes" data-ic="look"><span>Eyes</span></button>
+      <button class="pt-tab" role="tab" data-tab="mouth" data-ic="mouth"><span>Mouth</span></button>
+      <button class="pt-tab" role="tab" data-tab="face" data-ic="face"><span>Face</span></button>
+      <button class="pt-tab" role="tab" data-tab="moods" data-ic="mood"><span>Moods</span></button>
+    </div>
+    <div id="panel">
+      <div id="moods" class="vw-dots stack" style="--n: 6"></div>
+      <div id="sliders" class="vw-sliders"></div>
+      <div id="tries" class="vw-keys"></div>
+    </div>
+    <div id="keys" class="vw-keys">
+      <button class="pt-key" id="undo" data-ic="undo"><span>Undo</span></button>
+      <button class="pt-key" id="reset" data-ic="reset"><span>Reset</span></button>
+      <button class="pt-key" id="copy" data-ic="copy"><span>Copy</span></button>
+      <button class="pt-key" id="save" data-ic="save"><span>Save</span></button>
+    </div>
+  </div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// The Face tool. ?who=<id>&tab=eyes|mouth|face|moods&mood=<preset>&try=<a key's id>&voice=0; tests read window.__face.
+// The points are set straight on without perspective, as the face rig reads them (units from the nose, the model x10).
+import * as THREE from 'three';
+import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
+import { buildTextured } from '../src/chars/cast/build-textured.js';
+import { poseBones, MOVES } from '../src/chars/skin.js';
+import { faceOf, seamAt } from '../src/chars/face-rig.js';
+import { MOODS, MOOD_PARTS, moodParams, marksProblems, tidyTune, tuneText } from '../src/chars/face-tune.js';
+import { createTalker, talkTurns, KEYS, TALK_LINES, moodOf } from '../src/chars/talk.js';
+import { createVoice } from '../src/chars/voice.js';
+import { PRESETS } from '../src/plugins/presets.js';
+import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
+
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), copyOf = (x) => JSON.parse(JSON.stringify(x));
+const COLOUR = { neutral: 'sky', joy: 'mint', sadness: 'peri', anger: 'coral', surprise: 'amber', fear: 'lilac' }; // the moods' dots, as the talking frame's
+// what to try on the points: the face held in one shape, so a point in the wrong place shows
+const TRIES = {
+  eyes: [['shut', 'Shut', { eyeClose: 1 }], ['wide', 'Wide', { eyeWide: 1 }], ['squint', 'Squint', { eyeSquint: 1 }], ['aside', 'Aside', { gazeX: 1 }]],
+  mouth: [['open', 'Open', { jawOpen: 0.6 }], ['oo', 'Oo', { mouthRound: 0.8, jawOpen: 0.2 }], ['ee', 'Ee', { mouthWide: 0.7, jawOpen: 0.25 }], ['smile', 'Smile', { smile: 0.9 }], ['press', 'Press', { lipPress: 0.8 }]],
+  face: [['jaw', 'Jaw', { jawOpen: 1 }], ['brows', 'Brows', { browRaise: 1 }], ['frown', 'Frown', { browFurrow: 1 }]],
+};
+const TIPS = { eyes: 'Drag the dots to the corners of the eye and the edges of its lids', mouth: 'Drag the dots onto the line where the lips meet, the outer two into its corners', face: 'Drag the dots to the brows, the eyes\' middle, the chin\'s bottom and the jaw\'s side', moods: 'Drag the picture to turn the head' };
+const KEEP = (id) => `pointella.faceTool.${id}`; // what is not saved to a file yet, kept on this device
+const GRAB = 44, TYPE = 16;
+const state = window.__face = { who: null, ready: false, error: null, tab: ['eyes', 'mouth', 'face', 'moods'].includes(q.get('tab')) ? q.get('tab') : 'eyes', mood: MOODS.includes(q.get('mood')) ? q.get('mood') : 'joy',
+  try: null, tune: null, held: null, talking: false, line: 0, at: 0, saying: null, saved: null, frames: 0, rigged: 0, params: null, hold: null };
+
+const N = 10; for (let i = 0; i < N; i++) $('steps').append(document.createElement('i'));
+async function step(at, text) {
+  [...$('steps').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * N))); $('msg').textContent = text;
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+}
+
+// ---- the picture
+const three = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, alpha: true }), world = new THREE.Scene();
+three.outputColorSpace = THREE.SRGBColorSpace;
+world.add(new THREE.HemisphereLight(0xdfe8ff, 0x302030, 1.4)); { const sun = new THREE.DirectionalLight(0xfff2e0, 2.2); sun.position.set(-2, 5, 8.5); world.add(sun); } // the talking frame's light
+const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 60), deep = new THREE.PerspectiveCamera(30, 1, 0.01, 100), g2 = $('marks').getContext('2d');
+let W = 1, H = 1, yaw = -0.4, c = null, talker = createTalker();
+
+const voice = state.voice = createVoice({ on: q.get('voice') !== '0' });
+addEventListener('pointerdown', () => voice.unlock(), true);
+
+// ---- the settings
+// the marks as the tool moves them: the lips' line and the eyes always there, whatever the file says them by
+function fullMarks(F, given) {
+  const m = faceOf(F, given), out = copyOf(given);
+  if (!out.seamLine) { out.seamLine = [-1, -0.5, 0, 0.5, 1].map((k) => [m.cx + k * m.corner, m.seam]); delete out.seam; delete out.corner; delete out.cx; }
+  if (!out.eyes) out.eyes = copyOf(m.eyes ?? [[0.1, m.eye - 0.01, 0.28, m.eye, m.eye + 0.03, m.eye - 0.03]]);
+  for (const k of ['chin', 'eye', 'brow']) out[k] = m[k];
+  return out;
+}
+const textOf = (t) => tuneText(RIGGED[state.who].title, t);
+const undos = [];
+const keep = () => { undos.push(copyOf(state.tune)); if (undos.length > 60) undos.shift(); showKeys(); }; // before a change
+function changed({ rig = false } = {}) { // after one
+  if (rig) reRig();
+  try { if (textOf(state.tune) === textOf(c.file)) localStorage.removeItem(KEEP(state.who)); else localStorage.setItem(KEEP(state.who), JSON.stringify(tidyTune(state.tune))); } catch { /* no storage: the page still works */ }
+  showKeys();
+}
+const showKeys = () => { $('undo').disabled = !undos.length; $('reset').disabled = !c || textOf(state.tune) === textOf(c.file); };
+function tip(text = null, bad = false) { $('tip').textContent = text ?? TIPS[state.tab]; $('tip').classList.toggle('bad', bad); }
+function reRig() {
+  const bad = marksProblems(state.tune.marks);
+  tip(bad.length ? `These points do not fit together: ${bad[0]}` : null, bad.length > 0);
+  if (bad.length) return; // the face stays as it was
+  const t = performance.now(); c.tex.setMarks(faceOf(c.F, state.tune.marks)); state.rigged++; state.rigMs = performance.now() - t;
+}
+function setTune(t) { state.tune = copyOf(t); state.held = null; fillSliders(); changed({ rig: true }); }
+
+// ---- who
+let asked = 0;
+async function show(who) {
+  const mine = ++asked;
+  setTalk(false); if (c) c.tex.dispose(); c = null; undos.length = 0;
+  Object.assign(state, { who, ready: false, error: null, tune: null, held: null });
+  $('load').hidden = false; $('msg').classList.remove('bad'); $('tip').textContent = '';
+  for (const b of $('cast').children) lit(b, b.dataset.who === who);
+  toKey($('cast').querySelector('.on')); showKeys();
+  try {
+    const [tex, F] = await Promise.all([buildTextured(world, who, { step: async (...a) => { if (mine === asked) await step(...a); }, jaw: true }), fetch(filesOf(who).face).then((r) => r.json())]);
+    if (mine !== asked) { tex.dispose(); return; }
+    tex.highlights.visible = false; // only the face here
+    const file = { moods: {}, talk: {}, ...copyOf(RIGGED[who].tune), marks: fullMarks(F, RIGGED[who].tune.marks) };
+    c = { who, tex, F, file, R: RIGGED[who] };
+    let kept = null; try { kept = JSON.parse(localStorage.getItem(KEEP(who))); } catch { /* none */ }
+    if (kept?.marks && marksProblems(kept.marks).length) kept = null;
+    talker = createTalker(); state.ready = true;
+    setTune(kept ? { moods: {}, talk: {}, ...kept } : file);
+    if (kept) tip('Your changes from last time. Reset takes the saved face back.');
+  } catch (e) {
+    if (mine !== asked) return;
+    state.error = String(e?.message ?? e); $('msg').textContent = `Could not load ${RIGGED[who].title}: ${state.error}. Tap a name to try again.`; $('msg').classList.add('bad');
+    return;
+  }
+  $('load').hidden = true;
+}
+
+// ---- the points: [id, x, y (from the nose), what moving it by to (x, y) sets]
+const eyesNow = () => { const E = state.tune.marks.eyes; return E.length === 2 ? E : [E[0], E[0].map((v, i) => (i === 0 || i === 2 ? -v : v))]; };
+function points(tab = state.tab) {
+  if (!state.tune) return [];
+  const M = state.tune.marks, P = [], r3 = (v) => Math.round(v * 1000) / 1000;
+  if (tab === 'eyes') {
+    const both = M.eyes.length === 1;
+    eyesNow().forEach((e, n) => {
+      const own = both ? M.eyes[0] : M.eyes[n], s = both && n === 1 ? -1 : 1, mid = (e[0] + e[2]) / 2;
+      P.push({ id: `inner${n}`, x: e[0], y: e[1], to: (x, y) => { own[0] = r3(x * s); own[1] = r3(y); } }, { id: `outer${n}`, x: e[2], y: e[3], to: (x, y) => { own[2] = r3(x * s); own[3] = r3(y); } },
+        { id: `upper${n}`, x: mid, y: e[4], up: true, to: (x, y) => { own[4] = r3(Math.max(y, own[5] + 0.01)); } }, { id: `lower${n}`, x: mid, y: e[5], up: true, to: (x, y) => { own[5] = r3(Math.min(y, own[4] - 0.01)); } });
+    });
+  } else if (tab === 'mouth') {
+    const L = M.seamLine;
+    L.forEach((p, i) => P.push({ id: `lip${i}`, x: p[0], y: p[1], to: (x, y) => { p[0] = r3(Math.min((L[i + 1]?.[0] ?? 9) - 0.01, Math.max((L[i - 1]?.[0] ?? -9) + 0.01, x))); p[1] = r3(y); } }));
+  } else if (tab === 'face') {
+    const cx = faceOf(c.F, M).cx, K = faceOf(c.F, M).corner / 0.15, side = M.jawWidth ?? 0.45 * K;
+    for (const k of ['brow', 'eye', 'chin']) P.push({ id: k, x: cx, y: M[k], up: true, to: (x, y) => { M[k] = r3(y); } });
+    P.push({ id: 'jawWidth', x: cx + side, y: (M.chin + seamAt(M, cx)) / 2, side: true, to: (x) => { M.jawWidth = r3(Math.max(0.05, x - cx)); } });
+  }
+  return P;
+}
+// the flat camera: the part of the face the open tab is about, as big as it fits
+function frameOf(tab) {
+  if (state.frame) return state.frame; // tests/face-shots.mjs: { x, y, half } to look at
+  const M = state.tune.marks, xs = [], ys = [];
+  if (tab === 'eyes') for (const e of eyesNow()) { xs.push(e[0], e[2]); ys.push(e[4] + 0.06, e[5] - 0.06); }
+  else if (tab === 'mouth') for (const p of M.seamLine) { xs.push(p[0]); ys.push(p[1] - 0.12, p[1] + 0.09); }
+  else { const w = (c.R.muzzle ? 0.75 : 0.42); xs.push(-w, w); ys.push(M.chin - 0.08, M.brow + 0.16); }
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), half = Math.max((y1 - y0) / 2, (x1 - x0) / 2 * 1.2 * H / W);
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, half };
+}
+let fr = { x: 0, y: 0, half: 0.5 }; // held while a point is dragged, so the picture does not swim under the finger
+const toScreen = (x, y) => [W / 2 + (x - fr.x) / fr.half * H / 2, H / 2 - (y - fr.y) / fr.half * H / 2], perPx = () => fr.half * 2 / H;
+
+function drawMarks() {
+  const k = $('marks').width / W; g2.setTransform(k, 0, 0, k, 0, 0); g2.clearRect(0, 0, W, H);
+  if (state.tab === 'moods' || !state.tune) return;
+  const css = getComputedStyle(document.documentElement), blue = css.getPropertyValue('--dot').trim(), ink = css.getPropertyValue('--ink').trim(), M = state.tune.marks;
+  g2.globalAlpha = state.try && !drag ? 0.3 : 1; // while a shape is tried, the face counts
+  const dots = (f, x0, x1) => { const a = toScreen(x0, 0)[0], b = toScreen(x1, 0)[0], n = Math.max(2, Math.round(Math.abs(b - a) / 7)); g2.fillStyle = ink; for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, [sx, sy] = toScreen(x, f(x)); g2.beginPath(); g2.arc(sx, sy, 1.3, 0, 7); g2.fill(); } };
+  if (state.tab === 'eyes') for (const [ix, iy, ox, oy, up, low] of eyesNow()) for (const lid of [up, low]) { // the lids as the rig bends them
+    const mid = (iy + oy) / 2; dots((x) => { const s = (x - ix) / (ox - ix) * 2 - 1; return iy + (oy - iy) * (s + 1) / 2 + (lid - mid) * (1 - s * s); }, ix, ox);
+  } else if (state.tab === 'mouth') dots((x) => seamAt(M, x), M.seamLine[0][0], M.seamLine.at(-1)[0]);
+  else for (const key of ['brow', 'eye', 'chin']) dots(() => M[key], fr.x - fr.half * W / H, fr.x + fr.half * W / H);
+  for (const p of points()) {
+    const [x, y] = toScreen(p.x, p.y), on = state.held === p.id;
+    g2.beginPath(); g2.arc(x, y, on ? 9 : 6, 0, 7); g2.shadowColor = blue; g2.shadowBlur = on ? 18 : 10; g2.fillStyle = blue; g2.fill(); g2.shadowBlur = 0;
+    g2.beginPath(); g2.arc(x, y, 1.6, 0, 7); g2.fillStyle = '#05070f'; g2.fill(); // the very spot
+  }
+  g2.globalAlpha = 1;
+}
+
+// ---- touches: the nearest point goes with the finger (from where it is, so the finger need not cover it); in Moods the head turns
+let drag = null;
+const at = (e) => { const r = $('marks').getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+$('marks').addEventListener('pointerdown', (e) => {
+  if (!state.ready || drag) return;
+  const [x, y] = at(e); try { $('marks').setPointerCapture(e.pointerId); } catch { /* a made-up touch */ }
+  if (state.tab === 'moods') { drag = { id: e.pointerId, x, yaw }; return; }
+  const near = points().map((p) => { const [a, b] = toScreen(p.x, p.y); return { p, d: Math.hypot(a - x, b - y) }; }).sort((a, b) => a.d - b.d)[0];
+  if (!near || near.d > GRAB) { state.held = null; return; }
+  state.held = near.p.id; drag = { id: e.pointerId, x, y, p: near.p, from: [near.p.x, near.p.y], moved: false };
+});
+$('marks').addEventListener('pointermove', (e) => {
+  if (!drag || drag.id !== e.pointerId) return;
+  const [x, y] = at(e);
+  if (!drag.p) { yaw = Math.max(-1.6, Math.min(1.6, drag.yaw - (x - drag.x) / 150)); return; }
+  if (!drag.moved) { if (Math.hypot(x - drag.x, y - drag.y) < 3) return; keep(); drag.moved = true; }
+  drag.p.to(drag.from[0] + (x - drag.x) * perPx(), drag.from[1] - (y - drag.y) * perPx());
+});
+const drop = (e) => { if (!drag || drag.id !== e.pointerId) return; const d = drag; drag = null; if (d.moved) changed({ rig: true }); };
+$('marks').addEventListener('pointerup', drop); $('marks').addEventListener('pointercancel', drop);
+addEventListener('keydown', (e) => { // the arrows move the point last touched by a hair
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (!d || !state.held || state.tab === 'moods' || e.target.matches?.('input')) return;
+  e.preventDefault(); const p = points().find((x) => x.id === state.held); if (!p) return;
+  keep(); p.to(p.x + d[0] * 0.001, p.y + d[1] * 0.001); changed({ rig: true });
+});
+
+// ---- the dock
+const SLIDERS = { // [id, word, from, to, what it is now, set, as for everyone]
+  eyes: () => [], mouth: () => [['talkJaw', 'Jaw in talk', 0, 1.8, () => state.tune.talk.jaw ?? 1, (v) => { state.tune.talk.jaw = v; }, 1], ['talkLips', 'Lips in talk', 0, 1.8, () => state.tune.talk.lips ?? 1, (v) => { state.tune.talk.lips = v; }, 1]],
+  face: () => [['depth', 'Depth of the face', 0.15, 1.2, () => state.tune.marks.depth ?? 0.32, (v) => { state.tune.marks.depth = v; }, 0.32, true], ['chinFade', 'Skin under the chin', 0, 0.1, () => state.tune.marks.chinFade ?? 0.04, (v) => { state.tune.marks.chinFade = v; }, 0.04, true]],
+  moods: () => { const m = state.mood, P = PRESETS[m].params, T = () => (state.tune.moods[m] ??= {});
+    return [['strength', 'Strength', 0, 1.6, () => T().strength ?? 1, (v) => { T().strength = v; }, 1], ...MOOD_PARTS.map(([k, word, a, b]) => [k, word, a, b, () => T()[k] ?? P[k] ?? 0, (v) => { T()[k] = v; }, P[k] ?? 0])]; },
+};
+function fillSliders() {
+  $('sliders').textContent = ''; if (!state.tune) return;
+  const list = SLIDERS[state.tab](); $('sliders').hidden = !list.length;
+  for (const [id, word, from, to, get, set, usual, rig] of list) {
+    const l = document.createElement('label'), s = document.createElement('span'), b = document.createElement('b'), i = document.createElement('input');
+    s.textContent = word; Object.assign(i, { type: 'range', min: from, max: to, step: rig ? 0.005 : 0.01, value: get() }); i.dataset.part = id;
+    const say = () => { b.textContent = get().toFixed(rig ? 3 : 2); b.classList.toggle('own', Math.abs(get() - usual) > 0.004); };
+    let moving = false;
+    i.oninput = () => { if (!moving) { moving = true; keep(); } set(+i.value); say(); };
+    i.onchange = () => { moving = false; changed({ rig: !!rig }); };
+    l.append(s, b, i); say(); $('sliders').append(l);
+  }
+}
+function setTry(id) { state.try = id; for (const b of $('tries').children) if (b.dataset.try) lit(b, b.dataset.try === id); }
+function setTab(tab) {
+  state.tab = tab; state.held = null; if (tab !== 'moods') setTalk(false);
+  for (const b of $('tabs').children) lit(b, b.dataset.tab === tab);
+  $('moods').hidden = tab !== 'moods'; $('tries').textContent = '';
+  for (const [id, word] of TRIES[tab] ?? []) $('tries').append(viewKey(word, null, { data: { try: id }, onclick: () => setTry(state.try === id ? null : id) }));
+  if (tab === 'eyes') $('tries').append(viewKey('Mirror', null, { id: 'mirror', onclick: () => mirror(state.tune.marks.eyes.length === 2) }));
+  if (tab === 'moods') $('tries').append(viewKey('Talk', 'chat', { id: 'talk', onclick: () => setTalk(!state.talking) }), viewKey('Voice', 'sound', { id: 'voice', on: voice.on, onclick: () => { voice.on = !voice.on; if (voice.on) voice.unlock(); else hush(); lit($('voice'), voice.on); } }));
+  setTry(null); fillSliders(); tip(); showMirror();
+}
+const showMirror = () => { if ($('mirror') && state.tune) lit($('mirror'), state.tune.marks.eyes.length === 1); };
+function mirror(on) { // both eyes the same, or each its own
+  if (!state.tune) return; keep(); const E = state.tune.marks.eyes, [a, b] = eyesNow();
+  state.tune.marks.eyes = on ? [E.reduce((s, e) => (e[2] > s[2] ? e : s))] : copyOf([a, b]); state.held = null; changed({ rig: true }); showMirror();
+}
+function setMood(m) { state.mood = m; for (const b of $('moods').children) lit(b, b.dataset.mood === m); fillSliders(); }
+for (const m of MOODS) { const b = viewKey(PRESETS[m].label, null, { data: { mood: m }, onclick: () => { setMood(m); if (state.talking) setTalk(true); } }), i = document.createElement('i'); i.style.color = `var(--mood-${COLOUR[m]})`; b.prepend(i); $('moods').append(b); }
+for (const b of $('tabs').children) b.onclick = () => setTab(b.dataset.tab);
+$('undo').onclick = () => { if (undos.length) { const t = undos.pop(); setTune(t); showMirror(); } };
+$('reset').onclick = () => { if (!c) return; keep(); setTune(c.file); showMirror(); };
+$('save').onclick = () => { // the file, to put at src/chars/cast/models/<id>/face.js (or to send to whoever keeps the repo)
+  if (!c) return; const text = state.saved = textOf(state.tune), a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); a.download = `${state.who}-face.js`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  tip(`${a.download} is in your downloads. It goes in as ${state.who}/face.js`);
+};
+$('copy').onclick = async () => { if (!c) return; const text = state.saved = textOf(state.tune); try { await navigator.clipboard.writeText(text); tip(`${c.R.title}'s settings are copied`); } catch { tip('This browser does not let the page copy. Use Save.', true); } };
+for (const id of Object.keys(RIGGED).filter((x) => RIGGED[x].texture && RIGGED[x].tune)) $('cast').append(viewKey(RIGGED[id].title, null, { data: { who: id }, onclick: () => show(id) }));
+const toKey = pickRow($('cast'));
+
+// ---- talking: a line of the open mood, said again and again with the settings as they are
+function hush() { voice.stop(); state.saying = null; }
+let lineAt = 0, turn = 0;
+const linesOf = (m) => { const own = TALK_LINES.filter((l) => moodOf(l) === m); return own.length ? own : TALK_LINES; };
+function nextLine(now) {
+  const list = linesOf(state.mood), text = list[state.line % list.length], mine = ++turn; state.text = text; state.at = 0; lineAt = now; hush();
+  if (voice.on && voice.has(state.who, text)) { lineAt = now + 400; voice.play(state.who, text).then((v) => { if (mine === turn && state.talking) { state.saying = v; if (v) lineAt = performance.now(); } else v?.stop(); }); }
+}
+function setTalk(on) { state.talking = on; turn++; hush(); $('say').textContent = ''; if ($('talk')) lit($('talk'), on); if (on) { state.line = 0; nextLine(performance.now()); } }
+function moodStep(now, dt) {
+  const say = { tune: state.tune, mood: state.mood, show: true }; if (!state.talking) return talker.update(dt, say);
+  const V = state.saying, text = state.text, secs = Math.max(0, (now - lineAt) / 1000);
+  state.at = V ? (V.done() ? text.length : Math.min(text.length - 1, V.said() * text.length)) : Math.min(text.length, secs * TYPE);
+  if (secs > (V ? V.dur : text.length / TYPE) + 1) { state.line++; nextLine(now); }
+  const saying = state.at < text.length; $('say').textContent = text.slice(0, Math.floor(state.at));
+  return talker.update(dt, { ...say, talking: saying, text, at: state.at, level: saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
+}
+
+// ---- drawing
+let last = performance.now(), drawn = null;
+function draw(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!c || !state.ready) { three.clear(); drawn = null; drawMarks(); return; }
+  if (state.tab === 'moods') drawn = null;
+  const { tex } = c, n = tex.nose, inMoods = state.tab === 'moods', tried = TRIES[state.tab]?.find((t) => t[0] === state.try)?.[2];
+  const params = state.params = state.hold ? { ...Object.fromEntries(KEYS.map((k) => [k, 0])), ...state.hold } : inMoods ? moodStep(now, dt) : { ...tried };
+  const turns = inMoods && !state.hold ? talkTurns(MOVES.idle(now / 1000), now / 1000, params, state.talking) : {}; // still while the points are set: they lie on the face at rest
+  poseBones(tex.rest, turns); tex.face.set(params);
+  let cam = flat;
+  if (inMoods) { const M = state.tune.marks, d = 1.9 * tex.frame * (c.R.muzzle ? 1.7 : 1), y = n[1] + (M.eye + M.chin) / 2 + 0.03; cam = deep; deep.aspect = W / H; deep.fov = 2 * Math.atan(Math.tan(15 * Math.PI / 180) * Math.max(1, 0.85 * H / W)) * 180 / Math.PI; deep.position.set(n[0] + d * Math.sin(yaw), y + d * 0.04, n[2] - 0.2 + d * Math.cos(yaw)); deep.lookAt(n[0], y, n[2] - 0.2); }
+  else { if (!drag) fr = frameOf(state.tab); const w = fr.half * W / H; Object.assign(flat, { left: -w, right: w, top: fr.half, bottom: -fr.half }); flat.position.set(n[0] + fr.x, n[1] + fr.y, n[2] + 20); }
+  const same = inMoods ? '' : [state.rigged, state.try, state.who, W, H, fr.x, fr.y, fr.half].join(); // the face stands still while its points are set: drawn again only when something changed
+  if (inMoods || state.hold || same !== drawn) { cam.updateProjectionMatrix(); three.render(world, cam); state.frames++; }
+  drawn = state.hold ? null : same; drawMarks();
+}
+onStage($('stage'), (w, h) => { W = w; H = h; const k = Math.min(devicePixelRatio || 1, 2); three.setPixelRatio(k); three.setSize(w, h, false); $('marks').width = Math.round(w * k); $('marks').height = Math.round(h * k); draw(performance.now()); });
+(function frame(now) { requestAnimationFrame(frame); if (!state.paused) draw(now); })(performance.now());
+
+// tests and tests/face-shots.mjs: where the points are on the page; a still with these parameters
+state.points = () => { const r = $('marks').getBoundingClientRect(); return points().map((p) => { const [x, y] = toScreen(p.x, p.y); return { id: p.id, x: r.left + x, y: r.top + y, mx: p.x, my: p.y }; }); };
+state.shot = (params = {}) => { const was = state.hold; state.hold = params; draw(performance.now()); const src = $('view'), cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height; const g = cv.getContext('2d'); g.fillStyle = '#0a0e1f'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(src, 0, 0); if (state.marksInShot) g.drawImage($('marks'), 0, 0, cv.width, cv.height); state.hold = was; return cv; };
+state.moodNow = (m) => moodParams(m, state.tune); state.text = ''; state.fileText = () => textOf(state.tune); state.setYaw = (y) => { yaw = y; };
+Object.defineProperty(state, 'rig', { get: () => c?.tex.face ?? null }); Object.defineProperty(state, 'perPx', { get: perPx });
+
+dressKeys(document); setTab(state.tab); setMood(state.mood); if (q.get('try')) setTry(q.get('try')); showKeys();
+show(RIGGED[q.get('who')]?.tune ? q.get('who') : 'mechanic');
+</script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: gear and colours test</title>
+<!--
+  Gear and colours (docs/gear.md; src/chars/gear/) on the rigged characters page, with simulated touches:
+  the rules of an outfit, the Outfit keys, a piece on the body following its moves, the colours on the
+  suit and never on the face, kept for next time, a link, and the characters that have none.
+  It needs the network: three.js comes from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; } /* on screen: offscreen frames stop drawing */
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="rigged characters page"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { createChecks, tap, until, wait, frameErrors, keepStorage } from './test-touch.js';
+import { GEAR, SLOTS, SCHEMES, GLOWS, canDress, gearFor, cleanOutfit, toggleGear } from '../src/chars/gear/gear.js';
+import { PAINT } from '../src/chars/gear/paint.js';
+import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
+import { loadGlb } from '../src/chars/sample.js';
+import { SHAPES } from '../games/lms/icons.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+const frame = document.getElementById('stage'), w = () => frame.contentWindow, s = () => w().__rigged, d = () => frame.contentDocument, $ = (q) => d().querySelector(q);
+const shown = (q) => !!$(q)?.checkVisibility();
+const open = async (query, who) => { frame.src = `../games/rigged.html?voice=0&${query}`; await wait(50); return until(() => s()?.who === who && !s().loading && s().frames > 3, 90000); };
+const at = (o) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
+const bone = (n) => s().wearing.body.bones[n];
+// the share of the picture's pixels that ask() says yes to, read right after the page has drawn a frame
+const share = (ask, y0 = 0, y1 = 1) => new Promise((done) => w().requestAnimationFrame(() => {
+  const cv = $('#tex'), c = document.createElement('canvas'); c.width = 180; c.height = 240;
+  const g = c.getContext('2d'); g.drawImage(cv, 0, 0, 180, 240); const p = g.getImageData(0, 240 * y0, 180, 240 * (y1 - y0)).data;
+  let n = 0, all = 0; for (let i = 0; i < p.length; i += 4) if (p[i + 3] > 200) { all++; if (ask(p[i], p[i + 1], p[i + 2])) n++; }
+  done(n / Math.max(1, all));
+}));
+const blue = (r, g, b) => b > r * 1.5 && b > g * 1.15 && b > 40, red = (r, g, b) => r > g * 1.7 && r > b * 1.7 && r > 50;
+try {
+  section('the rules of an outfit');
+  check('every piece has a name, a slot, an icon from the list', Object.values(GEAR).every((G) => G.name && SLOTS.includes(G.slot) && SHAPES[G.icon]));
+  check('a signature piece is for characters that exist', Object.values(GEAR).every((G) => (G.only ?? []).every((id) => RIGGED[id])));
+  check('Loudmouth is Spike\'s alone', gearFor('punk-man').includes('amp') && !gearFor('mechanic').includes('amp') && !gearFor('polar-bear').includes('amp'));
+  let o = cleanOutfit('punk-man', null);
+  check('no outfit: nothing worn, the original colours', !o.gear.length && o.scheme === 'original' && o.glow === 'scheme');
+  o = toggleGear('punk-man', toggleGear('punk-man', o, 'visor'), 'jet');
+  check('a visor and a jetpack together', o.gear.join() === 'visor,jet');
+  o = toggleGear('punk-man', o, 'amp'); check('Loudmouth takes the jetpack\'s place', o.gear.join() === 'visor,amp', o.gear.join());
+  check('the same piece again: off', toggleGear('punk-man', o, 'amp').gear.join() === 'visor');
+  o = cleanOutfit('mechanic', { gear: ['amp', 'jet', 'jet', 'nothing', 'visor'], scheme: 'constructor', glow: 7 });
+  check('nonsense from a link or the storage is dropped', o.gear.join() === 'jet,visor' && o.scheme === 'original' && o.glow === 'scheme', JSON.stringify(o));
+  check('a character with no colour map wears nothing', !canDress('captain') && !cleanOutfit('captain', { gear: ['visor'], scheme: 'ember' }).gear.length);
+
+  section('the files');
+  for (const who of Object.keys(PAINT)) {
+    const im = new Image(); im.src = filesOf(who).paint; await im.decode();
+    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+    const p = g.getImageData(0, 0, c.width, c.height).data; let suit = 0, trim = 0; for (let i = 0; i < p.length; i += 4) { suit += p[i] > 128; trim += p[i + 1] > 128; }
+    const k = 400 / p.length; check(`${RIGGED[who].title}'s colour map has a suit and a trim`, suit * k > 4 && trim * k > 0.5 && suit * k < 60, `${(suit * k).toFixed(1)}% ${(trim * k).toFixed(1)}%`);
+  }
+  for (const [id, G] of Object.entries(GEAR)) if (G.model) {
+    const box = new THREE.Box3().setFromObject(await loadGlb(`../src/chars/gear/models/${G.model}`)), z = box.getSize(new THREE.Vector3()), m = box.getCenter(new THREE.Vector3());
+    check(`${G.name}'s model is 1 wide, centred, thinner than wide`, Math.abs(z.x - 1) < 0.02 && m.length() < 0.02 && z.z < 1, `${z.toArray().map((x) => x.toFixed(2))} ${m.length().toFixed(3)}`);
+  }
+
+  section('Nova, dressed by touch');
+  localStorage.removeItem('pointella-outfits');
+  check('she loads', await open('who=mechanic&move=idle', 'mechanic'), s()?.error);
+  check('an Outfit key, its keys still away, the moves there', shown('#dress') && !shown('#wear') && shown('#moves') && shown('#fights'));
+  await tap($('#dress'));
+  check('tap Outfit: its keys take the moves\' place', shown('#wear') && !shown('#moves') && !shown('#fights') && $('#dress').classList.contains('on'));
+  check('the pieces she can wear', [...d().querySelectorAll('#gear button')].map((b) => b.textContent).join('|') === 'Dot visor|Jetpack');
+  check('all schemes and glows', d().querySelectorAll('#schemes button').length === Object.keys(SCHEMES).length && d().querySelectorAll('#glows button').length === Object.keys(GLOWS).length);
+  check('Original is lit', $('#schemes .on').dataset.scheme === 'original');
+  await tap($('[data-gear="visor"]'));
+  check('tap Dot visor: she wears it, its key is lit', await until(() => s().wearing.worn.visor, 5000) && $('[data-gear="visor"]').classList.contains('on'));
+  await wait(100); { const v = at(s().wearing.worn.visor), h = at(bone('Head')); check('it sits at her eyes, in front of her head', v.z > h.z && Math.abs(v.x - h.x) < 0.3 && v.y > h.y && v.y - h.y < 1.2, `${v.toArray().map((x) => x.toFixed(2))} ${h.toArray().map((x) => x.toFixed(2))}`); }
+  await tap($('[data-gear="jet"]'));
+  check('tap Jetpack: she wears both', await until(() => s().wearing.worn.jet, 30000) && !!s().wearing.worn.visor, s().gearError);
+  await wait(100); { const j = at(s().wearing.worn.jet), b = at(bone('Spine02')); check('it is on her back', j.z < b.z - 0.4 && Math.abs(j.x - b.x) < 0.3, (b.z - j.z).toFixed(2)); }
+  const blue0 = await share(blue), red0 = await share(red);
+  await tap($('[data-scheme="ember"]'));
+  check('tap Ember: lit, and kept', $('#schemes .on').dataset.scheme === 'ember' && JSON.parse(localStorage.getItem('pointella-outfits')).mechanic.scheme === 'ember');
+  let blue1 = 1, red1 = 0; await until(() => s().wearing.outfit.scheme === 'ember', 8000); await wait(400); blue1 = await share(blue); red1 = await share(red);
+  check('her blue panels are red-brown now', blue1 < blue0 * 0.6 && red1 > red0 + 0.02, `blue ${blue0.toFixed(3)} > ${blue1.toFixed(3)}, red ${red0.toFixed(3)} > ${red1.toFixed(3)}`);
+  const lights = () => { const a = s().wearing.glowOf(); return a; };
+  check('the highlights glow in the scheme\'s amber', lights()[0] > lights()[2], lights().map((x) => x.toFixed(2)).join());
+  await tap($('[data-glow="sky"]')); await until(() => s().wearing.outfit.glow === 'sky', 5000);
+  check('tap Sky: the glow alone changes', lights()[2] > lights()[0] && s().wearing.outfit.scheme === 'ember', lights().map((x) => x.toFixed(2)).join());
+  await tap($('#dress')); check('tap Outfit again: the moves are back, the outfit stays on', !shown('#wear') && shown('#moves') && !!s().wearing.worn.jet);
+
+  section('the pieces follow the moves');
+  const off = () => { const J = s().wearing.worn.jet, V = s().wearing.worn.visor; return [at(J).applyMatrix4(bone('Spine02').matrixWorld.clone().invert()), at(V).applyMatrix4(bone('Head').matrixWorld.clone().invert())]; };
+  const own0 = off(), from = at(s().wearing.worn.jet); await tap($('#fights [data-move="fall"]'));
+  let far = 0, slip = 0; await until(() => { const now = off(); far = Math.max(far, at(s().wearing.worn.jet).distanceTo(from)); slip = Math.max(slip, ...now.map((x, i) => x.distanceTo(own0[i]))); return far > 3; }, 8000);
+  check('Fall: the jetpack goes down with her', far > 3, far.toFixed(2));
+  check('... and nothing slips on its bone', slip < 1e-3, slip.toFixed(5));
+  await tap($('#moves [data-move="idle"]'));
+
+  section('kept, linked, taken off');
+  await tap($('#cast [data-who="punk-man"]')); await until(() => s().who === 'punk-man' && !s().loading, 90000);
+  check('Spike comes in his own colours, wearing nothing', !Object.keys(s().wearing.worn).length && s().outfit.scheme === 'original');
+  await tap($('#dress')); check('he can wear Loudmouth', [...d().querySelectorAll('#gear button')].map((b) => b.dataset.gear).join() === 'visor,jet,amp');
+  await tap($('[data-gear="jet"]')); await tap($('[data-gear="amp"]')); // quickly, one after the other
+  check('two taps in a row: the last one counts', await until(() => s().wearing.worn.amp && !s().wearing.worn.jet, 30000), Object.keys(s().wearing.worn).join());
+  await tap($('[data-gear="amp"]')); check('tap it again: off', await until(() => !s().wearing.worn.amp, 5000));
+  await tap($('#cast [data-who="mechanic"]')); await until(() => s().who === 'mechanic' && !s().loading, 90000);
+  check('back to Nova: dressed as she was', s().outfit.scheme === 'ember' && s().outfit.glow === 'sky' && s().wearing.worn.jet && s().wearing.worn.visor);
+  await tap($('#look')); await until(() => !s().textured && !s().loading, 90000);
+  check('in dots there is no outfit yet: its key goes, the moves come', !shown('#dress') && !shown('#wear') && shown('#moves'));
+  await open('who=polar-bear&gear=jet&scheme=frost&outfit=1', 'polar-bear');
+  check('a link dresses Bärchen and opens the keys', s().outfit.scheme === 'frost' && !!s().wearing.worn.jet && shown('#wear'), s().gearError);
+  await wait(200); { const j = new THREE.Box3().setFromObject(s().wearing.worn.jet), head = at(bone('Head')); check('it sits below his head, not behind it', j.max.y < head.y + 0.6, `${j.max.y.toFixed(2)} ${head.y.toFixed(2)}`); }
+  check('the link did not change what Nova wears', JSON.parse(localStorage.getItem('pointella-outfits')).mechanic.scheme === 'ember');
+  await tap($('#cast [data-who="captain"]')); await until(() => s().who === 'captain' && !s().loading, 90000);
+  check('Marek has no Outfit key yet, her moves show', !shown('#dress') && !shown('#wear') && shown('#moves'));
+  const errors = frameErrors(frame); check('no errors in the page', !errors.length, errors.join(' | '));
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+restore();
+t.done();
+</script>

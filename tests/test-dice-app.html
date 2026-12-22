@@ -198,8 +198,8 @@ try {
   await press($('home'));
   await press(doc().querySelector('[data-play=s3]'));
   let glow = 0;
-  for (let i = 0; i < 8 && !glow; i++) {
-    await press($('all'));
+  for (let i = 0; i < 24 && !glow; i++) {   // chance: eight throws without a combo do happen
+    await press(win().__dice.state().leaning ? $('roll') : $('all'));   // a leaning die waits for "Reroll 1": no new turn before that
     await settled();
     await wait(300);
     glow = win().__dice.state().rings;

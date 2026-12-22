@@ -129,8 +129,7 @@ try {
   check('Auto off', !s().auto);
   const F = fake(s().voice);
   const log = d().getElementById('log');
-  if (s().typing) await tap(log); // finish the line on show
-  await until(() => !s().typing, 5000);
+  await until(() => !s().typing, 20000); // the line on show ends by itself: a tap to finish it could land just after its end and start the next line
   const before = s().line;
   await tap(log);
   check('tap: the next line, said aloud by its speaker', await until(() => F.calls.length === 1 && s().saying === F.line, 3000) && s().line === before + 1 && F.calls[0].id === S[S.lines[s().line].side] && F.calls[0].text === S.lines[s().line].text, JSON.stringify(F.calls[0] ?? {}));
@@ -159,7 +158,7 @@ try {
   check('tap Voice: muted, the pill dark', !s().voice.on && !pill().classList.contains('on') && pill().getAttribute('aria-pressed') === 'false');
   const n = F.calls.length;
   await tap(log);
-  await wait(300);
+  await until(() => s().shown > 0, 3000);
   check('muted: the next line types at its own pace, no voice', F.calls.length === n && !s().saying && s().shown > 0, `${s().shown} letters`);
   await until(() => !s().typing, 8000);
   await tap(pill());

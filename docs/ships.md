@@ -26,7 +26,7 @@ starters. can we render them with texture and then add our dot style on top
 
 ## The page
 
-Tabs for the fleet (Terran, Alien, Dice), under them a key for each of its ships with the icon of its weapon, then the ship, then the team colours and the keys Highlights, Turn, Battle and
+Tabs for the fleet (Gravity, Terran, Alien, Dice, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
 Play all. The layout is the viewer page of [ui-patterns.md](ui-patterns.md): nothing can lie on anything else (Phex: "overlaps like those are a nogo"). Drag to turn, the
 wheel zooms; it turns slowly by itself. Loading shows the row of progress
 dots, as on the rigged characters page. Choices made while building: the
@@ -41,7 +41,7 @@ its weapon ahead (Phex: "moving them out and the next in. with effects playing
 while they stand?": a battle against a mark far off its nose that never fires
 back and is never drawn), and flies out the other side; then the next, round
 and round, the next one loading while this one stands. Its name is big in
-Bungee with its fleet under it (Terran, Alien, Dice: the entry's `set`). Each ship comes in the next
+Bungee with its fleet under it (Gravity, Terran, Alien, Dice, Rim: the entry's `set`; a flagship's faction: its `look`). Each ship comes in the next
 team's colour (Phex: "go through colors too"). A new ship shows only once it is
 placed off to the side (it once flashed in the middle for a frame). It turns Turn on and Battle off; tapping Play all
 again, Turn, Highlights, Battle or a name stops it.
@@ -108,6 +108,18 @@ once, moved on the CPU. `?speed=<k>` runs a battle faster (the test uses 4),
 
 ## The fleet
 
+Phex's first three ships are a faction of their own, **Gravity** (`set: 'gravity'`):
+dark green curved blades with light blue rings. Phex: "the initial models i made are
+all assigned to terran? they got a different look and should be 4th faction". The name
+comes from Phex's own sheet ("curvilinear / gravitational frigate"); Phex: "gravity is
+fine. same style yes", so the rest of the fleet followed, made with Sogni from the
+cruiser's three-quarter picture:
+
+| Ship | Look | Files |
+| --- | --- | --- |
+| Gravity mothership (`gravity-mothership`) | one gravity ring standing round the whole hull, two long armoured arcs floating beside it, held by gravity | `models/gravity-mothership/` |
+| Gravity dart (`gravity-dart`) | a slim dagger with two thin crescent wings and a glowing ring in each | `models/gravity-dart/` |
+
 | Ship | Made from | Files |
 | --- | --- | --- |
 | Destroyer (Lances) | Phex's four pictures: front, back and two sides with the nose to the left (one mirrored for the other side); all four cut at one scale, as drawn | `models/destroyer/`: `destroyer.glb` (textured, about 300 000 faces), `destroyer-low.glb`, `views/` |
@@ -129,9 +141,80 @@ looks, four ships each:
 Choices made while building, for Phex to confirm: the weapons (motherships and
 cruisers ward, destroyers lance, darts darts), the names.
 
+The Rim set (2026-12-22): working ships and pirates, the first ones made with
+Sogni instead of Tripo. Phex: "can you try creating a 3D model there? for some
+more ships", and after the first one, "ok, do them".
+
+| Ship | What | Files |
+| --- | --- | --- |
+| Hauler (`hauler`) | the cargo ship of the supply convoys: four containers on a spine | `models/hauler/` |
+| Mining ship (`miner`) | two drill arms and an open hopper full of ore | `models/miner/` |
+| Pirate raider (`raider`) | rust-red patched hull, a spike and blades for a nose | `models/raider/` |
+
+Choices made while building, for Phex to confirm: the set's name and its tab, the
+names, the weapons (hauler ward, mining ship lance, raider darts).
+
+The flagships (2026-12-22): the five that lead a fleet in Last Man Standing
+(`FLAGS` in `games/lms/rules.js`; an entry's `flag` says which, its `look` whose), made
+with Sogni, in four looks. Phex: "and flagships we need too or?". Their shapes follow the
+game's own flagship hulls ([mocks/lms/flagships.jpg](mocks/lms/flagships.jpg)).
+
+| Flagship | Look | Files |
+| --- | --- | --- |
+| Shifter (`flag-shift`) | a smooth egg-shaped hull, half graphite, half violet | `models/flag-shift/` |
+| Piercer (`flag-pierce`) | a needle with a white steel tip | `models/flag-pierce/` |
+| Bulwark (`flag-guard`) | a wide armoured shield of a hull with a dome | `models/flag-guard/` |
+| Jammer (`flag-jam`) | a radar dish as big as its bow, a tall mast | `models/flag-jam/` |
+| Burster (`flag-burst`) | a glowing amber core, spikes all round | `models/flag-burst/` |
+
+Choices made while building, for Phex to confirm: a tab of their own ("Flags": the whole word does not fit a phone on its side), and the weapon
+each fires in Battle (Shifter and Burster darts, Piercer lance, Bulwark and Jammer
+ward): in the game a flagship changes how its fleet fights and has no weapon of its own.
+
+The alien and dice ones (Phex: "do them") were made from the picture of a ship of the
+same faction, redrawn with Qwen Image Edit, so the materials match; two dice ones
+(Jammer, Burster) came out better from words alone.
+
+| Flagship | Alien (`alien-<id>`) | Dice (`dice-<id>`) |
+| --- | --- | --- |
+| Shifter (`shift`) | pearl below, plum above, a violet seam | ivory above, violet stone below, an amber seam |
+| Piercer (`pierce`) | a swordfish with a bone lance | a steel spike on a spine of cubes |
+| Bulwark (`guard`) | a dome of six-sided shell plates | rows of ivory shield plates round a D12 and its spine |
+| Jammer (`jam`) | a manta with a bowl on its back | a gold dish and mast on an ivory hull |
+| Burster (`burst`) | an amber core under thorns | a D12 core full of light, gold spikes |
+
+The Gravity ones (`gravity-<id>`), from the picture of the Gravity cruiser:
+
+| Flagship | Gravity |
+| --- | --- |
+| Shifter | violet below, dark green above, a light blue seam |
+| Piercer | a white steel spike as long as the ship behind it |
+| Bulwark | a shell of thick curved plates over the hull, light between them |
+| Jammer | a bowl of dark ribs with a blue eye |
+| Burster | a cracked glowing core, dark spikes, a dagger bow |
+
+In the parade each look flies past on its own. The game's setup and map
+still draw their own dot hulls.
+
+### Made with Sogni
+
+The tools and the steps for a new one: [model-kit.md](model-kit.md). How the first ones were made:
+
+1. **One picture**, three-quarter from above, nose to the lower left, no flames
+   (they would become part of the model), the engines closed in front: Z-Image
+   Turbo, put right with Qwen Image Edit 2511.
+2. **Model** with Pixal3D from that one picture (`pixal3d_int8_i23d`, shape
+   resolution 1536, 300 000 faces, 2K texture). Four views, themselves made from
+   the picture, gave a worse model.
+3. **Put right**: Pixal3D leaves the model lying at the picture's camera angle, so
+   it is levelled by its mirror plane, nose to +z (`turn: 0`). Only the colour
+   texture is kept, brightened; a glowing disc goes into each engine nozzle (the
+   picture shows none).
+4. **Clean mesh** for the highlights: the same mesh cut down to about 20 000 faces.
+
 ## Shared loading
 
-`src/ships/load-ship.js` (`loadShip`, `dotsMaterial`, `teamPaint`, `teamShip`)
+`src/ships/load-ship.js` (`loadShip`, `loadModel` for things that are not ships ([builds.md](builds.md)), `dotsMaterial`, `teamPaint`, `teamShip`)
 loads a ship with its highlights for any page, and paints a copy of it in a
 team colour: the ships page and the story scene ([story-scene.md](story-scene.md)),
 where one ship is cloned for each flight. The loader turns every model so its

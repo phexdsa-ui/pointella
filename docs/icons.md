@@ -261,6 +261,7 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `turn` | Turn | steel, sky, amber | it turns by itself |  |
 | `tour` | Play all | dot, amber | one after the other |  |
 | `sound` | Sound | soft, mint, sky | voices on or off |  |
+| `music` | Music | sky, dot, rose | music on or off |  |
 | `mic` | Your voice | rose, steel | the microphone |  |
 | `textured` | Textured | coral, amber, ink | the model with its texture |  |
 | `asdots` | Dots | dot, sky | drawn in dots |  |
@@ -276,6 +277,14 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `block` | Block | dot, sky | arms up against a blow |  |
 | `gethit` | Get hit | sky, coral | taking a blow |  |
 | `fall` | Fall | dot, sky, amber | falling over |  |
+| `outfit` | Outfit | dot, amber, rose | gear and colours |  |
+| `visor` | Dot visor | steel, sky | gear for the eyes |  |
+| `jetpack` | Jetpack | steel, sky, amber | gear for the back |  |
+| `amp` | Loudmouth | steel, dot, ink | Spike's amp |  |
+| `mouth` | Mouth | rose, ink, coral | the mouth (the Face tool) |  |
+| `reset` | Reset | peri, amber, ink | back to how it was |  |
+| `save` | Save | steel, mint | a file to keep |  |
+| `copy` | Copy | steel, sky, ink | its text, to paste |  |
 | `mood` | Mood | amber, ink, rose | the mood |  |
 
 ## Drafts for Rift Breach (not in the list yet)

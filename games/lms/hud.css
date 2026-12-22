@@ -325,14 +325,28 @@ body:has(#avatar.edit) #cams { visibility: hidden; }
 #guideName .ti { width: 1.1em; height: 1.1em; }
 #guideNav .pt-disc canvas.di { width: 22px; height: 22px; }
 
-/* 🏗 what you built (built-view.js, docs/lms/built.md): a night page in the map's place, under the HUD.
+/* 🏗 what you built (built-view.js, docs/lms/built.md): a night page, full screen over the HUD
+   (Phex: "such menus please full screen"), its title and ✕ in the head.
    Icons and numbers only; the words in the sideboard (ⓘ): at the right on its side, the bottom half upright */
-#built { position: fixed; inset: 0; background: rgba(5, 8, 18, .96); }
+#built { position: fixed; inset: 0; background: rgba(5, 8, 18, .96); z-index: 20; }
 #built[hidden] { display: none; }
-body[data-built] #side, body[data-built] #skills, body[data-built] #bring, body[data-built] #edge { visibility: hidden; }
-#built .bv-in { position: absolute; left: 72px; top: 120px; right: 8px; bottom: 60px; display: flex; flex-direction: column; min-height: 0; }
+body[data-built] #edge { visibility: hidden; }
+/* only the hint of a key's answer shows over it, above the keys at the foot */
+body[data-built] #hud, body[data-built] #hud * { visibility: hidden; }
+body[data-built] #hud { z-index: 21; }
+body[data-built] #hud #hint, body[data-built] #hud #hint * { visibility: visible; }
+body[data-built] #hint { position: fixed; left: 50%; right: auto; top: auto; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 108px); translate: -50% 0; margin: 0 !important; }
+#built .bv-in { position: absolute; display: flex; flex-direction: column; gap: 8px; min-height: 0;
+  left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); }
+#built .bv-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: none; }
+#built .bv-title { display: flex; align-items: center; gap: 8px; margin-right: auto; font: 400 16px/1.1 var(--font-display); color: var(--ink); }
+#built .bv-title .ti { width: 34px; height: 34px; flex: none; }
+#built .bv-head > .bv-bar, #built .bv-head > .bv-top { order: 1; flex: 1 0 100%; min-width: 0; box-sizing: border-box; }   /* upright: under the title */
+#built .bv-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: none; }
+#built .bv-line > .bv-far { flex: 1 0 100%; box-sizing: border-box; }   /* upright: Watch, Jump and back on their own line */
+#built .bv-line > .bv-tabs { flex: 1 1 0; }
 #built .bv-list, #built .bv-one, #built .bv-systems { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
-#built .bv-list[hidden], #built .bv-one[hidden], #built .bv-systems[hidden], #built [hidden] { display: none; }
+#built .bv-list[hidden], #built .bv-one[hidden], #built .bv-systems[hidden], #built [hidden] { display: none !important; }
 #built .bv-bar { width: 100%; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 14px; font: 400 15px/1 var(--font-display); color: var(--ink); flex: none; }
 #built .bv-bar .bv-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: .03em; }
 #built .bv-bar .ti { width: 22px; height: 22px; }
@@ -357,8 +371,14 @@ body[data-built] #side, body[data-built] #skills, body[data-built] #bring, body[
 #built .bv-none:not([hidden]) { flex: 1; display: grid; place-items: center; margin: 0; opacity: .5; }
 #built .bv-split { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 @media (orientation: landscape) {   /* on its side: the small map at the left, the rows beside it */
+  #built .bv-head { flex-wrap: nowrap; }   /* one line each: the list gets the height */
+  #built .bv-head > .bv-bar, #built .bv-head > .bv-top { order: 0; flex: 1 1 0; }
+  #built .bv-title { margin-right: 4px; }
+  #built .bv-line { flex-wrap: nowrap; }
+  #built .bv-line > .bv-far { order: 2; flex: none; }
   #built .bv-split { flex-direction: row; }
-  #built .bv-map { width: min(40%, 260px); height: auto; aspect-ratio: 1; max-height: 100%; align-self: flex-start; }
+  #built .bv-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); align-content: start; }
+  #built .bv-map { width: min(34%, 72vh, 520px); height: auto; aspect-ratio: 1; max-height: 100%; align-self: flex-start; }
 }
 #built .bv-top { display: flex; align-items: center; gap: 6px; flex: none; }
 #built .bv-top .pt-key { width: 40px; height: 40px; padding: 0; border-radius: 12px; flex: none; }
@@ -385,7 +405,7 @@ body[data-built] #side, body[data-built] #skills, body[data-built] #bring, body[
 #built .bv-keys { display: flex; gap: 8px; flex: none; }
 #built .bv-keys .pt-key { flex: 1; height: 58px; min-width: 0; padding: 0 6px; flex-direction: column; gap: 3px; }
 #built .bv-keys .pt-key span { display: inline-flex; gap: 4px; font: 400 12px/1 var(--font-display); color: var(--ink-muted); white-space: nowrap; }
-#built .bv-keys .pt-key span .ti { width: 16px; height: 16px; }
+#built .bv-keys .pt-key span .ti, #built .bv-keys .pt-key span canvas.di { width: 16px; height: 16px; }
 #built .bv-keys .pt-key:disabled { opacity: .45; }
 #built .bv-keys .pt-key.busy { border-color: var(--mood-lilac); box-shadow: 0 0 12px color-mix(in srgb, var(--mood-lilac) 50%, transparent); }
 #built .bv-keys .pt-key.armed { background: var(--bad); border-color: var(--bad); }
@@ -671,6 +691,7 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #opening { position: fixed; inset: 0; z-index: 30; touch-action: none; }
 #opening[hidden] { display: none; }
 #opening .op-stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+#opening .op-fade { position: absolute; inset: 0; background: var(--night-900); opacity: 0; pointer-events: none; }   /* the dark at a switch between the galaxy and your system */
 #opening .op-3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }   /* the new ships in live 3D (opening-3d.js) */
 #opening .op-words { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); width: min(90vw, 720px);
   display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; pointer-events: none;

@@ -147,6 +147,9 @@ frame.remove();
 section('Last Man Standing straight into the galaxy (?galaxy), from an old build');
 // opened by its URL (a srcdoc frame has no ?galaxy): the builds come from sessionStorage
 sessionStorage.setItem('pointella-fresh-test', JSON.stringify({ mine: 7, live: 8 }));
+// the chill opening scene (docs/lms/opening.md) lies over the game the first time: this phone has seen it
+const seenBefore = localStorage.getItem('lms.opening');
+localStorage.setItem('lms.opening', '1');
 frame = document.createElement('iframe');
 frame.src = '../games/lms.html?galaxy';
 document.body.append(frame);
@@ -168,6 +171,7 @@ if (gp) await tap(gp);
 await until(() => frame.contentWindow && !frame.contentWindow.__first && frame.contentDocument.readyState === 'complete', 8000);
 check('a tap on it loads the game again', frame.contentWindow && !frame.contentWindow.__first);
 sessionStorage.removeItem('pointella-fresh-test');
+if (seenBefore === null) localStorage.removeItem('lms.opening'); else localStorage.setItem('lms.opening', seenBefore);
 frame.remove();
 
 section('Last Man Standing, newest build');

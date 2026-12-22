@@ -36,6 +36,10 @@ tests in the same pull request. No tests, no merge.
   `tests/run-all.mjs` does all of that for every page in `tests.js`:
   `PW_MODULES=<folder>/node_modules node tests/run-all.mjs [pages at once] [name]`
   (setup at its top; the npm install stays outside the repo).
+- GitHub runs the pages a pull request touches, and every page each night on
+  main ([docs/testing.md](docs/testing.md)): wait for its **Browser tests**
+  check before merging. The whole suite before a release: run that workflow by
+  hand instead of on a computer.
 - Heavy jobs (the whole suite, Last Man Standing load tests and long bot runs,
   video renders, APK builds) run on Phex's PC: many CPU cores, no real GPU.
   GPU work does not go there.
@@ -50,7 +54,7 @@ tests in the same pull request. No tests, no merge.
   states: no overlaps, on screen, tap sizes). A new HUD part gets a line in
   `HUD_PARTS` in `games/lms/hud.js`. `tests/hud-shots.mjs` makes pictures of
   every state for a look by eye.
-- Viewer pages (ships, characters, talking frame) and the start page: controls
+- Viewer pages (ships, characters, talking frame, Face tool) and the start page: controls
   never overlap (Phex: "overlaps like those are a nogo"). They use the layout in
   `ui/viewer.css` ([docs/ui-patterns.md](docs/ui-patterns.md), "A viewer page");
   a change to one runs `tests/test-viewers.html`, a new one gets a line there.
@@ -63,7 +67,8 @@ tests in the same pull request. No tests, no merge.
   folder `src/chars/cast/models/<id>/` (README.md with its workflow, `source/` with
   the original pictures and prompt; a new character's picture starts from
   `src/chars/cast/models/new-character-prompt.txt`: A-pose, neutral face, lips
-  slightly parted, `views/`, its models) plus an entry there. The
+  slightly parted, `views/`, its models, `face.js`: its face's points and moods, set in the Face tool
+  `games/face.html` and never typed in blind, looked at with `tests/face-shots.mjs`) plus an entry there. The
   Resources group checks every entry with no page change: `tests/test-res-chars.html`
   (files and engine core only, checks in `tests/res-check.js`) and
   `tests/test-rigged.html` (the page, with touches). A change to a character or
@@ -99,16 +104,28 @@ tabs and in text, no emoji; resources in any text show icon + colour.
 - Pull requests: Phex's standing word is "just merge them when they are
   done". A finished pull request whose tests pass may be merged without a
   review; if the tools refuse the merge, ask Phex to say merge.
+- `tests.js`, `home.js`, `docs/gaps.md` and `docs/README.md` merge by keeping
+  both sides (`.gitattributes`): `git merge origin/main` on your branch, then
+  `node tests/check-lists.mjs`, which names a line that ended up in twice
+  (both sides changed it, or one took it out: keep the newer) and an open gap
+  that landed under Solved.
 - App WebViews must never navigate away from appassets: links out go through
   `WebAssets.openOutside`. (WebSockets are not navigation.)
+- Big files (models, music) are not in the APKs: `android/tools/res-bundles.mjs`
+  names them, the app downloads each once by its hash, the site loads them with
+  `keepFetch` ([docs/resources.md](docs/resources.md)). Never delete files from
+  the release `res`.
 - Every APK updates the same way ([docs/app-updates.md](docs/app-updates.md)):
   quiet check, update bubble, update in the app, and it opens again by itself
   after the install. A new APK builds on `android/shell` and `SelfUpdate`;
   `RestartAfterUpdateTest` fails when an app has no restart.
 - A new or changed line a character says (the scene's talk, `TALK_LINES`, the opening's chat): give
   it a mood in `LINE_MOODS` (`src/chars/voices/moods.js`) and run `node src/chars/voices/render.mjs` so it
-  has its voices ([docs/voices.md](docs/voices.md));
-  `tests/test-voice.html` fails until it does.
+  has its voices and their mouth shapes ([docs/voices.md](docs/voices.md));
+  `tests/test-voice.html` fails until it does. Every voice file needs its mouth
+  shapes (Phex: "creating a shapes file is mandatory in our pipeline"):
+  `render.mjs` makes them in the same run, and `tests/check-lists.mjs` (the
+  GitHub check) fails on a voice file without current ones.
 - Pages load `test-errors.js` as a plain script first, so errors show on a
   phone without a console.
 - A page that plays in the promo (`games/promo/shots.js`) loads
@@ -132,7 +149,7 @@ raises `RULES_VERSION` (a changed message: the second number in `sync.js`).
   folder: `src/` (face engine), `ui/` (shared controls), `games/`, `packs/`,
   `ig/`, `tests/`.
 - The APK build copies every `**/*.js` and `**/*.html`, so a new folder
-  needs no build change. Moving a file the app uses: also update the include
+  needs no build change; the 3D models (`src/**/models/`) stay out of the Pointella app. Moving a file the app uses: also update the include
   list in `android/app/build.gradle.kts` and the paths trigger in
   `.github/workflows/android-overlay.yml`. A new import in `games/dice.html`
   must be added to the dice apps' include list (`android/dice/`);
@@ -174,4 +191,7 @@ true, in the same pull request:
 - **Something left open** (not tried on a phone, waiting on Phex, a flaky
   check, a known bug): add it to `docs/gaps.md`; remove the line in the
   pull request that closes it.
+- **Release notes** ([docs/release-notes.md](docs/release-notes.md)) and the Solved
+  part of `docs/gaps.md` are written in one go before a release (Phex's
+  documentation agent); other pull requests leave them alone.
 - Say in the pull request which docs changed, or why none needed to.

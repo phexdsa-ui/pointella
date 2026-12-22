@@ -1,0 +1,153 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Music test</title>
+<!--
+  The background music (src/audio/music.js, docs/music.md; Phex picked "chill2 rift 1", "boss 2, fight 1"):
+    every loop's file: long enough, and what comes round matches what was there (no gap, no jump);
+    the player with a made-up sound card: nothing before a touch, one loop, fades, quieter under a voice, the switch
+    kept on the device, silent while the page is hidden, a file that does not load leaves it silent;
+    Last Man Standing with simulated touches: Chill, a monster fight and back, Rift Breach, none in Battle, the
+    switch beside Start and in the menu; the staged fight's Music key; the files the app carries.
+  How it sounds and how loud it is against the voices is for Phex to hear.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; display: block; position: fixed; top: 0; right: 0; z-index: 1; width: 390px; height: 800px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage, frameErrors } from './test-touch.js';
+import { createMusic, TRACKS, LEAD, MUSIC } from '../src/audio/music.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+const putBack = keepStorage();
+
+// a made-up sound card that writes down what is asked of it
+function fakeCard() {
+  const log = { made: 0, sources: [], decoded: 0 };
+  class Ctx {
+    constructor() { log.made++; log.ctx = this; this.state = 'running'; this.destination = {}; }
+    get currentTime() { return performance.now() / 1000; }
+    resume() { this.state = 'running'; return Promise.resolve(); }
+    suspend() { this.state = 'suspended'; return Promise.resolve(); }
+    decodeAudioData() { log.decoded++; return Promise.resolve({}); }
+    createGain() { const gain = { value: 0, cancelScheduledValues() {}, setTargetAtTime(v) { this.value = v; } }; return { gain, connect() {}, disconnect() {} }; }
+    createBufferSource() { const s = { connect() {}, start(at, from) { s.from = from; }, stop() { s.stopped = true; } }; log.sources.push(s); return s; }
+  }
+  return { log, Ctx };
+}
+const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
+
+try {
+  section('the loops');
+  const card = new OfflineAudioContext(2, 1, 44100);
+  for (const [id, T] of Object.entries(TRACKS)) {
+    const r = await fetch(`../media/music/${T.file}`), b = r.ok && await card.decodeAudioData(await r.arrayBuffer());
+    if (!check(`${id}: its file is there and opens`, !!b)) continue;
+    const x = b.getChannelData(0), n = Math.round(T.secs * b.sampleRate), at = Math.round(LEAD * b.sampleRate);
+    check(`${id}: the file holds the loop and a little more at both ends`, b.duration >= LEAD + T.secs + 0.1, `${b.duration}`);
+    // 0.2 s round the place it goes round from, against the same 0.2 s round the start: the same sound
+    const w = Math.round(0.1 * b.sampleRate); let ab = 0, aa = 0, bb = 0;
+    for (let i = -w; i < w; i++) { const p = x[at + i], q = x[at + n + i]; ab += p * q; aa += p * p; bb += q * q; }
+    check(`${id}: where it goes round, the sound is the same as where it lands`, ab / Math.sqrt(aa * bb) > 0.97, (ab / Math.sqrt(aa * bb)).toFixed(3));
+    check(`${id}: not silent there`, Math.sqrt(aa / (2 * w)) > 0.003, Math.sqrt(aa / (2 * w)).toFixed(4));
+  }
+
+  section('the player');
+  {
+    const { log, Ctx } = fakeCard(), store = memory(), m = createMusic({ store, Ctx }), S = () => log.sources.at(-1);
+    m.play('chill'); await wait(60);
+    check('on from the start, but no sound before a touch', m.on && !log.made && !m.state().track);
+    m.unlock(); await until(() => m.state().track === 'chill');
+    check('a touch starts the wanted loop', m.state().track === 'chill' && S().loop === true && S().from === LEAD);
+    check('it goes round inside its file', S().loopStart === LEAD && S().loopEnd === LEAD + TRACKS.chill.secs);
+    for (let i = 0; i < 30; i++) m.play('chill');
+    check('asking for the same again (every frame) starts nothing', log.sources.length === 1);
+    const loud = m.state().level; m.play('chill', { duck: true });
+    check('quieter under a voice, back after it', m.state().level < loud * 0.5 && (m.play('chill'), m.state().level === loud));
+    const first = S(); m.play('boss'); await until(() => m.state().track === 'boss');
+    check('another one: the first fades out and stops', first.stopped && log.sources.length === 2);
+    m.play('chill'); await until(() => m.state().track === 'chill');
+    check('back again: not loaded a second time', log.decoded === 2);
+    m.play('boss'); m.play('rift'); await until(() => m.state().track === 'rift'); await wait(50);
+    check('two quick changes: only the last one sounds', log.sources.filter((s) => !s.stopped).length === 1);
+    m.set(false); check('switched off: it stops', !m.state().track && S().stopped);
+    check('…and stays off next time', store.getItem(MUSIC.key) === '0' && !createMusic({ store, Ctx }).on);
+    m.play('chill'); await wait(60); check('nothing starts while it is off', !m.state().track);
+    m.set(true); await until(() => m.state().track === 'chill'); check('switched on: what is wanted now plays', m.state().track === 'chill');
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'));
+    check('the page left: silent', !m.state().track && await until(() => log.ctx.state === 'suspended', 1000));
+    delete document.hidden; document.dispatchEvent(new Event('visibilitychange'));
+    check('back on the page: it plays again', await until(() => m.state().track === 'chill' && log.ctx.state === 'running', 1000));
+    m.play(null); check('none wanted: it fades out', !m.state().track && S().stopped);
+  }
+  {
+    const { log, Ctx } = fakeCard(), m = createMusic({ base: './nothing-here/', store: memory(), Ctx });
+    m.play('chill'); m.unlock(); await until(() => m.state().error);
+    for (let i = 0; i < 20; i++) m.play('chill'); await wait(100);
+    check('a file that does not load: silent, no error thrown', !!m.state().error && !m.state().track && !log.sources.length, m.state().error);
+    const off = createMusic({ allowed: false, store: memory(), Ctx }); off.play('chill'); off.unlock(); check('a page that may not play makes no sound card', log.made === 1);
+  }
+
+  const frame = document.createElement('iframe'); document.body.append(frame);
+  const W = () => frame.contentWindow, $ = (id) => frame.contentDocument.getElementById(id);
+  const open = async (url, ready) => {
+    frame.src = url; await wait(100); const ok = await until(() => W().location.href.includes(url.slice(3)) && ready(), 60000);
+    safeCapture(W()); W().Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in the test')); return ok;
+  };
+  const M = () => W().__lms.music, plays = (id, ms = 15000) => until(() => M().state().track === id, ms);
+  localStorage.removeItem(MUSIC.key);
+
+  section('Last Man Standing');
+  check('it loads', await open('../games/lms.html?test&setup&music&gl=0', () => W().__lms));
+  const big = (b) => { const r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.bottom <= 800; };
+  check('the switch is beside Start: on, big enough to tap', big($('music')) && $('music').getAttribute('aria-pressed') === 'true');
+  check('…and clear of Start', $('music').getBoundingClientRect().right <= $('go').getBoundingClientRect().left);
+  await tap($('modePicks').querySelector('[data-mode="chill"]')); await wait(200);
+  check('no music on the start screen', M().state().want === null);
+  await tap($('go')); check('Start in Chill: the Chill loop', await plays('chill'), JSON.stringify(M().state()));
+  {
+    const L = W().__lms, g = L.g, f = g.P(0).fleets[0], m = g.monsters.find((x) => x.alive), was = { state: f.state, mon: f.mon, x: f.x, y: f.y };
+    L.speed = 0; Object.assign(f, { state: 'monster', mon: m.id, x: m.x, y: m.y });
+    check('a fleet of yours fights a monster: the boss loop', await plays('boss'), JSON.stringify(M().state()));
+    Object.assign(f, was); await wait(1000);
+    check('the fight over: the boss loop goes on a moment', M().state().want === 'boss');
+    check('…then the Chill loop again', await plays('chill'), JSON.stringify(M().state())); L.speed = 1;
+  }
+  await tap($('cam-help')); await until(() => !$('start').hidden);
+  check('the switch is in the menu too, clear of the other buttons', big($('musicMenu')) && $('musicMenu').getBoundingClientRect().right <= $('menuBack').getBoundingClientRect().left && $('menuBack').getBoundingClientRect().right <= $('menuLeave').getBoundingClientRect().left);
+  { frame.style.width = '360px'; await wait(150); const b = $('menuBack'), r = document.createRange(); r.selectNodeContents(b); const w = r.getBoundingClientRect(), k = b.getBoundingClientRect();
+    check('on a small phone "Back to the game" stays on one line, inside its button', r.getClientRects().length === 1 && w.left >= k.left && w.right <= k.right, `${w.width} in ${k.width}`); frame.style.width = ''; await wait(150); }
+  await tap($('musicMenu'));
+  check('a tap: music off, both buttons say so', !M().on && !M().state().track && ['music', 'musicMenu'].every((id) => $(id).getAttribute('aria-pressed') === 'false'));
+  await tap($('musicMenu')); check('a tap again: the loop is back', M().on && await plays('chill'));
+  await tap($('menuLeave')); check('Leave game: it goes quiet', await until(() => M().state().want === null && !M().state().track));
+  await tap($('modePicks').querySelector('[data-mode="rift"]')); await wait(200); await tap($('go'));
+  check('Rift Breach: its own loop', await plays('rift'), JSON.stringify(M().state()));
+  check('no errors in the page', !frameErrors(frame).length, frameErrors(frame).join(' | '));
+  await open('../games/lms.html?test&setup&music=1&gl=0', () => W().__lms);
+  await tap($('modePicks').querySelector('[data-mode="battle"]')); await tap($('go')); await wait(500);
+  check('Battle: none yet', W().__lms.running && M().state().want === null);
+
+  section('the staged fight');
+  const F = () => W().__fight;
+  check('it loads', await open('../games/fight.html?voice=0', () => F()?.fight), F()?.error);
+  check('no music before a touch', !F().music.state().track && F().music.state().want === 'fight');
+  await tap($('gl')); check('a touch: the fight\'s loop', await until(() => F().music.state().track === 'fight', 15000), JSON.stringify(F().music.state()));
+  await tap($('music')); check('tap Music: off', !F().music.on && !$('music').classList.contains('on') && !F().music.state().track);
+  await tap($('music')); check('tap again: on', $('music').classList.contains('on') && await until(() => F().music.state().track === 'fight', 15000));
+  F().seek(F().fight.secs); check('the end of the fight: it fades out', await until(() => !F().music.state().want, 5000));
+  await tap($('again')); check('Again: it plays again', await until(() => F().music.state().track === 'fight', 15000));
+  check('no errors in the page', !frameErrors(frame).length, frameErrors(frame).join(' | '));
+  frame.remove();
+
+  section('the app');
+  const gradle = await (await fetch('../android/lms/build.gradle.kts')).text();
+  check('the Last Man Standing app carries its three loops', ['chill', 'boss', 'rift'].every((id) => gradle.includes(`"media/music/${TRACKS[id].file}"`)));
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+putBack();
+t.done();
+</script>

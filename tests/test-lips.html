@@ -67,6 +67,10 @@ try {
   const shut = Object.keys(LIFE).map((m) => [m, say('M', m).jawOpen]);
   check('m, b, p shut the lips in every mood', shut.every(([, j]) => j < 0.05), shut.map(([m, j]) => `${m} ${j.toFixed(2)}`).join(' '));
   check('an angry voice still opens its mouth: the mood presses the lips only in the pauses', say('A', 'anger').lipPress < 0.3 && say('_', 'anger', 60).lipPress > 0.5);
+  // Phex: "talking and emotion at once is a bit ... strange": the sounds lead the mouth, the mood keeps the brows and the eyes, and gets the mouth back in a pause
+  for (const [m, key] of [['joy', 'smile'], ['fear', 'mouthWide'], ['sadness', 'smile']]) { const a = say('A', m, 90)[key], b = say('_', m, 90)[key]; check(`${m}: its mouth steps back while a sound is said and is whole in a pause`, Math.abs(a) < Math.abs(b) * 0.55 && Math.abs(b) > 0.15, `${key} ${a.toFixed(2)} in speech, ${b.toFixed(2)} in a pause`); }
+  { const a = say('A', 'fear', 90), b = say('_', 'fear', 90); check('fear: the brows and the eyes are the same in speech and in a pause', Math.abs(a.eyeWide - b.eyeWide) < 0.02 && Math.abs(a.browInnerUp - b.browInnerUp) < 0.02 && a.eyeWide > 0.6); }
+  { const k = createTalker(), say1 = (v, n) => { let p; for (let i = 0; i < n; i++) p = { ...k.update(1 / 60, { talking: true, level: 0.8, mood: 'joy', mouth: { s: VISEMES[v], rest: v === '_' } }) }; return p.smile; }; const a = say1('A', 90), b = say1('_', 4); check('the short gap between two words: the mouth does not jump to the mood and back', b - a < 0.15, `${a.toFixed(2)} -> ${b.toFixed(2)}`); }
   { const k = createTalker(); let p; for (let i = 0; i < 12; i++) p = k.update(1 / 60, { talking: true, level: 0.8, mouth: { s: VISEMES.A } }); const open = p.jawOpen; for (let i = 0; i < 5; i++) p = k.update(1 / 60, { talking: true, level: 0.3, mouth: { s: VISEMES.M } }); check('quick enough for speech: open to shut within 5 frames', open > 0.4 && p.jawOpen < 0.12, `${open.toFixed(2)} -> ${p.jawOpen.toFixed(2)}`); }
   const live = (mood, secs = 60) => { const k = createTalker({ seed: 3 }), R = { blinks: 0, wide: 0, squint: 0, pitch: 0, looks: 0 }; let was = 0, g = 0; const N = secs * 60; for (let i = 0; i < N; i++) { const p = k.update(1 / 60, { talking: true, text: 'a', at: 0, mood }); if (p.eyeClose > 0.8 && was <= 0.8) R.blinks++; was = p.eyeClose; R.wide += p.eyeWide / N; R.squint += p.eyeSquint / N; R.pitch += p.headPitch / N; R.looks += Math.abs(p.gazeX - g); g = p.gazeX; } return R; };
   const E = Object.fromEntries(Object.keys(LIFE).map((m) => [m, live(m)]));
@@ -152,8 +156,13 @@ try {
     section('Talk, with a tap and a real recording');
     await tap(d().getElementById('talk'));
     check('the line is said', await until(() => s().saying, 8000));
-    const seen = { round: 0, wide: 0, press: 0, blink: 0, furthest: 0 }, V2 = s().saying, got = new Set();
-    await until(() => { const p = s().params, m = V2?.mouth?.(); if (m) got.add(m.v); seen.round = Math.max(seen.round, p.mouthRound); seen.wide = Math.max(seen.wide, p.mouthWide); seen.press = Math.max(seen.press, p.lipPress); return !V2 || V2.done(); }, 12000);
+    // up to three lines: with few frames a second one line's short wide sounds can fall between two frames
+    const seen = { round: 0, wide: 0, press: 0 }, got = new Set();
+    for (let k = 0, V2 = null; k < 3 && !(got.size > 5 && seen.round > 0.25 && seen.wide > 0.25); k++) {
+      const last = V2; if (!await until(() => s().saying && s().saying !== last, 12000)) break;
+      V2 = s().saying;
+      await until(() => { const p = s().params, m = V2.mouth?.(); if (m) got.add(m.v); seen.round = Math.max(seen.round, p.mouthRound); seen.wide = Math.max(seen.wide, p.mouthWide); seen.press = Math.max(seen.press, p.lipPress); return V2.done(); }, 12000);
+    }
     // (m, b, p last a few hundredths: a slow frame can step over them, so they are checked on the talker above)
     check('its mouth goes through round and wide shapes, from the recording', got.size > 5 && seen.round > 0.25 && seen.wide > 0.25, `${[...got].join('')} round ${seen.round.toFixed(2)} wide ${seen.wide.toFixed(2)} pressed ${seen.press.toFixed(2)}`);
     // counted, not caught in the act: a blink is shorter than a slow frame (its shape is checked on the talker above)

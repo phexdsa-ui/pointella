@@ -1,0 +1,108 @@
+# The test pages (tests.js) in a real browser, headless (docs/testing.md).
+# A pull request runs the pages its changes touch (tests/affected.mjs); every
+# night, and when started by hand, all of them run on main. The one check to
+# look at is "Browser tests"; the run's summary page says what failed.
+# The repo uses SHA-256 object ids, which actions/checkout can't fetch yet,
+# so check out by hand.
+name: Browser tests
+
+on:
+  pull_request:
+  schedule:
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: browser-tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  TOKEN: ${{ github.token }}
+  SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+
+jobs:
+  pick:
+    name: Which pages
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.pick.outputs.shards }}
+      pages: ${{ steps.pick.outputs.pages }}
+    steps:
+      - name: Check out (SHA-256 repo)
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}"
+          git fetch -q --depth=1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -n "$PR" ]; then
+            gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files?per_page=100" \
+              -q '.[] | .filename, (.previous_filename // empty)' > changed.txt
+            node tests/affected.mjs < changed.txt > pages.txt
+          else
+            node -e "import('./tests.js').then(({ TESTS }) => console.log(TESTS.map((t) => t.file).join('\n')))" > pages.txt
+          fi
+          n=$(grep -c . pages.txt || true)
+          # about ten pages a machine, eight machines at most
+          s=$(( (n + 9) / 10 )); [ "$s" -gt 8 ] && s=8
+          echo "shards=$(node -p "JSON.stringify(Array.from({ length: $s }, (_, i) => (i + 1) + '/$s'))")" >> "$GITHUB_OUTPUT"
+          { echo 'pages<<END_OF_PAGES'; cat pages.txt; echo END_OF_PAGES; } >> "$GITHUB_OUTPUT"
+          echo "$n pages to run" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  run:
+    name: Pages ${{ matrix.shard }}
+    needs: pick
+    if: needs.pick.outputs.shards != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJson(needs.pick.outputs.shards) }}
+    steps:
+      - name: Check out (SHA-256 repo)
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}"
+          git fetch -q --depth=1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The browser and the libraries, outside the repo
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.63.0 three@0.170.0 cannon-es@0.20.0
+          npx playwright install --with-deps chromium
+      - name: Run the pages
+        env:
+          PAGES_LIST: ${{ needs.pick.outputs.pages }}
+          SHARD: ${{ matrix.shard }}
+          RERUN: '1'
+          SLOW: '3'   # no graphics card
+        run: |
+          printf '%s\n' "$PAGES_LIST" > "$RUNNER_TEMP/pages.txt"
+          PAGES="$RUNNER_TEMP/pages.txt" PW_MODULES="$RUNNER_TEMP/pw/node_modules" node tests/run-all.mjs 1
+
+  browser:
+    name: Browser tests
+    needs: [pick, run]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All shares passed (or no page to run)
+        run: |
+          echo "pick: ${{ needs.pick.result }}, pages: ${{ needs.run.result }}"
+          [ "${{ needs.pick.result }}" = success ] && { [ "${{ needs.run.result }}" = success ] || [ "${{ needs.run.result }}" = skipped ]; }

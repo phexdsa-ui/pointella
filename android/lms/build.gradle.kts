@@ -14,6 +14,8 @@ val copyWeb by tasks.registering(Sync::class) {
                 "src/promo/clock.js") // the promo player's clock (docs/promo.md): does nothing without ?clock
         // the update bubble, shared with the dice apps and Pointella's floater
         include("games/dice-update.js", "src/app/update-notice.js", "src/app/update-scan.js", "ui/update-bubble.css", "ui/fresh.js")
+        // the music (docs/music.md): the game's three loops; the fight's is not played here; tests/test-music.html checks this list
+        include("src/audio/music.js", "src/res/keep.js", "media/music/chill.mp3", "media/music/boss.mp3", "media/music/rift.mp3")
         // the chill opening scene's voices (docs/lms/opening.md, docs/voices.md): the player and only the speakers' own
         // lines (games/lms/opening-lines.js; file names by lineKey); tests/test-lms-opening.html checks this list
         include("src/chars/voice.js", "src/chars/visemes.js", "src/chars/voices/index.js",
@@ -23,7 +25,7 @@ val copyWeb by tasks.registering(Sync::class) {
                 "src/chars/voices/captain/31fdaf2c.ogg")
         // the opening's live 3D (games/lms/opening-3d.js, docs/lms/opening.md): its code, the speakers' textured models
         // and the four new ships it flies (SHIPS_3D); tests/test-lms-opening.html checks this list
-        include("src/chars/cast/build-textured.js", "src/chars/cast/build-rigged.js", "src/chars/cast/rigged.js", "src/chars/face-rig.js",
+        include("src/chars/cast/build-textured.js", "src/chars/cast/build-rigged.js", "src/chars/cast/rigged.js", "src/chars/cast/models/*/face.js", "src/chars/face-tune.js", "src/chars/face-rig.js",
                 "src/chars/render.js", "src/chars/sample.js", "src/chars/skin.js", "src/chars/talk.js", "src/chars/voices/moods.js",
                 "src/face/regions.js", "src/face/regions/*.js", "src/face/rig/jaw.js", "src/face/rig/deformers/*.js", "src/plugins/presets.js",
                 "src/ships/load-ship.js", "src/ships/ships.js",
@@ -41,6 +43,19 @@ val copyWeb by tasks.registering(Sync::class) {
         into("vendor")
     }
     into(webDir.map { it.dir("web") })
+    // The big files leave the APK (docs/resources.md): each goes to build/res-out under its hash, for the release
+    // "res", and res-list.json in the APK says which file has which hash.
+    val tools = rootProject.file("tools")
+    val resOut = layout.buildDirectory.dir("res-out")
+    inputs.files(File(tools, "res-bundles.mjs"), File(tools, "split-res.mjs"))
+    outputs.dir(resOut)
+    doLast {
+        val run = ProcessBuilder("node", File(tools, "split-res.mjs").path, "lms", File(webDir.get().asFile, "web").path, resOut.get().asFile.path)
+            .redirectErrorStream(true).start()
+        val said = run.inputStream.bufferedReader().readText()
+        println(said.trim())
+        if (run.waitFor() != 0) throw GradleException("split-res.mjs: $said")
+    }
 }
 
 android {

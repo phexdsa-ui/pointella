@@ -224,7 +224,7 @@ try {
   check('…the event list comes from the server', await until(() => !!L.aerieView.state.sizes?.rift, 2000));
   await tap(q('#aerieBoard .ae-go'));
   check('the teleporter: at your Wing\'s hall, for nothing', await until(() => L.net.sys === place && L.running, 10000) && !L.aerieView.isOpen, `sys ${L.net.sys}`);
-  check('…no Aerie disc out of the Aerie', !vis($('cam-aerie')));
+  check('…no Aerie disc out of the Aerie', await until(() => !vis($('cam-aerie')), 2000));   // (it goes one step after you arrive)
   L.g.jump(L.ME, aerie); await until(() => L.net.sys === aerie && L.running, 10000);
 
   section('trophies earned (step 6)');

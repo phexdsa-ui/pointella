@@ -245,7 +245,7 @@ dressKeys(document);
 
 // ---- the talk: a line typed at the scene's pace, its sounds and mood (talk.js), a pause, the next line
 function talkStep(now, dt) {
-  if (!state.talking) { $('line').textContent = ''; return talker.update(dt, { talking: false, mood: state.mood ?? 'neutral' }); }
+  if (!state.talking) { $('line').textContent = ''; return talker.update(dt, { talking: false, tune: RIGGED[state.who].tune, mood: state.mood ?? 'neutral' }); }
   const text = LINES[state.line % LINES.length], line = state.line;
   if (state.saidLine !== line) { // a new line: said aloud when the character has it (the typing waits for it a moment)
     state.saidLine = line; state.saying = null; voice.stop();
@@ -261,7 +261,7 @@ function talkStep(now, dt) {
   const saying = state.at < text.length, mood = state.mood ?? moodOf(text);
   state.lineMood = mood;
   $('line').innerHTML = ''; const b = document.createElement('b'); b.textContent = PRESETS[mood].label + ' · '; $('line').append(b, text.slice(0, Math.floor(state.at)));
-  return talker.update(dt, { talking: saying, text, at: state.at, mood, level: saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
+  return talker.update(dt, { talking: saying, tune: RIGGED[state.who].tune, text, at: state.at, mood, level: saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
 }
 
 // ---- drawing: idle sway; the face from the talk's parameters; state.hold = { t, params } holds all still (tests)

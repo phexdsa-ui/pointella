@@ -17,6 +17,8 @@
 /* the shared moves: six in a row, three where the controls are a narrow column */
 #fights { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 @media (orientation: landscape) and (max-height: 560px) { #fights { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* the outfit: in the moves' place while it is open, so the picture keeps its room */
+.wear { display: flex; flex-direction: column; gap: 8px; }
 </style>
 </head>
 <body>
@@ -36,7 +38,13 @@
   <div class="vw-dock" id="bar">
     <div id="moves" class="pt-tabs" role="tablist" aria-label="Move"></div>
     <div id="fights" class="vw-keys" role="group" aria-label="Shared moves"></div>
+    <div id="wear" class="wear" role="group" aria-label="Outfit" hidden>
+      <div id="gear" class="vw-keys" role="group" aria-label="Gear"></div>
+      <div id="schemes" class="vw-dots stack" style="--n: 6" role="group" aria-label="Colours"></div>
+      <div id="glows" class="vw-dots stack" style="--n: 7" role="group" aria-label="Glow"></div>
+    </div>
     <div id="keys" class="vw-keys">
+      <button id="dress" class="pt-key" data-ic="outfit" aria-pressed="false" hidden><span>Outfit</span></button>
       <button id="look" class="pt-key" data-ic="textured" hidden><span>Textured</span></button>
       <button id="tour" class="pt-key" data-ic="tour" aria-pressed="false"><span>Play all</span></button>
       <button id="sound" class="pt-key" data-ic="sound"><span>Sound</span></button>
@@ -50,6 +58,8 @@
 // ?look=dots draws a textured character in dots too.
 // ?voice=0 starts with Sound off (the lines still move the mouth); Sound turns it on and off.
 // ?tour=1 plays them all, one after the other, looking around (Play all); ?tourSecs=<s> how long each stays.
+// ?outfit=1 opens the Outfit keys (docs/gear.md); ?gear=visor,jet&scheme=ember&glow=sky puts one on (else what was
+// worn last, kept in localStorage 'pointella-outfits'). Only textured characters with a colour map have an outfit.
 // tests read window.__rigged (who, move, count, frames, view, dots, steps, progress, error, look, textured).
 import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
 import { STILL } from '../src/chars/render.js';
@@ -61,6 +71,8 @@ import { createActor, showPose, SHOWS } from '../src/chars/moves/play.js';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
 import { createTalker, talkTurns, moodOf, TALK_LINES } from '../src/chars/talk.js';
 import { createVoice } from '../src/chars/voice.js';
+import { createOutfit } from '../src/chars/gear/wear.js';
+import { GEAR, SCHEMES, GLOWS, gearFor, cleanOutfit, toggleGear } from '../src/chars/gear/gear.js';
 import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
 
 const NAMES = { idle: ['Idle', 'idle'], look: ['Look around', 'look'], swing: ['Swing', 'swing'], walk: ['Walk', 'walk'], punch: ['Punch', 'punch'], kick: ['Kick', 'kick'], block: ['Block', 'block'], hit: ['Get hit', 'gethit'], fall: ['Fall', 'fall'] }; // a move's word and icon
@@ -124,7 +136,7 @@ async function show(who) {
   for (const b of $('cast').children) lit(b, b.dataset.who === who);
   toKey($('cast').querySelector('.on'));
   state.loading = true; $('load').hidden = false; $('msg').classList.remove('bad');
-  cur?.dispose?.(); cur = null; Object.assign(state, { who: null, steps: [], progress: 0, error: null });
+  cur?.outfit?.dispose(); cur?.dispose?.(); cur = null; Object.assign(state, { who: null, steps: [], progress: 0, error: null });
   let c;
   try { c = await build(who); } catch (e) {
     if (mine !== asked) return;
@@ -134,12 +146,18 @@ async function show(who) {
   }
   await step(1, 'Ready');
   if (mine !== asked) { c.dispose?.(); return; }
+  if (c.model) { // before anything moves it: the outfit is measured on the body at rest
+    c.outfit = createOutfit(c, who);
+    if (c.outfit) await c.outfit.set(outfitOf(who)).catch((e) => { state.gearError = String(e?.message ?? e); });
+    if (mine !== asked) { c.outfit?.dispose(); c.dispose?.(); return; }
+  }
   c.actor = createActor(c); // at rest still
   c.view = createView({ nose: [0, c.mid, 0], yaw: 0.35, camera: { target: [0, 0.4, 0], pitch: 0.08, dist: c.h * 2.35 } });
   for (const b of $('fights').children) b.disabled = !!c.R.stiff; // its hands and cape are in the way (rigged.js)
   if (c.R.stiff && state.move in SHOWS) setMove('idle', true);
   cur = c; Object.assign(state, { who, count: c.dots?.count ?? c.count, view: c.view, dots: c.dots ?? { pos: c.highlights.geometry.attributes.position.array }, textured: !!c.model });
   canvas.hidden = !!c.model; texCanvas.hidden = !c.model;
+  showOutfit();
   $('look').hidden = !c.R.texture; lit($('look'), state.look === 'textured');
   document.documentElement.style.setProperty('--tint-a', c.R.tint[0]); document.documentElement.style.setProperty('--tint-b', c.R.tint[1]);
   $('name').textContent = c.R.title; $('name').hidden = !state.tour;
@@ -154,6 +172,35 @@ function setTour(on) {
 }
 function nextInTour() { const ids = Object.keys(RIGGED); state.tourShown++; show(ids[(ids.indexOf(state.who) + 1) % ids.length]); }
 function setMove(m, keepTour = false) { if (!keepTour && state.tour) setTour(false); state.move = m; t0 = performance.now(); for (const b of $('bar').querySelectorAll('[data-move]')) lit(b, b.dataset.move === m); }
+
+// The outfit (docs/gear.md): its keys take the moves' place while Outfit is on.
+const KEEP = 'pointella-outfits';
+const kept = () => { try { return JSON.parse(localStorage.getItem(KEEP)) ?? {}; } catch { return {}; } };
+let linked = ['gear', 'scheme', 'glow'].some((k) => q.has(k)) ? { gear: (q.get('gear') ?? '').split(','), scheme: q.get('scheme'), glow: q.get('glow') } : null;
+function outfitOf(who) { const o = cleanOutfit(who, linked ?? kept()[who]); linked = null; return o; } // a link dresses the first one only
+state.dressing = q.get('outfit') === '1';
+function wearIt(next) {
+  const c = cur, who = state.who; if (!c?.outfit) return;
+  const o = cleanOutfit(who, next); state.outfit = o; state.gearError = null; litOutfit();
+  try { localStorage.setItem(KEEP, JSON.stringify({ ...kept(), [who]: o })); } catch { /* private window: it just is not kept */ }
+  c.outfit.set(o).catch((e) => { if (cur !== c) return; state.gearError = String(e?.message ?? e); state.outfit = c.outfit.outfit; litOutfit(); });
+}
+function litOutfit() {
+  const o = state.outfit; if (!o) return;
+  for (const b of $('gear').children) lit(b, o.gear.includes(b.dataset.gear));
+  for (const b of $('schemes').children) lit(b, o.scheme === b.dataset.scheme);
+  for (const b of $('glows').children) lit(b, o.glow === b.dataset.glow);
+}
+const dotKey = (name, dot, data, onclick) => { const b = viewKey(name, null, { data, onclick }), i = document.createElement('i'); i.style.color = dot; b.prepend(i); return b; };
+for (const [id, S] of Object.entries(SCHEMES)) $('schemes').append(dotKey(S.name, S.dot, { scheme: id }, () => wearIt({ ...state.outfit, scheme: id })));
+for (const [id, G] of Object.entries(GLOWS)) $('glows').append(dotKey(G.dot ? G.name : 'Auto', G.dot ?? 'var(--ink-muted)', { glow: id }, () => wearIt({ ...state.outfit, glow: id })));
+function showOutfit() { // after a character came, or Outfit was tapped
+  const can = !!cur?.outfit, open = can && state.dressing; state.outfit = can ? cur.outfit.outfit : null; state.wearing = can ? cur.outfit : null;
+  $('dress').hidden = !can; lit($('dress'), open); $('wear').hidden = !open; $('moves').hidden = $('fights').hidden = open;
+  if (can && $('gear').dataset.who !== state.who) { $('gear').dataset.who = state.who; $('gear').replaceChildren(...gearFor(state.who).map((id) => viewKey(GEAR[id].name, GEAR[id].icon, { data: { gear: id }, onclick: () => wearIt(toggleGear(state.who, state.outfit, id)) }))); }
+  litOutfit();
+}
+$('dress').onclick = () => { state.dressing = !state.dressing; showOutfit(); };
 
 for (const [who, R] of Object.entries(RIGGED)) $('cast').append(viewKey(R.title, null, { data: { who }, onclick: () => { if (state.tour) setTour(false); show(who); } }));
 const toKey = pickRow($('cast'));
@@ -191,7 +238,7 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
     if (text) state.at = V ? (V.done() ? text.length : Math.min(text.length - 1, V.said() * text.length)) : Math.min(text.length, secs * TYPE);
     const saying = !!text && state.at < text.length;
     if (text) $('say').textContent = text.slice(0, Math.floor(state.at));
-    params = talker.update(dt, { talking: saying, text: text ?? '', at: state.at, mood: text ? moodOf(text) : 'neutral', level: saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
+    params = talker.update(dt, { talking: saying, tune: cur.R.tune, text: text ?? '', at: state.at, mood: text ? moodOf(text) : 'neutral', level: saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
     state.params = params;
     state.jaw = params.jawOpen;
   }
@@ -203,6 +250,7 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
     cur.view.update(canvas.width, canvas.height);
     const v = cur.view, T = v.target; cam3.position.fromArray(v.position); cam3.lookAt(T[0], T[1], T[2]);
     cam3.fov = 2 * Math.atan(1 / (v.focal * 2 / canvas.height)) * 180 / Math.PI; cam3.aspect = canvas.width / canvas.height; cam3.updateProjectionMatrix(); // the same lens as the dots' view
+    cur.outfit?.scale(v.focal);
     cur.highlights.material.uniforms.uScale.value = v.focal; // dot size in world units, as the dots renderer
     three.render(scene3, cam3); state.frames++; return;
   }

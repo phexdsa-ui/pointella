@@ -51,13 +51,14 @@
       <button id="slow" class="pt-key" data-ic="time" aria-pressed="false"><span>Slow</span></button>
       <button id="glow" class="pt-key" data-ic="glow"><span>Highlights</span></button>
       <button id="sound" class="pt-key" data-ic="sound"><span>Sound</span></button>
+      <button id="music" class="pt-key" data-ic="music"><span>Music</span></button>
     </div>
   </div>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 // A staged fight (src/story/fight.js) between two textured characters: Spike and Bärchen unless told otherwise.
-// ?a=<id>&b=<id> who (left, right); ?voice=0 starts with Sound off; ?slow=1; ?t=<s> starts there, ?hold=1 stands still there.
+// ?a=<id>&b=<id> who (left, right); ?voice=0 starts with Sound off; ?music=0 has no music; ?slow=1; ?t=<s> starts there, ?hold=1 stands still there.
 // Sound lets a browser play it only after a touch: the first tap anywhere starts it. Drag turns the view, the wheel zooms.
 // tests read window.__fight (t, fight, ids, loading, error, frames, fighters, sparks, seek(t)).
 import * as THREE from 'three';
@@ -69,6 +70,7 @@ import { createArena } from '../src/story/arena.js';
 import { createThuds } from '../src/story/thuds.js';
 import { createTalker, talkTurns } from '../src/chars/talk.js';
 import { createVoice } from '../src/chars/voice.js';
+import { createMusic } from '../src/audio/music.js';
 import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), canvas = $('gl');
@@ -80,8 +82,8 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 4
 scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a1c26, 1.3));
 const key = new THREE.DirectionalLight(0xfff2e0, 2.4); key.position.set(-4, 9, 10); scene.add(key);
 for (const [x, c] of [[-14, 0x4fd1ff], [14, 0xffd166]]) { const l = new THREE.DirectionalLight(c, 1.3); l.position.set(x, 5, -9); scene.add(l); } // each side's colour from behind
-const arena = createArena(scene), voice = createVoice({ on: q.get('voice') !== '0' }), thuds = createThuds();
-state.arena = arena; state.cam = cam;
+const arena = createArena(scene), voice = createVoice({ on: q.get('voice') !== '0' }), thuds = createThuds(), music = createMusic({ allowed: q.get('music') !== '0' && !window.__clock });
+state.music = music; state.arena = arena; state.cam = cam;
 
 const DOTS = 12; for (let i = 0; i < DOTS; i++) $('steps').append(document.createElement('i'));
 async function step(at, text) {
@@ -131,7 +133,7 @@ function draw(t, dt) {
   const f = state.fight, S = f.at(t), M = f.mood(t);
   S.forEach((s, i) => {
     const c = state.fighters[i], talking = line?.who === i && t < line.t + line.secs, V = talking ? line.v : null, text = line?.text ?? '';
-    const p = c.talker.update(dt, { talking, text, at: talking ? (V ? V.said() : (t - line.t) / line.secs) * text.length : 0, mood: M[i].out ? 'sadness' : M[i].mood, level: V ? V.level() : null, mouth: V?.mouth?.() ?? null });
+    const p = c.talker.update(dt, { talking, tune: c.R.tune, text, at: talking ? (V ? V.said() : (t - line.t) / line.secs) * text.length : 0, mood: M[i].out ? 'sadness' : M[i].mood, level: V ? V.level() : null, mouth: V?.mouth?.() ?? null });
     const face = { ...p }; for (const [k, v] of Object.entries(HURT)) face[k] = (face[k] ?? 0) + (v - (face[k] ?? 0)) * M[i].pain;
     if (M[i].out) { face.eyeClose = 1; face.jawOpen = Math.max(face.jawOpen, 0.15); }
     if (!M[i].out) talkTurns(s.extra.turns, t, p, talking);
@@ -163,7 +165,7 @@ function shoot(t, S, dt) {
 function tick() {
   requestAnimationFrame(tick);
   const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
-  const f = state.fight; if (!f || state.loading) return;
+  const f = state.fight; if (!f || state.loading) { music.play(null); return; }
   if (!state.hold) state.t = Math.min(f.secs, state.t + dt * f.rate(state.t) * (state.slow ? 0.35 : 1));
   const t = state.t;
   for (const l of f.lines) if (l.t > done && l.t <= t) say(l);
@@ -172,6 +174,7 @@ function tick() {
     if (e.kind === 'hit') state.hits++;
   }
   done = Math.max(done, t);
+  music.play(state.hold || t >= f.secs ? null : 'fight', { duck: !!line?.v && t < line.t + line.secs }); // the fight's loop, quieter under a voice, gone at the end
   if (line && t > line.t + line.secs + 0.6) hush();
   const over = t > f.last + 1.6; if ($('won').hidden === over) { $('won').hidden = !over; $('won').textContent = `${RIGGED[state.ids[0]].title} wins`; }
   draw(t, dt); three.render(scene, cam); state.frames++;
@@ -182,12 +185,13 @@ for (const [i, row] of [$('left'), $('right')].entries()) {
   const to = pickRow(row); to(row.querySelector(`[data-who="${state.ids[i]}"]`));
 }
 dressKeys(document);
-const show = () => { lit($('sound'), voice.on); lit($('slow'), state.slow); lit($('glow'), state.glow); };
+const show = () => { lit($('sound'), voice.on); lit($('music'), music.on); lit($('slow'), state.slow); lit($('glow'), state.glow); };
 $('again').onclick = () => { if (state.fight) { state.t = 0; settle(); } };
 $('slow').onclick = () => { state.slow = !state.slow; show(); };
 $('glow').onclick = () => { state.glow = !state.glow; for (const c of state.fighters) c.highlights.visible = state.glow; show(); };
 $('sound').onclick = () => { voice.on = !voice.on; if (!voice.on) voice.stop(); show(); };
-addEventListener('pointerdown', () => { voice.unlock(); thuds.unlock(); }, true);
+$('music').onclick = () => { music.set(!music.on); music.unlock(); show(); };
+for (const ev of ['pointerdown', 'click']) addEventListener(ev, () => { voice.unlock(); thuds.unlock(); music.unlock(); }, true);
 show();
 onStage($('stage'), (w, h) => { three.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); three.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); for (const c of state.fighters) c.highlights.material.uniforms.uScale.value = canvas.height / 2 / Math.tan(Math.PI / 12); state.scale = canvas.height / 2 / Math.tan(Math.PI / 12); arena.scale(state.scale); });
 let drag = null;

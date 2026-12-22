@@ -1,0 +1,108 @@
+// The model kit's maths (docs/model-kit.md): how a generated model lies, and how to stand it up. Plain functions
+// over flat arrays of x y z, no libraries, so a test page can run them (tests/test-model-kit.html).
+//
+// A model made from one picture lies as that picture's camera saw it: tilted, its viewer at +z. frameOf finds
+//   n  across (at a right angle to the mirror plane),  l  to the nose or the front,  u  up,  c  the middle
+// and place() turns the model so that n lies along x, u along y and l along z.
+
+export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
+const less = (a, n) => { const k = dot(a, n); return a.map((v, i) => v - n[i] * k); }; // a without its part along n
+
+// a repeatable pick of at most n points
+export function sample(P, n) {
+  const all = P.length / 3; if (all <= n) return Float64Array.from(P);
+  const out = new Float64Array(n * 3); let s = 12345;
+  for (let i = 0; i < n; i++) { s = (s * 1103515245 + 12345) % 2147483648; const k = Math.floor(s / 2147483648 * all) * 3; out[i * 3] = P[k]; out[i * 3 + 1] = P[k + 1]; out[i * 3 + 2] = P[k + 2]; }
+  return out;
+}
+
+export function middle(P) { const c = [0, 0, 0], n = P.length / 3; for (let i = 0; i < P.length; i++) c[i % 3] += P[i] / n; return c; }
+
+// the direction the points spread most along (power iteration on their covariance)
+export function longest(P) {
+  const m = [0, 0, 0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < P.length; i += 3) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) m[a * 3 + b] += P[i + a] * P[i + b];
+  let v = [0.6, 0.5, 0.62]; for (let k = 0; k < 200; k++) v = unit([0, 1, 2].map((a) => m[a * 3] * v[0] + m[a * 3 + 1] * v[1] + m[a * 3 + 2] * v[2]));
+  return v;
+}
+
+// Points in a grid of cells: near(x, y, z) is the distance to the nearest one, at most `cap`.
+function grid(P, cap) {
+  const cells = new Map(), key = (a, b, c) => (a + 512) * 1048576 + (b + 512) * 1024 + (c + 512), at = (v) => Math.floor(v / cap);
+  for (let i = 0; i < P.length; i += 3) { const k = key(at(P[i]), at(P[i + 1]), at(P[i + 2])); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(i); }
+  return (x, y, z) => {
+    let best = cap * cap; const X = at(x), Y = at(y), Z = at(z);
+    for (let a = X - 1; a <= X + 1; a++) for (let b = Y - 1; b <= Y + 1; b++) for (let c = Z - 1; c <= Z + 1; c++) {
+      const list = cells.get(key(a, b, c)); if (!list) continue;
+      for (const i of list) { const d = (P[i] - x) ** 2 + (P[i + 1] - y) ** 2 + (P[i + 2] - z) ** 2; if (d < best) best = d; }
+    }
+    return Math.sqrt(best);
+  };
+}
+
+// The plane that mirrors the model onto itself best: { n, off, error }. P is centred, about 1 long.
+export function mirrorPlane(P) {
+  const near = grid(P, 0.05), few = sample(P, 700);
+  const normal = (a, b) => [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)];
+  const cost = ([a, b, o], q) => { const n = normal(a, b); let s = 0; for (let i = 0; i < q.length; i += 3) { const k = 2 * (q[i] * n[0] + q[i + 1] * n[1] + q[i + 2] * n[2] - o); s += near(q[i] - k * n[0], q[i + 1] - k * n[1], q[i + 2] - k * n[2]); } return s / (q.length / 3); };
+  let best = null; // a coarse look all round, then the best one made finer
+  for (let i = 0; i < 30; i++) for (let j = 0; j < 11; j++) { const x = [i / 30 * Math.PI, -0.9 + 1.8 * j / 10, 0], e = cost(x, few); if (!best || e < best.e) best = { x, e }; }
+  const q = sample(P, 2500); best.e = cost(best.x, q);
+  for (let step = [0.08, 0.08, 0.02]; step[0] > 0.0004;) {
+    let moved = false;
+    for (let k = 0; k < 3; k++) for (const s of [1, -1]) { const x = [...best.x]; x[k] += s * step[k]; const e = cost(x, q); if (e < best.e) { best = { x, e }; moved = true; } }
+    if (!moved) step = step.map((v) => v * 0.6);
+  }
+  return { n: normal(best.x[0], best.x[1]), off: best.x[2], error: best.e };
+}
+
+// Up for a thing that stands on the ground: the direction, between level and 60 degrees of camera pitch, that
+// most of the surface's faces agree on. faces: [nx, ny, nz, area] each.
+export function upOf(faces) {
+  let best = null, all = 0; for (const f of faces) all += f[3];
+  for (let d = 0; d < 60; d += 0.5) { const t = d * Math.PI / 180, u = [0, Math.cos(t), Math.sin(t)]; let s = 0, near = 0; for (const f of faces) { const k = Math.abs(dot(f, u)); if (k > 0.98) { s += f[3] * k ** 400; if (k > 0.996) near += f[3]; } } if (!best || s > best.s) best = { s, near, u, pitch: d }; }
+  return { u: best.u, pitch: best.pitch, agree: best.near / all };
+}
+
+// kind: 'ship'   a mirror plane and a long hull: the nose is the long end nearer the viewer
+//       'front'  stands on the ground, the same left and right: the mirror plane says which way is across
+//       'round'  stands on the ground, round or with no mirror plane: only the camera's pitch is undone
+export function frameOf(P, faces, kind) {
+  const Q = sample(P, 6000), c = middle(Q); for (let i = 0; i < Q.length; i++) Q[i] -= c[i % 3];
+  let size = 0; for (let i = 0; i < Q.length; i += 3) size = Math.max(size, Math.hypot(Q[i], Q[i + 1], Q[i + 2]) * 2);
+  const S = Q.map((v) => v / size), notes = [];
+  if (kind === 'ship') {
+    const M = mirrorPlane(S); let l = longest(S), n = M.n, at = c.map((v, i) => v + n[i] * M.off * size);
+    l = unit(less(l, n)); if (l[2] < 0) l = l.map((v) => -v);
+    if (Math.abs(n[1]) > 0.7) { n = unit(cross(l, n)); at = c; notes.push('the mirror plane lay flat (a flat hull): the one at a right angle to it was taken'); }
+    let u = cross(l, n); if (u[1] < 0) { u = u.map((v) => -v); }
+    n = cross(u, l);
+    return { n, u, l, c: at, error: M.error, notes };
+  }
+  const U = upOf(faces), u = U.u, view = unit(less([0, 0, 1], u)); let l = view, error = null;
+  if (kind === 'front') {
+    const M = mirrorPlane(S), n = unit(less(M.n, u)); error = M.error;
+    l = cross(n, u); if (dot(l, view) < 0) l = l.map((v) => -v);
+  }
+  const lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9]; for (let i = 0; i < P.length; i++) { lo[i % 3] = Math.min(lo[i % 3], P[i]); hi[i % 3] = Math.max(hi[i % 3], P[i]); }
+  if (U.agree < 0.08) notes.push('few faces agree on which way is up: look at the picture');
+  return { n: cross(u, l), u, l, c: lo.map((v, i) => (v + hi[i]) / 2), error, pitch: U.pitch, notes };
+}
+
+export const place = (F, p) => { const q = [p[0] - F.c[0], p[1] - F.c[1], p[2] - F.c[2]]; return [dot(q, F.n), dot(q, F.u), dot(q, F.l)]; };
+
+// How wide the first and the last 15% of a placed ship are, and what its entry's `front` says for them.
+export function endsOf(P) {
+  let a = 9e9, b = -9e9; for (let i = 2; i < P.length; i += 3) { a = Math.min(a, P[i]); b = Math.max(b, P[i]); }
+  const wide = (ok) => { let x0 = 9e9, x1 = -9e9; for (let i = 0; i < P.length; i += 3) if (ok(P[i + 2])) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); } return x1 - x0; };
+  const front = wide((z) => z > b - (b - a) * 0.15), back = wide((z) => z < a + (b - a) * 0.15);
+  return { front, back, says: Math.abs(front / back - 1) < 0.1 ? 'round' : front < back ? 'narrow' : 'wide' };
+}
+
+// How deep an engine nozzle at x, y goes: where its floor is (its glowing disc lies just behind that).
+export function nozzleFloor(P, x, y, r) {
+  const z = []; for (let i = 0; i < P.length; i += 3) if (Math.hypot(P[i] - x, P[i + 1] - y) < r * 0.92) z.push(P[i + 2]);
+  if (!z.length) return null;
+  z.sort((a, b) => a - b); return z[0] - 0.002;
+}

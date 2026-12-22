@@ -92,13 +92,13 @@ try {
   section('ships');
   check('it loads', await open('games/ships.html', () => W().__ships?.ship));
   await sizes('ships', boxesApart);
-  for (const set of ['alien', 'dice']) {
+  for (const [set, n] of [['terran', 4], ['alien', 4], ['dice', 4], ['rim', 3], ['flagship', 20]]) {
     await tap(d().querySelector(`#sets [data-set="${set}"]`));
     const keys = [...d().querySelectorAll('#fleet .pt-key')].filter((b) => !b.hidden);
-    check(`tap ${set}: its tab is lit, only its ships are there, the first one loads`, d().querySelector(`#sets [data-set="${set}"]`).classList.contains('on') && keys.length === 4
+    check(`tap ${set}: its tab is lit, only its ships are there, the first one loads`, d().querySelector(`#sets [data-set="${set}"]`).classList.contains('on') && keys.length === n
       && keys[0].classList.contains('on') && await until(() => W().__ships.ship === keys[0].dataset.ship, 90000), `${keys.length} ${W().__ships.ship}`);
   }
-  await sizes('the dice fleet', boxesApart);
+  await sizes('the flagships', boxesApart);
   { // two quick taps: the last one wins, and only one ship is in the scene
     const [a, b] = ['terran', 'alien'].map((x) => d().querySelector(`#sets [data-set="${x}"]`));
     a.click(); b.click();
@@ -107,9 +107,16 @@ try {
   }
   { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
 
+  section('buildings');
+  check('it loads', await open('games/builds.html', () => W().__builds?.build));
+  await sizes('buildings', boxesApart);
+  { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
+
   section('rigged characters');
   check('it loads', await open('games/rigged.html?who=captain&voice=0', () => W().__rigged?.who));
   await sizes('rigged characters', boxesApart);
+  check('it loads with the Outfit keys open', await open('games/rigged.html?who=punk-man&voice=0&outfit=1', () => W().__rigged?.who));
+  await sizes('rigged characters, outfit', boxesApart);
 
   section('staged fight');
   check('it loads', await open('games/fight.html?voice=0&hold=1&t=3.5', () => W().__fight?.fight));
@@ -122,6 +129,12 @@ try {
     return [boxesApart(w, h), Math.abs(f.height / f.width - 4 / 3) > 0.03 && `the frame is ${f.width.toFixed(0)} x ${f.height.toFixed(0)}, not 3:4`,
       (f.top < s.top - 1 || f.bottom > l.top + 1 || f.left < s.left - 1 || f.right > s.right + 1) && 'the frame does not fit its place'].filter(Boolean).join(' · ');
   });
+
+  section('Face tool');
+  for (const tab of ['eyes', 'mouth', 'face', 'moods']) {
+    check(`it loads on ${tab}`, await open(`games/face.html?voice=0&who=mechanic&tab=${tab}`, () => W().__face?.ready && W().__face.tab === tab));
+    await sizes(`Face tool, ${tab}`, boxesApart);
+  }
 
   section('characters in dots');
   check('it loads', await open('games/characters.html?mute', () => W().charsReady));

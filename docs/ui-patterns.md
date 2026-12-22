@@ -141,12 +141,13 @@ a solid key with a coloured icon from [icons.md](icons.md) and a number for
 its cost or effect. One main key per row; a destroying key has a red rim.
 
 Where a row has little width, tabs stand with the icon over the word
-(`.pt-tabs.stack`), instead of cutting the word. A key that switches something
+(`.pt-tabs.stack`), instead of cutting the word. On a viewer page a long
+word gets the wider tab there (`ui/viewer.css`). A key that switches something
 is lit while it is on (`.pt-key.on`, with `aria-pressed`).
 
 ### 8. A viewer page (`ui/viewer.css`, `ui/viewer.js`)
 
-For a page that shows one thing with controls round it: ships, characters,
+For a page that shows one thing with controls round it: ships, buildings, characters,
 the talking frame. Phex sent a picture of the ships page with the colour pills
 lying under the row of buttons: "overlaps like those are a nogo". The rows were
 placed by hand from the bottom edge, so one that wrapped ran into the next.
@@ -162,6 +163,7 @@ Now nothing is placed by hand:
   `dressKeys(root)`. `lit(el, on)` shows a key as on.
 - The canvas takes its size from `onStage(el, size)`, never from the window.
 - Words over the picture go in one column, `.vw-over`.
+- How much of something: `.vw-sliders`, a `<label>` each with a word, its number (`<b>`) and a range input (the Face tool).
 - Add the page to the list in `tests/test-viewers.html`: it measures every
   control at six sizes (small phone to desktop, and a phone on its side): none
   on another, none cut off, none off the screen, big enough to tap.

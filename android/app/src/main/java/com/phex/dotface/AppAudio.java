@@ -50,6 +50,7 @@ final class AppAudio {
     private VoiceModel model;              // loaded once, kept for the next Listen
     private java.util.concurrent.ArrayBlockingQueue<float[][]> toSplit;
     private Thread splitThread;
+    private volatile boolean getting;      // the model is downloading (its first use after an install)
     private volatile String aiNote = "";   // why the AI filter is off, or how fast it runs
 
     AppAudio(android.content.Context context, boolean ai) {
@@ -144,7 +145,7 @@ final class AppAudio {
                 if (!q.offer(lr)) { q.poll(); q.offer(lr); } // too slow: the oldest goes
                 continue;
             }
-            if (ai && !aiReady && splitThread != null) continue; // loading: nothing yet
+            if (ai && !aiReady && splitThread != null && !getting) continue; // loading: nothing yet (downloading takes longer: the light filter meanwhile)
             synchronized (lock) {
                 for (int i = 0; i + 3 < n; i += 4) {
                     put((short) ((block[i] + block[i + 2]) / 2));     // left
@@ -179,13 +180,18 @@ final class AppAudio {
 
     private void split() {
         try {
-            if (model == null) model = new VoiceModel(context);
+            if (model == null) {
+                getting = !VoiceModel.here(context);
+                model = new VoiceModel(context);
+            }
         } catch (Exception | LinkageError e) {
             Log.e(TAG, "AI voice filter did not load", e);
             aiNote = "the AI model did not load: " + e.getMessage();
-            ai = false;
-            splitThread = null;
+            if (!(e instanceof java.io.IOException)) ai = false; // not downloaded yet (offline): the next Listen tries again
+            if (splitThread == Thread.currentThread()) splitThread = null; // a later Listen may have its own by now
             return;
+        } finally {
+            getting = false;
         }
         // The voice, halved in rate (pairs averaged), for the page.
         VoiceSplitter splitter = new VoiceSplitter(model, (l, r, n) -> {

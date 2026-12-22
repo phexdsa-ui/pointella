@@ -9,6 +9,8 @@
 #               replaced on every build of that branch; claude/ is left out of
 #               the name), so two branches building at once never overwrite
 #               each other
+#   every build -> release "res": the big files kept out of the APKs, each under its
+#               SHA-256 (android/tools/upload-res.sh, docs/resources.md)
 # Every build also keeps the APKs as run artifacts.
 name: Android APK
 
@@ -118,6 +120,12 @@ jobs:
             pointella-tower.apk
             pointella-lms.apk
             packs-out/*
+
+      # The big files kept out of the APKs, before an APK that asks for them is out (docs/resources.md).
+      - name: Put the big files into the release "res"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: android/tools/upload-res.sh android/app/build/res-out android/lms/build/res-out
 
       - name: Publish for download
         env:

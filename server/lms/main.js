@@ -24,8 +24,8 @@ import { createSeal } from './seal.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const ORIGINS = ['https://phexdsa-ui.github.io', 'https://appassets.androidplatform.net'];
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' };
-const SERVED = /^\/(?:(?:games|ui|src)\/(?:[\w-]+\/)*[\w.-]+|test-errors\.js|version\.js)$/;   // no folder may start with a dot
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.json': 'application/json' };
+const SERVED = /^\/(?:(?:games|ui|src|media\/fonts|media\/music)\/(?:[\w-]+\/)*[\w.-]+|test-errors\.js|version\.js)$/;   // no folder may start with a dot
 const STEP_MS = 100;
 const ALIVE_MS = 15000;
 const MAX_TEXT = 4096;          // bytes from a phone, but for the copy of its match

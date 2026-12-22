@@ -1,0 +1,47 @@
+# Tests: where they run
+
+How to write a test page is in [CLAUDE.md](../CLAUDE.md) ("Tests are a must"). This is how the pages run.
+
+## On GitHub
+
+`.github/workflows/browser-tests.yml` runs the pages in headless Chromium:
+
+- **A pull request** runs the pages its changed files reach. A change to the runner or its workflow runs every page.
+- **Every night** at 01:17 UTC every page runs on `main`, so a failure nobody touched shows by morning. A red night is
+  fixed or written into [gaps.md](gaps.md) before the next release.
+- **By hand**: Actions, "Browser tests", Run workflow (the whole suite on any branch), for example before a release.
+
+The pages are split over up to eight machines. The check to wait for is **Browser tests**, which is green only when
+every share is. The list of failed pages and their lines is on the run's summary page.
+
+A page that fails runs once more, alone, at the end of its share. When it passes then, it counts as *flaky*: the check
+stays green and the summary names it. One that is flaky often gets a line in gaps.md and a fix.
+
+`tests/affected.mjs` picks the pages: it follows the quoted file paths in each test page, and in the files those name.
+It would rather run a page too many. Try it: `echo games/dice.html | node tests/affected.mjs`; `--self-test` checks it.
+A file loaded by a path put together at run time from parts it can't see is missed; the night run covers those.
+
+The machines have no graphics card, so every page gets three times its limit (`SLOW`), and they are no phone: speed, touch feel, sound and everything Android stay for a phone.
+
+## On a computer
+
+`PW_MODULES=<folder>/node_modules node tests/run-all.mjs [pages at once] [part of a name]`; the setup and the options
+(`SHOW_OUT`, `PAGES`, `SHARD`, `RERUN`, `SLOW`) are at the top of the file. It serves the repo on `http://localhost:<port>/`,
+because audio worklets need a real server on a secure address.
+
+## On the phone
+
+**Run all** on the start page runs the test pages one after another.
+
+### The phone check
+
+`tests/phone.html` (the start page's **Phone check** key beside Run all) is for what no test page can judge: how fast,
+sharp, loud and handy it is on a real phone. It opens one thing at a time, says what to try, counts its frames a second
+meanwhile and asks OK, Problem (with a note) or Later. The answers stay on the phone; the report at the end is text to
+copy into the chat. `?check=<id>` starts at one of them.
+
+- The list is `tests/phone-checks.js`. Something merged that nobody has seen on a phone gets a line in
+  [gaps.md](gaps.md) and, when it is worth a look, an entry there. Its `gap` is how that line starts.
+- Phex said OK: take the line out of gaps.md (or the part that is settled) **and** the entry out of the list.
+  `node tests/check-lists.mjs` fails on an entry whose line is gone.
+- A Problem becomes a fix, with the report's numbers.

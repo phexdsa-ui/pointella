@@ -83,25 +83,38 @@ try {
     const settled = (st) => Object.values(st).every((x) => ['ready', 'none', 'failed'].includes(x));
     check('it begins by itself once everything is loaded', !op.waiting && settled(o3.state.heads) && settled(o3.state.ships) && o3.progress.done, JSON.stringify(o3.state.heads) + JSON.stringify(o3.state.ships));
     check('the captain\'s model loaded', o3.head('captain') === 'ready', `${o3.head('captain')} ${o3.state.error ?? ''}`);
+    check('every model readied on the graphics chip while loading (no stall at its first frame)', (o3.state.warmed ?? 0) >= Object.values(o3.state.heads).filter((x) => x === 'ready').length + Object.values(o3.state.ships).filter((x) => x === 'ready').length && !o3.state.warmError, `${o3.state.warmed} ${o3.state.warmError ?? ''}`);
     to(op, 'arrival'); op.frame(0.5); op.frame(0.05);
     const row = d.querySelector('.op-ln[data-who="captain"]'), cv = row?.querySelector('canvas');
-    check('his chat line shows his head in 3D', row?.dataset.look === '3d' && lit(cv) > 0.3, `look ${row?.dataset.look}, ${(lit(cv) * 100).toFixed(0)}% drawn`);
-    const s0 = sum(cv); op.frame(0.2); op.frame(0.2);
-    check('…and it moves (it talks, blinks, breathes)', sum(cv) !== s0);
-    check('the ships\' canvas: nothing over the map before a ship flies', !o3.canvas || !shown(o3.canvas) || !(o3.state.lastShips ?? []).length);
+    // the head is drawn on the live 3D's canvas, in the portrait's spot (read right after the frame, before it is shown)
+    const spot = () => { const r = cv.getBoundingClientRect(), c3 = o3.canvas, k = c3.width / w.innerWidth, c = document.createElement('canvas'); c.width = Math.round(r.width * k); c.height = Math.round(r.height * k);
+      c.getContext('2d').drawImage(c3, r.left * k, r.top * k, r.width * k, r.height * k, 0, 0, c.width, c.height); return c; };
+    let a0 = spot();
+    check('his chat line shows his head in 3D, in his portrait\'s spot', row?.dataset.look === '3d' && lit(a0) > 0.3 && lit(cv) === 0, `look ${row?.dataset.look}, ${(lit(a0) * 100).toFixed(0)}% drawn`);
+    const s0 = sum(a0); op.frame(0.2); op.frame(0.2);
+    check('…and it moves (it talks, blinks, breathes)', sum(spot()) !== s0);
+    check('no ships over the map before one flies', !(o3.state.lastShips ?? []).length);
     to(op, 'gather'); op.frame(0.8);
     const jade = d.querySelector('.op-ln[data-who="green-man"]');
     check('Jade talks in dots', jade?.dataset.look === 'dots');
     to(op, 'build'); op.frame(0.6);
     check('build: the convoy is a cruiser in 3D', (o3.state.lastShips ?? []).includes('convoy') && shown(o3.canvas), JSON.stringify(o3.state.lastShips));
-    check('…drawn above the map', !!o3.canvas && d.getElementById('opening').contains(o3.canvas) && lit2(o3.canvas) > 0);
+    check('…drawn above the map, under the start card and Skip', !!o3.canvas && d.getElementById('opening').contains(o3.canvas) && lit2(o3.canvas) > 0 &&
+      !!(o3.canvas.compareDocumentPosition(d.querySelector('.op-chat')) & Node.DOCUMENT_POSITION_PRECEDING) && !!(o3.canvas.compareDocumentPosition(d.getElementById('opSkip')) & Node.DOCUMENT_POSITION_FOLLOWING));
     check('the battle\'s ships load', [...SHIPS_3D.pirates, SHIPS_3D.fleet].every((s) => o3.ship(s) === 'ready'), JSON.stringify(o3.state.ships));
     to(op, 'danger'); op.frame(1);
     check('danger: the pirates are alien ships in 3D', ['pir0', 'pir1'].every((k) => o3.state.lastShips.includes(k)), JSON.stringify(o3.state.lastShips));
     while (op.beat === 'danger' && op.t < 6) op.frame(0.25);
     check('…your fleet comes out: darts in 3D', o3.state.lastShips.filter((k) => k.startsWith('fleet')).length === 7, JSON.stringify(o3.state.lastShips));
-    to(op, 'further'); op.frame(0.1);
-    check('no ships over the galaxy map', !shown(o3.canvas));
+    // a switch between your system and the galaxy goes through a moment of dark (Phex: "switches nit smooth")
+    const fade = () => +getComputedStyle(d.querySelector('.op-fade')).opacity;
+    while (op.beat === 'danger' && op.t < 7.85) op.frame(0.05);
+    const darkBefore = fade();
+    op.frame(0.2); op.frame(0.05);
+    check('a switch to the galaxy: dark before and after it', op.beat === 'further' && darkBefore > 0.4 && fade() > 0.2, `${darkBefore.toFixed(2)} ${fade().toFixed(2)}`);
+    op.frame(0.6);
+    check('…then light again', fade() === 0);
+    check('no ships over the galaxy map', !(o3.state.lastShips ?? []).length);
     await tap(d.getElementById('opSkip'));
     check('Skip frees it all: heads, ships, their canvas', !op.isOn && !o3.canvas && !Object.keys(o3.state.heads).length && !Object.keys(o3.state.ships).length && !d.querySelector('#opening canvas.op-3d'));
     op.start();   // as Replay does, after its tap

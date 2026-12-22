@@ -56,7 +56,8 @@ A match can't go on when:
   have to reload the page, then their match goes on;
 - everybody in it closed the page.
 
-`server/live-site.sh` puts the released game into the site, `live.yml` starts
+`server/live-site.sh` puts the released game into the site, with its fonts and music (a new folder the game
+loads from goes in its list, and in `SERVED` in `server/lms/main.js` for the page a server gives out); `live.yml` starts
 that run after a push to `live`.
 
 ## The chill world
