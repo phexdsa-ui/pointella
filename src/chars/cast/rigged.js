@@ -33,5 +33,5 @@ export const RIGGED = {
 // Where a character's files are, from a page at depth `base` ('../' from games/ or tests/).
 export const filesOf = (id, base = '../') => {
   const R = RIGGED[id], m = `${base}src/chars/cast/models/${id}`, v = `${m}/views`; // one folder a character: README, source/, views/, its models
-  return { texture: R.texture && `${m}/${R.texture}`, shape: `${m}/${R.shape}`, rigged: `${m}/${R.rigged}`, lines: R.lines && `${m}/${R.lines}`, views: v, face: `${v}/face.json` };
+  return { texture: R.texture && `${m}/${R.texture}`, shape: `${m}/${R.shape}`, rigged: `${m}/${R.rigged}`, lines: R.lines && `${m}/${R.lines}`, views: v, face: `${v}/face.json`, paint: `${m}/paint.png` };
 };
