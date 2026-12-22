@@ -18,6 +18,10 @@ that shall be like update check standard for all APKs."
    scan (`src/app/update-scan.js`). Android asks once to allow installing.
 4. **Restart**: after the install the app opens again by itself.
 
+An update brings the APK only. The big files (3D models, music, the voice
+filter) are not in it and stay on the phone when they did not change
+([resources.md](resources.md)).
+
 ## How the restart works
 
 - Just before Android takes the APK, the app sets a flag

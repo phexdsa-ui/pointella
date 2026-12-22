@@ -25,8 +25,8 @@ public class FloaterAssetsTest {
         String s = source("OverlayService.java");
         int at = s.indexOf("private WebResourceResponse asset(String path)");
         assertTrue("OverlayService.asset is there", at >= 0);
-        int end = s.indexOf("getAssets().open(path)", at);
-        assertTrue("it opens the APK's assets", end > at);
+        int end = s.indexOf("WebAssets.open(this, path)", at); // the APK's file or a big one downloaded once (ResFiles)
+        assertTrue("it opens the app's files through WebAssets.open", end > at);
         assertTrue("it asks WebAssets.packFile before the APK's assets",
                 s.substring(at, end).contains("WebAssets.packFile(this, path)"));
     }

@@ -43,6 +43,7 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-keep.html', title: 'Big files stay', group: 'core', about: 'The site\'s models and music stay in the browser while they are the same (src/res/keep.js, docs/resources.md): one download over several builds, only changed files again, wrong bytes never kept, a plain fetch when anything is missing' },
   { file: 'tests/test-model-kit.html', title: 'Model kit', group: 'resources', about: 'The maths that stands a generated model up (tools/model-kit): a tilted ship, a flat hull and a turret made of points come out straight with the nose to the front, and an engine\'s glow lands on its floor.' },
   { file: 'tests/test-phone.html', title: 'Phone check', group: 'core', limit: 60000, about: 'The page that walks through what only a phone can show (tests/phone.html), with simulated touches: open a page while its frames are counted, OK, Problem with a note, Later, the report to copy, going on where you left.' },
   { file: 'tests/test-face-tool.html', title: 'Face tool', group: 'resources', limit: 180000, about: 'The Face tool (games/face.html) with simulated touches and the settings file it writes for each character: dragging the points of the lips, lids and chin, Mirror, shapes to try, mood sliders, Talk, Undo, Reset, Copy, Save, changes kept on the device; every character\'s file holds together, and the talking face follows it' },

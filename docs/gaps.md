@@ -131,6 +131,11 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Smaller leftovers
 
+- Big files downloaded once ([resources.md](resources.md)): not yet tried on a phone (the first download,
+  staying after an update, the voice filter in Listen, Me). Then the follow-up Phex asked for ("good.
+  follow up plan"): pages and scripts through the same downloader, all or nothing, with a way back and signed.
+- Packs' catalog (Settings › Packs) is not signed; comes with that follow-up.
+- The release `res` keeps every version of every big file; GitHub's limit is 1000 files (a warning from 900).
 - Mini-games: when a game ends, `overlay.html` clears `game` before
   `closeMenu`, so the app gets `closeMenu`, never `gameOver`.
 - Living dice at rest (plain numbers after landing, PR for Phex's tower

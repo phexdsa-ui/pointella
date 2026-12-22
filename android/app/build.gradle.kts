@@ -23,6 +23,8 @@ val copyWeb by tasks.registering(Sync::class) {
         // Standing's own app; no page this app opens loads one. tests/check-lists.mjs holds both to that: a page
         // of the app that needs a model takes its folder out of here.
         exclude("src/**/models/**")
+        // The characters (their voices, two of them as dots) and the game's music are for the same pages (docs/resources.md).
+        exclude("src/chars/**", "media/music/**")
     }
     from(rootProject.file("mediapipe/package")) {
         include("vision_bundle.mjs", "wasm/vision_wasm_internal.*")
@@ -46,6 +48,19 @@ val copyWeb by tasks.registering(Sync::class) {
     }
     includeEmptyDirs = false
     into(webDir.map { it.dir("web") })
+    // The big files leave the APK (docs/resources.md): each goes to build/res-out under its hash, for the release
+    // "res", and res-list.json in the APK says which file has which hash.
+    val tools = rootProject.file("tools")
+    val resOut = layout.buildDirectory.dir("res-out")
+    inputs.files(File(tools, "res-bundles.mjs"), File(tools, "split-res.mjs"))
+    outputs.dir(resOut)
+    doLast {
+        val run = ProcessBuilder("node", File(tools, "split-res.mjs").path, "app", File(webDir.get().asFile, "web").path, resOut.get().asFile.path)
+            .redirectErrorStream(true).start()
+        val said = run.inputStream.bufferedReader().readText()
+        println(said.trim())
+        if (run.waitFor() != 0) throw GradleException("split-res.mjs: $said")
+    }
 }
 
 android {

@@ -9,6 +9,7 @@ request keeps these true and extends them: what to update is listed in
 | Doc | What it covers |
 | --- | --- |
 | [brand.md](brand.md) | Palette, type, shapes, the `.pt-*` components, voice. For all UI. |
+| [resources.md](resources.md) | The apps' and the site's big files (3D models, music, the voice filter): downloaded once, checked by their hash, only changed ones again after an update; which stay in the APK; next: pages and scripts. |
 | [icons.md](icons.md) | The game's one icon list: every icon by key (controls, tabs, text), its colours and use; rules (coloured parts, no emoji, resources as icon + colour in all texts). |
 | [start-page.md](start-page.md) | The start page: its sections and tabs, the news grid, the test tabs, Run and its states. |
 | [faces.md](faces.md) | The built-in faces (Neutral, Male, Female, Rugged, Fierce, Elder, Mine): what each is, the look held on top. |

@@ -75,8 +75,9 @@ Without the galaxy (a chill world with no server) only the beats in your system 
   in a permanent state of failsafe recovery") and the 2D ships; a slow phone drops it all. The scene's end
   frees the models (graphics memory back to the game); Replay loads them again. About 2 s of work per head on
   a fast computer, all of it done on the start card, so the scene does not stutter for it.
-  The app carries the code, the seven speakers' models and the four ships, about 49 MB, and three.js with its
-  glTF loader (`android/tools/fetch-vendor.sh`). `?cast3d=0` leaves the 3D out; a test page loads it only with
+  The app carries the code and three.js with its glTF loader (`android/tools/fetch-vendor.sh`); the seven
+  speakers' models and the four ships (about 49 MB) download once, the first time the scene loads, and stay
+  ([resources.md](../resources.md)). `?cast3d=0` leaves the 3D out; a test page loads it only with
   `?cast3d=1`.
 - **The dot portraits' mouths** sit where each face's lips are (`MOUTHS` in `cast-dots.js`, read off the
   portraits blown up on a grid; Phex: "the 2D dot portraits mouthes are completely off" when one box served

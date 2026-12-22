@@ -12,6 +12,8 @@
 // The loops go round inside their file (TRACKS secs, LEAD), because an mp3 has a little silence at both ends;
 // media/music/cut.py writes the files and prints secs.
 
+import { keepFetch } from '../res/keep.js';
+
 export const LEAD = 0.25; // seconds of the loop's end that come before its start in the file
 export const TRACKS = Object.freeze({
   chill: Object.freeze({ file: 'chill.mp3', secs: 56.470726 }),
@@ -34,7 +36,7 @@ export function createMusic({ base = '../', allowed = true, store = (() => { try
 
   function load(track) {
     const had = kept.get(track); kept.delete(track);
-    const p = had ?? fetch(`${base}media/music/${TRACKS[track].file}`).then((r) => { if (!r.ok) throw new Error(`${TRACKS[track].file}: ${r.status}`); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b));
+    const p = had ?? keepFetch(`${base}media/music/${TRACKS[track].file}`).then((r) => { if (!r.ok) throw new Error(`${TRACKS[track].file}: ${r.status}`); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b));
     kept.set(track, p);
     for (const k of kept.keys()) { if (kept.size <= MUSIC.keep) break; kept.delete(k); }
     return p;

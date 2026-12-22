@@ -6,6 +6,10 @@
          updated and a tap opens it: that note needs this on Android 13+. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- The big files of an update come by themselves only where that costs
+         nothing (ResFiles.tidy: is this network metered?). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <application>
         <!-- Merged into every app built on the shell: after an update the app
              started (SelfUpdate.run), it opens again. Pointella's own update

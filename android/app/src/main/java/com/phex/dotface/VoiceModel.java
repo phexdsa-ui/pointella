@@ -30,7 +30,7 @@ final class VoiceModel implements VoiceSplitter.Model, AutoCloseable {
 
     VoiceModel(Context context) throws IOException, OrtException {
         byte[] bytes;
-        try (InputStream in = context.getAssets().open(ASSET)) {
+        try (InputStream in = WebAssets.open(context, ASSET)) { // not in the APK: downloads once (ResFiles.java)
             ByteArrayOutputStream all = new ByteArrayOutputStream(1 << 25);
             byte[] buf = new byte[1 << 16];
             for (int n; (n = in.read(buf)) > 0; ) all.write(buf, 0, n);
@@ -42,14 +42,13 @@ final class VoiceModel implements VoiceSplitter.Model, AutoCloseable {
         session = env.createSession(bytes, options);
     }
 
-    /** True if the app carries the model (builds without it still work, without the AI split). */
+    /** True if this build has the model, in the APK or to download once (builds without it still work, without the AI split). */
     static boolean bundled(Context context) {
-        try (InputStream in = context.getAssets().open(ASSET)) {
-            return in.read() >= 0;
-        } catch (IOException e) {
-            return false;
-        }
+        return WebAssets.has(context, ASSET);
     }
+
+    /** True if it is on the phone already (else making one downloads it first). */
+    static boolean here(Context context) { return WebAssets.here(context, ASSET); }
 
     @Override public void run(float[] in, float[] out) {
         try (OnnxTensor x = OnnxTensor.createTensor(env, FloatBuffer.wrap(in), shape);
