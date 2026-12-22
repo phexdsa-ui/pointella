@@ -152,8 +152,8 @@ try {
   { const odd = ids.filter((id) => !['gravity', 'terran', 'alien', 'dice', 'rim', 'flagship'].includes(SHIPS[id].set)); check('every ship belongs to a fleet, named under it in the tour (gravity, terran, alien, dice, rim, flagship)', !odd.length, odd.join(' ')); }
   { // the flagships: every one the game has, by its name, its key with its own icon
     const F = ids.filter((id) => SHIPS[id].flag);
-    for (const look of ['terran', 'alien', 'dice']) { const L = F.filter((id) => SHIPS[id].look === look); check(`every flagship of the game has a ${look} ship, with its name`, L.map((id) => SHIPS[id].flag).join() === FLAG_IDS.join() && L.every((id) => SHIPS[id].title.endsWith(FLAGS[SHIPS[id].flag].name) && SHIPS[id].set === 'flagship'), L.join()); }
-    check('Phex\'s first three ships are a faction of their own', ids.filter((id) => SHIPS[id].set === 'gravity').join() === 'frigate,destroyer,cruiser');
+    for (const look of ['terran', 'alien', 'dice', 'gravity']) { const L = F.filter((id) => SHIPS[id].look === look); check(`every flagship of the game has a ${look} ship, with its name`, L.map((id) => SHIPS[id].flag).join() === FLAG_IDS.join() && L.every((id) => SHIPS[id].title.endsWith(FLAGS[SHIPS[id].flag].name) && SHIPS[id].set === 'flagship'), L.join()); }
+    check('Gravity is a whole faction: Phex\'s first three ships, a mothership and a dart', ids.filter((id) => SHIPS[id].set === 'gravity').join() === 'frigate,destroyer,cruiser,gravity-mothership,gravity-dart');
     const wrong = F.filter((id) => !d().querySelector(`#fleet [data-ship="${id}"] [data-icon="${SHIPS[id].flag}"]`)); check('... and its key shows its own icon', !wrong.length, wrong.join()); }
   const errors = frameErrors(frame);
   check('no errors in the page', errors.length === 0, errors.join(' | '));

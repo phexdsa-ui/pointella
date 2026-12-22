@@ -423,7 +423,8 @@ tool first, tried on Nova and Bärchen. `games/face.html` (a card on the start p
   the painted line: her lids now shut over nearly all of the whites, no slit beside the open mouth), a smaller smile in joy (0.75);
   Bärchen's brows higher (0.74), his lips shaping at 0.6 ("oo" pulled his cheeks in).
 - Nova's fear is Phex's own, set in the tool (Phex: "the fear expression is in general a bit harsh. think the applied one fits better"):
-  strength 0.42, smile -1, jaw 0.86, eyes wide 1, lips pressed 1.
+  strength 0.42, smile -1, jaw 0.86, eyes wide 1, lips pressed 1. The other eight have the same (Phex picked "Yes, all eight"
+  from pictures of both); a new textured character starts with it too.
 - Tests: `tests/test-face-tool.html`.
 
 ### Resource tests

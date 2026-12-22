@@ -9,6 +9,9 @@ export default {
     depth: 0.75,
     eyes: [[0.235, 0.506, 0.42, 0.543, 0.594, 0.5]],
   },
+  moods: {
+    fear: {strength: 0.42, smile: -1, jawOpen: 0.86, eyeWide: 1, lipPress: 1},
+  },
   talk: {
     lips: 0.6,
   },
