@@ -467,7 +467,8 @@ test('over a real WebSocket, with the page and /health beside it', async () => {
     assert.equal((await get('/')).headers.get('location'), '/games/lms.html?online');
     assert.equal((await get('/games/lms.html')).status, 200);
     assert.equal((await get('/games/lms/rules.js')).headers.get('content-type'), 'text/javascript');
-    for (const p of ['/server/package.json', '/.git/config', '/games/..%2f.git/config', '/CLAUDE.md', '/games/']) assert.equal((await get(p)).status, 404, p);
+    for (const [p, type] of [['/media/fonts/Fredoka.ttf', 'font/ttf'], ['/media/music/chill.mp3', 'audio/mpeg']]) { const r = await get(p); assert.equal(r.status, 200, p); assert.equal(r.headers.get('content-type'), type); await r.arrayBuffer(); }
+    for (const p of ['/media/demo/lms-plans.mp4', '/server/package.json', '/.git/config', '/games/..%2f.git/config', '/CLAUDE.md', '/games/']) assert.equal((await get(p)).status, 404, p);
     const open = (origin) => new Promise((resolve) => { const ws = new WebSocket(`ws://${base}/lms`, { origin }); ws.once('error', () => resolve(null)); ws.once('open', () => resolve(ws)); });
     assert.equal(await open('https://evil.example'), null);
     const ws = await open(`http://${base}`);

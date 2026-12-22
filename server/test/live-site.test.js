@@ -30,6 +30,12 @@ test('the live game is complete under /lms/, and main\'s page sends players ther
     walk(join(site, 'lms/games/lms.html'));
     assert.deepEqual(missing, []);
     assert.ok(seen.size > 12, `${seen.size} files`);
+    // its letters and its music: the fonts the style sheet names, the tracks the player knows
+    const css = readFileSync(join(site, 'lms/ui/brand.css'), 'utf8');
+    const fonts = [...css.matchAll(/url\('\.\.\/(media\/fonts\/[^']+)'\)/g)].map(([, f]) => f);
+    const tracks = [...readFileSync(join(site, 'lms/src/audio/music.js'), 'utf8').matchAll(/file: '([^']+)'/g)].map(([, f]) => `media/music/${f}`);
+    assert.ok(fonts.length >= 2 && tracks.length >= 3, `${fonts.length} fonts, ${tracks.length} tracks`);
+    assert.deepEqual([...fonts, ...tracks].filter((f) => !existsSync(join(site, 'lms', f))), []);
     assert.match(readFileSync(join(site, 'lms/index.html'), 'utf8'), /location\.replace\('games\/lms\.html'/);
     assert.ok(!existsSync(join(site, 'lms/server')), 'only the game');
     // who is sent on
