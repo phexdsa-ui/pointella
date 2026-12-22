@@ -33,7 +33,9 @@ try {
   frame.src = `../games/rigged.html?who=${ids[0]}&move=idle&look=dots`; // every character in dots first; the textured ones after
   check(`${RIGGED[ids[0]].title} loads first`, await until(() => s()?.who === ids[0], 90000));
   check('a pill for every character in the list', [...d().querySelectorAll('#cast button')].map((b) => b.dataset.who).join('|') === ids.join('|'));
-  check('the moves are pills at the bottom: Idle, Look around, Swing', [...d().querySelectorAll('#bar [data-move]')].map((b) => b.textContent).join('|') === 'Idle|Look around|Swing');
+  check('the moves are pills at the bottom: Idle, Look around, Swing', [...d().querySelectorAll('#moves [data-move]')].map((b) => b.textContent).join('|') === 'Idle|Look around|Swing');
+
+  check('and the shared moves under them: Walk, Punch, Kick, Block, Get hit, Fall', [...d().querySelectorAll('#fights [data-move]')].map((b) => b.textContent).join('|') === 'Walk|Punch|Kick|Block|Get hit|Fall');
 
   for (const id of ids) {
     const R = RIGGED[id];
@@ -68,6 +70,19 @@ try {
     await tap(d().querySelector('#bar [data-move="swing"]'));
     a = snap(); await wait(900); b = snap();
     check('tap Swing: an arm comes up, the feet stay', most(a, b, all) > 0.5 && middle(a, b, feet) < 0.02, `${most(a, b, all).toFixed(2)} ${middle(a, b, feet).toFixed(4)}`);
+    const punch = d().querySelector('#fights [data-move="punch"]');
+    if (R.stiff) check('the shared moves are off: its hands are full (stiff in rigged.js)', [...d().querySelectorAll('#fights button')].every((b) => b.disabled));
+    else {
+      await tap(punch);
+      check('tap Punch: it is lit, Swing is not', punch.classList.contains('on') && !d().querySelector('#bar [data-move="swing"]').classList.contains('on'));
+      let far = 0; a = snap(); const end = performance.now() + 2800; while (performance.now() < end && far < 1.5) { await wait(60); far = Math.max(far, most(a, snap(), all)); }
+      check('Punch: a fist goes out', far > 1.5, far.toFixed(2));
+      await tap(d().querySelector('#fights [data-move="fall"]'));
+      let top = Infinity; await until(() => { const p = snap(); top = -Infinity; for (let i = 1; i < p.length; i += 3) top = Math.max(top, p[i]); return top < lo + h * 0.5; }, 6000);
+      check('Fall: it lies on the ground', top < lo + h * 0.5, top.toFixed(2));
+      await tap(d().querySelector('#bar [data-move="idle"]')); await wait(200);
+      check('back to Idle: it stands where it stood', middle(rest, snap(), all) < 0.15, middle(rest, snap(), all).toFixed(3));
+    }
     const yaw0 = s().view.yaw;
     await drag(d().getElementById('gl'), { x: 120, y: 320 }, { x: 260, y: 320 });
     check('a drag turns the camera round it', Math.abs(s().view.yaw - yaw0) > 0.5, (s().view.yaw - yaw0).toFixed(2));

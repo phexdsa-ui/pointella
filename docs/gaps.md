@@ -6,9 +6,13 @@ in the pull request that closes it.
 
 ## Waiting on Phex
 
+- Shared moves and the staged fight ([characters.md](characters.md), "A staged fight"): confirm the
+  choices marked there (who fights, who wins, sizes, lines). Not yet tried on a phone (frame time
+  with two textured characters, the sound of the blows). Ivan is left out until his arms are
+  mended; Bärchen's third arm rides along stiffly (it has no bones of its own); no cries of pain.
 - Promo played live ([promo.md](promo.md)): confirm the shots, lengths, captions and cards;
   not yet tried on a phone (all shots were checked headless on a software GPU, slowly). The
-  parade clip waits for the new ships and characters; music is next. The short cut's talking close-ups show
+  parade clip is rendered (43 s, 17.3 MB, branch `claude/parade-clip`); music is next. The short cut's talking close-ups show
   the talking frame as it is (mouth fix PR 350, the white ground behind the textured model
   fixed in the PR after it).
 - Last Man Standing structure levels ([lms/levels.md](lms/levels.md)): confirm the
@@ -120,8 +124,9 @@ in the pull request that closes it.
 - Rugged and Fierce faces: confirm the choices in [faces.md](faces.md#rugged-and-fierce)
   (names, icons, how far each goes, the look held on top); not yet seen on a phone.
 - `test-playfield-games`: the pool swirl check is flaky.
-- GitHub Pages deploy: now and then fails with "No artifacts named github-pages"; a fresh
-  run of the Pages workflow (`workflow_dispatch` of `pages.yml`) fixes it.
+- GitHub Pages deploy: now and then failed with "No artifacts named github-pages": the deploy looked for the
+  upload before GitHub listed it. It waits 20 s since 2026-12-21; if it still happens, a fresh run of the
+  Pages workflow (`workflow_dispatch` of `pages.yml`) fixes it.
 - Failing on main 2026-12-18 with `tests/run-all.mjs` (headless Chromium), also
   when run alone: `test-dice` "any number of dice may go aside" and "rolling
   the rest keeps the aside dice"; `test-dice-readers` "Dice draft: tapped dice

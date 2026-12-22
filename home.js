@@ -14,7 +14,8 @@
 //   and looping, a tap opens it with sound controls (wide: true: a landscape clip,
 //   the whole row). kind 'image' shows a picture whole (image: the full one, a
 //   tap opens it; card: a smaller copy). tag: the small word over the title.
-//   file may carry ?game=<id> (a dice table preset).
+//   file may carry ?game=<id> (a dice table preset). tour: the page's Play all,
+//   as a key on its tile (resources).
 // NEWS: recent changes, newest first. Add new entries at the TOP. The first
 //   NEWS_SHOWN are cards with a picture, the rest a list behind "Older news".
 //   date: 'YYYY-MM-DD', text: one line, title: a few words (for a card), pic: its
@@ -30,12 +31,12 @@ export const FEATURED = [
   {
     section: 'resources', kind: 'page', title: 'Characters',
     about: 'The cast as whole 3D models on a skeleton, textured or in dots: idle, look around, swing, talk.',
-    file: 'games/rigged.html', card: 'thumbs/cast.jpg',
+    file: 'games/rigged.html', card: 'thumbs/cast.jpg', tour: 'games/rigged.html?tour=1',
   },
   {
     section: 'resources', kind: 'page', title: 'Ships',
     about: 'Three fleets, Terran, alien and dice, in team colours. Turn them, or let two fight.',
-    file: 'games/ships.html', card: 'thumbs/fleets.jpg',
+    file: 'games/ships.html', card: 'thumbs/fleets.jpg', tour: 'games/ships.html?tour=1',
   },
   {
     section: 'resources', kind: 'page', title: 'Faces that talk',
@@ -46,6 +47,11 @@ export const FEATURED = [
     section: 'resources', kind: 'page', title: 'Story scene',
     about: 'Two people talk, ships fly past behind, a boss wakes up. Best with the phone on its side.',
     file: 'games/scene.html', card: 'thumbs/vault.jpg',
+  },
+  {
+    section: 'resources', kind: 'page', title: 'Staged fight',
+    about: 'Two characters walk up, talk and fight, with the moves they all share. Pick who.',
+    file: 'games/fight.html', card: 'thumbs/fight.jpg',
   },
   {
     section: 'resources', kind: 'page', title: 'Characters in dots',
@@ -154,6 +160,7 @@ export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-22', title: 'Spike against Bärchen', pic: 'thumbs/fight.jpg', text: 'The characters share moves now: walk, punch, kick, block, get hit, fall. See them on the Characters page, or watch two of them fight.', page: 'games/fight.html' },
   { date: '2026-12-21', text: 'A new character: Delinda Sheridan, textured, with a face that talks.', page: 'games/rigged.html?who=delinda' },
   { date: '2026-12-21', title: 'A tidier Pointella', pic: 'thumbs/tidier.jpg', text: 'Resources first, news as cards, and game tabs with icons. In the ships and characters pages no button lies on another any more.', page: 'games/ships.html?ship=alien-dart' },
   { date: '2026-12-21', title: 'An opening for the chill galaxy', pic: 'thumbs/opening.jpg', text: 'The first time you go chill, the cast shows you the galaxy, your home system and the pirates, in live 3D.', page: 'games/lms.html?chill' },

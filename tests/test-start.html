@@ -66,10 +66,13 @@ const picturesLoad = async (cards) => {
 const nameOf = (c) => c.querySelector('b').textContent;
 
 section('resources');
-const res = [...doc.querySelectorAll('#resourceCards a.card')];
-check('Characters and Ships lead, then the talking faces, the scene, the dots and the promo', res.map((c) => c.dataset.open).join()
-  === 'games/rigged.html,games/ships.html,games/talk.html?view=textured,games/scene.html,games/characters.html,games/promo.html', res.map((c) => c.dataset.open).join());
+const res = [...doc.querySelectorAll('#resourceCards a:not(.pt-key)')];
+check('Characters and Ships lead, then the talking faces, the scene, the staged fight, the dots and the promo', res.map((c) => c.dataset.open).join()
+  === 'games/rigged.html,games/ships.html,games/talk.html?view=textured,games/scene.html,games/fight.html,games/characters.html,games/promo.html', res.map((c) => c.dataset.open).join());
 { const none = await picturesLoad(res); check('each with its picture', !none, none); }
+const tours = [...doc.querySelectorAll('#resourceCards .pt-key')];
+check('Characters and Ships each have a Play all key for their tour (Phex: "link the playall ones there"), beside the link, not in it', tours.map((k) => `${k.getAttribute('aria-label')} ${k.dataset.open} ${k.textContent}`).join()
+  === 'Play all: Characters games/rigged.html?tour=1 Play all,Play all: Ships games/ships.html?tour=1 Play all' && tours.every((k) => shown(k) && !k.parentElement.closest('a')), tours.map((k) => k.outerHTML).join());
 
 section('news');
 const newsCards = [...doc.querySelectorAll('#newsCards .card')], older = [...doc.querySelectorAll('#news li')];
@@ -193,7 +196,11 @@ const towerFrame = await until(() => doc.getElementById('page')?.dataset.file ==
 check('a tap on Tower opens that table inside the start page, named Pointella Tower', !!towerFrame && doc.getElementById('pageTitle').textContent === 'Pointella Tower',
   doc.getElementById('pageTitle').textContent);
 // Not ✕: it steps back in history, and in a test frame that can leave the test page itself.
-win.location.replace('#top');
+win.location.hash = 'top';
+await until(() => !doc.getElementById('page'), 3000);
+await tap(tours[1], { win });
+check('a tap on Ships\' Play all opens its tour inside the start page', !!await until(() => doc.getElementById('page')?.dataset.file === 'games/ships.html?tour=1', 3000), win.location.hash);
+win.location.hash = 'top';
 await until(() => !doc.getElementById('page'), 3000);
 Object.defineProperty(win.HTMLIFrameElement.prototype, 'src', srcProp);
 

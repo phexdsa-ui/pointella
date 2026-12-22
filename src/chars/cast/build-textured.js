@@ -14,7 +14,7 @@
 //     update(): after poseBones, moves the highlights
 import * as THREE from 'three';
 import { loadGlb, edgeLines } from '../sample.js';
-import { bindToSkin, restOf, skinDots } from '../skin.js';
+import { bindToSkin, restOf, skinDots, tidySkin } from '../skin.js';
 import { RIGGED, filesOf } from './rigged.js';
 import { meshWeights } from './build-rigged.js';
 import { faceOf, rigMesh, smoothShade, splitFace } from '../face-rig.js';
@@ -71,7 +71,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   const [tex, rigged, lines, F] = await Promise.all(files);
   // the rigged model sets the frame; the textured one (exported from the website, maybe
   // turned another way) gets the quarter turn that lays it best onto the rigged one
-  const RG = place(rigged); let mesh = null; rigged.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
+  const RG = place(rigged); let mesh = null; rigged.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; }); const tidied = tidySkin(mesh);
   const G = place(tex); turnOnto(G, tex, RG, mesh);
   // the face's nose (face.json) is in the high model's frame, where build-rigged.js works: the high
   // model x10, centred on its box (as the generator exports it). The textured model is the high one
@@ -126,7 +126,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   hg.setAttribute('position', new THREE.BufferAttribute(hpos, 3).setUsage(THREE.DynamicDrawUsage)); hg.setAttribute('aCol', new THREE.Float32BufferAttribute(E.col, 3));
   const highlights = new THREE.Points(hg, material); highlights.frustumCulled = false; scene.add(highlights);
   return {
-    R, mesh, rest: restOf(mesh.skeleton.bones), mid: (box.min.y + box.max.y) / 2, h, nose, frame: fitM.elements[0], model, highlights, bound, count, textured: !!src.material?.map, face, jawVerts,
+    R, mesh, rest: restOf(mesh.skeleton.bones), mid: (box.min.y + box.max.y) / 2, h, nose, frame: fitM.elements[0], model, highlights, bound, count, textured: !!src.material?.map, tidied, face, jawVerts,
     update() { skinDots(mesh, bound, hpos, hdir); hg.attributes.position.needsUpdate = true; },
     dispose() { scene.remove(RG); scene.remove(highlights); geo.dispose(); faceMesh?.mesh.geometry.dispose(); hg.dispose(); },
   };

@@ -15,6 +15,8 @@
 //   muzzle  an animal's face: a dark nose at the front of a longer muzzle (the resource checks allow for it)
 //   draftFace its face is not ready to talk (a first guess, or a muzzle the face rig does not fit yet): not in the
 //           talking frame (games/talk.html) until they are measured on it
+//   stiff   its hands hold things and its cape hangs on its arms: it does not fight (games/fight.html), and
+//           the page's fight moves are left out for it (Phex: "Ivan has the arm problem")
 export const RIGGED = {
   'green-man': { title: 'Jade', shape: 'green-man-high.glb', rigged: 'green-man.glb', lines: null, angle: 0.45, minLen: 0.6, tint: ['40,200,140', '60,120,230'] },
   mechanic: { title: 'Nova', texture: 'mechanic-tex.glb', texFace: { seamLine: [[-0.142, -0.1], [-0.08, -0.097], [0, -0.093], [0.08, -0.093], [0.142, -0.086]], chin: -0.3, eye: 0.27, brow: 0.38, eyes: [[0.1, 0.248, 0.28, 0.285, 0.302, 0.238]] }, shape: 'mechanic-high.glb', rigged: 'mechanic.glb', lines: 'mechanic-low.glb', angle: 1.0, minLen: 2, tint: ['60,110,230', '160,80,220'] },
@@ -25,7 +27,7 @@ export const RIGGED = {
   'femme-fatale': { title: 'Vesper', texture: 'femme-fatale-tex.glb', texFace: { seamLine: [[-0.155, -0.105], [-0.11, -0.122], [-0.06, -0.117], [0, -0.12], [0.06, -0.112], [0.11, -0.113], [0.135, -0.118]], chin: -0.34, eye: 0.28, brow: 0.39, eyes: [[0.11, 0.245, 0.285, 0.29, 0.312, 0.258]] }, shape: 'femme-fatale-high.glb', rigged: 'femme-fatale.glb', lines: 'femme-fatale-low.glb', angle: 1.0, minLen: 2, tint: ['190,40,60', '200,150,60'] },
   'polar-bear': { title: 'Bärchen', muzzle: true, texture: 'polar-bear-tex.glb', texFace: { seamLine: [[-0.25, -0.222], [-0.16, -0.234], [-0.08, -0.224], [0, -0.208], [0.08, -0.222], [0.16, -0.234], [0.25, -0.22]], chin: -0.44, eye: 0.54, brow: 0.65, chinFade: 0, depth: 0.75, eyes: [[0.235, 0.506, 0.42, 0.543, 0.594, 0.5]] }, shape: 'polar-bear-high.glb', rigged: 'polar-bear.glb', lines: 'polar-bear-low.glb', angle: 1.0, minLen: 2, tint: ['120,200,230', '40,170,170'] },
   delinda: { title: 'Delinda', texture: 'delinda-tex.glb', texFace: { seam: -0.123, corner: 0.15, chin: -0.34, eye: 0.265, brow: 0.38, cx: 0, chinFade: 0, jawWidth: 0.26 }, shape: 'delinda-high.glb', rigged: 'delinda.glb', lines: 'delinda-low.glb', angle: 1.0, minLen: 2, tint: ['40,150,150', '200,160,70'] },
-  warrior: { title: 'Ivan', texture: 'warrior-tex.glb', texFace: { seamLine: [[-0.14, -0.066], [-0.06, -0.062], [0.02, -0.06], [0.08, -0.047], [0.15, -0.036]], chin: -0.27, eye: 0.31, brow: 0.36, eyes: [[-0.075, 0.305, -0.275, 0.293, 0.321, 0.272], [0.05, 0.315, 0.235, 0.35, 0.355, 0.304]] }, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'] },
+  warrior: { title: 'Ivan', stiff: true, texture: 'warrior-tex.glb', texFace: { seamLine: [[-0.14, -0.066], [-0.06, -0.062], [0.02, -0.06], [0.08, -0.047], [0.15, -0.036]], chin: -0.27, eye: 0.31, brow: 0.36, eyes: [[-0.075, 0.305, -0.275, 0.293, 0.321, 0.272], [0.05, 0.315, 0.235, 0.35, 0.355, 0.304]] }, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'] },
 };
 
 // Where a character's files are, from a page at depth `base` ('../' from games/ or tests/).

@@ -64,7 +64,9 @@
   @media (min-width: 700px) { .tiles { grid-template-columns: repeat(3, 1fr); gap: 14px; } }
   .card { display: flex; flex-direction: column; border: 1px solid var(--rim); border-radius: var(--radius-md); overflow: hidden;
           background: var(--night-700); color: var(--fg); text-decoration: none; min-width: 0; }
-  a.card:hover, a.card:focus-visible { border-color: var(--dot); box-shadow: var(--glow-dot); }
+  .card > .open { flex: 1; color: inherit; text-decoration: none; }
+  .card > .pt-key { margin: 0 11px 11px; }
+  a.card:hover, a.card:focus-visible, .card:has(> .open:hover), .card:has(> .open:focus-visible) { border-color: var(--dot); box-shadow: var(--glow-dot); }
   .card img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--night-900); }
   .card .txt { padding: 9px 11px 11px; display: flex; flex-direction: column; gap: 3px; }
   .card b { font: 600 16px/1.2 var(--font-text); }
@@ -361,7 +363,8 @@ function el(tag, cls, text) {
 }
 
 // A small card: a picture, a name, a line (resources, news, the face's pages).
-function tile({ file, href, pic, title, about, date }) {
+// With a tour, its Play all is a key under the words, beside the link, never in it.
+function tile({ file, href, pic, title, about, date, tour }) {
   const a = el(file || href ? 'a' : 'div', 'card');
   if (file) pageLink(a, file); else if (href) { a.href = href; a.target = '_blank'; }
   if (pic) {
@@ -378,7 +381,12 @@ function tile({ file, href, pic, title, about, date }) {
   txt.append(el('b', '', title));
   if (about) txt.append(el('span', 'about', about));
   a.append(txt);
-  return a;
+  if (!tour) return a;
+  const card = el('div', 'card'), key = linkKey('Play all', 'tour', tour, { file: tour });
+  a.className = 'open';
+  key.setAttribute('aria-label', `Play all: ${title}`);
+  card.append(a, key);
+  return card;
 }
 const dayOf = (date) => new Date(`${date}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
@@ -444,7 +452,7 @@ function feature(f) {
 }
 
 for (const f of FEATURED) {
-  if (f.section === 'resources') $('resourceCards').append(tile({ file: f.file, pic: f.card, title: f.title, about: f.about }));
+  if (f.section === 'resources') $('resourceCards').append(tile({ file: f.file, pic: f.card, title: f.title, about: f.about, tour: f.tour }));
   else $({ games: 'gameCards', watch: 'watchCards', face: 'faceCards' }[f.section]).append(feature(f));
 }
 

@@ -254,6 +254,52 @@ three.js on its own canvas); the Textured pill switches to the dots and back,
   compressed (`<name>-tex.glb`, 5.5 and 4.2 MB). No face lines in the textured
   look (the texture has the face), the highlights only below the head.
 
+### Shared moves
+
+Phex: "how hard would it be making some universal applyable moves and make some characters
+fight each other?" A move is made once and plays on every rigged character. `src/chars/moves/`:
+
+| File | What |
+| --- | --- |
+| `clips.js` | the moves (made, never edited): idle, walk, guard, jab, cross, hook, kick, block, hitHead, hitBody, fly, fall, getUp |
+| `bake.mjs` | makes `clips.js` from free motion clips (sources at its top; credits in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)) |
+| `bones.js` | the 22 bones a move turns, the same names in every model |
+| `play.js` | `createTrack` (moves one after the other, blended), `createActor` (puts a pose on one character), `SHOWS` (the keys of the page) |
+
+- A clip keeps how far each bone is turned from one common pose (arms straight out to the
+  sides), and the hips in leg lengths. `createActor` measures how a character's own rest pose
+  differs from that, so a wide body and a slim one do the same move at their own size.
+- The feet stand on the ground (the lower foot sets the height), a fallen body is lifted until
+  it lies on the ground, the fingers curl to a fist, and a hand or a foot can be brought to a
+  point (`reach`; the elbow or knee follows).
+- On the rigged characters page the keys Walk, Punch, Kick, Block, Get hit and Fall play them
+  (`?move=punch`), between Idle, Look around and Swing.
+- `stiff: true` in `rigged.js` keeps a character out of them. That is the warrior: Phex, "Ivan
+  has the arm problem". His keys are greyed.
+- `tidySkin` (`src/chars/skin.js`) mends the automatic skinning first: a pouch at the hip that
+  hung on the hand, and points tied to the skeleton's root, take the bones of the nearest other
+  point. Without it a punch pulled a long shred out of the hip.
+- A new move: a line in `bake.mjs`, bake, and an entry in `SHOWS` if it gets a key.
+
+### A staged fight
+
+`games/fight.html` (a card on the start page): two characters walk up, say a line each and fight
+for about half a minute, then it can play again. It is staged, not played: the timeline is
+`src/story/fight.js` (`makeFight(a, b)`), the ground, sparks, dust and shadows
+`src/story/arena.js`, the sound of the blows `src/story/thuds.js` (made on the spot, no files).
+
+- Any two textured characters that are not `stiff` can be picked, left and right
+  (`?a=punk-man&b=polar-bear`). Each blow is measured on the two bodies: the attacker steps in by
+  just what the fist or the boot needs to land, further when a tall one hits a short one.
+- Faces follow (moods, pain at a hit), lines are ones that have a voice already, health is a row
+  of 12 dots each. Slow plays it at about a third, Highlights and Sound switch those, a tap on Again
+  starts over. `?slow=1`, `?voice=0`, `?t=<seconds>&hold=1` (a still).
+- Choices made while building, for Phex to confirm: Spike against Bärchen as the pair (Phex:
+  "maybe use someone else than Ivan"), the left one is floored, gets up and wins with a kick; how
+  tall each one stands (`SIZES`), the order of the blows, the lines, the slow last blow.
+- Left out: a playable fighting game, cries of pain, Bärchen's third arm moving by itself.
+- Tests: `tests/test-moves.html` (every move on every character, every pair's blows, the page).
+
 ### The talking frame (faces that talk)
 
 `games/talk.html` (news on the start page, no card): one of the story
