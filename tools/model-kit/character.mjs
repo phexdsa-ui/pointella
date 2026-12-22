@@ -17,13 +17,15 @@ export const MODELS = {
     { name: 'qwen', id: 'qwen_image_edit_2511_fp8_lightning', slow: 'qwen_image_edit_2511_lightning_8bit', steps: 4, guidance: 1, about: 'Qwen Image Edit Lightning, quick (the usual one)' },
     { name: 'qwen-best', id: 'qwen_image_edit_2511_fp8', steps: 20, guidance: 4, about: 'Qwen Image Edit, all its steps: slower, finer' },
     { name: 'krea', id: 'krea2_identity_edit_v2', steps: 8, guidance: 1, about: 'Krea 2 Identity Edit: made to keep a person while the pose changes' },
-    { name: 'flux', id: 'flux3_image_klein_sd_int8_convrot', steps: 16, guidance: 1, about: 'FLUX 3 Klein' }],
+    { name: 'flux', id: 'flux3_image_klein_sd_int8_convrot', steps: 16, guidance: 1, about: 'FLUX 3 Klein' },
+    { name: 'db-krea', id: 'dark_beast_krea2_fp8', steps: 16, guidance: 1, about: 'Dark Beast KREA 2' }],
   words: [
     { name: 'zimage', id: 'z_image_turbo_bf16', steps: 8, guidance: 1, about: 'Z-Image Turbo, quick (the usual one)' },
     { name: 'zimage-best', id: 'z_image_bf16', steps: 25, guidance: 4, about: 'Z-Image, all its steps: slower, finer' },
     { name: 'krea', id: 'krea2_turbo_fp8_scaled', down: true, steps: 8, guidance: 1, about: 'Krea 2 Turbo' },
     { name: 'qwen', id: 'qwen_image_2512_fp8_lightning', steps: 4, guidance: 1, about: 'Qwen Image Lightning' },
-    { name: 'flux', id: 'flux3_image_klein_sd_int8_convrot', steps: 16, guidance: 1, about: 'FLUX 3 Klein' }] };
+    { name: 'flux', id: 'flux3_image_klein_sd_int8_convrot', steps: 16, guidance: 1, about: 'FLUX 3 Klein' },
+    { name: 'db-krea', id: 'dark_beast_krea2_fp8', steps: 16, guidance: 1, about: 'Dark Beast KREA 2' }] };
 /** The quality settings as named sets, one name for the whole way from picture to model (`--pipeline`, here and in sogni.mjs).
  *  Another purpose is another entry. `picture`: which picture models it starts with; `model`: Pixal3D's settings, at most
  *  700 000 triangles and 4096 / 2048 / 1024 (colour, normals, shadows in the folds). */
@@ -206,7 +208,7 @@ async function main() {
     const start = () => {
       let project, gone = false;
       const run = async () => {
-        project = await c.projects.create({ type: 'image', tokenType: 'spark', billingMode: 'subscription', ...question(net) });
+        project = await c.projects.create({ type: 'image', tokenType: 'spark', disableNSFWFilter: true, billingMode: 'subscription', ...question(net) });
         if (gone) { project.cancel().catch(() => {}); throw new Error('not needed any more'); }
         const [url] = (await Promise.race([project.waitForCompletion(), dropped])).filter(Boolean);
         if (!url) throw new Error('nothing came back (Sogni\'s content filter may have held it back)');
