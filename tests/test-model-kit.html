@@ -62,6 +62,8 @@ try {
     check('2 picks the second, 3 of 2 and nothing ask again', readChoice(' 2 ', 2).pick === 1 && !Object.keys(readChoice('3', 2)).length && !Object.keys(readChoice('', 2)).length);
     check('r makes new ones, words change them, q stops', readChoice('r', 2).again && readChoice('longer hair', 2).change === 'longer hair' && readChoice('q', 2).stop);
     check('a refused key is not tried again on the slow network', !explain({ code: 4021, message: 'Api key not registered' }).slow && !explain({ code: 4028 }).slow && explain({ message: 'daily limit' }).slow);
+    { const f = explain({ message: "You've used up your plan's daily fair-use capacity. Keep Fast rendering with Premium Spark." }); check('the fast share used up: plain words, no offer to pay, on to the slow network', f.slow && /used up/.test(f.text) && !/spark/i.test(f.text), f.text); }
+    check('words give a real person, not a cartoon, unless they ask for one', /Photoreal/.test(w.positivePrompt) && !/3D/.test(w.positivePrompt) && !/Photoreal/.test(askPictures({ words: 'a cartoon captain' }).positivePrompt) && /same style as picture 1/.test(q.positivePrompt) && !/Photoreal/.test(q.positivePrompt));
     check('a name with a tag in it stays text on the model\'s page', !viewPage('<b>x', 'AAAA').includes('<b>') && viewPage('x', 'AAAA').includes('base64,AAAA')); }
   section('an engine');
   { const P = []; for (let i = 0; i < 4000; i++) { const a = rnd() * 7, r = Math.sqrt(rnd()) * 0.05; P.push(0.1 + Math.cos(a) * r, 0.02 + Math.sin(a) * r, r > 0.03 ? -0.45 : -0.4); }
