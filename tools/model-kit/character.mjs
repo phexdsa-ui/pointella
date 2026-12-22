@@ -18,9 +18,12 @@ const LIB = '@sogni-ai/sogni-client', LIB_VERSION = '5.112.0', VIEWER = 'https:/
 const NETS = { fast: { edit: 'qwen_image_edit_2511_fp8_lightning', wait: 10 }, relaxed: { edit: 'qwen_image_edit_2511_lightning_8bit', wait: 25 } }; // minutes before a job counts as stuck
 
 const FACE = 'Head straight and level. Neutral, relaxed face, eyes open looking straight ahead with clearly visible irises, lips slightly parted. Hair clear of the eyes and mouth, nothing in front of the mouth or chin.';
-const GROUND = 'Plain light grey background, soft even studio light, no cast shadows, no props, no text, sharp focus, realistic proportions, 3D character reference.';
+const GROUND = 'Plain light grey background, soft even studio light, no cast shadows, no props, no text, sharp focus.';
 const BODY = `standing in an A-pose, facing the camera directly: arms straight and held out from the body at about 45 degrees, palms facing the thighs, fingers relaxed and apart, feet shoulder-width apart. ${FACE} The whole body in frame from the hair to the soles, with margin all round. ${GROUND}`;
 const HEAD = `close-up of the head and neck only, seen exactly from the front, the whole head with all of its hair in frame, with margin all round. ${FACE} ${GROUND}`;
+
+// "3D character" made cartoon figures: words get a photo look, unless they name a look themselves; a picture keeps its own
+const LOOK = /cartoon|anime|comic|pixar|toon|chibi|styli[sz]ed|low.?poly|clay|painted|drawn|drawing|\bstyle\b|realis/i, PHOTO = ' Photorealistic studio photograph of a real person, natural skin, realistic proportions.';
 
 /** What was typed, sorted out. `error` says what is wrong with it. */
 export function readArgs(argv) {
@@ -39,8 +42,8 @@ export const isPicture = (s) => /\.(png|jpe?g|webp)$/i.test(s);
 export function askPictures({ picture, words = '', change = '', head = false, net = 'fast' }) {
   const size = head ? { width: 1024, height: 1024 } : { width: 1024, height: 1536 }, pose = head ? HEAD : BODY;
   const but = change ? ` Change only this: ${change.trim().replace(/\.$/, '')}.` : '', common = { ...size, sizePreset: 'custom', guidance: 1, numberOfMedia: 2 };
-  if (!picture) return { ...common, modelId: 'z_image_turbo_bf16', steps: 8, positivePrompt: `${words.trim().replace(/\.$/, '')}, one single person, ${pose}${but}` };
-  return { ...common, modelId: NETS[net].edit, steps: 4, contextImages: [picture], positivePrompt: `The same person as in picture 1, with exactly the same face, hair, build, clothes, gear and colours, ${pose}${but}` };
+  if (!picture) return { ...common, modelId: 'z_image_turbo_bf16', steps: 8, positivePrompt: `${words.trim().replace(/\.$/, '')}, one single person, ${pose}${LOOK.test(`${words} ${change}`) ? '' : PHOTO}${but}` };
+  return { ...common, modelId: NETS[net].edit, steps: 4, contextImages: [picture], positivePrompt: `The same person as in picture 1, with exactly the same face, hair, build, clothes, gear and colours and in the same style as picture 1, ${pose}${but}` };
 }
 /** The question to Sogni for the model. A head gets the largest texture: its face is what it is for. */
 export const askModel = (picture, head = false) => ({ modelId: 'pixal3d_int8_i23d', startingImage: picture, positivePrompt: '', numberOfMedia: 1, shapeResolution: 1536, meshTargetFaces: 300000, textureSize: head ? 4096 : 2048, normalMapSize: 1024, ambientOcclusionSize: 512 });
@@ -60,6 +63,7 @@ export function explain(e) {
   if (code === 4080) return { text: 'the subscription\'s renewal payment is still open at Sogni. Nothing was charged.', slow: false };
   if (code === 4079) return { text: 'too many jobs are running on the subscription already. Try again when they are done.', slow: false };
   if (code === 4021 || e?.status === 401 || e?.status === 403 || /api.?key|unauthori[sz]ed/i.test(m)) return { text: `Sogni did not accept the key (${m}).`, slow: false };
+  if (/fair.?use/i.test(m)) return { text: 'today\'s share of the fast network is used up.', slow: true }; // Sogni's own words offer to pay with Spark here
   return { text: m, slow: true };
 }
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -116,19 +120,19 @@ async function main() {
     const dropped = new Promise((_, no) => client.apiClient.on('disconnected', (d) => d?.code >= 4000 && no(Object.assign(new Error(d.reason), { code: d.code })))); dropped.catch(() => {}); // a refused key, one connection too many; the library mends other drops itself
     await Promise.race([client.projects.waitForModels(30000), dropped]);
     const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000), project = await client.projects.create({ type: 'image', tokenType: 'spark', billingMode: 'subscription', ...question(net) });
-    const tick = setInterval(() => process.stdout.isTTY && process.stdout.write(`\r${label}… ${secs()} s `), 1000); let late;
+    const tick = setInterval(() => process.stdout.isTTY && process.stdout.write(`\r${label}… ${secs()} s `), 1000); let late, good = false;
     if (!process.stdout.isTTY) say(`${label}…`);
     try {
       const tooLong = new Promise((_, no) => { late = setTimeout(() => { project.cancel().catch(() => {}); no(new Error(`no answer after ${NETS[net].wait} minutes, the job was stuck`)); }, NETS[net].wait * 6e4); });
       const urls = (await Promise.race([project.waitForCompletion(), tooLong, dropped])).filter(Boolean);
       if (!urls.length) throw new Error('nothing came back (Sogni\'s content filter may have held it back)');
-      return await Promise.all(urls.map(async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`the download failed (${r.status})`); return Buffer.from(await r.arrayBuffer()); }));
-    } finally { clearInterval(tick); clearTimeout(late); if (process.stdout.isTTY) process.stdout.write('\r\x1b[K'); say(`${label}: ${secs()} s`); }
+      const files = await Promise.all(urls.map(async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`the download failed (${r.status})`); return Buffer.from(await r.arrayBuffer()); })); good = true; return files;
+    } finally { clearInterval(tick); clearTimeout(late); if (process.stdout.isTTY) process.stdout.write('\r\x1b[K'); say(`${label}: ${good ? 'done' : 'failed'} after ${secs()} s`); }
   };
   const make = async (label, question) => {
     try { return await once(label, question); } catch (e) {
       const why = explain(e); leave(); if (net === 'relaxed' || !why.slow) stop(`That did not work: ${why.text}`);
-      say(`The fast network did not do it: ${why.text}\nTrying the slow one, still on the subscription. This can take 10 minutes.`); net = 'relaxed';
+      say(`The fast network did not do it: ${why.text}\nTrying the slow one, still on the subscription. Each step can take 5 to 10 minutes there, longer when there is a queue.`); net = 'relaxed';
       try { return await once(label, question); } catch (e2) { stop(`That did not work either: ${explain(e2).text}`); }
     }
   };
