@@ -21,7 +21,7 @@ export const MODELS = {
   words: [
     { name: 'zimage', id: 'z_image_turbo_bf16', steps: 8, guidance: 1, about: 'Z-Image Turbo, quick (the usual one)' },
     { name: 'zimage-best', id: 'z_image_bf16', steps: 25, guidance: 4, about: 'Z-Image, all its steps: slower, finer' },
-    { name: 'krea', id: 'krea2_turbo_fp8_scaled', steps: 8, guidance: 1, about: 'Krea 2 Turbo' },
+    { name: 'krea', id: 'krea2_turbo_fp8_scaled', down: true, steps: 8, guidance: 1, about: 'Krea 2 Turbo' },
     { name: 'qwen', id: 'qwen_image_2512_fp8_lightning', steps: 4, guidance: 1, about: 'Qwen Image Lightning' },
     { name: 'flux', id: 'flux3_image_klein_sd_int8_convrot', steps: 16, guidance: 1, about: 'FLUX 3 Klein' }] };
 /** A model by its name or its number in the list; nothing typed is the usual one, undefined when there is none like it. */
@@ -30,7 +30,10 @@ const listed = (list) => list.map((m, i) => `  ${i + 1}  ${m.name.padEnd(12)} ${
 
 const FACE = 'Head straight and level. Neutral, relaxed face, eyes open looking straight ahead with clearly visible irises, lips slightly parted. Hair clear of the eyes and mouth, nothing in front of the mouth or chin.';
 const GROUND = 'Plain light grey background, soft even studio light, no cast shadows, no props, no text, sharp focus.';
-const BODY = `standing in an A-pose, facing the camera directly: both arms hang down, straight and relaxed, a little away from the sides, so that there is a gap between arms and body; the hands are at the height of the hips, well below the waist, palms facing the thighs, fingers relaxed and apart; the arms are not raised and do not reach forward; feet shoulder-width apart. ${FACE} The whole body in frame from the hair to the soles, with margin all round. ${GROUND}`;
+const ARMS = 'arms straight and held out from the body at about 45 degrees, palms facing the thighs, fingers relaxed and apart,';
+// Krea from words raises the arms to the camera with that; this in turn makes Z-Image put the hands on the hips (2026-12-22)
+const ARMS_DOWN = 'both arms hang down, straight and relaxed, held a little away from the sides, with a clear gap between arms and body; the hands hang beside the thighs and touch nothing, palms facing the thighs, fingers relaxed and apart; the arms are not raised, not bent and do not reach forward;';
+const BODY = (arms) => `standing in an A-pose, facing the camera directly: ${arms} feet shoulder-width apart. ${FACE} The whole body in frame from the hair to the soles, with margin all round. ${GROUND}`;
 const HEAD = `close-up of the head and neck only, seen exactly from the front, the whole head with all of its hair in frame, with margin all round. ${FACE} ${GROUND}`;
 
 // "3D character" made cartoon figures: words get a photo look, unless they name a look themselves; a picture keeps its own
@@ -74,7 +77,7 @@ export const isPicture = (s) => /\.(png|jpe?g|webp)$/i.test(s);
 /** The question to Sogni for the pictures. `picture`: the bytes, or null for a character from words. */
 export function askPictures({ picture, words = '', change = '', head = false, net = 'fast', model = '' }) {
   const m = findModel(picture ? MODELS.picture : MODELS.words, model);
-  const size = head ? { width: 1024, height: 1024 } : { width: 1024, height: 1536 }, pose = head ? HEAD : BODY;
+  const size = head ? { width: 1024, height: 1024 } : { width: 1024, height: 1536 }, pose = head ? HEAD : BODY(m.down ? ARMS_DOWN : ARMS);
   const but = change ? ` Change only this: ${change.trim().replace(/\.$/, '')}.` : '', common = { ...size, sizePreset: 'custom', numberOfMedia: 1, modelId: (net === 'relaxed' && m.slow) || m.id, steps: m.steps, guidance: m.guidance };
   if (!picture) return { ...common, positivePrompt: `${words.trim().replace(/\.$/, '')}, one single person, ${pose}${LOOK.test(`${words} ${change}`) ? '' : PHOTO}${but}` };
   return { ...common, contextImages: [picture], positivePrompt: `The same person as in picture 1, with exactly the same face, hair, build, clothes, gear and colours and in the same style as picture 1, ${pose}${but}` };
