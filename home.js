@@ -49,6 +49,11 @@ export const FEATURED = [
     file: 'games/scene.html', card: 'thumbs/vault.jpg',
   },
   {
+    section: 'resources', kind: 'page', title: 'Staged fight',
+    about: 'Two characters walk up, talk and fight, with the moves they all share. Pick who.',
+    file: 'games/fight.html', card: 'thumbs/fight.jpg',
+  },
+  {
     section: 'resources', kind: 'page', title: 'Characters in dots',
     about: 'A heroine and a hero of glowing dots that blink, talk and take moods.',
     file: 'games/characters.html', card: 'thumbs/characters.jpg',
@@ -155,6 +160,7 @@ export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-22', title: 'Spike against Bärchen', pic: 'thumbs/fight.jpg', text: 'The characters share moves now: walk, punch, kick, block, get hit, fall. See them on the Characters page, or watch two of them fight.', page: 'games/fight.html' },
   { date: '2026-12-21', title: 'A tidier Pointella', pic: 'thumbs/tidier.jpg', text: 'Resources first, news as cards, and game tabs with icons. In the ships and characters pages no button lies on another any more.', page: 'games/ships.html?ship=alien-dart' },
   { date: '2026-12-21', title: 'An opening for the chill galaxy', pic: 'thumbs/opening.jpg', text: 'The first time you go chill, the cast shows you the galaxy, your home system and the pirates, in live 3D.', page: 'games/lms.html?chill' },
   { date: '2026-12-21', title: 'The cast has voices', pic: 'thumbs/talk.jpg', text: 'Every line is spoken in the character\'s own voice and mood, with smoother faces and mouth shapes for each sound.', page: 'games/talk.html?view=textured&talk=1' },

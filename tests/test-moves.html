@@ -1,0 +1,116 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: shared moves and the staged fight</title>
+<!--
+  The moves every rigged character shares (src/chars/moves/play.js, clips.js) on each skeleton of
+  src/chars/cast/rigged.js, with the rigged model alone (no textures, so it is quick), then who hits whom
+  in a staged fight (src/story/fight.js) for every pair, then its page (games/fight.html) with simulated
+  touches in a phone-sized frame. How it looks and how smooth it runs is for a phone.
+  It needs the network: three.js comes from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="staged fight page"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { createChecks, tap, drag, until, wait, frameErrors } from './test-touch.js';
+import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
+import { loadGlb } from '../src/chars/sample.js';
+import { restOf, tidySkin } from '../src/chars/skin.js';
+import { createActor, poseAt, clip, MOVE_NAMES, SHOWS, showPose } from '../src/chars/moves/play.js';
+import { makeFight, FIGHT } from '../src/story/fight.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__fight, d = () => frame.contentDocument;
+
+async function load(id) { // the rigged model as build-textured.js places it
+  const g = new THREE.Group(), scene = await loadGlb(filesOf(id).rigged); g.add(scene); scene.rotation.y = -Math.PI / 2; g.scale.setScalar(10); g.updateMatrixWorld(true);
+  let mesh = null; scene.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
+  return { id, mesh };
+}
+// the longest edge of the mesh near the hips, posed as it is now, against its length at rest
+function stretch(mesh, rest0) {
+  const P = mesh.geometry.attributes.position, idx = mesh.geometry.index.array, v = new THREE.Vector3(), now = [];
+  for (let i = 0; i < P.count; i++) { mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld); now.push(v.x, v.y, v.z); }
+  if (!rest0) return { now, worst: 0 };
+  const len = (a, i, k) => Math.hypot(a[i * 3] - a[k * 3], a[i * 3 + 1] - a[k * 3 + 1], a[i * 3 + 2] - a[k * 3 + 2]); let worst = 0;
+  for (let i = 0; i < idx.length; i += 3) for (let k = 0; k < 3; k++) worst = Math.max(worst, len(now, idx[i + k], idx[i + (k + 1) % 3]) - len(rest0, idx[i + k], idx[i + (k + 1) % 3]));
+  return { now, worst };
+}
+try {
+  const ids = Object.keys(RIGGED).filter((id) => !RIGGED[id].stiff), cast = {};
+  section('the clips');
+  check('the moves: idle, walk, guard, jab, cross, hook, kick, block, hits, flying back, falling, getting up', MOVE_NAMES.join() === 'idle,walk,guard,jab,cross,hook,kick,block,hitHead,hitBody,fly,fall,getUp', MOVE_NAMES.join());
+  check('a blow lands inside its clip, with a hand or a foot', ['jab', 'cross', 'hook', 'kick'].every((m) => clip(m).hit > 0 && clip(m).hit < clip(m).secs && /_(Hand|Foot)$/.test(clip(m).limb)));
+  { const a = poseAt('walk', 0), b = poseAt('walk', clip('walk').secs); check('Walk goes round: a round on it is the same pose, a stride further', a.q.every((x, i) => Math.abs(x - b.q[i]) < 0.02) && b.hip[2] - a.hip[2] > 1, (b.hip[2] - a.hip[2]).toFixed(2)); }
+  for (const id of ids) {
+    section(RIGGED[id].title);
+    const c = cast[id] = await load(id), before = stretch(c.mesh).now;
+    c.loose = tidySkin(c.mesh); c.rest = restOf(c.mesh.skeleton.bones); c.actor = createActor(c);
+    const A = c.actor, spot = (b) => A.spot(b), L = (a, b) => spot(a).distanceTo(spot(b));
+    const lens = [['L_Thigh', 'L_Calf'], ['L_Calf', 'L_Foot'], ['R_Upperarm', 'R_Forearm'], ['R_Forearm', 'R_Hand'], ['Hip', 'Head']].slice(0, 4), was = lens.map(([a, b]) => L(a, b));
+    let bad = '', sunk = 0, high = 0, torn = 0, drift = 0;
+    const sole = Math.min(spot('L_Foot').y, spot('R_Foot').y) - A.floor;
+    for (const m of MOVE_NAMES) for (let i = 0; i <= 6; i++) {
+      const p = poseAt(m, clip(m).secs * i / 6); A.apply(p, { fist: 1 });
+      if (!c.mesh.skeleton.bones.every((b) => Number.isFinite(b.quaternion.x + b.position.x))) bad = m;
+      lens.forEach(([a, b], k) => { drift = Math.max(drift, Math.abs(L(a, b) - was[k])); });
+      const low = Math.min(spot('L_Foot').y, spot('R_Foot').y) - A.floor; if (/idle|walk|guard|jab|cross|kick|block|hit/.test(m)) { high = Math.max(high, low - sole); sunk = Math.max(sunk, sole - low); }
+      if (/jab|cross|kick/.test(m)) torn = Math.max(torn, stretch(c.mesh, before).worst);
+    }
+    check('every move poses it, with no broken numbers', !bad, bad);
+    check('its bones keep their lengths', drift < 0.01, drift.toFixed(3));
+    check('standing moves keep a foot on the ground', sunk < 0.25 && high < 0.6, `${sunk.toFixed(2)} under, ${high.toFixed(2)} over`);
+    check('a punch and a kick tear nothing along (a pouch at the hip once hung on the hand)', torn < 1.9, torn.toFixed(2));
+    { // walking: the foot that stands stays where it is
+      let worst = 0, last = null; const n = 40;
+      for (let i = 0; i <= n; i++) { A.apply(poseAt('walk', clip('walk').secs * i / n)); const f = ['L_Foot', 'R_Foot'].map(spot), k = f[0].y < f[1].y ? 0 : 1; if (last && last.k === k && f[k].y - A.floor < sole * 1.15) worst = Math.max(worst, Math.abs(f[k].z - last.f[k].z)); last = { f, k }; }
+      // (on high heels the ankle rides over the toe while the foot stands: a little more)
+      check('walking, the standing foot does not slide', worst < (id === 'femme-fatale' ? 0.18 : 0.12), worst.toFixed(3));
+    }
+    A.apply(poseAt('fall', 9)); { const v = stretch(c.mesh).now; let lo = Infinity, hi = -Infinity; for (let i = 1; i < v.length; i += 3) { lo = Math.min(lo, v[i]); hi = Math.max(hi, v[i]); } check('fallen, it lies on the ground, not in it', lo > A.floor - 1 && hi < A.floor + 5, `${(lo - A.floor).toFixed(2)} to ${(hi - A.floor).toFixed(2)}`); }
+    A.home(); check('home: its rest again', stretch(c.mesh, before).worst < 0.01);
+    for (const m of Object.keys(SHOWS)) A.apply(showPose(m, 1).pose, {});
+  }
+  section('a fight, every pair');
+  for (const a of ids) for (const b of ids) {
+    if (a >= b) continue;
+    const f = makeFight(cast[a], cast[b]), blows = f.events.filter((e) => /hit|block/.test(e.kind)); let miss = 0;
+    for (const e of blows) { // the fist or the boot is at the spot where the sparks fly
+      const S = f.at(e.t), k = 1 - e.who, me = S[k], A = [cast[a], cast[b]][k].actor; A.apply(me.pose, me.extra);
+      const near = ['L_Hand', 'R_Hand', 'R_Foot'].map((x) => { const p = A.spot(x); return Math.hypot(me.x + me.dir * p.z * me.size - e.p[0], (p.y - A.floor) * me.size - e.p[1], -me.dir * p.x * me.size - e.p[2]); });
+      miss = Math.max(miss, Math.min(...near));
+    }
+    const h = f.health(f.secs), gap = Math.min(...Array.from({ length: 60 }, (_, i) => { const S = f.at(f.last * i / 60); return S[1].x - S[0].x; }).slice(10));
+    check(`${RIGGED[a].title} and ${RIGGED[b].title}: ${blows.length} blows land, one falls`, miss < 1.1 && h[0] > 0 && h[1] === 0 && Number.isFinite(gap), `misses by ${miss.toFixed(2)}, health ${h}`);
+  }
+  { const f = makeFight(cast['punk-man'], cast['polar-bear']); check('a heavy blow holds the time for a blink, the last one is slow', f.rate(f.events.find((e) => e.kind === 'hit' && e.power >= 1).t + 0.01) === FIGHT.hold[1] && f.rate(f.last) === FIGHT.slow[2] && f.rate(1) === 1); }
+
+  section('the page');
+  frame.src = '../games/fight.html?voice=0';
+  check('it loads: Spike on the left, Bärchen on the right', await until(() => s()?.fight, 120000) && s().ids.join() === 'punk-man,polar-bear', s()?.error);
+  const bars = () => [...d().querySelectorAll('#bars > div')].map((x) => x.querySelectorAll('i.on').length);
+  check('their names and full health', [...d().querySelectorAll('#bars b')].map((x) => x.textContent).join() === 'Spike,Bärchen' && await until(() => bars().join() === '12,12', 5000), bars().join());
+  check('no Ivan: his hands are full', !d().querySelector('[data-who="warrior"]') && !d().querySelector('[data-who="green-man"]'));
+  { const t0 = s().t; check('it plays by itself', await until(() => s().t > t0 + 0.4, 15000), s().t); }
+  s().seek(2.7); check('they talk before they fight, the words under them', await until(() => s().said.includes('Not one step closer.') && !d().getElementById('say').hidden, 10000), s().said.join());
+  { const e = s().fight.events.find((x) => x.kind === 'hit'); s().seek(e.t - 0.1); check('the first blow: sparks fly and a dot of health goes out', await until(() => s().hits > 0 && s().arena.live(s().t) > 10 && bars()[1] < 12, 15000), `${s().hits} ${bars()}`); }
+  const key = (id) => d().getElementById(id);
+  await tap(key('slow')); check('tap Slow: lit, slower', key('slow').classList.contains('on') && s().slow); await tap(key('slow'));
+  await tap(key('glow')); check('tap Highlights: the dots on them go', !s().glow && !s().fighters[0].highlights.visible); await tap(key('glow'));
+  await drag(key('gl'), { x: 100, y: 200 }, { x: 220, y: 200 }); check('a drag turns the view', Math.abs(s().turn) > 0.5, s().turn);
+  s().seek(s().fight.last + 1.4); check('the end: who wins', await until(() => !key('won').hidden && key('won').textContent === 'Spike wins' && bars()[1] === 0, 15000), key('won').textContent);
+  await tap(key('again')); check('tap Again: from the start, full health', await until(() => s().t < 2 && key('won').hidden && bars().join() === '12,12', 5000), s().t);
+  await tap(d().querySelector('#left [data-who="raider"]'));
+  check('tap another name on the left: that one fights', await until(() => s().fight && s().ids[0] === 'raider' && d().querySelector('#bars b').textContent === 'Rook', 90000), s().error);
+  check('nobody fights themselves: that name is off on the other side', d().querySelector('#right [data-who="raider"]').disabled && !d().querySelector('#right [data-who="punk-man"]').disabled);
+  { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+t.done();
+</script>

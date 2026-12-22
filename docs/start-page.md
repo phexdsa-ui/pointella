@@ -23,7 +23,7 @@ was one long list of featured cards, then News, Visuals and Tests.
   slim tab on the left edge (›) brings them back, ✕ closes the page, ↗ opens
   it on its own.
 - **Resources**: what the games are made from, as a grid of tiles (Characters,
-  Ships, Faces that talk, Story scene, Characters in dots, the promo played
+  Ships, Faces that talk, Story scene, Staged fight, Characters in dots, the promo played
   live). Characters and Ships have a **Play all** key that starts their tour
   (`tour` in `home.js`; Phex: "link the playall ones there"), on the projects
   site too.

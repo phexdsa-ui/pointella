@@ -41,6 +41,19 @@ models: turned into dots, with lines and a rig added. The baked dots
 
 CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 
+## Motion
+
+The shared moves (`src/chars/moves/clips.js`, docs/characters.md) are made from these motion
+clips, turned into another form.
+
+| What | Author | From | License |
+| --- | --- | --- | --- |
+| KinemIQ free game animations; motion from the Universal Animation Library (all moves but the two below) | KinemIQ, Quaternius | https://huggingface.co/datasets/Kinemiq/free-game-animations | CC0 1.0 |
+| CMU Graphics Lab Motion Capture Database, clips 135_07 (kick) and 13_17 (block) | Carnegie Mellon University | http://mocap.cs.cmu.edu, as GLB from https://huggingface.co/datasets/codepawl/cmu-mocap-glb | free to copy, modify and redistribute (https://mocap.cs.cmu.edu/faqs.php) |
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with
+funding from NSF EIA-0196217.
+
 ## In the Android app (APK)
 
 The APK build (`.github/workflows/android-overlay.yml`) also bundles, for
