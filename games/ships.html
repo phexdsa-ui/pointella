@@ -58,9 +58,9 @@ import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
 const LEN = 10; // a ship is scaled to this length (world units)
 const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
 const state = window.__ships = { team: SHIP_TEAMS.some((t) => t.id === q.get('team')) ? q.get('team') : SHIP_TEAMS[0].id, teamRGB: null, ship: null, lines: 0, textured: false, frames: 0, yaw: 0.6, steps: [], error: null, spin: true, highlights: true, battle: null, tour: false, tourShown: 0, loading: false, shownAt: 0 };
-const SET_NAMES = { terran: 'Terran fleet', alien: 'Alien fleet', dice: 'Dice fleet', rim: 'Rim fleet' };
-// The fleets as tabs, each with its icon (docs/icons.md); a ship's key shows its weapon's.
-const SETS = [['terran', 'Terran', 'ships'], ['alien', 'Alien', 'monster'], ['dice', 'Dice', 'die'], ['rim', 'Rim', 'logistics']];
+const SET_NAMES = { terran: 'Terran fleet', alien: 'Alien fleet', dice: 'Dice fleet', rim: 'Rim fleet', flagship: 'Terran flagship' };
+// The fleets as tabs, each with its icon (docs/icons.md); a ship's key shows its weapon's, a flagship's its own.
+const SETS = [['terran', 'Terran', 'ships'], ['alien', 'Alien', 'monster'], ['dice', 'Dice', 'die'], ['rim', 'Rim', 'logistics'], ['flagship', 'Flags', 'guard']];
 const WEAPON_ICON = { darts: 'dart', lance: 'lance', ward: 'ward' };
 const TOUR_SECS = +(q.get('tourSecs') || 8); // how long each ship turns in Play all (a choice)
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -105,7 +105,7 @@ async function show(id) {
   const S = SHIPS[id], mine = ++asked;
   state.wanted = id;
   setFleet(S.set); // its tab, its key lit at once
-  $('credit').textContent = S.set === 'rim' ? 'Made with Sogni · drag to turn' : 'Made from Phex\'s pictures with Tripo · drag to turn';
+  $('credit').textContent = ['rim', 'flagship'].includes(S.set) ? 'Made with Sogni · drag to turn' : 'Made from Phex\'s pictures with Tripo · drag to turn';
   for (const btn of $('fleet').children) lit(btn, btn.dataset.ship === id);
   toKey($('fleet').querySelector('.on'));
   state.loading = true; $('load').hidden = false; $('msg').classList.remove('bad');
@@ -172,7 +172,7 @@ for (const [set, word, icon] of SETS) {
     setTour(false); show(Object.keys(SHIPS).find((id) => SHIPS[id].set === set));
   } }));
 }
-for (const [id, S] of Object.entries(SHIPS)) $('fleet').append(viewKey(S.title, WEAPON_ICON[S.weapon], { data: { ship: id }, onclick: () => { setTour(false); show(id); } }));
+for (const [id, S] of Object.entries(SHIPS)) $('fleet').append(viewKey(S.title, S.flag ?? WEAPON_ICON[S.weapon], { data: { ship: id }, onclick: () => { setTour(false); show(id); } }));
 const toKey = pickRow($('fleet'));
 function setTeam(id) {
   const T = SHIP_TEAMS.find((t) => t.id === id);

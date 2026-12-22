@@ -35,7 +35,7 @@ export const FEATURED = [
   },
   {
     section: 'resources', kind: 'page', title: 'Ships',
-    about: 'Four fleets, Terran, alien, dice and Rim, in team colours. Turn them, or let two fight.',
+    about: 'Four fleets and the five flagships, in team colours. Turn them, or let two fight.',
     file: 'games/ships.html', card: 'thumbs/fleets.jpg', tour: 'games/ships.html?tour=1',
   },
   {
@@ -165,6 +165,7 @@ export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
+  { date: '2026-12-22', title: 'Five flagships', pic: 'thumbs/flagships.jpg', text: 'Shifter, Piercer, Bulwark, Jammer and Burster as 3D models, in a tab of their own on the ships page.', page: 'games/ships.html?ship=flag-shift' },
   { date: '2026-12-22', title: 'Buildings up close', pic: 'thumbs/builds.jpg', text: 'A new page with the station, turret, warp portal, drill and a wrecked ship as 3D models with glowing dots.', page: 'games/builds.html' },
   { date: '2026-12-22', text: 'Dress the characters: Spike, Nova and Bärchen can wear a dot visor, a jetpack or a guitar amp, in six colour schemes.', page: 'games/rigged.html?who=punk-man&gear=visor,amp&scheme=ember&outfit=1' },
   { date: '2026-12-22', text: 'Ships: a new tab, Rim, with a cargo hauler, a mining ship and a pirate raider.', page: 'games/ships.html?ship=hauler' },

@@ -8,7 +8,8 @@
 //           fleet type it stands for (darts, lance, ward)
 //   turn    how far the model turns about up so its nose points to +z (default pi/2: Tripo's
 //           "front" was the tail); a ship made from one three-quarter picture lies another way
-//   set     its fleet: 'terran', 'alien', 'dice' or 'rim' (the Rim's working ships and pirates) (the promo's parade flies a set past together)
+//   set     its fleet: 'terran', 'alien', 'dice', 'rim' (the Rim's working ships and pirates) or 'flagship' (the promo's parade flies a set past together)
+//   flag    the flagship it is (FLAGS in games/lms/rules.js); its key shows that one's icon, not its weapon's
 //   front   what its front looks like, for the ships test: 'narrow' (default, a pointed nose), 'wide'
 //           (a jaw or prongs ahead of a thin tail) or 'round' (about as wide at both ends: a mothership,
 //           the dice destroyer with its D8 nose and D12 engine)
@@ -31,6 +32,11 @@ export const SHIPS = {
   hauler: { title: 'Hauler', set: 'rim', weapon: 'ward', model: 'hauler.glb', lines: 'hauler-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   miner: { title: 'Mining ship', set: 'rim', weapon: 'lance', model: 'miner.glb', lines: 'miner-low.glb', angle: 0.7, minLen: 1.2, front: 'round', turn: 0 },
   raider: { title: 'Pirate raider', set: 'rim', weapon: 'darts', model: 'raider.glb', lines: 'raider-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'flag-shift': { title: 'Shifter', set: 'flagship', flag: 'shift', weapon: 'darts', model: 'flag-shift.glb', lines: 'flag-shift-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'flag-pierce': { title: 'Piercer', set: 'flagship', flag: 'pierce', weapon: 'lance', model: 'flag-pierce.glb', lines: 'flag-pierce-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'flag-guard': { title: 'Bulwark', set: 'flagship', flag: 'guard', weapon: 'ward', model: 'flag-guard.glb', lines: 'flag-guard-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'flag-jam': { title: 'Jammer', set: 'flagship', flag: 'jam', weapon: 'ward', model: 'flag-jam.glb', lines: 'flag-jam-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'flag-burst': { title: 'Burster', set: 'flagship', flag: 'burst', weapon: 'darts', model: 'flag-burst.glb', lines: 'flag-burst-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
 };
 
 // Where a ship's files are, from a page one folder deep (games/, tests/).
