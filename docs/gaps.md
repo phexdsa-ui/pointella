@@ -180,6 +180,10 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 Newest first, from 2026-12-22 on: what it was, and what closed it.
 
+- 2026-12-22: browser tests run on GitHub, the touched pages for every pull request and all of them at night; `test-lms-galaxy`, `test-fresh`, `test-dice`, `test-live-voice`, `test-dice-ring`, `test-lms-wings`, `test-catch-flick` and `test-split-app` pass there (PR 399).
+- 2026-12-22: after Save in the dice workshop the ring stayed away when the throw took longer than about 9 seconds (PR 399).
+- 2026-12-22: "Gravity" was cut off in its tab on the ships page with the phone on its side (PR 399).
+- 2026-12-22: the start page's build line shows the build, so GitHub Pages is set right.
 - 2026-12-22: the Gravity faction has its name from Phex ("gravity is fine") and the rest of its fleet: mothership, dart and five flagships (PR 404).
 - 2026-12-22: the released game on the web had no fonts, and would have had no music after the next release (PR 401).
 - 2026-12-22: the opening's portraits follow the voice's mouth shapes in live 3D (PR 377), and Chill's music plays under the scene (PR 391).
@@ -187,5 +191,4 @@ Newest first, from 2026-12-22 on: what it was, and what closed it.
 - 2026-12-21: the players' server has a home: OVH, in place of Render (PR 337).
 - 2026-12-20: planet card, suppression network and planet upgrades are built, their four questions answered by Phex; battles in the galaxy (step 4b, PR 288).
 - 2026-12-19: the galaxy's side board shows the icon list's coloured icons.
-- The start page's build line shows the build, so GitHub Pages is set right (seen 2026-12-22).
-- The projects site has its `NOTICE.md` (its PR 4, 2026-12-08).
+- 2026-12-08: the projects site has its `NOTICE.md` (its PR 4).
