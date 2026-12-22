@@ -250,7 +250,7 @@ final class ResFiles {
         if (looked) return one;
         looked = true;
         Context app = c.getApplicationContext() != null ? c.getApplicationContext() : c;
-        try (InputStream in = app.getAssets().open(LIST)) {
+        try (InputStream in = WebAssets.own(app, LIST)) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[16384];
             for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
@@ -261,6 +261,9 @@ final class ResFiles {
         }
         return one;
     }
+
+    /** Another set of pages is in use (WebSet), with its own list. */
+    static synchronized void again() { looked = false; one = null; }
 
     static String words(String title, long bytes, String why) {
         if (why != null) return "Could not get " + title + ". It needs the internet once: try again";
@@ -276,7 +279,7 @@ final class ResFiles {
         new Thread(() -> {
             ResFiles r = of(c);
             if (r == null) return;
-            r.clean(System.currentTimeMillis());
+            if (!WebSet.trying(c)) r.clean(System.currentTimeMillis()); // the APK's own pages may be needed again
             ConnectivityManager net = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
             if (net != null && net.getActiveNetwork() != null && !net.isActiveNetworkMetered()) r.refresh();
         }, "pointella-res-tidy").start();

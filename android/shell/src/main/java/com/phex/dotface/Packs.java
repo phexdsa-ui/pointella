@@ -116,6 +116,16 @@ final class Packs {
         }
     }
 
+    /** The catalog, once its signature is checked: a pack is code (docs/resources.md, "The key"). */
+    static JSONArray signedCatalog(byte[] list, String sig, String key) throws IOException, JSONException {
+        try {
+            if (!WebSet.signed(list, sig, WebSet.key(key))) throw new IOException("the list of packs is not signed by us");
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IOException(e);
+        }
+        return parseCatalog(new String(list, StandardCharsets.UTF_8));
+    }
+
     /** The catalog's packs that are well formed (id, file, sha256). */
     static JSONArray parseCatalog(String json) throws JSONException {
         JSONObject root = new JSONObject(json);
@@ -176,7 +186,9 @@ final class Packs {
 
     /** Reads the release's catalog. */
     static void look() throws IOException, JSONException {
-        catalog = parseCatalog(new String(download(url("packs.json"), 1 << 20), StandardCharsets.UTF_8));
+        byte[] list = download(url("packs.json"), 1 << 20);
+        String sig = new String(download(url("packs.json.sig"), 4096), StandardCharsets.US_ASCII);
+        catalog = signedCatalog(list, sig, WebSet.KEY);
     }
 
     /** Downloads, checks and unpacks a pack, replacing the installed one. Returns what to tell the person. */

@@ -16,7 +16,9 @@
 // The key comes from SOGNI_API_KEY, else it asks and does not save it. Everything runs on the subscription, so no
 // Spark is spent: when the subscription does not cover a job, the job fails.
 const LIB = '@sogni-ai/sogni-client', LIB_VERSION = '5.112.0', VIEWER = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js';
-const WAIT = { fast: 10, relaxed: 25 }; // minutes before a job counts as stuck
+// minutes: `again` until another job is started beside one that does not answer (single jobs hang on the slow network
+// while a new one is there in a minute or two), `limit` until it gives up
+const WAIT = { fast: { again: 2, limit: 10 }, relaxed: { again: 4, limit: 25 } }, MODEL_AGAIN = 7, GRACE = 1.5;
 /** Sogni's picture models that fit, the first is the usual one: only ones that both networks have and that need no paid
  *  Spark. `slow`: its own id on the slow network. The 3D step has no choice: Sogni makes models from one picture with Pixal3D only. */
 export const MODELS = {
@@ -60,7 +62,7 @@ export const isPicture = (s) => /\.(png|jpe?g|webp)$/i.test(s);
 export function askPictures({ picture, words = '', change = '', head = false, net = 'fast', model = '' }) {
   const m = findModel(picture ? MODELS.picture : MODELS.words, model);
   const size = head ? { width: 1024, height: 1024 } : { width: 1024, height: 1536 }, pose = head ? HEAD : BODY;
-  const but = change ? ` Change only this: ${change.trim().replace(/\.$/, '')}.` : '', common = { ...size, sizePreset: 'custom', numberOfMedia: 2, modelId: (net === 'relaxed' && m.slow) || m.id, steps: m.steps, guidance: m.guidance };
+  const but = change ? ` Change only this: ${change.trim().replace(/\.$/, '')}.` : '', common = { ...size, sizePreset: 'custom', numberOfMedia: 1, modelId: (net === 'relaxed' && m.slow) || m.id, steps: m.steps, guidance: m.guidance };
   if (!picture) return { ...common, positivePrompt: `${words.trim().replace(/\.$/, '')}, one single person, ${pose}${LOOK.test(`${words} ${change}`) ? '' : PHOTO}${but}` };
   return { ...common, contextImages: [picture], positivePrompt: `The same person as in picture 1, with exactly the same face, hair, build, clothes, gear and colours and in the same style as picture 1, ${pose}${but}` };
 }
@@ -94,6 +96,23 @@ export function checkModel(bytes) {
   const triangles = (g.meshes ?? []).flatMap((m) => m.primitives).reduce((n, p) => n + (g.accessors?.[p.indices ?? p.attributes.POSITION]?.count ?? 0) / 3, 0), pictures = g.images?.length ?? 0;
   if (!triangles) return no('there is no body in it'); if (!pictures) return no('it has no colours');
   return { ok: true, why: '', triangles: Math.round(triangles), pictures };
+}
+/** Several jobs for the same thing, some of which may hang: `start()` gives { done: a promise, cancel }. Takes the first `want`
+ *  answers. A new job goes beside the silent ones each `again` ms, at most `extra` of them. With one answer in, the rest
+ *  gets `grace` ms more. Fails when every job failed, or when nothing came in `limit` ms. */
+export function gather({ start, want, again, extra = 2, grace, limit, got = () => {} }) {
+  return new Promise((done, fail) => {
+    const files = [], jobs = new Set(), timers = []; let over = false, spare = extra, first = null;
+    const end = (error) => { if (over) return; over = true; timers.forEach(clearTimeout); clearInterval(beat); for (const j of jobs) j.cancel(); if (files.length) done(files); else fail(error); };
+    const add = () => {
+      const j = start(); jobs.add(j);
+      j.done.then((f) => { jobs.delete(j); if (over) return; files.push(f); got(files.length); if (files.length >= want) end(); else if (!jobs.size) end(); else if (files.length === 1) timers.push(setTimeout(end, grace)); },
+        (e) => { jobs.delete(j); first ??= e; if (!over && !jobs.size) end(first); });
+    };
+    const beat = setInterval(() => { if (spare > 0) { spare--; add(); } }, again);
+    timers.push(setTimeout(() => end(new Error(`no answer after ${Math.round(limit / 6e4)} minutes, the job was stuck`)), limit));
+    for (let i = 0; i < want; i++) add();
+  });
 }
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 /** A page with the model inside it: opens with a double click, turns with a drag. */
@@ -148,32 +167,41 @@ async function main() {
   const dir = path.resolve(o.out || path.join(os.homedir(), 'sogni-characters', `${name}-${stamp}`)); fs.mkdirSync(dir, { recursive: true });
   let net = o.slow ? 'relaxed' : 'fast', client = null;
   const leave = () => { try { client?.dispose(); } catch { /* it was gone already */ } client = null; };
-  const once = async (label, question) => {
+  const once = async (label, question, want) => {
     client ??= await SogniClient.createInstance({ appId: `character-${Date.now()}`, network: net, apiKey: key, logLevel: 'error' });
-    const dropped = new Promise((_, no) => client.apiClient.on('disconnected', (d) => d?.code >= 4000 && no(Object.assign(new Error(d.reason), { code: d.code })))); dropped.catch(() => {}); // a refused key, one connection too many; the library mends other drops itself
-    await Promise.race([client.projects.waitForModels(30000), dropped]);
-    const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000), project = await client.projects.create({ type: 'image', tokenType: 'spark', billingMode: 'subscription', ...question(net) });
-    const tick = setInterval(() => process.stdout.isTTY && process.stdout.write(`\r${label}… ${secs()} s `), 1000); let late, good = false;
-    if (!process.stdout.isTTY) say(`${label}…`);
+    const c = client, dropped = new Promise((_, no) => c.apiClient.on('disconnected', (d) => d?.code >= 4000 && no(Object.assign(new Error(d.reason), { code: d.code })))); dropped.catch(() => {}); // a refused key, one connection too many; the library mends other drops itself
+    await Promise.race([c.projects.waitForModels(30000), dropped]);
+    const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000), tty = process.stdout.isTTY; let good = false, here = 0;
+    const tick = setInterval(() => tty && process.stdout.write(`\r${label}… ${secs()} s${want > 1 && here ? `, ${here} is here` : ''} `), 1000);
+    if (!tty) say(`${label}…`);
+    const start = () => {
+      let project, gone = false;
+      const run = async () => {
+        project = await c.projects.create({ type: 'image', tokenType: 'spark', billingMode: 'subscription', ...question(net) });
+        if (gone) { project.cancel().catch(() => {}); throw new Error('not needed any more'); }
+        const [url] = (await Promise.race([project.waitForCompletion(), dropped])).filter(Boolean);
+        if (!url) throw new Error('nothing came back (Sogni\'s content filter may have held it back)');
+        const r = await fetch(url); if (!r.ok) throw new Error(`the download failed (${r.status})`); return Buffer.from(await r.arrayBuffer());
+      };
+      return { done: run(), cancel: () => { gone = true; project?.cancel().catch(() => {}); } };
+    };
     try {
-      const tooLong = new Promise((_, no) => { late = setTimeout(() => { project.cancel().catch(() => {}); no(new Error(`no answer after ${WAIT[net]} minutes, the job was stuck`)); }, WAIT[net] * 6e4); });
-      const urls = (await Promise.race([project.waitForCompletion(), tooLong, dropped])).filter(Boolean);
-      if (!urls.length) throw new Error('nothing came back (Sogni\'s content filter may have held it back)');
-      const files = await Promise.all(urls.map(async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`the download failed (${r.status})`); return Buffer.from(await r.arrayBuffer()); })); good = true; return files;
-    } finally { clearInterval(tick); clearTimeout(late); if (process.stdout.isTTY) process.stdout.write('\r\x1b[K'); say(`${label}: ${good ? 'done' : 'failed'} after ${secs()} s`); }
+      const w = WAIT[net], files = await gather({ start, want, again: (want > 1 ? w.again : MODEL_AGAIN) * 6e4, extra: want > 1 ? 2 : 1, grace: GRACE * 6e4, limit: w.limit * 6e4, got: (n) => { here = n; } });
+      good = true; return files;
+    } finally { clearInterval(tick); if (tty) process.stdout.write('\r\x1b[K'); say(`${label}: ${good ? 'done' : 'failed'} after ${secs()} s`); }
   };
-  const make = async (label, question) => {
-    try { return await once(label, question); } catch (e) {
+  const make = async (label, question, want = 1) => {
+    try { return await once(label, question, want); } catch (e) {
       const why = explain(e); leave(); if (net === 'relaxed' || !why.slow) stop(`That did not work: ${why.text}`);
       say(`The fast network did not do it: ${why.text}\nTrying the slow one, still on the subscription. Each step can take 5 to 10 minutes there, longer when there is a queue.`); net = 'relaxed';
-      try { return await once(label, question); } catch (e2) { stop(`That did not work either: ${explain(e2).text}`); }
+      try { return await once(label, question, want); } catch (e2) { stop(`That did not work either: ${explain(e2).text}`); }
     }
   };
 
   let chosen = o.asIs ? source : null, change = o.change;
   try {
     for (let round = 1; !chosen; round++) {
-      const pics = await make(`Making two pictures (${model.name})`, (n) => askPictures({ picture: source, words: o.input, change, head: o.head, net: n, model: model.name }));
+      const pics = await make(`Making two pictures (${model.name})`, (n) => askPictures({ picture: source, words: o.input, change, head: o.head, net: n, model: model.name }), 2);
       const files = pics.map((b, i) => { const f = path.join(dir, `picture-${round}-${i + 1}.png`); fs.writeFileSync(f, b); return f; });
       files.forEach((f, i) => { say(`  ${i + 1}: ${f}`); show(f); });
       leave(); // you may look for a long time: don't hold a connection meanwhile

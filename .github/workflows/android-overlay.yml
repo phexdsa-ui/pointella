@@ -26,6 +26,11 @@ on:
       - 'packs/**'
       - '.github/workflows/android-overlay.yml'
   workflow_dispatch:
+    inputs:
+      try_update:
+        description: 'On a branch: a preview with a small update already waiting for it (docs/resources.md)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -85,6 +90,17 @@ jobs:
       - name: Fetch dice libraries
         run: cd android && sh tools/fetch-vendor.sh
 
+      # A branch's apps also look for updates in the branch's own preview release (WebSet.newest).
+      - name: Name the preview release
+        if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/live'
+        run: |
+          SLUG=$(echo "${GITHUB_REF_NAME#claude/}" | tr -c 'A-Za-z0-9._\n-' '-')
+          echo "POINTELLA_RELEASE=preview-${SLUG}" >> "$GITHUB_ENV"
+          # its number is ahead of main's, so it installs whatever main builds meanwhile; its set is one more
+          if [ "$TRY" = "true" ]; then echo "POINTELLA_AHEAD=20" >> "$GITHUB_ENV"; fi
+        env:
+          TRY: ${{ inputs.try_update }}
+
       - name: Unit tests (plain Java logic, no phone)
         run: gradle -p android testDebugUnitTest --no-daemon
 
@@ -103,6 +119,13 @@ jobs:
       # Add-ons downloaded on their own (packs/, Packs.java): a zip each + the catalog.
       - name: Build packs
         run: python3 -I android/tools/build-packs.py packs packs-out
+
+      # What the apps download as code is signed (docs/resources.md, "The key"): each app's pages and scripts as a
+      # set, and the packs' catalog. Without the secret nothing is signed and no set or new pack goes out.
+      - name: Sign the sets and the packs' catalog
+        env:
+          WEB_SIGN_KEY: ${{ secrets.WEB_SIGN_KEY }}
+        run: node android/tools/sign-sets.mjs android/app/build/web-out/web-app.json android/lms/build/web-out/web-lms.json packs-out/packs.json
 
       - name: Name the APKs
         run: |
@@ -132,19 +155,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VC=$((10000 + GITHUB_RUN_NUMBER))
+          if [ "${POINTELLA_AHEAD:-0}" -gt 0 ]; then VC=$((VC + POINTELLA_AHEAD + 1)); fi # the set's
+          WEB_APP=""; WEB_LMS=""
+          if [ -f android/app/build/web-out/web-app.json.sig ]; then WEB_APP=$(ls android/app/build/web-out/web-app.*); fi
+          if [ -f android/lms/build/web-out/web-lms.json.sig ]; then WEB_LMS=$(ls android/lms/build/web-out/web-lms.*); fi
           if [ "${GITHUB_REF}" = "refs/heads/live" ]; then
             gh release delete lms --cleanup-tag --yes || true
-            gh release create lms pointella-lms.apk --latest=false \
+            gh release create lms pointella-lms.apk $WEB_LMS --latest=false \
               --target "$GITHUB_SHA" --title "Last Man Standing" \
               --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the app reads this to offer updates). On the phone: download pointella-lms.apk, open it and allow installing from this source. It opens on the setup: pick your fleets and how many a team, then play against bots."
             exit 0
           fi
           if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
-            TAG=app; TITLE="Pointella"; PRE=""; FILES="pointella.apk"
+            TAG=app; TITLE="Pointella"; PRE=""; FILES="pointella.apk $WEB_APP"
+            if [ -f packs-out/packs.json.sig ]; then # an app takes only a signed catalog
             gh release delete packs --cleanup-tag --yes || true
             gh release create packs packs-out/* --latest=false \
               --target "$GITHUB_SHA" --title "Pointella packs" \
               --notes "Built from ${GITHUB_SHA::7}. Add-ons for Pointella: get them in the floater, Settings › Packs. packs.json lists them with each zip's size and SHA-256, which the app checks."
+            fi
             gh release delete dice --cleanup-tag --yes || true
             gh release create dice pointella-dice.apk --latest=false \
               --target "$GITHUB_SHA" --title "Pointella Dice" \
@@ -154,7 +183,7 @@ jobs:
               --target "$GITHUB_SHA" --title "Pointella Tower" \
               --notes "Built from ${GITHUB_SHA::7}, versionCode ${VC} (the app reads this to offer updates). On the phone: download pointella-tower.apk, open it and allow installing from this source. It opens on the tower table: two D20s (🐾 crit, 20 fumble) and a D6 set; ⌂ shows all games and the editor."
           else
-            SLUG=$(echo "${GITHUB_REF_NAME#claude/}" | tr -c 'A-Za-z0-9._\n-' '-'); TAG="preview-${SLUG}"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"; FILES="pointella.apk pointella-dice.apk pointella-tower.apk pointella-lms.apk"
+            TAG="$POINTELLA_RELEASE"; TITLE="Pointella (preview from ${GITHUB_REF_NAME})"; PRE="--prerelease"; FILES="pointella.apk pointella-dice.apk pointella-tower.apk pointella-lms.apk $WEB_APP $WEB_LMS"
           fi
           gh release delete "$TAG" --cleanup-tag --yes || true
           gh release create "$TAG" $FILES $PRE --latest=false \

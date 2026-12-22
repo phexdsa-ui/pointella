@@ -22,7 +22,7 @@ val copyWeb by tasks.registering(Sync::class) {
         // The 3D models (characters, ships, buildings, gear: over 200 MB) are for the site's pages and Last Man
         // Standing's own app; no page this app opens loads one. tests/check-lists.mjs holds both to that: a page
         // of the app that needs a model takes its folder out of here.
-        exclude("src/**/models/**")
+        exclude("src/**/models/**", "src/ships/game/**")
         // The characters (their voices, two of them as dots) and the game's music are for the same pages (docs/resources.md).
         exclude("src/chars/**", "media/music/**")
     }
@@ -52,14 +52,29 @@ val copyWeb by tasks.registering(Sync::class) {
     // "res", and res-list.json in the APK says which file has which hash.
     val tools = rootProject.file("tools")
     val resOut = layout.buildDirectory.dir("res-out")
-    inputs.files(File(tools, "res-bundles.mjs"), File(tools, "split-res.mjs"))
+    // The pages and scripts as one set, for an update without a new APK (tools/web-set.mjs): build/web-out.
+    val webOut = layout.buildDirectory.dir("web-out")
+    // a try-out build (docs/resources.md, "Trying it on a phone"): the set is one build newer than its own APK
+    val ahead = (System.getenv("POINTELLA_AHEAD") ?: "0").toInt()
+    val build = 10000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt() + (if (ahead > 0) ahead + 1 else 0)
+    val release = System.getenv("POINTELLA_RELEASE") ?: "app"
+    inputs.files(File(tools, "res-bundles.mjs"), File(tools, "split-res.mjs"), File(tools, "web-set.mjs"))
+    inputs.files(fileTree(projectDir) { exclude("build/**") }, fileTree(rootProject.file("shell")) { exclude("build/**") })
+    inputs.property("build", build)
+    inputs.property("release", release)
     outputs.dir(resOut)
+    outputs.dir(webOut)
     doLast {
-        val run = ProcessBuilder("node", File(tools, "split-res.mjs").path, "app", File(webDir.get().asFile, "web").path, resOut.get().asFile.path)
-            .redirectErrorStream(true).start()
-        val said = run.inputStream.bufferedReader().readText()
-        println(said.trim())
-        if (run.waitFor() != 0) throw GradleException("split-res.mjs: $said")
+        val web = File(webDir.get().asFile, "web").path
+        for (args in listOf(
+            listOf("split-res.mjs", "app", web, resOut.get().asFile.path),
+            listOf("web-set.mjs", "app", web, webOut.get().asFile.path, "$build", release),
+        )) {
+            val run = ProcessBuilder(listOf("node", File(tools, args[0]).path) + args.drop(1)).redirectErrorStream(true).start()
+            val said = run.inputStream.bufferedReader().readText()
+            println(said.trim())
+            if (run.waitFor() != 0) throw GradleException("${args[0]}: $said")
+        }
     }
 }
 
@@ -76,7 +91,7 @@ android {
         // The repo was re-created on 2026-12-08 and its run numbers restarted,
         // so add 10000: Android refuses an update with a lower versionCode
         // than the installed app (it says the package is invalid).
-        versionCode = 10000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionCode = 10000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt() + (System.getenv("POINTELLA_AHEAD") ?: "0").toInt()
         versionName = "0.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
 
