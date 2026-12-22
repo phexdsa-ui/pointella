@@ -1,0 +1,49 @@
+# Release notes
+
+What changes for players, in plain words, newest first. A release is a merge
+from `main` to `live` ([lms-render.md](lms-render.md)) and brings Last Man
+Standing: the game on the web, its server and its app. The Pointella site and
+the Pointella app follow `main` by themselves, so their news is listed apart.
+
+## Next release (ready on main, not released)
+
+Since the release of 2026-12-22 (PR 390). Same rules, same messages: running
+matches go on and nobody has to reload.
+
+**Last Man Standing**
+
+- **Music.** A cosy loop in Chill, a heavy one while your fleet fights a
+  monster there, a tense one in Rift Breach. Battle has none yet. It starts
+  with your first touch and gets quieter when someone talks. The note beside
+  Start, or beside Back to the game, switches it off (PR 391).
+- **Better faces in the Chill opening.** Nova's eyes close properly and her
+  smile is smaller (PR 396). While someone talks, the words lead the mouth and
+  the mood stays in the brows, eyes and head (PR 400).
+- **The right letters on the web.** The web page shows the game's own fonts
+  again. This one needs no release: it comes with PR 401.
+
+The Last Man Standing app grows by about 3 MB for the music.
+
+**Already on the site** (no release needed)
+
+- Ships: ten more flagships in alien and dice looks and five Terran ones, a
+  hauler, a mining ship and a pirate raider, and the first three ships as a
+  faction of their own, Gravity (PRs 392, 395, 398).
+- Buildings: a new page with a station, a turret, a warp portal, a drill and a
+  wrecked ship (PR 394).
+- Characters: Spike, Nova and Bärchen can wear a visor, a jetpack or a guitar
+  amp, in six colour schemes (PR 393).
+- Face tool: drag a character's eyes, lips and chin into place, and set how
+  strong each mood is (PR 396).
+- The staged fight has punk rock under it (PR 391).
+
+## 2026-12-22, PR 390
+
+- **Your frame's buttons work in the app**: photo, picture and share. The Mercs
+  page has a key that takes you to the dock, and full-screen pages show their
+  titles (PR 382).
+- **New voices** for every line of the cast, with matching mouths (PRs 388, 389).
+- On the site: Delinda Sheridan joins the cast (PR 383), the characters share
+  their moves, and two of them fight (PR 387), a tidier start page (PRs 381, 384).
+
+Earlier releases have no notes here; the start page's news has them by day.
