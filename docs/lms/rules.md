@@ -234,7 +234,10 @@ while building, open to change; Phex has not confirmed these).
   while ring is open, close the ring and perform the action / long tap while ring is open sends the
   fleet home or retreats when in combat". A swipe along the discs still picks a group. **choice**: the
   long tap with a ring open acts on the disc pressed (not the ring's fleet); 550 ms is a long tap, 350 ms
-  the double tap's window. Your own mothership wins a tap over your own fleets.
+  the double tap's window. A double tap on a fleet that is already selected selects all (Phex, 2026-12-22:
+  "double tap on an already selected fleet (side bar) should toggle to select all"); with all selected it
+  picks that fleet only, so double taps go back and forth. **choice**: in a part group (say 2 of 5) a double
+  tap on one of its fleets selects all too. Your own mothership wins a tap over your own fleets.
 - **Sending is a quick double tap** (Phex: "sending fleets needs to become a quick double tap with
   visual pointella style feedback after the first tap"). With fleets picked, the first tap on the map
   only aims: a ring of dots closes in on the spot (coral on an enemy, a monster or a pirate, amber on a
