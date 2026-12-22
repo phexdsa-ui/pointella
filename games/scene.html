@@ -366,10 +366,12 @@ const showVoice = () => { $('voice').classList.toggle('on', voice.on); $('voice'
 showVoice();
 $('voice').onclick = (e) => { e.stopPropagation(); voice.on = !voice.on; if (!voice.on) { voice.stop(); state.saying = null; } else voice.unlock(); showVoice(); };
 addEventListener('pointerdown', () => voice.unlock(), true);
+const STORY_WAIT = 1000; // a story's lines have their moments: a longer wait would push the ones after it
 function say(L) { // the line aloud, if its speaker has it; the typing waits for it a moment (VOICE_WAIT)
   state.saying = null; voice.stop();
   if (!voice.on || !voice.has(state.scene[L.side], L.text)) { state.waitVoice = 0; return; }
-  const until = state.waitVoice = performance.now() + VOICE_WAIT;
+  const until = state.waitVoice = performance.now() + (state.scene.mode === 'story' ? STORY_WAIT : VOICE_WAIT);
+  const nx = state.scene.lines[state.line + 1]; if (nx) voice.prepare(state.scene[nx.side], nx.text);
   voice.play(state.scene[L.side], L.text).then((v) => {
     if (state.scene?.lines[state.line] !== L || state.waitVoice !== until) { v?.stop(); return; }
     if (state.typing && performance.now() <= until) { state.saying = v; typedAt = performance.now() - state.shown / TYPE * 1000; } else v?.stop();

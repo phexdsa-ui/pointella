@@ -6,7 +6,8 @@
 <!--
   A line's words wait for its voice (docs/voices.md), on every page where a character talks: with a voice file that
   takes 1.5 s to load nothing is typed before it is there, and the words start once (Phex: "text starting, being
-  reset, starting again with voice"). A voice later than VOICE_WAIT is dropped: the words go on without it. With
+  reset, starting again with voice"). A voice later than VOICE_WAIT is dropped: the words go on without it. The story's lines, which
+  have fixed moments, wait a second at most. With
   simulated touches and a stand-in for the voice player. Needs three.js from jsdelivr.
 -->
 <style>
@@ -87,6 +88,16 @@ try {
   if (c().auto) await tap(d().getElementById('auto')); await until(() => !c().typing, 20000);
   await both('the next line', F, () => c().shown, () => Math.max(c().jawNow.left ?? 0, c().jawNow.right ?? 0), () => tap(log), async () => { await until(() => !c().typing, 8000); await tap(log); });
   const errors = frameErrors(frame); check('no errors in the page', errors.length === 0, errors.join(' | '));
+  section('the story: its lines have their moments');
+  frame.src = 'about:blank'; await wait(50);
+  frame.src = '../games/scene.html?seed=5&mode=story&left=warrior&right=mechanic&look=dots&fs=0';
+  check('it loads', await until(() => c()?.voice, 60000));
+  F = slow(c().voice, 30000); const ahead = []; c().voice.prepare = (id, text) => ahead.push(text);
+  check('its first line comes', await until(() => c().ready && c().line === 0, 200000), c().error);
+  const left = c().waitVoice - W().performance.now(); // how long the words would still wait (frames are slow here, so not measured by the clock)
+  check('a slow voice holds a line up for a second at most, so the ones after it are not pushed', c().waitVoice > 0 && left <= 1000, `${Math.round(left)} ms`);
+  check('the words come without it', await until(() => c().shown > 0, 25000) && !F.came, `${c().shown}`);
+  check('the next line\'s voice loads while this one is said', ahead[0] === c().scene.lines[1].text, ahead.join(' | '));
 } catch (e) { check('the checks ran to the end', false, e.stack ?? e.message); }
 frame.src = 'about:blank'; await wait(50); restore();
 t.done();

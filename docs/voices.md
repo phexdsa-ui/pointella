@@ -135,5 +135,7 @@ on the machine that bakes; nothing of them is in the repo or the app.
 Phex: "would you count the text starting, being reset, starting again with voice as a bug?" Yes: a line's words start
 once. On the Characters page, the talking frame, the Face tool and the story scene nothing is typed until the voice
 file is there, and the mouth rests meanwhile. When it fails to load the words go at once, without it. When it takes longer than `VOICE_WAIT`
-(4 seconds, a choice; `src/chars/voice.js`) they go too, and a voice that comes later is dropped. Test:
+(4 seconds, a choice; `src/chars/voice.js`) they go too, and a voice that comes later is dropped. In the story scene the lines have
+fixed moments, so they wait a second at most (`STORY_WAIT`, a choice made while building), and each line loads the
+next one's voice ahead (`voice.prepare`). Test:
 `tests/test-voice-wait.html`, with a file that takes 1.5 s and one that comes too late.

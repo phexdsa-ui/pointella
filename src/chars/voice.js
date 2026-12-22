@@ -96,6 +96,7 @@ export function createVoice({ base = '../', on = true, shapes = true } = {}) {
       try { ctx ??= new (globalThis.AudioContext || globalThis.webkitAudioContext)(); ctx.resume?.().catch(() => {}); } catch { /* no sound here */ }
     },
     has: hasVoice,
+    prepare(id, text) { if (V.on && ctx && hasVoice(id, text)) load(id, text).catch(() => {}); }, // loads a line ahead, so that it starts at once when its turn comes
     async play(id, text) {
       V.stop();
       if (!V.on || !hasVoice(id, text) || !ctx) return null;
