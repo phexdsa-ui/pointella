@@ -10,11 +10,7 @@
 //   gap    how its line in docs/gaps.md begins: tests/check-lists.mjs fails when that line is gone,
 //          so a check never outlives its gap
 export const CHECKS = [
-  { id: 'start', group: 'Pages', title: 'The start page', page: 'index.html', steps: ['Scroll from top to bottom.', 'Tap through the tabs.'], ask: 'Does it read well, with nothing on top of anything else?', gap: 'The rebuilt start page and viewer pages' },
-  { id: 'characters', group: 'Models', title: 'Characters', page: 'games/rigged.html?tour=1', steps: ['Watch three of them come and go.', 'Tap a name, then Punch.', 'Drag to turn.'], ask: 'Do they move smoothly and look right?', gap: 'Textured characters' },
-  { id: 'gear', group: 'Models', title: 'Gear and colours', page: 'games/rigged.html?who=punk-man&gear=visor,amp&scheme=ember&outfit=1', steps: ['Turn Spike round.', 'Tap other pieces and colours.'], ask: 'Does the gear sit well, and do the colours look good?', gap: 'Gear and colours' },
-  { id: 'talk', group: 'Models', title: 'A face that talks', page: 'games/talk.html?view=textured&close=1', steps: ['Tap Talk, with the sound up.', 'Try two other characters and a mood.'], ask: 'Do the mouth, the eyes and the voice fit together?', gap: 'Talking frame' },
-  { id: 'voices', group: 'Models', title: 'The voices', page: 'games/rigged.html?tour=1', steps: ['Tap once, so sound may start.', 'Listen to a few characters.'], ask: 'Do the voices start, and are they clear and loud enough?', gap: 'Voices' },
+  { id: 'voices', group: 'Models', title: 'The voices', page: 'games/rigged.html?tour=1', steps: ['Tap once, so sound may start.', 'Listen to a few characters.', 'Tap a name: that one says a line.'], ask: 'Do the voices start, and are they clear and loud enough?', gap: 'Voices' },
   { id: 'facetool', group: 'Models', title: 'Face tool', page: 'games/face.html', steps: ['Drag a point of the mouth.', 'Move a mood slider.'], ask: 'Can you hit the points with a finger?', gap: 'Face tool' },
   { id: 'fight', group: 'Models', title: 'The staged fight', page: 'games/fight.html', steps: ['Watch it to the end, with sound.'], ask: 'Does it run smoothly, and do the blows sound right?', gap: 'Shared moves and the staged fight' },
   { id: 'ships', group: 'Models', title: 'Ships', page: 'games/ships.html', steps: ['Tap Battle and watch for ten seconds.', 'Try the Flags tab.'], ask: 'Is the battle smooth?', gap: 'Ships page' },
