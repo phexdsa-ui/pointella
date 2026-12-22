@@ -12,7 +12,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks } from './test-touch.js';
-import { askModel, askPictures, checkModel, explain, findModel, gather, HELP, isPicture, MODELS, PIPELINES, readArgs, readChoice, viewPage } from '../tools/model-kit/character.mjs';
+import { askModel, askPictures, checkModel, explain, filtered, findModel, gather, HELP, isPicture, MODELS, PIPELINES, readArgs, readChoice, sharpHead, viewPage } from '../tools/model-kit/character.mjs';
 import { cropHead, headIn, join, readGlb, readPng, writeGlb } from '../tools/model-kit/join.mjs';
 import { cross, dot, endsOf, frameOf, nozzleFloor, place, unit } from '../tools/model-kit/geometry.mjs';
 
@@ -75,7 +75,7 @@ try {
     { const d = askModel(pic), h = askModel(pic, 'high'); check('pipeline default: the settings of our ships', d.meshTargetFaces === 300000 && d.textureSize === 2048 && d.normalMapSize === 1024 && readArgs(['a.png']).pipeline === 'default');
       check('pipeline high: the most Sogni makes', h.meshTargetFaces === 700000 && h.textureSize === 4096 && h.normalMapSize === 2048 && h.ambientOcclusionSize === 1024 && readArgs(['a.png', '--pipeline', 'high']).pipeline === 'high');
       check('every pipeline sets the same things, names picture models there are, and is in --help', Object.entries(PIPELINES).every(([k, x]) => Object.keys(x.model).join() === Object.keys(PIPELINES.default.model).join() && findModel(MODELS.picture, x.picture.picture) && findModel(MODELS.words, x.picture.words) && HELP.includes(`${k} `) && HELP.includes(x.about))); }
-    { const b = askPictures({ picture: pic, bust: true }); check('the head for a body: a square close-up with the collar, to be joined at', b.width === b.height && /whole collar/.test(b.positivePrompt) && !/A-pose/.test(b.positivePrompt)); check('only pipeline high makes a sharp head', PIPELINES.high.head && !PIPELINES.default.head); }
+    { const b = askPictures({ picture: pic, bust: true }); check('the head for a body: a square close-up with the collar, to be joined at', b.width === b.height && /whole collar/.test(b.positivePrompt) && !/A-pose/.test(b.positivePrompt)); check('only pipeline high makes a sharp head, and not on a db-krea body', sharpHead('high', 'krea') && !sharpHead('default', 'krea') && !sharpHead('high', 'db-krea')); check('a run with a sharp head keeps the content filter on', filtered(b, 'high', 'qwen').disableNSFWFilter === false && filtered(askModel(pic, 'high'), 'high', 'zimage').disableNSFWFilter === false && filtered(b, 'default', 'qwen') === b); }
     { // a light ground, a figure 100 wide with its head at 30..70
       const w = 120, h = 200, rgb = new Uint8Array(w * h * 3).fill(200), box = (x0, y0, x1, y1, c) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) rgb.set(c, (y * w + x) * 3); }; box(50, 20, 74, 50, [180, 90, 60]); box(56, 50, 68, 56, [180, 90, 60]); box(32, 56, 92, 190, [160, 20, 20]);
       const c = headIn({ w, h, k: 3, data: rgb }), { writePng } = await import('../tools/model-kit/join.mjs'), back = readPng(writePng(w, h, rgb, zlib), zlib); check('a .png is read as it was written', back.w === w && back.h === h && back.data.every((x, i) => x === rgb[i]));

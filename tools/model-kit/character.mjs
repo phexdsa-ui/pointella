@@ -99,6 +99,11 @@ export function askPictures({ picture, words = '', change = '', head = false, bu
 /** The question to Sogni for the model, with the settings of a pipeline. */
 export const askModel = (picture, pipeline = 'default') => ({ modelId: 'pixal3d_int8_i23d', startingImage: picture, positivePrompt: '', numberOfMedia: 1, ...PIPELINES[pipeline].model });
 
+/** Does this run set a sharp head on the body? Not on a body made with db-krea. */
+export const sharpHead = (pipeline, model) => !!PIPELINES[pipeline].head && model !== 'db-krea';
+/** A run with a sharp head keeps Sogni's content filter on for all its jobs: a likeness this close is not for unfiltered pictures. */
+export const filtered = (question, pipeline, model) => (sharpHead(pipeline, model) ? { ...question, disableNSFWFilter: false } : question);
+
 /** The answer to "which one?": { pick }, { again, change }, { models }, { stop }, or {} when it says nothing. */
 export function readChoice(text, count) {
   const s = text.trim(), n = Number(s);
@@ -235,9 +240,9 @@ async function main() {
   let chosen = o.asIs ? source : null, change = o.change;
   // two pictures, a question, and again until one is taken: its bytes, or null for stop, 'skip' for no head
   const choose = async ({ picture, bust = false, tag = 'picture' }) => {
-    let but = bust ? '' : change, m = bust ? findModel(MODELS.picture, picks.picture) : model; const from = bust ? MODELS.picture : list;
+    let but = bust ? '' : change, m = bust ? findModel(MODELS.picture, picks.picture) : model; const from = bust ? MODELS.picture.filter((x) => sharpHead(o.pipeline, x.name)) : list;
     for (let round = 1; ; round++) {
-      const pics = await make(`Making two pictures${bust ? ' of the head' : ''} (${m.name})`, (n) => askPictures({ picture, words: o.input, change: but, head: o.head, bust, net: n, model: m.name }), 2);
+      const pics = await make(`Making two pictures${bust ? ' of the head' : ''} (${m.name})`, (n) => filtered(askPictures({ picture, words: o.input, change: but, head: o.head, bust, net: n, model: m.name }), o.pipeline, m.name), 2);
       const files = pics.map((b, i) => { const f = path.join(dir, `${tag}-${round}-${i + 1}.png`); fs.writeFileSync(f, b); return f; });
       files.forEach((f, i) => { say(`  ${i + 1}: ${f}`); show(f); });
       if (pics.length < 2) say('  The second one is late and was left out: r makes new ones.');
@@ -247,7 +252,7 @@ async function main() {
         if (bust && /^(s|skip)$/i.test(a)) return 'skip';
         const c = readChoice(a, files.length);
         if (c.stop) { say(`The pictures stay in ${dir}`); return null; }
-        if (c.pick !== undefined) return pics[c.pick];
+        if (c.pick !== undefined) { if (!bust) model = m; return pics[c.pick]; }
         if (c.models) {
           const n = findModel(from, await ask(`${listed(from)}\nWhich one? (Enter keeps ${m.name}) `) || m.name);
           if (!n) say('That is not in the list.'); else if (n === m) say(`Still ${m.name}.`); else { m = n; break; }
@@ -260,7 +265,8 @@ async function main() {
   try {
     chosen ??= await choose({ picture: source }); if (!chosen) return;
     let face = null, kit = null;
-    if (PIPELINES[o.pipeline].head && !o.head) {
+    if (PIPELINES[o.pipeline].head && !o.head && !sharpHead(o.pipeline, model.name)) say(`No sharp head with ${model.name}: the body keeps its own.`);
+    else if (PIPELINES[o.pipeline].head && !o.head) {
       kit = await import('./join.mjs').catch(() => null);
       if (!kit) say('join.mjs is not beside this file, so the body gets no sharp head.');
       else {
@@ -270,7 +276,7 @@ async function main() {
       }
     }
     const model3d = async (label, picture, file) => {
-      const [glb] = await make(`${label} (1 to 10 minutes)`, () => askModel(picture, o.pipeline)); fs.writeFileSync(file, glb);
+      const [glb] = await make(`${label} (1 to 10 minutes)`, () => filtered(askModel(picture, o.pipeline), o.pipeline, model.name)); fs.writeFileSync(file, glb);
       const c = checkModel(glb); if (!c.ok) stop(`Sogni sent a model that is broken: ${c.why}.`); return glb;
     };
     const file = path.join(dir, `${name}${o.head ? '-head' : ''}.glb`), page = path.join(dir, 'look.html');
