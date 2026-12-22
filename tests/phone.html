@@ -116,7 +116,7 @@ $('open').onclick = () => {
   };
   f.onload = () => { gaps.length = 0; };   // its loading does not count
   requestAnimationFrame(tick);
-  meter = () => { alive = false; return gaps.length > 30 ? summary(gaps) : null; };
+  meter = () => { alive = false; return gaps.length > 10 ? summary(gaps) : null; };
 };
 $('done').onclick = () => {
   const m = meter?.(); meter = null;

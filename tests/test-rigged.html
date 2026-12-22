@@ -134,6 +134,19 @@ try {
   check('a move tap stops it too', !s().tour && s().move === 'swing');
   await tap(tour); await tap(d().querySelector(`#cast [data-who="${ids[2]}"]`));
   check('a name tap stops it and shows that one', !s().tour && await until(() => s().who === ids[2], 90000));
+  { // Phex: "when i click others they aint talking"
+    const [a, b] = ids.filter((x) => !RIGGED[x].draftFace && x !== ids[2]), key = (x) => d().querySelector(`#cast [data-who="${x}"]`);
+    await tap(key(a));
+    check('a tapped character says a line, with Play all off', await until(() => s().who === a && s().line && sayEl.textContent.length > 5, 90000) && !s().tour && !sayEl.hidden, sayEl.textContent);
+    let most = 0; await until(() => { most = Math.max(most, s().jaw); return most > 0.15; }, 8000);
+    check('... with its mouth', most > 0.15, most.toFixed(2));
+    const n = s().lineN, f = s().frames; await tap(key(a));
+    check('tapped again: the next line at once, nothing loads again', s().lineN === n + 1 && s().who === a && !s().loading && s().frames >= f, `line ${n} -> ${s().lineN}`);
+    check('one line only: then the words go and nobody else comes', await until(() => !s().line && sayEl.hidden, 20000) && s().who === a && s().lineN === n + 1);
+    await tap(d().getElementById('sound')); await tap(key(b));
+    check('with Sound on it is said aloud, in its own voice', await until(() => s().who === b && s().saying?.dur > 0, 90000), s().line);
+    await tap(d().getElementById('sound'));
+  }
   { const bear = ids.find((x) => RIGGED[x].draftFace);
     if (bear) { await tap(d().querySelector(`#cast [data-who="${bear}"]`)); await until(() => s().who === bear && !s().loading, 90000); await tap(tour);
       check(`${RIGGED[bear].title} stays silent in Play all (his face does not talk yet)`, await until(() => s().tour && s().who === bear, 3000) && !s().line && d().getElementById('say').hidden); await tap(tour); } }

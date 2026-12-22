@@ -71,8 +71,6 @@ against the code, and what was closed is noted under [Solved](#solved).
   the stuck height.
 - `test-lms-online` after PRs 192 and 211 (frame pinned on screen, waits made for a slow phone):
   97 checks pass headless and on Phex's PC; not yet rerun on the phone (expect 97, all passed).
-- The rebuilt start page and viewer pages ([start-page.md](start-page.md), [ui-patterns.md](ui-patterns.md), "A viewer
-  page"): measured headless at six sizes, not yet looked at on a phone.
 - Fresh files ([fresh-files.md](fresh-files.md)): the stamped site and the
   Old files · reload pill checked headless only; to see on the phone after
   the first stamped build. Dice and Tower have no pill (no version line), a
@@ -122,6 +120,11 @@ against the code, and what was closed is noted under [Solved](#solved).
   them (4 of 9 throws measured headless); `test-dice` throws again when that happens. The table itself still does it.
 - Dice table: while a die leans (Roll reads "Reroll 1"), New turn looks ready but a tap on it does nothing. Grey it
   out, or let it roll everything? (found 2026-12-22)
+- `test-scene` fails on GitHub in most full runs and passes on a faster computer (2026-12-22): "six ships blasted, the
+  doomed ones, and they stay gone (5)" waits two minutes, but the scene's clock moves at most 0.1 s a frame and is
+  likely too slow there; "their jaw moves while the words come" (0.18 to 0.28) misses its mark there too.
+- `test-dice-dots` (ran into a missing part) and `test-singer-ring` ("a dark see-through disc in the middle") failed
+  once each in the release run of 2026-12-22 and passed alone.
 - `test-talk` ("tap Joy: lit, the face smiles while it talks") and `test-dice-readers` ("tapping dice picks them")
   failed once each in the full run of 2026-12-22 and passed alone.
 - Dice table: the largest dice size can leave two dice inside each other. "As big as it goes" in `test-dice-ring`
@@ -176,12 +179,11 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing Mercs ([lms/mercs.md](lms/mercs.md)): step 1 built offline (rules, brain, Mercs page, looks); not on a phone yet. The Aerie system is in the galaxy (layout 5), mercs work online (step 2, not tried on the real server), the Aerie station and its Dock tab (step 3). Not built: picking a mission's target on the map. The galaxy page's check "the game's map is not drawn under it" fails on main too (not from mercs).
 - Last Man Standing dots on the GPU ([lms/performance.md](lms/performance.md)): measured on the PC's Intel GPU, and on the phone in Rift Breach only (94 frames a second); Chill and Battle not yet (Phex: compare `lms.html` with `lms.html?gl=0`); the galaxy, 🏗 page and Watch still draw on 2D.
 - Characters from Tripo ([characters.md](characters.md)): the rigged characters page (games/rigged.html) is not tried on a phone yet (it builds the dots when it opens, the warrior in about 3 s headless, and moves them on the CPU each frame); the models are not baked, and the page works on the site only (the Pointella app leaves the models out); the warrior's rig is not tried in a pose (his cape, cross and gun may bend badly); the green-haired man's skin reads dim in the dots.
-- Gear and colours ([gear.md](gear.md)): the trial is not tried on a phone; only Spike, Nova and Bärchen, only in the textured look (not in dots, the scene, the talking frame or the fight); 19 pieces, the commander, the Hangar tab and earning are not built.
+- Gear and colours ([gear.md](gear.md)): only Spike, Nova and Bärchen, only in the textured look (not in dots, the scene, the talking frame or the fight); 19 pieces, the commander, the Hangar tab and earning are not built.
 - Ships page ([ships.md](ships.md)): not tried on a phone yet (the battle moves up to 24 000 dots on the CPU each frame); works on the site only (the Pointella app leaves the models out).
 - Story scene draft ([story-scene.md](story-scene.md)): not tried on a phone yet (two characters built and skinned on the CPU plus the ships: may be heavy); works on the site only (the Pointella app leaves the models out); the talk's words, the number of ships, the frame sizes and Auto on are choices for Phex; the mouth only opens the jaw (the textured two too: their chin and lower lip drop; on the warrior the chin stretches more than the lip opens). Two of its checks (the frames' tint, the listener keeping still) failed once on Phex's PC and were made sturdier (tints read from `--side`, the jaw kept per line); watch them there. The boss fight (a battle a ship, up to 24 000 effect dots each, moved on the CPU) is not tried on a phone. The core boss scene and the story load 16 ships and run 16 battles: likely heavy on a phone, not tried there; with the two textured characters (5.5 and 4.2 MB, a three.js renderer a frame) heavier still. Full screen and the landscape lock on the phone are not tried (headless refuses them; the test checks the asks).
 - Face tool ([characters.md](characters.md#the-face-tool)): not tried on a phone (dragging, sliders, Save and Copy there); Jade is not in it; Bärchen's "oo" and wide open jaw still bend his cheeks, and his frown hardly shows (white brows, the model).
-- Talking frame ([characters.md](characters.md), "The talking frame (faces that talk)"): not tried on a phone; a few faint hairlines still show on the cheeks in a big smile seen very close (Marek, Spike; cause not found), and Bärchen's upper lip has one light chip; the textured models' face points are measured by eye (Nova's and Bärchen's gone over in the Face tool, the other seven not yet); the mouth shapes, the teeth, the blinks and the head moves are choices for Phex; a closed eye is stretched skin, so a very close look shows it; frame time on a phone with the new shapes not measured; the plain low-poly model shows shards round the open mouth; the jaw turn, shape strength, sounds and mood strengths are choices for Phex. On the textured models the open mouth's edge follows the mesh's triangles (a little jagged on the low-poly lips, no teeth or tongue); their eyes look blank in the texture itself (not the rig).
-- Textured characters ([characters.md](characters.md), "Textured"): not tried on a phone yet (a 340 000-triangle skinned model with a 4K texture each).
+- Talking frame ([characters.md](characters.md), "The talking frame (faces that talk)"): a few faint hairlines still show on the cheeks in a big smile seen very close (Marek, Spike; cause not found), and Bärchen's upper lip has one light chip; the textured models' face points are measured by eye (Nova's and Bärchen's gone over in the Face tool, the other seven not yet); the mouth shapes, the teeth, the blinks and the head moves are choices for Phex; a closed eye is stretched skin, so a very close look shows it; frame time on a phone with the new shapes not measured; the plain low-poly model shows shards round the open mouth; the jaw turn, shape strength, sounds and mood strengths are choices for Phex. On the textured models the open mouth's edge follows the mesh's triangles (a little jagged on the low-poly lips, no teeth or tongue); their eyes look blank in the texture itself (not the rig).
 - Twelve new ships ([ships.md](ships.md), "The fleet"): names and weapons are choices for Phex; not tried on a phone (the ships page now has fifteen).
 - The Rim ships ([ships.md](ships.md), "The fleet"; hauler, mining ship, pirate raider, made with Sogni): set, names and weapons are choices for Phex; not tried on a phone; small emblems come out smudged; the parade clip already rendered does not show them; the game's own convoys, drills and pirates are still drawn as before.
 - Buildings ([builds.md](builds.md)): not tried on a phone; works on the site only (the Pointella app leaves the models out); not used yet in the scenes, trailers or the page of a team's buildings; the page of their own and the wreck made from the heavy cruiser are choices for Phex.
@@ -191,13 +193,14 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing app: the frame's photo (camera app, its small picture), picture (Android's picker) and share (share sheet) discs are not tried on a phone ([lms/rules.md](lms/rules.md), "Your frame's discs in the app"); which disc Phex saw open the wrong thing is still to confirm with the new page titles.
 - Docs whose opening lines are behind the code: [lms/mercs.md](lms/mercs.md) and [lms/wings.md](lms/wings.md) ("nothing is built"), [lms/planets.md](lms/planets.md) (draft, open questions that are answered), [lms/online-server.md](lms/online-server.md) and [lms-render.md](lms-render.md), "Hosting" (Render as the host, the next one open: it is OVH since PR 337), [lms/testers.md](lms/testers.md) (the reports' address is Render's). For whoever works on that part next.
 - Model kit ([model-kit.md](model-kit.md)): `sogni.mjs` (asking Sogni for pictures and models) has not run against the service since it moved into the repo; the automatic brightness is a choice.
-- The Phone check page ([testing.md](testing.md#the-phone-check)): itself not tried on a phone (full height of the opened page, Copy, the frame count); which nineteen things it asks is a choice.
+- The Phone check page ([testing.md](testing.md#the-phone-check)): itself not tried on a phone (full height of the opened page, Copy, the frame count); which things it asks is a choice.
 
 ## Solved
 
 Newest first, from 2026-12-22 on: what it was, and what closed it. Every line starts with its date
 (`tests/check-lists.mjs`): one without is still open and belongs above.
 
+- 2026-12-22: `test-voice-follow` ("a new split in the app") failed about every second time: its stand-in for the app took all the sound up to the new spot at once, so nothing had to start again; it takes no more during the jump now, as the real app does.
 - 2026-12-22: `test-voice` tapped to finish the story scene's first line and on a slow computer hit just after its end, which starts the next line; it waits for the line to end now.
 - 2026-12-22: the Chill opening stalled at first lines and first ship flights, and its switches were hard cuts (PR 411; measured headless, the phone try is still open above).
 - 2026-12-22: the Buildings page left its list a strip of about 130 px on a phone on its side (PR 408).

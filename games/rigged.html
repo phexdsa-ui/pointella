@@ -92,19 +92,19 @@ addEventListener('pointerdown', (e) => {
   if (e.target?.closest?.('#sound, #tour')) return; // those taps do their own thing
   if (state.tour && state.line && voice.on && !state.saying) { state.lineN--; sayLine(state.who); } // the line again, now aloud
 }, true);
-Object.assign(state, { lineN: 0, line: null, at: 0, saying: null, jaw: 0, hold: TOUR_SECS, lineStart: 0 });
+Object.assign(state, { greet: null, saidAt: 0, lineN: 0, line: null, at: 0, saying: null, jaw: 0, hold: TOUR_SECS, lineStart: 0 });
 function sayLine(who) { // the next line, said aloud when there is a file for it
-  voice.stop(); state.saying = null; state.at = 0; state.hold = TOUR_SECS;
+  voice.stop(); state.saying = null; state.at = 0; state.saidAt = 0; state.hold = TOUR_SECS;
   if (!talks(who)) { state.line = null; $('say').hidden = true; return; }
   const text = TALK_LINES[state.lineN++ % TALK_LINES.length], n = state.lineN;
   state.line = text; state.lineStart = performance.now(); $('say').textContent = ''; $('say').hidden = false;
   if (voice.on && voice.has(who, text)) voice.play(who, text).then((v) => {
-    if (state.lineN !== n || !state.tour || state.who !== who) { v?.stop(); return; }
+    if (state.lineN !== n || !(state.tour || state.greet === who) || state.who !== who) { v?.stop(); return; }
     state.saying = v; if (v) { state.lineStart = performance.now(); state.hold = Math.max(TOUR_SECS, v.dur + 1.5); }
   });
   else state.hold = Math.max(TOUR_SECS, text.length / TYPE + 1.5);
 }
-function hush() { voice.stop(); state.saying = null; state.line = null; $('say').hidden = true; }
+function hush() { voice.stop(); state.saying = null; state.line = null; state.greet = null; state.saidAt = 0; $('say').hidden = true; }
 
 // Loading in steps, each shown in the row of dots (the work between them holds the page).
 const DOTS = 12;
@@ -162,13 +162,19 @@ async function show(who) {
   document.documentElement.style.setProperty('--tint-a', c.R.tint[0]); document.documentElement.style.setProperty('--tint-b', c.R.tint[1]);
   $('name').textContent = c.R.title; $('name').hidden = !state.tour;
   $('load').hidden = true; state.loading = false; state.shownAt = performance.now(); t0 = performance.now();
-  if (state.tour) sayLine(who); else hush();
+  if (state.tour || state.greet === who) sayLine(who); else hush();
 }
 // Play all: each character in turn, looking around, then the next; any other tap stops it.
 function setTour(on) {
   state.tour = on; lit($('tour'), on); $('name').hidden = !on || !state.who;
   if (on) { setMove('look', true); const ids = Object.keys(RIGGED); if (!state.who && !state.loading) show(ids[0]); else { state.shownAt = performance.now(); if (state.who && !state.loading) sayLine(state.who); } }
   else hush();
+}
+// A tapped name: that character comes and says one line (Phex: "when i click others they aint talking"); tapped again, the next line.
+function greet(who) {
+  if (state.tour) setTour(false); else hush();
+  state.greet = who;
+  if (state.who === who && !state.loading) sayLine(who); else show(who);
 }
 function nextInTour() { const ids = Object.keys(RIGGED); state.tourShown++; show(ids[(ids.indexOf(state.who) + 1) % ids.length]); }
 function setMove(m, keepTour = false) { if (!keepTour && state.tour) setTour(false); state.move = m; t0 = performance.now(); for (const b of $('bar').querySelectorAll('[data-move]')) lit(b, b.dataset.move === m); }
@@ -202,7 +208,7 @@ function showOutfit() { // after a character came, or Outfit was tapped
 }
 $('dress').onclick = () => { state.dressing = !state.dressing; showOutfit(); };
 
-for (const [who, R] of Object.entries(RIGGED)) $('cast').append(viewKey(R.title, null, { data: { who }, onclick: () => { if (state.tour) setTour(false); show(who); } }));
+for (const [who, R] of Object.entries(RIGGED)) $('cast').append(viewKey(R.title, null, { data: { who }, onclick: () => greet(who) }));
 const toKey = pickRow($('cast'));
 for (const m of Object.keys(MOVES)) $('moves').append(viewKey(...NAMES[m], { tab: true, data: { move: m }, onclick: () => setMove(m) }));
 for (const m of Object.keys(SHOWS)) $('fights').append(viewKey(...NAMES[m], { data: { move: m }, onclick: () => setMove(m) }));
@@ -238,6 +244,7 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
     if (text) state.at = V ? (V.done() ? text.length : Math.min(text.length - 1, V.said() * text.length)) : Math.min(text.length, secs * TYPE);
     const saying = !!text && state.at < text.length;
     if (text) $('say').textContent = text.slice(0, Math.floor(state.at));
+    if (text && !saying && !state.tour) { state.saidAt ||= now; if (now - state.saidAt > 1500) hush(); } // one line, then the words go
     params = talker.update(dt, { talking: saying, tune: cur.R.tune, text: text ?? '', at: state.at, mood: text ? moodOf(text) : 'neutral', level: saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
     state.params = params;
     state.jaw = params.jawOpen;
