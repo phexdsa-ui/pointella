@@ -159,7 +159,7 @@ try {
   check('tap Voice: muted, the pill dark', !s().voice.on && !pill().classList.contains('on') && pill().getAttribute('aria-pressed') === 'false');
   const n = F.calls.length;
   await tap(log);
-  await wait(300);
+  await until(() => s().shown > 0, 3000);
   check('muted: the next line types at its own pace, no voice', F.calls.length === n && !s().saying && s().shown > 0, `${s().shown} letters`);
   await until(() => !s().typing, 8000);
   await tap(pill());

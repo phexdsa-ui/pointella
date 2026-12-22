@@ -156,8 +156,13 @@ try {
     section('Talk, with a tap and a real recording');
     await tap(d().getElementById('talk'));
     check('the line is said', await until(() => s().saying, 8000));
-    const seen = { round: 0, wide: 0, press: 0, blink: 0, furthest: 0 }, V2 = s().saying, got = new Set();
-    await until(() => { const p = s().params, m = V2?.mouth?.(); if (m) got.add(m.v); seen.round = Math.max(seen.round, p.mouthRound); seen.wide = Math.max(seen.wide, p.mouthWide); seen.press = Math.max(seen.press, p.lipPress); return !V2 || V2.done(); }, 12000);
+    // up to three lines: with few frames a second one line's short wide sounds can fall between two frames
+    const seen = { round: 0, wide: 0, press: 0 }, got = new Set();
+    for (let k = 0, V2 = null; k < 3 && !(got.size > 5 && seen.round > 0.25 && seen.wide > 0.25); k++) {
+      const last = V2; if (!await until(() => s().saying && s().saying !== last, 12000)) break;
+      V2 = s().saying;
+      await until(() => { const p = s().params, m = V2.mouth?.(); if (m) got.add(m.v); seen.round = Math.max(seen.round, p.mouthRound); seen.wide = Math.max(seen.wide, p.mouthWide); seen.press = Math.max(seen.press, p.lipPress); return V2.done(); }, 12000);
+    }
     // (m, b, p last a few hundredths: a slow frame can step over them, so they are checked on the talker above)
     check('its mouth goes through round and wide shapes, from the recording', got.size > 5 && seen.round > 0.25 && seen.wide > 0.25, `${[...got].join('')} round ${seen.round.toFixed(2)} wide ${seen.wide.toFixed(2)} pressed ${seen.press.toFixed(2)}`);
     // counted, not caught in the act: a blink is shorter than a slow frame (its shape is checked on the talker above)

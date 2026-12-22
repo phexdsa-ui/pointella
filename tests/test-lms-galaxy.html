@@ -396,7 +396,7 @@ try {
   {
     const fr = await open('&galaxy'), L = fr.contentWindow.__lms;
     await until(() => L.galaxyServer, 3000);
-    check('the released game and the app: the live server', /pointella-lms\.onrender/.test(L.galaxyServer('phexdsa-ui.github.io', '/pointella/lms/games/lms.html')) && /pointella-lms\.onrender/.test(L.galaxyServer('appassets.androidplatform.net', '/assets/web/games/lms.html')));
+    check('the released game and the app: the live server', /158-69-0-205\.sslip\.io/.test(L.galaxyServer('phexdsa-ui.github.io', '/pointella/lms/games/lms.html')) && /158-69-0-205\.sslip\.io/.test(L.galaxyServer('appassets.androidplatform.net', '/assets/web/games/lms.html')));
     check('main\'s preview page: the dev server, with main\'s code', /pointella-lms-dev/.test(L.galaxyServer('phexdsa-ui.github.io', '/pointella/games/lms.html')));
     fr.remove();
   }
