@@ -845,6 +845,19 @@ try {
   await tap(disc(3), { win }); await wait(60); await tap(disc(3), { win }); refresh();
   check('a double tap on a disc selects only that fleet', L.view.selected.size === 1 && L.view.selected.has(me.fleets[3].id) && disc(3).classList.contains('sel') && !disc(0).classList.contains('sel'));
   check('…and changes nothing else (its type stays, no ring)', f2.type === before && ring().hidden);
+  // Phex (2026-12-22): "double tap on an already selected fleet (side bar) should toggle to select all"
+  const twice = async (i) => { await wait(400); await tap(disc(i), { win }); await wait(60); await tap(disc(i), { win }); refresh(); };
+  const picked = () => me.fleets.map((f) => (L.view.selected.has(f.id) ? f.idx + 1 : '-')).join('');
+  await twice(3);
+  check('a double tap on the selected fleet selects all, All lights up', picked() === '12345' && doc.getElementById('all').classList.contains('on') && ring().hidden, picked());
+  await twice(3);
+  check('…and again: only that fleet', picked() === '---4-' && !doc.getElementById('all').classList.contains('on'), picked());
+  L.view.selected.add(me.fleets[0].id); refresh();
+  await twice(0);
+  check('a double tap on a fleet of a part group selects all', picked() === '12345', picked());
+  L.view.selected.clear(); L.view.selected.add(me.fleets[0].id); refresh();
+  await twice(3);
+  check('a double tap on a fleet out of the group still selects only it', picked() === '---4-', picked());
   await wait(400);
   await tap(disc(0), { win, hold: 700 });
   check('a long tap opens fleet 1\'s ring', !ring().hidden && L.ringFid === me.fleets[0].id);
