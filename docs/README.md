@@ -19,6 +19,7 @@ request keeps these true and extends them: what to update is listed in
 | [story-scene.md](story-scene.md) | Story mode: draft of the scene generator (wide screen, two framed people bottom left and right, their talk in a chat log between them, ships flying behind, fighting one of the game's monsters, or two team fleets turning on a core boss, the vault, also as a timed story with a retreat). |
 | [promo.md](promo.md) | The promo played live (`games/promo.html`): a trailer made of the real pages, the shot list, the player, the page clock that holds a shot until its cut. |
 | [ships.md](ships.md) | Ships: textured models from pictures with glowing dot highlights on top; how a ship is made from a view sheet with Tripo, or from one picture with Sogni. |
+| [model-kit.md](model-kit.md) | From a picture to a ship, building or gear piece in the repo: the tools (`tools/model-kit`), the steps, what was tried. |
 | [builds.md](builds.md) | Buildings: station, turret, warp portal, drill and a wrecked ship as textured models with glowing dots, and their page. |
 | [ui-patterns.md](ui-patterns.md) | How the controls are built (tokens, markup, CSS, `create...()` modules, tests) and the shapes to pick from (disc, arc, ring round a spot, pill, panel, tab, key, viewer page); how to add a HUD part. Read before adding a control. |
 | [rings.md](rings.md) | The ring menus: floater ring, singer ring, center rings (tap / hold the middle), dice rings. |

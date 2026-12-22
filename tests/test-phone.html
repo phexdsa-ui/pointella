@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Phone check test</title>
+<!-- The phone check (tests/phone.html) with simulated touches: open a page, its frames are counted, OK, Problem with
+     a note, Later, the report, and that it goes on where you left. Also its list and the numbers. -->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { position: fixed; right: 0; bottom: 0; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, frameErrors, keepStorage, tap, until, wait } from './test-touch.js';
+import { CHECKS } from './phone-checks.js';
+import { summary, report } from './phone-report.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+localStorage.removeItem('pointella-phone-check');
+const frame = document.createElement('iframe'); document.body.append(frame);
+const el = (id) => frame.contentDocument.getElementById(id), P = () => frame.contentWindow.__phone;
+const open = async (q = '') => { frame.src = 'about:blank'; await wait(50); frame.src = `phone.html${q}`; return until(() => P() && el('title')?.textContent, 10000); };
+const say = (w) => tap(frame.contentDocument.querySelector(`[data-say=${w}]`), { win: frame.contentWindow });
+const hit = (id) => tap(el(id), { win: frame.contentWindow });
+try {
+  section('the numbers and the text');
+  { const g = [...Array(95).fill(10), ...Array(5).fill(50)], s = summary(g); check('95 fast frames and 5 slow ones: 83 fps, slow end 50 ms', s.fps === 83 && s.p95 === 50, JSON.stringify(s)); }
+  { const C = [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }, { id: 'c', title: 'C' }], r = report(C, { a: { say: 'ok', build: 7 }, b: { say: 'problem', note: 'too dark\nand slow', fps: { fps: 20, p95: 80 }, build: 7 } }, { build: 7, device: 'Phone', screen: '360x640', dpr: 3 });
+    check('problems first, with their note and speed, then OK, then what is open', r.indexOf('PROBLEM (1)') < r.indexOf('OK (1)') && /B \[b\]: 20 fps, slow frames 80 ms\n  too dark\n  and slow/.test(r) && r.endsWith('Not looked at (1): C'), r); }
+
+  section('the list');
+  check('ids are used once, every check has its words', new Set(CHECKS.map((c) => c.id)).size === CHECKS.length && CHECKS.every((c) => c.title && c.steps.length && c.ask && c.group && c.gap));
+
+  section('on the phone');
+  check('it opens at the first check', await open() && P().at === 0 && el('title').textContent === CHECKS[0].title);
+  const W = frame.contentWindow, D = frame.contentDocument;
+  check('nothing is wider than the screen', D.documentElement.scrollWidth <= W.innerWidth, D.documentElement.scrollWidth);
+  check('every key is big enough for a finger (44 px, the dots 32)', [...D.querySelectorAll('button')].every((b) => { const r = b.getBoundingClientRect(); return !r.width || r.height >= (b.closest('#dots') ? 32 : 44); }));
+  await hit('open');
+  check('Open it: the page fills the screen, with Done looking under it', !el('look').hidden && !!P().frame && P().frame.getBoundingClientRect().height > W.innerHeight - 80 && el('done').getBoundingClientRect().bottom <= W.innerHeight + 1);
+  check('its frames a second are counted', await until(() => /^\d+ frames a second/.test(el('fps').textContent), 15000), el('fps').textContent);
+  await wait(1500); await hit('done');
+  check('Done looking: the page is gone, the speed is kept', el('look').hidden && !P().frame && P().answers[CHECKS[0].id].fps.fps > 0);
+  await say('ok');
+  check('OK goes on to the next', P().at === 1 && P().answers[CHECKS[0].id].say === 'ok');
+  await say('problem');
+  check('Problem asks what is wrong', P().at === 1 && !el('noteBox').hidden);
+  el('note').value = 'The colours look flat'; el('note').dispatchEvent(new Event('input')); await hit('next');
+  check('Next keeps the words and goes on', P().at === 2 && P().answers[CHECKS[1].id].note === 'The colours look flat');
+  await say('skip');
+  check('Later goes on too', P().at === 3);
+  await hit('toEnd');
+  check('the report holds all three', /PROBLEM \(1\)/.test(el('text').value) && /The colours look flat/.test(el('text').value) && /OK \(1\)/.test(el('text').value) && el('text').value.includes(`Not looked at (${CHECKS.length - 2})`), el('text').value);
+
+  section('again later');
+  check('it goes on where you left', await open() && P().at === 3);
+  check('?check=<id> opens that one', await open(`?check=${CHECKS[6].id}`) && P().at === 6);
+  const noPage = CHECKS.findIndex((c) => !c.page); await open(`?check=${CHECKS[noPage].id}`);
+  check('something in an app has no page to open, only the words', el('open').hidden && !!el('steps').children.length);
+  await hit('toEnd'); await hit('again');
+  check('Start over: from the first, no answers', P().at === 0 && !Object.keys(P().answers).length);
+  const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | '));
+} catch (e) { check('the checks ran to the end', false, e.message); }
+restore(); frame.remove(); t.done();
+</script>

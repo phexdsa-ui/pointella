@@ -45,7 +45,7 @@ was one long list of featured cards, then News, Visuals and Tests.
   the demo clip (kind `video`; `wide: true` = landscape, the whole row).
 - **Face**: the floating app, Sing along, then the face's cards from
   `tests.js`.
-- **Tests**: Run all and its summary, then a row of tabs (`TABS` in
+- **Tests**: Run all, the **Phone check** beside it ([testing.md](testing.md#the-phone-check)), and Run all's summary, then a row of tabs (`TABS` in
   `tests.js`: one subject each) and that subject's rows, so the list is never
   the whole hundred at once. **Run these N** runs the open tab only; Run all
   opens the tab of the page it is running. The last tab opened is kept

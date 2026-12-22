@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phone check · Pointella</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<!-- What only a real phone can show, one thing at a time (docs/testing.md, "The phone check"): read what to
+     do, look at the page (its frames a second are counted meanwhile), say OK or Problem. The report is text to
+     copy into the chat. The list: tests/phone-checks.js. ?check=<id> starts at one. -->
+<style>
+html, body { margin: 0; height: 100%; background: var(--night-900); color: var(--ink); font-family: var(--font-text); }
+[hidden] { display: none !important; }
+main { box-sizing: border-box; max-width: 560px; min-height: 100%; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; }
+h1 { margin: 0; font: 400 26px/1.15 var(--font-display); color: var(--dot-soft); }
+h2 { margin: 0; font: 500 22px/1.2 var(--font-text); }
+p, ol { margin: 0; line-height: 1.45; } ol { padding-left: 22px; } li + li { margin-top: 6px; }
+.muted { color: var(--ink-muted); font-size: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; } .row .pt-key { flex: 1 1 96px; height: 52px; }
+#dots { display: flex; flex-wrap: wrap; gap: 4px; }
+#dots button { width: 32px; height: 32px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+#dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--night-600); }
+#dots .ok i { background: var(--mood-mint); } #dots .problem i { background: var(--mood-rose); } #dots .skip i { background: var(--mood-amber); }
+#dots .now i { box-shadow: 0 0 0 3px var(--night-900), 0 0 0 5px var(--dot); }
+textarea { box-sizing: border-box; width: 100%; min-height: 96px; padding: 12px; border-radius: 18px; border: 1.5px solid var(--rim-strong); background: var(--night-800); color: var(--ink); font: 400 16px/1.4 var(--font-text); }
+#text { min-height: 220px; font-size: 14px; }
+#look { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--night-900); }
+#look iframe { flex: 1 1 0; min-height: 0; width: 100%; border: 0; display: block; }
+#lookBar { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 10px max(6px, env(safe-area-inset-bottom)); }
+#fps { flex: 1; font-size: 14px; color: var(--ink-muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Phone check</h1>
+  <div id="dots" aria-label="All checks"></div>
+  <section id="ask" style="display:flex;flex-direction:column;gap:14px">
+    <p id="where" class="muted"></p>
+    <h2 id="title"></h2>
+    <ol id="steps"></ol>
+    <button id="open" class="pt-key main" style="height:52px"><span>Open it</span></button>
+    <div id="answer">
+      <p id="question" style="margin-bottom:12px"></p>
+      <div class="row">
+        <button class="pt-key" data-say="ok">OK</button>
+        <button class="pt-key" data-say="problem">Problem</button>
+        <button class="pt-key" data-say="skip">Later</button>
+      </div>
+      <div id="noteBox" hidden style="margin-top:12px">
+        <textarea id="note" aria-label="What is wrong" placeholder="What is wrong?"></textarea>
+        <div class="row" style="margin-top:10px"><button id="next" class="pt-key main">Next</button></div>
+      </div>
+    </div>
+  </section>
+  <section id="end" hidden>
+    <h2 style="margin-bottom:8px">Your report</h2>
+    <p class="muted" style="margin-bottom:12px">Copy it and paste it into the chat with Claude.</p>
+    <textarea id="text" readonly aria-label="The report"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button id="copy" class="pt-key main">Copy</button>
+      <button id="share" class="pt-key">Share</button>
+      <button id="again" class="pt-key">Start over</button>
+    </div>
+  </section>
+  <button id="toEnd" class="pt-key" style="align-self:center;margin-top:auto">Show the report</button>
+</main>
+<div id="look" hidden>
+  <div id="holder" style="flex:1 1 0;min-height:0;display:flex"></div>
+  <div id="lookBar"><span id="fps"></span><button id="done" class="pt-key main">Done looking</button></div>
+</div>
+<script type="module">
+import { CHECKS } from './phone-checks.js';
+import { VERSION } from '../version.js';
+import { summary, report } from './phone-report.js';
+
+const BUILD = VERSION?.build ?? 'local copy';
+
+const $ = (id) => document.getElementById(id), KEY = 'pointella-phone-check';
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+let answers = load(), at = 0, meter = null;   // answers: id -> { say, note, fps, build }
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(answers)); } catch { /* private mode: until it is closed */ } };
+const state = window.__phone = { get at() { return at; }, get answers() { return answers; }, get frame() { return $('holder').firstChild; } };
+
+function show(i) {
+  at = i;
+  const end = i >= CHECKS.length, C = CHECKS[i];
+  $('ask').hidden = end; $('end').hidden = !end; $('toEnd').hidden = end; $('noteBox').hidden = true;
+  $('dots').replaceChildren(...CHECKS.map((c, k) => {
+    const b = document.createElement('button'); b.type = 'button'; b.append(document.createElement('i'));
+    b.className = `${answers[c.id]?.say ?? ''}${k === i ? ' now' : ''}`; b.setAttribute('aria-label', `${c.title}: ${answers[c.id]?.say ?? 'open'}`); b.onclick = () => show(k);
+    return b;
+  }));
+  if (end) { $('text').value = report(CHECKS, answers, { build: BUILD, device: navigator.userAgent, screen: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio }); return; }
+  $('where').textContent = `${i + 1} of ${CHECKS.length} · ${C.group}`;
+  $('title').textContent = C.title; $('question').textContent = C.ask;
+  $('steps').replaceChildren(...C.steps.map((s) => { const li = document.createElement('li'); li.textContent = s; return li; }));
+  $('open').hidden = !C.page; $('note').value = answers[C.id]?.note ?? '';
+  for (const b of document.querySelectorAll('[data-say]')) b.classList.toggle('on', answers[C.id]?.say === b.dataset.say);
+  scrollTo(0, 0);
+}
+const nextOpen = () => { for (let k = at + 1; k < CHECKS.length; k++) if (!answers[CHECKS[k].id]) return k; return CHECKS.length; };
+const answer = (more) => { const id = CHECKS[at].id; answers[id] = { ...answers[id], build: BUILD, ...more }; keep(); };
+
+$('open').onclick = () => {
+  const f = document.createElement('iframe'); f.title = CHECKS[at].title; f.allow = 'autoplay; microphone'; f.src = '../' + CHECKS[at].page;
+  $('holder').replaceChildren(f); $('look').hidden = false; $('fps').textContent = 'Loading…';
+  // the framed page's own frames, counted from the outside: what the phone manages while it draws
+  const gaps = []; let last = 0, shown = 0, alive = true;
+  const tick = (now) => {
+    if (!alive) return;
+    if (last && !document.hidden) gaps.push(now - last);
+    last = now;
+    if (now - shown > 1000 && gaps.length > 5) { shown = now; $('fps').textContent = `${summary(gaps.slice(-60)).fps} frames a second`; }
+    requestAnimationFrame(tick);
+  };
+  f.onload = () => { gaps.length = 0; };   // its loading does not count
+  requestAnimationFrame(tick);
+  meter = () => { alive = false; return gaps.length > 30 ? summary(gaps) : null; };
+};
+$('done').onclick = () => {
+  const m = meter?.(); meter = null;
+  if (m) answer({ fps: m });
+  $('holder').replaceChildren(); $('look').hidden = true;   // the page stops drawing
+};
+for (const b of document.querySelectorAll('[data-say]')) b.onclick = () => {
+  const say = b.dataset.say; answer({ say });
+  if (say === 'problem') { for (const x of document.querySelectorAll('[data-say]')) x.classList.toggle('on', x === b); $('noteBox').hidden = false; $('note').focus(); } else { answer({ note: '' }); show(nextOpen()); }
+};
+$('note').oninput = () => answer({ note: $('note').value.trim() });
+$('next').onclick = () => show(nextOpen());
+$('toEnd').onclick = () => show(CHECKS.length);
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('text').value); } catch { $('text').select(); document.execCommand('copy'); }
+  $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 2000);
+};
+$('share').hidden = !navigator.share;
+$('share').onclick = () => navigator.share({ text: $('text').value }).catch(() => {});
+$('again').onclick = () => { answers = {}; keep(); show(0); };
+
+const asked = CHECKS.findIndex((c) => c.id === new URLSearchParams(location.search).get('check'));
+at = -1; show(asked >= 0 ? asked : nextOpen());
+</script>
+</body>
+</html>
