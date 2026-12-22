@@ -97,6 +97,16 @@ onto the minimap; now they get smaller and stay in their room (**choice**). The 
 - The ⚡ pills on flying fleets step aside while a fleet ring, the build ring, the open chat or your
   frame is open (**choice**: they lay over them on Phex's phone).
 
+## The camera hole
+
+The map and the grounds of the full screen pages go to the very edge of the screen, under the camera hole;
+buttons and text stay clear of its strip, on whichever side it is (**choice**, after Phex's "thats not
+fullscreen yet" with a black strip there in the app). `--in-l`, `--in-r`, `--in-t`, `--in-b` in `hud.css`
+are the strips: the browser's `env(safe-area-inset-*)`, or what the app says (`Cutout.java` in
+`android/shell` sets `--cut-*`; it no longer pads the page for the hole, only for bars and the keyboard).
+In JS `insets()` in `hud.js` gives the same in px. A new part at an edge uses these, and `hudAudit` lists
+parts in the strip as `hole`. `tests/test-lms-hud.html` plays a hole left, right and on top.
+
 ## What only a phone shows
 
 The browser's bars coming and going, the camera hole, a font that loads late

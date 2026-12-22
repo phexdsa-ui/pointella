@@ -34,6 +34,13 @@ const LAP = new Set(['avatar|name field', 'avatar|badge']);   // the name's fiel
 const OVER = new Set(['open chat', 'planet card']);
 const TAP = new Set(['avatar disc', 'your disc', 'name field', 'minimap disc', 'fleet', 'skill', 'camera disc', 'avatar']);
 
+// how far from each edge buttons and text stay, in px: the HUD's own edge, or the camera hole's strip where that is
+// wider (hud.css --in-*; #hud's padding is the same sum, worked out by the browser)
+export function insets(doc = document) {
+  const hud = doc.getElementById('hud'), cs = hud && getComputedStyle(hud), n = (k) => Math.max(8, parseFloat(cs?.[k]) || 0);
+  return { left: n('paddingLeft'), top: n('paddingTop'), right: n('paddingRight'), bottom: n('paddingBottom') };
+}
+
 export function createHud(doc = document) {
   const $ = (id) => doc.getElementById(id);
   const gauges = createGauges($('gauges'));
@@ -100,10 +107,12 @@ export function hudParts(doc = document) {
 }
 export function hudAudit(doc = document, { tap = 30 } = {}) {
   const win = doc.defaultView, W = win.innerWidth, H = win.innerHeight, parts = hudParts(doc);
-  const overlap = [], off = [], small = [];
+  const overlap = [], off = [], small = [], hole = [], edge = insets(doc);
   for (const p of parts) {
     const r = p.r;
     if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) off.push(`${p.name} ${p.id}`);
+    // in the camera hole's strip (a strip under 8 px is none)
+    if ((edge.left > 8 && r.left < edge.left - 1) || (edge.right > 8 && r.right > W - edge.right + 1) || (edge.top > 8 && r.top < edge.top - 1)) hole.push(`${p.name} ${p.id}`);
     if (TAP.has(p.name) && Math.min(r.width, r.height) < tap) small.push(`${p.name} ${p.id} ${Math.round(r.width)}x${Math.round(r.height)}`);
   }
   for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
@@ -112,5 +121,5 @@ export function hudAudit(doc = document, { tap = 30 } = {}) {
     if (LAP.has(`${a.name}|${b.name}`) || LAP.has(`${b.name}|${a.name}`) || OVER.has(a.name) || OVER.has(b.name)) continue;
     if (gap(a, b) < -1) overlap.push(`${a.name} ${a.id} / ${b.name} ${b.id}`);
   }
-  return { overlap, off, small, parts: parts.length };
+  return { overlap, off, small, hole, parts: parts.length };
 }

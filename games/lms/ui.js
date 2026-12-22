@@ -33,7 +33,7 @@ import { VERSION as GAME_VERSION } from './sync.js';
 import { createChat } from './chat.js';
 import { MONSTER_COLOUR } from './monsters.js';
 import { drawSystemMini } from './stars.js';
-import { createHud, hudAudit } from './hud.js';
+import { createHud, hudAudit, insets } from './hud.js';
 import { KIND_COLOUR, reachOf } from './build-view.js';
 import { ringDisc, addHalo, keepOn, drawHalo, FLEET_HALO, BUILD_HALO } from './ring.js';
 import { STRUCT, STRUCT_IDS, teamPays } from './build.js';
@@ -1084,7 +1084,7 @@ function watchGot(w) {   // net.js onWatch: a watched game arrived (or ended: nu
 function watchPlace() {   // the bar under the avatar and the minimap, right of the camera discs
   if (!watchView.isOn) return;
   const cams = $('cams').getBoundingClientRect(), av = $('avatar').getBoundingClientRect(), mm = $('minimap').getBoundingClientRect();
-  watchView.place({ left: Math.round(cams.right + 8), top: Math.round(Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom, $('cam-help').getBoundingClientRect().bottom) + 10), right: 8 });
+  watchView.place({ left: Math.round(cams.right + 8), top: Math.round(Math.max(av.bottom, mm.bottom, $('gauges').getBoundingClientRect().bottom, $('cam-help').getBoundingClientRect().bottom) + 10), right: insets().right });
 }
 addEventListener('resize', watchPlace);
 function builtToggle(on = !builtView.isOpen) {
@@ -1144,8 +1144,8 @@ function aerieShow() { const b = $('cam-aerie'); b.hidden = !(net?.sys != null &
 $('cam-aerie').addEventListener('click', () => { if (aerieView.isOpen) { aerieView.close(); return; } if (wingView.isOpen) wingView.close(); if (mercView.isOpen) mercView.close(); aerieView.open(); aerieWhere(); });
 // the pages from your frame and the Aerie's board open full screen, over the HUD (Phex: "such menus please full
 // screen"); each has its title and its ✕ at the top
-const FULL = { left: 8, top: 8, right: 8, bottom: 8 };
-function aerieWhere() { aerieView.place(FULL); }
+const FULL = () => insets();   // 8 px from the edges, clear of the camera hole
+function aerieWhere() { aerieView.place(FULL()); }
 addEventListener('resize', () => aerieView.isOpen && aerieWhere());
 let analysed = null;   // the server's answer to an analysis: resolves hall-view's promise
 function looksGot(m) {
@@ -1174,7 +1174,7 @@ function hallOpen(mine = null) {
 function wingGot(st) { wingView.take(st); chat.wing(!!(net?.sys != null && st.mine)); }
 function wingPlace() {
   if (!wingView.isOpen) return;
-  wingView.place(FULL);
+  wingView.place(FULL());
 }
 addEventListener('resize', wingPlace);
 // mercs (docs/lms/mercs.md): your rented crews, a mission each; the page in the map's place, like the Wing page
@@ -1220,7 +1220,7 @@ function goDock() {
 }
 function mercPlace() {
   if (!mercView.isOpen) return;
-  mercView.place(FULL);
+  mercView.place(FULL());
 }
 addEventListener('resize', mercPlace);
 function mercToggle(on = !mercView.isOpen, tab) {
