@@ -43,6 +43,7 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-web-set.html', title: 'Pages say they started', group: 'core', about: 'The floater and Last Man Standing say that they run once their scripts are through. Without that the apps go back to their built-in pages after a small update.', limit: 60000 },
   { file: 'tests/test-voice-wait.html', title: 'Words wait for the voice', group: 'resources', limit: 240000, about: 'A line\'s words start once, with its voice (src/chars/voice.js VOICE_WAIT): a slow voice file on the Characters page, the talking frame, the Face tool and the story scene, and one so late that it is dropped; a story\'s lines wait a second at most.' },
   { file: 'tests/test-model-kit.html', title: 'Model kit', group: 'resources', about: 'The maths that stands a generated model up (tools/model-kit): a tilted ship, a flat hull and a turret made of points come out straight with the nose to the front, and an engine\'s glow lands on its floor. The character maker (character.mjs): what is typed, the questions to Sogni, picking a picture, failures in plain words.' },
   { file: 'tests/test-lms-model-ships.html', title: 'Last Man Standing model ships', group: 'lms', limit: 90000, about: 'The motherships in real 3D: one faction a team, slanted, turning towards the fleet they send, lit from the upper left however they are turned, in their place among the dots, grey when beaten, dots with ?ships=0, the guide\'s names.' },

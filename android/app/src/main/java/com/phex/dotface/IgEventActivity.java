@@ -57,6 +57,7 @@ public class IgEventActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "Android");
         setContentView(web);
         web.loadUrl(PAGE);
+        WebSet.pages.add(again);
     }
 
     @Override protected void onResume() {
@@ -64,7 +65,10 @@ public class IgEventActivity extends Activity {
         if (web != null) web.evaluateJavascript("window.igResume && igResume()", null);
     }
 
+    private final Runnable again = this::recreate; // another set of pages (WebSet)
+
     @Override protected void onDestroy() {
+        WebSet.pages.remove(again);
         net.shutdownNow();
         if (web != null) web.destroy();
         super.onDestroy();

@@ -3,7 +3,6 @@ package com.phex.dotface;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -24,7 +23,6 @@ import java.io.IOException;
  * (src/app/update-notice.js) whose tap runs run().
  */
 final class Updater {
-    private static final String APK = "https://github.com/phexdsa-ui/pointella/releases/download/app/pointella.apk";
     private static final String TAG = "PointellaUpdate";
     private static volatile boolean busy;
 
@@ -62,11 +60,16 @@ final class Updater {
         new Thread(() -> {
             long latest = 0;
             try {
-                long mine = versionCode(ctx);
-                latest = latest();
+                long mine = WebSet.known(ctx, ReleaseCheck.versionCode(ctx));
+                WebSet.Newest newest = WebSet.newest(ctx, "app");
+                latest = newest.version;
                 if (latest <= mine) {
-                    toast(ctx, "Pointella is up to date (build " + build(mine) + ")");
-                    tell(step("uptodate", build(mine), -1, null));
+                    toast(ctx, "Pointella is up to date (build " + build(versionCode(ctx)) + ")");
+                    tell(step("uptodate", build(versionCode(ctx)), -1, null));
+                    return;
+                }
+                if (WebSet.update(ctx, newest.tag, Updater::tell)) { // only pages changed: no install
+                    toast(ctx, "Pointella is updated to build " + build(latest));
                     return;
                 }
                 if (Build.VERSION.SDK_INT >= 26 && !ctx.getPackageManager().canRequestPackageInstalls()) {
@@ -77,7 +80,7 @@ final class Updater {
                     return;
                 }
                 toast(ctx, "Downloading build " + build(latest) + "…");
-                install(ctx, build(latest));
+                install(ctx, newest.tag, build(latest));
             } catch (Exception e) {
                 Log.w(TAG, "update", e);
                 toast(ctx, "Update failed: " + e.getMessage());
@@ -96,7 +99,7 @@ final class Updater {
         Context ctx = app.getApplicationContext();
         new Thread(() -> {
             try {
-                then.found(latest(), versionCode(ctx));
+                then.found(WebSet.newest(ctx, "app").version, WebSet.known(ctx, ReleaseCheck.versionCode(ctx)));
             } catch (Exception e) {
                 Log.i(TAG, "check: " + e);
             }
@@ -123,21 +126,17 @@ final class Updater {
         return "{\"latest\":" + latest + ",\"mine\":" + mine + "}";
     }
 
-    @SuppressWarnings("deprecation")
+    /** The build in use: its pages' (WebSet) when they are newer than the APK. */
     static long versionCode(Context ctx) throws PackageManager.NameNotFoundException {
-        PackageInfo info = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
-        return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+        return WebSet.build(ctx, ReleaseCheck.versionCode(ctx));
     }
-
-    /** The versionCode of the "app" release, from its notes. */
-    private static long latest() throws IOException { return ReleaseCheck.latest("app"); }
 
     /** "versionCode N" in the release's JSON (its notes), or -1. */
     static long parseLatest(String json) { return ReleaseCheck.parse(json); }
 
     /** Streams the APK into Android's installer (SelfUpdate.install); the floater comes back after it. */
-    private static void install(Context ctx, long build) throws IOException {
-        SelfUpdate.install(ctx, APK, "pointella.apk", build, Updater::tell, Done.class,
+    private static void install(Context ctx, String tag, long build) throws IOException {
+        SelfUpdate.install(ctx, ReleaseCheck.downloadUrl(tag, "pointella.apk"), "pointella.apk", build, Updater::tell, Done.class,
                 () -> new Prefs(ctx).restartAfterUpdate(true));
     }
 

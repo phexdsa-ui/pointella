@@ -13,7 +13,7 @@ once and extended if the hash doesnt match?" The Pointella app had grown to
 | App | In the APK | Downloaded once, when first needed |
 | --- | --- | --- |
 | Pointella | all pages and scripts, the faces, the singer's first song | the voice filter (Listen, 26 MB), the face tracking (Me, 19 MB), the two library songs (one at a time) |
-| Last Man Standing | the whole game, the opening's voices | the opening's characters and ships, the music |
+| Last Man Standing | the whole game, the opening's voices | the opening's characters and ships, the ships on the map (3.5 MB, dots until then), the music |
 | Dice, Tower | everything (1.4 MB) | nothing |
 
 - So the floater, the dice and a match work offline right after installing.
@@ -65,27 +65,73 @@ apps, on a local copy and when anything is missing it is a plain fetch.
   updated yet still asks for its own. GitHub allows 1000 files in a release;
   the upload warns from 900.
 
-## Next: pages and scripts (follow-up, not built)
+## Pages and scripts
 
 Phex 2026-12-22: "should the starting page itself become a bundle downloader for
-rhe scripts and pages?", then "good. follow up plan". It starts once the big
-files have worked on Phex's phone. Most app updates would then be small
-downloads with no install; only changes to the Android part need a new APK.
+rhe scripts and pages?", then "good. follow up plan" and "just continue". An
+update that changed only pages and scripts is one download of 1 to 2 MB with no
+install; a change to the Android part still needs the new APK. Same bubble, same
+tap: the app takes the set when it fits, else the APK.
 
-Rules for it:
+**What a build makes** (`android/tools/web-set.mjs`, for Pointella and Last Man
+Standing; the dice apps are 1.4 MB and stay as they are, *choice made while
+building*). Beside the APK in the same release:
 
-1. **All or nothing.** A new set of pages and scripts is used only when every
-   file has arrived and matches its hash; then the whole set is switched at
-   once. Half old, half new scripts would break the game.
-2. **A way back.** The built-in pages stay in the APK. If a downloaded set does
-   not start, the app returns to them.
-3. **Signed.** Scripts run as code, and their list would come from the web, not
-   from the APK. The app checks a signature on that list before it reads it.
-   The packs' catalog needs the same.
+| File | What it is |
+| --- | --- |
+| `web-<app>.json` | the list: build, `native`, the bundle's hash, every file with its hash and size |
+| `web-<app>.json.sig` | the list's signature |
+| `web-<app>.bin` | the files one after another, gzipped |
 
-What is ready for it: files are kept by hash, so a set is only another list
-over the same store. The list has a version (`v`) and each file its bundle.
-`split-res.mjs` refuses scripts and pages until these rules are built.
+- `native` is a hash of the app's Java, manifest and build files. A set fits
+  only an APK with the same one.
+- Files over 1 MB are not in the bundle (`stay`). The APK must have the same
+  bytes, else it is the APK's turn.
+- The set has its own `res-list.json`, so a changed model still comes from `res`.
+
+**The three rules** (`WebSet.java`):
+
+1. **All or nothing.** The set is unpacked beside the one in use and every file
+   checked. Only then `state.json` names it, and all open pages load again. A
+   file the set does not list is "not found", even when the APK has one, so old
+   and new never mix.
+2. **A way back.** The APK keeps its own pages. The start page's last line is
+   `window.__started = true`. If a new set has not said so after 40 seconds on
+   screen, or in three starts, it is dropped, the app says so and is back on its
+   own pages. That build is not offered again; the next one is. Once a set has
+   started it is trusted. *Times and counts chosen while building.*
+3. **Signed.** The list's signature is checked with the public key in
+   `WebSet.java` before the list is read. An older build is never taken.
+
+An APK that is as new as the set, or has another Android part, wins over it.
+
+**A preview APK** takes the updates of its own branch's preview release first, as
+long as that has something newer than the phone; else the regular ones. So a
+second push to a branch can be tried on the phone as a set, also when main has
+built since (on 2026-12-22 main's whole app replaced a preview that way).
+
+**Trying it on a phone**: run the Android APK workflow by hand on the branch with
+`try_update`. Its APK is numbered 20 builds ahead of main's, so it installs
+whatever main builds meanwhile, and the same release already holds its set, one
+build newer. So one install and one tap show the whole way. The phone takes
+regular builds again once main has passed that number.
+
+## The key
+
+`WEB_SIGN_KEY` (GitHub › Settings › Secrets and variables › Actions) is an EC
+P-256 private key in PEM form. `android/tools/sign-sets.mjs` signs the sets and
+the packs' catalog (`packs.json.sig`) with it; `KEY` in `WebSet.java` is its
+public half. The private key is nowhere else: not in the repo, not in a chat.
+
+- **No secret**: the build warns, publishes no sets and leaves the packs'
+  release alone. The apps then update by APK.
+- **A new key**: `openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8
+  -topk8 -nocrypt` makes one, `openssl pkey -pubout -outform DER | base64 -w0`
+  prints the public half for `KEY`. Apps with the old key refuse the new sets and
+  take the next APK, which brings the new key.
+
+The APKs themselves are signed with the public debug key, as before: the
+signature here guards what is downloaded as code without Android's installer.
 
 ## Tests
 
@@ -93,3 +139,6 @@ over the same store. The list has a version (`v`) and each file its bundle.
   bytes refused, offline and back, byte ranges, cleaning up.
 - `tests/test-keep.html`: the site's side.
 - `tests/check-lists.mjs`: the split, and that no model stays in the APK.
+- `WebSetTest` (JVM): signature, fit, broken and cut-off sets, the way back.
+- `tests/check-lists.mjs` also: the set's build step, signing, and that the start
+  pages end with `window.__started`. `tests/test-web-set.html`: that they get there.

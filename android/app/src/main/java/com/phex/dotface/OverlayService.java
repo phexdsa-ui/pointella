@@ -194,6 +194,17 @@ public class OverlayService extends Service {
         load();
     }
 
+    /** Another set of pages is in use (WebSet): the floater, the spot marker and the singer over apps start on it. */
+    private final Runnable newPages = this::newPages;
+    private void newPages() {
+        updateFound = null;
+        updateStep = null;
+        if (ghost != null) { ghost.close(); ghost = null; }
+        if (singerOverlay != null && singerOverlay.showing()) singerOverlay.close();
+        if (web != null) web.clearCache(true); // nothing of the old set; the cache is all WebViews'
+        remakeWeb();
+    }
+
     @Override public IBinder onBind(Intent intent) { return null; }
 
     // A newer build on GitHub: the page shows a speech bubble (src/app/update-notice.js).
@@ -258,6 +269,7 @@ public class OverlayService extends Service {
             updateStep = json;
             tellStep();
         });
+        WebSet.pages.add(newPages);
         main.postDelayed(updateCheck, UPDATE_FIRST_MS);
         main.postDelayed(watch, WATCH_EVERY_MS);
     }
@@ -607,6 +619,7 @@ public class OverlayService extends Service {
         if (!url.equals(loadedUrl)) {
             loadedUrl = url;
             web.loadUrl(url);
+            WebSet.watch(this, web);
         }
     }
 
@@ -1516,6 +1529,8 @@ public class OverlayService extends Service {
         tools.close();
         DiscordListener.watch(null);
         Updater.listener = null;
+        WebSet.pages.remove(newPages);
+        WebSet.unwatch(web);
         if (moving != null) moving.cancel();
         wandering = false;
         flying = false;
