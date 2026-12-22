@@ -21,6 +21,7 @@ const WAIT = { fast: 10, relaxed: 25 }; // minutes before a job counts as stuck
  *  Spark. `slow`: its own id on the slow network. The 3D step has no choice: Sogni makes models from one picture with Pixal3D only. */
 export const MODELS = {
   picture: [
+    { name: 'db-krea', id: 'dark_beast_krea2_fp8', steps: 16, guidance: 1, about: 'Dark Beast KREA 2' },
     { name: 'qwen', id: 'qwen_image_edit_2511_fp8_lightning', slow: 'qwen_image_edit_2511_lightning_8bit', steps: 4, guidance: 1, about: 'Qwen Image Edit Lightning, quick (the usual one)' },
     { name: 'qwen-best', id: 'qwen_image_edit_2511_fp8', steps: 20, guidance: 4, about: 'Qwen Image Edit, all its steps: slower, finer' },
     { name: 'krea', id: 'krea2_identity_edit_v2', steps: 8, guidance: 1, about: 'Krea 2 Identity Edit: made to keep a person while the pose changes' },
@@ -65,7 +66,7 @@ export function askPictures({ picture, words = '', change = '', head = false, ne
   return { ...common, contextImages: [picture], positivePrompt: `The same person as in picture 1, with exactly the same face, hair, build, clothes, gear and colours and in the same style as picture 1, ${pose}${but}` };
 }
 /** The question to Sogni for the model. A head gets the largest texture: its face is what it is for. */
-export const askModel = (picture, head = false) => ({ modelId: 'pixal3d_int8_i23d', startingImage: picture, positivePrompt: '', numberOfMedia: 1, shapeResolution: 1536, meshTargetFaces: 300000, textureSize: head ? 4096 : 2048, normalMapSize: 1024, ambientOcclusionSize: 512 });
+export const askModel = (picture) => ({ modelId: 'pixal3d_int8_i23d', startingImage: picture, positivePrompt: '', numberOfMedia: 1, shapeResolution: 1536, meshTargetFaces: 700000, textureSize: 4096, normalMapSize: 2048, ambientOcclusionSize: 1024 });
 
 /** The answer to "which one?": { pick }, { again, change }, { models }, { stop }, or {} when it says nothing. */
 export function readChoice(text, count) {
@@ -152,7 +153,7 @@ async function main() {
     client ??= await SogniClient.createInstance({ appId: `character-${Date.now()}`, network: net, apiKey: key, logLevel: 'error' });
     const dropped = new Promise((_, no) => client.apiClient.on('disconnected', (d) => d?.code >= 4000 && no(Object.assign(new Error(d.reason), { code: d.code })))); dropped.catch(() => {}); // a refused key, one connection too many; the library mends other drops itself
     await Promise.race([client.projects.waitForModels(30000), dropped]);
-    const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000), project = await client.projects.create({ type: 'image', tokenType: 'spark', billingMode: 'subscription', ...question(net) });
+    const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000), project = await client.projects.create({ type: 'image', tokenType: 'spark', disableNSFWFilter: true, billingMode: 'subscription', ...question(net) });
     const tick = setInterval(() => process.stdout.isTTY && process.stdout.write(`\r${label}… ${secs()} s `), 1000); let late, good = false;
     if (!process.stdout.isTTY) say(`${label}…`);
     try {
@@ -189,7 +190,7 @@ async function main() {
         if (c.again) { if (c.change) change = [change, c.change].filter(Boolean).join('; '); break; }
       }
     }
-    const [glb] = await make('Making the 3D model (1 to 10 minutes)', () => askModel(chosen, o.head));
+    const [glb] = await make('Making the 3D model (1 to 10 minutes)', () => askModel(chosen));
     const file = path.join(dir, `${name}${o.head ? '-head' : ''}.glb`), page = path.join(dir, 'look.html');
     fs.writeFileSync(file, glb); const c = checkModel(glb); if (!c.ok) stop(`Sogni sent a model that is broken: ${c.why}.`);
     fs.writeFileSync(page, viewPage(name, glb.toString('base64'))); show(page);
