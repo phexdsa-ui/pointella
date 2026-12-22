@@ -20,10 +20,22 @@ matches go on and nobody has to reload.
   smile is smaller (PR 396). While someone talks, the words lead the mouth and
   the mood stays in the brows, eyes and head (PR 400). Fear looks softer on
   everyone (PRs 400, 403).
+- **A smoother Chill opening.** The characters and ships are made ready while it
+  loads, so it no longer stops at someone's first line or a ship's first
+  flight, and it changes places through a short moment of dark (PR 411).
+- **Your buildings fill the screen.** The Buildings page lies over the whole
+  game, with its title and a ✕; on a phone held sideways its list was a narrow
+  strip before (PR 408).
+- **All fleets with a double tap.** Double tap a fleet you have already selected
+  to select them all, and again to go back to that one (PR 409).
 - **The right letters on the web.** The web page shows the game's own fonts
   again. This one needed no release: it is there already (PR 401).
-
-The Last Man Standing app grows by about 3 MB for the music.
+- **A small app that downloads the big things once.** The app is about 1.6 MB,
+  from 43. The opening's characters, ships and the music (about 51 MB) come the
+  first time they are needed and stay on the phone; an update brings only what
+  changed. Before that first download, offline, the opening shows its
+  characters in dots and a match has no music. The web page keeps them in the
+  browser, too (PR 405).
 
 **Already on the site** (no release needed)
 
@@ -41,7 +53,9 @@ The Last Man Standing app grows by about 3 MB for the music.
 - Dice table: after Save in the workshop the ring comes back, however long the
   throw takes (PR 399).
 
-**The Pointella app** is much smaller: 117 MB, from 359 (PR 402).
+**The Pointella app** is much smaller: 44 MB, from 359. It downloads the voice
+filter for Listen (26 MB), the face tracking for Me (19 MB) and the library's
+songs once, when you first use them (PRs 402, 405).
 
 ## 2026-12-22, PR 390
 

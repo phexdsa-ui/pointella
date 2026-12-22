@@ -695,6 +695,7 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #opening { position: fixed; inset: 0; z-index: 30; touch-action: none; }
 #opening[hidden] { display: none; }
 #opening .op-stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+#opening .op-fade { position: absolute; inset: 0; background: var(--night-900); opacity: 0; pointer-events: none; }   /* the dark at a switch between the galaxy and your system */
 #opening .op-3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }   /* the new ships in live 3D (opening-3d.js) */
 #opening .op-words { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); width: min(90vw, 720px);
   display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; pointer-events: none;
