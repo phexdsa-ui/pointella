@@ -63,9 +63,12 @@ live in its **sideboard**. So (the icons are **choices**):
 
 ## Where it opens
 
-- Its own **🏗 disc** beside 🌌 (**Phex**: "a disk"). Like the galaxy view
-  it takes the map's place under the HUD; the top bar, minimap, chat and the
-  left discs stay. 🏗 toggles; 🌌 or the minimap goes back.
+- Its own **🏗 disc** beside 🌌 (**Phex**: "a disk"). It opens **full
+  screen** over the HUD (**Phex**, on a phone on its side: "thats not
+  fullscreen yet"; it first sat in the map's place, which left a strip), with
+  its title (icon and "Buildings", **choice**) and a ✕, like the Wing page.
+  On its side the title, the system bar and ✕ share one line, the tabs and
+  the totals the next, and wide screens show the rows in columns (**choice**).
 
 ## One system at a time
 
@@ -227,7 +230,7 @@ page's big model turns live; the rows show still pictures drawn once
   map** (the page shuts, the camera on it).
 - **Choices** while building, for Phex to confirm: while the page is open
   the fleets, skills and the map's drawing pause on screen (the game goes on,
-  as under the galaxy map; the minimap stays); the small map shows the
+  as under the galaxy map); the small map shows the
   whole system; the rows' pictures are drawn once, the page's own model
   turns; "being hit" is a structure losing health, seen on this phone (a
   rose glow for 3 s); when it was built is not shown yet (the game keeps no
