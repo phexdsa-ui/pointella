@@ -2,11 +2,16 @@
 //
 //   PW_MODULES=<folder>/node_modules node tests/run-all.mjs [pages at once] [part of a file name]
 //   SHOW_OUT=1 also prints each page's whole #out (every check line).
+//   PAGES=<file> only the pages in it, one a line (what tests/affected.mjs prints).
+//   SHARD=2/8 only that share of the pages, the long ones spread out (GitHub runs the shares side by side).
+//   RERUN=1 a page that failed runs once more, alone, at the end; passed then, it counts as "flaky", not failed.
+//   On GitHub the results also go to the run's summary page (.github/workflows/browser-tests.yml).
 //
 // PW_MODULES: a node_modules with playwright, three@0.170.0 and cannon-es@0.20.0,
 // installed outside the repo, e.g.
 //   mkdir -p ~/pw-bench && cd ~/pw-bench && npm init -y && npm install playwright three@0.170.0 cannon-es@0.20.0
-// The repo is served from disk on http://pt.test/ (byte ranges for audio);
+// The repo is served from disk on http://localhost:<port>/ (byte ranges for audio; a real server, since the browser
+// loads audio worklets past page.route, and localhost, since they need a secure page);
 // cdn.jsdelivr.net/npm is served from PW_MODULES; every other request is refused.
 // Pages at once: 1 by default. Timing checks (dice, catch flick, playfield, Last Man
 // Standing) flake when many run at once; rerun a failed one alone before calling it broken.
@@ -14,8 +19,9 @@
 // timeout (still running at the page's limit). Exit code: 1 when a page failed or timed out.
 
 import { createRequire } from 'node:module';
-import { readFileSync, statSync, existsSync } from 'node:fs';
-import { join, extname } from 'node:path';
+import { appendFileSync, readFileSync, statSync, existsSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { join, extname, normalize } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO = fileURLToPath(new URL('../', import.meta.url));
@@ -28,31 +34,49 @@ const { chromium } = createRequire(join(NM, 'x.js'))('playwright');
 const { TESTS } = await import(pathToFileURL(join(REPO, 'tests.js')));
 const AT_ONCE = Math.max(1, +(process.argv[2] || 1));
 const ONLY = process.argv[3];
-const LIST = TESTS.filter((t) => !ONLY || t.file.includes(ONLY));
+const PAGES = process.env.PAGES && new Set(readFileSync(process.env.PAGES, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean));
+const LIST = shard(TESTS.filter((t) => (!ONLY || t.file.includes(ONLY)) && (!PAGES || PAGES.has(t.file))), process.env.SHARD);
+// The pages of share i of n: the longest limits first, each to the share with the least so far.
+function shard(list, which) {
+  if (!which) return list;
+  const [i, n] = which.split('/').map(Number), sum = Array(n).fill(0), mine = [];
+  for (const t of [...list].sort((a, b) => (b.limit || 20000) - (a.limit || 20000))) {
+    const k = sum.indexOf(Math.min(...sum)); sum[k] += t.limit || 20000;
+    if (k === i - 1) mine.push(t);
+  }
+  return mine;
+}
 const MIME = {
   '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.wasm': 'application/wasm',
   '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4',
 };
 
-function serve(route, file) {
-  if (!existsSync(file) || statSync(file).isDirectory()) return route.fulfill({ status: 404, body: 'not found' });
+function answer(file, asked) { // { status, headers, body } for a file, or a part of it
+  if (!existsSync(file) || statSync(file).isDirectory()) return { status: 404, headers: {}, body: 'not found' };
   const body = readFileSync(file), type = MIME[extname(file)] || 'application/octet-stream';
-  const range = route.request().headers().range?.match(/bytes=(\d+)-(\d*)/);
+  const range = asked?.match(/bytes=(\d+)-(\d*)/);
   if (range) {
-    const a = +range[1], b = range[2] ? +range[2] : body.length - 1;
-    return route.fulfill({ status: 206, headers: { 'content-type': type, 'content-range': `bytes ${a}-${b}/${body.length}`, 'accept-ranges': 'bytes' }, body: body.subarray(a, b + 1) });
+    const a = +range[1], b = Math.min(range[2] ? +range[2] : Infinity, body.length - 1);
+    return { status: 206, headers: { 'content-type': type, 'content-range': `bytes ${a}-${b}/${body.length}`, 'accept-ranges': 'bytes' }, body: body.subarray(a, b + 1) };
   }
-  return route.fulfill({ status: 200, headers: { 'content-type': type, 'accept-ranges': 'bytes' }, body });
+  return { status: 200, headers: { 'content-type': type, 'accept-ranges': 'bytes' }, body };
 }
+const server = createServer((req, res) => {
+  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)); // no way out of the repo
+  const r = answer(join(REPO, path), req.headers.range);
+  res.writeHead(r.status, { ...r.headers, 'cache-control': 'no-store' }); res.end(r.body);
+});
+await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+const HOME = `localhost:${server.address().port}`;
 
 async function run(browser, t) {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } });
   await ctx.route('**/*', (route) => {
     const u = new URL(route.request().url());
-    if (u.host === 'pt.test') return serve(route, join(REPO, decodeURIComponent(u.pathname)));
+    if (u.host === HOME) return route.continue();
     if (u.host === 'cdn.jsdelivr.net' && u.pathname.startsWith('/npm/')) {
-      return serve(route, join(NM, u.pathname.slice(5).replace(/^(@[^/]+\/)?([^/@]+)@[^/]+/, '$1$2')));
+      return route.fulfill(answer(join(NM, u.pathname.slice(5).replace(/^(@[^/]+\/)?([^/@]+)@[^/]+/, '$1$2')), route.request().headers().range));
     }
     return route.abort();
   });
@@ -65,7 +89,7 @@ async function run(browser, t) {
     complete: document.readyState === 'complete',
   })).catch(() => null);
   let last = null, steady = 0, finished = false, completeAt = null;
-  try { await page.goto('http://pt.test/' + t.file, { timeout: limit, waitUntil: 'commit' }); } catch { /* judged below */ }
+  try { await page.goto(`http://${HOME}/${t.file}`, { timeout: limit, waitUntil: 'commit' }); } catch { /* judged below */ }
   await page.waitForTimeout(400);
   while (Date.now() - start < limit) {
     await page.waitForTimeout(250);
@@ -93,15 +117,27 @@ async function run(browser, t) {
 
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--enable-unsafe-swiftshader'] });
 const results = [], t0 = Date.now();
+const broken = (r) => r.verdict === 'FAIL' || r.verdict === 'timeout';
+const say = (r) => console.log(`${r.verdict.padEnd(7)} ${r.s.toFixed(1).padStart(6)} s  ${r.file}${r.verdict === 'pass' ? '' : '  ' + why(r).slice(0, 200)}`);
+const why = (r) => r.fails.join(' | ') || r.last;
 let next = 0;
 await Promise.all(Array.from({ length: AT_ONCE }, async () => {
-  while (next < LIST.length) {
-    const r = await run(browser, LIST[next++]);
-    results.push(r);
-    console.log(`${r.verdict.padEnd(7)} ${r.s.toFixed(1).padStart(6)} s  ${r.file}${r.verdict === 'pass' ? '' : '  ' + (r.fails.join(' | ') || r.last).slice(0, 200)}`);
-  }
+  while (next < LIST.length) { const r = await run(browser, LIST[next++]); results.push(r); say(r); }
 }));
+if (process.env.RERUN) {
+  for (const r of results.filter(broken)) {
+    console.log(`again, alone: ${r.file}`);
+    const r2 = await run(browser, LIST.find((t) => t.file === r.file)); say(r2);
+    if (!broken(r2)) Object.assign(r, { verdict: 'flaky', last: `failed once, then passed: ${why(r)}`, fails: [] });
+    else Object.assign(r, r2);
+  }
+}
 await browser.close();
+server.close();
 const count = (v) => results.filter((r) => r.verdict === v).length;
-console.log(`\n${results.length} pages in ${((Date.now() - t0) / 60000).toFixed(1)} min, ${AT_ONCE} at once: ${count('pass')} passed, ${count('FAIL')} failed, ${count('look')} to look at, ${count('timeout')} timed out`);
+console.log(`\n${results.length} pages in ${((Date.now() - t0) / 60000).toFixed(1)} min, ${AT_ONCE} at once: ${count('pass')} passed, ${count('FAIL')} failed, ${count('look')} to look at, ${count('timeout')} timed out${count('flaky') ? `, ${count('flaky')} flaky` : ''}`);
+if (process.env.GITHUB_STEP_SUMMARY) {
+  const cell = (x) => x.replace(/[|\n<]/g, ' ').slice(0, 300), odd = results.filter((r) => r.verdict !== 'pass' && r.verdict !== 'look');
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `**${count('pass')} of ${results.length} pages passed**\n\n${odd.length ? `| Page | | What |\n| --- | --- | --- |\n${odd.map((r) => `| ${r.file} | ${r.verdict} | ${cell(why(r))} |`).join('\n')}\n\n` : ''}`);
+}
 process.exit(count('FAIL') + count('timeout') ? 1 : 0);

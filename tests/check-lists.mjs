@@ -13,6 +13,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { selfTest as affectedTest } from './affected.mjs';
 import { fileKey } from '../src/chars/visemes.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -217,6 +218,7 @@ export function flavourIconProblems({ gradle, bytes }) {
 // ---- the checks catch what broke the start page (2026-12-14) ----
 
 if (process.argv.includes('--self-test')) {
+  for (const [name, ok] of affectedTest()) check(`self-test: ${name}`, ok);
   const broken = "export const TESTS = [\n  { file: 'a.html', title: 'A', group: 'core', about: 'the table's right side' },\n];\n";
   check('self-test: an unescaped quote in a list is caught', /line 2/.test(parseError(broken)));
   check('self-test: the escaped quote parses', parseError(broken.replace("table's", "table\\'s")) === '');
