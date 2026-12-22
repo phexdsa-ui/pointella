@@ -22,7 +22,7 @@ val copyWeb by tasks.registering(Sync::class) {
         // The 3D models (characters, ships, buildings, gear: over 200 MB) are for the site's pages and Last Man
         // Standing's own app; no page this app opens loads one. tests/check-lists.mjs holds both to that: a page
         // of the app that needs a model takes its folder out of here.
-        exclude("src/**/models/**")
+        exclude("src/**/models/**", "src/ships/game/**")
         // The characters (their voices, two of them as dots) and the game's music are for the same pages (docs/resources.md).
         exclude("src/chars/**", "media/music/**")
     }

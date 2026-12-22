@@ -13,7 +13,7 @@ once and extended if the hash doesnt match?" The Pointella app had grown to
 | App | In the APK | Downloaded once, when first needed |
 | --- | --- | --- |
 | Pointella | all pages and scripts, the faces, the singer's first song | the voice filter (Listen, 26 MB), the face tracking (Me, 19 MB), the two library songs (one at a time) |
-| Last Man Standing | the whole game, the opening's voices | the opening's characters and ships, the music |
+| Last Man Standing | the whole game, the opening's voices | the opening's characters and ships, the ships on the map (3.5 MB, dots until then), the music |
 | Dice, Tower | everything (1.4 MB) | nothing |
 
 - So the floater, the dice and a match work offline right after installing.

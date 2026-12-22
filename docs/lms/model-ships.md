@@ -16,8 +16,8 @@ whose ships are seen from a slant and show other sides as they turn.
 - **Light models.** A whole model is about 295,000 triangles and 3 to 4 MB.
   `tools/model-kit/game.mjs` makes `src/ships/game/<id>.bin` (three meshes of
   16,000 to 38,000, about 5,000 and 1,200 triangles over the same corners) and
-  `<id>.webp` (its texture, 1024 px): 0.4 to 1.2 MB a mothership, in the app
-  too. Redo them when a model changes.
+  `<id>.webp` (its texture, 1024 px): 0.4 to 1.2 MB a mothership. The app
+  downloads them once ([resources.md](../resources.md)). Redo them when a model changes.
 - **Drawing.** `games/lms/ship-art.js` draws them with plain WebGL2, no 3D
   library. The mesh goes by the size on screen. All of a frame's ships go on
   one sheet with smooth edges; `games/lms/gl-dots.js` (`glShip`) then lays each
