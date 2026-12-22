@@ -25,7 +25,7 @@ val copyWeb by tasks.registering(Sync::class) {
                 "src/chars/voices/captain/31fdaf2c.ogg")
         // the opening's live 3D (games/lms/opening-3d.js, docs/lms/opening.md): its code, the speakers' textured models
         // and the four new ships it flies (SHIPS_3D); tests/test-lms-opening.html checks this list
-        include("src/chars/cast/build-textured.js", "src/chars/cast/build-rigged.js", "src/chars/cast/rigged.js", "src/chars/face-rig.js",
+        include("src/chars/cast/build-textured.js", "src/chars/cast/build-rigged.js", "src/chars/cast/rigged.js", "src/chars/cast/models/*/face.js", "src/chars/face-tune.js", "src/chars/face-rig.js",
                 "src/chars/render.js", "src/chars/sample.js", "src/chars/skin.js", "src/chars/talk.js", "src/chars/voices/moods.js",
                 "src/face/regions.js", "src/face/regions/*.js", "src/face/rig/jaw.js", "src/face/rig/deformers/*.js", "src/plugins/presets.js",
                 "src/ships/load-ship.js", "src/ships/ships.js",

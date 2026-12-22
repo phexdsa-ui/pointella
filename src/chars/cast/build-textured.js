@@ -10,7 +10,8 @@
 //     jaw   true: the face moves: the engine's face rig on the model (src/chars/face-rig.js rigMesh,
 //           the marks from rigged.js texFace), c.face.set(params) (the story scene, the talking frame)
 //   frame: the size of this frame against build-rigged.js's (the dots'), for a camera set for those
-//   returns { R, mesh, rest, mid, h, nose, frame, model, highlights, bound, count, update(), face, jawVerts }
+//   returns { R, mesh, rest, mid, h, nose, frame, model, highlights, bound, count, update(), face, jawVerts, setMarks(marks) }
+//     setMarks: the face rigged again at other marks (the Face tool, while they are moved); a new c.face
 //     update(): after poseBones, moves the highlights
 import * as THREE from 'three';
 import { loadGlb, edgeLines } from '../sample.js';
@@ -109,13 +110,19 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   mesh.parent.add(model); model.bind(mesh.skeleton, mesh.bindMatrix); model.frustumCulled = false;
   mesh.visible = false; // the rigged model only lends its skeleton
   scene.add(RG);
-  let face = null, faceMesh = null, jawVerts = 0;
+  let face = null, faceMesh = null, jawVerts = 0; const whole = geo.index;
   if (jaw) { // the face rig: its marks measured on this model (texFace), else the face lines' in this frame's size
     const marks = R.texFace ? faceOf(F, R.texFace) : Object.fromEntries(Object.entries(faceOf(F)).map(([key, x]) => [key, grow(x, k)]));
+    setMarks(marks);
+  }
+  function setMarks(marks) { // the face taken out of the model and rigged at these marks, in place of the one before
+    if (faceMesh) { faceMesh.mesh.removeFromParent(); faceMesh.mesh.geometry.dispose(); faceMesh.mesh.material.dispose(); }
+    geo.setIndex(whole);
     faceMesh = splitFace(model, meshWeights(model).pos, nose, marks, src.material.clone());
     smoothShade(faceMesh.mesh, faceMesh.pos, nose, marks);
     face = rigMesh(faceMesh.mesh, nose, marks, faceMesh.pos, faceMesh.mesh.material);
     jawVerts = face.jaw.filter((x) => x > 0).length;
+    return face;
   }
 
   await step(0.8, 'Drawing the highlight lines…');
@@ -126,7 +133,7 @@ export async function buildTextured(scene, who, { step = async () => {}, materia
   hg.setAttribute('position', new THREE.BufferAttribute(hpos, 3).setUsage(THREE.DynamicDrawUsage)); hg.setAttribute('aCol', new THREE.Float32BufferAttribute(E.col, 3));
   const highlights = new THREE.Points(hg, material); highlights.frustumCulled = false; scene.add(highlights);
   return {
-    R, mesh, rest: restOf(mesh.skeleton.bones), mid: (box.min.y + box.max.y) / 2, h, nose, frame: fitM.elements[0], model, highlights, bound, count, textured: !!src.material?.map, tidied, face, jawVerts,
+    R, mesh, rest: restOf(mesh.skeleton.bones), mid: (box.min.y + box.max.y) / 2, h, nose, frame: fitM.elements[0], model, highlights, bound, count, textured: !!src.material?.map, tidied, get face() { return face; }, get jawVerts() { return jawVerts; }, setMarks,
     update() { skinDots(mesh, bound, hpos, hdir); hg.attributes.position.needsUpdate = true; },
     dispose() { scene.remove(RG); scene.remove(highlights); geo.dispose(); faceMesh?.mesh.geometry.dispose(); hg.dispose(); },
   };

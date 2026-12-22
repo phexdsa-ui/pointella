@@ -223,6 +223,10 @@ export const SHAPES = {
   visor: I('Pages', 'Dot visor', 'gear for the eyes', [['steel', (d) => d.p([[4, 32], [96, 32], [92, 62], [66, 70], [50, 60], [34, 70], [8, 62]])], ['sky', (d) => { for (const x of [22, 36, 50, 64, 78]) d.c(x, 47, 5); }]]),
   jetpack: I('Pages', 'Jetpack', 'gear for the back', [['steel', (d) => { d.rr(16, 10, 26, 54, 12); d.rr(58, 10, 26, 54, 12); }], ['sky', (d) => d.l([[42, 36], [58, 36]], 9)], ['amber', (d) => { d.p([[19, 68], [39, 68], [29, 94]]); d.p([[61, 68], [81, 68], [71, 94]]); }]]),
   amp: I('Pages', 'Loudmouth', 'Spike\'s amp', [['steel', (d) => d.rr(12, 10, 76, 80, 8)], ['dot', (d) => d.l([[24, 24], [76, 24]], 8)], ['ink', (d) => { d.o(33, 60, 13, 6); d.o(67, 60, 13, 6); }]]),
+  mouth: I('Pages', 'Mouth', 'the mouth (the Face tool)', [['rose', (d) => d.e(50, 52, 42, 26, 0)], ['ink', (d) => d.r(26, 38, 48, 10)], ['coral', (d) => d.e(50, 64, 18, 8, 0)]]),
+  reset: I('Pages', 'Reset', 'back to how it was', [['peri', (d) => d.a(50, 52, 32, -1.1, 3.9, 9)], ['amber', (d) => d.arrow(64, 20, 0.5, 18)], ['ink', (d) => d.c(50, 52, 8)]]),
+  save: I('Pages', 'Save', 'a file to keep', [['steel', (d) => d.l([[14, 62], [14, 88], [86, 88], [86, 62]], 9)], ['mint', (d) => { d.l([[50, 10], [50, 50]], 11); d.p([[28, 42], [72, 42], [50, 70]]); }]]),
+  copy: I('Pages', 'Copy', 'its text, to paste', [['steel', (d) => d.rr(12, 10, 52, 62, 8)], ['sky', (d) => d.rr(34, 28, 54, 64, 8)], ['ink', (d) => { d.l([[46, 48], [76, 48]], 6); d.l([[46, 62], [76, 62]], 6); d.l([[46, 76], [64, 76]], 6); }]]),
   mood: I('Pages', 'Mood', 'the mood', [['amber', (d) => d.o(50, 50, 40, 7)], ['ink', (d) => { d.c(36, 42, 6); d.c(64, 42, 6); }], ['rose', (d) => d.a(50, 54, 18, 0.3, Math.PI - 0.3, 7)]]),
 };
 

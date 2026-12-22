@@ -133,7 +133,7 @@ function draw(t, dt) {
   const f = state.fight, S = f.at(t), M = f.mood(t);
   S.forEach((s, i) => {
     const c = state.fighters[i], talking = line?.who === i && t < line.t + line.secs, V = talking ? line.v : null, text = line?.text ?? '';
-    const p = c.talker.update(dt, { talking, text, at: talking ? (V ? V.said() : (t - line.t) / line.secs) * text.length : 0, mood: M[i].out ? 'sadness' : M[i].mood, level: V ? V.level() : null, mouth: V?.mouth?.() ?? null });
+    const p = c.talker.update(dt, { talking, tune: c.R.tune, text, at: talking ? (V ? V.said() : (t - line.t) / line.secs) * text.length : 0, mood: M[i].out ? 'sadness' : M[i].mood, level: V ? V.level() : null, mouth: V?.mouth?.() ?? null });
     const face = { ...p }; for (const [k, v] of Object.entries(HURT)) face[k] = (face[k] ?? 0) + (v - (face[k] ?? 0)) * M[i].pain;
     if (M[i].out) { face.eyeClose = 1; face.jawOpen = Math.max(face.jawOpen, 0.15); }
     if (!M[i].out) talkTurns(s.extra.turns, t, p, talking);

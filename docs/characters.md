@@ -159,8 +159,8 @@ workflow. What worked:
    shape by which way each spot faces. Then the high poly gets its texture
    in a step of its own: Tripo's texture step from the four views, 4K,
    lighting taken off (about 20 to 40 credits), shrunk for the site (4K
-   JPEG, simplified, compressed) to `<name>-tex.glb`, with `texFace` in
-   `rigged.js`. Phex asked for it on 2026-12-21 ("why have the characters no
+   JPEG, simplified, compressed) to `<name>-tex.glb`, with its face's
+   points in `face.js` ([the Face tool](#the-face-tool)). Phex asked for it on 2026-12-21 ("why have the characters no
    textures?"); every character since has one.
 3. **High poly, then retopology** (the warrior): a detailed model (about
    1 million faces) and Tripo's smart low poly (about 10 000 quads) from it.
@@ -331,8 +331,8 @@ for moving parts?", the faces move with the dot face engine's own face rig
 - **Where the face is**: the engine's map (u to the side, v from chin -1 to
   crown 1) is laid on the character through its marks: the mouth seam, the
   corners, the chin, the eyes, the brows (`faceOf`, read from the face lines
-  file; the textured models give theirs as `texFace` in `rigged.js`, measured
-  from front pictures by eye).
+  file; the textured models give theirs in their `face.js`, set in
+  [the Face tool](#the-face-tool)).
 - **Dots**: `rigDots` moves the skinned dots (after `skinDots`). **Models**
   (plain and textured): `rigMesh` puts the shapes into the mesh as morph
   targets and turns the jaw in its shader.
@@ -396,6 +396,30 @@ the shapes' strength (`FACE.gain` 1.6, the brows' `browGain` 0.75), the sounds t
 how the eyes and the head live in each mood (`LIFE`), the mood words, the
 moods' strengths (`TALK.moodTalk` 0.85, `moodListen` 0.45), the textured
 models' marks.
+
+### The Face tool
+
+Phex: "emotion and face detail fixes could be made in a tool and a skill? would that ve useful?", then "yes" to the
+tool first, tried on Nova and Bärchen. `games/face.html` (a card on the start page): a textured character's face up close.
+
+- **Eyes, Mouth, Face**: the points the face moves by, on the face seen straight on without perspective. Drag one (from
+  beside it, so the finger does not cover it; the arrow keys move the last one by a hair). Keys below hold a shape
+  (Shut, Open, Oo, Jaw, Brows ...), so a point in the wrong place shows. Mirror: one eye's points for both, or each its own.
+- **Moods**: how strong each mood is on this face, and each part of it (smile, brows, lids ...); Talk says that mood's
+  lines with the settings as they are. Under Mouth: how far the jaw opens and the lips shape in talk.
+- **Undo, Reset** (the saved face), **Copy, Save**: the character's settings file. A page cannot write into the repo: the
+  file goes in as `src/chars/cast/models/<id>/face.js`. Until then the changes are kept on the device.
+- The file (`src/chars/face-tune.js` has its parts): `marks` (what `texFace` in `rigged.js` was), `moods`, `talk`; what is
+  as for everyone is left out. Every page that talks reads it through `rigged.js` (`tune`): the talking frame, the
+  scene, the fight, the characters page, the chill opening. The dots take the moods too; their points stay the face lines'.
+- **Pictures for a look by eye**: `node tests/face-shots.mjs <out> [ids]` draws the eyes and the mouth on a grid in the
+  marks' own units (read the points off it), what each shape does, and every mood; `--face=<file>` tries a file.
+- What it cannot do: mend the model. A smeared texture or a badly shaped lid stays.
+- Not in it: Jade (dots only), the noses (`face.json`), adding points to the lips' line.
+- Choices made while building, for Phex to confirm: Nova's points measured again (each eye its own, the lips' corners on
+  the painted line: her lids now shut over nearly all of the whites, no slit beside the open mouth), a smaller smile in joy (0.75), fear at 0.85;
+  Bärchen's brows higher (0.74), his lips shaping at 0.6 ("oo" pulled his cheeks in).
+- Tests: `tests/test-face-tool.html`.
 
 ### Resource tests
 

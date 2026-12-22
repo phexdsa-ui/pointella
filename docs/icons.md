@@ -281,6 +281,10 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `visor` | Dot visor | steel, sky | gear for the eyes |  |
 | `jetpack` | Jetpack | steel, sky, amber | gear for the back |  |
 | `amp` | Loudmouth | steel, dot, ink | Spike's amp |  |
+| `mouth` | Mouth | rose, ink, coral | the mouth (the Face tool) |  |
+| `reset` | Reset | peri, amber, ink | back to how it was |  |
+| `save` | Save | steel, mint | a file to keep |  |
+| `copy` | Copy | steel, sky, ink | its text, to paste |  |
 | `mood` | Mood | amber, ink, rose | the mood |  |
 
 ## Drafts for Rift Breach (not in the list yet)

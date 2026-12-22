@@ -162,6 +162,7 @@ Now nothing is placed by hand:
   `dressKeys(root)`. `lit(el, on)` shows a key as on.
 - The canvas takes its size from `onStage(el, size)`, never from the window.
 - Words over the picture go in one column, `.vw-over`.
+- How much of something: `.vw-sliders`, a `<label>` each with a word, its number (`<b>`) and a range input (the Face tool).
 - Add the page to the list in `tests/test-viewers.html`: it measures every
   control at six sizes (small phone to desktop, and a phone on its side): none
   on another, none cut off, none off the screen, big enough to tap.

@@ -140,7 +140,7 @@ export function createOpening3d({ host = document.body, after = null, base = '..
       const { c, cam, scene } = H, T = L.THREE;
       let tk = H.talkers.get(line); if (!tk) { tk = L.createTalker({ seed: H.talkers.size + 1 }); H.talkers.set(line, tk); if (H.talkers.size > 4) H.talkers.delete(H.talkers.keys().next().value); }
       H.clock += dt;
-      const params = tk.update(dt, { talking: !!talk.talking, text: talk.text ?? '', at: talk.at ?? 0, mood: talk.text ? L.moodOf(talk.text) : 'neutral', level: talk.talking ? talk.level ?? null : null, mouth: talk.talking ? talk.mouth ?? null : null });
+      const params = tk.update(dt, { talking: !!talk.talking, tune: c.R.tune, text: talk.text ?? '', at: talk.at ?? 0, mood: talk.text ? L.moodOf(talk.text) : 'neutral', level: talk.talking ? talk.level ?? null : null, mouth: talk.talking ? talk.mouth ?? null : null });
       const turns = L.MOVES.idle(H.clock); L.talkTurns(turns, H.clock, params, !!talk.talking); L.poseBones(c.rest, turns);
       c.update(); c.face?.set(params);
       // the head's frame: straight at the face, a little turned, the head and a little of the neck

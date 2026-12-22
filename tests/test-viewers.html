@@ -130,6 +130,12 @@ try {
       (f.top < s.top - 1 || f.bottom > l.top + 1 || f.left < s.left - 1 || f.right > s.right + 1) && 'the frame does not fit its place'].filter(Boolean).join(' · ');
   });
 
+  section('Face tool');
+  for (const tab of ['eyes', 'mouth', 'face', 'moods']) {
+    check(`it loads on ${tab}`, await open(`games/face.html?voice=0&who=mechanic&tab=${tab}`, () => W().__face?.ready && W().__face.tab === tab));
+    await sizes(`Face tool, ${tab}`, boxesApart);
+  }
+
   section('characters in dots');
   check('it loads', await open('games/characters.html?mute', () => W().charsReady));
   await sizes('characters in dots', boxesApart);
