@@ -6,6 +6,10 @@ in the pull request that closes it.
 
 ## Waiting on Phex
 
+- Shared moves and the staged fight ([characters.md](characters.md), "A staged fight"): confirm the
+  choices marked there (who fights, who wins, sizes, lines). Not yet tried on a phone (frame time
+  with two textured characters, the sound of the blows). Ivan is left out until his arms are
+  mended; Bärchen's third arm rides along stiffly (it has no bones of its own); no cries of pain.
 - Promo played live ([promo.md](promo.md)): confirm the shots, lengths, captions and cards;
   not yet tried on a phone (all shots were checked headless on a software GPU, slowly). The
   parade clip is rendered (43 s, 17.3 MB, branch `claude/parade-clip`); music is next. The short cut's talking close-ups show

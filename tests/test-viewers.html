@@ -111,6 +111,10 @@ try {
   check('it loads', await open('games/rigged.html?who=captain&voice=0', () => W().__rigged?.who));
   await sizes('rigged characters', boxesApart);
 
+  section('staged fight');
+  check('it loads', await open('games/fight.html?voice=0&hold=1&t=3.5', () => W().__fight?.fight));
+  await sizes('staged fight', boxesApart);
+
   section('talking frame');
   check('it loads', await open('games/talk.html?who=captain&view=textured&parts=1', () => W().__talk?.ready && W().__talk.textured));
   await sizes('talking frame', (w, h) => {
