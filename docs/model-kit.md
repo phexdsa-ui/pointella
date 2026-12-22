@@ -33,6 +33,7 @@ makes the model from that one, `r` makes two new ones, any other words are what 
   body. `--as-is`: the picture is ready, straight to 3D. `--slow`, `--out <folder>`: at the file's top.
 - Always on the subscription, never Spark. When the fast network refuses (its share for the day is used up), it goes on
   with the slow one by itself.
+- Words give a realistic person; name a look ("cartoon", "anime style") for another. A picture keeps its own style.
 - What to expect: no skeleton, so it stands but does not move or talk; the back is made up from the front; chrome tends
   to turn white; small emblems smear. A character for the game's cast still goes the way in
   [characters.md](characters.md).

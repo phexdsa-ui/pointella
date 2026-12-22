@@ -11,8 +11,6 @@
 //          so a check never outlives its gap
 export const CHECKS = [
   { id: 'voices', group: 'Models', title: 'The voices', page: 'games/rigged.html?tour=1', steps: ['Tap once, so sound may start.', 'Listen to a few characters.', 'Tap a name: that one says a line.'], ask: 'Do the voices start, and are they clear and loud enough?', gap: 'Voices' },
-  { id: 'facetool', group: 'Models', title: 'Face tool', page: 'games/face.html', steps: ['Drag a point of the mouth.', 'Move a mood slider.'], ask: 'Can you hit the points with a finger?', gap: 'Face tool' },
-  { id: 'fight', group: 'Models', title: 'The staged fight', page: 'games/fight.html', steps: ['Watch it to the end, with sound.'], ask: 'Does it run smoothly, and do the blows sound right?', gap: 'Shared moves and the staged fight' },
   { id: 'ships', group: 'Models', title: 'Ships', page: 'games/ships.html', steps: ['Tap Battle and watch for ten seconds.', 'Try the Flags tab.'], ask: 'Is the battle smooth?', gap: 'Ships page' },
   { id: 'builds', group: 'Models', title: 'Buildings', page: 'games/builds.html?tour=1', steps: ['Watch all five.', 'Drag to turn one.'], ask: 'Do they look right and turn smoothly?', gap: 'Buildings' },
   { id: 'scene', group: 'Scenes', title: 'Story scene', page: 'games/scene.html', steps: ['Turn the phone on its side.', 'Tap through a few lines.', 'Tap Core boss.'], ask: 'Is it smooth enough to watch?', gap: 'Story scene draft' },

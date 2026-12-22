@@ -223,8 +223,9 @@ stays until the line is said (at least the 9 seconds). Without a voice file
 or with `?voice=0` the mouth follows the words as they type. Sound is on from the start (Phex: "audio
 should be by default active. and add a button to turn it off"): a Sound key
 turns it off and on (`?voice=0` starts it off). A browser lets sound begin only
-after a touch, so a tour opened by a link shows "Tap for sound"; the first tap
-anywhere says the current line again, aloud.
+after a touch, so a tour opened by a link shows "Tap for sound" and no words yet; the first tap
+anywhere starts the line, aloud (Phex counts words that start, reset and start again with the voice as a bug;
+[voices.md](voices.md), "The words wait for the voice"). With Sound off they just type.
 
 **A tapped name** (Phex: "when i click others they aint talking"): that character comes and says one line, the
 next in the list, then the words go. Tapped again, it says the next one. A character that opens with the page is
