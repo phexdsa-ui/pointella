@@ -10,4 +10,7 @@ export default {
     chinFade: 0,
     jawWidth: 0.26,
   },
+  moods: {
+    fear: {strength: 0.42, smile: -1, jawOpen: 0.86, eyeWide: 1, lipPress: 1},
+  },
 };
