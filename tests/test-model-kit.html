@@ -12,7 +12,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks } from './test-touch.js';
-import { askModel, askPictures, checkModel, explain, findModel, isPicture, MODELS, readArgs, readChoice, viewPage } from '../tools/model-kit/character.mjs';
+import { askModel, askPictures, checkModel, explain, findModel, gather, isPicture, MODELS, readArgs, readChoice, viewPage } from '../tools/model-kit/character.mjs';
 import { cross, dot, endsOf, frameOf, nozzleFloor, place, unit } from '../tools/model-kit/geometry.mjs';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t;
@@ -52,7 +52,7 @@ try {
   { const a = readArgs(['me.JPG', '--change', 'blue jacket', '--head', '--slow']); check('a picture with its options is read', a.input === 'me.JPG' && isPicture(a.input) && a.change === 'blue jacket' && a.head && a.slow && !a.asIs && !a.error, JSON.stringify(a));
     const b = readArgs(['an', 'old', 'captain']); check('words without quotes are one description', b.input === 'an old captain' && !isPicture(b.input));
     check('an unknown option and a missing value are said', /--hed/.test(readArgs(['--hed']).error) && /--change/.test(readArgs(['--change', '--head']).error));
-    const pic = new Uint8Array(3), q = askPictures({ picture: pic, change: 'blue jacket.' }); check('a picture is the reference, in the A-pose, tall, two takes', q.contextImages[0] === pic && /A-pose/.test(q.positivePrompt) && q.height > q.width && q.numberOfMedia === 2);
+    const pic = new Uint8Array(3), q = askPictures({ picture: pic, change: 'blue jacket.' }); check('a picture is the reference, in the A-pose, tall, one picture a job', q.contextImages[0] === pic && /A-pose/.test(q.positivePrompt) && q.height > q.width && q.numberOfMedia === 1);
     check('the change is asked for once, with one full stop', q.positivePrompt.endsWith('Change only this: blue jacket.'), q.positivePrompt.slice(-50));
     check('the slow network has its own picture model', askPictures({ picture: pic, net: 'relaxed' }).modelId !== q.modelId);
     const w = askPictures({ words: 'an old captain' }); check('words need no picture', !w.contextImages && w.positivePrompt.startsWith('an old captain, one single person'));
@@ -72,6 +72,16 @@ try {
       const good = { meshes: [{ primitives: [{ indices: 0, attributes: {} }] }], accessors: [{ count: 30 }], images: [{}] }, c = checkModel(glb(good));
       check('a whole model is said to be whole', c.ok && c.triangles === 10 && c.pictures === 1, JSON.stringify(c));
       check('a cut off, a foreign, an empty and a colourless file are not', [glb(good).subarray(0, 60), new Uint8Array(50), glb({}), glb({ ...good, images: [] })].every((b) => !checkModel(b).ok && checkModel(b).why)); }
+    { // jobs of 'ms' (hangs: never answers, 'no': refused), in the order they are started
+      const go = async (plan, o = {}) => { let i = 0, cancelled = 0; const start = () => { const p = plan[i++]; return { cancel: () => cancelled++, done: new Promise((y, n) => { if (p === 'no') n(new Error('refused')); else if (p !== 'hangs') setTimeout(() => y(i), p); }) }; };
+        let files = [], error = ''; try { files = await gather({ start, want: 2, again: 80, grace: 400, limit: 1500, ...o }); } catch (e) { error = e.message; } return { n: files.length, error, started: i, cancelled }; };
+      const a = await go([5, 5]), b = await go(['hangs', 20, 20]), c = await go([20, 'hangs', 'hangs', 'hangs']), d = await go(['no', 'no']), e = await go(['hangs', 'hangs', 'hangs', 'hangs'], { limit: 400 }), f = await go(['no', 20]);
+      check('two jobs, two pictures, nothing more started', a.n === 2 && a.started === 2 && !a.cancelled, JSON.stringify(a));
+      check('a job that hangs gets another beside it, and is cancelled in the end', b.n === 2 && b.started === 3 && b.cancelled === 1, JSON.stringify(b));
+      check('one picture is enough when the others stay away', c.n === 1 && !c.error, JSON.stringify(c));
+      check('all refused fails at once, with the reason', d.error === 'refused' && d.started === 2, JSON.stringify(d));
+      check('nothing in the whole time fails, with two extra jobs at most', /stuck/.test(e.error) && e.started === 4 && e.cancelled === 4, JSON.stringify(e));
+      check('one refused, one there: the one counts', f.n === 1, JSON.stringify(f)); }
     check('a name with a tag in it stays text on the model\'s page', !viewPage('<b>x', 'AAAA').includes('<b>') && viewPage('x', 'AAAA').includes('base64,AAAA')); }
   section('an engine');
   { const P = []; for (let i = 0; i < 4000; i++) { const a = rnd() * 7, r = Math.sqrt(rnd()) * 0.05; P.push(0.1 + Math.cos(a) * r, 0.02 + Math.sin(a) * r, r > 0.03 ? -0.45 : -0.4); }
