@@ -123,8 +123,11 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Dice table: while a die leans (Roll reads "Reroll 1"), New turn looks ready but a tap on it does nothing. Grey it
   out, or let it roll everything? (found 2026-12-22)
 - `test-voice`: the lines after a tap failed once on GitHub and passed alone (2026-12-22).
-- `test-dice-ring` takes up to its whole 10 minutes on GitHub, and "as big as it goes: no two dice inside each other"
-  failed there once and passed alone (2026-12-22): it could be split in two pages, too.
+- Dice table: the largest dice size can leave two dice inside each other. "As big as it goes" in `test-dice-ring`
+  fails in about every third run on GitHub (3 of 8 on 2026-12-22), with fewer size steps than usual. Likely the
+  table's own fault, not the test's: `spreadDice` stops after 60 rounds of pushing and `diceFit` counts only the
+  area, so dice in a corner of a nearly full table can stay stuck. A step that doesn't come apart could be refused.
+- `test-dice-ring` takes up to its whole 10 minutes on GitHub: it could be split in two pages.
 - `test-ships` takes over 8 minutes for its forty ships on GitHub, and Play all's checks failed there once and passed
   alone (2026-12-22): it could be split in two pages.
 - `tests/run-all.mjs` with 4 pages at once: timing checks in `test-lms`,
