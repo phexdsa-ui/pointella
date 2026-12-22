@@ -21,7 +21,7 @@
 // Units are the canvas's (CSS px). No state beyond caches of points.
 
 import { BRAND } from '../../ui/brand.js';
-import { ROOM, TILT, flagshipOf, shipArt, shipOf, shipPicture } from './ship-art.js';
+import { ROOM, TILT, fleetShipOf, flagshipOf, rimShip, shipArt, shipOf, shipPicture } from './ship-art.js';
 
 const C = BRAND.color;
 const TAU = Math.PI * 2;
@@ -495,15 +495,25 @@ export function drawHull(g, x, y, s, base, dir, kind, tint = null, dot = 0.075) 
   const c = Math.cos(dir), sn = Math.sin(dir), r = s * dot;
   for (const p of hull(kind)) litDot(g, x + (p[0] * c - p[1] * sn) * s, y + (p[0] * sn + p[1] * c) * s, r * (0.75 + 0.35 * p[4]), tint ? tint(p) : base, [p[2] * c - p[3] * sn, p[2] * sn + p[3] * c, p[4]]);
 }
-// one hi-res ship: a lit hull and an engine glow behind it
-export function drawShipHD(g, x, y, s, colour, dir, kind, t, i = 0) {
-  const base = typeof colour === 'string' ? hex(colour) : colour, sky = hex(C['mood-sky']), c = Math.cos(dir), sn = Math.sin(dir);
-  const back = kind === 'lance' ? 1.3 : kind === 'dart' ? 0.9 : 0;
-  if (back) {
+// one hi-res ship: its 3D model (ship-art.js), washed in the team colour, or a lit hull of dots; an engine glow behind
+// it. part: 'trail' or 'hull' alone, so a fleet's trails go first and its 3D ships are laid down in one go
+export function drawShipHD(g, x, y, s, colour, dir, kind, t, i = 0, part = null) {
+  const base = typeof colour === 'string' ? hex(colour) : colour, sky = hex(C['mood-sky']), c = Math.cos(dir), sn = Math.sin(dir), k3 = fleetShipOf(colour, kind);
+  const back = kind === 'ward' ? 0 : k3 >= 0 ? 1.9 : kind === 'lance' ? 1.3 : 0.9;
+  if (back && part !== 'hull') {
     glow(g, x - c * back * s, y - sn * back * s, s * 0.7, sky, 0.35 + 0.2 * Math.sin(t * 20 + i));
     for (let k = 1; k < 4; k++) { g.fillStyle = rgba(sky, 0.5 - k * 0.12); g.beginPath(); dotP(g, x - c * (back + k * 0.35) * s, y - sn * (back + k * 0.35) * s, s * 0.09 * (1 - k / 5)); g.fill(); }
   }
-  drawHull(g, x, y, s, base, dir, kind);
+  if (part === 'trail') return;
+  if (k3 >= 0) putShip(g, { k: k3, heading: dir, rgb: base }, x, y, s * 2);
+  else drawHull(g, x, y, s, base, dir, kind);
+}
+// a convoy's hauler or a pirate raider in 3D, half its length `half`; false while its model is not there
+export function drawRimShip(g, id, x, y, half, colour, dir) {
+  const k = rimShip(id);
+  if (k < 0) return false;
+  putShip(g, { k, heading: dir, rgb: hex(colour) }, x, y, half);
+  return true;
 }
 
 // a flagship and its modifier, alive. s: its size in px. s < 4: a bright dot

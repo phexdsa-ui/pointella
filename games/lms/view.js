@@ -20,7 +20,7 @@ import { createPlayfield } from '../playfield.js';
 import { TYPES, TEAMS, RULES, BONUS_KINDS, FLAGS, MONSTERS, effectAt, effectNow, hasFlag } from './rules.js';
 import { BRAND } from '../../ui/brand.js';
 import { glDots } from './gl-dots.js';
-import { flagshipOf, loadShipArt, shipPainter } from './ship-art.js';
+import { fleetShipOf, flagshipOf, loadShipArt, shipPainter } from './ship-art.js';
 import { drawSystem } from './stars.js';
 import { drawSelected } from './planet-card.js';
 import { drawDeposits, drawCargo } from './eco-view.js';
@@ -548,17 +548,20 @@ export function createView(canvas, g, opts = {}) {
       }
       ctx.fillStyle = col;
       ctx.beginPath();
+      const near3 = ss >= 4 && !docked && fleetShipOf(col, f.type) >= 0 ? [] : null;   // in 3D once there is room
       for (let i = 0; i < n; i++) {
         let [lx, ly] = formation(f.type, i, n);
         let hd = head;
         if (f.type === 'dart' && fx.on) { lx += Math.sin(T * 23 + i * 1.7) * 5; ly += Math.cos(T * 19 + i * 2.3) * 5; hd += Math.sin(T * 9 + i) * 0.5; }
         if (f.type === 'ward') { const k = fx.on ? 1 + 0.25 * Math.sin(fx.k * Math.PI) : 1; lx *= k; ly *= k; hd = head + Math.atan2(ly, lx) + Math.PI / 2; }
         const x = sx + (lx * cos - ly * sin) * sc * 1.4, y = sy + (lx * sin + ly * cos) * sc * 1.4;
-        if (ss < 3 || docked) dotPath(x, y, zr);
+        if (near3) { drawShipHD(ctx, x, y, ss * 0.65, col, hd, f.type, T, i, 'trail'); near3.push(x, y, hd); }
+        else if (ss < 3 || docked) dotPath(x, y, zr);
         else if (ss >= 7) drawShipHD(ctx, x, y, ss * 0.6, col, hd, f.type, T, i);   // close in: the hi-res hull
         else drawShip(ctx, x, y, ss, col, hd, f.type);
       }
-      ctx.fill();
+      if (near3) for (let i = 0; i < near3.length; i += 3) drawShipHD(ctx, near3[i], near3[i + 1], ss * 0.65, col, near3[i + 2], f.type, T, i / 3, 'hull');
+      else ctx.fill();
       // the flagship: the fleet's modifier, behind Darts and Lances, in the middle of Wards (looks.js)
       if (f.flag && (!docked || P.z > 0.25)) {
         const model = !docked && flagshipOf(col, f.flag) >= 0;
