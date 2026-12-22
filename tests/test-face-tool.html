@@ -46,7 +46,7 @@ try {
   check('another mood is left alone', near(talk({ mood: 'sadness', tune: { moods: { joy: { strength: 0 } } } }).smile, talk({ mood: 'sadness' }).smile, 1e-6));
   const jaw = talk({}).jawOpen, small = talk({ tune: { talk: { jaw: 0.5 } } }).jawOpen, oo = talk({ text: 'uuuu' }).mouthRound, less = talk({ text: 'uuuu', tune: { talk: { lips: 0.5 } } }).mouthRound;
   check('the jaw and the lips in talk', near(small, jaw / 2, 0.03) && near(less, oo / 2, 0.03), `jaw ${jaw.toFixed(2)} ${small.toFixed(2)}, round ${oo.toFixed(2)} ${less.toFixed(2)}`);
-  check('a mood shown without a word is as strong as in talk', near(talk({ talking: false, show: true, mood: 'joy' }).smile, j, 0.02));
+  check('a mood shown without a word is as strong as in a pause of the talk', near(talk({ talking: false, show: true, mood: 'joy' }).smile, talk({ mood: 'joy', mouth: { s: [0, 0, 0, 0, 0], rest: true } }).smile, 0.02));
 
   section('the page');
   localStorage.removeItem('pointella.faceTool.mechanic');

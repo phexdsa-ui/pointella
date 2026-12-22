@@ -20,7 +20,7 @@
 #tries .pt-key { height: 38px; flex-direction: row; padding: 0 3px; }
 #tries canvas.di { width: 20px; height: 20px; }
 @media (orientation: portrait) and (max-height: 720px) { #keys .pt-key { height: 44px; gap: 2px; } #keys canvas.di { width: 20px; height: 20px; } }
-@media not all and (orientation: landscape) and (max-height: 560px) { #sliders { max-height: max(58px, 62dvh - 296px); overflow-y: auto; overscroll-behavior: contain; } } /* a short screen: the picture keeps its share, the sliders scroll */
+@media not all and (orientation: landscape) and (max-height: 560px) { #sliders { max-height: max(58px, 62dvh - 296px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--night-600) transparent; } } /* a short screen: the picture keeps its share, the sliders scroll */
 </style>
 </head>
 <body>
