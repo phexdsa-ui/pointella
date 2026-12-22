@@ -70,7 +70,7 @@ import * as THREE from 'three';
 import { createActor, showPose, SHOWS } from '../src/chars/moves/play.js';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
 import { createTalker, talkTurns, moodOf, TALK_LINES } from '../src/chars/talk.js';
-import { createVoice } from '../src/chars/voice.js';
+import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
 import { createOutfit } from '../src/chars/gear/wear.js';
 import { GEAR, SCHEMES, GLOWS, gearFor, cleanOutfit, toggleGear } from '../src/chars/gear/gear.js';
 import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
@@ -83,25 +83,27 @@ const TOUR_SECS = +(q.get('tourSecs') || 9); // how long each character looks ar
 // In Play all each character says a line in its own voice (src/chars/voice.js, docs/voices.md), the
 // mouth in the shapes of its sounds, the face in the line's mood (src/chars/talk.js); the lines go round the list, one each.
 const talker = createTalker(), TYPE = 16; // letters a second when there is no voice file (a choice)
-const voice = createVoice({ on: q.get('voice') !== '0' });
+const voice = state.voice = createVoice({ on: q.get('voice') !== '0' });
 // Sound is on from the start; a browser lets it begin only after a touch, so a tour opened by a link
-// shows "Tap for sound" and the first tap says the current line again, aloud. The Sound pill turns it off.
+// shows "Tap for sound", and the words wait for that tap (Phex: words that start, reset and start again are a
+// bug). The Sound pill turns it off: then they just type.
 let heard = false;
 addEventListener('pointerdown', (e) => {
   voice.unlock(); if (heard) return; heard = true; $('tapsound').hidden = true;
   if (e.target?.closest?.('#sound, #tour')) return; // those taps do their own thing
-  if (state.tour && state.line && voice.on && !state.saying) { state.lineN--; sayLine(state.who); } // the line again, now aloud
+  if (state.tour && state.who && !state.loading && voice.on && !state.line) sayLine(state.who); // the line that waited, aloud
 }, true);
-Object.assign(state, { greet: null, saidAt: 0, lineN: 0, line: null, at: 0, saying: null, jaw: 0, hold: TOUR_SECS, lineStart: 0 });
-function sayLine(who) { // the next line, said aloud when there is a file for it
-  voice.stop(); state.saying = null; state.at = 0; state.saidAt = 0; state.hold = TOUR_SECS;
-  if (!talks(who)) { state.line = null; $('say').hidden = true; return; }
+Object.assign(state, { waitVoice: 0, greet: null, saidAt: 0, lineN: 0, line: null, at: 0, saying: null, jaw: 0, hold: TOUR_SECS, lineStart: 0 });
+function sayLine(who) { // the next line, said aloud when there is a file for it: the words wait for it to load
+  voice.stop(); state.saying = null; state.waitVoice = 0; state.at = 0; state.saidAt = 0; state.hold = TOUR_SECS;
+  if (!talks(who) || state.tour && voice.on && !heard) { state.line = null; $('say').hidden = true; return; }
   const text = TALK_LINES[state.lineN++ % TALK_LINES.length], n = state.lineN;
   state.line = text; state.lineStart = performance.now(); $('say').textContent = ''; $('say').hidden = false;
-  if (voice.on && voice.has(who, text)) voice.play(who, text).then((v) => {
-    if (state.lineN !== n || !(state.tour || state.greet === who) || state.who !== who) { v?.stop(); return; }
-    state.saying = v; if (v) { state.lineStart = performance.now(); state.hold = Math.max(TOUR_SECS, v.dur + 1.5); }
-  });
+  if (voice.on && voice.has(who, text)) { const until = state.waitVoice = performance.now() + VOICE_WAIT; state.hold = Math.max(TOUR_SECS, (until - state.shownAt) / 1000 + text.length / TYPE + 1.5); voice.play(who, text).then((v) => {
+    if (state.lineN !== n || !(state.tour || state.greet === who) || state.who !== who || performance.now() > until) { v?.stop(); return; } // (too late: the words went without it)
+    state.waitVoice = 0; state.saying = v; state.lineStart = performance.now();
+    state.hold = Math.max(TOUR_SECS, (state.lineStart - state.shownAt) / 1000 + (v ? v.dur : text.length / TYPE) + 1.5);
+  }); }
   else state.hold = Math.max(TOUR_SECS, text.length / TYPE + 1.5);
 }
 function hush() { voice.stop(); state.saying = null; state.line = null; state.greet = null; state.saidAt = 0; $('say').hidden = true; }
@@ -216,7 +218,7 @@ dressKeys(document);
 $('look').onclick = () => { state.look = state.look === 'textured' ? 'dots' : 'textured'; show(state.who ?? Object.keys(RIGGED).at(-1)); };
 $('tour').onclick = () => setTour(!state.tour);
 const showSound = () => { lit($('sound'), voice.on); state.sound = voice.on; };
-$('sound').onclick = () => { voice.on = !voice.on; if (voice.on) voice.unlock(); else { voice.stop(); state.saying = null; } showSound(); };
+$('sound').onclick = () => { voice.on = !voice.on; if (voice.on) voice.unlock(); else { voice.stop(); state.saying = null; if (state.tour && state.who && !state.loading && !state.line) sayLine(state.who); } showSound(); };
 showSound();
 
 onStage($('stage'), (w, h) => {
@@ -240,12 +242,13 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
   const now = performance.now(), dt = Math.min(0.1, (now - (state.lastT ?? now)) / 1000); state.lastT = now;
   let params = null;
   if (cur.face) { // the mouth: the line's voice (its loudness) or, without one, the letters as they type
+    const waits = !!state.line && !state.saying && now < state.waitVoice; if (waits) state.lineStart = now; // the voice is loading: the mouth rests, as in a pause
     const text = state.line, V = state.saying, secs = (now - state.lineStart) / 1000;
     if (text) state.at = V ? (V.done() ? text.length : Math.min(text.length - 1, V.said() * text.length)) : Math.min(text.length, secs * TYPE);
     const saying = !!text && state.at < text.length;
     if (text) $('say').textContent = text.slice(0, Math.floor(state.at));
     if (text && !saying && !state.tour) { state.saidAt ||= now; if (now - state.saidAt > 1500) hush(); } // one line, then the words go
-    params = talker.update(dt, { talking: saying, tune: cur.R.tune, text: text ?? '', at: state.at, mood: text ? moodOf(text) : 'neutral', level: saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
+    params = talker.update(dt, { talking: saying, tune: cur.R.tune, text: text ?? '', at: state.at, mood: text ? moodOf(text) : 'neutral', level: waits ? 0 : saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
     state.params = params;
     state.jaw = params.jawOpen;
   }
