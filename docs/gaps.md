@@ -189,7 +189,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing app: the frame's photo (camera app, its small picture), picture (Android's picker) and share (share sheet) discs are not tried on a phone ([lms/rules.md](lms/rules.md), "Your frame's discs in the app"); which disc Phex saw open the wrong thing is still to confirm with the new page titles.
 - Docs whose opening lines are behind the code: [lms/mercs.md](lms/mercs.md) and [lms/wings.md](lms/wings.md) ("nothing is built"), [lms/planets.md](lms/planets.md) (draft, open questions that are answered), [lms/online-server.md](lms/online-server.md) and [lms-render.md](lms-render.md), "Hosting" (Render as the host, the next one open: it is OVH since PR 337), [lms/testers.md](lms/testers.md) (the reports' address is Render's). For whoever works on that part next.
 - Model kit ([model-kit.md](model-kit.md)): `sogni.mjs` (asking Sogni for pictures and models) has not run against the service since it moved into the repo; the automatic brightness is a choice.
-- Character maker: `db-krea` (Dark Beast KREA 2) is not checked on Sogni's slow network yet, nor compared with the others; it is last in the list, so `qwen` stays the usual one (a choice made while merging).
+- Character maker: `db-krea` (Dark Beast KREA 2) works (Phex tried it, 2026-12-23) but is not compared with the others yet; it is last in the list, so `qwen` stays the usual one (a choice made while merging).
 - The Phone check page ([testing.md](testing.md#the-phone-check)): itself not tried on a phone (full height of the opened page, Copy, the frame count); which things it asks is a choice.
 
 ## Solved
