@@ -82,8 +82,8 @@ export function askPictures({ picture, words = '', change = '', head = false, ne
   if (!picture) return { ...common, positivePrompt: `${words.trim().replace(/\.$/, '')}, one single person, ${pose}${LOOK.test(`${words} ${change}`) ? '' : PHOTO}${but}` };
   return { ...common, contextImages: [picture], positivePrompt: `The same person as in picture 1, with exactly the same face, hair, build, clothes, gear and colours and in the same style as picture 1, ${pose}${but}` };
 }
-/** The question to Sogni for the model. A head gets the largest texture: its face is what it is for. */
-export const askModel = (picture, head = false) => ({ modelId: 'pixal3d_int8_i23d', startingImage: picture, positivePrompt: '', numberOfMedia: 1, shapeResolution: 1536, meshTargetFaces: 300000, textureSize: head ? 4096 : 2048, normalMapSize: 1024, ambientOcclusionSize: 512 });
+/** The question to Sogni for the model: everything at Pixal3D's most (700 000 triangles, 4096 colours). */
+export const askModel = (picture) => ({ modelId: 'pixal3d_int8_i23d', startingImage: picture, positivePrompt: '', numberOfMedia: 1, shapeResolution: 1536, meshTargetFaces: 700000, textureSize: 4096, normalMapSize: 2048, ambientOcclusionSize: 1024 });
 
 /** The answer to "which one?": { pick }, { again, change }, { models }, { stop }, or {} when it says nothing. */
 export function readChoice(text, count) {
@@ -236,7 +236,7 @@ async function main() {
         if (c.again) { if (c.change) change = [change, c.change].filter(Boolean).join('; '); break; }
       }
     }
-    const [glb] = await make('Making the 3D model (1 to 10 minutes)', () => askModel(chosen, o.head));
+    const [glb] = await make('Making the 3D model (1 to 10 minutes)', () => askModel(chosen));
     const file = path.join(dir, `${name}${o.head ? '-head' : ''}.glb`), page = path.join(dir, 'look.html');
     fs.writeFileSync(file, glb); const c = checkModel(glb); if (!c.ok) stop(`Sogni sent a model that is broken: ${c.why}.`);
     fs.writeFileSync(page, viewPage(name, glb.toString('base64'))); show(page);

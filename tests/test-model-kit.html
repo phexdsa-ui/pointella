@@ -59,7 +59,7 @@ try {
     check('the slow network has its own picture model', askPictures({ picture: pic, net: 'relaxed' }).modelId !== q.modelId);
     const w = askPictures({ words: 'an old captain' }); check('words need no picture', !w.contextImages && w.positivePrompt.startsWith('an old captain, one single person'));
     const h = askPictures({ picture: pic, head: true }); check('a head is a square close-up without the body\'s pose', h.width === h.height && !/A-pose/.test(h.positivePrompt));
-    check('a head gets the bigger texture', askModel(pic, true).textureSize > askModel(pic).textureSize);
+    { const a = askModel(pic); check('the model is asked for at the most Sogni makes', a.meshTargetFaces === 700000 && a.textureSize === 4096 && a.normalMapSize === 2048 && a.shapeResolution === 1536); }
     check('no question carries its own way to pay', [q, w, h, askModel(pic)].every((x) => !('billingMode' in x) && !('tokenType' in x)));
     check('2 picks the second, 3 of 2 and nothing ask again', readChoice(' 2 ', 2).pick === 1 && !Object.keys(readChoice('3', 2)).length && !Object.keys(readChoice('', 2)).length);
     check('r makes new ones, words change them, q stops', readChoice('r', 2).again && readChoice('longer hair', 2).change === 'longer hair' && readChoice('q', 2).stop);
