@@ -28,6 +28,7 @@ import { STRUCT } from './build.js';
 // to click in each line (having a location)")
 const PLACED = new Set(['msDown', 'beaten', 'help', 'pickup', 'monsterDown', 'monsterBack', 'monsterBeat', 'whole', 'pirates', 'pirateDown', 'monsterFight', 'haulerLost', 'structLost', 'built', 'mending', 'takenDown']);
 
+const STRIP = 300;      // px: a page this short on its side has the keyboard up
 const KEEP = 80;        // lines a tab keeps
 const HOLD_MS = 8000;   // a teammate's message stays on the line this long before an event takes it
 
@@ -93,6 +94,11 @@ export function createChat({ box, bar, onSend, onLook }) {
   const TABS = ['team', 'match', 'wing'];
   const tabs = Object.fromEntries(TABS.map((k) => [k, box.querySelector(`[data-chat="${k}"]`)]));
   const lists = Object.fromEntries(TABS.map((k) => [k, box.querySelector(`.lines.${k}`)]));
+  // the newest line stays in view when the list gets shorter (the keyboard; Phex: "had to scroll manually"), unless
+  // you scrolled further up yourself
+  const atEnd = (l) => l.scrollHeight - l.scrollTop - l.clientHeight < 30, toEnd = (l) => { l.scrollTop = l.scrollHeight; };
+  const stick = new Map(), fits = new ResizeObserver((es) => { for (const { target: l } of es) if (stick.get(l) !== false) toEnd(l); });
+  for (const l of Object.values(lists)) { l.addEventListener('scroll', () => { if (l.clientHeight) stick.set(l, atEnd(l)); }); fits.observe(l); }
   const form = box.querySelector('form'), input = box.querySelector('input');
   let g = null, me = 0, online = null, tab = 'team';
   let holdUntil = 0, barTab = null;   // barTab: the tab of the message on the line
@@ -126,10 +132,10 @@ export function createChat({ box, bar, onSend, onLook }) {
       look.addEventListener('click', () => onLook?.(at0.x, at0.y));
       row.append(look); dotIcon(look, 'target');
     }
-    const l = lists[where], low = l.scrollHeight - l.scrollTop - l.clientHeight < 30;   // reading further up: stay there
+    const l = lists[where], low = atEnd(l);   // reading further up: stay there
     l.append(row);
     while (l.children.length > KEEP) l.firstElementChild.remove();
-    if (low) l.scrollTop = l.scrollHeight;
+    if (low) toEnd(l);
     onBar(where, row, !!name);
   }
   function show(id) {
@@ -137,22 +143,24 @@ export function createChat({ box, bar, onSend, onLook }) {
     for (const k of TABS) { tabs[k].classList.toggle('on', k === id); tabs[k].setAttribute('aria-selected', String(k === id)); lists[k].hidden = k !== id; }
     input.placeholder = id === 'team' ? 'To your team' : id === 'wing' ? 'To your Wing' : 'To everyone in the match';
     input.setAttribute('aria-label', id === 'team' ? 'Message to your team' : id === 'wing' ? 'Message to your Wing' : 'Message to everyone in the match');
-    lists[id].scrollTop = lists[id].scrollHeight;
+    stick.set(lists[id], true); toEnd(lists[id]);
     if (id === 'team' && !box.hidden) bar.classList.remove('new');
   }
   for (const k of TABS) tabs[k].addEventListener('click', () => show(k));
   // up by what the keyboard covers
   // On a phone on its side the keyboard leaves a strip of the screen: there the chat fills that strip, over the
   // rest of the HUD, its text field at the strip's bottom (Phex: "using the chat window is still pretty instable",
-  // then "actually the open chat window can overlay things and be larger")
+  // then "actually the open chat window can overlay things and be larger"). A browser lays the keyboard over the page
+  // (visualViewport gets shorter); the app makes the whole page shorter instead, down to a strip no phone on its side
+  // has without a keyboard (Phex: "the line to enter is hidden beneath the keyboard")
   function lift() {
     const v = window.visualViewport, focused = document.activeElement === input && !box.hidden;
-    const under = v && focused ? innerHeight - v.height - v.offsetTop : 0, typing = under > 1 && innerWidth > innerHeight;
+    const under = v && focused ? innerHeight - v.height - v.offsetTop : 0, typing = focused && innerWidth > innerHeight && (under > 1 || innerHeight < STRIP);
     const was = box.classList.contains('typing');
     box.classList.toggle('typing', typing);
     if (typing) {
       const e = insets(); box.style.left = e.left + 'px'; box.style.width = Math.min(innerWidth - e.left - e.right, 760) + 'px'; box.style.bottom = '8px';
-      box.style.maxHeight = Math.max(120, Math.round(v.height - 12)) + 'px';
+      box.style.maxHeight = Math.max(120, Math.round((v?.height ?? innerHeight) - 12)) + 'px';
     } else if (was) { box.style.maxHeight = ''; if (!box.hidden) place(); }
     box.style.transform = under > 1 ? `translateY(${-Math.round(under)}px)` : '';
   }

@@ -62,6 +62,13 @@ setting the short height itself; whether it is gone on the phone is open ([gaps]
 After PR 223 the phone still showed the discs cut off, so `relayout()` now also takes the HUD out of the
 page and back in one go (not while its text field has the focus), which makes the browser paint all of it.
 
+In a browser the keyboard lies over the page (`visualViewport` gets shorter); **in the app the page itself
+gets shorter**, to about 180 px on its side. The chat takes a page under 300 px high on its side
+(`STRIP` in `chat.js`) as the keyboard being up and fills that strip too; upright it keeps at least 180 px,
+so its text field is never cut off (Phex, in the app: "the line to enter is hidden beneath the keyboard").
+Its list stays at the newest line when the keyboard makes it shorter (Phex: "had to scroll manually"),
+unless you scrolled up yourself. The test makes the page shorter for this, both ways.
+
 The test also plays the keyboard on its side twice (a fake `visualViewport` 170 px tall): the text field
 must sit above it with the whole chat in the strip, and after the keyboard the chat must be back at the
 bottom left with nothing overlapping.
