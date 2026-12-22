@@ -5,6 +5,7 @@
 //   PAGES=<file> only the pages in it, one a line (what tests/affected.mjs prints).
 //   SHARD=2/8 only that share of the pages, the long ones spread out (GitHub runs the shares side by side).
 //   RERUN=1 a page that failed runs once more, alone, at the end; passed then, it counts as "flaky", not failed.
+//   SLOW=3 every page gets three times its limit (no graphics card: the dice table with many dice is that slow).
 //   On GitHub the results also go to the run's summary page (.github/workflows/browser-tests.yml).
 //
 // PW_MODULES: a node_modules with playwright, three@0.170.0 and cannon-es@0.20.0,
@@ -34,6 +35,7 @@ const { chromium } = createRequire(join(NM, 'x.js'))('playwright');
 const { TESTS } = await import(pathToFileURL(join(REPO, 'tests.js')));
 const AT_ONCE = Math.max(1, +(process.argv[2] || 1));
 const ONLY = process.argv[3];
+const SLOW = Math.max(1, +(process.env.SLOW || 1));
 const PAGES = process.env.PAGES && new Set(readFileSync(process.env.PAGES, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean));
 const LIST = shard(TESTS.filter((t) => (!ONLY || t.file.includes(ONLY)) && (!PAGES || PAGES.has(t.file))), process.env.SHARD);
 // The pages of share i of n: the longest limits first, each to the share with the least so far.
@@ -80,7 +82,7 @@ async function run(browser, t) {
     }
     return route.abort();
   });
-  const page = await ctx.newPage(), start = Date.now(), limit = t.limit || 20000;
+  const page = await ctx.newPage(), start = Date.now(), limit = (t.limit || 20000) * SLOW;
   // the same waiting and judging as runOne / judge in index.html
   const read = () => page.evaluate(() => ({
     out: document.getElementById('out')?.textContent.trim() ?? '',

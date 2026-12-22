@@ -21,12 +21,12 @@ stays green and the summary names it. One that is flaky often gets a line in gap
 It would rather run a page too many. Try it: `echo games/dice.html | node tests/affected.mjs`; `--self-test` checks it.
 A file loaded by a path put together at run time from parts it can't see is missed; the night run covers those.
 
-The machines have no graphics card and no phone: speed, touch feel, sound and everything Android stay for a phone.
+The machines have no graphics card, so every page gets three times its limit (`SLOW`), and they are no phone: speed, touch feel, sound and everything Android stay for a phone.
 
 ## On a computer
 
 `PW_MODULES=<folder>/node_modules node tests/run-all.mjs [pages at once] [part of a name]`; the setup and the options
-(`SHOW_OUT`, `PAGES`, `SHARD`, `RERUN`) are at the top of the file. It serves the repo on `http://localhost:<port>/`,
+(`SHOW_OUT`, `PAGES`, `SHARD`, `RERUN`, `SLOW`) are at the top of the file. It serves the repo on `http://localhost:<port>/`,
 because audio worklets need a real server on a secure address.
 
 ## On the phone

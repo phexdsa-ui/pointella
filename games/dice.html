@@ -2158,7 +2158,7 @@ function swapKind(fromId,T){const mine=dice.filter(d=>d.T.id===fromId&&!d.extra)
  if(fromId!==T.id)setCount(fromId,0);setCount(T.id,dice.filter(x=>x.T.id===T.id&&!x.extra).length);marks();ui();dirty=true}
 function wsClose(){wsOpen=false;wsFrom=null;wsAdd=false;$('shop').classList.remove('on');if(wsMats){disposeMats(wsMats);wsMats=null}
  const back=wsBack;wsBack=null;if(!back||$('setSheet').classList.contains('on'))return;let tries=0;
- const go=()=>{if(wsOpen||ring)return;if(rolling&&tries++<60){setTimeout(go,150);return}if(back.d&&dice.includes(back.d)&&!back.d.aside)openRing({d:back.d,x:back.x,y:back.y});else openRing()};requestAnimationFrame(go)}
+ const go=()=>{if(wsOpen||ring)return;if(rolling){if(tries++<600)setTimeout(go,150);return}if(back.d&&dice.includes(back.d)&&!back.d.aside)openRing({d:back.d,x:back.x,y:back.y});else openRing()};requestAnimationFrame(go)}
 $('wsFaceIn').addEventListener('input',e=>{draft.faces[wsFace]=e.target.value.trim();fillKind=null;wsLater();mark()});
 $('wsQuick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const q=b.dataset.q;
  if(q=='sym'){const SYM=['💀','🛡','⚔','★','❤','⚡','🔥','💧','🌙','☀','🐾','🐱'],i=SYM.indexOf(String(draft.faces[wsFace]).trim());setFace(SYM[(i+1)%SYM.length])}else if(q=='cross'){const m=String(draft.faces[wsFace]).match(/^x:(\w+)/);setFace('x:'+COLS[(COLS.indexOf(m&&m[1])+1)%COLS.length])}else setFace(q=='pips'?'pips:'+Math.min(9,wsFace+1):q)});

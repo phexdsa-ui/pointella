@@ -91,6 +91,7 @@ jobs:
           PAGES_LIST: ${{ needs.pick.outputs.pages }}
           SHARD: ${{ matrix.shard }}
           RERUN: '1'
+          SLOW: '3'   # no graphics card
         run: |
           printf '%s\n' "$PAGES_LIST" > "$RUNNER_TEMP/pages.txt"
           PAGES="$RUNNER_TEMP/pages.txt" PW_MODULES="$RUNNER_TEMP/pw/node_modules" node tests/run-all.mjs 1

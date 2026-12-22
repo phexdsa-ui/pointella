@@ -117,8 +117,6 @@ in the pull request that closes it.
 
 ## Known failing or flaky checks
 
-- `test-dice-ring`: "Save: the new die joins the table, and the ring comes
-  back" fails under load; rerun alone.
 - Rugged and Fierce faces: confirm the choices in [faces.md](faces.md#rugged-and-fierce)
   (names, icons, how far each goes, the look held on top); not yet seen on a phone.
 - `test-playfield-games`: the pool swirl check is flaky.
@@ -128,8 +126,6 @@ in the pull request that closes it.
 - Dice can come to rest under the buttons on the right of the table on an upright phone, where a finger can't reach
   them (4 of 9 throws measured headless); `test-dice` throws again when that happens. The table itself still does it.
 - `test-voice`: the lines after a tap failed once on GitHub and passed alone (2026-12-22).
-- `test-dice-ring` runs past its 200 s limit headless, also alone (last check
-  seen: "starting as the shape picked last on the ring").
 - `tests/run-all.mjs` with 4 pages at once: timing checks in `test-lms`,
   `test-playfield`, `test-dice-dots`, `test-ring-close`, `test-packs` and
   `test-dice-app` failed and passed alone. Trust a failure only after a rerun alone.
