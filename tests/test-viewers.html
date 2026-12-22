@@ -107,6 +107,11 @@ try {
   }
   { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
 
+  section('buildings');
+  check('it loads', await open('games/builds.html', () => W().__builds?.build));
+  await sizes('buildings', boxesApart);
+  { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
+
   section('rigged characters');
   check('it loads', await open('games/rigged.html?who=captain&voice=0', () => W().__rigged?.who));
   await sizes('rigged characters', boxesApart);

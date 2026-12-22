@@ -1,0 +1,22 @@
+// All buildings of the buildings page (games/builds.html), one entry each (docs/builds.md):
+// Last Man Standing's structures as textured 3D models, and what lies about in its galaxy.
+// Adding one: its folder models/<id>/ (README.md, source/picture.jpg, its two models), then an
+// entry here; the page and its test pick it up.
+//   kind    the game's structure it is (STRUCT in games/lms/build.js); none: not one you build
+//   icon    its key's icon (docs/icons.md)
+//   about   one short line under its name in Play all
+//   model, lines, angle, minLen, turn    as for a ship (src/ships/ships.js)
+//   paint   false: its own glow keeps its colours, only the highlights take the team colour
+export const BUILDS = {
+  station: { title: 'Station', kind: 'station', icon: 'st-station', about: 'The heart of a team in a system', model: 'station.glb', lines: 'station-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  turret: { title: 'Turret', kind: 'turret', icon: 'st-turret', about: 'Fires at whoever comes near', model: 'turret.glb', lines: 'turret-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  portal: { title: 'Warp portal', kind: 'portal', icon: 'st-portal', about: 'In at one, out at the next', model: 'portal.glb', lines: 'portal-low.glb', angle: 0.7, minLen: 1.2, turn: 0, paint: false },
+  drill: { title: 'Drill', kind: 'drill', icon: 'st-drill', about: 'Digs ore out of a rock', model: 'drill.glb', lines: 'drill-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  wreck: { title: 'Wreck', icon: 'takedown', about: 'What is left of a heavy cruiser', model: 'wreck.glb', lines: 'wreck-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+};
+
+// Where a building's files are, from a page one folder deep (games/, tests/).
+export const buildFiles = (id, base = '../') => {
+  const m = `${base}src/builds/models/${id}`;
+  return { model: `${m}/${BUILDS[id].model}`, lines: `${m}/${BUILDS[id].lines}` };
+};
