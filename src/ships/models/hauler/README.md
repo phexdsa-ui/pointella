@@ -1,6 +1,6 @@
 # Hauler
 
-A cargo ship for the supply convoys: a trial of Sogni's 3D generator, waiting for Phex's verdict.
+The cargo ship of the supply convoys: the first ship made with Sogni.
 
 | File | What |
 | --- | --- |

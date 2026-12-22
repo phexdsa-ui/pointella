@@ -26,7 +26,7 @@ starters. can we render them with texture and then add our dot style on top
 
 ## The page
 
-Tabs for the fleet (Terran, Alien, Dice), under them a key for each of its ships with the icon of its weapon, then the ship, then the team colours and the keys Highlights, Turn, Battle and
+Tabs for the fleet (Terran, Alien, Dice, Rim), under them a key for each of its ships with the icon of its weapon, then the ship, then the team colours and the keys Highlights, Turn, Battle and
 Play all. The layout is the viewer page of [ui-patterns.md](ui-patterns.md): nothing can lie on anything else (Phex: "overlaps like those are a nogo"). Drag to turn, the
 wheel zooms; it turns slowly by itself. Loading shows the row of progress
 dots, as on the rigged characters page. Choices made while building: the
@@ -41,7 +41,7 @@ its weapon ahead (Phex: "moving them out and the next in. with effects playing
 while they stand?": a battle against a mark far off its nose that never fires
 back and is never drawn), and flies out the other side; then the next, round
 and round, the next one loading while this one stands. Its name is big in
-Bungee with its fleet under it (Terran, Alien, Dice: the entry's `set`). Each ship comes in the next
+Bungee with its fleet under it (Terran, Alien, Dice, Rim: the entry's `set`). Each ship comes in the next
 team's colour (Phex: "go through colors too"). A new ship shows only once it is
 placed off to the side (it once flashed in the middle for a frame). It turns Turn on and Battle off; tapping Play all
 again, Turn, Highlights, Battle or a name stops it.
@@ -128,6 +128,33 @@ looks, four ships each:
 
 Choices made while building, for Phex to confirm: the weapons (motherships and
 cruisers ward, destroyers lance, darts darts), the names.
+
+The Rim set (2026-12-22): working ships and pirates, the first ones made with
+Sogni instead of Tripo. Phex: "can you try creating a 3D model there? for some
+more ships", and after the first one, "ok, do them".
+
+| Ship | What | Files |
+| --- | --- | --- |
+| Hauler (`hauler`) | the cargo ship of the supply convoys: four containers on a spine | `models/hauler/` |
+| Mining ship (`miner`) | two drill arms and an open hopper full of ore | `models/miner/` |
+| Pirate raider (`raider`) | rust-red patched hull, a spike and blades for a nose | `models/raider/` |
+
+Choices made while building, for Phex to confirm: the set's name and its tab, the
+names, the weapons (hauler ward, mining ship lance, raider darts).
+
+### Made with Sogni
+
+1. **One picture**, three-quarter from above, nose to the lower left, no flames
+   (they would become part of the model), the engines closed in front: Z-Image
+   Turbo, put right with Qwen Image Edit 2511.
+2. **Model** with Pixal3D from that one picture (`pixal3d_int8_i23d`, shape
+   resolution 1536, 300 000 faces, 2K texture). Four views, themselves made from
+   the picture, gave a worse model.
+3. **Put right**: Pixal3D leaves the model lying at the picture's camera angle, so
+   it is levelled by its mirror plane, nose to +z (`turn: 0`). Only the colour
+   texture is kept, brightened; a glowing disc goes into each engine nozzle (the
+   picture shows none).
+4. **Clean mesh** for the highlights: the same mesh cut down to about 20 000 faces.
 
 ## Shared loading
 

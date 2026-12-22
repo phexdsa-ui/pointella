@@ -8,7 +8,7 @@
 //           fleet type it stands for (darts, lance, ward)
 //   turn    how far the model turns about up so its nose points to +z (default pi/2: Tripo's
 //           "front" was the tail); a ship made from one three-quarter picture lies another way
-//   set     its fleet: 'terran', 'alien' or 'dice' (the promo's parade flies a set past together)
+//   set     its fleet: 'terran', 'alien', 'dice' or 'rim' (the Rim's working ships and pirates) (the promo's parade flies a set past together)
 //   front   what its front looks like, for the ships test: 'narrow' (default, a pointed nose), 'wide'
 //           (a jaw or prongs ahead of a thin tail) or 'round' (about as wide at both ends: a mothership,
 //           the dice destroyer with its D8 nose and D12 engine)
@@ -20,7 +20,6 @@ export const SHIPS = {
   'heavy-cruiser': { title: 'Heavy cruiser', set: 'terran', weapon: 'ward', model: 'heavy-cruiser.glb', lines: 'heavy-cruiser-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'slim-destroyer': { title: 'Slim destroyer', set: 'terran', weapon: 'lance', model: 'slim-destroyer.glb', lines: 'slim-destroyer-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: -Math.PI / 2 },
   dart: { title: 'Dart', set: 'terran', weapon: 'darts', model: 'dart.glb', lines: 'dart-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
-  hauler: { title: 'Hauler', set: 'terran', weapon: 'ward', model: 'hauler.glb', lines: 'hauler-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'alien-mothership': { title: 'Hive seed', set: 'alien', weapon: 'ward', model: 'alien-mothership.glb', lines: 'alien-mothership-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'alien-cruiser': { title: 'Alien cruiser', set: 'alien', weapon: 'ward', model: 'alien-cruiser.glb', lines: 'alien-cruiser-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'alien-destroyer': { title: 'Alien destroyer', set: 'alien', weapon: 'lance', model: 'alien-destroyer.glb', lines: 'alien-destroyer-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: 0 },
@@ -29,6 +28,9 @@ export const SHIPS = {
   'dice-cruiser': { title: 'Dice cruiser', set: 'dice', weapon: 'ward', model: 'dice-cruiser.glb', lines: 'dice-cruiser-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'dice-destroyer': { title: 'Dice destroyer', set: 'dice', weapon: 'lance', model: 'dice-destroyer.glb', lines: 'dice-destroyer-low.glb', angle: 0.7, minLen: 1.2, front: 'round', turn: 0 },
   'dice-dart': { title: 'Dice dart', set: 'dice', weapon: 'darts', model: 'dice-dart.glb', lines: 'dice-dart-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  hauler: { title: 'Hauler', set: 'rim', weapon: 'ward', model: 'hauler.glb', lines: 'hauler-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  miner: { title: 'Mining ship', set: 'rim', weapon: 'lance', model: 'miner.glb', lines: 'miner-low.glb', angle: 0.7, minLen: 1.2, front: 'round', turn: 0 },
+  raider: { title: 'Pirate raider', set: 'rim', weapon: 'darts', model: 'raider.glb', lines: 'raider-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
 };
 
 // Where a ship's files are, from a page one folder deep (games/, tests/).
