@@ -99,12 +99,32 @@ try {
         check(`${W}×${H}, eight counters: nothing overlaps, on screen, at most two lines`, !a.overlap.length && !a.off.length && lay.lines <= 2, `${say(a)} lines ${lay.lines} scale ${lay.scale.toFixed(2)}`); }
       Object.assign(me, { crystal: 0, antimatter: 0, ore: 0, ice: 0, gas: 0, energy: 150 }); await wait(400);
       check('back to none: they go again', !shown('crystal') && !shown('antimatter')); }
+  section('a camera hole at the left, then at the right (the app sets --cut-*; Phex: "thats not fullscreen yet")');
+    { const root = d.documentElement.style, W = 834, H = 389, $ = (id) => d.getElementById(id), box = (e) => e.getBoundingClientRect();
+      const cut = async (l, r, t) => { root.setProperty('--cut-l', `${l}px`); root.setProperty('--cut-r', `${r}px`); root.setProperty('--cut-t', `${t}px`); w.dispatchEvent(new w.Event('resize')); await wait(900); };
+      if (L.galView?.isOpen) { $('cam-galaxy').click(); await wait(150); }
+      for (const [name, sw, sh, l, r, t] of [['at the left', W, H, 40, 0, 0], ['at the right', W, H, 0, 40, 0], ['at the top, upright', H, W, 0, 0, 40]]) {
+        await size(fr, sw, sh); await cut(l, r, t);
+        const a = L.hudAudit(d), m = box($('map'));
+        check(`${name}: the map fills the whole screen, under the hole too`, m.left === 0 && m.top === 0 && m.right === sw && m.bottom === sh);
+        check(`${name}: no HUD part in its strip, no overlaps`, !a.hole.length && !a.overlap.length && !a.off.length, `${a.hole.join('; ')} | ${say(a)}`);
+        const clear = (e) => box(e).left >= l && box(e).right <= sw - r && box(e).top >= t, bad = [];
+        L.chat.toggle(true); await wait(150); if (!clear($('chat'))) bad.push('chat'); L.chat.toggle(false);
+        for (const [n, open, sel] of [['buildings', (on) => L.builtToggle(on), '#built .bv-in'], ['wings', (on) => L.wingToggle(on), '#wings .wg-in'], ['mercs', (on) => L.mercToggle(on), '#mercs .mc-in'], ['hall', (on) => (on ? L.hallOpen() : L.hallView.close()), '#hall .hl-view']]) {
+          open(true); await wait(150); const p = d.querySelector(sel); if (!clear(p)) bad.push(n); if (box(p.parentElement).width !== sw) bad.push(`${n}: its ground stops short`); open(false); await wait(50); }
+        for (const b of d.querySelectorAll('.screen')) { const was = b.hidden; b.hidden = false; const p = b.querySelector('.pt-panel'); if (p && !clear(p)) bad.push(b.id); b.hidden = was; }
+        check(`${name}: chat, full screen pages and menus keep clear of it, their ground fills the screen`, !bad.length, bad.join('; '));
+      }
+      for (const k of ['l', 'r', 't']) root.removeProperty(`--cut-${k}`); w.dispatchEvent(new w.Event('resize')); await wait(200);
+      check('no hole: the frame back at 8 px', Math.round(box($('avatar')).left) === 8, String(box($('avatar')).left)); }
   section('chill, the chat open');
     L.chat.toggle(true); await sweep(fr, 'chill, chat open'); L.chat.toggle(false);
   section('your frame open (Phex: "the name bar looks dumb and by pressing it the other 2 disappear")');
     { const $ = (id) => d.getElementById(id), vis = (el) => !el.hidden && getComputedStyle(el).visibility !== 'hidden' && el.getBoundingClientRect().width > 0;
       if (L.galView?.isOpen) { $('cam-galaxy').click(); await wait(150); }
-      const meOpen = async () => { if ($('meRing').hidden) { await tap($('cam-me')); await wait(250); } };
+      // the discs pop in (from 60% of their size): measured on a slow computer in the middle of that, they were "too small"
+      const popped = () => until(() => $('meRing').getAnimations({ subtree: true }).every((a) => a.playState === 'finished'), 3000);
+      const meOpen = async () => { if ($('meRing').hidden) { await tap($('cam-me')); await wait(250); } await popped(); };
       await meOpen();
       await sweep(fr, 'your frame open', meOpen);
       for (const [W, H] of [[844, 390], [390, 844], [640, 360]]) {
@@ -197,6 +217,31 @@ try {
         L.chat.toggle(false); await wait(100);
       }
     }
+    section('the chat with the keyboard in the app: there the page itself gets shorter (Phex: "the line to enter is hidden beneath the keyboard", "had to scroll manually")');
+    { const chat = d.getElementById('chat'), input = chat.querySelector('input'), box = (e) => e.getBoundingClientRect(), lines = chat.querySelector('.lines.team');
+      const sees = () => { const l = box(lines), n = box(lines.lastElementChild), c = box(chat), f = box(input), out = [];   // what a person must see while typing
+        if (n.bottom > l.bottom + 1 || n.top < l.top - 1) out.push(`the newest line is out of sight (${n.top | 0}-${n.bottom | 0} in ${l.top | 0}-${l.bottom | 0})`);
+        if (l.bottom > f.top + 1) out.push('the lines run under the text field');
+        if (f.bottom > c.bottom - 4 || f.bottom > w.innerHeight - 4) out.push(`the text field is cut off (${f.bottom | 0}, chat ${c.bottom | 0}, page ${w.innerHeight})`);
+        if (c.top < 0) out.push('the chat runs off the top'); return out; };
+      for (const [name, W, H, kw, kh] of [['upright', 400, 860, 400, 477], ['on its side', 860, 400, 808, 178]]) {
+        await size(fr, W, H);
+        L.chat.toggle(true); L.chat.show('team');
+        for (const x of ['one', 'two', 'three', 'four', 'five', 'six']) L.chat.news(x, 0);
+        await wait(100); input.focus();
+        await size(fr, kw, kh);
+        check(`${name}, keyboard up: the newest line, the text field whole and above the keyboard`, d.activeElement === input && !sees().length, sees().join('; '));
+        L.chat.news('seven', 0); await wait(100);
+        check(`${name}: a new line comes into view`, lines.lastElementChild.textContent.includes('seven') && !sees().length, sees().join('; '));
+        lines.scrollTop = 0; await wait(150);
+        await size(fr, kw, kh - 6);
+        check(`${name}: scrolled up to read, it stays there`, lines.scrollTop < 5 && lines.scrollHeight > lines.clientHeight + 30, `${lines.scrollTop} of ${lines.scrollHeight}`);
+        lines.scrollTop = lines.scrollHeight; await wait(150);
+        input.blur(); await size(fr, W, H); await wait(700);
+        const a = L.hudAudit(d);
+        check(`${name}, keyboard gone: the chat back in its place, still at the newest line`, !chat.classList.contains('typing') && !sees().length && !a.overlap.length && !a.off.length, [...sees(), say(a)].join('; '));
+        L.chat.toggle(false); await wait(100);
+      } }
     section('chill, a long name and big numbers');
     const p = L.g.P(L.ME), keep = { name: p.name, ore: p.ore, ice: p.ice, gas: p.gas, energy: p.energy, reserve: p.reserve };
     p.name = 'Phex aka Demonstrator of Dots';

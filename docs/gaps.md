@@ -92,8 +92,6 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing online: a match with several real people, and typing in
   the chat with the phone's keyboard open.
 - Last Man Standing APK (the games page lists the game, the floater's Games ring does not yet).
-  Also: whether the camera hole on the right edge covers part of a fleet disc,
-  now that the fleets reach the edge.
 - Center rings (tap / hold the middle) on the floater and the singer.
 - Singer: flick throw, tap outside to shrink, ✕ closing the window, Android
   15 full-screen switch, split-voice speed, live AI filter speed. If centred
@@ -172,6 +170,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Last Man Standing build ranges (turret, bastion, drill shown while placing) and the build ring's moving spot and ✕: not tried on a phone; the auto zoom out, the dimmer rings of your own others and a drag folding the ring with 🛠 still on are choices for Phex.
 - Icons ([icons.md](icons.md)): built in the game (116 coloured icons, in text and tabs) but not looked at on a phone yet; the map's own glyphs (bonus gems, orbs, flagship marks over fleets) still glyphs (choice).
 - Last Man Standing 🏗 built overview ([lms/built.md](lms/built.md)): all four steps built (Phex: "yes" 2026-12-19: Repair, Defend, Take down; the sheet of your team's systems online; Watch), not on a phone or a real server yet. Full screen since Phex saw it as a strip on the phone; the new layout is checked headless only.
+- Last Man Standing app under the camera hole ([lms/hud.md](lms/hud.md), "The camera hole"): on Phex's phone upright and on its side the page reaches the edges (2026-12-22); the chat over the keyboard was cut off there and is fixed since, that fix is not tried on the phone yet, nor the phone turned the other way round.
 - Last Man Standing galaxy system insides: star sizes, planet sizes and laps, where lairs and items go, and the thin main belt everywhere are choices for Phex; the twin suns and pulsar are drawn only (no own rules); not tried on a phone.
 - Last Man Standing testers ([lms/testers.md](lms/testers.md)): reports are kept in the server's memory only (a restart, so every release, forgets them; its log keeps the `[report]` lines); where the badge shows and what the Tester tab offers are choices for Phex; not tried on a phone (the code field's keyboard, the share sheet).
 - Last Man Standing star colours: the galaxy map and the system inside disagree (a red dwarf coral on the map, rose inside; twin suns pale blue on the map, yellow and red inside; a black hole's glow rose on the map, lilac inside: `STAR_COLOUR` in galaxy-view.js, `STAR_COLS` and `drawSun` in stars.js). Which one wins is for Phex.
