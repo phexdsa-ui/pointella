@@ -1,0 +1,160 @@
+// Your own character model from Sogni, in one go (docs/model-kit.md, "A character of your own"):
+//
+//   node character.mjs photo.jpg                        a picture becomes the character
+//   node character.mjs "an old sea captain, red coat"   words become the character
+//   node character.mjs                                  it asks
+//
+//   --change "blue jacket instead of the red one"       what should differ from the picture
+//   --head                                              only the head: a much better face for close-ups
+//   --as-is                                             the picture is ready (A-pose, plain ground): straight to 3D
+//   --slow                                              Sogni's slow network, when the day's fast share is used up
+//   --out <folder>                                      where the files go (else sogni-characters/ in your home folder)
+//
+// It makes two pictures, you pick one, and it becomes a 3D model (.glb, no skeleton) with a page to turn it around in.
+// Needs Node 22 or newer. This one file is enough: the first run fetches Sogni's own library into ~/.sogni-character.
+// The key comes from SOGNI_API_KEY, else it asks and does not save it. Everything runs on the subscription, so no
+// Spark is spent: when the subscription does not cover a job, the job fails.
+const LIB = '@sogni-ai/sogni-client', LIB_VERSION = '5.112.0', VIEWER = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js';
+const NETS = { fast: { edit: 'qwen_image_edit_2511_fp8_lightning', wait: 10 }, relaxed: { edit: 'qwen_image_edit_2511_lightning_8bit', wait: 25 } }; // minutes before a job counts as stuck
+
+const FACE = 'Head straight and level. Neutral, relaxed face, eyes open looking straight ahead with clearly visible irises, lips slightly parted. Hair clear of the eyes and mouth, nothing in front of the mouth or chin.';
+const GROUND = 'Plain light grey background, soft even studio light, no cast shadows, no props, no text, sharp focus, realistic proportions, 3D character reference.';
+const BODY = `standing in an A-pose, facing the camera directly: arms straight and held out from the body at about 45 degrees, palms facing the thighs, fingers relaxed and apart, feet shoulder-width apart. ${FACE} The whole body in frame from the hair to the soles, with margin all round. ${GROUND}`;
+const HEAD = `close-up of the head and neck only, seen exactly from the front, the whole head with all of its hair in frame, with margin all round. ${FACE} ${GROUND}`;
+
+/** What was typed, sorted out. `error` says what is wrong with it. */
+export function readArgs(argv) {
+  const o = { input: '', change: '', out: '', head: false, asIs: false, slow: false, error: '' }, words = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--head') o.head = true; else if (a === '--as-is') o.asIs = true; else if (a === '--slow') o.slow = true;
+    else if (a === '--change' || a === '--out') { if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) o.error = `${a} needs something after it`; else o[a.slice(2)] = argv[++i]; }
+    else if (a.startsWith('--')) o.error = `I don't know ${a}`; else words.push(a);
+  }
+  o.input = words.join(' ').trim(); return o;
+}
+export const isPicture = (s) => /\.(png|jpe?g|webp)$/i.test(s);
+
+/** The question to Sogni for the pictures. `picture`: the bytes, or null for a character from words. */
+export function askPictures({ picture, words = '', change = '', head = false, net = 'fast' }) {
+  const size = head ? { width: 1024, height: 1024 } : { width: 1024, height: 1536 }, pose = head ? HEAD : BODY;
+  const but = change ? ` Change only this: ${change.trim().replace(/\.$/, '')}.` : '', common = { ...size, sizePreset: 'custom', guidance: 1, numberOfMedia: 2 };
+  if (!picture) return { ...common, modelId: 'z_image_turbo_bf16', steps: 8, positivePrompt: `${words.trim().replace(/\.$/, '')}, one single person, ${pose}${but}` };
+  return { ...common, modelId: NETS[net].edit, steps: 4, contextImages: [picture], positivePrompt: `The same person as in picture 1, with exactly the same face, hair, build, clothes, gear and colours, ${pose}${but}` };
+}
+/** The question to Sogni for the model. A head gets the largest texture: its face is what it is for. */
+export const askModel = (picture, head = false) => ({ modelId: 'pixal3d_int8_i23d', startingImage: picture, positivePrompt: '', numberOfMedia: 1, shapeResolution: 1536, meshTargetFaces: 300000, textureSize: head ? 4096 : 2048, normalMapSize: 1024, ambientOcclusionSize: 512 });
+
+/** The answer to "which one?": { pick }, { again, change }, { stop }, or {} when it says nothing. */
+export function readChoice(text, count) {
+  const s = text.trim(), n = Number(s);
+  if (!s) return {}; if (/^(q|quit|stop)$/i.test(s)) return { stop: true }; if (/^(r|again)$/i.test(s)) return { again: true, change: '' };
+  if (/^\d+$/.test(s)) return n >= 1 && n <= count ? { pick: n - 1 } : {};
+  return { again: true, change: s };
+}
+/** A failure in plain words. `slow`: worth another try on the slow network. */
+export function explain(e) {
+  const code = e?.code ?? e?.payload?.errorCode ?? e?.originalCode, m = String(e?.message ?? e);
+  if (code === 4028 || /too many accounts/i.test(m)) return { text: 'Sogni says too many programs use this account right now. Close the others, or wait a minute, and start again.', slow: false };
+  if (code === 4078) return { text: 'the subscription does not cover this job. Nothing was charged.', slow: true };
+  if (code === 4080) return { text: 'the subscription\'s renewal payment is still open at Sogni. Nothing was charged.', slow: false };
+  if (code === 4079) return { text: 'too many jobs are running on the subscription already. Try again when they are done.', slow: false };
+  if (code === 4021 || e?.status === 401 || e?.status === 403 || /api.?key|unauthori[sz]ed/i.test(m)) return { text: `Sogni did not accept the key (${m}).`, slow: false };
+  return { text: m, slow: true };
+}
+const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+/** A page with the model inside it: opens with a double click, turns with a drag. */
+export const viewPage = (name, glb64) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(name)}</title>
+<style>html,body{margin:0;height:100%;background:#0b1020}model-viewer{width:100%;height:100%}</style>
+<script type="module" src="${VIEWER}"></script>
+<model-viewer camera-controls auto-rotate tone-mapping="neutral" exposure="1.2" alt="${esc(name)}" src="data:model/gltf-binary;base64,${glb64}"></model-viewer>
+`;
+
+async function main() {
+  const [fs, os, path, { createInterface }, { spawn, spawnSync }, { createRequire }, { pathToFileURL }] = await Promise.all(['fs', 'os', 'path', 'readline', 'child_process', 'module', 'url'].map((m) => import(`node:${m}`)));
+  const say = (s = '') => console.log(s), stop = (s) => { throw Object.assign(new Error(s), { plain: true }); };
+  if (+process.versions.node.split('.')[0] < 22) stop(`This needs Node 22 or newer, here is ${process.versions.node}: https://nodejs.org`);
+  const o = readArgs(process.argv.slice(2)); if (o.error) stop(`${o.error}. How to use it is at the top of this file.`);
+
+  // one reader for all questions; `hidden` shows nothing of what is typed
+  const ask = (q, hidden = false) => new Promise((done, fail) => {
+    const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: process.stdin.isTTY }); let got = false;
+    rl.question(q, (a) => { got = true; rl.close(); if (hidden) say(); done(a.trim()); });
+    if (hidden) rl._writeToOutput = () => {};
+    rl.on('close', () => got || fail(Object.assign(new Error('Stopped.'), { plain: true })));
+  });
+  const show = (f) => { // open it in the computer's own program; without a screen the path has to do
+    const [c, a] = process.platform === 'darwin' ? ['open', [f]] : process.platform === 'win32' ? ['explorer', [f]] : ['xdg-open', [f]];
+    try { spawn(c, a, { stdio: 'ignore', detached: true }).on('error', () => {}).unref(); } catch { /* the path is printed */ }
+  };
+
+  if (!o.input) o.input = (await ask('Path of a picture, or describe the character: ')).replace(/^(['"])(.*)\1$/, '$2');
+  if (!o.input) stop('Without a picture or a description there is nothing to make.');
+  const fromPicture = isPicture(o.input);
+  if (fromPicture && !fs.existsSync(o.input)) stop(`There is no picture at ${o.input}`);
+  if (!fromPicture && fs.existsSync(o.input)) stop('The picture has to be a .png, .jpg or .webp file.');
+  if (o.asIs && !fromPicture) stop('--as-is needs a picture.');
+  const source = fromPicture ? fs.readFileSync(o.input) : null;
+  const name = (fromPicture ? path.parse(o.input).name : o.input).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'character';
+  const key = process.env.SOGNI_API_KEY || await ask('Your Sogni API key (it stays hidden and is not saved): ', true);
+  if (!key) stop('Without a key Sogni does not answer.');
+
+  const home = path.join(os.homedir(), '.sogni-character'), pkg = path.join(home, 'node_modules', ...LIB.split('/'), 'package.json');
+  if (!fs.existsSync(pkg) || JSON.parse(fs.readFileSync(pkg, 'utf8')).version !== LIB_VERSION) {
+    say('First run: fetching Sogni\'s library…'); fs.mkdirSync(home, { recursive: true });
+    const r = spawnSync('npm', ['install', '--prefix', home, '--no-audit', '--no-fund', '--loglevel=error', '--no-update-notifier', `${LIB}@${LIB_VERSION}`], { stdio: 'inherit', shell: process.platform === 'win32', cwd: home });
+    if (r.status !== 0) stop('Fetching the library did not work (see above). Is npm installed and the internet there?');
+  }
+  const { SogniClient } = await import(pathToFileURL(createRequire(path.join(home, 'x.js')).resolve(LIB)));
+
+  const stamp = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 19).replace('T', '-').replaceAll(':', '');
+  const dir = path.resolve(o.out || path.join(os.homedir(), 'sogni-characters', `${name}-${stamp}`)); fs.mkdirSync(dir, { recursive: true });
+  let net = o.slow ? 'relaxed' : 'fast', client = null;
+  const leave = () => { try { client?.dispose(); } catch { /* it was gone already */ } client = null; };
+  const once = async (label, question) => {
+    client ??= await SogniClient.createInstance({ appId: `character-${Date.now()}`, network: net, apiKey: key, logLevel: 'error' });
+    const dropped = new Promise((_, no) => client.apiClient.on('disconnected', (d) => d?.code >= 4000 && no(Object.assign(new Error(d.reason), { code: d.code })))); dropped.catch(() => {}); // a refused key, one connection too many; the library mends other drops itself
+    await Promise.race([client.projects.waitForModels(30000), dropped]);
+    const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000), project = await client.projects.create({ type: 'image', tokenType: 'spark', billingMode: 'subscription', ...question(net) });
+    const tick = setInterval(() => process.stdout.isTTY && process.stdout.write(`\r${label}… ${secs()} s `), 1000); let late;
+    if (!process.stdout.isTTY) say(`${label}…`);
+    try {
+      const tooLong = new Promise((_, no) => { late = setTimeout(() => { project.cancel().catch(() => {}); no(new Error(`no answer after ${NETS[net].wait} minutes, the job was stuck`)); }, NETS[net].wait * 6e4); });
+      const urls = (await Promise.race([project.waitForCompletion(), tooLong, dropped])).filter(Boolean);
+      if (!urls.length) throw new Error('nothing came back (Sogni\'s content filter may have held it back)');
+      return await Promise.all(urls.map(async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`the download failed (${r.status})`); return Buffer.from(await r.arrayBuffer()); }));
+    } finally { clearInterval(tick); clearTimeout(late); if (process.stdout.isTTY) process.stdout.write('\r\x1b[K'); say(`${label}: ${secs()} s`); }
+  };
+  const make = async (label, question) => {
+    try { return await once(label, question); } catch (e) {
+      const why = explain(e); leave(); if (net === 'relaxed' || !why.slow) stop(`That did not work: ${why.text}`);
+      say(`The fast network did not do it: ${why.text}\nTrying the slow one, still on the subscription. This can take 10 minutes.`); net = 'relaxed';
+      try { return await once(label, question); } catch (e2) { stop(`That did not work either: ${explain(e2).text}`); }
+    }
+  };
+
+  let chosen = o.asIs ? source : null, change = o.change;
+  try {
+    for (let round = 1; !chosen; round++) {
+      const pics = await make('Making two pictures', (n) => askPictures({ picture: source, words: o.input, change, head: o.head, net: n }));
+      const files = pics.map((b, i) => { const f = path.join(dir, `picture-${round}-${i + 1}.png`); fs.writeFileSync(f, b); return f; });
+      files.forEach((f, i) => { say(`  ${i + 1}: ${f}`); show(f); });
+      leave(); // you may look for a long time: don't hold a connection meanwhile
+      for (;;) {
+        const c = readChoice(await ask(`Which one becomes the model? ${files.map((_, i) => i + 1).join(' or ')}, r = two new ones, q = stop, or type what to change: `), files.length);
+        if (c.stop) { say(`The pictures stay in ${dir}`); return; }
+        if (c.pick !== undefined) { chosen = pics[c.pick]; break; }
+        if (c.again) { if (c.change) change = [change, c.change].filter(Boolean).join('; '); break; }
+      }
+    }
+    const [glb] = await make('Making the 3D model (1 to 10 minutes)', () => askModel(chosen, o.head));
+    const model = path.join(dir, `${name}${o.head ? '-head' : ''}.glb`), page = path.join(dir, 'look.html');
+    fs.writeFileSync(model, glb); fs.writeFileSync(page, viewPage(name, glb.toString('base64'))); show(page);
+    say(`\nDone.\n  model: ${model}\n  look:  ${page}`);
+  } catch (e) {
+    if (e.plain && chosen) { const f = path.join(dir, 'chosen.png'); fs.writeFileSync(f, chosen); e.message += `\nThe picture is kept. To try only the model again:\n  node character.mjs --as-is${o.head ? ' --head' : ''} "${f}"`; }
+    throw e;
+  } finally { leave(); }
+}
+
+if (/character\.mjs$/.test(globalThis.process?.argv?.[1] ?? '')) main().then(() => process.exit(0), (e) => { console.error(e.plain ? e.message : e); process.exit(1); });
