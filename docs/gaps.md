@@ -77,8 +77,6 @@ in the pull request that closes it.
   97 checks pass headless and on Phex's PC; not yet rerun on the phone (expect 97, all passed).
 - The rebuilt start page and viewer pages ([start-page.md](start-page.md), [ui-patterns.md](ui-patterns.md), "A viewer
   page"): measured headless at six sizes, not yet looked at on a phone.
-- `test-fresh`: 2 of 45 checks fail headless, also before the start page's rebuild: in Last Man Standing the Old files ·
-  reload pill overlaps another part of the top bar.
 - Fresh files ([fresh-files.md](fresh-files.md)): the stamped site and the
   Old files · reload pill checked headless only; to see on the phone after
   the first stamped build. Dice and Tower have no pill (no version line), a
@@ -121,20 +119,15 @@ in the pull request that closes it.
 
 - `test-dice-ring`: "Save: the new die joins the table, and the ring comes
   back" fails under load; rerun alone.
-- `test-catch-flick`: "after a drag the face glides to a stop" fails on main
-  headless.
 - Rugged and Fierce faces: confirm the choices in [faces.md](faces.md#rugged-and-fierce)
   (names, icons, how far each goes, the look held on top); not yet seen on a phone.
 - `test-playfield-games`: the pool swirl check is flaky.
 - GitHub Pages deploy: now and then failed with "No artifacts named github-pages": the deploy looked for the
   upload before GitHub listed it. It waits 20 s since 2026-12-21; if it still happens, a fresh run of the
   Pages workflow (`workflow_dispatch` of `pages.yml`) fixes it.
-- Failing on main 2026-12-18 with `tests/run-all.mjs` (headless Chromium), also
-  when run alone: `test-dice` "any number of dice may go aside" and "rolling
-  the rest keeps the aside dice"; `test-dice-readers` "Dice draft: tapped dice
-  are claimed for player 1" and the player 2 claim after it; `test-live-voice`
-  "then the live split voice"; `test-split-app` "in step with it". The two
-  voice ones may be headless audio; none checked on a phone yet.
+- Dice can come to rest under the buttons on the right of the table on an upright phone, where a finger can't reach
+  them (4 of 9 throws measured headless); `test-dice` throws again when that happens. The table itself still does it.
+- `test-voice`: the lines after a tap failed once on GitHub and passed alone (2026-12-22).
 - `test-dice-ring` runs past its 200 s limit headless, also alone (last check
   seen: "starting as the shape picked last on the ring").
 - `tests/run-all.mjs` with 4 pages at once: timing checks in `test-lms`,
@@ -191,5 +184,4 @@ in the pull request that closes it.
 - The Gravity faction ([ships.md](ships.md), "The fleet"; Phex's first three ships): its name is a choice for Phex; it has no mothership, dart or flagships yet.
 - Voices ([voices.md](voices.md)): each character's description and every line's mood (`LINE_MOODS`, src/chars/voices/moods.js) are choices for Phex (listen in the talking frame or the scene); a mood's take may still drift a little from the calm voice; not tried on a phone (sound starts on the first touch; a WebView may need one too); about 9 MB of voice files, in the APK too.
 - Last Man Standing chill opening scene ([lms/opening.md](lms/opening.md)): not tried on a phone or with the real galaxy server (the scene is local looks, so it should play the same online; the staged spots are taken when it starts, so a move to the online copy of your system meanwhile can put them off your mothership). Words, beat lengths, who says what in the chat and taking the staged station away at the end are choices for Phex. Bärchen has no portrait yet. The live 3D (cast heads, ships) is not tried on a phone: how long the start card's bar takes on a phone (about 45 MB and 2 s of work a head on a fast computer), the graphics memory with seven textured heads, how they look small in the chat frame and how the ships read from above are for Phex to judge; Jade has no textured model, so he stays in dots; the 3D pirates do not show the 2D ones' fire. The app is about 49 MB bigger. The voices and the Tap to begin card are not tried on a phone (sound in the app's WebView, full screen in a browser). No music or sound effects yet.
-- `tests/test-lms-galaxy.html`: "the released game and the app: the live server" still expects the Render address; it fails on main too since the players' server moved to OVH (PR 337).
 - Last Man Standing app: the frame's photo (camera app, its small picture), picture (Android's picker) and share (share sheet) discs are not tried on a phone ([lms/rules.md](lms/rules.md), "Your frame's discs in the app"); which disc Phex saw open the wrong thing is still to confirm with the new page titles.
