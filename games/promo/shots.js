@@ -148,7 +148,7 @@ export const SHORT = [
 // The parade (?cut=parade), Phex: "plan a short scene where all pass through in the scene
 // recorder and make a video clip of 20mb max": every ship and every character, built from the
 // lists, so a new one joins with no change here.
-// - Ships: one shot a set (by their `set`, else four at a time), the story scene's fly-by with
+// - Ships: one shot a set (by their `set`, the flagships by their `look` too, else four at a time), the story scene's fly-by with
 //   ?parade=<ships>: they fly past in a row while two characters talk in the frames below, the
 //   next pair each fleet (textured first; only faces that are measured talk).
 // - Characters: one short shot each on the rigged characters page, looking round, not talking:
@@ -158,7 +158,7 @@ const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
 export function paradeShots(ships = SHIPS, cast = RIGGED) {
   const sets = [];
   for (const [id, S] of Object.entries(ships)) {
-    const name = S.set ?? null, last = sets.at(-1);
+    const name = S.look ? `${S.look} ${S.set}` : S.set ?? null, last = sets.at(-1);
     if (last && (name ? last.name === name : !last.name && last.ids.length < 4)) last.ids.push(id);
     else sets.push({ name, ids: [id] });
   }

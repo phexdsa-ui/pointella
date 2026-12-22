@@ -58,9 +58,10 @@ import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
 const LEN = 10; // a ship is scaled to this length (world units)
 const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
 const state = window.__ships = { team: SHIP_TEAMS.some((t) => t.id === q.get('team')) ? q.get('team') : SHIP_TEAMS[0].id, teamRGB: null, ship: null, lines: 0, textured: false, frames: 0, yaw: 0.6, steps: [], error: null, spin: true, highlights: true, battle: null, tour: false, tourShown: 0, loading: false, shownAt: 0 };
-const SET_NAMES = { terran: 'Terran fleet', alien: 'Alien fleet', dice: 'Dice fleet', rim: 'Rim fleet', flagship: 'Terran flagship' };
+const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+const SET_NAMES = { gravity: 'Gravity fleet', terran: 'Terran fleet', alien: 'Alien fleet', dice: 'Dice fleet', rim: 'Rim fleet', flagship: 'Flagship' };
 // The fleets as tabs, each with its icon (docs/icons.md); a ship's key shows its weapon's, a flagship's its own.
-const SETS = [['terran', 'Terran', 'ships'], ['alien', 'Alien', 'monster'], ['dice', 'Dice', 'die'], ['rim', 'Rim', 'logistics'], ['flagship', 'Flags', 'guard']];
+const SETS = [['gravity', 'Gravity', 'orbit'], ['terran', 'Terran', 'ships'], ['alien', 'Alien', 'monster'], ['dice', 'Dice', 'die'], ['rim', 'Rim', 'logistics'], ['flagship', 'Flags', 'guard']];
 const WEAPON_ICON = { darts: 'dart', lance: 'lance', ward: 'ward' };
 const TOUR_SECS = +(q.get('tourSecs') || 8); // how long each ship turns in Play all (a choice)
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -118,7 +119,7 @@ async function show(id) {
     cur = makeShip(a, TEAM); if (state.tour) cur.root.visible = false; // in the tour it shows only once it is placed off to the side (it once flashed in the middle)
     await step(1, 'Ready');
     Object.assign(state, { ship: id, lines: a.pos.length / 3, textured: a.textured });
-    $('name').innerHTML = `${S.title}<small>${SET_NAMES[S.set] ?? ''}</small>`; $('name').hidden = !state.tour;
+    $('name').innerHTML = `${S.title}<small>${S.look ? `${cap(S.look)} flagship` : SET_NAMES[S.set] ?? ''}</small>`; $('name').hidden = !state.tour;
     $('load').hidden = true; state.loading = false; state.shownAt = performance.now(); state.tourPhase = state.tour ? 'in' : null;
     if (state.fighting) startBattle();
   } catch (e) {
@@ -256,7 +257,7 @@ onStage($('stage'), (w, h) => {
     battle.update(dt * (+q.get('speed') || 1));
     $('hp').querySelectorAll('.bar').forEach((bar, i) => [...bar.children].forEach((d, k) => { d.style.background = k < Math.ceil(battle.hp[i] * 20) ? [TEAM, FOE][i].value.getStyle() : ''; }));
   }
-  if (state.tour && cur?.root.visible && cur.root.position.lengthSq() < 0.01 && !(state.tourPhase === 'stand' || (state.tourPhase === 'in' && now - state.shownAt > TOUR_IN * 800))) { state.flash = (state.flash ?? 0) + 1; state.flashAt = [state.tourPhase, state.ship, state.loading, ((now - state.shownAt) / 1000).toFixed(2)].join(' '); } // tests: never in the middle outside its stand
+  if (state.tour && cur?.root.visible && cur.root.position.lengthSq() < 0.01 && !(state.tourPhase === 'stand' || (state.tourPhase === 'in' && now - state.shownAt > TOUR_IN * 800) || (state.tourPhase === 'out' && now - state.shownAt >= (TOUR_IN + TOUR_SECS) * 1000 && now - state.shownAt < (TOUR_IN + TOUR_SECS + TOUR_OUT * 0.2) * 1000))) { state.flash = (state.flash ?? 0) + 1; state.flashAt = [state.tourPhase, state.ship, state.loading, ((now - state.shownAt) / 1000).toFixed(2)].join(' '); } // tests: never in the middle outside its stand (its last moment coming in and first moment going out are still near it)
   if (fire) { fire.setScale(DOTS.uniforms.uScale.value, r); fire.update(dt); state.fire = { shots: fire.shots[0], alive: fire.alive }; }
   renderer.render(scene, camera);
   if (cur) state.frames++;
