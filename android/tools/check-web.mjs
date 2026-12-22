@@ -11,7 +11,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname, relative, join } from 'node:path';
 
-export const APP_PAGES = ['overlay.html', 'ghost.html', 'tests/test-sing.html', 'ig/event.html'];
+export const APP_PAGES = ['overlay.html', 'ghost.html', 'tests/test-sing.html', 'ig/event.html', 'games/dice.html'];
 
 const COMMENT = /\/\*[\s\S]*?\*\/|(^|[^:'"\\])\/\/.*$/gm;
 const IMPORT = /(?:^|[\s;}])(?:import|export)\s*(?:[^'";=()]*?\sfrom\s*)?['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)/g;
@@ -51,7 +51,7 @@ export function checkWeb(root, pages = APP_PAGES) {
     const file = queue.shift();
     for (const spec of importsOf(readFileSync(file, 'utf8'))) want(resolve(dirname(file), spec), file);
   }
-  return { missing: [...missing].map(([file, by]) => ({ file, by })), checked: seen.size };
+  return { missing: [...missing].map(([file, by]) => ({ file, by })), checked: seen.size, files: [...seen].map((f) => relative(root, f)) };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

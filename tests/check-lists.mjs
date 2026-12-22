@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { selfTest as affectedTest } from './affected.mjs';
 import { fileKey } from '../src/chars/visemes.js';
+import { APP_PAGES, checkWeb } from '../android/tools/check-web.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 let count = 0;
@@ -196,6 +197,23 @@ export function flavourIconProblems({ gradle, bytes }) {
   const bin = (f) => { try { return readFileSync(join(ROOT, f)); } catch { return null; } };
   const icons = flavourIconProblems({ gradle: rd('android/dice/build.gradle.kts') || '', bytes: bin });
   check('every dice app after the first has its own launcher icon (Pointella Tower)', !icons.length, icons.join('\n'));
+}
+
+// ---- the Pointella app leaves the 3D models out, and none of its pages needs one ----
+// (they made the app 359 MB, and nothing in it opened them: 2026-12-22)
+{
+  const files = (dir) => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${dir}/${e.name}`) : [`${dir}/${e.name}`]));
+  const read = (f) => readFileSync(join(ROOT, f), 'utf8');
+  const left = [...read('android/app/build.gradle.kts').matchAll(/^\s*exclude\(([^)]*)\)/gm)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
+  const out = (f) => left.some((g) => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\//g, '\0').replace(/\*\*/g, '.*').replace(/(?<!\.)\*/g, '[^/]*').replace(/\0/g, '(?:.*/)?') + '$').test(f));
+  const inApp = files('src').filter((f) => f.endsWith('.glb') && !out(f));
+  check('the Pointella app carries no 3D model (android/app/build.gradle.kts)', !inApp.length, inApp.join('\n'));
+  const java = ['android/app/src/main', 'android/shell/src/main'].flatMap(files).filter((f) => /\.(java|xml)$/.test(f)).map(read).join('\n');
+  const opened = [...java.matchAll(/(?:ROOT \+ "|name="dice_page"[^>]*>|assets\/web\/)([\w/-]+\.html)/g)].map((m) => m[1]);
+  const unknown = [...new Set(opened)].filter((p) => !APP_PAGES.includes(p));
+  check(`every page the app opens is one its files are checked for (${new Set(opened).size})`, opened.length >= 5 && !unknown.length, unknown.join('\n'));
+  const need = checkWeb(ROOT, APP_PAGES).files.filter((f) => out(f) || /\.glb\b/.test(read(f)));
+  check('no page the app opens loads a 3D model', !need.length, need.join('\n'));
 }
 
 // ---- every voice file has its mouth shapes ----

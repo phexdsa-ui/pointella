@@ -46,7 +46,8 @@ request keeps these true and extends them: what to update is listed in
 | [fresh-files.md](fresh-files.md) | The site always loads one build's files: the deploy stamps every code URL with the build, the start screens say Old files · reload. |
 | [app-updates.md](app-updates.md) | How every APK checks for, shows and installs its update, and restarts after it. |
 | [mocks/README.md](mocks/README.md) | The mock-ups Phex picked from, by subject. |
-| [gaps.md](gaps.md) | Open leftovers from finished work. |
+| [gaps.md](gaps.md) | The task list: open leftovers from finished work, and what was solved. |
+| [release-notes.md](release-notes.md) | What players get with each Last Man Standing release, and what is ready for the next one. |
 
 Older docs: [app/](app/) has how-tos for Android features (Discord, the IG
 event helper, the account switcher); [superpowers/](superpowers/) has the
