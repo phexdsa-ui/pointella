@@ -19,6 +19,7 @@
 // covers it, the panel moves up. Names and texts come from other people: they only
 // ever go in as text.
 
+import { insets } from './hud.js';
 import { TEAMS, BONUS_KINDS, MONSTERS, RULES } from './rules.js';
 import { dotIcon, dotIcons, iconText } from './icons.js';
 import { STRUCT } from './build.js';
@@ -150,7 +151,7 @@ export function createChat({ box, bar, onSend, onLook }) {
     const was = box.classList.contains('typing');
     box.classList.toggle('typing', typing);
     if (typing) {
-      box.style.left = '8px'; box.style.width = Math.min(innerWidth - 16, 760) + 'px'; box.style.bottom = '8px';
+      const e = insets(); box.style.left = e.left + 'px'; box.style.width = Math.min(innerWidth - e.left - e.right, 760) + 'px'; box.style.bottom = '8px';
       box.style.maxHeight = Math.max(120, Math.round(v.height - 12)) + 'px';
     } else if (was) { box.style.maxHeight = ''; if (!box.hidden) place(); }
     box.style.transform = under > 1 ? `translateY(${-Math.round(under)}px)` : '';
