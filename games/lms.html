@@ -25,7 +25,7 @@
   #mapgl { pointer-events: none; }
 
   /* start and end */
-  .screen { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(5, 7, 15, .78); z-index: 5; }
+  .screen { position: fixed; inset: 0; box-sizing: border-box; padding: var(--in-t) var(--in-r) var(--in-b) var(--in-l); display: grid; place-items: center; background: rgba(5, 7, 15, .78); z-index: 5; }
   .screen[hidden] { display: none; }
   .screen .pt-panel { width: min(92vw, 420px); max-height: 88vh; overflow: auto; text-align: center; }
   /* the start menu: tabs (Setup first, How to play, Help); in landscape the setup sits in two columns */
@@ -33,7 +33,7 @@
      panel, the title and the tab row never move when you switch; a longer tab scrolls inside. Phex: "portait
      and landscape got to adjust", "can be technically full width": the screen less an 8px edge each way,
      upright and on its side (dvh: the part the browser's bars leave; a tablet upright stops at 600px, a wide screen at 1100px: choice) */
-  #start .pt-panel { width: min(100vw - 16px, 600px); height: calc(100vh - 16px); height: calc(100dvh - 16px); max-height: none; display: flex; flex-direction: column; overflow: hidden; padding-top: 12px; }
+  #start .pt-panel { width: min(100vw - 16px - var(--in-l) - var(--in-r), 600px); height: calc(100vh - 16px - var(--in-t) - var(--in-b)); height: calc(100dvh - 16px - var(--in-t) - var(--in-b)); max-height: none; display: flex; flex-direction: column; overflow: hidden; padding-top: 12px; }
   #start .head { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; }
   #devMark { height: 22px; padding: 0 10px; font: 400 12px/1 var(--font-display); color: var(--mood-amber); border-color: var(--mood-amber); }
   #devMark[hidden] { display: none; }
@@ -84,7 +84,7 @@
     #guideStage { height: min(240px, 52vh); }
   }
   @media (orientation: landscape) and (min-width: 600px) {
-    #start .pt-panel { width: min(100vw - 16px, 1100px); }
+    #start .pt-panel { width: min(100vw - 16px - var(--in-l) - var(--in-r), 1100px); }
     #start .head { flex-direction: row; justify-content: space-between; }
     #start .cols { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
     #start .cols .col:last-child { position: sticky; top: 0; }
