@@ -106,7 +106,7 @@ async function show(id) {
   const S = SHIPS[id], mine = ++asked;
   state.wanted = id;
   setFleet(S.set); // its tab, its key lit at once
-  $('credit').textContent = ['rim', 'flagship'].includes(S.set) ? 'Made with Sogni · drag to turn' : 'Made from Phex\'s pictures with Tripo · drag to turn';
+  $('credit').textContent = S.sogni || ['rim', 'flagship'].includes(S.set) ? 'Made with Sogni · drag to turn' : 'Made from Phex\'s pictures with Tripo · drag to turn';
   for (const btn of $('fleet').children) lit(btn, btn.dataset.ship === id);
   toKey($('fleet').querySelector('.on'));
   state.loading = true; $('load').hidden = false; $('msg').classList.remove('bad');

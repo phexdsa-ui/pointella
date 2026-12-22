@@ -35,7 +35,7 @@ export const FEATURED = [
   },
   {
     section: 'resources', kind: 'page', title: 'Ships',
-    about: 'Five fleets and fifteen flagships, in team colours. Turn them, or let two fight.',
+    about: 'Five fleets and twenty flagships, in team colours. Turn them, or let two fight.',
     file: 'games/ships.html', card: 'thumbs/fleets.jpg', tour: 'games/ships.html?tour=1',
   },
   {
@@ -171,6 +171,7 @@ export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 export const NEWS = [
   { date: '2026-12-22', text: 'Face tool: put a character\'s eyes, lips and chin right by dragging, and set how strong each mood is. Nova and Bärchen are tuned with it.', page: 'games/face.html' },
   // ---- newest first: add new entries here ----
+  { date: '2026-12-22', title: 'The Gravity fleet', pic: 'thumbs/gravity.jpg', text: 'The dark green ships are a whole fleet now: a mothership, a dart and five flagships join the first three.', page: 'games/ships.html?ship=gravity-mothership' },
   { date: '2026-12-22', title: 'Alien and dice flagships', pic: 'thumbs/flagships-2.jpg', text: 'Ten more flagships, five alien and five made of dice. The first three ships are now a faction of their own, Gravity.', page: 'games/ships.html?ship=alien-shift' },
   { date: '2026-12-22', title: 'Five flagships', pic: 'thumbs/flagships.jpg', text: 'Shifter, Piercer, Bulwark, Jammer and Burster as 3D models, in a tab of their own on the ships page.', page: 'games/ships.html?ship=flag-shift' },
   { date: '2026-12-22', title: 'Buildings up close', pic: 'thumbs/builds.jpg', text: 'A new page with the station, turret, warp portal, drill and a wrecked ship as 3D models with glowing dots.', page: 'games/builds.html' },
