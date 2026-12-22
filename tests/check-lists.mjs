@@ -10,16 +10,19 @@
 // "N checks, K FAILED"); exits 1 on a failure.
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, createPublicKey, generateKeyPairSync, verify } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 import { selfTest as affectedTest } from './affected.mjs';
 import { fileKey } from '../src/chars/visemes.js';
 import { APP_PAGES, checkWeb } from '../android/tools/check-web.mjs';
 import { BUNDLES } from '../android/tools/res-bundles.mjs';
 import { globRe, splitRes } from '../android/tools/split-res.mjs';
+import { nativeId, webSet } from '../android/tools/web-set.mjs';
+import { appKey, signFile } from '../android/tools/sign-sets.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 let count = 0;
@@ -269,6 +272,30 @@ export function flavourIconProblems({ gradle, bytes }) {
     let refused = false; try { splitRes([{ id: 'code', files: ['*.js'] }], join(web, 'web'), join(web, 'out')); } catch { refused = existsSync(join(web, 'web/page.js')); }
     check('... and refuses scripts and pages', refused);
   } finally { rmSync(web, { recursive: true, force: true }); }
+}
+
+// ---- an app's pages and scripts as one signed set (docs/resources.md, "Pages and scripts") ----
+{
+  const dir = mkdtempSync(join(tmpdir(), 'set-')), put = (f, s) => { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), s); };
+  try {
+    put('web/page.html', 'P'); put('web/src/a.js', 'AA'); put('web/big.mp3', Buffer.alloc(1_000_001));
+    const l = webSet({ app: 'app', web: join(dir, 'web'), out: join(dir, 'out'), build: 7, tag: 'app', native: 'n' });
+    const bin = readFileSync(join(dir, 'out/web-app.bin')), mine = JSON.parse(readFileSync(join(dir, 'web/web-list.json'), 'utf8'));
+    check('a set holds the pages and scripts, big files stay in the APK', gunzipSync(bin).toString() === 'PAA' && l.files.map((f) => f.path).join() === 'big.mp3,page.html,src/a.js' &&
+      l.files[0].stay && mine.stay['big.mp3'] === l.files[0].sha && l.bundle.sha === createHash('sha256').update(bin).digest('hex') && !l.files.some((f) => f.path === 'web-list.json'));
+    put('android/app/src/main/A.java', '1'); put('android/shell/src/main/B.java', '1'); put('android/app/src/test/T.java', '1'); put('android/lms/C.java', '1');
+    const id = () => nativeId(join(dir, 'android'), 'app'), one = id();
+    put('android/app/src/test/T.java', '2'); put('android/app/build/x', '2'); put('android/lms/C.java', '2');
+    const same = id() === one; put('android/shell/src/main/B.java', '2');
+    check('a set fits only the same Android part (tests and other apps do not count)', same && id() !== one);
+    const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' }), pem = privateKey.export({ type: 'pkcs8', format: 'pem' });
+    const file = join(dir, 'out/web-app.json');
+    signFile(file, pem, publicKey.export({ type: 'spki', format: 'der' }).toString('base64'));
+    let other = false; try { signFile(file, pem); } catch { other = true; }
+    check('a list is signed, and only with the key the apps know', verify('sha256', readFileSync(file), publicKey, Buffer.from(readFileSync(`${file}.sig`, 'utf8'), 'base64')) && other && createPublicKey({ key: Buffer.from(appKey(), 'base64'), type: 'spki', format: 'der' }).asymmetricKeyType === 'ec');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  const silent = ['overlay.html', 'games/lms/ui.js'].filter((f) => !/\nwindow\.__started = true;[^\n]*\n(<\/script>\s*)?$/.test(readFileSync(join(ROOT, f), 'utf8')));
+  check('the pages the apps start on say so as their last line (else the app drops a new set)', !silent.length, silent.join('\n'));
 }
 
 // ---- every voice file has its mouth shapes ----

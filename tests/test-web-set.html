@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella pages started test</title>
+<!--
+  The apps can start on a downloaded set of pages (docs/resources.md, "Pages
+  and scripts") and drop it when its start page never says window.__started:
+    1. the floater and Last Man Standing say it
+    2. a page whose script fails to load does not
+  The Android side (signature, unpacking, the way back) is WebSetTest.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { position: fixed; right: 0; bottom: 0; width: 300px; height: 300px; border: 0; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, until, keepStorage } from './test-touch.js';
+const t = createChecks(document.getElementById('out')), { check } = t;
+const back = keepStorage();
+const started = async (src, srcdoc, ms) => {
+  const f = document.createElement('iframe');
+  if (srcdoc) f.srcdoc = srcdoc; else f.src = src;
+  document.body.append(f);
+  const ok = await until(() => f.contentWindow?.__started === true, ms);
+  f.remove();
+  return !!ok;
+};
+try {
+  check('the floater says it started', await started('../overlay.html', null, 20000));
+  check('Last Man Standing says it started', await started('../games/lms.html', null, 25000));
+  const broken = '<script type="module">import "./not-there.js"; window.__started = true;<' + '/script>';
+  check('a page with a missing script does not', !await started(null, broken, 1500));
+} finally { back(); }
+t.done();
+</script>

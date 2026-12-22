@@ -52,14 +52,27 @@ val copyWeb by tasks.registering(Sync::class) {
     // "res", and res-list.json in the APK says which file has which hash.
     val tools = rootProject.file("tools")
     val resOut = layout.buildDirectory.dir("res-out")
-    inputs.files(File(tools, "res-bundles.mjs"), File(tools, "split-res.mjs"))
+    // The pages and scripts as one set, for an update without a new APK (tools/web-set.mjs): build/web-out.
+    val webOut = layout.buildDirectory.dir("web-out")
+    val build = 10000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+    val release = System.getenv("POINTELLA_RELEASE") ?: "app"
+    inputs.files(File(tools, "res-bundles.mjs"), File(tools, "split-res.mjs"), File(tools, "web-set.mjs"))
+    inputs.files(fileTree(projectDir) { exclude("build/**") }, fileTree(rootProject.file("shell")) { exclude("build/**") })
+    inputs.property("build", build)
+    inputs.property("release", release)
     outputs.dir(resOut)
+    outputs.dir(webOut)
     doLast {
-        val run = ProcessBuilder("node", File(tools, "split-res.mjs").path, "app", File(webDir.get().asFile, "web").path, resOut.get().asFile.path)
-            .redirectErrorStream(true).start()
-        val said = run.inputStream.bufferedReader().readText()
-        println(said.trim())
-        if (run.waitFor() != 0) throw GradleException("split-res.mjs: $said")
+        val web = File(webDir.get().asFile, "web").path
+        for (args in listOf(
+            listOf("split-res.mjs", "app", web, resOut.get().asFile.path),
+            listOf("web-set.mjs", "app", web, webOut.get().asFile.path, "$build", release),
+        )) {
+            val run = ProcessBuilder(listOf("node", File(tools, args[0]).path) + args.drop(1)).redirectErrorStream(true).start()
+            val said = run.inputStream.bufferedReader().readText()
+            println(said.trim())
+            if (run.waitFor() != 0) throw GradleException("${args[0]}: $said")
+        }
     }
 }
 
