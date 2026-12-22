@@ -19,7 +19,7 @@ export const SHIPS = {
   frigate: { title: 'Frigate', set: 'gravity', weapon: 'darts', model: 'frigate.glb', lines: 'frigate-low.glb', angle: 0.7, minLen: 1.2 },
   destroyer: { title: 'Destroyer (Lances)', set: 'gravity', weapon: 'lance', model: 'destroyer.glb', lines: 'destroyer-low.glb', angle: 0.7, minLen: 1.2 },
   cruiser: { title: 'Cruiser (Ward)', set: 'gravity', weapon: 'ward', model: 'cruiser.glb', lines: 'cruiser-low.glb', angle: 0.7, minLen: 1.2 },
-  'gravity-mothership': { title: 'Gravity mothership', set: 'gravity', sogni: true, weapon: 'ward', model: 'gravity-mothership.glb', lines: 'gravity-mothership-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'gravity-mothership': { title: 'Gravity mothership', set: 'gravity', sogni: true, weapon: 'ward', model: 'gravity-mothership.glb', lines: 'gravity-mothership-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: 0 },
   'gravity-dart': { title: 'Gravity dart', set: 'gravity', sogni: true, weapon: 'darts', model: 'gravity-dart.glb', lines: 'gravity-dart-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   mothership: { title: 'Mothership', set: 'terran', weapon: 'ward', model: 'mothership.glb', lines: 'mothership-low.glb', angle: 0.7, minLen: 1.2, front: 'round', turn: 0 },
   'heavy-cruiser': { title: 'Heavy cruiser', set: 'terran', weapon: 'ward', model: 'heavy-cruiser.glb', lines: 'heavy-cruiser-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },

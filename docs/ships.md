@@ -117,8 +117,8 @@ cruiser's three-quarter picture:
 
 | Ship | Look | Files |
 | --- | --- | --- |
-| Gravity mothership (`gravity-mothership`) | MOTHER | `models/gravity-mothership/` |
-| Gravity dart (`gravity-dart`) | DART | `models/gravity-dart/` |
+| Gravity mothership (`gravity-mothership`) | one gravity ring standing round the whole hull, two long armoured arcs floating beside it, held by gravity | `models/gravity-mothership/` |
+| Gravity dart (`gravity-dart`) | a slim dagger with two thin crescent wings and a glowing ring in each | `models/gravity-dart/` |
 
 | Ship | Made from | Files |
 | --- | --- | --- |
@@ -187,11 +187,11 @@ The Gravity ones (`gravity-<id>`), from the picture of the Gravity cruiser:
 
 | Flagship | Gravity |
 | --- | --- |
-| Shifter | SHIFT |
-| Piercer | PIERCE |
-| Bulwark | GUARD |
-| Jammer | JAM |
-| Burster | BURST |
+| Shifter | violet below, dark green above, a light blue seam |
+| Piercer | a white steel spike as long as the ship behind it |
+| Bulwark | a shell of thick curved plates over the hull, light between them |
+| Jammer | a bowl of dark ribs with a blue eye |
+| Burster | a cracked glowing core, dark spikes, a dagger bow |
 
 In the parade each look flies past on its own. The game's setup and map
 still draw their own dot hulls.
