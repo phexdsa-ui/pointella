@@ -20,6 +20,7 @@ export const SHIPS = {
   'heavy-cruiser': { title: 'Heavy cruiser', set: 'terran', weapon: 'ward', model: 'heavy-cruiser.glb', lines: 'heavy-cruiser-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'slim-destroyer': { title: 'Slim destroyer', set: 'terran', weapon: 'lance', model: 'slim-destroyer.glb', lines: 'slim-destroyer-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: -Math.PI / 2 },
   dart: { title: 'Dart', set: 'terran', weapon: 'darts', model: 'dart.glb', lines: 'dart-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  hauler: { title: 'Hauler', set: 'terran', weapon: 'ward', model: 'hauler.glb', lines: 'hauler-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'alien-mothership': { title: 'Hive seed', set: 'alien', weapon: 'ward', model: 'alien-mothership.glb', lines: 'alien-mothership-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'alien-cruiser': { title: 'Alien cruiser', set: 'alien', weapon: 'ward', model: 'alien-cruiser.glb', lines: 'alien-cruiser-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'alien-destroyer': { title: 'Alien destroyer', set: 'alien', weapon: 'lance', model: 'alien-destroyer.glb', lines: 'alien-destroyer-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: 0 },
