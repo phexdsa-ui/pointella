@@ -122,29 +122,36 @@ export function shoulders(body, { tall, top }) {
   let wide = 0; for (let k = 0; k < N; k++) { if (k > N * .06 && half[k] > wide * 1.45) return top - tall * k / N; if (k < N * .4) wide = k <= N * .1 ? Math.max(wide, half[k]) : wide; } throw new Error('no shoulders found');
 }
 
-/** The cut: a slope from the nape (`back`) down to the chest (`front`), so that chin and beard stay with the head. Of all slopes
- *  near the shoulders the one along which the two models are most alike, in place and in colour. */
+/** The cut: a line once round the neck, `at(x, z)` is its height in that direction. In each direction it wants to run where the
+ *  figure is narrowest between head and shoulders (under the chin or the beard, over the collar, under the hair) and where the
+ *  two models are alike in place and colour; from one direction to the next it may only climb a little. */
 export function neck(B, head, H, f, zlib) {
-  const { tall } = f, y0 = shoulders(B.at.POSITION, f), P = B.at.POSITION, ids = []; for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i + 1] - y0) < tall * .1) ids.push(i / 3);
-  const near = finder(Float32Array.from(ids.flatMap((i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]])), tall * .004), cb = colours(B, zlib), ch = colours(H, zlib), cap = tall * .02, pts = []; let zb = Infinity, zf = -Infinity;
+  const { tall, top } = f, P = B.at.POSITION, y0 = shoulders(P, f), AROUND = 48, N = 60, hi = y0 + tall * .075, step = tall * .14 / N, cap = tall * .02;
+  let x0 = 0, n = 0, za = Infinity, zb = -Infinity; for (let i = 0; i < P.length; i += 3) if (P[i + 1] > top - tall * .08) { x0 += P[i]; n++; za = Math.min(za, P[i + 2]); zb = Math.max(zb, P[i + 2]); } x0 /= n; const z0 = (za + zb) / 2;
+  const turn = (x, z) => (Math.atan2(z - z0, x - x0) / (Math.PI * 2) + 1) % 1 * AROUND, row = (y) => Math.floor((hi - y) / step), far = [P, head].map(() => new Float32Array(AROUND * N)), ids = [];
+  [P, head].forEach((A, m) => { for (let i = 0; i < A.length; i += 3) { const k = row(A[i + 1]); if (k < 0 || k >= N) continue; if (!m) ids.push(i / 3); const c = Math.floor(turn(A[i], A[i + 2])) * N + k; far[m][c] = Math.max(far[m][c], Math.hypot(A[i] - x0, A[i + 2] - z0)); } });
+  const near = finder(Float32Array.from(ids.flatMap((i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]])), tall * .004), cb = colours(B, zlib), ch = colours(H, zlib), sum = new Float32Array(AROUND * N), num = new Uint32Array(AROUND * N);
   for (let i = 0; i < head.length; i += 3) {
-    const y = head[i + 1]; if (Math.abs(y - y0) > tall * .09) continue; zb = Math.min(zb, head[i + 2]); zf = Math.max(zf, head[i + 2]); if (i % 9) continue;
-    const j = near(head[i], y, head[i + 2], cap); let c = 1; if (j >= 0) { const a = cb(ids[j]), b = ch(i / 3); c = a && b ? Math.min(1, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 150) : 0; } pts.push([y, head[i + 2], near.d / cap, c]);
+    const y = head[i + 1], k = row(y); if (k < 0 || k >= N) continue; const j = near(head[i], y, head[i + 2], cap), c = Math.floor(turn(head[i], head[i + 2])) * N + k; let d = 1;
+    if (j >= 0) { const a = cb(ids[j]), b = ch(i / 3); d = a && b ? Math.min(1, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 150) : 0; } sum[c] += (near.d / cap + d) / 2; num[c]++;
   }
-  let best = null; const thick = tall * .004;
-  for (let b = -.01; b <= .07; b += .005) for (let e = -.07; e <= .02; e += .005) {
-    const back = y0 + b * tall, front = y0 + e * tall; if (front > back) continue; const g = (front - back) / (zf - zb); let sum = 0, n = 0;
-    for (const p of pts) if (Math.abs(p[0] - back - g * (p[1] - zb)) < thick) { sum += p[2] + p[3]; n++; }
-    if (n > 60 && (!best || sum / n < best.off)) best = { off: sum / n, back, front, at: (z) => back + g * (z - zb) };
-  }
-  if (!best) throw new Error('the head does not reach down to the shoulders'); return best;
+  const cost = new Float32Array(AROUND * N); let some = 0;
+  for (let a = 0; a < AROUND; a++) { let thin = Infinity, end = 0; for (let k = 0; k < N; k++) if (far[1][a * N + k]) end = k; for (let k = 0; k < N; k++) { const r = Math.max(far[0][a * N + k], far[1][a * N + k]); if (r) thin = Math.min(thin, r); } for (let k = 0; k < N; k++) { const c = a * N + k, r = Math.max(far[0][c], far[1][c]); if (k <= end) { cost[c] = (r - thin) / tall * 90 + (num[c] ? sum[c] / num[c] : .6); some++; } else cost[c] = 9; } }
+  if (some < AROUND * N / 5) throw new Error('the head does not reach down to the neck');
+  // the cheapest closed line: from each start height once round (the best start is found from a first open round)
+  const round = (k0) => { let c = Float64Array.from({ length: N }, (_, k) => (k0 < 0 || k === k0 ? cost[k] : 1e9)); const from = []; for (let a = 1; a <= AROUND; a++) { const e = new Float64Array(N).fill(1e9), w = new Int16Array(N); for (let k = 0; k < N; k++) for (let j = Math.max(0, k - 4); j <= Math.min(N - 1, k + 4); j++) { const v = c[j] + (k - j) ** 2 * .02 + (a < AROUND ? cost[a * N + k] : 0); if (v < e[k]) { e[k] = v; w[k] = j; } } c = e; from.push(w); } return { c, from }; };
+  const open = round(-1); let k0 = 0; for (let k = 0; k < N; k++) if (open.c[k] < open.c[k0]) k0 = k; for (let a = AROUND - 1; a >= 0; a--) k0 = open.from[a][k0];
+  const shut = round(k0), line = new Float32Array(AROUND); let k = k0; for (let a = AROUND - 1; a >= 0; a--) { k = shut.from[a][k]; line[a] = hi - (k + .5) * step; }
+  const smooth = line.map((_, a) => (line[(a + AROUND - 1) % AROUND] + 2 * line[a] + line[(a + 1) % AROUND]) / 4);
+  const at = (x, z) => { const t = turn(x, z) - .5 + AROUND, a = Math.floor(t), w = t - a; return smooth[a % AROUND] * (1 - w) + smooth[(a + 1) % AROUND] * w; };
+  return { at, front: smooth[AROUND / 4], back: smooth[AROUND * 3 / 4], off: shut.c[k0] / AROUND, line: smooth };
 }
 const soft = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 
-/** Only the triangles for which keep(height, depth of its middle) is true, and only the points they use. */
+/** Only the triangles for which keep(x, y, z of its middle) is true, and only the points they use. */
 function trimmed(at, index, keep) {
   const P = at.POSITION, used = new Int32Array(P.length / 3).fill(-1), I = []; let n = 0;
-  for (let t = 0; t < index.length; t += 3) if (keep((P[index[t] * 3 + 1] + P[index[t + 1] * 3 + 1] + P[index[t + 2] * 3 + 1]) / 3, (P[index[t] * 3 + 2] + P[index[t + 1] * 3 + 2] + P[index[t + 2] * 3 + 2]) / 3)) for (let j = 0; j < 3; j++) { const i = index[t + j]; if (used[i] < 0) used[i] = n++; I.push(used[i]); }
+  for (let t = 0; t < index.length; t += 3) if (keep(...[0, 1, 2].map((a) => (P[index[t] * 3 + a] + P[index[t + 1] * 3 + a] + P[index[t + 2] * 3 + a]) / 3))) for (let j = 0; j < 3; j++) { const i = index[t + j]; if (used[i] < 0) used[i] = n++; I.push(used[i]); }
   const out = {}; for (const [k, a] of Object.entries(at)) { const w = a.length / used.length, o = new Float32Array(n * w); for (let i = 0; i < used.length; i++) if (used[i] >= 0) for (let j = 0; j < w; j++) o[used[i] * w + j] = a[i * w + j]; out[k] = o; }
   return { at: out, index: Uint32Array.from(I) };
 }
@@ -154,15 +161,16 @@ export function join(bodyBytes, headBytes, zlib) {
   const B = readGlb(bodyBytes), H = readGlb(headBytes), f = fit(B.at.POSITION, H.at.POSITION), { place, tall, top } = f, P = H.at.POSITION, turn = [1, 0, 0, 0, place[4]];
   for (let i = 0; i < P.length; i += 3) P.set(move(place, P[i], P[i + 1], P[i + 2]), i);
   for (const [k, w] of [['NORMAL', 3], ['TANGENT', 4]]) { const a = H.at[k]; if (a) for (let i = 0; i < a.length; i += w) a.set(move(turn, a[i], a[i + 1], a[i + 2]), i); }
-  const cut = neck(B, P, H, f, zlib), over = tall * .0012, band = tall * .022, h = trimmed(H.at, H.index, (y, z) => y > cut.at(z) - over);
+  const cut = neck(B, P, H, f, zlib), over = tall * .0012, band = tall * .012, h = trimmed(H.at, H.index, (x, y, z) => y > cut.at(x, z) - over);
   // the head's edge is bent onto the body, less and less upwards
-  const Q = h.at.POSITION, bodyAt = B.at.POSITION, ring = []; for (let i = 0; i < bodyAt.length; i += 3) if (Math.abs(bodyAt[i + 1] - cut.at(bodyAt[i + 2])) < band * 2) ring.push(i / 3);
+  const Q = h.at.POSITION, bodyAt = B.at.POSITION, ring = []; for (let i = 0; i < bodyAt.length; i += 3) if (Math.abs(bodyAt[i + 1] - cut.at(bodyAt[i], bodyAt[i + 2])) < band * 2) ring.push(i / 3);
   const near = finder(Float32Array.from(ring.flatMap((i) => [bodyAt[i * 3], bodyAt[i * 3 + 1], bodyAt[i * 3 + 2]])), tall * .003);
   for (let i = 0; i < Q.length; i += 3) {
-    const w = 1 - soft((Q[i + 1] - cut.at(Q[i + 2])) / band); if (w <= 0) continue; const j = near(Q[i], Q[i + 1], Q[i + 2], tall * .015); if (j < 0) continue;
-    const r = ring[j] * 3; for (let a = 0; a < 3; a++) Q[i + a] += (bodyAt[r + a] - Q[i + a]) * w;
+    const w = 1 - soft((Q[i + 1] - cut.at(Q[i], Q[i + 2])) / band); if (w <= 0) continue; const j = near(Q[i], Q[i + 1], Q[i + 2], tall * .008); if (j < 0) continue;
+    // only in or out, along the body's surface it would crumple
+    const r = ring[j] * 3, m = [B.at.NORMAL?.[r] ?? 0, B.at.NORMAL?.[r + 1] ?? 0, B.at.NORMAL?.[r + 2] ?? 0], d = [0, 1, 2].reduce((n, a) => n + (bodyAt[r + a] - Q[i + a]) * m[a], 0); for (let a = 0; a < 3; a++) Q[i + a] += d * m[a] * w;
   }
-  const b = trimmed(B.at, B.index, (y, z) => y < cut.at(z) + over);
+  const b = trimmed(B.at, B.index, (x, y, z) => y < cut.at(x, z) + over);
   return { glb: writeGlb([[B, b], [H, h]]), off: f.off, place, cut };
 }
 
@@ -187,5 +195,5 @@ export function writeGlb(parts) {
 
 if (/join\.mjs$/.test(globalThis.process?.argv?.[1] ?? '')) {
   const fs = await import('node:fs'), zlib = await import('node:zlib'), [body, head, out] = process.argv.slice(2); if (!out) { console.error('node join.mjs body.glb head.glb out.glb'); process.exit(1); }
-  const r = join(fs.readFileSync(body), fs.readFileSync(head), (p) => inflateSync(Buffer.concat(p))); fs.writeFileSync(out, r.glb); console.log(`${out}: the heads lie ${(r.off * 100).toFixed(2)} % of the height apart, the cut goes from ${r.cut.back.toFixed(3)} at the nape to ${r.cut.front.toFixed(3)} at the chest, ${r.cut.off.toFixed(2)} unlike`);
+  const r = join(fs.readFileSync(body), fs.readFileSync(head), zlib); fs.writeFileSync(out, r.glb); console.log(`${out}: the heads lie ${(r.off * 100).toFixed(2)} % of the height apart, the cut goes from ${r.cut.back.toFixed(3)} at the nape to ${r.cut.front.toFixed(3)} under the chin`);
 }

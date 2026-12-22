@@ -72,9 +72,13 @@ picture it cuts the head out of it (`cropHead`), makes two close-ups with the co
 head), and body and head become two models. `join.mjs` makes them one, in plain Node, in about ten seconds:
 
 1. **Lay the head on.** Size, nod and place at which it lies closest over the head the body has (`fit`).
-2. **Cut both** along a slope from the nape down to the chest, below chin and beard, where the two are most alike in place
-   and colour (`neck`).
+2. **Cut both** along a line round the neck (`neck`). In each direction it runs where the figure is narrowest between head and
+   shoulders, so under chin and beard and over the collar, and where the two are alike in place and colour.
 3. **Bend the head's edge** onto the body, so there is no step.
+
+Tried on the captain (a matching head: hardly a seam to see, clear eyes; a patch of another skin colour stays under the beard)
+and on the older surf pair, whose heads were made with other clothes: the man fits, the woman gets a strip of the other
+collar and her long braids are cut. So the head's picture has to show the same clothes, and long hair that hangs below the shoulders stays a weak spot.
 
 Heads further apart than `FITS` are not joined: you get the body with its own head and the sharp one beside it. By hand:
 `node tools/model-kit/join.mjs body.glb head.glb out.glb`, also with files from earlier runs.

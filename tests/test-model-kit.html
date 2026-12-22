@@ -87,7 +87,7 @@ try {
       const body = figure(-1, 260), r = join(body, figure(0.42, 400, away), zlib), g = JSON.parse(new TextDecoder().decode(r.glb.subarray(20, 20 + new DataView(r.glb.buffer).getUint32(12, true))));
       check('a head of another size, turned and moved, comes to lie on the body\'s own', r.off < 0.004 && Math.abs(r.place[0] * size - 1) < 0.03 && Math.abs(r.place[4] + nod) < 0.04, `${r.off.toFixed(4)} ${r.place.map((x) => x.toFixed(3))}`);
       const [b, h] = g.meshes.map((m) => g.accessors[m.primitives[0].attributes.POSITION]); check('the body keeps its feet and loses its head, the head keeps its crown', b.min[1] < -0.99 && b.max[1] < 0.8 && h.max[1] > 0.98 && h.max[1] < 1.02 && h.min[1] > 0.3, `${b.max[1].toFixed(2)} ${h.min[1].toFixed(2)}`);
-      check('they meet: the cut is below the chin, nothing is missing between', r.cut.front <= r.cut.back && r.cut.front < 0.7 && h.min[1] < b.max[1] + 0.02);
+      check('they meet: the cut is below the chin, all the way round, and nothing is missing between', r.cut.line.every((y) => y < 0.72 && y > 0.5) && h.min[1] < b.max[1] + 0.02, `${Math.min(...r.cut.line).toFixed(2)} ${Math.max(...r.cut.line).toFixed(2)}`);
       check('and it is one whole file with both materials', new DataView(r.glb.buffer).getUint32(8, true) === r.glb.length && g.materials.map((m) => m.name).join() === 'body,head' && g.accessors.length === 4);
       let no = ''; try { readGlb(r.glb); } catch (e) { no = e.message; } check('a file that is two meshes already is refused', /one plain mesh/.test(no)); }
     check('no question carries its own way to pay', [q, w, h, askModel(pic)].every((x) => !('billingMode' in x) && !('tokenType' in x)));
