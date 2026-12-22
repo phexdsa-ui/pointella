@@ -5,9 +5,11 @@
 //
 //   loadShipArt()          starts loading (once); true when the ships are ready, false when they stay dots
 //   shipArt.ready          false until then, with ?ships=0, and when a file did not load: looks.js draws the dot ships
-//   shipArt.all            settles when the flagships are there too (they load after the motherships)
+//   shipArt.all            settles when all others are there too (they load after the motherships)
 //   shipOf(colour)         a team colour -> its mothership's number (TEAMS' order), -1 for any other colour
 //   flagshipOf(colour, flag)   its flagship's number; -1 for another colour and until that model is loaded
+//   fleetShipOf(colour, type)  its Dart's, Lance's or Ward's number, likewise
+//   rimShip(id)            the convoys' 'hauler' and the pirates' 'raider', likewise
 //   FACTIONS               the faction of each team, by team id
 //   shipPainter(gl)        draws ships with that WebGL2 context: { sheet(list), draw(...) }, below
 //   shipPicture(ship, px)  one ship as a square canvas px wide, for 2D canvases (null without WebGL2); use it at once,
@@ -16,22 +18,30 @@
 import { FLAG_IDS, TEAMS } from './rules.js';
 
 export const FACTIONS = Object.freeze([
-  { id: 'gravity', name: 'Gravity', ms: 'gravity-mothership', flags: 'gravity' },   // Mint
-  { id: 'terran', name: 'Terran', ms: 'mothership', flags: 'flag' },             // Rose
-  { id: 'dice', name: 'Dice', ms: 'dice-mothership', flags: 'dice' },            // Amber
-  { id: 'alien', name: 'Alien', ms: 'alien-mothership', flags: 'alien' },         // Lilac
+  { id: 'gravity', name: 'Gravity', ms: 'gravity-mothership', flags: 'gravity', fleet: ['gravity-dart', 'destroyer', 'cruiser'] },   // Mint
+  { id: 'terran', name: 'Terran', ms: 'mothership', flags: 'flag', fleet: ['dart', 'slim-destroyer', 'heavy-cruiser'] },             // Rose
+  { id: 'dice', name: 'Dice', ms: 'dice-mothership', flags: 'dice', fleet: ['dice-dart', 'dice-destroyer', 'dice-cruiser'] },            // Amber
+  { id: 'alien', name: 'Alien', ms: 'alien-mothership', flags: 'alien', fleet: ['alien-dart', 'alien-destroyer', 'alien-cruiser'] },         // Lilac
 ]);
 export const TILT = 0.72;      // how far from straight above, in radians (choice)
 export const ROOM = 1.25;      // a ship's square is this much wider than the ship: what leans towards you looks bigger
 export const lodFor = (half) => (half > 80 ? 0 : half > 26 ? 1 : 2);   // by half its length in device px
-export const shipArt = { ready: false, ships: [], all: null };   // ships: the motherships, then each team's flagships (FLAG_IDS' order)
+export const shipArt = { ready: false, ships: [], all: null };   // ships: in LIST's order
+// every ship: the motherships, each team's flagships (FLAG_IDS' order), each team's Dart, Lance and Ward, the Rim's
+const FLAGS0 = FACTIONS.length, FLEET0 = FLAGS0 * (1 + FLAG_IDS.length), TYPES3 = ['dart', 'lance', 'ward'], RIM0 = FLEET0 + FLAGS0 * TYPES3.length;
+const LIST = [...FACTIONS.map((f) => f.ms), ...FACTIONS.flatMap((f) => FLAG_IDS.map((id) => `${f.flags}-${id}`)), ...FACTIONS.flatMap((f) => f.fleet), 'hauler', 'raider'];
 
 const COLOURS = TEAMS.map((t) => t.color.toLowerCase());
 export const shipOf = (colour) => (typeof colour === 'string' ? COLOURS.indexOf(colour.toLowerCase()) : -1);
 export function flagshipOf(colour, flag) {
-  const k = shipOf(colour), i = FLAG_IDS.indexOf(flag), n = FACTIONS.length + k * FLAG_IDS.length + i;
+  const k = shipOf(colour), i = FLAG_IDS.indexOf(flag), n = FLAGS0 + k * FLAG_IDS.length + i;
   return k >= 0 && i >= 0 && shipArt.ships[n] ? n : -1;
 }
+export function fleetShipOf(colour, type) {
+  const k = shipOf(colour), i = TYPES3.indexOf(type), n = FLEET0 + k * TYPES3.length + i;
+  return k >= 0 && i >= 0 && shipArt.ships[n] ? n : -1;
+}
+export function rimShip(id) { const n = LIST.indexOf(id, RIM0); return shipArt.ships[n] ? n : -1; }
 
 // a mesh file (its layout: tools/model-kit/game.mjs)
 export function readShip(buffer) {
@@ -53,9 +63,9 @@ export function loadShipArt() {
       return { ...readShip(await r.arrayBuffer()), picture };
     };
     shipArt.ships = await Promise.all(FACTIONS.map((f) => load(f.ms)));
-    // the flagships one by one as they come; one that does not load stays dots
-    shipArt.all = Promise.all(FACTIONS.flatMap((f) => FLAG_IDS.map((id) => `${f.flags}-${id}`)).map((id, i) =>
-      load(id).then((s) => { shipArt.ships[FACTIONS.length + i] = s; }, (e) => console.warn('ships:', e?.message ?? e))));
+    // the others one by one as they come; one that does not load stays dots
+    shipArt.all = Promise.all(LIST.slice(FLAGS0).map((id, i) =>
+      load(id).then((s) => { shipArt.ships[FLAGS0 + i] = s; }, (e) => console.warn('ships:', e?.message ?? e))));
     return (shipArt.ready = true);
   })().catch((e) => { console.warn('ships:', e?.message ?? e); return false; }));
 }
@@ -84,7 +94,7 @@ const FS = `#version 300 es
 precision highp float;
 in vec2 vUv; in vec3 vN; in vec3 vP; in float vGlow;
 uniform sampler2D colours;
-uniform float gain;        // small ships a little brighter, to be read
+uniform vec2 gain;         // small ships a little brighter, to be read; how much of the team colour is on the hull
 uniform vec4 team;         // its colour; a: beaten
 out vec4 o;
 const vec3 L = normalize(vec3(-0.55, -0.6, 0.58)), H = normalize(L + vec3(0.0, 0.0, 1.0));
@@ -94,7 +104,7 @@ void main() {
   float d = max(0.0, dot(n, L)), lum = dot(c, vec3(0.3, 0.59, 0.11)), k = 0.34 + 0.95 * d, sp = pow(max(0.0, dot(n, H)), 28.0) * 0.22, side = 1.0 - max(0.0, n.z);
   float glow = max(vGlow, smoothstep(0.42, 0.7, lum) * smoothstep(0.07, 0.19, c.b - c.r));
   vec3 r = mix(c * k + sp + side * side * 0.3 * team.rgb, team.rgb * 1.25, glow);
-  r *= gain;
+  r = mix(r, team.rgb * (dot(r, vec3(0.3, 0.59, 0.11)) * 1.5 + 0.12), gain.y) * gain.x;
   if (team.a > 0.5) {
     float crack = abs(sin(vP.x * 23.0 + sin(vP.z * 15.0) * 3.0) * sin(vP.z * 20.0 + vP.y * 9.0));
     r = crack < 0.05 ? vec3(1.0, 0.52, 0.28) : vec3((lum * k + sp) * 0.45);
@@ -128,7 +138,7 @@ export function shipPainter(gl) {
       const h = s.heading ?? 0, b = s.bank ?? 0, l = shipArt.ships[s.k].lods[lodFor(s.half)], o = up(s.k);
       gl.bindVertexArray(o.vao); gl.bindTexture(gl.TEXTURE_2D, o.tex);
       gl.uniform4f(U.turn, Math.cos(h), Math.sin(h), Math.cos(b), Math.sin(b)); gl.uniform4f(U.place, s.x / W, s.y / H, s.half / W, flip ? -1 : 1);
-      gl.uniform1f(U.gain, s.k < FACTIONS.length ? 1 : 1.35);
+      gl.uniform2f(U.gain, s.k < FLAGS0 ? 1 : 1.35, s.k < FLEET0 ? 0 : s.k < RIM0 ? 0.55 : 0.3);
       gl.uniform4f(U.team, s.rgb[0] / 255, s.rgb[1] / 255, s.rgb[2] / 255, s.dead ? 1 : 0);
       gl.drawElements(gl.TRIANGLES, l.n, gl.UNSIGNED_SHORT, l.from * 2);
     }
@@ -180,7 +190,7 @@ export function shipPicture(ship, px) {
   const small = px <= 96; px = Math.min(1024, small ? Math.ceil(px / 16) * 16 : Math.ceil(px));
   let { heading = 0 } = ship, key = '';
   if (small) {
-    const step = ((Math.round(heading / TURN * 128) % 128) + 128) % 128; heading = step / 128 * TURN; key = `${ship.k} ${px} ${step} ${ship.dead ? 1 : 0}`;
+    const step = ((Math.round(heading / TURN * 128) % 128) + 128) % 128; heading = step / 128 * TURN; key = `${ship.k} ${px} ${step} ${ship.dead ? 1 : 0} ${ship.rgb}`;
     const had = kept.get(key); if (had) return had;
   }
   const { c, gl, painter } = desk;
@@ -189,7 +199,7 @@ export function shipPicture(ship, px) {
   painter.draw([{ ...ship, bank: small ? 0 : ship.bank, heading, x: px / 2, y: px / 2, half: px / 2 / ROOM }], px, px, true);
   if (!small) return c;
   const copy = document.createElement('canvas'); copy.width = copy.height = px; copy.getContext('2d').drawImage(c, 0, 0);
-  if (kept.size > 300) kept.clear();
+  if (kept.size > 600) kept.clear();
   kept.set(key, copy);
   return copy;
 }
