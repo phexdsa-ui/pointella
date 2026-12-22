@@ -112,7 +112,7 @@ import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
 import { STILL } from '../src/chars/render.js';
 import { createView } from '../src/chars/character.js';
 import { createTalker, talkTurns, moodOf } from '../src/chars/talk.js';
-import { createVoice } from '../src/chars/voice.js';
+import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
 import { dotsMaterial, loadShip, teamShip } from '../src/ships/load-ship.js';
 import { SHIP_TEAMS } from '../src/ships/ships.js';
 import { createVault } from '../src/story/vault.js';
@@ -369,13 +369,13 @@ addEventListener('pointerdown', () => voice.unlock(), true);
 function say(L) { // the line aloud, if its speaker has it; the typing waits for it a moment (VOICE_WAIT)
   state.saying = null; voice.stop();
   if (!voice.on || !voice.has(state.scene[L.side], L.text)) { state.waitVoice = 0; return; }
-  state.waitVoice = performance.now() + VOICE_WAIT;
+  const until = state.waitVoice = performance.now() + VOICE_WAIT;
   voice.play(state.scene[L.side], L.text).then((v) => {
-    if (state.scene?.lines[state.line] === L && state.typing) { state.saying = v; typedAt = performance.now() - state.shown / TYPE * 1000; } else v?.stop();
+    if (state.scene?.lines[state.line] !== L || state.waitVoice !== until) { v?.stop(); return; }
+    if (state.typing && performance.now() <= until) { state.saying = v; typedAt = performance.now() - state.shown / TYPE * 1000; } else v?.stop();
     state.waitVoice = 0;
   });
 }
-const VOICE_WAIT = 400; // ms the words wait for the voice to load before typing without it
 
 // ---- the talk
 let typedAt = 0, nextAt = Infinity, playT0 = performance.now();

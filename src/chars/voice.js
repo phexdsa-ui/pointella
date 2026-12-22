@@ -13,6 +13,8 @@
 //       mouth(): the mouth's shape for the sound said now (visemes.js mouthAt), from voices/<id>/mouth.json; null when
 //       there is none, or it was made from another recording (then the loudness moves the mouth, as before)
 //       createVoice({ shapes: false }): never asks for them (a page whose faces only open and shut)
+//   VOICE_WAIT                  ms the words wait for a line's voice to load. Later than that they type without it, and a
+//                               voice that comes then is dropped: words never start twice (Phex)
 //     .on, .stop(), .unlock() (call it on a touch: a browser only lets sound start from one)
 import { VOICED } from './voices/index.js';
 import { readShapes, mouthAt, fileKey } from './visemes.js';
@@ -34,6 +36,7 @@ export const VOICES = {
   'polar-bear': { name: 'Bärchen', desc: 'Male, a huge polar-bear man. Extremely deep, booming bass voice, growly and rumbling like a bear, slow and warm, with a slight German accent.' },
 };
 
+export const VOICE_WAIT = 4000; // (a choice; a file that fails lets the words go at once)
 export const FPS = 50; // loudness steps a second
 export const LEAD = 0.045; // seconds the mouth is ahead of the sound: it shapes a sound before it is heard, and the face eases into it
 export const QUIET = 0.08; // below this the mouth rests (a pause between words)

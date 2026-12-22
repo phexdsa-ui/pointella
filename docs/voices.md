@@ -129,3 +129,11 @@ repo or the app; the voice files and takes are its output (THIRD_PARTY_NOTICES.m
 The first recordings (PR 364) were by Kokoro-82M (Apache-2.0); none of them are left.
 visemes.mjs's model (wav2vec2-lv-60-espeak-cv-ft, Apache-2.0) and espeak-ng (GPL-3.0) run only
 on the machine that bakes; nothing of them is in the repo or the app.
+
+## The words wait for the voice
+
+Phex: "would you count the text starting, being reset, starting again with voice as a bug?" Yes: a line's words start
+once. On the Characters page, the talking frame, the Face tool and the story scene nothing is typed until the voice
+file is there. When it fails to load the words go at once, without it. When it takes longer than `VOICE_WAIT`
+(4 seconds, a choice; `src/chars/voice.js`) they go too, and a voice that comes later is dropped. Test:
+`tests/test-voice-wait.html`, with a file that takes 1.5 s and one that comes too late.

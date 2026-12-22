@@ -63,7 +63,7 @@ import { poseBones, MOVES } from '../src/chars/skin.js';
 import { faceOf, seamAt } from '../src/chars/face-rig.js';
 import { MOODS, MOOD_PARTS, moodParams, marksProblems, tidyTune, tuneText } from '../src/chars/face-tune.js';
 import { createTalker, talkTurns, KEYS, TALK_LINES, moodOf } from '../src/chars/talk.js';
-import { createVoice } from '../src/chars/voice.js';
+import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
 import { PRESETS } from '../src/plugins/presets.js';
 import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
 
@@ -286,7 +286,7 @@ let lineAt = 0, turn = 0;
 const linesOf = (m) => { const own = TALK_LINES.filter((l) => moodOf(l) === m); return own.length ? own : TALK_LINES; };
 function nextLine(now) {
   const list = linesOf(state.mood), text = list[state.line % list.length], mine = ++turn; state.text = text; state.at = 0; lineAt = now; hush();
-  if (voice.on && voice.has(state.who, text)) { lineAt = now + 400; voice.play(state.who, text).then((v) => { if (mine === turn && state.talking) { state.saying = v; if (v) lineAt = performance.now(); } else v?.stop(); }); }
+  if (voice.on && voice.has(state.who, text)) { const until = lineAt = now + VOICE_WAIT; voice.play(state.who, text).then((v) => { if (mine === turn && state.talking && performance.now() <= until) { state.saying = v; lineAt = performance.now(); } else v?.stop(); }); }
 }
 function setTalk(on) { state.talking = on; turn++; hush(); $('say').textContent = ''; if ($('talk')) lit($('talk'), on); if (on) { state.line = 0; nextLine(performance.now()); } }
 function moodStep(now, dt) {
