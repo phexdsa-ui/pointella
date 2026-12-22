@@ -34,6 +34,10 @@ try {
     const M = R.tune?.marks, back = R.tune && await load(tuneText(R.title, R.tune));
     check(`${R.title}: a face file, its points fit together, written again it is the same`, !!M && R.texFace === M && marksProblems({ seamLine: [[-1, M.seam], [1, M.seam]], ...M }).length === 0 && same(back, tidyTune(R.tune)), JSON.stringify(back));
   }
+  for (const R of Object.values(RIGGED)) if (R.texture) {
+    const f = moodParams('fear', R.tune), hard = PRESETS.fear.params;
+    check(`${R.title}: a soft fear, the mouth is not pulled wide and the eyes stay wide`, Math.abs(f.mouthWide) < Math.abs(hard.mouthWide) * 0.6 && f.eyeWide > 0.3, `mouth ${f.mouthWide.toFixed(2)} (preset ${hard.mouthWide}), eyes ${f.eyeWide.toFixed(2)}`);
+  }
   const good = { seamLine: [[-0.1, -0.1], [0.1, -0.1]], chin: -0.3, eye: 0.27, brow: 0.38, eyes: [[0.1, 0.25, 0.28, 0.28, 0.3, 0.24]] };
   check('points that cannot be a face are named', !marksProblems(good).length && marksProblems({ ...good, chin: 0 }).length && marksProblems({ ...good, brow: 0.2 }).length && marksProblems({ ...good, seamLine: [[0.1, -0.1], [-0.1, -0.1]] }).length && marksProblems({ ...good, eyes: [[0.1, 0.25, 0.28, 0.28, 0.24, 0.3]] }).length);
   check('what is as for everyone stays out of the file', same(tidyTune({ marks: good, moods: { joy: { strength: 1, smile: PRESETS.joy.params.smile }, fear: { strength: 0.8 } }, talk: { jaw: 1, lips: 0.6 } }), { marks: good, moods: { fear: { strength: 0.8 } }, talk: { lips: 0.6 } }));

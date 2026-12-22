@@ -7,4 +7,7 @@ export default {
     brow: 0.39,
     eyes: [[0.11, 0.245, 0.285, 0.29, 0.312, 0.258]],
   },
+  moods: {
+    fear: {strength: 0.42, smile: -1, jawOpen: 0.86, eyeWide: 1, lipPress: 1},
+  },
 };

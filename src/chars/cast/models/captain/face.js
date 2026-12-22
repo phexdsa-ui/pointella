@@ -8,4 +8,7 @@ export default {
     chinFade: 0.03,
     eyes: [[0.107, 0.273, 0.29, 0.305, 0.323, 0.274]],
   },
+  moods: {
+    fear: {strength: 0.42, smile: -1, jawOpen: 0.86, eyeWide: 1, lipPress: 1},
+  },
 };
