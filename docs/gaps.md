@@ -183,6 +183,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 Newest first, from 2026-12-22 on: what it was, and what closed it.
 
 - 2026-12-22: browser tests run on GitHub ([testing.md](testing.md)); test-lms-galaxy, test-fresh, test-dice, test-live-voice, test-dice-ring and test-lms-wings pass again, test-catch-flick and test-split-app did already (PR 399).
+- 2026-12-22: "Gravity" was cut off in its tab on the ships page, phone held sideways (PR 399).
 - 2026-12-22: after Save in the dice workshop the ring stayed away when the throw took long (PR 399).
 - 2026-12-22: the released game on the web had no fonts, and would have had no music after the next release (PR 401).
 - 2026-12-22: the opening's portraits follow the voice's mouth shapes in live 3D (PR 377), and Chill's music plays under the scene (PR 391).

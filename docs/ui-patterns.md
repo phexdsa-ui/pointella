@@ -141,7 +141,8 @@ a solid key with a coloured icon from [icons.md](icons.md) and a number for
 its cost or effect. One main key per row; a destroying key has a red rim.
 
 Where a row has little width, tabs stand with the icon over the word
-(`.pt-tabs.stack`), instead of cutting the word. A key that switches something
+(`.pt-tabs.stack`), instead of cutting the word. On a viewer page a long
+word gets the wider tab there (`ui/viewer.css`). A key that switches something
 is lit while it is on (`.pt-key.on`, with `aria-pressed`).
 
 ### 8. A viewer page (`ui/viewer.css`, `ui/viewer.js`)
