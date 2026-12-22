@@ -8,9 +8,10 @@
 //           fleet type it stands for (darts, lance, ward)
 //   turn    how far the model turns about up so its nose points to +z (default pi/2: Tripo's
 //           "front" was the tail); a ship made from one three-quarter picture lies another way
-//   set     its fleet: 'gravity' (Phex's first three), 'terran', 'alien', 'dice', 'rim' (the Rim's working ships and pirates) or 'flagship' (the promo's parade flies a set past together)
+//   set     its fleet: 'gravity' (Phex's first three and what was made to match), 'terran', 'alien', 'dice', 'rim' (the Rim's working ships and pirates) or 'flagship' (the promo's parade flies a set past together)
 //   flag    the flagship it is (FLAGS in games/lms/rules.js); its key shows that one's icon, not its weapon's
-//   look    a flagship's faction: 'terran', 'alien' or 'dice' (the parade flies each look on its own)
+//   look    a flagship's faction: 'terran', 'alien', 'dice' or 'gravity' (the parade flies each look on its own)
+//   sogni   made with Sogni though its set was not (the line under the tabs says how a ship was made)
 //   front   what its front looks like, for the ships test: 'narrow' (default, a pointed nose), 'wide'
 //           (a jaw or prongs ahead of a thin tail) or 'round' (about as wide at both ends: a mothership,
 //           the dice destroyer with its D8 nose and D12 engine)
@@ -18,6 +19,8 @@ export const SHIPS = {
   frigate: { title: 'Frigate', set: 'gravity', weapon: 'darts', model: 'frigate.glb', lines: 'frigate-low.glb', angle: 0.7, minLen: 1.2 },
   destroyer: { title: 'Destroyer (Lances)', set: 'gravity', weapon: 'lance', model: 'destroyer.glb', lines: 'destroyer-low.glb', angle: 0.7, minLen: 1.2 },
   cruiser: { title: 'Cruiser (Ward)', set: 'gravity', weapon: 'ward', model: 'cruiser.glb', lines: 'cruiser-low.glb', angle: 0.7, minLen: 1.2 },
+  'gravity-mothership': { title: 'Gravity mothership', set: 'gravity', sogni: true, weapon: 'ward', model: 'gravity-mothership.glb', lines: 'gravity-mothership-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'gravity-dart': { title: 'Gravity dart', set: 'gravity', sogni: true, weapon: 'darts', model: 'gravity-dart.glb', lines: 'gravity-dart-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   mothership: { title: 'Mothership', set: 'terran', weapon: 'ward', model: 'mothership.glb', lines: 'mothership-low.glb', angle: 0.7, minLen: 1.2, front: 'round', turn: 0 },
   'heavy-cruiser': { title: 'Heavy cruiser', set: 'terran', weapon: 'ward', model: 'heavy-cruiser.glb', lines: 'heavy-cruiser-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'slim-destroyer': { title: 'Slim destroyer', set: 'terran', weapon: 'lance', model: 'slim-destroyer.glb', lines: 'slim-destroyer-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: -Math.PI / 2 },
@@ -48,6 +51,11 @@ export const SHIPS = {
   'dice-guard': { title: 'Dice Bulwark', set: 'flagship', look: 'dice', flag: 'guard', weapon: 'ward', model: 'dice-guard.glb', lines: 'dice-guard-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'dice-jam': { title: 'Dice Jammer', set: 'flagship', look: 'dice', flag: 'jam', weapon: 'ward', model: 'dice-jam.glb', lines: 'dice-jam-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'dice-burst': { title: 'Dice Burster', set: 'flagship', look: 'dice', flag: 'burst', weapon: 'darts', model: 'dice-burst.glb', lines: 'dice-burst-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'gravity-shift': { title: 'Gravity Shifter', set: 'flagship', look: 'gravity', flag: 'shift', weapon: 'darts', model: 'gravity-shift.glb', lines: 'gravity-shift-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'gravity-pierce': { title: 'Gravity Piercer', set: 'flagship', look: 'gravity', flag: 'pierce', weapon: 'lance', model: 'gravity-pierce.glb', lines: 'gravity-pierce-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'gravity-guard': { title: 'Gravity Bulwark', set: 'flagship', look: 'gravity', flag: 'guard', weapon: 'ward', model: 'gravity-guard.glb', lines: 'gravity-guard-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'gravity-jam': { title: 'Gravity Jammer', set: 'flagship', look: 'gravity', flag: 'jam', weapon: 'ward', model: 'gravity-jam.glb', lines: 'gravity-jam-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'gravity-burst': { title: 'Gravity Burster', set: 'flagship', look: 'gravity', flag: 'burst', weapon: 'darts', model: 'gravity-burst.glb', lines: 'gravity-burst-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
 };
 
 // Where a ship's files are, from a page one folder deep (games/, tests/).

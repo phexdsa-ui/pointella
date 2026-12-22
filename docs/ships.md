@@ -111,8 +111,14 @@ once, moved on the CPU. `?speed=<k>` runs a battle faster (the test uses 4),
 Phex's first three ships are a faction of their own, **Gravity** (`set: 'gravity'`):
 dark green curved blades with light blue rings. Phex: "the initial models i made are
 all assigned to terran? they got a different look and should be 4th faction". The name
-comes from Phex's own sheet ("curvilinear / gravitational frigate"), a choice for
-Phex to confirm. They have no mothership, dart or flagships yet.
+comes from Phex's own sheet ("curvilinear / gravitational frigate"); Phex: "gravity is
+fine. same style yes", so the rest of the fleet followed, made with Sogni from the
+cruiser's three-quarter picture:
+
+| Ship | Look | Files |
+| --- | --- | --- |
+| Gravity mothership (`gravity-mothership`) | MOTHER | `models/gravity-mothership/` |
+| Gravity dart (`gravity-dart`) | DART | `models/gravity-dart/` |
 
 | Ship | Made from | Files |
 | --- | --- | --- |
@@ -150,7 +156,7 @@ names, the weapons (hauler ward, mining ship lance, raider darts).
 
 The flagships (2026-12-22): the five that lead a fleet in Last Man Standing
 (`FLAGS` in `games/lms/rules.js`; an entry's `flag` says which, its `look` whose), made
-with Sogni, in three looks. Phex: "and flagships we need too or?". Their shapes follow the
+with Sogni, in four looks. Phex: "and flagships we need too or?". Their shapes follow the
 game's own flagship hulls ([mocks/lms/flagships.jpg](mocks/lms/flagships.jpg)).
 
 | Flagship | Look | Files |
@@ -176,6 +182,16 @@ same faction, redrawn with Qwen Image Edit, so the materials match; two dice one
 | Bulwark (`guard`) | a dome of six-sided shell plates | rows of ivory shield plates round a D12 and its spine |
 | Jammer (`jam`) | a manta with a bowl on its back | a gold dish and mast on an ivory hull |
 | Burster (`burst`) | an amber core under thorns | a D12 core full of light, gold spikes |
+
+The Gravity ones (`gravity-<id>`), from the picture of the Gravity cruiser:
+
+| Flagship | Gravity |
+| --- | --- |
+| Shifter | SHIFT |
+| Piercer | PIERCE |
+| Bulwark | GUARD |
+| Jammer | JAM |
+| Burster | BURST |
 
 In the parade each look flies past on its own. The game's setup and map
 still draw their own dot hulls.
