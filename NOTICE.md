@@ -26,6 +26,7 @@ These are **not** covered by the MIT licence. All rights reserved by Phex:
 | The start page thumbnails | `thumbs/` |
 | The ships made from Phex's pictures (frigate, destroyer, cruiser; the Terran, alien and dice sets of 2026-12-21): their models and view pictures | `src/ships/models/<name>/` (models, views, source pictures) |
 | The characters made from Phex's pictures (warrior, green-haired man, mechanic, captain, raider, punk man, punk woman, femme fatale): their models, views, face lines and source pictures | `src/chars/cast/models/<name>/` |
+| The characters' gear: its models and source pictures | `src/chars/gear/models/` |
 | The cast's portraits in dots, sampled from the characters' front views, in the chill opening scene | `games/lms/cast-dots.js` |
 | The design mock-ups (pictures and mock-up pages) | `docs/mocks/` |
 | The promo pictures | `media/promo/` |

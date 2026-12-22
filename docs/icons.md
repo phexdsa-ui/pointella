@@ -276,6 +276,10 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `block` | Block | dot, sky | arms up against a blow |  |
 | `gethit` | Get hit | sky, coral | taking a blow |  |
 | `fall` | Fall | dot, sky, amber | falling over |  |
+| `outfit` | Outfit | dot, amber, rose | gear and colours |  |
+| `visor` | Dot visor | steel, sky | gear for the eyes |  |
+| `jetpack` | Jetpack | steel, sky, amber | gear for the back |  |
+| `amp` | Loudmouth | steel, dot, ink | Spike's amp |  |
 | `mood` | Mood | amber, ink, rose | the mood |  |
 
 ## Drafts for Rift Breach (not in the list yet)

@@ -254,6 +254,11 @@ three.js on its own canvas); the Textured pill switches to the dots and back,
   compressed (`<name>-tex.glb`, 5.5 and 4.2 MB). No face lines in the textured
   look (the texture has the face), the highlights only below the head.
 
+### Gear and colours
+
+Spike, Nova and Bärchen can wear pieces and change colours on the rigged characters page (its **Outfit** key,
+textured look): [gear.md](gear.md).
+
 ### Shared moves
 
 Phex: "how hard would it be making some universal applyable moves and make some characters

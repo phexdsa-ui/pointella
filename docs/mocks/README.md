@@ -53,6 +53,12 @@ scaled down JPEGs of the originals.
 - [mockup.html](playfield/mockup.html): the moving plan mock-up (open in a
   browser).
 
+## Gear
+
+- [signature.jpg](gear/signature.jpg), [shared.jpg](gear/shared.jpg): concept pictures of the characters' ten
+  signature pieces and twelve shared ones; [colours.jpg](gear/colours.jpg): the six schemes tried on pictures
+  ([../gear.md](../gear.md)).
+
 ## Games and app
 
 - [start-screen.jpg](games/start-screen.jpg): Herd Guard's start screen,
