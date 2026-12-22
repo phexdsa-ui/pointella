@@ -117,9 +117,6 @@ against the code, and what was closed is noted under [Solved](#solved).
   them (4 of 9 throws measured headless); `test-dice` throws again when that happens. The table itself still does it.
 - Dice table: while a die leans (Roll reads "Reroll 1"), New turn looks ready but a tap on it does nothing. Grey it
   out, or let it roll everything? (found 2026-12-22)
-- `test-scene` fails on GitHub in most full runs and passes on a faster computer (2026-12-22): "six ships blasted, the
-  doomed ones, and they stay gone (5)" waits two minutes, but the scene's clock moves at most 0.1 s a frame and is
-  likely too slow there; "their jaw moves while the words come" (0.18 to 0.28) misses its mark there too.
 - `test-dice-dots` (ran into a missing part) and `test-singer-ring` ("a dark see-through disc in the middle") failed
   once each in the release run of 2026-12-22 and passed alone.
 - `test-talk` ("tap Joy: lit, the face smiles while it talks") and `test-dice-readers` ("tapping dice picks them")
