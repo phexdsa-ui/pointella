@@ -1,0 +1,6 @@
+# Lists that nearly every branch adds a line to: when two did, a merge keeps both
+# (CLAUDE.md, "Pull requests"). tests/check-lists.mjs catches a line that ends up in twice.
+tests.js merge=union
+home.js merge=union
+docs/gaps.md merge=union
+docs/README.md merge=union

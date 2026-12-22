@@ -104,6 +104,11 @@ tabs and in text, no emoji; resources in any text show icon + colour.
 - Pull requests: Phex's standing word is "just merge them when they are
   done". A finished pull request whose tests pass may be merged without a
   review; if the tools refuse the merge, ask Phex to say merge.
+- `tests.js`, `home.js`, `docs/gaps.md` and `docs/README.md` merge by keeping
+  both sides (`.gitattributes`): `git merge origin/main` on your branch, then
+  `node tests/check-lists.mjs`, which names a line that ended up in twice
+  (both sides changed it, or one took it out: keep the newer) and an open gap
+  that landed under Solved.
 - App WebViews must never navigate away from appassets: links out go through
   `WebAssets.openOutside`. (WebSockets are not navigation.)
 - Every APK updates the same way ([docs/app-updates.md](docs/app-updates.md)):

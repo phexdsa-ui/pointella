@@ -1,0 +1,100 @@
+// From a generated model to the files the repo wants (docs/model-kit.md):
+//
+//   node tools/model-kit/finish.mjs --modules <node_modules> <raw.glb> <out folder>/<id> [--kind ship|front|round]
+//        [--gain auto|1.4] [--engines "x,y;x,y" --r 0.03] [--cut "x < -0.1 && y < -0.05"] [--white] [--flip] [--picture source.png]
+//
+// Stands the model up (geometry.mjs), keeps only its colour, brightens it, compresses it: <id>.glb, and the same mesh
+// at about 20 000 faces for the highlights: <id>-low.glb. Prints what it found and writes it to <id>.kit.json (not for
+// the repo). Look at the result with look.mjs before it goes in.
+//   --kind     ship (default): a long hull with a left and a right. front: stands, with a left and a right. round: stands.
+//   --gain     how much brighter; auto brings the texture's mean to the light of the ones Phex has seen, 1 to 1.7
+//   --engines  middles of the engine nozzles seen from behind, --r their radius (look.mjs draws the back with a grid):
+//              a glowing disc goes on the floor of each
+//   --cut      faces whose middle this is true for go (x across, y up, z to the front, in the placed model)
+//   --white    bright grey becomes neutral, so the team colour (which takes bright, bluish spots) leaves it alone
+//   --flip     turned round: the nose was at the far end
+// <node_modules>, outside the repo: npm i @gltf-transform/core @gltf-transform/functions @gltf-transform/extensions meshoptimizer sharp
+import { createRequire } from 'node:module';
+import { basename, dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import fs from 'node:fs';
+import { cross, endsOf, frameOf, nozzleFloor, place, unit } from './geometry.mjs';
+
+const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args.splice(i, 2)[1] : d; }, flag = (k) => { const i = args.indexOf(`--${k}`); return i >= 0 && !!args.splice(i, 1); };
+const NM = opt('modules'), KIND = opt('kind', 'ship'), GAIN = opt('gain', 'auto'), ENGINES = opt('engines', ''), R = +opt('r', 0.03), CUT = opt('cut', ''), PICTURE = opt('picture'), WHITE = flag('white'), FLIP = flag('flip');
+const [RAW, OUT] = args;
+if (!NM || !RAW || !OUT || !['ship', 'front', 'round'].includes(KIND)) { console.error('usage: node tools/model-kit/finish.mjs --modules <node_modules> <raw.glb> <out folder>/<id> [--kind ship|front|round] ... (see the top of this file)'); process.exit(1); }
+const load = async (name) => { const x = await import(pathToFileURL(createRequire(join(NM, 'x.js')).resolve(name))); return name === 'sharp' ? x.default : x; };
+const { NodeIO } = await load('@gltf-transform/core'), { ALL_EXTENSIONS } = await load('@gltf-transform/extensions');
+const { prune, dedup, weld, simplify, meshopt, flatten, join: joinMeshes } = await load('@gltf-transform/functions');
+const { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } = await load('meshoptimizer'), sharp = await load('sharp');
+await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+
+const ID = basename(OUT), said = { id: ID, kind: KIND };
+const d = await io.read(RAW); await d.transform(flatten(), joinMeshes());
+const prims = d.getRoot().listMeshes().flatMap((m) => m.listPrimitives());
+const points = () => { const out = []; const v = []; for (const p of prims) { const A = p.getAttribute('POSITION'); for (let i = 0; i < A.getCount(); i++) { A.getElement(i, v); out.push(v[0], v[1], v[2]); } } return Float64Array.from(out); };
+function faces() {
+  const out = [], a = [], b = [], c = [];
+  for (const p of prims) { const A = p.getAttribute('POSITION'), I = p.getIndices().getArray();
+    for (let i = 0; i < I.length; i += 3) { A.getElement(I[i], a); A.getElement(I[i + 1], b); A.getElement(I[i + 2], c); const n = cross(b.map((v, k) => v - a[k]), c.map((v, k) => v - a[k])), l = Math.hypot(...n); if (l > 0) out.push([...unit(n), l]); } }
+  return out;
+}
+
+// 1. stand it up
+const F = frameOf(points(), KIND === 'ship' ? [] : faces(), KIND);
+if (FLIP) { F.l = F.l.map((v) => -v); F.n = F.n.map((v) => -v); }
+said.mirrorError = F.error && +F.error.toFixed(4); said.pitch = F.pitch; said.notes = F.notes;
+if (F.error > 0.015) said.notes.push('left and right do not match well: check that it stands straight');
+const still = { ...F, c: [0, 0, 0] };
+for (const p of prims) {
+  for (const s of ['POSITION', 'NORMAL']) { const A = p.getAttribute(s), v = []; if (A) for (let i = 0; i < A.getCount(); i++) { A.getElement(i, v); A.setElement(i, place(s === 'POSITION' ? F : still, v)); } }
+  p.setAttribute('TANGENT', null);
+}
+
+// 2. what the generator made up goes
+if (CUT) {
+  const goes = new Function('x', 'y', 'z', `return (${CUT})`); let gone = 0;
+  for (const p of prims) { const I = p.getIndices(), a = I.getArray(), A = p.getAttribute('POSITION'), v = [], keep = [];
+    for (let i = 0; i < a.length; i += 3) { const m = [0, 0, 0]; for (let k = 0; k < 3; k++) { A.getElement(a[i + k], v); for (let j = 0; j < 3; j++) m[j] += v[j] / 3; } if (goes(...m)) gone++; else keep.push(a[i], a[i + 1], a[i + 2]); }
+    I.setArray(new Uint32Array(keep)); }
+  said.cutFaces = gone;
+}
+const P = points(); if (KIND === 'ship') said.ends = endsOf(P);
+
+// 3. only the colour, brighter
+for (const m of d.getRoot().listMaterials()) {
+  m.setNormalTexture(null).setOcclusionTexture(null).setMetallicRoughnessTexture(null).setEmissiveTexture(null).setMetallicFactor(0).setRoughnessFactor(0.9);
+  const t = m.getBaseColorTexture(); if (!t) continue;
+  const flat = sharp(t.getImage()).removeAlpha(), px = await flat.clone().raw().toBuffer(); let sum = 0, n = 0;
+  for (let i = 0; i < px.length; i += 3) { const l = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]; if (l > 4) { sum += l; n++; } } // the unused black between the parts does not count
+  const light = sum / n, gain = GAIN === 'auto' ? Math.max(1, Math.min(1.7, 92 / light)) : +GAIN; said.light = Math.round(light); said.gain = +gain.toFixed(2);
+  const q = await flat.linear(gain, 0).raw().toBuffer({ resolveWithObject: true }), c = q.data;
+  if (WHITE) for (let i = 0; i < c.length; i += 3) { const hi = Math.max(c[i], c[i + 1], c[i + 2]), lo = Math.min(c[i], c[i + 1], c[i + 2]); if (hi > 120 && (hi - lo) / hi < 0.3) { c[i] = c[i + 1]; c[i + 2] = Math.min(c[i + 2], c[i + 1]); } }
+  t.setImage(new Uint8Array(await sharp(c, { raw: q.info }).jpeg({ quality: 80 }).toBuffer())).setMimeType('image/jpeg');
+}
+
+// 4. a glowing disc on the floor of each engine nozzle (the picture shows the ship from the front, so they are dark)
+if (ENGINES) {
+  const at = ENGINES.split(';').map((s) => s.split(',').map(Number)), z = at.map(([x, y]) => nozzleFloor(P, x, y, R)); said.engines = at.map((e, i) => [...e, z[i] && +z[i].toFixed(3)]);
+  const lost = z.findIndex((v) => v == null); if (lost >= 0) { console.error(`no part of the model at engine ${at[lost]}: read its middle off the back view (look.mjs)`); process.exit(1); }
+  const glow = await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><radialGradient id="a"><stop offset="0" stop-color="#d8fffb"/><stop offset=".45" stop-color="#6ff5ec"/><stop offset=".85" stop-color="#2fd6cf"/><stop offset="1" stop-color="#0d5a5c"/></radialGradient><rect width="64" height="64" fill="url(#a)"/></svg>')).jpeg({ quality: 90 }).toBuffer();
+  const root = d.getRoot(), buf = root.listBuffers()[0], K = 40, pos = [], nor = [], uv = [], idx = [];
+  at.forEach(([x, y], c) => { const o = pos.length / 3; pos.push(x, y, z[c]); nor.push(0, 0, -1); uv.push(0.5, 0.5);
+    for (let i = 0; i < K; i++) { const a = i / K * 2 * Math.PI; pos.push(x + Math.cos(a) * R, y + Math.sin(a) * R, z[c]); nor.push(0, 0, -1); uv.push(0.5 + 0.49 * Math.cos(a), 0.5 + 0.49 * Math.sin(a)); idx.push(o, o + 1 + (i + 1) % K, o + 1 + i); } });
+  const acc = (type, a) => d.createAccessor().setType(type).setArray(a).setBuffer(buf);
+  const mat = d.createMaterial('engine-glow').setMetallicFactor(0).setRoughnessFactor(0.9).setBaseColorTexture(d.createTexture('glow').setImage(new Uint8Array(glow)).setMimeType('image/jpeg'));
+  root.listMeshes()[0].addPrimitive(d.createPrimitive().setMaterial(mat).setIndices(acc('SCALAR', new Uint16Array(idx))).setAttribute('POSITION', acc('VEC3', new Float32Array(pos))).setAttribute('NORMAL', acc('VEC3', new Float32Array(nor))).setAttribute('TEXCOORD_0', acc('VEC2', new Float32Array(uv))));
+}
+
+// 5. the two files
+const count = () => d.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).reduce((s, p) => s + p.getIndices().getCount() / 3, 0);
+fs.mkdirSync(dirname(OUT), { recursive: true });
+await d.transform(prune(), dedup(), weld(), meshopt({ encoder: MeshoptEncoder, level: 'medium' })); said.faces = count();
+await io.write(`${OUT}.glb`, d); said.mb = +(fs.statSync(`${OUT}.glb`).size / 1e6).toFixed(2);
+for (const m of d.getRoot().listMeshes()) for (const p of m.listPrimitives()) { if (p.getMaterial()?.getName() === 'engine-glow') { m.removePrimitive(p); continue; } p.setMaterial(null); for (const s of p.listSemantics()) if (s !== 'POSITION') p.setAttribute(s, null); }
+await d.transform(prune(), weld(), simplify({ simplifier: MeshoptSimplifier, ratio: Math.min(1, 20000 / count()), error: 0.02 }), prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium' })); said.lowFaces = count();
+await io.write(`${OUT}-low.glb`, d);
+if (PICTURE) { fs.mkdirSync(join(dirname(OUT), 'source'), { recursive: true }); await sharp(PICTURE).flatten({ background: '#fff' }).jpeg({ quality: 90 }).toFile(join(dirname(OUT), 'source/picture.jpg')); }
+fs.writeFileSync(`${OUT}.kit.json`, JSON.stringify(said, null, 1)); console.log(JSON.stringify(said, null, 1));

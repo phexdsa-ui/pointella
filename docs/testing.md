@@ -31,4 +31,17 @@ because audio worklets need a real server on a secure address.
 
 ## On the phone
 
-Run all on the start page.
+**Run all** on the start page runs the test pages one after another.
+
+### The phone check
+
+`tests/phone.html` (the start page's **Phone check** key beside Run all) is for what no test page can judge: how fast,
+sharp, loud and handy it is on a real phone. It opens one thing at a time, says what to try, counts its frames a second
+meanwhile and asks OK, Problem (with a note) or Later. The answers stay on the phone; the report at the end is text to
+copy into the chat. `?check=<id>` starts at one of them.
+
+- The list is `tests/phone-checks.js`. Something merged that nobody has seen on a phone gets a line in
+  [gaps.md](gaps.md) and, when it is worth a look, an entry there. Its `gap` is how that line starts.
+- Phex said OK: take the line out of gaps.md (or the part that is settled) **and** the entry out of the list.
+  `node tests/check-lists.mjs` fails on an entry whose line is gone.
+- A Problem becomes a fix, with the report's numbers.

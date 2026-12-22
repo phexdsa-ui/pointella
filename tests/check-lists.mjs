@@ -92,6 +92,18 @@ export function listProblems({ GROUPS, NEWEST, TESTS }, home, exists = () => tru
 }
 
 
+// The shared lists merge by keeping both sides (.gitattributes, merge=union). A line both sides changed, or one side
+// took out, then stays in its old form too: the twins. [] when none.
+export function twins({ gaps = '', readme = '', news = [] }) {
+  const bad = [], twice = (what, keys) => { const seen = new Set(); for (const k of keys) { if (seen.has(k)) bad.push(`${what}: twice "${k}"`); seen.add(k); } };
+  twice('docs/gaps.md', gaps.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2, 62)));
+  // a merge can put a new open line at the end of the file, below Solved, where nobody looks
+  for (const l of (gaps.split('\n## Solved\n')[1] ?? '').split('\n')) if (/^- (?!\d{4}-\d\d-\d\d: )/.test(l)) bad.push(`docs/gaps.md: an open line under Solved "${l.slice(2, 62)}"`);
+  twice('docs/README.md', [...readme.matchAll(/^\| \[([^\]]+)\]/gm)].map((m) => m[1]));
+  twice('home.js NEWS', news.map((n) => `${n.date} ${n.text}`.slice(0, 80)));
+  return bad;
+}
+
 // The dice apps (android/dice) copy only the files listed in their build.gradle.kts and the three.js addon folders
 // that android/tools/fetch-vendor.sh keeps. What games/dice.html imports and they leave out is a 404 in the app
 // (2026-12-15: games/head-shapes.js). Returns what is missing: [] when nothing.
@@ -166,6 +178,26 @@ try { home = await import(pathToFileURL(join(ROOT, 'home.js'))); check('home.js 
 if (tests) {
   const problems = listProblems(tests, home, (p) => existsSync(join(ROOT, p.split(/[?#]/)[0])));
   check(`the start page's lists are well formed (${tests.TESTS?.length} tests, ${home?.NEWS?.length} news)`, !problems.length, problems.join('\n'));
+}
+
+{
+  const rd = (f) => readFileSync(join(ROOT, f), 'utf8');
+  const two = twins({ gaps: rd('docs/gaps.md'), readme: rd('docs/README.md'), news: home?.NEWS });
+  check('after a merge that kept both sides: no line in twice (gaps, docs list, news), none open under Solved', !two.length, two.join('\n'));
+}
+
+// The phone check (tests/phone-checks.js): its pages are there, and each check still has its gap in docs/gaps.md
+// (a gap that is closed takes its check with it).
+export function phoneProblems({ checks, gaps, exists }) {
+  return checks.flatMap((c) => [
+    ...(c.page && !exists(c.page.split(/[?#]/)[0]) ? [`${c.id}: ${c.page} is missing`] : []),
+    ...(!gaps.split('\n## Solved\n')[0].split('\n').some((l) => l.startsWith(`- ${c.gap}`)) ? [`${c.id}: no line in docs/gaps.md begins "${c.gap}"`] : []),
+  ]);
+}
+{
+  const { CHECKS } = await import(pathToFileURL(join(ROOT, 'tests/phone-checks.js')));
+  const bad = phoneProblems({ checks: CHECKS, gaps: readFileSync(join(ROOT, 'docs/gaps.md'), 'utf8'), exists: (p) => existsSync(join(ROOT, p)) });
+  check(`the phone check's ${CHECKS.length} checks have their page and their gap`, !bad.length, bad.join('\n'));
 }
 
 // Every dice app after the first (android/dice productFlavors) is its own app on the phone, so it needs its own
@@ -251,6 +283,10 @@ if (process.argv.includes('--self-test')) {
   const lmsPage = { 'games/lms.html': '<script src="../test-errors.js"></script><link rel="stylesheet" href="../ui/brand.css"><script type="module" src="lms/ui.js"></script>', 'ui/brand.css': "src: url('../media/fonts/F.ttf')", 'games/lms/ui.js': "import { x } from './rules.js';" };
   check('self-test: a file the Last Man Standing app leaves out is caught (script, style, font, import)', diceApkMissing({ read: (f) => lmsPage[f] ?? '', start: 'games/lms.html', gradle: 'include("games/lms.html", "games/lms/ui.js")', gradlePath: 'L', tags: true }).sort().join() === 'games/lms/rules.js is not in L,media/fonts/F.ttf is not in L,test-errors.js is not in L,ui/brand.css is not in L');
   check('self-test: ... and none when listed', diceApkMissing({ read: (f) => page[f] ?? '', gradle: 'include("games/*.js", "games/dice.html")', vendor: 'for d in geometries objects; do' }).length === 0);
+  check('self-test: a gap, a doc and a news line in twice are caught', twins({ gaps: '- A b\n- A b\n- C', readme: '| [x.md](x.md) | a |\n| [x.md](x.md) | b |', news: [{ date: 'd', text: 't' }, { date: 'd', text: 't' }] }).length === 3);
+  check('self-test: an open line under Solved is caught', twins({ gaps: '- A\n\n## Solved\n\n- 2026-12-22: b\n- C' }).length === 1);
+  check('self-test: ... and different ones are not', !twins({ gaps: '- A\n- B', readme: '| [x.md](x.md) |\n| [y.md](y.md) |', news: [{ date: 'd', text: 't' }] }).length);
+  check('self-test: a phone check with no page and no gap is caught', phoneProblems({ checks: [{ id: 'a', page: 'x.html?q', gap: 'A' }], gaps: '- B', exists: () => false }).length === 2);
   const g2 = 'create("crosses") {} create("tower") {}';
   const A = Buffer.from('a'), B = Buffer.from('b');
   check('self-test: a dice app with the first app\'s icon, or none, is caught (Pointella Tower, 2026-12-17)',
