@@ -42,6 +42,36 @@ export function viewColour(views, box, p, n) {
   return [V.d[o] / 255, V.d[o + 1] / 255, V.d[o + 2] / 255];
 }
 
+// The auto-rig gives a pouch or a holster beside a hanging hand to that hand: it is torn off the
+// hip when the arm comes up. The points a forearm and hand really carry hang together on the mesh;
+// any smaller island of them, apart from the arm, goes to the bones of the nearest other point.
+// So does a point tied to the skeleton's root, which stays behind when the character walks off.
+// Call at rest, before binding. Returns how many points changed.
+const ARM = /^([LR])_(Forearm|Hand|Elbow|Thumb|Index|Mid|Ring|Pinky)/;
+export function tidySkin(mesh) {
+  const G = mesh.geometry, P = G.attributes.position, SI = G.attributes.skinIndex, SW = G.attributes.skinWeight, idx = G.index?.array, n = P.count;
+  const spot = new Map(), same = new Int32Array(n); // points in one place (split by the texture) are one
+  for (let i = 0; i < n; i++) { const k = `${P.getX(i).toFixed(5)},${P.getY(i).toFixed(5)},${P.getZ(i).toFixed(5)}`; if (!spot.has(k)) spot.set(k, i); same[i] = spot.get(k); }
+  const side = mesh.skeleton.bones.map((b) => ARM.exec(b.name)?.[1] ?? ''), ofArm = new Array(n).fill('');
+  for (let i = 0; i < n; i++) for (const S of ['L', 'R']) { let w = 0; for (let k = 0; k < 4; k++) if (side[SI.getComponent(i, k)] === S) w += SW.getComponent(i, k); if (w > 0.05) ofArm[same[i]] = S; }
+  const up = Int32Array.from({ length: n }, (_, i) => i), top = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  const count = idx ? idx.length : n;
+  for (let t = 0; t < count; t += 3) for (let k = 0; k < 3; k++) {
+    const a = same[idx ? idx[t + k] : t + k], b = same[idx ? idx[t + (k + 1) % 3] : t + (k + 1) % 3];
+    if (ofArm[a] && ofArm[a] === ofArm[b]) up[top(a)] = top(b);
+  }
+  const size = new Map(), big = {};
+  for (let i = 0; i < n; i++) if (same[i] === i && ofArm[i]) size.set(top(i), (size.get(top(i)) ?? 0) + 1);
+  for (const [r, c] of size) if (!(c <= size.get(big[ofArm[r]]))) big[ofArm[r]] = r;
+  const root = mesh.skeleton.bones.map((b) => !b.parent?.isBone), atRoot = (i) => { for (let k = 0; k < 4; k++) if (root[SI.getComponent(i, k)] && SW.getComponent(i, k) > 0) return true; return false; };
+  const loose = [], fixed = [];
+  for (let i = 0; i < n; i++) { const m = same[i]; if (atRoot(i)) loose.push(i); else if (!ofArm[m]) fixed.push(i); else if (top(m) !== big[ofArm[m]]) loose.push(i); }
+  if (!fixed.length) return 0;
+  const from = loose.map((i) => { let best = 0, bd = Infinity; for (const j of fixed) { const d = (P.getX(i) - P.getX(j)) ** 2 + (P.getY(i) - P.getY(j)) ** 2 + (P.getZ(i) - P.getZ(j)) ** 2; if (d < bd) { bd = d; best = j; } } return best; });
+  loose.forEach((i, l) => { for (let k = 0; k < 4; k++) { SI.setComponent(i, k, SI.getComponent(from[l], k)); SW.setComponent(i, k, SW.getComponent(from[l], k)); } });
+  return loose.length;
+}
+
 // Tie dots (flat world positions pos and directions dir, 3 numbers each) to the
 // skinned mesh: rest position and direction in the mesh's own space, and the
 // 4 bones and weights of the nearest vertex. Call with the skeleton at rest.

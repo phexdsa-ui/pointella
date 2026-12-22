@@ -270,6 +270,12 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `idle` | Idle | sky, dot | standing |  |
 | `look` | Look around | ink, sky, dot | looking around |  |
 | `swing` | Swing | steel, amber | a swing of the weapon |  |
+| `walk` | Walk | sky, dot, soft | walking |  |
+| `punch` | Punch | amber, dot, coral | a punch |  |
+| `kick` | Kick | dot, sky, amber | a kick |  |
+| `block` | Block | dot, sky | arms up against a blow |  |
+| `gethit` | Get hit | sky, coral | taking a blow |  |
+| `fall` | Fall | dot, sky, amber | falling over |  |
 | `mood` | Mood | amber, ink, rose | the mood |  |
 
 ## Drafts for Rift Breach (not in the list yet)

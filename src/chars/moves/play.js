@@ -1,0 +1,234 @@
+// Shared moves on any rigged character (docs/characters.md, "Shared moves"): the clips of clips.js
+// (idle, walk, guard, jab, cross, hook, kick, block, hits, flying back, falling, getting up) played on
+// a character's own skeleton, whatever its rest pose and proportions.
+//   clip(name)                       { secs, loop, hit, limb, stride, ... } (secs: played once; a `back` clip counts both ways)
+//   poseAt(name, t, { amp })         the move at t seconds: { q, hip } (amp: how strong, against the guard; 1 as recorded)
+//   mixPose(a, b, k)                 from a to b
+//   createTrack()                    moves one after the other: .play(t, name, { speed, amp, fade, from }), .pose(t), .move(t);
+//                                    each blends in from the one before and goes on from where that one left the hips
+//   SHOWS, showPose(name, t)         a few moves put together to look at, round and round (games/rigged.html)
+//   createActor(c)                   c: { mesh, rest, h } of buildTextured or buildRigged, still at rest and unmoved
+//     .apply(pose, { turns, feet, reach, fist })   poses the skeleton, standing on the ground it was built on
+//        turns  extra turns, as poseBones (skin.js): { Head: [[ax, ay, az, angle]] }
+//        feet   { L: [x, y, z], R: [...] }: moves a foot by this much, the knee follows (steps)
+//        reach  { limb: 'L_Hand', to: [x, y, z], k }: brings a hand or a foot to a point (0..1), the elbow or knee follows
+//        fist   0..1, the fingers closed
+//     .home()                        its rest again, before poseBones (skin.js) moves it
+//     .spot(bone)                    where a bone is now, in the character's own space (as built)
+//     .long(limb)                    how long the arm or the leg to 'L_Hand', 'R_Foot' is
+//     .front(x, y, { arms, r })      how far forward (z) the body reaches at that height, posed as it is now
+//     .leg, .floor
+// All in the character's own space: put its group in another one to stand and turn it somewhere.
+import * as THREE from 'three';
+import { CLIPS, FPS } from './clips.js';
+import { BONES } from './bones.js';
+
+const NB = BONES.length, at = Object.fromEntries(BONES.map((b, i) => [b, i]));
+const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer, ready = new Map();
+function data(name) {
+  if (!ready.has(name)) { const c = CLIPS[name]; if (!c) throw new Error(`no move called ${name}`); ready.set(name, { ...c, q: new Int16Array(bytes(c.q)), hip: new Float32Array(bytes(c.hip)) }); }
+  return ready.get(name);
+}
+export const MOVE_NAMES = Object.keys(CLIPS);
+export function clip(name) { const c = data(name); return { ...c, secs: c.back ? c.secs * 2 : c.secs }; }
+
+const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();
+export function mixPose(a, b, k) {
+  if (k <= 0) return a; if (k >= 1) return b;
+  const q = new Float32Array(NB * 4);
+  for (let i = 0; i < NB * 4; i += 4) qa.fromArray(a.q, i).slerp(qb.fromArray(b.q, i), k).toArray(q, i);
+  return { q, hip: a.hip.map((x, i) => x + (b.hip[i] - x) * k) };
+}
+export function poseAt(name, t, { amp = 1 } = {}) {
+  const c = data(name); let round = 0;
+  if (c.back) { const w = c.loop ? ((t % (2 * c.secs)) + 2 * c.secs) % (2 * c.secs) : Math.max(0, Math.min(2 * c.secs, t)); t = w > c.secs ? 2 * c.secs - w : w; }
+  else if (c.loop) { round = Math.floor(t / c.secs); t -= round * c.secs; }
+  const f = Math.max(0, Math.min(c.n - 1, c.n > 1 ? t / c.secs * (c.n - 1) : 0)), i = Math.min(c.n - 1, Math.floor(f)), j = Math.min(c.n - 1, i + 1), k = f - i;
+  const q = new Float32Array(NB * 4), o = i * NB * 4, p = j * NB * 4;
+  for (let b = 0; b < NB * 4; b += 4) {
+    qa.set(c.q[o + b], c.q[o + b + 1], c.q[o + b + 2], c.q[o + b + 3]).normalize(); qb.set(c.q[p + b], c.q[p + b + 1], c.q[p + b + 2], c.q[p + b + 3]).normalize();
+    qa.slerp(qb, k).toArray(q, b);
+  }
+  const hip = [0, 1, 2, 3].map((a) => c.hip[i * 4 + a] * (1 - k) + c.hip[j * 4 + a] * k);
+  hip[2] += round * (c.stride ?? 0);
+  const pose = { q, hip };
+  return amp === 1 ? pose : louder(pose, c, amp);
+}
+// a move made stronger or weaker: each bone's turn away from the clip's last frame, times amp
+function louder(pose, c, amp) {
+  const o = (c.n - 1) * NB * 4, I = new THREE.Quaternion();
+  for (let b = 0; b < NB * 4; b += 4) {
+    qb.set(c.q[o + b], c.q[o + b + 1], c.q[o + b + 2], c.q[o + b + 3]).normalize(); qa.fromArray(pose.q, b).multiply(qc.copy(qb).invert());
+    if (qa.w < 0) qa.set(-qa.x, -qa.y, -qa.z, -qa.w);
+    const a = 2 * Math.acos(Math.min(1, qa.w)), s = Math.sqrt(1 - Math.min(1, qa.w * qa.w));
+    if (s > 1e-4) qa.setFromAxisAngle(I.set(qa.x / s, qa.y / s, qa.z / s, 0), a * amp); // I only lends x, y, z
+    qa.multiply(qb).toArray(pose.q, b);
+  }
+  return pose;
+}
+
+const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+export function createTrack() {
+  const segs = [], now = (t) => Math.max(0, segs.findLastIndex((s) => s.t <= t));
+  const K = {
+    segs,
+    // speed, amp (how strong), fade: seconds to blend in, from: starts that far into the clip
+    play(t, move, { speed = 1, amp = 1, fade = 0.18, from = 0 } = {}) {
+      const base = segs.length ? K.pose(t).hip[2] - poseAt(move, from, { amp }).hip[2] : 0;
+      segs.push({ t, move, speed, amp, fade, from, base });
+    },
+    pose(t, i = now(t)) {
+      const s = segs[i], p = poseAt(s.move, s.from + Math.max(0, t - s.t) * s.speed, { amp: s.amp }), k = i ? (t - s.t) / s.fade : 1;
+      p.hip[2] += s.base;
+      return k >= 1 ? p : mixPose(K.pose(t, i - 1), p, smooth(k));
+    },
+    move: (t) => segs[now(t)].move,
+  };
+  return K;
+}
+// [when, move, options] and how long a round takes; the last ends as the first begins
+export const SHOWS = {
+  walk: { secs: null, moves: [[0, 'walk']] },
+  punch: { secs: 2.6, moves: [[0, 'guard'], [0.4, 'jab', { fade: 0.08 }], [1.15, 'cross', { fade: 0.08 }], [2.05, 'guard']] },
+  kick: { secs: 2.2, moves: [[0, 'guard'], [0.5, 'kick', { fade: 0.2 }], [1.55, 'guard', { fade: 0.25 }]] },
+  block: { secs: 2.4, moves: [[0, 'guard'], [0.5, 'block', { fade: 0.16 }], [1.7, 'guard', { fade: 0.25 }]] },
+  hit: { secs: 2.8, moves: [[0, 'guard'], [0.5, 'hitHead', { amp: 2.2, fade: 0.05, speed: 0.8 }], [0.95, 'guard', { fade: 0.25 }], [1.7, 'hitBody', { amp: 1.7, fade: 0.05, speed: 0.8 }], [2.1, 'guard', { fade: 0.25 }]] },
+  fall: { secs: 6.2, moves: [[0, 'idle'], [0.6, 'fall', { fade: 0.2 }], [3.8, 'getUp', { fade: 0.3 }], [5.3, 'idle', { fade: 0.4 }]] },
+};
+const shows = new Map();
+export function showPose(name, t) {
+  if (!shows.has(name)) { const k = createTrack(); for (const [at, move, o] of SHOWS[name].moves) k.play(at, move, o); shows.set(name, k); }
+  const { secs } = SHOWS[name], k = shows.get(name), at = secs ? t % secs : t, p = k.pose(at);
+  if (!secs) p.hip[2] = p.hip[0] = 0; // walks on the spot
+  return { pose: p, fist: isGuard(k.move(at)) ? 1 : 0.25 };
+}
+export const isGuard = (move) => /guard|jab|cross|hook|kick|block/.test(move); // the fists are closed
+
+const CHILD = { Upperarm: 'Forearm', Forearm: 'Hand', Thigh: 'Calf', Calf: 'Foot' };
+const FINGERS = ['Index', 'Mid', 'Ring', 'Pinky'];
+export function createActor(c) {
+  const { rest, mesh } = c, order = rest.order, n = order.length, index = new Map(order.map((b, i) => [b, i])), named = Object.fromEntries(order.map((b, i) => [b.name, i]));
+  mesh.updateWorldMatrix(true, false); order[0].parent.updateWorldMatrix(true, true);
+  const W0 = order.map((b) => rest.world.get(b)), P0 = order.map((b) => b.getWorldPosition(new THREE.Vector3())), par = order.map((b) => index.get(b.parent) ?? -1);
+  const inv0 = W0.map((q) => q.clone().invert()), rootInv = order[0].parent.matrixWorld.clone().invert(), rootQ = order[0].parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const scale = order[0].parent.getWorldScale(new THREE.Vector3()).x;
+  const bone = order.map((b) => at[b.name] ?? -1);
+  const pos = (name) => P0[named[name]], dist = (a, b) => pos(a).distanceTo(pos(b));
+  // from its rest pose to the common one: its limbs straightened, joint after joint
+  const lead = new Map(BONES.map((b) => [b, new THREE.Quaternion()])), dir = new THREE.Vector3();
+  for (const S of ['L', 'R']) {
+    for (const [part, to] of Object.entries(CHILD)) {
+      const up = part === 'Forearm' ? lead.get(`${S}_Upperarm`) : part === 'Calf' ? lead.get(`${S}_Thigh`) : new THREE.Quaternion();
+      dir.copy(pos(`${S}_${to}`)).sub(pos(`${S}_${part}`)).normalize().applyQuaternion(up);
+      lead.get(`${S}_${part}`).setFromUnitVectors(dir, /arm/.test(part) ? new THREE.Vector3(S === 'L' ? 1 : -1, 0, 0) : new THREE.Vector3(0, -1, 0)).multiply(up);
+    }
+    lead.get(`${S}_Hand`).copy(lead.get(`${S}_Forearm`));
+  }
+  const toWorld = order.map((b, i) => (bone[i] < 0 ? null : lead.get(b.name).clone().multiply(W0[i])));
+  const leg = ['L', 'R'].reduce((s, S) => s + dist(`${S}_Thigh`, `${S}_Calf`) + dist(`${S}_Calf`, `${S}_Foot`), 0) / 2;
+  const body = sampleBody(mesh, order, index), floor = body.floor;
+  const sole = { L: pos('L_Foot').y - floor, R: pos('R_Foot').y - floor }, toe = { L: pos('L_ToeBase').y - floor, R: pos('R_ToeBase').y - floor };
+  const W = W0.map((q) => q.clone()), P = P0.map((p) => p.clone()), T = W0.map(() => new THREE.Quaternion()), local = order.map((b) => rest.local.get(b).clone());
+  const fingers = fistOf(named, P0, W0, par);
+
+  // positions and turns down the chain from the bone i on; W of the shared bones is given, the rest ride along
+  const place = (from = 0) => {
+    for (let i = from; i < n; i++) {
+      const p = par[i]; if (p < 0) continue;
+      if (bone[i] < 0) W[i].copy(W[p]).multiply(inv0[p]).multiply(W0[i]);
+      P[i].copy(P0[i]).sub(P0[p]).applyQuaternion(qa.copy(W[p]).multiply(inv0[p])).add(P[p]);
+    }
+  };
+  // two bones and a goal: bend the middle joint to the length, swing the pair onto it
+  const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), axis = new THREE.Vector3();
+  function bend(a, b, e, goal) {
+    va.copy(P[b]).sub(P[a]); vb.copy(P[e]).sub(P[b]); const l1 = va.length(), l2 = vb.length();
+    const want = Math.max(Math.abs(l1 - l2) * 1.05, Math.min((l1 + l2) * 0.999, goal.distanceTo(P[a])));
+    axis.copy(va).cross(vb); if (axis.lengthSq() < 1e-8) axis.set(1, 0, 0).applyQuaternion(W[a]); axis.normalize();
+    const now = va.angleTo(vb), need = Math.PI - Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + l2 * l2 - want * want) / (2 * l1 * l2))));
+    W[b].premultiply(qa.setFromAxisAngle(axis, need - now)); vb.applyQuaternion(qa);
+    qb.setFromUnitVectors(vc.copy(va).add(vb).normalize(), axis.copy(goal).sub(P[a]).normalize());
+    W[a].premultiply(qb); W[b].premultiply(qb); place(a);
+  }
+  const home = order.map((b) => b.position.clone()); let moved = false;
+  const goal = new THREE.Vector3(), v = new THREE.Vector3();
+  const chain = (limb) => { const S = limb[0]; return (/Hand/.test(limb) ? [`${S}_Upperarm`, `${S}_Forearm`, limb] : [`${S}_Thigh`, `${S}_Calf`, `${S}_Foot`]).map((x) => named[x]); };
+  const A = {
+    leg, floor,
+    spot: (name) => P[named[name]].clone(),
+    // how long an arm or a leg is, by its end ('L_Hand', 'R_Foot')
+    long(limb) { const [a, b, e] = chain(limb); return P0[a].distanceTo(P0[b]) + P0[b].distanceTo(P0[e]); },
+    // back to its rest places and fingers, for a move made of turns alone (skin.js poseBones)
+    home() { if (moved) { order.forEach((b, i) => { b.position.copy(home[i]); b.quaternion.copy(local[i]); }); moved = false; order[0].parent.updateMatrixWorld(true); } },
+    front: (x, y, o) => body.front(x, y, o, P, W, P0, inv0),
+    apply(pose, { turns = {}, feet = null, reach = null, fist = 0 } = {}) {
+      moved = true;
+      for (let i = 0; i < n; i++) {
+        const p = par[i]; if (p < 0) T[i].identity(); else T[i].copy(T[p]);
+        for (const [x, y, z, a] of turns[order[i].name] ?? []) T[i].premultiply(qa.setFromAxisAngle(v.set(x, y, z).normalize(), a));
+        if (bone[i] >= 0) W[i].fromArray(pose.q, bone[i] * 4).multiply(toWorld[i]).premultiply(T[i]);
+        else if (p < 0) W[i].copy(W0[i]);
+      }
+      // the hips where the move has them, in its own leg lengths; then the lower foot as high as the move has it
+      const hip = named.Hip, moveHip = (dx, dy, dz) => { for (let i = 0; i < n; i++) if (i === hip || under[i]) { P[i].x += dx; P[i].y += dy; P[i].z += dz; } };
+      P[hip].copy(P0[hip]); place();
+      v.copy(P[named.L_Thigh]).add(P[named.R_Thigh]).multiplyScalar(0.5);
+      moveHip(mid.x + pose.hip[0] * leg - v.x, 0, mid.z + pose.hip[2] * leg - v.z);
+      const low = Math.min(...['L', 'R'].map((S) => Math.min(P[named[`${S}_Foot`]].y - sole[S], P[named[`${S}_ToeBase`]].y - toe[S]))) - floor;
+      moveHip(0, pose.hip[3] * leg - low, 0);
+      if (feet) for (const S of ['L', 'R']) if (feet[S]) { const [a, b, e] = chain(`${S}_Foot`); goal.copy(P[e]).add(v.fromArray(feet[S])); bend(a, b, e, goal); }
+      if (reach && reach.k > 0) { const [a, b, e] = chain(reach.limb); goal.copy(P[e]).lerp(v.fromArray(reach.to), reach.k); bend(a, b, e, goal); }
+      // lying down: a thick body rests on the ground, not in it
+      const lying = Math.max(0, Math.min(1, (0.62 - pose.hip[1]) / 0.2));
+      if (lying > 0) { const under = floor - body.lowest(P, W, P0, inv0); if (under > 0) moveHip(0, under * lying, 0); }
+      for (let i = 0; i < n; i++) {
+        const p = par[i], b = order[i];
+        if (p < 0) { b.quaternion.copy(rootQ).multiply(W[i]); b.position.copy(P[i]).applyMatrix4(rootInv); }
+        else if (bone[i] >= 0) b.quaternion.copy(W[p]).invert().multiply(W[i]);
+        else b.quaternion.copy(local[i]);
+        if (i === hip && p >= 0) b.position.copy(v.copy(P[i]).sub(P[p]).applyQuaternion(qa.copy(W[p]).invert()).divideScalar(scale));
+      }
+      if (fist > 0) for (const f of fingers) order[f.i].quaternion.copy(local[f.i]).multiply(qa.setFromAxisAngle(f.axis, f.angle * fist));
+      order[0].parent.updateMatrixWorld(true);
+    },
+  };
+  const under = order.map((b) => { for (let o = b.parent; o; o = o.parent) if (o.name === 'Hip') return true; return false; });
+  const mid = pos('L_Thigh').clone().add(pos('R_Thigh')).multiplyScalar(0.5);
+  return A;
+}
+
+// Some points of the body and the arms (not the legs), each on its strongest bone: how low and how far forward it reaches
+function sampleBody(mesh, order, index) {
+  const G = mesh.geometry, P = G.attributes.position, SI = G.attributes.skinIndex, SW = G.attributes.skinWeight, v = new THREE.Vector3(), pts = [];
+  let floor = Infinity; const step = Math.max(1, Math.floor(P.count / 1200));
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld); floor = Math.min(floor, v.y);
+    if (i % step) continue;
+    let k = 0; for (let j = 1; j < 4; j++) if (SW.getComponent(i, j) > SW.getComponent(i, k)) k = j;
+    const b = mesh.skeleton.bones[SI.getComponent(i, k)];
+    if (b && /Hip|Pelvis|Waist|Spine|Neck|Head|Face/.test(b.name)) pts.push([index.get(b), v.clone(), false]);
+    else if (b && /arm|Hand|Elbow/.test(b.name)) pts.push([index.get(b), v.clone(), true]);
+  }
+  const now = ([i, p], Pw, W, P0, inv0) => v.copy(p).sub(P0[i]).applyQuaternion(qa.copy(W[i]).multiply(inv0[i])).add(Pw[i]);
+  return {
+    floor,
+    lowest(...at) { let m = Infinity; for (const p of pts) if (!p[2]) m = Math.min(m, now(p, ...at).y); return m; },
+    front(x, y, { arms = false, r = 0.6 } = {}, ...at) { let m = -Infinity; for (const p of pts) if (arms || !p[2]) { now(p, ...at); if (Math.abs(v.x - x) < r && Math.abs(v.y - y) < r) m = Math.max(m, v.z); } return m; },
+  };
+}
+
+// How the fingers close: each about the line across the knuckles, towards the palm (the thumb's side).
+// A hand modelled closed has its finger bones in one spot: it stays as it is.
+function fistOf(named, P0, W0, par) {
+  const out = [];
+  for (const S of ['L', 'R']) {
+    const p = (f, k) => P0[named[`${S}_${f}${k}`]]; if (!p('Index', 1) || !p('Pinky', 1)) continue;
+    const across = p('Pinky', 1).clone().sub(p('Index', 1)), along = p('Mid', 2).clone().sub(p('Mid', 1));
+    if (across.length() < 0.08 || along.length() < 0.05) continue;
+    across.normalize(); along.normalize();
+    const palm = across.clone().cross(along).normalize(); if (palm.dot(p('Thumb', 3).clone().sub(p('Index', 1))) < 0) palm.negate();
+    const axis = along.clone().cross(palm).normalize(); // turning about it brings `along` to `palm`
+    for (const f of FINGERS) for (const k of [1, 2, 3]) { const i = named[`${S}_${f}${k}`]; if (i != null) out.push({ i, axis: axis.clone().applyQuaternion(W0[i].clone().invert()), angle: [1.2, 1.4, 0.9][k - 1] }); }
+  }
+  return out;
+}
