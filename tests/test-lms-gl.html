@@ -149,7 +149,7 @@ try {
   check('…the map\'s biggest parts on average, and the slowest frame\'s parts (a spike shows there)', /\nmap: \w+ [\d.]+.*\nslowest \d+ ms: \w+ \d+/.test(meter.textContent), meter.textContent);
   check('…it lets touches through', fr.contentWindow.getComputedStyle(meter).pointerEvents === 'none');
   fr.src = '../games/lms.html?test&mode=chill&gl=0';
-  await until(() => fr.contentWindow?.__lms?.view && fr.contentWindow.__lms.g?.eco, 15000); await wait(400);
+  await until(() => /gl=0/.test(fr.contentWindow?.location.search) && fr.contentWindow.__lms?.view && fr.contentWindow.__lms.g?.eco, 15000); await wait(400);   // the new page, not the one still showing
   const v0 = fr.contentWindow.__lms.view, c0 = fr.contentDocument.getElementById('map').getContext('2d').getImageData(0, 0, 4, 4).data;
   check('?gl=0: all on 2D, as before (the night drawn there)', v0.gl === false && c0[3] === 255, `${v0.gl} ${[...c0]}`);
   fr.remove();

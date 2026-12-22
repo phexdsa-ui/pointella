@@ -21,6 +21,7 @@
 // Units are the canvas's (CSS px). No state beyond caches of points.
 
 import { BRAND } from '../../ui/brand.js';
+import { ROOM, TILT, shipArt, shipOf, shipPicture } from './ship-art.js';
 
 const C = BRAND.color;
 const TAU = Math.PI * 2;
@@ -84,7 +85,63 @@ function glow(g, x, y, r, col, a) {
 const crack = (s) => Math.abs(Math.sin(s[0] * 9 + s[1] * 5) * Math.cos(s[2] * 7 - s[1] * 3)) < 0.12;
 
 // ---------- motherships ----------
+// a beaten one's embers: a few while it smoulders, a fire once it burns (inside a batch: dotsBegin)
+function embers(g, x, y, R, t, state) {
+  const n = state === 'burn' ? 60 : 14;
+  for (let i = 0; i < n; i++) {
+    const u = (t * 0.4 + H(i)) % 1, ex = x + (H(i * 7) - 0.5) * R * 1.2 + Math.sin(t * 2 + i) * R * 0.1, ey = y + R * 0.3 - u * R * (state === 'burn' ? 2.2 : 1.2);
+    bput(rgba(hex(u < 0.35 ? C['mood-amber'] : u < 0.7 ? C['mood-coral'] : C.bad), Math.round((1 - u) * (state === 'burn' ? 0.95 : 0.5) * 16) / 16), ex, ey, Math.max(0.8, R * 0.04 * (1 - u * 0.7)));
+  }
+  dotsEnd(g); dotsBegin();
+  if (state === 'burn') glow(g, x, y + R * 0.1, R * 1.2, hex(C['mood-coral']), 0.18 + 0.08 * Math.sin(t * 5));
+}
+// its hull: an arc of dots at its left, k times R from the middle, `flat` as high as wide (inside a batch);
+// front: only its half towards you, false: only the far one
+function hullArc(x, y, R, hull, k, flat = 1, front = null) {
+  const n = R < 16 ? 20 : 40;
+  for (let i = 0; i < n; i++) {
+    const a = Math.PI * 0.62 + i / (n - 1) * Math.PI * 0.76, s = Math.sin(a);
+    if (front !== null && (s > 0) !== front) continue;
+    bput(i / (n - 1) < hull ? (hull < 0.3 ? C.bad : C['mood-mint']) : C.rim, x + Math.cos(a) * R * k, y + s * R * k * flat, Math.max(0.8, R * 0.022) * (flat < 1 ? 1.3 : 1));
+  }
+}
+// one in 3D (ship-art.js), seen from a slant, with a ring of dots in the team colour lying round it, since a hull keeps
+// its own colours. On the GPU's dots (gl-dots.js glShip) in its place among them, on a plain 2D canvas as a picture.
+// The map says where it points (o.heading, o.bank); in the menus it turns slowly to show itself. (choices: the sizes, the ring)
+export const MODEL_R = 1.5;   // half a hull's length, in R
+const FLAT = Math.cos(TILT);
+function drawModelShip(g, x, y, R, t, colour, k, o) {
+  const base = hex(colour), dead = (o.state ?? 'ok') !== 'ok', half = R * MODEL_R;
+  const ship = { k, heading: o.heading ?? t * 0.35 - 0.6, bank: o.bank ?? 0, rgb: base, dead };
+  // the ring's far half goes behind the ship, its near half in front
+  const n = R < 16 ? 26 : 56, ring = (front) => {
+    dotsBegin();
+    for (let i = 0; i < n; i++) {
+      if (dead && H(i) < 0.4) continue;   // a broken ring
+      const a = i / n * TAU - t * 0.12, s = Math.sin(a), u = ((a % TAU) + TAU) % TAU;
+      if ((s > 0) !== front || (o.hull != null && !dead && Math.abs(u - Math.PI) < Math.PI * 0.4)) continue;   // the hull's arc has the left
+      bput(rgba(base, (dead ? 0.35 : i % 4 ? 0.7 : 1) * (0.75 + 0.25 * s)), x + Math.cos(a) * R * RING, y + s * R * RING * FLAT, Math.max(0.8, R * (i % 4 ? 0.024 : 0.038)));
+    }
+    if (!dead && o.hull != null) hullArc(x, y, R, o.hull, RING, FLAT, front);
+    dotsEnd(g);
+  };
+  glow(g, x, y, R * 2.1, dead ? hex(C['mood-coral']) : base, dead ? 0.12 : 0.2);
+  ring(false);
+  if (g.glShips?.()) g.glShip(ship, x, y, half);
+  else {
+    const w = half * ROOM, c = shipPicture(ship, w * 2 * Math.min(2, globalThis.devicePixelRatio || 1));
+    if (c) { g.imageSmoothingEnabled = true; g.drawImage(c, x - w, y - w, w * 2, w * 2); }
+  }
+  ring(true);
+  if (dead) { dotsBegin(); embers(g, x, y, R, t, o.state); dotsEnd(g); }
+  if (o.shield) drawShield(g, x, y, R, t, typeof o.shield === 'object' ? o.shield : {});
+}
+const RING = 1.72;
+// In 3D from its model once that is there (ship-art.js, docs/lms/model-ships.md), in its team's faction; until
+// then, with ?ships=0 and in any other colour the lit sphere of dots in the team's die look.
 export function drawMothership(g, x, y, R, t, colour, o = {}) {
+  const k = shipArt.ready ? shipOf(colour) : -1;
+  if (k >= 0) return drawModelShip(g, x, y, R, t, colour, k, o);
   const base = hex(colour), look = o.look ?? 'bloom', state = o.state ?? 'ok', dead = state !== 'ok';
   const pts = SPHERES[sphereFor(R)], tt = dead ? t * 0.3 : t;
   glow(g, x, y, R * 2.1, dead ? hex(C['mood-coral']) : base, dead ? 0.1 : 0.12);
@@ -161,23 +218,8 @@ export function drawMothership(g, x, y, R, t, colour, o = {}) {
     dotsEnd(g); dotsBegin();
     glow(g, x + R * 0.4, y, R * 1.2 * open, hex(C['mood-rose']), 0.4);
   }
-  if (dead) {   // embers: a few while it smoulders, a fire once it burns
-    const n = state === 'burn' ? 60 : 14;
-    for (let i = 0; i < n; i++) {
-      const u = (t * 0.4 + H(i)) % 1, ex = x + (H(i * 7) - 0.5) * R * 1.2 + Math.sin(t * 2 + i) * R * 0.1, ey = y + R * 0.3 - u * R * (state === 'burn' ? 2.2 : 1.2);
-      bput(rgba(hex(u < 0.35 ? C['mood-amber'] : u < 0.7 ? C['mood-coral'] : C.bad), Math.round((1 - u) * (state === 'burn' ? 0.95 : 0.5) * 16) / 16), ex, ey, Math.max(0.8, R * 0.04 * (1 - u * 0.7)));
-    }
-    dotsEnd(g); dotsBegin();
-    if (state === 'burn') glow(g, x, y + R * 0.1, R * 1.2, hex(C['mood-coral']), 0.18 + 0.08 * Math.sin(t * 5));
-  }
-  // the hull: an arc of dots underneath
-  if (!dead && o.hull != null) {
-    const n = R < 16 ? 20 : 40;
-    for (let i = 0; i < n; i++) {
-      const a = Math.PI * 0.62 + i / (n - 1) * Math.PI * 0.76;
-      bput(i / (n - 1) < o.hull ? (o.hull < 0.3 ? C.bad : C['mood-mint']) : C.rim, x + Math.cos(a) * R * 1.45, y + Math.sin(a) * R * 1.45, Math.max(0.8, R * 0.022));
-    }
-  }
+  if (dead) embers(g, x, y, R, t, state);
+  else if (o.hull != null) hullArc(x, y, R, o.hull, 1.45);
   dotsEnd(g);
   if (o.shield) drawShield(g, x, y, R, t, typeof o.shield === 'object' ? o.shield : {});
 }
