@@ -197,7 +197,6 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 Newest first, from 2026-12-22 on: what it was, and what closed it.
 
-- 2026-12-22: Herd Guard as a pack tried on Phex's phone: removed, downloaded again, starts.
 - 2026-12-22: the Gravity faction has its name from Phex ("gravity is fine") and the rest of its fleet: mothership, dart and five flagships (PR 404).
 - 2026-12-22: the released game on the web had no fonts, and would have had no music after the next release (PR 401).
 - 2026-12-22: the opening's portraits follow the voice's mouth shapes in live 3D (PR 377), and Chill's music plays under the scene (PR 391).

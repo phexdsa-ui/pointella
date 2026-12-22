@@ -26,8 +26,6 @@ The Last Man Standing app grows by about 3 MB for the music.
 
 **Already on the site** (no release needed)
 
-- Models and music stay in the browser while they are the same, so a new build
-  no longer downloads them all again.
 - Ships: ten more flagships in alien and dice looks and five Terran ones, a
   hauler, a mining ship and a pirate raider, and the first three ships as a
   faction of their own, Gravity (PRs 392, 395, 398).
