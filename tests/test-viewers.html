@@ -115,6 +115,8 @@ try {
   section('rigged characters');
   check('it loads', await open('games/rigged.html?who=captain&voice=0', () => W().__rigged?.who));
   await sizes('rigged characters', boxesApart);
+  check('it loads with the Outfit keys open', await open('games/rigged.html?who=punk-man&voice=0&outfit=1', () => W().__rigged?.who));
+  await sizes('rigged characters, outfit', boxesApart);
 
   section('staged fight');
   check('it loads', await open('games/fight.html?voice=0&hold=1&t=3.5', () => W().__fight?.fight));
