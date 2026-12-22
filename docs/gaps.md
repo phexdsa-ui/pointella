@@ -6,6 +6,8 @@ in the pull request that closes it.
 
 ## Waiting on Phex
 
+- Music ([music.md](music.md)): not yet heard on a phone (how loud it is against the voices, the round
+  of each loop); Battle has no loop of its own; confirm the choices marked there.
 - Shared moves and the staged fight ([characters.md](characters.md), "A staged fight"): confirm the
   choices marked there (who fights, who wins, sizes, lines). Not yet tried on a phone (frame time
   with two textured characters, the sound of the blows). Ivan is left out until his arms are

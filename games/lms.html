@@ -59,6 +59,14 @@
   /* Start: pinned under the setup, always on the screen (Phex: "start button off screen") */
   #start .foot { flex: none; padding-top: 8px; }
   #start .foot[hidden] { display: none; }
+  /* the Music switch (docs/music.md) stands beside Start and beside Back to the game */
+  #setupFoot { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
+  #go, #menuBack { justify-content: center; text-align: center; }
+  #menuBack { white-space: nowrap; }
+  @media (max-width: 480px) { #menuBack { padding: 0 6px; font-size: clamp(11px, 3.5vw, 16px); } #menuLeave { padding: 0 12px; font-size: 14px; } }
+  .foot .musicBtn { width: 48px; height: 48px; }
+  .foot .musicBtn canvas { width: 26px; height: 26px; }
+  .foot .musicBtn:not(.on) canvas { opacity: .45; }
   #go { width: 100%; }
   @media (orientation: portrait) { #hero { height: 120px; } }
   /* the Guide: every object big, grouped; ‹ › or a swipe, the dots swarm from one to the next */
@@ -157,7 +165,7 @@
   #go[disabled] { opacity: .55; }
   #roomTeams .team[disabled] { cursor: default; }
   #roomLeave[hidden] { display: none; }
-  #menuFoot { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  #menuFoot { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
   #menuFoot[hidden] { display: none; }
   /* the menu (? on the avatar) over a running game: you still see it behind */
   #start.over { background: rgba(5, 7, 15, .45); }
@@ -338,8 +346,8 @@
         </div>
       </div>
     </section>
-    <div class="foot" id="setupFoot"><button class="pt-btn game" id="go">Start</button></div>
-    <div class="foot two" id="menuFoot" hidden><button class="pt-btn game" id="menuBack">Back to the game</button><button class="pt-btn" id="menuLeave">Leave game</button></div>
+    <div class="foot" id="setupFoot"><button class="pt-disc musicBtn" id="music" type="button" data-ic="music"></button><button class="pt-btn game" id="go">Start</button></div>
+    <div class="foot two" id="menuFoot" hidden><button class="pt-disc musicBtn" id="musicMenu" type="button" data-ic="music"></button><button class="pt-btn game" id="menuBack">Back to the game</button><button class="pt-btn" id="menuLeave">Leave game</button></div>
   </div>
 </div>
 <div class="screen" id="pick" hidden>
