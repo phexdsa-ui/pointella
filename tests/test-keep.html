@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella big files test</title>
+<!--
+  The site's big files stay in the browser while they are the same
+  (src/res/keep.js, docs/resources.md), with a fake site and store:
+    1. a file downloads once, also over several builds
+    2. a new build: only the changed file downloads, what is not used goes
+    3. bytes that are not what the list says are used but never kept
+    4. a full store, no list, a file not in the list, a local copy: a plain fetch
+    5. the real ones: a model and the music come through it here
+    6. on the published site (https): the browser's own store and hashes
+  The apps' side (download, check, update, tidy) is ResFilesTest in android/shell.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks } from './test-touch.js';
+import { createKeeper, keepFetch } from '../src/res/keep.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+const ROOT = 'https://site.test/p/';
+const text = async (r) => new TextDecoder().decode(await r.arrayBuffer());
+const digest = async (b) => `sha-${new TextDecoder().decode(b)}`;   // stands in for SHA-256: the content itself
+
+// a store like the browser's (caches.open)
+function fakeStores({ full = false } = {}) {
+  const all = {};
+  return { all, open: async (n) => { const m = (all[n] ??= new Map()); return {
+    match: async (k) => m.get(k)?.clone(), put: async (k, r) => { if (full) throw new Error('quota'); m.set(k, r); },
+    keys: async () => [...m.keys()].map((url) => ({ url })), delete: async (q) => m.delete(q.url) }; } };
+}
+// a site: path -> content; asked: what was downloaded
+function fakeSite(files, list = Object.fromEntries(Object.entries(files).map(([p, c]) => [p, `sha-${c}`]))) {
+  const asked = [];
+  return { asked, fetch: async (url) => {
+    const p = String(url).slice(ROOT.length); asked.push(p);
+    if (p.startsWith('res.json?')) return list ? new Response(JSON.stringify({ v: 1, files: list })) : new Response('', { status: 404 });
+    return p in files ? new Response(files[p], { headers: { 'content-type': 'model/x' } }) : new Response('', { status: 404 });
+  } };
+}
+const keeper = (site, stores, build = '7') => createKeeper({ root: ROOT, build, fetch: site.fetch, caches: stores, digest });
+const files = (site) => site.asked.filter((p) => !p.startsWith('res.json'));
+
+try {
+  section('one build');
+  const stores = fakeStores();
+  let site = fakeSite({ 'm/a.glb': 'A', 'm/b.glb': 'B' }), k = keeper(site, stores);
+  check('a file comes with its bytes and type', await (async () => { const r = await k.fetch(`${ROOT}m/a.glb`); return r.ok && r.headers.get('content-type') === 'model/x' && await text(r) === 'A'; })());
+  check('the same again, from the store', await text(await k.fetch(`${ROOT}m/a.glb`)) === 'A' && files(site).join() === 'm/a.glb', files(site).join());
+  await k.fetch(`${ROOT}m/b.glb`);
+  check('the list is read once', site.asked.filter((p) => p === 'res.json?v=7').length === 1);
+
+  section('the next build');
+  site = fakeSite({ 'm/a.glb': 'A', 'm/b.glb': 'B2', 'moved/a.glb': 'A' }); k = keeper(site, stores, '8');
+  const got = [await text(await k.fetch(`${ROOT}m/a.glb`)), await text(await k.fetch(`${ROOT}m/b.glb`)), await text(await k.fetch(`${ROOT}moved/a.glb`))];
+  check('every file is the new build\'s', got.join() === 'A,B2,A', got.join());
+  check('only the changed one was downloaded', files(site).join() === 'm/b.glb', files(site).join());
+  check('the old one is gone from the store', [...Object.values(stores.all)[0].keys()].sort().join() === `${ROOT}res/sha-A,${ROOT}res/sha-B2`, [...Object.values(stores.all)[0].keys()].join());
+
+  section('bytes that are not the list\'s');
+  site = fakeSite({ 'm/a.glb': 'old A' }, { 'm/a.glb': 'sha-new A' }); const s2 = fakeStores(); k = keeper(site, s2);
+  check('an old copy is used', await text(await k.fetch(`${ROOT}m/a.glb`)) === 'old A');
+  check('... and not kept', Object.values(s2.all)[0].size === 0);
+  await k.fetch(`${ROOT}m/a.glb`);
+  check('... so it is asked for again', files(site).length === 2);
+
+  section('a plain fetch otherwise');
+  site = fakeSite({ 'm/a.glb': 'A' }); k = keeper(site, fakeStores({ full: true }));
+  check('a full store: the file still comes', await text(await k.fetch(`${ROOT}m/a.glb`)) === 'A');
+  site = fakeSite({ 'm/a.glb': 'A' }, null); k = keeper(site, fakeStores());
+  check('no list: the file still comes', await text(await k.fetch(`${ROOT}m/a.glb`)) === 'A');
+  site = fakeSite({ 'm/a.glb': 'A', 'x.png': 'X' }, { 'm/a.glb': 'sha-A' }); k = keeper(site, fakeStores());
+  check('a file that is not in the list still comes', await text(await k.fetch(`${ROOT}x.png`)) === 'X');
+  check('a missing file says so', (await k.fetch(`${ROOT}none.glb`)).status === 404);
+  check('a local copy (no build) keeps nothing', createKeeper({ root: ROOT, build: null, caches: fakeStores(), digest }).on === false);
+  check('a browser without a store keeps nothing', createKeeper({ root: ROOT, build: '7', caches: undefined, digest }).on === (!!globalThis.caches));
+
+  section('the real files');
+  const glb = await keepFetch(new URL('../src/ships/models/dart/dart-low.glb', import.meta.url).href), head = new TextDecoder().decode((await glb.arrayBuffer()).slice(0, 4));
+  check('a model comes through it', glb.ok && head === 'glTF', head);
+  const src = await Promise.all(['../src/chars/sample.js', '../src/audio/music.js'].map((f) => fetch(f).then((r) => r.text())));
+  check('the models and the music load through it', src.every((s) => /res\/keep\.js/.test(s) && /keepFetch\(/.test(s)));
+  if (globalThis.caches && globalThis.crypto?.subtle) {
+    const root = 'https://keep.test/', body = 'dots', sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body)))].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+    let asked = 0; const web = async (u) => (String(u).includes('res.json') ? new Response(JSON.stringify({ files: { 'a.glb': sha } })) : (asked++, new Response(body)));
+    const one = () => createKeeper({ root, build: '1', fetch: web });
+    await one().fetch(`${root}a.glb`);
+    check('the browser\'s own store keeps it for the next visit', await text(await one().fetch(`${root}a.glb`)) === body && asked === 1, `${asked} downloads`);
+    await caches.delete(`pointella-res:${root}`);
+  } else check('the browser\'s own store needs https (not here)', true);
+} catch (e) { check(`no error (${e.message})`, false, e.stack); }
+t.done?.();
+</script>

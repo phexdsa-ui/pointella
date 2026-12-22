@@ -37,6 +37,9 @@ import java.util.Map;
  * Installed packs (Packs.java) are served from the app's files at
  * assets/web/packs/<id>/..., where they sit in the repo.
  *
+ * The app's big files (3D models, music, the voice filter) are not in the APK:
+ * open() downloads them once (ResFiles.java, docs/resources.md).
+ *
  * And libraries a page imports from jsdelivr (the dice table's three.js and
  * cannon-es) come from the APK when the build put them there (assets
  * web/vendor/npm/..., fetched by android/tools/fetch-vendor.sh), so those
@@ -106,7 +109,7 @@ final class WebAssets {
                 long length = length(c, path);
                 if (length >= 0) return partial(c, path, mime, headers, range, length);
             }
-            InputStream in = c.getAssets().open(path);
+            InputStream in = open(c, path);
             long length = length(c, path);
             if (length >= 0) headers.put("Content-Length", String.valueOf(length));
             return new WebResourceResponse(mime, null, 200, "OK", headers, in);
@@ -165,7 +168,7 @@ final class WebAssets {
 
     private static WebResourceResponse partial(Context c, String path, String mime, Map<String, String> headers,
                                                String range, long length) throws IOException {
-        return slice(c.getAssets().open(path), mime, headers, range, length);
+        return slice(open(c, path), mime, headers, range, length);
     }
 
     /** The asked byte range of a stream of the given length. */
@@ -279,12 +282,47 @@ final class WebAssets {
         }
     }
 
+    /**
+     * One of the app's own files (web/...): from the APK, or a big one kept out
+     * of it (ResFiles), which downloads on its first read when it is not on the
+     * phone yet. Every reader of the app's files comes through here.
+     */
+    static InputStream open(Context c, String path) throws IOException {
+        try {
+            return c.getAssets().open(path);
+        } catch (IOException e) {
+            ResFiles res = ResFiles.of(c);
+            ResFiles.Entry big = res == null ? null : res.find(path);
+            if (big == null) throw e;
+            return res.open(big);
+        }
+    }
+
+    /** Does the app have this file, in the APK or to download? (Downloads nothing.) */
+    static boolean has(Context c, String path) {
+        try (InputStream in = c.getAssets().open(path)) {
+            return in.read() >= 0;
+        } catch (IOException e) {
+            ResFiles res = ResFiles.of(c);
+            return res != null && res.find(path) != null;
+        }
+    }
+
+    /** Is it on the phone now, so that opening it needs no download? */
+    static boolean here(Context c, String path) {
+        ResFiles res = ResFiles.of(c);
+        ResFiles.Entry big = res == null ? null : res.find(path);
+        return big == null || res.has(big);
+    }
+
     /** The file's size, or -1 when the APK keeps it compressed (only stored files say it cheaply). */
     private static long length(Context c, String path) {
         try (AssetFileDescriptor fd = c.getAssets().openFd(path)) {
             return fd.getLength();
         } catch (IOException e) {
-            return -1;
+            ResFiles res = ResFiles.of(c);
+            ResFiles.Entry big = res == null ? null : res.find(path);
+            return big == null ? -1 : big.size;
         }
     }
 
