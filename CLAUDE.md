@@ -136,7 +136,7 @@ raises `RULES_VERSION` (a changed message: the second number in `sync.js`).
   folder: `src/` (face engine), `ui/` (shared controls), `games/`, `packs/`,
   `ig/`, `tests/`.
 - The APK build copies every `**/*.js` and `**/*.html`, so a new folder
-  needs no build change. Moving a file the app uses: also update the include
+  needs no build change; the 3D models (`src/**/models/`) stay out of the Pointella app. Moving a file the app uses: also update the include
   list in `android/app/build.gradle.kts` and the paths trigger in
   `.github/workflows/android-overlay.yml`. A new import in `games/dice.html`
   must be added to the dice apps' include list (`android/dice/`);
