@@ -35,12 +35,12 @@ public class WebSetTest {
     private static byte[] b(String s) { return s.getBytes(StandardCharsets.UTF_8); }
     private static String read(File f) throws IOException { return Packs.read(f); }
 
-    private static JSONObject apk() {
+    private static JSONObject apk() throws Exception {
         return new JSONObject().put("app", "app").put("native", "n1").put("tag", "app").put("stay", new JSONObject().put("song.mp3", "s1"));
     }
 
     /** A set's list; its files (path, content, ...) go into bundle. */
-    private JSONObject list(long build, String... pathContent) throws IOException {
+    private JSONObject list(long build, String... pathContent) throws Exception {
         JSONArray files = new JSONArray();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (GZIPOutputStream gz = new GZIPOutputStream(out)) {
