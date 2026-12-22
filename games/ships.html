@@ -60,7 +60,7 @@ const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSear
 const state = window.__ships = { team: SHIP_TEAMS.some((t) => t.id === q.get('team')) ? q.get('team') : SHIP_TEAMS[0].id, teamRGB: null, ship: null, lines: 0, textured: false, frames: 0, yaw: 0.6, steps: [], error: null, spin: true, highlights: true, battle: null, tour: false, tourShown: 0, loading: false, shownAt: 0 };
 const SET_NAMES = { terran: 'Terran fleet', alien: 'Alien fleet', dice: 'Dice fleet', rim: 'Rim fleet', flagship: 'Terran flagship' };
 // The fleets as tabs, each with its icon (docs/icons.md); a ship's key shows its weapon's, a flagship's its own.
-const SETS = [['terran', 'Terran', 'ships'], ['alien', 'Alien', 'monster'], ['dice', 'Dice', 'die'], ['rim', 'Rim', 'logistics'], ['flagship', 'Flagships', 'guard']];
+const SETS = [['terran', 'Terran', 'ships'], ['alien', 'Alien', 'monster'], ['dice', 'Dice', 'die'], ['rim', 'Rim', 'logistics'], ['flagship', 'Flags', 'guard']];
 const WEAPON_ICON = { darts: 'dart', lance: 'lance', ward: 'ward' };
 const TOUR_SECS = +(q.get('tourSecs') || 8); // how long each ship turns in Play all (a choice)
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });

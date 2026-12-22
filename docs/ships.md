@@ -26,7 +26,7 @@ starters. can we render them with texture and then add our dot style on top
 
 ## The page
 
-Tabs for the fleet (Terran, Alien, Dice, Rim, Flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
+Tabs for the fleet (Terran, Alien, Dice, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
 Play all. The layout is the viewer page of [ui-patterns.md](ui-patterns.md): nothing can lie on anything else (Phex: "overlaps like those are a nogo"). Drag to turn, the
 wheel zooms; it turns slowly by itself. Loading shows the row of progress
 dots, as on the rigged characters page. Choices made while building: the
@@ -155,7 +155,7 @@ game's own flagship hulls ([mocks/lms/flagships.jpg](mocks/lms/flagships.jpg)).
 | Jammer (`flag-jam`) | a radar dish as big as its bow, a tall mast | `models/flag-jam/` |
 | Burster (`flag-burst`) | a glowing amber core, spikes all round | `models/flag-burst/` |
 
-Choices made while building, for Phex to confirm: a tab of their own, and the weapon
+Choices made while building, for Phex to confirm: a tab of their own ("Flags": the whole word does not fit a phone on its side), and the weapon
 each fires in Battle (Shifter and Burster darts, Piercer lance, Bulwark and Jammer
 ward): in the game a flagship changes how its fleet fights and has no weapon of its own.
 Alien and dice versions wait until Phex has seen these. The game's setup and map
