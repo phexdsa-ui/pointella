@@ -190,7 +190,7 @@ t.check('tap Talk: the line goes when she is done', await until(() => !line.clas
   t.check('cast: a button for each', !!castBtn('heroine') && !!castBtn('hero'));
   await tap(castBtn('hero'));
   t.check('tap Hero: he loads and is drawn', await until(() => w.__chars !== c && w.__chars.count === him.count && w.__chars.frames > 3, 30000));
-  t.check('tap Hero: his credit shows', /Imagigoo/.test(d.getElementById('credit').textContent) && castBtn('hero').classList.contains('primary'));
+  t.check('tap Hero: his credit shows', /Imagigoo/.test(d.getElementById('credit').textContent) && castBtn('hero').classList.contains('on'));
   await tap(d.getElementById('talk'));
   t.check('tap Talk: he says one of his lines', await until(() => line.classList.contains('on') && heroMeta.say.includes(line.textContent), 3000));
   await tap(castBtn('heroine'));

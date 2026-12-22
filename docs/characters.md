@@ -35,8 +35,8 @@ dots, that blink, look round, talk and take moods. Page:
   hair's lock edges as soft gold lines. Short scraps of edge are dropped
   (choice: under 2 world units on the heroine), and her sculpted armour's
   zigzag edges are smoothed.
-- The page keeps the brand UI: night ground, pills, the face's blue on the
-  primary button, a mood dot on the Mood pill, the speech bubble for what
+- The page keeps the brand UI: night ground, tabs and keys with icons ([ui-patterns.md](ui-patterns.md), "A viewer page"), the face's blue on the
+  key that is on, the speech bubble for what
   she says.
 
 ## How it moves
@@ -82,7 +82,7 @@ lifts the mouth line's corners; breathing lifts everything a little.
 
 Phex named them (2026-12-21), the names the pages show: Ivan (warrior), Nova (mechanic), Jade
 (green-haired man), Marek (navy captain), Rook (raider), Spike (punk man), Nyx (punk woman),
-Vesper (femme fatale), and Bärchen, the polar bear man (`polar-bear`). The folders keep their old ids.
+Vesper (femme fatale), and Bärchen, the polar bear man (`polar-bear`); later Delinda (Delinda Sheridan, a friend's character Phex sent). The folders keep their old ids.
 
 | Name | Model | State |
 | --- | --- | --- |
@@ -90,6 +90,7 @@ Vesper (femme fatale), and Bärchen, the polar bear man (`polar-bear`). The fold
 | Hero | "Male Sitting Pose" by Imagigoo, CC BY 4.0 | In the app (arms lowered from the T-pose, his suit's own orange lights). Its material names another artist's "vanguard soldier"; Phex: "there are thausand vanguard soldiers..." and chose to add him with the credit (2026-12-18). If the original artist objects, he comes out. |
 
 | Bärchen | Made with Tripo from Phex's picture (a polar bear man with a third mechanical arm folded over his shoulder) | In `models/polar-bear/`, like the five above, textured. `muzzle: true` in `rigged.js` (the resource checks expect a dark nose and allow face lines out to 0.7); his face rig reaches the muzzle with `depth` 0.75 in his marks (how far behind the nose tip the face goes; 0.32 for the others): he talks in the talking frame and the tour (Phex: "and why is the bear silent? 😅 got no deep bearish voice"). |
+| Delinda | Delinda Sheridan, Phex: "she is a princess and psionic. rebelic daughter of the leader of an elite human faction". Made with Tripo from a picture Phex sent (a friend's character), its mouth redone on the Tripo website to part the lips | In `models/delinda/`, like the five above, textured; face lines measured, `jawWidth` 0.26 for the loose strands beside her face. Her voice is described in `src/chars/voice.js`; its files come from the voices render. |
 | Warrior | Made with Tripo from Phex's picture (blond warrior, cape, cross, gun) | Models only, not baked yet: in `models/warrior/`: `warrior.glb` (clean low poly, about 10 000 quads, rigged, 78 bones), `warrior-low.glb` (the same without the rig), `warrior-high.glb` (high poly, about 1 million faces). |
 | Mechanic | Made with Tripo from Phex's picture (a hangar mechanic, stood up in an A-pose with Tripo's image generation, then the warrior's recipe) | Models: `mechanic.glb` (clean low poly, rigged), `mechanic-low.glb`, `mechanic-high.glb` (about 1 million faces); views and face lines in `models/mechanic/views/`. On the rigged characters page. |
 | Captain, Raider, Punk man, Punk woman, Femme fatale | Made with Tripo from Phex's pictures with the face rules (step 0 below: A-pose, neutral face, lips slightly parted, a dot-ring badge of our own) | In `models/<id>/` (`captain`, `raider`, `punk-man`, `punk-woman`, `femme-fatale`): `<id>-high.glb` (about 1 million faces), `<id>-low.glb`, `<id>.glb` (rigged), `<id>-tex.glb` (Tripo's texture from the four views at 4K, shrunk like the mechanic's); views and face lines in `views/`. On the rigged characters page and the talking frame, textured. Face lines measured on a front render of each head with a grid in world units round the nose (nose = the nostrils' height, as on the mechanic); `marks` in `face.json` and `texFace` in `rigged.js` carry the chin and, where needed, `chinFade` 0 (the jaw ends at the chin) and `jawWidth` (the raider: her loose strands beside the face stay still). |
@@ -189,8 +190,8 @@ into the app yet.
 
 `games/rigged.html` (a card on the start page, "Rigged characters"): the
 warrior and the green-haired man live in dots, Phex: "i assumed an engine
-sample showing the character". Pills for who and for the move (Idle, Look
-around, Swing), drag to turn, the wheel zooms. It builds the dots in the
+sample showing the character". A row of keys for who, tabs for the move (Idle, Look
+around, Swing), keys for the look, the tour and the sound, laid out as the viewer page of [ui-patterns.md](ui-patterns.md); drag to turn, the wheel zooms. It builds the dots in the
 browser when it opens: the high poly's dots coloured from the four views,
 highlight lines from the clean mesh, the face lines, all tied to the rigged
 model; then every frame poses the skeleton, moves the dots on the CPU
@@ -204,12 +205,12 @@ finishes". A load that fails says so in coral, with the reason. The face
 lines are laid by rays against only the triangles round the face (the
 warrior's 1M-face sculpt took 13 s for them before; the whole warrior now
 builds in about 3 s headless on Phex's PC). Choices made
-while building: about 30 000 dots for him, 26 000 for the mechanic and 70 000 for the warrior; dark suits get a small lift so they still read as dots; the character pills stay one row and scroll sideways
+while building: about 30 000 dots for him, 26 000 for the mechanic and 70 000 for the warrior; dark suits get a small lift so they still read as dots; the character keys stay one row and scroll sideways
 (`?n=` changes the density), the warrior's gold made richer, hair as strands
 on the whole head outside the face.
 
 **Play all** (Phex: "can we make a characer playthrough. one after the other
-in look around mode?"): a pill at the bottom, or `?tour=1`. Each character in
+in look around mode?"): a key at the bottom, or `?tour=1`. Each character in
 the list's order looks around for 9 seconds after it has loaded (`?tourSecs=`;
 the time is a choice made while building), its name big in Bungee over it,
 then the next, round and round. Tapping Play all again, a move or a name stops it.
@@ -220,7 +221,7 @@ words under its name, the mouth opening with the voice's loudness
 (src/chars/talk.js; the same face rig as the talking frame), a small nod. It
 stays until the line is said (at least the 9 seconds). Without a voice file
 or with `?voice=0` the mouth follows the words as they type. Sound is on from the start (Phex: "audio
-should be by default active. and add a button to turn it off"): a Sound pill
+should be by default active. and add a button to turn it off"): a Sound key
 turns it off and on (`?voice=0` starts it off). A browser lets sound begin only
 after a touch, so a tour opened by a link shows "Tap for sound"; the first tap
 anywhere says the current line again, aloud.
@@ -252,6 +253,52 @@ three.js on its own canvas); the Textured pill switches to the dots and back,
   the texture 4K as JPEG, the mesh simplified to about 340 000 triangles and
   compressed (`<name>-tex.glb`, 5.5 and 4.2 MB). No face lines in the textured
   look (the texture has the face), the highlights only below the head.
+
+### Shared moves
+
+Phex: "how hard would it be making some universal applyable moves and make some characters
+fight each other?" A move is made once and plays on every rigged character. `src/chars/moves/`:
+
+| File | What |
+| --- | --- |
+| `clips.js` | the moves (made, never edited): idle, walk, guard, jab, cross, hook, kick, block, hitHead, hitBody, fly, fall, getUp |
+| `bake.mjs` | makes `clips.js` from free motion clips (sources at its top; credits in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)) |
+| `bones.js` | the 22 bones a move turns, the same names in every model |
+| `play.js` | `createTrack` (moves one after the other, blended), `createActor` (puts a pose on one character), `SHOWS` (the keys of the page) |
+
+- A clip keeps how far each bone is turned from one common pose (arms straight out to the
+  sides), and the hips in leg lengths. `createActor` measures how a character's own rest pose
+  differs from that, so a wide body and a slim one do the same move at their own size.
+- The feet stand on the ground (the lower foot sets the height), a fallen body is lifted until
+  it lies on the ground, the fingers curl to a fist, and a hand or a foot can be brought to a
+  point (`reach`; the elbow or knee follows).
+- On the rigged characters page the keys Walk, Punch, Kick, Block, Get hit and Fall play them
+  (`?move=punch`), between Idle, Look around and Swing.
+- `stiff: true` in `rigged.js` keeps a character out of them. That is the warrior: Phex, "Ivan
+  has the arm problem". His keys are greyed.
+- `tidySkin` (`src/chars/skin.js`) mends the automatic skinning first: a pouch at the hip that
+  hung on the hand, and points tied to the skeleton's root, take the bones of the nearest other
+  point. Without it a punch pulled a long shred out of the hip.
+- A new move: a line in `bake.mjs`, bake, and an entry in `SHOWS` if it gets a key.
+
+### A staged fight
+
+`games/fight.html` (a card on the start page): two characters walk up, say a line each and fight
+for about half a minute, then it can play again. It is staged, not played: the timeline is
+`src/story/fight.js` (`makeFight(a, b)`), the ground, sparks, dust and shadows
+`src/story/arena.js`, the sound of the blows `src/story/thuds.js` (made on the spot, no files).
+
+- Any two textured characters that are not `stiff` can be picked, left and right
+  (`?a=punk-man&b=polar-bear`). Each blow is measured on the two bodies: the attacker steps in by
+  just what the fist or the boot needs to land, further when a tall one hits a short one.
+- Faces follow (moods, pain at a hit), lines are ones that have a voice already, health is a row
+  of 12 dots each. Slow plays it at about a third, Highlights and Sound switch those, a tap on Again
+  starts over. `?slow=1`, `?voice=0`, `?t=<seconds>&hold=1` (a still).
+- Choices made while building, for Phex to confirm: Spike against Bärchen as the pair (Phex:
+  "maybe use someone else than Ivan"), the left one is floored, gets up and wins with a kick; how
+  tall each one stands (`SIZES`), the order of the blows, the lines, the slow last blow.
+- Left out: a playable fighting game, cries of pain, Bärchen's third arm moving by itself.
+- Tests: `tests/test-moves.html` (every move on every character, every pair's blows, the page).
 
 ### The talking frame (faces that talk)
 
@@ -306,7 +353,7 @@ for moving parts?", the faces move with the dot face engine's own face rig
 
 The talking frame has **Textured** (the textured model, where there is one), **Highlights** (in Textured: its glowing highlight dots on or off; Phex: "just the highlight ones", never the full dot field over the texture; they sit on the body's sharp edges, none on the head; the textured look is drawn through a real camera, as in the scene, since the dots size themselves by their depth from it: through the bare view matrix they swelled into a white wash behind the model),
 **Close** (the face up close), the mood pills (tap a lit one again for each
-line's own mood) and the line being said under the frame. **Moving parts**
+line's own mood) and the line being said under the frame. **Parts**
 shows the jaw in coral, the shapes in amber, the head in sky. `?mood=`,
 `?close=1`, `?view=textured`.
 

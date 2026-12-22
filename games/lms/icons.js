@@ -1,4 +1,4 @@
-// Last Man Standing: every icon of the game, made of dots, in one list
+// Every dot icon in one list: Last Man Standing's, and the start page's and viewers' (group Pages)
 // (docs/icons.md; Phex: "some icons are seriously colorless and simple. we need
 // a global list of all", "game only. but it needs also icons in texts, tabs, ...
 // to be consistant"). Look "Constellation", which Phex picked from the mock canvas.
@@ -189,6 +189,36 @@ export const SHAPES = {
   merc: I('You', 'Mercs', 'your rented crews (docs/lms/mercs.md): the merc disc, the Mercs page', [['team', (d) => d.c(50, 50, 22)], ['steel', (d) => d.o(50, 50, 40, 6)], ['amber', (d) => { for (let k = 0; k < 6; k++) { const a = k / 6 * TAU - TAU / 4; d.c(50 + Math.cos(a) * 40, 50 + Math.sin(a) * 40, 7); } }]]),
   'merc-dock': I('You', 'Merc dock', 'the dock in your Aerie (docs/lms/mercs.md): the Dock tab of the Mercs page', [['steel', (d) => { d.l([[10, 62], [90, 62]], 7); for (const x of [26, 50, 74]) d.l([[x, 62], [x, 40]], 4); }], ['sky', (d) => { for (const x of [26, 50, 74]) d.c(x, 32, 10); }], ['amber', (d) => { for (const x of [26, 50, 74]) d.c(x, 82, 5); }]]),
   bug: I('You', 'Report a bug', 'a tester\'s report', [['coral', (d) => { d.g.beginPath(); d.g.ellipse(50, 58, 24, 32, 0, 0, TAU); d.g.fill(); }], ['ink', (d) => { d.l([[12, 40], [30, 48]], 6); d.l([[88, 40], [70, 48]], 6); d.l([[10, 66], [28, 64]], 6); d.l([[90, 66], [72, 64]], 6); d.l([[16, 92], [32, 80]], 6); d.l([[84, 92], [68, 80]], 6); d.l([[50, 34], [50, 88]], 4); }], ['amber', (d) => { d.c(50, 22, 12); d.l([[42, 14], [34, 4]], 5); d.l([[58, 14], [66, 4]], 5); }]]),
+  // ---- the start page and the viewer pages (index.html, games/ships.html ...; Phex: "use icons for the more modern ones") ----
+  models: I('Pages', 'Resources', 'the Resources tab: ships, characters, scenes', [['sky', (d) => d.p([[50, 8], [88, 28], [50, 48], [12, 28]])], ['dot', (d) => d.p([[12, 34], [46, 53], [46, 94], [12, 74]])], ['lilac', (d) => d.p([[88, 34], [54, 53], [54, 94], [88, 74]])]]),
+  news: I('Pages', 'News', 'the News tab', [['steel', (d) => d.rr(12, 14, 76, 74, 8)], ['amber', (d) => d.r(22, 26, 26, 26)], ['ink', (d) => { d.l([[58, 30], [78, 30]], 6); d.l([[58, 46], [78, 46]], 6); d.l([[24, 64], [78, 64]], 6); d.l([[24, 77], [64, 77]], 6); }]]),
+  games: I('Pages', 'Games', 'the Games tab', [['peri', (d) => { d.rr(8, 30, 84, 42, 21); d.c(22, 66, 14); d.c(78, 66, 14); }], ['ink', (d) => { d.l([[22, 50], [42, 50]], 7); d.l([[32, 40], [32, 60]], 7); }], ['rose', (d) => d.c(66, 56, 6)], ['amber', (d) => d.c(76, 44, 6)]]),
+  film: I('Pages', 'Clips and pictures', 'the Watch tab', [['steel', (d) => d.rr(8, 18, 84, 64, 10)], ['ink', (d) => { for (const x of [20, 40, 60, 80]) { d.r(x - 5, 23, 9, 8); d.r(x - 5, 69, 9, 8); } }], ['coral', (d) => d.p([[40, 36], [66, 50], [40, 64]])]]),
+  face: I('Pages', 'The face', 'the Face tab', [['soft', (d) => d.e(50, 50, 32, 42, 0, 7)], ['sky', (d) => { d.c(37, 44, 6); d.c(63, 44, 6); }], ['rose', (d) => d.a(50, 58, 14, 0.4, Math.PI - 0.4, 6)]]),
+  tests: I('Pages', 'Tests', 'the Tests tab', [['steel', (d) => d.l([[38, 10], [38, 38], [14, 84], [86, 84], [62, 38], [62, 10]], 7)], ['mint', (d) => d.p([[34, 56], [66, 56], [78, 79], [22, 79]])], ['ink', (d) => d.l([[30, 10], [70, 10]], 7)]]),
+  core: I('Pages', 'Core', 'the Core tests', [['steel', (d) => { for (const q of [30, 50, 70]) { d.l([[q, 6], [q, 94]], 5); d.l([[6, q], [94, q]], 5); } }], ['dot', (d) => d.rr(20, 20, 60, 60, 8)], ['amber', (d) => d.r(38, 38, 24, 24)]]),
+  die: I('Pages', 'Dice', 'the dice fleet, dice games', [['ink', (d) => d.rr(14, 14, 72, 72, 14)], ['rose', (d) => { d.c(32, 32, 8); d.c(68, 68, 8); }], ['dot', (d) => d.c(50, 50, 8)]]),
+  phone: I('Pages', 'Android app', 'an app to download', [['steel', (d) => d.rr(26, 6, 48, 88, 10)], ['dot', (d) => d.r(33, 18, 34, 56)], ['ink', (d) => d.c(50, 84, 5)]]),
+  glow: I('Pages', 'Highlights', 'the glowing highlights on or off', [['mint', (d) => d.star(46, 54, 40, 13, 4)], ['amber', (d) => d.star(78, 22, 18, 6, 4)]]),
+  turn: I('Pages', 'Turn', 'it turns by itself', [['steel', (d) => d.r(44, 22, 12, 44)], ['sky', (d) => d.a(50, 58, 36, -0.5, Math.PI + 0.2, 8)], ['amber', (d) => d.arrow(82, 38, -1.9, 16)]]),
+  tour: I('Pages', 'Play all', 'one after the other', [['dot', (d) => d.p([[10, 16], [54, 50], [10, 84]])], ['amber', (d) => d.p([[52, 16], [92, 50], [52, 84]])]]),
+  sound: I('Pages', 'Sound', 'voices on or off', [['soft', (d) => d.p([[8, 36], [26, 36], [48, 14], [48, 86], [26, 64], [8, 64]])], ['mint', (d) => d.a(48, 50, 20, -0.9, 0.9, 7)], ['sky', (d) => d.a(48, 50, 38, -0.9, 0.9, 7)]]),
+  mic: I('Pages', 'Your voice', 'the microphone', [['rose', (d) => d.rr(36, 8, 28, 50, 14)], ['steel', (d) => { d.a(50, 46, 28, 0.1, Math.PI - 0.1, 7); d.l([[50, 74], [50, 90]], 7); d.l([[32, 91], [68, 91]], 7); }]]),
+  textured: I('Pages', 'Textured', 'the model with its texture', [['coral', (d) => d.c(50, 50, 40)], ['amber', (d) => d.e(42, 40, 20, 14, -0.6, 8)], ['ink', (d) => d.c(36, 32, 6)]]),
+  asdots: I('Pages', 'Dots', 'drawn in dots', [['dot', (d) => { for (const x of [18, 50, 82]) for (const y of [18, 50, 82]) if ((x + y) % 64 === 36) d.c(x, y, 10); }], ['sky', (d) => { for (const x of [18, 50, 82]) for (const y of [18, 50, 82]) if ((x + y) % 64 !== 36) d.c(x, y, 9); }]]),
+  mesh: I('Pages', 'Model', 'the plain model', [['steel', (d) => { d.l([[50, 8], [88, 34], [74, 88], [26, 88], [12, 34], [50, 8]], 6); d.l([[50, 8], [50, 54]], 5); d.l([[12, 34], [50, 54], [88, 34]], 5); d.l([[26, 88], [50, 54], [74, 88]], 5); }], ['peri', (d) => d.c(50, 54, 9)]]),
+  closeup: I('Pages', 'Close', 'the face up close', [['soft', (d) => { d.l([[10, 30], [10, 10], [30, 10]], 7); d.l([[70, 10], [90, 10], [90, 30]], 7); d.l([[90, 70], [90, 90], [70, 90]], 7); d.l([[30, 90], [10, 90], [10, 70]], 7); }], ['amber', (d) => d.e(50, 50, 18, 24, 0, 7)]]),
+  parts: I('Pages', 'Moving parts', 'what moves, in colours', [['sky', (d) => d.a(50, 44, 34, Math.PI, TAU, 10)], ['amber', (d) => d.l([[32, 52], [68, 52]], 9)], ['coral', (d) => d.a(50, 54, 32, 0.35, Math.PI - 0.35, 10)]]),
+  idle: I('Pages', 'Idle', 'standing', [['sky', (d) => d.c(50, 18, 12)], ['dot', (d) => { d.rr(34, 34, 32, 34, 8); d.r(36, 66, 11, 28); d.r(53, 66, 11, 28); }]]),
+  look: I('Pages', 'Look around', 'looking around', [['ink', (d) => d.e(50, 50, 42, 24, 0, 7)], ['sky', (d) => d.c(50, 50, 15)], ['dot', (d) => d.c(50, 50, 6)]]),
+  swing: I('Pages', 'Swing', 'a swing of the weapon', [['steel', (d) => d.l([[34, 66], [88, 12]], 11)], ['amber', (d) => { d.l([[22, 54], [46, 78]], 8); d.l([[30, 70], [12, 88]], 9); }]]),
+  walk: I('Pages', 'Walk', 'walking', [['sky', (d) => d.c(54, 14, 11)], ['dot', (d) => { d.l([[52, 32], [48, 58]], 15); d.l([[48, 60], [68, 74], [66, 94]], 10); d.l([[48, 60], [36, 76], [18, 88]], 10); }], ['soft', (d) => d.l([[54, 36], [74, 50]], 8)]]),
+  punch: I('Pages', 'Punch', 'a punch', [['amber', (d) => d.rr(44, 30, 38, 40, 12)], ['dot', (d) => d.rr(6, 38, 36, 24, 6)], ['coral', (d) => { d.l([[90, 22], [97, 14]], 6); d.l([[92, 50], [99, 50]], 6); d.l([[90, 78], [97, 86]], 6); }]]),
+  kick: I('Pages', 'Kick', 'a kick', [['dot', (d) => { d.l([[34, 34], [40, 58], [36, 94]], 11); d.l([[40, 58], [82, 32]], 11); }], ['sky', (d) => d.c(28, 16, 11)], ['amber', (d) => d.l([[82, 34], [90, 16]], 10)]]),
+  block: I('Pages', 'Block', 'a block', [['dot', (d) => { d.l([[34, 92], [30, 56], [42, 20]], 13); d.l([[68, 92], [70, 56], [58, 20]], 13); }], ['sky', (d) => { d.c(42, 18, 10); d.c(58, 18, 10); }]]),
+  gethit: I('Pages', 'Get hit', 'taking a blow', [['sky', (d) => d.c(40, 48, 26)], ['coral', (d) => d.star(76, 34, 22, 9, 6)]]),
+  fall: I('Pages', 'Fall', 'falling down', [['dot', (d) => { d.rr(32, 66, 52, 16, 7); }], ['sky', (d) => d.c(18, 72, 11)], ['amber', (d) => { d.a(50, 62, 40, -2.4, -0.9, 7); d.arrow(26, 34, 2.4, 12); }]]),
+  mood: I('Pages', 'Mood', 'the mood', [['amber', (d) => d.o(50, 50, 40, 7)], ['ink', (d) => { d.c(36, 42, 6); d.c(64, 42, 6); }], ['rose', (d) => d.a(50, 54, 18, 0.3, Math.PI - 0.3, 7)]]),
 };
 
 // ---------- a part read back as dots ----------

@@ -7,51 +7,41 @@
 <script src="../test-errors.js"></script>
 <script src="../src/promo/clock.js"></script>
 <link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="../ui/viewer.css">
 <style>
 /* Ships: a textured model drawn as it is, with only Pointella's glowing dot highlights on top. */
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text, Fredoka, system-ui, sans-serif); }
 #sky { position: fixed; inset: 0; background: radial-gradient(120% 80% at 50% 35%, rgba(60,110,230,.2), transparent 60%), radial-gradient(90% 60% at 50% 110%, rgba(40,200,170,.14), transparent 70%), #04050b; }
-canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
-#fleet { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: safe center; gap: 8px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; z-index: 2; }
-#fleet button { white-space: nowrap; flex: none; }
-#credit { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: 0; right: 0; margin: 0; text-align: center; font-size: 13px; opacity: .6; z-index: 2; }
-#teams { position: fixed; left: 0; right: 0; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 58px); display: flex; justify-content: center; gap: 6px; z-index: 2; }
-#teams button { padding-left: 10px; padding-right: 12px; }
-#teams i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
-#hp { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 80px); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 2; pointer-events: none; }
-#hp[hidden] { display: none; }
+#hp { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 #hp .who { font-family: var(--font-display, Bungee, sans-serif); font-size: 12px; letter-spacing: .08em; text-align: center; }
 /* the boss bar of the battle mock: a row of dots, lit by health */
 #hp .bar { display: flex; gap: 3px; justify-content: center; }
 #hp .bar i { width: 6px; height: 6px; border-radius: 50%; background: var(--night-600); }
-#bar { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 8px; z-index: 2; }
-#bar button { white-space: nowrap; }
-#name { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 78px); left: 0; right: 0; margin: 0; text-align: center; font: 400 30px/1.1 var(--font-display); color: var(--dot-soft); text-shadow: var(--glow-dot); z-index: 2; pointer-events: none; }
+#name { margin: 0; font: 400 clamp(20px, 7vmin, 30px)/1.1 var(--font-display); color: var(--dot-soft); text-shadow: var(--glow-dot); }
 #name small { display: block; font: 500 15px/1.4 var(--font-text, Fredoka, sans-serif); letter-spacing: .06em; opacity: .75; text-shadow: none; }
-#name[hidden] { display: none; }
-#load { position: fixed; top: 42%; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; z-index: 2; pointer-events: none; }
-#load[hidden] { display: none; }
-#steps { display: flex; gap: 8px; }
-#steps i { width: 10px; height: 10px; border-radius: 50%; background: var(--night-600); transition: background .2s, box-shadow .2s; }
-#steps i.on { background: var(--dot); box-shadow: var(--glow-dot); }
-#msg { text-align: center; opacity: .8; padding: 0 16px; }
-#msg.bad { color: var(--mood-coral); opacity: 1; }
 </style>
 </head>
 <body>
 <div id="sky"></div>
-<canvas id="gl"></canvas>
-<div id="load"><div id="steps"></div><div id="msg">Loading…</div></div>
-<div id="fleet"></div>
-<p id="credit">Made from Phex's pictures with Tripo · drag to turn</p>
-<p id="name" hidden></p>
-<div id="hp" hidden></div>
-<div id="teams"></div>
-<div id="bar">
-  <button id="lights" class="pt-btn primary" aria-pressed="true">Highlights</button>
-  <button id="spin" class="pt-btn primary" aria-pressed="true">Turn</button>
-  <button id="fight" class="pt-btn" aria-pressed="false">Battle</button>
-  <button id="tour" class="pt-btn" aria-pressed="false">Play all</button>
+<div class="vw">
+  <div class="vw-top">
+    <div id="sets" class="pt-tabs" role="tablist" aria-label="Fleet"></div>
+    <div id="fleet" class="vw-pick"></div>
+    <p id="credit" class="vw-credit">Made from Phex's pictures with Tripo · drag to turn</p>
+  </div>
+  <div class="vw-stage" id="stage">
+    <canvas id="gl"></canvas>
+    <div class="vw-over"><p id="name" hidden></p><div id="hp" hidden></div></div>
+    <div id="load" class="vw-load"><div id="steps" class="vw-steps"></div><div id="msg" class="vw-msg">Loading…</div></div>
+  </div>
+  <div class="vw-dock">
+    <div id="teams" class="vw-dots"></div>
+    <div id="bar" class="vw-keys">
+      <button id="lights" class="pt-key on" data-ic="glow" aria-pressed="true"><span>Highlights</span></button>
+      <button id="spin" class="pt-key on" data-ic="turn" aria-pressed="true"><span>Turn</span></button>
+      <button id="fight" class="pt-key" data-ic="attack" aria-pressed="false"><span>Battle</span></button>
+      <button id="tour" class="pt-key" data-ic="tour" aria-pressed="false"><span>Play all</span></button>
+    </div>
+  </div>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
@@ -63,11 +53,15 @@ import * as THREE from 'three';
 import { SHIPS, SHIP_TEAMS } from '../src/ships/ships.js';
 import { dotsMaterial, loadShip, teamShip } from '../src/ships/load-ship.js';
 import { createBattle } from '../src/ships/battle.js';
+import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
 
 const LEN = 10; // a ship is scaled to this length (world units)
 const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
 const state = window.__ships = { team: SHIP_TEAMS.some((t) => t.id === q.get('team')) ? q.get('team') : SHIP_TEAMS[0].id, teamRGB: null, ship: null, lines: 0, textured: false, frames: 0, yaw: 0.6, steps: [], error: null, spin: true, highlights: true, battle: null, tour: false, tourShown: 0, loading: false, shownAt: 0 };
 const SET_NAMES = { terran: 'Terran fleet', alien: 'Alien fleet', dice: 'Dice fleet' };
+// The fleets as tabs, each with its icon (docs/icons.md); a ship's key shows its weapon's.
+const SETS = [['terran', 'Terran', 'ships'], ['alien', 'Alien', 'monster'], ['dice', 'Dice', 'die']];
+const WEAPON_ICON = { darts: 'dart', lance: 'lance', ward: 'ward' };
 const TOUR_SECS = +(q.get('tourSecs') || 8); // how long each ship turns in Play all (a choice)
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -106,23 +100,28 @@ function makeShip(a, team) {
 }
 
 let cur = null, foe = null, battle = null;
+let asked = 0; // the newest ship asked for: a slower one before it never shows
 async function show(id) {
-  const S = SHIPS[id];
+  const S = SHIPS[id], mine = ++asked;
+  state.wanted = id;
+  setFleet(S.set); // its tab, its key lit at once
+  for (const btn of $('fleet').children) lit(btn, btn.dataset.ship === id);
+  toKey($('fleet').querySelector('.on'));
   state.loading = true; $('load').hidden = false; $('msg').classList.remove('bad');
   Object.assign(state, { ship: null, steps: [], error: null });
   stopBattle();
   if (cur) { scene.remove(cur.root); cur = null; }
   try {
     const a = await assetOf(id);
+    if (mine !== asked) return;
     cur = makeShip(a, TEAM); if (state.tour) cur.root.visible = false; // in the tour it shows only once it is placed off to the side (it once flashed in the middle)
     await step(1, 'Ready');
     Object.assign(state, { ship: id, lines: a.pos.length / 3, textured: a.textured });
-    for (const btn of $('fleet').children) btn.classList.toggle('primary', btn.dataset.ship === id);
-    $('fleet').querySelector('.primary')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); // the row scrolls sideways when the fleet is wider than the screen
     $('name').innerHTML = `${S.title}<small>${SET_NAMES[S.set] ?? ''}</small>`; $('name').hidden = !state.tour;
     $('load').hidden = true; state.loading = false; state.shownAt = performance.now(); state.tourPhase = state.tour ? 'in' : null;
     if (state.fighting) startBattle();
   } catch (e) {
+    if (mine !== asked) return;
     state.error = String(e?.message ?? e);
     $('msg').textContent = `Could not load the ${S.title}: ${state.error}. Tap its name to try again.`; $('msg').classList.add('bad');
     state.loading = false;
@@ -161,18 +160,31 @@ function stopBattle() {
   $('hp').hidden = true; state.battle = null;
 }
 
-for (const [id, S] of Object.entries(SHIPS)) { const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.ship = id; b.textContent = S.title; b.onclick = () => { setTour(false); show(id); }; $('fleet').append(b); }
+// A tab opens its fleet, with its first ship when the one on show is of another.
+function setFleet(set) {
+  for (const b of $('sets').children) lit(b, b.dataset.set === set);
+  for (const b of $('fleet').children) b.hidden = SHIPS[b.dataset.ship].set !== set;
+}
+for (const [set, word, icon] of SETS) {
+  $('sets').append(viewKey(word, icon, { tab: true, data: { set }, onclick: () => {
+    if (SHIPS[state.wanted]?.set === set) return;
+    setTour(false); show(Object.keys(SHIPS).find((id) => SHIPS[id].set === set));
+  } }));
+}
+for (const [id, S] of Object.entries(SHIPS)) $('fleet').append(viewKey(S.title, WEAPON_ICON[S.weapon], { data: { ship: id }, onclick: () => { setTour(false); show(id); } }));
+const toKey = pickRow($('fleet'));
 function setTeam(id) {
   const T = SHIP_TEAMS.find((t) => t.id === id);
   state.team = id; TEAM.value.set(T.color).convertSRGBToLinear(); state.teamRGB = TEAM.value.toArray();
-  for (const b of $('teams').children) b.classList.toggle('primary', b.dataset.team === id);
+  for (const b of $('teams').children) lit(b, b.dataset.team === id);
 }
 for (const T of SHIP_TEAMS) {
-  const b = document.createElement('button'); b.className = 'pt-btn'; b.dataset.team = T.id;
-  b.innerHTML = `<i style="background:${T.color};box-shadow:0 0 8px ${T.color}"></i>${T.name}`; b.onclick = () => setTeam(T.id); $('teams').append(b);
+  const b = viewKey(T.name, null, { data: { team: T.id }, onclick: () => setTeam(T.id) }), i = document.createElement('i');
+  i.style.color = T.color; b.prepend(i); $('teams').append(b);
 }
 setTeam(state.team);
-const toggle = (btn, k, after) => { btn.onclick = () => { state[k] = !state[k]; btn.classList.toggle('primary', state[k]); btn.setAttribute('aria-pressed', state[k]); after?.(); }; };
+dressKeys(document);
+const toggle = (btn, k, after) => { btn.onclick = () => { state[k] = !state[k]; lit(btn, state[k]); after?.(); }; };
 toggle($('lights'), 'highlights', () => { for (const x of [cur, foe]) if (x) x.dots.visible = state.highlights; });
 state.fighting = false;
 toggle($('fight'), 'fighting', () => (state.fighting ? startBattle() : stopBattle()));
@@ -181,11 +193,11 @@ for (const id of ['lights', 'fight']) $(id).addEventListener('click', () => setT
 // Play all: each ship in turn, turning, its name and look over it, then the next; any other tap stops it.
 function setTour(on) {
   if (state.tour === on) return;
-  state.tour = on; $('tour').classList.toggle('primary', on); $('tour').setAttribute('aria-pressed', on); $('name').hidden = !on || !state.ship;
+  state.tour = on; lit($('tour'), on); $('name').hidden = !on || !state.ship;
   if (!on) { stopFire(); if (cur) cur.root.position.set(0, 0, 0); state.tourPhase = null; }
   if (on) {
-    if (state.fighting) { state.fighting = false; $('fight').classList.remove('primary'); $('fight').setAttribute('aria-pressed', false); stopBattle(); }
-    if (!state.spin) { state.spin = true; $('spin').classList.add('primary'); $('spin').setAttribute('aria-pressed', true); }
+    if (state.fighting) { state.fighting = false; lit($('fight'), false); stopBattle(); }
+    if (!state.spin) { state.spin = true; lit($('spin'), true); }
     state.shownAt = performance.now();
   }
 }
@@ -223,8 +235,12 @@ canvas.addEventListener('pointermove', (e) => { if (!drag) return; state.yaw -= 
 canvas.addEventListener('pointerup', () => { drag = null; });
 canvas.addEventListener('wheel', (e) => { dist = Math.max(0.4, Math.min(3, dist * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
 
-function size() { const dpr = Math.min(devicePixelRatio || 1, 2); renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); DOTS.uniforms.uScale.value = innerHeight * dpr; battle?.setScale(innerHeight * dpr); }
-addEventListener('resize', size); size();
+onStage($('stage'), (w, h) => {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  DOTS.uniforms.uScale.value = h * dpr; battle?.setScale(h * dpr);
+});
 (function frame(now) {
   requestAnimationFrame(frame);
   if (state.tour && cur && !state.loading) tourStep(now);

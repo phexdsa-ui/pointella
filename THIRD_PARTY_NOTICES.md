@@ -25,7 +25,6 @@ ahead of time; the files are its output. Nothing of the model is in the repo or 
 | What | Version | From | License |
 | --- | --- | --- | --- |
 | Qwen3-TTS, by the Qwen team, Alibaba Cloud (`qwen-tts`; Qwen3-TTS-12Hz-1.7B-VoiceDesign and -Base) | 0.1.1 | pypi.org, huggingface.co/Qwen | Apache-2.0 |
-| Kokoro-82M, by hexgrad (model and voices) | v1.0 | huggingface.co/hexgrad/Kokoro-82M (ONNX: github.com/thewh1teagle/kokoro-onnx) | Apache-2.0 |
 | wav2vec2-lv-60-espeak-cv-ft, by Facebook AI (used while baking only: finds the sounds in the voice files, none of it is shipped) | ae45363 | huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft | Apache-2.0 |
 
 ## 3D models
@@ -40,6 +39,19 @@ models: turned into dots, with lines and a rig added. The baked dots
 | Male Sitting Pose (`src/chars/cast/models/hero.glb`) | Imagigoo | https://sketchfab.com/3d-models/male-sitting-pose-ca26a65ccbef41b2acf15258099ca859 | CC BY 4.0 |
 
 CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+## Motion
+
+The shared moves (`src/chars/moves/clips.js`, docs/characters.md) are made from these motion
+clips, turned into another form.
+
+| What | Author | From | License |
+| --- | --- | --- | --- |
+| KinemIQ free game animations; motion from the Universal Animation Library (all moves but the two below) | KinemIQ, Quaternius | https://huggingface.co/datasets/Kinemiq/free-game-animations | CC0 1.0 |
+| CMU Graphics Lab Motion Capture Database, clips 135_07 (kick) and 13_17 (block) | Carnegie Mellon University | http://mocap.cs.cmu.edu, as GLB from https://huggingface.co/datasets/codepawl/cmu-mocap-glb | free to copy, modify and redistribute (https://mocap.cs.cmu.edu/faqs.php) |
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with
+funding from NSF EIA-0196217.
 
 ## In the Android app (APK)
 

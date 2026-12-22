@@ -274,6 +274,18 @@ try {
     await until(() => L.galView.isOpen && L.g, 6000);
     const aerie = L.galaxy.aeries[0];
     check('at home: no station, the Mercs page has no Dock tab', !L.g.station && (L.mercToggle(true), await wait(60), !shown(d.querySelector('#mercs .mc-tabs'))));
+    { const go = d.querySelector('#mercs .mc-go'), q = (s) => d.querySelector(s);
+      const full = (sel, inner) => { const r = q(inner).getBoundingClientRect(), f = $('cam-me').getBoundingClientRect(), hit = d.elementFromPoint(f.left + f.width / 2, f.top + f.height / 2);
+    return r.left <= 12 && r.top <= 12 && r.right >= w.innerWidth - 12 && r.bottom >= w.innerHeight - 12 && !!hit?.closest(sel); };
+      check('the Mercs page is full screen, over the HUD (Phex: "such menus please full screen")', full('#mercs', '#mercs .mc-in'));
+      check('…its title: the merc disc\'s icon and "Mercs"', q('#mercs .mc-top > .ti')?.dataset.icon === $('meMerc').dataset.icon && q('#mercs .mc-name').textContent === 'Mercs');
+      check('away from the dock the Mercs page has a hot link to it, with the dock\'s dot icon (Phex: "a hot link to the place")', shown(go) && go.dataset.icon === 'merc-dock');
+      await tap(go);
+      check('…a tap takes you into your Aerie, the page on its Dock tab', await until(() => L.g.dock === 0 && !!L.g.station && L.mercView.isOpen && L.mercView.tab === 'dock', 6000), `${L.g.dock} ${!!L.g.station} ${L.mercView.isOpen} ${L.mercView.tab}`);
+      const st = L.g.station;
+      check('…with the station in view', Math.hypot(L.view.cam.x - st.x, L.view.cam.y - st.y) < 1 && shown(d.querySelector('#mercs .mc-dock')));
+      check('…and at the dock the link goes (the Dock tab is the place)', !shown(go) && shown(d.querySelector('#mercs .mc-tabs')));
+      L.mercToggle(false); await wait(30); }
     L.mercToggle(false);
     if (!L.galView.isOpen) $('cam-galaxy').click();
     L.galView.pick(aerie); await tap($('gk-visit'));

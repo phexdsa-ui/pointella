@@ -4,7 +4,7 @@
 need a global list of all", then "game only. but it needs also icons in
 texts, tabs, ... to be consistant" and "resources got a color + icon. that
 should also match all texts". This page is that list for **the game (Last
-Man Standing) only**: every icon it shows, on controls, tabs and in text, by
+Man Standing)** and, since 2026-12-21, the start page and the viewer pages: every icon it shows, on controls, tabs and in text, by
 key, with its colours and what it is for. Draw from it; don't put an emoji
 or a one-colour glyph anywhere in the game. The floater, dice table and
 mini-games keep their own icons.
@@ -48,7 +48,7 @@ draft in Phex's claude.ai artifacts. Picture:
 
 ## The list
 
-116 icons, game only (the HUD, rings, the galaxy and its board, the 🏗 page,
+139 icons, the game's plus 23 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
 the menu, the guide and the chat). "Was" says what a control showed before: an emoji,
 a plain glyph, grey, or one pale colour. All are a **draft for Phex**;
 nothing in the game uses the new drawings yet.
@@ -236,6 +236,47 @@ nothing in the game uses the new drawings yet.
 | `merc` | Mercs | team, steel, amber | your rented crews: the merc disc, the Mercs page |  |
 | `merc-dock` | Merc dock | steel, sky, amber | the dock in your Aerie: the Dock tab of the Mercs page |  |
 | `bug` | Report a bug | coral, ink, amber | a tester's report |  |
+
+### Pages (the start page and the viewers)
+
+Phex (2026-12-21): "restructure the test views with the new game style for
+tabs and use icons for the more modern ones". So these icons also dress the
+start page's tabs and the viewer pages (ships, characters, talking frame,
+story scene). A choice made while building: they live in the same list, so a
+thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
+`lance`, `ward`, `full` and others from above are used there too.
+
+| Key | Icon | Colours | Used for | Was |
+|---|---|---|---|---|
+| `models` | Resources | sky, dot, lilac | the Resources tab: ships, characters, scenes |  |
+| `news` | News | steel, amber, ink | the News tab |  |
+| `games` | Games | peri, ink, rose, amber | the Games tab |  |
+| `film` | Clips and pictures | steel, ink, coral | the Watch tab |  |
+| `face` | The face | soft, sky, rose | the Face tab |  |
+| `tests` | Tests | steel, mint, ink | the Tests tab |  |
+| `core` | Core | steel, dot, amber | the Core tests |  |
+| `die` | Dice | ink, rose, dot | the dice fleet, dice games |  |
+| `phone` | Android app | steel, dot, ink | an app to download |  |
+| `glow` | Highlights | mint, amber | the glowing highlights on or off |  |
+| `turn` | Turn | steel, sky, amber | it turns by itself |  |
+| `tour` | Play all | dot, amber | one after the other |  |
+| `sound` | Sound | soft, mint, sky | voices on or off |  |
+| `mic` | Your voice | rose, steel | the microphone |  |
+| `textured` | Textured | coral, amber, ink | the model with its texture |  |
+| `asdots` | Dots | dot, sky | drawn in dots |  |
+| `mesh` | Model | steel, peri | the plain model |  |
+| `closeup` | Close | soft, amber | the face up close |  |
+| `parts` | Moving parts | sky, amber, coral | what moves, in colours |  |
+| `idle` | Idle | sky, dot | standing |  |
+| `look` | Look around | ink, sky, dot | looking around |  |
+| `swing` | Swing | steel, amber | a swing of the weapon |  |
+| `walk` | Walk | sky, dot, soft | walking |  |
+| `punch` | Punch | amber, dot, coral | a punch |  |
+| `kick` | Kick | dot, sky, amber | a kick |  |
+| `block` | Block | dot, sky | arms up against a blow |  |
+| `gethit` | Get hit | sky, coral | taking a blow |  |
+| `fall` | Fall | dot, sky, amber | falling over |  |
+| `mood` | Mood | amber, ink, rose | the mood |  |
 
 ## Drafts for Rift Breach (not in the list yet)
 

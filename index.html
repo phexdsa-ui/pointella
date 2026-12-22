@@ -3,147 +3,146 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="test-errors.js"></script>
 <title>Pointella</title>
+<meta name="theme-color" content="#05070f">
 <link rel="stylesheet" href="ui/brand.css">
 <style>
-  /* The brand (docs/brand.md, ui/brand.css): night ground, Fredoka, pills, dots. */
-  :root { color-scheme: dark; --fg: var(--ink); --dim: var(--ink-muted); --line: var(--rim); --accent: var(--dot-soft);
-          --ok: var(--mood-mint); --bad: var(--bad); --info: var(--ink-muted); --nav: 52px; }
-  html { scroll-padding-top: calc(var(--nav) + 8px); }
+  /* The start page (docs/start-page.md) on the brand (docs/brand.md, ui/brand.css). */
+  :root { color-scheme: dark; --fg: var(--ink); --dim: var(--ink-muted); --accent: var(--dot-soft);
+          --ok: var(--mood-mint); --info: var(--ink-muted); --nav: 58px; }
+  html { scroll-padding-top: calc(var(--nav) + 10px); }
   body { margin: 0; background: var(--night-900); color: var(--fg); font: 400 16px/1.4 var(--font-text); }
-  main { max-width: 760px; margin: 0 auto; padding: 8px 14px 60px; }
-  h2 { font: 400 13px/1.2 var(--font-display); letter-spacing: 1px; text-transform: uppercase; margin: 32px 0 6px; color: var(--dot-soft); }
+  main { max-width: 1080px; margin: 0 auto; padding: 0 12px 60px; }
+  main > section { padding-top: 26px; }
+  h2 { display: flex; align-items: center; gap: 8px; font: 400 18px/1.2 var(--font-display); letter-spacing: 1px; margin: 0 0 4px; color: var(--dot-soft); }
+  h2 .ti { width: 28px; height: 28px; margin: 0; flex: none; }
   h3 { font: 600 17px/1.25 var(--font-text); margin: 22px 0 2px; color: var(--fg); }
-  .sub { color: var(--dim); font-size: 13px; margin: 0 0 8px; }
+  .sub { color: var(--dim); font-size: 14px; margin: 0 0 12px; }
   a { color: var(--accent); }
-  /* Buttons are pills (.pt-btn): quiet with a strong rim; .primary is the face's blue. */
-  button { font: 500 15px/1 var(--font-text); min-height: 40px; padding: 0 18px; border-radius: var(--radius-round);
-           border: 1.5px solid var(--rim-strong); background: transparent; color: var(--fg); cursor: pointer; }
-  button.primary { background: var(--dot); border-color: var(--dot); color: var(--on-dot); font-weight: 600; box-shadow: var(--glow-dot); }
-  button:focus-visible, a:focus-visible { outline: 2px dotted var(--dot); outline-offset: 3px; }
-  button:disabled { opacity: 0.5; }
+  a:focus-visible { outline: 2px dotted var(--dot); outline-offset: 3px; }
+  .pt-key { text-decoration: none; box-sizing: border-box; }
+  .pt-key:disabled { opacity: 0.5; }
+  .pt-key.main { color: var(--on-dot); font-weight: 600; }
 
-  /* ---- the menu on top: sticky here, hidden while a page is open ---- */
-  #nav { position: sticky; top: 0; z-index: 30; height: var(--nav); box-sizing: border-box;
-         display: flex; align-items: center; gap: 4px; padding: 0 10px; padding-top: env(safe-area-inset-top);
-         background: rgba(5, 7, 15, 0.88); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-         border-bottom: 0; box-shadow: 0 1px 0 var(--rim); overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
-  #nav::-webkit-scrollbar { display: none; }
-  #nav .brand { display: flex; flex-direction: column; line-height: 1.1; font: 400 17px/1.1 var(--font-display); color: var(--fg);
-                text-decoration: none; margin-right: 8px; }
-  #nav .brand small { font: 400 10px/1.2 var(--font-text); color: var(--dim); letter-spacing: 0; }
-  #nav a.tab { color: var(--dim); text-decoration: none; font: 500 14px/1 var(--font-text); padding: 9px 12px; border-radius: var(--radius-round); }
-  #nav a.tab.here { color: var(--fg); background: var(--night-600); }
-  #nav .page { display: none; align-items: center; gap: 6px; margin-left: auto; }
-  #nav .page b { font-size: 14px; max-width: 32vw; overflow: hidden; text-overflow: ellipsis; }
-  #nav .page a, #nav .page button { font-size: 13px; padding: 0 12px; min-height: 34px; }
-  #nav .page a { color: var(--dim); text-decoration: none; }
+  /* ---- the name and what it is, over a ground of dots ---- */
+  #head { background: radial-gradient(60% 120% at 50% 0, rgba(64, 140, 255, 0.2), transparent 70%),
+            radial-gradient(circle, rgba(64, 140, 255, 0.28) 1.1px, transparent 1.6px) 50% 0 / 14px 14px; }
+  #head > div { max-width: 1080px; margin: 0 auto; box-sizing: border-box; padding: calc(18px + env(safe-area-inset-top)) 14px 16px;
+            background: radial-gradient(60% 90% at 0 50%, var(--night-900) 30%, transparent); }
+  #head .brand { display: inline-block; vertical-align: middle; color: var(--fg); text-decoration: none; font: 400 clamp(28px, 8vw, 44px)/1.05 var(--font-display); }
+  #head .brand small { display: block; margin-top: 4px; font: 400 11px/1.2 var(--font-text); color: var(--dim); }
+  #tagline { margin: 10px 0 0; font-size: 16px; line-height: 1.45; color: var(--dim); max-width: 34em; }
+  #tagline b { font: 400 16px/1 var(--font-display); color: var(--fg); letter-spacing: 0.5px; }
+
+  /* ---- the tabs: sticky, hidden while a page is open ---- */
+  #nav { position: sticky; top: 0; z-index: 30; background: rgba(5, 7, 15, 0.94); padding: 6px 8px 0; padding-top: max(6px, env(safe-area-inset-top)); }
+  #nav .in { max-width: 1080px; margin: 0 auto; display: flex; align-items: center; gap: 10px; }
+  #nav .pt-tabs { flex: 1 1 auto; min-width: 0; }
+  #nav a.pt-tab { text-decoration: none; }
+  @media (max-width: 350px) { #nav .pt-tabs { gap: 2px; } #nav .pt-tabs.stack .pt-tab { font-size: 10px; padding: 0; } }
+  #nav .page { display: none; align-items: center; gap: 8px; min-width: 0; }
+  #nav .page b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* ---- a page open inside the start page, fullscreen ---- */
   #page { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000; z-index: 20; display: none; }
   html.open body { overflow: hidden; }
   html.open #page { display: block; }
-  html.open main { visibility: hidden; }
-  html.open #nav { position: fixed; left: 0; right: 0; transform: translateY(-110%); transition: transform 0.2s; }
+  html.open main, html.open #head { visibility: hidden; }
+  html.open #nav { position: fixed; left: 0; right: 0; padding-bottom: 6px; transform: translateY(-110%); transition: transform 0.2s; }
   html.open.peek #nav { transform: none; }
-  /* With a page open the menu leads with Close and the page's name, so they
-     fit on a phone; the sections follow. */
-  html.open #nav .page { display: flex; order: -1; margin: 0 8px 0 0; }
-  html.open #nav .brand { display: none; }
-  /* The handle that brings the menu back: a slim tab on the left edge, clear
-     of the live menu's switches (top) and tabs (bottom). */
-  #handle { display: none; position: fixed; left: 0; top: 42%; z-index: 25; width: 22px; height: 56px; padding: 0;
+  /* With a page open the bar leads with Close and the page's name; the tabs follow where they fit. */
+  html.open #nav .page { display: flex; }
+  @media (max-width: 899px) { html.open #nav .pt-tabs { display: none; } html.open #nav .page { flex: 1; } html.open #nav .page b { flex: 1; } }
+  /* The handle that brings the bar back: a slim tab on the left edge, at the middle of the page's picture. */
+  #handle { display: none; position: fixed; left: 0; top: 42%; z-index: 25; width: 22px; height: 56px; padding: 0; cursor: pointer;
             border: 1.5px solid var(--rim-strong); border-left: 0; border-radius: 0 var(--radius-round) var(--radius-round) 0;
-            background: rgba(10, 14, 31, 0.8); color: var(--ink); font: 16px/1 var(--font-text); min-height: 0; }
+            background: rgba(10, 14, 31, 0.8); color: var(--ink); font: 16px/1 var(--font-text); }
   html.open #handle { display: block; }
   html.open.peek #handle { display: none; }
 
-  /* ---- what Pointella is, in one line ---- */
-  #tagline { margin: 18px 0 0; font-size: 17px; line-height: 1.45; color: var(--dim); max-width: 36em; }
-  #tagline b { font: 400 17px/1 var(--font-display); color: var(--fg); letter-spacing: 0.5px; }
+  /* ---- tiles (resources, the face) and news cards: a picture, a name, a line ---- */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 158px), 1fr)); gap: 10px; }
+  @media (min-width: 700px) { .tiles { grid-template-columns: repeat(3, 1fr); gap: 14px; } }
+  .card { display: flex; flex-direction: column; border: 1px solid var(--rim); border-radius: var(--radius-md); overflow: hidden;
+          background: var(--night-700); color: var(--fg); text-decoration: none; min-width: 0; }
+  .card > .open { flex: 1; color: inherit; text-decoration: none; }
+  .card > .pt-key { margin: 0 11px 11px; }
+  a.card:hover, a.card:focus-visible, .card:has(> .open:hover), .card:has(> .open:focus-visible) { border-color: var(--dot); box-shadow: var(--glow-dot); }
+  .card img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--night-900); }
+  .card .txt { padding: 9px 11px 11px; display: flex; flex-direction: column; gap: 3px; }
+  .card b { font: 600 16px/1.2 var(--font-text); }
+  .card .about { color: var(--dim); font-size: 13px; line-height: 1.35; }
+  .card time { color: var(--dot-soft); font: 400 11px/1.2 var(--font-display); letter-spacing: 0.5px; }
+  .card .about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+  /* two in a row and one left over: it takes the row */
+  @media (max-width: 479px) { #cards .card:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+  /* the newest news card is the big one */
+  #newsCards .card:first-child { grid-column: 1 / -1; }
+  @media (min-width: 480px) { #newsCards .card:first-child { flex-direction: row; }
+    #newsCards .card:first-child img { width: 50%; aspect-ratio: 16 / 9; } #newsCards .card:first-child .txt { justify-content: center; padding: 14px 18px; flex: 1; min-width: 0; }
+    #newsCards .card:first-child b { font-size: 22px; } #newsCards .card:first-child .about { font-size: 15px; } }
+  #newsCards .card:first-child img { aspect-ratio: 16 / 9; }
+  @media (min-width: 700px) { #newsCards { grid-template-columns: repeat(6, 1fr); } #newsCards .card { grid-column: span 2; } }
 
-  /* ---- featured ---- */
-  #featured { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
-  .feature { display: flex; flex-direction: column; border: 1px solid var(--rim); border-radius: var(--radius-lg); overflow: hidden;
-             background: var(--night-700); color: var(--fg); text-decoration: none; min-height: 150px; }
-  .feature:hover, .feature:focus-visible { border-color: var(--dot); box-shadow: var(--glow-dot); }
-  .feature .pic { height: 150px; background: #000 center / cover no-repeat; position: relative; }
-  .feature .app-ico { position: absolute; left: 10px; bottom: 10px; width: 52px; height: 52px; border-radius: 50%;
-    filter: drop-shadow(0 0 8px rgba(64, 140, 255, 0.55)); }
-  .feature .apk-pic { height: 150px; display: grid; place-items: center; background:
-      radial-gradient(circle at 50% 45%, rgba(64, 140, 255, 0.2) 0 22%, transparent 23%),
-      radial-gradient(rgba(64, 140, 255, 0.4) 1.2px, transparent 1.6px) 0 0 / 12px 12px, var(--night-900); }
-  .feature .apk-pic span { font-size: 54px; filter: drop-shadow(0 0 10px rgba(64, 140, 255, 0.55)); }
-  .feature .body { padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
-  .feature b { font: 600 19px/1.25 var(--font-text); }
-  .feature .about { color: var(--dim); font-size: 13px; }
-  .feature .go { margin-top: auto; padding-top: 8px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .feature .go .btn { background: var(--dot); color: var(--on-dot); font: 600 15px/1 var(--font-text); border-radius: var(--radius-round);
-                      padding: 12px 20px; text-decoration: none; box-shadow: var(--glow-dot); }
-  .feature .go small { color: var(--dim); font-size: 12px; }
-  .feature .go small a { color: var(--dim); }
-  .feature.video { grid-row: span 2; }
-  .feature video { display: block; width: 100%; height: 340px; flex: 1 1 auto; object-fit: contain; background: var(--night-900); }
-  /* A landscape clip (wide: true) takes the whole row, at its own shape. */
-  .feature.video.wide { grid-row: auto; grid-column: 1 / -1; }
-  .feature.video.wide video { height: auto; aspect-ratio: 16 / 9; flex: none; }
-  /* A picture (kind 'image'): shown whole, at its own shape, two rows tall. */
-  .feature.image { grid-row: span 2; }
-  .feature.image img { display: block; width: 100%; height: auto; background: var(--night-900); }
-  .feature-wrap { display: flex; flex-direction: column; gap: 6px; }
-  .feature-wrap > .feature { flex: 1; }
-  .feature-wrap .apps { display: flex; flex-wrap: wrap; gap: 6px; }
-  .feature-wrap .apps a { font: 500 13px/1 var(--font-text); color: var(--fg); text-decoration: none; padding: 8px 12px;
-                          border: 1.5px solid var(--rim-strong); border-radius: var(--radius-round); }
-  .feature-wrap .apps a:hover, .feature-wrap .apps a:focus-visible { border-color: var(--dot); }
-  .kind { font: 400 11px/1.2 var(--font-display); letter-spacing: 1px; text-transform: uppercase; color: var(--dot-soft); }
-
-  /* ---- news ---- */
-  /* The timeline is a column of dots, not a line. */
-  #news { list-style: none; margin: 8px 0 0; padding: 0;
+  /* Older news: a list, its dates joined by a column of dots, not a line. */
+  #news { list-style: none; margin: 14px 0 0 6px; padding: 0;
           background: radial-gradient(circle, var(--rim-strong) 1.3px, transparent 1.8px) 0 0 / 4px 8px repeat-y; }
+  #news[hidden] { display: none; }
   #news li { position: relative; padding: 6px 0 10px 16px; }
   #news li::before { content: ''; position: absolute; left: -4px; top: 11px; width: 12px; height: 12px; border-radius: 50%;
                      background: var(--dot); box-shadow: 0 0 8px rgba(64, 140, 255, 0.6); }
   #news time { color: var(--dim); font-size: 12px; margin-right: 6px; }
   #news .links { font-size: 12px; margin-left: 4px; }
   #news .links a { color: var(--dim); margin-left: 6px; }
-  #news li.old { display: none; }
-  #news.all li.old { display: block; }
-  #moreNews { margin: 4px 0 0 16px; font-size: 13px; min-height: 34px; }
+  #moreNews { margin-top: 12px; }
 
-  /* ---- visual cards ---- */
-  #cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 10px; }
-  .card { display: block; border: 1px solid var(--rim); border-radius: var(--radius-md); overflow: hidden;
-          background: var(--night-700); color: var(--fg); text-decoration: none; }
-  .card:hover, .card:focus-visible { border-color: var(--dot); box-shadow: var(--glow-dot); }
-  .card img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #000; }
-  .card div { padding: 8px 10px 10px; }
-  .card b { display: block; font: 600 15px/1.25 var(--font-text); }
-  .card span { display: block; color: var(--dim); font-size: 12px; margin-top: 2px; }
+  /* ---- games, clips, the floating app: a bigger card with its keys ---- */
+  .features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+  .feature { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--rim); border-radius: var(--radius-lg); overflow: hidden; background: var(--night-700); }
+  .feature .open { display: flex; flex-direction: column; flex: 1; color: var(--fg); text-decoration: none; min-width: 0; }
+  .feature .open:focus-visible { outline-offset: -4px; }
+  .feature:hover, .feature:focus-within { border-color: var(--dot); }
+  .feature .pic { display: block; aspect-ratio: 16 / 9; background: var(--night-900) center / cover no-repeat; position: relative; flex: none; }
+  .feature .body { padding: 11px 14px 4px; display: flex; flex-direction: column; gap: 4px; }
+  .feature .kind { font: 400 11px/1.3 var(--font-display); letter-spacing: 1px; text-transform: uppercase; color: var(--dot-soft); }
+  .feature .name { display: flex; align-items: center; gap: 8px; }
+  .feature .app-ico { width: 40px; height: 40px; border-radius: 50%; flex: none; }
+  .feature b { font: 600 19px/1.25 var(--font-text); min-width: 0; }
+  .feature .about { color: var(--dim); font-size: 14px; }
+  .feature .go { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 14px 14px; align-items: center; }
+  .feature .go small { flex: 1 1 100%; color: var(--dim); font-size: 12px; }
+  .feature video, .feature.image img { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; background: var(--night-900); }
+  .feature.big, .feature.wide { grid-column: 1 / -1; }
+  .feature.wide video { aspect-ratio: 16 / 9; }
+  @media (min-width: 700px) {
+    /* the picture at the left, the words and the keys in a column of their own beside it */
+    .feature.big { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto; }
+    .feature.big .open { display: contents; } .feature.big .open:focus-visible .body { outline: 2px dotted var(--dot); outline-offset: -6px; }
+    .feature.big .pic { grid-area: 1 / 1 / 3 / 2; } .feature.big .body { padding: 18px 20px 4px; justify-content: center; } .feature.big .go { padding: 8px 20px 18px; }
+    #watchCards { grid-template-columns: minmax(0, 300px) minmax(0, 300px) minmax(0, 1fr); } #watchCards .feature.wide { grid-column: auto; }
+  }
+  /* on a phone a card on its own takes the row; the two upright clips stay side by side */
+  @media (max-width: 479px) { #gameCards, #faceCards { grid-template-columns: minmax(0, 1fr); }
+    #watchCards .feature:not(.wide) .about { display: none; } #watchCards .feature:not(.wide) .body { padding: 9px 10px 2px; } #watchCards .feature:not(.wide) .go { padding: 6px 10px 10px; } #watchCards .feature:not(.wide) b { font-size: 16px; } }
+  #faceCards { margin-bottom: 12px; }
 
   /* ---- tests ---- */
   #bar { position: sticky; top: var(--nav); background: rgba(5, 7, 15, 0.94); padding: 8px 0; display: flex; gap: 10px;
-         align-items: center; flex-wrap: wrap; z-index: 1; }
-  #bar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -2px; height: 4px;
-         background: radial-gradient(circle, var(--rim-strong) 1.3px, transparent 1.8px) 0 50% / 8px 4px repeat-x; }
+         align-items: center; flex-wrap: wrap; z-index: 2; }
   #summary { color: var(--dim); font-size: 13px; }
+  .group-panel { background: linear-gradient(var(--night-700), var(--night-900) 220px); padding: 2px 10px 10px; }
+  .group-panel[hidden] { display: none; }
+  .group-panel h3:first-child { margin-top: 12px; }
+  .group-panel .runs { margin: 12px 0 0; }
   #lists ul { list-style: none; margin: 0; padding: 0; }
   #lists li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 12px; margin: 6px 0;
        background: var(--night-700); border-radius: var(--radius-md); }
+  #lists li > div:first-child { min-width: 0; overflow-wrap: anywhere; }
   #lists li a { color: var(--fg); font-weight: 600; text-decoration: none; }
   #lists li a:hover { color: var(--accent); }
   #lists li .file { color: var(--dim); font: 12px monospace; margin-left: 6px; }
   #lists li .about { grid-column: 1; color: var(--dim); font-size: 13px; cursor: pointer;
        display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   #lists li .about.full { display: block; -webkit-line-clamp: unset; line-clamp: none; }
-  /* The fold over the list: a quiet pill with a dot that turns. */
-  #allTests > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; margin: 12px 0 4px;
-       min-height: 40px; padding: 0 18px 0 14px; border: 1.5px solid var(--rim-strong); border-radius: var(--radius-round);
-       font: 500 15px/1 var(--font-text); color: var(--fg); }
-  #allTests > summary::-webkit-details-marker { display: none; }
-  #allTests > summary::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--dot-soft); transition: transform 0.15s; }
-  #allTests[open] > summary::before { background: var(--dot); box-shadow: 0 0 8px rgba(64, 140, 255, 0.6); }
-  #allTests > summary:focus-visible { outline: 2px dotted var(--dot); outline-offset: 3px; }
   /* The page Run all is on now. */
   #lists li.running { background: var(--night-600); box-shadow: 0 0 0 1.5px var(--dot), var(--glow-dot); }
   #lists li.running .result { color: var(--accent); }
@@ -165,7 +164,7 @@
   #lists li .state { display: inline-flex; align-items: center; gap: 5px; font: 600 12px/1 var(--font-text);
                      padding: 4px 9px 4px 7px; margin-right: 6px; border-radius: var(--radius-round); background: var(--night-600); }
   #lists li .state::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-  #lists li button { grid-row: 1 / span 2; grid-column: 2; align-self: center; padding: 4px 10px; font-size: 13px; }
+  #lists li button { grid-row: 1 / span 2; grid-column: 2; align-self: center; height: 40px; }
   .new-tag { font: 400 10px/1.6 var(--font-display); color: var(--on-dot); background: var(--dot); border-radius: var(--radius-round);
              padding: 0 7px; margin-left: 6px; vertical-align: 2px; }
   .ok { color: var(--ok); } .bad { color: var(--bad); } .info { color: var(--info); }
@@ -174,55 +173,79 @@
   #frame { position: fixed; left: 0; top: 0; width: 800px; height: 600px; border: 0;
            opacity: 0; pointer-events: none; z-index: -1; }
 </style>
-<nav id="nav">
+<header id="head"><div>
   <a class="brand" href="#top"><span>Pointella</span><small id="version" title="The site's build: Pages build number, commit, when it was published">local copy</small></a>
-  <a class="tab" href="#top" data-section="top">Start</a>
-  <a class="tab" href="#news-section" data-section="news-section">News</a>
-  <a class="tab" href="#visuals" data-section="visuals">Visuals</a>
-  <a class="tab" href="#tests" data-section="tests">Tests</a>
-  <span class="page"><button id="pageClose" title="Back to the start page" aria-label="Back to the start page">✕</button><b id="pageTitle"></b><a id="pageAlone"
-    target="_blank" title="Open this page on its own" aria-label="Open this page on its own">↗</a></span>
-</nav>
+  <p id="tagline"><b>Pointella</b> is a face made of dots. It follows your face, sings along with music
+    and floats over the other apps on your Android phone. Its games, ships and characters are here too.</p>
+</div></header>
+<nav id="nav"><div class="in">
+  <span class="page"><button id="pageClose" class="pt-key" data-ic="close" title="Back to the start page" aria-label="Back to the start page"></button><b id="pageTitle"></b><a id="pageAlone"
+    class="pt-key" data-ic="full" target="_blank" title="Open this page on its own" aria-label="Open this page on its own"></a></span>
+  <div class="pt-tabs" id="tabs">
+    <a class="pt-tab" href="#resources" data-section="resources" data-ic="models" aria-label="Resources"><span>Resources</span></a>
+    <a class="pt-tab" href="#news-section" data-section="news-section" data-ic="news" aria-label="News"><span>News</span></a>
+    <a class="pt-tab" href="#games" data-section="games" data-ic="games" aria-label="Games"><span>Games</span></a>
+    <a class="pt-tab" href="#watch" data-section="watch" data-ic="film" aria-label="Watch"><span>Watch</span></a>
+    <a class="pt-tab" href="#visuals" data-section="visuals" data-ic="face" aria-label="Face"><span>Face</span></a>
+    <a class="pt-tab" href="#tests" data-section="tests" data-ic="tests" aria-label="Tests"><span>Tests</span></a>
+  </div>
+</div></nav>
 <button id="handle" title="Show the menu" aria-label="Show the menu">›</button>
-<main>
-  <section id="top">
-    <p id="tagline"><b>Pointella</b> is a face made of dots. It follows your face, sings along with music
-      and floats over the other apps on your Android phone.</p>
-    <div id="featured"></div>
+<main id="top">
+  <section id="resources">
+    <h2><i class="ti" data-ic="models" aria-hidden="true"></i>Resources</h2>
+    <p class="sub">The ships, characters and scenes the games are made from. Tap one to look at it from all sides.</p>
+    <div id="resourceCards" class="tiles"></div>
   </section>
 
   <section id="news-section">
-    <h2>News</h2>
-    <ul id="news"></ul>
+    <h2><i class="ti" data-ic="news" aria-hidden="true"></i>News</h2>
+    <p class="sub">What changed, newest first.</p>
+    <div id="newsCards" class="tiles"></div>
+    <button id="moreNews" class="pt-key" data-ic="time" aria-expanded="false"><span></span></button>
+    <ul id="news" hidden></ul>
+  </section>
+
+  <section id="games">
+    <h2><i class="ti" data-ic="games" aria-hidden="true"></i>Games</h2>
+    <p class="sub">Play in the browser, or take the Android app.</p>
+    <div id="gameCards" class="features"></div>
+  </section>
+
+  <section id="watch">
+    <h2><i class="ti" data-ic="film" aria-hidden="true"></i>Watch</h2>
+    <p class="sub">A picture and two clips.</p>
+    <div id="watchCards" class="features"></div>
   </section>
 
   <section id="visuals">
-    <h2>Visuals</h2>
-    <p class="sub">Pages to play with. Newest first.</p>
-    <div id="cards"></div>
+    <h2><i class="ti" data-ic="face" aria-hidden="true"></i>The face</h2>
+    <p class="sub">The app that floats over your phone, the singer, and pages to play with the face.</p>
+    <div id="faceCards" class="features"></div>
+    <div id="cards" class="tiles"></div>
   </section>
 
   <section id="tests">
-    <h2>Tests</h2>
-    <p class="sub">Checks for every part of the face and its games. Tap a name to open its page;
+    <h2><i class="ti" data-ic="tests" aria-hidden="true"></i>Tests</h2>
+    <p class="sub">Checks for every part of the face and its games. Pick a subject; tap a name to open its page.
       Run checks it out of sight and shows here whether it passed.</p>
     <div id="bar">
-      <button id="runAll" class="primary">Run all</button>
+      <button id="runAll" class="pt-key main"><span>Run all</span></button>
       <span id="summary"></span>
     </div>
     <div id="report"></div>
-    <details id="allTests">
-      <summary><span id="allTestsLabel">Show the test pages</span></summary>
-      <div id="lists"></div>
-    </details>
+    <div id="testTabs" class="pt-tabs" role="tablist" aria-label="Test subjects"></div>
+    <div id="lists"></div>
   </section>
 </main>
 <iframe id="frame" title="test runner"></iframe>
 <script type="module">
-import { TESTS, GROUPS, NEWEST } from './tests.js';
+import { TESTS, GROUPS, TABS, NEWEST } from './tests.js';
 import { FEATURED, NEWS, NEWS_SHOWN, REPO } from './home.js';
 import { realErrors } from './tests/judge.js';
 import { checkFresh, freshButton } from './ui/fresh.js';
+import { viewKey, lit } from './ui/viewer.js';
+import { dotIcon, dotIcons } from './games/lms/icons.js';
 // The build under the name, so a new one is easy to spot (stamped by the Pages
 // workflow). Fetched fresh each time: a cached copy would show an old build.
 import(`./version.js?t=${Date.now()}`).then(({ VERSION }) => {
@@ -232,13 +255,14 @@ import(`./version.js?t=${Date.now()}`).then(({ VERSION }) => {
   document.getElementById('version').textContent = `v${VERSION.build} · ${VERSION.sha}${when}`;
 }).catch(() => {});
 // Old files (docs/fresh-files.md): a page from an old cached copy says so under the name, tap reloads it.
-window.__fresh = checkFresh().then((f) => { freshButton(f, document.querySelector('#nav .brand'), { where: 'after' }); return f; }).catch(() => null);
+window.__fresh = checkFresh().then((f) => { freshButton(f, document.querySelector('#head .brand'), { where: 'after' }); return f; }).catch(() => null);
 
 const $ = (id) => document.getElementById(id);
 const lists = $('lists');
 const frame = $('frame');
 const summary = $('summary');
 const runAllButton = $('runAll');
+const runAllWord = runAllButton.querySelector('span');
 const rows = new Map(); // file -> [row elements]
 const results = JSON.parse(localStorage.getItem('dotface-tests') ?? '{}');
 // A page's name: its featured card or test entry (a ?game=<id> picks the card), else by its file alone.
@@ -292,7 +316,7 @@ function route() {
     openedHere = false;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     // A menu link closed it: go to that section.
-    document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    if (location.hash === '#top') scrollTo(0, 0); else document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }
 }
 
@@ -329,90 +353,112 @@ function pageLink(a, file) {
   return a;
 }
 
-// ---------- featured ----------
+// ---------- the cards ----------
 
-for (const f of FEATURED) {
-  const a = document.createElement('a');
-  a.className = 'feature';
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+
+// A small card: a picture, a name, a line (resources, news, the face's pages).
+// With a tour, its Play all is a key under the words, beside the link, never in it.
+function tile({ file, href, pic, title, about, date, tour }) {
+  const a = el(file || href ? 'a' : 'div', 'card');
+  if (file) pageLink(a, file); else if (href) { a.href = href; a.target = '_blank'; }
+  if (pic) {
+    const img = el('img');
+    img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.src = pic;
+    a.append(img);
+  }
+  const txt = el('span', 'txt');
+  if (date) {
+    const time = el('time', '', dayOf(date));
+    time.dateTime = date;
+    txt.append(time);
+  }
+  txt.append(el('b', '', title));
+  if (about) txt.append(el('span', 'about', about));
+  a.append(txt);
+  if (!tour) return a;
+  const card = el('div', 'card'), key = linkKey('Play all', 'tour', tour, { file: tour });
+  a.className = 'open';
+  key.setAttribute('aria-label', `Play all: ${title}`);
+  card.append(a, key);
+  return card;
+}
+const dayOf = (date) => new Date(`${date}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+
+// A key that is a link, with a dot icon (docs/icons.md).
+function linkKey(word, icon, href, { main = false, file } = {}) {
+  const a = el('a', main ? 'pt-key main' : 'pt-key');
+  if (file) pageLink(a, file); else a.href = href;
+  a.append(el('span', '', word));
+  a.setAttribute('aria-label', word);
+  if (icon) dotIcon(a, icon);
+  return a;
+}
+const apkUrl = (app) => `${REPO}/releases/download/${app.release}/${app.asset}`;
+
+// A big card: the picture, name and line open it; its keys sit under them, never on the picture.
+function feature(f) {
+  const card = el('article', 'feature' + (f.big ? ' big' : '') + (f.wide ? ' wide' : '') + (f.kind === 'video' || f.kind === 'image' ? ` ${f.kind}` : ''));
+  const open = el('a', 'open'), go = el('div', 'go');
+  let kind = f.tag;
   if (f.kind === 'video') {
     // Plays in the card, muted and looping; a tap opens the file itself (with controls and sound).
-    a.className = 'feature video' + (f.wide ? ' wide' : '');
-    a.href = f.video;
-    a.target = '_blank';
-    a.innerHTML = `<video muted loop playsinline autoplay preload="metadata"></video><div class="body"><span class="kind"></span>
-      <b></b><span class="about"></span><span class="go"><span class="btn">Watch</span></span></div>`;
-    a.querySelector('.kind').textContent = f.tag ?? 'Demo video';
-    const v = a.querySelector('video');
-    v.src = f.video;
-    v.poster = f.poster ?? '';
+    const v = el('video');
+    Object.assign(v, { muted: true, loop: true, playsInline: true, autoplay: true, preload: 'metadata', src: f.video, poster: f.poster ?? '' });
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+    open.href = f.video; open.target = '_blank'; open.append(v);
+    const key = linkKey('Watch', null, f.video, { main: true }); key.target = '_blank'; go.append(key);
+    kind ??= 'Demo video';
   } else if (f.kind === 'image') {
-    // The whole picture in the card; a tap opens the full-size file.
-    a.className = 'feature image';
-    a.href = f.image;
-    a.target = '_blank';
-    a.innerHTML = `<img alt=""><div class="body"><span class="kind"></span>
-      <b></b><span class="about"></span><span class="go"><span class="btn">See it big</span></span></div>`;
-    a.querySelector('.kind').textContent = f.tag ?? 'Picture';
-    const img = a.querySelector('img');
-    img.src = f.card ?? f.image;
-    img.alt = f.title;
-  } else if (f.kind === 'apk') {
-    a.href = `${REPO}/releases/download/${f.releases[0]}/${f.asset}`;
-    a.innerHTML = `<div class="apk-pic"><span>📱</span></div><div class="body"><span class="kind">Android app</span>
-      <b></b><span class="about"></span><span class="go"><span class="btn">Download APK</span><small></small></span></div>`;
-    a.querySelector('small').textContent = f.note ?? '';
+    const img = el('img');
+    img.src = f.card ?? f.image; img.alt = f.title; img.loading = 'lazy';
+    open.href = f.image; open.target = '_blank'; open.append(img);
+    const key = linkKey('See it big', null, f.image, { main: true }); key.target = '_blank'; go.append(key);
+    kind ??= 'Picture';
   } else {
-    pageLink(a, f.file);
-    a.innerHTML = `<div class="pic"></div><div class="body"><span class="kind"></span>
-      <b></b><span class="about"></span><span class="go"><span class="btn"></span></span></div>`;
-    a.querySelector('.kind').textContent = f.tag ?? 'In your browser';
-    a.querySelector('.btn').textContent = f.go ?? 'Open';
-    a.querySelector('.pic').style.backgroundImage = `url("${f.card}")`;
-    if (f.icon) {
-      // the app's own icon on the picture (Pointella Tower), as on the phone's home screen
-      const ico = document.createElement('img');
-      ico.className = 'app-ico';
-      ico.src = f.icon;
-      ico.alt = '';
-      a.querySelector('.pic').append(ico);
+    const pic = el('span', 'pic');
+    pic.style.backgroundImage = `url("${f.card}")`;
+    open.append(pic);
+    if (f.kind === 'apk') {
+      open.href = `${REPO}/releases/download/${f.releases[0]}/${f.asset}`;
+      go.append(linkKey('Get the app', 'phone', open.href));
+      const all = linkKey('All builds', null, `${REPO}/releases`); all.target = '_blank'; go.append(all);
+      if (f.note) go.append(el('small', '', f.note));
+      kind = 'Android app';
+    } else {
+      pageLink(open, f.file);
+      go.append(linkKey(f.go ?? 'Open', null, f.file, { main: true, file: f.file }));
+      for (const app of f.apks ?? []) go.append(linkKey(app.label, 'phone', apkUrl(app)));
+      kind ??= 'In your browser';
     }
   }
-  a.querySelector('b').textContent = f.title;
-  a.querySelector('.about').textContent = f.about ?? '';
-  $('featured').append(a);
-  if (f.apks?.length) {
-    // Android apps of the card, as pills under it (links can't nest in the card).
-    const wrap = document.createElement('div');
-    wrap.className = 'feature-wrap';
-    const apps = document.createElement('div');
-    apps.className = 'apps';
-    for (const app of f.apks) {
-      const link = document.createElement('a');
-      link.href = `${REPO}/releases/download/${app.release}/${app.asset}`;
-      link.textContent = `📱 ${app.label}`;
-      apps.append(link);
-    }
-    a.replaceWith(wrap);
-    wrap.append(a, apps);
+  const body = el('span', 'body'), name = el('span', 'name');
+  if (f.icon) { // the app's own icon beside its name (Pointella Tower), as on the phone's home screen
+    const ico = el('img', 'app-ico');
+    ico.src = f.icon; ico.alt = '';
+    name.append(ico);
   }
-  if (f.releases) {
-    const more = document.createElement('a');
-    more.href = `${REPO}/releases`;
-    more.textContent = 'all builds';
-    more.target = '_blank';
-    more.style.cssText = 'font-size:12px;color:var(--dim);margin-left:auto';
-    // Outside the card link (links can't nest): under the card, right aligned.
-    const wrap = document.createElement('div');
-    wrap.style.cssText = 'display:flex;flex-direction:column;gap:4px';
-    a.replaceWith(wrap);
-    wrap.append(a, more);
-    findRelease(f, a);
-  }
+  name.append(el('b', '', f.title));
+  body.append(el('span', 'kind', kind), name, el('span', 'about', f.about ?? ''));
+  open.append(body);
+  card.append(open, go);
+  if (f.kind === 'apk') findRelease(f, card);
+  return card;
+}
+
+for (const f of FEATURED) {
+  if (f.section === 'resources') $('resourceCards').append(tile({ file: f.file, pic: f.card, title: f.title, about: f.about, tour: f.tour }));
+  else $({ games: 'gameCards', watch: 'watchCards', face: 'faceCards' }[f.section]).append(feature(f));
 }
 
 // Links the APK card to the first of its releases that exists, and says so
 // when that is a preview build. Offline, the card keeps the first link.
-async function findRelease(f, a) {
+async function findRelease(f, card) {
   const api = REPO.replace('https://github.com/', 'https://api.github.com/repos/');
   for (const [i, tag] of f.releases.entries()) {
     let res;
@@ -421,51 +467,41 @@ async function findRelease(f, a) {
     const release = await res.json();
     const asset = release.assets?.find((x) => x.name === f.asset);
     if (!asset) continue;
-    a.href = asset.browser_download_url;
+    for (const a of [card.querySelector('.open'), card.querySelector('.go a')]) a.href = asset.browser_download_url;
     const when = new Date(asset.updated_at ?? release.published_at)
       .toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-    a.querySelector('.kind').textContent = i ? `Android app · preview build, ${when}` : `Android app · ${when}`;
+    card.querySelector('.kind').textContent = i ? `Android app · preview build, ${when}` : `Android app · ${when}`;
     return;
   }
 }
 
 // ---------- news ----------
 
+// The newest few as cards with a picture, the rest a list behind "Older news".
+const picOf = (n) => n.pic ?? (n.page && (FEATURED.find((f) => f.file === n.page) ?? FEATURED.find((f) => f.file && base(f.file) === base(n.page)) ?? TESTS.find((t) => t.file === base(n.page)))?.card);
+for (const n of NEWS.slice(0, NEWS_SHOWN)) {
+  $('newsCards').append(tile({ file: n.page, href: n.pr && `${REPO}/pull/${n.pr}`, pic: picOf(n), date: n.date, title: n.title ?? n.text, about: n.title && n.text }));
+}
 const newsList = $('news');
-NEWS.forEach((n, i) => {
-  const li = document.createElement('li');
-  if (i >= NEWS_SHOWN) li.className = 'old';
-  const time = document.createElement('time');
+for (const n of NEWS.slice(NEWS_SHOWN)) {
+  const li = el('li'), time = el('time', '', dayOf(n.date)), links = el('span', 'links');
   time.dateTime = n.date;
-  time.textContent = new Date(`${n.date}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-  const links = document.createElement('span');
-  links.className = 'links';
-  if (n.page) {
-    const a = pageLink(document.createElement('a'), n.page);
-    a.textContent = titleOf(n.page);
-    links.append(a);
-  }
-  if (n.pr) {
-    const a = document.createElement('a');
-    a.href = `${REPO}/pull/${n.pr}`;
-    a.target = '_blank';
-    a.textContent = `#${n.pr}`;
-    links.append(a);
-  }
+  if (n.page) links.append(Object.assign(pageLink(el('a'), n.page), { textContent: titleOf(n.page) }));
+  if (n.pr) links.append(Object.assign(el('a', '', `#${n.pr}`), { href: `${REPO}/pull/${n.pr}`, target: '_blank' }));
   li.append(time, n.text, links);
   newsList.append(li);
-});
-if (NEWS.length > NEWS_SHOWN) {
-  const more = document.createElement('button');
-  more.id = 'moreNews';
-  more.textContent = `Older news (${NEWS.length - NEWS_SHOWN})`;
-  more.onclick = () => { newsList.classList.add('all'); more.remove(); };
-  newsList.after(more);
+}
+{
+  const more = $('moreNews'), word = more.querySelector('span'), count = NEWS.length - NEWS_SHOWN;
+  const say = () => { word.textContent = newsList.hidden ? `Older news (${count})` : 'Hide older news'; more.setAttribute('aria-label', word.textContent); more.setAttribute('aria-expanded', String(!newsList.hidden)); };
+  more.hidden = count < 1;
+  more.onclick = () => { newsList.hidden = !newsList.hidden; say(); };
+  say();
 }
 
 // ---------- the test lists ----------
 
-function section(title, about, entries, extra = {}) {
+function section(panel, title, about, entries) {
   if (!entries.length) return;
   const h = document.createElement('h3');
   h.textContent = title;
@@ -473,14 +509,14 @@ function section(title, about, entries, extra = {}) {
   p.className = 'sub';
   p.textContent = about;
   const ul = document.createElement('ul');
-  for (const t of entries) ul.append(row(t, { tag: tagOf(t), ...extra }));
-  lists.append(h, p, ul);
+  for (const t of entries) ul.append(row(t, { tag: tagOf(t) }));
+  panel.append(h, p, ul);
 }
 
 function row(t, { tag } = {}) {
   const li = document.createElement('li');
   li.innerHTML = `<div><a></a><span class="file"></span></div>
-    <div class="about"></div><button>Run</button><div class="result" aria-live="polite"></div>`;
+    <div class="about"></div><button class="pt-key">Run</button><div class="result" aria-live="polite"></div>`;
   const a = pageLink(li.querySelector('a'), t.file);
   a.textContent = t.title;
   if (tag) a.insertAdjacentHTML('afterend', `<span class="new-tag">${tag}</span>`);
@@ -631,72 +667,88 @@ function showReport(files, seconds, stopped) {
     + (info.length ? `<ul>${info.map((f) => item(f, 'info')).join('')}</ul>` : '');
   report.classList.add('shown');
   for (const a of report.querySelectorAll('a[data-file]')) {
-    a.onclick = (e) => { e.preventDefault(); rows.get(a.dataset.file)?.at(-1)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+    a.onclick = (e) => { e.preventDefault(); openTab(tabOf(a.dataset.file)); rows.get(a.dataset.file)?.at(-1)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
   }
 }
 
-runAllButton.onclick = async () => {
-  runAllButton.disabled = true;
-  allTests.open = true; // so the running page can be followed
-  const files = [...rows.keys()];
+async function runMany(files) {
+  for (const b of runKeys()) b.disabled = true;
   for (const f of files) { delete results[f]; showResult(f); }
   localStorage.setItem('dotface-tests', JSON.stringify(results));
   report.classList.remove('shown');
   updateSummary();
   const t0 = performance.now();
   for (let i = 0; i < files.length; i++) {
-    runAllButton.textContent = `Running ${i + 1} of ${files.length}`;
-    // Keep the page being run in view, in its group (its last row).
+    runAllWord.textContent = `Running ${i + 1} of ${files.length}`;
+    // Keep the page being run in view, under its tab.
+    openTab(tabOf(files[i]));
     rows.get(files[i])?.at(-1)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     await runOne(files[i]);
   }
-  runAllButton.textContent = 'Run all';
-  runAllButton.disabled = false;
+  runAllWord.textContent = 'Run all';
+  for (const b of runKeys()) b.disabled = false;
   showReport(files, (performance.now() - t0) / 1000, false);
   report.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-};
+}
+const runKeys = () => [runAllButton, ...lists.querySelectorAll('.runs')];
+runAllButton.onclick = () => runMany([...rows.keys()]);
 
 // ---------- visual cards and lists ----------
 
-// Cards: the pages to play with, in list order, so new ones come first.
-// Pages already featured at the top are not repeated.
-const cards = $('cards');
+// The face's tiles: the test pages to play with, in list order, so new ones come
+// first. Pages already featured above are not repeated.
 for (const t of TESTS.filter((t) => t.card && !FEATURED.some((f) => f.file === t.file))) {
-  const a = pageLink(document.createElement('a'), t.file);
-  a.className = 'card';
-  a.innerHTML = '<img alt="" loading="lazy"><div><b></b><span></span></div>';
-  a.querySelector('img').src = t.card;
-  a.querySelector('b').textContent = t.title;
-  a.querySelector('span').textContent = t.about ?? '';
-  cards.append(a);
+  $('cards').append(tile({ file: t.file, pic: t.card, title: t.title, about: t.about }));
 }
 
-// Every page once, in its group; the newest few carry a "new" tag.
+// Every page once, in its group, the groups under their tabs; the newest few carry a "new" tag.
 const newest = new Set(TESTS.slice(0, NEWEST).map((t) => t.file));
 const tagOf = (t) => (newest.has(t.file) ? 'new' : '');
-for (const g of GROUPS) section(g.label, g.about, TESTS.filter((t) => t.group === g.id));
-const orphans = TESTS.filter((t) => !GROUPS.some((g) => g.id === t.group));
-section('Other', 'Entries whose group is not in GROUPS', orphans);
+const tabOf = (file) => GROUPS.find((g) => g.id === TESTS.find((t) => t.file === file)?.group)?.tab ?? TABS.at(-1).id;
+const TAB_KEY = 'pointella-tests-tab';
+for (const tab of TABS) {
+  const panel = el('div', 'group-panel');
+  panel.dataset.tab = tab.id;
+  const files = TESTS.filter((t) => tabOf(t.file) === tab.id).map((t) => t.file);
+  const runs = el('button', 'pt-key runs', `Run these ${files.length}`);
+  runs.onclick = () => runMany(files);
+  panel.append(runs);
+  for (const g of GROUPS.filter((g) => g.tab === tab.id)) section(panel, g.label, g.about, TESTS.filter((t) => t.group === g.id));
+  if (tab === TABS.at(-1)) section(panel, 'Other', 'Entries whose group is not in GROUPS', TESTS.filter((t) => !GROUPS.some((g) => g.id === t.group)));
+  lists.append(panel);
+  $('testTabs').append(viewKey(tab.label, tab.icon, { tab: true, data: { tab: tab.id }, onclick: () => openTab(openedTab === tab.id ? null : tab.id) }));
+}
 updateSummary();
 
-// The list is folded for visitors; whoever opened it last time gets it open.
-const allTests = $('allTests');
-const FOLD_KEY = 'pointella-tests-open';
-const label = () => { $('allTestsLabel').textContent = `${allTests.open ? 'Hide' : 'Show'} the ${rows.size} test pages`; };
-allTests.open = localStorage.getItem(FOLD_KEY) === '1';
-label();
-allTests.addEventListener('toggle', () => { localStorage.setItem(FOLD_KEY, allTests.open ? '1' : '0'); label(); });
+// A subject opens under its tab; a tap on the open one folds it. A first visit
+// shows only the tabs; whoever opened one gets it again next time.
+let openedTab = null;
+function openTab(id) {
+  openedTab = TABS.some((t) => t.id === id) ? id : null;
+  for (const b of $('testTabs').children) lit(b, b.dataset.tab === openedTab);
+  for (const p of lists.children) p.hidden = p.dataset.tab !== openedTab;
+  if (openedTab) localStorage.setItem(TAB_KEY, openedTab); else localStorage.removeItem(TAB_KEY);
+}
+openTab(localStorage.getItem(TAB_KEY));
+
+dotIcons(document);
+// Narrow: the icon over its word, so all tabs keep their words.
+const narrow = matchMedia('(max-width: 699px)');
+const stack = () => { for (const t of [$('tabs'), $('testTabs')]) t.classList.toggle('stack', narrow.matches); };
+narrow.addEventListener('change', stack);
+stack();
 
 // ---------- the menu marks the section in view ----------
 
-const tabs = [...document.querySelectorAll('#nav a.tab')];
+const tabs = [...document.querySelectorAll('#tabs a')];
+const SECTIONS = tabs.map((a) => a.dataset.section);
 const seen = new Map();
 const io = new IntersectionObserver((entries) => {
   for (const e of entries) seen.set(e.target.id, e.isIntersecting);
-  const best = ['top', 'news-section', 'visuals', 'tests'].find((id) => seen.get(id));
-  if (best) for (const a of tabs) a.classList.toggle('here', a.dataset.section === best);
-}, { root: document, rootMargin: '-50px 0px -60% 0px' }); // root: the page itself, also inside a frame
-for (const id of ['top', 'news-section', 'visuals', 'tests']) io.observe($(id));
+  const best = SECTIONS.find((id) => seen.get(id));
+  if (best) for (const a of tabs) { a.classList.toggle('on', a.dataset.section === best); if (a.dataset.section === best) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); };
+}, { root: document, rootMargin: '-70px 0px -60% 0px' }); // root: the page itself, also inside a frame
+for (const id of SECTIONS) io.observe($(id));
 
 route(); // opened with #open=... (a reload, or a shared link)
 </script>

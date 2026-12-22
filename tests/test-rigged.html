@@ -33,7 +33,9 @@ try {
   frame.src = `../games/rigged.html?who=${ids[0]}&move=idle&look=dots`; // every character in dots first; the textured ones after
   check(`${RIGGED[ids[0]].title} loads first`, await until(() => s()?.who === ids[0], 90000));
   check('a pill for every character in the list', [...d().querySelectorAll('#cast button')].map((b) => b.dataset.who).join('|') === ids.join('|'));
-  check('the moves are pills at the bottom: Idle, Look around, Swing', [...d().querySelectorAll('#bar [data-move]')].map((b) => b.textContent).join('|') === 'Idle|Look around|Swing');
+  check('the moves are pills at the bottom: Idle, Look around, Swing', [...d().querySelectorAll('#moves [data-move]')].map((b) => b.textContent).join('|') === 'Idle|Look around|Swing');
+
+  check('and the shared moves under them: Walk, Punch, Kick, Block, Get hit, Fall', [...d().querySelectorAll('#fights [data-move]')].map((b) => b.textContent).join('|') === 'Walk|Punch|Kick|Block|Get hit|Fall');
 
   for (const id of ids) {
     const R = RIGGED[id];
@@ -47,7 +49,7 @@ try {
     check('it loads in under 10 s here (the face lines alone once took 13 s)', secs < 10, secs.toFixed(1));
     check('the progress showed its steps, from the download to the skeleton', ['Downloading', 'Placing the dots', 'highlight lines', 'face', 'skeleton', 'Ready'].every((w) => s().steps.some((x) => x.includes(w))), s().steps.join(' / '));
     check('the progress row filled and went away', s().progress === 1 && d().getElementById('load').hidden && (id === ids[0] || lit > 3), `${s().progress} ${lit}`);
-    check(`${R.title}'s pill is lit`, d().querySelector(`#cast [data-who="${id}"]`).classList.contains('primary'));
+    check(`${R.title}'s pill is lit`, d().querySelector(`#cast [data-who="${id}"]`).classList.contains('on'));
     { const lk = d().getElementById('look'); check(R.texture ? 'the Textured pill is there (it has a texture)' : 'no Textured pill: it has no texture (hidden for real, not only marked)', R.texture ? getComputedStyle(lk).display !== 'none' : getComputedStyle(lk).display === 'none'); }
     const f0 = s().frames;
     check('drawn frame after frame', await until(() => s().frames > f0 + 5, 20000));
@@ -61,13 +63,26 @@ try {
     let a = snap(); await wait(600); let b = snap();
     check('Idle: it only sways a little', middle(a, b, all) < 0.05, middle(a, b, all).toFixed(3));
     await tap(d().querySelector('#bar [data-move="look"]'));
-    check('tap Look around: it is lit', d().querySelector('#bar [data-move="look"]').classList.contains('primary') && s().move === 'look');
+    check('tap Look around: it is lit', d().querySelector('#bar [data-move="look"]').classList.contains('on') && s().move === 'look');
     a = snap(); await wait(900); b = snap();
     check('its head turns', most(a, b, head) > 0.15, most(a, b, head).toFixed(3));
     check('its feet stay', middle(a, b, feet) < 0.02, middle(a, b, feet).toFixed(4));
     await tap(d().querySelector('#bar [data-move="swing"]'));
     a = snap(); await wait(900); b = snap();
     check('tap Swing: an arm comes up, the feet stay', most(a, b, all) > 0.5 && middle(a, b, feet) < 0.02, `${most(a, b, all).toFixed(2)} ${middle(a, b, feet).toFixed(4)}`);
+    const punch = d().querySelector('#fights [data-move="punch"]');
+    if (R.stiff) check('the shared moves are off: its hands are full (stiff in rigged.js)', [...d().querySelectorAll('#fights button')].every((b) => b.disabled));
+    else {
+      await tap(punch);
+      check('tap Punch: it is lit, Swing is not', punch.classList.contains('on') && !d().querySelector('#bar [data-move="swing"]').classList.contains('on'));
+      let far = 0; a = snap(); const end = performance.now() + 2800; while (performance.now() < end && far < 1.5) { await wait(60); far = Math.max(far, most(a, snap(), all)); }
+      check('Punch: a fist goes out', far > 1.5, far.toFixed(2));
+      await tap(d().querySelector('#fights [data-move="fall"]'));
+      let top = Infinity; await until(() => { const p = snap(); top = -Infinity; for (let i = 1; i < p.length; i += 3) top = Math.max(top, p[i]); return top < lo + h * 0.5; }, 6000);
+      check('Fall: it lies on the ground', top < lo + h * 0.5, top.toFixed(2));
+      await tap(d().querySelector('#bar [data-move="idle"]')); await wait(200);
+      check('back to Idle: it stands where it stood', middle(rest, snap(), all) < 0.15, middle(rest, snap(), all).toFixed(3));
+    }
     const yaw0 = s().view.yaw;
     await drag(d().getElementById('gl'), { x: 120, y: 320 }, { x: 260, y: 320 });
     check('a drag turns the camera round it', Math.abs(s().view.yaw - yaw0) > 0.5, (s().view.yaw - yaw0).toFixed(2));
@@ -80,7 +95,7 @@ try {
     check('drawn as it is: the textured canvas shows, the dot one hides', !d().getElementById('tex').hidden && d().getElementById('gl').hidden);
     check('with highlight dots on top, and no dot surface', s().count > 500 && s().count === s().dots.pos.length / 3, s().count);
     const look = d().getElementById('look');
-    check('the Textured pill shows and is lit', !look.hidden && look.classList.contains('primary'));
+    check('the Textured pill shows and is lit', !look.hidden && look.classList.contains('on'));
     const f0 = s().frames; check('drawn frame after frame', await until(() => s().frames > f0 + 5, 20000));
     const snap = () => Float32Array.from(s().dots.pos);
     await tap(d().querySelector('#bar [data-move="swing"]'));
@@ -88,7 +103,7 @@ try {
     for (let i = 0; i < a.length; i += 3) m = Math.max(m, Math.hypot(b[i] - a[i], b[i + 1] - a[i + 1], b[i + 2] - a[i + 2]));
     check('tap Swing: the highlights move with the skeleton', m > 0.5, m.toFixed(2));
     await tap(look);
-    check('tap Textured: back to dots', await until(() => s().who === id && !s().textured, 90000) && !d().getElementById('gl').hidden && !look.classList.contains('primary'));
+    check('tap Textured: back to dots', await until(() => s().who === id && !s().textured, 90000) && !d().getElementById('gl').hidden && !look.classList.contains('on'));
   }
   section('Play all: one after the other, looking around');
   frame.src = `../games/rigged.html?who=${ids[0]}&move=idle&look=dots&tourSecs=2&voice=0`;
@@ -96,11 +111,11 @@ try {
   const tour = d().getElementById('tour'), nameEl = d().getElementById('name');
   check('a Play all pill at the bottom', !!tour && getComputedStyle(tour).display !== 'none' && tour.textContent === 'Play all');
   const snd = d().getElementById('sound');
-  check('a Sound pill, off here (?voice=0)', !!snd && !snd.classList.contains('primary') && s().sound === false);
-  await tap(snd); check('tap Sound: on', snd.classList.contains('primary') && s().sound === true);
-  await tap(snd); check('tap Sound again: off', !snd.classList.contains('primary') && s().sound === false);
+  check('a Sound pill, off here (?voice=0)', !!snd && !snd.classList.contains('on') && s().sound === false);
+  await tap(snd); check('tap Sound: on', snd.classList.contains('on') && s().sound === true);
+  await tap(snd); check('tap Sound again: off', !snd.classList.contains('on') && s().sound === false);
   await tap(tour);
-  check('tap Play all: the pill is lit and the move is Look around', tour.classList.contains('primary') && s().tour && s().move === 'look' && d().querySelector('#bar [data-move="look"]').classList.contains('primary'));
+  check('tap Play all: the pill is lit and the move is Look around', tour.classList.contains('on') && s().tour && s().move === 'look' && d().querySelector('#bar [data-move="look"]').classList.contains('on'));
   check('the name shows big over the character', !nameEl.hidden && nameEl.textContent === RIGGED[ids[0]].title, nameEl.textContent);
   const sayEl = d().getElementById('say');
   if (!RIGGED[ids[0]].draftFace) {
@@ -114,7 +129,7 @@ try {
   check('... and the next line', !RIGGED[ids[1]].draftFace ? await until(() => s().line && s().lineN === 2, 5000) : true, s().line);
   await tap(tour);
   const stay = s().who; await wait(3500);
-  check('tap Play all again: it stops, the name and the words go, the character stays', !s().tour && !tour.classList.contains('primary') && nameEl.hidden && sayEl.hidden && !s().line && s().who === stay && !s().loading);
+  check('tap Play all again: it stops, the name and the words go, the character stays', !s().tour && !tour.classList.contains('on') && nameEl.hidden && sayEl.hidden && !s().line && s().who === stay && !s().loading);
   await tap(tour); await tap(d().querySelector('#bar [data-move="swing"]'));
   check('a move tap stops it too', !s().tour && s().move === 'swing');
   await tap(tour); await tap(d().querySelector(`#cast [data-who="${ids[2]}"]`));
@@ -126,7 +141,7 @@ try {
   frame.src = `../games/rigged.html?who=${ids[0]}&look=dots&tour=1&tourSecs=30`;
   check('loads with Play all on', await until(() => s()?.who === ids[0] && s().tour && !s().loading, 90000), s()?.error);
   const tapS = d().getElementById('tapsound');
-  check('Sound is on from the start, and "Tap for sound" shows', s().sound === true && d().getElementById('sound').classList.contains('primary') && !tapS.hidden);
+  check('Sound is on from the start, and "Tap for sound" shows', s().sound === true && d().getElementById('sound').classList.contains('on') && !tapS.hidden);
   await tap(d().getElementById('say').hidden ? d().getElementById('name') : d().body);
   check('a tap anywhere: the hint goes, the tour goes on', tapS.hidden && s().tour);
   const errors = frameErrors(frame);

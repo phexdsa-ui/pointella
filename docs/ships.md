@@ -26,14 +26,15 @@ starters. can we render them with texture and then add our dot style on top
 
 ## The page
 
-Pills for the ships (one row, it scrolls sideways when the fleet is wider than the screen, and the chosen one is scrolled into view), Highlights and Turn at the bottom, drag to turn, the
+Tabs for the fleet (Terran, Alien, Dice), under them a key for each of its ships with the icon of its weapon, then the ship, then the team colours and the keys Highlights, Turn, Battle and
+Play all. The layout is the viewer page of [ui-patterns.md](ui-patterns.md): nothing can lie on anything else (Phex: "overlaps like those are a nogo"). Drag to turn, the
 wheel zooms; it turns slowly by itself. Loading shows the row of progress
 dots, as on the rigged characters page. Choices made while building: the
 ship scaled to fit the narrower side of the screen, a key light, a blue rim
 light and a soft sky light; the highlights in the face's blue, only the edges
 (the model's own glowing rings stay in its texture).
 
-**Play all** (Phex: "now a ships tour"): a pill at the bottom, or `?tour=1`.
+**Play all** (Phex: "now a ships tour"): a key at the bottom, or `?tour=1`.
 Each ship in the list's order flies in from the side, stands for 8 seconds
 (`?tourSecs=`; the times are choices made while building) turning and firing
 its weapon ahead (Phex: "moving them out and the next in. with effects playing
@@ -53,7 +54,7 @@ bright, bluish spots of its texture: rings, engines, lights) and the dot
 highlights take the team colour. The teams are Last Man Standing's (Mint,
 Rose, Amber, Lilac, `SHIP_TEAMS` in `src/ships/ships.js`, kept equal to
 `games/lms/rules.js` by the test), as pills with their mood dot above
-Highlights and Turn; `?team=<id>` picks one. Choice made while building: the
+the keys; `?team=<id>` picks one. Choice made while building: the
 glow is found in the shader by brightness and a blue lean, so any ship whose
 lights are drawn bright and cool takes the team colour with no extra file.
 

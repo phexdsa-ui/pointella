@@ -3,23 +3,31 @@ package com.phex.dotface;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.net.Uri;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Base64;
 import android.util.Log;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import java.io.ByteArrayOutputStream;
 import com.phex.pointella.shell.R;
 
 /**
@@ -35,6 +43,10 @@ import com.phex.pointella.shell.R;
  * from jsdelivr. After the update the app opens again by itself
  * (SelfUpdate.Restarter); on Android 13+ the tap first asks to allow notes,
  * for the "updated, tap to open" note when Android keeps it from opening.
+ * Pictures and links (Last Man Standing's frame, Phex: the frame's discs did
+ * nothing in the app): a page's file field opens Android's picker
+ * (onShowFileChooser), Android.takePhoto() the camera (its small picture goes
+ * back to window.__lmsPhoto as a data URL), Android.share(title, url) the share sheet.
  */
 public class DiceActivity extends Activity {
     private static final String TAG = "PointellaDice";
@@ -75,6 +87,16 @@ public class DiceActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Bridge(), "Android");
+        // a file field (<input type=file>): Android's own picker; without this the field does nothing in a WebView
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (picked != null) picked.onReceiveValue(null);
+                picked = callback;
+                try { startActivityForResult(params.createIntent(), ASK_FILE); }
+                catch (ActivityNotFoundException e) { picked = null; return false; }
+                return true;
+            }
+        });
         // Android 15 draws apps edge to edge: keep the page clear of the status
         // and navigation bars (the header sat under the clock).
         FrameLayout root = new FrameLayout(this);
@@ -93,7 +115,24 @@ public class DiceActivity extends Activity {
         checkUpdate();
     }
 
-    private static final int ASK_NOTES = 41;
+    private static final int ASK_NOTES = 41, ASK_FILE = 42, ASK_PHOTO = 43;
+    private ValueCallback<Uri[]> picked; // the file field waiting for Android's picker
+
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code == ASK_FILE && picked != null) {
+            picked.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+            picked = null;
+        } else if (code == ASK_PHOTO && result == RESULT_OK && data != null && data.getExtras() != null) {
+            // no output file asked for: the camera app gives back a small picture, enough for a 192 px frame
+            Object o = data.getExtras().get("data");
+            if (!(o instanceof Bitmap)) return;
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ((Bitmap) o).compress(Bitmap.CompressFormat.JPEG, 90, out);
+            String url = "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+            if (web != null) web.evaluateJavascript("window.__lmsPhoto && window.__lmsPhoto('" + url + "')", null);
+        }
+    }
 
     /** The update itself: after Android's answer about notes when it asks (13+), else now. */
     private void startUpdate() {
@@ -193,6 +232,24 @@ public class DiceActivity extends Activity {
         }
 
         @JavascriptInterface public void close() { main.post(DiceActivity.this::finish); }
+
+        /** A photo for the frame: the phone's camera app; the picture comes back to window.__lmsPhoto. */
+        @JavascriptInterface public void takePhoto() {
+            main.post(() -> {
+                try { startActivityForResult(new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE), ASK_PHOTO); }
+                catch (ActivityNotFoundException e) { Log.w(TAG, "no camera app", e); }
+            });
+        }
+
+        /** The share sheet with a link (a WebView has no navigator.share). */
+        @JavascriptInterface public void share(String title, String url) {
+            main.post(() -> {
+                Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, url);
+                try { startActivity(Intent.createChooser(send, title)); }
+                catch (ActivityNotFoundException e) { Log.w(TAG, "nothing to share with", e); }
+            });
+        }
 
         /** The update bubble's tap: the newer APK comes down in the app, Android installs it over this one. */
         @JavascriptInterface public void update() {

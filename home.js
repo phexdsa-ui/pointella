@@ -1,75 +1,85 @@
 // What the start page (index.html) shows above the tests. Data only.
+// The projects site (phexdsa-ui.github.io) reads NEWS and FEATURED from here too.
 //
-// FEATURED: the big cards at the top. kind 'apk' is a download, kind 'page'
-//   opens a page inside the start page, fullscreen, kind 'video' plays a
-//   video in the card (muted, looping; a tap opens it with sound controls;
-//   tag is its small word, default 'Demo video'; wide: true for a landscape
-//   clip, which takes the whole row). kind 'image' shows a picture whole in
-//   the card (image: the full picture, a tap opens it; card: a smaller copy
-//   shown in the card; tag, default 'Picture').
-//   file may carry ?game=<id> (a dice table preset). A 'page' card may have tag (the small word over the title), go (its
-//   button, default 'Open') and apks: Android apps of the game, each
-//   { label, release, asset }, shown as pills under the card.
-// NEWS: recent changes, newest first. Add new entries at the TOP. The start
-//   page shows the first NEWS_SHOWN and folds the rest away.
-//   date: 'YYYY-MM-DD', text: one line, page: optional page it is about,
-//   pr: optional pull request number.
+// FEATURED: the cards, each in a section, in the order they show:
+//   'resources'  ships, characters and scenes: a grid of tiles, first on the page
+//   'games'      what you play, each with its Android app
+//   'watch'      pictures and clips
+//   'face'       the face itself: the floating app, the singer (the pages with
+//                a card in tests.js follow them)
+//   kind 'page' opens a page inside the start page, fullscreen (file; card: its
+//   picture; go: its button, default 'Open'; go icon: icon, docs/icons.md; apks:
+//   Android apps of it, each { label, release, asset }; big: true takes the whole
+//   row). kind 'apk' is a download. kind 'video' plays a clip in the card, muted
+//   and looping, a tap opens it with sound controls (wide: true: a landscape clip,
+//   the whole row). kind 'image' shows a picture whole (image: the full one, a
+//   tap opens it; card: a smaller copy). tag: the small word over the title.
+//   file may carry ?game=<id> (a dice table preset). tour: the page's Play all,
+//   as a key on its tile (resources).
+// NEWS: recent changes, newest first. Add new entries at the TOP. The first
+//   NEWS_SHOWN are cards with a picture, the rest a list behind "Older news".
+//   date: 'YYYY-MM-DD', text: one line, title: a few words (for a card), pic: its
+//   picture (default: its page's card), page: optional page it is about, pr:
+//   optional pull request number.
 //
-// The test pages and the visual cards come from tests.js.
+// The test pages and the face's cards come from tests.js.
 
 export const REPO = 'https://github.com/phexdsa-ui/pointella';
 
 export const FEATURED = [
+  // ---- resources ----
   {
-    kind: 'image',
-    tag: 'New today',
-    title: 'Last Man Standing: the new ships and heroes',
-    about: 'The story scene, the twelve new ships in the Terran, alien and dice sets, a ship battle, a boss fight and the cast: Ivan, Nova, Jade, Marek, Rook, Spike, Nyx, Vesper and Bärchen. Every picture is a real frame from the game\'s pages.',
-    image: 'media/promo/new-assets.jpg',
-    card: 'media/promo/new-assets-card.jpg',
+    section: 'resources', kind: 'page', title: 'Characters',
+    about: 'The cast as whole 3D models on a skeleton, textured or in dots: idle, look around, swing, talk.',
+    file: 'games/rigged.html', card: 'thumbs/cast.jpg', tour: 'games/rigged.html?tour=1',
   },
   {
-    kind: 'video',
-    title: 'See it on a phone',
-    about: 'A minute with the singer and the floating face: the ring menu, moods, colours, the music library.',
-    video: 'media/demo/dot-face-demo.mp4',
-    poster: 'media/demo/dot-face-demo.jpg',
+    section: 'resources', kind: 'page', title: 'Ships',
+    about: 'Three fleets, Terran, alien and dice, in team colours. Turn them, or let two fight.',
+    file: 'games/ships.html', card: 'thumbs/fleets.jpg', tour: 'games/ships.html?tour=1',
   },
   {
-    kind: 'apk',
-    title: 'Floating face for Android',
-    about: 'The dot face floats over your other apps. Tap, flick and hold it for the menu.',
-    // GitHub release with the build from main (tag "app"; branch builds are
-    // "preview-<branch>"). The card links the first that exists.
-    releases: ['app'],
-    asset: 'pointella.apk',
-    note: 'Android 8 or newer. Allow installing from your browser when the phone asks.',
+    section: 'resources', kind: 'page', title: 'Faces that talk',
+    about: 'A character up close, talking in its own voice and mood.',
+    file: 'games/talk.html?view=textured', card: 'thumbs/talk.jpg',
   },
   {
-    kind: 'page',
+    section: 'resources', kind: 'page', title: 'Story scene',
+    about: 'Two people talk, ships fly past behind, a boss wakes up. Best with the phone on its side.',
+    file: 'games/scene.html', card: 'thumbs/vault.jpg',
+  },
+  {
+    section: 'resources', kind: 'page', title: 'Staged fight',
+    about: 'Two characters walk up, talk and fight, with the moves they all share. Pick who.',
+    file: 'games/fight.html', card: 'thumbs/fight.jpg',
+  },
+  {
+    section: 'resources', kind: 'page', title: 'Characters in dots',
+    about: 'A heroine and a hero of glowing dots that blink, talk and take moods.',
+    file: 'games/characters.html', card: 'thumbs/characters.jpg',
+  },
+  {
+    section: 'resources', kind: 'page', title: 'Promo, played live',
+    about: 'The trailer, played from the real pages instead of a video.',
+    file: 'games/promo.html', card: 'thumbs/promo-vault.jpg',
+  },
+
+  // ---- games ----
+  {
+    section: 'games', kind: 'page', big: true,
     tag: 'Fleet game',
     title: 'Last Man Standing',
-    about: 'A fleet battle on a huge dot map: your mothership sends five fleets, teams of 2 to 100 fight it out with bots or people online, and the last mothership standing wins.',
+    about: 'A fleet battle on a huge dot map: your mothership sends five fleets, teams of 2 to 100 fight it out with bots or people online, and the last mothership standing wins. Or go chill and explore the galaxy.',
     file: 'games/lms.html',
     card: 'thumbs/lms.jpg',
     go: 'Play',
     apks: [{ label: 'Last Man Standing app', release: 'lms', asset: 'pointella-lms.apk' }],
   },
   {
-    kind: 'video',
-    tag: 'In the works',
-    title: 'Last Man Standing: what comes next',
-    about: 'The heroes in dots, then mock-ups of the chill galaxy: 400 star systems, scouting planets, a space whale friend, the core with its ancient tech, and the vault titan with its guards and swarms.',
-    // Phex's clip (1:43, no sound), made from the mock-ups and the characters page.
-    video: 'media/demo/lms-plans.mp4',
-    poster: 'media/demo/lms-plans.jpg',
-    wide: true, // landscape: the whole row
-  },
-  {
-    kind: 'page',
+    section: 'games', kind: 'page',
     tag: 'Dice',
     title: 'Pointella Dice',
-    about: 'A 3D dice table, opening on Crosses & pips: throw, put dice aside, reroll with chips. ⌂ has every other game, and you can make your own dice, themes and rules.',
+    about: 'A 3D dice table, opening on Crosses & pips. Home has every other game, and you can make your own dice, themes and rules.',
     // Always this game (?game=s1): without it the table reopens the last game played.
     file: 'games/dice.html?game=s1',
     card: 'thumbs/dice.jpg',
@@ -77,10 +87,10 @@ export const FEATURED = [
     apks: [{ label: 'Dice app', release: 'dice', asset: 'pointella-dice.apk' }],
   },
   {
-    kind: 'page',
+    section: 'games', kind: 'page',
     tag: 'Dice tower',
     title: 'Pointella Tower',
-    about: 'The dice table on a tower: the Pointella head keeps the dice in its eyes and spits them out when you roll. Two Pointella Dots D20s and a D6 set.',
+    about: 'The dice table on a tower: the Pointella head keeps the dice in its eyes and spits them out when you roll.',
     file: 'games/dice.html?game=tw1',
     card: 'thumbs/tower.jpg',
     icon: 'media/icons/pointella-tower.png',
@@ -88,52 +98,7 @@ export const FEATURED = [
     apks: [{ label: 'Tower app', release: 'dice-tower', asset: 'pointella-tower.apk' }],
   },
   {
-    kind: 'page',
-    tag: 'Characters',
-    title: 'Characters in dots',
-    about: 'A heroine and a hero as 3D models of glowing dots: they blink, look round, talk and take moods, with the same engine as the face.',
-    file: 'games/characters.html',
-    card: 'thumbs/characters.jpg',
-    go: 'Meet them',
-  },
-  {
-    kind: 'page',
-    tag: 'Characters',
-    title: 'Rigged characters',
-    about: 'A warrior, a mechanic and a green-haired man on a skeleton: textured with glowing highlights, or all in dots. Idle, look around, swing, and drag to turn them.',
-    file: 'games/rigged.html',
-    card: 'thumbs/rigged.jpg',
-    go: 'Watch them move',
-  },
-  {
-    kind: 'page',
-    tag: 'Promo',
-    title: 'Promo, played live',
-    about: 'A trailer for Last Man Standing played live from the real pages: the story scene, ship battles, a hero, a boss fight and 400 motherships, with captions. Tap for pause and again.',
-    file: 'games/promo.html',
-    card: 'thumbs/promo.jpg',
-    go: 'Watch the promo',
-  },
-  {
-    kind: 'page',
-    tag: 'Story',
-    title: 'Story scene',
-    about: 'A first draft for the story mode, wide screen: two people in frames at the bottom talk in a chat log between them, ships fly past behind, fight one of the game\'s monsters, or two team fleets turn on the vault, also as a story where they run. Tap for the next line.',
-    file: 'games/scene.html',
-    card: 'thumbs/scene.jpg',
-    go: 'Watch the scene',
-  },
-  {
-    kind: 'page',
-    tag: 'Ships',
-    title: 'Ships',
-    about: 'Ships from Phex\'s pictures as textured 3D models, with Pointella\'s glowing dot highlights on top. Drag to turn them.',
-    file: 'games/ships.html',
-    card: 'thumbs/ships.jpg',
-    go: 'Look at them',
-  },
-  {
-    kind: 'page',
+    section: 'games', kind: 'page', big: true,
     tag: 'Mini games',
     title: 'Mini games',
     about: 'Catch, Memory, Sculpt, Copy me, Sing-off, Pool and Herd Guard, each with its own page and leaderboard.',
@@ -141,8 +106,48 @@ export const FEATURED = [
     card: 'thumbs/games.jpg',
     go: 'Play',
   },
+
+  // ---- watch ----
   {
-    kind: 'page',
+    section: 'watch', kind: 'image',
+    tag: 'Picture',
+    title: 'The new ships and heroes',
+    about: 'Twelve ships in three sets, a ship battle, a boss fight and the whole cast. Every part is a real frame from the pages.',
+    image: 'media/promo/new-assets.jpg',
+    card: 'media/promo/new-assets-card.jpg',
+  },
+  {
+    section: 'watch', kind: 'video',
+    title: 'See it on a phone',
+    about: 'A minute with the singer and the floating face: the ring menu, moods, colours, the music library.',
+    video: 'media/demo/dot-face-demo.mp4',
+    poster: 'media/demo/dot-face-demo.jpg',
+  },
+  {
+    section: 'watch', kind: 'video',
+    tag: 'In the works',
+    title: 'Last Man Standing: what comes next',
+    about: 'The heroes in dots, then mock-ups of the chill galaxy: 400 star systems, a space whale friend, the core with its ancient tech, and the vault titan.',
+    // Phex's clip (1:43, no sound), made from the mock-ups and the characters page.
+    video: 'media/demo/lms-plans.mp4',
+    poster: 'media/demo/lms-plans.jpg',
+    wide: true, // landscape: the whole row
+  },
+
+  // ---- the face ----
+  {
+    section: 'face', kind: 'apk',
+    title: 'Floating face for Android',
+    about: 'The dot face floats over your other apps. Tap, flick and hold it for the menu.',
+    // GitHub release with the build from main (tag "app"; branch builds are
+    // "preview-<branch>"). The card links the first that exists.
+    releases: ['app'],
+    asset: 'pointella.apk',
+    card: 'thumbs/facetrack.jpg',
+    note: 'Android 8 or newer. Allow installing from your browser when the phone asks.',
+  },
+  {
+    section: 'face', kind: 'page',
     tag: 'Singer',
     title: 'Sing along',
     about: 'Your face drives the head, the song drives the mouth. Throw it around too.',
@@ -151,14 +156,19 @@ export const FEATURED = [
   },
 ];
 
-export const NEWS_SHOWN = 6;
+export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
   // ---- newest first: add new entries here ----
-  { date: '2026-12-21', text: 'Ships: Play all shows every ship in turn, turning, with its name and fleet.', page: 'games/ships.html?tour=1' },
-  { date: '2026-12-21', text: 'Characters: Play all shows every character in turn, looking around, with its name.', page: 'games/rigged.html?tour=1' },
-  { date: '2026-12-21', text: 'The promo picture on the start page is now the large 9:16 one: twelve new ships in three sets, a boss fight and the whole cast by name, Bärchen included.', page: 'games/promo.html' },
-  { date: '2026-12-21', text: 'Five new characters made with the face rules (captain, raider, two punks, femme fatale) and twelve new ships in three looks: Terran, alien and dice.', page: 'games/rigged.html?who=captain' },
+  { date: '2026-12-22', title: 'Spike against Bärchen', pic: 'thumbs/fight.jpg', text: 'The characters share moves now: walk, punch, kick, block, get hit, fall. See them on the Characters page, or watch two of them fight.', page: 'games/fight.html' },
+  { date: '2026-12-21', text: 'A new character: Delinda Sheridan, textured, with a face that talks.', page: 'games/rigged.html?who=delinda' },
+  { date: '2026-12-21', title: 'A tidier Pointella', pic: 'thumbs/tidier.jpg', text: 'Resources first, news as cards, and game tabs with icons. In the ships and characters pages no button lies on another any more.', page: 'games/ships.html?ship=alien-dart' },
+  { date: '2026-12-21', title: 'An opening for the chill galaxy', pic: 'thumbs/opening.jpg', text: 'The first time you go chill, the cast shows you the galaxy, your home system and the pirates, in live 3D.', page: 'games/lms.html?chill' },
+  { date: '2026-12-21', title: 'The cast has voices', pic: 'thumbs/talk.jpg', text: 'Every line is spoken in the character\'s own voice and mood, with smoother faces and mouth shapes for each sound.', page: 'games/talk.html?view=textured&talk=1' },
+  { date: '2026-12-21', title: 'Ships on parade', pic: 'thumbs/promo-vault.jpg', text: 'Ships: Play all shows every ship in turn, turning, with its name and fleet.', page: 'games/ships.html?tour=1' },
+  { date: '2026-12-21', title: 'Meet the whole cast', pic: 'thumbs/cast.jpg', text: 'Characters: Play all shows every character in turn, looking around, with its name.', page: 'games/rigged.html?tour=1' },
+  { date: '2026-12-21', title: 'The big promo picture', pic: 'thumbs/vault.jpg', text: 'The promo picture is now the large 9:16 one: twelve new ships in three sets, a boss fight and the whole cast by name, Bärchen included.', page: 'games/promo.html' },
+  { date: '2026-12-21', title: 'Five characters, twelve ships', pic: 'thumbs/fleets.jpg', text: 'Five new characters made with the face rules (captain, raider, two punks, femme fatale) and twelve new ships in three looks: Terran, alien and dice.', page: 'games/rigged.html?who=captain' },
   { date: '2026-12-21', text: 'A promo picture of today\'s new assets on the start page: the story scene, the three ships in team colours, a ship battle and the heroes, all real frames from the pages.', page: 'games/promo.html' },
   { date: '2026-12-21', text: 'Promo player: a Last Man Standing trailer played live from the real pages, each shot loaded behind the last with its clock stopped and started at the cut.', page: 'games/promo.html' },
   { date: '2026-12-21', text: 'Faces that talk: the textured faces open their mouths clean and dark now, and the talking frame has a Highlights pill for the textured look.', page: 'games/talk.html?view=textured' },

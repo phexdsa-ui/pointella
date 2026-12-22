@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fight · Pointella</title>
+<script src="../test-errors.js"></script>
+<script src="../src/promo/clock.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="../ui/viewer.css">
+<style>
+/* A staged fight between two characters (docs/characters.md, "A staged fight"). */
+#sky { position: fixed; inset: 0; background: radial-gradient(90% 60% at 20% 30%, rgba(79,209,255,.16), transparent 65%), radial-gradient(90% 60% at 80% 30%, rgba(255,209,102,.13), transparent 65%), #04050b; }
+.row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.row > span { font-size: 12px; color: var(--ink-muted); width: 32px; }
+.row .vw-pick { justify-content: flex-start; padding: 0; }
+.row .pt-key { height: 36px; }
+/* each one's name and health: a row of dots that go out */
+#bars { position: absolute; top: 6px; left: 12px; right: 12px; z-index: 2; display: flex; justify-content: space-between; gap: 16px; pointer-events: none; }
+#bars > div { display: flex; flex-direction: column; gap: 6px; color: rgb(var(--side)); min-width: 0; }
+#bars > div:last-child { align-items: flex-end; }
+#bars b { font: 400 clamp(15px, 4.4vmin, 24px)/1 var(--font-display); color: rgb(var(--side)); }
+#bars p { margin: 0; display: flex; gap: clamp(2px, .7vmin, 5px); }
+#bars > div:last-child p { flex-direction: row-reverse; }
+#bars i { width: clamp(6px, 1.7vmin, 11px); height: clamp(6px, 1.7vmin, 11px); border-radius: 50%; background: var(--night-600); transition: background .25s, box-shadow .25s; }
+#bars i.on { background: rgb(var(--side)); box-shadow: 0 0 8px rgb(var(--side) / .8); }
+.left { --side: 79 209 255; } .right { --side: 255 209 102; } /* the story scene's sides: sky and amber */
+#say { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 2; margin: 0 auto; width: fit-content; max-width: 30em; box-sizing: border-box; padding: 8px 14px; border-radius: 16px; font-size: 16px; line-height: 1.3; pointer-events: none;
+  background: color-mix(in srgb, rgb(var(--side)) 20%, var(--night-900)); border: 1px solid rgb(var(--side) / .5); }
+#say b { color: rgb(var(--side)); font-weight: 600; margin-right: .4em; }
+#won { position: absolute; top: calc(14px + 10vmin); left: 0; right: 0; z-index: 2; margin: 0; text-align: center; font: 400 clamp(26px, 9vmin, 56px)/1 var(--font-display); color: rgb(var(--side)); text-shadow: 0 0 24px rgb(var(--side) / .7); pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<div class="vw">
+  <div class="vw-top">
+    <div class="row"><span>Left</span><div id="left" class="vw-pick"></div></div>
+    <div class="row"><span>Right</span><div id="right" class="vw-pick"></div></div>
+  </div>
+  <div class="vw-stage" id="stage">
+    <canvas id="gl"></canvas>
+    <div id="bars" hidden><div class="left"><b></b><p></p></div><div class="right"><b></b><p></p></div></div>
+    <p id="won" class="left" hidden></p>
+    <p id="say" hidden></p>
+    <div id="load" class="vw-load"><div id="steps" class="vw-steps"></div><div id="msg" class="vw-msg">Loading…</div></div>
+  </div>
+  <div class="vw-dock" id="bar">
+    <div class="vw-keys">
+      <button id="again" class="pt-key main" data-ic="roll"><span>Again</span></button>
+      <button id="slow" class="pt-key" data-ic="time" aria-pressed="false"><span>Slow</span></button>
+      <button id="glow" class="pt-key" data-ic="glow"><span>Highlights</span></button>
+      <button id="sound" class="pt-key" data-ic="sound"><span>Sound</span></button>
+    </div>
+  </div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// A staged fight (src/story/fight.js) between two textured characters: Spike and Bärchen unless told otherwise.
+// ?a=<id>&b=<id> who (left, right); ?voice=0 starts with Sound off; ?slow=1; ?t=<s> starts there, ?hold=1 stands still there.
+// Sound lets a browser play it only after a touch: the first tap anywhere starts it. Drag turns the view, the wheel zooms.
+// tests read window.__fight (t, fight, ids, loading, error, frames, fighters, sparks, seek(t)).
+import * as THREE from 'three';
+import { buildTextured } from '../src/chars/cast/build-textured.js';
+import { RIGGED } from '../src/chars/cast/rigged.js';
+import { createActor } from '../src/chars/moves/play.js';
+import { makeFight } from '../src/story/fight.js';
+import { createArena } from '../src/story/arena.js';
+import { createThuds } from '../src/story/thuds.js';
+import { createTalker, talkTurns } from '../src/chars/talk.js';
+import { createVoice } from '../src/chars/voice.js';
+import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
+
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), canvas = $('gl');
+const IDS = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff); // who can fight: textured, with free arms
+const pick = (k, d) => (IDS.includes(q.get(k)) ? q.get(k) : d);
+const state = window.__fight = { ids: [pick('a', 'punk-man'), pick('b', 'polar-bear')], t: 0, fight: null, fighters: [], loading: false, error: null, frames: 0, slow: q.get('slow') === '1', hold: q.get('hold') === '1', glow: true, steps: [], said: [], hits: 0, seek: (t) => { state.t = t; settle(); } };
+const three = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); three.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 400);
+scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a1c26, 1.3));
+const key = new THREE.DirectionalLight(0xfff2e0, 2.4); key.position.set(-4, 9, 10); scene.add(key);
+for (const [x, c] of [[-14, 0x4fd1ff], [14, 0xffd166]]) { const l = new THREE.DirectionalLight(c, 1.3); l.position.set(x, 5, -9); scene.add(l); } // each side's colour from behind
+const arena = createArena(scene), voice = createVoice({ on: q.get('voice') !== '0' }), thuds = createThuds();
+state.arena = arena; state.cam = cam;
+
+const DOTS = 12; for (let i = 0; i < DOTS; i++) $('steps').append(document.createElement('i'));
+async function step(at, text) {
+  state.steps.push(text); [...$('steps').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * DOTS))); $('msg').textContent = text;
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+}
+const made = new Map(); // id -> the built character, kept for the next fight (the two last ones)
+async function build(id, part) {
+  if (made.has(id)) return made.get(id);
+  const c = await buildTextured(scene, id, { jaw: true, step: (at, text) => step((part + at) / 2, text) });
+  c.actor = createActor(c); // at rest, before it is put anywhere
+  c.place = new THREE.Group(); let g = c.mesh; while (g.parent !== scene) g = g.parent; scene.add(c.place); c.place.add(g);
+  const gone = c.dispose; c.dispose = () => { gone(); scene.remove(c.place); c.place.remove(g); };
+  c.show = (on) => { c.place.visible = on; c.highlights.visible = on && state.glow; };
+  made.set(id, c); return c;
+}
+let asked = 0;
+async function start(ids = state.ids) {
+  const mine = ++asked; state.ids = ids; hush(); Object.assign(state, { loading: true, error: null, fight: null, steps: [] });
+  $('load').hidden = false; $('bars').hidden = $('won').hidden = true; $('msg').classList.remove('bad');
+  for (const [i, row] of [$('left'), $('right')].entries()) for (const b of row.children) { lit(b, b.dataset.who === ids[i]); b.disabled = b.dataset.who === ids[1 - i]; }
+  try {
+    for (const [id, c] of made) { c.show(false); if (!ids.includes(id)) { c.dispose(); made.delete(id); } } // a phone keeps two at most
+    const F = [];
+    for (const [i, id] of ids.entries()) { F.push(await build(id, i)); if (mine !== asked) return; F[i].show(false); }
+    F.forEach((c, i) => { c.talker = createTalker({ seed: i + 1 }); c.show(true); });
+    state.fighters = F; state.fight = makeFight({ id: ids[0], actor: F[0].actor }, { id: ids[1], actor: F[1].actor });
+  } catch (e) {
+    if (mine !== asked) return;
+    state.error = String(e?.message ?? e); state.loading = false; $('msg').textContent = `Could not load the fight: ${state.error}. Tap a name to try again.`; $('msg').classList.add('bad'); return;
+  }
+  [...$('bars').children].forEach((d, i) => { d.querySelector('b').textContent = RIGGED[ids[i]].title; d.querySelector('p').replaceChildren(...Array.from({ length: 12 }, () => document.createElement('i'))); });
+  $('load').hidden = true; $('bars').hidden = false; state.loading = false;
+  state.t = Math.max(0, +(q.get('t') || 0)); settle();
+}
+let done = 0, line = null, last = performance.now(); // done: events and lines before this time have happened
+function settle() { done = state.t; line = null; hush(); arena.reset(state.t); state.hits = 0; state.said = []; lastEye = null; }
+function hush() { voice.stop(); $('say').hidden = true; line = null; }
+function say(l) {
+  const id = state.ids[l.who]; state.said.push(l.text); line = { ...l, id, v: null, secs: l.text.length / 14 };
+  $('say').className = l.who ? 'right' : 'left'; $('say').replaceChildren(Object.assign(document.createElement('b'), { textContent: RIGGED[id].title }), l.text); $('say').hidden = false;
+  const mine = line; if (voice.on && voice.has(id, l.text)) voice.play(id, l.text).then((v) => { if (line !== mine) v?.stop(); else if (v) { mine.v = v; mine.secs = v.dur; mine.t = state.t; } });
+}
+
+const HURT = { jawOpen: 0.5, eyeClose: 0.9, browFurrow: 0.9, upperLipRaise: 0.7, mouthWide: 0.5, smile: -0.5, lipPress: 0 };
+function draw(t, dt) {
+  const f = state.fight, S = f.at(t), M = f.mood(t);
+  S.forEach((s, i) => {
+    const c = state.fighters[i], talking = line?.who === i && t < line.t + line.secs, V = talking ? line.v : null, text = line?.text ?? '';
+    const p = c.talker.update(dt, { talking, text, at: talking ? (V ? V.said() : (t - line.t) / line.secs) * text.length : 0, mood: M[i].out ? 'sadness' : M[i].mood, level: V ? V.level() : null, mouth: V?.mouth?.() ?? null });
+    const face = { ...p }; for (const [k, v] of Object.entries(HURT)) face[k] = (face[k] ?? 0) + (v - (face[k] ?? 0)) * M[i].pain;
+    if (M[i].out) { face.eyeClose = 1; face.jawOpen = Math.max(face.jawOpen, 0.15); }
+    if (!M[i].out) talkTurns(s.extra.turns, t, p, talking);
+    c.place.position.set(s.x, -c.actor.floor * s.size, 0); c.place.rotation.y = s.dir * Math.PI / 2; c.place.scale.setScalar(s.size); c.place.updateMatrixWorld(true);
+    c.actor.apply(s.pose, s.extra); c.place.updateMatrixWorld(true);
+    if (c.highlights.visible) c.update();
+    c.face?.set(face); s.hip = c.actor.spot('Hip'); s.wx = s.x + s.dir * s.hip.z * s.size; s.hy = (s.hip.y - c.actor.floor) * s.size; { const e = c.actor.spot('Head'); s.head = [s.x + s.dir * e.z * s.size, (e.y - c.actor.floor) * s.size]; } s.ends = ['Head', 'L_Foot', 'R_Foot', 'Hip'].map((b) => s.x + s.dir * c.actor.spot(b).z * s.size); state.face = face;
+  });
+  state.now = S;
+  f.health(t).forEach((h, i) => { const n = Math.ceil(h * 12 - 1e-6); [...$('bars').children[i].querySelector('p').children].forEach((d, k) => d.classList.toggle('on', k < n)); });
+  arena.update(t, S.map((s) => [s.wx, s.hy]));
+  shoot(t, S, dt);
+}
+// the camera: both in the picture, closer while they talk and at the last blow, a push at each hit; a drag turns it
+let turn = 0, tilt = 0, zoom = 1, lastEye = null;
+function shoot(t, S, dt) {
+  const f = state.fight, ends = S.flatMap((s) => s.ends), a = Math.min(...ends), b = Math.max(...ends), asp = cam.aspect, wide = asp > 1.1;
+  const l = f.lines.findLast((x) => x.t - 0.15 <= t && t < x.t + 2.1), slow = Math.max(0, 1 - Math.abs(t - f.last) / 1.3), end = Math.max(0, Math.min(1, (t - f.last - 1.4) / 1));
+  let look = [(a + b) / 2, 5.3, 0], yaw = 0.12 * Math.sin(t * 0.25) - 0.1, pitch = 0.1, w = b - a + (wide ? 6 : 4), h = 14;
+  if (l && t < f.last) { const s = S[l.who]; look = [s.head[0] + s.dir * 0.4, s.head[1] - 0.9, 0]; yaw = s.dir * 0.75; w = 5.5; h = 6.5; pitch = 0; }
+  if (slow > 0) { yaw += 0.5 * slow; pitch -= 0.08 * slow; h -= 2 * slow; }
+  if (end > 0) { look[1] += end * 0.6; yaw = yaw * (1 - end) + 0.35 * end; w += 3 * end; h += 1.5 * end; }
+  const fov = 30 * Math.PI / 180, dist = Math.max(h / 2 / Math.tan(fov / 2), w / 2 / Math.tan(fov / 2) / asp) * zoom;
+  const goal = [...look, dist, yaw, pitch]; lastEye = lastEye && dt > 0 ? lastEye.map((x, i) => x + (goal[i] - x) * (1 - Math.exp(-dt * 4.5))) : goal;
+  const [x, y, z, d, Y, P] = lastEye, yy = Y + turn, pp = Math.max(-0.05, Math.min(1.2, P + tilt)), k = arena.shake(t);
+  cam.position.set(x + Math.sin(yy) * Math.cos(pp) * d + k[0], Math.max(0.6, y + Math.sin(pp) * d + k[1]), z + Math.cos(yy) * Math.cos(pp) * d); cam.lookAt(x + k[0], y + k[1], z);
+}
+
+function tick() {
+  requestAnimationFrame(tick);
+  const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const f = state.fight; if (!f || state.loading) return;
+  if (!state.hold) state.t = Math.min(f.secs, state.t + dt * f.rate(state.t) * (state.slow ? 0.35 : 1));
+  const t = state.t;
+  for (const l of f.lines) if (l.t > done && l.t <= t) say(l);
+  for (const e of f.events) if (e.t > done && e.t <= t) {
+    if (e.p) { arena.burst(e); if (voice.on) thuds.play(e); }
+    if (e.kind === 'hit') state.hits++;
+  }
+  done = Math.max(done, t);
+  if (line && t > line.t + line.secs + 0.6) hush();
+  const over = t > f.last + 1.6; if ($('won').hidden === over) { $('won').hidden = !over; $('won').textContent = `${RIGGED[state.ids[0]].title} wins`; }
+  draw(t, dt); three.render(scene, cam); state.frames++;
+}
+
+for (const [i, row] of [$('left'), $('right')].entries()) {
+  for (const id of IDS) row.append(viewKey(RIGGED[id].title, null, { data: { who: id }, onclick: () => start(i ? [state.ids[0], id] : [id, state.ids[1]]) }));
+  const to = pickRow(row); to(row.querySelector(`[data-who="${state.ids[i]}"]`));
+}
+dressKeys(document);
+const show = () => { lit($('sound'), voice.on); lit($('slow'), state.slow); lit($('glow'), state.glow); };
+$('again').onclick = () => { if (state.fight) { state.t = 0; settle(); } };
+$('slow').onclick = () => { state.slow = !state.slow; show(); };
+$('glow').onclick = () => { state.glow = !state.glow; for (const c of state.fighters) c.highlights.visible = state.glow; show(); };
+$('sound').onclick = () => { voice.on = !voice.on; if (!voice.on) voice.stop(); show(); };
+addEventListener('pointerdown', () => { voice.unlock(); thuds.unlock(); }, true);
+show();
+onStage($('stage'), (w, h) => { three.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); three.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); for (const c of state.fighters) c.highlights.material.uniforms.uScale.value = canvas.height / 2 / Math.tan(Math.PI / 12); state.scale = canvas.height / 2 / Math.tan(Math.PI / 12); arena.scale(state.scale); });
+let drag = null;
+canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) cannot be captured */ } });
+canvas.addEventListener('pointermove', (e) => { if (!drag) return; turn -= (e.clientX - drag.x) * 0.008; tilt = Math.max(-0.3, Math.min(0.9, tilt + (e.clientY - drag.y) * 0.005)); state.turn = turn; drag = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('pointerup', () => { drag = null; }); canvas.addEventListener('pointercancel', () => { drag = null; });
+canvas.addEventListener('wheel', (e) => { zoom = Math.max(0.5, Math.min(2, zoom * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
+tick(); start();
+</script>
+</body>
+</html>

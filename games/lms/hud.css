@@ -427,7 +427,7 @@ body[data-built] #side, body[data-built] #skills, body[data-built] #bring, body[
 body[data-watch] #side, body[data-watch] #skills, body[data-watch] #bring, body[data-watch] #edge { visibility: hidden; }
 
 /* the Wing page (wing-view.js, docs/lms/wings.md): a night page in the map's place, like 🏗 */
-#wings { position: fixed; inset: 0; background: rgba(5, 8, 18, .96); }
+#wings { position: fixed; inset: 0; background: rgba(5, 8, 18, .96); z-index: 20; }   /* full screen, over the HUD (Phex) */
 #wings[hidden], #wings [hidden] { display: none !important; }
 body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[data-wings] #edge { visibility: hidden; }
 #wings .wg-in { position: absolute; left: 72px; top: 120px; right: 8px; bottom: 60px; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 10px; border-radius: 18px; }
@@ -475,7 +475,7 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #wings .wg-why { margin: 0; min-height: 1.2em; color: var(--mood-amber); font: 500 14px/1.2 var(--font-text); }
 
 /* the Mercs page (merc-view.js, docs/lms/mercs.md): like the Wing page, in the map's place */
-#mercs { position: fixed; inset: 0; background: rgba(5, 8, 18, .96); }
+#mercs { position: fixed; inset: 0; background: rgba(5, 8, 18, .96); z-index: 20; }   /* full screen, over the HUD (Phex) */
 #mercs[hidden], #mercs [hidden] { display: none !important; }
 #mercs .mc-in { position: absolute; left: 72px; top: 120px; right: 8px; bottom: 60px; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 10px; border-radius: 18px; }
 #mercs .mc-top { display: flex; align-items: center; gap: 10px; flex: none; }
@@ -639,7 +639,7 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 }
 
 /* the Aerie's board (aerie-view.js, wings.md step 5): the Wing page's look */
-#aerieBoard { position: fixed; inset: 0; background: rgba(5, 8, 18, .96); }
+#aerieBoard { position: fixed; inset: 0; background: rgba(5, 8, 18, .96); z-index: 20; }   /* full screen, over the HUD (Phex) */
 #aerieBoard[hidden], #aerieBoard [hidden] { display: none !important; }
 #aerieBoard .wg-in { position: absolute; left: 72px; top: 120px; right: 8px; bottom: 60px; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 10px; border-radius: 18px; }
 #aerieBoard .wg-top { display: flex; align-items: center; gap: 10px; flex: none; }
@@ -701,3 +701,6 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #opening .op-begin span { font: 400 clamp(16px, 4vw, 24px)/1.2 var(--font-display); color: var(--mood-mint); letter-spacing: .12em; margin-bottom: 18px; }
 #opSkip { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
 body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
+/* the Mercs page's hot link to the Merc dock (Phex: "a hot link to the place") */
+#mercs .mc-go { margin-left: auto; font: 400 13px/1 var(--font-display); color: var(--dot-soft); }
+#mercs .mc-go[hidden] { display: none; }

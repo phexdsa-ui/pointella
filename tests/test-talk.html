@@ -48,7 +48,8 @@ const inside = (r, g, b) => r < 40 && g < 20 && b < 25; // FACE.dark itself, not
 const tooth = (r, g, b) => r > 40 && r < 145 && r - g < 0.16 * r + 2 && g >= b; // the teeth's bone grey (FACE.teeth), not the lips' red
 const darkRed = (r, g, b) => r < 130 && g < 75 && b < 85 && r > g + 15; // the mouth's inside (face-rig.js FACE.dark)
 // the picture changes between params a and b only between two heights (canvas pixels), and somewhere at all
-async function only(a, b, top, bottom) { const A = s().shot(a), B = s().shot(b), box = changed(A, B); s().release(); return { box, ok: !!box && box.n > 8 && box.y0 > top - 4 && box.y1 < bottom, text: box ? `${box.y0}-${box.y1} (${box.n} px), allowed ${top.toFixed(0)}-${bottom.toFixed(0)}` : 'nothing changed' }; }
+// Changed rows are whole pixels, the nose is not: a row counts from its lower edge.
+async function only(a, b, top, bottom) { const A = s().shot(a), B = s().shot(b), box = changed(A, B); s().release(); return { box, ok: !!box && box.n > 8 && box.y0 + 1 > top - 4 && box.y1 < bottom, text: box ? `${box.y0}-${box.y1} (${box.n} px), allowed ${(top - 4).toFixed(1)}-${bottom.toFixed(0)}` : 'nothing changed' }; }
 
 try {
   section('the talker on slow frames');
@@ -64,14 +65,14 @@ try {
   check(`${RIGGED[ids[0]].title} loads first`, await until(() => s()?.ready && s().who === ids[0], 120000), s()?.error ?? '');
   check('a pill for every character in the list whose face is measured', [...d().querySelectorAll('#cast button')].map((b) => b.dataset.who).join('|') === ids.join('|'));
   check('no pill for the draft faces (their face lines are a first guess): ' + drafts.join(', '), drafts.every((x) => !d().querySelector(`#cast [data-who="${x}"]`)));
-  check('the views and switches: Dots, Model, Textured, Highlights, Close, Moving parts, Talk, Voice', [...d().querySelectorAll('#bar button')].map((b) => b.textContent).join('|') === 'Dots|Model|Textured|Highlights|Close|Moving parts|Talk|Voice');
+  check('the views and switches: Dots, Model, Textured, Highlights, Close, Parts, Talk, Voice', [...d().querySelectorAll('#views button, #keys button')].map((b) => b.textContent).join('|') === 'Dots|Model|Textured|Highlights|Close|Parts|Talk|Voice');
   check('a pill for each mood, the engine\'s expressions', [...d().querySelectorAll('#moods button')].map((b) => b.dataset.mood).join('|') === 'neutral|joy|sadness|anger|surprise|fear');
-  check('it opens on the dots, still, as in the scene, each line\'s own mood', s().view === 'dots' && !s().talking && !s().parts && s().mood === null && button('[data-view="dots"]').classList.contains('primary'));
+  check('it opens on the dots, still, as in the scene, each line\'s own mood', s().view === 'dots' && !s().talking && !s().parts && s().mood === null && button('[data-view="dots"]').classList.contains('on'));
   const fr = d().getElementById('frame').getBoundingClientRect();
   check('the frame is the scene\'s: 3:4, on screen', Math.abs(fr.width / fr.height - 0.75) < 0.02 && fr.top >= 0 && fr.bottom <= d().documentElement.clientHeight, `${fr.width.toFixed(0)}x${fr.height.toFixed(0)}`);
   const dist0 = s().view3.dist;
   await tap(button('#close'));
-  check('tap Close: the face up close', s().close && button('#close').classList.contains('primary') && s().view3.dist < dist0 * 0.6, `${dist0} -> ${s().view3.dist}`);
+  check('tap Close: the face up close', s().close && button('#close').classList.contains('on') && s().view3.dist < dist0 * 0.6, `${dist0} -> ${s().view3.dist}`);
   await tap(button('#close'));
   check('tap Close again: the scene\'s framing', !s().close && Math.abs(s().view3.dist - dist0) < 1e-6);
 
@@ -79,7 +80,7 @@ try {
     const R = RIGGED[id];
     section(R.title);
     if (s().who !== id) { await tap(button(`#cast [data-who="${id}"]`)); await until(() => !s().ready, 2000); }
-    check(`tap ${R.title}: loads, its pill lit, its name in the frame`, await until(() => s().ready && s().who === id, 120000) && button(`#cast [data-who="${id}"]`).classList.contains('primary') && d().getElementById('name').textContent === R.title, s().error ?? '');
+    check(`tap ${R.title}: loads, its pill lit, its name in the frame`, await until(() => s().ready && s().who === id, 120000) && button(`#cast [data-who="${id}"]`).classList.contains('on') && d().getElementById('name').textContent === R.title, s().error ?? '');
     check(R.texture ? 'it has a Textured view' : 'no Textured view (no textured model)', button('[data-view="textured"]').hidden === !R.texture);
     const S = s(), nose = S.nose, M = S.marks, F = await (await fetch(filesOf(id).face)).json();
     const K = Math.max(1, M.corner / 0.15), DEEP = (M.depth ?? 0.32) + 0.13; // a muzzle (Bärchen): a bigger face, its mouth far behind its nose
@@ -121,7 +122,7 @@ try {
     check('model: the open mouth shows its dark inside', d1 > d0 + 15, `${d0} -> ${d1} px`);
 
     await tap(button('#parts'));
-    check('tap Moving parts: lit, with the key under the frame', s().parts && button('#parts').classList.contains('primary') && !d().getElementById('key').hidden);
+    check('tap Moving parts: lit, with the key under the frame', s().parts && button('#parts').classList.contains('on') && !d().getElementById('key').hidden);
     let shot = s().shot({});
     check('the model: the jaw in coral, the mouth and brows in amber', count(shot, coral) > 30 && count(shot, amber) > 30, `${count(shot, coral)} coral, ${count(shot, amber)} amber`);
     await tap(button('[data-view="dots"]')); shot = s().shot({});
@@ -136,12 +137,12 @@ try {
     check('the mouth takes the sounds\' shapes: wide, round or pressed', shape > 0.2, shape.toFixed(2));
     await tap(button('#moods [data-mood="joy"]'));
     let smile = 0;
-    check('tap Joy: lit, the face smiles while it talks', s().mood === 'joy' && button('#moods [data-mood="joy"]').classList.contains('primary') && await until(() => (smile = Math.max(smile, s().params.smile)) > 0.4, 3000), smile.toFixed(2));
+    check('tap Joy: lit, the face smiles while it talks', s().mood === 'joy' && button('#moods [data-mood="joy"]').classList.contains('on') && await until(() => (smile = Math.max(smile, s().params.smile)) > 0.4, 3000), smile.toFixed(2));
     await tap(button('#moods [data-mood="anger"]'));
     let furrow = 0;
     check('tap Anger: the brows come down and together', s().mood === 'anger' && await until(() => (furrow = Math.max(furrow, s().params.browFurrow)) > 0.4 && s().params.smile < 0.2, 3000), `${furrow.toFixed(2)} ${s().params.smile.toFixed(2)}`);
     await tap(button('#moods [data-mood="anger"]'));
-    check('tap Anger again: each line\'s own mood', s().mood === null && !d().querySelector('#moods .primary'));
+    check('tap Anger again: each line\'s own mood', s().mood === null && !d().querySelector('#moods .on'));
     await tap(button('#talk'));
     check('tap Talk again: still, the jaw shut', !s().talking && await until(() => s().jaw === 0, 3000) && !d().getElementById('frame').classList.contains('talking'), s().jaw);
 
@@ -162,15 +163,15 @@ try {
       let all = 0, dk = 0, tt = 0; for (let y = Math.max(0, y0); y <= Math.min(b.h - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(b.w - 1, x1); x++) { const i = (y * b.w + x) * 4; all++; const px = [b.data[i], b.data[i + 1], b.data[i + 2]]; if (inside(...px)) dk++; else if (tooth(...px)) tt++; }
       const gap = (dk + tt) / Math.max(1, all);
       check('textured: the gap between the lips is the mouth\'s inside, dark under the upper teeth, not the lips stretched across it (the bug: a torn red slit)', gap > 0.7 && dk > all * 0.3, `${(gap * 100).toFixed(0)}% of the mouth, ${dk} px dark, ${tt} px teeth (${all} px)`);
-      check('textured: the Highlights pill shows, lit (the highlight dots on, only those: no dot field)', !button('#hl').hidden && button('#hl').classList.contains('primary'));
+      check('textured: the Highlights pill shows, lit (the highlight dots on, only those: no dot field)', !button('#hl').hidden && button('#hl').classList.contains('on'));
       const on = s().shot({}); s().release();
       const white = count(on, (r, g, b) => r > 215 && g > 215 && b > 215) / (on.w * on.h);
       check('textured: the frame\'s night ground stays dark round the model (the bug: the highlights swelled into a white wash)', white < 0.03, `${(white * 100).toFixed(1)}% white`);
       await tap(button('#hl'));
       const off = s().shot({}); s().release();
-      check('tap Highlights: the dots go, the texture stays', !s().highlights && !button('#hl').classList.contains('primary') && (changed(on, off)?.n ?? 0) > 20, `${changed(on, off)?.n ?? 0} px changed`);
+      check('tap Highlights: the dots go, the texture stays', !s().highlights && !button('#hl').classList.contains('on') && (changed(on, off)?.n ?? 0) > 20, `${changed(on, off)?.n ?? 0} px changed`);
       await tap(button('#hl'));
-      check('tap it again: the dots back', s().highlights && button('#hl').classList.contains('primary'));
+      check('tap it again: the dots back', s().highlights && button('#hl').classList.contains('on'));
       await tap(button('[data-view="dots"]'));
       check('back on Dots: no Highlights pill', button('#hl').hidden);
     }

@@ -66,20 +66,20 @@ try {
     let y0 = s().yaw; const f1 = s().frames; await until(() => s().frames > f1 + 10, 20000); // ten frames, however slow the machine (each frame is at most 0.1 s of turning)
     check('it turns by itself', s().yaw - y0 > 0.01, (s().yaw - y0).toFixed(3));
     await tap(d().getElementById('spin'));
-    y0 = s().yaw; await wait(500); check('tap Turn: it holds still', Math.abs(s().yaw - y0) < 1e-6 && !d().getElementById('spin').classList.contains('primary'));
+    y0 = s().yaw; await wait(500); check('tap Turn: it holds still', Math.abs(s().yaw - y0) < 1e-6 && !d().getElementById('spin').classList.contains('on'));
     await drag(d().getElementById('gl'), { x: 100, y: 320 }, { x: 260, y: 320 });
     check('a drag turns it', Math.abs(s().yaw - y0) > 0.5, (s().yaw - y0).toFixed(2));
-    await tap(d().getElementById('spin')); check('tap Turn again: it turns again', s().spin && d().getElementById('spin').classList.contains('primary'));
-    await tap(d().getElementById('lights')); check('tap Highlights: the dots go', !s().highlights && !d().getElementById('lights').classList.contains('primary'));
+    await tap(d().getElementById('spin')); check('tap Turn again: it turns again', s().spin && d().getElementById('spin').classList.contains('on'));
+    await tap(d().getElementById('lights')); check('tap Highlights: the dots go', !s().highlights && !d().getElementById('lights').classList.contains('on'));
     await tap(d().getElementById('lights')); check('tap Highlights again: they are back', s().highlights);
   }
   section('team colours');
   check('the teams are Last Man Standing\'s, with the same colours', SHIP_TEAMS.map((t) => `${t.name}${t.color}`).join() === TEAMS.map((t) => `${t.name}${t.color}`).join());
-  check('a pill for every team, the first lit', [...d().querySelectorAll('#teams button')].map((b) => b.dataset.team).join('|') === SHIP_TEAMS.map((t) => t.id).join('|') && d().querySelector(`#teams [data-team="${SHIP_TEAMS[0].id}"]`).classList.contains('primary'));
+  check('a pill for every team, the first lit', [...d().querySelectorAll('#teams button')].map((b) => b.dataset.team).join('|') === SHIP_TEAMS.map((t) => t.id).join('|') && d().querySelector(`#teams [data-team="${SHIP_TEAMS[0].id}"]`).classList.contains('on'));
   for (const T of SHIP_TEAMS.slice(1)) {
     const before = s().teamRGB.join();
     await tap(d().querySelector(`#teams [data-team="${T.id}"]`));
-    check(`tap ${T.name}: it is lit and the glow and highlights take its colour`, s().team === T.id && d().querySelector(`#teams [data-team="${T.id}"]`).classList.contains('primary') && s().teamRGB.join() !== before);
+    check(`tap ${T.name}: it is lit and the glow and highlights take its colour`, s().team === T.id && d().querySelector(`#teams [data-team="${T.id}"]`).classList.contains('on') && s().teamRGB.join() !== before);
   }
   section('shots in bursts, only ahead (Phex: "the shots need to be in bursts and cant last when the ships turn away")');
   { // two ships 30 apart, noses on each other, the clock stepped by hand
@@ -112,7 +112,7 @@ try {
   frame.src = `../games/ships.html?ship=${ids[0]}&speed=4`;
   check('the page loads again, battles at four times the speed', await until(() => s()?.ship === ids[0], 90000));
   await tap(d().getElementById('fight'));
-  check('tap Battle: a second ship comes in, the next in the list, in the next team\'s colour', await until(() => s().battle, 90000) && s().battle.foe === ids[1 % ids.length] && s().battle.foeTeam === SHIP_TEAMS[1].id && d().getElementById('fight').classList.contains('primary'));
+  check('tap Battle: a second ship comes in, the next in the list, in the next team\'s colour', await until(() => s().battle, 90000) && s().battle.foe === ids[1 % ids.length] && s().battle.foeTeam === SHIP_TEAMS[1].id && d().getElementById('fight').classList.contains('on'));
   check('each fights with its weapon (Last Man Standing\'s fleet types)', s().battle.weapons.join() === [SHIPS[ids[0]].weapon, SHIPS[ids[1 % ids.length]].weapon].join(), s().battle.weapons.join());
   check('two boss bars show who fights, in their team colours', !d().getElementById('hp').hidden && d().querySelectorAll('#hp .bar').length === 2);
   const B = () => s().battle.data;
@@ -130,7 +130,7 @@ try {
   const tourBtn = d().getElementById('tour'), nameEl = d().getElementById('name');
   await tap(d().getElementById('spin'));
   await tap(tourBtn);
-  check('tap Play all: the pill is lit and the ship turns again', tourBtn.classList.contains('primary') && s().tour && s().spin);
+  check('tap Play all: the pill is lit and the ship turns again', tourBtn.classList.contains('on') && s().tour && s().spin);
   check('it flies in from the side', await until(() => s().tourPhase === 'in' && Math.abs(s().tourOffset) > 1, 20000) || s().tourPhase === 'stand', `${s().tourPhase} ${s().tourOffset}`);
   check('then stands in the middle firing its weapon ahead', await until(() => s().tourPhase === 'stand' && s().tourOffset === 0 && s().fire?.shots > 0, 20000), JSON.stringify(s().fire));
   check('and flies out the other way', await until(() => s().tourPhase === 'out' && s().tourOffset > 1 && !s().fire, 20000), `${s().tourPhase} ${s().tourOffset}`);

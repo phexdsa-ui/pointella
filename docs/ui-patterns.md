@@ -140,6 +140,35 @@ For actions on one thing (repair, defend, upgrade, take down, watch, jump):
 a solid key with a coloured icon from [icons.md](icons.md) and a number for
 its cost or effect. One main key per row; a destroying key has a red rim.
 
+Where a row has little width, tabs stand with the icon over the word
+(`.pt-tabs.stack`), instead of cutting the word. A key that switches something
+is lit while it is on (`.pt-key.on`, with `aria-pressed`).
+
+### 8. A viewer page (`ui/viewer.css`, `ui/viewer.js`)
+
+For a page that shows one thing with controls round it: ships, characters,
+the talking frame. Phex sent a picture of the ships page with the colour pills
+lying under the row of buttons: "overlaps like those are a nogo". The rows were
+placed by hand from the bottom edge, so one that wrapped ran into the next.
+Now nothing is placed by hand:
+
+- `.vw` is a column of three boxes that share the screen: `.vw-top` (what to
+  look at: tabs, a `.vw-pick` row of keys), `.vw-stage` (the canvas, takes what
+  is left), `.vw-dock` (what to do with it). A row that wraps makes its box
+  taller and the stage smaller. On a phone on its side the controls are a
+  column at the right.
+- Controls are keys and tabs with icons: `viewKey(word, icon, ...)` in code, or
+  `<button class="pt-key" data-ic="turn"><span>Turn</span></button>` and
+  `dressKeys(root)`. `lit(el, on)` shows a key as on.
+- The canvas takes its size from `onStage(el, size)`, never from the window.
+- Words over the picture go in one column, `.vw-over`.
+- Add the page to the list in `tests/test-viewers.html`: it measures every
+  control at six sizes (small phone to desktop, and a phone on its side): none
+  on another, none cut off, none off the screen, big enough to tap.
+
+The story scene keeps its own full-screen layout, with the same keys, and is in
+that test too.
+
 ## Placing a new HUD part
 
 1. Put its element in `games/lms.html`, inside `#hud` if it can sit in the

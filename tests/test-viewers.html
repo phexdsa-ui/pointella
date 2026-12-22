@@ -1,0 +1,152 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: nothing overlaps</title>
+<!--
+  Phex, with a picture of the ships page's team colours lying under its buttons: "overlaps like those
+  are a nogo". So every viewer page (ui/viewer.css) and the start page is laid out at six sizes, phones
+  upright (320 wide too) and on their side, a tablet and a desktop, and each is checked:
+  no control lies on another, none runs off the screen (a row that scrolls sideways may go on), each is
+  at least 32 px to tap, and no word is cut off or runs out of its key. The pages are resized, not
+  loaded again, as when a phone is turned.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; }
+  #stage { position: fixed; top: 0; right: 0; border: 0; opacity: .5; pointer-events: none; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="page under test"></iframe>
+<script type="module">
+import { createChecks, tap, until, wait, frameErrors, keepStorage } from './test-touch.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+const restore = keepStorage(), frame = document.getElementById('stage');
+const W = () => frame.contentWindow, d = () => frame.contentDocument;
+const SIZES = [[320, 568], [360, 640], [412, 800], [740, 360], [820, 1180], [1280, 800]];
+
+// What lies where: every control on show, as the box a finger meets (cut to the row it scrolls in).
+function audit() {
+  const w = W(), doc = d(), vw = w.innerWidth, vh = w.innerHeight, bad = [];
+  const page = doc.scrollingElement;
+  if (page.scrollWidth > vw + 1) bad.push(`the page is ${page.scrollWidth} wide on ${vw}`);
+  const all = [...doc.querySelectorAll('button, a.pt-key, a.pt-tab, a.card, a.open')].filter((el) => el.checkVisibility?.({ visibilityProperty: true }) ?? el.getClientRects().length);
+  const name = (el) => `"${(el.textContent.trim() || el.getAttribute('aria-label') || el.id).slice(0, 24)}"`;
+  const boxes = [];
+  for (const el of all) {
+    let r = el.getBoundingClientRect(), box = { l: r.left, r: r.right, t: r.top, b: r.bottom };
+    if (r.width < 32 || r.height < 32) { if (el.id !== 'handle') bad.push(`${name(el)} is ${r.width.toFixed(0)} x ${r.height.toFixed(0)}`); }
+    let scrolls = false;
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      const s = w.getComputedStyle(p);
+      if (/auto|scroll/.test(s.overflowX + s.overflowY) && p !== doc.body && p !== doc.documentElement) {
+        const q = p.getBoundingClientRect(); scrolls = true;
+        box = { l: Math.max(box.l, q.left), r: Math.min(box.r, q.right), t: Math.max(box.t, q.top), b: Math.min(box.b, q.bottom) };
+      }
+    }
+    if (box.r - box.l < 1 || box.b - box.t < 1) continue; // scrolled out of its row
+    if (box.l < -1 || box.r > vw + 1) bad.push(`${name(el)} runs off the side`);
+    if (page.scrollHeight <= vh + 1 && !scrolls && (box.t < -1 || box.b > vh + 1)) bad.push(`${name(el)} runs off the top or the bottom`);
+    for (const word of el.querySelectorAll(':scope > span')) { // the word inside its key or tab
+      if (!el.matches('.pt-key, .pt-tab') || !word.getClientRects().length) continue;
+      const q = word.getBoundingClientRect();
+      if (q.left < r.left - 0.5 || q.right > r.right + 0.5 || word.scrollWidth > word.clientWidth + 1 && word.clientWidth) bad.push(`the word of ${name(el)} does not fit`);
+    }
+    boxes.push([el, box]);
+  }
+  for (let i = 0; i < boxes.length; i++) for (let k = i + 1; k < boxes.length; k++) {
+    const [a, p] = boxes[i], [b, q] = boxes[k];
+    if (a.contains(b) || b.contains(a)) continue;
+    if (a.closest('#nav') || b.closest('#nav') || a.closest('#bar') && doc.getElementById('runAll')) continue; // the start page's sticky bars slide over it on purpose
+    if (Math.min(p.r, q.r) - Math.max(p.l, q.l) > 1 && Math.min(p.b, q.b) - Math.max(p.t, q.t) > 1) bad.push(`${name(a)} lies on ${name(b)}`);
+  }
+  return { n: boxes.length, bad: [...new Set(bad)] };
+}
+const settle = () => new Promise((ok) => W().requestAnimationFrame(() => setTimeout(ok, 60)));
+async function sizes(what, also = () => null) {
+  for (const [w, h] of SIZES) {
+    frame.style.width = `${w}px`; frame.style.height = `${h}px`;
+    await settle();
+    const { n, bad } = audit(), more = also(w, h);
+    if (more) bad.push(more);
+    check(`${what} at ${w} x ${h}: ${n} controls, none on another, all on screen, words whole`, n > 0 && !bad.length, bad.slice(0, 6).join(' · '));
+  }
+}
+// The three boxes of a viewer page share the screen: the picture never runs under the controls, and keeps its share.
+function boxesApart(w, h) {
+  const r = (q) => d().querySelector(q)?.getBoundingClientRect(), s = r('.vw-stage'), out = [];
+  for (const q of ['.vw-top', '.vw-dock']) { const o = r(q); if (Math.min(s.right, o.right) - Math.max(s.left, o.left) > 1 && Math.min(s.bottom, o.bottom) - Math.max(s.top, o.top) > 1) out.push(`the picture lies under ${q}`); }
+  if (s.width * s.height < w * h * 0.38) out.push(`the picture has only ${(100 * s.width * s.height / w / h).toFixed(0)}% of the screen`);
+  const cv = [...d().querySelectorAll('.vw-stage > canvas')].find((c) => !c.hidden);
+  if (cv && Math.abs(cv.width / cv.height - s.width / s.height) > 0.03) out.push(`the picture is stretched: ${cv.width} x ${cv.height}`);
+  return out.join(' · ');
+}
+async function open(url, ready, ms = 90000) {
+  frame.style.width = '412px'; frame.style.height = '800px';
+  frame.src = `../${url}`;
+  await wait(100);
+  return until(() => W().location.href.includes(url.split('?')[0]) && ready(), ms);
+}
+
+try {
+  section('ships');
+  check('it loads', await open('games/ships.html', () => W().__ships?.ship));
+  await sizes('ships', boxesApart);
+  for (const set of ['alien', 'dice']) {
+    await tap(d().querySelector(`#sets [data-set="${set}"]`));
+    const keys = [...d().querySelectorAll('#fleet .pt-key')].filter((b) => !b.hidden);
+    check(`tap ${set}: its tab is lit, only its ships are there, the first one loads`, d().querySelector(`#sets [data-set="${set}"]`).classList.contains('on') && keys.length === 4
+      && keys[0].classList.contains('on') && await until(() => W().__ships.ship === keys[0].dataset.ship, 90000), `${keys.length} ${W().__ships.ship}`);
+  }
+  await sizes('the dice fleet', boxesApart);
+  { // two quick taps: the last one wins, and only one ship is in the scene
+    const [a, b] = ['terran', 'alien'].map((x) => d().querySelector(`#sets [data-set="${x}"]`));
+    a.click(); b.click();
+    await until(() => W().__ships.ship === 'alien-mothership', 90000); await wait(600);
+    check('two quick taps: the last one is the one that shows', W().__ships.ship === 'alien-mothership' && b.classList.contains('on') && !a.classList.contains('on'), W().__ships.ship);
+  }
+  { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
+
+  section('rigged characters');
+  check('it loads', await open('games/rigged.html?who=captain&voice=0', () => W().__rigged?.who));
+  await sizes('rigged characters', boxesApart);
+
+  section('staged fight');
+  check('it loads', await open('games/fight.html?voice=0&hold=1&t=3.5', () => W().__fight?.fight));
+  await sizes('staged fight', boxesApart);
+
+  section('talking frame');
+  check('it loads', await open('games/talk.html?who=captain&view=textured&parts=1', () => W().__talk?.ready && W().__talk.textured));
+  await sizes('talking frame', (w, h) => {
+    const f = d().getElementById('frame').getBoundingClientRect(), s = d().getElementById('stage').getBoundingClientRect(), l = d().getElementById('line').getBoundingClientRect();
+    return [boxesApart(w, h), Math.abs(f.height / f.width - 4 / 3) > 0.03 && `the frame is ${f.width.toFixed(0)} x ${f.height.toFixed(0)}, not 3:4`,
+      (f.top < s.top - 1 || f.bottom > l.top + 1 || f.left < s.left - 1 || f.right > s.right + 1) && 'the frame does not fit its place'].filter(Boolean).join(' · ');
+  });
+
+  section('characters in dots');
+  check('it loads', await open('games/characters.html?mute', () => W().charsReady));
+  await sizes('characters in dots', boxesApart);
+
+  section('story scene');
+  check('it loads', await open('games/scene.html?fs=0&voice=0', () => W().__scene?.ready));
+  await sizes('story scene');
+
+  section('the start page');
+  localStorage.setItem('pointella-tests-tab', 'models');
+  check('it loads', await open('index.html', () => d().querySelectorAll('#lists li').length > 10));
+  await sizes('the start page');
+  { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
+
+  section('the check itself');
+  { // the picture Phex sent: a row fixed under another one is found
+    frame.style.width = '412px'; frame.style.height = '800px'; await settle();
+    const keys = d().querySelectorAll('#gameCards .go .pt-key');
+    keys[1].style.marginLeft = '-40px'; await settle();
+    check('a key pushed onto its neighbour is found', audit().bad.some((x) => / lies on /.test(x)), audit().bad.join(' · '));
+    keys[1].style.marginLeft = '';
+  }
+} catch (e) { check('the checks ran to the end', false, e.message); }
+frame.remove();
+restore();
+t.done();
+</script>
