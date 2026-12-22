@@ -257,7 +257,7 @@ onStage($('stage'), (w, h) => {
     battle.update(dt * (+q.get('speed') || 1));
     $('hp').querySelectorAll('.bar').forEach((bar, i) => [...bar.children].forEach((d, k) => { d.style.background = k < Math.ceil(battle.hp[i] * 20) ? [TEAM, FOE][i].value.getStyle() : ''; }));
   }
-  if (state.tour && cur?.root.visible && cur.root.position.lengthSq() < 0.01 && !(state.tourPhase === 'stand' || (state.tourPhase === 'in' && now - state.shownAt > TOUR_IN * 800))) { state.flash = (state.flash ?? 0) + 1; state.flashAt = [state.tourPhase, state.ship, state.loading, ((now - state.shownAt) / 1000).toFixed(2)].join(' '); } // tests: never in the middle outside its stand
+  if (state.tour && cur?.root.visible && cur.root.position.lengthSq() < 0.01 && !(state.tourPhase === 'stand' || (state.tourPhase === 'in' && now - state.shownAt > TOUR_IN * 800) || (state.tourPhase === 'out' && now - state.shownAt >= (TOUR_IN + TOUR_SECS) * 1000 && now - state.shownAt < (TOUR_IN + TOUR_SECS + TOUR_OUT * 0.2) * 1000))) { state.flash = (state.flash ?? 0) + 1; state.flashAt = [state.tourPhase, state.ship, state.loading, ((now - state.shownAt) / 1000).toFixed(2)].join(' '); } // tests: never in the middle outside its stand (its last moment coming in and first moment going out are still near it)
   if (fire) { fire.setScale(DOTS.uniforms.uScale.value, r); fire.update(dt); state.fire = { shots: fire.shots[0], alive: fire.alive }; }
   renderer.render(scene, camera);
   if (cur) state.frames++;
