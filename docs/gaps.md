@@ -137,8 +137,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Big files downloaded once ([resources.md](resources.md)): the opening's download works on Phex's phone
   (2026-12-22). Not yet tried there: replaying it in flight mode, staying after an update, the voice filter in
   Listen, Me.
-- Pages and scripts as a set ([resources.md](resources.md)): not yet tried on a phone: an update without an
-  install, and the way back when a set does not start.
+- Pages and scripts as a set ([resources.md](resources.md)): an update without an install works on Phex's
+  phone (2026-12-22, 953 to 954). Not yet seen on a phone: the way back when a set does not start.
 - The release `res` keeps every version of every big file; GitHub's limit is 1000 files (a warning from 900).
 - Mini-games: when a game ends, `overlay.html` clears `game` before
   `closeMenu`, so the app gets `closeMenu`, never `gameOver`.
