@@ -18,17 +18,19 @@ matches go on and nobody has to reload.
   Start, or beside Back to the game, switches it off (PR 391).
 - **Better faces in the Chill opening.** Nova's eyes close properly and her
   smile is smaller (PR 396). While someone talks, the words lead the mouth and
-  the mood stays in the brows, eyes and head (PR 400).
+  the mood stays in the brows, eyes and head (PR 400). Fear looks softer on
+  everyone (PRs 400, 403).
 - **The right letters on the web.** The web page shows the game's own fonts
-  again. This one needs no release: it comes with PR 401.
+  again. This one needed no release: it is there already (PR 401).
 
 The Last Man Standing app grows by about 3 MB for the music.
 
 **Already on the site** (no release needed)
 
 - Ships: ten more flagships in alien and dice looks and five Terran ones, a
-  hauler, a mining ship and a pirate raider, and the first three ships as a
-  faction of their own, Gravity (PRs 392, 395, 398).
+  hauler, a mining ship and a pirate raider, and a fourth faction, Gravity:
+  the first three ships with a mothership, a dart and five flagships of their
+  own (PRs 392, 395, 398, 404).
 - Buildings: a new page with a station, a turret, a warp portal, a drill and a
   wrecked ship (PR 394).
 - Characters: Spike, Nova and Bärchen can wear a visor, a jetpack or a guitar
@@ -36,6 +38,10 @@ The Last Man Standing app grows by about 3 MB for the music.
 - Face tool: drag a character's eyes, lips and chin into place, and set how
   strong each mood is (PR 396).
 - The staged fight has punk rock under it (PR 391).
+- Dice table: after Save in the workshop the ring comes back, however long the
+  throw takes (PR 399).
+
+**The Pointella app** is much smaller: 117 MB, from 359 (PR 402).
 
 ## 2026-12-22, PR 390
 

@@ -184,6 +184,10 @@ against the code, and what was closed is noted under [Solved](#solved).
 Newest first, from 2026-12-22 on: what it was, and what closed it. Every line starts with its date
 (`tests/check-lists.mjs`): one without is still open and belongs above.
 
+- 2026-12-22: browser tests run on GitHub, the touched pages for every pull request and all of them at night; `test-lms-galaxy`, `test-fresh`, `test-dice`, `test-live-voice`, `test-dice-ring`, `test-lms-wings`, `test-catch-flick` and `test-split-app` pass there (PR 399).
+- 2026-12-22: after Save in the dice workshop the ring stayed away when the throw took longer than about 9 seconds (PR 399).
+- 2026-12-22: "Gravity" was cut off in its tab on the ships page with the phone on its side (PR 399).
+- 2026-12-22: the start page's build line shows the build, so GitHub Pages is set right.
 - 2026-12-22: the Gravity faction has its name from Phex ("gravity is fine") and the rest of its fleet: mothership, dart and five flagships (PR 404).
 - 2026-12-22: the released game on the web had no fonts, and would have had no music after the next release (PR 401).
 - 2026-12-22: the opening's portraits follow the voice's mouth shapes in live 3D (PR 377), and Chill's music plays under the scene (PR 391).
