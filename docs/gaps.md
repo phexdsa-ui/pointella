@@ -138,6 +138,11 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Smaller leftovers
 
+- Big files downloaded once ([resources.md](resources.md)): not yet tried on a phone (the first download,
+  staying after an update, the voice filter in Listen, Me). Then the follow-up Phex asked for ("good.
+  follow up plan"): pages and scripts through the same downloader, all or nothing, with a way back and signed.
+- Packs' catalog (Settings › Packs) is not signed; comes with that follow-up.
+- The release `res` keeps every version of every big file; GitHub's limit is 1000 files (a warning from 900).
 - Mini-games: when a game ends, `overlay.html` clears `game` before
   `closeMenu`, so the app gets `closeMenu`, never `gameOver`.
 - Living dice at rest (plain numbers after landing, PR for Phex's tower
@@ -194,6 +199,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 Newest first, from 2026-12-22 on: what it was, and what closed it.
 
+- 2026-12-22: Herd Guard as a pack tried on Phex's phone: removed, downloaded again, starts.
 - 2026-12-22: the released game on the web had no fonts, and would have had no music after the next release (PR 401).
 - 2026-12-22: the opening's portraits follow the voice's mouth shapes in live 3D (PR 377), and Chill's music plays under the scene (PR 391).
 - 2026-12-22: the Pointella app had grown from 267 to 359 MB with 3D models that no page in it opens; they are left out now, and a check keeps them out.

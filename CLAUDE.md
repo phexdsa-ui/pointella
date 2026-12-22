@@ -102,6 +102,10 @@ tabs and in text, no emoji; resources in any text show icon + colour.
   review; if the tools refuse the merge, ask Phex to say merge.
 - App WebViews must never navigate away from appassets: links out go through
   `WebAssets.openOutside`. (WebSockets are not navigation.)
+- Big files (models, music) are not in the APKs: `android/tools/res-bundles.mjs`
+  names them, the app downloads each once by its hash, the site loads them with
+  `keepFetch` ([docs/resources.md](docs/resources.md)). Never delete files from
+  the release `res`.
 - Every APK updates the same way ([docs/app-updates.md](docs/app-updates.md)):
   quiet check, update bubble, update in the app, and it opens again by itself
   after the install. A new APK builds on `android/shell` and `SelfUpdate`;

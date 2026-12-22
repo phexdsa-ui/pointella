@@ -48,8 +48,9 @@ after a build; the pill covers that, and no new and old files mix any more.
 - Pages: links between pages stay plain; a stale page is what the pill tells.
 - Dice and Tower have no version line, so no pill; their files are stamped.
 - A pack's game (`packs/<id>/<entry>`) is loaded from a URL built at run
-  time, so it is not stamped; its own imports are. Pictures, sounds and
-  fonts follow Pages' 10 minutes.
+  time, so it is not stamped; its own imports are. Pictures, voices and
+  fonts follow Pages' 10 minutes. 3D models and music are kept by their hash
+  ([resources.md](resources.md)).
 
 ## Rules for new code
 

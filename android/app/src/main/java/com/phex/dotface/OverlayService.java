@@ -238,6 +238,7 @@ public class OverlayService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        ResFiles.tidy(this); // the big files kept out of the APK: old ones go, changed ones come
         appAudio = new AppAudio(this, new Prefs(this).aiVoice());
         tools = new GameTools(this, json -> main.post(() -> {
             if (web != null) js("window.dotface && dotface.tools && dotface.tools(" + json + ")");
@@ -553,7 +554,7 @@ public class OverlayService extends Service {
         WebResourceResponse pack = WebAssets.packFile(this, path); // an installed pack (Packs.java)
         if (pack != null) return pack;
         try {
-            InputStream in = getAssets().open(path);
+            InputStream in = WebAssets.open(this, path); // the APK's, or a big file downloaded once (ResFiles.java)
             return new WebResourceResponse(mime(path), null, in);
         } catch (IOException e) {
             return new WebResourceResponse("text/plain", null, 404, "Not found", null, null);

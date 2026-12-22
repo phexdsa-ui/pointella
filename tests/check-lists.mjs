@@ -10,11 +10,15 @@
 // "N checks, K FAILED"); exits 1 on a failure.
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fileKey } from '../src/chars/visemes.js';
 import { APP_PAGES, checkWeb } from '../android/tools/check-web.mjs';
+import { BUNDLES } from '../android/tools/res-bundles.mjs';
+import { globRe, splitRes } from '../android/tools/split-res.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 let count = 0;
@@ -213,6 +217,25 @@ export function flavourIconProblems({ gradle, bytes }) {
   check(`every page the app opens is one its files are checked for (${new Set(opened).size})`, opened.length >= 5 && !unknown.length, unknown.join('\n'));
   const need = checkWeb(ROOT, APP_PAGES).files.filter((f) => out(f) || /\.glb\b/.test(read(f)));
   check('no page the app opens loads a 3D model', !need.length, need.join('\n'));
+}
+
+// ---- the apps' big files are taken out of the APK, each into a bundle (docs/resources.md) ----
+{
+  const res = Object.values(BUNDLES.lms).flatMap((b) => b.files.map(globRe));
+  const listed = [...readFileSync(join(ROOT, 'android/lms/build.gradle.kts'), 'utf8').matchAll(/"([^"*]+\.(?:glb|mp3))"/g)].map((m) => m[1]);
+  const inApk = listed.filter((f) => !res.some((r) => r.test(f)));
+  check(`the Last Man Standing app downloads its models and music once (${listed.length} files)`, listed.length > 20 && !inApk.length, inApk.join('\n'));
+  const web = mkdtempSync(join(tmpdir(), 'res-')), put = (f, s) => { mkdirSync(dirname(join(web, f)), { recursive: true }); writeFileSync(join(web, f), s); };
+  try {
+    put('web/m/a/x.glb', 'X'); put('web/m/b/x.glb', 'X'); put('web/m/b/y.glb', 'YY'); put('web/page.js', '1');
+    const l = splitRes([{ id: 'models', title: 'T', files: ['m/*/*.glb'] }, { id: 'none', files: ['none/**'] }], join(web, 'web'), join(web, 'out'));
+    const x = createHash('sha256').update('X').digest('hex');
+    check('the build moves big files out under their hash and lists them', l.files['m/a/x.glb'].sha === x && l.files['m/b/y.glb'].size === 2 && l.files['m/b/x.glb'].bundle === 'models' && !l.bundles.none &&
+      !existsSync(join(web, 'web/m/a/x.glb')) && existsSync(join(web, 'web/page.js')) && readdirSync(join(web, 'out')).length === 2 && readFileSync(join(web, 'out', x), 'utf8') === 'X' &&
+      JSON.parse(readFileSync(join(web, 'web/res-list.json'), 'utf8')).files['m/b/x.glb'].sha === x);
+    let refused = false; try { splitRes([{ id: 'code', files: ['*.js'] }], join(web, 'web'), join(web, 'out')); } catch { refused = existsSync(join(web, 'web/page.js')); }
+    check('... and refuses scripts and pages', refused);
+  } finally { rmSync(web, { recursive: true, force: true }); }
 }
 
 // ---- every voice file has its mouth shapes ----

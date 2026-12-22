@@ -7,13 +7,16 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { keepFetch } from '../res/keep.js';
 
 let seed = 5;
 export const reseed = (s) => { seed = s; };
 const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
 export async function loadGlb(url) {
-  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url); // Tripo's models are meshopt-compressed
+  const r = await keepFetch(url); // the site's models stay in the browser while they are the same (docs/resources.md)
+  if (!r.ok) throw new Error(`${r.status} ${url}`);
+  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await r.arrayBuffer(), THREE.LoaderUtils.extractUrlBase(url)); // Tripo's models are meshopt-compressed
   return g.scene;
 }
 

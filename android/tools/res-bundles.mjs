@@ -1,0 +1,24 @@
+// The big files each app takes out of its APK and downloads once, when they are
+// first needed (docs/resources.md). split-res.mjs reads this at build time.
+//
+//   app     the Gradle module (android/<app>)
+//   id      the bundle's name
+//   title   said in a note while it downloads ("Getting the voice filter, 26 MB, once");
+//           empty: no note (Last Man Standing's opening has its own loading bar)
+//   each    true: only the file asked for; else the first file asked for brings
+//           the rest of the bundle along in the background
+//   files   which files, from the app's web folder: * inside a folder, ** any folders
+//
+// Scripts and pages stay in the APK (docs/resources.md, "Next: pages and scripts").
+export const BUNDLES = {
+  app: [
+    { id: 'voice-filter', title: 'the voice filter', files: ['models/vocals.onnx'] },
+    { id: 'face-tracking', title: 'the face tracking', files: ['mediapipe/**/*.wasm', 'mediapipe/*.task'] },
+    { id: 'songs', title: '', each: true, files: ['media/library/*.mp3'] },
+  ],
+  lms: [
+    { id: 'characters', title: '', files: ['src/chars/cast/models/*/*.glb'] },
+    { id: 'ships', title: '', files: ['src/ships/models/*/*.glb'] },
+    { id: 'music', title: '', files: ['media/music/*.mp3'] },
+  ],
+};

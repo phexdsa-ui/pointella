@@ -67,6 +67,11 @@ jobs:
       - name: Stamp the files with the build
         run: node tests/stamp-site.mjs . "$GITHUB_RUN_NUMBER"
 
+      # The big files with their hashes, for the site and for the released game in
+      # /lms/: a browser keeps those that did not change (docs/resources.md).
+      - name: List the big files
+        run: node tests/res-list.mjs . lms
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
