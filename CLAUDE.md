@@ -108,8 +108,11 @@ tabs and in text, no emoji; resources in any text show icon + colour.
   `RestartAfterUpdateTest` fails when an app has no restart.
 - A new or changed line a character says (the scene's talk, `TALK_LINES`, the opening's chat): give
   it a mood in `LINE_MOODS` (`src/chars/voices/moods.js`) and run `node src/chars/voices/render.mjs` so it
-  has its voices ([docs/voices.md](docs/voices.md));
-  `tests/test-voice.html` fails until it does.
+  has its voices and their mouth shapes ([docs/voices.md](docs/voices.md));
+  `tests/test-voice.html` fails until it does. Every voice file needs its mouth
+  shapes (Phex: "creating a shapes file is mandatory in our pipeline"):
+  `render.mjs` makes them in the same run, and `tests/check-lists.mjs` (the
+  GitHub check) fails on a voice file without current ones.
 - Pages load `test-errors.js` as a plain script first, so errors show on a
   phone without a console.
 - A page that plays in the promo (`games/promo/shots.js`) loads

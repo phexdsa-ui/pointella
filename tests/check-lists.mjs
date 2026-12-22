@@ -10,9 +10,10 @@
 // "N checks, K FAILED"); exits 1 on a failure.
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileKey } from '../src/chars/visemes.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 let count = 0;
@@ -117,6 +118,24 @@ export function diceApkMissing({ read, start = 'games/dice.html', gradle, vendor
     ...[...addons].filter((d) => !dirs.includes(d)).map((d) => `three/addons/${d}/ is not kept by android/tools/fetch-vendor.sh`)];
 }
 
+// Every voice file needs its mouth shapes (Phex: "creating a shapes file is mandatory in our pipeline"): each
+// src/chars/voices/<character>/<key>.ogg has an entry in that folder's mouth.json, made from this very recording
+// (its fileKey) and not empty. Without one the mouth only opens and shuts with the loudness. voices is
+// { character: { key: bytes } }, mouths { character: mouth.json's object or null }. Returns what is wrong: [] when nothing.
+export function shapesMissing(voices, mouths) {
+  const out = [];
+  for (const [id, files] of Object.entries(voices)) {
+    const M = mouths[id];
+    for (const [key, bytes] of Object.entries(files)) {
+      const m = M?.[key];
+      if (!m) out.push(`${id}/${key}.ogg has no mouth shapes`);
+      else if (m[0] !== fileKey(bytes)) out.push(`${id}/${key}.ogg has shapes from another recording`);
+      else if (!m[1]) out.push(`${id}/${key}.ogg has empty mouth shapes`);
+    }
+  }
+  return out;
+}
+
 // ---- the repo ----
 
 const files = execFileSync('git', ['ls-files', '*.js', '*.mjs', '*.html'], { cwd: ROOT, encoding: 'utf8' })
@@ -178,6 +197,23 @@ export function flavourIconProblems({ gradle, bytes }) {
   check('every dice app after the first has its own launcher icon (Pointella Tower)', !icons.length, icons.join('\n'));
 }
 
+// ---- every voice file has its mouth shapes ----
+{
+  const V = join(ROOT, 'src/chars/voices'), voices = {}, mouths = {};
+  let n = 0;
+  for (const id of readdirSync(V, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)) {
+    const oggs = readdirSync(join(V, id)).filter((f) => f.endsWith('.ogg'));
+    if (!oggs.length) continue;
+    voices[id] = Object.fromEntries(oggs.map((f) => [f.slice(0, -4), readFileSync(join(V, id, f))]));
+    n += oggs.length;
+    const mj = join(V, id, 'mouth.json');
+    mouths[id] = existsSync(mj) ? JSON.parse(readFileSync(mj, 'utf8')) : null;
+  }
+  const bad = shapesMissing(voices, mouths);
+  check(`all ${n} voice files have their mouth shapes (else run src/chars/voices/visemes.mjs, docs/voices.md)`, bad.length === 0,
+    bad.slice(0, 12).join('\n') + (bad.length > 12 ? `\n... and ${bad.length - 12} more` : ''));
+}
+
 // ---- the checks catch what broke the start page (2026-12-14) ----
 
 if (process.argv.includes('--self-test')) {
@@ -200,6 +236,10 @@ if (process.argv.includes('--self-test')) {
   check('self-test: a dice app with the first app\'s icon, or none, is caught (Pointella Tower, 2026-12-17)',
     flavourIconProblems({ gradle: g2, bytes: (f) => (f.includes('/main/') ? A : f.includes('xxxhdpi') ? null : A) }).length === 10);
   check('self-test: ... and none when it has its own', flavourIconProblems({ gradle: g2, bytes: (f) => (f.includes('/main/') ? A : B) }).length === 0);
+  const ogg = Buffer.from('OggS voice'), other = Buffer.from('OggS other take');
+  check('self-test: a voice file with no shapes, or shapes from another recording, is caught', shapesMissing({ ivan: { a: ogg, b: ogg, c: ogg }, nova: { d: ogg } }, { ivan: { a: [fileKey(other), 'A5'], b: [fileKey(ogg), ''] }, nova: null }).join() ===
+    'ivan/a.ogg has shapes from another recording,ivan/b.ogg has empty mouth shapes,ivan/c.ogg has no mouth shapes,nova/d.ogg has no mouth shapes');
+  check('self-test: ... and none when each has its own', shapesMissing({ ivan: { a: ogg } }, { ivan: { a: [fileKey(ogg), 'A5_2'] } }).length === 0);
   check('self-test: empty news is caught', listProblems({ GROUPS: G, NEWEST: 1, TESTS: [{ file: 'a', title: 'A', group: 'core', about: 'x' }] }, { FEATURED: [], NEWS: [] }).length === 2);
 }
 
