@@ -5,6 +5,7 @@
 // 'built' message, net.built(sys)); a tap on one shows it the same way, with Jump to go there.
 //
 //   const bv = createBuiltView({ before, game, me, onLook, onAct, ask, galaxy, here, onJump })
+//   onClose()  its ✕ (default: just shut); full screen over the HUD, title and ✕ at the top (Phex)
 //   onWatch(sys, s)  👁 Watch (step 4): that system live without moving (watch-view.js)
 //   ask(sys)  ask the server for the team's systems and sys's structures; online(): in the galaxy online
 //   bv.take(m)  the server's answer
@@ -54,26 +55,30 @@ export function statsOf(s, g = null) {
   return out;
 }
 
-export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok: false }), isHome = () => false, sysName = () => '', ask = () => {}, online = () => false, galaxy = () => null, here = () => null, onJump = () => {}, onWatch = () => {}, doc = document }) {
+export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok: false }), isHome = () => false, sysName = () => '', ask = () => {}, online = () => false, galaxy = () => null, here = () => null, onJump = () => {}, onWatch = () => {}, onClose = () => api.close(), doc = document }) {
   const el = doc.createElement('div'); el.id = 'built'; el.hidden = true;
   el.innerHTML = `<div class="bv-in">
-  <div class="bv-list">
+  <div class="bv-head">
+    <b class="bv-title"><i class="ti" data-ic="built"></i><span>Buildings</span></b>
     <button class="bv-bar pt-panel" title="Your team's systems"><i class="ti" data-ic="system"></i><b class="bv-name"></b><span class="bv-home"></span><span class="bv-people"></span><i class="ti bv-more" data-ic="more"></i></button>
-    <div class="bv-far" hidden><button class="pt-key main bv-watch" data-ic="watch" title="Watch it live, without moving" aria-label="Watch"></button><button class="pt-key bv-jump" data-ic="jump" title="Jump there" aria-label="Jump there"></button><button class="pt-key bv-here" data-ic="home" title="Back to the system you are in" aria-label="Back to where you are"></button></div>
+    <div class="bv-top bv-stop" hidden><button class="pt-key bv-sback" data-ic="back" title="Back" aria-label="Back"></button><label class="bv-search pt-panel"><i class="ti" data-ic="search"></i><input type="search" placeholder="" aria-label="Find a system"></label></div>
+    <div class="bv-top bv-otop" hidden><button class="pt-key bv-back" data-ic="menu" title="Back to the list" aria-label="Back to the list"></button><b class="bv-oname"></b><button class="pt-key bv-prev" data-ic="back" title="The one before" aria-label="The one before"></button><span class="bv-of"></span><button class="pt-key bv-next" data-ic="next" title="The next one" aria-label="The next one"></button><button class="pt-key bv-info" data-ic="info" title="About it" aria-label="About it"></button></div>
+    <button class="pt-key bv-close" data-ic="close" title="Close" aria-label="Close"></button>
+  </div>
+  <div class="bv-list">
+    <div class="bv-line"><div class="bv-far" hidden><button class="pt-key main bv-watch" data-ic="watch" title="Watch it live, without moving" aria-label="Watch"></button><button class="pt-key bv-jump" data-ic="jump" title="Jump there" aria-label="Jump there"></button><button class="pt-key bv-here" data-ic="home" title="Back to the system you are in" aria-label="Back to where you are"></button></div>
     <nav class="pt-tabs bv-tabs" role="tablist"><button class="pt-tab on" role="tab" data-who="mine" data-ic="mine" title="Mine: what you built" aria-selected="true"><b></b></button><button class="pt-tab" role="tab" data-who="team" data-ic="team" title="Team: what your team built here" aria-selected="false"><b></b></button></nav>
-    <div class="bv-sum"></div>
+    <div class="bv-sum"></div></div>
     <div class="bv-split"><canvas class="bv-map" title="Your structures in this system: tap one"></canvas>
     <div class="bv-rows"></div>
     <p class="bv-none" hidden><i class="ti big" data-ic="build"></i></p></div>
   </div>
   <div class="bv-systems" hidden>
-    <div class="bv-top"><button class="pt-key bv-sback" data-ic="back" title="Back" aria-label="Back"></button><label class="bv-search pt-panel"><i class="ti" data-ic="search"></i><input type="search" placeholder="" aria-label="Find a system"></label></div>
     <nav class="pt-tabs bv-stabs" role="tablist"><button class="pt-tab on" role="tab" data-f="all" data-ic="all" title="All your team's systems with something built"><b></b></button><button class="pt-tab" role="tab" data-f="need" data-ic="alert" title="Needs you: under attack or hurt"><b></b></button><button class="pt-tab" role="tab" data-f="mine" data-ic="mine" title="Where you built"><b></b></button></nav>
     <div class="bv-srows"></div>
     <p class="bv-swait" hidden><i class="ti big" data-ic="wait"></i></p>
   </div>
   <div class="bv-one" hidden>
-    <div class="bv-top"><button class="pt-key bv-back" data-ic="menu" title="Back to the list" aria-label="Back to the list"></button><b class="bv-oname"></b><button class="pt-key bv-prev" data-ic="back" title="The one before" aria-label="The one before"></button><span class="bv-of"></span><button class="pt-key bv-next" data-ic="next" title="The next one" aria-label="The next one"></button><button class="pt-key bv-info" data-ic="info" title="About it" aria-label="About it"></button></div>
     <div class="bv-body"><canvas class="bv-art" title="Drag to turn it"></canvas><div class="bv-side pt-panel" hidden></div></div>
     <div class="bv-stats"></div>
     <div class="bv-keys"><button class="pt-key main bv-look" data-ic="map" title="Show on map: the camera on it" aria-label="Show on map"></button><button class="pt-key bv-act" data-act="repair" data-ic="repair" title="Repair: it mends in 20 s, you pay by the damage" aria-label="Repair"><span></span></button><button class="pt-key bv-act" data-act="defend" data-ic="defend" title="Defend: your fleets at home fly to it" aria-label="Defend"><span></span></button><button class="pt-key bv-act" data-act="upgrade" data-ic="upgrade" title="Upgrade: the next level, a convoy brings it" aria-label="Upgrade"><span></span></button><button class="pt-key danger bv-act" data-act="takeDown" data-ic="takedown" title="Take down: half its cost back. Tap twice" aria-label="Take down"><span></span></button><button class="pt-key main bv-watch" data-ic="watch" title="Watch it live, without moving" aria-label="Watch" hidden></button><button class="pt-key bv-jump" data-ic="jump" title="Jump there" aria-label="Jump there" hidden></button></div>
@@ -102,8 +107,12 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
   const teamRgb = () => rgb(TEAMS[g().P(ME()).team]?.color ?? C['mood-mint']);
 
   // ---------- the list: the bar, the tabs, the small map, a row a kind ----------
+  // which of the three is shown, each with its own part in the head (beside the title and ✕; upright under them)
+  function face(f) {
+    for (const [k, head] of [['list', '.bv-bar'], ['systems', '.bv-stop'], ['one', '.bv-otop']]) $(`.bv-${k}`).hidden = $(head).hidden = k !== f;
+  }
   function list() {
-    one = null; sheet = false; $('.bv-one').hidden = true; $('.bv-systems').hidden = true; $('.bv-list').hidden = false; sig = ''; fill();
+    one = null; sheet = false; face('list'); sig = ''; fill();
   }
   function healthDots(s) {
     const K = kOf(s), f = s.hp / K.hp, hit = isHit(s);
@@ -182,7 +191,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
   // ---------- a structure's page ----------
   function show(id) {
     const s = byId(id); if (!s) return list();
-    one = id; $('.bv-list').hidden = true; $('.bv-one').hidden = false; yaw = 0.6;
+    one = id; face('one'); yaw = 0.6;
     page();
   }
   function page() {
@@ -259,7 +268,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
 
   // ---------- the sheet of your team's systems (online, step 3) ----------
   function systems() {
-    one = null; sheet = true; $('.bv-list').hidden = true; $('.bv-one').hidden = true; $('.bv-systems').hidden = false;
+    one = null; sheet = true; face('systems');
     ask(at); lastAsk = performance.now(); sheetFill();
   }
   function sheetFill() {
@@ -281,6 +290,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
 
   // ---------- taps ----------
   $('.bv-bar').addEventListener('click', () => { if (online()) systems(); });
+  $('.bv-close').addEventListener('click', () => onClose());
   $('.bv-sback').addEventListener('click', list);
   for (const b of el.querySelectorAll('.bv-stabs .pt-tab')) b.addEventListener('click', () => { filter = b.dataset.f; sheetFill(); });
   $('.bv-search input').addEventListener('input', sheetFill);
@@ -305,7 +315,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
   $('.bv-prev').addEventListener('click', () => step(-1));
   $('.bv-next').addEventListener('click', () => step(1));
   $('.bv-info').addEventListener('click', () => { sideOn = !sideOn; side(); });
-  $('.bv-look').addEventListener('click', () => { const s = byId(one); if (!s) return; api.close(); onLook?.(s.x, s.y, s); });
+  $('.bv-look').addEventListener('click', () => { const s = byId(one); if (!s) return; onClose(); onLook?.(s.x, s.y, s); });
   for (const b of el.querySelectorAll('.bv-act')) b.addEventListener('click', () => {
     const s = byId(one); if (!s || far()) return;
     if (b.dataset.act === 'takeDown' && armed <= g().T) { armed = g().T + 4; page(); onAct('arm', s); return; }   // tap twice: it can't be undone
@@ -338,8 +348,6 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
       if (sheet) sheetFill(); else if (far()) { if (one != null) { if (byId(one)) page(); else list(); } else fill(); }
     },
     show, list,
-    // the box between the HUD's parts: right of the camera discs, under the avatar and the minimap, over the chat line
-    place(box) { const s = $('.bv-in').style; s.left = `${box.left}px`; s.top = `${box.top}px`; s.right = `${box.right}px`; s.bottom = `${box.bottom}px`; },
     tick(t) {
       if (!open) return;
       watchHits();

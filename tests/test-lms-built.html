@@ -7,7 +7,8 @@
   The 🏗 page, step 1 (games/lms/built-view.js, docs/lms/built.md; Phex: "plan an
   overview of built things in galaxy ... attributes, nice visuals of the structure"):
     - 🏗 is a camera disc in a chill world, none in a battle; it opens and shuts
-      the page in the map's place, the HUD stays without overlaps
+      the page full screen over the HUD (Phex: "thats not fullscreen yet"), with a
+      title and a ✕; on a phone on its side the list keeps most of the height
     - it opens on Mine (Phex: "opens on mine"), Team shows the team's too
     - a row a kind with its 3D model, count, numbers and health; a tap opens
       the structure, so does a tap on its mark on the small map; ‹ › step
@@ -69,11 +70,27 @@ try {
   const sta = add('station', 300, 0, L.ME, 600), t1 = add('turret', -500, 200, L.ME, 140), t2 = add('turret', -700, -300), dr = add('drill', 900, 500, L.ME, 200), mates = add('reactor', -200, -1200, mate.id, 250);
   check('🏗 is a camera disc with its icon', vis($('cam-built')) && $('cam-built').querySelector('canvas.di') && $('cam-built').dataset.icon === 'built');
   await tap($('cam-built')); await wait(400);
-  check('a tap opens the page in the map\'s place, 🏗 lit', L.builtView.isOpen && vis($('built')) && $('cam-built').classList.contains('on') && 'built' in d.body.dataset);
-  const a = L.hudAudit(d);
-  check('the HUD over it: no overlaps, all on screen', !a.overlap.length && !a.off.length, [...a.overlap, ...a.off].join(' | '));
-  const inner = box(q('#built .bv-in')), cams = box($('cams'));
-  check('the page sits right of the camera discs and inside the screen', inner.left >= cams.right && inner.right <= w.innerWidth && inner.bottom <= w.innerHeight && inner.height > 300, `${inner.left} ${inner.right} ${inner.height}`);
+  check('a tap opens the page, 🏗 lit', L.builtView.isOpen && vis($('built')) && $('cam-built').classList.contains('on') && 'built' in d.body.dataset);
+  const FULL = (r) => r.left <= 8.5 && r.top <= 8.5 && r.right >= w.innerWidth - 8.5 && r.bottom >= w.innerHeight - 8.5;
+  // what a finger meets: on a grid over the whole screen, always the page
+  const onTop = () => { const miss = []; for (let i = 1; i < 12; i++) for (let k = 1; k < 12; k++) { const x = w.innerWidth * i / 12, y = w.innerHeight * k / 12, e = d.elementFromPoint(x, y); if (!e?.closest('#built')) miss.push(`${Math.round(x)},${Math.round(y)} ${e?.id || e?.className}`); } return miss; };
+  check('it is full screen, 8 px from every edge', FULL(box(q('#built .bv-in'))), JSON.stringify(box(q('#built .bv-in'))));
+  check('…over the whole HUD: frame, counters, minimap, discs and chat are under it', !onTop().length, onTop().join(' | '));
+  check('its title, icon and word, and a ✕', vis(q('#built .bv-title')) && q('#built .bv-title').textContent === 'Buildings' && !!q('#built .bv-title canvas.di') && vis(q('#built .bv-close')));
+  const noOverlap = () => { const b = [...d.querySelectorAll('#built .bv-head > *, #built .bv-line > *, #built .bv-otop > *, #built .bv-split > *, #built .bv-body > *, #built .bv-stats, #built .bv-keys > *')].filter((e) => vis(e) && !e.matches('.bv-otop')).map((e) => [e.className, box(e)]), bad = [];
+    b.forEach(([n, r], i) => { if (r.right > w.innerWidth + 0.5 || r.bottom > w.innerHeight + 0.5) bad.push(`${n} off`); for (const [m, s] of b.slice(i + 1)) if (Math.min(r.right, s.right) - Math.max(r.left, s.left) > 1 && Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top) > 1) bad.push(`${n} on ${m}`); }); return bad; };
+  const size = async (W, H) => { fr.style.width = `${W}px`; fr.style.height = `${H}px`; await until(() => w.innerWidth === W && w.innerHeight === H, 2000); await wait(250); };
+  for (const [W, H] of [[834, 389], [640, 360], [360, 640], [412, 780]]) {
+    await size(W, H);
+    const a = noOverlap();
+    L.builtView.show(t1.id); await wait(150); const b = noOverlap(); L.builtView.list(); await wait(100);
+    check(`${W}×${H}: full screen, nothing on top of anything, list and structure`, FULL(box(q('#built .bv-in'))) && !onTop().length && !a.length && !b.length, [...a, ...b, ...onTop()].join(' | '));
+    if (W > H) { const rr = box(q('#built .bv-rows')), r3 = d.querySelectorAll('#built .bv-row')[2];
+      check(`${W}×${H}: the list has over 60% of the height, three rows whole`, rr.height > H * 0.6 && box(r3).bottom <= rr.bottom + 0.5, `${Math.round(rr.height)} of ${H}`); }
+  }
+  await tap(q('#built .bv-close')); await wait(200);
+  check('✕ shuts it, 🏗 off, the HUD back without overlaps', !L.builtView.isOpen && !vis($('built')) && !$('cam-built').classList.contains('on') && vis($('skills')) && !L.hudAudit(d).overlap.length);
+  await tap($('cam-built')); await wait(300);
   const tabs = [...d.querySelectorAll('#built .bv-tabs .pt-tab')];
   check('it opens on Mine, the tab lit, with the counts: 4 mine, 5 the team\'s', L.builtView.who === 'mine' && tabs[0].classList.contains('on') && tabs[0].textContent === '4' && tabs[1].textContent === '5', tabs.map((b) => b.textContent).join('/'));
   const rows = () => [...d.querySelectorAll('#built .bv-row')].map((r) => r.dataset.kind);
@@ -141,6 +158,7 @@ try {
   check('a hurt one: Repair is on, with its cost', !key('repair').disabled && key('repair').querySelector('[data-ic="ore"]') && /\d/.test(key('repair').textContent), key('repair').textContent);
   await tap(key('repair')); await wait(300);
   check('a tap: it mends, the ore is paid, a hint says so, the key lilac and off', t1.rep > 0 && me.ore < ore0 && $('hint').classList.contains('on') && key('repair').classList.contains('busy') && key('repair').disabled, `${t1.rep} ${me.ore} ${$('hintText').textContent}`);
+  { const h = $('hint'), hb = box(h), kb = box(q('#built .bv-keys')); check('the hint shows over the page, above the keys', getComputedStyle(h).visibility === 'visible' && Number(getComputedStyle(h.parentElement).zIndex) > Number(getComputedStyle($('built')).zIndex) && hb.bottom <= kb.top && hb.top > 0, `${hb.top} ${hb.bottom} ${kb.top}`); }
   check('the health bar mends in lilac', /b388eb/i.test(q('#built .bv-one').innerHTML));
   await tap(key('defend')); await wait(300);
   check('Defend: fleets go, or the hint says none are home', $('hint').classList.contains('on') && /on their way|no fleet/.test($('hintText').textContent), $('hintText').textContent);
