@@ -38,6 +38,9 @@ that the model is whole (a body, its colours) and opens it in the browser. You g
   choice: only Pixal3D makes a model from one picture there. Which one is best for characters is not compared yet.
 - Always on the subscription, never Spark. When the fast network refuses (its share for the day is used up), it goes on
   with the slow one by itself.
+- Jobs on the slow network sometimes hang while a new one takes a minute or two (seen 2026-12-22). So each picture is a job
+  of its own, a silent job gets another beside it after 4 minutes (2 on the fast network), and with one picture in, the
+  other has a minute and a half more. After 25 minutes with nothing it gives up.
 - Words give a realistic person; name a look ("cartoon", "anime style") for another. A picture keeps its own style.
 - What to expect: no skeleton, so it stands but does not move or talk; the back is made up from the front; chrome tends
   to turn white; small emblems smear. A character for the game's cast still goes the way in
