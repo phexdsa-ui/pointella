@@ -294,8 +294,9 @@ while building, open to change; Phex has not confirmed these).
   drones, the spider's web and venom, the watcher's charged sweeping beam.
 - Shots show from zoom 0.12 in; further out, battles stay plain dots.
 
-Lit dot spheres for motherships in the living dice looks (Bloom, Clockwork,
-Poison, Mimic; Frost shield, Ember beaten), constellation fleets with lit
+Motherships from their 3D models, one faction a team ([model-ships.md](model-ships.md));
+as before the models with `?ships=0`: lit dot spheres in the living dice looks
+(Bloom, Clockwork, Poison, Mimic; Frost shield, Ember beaten). Then constellation fleets with lit
 hulls, sand rocks, black hole bonuses. See
 [../mocks/README.md](../mocks/README.md#last-man-standing).
 
