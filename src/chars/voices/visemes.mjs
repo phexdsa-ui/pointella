@@ -20,11 +20,11 @@ const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? proces
 const model = arg('--model'), python = arg('--python', 'python3'), only = arg('--only'), again = process.argv.includes('--again');
 if (!model) { console.error('--model <dir> missing'); process.exit(1); }
 
-const texts = new Map(spokenLines({ bosses: MONSTER_IDS.map((id) => MONSTERS[id].name) }).map((t) => [lineKey(t), t]));
+const bosses = MONSTER_IDS.map((id) => MONSTERS[id].name);
 const job = [], mouths = {};
 for (const [id, V] of Object.entries(VOICES)) {
   if (only && id !== only) continue;
-  const dir = path.join(here, id), file = path.join(dir, 'mouth.json');
+  const dir = path.join(here, id), file = path.join(dir, 'mouth.json'), texts = new Map(spokenLines({ bosses, who: id }).map((t) => [lineKey(t), t]));
   if (!fs.existsSync(dir)) continue;
   const old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}, M = mouths[id] = {};
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.ogg')).sort()) {

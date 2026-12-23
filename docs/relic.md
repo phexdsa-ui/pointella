@@ -49,8 +49,8 @@ A phone holds two people at most: Ivan and the customer. The next one's files lo
 
 ## Voices
 
-The lines are being recorded ([voices.md](voices.md)); until they are in, they type without sound and the mouth follows the
-letters. Each line has its mood in `src/chars/voices/moods.js`.
+Every line is spoken ([voices.md](voices.md)), and only by the one who says it: `spokenLines({ who })` in
+`src/chars/voices/lines.js` adds `relicLines()`. A new or changed line needs a mood in `moods.js` and `render.mjs` again.
 
 Jade is not among the customers: he is in dots and has no textured face to read.
 

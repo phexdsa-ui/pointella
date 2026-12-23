@@ -69,6 +69,7 @@ try {
 
   section('a voice for everyone, a file for every line');
   const lines = spokenLines({ bosses: MONSTER_IDS.map((id) => MONSTERS[id].name) });
+  const linesOf = (id) => spokenLines({ bosses: MONSTER_IDS.map((m) => MONSTERS[m].name), who: id }); // with those only this one says (Relic dealer)
   const ids = Object.keys(RIGGED);
   check('every rigged character has a voice (src/chars/voice.js VOICES)', ids.every((id) => VOICES[id]), ids.filter((id) => !VOICES[id]).join(', '));
   const kinds = Object.values(VOICES).map((v) => v.desc);
@@ -84,11 +85,11 @@ try {
   check('Bärchen\'s voice ready', VOICES['polar-bear']?.name === 'Bärchen');
   check('the lines: every scene\'s talk with its ship counts and bosses, the talking frame\'s', lines.length > 100 && TALK_LINES.every((x) => lines.includes(x)) && lines.some((x) => x.includes(MONSTERS[MONSTER_IDS[0]].name)) && !lines.some((x) => /[{}]/.test(x)), lines.length);
   for (const id of Object.keys(VOICES)) {
-    const miss = lines.filter((x) => !hasVoice(id, x)), extra = (VOICED[id] ?? '').split(' ').filter((k) => k && !lines.some((x) => lineKey(x) === k));
-    check(`${VOICES[id].name} (${id}): a file for each of the ${lines.length} lines, none left over`, !miss.length && !extra.length, `${miss.length} missing (${miss.slice(0, 2).join(' / ')}), ${extra.length} left over`);
+    const mine = linesOf(id), miss = mine.filter((x) => !hasVoice(id, x)), extra = (VOICED[id] ?? '').split(' ').filter((k) => k && !mine.some((x) => lineKey(x) === k));
+    check(`${VOICES[id].name} (${id}): a file for each of the ${mine.length} lines, none left over`, !miss.length && !extra.length, `${miss.length} missing (${miss.slice(0, 2).join(' / ')}), ${extra.length} left over`);
   }
   { // the files are there (all of them, a few at once)
-    const urls = Object.keys(VOICES).flatMap((id) => lines.map((x) => voiceUrl(id, x)));
+    const urls = Object.keys(VOICES).flatMap((id) => linesOf(id).map((x) => voiceUrl(id, x)));
     const bad = []; let i = 0;
     await Promise.all(Array.from({ length: 12 }, async () => { while (i < urls.length) { const u = urls[i++]; const r = await fetch(u, { method: 'HEAD' }).catch(() => null); if (!r?.ok) bad.push(u); } }));
     check(`all ${urls.length} files are there`, !bad.length, bad.slice(0, 3).join(' '));

@@ -29,7 +29,8 @@ one acted take a mood ("3"). The comparisons: `/mnt/project-files/voices/emotion
   `TALK_CORE`, `TALK_STORY` in `src/story/scene.js`, with each ship count `{n}`, 3 to 6 flying
   past and 3 or 4 round a boss, and each monster's name `{boss}`), the talking frame's
   (`TALK_LINES` in `src/chars/talk.js`) and the chill opening's chat (`games/lms/opening-lines.js`).
-  `src/chars/voices/lines.js` lists them.
+  `src/chars/voices/lines.js` lists them. What only one character says (Relic dealer, `games/relic/words.js`) is
+  spoken by that one alone: `spokenLines({ who })`.
 - **The files**: `src/chars/voices/<character>/<key>.ogg`, mono Ogg Opus at 20 kbit/s (about 8 KB
   a line), the silence at both ends cut to a little. The key is a hash of the line's words
   (`lineKey`, FNV-1a), so the page finds a line's file from its words alone.

@@ -2,13 +2,15 @@
 // tests: the story scene's talk (src/story/scene.js) with each {n} and {boss} it can get, and the
 // talking frame's lines (src/chars/talk.js) and the chill opening scene's chat (games/lms/opening-lines.js). A new line in either list is spoken the next time
 // render.mjs runs; until then it types without sound, as before.
+// spokenLines({ who }) adds what only that character says: Relic dealer's lines (games/relic/words.js), each with one speaker.
 import { TALK, TALK_BOSS, TALK_CORE, TALK_STORY } from '../../story/scene.js';
 import { TALK_LINES } from '../talk.js';
 import { openingLines } from '../../../games/lms/opening-lines.js';
+import { relicLines } from '../../../games/relic/words.js';
 
 export const COUNTS = { flyby: [3, 4, 5, 6], boss: [3, 4] }; // {n}: 3 to 6 flying past, 3 or 4 round a boss (a promo parade plays silent)
 
-export function spokenLines({ bosses = [] } = {}) {
+export function spokenLines({ bosses = [], who = null } = {}) {
   const out = new Set();
   const add = (text, ns = [], names = ['']) => {
     for (const n of text.includes('{n}') ? ns : [0]) for (const b of text.includes('{boss}') ? names : ['']) out.add(text.replace('{n}', String(n)).replace('{boss}', b));
@@ -19,5 +21,6 @@ export function spokenLines({ bosses = [] } = {}) {
   for (const [, turn] of TALK_STORY) for (const t of turn) add(t);
   for (const t of TALK_LINES) add(t);
   for (const [, t] of openingLines()) add(t);
+  for (const t of relicLines()[who] ?? []) add(t);
   return [...out];
 }
