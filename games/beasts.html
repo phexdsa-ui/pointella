@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Monsters and whales · Pointella</title>
+<script src="../test-errors.js"></script>
+<script src="../src/promo/clock.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="../ui/viewer.css">
+<style>
+/* Monsters and whales: textured models with their fine relief, moving as they do on Last Man Standing's map. */
+#sky { position: fixed; inset: 0; background: radial-gradient(120% 80% at 50% 35%, rgba(60,110,230,.2), transparent 60%), radial-gradient(90% 60% at 50% 110%, rgba(40,200,170,.14), transparent 70%), #04050b; }
+#name { margin: 0; font: 400 clamp(20px, 7vmin, 30px)/1.1 var(--font-display); color: var(--dot-soft); text-shadow: var(--glow-dot); }
+#name small { display: block; font: 500 15px/1.4 var(--font-text, Fredoka, sans-serif); letter-spacing: .02em; opacity: .75; text-shadow: none; }
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<div class="vw">
+  <div class="vw-top">
+    <div id="beasts" class="vw-pick"></div>
+    <p class="vw-credit">Made with Sogni · drag to turn</p>
+  </div>
+  <div class="vw-stage" id="stage">
+    <canvas id="gl"></canvas>
+    <div class="vw-over"><p id="name" hidden></p></div>
+    <div id="load" class="vw-load"><div id="steps" class="vw-steps"></div><div id="msg" class="vw-msg">Loading…</div></div>
+  </div>
+  <div class="vw-dock">
+    <div id="bar" class="vw-keys">
+      <button id="move" class="pt-key on" data-ic="walk" aria-pressed="true"><span>Move</span></button>
+      <button id="lights" class="pt-key" data-ic="glow" aria-pressed="false"><span>Highlights</span></button>
+      <button id="spin" class="pt-key on" data-ic="turn" aria-pressed="true"><span>Turn</span></button>
+      <button id="tour" class="pt-key" data-ic="tour" aria-pressed="false"><span>Play all</span></button>
+    </div>
+  </div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// The monsters and whales page: every beast in src/beasts/beasts.js. ?beast=<id>; ?tour=1 shows them all, one after the
+// other (Play all), ?tourSecs=<s> how long each stays. Tests read window.__beasts (beast, moving, phase, lines, textured,
+// fine, frames, yaw, tour, error).
+import * as THREE from 'three';
+import { BEASTS, beastFiles, movedGLSL } from '../src/beasts/beasts.js';
+import { dotsMaterial, loadModel } from '../src/ships/load-ship.js';
+import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
+
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), canvas = $('gl');
+const LEN = 10, IDS = Object.keys(BEASTS), TOUR_SECS = +(q.get('tourSecs') || 8);
+const state = window.__beasts = { beast: null, wanted: null, loading: false, moving: true, phase: 0, lines: 0, textured: false, fine: false, frames: 0, yaw: 0.6, spin: true, highlights: false, tour: false, error: null };
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+// the ships page's light, and something for shiny skin to mirror
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 0.1, 400);
+scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1020, 1.1));
+const key = new THREE.DirectionalLight(0xfff2e0, 2.2); key.position.set(-4, 6, 8); scene.add(key);
+const rim = new THREE.DirectionalLight(0x6f9bff, 1.6); rim.position.set(6, 2, -8); scene.add(rim);
+{ const room = new THREE.Scene(), ball = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 p; void main() { p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec3 p; void main() { float up = p.y * 0.5 + 0.5; gl_FragColor = vec4(mix(vec3(0.05, 0.04, 0.12), vec3(0.45, 0.6, 1.0), up * up) + vec3(1.6, 1.4, 1.2) * pow(max(0.0, dot(p, normalize(vec3(-0.5, 0.7, 0.6)))), 24.0), 1.0); }' }));
+  room.add(ball); const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(room, 0.03).texture; scene.environmentIntensity = 0.7; pm.dispose(); ball.geometry.dispose(); ball.material.dispose(); }
+const DOTS = dotsMaterial(3), BEND = { value: new THREE.Vector3() };
+// the same movement as on the map (movedGLSL): uPlace takes a point of the mesh to nose +x, half its length 1; uBack undoes it
+const bends = (material, to, back) => {
+  material.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uBend: BEND, uPlace: to, uBack: back });
+    sh.vertexShader = `uniform vec3 uBend; uniform mat4 uPlace, uBack;\n${movedGLSL}\n${sh.vertexShader}`
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = (uBack * vec4(moved((uPlace * vec4(transformed, 1.0)).xyz, uBend), 1.0)).xyz;')
+      .replace('vec4 mv = modelViewMatrix * vec4(position, 1.0);', 'vec4 mv = modelViewMatrix * vec4((uBack * vec4(moved((uPlace * vec4(position, 1.0)).xyz, uBend), 1.0)).xyz, 1.0);');
+  };
+  return material;
+};
+
+const N = 12;
+for (let i = 0; i < N; i++) $('steps').append(document.createElement('i'));
+async function step(at, text) {
+  [...$('steps').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * N)));
+  $('msg').textContent = text;
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+}
+const ASSETS = new Map(); // loaded once each; one that failed can be asked for again
+const assetOf = (id, on) => { if (!ASSETS.has(id)) ASSETS.set(id, loadModel(BEASTS[id], beastFiles(id), DOTS, { step: on, len: LEN }).catch((e) => { ASSETS.delete(id); throw e; })); return ASSETS.get(id); };
+
+// each mesh of a model has its own way to nose +x (nose to +z there, LEN long), and its dots theirs
+function bend(a) {
+  a.bent = true; a.root.updateMatrixWorld(true);
+  const turn = new THREE.Matrix4().makeRotationY(Math.PI / 2).multiply(new THREE.Matrix4().makeScale(2 / LEN, 2 / LEN, 2 / LEN));
+  const own = (o) => { const to = { value: turn.clone().multiply(o.matrixWorld) }, back = { value: to.value.clone().invert() }; return [to, back]; };
+  a.fine = false;
+  a.model.traverse((o) => { if (o.isMesh) { o.material = bends(o.material.clone(), ...own(o)); o.frustumCulled = false; if (o.material.normalMap) a.fine = true; } });
+  a.dots.material = bends(DOTS.clone(), ...own(a.dots)); a.dots.material.uniforms = DOTS.uniforms; a.dots.frustumCulled = false;
+}
+let cur = null, asked = 0; // the newest one asked for: a slower one before it never shows
+async function show(id) {
+  const S = BEASTS[id], mine = ++asked;
+  Object.assign(state, { wanted: id, beast: null, loading: true, error: null });
+  for (const b of $('beasts').children) lit(b, b.dataset.beast === id);
+  toKey($('beasts').querySelector('.on'));
+  $('load').hidden = false; $('msg').classList.remove('bad');
+  if (cur) { scene.remove(cur.root); cur = null; }
+  try {
+    const a = await assetOf(id, (at, text) => (mine === asked ? step(at, text) : undefined));
+    if (mine !== asked) return;
+    if (!a.bent) bend(a);
+    cur = a; cur.dots.visible = state.highlights; scene.add(cur.root);
+    $('name').innerHTML = `${S.title}<small>${S.about}</small>`; $('name').hidden = !state.tour;
+    $('load').hidden = true;
+    Object.assign(state, { beast: id, lines: a.lines, textured: a.textured, fine: a.fine, loading: false, shownAt: performance.now() });
+  } catch (e) {
+    if (mine !== asked) return;
+    state.error = String(e?.message ?? e); state.loading = false;
+    $('msg').textContent = `Could not load the ${S.title}: ${state.error}. Tap its name to try again.`; $('msg').classList.add('bad');
+  }
+}
+for (const [id, S] of Object.entries(BEASTS)) $('beasts').append(viewKey(S.title, S.icon, { data: { beast: id }, onclick: () => { setTour(false); show(id); } }));
+const toKey = pickRow($('beasts'));
+dressKeys(document);
+$('lights').onclick = () => { state.highlights = !state.highlights; lit($('lights'), state.highlights); if (cur) cur.dots.visible = state.highlights; };
+$('move').onclick = () => { state.moving = !state.moving; lit($('move'), state.moving); };
+$('spin').onclick = () => { setTour(false); state.spin = !state.spin; lit($('spin'), state.spin); };
+// Play all: each in turn, its name and what it does over it.
+function setTour(on) {
+  if (state.tour === on) return;
+  state.tour = on; lit($('tour'), on); $('name').hidden = !on || !state.beast; state.shownAt = performance.now();
+  if (on && !state.spin) { state.spin = true; lit($('spin'), true); }
+}
+$('tour').onclick = () => setTour(!state.tour);
+function tourStep(now) {
+  const next = IDS[(IDS.indexOf(state.beast) + 1) % IDS.length];
+  if (now - state.shownAt < TOUR_SECS * 1000) { assetOf(next).catch(() => {}); return; } // the next one loads meanwhile
+  show(next);
+}
+
+let drag = null, pitch = 0.3, dist = 1, last = performance.now();
+canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) */ } });
+canvas.addEventListener('pointermove', (e) => { if (!drag) return; state.yaw -= (e.clientX - drag.x) * 0.01; pitch = Math.max(-1.2, Math.min(1.2, pitch + (e.clientY - drag.y) * 0.006)); drag = { x: e.clientX, y: e.clientY }; });
+for (const up of ['pointerup', 'pointercancel']) canvas.addEventListener(up, () => { drag = null; });
+canvas.addEventListener('wheel', (e) => { dist = Math.max(0.4, Math.min(3, dist * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
+onStage($('stage'), (w, h) => {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  DOTS.uniforms.uScale.value = h * dpr;
+});
+(function frame(now) {
+  requestAnimationFrame(frame);
+  if (state.tour && cur && !state.loading) tourStep(now);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (state.spin && !drag) state.yaw += dt * 0.3;
+  const fit = Math.tan(16 * Math.PI / 180) * Math.min(1, camera.aspect); // the narrower of the two view angles
+  const r = LEN / 2 / fit * 1.3 * dist;
+  camera.position.set(Math.sin(state.yaw) * Math.cos(pitch) * r, Math.sin(pitch) * r, Math.cos(state.yaw) * Math.cos(pitch) * r); camera.lookAt(0, 0, 0);
+  if (state.beast) { const b = BEASTS[state.beast]; if (state.moving) state.phase += dt * b.speed; BEND.value.set(b.bend, state.phase, b.by); }
+  DOTS.uniforms.uTime.value = now / 1000;
+  renderer.render(scene, camera);
+  if (cur) state.frames++;
+})(performance.now());
+show(q.get('beast') in BEASTS ? q.get('beast') : IDS[0]);
+if (q.get('tour') === '1') setTour(true);
+</script>
+</body>
+</html>

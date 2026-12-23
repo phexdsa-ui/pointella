@@ -202,6 +202,7 @@ nothing in the game uses the new drawings yet.
 | Key | Icon | Colours | Used for | Was |
 |---|---|---|---|---|
 | `monster` | Monster | rose, ink, amber | a lair guard, a boss |  |
+| `whale` | Space whale | sky, ink, mint | peaceful, swims round the sun |  |
 | `pirates` | Pirates | coral, ink, bad | raids |  |
 | `danger` | Danger | amber, rose | how hard a zone is |  |
 | `planet` | Planet | sky, amber, ink | planets of a system |  |

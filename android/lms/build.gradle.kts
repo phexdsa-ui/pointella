@@ -24,7 +24,7 @@ val copyWeb by tasks.registering(Sync::class) {
                 "src/chars/voices/warrior/5a12ad9a.ogg", "src/chars/voices/punk-man/d6e8ce76.ogg", "src/chars/voices/punk-woman/fde415f9.ogg",
                 "src/chars/voices/captain/31fdaf2c.ogg")
         // the Hangar's commander (games/lms/commander-view.js, docs/gear.md): all ten characters and what they wear
-        include("src/chars/gear/*.js", "src/chars/gear/models/*.glb", "src/chars/cast/models/*/paint.png", "src/chars/view.js", "src/chars/moves/play.js", "src/chars/moves/clips.js", "src/chars/moves/bones.js",
+        include("src/chars/gear/*.js", "src/chars/gear/models/*.glb", "src/chars/gear/portraits/*.jpg", "src/chars/cast/models/*/paint.png", "src/chars/view.js", "src/chars/moves/play.js", "src/chars/moves/clips.js", "src/chars/moves/bones.js",
                 "src/chars/cast/models/delinda/delinda-tex.glb", "src/chars/cast/models/delinda/delinda.glb", "src/chars/cast/models/delinda/delinda-low.glb", "src/chars/cast/models/delinda/views/face.json",
                 "src/chars/cast/models/polar-bear/polar-bear-tex.glb", "src/chars/cast/models/polar-bear/polar-bear.glb", "src/chars/cast/models/polar-bear/polar-bear-low.glb", "src/chars/cast/models/polar-bear/views/face.json",
                 "src/chars/cast/models/green-man/green-man-high.glb", "src/chars/cast/models/green-man/green-man.glb", "src/chars/cast/models/green-man/views/face.json", "src/chars/cast/models/green-man/views/*.jpg")
@@ -33,7 +33,7 @@ val copyWeb by tasks.registering(Sync::class) {
         include("src/chars/cast/build-textured.js", "src/chars/cast/build-rigged.js", "src/chars/cast/rigged.js", "src/chars/cast/models/*/face.js", "src/chars/face-tune.js", "src/chars/face-rig.js",
                 "src/chars/render.js", "src/chars/sample.js", "src/chars/skin.js", "src/chars/talk.js", "src/chars/voices/moods.js",
                 "src/face/regions.js", "src/face/regions/*.js", "src/face/rig/jaw.js", "src/face/rig/deformers/*.js", "src/plugins/presets.js",
-                "src/ships/load-ship.js", "src/ships/ships.js", "src/ships/game/*", // the ships on the map (docs/lms/model-ships.md)
+                "src/ships/load-ship.js", "src/ships/ships.js", "src/ships/game/*", "src/beasts/beasts.js", // the ships, buildings and beasts on the map (docs/lms/model-ships.md)
                 "src/chars/cast/models/captain/captain-tex.glb", "src/chars/cast/models/captain/captain.glb", "src/chars/cast/models/captain/captain-low.glb", "src/chars/cast/models/captain/views/face.json",
                 "src/chars/cast/models/mechanic/mechanic-tex.glb", "src/chars/cast/models/mechanic/mechanic.glb", "src/chars/cast/models/mechanic/mechanic-low.glb", "src/chars/cast/models/mechanic/views/face.json",
                 "src/chars/cast/models/raider/raider-tex.glb", "src/chars/cast/models/raider/raider.glb", "src/chars/cast/models/raider/raider-low.glb", "src/chars/cast/models/raider/views/face.json",

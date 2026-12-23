@@ -1,0 +1,115 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: commanders online</title>
+<!--
+  Others see your commander (docs/gear.md): games/lms.html?galaxy with the real server code (server/lms/match.js) behind a
+  made-up WebSocket, and Bob, a second person without a page. Your commander goes to the server when they are in your
+  frame; Bob's shows under his name on the map and in the Wing page, and large on a tap (games/lms/commander-card.js); a won monster
+  fight gives your commander's own piece; a new phone takes your commander back from the server.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  iframe { width: 412px; height: 780px; border: 0; display: block; position: fixed; top: 0; right: 0; z-index: 1; }
+  pre { font: 12px/1.5 monospace; padding: 8px; margin: 0 420px 0 0; white-space: pre-wrap; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, until, tap, wait, safeCapture, keepStorage } from './test-touch.js';
+import { createLobby } from '../server/lms/match.js';
+import { VERSION } from '../games/lms/sync.js';
+import { COMMANDERS, portraitOf } from '../games/lms/commander.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+const fresh = () => { for (const k of ['lms.commander', 'lms.commanderPicture', 'lms.picture', 'lms.looks']) localStorage.removeItem(k); };
+fresh(); for (const k of ['lms.token.game.test', 'lms.galaxy.game.test']) localStorage.removeItem(k);
+sessionStorage.removeItem('lms.copy.game.test');
+const lobby = createLobby({ seed: () => 5, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s) });
+class FakeSocket {
+  constructor(url) { this.url = url; this.readyState = 0; setTimeout(() => { this.readyState = 1; this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 10)); this.onopen?.(); }, 10); }
+  send(text) { if (this.readyState === 1) this.c.message(text); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+}
+let last = performance.now(), frame = null, w, d, q, L;
+const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+async function open() {
+  frame?.remove(); frame = document.createElement('iframe'); frame.src = '../games/lms.html?test&gl=0&galaxy&server=ws://game.test/lms'; document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.galView, 15000);
+  w = frame.contentWindow; d = frame.contentDocument; q = (s) => d.querySelector(s); L = w.__lms; w.WebSocket = FakeSocket;
+  d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused')); safeCapture(w);
+  const on = await until(() => L.net?.sys != null && L.running, 20000); if (L.galView.isOpen) q('#cam-galaxy').click(); await wait(200); return on;
+}
+const cardReady = (who) => until(() => L.card.stage?.who === who && !L.card.stage.busy && L.card.stage.frames > 1 && q('#cmdCard .cc-load').hidden, 60000);
+
+try {
+  section('ready pictures');
+  const sizes = await Promise.all(COMMANDERS.map(async (id) => { const im = new Image(); im.src = portraitOf(id); try { await im.decode(); } catch { return 0; } return im.naturalWidth; }));
+  check('each of the ten has a small picture', sizes.length === 10 && sizes.every((s) => s === 128), sizes.join());
+
+  section('yours goes to the server');
+  check('online in your home', await open());
+  const gx = lobby.galaxy, token = localStorage.getItem('lms.token.game.test'), team = gx.person(token).team, me = () => lobby.matches.find((m) => m.seats.has(token));
+  const bob = { got: [] }, bc = lobby.connect((text) => { const m = JSON.parse(text); bob.got.push(m); if (m.t === 'welcome') bob.token = m.token; });
+  bob.say = (m) => bc.message(JSON.stringify(m)); bob.say({ t: 'hello', v: VERSION }); gx.people.set(bob.token, { team, sys: gx.gal.homes[team], carry: null }); bob.say({ t: 'galaxy', name: 'Bob' });
+  check('Bob is in your system', await until(() => me().seats.has(bob.token), 3000));
+  const bobPid = me().seats.get(bob.token).pid, myPid = me().seats.get(token).pid, heard = () => bob.got.findLast((m) => m.t === 'seat' && m.pid === myPid)?.cmd;
+  L.hangarView.open(L.looks, 'commander'); const V = L.hangarView.commander, press = async (s) => { q(`#hangar ${s}`).scrollIntoView({ block: 'nearest', inline: 'center' }); await wait(30); await tap(q(`#hangar ${s}`)); };
+  await press('[data-who="punk-man"]'); await press('[data-slot="colours"]'); await press('[data-scheme="ember"]');
+  check('the server knows who you are; Bob sees nobody', await until(() => gx.commanders.get(token)?.scheme === 'ember', 4000) && gx.commanders.get(token).who === 'punk-man' && !heard());
+  await press('.hg-face');
+  check('In my frame: now Bob sees him, in his colours', await until(() => heard()?.who === 'punk-man' && heard().scheme === 'ember', 4000), JSON.stringify(heard()));
+  await press('[data-slot="back"]'); await press('[data-gear="amp"]'); await wait(900);
+  check('an amp only tried on is not sent', V.trying === 'amp' && !gx.commanders.get(token).gear.includes('amp'));
+  me().g.events.push({ T: me().g.T + 0.01, type: 'monsterDown', mid: 1, kind: 'wyrm', team, who: [myPid] });
+  check('a monster beaten with Spike: the amp is yours', await until(() => L.looks.owned['gear-amp'] === 1, 4000) && !q('#hangar [data-gear="amp"]').classList.contains('no'));
+  await press('[data-gear="amp"]');
+  check('put on: Bob sees it', await until(() => heard()?.gear.includes('amp'), 4000));
+  await press('.hg-close');
+
+  section('Bob\'s, under his name');
+  bob.say({ t: 'commander', who: 'femme-fatale', gear: ['visor', 'lastword'], scheme: 'royal', glow: 'scheme', show: true });
+  check('the phone hears of Bob\'s commander, without what is not his', await until(() => L.net.cmds.get(bobPid)?.who === 'femme-fatale', 3000) && L.net.cmds.get(bobPid).gear.length === 0);
+  gx.looksOf(bob.token).owned['gear-visor'] = 1; bob.say({ t: 'commander', who: 'femme-fatale', gear: ['visor'], scheme: 'frost', glow: 'scheme', show: true });
+  await until(() => L.net.cmds.get(bobPid)?.gear.join() === 'visor', 3000);
+  const spot = () => L.view.faces.find((f) => f.pid === bobPid), look = (z) => { const p = L.g.P(bobPid); L.view.cam.x = p.x; L.view.cam.y = p.y; L.view.cam.z = z; };
+  look(0.6);
+  check('close by: the small picture under his name', await until(() => { look(0.6); return spot(); }, 5000));
+  check('your own is not drawn on the map', !L.view.faces.some((f) => f.pid === myPid));
+  { const f = spot(), cv = q('#map'), k = cv.width / cv.clientWidth, px = cv.getContext('2d').getImageData((f.x - 10) * k, (f.y - 10) * k, 20 * k, 20 * k).data, set = new Set(); for (let i = 0; i < px.length; i += 4) set.add(`${px[i] >> 4},${px[i + 1] >> 4},${px[i + 2] >> 4}`); check('it is a picture, not a blank', set.size > 15, `${set.size} colours`); }
+  look(0.15); await wait(200);
+  check('far out: none', !L.view.faces.length);
+  look(0.6); await until(() => { look(0.6); return spot(); }, 3000);
+  { const f = spot(); await tap(q('#map'), { at: { x: f.x, y: f.y } }); }
+  check('a tap on it: his commander, large', await until(() => L.card.isOpen, 2000) && q('#cmdCard .cc-name').textContent === 'Bob' && q('#cmdCard .cc-who').textContent === 'Vesper · Frost');
+  check('she stands there with the visor on', await cardReady('femme-fatale') && L.card.stage.outfit.gear.join() === 'visor' && !!q('#cmdCard [data-gear="visor"]'), L.card.error);
+  for (const [W, H] of [[390, 844], [320, 568], [844, 390]]) {
+    frame.style.width = `${W}px`; frame.style.height = `${H}px`; await wait(150);
+    const box = (s) => q(`#cmdCard ${s}`).getBoundingClientRect(), a = [box('.cc-name'), box('.cc-who'), box('[data-gear]'), box('.cc-close')], over = a.some((x, i) => x.left < 0 || x.right > W || x.top < 0 || x.bottom > H || a.slice(i + 1).some((y) => x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1));
+    check(`${W}×${H}: nothing overlaps, the picture has room`, !over && box('.cc-stage').height > H * 0.5 && box('.cc-close').height >= 40, a.map((r) => `${r.left | 0},${r.top | 0} ${r.width | 0}×${r.height | 0}`).join(' | '));
+  }
+  frame.style.width = frame.style.height = '';
+  await tap(q('#cmdCard .cc-close'));
+  check('back: closed and freed', !L.card.isOpen && L.card.stage.who === null && q('#cmdCard').hidden);
+
+  section('in the Wing page');
+  const wid = gx.wings.act(token, team, 'You', { do: 'found', name: 'Sky Talons', tag: 'SKYT' }).id;
+  gx.wings.act(bob.token, team, 'Bob', { do: 'apply', id: wid }); gx.wings.act(token, team, 'You', { do: 'accept', who: bob.token });
+  L.net.wing(); await until(() => L.wingView.state.mine?.n === 2, 3000); L.wingToggle(true); await wait(200);
+  const mem = () => [...d.querySelectorAll('#wings .wg-members .wg-row')].find((r) => /Bob/.test(r.textContent));
+  if (!mem()?.getClientRects().length) await tap(q('#wings [data-tab="mine"]'));
+  check('members show their commander before the name', await until(() => mem()?.querySelector('.wg-cmd img')?.naturalWidth === 128, 3000) && mem().querySelector('.wg-cmd').getBoundingClientRect().height >= 40);
+  await tap(mem().querySelector('.wg-cmd'));
+  check('a tap: large, over the page', L.card.isOpen && q('#cmdCard .cc-name').textContent === 'Bob' && await cardReady('femme-fatale'));
+  await tap(q('#cmdCard .cc-close')); check('back on the Wing page', L.wingView.isOpen && !L.card.isOpen); L.wingView.close();
+  check('in a Wing, the banner is yours, with its crest', !!L.commander.crest);
+  bob.say({ t: 'commander', who: 'femme-fatale', gear: ['visor'], scheme: 'frost', glow: 'scheme', show: false });
+  check('Bob takes her out of his frame: gone here too', await until(() => !L.net.cmds.has(bobPid), 3000));
+
+  section('another phone');
+  fresh();   // (the same person: the token stays)
+  check('back online with nothing kept here', await open());
+  check('your commander comes back from the server, in your frame', await until(() => L.commander.who === 'punk-man', 3000) && L.commander.picture && L.commander.outfits['punk-man'].gear.join() === 'amp' && /punk-man\.jpg/.test(q('#avPic').src), JSON.stringify(L.commander));
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+clearInterval(clock); frame?.remove(); restore(); sessionStorage.removeItem('lms.copy.game.test'); t.done();
+</script>

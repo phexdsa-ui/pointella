@@ -7,7 +7,7 @@
   The Hangar's commander tab (docs/gear.md; games/lms/commander.js, commander-view.js, src/chars/gear/stage.js):
   what is kept and what is thrown out; then with touches: the disc under your frame opens it, a name makes that one
   your commander, pieces and colours go on and off, "In my frame" makes them your picture, a photo or "No picture"
-  takes them out again, Jade in dots, everything whole and nothing overlapping at four screen sizes, kept after a reload.
+  takes them out again; a piece that is not yours is only tried on, and dust buys a shared one; Jade in dots, everything whole and nothing overlapping at four screen sizes, kept after a reload.
 -->
 <style>
   html, body { margin: 0; background: #000; color: #cde; }
@@ -24,6 +24,8 @@ import { gearFor, GEAR, SCHEMES, GLOWS } from '../src/chars/gear/gear.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
 const PHOTO = 'lms.picture';
 for (const k of [COMMANDER_KEY, COMMANDER_PIC, PHOTO]) localStorage.removeItem(k);
+// what is yours: steel pads, Nyx's spikes, Jade's cell; dust for one more
+localStorage.setItem('lms.looks', JSON.stringify({ owned: { 'gear-steel': 1, 'gear-spikes': 1, 'gear-cell': 1 }, dust: 12, worn: {} }));
 let frame = null, w, d, q, qa, H, V;
 const stageReady = (who) => until(() => V.stage?.who === who && !V.stage.busy && V.stage.frames > 1, 60000);
 const load = async (query) => {
@@ -83,6 +85,30 @@ try {
   const yaw = V.stage.view.yaw; await drag(key('.st-solid'), { x: 80, y: 120 }, { x: 180, y: 120 });
   check('a drag turns her', Math.abs(V.stage.view.yaw - yaw) > 0.3, `${yaw} -> ${V.stage.view.yaw}`);
 
+  section('not yours yet');
+  const has = (g) => outfitFor(w.__lms.commander, 'punk-woman').gear.includes(g), why = () => key('.hg-why').textContent;
+  await press('[data-slot="shoulders"]');
+  check('yours are bright, the others dim with their price in dust', !key('[data-gear="steel"]').classList.contains('no') && key('[data-gear="scale"]').classList.contains('no') && /10/.test(key('[data-gear="scale"] .cnt').textContent) && !key('[data-gear="steel"] .cnt'));
+  await press('[data-gear="scale"]');
+  check('a tap tries it on, and says where it comes from', await until(() => V.stage.worn.scale, 20000) && V.trying === 'scale' && /star wyrm/.test(why()) && /Tap again to buy it for 10 dust/.test(why()), why());
+  check('it is not kept: she still wears her spikes', !has('scale') && has('spikes'));
+  await press('[data-slot="back"]');
+  check('another tab: it is off again', await until(() => !V.stage.worn.scale && V.stage.worn.spikes, 5000) && !V.trying && why() === '');
+  await press('[data-gear="banner"]');
+  check('the banner: only in a Wing', /Join a Wing/.test(why()) && !key('[data-gear="banner"] .cnt'), why());
+  await press('[data-gear="banner"]'); check('tapped again: off, not bought', !V.trying && !has('banner'));
+  await press('[data-slot="shoulders"]'); await press('[data-gear="scale"]'); await press('[data-gear="scale"]');
+  check('two taps buy it, and it is on', await until(() => V.stage.worn.scale, 20000) && has('scale') && w.__lms.looks.dust === 2 && w.__lms.looks.owned['gear-scale'] === 1 && !key('[data-gear="scale"]').classList.contains('no'));
+  check('the dust left is shown', /^2/.test(key('.hg-dust').textContent) && !key('.hg-top').hidden);
+  await press('[data-gear="jaw"]');
+  check('too little dust: only tried on', /or for 10 dust/.test(why()) && V.trying === 'jaw', why());
+  await press('[data-gear="jaw"]'); check('…and off', !V.trying && !w.__lms.looks.owned['gear-jaw']);
+  await press('[data-who="mechanic"]'); await stageReady('mechanic'); await press('[data-slot="hand"]'); await press('[data-gear="torque"]');
+  check('Nova\'s own wrench: from a monster fight, no price', /Beat a monster in the galaxy with Nova/.test(why()) && !key('[data-gear="torque"] .cnt'), why());
+  w.__lms.looksGot({ looks: { owned: { ...w.__lms.looks.owned, 'gear-torque': 1 }, dust: 2, worn: {} }, won: 'gear-torque' }); await wait(60);
+  check('won: it is hers now, and the game says so', !key('[data-gear="torque"]').classList.contains('no') && !V.trying && /Big Torque is yours/.test(q('#hintText').textContent), q('#hintText').textContent);
+  await press('[data-who="punk-woman"]'); await stageReady('punk-woman'); await press('[data-slot="shoulders"]'); await press('[data-gear="spikes"]'); await press('[data-slot="colours"]');
+
   section('in your frame');
   const pic = () => q('#avPic').getAttribute('src') || '', kept = () => localStorage.getItem(COMMANDER_PIC);
   localStorage.setItem(PHOTO, 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
@@ -120,8 +146,8 @@ try {
   await press('[data-who="captain"]'); await stageReady('captain');
   for (const [W, Hh] of [[390, 844], [320, 568], [844, 390], [640, 360]]) {
     frame.style.width = `${W}px`; frame.style.height = `${Hh}px`; await wait(200);
-    for (const s of ['shoulders', 'colours']) {
-      await press(`[data-slot="${s}"]`);
+    for (const s of ['shoulders', 'colours', 'a piece tried on']) {
+      await press(`[data-slot="${s === 'colours' ? s : 'shoulders'}"]`); if (s === 'a piece tried on') await press('[data-gear="jaw"]');   // (its words take a line or two)
       const bad = [], side = key('.hg-side').getBoundingClientRect(), art = key('.hg-stage').getBoundingClientRect();
       const boxes = [...qa('#hangar .hg-slots button, #hangar .hg-tabs button'), key('.hg-close'), key('.hg-face'), key('.hg-names')].map((b) => [b.textContent || b.className, b.getBoundingClientRect()]);
       boxes.forEach(([n, a], i) => { if (a.left < -0.5 || a.right > W + 0.5 || a.top < -0.5 || a.bottom > Hh + 0.5) bad.push(`${n} off the screen`); for (const [m, b] of boxes.slice(i + 1)) if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) bad.push(`${n} on ${m}`); });

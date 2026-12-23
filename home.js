@@ -44,6 +44,11 @@ export const FEATURED = [
     file: 'games/builds.html', card: 'thumbs/builds.jpg', tour: 'games/builds.html?tour=1',
   },
   {
+    section: 'resources', kind: 'page', title: 'Monsters and whales',
+    about: 'The six monsters of Last Man Standing and three space whales, up close and moving.',
+    file: 'games/beasts.html', card: 'thumbs/beasts.jpg', tour: 'games/beasts.html?tour=1',
+  },
+  {
     section: 'resources', kind: 'page', title: 'Faces that talk',
     about: 'A character up close, talking in its own voice and mood.',
     file: 'games/talk.html?view=textured', card: 'thumbs/talk.jpg',
@@ -171,12 +176,14 @@ export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 export const NEWS = [
   { date: '2026-12-23', title: 'The Aexes fleet', pic: 'thumbs/aexes.jpg', text: 'A new faction of red armour, black war paint and steel edges: a mothership, a cruiser like a double axe, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=aexes-cruiser' },
   { date: '2026-12-23', title: 'The Orb fleet', pic: 'thumbs/orb.jpg', text: 'A new faction of grey spheres with a belt round the middle and long rods behind. The mothership is broken open, with a lit city inside.', page: 'games/ships.html?ship=orb-mothership' },
+  { date: '2026-12-23', text: 'Last Man Standing: win gear for your commander from monsters and treasures, and see who the others are, on the map and in your Wing.', page: 'games/lms.html?hangar=commander' },
   { date: '2026-12-23', title: 'The Dusk fleet', pic: 'thumbs/dusk.jpg', text: 'A new faction of dark steel ships with sickle wings and violet light: a mothership, a cruiser, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=dusk-mothership' },
   { date: '2026-12-23', title: 'The Thorn fleet', pic: 'thumbs/thorn.jpg', text: 'A new faction of black ships that look grown, with red light in their gaps: a mothership, a cruiser, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=thorn-mothership' },
   { date: '2026-12-23', text: 'Last Man Standing: pick your commander in the Hangar, dress them, and put them in your frame.', page: 'games/lms.html?hangar=commander' },
   { date: '2026-12-23', text: 'All ten characters can dress up now: 19 new pieces, from Kraken arms to a light blade, and one piece of their own for each.', page: 'games/rigged.html?who=femme-fatale&gear=lastword,kraken&scheme=royal&outfit=1' },
   { date: '2026-12-22', text: 'Face tool: put a character\'s eyes, lips and chin right by dragging, and set how strong each mood is. Nova and Bärchen are tuned with it.', page: 'games/face.html' },
   // ---- newest first: add new entries here ----
+  { date: '2026-12-23', title: 'Monsters and space whales', pic: 'thumbs/beasts-2.jpg', text: 'All six monsters of Last Man Standing are detailed 3D models that move now. New in Chill: space whales, a mother with her calf and sometimes an elder, swim round the sun.', page: 'games/beasts.html?beast=whale' },
   { date: '2026-12-23', title: 'Every building in 3D', pic: 'thumbs/builds-2.jpg', text: 'Twelve more buildings as 3D models, from the solar array to the ancient bastion. On Last Man Standing\'s Chill map all of them stand in 3D now, in their team\'s light.', page: 'games/builds.html?build=gateway' },
   { date: '2026-12-22', title: 'The Gravity fleet', pic: 'thumbs/gravity.jpg', text: 'The dark green ships are a whole fleet now: a mothership, a dart and five flagships join the first three.', page: 'games/ships.html?ship=gravity-mothership' },
   { date: '2026-12-22', title: 'Alien and dice flagships', pic: 'thumbs/flagships-2.jpg', text: 'Ten more flagships, five alien and five made of dice. The first three ships are now a faction of their own, Gravity.', page: 'games/ships.html?ship=alien-shift' },
