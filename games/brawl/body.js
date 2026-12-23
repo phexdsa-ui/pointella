@@ -20,6 +20,9 @@ export const LOOKS = {
   special: { clip: 'flyingKick', from: 0.02, span: 0.04, at: 0.5, limb: 'L_Foot', aim: 'Spine02', after: 1.3 },
   duckJab: { clip: 'cross', from: 0.1, span: 0.06, at: 0.3, limb: 'R_Hand', aim: 'Hip', after: 1.6 },
   airJab: { clip: 'cross', from: 0.1, span: 0.06, at: 0.3, limb: 'R_Hand', aim: 'Head', after: 1.5 },
+  airHook: { clip: 'hook', from: 0.06, span: 0.05, at: 0.235, limb: 'R_Hand', aim: 'Spine02', after: 0.8 },
+  airRise: { clip: 'martelo', from: 0.2, span: 0.08, at: 0.47, limb: 'L_Foot', aim: 'Head', after: 1.2 },
+  dive: { clip: 'flyingKick', from: 0.26, span: 0.06, at: 0.5, limb: 'L_Foot', aim: 'Spine02', after: 0.3 },
   airKick: { clip: 'kick', from: 0.2, span: 0.08, at: 0.55, limb: 'R_Foot', aim: 'Spine02', after: 1.3 },
 };
 const FIST = 0.5, BOOT = 0.15; // from the wrist to the knuckles, from the ankle to where a kick lands, on a figure 10 tall

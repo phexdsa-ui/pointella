@@ -9,7 +9,7 @@
 //   tap                            lifted soon, hardly moved
 //   swipe  { dir, power, lean }    dir 'f' forward (to the rival), 'b' back, 'u' up, 'd' down; power 0..1 from its speed;
 //                                  lean: how far off that direction, -1..1. Known on the way, before the lift
-//   turn   { from, to }            the same finger turned a corner: a special
+//   turn   { from, to }            the same finger turned a corner: a special, or what follows a jump (from 'u')
 //   hold / release                 it stays at the end of a special / lifts again
 //   stick  { on, f, u, soon }      a finger that rests, then slides: f and u are -1, 0 or 1; soon: u before it is sure
 //   side   { dir }                 a short nudge up or down of a resting finger

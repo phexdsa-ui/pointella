@@ -143,12 +143,14 @@ try {
   check('…close in, it ripples the ground as before', litMax() > 0.1, String(litMax()));
   L.speed = 1;
   fr.src = '../games/lms.html?test&mode=chill&fps';
-  await until(() => /fps/.test(fr.contentDocument?.getElementById('fps')?.textContent ?? ''), 15000);
+  await until(() => /\d fps/.test(fr.contentDocument?.getElementById('fps')?.textContent ?? ''), 15000);
   const meter = fr.contentDocument.getElementById('fps');
-  check('?fps: a frame meter top left: fps, ms a frame for rules, map and minimap, the GPU dots', /^\d+ fps · \d+ ms \(95% \d+\)\n.*rules [\d.]+.*map [\d.]+.*mini [\d.]+\ngpu on · [\d,]+ dots/.test(meter.textContent), meter.textContent);
+  check('?fps: a small frame counter top left, one number', /^\d+ fps$/.test(meter.textContent) && meter.getBoundingClientRect().left < 12 && meter.getBoundingClientRect().height >= 30, meter.textContent);
+  await tap(meter); await until(() => /map: /.test(meter.textContent), 4000);
+  check('a tap opens its details: fps, ms a frame for rules, map and minimap, the GPU dots', /^\d+ fps · \d+ ms \(95% \d+\)\n.*rules [\d.]+.*map [\d.]+.*mini [\d.]+\ngpu on · [\d,]+ dots/.test(meter.textContent), meter.textContent);
   await until(() => /slowest/.test(meter.textContent), 3000);
   check('…the map\'s biggest parts on average, and the slowest frame\'s parts (a spike shows there)', /\nmap: \w+ [\d.]+.*\nslowest \d+ ms: \w+ \d+/.test(meter.textContent), meter.textContent);
-  check('…it lets touches through', fr.contentWindow.getComputedStyle(meter).pointerEvents === 'none');
+  await tap(meter); check('…another tap closes them', /^\d+ fps$/.test(meter.textContent), meter.textContent);
   fr.src = '../games/lms.html?test&mode=chill&gl=0';
   await until(() => /gl=0/.test(fr.contentWindow?.location.search) && fr.contentWindow.__lms?.view && fr.contentWindow.__lms.g?.eco, 15000); await wait(400);   // the new page, not the one still showing
   const v0 = fr.contentWindow.__lms.view, c0 = fr.contentDocument.getElementById('map').getContext('2d').getImageData(0, 0, 4, 4).data;
