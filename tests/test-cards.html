@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: cards page test</title>
+<!--
+  The cards page (games/cards.html, docs/cards.md) with simulated touches in a phone-sized frame: every card is
+  picked and loads, the long one scrolls, Next and Back go round, See it big and In 3D lead to a file and a ship
+  that are there, a card that fails says so and can be asked for again. Then the battle film's page.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="page under test"></iframe>
+<script type="module">
+import { createChecks, tap, until, frameErrors } from './test-touch.js';
+import { SHIPS } from '../src/ships/ships.js';
+import { NEWS } from '../home.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+const frame = document.getElementById('stage'), W = () => frame.contentWindow, $ = (id) => frame.contentDocument.getElementById(id);
+const there = async (url) => (await fetch(url, { method: 'HEAD' })).ok;
+async function open(url, ready) {
+  await new Promise((ok) => { frame.onload = ok; frame.src = `../${url}`; });
+  return until(ready, 20000);
+}
+try {
+  section('the cards');
+  check('it opens on the card asked for', await open('games/cards.html?card=dusk', () => W().__cards?.shown) && W().__cards.card === 'dusk', W().__cards?.card);
+  const list = W().__cards.list;
+  check('a card for all models and one for each of the eleven fleets', list.length === 12 && $('cards').children.length === 12, `${list.length}`);
+  for (const c of list) {
+    await tap($('cards').querySelector(`[data-card="${c.id}"]`));
+    const ok = await until(() => W().__cards.card === c.id && W().__cards.shown, 20000), pic = $('pic');
+    const ship = new URL($('turn').href).searchParams.get('ship');
+    check(`${c.name}: a tap shows it, lit, with words for who cannot see it`, ok && pic.naturalWidth >= 1500 && pic.alt.length > 20 && $('cards').querySelector('.on').dataset.card === c.id, `${pic.naturalWidth} ${pic.alt}`);
+    check('... See it big has its file, In 3D a ship of it', await there($('big').href) && $('big').target === '_blank' && !!SHIPS[ship] && (c.long || SHIPS[ship].set === c.id), `${$('big').href} ${ship} ${SHIPS[ship]?.set}`);
+    const s = $('stage'), scrolls = s.scrollHeight > s.clientHeight + 1;
+    check(c.long ? '... it is long and scrolls' : '... it is whole on the screen', scrolls === !!c.long, `${s.scrollHeight} in ${s.clientHeight}`);
+  }
+  section('round and round');
+  const last = list.at(-1).id;
+  await tap($('next'));
+  check('Next after the last is the first', await until(() => W().__cards.card === list[0].id && W().__cards.shown, 20000), W().__cards.card);
+  await tap($('back'));
+  check('Back goes to the last again', await until(() => W().__cards.card === last && W().__cards.shown, 20000), W().__cards.card);
+  check('no errors', !frameErrors(frame).length, frameErrors(frame).join(' | '));
+
+  section('a card that does not load');
+  const pic = $('pic');
+  pic.src = '../media/cards/not-there.jpg';
+  check('it says so, and shows no broken picture as the card', await until(() => W().__cards.error && $('msg').classList.contains('bad') && !$('load').hidden, 8000), $('msg').textContent);
+  await tap($('cards').querySelector('.on'));
+  check('a tap on its name loads it again', await until(() => W().__cards.shown && !W().__cards.error && $('load').hidden, 20000));
+
+  section('the battle film');
+  check('its page has the film and its length', await open('games/battle-film.html', () => $('film')?.readyState >= 1 || $('film')?.error) && Math.abs($('film').duration - 73) < 1, `${$('film')?.duration} ${$('film')?.error?.message ?? ''}`);
+  check('with controls, and its picture is there', $('film').controls && await there($('film').poster));
+  $('film').pause();
+
+  section('news');
+  for (const page of ['games/battle-film.html', 'games/cards.html?card=regal', 'games/cards.html?card=all']) {
+    const n = NEWS.find((x) => x.page === page);
+    check(`${page} is in the news with a picture`, !!n?.title && await there(`../${n.pic}`), n?.pic);
+  }
+} catch (e) { check('the test ran to its end', false, e.stack); }
+frame.remove();
+t.done();
+</script>

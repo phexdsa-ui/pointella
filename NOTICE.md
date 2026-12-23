@@ -45,6 +45,7 @@ These are **not** covered by the MIT licence. All rights reserved by Phex:
 | The Last Man Standing logo and its film (the drawing, not the code that draws it) | `games/lms/logo.js`, `games/logo.html` |
 | The design mock-ups (pictures and mock-up pages) | `docs/mocks/` |
 | The promo pictures | `media/promo/` |
+| The cards of the fleets and models, the battle film with its picture and loop | `media/cards/`, `media/demo/all-ships-one-battle*` |
 | The look of the Herd Guard characters and meadow: the dotted cows, lumberjacks, trees, stumps and fence, and the start screen's scene (the drawings, not the code that draws them) | `drawCow`, `drawJack`, `drawAxe`, `drawTree`, `drawStump`, `drawDotFace`, the fence and the start scene in `packs/herd/herd-guard.js` |
 | Images, screenshots, recordings and clips of the face published by Phex, including the artwork of the site phexdsa-ui.github.io | wherever Phex publishes them |
 

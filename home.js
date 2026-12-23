@@ -12,7 +12,8 @@
 //   Android apps of it, each { label, release, asset }; big: true takes the whole
 //   row). kind 'apk' is a download. kind 'video' plays a clip in the card, muted
 //   and looping, a tap opens it with sound controls (wide: true: a landscape clip,
-//   the whole row). kind 'image' shows a picture whole (image: the full one, a
+//   the whole row; clip: a short, light loop for the card
+//   when the film itself is big). kind 'image' shows a picture whole (image: the full one, a
 //   tap opens it; card: a smaller copy). tag: the small word over the title.
 //   file may carry ?game=<id> (a dice table preset). tour: the page's Play all,
 //   as a key on its tile (resources).
@@ -134,6 +135,15 @@ export const FEATURED = [
 
   // ---- watch ----
   {
+    section: 'watch', kind: 'video', big: true, wide: true,
+    tag: 'Film',
+    title: 'All ships, one battle',
+    about: 'A quiet morning, two space whales, then every fleet arrives at once. The ships and characters are the game\'s own 3D models; AI video set them moving, and the music is AI made too.',
+    video: 'media/demo/all-ships-one-battle.mp4',
+    clip: 'media/demo/all-ships-one-battle-loop.mp4',
+    poster: 'media/demo/all-ships-one-battle.jpg',
+  },
+  {
     section: 'watch', kind: 'image',
     tag: 'Picture',
     title: 'The new ships and heroes',
@@ -184,6 +194,9 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-23', title: 'All ships, one battle', pic: 'thumbs/battle.jpg', text: 'The film: every fleet arrives at once, and so do the monsters, the heroes and two space whales. 73 seconds, with sound.', page: 'games/battle-film.html' },
+  { date: '2026-12-23', title: 'Eleven fleets on cards', pic: 'thumbs/fleet-cards.jpg', text: 'A 3 x 3 card for every fleet: its nine ships with their names and roles.', page: 'games/cards.html?card=regal' },
+  { date: '2026-12-23', title: 'All 163 models', pic: 'thumbs/all-models.jpg', text: 'Everyone and everything on one long picture: characters, ships, monsters, buildings and gear, each on its card.', page: 'games/cards.html?card=all' },
   { date: '2026-12-23', title: 'A logo for Last Man Standing', pic: 'thumbs/lms-logo.jpg', text: 'Four team colours, four glows. Tap it on the start screen to see four fleets clash and one man left standing.', page: 'games/logo.html' },
   { date: '2026-12-23', title: 'Gate Racer', pic: 'thumbs/race.jpg', text: 'A race through gates and rifts, with a ship from any of the eleven fleets. Slide your thumb to steer; every gate in a row makes you faster.', page: 'games/race.html' },
   { date: '2026-12-23', text: 'Last Man Standing: a new start screen. Chill and its galaxy come first, you pick your faction and see its fleets, and every game has its own How to play.', page: 'games/lms.html' },
