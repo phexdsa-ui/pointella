@@ -21,7 +21,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks } from './test-touch.js';
-import { createKeeper, keepFetch } from '../src/res/keep.js';
+import { createKeeper, keepFetch, REPO } from '../src/res/keep.js';
 
 const t = createChecks(document.getElementById('out')), { check, section } = t;
 const ROOT = 'https://site.test/p/';
@@ -69,6 +69,12 @@ try {
   check('... and not kept', Object.values(s2.all)[0].size === 0);
   await k.fetch(`${ROOT}m/a.glb`);
   check('... so it is asked for again', files(site).length === 2);
+
+  section('files the site leaves in the repo');
+  { const asked = [], list = { 'm/far.glb': 'sha-F' }, far = async (url) => { asked.push(String(url)); return String(url).includes('res.json') ? new Response(JSON.stringify({ files: list })) : new Response('F'); }, s3 = fakeStores();
+    const one = () => createKeeper({ root: ROOT, build: '7', fetch: far, caches: s3, digest });
+    const a = await text(await one().fetch(`${REPO}m/far.glb`)), b = await text(await one().fetch(`${REPO}m/far.glb`));
+    check('they come from the repo once, then from the store', a === 'F' && b === 'F' && asked.filter((u) => u === `${REPO}m/far.glb`).length === 1, asked.join(' ')); }
 
   section('a plain fetch otherwise');
   site = fakeSite({ 'm/a.glb': 'A' }); k = keeper(site, fakeStores({ full: true }));

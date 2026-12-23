@@ -49,8 +49,10 @@ import { rosterOf } from './mercs.js';
 import { createHallView } from './hall-view.js';
 import { packRecipe, unpackRecipe, costOf } from './hall.js';
 import { createHangarView } from './hangar-view.js';
-import { COMMANDER_PIC, loadCommander, saveCommander } from './commander.js';
-import { newCollection, cleanCollection, takeLoot, rollLoot, wingLooks, decoOf } from './treasure.js';
+import { COMMANDER_PIC, cleanCommander, loadCommander, nameOf, packCommander, portraitOf, saveCommander } from './commander.js';
+import { createCommanderCard } from './commander-card.js';
+import { GEAR, SCHEMES } from '../../src/chars/gear/gear.js';
+import { newCollection, cleanCollection, takeLoot, rollLoot, wingLooks, decoOf, OWN } from './treasure.js';
 import { hallSite, nearHall } from './hall-site.js';
 import { createAerieView } from './aerie-view.js';
 import { createWatchView } from './watch-view.js';
@@ -110,6 +112,7 @@ function showGame() {
   if (view) { const cam = view.cam; view = createView($('map'), g, vo); Object.assign(view.cam, cam); } else view = createView($('map'), g, vo);
   view.tagOf = (pid) => net?.tags?.get(pid) ?? '';   // Wing tags over motherships (docs/lms/wings.md)
   view.decoOf = (pid) => (pid === ME ? myDeco : net?.decos?.get(pid) ?? null);   // treasure looks (treasure.js): yours, and others' online (step 4b)
+  view.faceOf = faceOf;   // the commanders others show (docs/gear.md)
   view.hall = hallSite(net?.hall);
   setTimeout(aerieShow, 0);   // (after the page's set-up: showGame runs during it too)   // a Wing hall place or the own-hall system: the hall standing there (docs/lms/wings.md step 3)
   view.field.wipe(1);
@@ -778,6 +781,9 @@ function tapMap(sx, sy) {
   // a shielded enemy mothership: ✸ comes up on it (see openBrk)
   const shielded = nearest(g.players.filter((p) => g.hostile(p.id, ME) && p.shieldOn && !p.defeated), w, Math.max(110, 30 / view.cam.z));
   if (!mode && shielded) { closeRing(); openBrk(shielded); return; }
+  // someone's commander under their name: a tap on the picture shows them large (docs/gear.md); not while fleets are being sent somewhere
+  const seen = !mode && view.faces.find((f) => Math.hypot(f.x - sx, f.y - sy) < 20);
+  if (seen) { const cmd = net?.cmds?.get(seen.pid), p = g.P(seen.pid); if (cmd) { closeRing(); card.open({ name: p.name, cmd, color: teamColor(p.team) }); return; } }
   closeBrk();
   if (mode === 'help') {
     const mine = Math.hypot(w.x - g.P(ME).x, w.y - g.P(ME).y) < Math.max(140, 30 / view.cam.z);
@@ -1105,7 +1111,7 @@ function builtToggle(on = !builtView.isOpen) {
 $('cam-built').addEventListener('click', () => builtToggle());
 // your Wing (wing-view.js, docs/lms/wings.md; Phex: "i want a clan concept. calling them wings"): from the Wing disc
 // on your frame's ring, in the galaxy online
-const wingView = createWingView({ before: $('hud'), send: (m) => conn?.wing?.(m), onHall: (mine) => hallOpen(mine), onHangar: () => { wingView.close(); hangarView.open(looks); },
+const wingView = createWingView({ before: $('hud'), send: (m) => conn?.wing?.(m), onHall: (mine) => hallOpen(mine), onCommander: (x) => card.open({ name: x.name, cmd: x.cmd, color: teamColor(g?.P(ME)?.team ?? 1) }), onHangar: () => { wingView.close(); hangarView.open(looks); },
   onGive: (n) => { if (net?.sys == null) { hint('Wings live in the galaxy online', 3000); return; } const r = g?.giveWing?.(ME, n); if (r && !r.ok) hint(r.why, 3000); } });   // the Wing bank (step 3b): a logged command, online only
 // the hall editor (docs/lms/wings.md step 2): until halls stand in the galaxy (step 3) a built hall is kept on the phone
 const HALL_KEY = 'lms.hall';
@@ -1139,14 +1145,27 @@ const looksSaved = () => { myDeco = decoOf(looks); try { localStorage.setItem(LO
 const online = () => net?.sys != null;
 const hangarView = createHangarView({ before: $('hud'), team: () => teamColor(g?.P(ME)?.team ?? 1), onChange: looksSaved,
   onWear: (slot, id) => { if (online()) conn?.treasure?.({ do: 'wear', slot, id }); }, onBuy: (id) => { if (online()) conn?.treasure?.({ do: 'buy', id }); },
-  commander: { get: () => commander, set: (c) => { commander = c; saveCommander(localStorage, c); }, picture: commanderPicture, crest: () => wingView.state?.mine?.crest ?? null } });
-// your commander (commander.js, docs/gear.md): on this phone; with "In my frame" on, they are your frame's picture
-let commander = loadCommander(localStorage);
+  commander: { get: () => commander, set: commanderSet, picture: commanderPicture, crest: () => commander.crest } });
+// your commander (commander.js, docs/gear.md): on this phone; with "In my frame" on, they are your frame's picture,
+// and online others see them: by your name on the map, in the Wing page, large on a tap (commander-card.js)
+let commander = loadCommander(localStorage), cmdTimer = 0, cmdSent = '';
+function commanderTell(now = false) {   // to the server, once the taps have settled
+  clearTimeout(cmdTimer);
+  cmdTimer = setTimeout(() => { if (!online() || !commander.who) return; const m = packCommander(commander), s = JSON.stringify(m); if (s === cmdSent) return; cmdSent = s; conn?.commander?.(m); }, now ? 0 : 600);
+}
+function commanderSet(c) { commander = c; saveCommander(localStorage, c); commanderTell(); }
+const card = createCommanderCard({ before: $('hud') });
+const facePics = new Map();   // who -> their small picture, loaded when someone here shows them
+function faceOf(pid) {
+  const cmd = net?.cmds?.get(pid); if (!cmd) return null;
+  let img = facePics.get(cmd.who); if (!img) { img = new Image(); img.src = portraitOf(cmd.who); facePics.set(cmd.who, img); }
+  return img.complete && img.naturalWidth ? { img, color: SCHEMES[cmd.scheme]?.glow ?? teamColor(g.P(pid).team) } : null;
+}
 function commanderPicture(cv) {
   try { if (cv) localStorage.setItem(COMMANDER_PIC, cv.toDataURL('image/jpeg', 0.86)); else localStorage.removeItem(COMMANDER_PIC); } catch { hint('This phone would not keep the picture', 2400); }
   showAvatar();
 }
-const commanderOff = () => { commander = { ...commander, picture: false }; saveCommander(localStorage, commander); try { localStorage.removeItem(COMMANDER_PIC); } catch { /* private mode */ } };
+const commanderOff = () => { commanderSet({ ...commander, picture: false }); try { localStorage.removeItem(COMMANDER_PIC); } catch { /* private mode */ } };
 // the Aerie's board (aerie-view.js, wings.md step 5): events to join, the teleporter to your Wing's hall; in your own Aerie
 const myHall = () => {   // where the teleporter goes: your Wing's place, else your own-hall system (it shows your hall there)
   const m = wingView.state?.mine, team = g?.P(ME)?.team; if (!m?.hall || !galaxy || team == null) return null;
@@ -1164,6 +1183,12 @@ function aerieWhere() { aerieView.place(FULL()); }
 addEventListener('resize', () => aerieView.isOpen && aerieWhere());
 let analysed = null;   // the server's answer to an analysis: resolves hall-view's promise
 function looksGot(m) {
+  if (m.start) {   // who you are: this phone says it; one that knows nobody yet takes what the server has
+    cmdSent = ''; const c = m.commander;
+    if (!commander.who && c) { commander = cleanCommander({ who: c.who, picture: c.show, outfits: { [c.who]: c }, crest: commander.crest }); saveCommander(localStorage, commander); showAvatar(); if (hangarView.isOpen) hangarView.commander.refresh(); }
+    else commanderTell(true);
+  }
+  if (m.won) hint(`${GEAR[OWN[m.won].piece].name} is yours: a piece only for ${nameOf(OWN[m.won].who)}`, 5000);
   // the first start online: a server with no looks of yours takes the ones this phone kept (step 4a) once
   if (m.start && (!m.looks || (!Object.keys(m.looks.owned ?? {}).length && !m.looks.dust)) && (Object.keys(looks.owned).length || looks.dust)) { conn?.treasure?.({ do: 'adopt', looks }); return; }
   if (!m.looks) return;
@@ -1186,7 +1211,10 @@ function hallOpen(mine = null) {
   const builtNow = mine?.hall && net?.sys != null ? unpackRecipe(mine.hall) : hallKept();
   hallView.open(mine ? { built: builtNow, tier: Math.max(1, mine.tier || 1), level: mine.level, earned: mine.earned ?? [], ...analysing } : { built: hallKept(), tier: 4, preview: true, earned: ['banner', 'banner', 'wreck', 'wreck', 'shard', 'vault'], ...analysing });
 }
-function wingGot(st) { wingView.take(st); chat.wing(!!(net?.sys != null && st.mine)); }
+function wingGot(st) {
+  const crest = st.mine?.crest ?? null;   // the banner carries it, also when you play offline later
+  if (JSON.stringify(crest) !== JSON.stringify(commander.crest)) { commander = { ...commander, crest }; saveCommander(localStorage, commander); if (hangarView.isOpen) hangarView.commander.refresh(); }
+  wingView.take(st); chat.wing(!!(net?.sys != null && st.mine)); }
 function wingPlace() {
   if (!wingView.isOpen) return;
   wingView.place(FULL());
@@ -1912,7 +1940,7 @@ function avDots() {   // no picture yet: your outline in dots, to tap
     if (Math.hypot(dx / 0.8, dy) < S * 0.2 || body) { x.beginPath(); x.arc(X, y, 2.6, 0, Math.PI * 2); x.fill(); } }
 }
 function showAvatar() {
-  let pic = ''; try { pic = (commander.picture && localStorage.getItem(COMMANDER_PIC)) || localStorage.getItem(PIC_KEY) || ''; } catch { /* private mode */ }
+  let pic = ''; try { pic = (commander.picture && (localStorage.getItem(COMMANDER_PIC) || portraitOf(commander.who))) || localStorage.getItem(PIC_KEY) || ''; } catch { /* private mode */ }
   const img = $('avPic'); if ((img.getAttribute('src') || '') !== pic) { if (pic) img.src = pic; else img.removeAttribute('src'); }
   $('avDots').hidden = !!pic; $('meNoPic').hidden = !pic; if (meOpen()) placeMe();
   const mine = typeof g === 'undefined' ? null : g?.P?.(ME), n = mine?.name && !/^(You|Player)$/.test(mine.name) ? mine.name : ($('netName').value || 'Player');
@@ -2165,7 +2193,7 @@ showTester();
 updateTop(); updateSkills();
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
-  window.__lms = { music, aerieView, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, get looks() { return looks; }, get miniGame() { return miniGame; },
+  window.__lms = { music, aerieView, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },
     g, bots, view, targetAt, tapMap, miniToWorld, showTab, guide, showFull, askReset() { askShown.clear(); }, openRing, closeRing, get ringFid() { return ringFid; }, get brkPid() { return brkPid; }, drawMini, drawEdge, edgeState, TICK, drawBetween, snapFleets,
     get acc() { return acc; },
     set acc(v) { acc = v; },

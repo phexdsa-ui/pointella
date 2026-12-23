@@ -162,6 +162,7 @@ export const SHAPES = {
   host: I('Bonuses', 'Host', '★ who made the match', [['amber', (d) => d.p([[12, 76], [16, 30], [34, 52], [50, 20], [66, 52], [84, 30], [88, 76]])], ['rose', (d) => { d.c(50, 62, 7); }], ['coral', (d) => d.r(12, 78, 76, 10)]], { was: '★ glyph' }),
   // ---- places and dangers (galaxy board, guide, chat lines) ----
   monster: I('Places', 'Monster', 'a lair guard, a boss', [['rose', (d) => { d.c(50, 50, 38); }], ['ink', (d) => { d.c(36, 42, 8); d.c(64, 42, 8); }], ['amber', (d) => d.p([[30, 62], [36, 74], [42, 62], [50, 74], [58, 62], [64, 74], [70, 62]])]]),
+  whale: I('Places', 'Space whale', 'peaceful, swims round the sun', [['sky', (d) => { d.p([[8, 48], [16, 32], [36, 24], [56, 30], [74, 46], [84, 50], [74, 62], [54, 70], [28, 70], [12, 62]]); d.p([[76, 50], [90, 28], [98, 32], [92, 50], [98, 66], [88, 70]]); }], ['ink', (d) => d.p([[14, 60], [30, 66], [50, 66], [40, 74], [22, 72]])], ['mint', (d) => { d.c(26, 44, 5); d.p([[38, 62], [54, 62], [48, 88]]); }]]),
   pirates: I('Places', 'Pirates', 'raids', [['coral', (d) => d.p([[10, 50], [70, 22], [90, 50], [70, 78]])], ['ink', (d) => { d.c(62, 50, 9); }], ['bad', (d) => d.l([[20, 30], [36, 50], [20, 70]], 6)]]),
   danger: I('Places', 'Danger', 'how hard a zone is', [['amber', (d) => d.p([[50, 6], [70, 40], [62, 40], [82, 92], [18, 92], [38, 40], [30, 40]])], ['rose', (d) => d.p([[50, 46], [64, 92], [36, 92]])]]),
   planet: I('Places', 'Planet', 'planets of a system', [['sky', (d) => d.c(50, 50, 28)], ['amber', (d) => d.e(50, 50, 46, 12, -0.4, 7)], ['ink', (d) => d.c(40, 40, 6)]]),
@@ -217,6 +218,7 @@ export const SHAPES = {
   idle: I('Pages', 'Idle', 'standing', [['sky', (d) => d.c(50, 18, 12)], ['dot', (d) => { d.rr(34, 34, 32, 34, 8); d.r(36, 66, 11, 28); d.r(53, 66, 11, 28); }]]),
   look: I('Pages', 'Look around', 'looking around', [['ink', (d) => d.e(50, 50, 42, 24, 0, 7)], ['sky', (d) => d.c(50, 50, 15)], ['dot', (d) => d.c(50, 50, 6)]]),
   axe: I('Pages', 'Axe', 'the Aexes fleet', [['steel', (d) => d.l([[50, 12], [50, 90]], 9)], ['rose', (d) => { for (const s of [-1, 1]) d.p([[50 + s * 6, 34], [50 + s * 26, 14], [50 + s * 40, 22], [50 + s * 45, 38], [50 + s * 40, 56], [50 + s * 26, 64], [50 + s * 6, 44]]); }]]),
+  jelly: I('Pages', 'Jellyfish', 'the Reef fleet', [['lilac', (d) => { d.a(50, 46, 26, Math.PI, TAU, 26); d.r(12, 44, 76, 9); }], ['sky', (d) => { for (const [x, y] of [[24, 84], [41, 95], [59, 95], [76, 84]]) d.l([[x, 60], [x, y]], 8); }]]),
   swing: I('Pages', 'Swing', 'a swing of the weapon', [['steel', (d) => d.l([[34, 66], [88, 12]], 11)], ['amber', (d) => { d.l([[22, 54], [46, 78]], 8); d.l([[30, 70], [12, 88]], 9); }]]),
   walk: I('Pages', 'Walk', 'walking', [['sky', (d) => d.c(54, 14, 11)], ['dot', (d) => { d.l([[52, 32], [48, 58]], 15); d.l([[48, 60], [68, 74], [66, 94]], 10); d.l([[48, 60], [36, 76], [18, 88]], 10); }], ['soft', (d) => d.l([[54, 36], [74, 50]], 8)]]),
   punch: I('Pages', 'Punch', 'a punch', [['amber', (d) => d.rr(44, 30, 38, 40, 12)], ['dot', (d) => d.rr(6, 38, 36, 24, 6)], ['coral', (d) => { d.l([[90, 22], [97, 14]], 6); d.l([[92, 50], [99, 50]], 6); d.l([[90, 78], [97, 86]], 6); }]]),

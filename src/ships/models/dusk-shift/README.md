@@ -6,6 +6,7 @@ A ship of the Dusk faction ([docs/ships.md](../../../../docs/ships.md), "The fle
 | --- | --- |
 | `source/picture.jpg` | the picture (2026-12-23), made on Sogni from words alone |
 | `dusk-shift.glb` | textured model from that one picture, about 300,000 faces, 2K texture |
+| `models-full/ships/dusk-shift.glb` | the full model, about 700,000 faces, 4K texture: step 2 with `--texture 4096 --faces 700000` |
 | `dusk-shift-low.glb` | the same mesh cut to about 20,000 faces, for the highlights |
 
 The words: "An alien flagship built around one large thick upright-free flat ring hull: a pointed nose at the front of the ring, two scythe blades curving round the ring, inside the ring a glowing violet disc of light. Same alien fleet style: dark gunmetal overlapping plates with clean polished silver edges, no rust, curved scythe-blade shapes, a few clean glowing violet seams between the plates, round glowing violet lights. Mirror symmetric left and right, flat closed smooth underside. Thick solid shapes, no legs, no fins pointing down, no guns, no windows, no thin parts."

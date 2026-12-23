@@ -6,6 +6,7 @@ A ship of the Aexes faction ([docs/ships.md](../../../../docs/ships.md), "The fl
 | --- | --- |
 | `source/picture.jpg` | the picture (2026-12-23), made on Sogni from words alone, then put on a plain grey ground with the engines off by a second edit |
 | `aexes-destroyer.glb` | textured model from that one picture, about 300,000 faces, 2K texture |
+| `models-full/ships/aexes-destroyer.glb` | the full model, about 700,000 faces, 4K texture: step 2 with `--texture 4096 --faces 700000` |
 | `aexes-destroyer-low.glb` | the same mesh cut to about 20,000 faces, for the highlights |
 
 The words: "A predatory alien assault destroyer with a long sharp keel like a curved sabre: one great downward-curving blade prow of polished steel, deep crimson lacquered armour scales overlapping along the back, four short scythe-shaped fins swept back around the stern, exposed blackened steel ribs and machinery along the flanks with molten orange light between them, fierce jagged black tribal war paint streaks running from nose to tail, long gun barrels under the hull, white-hot engines. Lean, vicious, fast."

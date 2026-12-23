@@ -51,6 +51,17 @@ export async function checkEachShip(ids) {
         check('... its hull is red (the destroyer, mostly bare steel, the least), and no spot of it takes the team colour', red > 4000 && blue < 20, `${red} red, ${blue} bluish of 65536`);
         let lamps = 0; sh.model.traverse((o) => { if (o.isMesh && o.material?.name === 'engine-glow') lamps++; }); check('... its engines glow', lamps === 1, lamps);
       }
+      for (const id of ids.filter((x) => x.startsWith('reef-'))) { // dark pewter; its aqua lights take the team colour, its plates, pearl and glass do not
+        const sh = await loadShip(id, dotsMaterial()), m = mat(sh);
+        check(`${SHIPS[id].title}: its file has relief and shine`, !!m.normalMap && !!m.metalnessMap);
+        check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
+        const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.drawImage(m.map.image, 0, 0, 512, 512); const p = g.getImageData(0, 0, 512, 512).data; let lit = 0, wrong = 0, dark = 0, n = 0;
+        for (let i = 0; i < p.length; i += 4) { const [r, gr, b] = [p[i], p[i + 1], p[i + 2]], l = 0.3 * r + 0.59 * gr + 0.11 * b; if (l < 6) continue; n++; if (l < 120) dark++; if (l > 178 && b - r > 12) { if (gr - r > 40) lit++; else wrong++; } }
+        let lamps = 0; sh.model.traverse((o) => { if (o.isMesh && o.material?.name === 'engine-glow') lamps++; });
+        check('... it has aqua lights or lit engines', lit > 60 || lamps === 1, `${lit} lit, ${lamps} engines`);
+        check('... and no plate, pearl or glass takes the team colour', wrong < n * 0.004, `${wrong} of ${n}`);
+        check('... its hull is dark', dark > n * 0.5, `${dark} of ${n}`);
+      }
       for (const id of ids.filter((x) => x.startsWith('regal-'))) { // white hull and real gold: the white takes no team colour, the gold is metal
         const sh = await loadShip(id, dotsMaterial()), m = mat(sh);
         check(`${SHIPS[id].title}: its file has relief and shine`, !!m.normalMap && !!m.metalnessMap);

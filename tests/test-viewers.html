@@ -97,7 +97,7 @@ try {
   section('ships');
   check('it loads', await open('games/ships.html', () => W().__ships?.ship));
   await sizes('ships', tabInView);
-  for (const [set, n] of [['terran', 9], ['alien', 9], ['dice', 9], ['thorn', 9], ['dusk', 9], ['orb', 9], ['aexes', 9], ['regal', 9], ['rim', 3], ['flagship', 45]]) {
+  for (const [set, n] of [['terran', 9], ['alien', 9], ['dice', 9], ['thorn', 9], ['dusk', 9], ['orb', 9], ['aexes', 9], ['reef', 9], ['regal', 9], ['rim', 3], ['flagship', 50]]) {
     await tap(d().querySelector(`#sets [data-set="${set}"]`));
     const keys = [...d().querySelectorAll('#fleet .pt-key')].filter((b) => !b.hidden);
     check(`tap ${set}: its tab is lit, only its ships are there, the first one loads`, d().querySelector(`#sets [data-set="${set}"]`).classList.contains('on') && keys.length === n
@@ -119,6 +119,11 @@ try {
     await tap(d().querySelector('#sets [data-set="flagship"]')); await wait(300);
     check('tap Flags: the same ship stays, its key lit there too', on('flagship') && W().__ships.ship === 'dusk-guard' && !key().hidden && key().classList.contains('on'), W().__ships.ship);
   }
+  { // a ship with a full model has one key more
+    await tap(d().querySelector('#sets [data-set="dusk"]')); if (W().__ships.ship !== 'dusk-guard') await tap(d().querySelector('#fleet [data-ship="dusk-guard"]'));
+    check('a ship with a full model shows its key', await until(() => W().__ships.ship === 'dusk-guard' && !d().getElementById('full').hidden, 90000));
+    await sizes('ships with the Full 4K key', tabInView);
+  }
   { // two quick taps: the last one wins, and only one ship is in the scene
     const [a, b] = ['terran', 'alien'].map((x) => d().querySelector(`#sets [data-set="${x}"]`));
     a.click(); b.click();
@@ -130,6 +135,11 @@ try {
   section('buildings');
   check('it loads', await open('games/builds.html', () => W().__builds?.build));
   await sizes('buildings', boxesApart);
+  { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
+
+  section('monsters and whales');
+  check('it loads', await open('games/beasts.html', () => W().__beasts?.beast));
+  await sizes('monsters and whales', boxesApart);
   { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
 
   section('rigged characters');
