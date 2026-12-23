@@ -3,6 +3,7 @@
 // and, where there is one, back .jpg, its models), then an entry here; the ships page and its test pick it up.
 //   model   the textured model drawn as it is
 //   lines   the clean mesh the glowing dot highlights come from
+//   full    there is a full model too (about 700,000 faces, 4K texture): models-full/ships/<id>.glb, this many MB
 //   angle, minLen: how sharp and long an edge must be to get a line
 //   weapon  its weapon in a battle (src/ships/battle.js WEAPONS): Last Man Standing's
 //           fleet type it stands for (darts, lance, ward)
@@ -37,10 +38,10 @@ export const SHIPS = {
   'thorn-cruiser': { title: 'Thorn cruiser', set: 'thorn', sogni: true, weapon: 'ward', model: 'thorn-cruiser.glb', lines: 'thorn-cruiser-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: 0 },
   'thorn-destroyer': { title: 'Thorn destroyer', set: 'thorn', sogni: true, weapon: 'lance', model: 'thorn-destroyer.glb', lines: 'thorn-destroyer-low.glb', angle: 1, minLen: 1.7, turn: 0 },
   'thorn-dart': { title: 'Thorn dart', set: 'thorn', sogni: true, weapon: 'darts', model: 'thorn-dart.glb', lines: 'thorn-dart-low.glb', angle: 1, minLen: 1.7, turn: 0 },
-  'dusk-mothership': { title: 'Dusk mothership', set: 'dusk', sogni: true, weapon: 'ward', model: 'dusk-mothership.glb', lines: 'dusk-mothership-low.glb', angle: 1, minLen: 1.7, turn: 0 },
-  'dusk-cruiser': { title: 'Dusk cruiser', set: 'dusk', sogni: true, weapon: 'ward', model: 'dusk-cruiser.glb', lines: 'dusk-cruiser-low.glb', angle: 1, minLen: 1.7, turn: 0 },
-  'dusk-destroyer': { title: 'Dusk destroyer', set: 'dusk', sogni: true, weapon: 'lance', model: 'dusk-destroyer.glb', lines: 'dusk-destroyer-low.glb', angle: 1, minLen: 1.7, turn: 0 },
-  'dusk-dart': { title: 'Dusk dart', set: 'dusk', sogni: true, weapon: 'darts', model: 'dusk-dart.glb', lines: 'dusk-dart-low.glb', angle: 1, minLen: 1.7, turn: 0 },
+  'dusk-mothership': { title: 'Dusk mothership', set: 'dusk', sogni: true, weapon: 'ward', model: 'dusk-mothership.glb', full: 18, lines: 'dusk-mothership-low.glb', angle: 1, minLen: 1.7, turn: 0 },
+  'dusk-cruiser': { title: 'Dusk cruiser', set: 'dusk', sogni: true, weapon: 'ward', model: 'dusk-cruiser.glb', full: 18, lines: 'dusk-cruiser-low.glb', angle: 1, minLen: 1.7, turn: 0 },
+  'dusk-destroyer': { title: 'Dusk destroyer', set: 'dusk', sogni: true, weapon: 'lance', model: 'dusk-destroyer.glb', full: 15, lines: 'dusk-destroyer-low.glb', angle: 1, minLen: 1.7, turn: 0 },
+  'dusk-dart': { title: 'Dusk dart', set: 'dusk', sogni: true, weapon: 'darts', model: 'dusk-dart.glb', full: 17, lines: 'dusk-dart-low.glb', angle: 1, minLen: 1.7, turn: 0 },
   hauler: { title: 'Hauler', set: 'rim', weapon: 'ward', model: 'hauler.glb', lines: 'hauler-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   miner: { title: 'Mining ship', set: 'rim', weapon: 'lance', model: 'miner.glb', lines: 'miner-low.glb', angle: 0.7, minLen: 1.2, front: 'round', turn: 0 },
   raider: { title: 'Pirate raider', set: 'rim', weapon: 'darts', model: 'raider.glb', lines: 'raider-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
@@ -69,17 +70,21 @@ export const SHIPS = {
   'thorn-guard': { title: 'Thorn Bulwark', set: 'flagship', look: 'thorn', flag: 'guard', weapon: 'ward', model: 'thorn-guard.glb', lines: 'thorn-guard-low.glb', angle: 1, minLen: 1.7, front: 'wide', turn: 0 },
   'thorn-jam': { title: 'Thorn Jammer', set: 'flagship', look: 'thorn', flag: 'jam', weapon: 'ward', model: 'thorn-jam.glb', lines: 'thorn-jam-low.glb', angle: 1, minLen: 1.7, turn: 0 },
   'thorn-burst': { title: 'Thorn Burster', set: 'flagship', look: 'thorn', flag: 'burst', weapon: 'darts', model: 'thorn-burst.glb', lines: 'thorn-burst-low.glb', angle: 1, minLen: 1.7, turn: 0 },
-  'dusk-shift': { title: 'Dusk Shifter', set: 'flagship', look: 'dusk', flag: 'shift', weapon: 'darts', model: 'dusk-shift.glb', lines: 'dusk-shift-low.glb', angle: 1, minLen: 1.7, front: 'wide', turn: 0 },
-  'dusk-pierce': { title: 'Dusk Piercer', set: 'flagship', look: 'dusk', flag: 'pierce', weapon: 'lance', model: 'dusk-pierce.glb', lines: 'dusk-pierce-low.glb', angle: 1, minLen: 1.7, turn: 0 },
-  'dusk-guard': { title: 'Dusk Bulwark', set: 'flagship', look: 'dusk', flag: 'guard', weapon: 'ward', model: 'dusk-guard.glb', lines: 'dusk-guard-low.glb', angle: 1, minLen: 1.7, turn: 0 },
-  'dusk-jam': { title: 'Dusk Jammer', set: 'flagship', look: 'dusk', flag: 'jam', weapon: 'ward', model: 'dusk-jam.glb', lines: 'dusk-jam-low.glb', angle: 1, minLen: 1.7, turn: 0 },
-  'dusk-burst': { title: 'Dusk Burster', set: 'flagship', look: 'dusk', flag: 'burst', weapon: 'darts', model: 'dusk-burst.glb', lines: 'dusk-burst-low.glb', angle: 1, minLen: 1.7, turn: 0 },
+  'dusk-shift': { title: 'Dusk Shifter', set: 'flagship', look: 'dusk', flag: 'shift', weapon: 'darts', model: 'dusk-shift.glb', full: 17, lines: 'dusk-shift-low.glb', angle: 1, minLen: 1.7, front: 'wide', turn: 0 },
+  'dusk-pierce': { title: 'Dusk Piercer', set: 'flagship', look: 'dusk', flag: 'pierce', weapon: 'lance', model: 'dusk-pierce.glb', full: 14, lines: 'dusk-pierce-low.glb', angle: 1, minLen: 1.7, turn: 0 },
+  'dusk-guard': { title: 'Dusk Bulwark', set: 'flagship', look: 'dusk', flag: 'guard', weapon: 'ward', model: 'dusk-guard.glb', full: 19, lines: 'dusk-guard-low.glb', angle: 1, minLen: 1.7, turn: 0 },
+  'dusk-jam': { title: 'Dusk Jammer', set: 'flagship', look: 'dusk', flag: 'jam', weapon: 'ward', model: 'dusk-jam.glb', full: 15, lines: 'dusk-jam-low.glb', angle: 1, minLen: 1.7, turn: 0 },
+  'dusk-burst': { title: 'Dusk Burster', set: 'flagship', look: 'dusk', flag: 'burst', weapon: 'darts', model: 'dusk-burst.glb', full: 16, lines: 'dusk-burst-low.glb', angle: 1, minLen: 1.7, turn: 0 },
 };
+
+// The full models are not part of the published site (it is near GitHub's size limit): there they come straight from
+// the repo. A local copy has them on disk.
+export const fullRoot = (base, host = globalThis.location?.hostname ?? '') => (host.endsWith('.github.io') ? 'https://raw.githubusercontent.com/phexdsa-ui/pointella/main/' : base);
 
 // Where a ship's files are, from a page one folder deep (games/, tests/).
 export const shipFiles = (id, base = '../') => {
   const S = SHIPS[id], m = `${base}src/ships/models/${id}`; // one folder a ship: README, source/, views/, its models
-  return { model: `${m}/${S.model}`, lines: `${m}/${S.lines}`, views: `${m}/views` };
+  return { model: `${m}/${S.model}`, lines: `${m}/${S.lines}`, views: `${m}/views`, full: S.full ? `${fullRoot(base)}models-full/ships/${id}.glb` : null };
 };
 
 // The team colours a ship wears on its glowing parts and highlights (its hull

@@ -51,6 +51,8 @@ jobs:
       - name: Clean up
         run: |
           rm -rf .git
+          # about 150 MB a fleet, the site may hold 1 GB: the pages read these from the repo (fullRoot in src/ships/ships.js)
+          rm -rf models-full
           touch .nojekyll
 
       # The build shown under the name on the start page (version.js).

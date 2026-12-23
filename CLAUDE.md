@@ -154,6 +154,8 @@ raises `RULES_VERSION` (a changed message: the second number in `sync.js`).
   `.github/workflows/android-overlay.yml`. A new import in `games/dice.html`
   must be added to the dice apps' include list (`android/dice/`);
   `tests/check-lists.mjs` fails otherwise.
+- `models-full/` holds full-quality models only for comparing on the site; the Pages build leaves it out (size limit) and pages load them
+  from the repo ([docs/ships.md](docs/ships.md)). Never load them in the game or an app.
 - A character (`src/chars/cast/`) changes only through its `<name>.def.js`:
   bake it again with `node src/chars/cast/bake.mjs <name> --three <dir>`
   ([docs/characters.md](docs/characters.md)); never edit the baked file.

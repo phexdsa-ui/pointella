@@ -27,8 +27,8 @@ starters. can we render them with texture and then add our dot style on top
 ## The page
 
 Tabs for the fleet (Gravity, Terran, Alien, Dice, Thorn, Dusk, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
-Play all. A faction's tab has its flagships too, so a whole faction is in one place; Flags has those of every faction (a choice made while building). The layout is the viewer page of [ui-patterns.md](ui-patterns.md): nothing can lie on anything else (Phex: "overlaps like those are a nogo"). Drag to turn, the
-wheel zooms; it turns slowly by itself. Loading shows the row of progress
+Play all. A faction's tab has its flagships too, so a whole faction is in one place; Flags has those of every faction (a choice made while building). The layout is the viewer page of [ui-patterns.md](ui-patterns.md): nothing can lie on anything else (Phex: "overlaps like those are a nogo"). Drag to turn, two fingers or the
+wheel zoom; it turns slowly by itself. Loading shows the row of progress
 dots, as on the rigged characters page. Choices made while building: the
 ship scaled to fit the narrower side of the screen, a key light, a blue rim
 light and a soft sky light; the highlights in the face's blue, only the edges
@@ -45,6 +45,30 @@ Bungee with its fleet under it (Gravity, Terran, Alien, Dice, Thorn, Dusk, Rim: 
 team's colour (Phex: "go through colors too"). A new ship shows only once it is
 placed off to the side (it once flashed in the middle for a frame). It turns Turn on and Battle off; tapping Play all
 again, Turn, Highlights, Battle or a name stops it.
+
+## Light copies and full models
+
+Phex (2026-12-23): "are we showing the full quality ships in the test or lighter copies?", then "yes I want the test with the full
+modules too", to see which ones scenes should use: "the low quality are probably perfect for the battle map - but for scenes ... we
+maybe use the high ones. lets see". Not decided yet; everything still uses the light copies.
+
+| | Light copy | Full model |
+| --- | --- | --- |
+| Faces | about 300 000 | about 700 000 |
+| Colour texture | 2K | 4K |
+| File | 8 to 10 MB | 15 to 19 MB |
+| Where | `src/ships/models/<id>/<id>.glb` | `models-full/ships/<id>.glb` |
+
+The key **Full 4K** (or `?full=1`) swaps the ship on show for its full model from the same side, so the two can be compared, and back;
+it is there only for a ship that has one (`full` in its entry: the file's size in MB). The line under the ships says which one is on
+show. Two fingers zoom in, on a computer the wheel. Only the full model on show stays in memory (the next one too in Play all); the other ship
+in a battle is a light copy. These are choices made while building.
+
+- **Who has one**: Dusk, all nine. Thorn was made at 300 000 faces, so there is no fuller version.
+- **How it is made**: from the same raw model with the same `finish.mjs` settings (the ship's README) plus `--texture 4096 --faces 700000`;
+  only its `<id>.glb` goes in, the highlights come from the light copy's clean mesh.
+- **Not on the site**: GitHub allows a site 1 GB and ours is close, so the Pages build leaves `models-full/` out and the page loads the files
+  straight from the repo (`fullRoot` in `src/ships/ships.js`). They are in no app.
 
 ## Team colours
 
@@ -283,6 +307,8 @@ ahead of a thin tail: it checks the front is the wider end) or `round` (a
 mothership, the dice destroyer: about as wide at both ends).
 
 ## Tests
+
+`tests/test-ships-full.html`: the full models, their key and the zoom.
 
 `tests/test-ships-fleets.html` and `tests/test-ships-flagships.html` (Resources group; checks in
 `tests/ships-each.js`), with simulated touches, for every ship in the list: it loads with its texture and its highlights, is drawn

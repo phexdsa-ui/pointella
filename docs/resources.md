@@ -55,6 +55,9 @@ all models and music with their hashes, for the site and for `/lms/`), and
 a new kind of big file with `keepFetch(url)` instead of `fetch(url)`. In the
 apps, on a local copy and when anything is missing it is a plain fetch.
 
+The ships' full models (`models-full/`, about 150 MB a fleet) are not in the site at all: the ships page loads them from the repo
+([ships.md](ships.md), "Light copies and full models").
+
 ## Adding files
 
 - A new model or track for an app: add it to that app's `copyWeb` list. When it
