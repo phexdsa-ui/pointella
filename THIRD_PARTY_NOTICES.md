@@ -53,6 +53,11 @@ clips, turned into another form.
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with
 funding from NSF EIA-0196217.
 
+The moves behind the Moves key of the rigged characters page (`src/chars/moves/more.bin`,
+`more.js`) come from Hyper3D Rodin (https://hyper3d.ai), exported by Phex with a paid plan and
+turned into the same form. They are part of our characters, not a pack of their own, and the MIT
+licence of this repository does not cover them: whoever wants to reuse them asks Hyper3D.
+
 ## In the Android app (APK)
 
 The APK build (`.github/workflows/android-overlay.yml`) also bundles, for

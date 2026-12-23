@@ -174,6 +174,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-23', title: '90 new moves', pic: 'thumbs/fight.jpg', text: 'The characters can dance, salute, sneak, sit, kick and fall. Tap Moves on their page.', page: 'games/rigged.html?who=punk-man&move=moonwalk' },
   { date: '2026-12-23', title: 'A new Nova', pic: 'thumbs/talk.jpg', text: 'Nova has a new model with sharper gear and brown eyes. She talks, moves and wears her gear as before.', page: 'games/rigged.html?who=mechanic' },
   { date: '2026-12-23', title: 'The Relic fleet', pic: 'thumbs/relic.jpg', text: 'A new faction of ancient bronze ships, their shells open round lenses of light in the team colour: a mothership, a cruiser, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=relic-mothership' },
   { date: '2026-12-23', title: 'The Regal fleet', pic: 'thumbs/regal.jpg', text: 'A new faction of pearl-white hulls edged in polished gold: a mothership, a cruiser, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=regal-destroyer' },
