@@ -10,6 +10,7 @@
 //   flagshipOf(colour, flag)   its flagship's number; -1 for another colour and until that model is loaded
 //   fleetShipOf(colour, type)  its Dart's, Lance's or Ward's number, likewise
 //   rimShip(id)            the convoys' 'hauler' and the pirates' 'raider', likewise
+//   buildModel(kind)       a building's ('station', 'turret', 'portal', 'drill'; the others have no model yet), likewise
 //   FACTIONS               the faction of each team, by team id
 //   shipPainter(gl)        draws ships with that WebGL2 context: { sheet(list), draw(...) }, below
 //   shipPicture(ship, px)  one ship as a square canvas px wide, for 2D canvases (null without WebGL2); use it at once,
@@ -27,9 +28,10 @@ export const TILT = 0.72;      // how far from straight above, in radians (choic
 export const ROOM = 1.25;      // a ship's square is this much wider than the ship: what leans towards you looks bigger
 export const lodFor = (half) => (half > 80 ? 0 : half > 26 ? 1 : 2);   // by half its length in device px
 export const shipArt = { ready: false, ships: [], all: null };   // ships: in LIST's order
-// every ship: the motherships, each team's flagships (FLAG_IDS' order), each team's Dart, Lance and Ward, the Rim's
+// every ship: the motherships, each team's flagships (FLAG_IDS' order), each team's Dart, Lance and Ward, the Rim's, the buildings
 const FLAGS0 = FACTIONS.length, FLEET0 = FLAGS0 * (1 + FLAG_IDS.length), TYPES3 = ['dart', 'lance', 'ward'], RIM0 = FLEET0 + FLAGS0 * TYPES3.length;
-const LIST = [...FACTIONS.map((f) => f.ms), ...FACTIONS.flatMap((f) => FLAG_IDS.map((id) => `${f.flags}-${id}`)), ...FACTIONS.flatMap((f) => f.fleet), 'hauler', 'raider'];
+const LIST = [...FACTIONS.map((f) => f.ms), ...FACTIONS.flatMap((f) => FLAG_IDS.map((id) => `${f.flags}-${id}`)), ...FACTIONS.flatMap((f) => f.fleet), 'hauler', 'raider', 'station', 'turret', 'portal', 'drill'];
+const BUILD0 = RIM0 + 2, OWN = LIST.indexOf('portal', BUILD0);   // the portal's swirl keeps its own colours
 
 const COLOURS = TEAMS.map((t) => t.color.toLowerCase());
 export const shipOf = (colour) => (typeof colour === 'string' ? COLOURS.indexOf(colour.toLowerCase()) : -1);
@@ -41,6 +43,7 @@ export function fleetShipOf(colour, type) {
   const k = shipOf(colour), i = TYPES3.indexOf(type), n = FLEET0 + k * TYPES3.length + i;
   return k >= 0 && i >= 0 && shipArt.ships[n] ? n : -1;
 }
+export function buildModel(kind) { const n = LIST.indexOf(kind, BUILD0); return shipArt.ships[n] ? n : -1; }
 export function rimShip(id) { const n = LIST.indexOf(id, RIM0); return shipArt.ships[n] ? n : -1; }
 
 // a mesh file (its layout: tools/model-kit/game.mjs)
@@ -94,7 +97,7 @@ const FS = `#version 300 es
 precision highp float;
 in vec2 vUv; in vec3 vN; in vec3 vP; in float vGlow;
 uniform sampler2D colours;
-uniform vec2 gain;         // small ships a little brighter, to be read; how much of the team colour is on the hull
+uniform vec3 gain;         // small ships a little brighter, to be read; how much of the team colour is on the hull; 1: its lights keep their own
 uniform vec4 team;         // its colour; a: beaten
 out vec4 o;
 const vec3 L = normalize(vec3(-0.55, -0.6, 0.58)), H = normalize(L + vec3(0.0, 0.0, 1.0));
@@ -103,7 +106,7 @@ void main() {
   if (n.z < 0.0) n = -n;   // the inside, seen through a gap
   float d = max(0.0, dot(n, L)), lum = dot(c, vec3(0.3, 0.59, 0.11)), k = 0.34 + 0.95 * d, sp = pow(max(0.0, dot(n, H)), 28.0) * 0.22, side = 1.0 - max(0.0, n.z);
   float glow = max(vGlow, smoothstep(0.42, 0.7, lum) * smoothstep(0.07, 0.19, c.b - c.r));
-  vec3 r = mix(c * k + sp + side * side * 0.3 * team.rgb, team.rgb * 1.25, glow);
+  vec3 r = mix(c * k + sp + side * side * 0.3 * team.rgb, mix(team.rgb * 1.25, c * 1.5, gain.z), glow);
   r = mix(r, team.rgb * (dot(r, vec3(0.3, 0.59, 0.11)) * 1.5 + 0.12), gain.y) * gain.x;
   if (team.a > 0.5) {
     float crack = abs(sin(vP.x * 23.0 + sin(vP.z * 15.0) * 3.0) * sin(vP.z * 20.0 + vP.y * 9.0));
@@ -138,7 +141,7 @@ export function shipPainter(gl) {
       const h = s.heading ?? 0, b = s.bank ?? 0, l = shipArt.ships[s.k].lods[lodFor(s.half)], o = up(s.k);
       gl.bindVertexArray(o.vao); gl.bindTexture(gl.TEXTURE_2D, o.tex);
       gl.uniform4f(U.turn, Math.cos(h), Math.sin(h), Math.cos(b), Math.sin(b)); gl.uniform4f(U.place, s.x / W, s.y / H, s.half / W, flip ? -1 : 1);
-      gl.uniform2f(U.gain, s.k < FLAGS0 ? 1 : 1.35, s.k < FLEET0 ? 0 : s.k < RIM0 ? 0.55 : 0.3);
+      gl.uniform3f(U.gain, s.k < FLAGS0 ? 1 : 1.35, s.k < FLEET0 || s.k >= BUILD0 ? 0 : s.k < RIM0 ? 0.55 : 0.3, s.k === OWN ? 1 : 0);
       gl.uniform4f(U.team, s.rgb[0] / 255, s.rgb[1] / 255, s.rgb[2] / 255, s.dead ? 1 : 0);
       gl.drawElements(gl.TRIANGLES, l.n, gl.UNSIGNED_SHORT, l.from * 2);
     }

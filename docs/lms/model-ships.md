@@ -73,12 +73,28 @@ wash and which ship flies as what):
 - A convoy is three haulers in a line, a pirate one raider in its health ring,
   both from zoom 0.2 in. Drones stay dots in their resource's colour.
 
+## Buildings
+
+Chill's station, turret, warp portal and drill, from the models of
+[builds.md](../builds.md). Phex: "anything else to turn into 3d?". The other
+twelve kinds have no model yet and stay dots. Choices made while building:
+
+- 3D from 9 px of radius up. A ring of dots and a glow in the team colour say
+  whose it is; a hurt one shows its health dots instead of the ring. Level and
+  store marks stay as they were; sites stay dotted outlines.
+- The station turns slowly, a turret faces what it last shot at.
+- The portal's swirl keeps its own colours.
+- The station, the largest, gets a mothership's mesh and 1024 px (1.2 MB); the
+  others a flagship's (about 0.2 MB each). Made with `game.mjs`, like the ships.
+
 ## Steps
 
 1. Motherships. Phex on the phone: "looks fine".
 2. Flagships, drawn bigger so they show at normal zoom.
 3. Darts, Lances and Wards, on the map, in the setup and the guide.
 4. Convoys and pirates in Chill.
+5. The four buildings that have models. Next, if Phex likes them: models for
+   the other buildings, then monsters.
 
 All built. Phex on going from 2 to 3: "just proceed".
 

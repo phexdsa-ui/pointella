@@ -22,9 +22,10 @@ Sogni"). Phex picked "buildings" as the next set after the ships.
 | Wrecked ship | not one you build | our heavy cruiser, torn open, engines dead |
 
 The first four follow the game's own designs (`games/lms/struct-art.js`), so they
-read as the same buildings. The map keeps its dot models: a building there is a
-few dozen pixels, and each of these is about 4 MB. They are for close-ups (scenes,
-trailers, the page of a team's buildings); that is a later step.
+read as the same buildings. The map draws light
+versions of them ([lms/model-ships.md](lms/model-ships.md), "Buildings"). The full
+ones are for close-ups (scenes, trailers, the page of a team's buildings); that is
+a later step.
 
 Choices made while building, for Phex to confirm: a page of their own next to
 Ships, the wreck made from our own heavy cruiser, team colour on the lights only.
