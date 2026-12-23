@@ -48,7 +48,7 @@ draft in Phex's claude.ai artifacts. Picture:
 
 ## The list
 
-142 icons, the game's plus 26 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
+196 icons, the game's plus 67 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
 the menu, the guide and the chat). "Was" says what a control showed before: an emoji,
 a plain glyph, grey, or one pale colour. All are a **draft for Phex**;
 nothing in the game uses the new drawings yet.
@@ -317,6 +317,9 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `save` | Save | steel, mint | a file to keep |  |
 | `copy` | Copy | steel, sky, ink | its text, to paste |  |
 | `mood` | Mood | amber, ink, rose | the mood |  |
+| `credit` | Credits | amber, rose | money: the sign before a sum |  |
+| `raise` | Raise | coral, amber | a price up |  |
+| `lower` | Lower | peri, sky | a price down |  |
 
 ## Drafts for Rift Breach (not in the list yet)
 

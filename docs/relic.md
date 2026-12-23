@@ -15,7 +15,10 @@ confirm or change.
    customer knows too well.
 3. **The doubt.** They notice something ("It squeaks. Why does it squeak?"). Three answers, in Ivan's three tones: Charm,
    Professor, Secret. Everyone falls for one and sees through one. 14 seconds; silence is the worst answer.
-4. **The price.** Drag up or down anywhere; it follows the finger, slow at small prices and fast at big ones. **The face is
+4. **The price.** It stands on a plate between two keys, Lower (blue, arrows down) and Raise (gold, arrows up): a tap is a step
+   of about a tenth, held it runs faster and faster. Over the plate stands the next price up, under it the next one down, and
+   the side it moves to lights up. Dragging up or down anywhere works too: it follows the finger, slow at small prices and fast
+   at big ones. **The face is
    the only gauge**, there is no bar: they lean in and smile, then go calm, then the eyes go wide and the mouth opens (close
    to the limit), then they lean back, press the lips and shake the head (over it). Then Sell.
    - At or under their limit: sold. In the top tenth: a masterpiece.
@@ -30,6 +33,13 @@ things late and faintly, Spike, Nova and Bärchen are open books (`PEOPLE[id].fa
 A day is five different customers out of eight and five different things out of eight. The sum gives a rank, from Junk man
 to Legend of the trade, and a place on the board (kept on the phone, `games/kit.js`). Simulated: a perfect day is about
 11,000, a good one 8,600, blind guessing 3,700.
+
+## Money
+
+Phex: "we need a fancy currency sign and the bidding value been properly nice presented with a clear visual indicator to raise
+or lower it". The sign is a gold C with a stroke through it that closes round one rose dot: the icon `credit` in the one icon
+list ([icons.md](icons.md)). It stands before every sum in the game (`cash()` in the page) in place of the word "credits". Its
+shape, and the two keys with the plate between them, are choices made while building.
 
 ## Files
 

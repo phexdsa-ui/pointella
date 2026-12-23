@@ -11,7 +11,9 @@
 /* Relic dealer (docs/relic.md): a viewer page's three boxes (ui/viewer.css): the day at the top, the shop, what Ivan can say. */
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
 .vw-top { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
-#sum { display: flex; align-items: baseline; gap: 8px; min-width: 0; } #sum b { font: 400 24px/1 var(--font-display); color: var(--mood-amber); } #sum span { font-size: 12px; color: var(--ink-muted); }
+#sum { min-width: 0; font: 400 24px/1 var(--font-display); color: var(--mood-amber); }
+.cash { display: inline-flex; align-items: center; gap: .22em; white-space: nowrap; font-variant-numeric: tabular-nums; } .cash .ti { width: 1.15em; height: 1.15em; margin: 0; flex: none; } /* a sum of money: the sign, then the number */
+p .cash, small .cash { color: var(--mood-amber); font-weight: 600; } p .cash .ti, small .cash .ti { width: 1.35em; height: 1.35em; } p .cash, small .cash { vertical-align: -.25em; }
 #day { display: flex; gap: 6px; } #day i { width: 11px; height: 11px; border-radius: 50%; background: var(--night-600); }
 #day i.now { background: var(--dot); box-shadow: var(--glow-dot); } #day i.sold { background: var(--mood-mint); } #day i.best { background: var(--mood-amber); box-shadow: 0 0 9px var(--mood-amber); } #day i.lost { background: var(--mood-coral); }
 #keys { display: flex; gap: 6px; } #keys .pt-key { width: 42px; height: 42px; min-width: 0; padding: 0 0 2px; }
@@ -27,19 +29,30 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .line canvas.di { width: 30px; height: 30px; } .line b { display: block; font: 400 11px/1.3 var(--font-display); letter-spacing: .5px; color: var(--dot-soft); }
 .line { order: 0; } .line span { order: 2; } 
 .patience { display: flex; gap: 5px; } .patience i { width: 8px; height: 8px; border-radius: 50%; background: var(--night-600); transition: background .2s; } .patience i.on { background: var(--mood-sky); box-shadow: 0 0 6px var(--mood-sky); } .patience.low i.on { background: var(--mood-coral); box-shadow: 0 0 6px var(--mood-coral); }
-#price { display: flex; flex-direction: column; align-items: center; gap: 2px; } #price b { font: 400 clamp(46px, 15vw, 64px)/1 var(--font-display); font-variant-numeric: tabular-nums; }
-.unit { font: 400 13px/1.2 var(--font-text); color: var(--ink-muted); }
+/* the price: a plate between two keys; over it the next price up, under it the next one down; the side it moves to lights up */
+#bid { display: grid; grid-template-columns: 66px minmax(0, 1fr) 66px; align-items: center; gap: 10px; }
+.step { display: grid; justify-items: center; align-content: center; gap: 1px; width: 66px; height: 78px; padding: 0 0 3px; border-radius: 26px; font: 600 12px/1 var(--font-text); touch-action: none; }
+.step canvas.di { width: 38px; height: 38px; order: 0; } .step span { order: 1; }
+#raise { color: var(--mood-amber); border-color: color-mix(in srgb, var(--mood-amber) 55%, transparent); } #lower { color: var(--mood-sky); border-color: color-mix(in srgb, var(--mood-sky) 55%, transparent); }
+.step.on, .step:active { transform: scale(.94); } #raise.on { background: color-mix(in srgb, var(--mood-amber) 26%, var(--night-700)); } #lower.on { background: color-mix(in srgb, var(--mood-sky) 26%, var(--night-700)); }
+.step:disabled { opacity: .4; }
+#wheel { display: grid; gap: 6px; justify-items: center; min-width: 0; container-type: inline-size; }
+#wheel .near { display: flex; align-items: center; gap: 7px; font: 400 15px/1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--ink-muted); opacity: .75; transition: opacity .15s, color .15s; }
+#wheel .near::before, #wheel .near::after { content: ''; width: 34px; height: 4px; background: radial-gradient(circle, currentColor 1.6px, transparent 2px) 0 0 / 8.5px 4px; }
+#wheel.up .near:first-child { color: var(--mood-amber); opacity: 1; } #wheel.down .near:last-child { color: var(--mood-sky); opacity: 1; }
+#price { display: flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; height: 70px; border-radius: 35px; background: linear-gradient(180deg, var(--night-900), var(--night-700)); border: 1.5px solid var(--rim); box-shadow: inset 0 3px 10px rgba(0, 0, 0, .5); font: 400 min(46px, 19.5cqw)/1 var(--font-display); transition: border-color .15s; }
+#wheel.up #price { border-color: var(--mood-amber); } #wheel.down #price { border-color: var(--mood-sky); }
 #dock .pt-btn { align-self: center; justify-content: center; min-width: 200px; }
-#won { font: 400 40px/1 var(--font-display); text-align: center; } #won.lost { color: var(--mood-coral); font-size: 26px; }
+#won { display: flex; justify-content: center; font: 400 40px/1 var(--font-display); text-align: center; } #won.lost { color: var(--mood-coral); font-size: 26px; }
 #card { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; padding: 16px; box-sizing: border-box; text-align: center; pointer-events: none; background: linear-gradient(transparent 38%, rgba(5, 7, 15, .82)); }
 #card h1 { margin: 0; font: 400 clamp(32px, 10.5vw, 54px)/1.02 var(--font-display); animation: bob 3.2s ease-in-out infinite; } @keyframes bob { 50% { transform: translateY(-5px); } }
 #card p { margin: 0; max-width: 340px; line-height: 1.35; }
-#card.end { justify-content: center; background: rgba(5, 7, 15, .72); } #card .big { font: 400 clamp(48px, 16vw, 76px)/1 var(--font-display); }
+#card.end { justify-content: center; background: rgba(5, 7, 15, .72); } #card .big { display: flex; align-items: center; gap: .16em; font: 400 clamp(48px, 16vw, 76px)/1 var(--font-display); }
 #how { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.3; } #how li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: center; } #how .ti { width: 26px; height: 26px; margin: 0; }
-#board { display: grid; gap: 4px; width: min(300px, 100%); font-size: 14px; } #board div { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; padding: 4px 12px; border-radius: 999px; text-align: left; background: rgba(18, 26, 51, .85); } #board .me { box-shadow: inset 0 0 0 1.5px var(--mood-rose); } #board b { font: 400 15px/1.2 var(--font-display); color: var(--mood-amber); } #board span { color: var(--ink-muted); }
+#board { display: grid; gap: 4px; width: min(300px, 100%); font-size: 14px; } #board div { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; padding: 4px 12px; border-radius: 999px; text-align: left; background: rgba(18, 26, 51, .85); } #board .me { box-shadow: inset 0 0 0 1.5px var(--mood-rose); } #board .cash { font: 400 15px/1.2 var(--font-display); color: var(--mood-amber); } #board span { color: var(--ink-muted); }
 .vw-load { top: 30%; z-index: 4; }
 @media (orientation: landscape) and (max-height: 560px) {
-  #dock { height: auto; justify-content: safe center; gap: 7px; } .vw-top { flex-wrap: wrap; } #say { font-size: 14px; bottom: 6px; } .line { min-height: 54px; padding: 4px 10px 6px; font-size: 13px; } #card { gap: 6px; } #card.end { justify-content: safe center; overflow: hidden; } #board div:nth-child(n+3) { display: none; }
+  #price { height: 58px; } #dock { height: auto; justify-content: safe center; gap: 7px; } .vw-top { flex-wrap: wrap; } #say { font-size: 14px; bottom: 6px; } .line { min-height: 54px; padding: 4px 10px 6px; font-size: 13px; } #card { gap: 6px; } #card.end { justify-content: safe center; overflow: hidden; } #board div:nth-child(n+3) { display: none; }
 }
 @media (max-height: 620px) and (orientation: portrait) { #card.end #board div:nth-child(n+3) { display: none; } #card p { font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { #card h1 { animation: none; } }
@@ -48,7 +61,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 <body>
 <div class="vw">
   <div class="vw-top">
-    <div id="sum"><b>0</b><span>credits</span></div>
+    <div id="sum"></div>
     <div id="day" role="img" aria-label="Customers today"></div>
     <div id="keys">
       <button id="sound" class="pt-key" data-ic="sound"><span class="sr">Voices</span></button>
@@ -85,6 +98,8 @@ import { createSounds } from './relic/sounds.js';
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), quick = q.get('quick') === '1';
 const el = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
 const money = (n) => Math.round(n).toLocaleString('en-US');
+const cash = (n, before = '') => { const e = el('span', { className: 'cash' }); e.innerHTML = ti('credit'); e.prepend(before); e.append(el('b', { textContent: money(n), style: 'font-weight:inherit' })); dotIcons(e); return e; }; // a sum, with the sign of the credits
+const coin = () => { const e = el('i', { className: 'ti' }); dotIcon(e, 'credit'); return e; };
 const shop = createShop($('gl')), voice = createVoice({ on: q.get('voice') !== '0' }), music = createMusic({}), sounds = createSounds(), kit = createKit({ host: document.body, face: el('div'), name: 'relic' });
 const S = window.__relic = { shop, voice, sounds, kit, day: null, stage: 'load', said: [], loading: true, error: null, frames: 0, hold: false, games: 0 };
 let seed = q.has('seed') ? +q.get('seed') || 1 : null;
@@ -150,20 +165,43 @@ function haggle(first) {
   return new Promise((r) => {
     settle = (v) => { settle = null; r(v); };
     const p = patience(); p.of = first ? RULE.haggle : RULE.again;
-    dock(el('h2', {}, first ? 'Your price' : 'Your last price', p), el('div', { id: 'price' }, el('b'), el('span', { className: 'unit', textContent: 'credits' })), el('p', { textContent: first && !S.day.at ? 'Drag up or down anywhere, and watch the face.' : 'Drag up or down.' }), button('Sell', 'sell', () => { const v = S.day.offer(); if (v) settle?.(v); }));
+    dock(el('h2', {}, first ? 'Your price' : 'Your last price', p), el('div', { id: 'bid' }, stepKey('lower', 'Lower', -1), el('div', { id: 'wheel' }, el('div', { className: 'near' }), el('div', { id: 'price' }), el('div', { className: 'near' })), stepKey('raise', 'Raise', 1)), button('Sell', 'sell', () => { const v = S.day.offer(); if (v) settle?.(v); }));
     dots(); tag();
   });
 }
-function tag() { const b = $('price')?.firstChild, d = S.day.deal; if (b && b.is !== d.price) { b.is = d.price; b.textContent = money(d.price); } }
+// The price goes up and down with two keys (a tap: one step, held: faster and faster) or a drag anywhere.
+let held = null, moved = 0; // the key under a finger: { way, secs }; when the price last changed
+function stepKey(id, text, way) {
+  const b = el('button', { className: 'pt-key step', type: 'button', id }, el('span', { textContent: text })); dotIcon(b, id); b.setAttribute('aria-label', `${text} the price`);
+  const off = () => { if (held?.key === b) held = null; b.classList.remove('on'); };
+  b.addEventListener('pointerdown', (e) => { if (S.stage !== 'price' || b.disabled) return; e.preventDefault(); held = { key: b, way, secs: 0 }; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch { /* a made-up pointer */ } bid(S.day.step(way)); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, off);
+  b.addEventListener('click', (e) => { if (e.detail === 0 && !e.pointerType && S.stage === 'price') bid(S.day.step(way)); }); // from a keyboard
+  return b;
+}
+function bid(p) { // a new price: the number, the side it went to, a tick
+  const d = S.day.deal, was = d.price; S.day.setPrice(p); if (d.price === was) return;
+  moved = clock; $('wheel').className = d.price > was ? 'up' : 'down'; tag(); sounds.tick(Math.min(1, Math.log(d.price / 10) / 6.5));
+}
+function hold(dt) { // every frame: a held key, and the light that goes out
+  if (held) { const h = held; h.secs += dt; if (h.secs > 0.35) { h.at ??= S.day.deal.price; h.at = S.day.drag(h.at, h.way * dt * Math.min(150, 50 + 45 * (h.secs - 0.35))); bid(h.at); } }
+  if ($('wheel')?.className && !held && clock - moved > 0.3) $('wheel').className = '';
+}
+function tag() {
+  const d = S.day.deal, box = $('price'); if (!box || box.is === d.price) return; box.is = d.price;
+  if (box.firstChild) box.querySelector('b').textContent = money(d.price); else box.append(cash(d.price)); // the sign stays, only the number changes
+  const [over, , under] = $('wheel').children, up = S.day.step(1), low = S.day.step(-1);
+  over.textContent = up > d.price ? money(up) : 'most'; under.textContent = low < d.price ? money(low) : 'least'; $('raise').disabled = up <= d.price; $('lower').disabled = low >= d.price;
+}
 let drag = null;
-const down = (e) => { if (S.loading) return; if (S.stage === 'price' && !e.target.closest('button')) { drag = { id: e.pointerId, y: e.clientY, from: S.day.deal.price, was: S.day.deal.price }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) cannot be captured */ } } else if (e.currentTarget === $('stage')) S.skip(); };
-const move = (e) => { if (drag?.id !== e.pointerId || S.stage !== 'price') return; S.day.setPrice(S.day.drag(drag.from, drag.y - e.clientY)); tag(); const p = S.day.deal.price; if (p !== drag.was) { drag.was = p; sounds.tick(Math.min(1, Math.log(p / 10) / 6.5)); } };
+const down = (e) => { if (S.loading) return; if (S.stage === 'price' && !e.target.closest('button')) { drag = { id: e.pointerId, y: e.clientY, from: S.day.deal.price }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) cannot be captured */ } } else if (e.currentTarget === $('stage')) S.skip(); };
+const move = (e) => { if (drag?.id !== e.pointerId || S.stage !== 'price') return; bid(S.day.drag(drag.from, drag.y - e.clientY)); };
 const up = (e) => { if (drag?.id === e.pointerId) drag = null; };
 for (const box of [$('stage'), $('dock')]) { box.addEventListener('pointerdown', down); box.addEventListener('pointermove', move); box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up); }
 addEventListener('keydown', (e) => { // a keyboard: arrows for the price
-  if (S.stage !== 'price' || !['ArrowUp', 'ArrowDown'].includes(e.key)) return; e.preventDefault(); S.day.setPrice(S.day.drag(S.day.deal.price, e.key === 'ArrowUp' ? 10 : -10)); tag(); });
+  if (S.stage !== 'price' || !['ArrowUp', 'ArrowDown'].includes(e.key)) return; e.preventDefault(); bid(S.day.step(e.key === 'ArrowUp' ? 1 : -1)); });
 
-function score() { $('sum').firstChild.textContent = money(S.day.total); $('day').replaceChildren(...S.day.coming.map((_, i) => { const s = S.day.sales[i]; return el('i', { className: s ? (s.best ? 'best' : s.sold ? 'sold' : 'lost') : i === S.day.at ? 'now' : '' }); })); $('day').setAttribute('aria-label', `Customer ${Math.min(S.day.at + 1, S.day.count)} of ${S.day.count}`); }
+function score() { $('sum').replaceChildren(cash(S.day.total)); $('day').replaceChildren(...S.day.coming.map((_, i) => { const s = S.day.sales[i]; return el('i', { className: s ? (s.best ? 'best' : s.sold ? 'sold' : 'lost') : i === S.day.at ? 'now' : '' }); })); $('day').setAttribute('aria-label', `Customer ${Math.min(S.day.at + 1, S.day.count)} of ${S.day.count}`); }
 
 // ---- a day ----
 const LIKE = { 1: ['joy', { yes: 1, lean: 0.09 }], 0: ['neutral', { lean: 0.02 }], '-1': ['anger', { no: 1, lean: -0.08 }] };
@@ -173,7 +211,7 @@ async function customer() {
   S.stage = 'enter'; feel('neutral'); shop.show(null); shop.look('buyer'); score(); dock(el('p', { textContent: 'A customer.' })); await shop.enter();
   S.stage = 'ask'; dock(el('p', { textContent: 'Listen well. Tap to go on.' })); await say('buyer', d.ask.line);
   S.stage = 'tale'; shop.show(d.good); shop.look('good'); 
-  const topic = await ask(good.name, el('small', { textContent: `Worth ${good.worth} credit${good.worth > 1 ? 's' : ''}` }), d.tales.map((t) => ({ key: t.topic, kind: TOPICS[t.topic], line: t.line })));
+  const topic = await ask(good.name, el('small', {}, 'Worth ', cash(good.worth)), d.tales.map((t) => ({ key: t.topic, kind: TOPICS[t.topic], line: t.line })));
   S.stage = 'telling'; const tale = d.tales.find((t) => t.topic === topic).line, v1 = D.tell(topic);
   shop.look('dealer'); shop.act(shop.dealer, 'point', { secs: 3 }); await say('dealer', tale); await takes(v1);
   S.stage = 'doubt'; const reply = ask('What do you say?', patience(), d.answers.map((a) => ({ key: a.tone, kind: TONES[a.tone], line: a.line })));
@@ -189,8 +227,8 @@ async function customer() {
   }
   S.stage = 'result'; score(); const sold = end.result === 'sold', limit = D.sales.at(-1).limit;
   if (sold) { sounds.till(end.best); shop.coins(); feel('joy', 1, { yes: 1, lean: 0.06 }); shop.look('buyer'); } else { sounds.no(); feel('anger', 1, { no: 1, lean: -0.1 }); shop.look('buyer'); }
-  const won = el('div', { id: 'won', className: sold ? (end.best ? 'pt-grad' : '') : 'lost', textContent: sold ? `+${money(end.price)}` : 'No deal' });
-  const next = new Promise((r) => { const last = D.at + 1 >= D.count; dock(el('h2', {}, sold ? (end.best ? 'Masterpiece!' : 'Sold!') : 'Gone', el('small', { textContent: good.name })), won, el('p', { textContent: sold ? `They would have paid ${money(limit)}.` : `Their limit was ${money(limit)}.` }), button(last ? 'Close the shop' : 'Next customer', 'next', () => r())); });
+  const won = el('div', { id: 'won', className: sold ? (end.best ? 'pt-grad' : '') : 'lost' }, sold ? cash(end.price, '+') : 'No deal');
+  const next = new Promise((r) => { const last = D.at + 1 >= D.count; dock(el('h2', {}, sold ? (end.best ? 'Masterpiece!' : 'Sold!') : 'Gone', el('small', { textContent: good.name })), won, el('p', {}, sold ? 'They would have paid ' : 'Their limit was ', cash(limit)), button(last ? 'Close the shop' : 'Next customer', 'next', () => r())); });
   let gone = false; next.then(() => { gone = true; hush(); });
   await say('buyer', PEOPLE[d.who][sold ? 'sold' : 'walk']);
   if (sold) shop.show(null);
@@ -221,10 +259,10 @@ async function play() {
 }
 function over() {
   S.stage = 'end'; const D = S.day, r = kit.record(D.total, rankOf(D.total)); shop.set({ buyer: null }); shop.show(null); shop.look('title'); say('dealer', D.total ? IVAN.close : IVAN.lost).then(() => { $('say').hidden = true; }); $('say').hidden = true;
-  const board = el('div', { id: 'board' }, ...r.board.slice(0, 5).map((b, i) => el('div', { className: r.rank === i + 1 ? 'me' : '' }, el('span', { textContent: i + 1 }), el('span', { textContent: b.detail }), el('b', { textContent: money(b.score) }))));
-  $('card').className = 'end'; $('card').replaceChildren(el('span', { className: 'pt-tag', textContent: r.isBest ? 'Best day ever' : 'The day is over' }), el('div', { className: 'big pt-grad', textContent: money(D.total) }), el('h1', { textContent: rankOf(D.total), style: 'font-size:clamp(20px,6vw,30px);animation:none' }), board); $('card').hidden = false;
+  const board = el('div', { id: 'board' }, ...r.board.slice(0, 5).map((b, i) => el('div', { className: r.rank === i + 1 ? 'me' : '' }, el('span', { textContent: i + 1 }), el('span', { textContent: b.detail }), cash(b.score))));
+  $('card').className = 'end'; $('card').replaceChildren(el('span', { className: 'pt-tag', textContent: r.isBest ? 'Best day ever' : 'The day is over' }), el('div', { className: 'big' }, coin(), el('span', { className: 'pt-grad', textContent: money(D.total) })), el('h1', { textContent: rankOf(D.total), style: 'font-size:clamp(20px,6vw,30px);animation:none' }), board); $('card').hidden = false;
   const best = D.sales.filter((s) => s.sold).sort((a, b) => b.price - a.price)[0], n = D.sales.filter((s) => s.best).length;
-  dock(el('p', { textContent: best ? `Best deal: ${GOODS[best.good].name.toLowerCase()} to ${RIGGED[best.who].title} for ${money(best.price)}.` : 'Nobody believed a word.' }), el('p', { textContent: `Masterpieces: ${n} of ${D.count}` }), button('Another day', 'again', () => { S.loading = true; hush(); $('card').hidden = true; $('load').hidden = false; dock(); open().then(() => $('play').click()).catch(fail); }));
+  dock(best ? el('p', {}, `Best deal: ${GOODS[best.good].name.toLowerCase()} to ${RIGGED[best.who].title} for `, cash(best.price)) : el('p', { textContent: 'Nobody believed a word.' }), el('p', { textContent: `Masterpieces: ${n} of ${D.count}` }), button('Another day', 'again', () => { S.loading = true; hush(); $('card').hidden = true; $('load').hidden = false; dock(); open().then(() => $('play').click()).catch(fail); }));
 }
 function fail(e) { console.warn(e); S.error = String(e?.message ?? e); S.loading = false; $('load').hidden = false; $('msg').textContent = `Could not load the shop: ${S.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
 
@@ -243,7 +281,7 @@ const px = Math.max(0.5, Math.min(2, +(q.get('px') || Math.min(devicePixelRatio 
 onStage($('stage'), (w, h) => { shop.size(w, h, px); if (!S.hold) shop.draw(); });
 function advance(dt) {
   clock += dt; for (const w of waits.splice(0)) if (clock >= w.at) w.r(); else waits.push(w);
-  if (S.stage === 'doubt' || S.stage === 'price') { const e = S.day.tick(dt); if (e === 'silent') choose?.(null); if (e === 'walk') settle?.({ result: 'walk', price: S.day.deal.price }); dots(); }
+  if (S.stage === 'doubt' || S.stage === 'price') { const e = S.day.tick(dt); if (e === 'silent') choose?.(null); if (e === 'walk') settle?.({ result: 'walk', price: S.day.deal.price }); dots(); if (S.stage === 'price') hold(dt); else held = null; }
   talkOn(); shop.update(dt, faces());
 }
 let last = performance.now();
