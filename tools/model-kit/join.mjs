@@ -1,10 +1,11 @@
-// One figure out of two of Sogni's models: the full body, with its blurry small head cut off, and the same person's head
-// as a model of its own on top (docs/model-kit.md, "A sharp head on the body").
+// A sharp face on a full body: the large picture of the head is laid onto the front of the body's own head
+// (docs/model-kit.md, "A sharp face on the body"). Nothing is cut off, the body stays whole.
 //
-//   node join.mjs body.glb head.glb out.glb
+//   node join.mjs body.glb head.png out.glb
 //
-// No library, no graphics: it reads the two files, lays the head over the body's own head, cuts both where they lie closest
-// together at the neck, and bends the head's edge onto the body there. The pictures on them are kept as they are.
+// No library, no graphics card. It looks at the model's head from the front, finds where the picture lies on it (outline and
+// brightness first, then brows, eyes and mouth), and gives the front of the head one picture of its own: the photo in the
+// middle, the body's own colours towards the sides, so that no edge shows.
 
 const COMP = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }, KIND = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array };
 
@@ -16,53 +17,9 @@ export function readGlb(bytes) {
   return { g, bin, index: Uint32Array.from(get(prims[0].indices)), at: Object.fromEntries(Object.entries(prims[0].attributes).map(([k, i]) => [k, get(i)])) };
 }
 
-/** The nearest of many points: near(x, y, z, limit) gives its number (or -1), `near.d` how far it is. */
-export function finder(P, size) {
-  const cells = new Map(), c = (x) => Math.floor(x / size) + 512, key = (i, j, k) => (i * 1024 + j) * 1024 + k;
-  for (let i = 0; i < P.length; i += 3) { const k = key(c(P[i]), c(P[i + 1]), c(P[i + 2])), a = cells.get(k); if (a) a.push(i); else cells.set(k, [i]); }
-  const near = (x, y, z, limit = size * 6) => {
-    let best = limit * limit, at = -1; const ci = c(x), cj = c(y), ck = c(z), top = Math.ceil(limit / size);
-    for (let r = 0; r <= top && (r - 1) * size < Math.sqrt(best); r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
-      const edge = Math.abs(i) === r || Math.abs(j) === r;
-      for (let k = -r; k <= r; k += edge || !r ? 1 : 2 * r) for (const q of cells.get(key(ci + i, cj + j, ck + k)) ?? []) { const d = (P[q] - x) ** 2 + (P[q + 1] - y) ** 2 + (P[q + 2] - z) ** 2; if (d < best) { best = d; at = q / 3; } }
-    }
-    near.d = Math.sqrt(best); return at;
-  };
-  return near;
-}
-const some = (P, want, ok) => { const all = []; for (let i = 0; i < P.length; i += 3) if (ok(P[i], P[i + 1], P[i + 2])) all.push(i); const out = [], step = Math.max(1, all.length / want); for (let k = 0; k < all.length; k += step) { const i = all[Math.floor(k)]; out.push(P[i], P[i + 1], P[i + 2]); } return new Float32Array(out); };
-const topOf = (P) => { let t = -Infinity; for (let i = 1; i < P.length; i += 3) if (P[i] > t) t = P[i]; return t; };
-
-/** A place: size s, nod a, moved by x, y, z. The head's own middle is its turning point. */
-export const move = ([s, x, y, z, a], p, q, r) => { const c = Math.cos(a), n = Math.sin(a); return [s * p + x, s * (c * q - n * r) + y, s * (n * q + c * r) + z]; };
-
-/** Where the head goes: the size, nod and place at which it lies closest over the head the body has. */
-export function fit(body, head) {
-  const top = topOf(body), topH = topOf(head); let low = Infinity; for (let i = 1; i < body.length; i += 3) low = Math.min(low, body[i]);
-  const tall = top - low, zone = top - tall * .2, B = some(body, 60000, (x, y) => y > zone), H = some(head, 60000, () => true), nearB = finder(B, tall * .006);
-  // compared from the crown down to the chin: below, the two may be dressed differently
-  const cost = (m, many) => {
-    const [s] = m, sb = many.b, sh = many.h, deep = top - Math.min(tall * .15, s * (topH - many.lowH)) ; let sum = 0, n = 0; const cap = tall * .02;
-    for (let i = 0; i < sh.length; i += 3) { const [x, y, z] = move(m, sh[i], sh[i + 1], sh[i + 2]); if (y < deep) continue; nearB(x, y, z, cap); sum += nearB.d; n++; }
-    const c = Math.cos(m[4]), k = Math.sin(m[4]);
-    for (let i = 0; i < sb.length; i += 3) { if (sb[i + 1] < deep) continue; const x = (sb[i] - m[1]) / s, y = (sb[i + 1] - m[2]) / s, z = (sb[i + 2] - m[3]) / s; many.nearH(x, c * y + k * z, c * z - k * y, cap / s); sum += many.nearH.d * s; n++; }
-    return n ? sum / n / tall : 1;
-  };
-  let lowH = Infinity; for (let i = 1; i < head.length; i += 3) lowH = Math.min(lowH, head[i]);
-  const mid = (P, a) => { let lo = Infinity, hi = -Infinity; for (let i = a; i < P.length; i += 3) { lo = Math.min(lo, P[i]); hi = Math.max(hi, P[i]); } return (lo + hi) / 2; };
-  const crown = some(body, 4000, (x, y) => y > top - tall * .08), bx = mid(crown, 0), bz = mid(crown, 2), nearH = finder(H, (topH - lowH) * .02);
-  const rough = { b: some(body, 700, (x, y) => y > zone), h: some(head, 700, () => true), nearH, lowH }, fine = { b: some(body, 4000, (x, y) => y > zone), h: some(head, 4000, () => true), nearH, lowH };
-  let all = [];
-  for (let k = .1; k <= .34; k += .01) { const s = tall * k / (topH - lowH), c = some(head, 2000, (x, y) => y > topH - tall * .08 / s), m = [s, bx - s * mid(c, 0), top - s * topH, bz - s * mid(c, 2), 0]; all.push([cost(m, rough), m]); }
-  all = all.sort((a, b) => a[0] - b[0]).slice(0, 4);
-  const climb = ([c0, m0], many, step, end) => { let m = m0, c = many === rough ? c0 : cost(m, many); for (let k = step; k > end; k *= .6) for (let moved = true, i = 0; moved && i < 12; i++) { moved = false; const u = [m[0] * k * 2, tall * k * .2, tall * k * .2, tall * k * .2, k * 2]; for (let a = 0; a < 5; a++) for (const w of [1, -1]) { const t = [...m]; t[a] += w * u[a]; if (a === 0) t[2] -= w * u[0] * topH; if (Math.abs(t[4]) > .4) continue; const d = cost(t, many); if (d < c) { m = t; c = d; moved = true; } } } return [c, m]; };
-  all = all.map((x) => climb(x, rough, .05, .004)).sort((a, b) => a[0] - b[0]);
-  const [off, place] = climb(all[0], fine, .008, .0004); return { place, off, tall, top };
-}
-
 const join1 = (parts) => { const o = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { o.set(p, at); at += p.length; } return o; };
-/** Two heads further apart than this (share of the height) are not the same head. */
-export const FITS = .012;
+/** Less alike than this (0 is the same, 1 has nothing in common) the picture is not the model's face. */
+export const FITS = 0.88;
 /** The colours of a .png (8 bits, as Sogni's are): { w, h, k: numbers a dot, data }. */
 export function readPng(bytes, zlib) {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), w = v.getUint32(16), h = v.getUint32(20), k = { 0: 1, 2: 3, 4: 2, 6: 4 }[bytes[25]], parts = [];
@@ -108,13 +65,6 @@ export function cropHead(bytes, zlib, size = 1024) {
   }
   return writePng(size, size, out, zlib);
 }
-/** The colour a model has at its point i, or null when its picture is of another kind. */
-function colours(m, zlib) {
-  const t = m.g.materials[0].pbrMetallicRoughness?.baseColorTexture, im = t && m.g.images[m.g.textures[t.index].source]; if (im?.mimeType !== 'image/png') return () => null;
-  const v = m.g.bufferViews[im.bufferView], p = readPng(m.bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength), zlib), U = m.at.TEXCOORD_0, step = p.k > 2 ? 1 : 0;
-  return (i) => { const x = Math.min(p.w - 1, Math.max(0, Math.floor(U[i * 2] * p.w))), y = Math.min(p.h - 1, Math.max(0, Math.floor(U[i * 2 + 1] * p.h))), o = (y * p.w + x) * p.k; return [p.data[o], p.data[o + step], p.data[o + 2 * step]]; };
-}
-
 /** Where the shoulders start: the first height under the crown at which the body is much wider than the head. */
 export function shoulders(body, { tall, top }) {
   const N = 200, half = new Float32Array(N); let mid = 0, n = 0; for (let i = 0; i < body.length; i += 3) if (body[i + 1] > top - tall * .08) { mid += body[i]; n++; } mid /= n;
@@ -122,56 +72,85 @@ export function shoulders(body, { tall, top }) {
   let wide = 0; for (let k = 0; k < N; k++) { if (k > N * .06 && half[k] > wide * 1.45) return top - tall * k / N; if (k < N * .4) wide = k <= N * .1 ? Math.max(wide, half[k]) : wide; } throw new Error('no shoulders found');
 }
 
-/** The cut: a line once round the neck, `at(x, z)` is its height in that direction. In each direction it wants to run where the
- *  figure is narrowest between head and shoulders (under the chin or the beard, over the collar, under the hair) and where the
- *  two models are alike in place and colour; from one direction to the next it may only climb a little. */
-export function neck(B, head, H, f, zlib) {
-  const { tall, top } = f, P = B.at.POSITION, y0 = shoulders(P, f), AROUND = 48, N = 60, hi = y0 + tall * .075, step = tall * .14 / N, cap = tall * .02;
-  let x0 = 0, n = 0, za = Infinity, zb = -Infinity; for (let i = 0; i < P.length; i += 3) if (P[i + 1] > top - tall * .08) { x0 += P[i]; n++; za = Math.min(za, P[i + 2]); zb = Math.max(zb, P[i + 2]); } x0 /= n; const z0 = (za + zb) / 2;
-  const turn = (x, z) => (Math.atan2(z - z0, x - x0) / (Math.PI * 2) + 1) % 1 * AROUND, row = (y) => Math.floor((hi - y) / step), far = [P, head].map(() => new Float32Array(AROUND * N)), ids = [];
-  [P, head].forEach((A, m) => { for (let i = 0; i < A.length; i += 3) { const k = row(A[i + 1]); if (k < 0 || k >= N) continue; if (!m) ids.push(i / 3); const c = Math.floor(turn(A[i], A[i + 2])) * N + k; far[m][c] = Math.max(far[m][c], Math.hypot(A[i] - x0, A[i + 2] - z0)); } });
-  const near = finder(Float32Array.from(ids.flatMap((i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]])), tall * .004), cb = colours(B, zlib), ch = colours(H, zlib), sum = new Float32Array(AROUND * N), num = new Uint32Array(AROUND * N);
-  for (let i = 0; i < head.length; i += 3) {
-    const y = head[i + 1], k = row(y); if (k < 0 || k >= N) continue; const j = near(head[i], y, head[i + 2], cap), c = Math.floor(turn(head[i], head[i + 2])) * N + k; let d = 1;
-    if (j >= 0) { const a = cb(ids[j]), b = ch(i / 3); d = a && b ? Math.min(1, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / 150) : 0; } sum[c] += (near.d / cap + d) / 2; num[c]++;
-  }
-  const cost = new Float32Array(AROUND * N); let some = 0;
-  for (let a = 0; a < AROUND; a++) { let thin = Infinity, end = 0; for (let k = 0; k < N; k++) if (far[1][a * N + k]) end = k; for (let k = 0; k < N; k++) { const r = Math.max(far[0][a * N + k], far[1][a * N + k]); if (r) thin = Math.min(thin, r); } for (let k = 0; k < N; k++) { const c = a * N + k, r = Math.max(far[0][c], far[1][c]); if (k <= end) { cost[c] = (r - thin) / tall * 90 + (num[c] ? sum[c] / num[c] : .6); some++; } else cost[c] = 9; } }
-  if (some < AROUND * N / 5) throw new Error('the head does not reach down to the neck');
-  // the cheapest closed line: from each start height once round (the best start is found from a first open round)
-  const round = (k0) => { let c = Float64Array.from({ length: N }, (_, k) => (k0 < 0 || k === k0 ? cost[k] : 1e9)); const from = []; for (let a = 1; a <= AROUND; a++) { const e = new Float64Array(N).fill(1e9), w = new Int16Array(N); for (let k = 0; k < N; k++) for (let j = Math.max(0, k - 4); j <= Math.min(N - 1, k + 4); j++) { const v = c[j] + (k - j) ** 2 * .02 + (a < AROUND ? cost[a * N + k] : 0); if (v < e[k]) { e[k] = v; w[k] = j; } } c = e; from.push(w); } return { c, from }; };
-  const open = round(-1); let k0 = 0; for (let k = 0; k < N; k++) if (open.c[k] < open.c[k0]) k0 = k; for (let a = AROUND - 1; a >= 0; a--) k0 = open.from[a][k0];
-  const shut = round(k0), line = new Float32Array(AROUND); let k = k0; for (let a = AROUND - 1; a >= 0; a--) { k = shut.from[a][k]; line[a] = hi - (k + .5) * step; }
-  const smooth = line.map((_, a) => (line[(a + AROUND - 1) % AROUND] + 2 * line[a] + line[(a + 1) % AROUND]) / 4);
-  const at = (x, z) => { const t = turn(x, z) - .5 + AROUND, a = Math.floor(t), w = t - a; return smooth[a % AROUND] * (1 - w) + smooth[(a + 1) % AROUND] * w; };
-  return { at, front: smooth[AROUND / 4], back: smooth[AROUND * 3 / 4], off: shut.c[k0] / AROUND, line: smooth };
-}
 const soft = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 
-/** Only the triangles for which keep(x, y, z of its middle) is true, and only the points they use. */
-function trimmed(at, index, keep) {
-  const P = at.POSITION, used = new Int32Array(P.length / 3).fill(-1), I = []; let n = 0;
-  for (let t = 0; t < index.length; t += 3) if (keep(...[0, 1, 2].map((a) => (P[index[t] * 3 + a] + P[index[t + 1] * 3 + a] + P[index[t + 2] * 3 + a]) / 3))) for (let j = 0; j < 3; j++) { const i = index[t + j]; if (used[i] < 0) used[i] = n++; I.push(used[i]); }
-  const out = {}; for (const [k, a] of Object.entries(at)) { const w = a.length / used.length, o = new Float32Array(n * w); for (let i = 0; i < used.length; i++) if (used[i] >= 0) for (let j = 0; j < w; j++) o[used[i] * w + j] = a[i * w + j]; out[k] = o; }
-  return { at: out, index: Uint32Array.from(I) };
+/** A model's picture, and its colour at a place 0..1: at(u, v, out). */
+function pictureOf(m, ref, zlib) {
+  const im = m.g.images[m.g.textures[ref.index].source], v = m.g.bufferViews[im.bufferView]; if (im.mimeType !== 'image/png') throw new Error('the model\'s pictures are not .png');
+  return sampler(readPng(m.bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength), zlib));
+}
+const sampler = ({ w, h, k, data }) => (u, v, out) => {
+  const q = k > 2 ? 1 : 0, x = Math.min(w - 1.001, Math.max(0, u * w - 0.5)), y = Math.min(h - 1.001, Math.max(0, v * h - 0.5)), i = x | 0, j = y | 0, a = x - i, b = y - j, c = (j * w + i) * k, d = c + w * k;
+  for (let e = 0; e < 3; e++) { const g = e * q; out[e] = (data[c + g] * (1 - a) + data[c + k + g] * a) * (1 - b) + (data[d + g] * (1 - a) + data[d + k + g] * a) * b; }
+};
+const grey = (c, i = 0) => c[i] * 0.3 + c[i + 1] * 0.59 + c[i + 2] * 0.11;
+
+/** The model from the front, `size` dots a side, in the square `box` { x0, y1, side }: depth, colour and how much each dot faces us. */
+function seen({ at: { POSITION: P, NORMAL: N, TEXCOORD_0: U }, index: I }, colour, { x0, y1, side }, size) {
+  const depth = new Float32Array(size * size).fill(-Infinity), rgb = new Float32Array(size * size * 3), face = new Float32Array(size * size), c = [0, 0, 0], k = size / side;
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t], b = I[t + 1], d = I[t + 2]; if (P[a * 3 + 1] < y1 - side) continue;
+    const ax = (P[a * 3] - x0) * k, bx = (P[b * 3] - x0) * k, dx = (P[d * 3] - x0) * k, ay = (y1 - P[a * 3 + 1]) * k, by = (y1 - P[b * 3 + 1]) * k, dy = (y1 - P[d * 3 + 1]) * k, D = (by - dy) * (ax - dx) + (dx - bx) * (ay - dy); if (Math.abs(D) < 1e-9) continue;
+    const xe = Math.min(size - 1, Math.max(ax, bx, dx) - 0.5), ye = Math.min(size - 1, Math.max(ay, by, dy) - 0.5);
+    for (let y = Math.max(0, Math.ceil(Math.min(ay, by, dy) - 0.5)); y <= ye; y++) for (let x = Math.max(0, Math.ceil(Math.min(ax, bx, dx) - 0.5)); x <= xe; x++) {
+      const p = ((by - dy) * (x + 0.5 - dx) + (dx - bx) * (y + 0.5 - dy)) / D, q = ((dy - ay) * (x + 0.5 - dx) + (ax - dx) * (y + 0.5 - dy)) / D, r = 1 - p - q; if (p < 0 || q < 0 || r < 0) continue;
+      const z = P[a * 3 + 2] * p + P[b * 3 + 2] * q + P[d * 3 + 2] * r, o = y * size + x; if (z <= depth[o]) continue; depth[o] = z; face[o] = N[a * 3 + 2] * p + N[b * 3 + 2] * q + N[d * 3 + 2] * r;
+      colour(U[a * 2] * p + U[b * 2] * q + U[d * 2] * r, U[a * 2 + 1] * p + U[b * 2 + 1] * q + U[d * 2 + 1] * r, c); rgb[o * 3] = c[0]; rgb[o * 3 + 1] = c[1]; rgb[o * 3 + 2] = c[2];
+    }
+  }
+  return { depth, rgb, face };
+}
+/** Each dot becomes the mean (or, with `least`, the smallest) of the `k` dots on each side, across and down. */
+function spread(a, size, k, least = false) {
+  for (const d of [1, size]) { const b = a.slice(); for (let i = 0; i < size; i++) for (let j = 0; j < size; j++) { const o = d === 1 ? i * size + j : j * size + i; let q = least ? 1 : 0, n = 0; for (let e = Math.max(-k, -j); e <= Math.min(k, size - 1 - j); e++) { const z = b[o + e * d]; if (least) q = Math.min(q, z); else { q += z; n++; } } a[o] = least ? q : q / n; } }
+  return a;
+}
+/** How far a dot of the photo is from its plain ground, which is read off both edges. */
+const ground = (photo) => { const l = [0, 0, 0], r = [0, 0, 0]; return (u, v, c) => { photo(0.01, Math.min(v, 0.6), l); photo(0.99, Math.min(v, 0.6), r); let d = 0; for (let e = 0; e < 3; e++) d += Math.abs(c[e] - (l[e] * (1 - u) + r[e] * u)); return d; }; };
+const spot = ([s, x, t, y], u, v) => [(u - 0.5) * s + 0.5 + x, (v - 0.5) * t + 0.5 + y];
+
+/** Where the photo lies on the front view: { place: [width, x, height, y], off: 0 alike .. 1 nothing in common }. */
+function lay(view, size, photo, headShare) {
+  const c = [0, 0, 0], out = ground(photo), pts = []; for (let y = 0; y < size * (0.07 + headShare); y += 5) for (let x = 0; x < size; x += 5) { const o = y * size + x; pts.push([(x + 0.5) / size, (y + 0.5) / size, view.depth[o] > -Infinity ? 1 : 0, grey(view.rgb, o * 3)]); }
+  const rough = (m) => { let n = 0, a = 0, b = 0, aa = 0, bb = 0, ab = 0, miss = 0; for (const q of pts) { const [u, v] = spot(m, q[0], q[1]); if (u < 0 || v < 0 || u > 1 || v > 1) { miss += q[2]; continue; } photo(u, v, c); const i = out(u, v, c) > 60 ? 1 : 0; if (i !== q[2]) miss++; if (i && q[2]) { const L = grey(c); n++; a += L; b += q[3]; aa += L * L; bb += q[3] ** 2; ab += L * q[3]; } } return n < 200 ? 9 : miss / pts.length * 3 + 1 - (ab - a * b / n) / Math.sqrt((aa - a * a / n) * (bb - b * b / n) + 1); };
+  const climb = (cost, best, step) => { for (let st = step; st > 0.0004; st *= 0.6) for (let go = true, i = 0; go && i < 20; i++) { go = false; for (let a = 0; a < 4; a++) for (const w of [1, -1]) { const m = [...best[1]]; m[a] += w * st; if (a === 0) m[2] += w * st; if (Math.abs(m[2] / m[0] - 1) > 0.05) continue; const k = cost(m); if (k < best[0]) { best = [k, m]; go = true; } } } return best; };
+  let first = [Infinity]; for (let s = 0.8; s <= 1.5; s += 0.05) for (let u = -0.12; u <= 0.121; u += 0.04) for (let v = -0.12; v <= 0.121; v += 0.04) { const m = [s, u, s, v], k = rough(m); if (k < first[0]) first = [k, m]; }
+  first = climb(rough, first, 0.02)[1];
+  // the details: brightness against its surroundings, in the middle of the head from the brow to the chin
+  const G = 256, fine = (f) => { const a = new Float32Array(G * G); for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) a[y * G + x] = f((x + 0.5) / G, (y + 0.5) / G); spread(a, G, 1); const b = spread(a.slice(), G, 9); return a.map((v, i) => Math.max(-25, Math.min(25, v - b[i]))); };
+  const mine = fine((x, y) => { const o = Math.floor(y * size) * size + Math.floor(x * size); return view.depth[o] === -Infinity ? 128 : grey(view.rgb, o * 3); }), its = fine((x, y) => { photo(x, y, c); return grey(c); });
+  const at = (a, u, v) => { const x = Math.min(G - 1.01, Math.max(0, u * G - 0.5)), y = Math.min(G - 1.01, Math.max(0, v * G - 0.5)), i = x | 0, j = y | 0, p = x - i, q = y - j, o = j * G + i; return (a[o] * (1 - p) + a[o + 1] * p) * (1 - q) + (a[o + G] * (1 - p) + a[o + G + 1] * p) * q; };
+  const detail = (m) => { let ab = 0, aa = 0, bb = 0; for (let y = 0.067 + headShare * 0.15; y < 0.1 + headShare * 0.85; y += 1 / G) for (let x = 0.5 - headShare * 0.3; x < 0.5 + headShare * 0.3; x += 1 / G) { const [u, v] = spot(m, x, y), a = at(mine, x, y), b = at(its, u, v); ab += a * b; aa += a * a; bb += b * b; } return 1 - ab / Math.sqrt(aa * bb + 1); };
+  let best = [Infinity]; for (let s = -0.12; s <= 0.121; s += 0.03) for (let u = -0.05; u <= 0.051; u += 0.0125) for (let v = -0.1; v <= 0.101; v += 0.0125) { const m = [first[0] + s, first[1] + u, first[0] + s, first[3] + v], k = detail(m); if (k < best[0]) best = [k, m]; }
+  const [off, place] = climb(detail, best, 0.01); return { off, place };
 }
 
-/** Both as one .glb: { glb, off (how far the two heads lie apart, share of the height), place, cut }. */
-export function join(bodyBytes, headBytes, zlib) {
-  const B = readGlb(bodyBytes), H = readGlb(headBytes), f = fit(B.at.POSITION, H.at.POSITION), { place, tall, top } = f, P = H.at.POSITION, turn = [1, 0, 0, 0, place[4]];
-  for (let i = 0; i < P.length; i += 3) P.set(move(place, P[i], P[i + 1], P[i + 2]), i);
-  for (const [k, w] of [['NORMAL', 3], ['TANGENT', 4]]) { const a = H.at[k]; if (a) for (let i = 0; i < a.length; i += w) a.set(move(turn, a[i], a[i + 1], a[i + 2]), i); }
-  const cut = neck(B, P, H, f, zlib), over = tall * .0012, band = tall * .012, h = trimmed(H.at, H.index, (x, y, z) => y > cut.at(x, z) - over);
-  // the head's edge is bent onto the body, less and less upwards
-  const Q = h.at.POSITION, bodyAt = B.at.POSITION, ring = []; for (let i = 0; i < bodyAt.length; i += 3) if (Math.abs(bodyAt[i + 1] - cut.at(bodyAt[i], bodyAt[i + 2])) < band * 2) ring.push(i / 3);
-  const near = finder(Float32Array.from(ring.flatMap((i) => [bodyAt[i * 3], bodyAt[i * 3 + 1], bodyAt[i * 3 + 2]])), tall * .003);
-  for (let i = 0; i < Q.length; i += 3) {
-    const w = 1 - soft((Q[i + 1] - cut.at(Q[i], Q[i + 2])) / band); if (w <= 0) continue; const j = near(Q[i], Q[i + 1], Q[i + 2], tall * .008); if (j < 0) continue;
-    // only in or out, along the body's surface it would crumple
-    const r = ring[j] * 3, m = [B.at.NORMAL?.[r] ?? 0, B.at.NORMAL?.[r + 1] ?? 0, B.at.NORMAL?.[r + 2] ?? 0], d = [0, 1, 2].reduce((n, a) => n + (bodyAt[r + a] - Q[i + a]) * m[a], 0); for (let a = 0; a < 3; a++) Q[i + a] += d * m[a] * w;
-  }
-  const b = trimmed(B.at, B.index, (x, y, z) => y < cut.at(x, z) + over);
-  return { glb: writeGlb([[B, b], [H, h]]), off: f.off, place, cut };
+/** The body with the photo on the front of its head: { glb, off, place, painted: how many triangles }. */
+export function join(bodyBytes, photoBytes, zlib, S = 2048) {
+  const B = readGlb(bodyBytes), P = B.at.POSITION, n = P.length / 3, mat = B.g.materials[0].pbrMetallicRoughness; if (!B.at.NORMAL || !B.at.TEXCOORD_0 || !mat?.baseColorTexture) throw new Error('the body has no colours');
+  let top = -Infinity, low = Infinity; for (let i = 1; i < P.length; i += 3) { top = Math.max(top, P[i]); low = Math.min(low, P[i]); } const tall = top - low, y0 = shoulders(P, { tall, top }), side = (top - y0) * 1.5; let mid = 0, k = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] > top - tall * 0.08) { mid += P[i]; k++; }
+  const box = { x0: mid / k - side / 2, y1: top + side * 0.1, side }, colour = pictureOf(B, mat.baseColorTexture, zlib), photo = sampler(readPng(photoBytes, zlib)), { off, place } = lay(seen(B, colour, box, 700), 700, photo, (top - y0) / side);
+  // one picture for the front of the head; `w` is how much of the photo shows
+  const near = S / 2048, view = seen(B, colour, box, S), out = ground(photo), c = [0, 0, 0], w = new Float32Array(S * S), facing = spread(view.face, S, Math.round(16 * near)), unlike = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const o = y * S + x; if (view.depth[o] === -Infinity) continue; const Y = (y + 0.5) / S, [u, v] = spot(place, (x + 0.5) / S, Y); if (u <= 0 || v <= 0 || u >= 1 || v >= 1) continue; photo(u, v, c); w[o] = soft((out(u, v, c) - 50) / 40) * soft((facing[o] - 0.1) / 0.4) * soft((box.y1 - Y * side - (y0 - tall * 0.02)) / (tall * 0.03)) * soft((1 - v) / 0.04); unlike[o] = Math.hypot(c[0] - view.rgb[o * 3], c[1] - view.rgb[o * 3 + 1], c[2] - view.rgb[o * 3 + 2]); }
+  // below the chin the clothes start: there the photo stays off where it has another colour (a beard beside the collar)
+  spread(unlike, S, Math.round(10 * near)); for (let y = Math.floor(S * (0.067 + (top - y0) / side * 0.9)); y < S; y++) for (let x = 0; x < S; x++) w[y * S + x] *= 1 - soft((unlike[y * S + x] - 80) / 50);
+  spread(spread(w, S, Math.round(5 * near), true), S, Math.round(6 * near));
+  const rough = mat.metallicRoughnessTexture ? seen(B, pictureOf(B, mat.metallicRoughnessTexture, zlib), box, S).rgb : null, rgb = new Uint8Array(S * S * 3), orm = new Uint8Array(S * S * 3), SKIN = [255, 170, 0];
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const o = y * S + x, [u, v] = spot(place, (x + 0.5) / S, (y + 0.5) / S); photo(Math.min(1, Math.max(0, u)), Math.min(1, Math.max(0, v)), c); for (let e = 0; e < 3; e++) { rgb[o * 3 + e] = view.rgb[o * 3 + e] * (1 - w[o]) + c[e] * w[o]; orm[o * 3 + e] = (rough ? rough[o * 3 + e] : SKIN[e]) * (1 - w[o]) + SKIN[e] * w[o]; } }
+  // what lies at the front or close behind it (the folds round the eyes) wears it, all else keeps its own
+  const wears = Uint8Array.from({ length: n }, (_, i) => { const x = Math.floor((P[i * 3] - box.x0) / side * S), y = Math.floor((box.y1 - P[i * 3 + 1]) / side * S), o = y * S + x; return x > 0 && y > 0 && x < S - 1 && y < S - 1 && P[i * 3 + 2] > view.depth[o] - tall * 0.012 && w[o] > 0.004 ? 1 : 0; });
+  const front = [], rest = [], I = B.index; for (let t = 0; t < I.length; t += 3) (wears[I[t]] && wears[I[t + 1]] && wears[I[t + 2]] ? front : rest).push(I[t], I[t + 1], I[t + 2]);
+  const flat = { POSITION: P, NORMAL: B.at.NORMAL, TEXCOORD_0: new Float32Array(n * 2) }; for (let i = 0; i < n; i++) { flat.TEXCOORD_0[i * 2] = (P[i * 3] - box.x0) / side; flat.TEXCOORD_0[i * 2 + 1] = (box.y1 - P[i * 3 + 1]) / side; }
+  const a = writePng(S, S, rgb, zlib), b = writePng(S, S, orm, zlib), tex = (index) => ({ index, texCoord: 0 }), smooth = { magFilter: 9729, minFilter: 9729, wrapS: 33071, wrapT: 33071 };
+  const skin = { bin: join1([a, b]), g: { materials: [{ pbrMetallicRoughness: { baseColorTexture: tex(0), metallicRoughnessTexture: tex(1) }, occlusionTexture: tex(1), doubleSided: true }], samplers: [smooth], textures: [{ source: 0, sampler: 0 }, { source: 1, sampler: 0 }], images: [0, 1].map((bufferView) => ({ mimeType: 'image/png', bufferView })), bufferViews: [{ byteOffset: 0, byteLength: a.length }, { byteOffset: a.length, byteLength: b.length }] } };
+  return { glb: writeGlb([[B, only(B.at, rest)], [skin, only(flat, front)]]), off, place, painted: front.length / 3 };
+}
+/** These triangles and only the points they use. */
+function only(at, I) {
+  const used = new Int32Array(at.POSITION.length / 3).fill(-1), index = new Uint32Array(I.length); let n = 0; I.forEach((i, t) => { if (used[i] < 0) used[i] = n++; index[t] = used[i]; });
+  const out = {}; for (const [k, a] of Object.entries(at)) { const w = a.length / used.length, o = new Float32Array(n * w); for (let i = 0; i < used.length; i++) if (used[i] >= 0) for (let j = 0; j < w; j++) o[used[i] * w + j] = a[i * w + j]; out[k] = o; }
+  return { at: out, index };
 }
 
 /** Several meshes with their own pictures as one .glb: [[a model from readGlb, { at, index }], …]. */
@@ -186,7 +165,7 @@ export function writeGlb(parts) {
     for (const im of src.g.images ?? []) { const v = src.g.bufferViews[im.bufferView]; g.images.push({ mimeType: im.mimeType, bufferView: view(src.bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength)) }); }
     g.samplers.push(...(src.g.samplers ?? [])); for (const t of src.g.textures ?? []) g.textures.push({ source: t.source + img0, ...(t.sampler !== undefined && { sampler: t.sampler + sam0 }) });
     const m = structuredClone(src.g.materials[0]); for (const o of [m.pbrMetallicRoughness, m]) for (const k in o ?? {}) if (k.endsWith('Texture')) o[k].index += tex0;
-    m.name = i ? 'head' : 'body'; g.materials.push(m); g.meshes.push({ name: m.name, primitives: [{ attributes, indices, material: i }] }); g.nodes.push({ name: m.name, mesh: i });
+    m.name = i ? 'face' : 'body'; g.materials.push(m); g.meshes.push({ name: m.name, primitives: [{ attributes, indices, material: i }] }); g.nodes.push({ name: m.name, mesh: i });
   });
   g.buffers.push({ byteLength: size }); let json = new TextEncoder().encode(JSON.stringify(g)); if (json.length & 3) { const t = new Uint8Array((json.length + 3) & ~3).fill(32); t.set(json); json = t; }
   const out = new Uint8Array(28 + json.length + size), v = new DataView(out.buffer); [0x46546c67, 2, out.length, json.length, 0x4e4f534a].forEach((x, i) => v.setUint32(i * 4, x, true)); out.set(json, 20); v.setUint32(20 + json.length, size, true); v.setUint32(24 + json.length, 0x004e4942, true);
@@ -194,6 +173,6 @@ export function writeGlb(parts) {
 }
 
 if (/join\.mjs$/.test(globalThis.process?.argv?.[1] ?? '')) {
-  const fs = await import('node:fs'), zlib = await import('node:zlib'), [body, head, out] = process.argv.slice(2); if (!out) { console.error('node join.mjs body.glb head.glb out.glb'); process.exit(1); }
-  const r = join(fs.readFileSync(body), fs.readFileSync(head), zlib); fs.writeFileSync(out, r.glb); console.log(`${out}: the heads lie ${(r.off * 100).toFixed(2)} % of the height apart, the cut goes from ${r.cut.back.toFixed(3)} at the nape to ${r.cut.front.toFixed(3)} under the chin`);
+  const fs = await import('node:fs'), zlib = await import('node:zlib'), [body, head, out] = process.argv.slice(2); if (!out) { console.error('node join.mjs body.glb head.png out.glb'); process.exit(1); }
+  const r = join(fs.readFileSync(body), fs.readFileSync(head), zlib); fs.writeFileSync(out, r.glb); console.log(`${out}: the picture lies on ${r.painted} triangles, ${r.off.toFixed(2)} unlike${r.off > FITS ? ' (too much: is it the same face?)' : ''}`);
 }

@@ -18,7 +18,7 @@ What each needs installed (outside the repo) and every option stands at its top.
 ## A character of your own
 
 Phex (2026-12-22): "can i have a simple to use script to generate a sogni character model myself?" It also
-works copied out of the repo (`character.mjs`, with `join.mjs` beside it for the sharp head); it needs only Node 22 or newer.
+works copied out of the repo (`character.mjs`, with `join.mjs` beside it for the sharp face); it needs only Node 22 or newer.
 
 ```
 node tools/model-kit/character.mjs photo.jpg
@@ -43,8 +43,8 @@ that the model is whole (a body, its colours) and opens it in the browser. You g
   | Picture model | `qwen` / `zimage` | `qwen-best` / `zimage` (a choice: `zimage-best` spread the arms too wide and left smears round the figure) |
   | Triangles | 300 000 | 700 000 |
   | Colour / normal / shadow texture | 2048 / 1024 / 512 | 4096 / 2048 / 1024 |
-  | Head | the body's own | made a second time, large, and set on |
-  | File | about 20 MB | about 125 MB |
+  | Face | the body's own | the head's picture, large, laid onto the face |
+  | File | about 20 MB | about 65 MB |
 
   On a whole body `high` gives natural skin where `default` turned it red (same picture, 2026-12-22); the eyes stay unclear on
   both, only a head of its own makes them right. A `--model` typed beside it wins.
@@ -67,23 +67,28 @@ that the model is whole (a body, its colours) and opens it in the browser. You g
   to turn white; small emblems smear. A character for the game's cast still goes the way in
   [characters.md](characters.md).
 
-### A sharp head on the body
+### A sharp face on the body
 
-Phex (2026-12-22), on the blurry eyes: "you said you want to do highres head on top". `--pipeline high` does it: after you pick the
-picture it cuts the head out of it (`cropHead`), makes two close-ups with the collar from that, you pick one (`s` skips the
-head), and body and head become two models. `join.mjs` makes them one, in plain Node, in about ten seconds:
+Phex (2026-12-22), on the blurry eyes: "you said you want to do highres head on top". `--pipeline high` does it: after you pick
+the picture it cuts the head out of it (`cropHead`), makes two close-ups from that, you pick one (`s` skips it), and that
+picture itself is laid onto the front of the model's face. `join.mjs` does that in plain Node in about ten seconds:
 
-1. **Lay the head on.** Size, nod and place at which it lies closest over the head the body has (`fit`).
-2. **Cut both** along a line round the neck (`neck`). In each direction it runs where the figure is narrowest between head and
-   shoulders, so under chin and beard and over the collar, and where the two are alike in place and colour.
-3. **Bend the head's edge** onto the body, so there is no step.
+1. **Look at the model's head from the front** (`seen`).
+2. **Find where the picture lies on it** (`lay`): outline and brightness first, then brows, eyes and mouth.
+3. **Give the front of the head a picture of its own** (`join`): the photo in the middle, the body's own colours towards the
+   sides, below the chin wherever the two have other colours, and on everything behind. No triangle is cut or moved.
 
-Tried on the captain (a matching head: hardly a seam to see, clear eyes; a patch of another skin colour stays under the beard)
-and on the older surf pair, whose heads were made with other clothes: the man fits, the woman gets a strip of the other
-collar and her long braids are cut. So the head's picture has to show the same clothes, and long hair that hangs below the shoulders stays a weak spot.
+A picture less alike than `FITS` is not laid on, you get the body with its own face. By hand, also with files from
+earlier runs and without Sogni: `node tools/model-kit/join.mjs body.glb head.png out.glb`.
 
-Heads further apart than `FITS` are not joined: you get the body with its own head and the sharp one beside it. By hand:
-`node tools/model-kit/join.mjs body.glb head.glb out.glb`, also with files from earlier runs.
+The first way (PR 430) made the head a second 3D model, cut the body's head off and set it on. Phex (2026-12-23): "severing
+head off and reattaching isn't working well", and of the skin and eyes "definitely didn't come from the original rendered heads
+quality". A bare neck showed the cut, long hair left pieces, and Sogni's 3D step itself turns the skin red and the eyes
+blurry, on the head model too. The photo keeps both, and it needs one 3D job less.
+
+Tried on three models (captain, woman, man with a visor). Weak spots: from the side the hair is still the body's own; the
+shape under the photo stays soft; a visor or a thick moustache can keep ragged spots of the old colours. That the picture is
+of another person is not noticed.
 
 Choices made while building: two pictures a round, a stop to look before the 3D step, the folder.
 
