@@ -30,7 +30,7 @@ export const lodFor = (half) => (half > 80 ? 0 : half > 26 ? 1 : 2);   // by hal
 export const shipArt = { ready: false, ships: [], all: null };   // ships: in LIST's order
 // every ship: the motherships, each team's flagships (FLAG_IDS' order), each team's Dart, Lance and Ward, the Rim's, the buildings
 const FLAGS0 = FACTIONS.length, FLEET0 = FLAGS0 * (1 + FLAG_IDS.length), TYPES3 = ['dart', 'lance', 'ward'], RIM0 = FLEET0 + FLAGS0 * TYPES3.length;
-export const BUILD_IDS = Object.freeze(['station', 'turret', 'portal', 'drill', 'solar', 'reactor', 'shipyard', 'anchor', 'network', 'rig', 'dock', 'gateway', 'forge', 'beacon']);
+export const BUILD_IDS = Object.freeze(['station', 'turret', 'portal', 'drill', 'solar', 'reactor', 'shipyard', 'anchor', 'network', 'rig', 'dock', 'grid', 'gateway', 'forge', 'beacon', 'bastion']);
 const LIST = [...FACTIONS.map((f) => f.ms), ...FACTIONS.flatMap((f) => FLAG_IDS.map((id) => `${f.flags}-${id}`)), ...FACTIONS.flatMap((f) => f.fleet), 'hauler', 'raider', ...BUILD_IDS];
 const BUILD0 = RIM0 + 2, OWN = new Set(['portal', 'anchor', 'gateway', 'network'].map((id) => LIST.indexOf(id, BUILD0)));   // their energy keeps its own colours
 

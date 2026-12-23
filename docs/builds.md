@@ -26,9 +26,11 @@ Sogni"). Phex picked "buildings" as the next set after the ships.
 | Suppression network | on a beaten planet | six pylons round a caged magenta sphere |
 | Deep mining rig | planet upgrade | derrick over a glowing drill, a silo |
 | Orbital dock | planet upgrade | landing ring on a column, two ships parked |
+| Defence grid | planet upgrade | bunker with a gun dome and a blue shield ring |
 | Ancient gate | core ruin | stone ring, magenta swirl, steps |
 | Ancient forge | core ruin | stepped pyramid, a plasma sphere in claws |
 | Ancient beacon | core ruin | stone tower with an amber crystal |
+| Ancient bastion | core ruin | round stone fort, two bronze twin guns |
 | Wrecked ship | not one you build | our heavy cruiser, torn open, engines dead |
 
 All but the wreck follow the game's own designs (`games/lms/struct-art.js`), so they
@@ -39,7 +41,7 @@ a later step.
 
 Choices made while building, for Phex to confirm: a page of their own next to
 Ships, the wreck made from our own heavy cruiser, team colour on the lights only, one
-look for all ancient ones (dark stone, bronze, magenta lines) so they stand
+look for all four ancient ones (dark stone, bronze, magenta lines) so they stand
 apart from what teams build.
 
 Tests: `tests/test-builds.html` (every building in the list, with touches) and

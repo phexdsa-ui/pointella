@@ -75,7 +75,7 @@ wash and which ship flies as what):
 
 ## Buildings
 
-Fourteen of Chill's sixteen kinds (defence grid and ancient bastion to come), from the models of [builds.md](../builds.md). Phex:
+All sixteen kinds of Chill, from the models of [builds.md](../builds.md). Phex:
 "anything else to turn into 3d?", then "yes" to the buildings. Choices made
 while building:
 
@@ -88,7 +88,7 @@ while building:
   its own colours; other lights take the team's.
 - The station, the largest, gets a mothership's mesh and 1024 px (1.2 MB); the
   others about 15,000 triangles close up and 512 px (0.35 to 0.7 MB each, all
-  about 7 MB): with a flagship's 6,000 they looked melted close up. Made with `game.mjs`, like the ships.
+  about 8 MB): with a flagship's 6,000 they looked melted close up. Made with `game.mjs`, like the ships.
 
 ## Steps
 

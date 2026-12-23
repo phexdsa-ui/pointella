@@ -19,9 +19,11 @@ export const BUILDS = {
   network: { title: 'Suppression network', kind: 'network', icon: 'st-network', about: 'Keeps a planet\'s guard down', model: 'network.glb', lines: 'network-low.glb', angle: 0.7, minLen: 1.2, turn: 0, paint: false },
   rig: { title: 'Deep mining rig', kind: 'rig', icon: 'st-rig', about: 'Deeper deposits on its planet', model: 'rig.glb', lines: 'rig-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   dock: { title: 'Orbital dock', kind: 'dock', icon: 'st-dock', about: 'Fleets unload here and mine on', model: 'dock.glb', lines: 'dock-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  grid: { title: 'Defence grid', kind: 'grid', icon: 'st-grid', about: 'Shoots pirates near its planet', model: 'grid.glb', lines: 'grid-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   gateway: { title: 'Ancient gate', kind: 'gateway', icon: 'st-gateway', about: 'Repaired, it opens the gravity rift', model: 'gateway.glb', lines: 'gateway-low.glb', angle: 0.7, minLen: 1.2, turn: 0, paint: false },
   forge: { title: 'Ancient forge', kind: 'forge', icon: 'st-forge', about: 'Repaired, it makes antimatter', model: 'forge.glb', lines: 'forge-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   beacon: { title: 'Ancient beacon', kind: 'beacon', icon: 'st-beacon', about: 'Repaired, it shows the whole core', model: 'beacon.glb', lines: 'beacon-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  bastion: { title: 'Ancient bastion', kind: 'bastion', icon: 'st-bastion', about: 'Repaired, its guns help your fleets', model: 'bastion.glb', lines: 'bastion-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   wreck: { title: 'Wreck', icon: 'takedown', about: 'What is left of a heavy cruiser', model: 'wreck.glb', lines: 'wreck-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
 };
 

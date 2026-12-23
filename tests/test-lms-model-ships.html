@@ -115,8 +115,7 @@ try {
   const st = (id, kind, o = {}) => ({ id, kind, team: 0, x: 100, y: 100, hp: 9999, built: true, ...o });
   const town = (z, t, ...structs) => { laid = []; drawStructs(bg, { structs, M: (id) => (id === 7 ? { alive: true, x: 100, y: 300 } : null) }, { ...seen(z), t }); return laid; };
   const four = BUILD_IDS;
-  const later = ['grid', 'bastion'];   // their models are still being made
-  check('every building of the game has a model, but the two to come', [...BUILD_IDS, ...later].sort().join() === [...STRUCT_IDS].sort().join() && BUILD_IDS.every((k) => buildModel(k) >= 38), BUILD_IDS.filter((k) => buildModel(k) < 0).join());
+  check('every building of the game has a model', [...BUILD_IDS].sort().join() === [...STRUCT_IDS].sort().join() && BUILD_IDS.every((k) => buildModel(k) >= 38), BUILD_IDS.filter((k) => buildModel(k) < 0).join());
   check('all of them are 3D, in their team\'s colour', town(0.5, 1, ...four.map((k, i) => st(i, k))).length === BUILD_IDS.length && laid.every((s, i) => s.k === buildModel(four[i]) && s.k >= 38 && s.rgb.join() === [1, 3, 5].map((j) => parseInt(TEAMS[0].color.slice(j, j + 2), 16)).join()), JSON.stringify(laid.map((s) => s.k)));
   { const n = buildModel('solar'), had = shipArt.ships[n]; shipArt.ships[n] = undefined; const none = town(0.5, 1, st(1, 'solar')).length; shipArt.ships[n] = had;
     check('…one whose model is not there, one not built yet and all far out stay dots', none === 0 && town(0.5, 1, st(2, 'station', { built: false })).length === 0 && buildModel('dart') === -1 && town(0.05, 1, ...four.map((k, i) => st(i, k))).length === 0); }
@@ -124,8 +123,8 @@ try {
   check('the station turns, the drill stands still', at(1, st(1, 'station')) !== at(3, st(1, 'station')) && at(1, st(4, 'drill')) === at(3, st(4, 'drill')));
   const aim = at(1, st(50, 'turret', { shot: 7 }));
   check('a turret turns to what it shoots at and stays that way', Math.abs(aim - Math.PI / 2) < 0.01 && at(2, st(50, 'turret')) === aim && at(2, st(51, 'turret')) !== aim, String(aim));
-  let line = 0; { const arc = bg.arc; bg.arc = function (x, y, ...r) { if (y > 170) line++; return arc.call(this, x, y, ...r); }; town(0.5, 1, st(60, 'grid', { shot: 7 })); bg.arc = arc; }
-  check('a defence grid\'s fire shows', line > 2, String(line));
+  let line = 0; { const arc = bg.arc; bg.arc = function (x, y, ...r) { if (y > 170) line++; return arc.call(this, x, y, ...r); }; const at60 = at(1, st(60, 'grid', { shot: 7 })); bg.arc = arc; line = [line, at60]; }
+  check('a defence grid turns to it too, and its fire shows', line[0] > 2 && Math.abs(line[1] - Math.PI / 2) < 0.01, String(line));
   pics = 0; drawFlagship(pg, 100, 100, 2, TEAMS[0].color, 0, 'shift', 1);
   check('…a tiny one is a bright dot, as at home', pics === 0);
   pics = 0; drawMothership(pg, 100, 100, 40, 1, '#123456', { look: 'bloom' });
