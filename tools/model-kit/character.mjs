@@ -286,7 +286,7 @@ async function main() {
     let glb = await model3d('Making the 3D model', chosen, face ? path.join(dir, `${name}-body.glb`) : file);
     if (face) {
       let why = '';
-      try { say('Laying the head picture onto the model…'); const r = kit.join(glb, face, zlib); if (r.off > kit.FITS) why = 'the picture does not fit the model\'s face'; else glb = Buffer.from(r.glb); } catch (e) { why = e.message; }
+      try { say('Laying the head picture onto the model…'); const r = kit.join(glb, face, chosen, zlib); if (r.off > kit.FITS) why = 'the head picture is not the same face as the body\'s'; else glb = Buffer.from(r.glb); } catch (e) { why = e.message; }
       if (why) say(`No sharp face this time: ${why}. You get the body with its own face.`);
       fs.writeFileSync(file, glb);
     }

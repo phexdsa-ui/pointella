@@ -13,7 +13,7 @@
 <script type="module">
 import { createChecks } from './test-touch.js';
 import { appId, askModel, askPictures, checkModel, explain, filtered, findModel, gather, HELP, isPicture, MODELS, PIPELINES, readArgs, readChoice, sharpHead, viewPage } from '../tools/model-kit/character.mjs';
-import { cropHead, FITS, headIn, join, readGlb, readPng, writeGlb, writePng } from '../tools/model-kit/join.mjs';
+import { cropHead, FITS, headIn, join, madeFrom, readGlb, readPng, writeGlb, writePng } from '../tools/model-kit/join.mjs';
 import { cross, dot, endsOf, frameOf, nozzleFloor, place, unit } from '../tools/model-kit/geometry.mjs';
 
 // Node's zlib as far as the kit needs it, with nothing packed (blocks of up to 65535 bytes as they are)
@@ -29,6 +29,12 @@ const paper = (w, h, f) => { const a = new Uint8Array(w * h * 3); for (let y = 0
 function figure() {
   const P = [], N = [], U = [], I = [], round = 72, fine = 400; for (let k = 0; k <= fine; k++) for (let a = 0; a < round; a++) { const y = 1 - 2 * k / fine, w = wide(y), u = a / round * Math.PI * 2, x = Math.cos(u) * w; P.push(x, y, Math.sin(u) * w * 0.8); N.push(Math.cos(u), 0, Math.sin(u)); U.push(x + 0.5, (1 - y) / 2); if (k) { const b = (a + 1) % round, p = (k - 1) * round, q = k * round; I.push(p + a, q + a, p + b, p + b, q + a, q + b); } }
   const bin = paper(256, 512, (u, v) => look(u - 0.5, 1 - 2 * v)); return writeGlb([[{ bin, g: { materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }], textures: [{ source: 0 }], images: [{ mimeType: 'image/png', bufferView: 0 }], bufferViews: [{ byteLength: bin.length }] } }, { at: { POSITION: Float32Array.from(P), NORMAL: Float32Array.from(N), TEXCOORD_0: Float32Array.from(U) }, index: Uint32Array.from(I) }]]);
+}
+
+// the picture that figure was made from, as a camera 1.7 figures in front of it sees it: near things larger, so the face stands higher than from straight ahead
+function portrait(w = 400, h = 600, size = 240) {
+  const a = new Uint8Array(w * h * 3).fill(225); for (let y = -1; y < 1; y += 0.0015) for (let g = 0; g <= 240; g++) { const u = g / 240 * Math.PI, r = wide(y), x = Math.cos(u) * r, f = 3.4 / (3.4 - Math.sin(u) * r * 0.8), X = Math.round(w / 2 + x * f * size), Y = Math.round(h / 2 - y * f * size), c = look(x, y); for (const e of [0, 1]) if (X + e < w && X > 0 && Y > 0 && Y < h) a.set(c, (Y * w + X + e) * 3); }
+  return writePng(w, h, a, zlib);
 }
 
 const t = createChecks(document.getElementById('out')), { check, section } = t;
@@ -88,16 +94,16 @@ try {
       const big = readPng(cropHead(writePng(w, h, rgb, zlib), zlib, 64), zlib); check('and cut out as a square of its own', big.w === 64 && big.data[(32 * 64 + 32) * 3] === 180 && big.data[0] === 200);
       let no = ''; try { headIn({ w, h, k: 3, data: new Uint8Array(w * h * 3).fill(9) }); } catch (e) { no = e.message; } check('an empty picture has no head', /no figure/.test(no)); }
     { // the same face in a photo: other framing, greener skin, sharp eyes
-      const shot = (f) => paper(256, 256, (u, v) => { const x = (u - 0.52) * 0.62, y = 1.05 - v * 0.62; return Math.abs(x) > wide(y) * (y > 0.62 ? 1 : 9) || y > 1 ? [225, 225, 225] : f(x, y); }), photo = shot((x, y) => { const c = look(x, y); return y < 0.66 ? c : [c[0] - 60, c[1] + 40, c[2]]; });
-      const was = figure(), body = readGlb(was), r = join(was, photo, zlib, 256), g = JSON.parse(new TextDecoder().decode(r.glb.subarray(20, 20 + new DataView(r.glb.buffer).getUint32(12, true)))), bin = r.glb.subarray(28 + new DataView(r.glb.buffer).getUint32(12, true));
+      const shot = (f) => paper(256, 256, (u, v) => { const x = (u - 0.52) * 0.62, y = 1.05 - v * 0.62; return Math.abs(x) > wide(y) * (y > 0.62 ? 1 : 9) || y > 1 ? [225, 225, 225] : f(x, y); }), photo = shot((x, y) => { const c = look(x, y); return y < 0.66 ? c : Math.hypot(x, y - 0.82) < 0.012 ? [225, 225, 225] : [c[0] - 60, c[1] + 40, c[2]]; });
+      const was = figure(), body = readGlb(was), r = join(was, photo, portrait(), zlib, 256), g = JSON.parse(new TextDecoder().decode(r.glb.subarray(20, 20 + new DataView(r.glb.buffer).getUint32(12, true)))), bin = r.glb.subarray(28 + new DataView(r.glb.buffer).getUint32(12, true));
       const part = (i) => { const q = g.meshes[i].primitives[0], get = (k, T) => { const a = g.accessors[k], v = g.bufferViews[a.bufferView]; return new T(bin.slice(v.byteOffset, v.byteOffset + v.byteLength).buffer); }, t = g.textures[g.materials[q.material].pbrMetallicRoughness.baseColorTexture.index], v = g.bufferViews[g.images[t.source].bufferView]; return { P: get(q.attributes.POSITION, Float32Array), U: get(q.attributes.TEXCOORD_0, Float32Array), n: g.accessors[q.indices].count, pic: readPng(bin.subarray(v.byteOffset, v.byteOffset + v.byteLength), zlib) }; }, [rest, face] = [part(0), part(1)];
       const colour = (m, x, y) => { let b = 0, d = 9; for (let i = 0; i < m.P.length; i += 3) { const e = Math.hypot(m.P[i] - x, m.P[i + 1] - y, m.P[i + 2] < 0 ? 9 : 0); if (e < d) { d = e; b = i / 3; } } const o = (Math.floor(m.U[b * 2 + 1] * m.pic.h) * m.pic.w + Math.floor(m.U[b * 2] * m.pic.w)) * m.pic.k; return [...m.pic.data.slice(o, o + 3)]; };
       check('the photo is found on the face', r.off < FITS, r.off.toFixed(2)); check('nothing is cut off: every triangle is still there, once', rest.n + face.n === body.index.length && r.painted > 500, `${rest.n} + ${face.n} = ${body.index.length}`);
-      const brow = colour(face, 0, 0.95), pupil = colour(face, 0.045, 0.87), cheek = colour(face, 0.045, 0.82); check('the front of the head wears the photo', brow[1] > 165 && brow[0] < 160 && cheek[1] > 165, `${brow} ${cheek}`); check('its eyes lie on the model\'s eyes', pupil[1] < 130, `${pupil}`);
-      const foot = colour(rest, 0, -0.9); check('the clothes and the back keep their colours', foot[0] > 150 && foot[1] < 40 && [...face.P].every((z, i) => i % 3 !== 2 || z > -0.04), `${foot}`);
+      const brow = colour(face, 0, 0.95), pupil = colour(face, 0.045, 0.87), shine = colour(face, 0, 0.82), lids = [0.845, 0.892].map((y) => colour(face, 0.045, y)), cheek = colour(face, 0.045, 0.82); check('the front of the head wears the photo', brow[1] > 165 && brow[0] < 160 && cheek[1] > 165, `${brow} ${cheek}`); check('its eyes lie on the model\'s eyes, not above or below', pupil[1] < 130 && lids.every((c) => c[1] > 150), `${pupil} | ${lids.join(' | ')}`); check('a shine as light as the ground is still face', shine[0] > 200, `${shine}`); check('of two pictures the one the body was made from is taken', madeFrom(was, [paper(400, 600, (u, v) => (Math.hypot(u - 0.5, v - 0.5) < 0.4 ? [90, 60, 50] : [225, 225, 225])), portrait()], zlib)?.length === portrait().length);
+      const foot = colour(rest, 0, -0.9); check('the clothes and the back keep their colours', foot[0] > 150 && foot[1] < 40 && [...face.P].every((z, i) => i % 3 !== 2 || z > -0.1), `${foot}`);
       check('and it is one whole file with both materials', new DataView(r.glb.buffer).getUint32(8, true) === r.glb.length && g.materials.map((m) => m.name).join() === 'body,face');
       let no = ''; try { readGlb(r.glb); } catch (e) { no = e.message; } check('a file that is two meshes already is refused', /one plain mesh/.test(no));
-      const other = join(figure(), shot((x, y) => (Math.sin(x * 190) * Math.sin(y * 170) > 0 ? [60, 60, 60] : [230, 230, 60])), zlib, 256); check('a picture of something else is not laid on', other.off > FITS, other.off.toFixed(2)); }
+      const other = join(figure(), shot((x, y) => (Math.sin(x * 190) * Math.sin(y * 170) > 0 ? [60, 60, 60] : [230, 230, 60])), portrait(), zlib, 256); check('a picture of something else is not laid on', other.off > FITS, other.off.toFixed(2)); }
     check('no question carries its own way to pay', [q, w, h, askModel(pic)].every((x) => !('billingMode' in x) && !('tokenType' in x)));
     check('2 picks the second, 3 of 2 and nothing ask again', readChoice(' 2 ', 2).pick === 1 && !Object.keys(readChoice('3', 2)).length && !Object.keys(readChoice('', 2)).length);
     check('r makes new ones, words change them, q stops', readChoice('r', 2).again && readChoice('longer hair', 2).change === 'longer hair' && readChoice('q', 2).stop);
