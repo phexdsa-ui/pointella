@@ -17,6 +17,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Ivan's new model ([characters.md](characters.md), "Models made with Rodin"): not tried on a phone. His frown and
   narrow eyes are in the shape, so he looks grim in every mood: Phex to say whether to soften them. The fur
   and the front panel follow the thighs, so they stretch a little in high kicks.
+- Relic dealer ([relic.md](relic.md)): not tried on a phone yet. Phex to say whether the faces can be read, whether the deals are
+  too easy or too slow, and to confirm the choices there. The recorded lines were checked by the tests, not listened to.
 - Brawl's feel test ([brawl.md](brawl.md)): Phex tried it (2026-12-23) and wanted the jump on one swipe up: built, with air follow-ups, not tried
   again. It runs at 120 fps there. Phex to say how the rest feels, the hypers, the ships and gear too (how long to stay, what they cost the frame rate); its own mode page in Last Man Standing's Aerie comes at the end; confirm the choices marked there.
 - Gate Racer ([gate-racer.md](gate-racer.md)): not tried on a phone (does the ship follow the thumb well, is it

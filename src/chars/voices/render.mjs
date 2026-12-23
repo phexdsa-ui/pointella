@@ -28,20 +28,19 @@ const python = arg('--python', 'python3'), model = arg('--model'), only = arg('-
 
 if (!model) { console.error('--model <folder> missing: the wav2vec2 model visemes.mjs makes the mouth shapes with (docs/voices.md)'); process.exit(1); }
 
-const lines = spokenLines({ bosses: MONSTER_IDS.map((id) => MONSTERS[id].name) });
-const want = new Set(lines.map(lineKey));
+const bosses = MONSTER_IDS.map((id) => MONSTERS[id].name);
 const inSet = (text) => !set || (set === 'tour') === TALK_LINES.includes(text); // the lines this run speaks
 const characters = [];
 for (const [id, V] of Object.entries(VOICES)) {
   if (only && id !== only) continue;
-  const dir = path.join(here, id), takes = path.join(dir, 'takes');
+  const dir = path.join(here, id), takes = path.join(dir, 'takes'), lines = spokenLines({ bosses, who: id }), want = new Set(lines.map(lineKey));
   fs.mkdirSync(dir, { recursive: true });
   if (newTakes) fs.rmSync(takes, { recursive: true, force: true });
   for (const f of fs.readdirSync(dir)) if (f.endsWith('.ogg') && (!want.has(f.slice(0, -4)) || ((again || newTakes) && lines.some((t) => lineKey(t) === f.slice(0, -4) && inSet(t))))) fs.rmSync(path.join(dir, f));
   const todo = lines.filter((text) => inSet(text) && !fs.existsSync(path.join(dir, `${lineKey(text)}.ogg`))).map((text) => ({ text, mood: moodOf(text), file: lineKey(text) }));
   characters.push({ id, desc: V.desc, takes, out: dir, lines: todo });
 }
-console.log(`${lines.length} lines, ${characters.reduce((n, c) => n + c.lines.length, 0)} to speak`);
+console.log(`${characters.reduce((n, c) => n + c.lines.length, 0)} to speak`);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'voices-'));
 fs.writeFileSync(path.join(tmp, 'job.json'), JSON.stringify({ characters }));
 try { execFileSync(python, ['-I', path.join(here, 'qwen.py'), path.join(tmp, 'job.json')], { stdio: 'inherit' }); } finally { fs.rmSync(tmp, { recursive: true, force: true }); }

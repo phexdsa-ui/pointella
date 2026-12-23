@@ -43,6 +43,7 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-relic.html', title: 'Relic dealer', group: 'games', limit: 480000, about: 'Ivan sells junk (games/relic/, docs/relic.md): a tale for every wish and a mood for every line; the rules of belief, price, patience and faces; then a whole day on the page with touches: a sale, a price too high, silence, the end card, no overlaps at five sizes.' },
   { file: 'tests/test-lms-logo.html', title: 'LMS logo', group: 'lms', limit: 60000, about: 'The logo in the four team colours: each block its colour, still and in its film (clash, letters, teams go dark, the last man brings them back); on the start screen a tap plays it over the page, another ends it, it lands on its place; one line on small phones and on its side' },
   { file: 'tests/test-race.html', title: 'Gate Racer', group: 'games', limit: 180000, about: 'The race through gates and rifts (games/race/, docs/gate-racer.md): the course closes and no rock lies on the clean line; gates, links, rocks, wakes and rifts; the same seed, the same race; then the page with touches: ship and colour, steering, a gate, a rift, the pause, the result, and nothing on anything else.' },
   { file: 'tests/test-lms-start.html', title: 'LMS start screen', group: 'lms', limit: 90000, about: 'Chill first, Battle and Breach as tabs; the twelve factions and your side, kept on the device; the Offline switch; how to play for each game, every page; no overlaps at six sizes' },
