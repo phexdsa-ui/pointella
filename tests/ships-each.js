@@ -29,9 +29,9 @@ export async function checkEachShip(ids) {
     section('relief, shine and own light');
     { // a ship finished with --maps has them, an older one stays as it was
       const mat = (sh) => { let m = null; sh.model.traverse((o) => { if (o.isMesh && o.material?.map) m ??= o.material; }); return m; }, env = new THREE.Texture();
-      for (const id of ids.filter((x) => x.startsWith('thorn-'))) {
+      for (const id of ids.filter((x) => /^(thorn|dusk)-/.test(x))) {
         const sh = await loadShip(id, dotsMaterial()), m = mat(sh);
-        check(`${SHIPS[id].title}: its file has relief, shine and its red light`, !!m.normalMap && !!m.metalnessMap && !!m.emissiveMap);
+        check(`${SHIPS[id].title}: its file has relief, shine and its own light`, !!m.normalMap && !!m.metalnessMap && !!m.emissiveMap);
         check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
       }
       const old = await loadShip('frigate', dotsMaterial()); check('a ship without them looks as before', !mirror(old, env) && !mat(old).envMap);

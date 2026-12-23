@@ -123,3 +123,33 @@ export function ember(c, gain, { from = 34, bone = false, glow = null } = {}) {
   }
   return lit / (c.length / 3);
 }
+
+/** Dark steel with violet light in its seams (the Dusk ships). c: r, g, b, r, g, b, ... of a texture, changed in place;
+ *  answers the share that glows. gain: how much of its light the hull keeps; contrast: over 1 the dark plates go darker and the
+ *  pale edges stay. from: how strong a violet must be to glow (0 to 1), lean: how much redder than green it must be.
+ *  white: pale spots from this brightness on glow too (the white-hot middle of a light), 0 for none.
+ *  glow: an array as long as c that gets only the light. A bright bluish edge goes neutral, so the team colour leaves it alone. */
+export function violet(c, gain, { contrast = 1.2, from = 0.28, lean = 4, white = 0, glow = null } = {}) {
+  const ramp = (v, a, b) => Math.min(1, Math.max(0, (v - a) / (b - a))); let lit = 0;
+  for (let i = 0; i < c.length; i += 3) {
+    const r = c[i], g = c[i + 1], b = c[i + 2], l = (r + g + b) / 3, low = Math.min(r, g, b);
+    let k = Math.sqrt(ramp((b - g) / (b + 1), from, from + 0.2) * ramp(r - g, lean, lean + 10) * ramp(b, 35, 70)); if (white) k = Math.max(k, ramp(low, white, white + 15));
+    const q = Math.min(1, b / 255 * 1.5 + 0.35), light = [128 * q, 52 * q, 235 * q], dim = gain * (l / 90 + 0.01) ** (contrast - 1), hull = [r, g, b].map((v) => Math.min(255, (l + (v - l) * 0.6) * dim));
+    if (Math.max(...hull) > 110) hull[2] = Math.min(hull[2], hull[0], hull[1]);
+    if (k > 0.5) lit++;
+    for (let j = 0; j < 3; j++) { c[i + j] = Math.round(hull[j] * (1 - k) + light[j] * 0.4 * k); if (glow) glow[i + j] = Math.round(light[j] * k); }
+  }
+  return lit / (c.length / 3);
+}
+
+/** Presses flat what sticks out where nothing should (legs under a hull, a made-up tail), in place: everything under
+ *  `bottom`, and within 0.1 of the middle everything behind `back`, ends up almost level with it. No hole, unlike a cut.
+ *  P, N: x y z, ... of the placed model and its normals. Answers how many points moved. */
+export function press(P, N, bottom = -Infinity, back = -Infinity) {
+  let n = 0;
+  for (let i = 0; i < P.length; i += 3) for (const [a, edge] of [[1, bottom], [2, back]]) {
+    if (P[i + a] >= edge || (a === 2 && Math.abs(P[i]) >= 0.1)) continue;
+    P[i + a] = edge + (P[i + a] - edge) * 0.04; n++; if (N) for (let j = 0; j < 3; j++) N[i + j] = j === a ? -1 : 0;
+  }
+  return n;
+}
