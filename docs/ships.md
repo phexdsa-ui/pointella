@@ -250,7 +250,7 @@ idea comes from the picture; the shapes are our own, made from words, and the pi
 | Reef dart (`reef-dart`) | a ray in metal | `models/reef-dart/` |
 
 The aqua lights are in the team colour; the plates, the pearl and the glass keep their own (`finish.mjs --maps --skin`). Choices made
-while building, for Phex to confirm: a fleet with a tab of its own beside the Alien one, the name, the weapons.
+while building, for Phex to confirm: a fleet with a tab of its own beside the Alien one, the weapons. The name was one too; Phex: "name ok".
 
 **Regal** (2026-12-23) is a faction of its own: pearl-white armour plates edged in polished gold, with black slots between them. Phex, with a
 picture of a white and gold spired fleet: "got to be able to make something out of that too?" Only the mood comes from it; the shapes are
