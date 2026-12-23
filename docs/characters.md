@@ -347,7 +347,7 @@ for about half a minute, then it can play again. It is staged, not played: the t
 - Choices made while building, for Phex to confirm: Spike against Bärchen as the pair (Phex:
   "maybe use someone else than Ivan", said of his first model; he can be picked now), the left one is floored, gets up and wins with a kick; how
   tall each one stands (`SIZES`), the order of the blows, the lines, the slow last blow.
-- Left out: a playable fighting game, cries of pain, Bärchen's third arm moving by itself.
+- A playable fighting game grows from these moves: [brawl.md](brawl.md). Left out here: cries of pain, Bärchen's third arm moving by itself.
 - Tests: `tests/test-moves.html` (every move on every character, every pair's blows, the page).
 
 ### The talking frame (faces that talk)

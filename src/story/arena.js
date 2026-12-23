@@ -1,7 +1,7 @@
 // Where a staged fight happens (games/fight.html): a ground of dots that ripples when a blow lands,
 // sparks at the blow, dust when a body falls, soft shadows, a camera shake. All of it follows from the
 // time alone, so a frame can be drawn again.
-//   createArena(scene)  .burst(event) (fight.js: { t, kind, p, power }), .update(t, [[x, hip height], ...]),
+//   createArena(scene)  .burst(event) (fight.js: { t, kind, p, power }), .update(t, [[x, hip height, z], ...]) (z: 0 when left out),
 //                       .shake(t) -> [x, y], .scale(px) (the lens, for the dots' size), .reset(t), .live (sparks alight)
 import * as THREE from 'three';
 
@@ -57,7 +57,7 @@ export function createArena(scene) {
     },
     update(t, feet) {
       gm.uniforms.uT.value = sm.uniforms.uT.value = t;
-      feet.forEach(([wx, h], i) => { const flat = Math.max(0, 1 - h / 4); shadows[i].position.x = wx; shadows[i].scale.set(5 + flat * 6, 4, 1); });
+      feet.forEach(([wx, h, wz = 0], i) => { const flat = Math.max(0, 1 - h / 4); shadows[i].position.x = wx; shadows[i].position.z = wz; shadows[i].scale.set(5 + flat * 6, 4, 1); });
     },
     shake(t) { let a = 0; for (const s of shocks) { const d = t - s.t; if (d >= 0 && d < 0.5) a += s.k * Math.exp(-d * 9) * 0.22; } return [Math.sin(t * 97) * a, Math.cos(t * 83) * a]; },
     scale(px) { gm.uniforms.uScale.value = sm.uniforms.uScale.value = px; },
