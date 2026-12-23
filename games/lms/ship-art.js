@@ -11,12 +11,15 @@
 //   fleetShipOf(colour, type)  its Dart's, Lance's or Ward's number, likewise
 //   rimShip(id)            the convoys' 'hauler' and the pirates' 'raider', likewise
 //   buildModel(kind)       a building's (BUILD_IDS), likewise
+//   beastModel(id)         a monster's or a whale's (BEASTS), likewise
 //   FACTIONS               the faction of each team, by team id
 //   shipPainter(gl)        draws ships with that WebGL2 context: { sheet(list), draw(...) }, below
 //   shipPicture(ship, px)  one ship as a square canvas px wide, for 2D canvases (null without WebGL2); use it at once,
 //                          the next call may draw over it
-// A ship to draw: { k, heading, bank, rgb: [r, g, b], dead }; heading 0 flies right, bank rolls it about its nose.
+// A ship to draw: { k, heading, bank, rgb: [r, g, b], dead }; heading 0 flies right, bank rolls it about its nose. A beast
+// also takes phase: how far through its movement it is, in radians; its body bends by it (BEASTS).
 import { FLAG_IDS, TEAMS } from './rules.js';
+import { BEASTS, movedGLSL } from '../../src/beasts/beasts.js';
 
 export const FACTIONS = Object.freeze([
   { id: 'gravity', name: 'Gravity', ms: 'gravity-mothership', flags: 'gravity', fleet: ['gravity-dart', 'destroyer', 'cruiser'] },   // Mint
@@ -31,8 +34,8 @@ export const shipArt = { ready: false, ships: [], all: null };   // ships: in LI
 // every ship: the motherships, each team's flagships (FLAG_IDS' order), each team's Dart, Lance and Ward, the Rim's, the buildings
 const FLAGS0 = FACTIONS.length, FLEET0 = FLAGS0 * (1 + FLAG_IDS.length), TYPES3 = ['dart', 'lance', 'ward'], RIM0 = FLEET0 + FLAGS0 * TYPES3.length;
 export const BUILD_IDS = Object.freeze(['station', 'turret', 'portal', 'drill', 'solar', 'reactor', 'shipyard', 'anchor', 'network', 'rig', 'dock', 'grid', 'gateway', 'forge', 'beacon', 'bastion']);
-const LIST = [...FACTIONS.map((f) => f.ms), ...FACTIONS.flatMap((f) => FLAG_IDS.map((id) => `${f.flags}-${id}`)), ...FACTIONS.flatMap((f) => f.fleet), 'hauler', 'raider', ...BUILD_IDS];
-const BUILD0 = RIM0 + 2, OWN = new Set(['portal', 'anchor', 'gateway', 'network'].map((id) => LIST.indexOf(id, BUILD0)));   // their energy keeps its own colours
+const LIST = [...FACTIONS.map((f) => f.ms), ...FACTIONS.flatMap((f) => FLAG_IDS.map((id) => `${f.flags}-${id}`)), ...FACTIONS.flatMap((f) => f.fleet), 'hauler', 'raider', ...BUILD_IDS, ...Object.keys(BEASTS)];
+const BUILD0 = RIM0 + 2, BEAST0 = BUILD0 + BUILD_IDS.length, MOVES = Object.values(BEASTS), OWN = new Set(['portal', 'anchor', 'gateway', 'network'].map((id) => LIST.indexOf(id, BUILD0)));   // their energy keeps its own colours
 
 const COLOURS = TEAMS.map((t) => t.color.toLowerCase());
 export const shipOf = (colour) => (typeof colour === 'string' ? COLOURS.indexOf(colour.toLowerCase()) : -1);
@@ -45,6 +48,7 @@ export function fleetShipOf(colour, type) {
   return k >= 0 && i >= 0 && shipArt.ships[n] ? n : -1;
 }
 export function buildModel(kind) { const n = LIST.indexOf(kind, BUILD0); return shipArt.ships[n] ? n : -1; }
+export function beastModel(id) { const n = LIST.indexOf(id, BEAST0); return shipArt.ships[n] ? n : -1; }
 export function rimShip(id) { const n = LIST.indexOf(id, RIM0); return shipArt.ships[n] ? n : -1; }
 
 // a mesh file (its layout: tools/model-kit/game.mjs)
@@ -61,10 +65,10 @@ export function loadShipArt() {
   return (loading ??= !asked() ? Promise.resolve(false) : (async () => {
     const file = (n) => new URL(`../../src/ships/game/${n}`, import.meta.url).href;
     const load = async (id) => {
-      const picture = new Image(); picture.src = file(`${id}.webp`);
-      const [r] = await Promise.all([fetch(file(`${id}.bin`)), picture.decode()]);
+      const picture = new Image(), relief = Object.hasOwn(BEASTS, id) ? new Image() : null; picture.src = file(`${id}.webp`); if (relief) relief.src = file(`${id}-relief.webp`);
+      const [r] = await Promise.all([fetch(file(`${id}.bin`)), picture.decode(), relief?.decode()]);
       if (!r.ok) throw new Error(`${r.status} ${id}.bin`);
-      return { ...readShip(await r.arrayBuffer()), picture };
+      return { ...readShip(await r.arrayBuffer()), picture, relief };
     };
     shipArt.ships = await Promise.all(FACTIONS.map((f) => load(f.ms)));
     // the others one by one as they come; one that does not load stays dots
@@ -81,23 +85,27 @@ in vec3 normal;
 uniform vec4 turn;         // cos, sin of the heading; cos, sin of the bank
 uniform vec2 tilt;         // cos, sin
 uniform vec4 place;        // middle and half its length, in shares of the target; w: 1 or -1, which way is down
-out vec2 vUv; out vec3 vN; out vec3 vP; out float vGlow;
+out vec2 vUv; out vec3 vN; out vec3 vP; out vec3 vS; out float vGlow;
 vec3 seen(vec3 p) {        // to right, down, towards you
   p = vec3(p.x, p.y * turn.z - p.z * turn.w, p.y * turn.w + p.z * turn.z);
   vec2 g = vec2(p.x * turn.x - p.z * turn.y, p.x * turn.y + p.z * turn.x);
   return vec3(g.x, g.y * tilt.x - p.y * tilt.y, g.y * tilt.y + p.y * tilt.x);
 }
 uniform float aspect;
+uniform vec3 bend;         // how it moves, how far through it, by how much (src/beasts/beasts.js)
+${movedGLSL}
 void main() {
-  vec3 p = seen(pos.xyz); float near = 1.0 / (1.0 - p.z * 0.16);
+  vec3 p = seen(moved(pos.xyz, bend)); float near = 1.0 / (1.0 - p.z * 0.16);
   vec2 q = place.xy + p.xy * near * place.z * vec2(1.0, aspect);
   gl_Position = vec4(q.x * 2.0 - 1.0, (q.y * 2.0 - 1.0) * place.w, -p.z * 0.6, 1.0);
-  vUv = uv; vN = seen(normal); vP = pos.xyz; vGlow = pos.w > 0.0 ? 1.0 : 0.0;
+  vUv = uv; vN = seen(normal); vP = pos.xyz; vS = p; vGlow = pos.w > 0.0 ? 1.0 : 0.0;
 }`;
 const FS = `#version 300 es
 precision highp float;
-in vec2 vUv; in vec3 vN; in vec3 vP; in float vGlow;
+in vec2 vUv; in vec3 vN; in vec3 vP; in vec3 vS; in float vGlow;
 uniform sampler2D colours;
+uniform sampler2D relief;  // a beast's fine relief (r, g) and shine (b)
+uniform float fine;        // 1: it has that
 uniform vec3 gain;         // small ships a little brighter, to be read; how much of the team colour is on the hull; 1: its lights keep their own
 uniform vec4 team;         // its colour; a: beaten
 out vec4 o;
@@ -105,7 +113,14 @@ const vec3 L = normalize(vec3(-0.55, -0.6, 0.58)), H = normalize(L + vec3(0.0, 0
 void main() {
   vec3 c = texture(colours, vUv).rgb, n = normalize(vN);
   if (n.z < 0.0) n = -n;   // the inside, seen through a gap
-  float d = max(0.0, dot(n, L)), lum = dot(c, vec3(0.3, 0.59, 0.11)), k = 0.34 + 0.95 * d, sp = pow(max(0.0, dot(n, H)), 28.0) * 0.22, side = 1.0 - max(0.0, n.z);
+  float shine = 0.0;
+  if (fine > 0.5) {        // the relief lies along the texture: which way that runs here, from the pixels beside this one
+    vec3 m = texture(relief, vUv).rgb, a = dFdx(vS), b = dFdy(vS); vec2 u = dFdx(vUv), v = dFdy(vUv);
+    float det = u.x * v.y - v.x * u.y, s = det < 0.0 ? -1.0 : 1.0; shine = m.b;
+    vec3 T = (a * v.y - b * u.y) * s, B = (b * u.x - a * v.x) * s; float big = max(dot(T, T), dot(B, B));
+    if (big > 0.0) { vec2 q = (m.rg * 2.0 - 1.0) * inversesqrt(big); n = normalize(n * 0.8 + T * q.x - B * q.y); }
+  }
+  float d = max(0.0, dot(n, L)), lum = dot(c, vec3(0.3, 0.59, 0.11)), k = 0.34 + 0.95 * d, sp = pow(max(0.0, dot(n, H)), 28.0 + shine * 30.0) * (0.22 + shine * 0.6), side = 1.0 - max(0.0, n.z);
   float glow = max(vGlow, smoothstep(0.42, 0.7, lum) * smoothstep(0.07, 0.19, c.b - c.r));
   vec3 r = mix(c * k + sp + side * side * 0.3 * team.rgb, mix(team.rgb * 1.25, c * 1.5, gain.z), glow);
   r = mix(r, team.rgb * (dot(r, vec3(0.3, 0.59, 0.11)) * 1.5 + 0.12), gain.y) * gain.x;
@@ -121,7 +136,7 @@ export function shipPainter(gl) {
   for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); }
   gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p));
-  const U = Object.fromEntries(['turn', 'tilt', 'place', 'aspect', 'team', 'gain'].map((n) => [n, gl.getUniformLocation(p, n)])), A = (n) => gl.getAttribLocation(p, n);
+  const U = Object.fromEntries(['turn', 'tilt', 'place', 'aspect', 'team', 'gain', 'bend', 'colours', 'relief', 'fine'].map((n) => [n, gl.getUniformLocation(p, n)])), A = (n) => gl.getAttribLocation(p, n);
   const own = [], up = (k) => (own[k] ??= upload(shipArt.ships[k]));   // on the graphics card the first time it is drawn
   function upload(s) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -129,20 +144,25 @@ export function shipPainter(gl) {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, s.index, gl.STATIC_DRAW);
     for (const [n, size, type, off] of [['pos', 4, gl.SHORT, 0], ['uv', 2, gl.UNSIGNED_SHORT, 8], ['normal', 3, gl.BYTE, 12]]) { gl.enableVertexAttribArray(A(n)); gl.vertexAttribPointer(A(n), size, type, true, 16, off); }
     gl.bindVertexArray(null);
-    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, s.picture); gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    return { vao, tex };
+    const onCard = (picture) => {
+      const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, picture); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      return tex;
+    };
+    return { vao, tex: onCard(s.picture), relief: s.relief ? onCard(s.relief) : null };
   }
   // many ships: x, y, half in px of a W x H target, whose first row is at the top (flip: for a canvas's own picture)
   function draw(list, W, H, flip = false) {
     gl.useProgram(p); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.activeTexture(gl.TEXTURE0);
-    gl.uniform2f(U.tilt, Math.cos(TILT), Math.sin(TILT)); gl.uniform1f(U.aspect, W / H);
+    gl.uniform2f(U.tilt, Math.cos(TILT), Math.sin(TILT)); gl.uniform1f(U.aspect, W / H); gl.uniform1i(U.colours, 0); gl.uniform1i(U.relief, 1);
     for (const s of list) {
       const h = s.heading ?? 0, b = s.bank ?? 0, l = shipArt.ships[s.k].lods[lodFor(s.half)], o = up(s.k);
-      gl.bindVertexArray(o.vao); gl.bindTexture(gl.TEXTURE_2D, o.tex);
+      gl.bindVertexArray(o.vao); if (o.relief) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, o.relief); gl.activeTexture(gl.TEXTURE0); } gl.bindTexture(gl.TEXTURE_2D, o.tex);
+      gl.uniform1f(U.fine, o.relief ? 1 : 0);
       gl.uniform4f(U.turn, Math.cos(h), Math.sin(h), Math.cos(b), Math.sin(b)); gl.uniform4f(U.place, s.x / W, s.y / H, s.half / W, flip ? -1 : 1);
-      gl.uniform3f(U.gain, s.k < FLAGS0 ? 1 : s.k < BUILD0 ? 1.35 : 1.05, s.k < FLEET0 || s.k >= BUILD0 ? 0 : s.k < RIM0 ? 0.55 : 0.3, OWN.has(s.k) ? 1 : 0);
+      gl.uniform3f(U.gain, s.k < FLAGS0 ? 1 : s.k < BUILD0 ? 1.35 : 1.05, s.k < FLEET0 || s.k >= BUILD0 ? 0 : s.k < RIM0 ? 0.55 : 0.3, OWN.has(s.k) || s.k >= BEAST0 ? 1 : 0);
+      const m = MOVES[s.k - BEAST0]; gl.uniform3f(U.bend, m?.bend ?? 0, s.phase ?? 0, m?.by ?? 0);
       gl.uniform4f(U.team, s.rgb[0] / 255, s.rgb[1] / 255, s.rgb[2] / 255, s.dead ? 1 : 0);
       gl.drawElements(gl.TRIANGLES, l.n, gl.UNSIGNED_SHORT, l.from * 2);
     }
@@ -191,7 +211,7 @@ export function shipPicture(ship, px) {
     try { const c = document.createElement('canvas'), gl = c.getContext('webgl2', { antialias: true, alpha: true, preserveDrawingBuffer: true }); if (gl) desk = { c, gl, painter: shipPainter(gl) }; } catch (e) { console.warn('ships:', e?.message ?? e); }
   }
   if (!desk || desk.gl.isContextLost()) return null;
-  const small = px <= 96; px = Math.min(1024, small ? Math.ceil(px / 16) * 16 : Math.ceil(px));
+  const small = px <= 96 && ship.phase == null;   // one that moves looks different each time px = Math.min(1024, small ? Math.ceil(px / 16) * 16 : Math.ceil(px));
   let { heading = 0 } = ship, key = '';
   if (small) {
     const step = ((Math.round(heading / TURN * 128) % 128) + 128) % 128; heading = step / 128 * TURN; key = `${ship.k} ${px} ${step} ${ship.dead ? 1 : 0} ${ship.rgb}`;

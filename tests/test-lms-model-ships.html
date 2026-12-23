@@ -26,6 +26,7 @@ import { glDots } from '../games/lms/gl-dots.js';
 import { BUILD_IDS, FACTIONS, buildModel, fleetShipOf, flagshipOf, rimShip, loadShipArt, lodFor, readShip, shipArt, shipOf, shipPainter, shipPicture } from '../games/lms/ship-art.js';
 import { drawFlagship, drawMothership, drawShipHD } from '../games/lms/looks.js';
 import { FLAG_IDS, TEAMS, TYPE_IDS } from '../games/lms/rules.js';
+import { BEASTS } from '../src/beasts/beasts.js';
 import { STRUCT_IDS } from '../games/lms/build.js';
 import { drawHaulers, drawPirates, drawStructs } from '../games/lms/build-view.js';
 
@@ -40,8 +41,8 @@ try {
   const flags = TEAMS.flatMap((x) => FLAG_IDS.map((f) => flagshipOf(x.color, f)));
   check('…then twenty flagships, each its own model', flags.every((n) => n >= 4) && new Set(flags).size === 20 && flagshipOf('#123456', 'jam') === -1, flags.join());
   const small = [...TEAMS.flatMap((x) => TYPE_IDS.map((f) => fleetShipOf(x.color, f))), rimShip('hauler'), rimShip('raider')];
-  check('…and the fleets\' twelve, the hauler and the raider', small.length === 14 && small.every((n) => n >= 24) && new Set(small).size === 14 && shipArt.ships.length === 38 + BUILD_IDS.length && rimShip('dart') === -1 && small.every((n) => shipArt.ships[n].lods[0].n <= 7500), small.join());
-  check('each three meshes, fewer triangles each, light enough for a phone', shipArt.ships.every(({ lods: [a, b, c] }) => a.n > b.n * 2 && b.n > c.n * 2 && c.n > 550 && a.n <= 120000) && shipArt.ships.slice(4).every((s, i) => i + 4 === buildModel('station') || s.lods[0].n <= (i + 4 < 38 ? 24000 : 72000)), shipArt.ships.map((s) => s.lods.map((l) => l.n / 3).join('/')).join(' '));
+  check('…and the fleets\' twelve, the hauler and the raider', small.length === 14 && small.every((n) => n >= 24) && new Set(small).size === 14 && shipArt.ships.length === 38 + BUILD_IDS.length + Object.keys(BEASTS).length && rimShip('dart') === -1 && small.every((n) => shipArt.ships[n].lods[0].n <= 7500), small.join());
+  check('each three meshes, fewer triangles each, light enough for a phone', shipArt.ships.every(({ lods: [a, b, c] }) => a.n > b.n * 2 && b.n > c.n * 2 && c.n > 550 && a.n <= 120000) && shipArt.ships.slice(4, 38 + BUILD_IDS.length).every((s, i) => i + 4 === buildModel('station') || s.lods[0].n <= (i + 4 < 38 ? 24000 : 72000)), shipArt.ships.map((s) => s.lods.map((l) => l.n / 3).join('/')).join(' '));
   check('every triangle on corners that are there', shipArt.ships.every((s) => s.index.every((i) => i < s.corners)));
   check('big on screen the full mesh, small the light one', lodFor(200) === 0 && lodFor(50) === 1 && lodFor(12) === 2);
   let threw = false; try { readShip(new ArrayBuffer(40)); } catch { threw = true; }

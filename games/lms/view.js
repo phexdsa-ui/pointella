@@ -27,6 +27,7 @@ import { drawDeposits, drawCargo } from './eco-view.js';
 import { drawStructs, drawHaulers, drawPirates, drawPlan } from './build-view.js';
 import { drawRift, drawWormholes } from './rift-view.js';
 import { drawAerie } from './aerie-art.js';
+import { drawWhales } from './whales.js';
 import { drawMonster, drawMonsterFar, drawTreasure, MONSTER_COLOUR } from './monsters.js';
 import { BOSS, burst, drawMissiles, drawLance, drawHexShield, drawTracers, drawAttack, drawKin, drawCall } from './battle-fx.js';
 import { drawMsDeco, drawCrown, drawTrail, drawGlow } from './deco.js';
@@ -272,6 +273,7 @@ export function createView(canvas, g, opts = {}) {
     });
     if (farRocks.length) { ctx.fillStyle = 'rgba(214,180,120,0.55)'; ctx.beginPath(); for (let i = 0; i < farRocks.length; i += 3) dotPath(farRocks[i], farRocks[i + 1], farRocks[i + 2]); ctx.fill(); }
     lap?.('rocks');
+    if (g.sys) drawWhales(ctx, g, { S, z: P.z, t: T, W, H });   // under all that can be tapped
     if (g.eco) drawDeposits(ctx, g, { S, z: P.z, t: T, W, H });   // chill: what fleets mine (eco-view.js)
     if (g.bld) drawStructs(ctx, g, { S, z: P.z, t: T, W, H });   // chill: sites and structures (build-view.js)
     if (view.hall && g.sys) drawHallSite(ctx, g, view.hall, { S, z: P.z, t: T });   // a Wing hall place: the hall standing there (hall-site.js)
@@ -312,6 +314,7 @@ export function createView(canvas, g, opts = {}) {
   // space monsters (monsters.js): curled round their treasure; their eyes, arms and
   // beams go for the nearest fleet fighting them. Far out: a small glowing knot.
   const MON_R = 70;   // a monster's body, in world units
+  const gaze = new Map();   // monster id -> where it looks, on the map: it turns there smoothly
   function drawMonsters() {
     for (const m of g.monsters ?? []) {
       const [sx, sy] = S(m.x, m.y), r = MON_R * P.z;
@@ -327,17 +330,19 @@ export function createView(canvas, g, opts = {}) {
       if (r < 8) { drawMonsterFar(ctx, m.kind, sx, sy, Math.max(3, r * 0.8), T); continue; }
       // what it goes for: a fleet fighting it, else one coming close, else a slow look round
       let tx = sx + Math.cos(T * 0.5 + m.id) * r * 4, ty = sy + Math.sin(T * 0.7 + m.id) * r * 3;
-      let best = 1e9, prey = null;
+      let best = 1e9, prey = null, gx, gy;
       for (const f of g.fleets) {
         if (f.ships <= 0 || f.state === 'home') continue;
         const d = Math.hypot(f.x - m.x, f.y - m.y) - (f.state === 'monster' && f.mon === m.id ? 1000 : 0);
         if (d < best && d < 600) { best = d; [tx, ty] = S(f.x, f.y); prey = f.state === 'monster' && f.mon === m.id ? f : null; }
       }
+      { const look = gaze.get(m.id), [wx, wy] = [(tx - sx) / P.z, (ty - sy) / P.z], k = look ? 1 - Math.exp(-Math.min(0.1, Math.max(0, T - look.t)) * 5) : 1;
+        const q = { x: look ? look.x + (wx - look.x) * k : wx, y: look ? look.y + (wy - look.y) * k : wy, t: T }; gaze.set(m.id, q); gx = sx + q.x * P.z; gy = sy + q.y * P.z; }
       const wyrm = m.kind === 'wyrm', mt = (T + m.id * 1.7) * (m.rage ? 1.8 : 1), col = MONSTER_COLOUR[m.kind] ?? C.bad;
       const hp = m.hp / g.monHp(m.kind, m);
       if (m.rage) { const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, r * 4); gr.addColorStop(0, alpha(C.bad, 0.22 + 0.08 * Math.sin(T * 8))); gr.addColorStop(1, alpha(C.bad, 0)); ctx.fillStyle = gr; ctx.beginPath(); dotPath(sx, sy, r * 4); ctx.fill(); }
       drawTreasure(ctx, sx, wyrm ? sy : sy + r * 1.6, Math.max(4, r * 0.35), mt);
-      drawMonster(ctx, m.kind, sx, wyrm ? sy : sy - r * 0.3, (wyrm ? r * 0.75 : m.kind === 'maw' ? r * 1.3 : r) * (m.rage ? 1.06 : 1), mt, tx, ty);
+      drawMonster(ctx, m.kind, sx, wyrm ? sy : sy - r * 0.3, (wyrm ? r * 0.75 : m.kind === 'maw' ? r * 1.3 : r) * (m.rage ? 1.06 : 1), mt, gx, gy, { rage: m.rage });
       // its family round it (a chill boss fight), each going for a fleet
       const fighters = m.kin.length ? g.fleets.filter((f) => f.state === 'monster' && f.mon === m.id && f.ships > 0) : [];
       m.kin.forEach((k, i) => {

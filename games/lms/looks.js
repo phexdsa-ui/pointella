@@ -22,7 +22,7 @@
 
 import { BRAND } from '../../ui/brand.js';
 import { drawIcon, SHAPES } from './icons.js';
-import { ROOM, TILT, buildModel, fleetShipOf, flagshipOf, rimShip, shipArt, shipOf, shipPicture } from './ship-art.js';
+import { ROOM, TILT, beastModel, buildModel, fleetShipOf, flagshipOf, rimShip, shipArt, shipOf, shipPicture } from './ship-art.js';
 
 const C = BRAND.color;
 const TAU = Math.PI * 2;
@@ -517,6 +517,16 @@ export function drawRimShip(g, id, x, y, half, colour, dir) {
   const k = rimShip(id);
   if (k < 0) return false;
   putShip(g, { k, heading: dir, rgb: hex(colour) }, x, y, half);
+  return true;
+}
+
+// a monster or a whale in 3D (ship-art.js BEASTS), half its length `half`, moving by phase; colour: the light on its edges;
+// false while its model is not there
+export function drawBeast(g, id, x, y, half, colour, dir, phase, halo = 0.2) {
+  const k = beastModel(id);
+  if (k < 0) return false;
+  glow(g, x, y, half * 1.15, hex(colour), halo);
+  putShip(g, { k, heading: dir, rgb: hex(colour), phase }, x, y, half);
   return true;
 }
 
