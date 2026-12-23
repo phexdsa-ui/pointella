@@ -6,12 +6,20 @@
 //
 //   const r = await keepFetch(url)     like fetch(url), for a whole file
 //
+// Big files that are not on the site at all come from the repo (REPO: raw.githubusercontent.com allows it); the list names
+// them too, so they are kept the same way.
+//
+//   repoRoot(base)      where such a file starts: REPO on the published site, else base (the way from the page to the repo's top)
+//
 // Works only on the published site, where this file's own address carries the
 // build (?v=, docs/fresh-files.md). Everywhere else (the app, which has its own
 // store in ResFiles.java, a local copy) and whenever something here fails, it is
 // a plain fetch.
 //
 //   createKeeper({ root, build, fetch, caches, digest })     for tests
+
+export const REPO = 'https://raw.githubusercontent.com/phexdsa-ui/pointella/main/';
+export const repoRoot = (base, host = globalThis.location?.hostname ?? '') => (host.endsWith('.github.io') ? REPO : base);
 
 const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -36,8 +44,8 @@ export function createKeeper({ root, build, fetch: get = (...a) => globalThis.fe
     on,
     async fetch(url) {
       const full = new URL(url, globalThis.location?.href ?? root).href.replace(/[?#].*$/, '');
-      const at = on && full.startsWith(root) ? await open() : null;
-      const sha = at?.files[decodeURIComponent(full.slice(root.length))];
+      const from = [root, REPO].find((x) => full.startsWith(x)), at = on && from ? await open() : null;
+      const sha = at?.files[decodeURIComponent(full.slice(from.length))];
       if (!sha) return get(url);
       const had = await at.store.match(keyOf(sha)).catch(() => null);
       if (had) return had;

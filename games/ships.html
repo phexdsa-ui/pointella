@@ -38,6 +38,7 @@
     <div id="bar" class="vw-keys">
       <button id="lights" class="pt-key on" data-ic="glow" aria-pressed="true"><span>Highlights</span></button>
       <button id="spin" class="pt-key on" data-ic="turn" aria-pressed="true"><span>Turn</span></button>
+      <button id="full" class="pt-key" data-ic="closeup" aria-pressed="false" aria-label="Full model, 4K" hidden><span>Full 4K</span></button>
       <button id="fight" class="pt-key" data-ic="attack" aria-pressed="false"><span>Battle</span></button>
       <button id="tour" class="pt-key" data-ic="tour" aria-pressed="false"><span>Play all</span></button>
     </div>
@@ -47,18 +48,19 @@
 <script type="module">
 // The ships page: every ship in src/ships/ships.js. ?ship=<id>; tests read
 // window.__ships (ship, team, teamRGB, lines, textured, frames, yaw, steps, error, battle).
+// ?full=1 opens the full model (ships with `full` in the list), as the Full 4K key does.
 // ?tour=1 shows them all, one after the other, turning (Play all); ?tourSecs=<s> how long each stays.
 // ?speed=<k> runs the battle k times as fast (tests); ?fixed steps 1/60 s a frame.
 import * as THREE from 'three';
 import { SHIPS, SHIP_TEAMS } from '../src/ships/ships.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { dotsMaterial, loadShip, mirror, teamShip } from '../src/ships/load-ship.js';
+import { dotsMaterial, dropShip, loadShip, mirror, shipDetail, teamShip } from '../src/ships/load-ship.js';
 import { createBattle } from '../src/ships/battle.js';
 import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
 
 const LEN = 10; // a ship is scaled to this length (world units)
 const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
-const state = window.__ships = { team: SHIP_TEAMS.some((t) => t.id === q.get('team')) ? q.get('team') : SHIP_TEAMS[0].id, teamRGB: null, ship: null, lines: 0, textured: false, frames: 0, yaw: 0.6, steps: [], error: null, spin: true, highlights: true, battle: null, tour: false, tourShown: 0, loading: false, shownAt: 0 };
+const state = window.__ships = { team: SHIP_TEAMS.some((t) => t.id === q.get('team')) ? q.get('team') : SHIP_TEAMS[0].id, teamRGB: null, ship: null, lines: 0, textured: false, frames: 0, yaw: 0.6, steps: [], error: null, spin: true, highlights: true, full: q.get('full') === '1', detail: null, battle: null, tour: false, tourShown: 0, loading: false, shownAt: 0 };
 const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
 const SET_NAMES = { gravity: 'Gravity fleet', terran: 'Terran fleet', alien: 'Alien fleet', dice: 'Dice fleet', thorn: 'Thorn fleet', dusk: 'Dusk fleet', orb: 'Orb fleet', aexes: 'Aexes fleet', rim: 'Rim fleet', flagship: 'Flagship' };
 // The fleets as tabs, each with its icon (docs/icons.md); a ship's key shows its weapon's, a flagship's its own.
@@ -90,19 +92,28 @@ async function step(at, text) {
 }
 
 // A ship's files, loaded once: the model placed (nose to +z, LEN long, centred) and its highlight dots.
-const ASSETS = new Map();
-async function assetOf(id) {
-  if (ASSETS.has(id)) return ASSETS.get(id);
-  const sh = await loadShip(id, DOTS, { step, len: LEN }); // the shared loader (src/ships/load-ship.js), its parts kept to make ships from
+// full: its full model, under a key of its own; only the ship on show and the tour's next keep theirs (dropFulls).
+const ASSETS = new Map(), fullOf = (id) => state.full && !!SHIPS[id].full;
+async function assetOf(id, full = false) {
+  const at = full ? `${id} full` : id;
+  if (ASSETS.has(at)) return ASSETS.get(at);
+  const sh = await loadShip(id, DOTS, { step, len: LEN, full }); // the shared loader (src/ships/load-ship.js), its parts kept to make ships from
   sh.metal = mirror(sh, ROOM);
-  const a = { ship: sh, pos: sh.dots.geometry.attributes.position.array, textured: sh.textured };
-  ASSETS.set(id, a); return a;
+  const a = { ship: sh, pos: sh.dots.geometry.attributes.position.array, textured: sh.textured, detail: shipDetail(sh) };
+  if (ASSETS.has(at)) { dropShip(sh); return ASSETS.get(at); } // asked for twice at once: one is enough
+  ASSETS.set(at, a); return a;
 }
 // One ship in the scene, in a team colour (its own uniform, so two ships can differ).
 function makeShip(a, team) {
   const { root, dots } = teamShip(a.ship, team, DOTS); dots.visible = state.highlights; scene.add(root);
-  return { root, dots, team };
+  return { root, dots, team, pos: a.pos };
 }
+
+function dropFulls(...keep) {
+  for (const [at, a] of ASSETS) if (at.endsWith(' full') && !keep.includes(at.slice(0, -5))) { ASSETS.delete(at); dropShip(a.ship); }
+}
+
+state.fulls = () => [...ASSETS.keys()].filter((at) => at.endsWith(' full')).map((at) => at.slice(0, -5)); // tests
 
 let cur = null, foe = null, battle = null;
 let asked = 0; // the newest ship asked for: a slower one before it never shows
@@ -111,18 +122,21 @@ async function show(id) {
   state.wanted = id;
   setFleet(inTab(id, state.tab) ? state.tab : S.set); // the open tab when the ship is in it, else its own; its key lit at once
   $('credit').textContent = S.code ? 'Built by code · drag to turn' : S.sogni || ['rim', 'flagship'].includes(S.set) ? 'Made with Sogni · drag to turn' : 'Made from Phex\'s pictures with Tripo · drag to turn';
+  $('full').hidden = !S.full; const full = fullOf(id);
   for (const btn of $('fleet').children) lit(btn, btn.dataset.ship === id);
   toKey($('fleet').querySelector('.on'));
   state.loading = true; $('load').hidden = false; $('msg').classList.remove('bad');
-  Object.assign(state, { ship: null, steps: [], error: null });
+  Object.assign(state, { ship: null, detail: null, steps: [], error: null });
   stopBattle();
   if (cur) { scene.remove(cur.root); cur = null; }
   try {
-    const a = await assetOf(id);
+    dropFulls(id); // before the next one comes: two at once are a lot for a phone
+    const a = await assetOf(id, full);
     if (mine !== asked) return;
     cur = makeShip(a, TEAM); if (state.tour) cur.root.visible = false; // in the tour it shows only once it is placed off to the side (it once flashed in the middle)
     await step(1, 'Ready');
-    Object.assign(state, { ship: id, lines: a.pos.length / 3, textured: a.textured });
+    Object.assign(state, { ship: id, lines: a.pos.length / 3, textured: a.textured, detail: { full, ...a.detail } });
+    if (S.full) $('credit').textContent = `${full ? 'Full model' : 'Light copy'} · ${Math.round(a.detail.faces / 1000)},000 faces, ${a.detail.texture / 1024}K texture · ${matchMedia('(pointer: coarse)').matches ? 'pinch' : 'wheel'} to zoom`;
     $('name').innerHTML = `${S.title}<small>${S.look ? `${cap(S.look)} flagship` : SET_NAMES[S.set] ?? ''}</small>`; $('name').hidden = !state.tour;
     $('load').hidden = true; state.loading = false; state.shownAt = performance.now(); state.tourPhase = state.tour ? 'in' : null;
     if (state.fighting) startBattle();
@@ -149,7 +163,7 @@ async function startBattle() {
   const kind = (id) => SHIPS[id].weapon;
   battle = createBattle(scene, [
     // effect dots take the team colour as written (sRGB): their shader writes it straight to the screen
-    { root: cur.root, kind: kind(state.ship), color: new THREE.Color(SHIP_TEAMS.find((t) => t.id === state.team).color), len: LEN, dots: ASSETS.get(state.ship).pos },
+    { root: cur.root, kind: kind(state.ship), color: new THREE.Color(SHIP_TEAMS.find((t) => t.id === state.team).color), len: LEN, dots: cur.pos },
     { root: foe.root, kind: kind(fid), color: new THREE.Color(T.color), len: LEN, dots: a.pos },
   ]);
   battle.setScale(DOTS.uniforms.uScale.value);
@@ -200,6 +214,8 @@ toggle($('lights'), 'highlights', () => { for (const x of [cur, foe]) if (x) x.d
 state.fighting = false;
 toggle($('fight'), 'fighting', () => (state.fighting ? startBattle() : stopBattle()));
 toggle($('spin'), 'spin', () => setTour(false));
+toggle($('full'), 'full', () => { setTour(false); show(state.wanted); }); // the same ship from the same side, so the two can be compared
+lit($('full'), state.full);
 for (const id of ['lights', 'fight']) $(id).addEventListener('click', () => setTour(false));
 // Play all: each ship in turn, turning, its name and look over it, then the next; any other tap stops it.
 function setTour(on) {
@@ -221,7 +237,7 @@ function startFire() {
   if (fire || !cur) return;
   mark = new THREE.Group(); mark.position.set(0, 0, LEN * 20); mark.rotation.y = Math.PI; scene.add(mark);
   fire = createBattle(scene, [
-    { root: cur.root, kind: SHIPS[state.ship].weapon, color: new THREE.Color(SHIP_TEAMS.find((t) => t.id === state.team).color), len: LEN, dots: ASSETS.get(state.ship).pos },
+    { root: cur.root, kind: SHIPS[state.ship].weapon, color: new THREE.Color(SHIP_TEAMS.find((t) => t.id === state.team).color), len: LEN, dots: cur.pos },
     { root: mark, kind: 'darts', color: new THREE.Color(1, 1, 1), len: LEN, dots: new Float32Array(3) },
   ]);
   fire.cease(1); // the mark never fires back
@@ -232,7 +248,7 @@ function tourStep(now) {
   const el = (now - state.shownAt) / 1000, ids = Object.keys(SHIPS), next = ids[(ids.indexOf(state.ship) + 1) % ids.length];
   let off = 0;
   if (el < TOUR_IN) { off = -(1 - ease(el / TOUR_IN)) * SWEEP; state.tourPhase = 'in'; }
-  else if (el < TOUR_IN + TOUR_SECS) { if (!fire) { startFire(); assetOf(next).catch(() => {}); } state.tourPhase = 'stand'; } // the next one loads meanwhile
+  else if (el < TOUR_IN + TOUR_SECS) { if (!fire) { startFire(); assetOf(next, fullOf(next)).catch(() => {}); } state.tourPhase = 'stand'; } // the next one loads meanwhile
   else if (el < TOUR_IN + TOUR_SECS + TOUR_OUT) { stopFire(); off = ease((el - TOUR_IN - TOUR_SECS) / TOUR_OUT) * SWEEP; state.tourPhase = 'out'; }
   else { stopFire(); state.tourShown++; const k = SHIP_TEAMS.findIndex((t) => t.id === state.team); setTeam(SHIP_TEAMS[(k + 1) % SHIP_TEAMS.length].id); show(next); return; } // the next ship in the next team's colour
   cur.root.position.set(Math.cos(state.yaw) * off, 0, -Math.sin(state.yaw) * off); // along the screen, whichever way the camera looks
@@ -240,11 +256,26 @@ function tourStep(now) {
   state.tourOffset = off;
 }
 
-let drag = null, pitch = 0.35, dist = 1, last = performance.now();
-canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) */ } });
-canvas.addEventListener('pointermove', (e) => { if (!drag) return; state.yaw -= (e.clientX - drag.x) * 0.01; pitch = Math.max(-1.2, Math.min(1.2, pitch + (e.clientY - drag.y) * 0.006)); drag = { x: e.clientX, y: e.clientY }; });
-canvas.addEventListener('pointerup', () => { drag = null; });
-canvas.addEventListener('wheel', (e) => { dist = Math.max(0.4, Math.min(3, dist * (1 + Math.sign(e.deltaY) * 0.1))); e.preventDefault(); }, { passive: false });
+// One finger turns the ship, two zoom (the wheel on a computer).
+let drag = null, pinch = 0, pitch = 0.35, dist = 1, last = performance.now();
+const fingers = new Map(), zoom = (k) => { state.zoom = dist = Math.max(0.2, Math.min(3, dist * k)); };
+const apart = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+canvas.addEventListener('pointerdown', (e) => {
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) */ }
+  drag = fingers.size === 1 ? { x: e.clientX, y: e.clientY } : null; pinch = fingers.size === 2 ? apart() : 0;
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!fingers.has(e.pointerId)) return;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch) { const now = apart(); if (now > 0) { zoom(pinch / now); pinch = now; } return; }
+  if (!drag) return;
+  state.yaw -= (e.clientX - drag.x) * 0.01; pitch = Math.max(-1.2, Math.min(1.2, pitch + (e.clientY - drag.y) * 0.006)); drag = { x: e.clientX, y: e.clientY };
+});
+for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, (e) => {
+  fingers.delete(e.pointerId); pinch = fingers.size === 2 ? apart() : 0;
+  const [left] = fingers.values(); drag = fingers.size === 1 ? { ...left } : null; // one finger stays: it turns on from where it is
+});
+canvas.addEventListener('wheel', (e) => { zoom(1 + Math.sign(e.deltaY) * 0.1); e.preventDefault(); }, { passive: false });
 
 onStage($('stage'), (w, h) => {
   const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -256,9 +287,10 @@ onStage($('stage'), (w, h) => {
   requestAnimationFrame(frame);
   if (state.tour && cur && !state.loading) tourStep(now);
   const dt = q.has('fixed') ? 1 / 60 : Math.min(0.1, (now - last) / 1000); last = now; // ?fixed: every frame 1/60 s (pictures from a slow machine)
-  if (state.spin && !drag) state.yaw += dt * 0.3;
+  if (state.spin && !fingers.size) state.yaw += dt * 0.3;
   const fit = Math.min(Math.tan(16 * Math.PI / 180), Math.tan(16 * Math.PI / 180) * camera.aspect); // the narrower of the two view angles
-  const r = ((battle ? GAP * 2 + LEN : LEN) / 2) / fit * 1.15 * dist; // a battle shows both ships
+  const far = ((battle ? GAP * 2 + LEN : LEN) / 2) / fit * 1.15; // a battle shows both ships
+  const r = Math.max(LEN * 0.65, far * dist); // zoomed in all the way it stays outside the hull
   camera.position.set(Math.sin(state.yaw) * Math.cos(pitch) * r, Math.sin(pitch) * r, Math.cos(state.yaw) * Math.cos(pitch) * r); camera.lookAt(0, 0, 0);
   DOTS.uniforms.uTime.value = now / 1000;
   if (battle) {

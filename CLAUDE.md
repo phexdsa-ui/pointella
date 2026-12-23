@@ -154,6 +154,8 @@ raises `RULES_VERSION` (a changed message: the second number in `sync.js`).
   `.github/workflows/android-overlay.yml`. A new import in `games/dice.html`
   must be added to the dice apps' include list (`android/dice/`);
   `tests/check-lists.mjs` fails otherwise.
+- GitHub allows the site 1 GB: the Pages build leaves the newer ship fleets' models and `models-full/` (full-quality models) in the repo and
+  pages load them from there ([docs/resources.md](docs/resources.md), "Left in the repo"). The game and the apps never load those.
 - A character (`src/chars/cast/`) changes only through its `<name>.def.js`:
   bake it again with `node src/chars/cast/bake.mjs <name> --three <dir>`
   ([docs/characters.md](docs/characters.md)); never edit the baked file.
