@@ -10,9 +10,9 @@ falls and gets up. It is for tuning the controls and the change of moves on a ph
 | Step | What | |
 | --- | --- | --- |
 | 1 | Feel test: gestures, the tap chain, four swipes, moving, changing moves | built |
-| 2 | A real fight: blocking, health, rounds, a computer rival | next, after Phex tried step 1 |
+| 2 | A real fight: blocking, health, rounds, a computer rival | after the hypers |
 | 3 | Two specials for each fighter | |
-| 4 | Hypers: a meter of three bars calls a dart, a destroyer, the mothership | |
+| 4 | Hypers: "a multi charge bar", "simple hyper uses one charge. ultra hyper all 3" (Phex): darts for one, the mothership for three | next |
 | 5 | The arcade: picking a fighter, a ladder, a boss, a practice room, music | |
 | 6 | Online for two, if wanted | |
 
@@ -35,16 +35,23 @@ confirm). There are no buttons, no fixed stick and no zones: one thumb can do ev
 | Gesture | Means |
 | --- | --- |
 | Tap | jab, then cross, then hook |
-| Swipe to the rival / up / down / away | kick / launcher / sweep / throw |
+| Swipe to the rival / down / away | kick / sweep / throw |
+| Swipe up | jump; slanted, it jumps that way |
+| ... then in the air: tap, tap | air punch, air hook |
+| ... to the rival / up / down | air kick / rising kick, which lifts the rival / dive kick, which takes both down |
+| Down, then up | launcher; a swipe up after it jumps after the rival |
 | Rest | block |
-| Rest, then slide | walk, jump, duck; a tap there is an air or a low punch |
+| Rest, then slide | walk, duck (up still jumps, too); a tap in a duck is a low punch |
 | Rest, then a short nudge up or down | sidestep |
-| Swipe with a turn (down, then forward) | special: a flying kick for now, whichever way it turns |
+| Any other swipe with a turn (down, then forward) | special: a flying kick for now, whichever way it turns |
 | Stay at the end of that | the hyper (step 4); the page only says so |
 
 - Forward is to the rival as seen on the screen. It is asked when the finger lands, so a swipe keeps its meaning.
 - Each turn of a swipe starts anew, measured from the corner; drawn round counts too. The strike that began with the
   first leg becomes the special.
+- **The jump** is one swipe up (Phex: "hold and up is annoying to jump. just up. follow up moves from there"). The finger may go on
+  without lifting: up, then to the rival is a jump and an air kick. A jump also comes out of a blow that landed.
+- After a launched rival the jump goes as far as he flies (`follow`), and each air hit keeps the two at the same height for the next.
 - A resting finger drags its centre along (`leash`), so turning back answers at once.
 - A swipe is known after 24 pixels, before the lift. A move that comes up to 9 ticks (0.15 s) too early waits.
 - On a stuttering phone the clock can run ahead of what the finger did; an event from before takes the wrong reading back (`early`).
@@ -58,15 +65,16 @@ confirm). There are no buttons, no fixed stick and no zones: one thumb can do ev
 - **Feet stand still** until the body has gone too far from them; then one steps.
 - **Fist and boot go to the real spot** on the rival's body, and both hold still for 4 to 10 ticks at a hit.
 - The recorded strikes land after 0.2 to 1.3 s; in the game after 0.1 to 0.37 s (`hit` in `MOVES`).
-- Rodin's move called Uppercut shows someone being hit by one: it is what a launched rival does. The launcher is Martelo.
+- Rodin's move called Uppercut shows someone being hit by one: it is what a launched rival does. The launcher and the rising kick are Martelo, the dive is the flying kick.
 - The throw is made of our moves: a reach, then the hook's swing, while the rival is carried round. The two do not really hold each other.
 
 ## The page
 
-- At the top: names and health, then Again, Slow, Highlights, Sound, Full screen; under them the frames a second, the slowest
-  frame and how long the code takes. At the bottom: the last move, how fast the gesture was read and when it lands.
+- At the top: names and health, then Again, Slow, Highlights, Sound, Full screen; under them on the left the frames a second, a
+  small touch field (`ui/fps.js`) that opens to the slowest frame and how long the code takes. On Phex's phone (2026-12-23): 120 fps,
+  code 5.4 ms, slowest 8 ms, so there is room for ships and effects and no lighter fighters are needed. At the bottom: the last move, how fast the gesture was read and when it lands.
 - `?a=<id>&b=<id>` other fighters, `?glow=0` without the highlight dots, `?px=1` fewer pixels, `?slow=1`, `?voice=0`.
 - The camera stands side-on to the two and stays on its side when they change places.
 - It is on the site only: the models are not in the Pointella app.
-- Choices made while building, for Phex to confirm: the name Brawl, all numbers, which move sits on which swipe.
+- Choices made while building, for Phex to confirm: the name Brawl, all numbers, which move sits on which swipe (the launcher moved from up to down, then up).
 - Tests: `tests/test-brawl.html`. How it feels and how fast it is, only a phone can say.
