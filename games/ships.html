@@ -52,8 +52,9 @@
 // ?tour=1 shows them all, one after the other, turning (Play all); ?tourSecs=<s> how long each stays.
 // ?speed=<k> runs the battle k times as fast (tests); ?fixed steps 1/60 s a frame.
 import * as THREE from 'three';
-import { SHIPS, SHIP_TEAMS } from '../src/ships/ships.js';
+import { SHIPS, shineOf, SHIP_TEAMS } from '../src/ships/ships.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { studio } from '../src/ships/studio.js';
 import { dotsMaterial, dropShip, loadShip, mirror, shipDetail, teamShip } from '../src/ships/load-ship.js';
 import { createBattle } from '../src/ships/battle.js';
 import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
@@ -75,6 +76,7 @@ const key = new THREE.DirectionalLight(0xfff2e0, 2.2); key.position.set(-4, 6, 8
 const rim = new THREE.DirectionalLight(0x6f9bff, 1.6); rim.position.set(6, 2, -8); scene.add(rim);
 // what metal parts mirror (only ships whose file says what is metal; the others look as before)
 const ROOM = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.02).texture;
+let strips = null; const studioLight = () => (strips ??= new THREE.PMREMGenerator(renderer).fromScene(studio(), 0.015).texture); // for polished fleets (shineOf), made when the first one comes
 
 // The team colour: on the model's glowing parts and on the highlights (src/ships/load-ship.js
 // teamPaint, teamShip); the rest of the hull keeps the ship's own colour.
@@ -98,8 +100,8 @@ async function assetOf(id, full = false) {
   const at = full ? `${id} full` : id;
   if (ASSETS.has(at)) return ASSETS.get(at);
   const sh = await loadShip(id, DOTS, { step, len: LEN, full }); // the shared loader (src/ships/load-ship.js), its parts kept to make ships from
-  sh.metal = mirror(sh, ROOM);
-  const a = { ship: sh, pos: sh.dots.geometry.attributes.position.array, textured: sh.textured, detail: shipDetail(sh) };
+  const shine = shineOf(id); sh.metal = shine ? mirror(sh, studioLight(), shine) : mirror(sh, ROOM);
+  const a = { ship: sh, pos: sh.dots.geometry.attributes.position.array, textured: sh.textured, mirrors: !sh.metal ? null : shine ? 'studio' : 'room', detail: shipDetail(sh) };
   if (ASSETS.has(at)) { dropShip(sh); return ASSETS.get(at); } // asked for twice at once: one is enough
   ASSETS.set(at, a); return a;
 }
@@ -135,7 +137,7 @@ async function show(id) {
     if (mine !== asked) return;
     cur = makeShip(a, TEAM); if (state.tour) cur.root.visible = false; // in the tour it shows only once it is placed off to the side (it once flashed in the middle)
     await step(1, 'Ready');
-    Object.assign(state, { ship: id, lines: a.pos.length / 3, textured: a.textured, detail: { full, ...a.detail } });
+    Object.assign(state, { ship: id, lines: a.pos.length / 3, textured: a.textured, mirrors: a.mirrors, detail: { full, ...a.detail } });
     if (S.full) $('credit').textContent = `${full ? 'Full model' : 'Light copy'} · ${Math.round(a.detail.faces / 1000)},000 faces, ${a.detail.texture / 1024}K texture · ${matchMedia('(pointer: coarse)').matches ? 'pinch' : 'wheel'} to zoom`;
     $('name').innerHTML = `${S.title}<small>${S.look ? `${cap(S.look)} flagship` : SET_NAMES[S.set] ?? ''}</small>`; $('name').hidden = !state.tour;
     $('load').hidden = true; state.loading = false; state.shownAt = performance.now(); state.tourPhase = state.tour ? 'in' : null;

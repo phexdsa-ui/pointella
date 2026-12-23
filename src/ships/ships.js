@@ -132,6 +132,10 @@ export const SHIPS = {
 const ON_SITE = ['gravity', 'terran', 'alien', 'dice', 'rim'];
 export const offSite = (id) => !ON_SITE.includes(SHIPS[id].set === 'flagship' ? SHIPS[id].look : SHIPS[id].set);
 
+// Fleets of polished metal: how strongly a ship mirrors the studio's light strips (studio.js). The others mirror a plain room.
+const SHINE = { relic: 1.6 };
+export const shineOf = (id) => SHINE[SHIPS[id].look ?? SHIPS[id].set] ?? 0;
+
 // Where a ship's files are, from a page one folder deep (games/, tests/).
 export const shipFiles = (id, base = '../') => {
   const S = SHIPS[id], m = `${offSite(id) ? repoRoot(base) : base}src/ships/models/${id}`; // one folder a ship: README, source/, views/, its models
