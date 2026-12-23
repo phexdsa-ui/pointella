@@ -1,6 +1,7 @@
 // Builds the Orb fleet, the grey spheres, by code: no picture-to-model service (docs/ships.md, "The fleet"):
 //
 //   node tools/model-kit/spheres.mjs --modules <node_modules> <out folder> [<ship id> ...]
+//   FULL=1 in front: the full set, 4K textures and rounder shapes; without it the light set, as before
 //
 // Writes <out>/<id>/<id>.glb (one mesh; 2K colour, relief and metal textures) and <id>-low.glb (few faces, sharp edges, for the dot
 // highlights). Nose +z, up +y. Prints which end is wider: the entry's `front`. The same seed gives the same ship every time. <node_modules>: as for finish.mjs.
@@ -28,7 +29,7 @@ function noise(x, y, z) { // smooth, 0 to 1
 const cloud = (x, y, z) => noise(x, y, z) * 0.5 + noise(x * 2.1, y * 2.1, z * 2.1) * 0.3 + noise(x * 4.3, y * 4.3, z * 4.3) * 0.2;
 
 // ---- the texture: two discs (the ball's upper and lower half), then tiles for the metal parts ----
-const PX = 2048;
+const PX = 2048, S = process.env.FULL ? 2 : 1, TX = PX * S; // PX: the units the tiles are laid out in; TX: the texture's pixels
 const TILE = { // x, y, w, h in pixels; parts keep a margin inside
   pipe: [0, 1024, 1024, 384], red: [1024, 1024, 512, 384], slate: [0, 1408, 1024, 384], works: [1024, 1408, 512, 384], dark: [1536, 1024, 256, 256], glow: [1792, 1024, 256, 256], city: [1536, 1280, 512, 384],
 };
@@ -47,10 +48,10 @@ function plates(x, y, z) {
   return [id, d, lat, lon];
 }
 async function paint() {
-  const buf = Buffer.alloc(PX * PX * 3), high = new Float32Array(PX * PX), kind = Buffer.alloc(PX * PX * 3); // colour; height for the relief; roughness (green) and metal (blue)
+  const buf = Buffer.alloc(TX * TX * 3), high = new Float32Array(TX * TX), kind = Buffer.alloc(TX * TX * 3); // colour; height for the relief; roughness (green) and metal (blue)
   const set = (i, r, g, b, h = 1, metal = 0.6, rough = 0.55) => { buf[i] = clamp(r, 0, 255); buf[i + 1] = clamp(g, 0, 255); buf[i + 2] = clamp(b, 0, 255); high[i / 3] = h; kind[i + 1] = clamp(rough) * 255; kind[i + 2] = clamp(metal) * 255; };
-  for (let half = 0; half < 2; half++) for (let py = 0; py < 1024; py++) for (let px = 0; px < 1024; px++) {
-    const u = (px - 511.5) / 500, v = (py - 511.5) / 500, r = Math.min(1.02, Math.hypot(u, v)), a = r * Math.PI / 2, s = r > 1e-4 ? Math.sin(a) / Math.hypot(u, v) : 0, x = u * s, z = v * s, y = Math.max(0, Math.cos(a));
+  for (let half = 0; half < 2; half++) for (let py = 0; py < 1024 * S; py++) for (let px = 0; px < 1024 * S; px++) {
+    const u = ((px + 0.5) / S - 512) / 500, v = ((py + 0.5) / S - 512) / 500, r = Math.min(1.02, Math.hypot(u, v)), a = r * Math.PI / 2, s = r > 1e-4 ? Math.sin(a) / Math.hypot(u, v) : 0, x = u * s, z = v * s, y = Math.max(0, Math.cos(a));
     const [id, d, lat, lon] = plates(x, y, z), up = half === 0;
     const wear = cloud(x * 5 + 9, y * 5 + half * 7, z * 5), fine = noise(x * 90, y * 90, z * 90), run = noise(lon * 34, lat * 2.2, half * 5), tone = hash(id, 3, half + 1) - 0.5;
     let k = 1 + tone * 0.16 + (wear - 0.5) * 0.36 + (fine - 0.5) * 0.09 + (run - 0.5) * 0.2 * Math.cos(lat);
@@ -63,9 +64,9 @@ async function paint() {
     if (d < 0.05) k *= 1 - 0.12 * (1 - d / 0.05) * wear;
     k *= mix(0.72, 1, step(0.05, 0.22, lat)); // grime above and below the belt
     const c = up ? [114, 120, 130] : [37, 40, 46], rust = up ? step(0.66, 0.78, wear + (run - 0.5) * 0.3) * 0.25 : 0;
-    set((py * PX + px + half * 1024) * 3, c[0] * k * (1 + rust * 0.25), c[1] * k * (1 - rust * 0.05), c[2] * k * (1 - rust * 0.25), step(0.0015, 0.0065, d) * 2.2 + step(0.001, 0.0035, small) * 0.5 + tone * 0.6 + fine * 0.12, up ? 0.62 - rust : 0.5, 0.42 + (wear - 0.5) * 0.5 + rust * 0.5);
+    set((py * TX + px + half * 1024 * S) * 3, c[0] * k * (1 + rust * 0.25), c[1] * k * (1 - rust * 0.05), c[2] * k * (1 - rust * 0.25), step(0.0015, 0.0065, d) * 2.2 + step(0.001, 0.0035, small) * 0.5 + tone * 0.6 + fine * 0.12, up ? 0.62 - rust : 0.5, 0.42 + (wear - 0.5) * 0.5 + rust * 0.5);
   }
-  const fill = ([X, Y, W, H], f) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) set(((Y + y) * PX + X + x) * 3, ...f(x / W, y / H, x, y)); };
+  const fill = ([X, Y, W, H], f) => { for (let y = 0; y < H * S; y++) for (let x = 0; x < W * S; x++) set(((Y * S + y) * TX + X * S + x) * 3, ...f(x / S / W, y / S / H, x / S, y / S)); };
   const wrap = (u, s) => [Math.cos(u * TAU) * s, Math.sin(u * TAU) * s]; // around a pipe without a join
   const pipe = (col, rough) => (l, a, x, y) => { // l along, a around
     const [p, q] = wrap(a, 1.2), n = cloud(l * 14, p + 5, q + 5), f = noise(x * 0.6, y * 0.6, 1), seg = Math.floor(l * 11), e = Math.abs(l * 11 - Math.round(l * 11));
@@ -76,20 +77,20 @@ async function paint() {
   fill(TILE.slate, (l, a, x, y) => { const [p, q] = wrap(a, 2.4), n = cloud(p + 9, q + 9, l * 9), e = Math.abs(l * 16 - Math.round(l * 16)); let k = 0.74 + n * 0.5 + (noise(x * 0.7, y * 0.7, 2) - 0.5) * 0.1 + (hash(Math.floor(l * 16), 8, 1) - 0.5) * 0.12; if (e < 0.018) k *= 0.42; else if (e < 0.03) k *= 1.18; return [86 * k, 92 * k, 100 * k, (e < 0.018 ? 0 : 1.4) + n * 0.4, 0.65, 0.34 + n * 0.3]; });
   const R = random(5), bits = Array.from({ length: 420 }, () => [R(), R(), 0.01 + R() * 0.07, 0.01 + R() * 0.07, 0.45 + R() * 0.9]);
   const works = new Float32Array(512 * 384).fill(0.55); for (const [x, y, w, h, k] of bits) for (let j = Math.floor(y * 384); j < Math.min(384, (y + h) * 384); j++) for (let i = Math.floor(x * 512); i < Math.min(512, (x + w) * 512); i++) works[j * 512 + i] = j < y * 384 + 2 ? k * 1.35 : j > (y + h) * 384 - 2 ? k * 0.45 : k;
-  fill(TILE.works, (l, a, x, y) => { const k = works[y * 512 + x] * (0.85 + noise(x * 0.3, y * 0.3, 3) * 0.3); return [66 * k, 70 * k, 76 * k, works[y * 512 + x] * 2.4, 0.7, 0.45]; });
-  fill(TILE.city, (l, a, x, y) => { const cx = Math.floor(x / 5), cy = Math.floor(y / 7), on = x % 5 > 1 && y % 7 > 2 && x % 5 < 4 && y % 7 < 5, h = hash(cx, cy, 6), f = 0.8 + noise(x * 0.1, y * 0.1, 4) * 0.5; return on && h > 0.56 ? (h > 0.7 ? [214, 240, 255, 0.4, 0, 1] : [255, 222, 160, 0.4, 0, 1]) : [40 * f, 45 * f, 50 * f, 1, 0.5, 0.6]; });
+  fill(TILE.works, (l, a, x, y) => { const k = works[Math.floor(y) * 512 + Math.floor(x)] * (0.85 + noise(x * 0.3, y * 0.3, 3) * 0.3); return [66 * k, 70 * k, 76 * k, works[Math.floor(y) * 512 + Math.floor(x)] * 2.4, 0.7, 0.45]; });
+  fill(TILE.city, (l, a, x, y) => { x = Math.floor(x); y = Math.floor(y); const cx = Math.floor(x / 5), cy = Math.floor(y / 7), on = x % 5 > 1 && y % 7 > 2 && x % 5 < 4 && y % 7 < 5, h = hash(cx, cy, 6), f = 0.8 + noise(x * 0.1, y * 0.1, 4) * 0.5; return on && h > 0.56 ? (h > 0.7 ? [214, 240, 255, 0.4, 0, 1] : [255, 222, 160, 0.4, 0, 1]) : [40 * f, 45 * f, 50 * f, 1, 0.5, 0.6]; });
   fill(TILE.dark, () => [16, 17, 20, 1, 0.2, 0.8]); fill(TILE.glow, () => [214, 240, 255, 1, 0, 1]);
-  const relief = Buffer.alloc(PX * PX * 3), at = (x, y) => high[Math.min(PX - 1, Math.max(0, y)) * PX + Math.min(PX - 1, Math.max(0, x))];
-  for (let y = 0; y < PX; y++) for (let x = 0; x < PX; x++) { const n = norm([(at(x - 1, y) - at(x + 1, y)) * 0.55, (at(x, y + 1) - at(x, y - 1)) * 0.55, 1]); for (let k = 0; k < 3; k++) relief[(y * PX + x) * 3 + k] = Math.round((n[k] * 0.5 + 0.5) * 255); }
-  const pack = (b, quality) => sharp(b, { raw: { width: PX, height: PX, channels: 3 } }).webp({ quality }).toBuffer();
-  return { colour: await pack(buf, 88), relief: await pack(relief, 90), kind: await pack(kind, 85) };
+  const relief = Buffer.alloc(TX * TX * 3), at = (x, y) => high[Math.min(TX - 1, Math.max(0, y)) * TX + Math.min(TX - 1, Math.max(0, x))];
+  for (let y = 0; y < TX; y++) for (let x = 0; x < TX; x++) { const n = norm([(at(x - 1, y) - at(x + 1, y)) * 0.55 * S, (at(x, y + 1) - at(x, y - 1)) * 0.55 * S, 1]); for (let k = 0; k < 3; k++) relief[(y * TX + x) * 3 + k] = Math.round((n[k] * 0.5 + 0.5) * 255); }
+  const pack = (b, quality, size = TX) => sharp(b, { raw: { width: TX, height: TX, channels: 3 } }).resize(size).webp({ quality }).toBuffer(); // relief and metal stay 2K, as Sogni's full models have them: nine ships at 4K times three fill the memory
+  return { colour: await pack(buf, 88), relief: await pack(relief, 90, PX), kind: await pack(kind, 85, PX) };
 }
 
 // ---- shapes ----
 class Mesh {
   constructor() { this.p = []; this.n = []; this.t = []; this.i = []; }
   // a grid of points f(u, v) -> [position, normal]; uv(u, v) -> 0..1 inside a tile
-  grid(nu, nv, f, uv) {
+  grid(nu, nv, f, uv) { if (!this.low && nu >= 8) { nu *= S; if (nv > 1) nv *= S; }
     const o = this.p.length / 3;
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const [p, n] = f(i / nu, j / nv); this.p.push(...p); this.n.push(...n); this.t.push(...uv(i / nu, j / nv)); }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = o + j * (nu + 1) + i, b = a + 1, c = a + nu + 1, e = c + 1; this.i.push(a, b, c, b, e, c); }
@@ -320,7 +321,7 @@ for (const [id, make] of Object.entries(SHIPS)) {
   if (PICK.length && !PICK.includes(id)) continue;
   fs.mkdirSync(join(OUT, id), { recursive: true });
   for (const low of [false, true]) {
-    const m = new Mesh(); make(m, low); m.facing();
+    const m = new Mesh(); m.low = low; make(m, low); m.facing();
     let lo = 9, hi = -9; for (let i = 2; i < m.p.length; i += 3) { lo = Math.min(lo, m.p[i]); hi = Math.max(hi, m.p[i]); } const k = 1 / (hi - lo), mid = (hi + lo) / 2;
     const d = new Document(), b = d.createBuffer(), A = (type, arr) => d.createAccessor().setType(type).setArray(arr).setBuffer(b);
     const P = d.createPrimitive().setAttribute('POSITION', A('VEC3', Float32Array.from(m.p, (v, i) => (v - (i % 3 === 2 ? mid : 0)) * k))).setAttribute('NORMAL', A('VEC3', new Float32Array(m.n))).setIndices(A('SCALAR', new Uint32Array(m.i)));

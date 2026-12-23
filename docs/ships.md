@@ -54,9 +54,9 @@ maybe use the high ones. lets see". Not decided yet; everything still uses the l
 
 | | Light copy | Full model |
 | --- | --- | --- |
-| Faces | about 300 000 | about 700 000 |
+| Faces | about 300 000 | about 700 000 (Orb: fewer) |
 | Colour texture | 2K | 4K |
-| File | 6 to 11 MB | 12 to 19 MB |
+| File | 6 to 11 MB | 10 to 21 MB (Orb: 2 to 3 MB) |
 | Where | `src/ships/models/<id>/<id>.glb` | `models-full/ships/<id>.glb` |
 
 The key **Full 4K** (or `?full=1`) swaps the ship on show for its full model from the same side, so the two can be compared, and back;
@@ -64,7 +64,10 @@ it is there only for a ship that has one (`full` in its entry: the file's size i
 show. Two fingers zoom in, on a computer the wheel. Only the full model on show stays in memory (the next one too in Play all); the other ship
 in a battle is a light copy. These are choices made while building.
 
-- **Who has one**: Dusk, Aexes, Reef, Regal and Relic, all nine of each (Phex: "they all should be in 2 qualities"). Thorn was made at 300 000 faces, so there is no fuller version.
+- **Who has one**: Thorn, Dusk, Orb, Aexes, Reef, Regal and Relic, all nine of each (Phex: "they all should be in 2 qualities"). The older fleets' Tripo ships stay in one
+  quality: the Terran cruiser made again by Sogni from the same picture came out softer than Tripo's (Phex picked "Keep the Tripo ships").
+- **Thorn** was made again from the same pictures, as its light copies had only 300 000 faces, so its shapes differ a little (`again` in the entry; up to 5% of a ship's length): most on the mothership, whose stern hook is
+  gone. **Orb** is built by code: `FULL=1` in front of `spheres.mjs` gives rounder shapes (32 000 to 264 000 faces) and 4K colour, 2 to 3 MB a ship.
 - **How it is made**: from the same raw model with the same `finish.mjs` settings (the ship's README) plus `--texture 4096 --faces 700000` (Relic: `relic.mjs` with `--full`);
   only its `<id>.glb` goes in, the highlights come from the light copy's clean mesh.
 - **Not on the site**: the page loads them straight from the repo, and the light copies of Thorn, Dusk, Orb, Aexes, Reef, Regal, Relic and every newer fleet too

@@ -75,10 +75,11 @@ try {
   section('every full model');
   check('on the published site they come from the repo, else from beside the page', repoRoot('../', 'phexdsa-ui.github.io') === REPO && repoRoot('../', 'localhost') === '../' && repoRoot('../', 'appassets.androidplatform.net') === '../');
   check('... the light copies of Thorn, Dusk and any newer fleet too, the older fleets stay on the site', Object.keys(SHIPS).every((id) => offSite(id) === !['gravity', 'terran', 'alien', 'dice', 'rim'].includes(SHIPS[id].look ?? SHIPS[id].set)) && offSite('dusk-guard') && !offSite('cruiser'));
+  for (const set of ['thorn', 'dusk', 'orb', 'aexes', 'reef', 'regal', 'relic']) check(`all nine ${set} ships have a full model`, ids.filter((id) => (SHIPS[id].look ?? SHIPS[id].set) === set).length === 9);
   for (const id of ids) {
     const box = async (full) => { const sh = await loadShip(id, dotsMaterial(), { full }); const size = new THREE.Box3().setFromObject(sh.model).getSize(new THREE.Vector3()).toArray(), detail = shipDetail(sh); dropShip(sh); return { size, ...detail }; };
     const a = await box(false), b = await box(true);
-    check(`${SHIPS[id].title}: more than twice the faces, 4K, and it lies as its light copy does`, b.faces > 2 * a.faces && b.texture === 4096 && a.size.every((v, i) => Math.abs(v - b.size[i]) < 0.15),
+    check(`${SHIPS[id].title}: more than ${SHIPS[id].code ? '' : 'twice '}the faces, 4K, and it lies as its light copy does`, b.faces > (SHIPS[id].code ? 1 : 2) * a.faces && b.texture === 4096 && a.size.every((v, i) => Math.abs(v - b.size[i]) < (SHIPS[id].again ? 0.6 : 0.15)) /* again: a new model from the same picture, ships are 10 long */,
       `${a.faces} -> ${b.faces}, ${a.size.map((v) => v.toFixed(2))} -> ${b.size.map((v) => v.toFixed(2))}`);
     const mb = (await (await fetch(shipFiles(id).full)).arrayBuffer()).byteLength / 1e6;
     check('... and its size in the list is right', Math.abs(mb - SHIPS[id].full) <= 1, mb.toFixed(1));
