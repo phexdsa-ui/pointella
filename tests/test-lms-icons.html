@@ -158,6 +158,29 @@ try {
   L.hint('Shieldbreaker: tap :breaker: on it', 3000); await wait(150);
   check('the hint draws its icon and shows no mark', $('hintText').querySelector('[data-ic="breaker"] canvas.di') && !/:breaker:/.test($('hintText').textContent));
   fr.remove();
+
+  section('on the map: bonuses, orbs and flagship modifiers as dot icons, no glyphs');
+  {
+    const fm = await open('&seed=4&gl=0', 412, 780), w2 = fm.contentWindow, L2 = w2.__lms;
+    await until(() => L2.g?.phase === 'play' || L2.g?.T > 1, 8000);
+    const texts = [], drawn = [];
+    const ctxP = w2.CanvasRenderingContext2D.prototype, ft = ctxP.fillText;
+    ctxP.fillText = function (tx, ...a) { if (this.canvas.id === 'map') texts.push(String(tx)); return ft.call(this, tx, ...a); };
+    const icons = await import('../games/lms/icons.js');
+    const g2 = L2.g, me2 = g2.P(L2.ME), cam = L2.view.cam;
+    const gem = g2.bonuses.find((b) => !b.loose && b.active), orb = g2.bonuses.find((b) => b.loose && b.active);
+    const look = async (x, y) => { cam.x = x; cam.y = y; cam.z = 0.5; await wait(400); };
+    if (gem) await look(gem.x, gem.y);
+    if (orb) await look(orb.x, orb.y);
+    const f = me2.fleets.find((q) => q.ships > 0);
+    if (f) { g2.send(L2.ME, [f.id], { kind: 'point', x: me2.x + 600, y: me2.y }); await wait(800); await look(f.x, f.y); await wait(400); }
+    check('a gem, an orb and a fleet out were on screen', !!gem && !!orb && !!f && f.state !== 'home', `${!!gem} ${!!orb} ${f?.state}`);
+    const bad = texts.filter((x) => GLYPH.test(x) || /[✚♥↻✦⬢✧⇄➹⬣≋✺]/u.test(x));
+    check('the map wrote no glyph on them', !bad.length, bad.slice(0, 8).join(' '));
+    check('every bonus, orb and modifier has an icon in the list', Object.values(icons.BONUS_ICON).every((k) => icons.SHAPES[k]) && ['shift', 'pierce', 'guard', 'jam', 'burst'].every((k) => icons.SHAPES[k]));
+    ctxP.fillText = ft;
+    fm.remove();
+  }
 } catch (e) { check('ran without an error', false, e.stack || String(e)); }
 restore();
 t.done();

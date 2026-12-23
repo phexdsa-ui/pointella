@@ -1038,7 +1038,7 @@ function setTeamSize(n) {
 
 // ---------- the camera: your station, the last ask ----------
 // 🏗: what you and your team built here (built-view.js; Phex: "plan an overview of built things in galaxy")
-const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => ME, onClose: () => builtToggle(false), isHome: () => galaxy != null && galView != null && galHere >= 0 && galHere === galView.home,
+const builtView = createBuiltView({ before: $('hud'), game: () => g, me: () => ME, onClose: () => builtToggle(false), gl: () => q.get('gl') !== '0', isHome: () => galaxy != null && galView != null && galHere >= 0 && galHere === galView.home,
   sysName: () => (galaxy && galHere >= 0 ? galaxy.systems[galHere]?.name : ''),
   onAct(act, s) {   // the page's keys are rules commands (online they go to the server)
     if (act === 'arm') { hint(':takedown: Tap again to take it down', 3000); return null; }
@@ -1078,7 +1078,7 @@ planetCard = createPlanetCard({ before: $('hud'), game: () => g, me: () => ME, o
 } });
 let galVisit = () => {};   // the galaxy's Visit / Jump, set where the galaxy map is made
 let watchWant = null;
-const watchView = createWatchView({ before: $('hud'), onClose: () => watchStop() });
+const watchView = createWatchView({ before: $('hud'), onClose: () => watchStop(), gl: () => q.get('gl') !== '0' });
 function watchStop() { conn?.unwatch?.(); watchView.stop(); watchWant = null; }
 function watchGot(w) {   // net.js onWatch: a watched game arrived (or ended: null)
   if (!w) { watchView.stop(); return; }

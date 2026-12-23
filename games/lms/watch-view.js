@@ -3,15 +3,15 @@
 // server (net.watch / net.watched) and is drawn here with the map's own drawing (view.js), over the map.
 // Your own system goes on meanwhile. ✕ or 🏗 takes you back.
 //
-//   const wv = createWatchView({ before, onClose })
+//   const wv = createWatchView({ before, onClose, gl })   gl(): its dots on the GPU (a canvas under its map)
 //   wv.start(watched, { name, team, x, y })   watched: net.watched; the camera on x, y
 //   wv.frame(dt)   every frame while on;  wv.stop();  wv.isOn;  wv.place(box): the bar's room
 import { createView } from './view.js';
 import { dotIcons } from './icons.js';
 
-export function createWatchView({ before, onClose = () => {}, doc = document }) {
+export function createWatchView({ before, onClose = () => {}, gl = () => true, doc = document }) {
   const el = doc.createElement('div'); el.id = 'watch'; el.hidden = true;
-  el.innerHTML = `<canvas class="wv-map" title="Drag to look around"></canvas>
+  el.innerHTML = `<canvas class="wv-gl"></canvas><canvas class="wv-map" title="Drag to look around"></canvas>
   <div class="wv-bar pt-panel"><i class="ti" data-ic="watch"></i><b class="wv-name"></b><span class="wv-live"><i class="ti" data-ic="online"></i></span><button class="pt-key wv-close" data-ic="close" title="Back to your system" aria-label="Back to your system"></button></div>`;
   before.parentNode.insertBefore(el, before);
   dotIcons(el);
@@ -34,7 +34,8 @@ export function createWatchView({ before, onClose = () => {}, doc = document }) 
       $('.wv-name').textContent = name;
       // drawn as one of your team's away seats there: your team's colours, no fleet of its own (choice)
       me = watched.g.players.find((p) => p.team === team)?.id ?? 0;
-      view = createView(canvas, watched.g, { me });
+      // its dots on the GPU like the map's (gl-dots.js, docs/lms/performance.md); gl() false (?gl=0): all on 2D
+      view = createView(canvas, watched.g, { me, gl: gl() ? $('.wv-gl') : null });
       view.resize();
       view.cam.x = x; view.cam.y = y; view.cam.z = Math.min(view.size.W, view.size.H) / 900;
     },

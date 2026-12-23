@@ -126,7 +126,10 @@ try {
   const n0 = L.net.watched.rep.n;
   check('it plays: its copy follows the server', await until(() => L.net.watched && L.net.watched.rep.n > n0 + 10, 5000) && !L.net.watched.rep.wrong, `${n0} -> ${L.net.watched?.rep.n}`);
   check('the camera on your turret there', Math.hypot(L.watchView.view.cam.x - 1200, L.watchView.view.cam.y + 300) < 1);
-  const cv = q('#watch .wv-map'), lit = () => { const c = d.createElement('canvas'); c.width = 60; c.height = 60; const x = c.getContext('2d'); x.drawImage(cv, 0, 0, 60, 60); const px = x.getImageData(0, 0, 60, 60).data; let k = 0; for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 60) k++; return k; };
+  const cv = q('#watch .wv-map');
+  const glW = !!d.createElement('canvas').getContext('webgl2');
+  check(glW ? 'its dots on the GPU like the map\'s' : 'no WebGL2 here: on 2D', L.watchView.view.gl === glW);
+  const wgl = q('#watch .wv-gl'), lit = () => { if (glW) return wgl.__glDots?.count ?? 0; const c = d.createElement('canvas'); c.width = 60; c.height = 60; const x = c.getContext('2d'); x.drawImage(cv, 0, 0, 60, 60); const px = x.getImageData(0, 0, 60, 60).data; let k = 0; for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > 60) k++; return k; };
   check('it is drawn', await until(() => lit() > 30, 3000), String(lit()));
   const a = L.hudAudit(d);
   check('the HUD over it: no overlaps, all on screen', !a.overlap.length && !a.off.length, [...a.overlap, ...a.off].join(' | '));
