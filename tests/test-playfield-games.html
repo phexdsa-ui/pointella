@@ -59,17 +59,35 @@ try {
   check('a shot rings the felt', await until(() => n.impact > 0, 2000), n.impact);
   check('... rolling balls part it', await until(() => n.wake > 5, 2000), n.wake);
   check('... and the felt sleeps once all is still', await until(() => !F.awake, 20000));
-  // the face sent at the nearest pocket, until one drops (balls may be in the way)
-  for (let k = 0; k < 5 && !n.swirl; k++) {
+  // a ball that lies well for a pocket is played into it, the way a person aims: the face goes
+  // where it has to touch that ball (the face itself is wider than the pockets and hardly ever drops)
+  let shots = 0;
+  const clear = (balls, from, to, room, skip) => !balls.some((b) => {
+    const dx = to.x - from.x, dy = to.y - from.y, l = Math.hypot(dx, dy) || 1;
+    const along = ((b.x - from.x) * dx + (b.y - from.y) * dy) / l;
+    return b.n && !b.sunk && b.n !== skip && along > 0 && along < l && Math.abs((b.x - from.x) * dy - (b.y - from.y) * dx) / l < b.r + room;
+  });
+  for (; shots < 12 && !n.swirl; shots++) {
     await until(() => !F.awake, 20000);
     const s1 = pool.state(), c1 = s1.balls.find((b) => b.n === 0);
     if (c1.sunk) { await wait(1500); continue; }
-    const pk = s1.pockets.reduce((a, p) => (Math.hypot(p[0] - c1.x, p[1] - c1.y) < Math.hypot(a[0] - c1.x, a[1] - c1.y) ? p : a));
-    const dx = pk[0] - c1.x, dy = pk[1] - c1.y, l = Math.hypot(dx, dy);
-    await drag(canvas, { x: c1.x, y: c1.y }, { x: c1.x - dx / l * 200, y: c1.y - dy / l * 200 }, { steps: 6, ms: 120 });
+    let best = null;
+    for (const b of s1.balls) {
+      if (!b.n || b.sunk) continue;
+      for (const [x, y] of s1.pockets) {
+        const l = Math.hypot(x - b.x, y - b.y), reach = b.r + c1.r;
+        const at = { x: b.x - (x - b.x) / l * reach, y: b.y - (y - b.y) / l * reach };
+        const d = Math.hypot(at.x - c1.x, at.y - c1.y) || 1;
+        const straight = ((at.x - c1.x) * (x - b.x) + (at.y - c1.y) * (y - b.y)) / d / l;
+        const free = clear(s1.balls, c1, at, c1.r, b.n) && clear(s1.balls, b, { x, y }, b.r, b.n);
+        const rank = (d + l) / Math.max(0.05, straight) + (free ? 0 : 1e5);
+        if (!best || rank < best.rank) best = { rank, dx: (at.x - c1.x) / d, dy: (at.y - c1.y) / d };
+      }
+    }
+    await drag(canvas, { x: c1.x, y: c1.y }, { x: c1.x - best.dx * 200, y: c1.y - best.dy * 200 }, { steps: 6, ms: 120 });
     await until(() => n.swirl > 0, 4000);
   }
-  check('a ball in a pocket swirls the dots there', n.swirl > 0, n.swirl);
+  check(`a ball in a pocket swirls the dots there (shot ${shots})`, n.swirl > 0, n.swirl);
   const w0 = n.wipe;
   await tap([...document.querySelectorAll('button')].find((b) => b.textContent === '↺'));
   check('a new rack wipes the felt', n.wipe === w0 + 1);
