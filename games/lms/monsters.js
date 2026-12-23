@@ -7,9 +7,12 @@
 //   drawTreasure(g, x, y, s, t, alpha)         the amber gem it guards
 //   drawMonsterFar(g, kind, x, y, r, t)        a far-away monster: a small glowing knot
 //   MONSTER_COLOUR[kind]
+// In 3D once its model is there (ship-art.js, docs/lms/model-ships.md), until then and with ?ships=0 the dots.
 // Units are the canvas's (CSS px). No state.
 
 import { BRAND } from '../../ui/brand.js';
+import { drawBeast } from './looks.js';
+import { BEASTS } from '../../src/beasts/beasts.js';
 
 const TAU = Math.PI * 2;
 const B = BRAND.color;
@@ -167,7 +170,13 @@ function watcher(g, x, y, R, t, tx, ty) {
 
 const LOOKS = { kraken, maw, wyrm, hive, spider, watcher };
 export const MONSTER_COLOUR = { kraken: C.lilac, maw: C.coral, wyrm: C.mint, hive: C.amber, spider: C.mint, watcher: C.rose };
-export function drawMonster(g, kind, x, y, R, t, tx = x, ty = y + R * 4) { (LOOKS[kind] ?? kraken)(g, x, y, R, t, tx, ty); }
+// in 3D: half its length in R; it turns to (tx, ty)
+const BODY = { kraken: 2.5, maw: 1.35, wyrm: 2.9, hive: 2, spider: 2.6, watcher: 2.1 };
+export function drawMonster(g, kind, x, y, R, t, tx = x, ty = y + R * 4, o = {}) {
+  const size = BODY[kind] ?? 2.5, colour = o.rage ? C.bad : MONSTER_COLOUR[kind] ?? C.lilac;
+  if (R * size > 12 && drawBeast(g, kind, x, y, R * size, colour, Math.atan2(ty - y, tx - x), t * (BEASTS[kind]?.speed ?? 1), o.rage ? 0.3 : 0.2)) return;
+  (LOOKS[kind] ?? kraken)(g, x, y, R, t, tx, ty);
+}
 export const drawTreasure = treasure;
 export function drawMonsterFar(g, kind, x, y, r, t) {
   const c = hex(MONSTER_COLOUR[kind] ?? C.lilac);

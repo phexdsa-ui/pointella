@@ -2,12 +2,14 @@
 // with no 3D library.
 //   <id>.bin    the mesh, three times: near, middle, far (the same corners, fewer and fewer triangles)
 //   <id>.webp   its texture
+//   <id>-relief.webp   a beast's fine relief (its normal map: r across, g up) and its shine (b), as wide as the texture
 //
 //   PW_MODULES=<folder>/node_modules node tools/model-kit/game.mjs <out folder> <texture px> <ship id> [<ship id> ...]
 //   e.g. … game.mjs src/ships/game 1024 mothership gravity-mothership dice-mothership alien-mothership
 //        … game.mjs src/ships/game 512 flag-shift alien-shift …   under 1024 px: a flagship, with lighter meshes
 //        … game.mjs src/ships/game 256 dart alien-dart …         under 512 px: a fleet's ship, lighter still
 //        … game.mjs src/ships/game 512 station turret …         a building (src/builds/builds.js) with a finer near mesh
+//        … game.mjs src/ships/game 1024 kraken whale …         a beast (src/beasts/beasts.js), finished with --maps
 //
 // The folder needs @gltf-transform/core, /extensions, /functions, meshoptimizer and sharp (as for finish.mjs).
 //
@@ -21,6 +23,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SHIPS } from '../../src/ships/ships.js';
 import { BUILDS } from '../../src/builds/builds.js';
+import { BEASTS } from '../../src/beasts/beasts.js';
 
 const NM = process.env.PW_MODULES, [OUT, PX, ...IDS] = process.argv.slice(2), REPO = fileURLToPath(new URL('../../', import.meta.url));
 if (!NM || !(Number(PX) >= 64) || !IDS.length) { console.error('Usage: PW_MODULES=<folder>/node_modules node tools/model-kit/game.mjs <out folder> <texture px> <ship id> ...'); process.exit(2); }
@@ -34,10 +37,11 @@ const SMALL = Number(PX) < 1024;   // a flagship, never large on screen: lighter
 const SHIP_LODS = Number(PX) < 512 ? [2400, 700, 220] : SMALL ? [6000, 2400, 600] : [16000, 5000, 1200];   // triangles: near, middle, far (near, a mesh of many loose parts keeps more)
 
 const BUILD_LODS = [10000, 4000, 1000];   // a building stands still and is looked at close up: finer
+const BEAST_LODS = [20000, 6000, 1500];   // a beast bends: enough corners along its arms
 mkdirSync(OUT, { recursive: true });
 for (const id of IDS) {
-  const S = SHIPS[id] ?? BUILDS[id], tall = !SHIPS[id], LODS = tall && SMALL ? BUILD_LODS : SHIP_LODS; if (!S) throw new Error(`no ship or building ${id}`);
-  const d = await io.read(join(REPO, tall ? 'src/builds/models' : 'src/ships/models', id, S.model));
+  const S = SHIPS[id] ?? BUILDS[id] ?? BEASTS[id], tall = !SHIPS[id], beast = Object.hasOwn(BEASTS, id), LODS = beast ? BEAST_LODS : tall && SMALL ? BUILD_LODS : SHIP_LODS; if (!S) throw new Error(`no ship, building or beast ${id}`);
+  const d = await io.read(join(REPO, beast ? 'src/beasts/models' : tall ? 'src/builds/models' : 'src/ships/models', id, S.model));
   await d.transform(dequantize(), flatten());
   const parts = [];
   for (const n of d.getRoot().listNodes()) { const m = n.getMesh(); if (m) { transformMesh(m, n.getWorldMatrix()); parts.push(...m.listPrimitives()); } }
@@ -80,7 +84,13 @@ for (const id of IDS) {
   }
   for (const l of lists) for (const i of l) { buf.writeUInt16LE(map.get(i), at); at += 2; }
   writeFileSync(join(OUT, `${id}.bin`), buf);
-  const tex = parts.find((p) => p.getMaterial()?.getName() !== 'engine-glow').getMaterial().getBaseColorTexture();
+  const skin = parts.find((p) => p.getMaterial()?.getName() !== 'engine-glow').getMaterial(), tex = skin.getBaseColorTexture();
+  if (beast) {
+    const px = Number(PX), raw = async (t) => (t ? sharp(Buffer.from(t.getImage())).removeAlpha().resize(px, px).raw().toBuffer() : null), [N3, MR] = await Promise.all([raw(skin.getNormalTexture()), raw(skin.getMetallicRoughnessTexture())]);
+    if (!N3 || !MR) throw new Error(`${id} has no relief: finish it with --maps`);
+    const o = Buffer.alloc(px * px * 3); for (let i = 0; i < o.length; i += 3) { o[i] = N3[i]; o[i + 1] = N3[i + 1]; o[i + 2] = Math.max(0, 255 - MR[i + 1]) * (0.5 + 0.5 * MR[i + 2] / 255); }
+    await sharp(o, { raw: { width: px, height: px, channels: 3 } }).webp({ quality: 85 }).toFile(join(OUT, `${id}-relief.webp`));
+  }
   await sharp(Buffer.from(tex.getImage())).resize(Number(PX), Number(PX)).webp({ quality: 82 }).toFile(join(OUT, `${id}.webp`));
   console.log(id, `${full} triangles → ${lists.map((l) => l.length / 3).join(', ')} (off by ${errs.join(', ')}), ${order.length} corners, ${Math.round(buf.length / 1024)} KB + texture ${Math.round(statSync(join(OUT, `${id}.webp`)).size / 1024)} KB`);
 }
