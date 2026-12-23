@@ -255,7 +255,7 @@ try {
       L.galView.cam.z = 12; await wait(100);
       check('the galaxy draws no pictures, only dots (the phone tore them)', pics === 0, pics);
       check('…and the game\'s map is not drawn under it while it is open', frames === 0, frames);
-      L.galView.cam.z = 1; await tap($('cam-galaxy')); await wait(300);
+      L.galView.cam.z = 1; await tap($('cam-galaxy')); await until(() => frames > 3, 3000);
       check('…but it is again once the galaxy closes', frames > 3, frames);
       gcx.drawImage = orig; L.view.frame = vf; await tap($('cam-galaxy'));
     }
@@ -329,7 +329,7 @@ try {
     if (oldName == null) w.localStorage.removeItem('lms.name'); else w.localStorage.setItem('lms.name', oldName);
     if (oldPic != null) w.localStorage.setItem('lms.picture', oldPic);
     const help = $('cam-help'); help.click(); await wait(100);
-    check('? opens the guide over the running game', !$('start').hidden && !d.querySelector('#start .tab[data-tab="guide"]').hidden, '');
+    check('? opens How to play of Chill over the running game', !$('start').hidden && !d.querySelector('#start .tab[data-tab="how"]').hidden && L.guide.groups.some((x) => x.id === 'gather'), '');
     const barR = $('chatBar').getBoundingClientRect();
     $('chatBar').click(); await wait(200);
     const cr = $('chat').getBoundingClientRect();

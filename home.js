@@ -185,6 +185,7 @@ export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
   { date: '2026-12-23', title: 'Relic dealer', pic: 'thumbs/relic.jpg', text: 'A new mini-game: Ivan sells a rubber duck as the imperial bath guardian. Five customers a day, and only their faces tell how far you can go.', page: 'games/relic.html' },
+  { date: '2026-12-23', text: 'Last Man Standing: a new start screen. Chill and its galaxy come first, you pick your faction and see its fleets, and every game has its own How to play.', page: 'games/lms.html' },
   { date: '2026-12-23', title: 'A new Heavy cruiser', pic: 'thumbs/fleets.jpg', text: 'The Terran cruiser has a new model: worn dark metal, deeper panels and turrets, and a full 4K version to zoom in on.', page: 'games/ships.html?ship=heavy-cruiser&full=1' },
   { date: '2026-12-23', title: 'Brawl, a first feel', pic: 'thumbs/brawl.jpg', text: 'A fighting game with taps and swipes begins: try your hits on Bärchen, who only stands there. Tap, swipe, rest and slide.', page: 'games/brawl.html' },
   { date: '2026-12-23', title: 'A new Ivan', pic: 'thumbs/cast.jpg', text: 'Ivan has a new model with free hands: he walks, fights and wears gear like the others, and his boots glow.', page: 'games/rigged.html?who=warrior' },

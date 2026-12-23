@@ -52,6 +52,7 @@ const clock = setInterval(() => { const now = performance.now(); lobby.step((now
 
 // the server's last copy (handover) has reached the page: in sessionStorage, at least as far as tick n.
 // A slow phone can take far longer than a few ms to deliver it (the game frame shares this page's thread)
+const shownIn = (el) => el.getClientRects().length > 0;
 const gotCopy = (n) => { try { const c = JSON.parse(sessionStorage.getItem('lms.copy.game.test')); return JSON.parse(c.data).n >= n; } catch { return false; } };
 const open = async (query) => {
   const frame = document.createElement('iframe');
@@ -70,7 +71,8 @@ try {
   section('without a server');
   {
     const f = await open('');
-    check('no Online tab (a test page that names none)', getComputedStyle(f.contentDocument.querySelector('#tabs [data-tab="online"]')).display === 'none');
+    const $ = (id) => f.contentDocument.getElementById(id), gone = (id) => getComputedStyle($(id)).display === 'none';
+    check('a test page that names no server plays offline: Offline is on and stays on, Start instead of Quick match, no rooms', $('offline').getAttribute('aria-checked') === 'true' && $('offline').disabled && $('go').textContent === 'Start' && gone('lobby'));
     f.remove();
   }
 
@@ -128,7 +130,7 @@ try {
     const T = L.g.T;
     $('cam-help').click();
     await until(() => L.g.T > T + 1);
-    check('☰: the game goes on, no Online tab', L.g.T > T + 1 && !$('start').hidden && getComputedStyle(d.querySelector('#tabs [data-tab="online"]')).display === 'none' && !$('menuFoot').hidden);
+    check('?: the game goes on, nobody to list', L.g.T > T + 1 && !$('start').hidden && d.querySelector('#tabs [data-tab="who"]').hidden && !$('menuFoot').hidden);
     const was = L.g;
     $('menuLeave').click();
     check('Leave game: back to the setup of a new one', L.g !== was && !L.running && L.g.phase === 'setup' && !$('setupFoot').hidden && $('menuFoot').hidden && !d.querySelector('.tab[data-tab="setup"]').hidden);
@@ -137,22 +139,23 @@ try {
 
   section('the real page');
   {
-    // not a test page: nothing connects until the Online tab is opened, and then to the public server
+    // not a test page: the start screen connects by itself (Phex: "chill (online) becoming the main page"), to the public server
     const f = document.createElement('iframe');
+    const asked = [];
     f.src = '../games/lms.html'; document.body.append(f);
-    await until(() => f.contentDocument?.querySelectorAll('#setup .srow').length === 5, 15000);
-    const w = f.contentWindow, d = f.contentDocument, asked = [];
-    w.WebSocket = class { constructor(url) { asked.push(url); this.readyState = 0; } send() {} close() {} };
-    const tab = d.querySelector('#tabs [data-tab="online"]');
-    check('the Online tab shows, and nothing has connected yet', getComputedStyle(tab).display !== 'none' && !asked.length);
-    tab.click();
-    check('opening it connects to the public server, over wss, and says it may have to wake up', asked.length === 1 && /^wss:\/\/[\w.-]+\/lms$/.test(asked[0]) && /up to a minute/.test(d.getElementById('netSay').textContent));
+    // the made-up socket goes in before the page's own code runs: it never reaches the real server
+    await until(() => f.contentWindow?.location.href.includes('lms.html') && f.contentDocument?.readyState !== 'complete', 5000);
+    const w = f.contentWindow; w.WebSocket = class { constructor(url) { asked.push(url); this.readyState = 0; } send() {} close() {} };
+    await until(() => f.contentDocument?.querySelectorAll('#setup .srow').length === 5, 15000); const d = f.contentDocument;
+    check('it opens on Chill', d.querySelector('#modePicks .on')?.dataset.mode === 'chill' && d.body.dataset.mode === 'chill');
+    check('it connects by itself to the public server, over wss, and says so', await until(() => asked.length, 5000) && asked.length === 1 && /^wss:\/\/[\w.-]+\/lms$/.test(asked[0]) && /Connecting/.test(d.getElementById('netSay').textContent), `${asked} ${d.getElementById('netSay').textContent}`);
+    check('Play is ready before the server answers', d.getElementById('go').textContent === 'Play' && !d.getElementById('go').disabled);
     check('no DEV mark on the released game', getComputedStyle(d.getElementById('devMark')).display === 'none');
     f.remove();
     const v = await open('&dev');
     const said = [];
     v.contentWindow.WebSocket = class { constructor(url) { said.push(url); this.readyState = 0; } send() {} close() {} };
-    v.contentDocument.querySelector('#tabs [data-tab="online"]').click();
+    await until(() => said.length, 5000);
     check('?dev: marked DEV, and it plays on the dev server', v.contentDocument.getElementById('devMark').getClientRects().length > 0 && /^wss:\/\/[\w-]+-dev\.[\w.]+\/lms$/.test(said[0]));
     v.remove();
   }
@@ -162,10 +165,7 @@ try {
   const $ = (id) => d.getElementById(id);
   const server = () => lobby.matches.find((m) => m.people() && !m.g.over)?.g;
   const shown = (id) => getComputedStyle($(id)).display !== 'none' && $(id).getClientRects().length > 0;
-  d.querySelector('#tabs [data-tab="online"]').click();
-  check('the Online tab opens the lobby: no Start, no match yet', shown('lobby') && !shown('room') && !shown('setupFoot') && await until(() => $('netSay').textContent === '') && shown('netNone'));
-  // Phex's chill mode: the Chill world button shows exactly when the server offers the world (net.chill)
-  check('Chill world: shown when the server offers it, hidden when it does not', $('netChill').hidden === (typeof L.conn?.chill !== 'function'));
+  check('Battle\'s tab has its rooms and open matches: none yet', await until(() => L.lobby) && shown('lobby') && !shown('room') && $('go').textContent === 'Quick match' && $('netSay').textContent === '' && shown('netNone'));
   // somebody else, with no page: hears the server and can talk to it
   const other = () => { const o = { got: [] }; const c = lobby.connect((text) => { const m = JSON.parse(text); if (m.t === 'start') o.pid = m.pid; if (m.t === 'room') o.room = m; if (m.t === 'chat') o.chat = m; }); o.say = (m) => c.message(JSON.stringify(m)); o.close = () => c.close(); o.say({ t: 'hello', v: VERSION }); return o; };
   const bob = other();
@@ -179,7 +179,7 @@ try {
   check('both people are shown, the host with the host icon', [...$('roomTeams').querySelectorAll('span')].some((e) => /^bBobb/.test(e.textContent) && e.querySelector('[data-ic="host"]')) && /Ann \(you\)/.test($('roomTeams').textContent));
   $('roomLeave').click();
   await until(() => !L.net);
-  check('Leave goes back to the lobby and a game of your own', !L.net && shown('lobby') && !shown('setupFoot') && L.ME === 0 && L.g.players.length !== 16 && lobby.matches[0].people() === 1 && !/gone/.test($('netSay').textContent));
+  check('Leave goes back to the lobby and a game of your own', !L.net && shown('lobby') && $('go').textContent === 'Quick match' && L.ME === 0 && L.g.players.length !== 16 && lobby.matches[0].people() === 1 && !/gone/.test($('netSay').textContent));
   bob.close();
   await until(() => shown('netNone'));
   $('netCode').value = 'zz'; $('netJoin').click();
@@ -188,11 +188,11 @@ try {
   check('a wrong code says so', await until(() => /no room with that code/.test($('netSay').textContent)));
 
   section('a room for friends');
-  // the online picks match the Setup's, one row, without 2 and 100 (Phex: "get rid of the slider and the 2";
+  // the online sizes, one row, without 2 and 100 (Phex: "get rid of the slider and the 2";
   // 100 a team is more motherships than the server takes)
-  check('Players a team online: 4 10 25 50, in one row', [...$('netSizes').children].map((b) => b.dataset.n).join(' ') === '4 10 25 50'
-    && new Set([...$('netSizes').children].map((b) => Math.round(b.getBoundingClientRect().top))).size === 1);
-  $('netSizes').querySelector('[data-n="4"]').click();
+  check('Players a team online: 4 10 25 50, in one row', [...$('teamPresets').children].filter((b) => !b.hidden).map((b) => b.dataset.n).join(' ') === '4 10 25 50'
+    && new Set([...$('teamPresets').children].filter((b) => !b.hidden).map((b) => Math.round(b.getBoundingClientRect().top))).size === 1);
+  $('teamPresets').querySelector('[data-n="4"]').click();
   $('netMake').click();
   await until(() => L.net, 5000);
   const code = await until(() => /^[A-Z]{4}$/.test($('roomName').textContent) && $('roomName').textContent);
@@ -209,8 +209,8 @@ try {
   carl.say({ t: 'go' });
   await wait(300);
   check('only the host can start it', server().phase === 'setup');
-  d.querySelector('#tabs [data-tab="setup"]').click();
-  check('Setup is for the fleets only now: no team size, no Battle / Chill', !shown('teamRow') && !shown('modePicks') && shown('go') && d.querySelectorAll('#setup .srow').length === 5);
+  d.querySelector('#modePicks [data-mode="battle"]').click();
+  check('in a room its game\'s tab is for your faction and fleets: no size, no other games', !shown('teamPresets') && !shown('lobby') && [...$('modePicks').children].filter((b) => !b.hidden).map((b) => b.dataset.mode).join() === 'battle' && shown('factions') && shown('go') && d.querySelectorAll('#setup .srow').length === 5);
   check('the page is the same game as the server', JSON.stringify(L.g.rocks.map((r) => Math.round(r.x))) === JSON.stringify(server().rocks.map((r) => Math.round(r.x))));
 
   const before = server().P(L.ME).fleets[0].type;
@@ -318,9 +318,9 @@ try {
   section('the menu while the game goes on');
   const n0 = L.net.rep.n;
   $('cam-help').click();
-  check('? opens the menu on who is in; no Setup, no Start', shown('room') && shown('menuBack') && !shown('go') && getComputedStyle(d.querySelector('#tabs [data-tab="setup"]')).display === 'none' && await until(() => /Carl/.test($('roomTeams').textContent)));
-  d.querySelector('#tabs [data-tab="help"]').click();
-  check('the other tabs work', shown('menuBack') && !d.querySelector('.tab[data-tab="help"]').hidden);
+  check('? opens the menu on who is in; no games, no Start', shown('room') && shown('menuBack') && !shown('go') && [...$('modePicks').children].every((b) => b.hidden) && await until(() => /Carl/.test($('roomTeams').textContent)));
+  d.querySelector('#tabs [data-tab="how"]').click();
+  check('How to play works too, with this game\'s chapters', shown('menuBack') && !d.querySelector('.tab[data-tab="how"]').hidden && L.guide.groups.some((x) => x.id === 'skills'));
   await until(() => L.net.rep.n > n0 + 20);
   check('the game goes on behind it', L.net.rep.n > n0 + 20 && L.running);
   $('menuBack').click();
@@ -396,30 +396,33 @@ try {
   section('the chill world is the galaxy now (Phex, card: "Galaxy on for chill")');
   {
     lobby = createLobby({ seed: () => 5, ...COPIES });
-    let fr = await open('&server=ws://game.test/lms'), P = fr.contentWindow.__lms, $f = (id) => fr.contentDocument.getElementById(id);
-    fr.contentDocument.querySelector('#tabs [data-tab="online"]').click();
-    await until(() => P.conn && $f('netSay').textContent === '');
-    check('the Online tab shows Chill world', await until(() => !$f('netChill').hidden));
-    await tap($f('netChill'), { win: fr.contentWindow });
-    const went = await until(() => { try { return /galaxy/.test(fr.contentWindow.location.search); } catch { return false; } }, 5000);
-    const u = new URL(fr.contentWindow.location.href);
-    check('a tap on Chill world opens the galaxy: the same page with ?galaxy, the server kept', went && u.searchParams.has('galaxy') && u.searchParams.get('server') === 'ws://game.test/lms' && u.searchParams.has('test'), u.search);
-    fr.remove();
-    fr = await open('&setup&server=ws://game.test/lms');
-    await until(() => fr.contentDocument.querySelectorAll('#modePicks .pt-chip').length === 2);
-    await tap(fr.contentDocument.querySelector('#modePicks [data-mode=chill]'), { win: fr.contentWindow });
-    const went2 = await until(() => { try { return /galaxy/.test(fr.contentWindow.location.search); } catch { return false; } }, 5000);
-    check('…and so does Chill on the start screen, with a server', went2);
+    localStorage.removeItem('lms.token.game.test');
+    const fr = await open('&setup&server=ws://game.test/lms'), P = fr.contentWindow.__lms, $f = (id) => fr.contentDocument.getElementById(id), url = fr.contentWindow.location.href, win = fr.contentWindow;
+    await tap(fr.contentDocument.querySelector('#modePicks [data-mode=chill]'), { win });
+    check('Chill\'s tab: the button says Play, no rooms, no sizes', await until(() => P.lobby && $f('go').textContent === 'Play') && $f('lobby').getClientRects().length === 0 && $f('matchBox').getClientRects().length === 0);
+    await tap(fr.contentDocument.querySelector('.fac[data-team="2"][data-fleet="regal"]'), { win });
+    await tap($f('go'), { win });
+    const seat = () => lobby.matches.find((m) => m.sys === P.net?.sys && !m.done)?.g.P(P.ME);
+    check('a tap on Play: in the galaxy, without loading the page again', await until(() => P.net?.sys != null && P.running, 8000) && fr.contentWindow.location.href === url && fr.contentWindow.__lms === P);
+    check('…on the server too with the faction picked: Amber, at Amber\'s home, in Regal ships', seat()?.team === 2 && P.g.P(P.ME).team === 2 && P.net.sys === P.net.gal.homes[2] && P.view.fleetOf(P.ME) === 'regal', `${seat()?.team} ${P.net?.sys} ${P.view.fleetOf(P.ME)}`);
+    const sysWas = P.net.sys;
+    $f('cam-help').click(); $f('menuLeave').click();
+    check('Leave: back on Chill\'s tab', await until(() => !P.net && P.lobby, 5000) && shownIn($f('factions')) && P.g.mode === 'chill' && $f('go').textContent === 'Play', $f('go').textContent);
+    await tap(fr.contentDocument.querySelector('.fac[data-team="1"][data-fleet="thorn"]'), { win });
+    check('another colour\'s faction: the button says it is a move, and what stays behind', $f('go').textContent === 'Move to Rose' && shownIn($f('facMove')) && /buildings stay with Amber/.test($f('facMove').textContent), `${$f('go').textContent} ${$f('facMove').textContent}`);
+    await tap($f('go'), { win });
+    check('…and it moves you: Rose, at Rose\'s home', await until(() => P.net?.sys != null && P.running && P.g.P(P.ME).team === 1, 8000) && P.net.sys === P.net.gal.homes[1] && P.net.sys !== sysWas && seat()?.team === 1, `${P.g.P(P.ME).team} ${P.net?.sys}`);
+    check('no errors in that page', !(fr.contentWindow.caught ?? []).length, (fr.contentWindow.caught ?? []).join());
     fr.remove();
   }
 
   section('a restart, and the page loaded again in between');
   {
     lobby = createLobby({ seed: () => 5, ...COPIES });
-    const start = async () => { const fr = await open('&server=ws://game.test/lms'); fr.contentDocument.querySelector('#tabs [data-tab="online"]').click(); return [fr, fr.contentWindow.__lms, (id) => fr.contentDocument.getElementById(id)]; };
+    const start = async () => { const fr = await open('&server=ws://game.test/lms'); return [fr, fr.contentWindow.__lms, (id) => fr.contentDocument.getElementById(id)]; };
     let [fr, P, $f] = await start();
     // a phone is slow here: the page loads, connects and starts in seconds, not in the default 3
-    await until(() => $f('netSay').textContent === '', 15000);
+    await until(() => P.net || P.lobby, 15000);
     // Start can only be pressed once the room says you are its host: a tap before that does nothing
     $f('netMake').click(); await until(() => P.net && !$f('go').disabled, 15000);
     $f('go').click();

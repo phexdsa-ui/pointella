@@ -10,12 +10,12 @@ started from `games/lms/ui.js`.
 
 ## When it plays
 
-- The first Chill game on a device: Start with Chill picked, the chill link (`?chill`, `?galaxy`), or a
-  chill world of your own with no server. `localStorage` `lms.opening` keeps that it was seen (or skipped).
+- The first Chill game on a device: Play on the Chill tab, online or offline, or the chill link (`?chill`,
+  `?galaxy`). `localStorage` `lms.opening` keeps that it was seen (or skipped).
 - From a tap: Start (and Replay) go full screen and the scene plays at once. On the chill link no tap came
   before it, so it waits behind a **Tap to begin** card (title, Chill, a primary pill): a tap anywhere but
   Skip goes full screen, wakes the sound and begins (Phex: "has to enter full screen mode first").
-- Again from the guide: **Replay the opening**, under the guide in the menu, only in Chill.
+- Again from **?** in the game: **Replay the opening**, under How to play, only in Chill.
 - **Skip** (bottom right) ends it at any moment. A tap anywhere else does nothing: the scene takes every
   touch, so nobody gives a fleet an order or skips by accident.
 - A slow phone (under 30 frames a second in its first 2 s) jumps to the last beat.

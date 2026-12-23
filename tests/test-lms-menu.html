@@ -9,7 +9,7 @@
     at phone sizes upright and on its side, and a tablet, a tap on every tab leaves the panel, the title
     and the tab row where they were (same box to the pixel), the panel stays on screen, the open tab keeps
     one width; the panel is the screen less a small edge (upright up to 600px wide, on its side up to
-    1100px); the same over a running game (? opens the menu on the guide).
+    1100px); the same over a running game (? opens the menu on How to play).
   How it looks on Phex's phone (the browser's bars) is for Phex to see.
 -->
 <style>
@@ -49,11 +49,11 @@ const same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 1);
 // taps every tab that is there and says whether panel, title and tab row stayed put
 async function walk(d, label, w, h) {
   const panel = d.querySelector('#start .pt-panel'), title = d.querySelector('#start h1'), row = d.getElementById('tabs');
-  const tabs = [...d.querySelectorAll('#tabs [data-tab]')].filter((b) => !b.hidden);
+  const tabs = [...d.querySelectorAll('#tabs .pt-tab')].filter((b) => !b.hidden);
   const seen = [];
   for (const b of [...tabs, tabs[0]]) {
     await tap(b); await wait(120);
-    seen.push({ id: b.dataset.tab, panel: box(panel), title: box(title), row: box(row), on: box(b) });
+    seen.push({ id: b.dataset.mode ?? b.dataset.tab, panel: box(panel), title: box(title), row: box(row), on: box(b) });
   }
   const first = seen[0];
   const moved = seen.filter((s) => !same(s.panel, first.panel)).map((s) => `${s.id} ${s.panel}`);

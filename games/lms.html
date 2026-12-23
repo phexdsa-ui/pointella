@@ -40,13 +40,11 @@
   #verMark { font-size: 12px; color: var(--ink-muted); }
   #verMark.preview { color: var(--mood-amber); }
   #start h1 { margin: 0; font-size: 26px; }
-  /* menu tabs: an icon and a short word (Phex: "serious tab design", "icons in texts, tabs") */
-  /* the row keeps one width, the open tab one width too: only the dots on top move */
-  #tabs { flex-wrap: nowrap; width: min(100%, 400px); flex: none; }
-  #tabs .pt-tab { padding: 0 clamp(5px, 2vw, 10px); font-size: clamp(10px, 3vw, 12px); min-width: 0; }
-  #tabs .pt-tab.on { flex: 0 0 8em; }
-  #tabs .pt-tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  @media (max-width: 440px) { #tabs .pt-tab:not(.on) span { display: none; } }
+  /* menu tabs: an icon over its word (Phex: "serious tab design", "icons in texts, tabs"); the row keeps one width */
+  #tabs { width: min(100%, 460px); flex: none; }
+  #modePicks { display: contents; }
+  #tabs .pt-tab { cursor: pointer; }
+  #tabs .pt-tab.cur:not(.on) { color: var(--dot-soft); }   /* the game the other tabs tell about */
   /* Phex: "those scrollbars have to go": the tabs still scroll up and down by touch or wheel, but show no bar, and never sideways */
   #start .tab { overflow: hidden auto; margin-top: 8px; min-height: 0; flex: 1 1 auto; scrollbar-width: none; }
   #start .tab::-webkit-scrollbar, .screen .pt-panel::-webkit-scrollbar { display: none; }
@@ -60,7 +58,16 @@
   #start .foot { flex: none; padding-top: 8px; }
   #start .foot[hidden] { display: none; }
   /* the Music switch (docs/music.md) stands beside Start and beside Back to the game */
-  #setupFoot { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
+  #setupFoot { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 8px; align-items: center; }
+  #netSay { grid-column: 1 / -1; margin: 0 !important; text-align: center !important; }
+  #netSay:empty { display: none; }
+  #offline { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 60px; height: 48px; padding: 0; border: 0; background: none; color: var(--ink-muted); font: 500 11px/1 var(--font-text); cursor: pointer; }
+  #offline[aria-checked="true"] { color: var(--ink); }
+  @media (orientation: landscape) and (min-width: 600px) {   /* on its side: the line beside Play, one row */
+    #setupFoot { grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1.2fr); }
+    #netSay { grid-column: auto; order: 1; text-align: left !important; } #netSay:empty { display: block; } #go { order: 2; }
+  }
+  #offline[disabled] { opacity: .55; cursor: default; }
   #go, #menuBack { justify-content: center; text-align: center; }
   #menuBack { white-space: nowrap; }
   @media (max-width: 480px) { #menuBack { padding: 0 6px; font-size: clamp(11px, 3.5vw, 16px); } #menuLeave { padding: 0 12px; font-size: 14px; } }
@@ -68,20 +75,29 @@
   .foot .musicBtn canvas { width: 26px; height: 26px; }
   .foot .musicBtn:not(.on) canvas { opacity: .45; }
   #go { width: 100%; }
-  @media (orientation: portrait) { #hero { height: 120px; } }
-  /* the Guide: every object big, grouped; ‹ › or a swipe, the dots swarm from one to the next */
-  #guideChips { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; margin-bottom: 6px; }
-  #guideChips .pt-chip { height: 26px; padding: 0 10px; font-size: 12px; color: var(--ink-muted); cursor: pointer; }
-  #guideChips .pt-chip.on { color: var(--ink); border-color: var(--dot); }
-  #guideBox { display: grid; gap: 6px; }
-  #guideStage { width: 100%; height: 200px; border-radius: 18px; background: var(--night-900); display: block; touch-action: pan-y; border: 1px solid var(--rim); }
-  #guideNav { display: flex; align-items: center; justify-content: center; gap: 12px; }
-  #guideNav .pt-disc { width: 36px; height: 36px; font-size: 20px; }
-  #guideCount { font: 400 12px/1 var(--font-display); color: var(--ink-muted); min-width: 44px; }
-  #guideName { font: 400 17px/1.2 var(--font-display); margin: 4px 0 2px; color: var(--ink); }
+  /* how to play: the chapters as keys; an open one with its picture, name and steps; ‹ › or a swipe for the next page */
+  #guideChips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #guideChips .pt-key { justify-content: flex-start; min-width: 0; height: 48px; padding: 0 10px; gap: 8px; text-align: left; line-height: 1.15; }
+  #guideBox { display: grid; gap: 8px; }
+  #guideStage { width: 100%; height: clamp(150px, 30vh, 260px); border-radius: 18px; background: var(--night-900); display: block; touch-action: pan-y; border: 1px solid var(--rim); box-sizing: border-box; }
+  #guideNav { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  #guideAll { margin-right: auto; }
+  #guideNext { margin-right: auto; }
+  #guideCount { font: 400 13px/1 var(--font-display); color: var(--ink-muted); min-width: 54px; text-align: center; }
+  #guideName { font: 400 18px/1.2 var(--font-display); margin: 2px 0; color: var(--ink); text-align: left; }
+  #guideAbout { user-select: text; -webkit-user-select: text; }
+  #guideSteps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; text-align: left; font-size: 14px; line-height: 1.35; }
+  #guideSteps li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; }
+  #guideSteps li > .ti { width: 26px; height: 26px; margin: 0; }
+  #opReplay[hidden] { display: none; }
+  @media (orientation: portrait), (max-width: 599px) { #how[data-open] #guideChips, #how:not([data-open]) #guideBox { display: none; } }
   @media (orientation: landscape) and (min-width: 600px) {
-    #guideBox { grid-template-columns: 1.1fr 1fr; align-items: center; }
-    #guideStage { height: min(240px, 52vh); }
+    #how { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 14px; align-items: start; }
+    #guideChips { grid-template-columns: 1fr; } #guideChips .pt-key { height: 42px; }
+    #guideBox { position: sticky; top: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px 14px; align-items: start; }
+    #guideText { grid-column: 2; grid-row: 1 / span 2; } #guideNav { grid-column: 1; }
+    #guideAll { display: none; } #guidePrev { margin-left: auto; }
+    #guideStage { height: clamp(110px, 36vh, 280px); }
   }
   @media (orientation: landscape) and (min-width: 600px) {
     #start .pt-panel { width: min(100vw - 16px - var(--in-l) - var(--in-r), 1100px); }
@@ -91,17 +107,38 @@
   }
   .screen h1 { margin: 4px 0 8px; font: 400 30px/1.05 var(--font-display); }
   .screen p { text-align: left; font-size: 14px !important; margin: 6px 0 !important; }
-  .screen .types { display: grid; gap: 6px; margin: 10px 0; text-align: left; }
-  .screen .types .pt-row { padding: 8px 12px; }
   .screen .rank { display: grid; gap: 6px; margin: 12px 0; }
-  /* the setup: a row a fleet, tap a pill for the next type / flagship */
-  #setup { display: grid; gap: 6px; margin: 10px 0 6px; }
-  #setup .srow { display: grid; grid-template-columns: 22px 64px 1fr 1fr; gap: 6px; align-items: center; padding: 4px; border-radius: 16px; border: 1px solid transparent; }
-  #setup .srow.on { border-color: var(--dot); background: rgba(64, 140, 255, .08); }
-  #setup .tile { width: 64px; height: 46px; border-radius: 10px; background: var(--night-900); display: block; }
-  #hero { box-sizing: border-box; width: 100%; height: 150px; border-radius: 18px; background: var(--night-900); display: block; border: 1px solid var(--dot); box-shadow: var(--glow-dot); }
-  #shipPicks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 10px; }
-  body[data-ships="0"] :is(#shipRow, #shipPicks, .hg-ships) { display: none !important; } /* no 3D ships on this phone: nothing to tell them apart */
+  /* your faction: its mothership with the five fleets round it, its name on the picture, then all twelve by colour */
+  #stage { position: relative; }
+  #hero { box-sizing: border-box; width: 100%; height: clamp(150px, 27vh, 250px); border-radius: 18px; background: var(--night-900); display: block; border: 1px solid var(--rim); }
+  #facText { position: absolute; left: 14px; right: 14px; bottom: 10px; display: grid; gap: 2px; text-align: left; pointer-events: none; text-shadow: 0 0 6px var(--night-900), 0 0 2px var(--night-900); }
+  #facName { font: 400 20px/1.1 var(--font-display); color: var(--team); }
+  #facAbout { font-size: 13px; line-height: 1.25; color: var(--ink); }
+  #factions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-top: 8px; }
+  #factions .isle { min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  #factions .isle[hidden] { display: none; }
+  #factions .isle > b { grid-column: 1 / -1; display: flex; justify-content: space-between; font: 500 12px/1.2 var(--font-text); color: var(--team); }
+  #factions .isle > b i { font-style: normal; color: var(--ink-muted); }
+  #factions .fac { min-width: 0; min-height: 40px; padding: 0 0 5px; border-radius: 12px; border: 1.5px solid var(--rim); background: var(--night-900); color: var(--ink-muted); font: 500 12px/1 var(--font-text); cursor: pointer; overflow: hidden; }
+  #factions .fac img { display: block; width: 100%; aspect-ratio: 16 / 11; object-fit: cover; margin-bottom: 3px; pointer-events: none; }
+  #factions .fac.on { border-color: var(--team); color: var(--ink); box-shadow: 0 0 10px color-mix(in srgb, var(--team) 45%, transparent); }
+  body[data-ships="0"] #factions .fac img, body[data-ships="0"] .hg-ships { display: none !important; } /* no 3D ships on this phone: dots fly instead */
+  @media (orientation: landscape) and (max-height: 520px) {   /* a phone on its side: all twelve fit under the stage */
+    #hero { height: 24vh; } #facText { bottom: 7px; } #facName { font-size: 16px; } #facAbout { font-size: 12px; }
+    #factions { gap: 4px 10px; margin-top: 6px; } #factions .fac img { aspect-ratio: auto; height: 32px; object-fit: contain; }
+    #setup { margin-top: 0; }
+  }
+  #facMove { text-align: left; }
+  #facMove[hidden] { display: none; }
+  /* your five fleets, a card each: its ships alive, its type, its flagship */
+  #setup { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin: 8px 0 4px; }
+  #setup .srow { position: relative; min-width: 0; display: grid; border-radius: 14px; border: 1.5px solid var(--rim); background: var(--night-900); overflow: hidden; }
+  #setup .srow.on { border-color: var(--dot); box-shadow: var(--glow-dot); }
+  #setup .tile { width: 100%; height: 58px; display: block; }
+  #setup .no { position: absolute; left: 5px; top: 5px; font: 400 11px/1 var(--font-display); color: var(--ink-muted); pointer-events: none; }
+  #setup .srow.on .no { color: var(--ink); }
+  #setup .srow button { min-width: 0; height: 42px; padding: 0 2px; border: 0; border-top: 1px solid var(--rim); background: var(--night-800); color: var(--ink); font: 500 11px/1 var(--font-text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
+  #setup .srow button .ti { width: 18px; height: 18px; margin: 0; }
   #pick .pt-panel { width: min(94vw, 440px); }
   #pickGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
   #pickGrid .pick { display: flex; flex-direction: column; gap: 2px; padding: 0 0 8px; border-radius: 18px; border: 1px solid var(--rim); background: var(--night-800);
@@ -110,52 +147,35 @@
   #pickGrid canvas { width: 100%; height: 96px; display: block; background: var(--night-900); }
   #pickGrid b { padding: 4px 10px 0; font-size: 14px; }
   #pickGrid span { padding: 0 10px; font-size: 11px; line-height: 1.3; color: var(--ink-muted); }
-  #setup .no { width: 22px; height: 22px; border-radius: 50%; background: var(--night-800); border: 1px solid var(--rim-strong);
-    font: 600 11px/20px var(--font-text); color: var(--ink-muted); text-align: center; }
-  #setup .pt-chip { height: 34px; justify-content: center; font-size: 13px; cursor: pointer; font-family: var(--font-text); color: var(--ink); }
-  #setup .srow.on .no { border-color: var(--dot); color: var(--ink); box-shadow: var(--glow-dot); }
-  #shipRow, #teamRow { margin-top: 8px; text-align: left; font-size: 14px; }
-  /* Phex: "get rid of the slider and the 2 / see that the buttons fit in one row / same for the tabs above" */
-  #netChill { width: 100%; margin-top: 8px; }
-  #netChill[hidden] { display: none; }
-  #netChillN { margin-left: 8px; font: 500 12px/1 var(--font-text); color: var(--ink-muted); }
-  #modePicks[hidden] { display: none; }
-  #modePicks { display: flex; gap: 6px; justify-content: center; margin: 0 0 8px; }
-  #modePicks .pt-chip { flex: 1 1 0; max-width: 140px; height: 32px; justify-content: center; color: var(--dot-soft); font: 400 14px/1 var(--font-display); cursor: pointer; }
-  #modePicks .pt-chip.on { color: var(--dot); border-color: var(--dot); box-shadow: var(--glow-dot); }
+  #matchBox { margin-top: 8px; }
+  #teamLine { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  #riftNew { height: 40px; }
   /* chill (Phex: "no points"): no score, no clock, no fight skills, no help asks */
   body:not([data-mode=chill]) #found, body:not([data-mode=chill]) #gauges [data-res], body:not([data-mode=chill]) #sk-build, body:not([data-mode=chill]) #cam-built, body:not([data-mode=chill]) #bring,
   [data-mode=chill] #clock, [data-mode=chill] #teams, [data-mode=chill] #sk-shield, [data-mode=chill] #sk-breaker,
   [data-mode=chill] #sk-double, [data-mode=chill] #sk-help, [data-mode=chill] #cam-target, [data-mode=chill] #asks { display: none !important; }
-  /* Phex: "chill mode has no player limit. one mode for all": no size to pick */
-  [data-mode=chill] #teamRow, [data-mode=chill] #teamPresets { display: none !important; }
-  /* Rift Breach: no 2x points; its own map key */
-  [data-mode=rift] #sk-double, body:not([data-mode=rift]) #riftNew { display: none !important; }
-  #riftNew { display: flex; margin: 0 auto 8px; height: 30px; font: 400 13px/1 var(--font-display); color: var(--dot-soft); cursor: pointer; }
+  /* Phex: "chill mode has no player limit. one mode for all": no size to pick, no rooms */
+  [data-mode=chill] #matchBox, [data-mode=chill] #lobby { display: none !important; }
+  /* Rift Breach: no 2x points; its own map key, for a game of your own */
+  [data-mode=rift] #sk-double, body:not([data-mode=rift]) #riftNew, body:not([data-offline]) #riftNew, [data-offline] #lobby { display: none !important; }
   #teamPresets { display: flex; flex-wrap: nowrap; justify-content: center; gap: 5px; margin: 6px 0 0; }
-  #teamPresets .pt-chip { flex: 1 1 auto; min-width: 0; max-width: 96px; height: 30px; padding: 0 6px; gap: 5px; justify-content: center; color: var(--dot-soft); font: 400 13px/1 var(--font-display); cursor: pointer; }
+  #teamPresets .pt-chip { flex: 1 1 auto; min-width: 0; max-width: 96px; height: 40px; padding: 0 6px; gap: 5px; justify-content: center; color: var(--dot-soft); font: 400 13px/1 var(--font-display); cursor: pointer; }
   #teamPresets .pt-chip.on { color: var(--dot); box-shadow: var(--glow-dot); }
   #teamPresets .blips { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 4px); gap: 2px; }
   #teamPresets .blips i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
   #teamAbout { font-size: 12px !important; color: var(--ink-muted); text-align: center !important; margin: 2px 0 6px !important; }
-  #teamRow[hidden], #teamPresets[hidden], #tabs [hidden], #lobby[hidden], #room[hidden] { display: none; }
+  #matchBox[hidden], #tabs [hidden], #lobby[hidden], #room[hidden] { display: none; }
   .netRow { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; margin: 0 0 8px; text-align: left; font-size: 14px; }
   .netRow.two { grid-template-columns: 1fr 84px auto; margin-top: 8px; }
-  .netRow input { min-width: 0; height: 38px; padding: 0 14px; border-radius: var(--radius-round); border: 1px solid var(--rim-strong); background: var(--night-800);
+  #lobby .netRow .pt-btn { justify-content: center; white-space: nowrap; padding: 0 12px; }   /* a 320 px phone: the row fits with room to spare */
+  .netRow input { min-width: 0; height: 40px; padding: 0 14px; border-radius: var(--radius-round); border: 1px solid var(--rim-strong); background: var(--night-800);
     color: var(--ink); font: 500 15px/1 var(--font-text); user-select: text; -webkit-user-select: text; touch-action: auto; box-sizing: border-box; }
   .netRow input:focus { outline: none; border-color: var(--dot); box-shadow: var(--glow-dot); }
   #netCode { text-transform: uppercase; text-align: center; padding: 0 6px; font: 400 16px/1 var(--font-display); }
-  #netSizes { display: flex; flex-wrap: nowrap; gap: 5px; min-width: 0; }
-  #netSizes .pt-chip { flex: 1 1 auto; min-width: 0; justify-content: center; height: 28px; padding: 0 8px; color: var(--ink-muted); font: 400 13px/1 var(--font-display); cursor: pointer; }
-  #netSizes .pt-chip.on, #netModes .pt-chip.on { color: var(--ink); border-color: var(--dot); box-shadow: var(--glow-dot); }
-  #netModes { display: flex; flex-wrap: nowrap; gap: 5px; min-width: 0; }
-  #netModes .pt-chip { flex: 1 1 auto; min-width: 0; justify-content: center; height: 28px; padding: 0 8px; color: var(--ink-muted); font: 400 13px/1 var(--font-display); cursor: pointer; }
-  #netQuick { width: 100%; }
   #netList { display: grid; gap: 6px; }
   #netList .pt-row { width: 100%; padding: 8px 12px; text-align: left; color: var(--ink); cursor: pointer; }
   #roomHead { display: flex; align-items: center; justify-content: space-between; }
   #roomName { font: 400 28px/1.1 var(--font-display); color: var(--dot-soft); letter-spacing: .08em; user-select: text; -webkit-user-select: text; }
-  #roomLeave { height: 30px; padding: 0 14px; color: var(--ink); cursor: pointer; }
   #roomTeams { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
   @media (max-width: 560px) { #roomTeams { grid-template-columns: 1fr 1fr; } }
   #roomTeams .team { display: flex; flex-direction: column; gap: 3px; min-width: 0; min-height: 74px; padding: 8px 10px; border-radius: 16px; border: 1px solid var(--rim);
@@ -171,7 +191,7 @@
   #menuFoot[hidden] { display: none; }
   /* the menu (? on the avatar) over a running game: you still see it behind */
   #start.over { background: rgba(5, 7, 15, .45); }
-  #setupAbout { font-size: 12px !important; color: var(--ink-muted); min-height: 3.6em; }
+  #setupAbout { font-size: 12px !important; line-height: 1.35; color: var(--ink-muted); min-height: 4.1em; }
   /* testers (docs/lms/testers.md) */
   #tsNote { width: 100%; box-sizing: border-box; resize: vertical; margin: 8px 0; padding: 8px 12px; border-radius: 16px; border: 1px solid var(--rim);
     background: var(--night-800); color: var(--ink); font: 400 14px/1.3 var(--font-text); }
@@ -250,82 +270,59 @@
   <div class="pt-panel">
     <div class="head">
       <h1 class="pt-grad">LAST MAN STANDING</h1><span class="pt-chip" id="devMark" hidden title="The newest version, for trying out. Not the one players get.">DEV</span><span id="verMark" title="The version of the game (a preview shows its build)"></span>
-      <nav id="tabs" class="pt-tabs" role="tablist">
-        <button class="pt-tab on" role="tab" data-tab="setup" data-ic="setup" aria-selected="true" title="Setup"><span>Setup</span></button>
-        <button class="pt-tab" role="tab" data-tab="online" data-ic="online" aria-selected="false" title="Online" hidden><span>Online</span></button>
-        <button class="pt-tab" role="tab" data-tab="play" data-ic="play" aria-selected="false" title="How to play"><span>Play</span></button>
-        <button class="pt-tab" role="tab" data-tab="help" data-ic="helpq" aria-selected="false" title="Help"><span>Help</span></button>
-        <button class="pt-tab" role="tab" data-tab="guide" data-ic="guide" aria-selected="false" title="Guide"><span>Guide</span></button>
+      <!-- the games first (docs/lms/start-screen.md; Phex: "chill (online) becoming the main page", "other tabs for the
+           other matches"), then how the picked one is played; over a running game only the ones after the games -->
+      <nav id="tabs" class="pt-tabs stack" role="tablist">
+        <span id="modePicks"><button class="pt-tab" role="tab" data-mode="chill" data-ic="galaxy" title="Chill: one galaxy for everybody. Gather, build, hunt monsters, no points"><span>Chill</span></button><button class="pt-tab" role="tab" data-mode="battle" data-ic="attack" title="Battle: four teams, a clock and points"><span>Battle</span></button><button class="pt-tab" role="tab" data-mode="rift" data-ic="rift" title="Rift Breach: two teams, left against right, take the other HQ"><span>Breach</span></button></span>
+        <button class="pt-tab" role="tab" data-tab="who" data-ic="team" aria-selected="false" title="Who is in" hidden><span>Who's in</span></button>
+        <button class="pt-tab" role="tab" data-tab="how" data-ic="guide" aria-selected="false" title="How to play this game"><span>How to play</span></button>
         <button class="pt-tab" role="tab" data-tab="tester" data-ic="tester" aria-selected="false" title="Tester: report a bug, game speed" hidden><span>Tester</span></button>
       </nav>
     </div>
     <section class="tab on" data-tab="setup" role="tabpanel">
       <div class="cols">
         <div class="col">
-          <div id="modePicks" role="radiogroup" aria-label="Game"><button class="pt-chip" role="radio" data-mode="battle" title="Four teams, a clock and points">Battle</button><button class="pt-chip" role="radio" data-mode="chill" title="Just be there: no points, really hard monsters and their treasures">Chill</button><button class="pt-chip" role="radio" data-mode="rift" title="Two teams, left against right: take the rift anchors, cross the rift, take the other HQ"><i class="ti" data-ic="rift"></i>Breach</button></div>
-          <div id="teamRow"><b>Players a team</b></div>
-          <div id="teamPresets" role="radiogroup" aria-label="Players a team"></div>
-          <p id="teamAbout"></p>
-          <button class="pt-chip" id="riftNew" title="Draw another map">New map</button>
-          <div id="shipRow"><b>Your ships</b></div>
-          <div id="shipPicks" role="radiogroup" aria-label="Your ships"></div>
-          <div id="setup"></div>
-          <p class="small">Tap a type for the next one, a flagship to pick from all five: it is the fleet's weapon modifier.</p>
+          <div id="stage"><canvas id="hero"></canvas><div id="facText"><b id="facName"></b><span id="facAbout"></span></div></div>
+          <div id="factions" role="radiogroup" aria-label="Your faction"></div>
+          <p class="small" id="facMove" hidden></p>
         </div>
         <div class="col">
-          <canvas id="hero"></canvas>
+          <div id="matchBox">
+            <div id="teamPresets" role="radiogroup" aria-label="Players a team"></div>
+            <div id="teamLine"><p id="teamAbout"></p><button class="pt-key" id="riftNew" title="Draw another map" data-ic="map"><span>New map</span></button></div>
+          </div>
+          <div id="setup" aria-label="Your five fleets"></div>
           <p id="setupAbout"></p>
+          <label class="netRow" id="nameRow">Your name <input id="netName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
+          <div id="lobby">
+            <div class="netRow two"><button class="pt-btn" id="netMake">New room</button><input id="netCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button class="pt-btn" id="netJoin">Join</button></div>
+            <p class="small">A room is for friends: only people who type its code can join.</p>
+            <p class="small" id="netNone">No open matches yet. Quick match opens one.</p>
+            <div id="netList"></div>
+          </div>
         </div>
       </div>
     </section>
-    <section class="tab" data-tab="online" role="tabpanel" hidden>
-      <div id="lobby" class="cols">
-        <div class="col">
-          <label class="netRow">Your name <input id="netName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
-          <div class="netRow">Game <div id="netModes" role="radiogroup" aria-label="Game"><button class="pt-chip" role="radio" data-mode="battle" title="Four teams, a clock and points">Battle</button><button class="pt-chip" role="radio" data-mode="rift" title="Rift Breach: two teams, left against right, take the other HQ"><i class="ti" data-ic="rift"></i>Breach</button></div></div>
-          <div class="netRow">Players a team <div id="netSizes"></div></div>
-          <button class="pt-btn game" id="netQuick">Quick match</button>
-          <button class="pt-btn" id="netChill" hidden title="Chill: no points, no fights between people, really hard monsters and their treasures. Drop in, leave any time">Chill world<span id="netChillN"></span></button>
-          <div class="netRow two"><button class="pt-btn" id="netMake">New room</button><input id="netCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button class="pt-btn" id="netJoin">Join</button></div>
-          <p class="small">A room is for friends: it gets a code, and only people who type it in can join.</p>
-        </div>
-        <div class="col">
-          <b>Open matches</b>
-          <p class="small" id="netNone">None yet. Quick match opens one.</p>
-          <div id="netList"></div>
-        </div>
-      </div>
+    <section class="tab" data-tab="who" role="tabpanel" hidden>
       <div id="room" hidden>
-        <div id="roomHead"><b id="roomName"></b><button class="pt-chip" id="roomLeave">Leave</button></div>
+        <div id="roomHead"><b id="roomName"></b><button class="pt-key" id="roomLeave" data-ic="back"><span>Leave</span></button></div>
         <p class="small" id="roomAbout"></p>
         <div id="roomTeams"></div>
       </div>
-      <p class="small" id="netSay" role="status"></p>
     </section>
-    <section class="tab" data-tab="play" role="tabpanel" hidden>
-      <p>You (<b style="color: var(--mood-mint)">Mint</b>) and your team against three other teams: pick how many a team, from 2 to 100. The map grows with them. Keep your mothership alive: the last team standing wins, or the most points when the clock runs out.</p>
-      <p>Every fleet starts picked. <b>Fleet discs</b> on the right: a <b>tap</b> picks or unpicks that fleet, a <b>double tap</b> picks only it (or every fleet, when it was picked already), a <b>long tap</b> looks at it and opens its ring: <i class="ti" data-ic="send"></i> send just it, <i class="ti" data-ic="home"></i> home, <i class="ti" data-ic="retreat"></i> retreat, <i class="ti" data-ic="boost"></i> speed up, <i class="ti" data-ic="group"></i> add it to the group. With a ring open, a tap or double tap on a disc closes it and does its job, and a long tap sends that fleet home (or out of its fight). A tap on a fleet on the map opens its ring too. <b>Swipe along the discs</b> to pick a group (or All), then <b>tap the map twice, quickly</b> (the first tap aims: a ring of dots closes in on the spot; in Rift Breach <b>one tap</b> is enough): an enemy fleet or mothership to attack, a fight to join, a monster to fight, a bonus to fetch, your mothership to come home, anywhere to fly there. Drag to look round, pinch to zoom.</p>
-      <div class="types" id="types"></div>
-      <p>A beaten fleet comes home with half its ships. <i class="ti" data-ic="retreat"></i><b>Retreat</b>: home in 3 s for 10% of the ships. Ships come home to fill up from the reserve; more arrive every 2 minutes.</p>
-      <p>Everyone starts somewhere random. Your mothership may <i class="ti" data-ic="teleport"></i><b>teleport</b> once now, then it recharges. A teleport charges for 3 s while the mothership forms at the new spot: tap it (or <i class="ti" data-ic="teleport"></i>) to stop it. When it jumps, the fleets at home and the fleets in your group come along, unless they are fighting; take a fleet out of the group to leave it where it is.</p>
-    </section>
-    <section class="tab" data-tab="help" role="tabpanel" hidden>
-      <p><i class="ti" data-ic="home"></i> under <i class="ti" data-ic="all"></i> brings the selected fleets (or all of them) home. <i class="ti" data-ic="boost"></i> speeds a fleet up: tap the <i class="ti" data-ic="boost"></i> on its track (it shows the fleet's number and when it gets there), the <i class="ti" data-ic="boost"></i> in its ring, or double tap the fleet on the map.</p>
-      <p><i class="ti" data-ic="full"></i> on the left goes fullscreen (Start does too). <i class="ti" data-ic="station"></i> takes you back to your mothership, <i class="ti" data-ic="target"></i> to your team's last attack or defense ask. The <b>minimap</b> in the corner shows the whole map: tap or drag it to look there.</p>
-      <p>A teammate's ask shows the mothership at stake with <i class="ti" data-ic="defend"></i> (defend) or <i class="ti" data-ic="attack"></i> (attack). Its <i class="ti" data-ic="target"></i> looks there, marks him in amber and shows how far he is. Red dots flash round the screen while your own mothership is attacked; lava stays round it once it is destroyed.</p>
-      <p>Bonuses lie in amber rings where no one can teleport, behind rocks: <i class="ti" data-ic="ships"></i> ships, <i class="ti" data-ic="heal"></i> repair, <i class="ti" data-ic="recharge"></i> recharge, <i class="ti" data-ic="overcharge"></i> overcharge. The ones with a ring of colours (TEAM) give it to your whole team.</p>
-      <p><i class="ti" data-ic="monster"></i><b>Space monsters</b> guard <i class="ti" data-ic="treasure"></i> treasures out in the open. Tap one to send your group at it. Beat it and your team gets the treasure's points (110 to 160). Ships it shoots down are not lost: they come back whole when the fleet gets home. A beaten monster returns after 3 minutes. Each one has a ship type that hits it 1.5x: see the Guide.</p>
-      <p><b>Chill</b> (pick it in Setup): just be there. No teams to beat, no clock, no points: nobody fights people. The monsters are four times as tough, hit two and a half times as hard, and there are twice as many. Beat one together and everyone who fought it gets its treasure for their collection (<i class="ti" data-ic="treasure"></i> at the top). <i class="ti" data-ic="shield"></i> Shield, <i class="ti" data-ic="breaker"></i> shieldbreaker, <i class="ti" data-ic="double"></i> ×2 and <i class="ti" data-ic="help"></i> help asks are not needed there. Online, anyone can drop in and leave any time.</p>
-      <p>Orbs lie loose on the map: <i class="ti" data-ic="fortify"></i> a fortify charge, <i class="ti" data-ic="double"></i> a double-points charge, <i class="ti" data-ic="modifier"></i> a <b style="color: var(--mood-lilac)">lilac orb</b> with a flagship's sign gives the fleet that takes it that modifier too, for 90 s.</p>
-    </section>
-    <section class="tab" data-tab="guide" role="tabpanel" hidden>
-      <div id="guideChips"></div>
-      <div id="guideBox">
-        <canvas id="guideStage" title="Swipe for the next one"></canvas>
-        <div id="guideText">
-          <div id="guideNav"><button class="pt-disc" id="guidePrev" title="The one before" data-ic="back"></button><span id="guideCount"></span><button class="pt-disc" id="guideNext" title="The next one" data-ic="next"></button></div>
-          <h2 id="guideName"></h2>
-          <p id="guideAbout"></p>
+    <!-- how the picked game is played (lms/how.js; Phex: "how to play needs to be per game mode. chill needs a complex one"):
+         its chapters, then one of them open with a live picture, a few words and steps -->
+    <section class="tab" data-tab="how" role="tabpanel" hidden>
+      <div id="how">
+        <div id="guideChips"></div>
+        <div id="guideBox">
+          <canvas id="guideStage" title="Swipe for the next one"></canvas>
+          <div id="guideNav"><button class="pt-key" id="guideAll" title="All chapters" data-ic="menu"></button><button class="pt-key" id="guidePrev" title="The one before" data-ic="back"></button><span id="guideCount"></span><button class="pt-key" id="guideNext" title="The next one" data-ic="next"></button></div>
+          <div id="guideText">
+            <h2 id="guideName"></h2>
+            <p id="guideAbout"></p>
+            <ul id="guideSteps"></ul>
+          </div>
         </div>
       </div>
       <p id="opReplayRow"><button id="opReplay" class="pt-btn" type="button" hidden>Replay the opening</button></p>
@@ -351,7 +348,8 @@
         </div>
       </div>
     </section>
-    <div class="foot" id="setupFoot"><button class="pt-disc musicBtn" id="music" type="button" data-ic="music"></button><button class="pt-btn game" id="go">Start</button></div>
+    <!-- offline: an extra for every game (Phex: "some nice to have bonus switch to be turned on for all modes") -->
+    <div class="foot" id="setupFoot"><p class="small" id="netSay" role="status"></p><button class="pt-disc musicBtn" id="music" type="button" data-ic="music"></button><button id="offline" type="button" role="switch" aria-checked="false" title="Play without the server: on your own, or with bots"><i class="pt-switch" aria-hidden="true"></i><span>Offline</span></button><button class="pt-btn game" id="go">Start</button></div>
     <div class="foot two" id="menuFoot" hidden><button class="pt-disc musicBtn" id="musicMenu" type="button" data-ic="music"></button><button class="pt-btn game" id="menuBack">Back to the game</button><button class="pt-btn" id="menuLeave">Leave game</button></div>
   </div>
 </div>

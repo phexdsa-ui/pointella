@@ -44,7 +44,7 @@ Choices made while building:
 - **Looks only.** Weapons, speed and hull are those of the ship's type.
 - **Each player picks for themselves**, so one team can fly up to three fleets.
   Your mercs fly yours; bots fly the team's usual one.
-- **Where:** "Your ships" in the Setup, and the same row in the Hangar on the
+- **Where:** the factions on the start screen ([start-screen.md](start-screen.md)), and your colour's three in the Hangar on the
   mothership, flagship and fleet tabs, any time in a game too. One pick a
   colour is kept on the phone (`lms.ships`). Hidden with `?ships=0`.
 - **Online** the phone says its pick after every start (`ships`); the server

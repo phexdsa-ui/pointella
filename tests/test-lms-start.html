@@ -1,0 +1,144 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing start screen test</title>
+<!--
+  The start screen (docs/lms/start-screen.md; Phex: "chill (online) becoming the main page / faction selection and
+  presented fleets / other tabs for the other matches / offline becoming some nice to have bonus switch to be turned on
+  for all modes / how to play needs to be per game mode"), without a server:
+    1. the games' tabs, Chill first; a faction picks its ships and its colour's side, each game its own side
+    2. side, fleets and the Offline switch are kept on this device
+    3. Play in Chill goes into the galaxy as that faction; in the game the fleets are the ones picked
+    4. How to play: every page of the three books draws and has words
+    5. at phone, tablet and desktop sizes: nothing wider than the screen, no two controls over each other, all big
+       enough to tap
+  With the server: tests/test-lms-online.html, tests/test-lms-rift-online.html, server/test/start.test.js.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { width: 412px; height: 860px; border: 0; display: block; position: fixed; top: 0; left: 0; z-index: 1; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { TEAM_FLEETS } from '../games/lms/fleets.js';
+import { HOW } from '../games/lms/how.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+const restore = keepStorage();
+for (const k of ['lms.faction', 'lms.fleets', 'lms.offline', 'lms.ships']) localStorage.removeItem(k);
+
+let fr, w, d, L;
+const $ = (id) => d.getElementById(id), shown = (e) => !!e && e.getClientRects().length > 0;
+const press = (e) => { e.scrollIntoView({ block: 'nearest' }); return tap(e, { win: w }); };
+const mode = (id) => press(d.querySelector(`#modePicks [data-mode="${id}"]`));
+const fac = (team, id) => d.querySelector(`.fac[data-team="${team}"][data-fleet="${id}"]`);
+const lit = () => [...d.querySelectorAll('.fac.on')].map((b) => `${b.dataset.team} ${b.dataset.fleet}`).join();
+async function open(query) {
+  fr?.remove(); fr = document.createElement('iframe'); fr.src = `../games/lms.html?test&setup&gl=0${query}`; document.body.append(fr);
+  await until(() => fr.contentWindow?.__lms && fr.contentDocument.querySelectorAll('#setup .srow').length === 5, 15000);
+  w = fr.contentWindow; d = fr.contentDocument; L = w.__lms; safeCapture(w);
+  w.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in the test'));
+}
+
+try {
+  section('the games and your faction');
+  await open('&keep&mode=chill');
+  check('the games are the first tabs, Chill before the others', [...d.querySelectorAll('#tabs .pt-tab')].filter((b) => !b.hidden).map((b) => b.dataset.mode ?? b.dataset.tab).join() === 'chill,battle,rift,how' && L.g.mode === 'chill');
+  check('twelve factions, three a colour, one lit', d.querySelectorAll('.fac').length === 12 && TEAM_FLEETS.every((l, k) => l.every((id) => shown(fac(k, id)))) && d.querySelectorAll('.fac.on').length === 1, lit());
+  check('…each with its picture', await until(() => [...d.querySelectorAll('.fac img')].every((i) => i.complete && i.naturalWidth > 0), 10000));
+  await press(fac(3, 'dusk'));
+  check('a tap on Dusk: you play for Lilac, in its ships', lit() === '3 dusk' && L.g.P(L.ME).team === 3 && L.view.fleetOf(L.ME) === 'dusk', `${lit()} ${L.g.P(L.ME).team}`);
+  check('…and the stage says who they are', $('facName').textContent === 'Dusk · Lilac' && $('facAbout').textContent.length > 15);
+  const stage = () => { const c = $('hero'), x = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < x.length; i += 16) if (x[i] > 60) n++; return n; };
+  check('…with the mothership and its fleets flying', await until(() => stage() > 400, 15000), stage());
+  const row = () => d.querySelectorAll('#setup .srow')[1], type0 = L.g.P(L.ME).fleets[1].type;
+  await press(row().querySelector('.ty')); const type1 = L.g.P(L.ME).fleets[1].type;
+  await press(row().querySelector('.fg')); await press(d.querySelector('#pickGrid .pick[data-flag="burst"]'));
+  check('fleet 2: another ship type, Burster in front', type1 !== type0 && L.g.P(L.ME).fleets[1].flag === 'burst');
+
+  await mode('battle');
+  check('Battle starts with the same side and the same fleets', L.g.mode === 'battle' && L.g.P(L.ME).team === 3 && lit() === '3 dusk' && L.g.P(L.ME).fleets[1].type === type1 && L.g.P(L.ME).fleets[1].flag === 'burst');
+  await press(fac(2, 'relic'));
+  await mode('chill');
+  check('another side in Battle does not move you in Chill', L.g.P(L.ME).team === 3 && lit() === '3 dusk', lit());
+  await mode('rift');
+  check('Breach has only the two sides that play', [...d.querySelectorAll('.isle')].map((e) => shown(e)).join() === 'true,true,false,false' && L.g.P(L.ME).team < 2 && d.querySelectorAll('.fac.on').length === 1 && shown(d.querySelector('.fac.on')));
+  await press(fac(1, 'aexes'));
+  check('…and a pick there is your side', L.g.P(L.ME).team === 1 && lit() === '1 aexes');
+
+  section('kept on this device');
+  await open('&keep&mode=chill');
+  check('the page loaded again: Lilac in Dusk ships, the fleets as you left them', lit() === '3 dusk' && L.g.P(L.ME).fleets[1].type === type1 && L.g.P(L.ME).fleets[1].flag === 'burst', lit());
+  await mode('battle'); const b = lit(); await mode('rift');
+  check('…Battle and Breach keep theirs', b === '2 relic' && lit() === '1 aexes', `${b} | ${lit()}`);
+  // the server named here answers nobody: a made-up socket that stays shut
+  await open('&keep&mode=chill&server=ws://game.test/lms');
+  let asked = 0, closed = 0; w.WebSocket = class { constructor() { asked++; this.readyState = 0; } send() {} close() { closed++; } };
+  check('with a server Offline is off, and it connects', $('offline').getAttribute('aria-checked') === 'false' && !$('offline').disabled && await until(() => asked === 1, 3000) && $('go').textContent === 'Play');
+  await press($('offline'));
+  check('a tap turns Offline on: it hangs up, and Start is for a game of your own', $('offline').getAttribute('aria-checked') === 'true' && closed === 1 && $('go').textContent === 'Start' && /own/.test($('netSay').textContent), $('netSay').textContent);
+  await mode('battle');
+  check('…for every game: Battle has no rooms then, bots in every seat, and 100 a team', $('go').textContent === 'Start' && !shown($('lobby')) && /bots/.test($('netSay').textContent) && shown(d.querySelector('#teamPresets [data-n="100"]')));
+  await mode('rift'); check('…Breach too', $('go').textContent === 'Start' && !shown($('lobby')));
+  await open('&keep&mode=chill&server=ws://game.test/lms'); asked = 0; w.WebSocket = class { constructor() { asked++; } send() {} close() {} };
+  await wait(700); check('it stays on, and nothing connects', $('offline').getAttribute('aria-checked') === 'true' && asked === 0);
+  await press($('offline')); check('off again: it connects', asked === 1 && $('go').textContent === 'Play');
+  await press($('offline'));
+  await open('&keep&match=10&server=ws://game.test/lms'); asked = 0; w.WebSocket = class { constructor() { asked++; } send() {} close() {} };
+  check('a shared match link goes online all the same', await until(() => asked === 1, 3000) && $('offline').getAttribute('aria-checked') === 'false');
+
+  section('Start in Chill, offline');
+  await open('&keep&mode=chill'); await press($('go'));
+  check('into your own galaxy, at your island\'s home, in your ships and fleets', await until(() => L.running && !!L.galView, 8000) && L.g.mode === 'chill' && L.g.P(L.ME).team === 3 && L.view.fleetOf(L.ME) === 'dusk' && L.g.P(L.ME).fleets[1].flag === 'burst', `${L.g.P(L.ME).team} ${L.g.P(L.ME).fleets[1].flag}`);
+  const r = L.g.setFlag(L.ME, L.g.P(L.ME).fleets[0].id, 'guard');
+  check('at home a fleet can change its flagship while you play (Chill never goes back to a setup)', r?.ok && L.g.P(L.ME).fleets[0].flag === 'guard', r?.why);
+  if (L.galView.isOpen) await tap($('cam-galaxy'), { win: w });
+  await tap($('cam-help'), { win: w });
+  check('? in the game: How to play of Chill', await until(() => shown($('guideChips'))) && L.guide.groups === L.guide.groups && L.guide.groups.map((x) => x.id).join() === HOW.chill.map((x) => x.id).join());
+
+  section('how to play, a book for each game');
+  const cv = document.createElement('canvas'); cv.width = 300; cv.height = 200; const x = cv.getContext('2d', { willReadFrequently: true });
+  for (const [id, book] of Object.entries(HOW)) {
+    const poor = [], ids = book.flatMap((c) => c.items.map((i) => `${c.id}/${i.id}`));
+    for (const c of book) for (const i of c.items) {
+      x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, 300, 200); i.draw(x, 300, 200, 1.3);
+      const px = x.getImageData(0, 0, 300, 200).data; let n = 0; for (let k = 3; k < px.length; k += 16) if (px[k] > 60) n++;
+      const words = [i.name, i.about, ...(i.steps ?? []).map((s) => s[1])].join(' ');
+      if (n < 25 || !i.name || words.length < 40 || /undefined|NaN|\[object/.test(words)) poor.push(`${c.id}/${i.id} ${n}`);
+    }
+    check(`${id}: every page draws and explains (${ids.length})`, !poor.length, poor.join());
+    check(`${id}: every chapter has a name and an icon, no page twice`, book.every((c) => c.name && c.icon) && new Set(ids).size === ids.length);
+  }
+  const pages = (id) => HOW[id].reduce((n, c) => n + c.items.length, 0);
+  check('Chill has the big one (Phex: "chill needs a complex one")', pages('chill') > pages('battle') && pages('chill') > pages('rift') && ['start', 'gather', 'build', 'galaxy', 'monsters', 'wings', 'mercs'].every((c) => HOW.chill.some((h) => h.id === c)));
+
+  section('sizes: no overlaps, big enough to tap');
+  await open('&mode=chill&server=ws://game.test/lms'); w.WebSocket = class { constructor() { this.readyState = 0; } send() {} close() {} };
+  for (const [W, H] of [[412, 860], [360, 640], [320, 568], [915, 412], [740, 360], [1280, 720]]) {
+    fr.style.width = `${W}px`; fr.style.height = `${H}px`; await wait(150);
+    for (const id of ['chill', 'battle', 'rift', 'how']) {
+      if (id === 'how') await tap(d.querySelector('#tabs [data-tab="how"]'), { win: w }); else await mode(id);
+      const tab = d.querySelector('#start .tab:not([hidden])'); tab.scrollTop = 0; await wait(60);
+      const scroll = tab.getBoundingClientRect(), bad = [];
+      if (tab.scrollWidth > tab.clientWidth + 1) bad.push(`wide ${tab.scrollWidth}>${tab.clientWidth}`);
+      const all = [...d.querySelectorAll('#start button, #start input')].filter(shown).map((e) => ({ e, r: e.getBoundingClientRect(), n: e.id || e.dataset.mode || e.dataset.fleet || e.dataset.group || e.dataset.n || e.className }));
+      for (const a of all) {
+        if (a.r.left < -0.5 || a.r.right > W + 0.5) bad.push(`${a.n} off`);
+        if (!tab.contains(a.e) && (a.r.top < 0 || a.r.bottom > H + 0.5)) bad.push(`${a.n} below the screen`);
+        if (a.r.width < 39.5 || a.r.height < 39.5) bad.push(`${a.n} ${a.r.width.toFixed(0)}x${a.r.height.toFixed(0)}`);
+      }
+      // inside the scrolling part only what shows of it can lie over the rest
+      const vis = all.map((a) => (tab.contains(a.e) ? { n: a.n, l: a.r.left, r: a.r.right, t: Math.max(a.r.top, scroll.top), b: Math.min(a.r.bottom, scroll.bottom) } : { n: a.n, l: a.r.left, r: a.r.right, t: a.r.top, b: a.r.bottom })).filter((a) => a.b > a.t);
+      for (let i = 0; i < vis.length; i++) for (let k = i + 1; k < vis.length; k++) { const p = vis[i], q = vis[k]; if (Math.min(p.r, q.r) - Math.max(p.l, q.l) > 1 && Math.min(p.b, q.b) - Math.max(p.t, q.t) > 1) bad.push(`${p.n} over ${q.n}`); }
+      check(`${W} x ${H}, ${id}`, !bad.length, bad.slice(0, 8).join(', '));
+    }
+  }
+  check('no errors in the page', !(w.caught ?? []).length, (w.caught ?? []).join(' | '));
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+fr?.remove(); restore();
+t.done();
+</script>

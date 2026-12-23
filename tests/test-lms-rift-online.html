@@ -75,25 +75,26 @@ try {
     fr.remove();
   }
 
-  section('the Online tab: Battle or Breach');
+  section('the tabs: Battle or Breach');
   localStorage.setItem('lms.name', 'Ann');
   const fr = await open('&setup' + SRV), d = fr.contentDocument, L = fr.contentWindow.__lms, $ = (id) => d.getElementById(id);
   const shown = (id) => getComputedStyle($(id)).display !== 'none' && $(id).getClientRects().length > 0;
-  d.querySelector('#tabs [data-tab="online"]').click();
-  await until(() => $('netSay').textContent === '' && shown('netModes'), 5000);
-  const sizes = () => [...$('netSizes').children].map((b) => b.dataset.n).join(' ');
-  check('Game: Battle and Breach, Battle lit, its sizes 4 10 25 50', shown('netModes') && [...$('netModes').children].map((b) => b.textContent).join(' ') === 'Battle Breach'
-    && $('netModes').querySelector('.on')?.dataset.mode === 'battle' && sizes() === '4 10 25 50', `${shown('netModes')} ${$('netModes').textContent} ${$('netModes').querySelector('.on')?.dataset.mode} ${sizes()}`);
-  $('netModes').querySelector('[data-mode=rift]').click();
-  check('Breach: its sizes 5 10 25, one lit, in one row', sizes() === '5 10 25' && $('netSizes').querySelectorAll('.on').length === 1
-    && new Set([...$('netSizes').children].map((b) => Math.round(b.getBoundingClientRect().top))).size === 1);
+  await until(() => L.lobby, 5000);
+  const picks = () => [...$('teamPresets').children].filter((b) => !b.hidden), sizes = () => picks().map((b) => b.dataset.n).join(' ');
+  check('Battle lit, its sizes online 4 10 25 50', $('modePicks').querySelector('.on')?.dataset.mode === 'battle' && sizes() === '4 10 25 50', sizes());
+  $('modePicks').querySelector('[data-mode=rift]').click();
+  check('Breach: its sizes 5 10 25, one lit, in one row', sizes() === '5 10 25' && $('teamPresets').querySelectorAll('.on').length === 1
+    && new Set(picks().map((b) => Math.round(b.getBoundingClientRect().top))).size === 1);
   const bob = other();
   bob.say({ t: 'quick', name: 'Bob', size: 5, mode: 'rift' });
   await until(() => $('netList').children.length === 1, 4000);
   check('a Breach somebody opens is in the list as Breach · 5 a team', /Breach · 5 a team/.test($('netList').textContent), $('netList').textContent);
+  $('modePicks').querySelector('[data-mode=battle]').click();
+  check('…and only there: Battle\'s list stays empty', $('netList').children.length === 0 && shown('netNone'));
   bob.close();
-  $('netSizes').querySelector('[data-n="25"]').click();
-  $('netQuick').click();
+  $('modePicks').querySelector('[data-mode=rift]').click();
+  $('teamPresets').querySelector('[data-n="25"]').click();
+  $('go').click();
   await until(() => L.net, 6000);
   const srv = () => lobby.matches.find((m) => m.g.players.some((p) => p.name === 'Ann' && !p.bot) && !m.g.over);
   check('Quick match on Breach 25: two teams of 25 on the server and on the page', srv()?.g.mode === 'rift' && srv().size === 25 && srv().g.players.length === 50 && L.g.mode === 'rift' && L.g.players.length === 50, `${srv()?.g.mode} ${srv()?.size}`);
@@ -129,10 +130,9 @@ try {
     localStorage.setItem('lms.name', 'Eve');
     localStorage.removeItem('lms.token.game.test');
     const f = await open('&setup' + SRV), dd = f.contentDocument, LL = f.contentWindow.__lms, $$ = (id) => dd.getElementById(id);
-    dd.querySelector('#tabs [data-tab="online"]').click();
-    await until(() => $$('netSay').textContent === '', 5000);
-    $$('netModes').querySelector('[data-mode=rift]').click();
-    $$('netSizes').querySelector('[data-n="5"]').click();
+    await until(() => LL.lobby, 5000);
+    $$('modePicks').querySelector('[data-mode=rift]').click();
+    $$('teamPresets').querySelector('[data-n="5"]').click();
     $$('netMake').click();
     await until(() => LL.net, 5000);
     const code = await until(() => /^[A-Z]{4}$/.test($$('roomName').textContent) && $$('roomName').textContent);
