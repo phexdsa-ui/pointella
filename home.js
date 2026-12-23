@@ -174,6 +174,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-23', text: 'Last Man Standing: win gear for your commander from monsters and treasures, and see who the others are, on the map and in your Wing.', page: 'games/lms.html?hangar=commander' },
   { date: '2026-12-23', title: 'The Dusk fleet', pic: 'thumbs/dusk.jpg', text: 'A new faction of dark steel ships with sickle wings and violet light: a mothership, a cruiser, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=dusk-mothership' },
   { date: '2026-12-23', title: 'The Thorn fleet', pic: 'thumbs/thorn.jpg', text: 'A new faction of black ships that look grown, with red light in their gaps: a mothership, a cruiser, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=thorn-mothership' },
   { date: '2026-12-23', text: 'Last Man Standing: pick your commander in the Hangar, dress them, and put them in your frame.', page: 'games/lms.html?hangar=commander' },

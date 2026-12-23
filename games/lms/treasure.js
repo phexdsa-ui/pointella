@@ -5,7 +5,11 @@
 //
 //   RARITY[r]            { p (chance), s (seconds to analyse), col (brand colour key) }: common, rare, epic, legend
 //   LOOT[id]             { id, slot, part, rarity, theme, col, name }: every look a treasure can hold
-//                        slot: 'mothership' | 'flagship' | 'fleet' | 'wing'; theme: the monster that leans to it
+//                        slot: 'mothership' | 'flagship' | 'fleet' | 'wing' | 'gear'; theme: the monster that leans to it
+//                        gear: a piece your commander can wear (docs/gear.md), its id 'gear-' + the piece's own
+//   OWN[id]              { who, piece }: a character's own piece ('gear-amp'): in no treasure, not for dust, won in a monster fight
+//   winOwn(col, who)     that fight won with who as the commander: -> the id when it is new, else null
+//   ownsGear(col, piece) is this piece (gear.js) yours; gearFrom(piece) how to get it, in words
 //   rollLoot(rand, monster)   the look in a treasure of that monster (rand: g.rand in the rules, 0..1)
 //   newCollection()      { owned: { id: copies }, dust, worn: { mothership, flagship, fleet } }
 //   takeLoot(col, id)    into the collection: the first copy is a look, more copies are dust; -> { id, dust }
@@ -15,6 +19,8 @@
 //   wingLooks(col)       the Wing looks you own (hall pieces the editor offers, hall-view.js)
 //   decoOf(col)          what deco.js draws for the worn looks: { mothership, flagship, fleet }
 
+import { GEAR } from '../../src/chars/gear/gear.js';
+
 export const RARITY = Object.freeze({
   common: Object.freeze({ p: 0.6, s: 10, col: 'ink-muted' }),
   rare: Object.freeze({ p: 0.28, s: 30, col: 'mood-sky' }),
@@ -22,7 +28,7 @@ export const RARITY = Object.freeze({
   legend: Object.freeze({ p: 0.02, s: 180, col: 'mood-amber' }),
 });
 export const RARITIES = Object.freeze(Object.keys(RARITY));
-export const SLOTS = Object.freeze(['mothership', 'flagship', 'fleet', 'wing']);
+export const SLOTS = Object.freeze(['mothership', 'flagship', 'fleet', 'wing', 'gear']);
 export const DUST_PRICE = 10;        // the plan: 10 dust buy one look you pick (choice)
 export const THEME_SHARE = 0.6;      // how often a treasure holds its monster's own kind of look (choice)
 
@@ -61,9 +67,14 @@ const L = [
   ['dust-scales', 'wing', 'dust', 'common', 'wyrm', 'mint', 'Scale dust'],
   ['dust-drones', 'wing', 'dust', 'common', 'hive', 'amber', 'Drone dust'],
   ['dust-shards', 'wing', 'dust', 'rare', 'spider', 'sky', 'Crystal dust'],
+  // your commander's gear (docs/gear.md, "The plan": the shared pieces and their rarities)
+  ...[['visor', 'common', '', 'sky'], ['steel', 'common', '', 'steel'], ['lantern', 'common', '', 'amber'], ['jet', 'rare', '', 'steel'], ['scale', 'rare', 'wyrm', 'mint'], ['jaw', 'rare', 'maw', 'coral'],
+    ['bee', 'rare', 'hive', 'amber'], ['crown', 'epic', 'spider', 'sky'], ['blade', 'epic', '', 'sky'], ['eye', 'epic', 'watcher', 'rose'], ['kraken', 'legend', 'kraken', 'lilac']]
+    .map(([piece, rarity, theme, col]) => [`gear-${piece}`, 'gear', piece, rarity, theme, col, GEAR[piece].name]),
 ];
 export const LOOT = Object.freeze(Object.fromEntries(L.map(([id, slot, part, rarity, theme, col, name]) => [id, Object.freeze({ id, slot, part, rarity, theme, col, name })])));
 export const LOOT_IDS = Object.freeze(Object.keys(LOOT));
+export const OWN = Object.freeze(Object.fromEntries(Object.keys(GEAR).filter((k) => GEAR[k].only).map((k) => [`gear-${k}`, Object.freeze({ who: GEAR[k].only[0], piece: k })])));
 const WEAR = { mothership: ['halo', 'pattern', 'sparks'], flagship: ['crown'], fleet: ['trail', 'glow'] };
 
 export function rollLoot(rand, monster = '') {
@@ -86,6 +97,19 @@ export function buyLoot(col, id) {
   if (col.dust < DUST_PRICE) return { ok: false, why: `${DUST_PRICE} dust for a look` };
   col.dust -= DUST_PRICE; col.owned[id] = 1; return { ok: true };
 }
+export function winOwn(col, who) {
+  const id = Object.keys(OWN).find((k) => OWN[k].who === who);
+  if (!id || col.owned[id]) return null;
+  col.owned[id] = 1; return id;
+}
+export const ownsGear = (col, piece) => !!col?.owned?.[`gear-${piece}`];
+const BEAST = { wyrm: 'star wyrm', maw: 'void maw', hive: 'hive queen', spider: 'crystal spider', watcher: 'watcher', kraken: 'kraken' };
+export function gearFrom(piece, name = '') {
+  if (OWN[`gear-${piece}`]) return `Beat a monster in the galaxy with ${name} as your commander`;
+  const L1 = LOOT[`gear-${piece}`];
+  if (!L1) return 'Join a Wing: it carries your crest';
+  return `In treasures (${L1.rarity})${L1.theme ? `, most often the ${BEAST[L1.theme]}'s` : ''}`;
+}
 // a mothership wears one look of each part (a halo, a pattern, sparks), a fleet a trail and a glow, a flagship a crown
 export function wear(col, slot, id) {
   if (!WEAR[slot]) return { ok: false, why: 'Not worn' };
@@ -102,7 +126,7 @@ export function wear(col, slot, id) {
 export function cleanCollection(c) {
   const out = newCollection();
   if (!c || typeof c !== 'object') return out;
-  for (const [id, n] of Object.entries(c.owned ?? {})) if (LOOT[id] && Number.isInteger(n) && n > 0) out.owned[id] = Math.min(n, 999);
+  for (const [id, n] of Object.entries(c.owned ?? {})) if ((Object.hasOwn(LOOT, id) || Object.hasOwn(OWN, id)) && Number.isInteger(n) && n > 0) out.owned[id] = Math.min(n, 999);
   out.dust = Number.isInteger(c.dust) && c.dust > 0 ? Math.min(c.dust, 99999) : 0;
   for (const slot of ['mothership', 'fleet']) for (const id of Array.isArray(c.worn?.[slot]) ? c.worn[slot] : []) wear(out, slot, id);
   if (c.worn?.flagship) wear(out, 'flagship', c.worn.flagship);
