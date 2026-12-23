@@ -31,6 +31,8 @@
 //                              a hall place shows the Wing ranked there; the own-hall system shows the person's own Wing's
 //                              hall when it has no place (Phex: "you only see your own there if you got no other")
 //   gx.looksOf(token)          step 4b: the looks a person owns and wears (treasure.js), kept here and in the copy;
+//   gx.setCommander(token, m)  who a person is (docs/gear.md): true when others see something new; gx.commanders: the Map;
+//   gx.cmdOf(token)            their commander as others see them, only with pieces they own; null: not shown
 //   gx.decoOf(token)           what others see of them (null: none yet); gx.looks: the Map
 //   gx.hallsOf(team)           [[sys, tag, name], ...] the team's places that have a hall (the galaxy map)
 
@@ -41,7 +43,8 @@ import { carryOf, cleanCarry, systemRecord } from '../../games/lms/travel.js';
 import { crossing, border, WALL_IDS } from '../../games/lms/walls.js';
 import { WAR } from '../../games/lms/war.js';
 import { createWings } from './wings.js';
-import { newCollection, cleanCollection, decoOf } from '../../games/lms/treasure.js';
+import { newCollection, cleanCollection, decoOf, ownsGear } from '../../games/lms/treasure.js';
+import { cleanSent, seenBy } from '../../games/lms/commander.js';
 
 export const MAX_AWAKE = 24;     // systems awake at once (choice: each runs its whole world every tick)
 
@@ -59,11 +62,18 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
   // the 🏗 page (step 3): who built what ("sys:id" -> token; a seat's number changes when a system wakes again)
   // and when one of a team's structures last lost health ("sys:id" -> [hp, ms])
   const builders = new Map(), seen = new Map();
-  const wings = createWings({ now });
+  const wings = createWings({ now, seen: (token) => gx.cmdOf(token) });
+  const commanders = new Map();   // token -> { who, gear, scheme, glow, show } (commander.js cleanSent)
   const looks = new Map();     // token -> the looks out of their treasures (treasure.js, wings.md step 4b)
   const HIT_MS = 10000;   // lost health in the last 10 s: under attack (choice)
   const gx = {
-    gal, seed, records, people, explore, found, wings, looks, now,
+    gal, seed, records, people, explore, found, wings, looks, commanders, now,
+    setCommander(token, m) {
+      const was = JSON.stringify(gx.cmdOf(token)), c = cleanSent(m);
+      if (c) commanders.set(token, c); else commanders.delete(token);
+      return JSON.stringify(gx.cmdOf(token)) !== was;
+    },
+    cmdOf: (token) => seenBy(commanders.get(token), (piece) => (piece === 'banner' ? wings.of(token) != null : ownsGear(looks.get(token), piece)), wings.crestOf(token)),
     looksOf(token) { if (!looks.has(token)) looks.set(token, newCollection()); return looks.get(token); },
     decoOf: (token) => (looks.has(token) ? decoOf(looks.get(token)) : null),
     find(team, sys, by) {
@@ -171,7 +181,7 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
         rec.set(m.sys, { at: Date.now(), ...systemRecord(m.g) });
         for (const [token, s] of m.seats) { const p = who.get(token), pl = m.g.P(s.pid); if (p && !pl.away) p.carry = carryOf(pl, m.g.T, m.g); }
       }
-      return { galaxy: seed, layout: gal.layout, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]), opened: opened.map((o) => [...o]), builders: [...builders], prizes: [...prizes], war: [...war], wings: wings.copy(), looks: [...looks] };
+      return { galaxy: seed, layout: gal.layout, at: Date.now(), systems: [...rec], people: [...who], found: found.map((f) => [...f]), opened: opened.map((o) => [...o]), builders: [...builders], prizes: [...prizes], war: [...war], wings: wings.copy(), looks: [...looks], commanders: [...commanders] };
     },
     // a phone's copy: only for this galaxy and its layout (a copy of the spiral arms is not taken); what is newer here stays (choice: also across rules versions,
     // a record is only structures, banks and deposits)
@@ -195,6 +205,7 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
       if (Array.isArray(c.war) && c.war.length === 4) c.war.forEach((v, t) => { if (typeof v === 'number' && Number.isFinite(v) && v > war[t]) war[t] = Math.min(v, 1e7); });
       if (c.wings) wings.take(c.wings);
       if (Array.isArray(c.looks)) for (const e of c.looks) if (Array.isArray(e) && /^[0-9a-f]{32}$/.test(e[0]) && !looks.has(e[0])) looks.set(e[0], cleanCollection(e[1]));
+      if (Array.isArray(c.commanders)) for (const e of c.commanders) { const one = Array.isArray(e) && /^[0-9a-f]{32}$/.test(e[0]) && !commanders.has(e[0]) && cleanSent(e[1]); if (one) commanders.set(e[0], one); }
       at = Math.max(at, c.at ?? 0);
       return true;
     },

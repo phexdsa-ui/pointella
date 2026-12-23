@@ -43,6 +43,7 @@ export const TABS = [
 export const NEWEST = 3; // how many of the first entries get a "new" tag
 
 export const TESTS = [
+  { file: 'tests/test-lms-commander-online.html', title: 'Last Man Standing: commanders online', group: 'lms', limit: 240000, about: 'Others see your commander (docs/gear.md), the real server code behind a made-up socket: yours goes to it with In my frame, an own piece for a won monster fight, Bob\'s small picture under his name and in the Wing page, large on a tap (games/lms/commander-card.js), and back on a new phone.' },
   { file: 'tests/test-lms-commander.html', title: 'Last Man Standing: your commander', group: 'lms', limit: 240000, about: 'The Hangar\'s commander tab (games/lms/commander.js, commander-view.js, src/chars/gear/stage.js), with touches: pick one of the ten, dress them, their picture in your frame, Jade in dots, four screen sizes, kept after a reload.' },
   { file: 'tests/test-web-set.html', title: 'Pages say they started', group: 'core', about: 'The floater and Last Man Standing say that they run once their scripts are through. Without that the apps go back to their built-in pages after a small update.', limit: 60000 },
   { file: 'tests/test-voice-wait.html', title: 'Words wait for the voice', group: 'resources', limit: 240000, about: 'A line\'s words start once, with its voice (src/chars/voice.js VOICE_WAIT): a slow voice file on the Characters page, the talking frame, the Face tool and the story scene, and one so late that it is dropped; a story\'s lines wait a second at most.' },

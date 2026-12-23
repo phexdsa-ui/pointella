@@ -6,10 +6,11 @@
 //
 //   const hg = createHangarView({ before, team, onChange })
 //     team() -> [r, g, b] hex string of your team's colour; onChange(collection) after every change;
-//     commander: commander-view.js's options (get, set, picture, crest), or nothing: no commander tab
+//     commander: commander-view.js's options (get, set, picture, crest), or nothing: no commander tab. Its gear is in the
+//     collection too; the banner is yours while you are in a Wing (it has a crest)
 //     onWear(slot, id) / onBuy(id): the change itself (online the server keeps the looks: step 4b)
 //   hg.open(collection, tab) / hg.close() / hg.isOpen / hg.tab / hg.show(tab) / hg.col
-import { LOOT, LOOT_IDS, RARITY, DUST_PRICE, wear, buyLoot, decoOf } from './treasure.js';
+import { LOOT, LOOT_IDS, RARITY, DUST_PRICE, wear, buyLoot, decoOf, ownsGear } from './treasure.js';
 import { drawMothership, drawFlagship } from './looks.js';
 import { drawMsDeco, drawCrown, drawTrail, drawGlow, DECO_RGB } from './deco.js';
 import { pieceModel } from './hall-art.js';
@@ -37,7 +38,9 @@ export function createHangarView({ before, team = () => C['mood-mint'], onChange
   before.parentNode.insertBefore(el, before);
   const $ = (s) => el.querySelector(s);
   for (const ev of ['pointerdown', 'pointerup', 'wheel', 'click']) el.addEventListener(ev, (e) => e.stopPropagation());
-  const cmd = commander ? createCommanderView({ view: $('.hg-view'), keys: $('.hg-keys'), side: $('.hg-side'), before: $('.hg-why'), say: (x) => say(x), doc, ...commander }) : null;
+  const cmd = commander ? createCommanderView({ view: $('.hg-view'), keys: $('.hg-keys'), side: $('.hg-side'), before: $('.hg-why'), say: (x) => say(x), doc, ...commander, shop: {
+    owns: (g) => (g === 'banner' ? !!commander.crest?.() : ownsGear(col, g)), dust: () => col.dust,
+    buy(g) { const r = buyLoot(col, `gear-${g}`); if (r.ok) { onBuy(`gear-${g}`); onChange(col); head(); } return r.ok; } } }) : null;
   dotIcons(el);
   let open = false, tab = 'mothership', col = null, armed = null, raf = 0;
   const say = (s) => { $('.hg-why').textContent = s; };
@@ -54,9 +57,10 @@ export function createHangarView({ before, team = () => C['mood-mint'], onChange
     wear(col, L.slot, id); say(''); onWear(L.slot, id); onChange(col); fill();
   }
   function worn(id) { const w = col.worn[LOOT[id].slot]; return Array.isArray(w) ? w.includes(id) : w === id; }
+  const head = () => { $('.hg-dust').innerHTML = `${col.dust}<span class="k">/${DUST_PRICE}</span>`; };
   function fill() {
-    const mine = tab === 'commander'; $('.hg-art').hidden = $('.hg-top').hidden = $('.hg-grid').hidden = mine; el.classList.toggle('cmd', mine); cmd?.show(open && mine);
-    $('.hg-dust').innerHTML = `${col.dust}<span class="k">/${DUST_PRICE}</span>`;
+    const mine = tab === 'commander'; $('.hg-art').hidden = $('.hg-grid').hidden = mine; el.classList.toggle('cmd', mine); cmd?.show(open && mine);
+    head();
     for (const b of el.querySelectorAll('.hg-tabs .pt-tab')) { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on));
       if (b.dataset.tab !== 'commander') b.querySelector('b').textContent = `${LOOT_IDS.filter((id) => LOOT[id].slot === b.dataset.tab && col.owned[id]).length}`; }
     const grid = $('.hg-grid'); grid.replaceChildren(); if (mine) { dotIcons(el); return; }
@@ -101,7 +105,7 @@ export function createHangarView({ before, team = () => C['mood-mint'], onChange
   function show(t) { tab = TABS.includes(t) ? t : 'mothership'; armed = null; say(''); fill(); }
 
   const api = {
-    open(c, t = tab) { col = c; open = true; el.hidden = false; tab = TABS.includes(t) ? t : 'mothership'; armed = null; say(''); fill(); if (!raf) raf = requestAnimationFrame(loop); },
+    open(c, t = tab) { col = c; open = true; el.hidden = false; tab = TABS.includes(t) ? t : 'mothership'; armed = null; say(''); fill(); cmd?.refresh(); if (!raf) raf = requestAnimationFrame(loop); },
     close() { open = false; el.hidden = true; cmd?.show(false); },
     get isOpen() { return open; }, get tab() { return tab; }, get col() { return col; }, commander: cmd, show, el,
   };

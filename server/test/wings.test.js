@@ -378,3 +378,54 @@ test('trophies: a Rift Breach won gives a shard, a core monster a wreck, the hal
   run(0.2);
   assert.equal(gx.wings.view(ann.token, team).mine.earned.length, 1, 'once');
 });
+
+// docs/gear.md, "Earning gear": gear out of treasures, a character's own piece, and what others see of your commander
+test('your commander on the server: an own piece for a won monster fight, others see only what is yours, and only when shown', async () => {
+  const { rollLoot, LOOT, OWN, cleanCollection, newCollection, buyLoot, winOwn, ownsGear } = await import('../../games/lms/treasure.js');
+  const { GEAR } = await import('../../src/chars/gear/gear.js');
+  // the lists: every piece can be got one way, and an own piece never falls out of a treasure or costs dust
+  for (const k of Object.keys(GEAR)) assert.equal(!!LOOT[`gear-${k}`] + !!OWN[`gear-${k}`] + (k === 'banner'), 1, `${k}: one way to get it`);
+  const drawn = new Set(); for (let i = 0; i < 4000; i++) drawn.add(rollLoot(Math.random, 'kraken'));
+  assert.ok([...drawn].some((id) => LOOT[id].slot === 'gear') && ![...drawn].some((id) => OWN[id]), 'gear in treasures, no own piece');
+  const c = { ...newCollection(), dust: 20 };
+  assert.equal(buyLoot(c, 'gear-amp').ok, false); assert.ok(buyLoot(c, 'gear-jet').ok && ownsGear(c, 'jet') && c.dust === 10);
+  assert.equal(winOwn(c, 'punk-man'), 'gear-amp'); assert.equal(winOwn(c, 'punk-man'), null, 'once');
+  assert.deepEqual(cleanCollection({ owned: { 'gear-amp': 1, 'gear-nope': 1, constructor: 1 } }).owned, { 'gear-amp': 1 });
+
+  const lobby = createLobby({ seed: () => 5 });
+  const run = (s) => { for (let i = 0; i < Math.round(s * 10); i++) lobby.step(0.1); };
+  const ann = phone(lobby, 'Ann'); run(0.3);
+  const gx = lobby.galaxy, team = gx.person(ann.token).team, bob = { got: [] };
+  const con = lobby.connect((x) => { const m = JSON.parse(x); bob.got.push(m); if (m.t === 'welcome') bob.token = m.token; }); bob.say = (m) => con.message(JSON.stringify(m));
+  bob.say({ t: 'hello', v: VERSION }); gx.people.set(bob.token, { team, sys: gx.gal.homes[team], carry: null }); bob.say({ t: 'galaxy', name: 'Bob' }); run(0.3);
+  const m = lobby.matches.find((x) => x.seats.has(ann.token)), pid = m.seats.get(ann.token).pid, heard = () => bob.got.findLast((x) => x.t === 'seat' && x.pid === pid);
+  assert.ok(m.seats.has(bob.token), 'both in one system');
+
+  ann.say({ t: 'commander', who: 'mechanic', gear: ['torque', 'visor', 'banner'], scheme: 'moss', glow: 'rose', show: false }); run(0.2);
+  assert.equal(heard()?.cmd, undefined, 'not shown: nobody sees them');
+  ann.say({ t: 'commander', who: 'mechanic', gear: ['torque', 'visor', 'banner'], scheme: 'moss', glow: 'rose', show: true }); run(0.2);
+  assert.deepEqual(heard().cmd, { who: 'mechanic', gear: [], scheme: 'moss', glow: 'rose' }, 'shown, without what is not theirs');
+
+  const down = (who) => m.g.events.push({ T: m.g.T + 0.01, type: 'monsterDown', mid: 1, kind: 'wyrm', team, who });
+  down([m.seats.get(bob.token).pid]); run(0.3);
+  assert.ok(!gx.looks.get(ann.token)?.owned['gear-torque'], 'someone else\'s fight gives nothing');
+  assert.ok(!bob.got.some((x) => x.won), 'no commander: no piece');
+  down([pid]); run(0.3);
+  assert.equal(ann.last('looks').won, 'gear-torque');
+  assert.deepEqual(heard().cmd.gear, ['torque'], 'now others see it');
+  const n = ann.got.length; down([pid]); run(0.3);
+  assert.ok(!ann.got.slice(n).some((x) => x.won), 'only the first time');
+  gx.looksOf(ann.token).dust = 10; ann.say({ t: 'treasure', do: 'buy', id: 'gear-visor' }); run(0.2);
+  assert.deepEqual(heard().cmd.gear, ['torque', 'visor'], 'bought: seen at once');
+
+  // in a Wing: the banner with its crest, and in the Wing page
+  ann.say({ t: 'wing', do: 'found', name: 'Sky Talons', tag: 'SKYT' }); run(0.2);
+  assert.ok(heard().cmd.gear.includes('banner') && crestOk(heard().cmd.crest));
+  assert.equal(ann.last('wing').mine.members[0].cmd.who, 'mechanic');
+  // a newcomer's start has them, and your own as the server knows it
+  const late = phone(lobby, 'Ann2'); assert.ok(late.last('start').cmds && late.last('start').commander === null);
+  const g2 = createGalaxy({ seed: 1 }); g2.take(JSON.parse(JSON.stringify(gx.copy(lobby.matches))));
+  assert.deepEqual(g2.cmdOf(ann.token), gx.cmdOf(ann.token), 'a copy keeps them');
+  ann.say({ t: 'commander', who: 'nobody', show: true }); run(0.2);
+  assert.equal(heard().cmd, undefined, 'nonsense is nobody');
+});

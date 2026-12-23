@@ -53,6 +53,7 @@ export function createView(canvas, g, opts = {}) {
   const FX = rift && g.P(me)?.team === 1 ? -1 : 1;
   const FIELD_SP = rift ? 150 : FIELD_SP0 * R / RULES.mapR;
   // far out on a big map, everything is drawn as plain dots (LOD): hundreds of lit spheres would stall a phone
+  const FACE_R = 20;   // a mothership at least this big on the screen: its commander's picture shows (choice)
   const LOD = 6;
   // opts.gl: a canvas under this one; its dots then go to the GPU (gl-dots.js), the rest stays on this 2D canvas
   const ctx2d = canvas.getContext('2d'), gd = opts.gl ? glDots(opts.gl) : null;
@@ -111,6 +112,7 @@ export function createView(canvas, g, opts = {}) {
   const marks = [];         // short-lived rings and streams drawn over the field: { x, y, t, life, color, kind }
   let W = 0, H = 0, dpr = 1, T = 0;
   const view = {
+    faces: [],   // the commanders' small pictures drawn this frame: [{ pid, x, y }]
     cam: { x: 0, y: 0, z: 0.2 }, selected: new Set(), field, marks, hover: null, planet: -1,   // planet: the selected body (planet-card.js)
     plan: null,   // the build ring's pick: { kind, x, y, team, bad, dep }, its range drawn round the spot (drawPlan)
     get size() { return { W, H }; },
@@ -430,6 +432,7 @@ export function createView(canvas, g, opts = {}) {
     }
   }
   function drawMotherships() {
+    view.faces.length = 0;
     for (const p of g.players) {
       if (p.away) continue;   // chill: an empty seat is not on the map
       const [sx, sy] = S(p.x, p.y);
@@ -466,6 +469,13 @@ export function createView(canvas, g, opts = {}) {
       const tag = p.id === me ? '' : view.tagOf?.(p.id);   // a Wing's tag before the name (docs/lms/wings.md)
       const owner = crew ? g.P(p.merc.owner) : null;
       ctx.fillText(p.id === me ? 'You' : crew ? `${p.name} · ${owner.id === me ? 'your crew' : `${owner.name}'s crew`}` : tag ? `[${tag}] ${p.name}` : p.name, sx, sy + r * 1.6 + 2);
+      // the commander someone shows (docs/gear.md): a small picture under their name, close enough to read it; ui.js opens it large on a tap
+      const face = p.id !== me && !p.bot && r >= FACE_R ? view.faceOf?.(p.id) : null;
+      if (face) {
+        const y = sy + r * 1.6 + 2 + 18 + 16; view.faces.push({ pid: p.id, x: sx, y });
+        ctx.save(); ctx.beginPath(); ctx.arc(sx, y, 15, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(face.img, sx - 15, y - 15, 30, 30); ctx.restore();
+        ctx.fillStyle = face.color; ctx.beginPath(); for (let i = 0; i < 20; i++) dotPath(sx + Math.cos(i * Math.PI / 10) * 17.5, y + Math.sin(i * Math.PI / 10) * 17.5, 1.4); ctx.fill();
+      }
     }
   }
 

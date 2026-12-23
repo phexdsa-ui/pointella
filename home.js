@@ -169,6 +169,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-23', text: 'Last Man Standing: win gear for your commander from monsters and treasures, and see who the others are, on the map and in your Wing.', page: 'games/lms.html?hangar=commander' },
   { date: '2026-12-23', text: 'Last Man Standing: pick your commander in the Hangar, dress them, and put them in your frame.', page: 'games/lms.html?hangar=commander' },
   { date: '2026-12-23', text: 'All ten characters can dress up now: 19 new pieces, from Kraken arms to a light blade, and one piece of their own for each.', page: 'games/rigged.html?who=femme-fatale&gear=lastword,kraken&scheme=royal&outfit=1' },
   { date: '2026-12-22', text: 'Face tool: put a character\'s eyes, lips and chin right by dragging, and set how strong each mood is. Nova and Bärchen are tuned with it.', page: 'games/face.html' },
