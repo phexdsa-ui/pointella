@@ -125,6 +125,8 @@ export const FEATURED = [
     section: 'games', kind: 'page', title: 'Relic dealer',
     about: 'Ivan sells junk as ancient treasure. Pick the tale they want to hear, then push the price and watch their face.',
     file: 'games/relic.html', card: 'thumbs/relic-dealer.jpg', go: 'Play',
+  },
+  {
     section: 'games', kind: 'page', tag: 'Race', title: 'Gate Racer',
     about: 'Six ships, three laps: slide your thumb through the gates for a boost, and through a rift to another track.',
     file: 'games/race.html', card: 'thumbs/race.jpg', go: 'Play',
