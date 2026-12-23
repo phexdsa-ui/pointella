@@ -23,6 +23,11 @@ val copyWeb by tasks.registering(Sync::class) {
                 "src/chars/voices/mechanic/52dfffd0.ogg", "src/chars/voices/raider/2d12dd63.ogg", "src/chars/voices/femme-fatale/96ccccb1.ogg",
                 "src/chars/voices/warrior/5a12ad9a.ogg", "src/chars/voices/punk-man/d6e8ce76.ogg", "src/chars/voices/punk-woman/fde415f9.ogg",
                 "src/chars/voices/captain/31fdaf2c.ogg")
+        // the Hangar's commander (games/lms/commander-view.js, docs/gear.md): all ten characters and what they wear
+        include("src/chars/gear/*.js", "src/chars/gear/models/*.glb", "src/chars/cast/models/*/paint.png", "src/chars/view.js", "src/chars/moves/play.js", "src/chars/moves/clips.js", "src/chars/moves/bones.js",
+                "src/chars/cast/models/delinda/delinda-tex.glb", "src/chars/cast/models/delinda/delinda.glb", "src/chars/cast/models/delinda/delinda-low.glb", "src/chars/cast/models/delinda/views/face.json",
+                "src/chars/cast/models/polar-bear/polar-bear-tex.glb", "src/chars/cast/models/polar-bear/polar-bear.glb", "src/chars/cast/models/polar-bear/polar-bear-low.glb", "src/chars/cast/models/polar-bear/views/face.json",
+                "src/chars/cast/models/green-man/green-man-high.glb", "src/chars/cast/models/green-man/green-man.glb", "src/chars/cast/models/green-man/views/face.json", "src/chars/cast/models/green-man/views/*.jpg")
         // the opening's live 3D (games/lms/opening-3d.js, docs/lms/opening.md): its code, the speakers' textured models
         // and the four new ships it flies (SHIPS_3D); tests/test-lms-opening.html checks this list
         include("src/chars/cast/build-textured.js", "src/chars/cast/build-rigged.js", "src/chars/cast/rigged.js", "src/chars/cast/models/*/face.js", "src/chars/face-tune.js", "src/chars/face-rig.js",

@@ -219,6 +219,8 @@ it came from (`p.found[kind]`); they are carried on a jump.
 - **The Hangar** (**choice**): a page (a ✦ disc) that shows your
   mothership, flagships and fleets and the looks you own, to put them on,
   anywhere. Opening is only in the hall.
+  Its last tab is **your commander**, one of the ten characters, dressed
+  ([../gear.md](../gear.md)).
 - **What falls out** (**choice**): a look for one of four:
   - **Wing**: a hall heart, work, sky or crest frame; it goes to your Wing's
     catalogue (kept for you until you join one).

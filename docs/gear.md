@@ -55,15 +55,36 @@ winning one monster fight with that character as your commander. Schemes are fre
 
 **Steps.** 1 the trial on the Characters page (**built**: three pieces, six schemes, on Spike, Nova and
 Bärchen). 2 the other 19 pieces, and colours for all ten (**built**; Phex: "do them"). 3 the commander and the
-Hangar tab. 4 earning online.
+Hangar tab (**built**; Phex: "go"). 4 earning online.
 
 ## On the Characters page
 
 `games/rigged.html`: an **Outfit** key for all ten characters, in the textured look (Jade, who has none, in
 dots). Its keys take the moves' place while it is on, so the picture keeps its room: a tab for each slot (a
 small amber dot: something is worn there) with that slot's pieces, and a tab with the schemes and the glow. Everything is unlocked
-there. What each one wears is kept on the device (`localStorage` `pointella-outfits`). `?outfit=1` opens the
+there. What each one wears there is kept on the device (`localStorage` `pointella-outfits`). `?outfit=1` opens the
 keys, `?who=punk-man&gear=visor,amp&scheme=ember&glow=sky` dresses one from a link (the pieces' ids: `GEAR`).
+
+## Your commander in the Hangar
+
+The last tab of the Hangar in Last Man Standing ([lms/wings.md](lms/wings.md)). A shirt disc under your frame opens
+it straight away, in every mode; so does `lms.html?hangar=commander`.
+
+- **Who you are**: ten names; a tap makes that one your commander, drawn large at the left (upright: on top). A drag
+  turns them. Below the names a tab for each slot and one for the colours, as on the Characters page.
+- **In my frame** (key under the character): their head and shoulders become the picture in your frame, and a new
+  one is made with every change. Tapped again, your own photo is back; a new photo or "No picture" also takes them
+  out. Others do not see it yet, as with a photo.
+- **Everything is open for now** (**choice**): locks come with earning (step 4), so nobody has to wait for them.
+- **The banner** shows your own Wing's crest when you are in one.
+- **Kept on the phone** (**choice**), in the game's own `lms.commander`, apart from what the Characters page keeps:
+  there everything stays open for trying on.
+- three.js and a character (about 5 MB) load only when the tab is opened, and are freed when it is left.
+
+Code: `games/lms/commander.js` (what is kept), `games/lms/commander-view.js` (the tab),
+`src/chars/gear/stage.js` (one dressed character on a picture of its own, and the portrait). Test:
+`tests/test-lms-commander.html`. The app downloads characters and gear one by one, when they are looked at
+(bundle `commander`, [resources.md](resources.md)).
 
 ## How it works
 
