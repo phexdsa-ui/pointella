@@ -278,9 +278,29 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `gethit` | Get hit | sky, coral | taking a blow |  |
 | `fall` | Fall | dot, sky, amber | falling over |  |
 | `outfit` | Outfit | dot, amber, rose | gear and colours |  |
+| `paint` | Colours | soft, rose, amber, mint | colours of a suit |  |
 | `visor` | Dot visor | steel, sky | gear for the eyes |  |
 | `jetpack` | Jetpack | steel, sky, amber | gear for the back |  |
 | `amp` | Loudmouth | steel, dot, ink | Spike's amp |  |
+| `crown` | Crystal crown | sky, peri, steel | gear for the head |  |
+| `steelpad` | Steel pads | steel, sky | gear for the shoulders |  |
+| `scalepad` | Scale pads | mint, amber | gear for the shoulders |  |
+| `jawpad` | Jaw pads | coral, ink | gear for the shoulders |  |
+| `krakenarms` | Kraken arms | lilac, steel | gear for the back |  |
+| `wingbanner` | Wing banner | steel, dot, amber | gear for the back |  |
+| `lightblade` | Light blade | rose, steel | gear for the hand |  |
+| `lantern` | Lantern | steel, amber | gear for the hand |  |
+| `watchereye` | Watcher's eye | steel, coral, ink | gear that flies beside you |  |
+| `hivedrone` | Hive drone | soft, steel, amber | gear that flies beside you |  |
+| `torque` | Big Torque | steel, sky | Nova's wrench |  |
+| `boards` | Admiral's boards | amber, coral | Marek's epaulettes |  |
+| `farsight` | Farsight | steel, mint | Rook's lens |  |
+| `spikes` | Keep Away | ink, rose | Nyx's spiked pads |  |
+| `lastword` | Last Word | steel, amber, coral | Vesper's gun |  |
+| `barrel` | Honigfass | coral, steel, amber | Bärchen's honey barrel |  |
+| `mindcrown` | Mindcrown | lilac, sky, ink | Delinda's floating crystals |  |
+| `sunburst` | Sunburst | amber, ink | Ivan's halo |  |
+| `failsafe` | Failsafe cell | steel, mint, ink | Jade's cracked battery |  |
 | `mouth` | Mouth | rose, ink, coral | the mouth (the Face tool) |  |
 | `reset` | Reset | peri, amber, ink | back to how it was |  |
 | `save` | Save | steel, mint | a file to keep |  |
