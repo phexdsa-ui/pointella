@@ -23,7 +23,10 @@
 import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
 import { PARTS, shipPart } from './ships-each.js';
 import { TESTS } from '../tests.js';
-import { SHIPS, SHIP_TEAMS } from '../src/ships/ships.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { dotsMaterial, loadShip, mirror } from '../src/ships/load-ship.js';
+import { studio } from '../src/ships/studio.js';
+import { SHIPS, SHIP_TEAMS, shineOf } from '../src/ships/ships.js';
 import { TEAMS, FLAGS, FLAG_IDS } from '../games/lms/rules.js';
 import { createBattle, WEAPONS } from '../src/ships/battle.js';
 import * as THREE from 'three';
@@ -132,6 +135,19 @@ try {
     check('Reef is one too: mothership, cruiser, destroyer, dart', ids.filter((id) => SHIPS[id].set === 'reef').join() === 'reef-mothership,reef-cruiser,reef-destroyer,reef-dart');
     check('Dusk is one as well: mothership, cruiser, destroyer, dart', ids.filter((id) => SHIPS[id].set === 'dusk').join() === 'dusk-mothership,dusk-cruiser,dusk-destroyer,dusk-dart');
     const wrong = F.filter((id) => !d().querySelector(`#fleet [data-ship="${id}"] [data-icon="${SHIPS[id].flag}"]`)); check('... and its key shows its own icon', !wrong.length, wrong.join()); }
+  { // polished bronze: it mirrors the studio's strips of light; in the plain room it looked like brown wood
+    for (const [id, want] of [['relic-dart', 'studio'], ['relic-burst', 'studio'], ['regal-dart', 'room'], ['frigate', null]]) {
+      const S = SHIPS[id], tab = d().querySelector(`#sets [data-set="${S.look ?? S.set}"]`); await tap(tab); await until(() => !s().loading, 90000);
+      await tap(d().querySelector(`#fleet [data-ship="${id}"]`));
+      check(`${S.title}: it mirrors ${want ? `the ${want}` : 'nothing'}`, await until(() => s().ship === id, 90000) && s().mirrors === want, s().mirrors);
+    }
+    const r = new THREE.WebGLRenderer({ preserveDrawingBuffer: true }), room = new THREE.PMREMGenerator(r); r.setSize(200, 200);
+    const sh = await loadShip('relic-dart', dotsMaterial()), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, 0.1, 100); cam.position.set(-10, 7, 16); cam.lookAt(0, 0, 0); scene.add(sh.model);
+    const bright = (env, strength) => { mirror(sh, env, strength); r.render(scene, cam); const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d'); g.drawImage(r.domElement, 0, 0); const p = g.getImageData(0, 0, 200, 200).data; let n = 0; for (let i = 0; i < p.length; i += 4) if (p[i] > 215 && p[i] > 1.3 * p[i + 2]) n++; return n; };
+    const dull = bright(room.fromScene(new RoomEnvironment(), 0.02).texture), shiny = bright(room.fromScene(studio(), 0.015).texture, shineOf('relic-dart'));
+    check('... and has bright, warm glints there that the plain room does not give it', shiny > 400 && shiny > 5 * dull, `${shiny} bright spots, ${dull} in the room`);
+    r.dispose();
+  }
   const errors = frameErrors(frame);
   check('no errors in the page', errors.length === 0, errors.join(' | '));
 } catch (e) { check('the checks ran to the end', false, e.message); }

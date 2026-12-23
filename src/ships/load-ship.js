@@ -14,7 +14,7 @@
 //   teamPaint(material, team) a model's glowing parts (bright and bluish in its texture) in the
 //                             team colour; the rest of the hull keeps the ship's own colour
 //   mirror(ship, env)         a ship whose file says what is metal (finish.mjs --maps) mirrors env, a prepared
-//                             surroundings texture (three's PMREMGenerator); others stay as they are. Before teamShip
+//                             surroundings texture (three's PMREMGenerator; polished fleets: studio.js); others stay as they are. Before teamShip
 //   teamShip(ship, team, highlights)  one more of a loaded ship in a team's colours (its own
 //                             materials, so ships of two teams can differ): { root, dots };
 //                             { paint: false }: only the highlights take it (the warp portal's swirl keeps its colours)

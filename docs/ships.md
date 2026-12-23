@@ -64,12 +64,44 @@ it is there only for a ship that has one (`full` in its entry: the file's size i
 show. Two fingers zoom in, on a computer the wheel. Only the full model on show stays in memory (the next one too in Play all); the other ship
 in a battle is a light copy. These are choices made while building.
 
-- **Who has one**: Thorn, Dusk, Orb, Aexes, Reef, Regal and Relic, all nine of each (Phex: "they all should be in 2 qualities"). The older fleets' Tripo ships stay in one
-  quality: the Terran cruiser made again by Sogni from the same picture came out softer than Tripo's (Phex picked "Keep the Tripo ships").
-- **Thorn** was made again from the same pictures, as its light copies had only 300 000 faces, so its shapes differ a little (`again` in the entry; up to 5% of a ship's length): most on the mothership, whose stern hook is
+- **Who has one**: Thorn, Dusk, Orb, Aexes, Reef, Regal and Relic, all nine of each (Phex: "they all should be in 2 qualities"). Of the older fleets the 22 made with
+  Sogni: the Terran, Alien, Dice and Gravity flagships, the Gravity mothership and dart. The Tripo ships stay in one quality: the Terran cruiser made again by Sogni from the same picture came out softer than Tripo's (Phex picked "Keep the Tripo ships").
+- **Thorn** was made again from the same pictures, as its light copies had only 300 000 faces, so its shapes differ a little (`again` in the entry; up to 6% of a ship's length): most on the mothership, whose stern hook is
   gone. **Orb** is built by code: `FULL=1` in front of `spheres.mjs` gives rounder shapes (32 000 to 264 000 faces) and 4K colour, 2 to 3 MB a ship.
 - **How it is made**: from the same raw model with the same `finish.mjs` settings (the ship's README) plus `--texture 4096 --faces 700000` (Relic: `relic.mjs` with `--full`);
   only its `<id>.glb` goes in, the highlights come from the light copy's clean mesh.
+- **The 22 older ones** were made again from their pictures too (`again`), so details differ: the Terran Burster has no needle at its bow, the Gravity Piercer is wider at its stern (a tenth of its length). They keep relief and metal,
+  which their light copies never had; where that pulled the colour away from the light copy, `match.mjs` brings it back. How each was finished (choices made while building, by eye):
+
+<details><summary>Settings of the 22</summary>
+
+| Ship | `finish.mjs --faces 700000 --texture 4096` plus | Colour |
+| --- | --- | --- |
+| `alien-burst` | `--maps --white` | colour matched |
+| `alien-guard` | `--maps --white` | as it came |
+| `alien-jam` | `--maps --white` | colour matched |
+| `alien-pierce` | `--maps --white` | colour matched |
+| `alien-shift` | `--maps --white` | colour matched |
+| `dice-burst` | `--maps --white` | as it came |
+| `dice-guard` | `--maps --white` | as it came |
+| `dice-jam` | `--maps --white` | as it came |
+| `dice-pierce` | `--maps --white` | silver spike (`tip.mjs … 0.27`) |
+| `dice-shift` | `--maps --white` | colour matched |
+| `flag-burst` | `--maps --engines "0.096,0.003;-0.096,0.003" --r 0.034` | colour matched, amber core |
+| `flag-guard` | `--maps --engines "0.103,0.042;-0.098,0.042" --r 0.034` | as it came |
+| `flag-jam` | `--maps --engines "0.128,0.132;-0.038,0.133" --r 0.028` | as it came |
+| `flag-pierce` | `--maps --cut "y < -0.075" --engines "0.1,0.031;-0.09,0.031;0,-0.002" --r 0.02` | as it came |
+| `flag-shift` | `--maps --gain 0.75 --engines "0.103,0.025;-0.099,0.025" --r 0.03` | as it came |
+| `gravity-burst` | `--maps --white` | colour matched, rolled upright (`roll.mjs … 59.9`) |
+| `gravity-dart` | `--maps --white --engines "0,0" --r 0.024` | colour matched |
+| `gravity-guard` | `--maps --white` | colour matched |
+| `gravity-jam` | `--maps --white` | colour matched |
+| `gravity-mothership` | `--maps --white` | colour matched |
+| `gravity-pierce` | `--maps --white` | as it came |
+| `gravity-shift` | `--maps --white` | colour matched, metal 0.05 |
+
+</details>
+
 - **Not on the site**: the page loads them straight from the repo, and the light copies of Thorn, Dusk, Orb, Aexes, Reef, Regal, Relic and every newer fleet too
   ([resources.md](resources.md), "Left in the repo"). They are in no app.
 
@@ -284,6 +316,11 @@ from words, and the picture went into no model. Phex picked the open shells ("Se
 Its light is the team's: lenses, engines and the row of small lamps along the edge take the team colour, the bronze stays. The
 generator tears a light that lies behind something, so `tools/model-kit/relic.mjs` builds the lamps as shapes of their own
 ([model-kit.md](model-kit.md)). Choices made while building, for Phex to confirm: the weapons. Each has a full model too (`models-full/ships/relic-*.glb`, 700 000 faces, 4K).
+
+**What metal mirrors.** Metal has no look of its own, it shows what is round it. In the page's plain grey room the bronze looked brown, like
+wood (Phex, asked whether to make it shinier: "do it"), so the Relic ships mirror a photo studio instead: long strips of light on a dark
+ground (`src/ships/studio.js`). `SHINE` in `src/ships/ships.js` says which fleets do and how strongly; the others keep the room. The
+strips and the strength (1.6) are choices made while building. A page that shows a fleet of polished metal does the same.
 
 The Rim set (2026-12-22): working ships and pirates, the first ones made with
 Sogni instead of Tripo. Phex: "can you try creating a 3D model there? for some

@@ -10,6 +10,9 @@ direction was found and typed by hand.
 | `tools/model-kit/character.mjs` | a character model for yourself, in one go: picture or words in, 3D model out (below) |
 | `tools/model-kit/finish.mjs` | the raw model stands up, nose to +z, only its colour, compressed, and the light copy for the highlights: about 3 s |
 | `tools/model-kit/look.mjs` | one picture with every side of it, the back with a grid |
+| `tools/model-kit/match.mjs` | brings a full model's colour to its light copy's and takes some of the metal's darkness away; `amber` for a core that came red |
+| `tools/model-kit/tip.mjs` | paints everything ahead of a point as polished silver, for a steel spike that came black |
+| `tools/model-kit/roll.mjs` | rolls a finished model about its long axis, for one whose mirror plane `finish.mjs` took wrong; prints which way it spreads |
 | `tools/model-kit/relic.mjs` | finishes the Relic fleet's raw models: bronze over gunmetal, and lamps built as shapes of their own, for lights the generator tears or loses ([ships.md](ships.md)) |
 | `tools/model-kit/spheres.mjs` | builds the Orb fleet's nine ships by code, no picture and no Sogni: for shapes made of balls, rings and rods ([ships.md](ships.md)) |
 | `tools/model-kit/skin.mjs` | the Reef fleet's skin, used by `finish.mjs --skin`; test: `tests/test-model-kit.html` |
@@ -139,7 +142,7 @@ Choices made while building: two pictures a round, a stop to look before the 3D 
    (the Reef ships): `--skin '{"mean":0.25}'`, its settings in `skin.mjs`; it gives every ship of a fleet one look whatever shade Sogni gave it. Sideways although the program says it stands: `--turn`; a crooked tail: `--bend`;
    lopsided: `--mirror -0.03` keeps one side and doubles it. Legs or a tail the generator made up: `--press -0.055` flattens what is under that height and leaves no hole.
    `--maps` keeps the relief and the metal that Sogni delivers beside the colour (6 to 10 MB instead of 4): the page then shows real depth and shine
-   (`mirror` in `src/ships/load-ship.js`). Phex called a model without them "general low quality"; new ships use it. The high pipeline
+   (`mirror` in `src/ships/load-ship.js`; polished metal that looks dull there: [ships.md](ships.md), "What metal mirrors"). Phex called a model without them "general low quality"; new ships use it. The high pipeline
    (700 000 faces, 4096 texture) hardly showed on a ship once the maps were in, so `finish.mjs` brings such a model down to 300 000 and 2048. A loose part or a made-up back: `--cut`. Dark engines: read
    their middles off the back view, `--engines "x,y;x,y" --r <radius>`, or `"x,y,r;x,y,r"` when they differ in size.
    High quality (monsters and whales, Phex: "high quality ones"): the high pipeline's model, then `--maps` (keeps relief
