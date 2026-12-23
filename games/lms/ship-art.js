@@ -22,7 +22,7 @@
 // also takes phase: how far through its movement it is, in radians; its body bends by it (BEASTS).
 import { FLAG_IDS, TEAMS } from './rules.js';
 import { FLEETS, TEAM_FLEETS, fleetOk } from './fleets.js';
-import { BEASTS, movedGLSL } from '../../src/beasts/beasts.js';
+import { BEASTS, movedGLSL, lidsGLSL } from '../../src/beasts/beasts.js';
 
 export const FACTIONS = Object.freeze(TEAM_FLEETS.map(([id]) => ({ id, ...FLEETS[id] })));   // the fleet each team flies until its player picks another
 export const TILT = 0.72;      // how far from straight above, in radians (choice)
@@ -112,7 +112,7 @@ vec3 seen(vec3 p) {        // to right, down, towards you
   return vec3(g.x, g.y * tilt.x - p.y * tilt.y, g.y * tilt.y + p.y * tilt.x);
 }
 uniform float aspect;
-uniform vec3 bend;         // how it moves, how far through it, by how much (src/beasts/beasts.js)
+uniform vec4 bend;         // how it moves, how far through it, by how much, how calm it is (src/beasts/beasts.js)
 ${movedGLSL}
 void main() {
   vec3 p = seen(moved(pos.xyz, bend)); float near = 1.0 / (1.0 - p.z * 0.16);
@@ -128,10 +128,12 @@ uniform sampler2D relief;  // a beast's fine relief (r, g) and shine (b); what s
 uniform float fine;        // 1: it has that
 uniform vec3 gain;         // small ships a little brighter, to be read; how much of the team colour is on the hull; 1: its lights keep their own
 uniform vec4 team;         // its colour; a: beaten
+uniform vec4 bend;
+${lidsGLSL}
 out vec4 o;
 const vec3 L = normalize(vec3(-0.55, -0.6, 0.58)), H = normalize(L + vec3(0.0, 0.0, 1.0));
 void main() {
-  vec3 c = texture(colours, vUv).rgb, n = normalize(vN);
+  vec3 c = lids(texture(colours, vUv).rgb, vP, bend), n = normalize(vN);
   if (n.z < 0.0) n = -n;   // the inside, seen through a gap
   float shine = 0.0, lit = 0.0;
   if (fine > 0.5) {        // the relief lies along the texture: which way that runs here, from the pixels beside this one
@@ -183,7 +185,7 @@ export function shipPainter(gl) {
       gl.uniform1f(U.fine, o.relief ? 1 : 0);
       gl.uniform4f(U.turn, Math.cos(h), Math.sin(h), Math.cos(b), Math.sin(b)); gl.uniform4f(U.place, s.x / W, s.y / H, s.half / W, flip ? -1 : 1);
       const role = roleOf(s.k); gl.uniform3f(U.gain, role === 'ms' ? 1 : role ? 1.35 : 1.05, role === 'small' ? 0.55 : role === 'rim' ? 0.3 : role === 'flag' && s.k >= EXTRA0 ? 0.22 : 0, OWN.has(s.k) || (s.k >= BEAST0 && s.k < EXTRA0) ? 1 : 0);
-      const m = MOVES[s.k - BEAST0]; gl.uniform3f(U.bend, m?.bend ?? 0, s.phase ?? 0, m?.by ?? 0);
+      const m = MOVES[s.k - BEAST0]; gl.uniform4f(U.bend, m?.bend ?? 0, s.phase ?? 0, m?.by ?? 0, s.calm ?? 1);
       gl.uniform4f(U.team, s.rgb[0] / 255, s.rgb[1] / 255, s.rgb[2] / 255, s.dead ? 1 : 0);
       gl.drawElements(gl.TRIANGLES, l.n, gl.UNSIGNED_SHORT, l.from * 2);
     }

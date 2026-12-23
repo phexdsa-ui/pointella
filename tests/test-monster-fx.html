@@ -62,6 +62,19 @@ try {
   { const eggs = () => { const p = shot(() => g.glShip({ k: beastModel('hive'), heading: 2, rgb: [255, 104, 26], phase: 0 }, 160, 160, 110)); let n = 0; for (let i = 0; i < p.length; i += 4) if (p[i] > 235 && p[i + 1] > 70 && p[i + 2] < 130) n++; return n; };
     check('the hive queen\'s eggs shine by themselves', eggs() > 220, String(eggs())); }
 
+  section('calm ones do something now and then');
+  { const at = (k, phase, calm = 1) => shot(() => g.glShip({ k: beastModel(k), heading: 1.2, rgb: [255, 80, 120], phase, calm }, 160, 160, 110));
+    const reds = (p) => { let n = 0; for (let i = 0; i < p.length; i += 4) if (p[i] > 150 && p[i + 1] < 60 && p[i + 2] < 50) n++; return n; };
+    check('the watcher blinks: its red eye shuts and opens again', reds(at('watcher', 0.24)) < reds(at('watcher', 2)) * 0.2 && reds(at('watcher', 2)) > 40 && reds(at('watcher', 8.24)) < reds(at('watcher', 2)) * 0.2, [0.24, 2, 8.24].map((f) => reds(at('watcher', f))).join());
+    check('… one eye at a time', apart(at('watcher', 0.24), at('watcher', 0.24 + 8 * 0.63)) > 20000);
+    const up = light(at('kraken', 6)), down = light(at('kraken', 16.5)), busy = light(at('kraken', 16.5, 0));
+    check('the kraken sinks into its hole and rises again', down < up * 0.75 && light(at('kraken', 21.9)) > up * 0.85, `${up} ${down}`);
+    check('… but not while it fights', busy > up * 0.85, String(busy));
+    const flat = at('wyrm', 14, 0), raised = at('wyrm', 14), far = apart(flat, raised);
+    check('the wyrm lifts its head, only while it is calm', far > 100000 && apart(at('wyrm', 5, 0), at('wyrm', 5)) === 0, String(far));
+    const idle = (s) => { shot(() => realIdle(g, 'maw', 160, 160, 70, 1.2, s)); return gd.fx; };
+    check('a rock drifts to the maw, it swallows it with a flash, then it waits', idle(9 * 0.7) === 1 && idle(9 * 0.9) === 1 && idle(9 * 0.2) === 0, [0.7, 0.9, 0.2].map((f) => idle(9 * f)).join()); }
+
   section('the spider stands');
   const foot = (i, phase, heading) => { const [x, y] = onScreenAt(FEET[i], heading), X = Math.round(160 + x * 110), Y = Math.round(160 + y * 110); return light(shot(() => g.glShip({ k: beastModel('spider'), heading, rgb: [90, 255, 190], phase }, 160, 160, 110)), Math.max(0, X - 9), Math.max(0, Y - 9), Math.min(S, X + 10), Math.min(S, Y + 10)); };
   const quiet = TAP * (UP + 0.3);

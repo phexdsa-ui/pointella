@@ -26,7 +26,8 @@
 //   nest    glowing dust round a treasure
 //   growth  living flesh creeping over the ground: roots with light running through them, egg pods between
 //   stones  a ring of broken stones, floating
-export const FX = Object.freeze({ arm: 0, shadow: 1, shock: 2, blast: 3, flame: 4, beam: 5, pull: 6, bolts: 7, wasp: 8, smoke: 9, aura: 10, light: 11, rift: 12, web: 13, tear: 14, disc: 15, nest: 16, growth: 17, stones: 18 });
+//   rock    one lump of rock, tumbling by t; f: how much it glows from the heat below it
+export const FX = Object.freeze({ arm: 0, shadow: 1, shock: 2, blast: 3, flame: 4, beam: 5, pull: 6, bolts: 7, wasp: 8, smoke: 9, aura: 10, light: 11, rift: 12, web: 13, tear: 14, disc: 15, nest: 16, growth: 17, stones: 18, rock: 19 });
 const FLAT = Math.cos(0.72);   // what lies on the map's ground, seen from the ships' slant (TILT in ship-art.js)
 const LINES = new Set([FX.arm, FX.flame, FX.beam, FX.light]), ON_GROUND = new Set([FX.shock, FX.shadow, FX.rift, FX.web, FX.tear, FX.disc, FX.nest, FX.growth, FX.stones]);
 const FLOATS = 20;
@@ -274,10 +275,17 @@ vec4 stones() {
   vec3 c = vTint.rgb * (ring * 0.75 + ring2 + haze); float A = r.a;
   return vec4(r.rgb * r.a + vTint.rgb * r.a * 0.1 + c * (1.0 - A), A);
 }
+vec4 rock() {
+  vec2 q = (at - vEnds.xy) / vMore.z; float t = vHow.z, c = cos(t), s = sin(t), seed = vMore.w; vec2 g = vec2(q.x * c + q.y * s, q.y * c - q.x * s);
+  float e = atan(g.y, g.x), R = 0.68 + 0.28 * noise(vec2(cos(e), sin(e)) * 1.7 + seed), l = length(q) / R; if (l > 1.0) return vec4(0.0);
+  float b = fbm(g * 3.2 + seed * 3.0) - 0.47; vec3 n = normalize(vec3(q / R + (vec2(fbm(g * 3.2 + vec2(0.12, 0.0) + seed * 3.0), fbm(g * 3.2 + vec2(0.0, 0.12) + seed * 3.0)) - 0.47 - b) * -5.0, sqrt(max(0.05, 1.0 - l * l))));
+  vec3 col = vec3(0.5, 0.45, 0.47) * (0.2 + 1.05 * max(0.0, dot(n, L))) * (0.85 + b) + vTint.rgb * vHow.y * (0.25 + 0.75 * smoothstep(0.5, 1.0, l));
+  float A = smoothstep(1.0, 0.93, l); return vec4(col * A, A);
+}
 void main() {
   int kind = int(vHow.x + 0.5);
   vec4 c = kind == 0 ? arm() : kind == 1 ? shadow() : kind == 2 ? shock() : kind == 3 ? blast() : kind == 4 ? flame() : kind == 5 ? beam() : kind == 6 ? pull() : kind == 7 ? bolts() : kind == 8 ? wasp() : kind == 9 ? smokeAt()
-    : kind == 10 ? aura() : kind == 11 ? light() : kind == 12 ? rift() : kind == 13 ? webAt() : kind == 14 ? tear() : kind == 15 ? disc() : kind == 16 ? nest() : kind == 17 ? growth() : stones();
+    : kind == 10 ? aura() : kind == 11 ? light() : kind == 12 ? rift() : kind == 13 ? webAt() : kind == 14 ? tear() : kind == 15 ? disc() : kind == 16 ? nest() : kind == 17 ? growth() : kind == 18 ? stones() : rock();
   o = c * vHow.w;
 }`;
 

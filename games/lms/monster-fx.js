@@ -12,14 +12,14 @@
 import { FX } from './fx-gl.js';
 import { TILT } from './ship-art.js';
 import { drawBeast } from './looks.js';
-import { BEASTS, FEET, UP, tapAt } from '../../src/beasts/beasts.js';
+import { BEASTS, FEET, UP, headUp, tapAt } from '../../src/beasts/beasts.js';
 
 const ease = (f) => f * f * (3 - 2 * f), part = (f, a, b) => Math.max(0, Math.min(1, (f - a) / (b - a))), lerp = (a, b, f) => a + (b - a) * f;
 export const FX_SIZE = Object.freeze({ kraken: 2.5, maw: 1.35 * 1.3, wyrm: 2.9 * 0.75, hive: 2, spider: 2.6, watcher: 2.1 });
 const PINK = [255, 92, 196], EMBER = [255, 122, 74], GOLD = [255, 176, 60], GROWTH = [255, 104, 26], MINT = [92, 255, 196], RED = [255, 66, 82], LILAC = [176, 128, 255], ICE = [120, 214, 255];
 const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
-const WYRM_JAWS = [0.64, -0.06, 0.36];   // on its model
+const WYRM_JAWS = [0.64, -0.06, 0.36], MAW_JAWS = [0.3, 0.5, 0];   // on their models
 // a point of a model (nose +x, up +y, right-hand side +z, half its length 1) on the screen, from its middle, in half lengths:
 // as ship-art.js draws it
 const CT = Math.cos(TILT), ST = Math.sin(TILT);
@@ -127,8 +127,17 @@ export function realPlace(g, kind, x, y, h, heading, t) {
 }
 // what it does while nobody fights it, drawn over it
 const IDLE = {
+  // now and then a rock comes loose, drifts round and drops into its jaws, which light up as it swallows
+  maw(g, x, y, h, heading, t) {
+    const n = Math.floor(t / 9), f = (t / 9) % 1, [px, py] = onScreenAt(MAW_JAWS, heading), jx = x + px * h, jy = y + py * h, u = part(f, 0.5, 0.86), gulp = part(f, 0.84, 0.99);
+    if (u > 0 && u < 1) {
+      const k = u * u, a = H(n) * 6.28 + u * 2.6, d = h * 1.75 * (1 - k), drop = part(u, 0.8, 1);
+      g.glFx({ kind: FX.rock, x: jx + Math.cos(a) * d, y: jy + Math.sin(a) * d * 0.75, w: h * (0.2 - 0.15 * drop), t: t * 1.6, f: part(u, 0.6, 1) * 0.6, seed: n % 53, rgb: EMBER, a: part(u, 0, 0.12) });
+    }
+    if (gulp > 0 && gulp < 1) g.glFx({ kind: FX.blast, x: jx, y: jy, w: h * 0.42, f: 0.15 + gulp * 0.85, t, seed: n % 41, rgb: EMBER, own: 0.4, a: 0.9 });
+  },
   watcher(g, x, y, h, heading, t) { const a = Math.sin(t * 0.35) * 1.5 + 1.4; g.glFx({ kind: FX.light, x, y, x2: x + Math.cos(a) * h * 3.2, y2: y + Math.sin(a) * h * 2.6, w: h * 0.6, t, rgb: RED, a: 0.7 }); },
-  wyrm(g, x, y, h, heading, t) { for (let i = 0; i < 3; i++) { const f = (t * 0.3 + i / 3) % 1, [px, py] = onScreenAt([WYRM_JAWS[0] + f * 0.3, WYRM_JAWS[1] + f * 0.25, WYRM_JAWS[2] + (i % 2 - 0.5) * 0.08], heading); g.glFx({ kind: FX.smoke, x: x + px * h, y: y + py * h, w: h * (0.12 + 0.16 * f), f: 0.1 + f * 0.9, t, seed: i * 4, rgb: ICE, a: 0.8 }); } },
+  wyrm(g, x, y, h, heading, t) { const { up, look } = headUp(t * BEASTS.wyrm.speed); for (let i = 0; i < 3; i++) { const f = (t * 0.3 + i / 3) % 1, [px, py] = onScreenAt([WYRM_JAWS[0] - up * 0.16 + f * 0.3, WYRM_JAWS[1] + up * 0.5 + f * 0.25, WYRM_JAWS[2] + look * 0.14 + (i % 2 - 0.5) * 0.08], heading); g.glFx({ kind: FX.smoke, x: x + px * h, y: y + py * h, w: h * (0.12 + 0.16 * f), f: 0.1 + f * 0.9, t, seed: i * 4, rgb: ICE, a: 0.8 }); } },
   hive(g, x, y, h, heading, t) { for (let i = 0; i < 7; i++) { const at = (u) => { const a = u * (0.7 + H(i) * 0.6) + i * 0.9, r = h * (0.95 + H(i * 5) * 0.55 + Math.sin(u * 1.3 + i) * 0.12); return [x + Math.cos(a) * r, y + Math.sin(a) * r * 0.7]; }, [px, py] = at(t), [x2, y2] = at(t - 0.05); g.glFx({ kind: FX.wasp, x: px, y: py, x2, y2, w: h * 0.1, t, seed: i, rgb: GOLD }); } },
 };
 export function realIdle(g, kind, x, y, h, heading, t) { if (!IDLE[kind] || !g.glFxOn?.()) return false; IDLE[kind](g, x, y, h, heading, t); return true; }
