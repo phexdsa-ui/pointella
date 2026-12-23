@@ -31,7 +31,8 @@ was one long list of featured cards, then News, Visuals and Tests.
   first `NEWS_SHOWN` are cards, the rest a list behind "Older news". Add an
   entry to `home.js` when shipping something visible: `title` (a few words),
   `text`, and `pic` when its page has no card of its own.
-- **Games**: Last Man Standing over the whole row, Dice, Tower, the mini-games, Relic dealer, Brawl (the feel test, last). A game's button is Play, its Android app a key beside it
+- **Games**: Last Man Standing over the whole row, Dice, Tower, the mini-games, Relic dealer,
+  Gate Racer and Brawl (the feel test, last). A game's button is Play, its Android app a key beside it
   (`apks`). Dice and Tower are two fixed entries, each with its own app: Dice
   opens Crosses & pips (`games/dice.html?game=s1`), Tower the tower preset
   (`?game=tw1`), never the last game played. Phex: "i want the one to launch
