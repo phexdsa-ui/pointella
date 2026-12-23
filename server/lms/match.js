@@ -46,6 +46,7 @@
 import { createGame, defaultPlayers, mapFor, rng, RULES, RULES_VERSION, TEAMS } from '../../games/lms/rules.js';
 import { createBots } from '../../games/lms/bots.js';
 import { RIFT, riftPlayers } from '../../games/lms/rift.js';
+import { fleetOk } from '../../games/lms/fleets.js';
 import { TICK, CHECK_EVERY, COMMANDS, cleanArgs, sum, VERSION } from '../../games/lms/sync.js';
 import { wakeSystem, carryOf } from '../../games/lms/travel.js';
 import { WAR, prizeBoost } from '../../games/lms/war.js';
@@ -120,7 +121,9 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
   const decoAt = (pid) => { if (!galaxy) return null; const t = tokenOf(pid); return t ? galaxy.gx.decoOf(t) : null; };
   // the commander they show (docs/gear.md): beside their name on the map
   const cmdAt = (pid) => { if (!galaxy) return null; const t = tokenOf(pid); return t ? galaxy.gx.cmdOf(t) : null; };
-  const seatNews = (pid) => { const p = g.P(pid), tag = tagOf(pid), deco = decoAt(pid), cmd = cmdAt(pid); all({ t: 'seat', pid, name: p.name, bot: p.bot, ...(testerAt(pid) && { tester: true }), ...(tag && { tag }), ...(deco && { deco }), ...(cmd && { cmd }) }); };
+  // the ships they picked (games/lms/fleets.js): each phone says its own after every start, so nothing is kept here
+  const shipsAt = (pid) => { const s = [...seats.values()].find((x) => x.pid === pid); return s && fleetOk(g.P(pid).team, s.ships) ? s.ships : null; };
+  const seatNews = (pid) => { const p = g.P(pid), ships = shipsAt(pid), tag = tagOf(pid), deco = decoAt(pid), cmd = cmdAt(pid); all({ t: 'seat', pid, name: p.name, bot: p.bot, ...(testerAt(pid) && { tester: true }), ...(tag && { tag }), ...(deco && { deco }), ...(cmd && { cmd }), ...(ships && { ships }) }); };
 
   // the first person still connected
   const host = () => [...seats.values()].find((s) => s.send)?.pid ?? null;
@@ -130,7 +133,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
   const hallMsg = (token, team) => (galaxy ? { hall: galaxy.gx.hallFor(galaxy.sys, token), halls: galaxy.gx.hallsOf(team) } : {});
   function start(s) {
     flush();   // the others' copies and this state end at the same command
-    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save(), testers: testers(), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore, found: galaxy.gx.foundOf(g.P(s.pid).team), opened: galaxy.gx.openOf(g.P(s.pid).team), ...galaxy.gx.warOf(), tags: m.tags(), decos: m.decos(), cmds: m.cmds(), looks: galaxy.gx.looks.get(tokenOf(s.pid)) ?? null, commander: galaxy.gx.commanders.get(tokenOf(s.pid)) ?? null, ...hallMsg(tokenOf(s.pid), g.P(s.pid).team) }) }));
+    s.send(JSON.stringify({ t: 'start', match: m.id, pid: s.pid, seed, size, mode, n, state: g.save(), testers: testers(), ships: [...seats.values()].map((x) => [x.pid, shipsAt(x.pid)]).filter((e) => e[1]), ...(galaxy && { galaxy: galaxy.gx.seed, sys: galaxy.sys, explore: galaxy.gx.explore, found: galaxy.gx.foundOf(g.P(s.pid).team), opened: galaxy.gx.openOf(g.P(s.pid).team), ...galaxy.gx.warOf(), tags: m.tags(), decos: m.decos(), cmds: m.cmds(), looks: galaxy.gx.looks.get(tokenOf(s.pid)) ?? null, commander: galaxy.gx.commanders.get(tokenOf(s.pid)) ?? null, ...hallMsg(tokenOf(s.pid), g.P(s.pid).team) }) }));
     seatNews(s.pid); roomNews();
   }
 
@@ -199,6 +202,7 @@ export function createMatch({ size, seed, code = null, mode = null, from = null,
     },
     // jumped out (g.jump has emptied the seat): the token has no seat here any more
     // their Wing or its tag changed: everyone here hears it
+    ships(token, id) { const s = seats.get(token); if (!s || s.ships === id || !fleetOk(g.P(s.pid).team, id)) return; s.ships = id; seatNews(s.pid); },
     retag(token) { const s = seats.get(token); if (s) seatNews(s.pid); },
     // a hall was built or a place changed: everyone here sees it again
     rehall() { for (const [token, s] of seats) if (s.send && g.P(s.pid)) s.send(JSON.stringify({ t: 'hall', ...hallMsg(token, g.P(s.pid).team) })); },
@@ -703,6 +707,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
             default: no('?');
           }
         },
+        ships: (m) => match.ships(token, m.fleet),
         go: () => match.go(token),
         key: () => match.key(token),
         team: (m) => match.team(token, m.team),

@@ -59,14 +59,15 @@ for (const id of IDS) {
   for (let i = 0; i < count * 3; i += 3) for (const [from, to] of [[P, pos], [N, nor]]) { to[i] = from[i] * c + from[i + 2] * s; to[i + 1] = from[i + 1]; to[i + 2] = -from[i] * s + from[i + 2] * c; }
   const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.length; i++) { lo[i % 3] = Math.min(lo[i % 3], pos[i]); hi[i % 3] = Math.max(hi[i % 3], pos[i]); }
   const half = Math.max(hi[0] - lo[0], hi[2] - lo[2]) / 2, mid = lo.map((v, i) => (v + hi[i]) / 2);
-  let far = 0; if (tall) for (let i = 0; i < pos.length; i += 3) far = Math.max(far, Math.hypot(pos[i] - mid[0], pos[i + 1] - mid[1], pos[i + 2] - mid[2]));
-  const unit = Math.max(half, far / 1.1);   // a building leans out of its square with its corners: they count too
+  const high = (hi[1] - lo[1]) / 2 > half * 0.7;   // a ship on legs (reef-mothership)
+  let far = 0; if (tall || high) for (let i = 0; i < pos.length; i += 3) far = Math.max(far, Math.hypot(pos[i] - mid[0], pos[i + 1] - mid[1], pos[i + 2] - mid[2]));
+  const unit = Math.max(half, far / 1.1);   // a building or a high ship leans out of its square with its corners: they count too
   for (let i = 0; i < pos.length; i++) pos[i] = (pos[i] - (lo[i % 3] + hi[i % 3]) / 2) / unit;
   const attrs = new Float32Array(count * 5); for (let i = 0; i < count; i++) { attrs.set(nor.subarray(i * 3, i * 3 + 3), i * 5); attrs[i * 5 + 3] = U[i * 2]; attrs[i * 5 + 4] = U[i * 2 + 1]; }
   let idx = Uint32Array.from(all); const full = idx.length / 3, lists = [], errs = [];
   for (const [i, n] of LODS.entries()) {
     let [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 0.8, 0.8], null, n * 3, (Number(PX) < 512 ? [0.12, 0.2, 0.4] : [SMALL && !tall ? 0.045 : 0.02, 0.06, 0.2])[i], i || (SMALL && !tall) ? ['Permissive', 'Prune'] : []);   // near: never across a seam of the texture, which smears it
-    if (!i && (beast ? o.length > 40000 * 3 : tall && SMALL && o.length > 24000 * 3)) [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 1.5, 1.5], null, (beast ? 38000 : 16000) * 3, 0.03, ['Permissive']);   // too many small patches of texture for that: across them, but carefully
+    if (!i && (beast || !SMALL ? o.length > 40000 * 3 : tall && o.length > 24000 * 3)) [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 1.5, 1.5], null, (beast || !SMALL ? 38000 : 16000) * 3, 0.03, ['Permissive']);   // too many small patches of texture for that: across them, but carefully
     idx = o; lists.push(o); errs.push(e.toFixed(3));
   }
   // only the corners still in use, in the order they are drawn
