@@ -15,6 +15,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Ivan's new model ([characters.md](characters.md), "Models made with Rodin"): not tried on a phone. His frown and
   narrow eyes are in the shape, so he looks grim in every mood: Phex to say whether to soften them. The fur
   and the front panel follow the thighs, so they stretch a little in high kicks.
+- Brawl's feel test ([brawl.md](brawl.md)): not tried on a phone. Phex to say how taps, swipes, walking and the change of moves feel,
+  and what the line at the top reads (frames a second, slowest frame); confirm the choices marked there.
 - Shared moves and the staged fight ([characters.md](characters.md), "A staged fight"): confirm the
   choices marked there (who fights, who wins, sizes, lines). Bärchen's third arm rides along stiffly (it has no bones of its own); no cries of pain.
 - Promo played live ([promo.md](promo.md)): confirm the shots, lengths, captions and cards;
