@@ -21,6 +21,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 #card.on { opacity: 1; }
 #card .kicker { font: 500 clamp(15px, 2.6vmin, 24px)/1.2 var(--font-text); color: var(--ink-muted); letter-spacing: .4px; }
 #card .title { font: 400 clamp(34px, 9vmin, 96px)/1.05 var(--font-display); background: var(--game-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* the game's name is its logo (lms/logo.js); the words stay for screen readers */
+#card .logo { display: none; position: relative; justify-self: center; width: min(76vw, 760px, 150vh); aspect-ratio: 1000 / 269; margin: 14px 0; }
+#card.logo .logo { display: block; }
+#card.logo .title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #card .sub { font: 500 clamp(16px, 3vmin, 28px)/1.3 var(--font-text); color: var(--dot-soft); }
 /* The caption: one night pill at the top, a mood dot in front */
 #cap { position: fixed; left: 50%; top: max(18px, env(safe-area-inset-top)); z-index: 4; transform: translate(-50%, -8px); padding: 10px 22px 10px 16px;
@@ -51,7 +55,7 @@ body.rec #stage iframe.shot, body.rec #card, body.rec #cap { transition: none; }
 </head>
 <body>
 <div id="stage"></div>
-<div id="card"><div class="field pt-dotfield"></div><div class="kicker"></div><div class="title"></div><div class="sub"></div></div>
+<div id="card"><div class="field pt-dotfield"></div><div class="kicker"></div><div class="title"></div><div class="logo"></div><div class="sub"></div></div>
 <div id="cap" class="pt-pill"></div>
 <div id="wait" aria-hidden="true"><i></i><i></i><i></i></div>
 <div id="ctl" class="pt-pill away">
@@ -65,6 +69,7 @@ body.rec #stage iframe.shot, body.rec #card, body.rec #cap { transition: none; }
 // steps it frame by frame (player.step) and takes the pictures. window.__promo: the player (tests).
 import { CUTS } from './promo/shots.js';
 import { createPlayer } from './promo/player.js';
+import { stillLogo } from './lms/logo.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
 const only = q.get('only')?.split(',').filter(Boolean);
@@ -96,6 +101,9 @@ addEventListener('pointerdown', (e) => {
 });
 (function watch() { requestAnimationFrame(watch); $('wait').classList.toggle('on', player.state.waiting && player.state.playing); setPlay(); })();
 
+document.querySelector('#card .logo').style.display = 'block';   // drawn before the first card shows
+await stillLogo(document.querySelector('#card .logo')).catch((e) => console.warn('logo', e));
+document.querySelector('#card .logo').style.display = '';
 const at = Math.max(0, shots.findIndex((s) => s.id === q.get('shot')));
 player.start(at);
 </script>
