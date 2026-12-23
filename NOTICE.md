@@ -39,8 +39,9 @@ These are **not** covered by the MIT licence. All rights reserved by Phex:
 | The buildings made for Pointella with Sogni (station, turret, warp portal, drill, solar array, gas reactor, shipyard, veil anchor, suppression network, deep mining rig, orbital dock, defence grid, the ancient gate, forge, beacon and bastion, wrecked ship): their models and source pictures | `src/builds/models/` |
 | The monsters and space whales made for Pointella with Sogni (kraken, void maw, star wyrm, hive queen, crystal spider, watcher, whale calf, space whale, elder whale): their models and source pictures | `src/beasts/models/` |
 | The characters made from Phex's pictures (warrior, green-haired man, mechanic, captain, raider, punk man, punk woman, femme fatale): their models, views, face lines and source pictures | `src/chars/cast/models/<name>/` |
+| Doge (made for Pointella with Sogni and Hyper3D Rodin): his model, views, face lines and source picture | `src/chars/cast/models/doge/` |
 | The characters' gear: its models and source pictures | `src/chars/gear/models/` |
-| The small portraits of the ten characters | `src/chars/gear/portraits/` |
+| The small portraits of the characters | `src/chars/gear/portraits/` |
 | The fighters' pictures on Brawl's select screen | `games/brawl/art/` |
 | The cast's portraits in dots, sampled from the characters' front views, in the chill opening scene | `games/lms/cast-dots.js` |
 | The Last Man Standing logo and its film (the drawing, not the code that draws it) | `games/lms/logo.js`, `games/logo.html` |

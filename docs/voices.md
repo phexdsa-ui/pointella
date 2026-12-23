@@ -89,7 +89,7 @@ node src/chars/voices/visemes.mjs --model <their folder> --python v/bin/python [
 (mechanic, bright husky mezzo), Jade (green-haired man, easy baritone), Marek (navy captain,
 firm British alto), Rook (raider, smoky alto, Scottish), Spike (punk man, raspy tenor, London),
 Nyx (punk woman, sharp and sarcastic), Vesper (femme fatale, sultry contralto, French), Bärchen
-(polar-bear, booming growly bass, German), Delinda (rebellious psionic princess, refined mezzo with a
+(polar-bear, booming growly bass, German), Doge (light, soft tenor, innocent and very sure of himself), Delinda (rebellious psionic princess, refined mezzo with a
 defiant edge, written from Phex's story: "she is a princess and psionic. rebelic daughter of the leader of an
 elite human faction").
 
