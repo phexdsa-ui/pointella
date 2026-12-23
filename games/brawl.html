@@ -23,7 +23,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 #keys { grid-area: 2 / 1 / 3 / 3; justify-self: center; display: flex; gap: 6px; }
 #keys .pt-key { width: 42px; height: 42px; padding: 0 0 2px; pointer-events: auto; }
 #keys .pt-key span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#meter { grid-area: 3 / 1 / 4 / 3; justify-self: center; margin: 0; font-size: 12px; line-height: 1.3; color: var(--ink-muted); text-align: center; font-variant-numeric: tabular-nums; }
+#meter { grid-area: 3 / 1 / 4 / 3; justify-self: start; }
 @media (min-aspect-ratio: 5/4) { #top { grid-template-columns: 1fr auto 1fr; } #keys { grid-area: 1 / 2; } .right { grid-area: 1 / 3; } #meter { grid-area: 2 / 1 / 3 / 4; } }
 #combo { position: fixed; z-index: 1; left: max(16px, env(safe-area-inset-left)); top: 34%; margin: 0; font: 400 clamp(30px, 10vmin, 60px)/1 var(--font-display); color: var(--mood-amber); text-shadow: 0 0 24px rgba(255, 209, 102, .6); pointer-events: none; }
 #combo small { display: block; font-size: .36em; margin-top: 6px; }
@@ -50,16 +50,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
     <button id="full" class="pt-key" data-ic="full"><span>Full screen</span></button>
   </div>
   <div class="man right"><b></b><p></p></div>
-  <p id="meter"></p>
+  <div id="meter"></div>
 </div>
 <p id="combo" hidden></p>
 <p id="name"></p>
 <ul id="how" hidden>
   <li><b>Tap</b> quick hits, one after the other</li>
-  <li><b>Swipe</b> at the rival kick, up launch, down sweep, back throw</li>
-  <li><b>Rest, then slide</b> walk, block, jump, duck</li>
+  <li><b>Swipe</b> at the rival kick, down sweep, back throw</li>
+  <li><b>Swipe up</b> jump; up there tap, or swipe any way</li>
+  <li><b>Down, then up</b> launch, then jump after</li>
+  <li><b>Rest, then slide</b> walk, block, duck</li>
   <li><b>Rest, short nudge</b> up or down: sidestep</li>
-  <li><b>Swipe with a turn</b> flying kick</li>
+  <li><b>Down, then at the rival</b> flying kick</li>
 </ul>
 <div id="load"><div id="dots"></div><div id="msg">Loading…</div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -76,6 +78,7 @@ import { SIZES } from '../src/story/fight.js';
 import { createArena } from '../src/story/arena.js';
 import { createThuds } from '../src/story/thuds.js';
 import { createTalker } from '../src/chars/talk.js';
+import { createFps } from '../ui/fps.js';
 import { dressKeys, lit, onStage } from '../ui/viewer.js';
 import { createGestures } from './brawl/gestures.js';
 import { createBout, MOVES, RULE, TPS } from './brawl/rules.js';
@@ -83,7 +86,7 @@ import { createBody } from './brawl/body.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), canvas = $('gl'), stage = $('stage');
 const IDS = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff), pick = (k, d) => (IDS.includes(q.get(k)) ? q.get(k) : d);
-const NAMES = { jab: 'Jab', cross: 'Cross', hook: 'Hook', kick: 'Kick', launcher: 'Launcher', sweep: 'Sweep', throw: 'Throw', special: 'Flying kick', duckJab: 'Low punch', airJab: 'Air punch', airKick: 'Air kick' };
+const NAMES = { jab: 'Jab', cross: 'Cross', hook: 'Hook', kick: 'Kick', launcher: 'Launcher', sweep: 'Sweep', throw: 'Throw', special: 'Flying kick', duckJab: 'Low punch', airJab: 'Air punch', airHook: 'Air hook', airRise: 'Rising kick', dive: 'Dive kick', airKick: 'Air kick' };
 const S = window.__brawl = { ids: [pick('a', 'punk-man'), pick('b', 'polar-bear')], bout: null, bodies: [], loading: true, error: null, frames: 0, slow: q.get('slow') === '1', glow: q.get('glow') !== '0', sound: q.get('voice') !== '0', hold: false, seen: [], happened: [], ms: 0, said: '' };
 if (S.ids[0] === S.ids[1]) S.ids[1] = IDS.find((id) => id !== S.ids[0]);
 
@@ -117,7 +120,7 @@ const facing = () => { const b = S.bout, r = right(); return b ? Math.sign((b.ri
 const gestures = S.gestures = createGestures({ facing, emit(e) {
   if (!S.bout) return;
   if (e.type === 'side') { const a = S.bout.to() + Math.PI / 2, y = eye?.[4] ?? 0; e.view = Math.sign(-Math.sin(a) * Math.sin(y) - Math.cos(a) * Math.cos(y)) || 1; }
-  if (e.type === 'hold') tell('Hyper', 'your ship comes in a later step');
+  if (e.type === 'hold' && e.from !== 'u' && e.to !== 'u') tell('Hyper', 'your ship comes in a later step');
   S.bout.input(e); S.seen.push(e); if (S.seen.length > 60) S.seen.shift(); if (/tap|swipe|turn|side/.test(e.type)) lastGesture = e;
 } });
 let lastGesture = null, trails = [];
@@ -197,18 +200,14 @@ function trace() {
     for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], l = Math.hypot(bx - ax, by - ay); while (left <= l && l > 0) { const u = left / l; pen.beginPath(); pen.arc(ax + (bx - ax) * u, ay + (by - ay) * u, 3, 0, 7); pen.fill(); left += 11; } left -= l; }
   }
 }
-// how fast it runs: the frames of the last two seconds
-let counted = Infinity, last = 0, times = [], work = 0, shown = 0;
-function meter(now, gap, ms) {
-  times.push(gap); if (times.length > 120) times.shift(); work += (ms - work) * 0.05; S.ms = work;
-  if (now - shown < 500 || times.length < 20) return; shown = now; const s = [...times].sort((a, b) => a - b), mid = s[s.length >> 1];
-  $('meter').textContent = `${Math.round(1000 / mid)} fps · slowest ${Math.round(s[Math.floor(s.length * 0.98)])} ms · code ${work.toFixed(1)} ms`;
-}
+// how fast it runs (ui/fps.js); loading does not count
+let counted = Infinity, last = 0;
+const fps = S.fps = createFps({ into: $('meter') });
 function tick(now) {
   requestAnimationFrame(tick); const gap = now - last; last = now; if (S.loading || S.error) return;
   const t0 = performance.now(); gestures.tick(t0 / 1000);
   if (!S.hold) { advance(Math.min(0.05, gap / 1000) * (S.slow ? 0.3 : 1)); three.render(scene, cam); S.frames++; }
-  trace(); if (gap < 1000 && now > counted) meter(now, gap, performance.now() - t0);
+  trace(); if (now > counted) { fps.add('code', performance.now() - t0); fps.frame(now); }
 }
 S.run = (secs) => { for (let i = 0; i < Math.round(secs * TPS); i++) advance(1 / TPS); three.render(scene, cam); };
 

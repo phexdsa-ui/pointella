@@ -40,7 +40,7 @@ import { STRUCT, STRUCT_IDS, teamPays } from './build.js';
 import { buildGalaxy } from './galaxy.js';
 import { crossing, border, shutWhy } from './walls.js';
 import { createGalaxyView } from './galaxy-view.js';
-import { createFps, gpuName } from './fps.js';
+import { createFps, gpuName } from '../../ui/fps.js';
 import { createBuiltView } from './built-view.js';
 import { createPlanetCard, bodyAt } from './planet-card.js';
 import { createWingView } from './wing-view.js';
@@ -1593,8 +1593,8 @@ function showEnd() {
   $('end').hidden = false;
 }
 let lastT = 0, sideT = 0, ended = false;
-// ?fps: a frame meter top left (fps.js), for a phone with no other way to see it
-const fps = q.has('fps') ? createFps(document, () => { const gd = $('mapgl').__glDots, gl = view?.gl; return `gpu ${gl ? 'on' : 'off'}${gl ? ` · ${gd.count.toLocaleString('en')} dots · ${gpuName($('mapgl').getContext('webgl2'))}` : ''}`; }) : null;
+// ?fps: a frame counter top left (ui/fps.js), for a phone with no other way to see it; a tap opens its details
+const fps = q.has('fps') ? createFps({ info: () => { const gd = $('mapgl').__glDots, gl = view?.gl; return `gpu ${gl ? 'on' : 'off'}${gl ? ` · ${gd.count.toLocaleString('en')} dots · ${gpuName($('mapgl').getContext('webgl2'))}` : ''}`; } }) : null;
 // The rules run at a fixed 20 Hz (the step the tests use), not once per drawn
 // frame: at 100 a team, ticking at 60 Hz cost a phone most of its frame.
 // Between ticks the fleets are drawn where they would be (interpolated).
@@ -1649,7 +1649,7 @@ function loop(now) {
   else {
     drawBetween(() => {
       const t0 = fps ? performance.now() : 0;
-      if (fps) view.parts = new Map();
+      if (fps) view.parts = fps.open ? new Map() : null;
       view.frame(dt);
       const t1 = fps ? performance.now() : 0;
       if (fps) { fps.add('map', t1 - t0); fps.map(view.parts, t1 - t0); }
