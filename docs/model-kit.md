@@ -135,6 +135,22 @@ Choices made while building: two pictures a round, a stop to look before the 3D 
    `src/ships/ships.js` or `src/builds/builds.js`, the doc ([ships.md](ships.md), [builds.md](builds.md)), `NOTICE.md`,
    news in `home.js`. The page and its test read the list by themselves.
 
+## Laying the picture back on
+
+A model's texture is softer than its picture: up close the borders between two colours are ragged and fine panel lines are gone
+(Phex on the first Regal ship: "fear they are too low quality"). For the Regal ships the picture went back onto the model before `finish.mjs`:
+
+1. **The camera.** Pixal3D leaves the model turned as its picture saw it, so only a small fit is needed: the model drawn from there
+   is compared with the picture by kind of colour (white, gold, black, ground), not by the colours themselves.
+2. **A small bend.** The picture is bent a few pixels (optical flow, smoothed) so its edges lie on the model's. Large shifts are not trusted.
+3. **Bake.** What the camera sees goes into the texture (4096), and the same picture mirrored onto the far side through the model's
+   mirror plane. What neither sees, the back and the underside, keeps the model's own colours.
+4. **Metal.** What is gold in the picture becomes metal, white and black do not. Half metal looks like chrome, so it is one or the other.
+
+It needs a model that is the same left and right. A soft, flowing picture gives a melted model that no texture saves: make the picture
+again. Editing one good ship's crisp picture into its sister gave clean, matching models every time. The scripts (Python with OpenCV, and a
+browser for the bake) lie in the project's files, not in the repo yet ([gaps.md](gaps.md)).
+
 ## What was tried
 
 All 21 raw models from 2026-12-22 whose files were kept (3 Rim ships, 15 flagships, station, turret, portal) come out

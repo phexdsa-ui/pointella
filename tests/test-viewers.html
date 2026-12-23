@@ -97,13 +97,20 @@ try {
   section('ships');
   check('it loads', await open('games/ships.html', () => W().__ships?.ship));
   await sizes('ships', tabInView);
-  for (const [set, n] of [['terran', 9], ['alien', 9], ['dice', 9], ['thorn', 9], ['dusk', 9], ['orb', 9], ['aexes', 9], ['rim', 3], ['flagship', 40]]) {
+  for (const [set, n] of [['terran', 9], ['alien', 9], ['dice', 9], ['thorn', 9], ['dusk', 9], ['orb', 9], ['aexes', 9], ['regal', 9], ['rim', 3], ['flagship', 45]]) {
     await tap(d().querySelector(`#sets [data-set="${set}"]`));
     const keys = [...d().querySelectorAll('#fleet .pt-key')].filter((b) => !b.hidden);
     check(`tap ${set}: its tab is lit, only its ships are there, the first one loads`, d().querySelector(`#sets [data-set="${set}"]`).classList.contains('on') && keys.length === n
       && keys[0].classList.contains('on') && await until(() => W().__ships.ship === keys[0].dataset.ship, 90000), `${keys.length} ${W().__ships.ship}`);
   }
   await sizes('the flagships', tabInView);
+  { // the lettering loads late and widens the tabs: the lit one must not slip out of its row (it did, with ten fleets)
+    const row = d().querySelector('#sets'), tab = row.querySelector('[data-set="regal"]'), tabs = [...row.querySelectorAll('.pt-tab')], inside = () => { const r = row.getBoundingClientRect(), k = tab.getBoundingClientRect(); return k.left >= r.left - 1 && k.right <= r.right + 1; };
+    await tap(tab); await until(() => W().__ships.ship === 'regal-mothership', 90000);
+    for (const b of tabs) b.style.letterSpacing = '6px';
+    check('the tabs grow wider after the lit one was scrolled to: it is brought back into view', await until(inside, 3000));
+    for (const b of tabs) b.style.letterSpacing = '';
+  }
   { // a faction's tab has its flagships: one opened there stays there, and Flags keeps it on show
     const on = (set) => d().querySelector(`#sets [data-set="${set}"]`).classList.contains('on'), key = () => d().querySelector('#fleet [data-ship="dusk-guard"]');
     await tap(d().querySelector('#sets [data-set="dusk"]')); await until(() => W().__ships.ship === 'dusk-mothership', 90000);

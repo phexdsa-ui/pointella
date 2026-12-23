@@ -26,7 +26,7 @@ starters. can we render them with texture and then add our dot style on top
 
 ## The page
 
-Tabs for the fleet (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Aexes, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
+Tabs for the fleet (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Aexes, Regal, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
 Play all. A faction's tab has its flagships too, so a whole faction is in one place; Flags has those of every faction (a choice made while building). The layout is the viewer page of [ui-patterns.md](ui-patterns.md): nothing can lie on anything else (Phex: "overlaps like those are a nogo"). Drag to turn, the
 wheel zooms; it turns slowly by itself. Loading shows the row of progress
 dots, as on the rigged characters page. Choices made while building: the
@@ -41,7 +41,7 @@ its weapon ahead (Phex: "moving them out and the next in. with effects playing
 while they stand?": a battle against a mark far off its nose that never fires
 back and is never drawn), and flies out the other side; then the next, round
 and round, the next one loading while this one stands. Its name is big in
-Bungee with its fleet under it (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Aexes, Rim: the entry's `set`; a flagship's faction: its `look`). Each ship comes in the next
+Bungee with its fleet under it (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Aexes, Regal, Rim: the entry's `set`; a flagship's faction: its `look`). Each ship comes in the next
 team's colour (Phex: "go through colors too"). A new ship shows only once it is
 placed off to the side (it once flashed in the middle for a frame). It turns Turn on and Battle off; tapping Play all
 again, Turn, Highlights, Battle or a name stops it.
@@ -209,6 +209,22 @@ then "Yes, make the fleet". The name is Phex's: "Aexes is their name".
 The red stays red in every team; the team colour is in the engines and the dot highlights, and the steel is made neutral so it does not
 take it (`finish.mjs --maps --crimson`). Choices made while building, for Phex to confirm: the weapons, the red that stays.
 
+**Regal** (2026-12-23) is a ninth faction: pearl-white armour plates edged in polished gold, with black slots between them. Phex, with a
+picture of a white and gold spired fleet: "got to be able to make something out of that too?" Only the mood comes from it; the shapes are
+our own, and the picture went into no model. Phex said to the first four looks "dont like those", to the second round yes as one fleet
+([regal-look.jpg](mocks/ships/regal-look.jpg)), and to the first 3D "fear they are too low quality". So every model has its picture laid back on
+([model-kit.md](model-kit.md), "Laying the picture back on"), and the ships whose first picture gave a melted or lopsided model got a new one.
+
+| Ship | Look | Files |
+| --- | --- | --- |
+| Regal mothership (`regal-mothership`, drawn as "Crown") | a broad split-nosed hull, a golden wheel in each side, white towers on its back | `models/regal-mothership/` |
+| Regal cruiser (`regal-cruiser`, "Lance") | a flat armoured arrowhead with two golden points and two upright horns | `models/regal-cruiser/` |
+| Regal destroyer (`regal-destroyer`, "Glaive") | two long blades forward, golden fins on the back | `models/regal-destroyer/` |
+| Regal dart (`regal-dart`, "Seraph") | a needle nose, one pair of crescent wings | `models/regal-dart/` |
+
+The gold is real metal (it mirrors the page's surroundings) and stays gold in every team, as the white stays white; the team colour is in
+the engines and the dot highlights. Choices made while building, for Phex to confirm: the name, the weapons, the blue crystals that stay blue.
+
 The Rim set (2026-12-22): working ships and pirates, the first ones made with
 Sogni instead of Tripo. Phex: "can you try creating a 3D model there? for some
 more ships", and after the first one, "ok, do them".
@@ -300,6 +316,16 @@ The Aexes ones (`aexes-<id>`), from words like the rest of that fleet:
 | Bulwark | layers of thick red shield plates over the whole ship |
 | Jammer | a war drum on its back: a round dark dish with a red middle, horns round it |
 | Burster | a spiked mace: a round armoured head on a dark shaft |
+
+The Regal ones (`regal-<id>`), redrawn from the destroyer's and the dart's pictures:
+
+| Flagship | Regal |
+| --- | --- |
+| Shifter | a flat ring round a blue crystal disc, two crescents round the ring |
+| Piercer | one long spear with a golden rail in a slot along its top, four crescent blades at the stern |
+| Bulwark | layered shield plates with golden rims, two blunt crescents forward |
+| Jammer | a golden sphere on its back between two curved blades |
+| Burster | a claw of two long blades round a blue sphere |
 
 In the parade each look flies past on its own. The game's
 ships are light versions of these models in 3D

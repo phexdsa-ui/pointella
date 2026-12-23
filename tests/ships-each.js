@@ -51,6 +51,17 @@ export async function checkEachShip(ids) {
         check('... its hull is red (the destroyer, mostly bare steel, the least), and no spot of it takes the team colour', red > 4000 && blue < 20, `${red} red, ${blue} bluish of 65536`);
         let lamps = 0; sh.model.traverse((o) => { if (o.isMesh && o.material?.name === 'engine-glow') lamps++; }); check('... its engines glow', lamps === 1, lamps);
       }
+      for (const id of ids.filter((x) => x.startsWith('regal-'))) { // white hull and real gold: the white takes no team colour, the gold is metal
+        const sh = await loadShip(id, dotsMaterial()), m = mat(sh);
+        check(`${SHIPS[id].title}: its file has relief and shine`, !!m.normalMap && !!m.metalnessMap);
+        check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
+        const px = (tex) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(tex.image, 0, 0, 256, 256); return g.getImageData(0, 0, 256, 256).data; }, p = px(m.map), q = px(m.metalnessMap); let white = 0, blue = 0, gold = 0, metal = 0;
+        for (let i = 0; i < p.length; i += 4) { const hi = Math.max(p[i], p[i + 1], p[i + 2]), lo = Math.min(p[i], p[i + 1], p[i + 2]); if (hi > 150 && hi - lo < 25) white++; if (hi > 110 && p[i + 2] - p[i] > 25) blue++; if (p[i] > 150 && p[i] - p[i + 2] > 70) { gold++; if (q[i + 2] > 128) metal++; } }
+        check('... its hull is white with gold, and the gold is metal', white > 12000 && gold > 400 && metal > gold * 0.8, `${white} white, ${gold} gold, ${metal} of it metal, of 65536`);
+        if (!['regal-shift', 'regal-burst'].includes(id)) check('... no spot of the hull takes the team colour', blue < 60, `${blue} bluish of 65536`); // those two have a blue crystal, too dark to take the team colour
+        let lamps = 0; sh.model.traverse((o) => { if (o.isMesh && o.material?.name === 'engine-glow') lamps++; });
+        if (id === 'regal-shift') check('... no nozzles, but a blue crystal', blue > 300 && lamps === 0, `${blue} bluish`); else check('... its engines glow', lamps === 1, lamps);
+      }
       const old = await loadShip('frigate', dotsMaterial()); check('a ship without them looks as before', !mirror(old, env) && !mat(old).envMap);
     }
 
