@@ -142,6 +142,28 @@ export function violet(c, gain, { contrast = 1.2, from = 0.28, lean = 4, white =
   return lit / (c.length / 3);
 }
 
+/** Red lacquered armour with black paint and bare steel (the Aexes ships). c: r, g, b, r, g, b, ... of a texture, changed in
+ *  place; answers { red, steel }: how much each was lifted. Every model comes out of its
+ *  picture in its own light: the middle of its red goes to `red`, its brightest bare metal (the 93rd of a hundred) to `steel`, so
+ *  nine ships look like one fleet. Black paint stays black, orange furnace light gets
+ *  stronger. Steel ends up without a blue tint, so the team colour leaves it alone. */
+export function crimson(c, { red = 158, steel = 135 } = {}) {
+  const smooth = (v, a, b) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const redness = (i) => smooth((c[i] - Math.max(c[i + 1], c[i + 2])) / (c[i] + 1), 0.3, 0.6);
+  const at = (list, q, none) => (list.length ? list.sort((a, b) => a - b)[Math.floor(list.length * q)] : none);
+  const reds = [], greys = [], skip = 3 * Math.max(1, Math.floor(c.length / 3 / 120000));
+  for (let i = 0; i < c.length; i += skip) { const k = redness(i), l = (c[i] + c[i + 1] + c[i + 2]) / 3; if (l < 12) continue; if (k > 0.9) reds.push(c[i]); else if (k < 0.1) greys.push(l); }
+  const lift = red / at(reds, 0.5, red), top = at(greys, 0.93, steel);
+  for (let i = 0; i < c.length; i += 3) {
+    const fire = smooth((c[i + 1] - c[i + 2]) / (c[i] + 1), 0.26, 0.4) * smooth(c[i], 120, 190) > 0.5;
+    if (fire) { c[i] = 255; c[i + 1] = Math.min(190, Math.round(c[i + 1] * 1.25)); c[i + 2] = 30; } else {
+      const k = redness(i), l = (c[i] + c[i + 1] + c[i + 2]) / 3, x = Math.min(225, c[i] * lift), m = steel * Math.min(1.15, l / top) ** 1.3;
+      c[i] = Math.round(k * x + (1 - k) * m); c[i + 1] = Math.round(k * x * 0.07 + (1 - k) * m); c[i + 2] = Math.round(k * x * 0.1 + (1 - k) * m);
+    }
+  }
+  return { red: lift, steel: steel / top };
+}
+
 /** Presses flat what sticks out where nothing should (legs under a hull, a made-up tail), in place: everything under
  *  `bottom`, and within 0.1 of the middle everything behind `back`, ends up almost level with it. No hole, unlike a cut.
  *  P, N: x y z, ... of the placed model and its normals. Answers how many points moved. */

@@ -48,7 +48,7 @@ draft in Phex's claude.ai artifacts. Picture:
 
 ## The list
 
-139 icons, the game's plus 23 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
+140 icons, the game's plus 24 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
 the menu, the guide and the chat). "Was" says what a control showed before: an emoji,
 a plain glyph, grey, or one pale colour. All are a **draft for Phex**;
 nothing in the game uses the new drawings yet.
@@ -274,6 +274,7 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `parts` | Moving parts | sky, amber, coral | what moves, in colours |  |
 | `idle` | Idle | sky, dot | standing |  |
 | `look` | Look around | ink, sky, dot | looking around |  |
+| `axe` | Axe | steel, rose | the Aexes fleet's tab |  |
 | `swing` | Swing | steel, amber | a swing of the weapon |  |
 | `walk` | Walk | sky, dot, soft | walking |  |
 | `punch` | Punch | amber, dot, coral | a punch |  |

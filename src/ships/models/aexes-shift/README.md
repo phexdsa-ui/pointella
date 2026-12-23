@@ -1,0 +1,19 @@
+# Aexes Shifter
+
+A ship of the Aexes faction ([docs/ships.md](../../../../docs/ships.md), "The fleet"): red armour, black war paint, bare steel edges.
+
+| File | What |
+| --- | --- |
+| `source/picture.jpg` | the picture (2026-12-23), made on Sogni from words alone |
+| `aexes-shift.glb` | textured model from that one picture, about 300,000 faces, 2K texture |
+| `aexes-shift-low.glb` | the same mesh cut to about 20,000 faces, for the highlights |
+
+The words: "A savage alien flagship that carries two faces: a long slim dagger hull that runs through one huge flat ring of curved crimson axe-blade segments, the ring split into a red half and a bare-steel half, short steel hooks along the outside of the ring. Same alien war fleet style: layered glossy crimson lacquered armour plates with visible panel lines, polished bright bare-steel cutting edges, bold jagged black tribal war paint slashed across the red, dark gunmetal machinery, pipes and gun turrets in open trenches between the plates, a little molten orange light deep inside. Mirror symmetric left and right. Fast, brutal, expensive, extremely detailed science fiction concept art."
+
+## Steps
+
+1. Model from the one picture: Pixal3D (`pixal3d_int8_i23d`), 700 000 faces, 4K texture.
+2. `tools/model-kit/finish.mjs --kind ship --maps --crimson --engines "0.055,0.012,0.02;-0.055,0.012,0.02"` ([docs/model-kit.md](../../../../docs/model-kit.md)): upright, nose to +z,
+   brought down to 300 000 faces and 2K, relief and shine kept, its red and steel in the light of the rest of the fleet, engines lit; and the light copy for the highlights.
+
+Its two engine discs lie at slightly different depths.

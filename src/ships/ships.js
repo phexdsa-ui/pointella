@@ -8,9 +8,9 @@
 //           fleet type it stands for (darts, lance, ward)
 //   turn    how far the model turns about up so its nose points to +z (default pi/2: Tripo's
 //           "front" was the tail); a ship made from one three-quarter picture lies another way
-//   set     its fleet: 'gravity' (Phex's first three and what was made to match), 'terran', 'alien', 'dice', 'thorn' (black living ships), 'dusk' (dark steel sickle wings, violet light), 'orb' (grey spheres), 'rim' (the Rim's working ships and pirates) or 'flagship' (the promo's parade flies a set past together)
+//   set     its fleet: 'gravity' (Phex's first three and what was made to match), 'terran', 'alien', 'dice', 'thorn' (black living ships), 'dusk' (dark steel sickle wings, violet light), 'orb' (grey spheres), 'aexes' (red armour, black war paint), 'rim' (the Rim's working ships and pirates) or 'flagship' (the promo's parade flies a set past together)
 //   flag    the flagship it is (FLAGS in games/lms/rules.js); its key shows that one's icon, not its weapon's
-//   look    a flagship's faction: 'terran', 'alien', 'dice', 'gravity', 'thorn', 'dusk' or 'orb' (the parade flies each look on its own)
+//   look    a flagship's faction: 'terran', 'alien', 'dice', 'gravity', 'thorn', 'dusk', 'orb' or 'aexes' (the parade flies each look on its own)
 //   sogni   made with Sogni though its set was not (the line under the tabs says how a ship was made)
 //   code    built by code, no service (tools/model-kit/spheres.mjs)
 //   front   what its front looks like, for the ships test: 'narrow' (default, a pointed nose), 'wide'
@@ -46,6 +46,10 @@ export const SHIPS = {
   'orb-cruiser': { title: 'Orb cruiser', set: 'orb', code: true, weapon: 'ward', model: 'orb-cruiser.glb', lines: 'orb-cruiser-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: 0 },
   'orb-destroyer': { title: 'Orb destroyer', set: 'orb', code: true, weapon: 'lance', model: 'orb-destroyer.glb', lines: 'orb-destroyer-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'orb-dart': { title: 'Orb dart', set: 'orb', code: true, weapon: 'darts', model: 'orb-dart.glb', lines: 'orb-dart-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  'aexes-mothership': { title: 'Aexes mothership', set: 'aexes', sogni: true, weapon: 'ward', model: 'aexes-mothership.glb', lines: 'aexes-mothership-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'aexes-cruiser': { title: 'Aexes cruiser', set: 'aexes', sogni: true, weapon: 'ward', model: 'aexes-cruiser.glb', lines: 'aexes-cruiser-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'aexes-destroyer': { title: 'Aexes destroyer', set: 'aexes', sogni: true, weapon: 'lance', model: 'aexes-destroyer.glb', lines: 'aexes-destroyer-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'aexes-dart': { title: 'Aexes dart', set: 'aexes', sogni: true, weapon: 'darts', model: 'aexes-dart.glb', lines: 'aexes-dart-low.glb', angle: 1.1, minLen: 2, turn: 0 },
   hauler: { title: 'Hauler', set: 'rim', weapon: 'ward', model: 'hauler.glb', lines: 'hauler-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   miner: { title: 'Mining ship', set: 'rim', weapon: 'lance', model: 'miner.glb', lines: 'miner-low.glb', angle: 0.7, minLen: 1.2, front: 'round', turn: 0 },
   raider: { title: 'Pirate raider', set: 'rim', weapon: 'darts', model: 'raider.glb', lines: 'raider-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
@@ -84,6 +88,11 @@ export const SHIPS = {
   'orb-guard': { title: 'Orb Bulwark', set: 'flagship', look: 'orb', flag: 'guard', code: true, weapon: 'ward', model: 'orb-guard.glb', lines: 'orb-guard-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: 0 },
   'orb-jam': { title: 'Orb Jammer', set: 'flagship', look: 'orb', flag: 'jam', code: true, weapon: 'ward', model: 'orb-jam.glb', lines: 'orb-jam-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   'orb-burst': { title: 'Orb Burster', set: 'flagship', look: 'orb', flag: 'burst', code: true, weapon: 'darts', model: 'orb-burst.glb', lines: 'orb-burst-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: 0 },
+  'aexes-shift': { title: 'Aexes Shifter', set: 'flagship', look: 'aexes', flag: 'shift', weapon: 'darts', model: 'aexes-shift.glb', lines: 'aexes-shift-low.glb', angle: 1.1, minLen: 2, front: 'wide', turn: 0 },
+  'aexes-pierce': { title: 'Aexes Piercer', set: 'flagship', look: 'aexes', flag: 'pierce', weapon: 'lance', model: 'aexes-pierce.glb', lines: 'aexes-pierce-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'aexes-guard': { title: 'Aexes Bulwark', set: 'flagship', look: 'aexes', flag: 'guard', weapon: 'ward', model: 'aexes-guard.glb', lines: 'aexes-guard-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'aexes-jam': { title: 'Aexes Jammer', set: 'flagship', look: 'aexes', flag: 'jam', weapon: 'ward', model: 'aexes-jam.glb', lines: 'aexes-jam-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'aexes-burst': { title: 'Aexes Burster', set: 'flagship', look: 'aexes', flag: 'burst', weapon: 'darts', model: 'aexes-burst.glb', lines: 'aexes-burst-low.glb', angle: 1.1, minLen: 2, turn: 0 },
 };
 
 // Where a ship's files are, from a page one folder deep (games/, tests/).

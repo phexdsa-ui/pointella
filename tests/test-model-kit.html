@@ -14,7 +14,7 @@
 import { createChecks } from './test-touch.js';
 import { appId, askModel, askPictures, checkModel, explain, filtered, findModel, gather, HELP, isPicture, MODELS, PIPELINES, readArgs, readChoice, sharpHead, viewPage, askView, VIEWS } from '../tools/model-kit/character.mjs';
 import { cropHead, FITS, headIn, join, madeFrom, readGlb, readPng, writeGlb, writePng } from '../tools/model-kit/join.mjs';
-import { cross, dot, endsOf, frameOf, nozzleFloor, place, press, unit, ember, violet } from '../tools/model-kit/geometry.mjs';
+import { cross, dot, endsOf, frameOf, nozzleFloor, place, press, unit, crimson, ember, violet } from '../tools/model-kit/geometry.mjs';
 
 // Node's zlib as far as the kit needs it, with nothing packed (blocks of up to 65535 bytes as they are)
 const zlib = {
@@ -151,6 +151,12 @@ try {
     check('the plates get darker, the edges stay bright', Math.max(...e.px(0)) < 42 && Math.min(...e.px(2)) > 195, `${e.px(0)} | ${e.px(2)}`);
     check('a bluish edge goes neutral, so it does not take the team colour (blue over red by 0.02)', e.px(2)[2] <= e.px(2)[0] && e.px(3)[2] <= e.px(3)[0], `${e.px(2)} | ${e.px(3)}`);
     check('a white-hot middle glows when asked', w.lit(3)[2] > 200 && w.lit(2)[2] === 0, `${w.lit(3)} | ${w.lit(2)}`); }
+  section('red armour, black paint, bare steel');
+  { const tex = (k) => [[80, 12, 14], [80, 12, 14], [80, 12, 14], [14, 14, 16], [90, 96, 110], [220, 120, 40]].flatMap((p) => p.map((v) => Math.round(v * k))), go = (k) => { const c = tex(k), did = crimson(c); return { did, px: (i) => c.slice(i * 3, i * 3 + 3) }; }, a = go(1), b = go(0.8);
+    check('two pictures in different light end up with the same red', Math.abs(a.px(0)[0] - 158) <= 1 && Math.abs(b.px(0)[0] - 158) <= 1 && a.px(0)[1] < 20, `${a.px(0)} | ${b.px(0)}`);
+    check('black paint stays black', Math.max(...a.px(3)) < 20, a.px(3));
+    check('steel is bright and neutral, so it does not take the team colour', a.px(4)[0] > 90 && a.px(4)[2] <= a.px(4)[0], a.px(4));
+    check('orange furnace light stays, stronger', a.px(5)[0] === 255 && a.px(5)[1] > 120 && a.px(5)[2] === 30, a.px(5)); }
   section('made-up legs pressed flat');
   { const P = [0, 0.1, 0, 0.2, -0.3, 0, 0.05, 0, -0.5, 0.3, 0, -0.5], N = [0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0], n = press(P, N, -0.05, -0.34);
     check('a leg ends up level with the hull, a tail behind the middle too', n === 2 && Math.abs(P[4] + 0.06) < 1e-9 && Math.abs(P[8] + 0.3464) < 1e-9, P.join(' '));

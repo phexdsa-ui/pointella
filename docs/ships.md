@@ -26,7 +26,7 @@ starters. can we render them with texture and then add our dot style on top
 
 ## The page
 
-Tabs for the fleet (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
+Tabs for the fleet (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Aexes, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
 Play all. A faction's tab has its flagships too, so a whole faction is in one place; Flags has those of every faction (a choice made while building). The layout is the viewer page of [ui-patterns.md](ui-patterns.md): nothing can lie on anything else (Phex: "overlaps like those are a nogo"). Drag to turn, the
 wheel zooms; it turns slowly by itself. Loading shows the row of progress
 dots, as on the rigged characters page. Choices made while building: the
@@ -41,7 +41,7 @@ its weapon ahead (Phex: "moving them out and the next in. with effects playing
 while they stand?": a battle against a mark far off its nose that never fires
 back and is never drawn), and flies out the other side; then the next, round
 and round, the next one loading while this one stands. Its name is big in
-Bungee with its fleet under it (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Rim: the entry's `set`; a flagship's faction: its `look`). Each ship comes in the next
+Bungee with its fleet under it (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Aexes, Rim: the entry's `set`; a flagship's faction: its `look`). Each ship comes in the next
 team's colour (Phex: "go through colors too"). A new ship shows only once it is
 placed off to the side (it once flashed in the middle for a frame). It turns Turn on and Battle off; tapping Play all
 again, Turn, Highlights, Battle or a name stops it.
@@ -193,6 +193,22 @@ is 1 to 2.5 MB. Their only light (city streets, engine floors, a few lamps) is t
 ball: it looks like a known film ship. Choices made while building, for Phex to confirm: the name, the weapons, the six designs
 beyond the picture.
 
+**Aexes** (2026-12-23) is an eighth faction: glossy red armour with jagged black war paint, bare steel cutting edges and dark machinery
+between the plates. Phex, with two pictures of red war-painted ships: "good starting point for another sample". Only the mood comes from
+them; the shapes are our own, made from words, and the pictures went into no model. Phex picked the double axe out of four looks, found
+them "a bit stall and cheap though", and said to the second round "those are good now" ([aexes-look.jpg](mocks/ships/aexes-look.jpg)),
+then "Yes, make the fleet". The name is Phex's: "Aexes is their name".
+
+| Ship | Look | Files |
+| --- | --- | --- |
+| Aexes mothership (`aexes-mothership`, drawn as "Warlord") | an iron citadel with two horns behind a long painted ram | `models/aexes-mothership/` |
+| Aexes cruiser (`aexes-cruiser`, "Cleaver") | a double axe: two crescent blades on a long thin hull | `models/aexes-cruiser/` |
+| Aexes destroyer (`aexes-destroyer`, "Reaver") | a sabre of bare steel under a scaled red back | `models/aexes-destroyer/` |
+| Aexes dart (`aexes-dart`, "Fang") | two flat sickle wings, two big engines | `models/aexes-dart/` |
+
+The red stays red in every team; the team colour is in the engines and the dot highlights, and the steel is made neutral so it does not
+take it (`finish.mjs --maps --crimson`). Choices made while building, for Phex to confirm: the weapons, the red that stays.
+
 The Rim set (2026-12-22): working ships and pirates, the first ones made with
 Sogni instead of Tripo. Phex: "can you try creating a 3D model there? for some
 more ships", and after the first one, "ok, do them".
@@ -274,6 +290,16 @@ The Orb ones (`orb-<id>`), built by code like the rest of that fleet:
 | Bulwark | the ball under a second skin of thick curved plates |
 | Jammer | half a ball, open to the front like a bowl, a sender on a mast in it |
 | Burster | the ball blown into eight pieces round a burning core |
+
+The Aexes ones (`aexes-<id>`), from words like the rest of that fleet:
+
+| Flagship | Aexes |
+| --- | --- |
+| Shifter | a slim hull through a flat ring of axe blades |
+| Piercer | a steel drill in front of a stout red hull, two engine pods |
+| Bulwark | layers of thick red shield plates over the whole ship |
+| Jammer | a war drum on its back: a round dark dish with a red middle, horns round it |
+| Burster | a spiked mace: a round armoured head on a dark shaft |
 
 In the parade each look flies past on its own. The game's
 ships are light versions of these models in 3D

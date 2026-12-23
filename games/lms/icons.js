@@ -216,6 +216,7 @@ export const SHAPES = {
   parts: I('Pages', 'Moving parts', 'what moves, in colours', [['sky', (d) => d.a(50, 44, 34, Math.PI, TAU, 10)], ['amber', (d) => d.l([[32, 52], [68, 52]], 9)], ['coral', (d) => d.a(50, 54, 32, 0.35, Math.PI - 0.35, 10)]]),
   idle: I('Pages', 'Idle', 'standing', [['sky', (d) => d.c(50, 18, 12)], ['dot', (d) => { d.rr(34, 34, 32, 34, 8); d.r(36, 66, 11, 28); d.r(53, 66, 11, 28); }]]),
   look: I('Pages', 'Look around', 'looking around', [['ink', (d) => d.e(50, 50, 42, 24, 0, 7)], ['sky', (d) => d.c(50, 50, 15)], ['dot', (d) => d.c(50, 50, 6)]]),
+  axe: I('Pages', 'Axe', 'the Aexes fleet', [['steel', (d) => d.l([[50, 12], [50, 90]], 9)], ['rose', (d) => { for (const s of [-1, 1]) d.p([[50 + s * 6, 34], [50 + s * 26, 14], [50 + s * 40, 22], [50 + s * 45, 38], [50 + s * 40, 56], [50 + s * 26, 64], [50 + s * 6, 44]]); }]]),
   swing: I('Pages', 'Swing', 'a swing of the weapon', [['steel', (d) => d.l([[34, 66], [88, 12]], 11)], ['amber', (d) => { d.l([[22, 54], [46, 78]], 8); d.l([[30, 70], [12, 88]], 9); }]]),
   walk: I('Pages', 'Walk', 'walking', [['sky', (d) => d.c(54, 14, 11)], ['dot', (d) => { d.l([[52, 32], [48, 58]], 15); d.l([[48, 60], [68, 74], [66, 94]], 10); d.l([[48, 60], [36, 76], [18, 88]], 10); }], ['soft', (d) => d.l([[54, 36], [74, 50]], 8)]]),
   punch: I('Pages', 'Punch', 'a punch', [['amber', (d) => d.rr(44, 30, 38, 40, 12)], ['dot', (d) => d.rr(6, 38, 36, 24, 6)], ['coral', (d) => { d.l([[90, 22], [97, 14]], 6); d.l([[92, 50], [99, 50]], 6); d.l([[90, 78], [97, 86]], 6); }]]),

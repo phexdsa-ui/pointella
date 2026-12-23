@@ -33,6 +33,8 @@ scaled down JPEGs of the originals.
 
 ## Ships
 
+- [aexes-look.jpg](ships/aexes-look.jpg): the first four ships of the red war-paint
+  fleet, second round; Phex: "those are good now" ([../ships.md](../ships.md)).
 - [orb-look.jpg](ships/orb-look.jpg): the look of the grey sphere fleet, a
   large sphere, a smaller one and ring escorts; Phex said yes to it
   ([../ships.md](../ships.md)).
