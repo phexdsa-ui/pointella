@@ -122,7 +122,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 - Rugged and Fierce faces: confirm the choices in [faces.md](faces.md#rugged-and-fierce)
   (names, icons, how far each goes, the look held on top); not yet seen on a phone.
-- `test-playfield-games`: the pool swirl check is flaky.
+- Pool: the face is wider than the pockets, so the cushions stop it before a corner pocket; it only drops now and then
+  (worked out from the sizes in `games/pool.js`, 2026-12-23). Fine as it is, or should it drop like a cue ball? Phex's choice.
 - GitHub Pages deploy: now and then failed with "No artifacts named github-pages": the deploy looked for the
   upload before GitHub listed it. It waits 20 s since 2026-12-21; if it still happens, a fresh run of the
   Pages workflow (`workflow_dispatch` of `pages.yml`) fixes it.
