@@ -70,8 +70,9 @@ try {
       check('cease: its lance off and no more shots', D.bt.beams.length === 0 && D.bt.shots[0] === s0 && D.hits.length === h0, `${D.bt.shots[0]} ${D.hits.length}`); D.bt.dispose(); }
   }
   section('battle');
+  s().stale = true; // the page before must not answer for the new one
   frame.src = `../games/ships.html?ship=${ids[0]}&speed=4`;
-  check('the page loads again, battles at four times the speed', await until(() => s()?.ship === ids[0], 90000));
+  check('the page loads again, battles at four times the speed', await until(() => s() && !s().stale && s().ship === ids[0], 90000));
   await tap(d().getElementById('fight'));
   check('tap Battle: a second ship comes in, the next in the list, in the next team\'s colour', await until(() => s().battle, 90000) && s().battle.foe === ids[1 % ids.length] && s().battle.foeTeam === SHIP_TEAMS[1].id && d().getElementById('fight').classList.contains('on'));
   check('each fights with its weapon (Last Man Standing\'s fleet types)', s().battle.weapons.join() === [SHIPS[ids[0]].weapon, SHIPS[ids[1 % ids.length]].weapon].join(), s().battle.weapons.join());

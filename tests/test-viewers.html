@@ -81,6 +81,11 @@ function boxesApart(w, h) {
   if (cv && Math.abs(cv.width / cv.height - s.width / s.height) > 0.03) out.push(`the picture is stretched: ${cv.width} x ${cv.height}`);
   return out.join(' · ');
 }
+// The row of fleets scrolls where it has little room: the open one is always whole in view, also after a turn of the phone.
+function tabInView(w, h) {
+  const row = d().getElementById('sets').getBoundingClientRect(), on = d().querySelector('#sets .on').getBoundingClientRect();
+  return [boxesApart(w, h), (on.left < row.left - 1 || on.right > row.right + 1) && 'the open tab is scrolled out of its row'].filter(Boolean).join(' · ');
+}
 async function open(url, ready, ms = 90000) {
   frame.style.width = '412px'; frame.style.height = '800px';
   frame.src = `../${url}`;
@@ -91,14 +96,14 @@ async function open(url, ready, ms = 90000) {
 try {
   section('ships');
   check('it loads', await open('games/ships.html', () => W().__ships?.ship));
-  await sizes('ships', boxesApart);
+  await sizes('ships', tabInView);
   for (const [set, n] of [['terran', 4], ['alien', 4], ['dice', 4], ['thorn', 4], ['rim', 3], ['flagship', 25]]) {
     await tap(d().querySelector(`#sets [data-set="${set}"]`));
     const keys = [...d().querySelectorAll('#fleet .pt-key')].filter((b) => !b.hidden);
     check(`tap ${set}: its tab is lit, only its ships are there, the first one loads`, d().querySelector(`#sets [data-set="${set}"]`).classList.contains('on') && keys.length === n
       && keys[0].classList.contains('on') && await until(() => W().__ships.ship === keys[0].dataset.ship, 90000), `${keys.length} ${W().__ships.ship}`);
   }
-  await sizes('the flagships', boxesApart);
+  await sizes('the flagships', tabInView);
   { // two quick taps: the last one wins, and only one ship is in the scene
     const [a, b] = ['terran', 'alien'].map((x) => d().querySelector(`#sets [data-set="${x}"]`));
     a.click(); b.click();
