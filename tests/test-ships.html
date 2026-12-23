@@ -4,11 +4,11 @@
 <script src="../test-errors.js"></script>
 <title>Pointella: ships page test</title>
 <!--
-  The ships page (games/ships.html, the list in src/ships/ships.js) played with simulated touches in a
-  phone-sized frame, for every ship in the list: a tap on its pill loads it with its texture and its
-  glowing dot highlights, and it is drawn frame after frame; it turns by itself, Turn stops and starts
-  that, a drag turns it, Highlights hides and shows the dots; the team pills (Last Man Standing's teams) colour the glowing parts and the highlights; Battle brings in a second ship, both fire their weapons, the bars go down, one bursts into dots and comes back. It needs the network: three.js comes from
-  jsdelivr. How it looks is for a phone.
+  The ships page itself (games/ships.html, the list in src/ships/ships.js) played with simulated touches in a
+  phone-sized frame: a pill for every ship; the team pills (Last Man Standing's teams); shots in bursts; Battle
+  brings in a second ship, both fire, the bars go down, one bursts and comes back; Play all; every fleet whole.
+  Each ship on its own: test-ships-fleets.html and test-ships-flagships.html. three.js comes from jsdelivr.
+  How it looks is for a phone.
 -->
 <style>
   html, body { margin: 0; background: #000; color: #cde; }
@@ -20,10 +20,9 @@
 <iframe id="stage" title="ships page"></iframe>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-import { createChecks, tap, drag, until, wait, frameErrors } from './test-touch.js';
+import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
 import { SHIPS, SHIP_TEAMS } from '../src/ships/ships.js';
 import { TEAMS, FLAGS, FLAG_IDS } from '../games/lms/rules.js';
-import { dotsMaterial, loadShip } from '../src/ships/load-ship.js';
 import { createBattle, WEAPONS } from '../src/ships/battle.js';
 import * as THREE from 'three';
 const t = createChecks(document.getElementById('out'));
@@ -31,48 +30,10 @@ const { check, section } = t;
 const frame = document.getElementById('stage'), ids = Object.keys(SHIPS);
 const s = () => frame.contentWindow.__ships, d = () => frame.contentDocument;
 try {
-  section('the nose leads');
-  // the shared loader turns every ship nose to +z: the pointed end (the reference sheets' front,
-  // nose on; the engines glow at the back). It once turned them tail first.
-  for (const id of Object.keys(SHIPS)) {
-    const sh = await loadShip(id, dotsMaterial()); sh.root.updateMatrixWorld(true);
-    const pts = []; sh.model.traverse((o) => { if (!o.isMesh) return; const P = o.geometry.attributes.position, v = new (sh.root.position.constructor)(); for (let i = 0; i < P.count; i += 7) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); pts.push([v.x, v.z]); } });
-    const z0 = Math.min(...pts.map((p) => p[1])), z1 = Math.max(...pts.map((p) => p[1])), L = z1 - z0;
-    const width = (keep) => { const xs = pts.filter((p) => keep(p[1])).map((p) => p[0]); return Math.max(...xs) - Math.min(...xs); };
-    const front = width((z) => z > z1 - L * 0.15), back = width((z) => z < z0 + L * 0.15);
-    const kind = SHIPS[id].front ?? 'narrow', got = `front ${front.toFixed(2)}, back ${back.toFixed(2)}`;
-    if (kind === 'narrow') check(`${SHIPS[id].title}: the narrow, pointed end is at the front (+z), the wide end at the back`, front < back, got);
-    else if (kind === 'wide') check(`${SHIPS[id].title}: the wide head (jaw, prongs) is at the front (+z), the thin tail at the back`, front > back, got);
-    else check(`${SHIPS[id].title}: about as wide at both ends (within 10%): no pointed nose to check`, Math.abs(front / back - 1) < 0.1, got);
-  }
-
   section('the page');
   frame.src = `../games/ships.html?ship=${ids[0]}`;
   check(`the ${SHIPS[ids[0]].title} loads first`, await until(() => s()?.ship === ids[0], 90000), s()?.error);
   check('a pill for every ship in the list', [...d().querySelectorAll('#fleet button')].map((b) => b.dataset.ship).join('|') === ids.join('|'));
-  for (const id of ids) {
-    const S = SHIPS[id];
-    section(S.title);
-    const started = performance.now();
-    if (s().ship !== id) await tap(d().querySelector(`#fleet [data-ship="${id}"]`));
-    check(`tap ${S.title}: it loads`, await until(() => s().ship === id, 90000), s().error);
-    check('in under 15 s here', (performance.now() - started) / 1000 < 15, ((performance.now() - started) / 1000).toFixed(1));
-    const pill = d().querySelector(`#fleet [data-ship="${id}"]`).getBoundingClientRect();
-    check('its pill is in view', pill.left >= 0 && pill.right <= frame.clientWidth + 1, `${pill.left.toFixed(0)}..${pill.right.toFixed(0)}`);
-    check('with its texture', s().textured);
-    check('and glowing dot highlights along its edges', s().lines > 300, s().lines);
-    check('the progress showed its steps and went away', ['Downloading', 'highlights', 'Ready'].every((w) => s().steps.some((x) => x.includes(w))) && d().getElementById('load').hidden);
-    const f0 = s().frames; check('drawn frame after frame', await until(() => s().frames > f0 + 5, 20000));
-    let y0 = s().yaw; const f1 = s().frames; await until(() => s().frames > f1 + 10, 20000); // ten frames, however slow the machine (each frame is at most 0.1 s of turning)
-    check('it turns by itself', s().yaw - y0 > 0.01, (s().yaw - y0).toFixed(3));
-    await tap(d().getElementById('spin'));
-    y0 = s().yaw; await wait(500); check('tap Turn: it holds still', Math.abs(s().yaw - y0) < 1e-6 && !d().getElementById('spin').classList.contains('on'));
-    await drag(d().getElementById('gl'), { x: 100, y: 320 }, { x: 260, y: 320 });
-    check('a drag turns it', Math.abs(s().yaw - y0) > 0.5, (s().yaw - y0).toFixed(2));
-    await tap(d().getElementById('spin')); check('tap Turn again: it turns again', s().spin && d().getElementById('spin').classList.contains('on'));
-    await tap(d().getElementById('lights')); check('tap Highlights: the dots go', !s().highlights && !d().getElementById('lights').classList.contains('on'));
-    await tap(d().getElementById('lights')); check('tap Highlights again: they are back', s().highlights);
-  }
   section('team colours');
   check('the teams are Last Man Standing\'s, with the same colours', SHIP_TEAMS.map((t) => `${t.name}${t.color}`).join() === TEAMS.map((t) => `${t.name}${t.color}`).join());
   check('a pill for every team, the first lit', [...d().querySelectorAll('#teams button')].map((b) => b.dataset.team).join('|') === SHIP_TEAMS.map((t) => t.id).join('|') && d().querySelector(`#teams [data-team="${SHIP_TEAMS[0].id}"]`).classList.contains('on'));
@@ -109,8 +70,9 @@ try {
       check('cease: its lance off and no more shots', D.bt.beams.length === 0 && D.bt.shots[0] === s0 && D.hits.length === h0, `${D.bt.shots[0]} ${D.hits.length}`); D.bt.dispose(); }
   }
   section('battle');
+  s().stale = true; // the page before must not answer for the new one
   frame.src = `../games/ships.html?ship=${ids[0]}&speed=4`;
-  check('the page loads again, battles at four times the speed', await until(() => s()?.ship === ids[0], 90000));
+  check('the page loads again, battles at four times the speed', await until(() => s() && !s().stale && s().ship === ids[0], 90000));
   await tap(d().getElementById('fight'));
   check('tap Battle: a second ship comes in, the next in the list, in the next team\'s colour', await until(() => s().battle, 90000) && s().battle.foe === ids[1 % ids.length] && s().battle.foeTeam === SHIP_TEAMS[1].id && d().getElementById('fight').classList.contains('on'));
   check('each fights with its weapon (Last Man Standing\'s fleet types)', s().battle.weapons.join() === [SHIPS[ids[0]].weapon, SHIPS[ids[1 % ids.length]].weapon].join(), s().battle.weapons.join());
@@ -153,11 +115,13 @@ try {
   await tap(d().getElementById('fight'));
   await tap(tourBtn); await tap(d().querySelector(`#fleet [data-ship="${ids[2]}"]`));
   check('a name tap stops it and shows that one', !s().tour && await until(() => s().ship === ids[2], 90000));
-  { const odd = ids.filter((id) => !['gravity', 'terran', 'alien', 'dice', 'rim', 'flagship'].includes(SHIPS[id].set)); check('every ship belongs to a fleet, named under it in the tour (gravity, terran, alien, dice, rim, flagship)', !odd.length, odd.join(' ')); }
+  { const odd = ids.filter((id) => !['gravity', 'terran', 'alien', 'dice', 'thorn', 'dusk', 'rim', 'flagship'].includes(SHIPS[id].set)); check('every ship belongs to a fleet, named under it in the tour (gravity, terran, alien, dice, thorn, dusk, rim, flagship)', !odd.length, odd.join(' ')); }
   { // the flagships: every one the game has, by its name, its key with its own icon
     const F = ids.filter((id) => SHIPS[id].flag);
-    for (const look of ['terran', 'alien', 'dice', 'gravity']) { const L = F.filter((id) => SHIPS[id].look === look); check(`every flagship of the game has a ${look} ship, with its name`, L.map((id) => SHIPS[id].flag).join() === FLAG_IDS.join() && L.every((id) => SHIPS[id].title.endsWith(FLAGS[SHIPS[id].flag].name) && SHIPS[id].set === 'flagship'), L.join()); }
+    for (const look of ['terran', 'alien', 'dice', 'gravity', 'thorn', 'dusk']) { const L = F.filter((id) => SHIPS[id].look === look); check(`every flagship of the game has a ${look} ship, with its name`, L.map((id) => SHIPS[id].flag).join() === FLAG_IDS.join() && L.every((id) => SHIPS[id].title.endsWith(FLAGS[SHIPS[id].flag].name) && SHIPS[id].set === 'flagship'), L.join()); }
     check('Gravity is a whole faction: Phex\'s first three ships, a mothership and a dart', ids.filter((id) => SHIPS[id].set === 'gravity').join() === 'frigate,destroyer,cruiser,gravity-mothership,gravity-dart');
+    check('Thorn is a whole faction too: mothership, cruiser, destroyer, dart', ids.filter((id) => SHIPS[id].set === 'thorn').join() === 'thorn-mothership,thorn-cruiser,thorn-destroyer,thorn-dart');
+    check('Dusk is one as well: mothership, cruiser, destroyer, dart', ids.filter((id) => SHIPS[id].set === 'dusk').join() === 'dusk-mothership,dusk-cruiser,dusk-destroyer,dusk-dart');
     const wrong = F.filter((id) => !d().querySelector(`#fleet [data-ship="${id}"] [data-icon="${SHIPS[id].flag}"]`)); check('... and its key shows its own icon', !wrong.length, wrong.join()); }
   const errors = frameErrors(frame);
   check('no errors in the page', errors.length === 0, errors.join(' | '));

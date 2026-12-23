@@ -48,14 +48,23 @@ that the model is whole (a body, its colours) and opens it in the browser. You g
 
   On a whole body `high` gives natural skin where `default` turned it red (same picture, 2026-12-22); the eyes stay unclear on
   both, only a head of its own makes them right. A `--model` typed beside it wins.
+- `--views`: four sides instead of one (Phex: "sogni has also 4 views"). After you pick the picture it makes the left, back and right
+  side from it and opens them; `left`, `back` or `right` with a few words makes that one again, Enter goes on, `s` takes only the
+  front. The model comes from `pixal3d_multiview_int8_i23d`, which only the fast network has (Sogni's
+  count of machines on 2026-12-23: 7 there, none on the slow one). So on the slow network the run stops after the pictures, and
+  `--continue <folder>` builds the model from them later; with `--slow` behind it, from the front picture alone. Left and right are the
+  person's own, as Sogni wants them: swapped, the model stands turned round. The four have to match in hair, clothes, pose and
+  size. Not with `--head`. Such a run keeps the content filter on and does not take `db-krea` (a choice made while building). On
+  ships several views were clearly worse than one; on a character it is not tried yet, nor whether the sharp face lands as well
+  on such a model.
 - `--model <name>`: which of Sogni's picture models, `--models` lists them (Phex: "can i select the model?"); `m` at the
   question changes it on the way. Only ones that both networks have and that are not Spark-only at Sogni. From a picture: `qwen` (usual),
   `qwen-best`, `krea`, `flux`, `db-krea` (Dark Beast KREA 2, added by Phex); from words: `zimage` (usual), `zimage-best`, `krea`, `qwen`, `flux`, `db-krea`. The 3D step has no
-  choice: only Pixal3D makes a model from one picture there. Which one is best for characters is not compared yet.
+  choice: only Pixal3D makes models there. Which one is best for characters is not compared yet.
 - Always on the subscription, never Spark. When the fast network refuses (its share for the day is used up), it goes on
   with the slow one by itself.
 - Sogni's content filter is off (`disableNSFWFilter`, Phex's choice), but on for all jobs of a run that makes a sharp head
-  (`--pipeline high`), and a `db-krea` body gets no sharp head (a choice made while building).
+  (`--pipeline high`) or four views, and a `db-krea` body gets no sharp head (a choice made while building).
 - Jobs on the slow network sometimes hang while a new one takes a minute or two (seen 2026-12-22). So each picture is a job
   of its own, a silent job gets another beside it after 4 minutes (2 on the fast network), and with one picture in, the
   other has a minute and a half more. After 25 minutes with nothing it gives up.
@@ -73,22 +82,32 @@ Phex (2026-12-22), on the blurry eyes: "you said you want to do highres head on 
 the picture it cuts the head out of it (`cropHead`), makes two close-ups from that, you pick one (`s` skips it), and that
 picture itself is laid onto the front of the model's face. `join.mjs` does that in plain Node in about ten seconds:
 
-1. **Look at the model's head from the front** (`seen`).
-2. **Find where the picture lies on it** (`lay`): outline and brightness first, then brows, eyes and mouth.
-3. **Give the front of the head a picture of its own** (`join`): the photo in the middle, the body's own colours towards the
-   sides, below the chin wherever the two have other colours, and on everything behind. No triangle is cut or moved.
+1. **Look at the model as its picture did** (`through`, `CAMERA`): Sogni builds the model for a camera about 1.7 figures in
+   front of its middle, so a face, being nearer, stands higher in the picture than the model's face does from straight ahead.
+2. **Stand the model in the picture it was made from** (`stand`), by its outline; its own eyes and mouth may correct that a little.
+3. **Find the photo's eyes, nose and mouth in that picture** (`match`). Both are sharp, so this is sure: the same face came
+   out at .01 to .43 unlike, another one at .71 and more. Over `FITS` (.6) nothing is laid on, the body keeps its own face.
+4. **Give the front of the head a picture of its own** (`join`): the photo in the middle, the body's own colours towards the
+   sides, below the chin wherever clothes start (bare skin on both goes on), and on everything behind. No triangle is cut or moved.
+5. **Carry its colours round the head** (`recolour`): Sogni can paint hair in the colour of skin, which showed as a pink rim
+   and a pink back on Phex's character. Every spot down to the shoulders changes as the photo changed the spots like it: near
+   it, as far back, of the same colour. The body's own strands and shadows stay, so the back is plainer than the front.
 
-A picture less alike than `FITS` is not laid on, you get the body with its own face. By hand, also with files from
-earlier runs and without Sogni: `node tools/model-kit/join.mjs body.glb head.png out.glb`.
+By hand, also with files from earlier runs and without Sogni: `node tools/model-kit/join.mjs body.glb head.png out.glb`. It
+takes the `picture-….png` beside the body whose outline fits (or a fourth name) and writes `out.html` to look at.
 
 The first way (PR 430) made the head a second 3D model, cut the body's head off and set it on. Phex (2026-12-23): "severing
 head off and reattaching isn't working well", and of the skin and eyes "definitely didn't come from the original rendered heads
 quality". A bare neck showed the cut, long hair left pieces, and Sogni's 3D step itself turns the skin red and the eyes
 blurry, on the head model too. The photo keeps both, and it needs one 3D job less.
 
-Tried on three models (captain, woman, man with a visor). Weak spots: from the side the hair is still the body's own; the
-shape under the photo stays soft; a visor or a thick moustache can keep ragged spots of the old colours. That the picture is
-of another person is not noticed.
+Tried on three models (captain, woman, man with a visor). Weak spots: from the side and behind the hair has the right colour but no strands from the photo; hair below the shoulders keeps its colour; the
+shape under the photo stays soft; under a visor's edge old colours can stay. All pictures must be `.png`.
+
+At first the photo was placed by comparing it with the model's own blurred face from straight ahead. Those three came out
+right, Phex's next character did not (2026-12-23, "the gap is gone ... but"): eyes, nose and mouth sat too low, with ragged
+patches at the brows. Spots as light as the photo's ground (grey eyes, a shine on the skin) were also taken for ground; now
+only what reaches the photo's edge is ground (`cutOut`).
 
 Choices made while building: two pictures a round, a stop to look before the 3D step, the folder.
 
@@ -103,7 +122,11 @@ Choices made while building: two pictures a round, a stop to look before the 3D 
    Kind: `ship`; `front` for a thing that stands and has a left and a right (turret, gate); `round` for one that has
    none (station). Read what it says: `notes` name what it was unsure of, `ends.says` is the entry's `front`.
 4. **Look.** `look.mjs out.jpg src/ships/models/<id>/<id>.glb`. Wrong way round: `--flip`. Too dark or too bright:
-   `--gain`. White steel in the team colour: `--white`. A loose part or a made-up back: `--cut`. Dark engines: read
+   `--gain`. White steel in the team colour: `--white`. A black hull with red light in its gaps (the Thorn ships): `--ember 0.62`; light that spilled over the hull in the picture: `--ember 0.62,110`. Dark steel with violet light
+   (the Dusk ships): `--violet 1.1,1.2`, its settings at the top of the file. Legs or a tail the generator made up: `--press -0.055` flattens what is under that height and leaves no hole.
+   `--maps` keeps the relief and the metal that Sogni delivers beside the colour (6 to 10 MB instead of 4): the page then shows real depth and shine
+   (`mirror` in `src/ships/load-ship.js`). Phex called a model without them "general low quality"; new ships use it. The high pipeline
+   (700 000 faces, 4096 texture) hardly showed on a ship once the maps were in, so `finish.mjs` brings such a model down to 300 000 and 2048. A loose part or a made-up back: `--cut`. Dark engines: read
    their middles off the back view, `--engines "x,y;x,y" --r <radius>`.
 5. **Light, for the game** (any ship it flies). `game.mjs src/ships/game 1024 <id>`, a flagship with 512, a small ship with 256: its light version for Last
    Man Standing's map ([lms/model-ships.md](lms/model-ships.md)). Redo it whenever that ship's model changes.
@@ -124,4 +147,7 @@ before. The six compared side by side with the ones in the repo match them.
   picture models hung for minutes there; `krea2_turbo_fp8_scaled` (8 steps) made a picture in 10 to 80 s from the same words,
   and `pixal3d_int8_i23d` a model in 4 to 10 minutes. Say what a thing is not: "gas tanks" came out as camping-gas
   bottles, a "warship hull" as a sea ship, "bronze cannons" as muzzle loaders.
+- **One name at Sogni** (2026-12-23): a program that signs in with a new `appId` each run uses up the address's names for
+  the day ("Too many app-ids for this address", 4061) and then nothing connects until 00:00 UTC. Both programs keep one
+  (`appId` in `character.mjs`); a second one at the same time gets another with `SOGNI_APP_ID=<name>`, always the same.
 - `sogni.mjs` is the one part not run against the service since it moved into the repo (the key was not in that session).

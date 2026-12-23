@@ -21,6 +21,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
   .vw .pt-tab.on { height: 50px; }
 }
 
+/* more tabs than fit: the row scrolls sideways like .vw-pick (pickRow in viewer.js), each tab keeps its whole word; the rule stays under all of it */
+.vw .vw-tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; background: linear-gradient(var(--rim-strong), var(--rim-strong)) bottom / 100% 1px no-repeat; }
+.vw .vw-tabs::-webkit-scrollbar, .vw .vw-tabs::after { display: none; }
+.vw .vw-tabs .pt-tab { flex: 1 0 auto; padding: 0 5px; }
+
 /* words over the picture: one column at its top, so they never cover each other */
 .vw-over { position: absolute; top: 6px; left: 0; right: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 16px; text-align: center; pointer-events: none; }
 .vw-credit { margin: 0; text-align: center; font-size: 12px; line-height: 1.3; color: var(--ink-muted); }
@@ -29,9 +34,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 /* what to look at: a row of keys that scrolls sideways, fading at the edge where there is more */
 .vw-pick { display: flex; justify-content: safe center; gap: 6px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding: 2px 0 6px; }
 .vw-pick::-webkit-scrollbar { display: none; }
-.vw-pick.more-right { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
-.vw-pick.more-left { -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(270deg, #000 calc(100% - 44px), transparent); }
-.vw-pick.more-left.more-right { -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, transparent, #000 44px calc(100% - 44px), transparent); }
+:is(.vw-pick, .vw-tabs).more-right { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
+:is(.vw-pick, .vw-tabs).more-left { -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(270deg, #000 calc(100% - 44px), transparent); }
+:is(.vw-pick, .vw-tabs).more-left.more-right { -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, transparent, #000 44px calc(100% - 44px), transparent); }
 .vw-pick .pt-key { flex: none; height: 40px; white-space: nowrap; }
 
 /* what to do with it: keys in even columns, the icon over its word */
