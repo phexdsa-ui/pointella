@@ -425,7 +425,7 @@ export function createView(canvas, g, opts = {}) {
       }
       // the ghost of the mothership, more solid as it charges
       ctx.globalAlpha = 0.15 + 0.6 * k;
-      drawMothership(ctx, sx, sy, r * (0.6 + 0.4 * k), T, col, { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull, ...helmOf(p) });
+      drawMothership(ctx, sx, sy, r * (0.6 + 0.4 * k), T, col, { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull, fleet: view.fleetOf?.(p.id), ...helmOf(p) });
       ctx.globalAlpha = 1;
       if (p.id === me) {
         for (const id of t.fids) { const f = g.F(id); if (f && f.state !== 'home') dottedLine(f.x, f.y, t.x, t.y, BLUE, { step: 18, size: 1.3, a: 0.45, off: (T * 2) % 1 }); }
@@ -468,7 +468,7 @@ export function createView(canvas, g, opts = {}) {
       // glow: only your own carries the face's blue
       if (p.id === me) { ctx.fillStyle = 'rgba(64,140,255,0.16)'; ctx.beginPath(); dotPath(sx, sy, r * 2.1); ctx.fill(); }
       // a lit sphere of dots with two orbit rings, in its team's die look (looks.js)
-      drawMothership(ctx, sx, sy, r, T, col, { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull, ...helmOf(p),
+      drawMothership(ctx, sx, sy, r, T, col, { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull, fleet: view.fleetOf?.(p.id), ...helmOf(p),
         state: !dead ? 'ok' : p.lastStand === 'spent' ? 'burn' : 'armed', shield: p.shieldOn && domeOf(p) });
       // looks out of treasures (treasure.js, deco.js; docs/lms/wings.md step 4): a halo, a pattern, sparks
       const deco = view.decoOf?.(p.id);
@@ -569,7 +569,7 @@ export function createView(canvas, g, opts = {}) {
         ctx.fill();
       }
       // ships: lit little bodies of dots once there is room (looks.js), plain dots when far out
-      const ss = 5 * sc, head = Math.atan2(sin, cos);
+      const ss = 5 * sc, head = Math.atan2(sin, cos), look3 = view.fleetOf?.(f.owner) ?? null;   // look3: the ships its player picked (fleets.js)
       // a treasure's fleet look (deco.js): a trail behind every ship, an engine glow
       const fdeco = ss >= 3 && !docked ? view.decoOf?.(f.owner)?.fleet : null;
       if (fdeco && (fdeco.trail || fdeco.glow)) for (let i = 0; i < n; i++) {
@@ -579,29 +579,29 @@ export function createView(canvas, g, opts = {}) {
       }
       ctx.fillStyle = col;
       ctx.beginPath();
-      const near3 = ss >= 4 && !docked && fleetShipOf(col, f.type) >= 0 ? [] : null;   // in 3D once there is room
+      const near3 = ss >= 4 && !docked && fleetShipOf(col, f.type, look3) >= 0 ? [] : null;   // in 3D once there is room
       for (let i = 0; i < n; i++) {
         let [lx, ly] = formation(f.type, i, n);
         let hd = head;
         if (f.type === 'dart' && fx.on) { lx += Math.sin(T * 23 + i * 1.7) * 5; ly += Math.cos(T * 19 + i * 2.3) * 5; hd += Math.sin(T * 9 + i) * 0.5; }
         if (f.type === 'ward') { const k = fx.on ? 1 + 0.25 * Math.sin(fx.k * Math.PI) : 1; lx *= k; ly *= k; hd = head + Math.atan2(ly, lx) + Math.PI / 2; }
         const x = sx + (lx * cos - ly * sin) * sc * 1.4, y = sy + (lx * sin + ly * cos) * sc * 1.4;
-        if (near3) { drawShipHD(ctx, x, y, ss * 0.65, col, hd, f.type, T, i, 'trail'); near3.push(x, y, hd); }
+        if (near3) { drawShipHD(ctx, x, y, ss * 0.65, col, hd, f.type, T, i, 'trail', look3); near3.push(x, y, hd); }
         else if (ss < 3 || docked) dotPath(x, y, zr);
-        else if (ss >= 7) drawShipHD(ctx, x, y, ss * 0.6, col, hd, f.type, T, i);   // close in: the hi-res hull
+        else if (ss >= 7) drawShipHD(ctx, x, y, ss * 0.6, col, hd, f.type, T, i, null, look3);   // close in: the hi-res hull
         else drawShip(ctx, x, y, ss, col, hd, f.type);
       }
-      if (near3) for (let i = 0; i < near3.length; i += 3) drawShipHD(ctx, near3[i], near3[i + 1], ss * 0.65, col, near3[i + 2], f.type, T, i / 3, 'hull');
+      if (near3) for (let i = 0; i < near3.length; i += 3) drawShipHD(ctx, near3[i], near3[i + 1], ss * 0.65, col, near3[i + 2], f.type, T, i / 3, 'hull', look3);
       else ctx.fill();
       // the flagship: the fleet's modifier, behind Darts and Lances, in the middle of Wards (looks.js)
       if (f.flag && (!docked || P.z > 0.25)) {
-        const model = !docked && flagshipOf(col, f.flag) >= 0;
+        const model = !docked && flagshipOf(col, f.flag, look3) >= 0;
         // in 3D it is drawn bigger than its fleet's ships, so it shows at normal zoom, and keeps clear of them
         const fs = model ? Math.max(ss * 1.5, Math.min(7.5, P.z * 25)) : docked ? Math.min(ss, 3.9) : ss;   // docked: a bright dot
         let [fl, fy] = FLAG_AT[f.type];
         if (model && fl) fl = Math.min(fl, (f.type === 'dart' ? -20 : -14) - fs * 1.8 / (sc * 1.4));
         const bow = model ? bowOf(f, head) : null, fx0 = sx + (fl * cos - fy * sin) * sc * 1.4, fy0 = sy + (fl * sin + fy * cos) * sc * 1.4;
-        drawFlagship(ctx, fx0, fy0, fs, col, bow ? bow.a : head, f.flag, T, { map: model, bank: bow ? bow.v * 0.25 : 0, bare: ss < 4 });
+        drawFlagship(ctx, fx0, fy0, fs, col, bow ? bow.a : head, f.flag, T, { fleet: look3, map: model, bank: bow ? bow.v * 0.25 : 0, bare: ss < 4 });
         const crown = !docked && ss >= 4 ? view.decoOf?.(f.owner)?.flagship?.crown : null;
         if (crown) drawCrown(ctx, fx0, fy0, fs, bow ? bow.a : head, T, crown);
       }
@@ -786,7 +786,7 @@ export function createView(canvas, g, opts = {}) {
     if (v.moved) dottedLine(v.tx, v.ty, v.x, v.y, BLUE, { step: 12, size: 1.4, a: 0.6, off: (T * 2) % 1 });
     dottedCircle(v.x, v.y, 120, BLUE, { step: 10, size: 1.8, spin: T * 2, a: 0.9 });
     ctx.globalAlpha = 0.55;
-    drawMothership(ctx, sx, sy, r * 0.8, T, teamColor(p.team), { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull, ...helmOf(p) });
+    drawMothership(ctx, sx, sy, r * 0.8, T, teamColor(p.team), { look: TEAM_LOOKS[p.team], hull: p.hull / RULES.hull, fleet: view.fleetOf?.(p.id), ...helmOf(p) });
     ctx.globalAlpha = 1;
     ctx.fillStyle = C.ink; ctx.fillText(v.wait != null ? `${Math.round(v.wait)} s` : '', sx, sy - r * 2);
   }

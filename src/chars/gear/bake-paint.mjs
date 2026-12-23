@@ -60,11 +60,11 @@ const RULES = {
     if (h > 165 && h < 265 && s > 0.2 && v > 0.08) return 'suit';
     return h > 22 && h < 60 && s > 0.14 && v > 0.4 ? 'trim' : null;
   },
-  // the cape and the golden cloth; the leather and steel at hands and feet
+  // the dark leather of his trousers and gloves; the gold of his guards and boots (not on the chest: his hair lies there)
   warrior: ({ h, s, v, part }) => {
-    if (part === 'head') return null;
-    if (h > 27 && h < 55 && s > 0.42 && v > 0.2) return 'suit';
-    return (part === 'forearm' || part === 'hand' || part === 'calf' || part === 'foot') && h > 8 && h < 55 && s > 0.1 && s < 0.38 && v < 0.4 ? 'trim' : null;
+    if (part === 'head' || part === 'torso' || part === 'arm') return null;
+    if ((part === 'leg' || part === 'calf' || part === 'hand') && v < 0.36 && s < 0.34) return 'suit';
+    return (part === 'forearm' || part === 'calf' || part === 'foot') && h > 24 && h < 56 && s > 0.24 && v > 0.3 ? 'trim' : null;
   },
 };
 

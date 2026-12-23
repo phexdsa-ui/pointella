@@ -3,6 +3,8 @@
 Phex (2026-12-22): "can we plan to switch ingame ships to models?" Then, on
 cards: one faction a team, and "Go straight to 3D" after a clip of a game
 whose ships are seen from a slant and show other sides as they turn.
+Since 2026-12-23 each team has three fleets to choose from (below); this is
+the one it flies until its player picks another.
 
 | Team | Faction | Mothership's model | Flagships' models |
 | --- | --- | --- | --- |
@@ -21,6 +23,40 @@ whose ships are seen from a slant and show other sides as they turn.
 | Lilac | `alien-dart` | `alien-destroyer` | `alien-cruiser` |
 
 Chill's convoys fly `hauler` in their team's colour, pirates `raider` in rose.
+
+## Three fleets a team
+
+Phex (2026-12-23): "it's not fair but well ... lets give every color 3 to
+select. some will be duplicate than". Which fleet goes to which team is a
+choice for Phex to confirm, made by colour so a ship still reads as its team's:
+
+| Team | Usual one | Also |
+| --- | --- | --- |
+| Mint | Gravity | Orb, Reef |
+| Rose | Terran | Aexes, Thorn |
+| Amber | Dice | Regal, Relic |
+| Lilac | Alien | Dusk, Reef |
+
+Eleven fleets for twelve places: Reef is there twice. The list is
+`TEAM_FLEETS` in `games/lms/fleets.js`; moving a fleet is one word there.
+Choices made while building:
+
+- **Looks only.** Weapons, speed and hull are those of the ship's type.
+- **Each player picks for themselves**, so one team can fly up to three fleets.
+  Your mercs fly yours; bots fly the team's usual one.
+- **Where:** "Your ships" in the Setup, and the same row in the Hangar on the
+  mothership, flagship and fleet tabs, any time in a game too. One pick a
+  colour is kept on the phone (`lms.ships`). Hidden with `?ships=0`.
+- **Online** the phone says its pick after every start (`ships`); the server
+  checks that the team may fly it, keeps it only while you sit there, and tells
+  the others (`ships` in `seat` and `start`). Watch shows the usual ones.
+- **Loading:** a ship of the other seven fleets is fetched the first time it
+  is to be drawn (about 2.5 MB a fleet, a mothership 0.6 to 1.4 MB of it); the
+  usual one flies until it is there. The app downloads them one at a time too.
+- **Team colour:** their flagships get a light wash of it (0.22; the usual ones
+  none), since Orb, Regal and Relic show little of it by themselves.
+
+Checked by `tests/test-lms-fleets.html` and `server/test/lms.test.js`.
 
 ## How it works
 
