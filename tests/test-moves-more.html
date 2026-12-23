@@ -80,7 +80,7 @@ try {
   await tap(el('extras')); check('tap it again: the moves as before', el('more').hidden && !el('moves').hidden && !el('fights').hidden);
   await tap(d().querySelector('#moves [data-move="idle"]')); check('tap Idle: that plays, the credit as before', s().move === 'idle' && /drag to turn/.test(el('credit').textContent) && !move('moonwalk').classList.contains('on'));
   await tap(d().querySelector('#cast [data-who="warrior"]'));
-  check('Ivan: his hands are full, the moves are greyed', await until(() => s().who === 'warrior' && !s().loading, 90000) && move('salute').disabled);
+  check('Ivan: his hands are free, the moves are open to him', await until(() => s().who === 'warrior' && !s().loading, 90000) && !move('salute').disabled);
   frame.src = '../games/rigged.html?who=green-man&voice=0&move=salute';
   check('a link to a move: it plays, on a character in dots too, its row open', await until(() => s()?.who === 'green-man' && s().move === 'salute' && !s().loading, 90000) && !el('more').hidden && move('salute').classList.contains('on'), s()?.moveError);
   { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }

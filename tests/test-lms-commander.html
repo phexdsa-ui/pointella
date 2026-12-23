@@ -140,7 +140,7 @@ try {
   check('the fleet tab: looks again, the character gone and freed', !key('.hg-grid:not(.hg-gear)').hidden && qa('#hangar .hg-look').length > 0 && key('.hg-stage').hidden && key('.hg-gear').hidden && V.stage.who === null && !key('.hg-art').hidden);
   await press('[data-tab="commander"]'); await stageReady('green-man');
   await press('[data-who="warrior"]'); await stageReady('warrior');
-  check('Ivan has no tabs for his full hands, shoulders and back', qa('#hangar .hg-slots [data-slot]').map((b) => b.dataset.slot).join() === 'head,beside,colours');
+  check('Ivan has no tab for his full shoulders', qa('#hangar .hg-slots [data-slot]').map((b) => b.dataset.slot).join() === 'head,back,hand,beside,colours');
 
   section('nothing overlaps, every word whole');
   await press('[data-who="captain"]'); await stageReady('captain');

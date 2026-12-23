@@ -17,7 +17,7 @@
 //   draftFace its face is not ready to talk (a first guess, or a muzzle the face rig does not fit yet): not in the
 //           talking frame (games/talk.html) until they are measured on it
 //   stiff   its hands hold things and its cape hangs on its arms: it does not fight (games/fight.html), and
-//           the page's fight moves are left out for it (Phex: "Ivan has the arm problem")
+//           the page's moves are greyed for it (Ivan's first model, until 2026-12-23; nobody now)
 import mechanic from './models/mechanic/face.js';
 import captain from './models/captain/face.js';
 import raider from './models/raider/face.js';
@@ -38,7 +38,7 @@ export const RIGGED = {
   'femme-fatale': { title: 'Vesper', texture: 'femme-fatale-tex.glb', tune: femmeFatale, shape: 'femme-fatale-high.glb', rigged: 'femme-fatale.glb', lines: 'femme-fatale-low.glb', angle: 1.0, minLen: 2, tint: ['190,40,60', '200,150,60'] },
   'polar-bear': { title: 'Bärchen', muzzle: true, texture: 'polar-bear-tex.glb', tune: polarBear, shape: 'polar-bear-high.glb', rigged: 'polar-bear.glb', lines: 'polar-bear-low.glb', angle: 1.0, minLen: 2, tint: ['120,200,230', '40,170,170'] },
   delinda: { title: 'Delinda', texture: 'delinda-tex.glb', tune: delinda, shape: 'delinda-high.glb', rigged: 'delinda.glb', lines: 'delinda-low.glb', angle: 1.0, minLen: 2, tint: ['40,150,150', '200,160,70'] },
-  warrior: { title: 'Ivan', stiff: true, texture: 'warrior-tex.glb', tune: warrior, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'] },
+  warrior: { title: 'Ivan', made: 'Rodin', texture: 'warrior-tex.glb', tune: warrior, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'] },
 };
 for (const R of Object.values(RIGGED)) if (R.tune) R.texFace = R.tune.marks;
 

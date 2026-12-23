@@ -48,7 +48,7 @@ try {
   const own = Object.entries(GEAR).filter(([, G]) => G.only), all = Object.keys(RIGGED);
   check('22 pieces: twelve for all, and one of their own for each of the ten', Object.keys(GEAR).length === 22 && own.length === 10 && all.every((who) => own.filter(([, G]) => G.only.includes(who)).length === 1));
   check('everyone can wear their own piece', all.every((who) => own.some(([id, G]) => G.only.includes(who) && gearFor(who).includes(id))));
-  check('Ivan\'s hands, shoulders and back are full', slotsOf('warrior').join() === 'head,beside' && !cleanOutfit('warrior', { gear: ['jet', 'blade', 'steel'] }).gear.length, slotsOf('warrior').join());
+  check('Ivan: his hands and back are free, his own plates are on his shoulders', slotsOf('warrior').join() === 'head,back,hand,beside' && cleanOutfit('warrior', { gear: ['jet', 'blade', 'steel'] }).gear.join() === 'jet,blade', slotsOf('warrior').join());
   check('one piece in every slot, five together', cleanOutfit('delinda', { gear: ['mindcrown', 'steel', 'banner', 'blade', 'eye', 'visor', 'jet'] }).gear.join() === 'mindcrown,steel,banner,blade,eye');
   check('Loudmouth is Spike\'s alone', gearFor('punk-man').includes('amp') && !gearFor('mechanic').includes('amp') && !gearFor('polar-bear').includes('amp'));
   let o = cleanOutfit('punk-man', null);
