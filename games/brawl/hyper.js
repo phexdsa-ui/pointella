@@ -9,7 +9,7 @@
 //     h.view                              how much the camera makes room for the ship, 0..1; h.dark: how dark the sky is
 //     h.scale(px)  .ready  .drawn (dots in this frame)  .ships ([name, visible, x, y, z])
 import * as THREE from 'three';
-import { loadFleet, dropFleet, lightOf } from './fleet.js';
+import { loadFleet, dropFleet, lightOf, breath } from './fleet.js';
 import { HYPERS } from './rules.js';
 
 const MAX = 5000, FLIGHT = 13; // dots in a frame; ticks a dart's shot is on its way
@@ -39,13 +39,17 @@ export function createHyper(scene) {
     ready: false, view: 0, dark: 0, drawn: 0,
     get ships() { return Object.entries(fleet?.ships ?? {}).map(([k, o]) => [k, o.visible, ...o.position.toArray()]); },
     get fleet() { return fleet?.id ?? null; }, get passing() { return going && { ...going }; }, colour: null, id: null,
-    async load(three, cam, id, colour) {
+    async load(three, cam, id, colour, step) {
       const mine = ++asked; H.id = id; H.ready = false; H.paint(colour);
-      const f = await loadFleet(id, tint); if (mine !== asked) { dropFleet(f); return; } // another one was picked meanwhile
+      const f = await loadFleet(id, tint, step); if (mine !== asked) { dropFleet(f); return; } // another one was picked meanwhile
       if (fleet) dropFleet(fleet); fleet = f; going = null; f.lines.uniforms.uScale.value = px;
       // drawn once too small to see: its first real frame must not be the one that hands the pictures to the GPU
-      const cull = []; for (const o of Object.values(f.ships)) { o.scale.setScalar(1e-4); o.position.set(0, 5, 0); o.traverse((m) => { if (m.isMesh || m.isPoints) { cull.push(m); m.frustumCulled = false; } }); scene.add(o); }
-      three.render(scene, cam); for (const m of cull) m.frustumCulled = true; for (const o of Object.values(f.ships)) o.visible = false;
+      // one ship after another, with a frame between them, so no single frame has to take in all nine
+      for (const o of Object.values(f.ships)) { o.visible = false; scene.add(o); }
+      for (const o of Object.values(f.ships)) {
+        o.scale.setScalar(1e-4); o.position.set(0, 5, 0); o.visible = true; const cull = []; o.traverse((m) => { if (m.isMesh || m.isPoints) { cull.push(m); m.frustumCulled = false; } });
+        three.render(scene, cam); for (const m of cull) m.frustumCulled = true; o.visible = false; await breath(); if (mine !== asked) return;
+      }
       H.ready = true;
     },
     by: 0, foe: '#ffd166',
