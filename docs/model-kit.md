@@ -103,8 +103,9 @@ Choices made while building: two pictures a round, a stop to look before the 3D 
    Kind: `ship`; `front` for a thing that stands and has a left and a right (turret, gate); `round` for one that has
    none (station). Read what it says: `notes` name what it was unsure of, `ends.says` is the entry's `front`.
 4. **Look.** `look.mjs out.jpg src/ships/models/<id>/<id>.glb`. Wrong way round: `--flip`. Too dark or too bright:
-   `--gain`. White steel in the team colour: `--white`. A black hull with red light in its gaps (the Thorn ships): `--ember 0.62`; light that spilled over the hull in the picture: `--ember 0.62,110`.
-   `--maps` keeps the relief and the metal that Sogni delivers beside the colour (6 to 7 MB instead of 4): the page then shows real depth and shine
+   `--gain`. White steel in the team colour: `--white`. A black hull with red light in its gaps (the Thorn ships): `--ember 0.62`; light that spilled over the hull in the picture: `--ember 0.62,110`. Dark steel with violet light
+   (the Dusk ships): `--violet 1.1,1.2`, its settings at the top of the file. Legs or a tail the generator made up: `--press -0.055` flattens what is under that height and leaves no hole.
+   `--maps` keeps the relief and the metal that Sogni delivers beside the colour (6 to 10 MB instead of 4): the page then shows real depth and shine
    (`mirror` in `src/ships/load-ship.js`). Phex called a model without them "general low quality"; new ships use it. The high pipeline
    (700 000 faces, 4096 texture) hardly showed on a ship once the maps were in, so `finish.mjs` brings such a model down to 300 000 and 2048. A loose part or a made-up back: `--cut`. Dark engines: read
    their middles off the back view, `--engines "x,y;x,y" --r <radius>`.

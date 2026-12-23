@@ -1,7 +1,7 @@
 // From a generated model to the files the repo wants (docs/model-kit.md):
 //
 //   node tools/model-kit/finish.mjs --modules <node_modules> <raw.glb> <out folder>/<id> [--kind ship|front|round]
-//        [--gain auto|1.4] [--engines "x,y;x,y" --r 0.03] [--cut "x < -0.1 && y < -0.05"] [--white] [--ember 0.62,34] [--maps] [--flip] [--picture source.png]
+//        [--gain auto|1.4] [--engines "x,y;x,y" --r 0.03] [--cut "x < -0.1 && y < -0.05"] [--white] [--ember 0.62,34] [--violet 1.1,1.2] [--press -0.055] [--maps] [--flip] [--picture source.png]
 //
 // Stands the model up (geometry.mjs), keeps only its colour, brightens it, compresses it: <id>.glb, and the same mesh
 // at about 20 000 faces for the highlights: <id>-low.glb. Prints what it found and writes it to <id>.kit.json (not for
@@ -14,7 +14,10 @@
 //   --white    bright grey becomes neutral, so the team colour (which takes bright, bluish spots) leaves it alone
 //   --ember    a black hull with red light in its gaps: the hull that much of its light, the red lifted to a glow; with --white pale bone stays pale
 //              (instead of --gain); after the comma how red it must be to glow, 34 unless said (a picture whose light spills: 100)
-//   --maps     keeps the metal and the relief Sogni makes too (bigger file, real depth); with --ember the red light shines
+//   --violet   dark steel with violet light in its seams: how much light the hull keeps, its contrast, then if needed how strong a violet
+//              glows (0.28), how much redder than green (4), from what brightness white glows too (0: never); see geometry.mjs
+//   --press    legs or a tail the generator made up: pressed flat to this height (and, after a comma, this far back), so no hole as with --cut
+//   --maps     keeps the metal and the relief Sogni makes too (bigger file, real depth; the metal at half the size, it is the heaviest and shows least); with --ember or --violet the light shines
 //   --texture, --faces  no more than this, 2048 and 300000 (a model of the high pipeline comes with 4096 and 700000)
 //   --flip     turned round: the nose was at the far end
 // <node_modules>, outside the repo: npm i @gltf-transform/core @gltf-transform/functions @gltf-transform/extensions meshoptimizer sharp
@@ -22,10 +25,10 @@ import { createRequire } from 'node:module';
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-import { cross, ember, endsOf, frameOf, nozzleFloor, place, unit } from './geometry.mjs';
+import { cross, ember, endsOf, frameOf, nozzleFloor, place, press, unit, violet } from './geometry.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args.splice(i, 2)[1] : d; }, flag = (k) => { const i = args.indexOf(`--${k}`); return i >= 0 && !!args.splice(i, 1); };
-const NM = opt('modules'), KIND = opt('kind', 'ship'), GAIN = opt('gain', 'auto'), ENGINES = opt('engines', ''), R = +opt('r', 0.03), CUT = opt('cut', ''), PICTURE = opt('picture'), TEXTURE = +opt('texture', 2048), FACES = +opt('faces', 300000), [EMBER, RED] = opt('ember', '0').split(',').map(Number), WHITE = flag('white'), MAPS = flag('maps'), FLIP = flag('flip');
+const NM = opt('modules'), KIND = opt('kind', 'ship'), GAIN = opt('gain', 'auto'), ENGINES = opt('engines', ''), R = +opt('r', 0.03), CUT = opt('cut', ''), PICTURE = opt('picture'), TEXTURE = +opt('texture', 2048), FACES = +opt('faces', 300000), [EMBER, RED] = opt('ember', '0').split(',').map(Number), [VIOLET, ...HOW] = opt('violet', '0').split(',').map(Number), PRESS = opt('press', ''), WHITE = flag('white'), MAPS = flag('maps'), FLIP = flag('flip');
 const [RAW, OUT] = args;
 if (!NM || !RAW || !OUT || !['ship', 'front', 'round'].includes(KIND)) { console.error('usage: node tools/model-kit/finish.mjs --modules <node_modules> <raw.glb> <out folder>/<id> [--kind ship|front|round] ... (see the top of this file)'); process.exit(1); }
 const load = async (name) => { const x = await import(pathToFileURL(createRequire(join(NM, 'x.js')).resolve(name))); return name === 'sharp' ? x.default : x; };
@@ -65,18 +68,22 @@ if (CUT) {
     I.setArray(new Uint32Array(keep)); }
   said.cutFaces = gone;
 }
+if (PRESS) { const [y, z] = PRESS.split(',').map((v) => (v === '' ? undefined : +v)); said.pressed = 0;
+  for (const p of prims) { const A = p.getAttribute('POSITION'), N = p.getAttribute('NORMAL'), a = A.getArray(), n = N?.getArray(); said.pressed += press(a, n, y, z); A.setArray(a); if (N) N.setArray(n); } }
 const P = points(); if (KIND === 'ship') said.ends = endsOf(P);
 
 // 3. only the colour, brighter; with --maps the relief and the metal too
 for (const m of d.getRoot().listMaterials()) {
   m.setOcclusionTexture(null).setEmissiveTexture(null);
   if (!MAPS) m.setNormalTexture(null).setMetallicRoughnessTexture(null).setMetallicFactor(0).setRoughnessFactor(0.9);
-  else for (const x of [m.getNormalTexture(), m.getMetallicRoughnessTexture()]) if (x) x.setImage(new Uint8Array(await sharp(x.getImage()).removeAlpha().resize(TEXTURE, TEXTURE, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 88, chromaSubsampling: '4:4:4' }).toBuffer())).setMimeType('image/jpeg');
+  else for (const [x, size] of [[m.getNormalTexture(), TEXTURE], [m.getMetallicRoughnessTexture(), TEXTURE / 2]]) if (x) x.setImage(new Uint8Array(await sharp(x.getImage()).removeAlpha().resize(size, size, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 88, chromaSubsampling: '4:4:4' }).toBuffer())).setMimeType('image/jpeg');
   const t = m.getBaseColorTexture(); if (!t) continue;
   const flat = sharp(await sharp(t.getImage()).removeAlpha().resize(TEXTURE, TEXTURE, { fit: 'inside', withoutEnlargement: true }).png({ compressionLevel: 1 }).toBuffer()), px = await flat.clone().raw().toBuffer(); let sum = 0, n = 0;
   for (let i = 0; i < px.length; i += 3) { const l = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]; if (l > 4) { sum += l; n++; } } // the unused black between the parts does not count
-  const light = sum / n, gain = EMBER ? 1 : GAIN === 'auto' ? Math.max(1, Math.min(1.7, 92 / light)) : +GAIN; said.light = Math.round(light); said.gain = +gain.toFixed(2);
+  const light = sum / n, gain = EMBER || VIOLET ? 1 : GAIN === 'auto' ? Math.max(1, Math.min(1.7, 92 / light)) : +GAIN; said.light = Math.round(light); said.gain = +gain.toFixed(2);
   const q = await flat.linear(gain, 0).raw().toBuffer({ resolveWithObject: true }), c = q.data;
+  if (VIOLET) { const [contrast, from, lean, white] = HOW, glow = new Uint8Array(c.length); said.glowing = +violet(c, VIOLET, { contrast, from, lean, white, glow }).toFixed(3);
+    if (MAPS) m.setEmissiveTexture(d.createTexture('violet').setImage(new Uint8Array(await sharp(glow, { raw: q.info }).resize(1024).jpeg({ quality: 85 }).toBuffer())).setMimeType('image/jpeg')).setEmissiveFactor([1, 1, 1]); }
   if (EMBER) { const glow = new Uint8Array(c.length); said.glowing = +ember(c, EMBER, { from: RED, bone: WHITE, glow }).toFixed(3);
     if (MAPS) m.setEmissiveTexture(d.createTexture('ember').setImage(new Uint8Array(await sharp(glow, { raw: q.info }).resize(1024).jpeg({ quality: 85 }).toBuffer())).setMimeType('image/jpeg')).setEmissiveFactor([0.6, 0.6, 0.6]); }
   if (WHITE) for (let i = 0; i < c.length; i += 3) { const hi = Math.max(c[i], c[i + 1], c[i + 2]), lo = Math.min(c[i], c[i + 1], c[i + 2]); if (hi > 120 && (hi - lo) / hi < 0.3) { c[i] = c[i + 1]; c[i + 2] = Math.min(c[i + 2], c[i + 1]); } }
