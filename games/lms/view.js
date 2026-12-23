@@ -338,14 +338,14 @@ export function createView(canvas, g, opts = {}) {
       // what it goes for: a fleet fighting it, else one coming close, else a slow look round
       const rest = 1.15 + Math.sin(m.id * 2.7) * 0.7 + Math.sin(T * 0.23 + m.id) * (m.kind === 'spider' ? 0.12 : 0.4);   // towards you, a little to one side: it lives here
       let tx = sx + Math.cos(rest) * r * 4, ty = sy + Math.sin(rest) * r * 4;
-      let best = 1e9, prey = null, gx, gy;
+      let best = 1e9, prey = null, gx, gy, calm = 1;
       for (const f of g.fleets) {
         if (f.ships <= 0 || f.state === 'home') continue;
         const d = Math.hypot(f.x - m.x, f.y - m.y) - (f.state === 'monster' && f.mon === m.id ? 1000 : 0);
         if (d < best && d < 600) { best = d; [tx, ty] = S(f.x, f.y); prey = f.state === 'monster' && f.mon === m.id ? f : null; }
       }
       { const look = gaze.get(m.id), [wx, wy] = [(tx - sx) / P.z, (ty - sy) / P.z], k = look ? 1 - Math.exp(-Math.min(0.1, Math.max(0, T - look.t)) * 5) : 1;
-        const q = { x: look ? look.x + (wx - look.x) * k : wx, y: look ? look.y + (wy - look.y) * k : wy, t: T }; gaze.set(m.id, q); gx = sx + q.x * P.z; gy = sy + q.y * P.z; }
+        const q = { x: look ? look.x + (wx - look.x) * k : wx, y: look ? look.y + (wy - look.y) * k : wy, calm: look ? look.calm + ((prey ? 0 : 1) - look.calm) * k : prey ? 0 : 1, t: T }; calm = q.calm; gaze.set(m.id, q); gx = sx + q.x * P.z; gy = sy + q.y * P.z; }
       const wyrm = m.kind === 'wyrm', mt = (T + m.id * 1.7) * (m.rage ? 1.8 : 1), col = MONSTER_COLOUR[m.kind] ?? C.bad;
       const hp = m.hp / g.monHp(m.kind, m);
       if (m.rage) { const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, r * 4); gr.addColorStop(0, alpha(C.bad, 0.22 + 0.08 * Math.sin(T * 8))); gr.addColorStop(1, alpha(C.bad, 0)); ctx.fillStyle = gr; ctx.beginPath(); dotPath(sx, sy, r * 4); ctx.fill(); }
@@ -355,7 +355,7 @@ export function createView(canvas, g, opts = {}) {
       realPlace(ctx, m.kind, mx, my, half, dir, clock);
       if (m.rage) realRage(ctx, mx, my, half, clock);
       drawTreasure(ctx, sx, wyrm ? sy : sy + r * 1.6, Math.max(4, r * 0.35), mt);
-      drawMonster(ctx, m.kind, sx, wyrm ? sy : sy - r * 0.3, (wyrm ? r * 0.75 : m.kind === 'maw' ? r * 1.3 : r) * (m.rage ? 1.06 : 1), mt, gx, gy, { rage: m.rage });
+      drawMonster(ctx, m.kind, sx, wyrm ? sy : sy - r * 0.3, (wyrm ? r * 0.75 : m.kind === 'maw' ? r * 1.3 : r) * (m.rage ? 1.06 : 1), mt, gx, gy, { rage: m.rage, calm });
       // its family round it (a chill boss fight), each going for a fleet
       const fighters = m.kin.length ? g.fleets.filter((f) => f.state === 'monster' && f.mon === m.id && f.ships > 0) : [];
       m.kin.forEach((k, i) => {

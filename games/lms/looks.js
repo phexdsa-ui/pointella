@@ -522,11 +522,11 @@ export function drawRimShip(g, id, x, y, half, colour, dir) {
 
 // a monster or a whale in 3D (ship-art.js BEASTS), half its length `half`, moving by phase; colour: the light on its edges;
 // false while its model is not there
-export function drawBeast(g, id, x, y, half, colour, dir, phase, halo = 0.2, dead = false) {
+export function drawBeast(g, id, x, y, half, colour, dir, phase, halo = 0.2, dead = false, calm = 1) {
   const k = beastModel(id);
   if (k < 0) return false;
   glow(g, x, y, half * 1.15, hex(colour), halo);
-  putShip(g, { k, heading: dir, rgb: hex(colour), phase, dead }, x, y, half);
+  putShip(g, { k, heading: dir, rgb: hex(colour), phase, dead, calm }, x, y, half);
   return true;
 }
 
