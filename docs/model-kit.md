@@ -50,7 +50,9 @@ that the model is whole (a body, its colours) and opens it in the browser. You g
   both, only a head of its own makes them right. A `--model` typed beside it wins.
 - `--views`: four sides instead of one (Phex: "sogni has also 4 views"). After you pick the picture it makes the left, back and right
   side from it and opens them; `left`, `back` or `right` with a few words makes that one again, Enter goes on, `s` takes only the
-  front. The model comes from `pixal3d_multiview_int8_i23d`; when that fails, from the front picture alone. Left and right are the
+  front. The model comes from `pixal3d_multiview_int8_i23d`, which only the fast network has (Sogni's
+  count of machines on 2026-12-23: 7 there, none on the slow one). So on the slow network the run stops after the pictures, and
+  `--continue <folder>` builds the model from them later; with `--slow` behind it, from the front picture alone. Left and right are the
   person's own, as Sogni wants them: swapped, the model stands turned round. The four have to match in hair, clothes, pose and
   size. Not with `--head`. Such a run keeps the content filter on and does not take `db-krea` (a choice made while building). On
   ships several views were clearly worse than one; on a character it is not tried yet, nor whether the sharp face lands as well
@@ -120,7 +122,10 @@ Choices made while building: two pictures a round, a stop to look before the 3D 
    Kind: `ship`; `front` for a thing that stands and has a left and a right (turret, gate); `round` for one that has
    none (station). Read what it says: `notes` name what it was unsure of, `ends.says` is the entry's `front`.
 4. **Look.** `look.mjs out.jpg src/ships/models/<id>/<id>.glb`. Wrong way round: `--flip`. Too dark or too bright:
-   `--gain`. White steel in the team colour: `--white`. A loose part or a made-up back: `--cut`. Dark engines: read
+   `--gain`. White steel in the team colour: `--white`. A black hull with red light in its gaps (the Thorn ships): `--ember 0.62`; light that spilled over the hull in the picture: `--ember 0.62,110`.
+   `--maps` keeps the relief and the metal that Sogni delivers beside the colour (6 to 7 MB instead of 4): the page then shows real depth and shine
+   (`mirror` in `src/ships/load-ship.js`). Phex called a model without them "general low quality"; new ships use it. The high pipeline
+   (700 000 faces, 4096 texture) hardly showed on a ship once the maps were in, so `finish.mjs` brings such a model down to 300 000 and 2048. A loose part or a made-up back: `--cut`. Dark engines: read
    their middles off the back view, `--engines "x,y;x,y" --r <radius>`.
 5. **Light, for the game** (any ship it flies). `game.mjs src/ships/game 1024 <id>`, a flagship with 512, a small ship with 256: its light version for Last
    Man Standing's map ([lms/model-ships.md](lms/model-ships.md)). Redo it whenever that ship's model changes.

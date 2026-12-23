@@ -24,7 +24,7 @@
 <div id="sky"></div>
 <div class="vw">
   <div class="vw-top">
-    <div id="sets" class="pt-tabs" role="tablist" aria-label="Fleet"></div>
+    <div id="sets" class="pt-tabs vw-tabs" role="tablist" aria-label="Fleet"></div>
     <div id="fleet" class="vw-pick"></div>
     <p id="credit" class="vw-credit">Made from Phex's pictures with Tripo · drag to turn</p>
   </div>
@@ -51,7 +51,8 @@
 // ?speed=<k> runs the battle k times as fast (tests); ?fixed steps 1/60 s a frame.
 import * as THREE from 'three';
 import { SHIPS, SHIP_TEAMS } from '../src/ships/ships.js';
-import { dotsMaterial, loadShip, teamShip } from '../src/ships/load-ship.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { dotsMaterial, loadShip, mirror, teamShip } from '../src/ships/load-ship.js';
 import { createBattle } from '../src/ships/battle.js';
 import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
 
@@ -59,9 +60,9 @@ const LEN = 10; // a ship is scaled to this length (world units)
 const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
 const state = window.__ships = { team: SHIP_TEAMS.some((t) => t.id === q.get('team')) ? q.get('team') : SHIP_TEAMS[0].id, teamRGB: null, ship: null, lines: 0, textured: false, frames: 0, yaw: 0.6, steps: [], error: null, spin: true, highlights: true, battle: null, tour: false, tourShown: 0, loading: false, shownAt: 0 };
 const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
-const SET_NAMES = { gravity: 'Gravity fleet', terran: 'Terran fleet', alien: 'Alien fleet', dice: 'Dice fleet', rim: 'Rim fleet', flagship: 'Flagship' };
+const SET_NAMES = { gravity: 'Gravity fleet', terran: 'Terran fleet', alien: 'Alien fleet', dice: 'Dice fleet', thorn: 'Thorn fleet', rim: 'Rim fleet', flagship: 'Flagship' };
 // The fleets as tabs, each with its icon (docs/icons.md); a ship's key shows its weapon's, a flagship's its own.
-const SETS = [['gravity', 'Gravity', 'orbit'], ['terran', 'Terran', 'ships'], ['alien', 'Alien', 'monster'], ['dice', 'Dice', 'die'], ['rim', 'Rim', 'logistics'], ['flagship', 'Flags', 'guard']];
+const SETS = [['gravity', 'Gravity', 'orbit'], ['terran', 'Terran', 'ships'], ['alien', 'Alien', 'monster'], ['dice', 'Dice', 'die'], ['thorn', 'Thorn', 'spikes'], ['rim', 'Rim', 'logistics'], ['flagship', 'Flags', 'guard']];
 const WEAPON_ICON = { darts: 'dart', lance: 'lance', ward: 'ward' };
 const TOUR_SECS = +(q.get('tourSecs') || 8); // how long each ship turns in Play all (a choice)
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -70,6 +71,8 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 0.1
 scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1020, 1.1));
 const key = new THREE.DirectionalLight(0xfff2e0, 2.2); key.position.set(-4, 6, 8); scene.add(key);
 const rim = new THREE.DirectionalLight(0x6f9bff, 1.6); rim.position.set(6, 2, -8); scene.add(rim);
+// what metal parts mirror (only ships whose file says what is metal; the others look as before)
+const ROOM = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.02).texture;
 
 // The team colour: on the model's glowing parts and on the highlights (src/ships/load-ship.js
 // teamPaint, teamShip); the rest of the hull keeps the ship's own colour.
@@ -91,6 +94,7 @@ const ASSETS = new Map();
 async function assetOf(id) {
   if (ASSETS.has(id)) return ASSETS.get(id);
   const sh = await loadShip(id, DOTS, { step, len: LEN }); // the shared loader (src/ships/load-ship.js), its parts kept to make ships from
+  sh.metal = mirror(sh, ROOM);
   const a = { ship: sh, pos: sh.dots.geometry.attributes.position.array, textured: sh.textured };
   ASSETS.set(id, a); return a;
 }
@@ -165,6 +169,7 @@ function stopBattle() {
 // A tab opens its fleet, with its first ship when the one on show is of another.
 function setFleet(set) {
   for (const b of $('sets').children) lit(b, b.dataset.set === set);
+  toTab($('sets').querySelector('.on'));
   for (const b of $('fleet').children) b.hidden = SHIPS[b.dataset.ship].set !== set;
 }
 for (const [set, word, icon] of SETS) {
@@ -174,7 +179,8 @@ for (const [set, word, icon] of SETS) {
   } }));
 }
 for (const [id, S] of Object.entries(SHIPS)) $('fleet').append(viewKey(S.title, S.flag ?? WEAPON_ICON[S.weapon], { data: { ship: id }, onclick: () => { setTour(false); show(id); } }));
-const toKey = pickRow($('fleet'));
+const toKey = pickRow($('fleet')), toTab = pickRow($('sets'));
+new ResizeObserver(() => toTab($('sets').querySelector('.on'))).observe($('sets')); // the phone turned: the open tab stays in view
 function setTeam(id) {
   const T = SHIP_TEAMS.find((t) => t.id === id);
   state.team = id; TEAM.value.set(T.color).convertSRGBToLinear(); state.teamRGB = TEAM.value.toArray();

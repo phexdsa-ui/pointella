@@ -13,6 +13,8 @@
 //                             list (the buildings, src/builds/builds.js); entry: title, turn, angle, minLen
 //   teamPaint(material, team) a model's glowing parts (bright and bluish in its texture) in the
 //                             team colour; the rest of the hull keeps the ship's own colour
+//   mirror(ship, env)         a ship whose file says what is metal (finish.mjs --maps) mirrors env, a prepared
+//                             surroundings texture (three's PMREMGenerator); others stay as they are. Before teamShip
 //   teamShip(ship, team, highlights)  one more of a loaded ship in a team's colours (its own
 //                             materials, so ships of two teams can differ): { root, dots };
 //                             { paint: false }: only the highlights take it (the warp portal's swirl keeps its colours)
@@ -64,6 +66,13 @@ export function teamPaint(material, team) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uTeam * teamGlow * 1.3;');
   };
   material.needsUpdate = true;
+}
+
+// A ship whose file says what is metal (finish.mjs --maps) mirrors env; the others stay as they are.
+export function mirror(ship, env, strength = 0.45) {
+  let metal = false;
+  ship.model.traverse((o) => { if (!o.isMesh || !o.material?.metalnessMap) return; metal = true; o.material.envMap = env; o.material.envMapIntensity = strength; o.material.needsUpdate = true; });
+  return metal;
 }
 
 // ship: { model, dots } as loadShip gives them; highlights: a team dotsMaterial whose uniforms are shared
