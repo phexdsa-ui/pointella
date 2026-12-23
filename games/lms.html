@@ -100,6 +100,8 @@
   #setup .srow.on { border-color: var(--dot); background: rgba(64, 140, 255, .08); }
   #setup .tile { width: 64px; height: 46px; border-radius: 10px; background: var(--night-900); display: block; }
   #hero { box-sizing: border-box; width: 100%; height: 150px; border-radius: 18px; background: var(--night-900); display: block; border: 1px solid var(--dot); box-shadow: var(--glow-dot); }
+  #shipPicks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 10px; }
+  body[data-ships="0"] :is(#shipRow, #shipPicks, .hg-ships) { display: none !important; } /* no 3D ships on this phone: nothing to tell them apart */
   #pick .pt-panel { width: min(94vw, 440px); }
   #pickGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
   #pickGrid .pick { display: flex; flex-direction: column; gap: 2px; padding: 0 0 8px; border-radius: 18px; border: 1px solid var(--rim); background: var(--night-800);
@@ -112,7 +114,7 @@
     font: 600 11px/20px var(--font-text); color: var(--ink-muted); text-align: center; }
   #setup .pt-chip { height: 34px; justify-content: center; font-size: 13px; cursor: pointer; font-family: var(--font-text); color: var(--ink); }
   #setup .srow.on .no { border-color: var(--dot); color: var(--ink); box-shadow: var(--glow-dot); }
-  #teamRow { margin-top: 8px; text-align: left; font-size: 14px; }
+  #shipRow, #teamRow { margin-top: 8px; text-align: left; font-size: 14px; }
   /* Phex: "get rid of the slider and the 2 / see that the buttons fit in one row / same for the tabs above" */
   #netChill { width: 100%; margin-top: 8px; }
   #netChill[hidden] { display: none; }
@@ -265,6 +267,8 @@
           <div id="teamPresets" role="radiogroup" aria-label="Players a team"></div>
           <p id="teamAbout"></p>
           <button class="pt-chip" id="riftNew" title="Draw another map">New map</button>
+          <div id="shipRow"><b>Your ships</b></div>
+          <div id="shipPicks" role="radiogroup" aria-label="Your ships"></div>
           <div id="setup"></div>
           <p class="small">Tap a type for the next one, a flagship to pick from all five: it is the fleet's weapon modifier.</p>
         </div>
