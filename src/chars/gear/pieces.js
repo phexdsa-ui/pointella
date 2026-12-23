@@ -177,6 +177,7 @@ const DRAWN = {
     const c = dotCloud(dots, L * 0.019, glow); g.add(grip, guard, core, veil, c.dots);
     const shine = () => { light.color.copy(glow.value).lerp(new THREE.Color(1, 1, 1), 0.55); veil.material.color.copy(glow.value); veil.material.emissive.copy(glow.value); }; shine();
     const h = body.hand, a = G.tilt * Math.PI / 180, y = h.across.clone().multiplyScalar(Math.cos(a)).addScaledVector(h.along, Math.sin(a)).normalize(), z = h.palm.clone().cross(y);
+    g.userData.length = hilt / 2 + beam; // from the grip to its end, for the trail it leaves in a fight (games/brawl/gear-fx.js)
     g.position.copy(h.at); g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(h.palm, y, z));
     return piece([{ object: g, bone: 'R_Hand' }], [c], { shine });
   },

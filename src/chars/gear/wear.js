@@ -1,6 +1,8 @@
 // Puts gear and colours (gear.js) on a character (docs/gear.md).
 //   const outfit = createOutfit(c, who, { crest })   c: what buildTextured (or, for a character in dots, buildRigged)
 //                                                    returns, still at rest and unmoved; crest: the Wing's, for the banner
+//                                                    root: a group that carries the body about (games/brawl.html), still
+//                                                    in the middle; without it the body is not moved or turned
 //     await outfit.set({ gear: ['visor', 'jet'], scheme: 'ember', glow: 'sky' })   (cleanOutfit's shape)
 //     outfit.worn       the pieces on the body now: { id: THREE.Object3D }, a pair by its left one
 //     outfit.tick(t)    after every pose: what hangs, floats or goes along with an arm
@@ -34,10 +36,11 @@ function paintable(material, who) {
   return U;
 }
 
-export function createOutfit(c, who, { crest = null } = {}) {
+export function createOutfit(c, who, { crest = null, root = null } = {}) {
   if (!canDress(who)) return null;
   if (!c.model) return dotOutfit(c, who, { crest });
   const body = measure(c), glow = { value: new THREE.Color('#6bbfff') }, worn = {}, made = {}, on = {}, col = c.highlights.geometry.attributes.aCol, own = Float32Array.from(col.array);
+  if (root) body.root = root;
   let U = null, asked = 0, gone = false;
   const free = (o) => o.traverse((x) => { x.geometry?.dispose(); for (const m of [x.material].flat()) { m?.map?.dispose(); m?.dispose(); } });
   const O = {
@@ -76,8 +79,8 @@ export function createOutfit(c, who, { crest = null } = {}) {
   const q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m4 = new THREE.Matrix4(), none = new THREE.Quaternion(), v = new THREE.Vector3();
   function follow(p, t) {
     const o = p.object;
-    if (p.float) { v.setFromMatrixPosition(body.bones.Spine02.matrixWorld).add(p.at); v.y = Math.max(v.y, body.spine.y * 0.4 + p.at.y); o.position.set(v.x + Math.sin(t * 0.7) * 0.08, v.y + Math.sin(t * 1.7) * 0.12, v.z); o.rotation.y = p.turn + Math.sin(t * 0.5) * 0.25; return; }
-    if (p.hang) { o.quaternion.copy(turnOf(body.bones[p.bone].matrixWorld)).invert().multiply(p.up); return; }
+    if (p.float) { v.setFromMatrixPosition(body.bones.Spine02.matrixWorld); body.root.worldToLocal(v).add(p.at); v.y = Math.max(v.y, body.spine.y * 0.4 + p.at.y); o.position.set(v.x + Math.sin(t * 0.7) * 0.08, v.y + Math.sin(t * 1.7) * 0.12, v.z); o.rotation.y = p.turn + Math.sin(t * 0.5) * 0.25; return; }
+    if (p.hang) { o.quaternion.copy(turnOf(body.bones[p.bone].matrixWorld)).invert().multiply(turnOf(body.root.matrixWorld)).multiply(p.up); return; }
     if (!p.soft) return;
     // half of what the arm has turned against the shoulder since the rest pose, about the arm's joint
     m4.copy(body.bones[p.bone].matrixWorld).invert().multiply(body.bones[p.soft[1]].matrixWorld);
