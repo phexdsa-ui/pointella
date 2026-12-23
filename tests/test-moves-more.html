@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: moves from Rodin</title>
+<!--
+  The moves from Hyper3D Rodin (src/chars/moves/more.js, more.bin, load-more.js) on each skeleton of
+  src/chars/cast/rigged.js, with the rigged model alone, then the Moves key of games/rigged.html with simulated
+  touches in a phone-sized frame. How a move looks is for the eye.
+  It needs the network: three.js comes from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 700px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="rigged characters page"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
+import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
+import { loadGlb } from '../src/chars/sample.js';
+import { restOf, tidySkin } from '../src/chars/skin.js';
+import { createActor, poseAt, clip, MOVE_NAMES, SHOWS } from '../src/chars/moves/play.js';
+import { MORE, MORE_GROUPS, loadMore, morePose } from '../src/chars/moves/load-more.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__rigged, d = () => frame.contentDocument, el = (id) => d().getElementById(id);
+const angle = (a, b) => { let m = 0; for (let i = 0; i < a.q.length; i += 4) m = Math.max(m, 2 * Math.acos(Math.min(1, Math.abs(a.q[i] * b.q[i] + a.q[i + 1] * b.q[i + 1] + a.q[i + 2] * b.q[i + 2] + a.q[i + 3] * b.q[i + 3])))); return m; };
+
+async function load(id) { // the rigged model as build-textured.js places it
+  const g = new THREE.Group(), scene = await loadGlb(filesOf(id).rigged); g.add(scene); scene.rotation.y = -Math.PI / 2; g.scale.setScalar(10); g.updateMatrixWorld(true);
+  let mesh = null; scene.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
+  tidySkin(mesh); const c = { mesh, rest: restOf(mesh.skeleton.bones) }; c.actor = createActor(c); return c;
+}
+try {
+  section('the moves');
+  const keys = Object.keys(MORE), size = (await (await fetch('../src/chars/moves/more.bin')).arrayBuffer()).byteLength;
+  await Promise.all([loadMore(), loadMore()]);
+  check(`${keys.length} moves, the file as long as they say`, keys.length > 80 && size === Math.max(...Object.values(MORE).map((m) => m.at + m.n * (16 + 22 * 8))), size);
+  check('no move called like a shared one or a key of the page', !keys.some((k) => MOVE_NAMES.includes(k) || k in SHOWS || ['idle', 'look', 'swing'].includes(k)));
+  check('each belongs to a tab, no tab is empty, no two in it have one name', keys.every((k) => MORE_GROUPS[MORE[k].group]) && Object.keys(MORE_GROUPS).every((g) => { const n = Object.values(MORE).filter((m) => m.group === g).map((m) => m.title); return n.length && new Set(n).size === n.length; }));
+  const round = (k) => clip(k).secs + (MORE[k].loop ? 0 : 1.5);
+  const jump = keys.filter((k) => { const a = morePose(k, 0).pose, b = morePose(k, round(k) - 1e-4).pose; return angle(a, b) > 0.15 || Math.hypot(a.hip[0] - b.hip[0], a.hip[2] - b.hip[2]) > 0.05; });
+  check('shown over and over, each begins where it ended', !jump.length, jump.join());
+  const away = keys.filter((k) => [0.25, 0.5, 0.75, 1].some((x) => { const h = morePose(k, clip(k).secs * x * 0.999).pose.hip; return Math.hypot(h[0], h[2]) > 3; }));
+  check('none leaves the picture', !away.length, away.join());
+  { const a = poseAt('stroll', 0), b = poseAt('stroll', clip('stroll').secs); check('as a clip a walk goes on: a round later it is a stride further', b.hip[2] - a.hip[2] > 1, (b.hip[2] - a.hip[2]).toFixed(2)); }
+
+  for (const id of Object.keys(RIGGED).filter((x) => !RIGGED[x].stiff)) {
+    const c = await load(id), A = c.actor, spot = (b) => A.spot(b), L = (a, b) => spot(a).distanceTo(spot(b));
+    const lens = [['L_Thigh', 'L_Calf'], ['L_Calf', 'L_Foot'], ['R_Upperarm', 'R_Forearm'], ['R_Forearm', 'R_Hand']], was = lens.map(([a, b]) => L(a, b));
+    let bad = '', drift = 0, sunk = 0, deep = '';
+    for (const k of keys) for (let i = 0; i <= 4; i++) {
+      A.apply(morePose(k, clip(k).secs * i / 4.001).pose);
+      if (!c.mesh.skeleton.bones.every((b) => Number.isFinite(b.quaternion.x + b.position.x))) bad = k;
+      lens.forEach(([a, b], n) => { drift = Math.max(drift, Math.abs(L(a, b) - was[n])); });
+      const under = A.floor - Math.min(...['Head', 'Hip', 'L_Foot', 'R_Foot'].map((b) => spot(b).y)); if (under > sunk) { sunk = under; deep = k; }
+    }
+    check(`${RIGGED[id].title}: every move poses it, its bones keep their lengths, nothing is in the floor`, !bad && drift < 0.01 && sunk < 0.4, `${bad} ${drift.toFixed(3)} ${sunk.toFixed(2)} ${deep}`);
+  }
+
+  section('the page');
+  frame.src = '../games/rigged.html?who=mechanic&voice=0&move=idle';
+  check('Nova loads', await until(() => s()?.who === 'mechanic' && !s().loading, 90000), s()?.error);
+  const move = (k) => d().querySelector(`#extra [data-move="${k}"]`), kind = (k) => d().querySelector(`#kinds [data-kind="${k}"]`);
+  check('the Moves key is there, its rows are not open', !el('extras').hidden && el('more').hidden && !el('fights').hidden);
+  await tap(el('extras'));
+  check('tap Moves: its tabs and rows in the moves\' place', !el('more').hidden && el('moves').hidden && el('fights').hidden && el('extras').classList.contains('on') && !move('salute').hidden && move('salsa').hidden);
+  await tap(kind('dance'));
+  check('tap Dance: the dances', kind('dance').classList.contains('on') && !move('moonwalk').hidden && move('salute').hidden);
+  await tap(move('moonwalk'));
+  check('tap Moonwalk: it plays, its key lit', await until(() => s().move === 'moonwalk', 30000) && move('moonwalk').classList.contains('on') && !d().querySelector('#moves .on'), s().moveError);
+  check('the credit says where the move is from', /move from Rodin/.test(el('credit').textContent), el('credit').textContent);
+  { const shot = () => { const c = el('tex'), g = document.createElement('canvas'); g.width = 60; g.height = 100; g.getContext('2d').drawImage(c, 0, 0, 60, 100); return g.getContext('2d').getImageData(0, 0, 60, 100).data; };
+    const n = s().frames; await wait(400); check('it is drawn, frame after frame', s().frames > n && shot().length > 0); }
+  await tap(el('dress')); check('tap Outfit: that opens instead', !el('wear').hidden && el('more').hidden && el('fights').hidden && !el('extras').classList.contains('on') && s().move === 'moonwalk');
+  await tap(el('extras')); check('tap Moves: back to the dances', el('wear').hidden && !el('more').hidden && !move('moonwalk').hidden);
+  await tap(el('extras')); check('tap it again: the moves as before', el('more').hidden && !el('moves').hidden && !el('fights').hidden);
+  await tap(d().querySelector('#moves [data-move="idle"]')); check('tap Idle: that plays, the credit as before', s().move === 'idle' && /drag to turn/.test(el('credit').textContent) && !move('moonwalk').classList.contains('on'));
+  await tap(d().querySelector('#cast [data-who="warrior"]'));
+  check('Ivan: his hands are full, the moves are greyed', await until(() => s().who === 'warrior' && !s().loading, 90000) && move('salute').disabled);
+  frame.src = '../games/rigged.html?who=green-man&voice=0&move=salute';
+  check('a link to a move: it plays, on a character in dots too, its row open', await until(() => s()?.who === 'green-man' && s().move === 'salute' && !s().loading, 90000) && !el('more').hidden && move('salute').classList.contains('on'), s()?.moveError);
+  { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+
+  section('no network');
+  frame.src = '../games/rigged.html?who=captain&voice=0';
+  check('the page loads', await until(() => s()?.who === 'captain' && !s().loading, 90000));
+  const real = W().fetch; let refuse = true; W().fetch = (u, ...x) => (refuse && /more\.bin/.test(String(u)) ? Promise.reject(new Error('offline')) : real.call(W(), u, ...x));
+  await tap(el('extras')); await tap(move('salute'));
+  check('the move does not come: it says so, the character goes on', await until(() => s().moveError, 10000) && s().move === 'idle' && /Could not load the moves/.test(el('credit').textContent), el('credit').textContent);
+  refuse = false; await tap(move('salute'));
+  check('tapped again with the network back: it plays', await until(() => s().move === 'salute' && !s().moveError, 30000) && /move from Rodin/.test(el('credit').textContent));
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+t.done();
+</script>

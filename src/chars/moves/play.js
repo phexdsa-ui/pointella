@@ -31,6 +31,8 @@ function data(name) {
   return ready.get(name);
 }
 export const MOVE_NAMES = Object.keys(CLIPS);
+/** Another move beside those of clips.js: { n, secs, loop, back, stride, q: Int16Array, hip: Float32Array } (load-more.js) */
+export function addClip(name, c) { if (name in CLIPS) throw new Error(`there is a move called ${name} already`); ready.set(name, c); }
 export function clip(name) { const c = data(name); return { ...c, secs: c.back ? c.secs * 2 : c.secs }; }
 
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();

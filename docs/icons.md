@@ -283,6 +283,9 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `punch` | Punch | amber, dot, coral | a punch |  |
 | `kick` | Kick | dot, sky, amber | a kick |  |
 | `block` | Block | dot, sky | arms up against a blow |  |
+| `moves` | Moves | dot, sky, amber | more moves to try |  |
+| `dance` | Dance | lilac, sky, amber | dancing |  |
+| `sport` | Sport | mint, sky, coral, soft | jumps and throws |  |
 | `gethit` | Get hit | sky, coral | taking a blow |  |
 | `fall` | Fall | dot, sky, amber | falling over |  |
 | `outfit` | Outfit | dot, amber, rose | gear and colours |  |

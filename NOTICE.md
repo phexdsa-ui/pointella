@@ -69,6 +69,10 @@ Parts 1 and 2 do not change the terms of anything Phex did not make:
 - The heroine and hero models of Characters in dots, also seen in
   `thumbs/characters.jpg` and `media/demo/lms-plans.mp4`: CC BY 4.0, credited
   in [docs/characters.md](docs/characters.md) and on the page.
+- The moves in `src/chars/moves/more.bin` and `src/chars/moves/more.js`: they
+  come from Hyper3D Rodin and are here as part of our own characters. The MIT
+  licence does not cover them. Whoever wants to use them for something else
+  asks Hyper3D (https://hyper3d.ai).
 - Libraries and models loaded at runtime, and the MediaPipe data in
   `src/face/person/canonical.js`: see
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
