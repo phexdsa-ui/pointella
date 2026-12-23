@@ -30,7 +30,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 .man .won { display: flex; gap: 5px; height: 10px; } .right .won { flex-direction: row-reverse; } .man .won i { width: 10px; height: 10px; box-sizing: border-box; background: none; border: 2px solid var(--night-600); } .man .won i.on { background: var(--mood-amber); border-color: var(--mood-amber); box-shadow: 0 0 8px rgba(255, 209, 102, .8); }
 #clock { grid-area: 1 / 2; justify-self: center; align-self: start; min-width: 2.2em; margin: 0; text-align: center; font: 400 clamp(20px, 6vmin, 30px)/1 var(--font-display); color: var(--ink); text-shadow: 0 0 6px #000, 0 1px 3px #000; } #clock.late { color: var(--mood-rose); }
 #call { position: fixed; z-index: 2; left: 0; right: 0; top: 36%; margin: 0; text-align: center; font: 400 clamp(38px, 13vmin, 84px)/1 var(--font-display); color: var(--ink); text-shadow: var(--glow-dot), 0 0 40px rgba(79, 143, 255, .8); pointer-events: none; }
-#result { position: fixed; z-index: 3; box-sizing: border-box; }
 /* the select screen: both fighters big and facing each other, one roster, a cursor for each side; then VS */
 #menu { position: fixed; z-index: 3; inset: 0; box-sizing: border-box; overflow: hidden; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); display: grid; grid-template: auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr); gap: 10px; justify-items: center;
   background: linear-gradient(100deg, rgb(var(--a) / .34), transparent 47%), linear-gradient(-80deg, rgb(var(--b) / .3), transparent 47%), var(--night-950, #04050b); }
@@ -60,7 +59,22 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
   #head { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 12px; right: 12px; width: auto; } #levels, #foot { width: auto; } #foot { width: min(38vw, 340px); } #menu.vs #duel { inset: 0; } #menu.vs .fig { width: 52%; } #menu.vs .fig img { height: 108%; }
 }
 @media (prefers-reduced-motion: reduce) { #menu * { animation: none !important; } }
-#result { left: 50%; bottom: max(24px, 10vh); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 16px 20px; text-align: center; } #result b { display: block; margin-bottom: 12px; font: 400 26px/1.1 var(--font-display); color: var(--ink); } #result div { display: flex; gap: 8px; justify-content: center; } #result .pt-key { height: 46px; padding: 0 16px; }
+/* the end of a fight: beside the winner, never over them; a tap goes on, a swipe chooses fighters */
+#ending { position: fixed; z-index: 2; inset: 0; box-sizing: border-box; padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; touch-action: none; cursor: pointer; --g: var(--side);
+  background: linear-gradient(transparent 52%, rgba(5, 7, 15, .72) 72%); }
+#ending b { display: block; font: 400 clamp(38px, 15.5vw, 92px)/.95 var(--font-display); color: rgb(var(--g)); transform: skewX(-9deg); transform-origin: 0 100%; text-shadow: 0 .07em 0 #0b1022, 0 0 .4em rgb(var(--g) / .75); white-space: nowrap; animation: fromLeft .35s cubic-bezier(.2, 1, .3, 1); }
+#ending b + b { font-size: clamp(56px, 23vw, 138px); color: var(--ink); animation-delay: .12s; animation-fill-mode: backwards; }
+#ending dl { display: grid; grid-template-columns: max-content max-content; justify-content: start; gap: 4px 22px; margin: 12px 0 0; font-size: clamp(14px, 3.8vmin, 20px); color: var(--ink-muted); } #ending dd { margin: 0; font-family: var(--font-display); color: var(--mood-amber); }
+#ending footer { align-self: stretch; display: flex; align-items: center; gap: 8px 24px; min-height: 44px; margin-top: 10px; font-weight: 600; font-size: clamp(14px, 4.2vw, 17px); white-space: nowrap; color: var(--ink); } #ending footer span { animation: blink .8s infinite alternate; } #toMenu { min-height: 44px; padding: 0 10px; border: 0; background: none; font: inherit; color: var(--ink-muted); cursor: pointer; }
+#ending .ask { display: none; } #ending.count .won, #ending.over .won { display: none; }
+#ending.count, #ending.over { background: linear-gradient(rgba(5, 7, 15, .7), rgba(5, 7, 15, .1) 60%); justify-content: space-between; } #ending.count .ask, #ending.over .ask { display: block; align-self: center; text-align: center; padding-top: 4vh; }
+#ending.count .ask b, #ending.over .ask b { font-size: clamp(36px, 11.5vw, 72px); color: var(--ink); --g: 64 140 255; } #left { display: block; margin-top: .06em; font: 400 clamp(130px, 44vw, 220px)/1 var(--font-display); color: var(--mood-amber); text-shadow: 0 .04em 0 #0b1022, 0 0 .28em rgba(255, 150, 60, .8); } #left.beat { animation: beat .3s; } #ending.over #left, #ending.over footer { display: none; }
+@keyframes fromLeft { from { opacity: 0; transform: translateX(-60%) skewX(-9deg); } } @keyframes beat { from { transform: scale(1.5); opacity: .3; } }
+@media (min-aspect-ratio: 5/4) {
+  #ending { justify-content: center; background: linear-gradient(90deg, rgba(5, 7, 15, .6), transparent 55%); padding-left: max(5.5vw, env(safe-area-inset-left)); } #ending b { font-size: min(18vmin, 9vw); } #ending b + b { font-size: min(27vmin, 13.5vw); } #ending footer { margin-top: 1.5vmin; }
+  #ending.count, #ending.over { background: linear-gradient(90deg, rgba(5, 7, 15, .7), transparent 60%); } #ending.count .ask, #ending.over .ask { align-self: flex-start; width: 46vw; padding-top: 2vh; } #ending.count .ask b, #ending.over .ask b { font-size: min(14vmin, 6.6vw); } #left { font-size: 42vmin; } #ending.count footer { flex-direction: column; align-items: flex-start; gap: 0; } #ending.count #toMenu { padding: 0; }
+}
+@media (prefers-reduced-motion: reduce) { #ending b, #ending footer span, #left.beat { animation: none; } }
 @media (min-aspect-ratio: 5/4) { #sides { grid-template-columns: 1fr 1fr; } }
 @media (max-height: 480px) { #menu { padding: 10px 14px; gap: 8px; } .cast img { aspect-ratio: 4 / 3; object-position: 50% 30%; margin-bottom: 4px; } .cast button { padding-bottom: 4px; } #foot .pt-key, #foot .pt-btn { height: 44px; } #levels { margin-top: 8px; } }
 .left { grid-area: 1 / 1; --side: 79 209 255; } .right { grid-area: 1 / 3;  --side: 255 209 102; align-items: flex-end; } .right p { flex-direction: row-reverse; }
@@ -117,7 +131,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
   <div id="foot"><button id="menuLooks" class="pt-key" data-ic="outfit" title="Looks" aria-label="Looks"></button><button id="menuFull" class="pt-key" data-ic="full" title="Full screen" aria-label="Full screen"></button><button id="go" class="pt-btn game"></button></div>
   <p id="vs" hidden>VS</p>
 </div>
-<div id="result" class="pt-panel" role="dialog" hidden><b></b><div><button id="rematch" class="pt-key" data-ic="roll"><span>Again</span></button><button id="next" class="pt-key" data-ic="attack"><span>Next rival</span></button><button id="toMenu" class="pt-key" data-ic="menu"><span>Menu</span></button></div></div>
+<div id="ending" role="dialog" aria-label="The end of the fight" hidden>
+  <div class="won"><b></b><b>Wins</b><dl></dl></div>
+  <div class="ask"><b>Continue?</b><strong id="left" aria-live="polite"></strong></div>
+  <footer><span></span><button id="toMenu" type="button">Swipe: choose fighters</button></footer>
+</div>
 <p id="call" hidden></p>
 <p id="combo" hidden></p>
 <p id="name"></p>
@@ -155,6 +173,7 @@ import { FLEET_IDS, DEFAULT_FLEET, FLEET_ICONS, COLOURS, fleetName, lightOf } fr
 import { createBody } from './brawl/body.js';
 import { createFoe, LEVELS } from './brawl/foe.js';
 import { createMatch } from './brawl/match.js';
+import { createEnding, WINS, SHOTS, openHand } from './brawl/ending.js';
 import { createPace } from './brawl/pace.js';
 import { createOutfit } from '../src/chars/gear/wear.js';
 import { GEAR, SCHEMES, GLOWS, cleanOutfit, toggleGear, gearFor } from '../src/chars/gear/gear.js';
@@ -201,12 +220,12 @@ function words() { let read = null; try { read = localStorage.getItem('brawl.how
 let clock = 0, over = 0, prev = null, eye = null; // clock: the fight's seconds; over: what is left of a tick
 // a whole new fight; practice has no rounds and no end
 function again() {
-  const train = S.level === 'train'; S.match = train ? null : createMatch(); $('name').hidden = false; S.fights = (S.fights ?? 0) + 1; $('result').hidden = true; for (const id of ['charge2', 'clock']) $(id).hidden = train; for (const id of ['slow', 'glow']) $(id).hidden = !train; if (!train && S.slow) { S.slow = false; show(); }
+  const train = S.level === 'train'; S.match = train ? null : createMatch(); $('name').hidden = false; S.fights = (S.fights ?? 0) + 1; S.end = null; $('ending').hidden = true; $('top').hidden = S.menu; S.best = [0, 0]; for (const id of ['charge2', 'clock']) $(id).hidden = train; for (const id of ['slow', 'glow']) $(id).hidden = !train; if (!train && S.slow) { S.slow = false; show(); }
   document.querySelectorAll('.man .won').forEach((w) => { w.hidden = train; w.replaceChildren(...Array.from({ length: 2 }, () => document.createElement('i'))); }); setUp();
 }
 function setUp(charge = null) { // a round
   S.bout = createBout({ wide: S.wide[1], mine: S.wide[0], fight: S.level !== 'train' }); if (charge) S.bout.who.forEach((f, i) => { f.charge = charge[i]; });
-  S.foe = S.level === 'train' ? null : createFoe(S.level, { seed: +(q.get('seed') || 0) || (Math.random() * 1e9) | 0 }); rested = null; S.bodies.forEach((b) => b.reset()); arena.reset(); hyper.reset(); gearFx.reset(); over = 0; prev = null; eye = null; tell(); $('combo').hidden = true; bars(); }
+  S.foe = S.level === 'train' ? null : createFoe(S.level, { seed: +(q.get('seed') || 0) || (Math.random() * 1e9) | 0 }); rested = null; S.bodies.forEach((b) => { b.reset(); b.c.place.visible = true; }); arena.reset(); hyper.reset(); gearFx.reset(); over = 0; prev = null; eye = null; tell(); $('combo').hidden = true; bars(); }
 
 // ---- fingers ----
 const right = () => [Math.cos(eye?.[4] ?? 0), -Math.sin(eye?.[4] ?? 0)]; // the screen's right, in the world
@@ -234,7 +253,8 @@ addEventListener('blur', () => { for (const id of [...gestures.fingers.keys()]) 
 const HURT = { jawOpen: 0.5, eyeClose: 0.9, browFurrow: 0.9, upperLipRaise: 0.7, mouthWide: 0.5, smile: -0.5, lipPress: 0 };
 const shot = () => S.bout.who.map((f) => ({ x: f.x, y: f.y, z: f.z, face: f.face }));
 function advance(dt) { // so many seconds of the fight
-  const M = S.match; if (M && !S.waits) { const w = M.step(dt, S.bout.over); if (w === 'fight' && rested) S.bout.input(rested); if (w === 'next') setUp(S.bout.who.map((f) => f.charge)); if (w === 'done') result(); }
+  const M = S.match; if (M && !S.waits) { const w = M.step(dt, S.bout.over); if (w === 'fight' && rested) S.bout.input(rested); if (w === 'next') setUp(S.bout.who.map((f) => f.charge)); if (w === 'done') ending(); }
+  if (S.end) ended(S.end.step(dt));
   const b = S.bout; if (b.over && b.over.at < 34) dt *= 0.4; // the last blow in slow motion
   clock += dt; over += dt * TPS; prev ??= shot();
   while (over >= 1) { over--; if (M?.phase === 'intro') continue; prev = shot(); if (M?.phase === 'fight') S.foe.think(b, 1); for (const e of b.tick()) happen(e); }
@@ -261,7 +281,7 @@ function advance(dt) { // so many seconds of the fight
 }
 let fresh = [];
 function happen(e) {
-  S.happened.push(e); if (S.happened.length > 200) S.happened.shift();
+  S.happened.push(e); if (e.kind === 'hit' && S.best) S.best[1 - e.who] = Math.max(S.best[1 - e.who], e.n ?? 1); if (S.happened.length > 200) S.happened.shift();
   if (/^(hit|land|block)$/.test(e.kind)) fresh.push({ ...e }); if (e.kind === 'broke') fresh.push({ ...e, kind: 'block', power: 1 });
   if (e.kind === 'hit' && e.who && e.counter) tell('Counter'); if (e.kind === 'block' && e.who) tell('Blocked'); if (e.kind === 'broke') tell('Broken');
   if (e.kind === 'hit' && e.who) hyper.pass(e.move, clock);
@@ -288,11 +308,19 @@ function look(dt) {
   const thrown = S.bout.who.some((f) => f.act === 'throwing'); if (thrown) yaw = y0; // the throw swings him round: the camera waits
   const r0 = [Math.cos(yaw), -Math.sin(yaw)], ends = S.bodies.flatMap((B) => ['Head', 'L_Foot', 'R_Foot', 'Hip'].map((k) => B.spot(k))), along = ends.map((p) => (p[0] - a[0]) * r0[0] + (p[2] - a[2]) * r0[1]), lo = Math.min(...along), hi = Math.max(...along), top = Math.max(9.5 + 23 * hyper.view, S.bout.hyper?.level === 1 ? 19 : 0, ...ends.map((p) => p[1] + 1.6));
   const w = hi - lo + (wide ? 6 : 6.6), h = top + (wide ? 3.6 : 4.6), mid = (lo + hi) / 2, fov = Math.tan(cam.fov * Math.PI / 360), dist = Math.max(h / 2 / fov, w / 2 / fov / asp);
-  const goal = [a[0] + r0[0] * mid + (b[0] - a[0] - r0[0] * ((b[0] - a[0]) * r0[0] + (b[2] - a[2]) * r0[1])) / 2, top / 2 + (wide ? 0.9 : 0.3), a[2] + r0[1] * mid + (b[2] - a[2] - r0[1] * ((b[0] - a[0]) * r0[0] + (b[2] - a[2]) * r0[1])) / 2, dist, yaw];
+  const goal = [a[0] + r0[0] * mid + (b[0] - a[0] - r0[0] * ((b[0] - a[0]) * r0[0] + (b[2] - a[2]) * r0[1])) / 2, top / 2 + (wide ? 0.9 : 0.3), a[2] + r0[1] * mid + (b[2] - a[2] - r0[1] * ((b[0] - a[0]) * r0[0] + (b[2] - a[2]) * r0[1])) / 2, dist, yaw, 0.11];
+  if (S.end) endShot(goal, wide, a, b);
   const k = 1 - Math.exp(-dt * (thrown ? 9 : 6)), k2 = 1 - Math.exp(-dt * 3); eye = eye ? eye.map((x, i) => x + (goal[i] - x) * (i > 3 ? k2 : k)) : goal;
-  const [x, y, z, d, Y] = eye, s = arena.shake(clock), P = 0.11, r = [Math.cos(Y), -Math.sin(Y)];
+  const [x, y, z, d, Y, P] = eye, s = arena.shake(clock), r = [Math.cos(Y), -Math.sin(Y)];
   cam.position.set(x + Math.sin(Y) * Math.cos(P) * d + r[0] * s[0], y + Math.sin(P) * d + s[1], z + Math.cos(Y) * Math.cos(P) * d + r[1] * s[0]); cam.lookAt(x + r[0] * s[0], y + s[1], z + r[1] * s[0]);
   lamps.position.set(x, 0, z); lamps.rotation.y = Y;
+}
+// at the end: close to the winner, who looks past the camera at the words; then the beaten one, the winner standing over them
+function endShot(goal, wide, a, b) {
+  const pose = S.end.stage === 'pose', w = S.match.won, who = S.bodies[pose ? w : 1 - w], o = who.spot(pose ? 'Spine02' : 'Hip'), v = SHOTS[pose ? 'pose' : 'count'][wide ? 'wide' : 'tall'], near = (y) => goal[4] + Math.atan2(Math.sin(y - goal[4]), Math.cos(y - goal[4]));
+  let yaw = near(who.pos.face + 0.45); if (!pose) { const [l, r] = w ? [a, b] : [b, a]; yaw = near(Math.atan2(-(r[2] - l[2]), r[0] - l[0]) + v.turn); const k = wide ? 0.3 : 0.4; for (const i of [0, 2]) o[i] += (r[i] - l[i]) * k; o[1] = 1; } // the winner on the right
+  S.bodies[1 - w].c.place.visible = !(pose && wide && eye && Math.abs(eye[3] - v.dist) < 3); // lying before the winner, only a piece of them would show, in front of the words
+  const s = v.side; goal.splice(0, 6, o[0] + Math.cos(yaw) * s, o[1] + v.lift, o[2] - Math.sin(yaw) * s, v.dist, yaw, v.tilt);
 }
 // what the finger draws: a ring where it landed, dots along its way
 const pen = $('trace').getContext('2d');
@@ -320,7 +348,7 @@ S.run = (secs) => { for (let i = 0; i < Math.round(secs * TPS); i++) advance(1 /
 
 dressKeys(document);
 const show = () => { lit($('slow'), S.slow); lit($('glow'), S.glow); lit($('sound'), S.sound); lit($('full'), !!document.fullscreenElement); };
-$('again').onclick = again; $('rematch').onclick = again;
+$('again').onclick = again;
 // ---- the ships: which fleet, in which colour (kept on this phone) ----
 const KEEP = 'brawl.ships', had = (() => { try { return JSON.parse(localStorage.getItem(KEEP)) ?? {}; } catch { return {}; } })();
 const one = (list, ...ids) => ids.find((id) => list.includes(id));
@@ -387,7 +415,7 @@ for (const id of [...IDS, 'chance']) { const b = document.createElement('button'
 for (const id of RIVALS) $('levels').append(viewKey(LEVELS[id]?.title ?? 'Practice', null, { data: { level: id }, onclick: () => { S.level = id; menuLit(); } }));
 let spin = 0, vsAt = 0; const others = (id) => IDS.filter((o) => o !== id), any = (list) => list[Math.floor(Math.random() * list.length)];
 function choose(id) { // the cursor goes to this one; nobody fights themselves
-  if (S.turn === 1 && id === S.ids[0]) return; S.ids[S.turn] = id; if (S.ids[1] === S.ids[0]) S.ids[1] = any(others(id)); if (S.sound) thuds.play({ kind: 'block', power: 0.2 }); menuLit(); tabs();
+  if (S.turn > 1 || (S.turn === 1 && id === S.ids[0])) return; S.ids[S.turn] = id; if (S.ids[1] === S.ids[0]) S.ids[1] = any(others(id)); if (S.sound) thuds.play({ kind: 'block', power: 0.2 }); menuLit(); tabs();
 }
 function chance() { // the cursor runs over the roster, slower and slower, and stays on one
   if (spin) return; const list = S.turn ? others(S.ids[0]) : IDS, end = any(list); let n = 12; const mine = ++spins; spin = 1; if (S.sound) thuds.unlock();
@@ -405,16 +433,34 @@ function menuLit() {
   for (const b of $('roster').children) { const id = b.dataset.who, one = id === S.ids[0], two = T > 0 && id === S.ids[1]; b.classList.toggle('p1', one); b.classList.toggle('p2', two); b.classList.toggle('now', T ? two : one); b.classList.toggle('taken', T > 0 && one); b.setAttribute('aria-checked', String(T ? two : one)); }
   for (const b of $('levels').children) lit(b, b.dataset.level === S.level);
 }
-function menu(open) { S.menu = open; $('menu').hidden = !open; $('load').classList.toggle('low', open); for (const id of ['top', 'name']) $(id).hidden = open; if (open) { spins++; spin = 0; S.turn = 0; for (const id of ['how', 'result', 'call', 'combo']) $(id).hidden = true; menuLit(); board(false); for (const id of IDS) for (const pose of ['stand', 'ready']) new Image().src = art(id, pose); } }
+function menu(open) { S.menu = open; $('menu').hidden = !open; $('load').classList.toggle('low', open); for (const id of ['top', 'name']) $(id).hidden = open; if (open) { S.end = null; spins++; spin = 0; S.turn = 0; for (const id of ['how', 'ending', 'call', 'combo']) $(id).hidden = true; menuLit(); board(false); for (const id of IDS) for (const pose of ['stand', 'ready']) new Image().src = art(id, pose); } }
 // VS stays while the fighters and the ships load, and long enough to be seen
 async function start(vs = true) {
   if (vs) { menu(true); S.turn = 2; menuLit(); vsAt = performance.now(); if (S.sound) setTimeout(() => thuds.play({ kind: 'land', power: 1.4 }), 420); }
   try { localStorage.setItem(LAST, JSON.stringify({ a: S.ids[0], b: S.ids[1], level: S.level })); } catch { /* private mode */ }
   try { await load(); if (vs) await new Promise((r) => setTimeout(r, Math.max(0, 1800 - (performance.now() - vsAt)))); menu(false); } catch (e) { menu(false); S.error = String(e?.message ?? e); S.loading = false; $('load').hidden = false; $('msg').textContent = `Could not load the fighters: ${S.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
 }
-function result() { $('result').hidden = false; for (const id of ['combo', 'name']) $(id).hidden = true; $('result').querySelector('b').textContent = S.match.won ? `${RIGGED[S.ids[1]].title} wins` : 'You win'; }
-$('go').onclick = lock; $('undo').onclick = () => { spins++; spin = 0; S.turn = 0; menuLit(); }; $('back').onclick = $('toMenu').onclick = () => { if (!S.loading) menu(true); };
-$('next').onclick = () => { let k = IDS.indexOf(S.ids[1]); do k = (k + 1) % IDS.length; while (IDS[k] === S.ids[0]); S.ids[1] = IDS[k]; start(); };
+// ---- the end of a fight (ending.js): the winner poses, then the next rival or "Continue?" ----
+function ending() {
+  const w = S.match.won, B = S.bodies[w], [move, part] = WINS[S.ids[w]] ?? ['joy', 0.6], row = (k, v) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: v })];
+  S.end = createEnding({ lost: w === 1 }); B.pose(move, part, openHand(move) ? 0.3 : 1); board(false); for (const id of ['combo', 'name', 'top']) $(id).hidden = true;
+  const E = $('ending'); E.style.setProperty('--side', document.querySelectorAll('.man')[w].style.getPropertyValue('--side')); E.querySelector('b').textContent = RIGGED[S.ids[w]].title;
+  E.querySelector('dl').replaceChildren(...row('Rounds', `${S.match.wins[w]} : ${S.match.wins[1 - w]}`), ...row('Time left', Math.ceil(S.bout.left / TPS)), ...row('Best combo', `${S.best[w]} ${S.best[w] === 1 ? 'hit' : 'hits'}`));
+  E.className = ''; E.hidden = false; E.querySelector('footer span').textContent = w ? 'Tap to go on' : 'Tap: next rival'; if (S.sound) thuds.play({ kind: 'land', power: 1.4 });
+}
+function ended(what) { // what the end wants now
+  if (what === 'menu') menu(true); else if (what === 'again') again(); else if (what === 'next') nextRival();
+  else if (what === 'count' || what === 'over') {
+    const E = $('ending'), n = $('left'); E.className = what; E.querySelector('.ask b').textContent = what === 'over' ? 'Game over' : 'Continue?'; E.querySelector('footer span').textContent = 'Tap to fight on';
+    n.textContent = S.end.left; n.classList.remove('beat'); void n.offsetWidth; n.classList.add('beat'); if (S.sound) thuds.play({ kind: what === 'over' ? 'land' : 'block', power: 0.6 });
+  }
+}
+{ let from = null; const E = $('ending'); // any finger, anywhere: a tap, or a swipe any way
+  E.addEventListener('pointerdown', (e) => { e.preventDefault(); if (S.sound) thuds.unlock(); from ??= { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+  E.addEventListener('pointerup', (e) => { if (from?.id !== e.pointerId) return; const far = Math.hypot(e.clientX - from.x, e.clientY - from.y) > 30; from = null; if (S.end && (far || !e.target.closest('#toMenu'))) ended(far ? S.end.swipe() : S.end.tap()); });
+  E.addEventListener('pointercancel', (e) => { if (from?.id === e.pointerId) from = null; }); }
+$('go').onclick = lock; $('undo').onclick = () => { spins++; spin = 0; S.turn = 0; menuLit(); }; $('back').onclick = () => { if (!S.loading) menu(true); }; $('toMenu').onclick = () => { if (S.end) ended(S.end.swipe()); };
+function nextRival() { let k = IDS.indexOf(S.ids[1]); do k = (k + 1) % IDS.length; while (IDS[k] === S.ids[0]); S.ids[1] = IDS[k]; start(); }
 requestAnimationFrame(tick);
 if (['a', 'b', 'rival'].some((k) => q.has(k))) start(false); else { S.loading = false; $('load').hidden = true; menu(true); }
 </script>
