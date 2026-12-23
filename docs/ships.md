@@ -26,7 +26,7 @@ starters. can we render them with texture and then add our dot style on top
 
 ## The page
 
-Tabs for the fleet (Gravity, Terran, Alien, Dice, Thorn, Dusk, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
+Tabs for the fleet (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
 Play all. A faction's tab has its flagships too, so a whole faction is in one place; Flags has those of every faction (a choice made while building). The layout is the viewer page of [ui-patterns.md](ui-patterns.md): nothing can lie on anything else (Phex: "overlaps like those are a nogo"). Drag to turn, the
 wheel zooms; it turns slowly by itself. Loading shows the row of progress
 dots, as on the rigged characters page. Choices made while building: the
@@ -41,7 +41,7 @@ its weapon ahead (Phex: "moving them out and the next in. with effects playing
 while they stand?": a battle against a mark far off its nose that never fires
 back and is never drawn), and flies out the other side; then the next, round
 and round, the next one loading while this one stands. Its name is big in
-Bungee with its fleet under it (Gravity, Terran, Alien, Dice, Thorn, Dusk, Rim: the entry's `set`; a flagship's faction: its `look`). Each ship comes in the next
+Bungee with its fleet under it (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Rim: the entry's `set`; a flagship's faction: its `look`). Each ship comes in the next
 team's colour (Phex: "go through colors too"). A new ship shows only once it is
 placed off to the side (it once flashed in the middle for a frame). It turns Turn on and Battle off; tapping Play all
 again, Turn, Highlights, Battle or a name stops it.
@@ -174,6 +174,25 @@ Its violet light is the faction's own and stays violet in every team; the team c
 made neutral so they do not take it (`finish.mjs --maps --violet`). Choices made while building, for Phex to confirm: the name (the
 look's working name), the weapons, the violet that stays.
 
+**Orb** (2026-12-23) is a seventh faction: whole grey spheres of large plates with a narrow belt round the middle, a nearly black
+underside and a bundle of long rods behind, one length painted rust red. Phex, with a picture of grey sphere ships and ring-shaped
+escorts: "can make something out of those?"; the first draft strayed ("not even remotely close"), the second stays close to that
+picture in its basic shapes ([orb-look.jpg](mocks/ships/orb-look.jpg)). Then "you can combine it with the geode from the previous
+draft" (a ball broken open with a lit city inside), and to the nine finished ships: "all fine". The picture went into no model.
+
+| Ship | Look | Files |
+| --- | --- | --- |
+| Orb mothership (`orb-mothership`) | the ball broken open at the bow, a lit city on a deck at belt height | `models/orb-mothership/` |
+| Orb cruiser (`orb-cruiser`) | the whole, closed ball | `models/orb-cruiser/` |
+| Orb destroyer (`orb-destroyer`) | a small ball behind a long gun of rods that runs through a ring | `models/orb-destroyer/` |
+| Orb dart (`orb-dart`) | an open upright ring with a beam through it, the rods behind | `models/orb-dart/` |
+
+These are the first ships built by code: `node tools/model-kit/spheres.mjs --modules <node_modules> src/ships/models` makes all nine
+again, with their colour, relief and metal textures ([model-kit.md](model-kit.md)). A ball stays round, rods stay straight, and a ship
+is 1 to 2.5 MB. Their only light (city streets, engine floors, a few lamps) is the team colour. Never a round dish or circle on a
+ball: it looks like a known film ship. Choices made while building, for Phex to confirm: the name, the weapons, the six designs
+beyond the picture.
+
 The Rim set (2026-12-22): working ships and pirates, the first ones made with
 Sogni instead of Tripo. Phex: "can you try creating a 3D model there? for some
 more ships", and after the first one, "ok, do them".
@@ -245,6 +264,16 @@ The Dusk ones (`dusk-<id>`), from words like the rest of that fleet:
 | Bulwark | layers of curved plates with silver edges, two blunt wings in front |
 | Jammer | horns round a violet orb on its back |
 | Burster | four claws round a violet ball under the nose |
+
+The Orb ones (`orb-<id>`), built by code like the rest of that fleet:
+
+| Flagship | Orb |
+| --- | --- |
+| Shifter | two crossed rings round a small ball |
+| Piercer | one long steel spike through a small ball |
+| Bulwark | the ball under a second skin of thick curved plates |
+| Jammer | half a ball, open to the front like a bowl, a sender on a mast in it |
+| Burster | the ball blown into eight pieces round a burning core |
 
 In the parade each look flies past on its own. The game's
 ships are light versions of these models in 3D

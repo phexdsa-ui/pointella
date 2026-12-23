@@ -60,9 +60,9 @@ const LEN = 10; // a ship is scaled to this length (world units)
 const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
 const state = window.__ships = { team: SHIP_TEAMS.some((t) => t.id === q.get('team')) ? q.get('team') : SHIP_TEAMS[0].id, teamRGB: null, ship: null, lines: 0, textured: false, frames: 0, yaw: 0.6, steps: [], error: null, spin: true, highlights: true, battle: null, tour: false, tourShown: 0, loading: false, shownAt: 0 };
 const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
-const SET_NAMES = { gravity: 'Gravity fleet', terran: 'Terran fleet', alien: 'Alien fleet', dice: 'Dice fleet', thorn: 'Thorn fleet', dusk: 'Dusk fleet', rim: 'Rim fleet', flagship: 'Flagship' };
+const SET_NAMES = { gravity: 'Gravity fleet', terran: 'Terran fleet', alien: 'Alien fleet', dice: 'Dice fleet', thorn: 'Thorn fleet', dusk: 'Dusk fleet', orb: 'Orb fleet', rim: 'Rim fleet', flagship: 'Flagship' };
 // The fleets as tabs, each with its icon (docs/icons.md); a ship's key shows its weapon's, a flagship's its own.
-const SETS = [['gravity', 'Gravity', 'orbit'], ['terran', 'Terran', 'ships'], ['alien', 'Alien', 'monster'], ['dice', 'Dice', 'die'], ['thorn', 'Thorn', 'spikes'], ['dusk', 'Dusk', 'wing'], ['rim', 'Rim', 'logistics'], ['flagship', 'Flags', 'guard']];
+const SETS = [['gravity', 'Gravity', 'orbit'], ['terran', 'Terran', 'ships'], ['alien', 'Alien', 'monster'], ['dice', 'Dice', 'die'], ['thorn', 'Thorn', 'spikes'], ['dusk', 'Dusk', 'wing'], ['orb', 'Orb', 'planet'], ['rim', 'Rim', 'logistics'], ['flagship', 'Flags', 'guard']];
 const WEAPON_ICON = { darts: 'dart', lance: 'lance', ward: 'ward' };
 const TOUR_SECS = +(q.get('tourSecs') || 8); // how long each ship turns in Play all (a choice)
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -110,7 +110,7 @@ async function show(id) {
   const S = SHIPS[id], mine = ++asked;
   state.wanted = id;
   setFleet(inTab(id, state.tab) ? state.tab : S.set); // the open tab when the ship is in it, else its own; its key lit at once
-  $('credit').textContent = S.sogni || ['rim', 'flagship'].includes(S.set) ? 'Made with Sogni · drag to turn' : 'Made from Phex\'s pictures with Tripo · drag to turn';
+  $('credit').textContent = S.code ? 'Built by code · drag to turn' : S.sogni || ['rim', 'flagship'].includes(S.set) ? 'Made with Sogni · drag to turn' : 'Made from Phex\'s pictures with Tripo · drag to turn';
   for (const btn of $('fleet').children) lit(btn, btn.dataset.ship === id);
   toKey($('fleet').querySelector('.on'));
   state.loading = true; $('load').hidden = false; $('msg').classList.remove('bad');

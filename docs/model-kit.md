@@ -10,6 +10,7 @@ direction was found and typed by hand.
 | `tools/model-kit/character.mjs` | a character model for yourself, in one go: picture or words in, 3D model out (below) |
 | `tools/model-kit/finish.mjs` | the raw model stands up, nose to +z, only its colour, compressed, and the light copy for the highlights: about 3 s |
 | `tools/model-kit/look.mjs` | one picture with every side of it, the back with a grid |
+| `tools/model-kit/spheres.mjs` | builds the Orb fleet's nine ships by code, no picture and no Sogni: for shapes made of balls, rings and rods ([ships.md](ships.md)) |
 | `tools/model-kit/geometry.mjs` | the maths; test: `tests/test-model-kit.html` |
 | `src/chars/gear/bake-piece.mjs` | the same step for a gear piece, which hangs on a body ([gear.md](gear.md)) |
 

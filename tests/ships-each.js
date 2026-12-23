@@ -34,6 +34,14 @@ export async function checkEachShip(ids) {
         check(`${SHIPS[id].title}: its file has relief, shine and its own light`, !!m.normalMap && !!m.metalnessMap && !!m.emissiveMap);
         check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
       }
+      for (const id of ids.filter((x) => SHIPS[x].code)) { // their only light is the team's: the page colours it from the texture
+        const sh = await loadShip(id, dotsMaterial()), m = mat(sh);
+        check(`${SHIPS[id].title}: its file has relief and shine`, !!m.normalMap && !!m.metalnessMap && !m.emissiveMap);
+        check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
+        const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d'); g.drawImage(m.map.image, 1840, 1072, 160, 160, 0, 0, 8, 8); const [R, G, B] = g.getImageData(4, 4, 1, 1).data; let lit = 0;
+        sh.model.traverse((o) => { if (!o.isMesh) return; const uv = o.geometry.attributes.uv, w = m.map.image.width, t = o.material.map, v = new THREE.Vector2(); for (let i = 0; i < uv.count; i++) { v.fromBufferAttribute(uv, i); t.updateMatrix(); v.applyMatrix3(t.matrix); if (v.x * w > 1792 && v.y * w > 1024 && v.y * w < 1280) lit++; } });
+        check('... and it has lights the team colour takes (bright, bluish)', B > 200 && B - R > 25 && lit > 20, `${R},${G},${B}, ${lit} corners lit`);
+      }
       const old = await loadShip('frigate', dotsMaterial()); check('a ship without them looks as before', !mirror(old, env) && !mat(old).envMap);
     }
 

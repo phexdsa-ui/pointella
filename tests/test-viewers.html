@@ -97,7 +97,7 @@ try {
   section('ships');
   check('it loads', await open('games/ships.html', () => W().__ships?.ship));
   await sizes('ships', tabInView);
-  for (const [set, n] of [['terran', 9], ['alien', 9], ['dice', 9], ['thorn', 9], ['dusk', 9], ['rim', 3], ['flagship', 30]]) {
+  for (const [set, n] of [['terran', 9], ['alien', 9], ['dice', 9], ['thorn', 9], ['dusk', 9], ['orb', 9], ['rim', 3], ['flagship', 35]]) {
     await tap(d().querySelector(`#sets [data-set="${set}"]`));
     const keys = [...d().querySelectorAll('#fleet .pt-key')].filter((b) => !b.hidden);
     check(`tap ${set}: its tab is lit, only its ships are there, the first one loads`, d().querySelector(`#sets [data-set="${set}"]`).classList.contains('on') && keys.length === n

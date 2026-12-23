@@ -1,9 +1,9 @@
-// Builds the grey sphere fleet by code, no picture-to-model service (docs/ships.md, "The sphere fleet"):
+// Builds the Orb fleet, the grey spheres, by code: no picture-to-model service (docs/ships.md, "The fleet"):
 //
 //   node tools/model-kit/spheres.mjs --modules <node_modules> <out folder> [<ship id> ...]
 //
-// Writes <out>/<id>/<id>.glb (one mesh, one 2K colour texture) and <id>-low.glb (few faces, sharp edges, for the dot
-// highlights). Nose +z, up +y. The same seed gives the same ship every time. <node_modules>: as for finish.mjs.
+// Writes <out>/<id>/<id>.glb (one mesh; 2K colour, relief and metal textures) and <id>-low.glb (few faces, sharp edges, for the dot
+// highlights). Nose +z, up +y. Prints which end is wider: the entry's `front`. The same seed gives the same ship every time. <node_modules>: as for finish.mjs.
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -47,7 +47,8 @@ function plates(x, y, z) {
   return [id, d, lat, lon];
 }
 async function paint() {
-  const buf = Buffer.alloc(PX * PX * 3), set = (i, r, g, b) => { buf[i] = clamp(r, 0, 255); buf[i + 1] = clamp(g, 0, 255); buf[i + 2] = clamp(b, 0, 255); };
+  const buf = Buffer.alloc(PX * PX * 3), high = new Float32Array(PX * PX), kind = Buffer.alloc(PX * PX * 3); // colour; height for the relief; roughness (green) and metal (blue)
+  const set = (i, r, g, b, h = 1, metal = 0.6, rough = 0.55) => { buf[i] = clamp(r, 0, 255); buf[i + 1] = clamp(g, 0, 255); buf[i + 2] = clamp(b, 0, 255); high[i / 3] = h; kind[i + 1] = clamp(rough) * 255; kind[i + 2] = clamp(metal) * 255; };
   for (let half = 0; half < 2; half++) for (let py = 0; py < 1024; py++) for (let px = 0; px < 1024; px++) {
     const u = (px - 511.5) / 500, v = (py - 511.5) / 500, r = Math.min(1.02, Math.hypot(u, v)), a = r * Math.PI / 2, s = r > 1e-4 ? Math.sin(a) / Math.hypot(u, v) : 0, x = u * s, z = v * s, y = Math.max(0, Math.cos(a));
     const [id, d, lat, lon] = plates(x, y, z), up = half === 0;
@@ -62,23 +63,26 @@ async function paint() {
     if (d < 0.05) k *= 1 - 0.12 * (1 - d / 0.05) * wear;
     k *= mix(0.72, 1, step(0.05, 0.22, lat)); // grime above and below the belt
     const c = up ? [114, 120, 130] : [37, 40, 46], rust = up ? step(0.66, 0.78, wear + (run - 0.5) * 0.3) * 0.25 : 0;
-    set((py * PX + px + half * 1024) * 3, c[0] * k * (1 + rust * 0.25), c[1] * k * (1 - rust * 0.05), c[2] * k * (1 - rust * 0.25));
+    set((py * PX + px + half * 1024) * 3, c[0] * k * (1 + rust * 0.25), c[1] * k * (1 - rust * 0.05), c[2] * k * (1 - rust * 0.25), step(0.0015, 0.0065, d) * 2.2 + step(0.001, 0.0035, small) * 0.5 + tone * 0.6 + fine * 0.12, up ? 0.62 - rust : 0.5, 0.42 + (wear - 0.5) * 0.5 + rust * 0.5);
   }
   const fill = ([X, Y, W, H], f) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) set(((Y + y) * PX + X + x) * 3, ...f(x / W, y / H, x, y)); };
   const wrap = (u, s) => [Math.cos(u * TAU) * s, Math.sin(u * TAU) * s]; // around a pipe without a join
   const pipe = (col, rough) => (l, a, x, y) => { // l along, a around
     const [p, q] = wrap(a, 1.2), n = cloud(l * 14, p + 5, q + 5), f = noise(x * 0.6, y * 0.6, 1), seg = Math.floor(l * 11), e = Math.abs(l * 11 - Math.round(l * 11));
     let k = 0.78 + n * 0.5 + (f - 0.5) * 0.12 + (hash(seg, 4, 4) - 0.5) * 0.16; if (e < 0.03) k *= 0.45; else if (e < 0.05) k *= 1.2;
-    const chip = rough ? step(0.56, 0.62, n + (f - 0.5) * 0.2) : 0; return col.map((c, i) => mix(c, [58, 58, 60][i], chip) * k);
+    const chip = rough ? step(0.56, 0.62, n + (f - 0.5) * 0.2) : 0; return [...col.map((c, i) => mix(c, [58, 58, 60][i], chip) * k), (e < 0.03 ? 0 : 1.4) + f * 0.12 - chip * 0.3, rough ? mix(0.15, 0.7, chip) : 0.75, rough ? 0.6 : 0.4 + n * 0.25];
   };
   fill(TILE.pipe, pipe([66, 70, 76], false)); fill(TILE.red, pipe([148, 52, 36], true));
-  fill(TILE.slate, (l, a, x, y) => { const [p, q] = wrap(a, 2.4), n = cloud(p + 9, q + 9, l * 9), e = Math.abs(l * 16 - Math.round(l * 16)); let k = 0.74 + n * 0.5 + (noise(x * 0.7, y * 0.7, 2) - 0.5) * 0.1 + (hash(Math.floor(l * 16), 8, 1) - 0.5) * 0.12; if (e < 0.018) k *= 0.42; else if (e < 0.03) k *= 1.18; return [86 * k, 92 * k, 100 * k]; });
+  fill(TILE.slate, (l, a, x, y) => { const [p, q] = wrap(a, 2.4), n = cloud(p + 9, q + 9, l * 9), e = Math.abs(l * 16 - Math.round(l * 16)); let k = 0.74 + n * 0.5 + (noise(x * 0.7, y * 0.7, 2) - 0.5) * 0.1 + (hash(Math.floor(l * 16), 8, 1) - 0.5) * 0.12; if (e < 0.018) k *= 0.42; else if (e < 0.03) k *= 1.18; return [86 * k, 92 * k, 100 * k, (e < 0.018 ? 0 : 1.4) + n * 0.4, 0.65, 0.34 + n * 0.3]; });
   const R = random(5), bits = Array.from({ length: 420 }, () => [R(), R(), 0.01 + R() * 0.07, 0.01 + R() * 0.07, 0.45 + R() * 0.9]);
   const works = new Float32Array(512 * 384).fill(0.55); for (const [x, y, w, h, k] of bits) for (let j = Math.floor(y * 384); j < Math.min(384, (y + h) * 384); j++) for (let i = Math.floor(x * 512); i < Math.min(512, (x + w) * 512); i++) works[j * 512 + i] = j < y * 384 + 2 ? k * 1.35 : j > (y + h) * 384 - 2 ? k * 0.45 : k;
-  fill(TILE.works, (l, a, x, y) => { const k = works[y * 512 + x] * (0.85 + noise(x * 0.3, y * 0.3, 3) * 0.3); return [66 * k, 70 * k, 76 * k]; });
-  fill(TILE.city, (l, a, x, y) => { const cx = Math.floor(x / 5), cy = Math.floor(y / 7), on = x % 5 > 1 && y % 7 > 2 && x % 5 < 4 && y % 7 < 5, h = hash(cx, cy, 6), f = 0.8 + noise(x * 0.1, y * 0.1, 4) * 0.5; return on && h > 0.56 ? (h > 0.7 ? [214, 240, 255] : [255, 222, 160]) : [40 * f, 45 * f, 50 * f]; });
-  fill(TILE.dark, () => [16, 17, 20]); fill(TILE.glow, () => [214, 240, 255]);
-  return sharp(buf, { raw: { width: PX, height: PX, channels: 3 } }).webp({ quality: 88 }).toBuffer();
+  fill(TILE.works, (l, a, x, y) => { const k = works[y * 512 + x] * (0.85 + noise(x * 0.3, y * 0.3, 3) * 0.3); return [66 * k, 70 * k, 76 * k, works[y * 512 + x] * 2.4, 0.7, 0.45]; });
+  fill(TILE.city, (l, a, x, y) => { const cx = Math.floor(x / 5), cy = Math.floor(y / 7), on = x % 5 > 1 && y % 7 > 2 && x % 5 < 4 && y % 7 < 5, h = hash(cx, cy, 6), f = 0.8 + noise(x * 0.1, y * 0.1, 4) * 0.5; return on && h > 0.56 ? (h > 0.7 ? [214, 240, 255, 0.4, 0, 1] : [255, 222, 160, 0.4, 0, 1]) : [40 * f, 45 * f, 50 * f, 1, 0.5, 0.6]; });
+  fill(TILE.dark, () => [16, 17, 20, 1, 0.2, 0.8]); fill(TILE.glow, () => [214, 240, 255, 1, 0, 1]);
+  const relief = Buffer.alloc(PX * PX * 3), at = (x, y) => high[Math.min(PX - 1, Math.max(0, y)) * PX + Math.min(PX - 1, Math.max(0, x))];
+  for (let y = 0; y < PX; y++) for (let x = 0; x < PX; x++) { const n = norm([(at(x - 1, y) - at(x + 1, y)) * 0.55, (at(x, y + 1) - at(x, y - 1)) * 0.55, 1]); for (let k = 0; k < 3; k++) relief[(y * PX + x) * 3 + k] = Math.round((n[k] * 0.5 + 0.5) * 255); }
+  const pack = (b, quality) => sharp(b, { raw: { width: PX, height: PX, channels: 3 } }).webp({ quality }).toBuffer();
+  return { colour: await pack(buf, 88), relief: await pack(relief, 90), kind: await pack(kind, 85) };
 }
 
 // ---- shapes ----
@@ -311,7 +315,7 @@ function burstShip(m, low) {
   m.turned([[0.16, 0], [0.2, 0.3], [0.2, 0.7]], low ? 8 : 28, [0, 0, -0.48], BACK, 'pipe'); m.put({ at: [0, 0, -0.3] }, () => tail(m, low, R));
 }
 
-const SHIPS = { 'geode-ship': geodeShip, 'sphere-ship': sphereShip, 'lance-ship': lanceShip, 'ring-ship': ringShip, 'shift-ship': shiftShip, 'pierce-ship': pierceShip, 'guard-ship': guardShip, 'jam-ship': jamShip, 'burst-ship': burstShip }, texture = await paint();
+const SHIPS = { 'orb-mothership': geodeShip, 'orb-cruiser': sphereShip, 'orb-destroyer': lanceShip, 'orb-dart': ringShip, 'orb-shift': shiftShip, 'orb-pierce': pierceShip, 'orb-guard': guardShip, 'orb-jam': jamShip, 'orb-burst': burstShip }, texture = await paint();
 for (const [id, make] of Object.entries(SHIPS)) {
   if (PICK.length && !PICK.includes(id)) continue;
   fs.mkdirSync(join(OUT, id), { recursive: true });
@@ -321,11 +325,12 @@ for (const [id, make] of Object.entries(SHIPS)) {
     const d = new Document(), b = d.createBuffer(), A = (type, arr) => d.createAccessor().setType(type).setArray(arr).setBuffer(b);
     const P = d.createPrimitive().setAttribute('POSITION', A('VEC3', Float32Array.from(m.p, (v, i) => (v - (i % 3 === 2 ? mid : 0)) * k))).setAttribute('NORMAL', A('VEC3', new Float32Array(m.n))).setIndices(A('SCALAR', new Uint32Array(m.i)));
     if (!low) {
-      P.setAttribute('TEXCOORD_0', A('VEC2', new Float32Array(m.t))); d.createExtension(EXTTextureWebP).setRequired(true);
-      P.setMaterial(d.createMaterial(id).setBaseColorTexture(d.createTexture(id).setImage(texture).setMimeType('image/webp')).setMetallicFactor(0.15).setRoughnessFactor(0.62));
+      P.setAttribute('TEXCOORD_0', A('VEC2', new Float32Array(m.t))); d.createExtension(EXTTextureWebP).setRequired(true); const pic = (k) => d.createTexture(k).setImage(texture[k]).setMimeType('image/webp');
+      P.setMaterial(d.createMaterial(id).setBaseColorTexture(pic('colour')).setNormalTexture(pic('relief')).setMetallicRoughnessTexture(pic('kind')).setMetallicFactor(1).setRoughnessFactor(1));
     }
     d.createScene().addChild(d.createNode(id).setMesh(d.createMesh(id).addPrimitive(P)));
     await d.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
-    const f = join(OUT, id, `${id}${low ? '-low' : ''}.glb`); await io.write(f, d); console.log(f, m.i.length / 3, 'faces', Math.round(fs.statSync(f).size / 1024), 'KB');
+    const f = join(OUT, id, `${id}${low ? '-low' : ''}.glb`); await io.write(f, d); const wide = (end) => { let a = 9, b = -9; for (let i = 0; i < m.p.length; i += 3) if (end * (m.p[i + 2] - mid) * k > 0.35) { a = Math.min(a, m.p[i]); b = Math.max(b, m.p[i]); } return b - a; }, q = wide(1) / wide(-1);
+    console.log(f, m.i.length / 3, 'faces', Math.round(fs.statSync(f).size / 1024), 'KB', low ? '' : `front ${Math.abs(q - 1) < 0.1 ? 'round' : q > 1 ? 'wide' : 'narrow'} ${q.toFixed(2)}`);
   }
 }
