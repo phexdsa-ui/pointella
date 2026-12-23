@@ -18,7 +18,7 @@ import { TEAMS } from './rules.js';
 import { STRUCT, STRUCT_IDS, kOf } from './build.js';
 import { RES_COLOUR } from './eco-view.js';
 import { ti, res } from './icons.js';
-import { drawRimShip } from './looks.js';
+import { drawBuildModel, drawRimShip } from './looks.js';
 
 const C = BRAND.color;
 const TAU = Math.PI * 2;
@@ -26,6 +26,17 @@ export const KIND_COLOUR = Object.freeze({ station: C['mood-sky'], solar: C['moo
 const dotP = (g, x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); };
 const teamCol = (t) => TEAMS[t]?.color ?? C.dot;
 
+// which way a building looks: the station turns slowly, a turret to what it last shot at, the others stand still
+const FACE = { drill: 0.5, portal: 1.2, turret: -0.6 }, aims = new Map();
+function faceOf(s, game, t) {
+  if (s.kind === 'station') return t * 0.12;
+  if (s.kind === 'turret') {
+    const m = s.shot != null ? game.M?.(s.shot) : s.shotP != null ? game.pir?.p(s.shotP) : null;
+    if (m) aims.set(s.id, Math.atan2(m.y - s.y, m.x - s.x));
+    return aims.get(s.id) ?? FACE.turret;
+  }
+  return FACE[s.kind] ?? 0;
+}
 export function drawStructs(g, game, v) {
   const { S, z, t, W, H } = v;
   // the core's ruins (ancients.js): broken rings of grey dots, a dim mark of what they were; gone once a team works on one
@@ -65,7 +76,8 @@ export function drawStructs(g, game, v) {
       }
       continue;
     }
-    // built: a lit disc in the team's colour, a ring of kind-coloured dots, a mood dot in the middle
+    const model = r >= 9 && drawBuildModel(g, s.kind, x, y, r, tc, faceOf(s, game, t), !(s.hp < K.hp));   // in 3D (docs/lms/model-ships.md)
+    if (!model) {   // no model yet, or far out: a lit disc in the team's colour, a ring of kind-coloured dots, a mood dot in the middle
     const q = g.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
     q.addColorStop(0, tc); q.addColorStop(1, 'rgba(10,14,30,0.9)');
     g.fillStyle = q; g.beginPath(); dotP(g, x, y, r * 0.72); g.fill();
@@ -75,6 +87,7 @@ export function drawStructs(g, game, v) {
       g.fillStyle = kc; g.beginPath(); dotP(g, x + Math.cos(a) * r, y + Math.sin(a) * r, Math.max(1, r * (s.kind === 'portal' ? 0.05 : 0.08))); g.fill();
     }
     g.fillStyle = kc; g.beginPath(); dotP(g, x, y, Math.max(1.5, r * 0.2)); g.fill();
+    }
     if (s.kind === 'drill' && s.store > 0) {   // what it dug, as an arc of dots
       const m = 10;
       for (let i = 0; i < m * Math.min(1, s.store / K.store); i++) { const a = -Math.PI / 2 + i / m * Math.PI; g.fillStyle = RES_COLOUR.ore; g.beginPath(); dotP(g, x + Math.cos(a) * r * 1.3, y + Math.sin(a) * r * 1.3, Math.max(1, r * 0.06)); g.fill(); }

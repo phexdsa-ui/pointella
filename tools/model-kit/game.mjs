@@ -7,6 +7,7 @@
 //   e.g. … game.mjs src/ships/game 1024 mothership gravity-mothership dice-mothership alien-mothership
 //        … game.mjs src/ships/game 512 flag-shift alien-shift …   under 1024 px: a flagship, with lighter meshes
 //        … game.mjs src/ships/game 256 dart alien-dart …         under 512 px: a fleet's ship, lighter still
+//        … game.mjs src/ships/game 512 station turret …         a building (src/builds/builds.js) likewise
 //
 // The folder needs @gltf-transform/core, /extensions, /functions, meshoptimizer and sharp (as for finish.mjs).
 //
@@ -19,6 +20,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SHIPS } from '../../src/ships/ships.js';
+import { BUILDS } from '../../src/builds/builds.js';
 
 const NM = process.env.PW_MODULES, [OUT, PX, ...IDS] = process.argv.slice(2), REPO = fileURLToPath(new URL('../../', import.meta.url));
 if (!NM || !(Number(PX) >= 64) || !IDS.length) { console.error('Usage: PW_MODULES=<folder>/node_modules node tools/model-kit/game.mjs <out folder> <texture px> <ship id> ...'); process.exit(2); }
@@ -33,8 +35,8 @@ const LODS = Number(PX) < 512 ? [2400, 700, 220] : SMALL ? [6000, 2400, 600] : [
 
 mkdirSync(OUT, { recursive: true });
 for (const id of IDS) {
-  const S = SHIPS[id]; if (!S) throw new Error(`no ship ${id}`);
-  const d = await io.read(join(REPO, 'src/ships/models', id, S.model));
+  const S = SHIPS[id] ?? BUILDS[id], tall = !SHIPS[id]; if (!S) throw new Error(`no ship or building ${id}`);
+  const d = await io.read(join(REPO, tall ? 'src/builds/models' : 'src/ships/models', id, S.model));
   await d.transform(dequantize(), flatten());
   const parts = [];
   for (const n of d.getRoot().listNodes()) { const m = n.getMesh(); if (m) { transformMesh(m, n.getWorldMatrix()); parts.push(...m.listPrimitives()); } }
@@ -51,7 +53,7 @@ for (const id of IDS) {
   const a = (S.turn ?? Math.PI / 2) + Math.PI / 2, c = Math.cos(a), s = Math.sin(a), pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
   for (let i = 0; i < count * 3; i += 3) for (const [from, to] of [[P, pos], [N, nor]]) { to[i] = from[i] * c + from[i + 2] * s; to[i + 1] = from[i + 1]; to[i + 2] = -from[i] * s + from[i + 2] * c; }
   const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.length; i++) { lo[i % 3] = Math.min(lo[i % 3], pos[i]); hi[i % 3] = Math.max(hi[i % 3], pos[i]); }
-  const half = Math.max(hi[0] - lo[0], hi[2] - lo[2]) / 2; for (let i = 0; i < pos.length; i++) pos[i] = (pos[i] - (lo[i % 3] + hi[i % 3]) / 2) / half;
+  const half = Math.max(hi[0] - lo[0], hi[2] - lo[2], tall ? hi[1] - lo[1] : 0) / 2; for (let i = 0; i < pos.length; i++) pos[i] = (pos[i] - (lo[i % 3] + hi[i % 3]) / 2) / half;
   const attrs = new Float32Array(count * 5); for (let i = 0; i < count; i++) { attrs.set(nor.subarray(i * 3, i * 3 + 3), i * 5); attrs[i * 5 + 3] = U[i * 2]; attrs[i * 5 + 4] = U[i * 2 + 1]; }
   let idx = Uint32Array.from(all); const full = idx.length / 3, lists = [], errs = [];
   for (const [i, n] of LODS.entries()) {
