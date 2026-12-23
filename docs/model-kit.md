@@ -141,7 +141,7 @@ Choices made while building: two pictures a round, a stop to look before the 3D 
    High quality (monsters and whales, Phex: "high quality ones"): the high pipeline's model, then `--maps` (keeps relief
    and metal), `--faces 300000 --texture 2048`. Something seen from above whose front should look up: `--tip <degrees>`.
 5. **Light, for the game** (any ship it flies). `game.mjs src/ships/game 1024 <id>`, a flagship with 512, a small ship with 256: its light version for Last
-   Man Standing's map ([lms/model-ships.md](lms/model-ships.md)). Redo it whenever that ship's model changes.
+   Man Standing's map ([lms/model-ships.md](lms/model-ships.md)). Redo it whenever that ship's model changes. A beast finished with `--ember` keeps its glow there: what shines by itself goes in the see-through part of `<id>-relief.webp`.
 6. **In.** Delete `<id>.kit.json`. A `README.md` in the folder (its steps and the settings used), an entry with `turn: 0` in
    `src/ships/ships.js` or `src/builds/builds.js`, the doc ([ships.md](ships.md), [builds.md](builds.md)), `NOTICE.md`,
    news in `home.js`. The page and its test read the list by themselves.

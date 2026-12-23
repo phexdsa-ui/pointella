@@ -104,7 +104,7 @@ const FS = `#version 300 es
 precision highp float;
 in vec2 vUv; in vec3 vN; in vec3 vP; in vec3 vS; in float vGlow;
 uniform sampler2D colours;
-uniform sampler2D relief;  // a beast's fine relief (r, g) and shine (b)
+uniform sampler2D relief;  // a beast's fine relief (r, g) and shine (b); what shines by itself (a: 1 none, 0.5 all of it)
 uniform float fine;        // 1: it has that
 uniform vec3 gain;         // small ships a little brighter, to be read; how much of the team colour is on the hull; 1: its lights keep their own
 uniform vec4 team;         // its colour; a: beaten
@@ -113,10 +113,10 @@ const vec3 L = normalize(vec3(-0.55, -0.6, 0.58)), H = normalize(L + vec3(0.0, 0
 void main() {
   vec3 c = texture(colours, vUv).rgb, n = normalize(vN);
   if (n.z < 0.0) n = -n;   // the inside, seen through a gap
-  float shine = 0.0;
+  float shine = 0.0, lit = 0.0;
   if (fine > 0.5) {        // the relief lies along the texture: which way that runs here, from the pixels beside this one
-    vec3 m = texture(relief, vUv).rgb, a = dFdx(vS), b = dFdy(vS); vec2 u = dFdx(vUv), v = dFdy(vUv);
-    float det = u.x * v.y - v.x * u.y, s = det < 0.0 ? -1.0 : 1.0; shine = m.b;
+    vec4 m = texture(relief, vUv); vec3 a = dFdx(vS), b = dFdy(vS); vec2 u = dFdx(vUv), v = dFdy(vUv);
+    float det = u.x * v.y - v.x * u.y, s = det < 0.0 ? -1.0 : 1.0; shine = m.b; lit = clamp(2.0 - 2.0 * m.a, 0.0, 1.0);
     vec3 T = (a * v.y - b * u.y) * s, B = (b * u.x - a * v.x) * s; float big = max(dot(T, T), dot(B, B));
     if (big > 0.0) { vec2 q = (m.rg * 2.0 - 1.0) * inversesqrt(big); n = normalize(n * 0.8 + T * q.x - B * q.y); }
   }
@@ -124,6 +124,7 @@ void main() {
   float glow = max(vGlow, smoothstep(0.42, 0.7, lum) * smoothstep(0.07, 0.19, c.b - c.r));
   vec3 r = mix(c * k + sp + side * side * 0.3 * team.rgb, mix(team.rgb * 1.25, c * 1.5, gain.z), glow);
   r = mix(r, team.rgb * (dot(r, vec3(0.3, 0.59, 0.11)) * 1.5 + 0.12), gain.y) * gain.x;
+  r = mix(r, c * (0.6 + 1.0 * n.z) + sp, lit);
   if (team.a > 0.5) {
     float crack = abs(sin(vP.x * 23.0 + sin(vP.z * 15.0) * 3.0) * sin(vP.z * 20.0 + vP.y * 9.0));
     r = crack < 0.05 ? vec3(1.0, 0.52, 0.28) : vec3((lum * k + sp) * 0.45);
