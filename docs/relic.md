@@ -1,0 +1,61 @@
+# Relic dealer
+
+A mini-game on its own page (`games/relic.html`): Ivan sells junk as ancient treasure and pushes the price as far as the
+customer believes him. Phex picked it from a list of ideas ("relic dealer and gate racer"). It comes from who Ivan is, in
+Phex's words: a PhD in archeology "making his money from his charme and ability to sell trash for good".
+
+Built: the first playable version, a day of five customers. Everything below is a choice made while building, for Phex to
+confirm or change.
+
+## A deal
+
+1. **They ask.** The customer walks up and says what they are after, and between the lines what they do not want to hear.
+2. **The tale.** The junk goes on the counter with what it is really worth (1 to 6 credits). Three tales, each about
+   something (Royal, War, Cursed, Love, Machine): one fits the wish, and where there is one, another is about what this
+   customer knows too well.
+3. **The doubt.** They notice something ("It squeaks. Why does it squeak?"). Three answers, in Ivan's three tones: Charm,
+   Professor, Secret. Everyone falls for one and sees through one. 14 seconds; silence is the worst answer.
+4. **The price.** Drag up or down anywhere; it follows the finger, slow at small prices and fast at big ones. **The face is
+   the only gauge**, there is no bar: they lean in and smile, then go calm, then the eyes go wide and the mouth opens (close
+   to the limit), then they lean back, press the lips and shake the head (over it). Then Sell.
+   - At or under their limit: sold. In the top tenth: a masterpiece.
+   - Over it: they say so and Ivan gets one more try. A second time, or more than 1.6 times the limit, and they leave.
+   - Going down looks guilty: their limit sinks a little. So creep up instead of trying it out from above.
+   - 16 seconds, then they leave.
+5. Then the page says what they would have paid.
+
+The faces differ, and that is what one learns over a few days: Vesper frowns before it is too much, Marek and Rook show
+things late and faintly, Spike, Nova and Bärchen are open books (`PEOPLE[id].face`).
+
+A day is five different customers out of eight and five different things out of eight. The sum gives a rank, from Junk man
+to Legend of the trade, and a place on the board (kept on the phone, `games/kit.js`). Simulated: a perfect day is about
+11,000, a good one 8,600, blind guessing 3,700.
+
+## Files
+
+| File in `games/relic/` | What |
+| --- | --- |
+| `words.js` | everything said: the goods with tales, doubts, answers; the customers, what they like and how they show it |
+| `rules.js` | the day, what they believe, the limit, the patience, the face; no picture; `RULE` has the numbers |
+| `goods.js` | the eight things as 3D models, built from simple shapes |
+| `shop.js` | the shop, the night market, the two people, the camera |
+| `sounds.js` | the price's tick, the till, the no |
+
+The page (`games/relic.html`) runs a day as one async function, `customer()`. It is laid out as a viewer page
+([ui-patterns.md](ui-patterns.md)). `?seed=<n>` always gives the same days, `?quick=1` makes every line short, `?voice=0`
+starts without voices. A tap on the picture skips the line being said.
+
+A phone holds two people at most: Ivan and the customer. The next one's files load while the player still thinks.
+
+## Voices
+
+The lines are being recorded ([voices.md](voices.md)); until they are in, they type without sound and the mouth follows the
+letters. Each line has its mood in `src/chars/voices/moods.js`.
+
+Jade is not among the customers: he is in dots and has no textured face to read.
+
+## Later, not asked for yet
+
+A place in the Aerie, prizes that count somewhere else, more goods, customers who come back angry.
+
+Tests: `tests/test-relic.html`.

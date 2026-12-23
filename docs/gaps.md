@@ -12,6 +12,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Ivan's new model ([characters.md](characters.md), "Models made with Rodin"): not tried on a phone. His frown and
   narrow eyes are in the shape, so he looks grim in every mood: Phex to say whether to soften them. The fur
   and the front panel follow the thighs, so they stretch a little in high kicks.
+- Relic dealer ([relic.md](relic.md)): not tried on a phone yet. Phex to say whether the faces can be read, whether the deals are
+  too easy or too slow, and to confirm the choices there. Its voices are being recorded.
 - Brawl's feel test ([brawl.md](brawl.md)): Phex tried it (2026-12-23) and wanted the jump on one swipe up: built, with air follow-ups, not tried
   again. It runs at 120 fps there. Phex to say how the rest feels; confirm the choices marked there.
 - Shared moves and the staged fight ([characters.md](characters.md), "A staged fight"): confirm the

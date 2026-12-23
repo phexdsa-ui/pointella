@@ -122,6 +122,11 @@ export const FEATURED = [
     go: 'Play',
   },
   {
+    section: 'games', kind: 'page', title: 'Relic dealer',
+    about: 'Ivan sells junk as ancient treasure. Pick the tale they want to hear, then push the price and watch their face.',
+    file: 'games/relic.html', card: 'thumbs/relic.jpg', go: 'Play',
+  },
+  {
     section: 'games', kind: 'page', title: 'Brawl (feel test)',
     about: 'The start of a 3D fighting game: no buttons, only taps and swipes, wherever your thumb lands.',
     file: 'games/brawl.html', card: 'thumbs/brawl.jpg',
@@ -179,6 +184,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-23', title: 'Relic dealer', pic: 'thumbs/relic.jpg', text: 'A new mini-game: Ivan sells a rubber duck as the imperial bath guardian. Five customers a day, and only their faces tell how far you can go.', page: 'games/relic.html' },
   { date: '2026-12-23', title: 'A new Heavy cruiser', pic: 'thumbs/fleets.jpg', text: 'The Terran cruiser has a new model: worn dark metal, deeper panels and turrets, and a full 4K version to zoom in on.', page: 'games/ships.html?ship=heavy-cruiser&full=1' },
   { date: '2026-12-23', title: 'Brawl, a first feel', pic: 'thumbs/brawl.jpg', text: 'A fighting game with taps and swipes begins: try your hits on Bärchen, who only stands there. Tap, swipe, rest and slide.', page: 'games/brawl.html' },
   { date: '2026-12-23', title: 'A new Ivan', pic: 'thumbs/cast.jpg', text: 'Ivan has a new model with free hands: he walks, fights and wears gear like the others, and his boots glow.', page: 'games/rigged.html?who=warrior' },

@@ -10,6 +10,7 @@
 //   gap    how its line in docs/gaps.md begins: tests/check-lists.mjs fails when that line is gone,
 //          so a check never outlives its gap
 export const CHECKS = [
+  { id: 'relic', group: 'Games', title: 'Relic dealer', page: 'games/relic.html', steps: ['Tap Play and listen to the first customer.', 'Pick a tale and an answer.', 'Drag up slowly and watch the face, then tap Sell.'], ask: 'Can you read the face, and is it smooth?', gap: 'Relic dealer' },
   { id: 'brawl', group: 'Games', title: 'Brawl, the feel test', page: 'games/brawl.html', steps: ['Turn the phone on its side and tap the full screen key.', 'Tap three times, then swipe in all four directions.', 'Swipe up to jump, then tap or swipe in the air. Swipe down, then up, and jump after the rival.', 'Rest a finger, then slide it: walk, duck.', 'Swipe down and turn to the rival.'], ask: 'Does it do what your finger meant, and is it smooth?', gap: 'Brawl' },
   { id: 'voices', group: 'Models', title: 'The voices', page: 'games/rigged.html?tour=1', steps: ['Tap once, so sound may start.', 'Listen to a few characters.', 'Tap a name: that one says a line.'], ask: 'Do the voices start, and are they clear and loud enough?', gap: 'Voices' },
   { id: 'gear', group: 'Models', title: 'Gear and colours', page: 'games/rigged.html?who=delinda&gear=mindcrown,banner,blade&scheme=rose&outfit=1', steps: ['Tap through the five tabs and put something on.', 'Tap Outfit to close it, then Walk and Punch.', 'Try Jade, too.'], ask: 'Does it all sit right, and is it smooth?', gap: 'Gear and colours' },

@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Relic dealer · Pointella</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<link rel="stylesheet" href="../ui/viewer.css">
+<style>
+/* Relic dealer (docs/relic.md): a viewer page's three boxes (ui/viewer.css): the day at the top, the shop, what Ivan can say. */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+.vw-top { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
+#sum { display: flex; align-items: baseline; gap: 8px; min-width: 0; } #sum b { font: 400 24px/1 var(--font-display); color: var(--mood-amber); } #sum span { font-size: 12px; color: var(--ink-muted); }
+#day { display: flex; gap: 6px; } #day i { width: 11px; height: 11px; border-radius: 50%; background: var(--night-600); }
+#day i.now { background: var(--dot); box-shadow: var(--glow-dot); } #day i.sold { background: var(--mood-mint); } #day i.best { background: var(--mood-amber); box-shadow: 0 0 9px var(--mood-amber); } #day i.lost { background: var(--mood-coral); }
+#keys { display: flex; gap: 6px; } #keys .pt-key { width: 42px; height: 42px; min-width: 0; padding: 0 0 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.vw-stage { touch-action: none; }
+#say { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 2; box-sizing: border-box; width: min(calc(100% - 20px), 560px); margin: 0; padding: 9px 14px 11px; border-radius: var(--radius-md); font-size: 16px; line-height: 1.32; background: color-mix(in srgb, var(--night-800) 88%, transparent); border: 1px solid var(--rim); pointer-events: none; }
+#say b { display: block; font: 400 12px/1.3 var(--font-display); letter-spacing: .5px; color: var(--mood-sky); } #say.ivan b { color: var(--mood-amber); }
+#say span i { font-style: normal; opacity: 0; }
+#dock { justify-content: center; touch-action: none; height: 268px; padding-top: 12px; }
+#dock h2 { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; font: 600 16px/1.2 var(--font-text); } #dock h2 small { font: 400 13px/1.2 var(--font-text); color: var(--ink-muted); }
+#dock p { margin: 0; text-align: center; color: var(--ink-muted); font-size: 14px; line-height: 1.35; }
+.line { display: grid; grid-template-columns: 34px 1fr; justify-content: stretch; text-align: left; height: auto; min-height: 62px; width: 100%; box-sizing: border-box; padding: 6px 12px 8px 10px; font: 400 14px/1.28 var(--font-text); }
+.line canvas.di { width: 30px; height: 30px; } .line b { display: block; font: 400 11px/1.3 var(--font-display); letter-spacing: .5px; color: var(--dot-soft); }
+.line { order: 0; } .line span { order: 2; } 
+.patience { display: flex; gap: 5px; } .patience i { width: 8px; height: 8px; border-radius: 50%; background: var(--night-600); transition: background .2s; } .patience i.on { background: var(--mood-sky); box-shadow: 0 0 6px var(--mood-sky); } .patience.low i.on { background: var(--mood-coral); box-shadow: 0 0 6px var(--mood-coral); }
+#price { display: flex; flex-direction: column; align-items: center; gap: 2px; } #price b { font: 400 clamp(46px, 15vw, 64px)/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.unit { font: 400 13px/1.2 var(--font-text); color: var(--ink-muted); }
+#dock .pt-btn { align-self: center; justify-content: center; min-width: 200px; }
+#won { font: 400 40px/1 var(--font-display); text-align: center; } #won.lost { color: var(--mood-coral); font-size: 26px; }
+#card { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; padding: 16px; box-sizing: border-box; text-align: center; pointer-events: none; background: linear-gradient(transparent 38%, rgba(5, 7, 15, .82)); }
+#card h1 { margin: 0; font: 400 clamp(32px, 10.5vw, 54px)/1.02 var(--font-display); animation: bob 3.2s ease-in-out infinite; } @keyframes bob { 50% { transform: translateY(-5px); } }
+#card p { margin: 0; max-width: 340px; line-height: 1.35; }
+#card.end { justify-content: center; background: rgba(5, 7, 15, .72); } #card .big { font: 400 clamp(48px, 16vw, 76px)/1 var(--font-display); }
+#how { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.3; } #how li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: center; } #how .ti { width: 26px; height: 26px; margin: 0; }
+#board { display: grid; gap: 4px; width: min(300px, 100%); font-size: 14px; } #board div { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; padding: 4px 12px; border-radius: 999px; text-align: left; background: rgba(18, 26, 51, .85); } #board .me { box-shadow: inset 0 0 0 1.5px var(--mood-rose); } #board b { font: 400 15px/1.2 var(--font-display); color: var(--mood-amber); } #board span { color: var(--ink-muted); }
+.vw-load { top: 30%; z-index: 4; }
+@media (orientation: landscape) and (max-height: 560px) {
+  #dock { height: auto; justify-content: safe center; gap: 7px; } .vw-top { flex-wrap: wrap; } #say { font-size: 14px; bottom: 6px; } .line { min-height: 54px; padding: 4px 10px 6px; font-size: 13px; } #card { gap: 6px; } #card.end { justify-content: safe center; overflow: hidden; } #board div:nth-child(n+3) { display: none; }
+}
+@media (max-height: 620px) and (orientation: portrait) { #card.end #board div:nth-child(n+3) { display: none; } #card p { font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { #card h1 { animation: none; } }
+</style>
+</head>
+<body>
+<div class="vw">
+  <div class="vw-top">
+    <div id="sum"><b>0</b><span>credits</span></div>
+    <div id="day" role="img" aria-label="Customers today"></div>
+    <div id="keys">
+      <button id="sound" class="pt-key" data-ic="sound"><span class="sr">Voices</span></button>
+      <button id="music" class="pt-key" data-ic="music"><span class="sr">Music</span></button>
+      <button id="full" class="pt-key" data-ic="full"><span class="sr">Full screen</span></button>
+    </div>
+  </div>
+  <div class="vw-stage" id="stage">
+    <canvas id="gl"></canvas>
+    <p id="say" hidden><b></b><span></span></p>
+    <div id="card" hidden></div>
+    <div id="load" class="vw-load"><div id="steps" class="vw-steps"></div><div id="msg" class="vw-msg">Loading…</div></div>
+  </div>
+  <div class="vw-dock" id="dock"></div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// Relic dealer (docs/relic.md): Ivan sells junk as ancient treasure. Rules: relic/rules.js, words: relic/words.js, the shop: relic/shop.js.
+// ?voice=0 no voices; ?seed=<n> always the same day; ?quick=1 every line is short (tests); ?px=1 pixels a dot of the screen (at most 2)
+// tests read window.__relic (day, shop, stage, said, loading, error, frames, hold: the clock stands, run(s): so much further, skip())
+import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
+import { loadMore } from '../src/chars/moves/load-more.js';
+import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
+import { moodOf } from '../src/chars/talk.js';
+import { createMusic } from '../src/audio/music.js';
+import { createKit } from './kit.js';
+import { dressKeys, lit, onStage } from '../ui/viewer.js';
+import { dotIcons, dotIcon, ti } from './lms/icons.js';
+import { GOODS, PEOPLE, TOPICS, TONES, IVAN, DEALER } from './relic/words.js';
+import { createDay, rankOf, RULE } from './relic/rules.js';
+import { createShop } from './relic/shop.js';
+import { createSounds } from './relic/sounds.js';
+
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), quick = q.get('quick') === '1';
+const el = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
+const money = (n) => Math.round(n).toLocaleString('en-US');
+const shop = createShop($('gl')), voice = createVoice({ on: q.get('voice') !== '0' }), music = createMusic({}), sounds = createSounds(), kit = createKit({ host: document.body, face: el('div'), name: 'relic' });
+const S = window.__relic = { shop, voice, sounds, kit, day: null, stage: 'load', said: [], loading: true, error: null, frames: 0, hold: false, games: 0 };
+let seed = q.has('seed') ? +q.get('seed') || 1 : null;
+const chance = () => { if (seed == null) return Math.random; let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+
+// ---- time: everything waits on the page's own clock, so a test can hold it ----
+let clock = 0; const waits = [];
+const pause = (secs) => new Promise((r) => { waits.push({ at: clock + (quick ? Math.min(secs, 0.05) : secs), r }); });
+
+// ---- loading ----
+for (let i = 0; i < 12; i++) $('steps').append(el('i'));
+const step = (from, to) => async (at, text) => { [...$('steps').children].forEach((d, i) => d.classList.toggle('on', i < Math.round((from + (to - from) * at) * 12))); $('msg').textContent = text; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
+const fetched = new Set(), ahead = (id) => { if (fetched.has(id)) return; fetched.add(id); const f = filesOf(id); for (const u of [f.texture, f.rigged, f.lines]) if (u) fetch(u).then((r) => r.arrayBuffer()).catch(() => {}); }; // the next customer's files, while this one still thinks
+
+// ---- who says what ----
+let line = null; // { who: 'dealer' | 'buyer', id, text, mood, v, t, secs, done }
+function say(who, text) {
+  const id = who === 'dealer' ? DEALER : S.day.deal.who; hush(); S.said.push([id, text]);
+  return new Promise((done) => {
+    const mine = line = { who, id, text, mood: moodOf(text), v: null, t: clock, secs: quick ? 0.05 : Math.max(1.2, text.length / 15), wait: 0, done };
+    $('say').className = who === 'dealer' ? 'ivan' : ''; $('say').firstChild.textContent = RIGGED[id].title; $('say').hidden = false; words(0);
+    if (voice.on && voice.has(id, text)) {
+      mine.wait = clock + VOICE_WAIT / 1000;
+      voice.play(id, text).then((v) => { if (line !== mine || clock > mine.wait) v?.stop(); else { mine.v = v; mine.t = clock; if (v) mine.secs = v.dur; } mine.wait = 0; });
+    }
+  });
+}
+function words(n) { const t = line.text; n = Math.floor(n); if (line.n === n) return; line.n = n; $('say').lastChild.replaceChildren(t.slice(0, n), el('i', { textContent: t.slice(n) })); } // the rest is there unseen, so nothing jumps
+function hush() { const l = line; line = null; voice.stop(); l?.done(); }
+function talkOn() { // the line now: how far it is, and when it is over
+  if (!line) return; const l = line; if (l.wait) { if (clock < l.wait) { l.t = clock; return; } l.wait = 0; }
+  const u = l.v ? l.v.said() : (clock - l.t) / l.secs; l.at = Math.min(1, u) * l.text.length; words(l.at);
+  if (l.v ? l.v.done() : u >= 1) { l.over ??= clock; words(l.text.length); if (clock - l.over > (quick ? 0 : 0.35)) hush(); }
+}
+S.skip = () => { if (line) { words(line.text.length); hush(); } };
+let look = { mood: 'neutral', k: 1 }, shown = look, change = null; // how the customer takes it; it shows a little later on some faces
+function feel(mood, k = 1, more = {}) { look = { mood, k, ...more }; }
+const BODY = { joy: { lean: 0.13, yes: 0.5, no: 0 }, neutral: { lean: 0.04, yes: 0, no: 0 }, surprise: { lean: -0.05, yes: 0, no: 0 }, anger: { lean: -0.13, yes: 0, no: 0.8 } }; // the body says it too: they lean in, or back and shake the head
+function faces() {
+  const of = (who) => { if (line?.who !== who || line.wait) return null; const l = line, v = l.v; return { talking: !l.over, text: l.text, at: Math.min(l.text.length - 1, l.at ?? 0), mood: l.mood, level: v ? v.level() : null, mouth: v?.mouth?.() ?? null }; };
+  const d = S.day?.deal, slow = d ? PEOPLE[d.who].face.slow : 0;
+  if (S.stage === 'price') { const f = S.day.face(), o = PEOPLE[d.who].face.open, B = f && BODY[f.mood]; if (f) look = { mood: f.mood, k: f.k * o, lean: B.lean * o, yes: B.yes * o, no: B.no * o * f.k }; }
+  if (look.mood !== shown.mood) { change ??= clock; if (clock - change >= slow || S.stage !== 'price') { shown = look; change = null; } } else { shown = look; change = null; }
+  S.shown = shown;
+  return { dealer: of('dealer') ?? { talking: false, show: true, mood: S.stage === 'price' ? 'joy' : 'neutral', k: 0.6 }, buyer: of('buyer') ?? { talking: false, show: true, ...shown } };
+}
+
+// ---- what Ivan can do ----
+const dock = (...kids) => { $('dock').replaceChildren(...kids); dotIcons($('dock')); };
+const patience = () => el('div', { className: 'patience', id: 'patience' }, ...Array.from({ length: 10 }, () => el('i')));
+function dots() { const p = $('patience'), d = S.day?.deal; if (!p || !d) return; const n = d.left == null ? 10 : Math.ceil(d.left / p.of * 10 - 1e-6); if (p.lit !== n) { p.lit = n; [...p.children].forEach((i, k) => i.classList.toggle('on', k < n)); p.classList.toggle('low', n <= 3); } }
+let choose = null; // the open question's answer
+function ask(title, note, list) { // three lines to say -> the one picked
+  return new Promise((pick) => {
+    choose = (v) => { choose = null; for (const b of $('dock').querySelectorAll('button')) b.disabled = true; pick(v); };
+    dock(el('h2', {}, title, note), ...list.map(({ key, kind, line: text }) => { const b = el('button', { className: 'pt-key line', type: 'button', onclick: () => { sounds.tap(); choose?.(key); } }, el('span', {}, el('b', { textContent: kind.name }), text)); b.dataset.key = key; dotIcon(b, kind.icon); b.setAttribute('aria-label', `${kind.name}: ${text}`); return b; }));
+    if (note.id === 'patience') note.of = RULE.think; dots();
+  });
+}
+const button = (text, id, onclick, game = true) => el('button', { className: `pt-btn ${game ? 'game' : 'primary'}`, type: 'button', id, textContent: text, onclick });
+let settle = null; // the price's end: resolves with what became of the offer
+function haggle(first) {
+  return new Promise((r) => {
+    settle = (v) => { settle = null; r(v); };
+    const p = patience(); p.of = first ? RULE.haggle : RULE.again;
+    dock(el('h2', {}, first ? 'Your price' : 'Your last price', p), el('div', { id: 'price' }, el('b'), el('span', { className: 'unit', textContent: 'credits' })), el('p', { textContent: first && !S.day.at ? 'Drag up or down anywhere, and watch the face.' : 'Drag up or down.' }), button('Sell', 'sell', () => { const v = S.day.offer(); if (v) settle?.(v); }));
+    dots(); tag();
+  });
+}
+function tag() { const b = $('price')?.firstChild, d = S.day.deal; if (b && b.is !== d.price) { b.is = d.price; b.textContent = money(d.price); } }
+let drag = null;
+const down = (e) => { if (S.loading) return; if (S.stage === 'price' && !e.target.closest('button')) { drag = { id: e.pointerId, y: e.clientY, from: S.day.deal.price, was: S.day.deal.price }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) cannot be captured */ } } else if (e.currentTarget === $('stage')) S.skip(); };
+const move = (e) => { if (drag?.id !== e.pointerId || S.stage !== 'price') return; S.day.setPrice(S.day.drag(drag.from, drag.y - e.clientY)); tag(); const p = S.day.deal.price; if (p !== drag.was) { drag.was = p; sounds.tick(Math.min(1, Math.log(p / 10) / 6.5)); } };
+const up = (e) => { if (drag?.id === e.pointerId) drag = null; };
+for (const box of [$('stage'), $('dock')]) { box.addEventListener('pointerdown', down); box.addEventListener('pointermove', move); box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up); }
+addEventListener('keydown', (e) => { // a keyboard: arrows for the price
+  if (S.stage !== 'price' || !['ArrowUp', 'ArrowDown'].includes(e.key)) return; e.preventDefault(); S.day.setPrice(S.day.drag(S.day.deal.price, e.key === 'ArrowUp' ? 10 : -10)); tag(); });
+
+function score() { $('sum').firstChild.textContent = money(S.day.total); $('day').replaceChildren(...S.day.coming.map((_, i) => { const s = S.day.sales[i]; return el('i', { className: s ? (s.best ? 'best' : s.sold ? 'sold' : 'lost') : i === S.day.at ? 'now' : '' }); })); $('day').setAttribute('aria-label', `Customer ${Math.min(S.day.at + 1, S.day.count)} of ${S.day.count}`); }
+
+// ---- a day ----
+const LIKE = { 1: ['joy', { yes: 1, lean: 0.09 }], 0: ['neutral', { lean: 0.02 }], '-1': ['anger', { no: 1, lean: -0.08 }] };
+async function takes(v) { const [m, more] = LIKE[v]; feel(m, 1, more); shop.look('buyer'); await pause(1.3); feel(m, 0.75, { lean: more.lean }); }
+async function customer() {
+  const D = S.day, d = D.deal, good = GOODS[d.good];
+  S.stage = 'enter'; feel('neutral'); shop.show(null); shop.look('buyer'); score(); dock(el('p', { textContent: 'A customer.' })); await shop.enter();
+  S.stage = 'ask'; dock(el('p', { textContent: 'Listen well. Tap to go on.' })); await say('buyer', d.ask.line);
+  S.stage = 'tale'; shop.show(d.good); shop.look('good'); 
+  const topic = await ask(good.name, el('small', { textContent: `Worth ${good.worth} credit${good.worth > 1 ? 's' : ''}` }), d.tales.map((t) => ({ key: t.topic, kind: TOPICS[t.topic], line: t.line })));
+  S.stage = 'telling'; const tale = d.tales.find((t) => t.topic === topic).line, v1 = D.tell(topic);
+  shop.look('dealer'); shop.act(shop.dealer, 'point', { secs: 3 }); await say('dealer', tale); await takes(v1);
+  S.stage = 'doubt'; const reply = ask('What do you say?', patience(), d.answers.map((a) => ({ key: a.tone, kind: TONES[a.tone], line: a.line })));
+  say('buyer', good.doubt).then(() => { if (S.stage === 'doubt') D.hurry(); });
+  const tone = await reply; if (tone && line) hush();
+  S.stage = 'telling'; const v2 = tone ? D.answer(tone) : -1;
+  shop.look('dealer'); await say('dealer', tone ? d.answers.find((a) => a.tone === tone).line : IVAN.silent); await takes(v2);
+  let end = null;
+  for (let first = true; ; first = false) {
+    shop.look('close'); S.stage = 'price'; $('say').hidden = true; d.left = first ? RULE.haggle : RULE.again; end = await haggle(first); drag = null;
+    if (end.result !== 'high') break;
+    S.stage = 'telling'; sounds.no(); feel('anger', 1, { no: 1, lean: -0.05 }); for (const b of $('dock').querySelectorAll('button')) b.disabled = true; await say('buyer', PEOPLE[d.who].high);
+  }
+  S.stage = 'result'; score(); const sold = end.result === 'sold', limit = D.sales.at(-1).limit;
+  if (sold) { sounds.till(end.best); shop.coins(); feel('joy', 1, { yes: 1, lean: 0.06 }); shop.look('buyer'); } else { sounds.no(); feel('anger', 1, { no: 1, lean: -0.1 }); shop.look('buyer'); }
+  const won = el('div', { id: 'won', className: sold ? (end.best ? 'pt-grad' : '') : 'lost', textContent: sold ? `+${money(end.price)}` : 'No deal' });
+  const next = new Promise((r) => { const last = D.at + 1 >= D.count; dock(el('h2', {}, sold ? (end.best ? 'Masterpiece!' : 'Sold!') : 'Gone', el('small', { textContent: good.name })), won, el('p', { textContent: sold ? `They would have paid ${money(limit)}.` : `Their limit was ${money(limit)}.` }), button(last ? 'Close the shop' : 'Next customer', 'next', () => r())); });
+  let gone = false; next.then(() => { gone = true; hush(); });
+  await say('buyer', PEOPLE[d.who][sold ? 'sold' : 'walk']);
+  if (sold) shop.show(null);
+  const leaving = shop.leave();
+  if (!gone && (end.best || !sold || D.at === 0)) { await pause(0.5); if (!gone) { shop.look('dealer'); if (end.best) shop.act(shop.dealer, 'happy', { secs: 3 }); await say('dealer', end.best ? IVAN.best : sold ? IVAN.sold : IVAN.lost); } }
+  await next; $('say').hidden = true; dock(el('p', { textContent: 'The door opens…' })); await leaving;
+}
+async function build(first) { // the next customer, ready to walk in
+  const d = S.day.next(); if (!d) return false;
+  for (const id of [...shop.made.keys()]) if (id !== DEALER && id !== d.who) shop.drop(id); // a phone keeps two people at most
+  const c = await shop.person(d.who, { step: first }); shop.set({ buyer: c }); shop.buyer.place.visible = false; shop.buyer.highlights.visible = false;
+  const n = S.day.coming[S.day.at + 1]; setTimeout(() => { if (n) ahead(n.who); }, 4000);
+  for (const t of [d.ask.line, GOODS[d.good].doubt]) voice.prepare(d.who, t);
+  return true;
+}
+async function open() { // before a day: Ivan behind his counter
+  S.stage = 'load'; S.day = createDay({ rand: chance() }); await build(step(S.games ? 0 : 0.5, 1)); score(); $('load').hidden = true; S.loading = false;
+  shop.look('title', true); S.stage = 'title'; $('card').className = ''; $('say').hidden = true;
+  $('card').replaceChildren(el('h1', { className: 'pt-grad', textContent: 'Relic dealer' }), el('p', { textContent: 'Ivan sells junk as ancient treasure. How much will they believe?' })); $('card').hidden = false;
+  const how = el('ul', { id: 'how' }); for (const [k, t] of [['chat', 'Listen to what they want, and pick the tale that fits.'], ['face', 'Push the price while their face stays happy. Wide eyes: you are close.'], ['nope', 'Too high twice, or too slow, and they walk out.']]) { const li = el('li'); li.innerHTML = ti(k); li.append(el('span', { textContent: t })); how.append(li); }
+  dock(how, button('Play', 'play', () => { play().catch(fail); }));
+}
+async function play() {
+  S.games++; $('card').hidden = true; full(true);
+  dock(el('p', { textContent: `${RULE.count} customers today.` })); S.stage = 'open'; shop.look('dealer'); shop.act(shop.dealer, 'happy', { secs: 2.6 }); await say('dealer', IVAN.open);
+  for (let on = true; on;) { shop.buyer.place.visible = shop.buyer.highlights.visible = true; await customer(); S.stage = 'load'; shop.look('dealer'); on = await build(); }
+  over();
+}
+function over() {
+  S.stage = 'end'; const D = S.day, r = kit.record(D.total, rankOf(D.total)); shop.set({ buyer: null }); shop.show(null); shop.look('title'); say('dealer', D.total ? IVAN.close : IVAN.lost).then(() => { $('say').hidden = true; }); $('say').hidden = true;
+  const board = el('div', { id: 'board' }, ...r.board.slice(0, 5).map((b, i) => el('div', { className: r.rank === i + 1 ? 'me' : '' }, el('span', { textContent: i + 1 }), el('span', { textContent: b.detail }), el('b', { textContent: money(b.score) }))));
+  $('card').className = 'end'; $('card').replaceChildren(el('span', { className: 'pt-tag', textContent: r.isBest ? 'Best day ever' : 'The day is over' }), el('div', { className: 'big pt-grad', textContent: money(D.total) }), el('h1', { textContent: rankOf(D.total), style: 'font-size:clamp(20px,6vw,30px);animation:none' }), board); $('card').hidden = false;
+  const best = D.sales.filter((s) => s.sold).sort((a, b) => b.price - a.price)[0], n = D.sales.filter((s) => s.best).length;
+  dock(el('p', { textContent: best ? `Best deal: ${GOODS[best.good].name.toLowerCase()} to ${RIGGED[best.who].title} for ${money(best.price)}.` : 'Nobody believed a word.' }), el('p', { textContent: `Masterpieces: ${n} of ${D.count}` }), button('Another day', 'again', () => { S.loading = true; hush(); $('card').hidden = true; $('load').hidden = false; dock(); open().then(() => $('play').click()).catch(fail); }));
+}
+function fail(e) { console.warn(e); S.error = String(e?.message ?? e); S.loading = false; $('load').hidden = false; $('msg').textContent = `Could not load the shop: ${S.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
+
+// ---- keys, sound, size, the loop ----
+dressKeys(document);
+const show = () => { lit($('sound'), voice.on); lit($('music'), music.on); lit($('full'), !!document.fullscreenElement); };
+$('sound').onclick = () => { voice.on = sounds.on = !voice.on; if (voice.on) voice.unlock(); else voice.stop(); show(); };
+$('music').onclick = () => { music.set(!music.on); music.unlock(); show(); };
+let asked = false;
+async function full(first) { if (first && (asked || !matchMedia('(pointer: coarse)').matches || top !== self)) return; asked = true; try { if (document.fullscreenElement && !first) await document.exitFullscreen(); else await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* not allowed here */ } show(); }
+$('full').onclick = () => full(false); document.addEventListener('fullscreenchange', show); if (!document.documentElement.requestFullscreen) $('full').hidden = true;
+for (const ev of ['pointerdown', 'click']) addEventListener(ev, () => { voice.unlock(); sounds.unlock(); music.unlock(); }, true);
+addEventListener('contextmenu', (e) => e.preventDefault());
+sounds.on = voice.on; show();
+const px = Math.max(0.5, Math.min(2, +(q.get('px') || Math.min(devicePixelRatio || 1, 2))));
+onStage($('stage'), (w, h) => { shop.size(w, h, px); if (!S.hold) shop.draw(); });
+function advance(dt) {
+  clock += dt; for (const w of waits.splice(0)) if (clock >= w.at) w.r(); else waits.push(w);
+  if (S.stage === 'doubt' || S.stage === 'price') { const e = S.day.tick(dt); if (e === 'silent') choose?.(null); if (e === 'walk') settle?.({ result: 'walk', price: S.day.deal.price }); dots(); }
+  talkOn(); shop.update(dt, faces());
+}
+let last = performance.now();
+(function tick(now) {
+  requestAnimationFrame(tick); const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; if (S.loading || S.error || S.hold) return;
+  music.play(document.hidden ? null : 'chill', { duck: !!line?.v }); advance(dt); shop.draw(); S.frames++;
+})(last);
+S.run = (secs) => { for (let i = 0; i < Math.round(secs * 30); i++) advance(1 / 30); shop.draw(); };
+(async () => { await Promise.all([loadMore(), document.fonts.load('700 60px Fredoka').catch(() => {})]); shop.set({ dealer: await shop.person(DEALER, { step: step(0, 0.5) }) }); await open(); })().catch(fail);
+</script>
+</body>
+</html>
