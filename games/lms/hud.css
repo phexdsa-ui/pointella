@@ -392,7 +392,9 @@ body[data-built] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 #built .bv-oname .ti { width: 26px; height: 26px; flex: none; }
 #built .bv-of { font: 500 13px/1 var(--font-text); color: var(--ink-muted); }
 #built .bv-body { flex: 1; min-height: 0; display: flex; gap: 8px; }
-#built .bv-art { flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#built .bv-artbox { flex: 1; min-width: 0; min-height: 0; position: relative; }
+#built .bv-art, #built .bv-artgl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#built .bv-artgl { pointer-events: none; }
 #built .bv-side { flex: 0 0 min(300px, 42%); overflow: hidden auto; padding: 10px 14px; border-radius: 16px; font: 400 14px/1.45 var(--font-text); color: var(--ink); touch-action: pan-y; }
 #built .bv-side h3 { margin: 0 0 6px; font: 400 15px/1.2 var(--font-display); display: flex; align-items: center; gap: 6px; }
 #built .bv-side h3 .ti { width: 24px; height: 24px; }
@@ -442,7 +444,8 @@ body[data-built] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 /* 👁 Watch (watch-view.js, docs/lms/built.md step 4): another system live over the map, a bar with its name and ✕ */
 #watch { position: fixed; inset: 0; background: #000; }
 #watch[hidden] { display: none; }
-#watch .wv-map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#watch .wv-map, #watch .wv-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#watch .wv-gl { pointer-events: none; }
 #watch .wv-bar { position: absolute; left: 72px; top: 120px; right: 8px; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 14px; font: 400 15px/1 var(--font-display); color: var(--ink); letter-spacing: .03em; }
 #watch .wv-bar .ti { width: 22px; height: 22px; }
 #watch .wv-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

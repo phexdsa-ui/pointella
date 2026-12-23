@@ -311,8 +311,10 @@ the mode is built; until then they stay a plain list, because
 - Tabs and keys: `.pt-tabs` / `.pt-tab` and `.pt-key` in `ui/brand.css`. The
   menu tabs show their word only when open on a narrow screen (under 440 px:
   **choice**); "How to play" is "Play" on its tab (**choice**).
-- Left as they were (**choice**, for Phex to confirm): what is drawn on the
-  map itself (bonus gems, orbs, the flagship mark over a fleet) keeps its
-  glyphs, as game-world art drawn every frame for many fleets; the galaxy
+- On the map (Phex: "do 2", 2026-12-23): the prize in a bonus gem's eye, a
+  loose orb's icon (on a dark eye, so an icon of the orb's colour reads) and a
+  fleet's flagship modifiers under it are dot icons too (`drawIcon`;
+  `BONUS_ICON` maps a bonus kind to its key, a modifier's key is its id). The
+  guide's pictures of them use the same keys. Left as they were: the galaxy
   board's own cells (the galaxy thread's). "×" stays where it is maths (×2).
 - Test: `tests/test-lms-icons.html`.

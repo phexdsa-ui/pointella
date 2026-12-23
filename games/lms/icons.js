@@ -298,6 +298,9 @@ export function drawIcon(g, key, x, y, w, t, dim = false, part = 'all') {
 
 // ---------- icons in text ----------
 export const RES_KEYS = ['ore', 'ice', 'gas', 'energy', 'crystal', 'antimatter'];
+// the map's bonuses and loose items by icon key (Phex: "some icons are seriously colorless and simple"): drawn as
+// coloured dot icons on the map too, no glyphs; a flagship modifier's key is its id (shift, pierce, guard, jam, burst)
+export const BONUS_ICON = Object.freeze({ ships: 'ships', repair: 'heal', recharge: 'recharge', overcharge: 'overcharge', fortify: 'fortify', double: 'double', mod: 'modifier' });
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // an icon inside a line of text
 export const ti = (key) => `<i class="ti" data-ic="${key}" aria-label="${esc(SHAPES[key]?.name || key)}"></i>`;

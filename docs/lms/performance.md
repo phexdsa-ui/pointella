@@ -111,8 +111,11 @@ that is dots, so the map's dots now go to the GPU (`games/lms/gl-dots.js`):
   the fleets' own dot ships are most of it.
 - `?gl=0` draws everything on 2D as before. So does a phone without WebGL2,
   and the map goes back to 2D if the GPU context is lost.
-- Only the main map uses it. The galaxy, the 🏗 page and Watch still draw on
-  2D.
+- The main map, Watch (`watch-view.js`: a `.wv-gl` canvas under its map) and the
+  🏗 page's turning model (`built-view.js`: `.bv-artgl` under it; `drawStruct` sends
+  each dot with `glGlow`) use it (Phex: "do 2 & 3", 2026-12-23). The galaxy, the 🏗
+  page's small map and its rows' still pictures (drawn once) stay on 2D; `?gl=0`
+  puts all of them on 2D.
 
 Measured on Phex's PC with its Intel GPU on (`--use-angle=gl`, CPU slowed
 4x). A 25-a-team battle went from 258 to 295 frames in 6 s, and its p95

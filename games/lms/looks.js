@@ -8,7 +8,7 @@
 //       hull 0..1, state 'ok' | 'armed' (just beaten) | 'burn' (spent), shield: true
 //   drawShip(g, x, y, s, colour, heading, kind)       one lit ship of dots
 //   drawRock(g, x, y, R, t, seed)                      a lumpy lit Sand boulder
-//   drawBonus(g, x, y, R, t, icon, { team, active })   a Black hole gem, the prize in its eye
+//   drawBonus(g, x, y, R, t, icon, { team, active })   a Black hole gem, the prize in its eye (icon: a key of icons.js)
 //   drawItem(g, x, y, R, t, icon, colour)             a loose item: a bobbing lit orb with its icon
 //   drawShipHD(g, x, y, s, colour, dir, kind, t, i)    a hi-res ship: a lit hull of 100-200 dots, an engine glow
 //   drawFlagship(g, x, y, s, colour, dir, flag, t)     a flagship's own hull and its modifier, alive
@@ -21,6 +21,7 @@
 // Units are the canvas's (CSS px). No state beyond caches of points.
 
 import { BRAND } from '../../ui/brand.js';
+import { drawIcon, SHAPES } from './icons.js';
 import { ROOM, TILT, fleetShipOf, flagshipOf, rimShip, shipArt, shipOf, shipPicture } from './ship-art.js';
 
 const C = BRAND.color;
@@ -435,6 +436,8 @@ export function drawBonus(g, x, y, R, t, icon, o = {}) {
     const moods = [C['mood-mint'], C['mood-rose'], C['mood-amber'], C['mood-lilac']];
     for (let k = 0; k < 16; k++) { const a = k / 16 * TAU - t; g.fillStyle = moods[k % 4]; g.beginPath(); dotP(g, x + Math.cos(a) * R * 1.05, y + Math.sin(a) * R * 1.05, Math.max(1, R * 0.08)); g.fill(); }
   }
+  // the prize in its eye: a coloured dot icon by key (icons.js), a glyph only for something not in the list
+  if (SHAPES[icon]) { drawIcon(g, icon, x, y, Math.max(12, R * 0.85), t); return; }
   g.fillStyle = C['mood-amber']; g.font = `600 ${Math.max(10, R * 0.7)}px Fredoka, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(icon, x, y + 1);
 }
@@ -448,6 +451,7 @@ export function drawItem(g, x, y, R, t, icon, colour) {
     if (pz < -0.2) continue;
     litDot(g, x + px * R, yy + p[1] * R, Math.max(0.7, R * 0.11), base, [px, p[1], pz]);
   }
+  if (SHAPES[icon]) { g.fillStyle = rgba(hex(C['night-900']), 0.75); g.beginPath(); dotP(g, x, yy, R * 0.62); g.fill(); drawIcon(g, icon, x, yy, Math.max(11, R * 1.05), t); return; }   // on a dark eye, so an icon of the orb's colour reads
   g.fillStyle = C.ink; g.font = `600 ${Math.max(9, R * 0.95)}px Fredoka, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(icon, x, yy + R * 0.05);
 }
