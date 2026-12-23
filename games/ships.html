@@ -24,7 +24,7 @@
 <div id="sky"></div>
 <div class="vw">
   <div class="vw-top">
-    <div id="sets" class="pt-tabs" role="tablist" aria-label="Fleet"></div>
+    <div id="sets" class="pt-tabs vw-tabs" role="tablist" aria-label="Fleet"></div>
     <div id="fleet" class="vw-pick"></div>
     <p id="credit" class="vw-credit">Made from Phex's pictures with Tripo · drag to turn</p>
   </div>
@@ -172,6 +172,7 @@ function inTab(id, set) { return SHIPS[id]?.set === set || SHIPS[id]?.look === s
 function setFleet(set) {
   state.tab = set;
   for (const b of $('sets').children) lit(b, b.dataset.set === set);
+  toTab($('sets').querySelector('.on'));
   for (const b of $('fleet').children) b.hidden = !inTab(b.dataset.ship, set);
 }
 for (const [set, word, icon] of SETS) {
@@ -181,7 +182,8 @@ for (const [set, word, icon] of SETS) {
   } }));
 }
 for (const [id, S] of Object.entries(SHIPS)) $('fleet').append(viewKey(S.title, S.flag ?? WEAPON_ICON[S.weapon], { data: { ship: id }, onclick: () => { setTour(false); show(id); } }));
-const toKey = pickRow($('fleet'));
+const toKey = pickRow($('fleet')), toTab = pickRow($('sets'));
+new ResizeObserver(() => toTab($('sets').querySelector('.on'))).observe($('sets')); // the phone turned: the open tab stays in view
 function setTeam(id) {
   const T = SHIP_TEAMS.find((t) => t.id === id);
   state.team = id; TEAM.value.set(T.color).convertSRGBToLinear(); state.teamRGB = TEAM.value.toArray();
