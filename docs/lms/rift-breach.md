@@ -446,10 +446,10 @@ is not quoted is a **choice**.
    `mode: 'rift'`, two teams, the seats it costs are size × 2), quick matches
    and rooms of 5, 10 or 25 a team; a quick match only meets others of its
    mode, "again" after the end is a Breach again, a takeover keeps the mode.
-   The Online tab has **Game: Battle / Breach**, with Breach's sizes 5 10 25;
-   the open list says "Breach · 10 a team". `?rift=10` (or 5, 25) joins a
+   Breach's tab on the start screen ([start-screen.md](start-screen.md)) has its sizes 5 10 25;
+   its open list says "Breach · 10 a team". `?rift=10` (or 5, 25) joins a
    quick Breach as soon as the server answers, like `?match=25`; with no
-   server it opens the Setup on Breach at that size. 👤's share link in a
+   server it opens Breach's tab at that size. 👤's share link in a
    Breach is `?rift=<size>`. Messages: `quick` and `make` carry `mode: 'rift'`,
    the lobby's list `mode` (`sync.js` VERSION second number 17). **choice**: a
    size the server doesn't take is 10. Tests: `server/test/rift.test.js`,

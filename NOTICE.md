@@ -28,6 +28,7 @@ These are **not** covered by the MIT licence. All rights reserved by Phex:
 | The Rim ships made for Pointella with Sogni (hauler, mining ship, pirate raider): their models and source pictures | `src/ships/models/hauler/`, `src/ships/models/miner/`, `src/ships/models/raider/` |
 | The flagships made for Pointella with Sogni (Shifter, Piercer, Bulwark, Jammer, Burster in Terran, alien, dice and Gravity looks) and the Gravity mothership and dart: their models and source pictures | `src/ships/models/flag-*/`, and `alien-`, `dice-` and `gravity-` with `shift`, `pierce`, `guard`, `jam`, `burst`, `gravity-mothership/`, `gravity-dart/` |
 | The Dusk ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/dusk-*/`, `models-full/ships/dusk-*` |
+| The pictures of the twelve factions on Last Man Standing's start screen, made from those ships | `games/lms/factions/` |
 | The Orb ships made for Pointella by code (mothership, cruiser, destroyer, dart, five flagships): their models | `src/ships/models/orb-*/` |
 | The Aexes ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/aexes-*/`, `models-full/ships/aexes-*` |
 | The Reef ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/reef-*/`, `models-full/ships/reef-*` |

@@ -38,15 +38,15 @@ try {
   section('the Setup');
   const fr = await open('&setup&seed=4'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
   const chip = $('modePicks').querySelector('[data-mode=rift]');
-  check('a third chip: Breach', !!chip && chip.textContent === 'Breach');
-  check('…with the rift\'s dot icon', chip?.querySelector('.ti')?.dataset.ic === 'rift' && !!chip.querySelector('.ti canvas.di'), chip?.innerHTML.slice(0, 120));
+  check('a third tab: Breach', !!chip && chip.textContent === 'Breach');
+  check('…with the rift\'s dot icon', chip?.querySelector('canvas.di')?.dataset.icon === 'rift', chip?.innerHTML.slice(0, 120));
   check('New map is hidden in Battle', getComputedStyle($('riftNew')).display === 'none');
   await tap(chip); await wait(100);
   check('a tap on Breach: a Rift Breach game in the Setup', L.g.mode === 'rift' && L.g.phase === 'setup' && chip.classList.contains('on'));
   const sizes = [...$('teamPresets').children].map((b) => Number(b.dataset.n));
   check('its sizes: 5, 10 and 25 a team, 10 picked', sizes.join() === '5,10,25' && $('teamPresets').querySelector('.on')?.dataset.n === '10', sizes.join());
   check('two teams of 10', L.g.players.length === 20 && L.g.players.every((p) => p.team <= 1));
-  check('the line says the drawn map: motherships, lanes, anchors, minutes', /20 motherships · [34] lanes · \d+ anchors · \d+k long · 20 min/.test($('teamAbout').textContent), $('teamAbout').textContent);
+  check('the line says the drawn map: motherships, lanes, anchors, minutes', /20 motherships · [34] lanes · \d+ anchors · 20 min/.test($('teamAbout').textContent), $('teamAbout').textContent);
   await tap($('teamPresets').querySelector('[data-n="5"]')); await wait(100);
   check('5 a team: 10 motherships, 15 minutes', L.g.mode === 'rift' && L.g.players.length === 10 && /10 motherships/.test($('teamAbout').textContent) && /15 min/.test($('teamAbout').textContent), $('teamAbout').textContent);
   const map0 = JSON.stringify(L.g.rift.map.anchors.map((a) => [Math.round(a.x), Math.round(a.y)]));

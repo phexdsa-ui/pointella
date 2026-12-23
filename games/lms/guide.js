@@ -53,7 +53,7 @@ export const GUIDE = Object.freeze([
       draw: (g, w, h, t) => { g.fillStyle = 'rgba(64,140,255,0.16)'; g.beginPath(); g.arc(w / 2, h / 2, S(w, h) * 0.38, 0, 7); g.fill(); drawMothership(g, w / 2, h / 2, S(w, h) * 0.2, t, TEAM_COL[0], { look: 'bloom', hull: 1 }); } },
     ...TEAM_LOOKS.map((look, k) => ({ id: `team-${k}`,
       get name() { return `${TEAM_NAME[k]}: ${shipArt.ready ? FACTIONS[k].name : LOOK_NAMES[look]}`; },   // dots until the pictures are there
-      get about() { return `Team ${TEAM_NAME[k]}'s motherships, ${shipArt.ready ? `from the ${FACTIONS[k].name} fleet, or ${TEAM_FLEETS[k].slice(1).map((id) => FLEETS[id].name).join(' or ')} when its player picks that (your ships: in the Setup and the Hangar)` : `in the ${LOOK_NAMES[look]} look of the dice`}. The arc of dots beside it is its hull: it goes red when low.`; },
+      get about() { return `Team ${TEAM_NAME[k]}'s motherships, ${shipArt.ready ? `from the ${FACTIONS[k].name} fleet, or ${TEAM_FLEETS[k].slice(1).map((id) => FLEETS[id].name).join(' or ')} when its player picks that (your ships: on the start screen and in the Hangar)` : `in the ${LOOK_NAMES[look]} look of the dice`}. The arc of dots beside it is its hull: it goes red when low.`; },
       draw: (g, w, h, t) => drawMothership(g, w / 2, h / 2, S(w, h) * 0.2, t, TEAM_COL[k], { look, hull: k === 3 ? 0.25 : 0.8 - k * 0.15 }) })),
     { id: 'frost', name: 'Frost shield', about: 'The shield :shield:: no one can attack it while it is up. It drops when you attack; you can still defend and join fights.',
       draw: (g, w, h, t) => drawMothership(g, w / 2, h / 2, S(w, h) * 0.2, t, TEAM_COL[0], { look: 'bloom', hull: 1, shield: true }) },
@@ -108,11 +108,12 @@ export function sampleDots(canvas, max = 700, step = 3) {
   return keep;
 }
 
-export function createGuide({ stage, name, about, count, chips, prev, next, win = window }) {
+export function createGuide({ stage, name, about, steps = null, count, chips, prev, next, groups = GUIDE, onOpen = () => {}, win = window }) {
   const doc = stage.ownerDocument;
   const off = doc.createElement('canvas');
   let gi = 0, ii = 0, morph = null, last = 0;
-  const item = () => GUIDE[gi].items[ii];
+  let G = groups;
+  const item = () => G[gi].items[ii];
   const size = () => {
     const dpr = Math.min(2, win.devicePixelRatio || 1), w = stage.clientWidth || 300, h = stage.clientHeight || 200;
     if (stage.width !== Math.round(w * dpr) || stage.height !== Math.round(h * dpr)) { stage.width = Math.round(w * dpr); stage.height = Math.round(h * dpr); }
@@ -128,16 +129,18 @@ export function createGuide({ stage, name, about, count, chips, prev, next, win 
     return off;
   }
   function words() {
-    const it = item(), grp = GUIDE[gi];
+    const it = item(), grp = G[gi];
     name.innerHTML = iconText(it.name); about.innerHTML = iconText(it.about); dotIcons(name); dotIcons(about);
+    if (steps) { steps.innerHTML = (it.steps ?? []).map(([ic, text]) => `<li><i class="ti" data-ic="${ic}"></i><span>${iconText(text)}</span></li>`).join(''); dotIcons(steps); }
     count.textContent = `${ii + 1} / ${grp.items.length}`;
     for (const c of chips.querySelectorAll('[data-group]')) c.classList.toggle('on', c.dataset.group === grp.id);
   }
   loadShipArt().then((ok) => { if (ok) words(); });   // the team ships' names change with their looks
-  chips.replaceChildren(...GUIDE.map((grp) => {
+  const fill = () => chips.replaceChildren(...G.map((grp) => {
     const b = doc.createElement('button');
-    b.className = 'pt-chip'; b.dataset.group = grp.id; b.textContent = grp.name;
-    b.addEventListener('click', () => guide.group(grp.id));
+    b.className = 'pt-key'; b.dataset.group = grp.id;
+    b.innerHTML = `<i class="ti" data-ic="${grp.icon ?? 'guide'}"></i><span>${grp.name}</span>`; dotIcons(b);
+    b.addEventListener('click', () => { onOpen(grp.id); guide.group(grp.id); });
     return b;
   }));
   // start the swarm from what is on the stage now to the next object
@@ -156,13 +159,18 @@ export function createGuide({ stage, name, about, count, chips, prev, next, win 
     morph = { pairs, t0: last, was };
   }
   const guide = {
-    get now() { return { group: GUIDE[gi].id, index: ii, item: item(), morphing: !!morph }; },
+    get groups() { return G; },
+    // another book (how.js: one for each game), open at its first page
+    set(next) { G = next; gi = ii = 0; morph = null; fill(); words(); },
+    get now() { return { group: G[gi].id, index: ii, item: item(), morphing: !!morph }; },
     go(step) {
-      const n = GUIDE[gi].items.length;
-      swarmTo(gi, (ii + step + n) % n);
+      // past a chapter's last page the next one opens
+      let g2 = gi, i2 = ii + step;
+      if (i2 < 0) { g2 = (gi + G.length - 1) % G.length; i2 = G[g2].items.length - 1; } else if (i2 >= G[gi].items.length) { g2 = (gi + 1) % G.length; i2 = 0; }
+      swarmTo(g2, i2);
     },
     group(id) {
-      const k = GUIDE.findIndex((x) => x.id === id);
+      const k = G.findIndex((x) => x.id === id);
       if (k < 0 || (k === gi && !morph)) { if (k === gi) words(); return; }
       swarmTo(k, 0);
     },
@@ -204,6 +212,6 @@ export function createGuide({ stage, name, about, count, chips, prev, next, win 
     if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) guide.go(dx < 0 ? 1 : -1);
   });
   stage.addEventListener('pointercancel', () => { down = null; });
-  words();
+  fill(); words();
   return guide;
 }
