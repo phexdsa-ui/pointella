@@ -22,7 +22,7 @@
 
 import { BRAND } from '../../ui/brand.js';
 import { drawIcon, SHAPES } from './icons.js';
-import { ROOM, TILT, fleetShipOf, flagshipOf, rimShip, shipArt, shipOf, shipPicture } from './ship-art.js';
+import { ROOM, TILT, buildModel, fleetShipOf, flagshipOf, rimShip, shipArt, shipOf, shipPicture } from './ship-art.js';
 
 const C = BRAND.color;
 const TAU = Math.PI * 2;
@@ -517,6 +517,21 @@ export function drawRimShip(g, id, x, y, half, colour, dir) {
   const k = rimShip(id);
   if (k < 0) return false;
   putShip(g, { k, heading: dir, rgb: hex(colour) }, x, y, half);
+  return true;
+}
+
+// a building in 3D, r its size on the map: the model in its team's glow, a ring of dots in the team colour round it
+// (ring false: left out, for the health marks); false while there is no model of its kind
+export function drawBuildModel(g, kind, x, y, r, colour, dir, ring = true) {
+  const k = buildModel(kind), base = hex(colour);
+  if (k < 0) return false;
+  glow(g, x, y, r * 1.6, base, 0.3);
+  if (ring) {
+    g.fillStyle = rgba(base, 0.9); g.beginPath();
+    for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; dotP(g, x + Math.cos(a) * r * 1.12, y + Math.sin(a) * r * 1.12, Math.max(0.8, r * 0.035)); }
+    g.fill();
+  }
+  putShip(g, { k, heading: dir, rgb: base }, x, y, r);
   return true;
 }
 
