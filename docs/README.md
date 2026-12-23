@@ -28,6 +28,7 @@ request keeps these true and extends them: what to update is listed in
 | [playfield.md](playfield.md) | The dot-field ground under the dice table and the mini-games. |
 | [dice-table.md](dice-table.md) | The 3D dice table: what it is for, rules Phex set, looks, the tower head. |
 | [brawl.md](brawl.md) | Brawl, the 3D fighting game with taps and swipes: the steps to it, the controls, how one move goes into the next. Built: the feel test. |
+| [gate-racer.md](gate-racer.md) | Gate Racer: ships race through gates and rifts, steered by sliding the thumb: the course, the rules, the rivals, the picture. Built: one course to try. |
 | [mini-games.md](mini-games.md) | The floater's mini-games: shape of a game, controls Phex ruled out. |
 | [lms/rules.md](lms/rules.md) | Last Man Standing: Phex's rules and the choices made to fill the gaps. |
 | [lms/start-screen.md](lms/start-screen.md) | Last Man Standing: the start screen: Chill first, Battle and Breach as tabs, the twelve factions, the Offline switch, how to play for each game. |
