@@ -168,7 +168,7 @@ function stopBattle() {
 
 // A tab opens its fleet, with its first ship when the one on show is of another. A faction's tab has its flagships too
 // (an entry's look); Flags has those of every faction.
-function inTab(id, set) { return SHIPS[id]?.set === set || SHIPS[id]?.look === set; }
+function inTab(id, set) { return !!set && (SHIPS[id]?.set === set || SHIPS[id]?.look === set); } // no tab yet: the page just opened
 function setFleet(set) {
   state.tab = set;
   for (const b of $('sets').children) lit(b, b.dataset.set === set);
