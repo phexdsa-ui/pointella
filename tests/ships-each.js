@@ -48,7 +48,7 @@ export async function checkEachShip(ids) {
         check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
         const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(m.map.image, 0, 0, 256, 256); const p = g.getImageData(0, 0, 256, 256).data; let red = 0, blue = 0;
         for (let i = 0; i < p.length; i += 4) { if (p[i] > 60 && p[i] > 2 * p[i + 1]) red++; if (p[i + 2] > 110 && p[i + 2] - p[i] > 12) blue++; }
-        check('... its hull is red, and no spot of it takes the team colour', red > 6000 && blue < 20, `${red} red, ${blue} bluish of 65536`);
+        check('... its hull is red (the destroyer, mostly bare steel, the least), and no spot of it takes the team colour', red > 4000 && blue < 20, `${red} red, ${blue} bluish of 65536`);
         let lamps = 0; sh.model.traverse((o) => { if (o.isMesh && o.material?.name === 'engine-glow') lamps++; }); check('... its engines glow', lamps === 1, lamps);
       }
       for (const id of ids.filter((x) => x.startsWith('reef-'))) { // dark pewter; its aqua lights take the team colour, its plates, pearl and glass do not
