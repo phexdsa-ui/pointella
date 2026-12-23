@@ -5,7 +5,7 @@
 // A shot:
 //   id        a name (?shot=<id> starts there)
 //   len       seconds on screen (a shot plays on until the next one is ready)
-//   card      { kicker, title, sub }: a title card drawn by the player, no page
+//   card      { kicker, title, sub, logo }: a title card drawn by the player, no page; logo: the game's logo for its title
 //   url       the page, from games/ (the player adds clock=hold and loads it behind the shot before)
 //   ready(w)  true when the page has loaded (w: the page's window)
 //   failed(w) a reason when the page could not load (the shot is skipped)
@@ -50,7 +50,7 @@ function busiest(g) {
 const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
 export const SHOTS = [
-  { id: 'title', len: 3.2, card: { kicker: 'a Pointella game', title: 'Last Man Standing', sub: 'Played live, nothing pre-made' } },
+  { id: 'title', len: 3.2, card: { kicker: 'a Pointella game', title: 'Last Man Standing', logo: true, sub: 'Played live, nothing pre-made' } },
   {
     id: 'story', len: 20, url: 'scene.html?mode=story&seed=3&speed=1.5&fs=0',
     ready: (w) => !!w.__scene?.ready, failed: (w) => w.__scene?.error,
@@ -125,7 +125,7 @@ export const SHOTS = [
     },
     captions: [[0.3, '400 motherships on one map'], [4.5, 'Fights everywhere at once']],
   },
-  { id: 'end', len: 4.5, card: { kicker: 'Play it free in your browser', title: 'Last Man Standing', sub: 'phexdsa-ui.github.io/pointella/lms' } },
+  { id: 'end', len: 4.5, card: { kicker: 'Play it free in your browser', title: 'Last Man Standing', logo: true, sub: 'phexdsa-ui.github.io/pointella/lms' } },
 ];
 
 // The short cut (?cut=short, about 30 s), Phex: "texturized and with dot effects enhanced ships +
@@ -137,12 +137,12 @@ const talking = (who, mood) => ({
   hide: '.vw-top, .vw-dock, #key',
 });
 export const SHORT = [
-  { id: 'title', len: 2.2, card: { kicker: 'a Pointella game', title: 'Last Man Standing', sub: '' } },
+  { id: 'title', len: 2.2, card: { kicker: 'a Pointella game', title: 'Last Man Standing', logo: true, sub: '' } },
   { ...SHOTS.find((s) => s.id === 'ships'), len: 6, captions: [[0.3, 'Textured ships, lit in dots']] },
   { ...talking('warrior', 'anger'), captions: [[0.3, 'Heroes that talk']] },
   { ...talking('mechanic', 'joy'), captions: [] },
   { ...SHOTS.find((s) => s.id === 'story'), id: 'story', len: 10, url: 'scene.html?mode=story&seed=3&speed=2.2&fs=0', captions: [[0.3, 'Together against the vault']] },
-  { id: 'end', len: 3.5, card: { kicker: 'Play it free in your browser', title: 'Last Man Standing', sub: 'phexdsa-ui.github.io/pointella/lms' } },
+  { id: 'end', len: 3.5, card: { kicker: 'Play it free in your browser', title: 'Last Man Standing', logo: true, sub: 'phexdsa-ui.github.io/pointella/lms' } },
 ];
 
 // The parade (?cut=parade), Phex: "plan a short scene where all pass through in the scene
@@ -184,9 +184,9 @@ export function paradeShots(ships = SHIPS, cast = RIGGED) {
   return out;
 }
 export const PARADE = [
-  { id: 'title', len: 2.2, card: { kicker: 'a Pointella game', title: 'Last Man Standing', sub: 'Every ship, every hero' } },
+  { id: 'title', len: 2.2, card: { kicker: 'a Pointella game', title: 'Last Man Standing', logo: true, sub: 'Every ship, every hero' } },
   ...paradeShots(),
-  { id: 'end', len: 3, card: { kicker: 'Play it free in your browser', title: 'Last Man Standing', sub: 'phexdsa-ui.github.io/pointella/lms' } },
+  { id: 'end', len: 3, card: { kicker: 'Play it free in your browser', title: 'Last Man Standing', logo: true, sub: 'phexdsa-ui.github.io/pointella/lms' } },
 ];
 
 // The cuts promo.html plays (?cut=<name>; the full one by default).

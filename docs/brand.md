@@ -187,12 +187,13 @@ below and reuse it; how the controls are put together is in
 | Dot ground | A field of dots that reacts to what happens on it | `games/playfield.js`, [playfield.md](playfield.md) |
 | Dice table | Workshop and add/remove rings, dot themes, the tower head | `games/dice.html` (`#ringIn`, `#ringOut`), [dice-table.md](dice-table.md) |
 | Last Man Standing | Dot icons ("Constellation", `dotIcon`), rings round a spot on the map, discs on an arc, gauge rings for counters, avatar frame and fan, chat as one line | `games/lms/icons.js`, `ring.js`, `gauges.js`, `chat.js`, `hud.css`, [lms/hud.md](lms/hud.md), [ui-patterns.md](ui-patterns.md) |
+| Last Man Standing's logo | Four blocks of letters in the team colours with their glows, the last man in a ring of dots; its film. No gradient over the name | `games/lms/logo.js`, [lms/logo.md](lms/logo.md) |
 | IG event helper | A page on the brand | `ig/event.html` |
 | Android app | Colours, type, discs, toasts, the Setup screen | `Brand.java`, `BrandToast.java`, `Toasts` (above) |
 | Projects site (other repo, `phexdsa-ui.github.io`) | The projects overview page: the start page's tabs and tiles, its Resources and News read from `home.js` | that repo |
 | Icons (Last Man Standing) | The game's one icon list: key, colours, use, in text and tabs too | [icons.md](icons.md), `games/lms/icons.js` |
 | Tabs and keys | Cut-corner tabs with a lit dot edge, keys with icon and number (first on the 🏗 page) | [lms/built.md](lms/built.md), mock in [mocks/lms/built-overview.jpg](mocks/lms/built-overview.jpg) |
-| Promo | Title and end cards (Bungee title in the games gradient on the dot field), the caption pill with a blue dot, shot dots | `games/promo.html`, [promo.md](promo.md) |
+| Promo | Title and end cards (the game's logo, or a Bungee title in the games gradient, on the dot field), the caption pill with a blue dot, shot dots | `games/promo.html`, [promo.md](promo.md) |
 | Mock-ups | The boards Phex picked from, per subject | [mocks/README.md](mocks/README.md) |
 
 A new project with its own Pointella-style pieces gets a row here in the same
