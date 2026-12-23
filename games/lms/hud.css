@@ -679,6 +679,7 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #hangar .hg-names .pt-key { flex: 1 0 auto; height: 40px; min-width: 0; padding: 0 9px 2px; }
 #hangar .hg-slots .pt-tab { position: relative; flex: 1 1 auto; }
 #hangar .hg-slots .worn::after { content: ''; position: absolute; top: 6px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--mood-amber); }
+#hangar .hg-gear { grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); } /* the longest name whole in every font */
 #hangar .hg-gear .pt-key { flex-direction: column; gap: 4px; height: 54px; min-width: 0; padding: 0 3px 3px; font-size: 12px; white-space: nowrap; }
 #hangar .hg-gear .pt-key i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
 @media (max-height: 700px) { /* a phone on its side, or a small one: the names in one row that scrolls */

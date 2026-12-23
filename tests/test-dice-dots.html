@@ -72,6 +72,13 @@ async function tapDie(i) {
   await tap(table, { win: win(), at: { x, y } });
   await wait(200);
 }
+// That tap puts the die in the tray: its button there, however long a slow machine takes (a tap that missed goes again).
+async function aside(i) {
+  let b = null;
+  for (let k = 0; k < 3 && !b; k++) { await tapDie(i); b = await until(() => $('slots').querySelector('button.die'), 6000); }
+  if (!b) throw new Error(`die ${i} never came into the tray: ${JSON.stringify({ st: D().state(), at: D().dice.map((d) => d.mesh.position.toArray().map((v) => +v.toFixed(1)).join(' ')) })}`);
+  return b;
+}
 // Hold a finger on a die: its ring opens round it (take it away, one more, other colours).
 async function holdDie(i) {
   const d = D().dice[i], v = d.mesh.position.clone().project(D().camera), r = $('table').getBoundingClientRect();
@@ -116,12 +123,12 @@ try {
     await press(doc().querySelector('[data-play=y1]'));
     await press($('roll')); await settled();
     setPips([6, 6, 6, 6, 6]);
-    await tapDie(0); await press($('slots').querySelector('button.die'));
+    await press(await aside(0));
     check('Yacht table: five sixes read "Yacht 50" first', readout().startsWith('Yacht 50'), readout());
     await press($('home'));
     await press(doc().querySelector('[data-play=t1]'));
     await press($('roll')); await settled();
-    setPips([1, 1, 1, 5, 2, 3]); await tapDie(5); await press($('slots').querySelector('button.die'));
+    setPips([1, 1, 1, 5, 2, 3]); await press(await aside(5));
     check('Ten Thousand table: 1-1-1-5 reads "Scores 1050"', readout().startsWith('Scores 1050'), readout());
     await press($('home'));
     await press(doc().querySelector('[data-play=m1]'));
