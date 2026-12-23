@@ -21,6 +21,8 @@
 import { createChecks, tap, until, frameErrors } from './test-touch.js';
 import { createGestures, FEEL } from '../games/brawl/gestures.js';
 import { createBout, MOVES, RULE, HYPERS, CHARGE } from '../games/brawl/rules.js';
+import { FLEET_IDS, DEFAULT_FLEET, PARTS, filesOf, lightOf, COLOURS } from '../games/brawl/fleet.js';
+import { PASSES } from '../games/brawl/hyper.js';
 import { createMotion } from '../games/brawl/motion.js';
 import { clip, poseAt } from '../src/chars/moves/play.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t;
@@ -96,6 +98,12 @@ try {
   { const B = bout(6), b = B.b; b.me.charge = 3; B.put('swipe', { dir: 'd' }); B.go(4); B.put('turn', DF); B.go(24); B.put('hold', DF); while (b.me.act !== 'call') B.go(1); const y = b.rival.y, a = b.rival.at; B.go(20); check('while it is called the rival hangs where it is', b.rival.y === y && b.me.act === 'call', `${y} ${b.rival.y}`); }
   { const run = () => { const B = bout(6); for (let i = 0; i < 40; i++) { if (i % 3 === 0) B.put('tap'); if (i % 7 === 0) B.put('swipe', { dir: 'fubd'[i % 4] }); B.go(5); } return JSON.stringify(B.b.who); }; check('the same input gives the same fight', run() === run()); }
 
+  section('the ships');
+  check('eleven fleets, Orb is the one you start with', FLEET_IDS.length === 11 && FLEET_IDS[0] === 'orb' && DEFAULT_FLEET === 'orb', FLEET_IDS.join());
+  { const files = FLEET_IDS.flatMap((id) => Object.values(filesOf(id))), bad = []; await Promise.all(files.flatMap((f) => ['bin', 'webp'].map(async (x) => { const r = await fetch(`../src/ships/game/${f}.${x}`, { method: 'HEAD' }).catch(() => null); if (!r?.ok) bad.push(`${f}.${x}`); }))); check('all nine ships of every fleet are there', new Set(files).size === 99 && !bad.length, bad.join()); }
+  { const used = new Set([...Object.values(PASSES).map(([s]) => s), 'dart', 'burst', 'shift', 'mothership']); check('each of the nine is seen in a fight, some fly by, some teleport in', PARTS.every((p) => used.has(p)) && new Set(Object.values(PASSES).map(([, how]) => how)).size === 2, [...used].join()); }
+  check('every fleet has its own light, a picked color goes before it', new Set(FLEET_IDS.map((id) => lightOf(id, 'own'))).size === 11 && COLOURS.length === 5 && lightOf('orb', 'rose') === lightOf('dusk', 'rose'));
+
   section('one move into the next');
   const apart = (a, b) => { let m = 0; for (let i = 0; i < a.q.length; i += 4) m = Math.max(m, 2 * Math.acos(Math.min(1, Math.abs(a.q[i] * b.q[i] + a.q[i + 1] * b.q[i + 1] + a.q[i + 2] * b.q[i + 2] + a.q[i + 3] * b.q[i + 3])))); return m; };
   { let worst = 0, name = ''; const all = ['jab', 'cross', 'kick', 'block', 'hitHead', 'guard'], H = 1 / 240; // cut off in the middle, each by each
@@ -106,7 +114,7 @@ try {
 
   section('the page');
   const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__brawl, d = () => frame.contentDocument, el = (id) => d().getElementById(id);
-  frame.src = '../games/brawl.html?voice=0&px=0.5';
+  frame.src = '../games/brawl.html?voice=0&px=0.5&fleet=orb&color=own';
   check('it loads: Spike and Bärchen', await until(() => s() && !s().loading, 150000) && !s().error && [...d().querySelectorAll('.man b')].map((x) => x.textContent).join() === 'Spike,Bärchen', s()?.error);
   check('it says how to play', !el('how').hidden && !el('how').classList.contains('gone'));
   { const n = s().frames; check('it is drawn frame after frame', await until(() => s().frames > n + 5, 20000)); }
@@ -134,9 +142,20 @@ try {
     const box = el('charge'), full = () => box.querySelectorAll('.full').length, hyper = () => { const p = (x, y) => fire('pointermove', x, y); fire('pointerdown', 120, 300); for (let i = 1; i <= 6; i++) p(120, 300 + i * 12); for (let i = 1; i <= 6; i++) p(120 + i * 13, 372); };
     await clear(); near(); check('the bar: three charges, one full at the start', box.children.length === 3 && full() === 1 && box.getAttribute('aria-label') === '1 of 3 charges', box.getAttribute('aria-label'));
     hyper(); s().run(0.4); check('stay at the end of down, right: it is called', await until(() => { s().run(1 / 60); return s().bout.me.act === 'call'; }, 5000), s().bout.me.act); fire('pointerup', 198, 372); s().run(0.3); check('lifted: the simple hyper, the charge is gone', s().bout.hyper?.level === 1 && full() === 0, `${s().bout.hyper?.level} ${full()}`);
-    s().run(0.4); check('the darts are over the ring and fire', s().hyper.ships.filter(([k, on]) => on && /dart/.test(k)).length === 3 && s().hyper.drawn > 20, JSON.stringify(s().hyper.ships)); s().run(1.6); check('and gone after it', !s().bout.hyper && s().hyper.ships.every(([, on]) => !on) && s().happened.filter((e) => e.move === 'hyper').length === 6);
+    s().run(0.4); check('three Orb ships are over the ring and fire', s().hyper.fleet === 'orb' && s().hyper.ships.filter(([, on]) => on).map(([k]) => k).sort().join() === 'burst,dart,shift' && s().hyper.drawn > 20, JSON.stringify(s().hyper.ships)); s().run(1.6); check('and gone after it', !s().bout.hyper && s().hyper.ships.every(([, on]) => !on) && s().happened.filter((e) => e.move === 'hyper').length === 6);
     await clear(); near(); s().bout.me.charge = 3; s().run(0.05); check('a full bar shows three', full() === 3 && box.classList.contains('all')); hyper(); s().run(0.4); await until(() => { s().run(1 / 60); return s().bout.me.act === 'call'; }, 5000); s().run(1.1); fire('pointerup', 198, 372); s().run(1.2);
     { const m = s().hyper.ships.find(([k]) => k === 'mothership'), v = s().cam.position.clone().set(m[2], m[3], m[4]).project(s().cam); check('stayed longer: the mothership over the ring, in the picture, its beam on', s().bout.hyper?.level === 3 && m[1] && Math.abs(v.x) < 0.9 && Math.abs(v.y) < 0.95 && s().hyper.drawn > 500 && full() === 0, `${v.x} ${v.y} ${s().hyper.drawn}`); } s().run(3); check('and it leaves', !s().bout.hyper && !s().hyper.ships.some(([, on]) => on)); }
+  { const on = () => s().hyper.ships.filter(([, v]) => v).map(([k]) => k).join(), at = (k) => s().hyper.ships.find(([n]) => n === k);
+    await clear(); near(); finger([60, 400], [160, 405]); s().run(0.8); check('a kick that lands: the cruiser flies by behind them', on() === 'cruiser' && s().hyper.passing.how === 'by' && at('cruiser')[4] < -15, `${on()} ${at('cruiser')}`); const x = at('cruiser')[2]; s().run(0.3); check('it flies on', Math.abs(at('cruiser')[2] - x) > 8); s().run(2); check('and is gone', !on(), on());
+    await clear(); near(); finger([200, 400], [203, 450], [206, 350]); s().run(0.9); check('a launcher: the Shifter teleports in', on() === 'shift' && s().hyper.passing.how === 'jump', on()); s().run(2.2); check('and out', !on(), on()); }
+  { const kept = localStorage.getItem('brawl.ships'), side = (i) => W().getComputedStyle(d().querySelectorAll('.man')[i]).getPropertyValue('--side').trim();
+    try {
+      await tap(el('ships')); const keys = [...el('pick').children, ...el('colour').children], P = el('fleets').getBoundingClientRect(); check('tap Ships: eleven fleets and five colors, big enough, on the screen', !el('fleets').hidden && el('pick').children.length === 11 && el('colour').children.length === 5 && keys.every((k) => k.getBoundingClientRect().height >= 40) && P.left >= 0 && P.right <= W().innerWidth && P.bottom <= W().innerHeight, JSON.stringify(P));
+      const was = side(0); await tap(el('colour').querySelector('[data-colour="rose"]')); const hi = s().bodies[0].c.highlights.geometry.attributes.aCol.array; check('Rose: name, health and highlights of your fighter turn rose', side(0) === '255 79 163' && was !== side(0) && hi[0] > hi[1] * 2, `${was} ${side(0)}`);
+      await tap(el('pick').querySelector('[data-fleet="thorn"]')); check('pick Thorn: its ships come in', await until(() => s().hyper.fleet === 'thorn' && s().hyper.ready, 60000), s().noShips); check('both are kept on this phone', localStorage.getItem('brawl.ships') === '{"fleet":"thorn","colour":"rose"}', localStorage.getItem('brawl.ships'));
+      await tap(el('colour').querySelector('[data-colour="amber"]')); check('you in amber: the rival is not', side(0) === '255 209 102' && side(1) !== side(0), `${side(0)} / ${side(1)}`);
+      const n = s().seen.length; finger([20, 620]); check('a tap outside closes it and is no punch', el('fleets').hidden && s().seen.length === n, `${s().seen.length - n}`);
+    } finally { s().pick('orb', 'own'); if (kept === null) localStorage.removeItem('brawl.ships'); else localStorage.setItem('brawl.ships', kept); } await until(() => s().hyper.fleet === 'orb' && s().hyper.ready, 60000); }
   { await clear(); let worst = 0; const B = s().bodies[0], was = {}; fire('pointerdown', 100, 400); await until(() => s().bout.stick.on, 5000); fire('pointermove', 150, 400); s().run(0.2);
     for (let i = 0; i < 24; i++) { s().run(1 / 60); for (const k of ['L_Foot', 'R_Foot']) { const p = B.spot(k); if (was[k] && p[1] < was.low + 0.06 && was[k][1] < was.low + 0.06) worst = Math.max(worst, Math.hypot(p[0] - was[k][0], p[2] - was[k][2])); was[k] = p; } was.low = Math.min(was.low ?? 9, was.L_Foot[1], was.R_Foot[1]); } fire('pointerup', 150, 400);
     check('walking, a standing foot does not slide', worst < 0.1, worst.toFixed(3)); }

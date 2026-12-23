@@ -22,7 +22,8 @@ falls and gets up. It is for tuning the controls and the change of moves on a ph
 | --- | --- |
 | `gestures.js` | reads fingers: what is a tap, a swipe, a turn, a resting finger; `FEEL` has every number |
 | `rules.js` | who stands where, which move runs, what lands: 60 ticks a second, no picture, no chance; `MOVES` and `RULE` have the numbers |
-| `hyper.js` | the ships of a hyper, their shots, the rings while it is called; follows the rules' ticks |
+| `fleet.js` | the eleven fleets and their colors |
+| `hyper.js` | the ships of a hyper and those in the background, their shots, the rings while it is called; follows the rules' ticks |
 | `motion.js` | one move into the next |
 | `body.js` | the rules' fighter on a character's body: which clip (`LOOKS`), the feet, where a fist aims |
 
@@ -63,13 +64,33 @@ Phex: "hypers need a multi charge bar. you know simple hyper uses one charge. ul
 
 - The bar under the health has three charges of six dots. Hits fill it, a full charge turns gold, and it stays until it is spent. A hyper itself
   fills nothing. For trying it out a fight starts with one charge (`CHARGE.start`).
-- **Simple** (`HYPERS[1]`): stay at the end of a special for 0.25 s, then lift. Three darts fly over and fire two salvos of three. The fighter
+- **Simple** (`HYPERS[1]`): stay at the end of a special for 0.25 s, then lift. The Dart, the Burster and the Shifter fly over and fire two salvos of three. The fighter
   moves again before the second, so a combo can go on under them.
 - **Ultra** (`HYPERS[3]`): stay on for 0.6 s more with a full bar. The rings turn gold, the sky goes dark, the camera makes room, and the mothership's beam
-  holds the rival up for ten hits; the last one throws it away.
+  holds the rival up for ten hits; the last one throws it away. Its Destroyer and Cruiser teleport in at both sides.
 - A hyper comes out of the special once that has landed or missed. While it is called the rival hangs where it is.
-- The ships are the Terran dart and mothership, loaded after the fighters (about 7 MB); a hyper before that works without them.
-- Choices made while building, for Phex to confirm: those two ships, the holding times, the damage, no destroyer for two charges (it was in the plan).
+- Choices made while building, for Phex to confirm: the holding times, the damage, no destroyer for two charges (it was in the plan).
+
+## Ships
+
+Phex: "make sure all ships, especially Orb are in (must be a default). Some moves just causing them to bypass in the background or
+teleporting them in", "colors".
+
+- `fleet.js`: all eleven fleets, nine ships each, picked with the **Ships** key; Orb until another one is picked. It is kept on the phone (`brawl.ships`);
+  `?fleet=<id>&color=<own|mint|rose|amber|lilac>` goes before that.
+- They are the light models of Last Man Standing's map (`src/ships/game/`, 1.5 to 4 MB a fleet) with dots along their edges. They load after the
+  fighters; a hyper before that works without them.
+- **In the background** (`PASSES` in `hyper.js`), when a move lands, one at a time:
+
+| Move | Ship | How |
+| --- | --- | --- |
+| Hook / kick / sweep / air kick | Bulwark / Cruiser / Piercer / Burster | flies by |
+| Launcher / throw / flying kick / rising kick / dive | Shifter / Jammer / Destroyer / Piercer / Bulwark | teleports in, hangs there, jumps away |
+
+- **Colors**: each fleet has its own light (`OWN`); a team color can be picked instead. It is on the ships' lights, shots, beam and rings, and on your
+  fighter's highlights, name and health. The rival is amber, or blue when you are amber.
+- Choices made while building, for Phex to confirm: which ship comes with which move, each fleet's light, the rival's color.
+- **In the end** (Phex): "seperate mode page and put it in the game in the aerie". Not built yet.
 
 ## Animation
 

@@ -40,6 +40,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 #how b { font-weight: 600; color: var(--dot-soft); }
 #how.gone { opacity: 0; }
 @media (max-height: 480px) { #how { bottom: 12px; columns: 2; column-gap: 24px; line-height: 1.4; } #how li { break-inside: avoid; } }
+#fleets { position: fixed; z-index: 3; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 16px); overflow: auto; padding: 12px 16px 14px; }
+#fleets h3 { font-size: 16px; margin: 0 0 8px; } #fleets div + h3 { margin-top: 12px; }
+#pick, #colour { display: flex; flex-wrap: wrap; gap: 8px; } #fleets .pt-key { height: 42px; padding: 0 12px; }
+#colour i { width: 14px; height: 14px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
 #load { position: fixed; z-index: 1; top: 44%; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; }
 #dots { display: flex; gap: 8px; } #dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--night-600); } #dots i.on { background: var(--dot); box-shadow: var(--glow-dot); }
 #msg { padding: 0 16px; text-align: center; color: var(--ink-muted); } #msg.bad { color: var(--bad); }
@@ -53,12 +57,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
     <button id="again" class="pt-key" data-ic="roll"><span>Again</span></button>
     <button id="slow" class="pt-key" data-ic="time" aria-pressed="false"><span>Slow</span></button>
     <button id="glow" class="pt-key" data-ic="glow"><span>Highlights</span></button>
+    <button id="ships" class="pt-key" data-ic="ships" aria-expanded="false" aria-controls="fleets"><span>Ships</span></button>
     <button id="sound" class="pt-key" data-ic="sound"><span>Sound</span></button>
     <button id="full" class="pt-key" data-ic="full"><span>Full screen</span></button>
   </div>
   <div class="man right"><b></b><p></p></div>
   <div id="meter"></div>
 </div>
+<div id="fleets" class="pt-panel" role="dialog" aria-label="Ships" hidden><h3>Ships</h3><div id="pick"></div><h3>Color</h3><div id="colour"></div></div>
 <p id="combo" hidden></p>
 <p id="name"></p>
 <ul id="how" hidden>
@@ -87,10 +93,11 @@ import { createArena } from '../src/story/arena.js';
 import { createThuds } from '../src/story/thuds.js';
 import { createTalker } from '../src/chars/talk.js';
 import { createFps } from '../ui/fps.js';
-import { dressKeys, lit, onStage } from '../ui/viewer.js';
+import { dressKeys, lit, onStage, viewKey } from '../ui/viewer.js';
 import { createGestures } from './brawl/gestures.js';
 import { createBout, MOVES, CHARGE, RULE, TPS } from './brawl/rules.js';
 import { createHyper } from './brawl/hyper.js';
+import { FLEET_IDS, DEFAULT_FLEET, FLEET_ICONS, COLOURS, fleetName, lightOf } from './brawl/fleet.js';
 import { createBody } from './brawl/body.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), canvas = $('gl'), stage = $('stage');
@@ -119,11 +126,11 @@ async function load() {
   [...document.querySelectorAll('.man')].forEach((m, i) => { m.querySelector('b').textContent = RIGGED[S.ids[i]].title; m.querySelector('p').replaceChildren(...Array.from({ length: 12 }, () => document.createElement('i'))); });
   { const B = S.bodies[1]; B.place(); const f = B.front('Spine02', 99, 0), at = B.spot('Spine02'); S.wide = Math.max(0, Math.min(0.9, Math.hypot(f[0] - at[0], f[2] - at[2]) - 1)); }
   $('charge').replaceChildren(...Array.from({ length: CHARGE.full }, () => { const s = document.createElement('span'); s.append(...Array.from({ length: 6 }, () => document.createElement('i'))); return s; }));
-  scale(); again(); $('load').hidden = true; $('how').hidden = false; S.loading = false; counted = performance.now() + 1000;
-  hyper.load(three, cam).catch((e) => { S.noShips = e.message; }); // the ships come after: the fight does not wait for them, a hyper works without
+  scale(); again(); paint(); $('load').hidden = true; $('how').hidden = false; S.loading = false; counted = performance.now() + 1000;
+  fleetIn(); // the ships come after: the fight does not wait for them, a hyper works without
 }
 let clock = 0, over = 0, prev = null, eye = null; // clock: the fight's seconds; over: what is left of a tick
-function again() { S.bout = createBout({ wide: S.wide }); S.bodies.forEach((b) => b.reset()); arena.reset(); over = 0; prev = null; eye = null; tell(); $('combo').hidden = true; }
+function again() { S.bout = createBout({ wide: S.wide }); S.bodies.forEach((b) => b.reset()); arena.reset(); hyper.reset(); over = 0; prev = null; eye = null; tell(); $('combo').hidden = true; }
 
 // ---- fingers ----
 const right = () => [Math.cos(eye?.[4] ?? 0), -Math.sin(eye?.[4] ?? 0)]; // the screen's right, in the world
@@ -176,6 +183,7 @@ let fresh = [];
 function happen(e) {
   S.happened.push(e); if (S.happened.length > 200) S.happened.shift();
   if (e.kind === 'hit' || e.kind === 'land') fresh.push({ ...e });
+  if (e.kind === 'hit') hyper.pass(e.move, clock);
   if (e.kind === 'start') { const g = lastGesture; tell(NAMES[e.move], g ? `read in ${Math.round((g.t - g.t0) * 1000)} ms, lands ${Math.round(MOVES[e.move].hit / TPS * 1000)} ms later` : ''); }
   if (e.kind === 'call') tell(e.level > 1 ? 'Ultra hyper' : 'Hyper'); if (e.kind === 'empty') tell('Hyper', 'needs a full charge: land some hits');
   if (e.kind === 'step') tell('Sidestep'); if (e.kind === 'jump') tell('Jump');
@@ -227,6 +235,27 @@ S.run = (secs) => { for (let i = 0; i < Math.round(secs * TPS); i++) advance(1 /
 dressKeys(document);
 const show = () => { lit($('slow'), S.slow); lit($('glow'), S.glow); lit($('sound'), S.sound); lit($('full'), !!document.fullscreenElement); };
 $('again').onclick = again;
+// ---- the ships: which fleet, in which colour (kept on this phone) ----
+const KEEP = 'brawl.ships', had = (() => { try { return JSON.parse(localStorage.getItem(KEEP)) ?? {}; } catch { return {}; } })();
+const one = (list, ...ids) => ids.find((id) => list.includes(id));
+S.fleet = one(FLEET_IDS, q.get('fleet'), had.fleet, DEFAULT_FLEET); S.colour = one(COLOURS.map((c) => c.id), q.get('color'), had.colour, 'own');
+function fleetIn() { S.noShips = null; return hyper.load(three, cam, S.fleet, S.colour).catch((e) => { S.noShips = e.message; }); }
+// the colour is on the ships, their shots, the fighter's highlights, name and health
+function paint() {
+  const hex = lightOf(S.fleet, S.colour), c = new THREE.Color(hex); if (hyper.id) hyper.paint(S.colour);
+  const foe = /^#ff(d1|ab)/.test(hex) ? '#4fd1ff' : '#ffd166'; // the rival is amber, blue against an amber one
+  for (const [i, h] of [hex, foe].entries()) {
+    document.querySelectorAll('.man')[i].style.setProperty('--side', [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)).join(' ')); c.set(h);
+    const g = S.bodies[i]?.c.highlights.geometry.attributes.aCol; if (g) { for (let k = 0; k < g.array.length; k += 3) g.array.set([0.12 + c.r, 0.12 + c.g, 0.12 + c.b], k); g.needsUpdate = true; }
+  }
+  for (const b of $('pick').children) lit(b, b.dataset.fleet === S.fleet); for (const b of $('colour').children) lit(b, b.dataset.colour === S.colour); $('colour').firstChild.querySelector('i').style.color = lightOf(S.fleet, 'own');
+}
+S.pick = (fleet, colour) => { const other = fleet !== S.fleet; Object.assign(S, { fleet, colour }); try { localStorage.setItem(KEEP, JSON.stringify({ fleet, colour })); } catch { /* private mode */ } if (other) { hyper.id = fleet; fleetIn(); } paint(); };
+for (const id of FLEET_IDS) $('pick').append(viewKey(fleetName(id), FLEET_ICONS[id], { data: { fleet: id }, onclick: () => S.pick(id, S.colour) }));
+for (const c of COLOURS) { const b = viewKey(c.name, null, { data: { colour: c.id }, onclick: () => S.pick(S.fleet, c.id) }), i = document.createElement('i'); i.style.color = c.color ?? '#fff'; b.prepend(i); $('colour').append(b); }
+const board = (open) => { $('fleets').hidden = !open; $('ships').setAttribute('aria-expanded', String(open)); };
+$('ships').onclick = () => board($('fleets').hidden); addEventListener('pointerdown', (e) => { if (!$('fleets').hidden && !e.target.closest('#fleets, #ships')) { board(false); e.stopPropagation(); e.preventDefault(); } }, true);
+paint();
 $('slow').onclick = () => { S.slow = !S.slow; show(); };
 $('glow').onclick = () => { S.glow = !S.glow; for (const B of S.bodies) B.c.highlights.visible = S.glow; show(); };
 $('sound').onclick = () => { S.sound = !S.sound; if (S.sound) thuds.unlock(); show(); };
