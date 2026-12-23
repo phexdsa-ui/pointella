@@ -259,6 +259,9 @@ export const SHAPES = {
   save: I('Pages', 'Save', 'a file to keep', [['steel', (d) => d.l([[14, 62], [14, 88], [86, 88], [86, 62]], 9)], ['mint', (d) => { d.l([[50, 10], [50, 50]], 11); d.p([[28, 42], [72, 42], [50, 70]]); }]]),
   copy: I('Pages', 'Copy', 'its text, to paste', [['steel', (d) => d.rr(12, 10, 52, 62, 8)], ['sky', (d) => d.rr(34, 28, 54, 64, 8)], ['ink', (d) => { d.l([[46, 48], [76, 48]], 6); d.l([[46, 62], [76, 62]], 6); d.l([[46, 76], [64, 76]], 6); }]]),
   mood: I('Pages', 'Mood', 'the mood', [['amber', (d) => d.o(50, 50, 40, 7)], ['ink', (d) => { d.c(36, 42, 6); d.c(64, 42, 6); }], ['rose', (d) => d.a(50, 54, 18, 0.3, Math.PI - 0.3, 7)]]),
+  credit: I('Pages', 'Credits', 'money: the sign before a sum', [['amber', (d) => { d.a(54, 50, 30, 0.8, TAU - 0.8, 12); d.l([[54, 9], [54, 20]], 10); d.l([[54, 80], [54, 91]], 10); }], ['rose', (d) => d.c(55, 50, 11)]]),
+  raise: I('Pages', 'Raise', 'a price up', [['coral', (d) => d.l([[20, 84], [50, 56], [80, 84]], 12)], ['amber', (d) => d.l([[14, 52], [50, 18], [86, 52]], 14)]]),
+  lower: I('Pages', 'Lower', 'a price down', [['peri', (d) => d.l([[20, 16], [50, 44], [80, 16]], 12)], ['sky', (d) => d.l([[14, 48], [50, 82], [86, 48]], 14)]]),
 };
 
 // ---------- a part read back as dots ----------

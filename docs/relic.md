@@ -15,7 +15,10 @@ confirm or change.
    customer knows too well.
 3. **The doubt.** They notice something ("It squeaks. Why does it squeak?"). Three answers, in Ivan's three tones: Charm,
    Professor, Secret. Everyone falls for one and sees through one. 14 seconds; silence is the worst answer.
-4. **The price.** Drag up or down anywhere; it follows the finger, slow at small prices and fast at big ones. **The face is
+4. **The price.** It stands on a plate between two keys, Lower (blue, arrows down) and Raise (gold, arrows up): a tap is a step
+   of about a tenth, held it runs faster and faster. Over the plate stands the next price up, under it the next one down, and
+   the side it moves to lights up. Dragging up or down anywhere works too: it follows the finger, slow at small prices and fast
+   at big ones. **The face is
    the only gauge**, there is no bar: they lean in and smile, then go calm, then the eyes go wide and the mouth opens (close
    to the limit), then they lean back, press the lips and shake the head (over it). Then Sell.
    - At or under their limit: sold. In the top tenth: a masterpiece.
@@ -37,6 +40,13 @@ He speaks doge and doubts each thing in his own words (`doubts`, read by `doubtO
 thing's own `doubt`). Choices made while building: he falls for Secret (an insider tip) and sees through Professor (no big
 words), knows machines too well, has a fat purse (1.4, only Vesper has more) and a face that hides nothing, so the
 day begins with one that is easy to read.
+
+## Money
+
+Phex: "we need a fancy currency sign and the bidding value been properly nice presented with a clear visual indicator to raise
+or lower it". The sign is a gold C with a stroke through it that closes round one rose dot: the icon `credit` in the one icon
+list ([icons.md](icons.md)). It stands before every sum in the game (`cash()` in the page) in place of the word "credits". Its
+shape, and the two keys with the plate between them, are choices made while building.
 
 ## Files
 

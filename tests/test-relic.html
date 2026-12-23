@@ -89,6 +89,18 @@ try {
   await drag($('dock'), { x, y: 500 }, { x, y: 540 }); check('drag down in the panel: it falls', S().day.deal.price < p1);
   const look = async (r) => { const D = S().day.deal; D.price = D.limit * (r - P().face.early); S().run(2.5); return { mood: S().shown.mood, face: { ...S().shop.buyer.shown } }; };
   { const a = await look(0.3), b = await look(0.95), c = await look(1.2); check('the face shows it: a smile, then wide eyes and an open mouth, then no smile at all', a.mood === 'joy' && b.mood === 'surprise' && c.mood === 'anger' && a.face.smile > 0.3 && b.face.jawOpen + b.face.eyeWide > a.face.jawOpen + a.face.eyeWide + 0.2 && c.face.smile < a.face.smile - 0.3, JSON.stringify([a.face.smile, b.face.smile, c.face.smile, b.face.eyeWide, b.face.jawOpen])); }
+  { const P2 = () => S().day.deal.price, key2 = (id, type) => $(id).dispatchEvent(new (W().PointerEvent)(type, { pointerId: 7, bubbles: true, cancelable: true })), near = () => [...d().querySelectorAll('#wheel .near')].map((x) => +x.textContent.replace(/\D/g, '')), shown = () => +$('price').textContent.replace(/\D/g, '');
+    S().day.setPrice(500); S().run(0.5); await tap($('raise')); const a = P2(), n = near();
+    check('a tap on Raise: about a tenth more, the plate shows it, its side lights up', a === 560 && shown() === a && $('wheel').className === 'up', `${a} ${shown()} ${$('wheel').className}`);
+    check('over the plate the next price up, under it the next one down', n[0] === S().day.step(1) && n[1] === S().day.step(-1) && n[0] > a && n[1] < a, n.join());
+    await tap($('lower')); check('a tap on Lower: a step down, the other side lights up', P2() < a && shown() === P2() && $('wheel').className === 'down', `${P2()} ${$('wheel').className}`);
+    S().run(0.5); check('the light goes out when the price rests', $('wheel').className === '');
+    S().day.setPrice(100); key2('raise', 'pointerdown'); S().run(1.2); const h1 = P2(); S().run(1.2); const h2 = P2(); key2('raise', 'pointerup'); S().run(1); check('Raise held: it runs, faster and faster, and stops when let go', h1 > 130 && h2 / h1 > h1 / 110 && h2 < 3000 && P2() === h2, `${h1} ${h2} ${P2()}`);
+    S().day.setPrice(1e6); key2('lower', 'pointerdown'); key2('lower', 'pointerup'); key2('raise', 'pointerdown'); key2('raise', 'pointerup'); key2('raise', 'pointerdown'); key2('raise', 'pointerup'); check('at the highest price Raise is off', P2() === RULE.most && $('raise').disabled && !$('lower').disabled);
+    const wide = []; for (const [w, h] of [[320, 568], [360, 640], [740, 360], [844, 390]]) { frame.style.width = `${w}px`; frame.style.height = `${h}px`; await wait(150); const r = $('price').getBoundingClientRect(), c = $('price').firstChild.getBoundingClientRect(); if (c.left < r.left + 4 || c.right > r.right - 4) wide.push(`${w}x${h}`); } frame.style.width = '360px'; frame.style.height = '640px'; await wait(100);
+    check('the highest price fits its plate, at four sizes', !wide.length, wide.join());
+    check('the sign of the credits stands before the price and the sum', ['price', 'sum'].every((k) => $(k).querySelector('[data-icon="credit"] canvas.di')));
+    S().day.deal.guilt = 0; S().day.deal.peak = 0; }
   S().day.setPrice(S().day.deal.limit * 0.95); const paid = S().day.deal.price; S().hold = false; await tap($('sell'));
   check('Sell under their limit: sold, the credits are counted, what they would have paid is told', await at2('result') && S().day.total === paid && $('sum').textContent.replace(/\D/g, '') === String(paid) && /would have paid/.test($('dock').textContent), $('dock').textContent);
   await sizes('the result');

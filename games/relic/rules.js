@@ -8,6 +8,7 @@
 //     .hurry()         the doubt has been asked: from now on the patience runs
 //     .answer(tone)    -> 1, 0, -1; null: Ivan said nothing in time;                       stage 'doubt' -> 'price'
 //     .setPrice(p)     the price in the air; .drag(from, up) -> the price a drag of so many pixels makes
+//     .step(way)       the next price up (1) or down (-1), about a tenth away: what a tap on a key makes
 //     .offer()         -> { result: 'sold' | 'high' | 'walk', price, limit, best }
 //     .tick(dt)        -> 'silent' or 'walk' when the patience is gone in that moment
 //     .face()          how they look at the price now: { mood, k }
@@ -23,6 +24,7 @@ export const RULE = {
   start: 50,           // the first price
   most: 9950,
   pull: 95,            // pixels of drag that make the price e times as high
+  step: 1.1,           // one tap on Raise: a tenth more
   best: 0.9,           // from here on it was as high as it goes
   gone: 1.6,           // so far over the limit they leave at once
   strikes: 2,          // the second price too high is the last
@@ -79,6 +81,7 @@ export function createDay({ rand = Math.random, count = RULE.count } = {}) {
       d.full = d.limit = RULE.base * p.purse * d.belief * d.luck; return v;
     },
     drag: (from, up) => Math.max(10, Math.min(RULE.most, from * Math.exp(up / RULE.pull))),
+    step(way) { const p = D.deal.price, to = round(p * (way > 0 ? RULE.step : 1 / RULE.step)); return to !== p ? to : round(p + way * (p < 200 ? 10 : p < 1000 ? 20 : 50)); },
     setPrice(p) {
       const d = D.deal; if (d?.stage !== 'price') return;
       d.price = round(p); d.peak = Math.max(d.peak, d.price);
