@@ -1,24 +1,56 @@
 // What the characters can wear and the colours they can take (docs/gear.md). Data only; wear.js puts it on.
 // Looks only: nothing here changes a rule of any game.
-//   GEAR[id]     { name, slot, icon, only?, model?, size, sink }
+//   GEAR[id]     { name, slot, icon, only?, model?, ... }
 //                only: the characters whose signature piece it is (nobody else can wear it)
-//                model: its file in src/chars/gear/models/ (none: drawn in dots by wear.js)
-//                size: its width against the shoulders' (between the two arm joints)
-//                sink: how far it sits into the back, in world units (a character is about 10 tall)
-//   FIT[who]     { [slot]: { up, out, size } } a nudge for one character: world units, and a factor
+//                model: its file in src/chars/gear/models/ (none: drawn by pieces.js)
+//                lamp, all: how its lights shine (pieces.js, `lights`)
+//                handle: [r, y]: a bow of steel over it; lens: [x, y, z, r] in the model: a disc of amber dots there
+//                size: against the shoulders' width (back, shoulders, beside), the face's (head), the height (hand)
+//                sink: how far it sits into the back, plate: how much of it lies on the back; up, out, lean, at, grip,
+//                tilt, turn, hang: where it goes (pieces.js, PLACE)
+//   FIT[who]     { [slot or piece]: { up, out, size, only } } a nudge for one character: world units (a character is
+//                about 10 tall), and a factor; only: one shoulder, 'L' or 'R'
+//   LIMITS[who]  the slots a character has, when not all
 //   SCHEMES[id]  { name, dot, suit, trim, glow } (null: the character's own colours)
 //   GLOWS[id]    { name, dot }  the glow on its own; 'scheme' follows the scheme
-//   gearFor(who), canWear(who, id), cleanOutfit(who, outfit)
+//   gearFor(who), slotsOf(who), canWear(who, id), cleanOutfit(who, outfit)
 import { BRAND } from '../../../ui/brand.js';
 import { PAINT } from './paint.js';
 
 export const SLOTS = Object.freeze(['head', 'shoulders', 'back', 'hand', 'beside']);
+export const SLOT_TABS = Object.freeze({ head: ['Head', 'crown'], shoulders: ['Shoulders', 'steelpad'], back: ['Back', 'jetpack'], hand: ['Hand', 'lightblade'], beside: ['Beside', 'hivedrone'] }); // word and icon
+const only = (...who) => Object.freeze(who), piece = (name, slot, icon, more = {}) => Object.freeze({ name, slot, icon, ...more });
 export const GEAR = Object.freeze({
-  visor: Object.freeze({ name: 'Dot visor', slot: 'head', icon: 'visor' }),
-  jet: Object.freeze({ name: 'Jetpack', slot: 'back', icon: 'jetpack', model: 'jetpack.glb', size: 0.95, sink: 0.06 }),
-  amp: Object.freeze({ name: 'Loudmouth', slot: 'back', icon: 'amp', only: Object.freeze(['punk-man']), model: 'amp.glb', size: 1.1, sink: 0.06 }),
+  // for everyone
+  visor: piece('Dot visor', 'head', 'visor'),
+  crown: piece('Crystal crown', 'head', 'crown', { model: 'crown.glb', size: 1.5, at: [0, 0.75, -0.7], lean: 0.12, all: true }),
+  steel: piece('Steel pads', 'shoulders', 'steelpad', { model: 'steel.glb', size: 0.56, up: -0.2, out: 0.12 }),
+  scale: piece('Scale pads', 'shoulders', 'scalepad', { model: 'scale.glb', size: 0.56, up: -0.2, out: 0.12 }),
+  jaw: piece('Jaw pads', 'shoulders', 'jawpad', { size: 0.56, up: -0.2, out: 0.12 }),
+  jet: piece('Jetpack', 'back', 'jetpack', { model: 'jetpack.glb', size: 0.95, sink: 0.06 }),
+  kraken: piece('Kraken arms', 'back', 'krakenarms', { model: 'kraken.glb', size: 2.1, sink: 0.1, plate: 0.35, up: 0.1, lamp: Object.freeze([285, 335]) }),
+  banner: piece('Wing banner', 'back', 'wingbanner'),
+  blade: piece('Light blade', 'hand', 'lightblade', { size: 0.5, tilt: 50 }),
+  lantern: piece('Lantern', 'hand', 'lantern', { model: 'lantern.glb', size: 0.17, grip: 0.55, handle: Object.freeze([0.2, 0.35]), hang: true, lamp: 'white' }),
+  eye: piece('Watcher\'s eye', 'beside', 'watchereye', { size: 0.4 }),
+  bee: piece('Hive drone', 'beside', 'hivedrone', { model: 'bee.glb', size: 0.7, lens: Object.freeze([0.02, -0.03, 0.27, 0.08]) }),
+  // one character's own
+  amp: piece('Loudmouth', 'back', 'amp', { only: only('punk-man'), model: 'amp.glb', size: 1.1, sink: 0.06 }),
+  torque: piece('Big Torque', 'hand', 'torque', { only: only('mechanic'), model: 'torque.glb', size: 0.6, grip: 0.12, tilt: 55 }),
+  boards: piece('Admiral\'s boards', 'shoulders', 'boards', { only: only('captain'), size: 0.5, up: -0.02, out: -0.02, lean: 0.34 }),
+  farsight: piece('Farsight', 'head', 'farsight', { only: only('raider'), model: 'farsight.glb', size: 0.42, at: [0.24, 0, -0.13] }),
+  spikes: piece('Keep Away', 'shoulders', 'spikes', { only: only('punk-woman'), model: 'spikes.glb', size: 0.7, up: -0.12, out: 0.08 }),
+  lastword: piece('Last Word', 'hand', 'lastword', { only: only('femme-fatale'), model: 'lastword.glb', size: 0.2, grip: -0.3, tilt: 90 }),
+  barrel: piece('Honigfass', 'back', 'barrel', { only: only('polar-bear'), model: 'barrel.glb', size: 1, sink: 0.1, lamp: 'none', lens: Object.freeze([0, 0.02, -0.56, 0.15]) }),
+  mindcrown: piece('Mindcrown', 'head', 'mindcrown', { only: only('delinda') }),
+  sunburst: piece('Sunburst', 'head', 'sunburst', { only: only('warrior') }),
+  cell: piece('Failsafe cell', 'back', 'failsafe', { only: only('green-man'), model: 'cell.glb', size: 0.5, sink: 0.06, lamp: 'glass' }),
 });
-export const FIT = Object.freeze({ 'polar-bear': Object.freeze({ back: Object.freeze({ up: -0.6, out: -0.25, size: 0.8 }) }) });
+export const FIT = Object.freeze({
+  'polar-bear': Object.freeze({ back: Object.freeze({ up: -0.6, out: -0.25, size: 0.8 }), shoulders: Object.freeze({ only: 'L' }), crown: Object.freeze({ size: 1.45, up: -0.35 }), kraken: Object.freeze({ up: 0, out: 0, size: 0.8 }) }), // the mechanical arm is on the other side
+  delinda: Object.freeze({ back: Object.freeze({ out: -0.35 }) }), // not out over her braid
+});
+export const LIMITS = Object.freeze({ warrior: Object.freeze(['head', 'beside']) }); // his hands, shoulders and back are full
 
 const C = BRAND.color;
 export const SCHEMES = Object.freeze({
@@ -34,9 +66,10 @@ export const GLOWS = Object.freeze({
   ...Object.fromEntries(['rose', 'coral', 'amber', 'mint', 'sky', 'lilac'].map((k) => [k, Object.freeze({ name: k[0].toUpperCase() + k.slice(1), dot: C[`mood-${k}`] })])),
 });
 
-export const canDress = (who) => who in PAINT; // the characters with a colour map (bake-paint.mjs), for now
-export const canWear = (who, id) => canDress(who) && !!GEAR[id] && (!GEAR[id].only || GEAR[id].only.includes(who));
+export const canDress = (who) => who in PAINT || who === 'green-man'; // a colour map (bake-paint.mjs); Jade's dots take the colours themselves (dots.js)
+export const canWear = (who, id) => canDress(who) && !!GEAR[id] && (!GEAR[id].only || GEAR[id].only.includes(who)) && (LIMITS[who] ?? SLOTS).includes(GEAR[id].slot);
 export const gearFor = (who) => Object.keys(GEAR).filter((id) => canWear(who, id));
+export const slotsOf = (who) => SLOTS.filter((s) => gearFor(who).some((id) => GEAR[id].slot === s));
 // an outfit from a link or the phone's storage: only what exists and fits, one piece a slot
 export function cleanOutfit(who, o) {
   const gear = [], slots = new Set();

@@ -129,18 +129,22 @@ try {
   check('loads', await until(() => s() && !s().stale && s().ship === ids[0] && s().frames > 3, 90000), s()?.error);
   const tourBtn = d().getElementById('tour'), nameEl = d().getElementById('name');
   await tap(d().getElementById('spin'));
+  // what each frame showed: a turn lasts seconds, and a slow machine (GitHub's) looks again only after it is over
+  const seen = [];
+  (function note() { const x = s(); if (!x || x.stale) return; if (!x.loading) { const now = { ship: x.ship, team: x.team, phase: x.tourPhase, name: nameEl.hidden ? '' : nameEl.textContent }, last = seen.at(-1); if (!last || Object.keys(now).some((k) => now[k] !== last[k])) seen.push(now); } frame.contentWindow.requestAnimationFrame(note); })();
+  const turn = (id) => seen.find((x) => x.ship === id && x.phase);
   await tap(tourBtn);
   check('tap Play all: the pill is lit and the ship turns again', tourBtn.classList.contains('on') && s().tour && s().spin);
   check('it flies in from the side', await until(() => s().tourPhase === 'in' && Math.abs(s().tourOffset) > 1, 20000) || s().tourPhase === 'stand', `${s().tourPhase} ${s().tourOffset}`);
   check('then stands in the middle firing its weapon ahead', await until(() => s().tourPhase === 'stand' && s().tourOffset === 0 && s().fire?.shots > 0, 20000), JSON.stringify(s().fire));
   check('and flies out the other way', await until(() => s().tourPhase === 'out' && s().tourOffset > 1 && !s().fire, 20000), `${s().tourPhase} ${s().tourOffset}`);
-  check('its name and look show big over it', !nameEl.hidden && nameEl.textContent.startsWith(SHIPS[ids[0]].title) && nameEl.textContent.length > SHIPS[ids[0]].title.length, nameEl.textContent);
-  const team0 = s().team;
-  check('after its turn the next one comes by itself', await until(() => s().ship === ids[1] && !s().loading, 90000), s().ship);
-  check('... in the next team\'s colour', s().team !== team0 && SHIP_TEAMS.findIndex((x) => x.id === s().team) === (SHIP_TEAMS.findIndex((x) => x.id === team0) + 1) % SHIP_TEAMS.length, `${team0} -> ${s().team}`);
-  await until(() => s().tourPhase === 'stand', 20000);
+  const first = turn(ids[0]), title = SHIPS[ids[0]].title;
+  check('its name and look show big over it', !!first?.name.startsWith(title) && first.name.length > title.length, first?.name);
+  check('after its turn the next one comes by itself', await until(() => turn(ids[1]), 90000) && seen.find((x) => x.ship !== ids[0]).ship === ids[1], s().ship);
+  const second = turn(ids[1]), nth = (t) => SHIP_TEAMS.findIndex((x) => x.id === t);
+  check('... in the next team\'s colour', nth(second?.team) === (nth(first?.team) + 1) % SHIP_TEAMS.length, `${first?.team} -> ${second?.team}`);
   check('it never showed in the middle before flying in (the bug: one frame there, a flicker)', !s().flash, s().flash + ' ' + s().flashAt);
-  check('... with its name', nameEl.textContent.startsWith(SHIPS[ids[1]].title));
+  check('... with its name', !!second?.name.startsWith(SHIPS[ids[1]].title), second?.name);
   await tap(tourBtn);
   const stay = s().ship; await wait(3000);
   check('tap Play all again: it stops, the name goes, the ship stays in the middle, no more fire', !s().tour && nameEl.hidden && s().ship === stay && !s().fire && !s().tourPhase);

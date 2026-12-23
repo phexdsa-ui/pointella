@@ -7,7 +7,7 @@
 //     step(at, text)  progress, 0..1 (awaited between the heavy parts)
 //     density         dots per unit of area (the page's ?n=, 180 by default)
 //     jaw             true: the face moves: the engine's face rig on the dots (src/chars/face-rig.js), c.face.apply(pos, params) after skinDots
-//   returns { R, mesh, bound, dots, rest, mid, h, nose, marks (faceOf), face (rigDots, with jaw), draw }
+//   returns { R, gl, mesh, bound, dots, rest, mid, h, nose, marks (faceOf), face (rigDots, with jaw), draw }
 import * as THREE from 'three';
 import { loadGlb, dotsOf, edgeLines } from '../sample.js';
 import { loadViews, viewColour, bindToSkin, restOf, layFace, tidySkin } from '../skin.js';
@@ -69,5 +69,5 @@ export async function buildRigged(gl, who, { step = async () => {}, density = 18
   const bound = bindToSkin(mesh, L.pos, L.dir), count = bound.count;
   const dots = { count, pos: new Float32Array(L.pos), dir: new Float32Array(L.dir), col: new Float32Array(L.col), kind: new Float32Array(L.kind), rig: new Float32Array(count * 4) };
   const marks = faceOf(F), face = jaw ? rigDots(dots, nose, marks) : null;
-  return { R, mesh, bound, dots, rest: restOf(mesh.skeleton.bones), mid: (box.min.y + box.max.y) / 2, h, nose, marks, face, draw: createRenderer(gl, dots, { light: LIGHT, size: 0.05 }) };
+  return { R, gl, mesh, bound, dots, rest: restOf(mesh.skeleton.bones), mid: (box.min.y + box.max.y) / 2, h, nose, marks, face, draw: createRenderer(gl, dots, { light: LIGHT, size: 0.05 }) };
 }
