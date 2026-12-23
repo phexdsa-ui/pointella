@@ -12,7 +12,7 @@
 //     .tick(dt)        -> 'silent' or 'walk' when the patience is gone in that moment
 //     .face()          how they look at the price now: { mood, k }
 //     .total, .sales   credits so far; [{ who, good, price, limit, sold, best }]
-import { GOODS, PEOPLE } from './words.js';
+import { GOODS, PEOPLE, FIRST } from './words.js';
 
 export const RULE = {
   count: 5,            // customers a day
@@ -38,12 +38,12 @@ export function round(p) { const step = p < 200 ? 10 : p < 1000 ? 20 : 50; retur
 
 const shuffled = (list, rand) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-// Who comes and what Ivan has for them: no thing and no person twice, each thing with a tale they love, and with one they know better if there is one left
+// Who comes and what Ivan has for them: always FIRST first, then by chance; no thing and no person twice, each thing with a tale they love, and with one they know better if there is one left
 export function plan(rand, count = RULE.count) {
   let best = null;
   for (let go = 0; go < 60; go++) {
     const used = new Set(), out = []; let traps = 0;
-    for (const who of shuffled(Object.keys(PEOPLE), rand).slice(0, count)) {
+    for (const who of [FIRST, ...shuffled(Object.keys(PEOPLE).filter((id) => id !== FIRST), rand)].slice(0, count)) {
       const p = PEOPLE[who], ask = p.asks[Math.floor(rand() * p.asks.length)];
       const fit = shuffled(Object.keys(GOODS).filter((g) => !used.has(g) && GOODS[g].tales[ask.topic]), rand), trap = fit.find((g) => GOODS[g].tales[p.cold]), good = trap ?? fit[0];
       if (!good) break;

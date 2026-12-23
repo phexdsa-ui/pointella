@@ -112,7 +112,7 @@ export function createShop(canvas) {
   let eye = null;
   S.look = (shot, cut = false) => { S.shot = shot; if (cut) eye = null; };
   function frame(dt) {
-    const s = SHOTS[S.shot], half = Math.tan(cam.fov * Math.PI / 360), big = S.shot === 'close' && S.buyer?.id === 'polar-bear' ? 1.35 : 1, d = Math.max(s.h / 2 / half, s.w / 2 / half / cam.aspect) * big, at = [...s.at];
+    const s = SHOTS[S.shot], half = Math.tan(cam.fov * Math.PI / 360), big = S.shot === 'close' && S.buyer?.R.muzzle ? 1.35 : 1, d = Math.max(s.h / 2 / half, s.w / 2 / half / cam.aspect) * big, at = [...s.at];
     if (S.shot === 'close' && S.buyer?.head) { at[1] = S.buyer.head - 0.15 * s.h * big + 0.45; } // each of them has their face at another height
     const goal = [...at, d, s.yaw + 0.02 * Math.sin(S.t * 0.35), s.pitch];
     eye = eye ? eye.map((x, i) => x + (goal[i] - x) * (1 - Math.exp(-dt * 5))) : goal;

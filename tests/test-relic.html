@@ -19,7 +19,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import { createChecks, tap, drag, until, wait, frameErrors, keepStorage, seeded } from './test-touch.js';
-import { GOODS, PEOPLE, TOPICS, TONES, relicLines, DEALER } from '../games/relic/words.js';
+import { GOODS, PEOPLE, TOPICS, TONES, relicLines, doubtOf, DEALER, FIRST } from '../games/relic/words.js';
 import { createDay, plan, round, rankOf, RULE } from '../games/relic/rules.js';
 import { makeGood, MODELS } from '../games/relic/goods.js';
 import { LINE_MOODS } from '../src/chars/voices/moods.js';
@@ -39,6 +39,8 @@ try {
 
   section('the rules');
   { let bad = 0; for (let i = 0; i < 300; i++) { const p = plan(seeded(i)); if (p.length !== RULE.count || new Set(p.map((c) => c.who)).size !== p.length || new Set(p.map((c) => c.good)).size !== p.length || p.some((c) => !GOODS[c.good].tales[c.ask.topic])) bad++; } check('300 days: nobody and nothing twice, always a tale that fits the wish', bad === 0, bad); }
+  { let first = 0; const later = new Set(); for (let i = 0; i < 300; i++) { const p = plan(seeded(i)).map((c) => c.who); if (p[0] === FIRST) first++; p.slice(1).forEach((w) => later.add(w)); } check('Doge is the first customer of every day, and everyone else still comes after him', FIRST === 'doge' && first === 300 && !later.has(FIRST) && later.size === people.length - 1, `${first} ${[...later].join()}`); }
+  check('Doge doubts in his own words, each thing its own, and they are spoken; the others say the thing\'s own doubt', Object.keys(GOODS).every((g) => PEOPLE.doge.doubts[g] && doubtOf('doge', g) !== GOODS[g].doubt && relicLines().doge.includes(doubtOf('doge', g)) && doubtOf('captain', g) === GOODS[g].doubt));
   { const go = () => { const D = createDay({ rand: seeded(5) }); D.next(); D.tell(D.deal.tales[0].topic); D.answer('charm'); return JSON.stringify(D.deal); }; check('the same chance gives the same day', go() === go()); }
   const at = (topic, tone, seed = 5) => { const D = createDay({ rand: seeded(seed) }), d = D.next(), p = PEOPLE[d.who]; const v = D.tell(topic === 'love' ? d.ask.topic : topic === 'cold' ? p.cold : d.tales.find((x) => x.topic !== d.ask.topic && x.topic !== p.cold).topic), w = D.answer(tone === 'falls' ? p.falls : tone === 'sees' ? p.sees : tone); return { D, d, p, v, w }; };
   { const a = at('love', 'falls'), b = at('cold', 'sees'), c = at('love', null); check('the right tale and answer: they pay much more than after the wrong ones; silence is the worst', a.v === 1 && a.w === 1 && b.v === -1 && b.w === -1 && a.d.limit > b.d.limit * 4 && c.d.limit < a.d.limit / 2, `${a.d.limit} ${b.d.limit} ${c.d.limit}`); }
@@ -69,12 +71,13 @@ try {
   await sizes('the title');
   await tap($('play'));
   check('Play: the customer comes and asks', await at2('tale') && S().said.some(([w, l]) => w === DEALER) && S().said.at(-1)[1] === S().day.deal.ask.line, JSON.stringify(S().said));
+  check('it is Doge', S().day.deal.who === 'doge' && S().shop.buyer.id === 'doge' && $('say').textContent.includes('Doge'), S().day.deal.who);
   check('the thing is on the counter, three tales to tell', S().shop.good?.name === S().day.deal.good && d().querySelectorAll('.line').length === 3);
   await sizes('the tales');
   const key = (k) => d().querySelector(`.line[data-key="${k}"]`), P = () => PEOPLE[S().day.deal.who];
   await tap(key(S().day.deal.ask.topic));
   check('tap the tale that fits: Ivan tells it, they like it', await until(() => S().said.at(-1)[1] === GOODS[S().day.deal.good].tales[S().day.deal.ask.topic] || S().stage === 'doubt') && S().day.deal.log[0] === 1);
-  check('then they doubt', await at2('doubt') && await until(() => S().day.deal.left != null) && S().said.at(-1)[1] === GOODS[S().day.deal.good].doubt);
+  check('then they doubt', await at2('doubt') && await until(() => S().day.deal.left != null) && S().said.at(-1)[1] === doubtOf(S().day.deal.who, S().day.deal.good));
   await sizes('the answers');
   S().day.deal.left = RULE.think; await tap(key(P().falls));
   check('tap an answer: on to the price', await at2('price') && S().day.deal.log[1] === 1);

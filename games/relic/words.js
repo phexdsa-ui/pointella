@@ -140,7 +140,28 @@ export const GOODS = {
 //   purse   how much money they have, against the others
 //   face    how they show it: `early` how far below their limit the doubt already shows (a haggler pretends), `slow` the
 //           seconds it takes to show, `open` how strong (a poker face is low)
+//   doubts  what they notice about each thing, in their own words; without it the thing's own `doubt` (doubtOf)
+// FIRST is the first customer of every day (Phex: "a humanoid doge face dog who is the first customer").
+export const FIRST = 'doge';
 export const PEOPLE = {
+  doge: {
+    cold: 'machine', falls: 'secret', sees: 'expert', purse: 1.4, face: { early: 0, slow: 0.05, open: 1 },
+    asks: [
+      { topic: 'royal', line: 'Wow. Such shop. Doge invest in king things. Whisper hot tip. No machine, Doge has nine gaming PC.' },
+      { topic: 'love', line: 'Much hello. Doge sold all, now buy love. Very heart. No big words, tell Doge insider secret.' },
+    ],
+    doubts: {
+      mug: 'Cup say best dad. Such title. Is rare skin?',
+      duck: 'Wow. It squeak. Is bug or feature? Doge want bite.',
+      hubcap: 'Doge chase this once. It fell off truck. Very speedrun.',
+      toaster: 'Crumbs inside. Much used. Doge buy only mint condition.',
+      plunger: 'Doge see this before. Next to toilet. Such common drop.',
+      bulb: 'Much dark. No light. Doge gaming chair has more light.',
+      remote: 'No battery inside. Such lag. Doge did not eat it.',
+      gnome: 'Neighbour has same one. Much supply. Price go down, no?',
+    },
+    sold: 'Wow! Doge buy the dip. Much legendary. To the moon!', high: 'Wow. So price. Very bubble. Doge wait for sale.', walk: 'Such scam. Much sad. Doge rage quit.',
+  },
   captain: {
     cold: 'war', falls: 'expert', sees: 'charm', purse: 1.15, face: { early: 0.04, slow: 0.35, open: 0.75 },
     asks: [
@@ -218,10 +239,13 @@ export const IVAN = {
 };
 export const DEALER = 'warrior';
 
+/** What this customer notices about that thing */
+export const doubtOf = (who, good) => PEOPLE[who].doubts?.[good] ?? GOODS[good].doubt;
+
 /** Every line, by who says it: { warrior: [...], captain: [...], ... } */
 export function relicLines() {
   const out = { [DEALER]: Object.values(IVAN) };
   for (const g of Object.values(GOODS)) out[DEALER].push(...Object.values(g.tales), ...Object.values(g.answers));
-  for (const [id, p] of Object.entries(PEOPLE)) out[id] = [...p.asks.map((a) => a.line), p.sold, p.high, p.walk, ...Object.values(GOODS).map((g) => g.doubt)];
+  for (const [id, p] of Object.entries(PEOPLE)) out[id] = [...p.asks.map((a) => a.line), p.sold, p.high, p.walk, ...Object.keys(GOODS).map((g) => doubtOf(id, g))];
   return out;
 }

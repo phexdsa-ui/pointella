@@ -34,6 +34,7 @@ export const VOICES = {
   'femme-fatale': { name: 'Vesper', desc: 'Female, about 35, a femme fatale. Low, sultry, smooth contralto, slow and velvety, with a slight French accent.' },
   delinda: { name: 'Delinda', desc: 'Female, about 25, Delinda Sheridan, a rebellious princess with psionic powers, daughter of the leader of an elite human faction. Clear, refined mezzo-soprano, poised and self-assured with a defiant edge, a quiet intensity, soft neutral accent.' },
   'polar-bear': { name: 'Bärchen', desc: 'Male, a huge polar-bear man. Extremely deep, booming bass voice, growly and rumbling like a bear, slow and warm, with a slight German accent.' },
+  doge: { name: 'Doge', desc: 'Male, about 30, a Shiba Inu dog man, a gamer who got rich with investments. Light, soft, slightly nasal tenor, warm and innocent, full of wonder, very sure of himself, speaks in short, unhurried phrases, American accent.' },
 };
 
 export const VOICE_WAIT = 4000; // (a choice; a file that fails lets the words go at once)
