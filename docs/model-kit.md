@@ -31,7 +31,7 @@ that the model is whole (a body, its colours) and opens it in the browser. You g
 `.glb` and `look.html`, a page to turn it around in (it needs the internet for its viewer), in `~/sogni-characters/`.
 
 - `--change "…"`: what should differ from the picture. `--head`: only the head, with a far better face than on a whole
-  body. `--as-is`: the picture is ready, straight to 3D. `--slow`, `--out <folder>`, `--help`: all of them,
+  body. `--as-is`: the picture is ready, straight to 3D. `--fast`, `--slow`, `--out <folder>`, `--help`: all of them,
   also shown before the first question when nothing is typed (Phex: "print it at no command option before asking questions").
 - `--pipeline <name>`: the quality, one name for all settings (Phex: "make quality parameters a set for different purposes with
   a single pipeline name"). The sets are `PIPELINES` in `character.mjs`; another purpose is another entry there. `sogni.mjs`
@@ -51,8 +51,9 @@ that the model is whole (a body, its colours) and opens it in the browser. You g
 - `--views`: four sides instead of one (Phex: "sogni has also 4 views"). After you pick the picture it makes the left, back and right
   side from it and opens them; `left`, `back` or `right` with a few words makes that one again, Enter goes on, `s` takes only the
   front. The model comes from `pixal3d_multiview_int8_i23d`, which only the fast network has (Sogni's
-  count of machines on 2026-12-23: 7 there, none on the slow one). So on the slow network the run stops after the pictures, and
-  `--continue <folder>` builds the model from them later; with `--slow` behind it, from the front picture alone. Left and right are the
+  count of machines on 2026-12-23: 7 there, none on the slow one). So only that one job goes to the
+  fast network. When its share is used up, the pictures stay, and `--continue <folder>` builds the model from them later. With
+  `--slow` the run stops after the pictures, and `--continue <folder> --slow` takes the front picture alone. Left and right are the
   person's own, as Sogni wants them: swapped, the model stands turned round. The four have to match in hair, clothes, pose and
   size. Not with `--head`. Such a run keeps the content filter on and does not take `db-krea` (a choice made while building). On
   ships several views were clearly worse than one; on a character it is not tried yet, nor whether the sharp face lands as well
@@ -61,8 +62,9 @@ that the model is whole (a body, its colours) and opens it in the browser. You g
   question changes it on the way. Only ones that both networks have and that are not Spark-only at Sogni. From a picture: `qwen` (usual),
   `qwen-best`, `krea`, `flux`, `db-krea` (Dark Beast KREA 2, added by Phex); from words: `zimage` (usual), `zimage-best`, `krea`, `qwen`, `flux`, `db-krea`. The 3D step has no
   choice: only Pixal3D makes models there. Which one is best for characters is not compared yet.
-- Always on the subscription, never Spark. When the fast network refuses (its share for the day is used up), it goes on
-  with the slow one by itself.
+- Always on the subscription, never Spark, and on the slow network (Phex, 2026-12-23: "what doesn't need fastnet shall use
+  slownet except told otherwise"). `--fast` tells it otherwise; when the fast one refuses (its share for the day is used up),
+  it goes on with the slow one by itself.
 - Sogni's content filter is off (`disableNSFWFilter`, Phex's choice), but on for all jobs of a run that makes a sharp head
   (`--pipeline high`) or four views, and a `db-krea` body gets no sharp head (a choice made while building).
 - Jobs on the slow network sometimes hang while a new one takes a minute or two (seen 2026-12-22). So each picture is a job
@@ -88,10 +90,17 @@ picture itself is laid onto the front of the model's face. `join.mjs` does that 
 3. **Find the photo's eyes, nose and mouth in that picture** (`match`). Both are sharp, so this is sure: the same face came
    out at .01 to .43 unlike, another one at .71 and more. Over `FITS` (.6) nothing is laid on, the body keeps its own face.
 4. **Give the front of the head a picture of its own** (`join`): the photo in the middle, the body's own colours towards the
-   sides, below the chin wherever clothes start (bare skin on both goes on), and on everything behind. No triangle is cut or moved.
+   sides, below the chin wherever clothes start (bare skin on both goes on), and on everything behind. Only the lids are moved (6).
 5. **Carry its colours round the head** (`recolour`): Sogni can paint hair in the colour of skin, which showed as a pink rim
    and a pink back on Phex's character. Every spot down to the shoulders changes as the photo changed the spots like it: near
    it, as far back, of the same colour. The body's own strands and shadows stay, so the back is plainer than the front.
+6. **Press the lids flat** (`eyesIn`, `calmEyes`), before the photo goes on. Sogni makes eyelids as thick rolls, and a sharp eye
+   on a roll looks broken (Phex: "that eye lids is your doing?"). The eyes are found in the photo by a plain pattern of a face;
+   round them everything finer than a lid is smoothed, each point moving along the picture's line of sight so the photo still
+   fits. Nose and mouth keep their shape. Under a visor or dark glasses no eyes are found and nothing moves.
+
+Below the chin the body's own colour stays only where it reaches the picture's edge, as clothes do: a pale spot in the middle of
+the neck is a flaw and is covered.
 
 By hand, also with files from earlier runs and without Sogni: `node tools/model-kit/join.mjs body.glb head.png out.glb`. It
 takes the `picture-….png` beside the body whose outline fits (or a fourth name) and writes `out.html` to look at.

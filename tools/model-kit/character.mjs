@@ -71,7 +71,9 @@ ${pipelines().map((l) => `                            ${l}`).join('\n')}
   --continue <folder>     builds the model from the pictures picked there with --views
   --head                  only the head: a better face for close-ups
   --as-is                 the picture is ready (A-pose, plain ground): straight to 3D
-  --slow                  straight to Sogni's slow network, when the day's fast share is used up
+  --fast                  pictures and model on Sogni's fast network, as long as the day's share lasts
+                          (else the slow one makes all but a model from four sides, which it can't)
+  --slow                  never the fast network, not for four sides either
   --out <folder>          where the files go (else sogni-characters in your home folder)
   --help                  this text
 
@@ -82,16 +84,17 @@ It uses your Sogni subscription only, never Spark.
 
 /** What was typed, sorted out. `error` says what is wrong with it. */
 export function readArgs(argv) {
-  const o = { input: '', change: '', out: '', continue: '', head: false, asIs: false, slow: false, model: '', pipeline: 'default', views: false, models: false, help: false, error: '' }, words = [];
+  const o = { input: '', change: '', out: '', continue: '', head: false, asIs: false, slow: false, fast: false, model: '', pipeline: 'default', views: false, models: false, help: false, error: '' }, words = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--head') o.head = true; else if (a === '--views') o.views = true; else if (a === '--as-is') o.asIs = true; else if (a === '--slow') o.slow = true; else if (a === '--models') o.models = true; else if (a === '--help' || a === '-h') o.help = true;
+    if (a === '--head') o.head = true; else if (a === '--views') o.views = true; else if (a === '--as-is') o.asIs = true; else if (a === '--slow') o.slow = true; else if (a === '--fast') o.fast = true; else if (a === '--models') o.models = true; else if (a === '--help' || a === '-h') o.help = true;
     else if (a === '--change' || a === '--out' || a === '--continue' || a === '--model' || a === '--pipeline') { if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) o.error = `${a} needs something after it`; else o[a.slice(2)] = argv[++i]; }
     else if (a.startsWith('--')) o.error = `I don't know ${a}`; else words.push(a);
   }
+  if (o.slow && o.fast) o.error ||= '--slow or --fast, not both';
   if (o.views && o.head) o.error ||= '--views is for a whole body, not for --head';
   if (o.views && o.model.toLowerCase() === 'db-krea') o.error ||= '--views does not go with db-krea';
-  o.input = words.join(' ').trim(); if (o.continue && (o.input || o.head || o.asIs || o.views)) o.error ||= '--continue takes the pictures from its folder: only --slow goes with it'; return o;
+  o.input = words.join(' ').trim(); if (o.continue && (o.input || o.head || o.asIs || o.views)) o.error ||= '--continue takes the pictures from its folder: only --slow or --fast goes with it'; return o;
 }
 export const isPicture = (s) => /\.(png|jpe?g|webp)$/i.test(s);
 
@@ -230,7 +233,8 @@ async function main() {
   const stamp = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 19).replace('T', '-').replaceAll(':', '');
   const dir = kept?.dir ?? path.resolve(o.out || path.join(os.homedir(), 'sogni-characters', `${name}-${stamp}`)); fs.mkdirSync(dir, { recursive: true });
   say(`Pipeline ${o.pipeline}: ${PIPELINES[o.pipeline].about}`);
-  let net = o.slow ? 'relaxed' : 'fast', client = null;
+  if (!o.fast) say('On Sogni\'s slow network, to save the day\'s fast share. Each step can take 5 to 10 minutes there, longer when there is a queue.');
+  let net = o.fast ? 'fast' : 'relaxed', client = null;
   const leave = () => { try { client?.dispose(); } catch { /* it was gone already */ } client = null; };
   const once = async (label, question, want, quick) => {
     client ??= await SogniClient.createInstance({ appId: appId('character'), network: net, apiKey: key, logLevel: 'error' });
@@ -322,7 +326,7 @@ async function main() {
       fs.writeFileSync(path.join(dir, 'ready.json'), JSON.stringify({ name, pipeline: o.pipeline }));
     }
     // Sogni had the model for four sides on its fast network only (its own count of machines, 2026-12-23: 7 there, none on the slow one)
-    if (views && net === 'relaxed') {
+    if (views && !o.slow) { leave(); net = 'fast'; } else if (views) {
       if (!kept) { say(`\nYour pictures are ready. Sogni builds a model from four sides on its fast network only, so do this when that is back:\n  node ${me} --continue "${dir}"`); return; }
       say('The slow network has no model for four sides: this one is made from the front picture only.'); views = null;
     }
