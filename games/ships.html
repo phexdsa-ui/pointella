@@ -123,7 +123,7 @@ async function show(id) {
   const S = SHIPS[id], mine = ++asked;
   state.wanted = id;
   setFleet(inTab(id, state.tab) ? state.tab : S.set); // the open tab when the ship is in it, else its own; its key lit at once
-  $('credit').textContent = S.code ? 'Built by code · drag to turn' : S.sogni || ['rim', 'flagship'].includes(S.set) ? 'Made with Sogni · drag to turn' : 'Made from Phex\'s pictures with Tripo · drag to turn';
+  $('credit').textContent = S.code ? 'Built by code · drag to turn' : S.sogni || ['rim', 'flagship'].includes(S.set) ? 'Made with Sogni · drag to turn' : `Made from Phex's pictures with ${S.rodin ? 'Rodin' : 'Tripo'} · drag to turn`;
   $('full').hidden = !S.full; const full = fullOf(id);
   for (const btn of $('fleet').children) lit(btn, btn.dataset.ship === id);
   toKey($('fleet').querySelector('.on'));

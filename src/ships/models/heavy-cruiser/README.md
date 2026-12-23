@@ -5,13 +5,16 @@ The heavy cruiser with scale armour and stacked turrets.
 | File | What |
 | --- | --- |
 | `source/picture.jpg` | Phex's picture (2026-12-21), made on the Tripo website |
-| `heavy-cruiser.glb` | textured model from that one picture, about 300 000 faces, 2K texture: drawn as it is |
-| `heavy-cruiser-low.glb` | smart low poly, about 10 000 quads, for the highlights |
+| `heavy-cruiser.glb` | the light copy: 300 000 faces, 2K colour, metal and relief |
+| `heavy-cruiser-low.glb` | about 20 000 faces, no texture, for the highlights |
+| `models-full/ships/heavy-cruiser.glb` | the full model: 700 000 faces, 4K |
 
-## Steps (Tripo connector, 2026-12-21)
+## Steps
 
-1. Model from the one picture: HD v3.5, geometry detailed, texture standard, face limit 300 000
-   (Tripo guessed the sides it could not see).
-2. Smart low poly, quads, 10 000 faces, no bake.
+1. Model from the one picture on Hyper3D Rodin's website, by Phex (2026-12-23): Gen-2.5 Max, 1 million faces,
+   material High, PBR temperature 7, export GLB 4K with PBR.
+2. `tools/model-kit/rodin-ship.mjs`: the three files, the lights painted into the colour.
 
-About 70 to 80 credits. No views: only one picture; Tripo's own guess of the rest is in the model.
+Known marks: the gun barrels are a little wobbly close up, some dots of the ring run together.
+The model before it was made with Tripo from the same picture (2026-12-21); it is in the git history, and
+its light copy still flies on Last Man Standing's map (`src/ships/game/heavy-cruiser.*`).
