@@ -2,9 +2,9 @@
 // (server/lms/main.js) and a copy of the game that follows it (sync.js).
 //
 //   const net = createNet({ url, onLobby, onStart, onSay, onLost });
-//   onLobby(matches, chill)   in no match: the open ones [{ id, size, mode, people, min }] (min: minutes played, null: filling;
+//   onLobby(matches, chill, galaxy, teams)   in no match: the open ones [{ id, size, mode, people, min }] (min: minutes played, null: filling;
 //                       mode: 'rift' for Rift Breach, else none);
-//                       chill: how many people are in the chill world
+//                       chill: how many people are in the chill world; galaxy: in the galaxy, teams: of each team there
 //   net.quick(name, size, mode)  net.make(name, size, mode)  net.join(name, { id } or { code })   mode: 'rift' for Rift Breach
 //   onStart(net)        in a match, or at another seat of it: net.g is the game, net.pid your seat
 //   onChat({ to, pid, name, text })   a chat line (your own too); to: 'match', from anyone in it, or 'team'
@@ -28,8 +28,9 @@
 //                       server's answer (false: the code is wrong there: the page takes the badge off);
 //                       net.tester(code) shows a new code ('' takes the badge off); net.testers: the seats wearing
 //                       the badge; net.report(text) a tester's bug report (false: not connected), onReported(n)
-//   net.galaxy(name)    into the chill galaxy (docs/lms/galaxy.md): the system you were last in, else your
-//                       arm's home; net.sys: the system you are in, net.gal: the galaxy (galaxy.js), null outside;
+//   net.galaxy(name, team)  into the chill galaxy (docs/lms/galaxy.md): the system you were last in, else your
+//                       arm's home; team: the faction chosen on the start screen (another one than before moves you to
+//                       its island), none: as the server has it; net.arm: the team it has for you, null: none yet; net.sys: the system you are in, net.gal: the galaxy (galaxy.js), null outside;
 //                       net.explore: jumps go anywhere for nothing; g.jump(pid, to) takes you to another system
 //   onWhere(here)       in the galaxy: [[system, people], ...] for every system with people in it
 //   net.found           in the galaxy: a Set of the systems your team has found (discovery)
@@ -152,7 +153,8 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     home(m) { onSay(m.why); },
     wing(m) { net.wingState = { mine: m.mine ?? null, list: m.list ?? [], applied: m.applied ?? [] }; onWing(net.wingState); },
     found(m) { if (!net.found || net.g?.P(net.pid)?.team !== m.team || net.found.has(m.sys)) return; net.found.add(m.sys); onFound(m); },
-    lobby(m) { match = null; hold(null); net.sys = null; net.gal = null; onLobby(m.matches, m.chill ?? 0, m.galaxy ?? null); },
+    lobby(m) { match = null; hold(null); net.sys = null; net.gal = null; onLobby(m.matches, m.chill ?? 0, m.galaxy ?? null, m.teams ?? null); },
+    arm(m) { net.arm = m.team; },
     room(m) { net.room = { code: m.code, host: m.host }; startsAt = m.left === null ? null : performance.now() + m.left * 1000; },
     tick(m) { rep?.take(m); },
     key(m) { asked = false; rep?.load(m.n, m.state); },
@@ -177,14 +179,14 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
       if (net.watched) { net.watched = null; onWatch(null); }   // a new connection watches nothing
       tries++;
       status('waiting');
-      if (!quiet || bye) onSay(bye ? 'The server restarts: one moment' : rep ? 'Connection lost, trying again' : "Can't reach the server, trying again");
+      if (!(typeof quiet === 'function' ? quiet() : quiet) || bye) onSay(bye ? 'The server restarts: one moment' : rep ? 'Connection lost, trying again' : "Can't reach the server, trying again");
       setTimeout(() => { if (!closed) { status('connecting'); open(); } }, bye ? BYE_MS : Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** Math.max(0, tries - 1)));
       bye = false;
     };
   }
 
   const net = {
-    g: null, pid: -1, mode: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, testers: new Set(), sys: null, gal: null, explore: false, found: null, opened: null, war: null, watched: null, tags: new Map(), wingState: null, hall: null, halls: null, looks: null, decos: new Map(), cmds: new Map(), ships: new Map(),
+    g: null, pid: -1, mode: null, arm: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, testers: new Set(), sys: null, gal: null, explore: false, found: null, opened: null, war: null, watched: null, tags: new Map(), wingState: null, hall: null, halls: null, looks: null, decos: new Map(), cmds: new Map(), ships: new Map(),
     get rep() { return rep; },
     ready: () => rep.n < rep.target,
     step: () => rep.step(),
@@ -197,7 +199,7 @@ export function createNet({ url, myShips = () => null, onLobby = () => {}, onSta
     left: () => (startsAt === null ? null : Math.max(0, (startsAt - performance.now()) / 1000)),
     quick(name, size, mode = null) { say({ t: 'quick', name, size, ...(mode === 'rift' && { mode }) }); },
     chill(name) { say({ t: 'chill', name }); },
-    galaxy(name) { say({ t: 'galaxy', name }); },
+    galaxy(name, team = null) { say({ t: 'galaxy', name, ...(team !== null && { team }) }); },
     watch(sys) { say({ t: 'watch', sys }); },
     unwatch() { if (net.watched) { net.watched = null; say({ t: 'unwatch' }); onWatch(null); } },
     stepWatch() { const w = net.watched; if (!w) return; let k = 0; while (k++ < 40 && w.rep.step()); },

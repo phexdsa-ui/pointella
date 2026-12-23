@@ -301,7 +301,7 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   const askers = new Set();    // phones whose match isn't here (yet): { id, token, wait, enter, look }
   const waiting = new Set();   // phones looking at the list
   const used = () => matches.reduce((k, m) => k + (m.g.over ? 0 : m.seatsUsed()), 0);   // a finished one costs nothing; the chill world what it grew to
-  const list = () => JSON.stringify({ t: 'lobby', chill: matches.find((m) => m.chill && m.sys === null)?.people() ?? 0, ...(gx && { galaxy: galaxyPeople() }), matches: matches.filter((m) => !m.code && !m.chill && m.open && m.people())
+  const list = () => JSON.stringify({ t: 'lobby', chill: matches.find((m) => m.chill && m.sys === null)?.people() ?? 0, ...(gx && { galaxy: galaxyPeople(), teams: galaxyTeams() }), matches: matches.filter((m) => !m.code && !m.chill && m.open && m.people())
     .map((m) => ({ id: m.id, size: m.size, ...(m.mode === 'rift' && { mode: 'rift' }), people: m.people(), min: m.g.phase === 'setup' ? null : Math.floor(m.g.T / 60) })) });
   function make(size, code = null, mode = null) {
     size = mode === 'rift' ? riftSizeOf(size) : mapFor(Number.isFinite(size) ? size : undefined).teamSize;
@@ -313,6 +313,8 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
   // ---------- the galaxy ----------
   const systems = () => matches.filter((m) => m.sys !== null && !m.done);
   const awake = (id) => systems().find((m) => m.sys === id) ?? null;
+  // the start screen's factions: how many people each team has in the galaxy now
+  const galaxyTeams = () => TEAMS.map((t) => systems().reduce((k, m) => k + [...m.seats.values()].filter((s) => s.send && m.g.P(s.pid).team === t.id).length, 0));
   const galaxyPeople = () => systems().reduce((k, m) => k + m.people(), 0);
   // system id's match: awake, else woken from its record; null: too many awake
   function wake(id) {
@@ -540,7 +542,8 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
         say({ t: 'reported', n: reports.length });
       }
       const say = (m) => send(JSON.stringify(m));
-      const look = () => { match = null; waiting.add(send); send(list()); };
+      // arm: the team this phone plays for in the galaxy, when it was there before
+      const look = () => { match = null; waiting.add(send); const p = gx?.people.get(token); if (p) say({ t: 'arm', team: p.team }); send(list()); };
       // into match m; null: no room for a new one
       function enter(m, name, team = null, carry = null) {
         if (!m) { say({ t: 'full' }); return false; }
@@ -566,10 +569,12 @@ export function createLobby({ seed = () => crypto.getRandomValues(new Uint32Arra
       const outside = {
         quick: (m) => enter(m.mode === 'rift' ? quick(riftSizeOf(m.size), 'rift') : quick(mapFor(Number.isFinite(m.size) ? m.size : undefined).teamSize), cleanName(m.name)),
         chill: (m) => enter(matches.find((x) => x.chill && x.sys === null) ?? make(CHILL_SIZE, null, 'chill'), cleanName(m.name)),
-        // the galaxy: where you were last, else your arm's home (Phex: "one arm per team")
+        // the galaxy: where you were last, else your arm's home (Phex: "one arm per team"). team: the faction chosen on
+        // the start screen; another one than before moves you to its island
         galaxy(m) {
           if (!gx) { say({ t: 'no', name: 'galaxy', why: 'this server has no galaxy' }); return; }
-          const p = gx.person(token);
+          const p = gx.person(token, m.team), told = gx.turn(token, m.team);
+          for (const t of told) tellWing(t);
           if (enter(wake(p.sys), cleanName(m.name), p.team, p.carry)) gx.seated(token);
         },
         make(m) { let code; do code = newCode(); while (byCode(code)); enter(make(m.size, code, m.mode === 'rift' ? 'rift' : null), cleanName(m.name)); },

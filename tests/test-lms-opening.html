@@ -50,7 +50,7 @@ const to = (op, id) => { for (let k = 0; k < 400 && op.isOn && op.beat !== id; k
 const shown = (el) => !!el && !el.hidden && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0;
 
 try {
-  section('offline Chill: Start plays the scene');
+  section('offline Chill: Play plays the scene');
   {
     const fr = await open('&setup&opening&gl=0'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms, $ = (id) => d.getElementById(id);
     await until(() => L.g && !$('start').hidden, 5000);
@@ -61,8 +61,9 @@ try {
     check('Start in Chill: the opening scene plays at once, no card (Start was the tap)', !!op?.isOn && !op.waiting && !shown(d.querySelector('.op-begin')));
     check('Start went full screen first', fr.fullAsks > 0, fr.fullAsks);
     const asked = []; const play0 = op.voice.play; op.voice.play = (who, text) => { asked.push([who, text]); return play0.call(op.voice, who, text); };
-    check('without the galaxy only the beats in your system', op && op.beats.join() === BEATS.filter((b) => b.where === 'system').map((b) => b.id).join(), op?.beats.join());
-    check('it starts with the arrival', op?.beat === 'arrival');
+    check('Chill is always the galaxy now: every beat, from the galaxy on', op && op.beats.join() === BEATS.map((b) => b.id).join() && op.beat === 'galaxy', op?.beats.join());
+    to(op, 'arrival'); asked.length = 0; d.querySelectorAll('.op-ln').forEach((e) => e.remove());
+    check('…on to the arrival', op?.beat === 'arrival');
     await until(() => d.querySelector('.op-ln'), 2000);
     const ln0 = d.querySelector('.op-ln');
     check('the captain talks first in the chat: a portrait of dots, the name in colour, the line', !!ln0 && ln0.dataset.who === 'captain' && ln0.querySelector('b').textContent === 'Marek' && ln0.querySelector('span').textContent.length > 10 && shown(ln0.querySelector('canvas')));
@@ -105,14 +106,14 @@ try {
     check('a new chill world does not play it again', !op.isOn);
 
     section('the guide\'s Replay');
-    L.openMenu(); L.showTab('guide');
-    check('Replay is in the guide in Chill', shown($('opReplay')));
+    L.openMenu(); L.showTab('how');
+    check('Replay is in How to play in Chill', shown($('opReplay')));
     await tap($('opReplay'));
-    check('Replay closes the menu and plays it again', !L.menuOpen && op.isOn && op.beat === 'arrival');
+    check('Replay closes the menu and plays it again', !L.menuOpen && op.isOn && op.beat === 'galaxy');
     await tap($('opSkip'));
     check('…and Skip ends it again', !op.isOn);
     L.newGame(3, true, 4, 'battle');
-    L.running = true; L.openMenu(); L.showTab('guide');
+    L.running = true; L.openMenu(); L.showTab('how');
     check('no Replay in a battle', !shown($('opReplay')));
     L.closeMenu();
     localStorage.removeItem(OPENING.key);
