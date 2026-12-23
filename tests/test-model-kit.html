@@ -12,7 +12,7 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks } from './test-touch.js';
-import { appId, askModel, askPictures, checkModel, explain, filtered, findModel, gather, HELP, isPicture, MODELS, PIPELINES, readArgs, readChoice, sharpHead, viewPage } from '../tools/model-kit/character.mjs';
+import { appId, askModel, askPictures, checkModel, explain, filtered, findModel, gather, HELP, isPicture, MODELS, PIPELINES, readArgs, readChoice, sharpHead, viewPage, askView, VIEWS } from '../tools/model-kit/character.mjs';
 import { cropHead, FITS, headIn, join, madeFrom, readGlb, readPng, writeGlb, writePng } from '../tools/model-kit/join.mjs';
 import { cross, dot, endsOf, frameOf, nozzleFloor, place, unit } from '../tools/model-kit/geometry.mjs';
 
@@ -75,12 +75,17 @@ try {
     { const src = await Promise.all(['character', 'sogni'].map(async (f) => (await fetch(`../tools/model-kit/${f}.mjs`)).text()));   // Sogni refuses an address with too many names a day
       check('both programs sign in at Sogni with the same name every run', appId('character') === 'pointella-character' && src.every((t) => /appId: appId\('[a-z-]+'\)/.test(t) && !/appId: `/.test(t))); }
     const b = readArgs(['an', 'old', 'captain']); check('words without quotes are one description', b.input === 'an old captain' && !isPicture(b.input));
-    { const names = [...new Set(HELP.match(/--[a-z-]+/g))], known = names.filter((n) => !/don't know/.test(readArgs([n, 'x']).error)); check('--help is read, and names only options there are', readArgs(['--help']).help && readArgs(['-h']).help && names.length === 9 && known.length === 9, names.join(' ')); }
+    { const names = [...new Set(HELP.match(/--[a-z-]+/g))], known = names.filter((n) => !/don't know/.test(readArgs([n, 'x']).error)); check('--help is read, and names only options there are', readArgs(['--help']).help && readArgs(['-h']).help && names.length === 10 && known.length === 10, names.join(' ')); }
     check('an unknown option and a missing value are said', /--hed/.test(readArgs(['--hed']).error) && /--change/.test(readArgs(['--change', '--head']).error));
     const pic = new Uint8Array(3), q = askPictures({ picture: pic, change: 'blue jacket.' }); check('a picture is the reference, in the A-pose, tall, one picture a job', q.contextImages[0] === pic && /A-pose/.test(q.positivePrompt) && q.height > q.width && q.numberOfMedia === 1);
     { const krea = askPictures({ words: 'a captain', model: 'krea' }).positivePrompt, usual = askPictures({ words: 'a captain' }).positivePrompt; check('each model gets the arms in the words it follows: krea hanging down, the others at 45 degrees', /hang down/.test(krea) && !/45 degrees/.test(krea) && /45 degrees/.test(usual) && !/hang down/.test(usual)); }
     check('the change is asked for once, with one full stop', q.positivePrompt.endsWith('Change only this: blue jacket.'), q.positivePrompt.slice(-50));
     check('the slow network has its own picture model', askPictures({ picture: pic, net: 'relaxed' }).modelId !== q.modelId);
+    { const v = readArgs(['me.jpg', '--views']), views = { left: new Uint8Array(1), back: new Uint8Array(2), right: new Uint8Array(3) }, m4 = askModel(pic, 'high', views), m1 = askModel(pic, 'high'), sides = Object.keys(VIEWS).map((side) => askView({ picture: pic, side }));
+      check('--views is read, not with --head or db-krea', v.views && !v.error && !!readArgs(['--views', '--head']).error && !!readArgs(['--views', '--model', 'db-krea']).error);
+      check('a model from four sides gives each to its own place, at the same quality', /multiview/.test(m4.modelId) && m4.startingImage === pic && m4.leftViewImage === views.left && m4.backViewImage === views.back && m4.rightViewImage === views.right && m4.meshTargetFaces === m1.meshTargetFaces && !('leftViewImage' in m1) && !/multiview/.test(m1.modelId));
+      check('left and right are the person\'s own: the left profile looks to the left edge', /left side of the body.*nose points to the left edge/.test(sides[0].positivePrompt) && /behind/.test(sides[1].positivePrompt) && /right side of the body.*nose points to the right edge/.test(sides[2].positivePrompt) && sides.every((q) => q.contextImages[0] === pic && q.height > q.width));
+      check('a run with four sides keeps the content filter on, in every pipeline', filtered({}, 'default', 'qwen', true).disableNSFWFilter === false && !('disableNSFWFilter' in filtered({}, 'default', 'qwen'))); }
     const w = askPictures({ words: 'an old captain' }); check('words need no picture', !w.contextImages && w.positivePrompt.startsWith('an old captain, one single person'));
     const h = askPictures({ picture: pic, head: true }); check('a head is a square close-up without the body\'s pose', h.width === h.height && !/A-pose/.test(h.positivePrompt));
     { const d = askModel(pic), h = askModel(pic, 'high'); check('pipeline default: the settings of our ships', d.meshTargetFaces === 300000 && d.textureSize === 2048 && d.normalMapSize === 1024 && readArgs(['a.png']).pipeline === 'default');

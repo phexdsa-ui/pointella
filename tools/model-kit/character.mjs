@@ -14,7 +14,7 @@ const WAIT = { fast: { again: 2, limit: 10 }, relaxed: { again: 4, limit: 25 } }
  *  ones a day (4061). Only one program at a time per name: a second one beside it gets its own with SOGNI_APP_ID. */
 export const appId = (tool) => globalThis.process?.env?.SOGNI_APP_ID || `pointella-${tool}`;
 /** Sogni's picture models that fit, the first is the usual one: only ones that both networks have and that need no paid
- *  Spark. `slow`: its own id on the slow network. The 3D step has no choice: Sogni makes models from one picture with Pixal3D only. */
+ *  Spark. `slow`: its own id on the slow network. The 3D step has no choice: Sogni makes models with Pixal3D only, from one picture or from four sides (`--views`). */
 export const MODELS = {
   picture: [
     { name: 'qwen', id: 'qwen_image_edit_2511_fp8_lightning', slow: 'qwen_image_edit_2511_lightning_8bit', steps: 4, guidance: 1, about: 'Qwen Image Edit Lightning, quick (the usual one)' },
@@ -67,6 +67,7 @@ Options:
 ${pipelines().map((l) => `                            ${l}`).join('\n')}
   --model <name>          which model makes the pictures
   --models                list those models and stop
+  --views                 makes the left, back and right side too, and the model from all four
   --head                  only the head: a better face for close-ups
   --as-is                 the picture is ready (A-pose, plain ground): straight to 3D
   --slow                  straight to Sogni's slow network, when the day's fast share is used up
@@ -80,13 +81,15 @@ It uses your Sogni subscription only, never Spark.
 
 /** What was typed, sorted out. `error` says what is wrong with it. */
 export function readArgs(argv) {
-  const o = { input: '', change: '', out: '', head: false, asIs: false, slow: false, model: '', pipeline: 'default', models: false, help: false, error: '' }, words = [];
+  const o = { input: '', change: '', out: '', head: false, asIs: false, slow: false, model: '', pipeline: 'default', views: false, models: false, help: false, error: '' }, words = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--head') o.head = true; else if (a === '--as-is') o.asIs = true; else if (a === '--slow') o.slow = true; else if (a === '--models') o.models = true; else if (a === '--help' || a === '-h') o.help = true;
+    if (a === '--head') o.head = true; else if (a === '--views') o.views = true; else if (a === '--as-is') o.asIs = true; else if (a === '--slow') o.slow = true; else if (a === '--models') o.models = true; else if (a === '--help' || a === '-h') o.help = true;
     else if (a === '--change' || a === '--out' || a === '--model' || a === '--pipeline') { if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) o.error = `${a} needs something after it`; else o[a.slice(2)] = argv[++i]; }
     else if (a.startsWith('--')) o.error = `I don't know ${a}`; else words.push(a);
   }
+  if (o.views && o.head) o.error ||= '--views is for a whole body, not for --head';
+  if (o.views && o.model.toLowerCase() === 'db-krea') o.error ||= '--views does not go with db-krea';
   o.input = words.join(' ').trim(); return o;
 }
 export const isPicture = (s) => /\.(png|jpe?g|webp)$/i.test(s);
@@ -99,13 +102,22 @@ export function askPictures({ picture, words = '', change = '', head = false, bu
   if (!picture) return { ...common, positivePrompt: `${words.trim().replace(/\.$/, '')}, one single person, ${pose}${LOOK.test(`${words} ${change}`) ? '' : PHOTO}${but}` };
   return { ...common, contextImages: [picture], positivePrompt: `The same person as in picture 1, with exactly the same face, hair, build, clothes, gear and colours and in the same style as picture 1, ${pose}${but}` };
 }
-/** The question to Sogni for the model, with the settings of a pipeline. */
-export const askModel = (picture, pipeline = 'default') => ({ modelId: 'pixal3d_int8_i23d', startingImage: picture, positivePrompt: '', numberOfMedia: 1, ...PIPELINES[pipeline].model });
+/** The other three sides, by the name Pixal3D gives them: the person's own left and right, not the viewer's. */
+export const VIEWS = { left: 'turned a quarter so that the camera sees exactly the left side of the body: a pure profile, the nose points to the left edge of the picture, only the left ear and the left arm are in front',
+  back: 'seen exactly from behind: the back of the head with all of the hair, the back, the heels; the face is not visible',
+  right: 'turned a quarter so that the camera sees exactly the right side of the body: a pure profile, the nose points to the right edge of the picture, only the right ear and the right arm are in front' };
+/** The question to Sogni for one of these sides of the picked picture. */
+export function askView({ picture, side, change = '', net = 'fast', model = '' }) {
+  const { contextImages, positivePrompt, ...rest } = askPictures({ picture, net, model });
+  return { ...rest, contextImages, positivePrompt: `The same person as in picture 1, ${VIEWS[side]}. Exactly the same face, hair, build, clothes, gear and colours. The same standing pose as in picture 1, the arms and legs are not moved. The camera is at the same height and the same distance: the person is exactly as tall in the picture as in picture 1, the whole body from the hair to the soles. ${GROUND}${change ? ` Change only this: ${change.trim().replace(/\.$/, '')}.` : ''}` };
+}
+/** The question to Sogni for the model, with the settings of a pipeline. With `views` { left, back, right } it is made from all four sides. */
+export const askModel = (picture, pipeline = 'default', views = null) => ({ modelId: views ? 'pixal3d_multiview_int8_i23d' : 'pixal3d_int8_i23d', startingImage: picture, ...(views && { leftViewImage: views.left, backViewImage: views.back, rightViewImage: views.right }), positivePrompt: '', numberOfMedia: 1, ...PIPELINES[pipeline].model });
 
 /** Does this run set a sharp head on the body? Not on a body made with db-krea. */
 export const sharpHead = (pipeline, model) => !!PIPELINES[pipeline].head && model !== 'db-krea';
-/** A run with a sharp head keeps Sogni's content filter on for all its jobs: a likeness this close is not for unfiltered pictures. */
-export const filtered = (question, pipeline, model) => (sharpHead(pipeline, model) ? { ...question, disableNSFWFilter: false } : question);
+/** A run with a sharp head or with four views keeps Sogni's content filter on for all its jobs: a likeness this close is not for unfiltered pictures. */
+export const filtered = (question, pipeline, model, views = false) => (views || sharpHead(pipeline, model) ? { ...question, disableNSFWFilter: false } : question);
 
 /** The answer to "which one?": { pick }, { again, change }, { models }, { stop }, or {} when it says nothing. */
 export function readChoice(text, count) {
@@ -190,6 +202,7 @@ async function main() {
   if (!fromPicture && fs.existsSync(o.input)) stop('The picture has to be a .png, .jpg or .webp file.');
   if (o.asIs && !fromPicture) stop('--as-is needs a picture.');
   const list = fromPicture ? MODELS.picture : MODELS.words; const picks = PIPELINES[o.pipeline].picture; let model = findModel(list, o.model || picks[fromPicture ? 'picture' : 'words']);
+  if (o.views && model?.name === 'db-krea') stop('--views does not go with db-krea.');
   if (!model) stop(`There is no picture model "${o.model}" for this. These fit:\n${listed(list)}`);
   const source = fromPicture ? fs.readFileSync(o.input) : null;
   const name = (fromPicture ? path.parse(o.input).name : o.input).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'character';
@@ -209,7 +222,7 @@ async function main() {
   say(`Pipeline ${o.pipeline}: ${PIPELINES[o.pipeline].about}`);
   let net = o.slow ? 'relaxed' : 'fast', client = null;
   const leave = () => { try { client?.dispose(); } catch { /* it was gone already */ } client = null; };
-  const once = async (label, question, want) => {
+  const once = async (label, question, want, quick) => {
     client ??= await SogniClient.createInstance({ appId: appId('character'), network: net, apiKey: key, logLevel: 'error' });
     const c = client, dropped = new Promise((_, no) => c.apiClient.on('disconnected', (d) => d?.code >= 4000 && no(Object.assign(new Error(d.reason), { code: d.code })))); dropped.catch(() => {}); // a refused key, one connection too many; the library mends other drops itself
     await Promise.race([c.projects.waitForModels(30000), dropped]);
@@ -228,24 +241,24 @@ async function main() {
       return { done: run(), cancel: () => { gone = true; project?.cancel().catch(() => {}); } };
     };
     try {
-      const w = WAIT[net], files = await gather({ start, want, again: (want > 1 ? w.again : MODEL_AGAIN) * 6e4, extra: want > 1 ? 2 : 1, grace: GRACE * 6e4, limit: w.limit * 6e4, got: (n) => { here = n; } });
+      const w = WAIT[net], files = await gather({ start, want, again: (quick ? w.again : MODEL_AGAIN) * 6e4, extra: quick ? 2 : 1, grace: GRACE * 6e4, limit: w.limit * 6e4, got: (n) => { here = n; } });
       good = true; return files;
     } finally { clearInterval(tick); if (tty) process.stdout.write('\r\x1b[K'); say(`${label}: ${good ? 'done' : 'failed'} after ${secs()} s`); }
   };
-  const make = async (label, question, want = 1) => {
-    try { return await once(label, question, want); } catch (e) {
+  const make = async (label, question, want = 1, quick = want > 1) => {
+    try { return await once(label, question, want, quick); } catch (e) {
       const why = explain(e); leave(); if (net === 'relaxed' || !why.slow) stop(`That did not work: ${why.text}`);
       say(`The fast network did not do it: ${why.text}\nTrying the slow one, still on the subscription. Each step can take 5 to 10 minutes there, longer when there is a queue.`); net = 'relaxed';
-      try { return await once(label, question, want); } catch (e2) { stop(`That did not work either: ${explain(e2).text}`); }
+      try { return await once(label, question, want, quick); } catch (e2) { stop(`That did not work either: ${explain(e2).text}`); }
     }
   };
 
   let chosen = o.asIs ? source : null, change = o.change;
   // two pictures, a question, and again until one is taken: its bytes, or null for stop, 'skip' for no head
   const choose = async ({ picture, bust = false, tag = 'picture' }) => {
-    let but = bust ? '' : change, m = bust ? findModel(MODELS.picture, picks.picture) : model; const from = bust ? MODELS.picture.filter((x) => sharpHead(o.pipeline, x.name)) : list;
+    let but = bust ? '' : change, m = bust ? findModel(MODELS.picture, picks.picture) : model; const from = bust ? MODELS.picture.filter((x) => sharpHead(o.pipeline, x.name)) : o.views ? list.filter((x) => x.name !== 'db-krea') : list;
     for (let round = 1; ; round++) {
-      const pics = await make(`Making two pictures${bust ? ' of the head' : ''} (${m.name})`, (n) => filtered(askPictures({ picture, words: o.input, change: but, head: o.head, bust, net: n, model: m.name }), o.pipeline, m.name), 2);
+      const pics = await make(`Making two pictures${bust ? ' of the head' : ''} (${m.name})`, (n) => filtered(askPictures({ picture, words: o.input, change: but, head: o.head, bust, net: n, model: m.name }), o.pipeline, m.name, o.views), 2);
       const files = pics.map((b, i) => { const f = path.join(dir, `${tag}-${round}-${i + 1}.png`); fs.writeFileSync(f, b); return f; });
       files.forEach((f, i) => { say(`  ${i + 1}: ${f}`); show(f); });
       if (pics.length < 2) say('  The second one is late and was left out: r makes new ones.');
@@ -265,6 +278,20 @@ async function main() {
       }
     }
   };
+  // the other three sides of the picked picture, looked at together: { left, back, right }, or null for stop, 'skip' for the one picture only
+  const sides = async (picture) => {
+    let m = findModel(MODELS.picture, fromPicture ? model.name : picks.picture), todo = Object.keys(VIEWS), but = ''; const have = {}, file = {}, from = MODELS.picture.filter((x) => x.name !== 'db-krea');
+    for (let round = 1; ; round++) {
+      for (const side of todo) { [have[side]] = await make(`Making the ${side} side (${m.name})`, (n) => filtered(askView({ picture, side, change: but, net: n, model: m.name }), o.pipeline, m.name, true), 1, true); file[side] = path.join(dir, `view-${side}-${round}.png`); fs.writeFileSync(file[side], have[side]); say(`  ${side}: ${file[side]}`); show(file[side]); }
+      leave(); todo = [];
+      while (!todo.length) {
+        const a = (await ask('Do they fit together: same hair, clothes, pose and size? Enter = yes, left, back or right = that one again (add what to change), m = another picture model, s = only the front picture, q = stop: ')).trim(), [, side, rest] = a.match(/^(left|back|right)\b[\s:,]*(.*)$/i) ?? [];
+        if (!a || /^(y|yes)$/i.test(a)) return have; if (/^(s|skip)$/i.test(a)) return 'skip'; if (/^(q|quit|stop)$/i.test(a)) { say(`The pictures stay in ${dir}`); return null; }
+        if (side) { todo = [side.toLowerCase()]; but = rest; }
+        else if (/^(m|model)$/i.test(a)) { const n = findModel(from, await ask(`${listed(from)}\nWhich one? (Enter keeps ${m.name}) `) || m.name); if (n) { m = n; say(`Now ${m.name}: type left, back or right.`); } else say('That is not in the list.'); }
+      }
+    }
+  };
   try {
     chosen ??= await choose({ picture: source }); if (!chosen) return;
     let face = null, kit = null;
@@ -278,8 +305,10 @@ async function main() {
         face = await choose({ picture: Buffer.from(near), bust: true, tag: 'head' }); if (!face) return; if (face === 'skip') face = null;
       }
     }
+    let views = null; if (o.views) { say('Now the other three sides, from the picture you chose.'); views = await sides(chosen); if (!views) return; if (views === 'skip') views = null; }
     const model3d = async (label, picture, file) => {
-      const [glb] = await make(`${label} (1 to 10 minutes)`, () => filtered(askModel(picture, o.pipeline), o.pipeline, model.name)); fs.writeFileSync(file, glb);
+      const from = (v) => make(`${label}${v ? ' from four sides' : ''} (1 to 10 minutes)`, () => filtered(askModel(picture, o.pipeline, v), o.pipeline, model.name, o.views));
+      const [glb] = await from(views).catch((e) => { if (!views) throw e; say(`${e.message}\nTrying it from the front picture only.`); return from(null); }); fs.writeFileSync(file, glb);
       const c = checkModel(glb); if (!c.ok) stop(`Sogni sent a model that is broken: ${c.why}.`); return glb;
     };
     const file = path.join(dir, `${name}${o.head ? '-head' : ''}.glb`), page = path.join(dir, 'look.html');
