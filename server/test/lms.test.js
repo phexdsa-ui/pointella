@@ -484,3 +484,24 @@ test('over a real WebSocket, with the page and /health beside it', async () => {
     ws.close();
   } finally { await s.close(); }
 });
+
+test('the ships you picked: others hear them, only fleets of your own team, gone with your seat', async () => {
+  const { TEAM_FLEETS } = await import('../../games/lms/fleets.js');
+  const lobby = createLobby({ seed: () => 5 }), ann = phone(lobby), bob = phone(lobby, { name: 'Bob' });
+  run(lobby, 0.3);
+  const team = ann.g.P(ann.pid).team, heard = () => bob.got.findLast((m) => m.t === 'seat' && m.pid === ann.pid);
+  ann.say({ t: 'ships', fleet: TEAM_FLEETS[team][1] }); run(lobby, 0.2);
+  assert.equal(heard().ships, TEAM_FLEETS[team][1]);
+  for (const fleet of [TEAM_FLEETS[(team + 1) % 4][0], 'nope', null, ['orb']]) ann.say({ t: 'ships', fleet });
+  run(lobby, 0.2);
+  assert.equal(heard().ships, TEAM_FLEETS[team][1], 'a wrong one changes nothing');
+  const cat = phone(lobby, { name: 'Cat' }); run(lobby, 0.2);
+  assert.deepEqual(new Map(cat.last('start').ships).get(ann.pid), TEAM_FLEETS[team][1], 'who comes later hears it too');
+  const to = [0, 1, 2, 3].find((t) => t !== team && bob.g.P(bob.pid).team !== t && cat.g.P(cat.pid).team !== t), was = ann.pid;
+  ann.say({ t: 'team', team: to }); run(lobby, 0.2);
+  assert.equal(bob.got.findLast((m) => m.t === 'seat' && m.pid === was).ships, undefined);
+  ann.say({ t: 'ships', fleet: TEAM_FLEETS[to][2] }); run(lobby, 0.2);
+  assert.equal(heard().ships, TEAM_FLEETS[to][2], 'in the new team, one of its three');
+  ann.say({ t: 'leave' }); run(lobby, 0.2);
+  assert.equal(heard().ships, undefined);
+});
