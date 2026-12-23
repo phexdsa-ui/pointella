@@ -670,6 +670,7 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #hangar .hg-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 @media (max-aspect-ratio: 1/1) { #hangar.cmd .hg-view { flex-basis: 55%; } #hangar.cmd .hg-side { flex-basis: 45%; min-height: 0; } }
 #hangar.cmd .hg-why:empty { display: none; }
+@media (max-aspect-ratio: 1/1) and (max-height: 640px) { #hangar.cmd .hg-view { flex-basis: 47%; } #hangar.cmd .hg-side { flex-basis: 53%; } } /* room for the words about a piece */
 #hangar .hg-load { position: absolute; left: 0; right: 0; top: 42%; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 16px; pointer-events: none; text-align: center; color: var(--ink-muted); font: 500 14px/1.3 var(--font-text); }
 #hangar .hg-load.bad { color: var(--mood-coral); } #hangar .hg-load.bad .hg-steps { display: none; }
 #hangar .hg-steps { display: flex; gap: 7px; }
@@ -681,7 +682,31 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #hangar .hg-slots .worn::after { content: ''; position: absolute; top: 6px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--mood-amber); }
 #hangar .hg-gear { grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); } /* the longest name whole in every font */
 #hangar .hg-gear .pt-key { flex-direction: column; gap: 4px; height: 54px; min-width: 0; padding: 0 3px 3px; font-size: 12px; white-space: nowrap; }
-#hangar .hg-gear .pt-key i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+#hangar .hg-gear .pt-key > i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+#hangar .hg-gear .pt-key { position: relative; }
+#hangar .hg-gear .no > :not(.cnt) { opacity: .45; } /* not yours yet: a tap tries it on */
+#hangar .hg-gear .trying { box-shadow: 0 0 0 2px var(--mood-amber) inset; } #hangar .hg-gear .trying > :not(.cnt) { opacity: 1; }
+#hangar .hg-gear .cnt { position: absolute; right: 7px; top: 5px; display: inline-flex; align-items: center; gap: 1px; font: 400 10px/1 var(--font-display); color: var(--r, var(--ink-muted)); }
+#hangar .hg-gear .cnt .ti { width: 11px; height: 11px; }
+/* someone's commander, large (commander-card.js) */
+#cmdCard { position: fixed; inset: 0; z-index: 41; box-sizing: border-box; padding: var(--in-t) var(--in-r) var(--in-b) var(--in-l); background: radial-gradient(circle at 50% 45%, #0e1734, #05070f 80%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+#cmdCard[hidden], #cmdCard [hidden] { display: none !important; }
+#cmdCard .cc-top { flex: none; max-width: 100%; box-sizing: border-box; padding: 12px 16px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#cmdCard .cc-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 20px/1.1 var(--font-display); }
+#cmdCard .cc-who { font: 500 14px/1.2 var(--font-text); color: var(--ink-muted); }
+#cmdCard .cc-stage { position: relative; flex: 1; min-height: 0; width: 100%; }
+#cmdCard .cc-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#cmdCard .cc-load { position: absolute; left: 0; right: 0; top: 45%; display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; color: var(--ink-muted); font: 500 14px/1.3 var(--font-text); }
+#cmdCard .cc-load.bad { color: var(--mood-coral); } #cmdCard .cc-load.bad .cc-steps { display: none; }
+#cmdCard .cc-steps { display: flex; gap: 7px; } #cmdCard .cc-steps i { width: 9px; height: 9px; border-radius: 50%; background: var(--night-600); }
+#cmdCard .cc-steps i.on { background: var(--dot); box-shadow: var(--glow-dot); }
+#cmdCard .cc-gear { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; padding: 0 76px; min-height: 22px; color: var(--ink); font: 500 13px/1.2 var(--font-text); }
+#cmdCard .cc-gear > span { display: inline-flex; align-items: center; gap: 5px; }
+#cmdCard .cc-gear canvas { width: 20px; height: 20px; flex: none; }
+#cmdCard .cc-close { flex: none; align-self: flex-start; margin: 0 0 14px 14px; }
+@media (max-height: 480px) { #cmdCard .cc-close { position: absolute; left: calc(var(--in-l) + 14px); bottom: calc(var(--in-b) + 14px); margin: 0; } #cmdCard .cc-gear { padding-bottom: 14px; } }
+#wings .wg-cmd { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 2px solid var(--c); background: var(--night-800); overflow: hidden; cursor: pointer; }
+#wings .wg-cmd img { display: block; width: 100%; height: 100%; }
 @media (max-height: 700px) { /* a phone on its side, or a small one: the names in one row that scrolls */
   #hangar .hg-names { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -10px; padding: 0 10px 4px; }
   #hangar .hg-side { gap: 6px; }
