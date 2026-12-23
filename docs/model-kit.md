@@ -79,7 +79,10 @@ picture itself is laid onto the front of the model's face. `join.mjs` does that 
 3. **Find the photo's eyes, nose and mouth in that picture** (`match`). Both are sharp, so this is sure: the same face came
    out at .01 to .43 unlike, another one at .71 and more. Over `FITS` (.6) nothing is laid on, the body keeps its own face.
 4. **Give the front of the head a picture of its own** (`join`): the photo in the middle, the body's own colours towards the
-   sides, below the chin wherever the two have other colours, and on everything behind. No triangle is cut or moved.
+   sides, below the chin wherever clothes start (bare skin on both goes on), and on everything behind. No triangle is cut or moved.
+5. **Carry its colours round the head** (`recolour`): Sogni can paint hair in the colour of skin, which showed as a pink rim
+   and a pink back on Phex's character. Every spot down to the shoulders changes as the photo changed the spots like it: near
+   it, as far back, of the same colour. The body's own strands and shadows stay, so the back is plainer than the front.
 
 By hand, also with files from earlier runs and without Sogni: `node tools/model-kit/join.mjs body.glb head.png out.glb`. It
 takes the `picture-….png` beside the body whose outline fits (or a fourth name) and writes `out.html` to look at.
@@ -89,7 +92,7 @@ head off and reattaching isn't working well", and of the skin and eyes "definite
 quality". A bare neck showed the cut, long hair left pieces, and Sogni's 3D step itself turns the skin red and the eyes
 blurry, on the head model too. The photo keeps both, and it needs one 3D job less.
 
-Tried on three models (captain, woman, man with a visor). Weak spots: from the side the hair is still the body's own; the
+Tried on three models (captain, woman, man with a visor). Weak spots: from the side and behind the hair has the right colour but no strands from the photo; hair below the shoulders keeps its colour; the
 shape under the photo stays soft; under a visor's edge old colours can stay. All pictures must be `.png`.
 
 At first the photo was placed by comparing it with the model's own blurred face from straight ahead. Those three came out
