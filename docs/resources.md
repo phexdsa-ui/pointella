@@ -55,6 +55,22 @@ all models and music with their hashes, for the site and for `/lms/`), and
 a new kind of big file with `keepFetch(url)` instead of `fetch(url)`. In the
 apps, on a local copy and when anything is missing it is a plain fetch.
 
+### Left in the repo
+
+GitHub allows a site 1 GB. With the released game's copy in `/lms/` ours was at 1,001 MB on 2026-12-23, with four more ship fleets of 60 to
+90 MB on their way. So the Pages workflow takes some models out of what it publishes (`tests/off-site.mjs`, 704 MB after it), and pages on the
+site load them from the repo's main branch (`REPO` in `src/res/keep.js`), kept in the browser under their hash like the rest:
+
+- the light copies of the ships `offSite()` in `src/ships/ships.js` names: Thorn, Dusk, Orb, Aexes and by itself every fleet added later. The older
+  fleets (Gravity, Terran, alien, dice, Rim) stay on the site: the game's opening flies some of them;
+- everything in `models-full/`: full-quality models ([ships.md](ships.md), "Light copies and full models").
+
+The released game in `/lms/` loads the light ships of its map (`src/*/game/`) and four big models, the ships of its opening. The other
+models of ships, buildings and monsters are left out of that copy, so a viewer page opened under `/lms/` shows nothing; the ones on the site itself do.
+
+A new fleet has nothing to do for it. The files lie in the repo as before, so tests, a local copy and the apps read them from disk. The
+workflow prints the site's size and warns from 900 MB. *Choices made while building.*
+
 ## Adding files
 
 - A new model or track for an app: add it to that app's `copyWeb` list. When it

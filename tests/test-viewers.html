@@ -112,6 +112,11 @@ try {
     await tap(d().querySelector('#sets [data-set="flagship"]')); await wait(300);
     check('tap Flags: the same ship stays, its key lit there too', on('flagship') && W().__ships.ship === 'dusk-guard' && !key().hidden && key().classList.contains('on'), W().__ships.ship);
   }
+  { // a ship with a full model has one key more
+    await tap(d().querySelector('#sets [data-set="dusk"]')); if (W().__ships.ship !== 'dusk-guard') await tap(d().querySelector('#fleet [data-ship="dusk-guard"]'));
+    check('a ship with a full model shows its key', await until(() => W().__ships.ship === 'dusk-guard' && !d().getElementById('full').hidden, 90000));
+    await sizes('ships with the Full 4K key', tabInView);
+  }
   { // two quick taps: the last one wins, and only one ship is in the scene
     const [a, b] = ['terran', 'alien'].map((x) => d().querySelector(`#sets [data-set="${x}"]`));
     a.click(); b.click();

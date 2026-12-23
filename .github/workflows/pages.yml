@@ -72,6 +72,11 @@ jobs:
       - name: List the big files
         run: node tests/res-list.mjs . lms
 
+      # The site may hold 1 GB: the newer fleets' models stay in the repo, and the pages load them
+      # from there (docs/resources.md). After the list, which names them too.
+      - name: Leave the newer ships' models in the repo
+        run: node tests/off-site.mjs . lms
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
