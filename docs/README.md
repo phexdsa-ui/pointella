@@ -30,6 +30,7 @@ request keeps these true and extends them: what to update is listed in
 | [brawl.md](brawl.md) | Brawl, the 3D fighting game with taps and swipes: the steps to it, the controls, how one move goes into the next. Built: the feel test. |
 | [mini-games.md](mini-games.md) | The floater's mini-games: shape of a game, controls Phex ruled out. |
 | [lms/rules.md](lms/rules.md) | Last Man Standing: Phex's rules and the choices made to fill the gaps. |
+| [lms/start-screen.md](lms/start-screen.md) | Last Man Standing: the start screen: Chill first, Battle and Breach as tabs, the twelve factions, the Offline switch, how to play for each game. |
 | [lms/star-system.md](lms/star-system.md) | Last Man Standing: the chill world's star system (sun, orbits, turning belt) and Phex's roadmap to a galaxy. |
 | [lms/economy.md](lms/economy.md) | Last Man Standing: the chill world's economy: resources, player and team banks, energy teleport, build sites, convoys, structures, command and logistics, pirates. |
 | [lms/levels.md](lms/levels.md) | Last Man Standing: structure levels 1 to 3, the ⬆ Upgrade key, what each level costs and adds. Built. |

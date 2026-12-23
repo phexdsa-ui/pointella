@@ -10,7 +10,8 @@
 //   const gx = createGalaxy({ seed })
 //   gx.gal                     the galaxy (games/lms/galaxy.js)
 //   gx.explore                 the exploration phase: jumps go anywhere for nothing (Phex: "for now")
-//   gx.person(token)           { team, sys, carry }: where this person is, a new one at their arm's home
+//   gx.person(token, want)     { team, sys, carry }: where this person is, a new one at their arm's home (want: the team they chose)
+//   gx.turn(token, team)       another team (the start screen's factions): to its island's home; the people whose Wing it changed
 //   gx.sleep(m)                a system's match is done: keep its record, and its people's banks
 //   gx.out(token, p, T, g)     someone left a system (its clock T, its game g): their bank and mercs go with them
 //   gx.copy(matches)           everything, for a phone to keep (sealed by the lobby)
@@ -65,6 +66,7 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
   const wings = createWings({ now, seen: (token) => gx.cmdOf(token) });
   const commanders = new Map();   // token -> { who, gear, scheme, glow, show } (commander.js cleanSent)
   const looks = new Map();     // token -> the looks out of their treasures (treasure.js, wings.md step 4b)
+  const isTeam = (t) => TEAMS.some((x) => x.id === t);
   const HIT_MS = 10000;   // lost health in the last 10 s: under attack (choice)
   const gx = {
     gal, seed, records, people, explore, found, wings, looks, commanders, now,
@@ -109,15 +111,24 @@ export function createGalaxy({ seed = 1, explore = true, now = () => Date.now() 
     warOf: () => ({ war: war.map((v) => Math.floor(v)), prizes: [...prizes] }),
     shut: (team, from, to) => (explore ? [] : [...border(gal, team, to), ...crossing(gal, from, to).filter((w) => !opened[team]?.has(w))]),
     get at() { return at; },
-    // a newcomer joins the team with the fewest people in the galaxy (choice) and starts at its home
-    person(token) {
+    // a newcomer joins the team they chose on the start screen, else the one with the fewest people in the galaxy (choice), and starts at its home
+    person(token, want = null) {
       let p = people.get(token);
       if (!p) {
-        const n = TEAMS.map((t) => [...people.values()].filter((q) => q.team === t.id).length), team = n.indexOf(Math.min(...n));
+        const n = TEAMS.map((t) => [...people.values()].filter((q) => q.team === t.id).length), team = isTeam(want) ? want : n.indexOf(Math.min(...n));
         people.set(token, (p = { team, sys: gal.homes[team], carry: null }));
         at = Date.now();
       }
       return p;
+    },
+    // another faction (docs/lms/start-screen.md): your bank, treasures and mercs come along, your buildings stay with the
+    // old team and you leave its Wing, which is that team's (choices)
+    turn(token, team) {
+      const p = people.get(token);
+      if (!p || !isTeam(team) || p.team === team) return [];
+      const left = wings.act(token, p.team, '', { do: 'leave' });
+      p.team = team; p.sys = gal.homes[team]; at = Date.now();
+      return left.ok ? left.touched : [];
     },
     moved(token, sys, carry) { const p = people.get(token); if (p) { p.sys = sys; p.carry = carry; at = Date.now(); } },
     seated(token) { const p = people.get(token); if (p) p.carry = null; },

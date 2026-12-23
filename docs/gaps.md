@@ -7,6 +7,9 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- Last Man Standing's start screen ([lms/start-screen.md](lms/start-screen.md)): not yet tried on a phone.
+  Confirm the choices marked there: a faction decides your colour and island, what a move takes along,
+  each game keeps its own side, chance picks the first one, the line about each faction.
 - Music ([music.md](music.md)): not yet heard on a phone (how loud it is against the voices, the round
   of each loop); Battle has no loop of its own; confirm the choices marked there.
 - Ivan's new model ([characters.md](characters.md), "Models made with Rodin"): not tried on a phone. His frown and
@@ -61,7 +64,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   [lms/rules.md](lms/rules.md), above all what each flagship does and the
   clock scaling.
 - Last Man Standing Rift Breach ([lms/rift-breach.md](lms/rift-breach.md)): playable
-  offline (`?mode=rift`, the Breach chip) and online (`?rift=10`, the Online tab's Breach;
+  offline (`?mode=rift`, Breach's tab) and online (`?rift=10`, the same tab;
   not tried on the real server or a phone yet). Bot matches end on the clock, never at an HQ, and
   Rose won 6 of 8 bot matches in one run (a long bot run on Phex's PC to tune). Waiting on Phex:
   the cut off penalty, the numbers, the HQ shield rule. On the phone only its frame rate was

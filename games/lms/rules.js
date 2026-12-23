@@ -87,7 +87,7 @@ export const BONUS_KINDS = Object.freeze({
 
 // Server and page must play by the same rules: raise it whenever a change here
 // makes a game run differently.
-export const RULES_VERSION = 33;
+export const RULES_VERSION = 34;
 
 // Space monsters (Phex: "space monsters with dangerous looking animations. those guard
 // treasures which give extra points. ships lost in those battles are restored full at
@@ -820,7 +820,9 @@ export function createGame(opts = {}) {
     const f = F(fid);
     if (!f || f.owner !== pid) return no('no fleet');
     if (!FLAGS[flag]) return no('no such flagship');
-    if (g.phase !== 'setup') return no('only in the setup');
+    // chill has no setup before a match (docs/lms/start-screen.md): there a flagship changes at home, like a type
+    if (g.phase !== 'setup' && !chill) return no('only in the setup');
+    if (f.state !== 'home' || f.battle) return no('only at home');
     f.flag = flag;
     return yes();
   };
