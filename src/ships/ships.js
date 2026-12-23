@@ -16,6 +16,8 @@
 //   front   what its front looks like, for the ships test: 'narrow' (default, a pointed nose), 'wide'
 //           (a jaw or prongs ahead of a thin tail) or 'round' (about as wide at both ends: a mothership,
 //           the dice destroyer with its D8 nose and D12 engine)
+import { repoRoot } from '../res/keep.js';
+
 export const SHIPS = {
   frigate: { title: 'Frigate', set: 'gravity', weapon: 'darts', model: 'frigate.glb', lines: 'frigate-low.glb', angle: 0.7, minLen: 1.2 },
   destroyer: { title: 'Destroyer (Lances)', set: 'gravity', weapon: 'lance', model: 'destroyer.glb', lines: 'destroyer-low.glb', angle: 0.7, minLen: 1.2 },
@@ -77,14 +79,16 @@ export const SHIPS = {
   'dusk-burst': { title: 'Dusk Burster', set: 'flagship', look: 'dusk', flag: 'burst', weapon: 'darts', model: 'dusk-burst.glb', full: 16, lines: 'dusk-burst-low.glb', angle: 1, minLen: 1.7, turn: 0 },
 };
 
-// The full models are not part of the published site (it is near GitHub's size limit): there they come straight from
-// the repo. A local copy has them on disk.
-export const fullRoot = (base, host = globalThis.location?.hostname ?? '') => (host.endsWith('.github.io') ? 'https://raw.githubusercontent.com/phexdsa-ui/pointella/main/' : base);
+// Which ships' models are part of the published site: these fleets only (the game's opening flies some of them). It may
+// hold 1 GB and is close, so every other fleet's models, a new one's by itself, and all full models are taken out of it by
+// tests/off-site.mjs, and a page there loads them straight from the repo (repoRoot). A local copy has them on disk.
+const ON_SITE = ['gravity', 'terran', 'alien', 'dice', 'rim'];
+export const offSite = (id) => !ON_SITE.includes(SHIPS[id].set === 'flagship' ? SHIPS[id].look : SHIPS[id].set);
 
 // Where a ship's files are, from a page one folder deep (games/, tests/).
 export const shipFiles = (id, base = '../') => {
-  const S = SHIPS[id], m = `${base}src/ships/models/${id}`; // one folder a ship: README, source/, views/, its models
-  return { model: `${m}/${S.model}`, lines: `${m}/${S.lines}`, views: `${m}/views`, full: S.full ? `${fullRoot(base)}models-full/ships/${id}.glb` : null };
+  const S = SHIPS[id], m = `${offSite(id) ? repoRoot(base) : base}src/ships/models/${id}`; // one folder a ship: README, source/, views/, its models
+  return { model: `${m}/${S.model}`, lines: `${m}/${S.lines}`, views: `${m}/views`, full: S.full ? `${repoRoot(base)}models-full/ships/${id}.glb` : null };
 };
 
 // The team colours a ship wears on its glowing parts and highlights (its hull

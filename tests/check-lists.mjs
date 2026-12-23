@@ -23,6 +23,8 @@ import { BUNDLES } from '../android/tools/res-bundles.mjs';
 import { globRe, splitRes } from '../android/tools/split-res.mjs';
 import { nativeId, webSet } from '../android/tools/web-set.mjs';
 import { appKey, signFile } from '../android/tools/sign-sets.mjs';
+import { takeOut, takeOutOfGame } from './off-site.mjs';
+import { SHIPS, offSite } from '../src/ships/ships.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 let count = 0;
@@ -272,6 +274,26 @@ export function flavourIconProblems({ gradle, bytes }) {
     let refused = false; try { splitRes([{ id: 'code', files: ['*.js'] }], join(web, 'web'), join(web, 'out')); } catch { refused = existsSync(join(web, 'web/page.js')); }
     check('... and refuses scripts and pages', refused);
   } finally { rmSync(web, { recursive: true, force: true }); }
+}
+
+// ---- the newer ships' models stay out of the published site (docs/resources.md, "Left in the repo") ----
+{
+  const lms = readFileSync(join(ROOT, 'android/lms/build.gradle.kts'), 'utf8'), flown = Object.keys(SHIPS).filter((id) => lms.includes(`src/ships/models/${id}/`));
+  check('the ships the game itself flies are on its site', flown.length >= 4 && !flown.some(offSite), flown.filter(offSite).join('\n'));
+  const site = mkdtempSync(join(tmpdir(), 'site-')), put = (f, s) => { mkdirSync(dirname(join(site, f)), { recursive: true }); writeFileSync(join(site, f), s); };
+  try {
+    for (const f of ['src/ships/ships.js', 'src/res/keep.js']) put(f, readFileSync(join(ROOT, f), 'utf8'));
+    for (const id of ['dart', 'dusk-dart']) for (const x of ['', '-low']) put(`src/ships/models/${id}/${id}${x}.glb`, 'M');
+    put('models-full/ships/dusk-dart.glb', 'F');
+    const gone = await takeOut(site), is = (f) => existsSync(join(site, f));
+    check('the Pages build leaves the newer fleets and the full models out, and nothing else', gone.length === 3 && !is('models-full') && !is('src/ships/models/dusk-dart/dusk-dart.glb') && is('src/ships/models/dart/dart.glb') && is('src/ships/models/dart/dart-low.glb'), gone.join('\n'));
+    const opening = readFileSync(join(ROOT, 'games/lms/opening-3d.js'), 'utf8'), game = join(site, 'lms');
+    for (const id of [...flown, 'frigate']) put(`lms/src/ships/models/${id}/${id}.glb`, 'M');
+    put('lms/src/beasts/models/maw/maw.glb', 'M'); put('lms/src/ships/game/dart.bin', 'M');
+    const none = takeOutOfGame(game); put('lms/games/lms/opening-3d.js', opening);
+    const out = takeOutOfGame(game).map((g) => g[0]).sort().join();
+    check('... and in the released game all but the ships its opening flies', !none.length && out === 'src/beasts/models/maw/maw.glb,src/ships/models/frigate/frigate.glb' && flown.every((id) => is(`lms/src/ships/models/${id}/${id}.glb`)) && is('lms/src/ships/game/dart.bin'), out);
+  } finally { rmSync(site, { recursive: true, force: true }); }
 }
 
 // ---- an app's pages and scripts as one signed set (docs/resources.md, "Pages and scripts") ----

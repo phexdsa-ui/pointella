@@ -19,7 +19,8 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
-import { SHIPS, shipFiles, fullRoot } from '../src/ships/ships.js';
+import { SHIPS, shipFiles, offSite } from '../src/ships/ships.js';
+import { REPO, repoRoot } from '../src/res/keep.js';
 import { dotsMaterial, dropShip, loadShip, shipDetail } from '../src/ships/load-ship.js';
 import * as THREE from 'three';
 const t = createChecks(document.getElementById('out')), { check, section } = t;
@@ -72,7 +73,8 @@ try {
   frame.src = 'about:blank'; await wait(200);
 
   section('every full model');
-  check('on the published site they come from the repo, else from beside the page', fullRoot('../', 'phexdsa-ui.github.io').startsWith('https://raw.githubusercontent.com/') && fullRoot('../', 'localhost') === '../');
+  check('on the published site they come from the repo, else from beside the page', repoRoot('../', 'phexdsa-ui.github.io') === REPO && repoRoot('../', 'localhost') === '../' && repoRoot('../', 'appassets.androidplatform.net') === '../');
+  check('... the light copies of Thorn, Dusk and any newer fleet too, the older fleets stay on the site', Object.keys(SHIPS).every((id) => offSite(id) === !['gravity', 'terran', 'alien', 'dice', 'rim'].includes(SHIPS[id].look ?? SHIPS[id].set)) && offSite('dusk-guard') && !offSite('cruiser'));
   for (const id of ids) {
     const box = async (full) => { const sh = await loadShip(id, dotsMaterial(), { full }); const size = new THREE.Box3().setFromObject(sh.model).getSize(new THREE.Vector3()).toArray(), detail = shipDetail(sh); dropShip(sh); return { size, ...detail }; };
     const a = await box(false), b = await box(true);

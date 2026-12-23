@@ -67,8 +67,8 @@ in a battle is a light copy. These are choices made while building.
 - **Who has one**: Dusk, all nine. Thorn was made at 300 000 faces, so there is no fuller version.
 - **How it is made**: from the same raw model with the same `finish.mjs` settings (the ship's README) plus `--texture 4096 --faces 700000`;
   only its `<id>.glb` goes in, the highlights come from the light copy's clean mesh.
-- **Not on the site**: GitHub allows a site 1 GB and ours is close, so the Pages build leaves `models-full/` out and the page loads the files
-  straight from the repo (`fullRoot` in `src/ships/ships.js`). They are in no app.
+- **Not on the site**: the page loads them straight from the repo, and the light copies of Thorn, Dusk and every newer fleet too
+  ([resources.md](resources.md), "Left in the repo"). They are in no app.
 
 ## Team colours
 
