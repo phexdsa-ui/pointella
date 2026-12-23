@@ -4,7 +4,7 @@ A 3D arcade fighter for the phone, played with taps and swipes alone. Phex: "pla
 based on taps and swipes. directions mapping to move relativ from where they are entered. highly dynamic but still
 somewhat fluent change of animation", "classic arcade with hypers (you can utilize ships for those)", "can be 3D".
 
-`games/brawl.html` opens with a menu: your fighter, the rival, how strong it is, then the fight, best of three. **Practice** is the first
+`games/brawl.html` opens with an arcade select screen: your fighter, then the rival and how strong it is, VS, then the fight, best of three. **Practice** is the first
 feel test: the rival only stands there, is hit, falls and gets up.
 
 | Step | What | |
@@ -24,6 +24,8 @@ feel test: the rival only stands there, is hit, falls and gets up.
 | `rules.js` | who stands where, which move runs, what lands: 60 ticks a second, no picture, no chance; `MOVES` and `RULE` have the numbers |
 | `foe.js` | the computer's fighter: `LEVELS`, `PLANS` |
 | `match.js` | rounds: who has won how many, what is called out, when the next one starts |
+| `pace.js` | when a slow phone gets fewer pixels |
+| `art/` | the fighters' pictures on the select screen, made by `tools/brawl-art.mjs` |
 | `fleet.js` | the eleven fleets and their colors |
 | `gear-fx.js` | the jetpack's fire, the blade's light |
 | `hyper.js` | the ships of a hyper and those in the background, their shots, the rings while it is called; follows the rules' ticks |
@@ -128,6 +130,28 @@ Phex: "in the end seperate mode page and put it in the game in the aerie".
 - The app downloads fighters and ships the first time they are needed, like the Hangar does.
 - Choices made while building, for Phex to confirm: any fighter can be picked, a win gives nothing yet.
 
+## The select screen
+
+Phex on the first menu, two lists under each other: "thats not how an arcade game selection screen usually works :)", "and random".
+
+- Both fighters stand there big, facing each other, over **one roster**: the nine textured characters (not Jade, who is in dots) and **Random** (?).
+- **In turns**: first yours, while the rival waits in the dark, then the rival and Practice / Easy / Normal / Hard. A tap moves the cursor and shows
+  the fighter; a second tap or the big key picks, and the fighter takes a pose. Random lets the cursor run over the roster and picks where it stops.
+- **VS** stays for at least 1.8 s and until both fighters and all ships are loaded; then round 1.
+- They are pictures (`art/`, 11 to 37 KB each), since a model is 5 MB: 3D is loaded only for the two who fight. After a change to a character:
+  `node tools/brawl-art.mjs <id>`. Gear is not on the pictures.
+- The last choice is kept (`brawl.fight`). Nobody fights themselves: taking the rival's fighter gives the rival another one.
+- Choices made while building, for Phex to confirm: the poses, no countdown, no mirror match.
+
+## How fast it runs
+
+Phex: "can it be that the hyper models aint preloaded? FPS dropping on a friends phone".
+
+- They came in after the fight had begun. Now they load during VS, one ship at a time, each drawn once out of sight, before the round starts. On a
+  very slow line the fight begins after 12 s without them.
+- A phone that stays under 45 frames a second for 1.5 s draws a fifth fewer pixels each way, again and again until it is fast enough, down to 0.8 a dot
+  of the screen (`pace.js`). `?px=` keeps them fixed.
+
 ## Animation
 
 - **The new move takes over at once.** Nothing is faded: each bone's distance from the new move and its speed are kept
@@ -142,8 +166,6 @@ Phex: "in the end seperate mode page and put it in the game in the aerie".
 
 ## The page
 
-- **The menu**: the nine textured characters for both sides (not Jade, who is in dots), Practice / Easy / Normal / Hard, Looks, Fight. The last
-  choice is kept (`brawl.fight`). Picking the rival's fighter for yourself makes the two change places.
 - In a fight, at the top: names, health, charges and rounds won, the time, then Menu, Again, Slow, Highlights, Sound, Full screen; under them on the left the frames a second, a
   small touch field (`ui/fps.js`) that opens to the slowest frame and how long the code takes. On Phex's phone (2026-12-23): 120 fps,
   code 5.4 ms, slowest 8 ms, so there is room for ships and effects and no lighter fighters are needed. At the bottom: the last move, how fast the gesture was read and when it lands.
