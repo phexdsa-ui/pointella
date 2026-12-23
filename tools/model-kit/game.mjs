@@ -66,7 +66,7 @@ for (const id of IDS) {
   let idx = Uint32Array.from(all); const full = idx.length / 3, lists = [], errs = [];
   for (const [i, n] of LODS.entries()) {
     let [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 0.8, 0.8], null, n * 3, (Number(PX) < 512 ? [0.12, 0.2, 0.4] : [SMALL && !tall ? 0.045 : 0.02, 0.06, 0.2])[i], i || (SMALL && !tall) ? ['Permissive', 'Prune'] : []);   // near: never across a seam of the texture, which smears it
-    if (!i && tall && SMALL && o.length > 24000 * 3) [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 1.5, 1.5], null, 16000 * 3, 0.03, ['Permissive']);   // too many small patches of texture for that: across them, but carefully
+    if (!i && (beast ? o.length > 40000 * 3 : tall && SMALL && o.length > 24000 * 3)) [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 1.5, 1.5], null, (beast ? 38000 : 16000) * 3, 0.03, ['Permissive']);   // too many small patches of texture for that: across them, but carefully
     idx = o; lists.push(o); errs.push(e.toFixed(3));
   }
   // only the corners still in use, in the order they are drawn
@@ -86,10 +86,10 @@ for (const id of IDS) {
   writeFileSync(join(OUT, `${id}.bin`), buf);
   const skin = parts.find((p) => p.getMaterial()?.getName() !== 'engine-glow').getMaterial(), tex = skin.getBaseColorTexture();
   if (beast) {
-    const px = Number(PX), raw = async (t) => (t ? sharp(Buffer.from(t.getImage())).removeAlpha().resize(px, px).raw().toBuffer() : null), [N3, MR] = await Promise.all([raw(skin.getNormalTexture()), raw(skin.getMetallicRoughnessTexture())]);
+    const px = Number(PX), raw = async (t) => (t ? sharp(Buffer.from(t.getImage())).removeAlpha().resize(px, px).raw().toBuffer() : null), [N3, MR, E] = await Promise.all([raw(skin.getNormalTexture()), raw(skin.getMetallicRoughnessTexture()), raw(skin.getEmissiveTexture())]);
     if (!N3 || !MR) throw new Error(`${id} has no relief: finish it with --maps`);
-    const o = Buffer.alloc(px * px * 3); for (let i = 0; i < o.length; i += 3) { o[i] = N3[i]; o[i + 1] = N3[i + 1]; o[i + 2] = Math.max(0, 255 - MR[i + 1]) * (0.5 + 0.5 * MR[i + 2] / 255); }
-    await sharp(o, { raw: { width: px, height: px, channels: 3 } }).webp({ quality: 85 }).toFile(join(OUT, `${id}-relief.webp`));
+    const o = Buffer.alloc(px * px * (E ? 4 : 3)); for (let i = 0, j = 0; i < MR.length; i += 3, j += E ? 4 : 3) { o[j] = N3[i]; o[j + 1] = N3[i + 1]; o[j + 2] = Math.max(0, 255 - MR[i + 1]) * (0.5 + 0.5 * MR[i + 2] / 255); if (E) o[j + 3] = 255 - Math.max(E[i], E[i + 1], E[i + 2]) / 2; }   // finish.mjs --ember: what shines by itself
+    await sharp(o, { raw: { width: px, height: px, channels: E ? 4 : 3 } }).webp({ quality: 85 }).toFile(join(OUT, `${id}-relief.webp`));
   }
   await sharp(Buffer.from(tex.getImage())).resize(Number(PX), Number(PX)).webp({ quality: 82 }).toFile(join(OUT, `${id}.webp`));
   console.log(id, `${full} triangles → ${lists.map((l) => l.length / 3).join(', ')} (off by ${errs.join(', ')}), ${order.length} corners, ${Math.round(buf.length / 1024)} KB + texture ${Math.round(statSync(join(OUT, `${id}.webp`)).size / 1024)} KB`);
