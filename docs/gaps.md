@@ -126,7 +126,6 @@ against the code, and what was closed is noted under [Solved](#solved).
   table's own fault, not the test's: `spreadDice` stops after 60 rounds of pushing and `diceFit` counts only the
   area, so dice in a corner of a nearly full table can stay stuck. A step that doesn't come apart could be refused.
 - `test-dice-ring` takes up to its whole 10 minutes on GitHub: it could be split in two pages.
-- `test-ships` takes over 8 minutes for its forty ships on GitHub: it could be split in two pages.
 - `tests/run-all.mjs` with 4 pages at once: timing checks in `test-lms`,
   `test-playfield`, `test-dice-dots`, `test-ring-close`, `test-packs` and
   `test-dice-app` failed and passed alone. Trust a failure only after a rerun alone.
@@ -181,6 +180,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Twelve new ships ([ships.md](ships.md), "The fleet"): names and weapons are choices for Phex; not tried on a phone (the ships page now has fifteen).
 - The Rim ships ([ships.md](ships.md), "The fleet"; hauler, mining ship, pirate raider, made with Sogni): set, names and weapons are choices for Phex; not tried on a phone; small emblems come out smudged; the parade clip already rendered does not show them; the game's own drills and drones are still drawn as before.
 - Monsters and whales ([beasts.md](beasts.md)): not tried on a phone, neither the page nor a fight on Last Man Standing's map; their real effects ([beasts.md](beasts.md), "Effects") are measured on no phone's graphics chip; the story scene and the fleets' own shots still use dots; feeding the whales for treasure is not built; the watcher's model has ten small eyes, the game's text says nine; the looks, sizes and whales in every Chill system are choices for Phex.
+- The Thorn ships ([ships.md](ships.md), "The fleet"; black living ships, made with Sogni): name, weapons and the red light that stays red in every team are choices for Phex; not tried on a phone; not in Last Man Standing (each of its four teams has a faction), where they go is Phex's choice.
 - Buildings ([builds.md](builds.md)): not tried on a phone; the page works on the site only (the Pointella app leaves the models out); the light ones on Last Man Standing's map are not tried on a phone; not used yet in the scenes, trailers or the page of a team's buildings; the page of their own and the wreck made from the heavy cruiser are choices for Phex.
 - The flagships ([ships.md](ships.md), "The fleet"; Terran, alien, dice and Gravity looks, made with Sogni) and the Gravity mothership and dart: their tab and weapons are choices for Phex; not tried on a phone.
 - Last Man Standing's 3D ships ([lms/model-ships.md](lms/model-ships.md)): the motherships looked fine to Phex on the phone (2026-12-22); the flagships, the fleets' ships, convoys and pirates are not tried there yet (the graphics load in a big fight close in, `?fps`; how they read at normal zoom). Sizes, the slant, the turning, the ring of dots in the team colour, the grey beaten look and the ships staying dots at home and far out are choices for Phex.

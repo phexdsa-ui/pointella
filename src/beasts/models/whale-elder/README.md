@@ -11,5 +11,5 @@ An ancient whale with a garden of crystals on its back.
 ## Steps (Sogni, 2026-12-23)
 
 1. Model from the one picture: Pixal3D (`pixal3d_int8_i23d`), shape resolution 1536, 700,000 faces, 4K texture.
-2. `tools/model-kit/finish.mjs` with `--kind ship --gain 1.05 --maps --faces 300000 --px 2048`; brightened 1.05 times.
+2. `tools/model-kit/finish.mjs` with `--kind ship --gain 1.05 --maps --faces 300000 --texture 2048`; brightened 1.05 times.
 3. Light version for Last Man Standing's map: `tools/model-kit/game.mjs src/ships/game 1024 whale-elder`.
