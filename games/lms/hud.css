@@ -665,6 +665,27 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
   #hangar .hg-view { flex: 1 1 42%; }
   #hangar .hg-side { flex: 1 1 58%; max-width: none; }
 }
+/* the commander tab (commander-view.js, docs/gear.md): the character large, the names, the slots, the pieces */
+#hangar .hg-stage { position: absolute; inset: 0 0 64px; } /* the keys lie under the feet, not on them */
+#hangar .hg-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+@media (max-aspect-ratio: 1/1) { #hangar.cmd .hg-view { flex-basis: 55%; } #hangar.cmd .hg-side { flex-basis: 45%; min-height: 0; } }
+#hangar.cmd .hg-why:empty { display: none; }
+#hangar .hg-load { position: absolute; left: 0; right: 0; top: 42%; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 16px; pointer-events: none; text-align: center; color: var(--ink-muted); font: 500 14px/1.3 var(--font-text); }
+#hangar .hg-load.bad { color: var(--mood-coral); } #hangar .hg-load.bad .hg-steps { display: none; }
+#hangar .hg-steps { display: flex; gap: 7px; }
+#hangar .hg-steps i { width: 9px; height: 9px; border-radius: 50%; background: var(--night-600); }
+#hangar .hg-steps i.on { background: var(--dot); box-shadow: var(--glow-dot); }
+#hangar .hg-names { flex: none; display: flex; flex-wrap: wrap; gap: 6px; }
+#hangar .hg-names .pt-key { flex: 1 0 auto; height: 40px; min-width: 0; padding: 0 9px 2px; }
+#hangar .hg-slots .pt-tab { position: relative; flex: 1 1 auto; }
+#hangar .hg-slots .worn::after { content: ''; position: absolute; top: 6px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--mood-amber); }
+#hangar .hg-gear { grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); } /* the longest name whole in every font */
+#hangar .hg-gear .pt-key { flex-direction: column; gap: 4px; height: 54px; min-width: 0; padding: 0 3px 3px; font-size: 12px; white-space: nowrap; }
+#hangar .hg-gear .pt-key i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+@media (max-height: 700px) { /* a phone on its side, or a small one: the names in one row that scrolls */
+  #hangar .hg-names { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -10px; padding: 0 10px 4px; }
+  #hangar .hg-side { gap: 6px; }
+}
 
 /* the Aerie's board (aerie-view.js, wings.md step 5): the Wing page's look */
 #aerieBoard { position: fixed; inset: 0; background: rgba(5, 8, 18, .96); z-index: 20; }   /* full screen, over the HUD (Phex) */
