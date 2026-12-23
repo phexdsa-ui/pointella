@@ -9,9 +9,9 @@
 //           fleet type it stands for (darts, lance, ward)
 //   turn    how far the model turns about up so its nose points to +z (default pi/2: Tripo's
 //           "front" was the tail); a ship made from one three-quarter picture lies another way
-//   set     its fleet: 'gravity' (Phex's first three and what was made to match), 'terran', 'alien', 'dice', 'thorn' (black living ships), 'dusk' (dark steel sickle wings, violet light), 'orb' (grey spheres), 'aexes' (red armour, black war paint), 'rim' (the Rim's working ships and pirates) or 'flagship' (the promo's parade flies a set past together)
+//   set     its fleet: 'gravity' (Phex's first three and what was made to match), 'terran', 'alien', 'dice', 'thorn' (black living ships), 'dusk' (dark steel sickle wings, violet light), 'orb' (grey spheres), 'aexes' (red armour, black war paint), 'reef' (sea creatures in dark pewter: the Alien ships' second look), 'regal' (pearl white and gold), 'relic' (ancient bronze shells round light), 'rim' (the Rim's working ships and pirates) or 'flagship' (the promo's parade flies a set past together)
 //   flag    the flagship it is (FLAGS in games/lms/rules.js); its key shows that one's icon, not its weapon's
-//   look    a flagship's faction: 'terran', 'alien', 'dice', 'gravity', 'thorn', 'dusk', 'orb' or 'aexes' (the parade flies each look on its own)
+//   look    a flagship's faction: 'terran', 'alien', 'dice', 'gravity', 'thorn', 'dusk', 'orb', 'aexes', 'reef', 'regal' or 'relic' (the parade flies each look on its own)
 //   sogni   made with Sogni though its set was not (the line under the tabs says how a ship was made)
 //   code    built by code, no service (tools/model-kit/spheres.mjs)
 //   front   what its front looks like, for the ships test: 'narrow' (default, a pointed nose), 'wide'
@@ -53,6 +53,18 @@ export const SHIPS = {
   'aexes-cruiser': { title: 'Aexes cruiser', set: 'aexes', sogni: true, weapon: 'ward', model: 'aexes-cruiser.glb', full: 16, lines: 'aexes-cruiser-low.glb', angle: 1.1, minLen: 2, turn: 0 },
   'aexes-destroyer': { title: 'Aexes destroyer', set: 'aexes', sogni: true, weapon: 'lance', model: 'aexes-destroyer.glb', full: 15, lines: 'aexes-destroyer-low.glb', angle: 1.1, minLen: 2, turn: 0 },
   'aexes-dart': { title: 'Aexes dart', set: 'aexes', sogni: true, weapon: 'darts', model: 'aexes-dart.glb', full: 18, lines: 'aexes-dart-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'reef-mothership': { title: 'Reef mothership', set: 'reef', sogni: true, weapon: 'ward', model: 'reef-mothership.glb', full: 15, lines: 'reef-mothership-low.glb', angle: 1.1, minLen: 2, front: 'round', turn: 0 },
+  'reef-cruiser': { title: 'Reef cruiser', set: 'reef', sogni: true, weapon: 'ward', model: 'reef-cruiser.glb', full: 16, lines: 'reef-cruiser-low.glb', angle: 1.1, minLen: 2, front: 'round', turn: 0 },
+  'reef-destroyer': { title: 'Reef destroyer', set: 'reef', sogni: true, weapon: 'lance', model: 'reef-destroyer.glb', full: 14, lines: 'reef-destroyer-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'reef-dart': { title: 'Reef dart', set: 'reef', sogni: true, weapon: 'darts', model: 'reef-dart.glb', full: 12, lines: 'reef-dart-low.glb', angle: 1.1, minLen: 2, front: 'wide', turn: 0 },
+  'regal-mothership': { title: 'Regal mothership', set: 'regal', sogni: true, weapon: 'ward', model: 'regal-mothership.glb', full: 18, lines: 'regal-mothership-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'regal-cruiser': { title: 'Regal cruiser', set: 'regal', sogni: true, weapon: 'ward', model: 'regal-cruiser.glb', full: 14, lines: 'regal-cruiser-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'regal-destroyer': { title: 'Regal destroyer', set: 'regal', sogni: true, weapon: 'lance', model: 'regal-destroyer.glb', full: 14, lines: 'regal-destroyer-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'regal-dart': { title: 'Regal dart', set: 'regal', sogni: true, weapon: 'darts', model: 'regal-dart.glb', full: 11, lines: 'regal-dart-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'relic-mothership': { title: 'Relic mothership', set: 'relic', sogni: true, weapon: 'ward', model: 'relic-mothership.glb', full: 20, lines: 'relic-mothership-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'relic-cruiser': { title: 'Relic cruiser', set: 'relic', sogni: true, weapon: 'ward', model: 'relic-cruiser.glb', full: 19, lines: 'relic-cruiser-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'relic-destroyer': { title: 'Relic destroyer', set: 'relic', sogni: true, weapon: 'lance', model: 'relic-destroyer.glb', full: 19, lines: 'relic-destroyer-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'relic-dart': { title: 'Relic dart', set: 'relic', sogni: true, weapon: 'darts', model: 'relic-dart.glb', full: 21, lines: 'relic-dart-low.glb', angle: 1.1, minLen: 2, turn: 0 },
   hauler: { title: 'Hauler', set: 'rim', weapon: 'ward', model: 'hauler.glb', lines: 'hauler-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   miner: { title: 'Mining ship', set: 'rim', weapon: 'lance', model: 'miner.glb', lines: 'miner-low.glb', angle: 0.7, minLen: 1.2, front: 'round', turn: 0 },
   raider: { title: 'Pirate raider', set: 'rim', weapon: 'darts', model: 'raider.glb', lines: 'raider-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
@@ -96,6 +108,21 @@ export const SHIPS = {
   'aexes-guard': { title: 'Aexes Bulwark', set: 'flagship', look: 'aexes', flag: 'guard', weapon: 'ward', model: 'aexes-guard.glb', full: 19, lines: 'aexes-guard-low.glb', angle: 1.1, minLen: 2, turn: 0 },
   'aexes-jam': { title: 'Aexes Jammer', set: 'flagship', look: 'aexes', flag: 'jam', weapon: 'ward', model: 'aexes-jam.glb', full: 18, lines: 'aexes-jam-low.glb', angle: 1.1, minLen: 2, turn: 0 },
   'aexes-burst': { title: 'Aexes Burster', set: 'flagship', look: 'aexes', flag: 'burst', weapon: 'darts', model: 'aexes-burst.glb', full: 18, lines: 'aexes-burst-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'reef-shift': { title: 'Reef Shifter', set: 'flagship', look: 'reef', flag: 'shift', weapon: 'darts', model: 'reef-shift.glb', full: 14, lines: 'reef-shift-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'reef-pierce': { title: 'Reef Piercer', set: 'flagship', look: 'reef', flag: 'pierce', weapon: 'lance', model: 'reef-pierce.glb', full: 14, lines: 'reef-pierce-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'reef-guard': { title: 'Reef Bulwark', set: 'flagship', look: 'reef', flag: 'guard', weapon: 'ward', model: 'reef-guard.glb', full: 16, lines: 'reef-guard-low.glb', angle: 1.1, minLen: 2, front: 'wide', turn: 0 },
+  'reef-jam': { title: 'Reef Jammer', set: 'flagship', look: 'reef', flag: 'jam', weapon: 'ward', model: 'reef-jam.glb', full: 13, lines: 'reef-jam-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'reef-burst': { title: 'Reef Burster', set: 'flagship', look: 'reef', flag: 'burst', weapon: 'darts', model: 'reef-burst.glb', full: 16, lines: 'reef-burst-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'regal-shift': { title: 'Regal Shifter', set: 'flagship', look: 'regal', flag: 'shift', weapon: 'darts', model: 'regal-shift.glb', full: 13, lines: 'regal-shift-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'regal-pierce': { title: 'Regal Piercer', set: 'flagship', look: 'regal', flag: 'pierce', weapon: 'lance', model: 'regal-pierce.glb', full: 14, lines: 'regal-pierce-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'regal-guard': { title: 'Regal Bulwark', set: 'flagship', look: 'regal', flag: 'guard', weapon: 'ward', model: 'regal-guard.glb', full: 17, lines: 'regal-guard-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'regal-jam': { title: 'Regal Jammer', set: 'flagship', look: 'regal', flag: 'jam', weapon: 'ward', model: 'regal-jam.glb', full: 11, lines: 'regal-jam-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'regal-burst': { title: 'Regal Burster', set: 'flagship', look: 'regal', flag: 'burst', weapon: 'darts', model: 'regal-burst.glb', full: 13, lines: 'regal-burst-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'relic-shift': { title: 'Relic Shifter', set: 'flagship', look: 'relic', flag: 'shift', weapon: 'darts', model: 'relic-shift.glb', full: 17, lines: 'relic-shift-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'relic-pierce': { title: 'Relic Piercer', set: 'flagship', look: 'relic', flag: 'pierce', weapon: 'lance', model: 'relic-pierce.glb', full: 19, lines: 'relic-pierce-low.glb', angle: 1.1, minLen: 2, turn: 0 },
+  'relic-guard': { title: 'Relic Bulwark', set: 'flagship', look: 'relic', flag: 'guard', weapon: 'ward', model: 'relic-guard.glb', full: 18, lines: 'relic-guard-low.glb', angle: 1.1, minLen: 2, front: 'round', turn: 0 },
+  'relic-jam': { title: 'Relic Jammer', set: 'flagship', look: 'relic', flag: 'jam', weapon: 'ward', model: 'relic-jam.glb', full: 19, lines: 'relic-jam-low.glb', angle: 1.1, minLen: 2, front: 'wide', turn: 0 },
+  'relic-burst': { title: 'Relic Burster', set: 'flagship', look: 'relic', flag: 'burst', weapon: 'darts', model: 'relic-burst.glb', full: 19, lines: 'relic-burst-low.glb', angle: 1.1, minLen: 2, turn: 0 },
 };
 
 // Which ships' models are part of the published site: these fleets only (the game's opening flies some of them). It may

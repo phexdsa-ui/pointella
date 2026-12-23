@@ -1,9 +1,16 @@
 // The checks every ship of the ships page gets, for a part of the list (test-ships-fleets.html: the fleets' ships,
-// test-ships-flagships.html: the flagships), so no page takes too long. test-ships.html checks the page itself.
+// test-ships-flagships.html: the flagships, each in PARTS pages), so no page takes too long. test-ships.html checks the page itself.
 import { createChecks, tap, drag, until, wait, frameErrors } from './test-touch.js';
 import { SHIPS } from '../src/ships/ships.js';
 import { dotsMaterial, loadShip, mirror } from '../src/ships/load-ship.js';
 import * as THREE from 'three';
+
+// The fleets' ships (flags: false) and the flagships (true), each shared out over PARTS pages of about the same length
+export const PARTS = 3;
+export function shipPart(flags, part) {
+  const ids = Object.keys(SHIPS).filter((id) => !!SHIPS[id].flag === flags), at = (k) => Math.round(ids.length * k / PARTS);
+  return ids.slice(at(part - 1), at(part));
+}
 
 // ids: the ships to go through; the page (games/ships.html) plays in the frame #stage, the checks go to #out
 export async function checkEachShip(ids) {
@@ -50,6 +57,37 @@ export async function checkEachShip(ids) {
         for (let i = 0; i < p.length; i += 4) { if (p[i] > 60 && p[i] > 2 * p[i + 1]) red++; if (p[i + 2] > 110 && p[i + 2] - p[i] > 12) blue++; }
         check('... its hull is red (the destroyer, mostly bare steel, the least), and no spot of it takes the team colour', red > 4000 && blue < 20, `${red} red, ${blue} bluish of 65536`);
         let lamps = 0; sh.model.traverse((o) => { if (o.isMesh && o.material?.name === 'engine-glow') lamps++; }); check('... its engines glow', lamps === 1, lamps);
+      }
+      for (const id of ids.filter((x) => x.startsWith('reef-'))) { // dark pewter; its aqua lights take the team colour, its plates, pearl and glass do not
+        const sh = await loadShip(id, dotsMaterial()), m = mat(sh);
+        check(`${SHIPS[id].title}: its file has relief and shine`, !!m.normalMap && !!m.metalnessMap);
+        check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
+        const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.drawImage(m.map.image, 0, 0, 512, 512); const p = g.getImageData(0, 0, 512, 512).data; let lit = 0, wrong = 0, dark = 0, n = 0;
+        for (let i = 0; i < p.length; i += 4) { const [r, gr, b] = [p[i], p[i + 1], p[i + 2]], l = 0.3 * r + 0.59 * gr + 0.11 * b; if (l < 6) continue; n++; if (l < 120) dark++; if (l > 178 && b - r > 12) { if (gr - r > 40) lit++; else wrong++; } }
+        let lamps = 0; sh.model.traverse((o) => { if (o.isMesh && o.material?.name === 'engine-glow') lamps++; });
+        check('... it has aqua lights or lit engines', lit > 60 || lamps === 1, `${lit} lit, ${lamps} engines`);
+        check('... and no plate, pearl or glass takes the team colour', wrong < n * 0.004, `${wrong} of ${n}`);
+        check('... its hull is dark', dark > n * 0.5, `${dark} of ${n}`);
+      }
+      for (const id of ids.filter((x) => x.startsWith('regal-'))) { // white hull and real gold: the white takes no team colour, the gold is metal
+        const sh = await loadShip(id, dotsMaterial()), m = mat(sh);
+        check(`${SHIPS[id].title}: its file has relief and shine`, !!m.normalMap && !!m.metalnessMap);
+        check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
+        const px = (tex) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(tex.image, 0, 0, 256, 256); return g.getImageData(0, 0, 256, 256).data; }, p = px(m.map), q = px(m.metalnessMap); let white = 0, blue = 0, gold = 0, metal = 0;
+        for (let i = 0; i < p.length; i += 4) { const hi = Math.max(p[i], p[i + 1], p[i + 2]), lo = Math.min(p[i], p[i + 1], p[i + 2]); if (hi > 150 && hi - lo < 25) white++; if (hi > 110 && p[i + 2] - p[i] > 25) blue++; if (p[i] > 150 && p[i] - p[i + 2] > 70) { gold++; if (q[i + 2] > 128) metal++; } }
+        check('... its hull is white with gold, and the gold is metal', white > 12000 && gold > 400 && metal > gold * 0.8, `${white} white, ${gold} gold, ${metal} of it metal, of 65536`);
+        if (!['regal-shift', 'regal-burst'].includes(id)) check('... no spot of the hull takes the team colour', blue < 60, `${blue} bluish of 65536`); // those two have a blue crystal, too dark to take the team colour
+        let lamps = 0; sh.model.traverse((o) => { if (o.isMesh && o.material?.name === 'engine-glow') lamps++; });
+        if (id === 'regal-shift') check('... no nozzles, but a blue crystal', blue > 300 && lamps === 0, `${blue} bluish`); else check('... its engines glow', lamps === 1, lamps);
+      }
+      for (const id of ids.filter((x) => x.startsWith('relic-'))) { // bronze hull; its lamps are its only light, and they are the team's
+        const sh = await loadShip(id, dotsMaterial()), m = mat(sh); let lamps = null; sh.model.traverse((o) => { if (o.isMesh && o.material?.name === 'lamps') lamps = o.material; });
+        check(`${SHIPS[id].title}: its file has relief and shine, and no light of its own`, !!m.normalMap && !!m.metalnessMap && !m.emissiveMap && !lamps?.emissiveMap);
+        check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
+        const share = (map, is) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(map.image, 0, 0, 256, 256); const p = g.getImageData(0, 0, 256, 256).data; let n = 0; for (let i = 0; i < p.length; i += 4) if (is(p[i], p[i + 1], p[i + 2])) n++; return n / 65536; };
+        const warm = share(m.map, (r, g, b) => r > 50 && r > 1.4 * b), light = lamps ? share(lamps.map, (r, g, b) => b > 200 && b - r > 40) : 0;
+        check('... its hull is bronze', warm > 0.15, warm.toFixed(2));
+        check('... and it has lamps the team colour takes (bright, bluish)', light > 0.15, light.toFixed(2));
       }
       const old = await loadShip('frigate', dotsMaterial()); check('a ship without them looks as before', !mirror(old, env) && !mat(old).envMap);
     }

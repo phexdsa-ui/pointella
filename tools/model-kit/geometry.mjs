@@ -164,6 +164,20 @@ export function crimson(c, { red = 158, steel = 135 } = {}) {
   return { red: lift, steel: steel / top };
 }
 
+/** Keeps the side x > middle of a model and doubles it, so left and right match. at: { POSITION, NORMAL, TEXCOORD_0, ... }, the
+ *  points' arrays (two numbers a point for TEXCOORD, else three); I: triangles. Answers new ones, the middle at x = 0. */
+export function double(at, I, middle = 0) {
+  const P = at.POSITION, now = new Map(), half = [], out = {};
+  for (let i = 0; i < I.length; i += 3) if ((P[I[i] * 3] + P[I[i + 1] * 3] + P[I[i + 2] * 3]) / 3 > middle) for (let k = 0; k < 3; k++) { if (!now.has(I[i + k])) now.set(I[i + k], now.size); half.push(now.get(I[i + k])); }
+  const n = now.size, all = new Uint32Array(half.length * 2); all.set(half);
+  for (let i = 0; i < half.length; i += 3) all.set([half[i] + n, half[i + 2] + n, half[i + 1] + n], half.length + i); // the other way round, so it still faces out
+  for (const [kind, a] of Object.entries(at)) {
+    const w = kind.startsWith('TEXCOORD') ? 2 : 3, b = out[kind] = new Float32Array(n * 2 * w), flips = kind === 'POSITION' || kind === 'NORMAL';
+    for (const [old, k] of now) for (let j = 0; j < w; j++) { const v = kind === 'POSITION' && !j ? Math.max(0, a[old * w + j] - middle) : a[old * w + j]; b[k * w + j] = v; b[(k + n) * w + j] = flips && !j ? -v : v; }
+  }
+  return { at: out, I: all };
+}
+
 /** Presses flat what sticks out where nothing should (legs under a hull, a made-up tail), in place: everything under
  *  `bottom`, and within 0.1 of the middle everything behind `back`, ends up almost level with it. No hole, unlike a cut.
  *  P, N: x y z, ... of the placed model and its normals. Answers how many points moved. */
