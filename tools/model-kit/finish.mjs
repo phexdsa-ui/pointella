@@ -1,7 +1,7 @@
 // From a generated model to the files the repo wants (docs/model-kit.md):
 //
 //   node tools/model-kit/finish.mjs --modules <node_modules> <raw.glb> <out folder>/<id> [--kind ship|front|round]
-//        [--gain auto|1.4] [--engines "x,y;x,y" --r 0.03] [--cut "x < -0.1 && y < -0.05"] [--white] [--ember 0.62,34] [--violet 1.1,1.2] [--crimson] [--press -0.055] [--maps] [--flip] [--picture source.png]
+//        [--gain auto|1.4] [--engines "x,y;x,y" --r 0.03] [--cut "x < -0.1 && y < -0.05"] [--white] [--ember 0.62,34] [--violet 1.1,1.2] [--crimson] [--skin '{"mean":0.25}'] [--turn "[x, z, -y]"] [--mirror -0.03] [--press -0.055] [--maps] [--flip] [--picture source.png]
 //
 // Stands the model up (geometry.mjs), keeps only its colour, brightens it, compresses it: <id>.glb, and the same mesh
 // at about 20 000 faces for the highlights: <id>-low.glb. Prints what it found and writes it to <id>.kit.json (not for
@@ -17,6 +17,11 @@
 //   --violet   dark steel with violet light in its seams: how much light the hull keeps, its contrast, then if needed how strong a violet
 //              glows (0.28), how much redder than green (4), from what brightness white glows too (0: never); see geometry.mjs
 //   --crimson  red armour, black paint, bare steel: the red and the steel of every ship brought to the same light (geometry.mjs)
+//   --skin     dark pewter with a violet and teal sheen and aqua lights, its settings as JSON (skin.mjs); parts of the ship can be
+//              named by place (x across, y up, z to the front): "keep" their own colours, "pearl", a "spot" or "seams" that shine
+//   --turn     a turn this program did not find: the new x, y, z of a point, an expression
+//   --bend     the same for the points only: a crooked tail straightened
+//   --mirror   only the side x above this is kept, and doubled: for a model that came out lopsided
 //   --press    legs or a tail the generator made up: pressed flat to this height (and, after a comma, this far back), so no hole as with --cut
 //   --maps     keeps the metal and the relief Sogni makes too (bigger file, real depth; the metal at half the size, it is the heaviest and shows least); with --ember or --violet the light shines
 //   --texture, --faces  no more than this, 2048 and 300000 (a model of the high pipeline comes with 4096 and 700000)
@@ -26,10 +31,11 @@ import { createRequire } from 'node:module';
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-import { crimson, cross, ember, endsOf, frameOf, nozzleFloor, place, press, unit, violet } from './geometry.mjs';
+import { crimson, cross, double, ember, endsOf, frameOf, nozzleFloor, place, press, unit, violet } from './geometry.mjs';
+import { pewter, pewterMetal, placeMap } from './skin.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args.splice(i, 2)[1] : d; }, flag = (k) => { const i = args.indexOf(`--${k}`); return i >= 0 && !!args.splice(i, 1); };
-const NM = opt('modules'), KIND = opt('kind', 'ship'), GAIN = opt('gain', 'auto'), ENGINES = opt('engines', ''), R = +opt('r', 0.03), CUT = opt('cut', ''), PICTURE = opt('picture'), TEXTURE = +opt('texture', 2048), FACES = +opt('faces', 300000), [EMBER, RED] = opt('ember', '0').split(',').map(Number), [VIOLET, ...HOW] = opt('violet', '0').split(',').map(Number), PRESS = opt('press', ''), WHITE = flag('white'), MAPS = flag('maps'), FLIP = flag('flip'), CRIMSON = flag('crimson');
+const NM = opt('modules'), KIND = opt('kind', 'ship'), GAIN = opt('gain', 'auto'), ENGINES = opt('engines', ''), R = +opt('r', 0.03), CUT = opt('cut', ''), PICTURE = opt('picture'), TEXTURE = +opt('texture', 2048), FACES = +opt('faces', 300000), [EMBER, RED] = opt('ember', '0').split(',').map(Number), [VIOLET, ...HOW] = opt('violet', '0').split(',').map(Number), PRESS = opt('press', ''), SKIN = opt('skin'), TURN = opt('turn'), BEND = opt('bend'), MIRROR = opt('mirror'), WHITE = flag('white'), MAPS = flag('maps'), FLIP = flag('flip'), CRIMSON = flag('crimson');
 const [RAW, OUT] = args;
 if (!NM || !RAW || !OUT || !['ship', 'front', 'round'].includes(KIND)) { console.error('usage: node tools/model-kit/finish.mjs --modules <node_modules> <raw.glb> <out folder>/<id> [--kind ship|front|round] ... (see the top of this file)'); process.exit(1); }
 const load = async (name) => { const x = await import(pathToFileURL(createRequire(join(NM, 'x.js')).resolve(name))); return name === 'sharp' ? x.default : x; };
@@ -61,6 +67,15 @@ for (const p of prims) {
   p.setAttribute('TANGENT', null);
 }
 
+for (const [how, kinds] of [[TURN, ['POSITION', 'NORMAL']], [BEND, ['POSITION']]]) if (how) {
+  const to = new Function('x', 'y', 'z', `return (${how})`), v = [];
+  for (const p of prims) for (const k of kinds) { const A = p.getAttribute(k); if (A) for (let i = 0; i < A.getCount(); i++) { A.getElement(i, v); A.setElement(i, to(...v)); } }
+}
+if (MIRROR) for (const p of prims) {
+  const kinds = p.listSemantics(), r = double(Object.fromEntries(kinds.map((k) => [k, p.getAttribute(k).getArray()])), p.getIndices().getArray(), +MIRROR);
+  for (const k of kinds) p.getAttribute(k).setArray(r.at[k]); p.getIndices().setArray(r.I);
+}
+
 // 2. what the generator made up goes
 if (CUT) {
   const goes = new Function('x', 'y', 'z', `return (${CUT})`); let gone = 0;
@@ -73,6 +88,13 @@ if (PRESS) { const [y, z] = PRESS.split(',').map((v) => (v === '' ? undefined : 
   for (const p of prims) { const A = p.getAttribute('POSITION'), N = p.getAttribute('NORMAL'), a = A.getArray(), n = N?.getArray(); said.pressed += press(a, n, y, z); A.setArray(a); if (N) N.setArray(n); } }
 const P = points(); if (KIND === 'ship') said.ends = endsOf(P);
 
+if (SKIN) for (const m of d.getRoot().listMaterials()) {
+  const how = JSON.parse(SKIN), t = m.getBaseColorTexture(), shine = m.getMetallicRoughnessTexture(); if (!t) continue;
+  const repaint = async (x, paint) => { const { data, info } = await sharp(x.getImage()).removeAlpha().raw().toBuffer({ resolveWithObject: true }); paint(data, info); x.setImage(new Uint8Array(await sharp(data, { raw: info }).png({ compressionLevel: 1 }).toBuffer())).setMimeType('image/png'); };
+  const map = placeMap(prims.filter((p) => p.getMaterial() === m).map((p) => ({ P: p.getAttribute('POSITION').getArray(), U: p.getAttribute('TEXCOORD_0').getArray(), I: p.getIndices().getArray() })), how);
+  await repaint(t, (c, { width, height }) => { said.skin = pewter(c, width, height, map, how); }); if (shine) await repaint(shine, pewterMetal);
+}
+
 // 3. only the colour, brighter; with --maps the relief and the metal too
 for (const m of d.getRoot().listMaterials()) {
   m.setOcclusionTexture(null).setEmissiveTexture(null);
@@ -81,7 +103,7 @@ for (const m of d.getRoot().listMaterials()) {
   const t = m.getBaseColorTexture(); if (!t) continue;
   const flat = sharp(await sharp(t.getImage()).removeAlpha().resize(TEXTURE, TEXTURE, { fit: 'inside', withoutEnlargement: true }).png({ compressionLevel: 1 }).toBuffer()), px = await flat.clone().raw().toBuffer(); let sum = 0, n = 0;
   for (let i = 0; i < px.length; i += 3) { const l = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]; if (l > 4) { sum += l; n++; } } // the unused black between the parts does not count
-  const light = sum / n, gain = EMBER || VIOLET || CRIMSON ? 1 : GAIN === 'auto' ? Math.max(1, Math.min(1.7, 92 / light)) : +GAIN; said.light = Math.round(light); said.gain = +gain.toFixed(2);
+  const light = sum / n, gain = EMBER || VIOLET || CRIMSON || SKIN ? 1 : GAIN === 'auto' ? Math.max(1, Math.min(1.7, 92 / light)) : +GAIN; said.light = Math.round(light); said.gain = +gain.toFixed(2);
   const q = await flat.linear(gain, 0).raw().toBuffer({ resolveWithObject: true }), c = q.data;
   if (VIOLET) { const [contrast, from, lean, white] = HOW, glow = new Uint8Array(c.length); said.glowing = +violet(c, VIOLET, { contrast, from, lean, white, glow }).toFixed(3);
     if (MAPS) m.setEmissiveTexture(d.createTexture('violet').setImage(new Uint8Array(await sharp(glow, { raw: q.info }).resize(1024).jpeg({ quality: 85 }).toBuffer())).setMimeType('image/jpeg')).setEmissiveFactor([1, 1, 1]); }

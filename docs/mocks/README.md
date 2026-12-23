@@ -33,6 +33,8 @@ scaled down JPEGs of the originals.
 
 ## Ships
 
+- [reef-look.jpg](ships/reef-look.jpg): the nine pictures of the sea-creature
+  fleet; Phex picked the cruiser to be built first ([../ships.md](../ships.md)).
 - [aexes-look.jpg](ships/aexes-look.jpg): the first four ships of the red war-paint
   fleet, second round; Phex: "those are good now" ([../ships.md](../ships.md)).
 - [orb-look.jpg](ships/orb-look.jpg): the look of the grey sphere fleet, a

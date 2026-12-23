@@ -26,7 +26,7 @@ starters. can we render them with texture and then add our dot style on top
 
 ## The page
 
-Tabs for the fleet (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Aexes, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
+Tabs for the fleet (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Aexes, Reef, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
 Play all. A faction's tab has its flagships too, so a whole faction is in one place; Flags has those of every faction (a choice made while building). The layout is the viewer page of [ui-patterns.md](ui-patterns.md): nothing can lie on anything else (Phex: "overlaps like those are a nogo"). Drag to turn, the
 wheel zooms; it turns slowly by itself. Loading shows the row of progress
 dots, as on the rigged characters page. Choices made while building: the
@@ -41,7 +41,7 @@ its weapon ahead (Phex: "moving them out and the next in. with effects playing
 while they stand?": a battle against a mark far off its nose that never fires
 back and is never drawn), and flies out the other side; then the next, round
 and round, the next one loading while this one stands. Its name is big in
-Bungee with its fleet under it (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Aexes, Rim: the entry's `set`; a flagship's faction: its `look`). Each ship comes in the next
+Bungee with its fleet under it (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Aexes, Reef, Rim: the entry's `set`; a flagship's faction: its `look`). Each ship comes in the next
 team's colour (Phex: "go through colors too"). A new ship shows only once it is
 placed off to the side (it once flashed in the middle for a frame). It turns Turn on and Battle off; tapping Play all
 again, Turn, Highlights, Battle or a name stops it.
@@ -209,6 +209,22 @@ then "Yes, make the fleet". The name is Phex's: "Aexes is their name".
 The red stays red in every team; the team colour is in the engines and the dot highlights, and the steel is made neutral so it does not
 take it (`finish.mjs --maps --crimson`). Choices made while building, for Phex to confirm: the weapons, the red that stays.
 
+**Reef** (2026-12-23) is the Alien ships in a second look, as sea creatures: plates of dark pewter with a violet and teal sheen,
+mother-of-pearl, and aqua lights. Phex, with a picture of a sea-creature fleet: "those as variant of our existing ones"; that "our
+existing ones" are the Alien ships is how it was read while building. To the first six: "arent it 9?", so it has all nine. Only the
+idea comes from the picture; the shapes are our own, made from words, and the picture went into no model
+([reef-look.jpg](mocks/ships/reef-look.jpg)).
+
+| Ship | Look | Files |
+| --- | --- | --- |
+| Reef mothership (`reef-mothership`) | a jellyfish: a bell of coloured glass over a hanging city, six arms round it | `models/reef-mothership/` |
+| Reef cruiser (`reef-cruiser`) | a spiral shell with a gun deck for a bow | `models/reef-cruiser/` |
+| Reef destroyer (`reef-destroyer`) | a squid, its arms closed round the lance | `models/reef-destroyer/` |
+| Reef dart (`reef-dart`) | a ray in metal | `models/reef-dart/` |
+
+The aqua lights are in the team colour; the plates, the pearl and the glass keep their own (`finish.mjs --maps --skin`). Choices made
+while building, for Phex to confirm: a fleet with a tab of its own beside the Alien one, the name, the weapons.
+
 The Rim set (2026-12-22): working ships and pirates, the first ones made with
 Sogni instead of Tripo. Phex: "can you try creating a 3D model there? for some
 more ships", and after the first one, "ok, do them".
@@ -300,6 +316,16 @@ The Aexes ones (`aexes-<id>`), from words like the rest of that fleet:
 | Bulwark | layers of thick red shield plates over the whole ship |
 | Jammer | a war drum on its back: a round dark dish with a red middle, horns round it |
 | Burster | a spiked mace: a round armoured head on a dark shaft |
+
+The Reef ones (`reef-<id>`), from words like the rest of that fleet:
+
+| Flagship | Reef |
+| --- | --- |
+| Shifter | a cowrie, dark above, mother-of-pearl below, a lit seam between |
+| Piercer | a narwhal with a twisted lance of mother-of-pearl |
+| Bulwark | a trilobite, rows of shell plates behind a shield |
+| Jammer | a scallop upright on its back is the dish |
+| Burster | a sea urchin, spikes round a burning core |
 
 In the parade each look flies past on its own. The game's
 ships are light versions of these models in 3D
