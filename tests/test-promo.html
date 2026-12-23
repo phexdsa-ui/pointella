@@ -107,12 +107,12 @@ try {
     const t0 = R.state.t;
     check('nothing plays by itself', R.state.t === t0 && R.state.frames === 0);
     const dt = 1 / 30, seen = [];
-    let pageAt = null, pageClock = [], capOn = null, fadeAt = [], modes = [];
+    let pageUrl = '', pageAt = null, pageClock = [], capOn = null, fadeAt = [], modes = [];
     for (let k = 0; k < 200; k++) {
       if (!(await R.step(dt))) break;
       seen.push(R.state.id);
       if (R.state.id === 'p') {
-        const w = R.win; pageAt ??= k; pageClock.push(w.performance.now()); modes.push(w.__clock.mode);
+        const w = R.win; pageUrl ||= w.location.search; pageAt ??= k; pageClock.push(w.performance.now()); modes.push(w.__clock.mode);
         fadeAt.push(+R.frameEl.style.opacity);
         if (R.state.t >= 0.2 && capOn === null) capOn = $('mcap').style.opacity;
       }
@@ -120,6 +120,7 @@ try {
     const count = (id) => seen.filter((x) => x === id).length;
     check('each shot gets its length in pictures (the first one\'s first, at 0 s, is not taken), waiting adds none', count('c') === 14 && count('p') === 24 && count('e') === 9, `${count('c')}, ${count('p')}, ${count('e')}`);
     const d = pageClock.slice(1).map((v, i) => v - pageClock[i]);
+    check('a recording asks for the full ship models (Phex: "nice scenes and videos")', /[?&]full=1(&|$)/.test(pageUrl), pageUrl);
     check('the page\'s clock moves exactly one step a picture', d.length > 5 && d.every((x) => Math.abs(x - 1000 / 30) < 1e-6), d.slice(0, 4).map((x) => x.toFixed(2)).join(' '));
     check('its clock stays held between steps (never runs by itself)', modes.length > 5 && modes.every((m) => m === 'hold'), [...new Set(modes)].join());
     check('the cross-fade follows the film\'s time: 0.6 s from 0 to 1', fadeAt[0] === 0 && fadeAt.at(-1) === 1 && fadeAt.findIndex((x) => x >= 1) === 18, fadeAt.slice(0, 3).join());

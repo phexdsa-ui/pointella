@@ -50,7 +50,8 @@ again, Turn, Highlights, Battle or a name stops it.
 
 Phex (2026-12-23): "are we showing the full quality ships in the test or lighter copies?", then "yes I want the test with the full
 modules too", to see which ones scenes should use: "the low quality are probably perfect for the battle map - but for scenes ... we
-maybe use the high ones. lets see". Not decided yet; everything still uses the light copies.
+maybe use the high ones. lets see". Then, the same day: "didnt we do that all to havr nice scenes and videos?" So the story scene and
+recorded videos fly the full models ([story-scene.md](story-scene.md), "Full models"); the game and the apps stay on the light copies.
 
 | | Light copy | Full model |
 | --- | --- | --- |

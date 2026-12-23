@@ -22,7 +22,7 @@
 <iframe id="stage" title="story scene"></iframe>
 <script type="module">
 import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
-import { makeScene, TALK, TALK_BOSS, TALK_CORE, TALK_STORY, STORY_BEATS } from '../src/story/scene.js';
+import { makeScene, nearestFull, TALK, TALK_BOSS, TALK_CORE, TALK_STORY, STORY_BEATS } from '../src/story/scene.js';
 import { SHIPS as SHIP_LIST, SHIP_TEAMS } from '../src/ships/ships.js';
 import { MONSTERS, MONSTER_IDS } from '../games/lms/rules.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
@@ -47,6 +47,11 @@ try {
   check('the number of ships said is the number flying', many.every((x) => !x.lines.some((l) => l.text.includes('{n}'))) && many.filter((x) => /\d/.test(x.lines[0].text)).every((x) => x.lines[0].text.includes(String(x.ships.length))));
   const fixed = makeScene({ seed: 3, cast, ships, left: cast[0], right: cast[1], count: 2 });
   check('a person or the number of ships can be fixed', fixed.left === cast[0] && fixed.right === cast[1] && fixed.ships.length === 2);
+
+  const fly = [['far', 0.9], ['light', 0.1], ['near', 0.2], ['mid', 0.5], ['near', 0.8]].map(([ship, depth]) => ({ ship, depth })), hasFull = (id) => id !== 'light';
+  const fulls = (max, l = fly) => [...nearestFull(l, hasFull, max)].join();
+  check('full models: the nearest ships that have one, each once, no more than asked', fulls(2) === 'near,mid' && fulls(Infinity) === 'near,mid,far' && fulls(0) === '', `${fulls(2)} | ${fulls(Infinity)}`);
+  check('without a depth (a fight): in their order', fulls(2, fly.map(({ ship }) => ({ ship }))) === 'far,near');
 
   section('the generator: a boss scene');
   const bosses = MONSTER_IDS.map((id) => ({ id, name: MONSTERS[id].name }));
@@ -283,6 +288,21 @@ try {
   check('the one listening keeps it shut', await until(() => s().typing && s().people[talker() === 'left' ? 'right' : 'left'].uJaw.value === 0, 10000));
   frame.src = `../games/scene.html?seed=3&ships=3&look=dots&left=${TEX[0]}&right=${TEX[1]}`;
   check('?look=dots: the same two in dots', await until(() => fresh('look=dots'), 200000) && ['left', 'right'].every((k) => !s().people[k].textured && s().people[k].count > 5000 && d().getElementById(k).querySelector('canvas.tex').hidden));
+  section('full models (Phex: "didnt we do that all to havr nice scenes and videos?")');
+  const HAVE = ships.filter((id) => SHIPS[id].full).sort((a, b) => SHIPS[a].full - SHIPS[b].full), NONE = ships.find((id) => !SHIPS[id].full), [F1, F2] = HAVE; // the smallest, quick to load
+  const open = async (k, id) => { frame.src = `../games/scene.html?look=dots&left=${cast[0]}&right=${cast[1]}&${k}&seed=${id}`; return until(() => fresh(`${k}&seed=${id}`), 200000); };
+  const kinds2 = () => s().flights.map((f) => `${f.f.ship}:${f.ship.full ? 'full' : 'light'}`).join();
+  check('?full=1: every ship that has a full model flies in it, the other in its only one', await open(`full=1&parade=${F1},${NONE},${F2}`, 11) && !s().error && kinds2() === `${F1}:full,${NONE}:light,${F2}:full`, s().error ?? kinds2());
+  const faces = s().flights[0].ship.detail.faces;
+  check('they fly', await (async () => { const x = s().flights.map((f) => f.x); return until(() => s().flights.every((f, i) => f.x !== x[i]), 20000); })());
+  const metal = (f) => { let any = false, ok = true; f.body.traverse((o) => { if (o.isMesh && o.material?.metalnessMap) { any = true; ok &&= !!o.material.envMap; } }); return !any || ok; };
+  check('metal hulls mirror their surroundings, as on the ships page', s().flights.every(metal));
+  let freed = 0; s().flights[0].ship.model.traverse((o) => { if (o.isMesh) o.material.addEventListener('dispose', () => freed++); });
+  await tap(d().getElementById('boss'));
+  check('the next scene gives back the full models it does not need', await until(() => s().ready && s().mode === 'boss', 200000) && (freed > 0 || s().flights.some((f) => f.f.ship === F1)), freed);
+  check('?full=0: the light copies, with fewer faces', await open(`full=0&parade=${F1}`, 12) && kinds2() === `${F1}:light` && s().flights[0].ship.detail.faces < faces, `${kinds2()} ${s().flights[0]?.ship.detail.faces} < ${faces}`);
+  const phone = matchMedia('(pointer: coarse)').matches;
+  check(`nothing asked: ${phone ? 'light on a phone' : 'full on a computer'}`, await open(`parade=${F1}`, 13) && kinds2() === `${F1}:${phone ? 'light' : 'full'}`, kinds2());
   const errors2 = frameErrors(frame);
   check('no errors in the page', errors2.length === 0, errors2.join(' | '));
 } catch (e) { check('the checks ran to the end', false, e.message); }

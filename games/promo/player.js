@@ -25,7 +25,7 @@ export function createPlayer({ stage, card, caption, dots, shots, timeout = 6000
     const el = document.createElement('iframe');
     el.className = 'shot'; el.setAttribute('aria-hidden', 'true'); el.tabIndex = -1;
     el.setAttribute('allow', 'autoplay');
-    el.src = shot.url + (shot.url.includes('?') ? '&' : '?') + 'clock=hold';
+    el.src = shot.url + (shot.url.includes('?') ? '&' : '?') + (record ? 'clock=hold&full=1' : 'clock=hold'); // a recording has time: every ship in its full model
     stage.prepend(el); // behind the shot on screen, but on screen (frames off it stop drawing)
     return el;
   }
