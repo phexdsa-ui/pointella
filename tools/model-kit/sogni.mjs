@@ -9,12 +9,13 @@
 // The key comes from the environment (SOGNI_API_KEY), never from a file or the command line. Everything is asked for
 // on the subscription (billingMode), so no Spark is spent. At most 4 jobs and 2 of these programs at once: more clients
 // are refused (4028). A picture takes seconds, a model 1 to 4 minutes.
+// It signs in with the same name every run (appId in character.mjs); a second one at the same time needs another: SOGNI_APP_ID=<name>.
 // <node_modules>, outside the repo: npm i @sogni-ai/sogni-client https-proxy-agent
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-import { PIPELINES } from './character.mjs';
+import { PIPELINES, appId } from './character.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args.splice(i, 2)[1] : d; };
 const dry = args.includes('--dry') && !!args.splice(args.indexOf('--dry'), 1), NM = opt('modules'), [W, H] = opt('size', '1344x768').split('x').map(Number), TRIES = +opt('tries', 2), PIPE = opt('pipeline', 'default');
@@ -40,7 +41,7 @@ if (process.env.HTTPS_PROXY) { // a cloud session reaches the service through it
   if (!process.env.NODE_USE_ENV_PROXY) console.error('note: start node with NODE_USE_ENV_PROXY=1, so the downloads go through the proxy too');
 }
 const { SogniClient } = await import(pathToFileURL(req.resolve('@sogni-ai/sogni-client')));
-const s = await SogniClient.createInstance({ appId: `model-kit-${Date.now()}`, network: 'fast', apiKey: process.env.SOGNI_API_KEY, logLevel: 'error' });
+const s = await SogniClient.createInstance({ appId: appId('model-kit'), network: 'fast', apiKey: process.env.SOGNI_API_KEY, logLevel: 'error' });
 await s.projects.waitForModels();
 const t0 = Date.now();
 try {

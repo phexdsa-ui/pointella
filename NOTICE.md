@@ -29,7 +29,7 @@ These are **not** covered by the MIT licence. All rights reserved by Phex:
 | The flagships made for Pointella with Sogni (Shifter, Piercer, Bulwark, Jammer, Burster in Terran, alien, dice and Gravity looks) and the Gravity mothership and dart: their models and source pictures | `src/ships/models/flag-*/`, and `alien-`, `dice-` and `gravity-` with `shift`, `pierce`, `guard`, `jam`, `burst`, `gravity-mothership/`, `gravity-dart/` |
 | The Thorn ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/thorn-*/` |
 | The light versions of those ships for Last Man Standing's map | `src/ships/game/` |
-| The buildings made for Pointella with Sogni (station, turret, warp portal, drill, wrecked ship): their models and source pictures | `src/builds/models/` |
+| The buildings made for Pointella with Sogni (station, turret, warp portal, drill, solar array, gas reactor, shipyard, veil anchor, suppression network, deep mining rig, orbital dock, defence grid, the ancient gate, forge, beacon and bastion, wrecked ship): their models and source pictures | `src/builds/models/` |
 | The characters made from Phex's pictures (warrior, green-haired man, mechanic, captain, raider, punk man, punk woman, femme fatale): their models, views, face lines and source pictures | `src/chars/cast/models/<name>/` |
 | The characters' gear: its models and source pictures | `src/chars/gear/models/` |
 | The cast's portraits in dots, sampled from the characters' front views, in the chill opening scene | `games/lms/cast-dots.js` |

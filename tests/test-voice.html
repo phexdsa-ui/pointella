@@ -138,10 +138,12 @@ try {
   check('the words wait for the voice (nothing said yet, nothing typed)', s().typing && s().shown === 0, s().shown);
   F.line.part = 0.5; await wait(150);
   check('half said: half typed', Math.abs(s().shown - Math.floor(text.length / 2)) <= 1, `${s().shown} of ${text.length}`);
-  F.line.part = vowel(text); F.line.lvl = 1; await wait(250);
+  F.line.part = vowel(text); F.line.lvl = 1;
   const side = S.lines[s().line].side;
+  // (waits for the mouth, not a fixed time: a slow machine draws too few frames in a quarter second)
+  await wait(250); await until(() => s().jawNow?.[side] > 0.15, 2000);
   const jawLoud = s().jawNow?.[side];
-  F.line.lvl = 0; await wait(250);
+  F.line.lvl = 0; await until(() => s().jawNow?.[side] < 0.05, 2000);
   const jawQuiet = s().jawNow?.[side];
   check('the mouth follows its loudness: open when loud, resting in a pause', jawLoud > 0.15 && jawQuiet < 0.05, `${jawLoud?.toFixed(2)} -> ${jawQuiet?.toFixed(2)}`);
   F.line.part = 0.99; await wait(150);
