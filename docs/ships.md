@@ -144,7 +144,7 @@ cruisers ward, destroyers lance, darts darts), the names.
 **Thorn** (2026-12-23) is a fifth faction: black ships that look grown, not built. Phex, with pictures of
 black living ships: "we can try to create a faction inspired by to those?" Only the mood comes from those
 pictures; the shapes are our own, made from words, and the pictures went into no model. Phex picked Thorn (horned seed
-pods with ember light) out of four looks and then "Yes, the whole fleet".
+pods with ember light) out of [four looks](mocks/ships/thorn-looks.jpg) and then "Yes, the whole fleet".
 
 | Ship | Look | Files |
 | --- | --- | --- |
@@ -214,7 +214,7 @@ The Thorn ones (`thorn-<id>`), from words like the rest of that fleet, their lig
 
 | Flagship | Thorn |
 | --- | --- |
-| Shifter | a closed ribbed shell, black above, dark violet below, a red seam |
+| Shifter | a closed ribbed shell, a red seam all round, open at the stern |
 | Piercer | a twisted bone-white tusk as long as the ship behind it |
 | Bulwark | two broad ribbed shell plates over the whole ship, light between them |
 | Jammer | four cupped petals round a red ball on a flat ribbed hull |
@@ -258,7 +258,7 @@ mothership, the dice destroyer: about as wide at both ends).
 
 ## Tests
 
-`tests/test-ships.html` (Resources group), with simulated touches, for every
-ship in the list: it loads with its texture and its highlights, is drawn
+`tests/test-ships-fleets.html` and `tests/test-ships-flagships.html` (Resources group; checks in
+`tests/ships-each.js`), with simulated touches, for every ship in the list: it loads with its texture and its highlights, is drawn
 frame after frame, turns by itself, Turn stops and starts that, a drag turns
 it, Highlights hides and shows the dots.
