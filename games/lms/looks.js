@@ -527,7 +527,7 @@ export function drawBuildModel(g, kind, x, y, r, colour, dir, ring = true) {
     for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; dotP(g, x + Math.cos(a) * r * 1.12, y + Math.sin(a) * r * 1.12, Math.max(0.8, r * 0.035)); }
     g.fill();
   }
-  putShip(g, { k, heading: dir, rgb: base }, x, y, r);
+  putShip(g, { k, heading: dir, rgb: base }, x, y, r * 1.06);
   return true;
 }
 

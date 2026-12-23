@@ -19,16 +19,28 @@ Sogni"). Phex picked "buildings" as the next set after the ships.
 | Turret | the turret | twin barrels on an eight-sided plate |
 | Warp portal | the warp portal | upright gate, lilac and blue swirl, open from behind |
 | Drill | the drill | lattice tower on an asteroid with ore veins |
+| Solar array | the solar array | mast with an amber lamp, two big panels |
+| Gas reactor | the gas reactor | reactor ring round a chimney, four lilac gas spheres |
+| Shipyard | the shipyard | open dock under three arches, a ship half built, a yellow crane |
+| Veil anchor | the veil anchor | obelisk with a white orb, three floating blue rings |
+| Suppression network | on a beaten planet | six pylons round a caged magenta sphere |
+| Deep mining rig | planet upgrade | derrick over a glowing drill, a silo |
+| Orbital dock | planet upgrade | landing ring on a column, two ships parked |
+| Ancient gate | core ruin | stone ring, magenta swirl, steps |
+| Ancient forge | core ruin | stepped pyramid, a plasma sphere in claws |
+| Ancient beacon | core ruin | stone tower with an amber crystal |
 | Wrecked ship | not one you build | our heavy cruiser, torn open, engines dead |
 
-The first four follow the game's own designs (`games/lms/struct-art.js`), so they
+All but the wreck follow the game's own designs (`games/lms/struct-art.js`), so they
 read as the same buildings. The map draws light
 versions of them ([lms/model-ships.md](lms/model-ships.md), "Buildings"). The full
 ones are for close-ups (scenes, trailers, the page of a team's buildings); that is
 a later step.
 
 Choices made while building, for Phex to confirm: a page of their own next to
-Ships, the wreck made from our own heavy cruiser, team colour on the lights only.
+Ships, the wreck made from our own heavy cruiser, team colour on the lights only, one
+look for all ancient ones (dark stone, bronze, magenta lines) so they stand
+apart from what teams build.
 
 Tests: `tests/test-builds.html` (every building in the list, with touches) and
 the buildings lines in `tests/test-viewers.html` (nothing overlaps).

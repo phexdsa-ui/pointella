@@ -75,17 +75,20 @@ wash and which ship flies as what):
 
 ## Buildings
 
-Chill's station, turret, warp portal and drill, from the models of
-[builds.md](../builds.md). Phex: "anything else to turn into 3d?". The other
-twelve kinds have no model yet and stay dots. Choices made while building:
+Fourteen of Chill's sixteen kinds (defence grid and ancient bastion to come), from the models of [builds.md](../builds.md). Phex:
+"anything else to turn into 3d?", then "yes" to the buildings. Choices made
+while building:
 
 - 3D from 9 px of radius up. A ring of dots and a glow in the team colour say
   whose it is; a hurt one shows its health dots instead of the ring. Level and
   store marks stay as they were; sites stay dotted outlines.
-- The station turns slowly, a turret faces what it last shot at.
-- The portal's swirl keeps its own colours.
+- Station and orbital dock turn slowly, a turret and a defence grid face what
+  they last shot at. A grid's fire shows as dots now, like a turret's.
+- The energy of portal, veil anchor, suppression network and ancient gate keeps
+  its own colours; other lights take the team's.
 - The station, the largest, gets a mothership's mesh and 1024 px (1.2 MB); the
-  others a flagship's (about 0.2 MB each). Made with `game.mjs`, like the ships.
+  others about 15,000 triangles close up and 512 px (0.35 to 0.7 MB each, all
+  about 7 MB): with a flagship's 6,000 they looked melted close up. Made with `game.mjs`, like the ships.
 
 ## Steps
 
@@ -93,8 +96,8 @@ twelve kinds have no model yet and stay dots. Choices made while building:
 2. Flagships, drawn bigger so they show at normal zoom.
 3. Darts, Lances and Wards, on the map, in the setup and the guide.
 4. Convoys and pirates in Chill.
-5. The four buildings that have models. Next, if Phex likes them: models for
-   the other buildings, then monsters.
+5. The buildings. Next, if Phex wants them: monsters and space whales, then
+   asteroids; planets and suns stay dots.
 
 All built. Phex on going from 2 to 3: "just proceed".
 

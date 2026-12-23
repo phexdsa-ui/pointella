@@ -119,6 +119,10 @@ export const SHAPES = {
   'st-forge': I('Structures', 'Ancient forge', '', [['steel', (d) => { d.r(10, 76, 80, 16); d.r(24, 62, 52, 14); }], ['rose', (d) => d.c(50, 34, 16)], ['ink', (d) => d.c(50, 34, 6)]]),
   'st-beacon': I('Structures', 'Ancient beacon', '', [['steel', (d) => d.p([[38, 94], [44, 30], [56, 30], [62, 94]])], ['amber', (d) => d.p([[50, 22], [96, 6], [96, 40]])], ['ink', (d) => d.c(50, 22, 8)]]),
   'st-bastion': I('Structures', 'Ancient bastion', '', [['steel', (d) => { d.r(8, 72, 84, 20); }], ['mint', (d) => d.a(50, 72, 32, Math.PI, TAU, 7)], ['ink', (d) => { d.l([[30, 64], [14, 30]], 6); d.l([[70, 64], [86, 30]], 6); }]]),
+  'st-network': I('Structures', 'Suppression network', '', [['steel', (d) => { d.l([[16, 92], [22, 30]], 7); d.l([[84, 92], [78, 30]], 7); }], ['sky', (d) => { d.c(22, 20, 8); d.c(78, 20, 8); }], ['rose', (d) => d.c(50, 58, 17)]]),
+  'st-rig': I('Structures', 'Deep mining rig', '', [['steel', (d) => { d.l([[12, 92], [34, 10], [56, 92]], 6); d.r(66, 40, 24, 52); }], ['amber', (d) => d.l([[34, 40], [28, 54], [40, 66], [28, 78], [34, 92]], 6)]]),
+  'st-dock': I('Structures', 'Orbital dock', '', [['steel', (d) => { d.e(50, 34, 42, 18, 0, 8); d.r(45, 34, 10, 58); }], ['amber', (d) => { d.c(12, 34, 6); d.c(88, 34, 6); }], ['sky', (d) => d.c(50, 14, 7)]]),
+  'st-grid': I('Structures', 'Defence grid', '', [['steel', (d) => { d.p([[8, 92], [92, 92], [74, 64], [26, 64]]); d.a(50, 62, 20, Math.PI, TAU, 9); }], ['rose', (d) => d.l([[60, 46], [90, 24]], 7)], ['sky', (d) => d.a(50, 64, 42, Math.PI * 1.08, Math.PI * 1.6, 5)]]),
   // ---- numbers' icons ----
   health: I('Numbers', 'Health', '', [['rose', (d) => d.p([[50, 88], [12, 50], [12, 28], [30, 14], [50, 28], [70, 14], [88, 28], [88, 50]])], ['ink', (d) => d.c(32, 32, 7)]]),
   range: I('Numbers', 'Fire range', '', [['rose', (d) => { d.a(14, 86, 34, -Math.PI / 2, 0, 7); }], ['coral', (d) => d.a(14, 86, 62, -Math.PI / 2, 0, 7)], ['ink', (d) => d.c(14, 86, 9)]]),

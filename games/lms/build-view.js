@@ -26,16 +26,17 @@ export const KIND_COLOUR = Object.freeze({ station: C['mood-sky'], solar: C['moo
 const dotP = (g, x, y, r) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); };
 const teamCol = (t) => TEAMS[t]?.color ?? C.dot;
 
-// which way a building looks: the station turns slowly, a turret to what it last shot at, the others stand still
-const FACE = { drill: 0.5, portal: 1.2, turret: -0.6 }, aims = new Map();
+// which way a building looks: station and dock turn slowly, a turret and a grid to what they last shot at, the others
+// stand still, their fronts towards you
+const FACE = { drill: 0.5, turret: -0.6, grid: 0.6, reactor: 0.4, network: 0.3, forge: 0.5, beacon: 0.5, anchor: 0.3 }, aims = new Map();
 function faceOf(s, game, t) {
-  if (s.kind === 'station') return t * 0.12;
-  if (s.kind === 'turret') {
+  if (s.kind === 'station' || s.kind === 'dock') return t * 0.12;
+  if (s.kind === 'turret' || s.kind === 'grid') {
     const m = s.shot != null ? game.M?.(s.shot) : s.shotP != null ? game.pir?.p(s.shotP) : null;
     if (m) aims.set(s.id, Math.atan2(m.y - s.y, m.x - s.x));
-    return aims.get(s.id) ?? FACE.turret;
+    return aims.get(s.id) ?? FACE[s.kind];
   }
-  return FACE[s.kind] ?? 0;
+  return FACE[s.kind] ?? 1.2;
 }
 export function drawStructs(g, game, v) {
   const { S, z, t, W, H } = v;
@@ -92,7 +93,7 @@ export function drawStructs(g, game, v) {
       const m = 10;
       for (let i = 0; i < m * Math.min(1, s.store / K.store); i++) { const a = -Math.PI / 2 + i / m * Math.PI; g.fillStyle = RES_COLOUR.ore; g.beginPath(); dotP(g, x + Math.cos(a) * r * 1.3, y + Math.sin(a) * r * 1.3, Math.max(1, r * 0.06)); g.fill(); }
     }
-    if ((s.kind === 'turret' || s.kind === 'bastion') && s.shot != null) {   // firing at a monster: a line of dots
+    if ((s.kind === 'turret' || s.kind === 'bastion' || s.kind === 'grid') && s.shot != null) {   // firing at a monster: a line of dots
       const m = game.M?.(s.shot);
       if (m?.alive && Math.hypot(m.x - s.x, m.y - s.y) < K.range) {
         const [mx, my] = S(m.x, m.y);
@@ -100,7 +101,7 @@ export function drawStructs(g, game, v) {
       }
       s.shot = null;
     }
-    if ((s.kind === 'turret' || s.kind === 'bastion') && s.shotP != null) {   // firing at a pirate
+    if ((s.kind === 'turret' || s.kind === 'bastion' || s.kind === 'grid') && s.shotP != null) {   // firing at a pirate
       const p = game.pir?.p(s.shotP);
       if (p) { const [px, py] = S(p.x, p.y); for (let i = 0; i < 6; i++) { const k = (t * 2.5 + i / 6) % 1; g.fillStyle = kc; g.beginPath(); dotP(g, x + (px - x) * k, y + (py - y) * k, Math.max(1, 5 * z)); g.fill(); } }
       s.shotP = null;
