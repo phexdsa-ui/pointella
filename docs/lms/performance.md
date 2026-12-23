@@ -196,7 +196,8 @@ still").
 ## The frame meter (?fps)
 
 Add `?fps` to the game's address (`games/lms.html?mode=rift&fps`) for a small
-meter top left (`games/lms/fps.js`), twice a second:
+touch field top left (`ui/fps.js`): the frames a second (Phex: "a small touchfield in the top left corner.
+expandable to the detail version"). A tap opens the details, twice a second:
 
 - `58 fps · 17 ms (95% 24)`: frames a second, the time between frames
   (median, and the slowest 5% are slower than the number in brackets).
@@ -208,7 +209,7 @@ meter top left (`games/lms/fps.js`), twice a second:
   (`gpu off` with `?gl=0` or no WebGL2).
 
 - `map: rift 3.1 · ms 2.0 · rocks 1.2`: the map's five biggest parts, ms a
-  frame on average (`view.parts`, timed only with `?fps`): `ground` (events,
+  frame on average (`view.parts`, timed only while the details are open): `ground` (events,
   wakes, the ground's springs), `field`, `system`, `rift` (Rift Breach's band,
   anchors, HQs), `rocks`, `items` (deposits, structures, bonuses, monsters),
   `battles`, `ms` (motherships), `jumps`, `fleets`, `chill` (cargo, convoys,
@@ -217,7 +218,9 @@ meter top left (`games/lms/fps.js`), twice a second:
   its parts, so a spike that the average hides shows its cause (Phex: "there
   is some hidden expensive draw": the same view took 13 ms and 228 ms).
 
-A screenshot of it on a phone says where the time goes there.
+Brawl has the same field, always on.
+
+A screenshot of the details on a phone says where the time goes there.
 
 ## Rift Breach's models on the GPU (2026-12-21)
 
