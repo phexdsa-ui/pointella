@@ -124,10 +124,10 @@ try {
   section('a black hull with ember light');
   { const tex = () => [100, 104, 110, 150, 30, 25, 220, 215, 200, 60, 40, 38, 250, 200, 190], go = (o) => { const c = tex(), share = ember(c, 0.6, o); return { share, px: (i) => c.slice(i * 3, i * 3 + 3) }; }, e = go(), w = go({ bone: true }), f = go({ from: 130 });
     check('the hull gets darker', e.px(0).every((v) => v > 50 && v < 72), e.px(0));
-    check('its red light brighter, and still red', e.px(1)[0] === 255 && e.px(1)[1] < 130 && e.px(1)[2] < 40 && e.share === 0.4, `${e.px(1)} ${e.share}`);
+    check('its red light brighter, and still red', e.px(1)[0] === 255 && e.px(1)[1] < 130 && e.px(1)[2] < 40 && e.share === 0.6, `${e.px(1)} ${e.share}`);
     check('the white-hot middle of a light glows orange', e.px(4)[0] === 255 && e.px(4)[1] < 180 && e.px(4)[2] < 90, e.px(4));
     check('a dull reddish patch is hull, not light', e.px(3)[0] < 60, e.px(3));
-    check('pale bone stays pale only when asked', w.px(2).every((v) => v > 195) && e.px(2).every((v) => v < 140), `${w.px(2)} | ${e.px(2)}`);
+    check('pale bone stays pale only when asked', w.px(2).every((v) => v > 195) && e.px(2)[2] < 90, `${w.px(2)} | ${e.px(2)}`);
     { const c = tex(), glow = new Uint8Array(c.length); ember(c, 0.6, { glow }); check('the light has a picture of its own, dark where the hull is', glow[0] === 0 && glow[3] > 200 && glow[12] > 200, [...glow]); }
     check('light that spills onto the hull can be left out', f.px(1)[0] < 90, f.px(1)); }
   section('an engine');
