@@ -106,3 +106,18 @@ export function nozzleFloor(P, x, y, r) {
   if (!z.length) return null;
   z.sort((a, b) => a - b); return z[0] - 0.002;
 }
+
+/** A black hull with ember light in its gaps (the Thorn ships). c: r, g, b, r, g, b, ... of a texture, changed in place;
+ *  answers the share that glows. gain: how much of its light the hull keeps, greyer. from: how red a spot must be to glow;
+ *  duller red is hull. A pale, reddish spot is the white-hot middle of a light and glows too. bone: pale grey stays pale. */
+export function ember(c, gain, { from = 34, bone = false } = {}) {
+  const ramp = (v, a, b) => Math.min(1, Math.max(0, (v - a) / (b - a))); let lit = 0;
+  for (let i = 0; i < c.length; i += 3) {
+    const r = c[i], g = c[i + 1], b = c[i + 2], next = Math.max(g, b), l = (r + g + b) / 3;
+    const red = r > 1.45 * next ? ramp(r - next, from, from + 60) : 0, core = r > 1.12 * next ? ramp(l, 105, 145) * (1 - red) : 0, k = red + core;
+    const hot = core > red ? [255, 62 + g * 0.3, 25 + b * 0.15] : [r * 2.6 + 30, g * 1.5 + r * 0.35, b];
+    const dim = bone ? gain + (1 - gain) * ramp(l, 120, 180) : gain, soot = 0.6 * (1 - ramp(r - next, from / 2, from) * 0.6); if (k > 0.5) lit++;
+    for (let j = 0; j < 3; j++) c[i + j] = Math.min(255, Math.round((l + (c[i + j] - l) * soot) * dim * (1 - k) + hot[j] * k));
+  }
+  return lit / (c.length / 3);
+}

@@ -1,7 +1,7 @@
 // From a generated model to the files the repo wants (docs/model-kit.md):
 //
 //   node tools/model-kit/finish.mjs --modules <node_modules> <raw.glb> <out folder>/<id> [--kind ship|front|round]
-//        [--gain auto|1.4] [--engines "x,y;x,y" --r 0.03] [--cut "x < -0.1 && y < -0.05"] [--white] [--flip] [--picture source.png]
+//        [--gain auto|1.4] [--engines "x,y;x,y" --r 0.03] [--cut "x < -0.1 && y < -0.05"] [--white] [--ember 0.62,34] [--flip] [--picture source.png]
 //
 // Stands the model up (geometry.mjs), keeps only its colour, brightens it, compresses it: <id>.glb, and the same mesh
 // at about 20 000 faces for the highlights: <id>-low.glb. Prints what it found and writes it to <id>.kit.json (not for
@@ -12,16 +12,18 @@
 //              a glowing disc goes on the floor of each
 //   --cut      faces whose middle this is true for go (x across, y up, z to the front, in the placed model)
 //   --white    bright grey becomes neutral, so the team colour (which takes bright, bluish spots) leaves it alone
+//   --ember    a black hull with red light in its gaps: the hull that much of its light, the red lifted to a glow; with --white pale bone stays pale
+//              (instead of --gain); after the comma how red it must be to glow, 34 unless said (a picture whose light spills: 100)
 //   --flip     turned round: the nose was at the far end
 // <node_modules>, outside the repo: npm i @gltf-transform/core @gltf-transform/functions @gltf-transform/extensions meshoptimizer sharp
 import { createRequire } from 'node:module';
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
-import { cross, endsOf, frameOf, nozzleFloor, place, unit } from './geometry.mjs';
+import { cross, ember, endsOf, frameOf, nozzleFloor, place, unit } from './geometry.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args.splice(i, 2)[1] : d; }, flag = (k) => { const i = args.indexOf(`--${k}`); return i >= 0 && !!args.splice(i, 1); };
-const NM = opt('modules'), KIND = opt('kind', 'ship'), GAIN = opt('gain', 'auto'), ENGINES = opt('engines', ''), R = +opt('r', 0.03), CUT = opt('cut', ''), PICTURE = opt('picture'), WHITE = flag('white'), FLIP = flag('flip');
+const NM = opt('modules'), KIND = opt('kind', 'ship'), GAIN = opt('gain', 'auto'), ENGINES = opt('engines', ''), R = +opt('r', 0.03), CUT = opt('cut', ''), PICTURE = opt('picture'), [EMBER, RED] = opt('ember', '0').split(',').map(Number), WHITE = flag('white'), FLIP = flag('flip');
 const [RAW, OUT] = args;
 if (!NM || !RAW || !OUT || !['ship', 'front', 'round'].includes(KIND)) { console.error('usage: node tools/model-kit/finish.mjs --modules <node_modules> <raw.glb> <out folder>/<id> [--kind ship|front|round] ... (see the top of this file)'); process.exit(1); }
 const load = async (name) => { const x = await import(pathToFileURL(createRequire(join(NM, 'x.js')).resolve(name))); return name === 'sharp' ? x.default : x; };
@@ -69,8 +71,9 @@ for (const m of d.getRoot().listMaterials()) {
   const t = m.getBaseColorTexture(); if (!t) continue;
   const flat = sharp(t.getImage()).removeAlpha(), px = await flat.clone().raw().toBuffer(); let sum = 0, n = 0;
   for (let i = 0; i < px.length; i += 3) { const l = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]; if (l > 4) { sum += l; n++; } } // the unused black between the parts does not count
-  const light = sum / n, gain = GAIN === 'auto' ? Math.max(1, Math.min(1.7, 92 / light)) : +GAIN; said.light = Math.round(light); said.gain = +gain.toFixed(2);
+  const light = sum / n, gain = EMBER ? 1 : GAIN === 'auto' ? Math.max(1, Math.min(1.7, 92 / light)) : +GAIN; said.light = Math.round(light); said.gain = +gain.toFixed(2);
   const q = await flat.linear(gain, 0).raw().toBuffer({ resolveWithObject: true }), c = q.data;
+  if (EMBER) said.glowing = +ember(c, EMBER, { from: RED, bone: WHITE }).toFixed(3);
   if (WHITE) for (let i = 0; i < c.length; i += 3) { const hi = Math.max(c[i], c[i + 1], c[i + 2]), lo = Math.min(c[i], c[i + 1], c[i + 2]); if (hi > 120 && (hi - lo) / hi < 0.3) { c[i] = c[i + 1]; c[i + 2] = Math.min(c[i + 2], c[i + 1]); } }
   t.setImage(new Uint8Array(await sharp(c, { raw: q.info }).jpeg({ quality: 80 }).toBuffer())).setMimeType('image/jpeg');
 }

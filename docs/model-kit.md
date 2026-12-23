@@ -103,7 +103,7 @@ Choices made while building: two pictures a round, a stop to look before the 3D 
    Kind: `ship`; `front` for a thing that stands and has a left and a right (turret, gate); `round` for one that has
    none (station). Read what it says: `notes` name what it was unsure of, `ends.says` is the entry's `front`.
 4. **Look.** `look.mjs out.jpg src/ships/models/<id>/<id>.glb`. Wrong way round: `--flip`. Too dark or too bright:
-   `--gain`. White steel in the team colour: `--white`. A loose part or a made-up back: `--cut`. Dark engines: read
+   `--gain`. White steel in the team colour: `--white`. A black hull with red light in its gaps (the Thorn ships): `--ember 0.62`. A loose part or a made-up back: `--cut`. Dark engines: read
    their middles off the back view, `--engines "x,y;x,y" --r <radius>`.
 5. **Light, for the game** (any ship it flies). `game.mjs src/ships/game 1024 <id>`, a flagship with 512, a small ship with 256: its light version for Last
    Man Standing's map ([lms/model-ships.md](lms/model-ships.md)). Redo it whenever that ship's model changes.

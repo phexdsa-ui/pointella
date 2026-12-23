@@ -14,7 +14,7 @@
 import { createChecks } from './test-touch.js';
 import { askModel, askPictures, checkModel, explain, filtered, findModel, gather, HELP, isPicture, MODELS, PIPELINES, readArgs, readChoice, sharpHead, viewPage } from '../tools/model-kit/character.mjs';
 import { cropHead, FITS, headIn, join, readGlb, readPng, writeGlb, writePng } from '../tools/model-kit/join.mjs';
-import { cross, dot, endsOf, frameOf, nozzleFloor, place, unit } from '../tools/model-kit/geometry.mjs';
+import { cross, dot, endsOf, frameOf, nozzleFloor, place, unit, ember } from '../tools/model-kit/geometry.mjs';
 
 // Node's zlib as far as the kit needs it, with nothing packed (blocks of up to 65535 bytes as they are)
 const zlib = {
@@ -121,6 +121,14 @@ try {
       check('nothing in the whole time fails, with two extra jobs at most', /stuck/.test(e.error) && e.started === 4 && e.cancelled === 4, JSON.stringify(e));
       check('one refused, one there: the one counts', f.n === 1, JSON.stringify(f)); }
     check('a name with a tag in it stays text on the model\'s page', !viewPage('<b>x', 'AAAA').includes('<b>') && viewPage('x', 'AAAA').includes('base64,AAAA')); }
+  section('a black hull with ember light');
+  { const tex = () => [100, 104, 110, 150, 30, 25, 220, 215, 200, 60, 40, 38, 250, 200, 190], go = (o) => { const c = tex(), share = ember(c, 0.6, o); return { share, px: (i) => c.slice(i * 3, i * 3 + 3) }; }, e = go(), w = go({ bone: true }), f = go({ from: 130 });
+    check('the hull gets darker', e.px(0).every((v) => v > 50 && v < 72), e.px(0));
+    check('its red light brighter, and still red', e.px(1)[0] === 255 && e.px(1)[1] < 130 && e.px(1)[2] < 40 && e.share === 0.4, `${e.px(1)} ${e.share}`);
+    check('the white-hot middle of a light glows orange', e.px(4)[0] === 255 && e.px(4)[1] < 180 && e.px(4)[2] < 90, e.px(4));
+    check('a dull reddish patch is hull, not light', e.px(3)[0] < 60, e.px(3));
+    check('pale bone stays pale only when asked', w.px(2).every((v) => v > 195) && e.px(2).every((v) => v < 140), `${w.px(2)} | ${e.px(2)}`);
+    check('light that spills onto the hull can be left out', f.px(1)[0] < 90, f.px(1)); }
   section('an engine');
   { const P = []; for (let i = 0; i < 4000; i++) { const a = rnd() * 7, r = Math.sqrt(rnd()) * 0.05; P.push(0.1 + Math.cos(a) * r, 0.02 + Math.sin(a) * r, r > 0.03 ? -0.45 : -0.4); }
     check('the glow goes on the nozzle\'s floor, not on its rim', Math.abs(nozzleFloor(P, 0.1, 0.02, 0.03) + 0.402) < 0.001, nozzleFloor(P, 0.1, 0.02, 0.03));

@@ -153,11 +153,12 @@ try {
   await tap(d().getElementById('fight'));
   await tap(tourBtn); await tap(d().querySelector(`#fleet [data-ship="${ids[2]}"]`));
   check('a name tap stops it and shows that one', !s().tour && await until(() => s().ship === ids[2], 90000));
-  { const odd = ids.filter((id) => !['gravity', 'terran', 'alien', 'dice', 'rim', 'flagship'].includes(SHIPS[id].set)); check('every ship belongs to a fleet, named under it in the tour (gravity, terran, alien, dice, rim, flagship)', !odd.length, odd.join(' ')); }
+  { const odd = ids.filter((id) => !['gravity', 'terran', 'alien', 'dice', 'thorn', 'rim', 'flagship'].includes(SHIPS[id].set)); check('every ship belongs to a fleet, named under it in the tour (gravity, terran, alien, dice, thorn, rim, flagship)', !odd.length, odd.join(' ')); }
   { // the flagships: every one the game has, by its name, its key with its own icon
     const F = ids.filter((id) => SHIPS[id].flag);
-    for (const look of ['terran', 'alien', 'dice', 'gravity']) { const L = F.filter((id) => SHIPS[id].look === look); check(`every flagship of the game has a ${look} ship, with its name`, L.map((id) => SHIPS[id].flag).join() === FLAG_IDS.join() && L.every((id) => SHIPS[id].title.endsWith(FLAGS[SHIPS[id].flag].name) && SHIPS[id].set === 'flagship'), L.join()); }
+    for (const look of ['terran', 'alien', 'dice', 'gravity', 'thorn']) { const L = F.filter((id) => SHIPS[id].look === look); check(`every flagship of the game has a ${look} ship, with its name`, L.map((id) => SHIPS[id].flag).join() === FLAG_IDS.join() && L.every((id) => SHIPS[id].title.endsWith(FLAGS[SHIPS[id].flag].name) && SHIPS[id].set === 'flagship'), L.join()); }
     check('Gravity is a whole faction: Phex\'s first three ships, a mothership and a dart', ids.filter((id) => SHIPS[id].set === 'gravity').join() === 'frigate,destroyer,cruiser,gravity-mothership,gravity-dart');
+    check('Thorn is a whole faction too: mothership, cruiser, destroyer, dart', ids.filter((id) => SHIPS[id].set === 'thorn').join() === 'thorn-mothership,thorn-cruiser,thorn-destroyer,thorn-dart');
     const wrong = F.filter((id) => !d().querySelector(`#fleet [data-ship="${id}"] [data-icon="${SHIPS[id].flag}"]`)); check('... and its key shows its own icon', !wrong.length, wrong.join()); }
   const errors = frameErrors(frame);
   check('no errors in the page', errors.length === 0, errors.join(' | '));
