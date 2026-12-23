@@ -6,6 +6,7 @@ A ship of the Reef fleet ([docs/ships.md](../../../../docs/ships.md), "The fleet
 | --- | --- |
 | `source/picture.jpg` | the picture (2026-12-23), made on Sogni from words alone; for the model it was put on a plain grey ground with the engines off by a second edit |
 | `reef-jam.glb` | textured model from that one picture, about 300,000 faces, 2K texture |
+| `models-full/ships/reef-jam.glb` | the full model, about 700,000 faces, 4K texture: step 2 with `--texture 4096 --faces 9999999` |
 | `reef-jam-low.glb` | the same mesh cut to about 20,000 faces, for the highlights |
 
 The words: "An alien electronic warfare ship inspired by a scallop: a long low armoured hull of dark pewter plates with an iridescent violet sheen, carrying on its back one gigantic open fan-shaped scallop shell standing upright like a radar dish, ribbed mother-of-pearl inside with a glowing aqua pearl held at its centre on a thick metal arm, two tall antenna masts behind it, swept side fins, engines at the stern, a ring of aqua dots on the flank, tiny lit windows and exposed machinery. Strange, watchful."

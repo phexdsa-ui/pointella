@@ -6,6 +6,7 @@ A ship of the Reef fleet ([docs/ships.md](../../../../docs/ships.md), "The fleet
 | --- | --- |
 | `source/picture.jpg` | the picture (2026-12-23), made on Sogni from words alone; for the model it was put on a plain grey ground with the engines off by a second edit |
 | `reef-cruiser.glb` | textured model from that one picture, about 300,000 faces, 2K texture |
+| `models-full/ships/reef-cruiser.glb` | the full model, about 700,000 faces, 4K texture: step 2 with `--texture 4096 --faces 9999999` |
 | `reef-cruiser-low.glb` | the same mesh cut to about 20,000 faces, for the highlights |
 
 The words: "A heavy alien battlecruiser grown from a great spiral shell: a giant ridged ammonite spiral of dark pewter and mother-of-pearl plates forms the stern, flowing forward into a long broad armoured bow of overlapping shell plates, gun turrets along the back, clusters of thick cannon barrels at the bow, aqua light glowing in the seams between the plates and in the centre of the spiral, thousands of tiny machine details. Heavy, ancient, powerful."

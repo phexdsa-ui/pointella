@@ -30,7 +30,7 @@ These are **not** covered by the MIT licence. All rights reserved by Phex:
 | The Dusk ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/dusk-*/` |
 | The Orb ships made for Pointella by code (mothership, cruiser, destroyer, dart, five flagships): their models | `src/ships/models/orb-*/` |
 | The Aexes ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/aexes-*/` |
-| The Reef ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/reef-*/` |
+| The Reef ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/reef-*/`, `models-full/ships/reef-*` |
 | The Thorn ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/thorn-*/` |
 | The light versions of those ships for Last Man Standing's map | `src/ships/game/` |
 | The buildings made for Pointella with Sogni (station, turret, warp portal, drill, solar array, gas reactor, shipyard, veil anchor, suppression network, deep mining rig, orbital dock, defence grid, the ancient gate, forge, beacon and bastion, wrecked ship): their models and source pictures | `src/builds/models/` |

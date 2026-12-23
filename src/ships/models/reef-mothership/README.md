@@ -6,6 +6,7 @@ A ship of the Reef fleet ([docs/ships.md](../../../../docs/ships.md), "The fleet
 | --- | --- |
 | `source/picture.jpg` | the picture (2026-12-23), made on Sogni from words alone; for the model it was put on a plain grey ground with the engines off by a second edit |
 | `reef-mothership.glb` | textured model from that one picture, about 300,000 faces, 2K texture |
+| `models-full/ships/reef-mothership.glb` | the full model, about 700,000 faces, 4K texture: step 2 with `--texture 4096 --faces 9999999` |
 | `reef-mothership-low.glb` | the same mesh cut to about 20,000 faces, for the highlights |
 
 The words: "Extreme wide shot, a distant alien space station ship floating alone in the middle of vast empty black space, seen whole, filling only half of the picture height. It has the outline of a jellyfish: on top a wide domed bell of thick iridescent aqua and violet glass between dark pewter ribs, the rim edged with short curved metal claws; below it a long tapering column of dark plated towers and docks that ends in one sharp point far below, tiny lit windows; six thick segmented metal arms hang in a ring around the column, shorter than it. Sunlight from the upper right, blue rim light, a few faint stars, epic science fiction concept art, extremely detailed, sharp focus, no planet, no text, no people."

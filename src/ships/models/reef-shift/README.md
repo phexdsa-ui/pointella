@@ -6,6 +6,7 @@ A ship of the Reef fleet ([docs/ships.md](../../../../docs/ships.md), "The fleet
 | --- | --- |
 | `source/picture.jpg` | the picture (2026-12-23), made on Sogni from words alone; for the model it was put on a plain grey ground with the engines off by a second edit |
 | `reef-shift.glb` | textured model from that one picture, about 300,000 faces, 2K texture |
+| `models-full/ships/reef-shift.glb` | the full model, about 700,000 faces, 4K texture: step 2 with `--texture 4096 --faces 9999999` |
 | `reef-shift-low.glb` | the same mesh cut to about 20,000 faces, for the highlights |
 
 The words: "A smooth closed alien warship inspired by a cowrie seashell: a long egg-shaped hull split into two halves, the upper half of dark pewter armour plates with an iridescent violet sheen, the lower half of pale polished mother-of-pearl plates, between them one long wavy toothed seam running from bow to stern and glowing aqua, low streamlined fins, small engines at the stern, a ring of aqua dots on the flank, fine panel lines and tiny machine details everywhere. Sleek, mysterious, elegant."
