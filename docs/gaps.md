@@ -126,8 +126,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   table's own fault, not the test's: `spreadDice` stops after 60 rounds of pushing and `diceFit` counts only the
   area, so dice in a corner of a nearly full table can stay stuck. A step that doesn't come apart could be refused.
 - `test-dice-ring` takes up to its whole 10 minutes on GitHub: it could be split in two pages.
-- `test-ships` takes over 8 minutes for its forty ships on GitHub, and Play all's checks failed there once and passed
-  alone (2026-12-22): it could be split in two pages.
+- `test-ships` takes over 8 minutes for its forty ships on GitHub: it could be split in two pages.
 - `tests/run-all.mjs` with 4 pages at once: timing checks in `test-lms`,
   `test-playfield`, `test-dice-dots`, `test-ring-close`, `test-packs` and
   `test-dice-app` failed and passed alone. Trust a failure only after a rerun alone.
