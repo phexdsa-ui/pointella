@@ -33,6 +33,8 @@ scaled down JPEGs of the originals.
 
 ## Ships
 
+- [relic-fleet.jpg](ships/relic-fleet.jpg): the nine finished bronze ships and
+  their four team colours; Phex: "Yes, as 'Relic'" ([../ships.md](../ships.md)).
 - [aexes-look.jpg](ships/aexes-look.jpg): the first four ships of the red war-paint
   fleet, second round; Phex: "those are good now" ([../ships.md](../ships.md)).
 - [orb-look.jpg](ships/orb-look.jpg): the look of the grey sphere fleet, a

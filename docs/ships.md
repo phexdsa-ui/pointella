@@ -26,7 +26,7 @@ starters. can we render them with texture and then add our dot style on top
 
 ## The page
 
-Tabs for the fleet (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Aexes, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
+Tabs for the fleet (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Aexes, Relic, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
 Play all. A faction's tab has its flagships too, so a whole faction is in one place; Flags has those of every faction (a choice made while building). The layout is the viewer page of [ui-patterns.md](ui-patterns.md): nothing can lie on anything else (Phex: "overlaps like those are a nogo"). Drag to turn, the
 wheel zooms; it turns slowly by itself. Loading shows the row of progress
 dots, as on the rigged characters page. Choices made while building: the
@@ -41,7 +41,7 @@ its weapon ahead (Phex: "moving them out and the next in. with effects playing
 while they stand?": a battle against a mark far off its nose that never fires
 back and is never drawn), and flies out the other side; then the next, round
 and round, the next one loading while this one stands. Its name is big in
-Bungee with its fleet under it (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Aexes, Rim: the entry's `set`; a flagship's faction: its `look`). Each ship comes in the next
+Bungee with its fleet under it (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Aexes, Relic, Rim: the entry's `set`; a flagship's faction: its `look`). Each ship comes in the next
 team's colour (Phex: "go through colors too"). A new ship shows only once it is
 placed off to the side (it once flashed in the middle for a frame). It turns Turn on and Battle off; tapping Play all
 again, Turn, Highlights, Battle or a name stops it.
@@ -209,6 +209,23 @@ then "Yes, make the fleet". The name is Phex's: "Aexes is their name".
 The red stays red in every team; the team colour is in the engines and the dot highlights, and the steel is made neutral so it does not
 take it (`finish.mjs --maps --crimson`). Choices made while building, for Phex to confirm: the weapons, the red that stays.
 
+**Relic** (2026-12-23) is a ninth faction: ancient bronze machines whose thick armour shells stand open round dark machinery and round
+lenses of light. Phex, with a picture of dark bronze ships: "any idea to those?". Only the mood comes from it; the shapes are our own, made
+from words, and the picture went into no model. Phex picked the open shells ("Seed") out of four looks, called the first model
+"general low quality", and after a redrawn one with plates and engraved lines said "Yes, make the fleet" and "Yes, as 'Relic'"
+([relic-fleet.jpg](mocks/ships/relic-fleet.jpg)).
+
+| Ship | Look | Files |
+| --- | --- | --- |
+| Relic mothership (`relic-mothership`) | a long split hull with a row of lenses down the middle, a stepped citadel behind | `models/relic-mothership/` |
+| Relic cruiser (`relic-cruiser`) | a wide oval shield in two halves, a dark trench between them | `models/relic-cruiser/` |
+| Relic destroyer (`relic-destroyer`) | two barrels in a pod of straight shells | `models/relic-destroyer/` |
+| Relic dart (`relic-dart`) | a small pod between two cupped shells, one big eye | `models/relic-dart/` |
+
+Its light is the team's: lenses, engines and the row of small lamps along the edge take the team colour, the bronze stays. The
+generator tears a light that lies behind something, so `tools/model-kit/relic.mjs` builds the lamps as shapes of their own
+([model-kit.md](model-kit.md)). Choices made while building, for Phex to confirm: the weapons.
+
 The Rim set (2026-12-22): working ships and pirates, the first ones made with
 Sogni instead of Tripo. Phex: "can you try creating a 3D model there? for some
 more ships", and after the first one, "ok, do them".
@@ -290,6 +307,16 @@ The Orb ones (`orb-<id>`), built by code like the rest of that fleet:
 | Bulwark | the ball under a second skin of thick curved plates |
 | Jammer | half a ball, open to the front like a bowl, a sender on a mast in it |
 | Burster | the ball blown into eight pieces round a burning core |
+
+The Relic ones (`relic-<id>`), from words like the rest of that fleet:
+
+| Flagship | Relic |
+| --- | --- |
+| Shifter | a long spearhead through a broken ring |
+| Piercer | a slim split hull, a beam of light in the trench on its back |
+| Bulwark | a dome of stacked shells with a lens in the bow |
+| Jammer | a ball of dark glass with light running through it, held by four claws |
+| Burster | four open shells round a chain of three lenses |
 
 The Aexes ones (`aexes-<id>`), from words like the rest of that fleet:
 

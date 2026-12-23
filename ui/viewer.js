@@ -44,13 +44,19 @@ export function pickRow(el) {
   new ResizeObserver(edges).observe(el);
   edges();
   // Scrolls the row itself, never the page round it (scrollIntoView would).
-  return (key) => {
+  let last = null, touched = false;
+  const show = (key) => {
     if (!key) return;
+    last = key;
     const r = el.getBoundingClientRect(), k = key.getBoundingClientRect(), side = 44;
     if (k.left < r.left + side) el.scrollLeft -= r.left + side - k.left;
     else if (k.right > r.right - side) el.scrollLeft += k.right - r.right + side;
     edges();
   };
+  // The page's own fonts come in after the first show and make the keys wider: show it again, unless someone moved the row.
+  el.addEventListener('pointerdown', () => { touched = true; }, { once: true });
+  document.fonts?.addEventListener?.('loadingdone', () => { if (!touched) show(last); });
+  return show;
 }
 
 export function onStage(el, size) {

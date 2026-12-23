@@ -51,6 +51,15 @@ export async function checkEachShip(ids) {
         check('... its hull is red (the destroyer, mostly bare steel, the least), and no spot of it takes the team colour', red > 4000 && blue < 20, `${red} red, ${blue} bluish of 65536`);
         let lamps = 0; sh.model.traverse((o) => { if (o.isMesh && o.material?.name === 'engine-glow') lamps++; }); check('... its engines glow', lamps === 1, lamps);
       }
+      for (const id of ids.filter((x) => x.startsWith('relic-'))) { // bronze hull; its lamps are its only light, and they are the team's
+        const sh = await loadShip(id, dotsMaterial()), m = mat(sh); let lamps = null; sh.model.traverse((o) => { if (o.isMesh && o.material?.name === 'lamps') lamps = o.material; });
+        check(`${SHIPS[id].title}: its file has relief and shine, and no light of its own`, !!m.normalMap && !!m.metalnessMap && !m.emissiveMap && !lamps?.emissiveMap);
+        check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
+        const share = (map, is) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(map.image, 0, 0, 256, 256); const p = g.getImageData(0, 0, 256, 256).data; let n = 0; for (let i = 0; i < p.length; i += 4) if (is(p[i], p[i + 1], p[i + 2])) n++; return n / 65536; };
+        const warm = share(m.map, (r, g, b) => r > 50 && r > 1.4 * b), light = lamps ? share(lamps.map, (r, g, b) => b > 200 && b - r > 40) : 0;
+        check('... its hull is bronze', warm > 0.15, warm.toFixed(2));
+        check('... and it has lamps the team colour takes (bright, bluish)', light > 0.15, light.toFixed(2));
+      }
       const old = await loadShip('frigate', dotsMaterial()); check('a ship without them looks as before', !mirror(old, env) && !mat(old).envMap);
     }
 

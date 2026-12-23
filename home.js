@@ -35,7 +35,7 @@ export const FEATURED = [
   },
   {
     section: 'resources', kind: 'page', title: 'Ships',
-    about: 'Nine fleets and forty flagships, in team colours. Turn them, or let two fight.',
+    about: 'Ten fleets and forty-five flagships, in team colours. Turn them, or let two fight.',
     file: 'games/ships.html', card: 'thumbs/fleets.jpg', tour: 'games/ships.html?tour=1',
   },
   {
@@ -169,6 +169,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-23', title: 'The Relic fleet', pic: 'thumbs/relic.jpg', text: 'A new faction of ancient bronze ships, their shells open round lenses of light in the team colour: a mothership, a cruiser, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=relic-mothership' },
   { date: '2026-12-23', title: 'The Aexes fleet', pic: 'thumbs/aexes.jpg', text: 'A new faction of red armour, black war paint and steel edges: a mothership, a cruiser like a double axe, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=aexes-cruiser' },
   { date: '2026-12-23', title: 'The Orb fleet', pic: 'thumbs/orb.jpg', text: 'A new faction of grey spheres with a belt round the middle and long rods behind. The mothership is broken open, with a lit city inside.', page: 'games/ships.html?ship=orb-mothership' },
   { date: '2026-12-23', title: 'The Dusk fleet', pic: 'thumbs/dusk.jpg', text: 'A new faction of dark steel ships with sickle wings and violet light: a mothership, a cruiser, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=dusk-mothership' },

@@ -143,7 +143,7 @@ its cost or effect. One main key per row; a destroying key has a red rim.
 Where a row has little width, tabs stand with the icon over the word
 (`.pt-tabs.stack`), instead of cutting the word. On a viewer page a long
 word gets the wider tab there (`ui/viewer.css`). More tabs than fit (the ships page's
-fleets): `.vw-tabs` and `pickRow`, the row scrolls sideways and fades where it goes on. A key that switches something
+fleets): `.vw-tabs` and `pickRow`, the row scrolls sideways and fades where it goes on (it shows its open key again once the fonts are in, since they widen it). A key that switches something
 is lit while it is on (`.pt-key.on`, with `aria-pressed`).
 
 ### 8. A viewer page (`ui/viewer.css`, `ui/viewer.js`)
