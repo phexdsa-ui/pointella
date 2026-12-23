@@ -31,6 +31,7 @@ const restore = keepStorage();
 localStorage.removeItem('lms.token.game.test');
 
 const lobby = createLobby({ seed: () => 5, galaxy: 0 });
+const keys = [];   // each time a page asked for the whole game again, and why
 class FakeSocket {
   constructor(url) {
     this.url = url; this.readyState = 0;
@@ -40,11 +41,12 @@ class FakeSocket {
       this.onopen?.();
     }, 10);
   }
-  send(text) { if (this.readyState === 1) this.c.message(text); }
+  send(text) { if (/"t":"key"/.test(text)) keys.push([...document.querySelectorAll('iframe')].map((f) => f.contentWindow?.__lms?.net).filter((n) => n?.rep).map((n) => (n.rep.wrong ? 'wrong sum' : 'far behind')).join()); if (this.readyState === 1) this.c.message(text); }
   close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
 }
 let last = performance.now();
-const clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+let held = false;   // the server stands still, so a page can catch up with it
+const clock = setInterval(() => { const now = performance.now(); if (!held) lobby.step((now - last) / 1000); last = now; }, 50);
 async function open(query) {
   const frame = document.createElement('iframe');
   frame.src = `../games/lms.html?test${query}`;
@@ -87,8 +89,8 @@ try {
     && new Set(picks().map((b) => Math.round(b.getBoundingClientRect().top))).size === 1);
   const bob = other();
   bob.say({ t: 'quick', name: 'Bob', size: 5, mode: 'rift' });
-  await until(() => $('netList').children.length === 1, 4000);
-  check('a Breach somebody opens is in the list as Breach · 5 a team', /Breach · 5 a team/.test($('netList').textContent), $('netList').textContent);
+  await until(() => $('netList').children.length === 1, 20000);   // the first Breach drawn without a graphics card stops the page up to 7 s
+  check('a Breach somebody opens is in the list as Breach · 5 a team', /Breach · 5 a team/.test($('netList').textContent), `list "${$('netList').textContent}", page knows ${JSON.stringify(L.lobby?.matches)}, tab ${L.g.mode}, connection ${L.conn?.status.state}, bob's match ${bob.match}, server has ${lobby.matches.map((m) => `${m.mode} ${m.people()} ${m.open}`)}`);
   $('modePicks').querySelector('[data-mode=battle]').click();
   check('…and only there: Battle\'s list stays empty', $('netList').children.length === 0 && shown('netNone'));
   bob.close();
@@ -143,7 +145,13 @@ try {
     await until(() => m.g.phase === 'play' && LL.g.T > 8, 20000);
     const caught = await until(() => LL.net.g.T > 8 && Math.abs(LL.net.g.T - m.g.T) < 1, 6000);
     check('Start plays it: the page\'s copy keeps up with the server', !!caught && LL.g.phase === 'play', `${LL.g.T} ${m.g.T}`);
-    check('…and is the same game: no wrong sum, the same anchors held', !LL.net.rep?.wrong && [0, 1].every((k) => LL.g.rift.count(k) === m.g.rift.count(k) || Math.abs(LL.g.T - m.g.T) > 0.2));
+    await until(() => LL.g.T > 20, 20000);
+    check('…without ever drifting from it: no wrong sum in 20 s of play, so never the whole game again (the drawing rounded the fleets\' places)', !keys.some((k) => /wrong/.test(k)), `${keys.length}: ${keys.join(' | ')}`);
+    // compared at the same tick: a moment apart an anchor may just have changed hands, and a busy computer is always a moment behind
+    held = true;
+    const same = () => LL.net.rep.n === m.n && !LL.net.rep.wrong && [0, 1].every((k) => LL.g.rift.count(k) === m.g.rift.count(k));
+    check('…and is the same game: no wrong sum, the same anchors held', await until(same, 6000), `ticks ${LL.net.rep.n} ${m.n}, wrong ${LL.net.rep.wrong}, anchors ${[0, 1].map((k) => `${LL.g.rift.count(k)}/${m.g.rift.count(k)}`)}`);
+    held = false;
     f.remove();
   }
 } catch (e) {
