@@ -48,14 +48,21 @@ that the model is whole (a body, its colours) and opens it in the browser. You g
 
   On a whole body `high` gives natural skin where `default` turned it red (same picture, 2026-12-22); the eyes stay unclear on
   both, only a head of its own makes them right. A `--model` typed beside it wins.
+- `--views`: four sides instead of one (Phex: "sogni has also 4 views"). After you pick the picture it makes the left, back and right
+  side from it and opens them; `left`, `back` or `right` with a few words makes that one again, Enter goes on, `s` takes only the
+  front. The model comes from `pixal3d_multiview_int8_i23d`; when that fails, from the front picture alone. Left and right are the
+  person's own, as Sogni wants them: swapped, the model stands turned round. The four have to match in hair, clothes, pose and
+  size. Not with `--head`. Such a run keeps the content filter on and does not take `db-krea` (a choice made while building). On
+  ships several views were clearly worse than one; on a character it is not tried yet, nor whether the sharp face lands as well
+  on such a model.
 - `--model <name>`: which of Sogni's picture models, `--models` lists them (Phex: "can i select the model?"); `m` at the
   question changes it on the way. Only ones that both networks have and that are not Spark-only at Sogni. From a picture: `qwen` (usual),
   `qwen-best`, `krea`, `flux`, `db-krea` (Dark Beast KREA 2, added by Phex); from words: `zimage` (usual), `zimage-best`, `krea`, `qwen`, `flux`, `db-krea`. The 3D step has no
-  choice: only Pixal3D makes a model from one picture there. Which one is best for characters is not compared yet.
+  choice: only Pixal3D makes models there. Which one is best for characters is not compared yet.
 - Always on the subscription, never Spark. When the fast network refuses (its share for the day is used up), it goes on
   with the slow one by itself.
 - Sogni's content filter is off (`disableNSFWFilter`, Phex's choice), but on for all jobs of a run that makes a sharp head
-  (`--pipeline high`), and a `db-krea` body gets no sharp head (a choice made while building).
+  (`--pipeline high`) or four views, and a `db-krea` body gets no sharp head (a choice made while building).
 - Jobs on the slow network sometimes hang while a new one takes a minute or two (seen 2026-12-22). So each picture is a job
   of its own, a silent job gets another beside it after 4 minutes (2 on the fast network), and with one picture in, the
   other has a minute and a half more. After 25 minutes with nothing it gives up.
