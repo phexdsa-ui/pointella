@@ -22,10 +22,10 @@ export const PARTS = ['mothership', 'destroyer', 'cruiser', 'dart', 'shift', 'pi
 export const filesOf = (id) => { const F = FLEETS[id], [dart, destroyer, cruiser] = F.fleet; return Object.fromEntries(PARTS.map((p) => [p, { mothership: F.ms, dart, destroyer, cruiser }[p] ?? `${F.flags}-${p}`])); };
 
 const at = (n) => new URL(`../../src/ships/game/${n}`, import.meta.url).href;
-async function part(id, tint, lines) {
+async function part(id, tint, lines, myTurn) {
   const [r, map] = await Promise.all([fetch(at(`${id}.bin`)), new THREE.TextureLoader().loadAsync(at(`${id}.webp`))]);
   if (!r.ok) throw new Error(`${r.status} ${id}.bin`);
-  const buf = await r.arrayBuffer(), h = new Uint32Array(buf, 0, 5); if (h[0] !== 0x31504853) throw new Error(`${id}: not a ship mesh`); // its layout: tools/model-kit/game.mjs
+  const buf = await r.arrayBuffer(), done = await myTurn(); try { const h = new Uint32Array(buf, 0, 5); if (h[0] !== 0x31504853) throw new Error(`${id}: not a ship mesh`); // its layout: tools/model-kit/game.mjs
   const n = h[1], from = 20 + n * 16, near = new Uint16Array(buf, from, h[2]), far = new Uint16Array(buf, from + h[2] * 2, h[3]);
   const raw = new Int16Array(buf, 20, n * 8), uv = new Uint16Array(buf, 20, n * 8), nb = new Int8Array(buf, 20, n * 16), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), tex = new Float32Array(n * 2), glow = new Float32Array(n);
   for (let i = 0; i < n; i++) { // nose +x, right +z there; here the nose is +z
@@ -50,12 +50,15 @@ async function part(id, tint, lines) {
   const e = new THREE.EdgesGeometry(plain, 40).attributes.position.array, dots = [];
   for (let i = 0; i < e.length; i += 6) { const l = Math.hypot(e[i + 3] - e[i], e[i + 4] - e[i + 1], e[i + 5] - e[i + 2]); if (l < 0.02) continue; const k = Math.max(1, Math.round(l / 0.009)); for (let j = 0; j < k; j++) { const u = j / k; dots.push(e[i] + (e[i + 3] - e[i]) * u, e[i + 1] + (e[i + 4] - e[i + 1]) * u, e[i + 2] + (e[i + 5] - e[i + 2]) * u); } }
   const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(dots, 3)); dg.setAttribute('aCol', new THREE.Float32BufferAttribute(new Float32Array(dots.length).fill(0.6), 3));
-  const root = new THREE.Group(); root.name = id; root.add(new THREE.Mesh(g, m), new THREE.Points(dg, lines)); return root;
+  const root = new THREE.Group(); root.name = id; root.add(new THREE.Mesh(g, m), new THREE.Points(dg, lines)); return root; } finally { done(); }
 }
 
-export async function loadFleet(id, tint) {
-  const lines = dotsMaterial(1, { team: tint }), files = filesOf(id), ships = {};
-  await Promise.all(PARTS.map(async (p) => { ships[p] = await part(files[p], tint, lines); }));
+// lets the page draw a frame; also when it is not on the screen, where frames stop
+export const breath = () => new Promise((r) => { const t = setTimeout(r, 60); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); });
+// step(0..1): how far it is. The files come together, the work on them one ship at a time
+export async function loadFleet(id, tint, step = () => {}) {
+  const lines = dotsMaterial(1, { team: tint }), files = filesOf(id), ships = {}; let turn = Promise.resolve(), n = 0;
+  await Promise.all(PARTS.map((p) => { const got = part(files[p], tint, lines, () => { const mine = turn; let done; turn = new Promise((r) => { done = r; }); return mine.then(breath).then(() => done); }); return got.then((o) => { ships[p] = o; step(++n / PARTS.length); }); }));
   return { id, ships, lines };
 }
 export function dropFleet(f) {

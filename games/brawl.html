@@ -7,7 +7,7 @@
 <script src="../test-errors.js"></script>
 <link rel="stylesheet" href="../ui/brand.css">
 <style>
-/* The fighting game's feel test (docs/brawl.md): the whole screen takes gestures, the controls sit in one bar at the top. */
+/* The fighting game (docs/brawl.md): the whole screen takes gestures, the controls sit in one bar at the top. */
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text); overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #stage { position: fixed; inset: 0; touch-action: none; background: radial-gradient(90% 60% at 20% 30%, rgba(79,209,255,.16), transparent 65%), radial-gradient(90% 60% at 80% 30%, rgba(255,209,102,.13), transparent 65%), #04050b; }
 #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -30,16 +30,36 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 .man .won { display: flex; gap: 5px; height: 10px; } .right .won { flex-direction: row-reverse; } .man .won i { width: 10px; height: 10px; box-sizing: border-box; background: none; border: 2px solid var(--night-600); } .man .won i.on { background: var(--mood-amber); border-color: var(--mood-amber); box-shadow: 0 0 8px rgba(255, 209, 102, .8); }
 #clock { grid-area: 1 / 2; justify-self: center; align-self: start; min-width: 2.2em; margin: 0; text-align: center; font: 400 clamp(20px, 6vmin, 30px)/1 var(--font-display); color: var(--ink); text-shadow: 0 0 6px #000, 0 1px 3px #000; } #clock.late { color: var(--mood-rose); }
 #call { position: fixed; z-index: 2; left: 0; right: 0; top: 36%; margin: 0; text-align: center; font: 400 clamp(38px, 13vmin, 84px)/1 var(--font-display); color: var(--ink); text-shadow: var(--glow-dot), 0 0 40px rgba(79, 143, 255, .8); pointer-events: none; }
-#menu, #result { position: fixed; z-index: 3; box-sizing: border-box; }
-#menu { inset: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); max-width: 1000px; margin: 0 auto; padding: 14px 16px; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 10px; }
-#head { display: flex; justify-content: space-between; align-items: center; } #leave { flex: none; } #menu h1 { margin: 0; font: 400 26px/1 var(--font-display); color: var(--ink); } #menu h3 { margin: 0 0 8px; font-size: 16px; }
-#sides { overflow: auto; display: grid; gap: 14px; align-content: start; }
-.cast { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; max-width: 460px; }
-.cast button { min-width: 0; padding: 0 0 6px; border: 1.5px solid var(--rim); border-radius: 14px; background: var(--night-900); color: var(--ink-muted); font: 500 12px/1 var(--font-text); overflow: hidden; cursor: pointer; }
-.cast img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; margin-bottom: 6px; pointer-events: none; } .cast button.on { border-color: rgb(var(--side)); color: var(--ink); box-shadow: 0 0 12px rgb(var(--side) / .5); }
-.mine { --side: 79 209 255; } .theirs { --side: 255 209 102; }
-#levels { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } #levels .pt-key { height: 42px; padding: 0 14px; }
-#foot { display: flex; gap: 8px; } #go { flex: 1; min-width: 0; } #foot .pt-key { height: 50px; padding: 0 16px; } #foot .pt-btn { height: 50px; text-align: center; justify-content: center; }
+#result { position: fixed; z-index: 3; box-sizing: border-box; }
+/* the select screen: both fighters big and facing each other, one roster, a cursor for each side; then VS */
+#menu { position: fixed; z-index: 3; inset: 0; box-sizing: border-box; overflow: hidden; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); display: grid; grid-template: auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr); gap: 10px; justify-items: center;
+  background: linear-gradient(100deg, rgb(var(--a) / .34), transparent 47%), linear-gradient(-80deg, rgb(var(--b) / .3), transparent 47%), var(--night-950, #04050b); }
+#menu::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, rgba(143, 186, 255, .5) 1.4px, transparent 1.7px) 0 0 / 13px 13px; -webkit-mask: linear-gradient(transparent 20%, #000 75%, transparent); mask: linear-gradient(transparent 20%, #000 75%, transparent); opacity: .3; pointer-events: none; }
+#menu > * { position: relative; }
+#head { width: 100%; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; min-height: 44px; z-index: 2; } #head .pt-key { width: 44px; height: 44px; padding: 0 0 2px; } #leave { grid-column: 3; grid-row: 1; } #undo { grid-column: 1; grid-row: 1; }
+#menu h1 { grid-column: 2; grid-row: 1; margin: 0; text-align: center; font: 400 clamp(18px, 5.4vmin, 26px)/1.1 var(--font-display); color: var(--ink); text-shadow: 0 2px 8px #000; }
+#duel { width: 100%; min-height: 0; } .fig { position: absolute; top: 0; bottom: 0; width: 50%; transition: filter .25s; } .fig.mine { left: 0; --side: var(--a); } .fig.theirs { right: 0; --side: var(--b); }
+.fig img { position: absolute; bottom: 0; left: 50%; height: 112%; aspect-ratio: 600 / 660; max-width: none; transform: translateX(-50%); pointer-events: none; filter: drop-shadow(0 0 14px rgb(var(--side) / .55)); -webkit-mask: linear-gradient(#000 82%, transparent 98%); mask: linear-gradient(#000 82%, transparent 98%); } .fig.theirs img { transform: translateX(-50%) scaleX(-1); }
+.fig img.in { animation: come .22s cubic-bezier(.2, .9, .3, 1.2); } .fig.theirs img.in { animation-name: comeR; }
+@keyframes come { from { opacity: 0; transform: translateX(-85%); } } @keyframes comeR { from { opacity: 0; transform: translateX(-15%) scaleX(-1); } }
+.fig.wait { filter: brightness(.3) saturate(.5); } .fig.locked img { animation: lock .35s; } @keyframes lock { from { filter: brightness(5) drop-shadow(0 0 30px rgb(var(--side))); } }
+.tag { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; font: 400 clamp(22px, 7.4vmin, 44px)/1 var(--font-display); color: rgb(var(--side)); text-shadow: 0 0 6px #000, 0 2px 10px #000, 0 0 22px rgb(var(--side) / .6); } .tag small { display: block; margin-bottom: 5px; font: 600 13px/1 var(--font-text); color: var(--ink); text-shadow: 0 0 4px #000, 0 0 8px #000; }
+#roster { display: grid; grid-template-columns: repeat(5, clamp(48px, min(17vw, 11vh), 84px)); gap: 7px; }
+#roster button { position: relative; aspect-ratio: 1; padding: 0; border: 2px solid var(--rim); border-radius: 12px; background: var(--night-900); cursor: pointer; } #roster img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 10px; pointer-events: none; }
+#roster .chance { font: 400 30px/1 var(--font-display); color: var(--mood-amber); text-shadow: 0 0 12px rgba(255, 209, 102, .7); }
+#roster .p1, #roster .p2 { border-color: rgb(var(--c)); box-shadow: 0 0 0 2px rgb(var(--c)), 0 0 16px rgb(var(--c) / .8); z-index: 1; } #roster .p1 { --c: var(--a); } #roster .p2 { --c: var(--b); } #roster .now { animation: blink .7s infinite alternate; } @keyframes blink { to { box-shadow: 0 0 0 4px rgb(var(--c)), 0 0 26px rgb(var(--c)); } }
+#roster .p1::after, #roster .p2::after { content: 'You'; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); padding: 2px 7px; border-radius: 99px; background: rgb(var(--c)); color: #05070d; font: 600 12px/1.1 var(--font-text); } #roster .p2::after { content: 'Rival'; } #roster .taken img { filter: brightness(.45); }
+#levels { display: flex; justify-content: center; gap: 6px; margin-top: 4px; } #levels .pt-key { height: 42px; padding: 0 clamp(9px, 3vw, 16px); } #levels.off { visibility: hidden; }
+#foot { display: flex; gap: 8px; width: 100%; max-width: 420px; } #foot .pt-key { flex: none; width: 50px; height: 50px; padding: 0 0 2px; } #go { flex: 1; min-width: 0; height: 50px; justify-content: center; }
+#vs { position: absolute; z-index: 3; left: 50%; top: 50%; margin: 0; transform: translate(-50%, -50%) rotate(-8deg); font: 400 clamp(64px, 24vmin, 150px)/1 var(--font-display); color: var(--ink); text-shadow: 0 0 14px var(--dot), 0 0 60px var(--dot), 0 6px 0 #0b1022; pointer-events: none; }
+#menu.vs #duel { position: absolute; inset: 40px 0 26px; width: auto; } #menu.vs > :not(#duel):not(#vs) { display: none; } #menu.vs .fig { width: 56%; } #menu.vs .fig img { height: 118%; } #menu.vs .tag { bottom: 6px; } #menu.vs .tag small { display: none; }
+#menu.vs .fig.mine { animation: slam .4s cubic-bezier(.2, 1, .3, 1); } #menu.vs .fig.theirs { animation: slamR .4s cubic-bezier(.2, 1, .3, 1); } #menu.vs #vs { animation: boom .35s .3s backwards; }
+@keyframes slam { from { transform: translateX(-110%); } } @keyframes slamR { from { transform: translateX(110%); } } @keyframes boom { from { opacity: 0; transform: translate(-50%, -50%) rotate(20deg) scale(4); } }
+@media (min-aspect-ratio: 5/4) {
+  #menu { grid-template: auto auto auto auto / minmax(0, 1fr); align-content: end; } #duel { position: absolute; inset: 0; width: auto; } .fig { width: 34%; } .fig img { height: 96%; bottom: 2%; } .tag { bottom: 14px; } #roster { grid-template-columns: repeat(5, clamp(46px, 17vh, 96px)); }
+  #head { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 12px; right: 12px; width: auto; } #levels, #foot { width: auto; } #foot { width: min(38vw, 340px); } #menu.vs #duel { inset: 0; } #menu.vs .fig { width: 52%; } #menu.vs .fig img { height: 108%; }
+}
+@media (prefers-reduced-motion: reduce) { #menu * { animation: none !important; } }
 #result { left: 50%; bottom: max(24px, 10vh); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 16px 20px; text-align: center; } #result b { display: block; margin-bottom: 12px; font: 400 26px/1.1 var(--font-display); color: var(--ink); } #result div { display: flex; gap: 8px; justify-content: center; } #result .pt-key { height: 46px; padding: 0 16px; }
 @media (min-aspect-ratio: 5/4) { #sides { grid-template-columns: 1fr 1fr; } }
 @media (max-height: 480px) { #menu { padding: 10px 14px; gap: 8px; } .cast img { aspect-ratio: 4 / 3; object-position: 50% 30%; margin-bottom: 4px; } .cast button { padding-bottom: 4px; } #foot .pt-key, #foot .pt-btn { height: 44px; } #levels { margin-top: 8px; } }
@@ -61,6 +81,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 #fleets h3 { font-size: 16px; margin: 0 0 8px; } #fleets div + h3 { margin-top: 12px; }
 #tabs { margin-bottom: 12px; } #fleets .row { display: flex; flex-wrap: wrap; gap: 8px; } #fleets .pt-key { height: 42px; padding: 0 12px; }
 #fleets .row i { width: 14px; height: 14px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+#load.low { top: auto; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 4; } #load.low #msg { display: none; }
 #load { position: fixed; z-index: 1; top: 44%; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; }
 #dots { display: flex; gap: 8px; } #dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--night-600); } #dots i.on { background: var(--dot); box-shadow: var(--glow-dot); }
 #msg { padding: 0 16px; text-align: center; color: var(--ink-muted); } #msg.bad { color: var(--bad); }
@@ -88,13 +109,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
   <div id="fleetPage"><h3>Ships</h3><div id="pick" class="row"></div><h3>Color</h3><div id="colour" class="row"></div></div>
   <div id="gearPage" hidden><h3>Gear</h3><div id="gear" class="row"></div><h3>Suit</h3><div id="schemes" class="row"></div><h3>Glow</h3><div id="glows" class="row"></div></div>
 </div>
-<div id="menu" class="pt-panel" hidden>
-  <div id="head"><h1>Brawl</h1><button id="leave" class="pt-key" data-ic="close" title="Back to the Aerie" aria-label="Back to the Aerie" hidden></button></div>
-  <div id="sides">
-    <section class="mine"><h3>You</h3><div class="cast" id="castA" role="radiogroup" aria-label="You"></div></section>
-    <section class="theirs"><h3>Rival</h3><div class="cast" id="castB" role="radiogroup" aria-label="Rival"></div><div id="levels" role="radiogroup" aria-label="How strong"></div></section>
-  </div>
-  <div id="foot"><button id="menuLooks" class="pt-key" data-ic="outfit"><span>Looks</span></button><button id="menuFull" class="pt-key" data-ic="full" aria-label="Full screen"></button><button id="go" class="pt-btn primary">Fight</button></div>
+<div id="menu" hidden>
+  <div id="head"><button id="undo" class="pt-key" data-ic="back" title="Pick yours again" aria-label="Pick yours again" hidden></button><h1 aria-live="polite"></h1><button id="leave" class="pt-key" data-ic="close" title="Back to the Aerie" aria-label="Back to the Aerie" hidden></button></div>
+  <div id="duel"><div class="fig mine"><img alt=""><div class="tag"></div></div><div class="fig theirs"><img alt=""><div class="tag"></div></div></div>
+  <div id="roster" role="radiogroup" aria-label="Fighters"></div>
+  <div id="levels" role="radiogroup" aria-label="How strong"></div>
+  <div id="foot"><button id="menuLooks" class="pt-key" data-ic="outfit" title="Looks" aria-label="Looks"></button><button id="menuFull" class="pt-key" data-ic="full" title="Full screen" aria-label="Full screen"></button><button id="go" class="pt-btn game"></button></div>
+  <p id="vs" hidden>VS</p>
 </div>
 <div id="result" class="pt-panel" role="dialog" hidden><b></b><div><button id="rematch" class="pt-key" data-ic="roll"><span>Again</span></button><button id="next" class="pt-key" data-ic="attack"><span>Next rival</span></button><button id="toMenu" class="pt-key" data-ic="menu"><span>Menu</span></button></div></div>
 <p id="call" hidden></p>
@@ -134,6 +155,7 @@ import { FLEET_IDS, DEFAULT_FLEET, FLEET_ICONS, COLOURS, fleetName, lightOf } fr
 import { createBody } from './brawl/body.js';
 import { createFoe, LEVELS } from './brawl/foe.js';
 import { createMatch } from './brawl/match.js';
+import { createPace } from './brawl/pace.js';
 import { createOutfit } from '../src/chars/gear/wear.js';
 import { GEAR, SCHEMES, GLOWS, cleanOutfit, toggleGear, gearFor } from '../src/chars/gear/gear.js';
 import { createGearFx } from './brawl/gear-fx.js';
@@ -148,6 +170,7 @@ if (S.ids[0] === S.ids[1]) S.ids[1] = IDS.find((id) => id !== S.ids[0]);
 const three = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); three.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 400); S.cam = cam;
 scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a1c26, 1.3));
+S.three = three; S.scene = scene;
 const lamps = new THREE.Group(); scene.add(lamps); // the lights turn with the camera, so both stay lit from the front
 { const key = new THREE.DirectionalLight(0xfff2e0, 2.4); key.position.set(-4, 9, 10); lamps.add(key, key.target); for (const [x, c] of [[-14, 0x4fd1ff], [14, 0xffd166]]) { const l = new THREE.DirectionalLight(c, 1.3); l.position.set(x, 5, -9); lamps.add(l, l.target); } }
 const arena = createArena(scene), thuds = createThuds(); S.arena = arena; const hyper = S.hyper = createHyper(scene), gearFx = S.gearFx = createGearFx(scene); S.thuds = thuds;
@@ -158,7 +181,7 @@ async function load() {
   S.loading = true; $('load').hidden = false; await loadMore();
   for (const [i, id] of S.ids.entries()) {
     if (S.bodies[i]?.id === id) continue; if (S.bodies[i]) toss(S.bodies[i]);
-    const c = await buildTextured(scene, id, { jaw: true, step: (at, text) => step((i + at) / 2, text) });
+    const c = await buildTextured(scene, id, { jaw: true, step: (at, text) => step((i + at) / 3, text) });
     c.place = new THREE.Group(); scene.add(c.place); c.outfit = createOutfit(c, id, { root: c.place }); await c.outfit?.set(outfitOf(id)).catch((e) => { S.noGear = e.message; }); // measured on the body at rest
     c.actor = createActor(c); let g = c.mesh; while (g.parent !== scene) g = g.parent; c.place.add(g);
     c.talker = createTalker({ seed: i + 1 }); c.highlights.visible = S.glow; c.pain = 0;
@@ -167,8 +190,10 @@ async function load() {
   [...document.querySelectorAll('.man')].forEach((m, i) => { m.querySelector('b').textContent = RIGGED[S.ids[i]].title; m.querySelector('p').replaceChildren(...Array.from({ length: 12 }, () => document.createElement('i'))); });
   S.wide = S.bodies.map((B) => { B.place(); const f = B.front('Spine02', 99, 0), at = B.spot('Spine02'); return Math.max(0, Math.min(0.9, Math.hypot(f[0] - at[0], f[2] - at[2]) - 1)); });
   for (const id of ['charge', 'charge2']) $(id).replaceChildren(...Array.from({ length: CHARGE.full }, () => { const s = document.createElement('span'); s.append(...Array.from({ length: 6 }, () => document.createElement('i'))); return s; }));
-  tabs(); scale(); again(); paint(); $('load').hidden = true; words(); S.loading = false; counted = performance.now() + 1000;
-  if (!hyper.ready || hyper.fleet !== S.fleet) fleetIn(); // the ships come after: the fight does not wait for them, a hyper works without
+  tabs(); scale(); again(); paint();
+  if (!hyper.ready || hyper.fleet !== S.fleet) await Promise.race([fleetIn((k) => step((2 + k) / 3, 'The ships')), new Promise((r) => setTimeout(r, 12000))]); // before the round, not in it; on a very slow line the fight does not wait for ever, a hyper works without
+  advance(1 / 60); three.render(scene, cam); over = 0; // everything has been drawn once before it counts
+  $('load').hidden = true; words(); S.loading = false; counted = performance.now() + 1000;
 }
 function toss(B) { const c = B.c; c.outfit?.dispose(); if (c.model) { c.model.material.map?.dispose(); c.model.material.dispose(); } c.dispose?.(); scene.remove(c.place); }
 // how to play: always in practice; before a fight only the first time, and the round waits for the first touch
@@ -288,6 +313,7 @@ function tick(now) {
   requestAnimationFrame(tick); const gap = now - last; last = now; if (S.loading || S.error || !S.bout) return;
   const t0 = performance.now(); gestures.tick(t0 / 1000);
   if (!S.hold && !S.menu) { advance(Math.min(0.05, gap / 1000) * (S.slow ? 0.3 : 1)); three.render(scene, cam); S.frames++; }
+  if (now > counted && !S.menu && !S.hold && !S.slow) pace(gap);
   trace(); if (now > counted) { fps.add('code', performance.now() - t0); fps.frame(now); }
 }
 S.run = (secs) => { for (let i = 0; i < Math.round(secs * TPS); i++) advance(1 / TPS); three.render(scene, cam); };
@@ -299,14 +325,14 @@ $('again').onclick = again; $('rematch').onclick = again;
 const KEEP = 'brawl.ships', had = (() => { try { return JSON.parse(localStorage.getItem(KEEP)) ?? {}; } catch { return {}; } })();
 const one = (list, ...ids) => ids.find((id) => list.includes(id));
 S.fleet = one(FLEET_IDS, q.get('fleet'), had.fleet, DEFAULT_FLEET); S.colour = one(COLOURS.map((c) => c.id), q.get('color'), had.colour, 'own');
-function fleetIn() { S.noShips = null; return hyper.load(three, cam, S.fleet, S.colour).catch((e) => { S.noShips = e.message; }); }
+function fleetIn(step) { S.noShips = null; return hyper.load(three, cam, S.fleet, S.colour, step).catch((e) => { S.noShips = e.message; }); }
 // the colour is on the ships, their shots, the fighter's highlights (but where an outfit brings its own glow), name and health
 function paint() {
   const hex = lightOf(S.fleet, S.colour), c = new THREE.Color(hex); 
   const foe = /^#ff(d1|ab)/.test(hex) ? '#4fd1ff' : '#ffd166'; // the rival is amber, blue against an amber one
   hyper.id ??= S.fleet; hyper.paint(S.colour, foe);
   for (const [i, h] of [hex, foe].entries()) {
-    document.querySelectorAll('.man')[i].style.setProperty('--side', [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)).join(' ')); c.set(h);
+    const rgb = [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)).join(' '); document.querySelectorAll('.man')[i].style.setProperty('--side', rgb); $('menu').style.setProperty(i ? '--b' : '--a', rgb); c.set(h);
     const o = S.bodies[i]?.c.outfit?.outfit, g = S.bodies[i]?.c.highlights.geometry.attributes.aCol; if (g && !(GLOWS[o?.glow]?.dot ?? SCHEMES[o?.scheme]?.glow)) { for (let k = 0; k < g.array.length; k += 3) g.array.set([0.12 + c.r, 0.12 + c.g, 0.12 + c.b], k); g.needsUpdate = true; }
   }
   for (const b of $('pick').children) lit(b, b.dataset.fleet === S.fleet); for (const b of $('colour').children) lit(b, b.dataset.colour === S.colour); $('colour').firstChild.querySelector('i').style.color = lightOf(S.fleet, 'own');
@@ -347,22 +373,50 @@ $('full').onclick = $('menuFull').onclick = async () => { try { if (document.ful
 document.addEventListener('fullscreenchange', show); if (IN) { $('leave').hidden = false; $('leave').onclick = () => parent.postMessage({ brawl: 'leave' }, location.origin); }
 if (IN || !document.documentElement.requestFullscreen) $('full').hidden = $('menuFull').hidden = true;
 show();
-const px = Math.max(0.5, Math.min(2, +(q.get('px') || Math.min(devicePixelRatio || 1, 2))));
+let px = Math.max(0.5, Math.min(2, +(q.get('px') || Math.min(devicePixelRatio || 1, 2)))); S.pixels = () => px;
+// a phone that stays under 45 frames a second gets fewer pixels, a step at a time (pace.js); ?px= keeps them
+const pacer = createPace(); function pace(gap) { if (q.has('px')) return; const k = pacer.step(gap); if (k && px > 0.8) { px = Math.max(0.8, px * k); size(); } }
+S.pace = pace;
 const scale = () => { const s = canvas.height / 2 / Math.tan(cam.fov * Math.PI / 360); for (const B of S.bodies) { B.c.highlights.material.uniforms.uScale.value = s; B.c.outfit?.scale(s); } arena.scale(s); hyper.scale(s); gearFx.scale(s); };
-onStage(stage, (w, h) => { three.setPixelRatio(px); three.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); trace.k = Math.min(devicePixelRatio || 1, 2); $('trace').width = w * trace.k; $('trace').height = h * trace.k; scale(); });
-// ---- the menu: who fights whom, how strong, then Fight ----
-const portrait = (id) => new URL(`../src/chars/gear/portraits/${id}.jpg`, import.meta.url).href;
-for (const [i, box] of ['castA', 'castB'].entries()) for (const id of IDS) { const b = document.createElement('button'), p = new Image(); b.type = 'button'; b.dataset.who = id; b.setAttribute('role', 'radio'); p.src = portrait(id); p.alt = ''; b.append(p, RIGGED[id].title); b.onclick = () => choose(i, id); $(box).append(b); }
+let dim = [1, 1]; function size() { const [w, h] = dim; three.setPixelRatio(px); three.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); trace.k = Math.min(devicePixelRatio || 1, 2); $('trace').width = w * trace.k; $('trace').height = h * trace.k; scale(); }
+onStage(stage, (w, h) => { dim = [w, h]; size(); });
+// ---- the select screen: you, then the rival, then VS (docs/brawl.md) ----
+const portrait = (id) => new URL(`../src/chars/gear/portraits/${id}.jpg`, import.meta.url).href, art = (id, pose) => new URL(`./brawl/art/${id}-${pose}.webp`, import.meta.url).href, figs = [...document.querySelectorAll('.fig')];
+S.turn = 0; // whose fighter is picked now: 0 you, 1 the rival, 2 VS
+for (const id of [...IDS, 'chance']) { const b = document.createElement('button'), name = RIGGED[id]?.title ?? 'Random'; b.type = 'button'; b.dataset.who = id; b.title = name; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', name); if (id === 'chance') { b.className = 'chance'; b.textContent = '?'; b.onclick = chance; } else { const p = new Image(); p.src = portrait(id); p.alt = ''; b.append(p); b.onclick = () => { if (spin) return; if (S.ids[S.turn] === id) lock(); else choose(id); }; } $('roster').append(b); }
 for (const id of RIVALS) $('levels').append(viewKey(LEVELS[id]?.title ?? 'Practice', null, { data: { level: id }, onclick: () => { S.level = id; menuLit(); } }));
-function choose(i, id) { if (S.ids[1 - i] === id) S.ids[1 - i] = S.ids[i]; S.ids[i] = id; menuLit(); tabs(); } // nobody fights themselves: they change places
-function menuLit() { for (const [i, box] of ['castA', 'castB'].entries()) for (const b of $(box).children) { const on = b.dataset.who === S.ids[i]; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); } for (const b of $('levels').children) lit(b, b.dataset.level === S.level); }
-function menu(open) { S.menu = open; $('menu').hidden = !open; for (const id of ['top', 'name']) $(id).hidden = open; if (open) { for (const id of ['how', 'result', 'call', 'combo']) $(id).hidden = true; menuLit(); board(false); } }
-const start = () => { menu(false); try { localStorage.setItem(LAST, JSON.stringify({ a: S.ids[0], b: S.ids[1], level: S.level })); } catch { /* private mode */ } return load().catch((e) => { S.error = String(e?.message ?? e); S.loading = false; $('msg').textContent = `Could not load the fighters: ${S.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }); };
+let spin = 0, vsAt = 0; const others = (id) => IDS.filter((o) => o !== id), any = (list) => list[Math.floor(Math.random() * list.length)];
+function choose(id) { // the cursor goes to this one; nobody fights themselves
+  if (S.turn === 1 && id === S.ids[0]) return; S.ids[S.turn] = id; if (S.ids[1] === S.ids[0]) S.ids[1] = any(others(id)); if (S.sound) thuds.play({ kind: 'block', power: 0.2 }); menuLit(); tabs();
+}
+function chance() { // the cursor runs over the roster, slower and slower, and stays on one
+  if (spin) return; const list = S.turn ? others(S.ids[0]) : IDS, end = any(list); let n = 12; const mine = ++spins; spin = 1; if (S.sound) thuds.unlock();
+  const go = () => { if (mine !== spins) return; choose(n ? any(list.filter((o) => o !== S.ids[S.turn])) : end); if (n--) setTimeout(go, 50 + (12 - n) * 14); else { spin = 0; setTimeout(() => { if (mine === spins) lock(); }, 260); } }; go();
+}
+let spins = 0;
+function lock() { if (spin || S.turn > 1) return; spins++; if (S.sound) { thuds.unlock(); thuds.play({ kind: 'hit', power: 1 }); } try { navigator.vibrate?.(12); } catch { /* not here */ } if (S.turn === 0) { S.turn = 1; menuLit(); } else start(); }
+function menuLit() {
+  const T = S.turn; $('menu').classList.toggle('vs', T === 2); $('vs').hidden = T !== 2; $('undo').hidden = T !== 1; $('levels').classList.toggle('off', T !== 1); document.querySelector('#menu h1').textContent = T ? 'Choose your rival' : 'Choose your fighter'; $('go').textContent = T ? (S.level === 'train' ? 'Practice' : 'Fight') : 'Ready';
+  figs.forEach((f, i) => {
+    const id = S.ids[i], picked = T > i, src = art(id, picked ? 'ready' : 'stand'), p = f.querySelector('img'); f.classList.toggle('wait', T < i); f.classList.toggle('locked', picked);
+    if (p.src !== src) { p.src = src; p.classList.remove('in'); void p.offsetWidth; p.classList.add('in'); }
+    f.querySelector('.tag').replaceChildren(Object.assign(document.createElement('small'), { textContent: i ? 'Rival' : 'You' }), RIGGED[id].title);
+  });
+  for (const b of $('roster').children) { const id = b.dataset.who, one = id === S.ids[0], two = T > 0 && id === S.ids[1]; b.classList.toggle('p1', one); b.classList.toggle('p2', two); b.classList.toggle('now', T ? two : one); b.classList.toggle('taken', T > 0 && one); b.setAttribute('aria-checked', String(T ? two : one)); }
+  for (const b of $('levels').children) lit(b, b.dataset.level === S.level);
+}
+function menu(open) { S.menu = open; $('menu').hidden = !open; $('load').classList.toggle('low', open); for (const id of ['top', 'name']) $(id).hidden = open; if (open) { spins++; spin = 0; S.turn = 0; for (const id of ['how', 'result', 'call', 'combo']) $(id).hidden = true; menuLit(); board(false); for (const id of IDS) for (const pose of ['stand', 'ready']) new Image().src = art(id, pose); } }
+// VS stays while the fighters and the ships load, and long enough to be seen
+async function start(vs = true) {
+  if (vs) { menu(true); S.turn = 2; menuLit(); vsAt = performance.now(); if (S.sound) setTimeout(() => thuds.play({ kind: 'land', power: 1.4 }), 420); }
+  try { localStorage.setItem(LAST, JSON.stringify({ a: S.ids[0], b: S.ids[1], level: S.level })); } catch { /* private mode */ }
+  try { await load(); if (vs) await new Promise((r) => setTimeout(r, Math.max(0, 1800 - (performance.now() - vsAt)))); menu(false); } catch (e) { menu(false); S.error = String(e?.message ?? e); S.loading = false; $('load').hidden = false; $('msg').textContent = `Could not load the fighters: ${S.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
+}
 function result() { $('result').hidden = false; for (const id of ['combo', 'name']) $(id).hidden = true; $('result').querySelector('b').textContent = S.match.won ? `${RIGGED[S.ids[1]].title} wins` : 'You win'; }
-$('go').onclick = () => { if (S.sound) thuds.unlock(); start(); }; $('back').onclick = $('toMenu').onclick = () => { if (!S.loading) menu(true); };
+$('go').onclick = lock; $('undo').onclick = () => { spins++; spin = 0; S.turn = 0; menuLit(); }; $('back').onclick = $('toMenu').onclick = () => { if (!S.loading) menu(true); };
 $('next').onclick = () => { let k = IDS.indexOf(S.ids[1]); do k = (k + 1) % IDS.length; while (IDS[k] === S.ids[0]); S.ids[1] = IDS[k]; start(); };
 requestAnimationFrame(tick);
-if (['a', 'b', 'rival'].some((k) => q.has(k))) start(); else { S.loading = false; $('load').hidden = true; menu(true); }
+if (['a', 'b', 'rival'].some((k) => q.has(k))) start(false); else { S.loading = false; $('load').hidden = true; menu(true); }
 </script>
 </body>
 </html>
