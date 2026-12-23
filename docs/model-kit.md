@@ -124,4 +124,7 @@ before. The six compared side by side with the ones in the repo match them.
   picture models hung for minutes there; `krea2_turbo_fp8_scaled` (8 steps) made a picture in 10 to 80 s from the same words,
   and `pixal3d_int8_i23d` a model in 4 to 10 minutes. Say what a thing is not: "gas tanks" came out as camping-gas
   bottles, a "warship hull" as a sea ship, "bronze cannons" as muzzle loaders.
+- **One name at Sogni** (2026-12-23): a program that signs in with a new `appId` each run uses up the address's names for
+  the day ("Too many app-ids for this address", 4061) and then nothing connects until 00:00 UTC. Both programs keep one
+  (`appId` in `character.mjs`); a second one at the same time gets another with `SOGNI_APP_ID=<name>`, always the same.
 - `sogni.mjs` is the one part not run against the service since it moved into the repo (the key was not in that session).

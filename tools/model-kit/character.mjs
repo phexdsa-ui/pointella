@@ -10,6 +10,9 @@ const LIB = '@sogni-ai/sogni-client', LIB_VERSION = '5.112.0', VIEWER = 'https:/
 // minutes: `again` until another job is started beside one that does not answer (single jobs hang on the slow network
 // while a new one is there in a minute or two), `limit` until it gives up
 const WAIT = { fast: { again: 2, limit: 10 }, relaxed: { again: 4, limit: 25 } }, MODEL_AGAIN = 7, GRACE = 1.5;
+/** The name this program signs in with: the same one every run, since Sogni refuses an address with too many different
+ *  ones a day (4061). Only one program at a time per name: a second one beside it gets its own with SOGNI_APP_ID. */
+export const appId = (tool) => globalThis.process?.env?.SOGNI_APP_ID || `pointella-${tool}`;
 /** Sogni's picture models that fit, the first is the usual one: only ones that both networks have and that need no paid
  *  Spark. `slow`: its own id on the slow network. The 3D step has no choice: Sogni makes models from one picture with Pixal3D only. */
 export const MODELS = {
@@ -207,7 +210,7 @@ async function main() {
   let net = o.slow ? 'relaxed' : 'fast', client = null;
   const leave = () => { try { client?.dispose(); } catch { /* it was gone already */ } client = null; };
   const once = async (label, question, want) => {
-    client ??= await SogniClient.createInstance({ appId: `character-${Date.now()}`, network: net, apiKey: key, logLevel: 'error' });
+    client ??= await SogniClient.createInstance({ appId: appId('character'), network: net, apiKey: key, logLevel: 'error' });
     const c = client, dropped = new Promise((_, no) => c.apiClient.on('disconnected', (d) => d?.code >= 4000 && no(Object.assign(new Error(d.reason), { code: d.code })))); dropped.catch(() => {}); // a refused key, one connection too many; the library mends other drops itself
     await Promise.race([c.projects.waitForModels(30000), dropped]);
     const t0 = Date.now(), secs = () => Math.round((Date.now() - t0) / 1000), tty = process.stdout.isTTY; let good = false, here = 0;
