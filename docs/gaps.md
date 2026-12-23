@@ -65,6 +65,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Not tried on a phone yet
 
+- Nova's new model from Rodin ([characters.md](characters.md#models-made-with-rodin)): loading time and look on a phone.
 - Last Man Standing HUD after the chat's keyboard ([lms/hud.md](lms/hud.md#the-keyboard)): the relayout that
   should stop the HUD staying cut off at half height on phone Firefox is checked headless only, by playing
   the stuck height.
@@ -121,8 +122,6 @@ against the code, and what was closed is noted under [Solved](#solved).
   once each in the release run of 2026-12-22 and passed alone.
 - `test-talk` ("tap Joy: lit, the face smiles while it talks") and `test-dice-readers` ("tapping dice picks them")
   failed once each in the full run of 2026-12-22 and passed alone.
-- `test-dice` ("rolling the rest keeps the aside dice", "the die put aside stays aside") and `test-dice-readers`
-  ("tapped dice are claimed for player 1") failed on GitHub on 2026-12-23, other checks on each try, and passed alone.
 - Dice table: the largest dice size can leave two dice inside each other. "As big as it goes" in `test-dice-ring`
   fails in about every third run on GitHub (3 of 8 on 2026-12-22), with fewer size steps than usual. Likely the
   table's own fault, not the test's: `spreadDice` stops after 60 rounds of pushing and `diceFit` counts only the
@@ -134,6 +133,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Smaller leftovers
 
+- Nova ([characters.md](characters.md#models-made-with-rodin)): solid lash strips, small pits on her right cheek, and `media/` in her folder still shows her first model.
 - Big files downloaded once ([resources.md](resources.md)): the opening's download works on Phex's phone
   (2026-12-22). Not yet tried there: replaying it in flight mode, staying after an update, the voice filter in
   Listen, Me.

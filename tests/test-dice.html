@@ -68,7 +68,10 @@ async function tapDie(i) {
   const d = D().dice[i], table = $('table');
   const v = d.mesh.position.clone().project(D().camera), r = table.getBoundingClientRect();
   let x = r.left + (v.x + 1) / 2 * r.width; const y = r.top + (1 - v.y) / 2 * r.height, rl = $('rail').getBoundingClientRect();
-  if (rl.height && x > rl.left - 4 && y > rl.top - 4 && y < rl.bottom + 4) x = rl.left - 8;   // its left edge, out from under the buttons
+  if (rl.height && x > rl.left - 4 && y > rl.top - 4 && y < rl.bottom + 4) {   // out from under the buttons, but still on the die: far under them its edge was missed, and the tap rerolled the table
+    const q = d.mesh.position.clone(); q.x += d.S.R;
+    x = Math.max(rl.left - 8, x - .4 * ((q.project(D().camera).x - v.x) / 2 * r.width));
+  }
   await tap(table, { win: win(), at: { x, y } });
   await wait(200);
 }

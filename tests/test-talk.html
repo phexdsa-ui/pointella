@@ -34,11 +34,11 @@ const button = (sel) => d().querySelector(sel);
 
 // the box round the pixels that differ between two shots of the same size
 function changed(a, b) {
+  const at = (x, y) => { if (x < 0 || y < 0 || x >= a.w || y >= a.h) return false; const i = (y * a.w + x) * 4; return Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) > 30; };
+  // a pixel with no other within two of it is a lash catching the light (Nova's), not a part that moves
+  const alone = (x, y) => { for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if ((u || v) && at(x + u, y + v)) return false; return true; };
   let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1, n = 0;
-  for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) {
-    const i = (y * a.w + x) * 4;
-    if (Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) > 30) { n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  }
+  for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) if (at(x, y) && !alone(x, y)) { n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   return x1 < 0 ? null : { x0, y0, x1, y1, n };
 }
 const count = (a, test) => { let n = 0; for (let i = 0; i < a.data.length; i += 4) if (test(a.data[i], a.data[i + 1], a.data[i + 2])) n++; return n; };
@@ -95,7 +95,8 @@ try {
     const MW = S.mesh, MJ = S.meshFace.jaw; let mLow = 0, mDeep = 0;
     for (let i = 0; i < MJ.length; i++) if (MJ[i] > 0.02) { const p = at(i, MW.pos); mLow = Math.min(mLow, p[1]); if (Math.abs(p[0]) < 0.12) mDeep = Math.min(mDeep, p[2]); }
     check('the same for the plain model', mLow > M.chin - 0.05 && mDeep > -DEEP, `lowest ${mLow.toFixed(2)}, deepest ${mDeep.toFixed(2)}`);
-    const above = jawAt.filter((p) => p[1] > M.seam + 0.14 * K && Math.abs(p[0]) < 0.3 * K).length;
+    const upper = Math.max(K, -M.seam / 0.15); // lips further under the nose (Nova): the cheek beside the mouth that goes along a little is longer too
+    const above = jawAt.filter((p) => p[1] > M.seam + 0.14 * upper && Math.abs(p[0]) < 0.3 * K).length;
     check('nothing of the nose, the eyes or the brows', above === 0, above);
     // the face lines: the lower lip's line turns with the jaw, the line where the lips meet stays with the upper lip
     const lines = (y0, y1, x) => { const r = []; for (let i = 0; i < n; i++) if (kind[i * 2] === 2) { const p = at(i); if (p[1] > y0 && p[1] < y1 && Math.abs(p[0]) < x && p[2] > -0.4) r.push(J[i]); } return r; };
