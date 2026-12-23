@@ -92,7 +92,7 @@ Vesper (femme fatale), and Bärchen, the polar bear man (`polar-bear`); later De
 | Bärchen | Made with Tripo from Phex's picture (a polar bear man with a third mechanical arm folded over his shoulder) | In `models/polar-bear/`, like the five above, textured. `muzzle: true` in `rigged.js` (the resource checks expect a dark nose and allow face lines out to 0.7); his face rig reaches the muzzle with `depth` 0.75 in his marks (how far behind the nose tip the face goes; 0.32 for the others): he talks in the talking frame and the tour (Phex: "and why is the bear silent? 😅 got no deep bearish voice"). |
 | Delinda | Delinda Sheridan, Phex: "she is a princess and psionic. rebelic daughter of the leader of an elite human faction". Made with Tripo from a picture Phex sent (a friend's character), its mouth redone on the Tripo website to part the lips | In `models/delinda/`, like the five above, textured; face lines measured, `jawWidth` 0.26 for the loose strands beside her face. Her voice is described in `src/chars/voice.js`; its files come from the voices render. |
 | Warrior | Made with Tripo from Phex's picture (blond warrior, cape, cross, gun) | Models only, not baked yet: in `models/warrior/`: `warrior.glb` (clean low poly, about 10 000 quads, rigged, 78 bones), `warrior-low.glb` (the same without the rig), `warrior-high.glb` (high poly, about 1 million faces). |
-| Mechanic | Made with Tripo from Phex's picture (a hangar mechanic, stood up in an A-pose with Tripo's image generation, then the warrior's recipe) | Models: `mechanic.glb` (clean low poly, rigged), `mechanic-low.glb`, `mechanic-high.glb` (about 1 million faces); views and face lines in `models/mechanic/views/`. On the rigged characters page. |
+| Mechanic | Made with Hyper3D Rodin from Phex's picture (a hangar mechanic, stood up in an A-pose with Tripo's image generation), her eyes painted by us; Tripo's model of her was used until 2026-12-23 | Models: `mechanic.glb` (rigged), `mechanic-low.glb`, `mechanic-high.glb` (1 million faces), `mechanic-tex.glb`; views and face lines in `models/mechanic/views/`. On the rigged characters page ("Models made with Rodin", below). |
 | Captain, Raider, Punk man, Punk woman, Femme fatale | Made with Tripo from Phex's pictures with the face rules (step 0 below: A-pose, neutral face, lips slightly parted, a dot-ring badge of our own) | In `models/<id>/` (`captain`, `raider`, `punk-man`, `punk-woman`, `femme-fatale`): `<id>-high.glb` (about 1 million faces), `<id>-low.glb`, `<id>.glb` (rigged), `<id>-tex.glb` (Tripo's texture from the four views at 4K, shrunk like the mechanic's); views and face lines in `views/`. On the rigged characters page and the talking frame, textured. Face lines measured on a front render of each head with a grid in world units round the nose (nose = the nostrils' height, as on the mechanic); `marks` in `face.json` and `texFace` in `rigged.js` carry the chin and, where needed, `chinFade` 0 (the jaw ends at the chin) and `jawWidth` (the raider: her loose strands beside the face stay still). |
 | Green-haired man | Made with Tripo from Phex's character sheet | Models only, not baked yet: in `models/green-man/`: `green-man.glb` (rigged, 78 bones), `green-man-high.glb` (no rig), about 100 000 faces; face lines in `views/face.json`. |
 
@@ -185,6 +185,20 @@ model), the lines and the irises in face units from the nose.
 The moving dots were tried with a viewer kept outside the repo (on Phex's
 PC: idle, look around, a swing, as clips); none of these models is baked
 into the app yet.
+
+### Models made with Rodin
+
+Nova is the first (2026-12-23, Phex: "yes try it"). Against Tripo's model of the same picture: sharper
+clothes and gear, shoulders that don't tear with the arms up, skin closer to the picture; worse eyes and solid lash strips.
+
+1. One A-pose picture, Gen-2.5 Max. On the website look at the colour before confirming it: confirming
+   ends the free tries. Skeleton: "Human". Export GLB with PBR; "Shaded" has the light painted in and is no use here.
+2. The eyes: look close up. Rodin paints them without regard to its own lids, so they may need painting again.
+3. `node tools/model-kit/rodin-character.mjs <rigged.glb> <id> <out folder> <nose x,y>` makes the four files. What it takes care of:
+   one unit high round the origin and facing +x, like Tripo's; our bone names; a bone over the hip
+   (without it everything on the hip counts as stray); the rigged mesh's places not made small (the page reads them as they are, and searched for over a minute);
+   one normal a place; all triangles kept round lips and eyes, else the corners of the mouth tear.
+4. `made: 'Rodin'` in `rigged.js`, for the page's credit line. Then the face, as for any other character.
 
 ### The rigged characters page
 

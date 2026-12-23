@@ -65,6 +65,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Not tried on a phone yet
 
+- Nova's new model from Rodin ([characters.md](characters.md#models-made-with-rodin)): loading time and look on a phone.
 - Last Man Standing HUD after the chat's keyboard ([lms/hud.md](lms/hud.md#the-keyboard)): the relayout that
   should stop the HUD staying cut off at half height on phone Firefox is checked headless only, by playing
   the stuck height.
@@ -134,6 +135,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Smaller leftovers
 
+- Nova ([characters.md](characters.md#models-made-with-rodin)): solid lash strips, small pits on her right cheek, and `media/` in her folder still shows her first model.
 - Big files downloaded once ([resources.md](resources.md)): the opening's download works on Phex's phone
   (2026-12-22). Not yet tried there: replaying it in flight mode, staying after an update, the voice filter in
   Listen, Me.

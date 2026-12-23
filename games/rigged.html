@@ -169,6 +169,7 @@ async function show(who) {
   showOutfit();
   $('look').hidden = !c.R.texture; lit($('look'), state.look === 'textured');
   document.documentElement.style.setProperty('--tint-a', c.R.tint[0]); document.documentElement.style.setProperty('--tint-b', c.R.tint[1]);
+  $('credit').textContent = `Made from Phex's pictures with ${c.R.made ?? 'Tripo'} · drag to turn`;
   $('name').textContent = c.R.title; $('name').hidden = !state.tour;
   $('load').hidden = true; state.loading = false; state.shownAt = performance.now(); t0 = performance.now();
   if (state.tour || state.greet === who) sayLine(who); else hush();

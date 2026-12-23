@@ -174,6 +174,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-23', title: 'A new Nova', pic: 'thumbs/talk.jpg', text: 'Nova has a new model with sharper gear and brown eyes. She talks, moves and wears her gear as before.', page: 'games/rigged.html?who=mechanic' },
   { date: '2026-12-23', title: 'The Relic fleet', pic: 'thumbs/relic.jpg', text: 'A new faction of ancient bronze ships, their shells open round lenses of light in the team colour: a mothership, a cruiser, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=relic-mothership' },
   { date: '2026-12-23', title: 'The Regal fleet', pic: 'thumbs/regal.jpg', text: 'A new faction of pearl-white hulls edged in polished gold: a mothership, a cruiser, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=regal-destroyer' },
   { date: '2026-12-23', title: 'The Reef fleet', pic: 'thumbs/reef.jpg', text: 'The Alien ships in a second look, as sea creatures in dark metal: a jellyfish mothership, a spiral shell cruiser, a squid, a ray and five flagships.', page: 'games/ships.html?ship=reef-mothership' },

@@ -46,6 +46,7 @@ try {
     let lit = 0; // the progress row lights up while it loads
     check(`tap ${R.title}: loads with many dots`, await until(() => { lit = Math.max(lit, d().querySelectorAll('#steps i.on').length); return s().who === id && s().count > 5000; }, 90000), s().count);
     const secs = (performance.now() - started) / 1000;
+    check('the credit names what built the model', d().getElementById('credit').textContent.includes(`with ${R.made ?? 'Tripo'} `), d().getElementById('credit').textContent);
     check('it loads in under 10 s here (the face lines alone once took 13 s)', secs < 10, secs.toFixed(1));
     check('the progress showed its steps, from the download to the skeleton', ['Downloading', 'Placing the dots', 'highlight lines', 'face', 'skeleton', 'Ready'].every((w) => s().steps.some((x) => x.includes(w))), s().steps.join(' / '));
     check('the progress row filled and went away', s().progress === 1 && d().getElementById('load').hidden && (id === ids[0] || lit > 3), `${s().progress} ${lit}`);
