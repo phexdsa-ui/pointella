@@ -293,6 +293,7 @@ while building, open to change; Phex has not confirmed these).
 - Each monster has its own attack on the fleet it goes for: the kraken's arm
   slam and shockwave, the maw's pull, the wyrm's fire cone, the hive's diving
   drones, the spider's web and venom, the watcher's charged sweeping beam.
+  Since 2026-12-23 as real effects ([../beasts.md](../beasts.md), "Effects").
 - Shots show from zoom 0.12 in; further out, battles stay plain dots.
 
 Motherships from their 3D models, one faction a team ([model-ships.md](model-ships.md));

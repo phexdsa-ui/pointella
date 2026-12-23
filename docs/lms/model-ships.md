@@ -90,14 +90,21 @@ while building:
   others about 15,000 triangles close up and 512 px (0.35 to 0.7 MB each, all
   about 8 MB): with a flagship's 6,000 they looked melted close up. Made with `game.mjs`, like the ships.
 
+## Monsters and whales
+
+`ship-art.js` draws them too, with two things a ship has not: they move (the
+vertex shader bends the mesh, `movedGLSL`) and carry a second picture with fine
+relief and shine (`<id>-relief.webp`). See [beasts.md](../beasts.md).
+
 ## Steps
 
 1. Motherships. Phex on the phone: "looks fine".
 2. Flagships, drawn bigger so they show at normal zoom.
 3. Darts, Lances and Wards, on the map, in the setup and the guide.
 4. Convoys and pirates in Chill.
-5. The buildings. Next, if Phex wants them: monsters and space whales, then
-   asteroids; planets and suns stay dots.
+5. The buildings.
+6. Monsters and space whales ([beasts.md](../beasts.md)). Next, if Phex wants
+   them: asteroids; planets and suns stay dots.
 
 All built. Phex on going from 2 to 3: "just proceed".
 

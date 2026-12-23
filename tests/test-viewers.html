@@ -130,6 +130,11 @@ try {
   await sizes('buildings', boxesApart);
   { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
 
+  section('monsters and whales');
+  check('it loads', await open('games/beasts.html', () => W().__beasts?.beast));
+  await sizes('monsters and whales', boxesApart);
+  { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
+
   section('rigged characters');
   check('it loads', await open('games/rigged.html?who=captain&voice=0', () => W().__rigged?.who));
   await sizes('rigged characters', boxesApart);
