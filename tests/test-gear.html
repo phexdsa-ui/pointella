@@ -45,7 +45,7 @@ try {
   check('every piece has a name, a slot, an icon from the list', Object.values(GEAR).every((G) => G.name && SLOTS.includes(G.slot) && SHAPES[G.icon]));
   check('a signature piece is for characters that exist', Object.values(GEAR).every((G) => (G.only ?? []).every((id) => RIGGED[id])));
   check('every slot has a tab', SLOTS.every((x) => SLOT_TABS[x]?.length === 2 && SHAPES[SLOT_TABS[x][1]]));
-  const own = Object.entries(GEAR).filter(([, G]) => G.only), all = Object.keys(RIGGED);
+  const own = Object.entries(GEAR).filter(([, G]) => G.only), all = Object.keys(RIGGED).filter((who) => !RIGGED[who].guest);
   check('22 pieces: twelve for all, and one of their own for each of the ten', Object.keys(GEAR).length === 22 && own.length === 10 && all.every((who) => own.filter(([, G]) => G.only.includes(who)).length === 1));
   check('everyone can wear their own piece', all.every((who) => own.some(([id, G]) => G.only.includes(who) && gearFor(who).includes(id))));
   check('Ivan: his hands and back are free, his own plates are on his shoulders', slotsOf('warrior').join() === 'head,back,hand,beside' && cleanOutfit('warrior', { gear: ['jet', 'blade', 'steel'] }).gear.join() === 'jet,blade', slotsOf('warrior').join());
@@ -61,6 +61,7 @@ try {
   check('nonsense from a link or the storage is dropped', o.gear.join() === 'jet,visor' && o.scheme === 'original' && o.glow === 'scheme', JSON.stringify(o));
   check('someone we do not know wears nothing', !canDress('nobody') && !cleanOutfit('nobody', { gear: ['visor'], scheme: 'ember' }).gear.length);
   check('all ten can be dressed', all.every(canDress));
+  check('a guest (Doge) has no gear: left out of the dressing', Object.keys(RIGGED).filter((who) => RIGGED[who].guest).every((who) => !canDress(who) && !cleanOutfit(who, { gear: ['visor'] }).gear.length));
 
   section('the files');
   for (const who of Object.keys(PAINT)) {

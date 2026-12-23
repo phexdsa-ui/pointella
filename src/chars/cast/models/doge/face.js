@@ -13,10 +13,10 @@ export default {
     joy: {smile: 0.85, jawOpen: 0.05, eyeSquint: 0.25},
     sadness: {smile: -1, browInnerUp: 1, eyeClose: 0.3, lipPress: 0.4},
     anger: {smile: -1, browFurrow: 1, eyeSquint: 0.7, lipPress: 0.8, eyeClose: 0.2},
-    fear: {smile: -0.7, jawOpen: 0.2, strength: 0.6},
+    fear: {strength: 0.42, smile: -1, jawOpen: 0.86, eyeWide: 1, lipPress: 1},
   },
   talk: {
-    jaw: 0.6,
-    lips: 0.4,
+    jaw: 0.8,
+    lips: 0.6,
   },
 };

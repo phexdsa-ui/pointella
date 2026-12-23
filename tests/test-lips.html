@@ -113,7 +113,8 @@ try {
     const E2 = (view === 'dots' ? s().marks : face.marks).eyes, nose0 = view === 'dots' ? s().nose : s().textured.nose, at0 = view === 'dots' ? s().restPos : face.pos, sh = face.shapes.eyeClose;
     const top = Math.max(...E2.map((q) => q[4] + (q[4] - q[5]) * 1.3)), bottom = Math.min(...E2.map((q) => Math.min(q[1], q[3], q[5]) - (q[4] - q[5]))); let moved = 0, out = 0;
     for (let i = 0; i < face.n; i++) if (Math.abs(sh[i * 3 + 1]) > 1e-4) { moved++; const h = at0[i * 3 + 1] - nose0[1]; if (h > top + 0.03 || h < bottom - 0.03) out++; }
-    check('the eyes close: the lids and the skin round them move, no other part', moved > 10 && out === 0 && D.n > 25 && D.y1 < y(eye * 0.4), `${moved} points, ${out} elsewhere; ${D.n} px down to ${D.y1}, half way to the nose ${y(eye * 0.4).toFixed(0)}`);
+    const low = Math.min(eye * 0.4, bottom - 0.03); // a big round eye (Doge): its lower lid's skin ends further down than half way (and a triangle reaches a few pixels past its last moving point)
+    check('the eyes close: the lids and the skin round them move, no other part', moved > 10 && out === 0 && D.n > 25 && D.y1 < y(low) + 4, `${moved} points, ${out} elsewhere; ${D.n} px down to ${D.y1}, half way to the nose or the lids' own end ${y(low).toFixed(0)}`);
     const look = box(at, s().shot({ gazeX: 1 }));
     check('the look goes to the side', look.n > 4 && look.y1 < y(0.05), `${look.n} px`);
     if (view === 'textured') {
@@ -138,10 +139,10 @@ try {
         const torn = [...edges].filter(([k, n]) => n === 1 && beside(Math.floor(k / face.n)) && beside(k % face.n)).length;
         if (!R.muzzle) check('no hairline beside the mouth: the skin is whole where the cut ends', torn === 0, `${torn} open edges`);
         // "oo": what lies over the upper lip's edge stays over it, what lies under the lower one's under it (else notches tear into the edge)
-        const oo = face.shapes.mouthRound, isCut = new Set(cuts); let flips = 0, pairs = 0;
+        const oo = face.shapes.mouthRound, isCut = new Set(cuts); let flips = 0, pairs = 0; const slack = 0.002 * Math.max(1, cu / 0.15); // in the mouth's own size (Doge's is three times as wide)
         for (let t = 0; t < I.length; t += 3) for (let c = 0; c < 3; c++) { const a = I[t + c], b = I[t + (c + 1) % 3]; for (const [e, o] of [[a, b], [b, a]]) {
           if (face.gap[e] || face.gap[o] || !g.attributes.aLip || g.attributes.aLip.getY(e) !== 0 || g.attributes.aLip.getY(o) === 0 || Math.abs(g.attributes.aLip.getX(e)) > 0.9 || Math.abs(g.attributes.aLip.getX(o)) > 0.9) continue;
-          pairs++; const s2 = face.side[e]; if ((P[o * 3 + 1] + oo[o * 3 + 1] - P[e * 3 + 1] - oo[e * 3 + 1]) * s2 < Math.min(0, (P[o * 3 + 1] - P[e * 3 + 1]) * s2) - 0.002) flips++; } }
+          pairs++; const s2 = face.side[e]; if ((P[o * 3 + 1] + oo[o * 3 + 1] - P[e * 3 + 1] - oo[e * 3 + 1]) * s2 < Math.min(0, (P[o * 3 + 1] - P[e * 3 + 1]) * s2) - slack) flips++; } }
         check('"oo" tears no notches into the lips\' edges', pairs > 10 && flips === 0, `${flips} of ${pairs}`);
         // the light: how much the directions turn between neighbours round the mouth, against the triangles' own size
         let sum = 0, cnt = 0; for (const [k] of edges) { const a = Math.floor(k / face.n), b = k % face.n; if ([a, b].some((i) => Math.abs(P[i * 3] - nose[0] - face.marks.cx) > cu || Math.abs(P[i * 3 + 1] - nose[1] - face.marks.seam) > cu * 0.5 || nose[2] - P[i * 3 + 2] > (face.marks.depth ?? 0.32))) continue; const L = Math.hypot(...[0, 1, 2].map((c) => P[a * 3 + c] - P[b * 3 + c])) / cu; if (L > 0.3) continue; sum += Math.acos(Math.min(1, N.getX(a) * N.getX(b) + N.getY(a) * N.getY(b) + N.getZ(a) * N.getZ(b))); cnt++; }
