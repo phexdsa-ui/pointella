@@ -122,6 +122,11 @@ export const FEATURED = [
     go: 'Play',
   },
   {
+    section: 'games', kind: 'page', tag: 'Race', title: 'Gate Racer',
+    about: 'Six ships, three laps: slide your thumb through the gates for a boost, and through a rift to another track.',
+    file: 'games/race.html', card: 'thumbs/race.jpg', go: 'Play',
+  },
+  {
     section: 'games', kind: 'page', title: 'Brawl (feel test)',
     about: 'The start of a 3D fighting game: no buttons, only taps and swipes, wherever your thumb lands.',
     file: 'games/brawl.html', card: 'thumbs/brawl.jpg',
@@ -179,6 +184,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-23', title: 'Gate Racer', pic: 'thumbs/race.jpg', text: 'A race through gates and rifts, with a ship from any of the eleven fleets. Slide your thumb to steer; every gate in a row makes you faster.', page: 'games/race.html' },
   { date: '2026-12-23', title: 'A new Heavy cruiser', pic: 'thumbs/fleets.jpg', text: 'The Terran cruiser has a new model: worn dark metal, deeper panels and turrets, and a full 4K version to zoom in on.', page: 'games/ships.html?ship=heavy-cruiser&full=1' },
   { date: '2026-12-23', title: 'Brawl, a first feel', pic: 'thumbs/brawl.jpg', text: 'A fighting game with taps and swipes begins: try your hits on Bärchen, who only stands there. Tap, swipe, rest and slide.', page: 'games/brawl.html' },
   { date: '2026-12-23', title: 'A new Ivan', pic: 'thumbs/cast.jpg', text: 'Ivan has a new model with free hands: he walks, fights and wears gear like the others, and his boots glow.', page: 'games/rigged.html?who=warrior' },

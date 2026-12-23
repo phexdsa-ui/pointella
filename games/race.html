@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Gate Racer · Pointella</title>
+<script src="../test-errors.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<style>
+/* Gate Racer (docs/gate-racer.md): the whole screen takes the thumb; the numbers sit in one block at the top, the start and the result in one at the bottom. */
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); color: var(--ink); font-family: var(--font-text); overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#stage { position: fixed; inset: 0; touch-action: none; }
+#stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle, rgba(255,255,255,.95), rgba(179,136,235,.75) 45%, rgba(64,140,255,.35)); }
+[hidden] { display: none !important; }
+#top { position: fixed; z-index: 3; top: 0; left: 0; right: 0; box-sizing: border-box; padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: start; pointer-events: none; }
+#keys { display: flex; gap: 6px; }
+#keys .pt-key { width: 44px; padding: 0 0 2px; pointer-events: auto; }
+.pt-key.quiet span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#hud { grid-column: 1 / 3; display: grid; grid-template-columns: auto 1fr auto; gap: 6px 14px; align-items: center; text-shadow: 0 1px 6px #000, 0 0 2px #000; }
+#place { font: 400 clamp(30px, 10vmin, 46px)/1 var(--font-display); }
+#place small { font-size: .45em; color: var(--ink-muted); }
+#lap { font-size: 15px; line-height: 1.35; } #lap b { font-weight: 600; }
+#speed { text-align: right; font: 400 clamp(20px, 6vmin, 28px)/1 var(--font-display); font-variant-numeric: tabular-nums; }
+#chain { display: flex; gap: 5px; justify-content: flex-end; margin-top: 6px; }
+#chain i, #dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--night-600); }
+#chain i.on { background: var(--mood-amber); box-shadow: 0 0 9px var(--mood-amber); }
+#strip { grid-column: 1 / 4; position: relative; height: 12px; margin: 0 6px; background: radial-gradient(circle, var(--rim-strong) 1.3px, transparent 1.8px) 0 50% / 9px 4px repeat-x; }
+#strip i { position: absolute; top: 2px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: rgb(var(--c)); }
+#strip i:last-child { top: 0; width: 12px; height: 12px; margin-left: -6px; box-shadow: 0 0 0 2px var(--night-900), 0 0 10px rgb(var(--c)); }
+#say { position: fixed; z-index: 1; left: 12px; right: 12px; top: 33%; margin: 0; text-align: center; font: 400 clamp(24px, 8.5vmin, 46px)/1.1 var(--font-display); text-shadow: 0 0 22px currentColor, 0 2px 8px #000; pointer-events: none; opacity: 0; transition: opacity .3s; }
+#say.on { opacity: 1; transition: none; } #say small { display: block; font: 500 15px/1.4 var(--font-text); color: var(--ink); text-shadow: 0 1px 6px #000; }
+.sheet { position: fixed; z-index: 2; left: 50%; bottom: 0; transform: translateX(-50%); box-sizing: border-box; width: min(100%, 560px); padding: 14px 14px max(14px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; background: linear-gradient(color-mix(in srgb, var(--night-800) 88%, transparent), var(--night-900)); border: 1px solid var(--rim); border-bottom: 0; border-radius: 22px 22px 0 0; }
+.sheet h1 { margin: 0; font: 400 clamp(24px, 8vmin, 34px)/1 var(--font-display); } .sheet h1 small { display: block; margin-top: 6px; font: 400 14px/1.3 var(--font-text); color: var(--ink-muted); }
+.sheet p, .sheet ul { margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.45; color: var(--ink-muted); } .sheet p b { font-weight: 600; color: var(--dot-soft); }
+#fleets { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 2px 14px 6px; } #fleets::-webkit-scrollbar { display: none; }
+#fleets.more-right { mask-image: linear-gradient(90deg, #000 85%, transparent); } #fleets.more-left { mask-image: linear-gradient(270deg, #000 85%, transparent); } #fleets.more-left.more-right { mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); }
+#fleets .pt-key { flex: none; }
+.row { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+#colours { display: flex; flex: 1; max-width: 300px; } #colours button { flex: 1 1 0; min-width: 36px; height: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+#colours i { width: 18px; height: 18px; border-radius: 50%; background: rgb(var(--c)); } #colours .on i { box-shadow: 0 0 0 3px var(--night-900), 0 0 0 5px rgb(var(--c)), 0 0 16px rgb(var(--c)); }
+#board { display: grid; gap: 4px; } #board li { display: grid; grid-template-columns: 1.4em 12px 1fr auto; gap: 10px; align-items: center; font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums; } #board li i { width: 10px; height: 10px; border-radius: 50%; background: rgb(var(--c)); } #board li.me { color: var(--dot-soft); font-weight: 600; } #board small { color: var(--ink-muted); font-weight: 400; }
+#load { position: fixed; z-index: 4; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; pointer-events: none; background: var(--night-900); }
+#dots { display: flex; gap: 8px; } #dots i.on { background: var(--dot); box-shadow: var(--glow-dot); } #msg { padding: 0 16px; text-align: center; color: var(--ink-muted); } #msg.bad { color: var(--bad); }
+/* the phone on its side: the sheet is a column at the right, the ship stands left of it */
+@media (min-aspect-ratio: 1/1) and (max-height: 620px) {
+  .sheet { left: auto; right: 0; top: 0; transform: none; width: clamp(352px, 52%, 420px); justify-content: center; gap: 9px; border: 0; border-left: 1px solid var(--rim); border-radius: 22px 0 0 22px; padding: 58px max(14px, env(safe-area-inset-right)) 8px 14px; overflow-y: auto; }
+  .sheet h1 { font-size: 22px; } .sheet p { font-size: 13px; line-height: 1.35; } #board li { font-size: 14px; }
+  #top { grid-template-columns: auto 1fr auto; } #hud { grid-column: 2; grid-row: 1; } #keys { grid-column: 3; } #strip { max-width: 420px; }
+}
+#start .game { padding: 0 20px; flex: none; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="gl"></canvas><div id="flash"></div></div>
+<div id="top">
+  <div id="meter"></div>
+  <div id="keys">
+    <button id="leave" class="pt-key quiet" data-ic="back" hidden><span>Back to the ships</span></button>
+    <button id="sound" class="pt-key quiet" data-ic="sound"><span>Sound</span></button>
+    <button id="music" class="pt-key quiet" data-ic="music"><span>Music</span></button>
+    <button id="full" class="pt-key quiet" data-ic="full"><span>Full screen</span></button>
+  </div>
+  <div id="hud" hidden>
+    <div id="place"></div><div id="lap"></div>
+    <div><div id="speed"></div><div id="chain"><i></i><i></i><i></i><i></i><i></i></div></div>
+    <div id="strip"></div>
+  </div>
+</div>
+<p id="say"></p>
+<div id="start" class="sheet" hidden>
+  <h1>Gate Racer<small id="course"></small></h1>
+  <div id="fleets"></div>
+  <p><b>Slide your thumb</b> anywhere to steer. <b>Gates</b> push you, more with each in a row. <b>Rifts</b> are a shorter way with less room.</p>
+  <div class="row"><div id="colours"></div><button id="go" class="pt-btn game">Start</button></div>
+</div>
+<div id="result" class="sheet" hidden>
+  <h1 id="won"></h1>
+  <ul id="board"></ul>
+  <div class="row"><button id="ships" class="pt-btn">Ships</button><button id="again" class="pt-btn game">Again</button></div>
+</div>
+<div id="load"><div id="dots"></div><div id="msg">Loading…</div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// Gate Racer (docs/gate-racer.md): six ships, three laps, gates that push and rifts to other tracks.
+// ?fleet=<id>&colour=<n> your ship; ?voice=0 no sound; ?music=0; ?seed=<n> the same rivals; ?px=1 pixels a dot of the screen (at most 2);
+// ?hero=0 only the light model of your ship; ?laps=<n>; ?auto=1 it flies by itself
+// tests read window.__race (race, view, mode, loading, error, frames, hold: the clock stands, run(s): so much further, happened)
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { FLEETS } from './lms/fleets.js';
+import { createCourse } from './race/course.js';
+import { createRace, RULE, TPS } from './race/rules.js';
+import { createView } from './race/view.js';
+import { loadPiece } from './race/models.js';
+import { createRaceSound } from './race/sound.js';
+import { createMusic, musicButton } from '../src/audio/music.js';
+import { shineOf } from '../src/ships/ships.js';
+import { studio } from '../src/ships/studio.js';
+import { dotsMaterial, dropShip, loadShip, mirror, teamShip } from '../src/ships/load-ship.js';
+import { createFps } from '../ui/fps.js';
+import { dressKeys, lit, onStage, pickRow, viewKey } from '../ui/viewer.js';
+
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), canvas = $('gl'), stage = $('stage');
+const COLOURS = [['Mint', '#5ef0a0'], ['Rose', '#ff4fa3'], ['Amber', '#ffd166'], ['Lilac', '#b388eb'], ['Sky', '#4fd1ff'], ['Coral', '#ff7b54']];
+// the rivals: skill: how well they hit the gates, daring: how often they take a rift, pace: how fast their ship is by itself
+const PILOTS = [{ name: 'Nyx', skill: 0.93, daring: 0.6, pace: 1 }, { name: 'Spike', skill: 0.89, daring: 0.8, pace: 1 }, { name: 'Ivan', skill: 0.88, daring: 0.2, pace: 0.985 }, { name: 'Nova', skill: 0.86, daring: 0.4, pace: 0.98 }, { name: 'Bärchen', skill: 0.82, daring: 0.5, pace: 0.965 }];
+const ICONS = { orb: 'planet', gravity: 'orbit', terran: 'ships', alien: 'monster', dice: 'die', thorn: 'spikes', dusk: 'wing', aexes: 'axe', reef: 'jelly', regal: 'treasure', relic: 'relic' }, IDS = Object.keys(ICONS);
+const LEVELS = 5; // each win makes the rivals a step faster, so many steps
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(' ');
+const KEY = 'pointella.race', kept = (() => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } })(), keep = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* private mode */ } };
+const S = window.__race = { mode: 'load', loading: true, error: null, race: null, view: null, frames: 0, hold: false, happened: [], paused: false, heroFor: null, kept,
+  fleet: [q.get('fleet'), kept.fleet].find((f) => IDS.includes(f)) ?? 'orb', colour: [q.get('colour') === null ? NaN : +q.get('colour'), kept.colour].find((c) => COLOURS[c]) ?? 0 };
+const sound = S.sound = createRaceSound(); sound.on = q.get('voice') !== '0' && kept.sound !== false;
+const music = createMusic({ base: '../', allowed: q.get('music') !== '0' && q.get('voice') !== '0' });
+
+const three = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); three.outputColorSpace = THREE.SRGBColorSpace;
+const course = createCourse(), view = S.view = createView(three, course); if (+q.get('laps') > 0) course.laps = +q.get('laps');
+for (let i = 0; i < 12; i++) $('dots').append(document.createElement('i'));
+const step = async (at, text) => { [...$('dots').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * 12))); $('msg').textContent = text; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
+const dartOf = (fleet) => FLEETS[fleet].fleet[0];
+let seed = +(q.get('seed') || 0) || (Date.now() % 1e6), field = [];
+
+// who flies: you in your colour, five rivals from other fleets in the other colours
+function cast() {
+  const others = IDS.filter((f) => f !== S.fleet), from = seed % others.length, colours = COLOURS.map((_, i) => i).filter((i) => i !== S.colour), easy = LEVELS - Math.min(LEVELS, kept.level ?? 0);
+  field = [{ name: 'You', fleet: S.fleet, colour: COLOURS[S.colour][1] }, ...PILOTS.map((P, i) => ({ ...P, skill: P.skill - easy * 0.02, pace: P.pace - easy * 0.014, fleet: others[(from + i * 3) % others.length], colour: COLOURS[colours[i]][1] }))];
+}
+let casting = 0;
+async function line() { // everyone on the grid
+  const mine = ++casting; cast(); const list = field, pieces = await Promise.all(list.map((r) => loadPiece(dartOf(r.fleet)))); if (mine !== casting) return false;
+  view.setRacers(pieces.map((piece, i) => ({ piece, colour: list[i].colour }))); S.heroFor = null;
+  S.race = createRace({ course, seed, rivals: list.slice(1), auto: q.get('auto') === '1' ? { skill: 0.97, daring: 1 } : false }); view.reset(); view.keep(S.race); $('strip').replaceChildren(...[1, 2, 3, 4, 5, 0].map((i) => { const d = document.createElement('i'); d.style.setProperty('--c', rgb(list[i].colour)); d.r = i; return d; }));
+  hero(); return true;
+}
+// your ship as on the ships page, when it has come (up to 10 MB); until then, and where it is not to be had, its light model
+const HERO = new Map(), DOTS = dotsMaterial(1.5, { team: { value: new THREE.Color() } }); let room = null, strips = null;
+async function hero() {
+  if (q.get('hero') === '0') return; const id = dartOf(S.fleet), mine = casting;
+  try {
+    if (!HERO.has(id)) HERO.set(id, loadShip(id, DOTS, { len: 3.5 }).then((s) => { const shine = shineOf(id), pm = new THREE.PMREMGenerator(three); mirror(s, shine ? (strips ??= pm.fromScene(studio(), 0.015).texture) : (room ??= pm.fromScene(new RoomEnvironment(), 0.02).texture), shine || undefined); return s; }));
+    const s = await HERO.get(id); if (mine !== casting) return;
+    const { root, dots } = teamShip(s, { value: new THREE.Color(COLOURS[S.colour][1]) }, DOTS); dots.visible = false; view.setHero(root); S.heroFor = id;
+    for (const [k, p] of HERO) if (k !== id) { HERO.delete(k); p.then(dropShip, () => {}); }
+  } catch { HERO.delete(id); }
+}
+
+// ---- the start, the race, the result ----
+function mode(m) {
+  S.mode = m; $('start').hidden = m !== 'start'; $('result').hidden = m !== 'result'; $('hud').hidden = m !== 'race'; $('leave').hidden = m !== 'race'; stage.dataset.mode = m; S.paused = false; over = 0; finger = null;
+  music.play(m === 'race' ? 'rift' : null);
+}
+let busy = false;
+async function begin() {
+  if (busy) return; busy = true; sound.unlock(); music.unlock();
+  try { if (S.race?.t > -RULE.lights) { seed++; await line(); } say(''); $('go').disabled = false; mode('race'); hud(true); } finally { busy = false; }
+}
+async function choose() { mode('start'); say(''); if (S.race.t > -RULE.lights) { seed++; await line(); } $('course').textContent = `${course.name}, ${course.laps} laps${kept.best ? ` · your best ${time(kept.best)}` : ''}${kept.level ? ` · rivals ${Math.min(LEVELS, kept.level) + 1} of ${LEVELS + 1}` : ''}`; }
+const time = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+const TH = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
+function finish() {
+  const R = S.race, place = R.order().indexOf(R.me), best = !(kept.best <= R.me.done); if (course.laps === 3 && !R.me.bot) { if (best) kept.best = R.me.done; if (!place) kept.level = Math.min(LEVELS, (kept.level ?? 0) + 1); keep(); }
+  const n = R.me.gates + R.me.missed, small = document.createElement('small'); small.textContent = `${time(R.me.done)}${best ? ', your best yet' : kept.best ? `, best ${time(kept.best)}` : ''} · ${R.me.gates} of ${n} gates · ${R.me.rifts} ${R.me.rifts === 1 ? 'rift' : 'rifts'}`;
+  $('won').replaceChildren(place ? `${TH[place]} place` : 'You won', small);
+  const end = R.laps * course.tracks[0].len; let last = 0;
+  $('board').replaceChildren(...R.order().map((r, i) => { // who is still out there: the time they would need
+    const li = document.createElement('li'), f = field[r.i], dot = document.createElement('i'), name = document.createElement('span'), t = document.createElement('span'), sm = document.createElement('small'); dot.style.setProperty('--c', rgb(f.colour)); name.append(f.name, ' ', sm); sm.textContent = FLEETS[f.fleet].name; last = r.done || Math.max(last + 0.1, R.t + (end - R.along(r)) / 85); t.textContent = time(last); li.append(String(i + 1), dot, name, t); if (!r.i) li.className = 'me'; return li; }));
+  say(''); mode('result');
+}
+let sayTo = 0;
+function say(word, { small = '', colour = 'var(--ink)', secs = 1 } = {}) { if (word && S.mode === 'result') return; $('say').replaceChildren(word, ...(small ? [Object.assign(document.createElement('small'), { textContent: small })] : [])); $('say').style.color = colour; $('say').classList.toggle('on', !!word); sayTo = clock + secs; }
+
+let clock = 0, over = 0, ended = 0;
+function happen(e) {
+  const R = S.race; S.happened.push(e); if (S.happened.length > 400) S.happened.shift();
+  if (e.who !== undefined) view.happen(e, R);
+  if (e.kind === 'light') say(String(e.left), { colour: 'var(--mood-amber)', secs: 0.8 }); if (e.kind === 'go') say('Go!', { colour: 'var(--mood-mint)', secs: 0.8 });
+  if (e.kind === 'light' || e.kind === 'go' || e.kind === 'end') sound.play(e.kind);
+  if (e.who !== 0 && !(e.kind === 'bump' && e.other === 0)) return;
+  if (R.over && e.kind !== 'finish') return; // over the line it flies on by itself
+  if (e.kind === 'gate') { if (e.clean) say('Clean', { colour: 'var(--mood-amber)', secs: 0.45 }); buzz(8); }
+  if (e.kind === 'miss') say('Missed', { colour: 'var(--mood-rose)', secs: 0.5 }); if (e.kind === 'rock') { say('Crash', { colour: 'var(--mood-coral)', secs: 0.7 }); buzz(60); }
+  if (e.kind === 'rift') { say(course.tracks[e.track].name, { small: 'a shorter way, less room', colour: 'var(--mood-lilac)', secs: 1.4 }); buzz(30); flash(); } if (e.kind === 'back') { say('Back on the Rim', { colour: 'var(--mood-sky)', secs: 1 }); flash(); }
+  if (e.kind === 'lap') say(e.lap === R.laps - 1 ? 'Last lap' : `Lap ${e.lap + 1}`, { small: time(R.t), colour: 'var(--mood-sky)', secs: 1.4 });
+  if (e.kind === 'finish') { const p = R.order().indexOf(R.me); say(p ? TH[p] : 'You won!', { small: time(R.me.done), colour: p ? 'var(--mood-sky)' : 'var(--mood-amber)', secs: 3 }); ended = 2.4; }
+  if (S.mode === 'race') sound.play(e.kind === 'back' ? 'rift' : e.kind, e);
+}
+const buzz = (ms) => { if (S.mode !== 'race') return; try { navigator.vibrate?.(ms); } catch { /* not here */ } };
+let glare = 0; const flash = () => { glare = 1; };
+function advance(dt) { // so many seconds
+  clock += dt; const R = S.race;
+  if (S.mode === 'race' || S.mode === 'result') { over += dt * TPS; while (over >= 1) { over--; view.keep(R); for (const e of R.tick()) happen(e); } if (S.mode === 'race' && ended > 0 && (ended -= dt) <= 0) { ended = 0; finish(); } }
+  view.update(R, over, dt, { orbit: S.mode === 'start' });
+  if (glare > 0 || $('flash').style.opacity !== '0') { glare = Math.max(0, glare - dt * 2.6); $('flash').style.opacity = String(glare * glare); }
+  if (clock > sayTo) $('say').classList.remove('on'); if (S.mode === 'race') hud(); sound.engine(R.me.v, S.mode === 'race' && !S.paused);
+}
+const put = (el, v) => { if (el.was !== v) { el.was = v; el.textContent = v; } };
+function hud(anew = false) {
+  const R = S.race, me = R.me, place = R.order().indexOf(me) + 1, k = `${place}`; if ($('place').was !== k || anew) { $('place').was = k; $('place').replaceChildren(k, Object.assign(document.createElement('small'), { textContent: `/${R.all.length}` })); }
+  put($('lap'), `Lap ${Math.min(R.laps, me.lap + 1)} of ${R.laps} · ${time(Math.max(0, me.done || R.t))}`); put($('speed'), String(Math.round(me.v * 10)));
+  [...$('chain').children].forEach((d, i) => d.classList.toggle('on', i < me.chain)); const len = course.tracks[0].len;
+  for (const d of $('strip').children) d.style.left = `${(R.along(R.all[d.r]) % len) / len * 100}%`;
+}
+
+// ---- the thumb: the ship goes as far as it slides, wherever it landed ----
+let finger = null;
+const reachPx = () => 24 / Math.min(420, Math.max(260, Math.min(stage.clientWidth, stage.clientHeight))) * 1.15; // units across the track for a pixel
+stage.addEventListener('pointerdown', (e) => { if (S.loading || S.error) return; e.preventDefault(); sound.unlock(); music.unlock(); if (S.paused) { S.paused = false; say(''); return; } if (S.mode !== 'race') return; finger = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { stage.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) cannot be captured */ } });
+stage.addEventListener('pointermove', (e) => { if (finger?.id !== e.pointerId) return; const k = reachPx(); S.race.steer((e.clientX - finger.x) * k, (finger.y - e.clientY) * k * 0.8); finger.x = e.clientX; finger.y = e.clientY; });
+for (const n of ['pointerup', 'pointercancel']) stage.addEventListener(n, (e) => { if (finger?.id === e.pointerId) finger = null; });
+addEventListener('contextmenu', (e) => e.preventDefault());
+const held = new Set(), WAY = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1] };
+const lean = () => { let x = 0, y = 0; for (const k of held) { x += WAY[k][0]; y += WAY[k][1]; } S.race?.lean(Math.sign(x), Math.sign(y)); };
+addEventListener('keydown', (e) => { if (WAY[e.code] && S.mode === 'race') { e.preventDefault(); held.add(e.code); lean(); } }); addEventListener('keyup', (e) => { if (held.delete(e.code)) lean(); }); addEventListener('blur', () => { held.clear(); lean(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'race' && !ended) { S.paused = true; finger = null; sound.engine(0, false); say('Paused', { small: 'tap to go on', secs: 1e9 }); } });
+
+// ---- the controls ----
+for (const id of IDS) $('fleets').append(viewKey(FLEETS[id].name, ICONS[id], { data: { fleet: id }, onclick: () => { S.fleet = kept.fleet = id; keep(); show(); line().catch(fail); } }));
+const toKey = pickRow($('fleets'));
+COLOURS.forEach(([name, c], i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', name); b.style.setProperty('--c', rgb(c)); b.append(document.createElement('i')); b.onclick = () => { S.colour = kept.colour = i; keep(); show(); line().catch(fail); }; $('colours').append(b); });
+function show() { for (const b of $('fleets').children) lit(b, b.dataset.fleet === S.fleet); toKey($('fleets').querySelector('.on')); [...$('colours').children].forEach((b, i) => lit(b, i === S.colour)); lit($('sound'), sound.on); lit($('full'), !!document.fullscreenElement); }
+$('go').onclick = $('again').onclick = () => begin().catch(fail); $('ships').onclick = $('leave').onclick = () => { ended = 0; sound.engine(0, false); choose().catch(fail); };
+$('sound').onclick = () => { sound.on = kept.sound = !sound.on; keep(); sound.unlock(); show(); }; musicButton($('music'), music);
+$('full').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* not allowed here */ } show(); };
+document.addEventListener('fullscreenchange', show); if (!document.documentElement.requestFullscreen) $('full').hidden = true;
+dressKeys(document); show();
+
+const px = Math.max(0.5, Math.min(2, +(q.get('px') || Math.min(devicePixelRatio || 1, 2)))), fps = S.fps = createFps({ into: $('meter') });
+onStage(stage, (w, h) => { three.setPixelRatio(px); three.setSize(w, h, false); view.size(w, h, px); view.camera.updateProjectionMatrix(); });
+let last = 0;
+function tick(now) {
+  requestAnimationFrame(tick); const gap = now - last; last = now; if (S.loading || S.error) return; const t0 = performance.now();
+  if (!S.hold && !S.paused) { advance(Math.min(0.05, gap / 1000)); three.render(view.scene, view.camera); S.frames++; }
+  fps.add('code', performance.now() - t0); fps.frame(now);
+}
+S.run = (secs, draw = true) => { for (let i = 0; i < Math.round(secs * TPS); i++) advance(1 / TPS); if (draw) three.render(view.scene, view.camera); };
+function fail(e) { S.error = String(e?.message ?? e); S.loading = false; $('load').hidden = false; $('msg').textContent = `Could not load the race: ${S.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }
+(async () => {
+  await step(0.15, 'Loading the ships…'); await line(); await step(0.7, 'Building the track…'); await three.compileAsync(view.scene, view.camera).catch(() => {}); await step(1, 'Ready');
+  $('load').hidden = true; S.loading = false; await choose(); view.dress();
+})().catch(fail);
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
