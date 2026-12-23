@@ -13,7 +13,7 @@ against the code, and what was closed is noted under [Solved](#solved).
   narrow eyes are in the shape, so he looks grim in every mood: Phex to say whether to soften them. The fur
   and the front panel follow the thighs, so they stretch a little in high kicks.
 - Brawl's feel test ([brawl.md](brawl.md)): Phex tried it (2026-12-23) and wanted the jump on one swipe up: built, with air follow-ups, not tried
-  again. It runs at 120 fps there. Phex to say how the rest feels, the hypers and the ships too (how long to stay, what they cost the frame rate); its own mode page in Last Man Standing's Aerie comes at the end; confirm the choices marked there.
+  again. It runs at 120 fps there. Phex to say how the rest feels, the hypers, the ships and gear too (how long to stay, what they cost the frame rate); its own mode page in Last Man Standing's Aerie comes at the end; confirm the choices marked there.
 - Shared moves and the staged fight ([characters.md](characters.md), "A staged fight"): confirm the
   choices marked there (who fights, who wins, sizes, lines). Bärchen's third arm rides along stiffly (it has no bones of its own); no cries of pain.
 - Promo played live ([promo.md](promo.md)): confirm the shots, lengths, captions and cards;

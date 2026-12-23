@@ -23,6 +23,7 @@ falls and gets up. It is for tuning the controls and the change of moves on a ph
 | `gestures.js` | reads fingers: what is a tap, a swipe, a turn, a resting finger; `FEEL` has every number |
 | `rules.js` | who stands where, which move runs, what lands: 60 ticks a second, no picture, no chance; `MOVES` and `RULE` have the numbers |
 | `fleet.js` | the eleven fleets and their colors |
+| `gear-fx.js` | the jetpack's fire, the blade's light |
 | `hyper.js` | the ships of a hyper and those in the background, their shots, the rings while it is called; follows the rules' ticks |
 | `motion.js` | one move into the next |
 | `body.js` | the rules' fighter on a character's body: which clip (`LOOKS`), the feet, where a fist aims |
@@ -76,7 +77,7 @@ Phex: "hypers need a multi charge bar. you know simple hyper uses one charge. ul
 Phex: "make sure all ships, especially Orb are in (must be a default). Some moves just causing them to bypass in the background or
 teleporting them in", "colors".
 
-- `fleet.js`: all eleven fleets, nine ships each, picked with the **Ships** key; Orb until another one is picked. It is kept on the phone (`brawl.ships`);
+- `fleet.js`: all eleven fleets, nine ships each, picked with the **Looks** key; Orb until another one is picked. It is kept on the phone (`brawl.ships`);
   `?fleet=<id>&color=<own|mint|rose|amber|lilac>` goes before that.
 - They are the light models of Last Man Standing's map (`src/ships/game/`, 1.5 to 4 MB a fleet) with dots along their edges. They load after the
   fighters; a hyper before that works without them.
@@ -91,6 +92,16 @@ teleporting them in", "colors".
   fighter's highlights, name and health. The rival is amber, or blue when you are amber.
 - Choices made while building, for Phex to confirm: which ship comes with which move, each fleet's light, the rival's color.
 - **In the end** (Phex): "seperate mode page and put it in the game in the aerie". Not built yet.
+
+## Gear
+
+Phex: "gear? would make sense too or?" The pieces, suits and glows of [gear.md](gear.md), for both fighters: the **Looks** key has a tab for the
+ships and one for each fighter. Looks only, as there: no piece changes a rule.
+
+- What a character wears is the same here and on the Characters page (`pointella-outfits`); `?gear=0` starts without.
+- In the moves (`gear-fx.js`): the jetpack burns while its wearer rises, the light blade leaves its light in the air on a blow with that hand.
+- An outfit's own glow is on the highlights; without one they have the ships' color.
+- Choices made while building, for Phex to confirm: everything is open to wear here; in the Aerie it is to be your commander with what they own.
 
 ## Animation
 
