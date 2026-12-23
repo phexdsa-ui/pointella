@@ -305,7 +305,7 @@ test('treasures on the server: analysed only at your hall\'s heart, taken when t
   assert.equal(ann.last('no').why, 'Not yet', 'once only');
   // wearing: others in the system see it
   bob.say({ t: 'cmd', name: 'jump', args: [place] }); run(0.5);
-  const slot = LOOT[a.id].slot === 'wing' ? 'mothership' : LOOT[a.id].slot, id = slot === LOOT[a.id].slot ? a.id : 'halo-soft';
+  const slot = ['wing', 'gear'].includes(LOOT[a.id].slot) ? 'mothership' : LOOT[a.id].slot, id = slot === LOOT[a.id].slot ? a.id : 'halo-soft';
   ann.say({ t: 'treasure', do: 'wear', slot, id: id === a.id && slot === 'flagship' ? a.id : id });
   run(0.2);
   const annPid = m0().seats.get(ann.token).pid;
