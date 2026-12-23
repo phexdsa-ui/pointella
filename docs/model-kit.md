@@ -9,6 +9,7 @@ direction was found and typed by hand.
 | `tools/model-kit/sogni.mjs` | asks Sogni for a picture, a changed picture, or a model from a picture |
 | `tools/model-kit/character.mjs` | a character model for yourself, in one go: picture or words in, 3D model out (below) |
 | `tools/model-kit/finish.mjs` | the raw model stands up, nose to +z, only its colour, compressed, and the light copy for the highlights: about 3 s |
+| `tools/model-kit/rodin-ship.mjs` | a ship from Hyper3D Rodin's website: light copy, highlights mesh and full model, its lights in the team's colour ([ships.md](ships.md), "Made with Rodin") |
 | `tools/model-kit/look.mjs` | one picture with every side of it, the back with a grid |
 | `tools/model-kit/match.mjs` | brings a full model's colour to its light copy's and takes some of the metal's darkness away; `amber` for a core that came red |
 | `tools/model-kit/tip.mjs` | paints everything ahead of a point as polished silver, for a steel spike that came black |
