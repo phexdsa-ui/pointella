@@ -73,13 +73,16 @@ Phex (2026-12-22), on the blurry eyes: "you said you want to do highres head on 
 the picture it cuts the head out of it (`cropHead`), makes two close-ups from that, you pick one (`s` skips it), and that
 picture itself is laid onto the front of the model's face. `join.mjs` does that in plain Node in about ten seconds:
 
-1. **Look at the model's head from the front** (`seen`).
-2. **Find where the picture lies on it** (`lay`): outline and brightness first, then brows, eyes and mouth.
-3. **Give the front of the head a picture of its own** (`join`): the photo in the middle, the body's own colours towards the
+1. **Look at the model as its picture did** (`through`, `CAMERA`): Sogni builds the model for a camera about 1.7 figures in
+   front of its middle, so a face, being nearer, stands higher in the picture than the model's face does from straight ahead.
+2. **Stand the model in the picture it was made from** (`stand`), by its outline; its own eyes and mouth may correct that a little.
+3. **Find the photo's eyes, nose and mouth in that picture** (`match`). Both are sharp, so this is sure: the same face came
+   out at .01 to .43 unlike, another one at .71 and more. Over `FITS` (.6) nothing is laid on, the body keeps its own face.
+4. **Give the front of the head a picture of its own** (`join`): the photo in the middle, the body's own colours towards the
    sides, below the chin wherever the two have other colours, and on everything behind. No triangle is cut or moved.
 
-A picture less alike than `FITS` is not laid on, you get the body with its own face. By hand, also with files from
-earlier runs and without Sogni: `node tools/model-kit/join.mjs body.glb head.png out.glb`.
+By hand, also with files from earlier runs and without Sogni: `node tools/model-kit/join.mjs body.glb head.png out.glb`. It
+takes the `picture-….png` beside the body whose outline fits (or a fourth name) and writes `out.html` to look at.
 
 The first way (PR 430) made the head a second 3D model, cut the body's head off and set it on. Phex (2026-12-23): "severing
 head off and reattaching isn't working well", and of the skin and eyes "definitely didn't come from the original rendered heads
@@ -87,8 +90,12 @@ quality". A bare neck showed the cut, long hair left pieces, and Sogni's 3D step
 blurry, on the head model too. The photo keeps both, and it needs one 3D job less.
 
 Tried on three models (captain, woman, man with a visor). Weak spots: from the side the hair is still the body's own; the
-shape under the photo stays soft; a visor or a thick moustache can keep ragged spots of the old colours. That the picture is
-of another person is not noticed.
+shape under the photo stays soft; under a visor's edge old colours can stay. All pictures must be `.png`.
+
+At first the photo was placed by comparing it with the model's own blurred face from straight ahead. Those three came out
+right, Phex's next character did not (2026-12-23, "the gap is gone ... but"): eyes, nose and mouth sat too low, with ragged
+patches at the brows. Spots as light as the photo's ground (grey eyes, a shine on the skin) were also taken for ground; now
+only what reaches the photo's edge is ground (`cutOut`).
 
 Choices made while building: two pictures a round, a stop to look before the 3D step, the folder.
 
