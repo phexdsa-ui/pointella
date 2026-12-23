@@ -139,7 +139,7 @@ Choices made while building: two pictures a round, a stop to look before the 3D 
    (the Reef ships): `--skin '{"mean":0.25}'`, its settings in `skin.mjs`; it gives every ship of a fleet one look whatever shade Sogni gave it. Sideways although the program says it stands: `--turn`; a crooked tail: `--bend`;
    lopsided: `--mirror -0.03` keeps one side and doubles it. Legs or a tail the generator made up: `--press -0.055` flattens what is under that height and leaves no hole.
    `--maps` keeps the relief and the metal that Sogni delivers beside the colour (6 to 10 MB instead of 4): the page then shows real depth and shine
-   (`mirror` in `src/ships/load-ship.js`). Phex called a model without them "general low quality"; new ships use it. The high pipeline
+   (`mirror` in `src/ships/load-ship.js`; polished metal that looks dull there: [ships.md](ships.md), "What metal mirrors"). Phex called a model without them "general low quality"; new ships use it. The high pipeline
    (700 000 faces, 4096 texture) hardly showed on a ship once the maps were in, so `finish.mjs` brings such a model down to 300 000 and 2048. A loose part or a made-up back: `--cut`. Dark engines: read
    their middles off the back view, `--engines "x,y;x,y" --r <radius>`, or `"x,y,r;x,y,r"` when they differ in size.
    High quality (monsters and whales, Phex: "high quality ones"): the high pipeline's model, then `--maps` (keeps relief

@@ -285,6 +285,11 @@ Its light is the team's: lenses, engines and the row of small lamps along the ed
 generator tears a light that lies behind something, so `tools/model-kit/relic.mjs` builds the lamps as shapes of their own
 ([model-kit.md](model-kit.md)). Choices made while building, for Phex to confirm: the weapons. Each has a full model too (`models-full/ships/relic-*.glb`, 700 000 faces, 4K).
 
+**What metal mirrors.** Metal has no look of its own, it shows what is round it. In the page's plain grey room the bronze looked brown, like
+wood (Phex, asked whether to make it shinier: "do it"), so the Relic ships mirror a photo studio instead: long strips of light on a dark
+ground (`src/ships/studio.js`). `SHINE` in `src/ships/ships.js` says which fleets do and how strongly; the others keep the room. The
+strips and the strength (1.6) are choices made while building. A page that shows a fleet of polished metal does the same.
+
 The Rim set (2026-12-22): working ships and pirates, the first ones made with
 Sogni instead of Tripo. Phex: "can you try creating a 3D model there? for some
 more ships", and after the first one, "ok, do them".
