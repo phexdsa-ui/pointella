@@ -4,6 +4,7 @@
 //   b.input(event)     what gestures.js emits; a 'side' also says view: 1 or -1, which way round the rival is away from the viewer
 //   b.tick()           a sixtieth of a second further; -> [{ kind, ... }] what happened in it
 //        start { who, move }, hit { who (was hit), move, power, n (the combo) }, miss { move }, step, jump, land { who, power }, back (the rival stands again)
+//        charge { n } (one more is full), empty (a hyper without a charge), call { level }, hyper { level } (it goes off; .hyper: { level, at, ... } while its ships are there)
 //   b.me, b.rival      { x, z, y, face, act, at (ticks in it), move, seq (changes with every new act), ... }
 //   b.combo, b.best, b.freeze
 // World: as tall as a figure of 10; a face of 0 looks to +z, so forward is (sin face, cos face).
@@ -38,23 +39,36 @@ export const RULE = {
   down: 34, rise: 62, throwing: 46,
   full: 100, heal: 80, // health, and ticks after a combo until the rival (who only trains) is whole again
 };
+// Hypers. cost: charges; free: ticks after which the one who called it may move again; last: the ships are gone;
+// shots: the ticks in which one lands, hurt: what each takes, end: the last one throws the rival away
+export const HYPERS = {
+  1: { cost: 1, free: 32, last: 96, shots: [32, 37, 42, 62, 67, 72], hurt: 4, power: 1.1, freeze: 3 },
+  3: { cost: 3, free: 126, last: 156, shots: [48, 54, 60, 66, 72, 78, 84, 90, 96, 104], hurt: 7, power: 1.4, freeze: 2, end: true },
+};
+// The bar: how many charges it holds, what is in it at the start, what a point of damage fills; calling: ticks until the
+// simple one goes off at the soonest / until the finger that stays makes it the ultra / until that goes off by itself
+export const CHARGE = { full: 3, start: 1, gain: 0.03, soon: 14, ultra: 36, most: 58 };
 const CHAIN = ['jab', 'cross', 'hook'], AIR = ['airJab', 'airHook'], SWIPES = { f: 'kick', d: 'sweep', b: 'throw' }, FLYING = { f: 'airKick', b: 'airKick', u: 'airRise', d: 'dive' }; // a swipe up from the ground jumps
 const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => u * u * (3 - 2 * u), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 export function createBout({ gap = 8, wide = 0 } = {}) {
-  const man = (x, face) => ({ x, z: 0, y: 0, vx: 0, vy: 0, vz: 0, face, act: 'stand', at: 0, move: null, seq: 0, landed: false, way: 0, hp: RULE.full, power: 0, lean: 0, react: null });
-  const me = man(-gap / 2, Math.PI / 2), rival = man(gap / 2, -Math.PI / 2), who = [me, rival];
-  const stick = { on: false, f: 0, u: 0, soon: 0 }; let want = null, chain = 0, chainTill = -1, out = [], calm = 0;
+  const man = (x, face) => ({ x, z: 0, y: 0, vx: 0, vy: 0, vz: 0, face, act: 'stand', at: 0, move: null, seq: 0, landed: false, way: 0, charge: 0, level: 0, hp: RULE.full, power: 0, lean: 0, react: null });
+  const me = man(-gap / 2, Math.PI / 2), rival = man(gap / 2, -Math.PI / 2), who = [me, rival]; me.charge = CHARGE.start;
+  const stick = { on: false, f: 0, u: 0, soon: 0 }; let want = null, chain = 0, chainTill = -1, out = [], calm = 0, held = false, out0 = []; // out0: told with the next tick
   const to = () => Math.atan2(rival.x - me.x, rival.z - me.z), dist = () => Math.hypot(rival.x - me.x, rival.z - me.z);
   const act = (f, name, more) => { Object.assign(f, { act: name, at: 0, move: null, landed: false, way: 0, react: null }, more); f.seq++; };
   const shove = (f, a, far) => { f.vx = Math.sin(a) * far * 0.15; f.vz = Math.cos(a) * far * 0.15; }; // dies out by 0.85 a tick: `far` in all
   const B = {
-    me, rival, who, stick, now: 0, freeze: 0, combo: 0, best: 0, dist, to,
+    me, rival, who, stick, now: 0, freeze: 0, combo: 0, best: 0, hyper: null, dist, to,
     input(e) {
       if (e.type === 'stick') { Object.assign(stick, { on: e.on, f: e.f, u: e.u, soon: e.soon }); return; }
       if (e.type === 'tap') want = { kind: 'tap', till: B.now + RULE.wait };
       if (e.type === 'swipe') want = { kind: 'swipe', dir: e.dir, power: e.power, lean: e.lean, till: B.now + RULE.wait };
       if (e.type === 'side') want = { kind: 'side', way: (e.dir === 'u' ? 1 : -1) * (e.view ?? 1), till: B.now + RULE.wait };
+      if (e.type === 'hold' && e.from !== 'u' && e.to !== 'u') { // it stays at the end of a special
+        if (me.charge < 1) out0.push({ kind: 'empty', who: 0 }); else if (!B.hyper) { held = true; want = { kind: 'hyper', till: B.now + 40 }; }
+      }
+      if (e.type === 'release') held = false;
       if (e.type === 'turn') {
         const till = B.now + RULE.wait + 6, next = { kind: 'swipe', dir: e.to, power: 1, lean: 0, till };
         if (e.from !== 'u') want = { kind: 'turn', rise: e.from === 'd' && e.to === 'u', power: 1, lean: 0, till };
@@ -63,11 +77,11 @@ export function createBout({ gap = 8, wide = 0 } = {}) {
       }
     },
     tick() {
-      out = [];
+      out = out0; out0 = [];
       if (B.freeze > 0) { B.freeze--; return out; }
       B.now++;
       begin(); for (const f of who) f.at++;
-      mine(); his(); bounds();
+      mine(); if (me.act !== 'call') his(); fly(); bounds(); // while a hyper is called the rival hangs where it is
       return out;
     },
   };
@@ -76,6 +90,10 @@ export function createBout({ gap = 8, wide = 0 } = {}) {
     if (!want) return; if (want.till < B.now) { want = null; return; }
     const m = me.move && MOVES[me.move], up = me.y > 0;
     const open = me.act === 'stand' || me.act === 'duck' || (me.act === 'side' && me.at > 7) || (up && me.act === 'jump') || (me.act === 'strike' && (me.at >= m.free || (me.landed && me.at >= m.next)));
+    if (want.kind === 'hyper') { // out of a special once that has landed or missed, out of a blow that landed, or standing
+      if (me.y > 0 || !(/stand|duck|side/.test(me.act) || (me.act === 'strike' && me.at > m.hit))) return;
+      act(me, 'call', { level: 1 }); me.vx = me.vz = 0; chain = chainTill = -1; want = null; out.push({ kind: 'call', who: 0, level: 1 }); return;
+    }
     const swap = want.kind === 'turn' && me.act === 'strike' && !m.air && (me.at < m.hit || me.landed); // a corner: the strike that had just begun becomes the special
     if (!open && !swap) return;
     if (want.kind === 'side') { if (me.y > 0) return; act(me, 'side', { way: want.way }); out.push({ kind: 'step', who: 0 }); want = null; return; }
@@ -120,6 +138,14 @@ export function createBout({ gap = 8, wide = 0 } = {}) {
         else if (me.act === 'strike' && me.at >= MOVES[me.move].free) me.act = 'jump', me.at = 99, me.move = null, me.seq++;
       }
     } else if (s === 'strike') strike();
+    else if (s === 'call') { // the finger stays on and the bar is full: the ultra
+      turnTo(me, to(), 0.3);
+      if (held && me.level === 1 && me.at >= CHARGE.ultra && me.charge >= HYPERS[3].cost) { me.level = 3; out.push({ kind: 'call', who: 0, level: 3 }); }
+      if (me.at >= CHARGE.soon && (!held || me.at >= (me.level === 3 ? CHARGE.most : CHARGE.ultra))) {
+        const level = me.level; me.charge -= HYPERS[level].cost; B.hyper = { level, at: 0, x: rival.x, z: rival.z, face: to(), hits: 0 };
+        act(me, 'hyper', { level }); out.push({ kind: 'hyper', who: 0, level });
+      }
+    } else if (s === 'hyper') { turnTo(me, to(), 0.1); if (me.at >= HYPERS[me.level].free) act(me, 'stand'); }
     else if (s === 'throwing') {
       const u = me.at / RULE.throwing, a = me.from + me.spin * Math.PI * ease(clamp((u - 0.15) / 0.6, 0, 1)), r = wide + 2.8 + 2.6 * ease(clamp((u - 0.4) / 0.35, 0, 1));
       me.face = a; rival.x = me.x + Math.sin(a) * r; rival.z = me.z + Math.cos(a) * r; rival.y = 2.6 * Math.sin(Math.PI * clamp((u - 0.12) / 0.63, 0, 1)); rival.face = a + Math.PI;
@@ -148,9 +174,23 @@ export function createBout({ gap = 8, wide = 0 } = {}) {
     else { act(rival, 'hurt', { react: M.react, stun: Math.max(8, M.stun - (n - 1)) }); shove(rival, a, M.push + 0.12 * n); }
     B.freeze = M.freeze;
   }
+  // the ships' shots: they go for the rival wherever it is, and hold it up in the air
+  function fly() {
+    const y = B.hyper; if (!y) return; y.at++; const H = HYPERS[y.level];
+    if (H.shots.includes(y.at) && rival.act !== 'held') {
+      const end = H.end && y.at === H.shots.at(-1), air = rival.act !== 'stand' && rival.act !== 'hurt'; y.hits++;
+      hurt({ cost: H.hurt, power: end ? 2.4 : H.power }, y.level === 3 ? 'ultra' : 'hyper');
+      if (end) { act(rival, 'air', { react: 'fly' }); rival.vy = 0.42; rival.y = Math.max(rival.y, 0.01); shove(rival, y.face, 6); }
+      else if (air || H.end) { act(rival, 'air', { react: 'juggle' }); rival.vy = clamp((3.2 - rival.y) * 0.05, -0.05, 0.2) + 0.04; rival.y = Math.max(rival.y, 0.01); rival.vx = rival.vz = 0; }
+      else { act(rival, 'hurt', { react: y.hits % 2 ? 'head' : 'body', stun: 26 }); shove(rival, y.face, 0.25); }
+      B.freeze = end ? 9 : H.freeze;
+    }
+    if (y.at >= H.last) B.hyper = null;
+  }
   function hurt(M, move) {
     B.combo++; B.best = Math.max(B.best, B.combo); calm = 0;
-    rival.hp = Math.max(1, rival.hp - M.cost * Math.max(0.3, 1 - 0.1 * (B.combo - 1)));
+    rival.hp = Math.max(1, rival.hp - M.cost * Math.max(/hyper|ultra/.test(move) ? 0.5 : 0.3, 1 - 0.1 * (B.combo - 1)));
+    if (!/hyper|ultra/.test(move)) { const was = Math.floor(me.charge); me.charge = Math.min(CHARGE.full, me.charge + M.cost * CHARGE.gain); if (Math.floor(me.charge) > was) out.push({ kind: 'charge', who: 0, n: Math.floor(me.charge) }); }
     out.push({ kind: 'hit', who: 1, move, power: M.power, n: B.combo }); return B.combo;
   }
   function his() { // he only trains: stands, is hit, falls, gets up

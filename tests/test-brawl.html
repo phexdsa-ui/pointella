@@ -20,7 +20,9 @@
 <script type="module">
 import { createChecks, tap, until, frameErrors } from './test-touch.js';
 import { createGestures, FEEL } from '../games/brawl/gestures.js';
-import { createBout, MOVES, RULE } from '../games/brawl/rules.js';
+import { createBout, MOVES, RULE, HYPERS, CHARGE } from '../games/brawl/rules.js';
+import { FLEET_IDS, DEFAULT_FLEET, PARTS, filesOf, lightOf, COLOURS } from '../games/brawl/fleet.js';
+import { PASSES } from '../games/brawl/hyper.js';
 import { createMotion } from '../games/brawl/motion.js';
 import { clip, poseAt } from '../src/chars/moves/play.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t;
@@ -86,7 +88,21 @@ try {
   { const B = bout(6), a = B.b.to(), d = B.b.dist(); B.put('side', { dir: 'u', view: 1 }); B.go(30); check('a sidestep goes round the rival, no nearer', Math.abs(B.b.to() - a) > 0.3 && Math.abs(B.b.dist() - d) < 1.2, B.b.dist() - d); }
   { const B = bout(6); B.put('stick', { on: true, f: 0, u: 1, soon: 1 }); B.go(20); const y = B.b.me.y; B.put('tap'); B.go(12); check('up: a jump, a tap up there is an air punch', y > 2 && B.all.some((e) => e.move === 'airJab')); B.go(60); check('and down again', B.b.me.y === 0 && B.b.me.act === 'stand', B.b.me.act); }
   { const B = bout(5); B.put('stick', { on: true, f: 0, u: -1, soon: -1 }); B.go(10); B.put('tap'); B.go(12); check('down: a duck, a tap there is a low punch', B.hits() === 'duckJab', B.hits()); }
+  const DF = { from: 'd', to: 'f' }, call = (B, stay) => { B.put('swipe', { dir: 'd' }); B.go(4); B.put('turn', DF); B.go(24); B.put('hold', DF); B.go(stay); B.put('release', DF); };
+  { const B = bout(6), b = B.b; b.me.charge = 0; for (let i = 0; i < 3; i++) { B.put('tap'); B.go(14); } const one = b.me.charge; check('hits fill the bar', one > 0.3 && one < 0.8, one); for (let k = 0; k < 12; k++) { B.go(90); for (let i = 0; i < 3; i++) { B.put('tap'); B.go(14); } } check('three charges and no more, each new one is told', b.me.charge === CHARGE.full && B.all.filter((e) => e.kind === 'charge').map((e) => e.n).join() === '1,2,3', b.me.charge); }
+  { const B = bout(6); B.b.me.charge = 0.4; call(B, 30); B.go(100); check('without a full charge there is no hyper, and it says so', !B.all.some((e) => e.kind === 'hyper') && B.all.some((e) => e.kind === 'empty') && B.hits() === 'special', B.hits()); }
+  { const B = bout(6), b = B.b; b.me.charge = 2; call(B, 30); B.go(20); const c = b.me.charge; B.go(160); check('stay at the end of a special: the simple hyper, for one charge', B.all.filter((e) => e.kind === 'hyper').map((e) => e.level).join() === '1' && c > 1 && c < 2, c); check('all six shots land after the special', B.hits() === ['special', ...Array(6).fill('hyper')].join() && !b.hyper, B.hits()); }
+  { const B = bout(6), b = B.b; b.me.charge = 1; call(B, 30); let free = -1; for (let i = 0; i < 100 && free < 0; i++) { B.go(1); if (b.me.act === 'stand') free = i; } check('its ships still fire when the one who called them may move again', b.hyper?.level === 1 && b.hyper.at < HYPERS[1].shots.at(-1), b.hyper?.at); }
+  { const B = bout(6), b = B.b; b.me.charge = 2.4; call(B, 90); B.go(120); check('staying longer with two charges is still the simple one', B.all.filter((e) => e.kind === 'hyper').map((e) => e.level).join() === '1' && b.me.charge > 1.3); }
+  { const B = bout(6), b = B.b; b.me.charge = 3; call(B, 90); const c = b.me.charge; B.go(220); check('staying longer with a full bar: the ultra hyper, all three charges', B.all.filter((e) => e.kind === 'hyper').map((e) => e.level).join() === '3' && c < 0.01, c); check('it hits ten times and throws the rival far away', B.all.filter((e) => e.move === 'ultra').length === 10 && b.dist() > 12 && b.me.act === 'stand', `${B.hits()} ${b.dist()}`); check('a hyper fills no charge', b.me.charge < 0.01, b.me.charge); }
+  { const B = bout(6), b = B.b; b.me.charge = 3; B.put('swipe', { dir: 'd' }); B.go(4); B.put('turn', DF); B.go(24); B.put('hold', DF); while (b.me.act !== 'call') B.go(1); const y = b.rival.y, a = b.rival.at; B.go(20); check('while it is called the rival hangs where it is', b.rival.y === y && b.me.act === 'call', `${y} ${b.rival.y}`); }
   { const run = () => { const B = bout(6); for (let i = 0; i < 40; i++) { if (i % 3 === 0) B.put('tap'); if (i % 7 === 0) B.put('swipe', { dir: 'fubd'[i % 4] }); B.go(5); } return JSON.stringify(B.b.who); }; check('the same input gives the same fight', run() === run()); }
+
+  section('the ships');
+  check('eleven fleets, Orb is the one you start with', FLEET_IDS.length === 11 && FLEET_IDS[0] === 'orb' && DEFAULT_FLEET === 'orb', FLEET_IDS.join());
+  { const files = FLEET_IDS.flatMap((id) => Object.values(filesOf(id))), bad = []; await Promise.all(files.flatMap((f) => ['bin', 'webp'].map(async (x) => { const r = await fetch(`../src/ships/game/${f}.${x}`, { method: 'HEAD' }).catch(() => null); if (!r?.ok) bad.push(`${f}.${x}`); }))); check('all nine ships of every fleet are there', new Set(files).size === 99 && !bad.length, bad.join()); }
+  { const used = new Set([...Object.values(PASSES).map(([s]) => s), 'dart', 'burst', 'shift', 'mothership']); check('each of the nine is seen in a fight, some fly by, some teleport in', PARTS.every((p) => used.has(p)) && new Set(Object.values(PASSES).map(([, how]) => how)).size === 2, [...used].join()); }
+  check('every fleet has its own light, a picked color goes before it', new Set(FLEET_IDS.map((id) => lightOf(id, 'own'))).size === 11 && COLOURS.length === 5 && lightOf('orb', 'rose') === lightOf('dusk', 'rose'));
 
   section('one move into the next');
   const apart = (a, b) => { let m = 0; for (let i = 0; i < a.q.length; i += 4) m = Math.max(m, 2 * Math.acos(Math.min(1, Math.abs(a.q[i] * b.q[i] + a.q[i + 1] * b.q[i + 1] + a.q[i + 2] * b.q[i + 2] + a.q[i + 3] * b.q[i + 3])))); return m; };
@@ -98,7 +114,7 @@ try {
 
   section('the page');
   const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__brawl, d = () => frame.contentDocument, el = (id) => d().getElementById(id);
-  frame.src = '../games/brawl.html?voice=0&px=0.5';
+  frame.src = '../games/brawl.html?voice=0&px=0.5&fleet=orb&color=own';
   check('it loads: Spike and Bärchen', await until(() => s() && !s().loading, 150000) && !s().error && [...d().querySelectorAll('.man b')].map((x) => x.textContent).join() === 'Spike,Bärchen', s()?.error);
   check('it says how to play', !el('how').hidden && !el('how').classList.contains('gone'));
   { const n = s().frames; check('it is drawn frame after frame', await until(() => s().frames > n + 5, 20000)); }
@@ -122,6 +138,39 @@ try {
     const x = s().bout.me.x; fire('pointermove', 150, 400); s().run(0.4); const steps = s().bodies[0].steps; check('slid to the rival it walks there, step by step', s().bout.me.x > x + 1.5 && steps >= 2, `${s().bout.me.x - x} ${steps}`);
     fire('pointermove', 100, 400); fire('pointermove', 98, 470); check('slid down it ducks', await until(() => { s().run(1 / 60); return s().bout.me.act === 'duck'; }, 5000)); s().run(0.3); const H = s().bodies[0].spot('Head')[1]; fire('pointerup', 98, 470); s().run(0.6); check('and is lower then', s().bodies[0].spot('Head')[1] > H + 1.2, `${H} ${s().bodies[0].spot('Head')[1]}`); }
   { await clear(); fire('pointerdown', 100, 400); await until(() => s().bout.stick.on, 5000); fire('pointermove', 100, 360); fire('pointermove', 100, 400); fire('pointerup', 100, 400); s().run(0.5); check('a short nudge up: a sidestep away from the viewer', s().happened.some((e) => e.kind === 'step') && s().bout.me.z < -1, s().bout.me.z); }
+  { check('the ships come in after the fighters', await until(() => s().hyper.ready || s().noShips, 90000) && !s().noShips, s().noShips);
+    // the finger rests in real time, the fight's clock goes on by hand: a slow machine gets as many steps as a fast one
+    const called = async () => { await until(() => s().seen.some((e) => e.type === 'hold'), 20000); for (let i = 0; i < 60 && s().bout.me.act !== 'call'; i++) s().run(1 / 60); return s().bout.me.act === 'call'; };
+    const box = el('charge'), full = () => box.querySelectorAll('.full').length, hyper = () => { s().seen.length = 0; const p = (x, y) => fire('pointermove', x, y); fire('pointerdown', 120, 300); for (let i = 1; i <= 6; i++) p(120, 300 + i * 12); for (let i = 1; i <= 6; i++) p(120 + i * 13, 372); };
+    await clear(); near(); check('the bar: three charges, one full at the start', box.children.length === 3 && full() === 1 && box.getAttribute('aria-label') === '1 of 3 charges', box.getAttribute('aria-label'));
+    hyper(); s().run(0.4); check('stay at the end of down, right: it is called', await called(), s().bout.me.act); fire('pointerup', 198, 372); s().run(0.3); check('lifted: the simple hyper, the charge is gone', s().bout.hyper?.level === 1 && full() === 0, `${s().bout.hyper?.level} ${full()}`);
+    s().run(0.4); check('three Orb ships are over the ring and fire', s().hyper.fleet === 'orb' && s().hyper.ships.filter(([, on]) => on).map(([k]) => k).sort().join() === 'burst,dart,shift' && s().hyper.drawn > 20, JSON.stringify(s().hyper.ships)); s().run(1.6); check('and gone after it', !s().bout.hyper && s().hyper.ships.every(([, on]) => !on) && s().happened.filter((e) => e.move === 'hyper').length === 6);
+    await clear(); near(); s().bout.me.charge = 3; s().run(0.05); check('a full bar shows three', full() === 3 && box.classList.contains('all')); hyper(); s().run(0.4); await called(); s().run(1.1); fire('pointerup', 198, 372); s().run(1.2);
+    { const m = s().hyper.ships.find(([k]) => k === 'mothership'), v = s().cam.position.clone().set(m[2], m[3], m[4]).project(s().cam); check('stayed longer: the mothership over the ring, in the picture, its beam on', s().bout.hyper?.level === 3 && m[1] && Math.abs(v.x) < 0.9 && Math.abs(v.y) < 0.95 && s().hyper.drawn > 500 && full() === 0, `${v.x} ${v.y} ${s().hyper.drawn}`); } s().run(3); check('and it leaves', !s().bout.hyper && !s().hyper.ships.some(([, on]) => on)); }
+  { const on = () => s().hyper.ships.filter(([, v]) => v).map(([k]) => k).join(), at = (k) => s().hyper.ships.find(([n]) => n === k);
+    await clear(); near(); finger([60, 400], [160, 405]); s().run(0.8); check('a kick that lands: the cruiser flies by behind them', on() === 'cruiser' && s().hyper.passing.how === 'by' && at('cruiser')[4] < -15, `${on()} ${at('cruiser')}`); const x = at('cruiser')[2]; s().run(0.3); check('it flies on', Math.abs(at('cruiser')[2] - x) > 8); s().run(2); check('and is gone', !on(), on());
+    await clear(); near(); finger([200, 400], [203, 450], [206, 350]); s().run(0.9); check('a launcher: the Shifter teleports in', on() === 'shift' && s().hyper.passing.how === 'jump', on()); s().run(2.2); check('and out', !on(), on()); }
+  { const kept = localStorage.getItem('brawl.ships'), side = (i) => W().getComputedStyle(d().querySelectorAll('.man')[i]).getPropertyValue('--side').trim();
+    try {
+      await tap(el('ships')); const keys = [...el('pick').children, ...el('colour').children], P = el('fleets').getBoundingClientRect(); check('tap Ships: eleven fleets and five colors, big enough, on the screen', !el('fleets').hidden && el('pick').children.length === 11 && el('colour').children.length === 5 && keys.every((k) => k.getBoundingClientRect().height >= 40) && P.left >= 0 && P.right <= W().innerWidth && P.bottom <= W().innerHeight, JSON.stringify(P));
+      const was = side(0); await tap(el('colour').querySelector('[data-colour="rose"]')); const hi = s().bodies[0].c.highlights.geometry.attributes.aCol.array; check('Rose: name, health and highlights of your fighter turn rose', side(0) === '255 79 163' && was !== side(0) && hi[0] > hi[1] * 2, `${was} ${side(0)}`);
+      await tap(el('pick').querySelector('[data-fleet="thorn"]')); check('pick Thorn: its ships come in', await until(() => s().hyper.fleet === 'thorn' && s().hyper.ready, 60000), s().noShips); check('both are kept on this phone', localStorage.getItem('brawl.ships') === '{"fleet":"thorn","colour":"rose"}', localStorage.getItem('brawl.ships'));
+      await tap(el('colour').querySelector('[data-colour="amber"]')); check('you in amber: the rival is not', side(0) === '255 209 102' && side(1) !== side(0), `${side(0)} / ${side(1)}`);
+      const n = s().seen.length; finger([20, 620]); check('a tap outside closes it and is no punch', el('fleets').hidden && s().seen.length === n, `${s().seen.length - n}`);
+    } finally { s().pick('orb', 'own'); if (kept === null) localStorage.removeItem('brawl.ships'); else localStorage.setItem('brawl.ships', kept); } await until(() => s().hyper.fleet === 'orb' && s().hyper.ready, 60000); }
+  { const kept = localStorage.getItem('pointella-outfits'), O = (i) => s().bodies[i].c.outfit, tab = (n) => el('tabs').children[n], piece = (id) => el('gear').querySelector(`[data-gear="${id}"]`), at = (o) => o.getWorldPosition(s().cam.position.clone());
+    try {
+      localStorage.removeItem('pointella-outfits'); for (const i of [0, 1]) await s().wear(i, null);
+      await tap(el('ships')); await tap(tab(1)); check('Looks has a tab for each fighter: Spike\'s own amp is there, not the barrel', !!piece('amp') && !piece('barrel') && el('fleetPage').hidden && !el('gearPage').hidden);
+      await tap(piece('jet')); await tap(piece('blade')); check('tap Jetpack and Light blade: he wears both', await until(() => O(0).worn.jet && O(0).worn.blade, 40000) && piece('jet').classList.contains('on') && piece('blade').classList.contains('on'), s().noGear);
+      await tap(el('schemes').querySelector('[data-scheme="ember"]')); check('Ember: suit and highlights', await until(() => O(0).outfit.scheme === 'ember', 20000) && (([r, , b]) => r > b)(s().bodies[0].c.highlights.geometry.attributes.aCol.array), s().noGear);
+      await tap(tab(2)); await tap(piece('eye')); check('the rival gets the Watcher\'s eye', await until(() => O(1).worn.eye, 40000), s().noGear); check('kept, the same as on the Characters page', localStorage.getItem('pointella-outfits') === '{"punk-man":{"gear":["jet","blade"],"scheme":"ember","glow":"scheme"},"polar-bear":{"gear":["eye"],"scheme":"original","glow":"scheme"}}', localStorage.getItem('pointella-outfits'));
+      finger([20, 620]); await clear(); near(); s().run(0.2);
+      { const j = at(O(0).worn.jet), e = at(O(1).worn.eye), me = s().bodies[0].spot('Spine02'), foe = s().bodies[1].spot('Spine02'); check('in the ring the jetpack is behind his back', me[0] - j.x > 0.3 && me[0] - j.x < 2.5, me[0] - j.x); check('and the eye flies beside the rival, not in the middle of the world', Math.hypot(e.x - foe[0], e.y - foe[1], e.z - foe[2]) < 5 && Math.abs(e.x - foe[0]) < 2.5, `${e.toArray()} / ${foe}`); }
+      check('standing there, nothing burns', s().gearFx.alive === 0, s().gearFx.alive); finger([120, 460], [122, 380]); s().run(0.3); check('a jump: the jetpack burns', s().bout.me.y > 0 && s().gearFx.alive > 20, s().gearFx.alive); s().run(1.5); check('landed: it is off', s().gearFx.alive === 0, s().gearFx.alive);
+      await clear(); near(); finger([120, 400]); s().run(0.05); finger([120, 400]); let most = 0; for (let i = 0; i < 12; i++) { s().run(0.05); most = Math.max(most, s().gearFx.alive); } check('a punch with the blade in hand leaves its light', most > 30, most);
+      await tap(el('ships')); await tap(tab(1)); await tap(piece('jet')); check('tapped again it comes off', await until(() => !O(0).worn.jet && O(0).worn.blade, 5000)); finger([20, 620]);
+    } finally { for (const i of [0, 1]) await s().wear(i, null); if (kept === null) localStorage.removeItem('pointella-outfits'); else localStorage.setItem('pointella-outfits', kept); } }
   { await clear(); let worst = 0; const B = s().bodies[0], was = {}; fire('pointerdown', 100, 400); await until(() => s().bout.stick.on, 5000); fire('pointermove', 150, 400); s().run(0.2);
     for (let i = 0; i < 24; i++) { s().run(1 / 60); for (const k of ['L_Foot', 'R_Foot']) { const p = B.spot(k); if (was[k] && p[1] < was.low + 0.06 && was[k][1] < was.low + 0.06) worst = Math.max(worst, Math.hypot(p[0] - was[k][0], p[2] - was[k][2])); was[k] = p; } was.low = Math.min(was.low ?? 9, was.L_Foot[1], was.R_Foot[1]); } fire('pointerup', 150, 400);
     check('walking, a standing foot does not slide', worst < 0.1, worst.toFixed(3)); }

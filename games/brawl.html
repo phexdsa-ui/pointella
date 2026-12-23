@@ -12,6 +12,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 #stage { position: fixed; inset: 0; touch-action: none; background: radial-gradient(90% 60% at 20% 30%, rgba(79,209,255,.16), transparent 65%), radial-gradient(90% 60% at 80% 30%, rgba(255,209,102,.13), transparent 65%), #04050b; }
 #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #trace { pointer-events: none; }
+#sky { position: absolute; inset: 0; background: #02030a; opacity: 0; pointer-events: none; }
 [hidden] { display: none !important; }
 #top { position: fixed; z-index: 2; top: 0; left: 0; right: 0; padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; pointer-events: none; }
 .man { display: flex; flex-direction: column; gap: 6px; color: rgb(var(--side)); min-width: 0; }
@@ -19,6 +20,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 .man p { margin: 0; display: flex; gap: clamp(2px, .7vmin, 5px); }
 .man i { width: clamp(6px, 1.7vmin, 11px); height: clamp(6px, 1.7vmin, 11px); border-radius: 50%; background: var(--night-600); transition: background .2s, box-shadow .2s; }
 .man i.on { background: rgb(var(--side)); box-shadow: 0 0 8px rgb(var(--side) / .8); }
+/* the hyper bar: three charges, six dots each; a full charge turns gold, three glow */
+#charge { display: flex; gap: 5px; }
+#charge span { display: flex; gap: 2px; padding: 3px 5px; border-radius: 99px; border: 1px solid var(--rim); background: rgba(5, 7, 15, .6); transition: border-color .2s, box-shadow .2s; }
+#charge i { width: clamp(4px, 1.1vmin, 7px); height: clamp(4px, 1.1vmin, 7px); }
+#charge .full { border-color: var(--mood-amber); } #charge .full i { background: var(--mood-amber); box-shadow: 0 0 6px rgba(255, 209, 102, .8); }
+#charge.all .full { box-shadow: 0 0 12px rgba(255, 209, 102, .7); }
 .left { grid-area: 1 / 1; --side: 79 209 255; } .right { grid-area: 1 / 2;  --side: 255 209 102; align-items: flex-end; } .right p { flex-direction: row-reverse; }
 #keys { grid-area: 2 / 1 / 3 / 3; justify-self: center; display: flex; gap: 6px; }
 #keys .pt-key { width: 42px; height: 42px; padding: 0 0 2px; pointer-events: auto; }
@@ -33,24 +40,34 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 #how b { font-weight: 600; color: var(--dot-soft); }
 #how.gone { opacity: 0; }
 @media (max-height: 480px) { #how { bottom: 12px; columns: 2; column-gap: 24px; line-height: 1.4; } #how li { break-inside: avoid; } }
+#fleets { position: fixed; z-index: 3; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 16px); overflow: auto; padding: 12px 16px 14px; }
+#fleets h3 { font-size: 16px; margin: 0 0 8px; } #fleets div + h3 { margin-top: 12px; }
+#tabs { margin-bottom: 12px; } #fleets .row { display: flex; flex-wrap: wrap; gap: 8px; } #fleets .pt-key { height: 42px; padding: 0 12px; }
+#fleets .row i { width: 14px; height: 14px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
 #load { position: fixed; z-index: 1; top: 44%; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; }
 #dots { display: flex; gap: 8px; } #dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--night-600); } #dots i.on { background: var(--dot); box-shadow: var(--glow-dot); }
 #msg { padding: 0 16px; text-align: center; color: var(--ink-muted); } #msg.bad { color: var(--bad); }
 </style>
 </head>
 <body>
-<div id="stage"><canvas id="gl"></canvas><canvas id="trace"></canvas></div>
+<div id="stage"><div id="sky"></div><canvas id="gl"></canvas><canvas id="trace"></canvas></div>
 <div id="top">
-  <div class="man left"><b></b><p></p></div>
+  <div class="man left"><b></b><p></p><div id="charge" role="img"></div></div>
   <div id="keys">
     <button id="again" class="pt-key" data-ic="roll"><span>Again</span></button>
     <button id="slow" class="pt-key" data-ic="time" aria-pressed="false"><span>Slow</span></button>
     <button id="glow" class="pt-key" data-ic="glow"><span>Highlights</span></button>
+    <button id="ships" class="pt-key" data-ic="outfit" aria-expanded="false" aria-controls="fleets"><span>Looks</span></button>
     <button id="sound" class="pt-key" data-ic="sound"><span>Sound</span></button>
     <button id="full" class="pt-key" data-ic="full"><span>Full screen</span></button>
   </div>
   <div class="man right"><b></b><p></p></div>
   <div id="meter"></div>
+</div>
+<div id="fleets" class="pt-panel" role="dialog" aria-label="Looks" hidden>
+  <div id="tabs" class="pt-tabs" role="tablist"></div>
+  <div id="fleetPage"><h3>Ships</h3><div id="pick" class="row"></div><h3>Color</h3><div id="colour" class="row"></div></div>
+  <div id="gearPage" hidden><h3>Gear</h3><div id="gear" class="row"></div><h3>Suit</h3><div id="schemes" class="row"></div><h3>Glow</h3><div id="glows" class="row"></div></div>
 </div>
 <p id="combo" hidden></p>
 <p id="name"></p>
@@ -62,6 +79,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
   <li><b>Rest, then slide</b> walk, block, duck</li>
   <li><b>Rest, short nudge</b> up or down: sidestep</li>
   <li><b>Down, then at the rival</b> flying kick</li>
+  <li><b>... and stay there</b> hyper; stay longer with a full bar: ultra</li>
 </ul>
 <div id="load"><div id="dots"></div><div id="msg">Loading…</div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -79,14 +97,19 @@ import { createArena } from '../src/story/arena.js';
 import { createThuds } from '../src/story/thuds.js';
 import { createTalker } from '../src/chars/talk.js';
 import { createFps } from '../ui/fps.js';
-import { dressKeys, lit, onStage } from '../ui/viewer.js';
+import { dressKeys, lit, onStage, viewKey } from '../ui/viewer.js';
 import { createGestures } from './brawl/gestures.js';
-import { createBout, MOVES, RULE, TPS } from './brawl/rules.js';
+import { createBout, MOVES, CHARGE, RULE, TPS } from './brawl/rules.js';
+import { createHyper } from './brawl/hyper.js';
+import { FLEET_IDS, DEFAULT_FLEET, FLEET_ICONS, COLOURS, fleetName, lightOf } from './brawl/fleet.js';
 import { createBody } from './brawl/body.js';
+import { createOutfit } from '../src/chars/gear/wear.js';
+import { GEAR, SCHEMES, GLOWS, cleanOutfit, toggleGear, gearFor } from '../src/chars/gear/gear.js';
+import { createGearFx } from './brawl/gear-fx.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), canvas = $('gl'), stage = $('stage');
 const IDS = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff), pick = (k, d) => (IDS.includes(q.get(k)) ? q.get(k) : d);
-const NAMES = { jab: 'Jab', cross: 'Cross', hook: 'Hook', kick: 'Kick', launcher: 'Launcher', sweep: 'Sweep', throw: 'Throw', special: 'Flying kick', duckJab: 'Low punch', airJab: 'Air punch', airHook: 'Air hook', airRise: 'Rising kick', dive: 'Dive kick', airKick: 'Air kick' };
+const NAMES = { jab: 'Jab', cross: 'Cross', hook: 'Hook', kick: 'Kick', launcher: 'Launcher', sweep: 'Sweep', throw: 'Throw', special: 'Flying kick', duckJab: 'Low punch', airJab: 'Air punch', airHook: 'Air hook', airRise: 'Rising kick', dive: 'Dive kick', airKick: 'Air kick', hyper: 'Hyper', ultra: 'Ultra hyper' };
 const S = window.__brawl = { ids: [pick('a', 'punk-man'), pick('b', 'polar-bear')], bout: null, bodies: [], loading: true, error: null, frames: 0, slow: q.get('slow') === '1', glow: q.get('glow') !== '0', sound: q.get('voice') !== '0', hold: false, seen: [], happened: [], ms: 0, said: '' };
 if (S.ids[0] === S.ids[1]) S.ids[1] = IDS.find((id) => id !== S.ids[0]);
 
@@ -95,7 +118,7 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 4
 scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a1c26, 1.3));
 const lamps = new THREE.Group(); scene.add(lamps); // the lights turn with the camera, so both stay lit from the front
 { const key = new THREE.DirectionalLight(0xfff2e0, 2.4); key.position.set(-4, 9, 10); lamps.add(key, key.target); for (const [x, c] of [[-14, 0x4fd1ff], [14, 0xffd166]]) { const l = new THREE.DirectionalLight(c, 1.3); l.position.set(x, 5, -9); lamps.add(l, l.target); } }
-const arena = createArena(scene), thuds = createThuds(); S.arena = arena; S.thuds = thuds;
+const arena = createArena(scene), thuds = createThuds(); S.arena = arena; const hyper = S.hyper = createHyper(scene), gearFx = S.gearFx = createGearFx(scene); S.thuds = thuds;
 
 for (let i = 0; i < 12; i++) $('dots').append(document.createElement('i'));
 const step = async (at, text) => { [...$('dots').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * 12))); $('msg').textContent = text; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
@@ -103,16 +126,19 @@ async function load() {
   await loadMore();
   for (const [i, id] of S.ids.entries()) {
     const c = await buildTextured(scene, id, { jaw: true, step: (at, text) => step((i + at) / 2, text) });
-    c.actor = createActor(c); c.place = new THREE.Group(); let g = c.mesh; while (g.parent !== scene) g = g.parent; scene.add(c.place); c.place.add(g);
+    c.place = new THREE.Group(); scene.add(c.place); c.outfit = createOutfit(c, id, { root: c.place }); await c.outfit?.set(outfitOf(id)).catch((e) => { S.noGear = e.message; }); // measured on the body at rest
+    c.actor = createActor(c); let g = c.mesh; while (g.parent !== scene) g = g.parent; c.place.add(g);
     c.talker = createTalker({ seed: i + 1 }); c.highlights.visible = S.glow; c.pain = 0;
     S.bodies.push(createBody(c, { size: SIZES[id] ?? 1 }));
   }
   [...document.querySelectorAll('.man')].forEach((m, i) => { m.querySelector('b').textContent = RIGGED[S.ids[i]].title; m.querySelector('p').replaceChildren(...Array.from({ length: 12 }, () => document.createElement('i'))); });
   { const B = S.bodies[1]; B.place(); const f = B.front('Spine02', 99, 0), at = B.spot('Spine02'); S.wide = Math.max(0, Math.min(0.9, Math.hypot(f[0] - at[0], f[2] - at[2]) - 1)); }
-  scale(); again(); $('load').hidden = true; $('how').hidden = false; S.loading = false; counted = performance.now() + 1000;
+  $('charge').replaceChildren(...Array.from({ length: CHARGE.full }, () => { const s = document.createElement('span'); s.append(...Array.from({ length: 6 }, () => document.createElement('i'))); return s; }));
+  scale(); again(); paint(); $('load').hidden = true; $('how').hidden = false; S.loading = false; counted = performance.now() + 1000;
+  fleetIn(); // the ships come after: the fight does not wait for them, a hyper works without
 }
 let clock = 0, over = 0, prev = null, eye = null; // clock: the fight's seconds; over: what is left of a tick
-function again() { S.bout = createBout({ wide: S.wide }); S.bodies.forEach((b) => b.reset()); arena.reset(); over = 0; prev = null; eye = null; tell(); $('combo').hidden = true; }
+function again() { S.bout = createBout({ wide: S.wide }); S.bodies.forEach((b) => b.reset()); arena.reset(); hyper.reset(); gearFx.reset(); over = 0; prev = null; eye = null; tell(); $('combo').hidden = true; }
 
 // ---- fingers ----
 const right = () => [Math.cos(eye?.[4] ?? 0), -Math.sin(eye?.[4] ?? 0)]; // the screen's right, in the world
@@ -120,7 +146,6 @@ const facing = () => { const b = S.bout, r = right(); return b ? Math.sign((b.ri
 const gestures = S.gestures = createGestures({ facing, emit(e) {
   if (!S.bout) return;
   if (e.type === 'side') { const a = S.bout.to() + Math.PI / 2, y = eye?.[4] ?? 0; e.view = Math.sign(-Math.sin(a) * Math.sin(y) - Math.cos(a) * Math.cos(y)) || 1; }
-  if (e.type === 'hold' && e.from !== 'u' && e.to !== 'u') tell('Hyper', 'your ship comes in a later step');
   S.bout.input(e); S.seen.push(e); if (S.seen.length > 60) S.seen.shift(); if (/tap|swipe|turn|side/.test(e.type)) lastGesture = e;
 } });
 let lastGesture = null, trails = [];
@@ -149,7 +174,7 @@ function advance(dt) { // so many seconds of the fight
     S.bodies[i].update(m, S.bodies[1 - i], dt, { x: p.x + (m.x - p.x) * f + jolt, y: p.y + (m.y - p.y) * f, z: p.z + (m.z - p.z) * f, face: p.face + turn * f, still });
   });
   for (const e of fresh) { // sparks where the blow really landed
-    const B = e.who ? rival : me, low = B.spot('Hip'); e.p ??= e.kind === 'land' ? [low[0], 0, low[2]] : me.hit ?? B.spot('Spine02');
+    const B = e.who ? rival : me, low = B.spot('Hip'); e.p ??= e.kind === 'land' ? [low[0], 0, low[2]] : /hyper|ultra/.test(e.move) ? B.spot('Spine02') : me.hit ?? B.spot('Spine02');
     arena.burst({ t: clock, kind: e.kind, p: e.p, power: e.power }); if (S.sound) thuds.play(e); if (e.kind === 'hit') { B.c.pain = 1; try { navigator.vibrate?.(e.power > 1 ? 18 : 8); } catch { /* not here */ } }
   }
   fresh = [];
@@ -158,14 +183,19 @@ function advance(dt) { // so many seconds of the fight
     c.pain = /down|air/.test(b.who[i].act) ? 1 : Math.max(0, c.pain - dt * 2); for (const [k, v] of Object.entries(HURT)) face[k] = (face[k] ?? 0) + (v - (face[k] ?? 0)) * c.pain;
     c.face?.set(face); if (c.highlights.visible) c.update();
   });
+  for (const { c } of S.bodies) if (c.outfit) { if (c.outfit.grips) c.actor.grip('R'); c.outfit.tick(clock); }
+  gearFx.update(S.bodies.map((B) => B.c.outfit), b.who, still ? 0 : dt);
   arena.update(clock, S.bodies.map((B) => { const h = B.spot('Hip'); return [h[0], h[1], h[2]]; }));
+  { const Y = eye?.[4] ?? 0; hyper.update(b, still ? 0 : over, { me: me.spot('Spine02'), rival: rival.spot('Spine02'), away: [-Math.sin(Y), -Math.cos(Y)], clock }); $('sky').style.opacity = hyper.dark.toFixed(2); }
   look(dt); bars();
 }
 let fresh = [];
 function happen(e) {
   S.happened.push(e); if (S.happened.length > 200) S.happened.shift();
   if (e.kind === 'hit' || e.kind === 'land') fresh.push({ ...e });
+  if (e.kind === 'hit') hyper.pass(e.move, clock);
   if (e.kind === 'start') { const g = lastGesture; tell(NAMES[e.move], g ? `read in ${Math.round((g.t - g.t0) * 1000)} ms, lands ${Math.round(MOVES[e.move].hit / TPS * 1000)} ms later` : ''); }
+  if (e.kind === 'call') tell(e.level > 1 ? 'Ultra hyper' : 'Hyper'); if (e.kind === 'empty') tell('Hyper', 'needs a full charge: land some hits');
   if (e.kind === 'step') tell('Sidestep'); if (e.kind === 'jump') tell('Jump');
   if (e.kind === 'hit' && e.n > 1) { $('combo').hidden = false; $('combo').replaceChildren(String(e.n), Object.assign(document.createElement('small'), { textContent: 'hits' })); comboGone = clock + 1.6; }
 }
@@ -173,6 +203,7 @@ let comboGone = 0;
 function tell(word = '', more = '') { S.said = word; $('name').replaceChildren(word, ...(more ? [Object.assign(document.createElement('small'), { textContent: more })] : [])); }
 function bars() {
   if (!$('combo').hidden && clock > comboGone && !S.bout.combo) $('combo').hidden = true;
+  { const c = S.bout.me.charge, n = Math.floor(c * 6 + 1e-6), box = $('charge'); if (box.lit !== n) { box.lit = n; box.classList.toggle('all', c >= CHARGE.full); box.setAttribute('aria-label', `${Math.floor(c)} of ${CHARGE.full} charges`); [...box.children].forEach((s, i) => { s.classList.toggle('full', c >= i + 1 - 1e-6); [...s.children].forEach((d, k) => d.classList.toggle('on', i * 6 + k < n)); }); } }
   [...document.querySelectorAll('.man p')].forEach((p, i) => { const n = Math.ceil(S.bout.who[i].hp / RULE.full * 12 - 1e-6); if (p.lit !== n) { p.lit = n; [...p.children].forEach((d, k) => d.classList.toggle('on', k < n)); } });
 }
 // side-on to the two of them, always from the nearer side: when they change places the picture does not turn round
@@ -180,8 +211,8 @@ function look(dt) {
   const [a, b] = S.bodies.map((B) => B.spot('Hip')), line = Math.atan2(b[0] - a[0], b[2] - a[2]), asp = cam.aspect, wide = asp > 1.1, y0 = eye ? eye[4] : 0;
   let yaw = [line - Math.PI / 2, line + Math.PI / 2].map((y) => y0 + Math.atan2(Math.sin(y - y0), Math.cos(y - y0))).sort((p, r) => Math.abs(p - y0) - Math.abs(r - y0))[0];
   if (/throwing/.test(S.bout.me.act)) yaw = y0; // the throw swings him round: the camera waits
-  const r0 = [Math.cos(yaw), -Math.sin(yaw)], ends = S.bodies.flatMap((B) => ['Head', 'L_Foot', 'R_Foot', 'Hip'].map((k) => B.spot(k))), along = ends.map((p) => (p[0] - a[0]) * r0[0] + (p[2] - a[2]) * r0[1]), lo = Math.min(...along), hi = Math.max(...along), top = Math.max(9.5, ...ends.map((p) => p[1] + 1.6));
-  const w = hi - lo + (wide ? 6 : 5.2), h = top + (wide ? 3.6 : 4.6), mid = (lo + hi) / 2, fov = Math.tan(cam.fov * Math.PI / 360), dist = Math.max(h / 2 / fov, w / 2 / fov / asp);
+  const r0 = [Math.cos(yaw), -Math.sin(yaw)], ends = S.bodies.flatMap((B) => ['Head', 'L_Foot', 'R_Foot', 'Hip'].map((k) => B.spot(k))), along = ends.map((p) => (p[0] - a[0]) * r0[0] + (p[2] - a[2]) * r0[1]), lo = Math.min(...along), hi = Math.max(...along), top = Math.max(9.5 + 23 * hyper.view, S.bout.hyper?.level === 1 ? 19 : 0, ...ends.map((p) => p[1] + 1.6));
+  const w = hi - lo + (wide ? 6 : 6.6), h = top + (wide ? 3.6 : 4.6), mid = (lo + hi) / 2, fov = Math.tan(cam.fov * Math.PI / 360), dist = Math.max(h / 2 / fov, w / 2 / fov / asp);
   const goal = [a[0] + r0[0] * mid + (b[0] - a[0] - r0[0] * ((b[0] - a[0]) * r0[0] + (b[2] - a[2]) * r0[1])) / 2, top / 2 + (wide ? 0.9 : 0.3), a[2] + r0[1] * mid + (b[2] - a[2] - r0[1] * ((b[0] - a[0]) * r0[0] + (b[2] - a[2]) * r0[1])) / 2, dist, yaw];
   const k = 1 - Math.exp(-dt * (/throwing/.test(S.bout.me.act) ? 9 : 6)), k2 = 1 - Math.exp(-dt * 3); eye = eye ? eye.map((x, i) => x + (goal[i] - x) * (i > 3 ? k2 : k)) : goal;
   const [x, y, z, d, Y] = eye, s = arena.shake(clock), P = 0.11, r = [Math.cos(Y), -Math.sin(Y)];
@@ -214,6 +245,46 @@ S.run = (secs) => { for (let i = 0; i < Math.round(secs * TPS); i++) advance(1 /
 dressKeys(document);
 const show = () => { lit($('slow'), S.slow); lit($('glow'), S.glow); lit($('sound'), S.sound); lit($('full'), !!document.fullscreenElement); };
 $('again').onclick = again;
+// ---- the ships: which fleet, in which colour (kept on this phone) ----
+const KEEP = 'brawl.ships', had = (() => { try { return JSON.parse(localStorage.getItem(KEEP)) ?? {}; } catch { return {}; } })();
+const one = (list, ...ids) => ids.find((id) => list.includes(id));
+S.fleet = one(FLEET_IDS, q.get('fleet'), had.fleet, DEFAULT_FLEET); S.colour = one(COLOURS.map((c) => c.id), q.get('color'), had.colour, 'own');
+function fleetIn() { S.noShips = null; return hyper.load(three, cam, S.fleet, S.colour).catch((e) => { S.noShips = e.message; }); }
+// the colour is on the ships, their shots, the fighter's highlights (but where an outfit brings its own glow), name and health
+function paint() {
+  const hex = lightOf(S.fleet, S.colour), c = new THREE.Color(hex); if (hyper.id) hyper.paint(S.colour);
+  const foe = /^#ff(d1|ab)/.test(hex) ? '#4fd1ff' : '#ffd166'; // the rival is amber, blue against an amber one
+  for (const [i, h] of [hex, foe].entries()) {
+    document.querySelectorAll('.man')[i].style.setProperty('--side', [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)).join(' ')); c.set(h);
+    const o = S.bodies[i]?.c.outfit?.outfit, g = S.bodies[i]?.c.highlights.geometry.attributes.aCol; if (g && !(GLOWS[o?.glow]?.dot ?? SCHEMES[o?.scheme]?.glow)) { for (let k = 0; k < g.array.length; k += 3) g.array.set([0.12 + c.r, 0.12 + c.g, 0.12 + c.b], k); g.needsUpdate = true; }
+  }
+  for (const b of $('pick').children) lit(b, b.dataset.fleet === S.fleet); for (const b of $('colour').children) lit(b, b.dataset.colour === S.colour); $('colour').firstChild.querySelector('i').style.color = lightOf(S.fleet, 'own');
+}
+S.pick = (fleet, colour) => { const other = fleet !== S.fleet; Object.assign(S, { fleet, colour }); try { localStorage.setItem(KEEP, JSON.stringify({ fleet, colour })); } catch { /* private mode */ } if (other) { hyper.id = fleet; fleetIn(); } paint(); };
+for (const id of FLEET_IDS) $('pick').append(viewKey(fleetName(id), FLEET_ICONS[id], { data: { fleet: id }, onclick: () => S.pick(id, S.colour) }));
+for (const c of COLOURS) { const b = viewKey(c.name, null, { data: { colour: c.id }, onclick: () => S.pick(S.fleet, c.id) }), i = document.createElement('i'); i.style.color = c.color ?? '#fff'; b.prepend(i); $('colour').append(b); }
+// ---- the gear (docs/gear.md): what a character wears here and on the Characters page is the same ----
+const OUTFITS = 'pointella-outfits', kept = () => { try { return JSON.parse(localStorage.getItem(OUTFITS)) ?? {}; } catch { return {}; } };
+function outfitOf(who) { return cleanOutfit(who, q.get('gear') === '0' ? null : kept()[who]); }
+let page = -1; // -1: the ships; 0, 1: that fighter's gear
+S.wear = async (i, next) => {
+  const who = S.ids[i], O = S.bodies[i].c.outfit, o = cleanOutfit(who, next); S.noGear = null;
+  try { localStorage.setItem(OUTFITS, JSON.stringify({ ...kept(), [who]: o })); } catch { /* private mode */ }
+  O.wanted = o; gearLit(); await O.set(o).catch((e) => { S.noGear = e.message; O.wanted = null; }); scale(); paint(); gearLit();
+};
+const wanted = (i) => S.bodies[i].c.outfit.wanted ?? S.bodies[i].c.outfit.outfit;
+function gearLit() { if (page < 0) return; const o = wanted(page); for (const b of $('gear').children) lit(b, o.gear.includes(b.dataset.gear)); for (const b of $('schemes').children) lit(b, b.dataset.scheme === o.scheme); for (const b of $('glows').children) lit(b, b.dataset.glow === o.glow); }
+const dotKey = (name, dot, data, onclick) => { const b = viewKey(name, null, { data, onclick }), i = document.createElement('i'); i.style.color = dot; b.prepend(i); return b; };
+for (const [id, s] of Object.entries(SCHEMES)) $('schemes').append(dotKey(s.name, s.dot, { scheme: id }, () => S.wear(page, { ...wanted(page), scheme: id })));
+for (const [id, g] of Object.entries(GLOWS)) $('glows').append(dotKey(g.dot ? g.name : 'Auto', g.dot ?? 'var(--ink-muted)', { glow: id }, () => S.wear(page, { ...wanted(page), glow: id })));
+function turnTo(i) {
+  page = i; $('fleetPage').hidden = i >= 0; $('gearPage').hidden = i < 0; [...$('tabs').children].forEach((t, k) => lit(t, k - 1 === i));
+  if (i >= 0) { const who = S.ids[i]; $('gear').replaceChildren(...gearFor(who).map((id) => viewKey(GEAR[id].name, GEAR[id].icon, { data: { gear: id }, onclick: () => S.wear(i, toggleGear(who, wanted(i), id)) }))); gearLit(); }
+}
+$('tabs').append(viewKey('Ships', null, { tab: true, onclick: () => turnTo(-1) }), ...S.ids.map((id, i) => viewKey(RIGGED[id].title, null, { tab: true, onclick: () => { if (S.bodies[i]?.c.outfit) turnTo(i); } }))); turnTo(-1);
+const board = (open) => { $('fleets').hidden = !open; $('ships').setAttribute('aria-expanded', String(open)); };
+$('ships').onclick = () => board($('fleets').hidden); addEventListener('pointerdown', (e) => { if (!$('fleets').hidden && !e.target.closest('#fleets, #ships')) { board(false); e.stopPropagation(); e.preventDefault(); } }, true);
+paint();
 $('slow').onclick = () => { S.slow = !S.slow; show(); };
 $('glow').onclick = () => { S.glow = !S.glow; for (const B of S.bodies) B.c.highlights.visible = S.glow; show(); };
 $('sound').onclick = () => { S.sound = !S.sound; if (S.sound) thuds.unlock(); show(); };
@@ -221,7 +292,7 @@ $('full').onclick = async () => { try { if (document.fullscreenElement) await do
 document.addEventListener('fullscreenchange', show); if (!document.documentElement.requestFullscreen) $('full').hidden = true;
 show();
 const px = Math.max(0.5, Math.min(2, +(q.get('px') || Math.min(devicePixelRatio || 1, 2))));
-const scale = () => { const s = canvas.height / 2 / Math.tan(cam.fov * Math.PI / 360); for (const B of S.bodies) B.c.highlights.material.uniforms.uScale.value = s; arena.scale(s); };
+const scale = () => { const s = canvas.height / 2 / Math.tan(cam.fov * Math.PI / 360); for (const B of S.bodies) { B.c.highlights.material.uniforms.uScale.value = s; B.c.outfit?.scale(s); } arena.scale(s); hyper.scale(s); gearFx.scale(s); };
 onStage(stage, (w, h) => { three.setPixelRatio(px); three.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); trace.k = Math.min(devicePixelRatio || 1, 2); $('trace').width = w * trace.k; $('trace').height = h * trace.k; scale(); });
 requestAnimationFrame(tick);
 load().catch((e) => { S.error = String(e?.message ?? e); S.loading = false; $('msg').textContent = `Could not load the fighters: ${S.error}. Reload the page to try again.`; $('msg').classList.add('bad'); });
