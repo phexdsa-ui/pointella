@@ -123,6 +123,11 @@ export const FEATURED = [
     go: 'Play',
   },
   {
+    section: 'games', kind: 'page', title: 'Relic dealer',
+    about: 'Ivan sells junk as ancient treasure. Pick the tale they want to hear, then push the price and watch their face.',
+    file: 'games/relic.html', card: 'thumbs/relic-dealer.jpg', go: 'Play',
+  },
+  {
     section: 'games', kind: 'page', tag: 'Race', title: 'Gate Racer',
     about: 'Six ships, three laps: slide your thumb through the gates for a boost, and through a rift to another track.',
     file: 'games/race.html', card: 'thumbs/race.jpg', go: 'Play',
@@ -197,6 +202,7 @@ export const NEWS = [
   { date: '2026-12-23', title: 'All ships, one battle', pic: 'thumbs/battle.jpg', text: 'The film: every fleet arrives at once, and so do the monsters, the heroes and two space whales. 73 seconds, with sound.', page: 'games/battle-film.html' },
   { date: '2026-12-23', title: 'Eleven fleets on cards', pic: 'thumbs/fleet-cards.jpg', text: 'A 3 x 3 card for every fleet: its nine ships with their names and roles.', page: 'games/cards.html?card=regal' },
   { date: '2026-12-23', title: 'All 163 models', pic: 'thumbs/all-models.jpg', text: 'Everyone and everything on one long picture: characters, ships, monsters, buildings and gear, each on its card.', page: 'games/cards.html?card=all' },
+  { date: '2026-12-23', title: 'Relic dealer', pic: 'thumbs/relic-dealer.jpg', text: 'A new mini-game: Ivan sells a rubber duck as the imperial bath guardian. Five customers a day, and only their faces tell how far you can go.', page: 'games/relic.html' },
   { date: '2026-12-23', title: 'A logo for Last Man Standing', pic: 'thumbs/lms-logo.jpg', text: 'Four team colours, four glows. Tap it on the start screen to see four fleets clash and one man left standing.', page: 'games/logo.html' },
   { date: '2026-12-23', title: 'Gate Racer', pic: 'thumbs/race.jpg', text: 'A race through gates and rifts, with a ship from any of the eleven fleets. Slide your thumb to steer; every gate in a row makes you faster.', page: 'games/race.html' },
   { date: '2026-12-23', text: 'Last Man Standing: a new start screen. Chill and its galaxy come first, you pick your faction and see its fleets, and every game has its own How to play.', page: 'games/lms.html' },
