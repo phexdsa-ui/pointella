@@ -167,6 +167,7 @@
   #matchBox[hidden], #tabs [hidden], #lobby[hidden], #room[hidden] { display: none; }
   .netRow { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; margin: 0 0 8px; text-align: left; font-size: 14px; }
   .netRow.two { grid-template-columns: 1fr 84px auto; margin-top: 8px; }
+  #lobby .netRow .pt-btn { justify-content: center; white-space: nowrap; padding: 0 12px; }   /* a 320 px phone: the row fits with room to spare */
   .netRow input { min-width: 0; height: 40px; padding: 0 14px; border-radius: var(--radius-round); border: 1px solid var(--rim-strong); background: var(--night-800);
     color: var(--ink); font: 500 15px/1 var(--font-text); user-select: text; -webkit-user-select: text; touch-action: auto; box-sizing: border-box; }
   .netRow input:focus { outline: none; border-color: var(--dot); box-shadow: var(--glow-dot); }
