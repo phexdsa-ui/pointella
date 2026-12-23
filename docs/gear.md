@@ -55,7 +55,7 @@ winning one monster fight with that character as your commander. Schemes are fre
 
 **Steps.** 1 the trial on the Characters page (**built**: three pieces, six schemes, on Spike, Nova and
 Bärchen). 2 the other 19 pieces, and colours for all ten (**built**; Phex: "do them"). 3 the commander and the
-Hangar tab (**built**; Phex: "go"). 4 earning online.
+Hangar tab (**built**; Phex: "go"). 4 earning online, and others seeing your commander (**built**; Phex: "last step").
 
 ## On the Characters page
 
@@ -74,17 +74,47 @@ it straight away, in every mode; so does `lms.html?hangar=commander`.
   turns them. Below the names a tab for each slot and one for the colours, as on the Characters page.
 - **In my frame** (key under the character): their head and shoulders become the picture in your frame, and a new
   one is made with every change. Tapped again, your own photo is back; a new photo or "No picture" also takes them
-  out. Others do not see it yet, as with a photo.
-- **Everything is open for now** (**choice**): locks come with earning (step 4), so nobody has to wait for them.
-- **The banner** shows your own Wing's crest when you are in one.
-- **Kept on the phone** (**choice**), in the game's own `lms.commander`, apart from what the Characters page keeps:
-  there everything stays open for trying on.
+  out. While it is on, others in the galaxy see your commander (below); a photo of your own stays on the phone.
+- **A piece that is not yours** is dim. A tap tries it on and says how to get it; nothing of that is kept, sent or put
+  in your frame (**choice**). A shared one shows its price: a second tap buys it when you have the 10 dust.
+- **The banner** is yours while you are in a Wing, with its crest.
+- **Kept on the phone**, in the game's own `lms.commander`, apart from what the Characters page keeps: there everything
+  stays open for trying on. Online the one you are is on the server too, so a new phone gets them back (**choice**:
+  only the one you are, not the outfits of the other nine).
 - three.js and a character (about 5 MB) load only when the tab is opened, and are freed when it is left.
 
 Code: `games/lms/commander.js` (what is kept), `games/lms/commander-view.js` (the tab),
 `src/chars/gear/stage.js` (one dressed character on a picture of its own, and the portrait). Test:
 `tests/test-lms-commander.html`. The app downloads characters and gear one by one, when they are looked at
 (bundle `commander`, [resources.md](resources.md)).
+
+## Earning gear
+
+Only in the galaxy online, as treasures are ([lms/wings.md](lms/wings.md)). `games/lms/treasure.js`:
+
+- **The eleven shared pieces** are loot like the ship looks (`gear-<piece>`, slot `gear`): their rarity and their
+  monster's lean as in the plan, a copy is dust, 10 dust buy one.
+- **A character's own piece** (`OWN`) is in no treasure and has no price. Everyone who fought a monster that goes down
+  gets the piece of the commander they are, once; a merc's fight counts for its renter, as treasures do.
+- **The server decides**: it draws the loot, sees the won fights and keeps what you own.
+
+## Others see your commander
+
+Only while "In my frame" is on (**choice**: one key for both).
+
+- **On the map**: a small round picture under your name, ringed in dots of your colours, when someone is close enough in
+  (a mothership 20 px or more, **choice**). Not under your own.
+- **In the Wing page**: before a member's name.
+- **A tap on either** shows them large, dressed, with the person's name and what they wear (`commander-card.js`). While
+  you are sending something somewhere (a mode is on) the tap on the map stays that.
+- The small pictures are ready ones, bare (**choice**): dressing one means loading a character of about 5 MB, so that
+  waits for the tap. `src/chars/gear/portraits/`, made by `portraits.mjs`; make them again when a character changes.
+- **Only names of pieces travel**, never a picture: nobody can send others an image. The server takes off what is not
+  theirs before anyone sees it.
+
+Messages: `commander` (who you are, `show`), `cmd` in the seat news and the Wing page, `cmds` and `commander` in a start,
+`won` in `looks`. `VERSION` .24, the rules unchanged. Tests: `tests/test-lms-commander-online.html` (the page with the
+real server code), `server/test/wings.test.js`.
 
 ## How it works
 

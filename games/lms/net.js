@@ -46,6 +46,8 @@
 //                       onWing({ mine, list, applied }); net.tags: Map(pid -> Wing tag) of the people in your match
 //   net.treasure(m)     step 4b, your looks on the server: m null asks for them; { do: adopt|analyse|take|stop|wear|buy, ... };
 //                       onLooks({ looks, got }) (also at a start: net.looks), onAnalysed({ kind, id }); net.decos: Map(pid -> deco)
+//   net.commander(m)    who you are (commander.js packCommander); others' in net.cmds: Map(pid -> { who, gear, scheme, glow, crest }),
+//                       at a start onLooks has yours as the server knows it (commander)
 //   net.board(m)        step 5, the Aerie's event board: { t: 'events' } (onEvents({ open, sizes })) or { t: 'event', id | mode, size, wing }
 //   net.hall            the Wing hall in this system (docs/lms/wings.md step 3): { id, name, tag, crest, n, tier, level,
 //                       recipe, place } or null; net.halls: [[sys, tag, name]] your team's places; onHall(net) when either changes
@@ -95,7 +97,8 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     if (m.war) net.war = { war: m.war, prizes: new Map(m.prizes ?? []) };
     net.tags = new Map(m.tags ?? []);
     net.hall = m.hall ?? null; net.halls = m.halls ?? null;
-    net.decos = new Map(m.decos ?? []); if (m.looks !== undefined) { net.looks = m.looks; onLooks({ looks: m.looks, start: true }); }
+    net.decos = new Map(m.decos ?? []); if (m.looks !== undefined) { net.looks = m.looks; onLooks({ looks: m.looks, start: true, commander: m.commander ?? null }); }
+    net.cmds = new Map(m.cmds ?? []);
     if (match === m.match) { rep.load(m.n, m.state); if (moved) onStart(net); else onSay('Connected again'); return; }
     match = m.match; net.mode = m.mode ?? null;
     if (net.watched) { net.watched = null; onWatch(null); }
@@ -149,7 +152,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     room(m) { net.room = { code: m.code, host: m.host }; startsAt = m.left === null ? null : performance.now() + m.left * 1000; },
     tick(m) { rep?.take(m); },
     key(m) { asked = false; rep?.load(m.n, m.state); },
-    seat(m) { const p = net.g?.P(m.pid); if (!p) return; if (m.tag) net.tags.set(m.pid, m.tag); else net.tags.delete(m.pid); if (m.deco) net.decos.set(m.pid, m.deco); else net.decos.delete(m.pid); const was = { name: p.name, bot: p.bot }; p.name = m.name; p.bot = m.bot; if (m.tester) net.testers.add(m.pid); else net.testers.delete(m.pid); if (was.bot !== p.bot) onSeat(p, was); },
+    seat(m) { const p = net.g?.P(m.pid); if (!p) return; if (m.tag) net.tags.set(m.pid, m.tag); else net.tags.delete(m.pid); if (m.deco) net.decos.set(m.pid, m.deco); else net.decos.delete(m.pid); if (m.cmd) net.cmds.set(m.pid, m.cmd); else net.cmds.delete(m.pid); const was = { name: p.name, bot: p.bot }; p.name = m.name; p.bot = m.bot; if (m.tester) net.testers.add(m.pid); else net.testers.delete(m.pid); if (was.bot !== p.bot) onSeat(p, was); },
     tester(m) { onTester(!!m.ok); },
     reported(m) { onReported(m.n); },
     chat: onChat,
@@ -177,7 +180,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
   }
 
   const net = {
-    g: null, pid: -1, mode: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, testers: new Set(), sys: null, gal: null, explore: false, found: null, opened: null, war: null, watched: null, tags: new Map(), wingState: null, hall: null, halls: null, looks: null, decos: new Map(),
+    g: null, pid: -1, mode: null, status: { state: 'connecting', tries: 0, since: 0 }, room: { code: null, host: null }, testers: new Set(), sys: null, gal: null, explore: false, found: null, opened: null, war: null, watched: null, tags: new Map(), wingState: null, hall: null, halls: null, looks: null, decos: new Map(), cmds: new Map(),
     get rep() { return rep; },
     ready: () => rep.n < rep.target,
     step: () => rep.step(),
@@ -196,6 +199,7 @@ export function createNet({ url, onLobby = () => {}, onStart, onChat = () => {},
     stepWatch() { const w = net.watched; if (!w) return; let k = 0; while (k++ < 40 && w.rep.step()); },
     wing(m = null) { say({ t: 'wing', ...(m ?? {}) }); },
     treasure(m = null) { say({ t: 'treasure', ...(m ?? {}) }); },
+    commander(m) { say({ ...m, t: 'commander' }); },
     board(m) { if (m?.t === 'events' || m?.t === 'event') say(m); },
     built(sys = null) { say({ t: 'built', ...(Number.isInteger(sys) && { sys }) }); },
     make(name, size, mode = null) { say({ t: 'make', name, size, ...(mode === 'rift' && { mode }) }); },

@@ -2,7 +2,7 @@
 // match.js passes messages in, this keeps the Wings and answers with what each person may see.
 // The rules both sides share (names, tags, the filter, crests, levels) are in games/lms/wings.js.
 //
-//   const wings = createWings({ now })
+//   const wings = createWings({ now, seen })   seen(token): that person's commander as others see them (docs/gear.md), or null
 //   wings.act(token, team, pname, m)   m: { do, ... } from a phone; { ok, why, touched: [tokens to tell] }
 //     do: found { name, tag, crest } · apply { id } · unapply { id } · accept { who } · decline { who }
 //         leave · kick { who } · steward { who, on } · rename { name, tag } · crest { crest } · report { id }
@@ -30,7 +30,7 @@ import { WING, wingName, wingTag, nameKey, crestOk, crestFrom, wingLevel, hallTi
 
 const TOKEN = /^[0-9a-f]{32}$/;
 
-export function createWings({ now = () => Date.now() } = {}) {
+export function createWings({ now = () => Date.now(), seen = () => null } = {}) {
   const wings = new Map();    // id -> wing
   const of = new Map();       // token -> wing id
   const held = new Map();     // tag -> until (ms): a tag given up stays reserved a while
@@ -182,13 +182,14 @@ export function createWings({ now = () => Date.now() } = {}) {
       const w = wings.get(of.get(token));
       const mine = w && { ...summary(w), team: w.team, role: role(w, token), hidden: w.hidden,
         renameIn: Math.max(0, WING.renameMs - (now() - w.renamed)), realName: w.name, realTag: w.tag,
-        members: [...w.members].map(([t, x]) => ({ who: t, name: x.name, role: role(w, t), me: t === token })).sort((a, b) => ['founder', 'steward', 'member'].indexOf(a.role) - ['founder', 'steward', 'member'].indexOf(b.role) || a.name.localeCompare(b.name)),
+        members: [...w.members].map(([t, x]) => ({ who: t, name: x.name, role: role(w, t), me: t === token, ...(seen(t) && { cmd: seen(t) }) })).sort((a, b) => ['founder', 'steward', 'member'].indexOf(a.role) - ['founder', 'steward', 'member'].indexOf(b.role) || a.name.localeCompare(b.name)),
         ...(leads(w, token) && { apps: [...w.apps].map(([t, x]) => ({ who: t, name: x.name })) }) };
       const list = [...wings.values()].filter((x) => x.team === team).map(summary).sort((a, b) => b.points - a.points || b.n - a.n || a.id - b.id);
       const applied = [...wings.values()].filter((x) => x.apps.has(token)).map((x) => x.id);
       return { mine: mine || null, list, applied };
     },
     of: (token) => of.get(token) ?? null,
+    crestOf: (token) => wings.get(of.get(token))?.crest ?? null,
     places(team) {
       rerank();
       const ok = (w) => w && w.team === team && w.hall && !w.hidden, first = (ranks.get(team) ?? []).map((id) => wings.get(id)).filter(ok);
