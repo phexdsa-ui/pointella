@@ -223,7 +223,7 @@ our own, and the picture went into no model. Phex said to the first four looks "
 | Regal dart (`regal-dart`, "Seraph") | a needle nose, one pair of crescent wings | `models/regal-dart/` |
 
 The gold is real metal (it mirrors the page's surroundings) and stays gold in every team, as the white stays white; the team colour is in
-the engines and the dot highlights. Choices made while building, for Phex to confirm: the name, the weapons, the blue crystals that stay blue.
+the engines and the dot highlights. Choices made while building, for Phex to confirm: the name, the weapons, the blue crystals that stay blue. Each has a full model too (`models-full/ships/regal-*.glb`, 700 000 faces, 4K).
 
 The Rim set (2026-12-22): working ships and pirates, the first ones made with
 Sogni instead of Tripo. Phex: "can you try creating a 3D model there? for some

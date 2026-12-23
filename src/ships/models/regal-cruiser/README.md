@@ -6,6 +6,7 @@ A ship of the Regal faction ([docs/ships.md](../../../../docs/ships.md), "The fl
 | --- | --- |
 | `source/picture.jpg` | the picture (2026-12-23), made on Sogni from a sister ship's picture and words |
 | `regal-cruiser.glb` | textured model from that one picture, about 300,000 faces, 2K texture |
+| `models-full/ships/regal-cruiser.glb` | the full model, about 700,000 faces, 4K texture: step 3 with `--texture 4096 --faces 700000` |
 | `regal-cruiser-low.glb` | the same mesh cut to about 20,000 faces, for the highlights |
 
 ## Steps
