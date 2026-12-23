@@ -13,7 +13,8 @@ Five slots: head, shoulders, back, hand, and a drone beside you. One piece a slo
 
 - **No closed helmets**: they would hide the talking mouth and cut through Spike's mohawk, Nova's curls and
   Vesper's ponytail.
-- **Ivan** has the head and the drone only: his hands, shoulders and back are full.
+- **Ivan** has no shoulder pieces: his own gold plates are there. (Hands and back are free since his new
+  model, 2026-12-23; before, he had the head and the drone only.) His colours: the dark leather is the suit, the gold of guards and boots the trim (a choice).
 - **Bärchen** wears one shoulder pad, on the side without the mechanical arm.
 
 ![The ten signature pieces](mocks/gear/signature.jpg)

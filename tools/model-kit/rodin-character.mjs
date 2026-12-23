@@ -29,8 +29,8 @@ function keepFace(p,faces){const P=p.getAttribute('POSITION').getArray(),U=p.get
 async function make(name,{faces,skin,tex,error=.002,texpx}){
  const d=cloneDocument(base),R=d.getRoot();
  for(const p of R.listMeshes().flatMap(m=>m.listPrimitives())){
-  if(skin){const J=[0,1,2].map(i=>p.getAttribute('JOINTS_'+i)),W=[0,1,2].map(i=>p.getAttribute('WEIGHTS_'+i)),n=J[0].getCount(),j4=new Uint16Array(n*4),w4=new Float32Array(n*4),e=[],w=[];
-   for(let i=0;i<n;i++){const a=[];for(let s=0;s<3;s++){J[s].getElement(i,e);W[s].getElement(i,w);for(let k=0;k<4;k++)if(w[k]>0)a.push([e[k],w[k]])}a.sort((x,y)=>y[1]-x[1]);const t4=a.slice(0,4),t=t4.reduce((s,x)=>s+x[1],0)||1;t4.forEach(([x,y],k)=>{j4[i*4+k]=x;w4[i*4+k]=y/t})}
+  if(skin){const J=[0,1,2].map(i=>p.getAttribute("JOINTS_"+i)).filter(Boolean),W=[0,1,2].map(i=>p.getAttribute("WEIGHTS_"+i)).filter(Boolean),n=J[0].getCount(),j4=new Uint16Array(n*4),w4=new Float32Array(n*4),e=[],w=[];
+   for(let i=0;i<n;i++){const a=[];for(let s=0;s<J.length;s++){J[s].getElement(i,e);W[s].getElement(i,w);for(let k=0;k<4;k++)if(w[k]>0)a.push([e[k],w[k]])}a.sort((x,y)=>y[1]-x[1]);const t4=a.slice(0,4),t=t4.reduce((s,x)=>s+x[1],0)||1;t4.forEach(([x,y],k)=>{j4[i*4+k]=x;w4[i*4+k]=y/t})}
    p.setAttribute('JOINTS_0',d.createAccessor().setType('VEC4').setArray(j4).setBuffer(R.listBuffers()[0]));p.setAttribute('WEIGHTS_0',d.createAccessor().setType('VEC4').setArray(w4).setBuffer(R.listBuffers()[0]))}
   for(const s of p.listSemantics())if((/^(JOINTS|WEIGHTS)/.test(s)&&(!skin||!s.endsWith('_0')))||(s.startsWith('TEXCOORD')&&!tex)||s=='TANGENT'||s=='NORMAL')p.setAttribute(s,null);
   if(!tex)p.setMaterial(d.createMaterial('clay').setBaseColorFactor([.6,.6,.62,1]).setRoughnessFactor(.8).setMetallicFactor(0));

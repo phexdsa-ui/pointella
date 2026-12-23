@@ -9,9 +9,11 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 - Music ([music.md](music.md)): not yet heard on a phone (how loud it is against the voices, the round
   of each loop); Battle has no loop of its own; confirm the choices marked there.
+- Ivan's new model ([characters.md](characters.md), "Models made with Rodin"): not tried on a phone. His frown and
+  narrow eyes are in the shape, so he looks grim in every mood: Phex to say whether to soften them. The fur
+  and the front panel follow the thighs, so they stretch a little in high kicks.
 - Shared moves and the staged fight ([characters.md](characters.md), "A staged fight"): confirm the
-  choices marked there (who fights, who wins, sizes, lines). Ivan is left out until his arms are
-  mended; Bärchen's third arm rides along stiffly (it has no bones of its own); no cries of pain.
+  choices marked there (who fights, who wins, sizes, lines). Bärchen's third arm rides along stiffly (it has no bones of its own); no cries of pain.
 - Promo played live ([promo.md](promo.md)): confirm the shots, lengths, captions and cards;
   not yet tried on a phone (all shots were checked headless on a software GPU, slowly). The
   parade clip is rendered with its music (43 s, 18 MB, project files `lms/clip/parade-music.mp4`) and is on

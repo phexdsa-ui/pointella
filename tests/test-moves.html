@@ -97,7 +97,7 @@ try {
   check('it loads: Spike on the left, Bärchen on the right', await until(() => s()?.fight, 120000) && s().ids.join() === 'punk-man,polar-bear', s()?.error);
   const bars = () => [...d().querySelectorAll('#bars > div')].map((x) => x.querySelectorAll('i.on').length);
   check('their names and full health', [...d().querySelectorAll('#bars b')].map((x) => x.textContent).join() === 'Spike,Bärchen' && await until(() => bars().join() === '12,12', 5000), bars().join());
-  check('no Ivan: his hands are full', !d().querySelector('[data-who="warrior"]') && !d().querySelector('[data-who="green-man"]'));
+  check('Ivan can be picked, Jade (dots) not', !!d().querySelector('[data-who="warrior"]') && !d().querySelector('[data-who="green-man"]'));
   { const t0 = s().t; check('it plays by itself', await until(() => s().t > t0 + 0.4, 15000), s().t); }
   s().seek(2.7); check('they talk before they fight, the words under them', await until(() => s().said.includes('Not one step closer.') && !d().getElementById('say').hidden, 10000), s().said.join());
   { const e = s().fight.events.find((x) => x.kind === 'hit'); s().seek(e.t - 0.1); check('the first blow: sparks fly and a dot of health goes out', await until(() => s().hits > 0 && s().arena.live(s().t) > 10 && bars()[1] < 12, 15000), `${s().hits} ${bars()}`); }
