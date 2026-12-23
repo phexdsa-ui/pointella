@@ -305,6 +305,27 @@ fight each other?" A move is made once and plays on every rigged character. `src
   point. Without it a punch pulled a long shred out of the hip.
 - A new move: a line in `bake.mjs`, bake, and an entry in `SHOWS` if it gets a key.
 
+### More moves
+
+90 moves from Hyper3D Rodin (2026-12-23) play on every character that is not `stiff`: standing and
+sitting, walking and running, dances, fighting, falling, sport. On the rigged characters page they are
+behind the key Moves: a tab a kind, its moves in a row that scrolls (`?move=salute`, `?more=1`).
+Phex on using them: "use them and let those who want to use them bother hyper3d". They are not under
+our MIT licence ([NOTICE.md](../NOTICE.md)).
+
+| File in `src/chars/moves/` | What |
+| --- | --- |
+| `more.js`, `more.bin` | the list and the poses (made, never edited; 1.8 MB, fetched when first wanted) |
+| `load-more.js` | `loadMore()`, then `poseAt`, `clip` and `createTrack` know them by their keys, for scenes too; `morePose` shows one over and over |
+| `bake-more.mjs` | makes the two files; `PICK` in it says which ones, in which tab, under which name |
+
+- A move that goes somewhere is shown on the spot when it goes round or would leave the picture.
+  One that ends elsewhere (a fall) stays there for a moment and goes back to its beginning.
+- Fingers don't follow the source: they are a little curled, in Fight a fist.
+- Choices made while building, for Phex to confirm: the tabs, the names, and leaving out the 21 gun
+  moves, because nobody holds a gun yet, a second calm idle, and one that walks far out of the picture.
+- Tests: `tests/test-moves-more.html`.
+
 ### A staged fight
 
 `games/fight.html` (a card on the start page): two characters walk up, say a line each and fight
