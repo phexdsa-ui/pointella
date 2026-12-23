@@ -90,7 +90,7 @@ section('games');
 const features = [...doc.querySelectorAll('.feature')];
 const find = (n) => features.find((f) => nameOf(f) === n);
 const inGames = [...doc.querySelectorAll('#gameCards .feature')].map(nameOf).join();
-check('Last Man Standing, Dice, Tower, Mini games', inGames === 'Last Man Standing,Pointella Dice,Pointella Tower,Mini games', inGames);
+check('Last Man Standing, Dice, Tower, Mini games, Brawl', inGames === 'Last Man Standing,Pointella Dice,Pointella Tower,Mini games,Brawl (feel test)', inGames);
 const opens = (f) => f?.querySelector('.open').dataset.open, main = (f) => f?.querySelector('.go .main');
 const appsOf = (f) => [...(f?.querySelectorAll('.go a:not(.main)') ?? [])].map((a) => a.getAttribute('href'));
 const lms = find('Last Man Standing'), dice = find('Pointella Dice'), tower = find('Pointella Tower');

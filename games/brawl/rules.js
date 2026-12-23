@@ -1,0 +1,153 @@
+// The rules of the fighting game (docs/brawl.md): who stands where, which move runs, what lands. No picture and no
+// clock in here: one .tick() is 1/60 s, the same input gives the same fight.
+//   const b = createBout({ wide })   wide: how much further the rival's body comes out in front than a slim one's (a bear's)
+//   b.input(event)     what gestures.js emits; a 'side' also says view: 1 or -1, which way round the rival is away from the viewer
+//   b.tick()           a sixtieth of a second further; -> [{ kind, ... }] what happened in it
+//        start { who, move }, hit { who (was hit), move, power, n (the combo) }, miss { move }, step, jump, land { who, power }, back (the rival stands again)
+//   b.me, b.rival      { x, z, y, face, act, at (ticks in it), move, seq (changes with every new act), ... }
+//   b.combo, b.best, b.freeze
+// World: as tall as a figure of 10; a face of 0 looks to +z, so forward is (sin face, cos face).
+export const TPS = 60;
+// Ticks: hit (it lands), free (it is over when it missed), next (another strike may follow from here when it landed).
+// reach: hips to hips. best: where the attacker wants to stand for it, lunge: how far it goes for that at most.
+export const MOVES = {
+  jab: { hit: 6, free: 20, next: 8, reach: 5.6, best: 4.2, lunge: 2.2, cost: 4, stun: 22, push: 0.5, pop: 0.3, react: 'head', power: 0.6, freeze: 4 },
+  cross: { hit: 8, free: 24, next: 10, reach: 5.6, best: 4.3, lunge: 2.2, cost: 5, stun: 24, push: 0.6, pop: 0.3, react: 'body', power: 0.8, freeze: 5 },
+  hook: { hit: 11, free: 34, next: 15, reach: 5.6, best: 4.1, lunge: 2.4, cost: 9, stun: 34, push: 2.2, pop: 0.34, react: 'head', power: 1.2, freeze: 7 },
+  kick: { hit: 15, free: 38, next: 19, reach: 7, best: 5.6, lunge: 4, cost: 11, stun: 34, push: 3.2, pop: 0.26, react: 'body', power: 1.3, freeze: 7 },
+  launcher: { hit: 14, free: 42, next: 18, reach: 6.4, best: 4.9, lunge: 2.6, cost: 9, launch: 0.56, push: 2.4, pop: 0.42, react: 'up', power: 1.3, freeze: 8 },
+  sweep: { hit: 16, free: 44, next: 40, reach: 6.4, best: 4.9, lunge: 2.6, cost: 8, launch: 0.2, push: 2.2, low: true, react: 'legs', power: 1, freeze: 6 },
+  throw: { hit: 9, free: 34, next: 99, reach: 5, best: 3.4, lunge: 3, cost: 14, grab: true, power: 1.2, freeze: 0 },
+  special: { hit: 22, free: 54, next: 60, reach: 7, best: 5.2, lunge: 7, cost: 16, launch: 0.34, push: 5.5, pop: 0.3, react: 'fly', power: 1.8, freeze: 10 },
+  duckJab: { hit: 7, free: 20, next: 9, reach: 5.6, best: 4.4, lunge: 1.4, cost: 4, stun: 20, push: 0.5, pop: 0.25, react: 'body', power: 0.6, freeze: 4, duck: true },
+  airJab: { hit: 6, free: 22, next: 10, reach: 5.8, best: 4.3, lunge: 0.6, cost: 5, stun: 24, push: 0.5, pop: 0.32, react: 'head', power: 0.8, freeze: 4, air: true },
+  airKick: { hit: 9, free: 30, next: 14, reach: 6.8, best: 5.2, lunge: 1.2, cost: 9, stun: 30, push: 2, pop: 0.28, react: 'head', power: 1.2, freeze: 6, air: true },
+};
+export const RULE = {
+  walk: 0.12, back: 0.09, air: 0.1, // a tick
+  gravity: 0.022, jump: 0.47, crouch: 4, // crouch: ticks before it leaves the ground
+  side: 15, sideWay: 3, // a sidestep: ticks, how far
+  wait: 9, // ticks a move that came too early waits
+  chain: 24, // ticks after a tap in which the next one goes on with the chain
+  apart: 3.1, ring: 15, // the closest they stand; how far from the middle they get
+  down: 34, rise: 62, throwing: 46,
+  full: 100, heal: 80, // health, and ticks after a combo until the rival (who only trains) is whole again
+};
+const CHAIN = ['jab', 'cross', 'hook'], SWIPES = { f: 'kick', u: 'launcher', d: 'sweep', b: 'throw' };
+const angle = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (u) => u * u * (3 - 2 * u), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+export function createBout({ gap = 8, wide = 0 } = {}) {
+  const man = (x, face) => ({ x, z: 0, y: 0, vx: 0, vy: 0, vz: 0, face, act: 'stand', at: 0, move: null, seq: 0, landed: false, way: 0, hp: RULE.full, power: 0, lean: 0, react: null });
+  const me = man(-gap / 2, Math.PI / 2), rival = man(gap / 2, -Math.PI / 2), who = [me, rival];
+  const stick = { on: false, f: 0, u: 0, soon: 0 }; let want = null, chain = 0, chainTill = -1, out = [], calm = 0;
+  const to = () => Math.atan2(rival.x - me.x, rival.z - me.z), dist = () => Math.hypot(rival.x - me.x, rival.z - me.z);
+  const act = (f, name, more) => { Object.assign(f, { act: name, at: 0, move: null, landed: false, way: 0, react: null }, more); f.seq++; };
+  const shove = (f, a, far) => { f.vx = Math.sin(a) * far * 0.15; f.vz = Math.cos(a) * far * 0.15; }; // dies out by 0.85 a tick: `far` in all
+  const B = {
+    me, rival, who, stick, now: 0, freeze: 0, combo: 0, best: 0, dist, to,
+    input(e) {
+      if (e.type === 'stick') { Object.assign(stick, { on: e.on, f: e.f, u: e.u, soon: e.soon }); return; }
+      if (e.type === 'tap') want = { kind: 'tap', till: B.now + RULE.wait };
+      if (e.type === 'swipe') want = { kind: 'swipe', dir: e.dir, power: e.power, lean: e.lean, till: B.now + RULE.wait };
+      if (e.type === 'side') want = { kind: 'side', way: (e.dir === 'u' ? 1 : -1) * (e.view ?? 1), till: B.now + RULE.wait };
+      if (e.type === 'turn') want = { kind: 'turn', power: 1, lean: 0, till: B.now + RULE.wait + 6 };
+    },
+    tick() {
+      out = [];
+      if (B.freeze > 0) { B.freeze--; return out; }
+      B.now++;
+      begin(); for (const f of who) f.at++;
+      mine(); his(); bounds();
+      return out;
+    },
+  };
+  // may the waiting move start now?
+  function begin() {
+    if (!want) return; if (want.till < B.now) { want = null; return; }
+    const m = me.move && MOVES[me.move], up = me.act === 'jump' && me.y > 0;
+    const open = me.act === 'stand' || me.act === 'duck' || (me.act === 'side' && me.at > 7) || up || (me.act === 'strike' && (me.at >= m.free || (me.landed && me.at >= m.next)));
+    const swap = want.kind === 'turn' && me.act === 'strike' && !m.air && (me.at < m.hit || me.landed); // a corner: the strike that had just begun becomes the special
+    if (!open && !swap) return;
+    if (want.kind === 'side') { if (me.y > 0) return; act(me, 'side', { way: want.way }); out.push({ kind: 'step', who: 0 }); want = null; return; }
+    let name;
+    if (up) name = want.kind === 'tap' ? 'airJab' : 'airKick';
+    else if (want.kind === 'turn') name = 'special';
+    else if (want.kind === 'swipe') name = SWIPES[want.dir];
+    else if (me.act === 'duck') name = 'duckJab';
+    else { chain = B.now <= chainTill ? (chain + 1) % CHAIN.length : 0; name = CHAIN[chain]; }
+    const M = MOVES[name], d = dist() - wide, go = clamp(d - M.best, -0.4, M.lunge * (want.kind === 'swipe' ? 0.6 + 0.4 * want.power : 1));
+    act(me, 'strike', { move: name, go, power: want.power ?? 0, lean: want.lean ?? 0, face0: me.face });
+    if (want.kind === 'tap') chainTill = B.now + M.free + RULE.chain; else chainTill = -1;
+    out.push({ kind: 'start', who: 0, move: name }); want = null;
+  }
+  function turnTo(f, a, rate) { f.face += clamp(angle(a - f.face), -rate, rate); }
+  function mine() {
+    const s = me.act;
+    if (s === 'stand' || s === 'duck') {
+      const low = stick.on && (stick.u < 0 || stick.soon < 0), name = low ? 'duck' : 'stand'; if (name !== s) act(me, name);
+      turnTo(me, to(), 0.3);
+      const v = low ? 0 : stick.f > 0 ? RULE.walk : stick.f < 0 ? -RULE.back : 0; me.vx = Math.sin(me.face) * v; me.vz = Math.cos(me.face) * v; me.x += me.vx; me.z += me.vz; me.way = Math.sign(v);
+      if (stick.u > 0 && !low) { act(me, 'jump', { way: stick.f }); out.push({ kind: 'jump', who: 0 }); stick.u = 0; }
+    } else if (s === 'side') { // round the rival; up on the screen is away from the viewer
+      const u = me.at / RULE.side, k = (ease(Math.min(1, u)) - ease(Math.min(1, (me.at - 1) / RULE.side))) * RULE.sideWay, a = to() + Math.PI / 2 * me.way;
+      me.vx = Math.sin(a) * k; me.vz = Math.cos(a) * k; me.x += me.vx; me.z += me.vz; turnTo(me, to(), 0.3);
+      if (me.at >= RULE.side) act(me, 'stand');
+    } else if (s === 'jump' || (s === 'strike' && MOVES[me.move].air)) {
+      if (s === 'jump' && me.at <= RULE.crouch && me.y === 0) { if (me.at === RULE.crouch) { me.vy = RULE.jump; me.y = 0.01; me.vx = Math.sin(me.face) * RULE.air * me.way; me.vz = Math.cos(me.face) * RULE.air * me.way; } }
+      else {
+        me.vy -= RULE.gravity; me.y += me.vy; me.x += me.vx; me.z += me.vz;
+        if (s === 'strike') strike();
+        if (me.y <= 0) { me.y = me.vy = 0; act(me, 'stand'); out.push({ kind: 'land', who: 0, power: 0.25 }); }
+        else if (me.act === 'strike' && me.at >= MOVES[me.move].free) me.act = 'jump', me.at = 99, me.move = null, me.seq++;
+      }
+    } else if (s === 'strike') strike();
+    else if (s === 'throwing') {
+      const u = me.at / RULE.throwing, a = me.from + me.spin * Math.PI * ease(clamp((u - 0.15) / 0.6, 0, 1)), r = wide + 2.8 + 2.6 * ease(clamp((u - 0.4) / 0.35, 0, 1));
+      me.face = a; rival.x = me.x + Math.sin(a) * r; rival.z = me.z + Math.cos(a) * r; rival.y = 2.6 * Math.sin(Math.PI * clamp((u - 0.12) / 0.63, 0, 1)); rival.face = a + Math.PI;
+      if (u >= 0.75 && rival.act === 'held') { rival.y = 0; act(rival, 'down', { react: 'slam' }); hurt(MOVES.throw, 'throw'); out.push({ kind: 'land', who: 1, power: 1.4 }); B.freeze = 6; }
+      if (me.at >= RULE.throwing) act(me, 'stand');
+    }
+    if (B.now > chainTill) chain = -1;
+  }
+  function strike() {
+    const M = MOVES[me.move];
+    if (me.at <= M.hit) { // it goes in while it winds up, and keeps the rival in its eyes for the first half
+      if (me.at <= M.hit / 2) turnTo(me, to(), 0.25);
+      const k = (ease(me.at / M.hit) - ease((me.at - 1) / M.hit)) * me.go; me.vx = Math.sin(me.face) * k; me.vz = Math.cos(me.face) * k; me.x += me.vx; me.z += me.vz;
+    } else if (!M.air) me.vx = me.vz = 0;
+    if (me.at === M.hit) land(M);
+    if (me.at >= M.free && !M.air && me.act === 'strike') act(me, M.duck && stick.on && stick.u < 0 ? 'duck' : 'stand');
+  }
+  function land(M) {
+    const a = to(), d = dist() - wide, off = Math.abs(Math.sin(a - me.face) * dist()), hits = d <= M.reach && Math.cos(a - me.face) > 0 && off < 1.6 && !/down|rise|held/.test(rival.act)
+      && (M.low ? rival.y < 0.8 : M.grab ? rival.y === 0 : Math.abs(rival.y - me.y) < 6.5);
+    if (!hits) { out.push({ kind: 'miss', who: 0, move: me.move }); return; }
+    me.landed = true;
+    if (M.grab) { const from = me.face; act(me, 'throwing', { from, spin: 1 }); act(rival, 'held'); return; }
+    const n = hurt(M, me.move), air = rival.y > 0 || rival.act === 'air'; rival.face = a + Math.PI;
+    if (air || M.launch) { act(rival, 'air', { react: air ? 'juggle' : M.react }); rival.vy = air ? Math.max(0.04, (M.pop ?? 0.2) - 0.035 * (n - 2)) : M.launch; rival.y = Math.max(rival.y, 0.01); shove(rival, a, M.push + 0.35 * n); }
+    else { act(rival, 'hurt', { react: M.react, stun: Math.max(8, M.stun - (n - 1)) }); shove(rival, a, M.push + 0.12 * n); }
+    B.freeze = M.freeze;
+  }
+  function hurt(M, move) {
+    B.combo++; B.best = Math.max(B.best, B.combo); calm = 0;
+    rival.hp = Math.max(1, rival.hp - M.cost * Math.max(0.3, 1 - 0.1 * (B.combo - 1)));
+    out.push({ kind: 'hit', who: 1, move, power: M.power, n: B.combo }); return B.combo;
+  }
+  function his() { // he only trains: stands, is hit, falls, gets up
+    const f = rival, s = f.act;
+    if (s !== 'held') { const air = s === 'air', go = air ? 1 / 3 : 1, k = air ? 0.95 : 0.85; f.x += f.vx * go; f.z += f.vz * go; f.vx *= k; f.vz *= k; } // in the air the same way takes three times as long
+    if (s === 'stand') { turnTo(f, to() + Math.PI, 0.12); if (B.combo) { B.combo = 0; out.push({ kind: 'back' }); } if (++calm > RULE.heal && f.hp < RULE.full) f.hp = Math.min(RULE.full, f.hp + 1.5); }
+    else if (s === 'hurt') { if (f.at >= f.stun) act(f, 'stand'); }
+    else if (s === 'air') { f.vy -= RULE.gravity; f.y += f.vy; if (f.y <= 0) { f.y = f.vy = 0; act(f, 'down', { react: 'fell' }); out.push({ kind: 'land', who: 1, power: 1 }); } }
+    else if (s === 'down') { if (f.at >= RULE.down) act(f, 'rise'); }
+    else if (s === 'rise') { if (f.at >= RULE.rise) act(f, 'stand'); }
+  }
+  function bounds() {
+    if (me.act !== 'throwing' && !/down|rise/.test(rival.act) && Math.abs(me.y - rival.y) < 5) { // they do not stand in each other
+      const d = dist(), least = RULE.apart + wide; if (d < least) { const a = d < 1e-3 ? me.face : to(), k = least - d; const share = Math.hypot(rival.x, rival.z) > RULE.ring - 0.5 ? 0 : rival.act === 'stand' ? 0.5 : 0.15; me.x -= Math.sin(a) * k * (1 - share); me.z -= Math.cos(a) * k * (1 - share); rival.x += Math.sin(a) * k * share; rival.z += Math.cos(a) * k * share; }
+    }
+    for (const f of who) { const r = Math.hypot(f.x, f.z); if (r > RULE.ring) { f.x *= RULE.ring / r; f.z *= RULE.ring / r; } }
+  }
+  return B;
+}
