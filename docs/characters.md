@@ -261,8 +261,8 @@ three.js on its own canvas); the Textured pill switches to the dots and back,
 
 ### Gear and colours
 
-Spike, Nova and Bärchen can wear pieces and change colours on the rigged characters page (its **Outfit** key,
-textured look): [gear.md](gear.md).
+All ten can wear pieces and change colours on the rigged characters page (its **Outfit** key; textured look,
+Jade in dots): [gear.md](gear.md).
 
 ### Shared moves
 

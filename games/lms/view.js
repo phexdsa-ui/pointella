@@ -32,6 +32,7 @@ import { BOSS, burst, drawMissiles, drawLance, drawHexShield, drawTracers, drawA
 import { drawMsDeco, drawCrown, drawTrail, drawGlow } from './deco.js';
 import { drawHallSite } from './hall-site.js';
 import { drawMothership, drawShip, drawShipHD, drawRock, drawBonus, drawPopcorn, drawSpikes, drawItem, drawFlagship, drawShield, drawShieldGone, formation, FLAG_AT, TEAM_LOOKS } from './looks.js';
+import { drawIcon, BONUS_ICON } from './icons.js';
 
 const C = BRAND.color;
 const BLUE = C.dot;
@@ -281,7 +282,7 @@ export function createView(canvas, g, opts = {}) {
       if (!onScreen(sx, sy, 60)) continue;
       if (b.loose) {   // a loose item: a small orb, gone until it comes back elsewhere
         if (b.active && 22 * P.z < 3) { ctx.fillStyle = ITEM_COLOUR[b.kind]; ctx.beginPath(); dotPath(sx, sy, 2); ctx.fill(); }
-        else if (b.active) drawItem(ctx, sx, sy, Math.max(6, 22 * P.z), T, b.kind === 'mod' ? FLAGS[b.mod].icon : BONUS_KINDS[b.kind].icon, ITEM_COLOUR[b.kind]);
+        else if (b.active) drawItem(ctx, sx, sy, Math.max(6, 22 * P.z), T, b.kind === 'mod' ? b.mod : BONUS_ICON[b.kind], ITEM_COLOUR[b.kind]);
         continue;
       }
       const r = Math.max(8, 40 * P.z);
@@ -292,7 +293,7 @@ export function createView(canvas, g, opts = {}) {
         continue;
       }
       if (b.active) {
-        drawBonus(ctx, sx, sy, r, T, BONUS_KINDS[b.kind].icon, { team: b.team });   // a Black hole gem (looks.js)
+        drawBonus(ctx, sx, sy, r, T, BONUS_ICON[b.kind], { team: b.team });   // a Black hole gem (looks.js)
         if (b.team) {   // a team bonus: TEAM under it (its ring of mood dots is drawBonus's)
           ctx.font = `400 ${Math.max(9, r * 0.38)}px Bungee, Fredoka, system-ui`; ctx.fillStyle = C['mood-amber'];
           ctx.fillText('TEAM', sx, sy + r * 1.6);
@@ -577,11 +578,10 @@ export function createView(canvas, g, opts = {}) {
       if (docked) continue;   // at home: just the little constellation
       // its modifiers' icons when close enough to read: the flagship's, and a picked-up one
       if (P.z > 0.18) {
-        const mod = hasFlag(f, f.mod, g.T) && f.mod !== f.flag ? FLAGS[f.mod]?.icon ?? '' : '';
-        ctx.font = '600 11px Fredoka, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = alpha(C.ink, 0.85);
-        ctx.fillText((FLAGS[f.flag]?.icon ?? '') + (mod ? ' ' : ''), sx, sy + Math.max(18, 40 * sc));
-        if (mod) { ctx.fillStyle = C['mood-lilac']; ctx.fillText(mod, sx + 9, sy + Math.max(18, 40 * sc)); }
+        // as coloured dot icons (icons.js; Phex: no glyphs), the picked-up one beside it
+        const mod = hasFlag(f, f.mod, g.T) && f.mod !== f.flag && FLAGS[f.mod] ? f.mod : null, iy = sy + Math.max(18, 40 * sc);
+        if (FLAGS[f.flag]) drawIcon(ctx, f.flag, mod ? sx - 8 : sx, iy, 15, T);
+        if (mod) drawIcon(ctx, mod, sx + 8, iy, 15, T);
       }
       // jammed: its effect is off, a static of sky dots
       if (jammed) {

@@ -6,7 +6,8 @@
 <!--
   Gear and colours (docs/gear.md; src/chars/gear/) on the rigged characters page, with simulated touches:
   the rules of an outfit, the Outfit keys, a piece on the body following its moves, the colours on the
-  suit and never on the face, kept for next time, a link, and the characters that have none.
+  suit and never on the face, kept for next time, a link; pads that go along with the arms, things in the hand, what flies
+  beside a character, and Jade, who is drawn in dots.
   It needs the network: three.js comes from jsdelivr.
 -->
 <style>
@@ -20,7 +21,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { createChecks, tap, until, wait, frameErrors, keepStorage } from './test-touch.js';
-import { GEAR, SLOTS, SCHEMES, GLOWS, canDress, gearFor, cleanOutfit, toggleGear } from '../src/chars/gear/gear.js';
+import { GEAR, SLOTS, SLOT_TABS, SCHEMES, GLOWS, canDress, gearFor, slotsOf, cleanOutfit, toggleGear } from '../src/chars/gear/gear.js';
 import { PAINT } from '../src/chars/gear/paint.js';
 import { RIGGED, filesOf } from '../src/chars/cast/rigged.js';
 import { loadGlb } from '../src/chars/sample.js';
@@ -43,6 +44,12 @@ try {
   section('the rules of an outfit');
   check('every piece has a name, a slot, an icon from the list', Object.values(GEAR).every((G) => G.name && SLOTS.includes(G.slot) && SHAPES[G.icon]));
   check('a signature piece is for characters that exist', Object.values(GEAR).every((G) => (G.only ?? []).every((id) => RIGGED[id])));
+  check('every slot has a tab', SLOTS.every((x) => SLOT_TABS[x]?.length === 2 && SHAPES[SLOT_TABS[x][1]]));
+  const own = Object.entries(GEAR).filter(([, G]) => G.only), all = Object.keys(RIGGED);
+  check('22 pieces: twelve for all, and one of their own for each of the ten', Object.keys(GEAR).length === 22 && own.length === 10 && all.every((who) => own.filter(([, G]) => G.only.includes(who)).length === 1));
+  check('everyone can wear their own piece', all.every((who) => own.some(([id, G]) => G.only.includes(who) && gearFor(who).includes(id))));
+  check('Ivan\'s hands, shoulders and back are full', slotsOf('warrior').join() === 'head,beside' && !cleanOutfit('warrior', { gear: ['jet', 'blade', 'steel'] }).gear.length, slotsOf('warrior').join());
+  check('one piece in every slot, five together', cleanOutfit('delinda', { gear: ['mindcrown', 'steel', 'banner', 'blade', 'eye', 'visor', 'jet'] }).gear.join() === 'mindcrown,steel,banner,blade,eye');
   check('Loudmouth is Spike\'s alone', gearFor('punk-man').includes('amp') && !gearFor('mechanic').includes('amp') && !gearFor('polar-bear').includes('amp'));
   let o = cleanOutfit('punk-man', null);
   check('no outfit: nothing worn, the original colours', !o.gear.length && o.scheme === 'original' && o.glow === 'scheme');
@@ -52,7 +59,8 @@ try {
   check('the same piece again: off', toggleGear('punk-man', o, 'amp').gear.join() === 'visor');
   o = cleanOutfit('mechanic', { gear: ['amp', 'jet', 'jet', 'nothing', 'visor'], scheme: 'constructor', glow: 7 });
   check('nonsense from a link or the storage is dropped', o.gear.join() === 'jet,visor' && o.scheme === 'original' && o.glow === 'scheme', JSON.stringify(o));
-  check('a character with no colour map wears nothing', !canDress('captain') && !cleanOutfit('captain', { gear: ['visor'], scheme: 'ember' }).gear.length);
+  check('someone we do not know wears nothing', !canDress('nobody') && !cleanOutfit('nobody', { gear: ['visor'], scheme: 'ember' }).gear.length);
+  check('all ten can be dressed', all.every(canDress));
 
   section('the files');
   for (const who of Object.keys(PAINT)) {
@@ -63,7 +71,8 @@ try {
   }
   for (const [id, G] of Object.entries(GEAR)) if (G.model) {
     const box = new THREE.Box3().setFromObject(await loadGlb(`../src/chars/gear/models/${G.model}`)), z = box.getSize(new THREE.Vector3()), m = box.getCenter(new THREE.Vector3());
-    check(`${G.name}'s model is 1 wide, centred, thinner than wide`, Math.abs(z.x - 1) < 0.02 && m.length() < 0.02 && z.z < 1, `${z.toArray().map((x) => x.toFixed(2))} ${m.length().toFixed(3)}`);
+    const tall = G.slot === 'hand';
+    check(`${G.name}'s model is 1 ${tall ? 'tall' : 'wide'} and centred${G.slot === 'back' ? ', not far off the back' : ''}`, Math.abs((tall ? z.y : z.x) - 1) < 0.02 && m.length() < 0.02 && (G.slot !== 'back' || z.z < 1.2), `${z.toArray().map((x) => x.toFixed(2))} ${m.length().toFixed(3)}`);
   }
 
   section('Nova, dressed by touch');
@@ -72,16 +81,20 @@ try {
   check('an Outfit key, its keys still away, the moves there', shown('#dress') && !shown('#wear') && shown('#moves') && shown('#fights'));
   await tap($('#dress'));
   check('tap Outfit: its keys take the moves\' place', shown('#wear') && !shown('#moves') && !shown('#fights') && $('#dress').classList.contains('on'));
-  check('the pieces she can wear', [...d().querySelectorAll('#gear button')].map((b) => b.textContent).join('|') === 'Dot visor|Jetpack');
+  const slot = async (k) => { await tap($(`#slots [data-slot="${k}"]`)); }, pieces = () => [...d().querySelectorAll('#gear button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.gear).join();
+  check('a tab a slot, the head open', [...d().querySelectorAll('#slots button')].map((b) => b.textContent).join('|') === 'Head|Shoulders|Back|Hand|Beside|Colours' && $('#slots .on').dataset.slot === 'head' && pieces() === 'visor,crown', pieces());
   check('all schemes and glows', d().querySelectorAll('#schemes button').length === Object.keys(SCHEMES).length && d().querySelectorAll('#glows button').length === Object.keys(GLOWS).length);
   check('Original is lit', $('#schemes .on').dataset.scheme === 'original');
   await tap($('[data-gear="visor"]'));
   check('tap Dot visor: she wears it, its key is lit', await until(() => s().wearing.worn.visor, 5000) && $('[data-gear="visor"]').classList.contains('on'));
   await wait(100); { const v = at(s().wearing.worn.visor), h = at(bone('Head')); check('it sits at her eyes, in front of her head', v.z > h.z && Math.abs(v.x - h.x) < 0.3 && v.y > h.y && v.y - h.y < 1.2, `${v.toArray().map((x) => x.toFixed(2))} ${h.toArray().map((x) => x.toFixed(2))}`); }
+  check('its tab shows that something is worn there', $('#slots [data-slot="head"]').classList.contains('worn') && !$('#slots [data-slot="back"]').classList.contains('worn'));
+  await slot('back'); check('tap Back: the back\'s pieces take the row', pieces() === 'jet,kraken,banner', pieces());
   await tap($('[data-gear="jet"]'));
   check('tap Jetpack: she wears both', await until(() => s().wearing.worn.jet, 30000) && !!s().wearing.worn.visor, s().gearError);
   await wait(100); { const j = at(s().wearing.worn.jet), b = at(bone('Spine02')); check('it is on her back', j.z < b.z - 0.4 && Math.abs(j.x - b.x) < 0.3, (b.z - j.z).toFixed(2)); }
   const blue0 = await share(blue), red0 = await share(red);
+  await slot('colours'); check('tap Colours: the schemes and glows take the pieces\' place', shown('#schemes') && shown('#glows') && !shown('#gear'));
   await tap($('[data-scheme="ember"]'));
   check('tap Ember: lit, and kept', $('#schemes .on').dataset.scheme === 'ember' && JSON.parse(localStorage.getItem('pointella-outfits')).mechanic.scheme === 'ember');
   let blue1 = 1, red1 = 0; await until(() => s().wearing.outfit.scheme === 'ember', 8000); await wait(400); blue1 = await share(blue); red1 = await share(red);
@@ -103,20 +116,47 @@ try {
   section('kept, linked, taken off');
   await tap($('#cast [data-who="punk-man"]')); await until(() => s().who === 'punk-man' && !s().loading, 90000);
   check('Spike comes in his own colours, wearing nothing', !Object.keys(s().wearing.worn).length && s().outfit.scheme === 'original');
-  await tap($('#dress')); check('he can wear Loudmouth', [...d().querySelectorAll('#gear button')].map((b) => b.dataset.gear).join() === 'visor,jet,amp');
+  await tap($('#dress')); await slot('back'); check('he can wear Loudmouth', pieces() === 'jet,kraken,banner,amp', pieces());
   await tap($('[data-gear="jet"]')); await tap($('[data-gear="amp"]')); // quickly, one after the other
   check('two taps in a row: the last one counts', await until(() => s().wearing.worn.amp && !s().wearing.worn.jet, 30000), Object.keys(s().wearing.worn).join());
   await tap($('[data-gear="amp"]')); check('tap it again: off', await until(() => !s().wearing.worn.amp, 5000));
   await tap($('#cast [data-who="mechanic"]')); await until(() => s().who === 'mechanic' && !s().loading, 90000);
   check('back to Nova: dressed as she was', s().outfit.scheme === 'ember' && s().outfit.glow === 'sky' && s().wearing.worn.jet && s().wearing.worn.visor);
   await tap($('#look')); await until(() => !s().textured && !s().loading, 90000);
-  check('in dots there is no outfit yet: its key goes, the moves come', !shown('#dress') && !shown('#wear') && shown('#moves'));
-  await open('who=polar-bear&gear=jet&scheme=frost&outfit=1', 'polar-bear');
-  check('a link dresses Bärchen and opens the keys', s().outfit.scheme === 'frost' && !!s().wearing.worn.jet && shown('#wear'), s().gearError);
-  await wait(200); { const j = new THREE.Box3().setFromObject(s().wearing.worn.jet), head = at(bone('Head')); check('it sits below his head, not behind it', j.max.y < head.y + 0.6, `${j.max.y.toFixed(2)} ${head.y.toFixed(2)}`); }
+  check('she is in dots: there is no outfit, its key goes, the moves come', !shown('#dress') && !shown('#wear') && shown('#moves'));
+  await open('who=polar-bear&gear=barrel,steel&scheme=frost&outfit=1', 'polar-bear');
+  check('a link dresses Bärchen and opens the keys', s().outfit.scheme === 'frost' && !!s().wearing.worn.barrel && shown('#wear'), s().gearError);
+  await wait(200); { const j = new THREE.Box3().setFromObject(s().wearing.worn.barrel), head = at(bone('Head')); check('the barrel sits below his head, not behind it', j.max.y < head.y + 0.6, `${j.max.y.toFixed(2)} ${head.y.toFixed(2)}`); }
+  const onBone = (n) => bone(n).children.filter((o) => !o.isBone).length;
+  check('one shoulder pad, on the side without the mechanical arm', onBone('L_Clavicle') === 1 && onBone('R_Clavicle') === 0);
   check('the link did not change what Nova wears', JSON.parse(localStorage.getItem('pointella-outfits')).mechanic.scheme === 'ember');
-  await tap($('#cast [data-who="captain"]')); await until(() => s().who === 'captain' && !s().loading, 90000);
-  check('Marek has no Outfit key yet, her moves show', !shown('#dress') && !shown('#wear') && shown('#moves'));
+
+  section('pads, a hand, a companion: Marek and Vesper');
+  await open('who=captain&gear=boards,lantern,bee&move=idle', 'captain'); await wait(200);
+  check('both boards are on, one a shoulder', onBone('L_Clavicle') === 1 && onBone('R_Clavicle') === 1, s().gearError);
+  { const L = at(s().wearing.worn.boards), j = at(bone('L_Upperarm')); check('on top of the shoulder', L.distanceTo(j) < 1 && L.y > j.y - 0.1, L.distanceTo(j).toFixed(2)); }
+  const fist = () => at(bone('R_Index3')).distanceTo(at(bone('R_Hand'))), closed = fist();
+  const bee = at(s().wearing.worn.bee), ear = at(bone('Head')); check('the drone flies beside her head, on no bone', bee.x > ear.x + 0.8 && Math.abs(bee.y - ear.y) < 1.5 && !s().wearing.worn.bee.parent.isBone, `${bee.x.toFixed(2)} ${ear.x.toFixed(2)}`);
+  check('... and bobs', await until(() => Math.abs(at(s().wearing.worn.bee).y - bee.y) > 0.05, 4000));
+  const upright = () => new THREE.Vector3(0, 1, 0).transformDirection(s().wearing.worn.lantern.matrixWorld).y;
+  await tap($('#fights [data-move="punch"]')); let low = 1, bent = 0; const arm0 = s().wearing.worn.boards.quaternion.clone();
+  await until(() => { low = Math.min(low, upright()); bent = Math.max(bent, arm0.angleTo(s().wearing.worn.boards.quaternion)); return bent > 0.3; }, 6000);
+  check('Punch: the boards go along with the arms', bent > 0.3, bent.toFixed(2)); check('... the lantern hangs upright all the time', low > 0.999, low.toFixed(4));
+  await tap($('#moves [data-move="idle"]')); await tap($('#dress')); await slot('hand'); await tap($('[data-gear="lantern"]')); await until(() => !s().wearing.worn.lantern, 5000); await wait(150);
+  check('her fingers were closed round it, and open again without it', fist() > closed + 0.05, `${closed.toFixed(2)} ${fist().toFixed(2)}`);
+
+  section('Jade, in dots');
+  await open('who=green-man&move=idle', 'green-man'); const bare = s().dots.count ?? 0;
+  check('he has an Outfit key, though he has no textured look', shown('#dress') && !s().textured);
+  await tap($('#dress')); await slot('back'); await tap($('[data-gear="cell"]'));
+  check('tap Failsafe cell: he wears it, as more dots', await until(() => s().wearing.worn.cell && s().count > bare + 300, 60000), `${bare} ${s().count}`);
+  const D = () => s().dots, some = (from, to) => { const c = [0, 0, 0]; for (let i = from; i < to; i++) for (let k = 0; k < 3; k++) c[k] += D().pos[i * 3 + k] / (to - from); return c; };
+  await wait(150); { const c = some(bare, s().count), b = at(bone('Spine02')); check('they are on his back', c[2] < b.z - 0.2 && Math.abs(c[0] - b.x) < 0.4 && Math.abs(c[1] - b.y) < 1.2, c.map((x) => x.toFixed(2)).join()); }
+  const start = some(bare, s().count)[1]; await tap($('#dress')); await tap($('#fights [data-move="fall"]'));
+  check('Fall: they go down with him', await until(() => some(bare, s().count)[1] < start - 2, 8000));
+  await tap($('#moves [data-move="idle"]')); await tap($('#dress')); const warm = () => { let r = 0, b = 0; for (let i = 0; i < bare; i++) { r += D().col[i * 3]; b += D().col[i * 3 + 2]; } return r / b; }, was = warm();
+  await slot('colours'); await tap($('[data-scheme="ember"]')); check('tap Ember: his dots turn warm', await until(() => warm() > was * 1.3, 8000), `${was.toFixed(2)} ${warm().toFixed(2)}`);
+  await slot('back'); await tap($('[data-gear="cell"]')); check('tap the cell again: only his own dots', await until(() => s().count === bare, 8000), `${s().count}`);
   const errors = frameErrors(frame); check('no errors in the page', !errors.length, errors.join(' | '));
 } catch (e) { check('the checks ran to the end', false, e.stack); }
 restore();

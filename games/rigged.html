@@ -19,6 +19,10 @@
 @media (orientation: landscape) and (max-height: 560px) { #fights { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* the outfit: in the moves' place while it is open, so the picture keeps its room */
 .wear { display: flex; flex-direction: column; gap: 8px; }
+#slots .pt-tab { position: relative; flex: 1 1 auto; } /* a long word gets the wider tab */
+#slots .worn::after { content: ''; position: absolute; top: 6px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--mood-amber); } /* something is worn there */
+#gear { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); } /* as many as fit with their words whole: the panel is narrow beside the picture too */
+.wear[hidden], #gear[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -39,9 +43,12 @@
     <div id="moves" class="pt-tabs" role="tablist" aria-label="Move"></div>
     <div id="fights" class="vw-keys" role="group" aria-label="Shared moves"></div>
     <div id="wear" class="wear" role="group" aria-label="Outfit" hidden>
+      <div id="slots" class="pt-tabs stack" role="tablist" aria-label="Where it goes"></div>
       <div id="gear" class="vw-keys" role="group" aria-label="Gear"></div>
-      <div id="schemes" class="vw-dots stack" style="--n: 6" role="group" aria-label="Colours"></div>
-      <div id="glows" class="vw-dots stack" style="--n: 7" role="group" aria-label="Glow"></div>
+      <div id="colours" class="wear">
+        <div id="schemes" class="vw-dots stack" style="--n: 6" role="group" aria-label="Colours"></div>
+        <div id="glows" class="vw-dots stack" style="--n: 7" role="group" aria-label="Glow"></div>
+      </div>
     </div>
     <div id="keys" class="vw-keys">
       <button id="dress" class="pt-key" data-ic="outfit" aria-pressed="false" hidden><span>Outfit</span></button>
@@ -72,7 +79,7 @@ import { buildTextured } from '../src/chars/cast/build-textured.js';
 import { createTalker, talkTurns, moodOf, TALK_LINES } from '../src/chars/talk.js';
 import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
 import { createOutfit } from '../src/chars/gear/wear.js';
-import { GEAR, SCHEMES, GLOWS, gearFor, cleanOutfit, toggleGear } from '../src/chars/gear/gear.js';
+import { GEAR, SCHEMES, GLOWS, SLOT_TABS, gearFor, slotsOf, cleanOutfit, toggleGear } from '../src/chars/gear/gear.js';
 import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
 
 const NAMES = { idle: ['Idle', 'idle'], look: ['Look around', 'look'], swing: ['Swing', 'swing'], walk: ['Walk', 'walk'], punch: ['Punch', 'punch'], kick: ['Kick', 'kick'], block: ['Block', 'block'], hit: ['Get hit', 'gethit'], fall: ['Fall', 'fall'] }; // a move's word and icon
@@ -148,7 +155,7 @@ async function show(who) {
   }
   await step(1, 'Ready');
   if (mine !== asked) { c.dispose?.(); return; }
-  if (c.model) { // before anything moves it: the outfit is measured on the body at rest
+  if (c.model || !c.R.texture) { // before anything moves it: the outfit is measured on the body at rest
     c.outfit = createOutfit(c, who);
     if (c.outfit) await c.outfit.set(outfitOf(who)).catch((e) => { state.gearError = String(e?.message ?? e); });
     if (mine !== asked) { c.outfit?.dispose(); c.dispose?.(); return; }
@@ -191,11 +198,13 @@ function wearIt(next) {
   const c = cur, who = state.who; if (!c?.outfit) return;
   const o = cleanOutfit(who, next); state.outfit = o; state.gearError = null; litOutfit();
   try { localStorage.setItem(KEEP, JSON.stringify({ ...kept(), [who]: o })); } catch { /* private window: it just is not kept */ }
-  c.outfit.set(o).catch((e) => { if (cur !== c) return; state.gearError = String(e?.message ?? e); state.outfit = c.outfit.outfit; litOutfit(); });
+  c.outfit.set(o).then(() => { if (cur === c && c.dots) { state.dots = c.dots; state.count = c.dots.count; } }).catch((e) => { if (cur !== c) return; state.gearError = String(e?.message ?? e); state.outfit = c.outfit.outfit; litOutfit(); });
 }
 function litOutfit() {
   const o = state.outfit; if (!o) return;
-  for (const b of $('gear').children) lit(b, o.gear.includes(b.dataset.gear));
+  for (const b of $('gear').children) { lit(b, o.gear.includes(b.dataset.gear)); b.hidden = GEAR[b.dataset.gear].slot !== state.slot; }
+  const dyes = state.slot === 'colours'; $('gear').hidden = dyes; $('colours').hidden = !dyes;
+  for (const b of $('slots').children) { lit(b, b.dataset.slot === state.slot); b.classList.toggle('worn', o.gear.some((id) => GEAR[id].slot === b.dataset.slot) || (b.dataset.slot === 'colours' && (o.scheme !== 'original' || o.glow !== 'scheme'))); }
   for (const b of $('schemes').children) lit(b, o.scheme === b.dataset.scheme);
   for (const b of $('glows').children) lit(b, o.glow === b.dataset.glow);
 }
@@ -205,7 +214,13 @@ for (const [id, G] of Object.entries(GLOWS)) $('glows').append(dotKey(G.dot ? G.
 function showOutfit() { // after a character came, or Outfit was tapped
   const can = !!cur?.outfit, open = can && state.dressing; state.outfit = can ? cur.outfit.outfit : null; state.wearing = can ? cur.outfit : null;
   $('dress').hidden = !can; lit($('dress'), open); $('wear').hidden = !open; $('moves').hidden = $('fights').hidden = open;
-  if (can && $('gear').dataset.who !== state.who) { $('gear').dataset.who = state.who; $('gear').replaceChildren(...gearFor(state.who).map((id) => viewKey(GEAR[id].name, GEAR[id].icon, { data: { gear: id }, onclick: () => wearIt(toggleGear(state.who, state.outfit, id)) }))); }
+  if (can && $('gear').dataset.who !== state.who) { // one slot's pieces at a time, a tab a slot, and one for the colours
+    const slots = [...slotsOf(state.who), 'colours'], worn = state.outfit.gear[0]; $('gear').dataset.who = state.who;
+    state.slot = slots.includes(state.slot) ? state.slot : worn ? GEAR[worn].slot : slots[0];
+    $('slots').replaceChildren(...slots.map((s) => viewKey(...(SLOT_TABS[s] ?? ['Colours', 'paint']), { tab: true, data: { slot: s }, onclick: () => { state.slot = s; litOutfit(); } })));
+    $('gear').replaceChildren(...gearFor(state.who).map((id) => viewKey(GEAR[id].name, GEAR[id].icon, { data: { gear: id }, onclick: () => wearIt(toggleGear(state.who, state.outfit, id)) })));
+    dressKeys($('wear'));
+  }
   litOutfit();
 }
 $('dress').onclick = () => { state.dressing = !state.dressing; showOutfit(); };
@@ -238,7 +253,7 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
   requestAnimationFrame(frame);
   if (state.tour && cur && !state.loading && performance.now() - state.shownAt > state.hold * 1000) nextInTour();
   if (!cur) return;
-  const t = (performance.now() - t0) / 1000, d = cur.dots;
+  const t = (performance.now() - t0) / 1000, d = cur.dots; // the outfit of a character in dots changes them
   const now = performance.now(), dt = Math.min(0.1, (now - (state.lastT ?? now)) / 1000); state.lastT = now;
   let params = null;
   if (cur.face) { // the mouth: the line's voice (its loudness) or, without one, the letters as they type
@@ -255,6 +270,7 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
   const shared = state.move in SHOWS, turns = shared ? {} : MOVES[state.move](t);
   if (params) talkTurns(turns, t, params, !!state.line);
   if (shared) { const S = showPose(state.move, t); cur.actor.apply(S.pose, { turns, fist: S.fist }); } else { cur.actor.home(); poseBones(cur.rest, turns); }
+  if (cur.outfit) { if (cur.outfit.grips) cur.actor.grip('R'); cur.outfit.tick(t); }
   if (cur.model) { // textured: the skinned model moves on the GPU, the highlights on the CPU
     cur.update(); if (params) cur.face.set(params);
     cur.view.update(canvas.width, canvas.height);

@@ -23,6 +23,7 @@ import { KIND_COLOUR } from './build-view.js';
 import { structModel, drawStruct } from './struct-art.js';
 import { dotIcons, ti, res } from './icons.js';
 import { planOf } from './system-plan.js';
+import { glDots } from './gl-dots.js';
 
 const C = BRAND.color, TAU = Math.PI * 2;
 const rgb = (h) => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
@@ -55,7 +56,7 @@ export function statsOf(s, g = null) {
   return out;
 }
 
-export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok: false }), isHome = () => false, sysName = () => '', ask = () => {}, online = () => false, galaxy = () => null, here = () => null, onJump = () => {}, onWatch = () => {}, onClose = () => api.close(), doc = document }) {
+export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok: false }), isHome = () => false, sysName = () => '', ask = () => {}, online = () => false, galaxy = () => null, here = () => null, onJump = () => {}, onWatch = () => {}, onClose = () => api.close(), gl = () => true, doc = document }) {
   const el = doc.createElement('div'); el.id = 'built'; el.hidden = true;
   el.innerHTML = `<div class="bv-in">
   <div class="bv-head">
@@ -79,7 +80,7 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
     <p class="bv-swait" hidden><i class="ti big" data-ic="wait"></i></p>
   </div>
   <div class="bv-one" hidden>
-    <div class="bv-body"><canvas class="bv-art" title="Drag to turn it"></canvas><div class="bv-side pt-panel" hidden></div></div>
+    <div class="bv-body"><div class="bv-artbox"><canvas class="bv-artgl"></canvas><canvas class="bv-art" title="Drag to turn it"></canvas></div><div class="bv-side pt-panel" hidden></div></div>
     <div class="bv-stats"></div>
     <div class="bv-keys"><button class="pt-key main bv-look" data-ic="map" title="Show on map: the camera on it" aria-label="Show on map"></button><button class="pt-key bv-act" data-act="repair" data-ic="repair" title="Repair: it mends in 20 s, you pay by the damage" aria-label="Repair"><span></span></button><button class="pt-key bv-act" data-act="defend" data-ic="defend" title="Defend: your fleets at home fly to it" aria-label="Defend"><span></span></button><button class="pt-key bv-act" data-act="upgrade" data-ic="upgrade" title="Upgrade: the next level, a convoy brings it" aria-label="Upgrade"><span></span></button><button class="pt-key danger bv-act" data-act="takeDown" data-ic="takedown" title="Take down: half its cost back. Tap twice" aria-label="Take down"><span></span></button><button class="pt-key main bv-watch" data-ic="watch" title="Watch it live, without moving" aria-label="Watch" hidden></button><button class="pt-key bv-jump" data-ic="jump" title="Jump there" aria-label="Jump there" hidden></button></div>
   </div>
@@ -255,15 +256,22 @@ export function createBuiltView({ before, game, me, onLook, onAct = () => ({ ok:
     return `<p>${ti('upgrade')}<b>Upgrade</b> to level ${lv + 1}: ${Object.entries(upCost(s.kind, lv)).map(([k, v]) => res(k, v, true)).join(' ')}, a convoy brings it, it keeps working meanwhile.</p><ul>${more.map((m) => `<li>${m}</li>`).join('')}</ul>`;
   }
   function step(d) { const shown = mineOf(); if (shown.length < 2) return; const i = shown.findIndex((q) => q.id === one); show(shown[(i + d + shown.length) % shown.length].id); }
+  let gdArt, artCtx = null;
   function art(t) {
     const c = $('.bv-art'), w = c.clientWidth, h = c.clientHeight; if (!w || !h) return;
     const d = Math.min(2, doc.defaultView.devicePixelRatio || 1);
     if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
-    const x = c.getContext('2d'), s = byId(one); if (!s) return;
+    const s = byId(one); if (!s) return;
+    // its dots on the GPU (gl-dots.js), on a canvas under this one; gl() false (?gl=0) or no WebGL2: on 2D as before
+    if (gdArt === undefined) gdArt = gl() ? glDots($('.bv-artgl')) : null;
+    const on = !!gdArt && !gdArt.lost, x = on ? (artCtx ??= gdArt.wrap(c.getContext('2d'))) : c.getContext('2d');
     x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h);
+    if (on) gdArt.begin(w, h, d, '#050812');   // the page's night
     if (dragX == null) yaw += 0.006;
     const K = STRUCT[s.kind];
     drawStruct(x, structModel(s.kind), w, h, t, { yaw, zoom: 1.05, team: teamRgb(), fix: K.ruin ? (s.built ? 1 : 0.25) : null });
+    if (on) gdArt.end();
+    api.artGl = on;
   }
 
   // ---------- the sheet of your team's systems (online, step 3) ----------

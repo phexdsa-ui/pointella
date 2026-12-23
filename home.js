@@ -169,6 +169,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-23', text: 'All ten characters can dress up now: 19 new pieces, from Kraken arms to a light blade, and one piece of their own for each.', page: 'games/rigged.html?who=femme-fatale&gear=lastword,kraken&scheme=royal&outfit=1' },
   { date: '2026-12-22', text: 'Face tool: put a character\'s eyes, lips and chin right by dragging, and set how strong each mood is. Nova and Bärchen are tuned with it.', page: 'games/face.html' },
   // ---- newest first: add new entries here ----
   { date: '2026-12-23', title: 'Ten more buildings in 3D', pic: 'thumbs/builds-2.jpg', text: 'Ten more buildings as 3D models, from the solar array to the ancient gate. On Last Man Standing\'s Chill map they stand in 3D now, in their team\'s light.', page: 'games/builds.html?build=gateway' },

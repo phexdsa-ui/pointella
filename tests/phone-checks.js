@@ -11,6 +11,7 @@
 //          so a check never outlives its gap
 export const CHECKS = [
   { id: 'voices', group: 'Models', title: 'The voices', page: 'games/rigged.html?tour=1', steps: ['Tap once, so sound may start.', 'Listen to a few characters.', 'Tap a name: that one says a line.'], ask: 'Do the voices start, and are they clear and loud enough?', gap: 'Voices' },
+  { id: 'gear', group: 'Models', title: 'Gear and colours', page: 'games/rigged.html?who=delinda&gear=mindcrown,banner,blade&scheme=rose&outfit=1', steps: ['Tap through the five tabs and put something on.', 'Tap Outfit to close it, then Walk and Punch.', 'Try Jade, too.'], ask: 'Does it all sit right, and is it smooth?', gap: 'Gear and colours' },
   { id: 'ships', group: 'Models', title: 'Ships', page: 'games/ships.html', steps: ['Tap Battle and watch for ten seconds.', 'Try the Flags tab.'], ask: 'Is the battle smooth?', gap: 'Ships page' },
   { id: 'builds', group: 'Models', title: 'Buildings', page: 'games/builds.html?tour=1', steps: ['Watch all five.', 'Drag to turn one.'], ask: 'Do they look right and turn smoothly?', gap: 'Buildings' },
   { id: 'scene', group: 'Scenes', title: 'Story scene', page: 'games/scene.html', steps: ['Turn the phone on its side.', 'Tap through a few lines.', 'Tap Core boss.'], ask: 'Is it smooth enough to watch?', gap: 'Story scene draft' },

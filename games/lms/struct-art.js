@@ -216,6 +216,8 @@ export function finishModel(b) {
 }
 // view: { yaw, pitch, zoom, dy, fix (0..1 repaired), step (draw every n-th point), dot (dot size), team ([r, g, b]) }
 export function drawStruct(g, m, w, h, t, v = {}) {
+  // on GPU dots (gl-dots.js: the 🏗 page's model, Phex: "do 2 & 3"): every dot straight to the GPU, added like the sprites
+  if (g.glGlow && g.glOn()) { eachDot(m, w, h, t, v, (sx, sy, r, ci, a) => g.glGlow(sx, sy, r, ci === CI.team && v.team ? v.team : PAL[NAMES[ci]], a)); return; }
   g.save(); g.globalCompositeOperation = 'lighter';
   eachDot(m, w, h, t, v, (sx, sy, r, ci, a) => { g.globalAlpha = a; g.drawImage(sprite(ci, v.team), sx - r, sy - r, r * 2, r * 2); });
   g.restore();
