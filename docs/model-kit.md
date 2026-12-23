@@ -10,6 +10,9 @@ direction was found and typed by hand.
 | `tools/model-kit/character.mjs` | a character model for yourself, in one go: picture or words in, 3D model out (below) |
 | `tools/model-kit/finish.mjs` | the raw model stands up, nose to +z, only its colour, compressed, and the light copy for the highlights: about 3 s |
 | `tools/model-kit/look.mjs` | one picture with every side of it, the back with a grid |
+| `tools/model-kit/match.mjs` | brings a full model's colour to its light copy's and takes some of the metal's darkness away; `amber` for a core that came red |
+| `tools/model-kit/tip.mjs` | paints everything ahead of a point as polished silver, for a steel spike that came black |
+| `tools/model-kit/roll.mjs` | rolls a finished model about its long axis, for one whose mirror plane `finish.mjs` took wrong; prints which way it spreads |
 | `tools/model-kit/relic.mjs` | finishes the Relic fleet's raw models: bronze over gunmetal, and lamps built as shapes of their own, for lights the generator tears or loses ([ships.md](ships.md)) |
 | `tools/model-kit/spheres.mjs` | builds the Orb fleet's nine ships by code, no picture and no Sogni: for shapes made of balls, rings and rods ([ships.md](ships.md)) |
 | `tools/model-kit/skin.mjs` | the Reef fleet's skin, used by `finish.mjs --skin`; test: `tests/test-model-kit.html` |
