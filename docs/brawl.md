@@ -107,7 +107,6 @@ teleporting them in", "colors".
 - **Colors**: each fleet has its own light (`OWN`); a team color can be picked instead. It is on the ships' lights, shots, beam and rings, and on your
   fighter's highlights, name and health. The rival is amber, or blue when you are amber.
 - Choices made while building, for Phex to confirm: which ship comes with which move, each fleet's light, the rival's color.
-- **In the end** (Phex): "seperate mode page and put it in the game in the aerie". Not built yet.
 
 ## Gear
 
@@ -117,7 +116,17 @@ ships and one for each fighter. Looks only, as there: no piece changes a rule.
 - What a character wears is the same here and on the Characters page (`pointella-outfits`); `?gear=0` starts without.
 - In the moves (`gear-fx.js`): the jetpack burns while its wearer rises, the light blade leaves its light in the air on a blow with that hand.
 - An outfit's own glow is on the highlights; without one they have the ships' color.
-- Choices made while building, for Phex to confirm: everything is open to wear here; in the Aerie it is to be your commander with what they own.
+- Choices made while building, for Phex to confirm: everything is open to wear here; in the Aerie only what your commander owns.
+
+## In the Aerie
+
+Phex: "in the end seperate mode page and put it in the game in the aerie".
+
+- The Aerie's board in Last Man Standing has a Brawl row. It opens this page full screen over the game (`games/lms/brawl-door.js`,
+  `?in=lms&me=<who>&wear=<outfit>`), starting with the menu; its ✕ goes back to the board. The galaxy goes on, but nothing of it is drawn meanwhile.
+- You are your commander, wearing the pieces they own. The rival wears none, and Looks has only the ships: gear is earned in the game.
+- The app downloads fighters and ships the first time they are needed, like the Hangar does.
+- Choices made while building, for Phex to confirm: any fighter can be picked, a win gives nothing yet.
 
 ## Animation
 
@@ -140,6 +149,6 @@ ships and one for each fighter. Looks only, as there: no piece changes a rule.
   code 5.4 ms, slowest 8 ms, so there is room for ships and effects and no lighter fighters are needed. At the bottom: the last move, how fast the gesture was read and when it lands.
 - `?a=<id>&b=<id>` who, `?rival=train|easy|normal|hard`: any of them starts at once, without the menu. `?seed=` the rival's chance, `?glow=0` without the highlight dots, `?px=1` fewer pixels, `?slow=1`, `?voice=0`.
 - The camera stands side-on to the two and stays on its side when they change places.
-- It is on the site only: the models are not in the Pointella app.
+- It is on the site and in Last Man Standing's app (from the Aerie), not in the Pointella app: the models are not in there.
 - Choices made while building, for Phex to confirm: the name Brawl, all numbers, which move sits on which swipe (the launcher moved from up to down, then up).
 - Tests: `tests/test-brawl.html` (controls, hypers, looks), `tests/test-brawl-fight.html` (blocking, the rival, rounds, the menu). How it feels and how fast it is, only a phone can say.

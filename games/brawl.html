@@ -32,14 +32,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 #call { position: fixed; z-index: 2; left: 0; right: 0; top: 36%; margin: 0; text-align: center; font: 400 clamp(38px, 13vmin, 84px)/1 var(--font-display); color: var(--ink); text-shadow: var(--glow-dot), 0 0 40px rgba(79, 143, 255, .8); pointer-events: none; }
 #menu, #result { position: fixed; z-index: 3; box-sizing: border-box; }
 #menu { inset: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); max-width: 1000px; margin: 0 auto; padding: 14px 16px; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 10px; }
-#menu h1 { margin: 0; font: 400 26px/1 var(--font-display); color: var(--ink); } #menu h3 { margin: 0 0 8px; font-size: 16px; }
+#head { display: flex; justify-content: space-between; align-items: center; } #leave { flex: none; } #menu h1 { margin: 0; font: 400 26px/1 var(--font-display); color: var(--ink); } #menu h3 { margin: 0 0 8px; font-size: 16px; }
 #sides { overflow: auto; display: grid; gap: 14px; align-content: start; }
 .cast { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; max-width: 460px; }
 .cast button { min-width: 0; padding: 0 0 6px; border: 1.5px solid var(--rim); border-radius: 14px; background: var(--night-900); color: var(--ink-muted); font: 500 12px/1 var(--font-text); overflow: hidden; cursor: pointer; }
 .cast img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; margin-bottom: 6px; pointer-events: none; } .cast button.on { border-color: rgb(var(--side)); color: var(--ink); box-shadow: 0 0 12px rgb(var(--side) / .5); }
 .mine { --side: 79 209 255; } .theirs { --side: 255 209 102; }
 #levels { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } #levels .pt-key { height: 42px; padding: 0 14px; }
-#foot { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 8px; } #foot .pt-key { height: 50px; padding: 0 16px; } #foot .pt-btn { height: 50px; text-align: center; justify-content: center; }
+#foot { display: flex; gap: 8px; } #go { flex: 1; min-width: 0; } #foot .pt-key { height: 50px; padding: 0 16px; } #foot .pt-btn { height: 50px; text-align: center; justify-content: center; }
 #result { left: 50%; bottom: max(24px, 10vh); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 16px 20px; text-align: center; } #result b { display: block; margin-bottom: 12px; font: 400 26px/1.1 var(--font-display); color: var(--ink); } #result div { display: flex; gap: 8px; justify-content: center; } #result .pt-key { height: 46px; padding: 0 16px; }
 @media (min-aspect-ratio: 5/4) { #sides { grid-template-columns: 1fr 1fr; } }
 @media (max-height: 480px) { #menu { padding: 10px 14px; gap: 8px; } .cast img { aspect-ratio: 4 / 3; object-position: 50% 30%; margin-bottom: 4px; } .cast button { padding-bottom: 4px; } #foot .pt-key, #foot .pt-btn { height: 44px; } #levels { margin-top: 8px; } }
@@ -89,7 +89,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
   <div id="gearPage" hidden><h3>Gear</h3><div id="gear" class="row"></div><h3>Suit</h3><div id="schemes" class="row"></div><h3>Glow</h3><div id="glows" class="row"></div></div>
 </div>
 <div id="menu" class="pt-panel" hidden>
-  <h1>Brawl</h1>
+  <div id="head"><h1>Brawl</h1><button id="leave" class="pt-key" data-ic="close" title="Back to the Aerie" aria-label="Back to the Aerie" hidden></button></div>
   <div id="sides">
     <section class="mine"><h3>You</h3><div class="cast" id="castA" role="radiogroup" aria-label="You"></div></section>
     <section class="theirs"><h3>Rival</h3><div class="cast" id="castB" role="radiogroup" aria-label="Rival"></div><div id="levels" role="radiogroup" aria-label="How strong"></div></section>
@@ -141,8 +141,8 @@ import { createGearFx } from './brawl/gear-fx.js';
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), canvas = $('gl'), stage = $('stage');
 const IDS = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff);
 const NAMES = { jab: 'Jab', cross: 'Cross', hook: 'Hook', kick: 'Kick', launcher: 'Launcher', sweep: 'Sweep', throw: 'Throw', special: 'Flying kick', duckJab: 'Low punch', airJab: 'Air punch', airHook: 'Air hook', airRise: 'Rising kick', dive: 'Dive kick', airKick: 'Air kick', hyper: 'Hyper', ultra: 'Ultra hyper' };
-const LAST = 'brawl.fight', was = (() => { try { return JSON.parse(localStorage.getItem(LAST)) ?? {}; } catch { return {}; } })(), or = (list, ...o) => o.find((x) => list.includes(x)), RIVALS = ['train', ...Object.keys(LEVELS)];
-const S = window.__brawl = { ids: [or(IDS, q.get('a'), was.a, 'punk-man'), or(IDS, q.get('b'), was.b, 'polar-bear')], level: or(RIVALS, q.get('rival'), was.level, 'normal'), match: null, foe: null, menu: false, bout: null, bodies: [], loading: true, error: null, frames: 0, slow: q.get('slow') === '1', glow: q.get('glow') !== '0', sound: q.get('voice') !== '0', hold: false, seen: [], happened: [], ms: 0, said: '' };
+const IN = q.get('in') === 'lms', LAST = 'brawl.fight', was = (() => { try { return JSON.parse(localStorage.getItem(LAST)) ?? {}; } catch { return {}; } })(), or = (list, ...o) => o.find((x) => list.includes(x)), RIVALS = ['train', ...Object.keys(LEVELS)];
+const S = window.__brawl = { ids: [or(IDS, q.get('a'), IN && q.get('me'), was.a, 'punk-man'), or(IDS, q.get('b'), was.b, 'polar-bear')], level: or(RIVALS, q.get('rival'), was.level, 'normal'), match: null, foe: null, menu: false, bout: null, bodies: [], loading: true, error: null, frames: 0, slow: q.get('slow') === '1', glow: q.get('glow') !== '0', sound: q.get('voice') !== '0', hold: false, seen: [], happened: [], ms: 0, said: '' };
 if (S.ids[0] === S.ids[1]) S.ids[1] = IDS.find((id) => id !== S.ids[0]);
 
 const three = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); three.outputColorSpace = THREE.SRGBColorSpace;
@@ -316,7 +316,9 @@ for (const id of FLEET_IDS) $('pick').append(viewKey(fleetName(id), FLEET_ICONS[
 for (const c of COLOURS) { const b = viewKey(c.name, null, { data: { colour: c.id }, onclick: () => S.pick(S.fleet, c.id) }), i = document.createElement('i'); i.style.color = c.color ?? '#fff'; b.prepend(i); $('colour').append(b); }
 // ---- the gear (docs/gear.md): what a character wears here and on the Characters page is the same ----
 const OUTFITS = 'pointella-outfits', kept = () => { try { return JSON.parse(localStorage.getItem(OUTFITS)) ?? {}; } catch { return {}; } };
-function outfitOf(who) { return cleanOutfit(who, q.get('gear') === '0' ? null : kept()[who]); }
+// in the Aerie (?in=lms, games/lms/brawl-door.js) you are your commander, in what they own; nobody is dressed there
+const worn = (() => { try { return JSON.parse(q.get('wear')); } catch { return null; } })();
+function outfitOf(who) { if (IN) return cleanOutfit(who, who === q.get('me') ? worn : null); return cleanOutfit(who, q.get('gear') === '0' ? null : kept()[who]); }
 let page = -1; // -1: the ships; 0, 1: that fighter's gear
 S.wear = async (i, next) => {
   const who = S.ids[i], O = S.bodies[i]?.id === who ? S.bodies[i].c.outfit : null, o = cleanOutfit(who, next); S.noGear = null;
@@ -333,7 +335,7 @@ function turnTo(i) {
   page = i; $('fleetPage').hidden = i >= 0; $('gearPage').hidden = i < 0; [...$('tabs').children].forEach((t, k) => lit(t, k - 1 === i));
   if (i >= 0) { const who = S.ids[i]; $('gear').replaceChildren(...gearFor(who).map((id) => viewKey(GEAR[id].name, GEAR[id].icon, { data: { gear: id }, onclick: () => S.wear(i, toggleGear(who, wanted(i), id)) }))); gearLit(); }
 }
-function tabs() { $('tabs').replaceChildren(viewKey('Ships', null, { tab: true, onclick: () => turnTo(-1) }), ...S.ids.map((id, i) => viewKey(RIGGED[id].title, null, { tab: true, onclick: () => turnTo(i) }))); turnTo(-1); }
+function tabs() { $('tabs').replaceChildren(viewKey('Ships', null, { tab: true, onclick: () => turnTo(-1) }), ...(IN ? [] : S.ids).map((id, i) => viewKey(RIGGED[id].title, null, { tab: true, onclick: () => turnTo(i) }))); turnTo(-1); }
 tabs();
 const board = (open) => { $('fleets').hidden = !open; $('ships').setAttribute('aria-expanded', String(open)); };
 $('ships').onclick = $('menuLooks').onclick = () => board($('fleets').hidden); addEventListener('pointerdown', (e) => { if (!$('fleets').hidden && !e.target.closest('#fleets, #ships, #menuLooks')) { board(false); e.stopPropagation(); e.preventDefault(); } }, true);
@@ -342,7 +344,8 @@ $('slow').onclick = () => { S.slow = !S.slow; show(); };
 $('glow').onclick = () => { S.glow = !S.glow; for (const B of S.bodies) B.c.highlights.visible = S.glow; show(); };
 $('sound').onclick = () => { S.sound = !S.sound; if (S.sound) thuds.unlock(); show(); };
 $('full').onclick = $('menuFull').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape').catch(() => {}); } } catch { /* not allowed here */ } show(); };
-document.addEventListener('fullscreenchange', show); if (!document.documentElement.requestFullscreen) $('full').hidden = $('menuFull').hidden = true;
+document.addEventListener('fullscreenchange', show); if (IN) { $('leave').hidden = false; $('leave').onclick = () => parent.postMessage({ brawl: 'leave' }, location.origin); }
+if (IN || !document.documentElement.requestFullscreen) $('full').hidden = $('menuFull').hidden = true;
 show();
 const px = Math.max(0.5, Math.min(2, +(q.get('px') || Math.min(devicePixelRatio || 1, 2))));
 const scale = () => { const s = canvas.height / 2 / Math.tan(cam.fov * Math.PI / 360); for (const B of S.bodies) { B.c.highlights.material.uniforms.uScale.value = s; B.c.outfit?.scale(s); } arena.scale(s); hyper.scale(s); gearFx.scale(s); };

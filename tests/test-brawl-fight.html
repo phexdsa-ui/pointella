@@ -20,6 +20,7 @@
 import { createChecks, tap, until, frameErrors } from './test-touch.js';
 import { createBout, MOVES, RULE } from '../games/brawl/rules.js';
 import { createFoe, LEVELS } from '../games/brawl/foe.js';
+import { brawlUrl } from '../games/lms/brawl-door.js';
 import { createMatch } from '../games/brawl/match.js';
 const t = createChecks(document.getElementById('out')), { check, section } = t;
 try {
@@ -77,6 +78,10 @@ try {
     await tap(el('back')); check('Menu goes back, the fight stands still', !el('menu').hidden && s().menu); await tap(who('castB', 'polar-bear')); await tap(el('levels').querySelector('[data-level="train"]')); await tap(el('go'));
     check('Practice with Bärchen: he is loaded, no clock', await until(() => !s().loading && s().bodies[1].id === 'polar-bear', 150000) && names() === 'Spike,Bärchen' && el('clock').hidden && !s().match, `${s().error} ${names()}`);
     check('no errors on the page', !frameErrors(frame)?.length, String(frameErrors(frame)));
+    // from the Aerie: your commander, in what they own (games/lms/brawl-door.js)
+    localStorage.setItem('pointella-outfits', '{"polar-bear":{"gear":["eye"]}}'); frame.src = `${brawlUrl({ who: 'mechanic', outfit: { gear: ['jet'], scheme: 'own', glow: 'scheme' } })}&voice=0&px=0.5&seed=5`;
+    check('from the Aerie: the menu with your commander picked', await until(() => s()?.menu && el('leave') && !el('leave').hidden, 60000) && s().ids[0] === 'mechanic' && who('castA', 'mechanic').classList.contains('on'), s()?.ids?.join());
+    await tap(el('go')); check('Nova wears only the owned jetpack, the rival nothing', await until(() => !s().loading, 150000) && !!s().bodies[0].c.outfit.worn.jet && !s().bodies[1].c.outfit.worn.eye, `${s().error} ${s().noGear}`);
   } finally { KEYS.forEach((k, i) => (kept[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, kept[i]))); }
 } catch (e) { check('the test ran to its end', false, e?.stack ?? e); }
 t.done();
