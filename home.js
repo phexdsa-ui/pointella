@@ -127,8 +127,8 @@ export const FEATURED = [
     file: 'games/race.html', card: 'thumbs/race.jpg', go: 'Play',
   },
   {
-    section: 'games', kind: 'page', title: 'Brawl (feel test)',
-    about: 'The start of a 3D fighting game: no buttons, only taps and swipes, wherever your thumb lands.',
+    section: 'games', kind: 'page', title: 'Brawl',
+    about: 'A 3D fighting game with no buttons: tap and swipe wherever your thumb lands, block, call your ships. Nine fighters, best of three.',
     file: 'games/brawl.html', card: 'thumbs/brawl.jpg',
   },
 
@@ -188,6 +188,7 @@ export const NEWS = [
   { date: '2026-12-23', title: 'Gate Racer', pic: 'thumbs/race.jpg', text: 'A race through gates and rifts, with a ship from any of the eleven fleets. Slide your thumb to steer; every gate in a row makes you faster.', page: 'games/race.html' },
   { date: '2026-12-23', text: 'Last Man Standing: a new start screen. Chill and its galaxy come first, you pick your faction and see its fleets, and every game has its own How to play.', page: 'games/lms.html' },
   { date: '2026-12-23', title: 'A new Heavy cruiser', pic: 'thumbs/fleets.jpg', text: 'The Terran cruiser has a new model: worn dark metal, deeper panels and turrets, and a full 4K version to zoom in on.', page: 'games/ships.html?ship=heavy-cruiser&full=1' },
+  { date: '2026-12-23', title: 'Brawl fights back', pic: 'thumbs/brawl.jpg', text: 'Pick your fighter and a rival in three strengths, best of three rounds. Rest a finger to block, stay at the end of a flying kick to call your ships.', page: 'games/brawl.html' },
   { date: '2026-12-23', title: 'Brawl, a first feel', pic: 'thumbs/brawl.jpg', text: 'A fighting game with taps and swipes begins: try your hits on Bärchen, who only stands there. Tap, swipe, rest and slide.', page: 'games/brawl.html' },
   { date: '2026-12-23', title: 'A new Ivan', pic: 'thumbs/cast.jpg', text: 'Ivan has a new model with free hands: he walks, fights and wears gear like the others, and his boots glow.', page: 'games/rigged.html?who=warrior' },
   { date: '2026-12-23', title: '90 new moves', pic: 'thumbs/fight.jpg', text: 'The characters can dance, salute, sneak, sit, kick and fall. Tap Moves on their page.', page: 'games/rigged.html?who=punk-man&move=moonwalk' },

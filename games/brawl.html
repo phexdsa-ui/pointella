@@ -21,17 +21,34 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 .man i { width: clamp(6px, 1.7vmin, 11px); height: clamp(6px, 1.7vmin, 11px); border-radius: 50%; background: var(--night-600); transition: background .2s, box-shadow .2s; }
 .man i.on { background: rgb(var(--side)); box-shadow: 0 0 8px rgb(var(--side) / .8); }
 /* the hyper bar: three charges, six dots each; a full charge turns gold, three glow */
-#charge { display: flex; gap: 5px; }
-#charge span { display: flex; gap: 2px; padding: 3px 5px; border-radius: 99px; border: 1px solid var(--rim); background: rgba(5, 7, 15, .6); transition: border-color .2s, box-shadow .2s; }
-#charge i { width: clamp(4px, 1.1vmin, 7px); height: clamp(4px, 1.1vmin, 7px); }
-#charge .full { border-color: var(--mood-amber); } #charge .full i { background: var(--mood-amber); box-shadow: 0 0 6px rgba(255, 209, 102, .8); }
-#charge.all .full { box-shadow: 0 0 12px rgba(255, 209, 102, .7); }
-.left { grid-area: 1 / 1; --side: 79 209 255; } .right { grid-area: 1 / 2;  --side: 255 209 102; align-items: flex-end; } .right p { flex-direction: row-reverse; }
-#keys { grid-area: 2 / 1 / 3 / 3; justify-self: center; display: flex; gap: 6px; }
+#keys { flex-wrap: nowrap; } .charge { display: flex; gap: 5px; }
+.charge span { display: flex; gap: 2px; padding: 3px 5px; border-radius: 99px; border: 1px solid var(--rim); background: rgba(5, 7, 15, .6); transition: border-color .2s, box-shadow .2s; }
+.charge i { width: clamp(4px, 1.1vmin, 7px); height: clamp(4px, 1.1vmin, 7px); }
+.charge .full { border-color: var(--mood-amber); } .charge .full i { background: var(--mood-amber); box-shadow: 0 0 6px rgba(255, 209, 102, .8); }
+.charge.all .full { box-shadow: 0 0 12px rgba(255, 209, 102, .7); }
+.right .charge { flex-direction: row-reverse; } .right .charge span { flex-direction: row-reverse; }
+.man .won { display: flex; gap: 5px; height: 10px; } .right .won { flex-direction: row-reverse; } .man .won i { width: 10px; height: 10px; box-sizing: border-box; background: none; border: 2px solid var(--night-600); } .man .won i.on { background: var(--mood-amber); border-color: var(--mood-amber); box-shadow: 0 0 8px rgba(255, 209, 102, .8); }
+#clock { grid-area: 1 / 2; justify-self: center; align-self: start; min-width: 2.2em; margin: 0; text-align: center; font: 400 clamp(20px, 6vmin, 30px)/1 var(--font-display); color: var(--ink); text-shadow: 0 0 6px #000, 0 1px 3px #000; } #clock.late { color: var(--mood-rose); }
+#call { position: fixed; z-index: 2; left: 0; right: 0; top: 36%; margin: 0; text-align: center; font: 400 clamp(38px, 13vmin, 84px)/1 var(--font-display); color: var(--ink); text-shadow: var(--glow-dot), 0 0 40px rgba(79, 143, 255, .8); pointer-events: none; }
+#menu, #result { position: fixed; z-index: 3; box-sizing: border-box; }
+#menu { inset: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); max-width: 1000px; margin: 0 auto; padding: 14px 16px; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 10px; }
+#menu h1 { margin: 0; font: 400 26px/1 var(--font-display); color: var(--ink); } #menu h3 { margin: 0 0 8px; font-size: 16px; }
+#sides { overflow: auto; display: grid; gap: 14px; align-content: start; }
+.cast { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; max-width: 460px; }
+.cast button { min-width: 0; padding: 0 0 6px; border: 1.5px solid var(--rim); border-radius: 14px; background: var(--night-900); color: var(--ink-muted); font: 500 12px/1 var(--font-text); overflow: hidden; cursor: pointer; }
+.cast img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; margin-bottom: 6px; pointer-events: none; } .cast button.on { border-color: rgb(var(--side)); color: var(--ink); box-shadow: 0 0 12px rgb(var(--side) / .5); }
+.mine { --side: 79 209 255; } .theirs { --side: 255 209 102; }
+#levels { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } #levels .pt-key { height: 42px; padding: 0 14px; }
+#foot { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 8px; } #foot .pt-key { height: 50px; padding: 0 16px; } #foot .pt-btn { height: 50px; text-align: center; justify-content: center; }
+#result { left: 50%; bottom: max(24px, 10vh); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 16px 20px; text-align: center; } #result b { display: block; margin-bottom: 12px; font: 400 26px/1.1 var(--font-display); color: var(--ink); } #result div { display: flex; gap: 8px; justify-content: center; } #result .pt-key { height: 46px; padding: 0 16px; }
+@media (min-aspect-ratio: 5/4) { #sides { grid-template-columns: 1fr 1fr; } }
+@media (max-height: 480px) { #menu { padding: 10px 14px; gap: 8px; } .cast img { aspect-ratio: 4 / 3; object-position: 50% 30%; margin-bottom: 4px; } .cast button { padding-bottom: 4px; } #foot .pt-key, #foot .pt-btn { height: 44px; } #levels { margin-top: 8px; } }
+.left { grid-area: 1 / 1; --side: 79 209 255; } .right { grid-area: 1 / 3;  --side: 255 209 102; align-items: flex-end; } .right p { flex-direction: row-reverse; }
+#keys { grid-area: 2 / 1 / 3 / 4; justify-self: center; display: flex; gap: 6px; }
 #keys .pt-key { width: 42px; height: 42px; padding: 0 0 2px; pointer-events: auto; }
 #keys .pt-key span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#meter { grid-area: 3 / 1 / 4 / 3; justify-self: start; }
-@media (min-aspect-ratio: 5/4) { #top { grid-template-columns: 1fr auto 1fr; } #keys { grid-area: 1 / 2; } .right { grid-area: 1 / 3; } #meter { grid-area: 2 / 1 / 3 / 4; } }
+#meter { grid-area: 3 / 1 / 4 / 4; justify-self: start; }
+@media (min-aspect-ratio: 5/4) { #top { grid-template-columns: 1fr auto 1fr; } #keys { grid-area: 1 / 2; } #clock { grid-area: 2 / 2; } #meter { grid-area: 2 / 1; } }
 #combo { position: fixed; z-index: 1; left: max(16px, env(safe-area-inset-left)); top: 34%; margin: 0; font: 400 clamp(30px, 10vmin, 60px)/1 var(--font-display); color: var(--mood-amber); text-shadow: 0 0 24px rgba(255, 209, 102, .6); pointer-events: none; }
 #combo small { display: block; font-size: .36em; margin-top: 6px; }
 #name { position: fixed; z-index: 1; left: 0; right: 0; bottom: max(18px, env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 16px; color: var(--ink); pointer-events: none; }
@@ -52,8 +69,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 <body>
 <div id="stage"><div id="sky"></div><canvas id="gl"></canvas><canvas id="trace"></canvas></div>
 <div id="top">
-  <div class="man left"><b></b><p></p><div id="charge" role="img"></div></div>
+  <div class="man left"><b></b><p></p><div id="charge" class="charge" role="img"></div><div class="won"></div></div>
+  <p id="clock" hidden></p>
   <div id="keys">
+    <button id="back" class="pt-key" data-ic="menu"><span>Menu</span></button>
     <button id="again" class="pt-key" data-ic="roll"><span>Again</span></button>
     <button id="slow" class="pt-key" data-ic="time" aria-pressed="false"><span>Slow</span></button>
     <button id="glow" class="pt-key" data-ic="glow"><span>Highlights</span></button>
@@ -61,7 +80,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
     <button id="sound" class="pt-key" data-ic="sound"><span>Sound</span></button>
     <button id="full" class="pt-key" data-ic="full"><span>Full screen</span></button>
   </div>
-  <div class="man right"><b></b><p></p></div>
+  <div class="man right"><b></b><p></p><div id="charge2" class="charge" role="img"></div><div class="won"></div></div>
   <div id="meter"></div>
 </div>
 <div id="fleets" class="pt-panel" role="dialog" aria-label="Looks" hidden>
@@ -69,6 +88,16 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
   <div id="fleetPage"><h3>Ships</h3><div id="pick" class="row"></div><h3>Color</h3><div id="colour" class="row"></div></div>
   <div id="gearPage" hidden><h3>Gear</h3><div id="gear" class="row"></div><h3>Suit</h3><div id="schemes" class="row"></div><h3>Glow</h3><div id="glows" class="row"></div></div>
 </div>
+<div id="menu" class="pt-panel" hidden>
+  <h1>Brawl</h1>
+  <div id="sides">
+    <section class="mine"><h3>You</h3><div class="cast" id="castA" role="radiogroup" aria-label="You"></div></section>
+    <section class="theirs"><h3>Rival</h3><div class="cast" id="castB" role="radiogroup" aria-label="Rival"></div><div id="levels" role="radiogroup" aria-label="How strong"></div></section>
+  </div>
+  <div id="foot"><button id="menuLooks" class="pt-key" data-ic="outfit"><span>Looks</span></button><button id="menuFull" class="pt-key" data-ic="full" aria-label="Full screen"></button><button id="go" class="pt-btn primary">Fight</button></div>
+</div>
+<div id="result" class="pt-panel" role="dialog" hidden><b></b><div><button id="rematch" class="pt-key" data-ic="roll"><span>Again</span></button><button id="next" class="pt-key" data-ic="attack"><span>Next rival</span></button><button id="toMenu" class="pt-key" data-ic="menu"><span>Menu</span></button></div></div>
+<p id="call" hidden></p>
 <p id="combo" hidden></p>
 <p id="name"></p>
 <ul id="how" hidden>
@@ -76,7 +105,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
   <li><b>Swipe</b> at the rival kick, down sweep, back throw</li>
   <li><b>Swipe up</b> jump; up there tap, or swipe any way</li>
   <li><b>Down, then up</b> launch, then jump after</li>
-  <li><b>Rest, then slide</b> walk, block, duck</li>
+  <li><b>Rest</b> block; then slide: walk, duck</li>
   <li><b>Rest, short nudge</b> up or down: sidestep</li>
   <li><b>Down, then at the rival</b> flying kick</li>
   <li><b>... and stay there</b> hyper; stay longer with a full bar: ultra</li>
@@ -84,8 +113,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 <div id="load"><div id="dots"></div><div id="msg">Loading…</div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-// The fighting game's feel test (docs/brawl.md): you against a rival who only stands there and is hit.
-// ?a=<id>&b=<id> who; ?voice=0 no sound; ?slow=1; ?glow=0 without the highlight dots; ?px=1 pixels a dot of the screen (at most 2)
+// The fighting game (docs/brawl.md): the menu, then a fight of up to three rounds against the computer, or practice.
+// ?a=<id>&b=<id> who, ?rival=train|easy|normal|hard: any of these starts at once, without the menu; ?voice=0 no sound; ?slow=1; ?glow=0 without the highlight dots; ?px=1 pixels a dot of the screen (at most 2)
 // tests read window.__brawl (bout, bodies, gestures, seen: the last gestures, loading, error, frames, ms, cam, wide, hold: the clock stands, run(s): so much further)
 import * as THREE from 'three';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
@@ -103,14 +132,17 @@ import { createBout, MOVES, CHARGE, RULE, TPS } from './brawl/rules.js';
 import { createHyper } from './brawl/hyper.js';
 import { FLEET_IDS, DEFAULT_FLEET, FLEET_ICONS, COLOURS, fleetName, lightOf } from './brawl/fleet.js';
 import { createBody } from './brawl/body.js';
+import { createFoe, LEVELS } from './brawl/foe.js';
+import { createMatch } from './brawl/match.js';
 import { createOutfit } from '../src/chars/gear/wear.js';
 import { GEAR, SCHEMES, GLOWS, cleanOutfit, toggleGear, gearFor } from '../src/chars/gear/gear.js';
 import { createGearFx } from './brawl/gear-fx.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), canvas = $('gl'), stage = $('stage');
-const IDS = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff), pick = (k, d) => (IDS.includes(q.get(k)) ? q.get(k) : d);
+const IDS = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff);
 const NAMES = { jab: 'Jab', cross: 'Cross', hook: 'Hook', kick: 'Kick', launcher: 'Launcher', sweep: 'Sweep', throw: 'Throw', special: 'Flying kick', duckJab: 'Low punch', airJab: 'Air punch', airHook: 'Air hook', airRise: 'Rising kick', dive: 'Dive kick', airKick: 'Air kick', hyper: 'Hyper', ultra: 'Ultra hyper' };
-const S = window.__brawl = { ids: [pick('a', 'punk-man'), pick('b', 'polar-bear')], bout: null, bodies: [], loading: true, error: null, frames: 0, slow: q.get('slow') === '1', glow: q.get('glow') !== '0', sound: q.get('voice') !== '0', hold: false, seen: [], happened: [], ms: 0, said: '' };
+const LAST = 'brawl.fight', was = (() => { try { return JSON.parse(localStorage.getItem(LAST)) ?? {}; } catch { return {}; } })(), or = (list, ...o) => o.find((x) => list.includes(x)), RIVALS = ['train', ...Object.keys(LEVELS)];
+const S = window.__brawl = { ids: [or(IDS, q.get('a'), was.a, 'punk-man'), or(IDS, q.get('b'), was.b, 'polar-bear')], level: or(RIVALS, q.get('rival'), was.level, 'normal'), match: null, foe: null, menu: false, bout: null, bodies: [], loading: true, error: null, frames: 0, slow: q.get('slow') === '1', glow: q.get('glow') !== '0', sound: q.get('voice') !== '0', hold: false, seen: [], happened: [], ms: 0, said: '' };
 if (S.ids[0] === S.ids[1]) S.ids[1] = IDS.find((id) => id !== S.ids[0]);
 
 const three = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); three.outputColorSpace = THREE.SRGBColorSpace;
@@ -123,22 +155,33 @@ const arena = createArena(scene), thuds = createThuds(); S.arena = arena; const 
 for (let i = 0; i < 12; i++) $('dots').append(document.createElement('i'));
 const step = async (at, text) => { [...$('dots').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * 12))); $('msg').textContent = text; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
 async function load() {
-  await loadMore();
+  S.loading = true; $('load').hidden = false; await loadMore();
   for (const [i, id] of S.ids.entries()) {
+    if (S.bodies[i]?.id === id) continue; if (S.bodies[i]) toss(S.bodies[i]);
     const c = await buildTextured(scene, id, { jaw: true, step: (at, text) => step((i + at) / 2, text) });
     c.place = new THREE.Group(); scene.add(c.place); c.outfit = createOutfit(c, id, { root: c.place }); await c.outfit?.set(outfitOf(id)).catch((e) => { S.noGear = e.message; }); // measured on the body at rest
     c.actor = createActor(c); let g = c.mesh; while (g.parent !== scene) g = g.parent; c.place.add(g);
     c.talker = createTalker({ seed: i + 1 }); c.highlights.visible = S.glow; c.pain = 0;
-    S.bodies.push(createBody(c, { size: SIZES[id] ?? 1 }));
+    S.bodies[i] = Object.assign(createBody(c, { size: SIZES[id] ?? 1 }), { id });
   }
   [...document.querySelectorAll('.man')].forEach((m, i) => { m.querySelector('b').textContent = RIGGED[S.ids[i]].title; m.querySelector('p').replaceChildren(...Array.from({ length: 12 }, () => document.createElement('i'))); });
-  { const B = S.bodies[1]; B.place(); const f = B.front('Spine02', 99, 0), at = B.spot('Spine02'); S.wide = Math.max(0, Math.min(0.9, Math.hypot(f[0] - at[0], f[2] - at[2]) - 1)); }
-  $('charge').replaceChildren(...Array.from({ length: CHARGE.full }, () => { const s = document.createElement('span'); s.append(...Array.from({ length: 6 }, () => document.createElement('i'))); return s; }));
-  scale(); again(); paint(); $('load').hidden = true; $('how').hidden = false; S.loading = false; counted = performance.now() + 1000;
-  fleetIn(); // the ships come after: the fight does not wait for them, a hyper works without
+  S.wide = S.bodies.map((B) => { B.place(); const f = B.front('Spine02', 99, 0), at = B.spot('Spine02'); return Math.max(0, Math.min(0.9, Math.hypot(f[0] - at[0], f[2] - at[2]) - 1)); });
+  for (const id of ['charge', 'charge2']) $(id).replaceChildren(...Array.from({ length: CHARGE.full }, () => { const s = document.createElement('span'); s.append(...Array.from({ length: 6 }, () => document.createElement('i'))); return s; }));
+  tabs(); scale(); again(); paint(); $('load').hidden = true; words(); S.loading = false; counted = performance.now() + 1000;
+  if (!hyper.ready || hyper.fleet !== S.fleet) fleetIn(); // the ships come after: the fight does not wait for them, a hyper works without
 }
+function toss(B) { const c = B.c; c.outfit?.dispose(); if (c.model) { c.model.material.map?.dispose(); c.model.material.dispose(); } c.dispose?.(); scene.remove(c.place); }
+// how to play: always in practice; before a fight only the first time, and the round waits for the first touch
+function words() { let read = null; try { read = localStorage.getItem('brawl.how'); } catch { /* private mode */ } const on = !S.match || !read; $('how').hidden = !on; $('how').classList.remove('gone'); S.waits = !!S.match && on; }
 let clock = 0, over = 0, prev = null, eye = null; // clock: the fight's seconds; over: what is left of a tick
-function again() { S.bout = createBout({ wide: S.wide }); S.bodies.forEach((b) => b.reset()); arena.reset(); hyper.reset(); gearFx.reset(); over = 0; prev = null; eye = null; tell(); $('combo').hidden = true; }
+// a whole new fight; practice has no rounds and no end
+function again() {
+  const train = S.level === 'train'; S.match = train ? null : createMatch(); $('name').hidden = false; S.fights = (S.fights ?? 0) + 1; $('result').hidden = true; for (const id of ['charge2', 'clock']) $(id).hidden = train; for (const id of ['slow', 'glow']) $(id).hidden = !train; if (!train && S.slow) { S.slow = false; show(); }
+  document.querySelectorAll('.man .won').forEach((w) => { w.hidden = train; w.replaceChildren(...Array.from({ length: 2 }, () => document.createElement('i'))); }); setUp();
+}
+function setUp(charge = null) { // a round
+  S.bout = createBout({ wide: S.wide[1], mine: S.wide[0], fight: S.level !== 'train' }); if (charge) S.bout.who.forEach((f, i) => { f.charge = charge[i]; });
+  S.foe = S.level === 'train' ? null : createFoe(S.level, { seed: +(q.get('seed') || 0) || (Math.random() * 1e9) | 0 }); rested = null; S.bodies.forEach((b) => b.reset()); arena.reset(); hyper.reset(); gearFx.reset(); over = 0; prev = null; eye = null; tell(); $('combo').hidden = true; bars(); }
 
 // ---- fingers ----
 const right = () => [Math.cos(eye?.[4] ?? 0), -Math.sin(eye?.[4] ?? 0)]; // the screen's right, in the world
@@ -146,12 +189,13 @@ const facing = () => { const b = S.bout, r = right(); return b ? Math.sign((b.ri
 const gestures = S.gestures = createGestures({ facing, emit(e) {
   if (!S.bout) return;
   if (e.type === 'side') { const a = S.bout.to() + Math.PI / 2, y = eye?.[4] ?? 0; e.view = Math.sign(-Math.sin(a) * Math.sin(y) - Math.cos(a) * Math.cos(y)) || 1; }
+  if (e.type === 'stick') rested = e; if (S.match && S.match.phase !== 'fight') return; // before "Fight" and after the end
   S.bout.input(e); S.seen.push(e); if (S.seen.length > 60) S.seen.shift(); if (/tap|swipe|turn|side/.test(e.type)) lastGesture = e;
 } });
-let lastGesture = null, trails = [];
+let lastGesture = null, trails = [], rested = null; // rested: what the resting finger says, for the moment the round begins
 const at = (e) => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, e.timeStamp / 1000]; };
 stage.addEventListener('pointerdown', (e) => {
-  if (S.loading || S.error) return; e.preventDefault(); if (S.sound) thuds.unlock(); $('how').classList.add('gone');
+  if (S.loading || S.error) return; e.preventDefault(); if (S.sound) thuds.unlock(); if (!$('how').hidden && !$('how').classList.contains('gone')) { $('how').classList.add('gone'); S.waits = false; try { localStorage.setItem('brawl.how', '1'); } catch { /* private mode */ } }
   try { stage.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) cannot be captured */ }
   const [x, y, t] = at(e); gestures.down(e.pointerId, x, y, t); trails.push({ id: e.pointerId, pts: [[x, y]], end: 0 });
 });
@@ -165,16 +209,17 @@ addEventListener('blur', () => { for (const id of [...gestures.fingers.keys()]) 
 const HURT = { jawOpen: 0.5, eyeClose: 0.9, browFurrow: 0.9, upperLipRaise: 0.7, mouthWide: 0.5, smile: -0.5, lipPress: 0 };
 const shot = () => S.bout.who.map((f) => ({ x: f.x, y: f.y, z: f.z, face: f.face }));
 function advance(dt) { // so many seconds of the fight
-  const b = S.bout; clock += dt; over += dt * TPS; prev ??= shot();
-  while (over >= 1) { over--; prev = shot(); for (const e of b.tick()) happen(e); }
+  const M = S.match; if (M && !S.waits) { const w = M.step(dt, S.bout.over); if (w === 'fight' && rested) S.bout.input(rested); if (w === 'next') setUp(S.bout.who.map((f) => f.charge)); if (w === 'done') result(); }
+  const b = S.bout; if (b.over && b.over.at < 34) dt *= 0.4; // the last blow in slow motion
+  clock += dt; over += dt * TPS; prev ??= shot();
+  while (over >= 1) { over--; if (M?.phase === 'intro') continue; prev = shot(); if (M?.phase === 'fight') S.foe.think(b, 1); for (const e of b.tick()) happen(e); }
   const still = b.freeze > 0, f = still ? 1 : over, [me, rival] = S.bodies;
-  b.me.guarding = b.stick.on && b.stick.f <= 0 && b.stick.u <= 0 && b.stick.soon <= 0;
   b.who.forEach((m, i) => {
     const p = prev[i], turn = Math.atan2(Math.sin(m.face - p.face), Math.cos(m.face - p.face)), jolt = still && i ? Math.sin(clock * 190) * 0.09 : 0;
     S.bodies[i].update(m, S.bodies[1 - i], dt, { x: p.x + (m.x - p.x) * f + jolt, y: p.y + (m.y - p.y) * f, z: p.z + (m.z - p.z) * f, face: p.face + turn * f, still });
   });
   for (const e of fresh) { // sparks where the blow really landed
-    const B = e.who ? rival : me, low = B.spot('Hip'); e.p ??= e.kind === 'land' ? [low[0], 0, low[2]] : /hyper|ultra/.test(e.move) ? B.spot('Spine02') : me.hit ?? B.spot('Spine02');
+    const B = e.who ? rival : me, low = B.spot('Hip'); e.p ??= e.kind === 'land' ? [low[0], 0, low[2]] : /hyper|ultra/.test(e.move) ? B.spot('Spine02') : (e.who ? me : rival).hit ?? B.spot('Spine02');
     arena.burst({ t: clock, kind: e.kind, p: e.p, power: e.power }); if (S.sound) thuds.play(e); if (e.kind === 'hit') { B.c.pain = 1; try { navigator.vibrate?.(e.power > 1 ? 18 : 8); } catch { /* not here */ } }
   }
   fresh = [];
@@ -192,29 +237,34 @@ function advance(dt) { // so many seconds of the fight
 let fresh = [];
 function happen(e) {
   S.happened.push(e); if (S.happened.length > 200) S.happened.shift();
-  if (e.kind === 'hit' || e.kind === 'land') fresh.push({ ...e });
-  if (e.kind === 'hit') hyper.pass(e.move, clock);
-  if (e.kind === 'start') { const g = lastGesture; tell(NAMES[e.move], g ? `read in ${Math.round((g.t - g.t0) * 1000)} ms, lands ${Math.round(MOVES[e.move].hit / TPS * 1000)} ms later` : ''); }
+  if (/^(hit|land|block)$/.test(e.kind)) fresh.push({ ...e }); if (e.kind === 'broke') fresh.push({ ...e, kind: 'block', power: 1 });
+  if (e.kind === 'hit' && e.who && e.counter) tell('Counter'); if (e.kind === 'block' && e.who) tell('Blocked'); if (e.kind === 'broke') tell('Broken');
+  if (e.kind === 'hit' && e.who) hyper.pass(e.move, clock);
+  if (e.kind === 'over' || (e.kind !== 'hit' && e.who)) return; // what the rival begins is seen, not told
+  if (e.kind === 'start') { const g = lastGesture; tell(NAMES[e.move], g && !S.match ? `read in ${Math.round((g.t - g.t0) * 1000)} ms, lands ${Math.round(MOVES[e.move].hit / TPS * 1000)} ms later` : ''); }
   if (e.kind === 'call') tell(e.level > 1 ? 'Ultra hyper' : 'Hyper'); if (e.kind === 'empty') tell('Hyper', 'needs a full charge: land some hits');
   if (e.kind === 'step') tell('Sidestep'); if (e.kind === 'jump') tell('Jump');
-  if (e.kind === 'hit' && e.n > 1) { $('combo').hidden = false; $('combo').replaceChildren(String(e.n), Object.assign(document.createElement('small'), { textContent: 'hits' })); comboGone = clock + 1.6; }
+  if (e.kind === 'hit' && e.who && e.n > 1) { $('combo').hidden = false; $('combo').replaceChildren(String(e.n), Object.assign(document.createElement('small'), { textContent: 'hits' })); comboGone = clock + 1.6; }
 }
 let comboGone = 0;
 function tell(word = '', more = '') { S.said = word; $('name').replaceChildren(word, ...(more ? [Object.assign(document.createElement('small'), { textContent: more })] : [])); }
 function bars() {
   if (!$('combo').hidden && clock > comboGone && !S.bout.combo) $('combo').hidden = true;
-  { const c = S.bout.me.charge, n = Math.floor(c * 6 + 1e-6), box = $('charge'); if (box.lit !== n) { box.lit = n; box.classList.toggle('all', c >= CHARGE.full); box.setAttribute('aria-label', `${Math.floor(c)} of ${CHARGE.full} charges`); [...box.children].forEach((s, i) => { s.classList.toggle('full', c >= i + 1 - 1e-6); [...s.children].forEach((d, k) => d.classList.toggle('on', i * 6 + k < n)); }); } }
+  for (const [i, id] of ['charge', 'charge2'].entries()) { const c = S.bout.who[i].charge, n = Math.floor(c * 6 + 1e-6), box = $(id); if (box.lit !== n) { box.lit = n; box.classList.toggle('all', c >= CHARGE.full); box.setAttribute('aria-label', `${Math.floor(c)} of ${CHARGE.full} charges`); [...box.children].forEach((s, i) => { s.classList.toggle('full', c >= i + 1 - 1e-6); [...s.children].forEach((d, k) => d.classList.toggle('on', i * 6 + k < n)); }); } }
   [...document.querySelectorAll('.man p')].forEach((p, i) => { const n = Math.ceil(S.bout.who[i].hp / RULE.full * 12 - 1e-6); if (p.lit !== n) { p.lit = n; [...p.children].forEach((d, k) => d.classList.toggle('on', k < n)); } });
+  const M = S.match, word = S.waits ? '' : M?.word ?? ''; if ($('call').textContent !== word) $('call').textContent = word; $('call').hidden = !word; if (!M) return;
+  const left = Math.ceil(S.bout.left / TPS); if ($('clock').textContent !== String(left)) { $('clock').textContent = left; $('clock').classList.toggle('late', left <= 10); }
+  document.querySelectorAll('.man .won').forEach((w, i) => [...w.children].forEach((d, k) => d.classList.toggle('on', k < M.wins[i])));
 }
 // side-on to the two of them, always from the nearer side: when they change places the picture does not turn round
 function look(dt) {
   const [a, b] = S.bodies.map((B) => B.spot('Hip')), line = Math.atan2(b[0] - a[0], b[2] - a[2]), asp = cam.aspect, wide = asp > 1.1, y0 = eye ? eye[4] : 0;
   let yaw = [line - Math.PI / 2, line + Math.PI / 2].map((y) => y0 + Math.atan2(Math.sin(y - y0), Math.cos(y - y0))).sort((p, r) => Math.abs(p - y0) - Math.abs(r - y0))[0];
-  if (/throwing/.test(S.bout.me.act)) yaw = y0; // the throw swings him round: the camera waits
+  const thrown = S.bout.who.some((f) => f.act === 'throwing'); if (thrown) yaw = y0; // the throw swings him round: the camera waits
   const r0 = [Math.cos(yaw), -Math.sin(yaw)], ends = S.bodies.flatMap((B) => ['Head', 'L_Foot', 'R_Foot', 'Hip'].map((k) => B.spot(k))), along = ends.map((p) => (p[0] - a[0]) * r0[0] + (p[2] - a[2]) * r0[1]), lo = Math.min(...along), hi = Math.max(...along), top = Math.max(9.5 + 23 * hyper.view, S.bout.hyper?.level === 1 ? 19 : 0, ...ends.map((p) => p[1] + 1.6));
   const w = hi - lo + (wide ? 6 : 6.6), h = top + (wide ? 3.6 : 4.6), mid = (lo + hi) / 2, fov = Math.tan(cam.fov * Math.PI / 360), dist = Math.max(h / 2 / fov, w / 2 / fov / asp);
   const goal = [a[0] + r0[0] * mid + (b[0] - a[0] - r0[0] * ((b[0] - a[0]) * r0[0] + (b[2] - a[2]) * r0[1])) / 2, top / 2 + (wide ? 0.9 : 0.3), a[2] + r0[1] * mid + (b[2] - a[2] - r0[1] * ((b[0] - a[0]) * r0[0] + (b[2] - a[2]) * r0[1])) / 2, dist, yaw];
-  const k = 1 - Math.exp(-dt * (/throwing/.test(S.bout.me.act) ? 9 : 6)), k2 = 1 - Math.exp(-dt * 3); eye = eye ? eye.map((x, i) => x + (goal[i] - x) * (i > 3 ? k2 : k)) : goal;
+  const k = 1 - Math.exp(-dt * (thrown ? 9 : 6)), k2 = 1 - Math.exp(-dt * 3); eye = eye ? eye.map((x, i) => x + (goal[i] - x) * (i > 3 ? k2 : k)) : goal;
   const [x, y, z, d, Y] = eye, s = arena.shake(clock), P = 0.11, r = [Math.cos(Y), -Math.sin(Y)];
   cam.position.set(x + Math.sin(Y) * Math.cos(P) * d + r[0] * s[0], y + Math.sin(P) * d + s[1], z + Math.cos(Y) * Math.cos(P) * d + r[1] * s[0]); cam.lookAt(x + r[0] * s[0], y + s[1], z + r[1] * s[0]);
   lamps.position.set(x, 0, z); lamps.rotation.y = Y;
@@ -235,16 +285,16 @@ function trace() {
 let counted = Infinity, last = 0;
 const fps = S.fps = createFps({ into: $('meter') });
 function tick(now) {
-  requestAnimationFrame(tick); const gap = now - last; last = now; if (S.loading || S.error) return;
+  requestAnimationFrame(tick); const gap = now - last; last = now; if (S.loading || S.error || !S.bout) return;
   const t0 = performance.now(); gestures.tick(t0 / 1000);
-  if (!S.hold) { advance(Math.min(0.05, gap / 1000) * (S.slow ? 0.3 : 1)); three.render(scene, cam); S.frames++; }
+  if (!S.hold && !S.menu) { advance(Math.min(0.05, gap / 1000) * (S.slow ? 0.3 : 1)); three.render(scene, cam); S.frames++; }
   trace(); if (now > counted) { fps.add('code', performance.now() - t0); fps.frame(now); }
 }
 S.run = (secs) => { for (let i = 0; i < Math.round(secs * TPS); i++) advance(1 / TPS); three.render(scene, cam); };
 
 dressKeys(document);
 const show = () => { lit($('slow'), S.slow); lit($('glow'), S.glow); lit($('sound'), S.sound); lit($('full'), !!document.fullscreenElement); };
-$('again').onclick = again;
+$('again').onclick = again; $('rematch').onclick = again;
 // ---- the ships: which fleet, in which colour (kept on this phone) ----
 const KEEP = 'brawl.ships', had = (() => { try { return JSON.parse(localStorage.getItem(KEEP)) ?? {}; } catch { return {}; } })();
 const one = (list, ...ids) => ids.find((id) => list.includes(id));
@@ -252,8 +302,9 @@ S.fleet = one(FLEET_IDS, q.get('fleet'), had.fleet, DEFAULT_FLEET); S.colour = o
 function fleetIn() { S.noShips = null; return hyper.load(three, cam, S.fleet, S.colour).catch((e) => { S.noShips = e.message; }); }
 // the colour is on the ships, their shots, the fighter's highlights (but where an outfit brings its own glow), name and health
 function paint() {
-  const hex = lightOf(S.fleet, S.colour), c = new THREE.Color(hex); if (hyper.id) hyper.paint(S.colour);
+  const hex = lightOf(S.fleet, S.colour), c = new THREE.Color(hex); 
   const foe = /^#ff(d1|ab)/.test(hex) ? '#4fd1ff' : '#ffd166'; // the rival is amber, blue against an amber one
+  hyper.id ??= S.fleet; hyper.paint(S.colour, foe);
   for (const [i, h] of [hex, foe].entries()) {
     document.querySelectorAll('.man')[i].style.setProperty('--side', [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)).join(' ')); c.set(h);
     const o = S.bodies[i]?.c.outfit?.outfit, g = S.bodies[i]?.c.highlights.geometry.attributes.aCol; if (g && !(GLOWS[o?.glow]?.dot ?? SCHEMES[o?.scheme]?.glow)) { for (let k = 0; k < g.array.length; k += 3) g.array.set([0.12 + c.r, 0.12 + c.g, 0.12 + c.b], k); g.needsUpdate = true; }
@@ -268,11 +319,12 @@ const OUTFITS = 'pointella-outfits', kept = () => { try { return JSON.parse(loca
 function outfitOf(who) { return cleanOutfit(who, q.get('gear') === '0' ? null : kept()[who]); }
 let page = -1; // -1: the ships; 0, 1: that fighter's gear
 S.wear = async (i, next) => {
-  const who = S.ids[i], O = S.bodies[i].c.outfit, o = cleanOutfit(who, next); S.noGear = null;
+  const who = S.ids[i], O = S.bodies[i]?.id === who ? S.bodies[i].c.outfit : null, o = cleanOutfit(who, next); S.noGear = null;
   try { localStorage.setItem(OUTFITS, JSON.stringify({ ...kept(), [who]: o })); } catch { /* private mode */ }
+  if (!O) { gearLit(); return; } // in the menu: put on when the fight is loaded
   O.wanted = o; gearLit(); await O.set(o).catch((e) => { S.noGear = e.message; O.wanted = null; }); scale(); paint(); gearLit();
 };
-const wanted = (i) => S.bodies[i].c.outfit.wanted ?? S.bodies[i].c.outfit.outfit;
+const wanted = (i) => { const B = S.bodies[i]; return B?.id === S.ids[i] && B.c.outfit ? B.c.outfit.wanted ?? B.c.outfit.outfit : outfitOf(S.ids[i]); };
 function gearLit() { if (page < 0) return; const o = wanted(page); for (const b of $('gear').children) lit(b, o.gear.includes(b.dataset.gear)); for (const b of $('schemes').children) lit(b, b.dataset.scheme === o.scheme); for (const b of $('glows').children) lit(b, b.dataset.glow === o.glow); }
 const dotKey = (name, dot, data, onclick) => { const b = viewKey(name, null, { data, onclick }), i = document.createElement('i'); i.style.color = dot; b.prepend(i); return b; };
 for (const [id, s] of Object.entries(SCHEMES)) $('schemes').append(dotKey(s.name, s.dot, { scheme: id }, () => S.wear(page, { ...wanted(page), scheme: id })));
@@ -281,21 +333,33 @@ function turnTo(i) {
   page = i; $('fleetPage').hidden = i >= 0; $('gearPage').hidden = i < 0; [...$('tabs').children].forEach((t, k) => lit(t, k - 1 === i));
   if (i >= 0) { const who = S.ids[i]; $('gear').replaceChildren(...gearFor(who).map((id) => viewKey(GEAR[id].name, GEAR[id].icon, { data: { gear: id }, onclick: () => S.wear(i, toggleGear(who, wanted(i), id)) }))); gearLit(); }
 }
-$('tabs').append(viewKey('Ships', null, { tab: true, onclick: () => turnTo(-1) }), ...S.ids.map((id, i) => viewKey(RIGGED[id].title, null, { tab: true, onclick: () => { if (S.bodies[i]?.c.outfit) turnTo(i); } }))); turnTo(-1);
+function tabs() { $('tabs').replaceChildren(viewKey('Ships', null, { tab: true, onclick: () => turnTo(-1) }), ...S.ids.map((id, i) => viewKey(RIGGED[id].title, null, { tab: true, onclick: () => turnTo(i) }))); turnTo(-1); }
+tabs();
 const board = (open) => { $('fleets').hidden = !open; $('ships').setAttribute('aria-expanded', String(open)); };
-$('ships').onclick = () => board($('fleets').hidden); addEventListener('pointerdown', (e) => { if (!$('fleets').hidden && !e.target.closest('#fleets, #ships')) { board(false); e.stopPropagation(); e.preventDefault(); } }, true);
+$('ships').onclick = $('menuLooks').onclick = () => board($('fleets').hidden); addEventListener('pointerdown', (e) => { if (!$('fleets').hidden && !e.target.closest('#fleets, #ships, #menuLooks')) { board(false); e.stopPropagation(); e.preventDefault(); } }, true);
 paint();
 $('slow').onclick = () => { S.slow = !S.slow; show(); };
 $('glow').onclick = () => { S.glow = !S.glow; for (const B of S.bodies) B.c.highlights.visible = S.glow; show(); };
 $('sound').onclick = () => { S.sound = !S.sound; if (S.sound) thuds.unlock(); show(); };
-$('full').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape').catch(() => {}); } } catch { /* not allowed here */ } show(); };
-document.addEventListener('fullscreenchange', show); if (!document.documentElement.requestFullscreen) $('full').hidden = true;
+$('full').onclick = $('menuFull').onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape').catch(() => {}); } } catch { /* not allowed here */ } show(); };
+document.addEventListener('fullscreenchange', show); if (!document.documentElement.requestFullscreen) $('full').hidden = $('menuFull').hidden = true;
 show();
 const px = Math.max(0.5, Math.min(2, +(q.get('px') || Math.min(devicePixelRatio || 1, 2))));
 const scale = () => { const s = canvas.height / 2 / Math.tan(cam.fov * Math.PI / 360); for (const B of S.bodies) { B.c.highlights.material.uniforms.uScale.value = s; B.c.outfit?.scale(s); } arena.scale(s); hyper.scale(s); gearFx.scale(s); };
 onStage(stage, (w, h) => { three.setPixelRatio(px); three.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); trace.k = Math.min(devicePixelRatio || 1, 2); $('trace').width = w * trace.k; $('trace').height = h * trace.k; scale(); });
+// ---- the menu: who fights whom, how strong, then Fight ----
+const portrait = (id) => new URL(`../src/chars/gear/portraits/${id}.jpg`, import.meta.url).href;
+for (const [i, box] of ['castA', 'castB'].entries()) for (const id of IDS) { const b = document.createElement('button'), p = new Image(); b.type = 'button'; b.dataset.who = id; b.setAttribute('role', 'radio'); p.src = portrait(id); p.alt = ''; b.append(p, RIGGED[id].title); b.onclick = () => choose(i, id); $(box).append(b); }
+for (const id of RIVALS) $('levels').append(viewKey(LEVELS[id]?.title ?? 'Practice', null, { data: { level: id }, onclick: () => { S.level = id; menuLit(); } }));
+function choose(i, id) { if (S.ids[1 - i] === id) S.ids[1 - i] = S.ids[i]; S.ids[i] = id; menuLit(); tabs(); } // nobody fights themselves: they change places
+function menuLit() { for (const [i, box] of ['castA', 'castB'].entries()) for (const b of $(box).children) { const on = b.dataset.who === S.ids[i]; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); } for (const b of $('levels').children) lit(b, b.dataset.level === S.level); }
+function menu(open) { S.menu = open; $('menu').hidden = !open; for (const id of ['top', 'name']) $(id).hidden = open; if (open) { for (const id of ['how', 'result', 'call', 'combo']) $(id).hidden = true; menuLit(); board(false); } }
+const start = () => { menu(false); try { localStorage.setItem(LAST, JSON.stringify({ a: S.ids[0], b: S.ids[1], level: S.level })); } catch { /* private mode */ } return load().catch((e) => { S.error = String(e?.message ?? e); S.loading = false; $('msg').textContent = `Could not load the fighters: ${S.error}. Reload the page to try again.`; $('msg').classList.add('bad'); }); };
+function result() { $('result').hidden = false; for (const id of ['combo', 'name']) $(id).hidden = true; $('result').querySelector('b').textContent = S.match.won ? `${RIGGED[S.ids[1]].title} wins` : 'You win'; }
+$('go').onclick = () => { if (S.sound) thuds.unlock(); start(); }; $('back').onclick = $('toMenu').onclick = () => { if (!S.loading) menu(true); };
+$('next').onclick = () => { let k = IDS.indexOf(S.ids[1]); do k = (k + 1) % IDS.length; while (IDS[k] === S.ids[0]); S.ids[1] = IDS[k]; start(); };
 requestAnimationFrame(tick);
-load().catch((e) => { S.error = String(e?.message ?? e); S.loading = false; $('msg').textContent = `Could not load the fighters: ${S.error}. Reload the page to try again.`; $('msg').classList.add('bad'); });
+if (['a', 'b', 'rival'].some((k) => q.has(k))) start(); else { S.loading = false; $('load').hidden = true; menu(true); }
 </script>
 </body>
 </html>

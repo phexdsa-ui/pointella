@@ -4,16 +4,16 @@ A 3D arcade fighter for the phone, played with taps and swipes alone. Phex: "pla
 based on taps and swipes. directions mapping to move relativ from where they are entered. highly dynamic but still
 somewhat fluent change of animation", "classic arcade with hypers (you can utilize ships for those)", "can be 3D".
 
-Built so far is **step 1, the feel test** (`games/brawl.html`): Spike against Bärchen, who only stands there, is hit,
-falls and gets up. It is for tuning the controls and the change of moves on a phone, and for measuring the frame time.
+`games/brawl.html` opens with a menu: your fighter, the rival, how strong it is, then the fight, best of three. **Practice** is the first
+feel test: the rival only stands there, is hit, falls and gets up.
 
 | Step | What | |
 | --- | --- | --- |
 | 1 | Feel test: gestures, the tap chain, four swipes, moving, changing moves | built |
-| 2 | A real fight: blocking, health, rounds, a computer rival | next |
+| 2 | A real fight: blocking, health, rounds, a computer rival, picking a fighter | built |
 | 3 | Two specials for each fighter | |
-| 4 | Hypers: "a multi charge bar", "simple hyper uses one charge. ultra hyper all 3" (Phex): darts for one, the mothership for three | built |
-| 5 | The arcade: picking a fighter, a ladder, a boss, a practice room, music | |
+| 4 | Hypers: "a multi charge bar", "simple hyper uses one charge. ultra hyper all 3" (Phex): three small ships for one, the mothership for three | built |
+| 5 | The arcade: a ladder, a boss, music | |
 | 6 | Online for two, if wanted | |
 
 ## Files
@@ -22,6 +22,8 @@ falls and gets up. It is for tuning the controls and the change of moves on a ph
 | --- | --- |
 | `gestures.js` | reads fingers: what is a tap, a swipe, a turn, a resting finger; `FEEL` has every number |
 | `rules.js` | who stands where, which move runs, what lands: 60 ticks a second, no picture, no chance; `MOVES` and `RULE` have the numbers |
+| `foe.js` | the computer's fighter: `LEVELS`, `PLANS` |
+| `match.js` | rounds: who has won how many, what is called out, when the next one starts |
 | `fleet.js` | the eleven fleets and their colors |
 | `gear-fx.js` | the jetpack's fire, the blade's light |
 | `hyper.js` | the ships of a hyper and those in the background, their shots, the rings while it is called; follows the rules' ticks |
@@ -43,7 +45,7 @@ confirm). There are no buttons, no fixed stick and no zones: one thumb can do ev
 | ... then in the air: tap, tap | air punch, air hook |
 | ... to the rival / up / down | air kick / rising kick, which lifts the rival / dive kick, which takes both down |
 | Down, then up | launcher; a swipe up after it jumps after the rival |
-| Rest | block |
+| Rest, or slide back | block; down as well: block low |
 | Rest, then slide | walk, duck (up still jumps, too); a tap in a duck is a low punch |
 | Rest, then a short nudge up or down | sidestep |
 | Any other swipe with a turn (down, then forward) | special: a flying kick for now, whichever way it turns |
@@ -58,6 +60,20 @@ confirm). There are no buttons, no fixed stick and no zones: one thumb can do ev
 - A resting finger drags its centre along (`leash`), so turning back answers at once.
 - A swipe is known after 24 pixels, before the lift. A move that comes up to 9 ticks (0.15 s) too early waits.
 - On a stuttering phone the clock can run ahead of what the finger did; an event from before takes the wrong reading back (`early`).
+
+## A fight
+
+- Both fighters follow the same rules (`createBout({ fight: true })`), each with health, a charge bar and a finger of its own.
+- **Blocking**: a resting finger, or sliding back. Standing it does not hold a sweep, ducked it does not hold a blow from the air, and a throw
+  goes through every block. A blocked special or hyper still takes 15 %.
+- **A throw** is broken by a swipe away within 10 ticks, and a blow that lands first stops it. A **counter** (a blow into the other's own) takes a
+  quarter more. Two blows in the same tick both land.
+- **Rounds**: 60 seconds, first to two. K.O. or more health at the end; a draw counts for both. Charges go along into the next round.
+- **The rival** (`foe.js`) plays with the same gestures as a finger and sees what you do only after a while: Easy 0.4 s, Normal 0.27 s, Hard 0.17 s. It
+  never reads your finger. Its chance comes from a seed (`?seed=`), so a fight can be played again.
+- Computer against computer, 100 to 300 fights each: Hard beats Normal 3 of 4, Normal beats Easy 7 of 10, a round takes about 24 s.
+- How to play is shown in practice, and once before the very first fight, which waits for the first touch.
+- Choices made while building, for Phex to confirm: all of these numbers, no draw in a whole fight, the same strength for all nine fighters.
 
 ## Hypers
 
@@ -117,11 +133,13 @@ ships and one for each fighter. Looks only, as there: no piece changes a rule.
 
 ## The page
 
-- At the top: names and health, then Again, Slow, Highlights, Sound, Full screen; under them on the left the frames a second, a
+- **The menu**: the nine textured characters for both sides (not Jade, who is in dots), Practice / Easy / Normal / Hard, Looks, Fight. The last
+  choice is kept (`brawl.fight`). Picking the rival's fighter for yourself makes the two change places.
+- In a fight, at the top: names, health, charges and rounds won, the time, then Menu, Again, Slow, Highlights, Sound, Full screen; under them on the left the frames a second, a
   small touch field (`ui/fps.js`) that opens to the slowest frame and how long the code takes. On Phex's phone (2026-12-23): 120 fps,
   code 5.4 ms, slowest 8 ms, so there is room for ships and effects and no lighter fighters are needed. At the bottom: the last move, how fast the gesture was read and when it lands.
-- `?a=<id>&b=<id>` other fighters, `?glow=0` without the highlight dots, `?px=1` fewer pixels, `?slow=1`, `?voice=0`.
+- `?a=<id>&b=<id>` who, `?rival=train|easy|normal|hard`: any of them starts at once, without the menu. `?seed=` the rival's chance, `?glow=0` without the highlight dots, `?px=1` fewer pixels, `?slow=1`, `?voice=0`.
 - The camera stands side-on to the two and stays on its side when they change places.
 - It is on the site only: the models are not in the Pointella app.
 - Choices made while building, for Phex to confirm: the name Brawl, all numbers, which move sits on which swipe (the launcher moved from up to down, then up).
-- Tests: `tests/test-brawl.html`. How it feels and how fast it is, only a phone can say.
+- Tests: `tests/test-brawl.html` (controls, hypers, looks), `tests/test-brawl-fight.html` (blocking, the rival, rounds, the menu). How it feels and how fast it is, only a phone can say.
