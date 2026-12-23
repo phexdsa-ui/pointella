@@ -60,9 +60,9 @@ const LEN = 10; // a ship is scaled to this length (world units)
 const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
 const state = window.__ships = { team: SHIP_TEAMS.some((t) => t.id === q.get('team')) ? q.get('team') : SHIP_TEAMS[0].id, teamRGB: null, ship: null, lines: 0, textured: false, frames: 0, yaw: 0.6, steps: [], error: null, spin: true, highlights: true, battle: null, tour: false, tourShown: 0, loading: false, shownAt: 0 };
 const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
-const SET_NAMES = { gravity: 'Gravity fleet', terran: 'Terran fleet', alien: 'Alien fleet', dice: 'Dice fleet', thorn: 'Thorn fleet', rim: 'Rim fleet', flagship: 'Flagship' };
+const SET_NAMES = { gravity: 'Gravity fleet', terran: 'Terran fleet', alien: 'Alien fleet', dice: 'Dice fleet', thorn: 'Thorn fleet', dusk: 'Dusk fleet', rim: 'Rim fleet', flagship: 'Flagship' };
 // The fleets as tabs, each with its icon (docs/icons.md); a ship's key shows its weapon's, a flagship's its own.
-const SETS = [['gravity', 'Gravity', 'orbit'], ['terran', 'Terran', 'ships'], ['alien', 'Alien', 'monster'], ['dice', 'Dice', 'die'], ['thorn', 'Thorn', 'spikes'], ['rim', 'Rim', 'logistics'], ['flagship', 'Flags', 'guard']];
+const SETS = [['gravity', 'Gravity', 'orbit'], ['terran', 'Terran', 'ships'], ['alien', 'Alien', 'monster'], ['dice', 'Dice', 'die'], ['thorn', 'Thorn', 'spikes'], ['dusk', 'Dusk', 'wing'], ['rim', 'Rim', 'logistics'], ['flagship', 'Flags', 'guard']];
 const WEAPON_ICON = { darts: 'dart', lance: 'lance', ward: 'ward' };
 const TOUR_SECS = +(q.get('tourSecs') || 8); // how long each ship turns in Play all (a choice)
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -109,7 +109,7 @@ let asked = 0; // the newest ship asked for: a slower one before it never shows
 async function show(id) {
   const S = SHIPS[id], mine = ++asked;
   state.wanted = id;
-  setFleet(S.set); // its tab, its key lit at once
+  setFleet(inTab(id, state.tab) ? state.tab : S.set); // the open tab when the ship is in it, else its own; its key lit at once
   $('credit').textContent = S.sogni || ['rim', 'flagship'].includes(S.set) ? 'Made with Sogni · drag to turn' : 'Made from Phex\'s pictures with Tripo · drag to turn';
   for (const btn of $('fleet').children) lit(btn, btn.dataset.ship === id);
   toKey($('fleet').querySelector('.on'));
@@ -166,16 +166,19 @@ function stopBattle() {
   $('hp').hidden = true; state.battle = null;
 }
 
-// A tab opens its fleet, with its first ship when the one on show is of another.
+// A tab opens its fleet, with its first ship when the one on show is of another. A faction's tab has its flagships too
+// (an entry's look); Flags has those of every faction.
+function inTab(id, set) { return !!set && (SHIPS[id]?.set === set || SHIPS[id]?.look === set); } // no tab yet: the page just opened
 function setFleet(set) {
+  state.tab = set;
   for (const b of $('sets').children) lit(b, b.dataset.set === set);
   toTab($('sets').querySelector('.on'));
-  for (const b of $('fleet').children) b.hidden = SHIPS[b.dataset.ship].set !== set;
+  for (const b of $('fleet').children) b.hidden = !inTab(b.dataset.ship, set);
 }
 for (const [set, word, icon] of SETS) {
   $('sets').append(viewKey(word, icon, { tab: true, data: { set }, onclick: () => {
-    if (SHIPS[state.wanted]?.set === set) return;
-    setTour(false); show(Object.keys(SHIPS).find((id) => SHIPS[id].set === set));
+    if (state.tab === set) return;
+    setTour(false); setFleet(set); if (inTab(state.wanted, set)) toKey($('fleet').querySelector('.on')); else show(Object.keys(SHIPS).find((id) => SHIPS[id].set === set));
   } }));
 }
 for (const [id, S] of Object.entries(SHIPS)) $('fleet').append(viewKey(S.title, S.flag ?? WEAPON_ICON[S.weapon], { data: { ship: id }, onclick: () => { setTour(false); show(id); } }));

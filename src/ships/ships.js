@@ -8,9 +8,9 @@
 //           fleet type it stands for (darts, lance, ward)
 //   turn    how far the model turns about up so its nose points to +z (default pi/2: Tripo's
 //           "front" was the tail); a ship made from one three-quarter picture lies another way
-//   set     its fleet: 'gravity' (Phex's first three and what was made to match), 'terran', 'alien', 'dice', 'thorn' (black living ships), 'rim' (the Rim's working ships and pirates) or 'flagship' (the promo's parade flies a set past together)
+//   set     its fleet: 'gravity' (Phex's first three and what was made to match), 'terran', 'alien', 'dice', 'thorn' (black living ships), 'dusk' (dark steel sickle wings, violet light), 'rim' (the Rim's working ships and pirates) or 'flagship' (the promo's parade flies a set past together)
 //   flag    the flagship it is (FLAGS in games/lms/rules.js); its key shows that one's icon, not its weapon's
-//   look    a flagship's faction: 'terran', 'alien', 'dice', 'gravity' or 'thorn' (the parade flies each look on its own)
+//   look    a flagship's faction: 'terran', 'alien', 'dice', 'gravity', 'thorn' or 'dusk' (the parade flies each look on its own)
 //   sogni   made with Sogni though its set was not (the line under the tabs says how a ship was made)
 //   front   what its front looks like, for the ships test: 'narrow' (default, a pointed nose), 'wide'
 //           (a jaw or prongs ahead of a thin tail) or 'round' (about as wide at both ends: a mothership,
@@ -37,6 +37,10 @@ export const SHIPS = {
   'thorn-cruiser': { title: 'Thorn cruiser', set: 'thorn', sogni: true, weapon: 'ward', model: 'thorn-cruiser.glb', lines: 'thorn-cruiser-low.glb', angle: 0.7, minLen: 1.2, front: 'wide', turn: 0 },
   'thorn-destroyer': { title: 'Thorn destroyer', set: 'thorn', sogni: true, weapon: 'lance', model: 'thorn-destroyer.glb', lines: 'thorn-destroyer-low.glb', angle: 1, minLen: 1.7, turn: 0 },
   'thorn-dart': { title: 'Thorn dart', set: 'thorn', sogni: true, weapon: 'darts', model: 'thorn-dart.glb', lines: 'thorn-dart-low.glb', angle: 1, minLen: 1.7, turn: 0 },
+  'dusk-mothership': { title: 'Dusk mothership', set: 'dusk', sogni: true, weapon: 'ward', model: 'dusk-mothership.glb', lines: 'dusk-mothership-low.glb', angle: 1, minLen: 1.7, turn: 0 },
+  'dusk-cruiser': { title: 'Dusk cruiser', set: 'dusk', sogni: true, weapon: 'ward', model: 'dusk-cruiser.glb', lines: 'dusk-cruiser-low.glb', angle: 1, minLen: 1.7, turn: 0 },
+  'dusk-destroyer': { title: 'Dusk destroyer', set: 'dusk', sogni: true, weapon: 'lance', model: 'dusk-destroyer.glb', lines: 'dusk-destroyer-low.glb', angle: 1, minLen: 1.7, turn: 0 },
+  'dusk-dart': { title: 'Dusk dart', set: 'dusk', sogni: true, weapon: 'darts', model: 'dusk-dart.glb', lines: 'dusk-dart-low.glb', angle: 1, minLen: 1.7, turn: 0 },
   hauler: { title: 'Hauler', set: 'rim', weapon: 'ward', model: 'hauler.glb', lines: 'hauler-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   miner: { title: 'Mining ship', set: 'rim', weapon: 'lance', model: 'miner.glb', lines: 'miner-low.glb', angle: 0.7, minLen: 1.2, front: 'round', turn: 0 },
   raider: { title: 'Pirate raider', set: 'rim', weapon: 'darts', model: 'raider.glb', lines: 'raider-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
@@ -65,6 +69,11 @@ export const SHIPS = {
   'thorn-guard': { title: 'Thorn Bulwark', set: 'flagship', look: 'thorn', flag: 'guard', weapon: 'ward', model: 'thorn-guard.glb', lines: 'thorn-guard-low.glb', angle: 1, minLen: 1.7, front: 'wide', turn: 0 },
   'thorn-jam': { title: 'Thorn Jammer', set: 'flagship', look: 'thorn', flag: 'jam', weapon: 'ward', model: 'thorn-jam.glb', lines: 'thorn-jam-low.glb', angle: 1, minLen: 1.7, turn: 0 },
   'thorn-burst': { title: 'Thorn Burster', set: 'flagship', look: 'thorn', flag: 'burst', weapon: 'darts', model: 'thorn-burst.glb', lines: 'thorn-burst-low.glb', angle: 1, minLen: 1.7, turn: 0 },
+  'dusk-shift': { title: 'Dusk Shifter', set: 'flagship', look: 'dusk', flag: 'shift', weapon: 'darts', model: 'dusk-shift.glb', lines: 'dusk-shift-low.glb', angle: 1, minLen: 1.7, front: 'wide', turn: 0 },
+  'dusk-pierce': { title: 'Dusk Piercer', set: 'flagship', look: 'dusk', flag: 'pierce', weapon: 'lance', model: 'dusk-pierce.glb', lines: 'dusk-pierce-low.glb', angle: 1, minLen: 1.7, turn: 0 },
+  'dusk-guard': { title: 'Dusk Bulwark', set: 'flagship', look: 'dusk', flag: 'guard', weapon: 'ward', model: 'dusk-guard.glb', lines: 'dusk-guard-low.glb', angle: 1, minLen: 1.7, turn: 0 },
+  'dusk-jam': { title: 'Dusk Jammer', set: 'flagship', look: 'dusk', flag: 'jam', weapon: 'ward', model: 'dusk-jam.glb', lines: 'dusk-jam-low.glb', angle: 1, minLen: 1.7, turn: 0 },
+  'dusk-burst': { title: 'Dusk Burster', set: 'flagship', look: 'dusk', flag: 'burst', weapon: 'darts', model: 'dusk-burst.glb', lines: 'dusk-burst-low.glb', angle: 1, minLen: 1.7, turn: 0 },
 };
 
 // Where a ship's files are, from a page one folder deep (games/, tests/).
