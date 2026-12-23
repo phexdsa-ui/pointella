@@ -154,7 +154,8 @@ pods with ember light) out of four looks and then "Yes, the whole fleet".
 | Thorn dart (`thorn-dart`) | an arrowhead of ribs, two short horns behind | `models/thorn-dart/` |
 
 Its red light is the faction's own and stays red in every team; the team colour is in the dot highlights along its
-edges, which also keep a black ship visible on the dark ground. Choices made while building, for Phex to confirm:
+edges, which also keep a black ship visible on the dark ground. The first ships with relief, shine and light of their
+own in the file (`finish.mjs --maps --ember`). Choices made while building, for Phex to confirm:
 the name (the look's working name), the weapons, the red that stays.
 
 The Rim set (2026-12-22): working ships and pirates, the first ones made with

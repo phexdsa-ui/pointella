@@ -23,7 +23,7 @@
 import { createChecks, tap, drag, until, wait, frameErrors } from './test-touch.js';
 import { SHIPS, SHIP_TEAMS } from '../src/ships/ships.js';
 import { TEAMS, FLAGS, FLAG_IDS } from '../games/lms/rules.js';
-import { dotsMaterial, loadShip } from '../src/ships/load-ship.js';
+import { dotsMaterial, loadShip, mirror } from '../src/ships/load-ship.js';
 import { createBattle, WEAPONS } from '../src/ships/battle.js';
 import * as THREE from 'three';
 const t = createChecks(document.getElementById('out'));
@@ -44,6 +44,17 @@ try {
     if (kind === 'narrow') check(`${SHIPS[id].title}: the narrow, pointed end is at the front (+z), the wide end at the back`, front < back, got);
     else if (kind === 'wide') check(`${SHIPS[id].title}: the wide head (jaw, prongs) is at the front (+z), the thin tail at the back`, front > back, got);
     else check(`${SHIPS[id].title}: about as wide at both ends (within 10%): no pointed nose to check`, Math.abs(front / back - 1) < 0.1, got);
+  }
+
+  section('relief, shine and own light');
+  { // a ship finished with --maps has them, an older one stays as it was
+    const mat = (sh) => { let m = null; sh.model.traverse((o) => { if (o.isMesh && o.material?.map) m ??= o.material; }); return m; }, env = new THREE.Texture();
+    for (const id of ids.filter((x) => x.startsWith('thorn-'))) {
+      const sh = await loadShip(id, dotsMaterial()), m = mat(sh);
+      check(`${SHIPS[id].title}: its file has relief, shine and its red light`, !!m.normalMap && !!m.metalnessMap && !!m.emissiveMap);
+      check('... and it mirrors the surroundings', mirror(sh, env) && m.envMap === env);
+    }
+    const old = await loadShip('frigate', dotsMaterial()); check('a ship without them looks as before', !mirror(old, env) && !mat(old).envMap);
   }
 
   section('the page');

@@ -51,7 +51,8 @@
 // ?speed=<k> runs the battle k times as fast (tests); ?fixed steps 1/60 s a frame.
 import * as THREE from 'three';
 import { SHIPS, SHIP_TEAMS } from '../src/ships/ships.js';
-import { dotsMaterial, loadShip, teamShip } from '../src/ships/load-ship.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { dotsMaterial, loadShip, mirror, teamShip } from '../src/ships/load-ship.js';
 import { createBattle } from '../src/ships/battle.js';
 import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
 
@@ -70,6 +71,8 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 0.1
 scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1020, 1.1));
 const key = new THREE.DirectionalLight(0xfff2e0, 2.2); key.position.set(-4, 6, 8); scene.add(key);
 const rim = new THREE.DirectionalLight(0x6f9bff, 1.6); rim.position.set(6, 2, -8); scene.add(rim);
+// what metal parts mirror (only ships whose file says what is metal; the others look as before)
+const ROOM = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.02).texture;
 
 // The team colour: on the model's glowing parts and on the highlights (src/ships/load-ship.js
 // teamPaint, teamShip); the rest of the hull keeps the ship's own colour.
@@ -91,6 +94,7 @@ const ASSETS = new Map();
 async function assetOf(id) {
   if (ASSETS.has(id)) return ASSETS.get(id);
   const sh = await loadShip(id, DOTS, { step, len: LEN }); // the shared loader (src/ships/load-ship.js), its parts kept to make ships from
+  sh.metal = mirror(sh, ROOM);
   const a = { ship: sh, pos: sh.dots.geometry.attributes.position.array, textured: sh.textured };
   ASSETS.set(id, a); return a;
 }
