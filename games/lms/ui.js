@@ -1652,7 +1652,7 @@ function snapFleets() {
 function drawBetween(draw) {
   const fl = g.fleets, a = acc / TICK;
   if (!running || prevX.length !== fl.length || a >= 1) { draw(); return; }
-  const tx = new Float32Array(fl.length), ty = new Float32Array(fl.length);
+  const tx = new Float64Array(fl.length), ty = new Float64Array(fl.length);   // put back to the last bit: rounded (Float32Array), an online game drifted from the server's within seconds
   for (let i = 0; i < fl.length; i++) {
     const f = fl[i]; tx[i] = f.x; ty[i] = f.y;
     if (Math.abs(f.x - prevX[i]) + Math.abs(f.y - prevY[i]) < JUMP) { f.x = prevX[i] + (f.x - prevX[i]) * a; f.y = prevY[i] + (f.y - prevY[i]) * a; }

@@ -226,6 +226,7 @@ M1 is the rules changes above, in `games/lms/`. M5 depends on the renderer work 
 Every milestone's pull request carries its tests, as the repo's rules require.
 
 - **Rules changes:** `tests/test-lms.html` gets checks that two games with the same seed and the same command log end in the same state, that `save` then `load` changes nothing, and that bots no longer touch `g.rand`.
+- **The page never changes the game it draws.** Its copy stays the server's only as long as every number is the same to the last bit. Drawing moves the fleets between two ticks and puts them back; it kept their places in a `Float32Array` until 2026-12-23, so each frame rounded them, a sum differed within 4 to 14 s, and the page asked for the whole game again and again. `tests/test-lms-rift-online.html` counts wrong sums: there must be none.
 - **Server:** `node --test server/` plays whole matches with fake sockets: queue, setup, commands, a dropped socket handed to a bot and back, a refused command, a wrong `RULES_VERSION`, the 20-commands-a-second limit.
 - **Page side:** a new `tests/test-lms-online.html` with a fake `WebSocket` that records sends and plays back server messages. It taps a fleet and a target with `tests/test-touch.js` and checks the `cmd` sent, then feeds a keyframe and checks the fleet eases to it.
 - **Load:** a script opens 400 fake clients against a local server and reports tick time and bytes per client; it runs on the VM before the first public match.
