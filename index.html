@@ -118,7 +118,8 @@
     .feature.big { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr auto; }
     .feature.big .open { display: contents; } .feature.big .open:focus-visible .body { outline: 2px dotted var(--dot); outline-offset: -6px; }
     .feature.big .pic { grid-area: 1 / 1 / 3 / 2; } .feature.big .body { padding: 18px 20px 4px; justify-content: center; } .feature.big .go { padding: 8px 20px 18px; }
-    #watchCards { grid-template-columns: minmax(0, 300px) minmax(0, 300px) minmax(0, 1fr); } #watchCards .feature.wide { grid-column: auto; }
+    #watchCards { grid-template-columns: minmax(0, 300px) minmax(0, 300px) minmax(0, 1fr); } #watchCards .feature.wide:not(.big) { grid-column: auto; }
+    .feature.big video { grid-area: 1 / 1 / 3 / 2; }
   }
   /* on a phone a card on its own takes the row; the two upright clips stay side by side */
   @media (max-width: 479px) { #gameCards, #faceCards { grid-template-columns: minmax(0, 1fr); }
@@ -214,7 +215,7 @@
 
   <section id="watch">
     <h2><i class="ti" data-ic="film" aria-hidden="true"></i>Watch</h2>
-    <p class="sub">A picture and two clips.</p>
+    <p class="sub">The battle film, a picture and two clips.</p>
     <div id="watchCards" class="features"></div>
   </section>
 
@@ -410,7 +411,7 @@ function feature(f) {
   if (f.kind === 'video') {
     // Plays in the card, muted and looping; a tap opens the file itself (with controls and sound).
     const v = el('video');
-    Object.assign(v, { muted: true, loop: true, playsInline: true, autoplay: true, preload: 'metadata', src: f.video, poster: f.poster ?? '' });
+    Object.assign(v, { muted: true, loop: true, playsInline: true, autoplay: true, preload: 'metadata', src: f.clip ?? f.video, poster: f.poster ?? '' });
     v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
     open.href = f.video; open.target = '_blank'; open.append(v);
     const key = linkKey('Watch', null, f.video, { main: true }); key.target = '_blank'; go.append(key);

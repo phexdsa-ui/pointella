@@ -118,9 +118,12 @@ await until(() => promoImg?.complete && promoImg.naturalWidth > 0, 8000);
 { const r = promoImg?.getBoundingClientRect(); check('the promo picture, whole at its own 9:16 shape', promoImg?.naturalWidth > 0 && Math.abs(r.height / r.width - 16 / 9) < 0.02, `${r?.width} x ${r?.height}`); }
 check('... a tap opens the full-size picture in its own tab', promo?.querySelector('.open').getAttribute('href') === 'media/promo/new-assets.jpg' && promo.querySelector('.open').target === '_blank' && main(promo).textContent === 'See it big' && await there(main(promo).href));
 const plans = videos.find((f) => nameOf(f) === 'Last Man Standing: what comes next');
-check('the demo video and the plans clip, which says "In the works"', videos.length === 2 && plans?.querySelector('.kind').textContent === 'In the works' && videos[0].querySelector('.kind').textContent === 'Demo video');
+check('the demo video and the plans clip, which says "In the works"', videos.length === 3 && plans?.querySelector('.kind').textContent === 'In the works' && videos.some((f) => f.querySelector('.kind').textContent === 'Demo video'));
 check('they play muted in the card, a tap opens the file', videos.every((f) => f.querySelector('video').muted && /\.mp4$/.test(f.querySelector('.open').getAttribute('href'))));
-{ const ok = await Promise.all(videos.flatMap((f) => [f.querySelector('.open').href, f.querySelector('video').poster]).map(there)); check('every clip and its poster is there', ok.length === 4 && ok.every(Boolean)); }
+{ const ok = await Promise.all(videos.flatMap((f) => [f.querySelector('.open').href, f.querySelector('video').poster]).map(there)); check('every clip and its poster is there', ok.length === 6 && ok.every(Boolean)); }
+
+const film = videos.find((f) => nameOf(f) === 'All ships, one battle'), loop = film?.querySelector('video').getAttribute('src');
+check('the battle film comes first; its card plays a light loop, not the whole film', videos[0] === film && /-loop\.mp4$/.test(loop) && await there(film.querySelector('video').src), loop);
 
 section('the face');
 const apk = find('Floating face for Android');

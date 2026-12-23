@@ -92,7 +92,7 @@ try {
   check('tap Battle again: the other ship goes, the bars hide', s().battle === null && d().getElementById('hp').hidden);
   section('Play all: one after the other, turning');
   if (s()) s().stale = true; // the page before must not answer for the new one
-  frame.src = `../games/ships.html?ship=${ids[0]}&tourSecs=2`;
+  frame.src = `../games/ships.html?ship=${ids[0]}&tourSecs=8`; // on a slow machine (GitHub's, a few frames a second, each counts 0.1 s at most) the first shot takes some seconds
   check('loads', await until(() => s() && !s().stale && s().ship === ids[0] && s().frames > 3, 90000), s()?.error);
   const tourBtn = d().getElementById('tour'), nameEl = d().getElementById('name');
   await tap(d().getElementById('spin'));

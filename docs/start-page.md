@@ -40,7 +40,8 @@ was one long list of featured cards, then News, Visuals and Tests.
   `?game=` takes its name from the card with that exact file. A card with
   `icon` (Tower) shows that app's icon on its picture, as on the phone's home
   screen (Phex: "can we use that for the pages?").
-- **Watch**: the promo picture (kind `image`, shown whole, 9:16; a tap opens
+- **Watch**: the battle film over the whole row (Phex, 2026-12-23: "on the github main page as news + the video"; its card plays
+  a 12 s loop without sound, `clip`, because the film is 20 MB; News opens it with sound in `games/battle-film.html`), the promo picture (kind `image`, shown whole, 9:16; a tap opens
   the full-size file; made from real frames of the pages), the plans clip and
   the demo clip (kind `video`; `wide: true` = landscape, the whole row).
 - **Face**: the floating app, Sing along, then the face's cards from

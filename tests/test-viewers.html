@@ -137,6 +137,11 @@ try {
   await sizes('buildings', boxesApart);
   { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
 
+  section('cards');
+  check('it loads', await open('games/cards.html', () => W().__cards?.shown));
+  await sizes('cards', boxesApart);
+  { const e = frameErrors(frame); check('no errors', !e.length, e.join(' | ')); }
+
   section('monsters and whales');
   check('it loads', await open('games/beasts.html', () => W().__beasts?.beast));
   await sizes('monsters and whales', boxesApart);
