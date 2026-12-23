@@ -5,6 +5,76 @@ from `main` to `live` ([lms-render.md](lms-render.md)) and brings Last Man
 Standing: the game on the web, its server and its app. The Pointella site and
 the Pointella app follow `main` by themselves, so their news is listed apart.
 
+## 2026-12-23, PR 464
+
+Since the release of the evening before (PR 414). Same rules, so running
+matches go on. The game and the server talk in new messages: **reload the page
+once**, or take the app's update.
+
+**Last Man Standing**
+
+- **The map in 3D.** Every ship is a real model: motherships, flagships, your
+  fleets, convoys and pirates. A mothership turns towards the fleet it sent
+  last. From far away, small ships stay dots (PRs 419, 425, 431).
+- **Buildings in 3D.** All sixteen you can meet in Chill, with a ring in the
+  colour of their team. Stations turn slowly, turrets face what they shot at
+  (PRs 432, 435).
+- **Monsters that live.** The kraken climbs out of a torn hole, the spider
+  stands on glowing rifts, the hive queen is a hill of flesh and eggs. They
+  attack with real fire, webs, beams and swarms, and turn to the fleet they
+  fight (PRs 440, 450).
+- **Space whales.** In Chill a whale and her calf swim round the sun, and in
+  some systems an elder too. They are there to be looked at (PR 440).
+- **Pick your ships.** Each team colour has three fleets to choose from, in the
+  setup under "Your ships" and in the Hangar, also during a game. It changes
+  the look only, and online the others see your choice (PR 461).
+
+  | Team | Usual | Also |
+  | --- | --- | --- |
+  | Mint | Gravity | Orb, Reef |
+  | Rose | Terran | Aexes, Thorn |
+  | Amber | Dice | Regal, Relic |
+  | Lilac | Alien | Dusk, Reef |
+
+- **Your commander.** The shirt under your frame opens the Hangar: pick one of
+  the ten characters, dress them and choose their colours. "In my frame" makes
+  them your picture, and the others see them, too (PRs 433, 438, 445).
+- **Gear to earn**, in the online galaxy. Pieces fall out of treasures or cost
+  10 dust. Each character also has a piece of their own: win a monster fight
+  with them as your commander. The Wing banner is yours while you are in a Wing
+  (PR 445).
+- **Nova and Ivan have new models.** Ivan put down his cross and his gun and has
+  his hands free (PRs 459, 462).
+- **Clearer icons on the map** for gems, orbs and what a flagship does
+  (PR 434).
+- **The app uses the whole screen**, also beside the camera hole, and no button
+  lies under it (PR 412). With the keyboard open the chat keeps its text field
+  and the newest line in view (PR 420).
+- **Updates without an install.** This update still installs as usual. After it,
+  an update that changes only pages and scripts is a small download, about
+  1.6 MB, and the pages load again by themselves (PR 415).
+
+The new models are downloaded once, when they are first needed: about 30 MB for
+the map, and 2 to 3 MB for each of the seven newer fleets someone flies. Until
+they are there you see dots.
+
+**On the site** (it follows `main`, no release needed)
+
+- Ships: seven new fleets of nine ships each: Thorn (black and grown), Dusk
+  (dark steel, violet light), Orb (grey spheres), Aexes (red war paint), Relic
+  (old bronze), Reef (sea creatures) and Regal (white and gold)
+  (PRs 439, 442, 448, 449, 453).
+- Ships: a **Full 4K** key shows most of them in full quality, and two fingers
+  zoom (PRs 451, 455, 456).
+- Monsters and whales have a page of their own (PR 440), and the buildings page
+  has twelve more (PR 435).
+- Characters: 90 more moves, from waves to dances, behind the Moves key
+  (PR 460). A character you tap says a line (PR 416), and everyone can dress up,
+  with 22 pieces to choose from (PR 433).
+- When someone speaks, the words wait for the voice and start once (PR 418).
+
+**The Pointella app** gets small updates without an install, too (PR 415).
+
 ## 2026-12-22, PR 414
 
 Since the release that morning (PR 390). Same rules, same messages: running
