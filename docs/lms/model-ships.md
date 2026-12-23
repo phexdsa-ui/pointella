@@ -13,6 +13,15 @@ whose ships are seen from a slant and show other sides as they turn.
 
 `<flag>`: shift, pierce, guard, jam, burst.
 
+| Team | Dart | Lance | Ward |
+| --- | --- | --- | --- |
+| Mint | `gravity-dart` | `destroyer` | `cruiser` |
+| Rose | `dart` | `slim-destroyer` | `heavy-cruiser` |
+| Amber | `dice-dart` | `dice-destroyer` | `dice-cruiser` |
+| Lilac | `alien-dart` | `alien-destroyer` | `alien-cruiser` |
+
+Chill's convoys fly `hauler` in their team's colour, pirates `raider` in rose.
+
 ## How it works
 
 - **Light models.** A whole model is about 295,000 triangles and 3 to 4 MB.
@@ -20,8 +29,9 @@ whose ships are seen from a slant and show other sides as they turn.
   16,000 to 38,000, about 5,000 and 1,200 triangles over the same corners) and
   `<id>.webp` (its texture, 1024 px): 0.4 to 1.2 MB a mothership. A flagship,
   never large on screen, gets about 6,000, 2,400 and 600 triangles and a
-  512 px texture: about 0.2 MB, all twenty about 4.5 MB. They load after the
-  motherships. The app downloads them once ([resources.md](../resources.md)).
+  512 px texture: about 0.2 MB, all twenty about 4.5 MB. A fleet's
+  ship, the hauler and the raider get 2,400, 700 and 220 triangles and 256 px:
+  under 0.1 MB each. All but the motherships load after those. The app downloads them once ([resources.md](../resources.md)).
   Redo them when a model changes.
 - **Drawing.** `games/lms/ship-art.js` draws them with plain WebGL2, no 3D
   library. The mesh goes by the size on screen. All of a frame's ships go on
@@ -54,13 +64,22 @@ Flagships:
 - Its modifier's dots (ring, beam, hex plates, waves, shards) play over it once
   you zoom in. At home a flagship stays a bright dot.
 
+Fleets, convoys and pirates (choices made while building: sizes, zooms, the
+wash and which ship flies as what):
+
+- Darts, Lances and Wards are 3D from zoom 0.8 in, plain dots further out and
+  at home. Their hulls are washed in the team colour, since at 10 to 30 px a
+  hull's own colours do not tell teams apart.
+- A convoy is three haulers in a line, a pirate one raider in its health ring,
+  both from zoom 0.2 in. Drones stay dots in their resource's colour.
+
 ## Steps
 
-1. Motherships. Built; Phex on the phone: "looks fine".
-2. Flagships, drawn bigger so they show at normal zoom, also in the setup, the
-   guide and the Hangar. Built.
-3. Darts, Lances and Wards, on the map, in the setup and the guide. Dots until
-   you zoom in.
+1. Motherships. Phex on the phone: "looks fine".
+2. Flagships, drawn bigger so they show at normal zoom.
+3. Darts, Lances and Wards, on the map, in the setup and the guide.
 4. Convoys and pirates in Chill.
+
+All built. Phex on going from 2 to 3: "just proceed".
 
 Checked by `tests/test-lms-model-ships.html`.

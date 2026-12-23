@@ -58,7 +58,7 @@ try {
 
   section('analysing at the hall\'s heart (?hall, quick bars)');
   frame = document.createElement('iframe');
-  frame.src = '../games/lms.html?test&hall&analyse=0.06';
+  frame.src = '../games/lms.html?test&hall&analyse=0.2'; // (a common one takes 2 s, so there is time to tap a second while it runs; a legend 36)
   document.body.append(frame);
   await until(() => frame.contentWindow?.__lms?.hallView?.isOpen, 15000);
   let w = frame.contentWindow, d = frame.contentDocument, q = (s) => d.querySelector(s), qa = (s) => [...d.querySelectorAll(s)];
@@ -71,7 +71,7 @@ try {
   check('a tap: the treasure turns in the beam', !!H.job && H.job.kind === 'kraken');
   await tap(q('#hall .hl-tr[data-key="watcher"]')); await wait(30);
   check('one at a time', H.job?.kind === 'kraken' && /One at a time/.test(q('#hall .hl-why').textContent));
-  check('the bar full: the look is yours, the treasure gone', await until(() => !H.job && w.__lms.looks.owned[id1] === 1 && !q('#hall .hl-tr[data-key="kraken"]'), 15000));
+  check('the bar full: the look is yours, the treasure gone', await until(() => !H.job && w.__lms.looks.owned[id1] === 1 && !q('#hall .hl-tr[data-key="kraken"]'), 40000));
   check('…its name and rarity shown', q('#hall .hl-why').textContent.includes(LOOT[id1].name));
   await tap(q('#hall .hl-tr[data-key="wyrm"]')); await wait(30);
   check('analysing the next', H.job?.kind === 'wyrm');

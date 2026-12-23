@@ -5,7 +5,8 @@
 //
 //   PW_MODULES=<folder>/node_modules node tools/model-kit/game.mjs <out folder> <texture px> <ship id> [<ship id> ...]
 //   e.g. … game.mjs src/ships/game 1024 mothership gravity-mothership dice-mothership alien-mothership
-//        … game.mjs src/ships/game 512 flag-shift alien-shift …   under 1024 px: a small ship, with lighter meshes
+//        … game.mjs src/ships/game 512 flag-shift alien-shift …   under 1024 px: a flagship, with lighter meshes
+//        … game.mjs src/ships/game 256 dart alien-dart …         under 512 px: a fleet's ship, lighter still
 //
 // The folder needs @gltf-transform/core, /extensions, /functions, meshoptimizer and sharp (as for finish.mjs).
 //
@@ -28,7 +29,7 @@ const sharp = need('sharp');
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 const SMALL = Number(PX) < 1024;   // a flagship, never large on screen: lighter, and its near mesh may cross seams too
-const LODS = SMALL ? [6000, 2400, 600] : [16000, 5000, 1200];   // triangles: near, middle, far (near, a mesh of many loose parts keeps more)
+const LODS = Number(PX) < 512 ? [2400, 700, 220] : SMALL ? [6000, 2400, 600] : [16000, 5000, 1200];   // triangles: near, middle, far (near, a mesh of many loose parts keeps more)
 
 mkdirSync(OUT, { recursive: true });
 for (const id of IDS) {
@@ -54,7 +55,7 @@ for (const id of IDS) {
   const attrs = new Float32Array(count * 5); for (let i = 0; i < count; i++) { attrs.set(nor.subarray(i * 3, i * 3 + 3), i * 5); attrs[i * 5 + 3] = U[i * 2]; attrs[i * 5 + 4] = U[i * 2 + 1]; }
   let idx = Uint32Array.from(all); const full = idx.length / 3, lists = [], errs = [];
   for (const [i, n] of LODS.entries()) {
-    const [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 0.8, 0.8], null, n * 3, [SMALL ? 0.045 : 0.02, 0.06, 0.2][i], i || SMALL ? ['Permissive', 'Prune'] : []);   // near: never across a seam of the texture, which smears it
+    const [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 0.8, 0.8], null, n * 3, (Number(PX) < 512 ? [0.12, 0.2, 0.4] : [SMALL ? 0.045 : 0.02, 0.06, 0.2])[i], i || SMALL ? ['Permissive', 'Prune'] : []);   // near: never across a seam of the texture, which smears it
     idx = o; lists.push(o); errs.push(e.toFixed(3));
   }
   // only the corners still in use, in the order they are drawn

@@ -194,9 +194,8 @@ The Gravity ones (`gravity-<id>`), from the picture of the Gravity cruiser:
 | Burster | a cracked glowing core, dark spikes, a dagger bow |
 
 In the parade each look flies past on its own. The game's
-motherships and flagships are light versions of these models in 3D
-([lms/model-ships.md](lms/model-ships.md)); its fleets still draw
-their own dot hulls.
+ships are light versions of these models in 3D
+([lms/model-ships.md](lms/model-ships.md)).
 
 ### Made with Sogni
 
