@@ -7,7 +7,7 @@
 //                             (uniforms uTime, uSize, uScale = drawing height in px)
 //   dotsMaterial(size, { team })  with team ({ value: THREE.Color }, linear): the highlights
 //                             take the team colour
-//   loadShip(id, material, { step, len })
+//   loadShip(id, material, { step, len, full })   full: the full model instead of the light copy (entries with `full`)
 //     returns { root, model, dots, textured, lines, size }
 //   loadModel(entry, { model, lines }, material, { step, len })   the same for a model of another
 //                             list (the buildings, src/builds/builds.js); entry: title, turn, angle, minLen
@@ -34,7 +34,25 @@ export function dotsMaterial(size = 3.4, { team = null } = {}) {
   });
 }
 
-export const loadShip = (id, material, opts) => loadModel(SHIPS[id], shipFiles(id), material, opts);
+export const loadShip = (id, material, { full = false, ...opts } = {}) => {
+  const S = SHIPS[id], f = shipFiles(id);
+  return full && f.full ? loadModel({ ...S, title: `full ${S.title}, ${S.full} MB` }, { ...f, model: f.full }, material, opts) : loadModel(S, f, material, opts);
+};
+
+// Gives a loaded ship's graphics memory back (a full one takes well over 100 MB). Its copies (teamShip) must be gone.
+export function dropShip(ship) {
+  ship.root.traverse((o) => {
+    o.geometry?.dispose();
+    if (o.isMesh) { for (const v of Object.values(o.material)) if (v?.isTexture && v !== o.material.envMap) { v.dispose(); v.image?.close?.(); } o.material.dispose(); }
+  });
+}
+
+// What a ship is made of: { faces, texture (its width in px) }
+export function shipDetail(ship) {
+  let faces = 0, texture = 0;
+  ship.model.traverse((o) => { if (!o.isMesh) return; faces += (o.geometry.index ?? o.geometry.attributes.position).count / 3; texture = Math.max(texture, o.material?.map?.image?.width ?? 0); });
+  return { faces, texture };
+}
 
 export async function loadModel(S, f, material, { step = async () => {}, len = 10 } = {}) {
   await step(0.1, `Downloading the ${S.title}…`);
