@@ -29,10 +29,10 @@ export const MODELS = {
 /** The quality settings as named sets, one name for the whole way from picture to model (`--pipeline`, here and in sogni.mjs).
  *  Another purpose is another entry. `picture`: which picture models it starts with; `model`: Pixal3D's settings, at most
  *  700 000 triangles and 4096 / 2048 / 1024 (colour, normals, shadows in the folds);
- *  `head`: the head is made a second time, large, and set on the body (join.mjs). */
+ *  `head`: a second, large picture of the head is laid onto the model's face (join.mjs). */
 export const PIPELINES = {
   default: { about: 'our usual settings, for the game: quick, about 20 MB', picture: { picture: 'qwen', words: 'zimage' }, model: { shapeResolution: 1536, meshTargetFaces: 300000, textureSize: 2048, normalMapSize: 1024, ambientOcclusionSize: 512 } },
-  high: { about: 'everything at its best and a sharp head, for renders and close-ups: slower, about 125 MB', head: true, picture: { picture: 'qwen-best', words: 'zimage' }, model: { shapeResolution: 1536, meshTargetFaces: 700000, textureSize: 4096, normalMapSize: 2048, ambientOcclusionSize: 1024 } } };
+  high: { about: 'everything at its best and a sharp head, for renders and close-ups: slower, about 65 MB', head: true, picture: { picture: 'qwen-best', words: 'zimage' }, model: { shapeResolution: 1536, meshTargetFaces: 700000, textureSize: 4096, normalMapSize: 2048, ambientOcclusionSize: 1024 } } };
 const pipelines = () => Object.entries(PIPELINES).map(([k, p]) => `${k.padEnd(9)} ${p.about}`);
 /** A model by its name or its number in the list; nothing typed is the usual one, undefined when there is none like it. */
 export const findModel = (list, s) => (s ? list.find((m, i) => m.name === s.toLowerCase() || String(i + 1) === s) : list[0]);
@@ -44,7 +44,7 @@ const ARMS = 'arms straight and held out from the body at about 45 degrees, palm
 // Krea from words raises the arms to the camera with that; this in turn makes Z-Image put the hands on the hips (2026-12-22)
 const ARMS_DOWN = 'both arms hang down, straight and relaxed, held a little away from the sides, with a clear gap between arms and body; the hands hang beside the thighs and touch nothing, palms facing the thighs, fingers relaxed and apart; the arms are not raised, not bent and do not reach forward;';
 const BODY = (arms) => `standing in an A-pose, facing the camera directly: ${arms} feet shoulder-width apart. ${FACE} The whole body in frame from the hair to the soles, with margin all round. ${GROUND}`;
-// with its collar the head has something to be joined at
+// framed as the head is cut out of the whole picture
 const BUST = `close-up of the head, the neck and the tops of both shoulders with the whole collar, seen exactly from the front, the whole head with all of its hair in frame, with margin above it. ${FACE} ${GROUND}`;
 const HEAD = `close-up of the head and neck only, seen exactly from the front, the whole head with all of its hair in frame, with margin all round. ${FACE} ${GROUND}`;
 
@@ -271,7 +271,7 @@ async function main() {
       if (!kit) say('join.mjs is not beside this file, so the body gets no sharp head.');
       else {
         let near = chosen; try { near = kit.cropHead(chosen, zlib); } catch { /* another kind of picture: Sogni gets the whole one */ }
-        say('Now the head, large, from the picture you chose. Take the one that looks most like it and shows the collar.');
+        say('Now the head, large, from the picture you chose: it is laid onto the model\'s face. Take the one that looks most like it.');
         face = await choose({ picture: Buffer.from(near), bust: true, tag: 'head' }); if (!face) return; if (face === 'skip') face = null;
       }
     }
@@ -282,9 +282,9 @@ async function main() {
     const file = path.join(dir, `${name}${o.head ? '-head' : ''}.glb`), page = path.join(dir, 'look.html');
     let glb = await model3d('Making the 3D model', chosen, face ? path.join(dir, `${name}-body.glb`) : file);
     if (face) {
-      let why = ''; const part = path.join(dir, `${name}-head.glb`);
-      try { const h = await model3d('Making the 3D head', face, part); say('Setting the head on the body…'); const r = kit.join(glb, h, zlib); if (r.off > kit.FITS) why = 'the two heads are too different'; else glb = Buffer.from(r.glb); } catch (e) { why = e.message; }
-      if (why) say(`The sharp head could not be set on (${why}). You get the body with its own head${fs.existsSync(part) ? ', and the sharp one beside it' : ''}.`);
+      let why = '';
+      try { say('Laying the head picture onto the model…'); const r = kit.join(glb, face, zlib); if (r.off > kit.FITS) why = 'the picture does not fit the model\'s face'; else glb = Buffer.from(r.glb); } catch (e) { why = e.message; }
+      if (why) say(`No sharp face this time: ${why}. You get the body with its own face.`);
       fs.writeFileSync(file, glb);
     }
     const c = checkModel(glb);
