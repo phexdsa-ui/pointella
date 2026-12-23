@@ -61,7 +61,7 @@ GitHub allows a site 1 GB. With the released game's copy in `/lms/` ours was at 
 90 MB on their way. So the Pages workflow takes some models out of what it publishes (`tests/off-site.mjs`, 704 MB after it), and pages on the
 site load them from the repo's main branch (`REPO` in `src/res/keep.js`), kept in the browser under their hash like the rest:
 
-- the light copies of the ships `offSite()` in `src/ships/ships.js` names: Thorn, Dusk and by itself every fleet added later. The older
+- the light copies of the ships `offSite()` in `src/ships/ships.js` names: Thorn, Dusk, Orb, Aexes and by itself every fleet added later. The older
   fleets (Gravity, Terran, alien, dice, Rim) stay on the site: the game's opening flies some of them;
 - everything in `models-full/`: full-quality models ([ships.md](ships.md), "Light copies and full models").
 
