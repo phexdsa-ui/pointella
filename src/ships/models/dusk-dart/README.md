@@ -6,6 +6,7 @@ A ship of the Dusk faction ([docs/ships.md](../../../../docs/ships.md), "The fle
 | --- | --- |
 | `source/picture.jpg` | the picture (2026-12-23), made on Sogni from words alone |
 | `dusk-dart.glb` | textured model from that one picture, about 300,000 faces, 2K texture |
+| `models-full/ships/dusk-dart.glb` | the full model, about 700,000 faces, 4K texture: step 2 with `--texture 4096 --faces 700000` |
 | `dusk-dart-low.glb` | the same mesh cut to about 20,000 faces, for the highlights |
 
 The words: "A tiny alien fighter: just one thick crescent blade shape, tips pointing forward, with a small pointed cockpit pod in the middle and one violet light. Same alien fleet style: dark gunmetal overlapping plates with clean polished silver edges, no rust, curved scythe-blade shapes, a few clean glowing violet seams between the plates, round glowing violet lights. Mirror symmetric left and right, flat closed smooth underside. Thick solid shapes, no legs, no fins pointing down, no guns, no windows, no thin parts."

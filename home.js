@@ -35,7 +35,7 @@ export const FEATURED = [
   },
   {
     section: 'resources', kind: 'page', title: 'Ships',
-    about: 'Ten fleets and forty-five flagships, in team colours. Turn them, or let two fight.',
+    about: 'Twelve fleets and fifty-five flagships, in team colours. Turn them, or let two fight.',
     file: 'games/ships.html', card: 'thumbs/fleets.jpg', tour: 'games/ships.html?tour=1',
   },
   {
@@ -175,6 +175,8 @@ export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
   { date: '2026-12-23', title: 'The Relic fleet', pic: 'thumbs/relic.jpg', text: 'A new faction of ancient bronze ships, their shells open round lenses of light in the team colour: a mothership, a cruiser, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=relic-mothership' },
+  { date: '2026-12-23', title: 'The Regal fleet', pic: 'thumbs/regal.jpg', text: 'A new faction of pearl-white hulls edged in polished gold: a mothership, a cruiser, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=regal-destroyer' },
+  { date: '2026-12-23', title: 'The Reef fleet', pic: 'thumbs/reef.jpg', text: 'The Alien ships in a second look, as sea creatures in dark metal: a jellyfish mothership, a spiral shell cruiser, a squid, a ray and five flagships.', page: 'games/ships.html?ship=reef-mothership' },
   { date: '2026-12-23', title: 'The Aexes fleet', pic: 'thumbs/aexes.jpg', text: 'A new faction of red armour, black war paint and steel edges: a mothership, a cruiser like a double axe, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=aexes-cruiser' },
   { date: '2026-12-23', title: 'The Orb fleet', pic: 'thumbs/orb.jpg', text: 'A new faction of grey spheres with a belt round the middle and long rods behind. The mothership is broken open, with a lit city inside.', page: 'games/ships.html?ship=orb-mothership' },
   { date: '2026-12-23', text: 'Last Man Standing: win gear for your commander from monsters and treasures, and see who the others are, on the map and in your Wing.', page: 'games/lms.html?hangar=commander' },

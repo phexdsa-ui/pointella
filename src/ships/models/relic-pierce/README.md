@@ -6,6 +6,7 @@ A ship of the Relic faction ([docs/ships.md](../../../../docs/ships.md), "The fl
 | --- | --- |
 | `source/picture.jpg` | the picture (2026-12-23), made on Sogni from words alone |
 | `relic-pierce.glb` | textured model from that one picture, about 300,000 faces, 2K texture |
+| `models-full/ships/relic-pierce.glb` | the full model, about 700,000 faces, 4K texture: step 2 with `--full` |
 | `relic-pierce-low.glb` | the same mesh cut to about 20,000 faces, for the highlights |
 
 The words: "A majestic ancient alien flagship starship, long low sleek pointed bronze hull, three pairs of long curved armour blades arching over its back from stern to prow like half open shells, floating slightly off the hull, under them a long recessed glowing cyan core in a dark mechanical trench, sharp layered prow, wide engine block with thick rings behind. Clean precise machine-made starship, not organic: every shell is built of many overlapping armour plates with crisp raised bevelled edges, thin engraved geometric line patterns, deep clean panel gaps, small rivets and vents. Mirror-polished antique bronze and gold-bronze metal with sharp bright reflections, dark gunmetal inner machinery made of crisp ribs, rings and pistons, small cyan light slits along the plate seams. Mirror symmetric left and right. Thick solid shapes, no wood grain, no smears, no roots, no legs, no thin parts."

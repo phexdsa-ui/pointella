@@ -26,9 +26,9 @@ starters. can we render them with texture and then add our dot style on top
 
 ## The page
 
-Tabs for the fleet (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Aexes, Relic, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
-Play all. A faction's tab has its flagships too, so a whole faction is in one place; Flags has those of every faction (a choice made while building). The layout is the viewer page of [ui-patterns.md](ui-patterns.md): nothing can lie on anything else (Phex: "overlaps like those are a nogo"). Drag to turn, the
-wheel zooms; it turns slowly by itself. Loading shows the row of progress
+Tabs for the fleet (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Aexes, Reef, Regal, Relic, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
+Play all. A faction's tab has its flagships too, so a whole faction is in one place; Flags has those of every faction (a choice made while building). The layout is the viewer page of [ui-patterns.md](ui-patterns.md): nothing can lie on anything else (Phex: "overlaps like those are a nogo"). Drag to turn, two fingers or the
+wheel zoom; it turns slowly by itself. Loading shows the row of progress
 dots, as on the rigged characters page. Choices made while building: the
 ship scaled to fit the narrower side of the screen, a key light, a blue rim
 light and a soft sky light; the highlights in the face's blue, only the edges
@@ -41,10 +41,34 @@ its weapon ahead (Phex: "moving them out and the next in. with effects playing
 while they stand?": a battle against a mark far off its nose that never fires
 back and is never drawn), and flies out the other side; then the next, round
 and round, the next one loading while this one stands. Its name is big in
-Bungee with its fleet under it (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Aexes, Relic, Rim: the entry's `set`; a flagship's faction: its `look`). Each ship comes in the next
+Bungee with its fleet under it (Gravity, Terran, Alien, Dice, Thorn, Dusk, Orb, Aexes, Reef, Regal, Relic, Rim: the entry's `set`; a flagship's faction: its `look`). Each ship comes in the next
 team's colour (Phex: "go through colors too"). A new ship shows only once it is
 placed off to the side (it once flashed in the middle for a frame). It turns Turn on and Battle off; tapping Play all
 again, Turn, Highlights, Battle or a name stops it.
+
+## Light copies and full models
+
+Phex (2026-12-23): "are we showing the full quality ships in the test or lighter copies?", then "yes I want the test with the full
+modules too", to see which ones scenes should use: "the low quality are probably perfect for the battle map - but for scenes ... we
+maybe use the high ones. lets see". Not decided yet; everything still uses the light copies.
+
+| | Light copy | Full model |
+| --- | --- | --- |
+| Faces | about 300 000 | about 700 000 |
+| Colour texture | 2K | 4K |
+| File | 6 to 11 MB | 12 to 19 MB |
+| Where | `src/ships/models/<id>/<id>.glb` | `models-full/ships/<id>.glb` |
+
+The key **Full 4K** (or `?full=1`) swaps the ship on show for its full model from the same side, so the two can be compared, and back;
+it is there only for a ship that has one (`full` in its entry: the file's size in MB). The line under the ships says which one is on
+show. Two fingers zoom in, on a computer the wheel. Only the full model on show stays in memory (the next one too in Play all); the other ship
+in a battle is a light copy. These are choices made while building.
+
+- **Who has one**: Dusk, Aexes, Reef, Regal and Relic, all nine of each (Phex: "they all should be in 2 qualities"). Thorn was made at 300 000 faces, so there is no fuller version.
+- **How it is made**: from the same raw model with the same `finish.mjs` settings (the ship's README) plus `--texture 4096 --faces 700000` (Relic: `relic.mjs` with `--full`);
+  only its `<id>.glb` goes in, the highlights come from the light copy's clean mesh.
+- **Not on the site**: the page loads them straight from the repo, and the light copies of Thorn, Dusk, Orb, Aexes, Reef, Regal, Relic and every newer fleet too
+  ([resources.md](resources.md), "Left in the repo"). They are in no app.
 
 ## Team colours
 
@@ -209,7 +233,39 @@ then "Yes, make the fleet". The name is Phex's: "Aexes is their name".
 The red stays red in every team; the team colour is in the engines and the dot highlights, and the steel is made neutral so it does not
 take it (`finish.mjs --maps --crimson`). Choices made while building, for Phex to confirm: the weapons, the red that stays.
 
-**Relic** (2026-12-23) is a ninth faction: ancient bronze machines whose thick armour shells stand open round dark machinery and round
+**Reef** (2026-12-23) is the Alien ships in a second look, as sea creatures: plates of dark pewter with a violet and teal sheen,
+mother-of-pearl, and aqua lights. Phex, with a picture of a sea-creature fleet: "those as variant of our existing ones"; that "our
+existing ones" are the Alien ships is how it was read while building. To the first six: "arent it 9?", so it has all nine. Only the
+idea comes from the picture; the shapes are our own, made from words, and the picture went into no model
+([reef-look.jpg](mocks/ships/reef-look.jpg)).
+
+| Ship | Look | Files |
+| --- | --- | --- |
+| Reef mothership (`reef-mothership`) | a jellyfish: a bell of coloured glass over a hanging city, six arms round it | `models/reef-mothership/` |
+| Reef cruiser (`reef-cruiser`) | a spiral shell with a gun deck for a bow | `models/reef-cruiser/` |
+| Reef destroyer (`reef-destroyer`) | a squid, its arms closed round the lance | `models/reef-destroyer/` |
+| Reef dart (`reef-dart`) | a ray in metal | `models/reef-dart/` |
+
+The aqua lights are in the team colour; the plates, the pearl and the glass keep their own (`finish.mjs --maps --skin`). Choices made
+while building, for Phex to confirm: a fleet with a tab of its own beside the Alien one, the name, the weapons.
+
+**Regal** (2026-12-23) is a faction of its own: pearl-white armour plates edged in polished gold, with black slots between them. Phex, with a
+picture of a white and gold spired fleet: "got to be able to make something out of that too?" Only the mood comes from it; the shapes are
+our own, and the picture went into no model. Phex said to the first four looks "dont like those", to the second round yes as one fleet
+([regal-look.jpg](mocks/ships/regal-look.jpg)), and to the first 3D "fear they are too low quality". So every model has its picture laid back on
+([model-kit.md](model-kit.md), "Laying the picture back on"), and the ships whose first picture gave a melted or lopsided model got a new one.
+
+| Ship | Look | Files |
+| --- | --- | --- |
+| Regal mothership (`regal-mothership`, drawn as "Crown") | a broad split-nosed hull, a golden wheel in each side, white towers on its back | `models/regal-mothership/` |
+| Regal cruiser (`regal-cruiser`, "Lance") | a flat armoured arrowhead with two golden points and two upright horns | `models/regal-cruiser/` |
+| Regal destroyer (`regal-destroyer`, "Glaive") | two long blades forward, golden fins on the back | `models/regal-destroyer/` |
+| Regal dart (`regal-dart`, "Seraph") | a needle nose, one pair of crescent wings | `models/regal-dart/` |
+
+The gold is real metal (it mirrors the page's surroundings) and stays gold in every team, as the white stays white; the team colour is in
+the engines and the dot highlights. Choices made while building, for Phex to confirm: the name, the weapons, the blue crystals that stay blue. Each has a full model too (`models-full/ships/regal-*.glb`, 700 000 faces, 4K).
+
+**Relic** (2026-12-23) is a faction of its own: ancient bronze machines whose thick armour shells stand open round dark machinery and round
 lenses of light. Phex, with a picture of dark bronze ships: "any idea to those?". Only the mood comes from it; the shapes are our own, made
 from words, and the picture went into no model. Phex picked the open shells ("Seed") out of four looks, called the first model
 "general low quality", and after a redrawn one with plates and engraved lines said "Yes, make the fleet" and "Yes, as 'Relic'"
@@ -224,7 +280,7 @@ from words, and the picture went into no model. Phex picked the open shells ("Se
 
 Its light is the team's: lenses, engines and the row of small lamps along the edge take the team colour, the bronze stays. The
 generator tears a light that lies behind something, so `tools/model-kit/relic.mjs` builds the lamps as shapes of their own
-([model-kit.md](model-kit.md)). Choices made while building, for Phex to confirm: the weapons.
+([model-kit.md](model-kit.md)). Choices made while building, for Phex to confirm: the weapons. Each has a full model too (`models-full/ships/relic-*.glb`, 700 000 faces, 4K).
 
 The Rim set (2026-12-22): working ships and pirates, the first ones made with
 Sogni instead of Tripo. Phex: "can you try creating a 3D model there? for some
@@ -308,16 +364,6 @@ The Orb ones (`orb-<id>`), built by code like the rest of that fleet:
 | Jammer | half a ball, open to the front like a bowl, a sender on a mast in it |
 | Burster | the ball blown into eight pieces round a burning core |
 
-The Relic ones (`relic-<id>`), from words like the rest of that fleet:
-
-| Flagship | Relic |
-| --- | --- |
-| Shifter | a long spearhead through a broken ring |
-| Piercer | a slim split hull, a beam of light in the trench on its back |
-| Bulwark | a dome of stacked shells with a lens in the bow |
-| Jammer | a ball of dark glass with light running through it, held by four claws |
-| Burster | four open shells round a chain of three lenses |
-
 The Aexes ones (`aexes-<id>`), from words like the rest of that fleet:
 
 | Flagship | Aexes |
@@ -327,6 +373,36 @@ The Aexes ones (`aexes-<id>`), from words like the rest of that fleet:
 | Bulwark | layers of thick red shield plates over the whole ship |
 | Jammer | a war drum on its back: a round dark dish with a red middle, horns round it |
 | Burster | a spiked mace: a round armoured head on a dark shaft |
+
+The Reef ones (`reef-<id>`), from words like the rest of that fleet:
+
+| Flagship | Reef |
+| --- | --- |
+| Shifter | a cowrie, dark above, mother-of-pearl below, a lit seam between |
+| Piercer | a narwhal with a twisted lance of mother-of-pearl |
+| Bulwark | a trilobite, rows of shell plates behind a shield |
+| Jammer | a scallop upright on its back is the dish |
+| Burster | a sea urchin, spikes round a burning core |
+
+The Regal ones (`regal-<id>`), redrawn from the destroyer's and the dart's pictures:
+
+| Flagship | Regal |
+| --- | --- |
+| Shifter | a flat ring round a blue crystal disc, two crescents round the ring |
+| Piercer | one long spear with a golden rail in a slot along its top, four crescent blades at the stern |
+| Bulwark | layered shield plates with golden rims, two blunt crescents forward |
+| Jammer | a golden sphere on its back between two curved blades |
+| Burster | a claw of two long blades round a blue sphere |
+
+The Relic ones (`relic-<id>`), from words like the rest of that fleet:
+
+| Flagship | Relic |
+| --- | --- |
+| Shifter | a long spearhead through a broken ring |
+| Piercer | a slim split hull, a beam of light in the trench on its back |
+| Bulwark | a dome of stacked shells with a lens in the bow |
+| Jammer | a ball of dark glass with light running through it, held by four claws |
+| Burster | four open shells round a chain of three lenses |
 
 In the parade each look flies past on its own. The game's
 ships are light versions of these models in 3D
@@ -366,7 +442,10 @@ mothership, the dice destroyer: about as wide at both ends).
 
 ## Tests
 
-`tests/test-ships-fleets.html` and `tests/test-ships-flagships.html` (Resources group; checks in
-`tests/ships-each.js`), with simulated touches, for every ship in the list: it loads with its texture and its highlights, is drawn
+`tests/test-ships-full.html`: the full models, their key and the zoom.
+
+`tests/test-ships-fleets.html`, `-fleets-2`, `-fleets-3` and `tests/test-ships-flagships.html`, `-flagships-2`, `-flagships-3` (Resources group;
+checks in `tests/ships-each.js`, which shares the ships out evenly: a new fleet needs no change there; when a page comes near its limit, raise `PARTS`
+and add a page), with simulated touches, for every ship in the list: it loads with its texture and its highlights, is drawn
 frame after frame, turns by itself, Turn stops and starts that, a drag turns
 it, Highlights hides and shows the dots.

@@ -35,6 +35,10 @@ scaled down JPEGs of the originals.
 
 - [relic-fleet.jpg](ships/relic-fleet.jpg): the nine finished bronze ships and
   their four team colours; Phex: "Yes, as 'Relic'" ([../ships.md](../ships.md)).
+- [regal-look.jpg](ships/regal-look.jpg): the first four ships of the white and
+  gold fleet, second round; Phex said yes to them as one fleet ([../ships.md](../ships.md)).
+- [reef-look.jpg](ships/reef-look.jpg): the nine pictures of the sea-creature
+  fleet; Phex picked the cruiser to be built first ([../ships.md](../ships.md)).
 - [aexes-look.jpg](ships/aexes-look.jpg): the first four ships of the red war-paint
   fleet, second round; Phex: "those are good now" ([../ships.md](../ships.md)).
 - [orb-look.jpg](ships/orb-look.jpg): the look of the grey sphere fleet, a

@@ -6,6 +6,7 @@ A ship of the Relic faction ([docs/ships.md](../../../../docs/ships.md), "The fl
 | --- | --- |
 | `source/picture.jpg` | the picture (2026-12-23), made on Sogni from words alone |
 | `relic-jam.glb` | textured model from that one picture, about 300,000 faces, 2K texture |
+| `models-full/ships/relic-jam.glb` | the full model, about 700,000 faces, 4K texture: step 2 with `--full` |
 | `relic-jam-low.glb` | the same mesh cut to about 20,000 faces, for the highlights |
 
 The words: "An alien flagship: a compact pointed bronze hull with one very large round glowing cyan sphere standing on its back, held by four thick curved bronze armour claws around it, two short broad shells at the sides. Same ancient alien fleet: clean precise machine-made starship, not organic, shells built of many overlapping armour plates with crisp raised bevelled edges, engraved geometric lines, deep clean panel gaps. Polished antique bronze metal with sharp bright reflections, dark gunmetal machinery of crisp ribs and thick rings between the shells, round glowing cyan reactor lenses set in thick bronze rings. Mirror symmetric left and right, flat closed underside. Thick solid shapes, no wood grain, no smears, no legs, no fins pointing down, no guns, no thin parts."

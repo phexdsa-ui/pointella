@@ -6,6 +6,7 @@ A ship of the Aexes faction ([docs/ships.md](../../../../docs/ships.md), "The fl
 | --- | --- |
 | `source/picture.jpg` | the picture (2026-12-23), made on Sogni from words alone |
 | `aexes-burst.glb` | textured model from that one picture, about 300,000 faces, 2K texture |
+| `models-full/ships/aexes-burst.glb` | the full model, about 700,000 faces, 4K texture: step 2 with `--texture 4096 --faces 700000` |
 | `aexes-burst-low.glb` | the same mesh cut to about 20,000 faces, for the highlights |
 
 The words: "A savage alien flagship shaped like a spiked mace: a big round armoured head of crimson plates cracked open with molten orange furnace light shining out between them, a crown of eight short thick steel spikes round the head, behind it a strong dark steel shaft hull with two swept crimson blade fins and heavy engines. Same alien war fleet style: layered glossy crimson lacquered armour plates with visible panel lines, polished bright bare-steel cutting edges, bold jagged black tribal war paint slashed across the red, dark gunmetal machinery, pipes and gun turrets in open trenches between the plates, a little molten orange light deep inside. Mirror symmetric left and right. Fast, brutal, expensive, extremely detailed science fiction concept art."

@@ -86,8 +86,8 @@ function tabInView(w, h) {
   const row = d().getElementById('sets').getBoundingClientRect(), on = d().querySelector('#sets .on').getBoundingClientRect();
   return [boxesApart(w, h), (on.left < row.left - 1 || on.right > row.right + 1) && 'the open tab is scrolled out of its row'].filter(Boolean).join(' · ');
 }
-async function open(url, ready, ms = 90000, [w, h] = [412, 800]) {
-  frame.style.width = `${w}px`; frame.style.height = `${h}px`;
+async function open(url, ready, ms = 90000) {
+  frame.style.width = '412px'; frame.style.height = '800px';
   frame.src = `../${url}`;
   await wait(100);
   return until(() => W().location.href.includes(url.split('?')[0]) && ready(), ms);
@@ -97,13 +97,20 @@ try {
   section('ships');
   check('it loads', await open('games/ships.html', () => W().__ships?.ship));
   await sizes('ships', tabInView);
-  for (const [set, n] of [['terran', 9], ['alien', 9], ['dice', 9], ['thorn', 9], ['dusk', 9], ['orb', 9], ['aexes', 9], ['relic', 9], ['rim', 3], ['flagship', 45]]) {
+  for (const [set, n] of [['terran', 9], ['alien', 9], ['dice', 9], ['thorn', 9], ['dusk', 9], ['orb', 9], ['aexes', 9], ['reef', 9], ['regal', 9], ['relic', 9], ['rim', 3], ['flagship', 55]]) {
     await tap(d().querySelector(`#sets [data-set="${set}"]`));
     const keys = [...d().querySelectorAll('#fleet .pt-key')].filter((b) => !b.hidden);
     check(`tap ${set}: its tab is lit, only its ships are there, the first one loads`, d().querySelector(`#sets [data-set="${set}"]`).classList.contains('on') && keys.length === n
       && keys[0].classList.contains('on') && await until(() => W().__ships.ship === keys[0].dataset.ship, 90000), `${keys.length} ${W().__ships.ship}`);
   }
   await sizes('the flagships', tabInView);
+  { // the lettering loads late and widens the tabs: the lit one must not slip out of its row (it did, with ten fleets)
+    const row = d().querySelector('#sets'), tab = row.querySelector('[data-set="relic"]'), tabs = [...row.querySelectorAll('.pt-tab')], inside = () => { const r = row.getBoundingClientRect(), k = tab.getBoundingClientRect(); return k.left >= r.left - 1 && k.right <= r.right + 1; };
+    await tap(tab); await until(() => W().__ships.ship === 'relic-mothership', 90000);
+    for (const b of tabs) b.style.letterSpacing = '6px';
+    check('the tabs grow wider after the lit one was scrolled to: it is brought back into view', await until(inside, 3000));
+    for (const b of tabs) b.style.letterSpacing = '';
+  }
   { // a faction's tab has its flagships: one opened there stays there, and Flags keeps it on show
     const on = (set) => d().querySelector(`#sets [data-set="${set}"]`).classList.contains('on'), key = () => d().querySelector('#fleet [data-ship="dusk-guard"]');
     await tap(d().querySelector('#sets [data-set="dusk"]')); await until(() => W().__ships.ship === 'dusk-mothership', 90000);
@@ -112,11 +119,10 @@ try {
     await tap(d().querySelector('#sets [data-set="flagship"]')); await wait(300);
     check('tap Flags: the same ship stays, its key lit there too', on('flagship') && W().__ships.ship === 'dusk-guard' && !key().hidden && key().classList.contains('on'), W().__ships.ship);
   }
-  { // opened by a link to a ship far along, on a slow line: the fonts come in after the first show and widen the tabs
-    await open('games/ships.html?ship=relic-mothership', () => W().__ships?.ship === 'relic-mothership', 90000, [760, 620]); await W().document.fonts.ready; await settle();
-    const wide = d().createElement('style'); wide.textContent = '#sets .pt-tab { letter-spacing: 5px; }'; d().head.append(wide);
-    d().fonts.dispatchEvent(new (W().Event)('loadingdone')); await settle();
-    const bad = tabInView(760, 620); check('a link to a Relic ship: its tab is whole in view, also when the fonts come in late', d().querySelector('#sets .on').dataset.set === 'relic' && !bad, bad);
+  { // a ship with a full model has one key more
+    await tap(d().querySelector('#sets [data-set="dusk"]')); if (W().__ships.ship !== 'dusk-guard') await tap(d().querySelector('#fleet [data-ship="dusk-guard"]'));
+    check('a ship with a full model shows its key', await until(() => W().__ships.ship === 'dusk-guard' && !d().getElementById('full').hidden, 90000));
+    await sizes('ships with the Full 4K key', tabInView);
   }
   { // two quick taps: the last one wins, and only one ship is in the scene
     const [a, b] = ['terran', 'alien'].map((x) => d().querySelector(`#sets [data-set="${x}"]`));

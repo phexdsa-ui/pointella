@@ -6,6 +6,7 @@ A ship of the Relic faction ([docs/ships.md](../../../../docs/ships.md), "The fl
 | --- | --- |
 | `source/picture.jpg` | the picture (2026-12-23), made on Sogni from words alone |
 | `relic-destroyer.glb` | textured model from that one picture, about 300,000 faces, 2K texture |
+| `models-full/ships/relic-destroyer.glb` | the full model, about 700,000 faces, 4K texture: step 2 with `--full` |
 | `relic-destroyer-low.glb` | the same mesh cut to about 20,000 faces, for the highlights |
 
 The words: "A lean fast alien destroyer: a long narrow bronze hull between two straight slim armour shells like the halves of a pod, one round glowing cyan lens at the front between the shell tips, a thick ringed engine block behind. Same ancient alien fleet: clean precise machine-made starship, not organic, shells built of many overlapping armour plates with crisp raised bevelled edges, engraved geometric lines, deep clean panel gaps. Polished antique bronze metal with sharp bright reflections, dark gunmetal machinery of crisp ribs and thick rings between the shells, round glowing cyan reactor lenses set in thick bronze rings. Mirror symmetric left and right, flat closed underside. Thick solid shapes, no wood grain, no smears, no legs, no fins pointing down, no guns, no thin parts."

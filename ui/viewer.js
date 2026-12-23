@@ -41,21 +41,20 @@ export function pickRow(el) {
     el.classList.toggle('more-right', el.scrollLeft < max - 4);
   };
   el.addEventListener('scroll', edges, { passive: true });
-  new ResizeObserver(edges).observe(el);
+  let shown = null;
+  // The lettering loads after the first scroll and makes the keys wider: the lit one is brought back into view then.
+  const sizes = new ResizeObserver(() => show(shown));
+  sizes.observe(el);
   edges();
   // Scrolls the row itself, never the page round it (scrollIntoView would).
-  let last = null, touched = false;
   const show = (key) => {
-    if (!key) return;
-    last = key;
+    if (!key) return edges();
+    if (key !== shown) { if (shown) sizes.unobserve(shown); shown = key; sizes.observe(key); }
     const r = el.getBoundingClientRect(), k = key.getBoundingClientRect(), side = 44;
     if (k.left < r.left + side) el.scrollLeft -= r.left + side - k.left;
     else if (k.right > r.right - side) el.scrollLeft += k.right - r.right + side;
     edges();
   };
-  // The page's own fonts come in after the first show and make the keys wider: show it again, unless someone moved the row.
-  el.addEventListener('pointerdown', () => { touched = true; }, { once: true });
-  document.fonts?.addEventListener?.('loadingdone', () => { if (!touched) show(last); });
   return show;
 }
 

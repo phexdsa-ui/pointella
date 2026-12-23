@@ -6,6 +6,7 @@ A ship of the Aexes faction ([docs/ships.md](../../../../docs/ships.md), "The fl
 | --- | --- |
 | `source/picture.jpg` | the picture (2026-12-23), made on Sogni from words alone |
 | `aexes-pierce.glb` | textured model from that one picture, about 300,000 faces, 2K texture |
+| `models-full/ships/aexes-pierce.glb` | the full model, about 700,000 faces, 4K texture: step 2 with `--texture 4096 --faces 700000` |
 | `aexes-pierce-low.glb` | the same mesh cut to about 20,000 faces, for the highlights |
 
 The words: "A savage alien flagship with a knight's jousting lance for a bow: the front two thirds are one long round solid cone of polished bright bare steel with spiral grooves, tapering to one needle-sharp point. Behind the cone a flared round steel collar with a ring of short crimson blades, then a short stout crimson armoured engine block with two swept-back crimson blade fins, one left, one right. Same alien war fleet style: layered glossy crimson lacquered armour plates with visible panel lines, polished bright bare-steel cutting edges, bold jagged black tribal war paint slashed across the red, dark gunmetal machinery, pipes and gun turrets in open trenches between the plates, a little molten orange light deep inside. Mirror symmetric left and right. Fast, brutal, expensive, extremely detailed science fiction concept art."
