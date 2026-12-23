@@ -68,6 +68,7 @@ ${pipelines().map((l) => `                            ${l}`).join('\n')}
   --model <name>          which model makes the pictures
   --models                list those models and stop
   --views                 makes the left, back and right side too, and the model from all four
+  --continue <folder>     builds the model from the pictures picked there with --views
   --head                  only the head: a better face for close-ups
   --as-is                 the picture is ready (A-pose, plain ground): straight to 3D
   --slow                  straight to Sogni's slow network, when the day's fast share is used up
@@ -81,16 +82,16 @@ It uses your Sogni subscription only, never Spark.
 
 /** What was typed, sorted out. `error` says what is wrong with it. */
 export function readArgs(argv) {
-  const o = { input: '', change: '', out: '', head: false, asIs: false, slow: false, model: '', pipeline: 'default', views: false, models: false, help: false, error: '' }, words = [];
+  const o = { input: '', change: '', out: '', continue: '', head: false, asIs: false, slow: false, model: '', pipeline: 'default', views: false, models: false, help: false, error: '' }, words = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--head') o.head = true; else if (a === '--views') o.views = true; else if (a === '--as-is') o.asIs = true; else if (a === '--slow') o.slow = true; else if (a === '--models') o.models = true; else if (a === '--help' || a === '-h') o.help = true;
-    else if (a === '--change' || a === '--out' || a === '--model' || a === '--pipeline') { if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) o.error = `${a} needs something after it`; else o[a.slice(2)] = argv[++i]; }
+    else if (a === '--change' || a === '--out' || a === '--continue' || a === '--model' || a === '--pipeline') { if (argv[i + 1] === undefined || argv[i + 1].startsWith('--')) o.error = `${a} needs something after it`; else o[a.slice(2)] = argv[++i]; }
     else if (a.startsWith('--')) o.error = `I don't know ${a}`; else words.push(a);
   }
   if (o.views && o.head) o.error ||= '--views is for a whole body, not for --head';
   if (o.views && o.model.toLowerCase() === 'db-krea') o.error ||= '--views does not go with db-krea';
-  o.input = words.join(' ').trim(); return o;
+  o.input = words.join(' ').trim(); if (o.continue && (o.input || o.head || o.asIs || o.views)) o.error ||= '--continue takes the pictures from its folder: only --slow goes with it'; return o;
 }
 export const isPicture = (s) => /\.(png|jpe?g|webp)$/i.test(s);
 
@@ -176,6 +177,7 @@ async function main() {
   const [fs, os, path, { createInterface }, { spawn, spawnSync }, { createRequire }, { pathToFileURL }, zlib] = await Promise.all(['fs', 'os', 'path', 'readline', 'child_process', 'module', 'url', 'zlib'].map((m) => import(`node:${m}`)));
   const say = (s = '') => console.log(s), stop = (s) => { throw Object.assign(new Error(s), { plain: true }); };
   if (+process.versions.node.split('.')[0] < 22) stop(`This needs Node 22 or newer, here is ${process.versions.node}: https://nodejs.org`);
+  const me = path.relative(process.cwd(), process.argv[1]);
   const o = readArgs(process.argv.slice(2)); if (o.help) { say(HELP); return; }
   if (o.error) stop(`${o.error}. All options: --help`);
 
@@ -193,13 +195,21 @@ async function main() {
     try { spawn(c, a, { stdio: 'ignore', detached: true }).on('error', () => {}).unref(); } catch { /* the path is printed */ }
   };
 
+  // the pictures of an earlier run with --views, picked and waiting for the model
+  let kept = null; if (o.continue) {
+    const at = path.resolve(o.continue), get = (n) => { const f = path.join(at, `chosen${n}.png`); return fs.existsSync(f) ? fs.readFileSync(f) : null; };
+    try { kept = JSON.parse(fs.readFileSync(path.join(at, 'ready.json'), 'utf8')); } catch { stop(`There are no picked pictures in ${at}. They come from a run with --views.`); }
+    kept.dir = at; kept.front = get(''); kept.face = get('-head'); kept.views = Object.fromEntries(Object.keys(VIEWS).map((k) => [k, get(`-${k}`)]));
+    if (!kept.front || Object.values(kept.views).some((b) => !b)) stop(`One of the pictures in ${at} is gone: chosen.png and one for ${Object.keys(VIEWS).join(', ')} are needed.`);
+    o.pipeline = kept.pipeline; o.input = kept.name; o.views = true;
+  }
   if (!Object.hasOwn(PIPELINES, o.pipeline)) stop(`There is no pipeline "${o.pipeline}". These are there:\n  ${pipelines().join('\n  ')}`);
   if (process.argv.length < 3) say(HELP);
   if (!o.input) o.input = (await ask('Path of a picture, or describe the character: ')).replace(/^(['"])(.*)\1$/, '$2');
   if (!o.input) stop('Without a picture or a description there is nothing to make.');
-  const fromPicture = isPicture(o.input);
+  const fromPicture = !kept && isPicture(o.input);
   if (fromPicture && !fs.existsSync(o.input)) stop(`There is no picture at ${o.input}`);
-  if (!fromPicture && fs.existsSync(o.input)) stop('The picture has to be a .png, .jpg or .webp file.');
+  if (!kept && !fromPicture && fs.existsSync(o.input)) stop('The picture has to be a .png, .jpg or .webp file.');
   if (o.asIs && !fromPicture) stop('--as-is needs a picture.');
   const list = fromPicture ? MODELS.picture : MODELS.words; const picks = PIPELINES[o.pipeline].picture; let model = findModel(list, o.model || picks[fromPicture ? 'picture' : 'words']);
   if (o.views && model?.name === 'db-krea') stop('--views does not go with db-krea.');
@@ -218,7 +228,7 @@ async function main() {
   const { SogniClient } = await import(pathToFileURL(createRequire(path.join(home, 'x.js')).resolve(LIB)));
 
   const stamp = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 19).replace('T', '-').replaceAll(':', '');
-  const dir = path.resolve(o.out || path.join(os.homedir(), 'sogni-characters', `${name}-${stamp}`)); fs.mkdirSync(dir, { recursive: true });
+  const dir = kept?.dir ?? path.resolve(o.out || path.join(os.homedir(), 'sogni-characters', `${name}-${stamp}`)); fs.mkdirSync(dir, { recursive: true });
   say(`Pipeline ${o.pipeline}: ${PIPELINES[o.pipeline].about}`);
   let net = o.slow ? 'relaxed' : 'fast', client = null;
   const leave = () => { try { client?.dispose(); } catch { /* it was gone already */ } client = null; };
@@ -245,15 +255,15 @@ async function main() {
       good = true; return files;
     } finally { clearInterval(tick); if (tty) process.stdout.write('\r\x1b[K'); say(`${label}: ${good ? 'done' : 'failed'} after ${secs()} s`); }
   };
-  const make = async (label, question, want = 1, quick = want > 1) => {
+  const make = async (label, question, want = 1, quick = want > 1, fastOnly = false) => {
     try { return await once(label, question, want, quick); } catch (e) {
-      const why = explain(e); leave(); if (net === 'relaxed' || !why.slow) stop(`That did not work: ${why.text}`);
+      const why = explain(e); leave(); if (net === 'relaxed' || !why.slow || fastOnly) stop(`That did not work: ${why.text}`);
       say(`The fast network did not do it: ${why.text}\nTrying the slow one, still on the subscription. Each step can take 5 to 10 minutes there, longer when there is a queue.`); net = 'relaxed';
       try { return await once(label, question, want, quick); } catch (e2) { stop(`That did not work either: ${explain(e2).text}`); }
     }
   };
 
-  let chosen = o.asIs ? source : null, change = o.change;
+  let chosen = kept?.front ?? (o.asIs ? source : null), later = false, change = o.change;
   // two pictures, a question, and again until one is taken: its bytes, or null for stop, 'skip' for no head
   const choose = async ({ picture, bust = false, tag = 'picture' }) => {
     let but = bust ? '' : change, m = bust ? findModel(MODELS.picture, picks.picture) : model; const from = bust ? MODELS.picture.filter((x) => sharpHead(o.pipeline, x.name)) : o.views ? list.filter((x) => x.name !== 'db-krea') : list;
@@ -294,8 +304,9 @@ async function main() {
   };
   try {
     chosen ??= await choose({ picture: source }); if (!chosen) return;
-    let face = null, kit = null;
-    if (PIPELINES[o.pipeline].head && !o.head && !sharpHead(o.pipeline, model.name)) say(`No sharp head with ${model.name}: the body keeps its own.`);
+    let face = kept?.face ?? null, kit = face ? await import('./join.mjs').catch(() => null) : null; if (!kit) face = null;
+    if (kept) { /* all picked already */ }
+    else if (PIPELINES[o.pipeline].head && !o.head && !sharpHead(o.pipeline, model.name)) say(`No sharp head with ${model.name}: the body keeps its own.`);
     else if (PIPELINES[o.pipeline].head && !o.head) {
       kit = await import('./join.mjs').catch(() => null);
       if (!kit) say('join.mjs is not beside this file, so the body gets no sharp head.');
@@ -305,10 +316,19 @@ async function main() {
         face = await choose({ picture: Buffer.from(near), bust: true, tag: 'head' }); if (!face) return; if (face === 'skip') face = null;
       }
     }
-    let views = null; if (o.views) { say('Now the other three sides, from the picture you chose.'); views = await sides(chosen); if (!views) return; if (views === 'skip') views = null; }
+    let views = kept?.views ?? null; if (o.views && !kept) { say('Now the other three sides, from the picture you chose.'); views = await sides(chosen); if (!views) return; if (views === 'skip') views = null; }
+    if (views && !kept) { // kept, so that the model can be made later
+      for (const [n, b] of [['', chosen], ['-head', face], ...Object.entries(views).map(([k, b]) => [`-${k}`, b])]) if (b) fs.writeFileSync(path.join(dir, `chosen${n}.png`), b);
+      fs.writeFileSync(path.join(dir, 'ready.json'), JSON.stringify({ name, pipeline: o.pipeline }));
+    }
+    // Sogni had the model for four sides on its fast network only (its own count of machines, 2026-12-23: 7 there, none on the slow one)
+    if (views && net === 'relaxed') {
+      if (!kept) { say(`\nYour pictures are ready. Sogni builds a model from four sides on its fast network only, so do this when that is back:\n  node ${me} --continue "${dir}"`); return; }
+      say('The slow network has no model for four sides: this one is made from the front picture only.'); views = null;
+    }
+    later = !!views;
     const model3d = async (label, picture, file) => {
-      const from = (v) => make(`${label}${v ? ' from four sides' : ''} (1 to 10 minutes)`, () => filtered(askModel(picture, o.pipeline, v), o.pipeline, model.name, o.views));
-      const [glb] = await from(views).catch((e) => { if (!views) throw e; say(`${e.message}\nTrying it from the front picture only.`); return from(null); }); fs.writeFileSync(file, glb);
+      const [glb] = await make(`${label}${views ? ' from four sides' : ''} (1 to 10 minutes)`, () => filtered(askModel(picture, o.pipeline, views), o.pipeline, model.name, o.views), 1, false, !!views); fs.writeFileSync(file, glb);
       const c = checkModel(glb); if (!c.ok) stop(`Sogni sent a model that is broken: ${c.why}.`); return glb;
     };
     const file = path.join(dir, `${name}${o.head ? '-head' : ''}.glb`), page = path.join(dir, 'look.html');
@@ -323,7 +343,8 @@ async function main() {
     fs.writeFileSync(page, viewPage(name, glb.toString('base64'))); show(page);
     say(`\nDone. The model is whole (${c.triangles.toLocaleString('en')} triangles, ${c.pictures} pictures on it) and opens in your browser.\n  model: ${file}\n  look:  ${page}`);
   } catch (e) {
-    if (e.plain && chosen) { const f = path.join(dir, 'chosen.png'); fs.writeFileSync(f, chosen); e.message += `\nThe picture is kept. To try only the model again:\n  node character.mjs --as-is${o.head ? ' --head' : ''} "${f}"`; }
+    if (e.plain && later) e.message += `\nYour pictures are kept. To try the model again:\n  node ${me} --continue "${dir}"\nWith --slow behind it the model is made from the front picture only.`;
+    else if (e.plain && chosen) { const f = path.join(dir, 'chosen.png'); fs.writeFileSync(f, chosen); e.message += `\nThe picture is kept. To try only the model again:\n  node ${me} --as-is${o.head ? ' --head' : ''} "${f}"`; }
     throw e;
   } finally { leave(); }
 }

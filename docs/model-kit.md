@@ -50,7 +50,9 @@ that the model is whole (a body, its colours) and opens it in the browser. You g
   both, only a head of its own makes them right. A `--model` typed beside it wins.
 - `--views`: four sides instead of one (Phex: "sogni has also 4 views"). After you pick the picture it makes the left, back and right
   side from it and opens them; `left`, `back` or `right` with a few words makes that one again, Enter goes on, `s` takes only the
-  front. The model comes from `pixal3d_multiview_int8_i23d`; when that fails, from the front picture alone. Left and right are the
+  front. The model comes from `pixal3d_multiview_int8_i23d`, which only the fast network has (Sogni's
+  count of machines on 2026-12-23: 7 there, none on the slow one). So on the slow network the run stops after the pictures, and
+  `--continue <folder>` builds the model from them later; with `--slow` behind it, from the front picture alone. Left and right are the
   person's own, as Sogni wants them: swapped, the model stands turned round. The four have to match in hair, clothes, pose and
   size. Not with `--head`. Such a run keeps the content filter on and does not take `db-krea` (a choice made while building). On
   ships several views were clearly worse than one; on a character it is not tried yet, nor whether the sharp face lands as well
