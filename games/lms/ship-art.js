@@ -211,7 +211,8 @@ export function shipPicture(ship, px) {
     try { const c = document.createElement('canvas'), gl = c.getContext('webgl2', { antialias: true, alpha: true, preserveDrawingBuffer: true }); if (gl) desk = { c, gl, painter: shipPainter(gl) }; } catch (e) { console.warn('ships:', e?.message ?? e); }
   }
   if (!desk || desk.gl.isContextLost()) return null;
-  const small = px <= 96 && ship.phase == null;   // one that moves looks different each time px = Math.min(1024, small ? Math.ceil(px / 16) * 16 : Math.ceil(px));
+  const small = px <= 96 && ship.phase == null;   // one that moves looks different each time
+  px = Math.min(1024, small ? Math.ceil(px / 16) * 16 : Math.ceil(px));
   let { heading = 0 } = ship, key = '';
   if (small) {
     const step = ((Math.round(heading / TURN * 128) % 128) + 128) % 128; heading = step / 128 * TURN; key = `${ship.k} ${px} ${step} ${ship.dead ? 1 : 0} ${ship.rgb}`;
