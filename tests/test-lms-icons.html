@@ -119,17 +119,15 @@ try {
   check('the HUD shows no emoji or glyphs', !hudLeft.length, hudLeft.join(' | '));
   await tap($('cam-help')); await until(() => !$('start').hidden, 2000);
   check('? opens the menu over the game', !$('start').hidden);
-  L.showTab('play'); await wait(300);
+  L.showTab('how'); await wait(300);
   const menuLeft = texts($('start')).filter((s) => GLYPH.test(s));
-  check('the menu (Setup, How to play, Help, Guide) shows no emoji or glyphs', !menuLeft.length, menuLeft.join(' | ').slice(0, 200));
-  const tabs = [...d.querySelectorAll('#tabs [data-tab]')];   // six with the Tester tab (hidden without the code)
+  check('the menu (the games, How to play) shows no emoji or glyphs', !menuLeft.length, menuLeft.join(' | ').slice(0, 200));
+  const tabs = [...d.querySelectorAll('#tabs .pt-tab')];   // the three games, who is in, How to play, Tester (hidden without the code)
   check('the menu tabs are tabs with an icon each', tabs.length === 6 && tabs.every((b) => b.classList.contains('pt-tab') && b.querySelector('canvas.di')) && $('tabs').classList.contains('pt-tabs'));
   const inText = [...d.querySelectorAll('#start section [data-ic]')];
-  check('How to play and Help carry their icons in the text', inText.length >= 20 && inText.every((i) => i.querySelector('canvas.di')), String(inText.length));
-  await tap(d.querySelector('#tabs [data-tab="help"]'));
-  check('tapping the Help tab opens Help and lights its tab', !d.querySelector('section[data-tab="help"]').hidden && d.querySelector('#tabs [data-tab="help"]').classList.contains('on'));
-  L.showTab('guide'); await wait(200);
-  for (let i = 0; i < 40 && !/Flagships/.test(d.querySelector('#guideChips .on')?.textContent ?? ''); i++) { L.guide.next?.(); await wait(10); }
+  check('How to play carries their icons in the text', inText.length >= 20 && inText.every((i) => i.querySelector('canvas.di')), String(inText.length));
+  await tap(d.querySelector('#tabs [data-tab="how"]'));
+  check('tapping How to play opens it and lights its tab', !d.querySelector('section[data-tab="how"]').hidden && d.querySelector('#tabs [data-tab="how"]').classList.contains('on'));
   const chipF = [...d.querySelectorAll('#guideChips [data-group]')].find((b) => b.dataset.group === 'flags');
   if (chipF) { await tap(chipF); await wait(200); }
   check('the guide: a flagship\'s name with its icon', $('guideName').querySelector('[data-ic] canvas.di') && !GLYPH.test($('guideName').textContent), $('guideName').innerHTML.slice(0, 80));

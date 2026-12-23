@@ -158,8 +158,8 @@ try {
   await until(() => drawn > 0, 5000);
   check('?gl=0: the picture on 2D', drawn > 0);
   o = await open('&setup');
-  o.L.showTab('guide'); await wait(300);
-  await tap(o.d.getElementById('guideNext'), { win: o.w }); await wait(300);
+  o.L.showTab('how'); await wait(300);
+  await tap(o.d.querySelector('#guideChips [data-group="ms"]'), { win: o.w }); await tap(o.d.getElementById('guideNext'), { win: o.w }); await wait(300);
   check('the guide: the team\'s ship by its faction', o.d.getElementById('guideName').textContent === 'Mint: Gravity' && /Gravity fleet/.test(o.d.getElementById('guideAbout').textContent), o.d.getElementById('guideName').textContent);
   fr.remove();
 } catch (e) { check('ran without an error', false, e.stack || String(e)); }

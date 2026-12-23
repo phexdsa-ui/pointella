@@ -100,8 +100,8 @@ while building, open to change; Phex has not confirmed these).
 - **Phex**: "lets add a chill mode. just join and be there. no points. just
   people and (really hard) monsters and treasures".
 - **choice** (my reading, told to Phex):
-  - One open world with no clock that never ends. Pick it in Setup (Battle /
-    Chill), or with `?mode=chill`.
+  - One open world with no clock that never ends. It is the start screen's first tab
+    ([start-screen.md](start-screen.md)).
   - No bots: a seat nobody holds is empty (`away`). `g.seat` and `g.unseat`
     let people come and go any time; leaving sends your fleets home whole.
   - No points, and nobody fights people: `hostile` is always false. Shield,
@@ -111,9 +111,8 @@ while building, open to change; Phex has not confirmed these).
     twice as many (`chillMonsters`). A beaten monster's treasure goes into the
     collection of everyone who fought it (`treasures`, `found` by kind),
     shown as ✦ at the top.
-  - Offline you are alone in the world. Online drop-in needs the server
-    side (server thread), and the Online tab gets a Chill world button once
-    that call exists.
+  - Offline you are alone in the world; online it is the galaxy with everyone
+    ([galaxy.md](galaxy.md)).
 - **Phex**: the chill world's map is a star system (sun, planets, a comet, a
   turning belt): [star-system.md](star-system.md).
 - **Phex**: in chill, resources to gather, a bank of your own and a shared one a team (10% of what you earn), structures to build, and
@@ -132,15 +131,15 @@ while building, open to change; Phex has not confirmed these).
   shows the released page's link, since its own page is a local copy
   (**choice**). [Mock-up of the card](../mocks/lms/profile.jpg).
 - **Phex**: "is there a direct entry to 25 player matches?" The link is the
-  game page with `?match=25` (or 4, 10, 50: the Online tab's sizes; a bare or
+  game page with `?match=25` (or 4, 10, 50: the online sizes; a bare or
   other `?match` is 25, **choice**), for players
   `https://phexdsa-ui.github.io/pointella/lms/?match=25`. Online it takes a
   quick match of that size as soon as the server answers, with your last name,
   so friends with the same link land in the same match while it waits to
-  start; with no server it opens the Setup at that size. In a battle 👤's link
+  start; with no server it opens Battle's tab at that size. In a battle 👤's link
   is `?match=<your size>` (in chill, `?chill`). No rules change.
 - **Phex**: "chill mode has no player limit. one mode for all". Chill has no
-  size to pick (Setup hides the size row and picks; Battle keeps its own
+  size to pick (its tab has none; Battle keeps its own
   pick). The world starts at `chillTeam` (10) a team; online, when every seat
   is held, `g.addSeat()` (server-only command, like `seat`) adds a player on
   the team with the fewest, at a free spot away from everyone, with full
@@ -173,7 +172,7 @@ while building, open to change; Phex has not confirmed these).
 - **Phex**: a third mode, "left vs right linear battles", the goal the other
   team's HQ, rift anchors taken by fleets, motherships teleport to them.
   Its rules are built (`games/lms/rift.js`, `mode: 'rift'`, RULES_VERSION 22);
-  its view (`rift-view.js`), bots and the Setup's Breach chip too (offline; online not yet): [rift-breach.md](rift-breach.md).
+  its view (`rift-view.js`), bots and its tab on the start screen: [rift-breach.md](rift-breach.md).
 
 ## Controls and screens
 
@@ -262,9 +261,9 @@ while building, open to change; Phex has not confirmed these).
   - The text line and Send show offline too.
   - A line that happens somewhere has a 🎯 that looks there (Phex: "icons for
     coordinates to click in each line").
-- Start screen is tabs: Setup (fleet tiles + preview + flagship picker),
-  Play, Help, Guide (every object, grouped, switching with the dot morph
-  the animated dice use).
+- Start screen: a tab for each game, Chill first, with your faction, fleets and
+  matches, then How to play of that game, its pages switching with the dot morph
+  the animated dice use: [start-screen.md](start-screen.md).
   - The menu keeps its place (Phex: "the menu place stays consistant ... the
     jumping around when switching", "portait and landscape got to adjust",
     "can be technically full width"): the panel is the screen less an 8 px
@@ -274,7 +273,9 @@ while building, open to change; Phex has not confirmed these).
     width (8em), so only which tab is open changes. `tests/test-lms-menu.html`.
 - Buttons are drawn as dots, the "Constellation" look Phex picked.
 
-![Setup](../mocks/lms/setup.jpg)
+![The start screen](../mocks/lms/start-screen.jpg)
+
+Before 2026-12-23: [Setup](../mocks/lms/setup.jpg).
 
 ## Looks
 

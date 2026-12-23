@@ -92,6 +92,8 @@ scaled down JPEGs of the originals.
 
 Rendered from the design canvas of 2026-12-15 ([../lms/rules.md](../lms/rules.md)).
 
+- [start-screen.jpg](lms/start-screen.jpg): the start screen of 2026-12-23 as built (a screenshot): Chill,
+  Breach, How to play, and Play going into the galaxy;
 - [motherships.jpg](lms/motherships.jpg): lit dot spheres per team look,
   Frost shield, Ember beaten.
 - [fleets.jpg](lms/fleets.jpg): Darts / Lances / Wards and their effects;

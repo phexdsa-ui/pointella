@@ -60,15 +60,15 @@ try {
   check('a fleet of another team is not drawn', nine(0, 'thorn').join() === usual[0].join() && nine(2, 'reef').join() === usual[2].join());
   check('Reef is the same ships in Mint and Lilac', nine(0, 'reef').join() === nine(3, 'reef').join());
 
-  section('the Setup');
-  await open('&setup'); const row = () => [...d.querySelectorAll('#shipPicks .shipPick')], on = (list) => list.filter((b) => b.classList.contains('on') && b.getAttribute('aria-checked') === 'true').map((b) => b.dataset.fleet).join();
-  check('your colour\'s three, the first chosen', row().map((b) => b.textContent).join() === 'Gravity,Orb,Reef' && on(row()) === 'gravity');
+  section('the start screen: factions');
+  await open('&setup'); const row = () => [...d.querySelectorAll('#factions .fac[data-team="0"]')], on = (list) => list.filter((b) => b.classList.contains('on') && b.getAttribute('aria-checked') === 'true').map((b) => b.dataset.fleet).join();
+  check('your colour\'s three, the first chosen, the other colours\' beside them', d.querySelectorAll('#factions .fac').length === 12 && row().map((b) => b.textContent).join() === 'Gravity,Orb,Reef' && on(row()) === 'gravity');
   check('big enough to tap, inside the screen', row().every(inside));
   await press(row()[1]);
   check('a tap on Orb: chosen and kept', on(row()) === 'orb' && JSON.parse(localStorage.getItem(PICKS_KEY))[0] === 'orb');
   check('the map flies your pick, the bots their usual ones', L.view.fleetOf(L.ME) === 'orb' && L.g.players.filter((p) => p.id !== L.ME).every((p) => L.view.fleetOf(p.id) === null));
   { const lum = (c) => { const x = document.createElement('canvas'); x.width = x.height = 24; const y = x.getContext('2d'); y.drawImage(c, 0, 0, 24, 24); return [...y.getImageData(0, 0, 24, 24).data]; };
-    const cv = (i) => lum(row()[i].querySelector('canvas')), off = (p, r) => p.reduce((a, v, i) => a + Math.abs(v - r[i]), 0) / p.length, three = () => { const [a, b, c] = [cv(0), cv(1), cv(2)]; return [off(a, b), off(b, c), off(a, c)]; };
+    const cv = (i) => lum(row()[i].querySelector('img')), off = (p, r) => p.reduce((a, v, i) => a + Math.abs(v - r[i]), 0) / p.length, three = () => { const [a, b, c] = [cv(0), cv(1), cv(2)]; return [off(a, b), off(b, c), off(a, c)]; };
     check('three pictures that differ, once they are loaded', await until(() => three().every((v) => v > 1), 15000), three().map((v) => v.toFixed(1)).join()); }
   await open('&setup'); check('after a reload it is still Orb', on(row()) === 'orb' && L.view.fleetOf(L.ME) === 'orb');
   for (const [W, H] of [[360, 640], [740, 360], [1280, 720]]) { frame.style.width = `${W}px`; frame.style.height = `${H}px`; await wait(200); check(`${W} x ${H}: the row fits`, row().every((b) => { b.scrollIntoView({ block: 'nearest' }); return inside(b); })); }
@@ -83,7 +83,7 @@ try {
   for (const [W, h] of [[360, 640], [740, 360]]) { frame.style.width = `${W}px`; frame.style.height = `${h}px`; L.hangarView.show('mothership'); await wait(200); const g = q('#hangar .hg-grid').getBoundingClientRect(), r = q('#hangar .hg-ships').getBoundingClientRect(); check(`${W} x ${h}: the row fits, the looks under it`, H().every(inside) && g.top >= r.bottom && g.height > 60, `${r.bottom} ${g.top} ${g.height}`); }
   frame.style.width = frame.style.height = ''; L.hangarView.close();
   { const p = L.g.players.find((x) => x.id !== L.ME), had = p.merc; p.merc = { owner: L.ME, crew: 0 }; check('your merc flies your ships', L.view.fleetOf(p.id) === 'reef'); p.merc = had; }
-  await open('&setup&ships=0'); check('without 3D ships there is nothing to choose', await until(() => q('#shipPicks').getClientRects().length === 0, 3000));
+  await open('&setup&ships=0'); check('without 3D ships the factions still choose your colour', await until(() => d.body.dataset.ships === '0', 3000) && row().every((b) => { b.scrollIntoView({ block: 'nearest' }); return inside(b); }));
 
   section('online');
   const lobby = createLobby({ seed: () => 5, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s) });
