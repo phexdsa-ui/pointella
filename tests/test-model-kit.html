@@ -14,7 +14,7 @@
 import { createChecks } from './test-touch.js';
 import { appId, askModel, askPictures, checkModel, explain, filtered, findModel, gather, HELP, isPicture, MODELS, PIPELINES, readArgs, readChoice, sharpHead, viewPage, askView, VIEWS } from '../tools/model-kit/character.mjs';
 import { calmEyes, cropHead, eyesIn, FITS, headIn, join, madeFrom, readGlb, readPng, writeGlb, writePng } from '../tools/model-kit/join.mjs';
-import { cross, dot, endsOf, frameOf, nozzleFloor, place, unit, ember } from '../tools/model-kit/geometry.mjs';
+import { cross, dot, endsOf, frameOf, nozzleFloor, place, press, unit, ember, violet } from '../tools/model-kit/geometry.mjs';
 
 // Node's zlib as far as the kit needs it, with nothing packed (blocks of up to 65535 bytes as they are)
 const zlib = {
@@ -154,6 +154,18 @@ try {
     check('pale bone stays pale only when asked', w.px(2).every((v) => v > 195) && e.px(2)[2] < 90, `${w.px(2)} | ${e.px(2)}`);
     { const c = tex(), glow = new Uint8Array(c.length); ember(c, 0.6, { glow }); check('the light has a picture of its own, dark where the hull is', glow[0] === 0 && glow[3] > 200 && glow[12] > 200, [...glow]); }
     check('light that spills onto the hull can be left out', f.px(1)[0] < 90, f.px(1)); }
+  section('dark steel with violet light');
+  { const tex = () => [40, 42, 46, 90, 40, 160, 200, 200, 214, 235, 232, 240, 60, 58, 72], go = (o) => { const c = tex(), glow = new Uint8Array(c.length), share = violet(c, 1, { glow, ...o }); return { share, px: (i) => c.slice(i * 3, i * 3 + 3), lit: (i) => [...glow.slice(i * 3, i * 3 + 3)] }; }, e = go(), w = go({ white: 210 });
+    check('the violet seam glows, violet', e.lit(1)[2] > 180 && e.lit(1)[1] < 60 && e.share === 0.2, `${e.lit(1)} ${e.share}`);
+    check('the plates and the silver edges do not', [0, 2, 3, 4].every((i) => e.lit(i).every((v) => v < 10)), [0, 2, 3, 4].map(e.lit).join(' | '));
+    check('the plates get darker, the edges stay bright', Math.max(...e.px(0)) < 42 && Math.min(...e.px(2)) > 195, `${e.px(0)} | ${e.px(2)}`);
+    check('a bluish edge goes neutral, so it does not take the team colour (blue over red by 0.02)', e.px(2)[2] <= e.px(2)[0] && e.px(3)[2] <= e.px(3)[0], `${e.px(2)} | ${e.px(3)}`);
+    check('a white-hot middle glows when asked', w.lit(3)[2] > 200 && w.lit(2)[2] === 0, `${w.lit(3)} | ${w.lit(2)}`); }
+  section('made-up legs pressed flat');
+  { const P = [0, 0.1, 0, 0.2, -0.3, 0, 0.05, 0, -0.5, 0.3, 0, -0.5], N = [0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0], n = press(P, N, -0.05, -0.34);
+    check('a leg ends up level with the hull, a tail behind the middle too', n === 2 && Math.abs(P[4] + 0.06) < 1e-9 && Math.abs(P[8] + 0.3464) < 1e-9, P.join(' '));
+    check('... and face out', N[4] === -1 && N[8] === -1 && N[3] === 0, N.join(' '));
+    check('the hull and the wing tips stay', P[1] === 0.1 && P[11] === -0.5); }
   section('an engine');
   { const P = []; for (let i = 0; i < 4000; i++) { const a = rnd() * 7, r = Math.sqrt(rnd()) * 0.05; P.push(0.1 + Math.cos(a) * r, 0.02 + Math.sin(a) * r, r > 0.03 ? -0.45 : -0.4); }
     check('the glow goes on the nozzle\'s floor, not on its rim', Math.abs(nozzleFloor(P, 0.1, 0.02, 0.03) + 0.402) < 0.001, nozzleFloor(P, 0.1, 0.02, 0.03));

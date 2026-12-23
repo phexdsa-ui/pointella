@@ -97,13 +97,21 @@ try {
   section('ships');
   check('it loads', await open('games/ships.html', () => W().__ships?.ship));
   await sizes('ships', tabInView);
-  for (const [set, n] of [['terran', 4], ['alien', 4], ['dice', 4], ['thorn', 4], ['rim', 3], ['flagship', 25]]) {
+  for (const [set, n] of [['terran', 9], ['alien', 9], ['dice', 9], ['thorn', 9], ['dusk', 9], ['rim', 3], ['flagship', 30]]) {
     await tap(d().querySelector(`#sets [data-set="${set}"]`));
     const keys = [...d().querySelectorAll('#fleet .pt-key')].filter((b) => !b.hidden);
     check(`tap ${set}: its tab is lit, only its ships are there, the first one loads`, d().querySelector(`#sets [data-set="${set}"]`).classList.contains('on') && keys.length === n
       && keys[0].classList.contains('on') && await until(() => W().__ships.ship === keys[0].dataset.ship, 90000), `${keys.length} ${W().__ships.ship}`);
   }
   await sizes('the flagships', tabInView);
+  { // a faction's tab has its flagships: one opened there stays there, and Flags keeps it on show
+    const on = (set) => d().querySelector(`#sets [data-set="${set}"]`).classList.contains('on'), key = () => d().querySelector('#fleet [data-ship="dusk-guard"]');
+    await tap(d().querySelector('#sets [data-set="dusk"]')); await until(() => W().__ships.ship === 'dusk-mothership', 90000);
+    await tap(key());
+    check('tap a flagship in its faction\'s tab: it loads and the tab stays', await until(() => W().__ships.ship === 'dusk-guard', 90000) && on('dusk') && !on('flagship') && key().classList.contains('on'), W().__ships.ship);
+    await tap(d().querySelector('#sets [data-set="flagship"]')); await wait(300);
+    check('tap Flags: the same ship stays, its key lit there too', on('flagship') && W().__ships.ship === 'dusk-guard' && !key().hidden && key().classList.contains('on'), W().__ships.ship);
+  }
   { // two quick taps: the last one wins, and only one ship is in the scene
     const [a, b] = ['terran', 'alien'].map((x) => d().querySelector(`#sets [data-set="${x}"]`));
     a.click(); b.click();

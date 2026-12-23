@@ -26,8 +26,8 @@ starters. can we render them with texture and then add our dot style on top
 
 ## The page
 
-Tabs for the fleet (Gravity, Terran, Alien, Dice, Thorn, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
-Play all. The layout is the viewer page of [ui-patterns.md](ui-patterns.md): nothing can lie on anything else (Phex: "overlaps like those are a nogo"). Drag to turn, the
+Tabs for the fleet (Gravity, Terran, Alien, Dice, Thorn, Dusk, Rim, Flags: the flagships), under them a key for each of its ships with the icon of its weapon (a flagship's own icon), then the ship, then the team colours and the keys Highlights, Turn, Battle and
+Play all. A faction's tab has its flagships too, so a whole faction is in one place; Flags has those of every faction (a choice made while building). The layout is the viewer page of [ui-patterns.md](ui-patterns.md): nothing can lie on anything else (Phex: "overlaps like those are a nogo"). Drag to turn, the
 wheel zooms; it turns slowly by itself. Loading shows the row of progress
 dots, as on the rigged characters page. Choices made while building: the
 ship scaled to fit the narrower side of the screen, a key light, a blue rim
@@ -41,7 +41,7 @@ its weapon ahead (Phex: "moving them out and the next in. with effects playing
 while they stand?": a battle against a mark far off its nose that never fires
 back and is never drawn), and flies out the other side; then the next, round
 and round, the next one loading while this one stands. Its name is big in
-Bungee with its fleet under it (Gravity, Terran, Alien, Dice, Thorn, Rim: the entry's `set`; a flagship's faction: its `look`). Each ship comes in the next
+Bungee with its fleet under it (Gravity, Terran, Alien, Dice, Thorn, Dusk, Rim: the entry's `set`; a flagship's faction: its `look`). Each ship comes in the next
 team's colour (Phex: "go through colors too"). A new ship shows only once it is
 placed off to the side (it once flashed in the middle for a frame). It turns Turn on and Battle off; tapping Play all
 again, Turn, Highlights, Battle or a name stops it.
@@ -158,6 +158,22 @@ edges, which also keep a black ship visible on the dark ground. The first ships 
 own in the file (`finish.mjs --maps --ember`). Choices made while building, for Phex to confirm:
 the name (the look's working name), the weapons, the red that stays.
 
+**Dusk** (2026-12-23) is a sixth faction: dark steel hulls with sickle wings and violet light in the seams. Phex, with three
+pictures of violet swept-wing ships: "probably also a good inspiration". Only the mood comes from them; the shapes are our own, made
+from words, and the pictures went into no model. Phex picked Dusk out of [four looks](mocks/ships/dusk-looks.jpg), then "Yes, make the
+fleet" and "Ships page". Nine ships, one for each role: "well when we have 9 ships then 9 ships belong on the card".
+
+| Ship | Look | Files |
+| --- | --- | --- |
+| Dusk mothership (`dusk-mothership`) | a spearhead hull between two long wings that close in front, two horns behind | `models/dusk-mothership/` |
+| Dusk cruiser (`dusk-cruiser`) | a wide shield of a hull, crescent wings close to its sides | `models/dusk-cruiser/` |
+| Dusk destroyer (`dusk-destroyer`) | a long lance with a split nose, violet light between the blades | `models/dusk-destroyer/` |
+| Dusk dart (`dusk-dart`) | a small pod between two crescent blades | `models/dusk-dart/` |
+
+Its violet light is the faction's own and stays violet in every team; the team colour is in the dot highlights. The silver edges are
+made neutral so they do not take it (`finish.mjs --maps --violet`). Choices made while building, for Phex to confirm: the name (the
+look's working name), the weapons, the violet that stays.
+
 The Rim set (2026-12-22): working ships and pirates, the first ones made with
 Sogni instead of Tripo. Phex: "can you try creating a 3D model there? for some
 more ships", and after the first one, "ok, do them".
@@ -219,6 +235,16 @@ The Thorn ones (`thorn-<id>`), from words like the rest of that fleet, their lig
 | Bulwark | two broad ribbed shell plates over the whole ship, light between them |
 | Jammer | four cupped petals round a red ball on a flat ribbed hull |
 | Burster | a red core held in black claws that close into a beak |
+
+The Dusk ones (`dusk-<id>`), from words like the rest of that fleet:
+
+| Flagship | Dusk |
+| --- | --- |
+| Shifter | a ring hull, violet light on its inside |
+| Piercer | one long blade with a violet seam, four short blades at the stern |
+| Bulwark | layers of curved plates with silver edges, two blunt wings in front |
+| Jammer | horns round a violet orb on its back |
+| Burster | four claws round a violet ball under the nose |
 
 In the parade each look flies past on its own. The game's
 ships are light versions of these models in 3D
