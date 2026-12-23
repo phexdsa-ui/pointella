@@ -24,11 +24,11 @@
 //   tear    a big round hole in space with a glowing lip
 //   disc    dust and broken rock turning round the middle
 //   nest    glowing dust round a treasure
-//   comb    a honeycomb with lit cells
+//   growth  living flesh creeping over the ground: roots with light running through them, egg pods between
 //   stones  a ring of broken stones, floating
-export const FX = Object.freeze({ arm: 0, shadow: 1, shock: 2, blast: 3, flame: 4, beam: 5, pull: 6, bolts: 7, wasp: 8, smoke: 9, aura: 10, light: 11, rift: 12, web: 13, tear: 14, disc: 15, nest: 16, comb: 17, stones: 18 });
+export const FX = Object.freeze({ arm: 0, shadow: 1, shock: 2, blast: 3, flame: 4, beam: 5, pull: 6, bolts: 7, wasp: 8, smoke: 9, aura: 10, light: 11, rift: 12, web: 13, tear: 14, disc: 15, nest: 16, growth: 17, stones: 18 });
 const FLAT = Math.cos(0.72);   // what lies on the map's ground, seen from the ships' slant (TILT in ship-art.js)
-const LINES = new Set([FX.arm, FX.flame, FX.beam, FX.light]), ON_GROUND = new Set([FX.shock, FX.shadow, FX.rift, FX.web, FX.tear, FX.disc, FX.nest, FX.comb, FX.stones]);
+const LINES = new Set([FX.arm, FX.flame, FX.beam, FX.light]), ON_GROUND = new Set([FX.shock, FX.shadow, FX.rift, FX.web, FX.tear, FX.disc, FX.nest, FX.growth, FX.stones]);
 const FLOATS = 20;
 
 const VS = `#version 300 es
@@ -235,13 +235,37 @@ vec4 nest() {
   float dust = bowl * smoothstep(0.25, 0.75, n) * (0.55 + m), st = pow(noise(s * d * 30.0), 18.0) * 2.6 * bowl * (0.7 + 0.3 * sin(t * 3.0 + n * 40.0)), warm = exp(-d * d * 7.0);
   return vec4(vTint.rgb * dust * 0.7 + mix(vTint.rgb, vec3(1.0), 0.6) * st + vec3(1.0, 0.72, 0.28) * (warm * 0.4 + dust * exp(-d * 3.2) * 1.2), dust * 0.3);
 }
-vec4 comb() {
-  vec2 q = ground(), p = q * 5.2; float t = vHow.z; const vec2 S = vec2(1.0, 1.7320508); vec2 a = mod(p, S) - S * 0.5, b = mod(p - S * 0.5, S) - S * 0.5, l = dot(a, a) < dot(b, b) ? a : b, id = p - l;
-  float far = length(id) / 5.2, h = hash(id + 3.0), h2 = hash(id * 1.7 + 11.0), on = step(far + (h - 0.5) * 0.42, 0.72); if (on < 0.5) return vec4(0.0);
-  vec2 k = abs(l); float e = max(k.x, dot(k, S * 0.5)) * 2.0, wall = smoothstep(0.76, 0.84, e), lit = h2 > 0.45 ? 0.55 + 0.45 * sin(t * (0.6 + h) + h * 40.0) : 0.12;
-  vec3 wax = vec3(0.62, 0.36, 0.1) * (0.4 + 0.75 * max(0.0, dot(normalize(vec3(l * (wall > 0.5 ? 1.6 : -2.4), 0.7)), L))) * (0.75 + 0.5 * noise(p * 5.0));
-  vec3 cell = vTint.rgb * lit * (0.35 + 0.8 * smoothstep(0.75, 0.0, e)) + vec3(1.0, 0.9, 0.6) * lit * pow(max(0.0, 1.0 - length(l - vec2(-0.12, -0.14)) * 4.5), 2.0);
-  return vec4(mix(cell * 0.75, wax + vTint.rgb * lit * 0.12, wall), 0.96) * smoothstep(0.985, 0.94, e * step(0.5, on)) ;
+// roots of the growth, n of them round the middle: how high at q (0 beside them), u how far across, id which one
+float roots(vec2 q, float n, float seed, float thick, float reach, out float u, out float id) {
+  float d = length(q), a = atan(q.y, q.x) / 6.2832 * n + (noise(vec2(d * 5.0, seed)) - 0.5) * 1.1 * d + (noise(q * 7.0 + seed) - 0.5) * 0.5; a = mod(a, n); id = floor(a);
+  float h = hash(vec2(id, seed)), end = reach * (0.62 + 0.38 * h), w = thick * max(0.0, 1.0 - d / end) + 0.004; u = (fract(a) - 0.5 - (h - 0.5) * 0.3) / n * 6.2832 * d / w;
+  return d > end || abs(u) > 1.0 ? 0.0 : sqrt(1.0 - u * u) * w;
+}
+vec4 growth() {
+  vec2 q = ground(); float d = length(q), t = vHow.z, seed = vMore.w; if (d > 1.0) return vec4(0.0);
+  float a = atan(q.y, q.x), n = fbm(q * 5.0 + seed), m = fbm(q * 13.0 - seed), beat = 0.6 + 0.4 * sin(t * 1.7), u, id, u2, id2;
+  float edge = 0.62 + (fbm(q / max(d, 0.01) * 2.4 + seed) - 0.47) * 0.6, skin = smoothstep(edge, edge - 0.09, d);   // the skin it spreads
+  float pores = smoothstep(0.42, 0.3, n), hi = roots(q, 11.0, seed + 1.0, 0.085, 1.0, u, id), lo = roots(q, 23.0, seed + 8.0, 0.04, 0.94, u2, id2);
+  bool big = hi > lo; float h = max(hi, lo), across = big ? u : u2, rid = big ? id : id2 + 40.0, root = smoothstep(0.0, 0.006, h);
+  vec2 dir = q / max(d, 0.01), side = vec2(-dir.y, dir.x); vec3 N = normalize(vec3(side * across * 1.1 + (vec2(m, n) - 0.47) * 1.3 + dir * sin(d * 90.0 + m * 9.0) * 0.16, sqrt(max(0.05, 1.0 - across * across))));
+  vec3 G = normalize(vec3((vec2(fbm(q * 13.0 + vec2(0.05, 0.0) - seed), fbm(q * 13.0 + vec2(0.0, 0.05) - seed)) - m) * -9.0, 1.0));
+  vec3 flesh = mix(vec3(0.2, 0.05, 0.07), vec3(0.46, 0.14, 0.13), m), M = root > 0.5 ? N : G;
+  float k = 0.2 + 1.0 * max(0.0, dot(M, L)), wet = pow(max(0.0, dot(M, normalize(L + vec3(0, 0, 1)))), 26.0) * 0.55;
+  vec3 c = flesh * k * (root > 0.5 ? 1.25 : 0.62) + wet;
+  float run = pow(0.5 + 0.5 * sin(d * 13.0 - t * 2.6 + rid * 2.1), 6.0), vein = smoothstep(0.3, 0.0, abs(across + (m - 0.47) * 1.6)) * root;   // light runs out along them
+  c += vTint.rgb * vein * (0.12 + 1.1 * run) + vTint.rgb * pores * (1.0 - root) * 0.55 * beat;
+  float A = max(skin * (0.92 - 0.35 * pores), root);
+  // egg pods, one to a cell of the round
+  float ring = floor(d / 0.17), nn = 5.0 + ring * 4.0, pa = a / 6.2832 * nn + ring * 0.37, pi = floor(pa), ph = hash(vec2(mod(pi, nn), ring + seed)), R = (ring + 0.5) * 0.17;
+  if (ring > 0.5 && ring < 5.0 && ph > 0.52) {
+    vec2 e = vec2((fract(pa) - 0.5) / nn * 6.2832 * R, d - R); float r = (0.028 + 0.045 * fract(ph * 17.0)) * (1.0 + 0.05 * sin(t * 2.2 + ph * 40.0)), l = length(e) / r, cup = smoothstep(1.32, 1.1, l);
+    if (l < 1.32) {
+      vec2 s = (side * e.x + dir * e.y) / r; vec3 B = normalize(vec3(s, sqrt(max(0.02, 1.0 - l * l)))); float yolk = exp(-dot(s, s) * 2.2), cells = smoothstep(0.1, 0.0, abs(noise(s * 2.6 + ph * 30.0) - 0.5));
+      vec3 egg = vTint.rgb * (0.32 + 0.95 * yolk * (0.65 + 0.35 * sin(t * 1.7 + ph * 30.0))) + vec3(1.0, 0.85, 0.5) * yolk * yolk * 0.45 - cells * 0.14 + pow(max(0.0, dot(B, normalize(L + vec3(0, 0, 1)))), 40.0) * 0.9;
+      c = mix(mix(c, flesh * 0.55, cup), egg, smoothstep(1.03, 0.95, l)); A = max(A, cup);
+    } else c += vTint.rgb * exp(-(l - 1.3) * 2.2) * 0.22 * A;
+  }
+  return vec4(c * A + vTint.rgb * exp(-d * 3.0) * 0.1 * (1.0 - A), A);
 }
 vec4 stones() {
   vec2 q = ground(); float d = length(q), a = atan(q.y, q.x), t = vHow.z; if (d > 1.0) return vec4(0.0);
@@ -253,7 +277,7 @@ vec4 stones() {
 void main() {
   int kind = int(vHow.x + 0.5);
   vec4 c = kind == 0 ? arm() : kind == 1 ? shadow() : kind == 2 ? shock() : kind == 3 ? blast() : kind == 4 ? flame() : kind == 5 ? beam() : kind == 6 ? pull() : kind == 7 ? bolts() : kind == 8 ? wasp() : kind == 9 ? smokeAt()
-    : kind == 10 ? aura() : kind == 11 ? light() : kind == 12 ? rift() : kind == 13 ? webAt() : kind == 14 ? tear() : kind == 15 ? disc() : kind == 16 ? nest() : kind == 17 ? comb() : stones();
+    : kind == 10 ? aura() : kind == 11 ? light() : kind == 12 ? rift() : kind == 13 ? webAt() : kind == 14 ? tear() : kind == 15 ? disc() : kind == 16 ? nest() : kind == 17 ? growth() : stones();
   o = c * vHow.w;
 }`;
 

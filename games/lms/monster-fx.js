@@ -16,7 +16,7 @@ import { BEASTS, FEET, UP, tapAt } from '../../src/beasts/beasts.js';
 
 const ease = (f) => f * f * (3 - 2 * f), part = (f, a, b) => Math.max(0, Math.min(1, (f - a) / (b - a))), lerp = (a, b, f) => a + (b - a) * f;
 export const FX_SIZE = Object.freeze({ kraken: 2.5, maw: 1.35 * 1.3, wyrm: 2.9 * 0.75, hive: 2, spider: 2.6, watcher: 2.1 });
-const PINK = [255, 92, 196], EMBER = [255, 122, 74], GOLD = [255, 176, 60], MINT = [92, 255, 196], RED = [255, 66, 82], LILAC = [176, 128, 255], ICE = [120, 214, 255];
+const PINK = [255, 92, 196], EMBER = [255, 122, 74], GOLD = [255, 176, 60], GROWTH = [255, 104, 26], MINT = [92, 255, 196], RED = [255, 66, 82], LILAC = [176, 128, 255], ICE = [120, 214, 255];
 const H = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 const WYRM_JAWS = [0.64, -0.06, 0.36];   // on its model
@@ -117,7 +117,7 @@ const PLACE = {
   kraken(g, x, y, h, heading, t) { g.glFx({ kind: FX.tear, x, y, w: h * 1.05, t, seed: 2, rgb: PINK }); },
   maw(g, x, y, h, heading, t) { g.glFx({ kind: FX.disc, x, y, w: h * 2.3, t, seed: 1, rgb: EMBER }); },
   wyrm(g, x, y, h, heading, t) { g.glFx({ kind: FX.nest, x, y, w: h * 1.25, t, rgb: MINT }); },
-  hive(g, x, y, h, heading, t) { g.glFx({ kind: FX.comb, x, y, w: h * 1.35, t, rgb: GOLD }); },
+  hive(g, x, y, h, heading, t) { g.glFx({ kind: FX.growth, x, y, w: h * 1.5, t, seed: 4, rgb: GROWTH }); },
   watcher(g, x, y, h, heading, t) { g.glFx({ kind: FX.stones, x, y, w: h * 1.6, t, seed: 1, rgb: LILAC }); },
 };
 export function realPlace(g, kind, x, y, h, heading, t) {

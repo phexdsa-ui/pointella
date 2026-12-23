@@ -44,7 +44,7 @@ state: everything runs off the clock, so no rule or message changed.
 | Kraken | a torn hole in space with a glowing lip | arms sway over the edge | an armoured arm rises, slams down, a shockwave |
 | Void maw | turning dust and broken rock | breathes | a whirl drags light and wreckage in, then it swallows |
 | Star wyrm | a nest of glowing dust round its treasure | breathes smoke | a stream of flame sweeps over the fleet |
-| Hive queen | a honeycomb with lit cells | wasps circle her | wasps dive and burst where they sting |
+| Hive queen | living flesh creeping over the ground: roots with light running through them, egg pods between (Phex: "more like a biomass") | wasps circle her | wasps dive and burst where they sting |
 | Watcher | a ring of broken stones | a searching light | lightning gathers, then a beam cuts across |
 
 - **All of them**: sparks where a fleet's shots land, more from more ships; ragged
