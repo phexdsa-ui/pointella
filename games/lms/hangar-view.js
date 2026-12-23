@@ -2,11 +2,13 @@
 // A night page like the hall editor: what you wear drawn large on the left (upright: on top), the looks in
 // tabs on the right: mothership, flagship, fleet, Wing. A tap wears a look (again: off); a look you don't
 // have shows dim with its dust price, two taps buy it. Opening treasures is only at your Wing's hall.
+// The last tab is your commander (commander-view.js): one of the ten characters, dressed (docs/gear.md).
 //
 //   const hg = createHangarView({ before, team, onChange })
 //     team() -> [r, g, b] hex string of your team's colour; onChange(collection) after every change;
+//     commander: commander-view.js's options (get, set, picture, crest), or nothing: no commander tab
 //     onWear(slot, id) / onBuy(id): the change itself (online the server keeps the looks: step 4b)
-//   hg.open(collection) / hg.close() / hg.isOpen / hg.tab / hg.show(tab) / hg.col
+//   hg.open(collection, tab) / hg.close() / hg.isOpen / hg.tab / hg.show(tab) / hg.col
 import { LOOT, LOOT_IDS, RARITY, DUST_PRICE, wear, buyLoot, decoOf } from './treasure.js';
 import { drawMothership, drawFlagship } from './looks.js';
 import { drawMsDeco, drawCrown, drawTrail, drawGlow, DECO_RGB } from './deco.js';
@@ -14,13 +16,15 @@ import { pieceModel } from './hall-art.js';
 import { drawStruct } from './struct-art.js';
 import { BRAND } from '../../ui/brand.js';
 import { dotIcons, ti } from './icons.js';
+import { createCommanderView } from './commander-view.js';
 
 const C = BRAND.color;
-const TABS = ['mothership', 'flagship', 'fleet', 'wing'];
-const TAB_ICON = { mothership: 'me', flagship: 'shift', fleet: 'ships', wing: 'hall' };
+const LOOK_TABS = ['mothership', 'flagship', 'fleet', 'wing'];
+const TAB_ICON = { mothership: 'me', flagship: 'shift', fleet: 'ships', wing: 'hall', commander: 'outfit' };
 const css = (k) => `rgb(${(DECO_RGB[k] ?? [143, 186, 255]).join(',')})`;
 
-export function createHangarView({ before, team = () => C['mood-mint'], onChange = () => {}, onWear = () => {}, onBuy = () => {}, doc = document }) {
+export function createHangarView({ before, team = () => C['mood-mint'], onChange = () => {}, onWear = () => {}, onBuy = () => {}, commander = null, doc = document }) {
+  const TABS = commander ? [...LOOK_TABS, 'commander'] : LOOK_TABS;
   const el = doc.createElement('div'); el.id = 'hangar'; el.hidden = true;
   el.innerHTML = `<div class="hg-view"><canvas class="hg-art"></canvas>
     <div class="hg-top"><i class="ti" data-ic="treasure"></i><b class="hg-dust"></b></div>
@@ -33,6 +37,7 @@ export function createHangarView({ before, team = () => C['mood-mint'], onChange
   before.parentNode.insertBefore(el, before);
   const $ = (s) => el.querySelector(s);
   for (const ev of ['pointerdown', 'pointerup', 'wheel', 'click']) el.addEventListener(ev, (e) => e.stopPropagation());
+  const cmd = commander ? createCommanderView({ view: $('.hg-view'), keys: $('.hg-keys'), side: $('.hg-side'), before: $('.hg-why'), say: (x) => say(x), doc, ...commander }) : null;
   dotIcons(el);
   let open = false, tab = 'mothership', col = null, armed = null, raf = 0;
   const say = (s) => { $('.hg-why').textContent = s; };
@@ -50,10 +55,11 @@ export function createHangarView({ before, team = () => C['mood-mint'], onChange
   }
   function worn(id) { const w = col.worn[LOOT[id].slot]; return Array.isArray(w) ? w.includes(id) : w === id; }
   function fill() {
+    const mine = tab === 'commander'; $('.hg-art').hidden = $('.hg-top').hidden = $('.hg-grid').hidden = mine; el.classList.toggle('cmd', mine); cmd?.show(open && mine);
     $('.hg-dust').innerHTML = `${col.dust}<span class="k">/${DUST_PRICE}</span>`;
     for (const b of el.querySelectorAll('.hg-tabs .pt-tab')) { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on));
-      b.querySelector('b').textContent = `${LOOT_IDS.filter((id) => LOOT[id].slot === b.dataset.tab && col.owned[id]).length}`; }
-    const grid = $('.hg-grid'); grid.replaceChildren();
+      if (b.dataset.tab !== 'commander') b.querySelector('b').textContent = `${LOOT_IDS.filter((id) => LOOT[id].slot === b.dataset.tab && col.owned[id]).length}`; }
+    const grid = $('.hg-grid'); grid.replaceChildren(); if (mine) { dotIcons(el); return; }
     for (const id of LOOT_IDS.filter((x) => LOOT[x].slot === tab)) {
       const L = LOOT[id], have = col.owned[id] ?? 0, b = doc.createElement('button');
       b.className = `hg-look r-${L.rarity}${have ? '' : ' no'}${have && worn(id) ? ' on' : ''}${armed === id ? ' armed' : ''}`; b.dataset.key = id;
@@ -76,7 +82,7 @@ export function createHangarView({ before, team = () => C['mood-mint'], onChange
   }
   // what you wear, large
   function tick(t) {
-    if (!open) return;
+    if (!open || tab === 'commander') return;
     const art = $('.hg-art'), r = art.getBoundingClientRect(), W = Math.round(r.width), Hh = Math.round(r.height); if (!W || !Hh) return;
     if (art.width !== W * 2) { art.width = W * 2; art.height = Hh * 2; }
     const g = art.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, W, Hh);
@@ -95,9 +101,9 @@ export function createHangarView({ before, team = () => C['mood-mint'], onChange
   function show(t) { tab = TABS.includes(t) ? t : 'mothership'; armed = null; say(''); fill(); }
 
   const api = {
-    open(c) { col = c; open = true; el.hidden = false; armed = null; say(''); fill(); if (!raf) raf = requestAnimationFrame(loop); },
-    close() { open = false; el.hidden = true; },
-    get isOpen() { return open; }, get tab() { return tab; }, get col() { return col; }, show, el,
+    open(c, t = tab) { col = c; open = true; el.hidden = false; tab = TABS.includes(t) ? t : 'mothership'; armed = null; say(''); fill(); if (!raf) raf = requestAnimationFrame(loop); },
+    close() { open = false; el.hidden = true; cmd?.show(false); },
+    get isOpen() { return open; }, get tab() { return tab; }, get col() { return col; }, commander: cmd, show, el,
   };
   return api;
 }
