@@ -142,7 +142,7 @@ export function realHits(g, x, y, h, fx, fy, t, ships = 10) {
   return true;
 }
 const css = (c) => `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-const COLOUR = { kraken: PINK, maw: EMBER, wyrm: MINT, hive: GOLD, spider: MINT, watcher: RED };
+const COLOUR = { kraken: PINK, maw: EMBER, wyrm: MINT, hive: GROWTH, spider: MINT, watcher: RED };
 // its death: it cracks and burns from inside, small bursts over its body, one big one, and smoke drifts off
 export function realDeath(g, kind, x, y, R, heading, s) {
   if (!g.glFxOn?.()) return false;

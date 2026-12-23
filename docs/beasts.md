@@ -19,7 +19,7 @@ monsters and three whales as textured 3D models, made with Sogni
 | Kraken | horned shell, eight clawed arms | arms sway |
 | Void maw | spiked body round one wide mouth | breathes |
 | Star wyrm | scaled dragon, curled round its treasure | sways |
-| Hive queen | striped, horned head | breathes |
+| Hive queen | a hill of flesh and glowing eggs, horned head, scythe claws | breathes |
 | Crystal spider | body and legs of crystal | legs stir |
 | Watcher | one great eye, small ones on stalks | stalks sway |
 | Whale calf | round, spots of light | tail and fins beat |

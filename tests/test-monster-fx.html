@@ -59,6 +59,9 @@ try {
   check('wyrm, hive and watcher do something while nobody fights them', ['wyrm', 'hive', 'watcher'].every((k) => light(shot(() => realIdle(g, k, 160, 160, 70, 1.2, 3))) > 8000));
   check('rage burns round it, more ships land more hits', light(shot(() => realRage(g, 160, 160, 70, 2))) > 100000 && (shot(() => realHits(g, 160, 160, 70, 250, 160, 2, 30)), gd.fx) > (shot(() => realHits(g, 160, 160, 70, 250, 160, 2, 1)), gd.fx));
 
+  { const eggs = () => { const p = shot(() => g.glShip({ k: beastModel('hive'), heading: 2, rgb: [255, 104, 26], phase: 0 }, 160, 160, 110)); let n = 0; for (let i = 0; i < p.length; i += 4) if (p[i] > 235 && p[i + 1] > 70 && p[i + 2] < 130) n++; return n; };
+    check('the hive queen\'s eggs shine by themselves', eggs() > 220, String(eggs())); }
+
   section('the spider stands');
   const foot = (i, phase, heading) => { const [x, y] = onScreenAt(FEET[i], heading), X = Math.round(160 + x * 110), Y = Math.round(160 + y * 110); return light(shot(() => g.glShip({ k: beastModel('spider'), heading, rgb: [90, 255, 190], phase }, 160, 160, 110)), Math.max(0, X - 9), Math.max(0, Y - 9), Math.min(S, X + 10), Math.min(S, Y + 10)); };
   const quiet = TAP * (UP + 0.3);
