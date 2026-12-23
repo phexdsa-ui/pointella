@@ -5,7 +5,7 @@
 //     .spot(bone)  .hit                   where a bone is in the world; where its blow lands: [x, y, z]
 import * as THREE from 'three';
 import { createMotion } from './motion.js';
-import { MOVES, RULE, TPS } from './rules.js';
+import { MOVES, RULE, HYPERS, TPS } from './rules.js';
 
 // how each strike looks: the clip, where it starts in it (span: a little later when the body is closer to that), the moment
 // it lands (at), the limb, what it aims at, how fast it runs out after it landed
@@ -64,7 +64,7 @@ export function createBody(c, { size = 1 } = {}) {
       turns.Head = [[1, 0, 0, -0.12 - 0.3 * low]];
       b.pos.y -= drop * size;
       // feet: they stand where they stand until the body has gone too far from them, then one steps
-      const standing = /stand|duck|side|hurt|throwing/.test(f.act) || (f.act === 'strike' && !foot && !MOVES[f.move].air); plant = near(plant, standing ? 1 : 0, at.still ? 0 : 1 - Math.exp(-dt * (standing ? 14 : 40)));
+      const standing = /stand|duck|side|hurt|throwing|call|hyper/.test(f.act) || (f.act === 'strike' && !foot && !MOVES[f.move].air); plant = near(plant, standing ? 1 : 0, at.still ? 0 : 1 - Math.exp(-dt * (standing ? 14 : 40)));
       const extra = { turns, fist: b.fist, feet: { L: [0, drop + tuck * 1.5, 0], R: [0, drop + tuck * 0.9, 0] } };
       if (plant > 0.02 && f.y === 0) {
         A.apply(pose, { turns }); const n = { L: b.world(A.spot('L_Foot')), R: b.world(A.spot('R_Foot')) };
@@ -81,6 +81,9 @@ export function createBody(c, { size = 1 } = {}) {
           extra.reach = { limb: L.limb, to: b.local([p[0] - dx / l * tip, p[1], p[2] - dz / l * tip]), k: k2 }; b.hit = p;
         }
       } else b.aim = null;
+      // calling a ship: a fist goes up, then points at the rival
+      if (f.act === 'call') { const h = A.spot('Head'); extra.reach = { limb: 'R_Hand', to: [h.x - 0.9, h.y + 3.2, h.z + 0.5], k: smooth(f.at / 10) }; }
+      if (f.act === 'hyper' && other) { const p = other.spot('Spine02'), s = b.world(A.spot('Spine02')), l = Math.hypot(p[0] - s[0], p[1] - s[1], p[2] - s[2]) || 1, m = 3.6 * size / l; extra.reach = { limb: 'R_Hand', to: b.local([s[0] + (p[0] - s[0]) * m, s[1] + 0.8 + (p[1] - s[1]) * m, s[2] + (p[2] - s[2]) * m]), k: smooth(Math.min(1, f.at / 6, (HYPERS[f.level].free - f.at) / 12)) }; }
       place(); A.apply(pose, extra);
       was = f.act;
     },
@@ -102,7 +105,7 @@ export function createBody(c, { size = 1 } = {}) {
   // what changes inside an act
   function runs(f) {
     const s = f.act;
-    if (s === 'stand' || s === 'duck' || s === 'side') { const want = f.guarding ? 'block' : 'guard'; if (guard !== want) { M.go(want === 'block' ? 'block' : 'guard', { from: want === 'block' ? 0.2 : 0, speed: want === 'block' ? 0 : 1, stiff: guard ? 24 : was === 'strike' || was === 'hurt' ? 12 : 16 }); guard = want; } }
+    if (/^(stand|duck|side|call|hyper)$/.test(s)) { const want = f.guarding ? 'block' : 'guard'; if (guard !== want) { M.go(want === 'block' ? 'block' : 'guard', { from: want === 'block' ? 0.2 : 0, speed: want === 'block' ? 0 : 1, stiff: guard ? 24 : was === 'strike' || was === 'hurt' ? 12 : 16 }); guard = want; } }
     if (s === 'strike' && dead && f.at > MOVES[f.move].hit) { dead = 0; M.speed(LOOKS[f.move].after); } // it has landed or missed: it runs out at its own pace
     if (s === 'air' && f.react === 'up' && f.at === 16 && M.name !== 'fly') M.go('fly', { from: 0.18, speed: 0.12, stiff: 10 });
     if (s === 'throwing' && f.at >= 14 && dead) { dead = 0; M.speed(0.9); }

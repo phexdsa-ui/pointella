@@ -12,6 +12,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 #stage { position: fixed; inset: 0; touch-action: none; background: radial-gradient(90% 60% at 20% 30%, rgba(79,209,255,.16), transparent 65%), radial-gradient(90% 60% at 80% 30%, rgba(255,209,102,.13), transparent 65%), #04050b; }
 #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #trace { pointer-events: none; }
+#sky { position: absolute; inset: 0; background: #02030a; opacity: 0; pointer-events: none; }
 [hidden] { display: none !important; }
 #top { position: fixed; z-index: 2; top: 0; left: 0; right: 0; padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; pointer-events: none; }
 .man { display: flex; flex-direction: column; gap: 6px; color: rgb(var(--side)); min-width: 0; }
@@ -19,6 +20,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 .man p { margin: 0; display: flex; gap: clamp(2px, .7vmin, 5px); }
 .man i { width: clamp(6px, 1.7vmin, 11px); height: clamp(6px, 1.7vmin, 11px); border-radius: 50%; background: var(--night-600); transition: background .2s, box-shadow .2s; }
 .man i.on { background: rgb(var(--side)); box-shadow: 0 0 8px rgb(var(--side) / .8); }
+/* the hyper bar: three charges, six dots each; a full charge turns gold, three glow */
+#charge { display: flex; gap: 5px; }
+#charge span { display: flex; gap: 2px; padding: 3px 5px; border-radius: 99px; border: 1px solid var(--rim); background: rgba(5, 7, 15, .6); transition: border-color .2s, box-shadow .2s; }
+#charge i { width: clamp(4px, 1.1vmin, 7px); height: clamp(4px, 1.1vmin, 7px); }
+#charge .full { border-color: var(--mood-amber); } #charge .full i { background: var(--mood-amber); box-shadow: 0 0 6px rgba(255, 209, 102, .8); }
+#charge.all .full { box-shadow: 0 0 12px rgba(255, 209, 102, .7); }
 .left { grid-area: 1 / 1; --side: 79 209 255; } .right { grid-area: 1 / 2;  --side: 255 209 102; align-items: flex-end; } .right p { flex-direction: row-reverse; }
 #keys { grid-area: 2 / 1 / 3 / 3; justify-self: center; display: flex; gap: 6px; }
 #keys .pt-key { width: 42px; height: 42px; padding: 0 0 2px; pointer-events: auto; }
@@ -39,9 +46,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
 </style>
 </head>
 <body>
-<div id="stage"><canvas id="gl"></canvas><canvas id="trace"></canvas></div>
+<div id="stage"><div id="sky"></div><canvas id="gl"></canvas><canvas id="trace"></canvas></div>
 <div id="top">
-  <div class="man left"><b></b><p></p></div>
+  <div class="man left"><b></b><p></p><div id="charge" role="img"></div></div>
   <div id="keys">
     <button id="again" class="pt-key" data-ic="roll"><span>Again</span></button>
     <button id="slow" class="pt-key" data-ic="time" aria-pressed="false"><span>Slow</span></button>
@@ -62,6 +69,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-
   <li><b>Rest, then slide</b> walk, block, duck</li>
   <li><b>Rest, short nudge</b> up or down: sidestep</li>
   <li><b>Down, then at the rival</b> flying kick</li>
+  <li><b>... and stay there</b> hyper; stay longer with a full bar: ultra</li>
 </ul>
 <div id="load"><div id="dots"></div><div id="msg">Loading…</div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -81,12 +89,13 @@ import { createTalker } from '../src/chars/talk.js';
 import { createFps } from '../ui/fps.js';
 import { dressKeys, lit, onStage } from '../ui/viewer.js';
 import { createGestures } from './brawl/gestures.js';
-import { createBout, MOVES, RULE, TPS } from './brawl/rules.js';
+import { createBout, MOVES, CHARGE, RULE, TPS } from './brawl/rules.js';
+import { createHyper } from './brawl/hyper.js';
 import { createBody } from './brawl/body.js';
 
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), canvas = $('gl'), stage = $('stage');
 const IDS = Object.keys(RIGGED).filter((id) => RIGGED[id].texture && !RIGGED[id].stiff), pick = (k, d) => (IDS.includes(q.get(k)) ? q.get(k) : d);
-const NAMES = { jab: 'Jab', cross: 'Cross', hook: 'Hook', kick: 'Kick', launcher: 'Launcher', sweep: 'Sweep', throw: 'Throw', special: 'Flying kick', duckJab: 'Low punch', airJab: 'Air punch', airHook: 'Air hook', airRise: 'Rising kick', dive: 'Dive kick', airKick: 'Air kick' };
+const NAMES = { jab: 'Jab', cross: 'Cross', hook: 'Hook', kick: 'Kick', launcher: 'Launcher', sweep: 'Sweep', throw: 'Throw', special: 'Flying kick', duckJab: 'Low punch', airJab: 'Air punch', airHook: 'Air hook', airRise: 'Rising kick', dive: 'Dive kick', airKick: 'Air kick', hyper: 'Hyper', ultra: 'Ultra hyper' };
 const S = window.__brawl = { ids: [pick('a', 'punk-man'), pick('b', 'polar-bear')], bout: null, bodies: [], loading: true, error: null, frames: 0, slow: q.get('slow') === '1', glow: q.get('glow') !== '0', sound: q.get('voice') !== '0', hold: false, seen: [], happened: [], ms: 0, said: '' };
 if (S.ids[0] === S.ids[1]) S.ids[1] = IDS.find((id) => id !== S.ids[0]);
 
@@ -95,7 +104,7 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 4
 scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a1c26, 1.3));
 const lamps = new THREE.Group(); scene.add(lamps); // the lights turn with the camera, so both stay lit from the front
 { const key = new THREE.DirectionalLight(0xfff2e0, 2.4); key.position.set(-4, 9, 10); lamps.add(key, key.target); for (const [x, c] of [[-14, 0x4fd1ff], [14, 0xffd166]]) { const l = new THREE.DirectionalLight(c, 1.3); l.position.set(x, 5, -9); lamps.add(l, l.target); } }
-const arena = createArena(scene), thuds = createThuds(); S.arena = arena; S.thuds = thuds;
+const arena = createArena(scene), thuds = createThuds(); S.arena = arena; const hyper = S.hyper = createHyper(scene); S.thuds = thuds;
 
 for (let i = 0; i < 12; i++) $('dots').append(document.createElement('i'));
 const step = async (at, text) => { [...$('dots').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * 12))); $('msg').textContent = text; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
@@ -109,7 +118,9 @@ async function load() {
   }
   [...document.querySelectorAll('.man')].forEach((m, i) => { m.querySelector('b').textContent = RIGGED[S.ids[i]].title; m.querySelector('p').replaceChildren(...Array.from({ length: 12 }, () => document.createElement('i'))); });
   { const B = S.bodies[1]; B.place(); const f = B.front('Spine02', 99, 0), at = B.spot('Spine02'); S.wide = Math.max(0, Math.min(0.9, Math.hypot(f[0] - at[0], f[2] - at[2]) - 1)); }
+  $('charge').replaceChildren(...Array.from({ length: CHARGE.full }, () => { const s = document.createElement('span'); s.append(...Array.from({ length: 6 }, () => document.createElement('i'))); return s; }));
   scale(); again(); $('load').hidden = true; $('how').hidden = false; S.loading = false; counted = performance.now() + 1000;
+  hyper.load(three, cam).catch((e) => { S.noShips = e.message; }); // the ships come after: the fight does not wait for them, a hyper works without
 }
 let clock = 0, over = 0, prev = null, eye = null; // clock: the fight's seconds; over: what is left of a tick
 function again() { S.bout = createBout({ wide: S.wide }); S.bodies.forEach((b) => b.reset()); arena.reset(); over = 0; prev = null; eye = null; tell(); $('combo').hidden = true; }
@@ -120,7 +131,6 @@ const facing = () => { const b = S.bout, r = right(); return b ? Math.sign((b.ri
 const gestures = S.gestures = createGestures({ facing, emit(e) {
   if (!S.bout) return;
   if (e.type === 'side') { const a = S.bout.to() + Math.PI / 2, y = eye?.[4] ?? 0; e.view = Math.sign(-Math.sin(a) * Math.sin(y) - Math.cos(a) * Math.cos(y)) || 1; }
-  if (e.type === 'hold' && e.from !== 'u' && e.to !== 'u') tell('Hyper', 'your ship comes in a later step');
   S.bout.input(e); S.seen.push(e); if (S.seen.length > 60) S.seen.shift(); if (/tap|swipe|turn|side/.test(e.type)) lastGesture = e;
 } });
 let lastGesture = null, trails = [];
@@ -149,7 +159,7 @@ function advance(dt) { // so many seconds of the fight
     S.bodies[i].update(m, S.bodies[1 - i], dt, { x: p.x + (m.x - p.x) * f + jolt, y: p.y + (m.y - p.y) * f, z: p.z + (m.z - p.z) * f, face: p.face + turn * f, still });
   });
   for (const e of fresh) { // sparks where the blow really landed
-    const B = e.who ? rival : me, low = B.spot('Hip'); e.p ??= e.kind === 'land' ? [low[0], 0, low[2]] : me.hit ?? B.spot('Spine02');
+    const B = e.who ? rival : me, low = B.spot('Hip'); e.p ??= e.kind === 'land' ? [low[0], 0, low[2]] : /hyper|ultra/.test(e.move) ? B.spot('Spine02') : me.hit ?? B.spot('Spine02');
     arena.burst({ t: clock, kind: e.kind, p: e.p, power: e.power }); if (S.sound) thuds.play(e); if (e.kind === 'hit') { B.c.pain = 1; try { navigator.vibrate?.(e.power > 1 ? 18 : 8); } catch { /* not here */ } }
   }
   fresh = [];
@@ -159,6 +169,7 @@ function advance(dt) { // so many seconds of the fight
     c.face?.set(face); if (c.highlights.visible) c.update();
   });
   arena.update(clock, S.bodies.map((B) => { const h = B.spot('Hip'); return [h[0], h[1], h[2]]; }));
+  { const Y = eye?.[4] ?? 0; hyper.update(b, still ? 0 : over, { me: me.spot('Spine02'), rival: rival.spot('Spine02'), away: [-Math.sin(Y), -Math.cos(Y)], clock }); $('sky').style.opacity = hyper.dark.toFixed(2); }
   look(dt); bars();
 }
 let fresh = [];
@@ -166,6 +177,7 @@ function happen(e) {
   S.happened.push(e); if (S.happened.length > 200) S.happened.shift();
   if (e.kind === 'hit' || e.kind === 'land') fresh.push({ ...e });
   if (e.kind === 'start') { const g = lastGesture; tell(NAMES[e.move], g ? `read in ${Math.round((g.t - g.t0) * 1000)} ms, lands ${Math.round(MOVES[e.move].hit / TPS * 1000)} ms later` : ''); }
+  if (e.kind === 'call') tell(e.level > 1 ? 'Ultra hyper' : 'Hyper'); if (e.kind === 'empty') tell('Hyper', 'needs a full charge: land some hits');
   if (e.kind === 'step') tell('Sidestep'); if (e.kind === 'jump') tell('Jump');
   if (e.kind === 'hit' && e.n > 1) { $('combo').hidden = false; $('combo').replaceChildren(String(e.n), Object.assign(document.createElement('small'), { textContent: 'hits' })); comboGone = clock + 1.6; }
 }
@@ -173,6 +185,7 @@ let comboGone = 0;
 function tell(word = '', more = '') { S.said = word; $('name').replaceChildren(word, ...(more ? [Object.assign(document.createElement('small'), { textContent: more })] : [])); }
 function bars() {
   if (!$('combo').hidden && clock > comboGone && !S.bout.combo) $('combo').hidden = true;
+  { const c = S.bout.me.charge, n = Math.floor(c * 6 + 1e-6), box = $('charge'); if (box.lit !== n) { box.lit = n; box.classList.toggle('all', c >= CHARGE.full); box.setAttribute('aria-label', `${Math.floor(c)} of ${CHARGE.full} charges`); [...box.children].forEach((s, i) => { s.classList.toggle('full', c >= i + 1 - 1e-6); [...s.children].forEach((d, k) => d.classList.toggle('on', i * 6 + k < n)); }); } }
   [...document.querySelectorAll('.man p')].forEach((p, i) => { const n = Math.ceil(S.bout.who[i].hp / RULE.full * 12 - 1e-6); if (p.lit !== n) { p.lit = n; [...p.children].forEach((d, k) => d.classList.toggle('on', k < n)); } });
 }
 // side-on to the two of them, always from the nearer side: when they change places the picture does not turn round
@@ -180,8 +193,8 @@ function look(dt) {
   const [a, b] = S.bodies.map((B) => B.spot('Hip')), line = Math.atan2(b[0] - a[0], b[2] - a[2]), asp = cam.aspect, wide = asp > 1.1, y0 = eye ? eye[4] : 0;
   let yaw = [line - Math.PI / 2, line + Math.PI / 2].map((y) => y0 + Math.atan2(Math.sin(y - y0), Math.cos(y - y0))).sort((p, r) => Math.abs(p - y0) - Math.abs(r - y0))[0];
   if (/throwing/.test(S.bout.me.act)) yaw = y0; // the throw swings him round: the camera waits
-  const r0 = [Math.cos(yaw), -Math.sin(yaw)], ends = S.bodies.flatMap((B) => ['Head', 'L_Foot', 'R_Foot', 'Hip'].map((k) => B.spot(k))), along = ends.map((p) => (p[0] - a[0]) * r0[0] + (p[2] - a[2]) * r0[1]), lo = Math.min(...along), hi = Math.max(...along), top = Math.max(9.5, ...ends.map((p) => p[1] + 1.6));
-  const w = hi - lo + (wide ? 6 : 5.2), h = top + (wide ? 3.6 : 4.6), mid = (lo + hi) / 2, fov = Math.tan(cam.fov * Math.PI / 360), dist = Math.max(h / 2 / fov, w / 2 / fov / asp);
+  const r0 = [Math.cos(yaw), -Math.sin(yaw)], ends = S.bodies.flatMap((B) => ['Head', 'L_Foot', 'R_Foot', 'Hip'].map((k) => B.spot(k))), along = ends.map((p) => (p[0] - a[0]) * r0[0] + (p[2] - a[2]) * r0[1]), lo = Math.min(...along), hi = Math.max(...along), top = Math.max(9.5 + 23 * hyper.view, S.bout.hyper?.level === 1 ? 19 : 0, ...ends.map((p) => p[1] + 1.6));
+  const w = hi - lo + (wide ? 6 : 6.6), h = top + (wide ? 3.6 : 4.6), mid = (lo + hi) / 2, fov = Math.tan(cam.fov * Math.PI / 360), dist = Math.max(h / 2 / fov, w / 2 / fov / asp);
   const goal = [a[0] + r0[0] * mid + (b[0] - a[0] - r0[0] * ((b[0] - a[0]) * r0[0] + (b[2] - a[2]) * r0[1])) / 2, top / 2 + (wide ? 0.9 : 0.3), a[2] + r0[1] * mid + (b[2] - a[2] - r0[1] * ((b[0] - a[0]) * r0[0] + (b[2] - a[2]) * r0[1])) / 2, dist, yaw];
   const k = 1 - Math.exp(-dt * (/throwing/.test(S.bout.me.act) ? 9 : 6)), k2 = 1 - Math.exp(-dt * 3); eye = eye ? eye.map((x, i) => x + (goal[i] - x) * (i > 3 ? k2 : k)) : goal;
   const [x, y, z, d, Y] = eye, s = arena.shake(clock), P = 0.11, r = [Math.cos(Y), -Math.sin(Y)];
@@ -221,7 +234,7 @@ $('full').onclick = async () => { try { if (document.fullscreenElement) await do
 document.addEventListener('fullscreenchange', show); if (!document.documentElement.requestFullscreen) $('full').hidden = true;
 show();
 const px = Math.max(0.5, Math.min(2, +(q.get('px') || Math.min(devicePixelRatio || 1, 2))));
-const scale = () => { const s = canvas.height / 2 / Math.tan(cam.fov * Math.PI / 360); for (const B of S.bodies) B.c.highlights.material.uniforms.uScale.value = s; arena.scale(s); };
+const scale = () => { const s = canvas.height / 2 / Math.tan(cam.fov * Math.PI / 360); for (const B of S.bodies) B.c.highlights.material.uniforms.uScale.value = s; arena.scale(s); hyper.scale(s); };
 onStage(stage, (w, h) => { three.setPixelRatio(px); three.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); trace.k = Math.min(devicePixelRatio || 1, 2); $('trace').width = w * trace.k; $('trace').height = h * trace.k; scale(); });
 requestAnimationFrame(tick);
 load().catch((e) => { S.error = String(e?.message ?? e); S.loading = false; $('msg').textContent = `Could not load the fighters: ${S.error}. Reload the page to try again.`; $('msg').classList.add('bad'); });

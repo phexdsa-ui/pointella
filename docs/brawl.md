@@ -10,9 +10,9 @@ falls and gets up. It is for tuning the controls and the change of moves on a ph
 | Step | What | |
 | --- | --- | --- |
 | 1 | Feel test: gestures, the tap chain, four swipes, moving, changing moves | built |
-| 2 | A real fight: blocking, health, rounds, a computer rival | after the hypers |
+| 2 | A real fight: blocking, health, rounds, a computer rival | next |
 | 3 | Two specials for each fighter | |
-| 4 | Hypers: "a multi charge bar", "simple hyper uses one charge. ultra hyper all 3" (Phex): darts for one, the mothership for three | next |
+| 4 | Hypers: "a multi charge bar", "simple hyper uses one charge. ultra hyper all 3" (Phex): darts for one, the mothership for three | built |
 | 5 | The arcade: picking a fighter, a ladder, a boss, a practice room, music | |
 | 6 | Online for two, if wanted | |
 
@@ -22,6 +22,7 @@ falls and gets up. It is for tuning the controls and the change of moves on a ph
 | --- | --- |
 | `gestures.js` | reads fingers: what is a tap, a swipe, a turn, a resting finger; `FEEL` has every number |
 | `rules.js` | who stands where, which move runs, what lands: 60 ticks a second, no picture, no chance; `MOVES` and `RULE` have the numbers |
+| `hyper.js` | the ships of a hyper, their shots, the rings while it is called; follows the rules' ticks |
 | `motion.js` | one move into the next |
 | `body.js` | the rules' fighter on a character's body: which clip (`LOOKS`), the feet, where a fist aims |
 
@@ -44,7 +45,7 @@ confirm). There are no buttons, no fixed stick and no zones: one thumb can do ev
 | Rest, then slide | walk, duck (up still jumps, too); a tap in a duck is a low punch |
 | Rest, then a short nudge up or down | sidestep |
 | Any other swipe with a turn (down, then forward) | special: a flying kick for now, whichever way it turns |
-| Stay at the end of that | the hyper (step 4); the page only says so |
+| Stay at the end of that | hyper; stay on with a full bar: ultra hyper |
 
 - Forward is to the rival as seen on the screen. It is asked when the finger lands, so a swipe keeps its meaning.
 - Each turn of a swipe starts anew, measured from the corner; drawn round counts too. The strike that began with the
@@ -55,6 +56,20 @@ confirm). There are no buttons, no fixed stick and no zones: one thumb can do ev
 - A resting finger drags its centre along (`leash`), so turning back answers at once.
 - A swipe is known after 24 pixels, before the lift. A move that comes up to 9 ticks (0.15 s) too early waits.
 - On a stuttering phone the clock can run ahead of what the finger did; an event from before takes the wrong reading back (`early`).
+
+## Hypers
+
+Phex: "hypers need a multi charge bar. you know simple hyper uses one charge. ultra hyper all 3".
+
+- The bar under the health has three charges of six dots. Hits fill it, a full charge turns gold, and it stays until it is spent. A hyper itself
+  fills nothing. For trying it out a fight starts with one charge (`CHARGE.start`).
+- **Simple** (`HYPERS[1]`): stay at the end of a special for 0.25 s, then lift. Three darts fly over and fire two salvos of three. The fighter
+  moves again before the second, so a combo can go on under them.
+- **Ultra** (`HYPERS[3]`): stay on for 0.6 s more with a full bar. The rings turn gold, the sky goes dark, the camera makes room, and the mothership's beam
+  holds the rival up for ten hits; the last one throws it away.
+- A hyper comes out of the special once that has landed or missed. While it is called the rival hangs where it is.
+- The ships are the Terran dart and mothership, loaded after the fighters (about 7 MB); a hyper before that works without them.
+- Choices made while building, for Phex to confirm: those two ships, the holding times, the damage, no destroyer for two charges (it was in the plan).
 
 ## Animation
 
