@@ -61,6 +61,7 @@ import { createWatchView } from './watch-view.js';
 import { checkFresh, freshButton } from '../../ui/fresh.js';
 import { RIFT, riftPlayers } from './rift.js';
 import { HOW } from './how.js';
+import { stillLogo, playLogo, logoPlaying } from './logo.js';
 import { isTester, unlock, forget, testerCode, createTesterTab } from './tester.js';
 import { createOpening } from './opening.js';
 import { createOpening3d } from './opening-3d.js';
@@ -2297,6 +2298,16 @@ $('meTester').addEventListener('click', () => {
 });
 showTester();
 updateTop(); updateSkills();
+// ---------- the logo (logo.js, docs/lms/logo.md): a tap plays its film; by itself it plays once a visit, as the start screen opens ----------
+const logoFilm = () => playLogo($('logo'), { while: () => !$('start').hidden });
+stillLogo($('logo')).then(() => {
+  const alone = q.has('logo') || (!TEST && !q.has('clock') && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let seen = null; try { seen = sessionStorage.getItem('lms.logo'); } catch { /* no storage: play it */ }
+  if (!alone || $('start').hidden || (seen && !q.has('logo'))) return;
+  try { sessionStorage.setItem('lms.logo', '1'); } catch { /* fine */ }
+  logoFilm();
+}).catch((e) => { $('logo').textContent = 'LAST MAN STANDING'; $('logo').classList.add('plain'); console.warn('logo', e); });
+$('logo').addEventListener('click', () => { if (logoPlaying()) logoPlaying().stop(); else logoFilm(); });
 if (TEST) {
   if (!SETUP) { $('start').hidden = true; running = true; }
   window.__lms = { music, aerieView, aerieShow, gauges, hud, hudAudit, hint, galaxyServer, builtView, builtToggle, get planetCard() { return planetCard; }, planetOpen, watchView, wingView, wingToggle, mercView, mercToggle, mercTarget, hallView, hallOpen, hangarView, get commander() { return commander; }, card, looksGot, wingGot, get looks() { return looks; }, get miniGame() { return miniGame; },

@@ -74,6 +74,7 @@ export function createPlayer({ stage, card, caption, dots, shots, timeout = 6000
       card.querySelector('.kicker').textContent = c.kicker ?? '';
       card.querySelector('.title').textContent = c.title ?? '';
       card.querySelector('.sub').textContent = c.sub ?? '';
+      card.classList.toggle('logo', !!c.logo);
       card.classList.add('on');
     } else {
       cardOut = card.classList.contains('on');

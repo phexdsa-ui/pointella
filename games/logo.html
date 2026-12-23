@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Last Man Standing logo · Pointella</title>
+<!-- The Last Man Standing logo's film, full screen (docs/lms/logo.md): plays as it opens, a tap plays it again.
+     ?layout=line: all in one line. ?t=2.5: stands at that second. ?bg=0: no ground or stars (for laying it over a video).
+     window.__logo: { draw(t), END } for tests and tests/logo-film.mjs, which records it frame by frame. -->
+<script src="../test-errors.js"></script>
+<script src="../src/promo/clock.js"></script>
+<link rel="stylesheet" href="../ui/brand.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night-900); }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; touch-action: manipulation; }
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Last Man Standing. Tap to play it again"></canvas>
+<script type="module">
+import { makeLogo, END } from './lms/logo.js';
+const q = new URLSearchParams(location.search), c = document.getElementById('c'), g = c.getContext('2d'), bg = q.get('bg') !== '0';
+if (!bg) document.documentElement.style.background = document.body.style.background = 'transparent';
+let logo, W, H, dpr, sky, t0 = 0, raf = 0, last = 0;
+const line = () => q.get('layout') === 'line';
+function size() {
+  dpr = Math.min(q.has('dpr') ? +q.get('dpr') : devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; c.width = W * dpr; c.height = H * dpr;
+  sky = document.createElement('canvas'); sky.width = c.width; sky.height = c.height; const s = sky.getContext('2d'); s.scale(dpr, dpr);
+  s.fillStyle = '#05070f'; s.fillRect(0, 0, W, H);
+  const r = s.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.hypot(W, H) / 2); r.addColorStop(0, 'rgba(38,52,110,.42)'); r.addColorStop(1, 'rgba(5,7,15,0)'); s.fillStyle = r; s.fillRect(0, 0, W, H);
+  let n = 9; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < (W * H) / 2600; i++) { s.globalAlpha = 0.15 + rnd() ** 3 * 0.75; s.fillStyle = rnd() < 0.3 ? '#7fb2ff' : '#dfe8ff'; s.beginPath(); s.arc(rnd() * W, rnd() * H, 0.4 + rnd() ** 4 * 1.5, 0, 7); s.fill(); }
+}
+function draw(t) {
+  last = t; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.width, c.height);
+  // the bloom takes up what is on the canvas, so the ground goes in under it afterwards
+  const w = Math.min(W * (line() ? 0.86 : 0.8), (H * 0.52) / logo.ratio);
+  logo.draw(g, { x: (W - w) / 2, y: (H - w * logo.ratio) / 2, w, t, W, H, dpr });
+  if (bg) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-over'; g.drawImage(sky, 0, 0); }
+}
+function play() { cancelAnimationFrame(raf); t0 = performance.now(); (function f() { const t = (performance.now() - t0) / 1000; draw(Math.min(t, END)); if (t < END) raf = requestAnimationFrame(f); })(); }
+logo = await makeLogo({ layout: line() ? 'line' : 'stack', detail: q.has('detail') ? +q.get('detail') : 1 });
+size(); addEventListener('resize', () => { size(); draw(last); });
+window.__logo = { draw, play, END, logo, get t() { return last; } };
+if (q.has('t')) draw(+q.get('t')); else play();
+c.addEventListener('click', play);
+</script>
+</body>
+</html>

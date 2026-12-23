@@ -7,7 +7,7 @@
 <!-- Last Man Standing: Phex's side project, a fleet game on a huge round map
      of Pointella dots. You and three allies against three teams of four bots. Rules:
      games/lms/rules.js, bots: games/lms/bots.js, drawing: games/lms/view.js,
-     touches and the sidebar: games/lms/ui.js. ?test: no start screen, a
+     touches and the sidebar: games/lms/ui.js. ?logo: the logo's film plays as the start screen opens, every time. ?test: no start screen, a
      fixed seed, window.__lms for tests/test-lms.html. -->
 <script src="../test-errors.js"></script>
 <script src="../src/promo/clock.js"></script>
@@ -39,7 +39,12 @@
   #devMark[hidden] { display: none; }
   #verMark { font-size: 12px; color: var(--ink-muted); }
   #verMark.preview { color: var(--mood-amber); }
-  #start h1 { margin: 0; font-size: 26px; }
+  /* the logo (docs/lms/logo.md): two lines where there is height for it, one line on small phones and on its side (there 40px to tap, reaching into the gaps round it) */
+  #start h1 { margin: 0; line-height: 0; }
+  #logo { --logo: stack; position: relative; display: block; width: 212px; height: 57px; padding: 0; border: 0; background: none; cursor: pointer; }
+  #logo.plain { font: 400 20px/40px var(--font-display); color: var(--ink); white-space: nowrap; }
+  @media (max-height: 739px), (orientation: landscape) and (min-width: 600px) { #logo { --logo: line; width: min(320px, 78vw); height: 40px; margin: -6px 0; } }
+  @media (orientation: landscape) and (min-width: 600px) and (max-width: 899px) { #logo { width: min(226px, 25vw); } }
   /* menu tabs: an icon over its word (Phex: "serious tab design", "icons in texts, tabs"); the row keeps one width */
   #tabs { width: min(100%, 460px); flex: none; }
   #modePicks { display: contents; }
@@ -269,7 +274,7 @@
 <div class="screen" id="start">
   <div class="pt-panel">
     <div class="head">
-      <h1 class="pt-grad">LAST MAN STANDING</h1><span class="pt-chip" id="devMark" hidden title="The newest version, for trying out. Not the one players get.">DEV</span><span id="verMark" title="The version of the game (a preview shows its build)"></span>
+      <h1><button id="logo" aria-label="Last Man Standing. Play the title again"></button></h1><span class="pt-chip" id="devMark" hidden title="The newest version, for trying out. Not the one players get.">DEV</span><span id="verMark" title="The version of the game (a preview shows its build)"></span>
       <!-- the games first (docs/lms/start-screen.md; Phex: "chill (online) becoming the main page", "other tabs for the
            other matches"), then how the picked one is played; over a running game only the ones after the games -->
       <nav id="tabs" class="pt-tabs stack" role="tablist">

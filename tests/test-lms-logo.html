@@ -1,0 +1,88 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing logo test</title>
+<!--
+  The logo (docs/lms/logo.md; Phex: "based on the 4 team colors and their glows. get rid of the actual multicolor line",
+  "with serious animation for the video, possible replayable on the webpage as effect"):
+    1. the drawing: each block of letters in its team's colour with its glow, the white man in the middle, the same
+       picture for the same second, still from END on
+    2. the film: letters dark before the clash, all lit, one team after the other dark, the last man brings them back
+    3. the start screen: the logo instead of the coloured words, a tap plays the film over the page and it lands there,
+       a tap while it plays ends it, touches go through it, it stops when a game starts; its size on three screens
+    4. games/logo.html: plays by itself, a tap plays it again
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 0; display: block; position: fixed; top: 0; left: 0; z-index: 1; }
+</style>
+<link rel="stylesheet" href="../ui/brand.css">
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture, keepStorage } from './test-touch.js';
+import { makeLogo, END, HIT, OUT, LAST, FLY } from '../games/lms/logo.js';
+import { TEAMS } from '../games/lms/rules.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage(), seen = sessionStorage.getItem('lms.logo');
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+let fr;
+async function open(url, w, h, ready) {
+  fr?.remove(); fr = document.createElement('iframe'); fr.style.width = `${w}px`; fr.style.height = `${h}px`; fr.src = url; document.body.append(fr);
+  await until(() => ready(fr.contentWindow), 20000); safeCapture(fr.contentWindow); fr.contentWindow.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in the test')); return fr.contentWindow;
+}
+try {
+  section('the drawing');
+  const logo = await makeLogo({ detail: 0.3 }), W = 900, H = 400, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true }), box = { x: 50, y: (H - 800 * logo.ratio) / 2, w: 800 }, s = box.w / logo.width;
+  const draw = (sec) => { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, W, H); logo.draw(g, { ...box, t: sec, W, H }); return g.getImageData(0, 0, W, H).data; };
+  // the mean colour (over black) in a part of the logo's box, in its units
+  const mean = (d, x0, y0, x1, y1) => { const m = [0, 0, 0]; let n = 0; for (let y = Math.round(box.y + y0 * s); y < box.y + y1 * s; y++) for (let x = Math.round(box.x + x0 * s); x < box.x + x1 * s; x++, n++) { const i = (y * W + x) * 4, a = d[i + 3] / 255; for (let k = 0; k < 3; k++) m[k] += d[i + k] * a; } return m.map((v) => v / n); };
+  const block = (d, q) => { const L = logo.letters.filter((l) => l.q === q); return mean(d, L[0].x, L[0].y, L.at(-1).x + L.at(-1).w, L[0].y + 100); };
+  const sum = (m) => m[0] + m[1] + m[2];
+  // which team colour a mean is nearest to in hue: compare what is left without the white part
+  const hue = (m) => { const f = (v) => { const lo = Math.min(...v), k = v.map((x) => x - lo), n = Math.hypot(...k) || 1; return k.map((x) => x / n); }, a = f(m); return TEAMS.map((x) => f(rgb(x.color)).reduce((n, v, i) => n + v * a[i], 0)).reduce((b, v, i, all) => (v > all[b] ? i : b), 0); };
+  const still = draw(END), at = [0, 1, 2, 3].map((q) => block(still, q));
+  check('LAST Mint, MAN Rose, STAN Amber, DING Lilac: the start screen\'s order of the teams', at.map(hue).join() === '0,1,2,3' && logo.letters.map((l) => l.ch).join('') === 'LASTMANSTANDING', at.map((m) => m.map(Math.round)).join(' | '));
+  { const above = [0, 1].map((q) => { const L = logo.letters.filter((l) => l.q === q); return mean(still, L[0].x, -14, L.at(-1).x + L.at(-1).w, -6); }); check('each glows in its colour outside its letters', above.every((m, q) => sum(m) > 12 && hue(m) === q), above.map((m) => m.map(Math.round)).join(' | ')); }
+  { const m = mean(still, logo.man.x - 3, logo.man.y - 4, logo.man.x + 3, logo.man.y + 2); check('the last man stands white in the middle', Math.min(...m) > 235, m.map(Math.round).join()); }
+  { const a = draw(1.2), b = draw(1.2); check('the same second is the same picture (a recording fits the live film)', a.every((v, i) => v === b[i])); const e = draw(END + 5); check('from END on it stands still', e.every((v, i) => v === still[i])); }
+  { const line = await makeLogo({ layout: 'line', detail: 0.2 }); check('the one-line logo is all fifteen letters in a row, much flatter', line.ratio < 0.1 && line.letters.every((l) => l.y === 0) && line.letters.length === 15, line.ratio.toFixed(3)); }
+
+  section('the film');
+  const now = (sec) => { const d = draw(sec); return [0, 1, 2, 3].map((q) => sum(block(d, q))); }, on = (sec, q) => Math.max(...logo.letters.map((l, i) => (l.q === q ? logo.power(i, sec).on : 0)));
+  check('no letter is lit before the clash', logo.letters.every((l, i) => logo.power(i, HIT).on === 0));
+  { const v = now(2.95), r = at.map(sum); check('then all four teams burn', v.every((x, q) => x > r[q] * 0.8), v.map(Math.round).join()); }
+  { const bad = OUT.flatMap((o, k) => [0, 1, 2, 3].filter((q) => (q <= k ? on(o + 0.45, q) > 0.1 : k < 3 && OUT[q] > o + 0.45 && on(o + 0.45, q) < 0.9))); check('they go dark one after the other', !bad.length && OUT.every((o, k) => !k || o > OUT[k - 1]), bad.join()); }
+  { const v = now(LAST - 0.02), r = at.map(sum); check('just before the last man lights up all are dark', v.every((x, q) => x < r[q] * 0.45), v.map(Math.round).join()); }
+  { const v = now(LAST + 0.75), r = at.map(sum); check('his light brings all four back', v.every((x, q) => x > r[q] * 0.9), v.map(Math.round).join()); }
+  { const a = draw(END - 0.02); let n = 0; for (let i = 0; i < a.length; i++) n += Math.abs(a[i] - still[i]); check('it comes to rest without a jump', n / a.length < 4, (n / a.length).toFixed(2)); }
+
+  section('the start screen');
+  for (const [name, w, h, kind] of [['phone upright', 390, 800, 'stack'], ['small phone', 360, 640, 'line'], ['on its side', 800, 380, 'line']]) {
+    const win = await open('../games/lms.html?test&setup', w, h, (x) => x?.__lms && x.document.querySelector('#logo[data-logo]')), d = win.document, b = d.getElementById('logo'), r = b.getBoundingClientRect(), c2 = b.querySelector('canvas');
+    check(`${name}: the logo is there (${kind === 'line' ? 'one line' : 'two lines'}), named for screen readers, no coloured words`, b.dataset.logo === kind && /Last Man Standing/.test(b.getAttribute('aria-label')) && !d.querySelector('#start h1.pt-grad'), b.dataset.logo);
+    const px = c2.getContext('2d').getImageData(0, 0, c2.width, c2.height).data; let lit = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 200) lit++;
+    check('… drawn, on the screen', lit > px.length / 4 * (kind === 'line' ? 0.06 : 0.15) && r.left >= 0 && r.right <= w && r.top >= 0, `${lit} ${Math.round(r.left)} ${Math.round(r.right)}`);
+    check('… 40px or more to tap', r.width >= 40 && r.height >= 40 && b.contains(d.elementFromPoint(r.left + r.width / 2, r.top + 3)), `${Math.round(r.width)}x${Math.round(r.height)}`);
+  }
+  const win = await open('../games/lms.html?test&setup', 390, 800, (x) => x?.__lms && x.document.querySelector('#logo[data-logo]')), d = win.document, b = d.getElementById('logo'), film = () => d.getElementById('logoFilm');
+  check('a test page does not start it by itself', !film());
+  await tap(b, { win }); check('a tap plays the film over the whole page', await until(() => film() && film().getBoundingClientRect().width === 390 && film().getBoundingClientRect().height === 800, 5000));
+  { const tab = d.querySelector('#tabs [data-mode="battle"]'), q = tab.getBoundingClientRect(), hit = d.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); check('… touches go through it to the page', tab.contains(hit), hit?.id); }
+  check('… the still logo is away while it plays', await until(() => +b.style.opacity === 0 && b.style.opacity !== '', 3000), b.style.opacity);
+  await tap(b, { win }); check('a tap while it plays ends it, the logo is back', !film() && b.style.opacity === '');
+  await tap(b, { win }); await until(film, 5000); check('it ends by itself in its place, nothing left over', await until(() => !film(), (FLY[1] + 30) * 1000) && b.style.opacity === '');
+  await tap(b, { win }); await until(film, 5000); await wait(150); d.getElementById('start').hidden = true; check('it stops when a game starts', await until(() => !film(), 3000));
+  const w2 = await open('../games/lms.html?test&setup&logo', 390, 800, (x) => x?.document.getElementById('logoFilm')); check('?logo: it plays as the start screen opens', !!w2.document.getElementById('logoFilm'));
+
+  section('its own page');
+  const w3 = await open('../games/logo.html?dpr=1&detail=0.3', 480, 270, (x) => x?.__logo), L = w3.__logo;
+  check('it plays by itself', await until(() => L.t > 0.3, 8000), String(L.t));
+  check('and comes to its end', await until(() => L.t >= END, 40000), String(L.t));
+  await tap(w3.document.getElementById('c'), { win: w3 }); check('a tap plays it again', await until(() => L.t < END - 1, 3000), String(L.t));
+} catch (e) { check('no error', false, e.stack || String(e)); }
+fr?.remove(); restore(); if (seen === null) sessionStorage.removeItem('lms.logo'); else sessionStorage.setItem('lms.logo', seen);
+t.done();
+</script>

@@ -9,6 +9,8 @@ adapted too."
 
 Page: `games/lms.html` (`#start`), code: `games/lms/ui.js`, the books: `games/lms/how.js`.
 
+The name at the top is the logo; a tap plays its film ([logo.md](logo.md)).
+
 ## The tabs
 
 **Chill, Battle, Breach, How to play.** The game opens on Chill. A game's tab holds everything for it: your

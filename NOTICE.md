@@ -42,6 +42,7 @@ These are **not** covered by the MIT licence. All rights reserved by Phex:
 | The characters' gear: its models and source pictures | `src/chars/gear/models/` |
 | The small portraits of the ten characters | `src/chars/gear/portraits/` |
 | The cast's portraits in dots, sampled from the characters' front views, in the chill opening scene | `games/lms/cast-dots.js` |
+| The Last Man Standing logo and its film (the drawing, not the code that draws it) | `games/lms/logo.js`, `games/logo.html` |
 | The design mock-ups (pictures and mock-up pages) | `docs/mocks/` |
 | The promo pictures | `media/promo/` |
 | The look of the Herd Guard characters and meadow: the dotted cows, lumberjacks, trees, stumps and fence, and the start screen's scene (the drawings, not the code that draws them) | `drawCow`, `drawJack`, `drawAxe`, `drawTree`, `drawStump`, `drawDotFace`, the fence and the start scene in `packs/herd/herd-guard.js` |
