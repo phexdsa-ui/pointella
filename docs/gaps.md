@@ -121,6 +121,8 @@ against the code, and what was closed is noted under [Solved](#solved).
   once each in the release run of 2026-12-22 and passed alone.
 - `test-talk` ("tap Joy: lit, the face smiles while it talks") and `test-dice-readers` ("tapping dice picks them")
   failed once each in the full run of 2026-12-22 and passed alone.
+- `test-dice` ("rolling the rest keeps the aside dice", "the die put aside stays aside") and `test-dice-readers`
+  ("tapped dice are claimed for player 1") failed on GitHub on 2026-12-23, other checks on each try, and passed alone.
 - Dice table: the largest dice size can leave two dice inside each other. "As big as it goes" in `test-dice-ring`
   fails in about every third run on GitHub (3 of 8 on 2026-12-22), with fewer size steps than usual. Likely the
   table's own fault, not the test's: `spreadDice` stops after 60 rounds of pushing and `diceFit` counts only the
@@ -182,6 +184,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - The Relic ships ([ships.md](ships.md), "The fleet"; ancient bronze with lenses of light, made with Sogni): the weapons are choices for Phex; not tried on a phone (10 to 12 MB a ship); Bulwark and Shifter show little team colour; the shells look apart but are one mesh, so they cannot open yet; not in Last Man Standing.
 - The Aexes ships ([ships.md](ships.md), "The fleet"; red armour with black war paint, made with Sogni): weapons, and the red that stays red in every team, are choices for Phex; not tried on a phone (8 to 11 MB a ship); up close the fine panel lines are softer than in the pictures; not in Last Man Standing, where a red hull could be mistaken for team Rose.
 - The Orb ships ([ships.md](ships.md), "The fleet"; grey spheres, built by code): name, weapons and the six designs beyond Phex's picture are choices for Phex; not tried on a phone; the dart is thin seen from above; not in Last Man Standing.
+- Monsters and whales ([beasts.md](beasts.md)): not tried on a phone, neither the page nor a fight on Last Man Standing's map; their real effects ([beasts.md](beasts.md), "Effects") are measured on no phone's graphics chip; the story scene and the fleets' own shots still use dots; feeding the whales for treasure is not built; the watcher's model has ten small eyes, the game's text says nine; the looks, sizes and whales in every Chill system are choices for Phex.
 - The Dusk ships ([ships.md](ships.md), "The fleet"; dark steel with violet light, made with Sogni): name, weapons, the violet that stays violet in every team, and a faction's tab that also has its flagships are choices for Phex; not tried on a phone (8 to 10 MB a ship); the undersides are rougher than the tops; not in Last Man Standing.
 - The Thorn ships ([ships.md](ships.md), "The fleet"; black living ships, made with Sogni): name, weapons and the red light that stays red in every team are choices for Phex; not tried on a phone; not in Last Man Standing (each of its four teams has a faction), where they go is Phex's choice.
 - Buildings ([builds.md](builds.md)): not tried on a phone; the page works on the site only (the Pointella app leaves the models out); the light ones on Last Man Standing's map are not tried on a phone; not used yet in the scenes, trailers or the page of a team's buildings; the page of their own and the wreck made from the heavy cruiser are choices for Phex.

@@ -130,6 +130,8 @@ Choices made while building: two pictures a round, a stop to look before the 3D 
    (`mirror` in `src/ships/load-ship.js`). Phex called a model without them "general low quality"; new ships use it. The high pipeline
    (700 000 faces, 4096 texture) hardly showed on a ship once the maps were in, so `finish.mjs` brings such a model down to 300 000 and 2048. A loose part or a made-up back: `--cut`. Dark engines: read
    their middles off the back view, `--engines "x,y;x,y" --r <radius>`, or `"x,y,r;x,y,r"` when they differ in size.
+   High quality (monsters and whales, Phex: "high quality ones"): the high pipeline's model, then `--maps` (keeps relief
+   and metal), `--faces 300000 --texture 2048`. Something seen from above whose front should look up: `--tip <degrees>`.
 5. **Light, for the game** (any ship it flies). `game.mjs src/ships/game 1024 <id>`, a flagship with 512, a small ship with 256: its light version for Last
    Man Standing's map ([lms/model-ships.md](lms/model-ships.md)). Redo it whenever that ship's model changes.
 6. **In.** Delete `<id>.kit.json`. A `README.md` in the folder (its steps and the settings used), an entry with `turn: 0` in
@@ -152,4 +154,6 @@ before. The six compared side by side with the ones in the repo match them.
 - **One name at Sogni** (2026-12-23): a program that signs in with a new `appId` each run uses up the address's names for
   the day ("Too many app-ids for this address", 4061) and then nothing connects until 00:00 UTC. Both programs keep one
   (`appId` in `character.mjs`); a second one at the same time gets another with `SOGNI_APP_ID=<name>`, always the same.
+- **The queue is the account's** (2026-12-23): with several programs at once it fills up ("maximum queued jobs reached",
+  4079) and a new job shows as failed at once. Nothing is wrong with it: send it again later, one at a time.
 - `sogni.mjs` is the one part not run against the service since it moved into the repo (the key was not in that session).

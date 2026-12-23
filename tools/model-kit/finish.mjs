@@ -2,6 +2,7 @@
 //
 //   node tools/model-kit/finish.mjs --modules <node_modules> <raw.glb> <out folder>/<id> [--kind ship|front|round]
 //        [--gain auto|1.4] [--engines "x,y;x,y" --r 0.03] [--cut "x < -0.1 && y < -0.05"] [--white] [--ember 0.62,34] [--violet 1.1,1.2] [--crimson] [--press -0.055] [--maps] [--flip] [--picture source.png]
+//        [--tip 60]
 //
 // Stands the model up (geometry.mjs), keeps only its colour, brightens it, compresses it: <id>.glb, and the same mesh
 // at about 20 000 faces for the highlights: <id>-low.glb. Prints what it found and writes it to <id>.kit.json (not for
@@ -20,6 +21,7 @@
 //   --press    legs or a tail the generator made up: pressed flat to this height (and, after a comma, this far back), so no hole as with --cut
 //   --maps     keeps the metal and the relief Sogni makes too (bigger file, real depth; the metal at half the size, it is the heaviest and shows least); with --ember or --violet the light shines
 //   --texture, --faces  no more than this, 2048 and 300000 (a model of the high pipeline comes with 4096 and 700000)
+//   --tip      leans it back by so many degrees at the end: its front looks up (a mouth, an eye seen from above)
 //   --flip     turned round: the nose was at the far end
 // <node_modules>, outside the repo: npm i @gltf-transform/core @gltf-transform/functions @gltf-transform/extensions meshoptimizer sharp
 import { createRequire } from 'node:module';
@@ -30,6 +32,7 @@ import { crimson, cross, ember, endsOf, frameOf, nozzleFloor, place, press, unit
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args.splice(i, 2)[1] : d; }, flag = (k) => { const i = args.indexOf(`--${k}`); return i >= 0 && !!args.splice(i, 1); };
 const NM = opt('modules'), KIND = opt('kind', 'ship'), GAIN = opt('gain', 'auto'), ENGINES = opt('engines', ''), R = +opt('r', 0.03), CUT = opt('cut', ''), PICTURE = opt('picture'), TEXTURE = +opt('texture', 2048), FACES = +opt('faces', 300000), [EMBER, RED] = opt('ember', '0').split(',').map(Number), [VIOLET, ...HOW] = opt('violet', '0').split(',').map(Number), PRESS = opt('press', ''), WHITE = flag('white'), MAPS = flag('maps'), FLIP = flag('flip'), CRIMSON = flag('crimson');
+const TIP = +opt('tip', 0) * Math.PI / 180;
 const [RAW, OUT] = args;
 if (!NM || !RAW || !OUT || !['ship', 'front', 'round'].includes(KIND)) { console.error('usage: node tools/model-kit/finish.mjs --modules <node_modules> <raw.glb> <out folder>/<id> [--kind ship|front|round] ... (see the top of this file)'); process.exit(1); }
 const load = async (name) => { const x = await import(pathToFileURL(createRequire(join(NM, 'x.js')).resolve(name))); return name === 'sharp' ? x.default : x; };
@@ -54,6 +57,7 @@ function faces() {
 const F = frameOf(points(), KIND === 'ship' ? [] : faces(), KIND);
 if (FLIP) { F.l = F.l.map((v) => -v); F.n = F.n.map((v) => -v); }
 said.mirrorError = F.error && +F.error.toFixed(4); said.pitch = F.pitch; said.notes = F.notes;
+if (TIP) { const c = Math.cos(TIP), s = Math.sin(TIP), u = F.u, l = F.l; /* front (l) towards up (u) */ F.u = u.map((v, i) => v * c + l[i] * s); F.l = l.map((v, i) => v * c - u[i] * s); }
 if (F.error > 0.015) said.notes.push('left and right do not match well: check that it stands straight');
 const still = { ...F, c: [0, 0, 0] };
 for (const p of prims) {
