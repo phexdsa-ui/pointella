@@ -99,13 +99,16 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 // The story scene draft: a scene from src/story/scene.js drawn with the rigged characters
 // (src/chars/cast/build-rigged.js) in the two frames and the ships (src/ships/load-ship.js) behind.
 // ?seed=<n>&left=<id>&right=<id>&ships=<n>&parade=<ship>,<ship>&n=<dot density>&mode=boss&boss=<monster>&speed=<k>; tests read window.__scene.
+// &full=1 every ship in its full model (recordings), &full=0 none; else the nearest FULL_MAX, and none on a phone.
 // A boss scene: one of Last Man Standing's monsters (games/lms/monsters.js, drawn as in the game on a
 // canvas that hangs in the sky) with the ships circling it and fighting it (src/ships/battle.js).
 import * as THREE from 'three';
 import { dressKeys } from '../ui/viewer.js';
-import { makeScene } from '../src/story/scene.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { makeScene, nearestFull } from '../src/story/scene.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
-import { SHIPS } from '../src/ships/ships.js';
+import { SHIPS, shineOf } from '../src/ships/ships.js';
+import { studio } from '../src/ships/studio.js';
 import { buildRigged } from '../src/chars/cast/build-rigged.js';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
 import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
@@ -113,7 +116,7 @@ import { STILL } from '../src/chars/render.js';
 import { createView } from '../src/chars/character.js';
 import { createTalker, talkTurns, moodOf } from '../src/chars/talk.js';
 import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
-import { dotsMaterial, loadShip, teamShip } from '../src/ships/load-ship.js';
+import { dotsMaterial, dropShip, loadShip, mirror, shipDetail, teamShip } from '../src/ships/load-ship.js';
 import { SHIP_TEAMS } from '../src/ships/ships.js';
 import { createVault } from '../src/story/vault.js';
 import { createBattle } from '../src/ships/battle.js';
@@ -149,7 +152,26 @@ const DOTS = dotsMaterial(4);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
   space.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0x9fb8ff, size: 1.3, sizeAttenuation: false, transparent: true, opacity: 0.7 })));
 }
-const loaded = {}; // ship id -> loadShip result, kept between scenes
+// Full models (docs/ships.md, "Light copies and full models"): each takes well over 100 MB of graphics memory, so only
+// the nearest few ships fly in theirs, and none on a phone (a touch screen as the main pointer).
+const FULL_MAX = 6;
+const fullMax = q.get('full') === '1' ? Infinity : q.get('full') === '0' || matchMedia('(pointer: coarse)').matches ? 0 : FULL_MAX;
+const loaded = {}; // ship id, or id + '/full' -> loadShip result; the light ones are kept between scenes
+const surroundings = {}; // what metal mirrors, as on the ships page: a room, or the studio for polished fleets
+const around = (name) => (surroundings[name] ??= new THREE.PMREMGenerator(renderer).fromScene(name === 'studio' ? studio() : new RoomEnvironment(), name === 'studio' ? 0.015 : 0.02).texture);
+async function getShip(id, full, stepper) {
+  const key = full ? `${id}/full` : id;
+  if (loaded[key]) return loaded[key];
+  let sh;
+  try { sh = await loadShip(id, DOTS, { step: stepper, len: LEN, full }); } catch (e) {
+    if (!full) throw e;
+    console.warn(`the full ${id} did not load, its light copy flies`, e); return getShip(id, false, stepper);
+  }
+  if (loaded[key]) { dropShip(sh); return loaded[key]; } // another scene was quicker
+  const shine = shineOf(id); if (shine) mirror(sh, around('studio'), shine); else mirror(sh, around('room'));
+  sh.full = full; sh.detail = shipDetail(sh);
+  return (loaded[key] = sh);
+}
 let flights = []; // { f, pivot, body, x }
 
 let skyBottom = 0.55; // where the frames start, as a part of the stage's height (size() measures it)
@@ -210,7 +232,7 @@ function startBattles() {
   for (const fl of flights) {
     placeOrbit(fl, 0); fl.pivot.updateMatrixWorld(true);
     const side = { root: bossRoot, kind: BOSS_WEAPON[S.boss.id] ?? 'lance', color: bossColor, len: 10, dots: BOSS_DOTS };
-    const battle = createBattle(space, [{ root: fl.pivot, kind: SHIPS[fl.f.ship].weapon ?? 'darts', color: TEAM_COLOR, len: LEN * SHIP_K, dots: Float32Array.from(loaded[fl.f.ship].dots.geometry.attributes.position.array, (v) => v * SHIP_K) }, side]); // its dots in the pivot's space (the body is scaled)
+    const battle = createBattle(space, [{ root: fl.pivot, kind: SHIPS[fl.f.ship].weapon ?? 'darts', color: TEAM_COLOR, len: LEN * SHIP_K, dots: Float32Array.from(fl.ship.dots.geometry.attributes.position.array, (v) => v * SHIP_K) }, side]); // its dots in the pivot's space (the body is scaled)
     battles.push({ battle, side, fl });
   }
   $('bossbar').querySelector('.who').textContent = S.boss.name.toUpperCase(); $('bossbar').querySelector('.who').style.color = bossColor.getStyle();
@@ -291,7 +313,7 @@ function coreBattles() { // the vault wakes: a battle between each ship and it
   for (const [i, fl] of flights.entries()) {
     fl.pivot.updateMatrixWorld(true);
     const side = { root: bossRoot, kind: i % 2 ? 'lance' : 'darts', color: new THREE.Color('#ffd166'), len: CORE.R, dots: vault.dots, omni: true }; // it fires all round
-    const ship = { root: fl.pivot, kind: SHIPS[fl.f.ship].weapon ?? 'darts', color: new THREE.Color(T[fl.f.team].color), len: LEN * CORE.k, dots: Float32Array.from(loaded[fl.f.ship].dots.geometry.attributes.position.array, (v) => v * CORE.k) };
+    const ship = { root: fl.pivot, kind: SHIPS[fl.f.ship].weapon ?? 'darts', color: new THREE.Color(T[fl.f.team].color), len: LEN * CORE.k, dots: Float32Array.from(fl.ship.dots.geometry.attributes.position.array, (v) => v * CORE.k) };
     const battle = createBattle(space, [ship, side]);
     battles.push({ battle, side, ship, fl, i, seen: 0 });
   }
@@ -436,22 +458,25 @@ async function play(opts) {
   $('load').hidden = false; $('msg').classList.remove('bad'); $('log').replaceChildren(); lineEl = null;
   for (const s of ['left', 'right']) { $(s).classList.remove('talking'); $(s).querySelector('.name').textContent = RIGGED[S[s]].title; }
   try {
-    const need = [...new Set(S.ships.map((f) => f.ship))].filter((id) => !loaded[id]);
-    for (const id of need) loaded[id] = await loadShip(id, DOTS, { step: part(0, 0.2), len: LEN });
-    if (my !== playing) return;
+    // the scene before goes first, with the full models this one does not need, so two sets are never in memory
     stopBattles();
     for (const fl of flights) space.remove(fl.pivot);
+    state.flights = flights = [];
+    const full = nearestFull(S.ships, (id) => !!SHIPS[id].full, fullMax);
+    for (const [k, sh] of Object.entries(loaded)) if (sh.full && !full.has(k.slice(0, -5))) { dropShip(sh); delete loaded[k]; }
+    const got = {};
+    for (const id of new Set(S.ships.map((f) => f.ship))) { got[id] = await getShip(id, full.has(id), part(0, 0.2)); if (my !== playing) return; }
     flights = S.ships.map((f) => {
       const pivot = new THREE.Group();
       let body;
       if (S.mode === 'core' || S.mode === 'story') { // in its team's colours
         const T = SHIP_TEAMS.find((t) => t.id === S.teams[f.team]) ?? SHIP_TEAMS[0];
-        body = teamShip(loaded[f.ship], { value: new THREE.Color(T.color).convertSRGBToLinear() }, TEAM_DOTS).root; body.scale.setScalar(CORE.k);
+        body = teamShip(got[f.ship], { value: new THREE.Color(T.color).convertSRGBToLinear() }, TEAM_DOTS).root; body.scale.setScalar(CORE.k);
         body.userData.team = T.id;
-      } else body = loaded[f.ship].root.clone();
+      } else body = got[f.ship].root.clone();
       pivot.add(body); if (S.mode === 'boss') body.scale.setScalar(SHIP_K); else if (S.mode === 'core' || S.mode === 'story') { /* placed by placeCore */ } else pivot.rotation.y = f.dir * (Math.PI / 2 - 0.32); // across the screen, the nose a little towards us
       space.add(pivot);
-      return { f, pivot, body, x: 0, seen: false, team: body.userData.team ?? null, teamRGB: body.children[1]?.material?.uniforms?.uTeam?.value?.toArray() ?? null };
+      return { f, pivot, body, ship: got[f.ship], x: 0, seen: false, team: body.userData.team ?? null, teamRGB: body.children[1]?.material?.uniforms?.uTeam?.value?.toArray() ?? null };
     });
     state.flights = flights;
     const sides = ['left', 'right'];
