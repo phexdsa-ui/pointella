@@ -116,7 +116,7 @@ try {
   const look = async (x, y, z) => { const c = o.L.view.cam; for (let i = 0; i < 6; i++) { [c.x, c.y] = typeof x === 'function' ? x() : [x, y]; c.z = z; await wait(80); } return o.gm().pics; };
   { const { g: G } = o.L, m = G.monsters.find((q) => q.alive), at0 = () => [m.x, m.y]; let there = 0, none = 0;
     // its model loads after the motherships: look with and without the monster until it makes the difference
-    const seen = await untilSeen(async () => { there = await look(at0, 0, 0.6); const back = m.back; m.alive = false; m.back = G.T + 999; none = await look(at0, 0, 0.6); m.alive = true; m.back = back; return there === none + 1; }, 30000);
+    const seen = await untilSeen(async () => { there = await look(at0, 0, 0.6); const back = m.back; m.alive = false; m.back = G.T + 999; await look(at0, 0, 0.6); await wait(1600); /* its death shows it a last time */ none = await look(at0, 0, 0.6); m.alive = true; m.back = back; return there === none + 1; }, 30000);
     check('a monster on the map is its model, on the GPU', seen, `${there}, without it ${none}`);
     const w = whalesOf(G.sys).find((q) => q.id === 'whale'), at = () => { const p = whaleAt(G.sys, w, G.T); return [p.x, p.y]; };
     check('a whale swims there too', await untilSeen(async () => await look(at, 0, 0.5) >= 1, 20000), String(o.gm().pics));

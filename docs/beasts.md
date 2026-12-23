@@ -29,6 +29,37 @@ monsters and three whales as textured 3D models, made with Sogni
 They have no bones: `movedGLSL` bends the mesh in the vertex shader, the same
 code on the page and on the map.
 
+## Effects
+
+Phex: "well guess the monsters will need real effects", then "they look a bit
+lost in space ... like the spider should have her feet on glowing rifts in the
+space". Drawn per pixel on the GPU (`games/lms/fx-gl.js`), one rectangle an
+effect, laid in its place among the map's dots and ships (`gl-dots.js`,
+`glFx`); put together a monster at a time in `games/lms/monster-fx.js`. No game
+state: everything runs off the clock, so no rule or message changed.
+
+| Monster | Where it lives | While nobody fights it | Its attack |
+| --- | --- | --- | --- |
+| Crystal spider | eight glowing rifts, one under each foot, a web between | taps a foot, light runs out | a web flies out and tightens, venom rains and smokes |
+| Kraken | a torn hole in space with a glowing lip | arms sway over the edge | an armoured arm rises, slams down, a shockwave |
+| Void maw | turning dust and broken rock | breathes | a whirl drags light and wreckage in, then it swallows |
+| Star wyrm | a nest of glowing dust round its treasure | breathes smoke | a stream of flame sweeps over the fleet |
+| Hive queen | a honeycomb with lit cells | wasps circle her | wasps dive and burst where they sting |
+| Watcher | a ring of broken stones | a searching light | lightning gathers, then a beam cuts across |
+
+- **All of them**: sparks where a fleet's shots land, more from more ships; ragged
+  fire round it in its rage; its family as small models of itself; it cracks,
+  burns and bursts when beaten; a cloud opens when it is back.
+- **Calm ones look towards you**, a little to one side, instead of turning round
+  and round.
+- The spider's feet (`FEET` in `beasts.js`, measured on her model) stay put while
+  her body bobs. A new model of her needs them measured again.
+- Without WebGL2, with `?gl=0` or `?ships=0`: the attacks in dots as before
+  (`battle-fx.js`), no places.
+
+Choices made while building: every look and colour, the timings, the sizes.
+Checked by `tests/test-monster-fx.html`.
+
 ## On Last Man Standing's map
 
 - `drawMonster` (`games/lms/monsters.js`) draws the model once it is loaded, else
