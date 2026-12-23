@@ -143,6 +143,10 @@ nothing in the game uses the new drawings yet.
 | `st-forge` | Ancient forge | steel, rose, ink |  |  |
 | `st-beacon` | Ancient beacon | steel, amber, ink |  |  |
 | `st-bastion` | Ancient bastion | steel, mint, ink |  |  |
+| `st-network` | Suppression network | steel, sky, rose |  |  |
+| `st-rig` | Deep mining rig | steel, amber |  |  |
+| `st-dock` | Orbital dock | steel, amber, sky |  |  |
+| `st-grid` | Defence grid | steel, rose, sky |  |  |
 
 ### Numbers
 

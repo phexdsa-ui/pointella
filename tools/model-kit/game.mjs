@@ -7,7 +7,7 @@
 //   e.g. … game.mjs src/ships/game 1024 mothership gravity-mothership dice-mothership alien-mothership
 //        … game.mjs src/ships/game 512 flag-shift alien-shift …   under 1024 px: a flagship, with lighter meshes
 //        … game.mjs src/ships/game 256 dart alien-dart …         under 512 px: a fleet's ship, lighter still
-//        … game.mjs src/ships/game 512 station turret …         a building (src/builds/builds.js) likewise
+//        … game.mjs src/ships/game 512 station turret …         a building (src/builds/builds.js) with a finer near mesh
 //
 // The folder needs @gltf-transform/core, /extensions, /functions, meshoptimizer and sharp (as for finish.mjs).
 //
@@ -31,11 +31,12 @@ const sharp = need('sharp');
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 const SMALL = Number(PX) < 1024;   // a flagship, never large on screen: lighter, and its near mesh may cross seams too
-const LODS = Number(PX) < 512 ? [2400, 700, 220] : SMALL ? [6000, 2400, 600] : [16000, 5000, 1200];   // triangles: near, middle, far (near, a mesh of many loose parts keeps more)
+const SHIP_LODS = Number(PX) < 512 ? [2400, 700, 220] : SMALL ? [6000, 2400, 600] : [16000, 5000, 1200];   // triangles: near, middle, far (near, a mesh of many loose parts keeps more)
 
+const BUILD_LODS = [10000, 4000, 1000];   // a building stands still and is looked at close up: finer
 mkdirSync(OUT, { recursive: true });
 for (const id of IDS) {
-  const S = SHIPS[id] ?? BUILDS[id], tall = !SHIPS[id]; if (!S) throw new Error(`no ship or building ${id}`);
+  const S = SHIPS[id] ?? BUILDS[id], tall = !SHIPS[id], LODS = tall && SMALL ? BUILD_LODS : SHIP_LODS; if (!S) throw new Error(`no ship or building ${id}`);
   const d = await io.read(join(REPO, tall ? 'src/builds/models' : 'src/ships/models', id, S.model));
   await d.transform(dequantize(), flatten());
   const parts = [];
@@ -53,11 +54,15 @@ for (const id of IDS) {
   const a = (S.turn ?? Math.PI / 2) + Math.PI / 2, c = Math.cos(a), s = Math.sin(a), pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
   for (let i = 0; i < count * 3; i += 3) for (const [from, to] of [[P, pos], [N, nor]]) { to[i] = from[i] * c + from[i + 2] * s; to[i + 1] = from[i + 1]; to[i + 2] = -from[i] * s + from[i + 2] * c; }
   const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.length; i++) { lo[i % 3] = Math.min(lo[i % 3], pos[i]); hi[i % 3] = Math.max(hi[i % 3], pos[i]); }
-  const half = Math.max(hi[0] - lo[0], hi[2] - lo[2], tall ? hi[1] - lo[1] : 0) / 2; for (let i = 0; i < pos.length; i++) pos[i] = (pos[i] - (lo[i % 3] + hi[i % 3]) / 2) / half;
+  const half = Math.max(hi[0] - lo[0], hi[2] - lo[2]) / 2, mid = lo.map((v, i) => (v + hi[i]) / 2);
+  let far = 0; if (tall) for (let i = 0; i < pos.length; i += 3) far = Math.max(far, Math.hypot(pos[i] - mid[0], pos[i + 1] - mid[1], pos[i + 2] - mid[2]));
+  const unit = Math.max(half, far / 1.1);   // a building leans out of its square with its corners: they count too
+  for (let i = 0; i < pos.length; i++) pos[i] = (pos[i] - (lo[i % 3] + hi[i % 3]) / 2) / unit;
   const attrs = new Float32Array(count * 5); for (let i = 0; i < count; i++) { attrs.set(nor.subarray(i * 3, i * 3 + 3), i * 5); attrs[i * 5 + 3] = U[i * 2]; attrs[i * 5 + 4] = U[i * 2 + 1]; }
   let idx = Uint32Array.from(all); const full = idx.length / 3, lists = [], errs = [];
   for (const [i, n] of LODS.entries()) {
-    const [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 0.8, 0.8], null, n * 3, (Number(PX) < 512 ? [0.12, 0.2, 0.4] : [SMALL ? 0.045 : 0.02, 0.06, 0.2])[i], i || SMALL ? ['Permissive', 'Prune'] : []);   // near: never across a seam of the texture, which smears it
+    let [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 0.8, 0.8], null, n * 3, (Number(PX) < 512 ? [0.12, 0.2, 0.4] : [SMALL && !tall ? 0.045 : 0.02, 0.06, 0.2])[i], i || (SMALL && !tall) ? ['Permissive', 'Prune'] : []);   // near: never across a seam of the texture, which smears it
+    if (!i && tall && SMALL && o.length > 24000 * 3) [o, e] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, 5, [0.3, 0.3, 0.3, 1.5, 1.5], null, 16000 * 3, 0.03, ['Permissive']);   // too many small patches of texture for that: across them, but carefully
     idx = o; lists.push(o); errs.push(e.toFixed(3));
   }
   // only the corners still in use, in the order they are drawn

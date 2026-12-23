@@ -120,4 +120,8 @@ before. The six compared side by side with the ones in the repo match them.
 - **Brightness** `auto` is a choice: it lifts a dark texture towards one mean light, 1 to 1.7 times. It is a
   start, not a verdict: the alien Piercer got 1.0 and was 1.5 by eye. The ships in the repo keep theirs.
 - **The engines' places** are still read by eye, on purpose: a hole in the back is not always an engine.
+- **The slow network** (2026-12-23, twelve buildings): when the fast one's daily share is used up, `sogni.mjs`'s own
+  picture models hung for minutes there; `krea2_turbo_fp8_scaled` (8 steps) made a picture in 10 to 80 s from the same words,
+  and `pixal3d_int8_i23d` a model in 4 to 10 minutes. Say what a thing is not: "gas tanks" came out as camping-gas
+  bottles, a "warship hull" as a sea ship, "bronze cannons" as muzzle loaders.
 - `sogni.mjs` is the one part not run against the service since it moved into the repo (the key was not in that session).

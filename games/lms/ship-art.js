@@ -10,7 +10,7 @@
 //   flagshipOf(colour, flag)   its flagship's number; -1 for another colour and until that model is loaded
 //   fleetShipOf(colour, type)  its Dart's, Lance's or Ward's number, likewise
 //   rimShip(id)            the convoys' 'hauler' and the pirates' 'raider', likewise
-//   buildModel(kind)       a building's ('station', 'turret', 'portal', 'drill'; the others have no model yet), likewise
+//   buildModel(kind)       a building's (BUILD_IDS), likewise
 //   FACTIONS               the faction of each team, by team id
 //   shipPainter(gl)        draws ships with that WebGL2 context: { sheet(list), draw(...) }, below
 //   shipPicture(ship, px)  one ship as a square canvas px wide, for 2D canvases (null without WebGL2); use it at once,
@@ -30,8 +30,9 @@ export const lodFor = (half) => (half > 80 ? 0 : half > 26 ? 1 : 2);   // by hal
 export const shipArt = { ready: false, ships: [], all: null };   // ships: in LIST's order
 // every ship: the motherships, each team's flagships (FLAG_IDS' order), each team's Dart, Lance and Ward, the Rim's, the buildings
 const FLAGS0 = FACTIONS.length, FLEET0 = FLAGS0 * (1 + FLAG_IDS.length), TYPES3 = ['dart', 'lance', 'ward'], RIM0 = FLEET0 + FLAGS0 * TYPES3.length;
-const LIST = [...FACTIONS.map((f) => f.ms), ...FACTIONS.flatMap((f) => FLAG_IDS.map((id) => `${f.flags}-${id}`)), ...FACTIONS.flatMap((f) => f.fleet), 'hauler', 'raider', 'station', 'turret', 'portal', 'drill'];
-const BUILD0 = RIM0 + 2, OWN = LIST.indexOf('portal', BUILD0);   // the portal's swirl keeps its own colours
+export const BUILD_IDS = Object.freeze(['station', 'turret', 'portal', 'drill', 'solar', 'reactor', 'shipyard', 'anchor', 'network', 'rig', 'dock', 'grid', 'gateway', 'forge', 'beacon', 'bastion']);
+const LIST = [...FACTIONS.map((f) => f.ms), ...FACTIONS.flatMap((f) => FLAG_IDS.map((id) => `${f.flags}-${id}`)), ...FACTIONS.flatMap((f) => f.fleet), 'hauler', 'raider', ...BUILD_IDS];
+const BUILD0 = RIM0 + 2, OWN = new Set(['portal', 'anchor', 'gateway', 'network'].map((id) => LIST.indexOf(id, BUILD0)));   // their energy keeps its own colours
 
 const COLOURS = TEAMS.map((t) => t.color.toLowerCase());
 export const shipOf = (colour) => (typeof colour === 'string' ? COLOURS.indexOf(colour.toLowerCase()) : -1);
@@ -141,7 +142,7 @@ export function shipPainter(gl) {
       const h = s.heading ?? 0, b = s.bank ?? 0, l = shipArt.ships[s.k].lods[lodFor(s.half)], o = up(s.k);
       gl.bindVertexArray(o.vao); gl.bindTexture(gl.TEXTURE_2D, o.tex);
       gl.uniform4f(U.turn, Math.cos(h), Math.sin(h), Math.cos(b), Math.sin(b)); gl.uniform4f(U.place, s.x / W, s.y / H, s.half / W, flip ? -1 : 1);
-      gl.uniform3f(U.gain, s.k < FLAGS0 ? 1 : 1.35, s.k < FLEET0 || s.k >= BUILD0 ? 0 : s.k < RIM0 ? 0.55 : 0.3, s.k === OWN ? 1 : 0);
+      gl.uniform3f(U.gain, s.k < FLAGS0 ? 1 : s.k < BUILD0 ? 1.35 : 1.05, s.k < FLEET0 || s.k >= BUILD0 ? 0 : s.k < RIM0 ? 0.55 : 0.3, OWN.has(s.k) ? 1 : 0);
       gl.uniform4f(U.team, s.rgb[0] / 255, s.rgb[1] / 255, s.rgb[2] / 255, s.dead ? 1 : 0);
       gl.drawElements(gl.TRIANGLES, l.n, gl.UNSIGNED_SHORT, l.from * 2);
     }
