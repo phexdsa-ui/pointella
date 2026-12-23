@@ -2,7 +2,7 @@
 // Everything follows from the rules' ticks (rules.js HYPERS), so it stands still when the fight does.
 //   const h = createHyper(scene)
 //     await h.load(three, cam, fleet, colour)   a fleet's ships in a colour (fleet.js), after the fighters; until then only the shots are drawn
-//     h.paint(colour)                     another colour for its lights, shots and rings
+//     h.paint(colour, foe)                another colour (foe: the rival's, for a hyper of the rival) for its lights, shots and rings
 //     h.pass(move)                        a ship of the fleet goes by behind the fight, or jumps in and out (PASSES)
 //     h.update(bout, ticks, { me, rival, away, clock })   ticks: since the last tick, 0..1; me, rival: where their middles are,
 //                                         [x, y, z]; away: [x, z] away from the viewer
@@ -48,24 +48,28 @@ export function createHyper(scene) {
       three.render(scene, cam); for (const m of cull) m.frustumCulled = true; for (const o of Object.values(f.ships)) o.visible = false;
       H.ready = true;
     },
-    paint(colour) { H.colour = colour; tint.value.set(lightOf(H.id, colour)); const c = tint.value; [BLUE[0], BLUE[1], BLUE[2]] = [c.r, c.g, c.b].map((v) => 0.08 + v * 1.1); },
+    by: 0, foe: '#ffd166',
+    paint(colour, foe = H.foe) { H.colour = colour; H.foe = foe; light(); },
     pass(move, clock) { const P = PASSES[move]; if (!P || !fleet || going || clock - last < REST) return false; going = { ship: P[0], how: P[1], t0: clock, side: (H.passed = (H.passed ?? 0) + 1) % 2 ? 1 : -1 }; return true; },
     reset() { going = null; last = -9; },
     update(bout, ticks, { me, rival, away, clock }) {
       n = 0; if (fleet) fleet.lines.uniforms.uTime.value = clock; let view = 0, dark = 0;
       for (const o of Object.values(fleet?.ships ?? {})) o.visible = false;
-      if (bout.me.act === 'call') { const k = clamp((bout.me.at + ticks) / 12); call(me, bout.me.at + ticks, bout.me.level); dark = 0.5 * k; view = bout.me.level > 1 ? 0.6 * ease((bout.me.at - 34) / 20) : 0; }
-      const y = bout.hyper;
+      const f = bout.who.find((o) => o.act === 'call'), y = bout.hyper, by = f?.id ?? y?.by ?? 0;
+      if (by !== H.by) { H.by = by; light(); } // the rival's hyper comes in the rival's colour
+      if (f) { const k = clamp((f.at + ticks) / 12); call(by ? rival : me, f.at + ticks, f.level); dark = 0.5 * k; view = f.level > 1 ? 0.6 * ease((f.at - 34) / 20) : 0; }
+      const aim = by ? me : rival;
       if (y) {
         const t = y.at + ticks, h = HYPERS[y.level], d = [Math.sin(y.face), Math.cos(y.face)];
         dark = Math.max(dark, 0.7 * Math.min(clamp(t / 10 + 0.7), clamp((h.last - t) / 24)));
-        if (y.level === 1) darts(h, t, y, d, rival, away); else { view = Math.max(view, Math.max(0.6, ease(t / 40)) * ease((h.last - t) / 30)); mother(h, t, y, d, rival, away, clock); }
+        if (y.level === 1) darts(h, t, y, d, aim, away); else { view = Math.max(view, Math.max(0.6, ease(t / 40)) * ease((h.last - t) / 30)); mother(h, t, y, d, aim, away, clock); }
       }
       if (y) going = null; else if (going) passing(clock, me, rival, away);
       H.view = view; H.dark = dark; H.drawn = n; geo.setDrawRange(0, n); for (const a of Object.values(geo.attributes)) a.needsUpdate = true;
     },
     scale(k) { px = mat.uniforms.uScale.value = k; if (fleet) fleet.lines.uniforms.uScale.value = k; },
   };
+  function light() { const c = tint.value.set(H.by ? H.foe : lightOf(H.id, H.colour)); [BLUE[0], BLUE[1], BLUE[2]] = [c.r, c.g, c.b].map((v) => 0.08 + v * 1.1); }
   // a teleport: rings of dots close where it comes, it is there drawn out long, and shrinks into itself; the same backwards when it leaves
   function jump(o, size, [x, y, z], d, s, secs) {
     if (s < 0 || s > secs) return; const k = Math.min(clamp((s - 0.12) / 0.22), clamp((secs - s - 0.05) / 0.2)), leaving = s > secs / 2, go = (1 - k) * size * (leaving ? 2.4 : -2.4);

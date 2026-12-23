@@ -222,6 +222,14 @@ try {
   check('the Aerie board is full screen, its title the Aerie disc\'s icon and "The Aerie"', full('#aerieBoard', '#aerieBoard .wg-in') && q('#aerieBoard .wg-top [data-icon]')?.dataset.icon === $('cam-aerie').dataset.icon && q('#aerieBoard .wg-name').textContent === 'The Aerie');
   check('a tap opens the board: the teleporter to your hall, and the events', L.aerieView.isOpen && vis(q('#aerieBoard')) && /\[SKYT\]/.test(q('#aerieBoard .ae-tele').textContent) && qa('#aerieBoard .ae-list .wg-row.quick').length === 4);
   check('…the event list comes from the server', await until(() => !!L.aerieView.state.sizes?.rift, 2000));
+  { // Brawl, over the board (brawl-door.js)
+    const was = localStorage.getItem('brawl.fight'), row = q('#aerieBoard .ae-brawl .wg-row'), D = L.brawlDoor; check('a Brawl row, its key big enough', vis(row) && /Brawl/.test(row.textContent) && q('#aerieBoard .ae-fight').getBoundingClientRect().height >= 36);
+    await tap(q('#aerieBoard .ae-fight')); const s = () => D.frame?.contentWindow?.__brawl, el = (id) => D.frame.contentDocument.getElementById(id), W = D.frame?.ownerDocument.defaultView;
+    check('a tap opens Brawl\'s menu full screen over the game', D.isOpen && await until(() => s()?.menu, 60000) && D.frame.getBoundingClientRect().width === W.innerWidth && D.frame.getBoundingClientRect().height === W.innerHeight && D.frame.ownerDocument.elementFromPoint(W.innerWidth / 2, W.innerHeight / 2) === D.frame);
+    check('Looks has only the ships there, full screen is the game\'s', el('tabs').children.length === 1 && el('menuFull').hidden && !el('leave').hidden);
+    let steps = 0; const step = L.net.step; L.net.step = (...a) => { steps++; return step.apply(L.net, a); }; check('you stay in the galaxy, which goes on meanwhile', L.running && L.net.sys === aerie && await until(() => steps > 5, 5000), `${steps}`); L.net.step = step;
+    await tap(el('leave')); check('its close key: back on the board, the frame is gone', await until(() => !D.isOpen, 3000) && !q('#brawl') && L.aerieView.isOpen);
+    if (was === null) localStorage.removeItem('brawl.fight'); else localStorage.setItem('brawl.fight', was); }
   await tap(q('#aerieBoard .ae-go'));
   check('the teleporter: at your Wing\'s hall, for nothing', await until(() => L.net.sys === place && L.running, 10000) && !L.aerieView.isOpen, `sys ${L.net.sys}`);
   check('…no Aerie disc out of the Aerie', await until(() => !vis($('cam-aerie')), 2000));   // (it goes one step after you arrive)

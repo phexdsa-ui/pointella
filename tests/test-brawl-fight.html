@@ -1,0 +1,88 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: a whole fight in Brawl</title>
+<!--
+  Brawl's fight against the computer (docs/brawl.md, "A fight"): the rules for two (rules.js), the computer (foe.js), the rounds
+  (match.js), then the page with simulated touches: menu, fight, K.O., next round, result.
+  The fight's clock is moved by the test, so a slow machine sees the same fight.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="fighting game"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module">
+import { createChecks, tap, until, frameErrors } from './test-touch.js';
+import { createBout, MOVES, RULE } from '../games/brawl/rules.js';
+import { createFoe, LEVELS } from '../games/brawl/foe.js';
+import { brawlUrl } from '../games/lms/brawl-door.js';
+import { createMatch } from '../games/brawl/match.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+try {
+  section('two who fight');
+  const bout = (gap = 5) => { const b = createBout({ gap, fight: true }), all = []; return { b, all, go(n) { for (let i = 0; i < n; i++) all.push(...b.tick()); }, put(i, type, more) { b.input({ type, power: 0.6, lean: 0, ...more }, i); }, stick(i, f, u = 0) { b.input({ type: 'stick', on: true, f, u, soon: u }, i); }, of: (kind, who) => all.filter((e) => e.kind === kind && (who === undefined || e.who === who)) }; };
+  { const B = bout(); B.put(1, 'tap'); B.go(20); check('the rival can hit you', B.of('hit', 0).length === 1 && B.b.me.hp < RULE.full && B.b.rival.hp === RULE.full, B.b.me.hp); }
+  for (const [name, f, u] of [['a resting finger', 0, 0], ['sliding back', -1, 0]]) { const B = bout(); B.stick(0, f, u); B.go(3); B.put(1, 'tap'); B.go(20); check(`${name} blocks a punch: no health lost`, B.of('block', 0).length === 1 && !B.of('hit').length && B.b.me.hp === RULE.full, B.all.map((e) => e.kind).join()); }
+  { const run = (u) => { const B = bout(); B.stick(0, 0, u); B.go(10); B.put(1, 'swipe', { dir: 'd' }); B.go(MOVES.sweep.hit + 4); return B.of('hit', 0).length; }; check('a sweep goes under a standing block, not under a low one', run(0) === 1 && run(-1) === 0, `${run(0)} ${run(-1)}`); }
+  { const B = bout(4.6); B.stick(0, 0); B.go(3); B.put(1, 'swipe', { dir: 'b' }); B.go(100); check('a throw goes through a block', B.of('hit', 0).some((e) => e.move === 'throw'), B.all.map((e) => e.kind).join()); }
+  { const B = bout(4.6); B.put(1, 'swipe', { dir: 'b' }); for (let i = 0; i < 40 && B.b.me.act !== 'held'; i++) B.go(1); const held = B.b.me.act === 'held'; B.go(3); B.put(0, 'swipe', { dir: 'b' }); B.go(60); check('a swipe away in time breaks it', held && B.of('broke').length > 0 && B.b.me.hp === RULE.full, `${held} ${B.b.me.hp}`); }
+  { const B = bout(); B.put(0, 'tap'); B.put(1, 'tap'); B.go(20); check('two punches at once both land', B.of('hit', 0).length === 1 && B.of('hit', 1).length === 1 && B.b.me.hp === B.b.rival.hp, `${B.b.me.hp} ${B.b.rival.hp}`); }
+  { const B = bout(5.5); B.put(1, 'swipe', { dir: 'f' }); B.go(3); B.put(0, 'tap'); B.go(12); const e = B.of('hit', 1)[0]; check('a punch into the kick is a counter', !!e?.counter, JSON.stringify(e)); }
+  { const B = bout(); B.b.rival.hp = 2; B.put(0, 'tap'); B.go(30); const at = B.b.rival.hp; B.go(200); check('no health left: K.O., the rival stays down', B.b.over?.who === 0 && B.b.over.how === 'ko' && at === 0 && B.b.rival.hp === 0 && B.b.rival.act === 'down' && B.b.me.act === 'win', `${JSON.stringify(B.b.over)} ${B.b.rival.act} ${B.b.me.act}`); }
+  { const B = bout(12); B.b.me.hp = 50; B.go(RULE.time + 2); check('time is up: more health wins', B.b.over?.how === 'time' && B.b.over.who === 1, JSON.stringify(B.b.over)); const D = bout(12); D.go(RULE.time + 2); check('the same health is a draw', D.b.over?.who === -1, JSON.stringify(D.b.over)); }
+
+  section('the computer');
+  const play = (a, b, seed) => { const B = createBout({ fight: true }), P = [createFoe(a, { seed }), createFoe(b, { seed: seed * 7 + 1 })]; let n = 0; for (; n < RULE.time + 5 && !B.over; n++) { P.forEach((p, i) => p.think(B, i)); B.tick(); } return { who: B.over?.who, n, end: JSON.stringify(B.who) }; };
+  check('the same seed, the same fight', play('normal', 'normal', 4).end === play('normal', 'normal', 4).end);
+  check('another seed, another fight', play('normal', 'normal', 4).end !== play('normal', 'normal', 5).end);
+  for (const [a, b] of [['normal', 'easy'], ['hard', 'normal'], ['hard', 'easy']]) { let won = 0, bad = 0; for (let k = 1; k <= 60; k++) { const r = play(k % 2 ? a : b, k % 2 ? b : a, k); if (r.who === (k % 2 ? 0 : 1)) won++; if (r.who === undefined) bad++; } check(`${LEVELS[a].title} beats ${LEVELS[b].title} more often than not`, won > 34 && !bad, `${won} of 60`); }
+
+  section('the rounds');
+  { const M = createMatch(), run = (over) => { const got = []; got.push(M.step(2, null)); got.push(M.step(0.1, over)); got.push(M.step(4, over)); return got.join(); };
+    check('Round 1, then Fight', M.word === 'Round 1' && M.phase === 'intro'); check('a round won: on to the next', run({ who: 0, how: 'ko' }) === 'fight,,next' && M.wins.join() === '1,0' && M.word === 'Round 2', `${M.wins} ${M.word}`);
+    run({ who: 1, how: 'time' }); check('one each: a third', M.round === 3 && M.phase === 'intro'); check('two won: it is over', run({ who: 1, how: 'ko' }) === 'fight,,done' && M.won === 1, `${M.phase} ${M.won}`); }
+  { const M = createMatch(), draw = () => { M.step(2, null); M.step(0.1, { who: -1, how: 'time' }); M.step(4, { who: -1 }); }; draw(); draw(); check('two draws: one more round decides', M.phase === 'intro' && M.word === 'Last round', `${M.phase} ${M.word}`); }
+
+  section('the page');
+  const KEYS = ['brawl.fight', 'brawl.how', 'brawl.ships', 'pointella-outfits'], kept = KEYS.map((k) => localStorage.getItem(k)); KEYS.forEach((k) => localStorage.removeItem(k));
+  try {
+    const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__brawl, d = () => frame.contentDocument, el = (id) => d().getElementById(id), who = (box, id) => el(box).querySelector(`[data-who="${id}"]`), names = () => [...d().querySelectorAll('.man b')].map((x) => x.textContent).join();
+    const touch = (x = 180, y = 420) => { for (const type of ['pointerdown', 'pointerup']) el('stage').dispatchEvent(new (W().PointerEvent)(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 5, pointerType: 'touch', isPrimary: true })); };
+    const fits = (box) => { const P = el(box).getBoundingClientRect(), B = [...el(box).querySelectorAll('button')].filter((b) => b.offsetParent).map((b) => [b.textContent || b.id, b.getBoundingClientRect()]), bad = []; if (P.left < 0 || P.right > W().innerWidth + 1 || P.top < 0 || P.bottom > W().innerHeight + 1) bad.push('off the screen'); B.forEach(([n, r], i) => { if (r.width < 40 || r.height < 40) bad.push(`${n} small ${r.width}x${r.height}`); B.slice(i + 1).forEach(([m, q]) => { if (r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1) bad.push(`${n}/${m}`); }); }); return bad; };
+    // the computer lets go of everything, one hit from its end, in reach
+    const still = () => { const b = s().bout; s().foe.think = () => {}; b.input({ type: 'stick', on: false, f: 0, u: 0, soon: 0 }, 1); s().run(1.2); b.rival.hp = 0.5; b.me.x = b.rival.x - 5; b.me.z = b.rival.z; };
+    frame.src = '../games/brawl.html?voice=0&px=0.5&seed=5';
+    check('it opens with the menu: nine fighters a side, four strengths', await until(() => s()?.menu, 60000) && el('castA').children.length === 9 && el('castB').children.length === 9 && el('levels').children.length === 4 && !el('menu').hidden && el('top').hidden, frameErrors(frame)?.join?.());
+    for (const [w, h] of [[360, 640], [640, 360], [844, 390]]) { Object.assign(frame.style, { width: `${w}px`, height: `${h}px` }); await until(() => W().innerWidth === w, 3000); const F = el('foot').getBoundingClientRect(), S = el('sides').getBoundingClientRect(), bad = fits('menu').filter((x) => !/\//.test(x) || S.height >= el('sides').scrollHeight); if (F.top < S.bottom - 1) bad.push('foot over the fighters'); check(`menu on ${w} x ${h}: on the screen, big enough, nothing overlaps`, !bad.length, bad.join(' ')); }
+    Object.assign(frame.style, { width: '360px', height: '640px' }); await until(() => W().innerWidth === 360, 3000);
+    await tap(who('castA', 'polar-bear')); check('you take the rival\'s fighter: the two change places', s().ids.join() === 'polar-bear,punk-man' && who('castB', 'punk-man').classList.contains('on'), s().ids.join());
+    await tap(who('castA', 'punk-man')); await tap(who('castB', 'captain')); await tap(el('levels').querySelector('[data-level="hard"]')); await tap(el('go'));
+    check('Fight: Spike against Marek', await until(() => !s().loading, 150000) && !s().error && names() === 'Spike,Marek' && el('menu').hidden && !el('top').hidden, `${s().error} ${names()}`);
+    s().hold = true; check('the choice is kept', localStorage.getItem('brawl.fight') === '{"a":"punk-man","b":"captain","level":"hard"}', localStorage.getItem('brawl.fight'));
+    s().run(2); check('the first time it says how to play, and the round waits', !el('how').hidden && s().match.phase === 'intro' && el('call').hidden, s().match.phase);
+    touch(); s().run(0.3); check('a touch: Round 1, and it was no punch', el('how').classList.contains('gone') && el('call').textContent === 'Round 1' && !s().seen.some((e) => e.type === 'tap'), el('call').textContent);
+    s().run(1); check('then Fight', s().match.phase === 'fight' && el('call').textContent === 'Fight', el('call').textContent);
+    let n = 0; while (!s().happened.some((e) => e.kind === 'hit' && e.who === 0) && n++ < 40) s().run(0.5);
+    check('do nothing and the rival comes and hits you', s().bout.me.hp < RULE.full && d().querySelectorAll('.left p i.on').length < 12, s().bout.me.hp); check('what the rival does is not told as yours', el('combo').hidden, el('combo').textContent);
+    s().bout.me.hp = 1; n = 0; while (!s().bout.over && n++ < 60) s().run(0.5); check('no health: K.O., a round for the rival', s().bout.over?.who === 1 && el('call').textContent === 'K.O.' && s().match.wins.join() === '0,1' && d().querySelectorAll('.right .won i.on').length === 1, `${JSON.stringify(s().bout.over)} ${el('call').textContent}`);
+    n = 0; while (s().match.phase === 'end' && n++ < 20) s().run(0.5); check('Round 2 with full health', s().match.round === 2 && s().bout.me.hp === RULE.full && s().bout.rival.hp === RULE.full, s().match.round);
+    s().run(1.3); still(); touch(); s().run(0.6); check('your punch ends it: one each', s().match.wins.join() === '1,1', `${s().match.wins} ${s().bout.rival.hp}`);
+    n = 0; while (s().match.phase !== 'fight' && n++ < 30) s().run(0.3); still(); touch(); n = 0; while (s().match.phase !== 'done' && n++ < 40) s().run(0.3);
+    check('two rounds: You win', !el('result').hidden && el('result').querySelector('b').textContent === 'You win' && !fits('result').length, `${el('result').textContent} ${fits('result')}`);
+    await tap(el('rematch')); check('Again: a new fight from the start, without how to play', el('result').hidden && s().match.round === 1 && s().match.wins.join() === '0,0' && s().bout.me.hp === RULE.full);
+    await tap(el('back')); check('Menu goes back, the fight stands still', !el('menu').hidden && s().menu); await tap(who('castB', 'polar-bear')); await tap(el('levels').querySelector('[data-level="train"]')); await tap(el('go'));
+    check('Practice with Bärchen: he is loaded, no clock', await until(() => !s().loading && s().bodies[1].id === 'polar-bear', 150000) && names() === 'Spike,Bärchen' && el('clock').hidden && !s().match, `${s().error} ${names()}`);
+    check('no errors on the page', !frameErrors(frame)?.length, String(frameErrors(frame)));
+    // from the Aerie: your commander, in what they own (games/lms/brawl-door.js)
+    localStorage.setItem('pointella-outfits', '{"polar-bear":{"gear":["eye"]}}'); frame.src = `${brawlUrl({ who: 'mechanic', outfit: { gear: ['jet'], scheme: 'own', glow: 'scheme' } })}&voice=0&px=0.5&seed=5`;
+    check('from the Aerie: the menu with your commander picked', await until(() => s()?.menu && el('leave') && !el('leave').hidden, 60000) && s().ids[0] === 'mechanic' && who('castA', 'mechanic').classList.contains('on'), s()?.ids?.join());
+    await tap(el('go')); check('Nova wears only the owned jetpack, the rival nothing', await until(() => !s().loading, 150000) && !!s().bodies[0].c.outfit.worn.jet && !s().bodies[1].c.outfit.worn.eye, `${s().error} ${s().noGear}`);
+  } finally { KEYS.forEach((k, i) => (kept[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, kept[i]))); }
+} catch (e) { check('the test ran to its end', false, e?.stack ?? e); }
+t.done();
+</script>

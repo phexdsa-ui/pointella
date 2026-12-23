@@ -55,7 +55,7 @@ export function createBody(c, { size = 1 } = {}) {
       runs(f);
       const pose = M.step(at.still ? 0 : dt), L = f.act === 'strike' ? LOOKS[f.move] : null, k = at.still ? 0 : 1 - Math.exp(-dt * 16);
       // ducking and drawing up the legs in the air: the feet move against the hips
-      const crouched = f.act === 'duck' || (f.act === 'strike' && MOVES[f.move].duck) ? 1 : f.act === 'jump' && f.y === 0 ? 0.55 : f.act === 'stand' && b.pos.y === 0 && was === 'jump' && f.at < 6 ? 0.5 : 0;
+      const crouched = f.act === 'duck' || (f.act === 'block' && f.low) || (f.act === 'strike' && MOVES[f.move].duck) ? 1 : f.act === 'jump' && f.y === 0 ? 0.55 : f.act === 'stand' && b.pos.y === 0 && was === 'jump' && f.at < 6 ? 0.5 : 0;
       low = near(low, crouched, k); tuck = near(tuck, f.act === 'jump' && f.y > 0 ? 1 : 0, k);
       const drop = low * DUCK, foot = L && /Foot/.test(L.limb), turns = {};
       const lean = L ? smooth(f.at / MOVES[f.move].hit) * (f.at > MOVES[f.move].hit ? Math.max(0, 1 - (f.at - MOVES[f.move].hit) / 14) : 1) : 0;
@@ -64,7 +64,7 @@ export function createBody(c, { size = 1 } = {}) {
       turns.Head = [[1, 0, 0, -0.12 - 0.3 * low]];
       b.pos.y -= drop * size;
       // feet: they stand where they stand until the body has gone too far from them, then one steps
-      const standing = /stand|duck|side|hurt|throwing|call|hyper/.test(f.act) || (f.act === 'strike' && !foot && !MOVES[f.move].air); plant = near(plant, standing ? 1 : 0, at.still ? 0 : 1 - Math.exp(-dt * (standing ? 14 : 40)));
+      const standing = /stand|duck|side|hurt|block|throwing|call|hyper/.test(f.act) || (f.act === 'strike' && !foot && !MOVES[f.move].air); plant = near(plant, standing ? 1 : 0, at.still ? 0 : 1 - Math.exp(-dt * (standing ? 14 : 40)));
       const extra = { turns, fist: b.fist, feet: { L: [0, drop + tuck * 1.5, 0], R: [0, drop + tuck * 0.9, 0] } };
       if (plant > 0.02 && f.y === 0) {
         A.apply(pose, { turns }); const n = { L: b.world(A.spot('L_Foot')), R: b.world(A.spot('R_Foot')) };
@@ -100,12 +100,13 @@ export function createBody(c, { size = 1 } = {}) {
     else if (s === 'rise') M.go('getUp', { from: 0.05, speed: 1.45 / (RULE.rise / TPS), stiff: 14 });
     else if (s === 'throwing') M.go('hook', { from: 0.12, speed: 0.35, stiff: 20 });
     else if (s === 'jump') M.go('guard', { stiff: 14 });
+    else if (s === 'win') M.go('joy', { from: 0, speed: 1, stiff: 8 });
     if (/air|down|rise|held/.test(s)) feet.L.hold = feet.R.hold = null;
   }
   // what changes inside an act
   function runs(f) {
     const s = f.act;
-    if (/^(stand|duck|side|call|hyper)$/.test(s)) { const want = f.guarding ? 'block' : 'guard'; if (guard !== want) { M.go(want === 'block' ? 'block' : 'guard', { from: want === 'block' ? 0.2 : 0, speed: want === 'block' ? 0 : 1, stiff: guard ? 24 : was === 'strike' || was === 'hurt' ? 12 : 16 }); guard = want; } }
+    if (/^(stand|duck|side|block|call|hyper)$/.test(s)) { const want = f.guarding ? 'block' : 'guard'; if (guard !== want) { M.go(want === 'block' ? 'block' : 'guard', { from: want === 'block' ? 0.2 : 0, speed: want === 'block' ? 0 : 1, stiff: guard ? 24 : was === 'strike' || was === 'hurt' ? 12 : 16 }); guard = want; } }
     if (s === 'strike' && dead && f.at > MOVES[f.move].hit) { dead = 0; M.speed(LOOKS[f.move].after); } // it has landed or missed: it runs out at its own pace
     if (s === 'air' && f.react === 'up' && f.at === 16 && M.name !== 'fly') M.go('fly', { from: 0.18, speed: 0.12, stiff: 10 });
     if (s === 'throwing' && f.at >= 14 && dead) { dead = 0; M.speed(0.9); }

@@ -365,6 +365,11 @@ it came from (`p.found[kind]`); they are carried on a jump.
    points per event on the board (events give none yet), battle rounds and
    the vault (not built in the galaxy yet), a way back to the galaxy at the
    end other than the start screen.
+   **Brawl** (**Phex**: "seperate mode page and put it in the game in the
+   aerie"): under the teleporter a row that opens the fighting game
+   ([brawl.md](../brawl.md), "In the Aerie") full screen over the board
+   (`games/lms/brawl-door.js`). You stay online meanwhile (**choice**: it
+   gives nothing in the galaxy).
 6. **Trophies** wired to what earns them: **built**. A **banner** when the
    team takes a prize system (**choice**: on taking it, not after 24 h held,
    so it can't be lost to a clock), a **wreck** when a monster goes down in

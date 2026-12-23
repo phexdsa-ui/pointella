@@ -749,6 +749,7 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 
 /* the chill opening scene (opening.js, docs/lms/opening.md): over the map and the galaxy, under the hall and
    the menus; the HUD is hidden while it plays and comes back at the hand over */
+#brawl { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #05070d; z-index: 45; }   /* the fighting game over everything (brawl-door.js) */
 #opening { position: fixed; inset: 0; z-index: 30; touch-action: none; }
 #opening[hidden] { display: none; }
 #opening .op-stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
