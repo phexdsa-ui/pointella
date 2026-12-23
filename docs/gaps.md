@@ -17,6 +17,8 @@ against the code, and what was closed is noted under [Solved](#solved).
   and the front panel follow the thighs, so they stretch a little in high kicks.
 - Brawl's feel test ([brawl.md](brawl.md)): Phex tried it (2026-12-23) and wanted the jump on one swipe up: built, with air follow-ups, not tried
   again. It runs at 120 fps there. Phex to say how the rest feels; confirm the choices marked there.
+- Gate Racer ([gate-racer.md](gate-racer.md)): not tried on a phone (does the ship follow the thumb well, is it
+  smooth, does a turning track feel good, how loud it is). Phex to say how it feels and to confirm the choices marked there.
 - Shared moves and the staged fight ([characters.md](characters.md), "A staged fight"): confirm the
   choices marked there (who fights, who wins, sizes, lines). Bärchen's third arm rides along stiffly (it has no bones of its own); no cries of pain.
 - Promo played live ([promo.md](promo.md)): confirm the shots, lengths, captions and cards;

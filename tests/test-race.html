@@ -1,0 +1,89 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: Gate Racer</title>
+<!--
+  Gate Racer (docs/gate-racer.md): the course (games/race/course.js), the rules (rules.js), then the page games/race.html
+  with simulated touches in a phone-sized frame. How it feels and how smooth it runs is for a phone.
+  It needs the network: three.js comes from jsdelivr.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 0; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="Gate Racer"></iframe>
+<script type="module">
+import { createChecks, keepStorage, tap, until, frameErrors } from './test-touch.js';
+import { createCourse, FIELD, lineAt, reach } from '../games/race/course.js';
+import { createRace, RULE, TPS } from '../games/race/rules.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, back = keepStorage();
+const RIVALS = [0.93, 0.89, 0.88, 0.86, 0.82].map((skill, i) => ({ skill, daring: 0.2 + i * 0.1 }));
+try {
+  section('the course');
+  const course = createCourse(), [main, whales, maw] = course.tracks;
+  check('a closed track and two side tracks', main.closed && !whales.closed && !maw.closed && course.rifts.length === 2);
+  { let step = 0, off = 0, tight = 0; for (const T of course.tracks) for (let s = 0; s < T.len - 1; s++) { const a = T.at(s), b = T.at(s + 1), d = Math.hypot(...a.p.map((v, i) => v - b.p[i])); step = Math.max(step, Math.abs(d - 1)); for (const [u, v] of [['t', 'u'], ['u', 'r'], ['t', 'r']]) off = Math.max(off, Math.abs(a[u].reduce((n, x, i) => n + x * a[v][i], 0))); tight = Math.max(tight, Math.hypot(...a.bend)); }
+    check('one unit along it is one unit, all the way', step < 0.05, step); check('forward, up and right stay square', off < 1e-6, off); check('no curve tighter than 60 units', tight < 1 / 60, 1 / tight); }
+  { const a = main.at(main.len - 0.01), b = main.at(0.01); check('it closes without a kink', Math.hypot(...a.p.map((v, i) => v - b.p[i])) < 0.1 && a.t.every((v, i) => Math.abs(v - b.t[i]) < 0.02) && a.u.every((v, i) => Math.abs(v - b.u[i]) < 0.02)); }
+  check('gates and rifts are inside the field, at most 48 gates a track', course.tracks.every((T) => T.gates.length > 5 && T.gates.length <= 48 && T.gates.every((g) => reach(g.x, g.y) < 0.75)) && course.rifts.every((r) => reach(r.x, r.y) < 0.8));
+  check('no rock on the clean line from gate to gate', course.tracks.every((T) => T.gates.slice(1).every((g, i) => T.rocks.every((o) => { if (o.s < T.gates[i].s || o.s > g.s) return true; const l = lineAt(T.gates[i], g, o.s); return Math.hypot(l.x - o.x, l.y - o.y) > o.r + RULE.size; }))));
+  check('a rift is a shorter way', course.rifts.every((r) => course.tracks[r.track].len < r.to - r.from));
+  check('the same course every time', JSON.stringify(createCourse().tracks.map((T) => [T.gates, T.rocks])) === JSON.stringify(course.tracks.map((T) => [T.gates, T.rocks])));
+
+  section('the rules');
+  const race = (o = {}) => { const r = createRace({ course, seed: 3, ...o }), all = []; return { r, all, go(secs) { for (let i = 0; i < Math.round(secs * TPS); i++) all.push(...r.tick()); return r; }, start() { while (r.t < 0) all.push(...r.tick()); return r; }, of: (k, who = 0) => all.filter((e) => e.kind === k && e.who === who) }; };
+  const put = (r, s, x = 0, y = 0, v = 70) => Object.assign(r.me, { s, x, y, tx: x, ty: y, vx: 0, vy: 0, v }), empty = (o) => race(o);
+  { const R = race({ rivals: RIVALS }); R.go(2); check('nobody moves while the lights count', R.r.all.every((x) => x.v === 0) && R.all.filter((e) => e.kind === 'light').length === 2); R.start(); R.go(1); check('then all go, you from the last place', R.r.all.every((x) => x.v > 30) && R.r.order().at(-1) === R.r.me); }
+  const g = main.gates[3];
+  { const R = empty(); R.start(); put(R.r, g.s - 10, g.x, g.y); const v = R.r.me.v; R.go(0.3); check('through the middle of a gate: clean, a push, a link', R.of('gate')[0]?.clean && R.r.me.chain === 1 && R.r.me.v > v + 12, R.r.me.v); }
+  { const R = empty(); R.start(); put(R.r, g.s - 10, g.x + g.r - 0.4, g.y); R.go(0.3); check('near its rim: through, but not clean', R.of('gate').length === 1 && !R.of('gate')[0].clean); }
+  { const R = empty(); R.start(); put(R.r, g.s - 10, g.x > 0 ? g.x - 6 : g.x + 6, g.y); R.r.me.chain = 4; R.go(0.3); check('past it: missed, two links gone', R.of('miss').length === 1 && R.r.me.chain === 2); }
+  { const top = (chain) => { const R = empty(); R.start(); put(R.r, 20); let v = 0; for (let i = 0; i < 60; i++) { R.r.me.chain = chain; R.go(1 / TPS); v = R.r.me.v; } return v; }; check('links make it faster', top(5) > top(0) + 12, `${top(0)} ${top(5)}`); }
+  { const R = empty(), o = main.rocks[4]; R.start(); put(R.r, o.s - 12, o.x, o.y); R.r.me.chain = 5; R.go(0.25); check('a rock halves the speed and takes the links, once', R.of('rock').length === 1 && R.r.me.chain === 0 && R.r.me.v < 50, R.r.me.v); }
+  { const R = empty(); R.start(); put(R.r, 20); R.r.steer(5, 3); R.go(0.6); check('the ship goes where the thumb slid', Math.abs(R.r.me.x - 5) < 0.7 && Math.abs(R.r.me.y - 3) < 0.7, `${R.r.me.x} ${R.r.me.y}`);
+    R.r.steer(90, 0); R.r.steer(-4, 0); check('past the edge it is held: sliding back answers at once', R.r.me.tx < FIELD.x - 3.5, R.r.me.tx); }
+  { let s = 0, worst = 0; for (let i = 0; i < main.len; i += 5) { const b = main.at(i).bend[0]; if (Math.abs(b) > Math.abs(worst)) { worst = b; s = i; } } const R = empty(); R.start(); put(R.r, s - 15); R.go(0.4); check('a curve pushes it out', Math.sign(R.r.me.x) === -Math.sign(worst) && Math.abs(R.r.me.x) > 0.5, `${R.r.me.x} ${worst}`); }
+  { const q = course.rifts[0], R = empty(); R.start(); put(R.r, q.from - 5, q.x, q.y); R.go(0.2); check('into a rift: on the other track, with a push', R.r.me.track === q.track && R.of('rift').length === 1 && R.r.me.v > 80, R.r.me.track); const a = R.r.along(R.r.me); R.go(1); check('and it counts as going on', R.r.along(R.r.me) > a + 60); while (R.r.me.track) R.go(1 / TPS); check('its end leads back further on', R.of('back').length === 1 && Math.abs(R.r.me.s - q.to) < 5, R.r.me.s);
+    const M = empty(); M.start(); put(M.r, q.from - 5, 0, 0); M.go(0.3); check('beside it: on the same track', M.r.me.track === 0); }
+  { const R = race({ rivals: [{ skill: 1 }] }), [a, b] = R.r.all; R.start(); Object.assign(b, { s: 200, x: 0, y: 0, v: 70, plan: null }); for (let i = 0; i < 36; i++) { put(R.r, b.s - 10, b.x, b.y, 70); R.go(1 / TPS); } check('close behind another its wake pulls', a.draft > 0.5, a.draft); Object.assign(b, { s: 300, x: 1, y: 0, vx: 0, vy: 0, v: 70 }); put(R.r, 300, 0, 0, 70); R.go(0.1); check('side by side they push each other off', R.all.some((e) => e.kind === 'bump') && Math.abs(a.x - b.x) > 1.3, a.x - b.x); }
+  { const run = () => { const R = race({ rivals: RIVALS, auto: { skill: 0.9, daring: 0.5 } }); while (!R.r.over && R.r.t < 240) R.r.tick(); return R.r; }, a = run(), b = run();
+    check('three laps, then it is over: one and a half to two and a half minutes', a.over && a.me.lap === 3 && a.me.done > 85 && a.me.done < 150, a.me.done); check('the same seed gives the same race', JSON.stringify(a.all) === JSON.stringify(b.all)); check('someone took a rift', a.all.some((r) => r.rifts)); }
+  { const R = race({ auto: { skill: 1, daring: 0 } }); while (!R.r.over) R.go(1); check('flown well, every gate can be had without a rock', R.r.me.missed === 0 && R.r.me.rocks === 0, `${R.r.me.missed} ${R.r.me.rocks}`); }
+  { const place = (skill) => { let n = 0; for (let seed = 1; seed < 5; seed++) { const R = race({ seed, rivals: RIVALS, auto: { skill, daring: 1 } }); while (!R.r.over) R.r.tick(); n += R.r.order().indexOf(R.r.me) + 1; } return n / 4; }; const good = place(1), bad = place(0.75); check('every gate and every rift: ahead of the others; flown badly behind them', good < 2 && bad > 4.5, `${good} ${bad}`); }
+
+  section('the page');
+  localStorage.removeItem('pointella.race');
+  const frame = document.getElementById('stage'), W = () => frame.contentWindow, s = () => W().__race, d = () => frame.contentDocument, el = (id) => d().getElementById(id);
+  frame.src = '../games/race.html?voice=0&px=0.5&hero=0&laps=1&seed=7';
+  check('it loads, with the start', await until(() => s() && !s().loading && !el('start').hidden, 60000) && !s().error, s()?.error);
+  check('Orb is lit, eleven fleets to choose from', el('fleets').querySelectorAll('.on').length === 1 && el('fleets').querySelector('.on').textContent === 'Orb' && el('fleets').children.length === 11);
+  { const n = s().frames; check('it is drawn frame after frame', await until(() => s().frames > n + 5, 20000)); }
+  check('the places round it come', await until(() => s().view.seen.pieces >= 15, 30000), s().view.seen.pieces);
+  s().hold = true; // from here on the test moves the clock, so a slow machine sees the same race
+  { const was = s().race; await tap(el('fleets').querySelector('[data-fleet=aexes]')); check('tap Aexes: a new line-up, no rival flies it', await until(() => s().race !== was, 10000) && el('fleets').querySelector('.on').textContent === 'Aexes' && s().fleet === 'aexes'); const w2 = s().race; await tap(el('colours').children[3]); check('tap a colour', await until(() => s().race !== w2, 10000) && s().colour === 3); check('both are kept for the next time', JSON.parse(localStorage.getItem('pointella.race')).fleet === 'aexes' && JSON.parse(localStorage.getItem('pointella.race')).colour === 3); }
+  const seen = (r) => r.width && r.height, audit = async (what, list) => { for (const [w, h] of [[360, 640], [390, 780], [640, 360]]) { Object.assign(frame.style, { width: `${w}px`, height: `${h}px` }); await until(() => W().innerWidth === w && W().innerHeight === h, 3000); await new Promise((r) => setTimeout(r, 150)); const B = list.map((k) => [k, d().querySelector(k).getBoundingClientRect()]).filter(([, r]) => seen(r)), bad = [];
+    B.forEach(([a, r], i) => { if (r.left < -1 || r.right > w + 1 || r.top < -1 || r.bottom > h + 1) bad.push(`${a} off`); B.slice(i + 1).forEach(([b, o]) => { if (r.left < o.right - 1 && o.left < r.right - 1 && r.top < o.bottom - 1 && o.top < r.bottom - 1) bad.push(`${a} on ${b}`); }); });
+    const small = [...d().querySelectorAll('button')].filter((k) => k.id !== 'fps' && seen(k.getBoundingClientRect()) && (k.getBoundingClientRect().width < 36 || k.getBoundingClientRect().height < 40)).length; check(`${what}, ${w} x ${h}: nothing on anything else, all on screen, big enough to tap`, !bad.length && !small, `${bad.join()} ${small}`); } };
+  await audit('the start', ['#meter', '#keys', '#start h1', '#fleets', '#start p', '#colours', '#go']);
+  await tap(el('go')); check('tap Start: the race', await until(() => s().mode === 'race' && el('start').hidden && !el('hud').hidden, 8000)); s().run(0.2);
+  check('last on the grid', el('place').textContent === '6/6', el('place').textContent);
+  await audit('the race', ['#meter', '#keys', '#place', '#lap', '#speed', '#chain', '#strip']);
+  s().run(3); const R = () => s().race, me = () => s().race.me, fire = (type, x, y, id = 5) => el('stage').dispatchEvent(new (W().PointerEvent)(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: id, pointerType: 'touch', isPrimary: true, buttons: type === 'pointerup' ? 0 : 1 }));
+  { const x = me().tx, y = me().ty; fire('pointerdown', 200, 300); fire('pointermove', 240, 280); check('slide right and up: the ship steers there', me().tx > x + 2 && me().ty > y + 0.8, `${me().tx - x} ${me().ty - y}`); fire('pointerup', 240, 280); const k = me().tx; fire('pointermove', 100, 280); check('a lifted finger steers no more', me().tx === k); fire('pointerdown', 60, 200, 6); check('landing somewhere else does not move it', me().tx === k); fire('pointerup', 60, 200, 6); }
+  { const g0 = R().course.tracks[0].gates.find((q) => q.s > me().s + 20); Object.assign(me(), { s: g0.s - 8, x: g0.x, y: g0.y, tx: g0.x, ty: g0.y }); const b = s().view.seen.bursts; s().run(0.3); check('through a gate: a dot lit in the row, sparks', el('chain').querySelectorAll('.on').length >= 1 && s().view.seen.bursts > b); }
+  { const q = R().course.rifts[0]; Object.assign(me(), { s: q.from - 5, x: q.x, y: q.y, tx: q.x, ty: q.y, vx: 0, vy: 0 }); s().run(0.2); check('through a rift: another place, its name on the screen', me().track === 1 && s().view.seen.track === 1 && s().view.seen.jumps === 1 && el('say').textContent.startsWith('Whale road'), el('say').textContent); }
+  { const c = s().view.camera, T = R().course.tracks[1]; s().run(0.5); const p = c.position, at = T.at(me().s - 9).p; check('the camera went along, behind the ship', Math.hypot(p.x - at[0], p.y - at[1], p.z - at[2]) < 12); }
+  { Object.defineProperty(d(), 'hidden', { value: true, configurable: true }); d().dispatchEvent(new (W().Event)('visibilitychange')); check('left alone it waits', s().paused && el('say').textContent.startsWith('Paused')); delete d().hidden; fire('pointerdown', 200, 300); fire('pointerup', 200, 300); check('a tap goes on', !s().paused); }
+  for (let i = 0; i < 90 && s().mode === 'race'; i++) { s().run(2, false); await new Promise((r) => setTimeout(r, 0)); }
+  check('over the line: the result with all six, you marked', s().mode === 'result' && el('board').children.length === 6 && el('board').querySelectorAll('.me').length === 1, s().mode);
+  check('the times go up', (() => { const v = [...el('board').children].map((l) => { const [m, x] = l.lastElementChild.textContent.split(':'); return m * 60 + +x; }); return v.every((x, i) => !i || x >= v[i - 1]); })());
+  await audit('the result', ['#meter', '#keys', '#won', '#board', '#ships', '#again']);
+  await tap(el('again')); check('tap Again: the next race', await until(() => s().mode === 'race' && R().t < 0, 8000)); await tap(el('leave')); check('tap back: the ships', await until(() => s().mode === 'start' && !el('start').hidden, 8000));
+  { let asked = 0; d().documentElement.requestFullscreen = () => { asked++; return Promise.reject(new Error('not in a test')); }; el('full').hidden = false; await tap(el('full')); check('tap Full screen asks for it, a no is fine', asked === 1); }
+  s().hold = false; { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+} catch (e) { check('the checks ran to the end', false, e.stack); }
+back(); t.done();
+</script>
