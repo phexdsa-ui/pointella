@@ -1,0 +1,19 @@
+# Relic Piercer
+
+A ship of the Relic faction ([docs/ships.md](../../../../docs/ships.md), "The fleet"): ancient bronze shells round dark machinery and lenses of light.
+
+| File | What |
+| --- | --- |
+| `source/picture.jpg` | the picture (2026-12-23), made on Sogni from words alone |
+| `relic-pierce.glb` | textured model from that one picture, about 300,000 faces, 2K texture |
+| `models-full/ships/relic-pierce.glb` | the full model, about 700,000 faces, 4K texture: step 2 with `--full` |
+| `relic-pierce-low.glb` | the same mesh cut to about 20,000 faces, for the highlights |
+
+The words: "A majestic ancient alien flagship starship, long low sleek pointed bronze hull, three pairs of long curved armour blades arching over its back from stern to prow like half open shells, floating slightly off the hull, under them a long recessed glowing cyan core in a dark mechanical trench, sharp layered prow, wide engine block with thick rings behind. Clean precise machine-made starship, not organic: every shell is built of many overlapping armour plates with crisp raised bevelled edges, thin engraved geometric line patterns, deep clean panel gaps, small rivets and vents. Mirror-polished antique bronze and gold-bronze metal with sharp bright reflections, dark gunmetal inner machinery made of crisp ribs, rings and pistons, small cyan light slits along the plate seams. Mirror symmetric left and right. Thick solid shapes, no wood grain, no smears, no roots, no legs, no thin parts."
+
+## Steps
+
+1. Model from the one picture: Pixal3D (`pixal3d_int8_i23d`), 700 000 faces, 4K texture.
+2. `tools/model-kit/relic.mjs --modules <node_modules> raw.glb pierce src/ships/models/relic-pierce` ([docs/model-kit.md](../../../../docs/model-kit.md)):
+   upright, nose to +z, bronze over gunmetal, relief and shine kept, its lamps built (where they are: `RELIC` at the top of that file),
+   brought down to 300 000 faces and 2K; and the light copy for the highlights.

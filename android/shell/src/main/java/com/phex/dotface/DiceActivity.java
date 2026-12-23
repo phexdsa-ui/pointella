@@ -15,9 +15,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Base64;
 import android.util.Log;
+import android.view.DisplayCutout;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -57,6 +59,7 @@ public class DiceActivity extends Activity {
     private String update; // the page's message once a newer build is found
     private String step; // the update's last step (SelfUpdate.step), or null
     private final SelfUpdate.Progress progress = this::onStep;
+    private final Runnable again = this::recreate; // another set of pages (WebSet)
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -82,6 +85,7 @@ public class DiceActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 loaded = true;
+                tellHole();
                 tellUpdate();
                 tellStep();
             }
@@ -99,17 +103,37 @@ public class DiceActivity extends Activity {
         });
         // Android 15 draws apps edge to edge: keep the page clear of the status
         // and navigation bars (the header sat under the clock).
+        boolean full = getResources().getBoolean(R.bool.dice_immersive);
+        if (full && Build.VERSION.SDK_INT >= 28) { // before Android 15 a window on its side stays off the camera hole unless asked
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+        }
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(5, 7, 15));
         root.addView(web);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
-            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            int l = insets.getSystemWindowInsetLeft(), t = insets.getSystemWindowInsetTop(),
+                    r = insets.getSystemWindowInsetRight(), b = insets.getSystemWindowInsetBottom();
+            DisplayCutout c = full && Build.VERSION.SDK_INT >= 28 ? insets.getDisplayCutout() : null;
+            if (c == null) {
+                v.setPadding(l, t, r, b);
+                hole = full ? Cutout.script(0, 0, 0, 0, 1) : null;
+            } else { // full screen: under the camera hole too, the page keeps its buttons clear of it
+                int cl = c.getSafeInsetLeft(), ct = c.getSafeInsetTop(), cr = c.getSafeInsetRight(), cb = c.getSafeInsetBottom();
+                v.setPadding(Cutout.pad(l, cl), Cutout.pad(t, ct), Cutout.pad(r, cr), Cutout.pad(b, cb));
+                hole = Cutout.script(Cutout.clear(l, cl), Cutout.clear(t, ct), Cutout.clear(r, cr), Cutout.clear(b, cb),
+                        getResources().getDisplayMetrics().density);
+            }
+            tellHole();
             return insets.consumeSystemWindowInsets();
         });
         setContentView(root);
         immersive();
+        web.clearCache(true); // another set of pages may have come in (WebSet): nothing of the old one
         web.loadUrl(WebAssets.ROOT + getString(R.string.dice_page));
+        WebSet.watch(this, web);
+        WebSet.pages.add(again);
         SelfUpdate.listener = progress; // Android's answer (cancelled, failed) comes later
         SelfUpdate.clearNote(this); // opened after an update: its note has done its job
         checkUpdate();
@@ -190,13 +214,20 @@ public class DiceActivity extends Activity {
         if (tag.isEmpty()) return;
         new Thread(() -> {
             try {
-                long latest = ReleaseCheck.latest(tag), mine = ReleaseCheck.versionCode(this);
+                long latest = WebSet.newest(this, tag).version, mine = WebSet.known(this, ReleaseCheck.versionCode(this));
                 if (!ReleaseCheck.newer(latest, mine)) return;
                 main.post(() -> { update = ReleaseCheck.message(latest, mine, appName()); tellUpdate(); });
             } catch (Exception e) {
                 Log.i(TAG, "update check: " + e);
             }
         }, "dice-update").start();
+    }
+
+    private String hole; // the camera hole's strips for the page (Cutout.script), full screen apps only
+
+    private void tellHole() {
+        if (!loaded || hole == null || web == null) return;
+        web.evaluateJavascript(hole, null);
     }
 
     /** The page shows its update pill (games/dice.html, diceUpdate) once both are there. */
@@ -223,6 +254,8 @@ public class DiceActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (SelfUpdate.listener == progress) SelfUpdate.listener = null;
+        WebSet.pages.remove(again);
+        WebSet.unwatch(web);
         if (web != null) web.destroy();
         super.onDestroy();
     }

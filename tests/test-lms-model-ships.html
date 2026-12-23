@@ -1,0 +1,167 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing model ships test</title>
+<!--
+  All ships in 3D (docs/lms/model-ships.md; games/lms/ship-art.js, gl-dots.js glShip, looks.js):
+    - each team its faction (Phex's pick), its light model there: three meshes, fewer triangles each
+    - on the GPU: drawn, in its place among the dots, see-through and moved as the context says; seen from a slant
+      (a turned ship shows another side), lit from the upper left whichever way it is turned, grey when beaten;
+      many ships fit on the sheet
+    - on a plain 2D canvas the same ship
+    - the page: the map draws them on the GPU, ?gl=0 on 2D, ?ships=0 dots; a sent fleet turns its mothership; the
+      guide names the factions
+  How fast it is on a phone: for Phex to see (?fps; headless has no real GPU).
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; width: 412px; height: 780px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, wait, until, tap, safeCapture } from './test-touch.js';
+import { glDots } from '../games/lms/gl-dots.js';
+import { BUILD_IDS, FACTIONS, buildModel, fleetShipOf, flagshipOf, rimShip, loadShipArt, lodFor, readShip, shipArt, shipOf, shipPainter, shipPicture } from '../games/lms/ship-art.js';
+import { drawFlagship, drawMothership, drawShipHD } from '../games/lms/looks.js';
+import { FLAG_IDS, TEAMS, TYPE_IDS } from '../games/lms/rules.js';
+import { BEASTS } from '../src/beasts/beasts.js';
+import { STRUCT_IDS } from '../games/lms/build.js';
+import { drawHaulers, drawPirates, drawStructs } from '../games/lms/build-view.js';
+
+const t = createChecks(document.getElementById('out'));
+const { check, section } = t;
+try {
+  section('the models');
+  check('Mint Gravity, Rose Terran, Amber Dice, Lilac Alien', TEAMS.map((x, i) => `${x.name} ${FACTIONS[i].name}`).join() === 'Mint Gravity,Rose Terran,Amber Dice,Lilac Alien', TEAMS.map((x) => x.name).join());
+  check('a team colour finds its ship, another colour none', TEAMS.every((x, i) => shipOf(x.color) === i) && shipOf('#123456') === -1);
+  check('they load', await loadShipArt() === true && shipArt.ready && [0, 1, 2, 3].every((k) => shipArt.ships[k]));
+  await shipArt.all;
+  const flags = TEAMS.flatMap((x) => FLAG_IDS.map((f) => flagshipOf(x.color, f)));
+  check('…then twenty flagships, each its own model', flags.every((n) => n >= 4) && new Set(flags).size === 20 && flagshipOf('#123456', 'jam') === -1, flags.join());
+  const small = [...TEAMS.flatMap((x) => TYPE_IDS.map((f) => fleetShipOf(x.color, f))), rimShip('hauler'), rimShip('raider')];
+  check('…and the fleets\' twelve, the hauler and the raider', small.length === 14 && small.every((n) => n >= 24) && new Set(small).size === 14 && shipArt.ships.length === 38 + BUILD_IDS.length + Object.keys(BEASTS).length && rimShip('dart') === -1 && small.every((n) => shipArt.ships[n].lods[0].n <= 7500), small.join());
+  check('each three meshes, fewer triangles each, light enough for a phone', shipArt.ships.every(({ lods: [a, b, c] }) => a.n > b.n * 2 && b.n > c.n * 2 && c.n > 550 && a.n <= 120000) && shipArt.ships.slice(4, 38 + BUILD_IDS.length).every((s, i) => i + 4 === buildModel('station') || s.lods[0].n <= (i + 4 < 38 ? 24000 : 72000)), shipArt.ships.map((s) => s.lods.map((l) => l.n / 3).join('/')).join(' '));
+  check('every triangle on corners that are there', shipArt.ships.every((s) => s.index.every((i) => i < s.corners)));
+  check('big on screen the full mesh, small the light one', lodFor(200) === 0 && lodFor(50) === 1 && lodFor(12) === 2);
+  let threw = false; try { readShip(new ArrayBuffer(40)); } catch { threw = true; }
+  check('a wrong file is refused', threw);
+
+  section('on the GPU');
+  const S = 200, glc = document.createElement('canvas'), c2 = document.createElement('canvas'); glc.width = glc.height = c2.width = c2.height = S;
+  const gd = glDots(glc), real = c2.getContext('2d'), ctx = gd.wrap(real), gl = glc.getContext('webgl2');
+  let img;
+  const frame = (fn) => { real.setTransform(1, 0, 0, 1, 0, 0); real.clearRect(0, 0, S, S); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; gd.begin(S, S, 1, '#000000'); fn(); gd.end(); img = new Uint8Array(S * S * 4); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, img); };
+  const px = (x, y) => { const i = ((S - 1 - y) * S + x) * 4; return [img[i], img[i + 1], img[i + 2]]; };
+  const sum = (x0 = 0, y0 = 0, x1 = S, y1 = S) => { let s = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const p = px(x, y); s += p[0] + p[1] + p[2]; } return s; };
+  check('no 3D before the painter is there', !ctx.glShips());
+  gd.setShips(shipPainter(gl));
+  check('…then there are', ctx.glShips() === true);
+  const ship = (k, heading = 0, more = {}) => ({ k, heading, rgb: [255, 255, 255], ...more });
+  frame(() => ctx.glShip(ship(1), 100, 100, 80)); const full = sum();
+  check('a ship is drawn, the corner stays night', gd.pics === 1 && full > 5e5 && sum(0, 0, 15, 15) === 0, `${gd.pics} ${full}`);
+  frame(() => { ctx.globalAlpha = 0.5; ctx.glShip(ship(1), 100, 100, 80); });
+  check('half see-through: half as bright', Math.abs(sum() / full - 0.5) < 0.05, String(sum() / full));
+  frame(() => { ctx.translate(100, 100); ctx.scale(0.5, 0.5); ctx.glShip(ship(1), 100, 100, 80); });
+  check('it follows the transform: small, in the lower right', sum(0, 0, 100, 100) === 0 && sum(110, 110) > full * 0.15, String(sum(110, 110)));
+  const spot = [100, 100];   // the station's hub
+  const red = (x, y) => { const p = px(x, y); return p[0] > 240 && p[1] < 10 && p[2] < 10; };
+  const dot = () => { ctx.fillStyle = '#ff0000'; ctx.beginPath(); ctx.arc(spot[0], spot[1], 4, 0, Math.PI * 2); ctx.fill(); };
+  frame(() => { dot(); ctx.glShip(ship(1), 100, 100, 80); }); const under = red(...spot);
+  frame(() => { ctx.glShip(ship(1), 100, 100, 80); dot(); }); const over = red(...spot);
+  check('in its place: over the dots before it, under those after', !under && over, `${under} ${over}`);
+  frame(() => { dot(); ctx.glShip(ship(1), 100, 100, 80); dot(); ctx.glShip(ship(0), 100, 100, 80); ctx.glShip(ship(2), 100, 100, 80); });
+  check('several, with dots between', gd.pics === 3 && gd.count === 2);
+  const half = (a, b, c, d) => { let s = 0, n = 0; for (let y = b; y < d; y++) for (let x = a; x < c; x++) { const p = px(x, y), v = p[0] + p[1] + p[2]; if (v > 20) { s += v; n++; } } return s / Math.max(1, n); };
+  const lean = [0, 1.57, 3.1, 4.5].map((h) => { frame(() => ctx.glShip(ship(2, h), 100, 100, 80)); return half(0, 0, 100, 200) / half(100, 0, 200, 200); });
+  check('lit from the left whichever way it is turned', lean.every((v) => v > 1.04), lean.map((v) => v.toFixed(2)).join());
+  const box = (h, bank = 0) => { frame(() => ctx.glShip(ship(3, h, { bank }), 100, 100, 80)); let x0 = S, x1 = 0, y0 = S, y1 = 0; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const p = px(x, y); if (p[0] + p[1] + p[2] > 20) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } } return [x1 - x0, y1 - y0]; };
+  const side = box(0), away = box(Math.PI / 2), roll = box(0, 0.8);
+  check('seen from a slant: pointing down it looks shorter than pointing right', side[0] > 130 && away[1] < side[0] * 0.95, `${side} ${away}`);
+  check('leaning into a turn changes its outline', Math.abs(roll[1] - side[1]) > 2, `${side} ${roll}`);
+  frame(() => { for (let i = 0; i < 100; i++) ctx.glShip(ship(i % 4, i), 10 + i % 10 * 20, 10 + Math.floor(i / 10) * 20, 9); });
+  const cells = []; for (let i = 0; i < 100; i++) { const x = i % 10 * 20, y = Math.floor(i / 10) * 20; cells.push(sum(x, y, x + 20, y + 20)); }
+  check('a hundred small ones, each in its place', gd.pics === 100 && cells.every((v) => v > 2000), String(Math.min(...cells)));
+  frame(() => { for (let i = 0; i < 12; i++) ctx.glShip(ship(1), 100, 100, 600); });
+  check('more than fits the sheet: drawn smaller, still there', gd.pics === 12 && sum(60, 60, 140, 140) > 1e5 && gl.getError() === 0);
+  const colourful = () => { let n = 0; for (let i = 0; i < img.length; i += 4) if (Math.max(img[i], img[i + 1], img[i + 2]) - Math.min(img[i], img[i + 1], img[i + 2]) > 12) n++; return n; };
+  frame(() => ctx.glShip(ship(3, 0, { rgb: [177, 140, 255] }), 100, 100, 80)); const alive = [colourful(), sum()];
+  frame(() => ctx.glShip(ship(3, 0, { rgb: [177, 140, 255], dead: true }), 100, 100, 80));
+  check('beaten: darker and grey', sum() < alive[1] * 0.75 && colourful() < alive[0] * 0.5, `${sum()} of ${alive[1]}, ${colourful()} of ${alive[0]}`);
+
+  section('on a 2D canvas');
+  const flat = (k) => { const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d', { willReadFrequently: true }); x.fillRect(0, 0, S, S); x.drawImage(shipPicture(ship(k), 200), 0, 0, S, S); const d = x.getImageData(0, 0, S, S).data; let s = 0, up = 0; for (let i = 0; i < d.length; i += 4) { const v = d[i] + d[i + 1] + d[i + 2]; s += v; if (i < d.length / 2) up += v; } return [s, up / s]; };
+  const same2 = [0, 1, 2, 3].map((k) => { frame(() => ctx.glShip(ship(k), 100, 100, 80)); const [s, up] = flat(k); return [sum() / s, sum(0, 0, S, 100) / sum() - up]; });
+  check('the same ship as on the GPU, the same way up', same2.every(([a, b]) => Math.abs(a - 1) < 0.12 && Math.abs(b) < 0.03), same2.map((v) => v.map((x) => x.toFixed(3)).join('/')).join(' '));
+  check('a picture\'s size goes by steps: 16 px for small ones, whole px for others', shipPicture(ship(0, 1), 60.3).width === 64 && shipPicture(ship(0, 1), 150.4).width === 151 && shipPicture(ship(0, 1), 5000).width === 1024);
+  check('small ones are kept by heading', shipPicture(ship(0, 0.98), 60) === shipPicture(ship(0, 0.99), 60) && shipPicture(ship(0, 1), 60) !== shipPicture(ship(0, 2), 60));
+  const plain = document.createElement('canvas'); plain.width = plain.height = S; const pg = plain.getContext('2d'); let pics = 0; const di = pg.drawImage.bind(pg); pg.drawImage = (...a) => { pics++; return di(...a); };
+  for (const x of TEAMS) for (const state of ['ok', 'armed', 'burn']) drawMothership(pg, 100, 100, 40, 1, x.color, { hull: 0.5, state, shield: state === 'ok' });
+  check('drawMothership uses the picture, every team and state', pics === 12, String(pics));
+  pics = 0; for (const x of TEAMS) for (const f of FLAG_IDS) drawFlagship(pg, 100, 100, 20, x.color, 0.4, f, 1.3);
+  check('drawFlagship too, every team and flag', pics === 20, String(pics));
+  pics = 0; for (const x of TEAMS) for (const f of TYPE_IDS) drawShipHD(pg, 100, 100, 12, x.color, 0.4, f, 1.3);
+  check('drawShipHD too, every team and type', pics === 12, String(pics));
+  pics = 0; drawShipHD(pg, 100, 100, 12, TEAMS[0].color, 0, 'dart', 1, 0, 'trail'); const trail = pics; drawShipHD(pg, 100, 100, 12, TEAMS[0].color, 0, 'dart', 1, 0, 'hull');
+  check('…its trail and its hull can be drawn apart', trail === 0 && pics === 1);
+  const hue = TEAMS.map((x) => { const c = document.createElement('canvas'); c.width = c.height = 60; const y = c.getContext('2d'); drawShipHD(y, 30, 30, 12, x.color, 0, 'ward', 1); const d = y.getImageData(0, 0, 60, 60).data, m = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) m[j] += d[i + j]; return m; });
+  check('…and wears its team colour: mint green, rose and lilac by their red and blue, amber least blue', hue[0][1] > hue[0][0] && hue[0][1] > hue[0][2] && hue[1][0] > hue[1][1] * 1.2 && hue[2][0] > hue[2][2] * 1.2 && hue[3][2] > hue[3][1] * 1.1, hue.map((m) => m.map(Math.round).join('/')).join(' '));
+  const rim = { haulers: [{ id: 1, kind: 'convoy', team: 0, x: 60, y: 60, hx: 1, hy: 0, load: { ore: 3 } }, { id: 2, kind: 'drone', team: 0, x: 60, y: 140, hx: 1, hy: 0, load: { ore: 3 } }], structs: [], pirates: [{ id: 3, x: 140, y: 100, hx: 0, hy: 1, hp: 30 }] }, seen = (z) => ({ S: (x, y) => [x, y], z, t: 1, W: S, H: S });
+  pics = 0; drawHaulers(pg, rim, seen(0.6)); const convoy = pics; drawPirates(pg, rim, seen(0.6));
+  check('a convoy is three haulers, a drone stays a dot, a pirate is a raider', convoy === 3 && pics === 4, `${convoy} ${pics}`);
+  pics = 0; drawHaulers(pg, rim, seen(0.1)); drawPirates(pg, rim, seen(0.1));
+  check('…far out all of them are dots', pics === 0);
+  // the buildings: what is drawn in 3D is noted instead
+  const bg = document.createElement('canvas').getContext('2d'); let laid = []; bg.glShips = () => true; bg.glShip = (s, x, y, half) => laid.push({ ...s, x, y, half });
+  const st = (id, kind, o = {}) => ({ id, kind, team: 0, x: 100, y: 100, hp: 9999, built: true, ...o });
+  const town = (z, t, ...structs) => { laid = []; drawStructs(bg, { structs, M: (id) => (id === 7 ? { alive: true, x: 100, y: 300 } : null) }, { ...seen(z), t }); return laid; };
+  const four = BUILD_IDS;
+  check('every building of the game has a model', [...BUILD_IDS].sort().join() === [...STRUCT_IDS].sort().join() && BUILD_IDS.every((k) => buildModel(k) >= 38), BUILD_IDS.filter((k) => buildModel(k) < 0).join());
+  check('all of them are 3D, in their team\'s colour', town(0.5, 1, ...four.map((k, i) => st(i, k))).length === BUILD_IDS.length && laid.every((s, i) => s.k === buildModel(four[i]) && s.k >= 38 && s.rgb.join() === [1, 3, 5].map((j) => parseInt(TEAMS[0].color.slice(j, j + 2), 16)).join()), JSON.stringify(laid.map((s) => s.k)));
+  { const n = buildModel('solar'), had = shipArt.ships[n]; shipArt.ships[n] = undefined; const none = town(0.5, 1, st(1, 'solar')).length; shipArt.ships[n] = had;
+    check('…one whose model is not there, one not built yet and all far out stay dots', none === 0 && town(0.5, 1, st(2, 'station', { built: false })).length === 0 && buildModel('dart') === -1 && town(0.05, 1, ...four.map((k, i) => st(i, k))).length === 0); }
+  const at = (t, ...a) => town(0.5, t, ...a)[0].heading;
+  check('the station turns, the drill stands still', at(1, st(1, 'station')) !== at(3, st(1, 'station')) && at(1, st(4, 'drill')) === at(3, st(4, 'drill')));
+  const aim = at(1, st(50, 'turret', { shot: 7 }));
+  check('a turret turns to what it shoots at and stays that way', Math.abs(aim - Math.PI / 2) < 0.01 && at(2, st(50, 'turret')) === aim && at(2, st(51, 'turret')) !== aim, String(aim));
+  let line = 0; { const arc = bg.arc; bg.arc = function (x, y, ...r) { if (y > 170) line++; return arc.call(this, x, y, ...r); }; const at60 = at(1, st(60, 'grid', { shot: 7 })); bg.arc = arc; line = [line, at60]; }
+  check('a defence grid turns to it too, and its fire shows', line[0] > 2 && Math.abs(line[1] - Math.PI / 2) < 0.01, String(line));
+  pics = 0; drawFlagship(pg, 100, 100, 2, TEAMS[0].color, 0, 'shift', 1);
+  check('…a tiny one is a bright dot, as at home', pics === 0);
+  pics = 0; drawMothership(pg, 100, 100, 40, 1, '#123456', { look: 'bloom' });
+  check('…a colour of no team keeps the dots', pics === 0);
+
+  section('the page');
+  const fr = document.createElement('iframe'); document.body.append(fr);
+  const open = async (q) => { fr.src = `../games/lms.html?test${q}`; await until(() => fr.contentWindow?.location.search === `?test${q}` && fr.contentWindow.__lms?.view && fr.contentWindow.__lms.g, 20000); const w = fr.contentWindow; w.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test')); safeCapture(w); await wait(700); const L = w.__lms, me = L.g.P(L.ME); L.view.cam.x = me.x; L.view.cam.y = me.y; await wait(300); return { w, d: fr.contentDocument, L }; };
+  let o = await open('');
+  await until(() => o.d.getElementById('mapgl').__glDots.pics > 0, 8000);
+  check('the map draws your mothership from its model, on the GPU', o.d.getElementById('mapgl').__glDots.pics >= 1, String(o.d.getElementById('mapgl').__glDots.pics));
+  { // send a fleet up: the bow comes round to it
+    const { g, view, ME } = o.L, me = g.P(ME), seen = [], real2 = view.shipSeen; view.shipSeen = (p, h) => { if (p.id === ME) seen.push(h.heading); };
+    await wait(300); const from = seen.at(-1), f = me.fleets[0], up = me.y > 0 ? -1 : 1;
+    g.send(ME, [f.id], { kind: 'point', x: me.x, y: me.y + up * 900 }); await until(() => Math.abs(Math.sin(seen.at(-1)) - up) < 0.1, 6000); view.shipSeen = real2;
+    const off = (a) => Math.abs(Math.atan2(Math.sin(a - up * Math.PI / 2), Math.cos(a - up * Math.PI / 2)));
+    check('sending a fleet turns the mothership towards it', off(seen.at(-1)) < 0.5 && off(seen.at(-1)) < off(from), `${from?.toFixed(2)} → ${seen.at(-1)?.toFixed(2)}`);
+    const gm = o.d.getElementById('mapgl').__glDots; view.cam.z = 0.4; view.cam.x = f.x; view.cam.y = f.y; await wait(400);
+    const others = [...g.players].filter((p) => Math.hypot(p.x - view.cam.x, p.y - view.cam.y) < 1500).length;
+    check('the sent fleet flies with its 3D flagship at normal zoom', gm.pics > 0 && gm.pics >= Math.min(2, others), `${gm.pics}, ${others} motherships near`);
+    const was = f.flag; f.flag = null; await wait(200); const less = gm.pics; f.flag = was; await wait(200);
+    check('…it is that fleet\'s own', gm.pics === less + 1, `${less} → ${gm.pics}`);
+    view.cam.z = 1.4; view.cam.x = f.x; view.cam.y = f.y; await wait(300); const all = gm.pics; f.ships -= 3; await wait(200);
+    check('close in its ships are 3D too, one each', all > f.ships && gm.pics === all - 3, `${all} → ${gm.pics}, ${f.ships} ships`);
+  }
+  o = await open('&ships=0'); await wait(1000);
+  check('?ships=0: dots as before', o.d.getElementById('mapgl').__glDots.pics === 0 && o.d.getElementById('mapgl').__glDots.count > 300);
+  o = await open('&gl=0'); let drawn = 0; const m2 = o.d.getElementById('map').getContext('2d'), was = m2.drawImage.bind(m2); m2.drawImage = (im, ...a) => { if (im.width === im.height && im.width >= 48 && a.length === 4 && a[2] === a[3]) drawn++; return was(im, ...a); };
+  await until(() => drawn > 0, 5000);
+  check('?gl=0: the picture on 2D', drawn > 0);
+  o = await open('&setup');
+  o.L.showTab('guide'); await wait(300);
+  await tap(o.d.getElementById('guideNext'), { win: o.w }); await wait(300);
+  check('the guide: the team\'s ship by its faction', o.d.getElementById('guideName').textContent === 'Mint: Gravity' && /Gravity fleet/.test(o.d.getElementById('guideAbout').textContent), o.d.getElementById('guideName').textContent);
+  fr.remove();
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+t.done();
+</script>

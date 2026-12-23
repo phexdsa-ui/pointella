@@ -5,9 +5,9 @@ from `main` to `live` ([lms-render.md](lms-render.md)) and brings Last Man
 Standing: the game on the web, its server and its app. The Pointella site and
 the Pointella app follow `main` by themselves, so their news is listed apart.
 
-## Next release (ready on main, not released)
+## 2026-12-22, PR 414
 
-Since the release of 2026-12-22 (PR 390). Same rules, same messages: running
+Since the release that morning (PR 390). Same rules, same messages: running
 matches go on and nobody has to reload.
 
 **Last Man Standing**
@@ -37,7 +37,7 @@ matches go on and nobody has to reload.
   characters in dots and a match has no music. The web page keeps them in the
   browser, too (PR 405).
 
-**Already on the site** (no release needed)
+**On the site** (it follows `main`, no release needed)
 
 - Ships: ten more flagships in alien and dice looks and five Terran ones, a
   hauler, a mining ship and a pirate raider, and a fourth faction, Gravity:
@@ -57,7 +57,7 @@ matches go on and nobody has to reload.
 filter for Listen (26 MB), the face tracking for Me (19 MB) and the library's
 songs once, when you first use them (PRs 402, 405).
 
-## 2026-12-22, PR 390
+## 2026-12-22, PR 390 (that morning)
 
 - **Your frame's buttons work in the app**: photo, picture and share. The Mercs
   page has a key that takes you to the dock, and full-screen pages show their

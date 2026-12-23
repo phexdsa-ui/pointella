@@ -9,18 +9,19 @@ request keeps these true and extends them: what to update is listed in
 | Doc | What it covers |
 | --- | --- |
 | [brand.md](brand.md) | Palette, type, shapes, the `.pt-*` components, voice. For all UI. |
-| [resources.md](resources.md) | The apps' and the site's big files (3D models, music, the voice filter): downloaded once, checked by their hash, only changed ones again after an update; which stay in the APK; next: pages and scripts. |
+| [resources.md](resources.md) | The apps' and the site's big files (3D models, music, the voice filter): downloaded once, checked by their hash, only changed ones again after an update; which stay in the APK. Pages and scripts as one signed set: an update without an install, and its key. |
 | [icons.md](icons.md) | The game's one icon list: every icon by key (controls, tabs, text), its colours and use; rules (coloured parts, no emoji, resources as icon + colour in all texts). |
 | [start-page.md](start-page.md) | The start page: its sections and tabs, the news grid, the test tabs, Run and its states. |
 | [faces.md](faces.md) | The built-in faces (Neutral, Male, Female, Rugged, Fierce, Elder, Mine): what each is, the look held on top. |
 | [characters.md](characters.md) | Characters in dots: the 3D heroine, her strong lines, how she blinks, talks and takes moods, how a character is baked; models made with Tripo, the rigged characters page, the shared moves and the staged fight, the Face tool, the talking frame and faces that talk (the engine's face rig on the characters: jaw, mouth shapes, moods while talking) and the resource tests. |
-| [gear.md](gear.md) | What the characters can wear: five slots, 22 pieces, colour schemes, how players get them (plan); the trial with the Outfit keys on the Characters page (built), how a piece and a colour map are made. |
+| [gear.md](gear.md) | What the characters can wear: five slots, 22 pieces, colour schemes, all built on the Characters page (Outfit key); your commander in Last Man Standing's Hangar, how gear is earned, how others see your commander; how a piece and a colour map are made. |
 | [voices.md](voices.md) | The characters' real voices: every line spoken ahead of time by Qwen3-TTS (free, open) in each one's own voice and the line's mood (one acted take a mood), small files the lip sync follows; the voice list, the Voice pill, making the files again. |
 | [music.md](music.md) | The background music: Phex's four picks (Chill, boss, Rift Breach, the fight), when each plays, the Music switch, how a loop goes round with no gap, making a new one, its licence. |
 | [story-scene.md](story-scene.md) | Story mode: draft of the scene generator (wide screen, two framed people bottom left and right, their talk in a chat log between them, ships flying behind, fighting one of the game's monsters, or two team fleets turning on a core boss, the vault, also as a timed story with a retreat). |
 | [promo.md](promo.md) | The promo played live (`games/promo.html`): a trailer made of the real pages, the shot list, the player, the page clock that holds a shot until its cut. |
 | [ships.md](ships.md) | Ships: textured models from pictures with glowing dot highlights on top; how a ship is made from a view sheet with Tripo, or from one picture with Sogni. |
-| [model-kit.md](model-kit.md) | From a picture to a ship, building or gear piece in the repo: the tools (`tools/model-kit`), the steps, what was tried. |
+| [model-kit.md](model-kit.md) | From a picture to a ship, building or gear piece in the repo: the tools (`tools/model-kit`), the steps, what was tried; a character model of your own from a picture or words (`character.mjs`). |
+| [beasts.md](beasts.md) | Monsters and space whales: nine moving 3D models, their page and how they swim and fight on the map. |
 | [builds.md](builds.md) | Buildings: station, turret, warp portal, drill and a wrecked ship as textured models with glowing dots, and their page. |
 | [ui-patterns.md](ui-patterns.md) | How the controls are built (tokens, markup, CSS, `create...()` modules, tests) and the shapes to pick from (disc, arc, ring round a spot, pill, panel, tab, key, viewer page); how to add a HUD part. Read before adding a control. |
 | [rings.md](rings.md) | The ring menus: floater ring, singer ring, center rings (tap / hold the middle), dice rings. |
@@ -40,6 +41,7 @@ request keeps these true and extends them: what to update is listed in
 | [lms/testers.md](lms/testers.md) | Last Man Standing: testers: the code (1234) that gives the badge, where the badge shows, the Tester tab (bug reports to the server, game speed, a full bank, the preview). |
 | [lms/opening.md](lms/opening.md) | Last Man Standing: the chill opening scene: the first time someone picks Chill, about 46 s in their own galaxy and home system (galaxy, home, gather, build, pirates warping in, further in, your turn) with the cast talking in a chat (their textured models' heads and the new ships in live 3D), Skip, Replay in the guide. Built offline; online not tried on the real server. |
 | [lms/hud.md](lms/hud.md) | Last Man Standing: the HUD as one part (`hud.css`, `hud.js`), the layout check over every size and state, the pictures script. |
+| [lms/model-ships.md](lms/model-ships.md) | Last Man Standing: the ships on the map in real 3D from light versions of their models (three fleets a team to choose from), slanted over the flat map, turning. Built: motherships, flagships, fleets, convoys, pirates and buildings. |
 | [lms/performance.md](lms/performance.md) | Running 400 motherships smoothly: what was measured, what was fixed, what comes next. |
 | [lms/online-server.md](lms/online-server.md) | The multiplayer server plan: architecture, protocol, hosting, milestones. |
 | [lms-render.md](lms-render.md) | Last Man Standing: live and newest, how to release, the Render server. |

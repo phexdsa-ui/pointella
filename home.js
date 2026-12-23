@@ -35,13 +35,18 @@ export const FEATURED = [
   },
   {
     section: 'resources', kind: 'page', title: 'Ships',
-    about: 'Five fleets and twenty flagships, in team colours. Turn them, or let two fight.',
+    about: 'Twelve fleets and fifty-five flagships, in team colours. Turn them, or let two fight.',
     file: 'games/ships.html', card: 'thumbs/fleets.jpg', tour: 'games/ships.html?tour=1',
   },
   {
     section: 'resources', kind: 'page', title: 'Buildings',
     about: 'A station, a turret, a warp portal, a drill and a wrecked ship, up close and in team colours.',
     file: 'games/builds.html', card: 'thumbs/builds.jpg', tour: 'games/builds.html?tour=1',
+  },
+  {
+    section: 'resources', kind: 'page', title: 'Monsters and whales',
+    about: 'The six monsters of Last Man Standing and three space whales, up close and moving.',
+    file: 'games/beasts.html', card: 'thumbs/beasts.jpg', tour: 'games/beasts.html?tour=1',
   },
   {
     section: 'resources', kind: 'page', title: 'Faces that talk',
@@ -169,8 +174,23 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-23', title: 'A new Ivan', pic: 'thumbs/cast.jpg', text: 'Ivan has a new model with free hands: he walks, fights and wears gear like the others, and his boots glow.', page: 'games/rigged.html?who=warrior' },
+  { date: '2026-12-23', title: '90 new moves', pic: 'thumbs/fight.jpg', text: 'The characters can dance, salute, sneak, sit, kick and fall. Tap Moves on their page.', page: 'games/rigged.html?who=punk-man&move=moonwalk' },
+  { date: '2026-12-23', title: 'A new Nova', pic: 'thumbs/talk.jpg', text: 'Nova has a new model with sharper gear and brown eyes. She talks, moves and wears her gear as before.', page: 'games/rigged.html?who=mechanic' },
+  { date: '2026-12-23', title: 'The Relic fleet', pic: 'thumbs/relic.jpg', text: 'A new faction of ancient bronze ships, their shells open round lenses of light in the team colour: a mothership, a cruiser, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=relic-mothership' },
+  { date: '2026-12-23', title: 'The Regal fleet', pic: 'thumbs/regal.jpg', text: 'A new faction of pearl-white hulls edged in polished gold: a mothership, a cruiser, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=regal-destroyer' },
+  { date: '2026-12-23', title: 'The Reef fleet', pic: 'thumbs/reef.jpg', text: 'The Alien ships in a second look, as sea creatures in dark metal: a jellyfish mothership, a spiral shell cruiser, a squid, a ray and five flagships.', page: 'games/ships.html?ship=reef-mothership' },
+  { date: '2026-12-23', title: 'The Aexes fleet', pic: 'thumbs/aexes.jpg', text: 'A new faction of red armour, black war paint and steel edges: a mothership, a cruiser like a double axe, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=aexes-cruiser' },
+  { date: '2026-12-23', title: 'The Orb fleet', pic: 'thumbs/orb.jpg', text: 'A new faction of grey spheres with a belt round the middle and long rods behind. The mothership is broken open, with a lit city inside.', page: 'games/ships.html?ship=orb-mothership' },
+  { date: '2026-12-23', text: 'Last Man Standing: win gear for your commander from monsters and treasures, and see who the others are, on the map and in your Wing.', page: 'games/lms.html?hangar=commander' },
+  { date: '2026-12-23', title: 'The Dusk fleet', pic: 'thumbs/dusk.jpg', text: 'A new faction of dark steel ships with sickle wings and violet light: a mothership, a cruiser, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=dusk-mothership' },
+  { date: '2026-12-23', title: 'The Thorn fleet', pic: 'thumbs/thorn.jpg', text: 'A new faction of black ships that look grown, with red light in their gaps: a mothership, a cruiser, a destroyer, a dart and five flagships.', page: 'games/ships.html?ship=thorn-mothership' },
+  { date: '2026-12-23', text: 'Last Man Standing: pick your commander in the Hangar, dress them, and put them in your frame.', page: 'games/lms.html?hangar=commander' },
+  { date: '2026-12-23', text: 'All ten characters can dress up now: 19 new pieces, from Kraken arms to a light blade, and one piece of their own for each.', page: 'games/rigged.html?who=femme-fatale&gear=lastword,kraken&scheme=royal&outfit=1' },
   { date: '2026-12-22', text: 'Face tool: put a character\'s eyes, lips and chin right by dragging, and set how strong each mood is. Nova and Bärchen are tuned with it.', page: 'games/face.html' },
   // ---- newest first: add new entries here ----
+  { date: '2026-12-23', title: 'Monsters and space whales', pic: 'thumbs/beasts-2.jpg', text: 'All six monsters of Last Man Standing are detailed 3D models that move now. New in Chill: space whales, a mother with her calf and sometimes an elder, swim round the sun.', page: 'games/beasts.html?beast=whale' },
+  { date: '2026-12-23', title: 'Every building in 3D', pic: 'thumbs/builds-2.jpg', text: 'Twelve more buildings as 3D models, from the solar array to the ancient bastion. On Last Man Standing\'s Chill map all of them stand in 3D now, in their team\'s light.', page: 'games/builds.html?build=gateway' },
   { date: '2026-12-22', title: 'The Gravity fleet', pic: 'thumbs/gravity.jpg', text: 'The dark green ships are a whole fleet now: a mothership, a dart and five flagships join the first three.', page: 'games/ships.html?ship=gravity-mothership' },
   { date: '2026-12-22', title: 'Alien and dice flagships', pic: 'thumbs/flagships-2.jpg', text: 'Ten more flagships, five alien and five made of dice. The first three ships are now a faction of their own, Gravity.', page: 'games/ships.html?ship=alien-shift' },
   { date: '2026-12-22', title: 'Five flagships', pic: 'thumbs/flagships.jpg', text: 'Shifter, Piercer, Bulwark, Jammer and Burster as 3D models, in a tab of their own on the ships page.', page: 'games/ships.html?ship=flag-shift' },

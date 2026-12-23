@@ -27,7 +27,7 @@ const STATES = [
   ['long', '&chill&seed=4', (L) => { const p = L.g.P(L.ME); Object.assign(p, { name: 'Phex aka Demonstrator of Dots', ore: 123456, ice: 98765, gas: 45678, energy: 9999, reserve: 1234 }); }],
   ['galaxy', '&galaxy', null],
 ];
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg' };
 const serve = (route, file) => (!existsSync(file) || statSync(file).isDirectory()
   ? route.fulfill({ status: 404, body: 'not found' })
   : route.fulfill({ status: 200, headers: { 'content-type': MIME[extname(file)] || 'application/octet-stream' }, body: readFileSync(file) }));

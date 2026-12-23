@@ -25,7 +25,7 @@
   #mapgl { pointer-events: none; }
 
   /* start and end */
-  .screen { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(5, 7, 15, .78); z-index: 5; }
+  .screen { position: fixed; inset: 0; box-sizing: border-box; padding: var(--in-t) var(--in-r) var(--in-b) var(--in-l); display: grid; place-items: center; background: rgba(5, 7, 15, .78); z-index: 5; }
   .screen[hidden] { display: none; }
   .screen .pt-panel { width: min(92vw, 420px); max-height: 88vh; overflow: auto; text-align: center; }
   /* the start menu: tabs (Setup first, How to play, Help); in landscape the setup sits in two columns */
@@ -33,7 +33,7 @@
      panel, the title and the tab row never move when you switch; a longer tab scrolls inside. Phex: "portait
      and landscape got to adjust", "can be technically full width": the screen less an 8px edge each way,
      upright and on its side (dvh: the part the browser's bars leave; a tablet upright stops at 600px, a wide screen at 1100px: choice) */
-  #start .pt-panel { width: min(100vw - 16px, 600px); height: calc(100vh - 16px); height: calc(100dvh - 16px); max-height: none; display: flex; flex-direction: column; overflow: hidden; padding-top: 12px; }
+  #start .pt-panel { width: min(100vw - 16px - var(--in-l) - var(--in-r), 600px); height: calc(100vh - 16px - var(--in-t) - var(--in-b)); height: calc(100dvh - 16px - var(--in-t) - var(--in-b)); max-height: none; display: flex; flex-direction: column; overflow: hidden; padding-top: 12px; }
   #start .head { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; }
   #devMark { height: 22px; padding: 0 10px; font: 400 12px/1 var(--font-display); color: var(--mood-amber); border-color: var(--mood-amber); }
   #devMark[hidden] { display: none; }
@@ -84,7 +84,7 @@
     #guideStage { height: min(240px, 52vh); }
   }
   @media (orientation: landscape) and (min-width: 600px) {
-    #start .pt-panel { width: min(100vw - 16px, 1100px); }
+    #start .pt-panel { width: min(100vw - 16px - var(--in-l) - var(--in-r), 1100px); }
     #start .head { flex-direction: row; justify-content: space-between; }
     #start .cols { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
     #start .cols .col:last-child { position: sticky; top: 0; }
@@ -100,6 +100,8 @@
   #setup .srow.on { border-color: var(--dot); background: rgba(64, 140, 255, .08); }
   #setup .tile { width: 64px; height: 46px; border-radius: 10px; background: var(--night-900); display: block; }
   #hero { box-sizing: border-box; width: 100%; height: 150px; border-radius: 18px; background: var(--night-900); display: block; border: 1px solid var(--dot); box-shadow: var(--glow-dot); }
+  #shipPicks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 10px; }
+  body[data-ships="0"] :is(#shipRow, #shipPicks, .hg-ships) { display: none !important; } /* no 3D ships on this phone: nothing to tell them apart */
   #pick .pt-panel { width: min(94vw, 440px); }
   #pickGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
   #pickGrid .pick { display: flex; flex-direction: column; gap: 2px; padding: 0 0 8px; border-radius: 18px; border: 1px solid var(--rim); background: var(--night-800);
@@ -112,7 +114,7 @@
     font: 600 11px/20px var(--font-text); color: var(--ink-muted); text-align: center; }
   #setup .pt-chip { height: 34px; justify-content: center; font-size: 13px; cursor: pointer; font-family: var(--font-text); color: var(--ink); }
   #setup .srow.on .no { border-color: var(--dot); color: var(--ink); box-shadow: var(--glow-dot); }
-  #teamRow { margin-top: 8px; text-align: left; font-size: 14px; }
+  #shipRow, #teamRow { margin-top: 8px; text-align: left; font-size: 14px; }
   /* Phex: "get rid of the slider and the 2 / see that the buttons fit in one row / same for the tabs above" */
   #netChill { width: 100%; margin-top: 8px; }
   #netChill[hidden] { display: none; }
@@ -212,6 +214,7 @@
   <div id="meRing" hidden>
     <button class="pt-disc me" id="mePhoto" title="Take a photo for your frame"></button>
     <button class="pt-disc me" id="mePick" title="A picture from the phone"></button>
+    <button class="pt-disc me" id="meCommander" title="Your commander: pick one, dress them"></button>
     <button class="pt-disc me" id="meNoPic" title="No picture" hidden></button>
     <button class="pt-disc me" id="meShare" title="Share the link"></button>
     <button class="pt-disc me" id="meTester" title="Testers: type the tester code"></button>
@@ -264,6 +267,8 @@
           <div id="teamPresets" role="radiogroup" aria-label="Players a team"></div>
           <p id="teamAbout"></p>
           <button class="pt-chip" id="riftNew" title="Draw another map">New map</button>
+          <div id="shipRow"><b>Your ships</b></div>
+          <div id="shipPicks" role="radiogroup" aria-label="Your ships"></div>
           <div id="setup"></div>
           <p class="small">Tap a type for the next one, a flagship to pick from all five: it is the fleet's weapon modifier.</p>
         </div>

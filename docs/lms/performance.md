@@ -101,10 +101,21 @@ that is dots, so the map's dots now go to the GPU (`games/lms/gl-dots.js`):
 - The stand-in keeps fillStyle, globalAlpha and the transform itself. Reading
   or setting fillStyle on a real 2D context parses a colour each time, and
   that cost more than the dots saved.
+- The 3D motherships ([model-ships.md](model-ships.md)) are drawn here too: all of a
+  frame's ships on one smooth-edged sheet first, then each laid in its place among the
+  dots. The list is cut there, so each one on screen adds a few draws. With sixteen
+  motherships in view (headless, CPU slowed 4x) a map frame takes 13 to 15 ms of CPU
+  instead of 65 to 74 with the dot spheres; a phone's graphics side is not measured. With their eighty
+  flagships out too (16 motherships, 80 fleets close together) it takes 18 ms at normal
+  zoom instead of 42, 56 instead of 176 at 0.85 and 203 instead of 238 close in, where
+  the fleets' own dot ships are most of it.
 - `?gl=0` draws everything on 2D as before. So does a phone without WebGL2,
   and the map goes back to 2D if the GPU context is lost.
-- Only the main map uses it. The galaxy, the 🏗 page and Watch still draw on
-  2D.
+- The main map, Watch (`watch-view.js`: a `.wv-gl` canvas under its map) and the
+  🏗 page's turning model (`built-view.js`: `.bv-artgl` under it; `drawStruct` sends
+  each dot with `glGlow`) use it (Phex: "do 2 & 3", 2026-12-23). The galaxy, the 🏗
+  page's small map and its rows' still pictures (drawn once) stay on 2D; `?gl=0`
+  puts all of them on 2D.
 
 Measured on Phex's PC with its Intel GPU on (`--use-angle=gl`, CPU slowed
 4x). A 25-a-team battle went from 258 to 295 frames in 6 s, and its p95

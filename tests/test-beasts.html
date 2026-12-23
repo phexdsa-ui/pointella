@@ -1,0 +1,127 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Monsters and whales test</title>
+<!--
+  The monsters and space whales (docs/beasts.md, the list in src/beasts/beasts.js):
+    - every monster of the game has a model; each loads with its texture and fine relief; its light version for the map
+    - the map's drawing: it bends as it moves, two moments differ, it turns to what it goes for, a raging one glows
+      red, in dots until its model is there
+    - the whales: the same place for the same system and time, in the map, slow, off the sun, no rule knows them
+    - the page (games/beasts.html) with simulated touches: keys, Move, Turn, drag, Highlights, a file that fails, Play all
+    - in the game: a monster and a whale in 3D on the map, dots with ?ships=0; the guide shows the models
+  How fast it is on a phone: for Phex to see.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; width: 412px; height: 780px; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { createChecks, tap, drag, until, wait, frameErrors } from './test-touch.js';
+import { BEASTS, beastFiles } from '../src/beasts/beasts.js';
+import { MONSTER_IDS, MONSTERS } from '../games/lms/rules.js';
+import { SHAPES } from '../games/lms/icons.js';
+import { beastModel, loadShipArt, shipArt, shipPicture } from '../games/lms/ship-art.js';
+import { drawMonster, MONSTER_COLOUR } from '../games/lms/monsters.js';
+import { drawWhales, whaleAt, whalesOf } from '../games/lms/whales.js';
+import { buildSystem } from '../games/lms/system.js';
+import { dotsMaterial, loadModel } from '../src/ships/load-ship.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+const frame = document.getElementById('stage'), ids = Object.keys(BEASTS);
+const s = () => frame.contentWindow.__beasts, d = () => frame.contentDocument, el = (id) => d().getElementById(id);
+const keyOf = (id) => d().querySelector(`#beasts [data-beast="${id}"]`);
+try {
+  section('the list and the models');
+  check('every monster of the game is in it, under its name in the game', MONSTER_IDS.every((k) => BEASTS[k]?.monster === k && BEASTS[k].title === MONSTERS[k].name), ids.join());
+  check('and three whales', ids.filter((k) => !BEASTS[k].monster).join() === 'whale-calf,whale,whale-elder');
+  for (const id of ids) {
+    const m = await loadModel(BEASTS[id], beastFiles(id), dotsMaterial()); let relief = 0, faces = 0;
+    m.model.traverse((o) => { if (o.isMesh) { faces += o.geometry.index.count / 3; if (o.material.normalMap && o.material.roughnessMap) relief++; } });
+    check(`${BEASTS[id].title}: textured, with its fine relief and shine, finely modelled, an icon`, m.textured && relief > 0 && faces > 200000 && BEASTS[id].icon in SHAPES, `${Math.round(faces)} faces`);
+    m.model.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); } });
+  }
+  check('the map\'s light versions load, each with its relief', await loadShipArt() && await shipArt.all.then(() => ids.every((k) => beastModel(k) >= 0 && shipArt.ships[beastModel(k)].relief?.naturalWidth === 1024)), ids.filter((k) => beastModel(k) < 0).join());
+  check('light enough for a phone: at most 40,000 triangles (a mothership has as many) close up, 1,600 far out', ids.every((k) => { const l = shipArt.ships[beastModel(k)].lods; return l[0].n <= 120000 && l[2].n <= 4800; }), ids.map((k) => shipArt.ships[beastModel(k)].lods.map((l) => l.n / 3).join('/')).join(' '));
+
+  section('how the map draws them');
+  const S = 200, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d', { willReadFrequently: true });
+  const shot = (fn) => { g.clearRect(0, 0, S, S); fn(); return g.getImageData(0, 0, S, S).data; };
+  const seen = (id, phase, heading = 0.6) => shot(() => g.drawImage(shipPicture({ k: beastModel(id), heading, rgb: [120, 180, 255], phase }, 200), 0, 0, S, S));
+  const apart = (a, b) => { let n = 0; for (let i = 3; i < a.length; i += 4) if ((a[i] > 128) !== (b[i] > 128)) n++; return n; };
+  const full = (a) => { let n = 0; for (let i = 3; i < a.length; i += 4) if (a[i] > 128) n++; return n; };
+  { const still = ids.map((k) => apart(seen(k, 1), seen(k, 1))), move = ids.map((k) => apart(seen(k, 1), seen(k, 1 + Math.PI))), size = ids.map((k) => full(seen(k, 1)));
+    check('each moves: its outline changes with the moment, and only with it', still.every((n) => n === 0) && move.every((n) => n > 60), ids.map((k, i) => `${k} ${move[i]} of ${size[i]}`).join(', '));
+    check('none comes apart: about as large at every moment', ids.every((k, i) => { const b = full(seen(k, 1 + Math.PI)); return b > size[i] * 0.7 && b < size[i] * 1.4; })); }
+  { let pics = 0; const was = g.drawImage.bind(g); g.drawImage = (...a) => { pics++; return was(...a); };
+    for (const k of MONSTER_IDS) drawMonster(g, k, 100, 100, 40, 1, 180, 100); check('drawMonster draws each from its model', pics === 6, String(pics));
+    const right = shot(() => drawMonster(g, 'spider', 100, 100, 34, 1, 190, 100)), down = shot(() => drawMonster(g, 'spider', 100, 100, 34, 1, 100, 190)); check('it turns to what it goes for', apart(right, down) > 300, String(apart(right, down)));
+    const red = (a) => { let r = 0, b = 0; for (let i = 0; i < a.length; i += 4) { r += a[i] * a[i + 3]; b += a[i + 2] * a[i + 3]; } return r / b; };
+    const calm = red(shot(() => drawMonster(g, 'kraken', 100, 100, 34, 1, 190, 100))), rage = red(shot(() => drawMonster(g, 'kraken', 100, 100, 34, 1, 190, 100, { rage: true }))); check('a raging one glows red', rage > calm * 1.1, `${calm.toFixed(2)} → ${rage.toFixed(2)}`);
+    const n = beastModel('maw'), had = shipArt.ships[n]; shipArt.ships[n] = undefined; pics = 0; const dots = shot(() => drawMonster(g, 'maw', 100, 100, 40, 1)); shipArt.ships[n] = had; g.drawImage = was;
+    check('one whose model is not there stays dots', pics === 0 && full(dots) > 500); }
+
+  section('the whales');
+  { let k = 7; const rand = () => (k = (k * 16807) % 2147483647) / 2147483647, sys = buildSystem(7590, rand), pod = whalesOf(sys);
+    check('a grown whale and her calf in a system', pod.some((w) => w.id === 'whale') && pod.some((w) => w.id === 'whale-calf'), pod.map((w) => w.id).join());
+    const many = Array.from({ length: 60 }, () => whalesOf(buildSystem(7590, rand)).length); check('an elder in about every third', many.filter((n) => n === 3).length > 8 && many.filter((n) => n === 3).length < 36, String(many.filter((n) => n === 3).length));
+    check('the same system: the same pod in the same place, on every phone', JSON.stringify(whalesOf(sys)) === JSON.stringify(pod) && JSON.stringify(pod.map((w) => whaleAt(sys, w, 500))) === JSON.stringify(whalesOf(sys).map((w) => whaleAt(sys, w, 500))));
+    const way = pod.flatMap((w) => Array.from({ length: 200 }, (_, i) => { const a = whaleAt(sys, w, i * 40), b = whaleAt(sys, w, i * 40 + 1); return { r: Math.hypot(a.x, a.y) + w.half, sun: Math.hypot(a.x, a.y) - w.half, v: Math.hypot(b.x - a.x, b.y - a.y), off: Math.abs(Math.sin(Math.atan2(b.y - a.y, b.x - a.x) - a.dir)) }; }));
+    check('they stay on the map and off the sun\'s corona', way.every((p) => p.r < sys.R && p.sun > sys.sun.corona), `${Math.round(Math.max(...way.map((p) => p.r)))} of ${sys.R}, ${Math.round(Math.min(...way.map((p) => p.sun)))} from the sun`);
+    check('slow, and heading where they swim', way.every((p) => p.v > 10 && p.v < 70 && p.off < 0.05), `${Math.min(...way.map((p) => p.v)).toFixed(0)}..${Math.max(...way.map((p) => p.v)).toFixed(0)} a second`);
+    const [w, c] = ['whale', 'whale-calf'].map((x) => pod.find((q) => q.id === x)), gap = Array.from({ length: 50 }, (_, i) => { const a = whaleAt(sys, w, i * 20), b = whaleAt(sys, c, i * 20); return Math.hypot(a.x - b.x, a.y - b.y); });
+    check('the calf starts beside its mother', gap[0] < 700 && gap[0] > 200, `${Math.round(gap[0])}`);
+    const far = Array.from({ length: 400 }, (_, i) => { const a = whaleAt(sys, w, i * 300), b = whaleAt(sys, c, i * 300); return Math.hypot(a.x - b.x, a.y - b.y); }); check('… and stays there however long the world runs', Math.max(...far) < 900, String(Math.round(Math.max(...far))));
+    let pics = 0; const was = g.drawImage.bind(g); g.drawImage = (...a) => { pics++; return was(...a); }; const at = whaleAt(sys, w, 100), v = (z) => ({ S: (x, y) => [100 + (x - at.x) * z, 100 + (y - at.y) * z], z, t: 1, W: S, H: S });
+    drawWhales(g, { sys, T: 100 }, v(0.3)); const near = pics; pics = 0; drawWhales(g, { sys, T: 100 }, v(0.005)); const tiny = pics; drawWhales(g, { T: 100 }, v(0.3)); g.drawImage = was;
+    check('drawn when in sight, not as specks far out, and only where there is a star system', near >= 1 && tiny === 0 && pics === 0, `${near} ${tiny}`); }
+
+  section('the page');
+  frame.src = `../games/beasts.html?beast=${ids[0]}`;
+  check(`the ${BEASTS[ids[0]].title} loads first`, await until(() => s()?.beast === ids[0], 90000), s()?.error);
+  check('a key for every one', [...d().querySelectorAll('#beasts button')].map((b) => b.dataset.beast).join('|') === ids.join('|'));
+  for (const id of ids) {
+    if (s().beast !== id) await tap(keyOf(id));
+    const there = await until(() => s().beast === id, 90000), k = keyOf(id).getBoundingClientRect(), f = s().frames;
+    check(`tap ${BEASTS[id].title}: it loads with its relief, its key is lit and in view, it is drawn`, there && s().textured && s().fine && s().lines > 300 && keyOf(id).classList.contains('on') && d().querySelectorAll('#beasts .on').length === 1 && k.left >= 0 && k.right <= frame.clientWidth + 1 && await until(() => s().frames > f + 3, 20000) && el('load').hidden, s().error ?? '');
+  }
+  section('the keys');
+  let p0 = s().phase, y = s().yaw, f1 = s().frames; await until(() => s().frames > f1 + 5, 20000);
+  check('it moves and turns by itself', s().phase > p0 && s().yaw > y);
+  await tap(el('move')); p0 = s().phase; await wait(400); check('tap Move: it holds still', s().phase === p0 && !el('move').classList.contains('on'));
+  await tap(el('move')); check('… again: it moves', await until(() => s().phase > p0, 5000));
+  await tap(el('spin')); y = s().yaw; await wait(400); check('tap Turn: it stops turning', Math.abs(s().yaw - y) < 1e-6);
+  await drag(el('gl'), { x: 100, y: 320 }, { x: 260, y: 320 }); check('a drag turns it', Math.abs(s().yaw - y) > 0.5);
+  await tap(el('lights')); check('tap Highlights: dots along its edges', s().highlights && el('lights').classList.contains('on'));
+  await tap(el('lights')); check('… again: gone', !s().highlights);
+  keyOf(ids[0]).click(); keyOf(ids[1]).click(); check('two quick taps: the last one shows', await until(() => s().beast === ids[1], 90000));
+  frame.src = `../games/beasts.html?beast=${ids[0]}&tourSecs=1`; await wait(100); await until(() => s()?.beast === ids[0], 90000);
+  { const w = frame.contentWindow, real = w.fetch; w.fetch = () => Promise.reject(new w.TypeError('offline')); await tap(keyOf(ids[2]));
+    check('a file that fails: it says so', await until(() => s().error, 20000) && el('msg').textContent.includes(BEASTS[ids[2]].title), el('msg').textContent);
+    w.fetch = real; await tap(keyOf(ids[2])); check('… and a tap on its name tries again', await until(() => s().beast === ids[2], 90000), s().error); }
+  await tap(el('tour')); check('Play all: its name and what it does', s().tour && !el('name').hidden && el('name').textContent === BEASTS[ids[2]].title + BEASTS[ids[2]].about);
+  check('… and the next one comes by itself', await until(() => s().beast === ids[3], 90000));
+  { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+
+  section('in the game');
+  const open = async (q) => { frame.src = `../games/lms.html?test&mode=chill${q}`; await until(() => frame.contentWindow?.location.search === `?test&mode=chill${q}` && frame.contentWindow.__lms?.view && frame.contentWindow.__lms.g?.sys, 30000); const w = frame.contentWindow; w.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test')); return { L: w.__lms, gm: () => w.document.getElementById('mapgl').__glDots, d: w.document }; };
+  // until() takes a promise for a yes: this one waits for its answer
+  const untilSeen = async (fn, ms) => { const end = performance.now() + ms; do { if (await fn()) return true; } while (performance.now() < end); return false; };
+  let o = await open(''); await until(() => o.gm().pics > 0, 20000);
+  const look = async (x, y, z) => { const c = o.L.view.cam; for (let i = 0; i < 6; i++) { [c.x, c.y] = typeof x === 'function' ? x() : [x, y]; c.z = z; await wait(80); } return o.gm().pics; };
+  { const { g: G } = o.L, m = G.monsters.find((q) => q.alive), at0 = () => [m.x, m.y]; let there = 0, none = 0;
+    // its model loads after the motherships: look with and without the monster until it makes the difference
+    const seen = await untilSeen(async () => { there = await look(at0, 0, 0.6); const back = m.back; m.alive = false; m.back = G.T + 999; await look(at0, 0, 0.6); await wait(1600); /* its death shows it a last time */ none = await look(at0, 0, 0.6); m.alive = true; m.back = back; return there === none + 1; }, 30000);
+    check('a monster on the map is its model, on the GPU', seen, `${there}, without it ${none}`);
+    const w = whalesOf(G.sys).find((q) => q.id === 'whale'), at = () => { const p = whaleAt(G.sys, w, G.T); return [p.x, p.y]; };
+    check('a whale swims there too', await untilSeen(async () => await look(at, 0, 0.5) >= 1, 20000), String(o.gm().pics));
+    check('… and is no part of the game\'s state', !JSON.stringify(G.save()).includes('whale')); }
+  o = await open('&ships=0'); await wait(500); { const m = o.L.g.monsters.find((q) => q.alive); check('?ships=0: monsters in dots, no whales', await look(() => [m.x, m.y], 0, 0.6) === 0 && o.gm().count > 300, String(o.gm().pics)); }
+} catch (e) { check('the checks ran to the end', false, e.stack || e.message); }
+t.done();
+</script>

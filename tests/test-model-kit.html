@@ -12,7 +12,31 @@
 <pre id="out">running…</pre>
 <script type="module">
 import { createChecks } from './test-touch.js';
-import { cross, dot, endsOf, frameOf, nozzleFloor, place, unit } from '../tools/model-kit/geometry.mjs';
+import { appId, askModel, askPictures, checkModel, explain, filtered, findModel, gather, HELP, isPicture, MODELS, PIPELINES, readArgs, readChoice, sharpHead, viewPage, askView, VIEWS } from '../tools/model-kit/character.mjs';
+import { pewter, placeMap } from '../tools/model-kit/skin.mjs';
+import { calmEyes, cropHead, eyesIn, FITS, headIn, join, madeFrom, readGlb, readPng, writeGlb, writePng } from '../tools/model-kit/join.mjs';
+import { cross, dot, double, endsOf, frameOf, nozzleFloor, place, press, unit, crimson, ember, violet } from '../tools/model-kit/geometry.mjs';
+
+// Node's zlib as far as the kit needs it, with nothing packed (blocks of up to 65535 bytes as they are)
+const zlib = {
+  deflateSync(a) { const o = new Uint8Array(6 + a.length + 5 * Math.ceil(a.length / 65535)); o.set([120, 1]); let at = 2; for (let i = 0; i < a.length; i += 65535) { const p = a.subarray(i, i + 65535), n = p.length; o.set([i + n >= a.length ? 1 : 0, n & 255, n >> 8, ~n & 255, (~n >> 8) & 255], at); o.set(p, at + 5); at += 5 + n; } return o; },
+  inflateSync(a) { const o = new Uint8Array(a.length); let n = 0; for (let i = 2, last = 0; !last;) { last = a[i]; const k = a[i + 1] | (a[i + 2] << 8); o.set(a.subarray(i + 5, i + 5 + k), n); n += k; i += 5 + k; } return o.slice(0, n); },
+  crc32(a) { let c = -1; for (const x of a) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0); } return ~c >>> 0; } };
+// a figure of round slices, 2 high: feet at -1, shoulders from .62 down, neck, head. Its colours lie on it from the front: `look`
+const wide = (y) => (y > 0.7 ? 0.13 * Math.sqrt(Math.max(0, 1 - ((y - 0.84) / 0.16) ** 2)) + 0.001 : y > 0.62 ? 0.07 : 0.3 - Math.max(0, y - 0.5) * 0.8);
+const eye = (x, y) => Math.hypot(Math.abs(x) - 0.045, (y - 0.87) * 1.6) < 0.018, mouth = (x, y) => Math.abs(x) < 0.035 && Math.abs(y - 0.765) < 0.008, brow = (x, y) => Math.abs(Math.abs(x) - 0.045) < 0.025 && Math.abs(y - 0.905) < 0.006;
+const look = (x, y) => (y < 0.66 ? [160, 30, 30] : eye(x, y) || brow(x, y) ? [90, 60, 50] : mouth(x, y) ? [150, 60, 60] : [200, 140, 120]);
+const paper = (w, h, f) => { const a = new Uint8Array(w * h * 3); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) a.set(f((x + 0.5) / w, (y + 0.5) / h), (y * w + x) * 3); return writePng(w, h, a, zlib); };
+function figure(paint = look) {
+  const P = [], N = [], U = [], I = [], round = 72, fine = 400; for (let k = 0; k <= fine; k++) for (let a = 0; a < round; a++) { const y = 1 - 2 * k / fine, w = wide(y), u = a / round * Math.PI * 2, x = Math.cos(u) * w; P.push(x, y, Math.sin(u) * w * 0.8); N.push(Math.cos(u), 0, Math.sin(u)); U.push(x + 0.5, (1 - y) / 2); if (k) { const b = (a + 1) % round, p = (k - 1) * round, q = k * round; I.push(p + a, q + a, p + b, p + b, q + a, q + b); } }
+  const bin = paper(256, 512, (u, v) => paint(u - 0.5, 1 - 2 * v)); return writeGlb([[{ bin, g: { materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }], textures: [{ source: 0 }], images: [{ mimeType: 'image/png', bufferView: 0 }], bufferViews: [{ byteLength: bin.length }] } }, { at: { POSITION: Float32Array.from(P), NORMAL: Float32Array.from(N), TEXCOORD_0: Float32Array.from(U) }, index: Uint32Array.from(I) }]]);
+}
+
+// the picture that figure was made from, as a camera 1.7 figures in front of it sees it: near things larger, so the face stands higher than from straight ahead
+function portrait(w = 400, h = 600, size = 240) {
+  const a = new Uint8Array(w * h * 3).fill(225); for (let y = -1; y < 1; y += 0.0015) for (let g = 0; g <= 240; g++) { const u = g / 240 * Math.PI, r = wide(y), x = Math.cos(u) * r, f = 3.4 / (3.4 - Math.sin(u) * r * 0.8), X = Math.round(w / 2 + x * f * size), Y = Math.round(h / 2 - y * f * size), c = look(x, y); for (const e of [0, 1]) if (X + e < w && X > 0 && Y > 0 && Y < h) a.set(c, (Y * w + X + e) * 3); }
+  return writePng(w, h, a, zlib);
+}
 
 const t = createChecks(document.getElementById('out')), { check, section } = t;
 let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -47,6 +71,120 @@ try {
     const F = frameOf(P, faces, 'front'); check('up is up, the camera\'s pitch undone (20 degrees)', straight(F, [0, 1, 0]) > 0.998 && Math.abs(F.pitch - 20) < 1.5, `${straight(F, [0, 1, 0]).toFixed(4)} pitch ${F.pitch}`);
     check('its barrels point to the front', straight(F, [0, 0, 1]) > 0.998, straight(F, [0, 0, 1]).toFixed(4));
     const R = frameOf(P, faces, 'round'); check('round: only the pitch is undone', straight(R, [0, 1, 0]) > 0.998); }
+  section('a character of your own (character.mjs)');
+  { const a = readArgs(['me.JPG', '--change', 'blue jacket', '--head', '--slow']); check('a picture with its options is read', a.input === 'me.JPG' && isPicture(a.input) && a.change === 'blue jacket' && a.head && a.slow && !a.asIs && !a.error, JSON.stringify(a));
+    { const src = await Promise.all(['character', 'sogni'].map(async (f) => (await fetch(`../tools/model-kit/${f}.mjs`)).text()));   // Sogni refuses an address with too many names a day
+      check('both programs sign in at Sogni with the same name every run', appId('character') === 'pointella-character' && src.every((t) => /appId: appId\('[a-z-]+'\)/.test(t) && !/appId: `/.test(t))); }
+    const b = readArgs(['an', 'old', 'captain']); check('words without quotes are one description', b.input === 'an old captain' && !isPicture(b.input));
+    { const names = [...new Set(HELP.match(/--[a-z-]+/g))], known = names.filter((n) => !/don't know/.test(readArgs([n, 'x']).error)); check('--help is read, and names only options there are', readArgs(['--help']).help && readArgs(['-h']).help && names.length === 12 && known.length === 12, names.join(' ')); }
+    check('an unknown option and a missing value are said', /--hed/.test(readArgs(['--hed']).error) && /--change/.test(readArgs(['--change', '--head']).error));
+    const pic = new Uint8Array(3), q = askPictures({ picture: pic, change: 'blue jacket.' }); check('a picture is the reference, in the A-pose, tall, one picture a job', q.contextImages[0] === pic && /A-pose/.test(q.positivePrompt) && q.height > q.width && q.numberOfMedia === 1);
+    { const krea = askPictures({ words: 'a captain', model: 'krea' }).positivePrompt, usual = askPictures({ words: 'a captain' }).positivePrompt; check('each model gets the arms in the words it follows: krea hanging down, the others at 45 degrees', /hang down/.test(krea) && !/45 degrees/.test(krea) && /45 degrees/.test(usual) && !/hang down/.test(usual)); }
+    check('the change is asked for once, with one full stop', q.positivePrompt.endsWith('Change only this: blue jacket.'), q.positivePrompt.slice(-50));
+    check('--fast is read, and not together with --slow', readArgs(['a.png', '--fast']).fast && !readArgs(['a.png']).fast && !!readArgs(['a.png', '--fast', '--slow']).error);
+    check('the slow network has its own picture model', askPictures({ picture: pic, net: 'relaxed' }).modelId !== q.modelId);
+    { const v = readArgs(['me.jpg', '--views']), views = { left: new Uint8Array(1), back: new Uint8Array(2), right: new Uint8Array(3) }, m4 = askModel(pic, 'high', views), m1 = askModel(pic, 'high'), sides = Object.keys(VIEWS).map((side) => askView({ picture: pic, side }));
+      check('--views is read, not with --head or db-krea', v.views && !v.error && !!readArgs(['--views', '--head']).error && !!readArgs(['--views', '--model', 'db-krea']).error);
+      { const c = readArgs(['--continue', 'my folder', '--slow']); check('--continue takes a folder and goes only with --slow or --fast', c.continue === 'my folder' && c.slow && !c.error && !!readArgs(['--continue', 'x', '--views']).error && !!readArgs(['--continue', 'x', 'me.jpg']).error && !!readArgs(['--continue']).error); }
+      check('a model from four sides gives each to its own place, at the same quality', /multiview/.test(m4.modelId) && m4.startingImage === pic && m4.leftViewImage === views.left && m4.backViewImage === views.back && m4.rightViewImage === views.right && m4.meshTargetFaces === m1.meshTargetFaces && !('leftViewImage' in m1) && !/multiview/.test(m1.modelId));
+      check('left and right are the person\'s own: the left profile looks to the left edge', /left side of the body.*nose points to the left edge/.test(sides[0].positivePrompt) && /behind/.test(sides[1].positivePrompt) && /right side of the body.*nose points to the right edge/.test(sides[2].positivePrompt) && sides.every((q) => q.contextImages[0] === pic && q.height > q.width));
+      check('a run with four sides keeps the content filter on, in every pipeline', filtered({}, 'default', 'qwen', true).disableNSFWFilter === false && !('disableNSFWFilter' in filtered({}, 'default', 'qwen'))); }
+    const w = askPictures({ words: 'an old captain' }); check('words need no picture', !w.contextImages && w.positivePrompt.startsWith('an old captain, one single person'));
+    const h = askPictures({ picture: pic, head: true }); check('a head is a square close-up without the body\'s pose', h.width === h.height && !/A-pose/.test(h.positivePrompt));
+    { const d = askModel(pic), h = askModel(pic, 'high'); check('pipeline default: the settings of our ships', d.meshTargetFaces === 300000 && d.textureSize === 2048 && d.normalMapSize === 1024 && readArgs(['a.png']).pipeline === 'default');
+      check('pipeline high: the most Sogni makes', h.meshTargetFaces === 700000 && h.textureSize === 4096 && h.normalMapSize === 2048 && h.ambientOcclusionSize === 1024 && readArgs(['a.png', '--pipeline', 'high']).pipeline === 'high');
+      check('every pipeline sets the same things, names picture models there are, and is in --help', Object.entries(PIPELINES).every(([k, x]) => Object.keys(x.model).join() === Object.keys(PIPELINES.default.model).join() && findModel(MODELS.picture, x.picture.picture) && findModel(MODELS.words, x.picture.words) && HELP.includes(`${k} `) && HELP.includes(x.about))); }
+    { const b = askPictures({ picture: pic, bust: true }); check('the head for a body: a square close-up with the collar, to be joined at', b.width === b.height && /whole collar/.test(b.positivePrompt) && !/A-pose/.test(b.positivePrompt)); check('only pipeline high makes a sharp head, and not on a db-krea body', sharpHead('high', 'krea') && !sharpHead('default', 'krea') && !sharpHead('high', 'db-krea')); check('a run with a sharp head keeps the content filter on', filtered(b, 'high', 'qwen').disableNSFWFilter === false && filtered(askModel(pic, 'high'), 'high', 'zimage').disableNSFWFilter === false && filtered(b, 'default', 'qwen') === b); }
+    { // a light ground, a figure 100 wide with its head at 30..70
+      const w = 120, h = 200, rgb = new Uint8Array(w * h * 3).fill(200), box = (x0, y0, x1, y1, c) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) rgb.set(c, (y * w + x) * 3); }; box(50, 20, 74, 50, [180, 90, 60]); box(56, 50, 68, 56, [180, 90, 60]); box(32, 56, 92, 190, [160, 20, 20]);
+      const c = headIn({ w, h, k: 3, data: rgb }), back = readPng(writePng(w, h, rgb, zlib), zlib); check('a .png is read as it was written', back.w === w && back.h === h && back.data.every((x, i) => x === rgb[i]));
+      check('the head is found in the picture, with the shoulders\' start', c.x < 50 && c.x + c.side > 74 && c.y < 20 && c.y + c.side > 56 && c.side < 90, JSON.stringify(c));
+      const big = readPng(cropHead(writePng(w, h, rgb, zlib), zlib, 64), zlib); check('and cut out as a square of its own', big.w === 64 && big.data[(32 * 64 + 32) * 3] === 180 && big.data[0] === 200);
+      let no = ''; try { headIn({ w, h, k: 3, data: new Uint8Array(w * h * 3).fill(9) }); } catch (e) { no = e.message; } check('an empty picture has no head', /no figure/.test(no)); }
+    { // the same face in a photo: other framing, greener skin, sharp eyes
+      const shot = (f) => paper(256, 256, (u, v) => { const x = (u - 0.52) * 0.62, y = 1.05 - v * 0.62; return Math.abs(x) > wide(y) * (y > 0.62 ? 1 : 9) || y > 1 ? [225, 225, 225] : f(x, y); }), photo = shot((x, y) => { const c = look(x, y); return y < 0.66 ? c : Math.hypot(x, y - 0.82) < 0.012 ? [225, 225, 225] : y < 0.7 ? [84, 108, 72] : [c[0] - 60, c[1] + 40, c[2]]; });
+      const was = figure(), body = readGlb(was), r = join(was, photo, portrait(), zlib, 256), opened = (glb) => { const n = new DataView(glb.buffer).getUint32(12, true); return [JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + n))), glb.subarray(28 + n)]; }, [g] = opened(r.glb);
+      const parts = (glb) => { const [g, bin] = opened(glb); return [0, 1].map((i) => { const q = g.meshes[i].primitives[0], get = (k, T) => { const a = g.accessors[k], v = g.bufferViews[a.bufferView]; return new T(bin.slice(v.byteOffset, v.byteOffset + v.byteLength).buffer); }, t = g.textures[g.materials[q.material].pbrMetallicRoughness.baseColorTexture.index], v = g.bufferViews[g.images[t.source].bufferView]; return { P: get(q.attributes.POSITION, Float32Array), U: get(q.attributes.TEXCOORD_0, Float32Array), n: g.accessors[q.indices].count, pic: readPng(bin.subarray(v.byteOffset, v.byteOffset + v.byteLength), zlib) }; }); }, [rest, face] = parts(r.glb);
+      const colour = (m, x, y) => { let b = 0, d = 9; for (let i = 0; i < m.P.length; i += 3) { const e = Math.hypot(m.P[i] - x, m.P[i + 1] - y, m.P[i + 2] < 0 ? 9 : 0); if (e < d) { d = e; b = i / 3; } } const o = (Math.floor(m.U[b * 2 + 1] * m.pic.h) * m.pic.w + Math.floor(m.U[b * 2] * m.pic.w)) * m.pic.k; return [...m.pic.data.slice(o, o + 3)]; };
+      check('the photo is found on the face', r.off < FITS, r.off.toFixed(2)); check('nothing is cut off: every triangle is still there, once', rest.n + face.n === body.index.length && r.painted > 500, `${rest.n} + ${face.n} = ${body.index.length}`);
+      const brow = colour(face, 0, 0.95), pupil = colour(face, 0.045, 0.87), shine = colour(face, 0, 0.82), lids = [0.845, 0.892].map((y) => colour(face, 0.045, y)), cheek = colour(face, 0.045, 0.82); check('the front of the head wears the photo', brow[1] > 165 && brow[0] < 160 && cheek[1] > 165, `${brow} ${cheek}`); check('its eyes lie on the model\'s eyes, not above or below', pupil[1] < 130 && lids.every((c) => c[1] > 150), `${pupil} | ${lids.join(' | ')}`); check('a shine as light as the ground is still face', shine[0] > 200, `${shine}`); check('of two pictures the one the body was made from is taken', madeFrom(was, [paper(400, 600, (u, v) => (Math.hypot(u - 0.5, v - 0.5) < 0.4 ? [90, 60, 50] : [225, 225, 225])), portrait()], zlib)?.length === portrait().length);
+      const foot = colour(rest, 0, -0.9), back = colour(rest, 0, 0.9), neck = colour(face, 0, 0.673); check('the back of the head takes the photo\'s colours too', back[1] > 165 && back[0] < 160, `${back}`); check('the shadow under the chin lies on the bare neck, no pale band', neck[0] < 110, `${neck}`); check('the clothes and the back keep their colours', foot[0] > 150 && foot[1] < 40 && [...face.P].every((z, i) => i % 3 !== 2 || z > -0.1), `${foot}`);
+      { const f = join(figure((x, y) => (Math.abs(x) < 0.02 && y > 0.636 && y < 0.656 ? [225, 235, 255] : look(x, y))), photo, portrait(), zlib, 256), c = colour(parts(f.glb)[1], 0, 0.646); check('a pale flaw below the chin is covered', c[1] < 60, `${c}`); }
+      check('and it is one whole file with both materials', new DataView(r.glb.buffer).getUint32(8, true) === r.glb.length && g.materials.map((m) => m.name).join() === 'body,face');
+      let no = ''; try { readGlb(r.glb); } catch (e) { no = e.message; } check('a file that is two meshes already is refused', /one plain mesh/.test(no));
+      const other = join(figure(), shot((x, y) => (Math.sin(x * 190) * Math.sin(y * 170) > 0 ? [60, 60, 60] : [230, 230, 60])), portrait(), zlib, 256); check('a picture of something else is not laid on', other.off > FITS, other.off.toFixed(2)); }
+    { // a drawn face: eyes, brows, nose and mouth; a visor over it; no face at all
+      const oval = (x, y, u, v, p, q) => ((x - u) / p) ** 2 + ((y - v) / q) ** 2 < 1, draw = (hide) => (x, y, c) => { const X = Math.abs(x - 0.5); let k = [225, 225, 225]; if (oval(x, y, 0.5, 0.4, 0.19, 0.33)) { k = [214, 160, 135]; if (oval(X, y, 0.08, 0.377, 0.034, 0.016)) k = [95, 65, 55]; if (oval(X, y, 0.08, 0.38, 0.022, 0.008)) k = [240, 235, 230]; if (oval(X, y, 0.08, 0.38, 0.011, 0.012)) k = [50, 40, 35]; if (oval(X, y, 0.083, 0.325, 0.035, 0.008)) k = [90, 60, 45]; if (oval(x, y, 0.5, 0.495, 0.025, 0.007)) k = [130, 85, 70]; if (oval(x, y, 0.5, 0.55, 0.045, 0.009)) k = [150, 60, 60]; if (hide && y > 0.3 && y < 0.375) k = [20, 20, 24]; } c[0] = k[0]; c[1] = k[1]; c[2] = k[2]; };
+      const e = eyesIn(draw(false), 0.667); check('the eyes are found in a face', e && Math.abs(e.x - 0.5) < 0.01 && Math.abs(e.y - 0.38) < 0.015 && Math.abs(e.apart - 0.16) < 0.02, JSON.stringify(e)); check('but not under a visor, and not where there is no face', eyesIn(draw(true), 0.667) === null && eyesIn((x, y, c) => { c.fill(200); }, 0.667) === null); }
+    { // a wall with a nose and, over each eye, a lid: a ledge that hangs over a fold
+      const n = 200, S = 200, eyes = { x: 0.5, y: 0.5, apart: 0.3 }, P = [], N = [], I = [], A = 0.3, ledge = (x, y) => 0.012 * Math.exp(-(((Math.abs(x) - A / 2) / 0.05) ** 2) - (y / 0.01) ** 2), nose = (x, y) => 0.06 * Math.exp(-((x / 0.03) ** 2) - ((y + 0.12) / 0.06) ** 2), depth = new Float32Array(S * S);
+      for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = i / n - 0.5, y = 0.5 - j / n; P.push(x, y - ledge(x, y) * 1.5, ledge(x, y) + nose(x, y)); N.push(0, 0, 1); if (i && j) { const d = j * (n + 1) + i, a = d - n - 2; I.push(a, d - 1, a + 1, a + 1, d - 1, d); } } for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const x = (i + 0.5) / S - 0.5, y = 0.5 - (j + 0.5) / S; depth[j * S + i] = ledge(x, y) + nose(x, y); }
+      const was = { index: Uint32Array.from(I), at: { POSITION: Float32Array.from(P), NORMAL: Float32Array.from(N) } }, r = calmEyes(was, was.at.POSITION, depth, S, { x0: -0.5, y1: 0.5, side: 1 }, eyes, 7), top = (Q, f) => { let m = 0; for (let i = 0; i < Q.length; i += 3) if (f(P[i], P[i + 1])) m = Math.max(m, Q[i + 2]); return m; }, lid = (x, y) => Math.abs(Math.abs(x) - A / 2) < 0.06 && Math.abs(y) < 0.05, mid = (x) => Math.abs(x) < 0.02, Q = r.at.POSITION;
+      check('a lid like a roll is pressed flat', top(P, lid) > 0.011 && top(Q, lid) < 0.006, `${top(P, lid).toFixed(4)} -> ${top(Q, lid).toFixed(4)}`); check('the nose keeps its shape', Math.abs(top(Q, mid) - top(P, mid)) < 0.0005, top(Q, mid).toFixed(4)); check('and the model it came from is untouched', was.at.POSITION.every((v, i) => v === Math.fround(P[i]))); }
+    check('no question carries its own way to pay', [q, w, h, askModel(pic)].every((x) => !('billingMode' in x) && !('tokenType' in x)));
+    check('2 picks the second, 3 of 2 and nothing ask again', readChoice(' 2 ', 2).pick === 1 && !Object.keys(readChoice('3', 2)).length && !Object.keys(readChoice('', 2)).length);
+    check('r makes new ones, words change them, q stops', readChoice('r', 2).again && readChoice('longer hair', 2).change === 'longer hair' && readChoice('q', 2).stop);
+    check('a refused key is not tried again on the slow network', !explain({ code: 4021, message: 'Api key not registered' }).slow && !explain({ code: 4028 }).slow && explain({ message: 'daily limit' }).slow);
+    { const f = explain({ message: "You've used up your plan's daily fair-use capacity. Keep Fast rendering with Premium Spark." }); check('the fast share used up: plain words, no offer to pay, on to the slow network', f.slow && /used up/.test(f.text) && !/spark/i.test(f.text), f.text); }
+    check('words give a real person, not a cartoon, unless they ask for one', /Photoreal/.test(w.positivePrompt) && !/3D/.test(w.positivePrompt) && !/Photoreal/.test(askPictures({ words: 'a cartoon captain' }).positivePrompt) && /same style as picture 1/.test(q.positivePrompt) && !/Photoreal/.test(q.positivePrompt));
+    { const all = ['picture', 'words'].flatMap((k) => MODELS[k].map((m) => [m, askPictures({ picture: k === 'picture' ? pic : null, words: 'x', model: m.name })]));
+      check('every picture model can be asked for by its name, with its own steps', all.every(([m, a]) => a.modelId === m.id && a.steps === m.steps && a.guidance === m.guidance) && MODELS.picture.every((m) => findModel(MODELS.picture, m.name) === m));
+      check('or by its number; nothing typed is the usual one, a wrong one is refused', findModel(MODELS.words, '3') === MODELS.words[2] && findModel(MODELS.words, '') === MODELS.words[0] && !findModel(MODELS.words, 'nope') && !findModel(MODELS.words, '9'));
+      check('--model, --models and m are read', readArgs(['a.png', '--model', 'krea']).model === 'krea' && readArgs(['--models']).models && readChoice('m', 2).models && !readChoice('m', 2).again); }
+    { const glb = (g) => { const j = new TextEncoder().encode(JSON.stringify(g)), b = new Uint8Array(20 + j.length), v = new DataView(b.buffer); v.setUint32(0, 0x46546c67, true); v.setUint32(8, b.length, true); v.setUint32(12, j.length, true); b.set(j, 20); return b; };
+      const good = { meshes: [{ primitives: [{ indices: 0, attributes: {} }] }], accessors: [{ count: 30 }], images: [{}] }, c = checkModel(glb(good));
+      check('a whole model is said to be whole', c.ok && c.triangles === 10 && c.pictures === 1, JSON.stringify(c));
+      check('a cut off, a foreign, an empty and a colourless file are not', [glb(good).subarray(0, 60), new Uint8Array(50), glb({}), glb({ ...good, images: [] })].every((b) => !checkModel(b).ok && checkModel(b).why)); }
+    { // jobs of 'ms' (hangs: never answers, 'no': refused), in the order they are started
+      const go = async (plan, o = {}) => { let i = 0, cancelled = 0; const start = () => { const p = plan[i++]; return { cancel: () => cancelled++, done: new Promise((y, n) => { if (p === 'no') n(new Error('refused')); else if (p !== 'hangs') setTimeout(() => y(i), p); }) }; };
+        let files = [], error = ''; try { files = await gather({ start, want: 2, again: 80, grace: 400, limit: 1500, ...o }); } catch (e) { error = e.message; } return { n: files.length, error, started: i, cancelled }; };
+      const a = await go([5, 5]), b = await go(['hangs', 20, 20]), c = await go([20, 'hangs', 'hangs', 'hangs']), d = await go(['no', 'no']), e = await go(['hangs', 'hangs', 'hangs', 'hangs'], { limit: 400 }), f = await go(['no', 20]);
+      check('two jobs, two pictures, nothing more started', a.n === 2 && a.started === 2 && !a.cancelled, JSON.stringify(a));
+      check('a job that hangs gets another beside it, and is cancelled in the end', b.n === 2 && b.started === 3 && b.cancelled === 1, JSON.stringify(b));
+      check('one picture is enough when the others stay away', c.n === 1 && !c.error, JSON.stringify(c));
+      check('all refused fails at once, with the reason', d.error === 'refused' && d.started === 2, JSON.stringify(d));
+      check('nothing in the whole time fails, with two extra jobs at most', /stuck/.test(e.error) && e.started === 4 && e.cancelled === 4, JSON.stringify(e));
+      check('one refused, one there: the one counts', f.n === 1, JSON.stringify(f)); }
+    check('a name with a tag in it stays text on the model\'s page', !viewPage('<b>x', 'AAAA').includes('<b>') && viewPage('x', 'AAAA').includes('base64,AAAA')); }
+  section('a black hull with ember light');
+  { const tex = () => [100, 104, 110, 150, 30, 25, 220, 215, 200, 60, 40, 38, 250, 200, 190], go = (o) => { const c = tex(), share = ember(c, 0.6, o); return { share, px: (i) => c.slice(i * 3, i * 3 + 3) }; }, e = go(), w = go({ bone: true }), f = go({ from: 130 });
+    check('the hull gets darker', e.px(0).every((v) => v > 50 && v < 72), e.px(0));
+    check('its red light brighter, and still red', e.px(1)[0] === 255 && e.px(1)[1] < 130 && e.px(1)[2] < 40 && e.share === 0.6, `${e.px(1)} ${e.share}`);
+    check('the white-hot middle of a light glows orange', e.px(4)[0] === 255 && e.px(4)[1] < 180 && e.px(4)[2] < 90, e.px(4));
+    check('a dull reddish patch is hull, not light', e.px(3)[0] < 60, e.px(3));
+    check('pale bone stays pale only when asked', w.px(2).every((v) => v > 195) && e.px(2)[2] < 90, `${w.px(2)} | ${e.px(2)}`);
+    { const c = tex(), glow = new Uint8Array(c.length); ember(c, 0.6, { glow }); check('the light has a picture of its own, dark where the hull is', glow[0] === 0 && glow[3] > 200 && glow[12] > 200, [...glow]); }
+    check('light that spills onto the hull can be left out', f.px(1)[0] < 90, f.px(1)); }
+  section('dark steel with violet light');
+  { const tex = () => [40, 42, 46, 90, 40, 160, 200, 200, 214, 235, 232, 240, 60, 58, 72], go = (o) => { const c = tex(), glow = new Uint8Array(c.length), share = violet(c, 1, { glow, ...o }); return { share, px: (i) => c.slice(i * 3, i * 3 + 3), lit: (i) => [...glow.slice(i * 3, i * 3 + 3)] }; }, e = go(), w = go({ white: 210 });
+    check('the violet seam glows, violet', e.lit(1)[2] > 180 && e.lit(1)[1] < 60 && e.share === 0.2, `${e.lit(1)} ${e.share}`);
+    check('the plates and the silver edges do not', [0, 2, 3, 4].every((i) => e.lit(i).every((v) => v < 10)), [0, 2, 3, 4].map(e.lit).join(' | '));
+    check('the plates get darker, the edges stay bright', Math.max(...e.px(0)) < 42 && Math.min(...e.px(2)) > 195, `${e.px(0)} | ${e.px(2)}`);
+    check('a bluish edge goes neutral, so it does not take the team colour (blue over red by 0.02)', e.px(2)[2] <= e.px(2)[0] && e.px(3)[2] <= e.px(3)[0], `${e.px(2)} | ${e.px(3)}`);
+    check('a white-hot middle glows when asked', w.lit(3)[2] > 200 && w.lit(2)[2] === 0, `${w.lit(3)} | ${w.lit(2)}`); }
+  section('red armour, black paint, bare steel');
+  { const tex = (k) => [[80, 12, 14], [80, 12, 14], [80, 12, 14], [14, 14, 16], [90, 96, 110], [220, 120, 40]].flatMap((p) => p.map((v) => Math.round(v * k))), go = (k) => { const c = tex(k), did = crimson(c); return { did, px: (i) => c.slice(i * 3, i * 3 + 3) }; }, a = go(1), b = go(0.8);
+    check('two pictures in different light end up with the same red', Math.abs(a.px(0)[0] - 158) <= 1 && Math.abs(b.px(0)[0] - 158) <= 1 && a.px(0)[1] < 20, `${a.px(0)} | ${b.px(0)}`);
+    check('black paint stays black', Math.max(...a.px(3)) < 20, a.px(3));
+    check('steel is bright and neutral, so it does not take the team colour', a.px(4)[0] > 90 && a.px(4)[2] <= a.px(4)[0], a.px(4));
+    check('orange furnace light stays, stronger', a.px(5)[0] === 255 && a.px(5)[1] > 120 && a.px(5)[2] === 30, a.px(5)); }
+  section('dark pewter, pearl and aqua lights (the Reef ships)');
+  { // four strips of a texture, each shown by its own part of the ship: dark hull, bright bluish plate, aqua light, coloured glass that is kept
+    const strips = [[70, 70, 74], [205, 208, 240], [40, 215, 225], [120, 190, 255]], W = 8, c = Uint8Array.from({ length: W * W * 3 }, (_, i) => strips[Math.floor(Math.floor(i / 3) % W / 2)][i % 3]), P = [], U = [], I = [];
+    for (let s = 0; s < 4; s++) { const o = P.length / 3; for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { P.push(0.1 * a, s === 3 ? 0.5 : 0, s * 0.1 + b * 0.05); U.push((s * 2 + 0.3 + a * 1.4) / W, b); } I.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+    const T = placeMap([{ P, U, I }], { keep: 'y > 0.4' }, W), did = pewter(c, W, W, T, { mean: 0.25 }), px = (s) => [...c.slice((3 * W + s * 2) * 3, (3 * W + s * 2) * 3 + 3)], light = (p) => 0.3 * p[0] + 0.59 * p[1] + 0.11 * p[2];
+    check('the dark hull stays dark', Math.max(...px(0)) < 80, px(0));
+    check('a bright plate has no blue left over its red, so the team colour leaves it alone', px(1)[2] - px(1)[0] <= 2, px(1));
+    check('an aqua light stays bright and bluish, for the team colour', px(2)[2] > 200 && px(2)[2] - px(2)[0] > 100 && did.lights > 0.1, `${px(2)} | ${did.lights}`);
+    check('glass that is kept keeps its colour, not its glare', px(3)[2] > px(3)[0] + 40 && light(px(3)) < 165, px(3));
+    const one = { POSITION: [0.2, 0, 0, 0.3, 0, 0, 0.2, 0.1, 0, -0.5, 0, 0, -0.4, 0, 0, -0.5, 0.1, 0], NORMAL: Array(6).fill([1, 0, 0]).flat(), TEXCOORD_0: Array(12).fill(0.5) }, d = double(one, [0, 1, 2, 3, 4, 5], 0.1);
+    check('a lopsided ship: one side is kept and doubled, its middle at 0', d.I.length === 6 && d.at.POSITION.length === 18 && Math.abs(d.at.POSITION[0] - 0.1) < 1e-6 && Math.abs(d.at.POSITION[9] + 0.1) < 1e-6 && d.at.NORMAL[9] === -1 && d.at.TEXCOORD_0[6] === 0.5, d.at.POSITION.join(' '));
+    check('... and the new side faces out', [...d.I].join() === '0,1,2,3,5,4', d.I.join()); }
+  section('made-up legs pressed flat');
+  { const P = [0, 0.1, 0, 0.2, -0.3, 0, 0.05, 0, -0.5, 0.3, 0, -0.5], N = [0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0], n = press(P, N, -0.05, -0.34);
+    check('a leg ends up level with the hull, a tail behind the middle too', n === 2 && Math.abs(P[4] + 0.06) < 1e-9 && Math.abs(P[8] + 0.3464) < 1e-9, P.join(' '));
+    check('... and face out', N[4] === -1 && N[8] === -1 && N[3] === 0, N.join(' '));
+    check('the hull and the wing tips stay', P[1] === 0.1 && P[11] === -0.5); }
   section('an engine');
   { const P = []; for (let i = 0; i < 4000; i++) { const a = rnd() * 7, r = Math.sqrt(rnd()) * 0.05; P.push(0.1 + Math.cos(a) * r, 0.02 + Math.sin(a) * r, r > 0.03 ? -0.45 : -0.4); }
     check('the glow goes on the nozzle\'s floor, not on its rim', Math.abs(nozzleFloor(P, 0.1, 0.02, 0.03) + 0.402) < 0.001, nozzleFloor(P, 0.1, 0.02, 0.03));

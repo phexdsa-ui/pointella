@@ -23,12 +23,17 @@ val copyWeb by tasks.registering(Sync::class) {
                 "src/chars/voices/mechanic/52dfffd0.ogg", "src/chars/voices/raider/2d12dd63.ogg", "src/chars/voices/femme-fatale/96ccccb1.ogg",
                 "src/chars/voices/warrior/5a12ad9a.ogg", "src/chars/voices/punk-man/d6e8ce76.ogg", "src/chars/voices/punk-woman/fde415f9.ogg",
                 "src/chars/voices/captain/31fdaf2c.ogg")
+        // the Hangar's commander (games/lms/commander-view.js, docs/gear.md): all ten characters and what they wear
+        include("src/chars/gear/*.js", "src/chars/gear/models/*.glb", "src/chars/gear/portraits/*.jpg", "src/chars/cast/models/*/paint.png", "src/chars/view.js", "src/chars/moves/play.js", "src/chars/moves/clips.js", "src/chars/moves/bones.js",
+                "src/chars/cast/models/delinda/delinda-tex.glb", "src/chars/cast/models/delinda/delinda.glb", "src/chars/cast/models/delinda/delinda-low.glb", "src/chars/cast/models/delinda/views/face.json",
+                "src/chars/cast/models/polar-bear/polar-bear-tex.glb", "src/chars/cast/models/polar-bear/polar-bear.glb", "src/chars/cast/models/polar-bear/polar-bear-low.glb", "src/chars/cast/models/polar-bear/views/face.json",
+                "src/chars/cast/models/green-man/green-man-high.glb", "src/chars/cast/models/green-man/green-man.glb", "src/chars/cast/models/green-man/views/face.json", "src/chars/cast/models/green-man/views/*.jpg")
         // the opening's live 3D (games/lms/opening-3d.js, docs/lms/opening.md): its code, the speakers' textured models
         // and the four new ships it flies (SHIPS_3D); tests/test-lms-opening.html checks this list
         include("src/chars/cast/build-textured.js", "src/chars/cast/build-rigged.js", "src/chars/cast/rigged.js", "src/chars/cast/models/*/face.js", "src/chars/face-tune.js", "src/chars/face-rig.js",
                 "src/chars/render.js", "src/chars/sample.js", "src/chars/skin.js", "src/chars/talk.js", "src/chars/voices/moods.js",
                 "src/face/regions.js", "src/face/regions/*.js", "src/face/rig/jaw.js", "src/face/rig/deformers/*.js", "src/plugins/presets.js",
-                "src/ships/load-ship.js", "src/ships/ships.js",
+                "src/ships/load-ship.js", "src/ships/ships.js", "src/ships/game/*", "src/beasts/beasts.js", // the ships, buildings and beasts on the map (docs/lms/model-ships.md)
                 "src/chars/cast/models/captain/captain-tex.glb", "src/chars/cast/models/captain/captain.glb", "src/chars/cast/models/captain/captain-low.glb", "src/chars/cast/models/captain/views/face.json",
                 "src/chars/cast/models/mechanic/mechanic-tex.glb", "src/chars/cast/models/mechanic/mechanic.glb", "src/chars/cast/models/mechanic/mechanic-low.glb", "src/chars/cast/models/mechanic/views/face.json",
                 "src/chars/cast/models/raider/raider-tex.glb", "src/chars/cast/models/raider/raider.glb", "src/chars/cast/models/raider/raider-low.glb", "src/chars/cast/models/raider/views/face.json",
@@ -47,14 +52,29 @@ val copyWeb by tasks.registering(Sync::class) {
     // "res", and res-list.json in the APK says which file has which hash.
     val tools = rootProject.file("tools")
     val resOut = layout.buildDirectory.dir("res-out")
-    inputs.files(File(tools, "res-bundles.mjs"), File(tools, "split-res.mjs"))
+    // The pages and scripts as one set, for an update without a new APK (tools/web-set.mjs): build/web-out.
+    val webOut = layout.buildDirectory.dir("web-out")
+    // a try-out build (docs/resources.md, "Trying it on a phone"): the set is one build newer than its own APK
+    val ahead = (System.getenv("POINTELLA_AHEAD") ?: "0").toInt()
+    val build = 10000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt() + (if (ahead > 0) ahead + 1 else 0)
+    val release = System.getenv("POINTELLA_RELEASE") ?: "lms"
+    inputs.files(File(tools, "res-bundles.mjs"), File(tools, "split-res.mjs"), File(tools, "web-set.mjs"))
+    inputs.files(fileTree(projectDir) { exclude("build/**") }, fileTree(rootProject.file("shell")) { exclude("build/**") })
+    inputs.property("build", build)
+    inputs.property("release", release)
     outputs.dir(resOut)
+    outputs.dir(webOut)
     doLast {
-        val run = ProcessBuilder("node", File(tools, "split-res.mjs").path, "lms", File(webDir.get().asFile, "web").path, resOut.get().asFile.path)
-            .redirectErrorStream(true).start()
-        val said = run.inputStream.bufferedReader().readText()
-        println(said.trim())
-        if (run.waitFor() != 0) throw GradleException("split-res.mjs: $said")
+        val web = File(webDir.get().asFile, "web").path
+        for (args in listOf(
+            listOf("split-res.mjs", "lms", web, resOut.get().asFile.path),
+            listOf("web-set.mjs", "lms", web, webOut.get().asFile.path, "$build", release),
+        )) {
+            val run = ProcessBuilder(listOf("node", File(tools, args[0]).path) + args.drop(1)).redirectErrorStream(true).start()
+            val said = run.inputStream.bufferedReader().readText()
+            println(said.trim())
+            if (run.waitFor() != 0) throw GradleException("${args[0]}: $said")
+        }
     }
 }
 
@@ -67,7 +87,7 @@ android {
         minSdk = 26
         targetSdk = 35
         // Same numbering as Pointella (android/app), so all the apps say the same build.
-        versionCode = 10000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionCode = 10000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt() + (System.getenv("POINTELLA_AHEAD") ?: "0").toInt()
         versionName = "0.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
         manifestPlaceholders["appLabel"] = "Last Man Standing"
     }

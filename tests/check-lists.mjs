@@ -10,16 +10,21 @@
 // "N checks, K FAILED"); exits 1 on a failure.
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, createPublicKey, generateKeyPairSync, verify } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 import { selfTest as affectedTest } from './affected.mjs';
 import { fileKey } from '../src/chars/visemes.js';
 import { APP_PAGES, checkWeb } from '../android/tools/check-web.mjs';
 import { BUNDLES } from '../android/tools/res-bundles.mjs';
 import { globRe, splitRes } from '../android/tools/split-res.mjs';
+import { nativeId, webSet } from '../android/tools/web-set.mjs';
+import { appKey, signFile } from '../android/tools/sign-sets.mjs';
+import { takeOut, takeOutOfGame } from './off-site.mjs';
+import { SHIPS, offSite } from '../src/ships/ships.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 let count = 0;
@@ -269,6 +274,50 @@ export function flavourIconProblems({ gradle, bytes }) {
     let refused = false; try { splitRes([{ id: 'code', files: ['*.js'] }], join(web, 'web'), join(web, 'out')); } catch { refused = existsSync(join(web, 'web/page.js')); }
     check('... and refuses scripts and pages', refused);
   } finally { rmSync(web, { recursive: true, force: true }); }
+}
+
+// ---- the newer ships' models stay out of the published site (docs/resources.md, "Left in the repo") ----
+{
+  const lms = readFileSync(join(ROOT, 'android/lms/build.gradle.kts'), 'utf8'), flown = Object.keys(SHIPS).filter((id) => lms.includes(`src/ships/models/${id}/`));
+  check('the ships the game itself flies are on its site', flown.length >= 4 && !flown.some(offSite), flown.filter(offSite).join('\n'));
+  const site = mkdtempSync(join(tmpdir(), 'site-')), put = (f, s) => { mkdirSync(dirname(join(site, f)), { recursive: true }); writeFileSync(join(site, f), s); };
+  try {
+    for (const f of ['src/ships/ships.js', 'src/res/keep.js']) put(f, readFileSync(join(ROOT, f), 'utf8'));
+    for (const id of ['dart', 'dusk-dart']) for (const x of ['', '-low']) put(`src/ships/models/${id}/${id}${x}.glb`, 'M');
+    put('models-full/ships/dusk-dart.glb', 'F');
+    const gone = await takeOut(site), is = (f) => existsSync(join(site, f));
+    check('the Pages build leaves the newer fleets and the full models out, and nothing else', gone.length === 3 && !is('models-full') && !is('src/ships/models/dusk-dart/dusk-dart.glb') && is('src/ships/models/dart/dart.glb') && is('src/ships/models/dart/dart-low.glb'), gone.join('\n'));
+    const opening = readFileSync(join(ROOT, 'games/lms/opening-3d.js'), 'utf8'), game = join(site, 'lms');
+    for (const id of [...flown, 'frigate']) put(`lms/src/ships/models/${id}/${id}.glb`, 'M');
+    put('lms/src/beasts/models/maw/maw.glb', 'M'); put('lms/src/ships/game/dart.bin', 'M');
+    const none = takeOutOfGame(game); put('lms/games/lms/opening-3d.js', opening);
+    const out = takeOutOfGame(game).map((g) => g[0]).sort().join();
+    check('... and in the released game all but the ships its opening flies', !none.length && out === 'src/beasts/models/maw/maw.glb,src/ships/models/frigate/frigate.glb' && flown.every((id) => is(`lms/src/ships/models/${id}/${id}.glb`)) && is('lms/src/ships/game/dart.bin'), out);
+  } finally { rmSync(site, { recursive: true, force: true }); }
+}
+
+// ---- an app's pages and scripts as one signed set (docs/resources.md, "Pages and scripts") ----
+{
+  const dir = mkdtempSync(join(tmpdir(), 'set-')), put = (f, s) => { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), s); };
+  try {
+    put('web/page.html', 'P'); put('web/src/a.js', 'AA'); put('web/big.mp3', Buffer.alloc(1_000_001));
+    const l = webSet({ app: 'app', web: join(dir, 'web'), out: join(dir, 'out'), build: 7, tag: 'app', native: 'n' });
+    const bin = readFileSync(join(dir, 'out/web-app.bin')), mine = JSON.parse(readFileSync(join(dir, 'web/web-list.json'), 'utf8'));
+    check('a set holds the pages and scripts, big files stay in the APK', gunzipSync(bin).toString() === 'PAA' && l.files.map((f) => f.path).join() === 'big.mp3,page.html,src/a.js' &&
+      l.files[0].stay && mine.stay['big.mp3'] === l.files[0].sha && l.bundle.sha === createHash('sha256').update(bin).digest('hex') && !l.files.some((f) => f.path === 'web-list.json'));
+    put('android/app/src/main/A.java', '1'); put('android/shell/src/main/B.java', '1'); put('android/app/src/test/T.java', '1'); put('android/lms/C.java', '1');
+    const id = () => nativeId(join(dir, 'android'), 'app'), one = id();
+    put('android/app/src/test/T.java', '2'); put('android/app/build/x', '2'); put('android/lms/C.java', '2');
+    const same = id() === one; put('android/shell/src/main/B.java', '2');
+    check('a set fits only the same Android part (tests and other apps do not count)', same && id() !== one);
+    const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' }), pem = privateKey.export({ type: 'pkcs8', format: 'pem' });
+    const file = join(dir, 'out/web-app.json');
+    signFile(file, pem, publicKey.export({ type: 'spki', format: 'der' }).toString('base64'));
+    let other = false; try { signFile(file, pem); } catch { other = true; }
+    check('a list is signed, and only with the key the apps know', verify('sha256', readFileSync(file), publicKey, Buffer.from(readFileSync(`${file}.sig`, 'utf8'), 'base64')) && other && createPublicKey({ key: Buffer.from(appKey(), 'base64'), type: 'spki', format: 'der' }).asymmetricKeyType === 'ec');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  const silent = ['overlay.html', 'games/lms/ui.js'].filter((f) => !/\nwindow\.__started = true;[^\n]*\n(<\/script>\s*)?$/.test(readFileSync(join(ROOT, f), 'utf8')));
+  check('the pages the apps start on say so as their last line (else the app drops a new set)', !silent.length, silent.join('\n'));
 }
 
 // ---- every voice file has its mouth shapes ----

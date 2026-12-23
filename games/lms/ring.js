@@ -15,6 +15,7 @@
 //   drawHalo(canvas, t, look)      the halo: a dark disc fading out, dots drifting round on two rings, twinkling
 //                                  look: { S, r, n, fade, rings, spin, alpha, under(x, S) }; FLEET_HALO and BUILD_HALO
 //                                  are the two looks in use
+import { insets } from './hud.js';
 import { BRAND } from '../../ui/brand.js';
 
 const TAU = Math.PI * 2;
@@ -44,8 +45,8 @@ export function addHalo(box, doc = box.ownerDocument) {
 }
 
 export function keepOn(box, p, m, W = innerWidth, H = innerHeight) {
-  const mm = typeof m === 'number' ? { all: m, right: 0 } : m;
-  const x = Math.max(mm.all, Math.min(W - mm.all - (mm.right ?? 0), p.x)), y = Math.max(mm.all, Math.min(H - mm.all - (mm.bottom ?? 0), p.y));
+  const mm = typeof m === 'number' ? { all: m, right: 0 } : m, hole = insets(box.ownerDocument);   // clear of the camera hole too
+  const x = Math.max(mm.all + hole.left - 8, Math.min(W - mm.all - (mm.right ?? 0) - hole.right + 8, p.x)), y = Math.max(mm.all + hole.top - 8, Math.min(H - mm.all - (mm.bottom ?? 0) - hole.bottom + 8, p.y));
   box.style.left = `${x}px`;
   box.style.top = `${y}px`;
   return { x, y };

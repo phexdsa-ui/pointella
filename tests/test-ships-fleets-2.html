@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: ships test, fleets 2 of 3</title>
+<!--
+  The ships page (games/ships.html) with a third of the fleets' ships in the list (src/ships/ships.js; part 2 of 3), checks in ships-each.js:
+  its nose leads, a tap on its pill loads it with its texture and its glowing dot highlights, it is drawn frame
+  after frame, turns by itself, Turn stops and starts that, a drag turns it, Highlights hides and shows the dots.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  /* the page under test stays on screen (offscreen frames stop drawing) */
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="ships page"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { checkEachShip, shipPart } from './ships-each.js';
+checkEachShip(shipPart(false, 2));
+</script>

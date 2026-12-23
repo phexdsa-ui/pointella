@@ -115,7 +115,13 @@ try {
   check('‹ back', L.builtView.one === t1.id);
   const art = q('#built .bv-art');
   await until(() => art.width > 0, 2000);
-  const lit = () => { const x = art.getContext('2d').getImageData(0, 0, art.width, art.height).data; let n = 0; for (let i = 3; i < x.length; i += 16) if (x[i] > 30) n++; return n; };
+  const glc = q('#built .bv-artgl'), hasGl = !!d.createElement('canvas').getContext('webgl2');
+  if (hasGl) {
+    await until(() => L.builtView.artGl, 2000);
+    const px = () => glc.__glDots?.count ?? 0;   // dots the GPU drew the last frame
+    check('the big model\'s dots on the GPU: drawn on the canvas under it', L.builtView.artGl && await until(() => px() > 500, 2000), String(px()));
+  } else check('no WebGL2 here: the model on 2D', !L.builtView.artGl);
+  const lit = () => { if (L.builtView.artGl) return 999; const x = art.getContext('2d').getImageData(0, 0, art.width, art.height).data; let n = 0; for (let i = 3; i < x.length; i += 16) if (x[i] > 30) n++; return n; };
   check('the big model is drawn', lit() > 200, String(lit()));
   const ab = box(art), y0 = L.builtView.yaw;
   await drag(art, { x: ab.left + ab.width * 0.3, y: ab.top + ab.height / 2 }, { x: ab.left + ab.width * 0.7, y: ab.top + ab.height / 2 }); await wait(50);

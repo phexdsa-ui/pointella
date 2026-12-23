@@ -14,7 +14,7 @@ import { STRUCT_IDS } from './build.js';
 import { MERC, MISSIONS, RANK_IDS, MERC_NAMES, MERC_LOOKS } from './mercs.js';
 
 // Page and server must speak the same: raise the second number when a message changes.
-export const VERSION = `${RULES_VERSION}.23`;   // .23: looks on the server (treasure, looks, analyse; looks and decos in start, deco in seat; spendTreasure); .22: the Wing bank (giveWing, bank, week and building in the Wing page); .21: Wing halls (hall in start, hall, wing do hall); .20: mercs (rentMerc, callMerc, mercHome, dismissMerc commands; mercs in a carry); .19: Wings (wing, tags in start, tag in seat and chat, Wing chat); .18: Rift Breach online (mode in quick, make and the lobby list); .17: testers (hello tester, tester, report, reported; testers in start, tester in seat and chat)
+export const VERSION = `${RULES_VERSION}.25`;   // .25: the ships you picked (ships; ships in seat and start); .24: your commander (commander; cmd in seat and the Wing page, cmds and commander in start; won in looks; gear in treasures); .23: looks on the server (treasure, looks, analyse; looks and decos in start, deco in seat; spendTreasure); .22: the Wing bank (giveWing, bank, week and building in the Wing page); .21: Wing halls (hall in start, hall, wing do hall); .20: mercs (rentMerc, callMerc, mercHome, dismissMerc commands; mercs in a carry); .19: Wings (wing, tags in start, tag in seat and chat, Wing chat); .18: Rift Breach online (mode in quick, make and the lobby list); .17: testers (hello tester, tester, report, reported; testers in start, tester in seat and chat)
 
 export const TICK = 0.05;
 export const CHECK_EVERY = 40;

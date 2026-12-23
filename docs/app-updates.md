@@ -16,6 +16,8 @@ that shall be like update check standard for all APKs."
 3. **Update in the app**: a tap downloads the APK into Android's installer
    (`SelfUpdate.install`), each step goes to the bubble's dots and the face's
    scan (`src/app/update-scan.js`). Android asks once to allow installing.
+   When only pages and scripts changed, the app downloads just those and starts
+   on them, with no install ([resources.md](resources.md), "Pages and scripts").
 4. **Restart**: after the install the app opens again by itself.
 
 An update brings the APK only. The big files (3D models, music, the voice

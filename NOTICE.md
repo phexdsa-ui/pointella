@@ -27,9 +27,19 @@ These are **not** covered by the MIT licence. All rights reserved by Phex:
 | The ships made from Phex's pictures (frigate, destroyer, cruiser; the Terran, alien and dice sets of 2026-12-21): their models and view pictures | `src/ships/models/<name>/` (models, views, source pictures) |
 | The Rim ships made for Pointella with Sogni (hauler, mining ship, pirate raider): their models and source pictures | `src/ships/models/hauler/`, `src/ships/models/miner/`, `src/ships/models/raider/` |
 | The flagships made for Pointella with Sogni (Shifter, Piercer, Bulwark, Jammer, Burster in Terran, alien, dice and Gravity looks) and the Gravity mothership and dart: their models and source pictures | `src/ships/models/flag-*/`, and `alien-`, `dice-` and `gravity-` with `shift`, `pierce`, `guard`, `jam`, `burst`, `gravity-mothership/`, `gravity-dart/` |
-| The buildings made for Pointella with Sogni (station, turret, warp portal, drill, wrecked ship): their models and source pictures | `src/builds/models/` |
+| The Dusk ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/dusk-*/`, `models-full/ships/dusk-*` |
+| The Orb ships made for Pointella by code (mothership, cruiser, destroyer, dart, five flagships): their models | `src/ships/models/orb-*/` |
+| The Aexes ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/aexes-*/`, `models-full/ships/aexes-*` |
+| The Reef ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/reef-*/`, `models-full/ships/reef-*` |
+| The Regal ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/regal-*/`, `models-full/ships/regal-*` |
+| The Relic ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/relic-*/`, `models-full/ships/relic-*` |
+| The Thorn ships made for Pointella with Sogni (mothership, cruiser, destroyer, dart, five flagships): their models and source pictures | `src/ships/models/thorn-*/` |
+| The light versions of those ships for Last Man Standing's map | `src/ships/game/` |
+| The buildings made for Pointella with Sogni (station, turret, warp portal, drill, solar array, gas reactor, shipyard, veil anchor, suppression network, deep mining rig, orbital dock, defence grid, the ancient gate, forge, beacon and bastion, wrecked ship): their models and source pictures | `src/builds/models/` |
+| The monsters and space whales made for Pointella with Sogni (kraken, void maw, star wyrm, hive queen, crystal spider, watcher, whale calf, space whale, elder whale): their models and source pictures | `src/beasts/models/` |
 | The characters made from Phex's pictures (warrior, green-haired man, mechanic, captain, raider, punk man, punk woman, femme fatale): their models, views, face lines and source pictures | `src/chars/cast/models/<name>/` |
 | The characters' gear: its models and source pictures | `src/chars/gear/models/` |
+| The small portraits of the ten characters | `src/chars/gear/portraits/` |
 | The cast's portraits in dots, sampled from the characters' front views, in the chill opening scene | `games/lms/cast-dots.js` |
 | The design mock-ups (pictures and mock-up pages) | `docs/mocks/` |
 | The promo pictures | `media/promo/` |
@@ -59,6 +69,10 @@ Parts 1 and 2 do not change the terms of anything Phex did not make:
 - The heroine and hero models of Characters in dots, also seen in
   `thumbs/characters.jpg` and `media/demo/lms-plans.mp4`: CC BY 4.0, credited
   in [docs/characters.md](docs/characters.md) and on the page.
+- The moves in `src/chars/moves/more.bin` and `src/chars/moves/more.js`: they
+  come from Hyper3D Rodin and are here as part of our own characters. The MIT
+  licence does not cover them. Whoever wants to use them for something else
+  asks Hyper3D (https://hyper3d.ai).
 - Libraries and models loaded at runtime, and the MediaPipe data in
   `src/face/person/canonical.js`: see
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

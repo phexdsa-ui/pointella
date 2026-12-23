@@ -9,7 +9,7 @@
 //           the rest of the bundle along in the background
 //   files   which files, from the app's web folder: * inside a folder, ** any folders
 //
-// Scripts and pages stay in the APK (docs/resources.md, "Next: pages and scripts").
+// Scripts and pages come another way (docs/resources.md, "Pages and scripts").
 export const BUNDLES = {
   app: [
     { id: 'voice-filter', title: 'the voice filter', files: ['models/vocals.onnx'] },
@@ -17,8 +17,13 @@ export const BUNDLES = {
     { id: 'songs', title: '', each: true, files: ['media/library/*.mp3'] },
   ],
   lms: [
+    // the Hangar's commander: only what is looked at (the three the opening does not have, and the gear)
+    { id: 'commander', title: '', each: true, files: ['src/chars/gear/models/*.glb', 'src/chars/cast/models/*/paint.png', ...['delinda', 'polar-bear', 'green-man'].map((id) => `src/chars/cast/models/${id}/*.glb`)] },
     { id: 'characters', title: '', files: ['src/chars/cast/models/*/*.glb'] },
     { id: 'ships', title: '', files: ['src/ships/models/*/*.glb'] },
+    // the fleets a player can pick besides each team's usual one (games/lms/fleets.js): only the ships that are drawn
+    { id: 'map-fleets', title: '', each: true, files: ['orb', 'reef', 'aexes', 'thorn', 'regal', 'relic', 'dusk'].map((id) => `src/ships/game/${id}-*`) },
+    { id: 'map-ships', title: '', files: ['src/ships/game/*'] }, // dots until they are here
     { id: 'music', title: '', files: ['media/music/*.mp3'] },
   ],
 };

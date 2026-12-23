@@ -12,6 +12,18 @@ export const BUILDS = {
   turret: { title: 'Turret', kind: 'turret', icon: 'st-turret', about: 'Fires at whoever comes near', model: 'turret.glb', lines: 'turret-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   portal: { title: 'Warp portal', kind: 'portal', icon: 'st-portal', about: 'In at one, out at the next', model: 'portal.glb', lines: 'portal-low.glb', angle: 0.7, minLen: 1.2, turn: 0, paint: false },
   drill: { title: 'Drill', kind: 'drill', icon: 'st-drill', about: 'Digs ore out of a rock', model: 'drill.glb', lines: 'drill-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  solar: { title: 'Solar array', kind: 'solar', icon: 'st-solar', about: 'Power from the sun, all the time', model: 'solar.glb', lines: 'solar-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  reactor: { title: 'Gas reactor', kind: 'reactor', icon: 'st-reactor', about: 'Burns gas for twice the energy', model: 'reactor.glb', lines: 'reactor-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  shipyard: { title: 'Shipyard', kind: 'shipyard', icon: 'st-shipyard', about: 'More convoys and drones at once', model: 'shipyard.glb', lines: 'shipyard-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  anchor: { title: 'Veil anchor', kind: 'anchor', icon: 'st-anchor', about: 'Opens the ion veil for its team', model: 'anchor.glb', lines: 'anchor-low.glb', angle: 0.7, minLen: 1.2, turn: 0, paint: false },
+  network: { title: 'Suppression network', kind: 'network', icon: 'st-network', about: 'Keeps a planet\'s guard down', model: 'network.glb', lines: 'network-low.glb', angle: 0.7, minLen: 1.2, turn: 0, paint: false },
+  rig: { title: 'Deep mining rig', kind: 'rig', icon: 'st-rig', about: 'Deeper deposits on its planet', model: 'rig.glb', lines: 'rig-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  dock: { title: 'Orbital dock', kind: 'dock', icon: 'st-dock', about: 'Fleets unload here and mine on', model: 'dock.glb', lines: 'dock-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  grid: { title: 'Defence grid', kind: 'grid', icon: 'st-grid', about: 'Shoots pirates near its planet', model: 'grid.glb', lines: 'grid-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  gateway: { title: 'Ancient gate', kind: 'gateway', icon: 'st-gateway', about: 'Repaired, it opens the gravity rift', model: 'gateway.glb', lines: 'gateway-low.glb', angle: 0.7, minLen: 1.2, turn: 0, paint: false },
+  forge: { title: 'Ancient forge', kind: 'forge', icon: 'st-forge', about: 'Repaired, it makes antimatter', model: 'forge.glb', lines: 'forge-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  beacon: { title: 'Ancient beacon', kind: 'beacon', icon: 'st-beacon', about: 'Repaired, it shows the whole core', model: 'beacon.glb', lines: 'beacon-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
+  bastion: { title: 'Ancient bastion', kind: 'bastion', icon: 'st-bastion', about: 'Repaired, its guns help your fleets', model: 'bastion.glb', lines: 'bastion-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
   wreck: { title: 'Wreck', icon: 'takedown', about: 'What is left of a heavy cruiser', model: 'wreck.glb', lines: 'wreck-low.glb', angle: 0.7, minLen: 1.2, turn: 0 },
 };
 

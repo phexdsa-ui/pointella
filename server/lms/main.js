@@ -24,7 +24,7 @@ import { createSeal } from './seal.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const ORIGINS = ['https://phexdsa-ui.github.io', 'https://appassets.androidplatform.net'];
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.json': 'application/json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg', '.json': 'application/json' };
 const SERVED = /^\/(?:(?:games|ui|src|media\/fonts|media\/music)\/(?:[\w-]+\/)*[\w.-]+|test-errors\.js|version\.js)$/;   // no folder may start with a dot
 const STEP_MS = 100;
 const ALIVE_MS = 15000;

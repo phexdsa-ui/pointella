@@ -7,12 +7,14 @@
 //                             (uniforms uTime, uSize, uScale = drawing height in px)
 //   dotsMaterial(size, { team })  with team ({ value: THREE.Color }, linear): the highlights
 //                             take the team colour
-//   loadShip(id, material, { step, len })
+//   loadShip(id, material, { step, len, full })   full: the full model instead of the light copy (entries with `full`)
 //     returns { root, model, dots, textured, lines, size }
 //   loadModel(entry, { model, lines }, material, { step, len })   the same for a model of another
 //                             list (the buildings, src/builds/builds.js); entry: title, turn, angle, minLen
 //   teamPaint(material, team) a model's glowing parts (bright and bluish in its texture) in the
 //                             team colour; the rest of the hull keeps the ship's own colour
+//   mirror(ship, env)         a ship whose file says what is metal (finish.mjs --maps) mirrors env, a prepared
+//                             surroundings texture (three's PMREMGenerator; polished fleets: studio.js); others stay as they are. Before teamShip
 //   teamShip(ship, team, highlights)  one more of a loaded ship in a team's colours (its own
 //                             materials, so ships of two teams can differ): { root, dots };
 //                             { paint: false }: only the highlights take it (the warp portal's swirl keeps its colours)
@@ -32,7 +34,25 @@ export function dotsMaterial(size = 3.4, { team = null } = {}) {
   });
 }
 
-export const loadShip = (id, material, opts) => loadModel(SHIPS[id], shipFiles(id), material, opts);
+export const loadShip = (id, material, { full = false, ...opts } = {}) => {
+  const S = SHIPS[id], f = shipFiles(id);
+  return full && f.full ? loadModel({ ...S, title: `full ${S.title}, ${S.full} MB` }, { ...f, model: f.full }, material, opts) : loadModel(S, f, material, opts);
+};
+
+// Gives a loaded ship's graphics memory back (a full one takes well over 100 MB). Its copies (teamShip) must be gone.
+export function dropShip(ship) {
+  ship.root.traverse((o) => {
+    o.geometry?.dispose();
+    if (o.isMesh) { for (const v of Object.values(o.material)) if (v?.isTexture && v !== o.material.envMap) { v.dispose(); v.image?.close?.(); } o.material.dispose(); }
+  });
+}
+
+// What a ship is made of: { faces, texture (its width in px) }
+export function shipDetail(ship) {
+  let faces = 0, texture = 0;
+  ship.model.traverse((o) => { if (!o.isMesh) return; faces += (o.geometry.index ?? o.geometry.attributes.position).count / 3; texture = Math.max(texture, o.material?.map?.image?.width ?? 0); });
+  return { faces, texture };
+}
 
 export async function loadModel(S, f, material, { step = async () => {}, len = 10 } = {}) {
   await step(0.1, `Downloading the ${S.title}…`);
@@ -64,6 +84,13 @@ export function teamPaint(material, team) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uTeam * teamGlow * 1.3;');
   };
   material.needsUpdate = true;
+}
+
+// A ship whose file says what is metal (finish.mjs --maps) mirrors env; the others stay as they are.
+export function mirror(ship, env, strength = 0.45) {
+  let metal = false;
+  ship.model.traverse((o) => { if (!o.isMesh || !o.material?.metalnessMap) return; metal = true; o.material.envMap = env; o.material.envMapIntensity = strength; o.material.needsUpdate = true; });
+  return metal;
 }
 
 // ship: { model, dots } as loadShip gives them; highlights: a team dotsMaterial whose uniforms are shared

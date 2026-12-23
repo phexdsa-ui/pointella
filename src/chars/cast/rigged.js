@@ -11,12 +11,13 @@
 //   tune    the textured model's face settings, its file models/<id>/face.js (src/chars/face-tune.js): where the lips, eyes,
 //           brows and chin are, how it shows each mood; set in the Face tool (games/face.html). The face lines are for
 //           the dots' model and miss the textured one by a little. texFace below: its marks
+//   made    what built its model, for the page's credit line, when it was not Tripo
 //   tint    the page's two sky colours
 //   muzzle  an animal's face: a dark nose at the front of a longer muzzle (the resource checks allow for it)
 //   draftFace its face is not ready to talk (a first guess, or a muzzle the face rig does not fit yet): not in the
 //           talking frame (games/talk.html) until they are measured on it
 //   stiff   its hands hold things and its cape hangs on its arms: it does not fight (games/fight.html), and
-//           the page's fight moves are left out for it (Phex: "Ivan has the arm problem")
+//           the page's moves are greyed for it (Ivan's first model, until 2026-12-23; nobody now)
 import mechanic from './models/mechanic/face.js';
 import captain from './models/captain/face.js';
 import raider from './models/raider/face.js';
@@ -29,7 +30,7 @@ import warrior from './models/warrior/face.js';
 
 export const RIGGED = {
   'green-man': { title: 'Jade', shape: 'green-man-high.glb', rigged: 'green-man.glb', lines: null, angle: 0.45, minLen: 0.6, tint: ['40,200,140', '60,120,230'] },
-  mechanic: { title: 'Nova', texture: 'mechanic-tex.glb', tune: mechanic, shape: 'mechanic-high.glb', rigged: 'mechanic.glb', lines: 'mechanic-low.glb', angle: 1.0, minLen: 2, tint: ['60,110,230', '160,80,220'] },
+  mechanic: { title: 'Nova', made: 'Rodin', texture: 'mechanic-tex.glb', tune: mechanic, shape: 'mechanic-high.glb', rigged: 'mechanic.glb', lines: 'mechanic-low.glb', angle: 1.0, minLen: 2, tint: ['60,110,230', '160,80,220'] },
   captain: { title: 'Marek', texture: 'captain-tex.glb', tune: captain, shape: 'captain-high.glb', rigged: 'captain.glb', lines: 'captain-low.glb', angle: 0.8, minLen: 1.5, tint: ['40,140,150', '60,90,200'] },
   raider: { title: 'Rook', texture: 'raider-tex.glb', tune: raider, shape: 'raider-high.glb', rigged: 'raider.glb', lines: 'raider-low.glb', angle: 1.0, minLen: 2, tint: ['40,190,190', '90,110,220'] },
   'punk-man': { title: 'Spike', texture: 'punk-man-tex.glb', tune: punkMan, shape: 'punk-man-high.glb', rigged: 'punk-man.glb', lines: 'punk-man-low.glb', angle: 1.0, minLen: 2, tint: ['50,100,230', '40,190,170'] },
@@ -37,7 +38,7 @@ export const RIGGED = {
   'femme-fatale': { title: 'Vesper', texture: 'femme-fatale-tex.glb', tune: femmeFatale, shape: 'femme-fatale-high.glb', rigged: 'femme-fatale.glb', lines: 'femme-fatale-low.glb', angle: 1.0, minLen: 2, tint: ['190,40,60', '200,150,60'] },
   'polar-bear': { title: 'Bärchen', muzzle: true, texture: 'polar-bear-tex.glb', tune: polarBear, shape: 'polar-bear-high.glb', rigged: 'polar-bear.glb', lines: 'polar-bear-low.glb', angle: 1.0, minLen: 2, tint: ['120,200,230', '40,170,170'] },
   delinda: { title: 'Delinda', texture: 'delinda-tex.glb', tune: delinda, shape: 'delinda-high.glb', rigged: 'delinda.glb', lines: 'delinda-low.glb', angle: 1.0, minLen: 2, tint: ['40,150,150', '200,160,70'] },
-  warrior: { title: 'Ivan', stiff: true, texture: 'warrior-tex.glb', tune: warrior, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'] },
+  warrior: { title: 'Ivan', made: 'Rodin', texture: 'warrior-tex.glb', tune: warrior, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'] },
 };
 for (const R of Object.values(RIGGED)) if (R.tune) R.texFace = R.tune.marks;
 

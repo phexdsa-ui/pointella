@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test: monster effects</title>
+<script src="../test-errors.js"></script>
+<style>body { background: #04060f; color: #dbe6ff; font: 14px system-ui; } #out { white-space: pre-wrap; } iframe { position: fixed; right: 0; top: 0; width: 390px; height: 560px; border: 0; z-index: 2; }</style>
+</head>
+<body>
+<pre id="out">running</pre>
+<iframe id="frame"></iframe>
+<script type="module">
+// The monsters' real effects (games/lms/fx-gl.js, monster-fx.js; docs/beasts.md, "Effects"): attacks, places, idle
+// movements, rage, hits, helpers, death and coming back.
+import { createChecks, frameErrors } from './test-touch.js';
+import { glDots } from '../games/lms/gl-dots.js';
+import { FX, boxOf, fxPainter } from '../games/lms/fx-gl.js';
+import { FX_SIZE, onScreenAt, realAttack, realDeath, realHits, realIdle, realKin, realPlace, realRage, realReturn } from '../games/lms/monster-fx.js';
+import { beastModel, loadShipArt, shipArt, shipPainter } from '../games/lms/ship-art.js';
+import { FEET, TAP, UP, tapAt } from '../src/beasts/beasts.js';
+import { MONSTER_IDS } from '../games/lms/rules.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const untilSeen = async (fn, ms) => { const end = performance.now() + ms; do { if (await fn()) return true; await wait(60); } while (performance.now() < end); return false; };
+try {
+  const S = 320, plain = Object.assign(document.createElement('canvas'), { width: S, height: S }), c = Object.assign(document.createElement('canvas'), { width: S, height: S }), gd = glDots(c), gl = gd.gl;
+  await loadShipArt(); await shipArt.all;
+  const g = gd.wrap(plain.getContext('2d'));
+  section('without the GPU painter');
+  check('nothing is drawn, so the dots take over', !realAttack(g, 'kraken', 100, 100, 30, 200, 100, 1) && !realPlace(g, 'spider', 100, 100, 60, 0, 1) && !realDeath(g, 'maw', 100, 100, 30, 0, 1));
+  gd.setShips(shipPainter(gl)); gd.setFx(fxPainter(gl));
+  const px = new Uint8Array(S * S * 4);
+  const shot = (fn) => { gd.begin(S, S, 1, '#000000'); fn(); gd.end(); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px); return px.slice(); };
+  const light = (p, x0 = 0, y0 = 0, x1 = S, y1 = S) => { let s = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = ((S - 1 - y) * S + x) * 4; s += p[i] + p[i + 1] + p[i + 2]; } return s; };
+  const apart = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s; };
+
+  section('each effect');
+  const one = (kind, o = {}) => ({ kind, x: 160, y: 160, x2: 230, y2: 180, cx: 190, cy: 120, w: kind === FX.arm || kind === FX.beam ? 16 : 50, f: 0.4, t: 1.3, seed: 2, rgb: [120, 220, 255], ...o });
+  for (const [name, kind] of Object.entries(FX)) {
+    const e = one(kind), [bx, by, hw, hh] = boxOf(e), p = shot(() => { g.fillStyle = '#404040'; g.beginPath(); g.arc(160, 160, 120, 0, 7); g.fill(); g.glFx(e); }), none = shot(() => { g.fillStyle = '#404040'; g.beginPath(); g.arc(160, 160, 120, 0, 7); g.fill(); });
+    let out = 0; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (Math.abs(x + 0.5 - bx) > hw + 1 || Math.abs(y + 0.5 - by) > hh + 1) { const i = ((S - 1 - y) * S + x) * 4; if (p[i] !== none[i]) out++; }
+    check(`${name}: shows, and only in its box`, apart(p, none) > 4000 && !out && gl.getError() === 0, `${apart(p, none)} ${out}`);
+  }
+  { const dot = () => { g.fillStyle = '#00ff00'; g.beginPath(); g.arc(160, 160, 10, 0, 7); g.fill(); }, at = (p) => p[((S - 161) * S + 160) * 4 + 1], hide = one(FX.shadow, { w: 60 });
+    check('what is drawn later lies on top', at(shot(() => { g.glFx(hide); dot(); })) === 255 && at(shot(() => { dot(); g.glFx(hide); })) < 120);
+    shot(() => { g.glFx(one(FX.rift)); g.glShip({ k: beastModel('maw'), heading: 0, rgb: [255, 0, 0], phase: 0 }, 160, 160, 60); g.glFx(one(FX.blast)); dot(); });
+    check('effects, ships and dots in one frame', gd.fx === 2 && gd.pics === 1 && gd.count === 1 && gl.getError() === 0, `${gd.fx} ${gd.pics} ${gd.count}`); }
+
+  section('each monster');
+  for (const k of MONSTER_IDS) {
+    const shots = [0.35, 1.6, 1.9, 2.6].map((s) => shot(() => realAttack(g, k, 90, 160, 34, 210, 170, s)));
+    check(`${k}: its attack shows and reaches the fleet`, Math.max(...shots.map((p) => light(p, 180, 130, 240, 210))) > 60000 && apart(shots[0], shots[2]) > 60000, shots.map((p) => light(p, 180, 130, 240, 210)).join());
+    check('… lives in a place of its own', light(shot(() => realPlace(g, k, 160, 160, 34 * FX_SIZE[k], 1.2, 3))) > 100000);
+    const d = [0.4, 1.2, 1.8].map((s) => shot(() => realDeath(g, k, 160, 160, 26, 1, s))), end = light(shot(() => realDeath(g, k, 160, 160, 26, 1, 2.6)));
+    check('… dies with a burst, and then it is gone', light(d[1]) > light(d[2]) && light(d[1]) > 300000 && end === 0, `${d.map((p) => light(p)).join()} ${end}`);
+    check('… comes back in a cloud', light(shot(() => realReturn(g, k, 160, 160, 60, 0.2))) > 60000 && light(shot(() => realReturn(g, k, 160, 160, 60, 1))) < 2000);
+    shot(() => realKin(g, k, 160, 160, 14, 1, 0)); check('… its helpers are small models', gd.pics === 1);
+  }
+  check('wyrm, hive and watcher do something while nobody fights them', ['wyrm', 'hive', 'watcher'].every((k) => light(shot(() => realIdle(g, k, 160, 160, 70, 1.2, 3))) > 8000));
+  check('rage burns round it, more ships land more hits', light(shot(() => realRage(g, 160, 160, 70, 2))) > 100000 && (shot(() => realHits(g, 160, 160, 70, 250, 160, 2, 30)), gd.fx) > (shot(() => realHits(g, 160, 160, 70, 250, 160, 2, 1)), gd.fx));
+
+  { const eggs = () => { const p = shot(() => g.glShip({ k: beastModel('hive'), heading: 2, rgb: [255, 104, 26], phase: 0 }, 160, 160, 110)); let n = 0; for (let i = 0; i < p.length; i += 4) if (p[i] > 235 && p[i + 1] > 70 && p[i + 2] < 130) n++; return n; };
+    check('the hive queen\'s eggs shine by themselves', eggs() > 220, String(eggs())); }
+
+  section('the spider stands');
+  const foot = (i, phase, heading) => { const [x, y] = onScreenAt(FEET[i], heading), X = Math.round(160 + x * 110), Y = Math.round(160 + y * 110); return light(shot(() => g.glShip({ k: beastModel('spider'), heading, rgb: [90, 255, 190], phase }, 160, 160, 110)), Math.max(0, X - 9), Math.max(0, Y - 9), Math.min(S, X + 10), Math.min(S, Y + 10)); };
+  const quiet = TAP * (UP + 0.3);
+  check('every foot is where its rift opens, whichever way she looks', [0.4, 1.2, 2.5].every((h) => FEET.every((_, i) => foot(i, quiet, h) > 3000)), [0.4, 1.2, 2.5].map((h) => FEET.map((_, i) => foot(i, quiet, h)).join()).join(' | '));
+  check('… and stays there while her body bobs', FEET.every((_, i) => { const a = foot(i, quiet, 1.2), b = foot(i, quiet + 1.2, 1.2); return Math.abs(a - b) < a * 0.35; }));
+  { const n = 3, i = tapAt(TAP * n + 0.1).foot, up = foot(i, TAP * (n + UP / 2), 1.2), down = foot(i, TAP * (n + 0.6), 1.2); check('one foot at a time taps', Math.abs(up - down) > down * 0.3 && new Set([0, 1, 2, 3, 4, 5, 6, 7].map((q) => tapAt(TAP * q + 0.1).foot)).size === 8, `${up} ${down}`); }
+
+  section('in the game');
+  const frame = document.getElementById('frame');
+  const open = async (q) => { frame.src = `../games/lms.html?test&mode=chill${q}`; await untilSeen(() => frame.contentWindow?.location.search === `?test&mode=chill${q}` && frame.contentWindow.__lms?.g?.sys, 30000); const w = frame.contentWindow; w.Element.prototype.requestFullscreen = () => Promise.reject(new Error('no fullscreen in a test')); return { L: w.__lms, gm: () => w.document.getElementById('mapgl').__glDots }; };
+  let o = await open(''); const G = o.L.g, m = G.monsters.find((q) => q.alive);
+  const look = async () => { for (let i = 0; i < 4; i++) { const v = o.L.view.cam; v.x = m.x; v.y = m.y; v.z = 0.6; await wait(60); } return o.gm().fx; };
+  m.kind = 'spider';
+  check('a calm spider stands on her web and eight rifts', await untilSeen(async () => await look() === 9, 30000), String(o.gm().fx));
+  { const f = G.P(o.L.ME).fleets[0], was = { state: f.state, mon: f.mon, x: f.x, y: f.y }, step = G.step; G.step = () => {}; const calm = await look();
+    Object.assign(f, { state: 'monster', mon: m.id, x: m.x + 150, y: m.y }); check('a fleet that fights her sees her attack', await untilSeen(async () => await look() > calm + 1, 8000), `${calm} ${o.gm().fx}`);
+    Object.assign(f, was); m.alive = false; m.back = G.T + 999; check('beaten: her death plays', await untilSeen(async () => { await wait(300); return await look() > 0 && o.gm().fx !== calm; }, 4000)); check('… once, then the lair is empty', await untilSeen(async () => await look() === 0, 12000));
+    m.alive = true; check('back: a cloud opens over her', await untilSeen(async () => await look() > calm, 4000)); G.step = step; }
+  { const e = frameErrors(frame); check('no errors in the game', !e.length, e.join(' | ')); }
+  o = await open('&ships=0'); check('?ships=0: no effects, dots as before', (await wait(800), o.gm().fx) === 0 && o.gm().count > 300);
+} catch (e) { check('the checks ran to the end', false, e.stack || e.message); }
+t.done();
+</script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Last Man Standing: three fleets a team</title>
+<!--
+  Every team chooses its ships from three fleets (docs/lms/model-ships.md, "Three fleets a team"; games/lms/fleets.js):
+    - the lists: three a team, eleven in all; a wrong or broken pick falls back; every ship's light model is there
+    - drawing: the picked one is loaded when first drawn, the team's usual one until then, never another team's
+    - the page, with touches: the Setup's row and the Hangar's, the ships on the map, kept after a reload
+    - online, the real server code (server/lms/match.js) behind a made-up socket: others see yours and you theirs
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 0; padding: 8px; font: 11px monospace; white-space: pre-wrap; }
+  iframe { border: 1px solid #345; display: block; position: fixed; top: 0; right: 0; width: 412px; height: 780px; }
+</style>
+<pre id="out">running…</pre>
+<script type="module">
+import { createChecks, keepStorage, safeCapture, tap, until, wait } from './test-touch.js';
+import { FLEETS, PICKS_KEY, TEAM_FLEETS, fleetOk, loadPicks, savePicks } from '../games/lms/fleets.js';
+import { FACTIONS, fleetShipOf, fleetThere, flagshipOf, loadShipArt, shipArt, shipOf } from '../games/lms/ship-art.js';
+import { FLAG_IDS, TEAMS, TYPE_IDS } from '../games/lms/rules.js';
+import { createLobby } from '../server/lms/match.js';
+import { VERSION } from '../games/lms/sync.js';
+
+const t = createChecks(document.getElementById('out')), { check, section } = t, restore = keepStorage();
+for (const k of [PICKS_KEY, 'lms.token.game.test', 'lms.galaxy.game.test']) localStorage.removeItem(k);
+sessionStorage.removeItem('lms.copy.game.test');
+let frame = null, w, d, q, L;
+const open = async (query) => {
+  frame?.remove(); frame = document.createElement('iframe'); frame.src = `../games/lms.html?test${query}`; document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.view, 20000); w = frame.contentWindow; d = frame.contentDocument; q = (s) => d.querySelector(s); L = w.__lms;
+  d.documentElement.requestFullscreen = () => Promise.reject(new Error('refused')); safeCapture(w); await wait(500);
+};
+const press = async (el) => { el.scrollIntoView({ block: 'nearest' }); await wait(60); await tap(el, { win: w }); await wait(60); };
+const inside = (el) => { const r = el.getBoundingClientRect(); return r.width >= 40 && r.height >= 40 && r.left >= 0 && r.right <= w.innerWidth + 0.5; };
+let clock = 0;
+try {
+  section('the lists');
+  check('every team has three different fleets', TEAM_FLEETS.length === TEAMS.length && TEAM_FLEETS.every((l) => l.length === 3 && new Set(l).size === 3 && l.every((id) => FLEETS[id])));
+  check('all eleven are flown by someone', Object.keys(FLEETS).length === 11 && Object.keys(FLEETS).every((id) => TEAM_FLEETS.some((l) => l.includes(id))));
+  check('the first is the one the team had', FACTIONS.map((f) => f.name).join() === 'Gravity,Terran,Dice,Alien');
+  const box = new Map(), store = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) };
+  check('nothing picked yet: the first of each', loadPicks(store).join() === 'gravity,terran,dice,alien');
+  savePicks(store, ['reef', 'thorn', 'relic', 'dusk']); check('picks are kept', loadPicks(store).join() === 'reef,thorn,relic,dusk');
+  box.set(PICKS_KEY, '["dusk",7,"constructor"]'); check('another team\'s, a wrong one, a missing one: back to the first', loadPicks(store).join() === 'gravity,terran,dice,alien');
+  box.set(PICKS_KEY, '{broken'); check('a broken save too', loadPicks(store).join() === 'gravity,terran,dice,alien' && !fleetOk(0, 'thorn') && !fleetOk(9, 'reef') && !fleetOk(0, null));
+
+  section('the models');
+  check('the usual ones load', await loadShipArt() && await shipArt.all.then(() => true));
+  const col = TEAMS.map((x) => x.color), before = shipOf(col[0], 'orb');
+  check('a picked one not here yet: the team\'s usual one, and it is fetched', before === 0 && await until(() => shipOf(col[0], 'orb') > 3, 8000));
+  const nine = (k, f) => [shipOf(col[k], f), ...FLAG_IDS.map((x) => flagshipOf(col[k], x, f)), ...TYPE_IDS.map((x) => fleetShipOf(col[k], x, f))];
+  const usual = TEAMS.map((_, k) => nine(k, null)), pairs = TEAM_FLEETS.flatMap((l, k) => l.slice(1).map((f) => [k, f]));
+  const all = () => pairs.filter(([k, f]) => nine(k, f).some((n, i) => n === usual[k][i])).map(([k, f]) => `${TEAMS[k].name} ${f}`);
+  check('all nine ships of every fleet have a light model', await until(() => !all().length, 30000), all().join());
+  check('…each its own', new Set(pairs.flatMap(([k, f]) => nine(k, f))).size === 7 * 9);
+  check('…light enough for a phone', pairs.flatMap(([k, f]) => nine(k, f).map((n, i) => [n, i])).every(([n, i]) => { const l = shipArt.ships[n].lods; return l[0].n <= (i === 0 ? 120000 : i < 6 ? 36000 : 15000) && l[2].n <= 3600; }));
+  check('a fleet of another team is not drawn', nine(0, 'thorn').join() === usual[0].join() && nine(2, 'reef').join() === usual[2].join());
+  check('Reef is the same ships in Mint and Lilac', nine(0, 'reef').join() === nine(3, 'reef').join());
+
+  section('the Setup');
+  await open('&setup'); const row = () => [...d.querySelectorAll('#shipPicks .shipPick')], on = (list) => list.filter((b) => b.classList.contains('on') && b.getAttribute('aria-checked') === 'true').map((b) => b.dataset.fleet).join();
+  check('your colour\'s three, the first chosen', row().map((b) => b.textContent).join() === 'Gravity,Orb,Reef' && on(row()) === 'gravity');
+  check('big enough to tap, inside the screen', row().every(inside));
+  await press(row()[1]);
+  check('a tap on Orb: chosen and kept', on(row()) === 'orb' && JSON.parse(localStorage.getItem(PICKS_KEY))[0] === 'orb');
+  check('the map flies your pick, the bots their usual ones', L.view.fleetOf(L.ME) === 'orb' && L.g.players.filter((p) => p.id !== L.ME).every((p) => L.view.fleetOf(p.id) === null));
+  { const lum = (c) => { const x = document.createElement('canvas'); x.width = x.height = 24; const y = x.getContext('2d'); y.drawImage(c, 0, 0, 24, 24); return [...y.getImageData(0, 0, 24, 24).data]; };
+    const cv = (i) => lum(row()[i].querySelector('canvas')), off = (p, r) => p.reduce((a, v, i) => a + Math.abs(v - r[i]), 0) / p.length, three = () => { const [a, b, c] = [cv(0), cv(1), cv(2)]; return [off(a, b), off(b, c), off(a, c)]; };
+    check('three pictures that differ, once they are loaded', await until(() => three().every((v) => v > 1), 15000), three().map((v) => v.toFixed(1)).join()); }
+  await open('&setup'); check('after a reload it is still Orb', on(row()) === 'orb' && L.view.fleetOf(L.ME) === 'orb');
+  for (const [W, H] of [[360, 640], [740, 360], [1280, 720]]) { frame.style.width = `${W}px`; frame.style.height = `${H}px`; await wait(200); check(`${W} x ${H}: the row fits`, row().every((b) => { b.scrollIntoView({ block: 'nearest' }); return inside(b); })); }
+  frame.style.width = frame.style.height = '';
+
+  section('the Hangar, in a running game');
+  await open(''); L.hangarView.open(L.looks, 'mothership'); await wait(300); const H = () => [...d.querySelectorAll('#hangar .hg-ships .shipPick')];
+  check('the same three, yours chosen', H().map((b) => b.dataset.fleet).join() === TEAM_FLEETS[0].join() && on(H()) === 'orb');
+  await press(H()[2]); check('a tap on Reef: on the map at once', on(H()) === 'reef' && L.view.fleetOf(L.ME) === 'reef');
+  L.hangarView.show('fleet'); const fl = !q('#hangar .hg-ships').hidden; L.hangarView.show('wing'); const wi = q('#hangar .hg-ships').hidden; L.hangarView.show('commander'); const cm = q('#hangar .hg-ships').hidden;
+  check('on the ships\' tabs, not on Wing and commander', fl && wi && cm);
+  for (const [W, h] of [[360, 640], [740, 360]]) { frame.style.width = `${W}px`; frame.style.height = `${h}px`; L.hangarView.show('mothership'); await wait(200); const g = q('#hangar .hg-grid').getBoundingClientRect(), r = q('#hangar .hg-ships').getBoundingClientRect(); check(`${W} x ${h}: the row fits, the looks under it`, H().every(inside) && g.top >= r.bottom && g.height > 60, `${r.bottom} ${g.top} ${g.height}`); }
+  frame.style.width = frame.style.height = ''; L.hangarView.close();
+  { const p = L.g.players.find((x) => x.id !== L.ME), had = p.merc; p.merc = { owner: L.ME, crew: 0 }; check('your merc flies your ships', L.view.fleetOf(p.id) === 'reef'); p.merc = had; }
+  await open('&setup&ships=0'); check('without 3D ships there is nothing to choose', await until(() => q('#shipPicks').getClientRects().length === 0, 3000));
+
+  section('online');
+  const lobby = createLobby({ seed: () => 5, seal: (o) => JSON.stringify(o), unseal: (s) => JSON.parse(s) });
+  class FakeSocket {
+    constructor(url) { this.url = url; this.readyState = 0; setTimeout(() => { this.readyState = 1; this.c = lobby.connect((text) => setTimeout(() => { if (this.readyState === 1) this.onmessage?.({ data: text }); }, 10)); this.onopen?.(); }, 10); }
+    send(text) { if (this.readyState === 1) this.c.message(text); }
+    close() { if (this.readyState === 3) return; this.readyState = 3; this.c?.close(); this.onclose?.(); }
+  }
+  let last = performance.now(); clock = setInterval(() => { const now = performance.now(); lobby.step((now - last) / 1000); last = now; }, 50);
+  frame.remove(); frame = document.createElement('iframe'); frame.src = '../games/lms.html?test&gl=0&galaxy&server=ws://game.test/lms'; document.body.append(frame);
+  await until(() => frame.contentWindow?.__lms?.galView, 15000); w = frame.contentWindow; d = frame.contentDocument; q = (s) => d.querySelector(s); L = w.__lms; w.WebSocket = FakeSocket; safeCapture(w);
+  check('in the galaxy online', await until(() => L.net?.sys != null && L.running, 20000)); if (L.galView.isOpen) q('#cam-galaxy').click();
+  const gx = lobby.galaxy, token = localStorage.getItem('lms.token.game.test'), team = gx.person(token).team, me = () => lobby.matches.find((m) => m.seats.has(token)), three = TEAM_FLEETS[team];
+  const bob = { got: [] }, bc = lobby.connect((text) => { const m = JSON.parse(text); bob.got.push(m); if (m.t === 'welcome') bob.token = m.token; });
+  bob.say = (m) => bc.message(JSON.stringify(m)); bob.say({ t: 'hello', v: VERSION }); gx.people.set(bob.token, { team, sys: gx.gal.homes[team], carry: null }); bob.say({ t: 'galaxy', name: 'Bob' });
+  await until(() => me().seats.has(bob.token), 3000);
+  const bobPid = me().seats.get(bob.token).pid, myPid = me().seats.get(token).pid, heard = () => bob.got.findLast((m) => m.t === 'seat' && m.pid === myPid)?.ships, first = new Map(bob.got.find((m) => m.t === 'start').ships).get(myPid);
+  check('Bob hears at his start what you fly', first === L.view.fleetOf(L.ME), String(first));
+  L.hangarView.open(L.looks, 'mothership'); await wait(200); await press([...d.querySelectorAll('#hangar .hg-ships .shipPick')][1]);
+  check('you change in the Hangar: Bob sees it', await until(() => heard() === three[1], 4000), String(heard()));
+  bob.say({ t: 'ships', fleet: three[2] }); check('Bob picks: his ships change on your map', await until(() => L.view.fleetOf(bobPid) === three[2], 3000));
+  bob.say({ t: 'ships', fleet: TEAM_FLEETS[(team + 1) % 4][0] }); bob.say({ t: 'ships', fleet: { a: 1 } }); await wait(400);
+  check('another team\'s fleet is refused', L.view.fleetOf(bobPid) === three[2]);
+  bob.say({ t: 'leave' }); check('Bob leaves: his seat has no pick', await until(() => !L.net.ships.has(bobPid), 3000));
+} catch (e) { check('ran without an error', false, e.stack || String(e)); }
+clearInterval(clock); frame?.remove(); restore?.();
+t.done();
+</script>

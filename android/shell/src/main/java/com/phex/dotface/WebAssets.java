@@ -156,7 +156,7 @@ final class WebAssets {
     /** A bundled library file, open to every page (module scripts load with CORS); null = fetch it from the web. */
     private static WebResourceResponse vendor(Context c, String asset) {
         try {
-            InputStream in = c.getAssets().open(asset);
+            InputStream in = own(c, asset);
             Map<String, String> headers = new HashMap<>();
             headers.put("Access-Control-Allow-Origin", "*");
             headers.put("Cache-Control", "max-age=31536000");
@@ -289,7 +289,7 @@ final class WebAssets {
      */
     static InputStream open(Context c, String path) throws IOException {
         try {
-            return c.getAssets().open(path);
+            return own(c, path);
         } catch (IOException e) {
             ResFiles res = ResFiles.of(c);
             ResFiles.Entry big = res == null ? null : res.find(path);
@@ -298,9 +298,18 @@ final class WebAssets {
         }
     }
 
+    /** A file of the set of pages and scripts in use (WebSet), or of the APK: never both mixed. */
+    static InputStream own(Context c, String path) throws IOException {
+        WebSet.Set set = path.startsWith("web/") ? WebSet.active(c) : null;
+        if (set == null) return c.getAssets().open(path);
+        WebSet.Item it = set.find(path);
+        if (it == null) throw new java.io.FileNotFoundException(path);
+        return it.stay ? c.getAssets().open(path) : new java.io.FileInputStream(set.file(path));
+    }
+
     /** Does the app have this file, in the APK or to download? (Downloads nothing.) */
     static boolean has(Context c, String path) {
-        try (InputStream in = c.getAssets().open(path)) {
+        try (InputStream in = own(c, path)) {
             return in.read() >= 0;
         } catch (IOException e) {
             ResFiles res = ResFiles.of(c);
@@ -317,6 +326,9 @@ final class WebAssets {
 
     /** The file's size, or -1 when the APK keeps it compressed (only stored files say it cheaply). */
     private static long length(Context c, String path) {
+        WebSet.Set set = path.startsWith("web/") ? WebSet.active(c) : null;
+        WebSet.Item it = set == null ? null : set.find(path);
+        if (it != null) return it.size;
         try (AssetFileDescriptor fd = c.getAssets().openFd(path)) {
             return fd.getLength();
         } catch (IOException e) {
@@ -337,6 +349,7 @@ final class WebAssets {
         if (p.endsWith(".png")) return "image/png";
         if (p.endsWith(".ttf")) return "font/ttf";
         if (p.endsWith(".jpg")) return "image/jpeg";
+        if (p.endsWith(".webp")) return "image/webp";
         if (p.endsWith(".svg")) return "image/svg+xml";
         return "application/octet-stream";
     }

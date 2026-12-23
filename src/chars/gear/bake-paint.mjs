@@ -10,7 +10,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // rule({ h, s, v, part }) -> 'suit' | 'trim' | null. h 0..360, s and v 0..1 of the picture's colour;
-// part: head, torso, arm, forearm, hand, hip, leg, foot. Skin, hair and faces are never either.
+// part: head, torso, arm, forearm, hand, hip, leg (the thigh), calf, foot;
+// y: how high on the body, 0 the soles, 1 the top. Skin, hair and faces are never either.
 const RULES = {
   // his vest; the gloves and the boots
   'punk-man': ({ h, s, v, part }) => {
@@ -23,7 +24,7 @@ const RULES = {
   mechanic: ({ h, s, v, part }) => {
     if (part === 'head') return null;
     if (h > 200 && h < 250 && s > 0.27 && v > 0.09) return 'suit';
-    return (part === 'forearm' || part === 'hand' || part === 'leg') && s < 0.16 && v > 0.36 ? 'trim' : null;
+    return (part === 'forearm' || part === 'hand' || part === 'leg' || part === 'calf') && s < 0.16 && v > 0.36 ? 'trim' : null;
   },
   // the vest; its teal piping
   'polar-bear': ({ h, s, v, part }) => {
@@ -31,25 +32,60 @@ const RULES = {
     if (h > 165 && h < 215 && s > 0.3 && v > 0.2) return 'trim';
     return part !== 'hip' && v < 0.42 && s < 0.4 ? 'suit' : null;
   },
+  // the jacket; gloves and boots
+  captain: ({ h, s, v, part, y }) => {
+    if (part === 'torso' || part === 'arm' || part === 'forearm') return h > 160 && h < 260 && s > 0.12 && v < 0.5 ? 'suit' : null;
+    return (part === 'hand' || y < 0.245) && v < 0.45 ? 'trim' : null;
+  },
+  // the pale armour plates; the teal ones between them (the lines on her skin are brighter)
+  raider: ({ h, s, v, part }) => {
+    if (part === 'head' || part === 'arm') return null; // on the arms only the edges of those lines would match
+    if (h > 160 && h < 220 && s > 0.22 && v > 0.12 && v < 0.5) return 'trim';
+    return s < 0.17 && v > 0.36 ? 'suit' : null;
+  },
+  // the jacket; the boots
+  'punk-woman': ({ h, s, v, part }) => {
+    if (part === 'torso' || part === 'arm' || part === 'forearm') return v < 0.34 && s < 0.3 ? 'suit' : null;
+    return (part === 'calf' || part === 'foot') && v < 0.3 && s < 0.24 ? 'trim' : null;
+  },
+  // the red of jacket and trousers; the gold edges
+  'femme-fatale': ({ h, s, v, part }) => {
+    if (part === 'head') return null;
+    if (h > 330 && s > 0.45 && v < 0.75) return 'suit';
+    return h > 24 && h < 50 && s > 0.25 && v > 0.3 ? 'trim' : null;
+  },
+  // the navy cloth and its teal panels; the gold edges
+  delinda: ({ h, s, v, part }) => {
+    if (part === 'head' || part === 'hand') return null;
+    if (h > 165 && h < 265 && s > 0.2 && v > 0.08) return 'suit';
+    return h > 22 && h < 60 && s > 0.14 && v > 0.4 ? 'trim' : null;
+  },
+  // the dark leather of his trousers and gloves; the gold of his guards and boots (not on the chest: his hair lies there)
+  warrior: ({ h, s, v, part }) => {
+    if (part === 'head' || part === 'torso' || part === 'arm') return null;
+    if ((part === 'leg' || part === 'calf' || part === 'hand') && v < 0.36 && s < 0.34) return 'suit';
+    return (part === 'forearm' || part === 'calf' || part === 'foot') && h > 24 && h < 56 && s > 0.24 && v > 0.3 ? 'trim' : null;
+  },
 };
 
 const PAGE = `<!doctype html><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><script type="module">
 import * as THREE from 'three';
 import { buildTextured } from '/src/chars/cast/build-textured.js';
-const N = 1024, PARTS = ['head', 'torso', 'arm', 'forearm', 'hand', 'hip', 'leg', 'foot'];
-const partOf = (b) => /Head|Neck|Eye|Facial/.test(b) ? 0 : /Spine|Waist|Clavicle/.test(b) ? 1 : /Upperarm/.test(b) ? 2 : /Forearm|Elbow/.test(b) ? 3 : /Hand|Thumb|Index|Mid|Ring|Pinky/.test(b) ? 4 : /Hip|Pelvis|Root/.test(b) ? 5 : /Foot|Toe/.test(b) ? 7 : 6;
+const N = 1024, PARTS = ['head', 'torso', 'arm', 'forearm', 'hand', 'hip', 'leg', 'foot', 'calf'];
+const partOf = (b) => /Head|Neck|Eye|Facial/.test(b) ? 0 : /Spine|Waist|Clavicle/.test(b) ? 1 : /Upperarm/.test(b) ? 2 : /Forearm|Elbow/.test(b) ? 3 : /Hand|Thumb|Index|Mid|Ring|Pinky/.test(b) ? 4 : /Hip|Pelvis|Root/.test(b) ? 5 : /Foot|Toe/.test(b) ? 7 : /Calf/.test(b) ? 8 : 6;
 window.bake = async (who, ruleText) => {
   const rule = eval(ruleText), c = await buildTextured(new THREE.Scene(), who), g = c.model.geometry, uv = g.attributes.uv, ix = g.index.array;
   const SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, bones = c.mesh.skeleton.bones, part = new Uint8Array(uv.count);
   for (let i = 0; i < uv.count; i++) { let k = 0; for (let j = 1; j < 4; j++) if (SW.getComponent(i, j) > SW.getComponent(i, k)) k = j; part[i] = partOf(bones[SI.getComponent(i, k)].name); }
   // which part every texel lies on (0: none, else part + 1)
-  const on = new Uint8Array(N * N), w = (x) => x - Math.floor(x);
+  const on = new Uint8Array(N * N), high = new Float32Array(N * N), P3 = g.attributes.position, v3 = new THREE.Vector3(), w = (x) => x - Math.floor(x);
+  c.model.updateMatrixWorld(true); const ys = Float32Array.from({ length: uv.count }, (_, i) => v3.fromBufferAttribute(P3, i).applyMatrix4(c.model.matrixWorld).y), lowest = ys.reduce((a, b) => Math.min(a, b)), tall = ys.reduce((a, b) => Math.max(a, b)) - lowest;
   for (let t = 0; t < ix.length; t += 3) {
     const [a, b, d] = [ix[t], ix[t + 1], ix[t + 2]], ax = w(uv.getX(a)) * N, ay = w(uv.getY(a)) * N, bx = w(uv.getX(b)) * N, by = w(uv.getY(b)) * N, dx = w(uv.getX(d)) * N, dy = w(uv.getY(d)) * N;
     const area = (bx - ax) * (dy - ay) - (dx - ax) * (by - ay); if (!area) continue;
     for (let y = Math.max(0, Math.floor(Math.min(ay, by, dy))); y <= Math.min(N - 1, Math.ceil(Math.max(ay, by, dy))); y++) for (let x = Math.max(0, Math.floor(Math.min(ax, bx, dx))); x <= Math.min(N - 1, Math.ceil(Math.max(ax, bx, dx))); x++) {
       const px = x + 0.5, py = y + 0.5, u = ((px - ax) * (dy - ay) - (dx - ax) * (py - ay)) / area, v = ((bx - ax) * (py - ay) - (px - ax) * (by - ay)) / area;
-      if (u > -0.6 && v > -0.6 && u + v < 1.6 && (!on[y * N + x] || (u >= 0 && v >= 0 && u + v <= 1))) on[y * N + x] = part[a] + 1;
+      if (u > -0.6 && v > -0.6 && u + v < 1.6 && (!on[y * N + x] || (u >= 0 && v >= 0 && u + v <= 1))) { on[y * N + x] = part[a] + 1; high[y * N + x] = ((1 - u - v) * ys[a] + u * ys[b] + v * ys[d] - lowest) / tall; }
     }
   }
   const cv = new OffscreenCanvas(N, N), x2 = cv.getContext('2d', { willReadFrequently: true }); x2.imageSmoothingQuality = 'high'; x2.drawImage(c.model.material.map.image, 0, 0, N, N);
@@ -57,7 +93,7 @@ window.bake = async (who, ruleText) => {
   for (let i = 0; i < N * N; i++) {
     if (!on[i]) continue;
     const r = P.data[i * 4] / 255, gg = P.data[i * 4 + 1] / 255, b = P.data[i * 4 + 2] / 255, mx = Math.max(r, gg, b), d = mx - Math.min(r, gg, b);
-    const h = d ? 60 * (mx === r ? ((gg - b) / d + 6) % 6 : mx === gg ? (b - r) / d + 2 : (r - gg) / d + 4) : 0, k = rule({ h, s: mx ? d / mx : 0, v: mx, part: PARTS[on[i] - 1] });
+    const h = d ? 60 * (mx === r ? ((gg - b) / d + 6) % 6 : mx === gg ? (b - r) / d + 2 : (r - gg) / d + 4) : 0, k = rule({ h, s: mx ? d / mx : 0, v: mx, part: PARTS[on[i] - 1], y: high[i] });
     cls[i] = k === 'suit' ? 1 : k === 'trim' ? 2 : 0;
   }
   // single specks go: every texel takes what most of its neighbours on the model are, twice

@@ -17,8 +17,14 @@
 /* the shared moves: six in a row, three where the controls are a narrow column */
 #fights { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 @media (orientation: landscape) and (max-height: 560px) { #fights { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* more moves: a tab a kind, its moves in a row that scrolls; in the same place while it is open */
+#kinds .pt-tab { flex: 1 1 auto; }
 /* the outfit: in the moves' place while it is open, so the picture keeps its room */
 .wear { display: flex; flex-direction: column; gap: 8px; }
+#slots .pt-tab { position: relative; flex: 1 1 auto; } /* a long word gets the wider tab */
+#slots .worn::after { content: ''; position: absolute; top: 6px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--mood-amber); } /* something is worn there */
+#gear { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); } /* as many as fit with their words whole: the panel is narrow beside the picture too */
+.wear[hidden], #gear[hidden], #more .vw-pick[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -38,13 +44,21 @@
   <div class="vw-dock" id="bar">
     <div id="moves" class="pt-tabs" role="tablist" aria-label="Move"></div>
     <div id="fights" class="vw-keys" role="group" aria-label="Shared moves"></div>
+    <div id="more" class="wear" role="group" aria-label="More moves" hidden>
+      <div id="kinds" class="pt-tabs stack" role="tablist" aria-label="Kind of move"></div>
+      <div id="extra" class="vw-pick" role="group" aria-label="Moves from Hyper3D Rodin"></div>
+    </div>
     <div id="wear" class="wear" role="group" aria-label="Outfit" hidden>
+      <div id="slots" class="pt-tabs stack" role="tablist" aria-label="Where it goes"></div>
       <div id="gear" class="vw-keys" role="group" aria-label="Gear"></div>
-      <div id="schemes" class="vw-dots stack" style="--n: 6" role="group" aria-label="Colours"></div>
-      <div id="glows" class="vw-dots stack" style="--n: 7" role="group" aria-label="Glow"></div>
+      <div id="colours" class="wear">
+        <div id="schemes" class="vw-dots stack" style="--n: 6" role="group" aria-label="Colours"></div>
+        <div id="glows" class="vw-dots stack" style="--n: 7" role="group" aria-label="Glow"></div>
+      </div>
     </div>
     <div id="keys" class="vw-keys">
       <button id="dress" class="pt-key" data-ic="outfit" aria-pressed="false" hidden><span>Outfit</span></button>
+      <button id="extras" class="pt-key" data-ic="moves" aria-pressed="false"><span>Moves</span></button>
       <button id="look" class="pt-key" data-ic="textured" hidden><span>Textured</span></button>
       <button id="tour" class="pt-key" data-ic="tour" aria-pressed="false"><span>Play all</span></button>
       <button id="sound" class="pt-key" data-ic="sound"><span>Sound</span></button>
@@ -54,7 +68,8 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 // The rigged characters page: every character in src/chars/cast/rigged.js.
-// ?who=<id>&move=idle|look|swing, or a shared move (src/chars/moves/play.js SHOWS): walk|punch|kick|block|hit|fall;
+// ?who=<id>&move=idle|look|swing, or a shared move (src/chars/moves/play.js SHOWS): walk|punch|kick|block|hit|fall,
+// or one behind the Moves key (src/chars/moves/more.js MORE): ?move=salute; they load when first wanted; ?more=1 opens that key;
 // ?look=dots draws a textured character in dots too.
 // ?voice=0 starts with Sound off (the lines still move the mouth); Sound turns it on and off.
 // ?tour=1 plays them all, one after the other, looking around (Play all); ?tourSecs=<s> how long each stays.
@@ -68,43 +83,46 @@ import { buildRigged } from '../src/chars/cast/build-rigged.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
 import * as THREE from 'three';
 import { createActor, showPose, SHOWS } from '../src/chars/moves/play.js';
+import { MORE, MORE_GROUPS, loadMore, morePose } from '../src/chars/moves/load-more.js';
 import { buildTextured } from '../src/chars/cast/build-textured.js';
 import { createTalker, talkTurns, moodOf, TALK_LINES } from '../src/chars/talk.js';
-import { createVoice } from '../src/chars/voice.js';
+import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
 import { createOutfit } from '../src/chars/gear/wear.js';
-import { GEAR, SCHEMES, GLOWS, gearFor, cleanOutfit, toggleGear } from '../src/chars/gear/gear.js';
+import { GEAR, SCHEMES, GLOWS, SLOT_TABS, gearFor, slotsOf, cleanOutfit, toggleGear } from '../src/chars/gear/gear.js';
 import { viewKey, dressKeys, lit, pickRow, onStage } from '../ui/viewer.js';
 
 const NAMES = { idle: ['Idle', 'idle'], look: ['Look around', 'look'], swing: ['Swing', 'swing'], walk: ['Walk', 'walk'], punch: ['Punch', 'punch'], kick: ['Kick', 'kick'], block: ['Block', 'block'], hit: ['Get hit', 'gethit'], fall: ['Fall', 'fall'] }; // a move's word and icon
 const $ = (id) => document.getElementById(id), canvas = $('gl'), q = new URLSearchParams(location.search);
 const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
-const state = window.__rigged = { look: q.get('look') === 'dots' ? 'dots' : 'textured', textured: false, who: null, steps: [], progress: 0, error: null, move: q.get('move') in NAMES ? q.get('move') : 'idle', count: 0, frames: 0, view: null, tour: false, tourShown: 0, loading: false, shownAt: 0 };
+const state = window.__rigged = { look: q.get('look') === 'dots' ? 'dots' : 'textured', textured: false, who: null, steps: [], progress: 0, error: null, move: q.get('move') in NAMES ? q.get('move') : 'idle', more: q.get('more') === '1' || q.get('move') in MORE, kind: MORE[q.get('move')]?.group ?? 'stand', moveError: null, count: 0, frames: 0, view: null, tour: false, tourShown: 0, loading: false, shownAt: 0 };
 const TOUR_SECS = +(q.get('tourSecs') || 9); // how long each character looks around in Play all (a choice)
 // In Play all each character says a line in its own voice (src/chars/voice.js, docs/voices.md), the
 // mouth in the shapes of its sounds, the face in the line's mood (src/chars/talk.js); the lines go round the list, one each.
 const talker = createTalker(), TYPE = 16; // letters a second when there is no voice file (a choice)
-const voice = createVoice({ on: q.get('voice') !== '0' });
+const voice = state.voice = createVoice({ on: q.get('voice') !== '0' });
 // Sound is on from the start; a browser lets it begin only after a touch, so a tour opened by a link
-// shows "Tap for sound" and the first tap says the current line again, aloud. The Sound pill turns it off.
+// shows "Tap for sound", and the words wait for that tap (Phex: words that start, reset and start again are a
+// bug). The Sound pill turns it off: then they just type.
 let heard = false;
 addEventListener('pointerdown', (e) => {
   voice.unlock(); if (heard) return; heard = true; $('tapsound').hidden = true;
   if (e.target?.closest?.('#sound, #tour')) return; // those taps do their own thing
-  if (state.tour && state.line && voice.on && !state.saying) { state.lineN--; sayLine(state.who); } // the line again, now aloud
+  if (state.tour && state.who && !state.loading && voice.on && !state.line) sayLine(state.who); // the line that waited, aloud
 }, true);
-Object.assign(state, { lineN: 0, line: null, at: 0, saying: null, jaw: 0, hold: TOUR_SECS, lineStart: 0 });
-function sayLine(who) { // the next line, said aloud when there is a file for it
-  voice.stop(); state.saying = null; state.at = 0; state.hold = TOUR_SECS;
-  if (!talks(who)) { state.line = null; $('say').hidden = true; return; }
+Object.assign(state, { waitVoice: 0, greet: null, saidAt: 0, lineN: 0, line: null, at: 0, saying: null, jaw: 0, hold: TOUR_SECS, lineStart: 0 });
+function sayLine(who) { // the next line, said aloud when there is a file for it: the words wait for it to load
+  voice.stop(); state.saying = null; state.waitVoice = 0; state.at = 0; state.saidAt = 0; state.hold = TOUR_SECS;
+  if (!talks(who) || state.tour && voice.on && !heard) { state.line = null; $('say').hidden = true; return; }
   const text = TALK_LINES[state.lineN++ % TALK_LINES.length], n = state.lineN;
   state.line = text; state.lineStart = performance.now(); $('say').textContent = ''; $('say').hidden = false;
-  if (voice.on && voice.has(who, text)) voice.play(who, text).then((v) => {
-    if (state.lineN !== n || !state.tour || state.who !== who) { v?.stop(); return; }
-    state.saying = v; if (v) { state.lineStart = performance.now(); state.hold = Math.max(TOUR_SECS, v.dur + 1.5); }
-  });
+  if (voice.on && voice.has(who, text)) { const until = state.waitVoice = performance.now() + VOICE_WAIT; state.hold = Math.max(TOUR_SECS, (until - state.shownAt) / 1000 + text.length / TYPE + 1.5); voice.play(who, text).then((v) => {
+    if (state.lineN !== n || !(state.tour || state.greet === who) || state.who !== who || performance.now() > until) { v?.stop(); return; } // (too late: the words went without it)
+    state.waitVoice = 0; state.saying = v; state.lineStart = performance.now();
+    state.hold = Math.max(TOUR_SECS, (state.lineStart - state.shownAt) / 1000 + (v ? v.dur : text.length / TYPE) + 1.5);
+  }); }
   else state.hold = Math.max(TOUR_SECS, text.length / TYPE + 1.5);
 }
-function hush() { voice.stop(); state.saying = null; state.line = null; $('say').hidden = true; }
+function hush() { voice.stop(); state.saying = null; state.line = null; state.greet = null; state.saidAt = 0; $('say').hidden = true; }
 
 // Loading in steps, each shown in the row of dots (the work between them holds the page).
 const DOTS = 12;
@@ -146,23 +164,24 @@ async function show(who) {
   }
   await step(1, 'Ready');
   if (mine !== asked) { c.dispose?.(); return; }
-  if (c.model) { // before anything moves it: the outfit is measured on the body at rest
+  if (c.model || !c.R.texture) { // before anything moves it: the outfit is measured on the body at rest
     c.outfit = createOutfit(c, who);
     if (c.outfit) await c.outfit.set(outfitOf(who)).catch((e) => { state.gearError = String(e?.message ?? e); });
     if (mine !== asked) { c.outfit?.dispose(); c.dispose?.(); return; }
   }
   c.actor = createActor(c); // at rest still
   c.view = createView({ nose: [0, c.mid, 0], yaw: 0.35, camera: { target: [0, 0.4, 0], pitch: 0.08, dist: c.h * 2.35 } });
-  for (const b of $('fights').children) b.disabled = !!c.R.stiff; // its hands and cape are in the way (rigged.js)
-  if (c.R.stiff && state.move in SHOWS) setMove('idle', true);
+  for (const b of [...$('fights').children, ...$('extra').children]) b.disabled = !!c.R.stiff; // its hands and cape are in the way (rigged.js)
+  if (c.R.stiff && (state.move in SHOWS || state.move in MORE)) setMove('idle', true);
   cur = c; Object.assign(state, { who, count: c.dots?.count ?? c.count, view: c.view, dots: c.dots ?? { pos: c.highlights.geometry.attributes.position.array }, textured: !!c.model });
   canvas.hidden = !!c.model; texCanvas.hidden = !c.model;
   showOutfit();
   $('look').hidden = !c.R.texture; lit($('look'), state.look === 'textured');
   document.documentElement.style.setProperty('--tint-a', c.R.tint[0]); document.documentElement.style.setProperty('--tint-b', c.R.tint[1]);
+  credit();
   $('name').textContent = c.R.title; $('name').hidden = !state.tour;
   $('load').hidden = true; state.loading = false; state.shownAt = performance.now(); t0 = performance.now();
-  if (state.tour) sayLine(who); else hush();
+  if (state.tour || state.greet === who) sayLine(who); else hush();
 }
 // Play all: each character in turn, looking around, then the next; any other tap stops it.
 function setTour(on) {
@@ -170,8 +189,29 @@ function setTour(on) {
   if (on) { setMove('look', true); const ids = Object.keys(RIGGED); if (!state.who && !state.loading) show(ids[0]); else { state.shownAt = performance.now(); if (state.who && !state.loading) sayLine(state.who); } }
   else hush();
 }
+// A tapped name: that character comes and says one line (Phex: "when i click others they aint talking"); tapped again, the next line.
+function greet(who) {
+  if (state.tour) setTour(false); else hush();
+  state.greet = who;
+  if (state.who === who && !state.loading) sayLine(who); else show(who);
+}
 function nextInTour() { const ids = Object.keys(RIGGED); state.tourShown++; show(ids[(ids.indexOf(state.who) + 1) % ids.length]); }
-function setMove(m, keepTour = false) { if (!keepTour && state.tour) setTour(false); state.move = m; t0 = performance.now(); for (const b of $('bar').querySelectorAll('[data-move]')) lit(b, b.dataset.move === m); }
+function credit() { $('credit').textContent = state.moveError ? 'Could not load the moves. Tap one to try again.' : `Made from Phex's pictures with ${cur?.R.made ?? 'Tripo'} · ${state.move in MORE ? 'move from Rodin' : 'drag to turn'}`; }
+let wanted = 0; // the newest move asked for: one that loads must not come after another was tapped
+function setMove(m, keepTour = false) {
+  if (!keepTour && state.tour) setTour(false);
+  const mine = ++wanted, go = () => { state.move = m; credit(); t0 = performance.now(); for (const b of $('bar').querySelectorAll('[data-move]')) lit(b, b.dataset.move === m); };
+  state.moveError = null;
+  if (!(m in MORE)) return go();
+  loadMore().then(() => { if (mine === wanted && !cur?.R.stiff) go(); }, (e) => { if (mine === wanted) { state.moveError = String(e?.message ?? e); credit(); } });
+}
+// More moves: their tabs and rows take the moves' place while Moves is on, as the outfit's keys do.
+function showMore() {
+  lit($('extras'), state.more); $('more').hidden = !state.more;
+  for (const b of $('kinds').children) lit(b, b.dataset.kind === state.kind);
+  for (const b of $('extra').children) b.hidden = MORE[b.dataset.move].group !== state.kind;
+  $('extra').scrollLeft = 0; toMove([...$('extra').children].find((b) => !b.hidden && b.classList.contains('on')));
+}
 
 // The outfit (docs/gear.md): its keys take the moves' place while Outfit is on.
 const KEEP = 'pointella-outfits';
@@ -183,11 +223,13 @@ function wearIt(next) {
   const c = cur, who = state.who; if (!c?.outfit) return;
   const o = cleanOutfit(who, next); state.outfit = o; state.gearError = null; litOutfit();
   try { localStorage.setItem(KEEP, JSON.stringify({ ...kept(), [who]: o })); } catch { /* private window: it just is not kept */ }
-  c.outfit.set(o).catch((e) => { if (cur !== c) return; state.gearError = String(e?.message ?? e); state.outfit = c.outfit.outfit; litOutfit(); });
+  c.outfit.set(o).then(() => { if (cur === c && c.dots) { state.dots = c.dots; state.count = c.dots.count; } }).catch((e) => { if (cur !== c) return; state.gearError = String(e?.message ?? e); state.outfit = c.outfit.outfit; litOutfit(); });
 }
 function litOutfit() {
   const o = state.outfit; if (!o) return;
-  for (const b of $('gear').children) lit(b, o.gear.includes(b.dataset.gear));
+  for (const b of $('gear').children) { lit(b, o.gear.includes(b.dataset.gear)); b.hidden = GEAR[b.dataset.gear].slot !== state.slot; }
+  const dyes = state.slot === 'colours'; $('gear').hidden = dyes; $('colours').hidden = !dyes;
+  for (const b of $('slots').children) { lit(b, b.dataset.slot === state.slot); b.classList.toggle('worn', o.gear.some((id) => GEAR[id].slot === b.dataset.slot) || (b.dataset.slot === 'colours' && (o.scheme !== 'original' || o.glow !== 'scheme'))); }
   for (const b of $('schemes').children) lit(b, o.scheme === b.dataset.scheme);
   for (const b of $('glows').children) lit(b, o.glow === b.dataset.glow);
 }
@@ -196,21 +238,32 @@ for (const [id, S] of Object.entries(SCHEMES)) $('schemes').append(dotKey(S.name
 for (const [id, G] of Object.entries(GLOWS)) $('glows').append(dotKey(G.dot ? G.name : 'Auto', G.dot ?? 'var(--ink-muted)', { glow: id }, () => wearIt({ ...state.outfit, glow: id })));
 function showOutfit() { // after a character came, or Outfit was tapped
   const can = !!cur?.outfit, open = can && state.dressing; state.outfit = can ? cur.outfit.outfit : null; state.wearing = can ? cur.outfit : null;
-  $('dress').hidden = !can; lit($('dress'), open); $('wear').hidden = !open; $('moves').hidden = $('fights').hidden = open;
-  if (can && $('gear').dataset.who !== state.who) { $('gear').dataset.who = state.who; $('gear').replaceChildren(...gearFor(state.who).map((id) => viewKey(GEAR[id].name, GEAR[id].icon, { data: { gear: id }, onclick: () => wearIt(toggleGear(state.who, state.outfit, id)) }))); }
+  $('dress').hidden = !can; lit($('dress'), open); $('wear').hidden = !open; if (open) state.more = false; showMore(); $('moves').hidden = $('fights').hidden = open || state.more;
+  if (can && $('gear').dataset.who !== state.who) { // one slot's pieces at a time, a tab a slot, and one for the colours
+    const slots = [...slotsOf(state.who), 'colours'], worn = state.outfit.gear[0]; $('gear').dataset.who = state.who;
+    state.slot = slots.includes(state.slot) ? state.slot : worn ? GEAR[worn].slot : slots[0];
+    $('slots').replaceChildren(...slots.map((s) => viewKey(...(SLOT_TABS[s] ?? ['Colours', 'paint']), { tab: true, data: { slot: s }, onclick: () => { state.slot = s; litOutfit(); } })));
+    $('gear').replaceChildren(...gearFor(state.who).map((id) => viewKey(GEAR[id].name, GEAR[id].icon, { data: { gear: id }, onclick: () => wearIt(toggleGear(state.who, state.outfit, id)) })));
+    dressKeys($('wear'));
+  }
   litOutfit();
 }
+$('extras').onclick = () => { state.more = !state.more; if (state.more) { state.dressing = false; loadMore().catch(() => {}); } showOutfit(); };
 $('dress').onclick = () => { state.dressing = !state.dressing; showOutfit(); };
 
-for (const [who, R] of Object.entries(RIGGED)) $('cast').append(viewKey(R.title, null, { data: { who }, onclick: () => { if (state.tour) setTour(false); show(who); } }));
+for (const [who, R] of Object.entries(RIGGED)) $('cast').append(viewKey(R.title, null, { data: { who }, onclick: () => greet(who) }));
 const toKey = pickRow($('cast'));
 for (const m of Object.keys(MOVES)) $('moves').append(viewKey(...NAMES[m], { tab: true, data: { move: m }, onclick: () => setMove(m) }));
 for (const m of Object.keys(SHOWS)) $('fights').append(viewKey(...NAMES[m], { data: { move: m }, onclick: () => setMove(m) }));
+const KIND_ICONS = { stand: 'idle', walk: 'walk', dance: 'dance', fight: 'punch', fall: 'fall', sport: 'sport' };
+for (const [g, word] of Object.entries(MORE_GROUPS)) $('kinds').append(viewKey(word, KIND_ICONS[g], { tab: true, data: { kind: g }, onclick: () => { state.kind = g; showMore(); } }));
+for (const [m, M] of Object.entries(MORE)) $('extra').append(viewKey(M.title, null, { data: { move: m }, onclick: () => setMove(m) }));
+const toMove = pickRow($('extra'));
 dressKeys(document);
 $('look').onclick = () => { state.look = state.look === 'textured' ? 'dots' : 'textured'; show(state.who ?? Object.keys(RIGGED).at(-1)); };
 $('tour').onclick = () => setTour(!state.tour);
 const showSound = () => { lit($('sound'), voice.on); state.sound = voice.on; };
-$('sound').onclick = () => { voice.on = !voice.on; if (voice.on) voice.unlock(); else { voice.stop(); state.saying = null; } showSound(); };
+$('sound').onclick = () => { voice.on = !voice.on; if (voice.on) voice.unlock(); else { voice.stop(); state.saying = null; if (state.tour && state.who && !state.loading && !state.line) sayLine(state.who); } showSound(); };
 showSound();
 
 onStage($('stage'), (w, h) => {
@@ -230,21 +283,24 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
   requestAnimationFrame(frame);
   if (state.tour && cur && !state.loading && performance.now() - state.shownAt > state.hold * 1000) nextInTour();
   if (!cur) return;
-  const t = (performance.now() - t0) / 1000, d = cur.dots;
+  const t = (performance.now() - t0) / 1000, d = cur.dots; // the outfit of a character in dots changes them
   const now = performance.now(), dt = Math.min(0.1, (now - (state.lastT ?? now)) / 1000); state.lastT = now;
   let params = null;
   if (cur.face) { // the mouth: the line's voice (its loudness) or, without one, the letters as they type
+    const waits = !!state.line && !state.saying && now < state.waitVoice; if (waits) state.lineStart = now; // the voice is loading: the mouth rests, as in a pause
     const text = state.line, V = state.saying, secs = (now - state.lineStart) / 1000;
     if (text) state.at = V ? (V.done() ? text.length : Math.min(text.length - 1, V.said() * text.length)) : Math.min(text.length, secs * TYPE);
     const saying = !!text && state.at < text.length;
     if (text) $('say').textContent = text.slice(0, Math.floor(state.at));
-    params = talker.update(dt, { talking: saying, tune: cur.R.tune, text: text ?? '', at: state.at, mood: text ? moodOf(text) : 'neutral', level: saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
+    if (text && !saying && !state.tour) { state.saidAt ||= now; if (now - state.saidAt > 1500) hush(); } // one line, then the words go
+    params = talker.update(dt, { talking: saying, tune: cur.R.tune, text: text ?? '', at: state.at, mood: text ? moodOf(text) : 'neutral', level: waits ? 0 : saying && V ? V.level() : null, mouth: saying && V ? V.mouth?.() : null });
     state.params = params;
     state.jaw = params.jawOpen;
   }
-  const shared = state.move in SHOWS, turns = shared ? {} : MOVES[state.move](t);
+  const shared = state.move in SHOWS, turns = shared || state.move in MORE ? {} : MOVES[state.move](t);
   if (params) talkTurns(turns, t, params, !!state.line);
-  if (shared) { const S = showPose(state.move, t); cur.actor.apply(S.pose, { turns, fist: S.fist }); } else { cur.actor.home(); poseBones(cur.rest, turns); }
+  if (shared || state.move in MORE) { const S = shared ? showPose(state.move, t) : morePose(state.move, t); cur.actor.apply(S.pose, { turns, fist: S.fist }); } else { cur.actor.home(); poseBones(cur.rest, turns); }
+  if (cur.outfit) { if (cur.outfit.grips) cur.actor.grip('R'); cur.outfit.tick(t); }
   if (cur.model) { // textured: the skinned model moves on the GPU, the highlights on the CPU
     cur.update(); if (params) cur.face.set(params);
     cur.view.update(canvas.width, canvas.height);
@@ -261,7 +317,7 @@ cv.addEventListener('wheel', (e) => { if (cur) cur.view.dist = Math.max(cur.h * 
   cur.draw(cur.view, STILL, t);
   state.frames++;
 })();
-setMove(state.move);
+setMove(q.get('move') in MORE ? q.get('move') : state.move);
 show(q.get('who') in RIGGED ? q.get('who') : Object.keys(RIGGED).at(-1));
 if (q.get('tour') === '1') { setTour(true); if (voice.on) $('tapsound').hidden = false; }
 </script>

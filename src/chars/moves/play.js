@@ -13,6 +13,7 @@
 //        feet   { L: [x, y, z], R: [...] }: moves a foot by this much, the knee follows (steps)
 //        reach  { limb: 'L_Hand', to: [x, y, z], k }: brings a hand or a foot to a point (0..1), the elbow or knee follows
 //        fist   0..1, the fingers closed
+//     .grip(S, k)                    after a pose: the fingers of 'L' or 'R' closed round a thing (0..1)
 //     .home()                        its rest again, before poseBones (skin.js) moves it
 //     .spot(bone)                    where a bone is now, in the character's own space (as built)
 //     .long(limb)                    how long the arm or the leg to 'L_Hand', 'R_Foot' is
@@ -30,6 +31,8 @@ function data(name) {
   return ready.get(name);
 }
 export const MOVE_NAMES = Object.keys(CLIPS);
+/** Another move beside those of clips.js: { n, secs, loop, back, stride, q: Int16Array, hip: Float32Array } (load-more.js) */
+export function addClip(name, c) { if (name in CLIPS) throw new Error(`there is a move called ${name} already`); ready.set(name, c); }
 export function clip(name) { const c = data(name); return { ...c, secs: c.back ? c.secs * 2 : c.secs }; }
 
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion();
@@ -160,6 +163,10 @@ export function createActor(c) {
     long(limb) { const [a, b, e] = chain(limb); return P0[a].distanceTo(P0[b]) + P0[b].distanceTo(P0[e]); },
     // back to its rest places and fingers, for a move made of turns alone (skin.js poseBones)
     home() { if (moved) { order.forEach((b, i) => { b.position.copy(home[i]); b.quaternion.copy(local[i]); }); moved = false; order[0].parent.updateMatrixWorld(true); } },
+    grip(S, k = 1) {
+      moved = true;
+      for (const f of fingers) if (order[f.i].name[0] === S) { order[f.i].quaternion.copy(local[f.i]).multiply(qa.setFromAxisAngle(f.axis, f.angle * k)); order[f.i].updateMatrixWorld(true); }
+    },
     front: (x, y, o) => body.front(x, y, o, P, W, P0, inv0),
     apply(pose, { turns = {}, feet = null, reach = null, fist = 0 } = {}) {
       moved = true;

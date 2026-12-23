@@ -34,11 +34,11 @@ const button = (sel) => d().querySelector(sel);
 
 // the box round the pixels that differ between two shots of the same size
 function changed(a, b) {
+  const at = (x, y) => { if (x < 0 || y < 0 || x >= a.w || y >= a.h) return false; const i = (y * a.w + x) * 4; return Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) > 30; };
+  // a pixel with no other within two of it is a lash catching the light (Nova's), not a part that moves
+  const alone = (x, y) => { for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if ((u || v) && at(x + u, y + v)) return false; return true; };
   let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1, n = 0;
-  for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) {
-    const i = (y * a.w + x) * 4;
-    if (Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) > 30) { n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  }
+  for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) if (at(x, y) && !alone(x, y)) { n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   return x1 < 0 ? null : { x0, y0, x1, y1, n };
 }
 const count = (a, test) => { let n = 0; for (let i = 0; i < a.data.length; i += 4) if (test(a.data[i], a.data[i + 1], a.data[i + 2])) n++; return n; };
@@ -47,6 +47,8 @@ const amber = (r, g, b) => r > 200 && g > 170 && b < 150;
 const inside = (r, g, b) => r < 40 && g < 20 && b < 25; // FACE.dark itself, not the lips' red
 const tooth = (r, g, b) => r > 40 && r < 145 && r - g < 0.16 * r + 2 && g >= b; // the teeth's bone grey (FACE.teeth), not the lips' red
 const darkRed = (r, g, b) => r < 130 && g < 75 && b < 85 && r > g + 15; // the mouth's inside (face-rig.js FACE.dark)
+// what turned into the mouth's inside from picture a to b, between two rows (Ivan's leather is as dark a brown all over, so the whole picture says nothing)
+const mouth = (a, b, y0, y1) => { let n = 0; const px = (d, i) => d[i] < 40 && d[i + 1] < 14 && d[i + 2] < 18 && d[i] > d[i + 1] + 8; for (let i = Math.floor(y0) * a.w * 4, end = Math.ceil(y1) * a.w * 4; i < end; i += 4) if (px(b.data, i) && !px(a.data, i)) n++; return n; };
 // the picture changes between params a and b only between two heights (canvas pixels), and somewhere at all
 // Changed rows are whole pixels, the nose is not: a row counts from its lower edge.
 async function only(a, b, top, bottom) { const A = s().shot(a), B = s().shot(b), box = changed(A, B); s().release(); return { box, ok: !!box && box.n > 8 && box.y0 + 1 > top - 4 && box.y1 < bottom, text: box ? `${box.y0}-${box.y1} (${box.n} px), allowed ${(top - 4).toFixed(1)}-${bottom.toFixed(0)}` : 'nothing changed' }; }
@@ -95,7 +97,8 @@ try {
     const MW = S.mesh, MJ = S.meshFace.jaw; let mLow = 0, mDeep = 0;
     for (let i = 0; i < MJ.length; i++) if (MJ[i] > 0.02) { const p = at(i, MW.pos); mLow = Math.min(mLow, p[1]); if (Math.abs(p[0]) < 0.12) mDeep = Math.min(mDeep, p[2]); }
     check('the same for the plain model', mLow > M.chin - 0.05 && mDeep > -DEEP, `lowest ${mLow.toFixed(2)}, deepest ${mDeep.toFixed(2)}`);
-    const above = jawAt.filter((p) => p[1] > M.seam + 0.14 * K && Math.abs(p[0]) < 0.3 * K).length;
+    const upper = Math.max(K, -M.seam / 0.15); // lips further under the nose (Nova): the cheek beside the mouth that goes along a little is longer too
+    const above = jawAt.filter((p) => p[1] > M.seam + 0.14 * upper && Math.abs(p[0]) < 0.3 * K).length;
     check('nothing of the nose, the eyes or the brows', above === 0, above);
     // the face lines: the lower lip's line turns with the jaw, the line where the lips meet stays with the upper lip
     const lines = (y0, y1, x) => { const r = []; for (let i = 0; i < n; i++) if (kind[i * 2] === 2) { const p = at(i); if (p[1] > y0 && p[1] < y1 && Math.abs(p[0]) < x && p[2] > -0.4) r.push(J[i]); } return r; };
@@ -154,7 +157,7 @@ try {
       const r = await only({}, { jawOpen: 0.5 }, yNose, yNeck);
       check('textured: the jaw opening changes only the face between the nose and under the chin', r.ok, r.text);
       const a = s().shot({}), b = s().shot({ jawOpen: 0.5 }); s().release();
-      check('textured: the open mouth shows its dark inside (the bug: the lips stayed shut, the chin stretched)', count(b, darkRed) > count(a, darkRed) + 15, `${count(a, darkRed)} -> ${count(b, darkRed)} px`);
+      check('textured: the open mouth shows its dark inside (the bug: the lips stayed shut, the chin stretched)', mouth(a, b, yNose, yNeck) > 200, `${mouth(a, b, yNose, yNeck)} px`);
       // the gap between the lips is dark through, not the lips' texture stretched across it (Phex's close-up: a torn red slit)
       // within the mouth: between the corners, from under the upper lip down to over the lower one (the textured model's own marks)
       const T = s().textured, F = T.face.marks, lipZ = (dx) => { let best = 1, z = 0; for (let i = 0; i < T.face.n; i++) if (T.face.gap[i]) { const d = Math.abs(T.face.pos[i * 3] - T.nose[0] - F.cx - dx); if (d < best) { best = d; z = T.face.pos[i * 3 + 2] - T.nose[2]; } } return z; }; // the lips lie behind the nose tip: the view is turned, so their depth counts

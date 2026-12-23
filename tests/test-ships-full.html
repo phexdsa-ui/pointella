@@ -1,0 +1,91 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: full models of the ships test</title>
+<!--
+  The full models on the ships page (games/ships.html, docs/ships.md "Light copies and full models"), with simulated
+  touches in a phone-sized frame: the Full 4K key is there only for a ship that has one, a tap swaps the light copy for
+  the full model from the same side and back, only one full model stays in memory, two fingers zoom; and every full
+  model of the list is there, bigger than its light copy, and lies the same way.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<iframe id="stage" title="ships page"></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
+import { SHIPS, shipFiles, offSite } from '../src/ships/ships.js';
+import { REPO, repoRoot } from '../src/res/keep.js';
+import { dotsMaterial, dropShip, loadShip, shipDetail } from '../src/ships/load-ship.js';
+import * as THREE from 'three';
+const t = createChecks(document.getElementById('out')), { check, section } = t;
+const frame = document.getElementById('stage'), ids = Object.keys(SHIPS).filter((id) => SHIPS[id].full);
+const s = () => frame.contentWindow.__ships, d = () => frame.contentDocument, W = () => frame.contentWindow;
+const key = () => d().getElementById('full'), credit = () => d().getElementById('credit').textContent;
+const shows = (id, full) => until(() => s()?.ship === id && s().detail?.full === full, 90000);
+try {
+  section('the key');
+  frame.src = '../games/ships.html?ship=dusk-dart';
+  check('a ship opens as its light copy', await shows('dusk-dart', false), s()?.error);
+  check('the Full 4K key is there, not lit', !key().hidden && !key().classList.contains('on'));
+  const light = s().detail;
+  check('the line says what is on show', /^Light copy · \d+,000 faces, 2K/.test(credit()), credit());
+  await tap(d().getElementById('spin'));
+  const yaw = s().yaw;
+  await tap(key());
+  check('tap Full 4K: the full model comes', await shows('dusk-dart', true) && key().classList.contains('on'), s().error);
+  check('... with far more faces and a 4K texture', s().detail.faces > light.faces * 1.8 && s().detail.texture === 4096, JSON.stringify(s().detail));
+  check('... from the same side', s().yaw === yaw);
+  check('... and the line says so', /^Full model · \d+,000 faces, 4K/.test(credit()), credit());
+  check('... its size was said while it came', s().steps.some((x) => /full Dusk dart, \d+ MB/.test(x)), s().steps.join());
+  const f0 = s().frames; check('it is drawn frame after frame', await until(() => s().frames > f0 + 3, 30000));
+
+  section('two fingers zoom');
+  { const gl = d().getElementById('gl'), P = W().PointerEvent;
+    const put = (type, id, x) => gl.dispatchEvent(new P(type, { bubbles: true, cancelable: true, clientX: x, clientY: 320, pointerId: id, pointerType: 'touch', isPrimary: id === 1 }));
+    put('pointerdown', 1, 150); put('pointerdown', 2, 210); put('pointermove', 1, 120); put('pointermove', 2, 240);
+    check('apart: nearer, and it does not turn', Math.abs(s().zoom - 0.5) < 0.01 && s().yaw === yaw, `${s().zoom} ${s().yaw - yaw}`);
+    put('pointermove', 1, 150); put('pointermove', 2, 210);
+    check('together: back again', Math.abs(s().zoom - 1) < 0.01, s().zoom);
+    put('pointerup', 2, 210); put('pointermove', 1, 170);
+    check('one finger lifted: the other turns the ship', Math.abs(s().yaw - yaw) > 0.1 && Math.abs(s().yaw - yaw) < 0.3, s().yaw - yaw);
+    put('pointerup', 1, 170); const y = s().yaw; put('pointermove', 1, 300);
+    check('both lifted: it holds still', s().yaw === y); }
+
+  section('from ship to ship');
+  await tap(d().querySelector('#fleet [data-ship="dusk-cruiser"]'));
+  check('the next Dusk ship comes full too', await shows('dusk-cruiser', true), s().error);
+  await tap(d().querySelector('#sets [data-set="rim"]'));
+  check('a ship without a full model: its only one, no key', await shows('hauler', false) && key().hidden && !/faces/.test(credit()), credit());
+  await tap(d().querySelector('#sets [data-set="dusk"]'));
+  check('back at Dusk: full again', await shows('dusk-mothership', true) && !key().hidden, s().error);
+  check('only the one on show stays in memory', s().fulls().join() === 'dusk-mothership', s().fulls().join());
+  await tap(key());
+  check('tap Full 4K again: the light copy', await shows('dusk-mothership', false) && !key().classList.contains('on'));
+  await tap(key()); await shows('dusk-mothership', true); await tap(d().getElementById('fight'));
+  check('Battle works with a full model', await until(() => s().battle?.data.shots[0] > 0, 60000), s().error);
+  { const e = frameErrors(frame); check('no errors in the page', !e.length, e.join(' | ')); }
+  frame.src = 'about:blank'; await wait(200);
+
+  section('every full model');
+  check('on the published site they come from the repo, else from beside the page', repoRoot('../', 'phexdsa-ui.github.io') === REPO && repoRoot('../', 'localhost') === '../' && repoRoot('../', 'appassets.androidplatform.net') === '../');
+  check('... the light copies of Thorn, Dusk and any newer fleet too, the older fleets stay on the site', Object.keys(SHIPS).every((id) => offSite(id) === !['gravity', 'terran', 'alien', 'dice', 'rim'].includes(SHIPS[id].look ?? SHIPS[id].set)) && offSite('dusk-guard') && !offSite('cruiser'));
+  check('every ship made with Sogni has one, the Tripo ships do not', Object.keys(SHIPS).filter((id) => ['gravity', 'terran', 'alien', 'dice'].includes(SHIPS[id].look ?? SHIPS[id].set) && SHIPS[id].full).length === 22 && ['heavy-cruiser', 'cruiser', 'alien-dart', 'dice-mothership'].every((id) => !SHIPS[id].full));
+  for (const set of ['thorn', 'dusk', 'orb', 'aexes', 'reef', 'regal', 'relic']) check(`all nine ${set} ships have a full model`, ids.filter((id) => (SHIPS[id].look ?? SHIPS[id].set) === set).length === 9);
+  for (const id of ids) {
+    const box = async (full) => { const sh = await loadShip(id, dotsMaterial(), { full }); const size = new THREE.Box3().setFromObject(sh.model).getSize(new THREE.Vector3()).toArray(), detail = shipDetail(sh); let lit = true; sh.model.traverse((o) => { const n = o.geometry?.attributes.normal; if (!o.isMesh) return; let sum = 0; for (let i = 0; n && i < 200; i++) { const k = Math.floor(i * n.count / 200); sum += Math.hypot(n.getX(k), n.getY(k), n.getZ(k)); } if (sum < 180) lit = false; }); dropShip(sh); return { size, lit, ...detail }; };
+    const a = await box(false), b = await box(true);
+    check(`${SHIPS[id].title}: more than ${SHIPS[id].code ? '' : 'twice '}the faces, 4K, and it lies as its light copy does`, b.faces > (SHIPS[id].code ? 1 : 2) * a.faces && b.texture === 4096 && a.size.every((v, i) => Math.abs(v - b.size[i]) < (SHIPS[id].again ? 1.1 : 0.15)) /* again: a new model from the same picture, so its proportions differ (a missing needle makes the rest wider); ships are 10 long, one rolled on its side is 2 or more off */,
+      `${a.faces} -> ${b.faces}, ${a.size.map((v) => v.toFixed(2))} -> ${b.size.map((v) => v.toFixed(2))}`);
+    check('... and light falls on it (its normals are there)', b.lit);
+    const mb = (await (await fetch(shipFiles(id).full)).arrayBuffer()).byteLength / 1e6;
+    check('... and its size in the list is right', Math.abs(mb - SHIPS[id].full) <= 1, mb.toFixed(1));
+  }
+} catch (e) { check('the checks ran to the end', false, e.message); }
+t.done();
+</script>

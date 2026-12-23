@@ -10,9 +10,13 @@
      left asks right      asks: help asks, right of the camera discs
      low  low  right      low: the chat line at the left, the skills in the middle of the screen
    (upright: the chat line and the skills on a row each. Phex: "put the chat bottom left and the minimap top right") */
+/* the camera hole's strip: what the browser says, or the app (Cutout.java sets --cut-*). Grounds and the map go
+   under it, buttons and text stay clear of it (insets() in hud.js reads the same from #hud's padding) */
+:root { --in-l: max(env(safe-area-inset-left, 0px), var(--cut-l, 0px)); --in-r: max(env(safe-area-inset-right, 0px), var(--cut-r, 0px));
+  --in-t: max(env(safe-area-inset-top, 0px), var(--cut-t, 0px)); --in-b: max(env(safe-area-inset-bottom, 0px), var(--cut-b, 0px)); }
 #hud { position: fixed; inset: 0; box-sizing: border-box; pointer-events: none; display: grid; gap: 6px 10px;
-  /* the sides: right up to the edge (Phex drew the fleets onto it), the camera's hole may sit over a disc */
-  padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) 8px;
+  /* the sides: right up to the edge (Phex drew the fleets onto it), or to the camera's strip where there is one */
+  padding: max(6px, var(--in-t)) max(8px, var(--in-r)) max(8px, var(--in-b)) max(8px, var(--in-l));
   grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas: "top top right" "left msg right" "left asks right" "low low right"; }
 #hud > * { pointer-events: auto; min-width: 0; }
@@ -200,7 +204,7 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #cams .pt-disc[hidden] { display: none; }
 /* you: a rounded tile the size of the minimap in the top left corner, your name on a pill across its foot, ⛶ and ? on
    an arc round its lower right, as ⌂ ⚡ All round the minimap (Phex picked A, "Avatar frame" mock). JS puts its top level with the minimap's. */
-#avatar { --av: 112px; position: fixed; left: 8px; top: max(6px, env(safe-area-inset-top)); width: var(--av); height: var(--av); pointer-events: none; z-index: 1; }
+#avatar { --av: 112px; position: fixed; left: max(8px, var(--in-l)); top: max(6px, var(--in-t)); width: var(--av); height: var(--av); pointer-events: none; z-index: 1; }
 @media (max-width: 560px), (max-height: 420px) { #avatar { --av: 96px; } }
 #avatar > * { pointer-events: auto; }
 #cam-me { position: absolute; inset: 0; padding: 0; border-radius: 30px; overflow: hidden; border: 2.5px solid var(--dot); box-shadow: var(--glow-dot); background: var(--night-800); cursor: pointer; }
@@ -228,7 +232,7 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 /* open, it sits in the bottom left corner too (Phex), right of the camera discs, as wide as the line */
 /* the open chat sits where the chat line is, at the bottom: on an upright phone in the line's grid row, full width,
    and the HUD above makes room; on its side chat.js places it beside the camera discs and it grows up */
-#chat { position: fixed; left: 8px; bottom: max(8px, env(safe-area-inset-bottom)); width: min(40vw, 100% - 370px); z-index: 2; }
+#chat { position: fixed; left: max(8px, var(--in-l)); bottom: max(8px, var(--in-b)); width: min(40vw, 100% - 370px); z-index: 2; }
 #hud:has(#chat:not([hidden])) #asks { justify-self: end; }   /* the asks step aside */
 #chat { max-height: min(60vh, 360px); display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 18px; background: rgba(10, 14, 31, .92); border: 1px solid var(--rim); box-shadow: var(--lift); }
 #chat[hidden] { display: none; }
@@ -253,6 +257,7 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #chat .lines > div { flex: none; }
 /* a text not sent yet: only the text field, Send and the newest line stay (Phex) */
 #chat.draft .bar, #chat.draft .lines > div:not(:last-child) { display: none; }
+#chat.typing .lines { min-height: 20px; }
 #chat.typing { z-index: 6; }   /* over the rest of the HUD while you type on its side (Phex) */
 #chat.draft .lines { min-height: 0; overflow: hidden; cursor: pointer; }
 #chat .lines > div:first-child { margin-top: auto; }   /* a few lines sit at the bottom, by the text field */
@@ -268,13 +273,13 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #chatBar .bl > span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #chatBar.new { border-color: var(--dot); box-shadow: var(--glow-dot); }
 @media (orientation: portrait) { #chatBar { grid-area: chat; width: 100%; } #skills { grid-column: 1 / -1; justify-self: center; } #chat { grid-area: chat; position: static; width: 100% !important; max-height: min(40vh, 300px); }
-  @media (max-height: 700px) { #chat { max-height: 30vh; } }   /* short phones: lower, still as wide as the shut chat (Phex: "why is the window not as wide as the collapsed one?") */
+  @media (max-height: 700px) { #chat { max-height: max(30vh, 180px); } }   /* short phones: lower, still as wide as the shut chat (Phex: "why is the window not as wide as the collapsed one?") */
   #hud:has(#chat:not([hidden])) #asks { justify-self: start; } #hud:has(#chat:not([hidden])) #cams { align-self: start; } }
 /* an upright phone with the chat open: the camera discs need two columns to stay off it */
 /* only then: with the chat closed they stay one column (Phex: "any reason why the buttons are in 2 columns in portrait?") */
 @media (orientation: portrait) and (max-height: 820px) { #hud:has(#chat:not([hidden])) #cams { display: grid; grid-template-columns: auto auto; } }
 /* a newer build of the app: Pointella's speech bubble under the top bar (games/dice-update.js) */
-#upd { position: fixed; left: calc(50% - min(160px, 50vw - 8px)); top: calc(max(6px, env(safe-area-inset-top)) + 40px); width: min(320px, calc(100vw - 16px)); z-index: 6; --ub-tail: 50%; }
+#upd { position: fixed; left: calc(50% - min(160px, 50vw - 8px)); top: calc(max(6px, var(--in-t)) + 40px); width: min(320px, calc(100vw - 16px)); z-index: 6; --ub-tail: 50%; }
 /* the screen's edge: red flashes while your mothership is attacked, lava once it is destroyed */
 #edge { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #edge[hidden] { display: none; }
@@ -335,9 +340,9 @@ body[data-built] #edge { visibility: hidden; }
 body[data-built] #hud, body[data-built] #hud * { visibility: hidden; }
 body[data-built] #hud { z-index: 21; }
 body[data-built] #hud #hint, body[data-built] #hud #hint * { visibility: visible; }
-body[data-built] #hint { position: fixed; left: 50%; right: auto; top: auto; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 108px); translate: -50% 0; margin: 0 !important; }
+body[data-built] #hint { position: fixed; left: 50%; right: auto; top: auto; bottom: calc(max(8px, var(--in-b)) + 108px); translate: -50% 0; margin: 0 !important; }
 #built .bv-in { position: absolute; display: flex; flex-direction: column; gap: 8px; min-height: 0;
-  left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); }
+  left: max(8px, var(--in-l)); top: max(8px, var(--in-t)); right: max(8px, var(--in-r)); bottom: max(8px, var(--in-b)); }
 #built .bv-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: none; }
 #built .bv-title { display: flex; align-items: center; gap: 8px; margin-right: auto; font: 400 16px/1.1 var(--font-display); color: var(--ink); }
 #built .bv-title .ti { width: 34px; height: 34px; flex: none; }
@@ -387,7 +392,9 @@ body[data-built] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 #built .bv-oname .ti { width: 26px; height: 26px; flex: none; }
 #built .bv-of { font: 500 13px/1 var(--font-text); color: var(--ink-muted); }
 #built .bv-body { flex: 1; min-height: 0; display: flex; gap: 8px; }
-#built .bv-art { flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#built .bv-artbox { flex: 1; min-width: 0; min-height: 0; position: relative; }
+#built .bv-art, #built .bv-artgl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#built .bv-artgl { pointer-events: none; }
 #built .bv-side { flex: 0 0 min(300px, 42%); overflow: hidden auto; padding: 10px 14px; border-radius: 16px; font: 400 14px/1.45 var(--font-text); color: var(--ink); touch-action: pan-y; }
 #built .bv-side h3 { margin: 0 0 6px; font: 400 15px/1.2 var(--font-display); display: flex; align-items: center; gap: 6px; }
 #built .bv-side h3 .ti { width: 24px; height: 24px; }
@@ -437,7 +444,8 @@ body[data-built] #hint { position: fixed; left: 50%; right: auto; top: auto; bot
 /* 👁 Watch (watch-view.js, docs/lms/built.md step 4): another system live over the map, a bar with its name and ✕ */
 #watch { position: fixed; inset: 0; background: #000; }
 #watch[hidden] { display: none; }
-#watch .wv-map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#watch .wv-map, #watch .wv-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#watch .wv-gl { pointer-events: none; }
 #watch .wv-bar { position: absolute; left: 72px; top: 120px; right: 8px; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 14px; font: 400 15px/1 var(--font-display); color: var(--ink); letter-spacing: .03em; }
 #watch .wv-bar .ti { width: 22px; height: 22px; }
 #watch .wv-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -547,7 +555,7 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 
 /* the planet card (planet-card.js, docs/lms/planets.md): a panel in the bottom left, right of the camera
    discs and over the chat line, clear of the fleets at the right (choice); it may lie over the HUD (OVER in hud.js) */
-#planet { position: fixed; left: 72px; bottom: 54px; width: min(320px, calc(100vw - 140px)); max-height: 46vh; overflow: auto; z-index: 6;
+#planet { position: fixed; left: calc(64px + max(8px, var(--in-l))); bottom: calc(46px + max(8px, var(--in-b))); width: min(320px, calc(100vw - 140px - var(--in-l) - var(--in-r))); max-height: 46vh; overflow: auto; z-index: 6;
   display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 18px; font: 400 14px/1.2 var(--font-text); color: var(--ink); }
 #planet[hidden] { display: none; }
 #planet .pc-top { display: flex; align-items: center; gap: 8px; }
@@ -577,7 +585,7 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #planet .pc-up.busy { border-color: var(--mood-lilac); }
 
 /* ---------- the hall editor (hall-view.js, docs/lms/wings.md step 2): the hall left (upright: top), its parts right (upright: below) ---------- */
-#hall { position: fixed; inset: 0; z-index: 40; background: radial-gradient(circle at 30% 45%, #0e1734, #05070f 80%); display: flex; }
+#hall { position: fixed; inset: 0; z-index: 40; box-sizing: border-box; padding: var(--in-t) var(--in-r) var(--in-b) var(--in-l); background: radial-gradient(circle at 30% 45%, #0e1734, #05070f 80%); display: flex; }
 #hall[hidden], #hall [hidden] { display: none !important; }
 #hall .hl-view { position: relative; flex: 1 1 55%; min-width: 0; }
 #hall .hl-art { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
@@ -632,7 +640,7 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #hall .hl-tr .cnt { right: 6px; }
 
 /* ---------- the Hangar (hangar-view.js, docs/lms/wings.md step 4): what you wear left (upright: top), the looks right ---------- */
-#hangar { position: fixed; inset: 0; z-index: 40; background: radial-gradient(circle at 30% 45%, #0e1734, #05070f 80%); display: flex; }
+#hangar { position: fixed; inset: 0; z-index: 40; box-sizing: border-box; padding: var(--in-t) var(--in-r) var(--in-b) var(--in-l); background: radial-gradient(circle at 30% 45%, #0e1734, #05070f 80%); display: flex; }
 #hangar[hidden], #hangar [hidden] { display: none !important; }
 #hangar .hg-view { position: relative; flex: 1 1 50%; min-width: 0; }
 #hangar .hg-art { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -642,6 +650,13 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #hangar .hg-keys { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 8px; }
 #hangar .hg-side { flex: 1 1 50%; min-width: 0; max-width: 560px; margin: 8px; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 18px; box-sizing: border-box; }
 #hangar .hg-tabs { flex: none; }
+/* one of your colour's three fleets: the setup's row and the Hangar's */
+.shipPick { min-width: 0; padding: 0 0 7px; border-radius: 16px; border: 1px solid var(--rim); background: var(--night-900); color: var(--ink); overflow: hidden; cursor: pointer; font: 600 13px/1 var(--font-text); text-align: center; }
+.shipPick canvas { display: block; width: 100%; height: 64px; pointer-events: none; }
+.shipPick.on { border-color: var(--dot); box-shadow: 0 0 0 1px var(--dot) inset, var(--glow-dot); }
+#hangar .hg-ships { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+#hangar .hg-ships[hidden] { display: none; }
+#hangar .hg-ships canvas { height: 46px; }
 #hangar .hg-grid { flex: 1; min-height: 0; overflow: hidden auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 6px; align-content: start; touch-action: pan-y; }
 #hangar .hg-look { position: relative; height: 66px; padding: 0; border-radius: 14px; border: 1.5px solid var(--r); background: var(--night-800); cursor: pointer; overflow: hidden; }
 #hangar .hg-look > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -656,6 +671,52 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
   #hangar { flex-direction: column; }
   #hangar .hg-view { flex: 1 1 42%; }
   #hangar .hg-side { flex: 1 1 58%; max-width: none; }
+}
+/* the commander tab (commander-view.js, docs/gear.md): the character large, the names, the slots, the pieces */
+#hangar .hg-stage { position: absolute; inset: 0 0 64px; } /* the keys lie under the feet, not on them */
+#hangar .hg-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+@media (max-aspect-ratio: 1/1) { #hangar.cmd .hg-view { flex-basis: 55%; } #hangar.cmd .hg-side { flex-basis: 45%; min-height: 0; } }
+#hangar.cmd .hg-why:empty { display: none; }
+@media (max-aspect-ratio: 1/1) and (max-height: 640px) { #hangar.cmd .hg-view { flex-basis: 47%; } #hangar.cmd .hg-side { flex-basis: 53%; } } /* room for the words about a piece */
+#hangar .hg-load { position: absolute; left: 0; right: 0; top: 42%; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 16px; pointer-events: none; text-align: center; color: var(--ink-muted); font: 500 14px/1.3 var(--font-text); }
+#hangar .hg-load.bad { color: var(--mood-coral); } #hangar .hg-load.bad .hg-steps { display: none; }
+#hangar .hg-steps { display: flex; gap: 7px; }
+#hangar .hg-steps i { width: 9px; height: 9px; border-radius: 50%; background: var(--night-600); }
+#hangar .hg-steps i.on { background: var(--dot); box-shadow: var(--glow-dot); }
+#hangar .hg-names { flex: none; display: flex; flex-wrap: wrap; gap: 6px; }
+#hangar .hg-names .pt-key { flex: 1 0 auto; height: 40px; min-width: 0; padding: 0 9px 2px; }
+#hangar .hg-slots .pt-tab { position: relative; flex: 1 1 auto; }
+#hangar .hg-slots .worn::after { content: ''; position: absolute; top: 6px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--mood-amber); }
+#hangar .hg-gear { grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); } /* the longest name whole in every font */
+#hangar .hg-gear .pt-key { flex-direction: column; gap: 4px; height: 54px; min-width: 0; padding: 0 3px 3px; font-size: 12px; white-space: nowrap; }
+#hangar .hg-gear .pt-key > i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+#hangar .hg-gear .pt-key { position: relative; }
+#hangar .hg-gear .no > :not(.cnt) { opacity: .45; } /* not yours yet: a tap tries it on */
+#hangar .hg-gear .trying { box-shadow: 0 0 0 2px var(--mood-amber) inset; } #hangar .hg-gear .trying > :not(.cnt) { opacity: 1; }
+#hangar .hg-gear .cnt { position: absolute; right: 7px; top: 5px; display: inline-flex; align-items: center; gap: 1px; font: 400 10px/1 var(--font-display); color: var(--r, var(--ink-muted)); }
+#hangar .hg-gear .cnt .ti { width: 11px; height: 11px; }
+/* someone's commander, large (commander-card.js) */
+#cmdCard { position: fixed; inset: 0; z-index: 41; box-sizing: border-box; padding: var(--in-t) var(--in-r) var(--in-b) var(--in-l); background: radial-gradient(circle at 50% 45%, #0e1734, #05070f 80%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+#cmdCard[hidden], #cmdCard [hidden] { display: none !important; }
+#cmdCard .cc-top { flex: none; max-width: 100%; box-sizing: border-box; padding: 12px 16px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#cmdCard .cc-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 20px/1.1 var(--font-display); }
+#cmdCard .cc-who { font: 500 14px/1.2 var(--font-text); color: var(--ink-muted); }
+#cmdCard .cc-stage { position: relative; flex: 1; min-height: 0; width: 100%; }
+#cmdCard .cc-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#cmdCard .cc-load { position: absolute; left: 0; right: 0; top: 45%; display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; color: var(--ink-muted); font: 500 14px/1.3 var(--font-text); }
+#cmdCard .cc-load.bad { color: var(--mood-coral); } #cmdCard .cc-load.bad .cc-steps { display: none; }
+#cmdCard .cc-steps { display: flex; gap: 7px; } #cmdCard .cc-steps i { width: 9px; height: 9px; border-radius: 50%; background: var(--night-600); }
+#cmdCard .cc-steps i.on { background: var(--dot); box-shadow: var(--glow-dot); }
+#cmdCard .cc-gear { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; padding: 0 76px; min-height: 22px; color: var(--ink); font: 500 13px/1.2 var(--font-text); }
+#cmdCard .cc-gear > span { display: inline-flex; align-items: center; gap: 5px; }
+#cmdCard .cc-gear canvas { width: 20px; height: 20px; flex: none; }
+#cmdCard .cc-close { flex: none; align-self: flex-start; margin: 0 0 14px 14px; }
+@media (max-height: 480px) { #cmdCard .cc-close { position: absolute; left: calc(var(--in-l) + 14px); bottom: calc(var(--in-b) + 14px); margin: 0; } #cmdCard .cc-gear { padding-bottom: 14px; } }
+#wings .wg-cmd { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 2px solid var(--c); background: var(--night-800); overflow: hidden; cursor: pointer; }
+#wings .wg-cmd img { display: block; width: 100%; height: 100%; }
+@media (max-height: 700px) { /* a phone on its side, or a small one: the names in one row that scrolls */
+  #hangar .hg-names { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -10px; padding: 0 10px 4px; }
+  #hangar .hg-side { gap: 6px; }
 }
 
 /* the Aerie's board (aerie-view.js, wings.md step 5): the Wing page's look */
@@ -699,7 +760,7 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #opening .op-words b { font: 400 clamp(22px, 5vw, 44px)/1.1 var(--font-display); color: var(--ink); letter-spacing: .04em;
   text-shadow: 0 0 18px rgba(64, 140, 255, .55); }
 #opening .op-words span { font: 500 clamp(15px, 3vw, 22px)/1.2 var(--font-text); color: var(--ink-muted); }
-#opening .op-chat { position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%);
+#opening .op-chat { position: absolute; left: 50%; top: max(12px, var(--in-t)); transform: translateX(-50%);
   width: min(92vw, 460px); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
 #opening .op-ln { display: flex; gap: 10px; align-items: center; padding: 6px 14px 6px 6px; box-sizing: border-box; animation: op-in .35s ease-out; }
 #opening .op-ln:not(:last-child) { opacity: .55; }
@@ -720,7 +781,7 @@ body[data-wings] #side, body[data-wings] #skills, body[data-wings] #bring, body[
 #opening .op-begin small { font: 500 14px/1.2 var(--font-text); color: var(--ink-muted); }
 #opening .op-begin b { font: 400 clamp(26px, 7vw, 52px)/1.05 var(--font-display); color: var(--ink); letter-spacing: .04em; text-shadow: 0 0 18px rgba(64, 140, 255, .55); }
 #opening .op-begin span { font: 400 clamp(16px, 4vw, 24px)/1.2 var(--font-display); color: var(--mood-mint); letter-spacing: .12em; margin-bottom: 18px; }
-#opSkip { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
+#opSkip { position: absolute; right: max(12px, var(--in-r)); bottom: max(12px, var(--in-b)); }
 body[data-opening] #hud, body[data-opening] .gal-board { visibility: hidden; }
 /* the Mercs page's hot link to the Merc dock (Phex: "a hot link to the place") */
 #mercs .mc-go { margin-left: auto; font: 400 13px/1 var(--font-display); color: var(--dot-soft); }

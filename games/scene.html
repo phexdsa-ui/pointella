@@ -112,7 +112,7 @@ import { poseBones, skinDots, MOVES } from '../src/chars/skin.js';
 import { STILL } from '../src/chars/render.js';
 import { createView } from '../src/chars/character.js';
 import { createTalker, talkTurns, moodOf } from '../src/chars/talk.js';
-import { createVoice } from '../src/chars/voice.js';
+import { createVoice, VOICE_WAIT } from '../src/chars/voice.js';
 import { dotsMaterial, loadShip, teamShip } from '../src/ships/load-ship.js';
 import { SHIP_TEAMS } from '../src/ships/ships.js';
 import { createVault } from '../src/story/vault.js';
@@ -366,16 +366,18 @@ const showVoice = () => { $('voice').classList.toggle('on', voice.on); $('voice'
 showVoice();
 $('voice').onclick = (e) => { e.stopPropagation(); voice.on = !voice.on; if (!voice.on) { voice.stop(); state.saying = null; } else voice.unlock(); showVoice(); };
 addEventListener('pointerdown', () => voice.unlock(), true);
+const STORY_WAIT = 1000; // a story's lines have their moments: a longer wait would push the ones after it
 function say(L) { // the line aloud, if its speaker has it; the typing waits for it a moment (VOICE_WAIT)
   state.saying = null; voice.stop();
   if (!voice.on || !voice.has(state.scene[L.side], L.text)) { state.waitVoice = 0; return; }
-  state.waitVoice = performance.now() + VOICE_WAIT;
+  const until = state.waitVoice = performance.now() + (state.scene.mode === 'story' ? STORY_WAIT : VOICE_WAIT);
+  const nx = state.scene.lines[state.line + 1]; if (nx) voice.prepare(state.scene[nx.side], nx.text);
   voice.play(state.scene[L.side], L.text).then((v) => {
-    if (state.scene?.lines[state.line] === L && state.typing) { state.saying = v; typedAt = performance.now() - state.shown / TYPE * 1000; } else v?.stop();
+    if (state.scene?.lines[state.line] !== L || state.waitVoice !== until) { v?.stop(); return; }
+    if (state.typing && performance.now() <= until) { state.saying = v; typedAt = performance.now() - state.shown / TYPE * 1000; } else v?.stop();
     state.waitVoice = 0;
   });
 }
-const VOICE_WAIT = 400; // ms the words wait for the voice to load before typing without it
 
 // ---- the talk
 let typedAt = 0, nextAt = Infinity, playT0 = performance.now();
@@ -518,7 +520,7 @@ addEventListener('resize', size); new ResizeObserver(size).observe($('stage')); 
     const line = state.scene.lines[state.line], talking = side === line?.side && state.typing; // the line now (it may have changed this frame)
     // the face: the engine's face rig with the talk's parameters, the shapes of the sounds the voice says (or of the letter typed now) and the line's
     // mood, the one listening showing a little of it (src/chars/talk.js, face-rig.js; games/talk.html shows them)
-    const params = (talkers[side] ??= createTalker({ seed: side === 'left' ? 1 : 2 })).update(dt, { talking, tune: c.R.tune, text: line?.text ?? '', at: state.shown, mood: line ? line.mood ?? moodOf(line.text) : 'neutral', listening: !talking && state.typing, level: talking && state.saying ? state.saying.level() : null, mouth: talking && state.saying ? state.saying.mouth?.() : null });
+    const params = (talkers[side] ??= createTalker({ seed: side === 'left' ? 1 : 2 })).update(dt, { talking, tune: c.R.tune, text: line?.text ?? '', at: state.shown, mood: line ? line.mood ?? moodOf(line.text) : 'neutral', listening: !talking && state.typing, level: talking && state.saying ? state.saying.level() : talking && now < state.waitVoice ? 0 : null, mouth: talking && state.saying ? state.saying.mouth?.() : null });
     const turns = MOVES.idle(t + (side === 'left' ? 0 : 2.3));
     talkTurns(turns, t, params, talking);
     poseBones(c.rest, turns);

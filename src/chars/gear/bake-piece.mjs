@@ -4,7 +4,9 @@
 // it upright with that side to +z (the side on the body), centres it, makes it 1 wide, keeps only the colour,
 // and shrinks and compresses it. Options: up 'max' (a box: its other walls) or 'min' (round tanks: along
 // them), flipZ / flipY (the other way round), cut (drops what sticks out of the flat side beyond this share of
-// the width), gain (brightness), faces, tex. Look at the result from all sides: the flips are found by eye.
+// the width), gain (brightness), faces, tex, err (how far shrinking may move the surface, 0.004); turn [yaw, pitch, roll] in degrees instead of the finding (a thing with no
+// flat side: turned about y, then x, then z, its front to +z), unit 'y' (1 tall, not 1 wide: what a hand holds),
+// keepX, keepZ [from, to] (only this part of the width, of the depth, after the turn). Look at the result from all sides: the flips are found by eye.
 // <node_modules>, outside the repo: npm i @gltf-transform/core @gltf-transform/functions @gltf-transform/extensions meshoptimizer sharp
 import { createRequire } from 'node:module';
 import { join as path } from 'node:path';
@@ -33,16 +35,21 @@ let z = best.u;
 // the way up: in the plane of that face, the direction the model's walls run along
 const e1 = norm(cross(z, Math.abs(z[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), e2 = cross(z, e1); let up = null;
 for (let i = 0; i < 720; i++) { const a = i / 720 * Math.PI, u = e1.map((x, k) => x * Math.cos(a) + e2[k] * Math.sin(a)), f = o.up === 'max' ? flat(u, 60) : -N.reduce((s, n) => s + n[3] * dot(n, u) ** 2, 0), near = Math.abs(u[1]); if (near > 0.6 && (!up || f > up.f)) up = { f, u }; }
-let y = up.u; if (y[1] < 0) y = y.map((v) => -v); if (o.flipY) y = y.map((v) => -v); if ((z[2] < 0) !== !!o.flipZ) z = z.map((v) => -v); const x = cross(y, z);
+let y = up?.u ?? [0, 1, 0]; if (y[1] < 0) y = y.map((v) => -v); if (o.flipY) y = y.map((v) => -v); if ((z[2] < 0) !== !!o.flipZ) z = z.map((v) => -v);
+if (o.turn) { // the rows of Rz * Rx * Ry: the model's own axes that become x, y and z
+  const [a, b, c] = o.turn.map((v) => v * Math.PI / 180), [ca, sa, cb, sb, cc, sc] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b), Math.cos(c), Math.sin(c)];
+  y = [sc * ca + cc * sb * sa, cc * cb, sc * sa - cc * sb * ca]; z = [-cb * sa, sb, cb * ca];
+}
+const x = cross(y, z);
 console.log('z', z.map((v) => v.toFixed(2)), 'up', y.map((v) => v.toFixed(2)));
 const lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9];
 for (const p of prims) { for (const s of ['POSITION', 'NORMAL']) { const A = p.getAttribute(s); if (!A) continue; const v = []; for (let i = 0; i < A.getCount(); i++) { A.getElement(i, v); const q = T(v, s === 'POSITION'), r = [dot(q, x), dot(q, y), dot(q, z)]; const w = s === 'NORMAL' ? norm(r) : r; A.setElement(i, w); if (s === 'POSITION') w.forEach((c, k) => { lo[k] = Math.min(lo[k], c); hi[k] = Math.max(hi[k], c); }); } } p.setAttribute('TANGENT', null); }
-if (o.cut != null) { // what sticks out of the flat side (hooks) goes: that side lies on the back
-  const lim = hi[2] - (hi[0] - lo[0]) * o.cut; lo[0] = lo[1] = lo[2] = 9e9; hi[0] = hi[1] = hi[2] = -9e9;
-  for (const p of prims) { const A = p.getAttribute('POSITION'), I = p.getIndices(), keep = [], v = []; for (let i = 0; i < I.getCount(); i += 3) { const t = [0, 1, 2].map((k) => I.getScalar(i + k)); if (t.every((j) => A.getElement(j, v)[2] <= lim)) { keep.push(...t); for (const j of t) A.getElement(j, v).forEach((c, k) => { lo[k] = Math.min(lo[k], c); hi[k] = Math.max(hi[k], c); }); } } I.setArray(new Uint32Array(keep)); }
+if (o.cut != null || o.keepX || o.keepZ) { // what sticks out of the flat side (hooks) goes: that side lies on the back
+  const lim = o.cut != null ? hi[2] - (hi[0] - lo[0]) * o.cut : Infinity, [from, to] = (o.keepX ?? [0, 1]).map((k) => lo[0] + (hi[0] - lo[0]) * k), [near, far] = (o.keepZ ?? [0, 1]).map((k) => lo[2] + (hi[2] - lo[2]) * k); lo[0] = lo[1] = lo[2] = 9e9; hi[0] = hi[1] = hi[2] = -9e9;
+  for (const p of prims) { const A = p.getAttribute('POSITION'), I = p.getIndices(), keep = [], v = []; for (let i = 0; i < I.getCount(); i += 3) { const t = [0, 1, 2].map((k) => I.getScalar(i + k)); if (t.every((j) => { A.getElement(j, v); return v[2] <= lim && v[0] >= from && v[0] <= to && v[2] >= near && v[2] <= far; })) { keep.push(...t); for (const j of t) A.getElement(j, v).forEach((c, k) => { lo[k] = Math.min(lo[k], c); hi[k] = Math.max(hi[k], c); }); } } I.setArray(new Uint32Array(keep)); }
 }
-const mid = lo.map((v, k) => (v + hi[k]) / 2), w = hi[0] - lo[0]; for (const p of prims) { const A = p.getAttribute('POSITION'), v = []; for (let i = 0; i < A.getCount(); i++) { A.getElement(i, v); A.setElement(i, v.map((c, k) => (c - mid[k]) / w)); } }
+const mid = lo.map((v, k) => (v + hi[k]) / 2), w = o.unit === 'y' ? hi[1] - lo[1] : hi[0] - lo[0]; for (const p of prims) { const A = p.getAttribute('POSITION'), v = []; for (let i = 0; i < A.getCount(); i++) { A.getElement(i, v); A.setElement(i, v.map((c, k) => (c - mid[k]) / w)); } }
 for (const m of d.getRoot().listMaterials()) { m.setNormalTexture(null).setOcclusionTexture(null).setMetallicRoughnessTexture(null).setMetallicFactor(0).setRoughnessFactor(0.75); const t = m.getBaseColorTexture(); t.setImage(new Uint8Array(await sharp(t.getImage()).removeAlpha().resize(o.tex, o.tex).linear(o.gain, 0).jpeg({ quality: 84 }).toBuffer())).setMimeType('image/jpeg'); }
 const have = prims.reduce((s, p) => s + p.getIndices().getCount() / 3, 0);
-await d.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: Math.min(1, o.faces / have), error: 0.004 }), prune(), dedup(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+await d.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: Math.min(1, o.faces / have), error: o.err ?? 0.004 }), prune(), dedup(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
 await io.write(out, d); console.log(out, (fs.statSync(out).size / 1e6).toFixed(2), 'MB', have | 0, 'faces in', prims.reduce((s, p) => s + p.getIndices().getCount() / 3, 0) | 0, 'out', 'size', hi.map((v, k) => ((v - lo[k]) / w).toFixed(2)).join(' '));

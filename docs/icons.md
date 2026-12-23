@@ -48,7 +48,7 @@ draft in Phex's claude.ai artifacts. Picture:
 
 ## The list
 
-139 icons, the game's plus 23 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
+142 icons, the game's plus 26 for the start page and the viewers (the HUD, rings, the galaxy and its board, the 🏗 page,
 the menu, the guide and the chat). "Was" says what a control showed before: an emoji,
 a plain glyph, grey, or one pale colour. All are a **draft for Phex**;
 nothing in the game uses the new drawings yet.
@@ -143,6 +143,10 @@ nothing in the game uses the new drawings yet.
 | `st-forge` | Ancient forge | steel, rose, ink |  |  |
 | `st-beacon` | Ancient beacon | steel, amber, ink |  |  |
 | `st-bastion` | Ancient bastion | steel, mint, ink |  |  |
+| `st-network` | Suppression network | steel, sky, rose |  |  |
+| `st-rig` | Deep mining rig | steel, amber |  |  |
+| `st-dock` | Orbital dock | steel, amber, sky |  |  |
+| `st-grid` | Defence grid | steel, rose, sky |  |  |
 
 ### Numbers
 
@@ -198,6 +202,7 @@ nothing in the game uses the new drawings yet.
 | Key | Icon | Colours | Used for | Was |
 |---|---|---|---|---|
 | `monster` | Monster | rose, ink, amber | a lair guard, a boss |  |
+| `whale` | Space whale | sky, ink, mint | peaceful, swims round the sun |  |
 | `pirates` | Pirates | coral, ink, bad | raids |  |
 | `danger` | Danger | amber, rose | how hard a zone is |  |
 | `planet` | Planet | sky, amber, ink | planets of a system |  |
@@ -270,17 +275,43 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `parts` | Moving parts | sky, amber, coral | what moves, in colours |  |
 | `idle` | Idle | sky, dot | standing |  |
 | `look` | Look around | ink, sky, dot | looking around |  |
+| `axe` | Axe | steel, rose | the Aexes fleet's tab |  |
+| `jelly` | Jellyfish | lilac, sky | the Reef fleet's tab |  |
+| `relic` | Relic | amber, dot | the Relic fleet's tab |  |
 | `swing` | Swing | steel, amber | a swing of the weapon |  |
 | `walk` | Walk | sky, dot, soft | walking |  |
 | `punch` | Punch | amber, dot, coral | a punch |  |
 | `kick` | Kick | dot, sky, amber | a kick |  |
 | `block` | Block | dot, sky | arms up against a blow |  |
+| `moves` | Moves | dot, sky, amber | more moves to try |  |
+| `dance` | Dance | lilac, sky, amber | dancing |  |
+| `sport` | Sport | mint, sky, coral, soft | jumps and throws |  |
 | `gethit` | Get hit | sky, coral | taking a blow |  |
 | `fall` | Fall | dot, sky, amber | falling over |  |
 | `outfit` | Outfit | dot, amber, rose | gear and colours |  |
+| `paint` | Colours | soft, rose, amber, mint | colours of a suit |  |
 | `visor` | Dot visor | steel, sky | gear for the eyes |  |
 | `jetpack` | Jetpack | steel, sky, amber | gear for the back |  |
 | `amp` | Loudmouth | steel, dot, ink | Spike's amp |  |
+| `crown` | Crystal crown | sky, peri, steel | gear for the head |  |
+| `steelpad` | Steel pads | steel, sky | gear for the shoulders |  |
+| `scalepad` | Scale pads | mint, amber | gear for the shoulders |  |
+| `jawpad` | Jaw pads | coral, ink | gear for the shoulders |  |
+| `krakenarms` | Kraken arms | lilac, steel | gear for the back |  |
+| `wingbanner` | Wing banner | steel, dot, amber | gear for the back |  |
+| `lightblade` | Light blade | rose, steel | gear for the hand |  |
+| `lantern` | Lantern | steel, amber | gear for the hand |  |
+| `watchereye` | Watcher's eye | steel, coral, ink | gear that flies beside you |  |
+| `hivedrone` | Hive drone | soft, steel, amber | gear that flies beside you |  |
+| `torque` | Big Torque | steel, sky | Nova's wrench |  |
+| `boards` | Admiral's boards | amber, coral | Marek's epaulettes |  |
+| `farsight` | Farsight | steel, mint | Rook's lens |  |
+| `spikes` | Keep Away | ink, rose | Nyx's spiked pads |  |
+| `lastword` | Last Word | steel, amber, coral | Vesper's gun |  |
+| `barrel` | Honigfass | coral, steel, amber | Bärchen's honey barrel |  |
+| `mindcrown` | Mindcrown | lilac, sky, ink | Delinda's floating crystals |  |
+| `sunburst` | Sunburst | amber, ink | Ivan's halo |  |
+| `failsafe` | Failsafe cell | steel, mint, ink | Jade's cracked battery |  |
 | `mouth` | Mouth | rose, ink, coral | the mouth (the Face tool) |  |
 | `reset` | Reset | peri, amber, ink | back to how it was |  |
 | `save` | Save | steel, mint | a file to keep |  |
@@ -311,8 +342,10 @@ the mode is built; until then they stay a plain list, because
 - Tabs and keys: `.pt-tabs` / `.pt-tab` and `.pt-key` in `ui/brand.css`. The
   menu tabs show their word only when open on a narrow screen (under 440 px:
   **choice**); "How to play" is "Play" on its tab (**choice**).
-- Left as they were (**choice**, for Phex to confirm): what is drawn on the
-  map itself (bonus gems, orbs, the flagship mark over a fleet) keeps its
-  glyphs, as game-world art drawn every frame for many fleets; the galaxy
+- On the map (Phex: "do 2", 2026-12-23): the prize in a bonus gem's eye, a
+  loose orb's icon (on a dark eye, so an icon of the orb's colour reads) and a
+  fleet's flagship modifiers under it are dot icons too (`drawIcon`;
+  `BONUS_ICON` maps a bonus kind to its key, a modifier's key is its id). The
+  guide's pictures of them use the same keys. Left as they were: the galaxy
   board's own cells (the galaxy thread's). "×" stays where it is maths (×2).
 - Test: `tests/test-lms-icons.html`.

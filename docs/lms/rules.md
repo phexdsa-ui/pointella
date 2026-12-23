@@ -210,7 +210,8 @@ while building, open to change; Phex has not confirmed these).
   link is no longer printed; if copying fails the hint shows it). ? is the menu and the help in one, with the
   game's dot help icon: ☰ went (Phex: "same goes for the help button with the three dashes ... meanwhile the ? is
   doing the job but aint looking pointella"). Offline it opens on the guide, online on who is in (**choice**). The picture is a
-  192 px square kept on this phone only (**choice**).
+  192 px square kept on this phone only (**choice**). It can also be your commander, dressed in the Hangar:
+  the shirt disc ([../gear.md](../gear.md)).
 - The **open chat sits at the bottom** (Phex: "didnt we say the chat belongs
   on the bottom? portrait make it full width. landscape its also looking
   strange"): on an upright phone full width in the chat line's row, the
@@ -292,10 +293,12 @@ while building, open to change; Phex has not confirmed these).
 - Each monster has its own attack on the fleet it goes for: the kraken's arm
   slam and shockwave, the maw's pull, the wyrm's fire cone, the hive's diving
   drones, the spider's web and venom, the watcher's charged sweeping beam.
+  Since 2026-12-23 as real effects ([../beasts.md](../beasts.md), "Effects").
 - Shots show from zoom 0.12 in; further out, battles stay plain dots.
 
-Lit dot spheres for motherships in the living dice looks (Bloom, Clockwork,
-Poison, Mimic; Frost shield, Ember beaten), constellation fleets with lit
+Motherships from their 3D models, one faction a team ([model-ships.md](model-ships.md));
+as before the models with `?ships=0`: lit dot spheres in the living dice looks
+(Bloom, Clockwork, Poison, Mimic; Frost shield, Ember beaten). Then constellation fleets with lit
 hulls, sand rocks, black hole bonuses. See
 [../mocks/README.md](../mocks/README.md#last-man-standing).
 
