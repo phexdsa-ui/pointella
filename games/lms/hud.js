@@ -61,7 +61,7 @@ export function createHud(doc = document) {
     if (!mm.height) return;
     const top = Math.round(mm.top) + 'px';
     if (av.style.top !== top) { av.style.top = top; requestAnimationFrame(() => gauges.fit()); }
-    const room = Math.max(0, Math.round(mm.bottom + 30 - cams.getBoundingClientRect().top + (parseFloat(cams.style.marginTop) || 0))) + 'px';
+    const room = Math.max(0, Math.round(mm.bottom + 24 - cams.getBoundingClientRect().top + (parseFloat(cams.style.marginTop) || 0))) + 'px';
     if (cams.style.marginTop !== room) cams.style.marginTop = room;
   }
   // the phone's keyboard shrinks the window; on some phones (Firefox) the HUD kept that short height after the
