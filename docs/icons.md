@@ -313,6 +313,11 @@ thing has one icon everywhere; `attack`, `chat`, `ships`, `monster`, `dart`,
 | `sunburst` | Sunburst | amber, ink | Ivan's halo |  |
 | `failsafe` | Failsafe cell | steel, mint, ink | Jade's cracked battery |  |
 | `tothemoon` | To the Moon | mint, coral, amber | Doge's rising chart |  |
+| `santahat` | Santa hat | coral, ink | gear for the head |  |
+| `firpad` | Fir pads | mint, coral, amber | gear for the shoulders |  |
+| `giftsack` | Sack of presents | amber, coral, mint, ink | gear for the back |  |
+| `candycane` | Candy cane | ink, coral | gear for the hand |  |
+| `reindeer` | Little reindeer | amber, ink, coral | gear that flies beside you |  |
 | `mouth` | Mouth | rose, ink, coral | the mouth (the Face tool) |  |
 | `reset` | Reset | peri, amber, ink | back to how it was |  |
 | `save` | Save | steel, mint | a file to keep |  |

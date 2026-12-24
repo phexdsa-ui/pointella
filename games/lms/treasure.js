@@ -9,7 +9,7 @@
 //                        gear: a piece your commander can wear (docs/gear.md), its id 'gear-' + the piece's own
 //   OWN[id]              { who, piece }: a character's own piece ('gear-amp'): in no treasure, not for dust, won in a monster fight
 //   winOwn(col, who)     that fight won with who as the commander: -> the id when it is new, else null
-//   ownsGear(col, piece) is this piece (gear.js) yours; gearFrom(piece) how to get it, in words
+//   ownsGear(col, piece) is this piece (gear.js) yours (a `gift` is everyone's); gearFrom(piece) how to get it, in words
 //   rollLoot(rand, monster)   the look in a treasure of that monster (rand: g.rand in the rules, 0..1)
 //   newCollection()      { owned: { id: copies }, dust, worn: { mothership, flagship, fleet } }
 //   takeLoot(col, id)    into the collection: the first copy is a look, more copies are dust; -> { id, dust }
@@ -102,7 +102,7 @@ export function winOwn(col, who) {
   if (!id || col.owned[id]) return null;
   col.owned[id] = 1; return id;
 }
-export const ownsGear = (col, piece) => !!col?.owned?.[`gear-${piece}`];
+export const ownsGear = (col, piece) => !!GEAR[piece]?.gift || !!col?.owned?.[`gear-${piece}`];
 const BEAST = { wyrm: 'star wyrm', maw: 'void maw', hive: 'hive queen', spider: 'crystal spider', watcher: 'watcher', kraken: 'kraken' };
 export function gearFrom(piece, name = '') {
   if (OWN[`gear-${piece}`]) return `Beat a monster in the galaxy with ${name} as your commander`;

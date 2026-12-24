@@ -53,6 +53,21 @@ Five slots: head, shoulders, back, hand, and a drone beside you. One piece a slo
 | Watcher's eye | beside you | epic | watcher | built |
 | Hive drone | beside you | rare | hive queen | built |
 
+**The Christmas set** (Phex, 2026-12-24: "i need christmas gear"): a piece for every slot and a red and white scheme, "Christmas".
+What the pieces are, that everyone has them from the start and that they stay all year are choices. All are drawn in code (`christmas.js`), so they load at once.
+
+![The Christmas set](mocks/gear/christmas.jpg)
+
+| Piece | Slot |
+| --- | --- |
+| Santa hat | head |
+| Fir pads, twigs with snow, baubles and small lights | shoulders (not Ivan) |
+| Sack of presents | back |
+| Candy cane, held like a walking cane | hand |
+| Little reindeer with a shining nose | beside you |
+
+A piece marked `gift` in `GEAR` is everyone's: in no treasure, without a price (`ownsGear`).
+
 **Getting it.** You pick one of the characters as your **commander**. A Commander tab in the Hangar
 ([lms/wings.md](lms/wings.md)) dresses them; others see them as your profile picture if you want. Shared pieces
 come out of treasures as the ship looks do (copies are dust, 10 dust buy one); a signature piece comes from
@@ -127,6 +142,7 @@ real server code), `server/test/wings.test.js`.
 | --- | --- |
 | `gear.js` | the pieces, the schemes, the glows, nudges for one character (`FIT`); what may be worn (`cleanOutfit`, `toggleGear`) |
 | `pieces.js` | measures a body, makes each piece in its size and puts it where it sits (`PLACE`); the pieces with no file (`DRAWN`) |
+| `christmas.js` | the Christmas set, drawn; many small shapes of one colour are one mesh (`heap`), so a piece stays a few draws |
 | `wear.js` | `createOutfit(c, who)`: hangs them on what `buildTextured` made, and the colours |
 | `dots.js` | the same for a character in dots: the pieces turned into dots on the same bones, the colours laid on his dots |
 | `paint.js`, `models/<id>/paint.png` | the colour maps, made by `bake-paint.mjs`, never edited |
