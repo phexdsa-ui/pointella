@@ -17,7 +17,7 @@ against the code, and what was closed is noted under [Solved](#solved).
 - Ivan's new model ([characters.md](characters.md), "Models made with Rodin"): not tried on a phone. His frown and
   narrow eyes are in the shape, so he looks grim in every mood: Phex to say whether to soften them. The fur
   and the front panel follow the thighs, so they stretch a little in high kicks.
-- Brawl ([brawl.md](brawl.md)): Phex tried the first version (2026-12-23, 120 fps) and wanted the jump on one swipe up: built, with air
+- Brawl ([brawl.md](brawl.md)): the dressing room and the select screen's tabs are not tried on a phone. Phex tried the first version (2026-12-23, 120 fps) and wanted the jump on one swipe up: built, with air
   follow-ups. Not tried on a phone since: that, the hypers, ships and gear (how long to stay, what they cost the frame rate), and the fight
   against the computer (is Normal too easy or too hard). The frame rate on a friend's slower phone, now that ships load before the round and pixels go down when it is slow. The end of a fight (the winner's pose, Continue): how smooth the camera swings. Its row in Last Man Standing's Aerie: not tried in the app (the first download, the frame rate over the game); confirm the choices marked there.
 - Relic dealer ([relic.md](relic.md)): not tried on a phone yet. Phex to say whether the faces can be read, whether the deals are

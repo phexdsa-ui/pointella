@@ -32,6 +32,8 @@ export function createEnding({ lost }) {
 // how each of them poses on the select screen (its pictures: tools/brawl-art.mjs) and as the winner: [move, how far into it (0..1)]
 export const POSES = { mechanic: ['taunt', 0.3], captain: ['salute', 0.4], raider: ['highKick', 0.45], 'punk-man': ['taunt', 0.8], 'punk-woman': ['melee', 0.4], 'femme-fatale': ['grumpy', 0.4], 'polar-bear': ['taunt', 0.8], delinda: ['joy', 0.6], warrior: ['joy', 0.6] };
 export const WINS = { ...POSES, raider: ['taunt', 0.3] }; // seen from so near, Rook's kick has an arm before the face
+// with something in the hand the arms stay away from the face: a blade would lie across it
+export const poseOf = (id, grips, poses = POSES) => { const p = poses[id] ?? ['joy', 0.6]; return grips && /taunt|salute|grumpy/.test(p[0]) ? ['joy', 0.6] : p; };
 export const openHand = (move) => /salute|grumpy|joy/.test(move);
 // where the camera goes, on a wide and on an upright screen: how far away, how far above the chest it looks, how high it stands, how far
 // to the side (the winner on the right, the words on the left); turn: off the side view of the two, upright more so both fit

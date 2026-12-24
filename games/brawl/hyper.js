@@ -38,6 +38,7 @@ export function createHyper(scene) {
   const H = {
     ready: false, view: 0, dark: 0, drawn: 0,
     get ships() { return Object.entries(fleet?.ships ?? {}).map(([k, o]) => [k, o.visible, ...o.position.toArray()]); },
+    get models() { return fleet?.ships ?? null; }, // for the dressing room (room.js)
     get fleet() { return fleet?.id ?? null; }, get passing() { return going && { ...going }; }, colour: null, id: null,
     async load(three, cam, id, colour, step) {
       const mine = ++asked; H.id = id; H.ready = false; H.paint(colour);
