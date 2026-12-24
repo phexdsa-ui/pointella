@@ -140,7 +140,7 @@ try {
     check('the mouth takes the sounds\' shapes: wide, round or pressed', shape > 0.2, shape.toFixed(2));
     await tap(button('#moods [data-mood="joy"]'));
     let smile = 0;
-    check('tap Joy: lit, the face smiles while it talks', s().mood === 'joy' && button('#moods [data-mood="joy"]').classList.contains('on') && await until(() => (smile = Math.max(smile, s().params.smile)) > 0.4, 3000), smile.toFixed(2));
+    check('tap Joy: lit, the face smiles while it talks', s().mood === 'joy' && button('#moods [data-mood="joy"]').classList.contains('on') && await until(() => (smile = Math.max(smile, s().params.smile)) > (R.unvoiced ? 0.2 : 0.4), 3000), smile.toFixed(2)); // the whole smile comes back in the pauses of a voice; letters alone have none
     await tap(button('#moods [data-mood="anger"]'));
     let furrow = 0;
     check('tap Anger: the brows come down and together', s().mood === 'anger' && await until(() => (furrow = Math.max(furrow, s().params.browFurrow)) > 0.4 && s().params.smile < 0.2, 3000), `${furrow.toFixed(2)} ${s().params.smile.toFixed(2)}`);

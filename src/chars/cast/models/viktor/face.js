@@ -1,7 +1,7 @@
 // Viktor's face: written by the Face tool (games/face.html). What each part means: src/chars/face-tune.js
 export default {
   marks: {
-    seamLine: [[-0.114, -0.161], [-0.057, -0.166], [0, -0.166], [0.081, -0.168], [0.172, -0.177]],
+    seamLine: [[-0.114, -0.161], [-0.057, -0.166], [0.01, -0.167], [0.081, -0.168], [0.172, -0.177]],
     chin: -0.49,
     jawWidth: 0.26,
     eye: 0.216,
