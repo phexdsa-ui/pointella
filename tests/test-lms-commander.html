@@ -41,7 +41,7 @@ async function colours(url) { const im = new Image(); im.src = url; await im.dec
 
 try {
   section('what is kept');
-  check('all ten characters can be your commander', COMMANDERS.length === 10 && COMMANDERS.every((id) => RIGGED[id]));
+  check('all eleven characters can be your commander, Doge too', COMMANDERS.length === 11 && COMMANDERS.includes('doge') && COMMANDERS.every((id) => RIGGED[id]));
   const none = cleanCommander(null);
   check('nobody yet: no commander, no picture', none.who === null && !none.picture && !Object.keys(none.outfits).length);
   const c = cleanCommander({ who: 'captain', picture: true, outfits: { captain: { gear: ['boards', 'amp', 'nope'], scheme: 'royal', glow: 'x' }, nobody: { gear: ['visor'] }, constructor: {} } });
@@ -62,7 +62,7 @@ try {
      disc.dataset.icon === 'outfit');
   await tap(disc); await wait(60);
   check('a tap opens the Hangar on the commander tab, the discs fold', H.isOpen && H.tab === 'commander' && q('#meRing').hidden);
-  check('ten names, none chosen for you: the first is shown', qa('#hangar .hg-names button').length === 10 && w.__lms.commander.who === null && V.who === COMMANDERS[0]);
+  check('eleven names, none chosen for you: the first is shown', qa('#hangar .hg-names button').length === 11 && w.__lms.commander.who === null && V.who === COMMANDERS[0]);
 
   section('dressing');
   await press('[data-who="punk-woman"]');

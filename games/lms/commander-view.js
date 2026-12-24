@@ -1,5 +1,5 @@
 // Last Man Standing: the Hangar's commander tab (docs/gear.md): who you are, drawn large at the left, and at the
-// right the ten names, a tab for each place a piece can go, the pieces, and the colours. A tap on a name makes that
+// right the names, a tab for each place a piece can go, the pieces, and the colours. A tap on a name makes that
 // one your commander; a tap on a piece puts it on (again: off). A piece that is not yours is dim: a tap tries it on and
 // says how to get it, a second one buys it with dust or takes it off again. The picture key puts them in your frame,
 // where others see them too.

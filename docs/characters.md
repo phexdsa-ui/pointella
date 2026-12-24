@@ -282,7 +282,7 @@ three.js on its own canvas); the Textured pill switches to the dots and back,
 
 ### Gear and colours
 
-All ten can wear pieces and change colours on the rigged characters page (its **Outfit** key; textured look,
+All of them can wear pieces and change colours on the rigged characters page (its **Outfit** key; textured look,
 Jade in dots): [gear.md](gear.md).
 
 ### Shared moves
