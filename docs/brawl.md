@@ -24,7 +24,6 @@ feel test: the rival only stands there, is hit, falls and gets up.
 | `rules.js` | who stands where, which move runs, what lands: 60 ticks a second, no picture, no chance; `MOVES` and `RULE` have the numbers |
 | `foe.js` | the computer's fighter: `LEVELS`, `PLANS` |
 | `match.js` | rounds: who has won how many, what is called out, when the next one starts |
-| `pace.js` | when a slow phone gets fewer pixels |
 | `art/` | the fighters' pictures on the select screen, made by `tools/brawl-art.mjs` |
 | `roster.js` | who stands where on the select screen's roster, Random in the middle |
 | `room.js` | the dressing room: the fighter or the fleet on a stand, and the camera |
@@ -35,7 +34,7 @@ feel test: the rival only stands there, is hit, falls and gets up.
 | `motion.js` | one move into the next |
 | `body.js` | the rules' fighter on a character's body: which clip (`LOOKS`), the feet, where a fist aims |
 
-The page adds the camera, the sparks (the staged fight's arena) and the bar at the top.
+The 3D view, its frames and the speed control are the engine's ([engine.md](engine.md)). The page adds the camera, the sparks (the staged fight's arena) and the bar at the top.
 
 ## Controls
 
@@ -176,7 +175,9 @@ Phex: "can it be that the hyper models aint preloaded? FPS dropping on a friends
 - They came in after the fight had begun. Now they load during VS, one ship at a time, each drawn once out of sight, before the round starts. On a
   very slow line the fight begins after 12 s without them.
 - A phone that stays under 45 frames a second for 1.5 s draws a fifth fewer pixels each way, again and again until it is fast enough, down to 0.8 a dot
-  of the screen (`pace.js`). `?px=` keeps them fixed.
+  of the screen (`src/engine/pace.js`). `?px=` keeps them fixed.
+- A phone that takes the graphics memory away (another app in front) gets the picture back by itself, and the fight waits meanwhile
+  ([engine.md](engine.md), "Lost graphics memory").
 
 ## Animation
 

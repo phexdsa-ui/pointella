@@ -30,7 +30,7 @@ val copyWeb by tasks.registering(Sync::class) {
                 "src/chars/cast/models/doge/doge-tex.glb", "src/chars/cast/models/doge/doge.glb", "src/chars/cast/models/doge/doge-low.glb", "src/chars/cast/models/doge/views/face.json",
                 "src/chars/cast/models/green-man/green-man-high.glb", "src/chars/cast/models/green-man/green-man.glb", "src/chars/cast/models/green-man/views/face.json", "src/chars/cast/models/green-man/views/*.jpg")
         // Brawl, opened from the Aerie (games/lms/brawl-door.js, docs/brawl.md); its fighters, gear and ships are in the lists around this one
-        include("games/brawl.html", "games/brawl/*.js", "games/brawl/art/*.webp", "src/story/fight.js", "src/story/arena.js", "src/story/thuds.js", "ui/viewer.js",
+        include("games/brawl.html", "games/brawl/*.js", "games/brawl/art/*.webp", "src/story/fight.js", "src/story/arena.js", "src/story/thuds.js", "src/engine/*.js", "ui/viewer.js",
                 "src/chars/moves/load-more.js", "src/chars/moves/more.js", "src/chars/moves/more.bin")
         // the opening's live 3D (games/lms/opening-3d.js, docs/lms/opening.md): its code, the speakers' textured models
         // and the four new ships it flies (SHIPS_3D); tests/test-lms-opening.html checks this list

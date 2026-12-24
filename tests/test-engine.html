@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../test-errors.js"></script>
+<title>Pointella: the engine's 3D view</title>
+<link rel="stylesheet" href="../ui/brand.css">
+<!--
+  The engine's core (src/engine/, docs/engine.md): a textured cube in the 3D view, its size, its frames, fewer pixels on a slow
+  phone, the graphics memory taken away and given back (WEBGL_lose_context does what a phone does); then the same in a fight of
+  Brawl, the first page on it.
+-->
+<style>
+  html, body { margin: 0; background: #000; color: #cde; }
+  #out { margin: 8px; font: 11px monospace; white-space: pre-wrap; max-width: calc(100vw - 390px); }
+  #box { position: fixed; top: 8px; right: 8px; width: 200px; height: 300px; }
+  #box canvas { width: 100%; height: 100%; display: block; }
+  #stage { position: fixed; top: 8px; right: 8px; width: 360px; height: 640px; border: 1px solid #345; }
+</style>
+<pre id="out">running…</pre>
+<div id="box"><canvas></canvas></div>
+<iframe id="stage" title="fighting game" hidden></iframe>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { createChecks, tap, until, wait, frameErrors } from './test-touch.js';
+import { createStage, MOST, LEAST } from '../src/engine/stage.js';
+import { createLoader, DOTS } from '../src/engine/loader.js';
+import { ENGINE_VERSION } from '../src/engine/version.js';
+const t = createChecks(document.getElementById('out')), { check, section } = t, $ = (id) => document.getElementById(id);
+// a canvas as 40 x 40 dots, read in the same turn it was drawn in; how far two of them are apart (0 to 255)
+const seen = (cv) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 40; g.drawImage(cv, 0, 0, 40, 40); return g.getImageData(0, 0, 40, 40).data; };
+const apart = (a, b) => a.reduce((s, x, i) => s + Math.abs(x - b[i]), 0) / a.length, lit = (a) => a.filter((x, i) => i % 4 === 3 && x > 20).length;
+const notice = (doc = document) => doc.querySelector('[data-engine="lost"]');
+try {
+  section('the view');
+  const box = $('box'), canvas = box.querySelector('canvas'), frames = [], sizes = []; let went = 0, came = 0, again = 0;
+  const v = createStage({ canvas, host: box, onSize: (...a) => sizes.push(a), onFrame: (now, gap) => { frames.push(gap); v.draw(); }, onLost: () => went++, onBack: () => came++, reload: () => again++ });
+  const paint = document.createElement('canvas'); paint.width = paint.height = 8; { const g = paint.getContext('2d'); g.fillStyle = '#ff5030'; g.fillRect(0, 0, 8, 8); g.fillStyle = '#30a0ff'; g.fillRect(0, 0, 4, 4); }
+  const cube = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(paint) })); cube.rotation.set(0.5, 0.6, 0); v.scene.add(cube); v.cam.position.z = 8;
+  check('nothing runs before it is started', !frames.length && !sizes.length); v.start();
+  const dpr = Math.min(MOST, Math.max(0.5, devicePixelRatio || 1));
+  check('it fills its element, sharp for this screen', sizes.length === 1 && canvas.width === Math.floor(200 * dpr) && canvas.height === Math.floor(300 * dpr) && Math.abs(v.cam.aspect - 2 / 3) < 0.01, `${canvas.width} ${canvas.height} ${sizes}`);
+  check('frames come, each with the time since the last', await until(() => frames.length > 5, 5000) && frames[0] === 0 && frames.slice(1).every((x) => x > 0), frames.slice(0, 5).join());
+  box.style.width = '260px'; box.style.height = '130px'; check('the phone turned: the picture follows', await until(() => v.width === 260 && Math.abs(v.cam.aspect - 2) < 0.01 && canvas.width === Math.floor(260 * dpr), 3000), `${v.width} ${v.cam.aspect}`);
+  v.stop(); await wait(60); { const n = frames.length; await wait(120); check('stopped: no more frames', frames.length === n); v.start(); check('and on again', await until(() => frames.length > n + 2, 3000)); }
+
+  section('fewer pixels on a slow phone');
+  const slow = (stage, ms, n) => { for (let i = 0; i < n; i++) stage.judge(ms); };
+  slow(v, 12, 600); check('a fast phone keeps all', v.pixels === dpr, v.pixels);
+  slow(v, 40, 600); check('a slow one gets fewer, down to the least and no further', v.pixels === LEAST && canvas.width === Math.floor(260 * LEAST) && sizes.at(-1)[2] === LEAST, `${v.pixels} ${canvas.width}`);
+  { const c2 = document.createElement('canvas'), h2 = document.createElement('div'); h2.style.cssText = 'position:fixed;left:0;bottom:0;width:50px;height:50px'; h2.append(c2); document.body.append(h2);
+    const f = createStage({ canvas: c2, host: h2, pixels: '1.5' }); f.fit(); slow(f, 40, 600); check('fixed pixels (?px=) stay', f.pixels === 1.5 && c2.width === 75, `${f.pixels} ${c2.width}`); f.dispose(); h2.remove(); }
+
+  section('the graphics memory is taken away');
+  v.draw(); const before = seen(canvas); check('the cube is there', lit(before) > 50, lit(before));
+  let ext = v.three.getContext().getExtension('WEBGL_lose_context'); ext.loseContext();
+  check('the page is told', await until(() => went === 1 && v.lost, 3000)); { const n = frames.length; check('a moment without a picture says nothing yet', !notice()); await wait(200); check('no frames meanwhile: a game stands still', frames.length === n); }
+  check('then it says that the picture is coming back', await until(() => /coming back/.test(notice()?.textContent), 3000), notice()?.textContent);
+  { const r = notice().getBoundingClientRect(); check('in the middle, whole', r.left >= 0 && r.right <= innerWidth && Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2, `${r.left} ${r.right}`); }
+  ext.restoreContext(); { const n = frames.length; check('back: told once, the note is gone, frames come', await until(() => came === 1 && !v.lost && !notice() && frames.length > n + 2, 5000), `${came} ${v.lost}`); check('the time away is not in a frame', frames[n] === 0, frames[n]); }
+  v.draw(); { const d = apart(before, seen(canvas)); check('the same picture as before, with its texture', d < 2, d); }
+  ext.loseContext(); check('it does not come back: a key loads the page again', await until(() => notice()?.querySelector('button'), 9000)); { const b = notice().querySelector('button'), r = b.getBoundingClientRect(); check('big enough for a finger', r.height >= 40 && r.width >= 40, `${r.width} ${r.height}`); await tap(b); check('a tap on it does', again === 1, again); }
+  ext.restoreContext(); await until(() => !v.lost, 3000); ext.loseContext(); await until(() => v.lost, 3000); v.dispose(); await wait(600); check('put away: no note and no frames left behind', !notice()); box.hidden = true;
+
+  section('loading');
+  { const dots = document.createElement('div'), msg = document.createElement('p'), step = createLoader({ dots, msg }); await step(0.5, 'The ships'); check('half of the dots, and what is loading', dots.children.length === DOTS && dots.querySelectorAll('.on').length === DOTS / 2 && msg.textContent === 'The ships'); await step(1, 'Done'); check('all of them at the end', dots.querySelectorAll('.on').length === DOTS); }
+  check('it has a version', /^\d+\.\d+\.\d+$/.test(ENGINE_VERSION), ENGINE_VERSION);
+
+  section('Brawl on it');
+  const frame = $('stage'), s = () => frame.contentWindow.__brawl, doc = () => frame.contentDocument, KEYS = ['brawl.fight', 'brawl.how'], kept = KEYS.map((k) => localStorage.getItem(k));
+  try {
+    localStorage.setItem('brawl.how', '1'); frame.hidden = false; frame.src = '../games/brawl.html?a=punk-man&b=captain&rival=easy&voice=0&px=0.5&gear=0';
+    check('a fight begins', await until(() => s() && !s().loading && s().frames > 3, 150000) && !s().error, s()?.error); s().hold = true; s().run(0.5);
+    const cv = doc().getElementById('gl'), was = seen(cv), at = s().bout.left; check('both are in the picture', lit(was) > 100, lit(was));
+    ext = s().three.getContext().getExtension('WEBGL_lose_context'); s().hold = false; const n = s().frames; ext.loseContext(); await until(() => s().view.lost, 3000); const left = s().bout.left, m = s().frames; await wait(700);
+    check('its memory taken: the fight waits, and says why', s().frames === m && s().bout.left === left && !!notice(doc()), `${m - n} ${at} ${left} ${s().bout.left}`);
+    ext.restoreContext(); check('given back: it goes on', await until(() => !s().view.lost && s().frames > m + 2 && !notice(doc()), 20000), s().frames - m); s().hold = true; s().run(0);
+    const now = seen(cv); check('with fighters, textures and highlights as before', lit(now) > lit(was) * 0.6 && Math.abs(now.reduce((a, b) => a + b, 0) / was.reduce((a, b) => a + b, 0) - 1) < 0.35, `${lit(was)} ${lit(now)} ${(now.reduce((a, b) => a + b, 0) / was.reduce((a, b) => a + b, 0)).toFixed(2)}`);
+    { s().run(0); const a = seen(cv); ext.loseContext(); await until(() => s().view.lost, 3000); ext.restoreContext(); await until(() => !s().view.lost, 5000); s().run(0); const d = apart(a, seen(cv)); check('standing still, the very same picture', d < 2, d); }
+    check('no errors on the page', !frameErrors(frame)?.length, String(frameErrors(frame)));
+  } finally { KEYS.forEach((k, i) => (kept[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, kept[i]))); }
+} catch (e) { check('the test ran to its end', false, e?.stack ?? e); }
+t.done();
+</script>

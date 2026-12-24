@@ -1,0 +1,72 @@
+# The engine
+
+Our own engine on WebGL2, grown out of the pages we have. Phex, 2026-12-24: "i kinda tend to professionalize and become
+our own engine. and yes looking for such ideas to do ourself", then "sounds good. lets build a core library". Before that
+Godot was tried (its plan and measurements: a Claude Doc of that day) and left: our problems are faces, lips and moves,
+and those need our own tools.
+
+three.js stays underneath for drawing models. The engine is what every page had written again for itself, once and tested.
+
+## What is there
+
+| File in `src/engine/` | What | From where |
+| --- | --- | --- |
+| `stage.js` | the 3D view: starts three.js, fits its element, runs the frames, fewer pixels on a slow phone, the picture back after lost graphics memory | new |
+| `pace.js` | when a slow phone gets fewer pixels | Brawl |
+| `loader.js` | the row of dots while a page loads, and a breath so the page can paint | Brawl |
+| `version.js` | the engine's version | new |
+
+```js
+const view = createStage({ canvas, host, onSize, onFrame, onBack });
+view.scene.add(...);
+view.start();          // onFrame(now, gap) every frame: move things, then view.draw()
+```
+
+The whole list of options is at the top of `stage.js`. It imports nothing from `games/` or `ui/`, and stays that way: games and
+tools build on it, never the other way round.
+
+## Speed control
+
+A page says which frames count, `view.judge(gap)`: not while loading, in a menu or in slow motion. A phone that stays under 45
+frames a second for 1.5 s draws a fifth fewer pixels each way, again and again until it is fast enough, down to 0.8 a dot of the
+screen (`least`). `?px=` on a page keeps them fixed.
+
+## Lost graphics memory
+
+A phone may take a page's graphics memory away, mostly while another app is in front. Without help the picture stays black.
+
+- The frames stop, so a game stands still; the time away is in no frame.
+- After 0.4 s a note says "The picture is coming back…"; after 6 s it offers **Load again** (times and words are choices made while building).
+- When the memory is back, three.js sends models and textures again by itself. What a page once **drew into a texture**
+  (surroundings from `PMREMGenerator`, a shadow drawn once) is empty then: the page draws it again in `onBack`. Brawl has none.
+
+`tests/test-engine.html` takes the memory away with `WEBGL_lose_context`, in a small scene and in a fight, and compares the pictures.
+
+## Loading
+
+`createLoader({ dots, msg })` gives `step(0.4, 'The ships')`. The look of the dots is still each page's own CSS.
+
+## Which pages are on it
+
+| Page | |
+| --- | --- |
+| Brawl | on it (first, since Phex knows how it feels) |
+| Gate Racer, Relic dealer, ships, beasts, builds, rigged characters, Face tool, talking frame, staged fight, story scene, the opening | not yet, one at a time |
+| Dice table | last: its own shadows, its second and third view |
+| Last Man Standing's map and the face in dots | their own WebGL2, no three.js; they already handle lost memory. Only the speed control could be shared |
+
+A new page with a 3D view starts on `createStage`, not on its own `WebGLRenderer`.
+
+## Versions
+
+`ENGINE_VERSION` in `version.js`. Under 1.0 while pages move over: the middle number goes up when a page may have to change with
+it, the last when none has to. All pages live in this repo and move in the same pull request, so there is only ever one version in use.
+
+## Next
+
+In the order agreed with Phex:
+
+1. The other pages, one at a time; with the second and third, what they share too: camera, lights, touch.
+2. The **Lip tool**, the first tool built on it: a voice line on a timeline, one wrong mouth shape fixed by hand.
+3. A speed test that warns when a change makes things slower.
+4. Textures that stay compressed on the graphics card: about a quarter of the memory.

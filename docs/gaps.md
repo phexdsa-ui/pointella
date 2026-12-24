@@ -7,6 +7,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- The engine's core ([engine.md](engine.md)): Brawl on it is not tried on a phone (does it feel the same, are the frames a second the
+  same; leave it for another app for a while and come back: is the picture there?). Confirm the note's words and times.
 - Last Man Standing's small words under the icons ([lms/hud.md](lms/hud.md)): not tried on a phone (are 10 px big enough
   to read?). Confirm the words, and that the counters, the fleets and the build ring stay without.
 - Last Man Standing's logo ([lms/logo.md](lms/logo.md)): its film is not yet tried on a phone (does it run smoothly
