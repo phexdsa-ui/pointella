@@ -199,6 +199,7 @@ export const FEATURED = [
 export const NEWS_SHOWN = 7 /* one big card and two or three even rows */;
 
 export const NEWS = [
+  { date: '2026-12-23', title: 'Wow. Such customer', pic: 'thumbs/doge.jpg', text: 'Doge, gamer and big investor, is the first in Ivan\'s shop every day. He wants an insider tip, and his face hides nothing.', page: 'games/relic.html' },
   { date: '2026-12-23', title: 'All ships, one battle', pic: 'thumbs/battle.jpg', text: 'The film: every fleet arrives at once, and so do the monsters, the heroes and two space whales. 73 seconds, with sound.', page: 'games/battle-film.html' },
   { date: '2026-12-23', title: 'Eleven fleets on cards', pic: 'thumbs/fleet-cards.jpg', text: 'A 3 x 3 card for every fleet: its nine ships with their names and roles.', page: 'games/cards.html?card=regal' },
   { date: '2026-12-23', title: 'All 163 models', pic: 'thumbs/all-models.jpg', text: 'Everyone and everything on one long picture: characters, ships, monsters, buildings and gear, each on its card.', page: 'games/cards.html?card=all' },

@@ -28,11 +28,18 @@ confirm or change.
 5. Then the page says what they would have paid.
 
 The faces differ, and that is what one learns over a few days: Vesper frowns before it is too much, Marek and Rook show
-things late and faintly, Spike, Nova and Bärchen are open books (`PEOPLE[id].face`).
+things late and faintly, Doge, Spike, Nova and Bärchen are open books (`PEOPLE[id].face`).
 
-A day is five different customers out of eight and five different things out of eight. The sum gives a rank, from Junk man
+A day is five different customers, Doge and four of eight others, and five different things out of eight. The sum gives a rank, from Junk man
 to Legend of the trade, and a place on the board (kept on the phone, `games/kit.js`). Simulated: a perfect day is about
 11,000, a good one 8,600, blind guessing 3,700.
+
+**Doge is the first customer of every day** (Phex: "can i have a humanoid doge face dog who is the first customer in
+relic game?", "He is a gamer and big investor"): `FIRST` in `words.js`; the other four are drawn from the eight others.
+He speaks doge and doubts each thing in his own words (`doubts`, read by `doubtOf`; without them a customer says the
+thing's own `doubt`). Choices made while building: he falls for Secret (an insider tip) and sees through Professor (no big
+words), knows machines too well, has a fat purse (1.4, only Vesper has more) and a face that hides nothing, so the
+day begins with one that is easy to read.
 
 ## Money
 

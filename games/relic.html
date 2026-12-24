@@ -90,7 +90,7 @@ import { createMusic } from '../src/audio/music.js';
 import { createKit } from './kit.js';
 import { dressKeys, lit, onStage } from '../ui/viewer.js';
 import { dotIcons, dotIcon, ti } from './lms/icons.js';
-import { GOODS, PEOPLE, TOPICS, TONES, IVAN, DEALER } from './relic/words.js';
+import { GOODS, PEOPLE, TOPICS, TONES, IVAN, DEALER, doubtOf } from './relic/words.js';
 import { createDay, rankOf, RULE } from './relic/rules.js';
 import { createShop } from './relic/shop.js';
 import { createSounds } from './relic/sounds.js';
@@ -215,7 +215,7 @@ async function customer() {
   S.stage = 'telling'; const tale = d.tales.find((t) => t.topic === topic).line, v1 = D.tell(topic);
   shop.look('dealer'); shop.act(shop.dealer, 'point', { secs: 3 }); await say('dealer', tale); await takes(v1);
   S.stage = 'doubt'; const reply = ask('What do you say?', patience(), d.answers.map((a) => ({ key: a.tone, kind: TONES[a.tone], line: a.line })));
-  say('buyer', good.doubt).then(() => { if (S.stage === 'doubt') D.hurry(); });
+  say('buyer', doubtOf(d.who, d.good)).then(() => { if (S.stage === 'doubt') D.hurry(); });
   const tone = await reply; if (tone && line) hush();
   S.stage = 'telling'; const v2 = tone ? D.answer(tone) : -1;
   shop.look('dealer'); await say('dealer', tone ? d.answers.find((a) => a.tone === tone).line : IVAN.silent); await takes(v2);
@@ -241,7 +241,7 @@ async function build(first) { // the next customer, ready to walk in
   for (const id of [...shop.made.keys()]) if (id !== DEALER && id !== d.who) shop.drop(id); // a phone keeps two people at most
   const c = await shop.person(d.who, { step: first }); shop.set({ buyer: c }); shop.buyer.place.visible = false; shop.buyer.highlights.visible = false;
   const n = S.day.coming[S.day.at + 1]; setTimeout(() => { if (n) ahead(n.who); }, 4000);
-  for (const t of [d.ask.line, GOODS[d.good].doubt]) voice.prepare(d.who, t);
+  for (const t of [d.ask.line, doubtOf(d.who, d.good)]) voice.prepare(d.who, t);
   return true;
 }
 async function open() { // before a day: Ivan behind his counter

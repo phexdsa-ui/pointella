@@ -14,7 +14,7 @@
 import { createTrack, isGuard, clip } from '../chars/moves/play.js';
 
 // how tall each one stands against the others (the models are all made equally tall); choices
-export const SIZES = { 'polar-bear': 1.12, warrior: 1.06, 'punk-man': 1, 'green-man': 1, mechanic: 0.95, captain: 0.95, raider: 0.98, 'punk-woman': 0.93, 'femme-fatale': 0.95 };
+export const SIZES = { 'polar-bear': 1.12, warrior: 1.06, 'punk-man': 1, 'green-man': 1, mechanic: 0.95, captain: 0.95, raider: 0.98, 'punk-woman': 0.93, 'femme-fatale': 0.95, doge: 0.94 };
 export const FIGHT = {
   gap: 7.5,      // how far apart they stop to talk
   fist: 0.5,     // from the wrist to the knuckles, on a figure 10 tall
