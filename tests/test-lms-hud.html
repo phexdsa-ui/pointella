@@ -12,6 +12,8 @@
     - no two overlap (only the name and its field lie on the avatar frame's foot)
     - all on screen
     - discs big enough to tap (30 px at least)
+  And the small word under every icon disc (Phex: "need a small font description
+  beneath game icons"): there, under its disc, read whole, tapped with it.
   A failing line names the parts. tests/hud-shots.mjs saves a picture of
   every state for a look by eye.
   On a phone: the browser's bars, the camera hole and a real late font are
@@ -52,9 +54,28 @@ async function sweep(fr, label, before) {
   }
 }
 
+// every icon disc on screen has its small word under it
+function words(fr, label, want) {
+  const d = fr.contentDocument, w = fr.contentWindow, bad = [], got = [];
+  const discs = [...d.querySelectorAll('#skills .pt-disc, #cams .pt-disc, #sideTop .pt-disc, #avatar .pt-disc')].filter((b) => b.offsetParent && w.getComputedStyle(b).visibility !== 'hidden');
+  for (const b of discs) {
+    const s = b.querySelector('.lms-lbl'), r = b.getBoundingClientRect(), q = s?.getBoundingClientRect();
+    if (!s?.textContent || !q.width) { bad.push(`${b.id}: no word`); continue; }
+    got.push(s.textContent);
+    if (q.top < r.bottom - 1 || q.top > r.bottom + 8 || Math.abs((q.left + q.right - r.left - r.right) / 2) > 2) bad.push(`${b.id}: not under its disc`);
+    if (parseFloat(w.getComputedStyle(s).fontSize) > 11) bad.push(`${b.id}: not small`);
+    if (q.left < 0 || q.right > w.innerWidth || q.bottom > w.innerHeight) bad.push(`${b.id}: cut off`);
+  }
+  check(`${label}: a small word under every icon disc`, discs.length > 3 && !bad.length && want.every((x) => got.includes(x)), `${bad.join('; ')} | ${got.join(', ')}`);
+}
+
 try {
   section('a battle');
-  { const fr = await open(''), L = fr.contentWindow.__lms; await until(() => L.g.T > 0.5, 8000); await sweep(fr, 'battle'); fr.remove(); }
+  { const fr = await open(''), L = fr.contentWindow.__lms; await until(() => L.g.T > 0.5, 8000); await sweep(fr, 'battle');
+    for (const [W, H] of [[360, 640], [640, 360]]) { await size(fr, W, H); words(fr, `battle, ${W}×${H}`, ['Home', 'Speed', 'All', 'Full', 'Menu', 'Station', 'Teleport', 'Shield']); }
+    { const d = fr.contentDocument, b = d.getElementById('sk-teleport'), q = b.querySelector('.lms-lbl').getBoundingClientRect(), at = d.elementFromPoint((q.left + q.right) / 2, (q.top + q.bottom) / 2);
+      check('a tap on the word is a tap on its disc, not on the map', at?.closest('.pt-disc') === b, at?.id || at?.className); }
+    fr.remove(); }
 
   section('Rift Breach: the minimap is the front strip');
   { const fr = await open('&mode=rift&seed=4'), d = fr.contentDocument, L = fr.contentWindow.__lms; await until(() => L.g.mode === 'rift' && L.g.T > 0.5, 8000);
@@ -127,6 +148,7 @@ try {
       const meOpen = async () => { if ($('meRing').hidden) { await tap($('cam-me')); await wait(250); } await popped(); };
       await meOpen();
       await sweep(fr, 'your frame open', meOpen);
+      for (const [W, H] of [[412, 915], [640, 360]]) { await size(fr, W, H); await meOpen(); words(fr, `your frame open, ${W}×${H}`, ['Photo', 'Picture', 'Outfit']); }
       for (const [W, H] of [[844, 390], [390, 844], [640, 360]]) {
         await size(fr, W, H); await meOpen();
         const fr0 = $('cam-me').getBoundingClientRect(), nm = $('meName').getBoundingClientRect(), help = $('cam-help').getBoundingClientRect();
@@ -255,7 +277,16 @@ try {
     fr.remove(); }
 
   section('the galaxy');
-  { const fr = await open('&galaxy'), L = fr.contentWindow.__lms; await until(() => L.galView?.isOpen, 8000); await sweep(fr, 'galaxy'); fr.remove(); }
+  { const fr = await open('&galaxy'), L = fr.contentWindow.__lms; await until(() => L.galView?.isOpen, 8000);
+    { const b = fr.contentDocument.getElementById('cam-galaxy'); await size(fr, 360, 640); b.click(); await wait(700); const a = L.hudAudit(fr.contentDocument);
+      check('360×640, from the galaxy map back into the system: the counters make room for ⌂ ⚡ All', !L.galView.isOpen && !a.overlap.length && !a.off.length, say(a)); b.click(); await wait(300); }
+    await sweep(fr, 'galaxy');
+    const word = () => fr.contentDocument.querySelector('#cam-galaxy .lms-lbl').textContent, open0 = word();
+    words(fr, 'galaxy', ['System', 'Home', 'Galaxy', 'Route', 'Jump']);
+    fr.contentDocument.getElementById('cam-galaxy').click(); await wait(200);
+    check('the galaxy disc says where it goes: System on the galaxy map, Galaxy in a system', open0 === 'System' && word() === 'Galaxy', `${open0} ${word()}`);
+    { await size(fr, 640, 360); words(fr, 'back in the system, 640×360', ['Galaxy', 'Build']); const a = L.hudAudit(fr.contentDocument); check('back in the system, 640×360: nothing overlaps', !a.overlap.length && !a.off.length, say(a)); }
+    fr.remove(); }
   section('chill: big numbers, and the "Old files · reload" pill coming late (the counters ran onto the top bar)');
   { const fr = await open('&chill'), w = fr.contentWindow, d = fr.contentDocument, L = w.__lms;
     await size(fr, 640, 360);

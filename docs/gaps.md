@@ -7,6 +7,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- Last Man Standing's small words under the icons ([lms/hud.md](lms/hud.md)): not tried on a phone (are 10 px big enough
+  to read?). Confirm the words, and that the counters, the fleets and the build ring stay without.
 - Last Man Standing's logo ([lms/logo.md](lms/logo.md)): its film is not yet tried on a phone (does it run smoothly
   while the start screen loads?). Confirm the choices marked there: the blocks' colours, the man in the ring, once a visit by itself.
 - Last Man Standing's start screen ([lms/start-screen.md](lms/start-screen.md)): not yet tried on a phone.

@@ -189,7 +189,7 @@ try {
   };
   const mm = $('sideTop').getBoundingClientRect().width, av = $('avatar').getBoundingClientRect().width;
   const sideTop = ['homeAll', 'boostAll', 'all'].map($);
-  bad = arcOk(sideTop, $('sideTop'), mm / 2 + 21);   // #sideTop: the minimap's square, the arc's own box
+  bad = arcOk(sideTop, $('sideTop'), mm / 2 + 25);   // #sideTop: the minimap's square, the arc's own box
   check('⌂ ⚡ All: .lms-arc discs on an arc round the minimap, 34 px', sideTop.every((el) => el.classList.contains('lms-arc') && near(el.getBoundingClientRect().width, 34)) && !bad.length, bad.join(' '));
   const avd = ['cam-full', 'cam-help'].map($);
   bad = arcOk(avd, $('cam-me'), av / 2 + 30);

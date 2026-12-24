@@ -73,7 +73,7 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
    turns the name on its foot into a field in the same place, and your discs (picture, share, tester, Wing, mercs)
    line up in the camera discs' column under it, which steps aside. ⛶ and ? stay where they are. */
 #meRing { position: absolute; left: 0; top: calc(100% + 30px); display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 6), 44px);
-  grid-auto-columns: 44px; gap: 8px; pointer-events: none; z-index: 7; }
+  grid-auto-columns: 44px; gap: 14px 8px; pointer-events: none; z-index: 7; }
 #meRing[hidden] { display: none; }
 #meRing .pt-disc.me { width: 44px; height: 44px; pointer-events: auto; background: rgba(10, 14, 31, .88); display: grid; place-items: center;
   animation: lms-me-in .18s ease-out both; }
@@ -135,13 +135,16 @@ body[data-galaxy] #map, body[data-galaxy] #mapgl, body[data-galaxy] #edge { visi
    docs/ui-patterns.md): --a the angle (0 at the right, 90deg up), --d the distance from its middle, --s the disc's size */
 .pt-disc.lms-arc { position: absolute; width: var(--s); height: var(--s);
   left: calc(50% + cos(var(--a)) * var(--d) - var(--s) / 2); top: calc(50% - sin(var(--a)) * var(--d) - var(--s) / 2); }
-#sideTop .pt-disc { --s: 34px; font-size: 15px; background: rgba(18, 24, 48, .78); pointer-events: auto; --d: calc(var(--mm) / 2 + 21px); }
-#homeAll { --a: 190deg; } #boostAll { --a: 222deg; } #all { --a: 254deg; }
+#sideTop .pt-disc { --s: 34px; font-size: 15px; background: rgba(18, 24, 48, .78); pointer-events: auto; --d: calc(var(--mm) / 2 + 25px); }
+#homeAll { --a: 183deg; } #boostAll { --a: 224deg; } #all { --a: 254deg; }   /* far enough apart for the word under each */
 #all { font: 400 11px/1 var(--font-display) !important; }
 #all.on { color: #fff; }
 #boostAll[disabled] { opacity: .35; }
 @media (max-height: 420px) { #side { gap: 6px; } #side .fl { width: 44px; height: 44px; } }
 @media (max-height: 380px) { #side .fl { width: 40px; height: 40px; } #side .fl .n { bottom: 5px; } }
+/* the small word under an icon disc (Phex: "need a small font description beneath game icons"; discLabel in hud.js) */
+.lms-lbl { position: absolute; top: calc(100% + 2px); left: 50%; transform: translateX(-50%); z-index: 1; white-space: nowrap;   /* a tap on the word is a tap on its disc, not on the map under it */
+  font: 500 10px/10px var(--font-text); letter-spacing: 0; color: var(--ink); text-shadow: 0 0 3px #05070f, 0 0 3px #05070f, 0 1px 2px #05070f; }
 /* dot icons on the buttons (games/lms/icons.js) */
 canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #skills .pt-disc, #cams .pt-disc, #sideTop .pt-disc { display: grid; place-items: center; }
@@ -183,8 +186,9 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 /* the skills along the bottom */
 /* Phex: the skills to the right, next to the fleets; the chat line takes 2/5 at the left */
 #skills { grid-area: low; grid-column: 1 / 3; justify-self: end; align-self: end; display: flex; gap: 6px; max-width: 100%;
-  padding: 6px; border-radius: var(--radius-round); background: rgba(10, 14, 31, .88); border: 1px solid var(--rim); box-shadow: var(--lift); }
-#skills .pt-disc { width: 44px; height: 44px; font-size: 19px; position: relative; overflow: hidden; }
+  padding: 6px 6px 17px; border-radius: 28px; background: rgba(10, 14, 31, .88); border: 1px solid var(--rim); box-shadow: var(--lift); }
+#skills .pt-disc { width: 44px; height: 44px; font-size: 19px; position: relative; }
+#skills .well { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; }
 #skills .pt-disc small { position: absolute; bottom: 3px; left: 0; right: 0; font: 400 9px/1 var(--font-display); color: var(--ink-muted); }
 #skills .pt-disc.used { opacity: .3; }
 #skills .pt-disc.live { border-color: var(--mood-amber); box-shadow: 0 0 14px rgba(255, 209, 102, .5); }
@@ -199,8 +203,8 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #asks { grid-area: asks; justify-self: start; align-self: start; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; max-height: 100%; overflow: hidden; }
 #hud > #asks:empty { pointer-events: none; }
 /* the camera, on the left: your station, the last ask */
-#cams { grid-area: left; justify-self: start; align-self: center; display: flex; flex-direction: column; gap: 8px; }
-#cams .pt-disc { width: 44px; height: 44px; font-size: 19px; background: rgba(10, 14, 31, .88); }
+#cams { grid-area: left; justify-self: start; align-self: center; display: flex; flex-direction: column; gap: 14px; padding-bottom: 12px; }
+#cams .pt-disc { position: relative; width: 44px; height: 44px; font-size: 19px; background: rgba(10, 14, 31, .88); }
 #cams .pt-disc[hidden] { display: none; }
 /* you: a rounded tile the size of the minimap in the top left corner, your name on a pill across its foot, ⛶ and ? on
    an arc round its lower right, as ⌂ ⚡ All round the minimap (Phex picked A, "Avatar frame" mock). JS puts its top level with the minimap's. */
@@ -223,7 +227,7 @@ canvas.di { display: block; width: 64%; height: 64%; pointer-events: none; }
 #avatar .pt-disc.av { --s: 34px; font-size: 15px; background: rgba(18, 24, 48, .78); display: grid; place-items: center;
   --d: calc(var(--av) / 2 + 30px); }   /* clear of the frame's rounded corner (the HUD test measures it) */
 #avatar .pt-disc.av canvas.di { width: 22px; height: 22px; }
-#cam-full { --a: -12deg; } #cam-help { --a: -44deg; font: 400 16px/1 var(--font-display) !important; }
+#cam-full { --a: -7deg; } #cam-help { --a: -44deg; font: 400 16px/1 var(--font-display) !important; }
 #cams { margin-top: calc(var(--av-room, 0px)); }
 @media (max-height: 420px) { #cams .pt-disc { width: 40px; height: 40px; font-size: 17px; } }
 /* the chat: one line at the bottom left, beside the skills (upright, or narrow: above them). Open, it grows up from there */

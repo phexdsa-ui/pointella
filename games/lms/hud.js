@@ -25,6 +25,7 @@ export const HUD_PARTS = [
   ['camera disc', '#cams .pt-disc'],
   ['chat', '#chatBar'], ['open chat', '#chat'],
   ['ask', '#asks .ask'],
+  ['label', '.lms-lbl'],   // the small word under an icon disc (discLabel)
   ['watch bar', '#watch .wv-bar'],
   ['opening skip', '#opSkip'],   // the chill opening scene's Skip (opening.js): the only part on screen while it plays
   ['planet card', '#planet'],   // a tapped planet or moon (planet-card.js): may lie over the rest, like the open chat   // 👁 Watch (watch-view.js): another system live, its name and ✕
@@ -39,6 +40,16 @@ const TAP = new Set(['avatar disc', 'your disc', 'name field', 'minimap disc', '
 export function insets(doc = document) {
   const hud = doc.getElementById('hud'), cs = hud && getComputedStyle(hud), n = (k) => Math.max(8, parseFloat(cs?.[k]) || 0);
   return { left: n('paddingLeft'), top: n('paddingTop'), right: n('paddingRight'), bottom: n('paddingBottom') };
+}
+
+// the small word under an icon disc (Phex: "need a small font description beneath game icons"). It belongs to the disc:
+// it dims, hides and is tapped with it. An empty word takes it away; the same word again does nothing.
+export function discLabel(el, word) {
+  let s = el.querySelector(':scope > .lms-lbl');
+  if (!word) { s?.remove(); return null; }
+  if (!s) { s = el.ownerDocument.createElement('span'); s.className = 'lms-lbl'; el.append(s); }
+  if (s.textContent !== word) s.textContent = word;
+  return s;
 }
 
 export function createHud(doc = document) {
