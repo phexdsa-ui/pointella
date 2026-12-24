@@ -51,6 +51,8 @@ export function createBody(c, { size = 1 } = {}) {
     place() { Object.assign(b.pos, { x: 0, y: 0, z: 0, face: Math.PI / 2 }); place(); A.apply(M.step(1 / 60), { fist: 1 }); },
     // the winner's pose: a move up to that part of it, and there it stays (only breathing) until the next round
     pose(name, part, fist = 1) { posed = { at: clip(name).secs * part }; b.fist = fist; M.go(name, { from: 0, speed: 1.2, stiff: 9 }); },
+    // at ease in the dressing room (room.js), turned by yaw
+    stand(dt, yaw) { if (M.name !== 'idle') { M.go('idle', { stiff: 12 }); posed = null; } Object.assign(b.pos, { x: 0, y: 0, z: 0, face: yaw }); const p = M.step(dt); place(); A.apply(p, { fist: 0.25 }); place(); },
     reset() { posed = null; b.fist = 1; seq = -1; feet.L.hold = feet.R.hold = null; },
     update(f, other, dt, at) {
       Object.assign(b.pos, at);

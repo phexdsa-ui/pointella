@@ -24,19 +24,10 @@ for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(R
   await ctx.route('**/*', (r) => { const u = new URL(r.request().url()), m = u.pathname.match(/^\/npm\/three@[^/]+\/(.*)/); return u.host === 'pt.test' ? file(r, join(REPO, decodeURIComponent(u.pathname))) : m ? file(r, join(NM, 'three', m[1])) : r.abort(); });
   await page.goto(`http://pt.test/games/brawl.html?px=1&voice=0&gear=0&rival=train&a=${id}&b=${id === 'captain' ? 'raider' : 'captain'}`);
   await page.waitForFunction(() => window.__brawl && !__brawl.loading && __brawl.bodies.length === 2, null, { timeout: 120000 });
-  const got = await page.evaluate(async ([poses, w, h]) => {
-    const S = window.__brawl, B = S.bodies[0], A = B.c.actor, { clip } = await import('/src/chars/moves/play.js'); S.hold = true;
-    for (const o of S.scene.children) if (o !== B.c.place && !o.isLight && !o.children.some((k) => k.isLight)) o.visible = false;
-    S.scene.traverse((o) => { if (o.isLight) o.intensity *= 1.35; }); // on their own they may be brighter than in the ring
-    S.cam.fov = 16; S.cam.aspect = w / h; S.cam.updateProjectionMatrix(); S.cam.position.set(0.5, 6.4, 43); S.cam.lookAt(0.5, 6.1, 0);
-    return poses.map(([name, part]) => {
-      B.motion.go(name, { from: part * clip(name).secs, stiff: 400, speed: 0 }); let pose; for (let i = 0; i < 30; i++) pose = B.motion.step(1 / 60);
-      const P = B.c.place, turn = 0.75; Object.assign(B.pos, { x: 0, y: 0, z: 0, face: turn }); P.rotation.y = turn; P.scale.setScalar(B.size); P.position.set(0, 0, 0); P.updateMatrixWorld(true);
-      A.apply(pose, { fist: /salute|grumpy|joy/.test(name) ? 0.3 : 1 });
-      P.position.set(-B.spot('Hip')[0], 0.5 - A.floor * B.size - Math.min(0.6, B.spot('L_Foot')[1], B.spot('R_Foot')[1]), 0); P.updateMatrixWorld(true); if (B.c.highlights.visible) B.c.update();
-      S.three.render(S.scene, S.cam); return S.three.domElement.toDataURL('image/webp', 0.86);
-    });
-  }, [[['guard', 0], READY[id]], W, H]);
+  const got = await page.evaluate(async (poses) => {
+    const S = window.__brawl, { takePicture } = await import('/games/brawl/picture.js'); S.hold = true;
+    return poses.map((pose) => takePicture({ three: S.three, scene: S.scene, cam: S.cam, body: S.bodies[0], pose }));
+  }, [['guard', 0], READY[id]]);
   got.forEach((d, i) => writeFileSync(join(OUT, `${id}-${i ? 'ready' : 'stand'}.webp`), Buffer.from(d.split(',')[1], 'base64')));
   console.log(id, got.map((d) => `${Math.round(d.length * 0.75 / 1024)} KB`).join(' ')); await ctx.close();
 }

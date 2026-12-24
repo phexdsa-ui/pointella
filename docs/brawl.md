@@ -26,6 +26,9 @@ feel test: the rival only stands there, is hit, falls and gets up.
 | `match.js` | rounds: who has won how many, what is called out, when the next one starts |
 | `pace.js` | when a slow phone gets fewer pixels |
 | `art/` | the fighters' pictures on the select screen, made by `tools/brawl-art.mjs` |
+| `roster.js` | who stands where on the select screen's roster, Random in the middle |
+| `room.js` | the dressing room: the fighter or the fleet on a stand, and the camera |
+| `picture.js` | one picture of a fighter, for `art/` and of a dressed one on the phone |
 | `fleet.js` | the eleven fleets and their colors |
 | `gear-fx.js` | the jetpack's fire, the blade's light |
 | `hyper.js` | the ships of a hyper and those in the background, their shots, the rings while it is called; follows the rules' ticks |
@@ -88,6 +91,7 @@ mock-ups ([brawl-end.jpg](mocks/games/brawl-end.jpg)) "A, then B". `ending.js` h
 - **Lost** (B): a tap, or 5 s, and the camera shows the beaten one with the winner standing over them: "Continue?" counts from 9, a number a second. A tap fights
   the same rival again; at 0 it is "Game over" and the select screen comes back.
 - Sideways the words stand on the left and the winner on the right, upright below and above. No word covers a face (the test measures it on five sizes).
+- The winner wears their gear, suit and glow. With something in the hand they take a pose that keeps it away from the face (`poseOf`).
 - Choices made while building, for Phex to confirm: the times, the three numbers shown, the next rival in the roster's order.
 
 ## Hypers
@@ -128,6 +132,9 @@ teleporting them in", "colors".
 Phex: "gear? would make sense too or?" The pieces, suits and glows of [gear.md](gear.md), for both fighters: the **Looks** key has a tab for the
 ships and one for each fighter. Looks only, as there: no piece changes a rule.
 
+- **The dressing room** (`room.js`). Phex: "it should be way better visualised what one selects". The key opens it over the select screen and in a fight,
+  which stands still meanwhile. The fighter stands there in 3D and wears a piece as soon as it is tapped; the camera shows the side it sits on, a finger
+  turns them. The tab Ships shows four ships of the fleet in the picked color. What is worn has a gold frame and a tick. Done goes back.
 - What a character wears is the same here and on the Characters page (`pointella-outfits`); `?gear=0` starts without.
 - In the moves (`gear-fx.js`): the jetpack burns while its wearer rises, the light blade leaves its light in the air on a blow with that hand.
 - An outfit's own glow is on the highlights; without one they have the ships' color.
@@ -148,11 +155,17 @@ Phex: "in the end seperate mode page and put it in the game in the aerie".
 Phex on the first menu, two lists under each other: "thats not how an arcade game selection screen usually works :)", "and random".
 
 - Both fighters stand there big, facing each other, over **one roster**: the nine textured characters (not Jade, who is in dots) and **Random** (?).
-- **In turns**: first yours, while the rival waits in the dark, then the rival and Practice / Easy / Normal / Hard. A tap moves the cursor and shows
+- **In turns**: first yours, while the rival waits in the dark, then the rival. A tap moves the cursor and shows
   the fighter; a second tap or the big key picks, and the fighter takes a pose. Random lets the cursor run over the roster and picks where it stops.
+- **Practice, Easy, Normal and Hard are tabs** on a frame round the roster. Phex: "practise easy normal and hard you make to a tab selectable above
+  the fighters. tab framing the selections but stylish not default blue". Mint, sky, amber, red; the frame takes the color of the open one.
+- **Random** is Jade's face as a shadow with the ? on top. Phex: "the ? usually comes with a shadow of a character face. Well ... we got a character
+  who is about that." It has the middle of the bottom row: "if its even it needs some spacing left + right to be worth 2. if its odd its anyway central".
+  `rosterPlaces(n)` in `roster.js` does that for any number of fighters: five columns up to nine (today), six for ten, where the place is two wide.
 - **VS** stays for at least 1.8 s and until both fighters and all ships are loaded; then round 1.
 - They are pictures (`art/`, 11 to 37 KB each), since a model is 5 MB: 3D is loaded only for the two who fight. After a change to a character:
-  `node tools/brawl-art.mjs <id>`. Gear is not on the pictures.
+  `node tools/brawl-art.mjs <id>`. A fighter in gear or a suit gets
+  pictures of their own, taken on the phone when the dressing room closes and kept there (`brawl.pics`).
 - The last choice is kept (`brawl.fight`). Nobody fights themselves: taking the rival's fighter gives the rival another one.
 - Choices made while building, for Phex to confirm: the poses, no countdown, no mirror match.
 
@@ -186,4 +199,4 @@ Phex: "can it be that the hyper models aint preloaded? FPS dropping on a friends
 - The camera stands side-on to the two and stays on its side when they change places.
 - It is on the site and in Last Man Standing's app (from the Aerie), not in the Pointella app: the models are not in there.
 - Choices made while building, for Phex to confirm: the name Brawl, all numbers, which move sits on which swipe (the launcher moved from up to down, then up).
-- Tests: `tests/test-brawl.html` (controls, hypers, looks), `tests/test-brawl-fight.html` (blocking, the rival, rounds, the menu). How it feels and how fast it is, only a phone can say.
+- Tests: `tests/test-brawl.html` (controls, hypers, looks), `tests/test-brawl-fight.html` (blocking, the rival, rounds, the menu, the dressing room, the ending). How it feels and how fast it is, only a phone can say.
