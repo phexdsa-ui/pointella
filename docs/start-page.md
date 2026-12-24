@@ -56,8 +56,9 @@ was one long list of featured cards, then News, Visuals and Tests.
 The names and the order after News, the subjects of the test tabs, and the
 pictures of the tiles (cut from the promo picture and the pages) are choices
 made while building. The projects site (phexdsa-ui.github.io) has the same
-tabs and reads its Resources and News from this site's `home.js`, so an entry
-here shows in both.
+tabs and reads its Resources, its News and the games without an Android app
+from this site's `home.js`, so an entry here shows in both (Phex: "place the
+mini games on both the pages"). The games with an app have their own cards there.
 
 ## Run and its states
 
