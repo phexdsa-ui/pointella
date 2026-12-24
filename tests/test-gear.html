@@ -45,8 +45,8 @@ try {
   check('every piece has a name, a slot, an icon from the list', Object.values(GEAR).every((G) => G.name && SLOTS.includes(G.slot) && SHAPES[G.icon]));
   check('a signature piece is for characters that exist', Object.values(GEAR).every((G) => (G.only ?? []).every((id) => RIGGED[id])));
   check('every slot has a tab', SLOTS.every((x) => SLOT_TABS[x]?.length === 2 && SHAPES[SLOT_TABS[x][1]]));
-  const own = Object.entries(GEAR).filter(([, G]) => G.only), all = Object.keys(RIGGED).filter((who) => !RIGGED[who].guest);
-  check('22 pieces: twelve for all, and one of their own for each of the ten', Object.keys(GEAR).length === 22 && own.length === 10 && all.every((who) => own.filter(([, G]) => G.only.includes(who)).length === 1));
+  const own = Object.entries(GEAR).filter(([, G]) => G.only), all = Object.keys(RIGGED);
+  check('23 pieces: twelve for all, and one of their own for each of the eleven', Object.keys(GEAR).length === 23 && own.length === 11 && all.every((who) => own.filter(([, G]) => G.only.includes(who)).length === 1));
   check('everyone can wear their own piece', all.every((who) => own.some(([id, G]) => G.only.includes(who) && gearFor(who).includes(id))));
   check('Ivan: his hands and back are free, his own plates are on his shoulders', slotsOf('warrior').join() === 'head,back,hand,beside' && cleanOutfit('warrior', { gear: ['jet', 'blade', 'steel'] }).gear.join() === 'jet,blade', slotsOf('warrior').join());
   check('one piece in every slot, five together', cleanOutfit('delinda', { gear: ['mindcrown', 'steel', 'banner', 'blade', 'eye', 'visor', 'jet'] }).gear.join() === 'mindcrown,steel,banner,blade,eye');
@@ -60,8 +60,7 @@ try {
   o = cleanOutfit('mechanic', { gear: ['amp', 'jet', 'jet', 'nothing', 'visor'], scheme: 'constructor', glow: 7 });
   check('nonsense from a link or the storage is dropped', o.gear.join() === 'jet,visor' && o.scheme === 'original' && o.glow === 'scheme', JSON.stringify(o));
   check('someone we do not know wears nothing', !canDress('nobody') && !cleanOutfit('nobody', { gear: ['visor'], scheme: 'ember' }).gear.length);
-  check('all ten can be dressed', all.every(canDress));
-  check('a guest (Doge) has no gear: left out of the dressing', Object.keys(RIGGED).filter((who) => RIGGED[who].guest).every((who) => !canDress(who) && !cleanOutfit(who, { gear: ['visor'] }).gear.length));
+  check('all eleven can be dressed', all.every(canDress));
 
   section('the files');
   for (const who of Object.keys(PAINT)) {
@@ -130,6 +129,11 @@ try {
   await wait(200); { const j = new THREE.Box3().setFromObject(s().wearing.worn.barrel), head = at(bone('Head')); check('the barrel sits below his head, not behind it', j.max.y < head.y + 0.6, `${j.max.y.toFixed(2)} ${head.y.toFixed(2)}`); }
   const onBone = (n) => bone(n).children.filter((o) => !o.isBone).length;
   check('one shoulder pad, on the side without the mechanical arm', onBone('L_Clavicle') === 1 && onBone('R_Clavicle') === 0);
+  await open('who=doge&gear=moon,visor&scheme=moss&outfit=1', 'doge');
+  check('Doge wears To the Moon and the visor, in moss green', !!s().wearing.worn.moon && !!s().wearing.worn.visor && s().outfit.scheme === 'moss', s().gearError);
+  await wait(200); { const m = new THREE.Box3().setFromObject(s().wearing.worn.moon), v = new THREE.Box3().setFromObject(s().wearing.worn.visor), head = at(bone('Head')), back = at(bone('Spine02'));
+    check('the chart climbs behind him, past his head', m.max.z < back.z && m.max.y > head.y + 1 && m.max.x - m.min.x > 3, `${m.max.z.toFixed(2)} ${back.z.toFixed(2)}, ${m.max.y.toFixed(2)} ${head.y.toFixed(2)}, ${(m.max.x - m.min.x).toFixed(2)}`);
+    check('the visor covers both eyes, behind his long muzzle', v.max.x - v.min.x > 1 && Math.abs(v.max.z - s().wearing.body.face.front) < 0.5, `${(v.max.x - v.min.x).toFixed(2)} ${v.max.z.toFixed(2)} ${s().wearing.body.face.front.toFixed(2)}`); }
   check('the link did not change what Nova wears', JSON.parse(localStorage.getItem('pointella-outfits')).mechanic.scheme === 'ember');
 
   section('pads, a hand, a companion: Marek and Vesper');

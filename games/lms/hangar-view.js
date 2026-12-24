@@ -2,7 +2,7 @@
 // A night page like the hall editor: what you wear drawn large on the left (upright: on top), the looks in
 // tabs on the right: mothership, flagship, fleet, Wing. A tap wears a look (again: off); a look you don't
 // have shows dim with its dust price, two taps buy it. Opening treasures is only at your Wing's hall.
-// The last tab is your commander (commander-view.js): one of the ten characters, dressed (docs/gear.md).
+// The last tab is your commander (commander-view.js): one of the characters, dressed (docs/gear.md).
 //
 //   const hg = createHangarView({ before, team, onChange })
 //     team() -> [r, g, b] hex string of your team's colour; onChange(collection) after every change;

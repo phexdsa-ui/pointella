@@ -44,10 +44,12 @@ export const GEAR = Object.freeze({
   barrel: piece('Honigfass', 'back', 'barrel', { only: only('polar-bear'), model: 'barrel.glb', size: 1, sink: 0.1, lamp: 'none', lens: Object.freeze([0, 0.02, -0.56, 0.15]) }),
   mindcrown: piece('Mindcrown', 'head', 'mindcrown', { only: only('delinda') }),
   sunburst: piece('Sunburst', 'head', 'sunburst', { only: only('warrior') }),
+  moon: piece('To the Moon', 'back', 'tothemoon', { only: only('doge') }),
   cell: piece('Failsafe cell', 'back', 'failsafe', { only: only('green-man'), model: 'cell.glb', size: 0.5, sink: 0.06, lamp: 'glass' }),
 });
 export const FIT = Object.freeze({
   'polar-bear': Object.freeze({ back: Object.freeze({ up: -0.6, out: -0.25, size: 0.8 }), shoulders: Object.freeze({ only: 'L' }), crown: Object.freeze({ size: 1.45, up: -0.35 }), kraken: Object.freeze({ up: 0, out: 0, size: 0.8 }) }), // the mechanical arm is on the other side
+  doge: Object.freeze({ visor: Object.freeze({ size: 1.2 }), back: Object.freeze({ up: -0.25, out: -0.2 }), kraken: Object.freeze({ out: -0.45 }) }), // under his hood
   delinda: Object.freeze({ back: Object.freeze({ out: -0.35 }) }), // not out over her braid
 });
 export const LIMITS = Object.freeze({ warrior: Object.freeze(['head', 'back', 'hand', 'beside']) }); // his own gold plates are on his shoulders

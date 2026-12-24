@@ -1,4 +1,4 @@
-// Last Man Standing: your commander (docs/gear.md): which of the ten characters you are, and what each one wears.
+// Last Man Standing: your commander (docs/gear.md): which of the characters you are, and what each one wears.
 // Looks only. Kept on this phone ('lms.commander'), and online the one you are is on the server too (match.js 'commander'):
 // it says whose own piece a won monster fight gives, and shows them to others while "In my frame" is on.
 //   cleanCommander(o)      { who: id or null, outfits: { id: { gear, scheme, glow } }, picture: true|false } from the

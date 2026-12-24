@@ -15,6 +15,9 @@ Five slots: head, shoulders, back, hand, and a drone beside you. One piece a slo
   Vesper's ponytail.
 - **Ivan** has no shoulder pieces: his own gold plates are there. (Hands and back are free since his new
   model, 2026-12-23; before, he had the head and the drone only.) His colours: the dark leather is the suit, the gold of guards and boots the trim (a choice).
+- **Doge** (Phex, 2026-12-24: "add him to brawl and get gear") wears all twelve shared pieces and his own chart. His colours: the navy of blazer and trousers is
+  the suit, the yellow hoodie and the green of his shoes the trim. That he is a commander in Last Man Standing too (a character's own piece is
+  earned there), the piece and the colours are choices.
 - **Bärchen** wears one shoulder pad, on the side without the mechanical arm.
 
 ![The ten signature pieces](mocks/gear/signature.jpg)
@@ -31,6 +34,7 @@ Five slots: head, shoulders, back, hand, and a drone beside you. One piece a slo
 | Mindcrown, crystals floating round her head | Delinda | head | built |
 | Sunburst, a halo of golden dots | Ivan | head | built |
 | Failsafe cell, a cracked teleporter battery | Jade | back | built |
+| To the Moon, a rising chart of light with a golden moon | Doge | back | built |
 
 ![The twelve shared pieces](mocks/gear/shared.jpg)
 
@@ -49,7 +53,7 @@ Five slots: head, shoulders, back, hand, and a drone beside you. One piece a slo
 | Watcher's eye | beside you | epic | watcher | built |
 | Hive drone | beside you | rare | hive queen | built |
 
-**Getting it.** You pick one of the ten as your **commander**. A Commander tab in the Hangar
+**Getting it.** You pick one of the characters as your **commander**. A Commander tab in the Hangar
 ([lms/wings.md](lms/wings.md)) dresses them; others see them as your profile picture if you want. Shared pieces
 come out of treasures as the ship looks do (copies are dust, 10 dust buy one); a signature piece comes from
 winning one monster fight with that character as your commander. Schemes are free. No money, no fighting bonus.
@@ -60,7 +64,7 @@ Hangar tab (**built**; Phex: "go"). 4 earning online, and others seeing your com
 
 ## On the Characters page
 
-`games/rigged.html`: an **Outfit** key for all ten characters, in the textured look (Jade, who has none, in
+`games/rigged.html`: an **Outfit** key for all characters, in the textured look (Jade, who has none, in
 dots). Its keys take the moves' place while it is on, so the picture keeps its room: a tab for each slot (a
 small amber dot: something is worn there) with that slot's pieces, and a tab with the schemes and the glow. Everything is unlocked
 there. What each one wears there is kept on the device (`localStorage` `pointella-outfits`). `?outfit=1` opens the
@@ -71,7 +75,7 @@ keys, `?who=punk-man&gear=visor,amp&scheme=ember&glow=sky` dresses one from a li
 The last tab of the Hangar in Last Man Standing ([lms/wings.md](lms/wings.md)). A shirt disc under your frame opens
 it straight away, in every mode; so does `lms.html?hangar=commander`.
 
-- **Who you are**: ten names; a tap makes that one your commander, drawn large at the left (upright: on top). A drag
+- **Who you are**: eleven names; a tap makes that one your commander, drawn large at the left (upright: on top). A drag
   turns them. Below the names a tab for each slot and one for the colours, as on the Characters page.
 - **In my frame** (key under the character): their head and shoulders become the picture in your frame, and a new
   one is made with every change. Tapped again, your own photo is back; a new photo or "No picture" also takes them
@@ -81,7 +85,7 @@ it straight away, in every mode; so does `lms.html?hangar=commander`.
 - **The banner** is yours while you are in a Wing, with its crest.
 - **Kept on the phone**, in the game's own `lms.commander`, apart from what the Characters page keeps: there everything
   stays open for trying on. Online the one you are is on the server too, so a new phone gets them back (**choice**:
-  only the one you are, not the outfits of the other nine).
+  only the one you are, not the outfits of the others).
 - three.js and a character (about 5 MB) load only when the tab is opened, and are freed when it is left.
 
 Code: `games/lms/commander.js` (what is kept), `games/lms/commander-view.js` (the tab),
@@ -131,6 +135,7 @@ real server code), `server/test/wings.test.js`.
 - **A piece is stiff and hangs on one bone** (`Head`, `Spine02`, `R_Hand`), so it follows every move. Its place and
   size are measured on the body at rest: the face's width and front at the eyes, how far the back reaches (also over
   a pack that is there already), the top of each shoulder, the closed fist. Nudges for one character: `FIT`.
+  A long muzzle's eyes lie far behind its nose, so its `depth` (`face.js`) says how far back the face is measured.
 - **Shoulder pads** are one model, mirrored. They hang on the collarbones and turn half as far as the arm does, so a
   raised arm does not go through them.
 - **In the hand**: the right hand's fingers close round it (`actor.grip`). A blade or a wrench points down and
@@ -138,7 +143,7 @@ real server code), `server/test/wings.test.js`.
 - **Beside you**: the drone and the eye fly beside the left ear, bob, and follow the chest.
 - **Drawn, with no file**: the visor (a band of dark glass, three rows of dots, the eyes showing through), the
   light blade, the banner (its cloth waves; the crest is the Wing's, `createOutfit(c, who, { crest })`, until then a
-  sample), Mindcrown's crystals, Sunburst's rings of dots.
+  sample), Mindcrown's crystals, Sunburst's rings of dots, Doge's chart (its candles breathe, the moon turns).
 - **Jade in dots**: his dots are never swapped, only recoloured (trousers suit; boots, gloves and harness trim), and
   a piece adds its own after them. What hangs or flies stays still on him.
 - **The colours**: the map says which spots of the texture are **suit** (red) and which **trim** (green); the
