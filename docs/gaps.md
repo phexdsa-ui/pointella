@@ -7,6 +7,8 @@ against the code, and what was closed is noted under [Solved](#solved).
 
 ## Waiting on Phex
 
+- The engine's core ([engine.md](engine.md)): Brawl on it is not tried on a phone (does it feel the same, are the frames a second the
+  same; leave it for another app for a while and come back: is the picture there?). Confirm the note's words and times.
 - The singer's Library over other apps ([rings.md](rings.md), "Where rings are used"): not tried on a phone: the keyboard
   on the first tap on the search box, Back, ⬇ into Music/Pointella and the song in a music app, the question for the
   music permission. Before Android 10 a saved song stays in the app's own folder, where music apps don't see it.

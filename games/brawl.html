@@ -177,7 +177,7 @@ import { createArena } from '../src/story/arena.js';
 import { createThuds } from '../src/story/thuds.js';
 import { createTalker } from '../src/chars/talk.js';
 import { createFps } from '../ui/fps.js';
-import { dressKeys, lit, onStage, viewKey } from '../ui/viewer.js';
+import { dressKeys, lit, viewKey } from '../ui/viewer.js';
 import { createGestures } from './brawl/gestures.js';
 import { createBout, MOVES, CHARGE, RULE, TPS } from './brawl/rules.js';
 import { createHyper } from './brawl/hyper.js';
@@ -187,7 +187,8 @@ import { createFoe, LEVELS } from './brawl/foe.js';
 import { createMatch } from './brawl/match.js';
 import { createEnding, poseOf, WINS, SHOTS, openHand } from './brawl/ending.js';
 import { rosterPlaces } from './brawl/roster.js';
-import { createPace } from './brawl/pace.js';
+import { createStage } from '../src/engine/stage.js';
+import { createLoader } from '../src/engine/loader.js';
 import { createOutfit } from '../src/chars/gear/wear.js';
 import { GEAR, SCHEMES, GLOWS, cleanOutfit, toggleGear, gearFor } from '../src/chars/gear/gear.js';
 import { createGearFx } from './brawl/gear-fx.js';
@@ -201,16 +202,15 @@ const IN = q.get('in') === 'lms', LAST = 'brawl.fight', was = (() => { try { ret
 const S = window.__brawl = { ids: [or(IDS, q.get('a'), IN && q.get('me'), was.a, 'punk-man'), or(IDS, q.get('b'), was.b, 'polar-bear')], level: or(RIVALS, q.get('rival'), was.level, 'normal'), match: null, foe: null, menu: false, bout: null, bodies: [], loading: true, error: null, frames: 0, slow: q.get('slow') === '1', glow: q.get('glow') !== '0', sound: q.get('voice') !== '0', hold: false, seen: [], happened: [], ms: 0, said: '' };
 if (S.ids[0] === S.ids[1]) S.ids[1] = IDS.find((id) => id !== S.ids[0]);
 
-const three = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); three.outputColorSpace = THREE.SRGBColorSpace;
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 400); S.cam = cam;
+// the view, the frames, fewer pixels on a slow phone, the picture back after the phone took its memory: src/engine/stage.js
+const view = S.view = createStage({ canvas, host: stage, pixels: q.get('px'), onSize: sized, onFrame: tick, onBack: () => { if (S.bout && !S.menu) view.draw(); } }), { three, scene, cam } = view; S.cam = cam;
 scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a1c26, 1.3));
 S.three = three; S.scene = scene;
 const lamps = new THREE.Group(); scene.add(lamps); // the lights turn with the camera, so both stay lit from the front
 { const key = new THREE.DirectionalLight(0xfff2e0, 2.4); key.position.set(-4, 9, 10); lamps.add(key, key.target); for (const [x, c] of [[-14, 0x4fd1ff], [14, 0xffd166]]) { const l = new THREE.DirectionalLight(c, 1.3); l.position.set(x, 5, -9); lamps.add(l, l.target); } }
 const arena = createArena(scene), thuds = createThuds(); S.arena = arena; const hyper = S.hyper = createHyper(scene), gearFx = S.gearFx = createGearFx(scene); S.thuds = thuds; const dressing = S.dressing = createRoom({ scene, cam, lamps });
 
-for (let i = 0; i < 12; i++) $('dots').append(document.createElement('i'));
-const step = async (at, text) => { [...$('dots').children].forEach((d, i) => d.classList.toggle('on', i < Math.round(at * 12))); $('msg').textContent = text; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
+const step = createLoader({ dots: $('dots'), msg: $('msg') });
 let queue = Promise.resolve();
 const bodyOf = (i, say) => (queue = queue.catch(() => {}).then(() => build(i, say))); // one after the other, whoever asks
 async function build(i, say) {
@@ -229,7 +229,7 @@ async function load() {
   for (const id of ['charge', 'charge2']) $(id).replaceChildren(...Array.from({ length: CHARGE.full }, () => { const s = document.createElement('span'); s.append(...Array.from({ length: 6 }, () => document.createElement('i'))); return s; }));
   tabs(); scale(); again(); paint(); for (const i of [0, 1]) photo(i); if (S.menu) menuLit();
   if (!hyper.ready || hyper.fleet !== S.fleet) await Promise.race([fleetIn((k) => step((2 + k) / 3, 'The ships')), new Promise((r) => setTimeout(r, 12000))]); // before the round, not in it; on a very slow line the fight does not wait for ever, a hyper works without
-  advance(1 / 60); three.render(scene, cam); over = 0; // everything has been drawn once before it counts
+  advance(1 / 60); view.draw(); over = 0; // everything has been drawn once before it counts
   $('load').hidden = true; words(); S.loading = false; counted = performance.now() + 1000;
 }
 function toss(B) { const c = B.c; c.outfit?.dispose(); if (c.model) { c.model.material.map?.dispose(); c.model.material.dispose(); } c.dispose?.(); scene.remove(c.place); }
@@ -353,16 +353,16 @@ function trace() {
   }
 }
 // how fast it runs (ui/fps.js); loading does not count
-let counted = Infinity, last = 0;
+let counted = Infinity;
 const fps = S.fps = createFps({ into: $('meter') });
-function tick(now) {
-  requestAnimationFrame(tick); const gap = now - last; last = now; if (S.open) { roomFrame(Math.min(0.05, gap / 1000)); if (now > counted) fps.frame(now); return; } if (S.loading || S.error || !S.bout) return;
+function tick(now, gap) {
+  if (S.open) { roomFrame(Math.min(0.05, gap / 1000)); if (now > counted) fps.frame(now); return; } if (S.loading || S.error || !S.bout) return;
   const t0 = performance.now(); gestures.tick(t0 / 1000);
-  if (!S.hold && !S.menu) { advance(Math.min(0.05, gap / 1000) * (S.slow ? 0.3 : 1)); three.render(scene, cam); S.frames++; }
-  if (now > counted && !S.menu && !S.hold && !S.slow) pace(gap);
+  if (!S.hold && !S.menu) { advance(Math.min(0.05, gap / 1000) * (S.slow ? 0.3 : 1)); view.draw(); S.frames++; }
+  if (now > counted && !S.menu && !S.hold && !S.slow) view.judge(gap);
   trace(); if (now > counted) { fps.add('code', performance.now() - t0); fps.frame(now); }
 }
-S.run = (secs) => { for (let i = 0; i < Math.round(secs * TPS); i++) advance(1 / TPS); three.render(scene, cam); };
+S.run = (secs) => { for (let i = 0; i < Math.round(secs * TPS); i++) advance(1 / TPS); view.draw(); };
 
 dressKeys(document);
 const show = () => { lit($('slow'), S.slow); lit($('glow'), S.glow); lit($('sound'), S.sound); lit($('full'), !!document.fullscreenElement); };
@@ -428,22 +428,22 @@ function said() { // who stands there and what they wear
   $('who').style.setProperty('--c', [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16)).join(' ')); $('who').replaceChildren(o ? RIGGED[S.ids[page]].title : fleetName(S.fleet), small);
 }
 function roomFrame(dt) {
-  const [W, H] = dim, P = $('fleets').getBoundingClientRect(), side = cam.aspect > 1.25, name = $('who').offsetHeight + 14; scale();
-  dressing.frame(dt, { width: W, height: H, box: side ? { left: 0, top: 6, width: P.left, height: H - name - 10 } : { left: 0, top: 6, width: W, height: P.top - name - 10 }, colour: S.sides[Math.max(0, page)] }); three.render(scene, cam); S.frames++;
+  const [W, H] = [view.width, view.height], P = $('fleets').getBoundingClientRect(), side = cam.aspect > 1.25, name = $('who').offsetHeight + 14; scale();
+  dressing.frame(dt, { width: W, height: H, box: side ? { left: 0, top: 6, width: P.left, height: H - name - 10 } : { left: 0, top: 6, width: W, height: P.top - name - 10 }, colour: S.sides[Math.max(0, page)] }); view.draw(); S.frames++;
 }
 S.room = roomFrame;
 function board(open) {
   if (!!S.open === open || (open && S.loading)) return; S.open = open; $('fleets').hidden = $('room').hidden = !open; document.body.classList.toggle('dress', open); $('ships').setAttribute('aria-expanded', String(open));
   if (open) { $('load').classList.remove('low'); $('fleets').scrollTop = 0; for (const id of [...gestures.fingers.keys()]) gestures.cancel(id); trails = []; trace(); turnTo(IN ? -1 : S.menu ? S.turn : Math.max(0, page)); return; }
-  standing++; dressing.leave(); size(); $('load').hidden = true; $('load').classList.toggle('low', S.menu); if (S.bout && !S.menu) advance(0); photos();
+  standing++; dressing.leave(); view.size(); $('load').hidden = true; $('load').classList.toggle('low', S.menu); if (S.bout && !S.menu) advance(0); photos();
 }
 $('ships').onclick = $('menuLooks').onclick = () => board(!S.open); $('done').onclick = () => board(false); addEventListener('keydown', (e) => { if (e.key === 'Escape') board(false); });
 { let x = null; const R = $('room'); R.addEventListener('pointerdown', (e) => { e.preventDefault(); x = e.clientX; try { R.setPointerCapture(e.pointerId); } catch { /* a made-up pointer (tests) cannot be captured */ } }); R.addEventListener('pointermove', (e) => { if (x === null) return; dressing.turn(e.clientX - x); x = e.clientX; }); for (const t of ['pointerup', 'pointercancel']) R.addEventListener(t, () => { x = null; }); }
 // the pictures of the select screen and VS show a dressed fighter dressed: taken from the model once it is there, kept on this phone
 const PICS = 'brawl.pics', pics = (() => { try { return JSON.parse(localStorage.getItem(PICS)) ?? {}; } catch { return {}; } })(), dressedAs = (o) => (o.gear.length || o.scheme !== 'original' || o.glow !== 'scheme' ? JSON.stringify(o) : '');
 function photo(i) {
-  const B = S.bodies[i], id = B?.id, O = B?.c.outfit, key = id && O ? dressedAs(outfitOf(id)) : ''; if (!O || (pics[id]?.key ?? '') === key || (key && dressedAs(O.outfit) !== key)) return;
-  if (key) { const take = (pose) => takePicture({ three, scene, cam, body: B, pose, width: 420, height: 462, quality: 0.8 }); lamps.rotation.y = 0; pics[id] = { key, stand: take(['guard', 0]), ready: take(poseOf(id, O.grips)) }; size(); } else delete pics[id];
+  if (view.lost) return; const B = S.bodies[i], id = B?.id, O = B?.c.outfit, key = id && O ? dressedAs(outfitOf(id)) : ''; if (!O || (pics[id]?.key ?? '') === key || (key && dressedAs(O.outfit) !== key)) return;
+  if (key) { const take = (pose) => takePicture({ three, scene, cam, body: B, pose, width: 420, height: 462, quality: 0.8 }); lamps.rotation.y = 0; pics[id] = { key, stand: take(['guard', 0]), ready: take(poseOf(id, O.grips)) }; view.size(); } else delete pics[id];
   try { localStorage.setItem(PICS, JSON.stringify(pics)); } catch { /* private mode or full: they are taken again next time */ }
 }
 async function photos() { await S.wearing?.catch?.(() => {}); if (!S.menu || S.turn > 1 || S.open || S.loading) return; for (const i of [0, 1]) photo(i); menuLit(); }
@@ -455,13 +455,9 @@ $('full').onclick = $('menuFull').onclick = async () => { try { if (document.ful
 document.addEventListener('fullscreenchange', show); if (IN) { $('leave').hidden = false; $('leave').onclick = () => parent.postMessage({ brawl: 'leave' }, location.origin); }
 if (IN || !document.documentElement.requestFullscreen) $('full').hidden = $('menuFull').hidden = true;
 show();
-let px = Math.max(0.5, Math.min(2, +(q.get('px') || Math.min(devicePixelRatio || 1, 2)))); S.pixels = () => px;
-// a phone that stays under 45 frames a second gets fewer pixels, a step at a time (pace.js); ?px= keeps them
-const pacer = createPace(); function pace(gap) { if (q.has('px')) return; const k = pacer.step(gap); if (k && px > 0.8) { px = Math.max(0.8, px * k); size(); } }
-S.pace = pace;
 const scale = () => { const s = canvas.height / 2 / Math.tan(cam.fov * Math.PI / 360); for (const B of S.bodies) if (B) { B.c.highlights.material.uniforms.uScale.value = s; B.c.outfit?.scale(s); } arena.scale(s); hyper.scale(s); gearFx.scale(s); };
-let dim = [1, 1]; function size() { const [w, h] = dim; three.setPixelRatio(px); three.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); trace.k = Math.min(devicePixelRatio || 1, 2); $('trace').width = w * trace.k; $('trace').height = h * trace.k; scale(); }
-onStage(stage, (w, h) => { dim = [w, h]; size(); });
+function sized(w, h) { trace.k = Math.min(devicePixelRatio || 1, 2); $('trace').width = w * trace.k; $('trace').height = h * trace.k; scale(); }
+view.fit();
 // ---- the select screen: you, then the rival, then VS (docs/brawl.md) ----
 const portrait = (id) => new URL(`../src/chars/gear/portraits/${id}.jpg`, import.meta.url).href, art = (id, pose) => { const p = pics[id]; return p && p.key === dressedAs(outfitOf(id)) ? p[pose] : new URL(`./brawl/art/${id}-${pose}.webp`, import.meta.url).href; }, figs = [...document.querySelectorAll('.fig')];
 S.turn = 0; // whose fighter is picked now: 0 you, 1 the rival, 2 VS
@@ -516,7 +512,7 @@ function ended(what) { // what the end wants now
   E.addEventListener('pointercancel', (e) => { if (from?.id === e.pointerId) from = null; }); }
 $('go').onclick = lock; $('undo').onclick = () => { spins++; spin = 0; S.turn = 0; menuLit(); }; $('back').onclick = () => { if (!S.loading) menu(true); }; $('toMenu').onclick = () => { if (S.end) ended(S.end.swipe()); };
 function nextRival() { let k = IDS.indexOf(S.ids[1]); do k = (k + 1) % IDS.length; while (IDS[k] === S.ids[0]); S.ids[1] = IDS[k]; start(); }
-requestAnimationFrame(tick);
+view.start();
 if (['a', 'b', 'rival'].some((k) => q.has(k))) start(false); else { S.loading = false; $('load').hidden = true; menu(true); }
 </script>
 </body>
