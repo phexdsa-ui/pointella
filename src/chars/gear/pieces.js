@@ -43,6 +43,9 @@ export function measure(c) {
   };
 }
 
+// how far a made piece stands over the body's own top, at rest (asked before it hangs on a bone): room for the picture
+export const over = (m, body) => { body.high ??= body.range(() => true, 1)[1]; return Math.max(0, ...m.parts.map((p) => new THREE.Box3().setFromObject(p.object).max.y - body.high)); };
+
 // glowing dots at points [[x, y, z], ...]; bright: how strong; colour: its own, else the glow
 function dotCloud(points, size, glow, { colour = null, bright = 1.3 } = {}) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(points.flat(), 3)); geo.setAttribute('aCol', new THREE.BufferAttribute(new Float32Array(points.length * 3), 3));
