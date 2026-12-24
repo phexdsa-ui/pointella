@@ -16,6 +16,9 @@
 //   muzzle  an animal's face: a dark nose at the front of a longer muzzle (the resource checks allow for it)
 //   draftFace its face is not ready to talk (a first guess, or a muzzle the face rig does not fit yet): not in the
 //           talking frame (games/talk.html) until they are measured on it
+//   undead  grey, cold skin (the resource checks expect warm skin at the nose otherwise)
+//   guest   not one of the fighters in Brawl and on the fight page (Brawl's roster is ten and Random)
+//   unvoiced its voice is not recorded yet (docs/voices.md): it talks in letters, without sound. Out once VOICES has it
 //   stiff   its hands hold things and its cape hangs on its arms: it does not fight (games/fight.html), and
 //           the page's moves are greyed for it (Ivan's first model, until 2026-12-23; nobody now)
 import mechanic from './models/mechanic/face.js';
@@ -44,10 +47,11 @@ export const RIGGED = {
   'polar-bear': { title: 'Bärchen', muzzle: true, texture: 'polar-bear-tex.glb', tune: polarBear, shape: 'polar-bear-high.glb', rigged: 'polar-bear.glb', lines: 'polar-bear-low.glb', angle: 1.0, minLen: 2, tint: ['120,200,230', '40,170,170'] },
   delinda: { title: 'Delinda', texture: 'delinda-tex.glb', tune: delinda, shape: 'delinda-high.glb', rigged: 'delinda.glb', lines: 'delinda-low.glb', angle: 1.0, minLen: 2, tint: ['40,150,150', '200,160,70'] },
   doge: { title: 'Doge', made: 'Rodin', muzzle: true, texture: 'doge-tex.glb', tune: doge, shape: 'doge-high.glb', rigged: 'doge.glb', lines: 'doge-low.glb', angle: 1.0, minLen: 2, tint: ['230,170,60', '50,110,190'] },
-  echo: { title: 'Echo', made: 'Rodin', texture: 'echo-tex.glb', tune: echo, shape: 'echo-high.glb', rigged: 'echo.glb', lines: 'echo-low.glb', angle: 1.0, minLen: 2, tint: ['130,200,40', '90,110,140'] },
-  viktor: { title: 'Viktor', made: 'Rodin', texture: 'viktor-tex.glb', tune: viktor, shape: 'viktor-high.glb', rigged: 'viktor.glb', lines: 'viktor-low.glb', angle: 1.0, minLen: 2, tint: ['210,50,45', '110,90,140'] },
-  rivet: { title: 'Rivet', made: 'Rodin', texture: 'rivet-tex.glb', tune: rivet, shape: 'rivet-high.glb', rigged: 'rivet.glb', lines: 'rivet-low.glb', angle: 1.0, minLen: 2, tint: ['120,70,200', '200,80,50'] },
-  grimm: { title: 'Grimm', made: 'Rodin', texture: 'grimm-tex.glb', tune: grimm, shape: 'grimm-high.glb', rigged: 'grimm.glb', lines: 'grimm-low.glb', angle: 1.0, minLen: 2, tint: ['220,170,40', '90,100,130'] },
+  // the space raiders (docs/characters.md, "The space raiders")
+  echo: { title: 'Echo', made: 'Rodin', guest: true, unvoiced: true, undead: true, texture: 'echo-tex.glb', tune: echo, shape: 'echo-high.glb', rigged: 'echo.glb', lines: 'echo-low.glb', angle: 1.0, minLen: 2, tint: ['130,200,40', '90,110,140'] },
+  viktor: { title: 'Viktor', made: 'Rodin', guest: true, unvoiced: true, undead: true, texture: 'viktor-tex.glb', tune: viktor, shape: 'viktor-high.glb', rigged: 'viktor.glb', lines: 'viktor-low.glb', angle: 1.0, minLen: 2, tint: ['210,50,45', '110,90,140'] },
+  rivet: { title: 'Rivet', made: 'Rodin', guest: true, unvoiced: true, undead: true, texture: 'rivet-tex.glb', tune: rivet, shape: 'rivet-high.glb', rigged: 'rivet.glb', lines: 'rivet-low.glb', angle: 1.0, minLen: 2, tint: ['120,70,200', '200,80,50'] },
+  grimm: { title: 'Grimm', made: 'Rodin', guest: true, unvoiced: true, undead: true, texture: 'grimm-tex.glb', tune: grimm, shape: 'grimm-high.glb', rigged: 'grimm.glb', lines: 'grimm-low.glb', angle: 1.0, minLen: 2, tint: ['220,170,40', '90,100,130'] },
   warrior: { title: 'Ivan', made: 'Rodin', texture: 'warrior-tex.glb', tune: warrior, shape: 'warrior-high.glb', rigged: 'warrior.glb', lines: 'warrior-low.glb', angle: 1.0, minLen: 2, tint: ['200,150,60', '120,60,200'] },
 };
 for (const R of Object.values(RIGGED)) if (R.tune) R.texFace = R.tune.marks;

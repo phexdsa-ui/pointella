@@ -18,12 +18,14 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import { createChecks } from './test-touch.js';
-import { checkCharacter } from './res-check.js';
+import { checkCharacter, checkGearStays } from './res-check.js';
 import { RIGGED } from '../src/chars/cast/rigged.js';
 const t = createChecks(document.getElementById('out'));
 t.check(`the list has characters (${Object.keys(RIGGED).join(', ')})`, Object.keys(RIGGED).length > 0);
 for (const id of Object.keys(RIGGED)) {
   try { await checkCharacter(t, id); } catch (e) { t.check(`${id}: the checks ran to the end`, false, e.message); }
 }
+// Echo's oxygen canister hangs on her thigh, a finger's width from her hand: with a rigged mesh of 40 000 triangles its dots took the thumb's bones
+try { await checkGearStays(t, 'echo', { x: [-1.4, -1.15], y: [-1.0, -0.3] }, 'R_Upperarm'); } catch (e) { t.check('echo: the canister check ran to the end', false, e.message); }
 t.done();
 </script>

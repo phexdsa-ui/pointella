@@ -93,6 +93,8 @@ Nyx (punk woman, sharp and sarcastic), Vesper (femme fatale, sultry contralto, F
 defiant edge, written from Phex's story: "she is a princess and psionic. rebelic daughter of the leader of an
 elite human faction").
 
+The four space raiders have none yet: `unvoiced` in `src/chars/cast/rigged.js` says so (it goes when `VOICES` has them).
+
 ## Pages
 
 - **Story scene** (`games/scene.html`): each line said by its speaker; a **Voice** disc in the top bar (three

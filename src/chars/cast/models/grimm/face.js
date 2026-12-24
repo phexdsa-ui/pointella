@@ -8,4 +8,8 @@ export default {
     brow: 0.29,
     eyes: [[-0.112, 0.222, -0.258, 0.218, 0.26, 0.193], [0.108, 0.224, 0.282, 0.23, 0.264, 0.203]],
   },
+  moods: {
+    joy: {smile: 0.75},
+    fear: {strength: 0.42, smile: -1, jawOpen: 0.86, eyeWide: 1, lipPress: 1},
+  },
 };
