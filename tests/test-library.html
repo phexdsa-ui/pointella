@@ -150,6 +150,7 @@ function fakeWeb(log) {
     songs: () => (allowed ? JSON.stringify([{ id: 5, title: 'My Song', artist: '<unknown>', duration: 90000 }, { id: 6, title: 'Other', artist: 'Me', duration: 0 }]) : 'ask'),
     askSongs: () => { allowed = true; },
   };
+  app.savedSongs = () => JSON.stringify([{ id: 9, title: 'Kept Song', artist: 'Ann', duration: 60000 }]);
   const lib = createLibrary({ fetch: fakeWeb(log), app });
   await lib.search('music', 'x');
   check('in the app the catalogs are read through the app (/net/?u=)',
@@ -157,6 +158,25 @@ function fakeWeb(log) {
   let asked = null;
   try { await lib.search('phone'); } catch (err) { asked = err; }
   check('phone songs without the permission: asks', asked?.ask === true);
+  check('... and still gives the songs saved from the Library, which need no permission', asked?.saved?.length === 1
+    && asked.saved[0].title === 'Kept Song' && asked.saved[0].url === appNet().phone(9));
+  {
+    const calls = [];
+    const panel = createLibraryPanel({ library: lib, app, onPick: async (t) => { calls.push(t.title); }, onOpen: () => calls.push('open'), onClose: () => calls.push('close') });
+    panel.open('phone');
+    await until(() => panel.el.querySelector('.lib-title'));
+    check('Phone without the permission: Allow, and the saved song below it', /Allow access/.test(panel.el.querySelector('.lib-list button').textContent)
+      && panel.el.querySelector('.lib-title')?.textContent === 'Kept Song');
+    panel.open('phone');
+    check('onOpen: once, though it was opened again while open', calls.join() === 'open');
+    const box = panel.el.querySelector('.lib-find input');
+    box.focus();
+    await until(() => panel.el.querySelector('.lib-play'));
+    panel.el.querySelector('.lib-play').click();
+    await until(() => !panel.opened);
+    check('the saved song plays; the box lets go of the keyboard when the screen closes', calls.join() === 'open,Kept Song,close' && document.activeElement !== box);
+    panel.dispose();
+  }
   allowed = true;
   const mine = await lib.search('phone');
   check('phone songs: listed, served by the app, "<unknown>" artist dropped', mine.length === 2

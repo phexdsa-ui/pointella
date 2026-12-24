@@ -51,6 +51,15 @@ intuitive", and it is the same everywhere:
   Small and a song card (back, play, next, seek). See
   `mocks/rings/combined.jpg` (direction A ring + B mini player, the one
   Phex chose).
+  Its Library (Music) is the same as in the full screen singer:
+  - The window takes the input focus only while the Library is open. Without
+    it Android shows no keyboard for the search box; the rest of the time the
+    app below keeps its own. Back closes the Library.
+  - ⬇ keeps a song in the phone's own music library, `Music/Pointella`, so
+    music apps and the Library's Phone tab have it (Phex: "it should be
+    stored in the phones library and useable"). ✓ only shows once the phone
+    kept the file. Songs saved here are listed under Phone even before the
+    music permission is given (a choice made while building).
 - **Dice table**: the die workshop (groups Shape, Faces, Fill, Colour,
   Print, Theme, Marker inside; choices outside), the 🎲 add/remove ring
   (kinds on the table inside, +1/−1/colours/shapes outside), holding a die

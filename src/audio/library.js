@@ -18,6 +18,8 @@
 //            as createLibrary({ samples }); they work offline
 //   phone    the phone's own songs: in the Android app the list Android
 //            keeps (window.AndroidSing.songs()), in a browser picked files.
+//            Without the music permission search() throws { ask: true, saved },
+//            saved = the songs saved from the Library, which need none.
 //
 // Every web track carries its licence, its creator and a link to its page,
 // because the licences ask for that credit wherever the song is used.
@@ -255,11 +257,13 @@ export function createLibrary({ fetch: get = globalThis.fetch?.bind(globalThis),
     }
     if (source === 'phone') {
       if (!app?.songs) return []; // in a browser the panel picks files instead
-      const answer = app.songs();
-      if (answer === 'ask') throw Object.assign(new Error('allow music access first'), { ask: true });
-      const all = fromPhone(JSON.parse(answer || '[]'), net ?? appNet());
       const want = q.toLowerCase();
-      return want ? all.filter((t) => `${t.title} ${t.artist}`.toLowerCase().includes(want)) : all;
+      const read = (answer) => fromPhone(JSON.parse(answer || '[]'), net ?? appNet())
+        .filter((t) => !want || `${t.title} ${t.artist}`.toLowerCase().includes(want));
+      const answer = app.songs();
+      // Not allowed yet: the songs saved from the Library are the app's own, so they are there all the same.
+      if (answer === 'ask') throw Object.assign(new Error('allow music access first'), { ask: true, saved: read(app.savedSongs?.()) });
+      return read(answer);
     }
     throw new Error(`no source "${source}"`);
   }

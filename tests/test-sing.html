@@ -665,14 +665,17 @@ const bubble = createSpeechBubble({
   },
 });
 function openLibrary(source) {
-  songs ??= createLibrary({ app: appBridge, samples: SAMPLES });
-  library ??= createLibraryPanel({ library: songs, onSave: saveTrack, onSplit: splitTrack, hasVoice: (t) => voices.has(t.id), app: appBridge, onPick: playTrack,
-    onClose: () => { if (libraryFromRing) { libraryFromRing = false; singApp()?.big?.(); } } });
+  songs ??= createLibrary({ app: singApp(), samples: SAMPLES });
+  library ??= createLibraryPanel({ library: songs, onSave: saveTrack, onSplit: splitTrack, hasVoice: (t) => voices.has(t.id), app: singApp(), onPick: playTrack,
+    // Over other apps the window has no keyboard until it takes the focus (SingerOverlay.java).
+    onOpen: () => singApp()?.typing?.(true),
+    onClose: () => { singApp()?.typing?.(false); if (libraryFromRing) { libraryFromRing = false; singApp()?.big?.(); } } });
   library.open(source);
 }
 // ?library in the address (the floater's Music item): the Library opens at once.
 if (new URLSearchParams(location.search).has('library') && !liveChecks) openLibrary();
 globalThis.dotfaceLibrary = () => openLibrary(); // the app, when the singer is already open
+globalThis.singerBack = () => library?.close(); // Back, over other apps
 async function playTrack(track) {
   if (track.source === 'samples' && (track.vocals || !voices.has(track.id))) { // our own files: no fetching first, the pre-split voice comes along
     playSong(track.url, { vocals: track.vocals }, track);
@@ -732,7 +735,14 @@ async function saveTrack(track) {
   return where;
 }
 async function keepFile(blob, name) {
-  if (appBridge?.saveStart) return saveThroughApp(appBridge, null, name, { music: true, blob });
+  const app = singApp();
+  if (app) {
+    // A WebView drops a download link without a word: never take that for saved.
+    if (!app.saveStart) throw new Error('update Pointella, or save it in the full screen singer');
+    const where = await saveThroughApp(app, null, name, { music: true, blob });
+    if (!where) throw new Error('the phone did not keep the file');
+    return where;
+  }
   const url = URL.createObjectURL(blob);
   Object.assign(document.createElement('a'), { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);

@@ -70,6 +70,7 @@ public class OverlayService extends Service {
     static final String ACTION_APPLY = "com.phex.dotface.APPLY"; // settings changed
     static final String ACTION_SINGER_DONE = "com.phex.dotface.SINGER_DONE"; // the singer closed: show again
     static final String ACTION_SINGER_OVER_APPS = "com.phex.dotface.SINGER_OVER_APPS"; // full screen singer -> over apps
+    static final String ACTION_SONGS = "com.phex.dotface.SONGS"; // Android answered about the phone's music (MainActivity)
     /** Android answered the listen-along question (MainActivity): EXTRA_CODE, EXTRA_DATA. */
     static final String ACTION_LISTEN = "com.phex.dotface.LISTEN";
     static final String ACTION_IG_RUN = "com.phex.dotface.IG_RUN"; // the IG event page asks for a job in the game (IgRun)
@@ -308,6 +309,10 @@ public class OverlayService extends Service {
             listen(intent);
             return START_STICKY;
         }
+        if (ACTION_SONGS.equals(action)) {
+            if (singerOverlay != null) singerOverlay.songsAnswered();
+            return START_STICKY;
+        }
         if (ACTION_IG_RUN.equals(action)) {
             if (frame != null && igRun != null) {
                 String err = igRun.start(intent.getStringExtra(IgEventActivity.EXTRA_JOB));
@@ -440,6 +445,10 @@ public class OverlayService extends Service {
             @Override public void singerOverlayClosed() { comeBack(); }
             @Override public void singerFullScreen() { openSinger(); } // the floater stays away
             @Override public void quit() { stopSelf(); }
+            @Override public void askSongs() {
+                startActivity(new Intent(OverlayService.this, MainActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(MainActivity.EXTRA_ASK_SONGS, true));
+            }
         });
 
         lp = new WindowManager.LayoutParams(
